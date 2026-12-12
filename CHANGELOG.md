@@ -41,6 +41,12 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Descend says why it is off.** When an enabled mod changes the same game code as the built-in Descend (Master
+  Cycle Zero, Ultimate Ascend installed as a mod), Descend stays off. The Quality of Life row now shows that greyed out
+  with the mod's name, instead of an "on" that does nothing (#53).
+
 ## 1.4.2 — 2026-12-12
 
 **In short:** Version 1.4.2 brings in fixes from upstream TotK Recomp (the Colgera fight on 1.2.1, three rendering

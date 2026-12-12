@@ -147,7 +147,11 @@ instructions. A file is refused when its new code runs on into the game's own in
 game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
-needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off.
+needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
+same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions (Master Cycle Zero's
+plugin does): only one version of an instruction can run, and Descend with a piece missing would misbehave. The
+Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
+`mods: <mod> replaces the built-in Descend; it stays off`.
 
 ## Code plugins (exefs subsdk)
 

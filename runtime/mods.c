@@ -1041,10 +1041,12 @@ static void data_conflicts(void) {
 // copy runs).
 #define DESCEND_KEY "3FD9F805"   // FNV-1a 32 of "descend"
 static int descend_state;        // 0 not built, 1 usable, 2 data not stored, 3 replaced by a mod
+static char descend_by[sizeof mods[0].name];   // state 3: the enabled mod that replaces it, for the QOL row
 
 static void descend_apply(uint64_t base, uint64_t size, uint64_t code_end,
                           int (*store)(uint64_t addr, const uint8_t *bytes, int n)) {
     descend_state = 0;
+    descend_by[0] = 0;
     int set = rt_patch_set("descend");
     if (set < 0) return;
     // An enabled mod that patches its sites (Ultimate Ascend installed as a mod) runs its own copy: its text lines go
@@ -1058,6 +1060,7 @@ static void descend_apply(uint64_t base, uint64_t size, uint64_t code_end,
             if (!strcmp(s, "descend")) {
                 rt_patch_switch(set, 0);
                 descend_state = 3;
+                snprintf(descend_by, sizeof descend_by, "%s", m->name);
                 rt_log("mods: %s replaces the built-in Descend; it stays off", m->name);
                 return;
             }
@@ -1097,6 +1100,11 @@ static void descend_apply(uint64_t base, uint64_t size, uint64_t code_end,
 
 int mods_descend_usable(void) { return descend_state == 1; }
 
+int mods_descend_state(const char **by) {
+    if (by) *by = descend_by;
+    return descend_state;
+}
+
 void mods_exefs_apply(uint64_t base, uint64_t size, uint64_t code_end,
                       int (*store)(uint64_t addr, const uint8_t *bytes, int n)) {
     // The built-in Descend first: its data is the bottom layer, below every mod's.
@@ -1122,7 +1130,10 @@ void mods_exefs_apply(uint64_t base, uint64_t size, uint64_t code_end,
         for (char *s = strtok(over, ","); s; s = strtok(NULL, ",")) {
             int set = rt_patch_set(s);
             if (set >= 0) rt_patch_switch(set, 0);
-            if (!strcmp(s, "descend") && descend_state == 1) descend_state = 3;   // the QOL switch leaves it off too
+            if (!strcmp(s, "descend") && descend_state == 1) {   // the QOL switch leaves it off too
+                descend_state = 3;
+                snprintf(descend_by, sizeof descend_by, "%s", m->name);
+            }
             rt_log("mods: %s replaces the port's patch set %s; it stays off", m->name, s);
         }
         rt_log("mods: %s: %d ExeFS patch files on, %ld bytes of main's data stored", m->name, m->nsets + m->ndata,
