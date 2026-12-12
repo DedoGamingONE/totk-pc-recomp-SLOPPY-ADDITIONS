@@ -7744,6 +7744,9 @@ static uint32_t hwrt_vs_ubo_mask(const GfxShader *vs) {
 // and the game's sampled view of the fragment stage's material texture. VK_NULL_HANDLE when either is unknown, which
 // leaves the draw solid. Called once per draw, only while the HWRT pass is capturing.
 static void hwrt_begin(VkExec *ex, int prim, uint32_t count, uint32_t inst) {
+    // Outside a capturing pass (every pass with hardware RT off) vk_hwrt_draw_begin ignores the draw, so skip the
+    // shader lookup (a mutex and a hash probe, a SPIR-V scan the first time) and the texture lookup that only feed it.
+    if (!ex->hwrt_pass_cap) return;
     const GfxShader *vs = ex->draw->B.st.vs, *fs = ex->draw->B.st.fs;
     VkRtPipeInfo rt;
     vk_rt_shader_info(vs, fs, &rt);

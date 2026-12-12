@@ -87,9 +87,29 @@ void rt_logf(const char *fmt, ...) {
     va_end(ap);
 }
 
+// TOTK_LOG_TIME=1 (environment only, off by default): every [host] line starts with the seconds since the first log
+// line, "[host] +1.234 cfg: ...", so the start of a run can be split into its phases. The first line is the config
+// read, a few milliseconds after the process starts. Off, the lines are as before, which the log parsers in tools/
+// expect.
+static int log_time_on(uint64_t *t0) {
+    // Publish the setting and origin together even if two threads log the first line at once.
+    static uint64_t origin;
+    uint64_t value = __atomic_load_n(&origin, __ATOMIC_RELAXED);
+    if (!value) {
+        const char *e = getenv("TOTK_LOG_TIME");
+        uint64_t first = e && !strcmp(e, "1") ? plat_now_ns() : UINT64_MAX;
+        if (__atomic_compare_exchange_n(&origin, &value, first, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+            value = first;
+    }
+    *t0 = value;
+    return value != UINT64_MAX;
+}
+
 void rt_log(const char *fmt, ...) {
     char buf[2048];
-    int n = snprintf(buf, sizeof buf, "[host] ");
+    uint64_t t0;
+    int n = log_time_on(&t0) ? snprintf(buf, sizeof buf, "[host] +%.3f ", (double)(plat_now_ns() - t0) / 1e9)
+                             : snprintf(buf, sizeof buf, "[host] ");
     va_list ap;
     va_start(ap, fmt);
     int k = vsnprintf(buf + n, sizeof buf - n - 1, fmt, ap);

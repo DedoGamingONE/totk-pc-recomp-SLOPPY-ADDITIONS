@@ -758,18 +758,36 @@ static int parse_run(const char *line, size_t len, DataRun *r) {
     return nf == 4 || (r->base && r->n == 8) || r->text;
 }
 
+// During startup the loader has finished mapping main and guest threads have not started. A protection
+// query covers a whole region. Reuse it for adjacent patch runs within one pass, checking both bounds
+// because patch files need not be sorted. A custom store may change mappings, so query each page there.
+typedef struct {
+    uint64_t first, end, limit;
+    int prot;
+} MainRegion;
+
+static int main_protection(MainRegion *region, uint64_t page) {
+    uint64_t end;
+    if (!region) return plat_mem_state(page, page + 0x1000, &end);
+    if (page < region->first || page >= region->end) {
+        region->first = page;
+        region->prot = plat_mem_state(page, region->limit, &region->end);
+    }
+    return region->prot;
+}
+
 // Stores n bytes into the loaded main at a: a read-only page (.rodata, loader.c seal) is writable for its part of the
 // copy only, as cheats.c wr_main does. 0 when a page is neither readable nor writable.
-static int store_main(uint64_t a, const uint8_t *from, int n) {
+static int store_main(MainRegion *region, uint64_t a, const uint8_t *from, int n) {
     while (n > 0) {
-        uint64_t page = a & ~0xFFFull, end;
+        uint64_t page = a & ~0xFFFull;
         int k = (int)(page + 0x1000 - a);
         if (k > n) k = n;
-        int prot = plat_mem_state(page, page + 0x1000, &end);
+        int prot = main_protection(region, page);
         if (prot != PLAT_PROT_READ && prot != PLAT_PROT_RW) return 0;
         if (prot == PLAT_PROT_READ && !plat_mem_protect(page, 0x1000, PLAT_PROT_RW)) return 0;
         memcpy((void *)(uintptr_t)a, from, (size_t)k);
-        if (prot == PLAT_PROT_READ) plat_mem_protect(page, 0x1000, PLAT_PROT_READ);
+        if (prot == PLAT_PROT_READ && !plat_mem_protect(page, 0x1000, PLAT_PROT_READ)) return 0;
         a += (uint64_t)k;
         from += k;
         n -= k;
@@ -778,10 +796,9 @@ static int store_main(uint64_t a, const uint8_t *from, int n) {
 }
 
 // 1 when the n bytes at a (in the loaded main, or the probe's buffer standing in for it) are readable and all zero.
-static int zeros_main(uint64_t a, int n) {
-    uint64_t end;
+static int zeros_main(MainRegion *region, uint64_t a, int n) {
     for (uint64_t p = a & ~0xFFFull; p < a + (uint64_t)n; p += 0x1000) {
-        int prot = plat_mem_state(p, p + 0x1000, &end);
+        int prot = main_protection(region, p);
         if (prot != PLAT_PROT_READ && prot != PLAT_PROT_RW) return 0;
     }
     for (int i = 0; i < n; i++)
@@ -791,9 +808,10 @@ static int zeros_main(uint64_t a, int n) {
 
 long mods_exefs_data(const ModInfo *m, uint64_t base, uint64_t size, uint64_t code_end,
                      int (*store)(uint64_t addr, const uint8_t *bytes, int n)) {
-    if (!store) store = store_main;
     long total = 0, found = 0;
     for (int pass = 0; pass < 2; pass++) {   // pass 0 checks every line, pass 1 stores
+        MainRegion region = {.limit = base + size};
+        MainRegion *pages = store ? NULL : &region;
         // exefs.data must hold every byte the status lines count: one missing or cut short would leave the code
         // patches on without their data
         if (pass && found != (long)m->data_bytes) {
@@ -817,7 +835,7 @@ long mods_exefs_data(const ModInfo *m, uint64_t base, uint64_t size, uint64_t co
             // functions, where no lifted code reads; anything else there is the game's own instructions
             if (!parse_run(line, len, &r) || !status_line(r.key, r.content, kind, over, note) ||
                 (strcmp(kind, "code") && strcmp(kind, "data")) || (!r.text && r.off < code_end) || r.off > size ||
-                (uint64_t)r.n > size - r.off || (r.text && !zeros_main(base + r.off, r.n))) {
+                (uint64_t)r.n > size - r.off || (r.text && !zeros_main(pages, base + r.off, r.n))) {
                 rt_log("mods: %s: a line of build-cache/exefs.data does not fit this build: %.*s", m->name, (int)len,
                        line);
                 return -1;
@@ -832,7 +850,8 @@ long mods_exefs_data(const ModInfo *m, uint64_t base, uint64_t size, uint64_t co
                 w += base;
                 memcpy(r.bytes, &w, 8);
             }
-            if (!store(base + r.off, r.bytes, r.n)) {
+            int ok = store ? store(base + r.off, r.bytes, r.n) : store_main(pages, base + r.off, r.bytes, r.n);
+            if (!ok) {
                 rt_log("mods: %s: cannot write main+%#llx", m->name, (unsigned long long)r.off);
                 return -1;
             }
@@ -976,7 +995,7 @@ static int nspans, cap_spans, span_id, span_pos;
 static int (*span_store)(uint64_t addr, const uint8_t *bytes, int n);
 
 static int record_store(uint64_t addr, const uint8_t *bytes, int n) {
-    if (!(span_store ? span_store : store_main)(addr, bytes, n)) return 0;
+    if (!(span_store ? span_store(addr, bytes, n) : store_main(NULL, addr, bytes, n))) return 0;
     if (nspans == cap_spans) {
         int cap = cap_spans ? 2 * cap_spans : 256;
         DataSpan *grown = realloc(spans, (size_t)cap * sizeof *spans);
