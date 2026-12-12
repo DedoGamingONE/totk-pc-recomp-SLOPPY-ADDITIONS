@@ -43,6 +43,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Texture packs** in the F1 menu opens the HDPacks download page and imports a local ZIP, 7z or RAR archive.
+  Other mods keep their textures, including textures split into several files. The tab shows how many files were
+  overridden. Switch a pack off and restart to play without it.
+- **ZGW and HDPacks** can run together with Extra texture heap left at 0. On 1.2.1 the port keeps texture offsets
+  within 32 bits. On 1.4.3 it recognises the ZGW heap settings and reserves space for the pack and its parent heap.
 - **Descend says why it is off.** When an enabled mod changes the same game code as the built-in Descend (Master
   Cycle Zero, Ultimate Ascend installed as a mod), Descend stays off. The Quality of Life row now shows that greyed out
   with the mod's name, instead of an "on" that does nothing (#53).
