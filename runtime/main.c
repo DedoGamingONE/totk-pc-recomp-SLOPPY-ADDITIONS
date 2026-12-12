@@ -92,15 +92,17 @@ void rt_logf(const char *fmt, ...) {
 // read, a few milliseconds after the process starts. Off, the lines are as before, which the log parsers in tools/
 // expect.
 static int log_time_on(uint64_t *t0) {
-    static int on = -1;
-    static uint64_t start;
-    if (on < 0) {
+    // Publish the setting and origin together even if two threads log the first line at once.
+    static uint64_t origin;
+    uint64_t value = __atomic_load_n(&origin, __ATOMIC_RELAXED);
+    if (!value) {
         const char *e = getenv("TOTK_LOG_TIME");
-        start = plat_now_ns();
-        __atomic_store_n(&on, e && e[0] == '1', __ATOMIC_RELEASE);
+        uint64_t first = e && !strcmp(e, "1") ? plat_now_ns() : UINT64_MAX;
+        if (__atomic_compare_exchange_n(&origin, &value, first, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+            value = first;
     }
-    *t0 = start;
-    return __atomic_load_n(&on, __ATOMIC_ACQUIRE);
+    *t0 = value;
+    return value != UINT64_MAX;
 }
 
 void rt_log(const char *fmt, ...) {

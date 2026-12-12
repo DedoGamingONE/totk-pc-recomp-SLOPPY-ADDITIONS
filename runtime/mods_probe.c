@@ -130,6 +130,13 @@ static void probe_data(const char *root) {
         img[3] = 0x14;
         CHECK(mods_exefs_data(w, base, sizeof img, 8, store_buffer) == -1 && !img[0] && img[3] == 0x14,
               "a text line over bytes that are not zero keeps all out");
+        CHECK(mods_exefs_data(w, base, sizeof img, 8, NULL) == -1 && !img[0] && img[3] == 0x14,
+              "the direct store checks every text byte before writing");
+        memset(img, 0, sizeof img);
+        CHECK(mods_exefs_data(z, base, sizeof img, 8, NULL) == 4 && !memcmp(img + 4, "\xC0\x03\x5F\xD6", 4),
+              "the direct store accepts a zero text gap");
+        CHECK(mods_exefs_data(z, base, sizeof img, 8, NULL) == -1,
+              "reusing a region never skips the zero check on a later patch");
         // every enabled mod as at start: X and Y write the same byte, and Y, the higher one, wins as its RomFS files
         // would; P and Q stay out as above
         memset(img, 0, sizeof img);
