@@ -4,6 +4,8 @@ This tab sits in the **Extras** group of the left rail; **F1** opens the menu.
 
 [← previous tab](mods.md) · [All tabs](../settings-menu.md) · [next tab →](cheats.md)
 
+![Texture packs tab](../images/tabs/texture-packs.png)
+
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **4K Texture Pack (HDPacks)** | | | | |
