@@ -48,6 +48,9 @@ The latest setup includes the features below. Each dated entry records what chan
   overridden. Switch a pack off and restart to play without it.
 - **ZGW and HDPacks** can run together with Extra texture heap left at 0. On 1.2.1 the port keeps texture offsets
   within 32 bits. On 1.4.3 it recognises the ZGW heap settings and reserves space for the pack and its parent heap.
+- **Menu background:** put a PNG, JPG, BMP or TGA picture in the `backgrounds` folder next to `totk.exe` and pick it
+  on the General tab of the settings menu. It fills the screen behind the menu while the menu is open; Fit (cover,
+  contain, stretch), Darken and Blur set how it looks. A request from the community Discord.
 
 ## 1.4.2 — 2026-12-12
 

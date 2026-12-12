@@ -572,6 +572,16 @@
 # picture, matching the light they cast; 0 keeps them fully saturated. Changes take effect at once.
 # hdr_hue = 70
 
+# Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. Put PNG, JPG, BMP or TGA
+# files in the backgrounds folder next to totk.exe and name one here (or pick it on the General tab); off shows the
+# game behind the menu. menu_bg_fit: cover fills the screen and crops, contain shows the whole picture with black
+# bars, stretch fills the screen. menu_bg_dim darkens it in percent (0 to 90) so the menu text stays readable;
+# menu_bg_blur softens it, in pixels at 1080p (0 to 40). All apply at once.
+# menu_bg = off
+# menu_bg_fit = cover
+# menu_bg_dim = 40
+# menu_bg_blur = 0
+
 [language]
 # Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). Default: the Windows locale.
 # locale = en-US
