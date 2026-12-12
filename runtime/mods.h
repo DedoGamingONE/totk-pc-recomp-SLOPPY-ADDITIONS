@@ -103,6 +103,9 @@ void mods_exefs_switch(void);
 // 1 when the built-in Descend (patch set `descend`) may run: built for this game version, its data stored, and no
 // enabled mod replacing it. The QOL tab switches it only then (runtime/ui/menu.cpp qol_apply).
 int mods_descend_usable(void);
+// Why it may or may not run, for the QOL row: 0 not built for this game version, 1 usable, 2 its data could not all be
+// stored, 3 an enabled mod replaces it (*by: that mod's name, else ""). by may be NULL.
+int mods_descend_state(const char **by);
 // What mods_exefs_switch does with main's image at base (size bytes, code below code_end; size 0: no data stored), for
 // every enabled mod from the bottom one up, so that the top mod's data writes win where two mods write the same bytes.
 // store as for mods_exefs_data.
