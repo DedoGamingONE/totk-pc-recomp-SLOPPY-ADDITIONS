@@ -48,6 +48,8 @@ The latest setup includes the features below. Each dated entry records what chan
   overridden. Switch a pack off and restart to play without it.
 - **ZGW and HDPacks** can run together with Extra texture heap left at 0. On 1.2.1 the port keeps texture offsets
   within 32 bits. On 1.4.3 it recognises the ZGW heap settings and reserves space for the pack and its parent heap.
+- **Hardware ray tracing is marked broken** in the Lighting tab. Its shadows flicker all the time, so leave it off
+  until it is fixed (#37).
 
 ## 1.4.2 — 2026-12-12
 

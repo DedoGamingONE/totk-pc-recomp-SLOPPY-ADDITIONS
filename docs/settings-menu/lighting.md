@@ -25,11 +25,11 @@ This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 | Screen-space GI (SSGI) | [`ssgi_quality`](../../totk.ini.example#L526) | choice | off | off, low, medium, high |
 | SSGI bounce intensity | [`ssgi_bounce`](../../totk.ini.example#L527) | slider | 100 | 0 to 200 % |
 | **Hardware ray tracing** | | | | |
-| Hardware ray tracing (Exp.) | [`hwrt`](../../totk.ini.example#L531) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) |
+| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L531) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) |
 | Hardware RT strength | [`hwrt_strength`](../../totk.ini.example#L532) | slider | 100 | 0 to 150 % (live) |
 | RT shadow softness | [`hwrt_softness`](../../totk.ini.example#L533) | slider | 35 | 0 to 100 % sun penumbra softness (live) |
 | RT world static cache | [`rt_static_cache`](../../totk.ini.example#L561) | on/off | 1 | 1=persistent 64 m world-space static BLAS cell cache for behind-camera RT geometry (live) |
-| Hardware ray tracing (Exp.) | [`hwrt`](../../totk.ini.example#L531) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) |
+| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L531) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) |
 | **Style** | | | | |
 | Cel shading | [`cel_shading`](../../totk.ini.example#L510) | on/off | 1 | Cel shading (1 = on, the game's stylized toon shading; 0 = off, smooth PBR lighting). |
 
