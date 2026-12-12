@@ -2361,9 +2361,9 @@ static void tab_qol(float scale) {
         if (descend == 3) snprintf(why, sizeof why, menu_text(UI_MENU_QOL_DESCEND_BY_MOD), by);
         else snprintf(why, sizeof why, "%s", menu_text(descend == 2 ? UI_MENU_QOL_DESCEND_NO_DATA
                                                                      : UI_MENU_QOL_DESCEND_NO_VERSION));
-        ImGui::BeginDisabled();
+        // Keep the row focusable so mouse and controller users can read the reason in the side pane.
+        opt_disable_next_text("");
         opt_toggle_text("##descend_off", menu_text(UI_MENU_QOL_DESCEND), why, false);
-        ImGui::EndDisabled();
     }
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
     opt_end();
