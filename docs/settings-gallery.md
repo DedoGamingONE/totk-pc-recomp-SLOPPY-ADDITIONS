@@ -1,6 +1,6 @@
 # Settings gallery
 
-Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. These menu-only captures use release 1.4.1 on game 1.2.1. Installed files and hardware can change the rows you see.
+Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. These menu-only captures use game 1.2.1. The Texture packs tab comes from the preview build. The other tabs show release 1.4.1. Installed files and hardware can change the rows you see.
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -10,7 +10,7 @@ Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to op
 
 **System** · [Controls](#controls) · [Keybinds](#keybinds) · [Sound](#sound) · [General](#general) · [Advanced](#advanced)
 
-**Extras** · [Amiibo](#amiibo) · [Mods](#mods) · [Cheats](#cheats) · [Quality of life](#quality-of-life)
+**Extras** · [Amiibo](#amiibo) · [Mods](#mods) · [Texture packs](#texture-packs) · [Cheats](#cheats) · [Quality of life](#quality-of-life)
 
 ## Screen
 
@@ -119,6 +119,12 @@ Select a dump from your own collection, tap it and lift it from the reader. Fold
 [![Mods tab](images/tabs/mods.png)](images/tabs/mods.png)
 
 Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
+
+## Texture packs
+
+[![Texture packs tab](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
+
+Import a downloaded archive, then restart. When a mod and a texture pack replace the same texture, the mod takes priority. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
 
 ## Cheats
 
