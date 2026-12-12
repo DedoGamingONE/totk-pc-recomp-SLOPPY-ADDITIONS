@@ -464,6 +464,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "floor or the ground, a green marker shows where Link comes out, and A goes there "
                                  "(Depths over a route down to the Depths). Game versions 1.2.1 and 1.4.3. Off is "
                                  "vanilla Ascend. Based on Ultimate Ascend (MIT).",
+    [UI_MENU_QOL_DESCEND_BY_MOD] = "Off: the mod %s changes the same game code, so the built-in Descend stays off while "
+                                   "that mod is on. Turn the mod off on the Mods tab and restart to use Descend.",
+    [UI_MENU_QOL_DESCEND_NO_DATA] = "Off: the built-in Descend could not store its data in the game's code at start "
+                                    "(totk.log says why), so it stays off.",
+    [UI_MENU_QOL_DESCEND_NO_VERSION] = "Not available: the built-in Descend is built for game versions 1.2.1 and 1.4.3 only.",
 
     [UI_MENU_COORDS] = "Link coordinates",
     [UI_MENU_COORDS_DESC] = "The live player position (x, y, z) in the top left corner, refreshed five times a second; made for live view support in the updated ZGW companion app map editions. Off hides it.",
