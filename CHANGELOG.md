@@ -51,6 +51,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Descend says why it is off.** When an enabled mod changes the same game code as the built-in Descend (Master
   Cycle Zero, Ultimate Ascend installed as a mod), Descend stays off. The Quality of Life row now shows that greyed out
   with the mod's name, instead of an "on" that does nothing (#53).
+- **Hardware ray tracing is marked broken** in the Lighting tab. Its shadows flicker all the time, so leave it off
+  until it is fixed (#37).
 
 ## 1.4.2 — 2026-12-12
 
