@@ -408,6 +408,28 @@ class RuntimeAbiTest(unittest.TestCase):
         (self.rt / 'input.c').write_text('a control change')
         self.assertEqual((self.abi('shader'), self.abi('plugin')), (shader, plugin))
 
+    def test_only_literal_menu_values_are_ignored(self):
+        catalog = self.rt / 'ui_text.c'
+        original = ('[UI_MENU_TITLE] = "Say \\"hi\\"", [UI_MENU_HINT] = "One "\n  "line",\n'
+                    '[UI_SWKBD_DEFAULT_NAME] = "Horse",\n[UI_MENU_PATH] = "Open " EXE_FILE,\n'
+                    'const char *ui_text_lang(void) { return "en"; }\n')
+        catalog.write_text(original)
+        plugin = self.abi('plugin')
+        catalog.write_text(original.replace(r'Say \"hi\"', 'Settings').replace('"One "\n  "line"', '"Help"'))
+        self.assertEqual(self.abi('plugin'), plugin)
+        for before, after in [('UI_MENU_TITLE', 'UI_MENU_OTHER'), ('Horse', 'Name'), ('Open', 'Run'), ('"en"', '"fr"')]:
+            with self.subTest(before=before):
+                catalog.write_text(original.replace(before, after))
+                self.assertNotEqual(self.abi('plugin'), plugin)
+
+    def test_other_shader_sources_and_the_dof_host_still_invalidate(self):
+        (self.rt / 'shaders').mkdir()
+        for name in ('shaders/new.comp', 'vk_dof.c'):
+            with self.subTest(name=name):
+                old = self.abi('shader')
+                (self.rt / name).write_text('new')
+                self.assertNotEqual(self.abi('shader'), old)
+
     def test_a_pipeline_change_moves_the_shader_digest_only(self):
         shader, plugin = self.abi('shader'), self.abi('plugin')
         (self.rt / 'vk_pipeline.c').write_text('another pipeline key')
@@ -1133,10 +1155,13 @@ class LiftKeyTest(unittest.TestCase):
         plugin = self.dest / 'mods' / 'ZGW' / 'exefs'
         plugin.mkdir(parents=True)
         (plugin / 'subsdk9').write_bytes(b'plugin')
+        (runtime / 'ui_text.c').write_text('[UI_MENU_TITLE] = "Settings",')
         with mock.patch.object(steps, 'runtime_key', side_effect=AssertionError('the full runtime key is not used')):
             before = self.key()
             (runtime / 'ui').mkdir()
             (runtime / 'ui' / 'menu.cpp').write_text('a menu change')
+            self.assertEqual(self.key(), before)
+            (runtime / 'ui_text.c').write_text('[UI_MENU_TITLE] = "Options",')
             self.assertEqual(self.key(), before)
             (runtime / 'plugin_init.c').write_text('a service-run change')
             self.assertNotEqual(self.key(), before)
@@ -1185,6 +1210,17 @@ class PrepareKeysTest(unittest.TestCase):
         (self.runtime / 'vk_pipeline.c').write_text('another pipeline')
         self.assertNotEqual(self.shaders(), shaders)
         self.assertEqual(self.patches(), patches)
+
+    def test_photo_dof_is_built_into_the_runtime_without_preparing_game_shaders(self):
+        (self.runtime / 'shaders').mkdir()
+        shader = self.runtime / 'shaders' / 'photo_dof.comp'
+        header = self.runtime / 'photo_dof_spv.h'
+        shader.write_text('original')
+        header.write_text('original SPIR-V')
+        before = self.shaders()
+        shader.write_text('new blur')
+        header.write_text('updated SPIR-V')
+        self.assertEqual(self.shaders(), before)
 
     def test_a_patch_generator_change_writes_the_patches_only(self):
         shaders, patches = self.shaders(), self.patches()
@@ -1402,6 +1438,22 @@ class CompileKeyTest(unittest.TestCase):
     def test_new_release_compiles_again(self):
         self.assertEqual(self.key('0.4.2+abc'), self.key('0.4.2+abc'))
         self.assertNotEqual(self.key('0.4.2+abc'), self.key('0.4.3+def'))
+
+    def test_the_full_runtime_key_still_rebuilds_menu_text_and_embedded_dof(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            runtime = root / 'runtime'
+            runtime.mkdir()
+            layout = SimpleNamespace(runtime=runtime, runtime_lib_for=lambda cpu: None, tools=root / 'tools',
+                                     deps=None, sysroot=None, clang='clang', dlls=[], release='dev', pgo=lambda v: None)
+            ctx = SimpleNamespace(layout=layout, keys={'lift': 'L'}, state={'version': '1.4.3'})
+            with mock.patch.object(steps.subprocess, 'run', return_value=SimpleNamespace(stdout='clang')):
+                for name in ('ui_text.c', 'photo_dof_spv.h'):
+                    with self.subTest(name=name):
+                        (runtime / name).write_text('original')
+                        before = steps.Compile().key(ctx)
+                        (runtime / name).write_text('changed')
+                        self.assertNotEqual(steps.Compile().key(ctx), before)
 
 
 class CompileLockedTest(unittest.TestCase):
@@ -1746,6 +1798,63 @@ def fake_release(root, version='1.0+abc'):
     (root / 'installer' / '__pycache__').mkdir()
     (root / 'installer' / '__pycache__' / 'x.pyc').write_bytes(b'')
     return layouts.release_layout(root)
+
+
+class KitCancellationTest(unittest.TestCase):
+    """Publication cancellation must not strand the installed tools under build-kit.old."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.setup, self.dest = root / 'setup', root / 'game'
+        self.setup.mkdir()
+        self.dest.mkdir()
+        (self.setup / 'VERSION').write_text('new release')
+        self.kit = self.dest / layouts.KIT
+        self.kit.mkdir()
+        (self.kit / 'VERSION').write_text('installed release')
+        (self.kit / 'old-only.txt').write_text('installed tools')
+        self.ctx = SimpleNamespace(layout=SimpleNamespace(root=self.setup), dest=self.dest,
+                                   reporter=Reporter(out=io.StringIO()))
+        uses = mock.patch.object(layouts, 'uses_kit', return_value=True)
+        items = mock.patch.object(layouts, 'KIT_ITEMS', ('VERSION',))
+        uses.start()
+        items.start()
+        self.addCleanup(uses.stop)
+        self.addCleanup(items.stop)
+
+    def test_cancel_during_publication_restores_the_installed_kit(self):
+        replace = os.replace
+        new = self.kit.with_name(layouts.KIT + '.new')
+
+        def cancel_new(src, dst):
+            if Path(src) == new:
+                raise KeyboardInterrupt
+            return replace(src, dst)
+
+        with mock.patch.object(steps.os, 'replace', side_effect=cancel_new):
+            with self.assertRaises(KeyboardInterrupt):
+                steps.Kit().run(self.ctx)
+        self.assertEqual((self.kit / 'VERSION').read_text(), 'installed release')
+        self.assertEqual((self.kit / 'old-only.txt').read_text(), 'installed tools')
+        self.assertFalse(self.kit.with_name(layouts.KIT + '.old').exists())
+
+    def test_failed_publication_restores_the_installed_kit(self):
+        replace = os.replace
+        new = self.kit.with_name(layouts.KIT + '.new')
+
+        def reject_new(src, dst):
+            if Path(src) == new:
+                raise PermissionError('new kit is still being scanned')
+            return replace(src, dst)
+
+        with mock.patch.object(steps.os, 'replace', side_effect=reject_new), \
+             mock.patch.object(steps, 'KIT_RETRY_SECONDS', 0):
+            with self.assertRaises(steps.InstallError) as error:
+                steps.Kit().run(self.ctx)
+        self.assertEqual(error.exception.id, 'kit.in_use')
+        self.assertEqual((self.kit / 'old-only.txt').read_text(), 'installed tools')
 
 
 @unittest.skipUnless(steps.os.name == 'nt', 'the build kit is Windows-only')

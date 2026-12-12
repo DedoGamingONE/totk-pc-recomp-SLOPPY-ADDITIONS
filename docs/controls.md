@@ -356,6 +356,18 @@ gyro all the time. Pick an activation the game does not need (a back button), or
 of the game's own motion. Under Steam the Steam Controller's gyro arrives already corrected, so it keeps a bias of its
 own (`gyro_bias_pad` ends in "(under Steam)").
 
+`gyro_roll_free = 1` (*Upright aim on a tilted handheld* on the Controls tab, live, off by default) is for handhelds,
+where the screen and the sensor are one device. The game splits the aim into pitch and yaw by the down the six-axis
+sensor reports; with the device rolled (one grip held lower) its x axis is no longer level, so tilting the screen up or
+down, a turn about that axis, partly counts as a turn about the vertical and the aim moves diagonally (#1721). With the
+switch on, `runtime/motion_fusion.c` `roll_free` hands the fusion each sample as the motion of the same controller
+without its roll: the rate about the x axis stays the pitch rate, the rate about the vertical without the x axis's part,
+scaled back to its full size, becomes the yaw rate about the up of a pose pitched like the device and not rolled, and
+the acceleration points along that pose's down with the measured magnitude. Calibration and the drift tracker still see
+the controller's own motion. A controller held level gets the same pitch and yaw either way. A rotation about the
+screen's normal (steering) still turns the aim by its part about the vertical, which a reclined screen has, as with
+the switch off. Changing the switch starts a fresh orientation.
+
 On Linux the gamepad keeps playing while the game window has no focus (#971), except in a game Steam started: the
 Steam overlay and Steam's menus (the Quick Access menu and the Steam menu in SteamOS's Game Mode) take the focus while
 they are open, and the presses meant for them must not reach the game too (#1462). Steam sets `SteamGameId` for its
@@ -403,3 +415,18 @@ seconds, to check that no frame waits for it.
 ## RenderDoc capture (blocked)
 
 `TOTK_RDOC=<frame>[,...]` (`runtime/rdoc_win.c`; `TOTK_RDOC_DIR`, `TOTK_RDOC_DLL`) loads RenderDoc before `vkCreateInstance`. RenderDoc hides `VK_EXT_external_memory_host`, which guest pool imports need (`runtime/vk_memory.c`); without it the back end gives CPU-visible pools shadow storage, as on any GPU without the extension (`vk_no_host_import`). Captures on that path are untested.
+
+## Descend with remapped controls
+
+Enable **F1 → Quality of life → Descend** and aim Ascend. Press the control assigned to **Left stick click**
+(default L3 or Left Ctrl). With a valid downward destination, press A to travel.
+
+If Link crouches instead, search `logs/totk.log` for `replaces the built-in Descend`. A mod that changes the
+same code takes priority at startup. In [issue #53](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/53)
+the recording contained `LCLICK` events and the log named Master Cycle Zero. Disable the named mod in **F1 → Mods**,
+restart and test again. The Quality of life switch cannot override a conflicting mod.
+
+If the log shows no conflict, check **F1 → Keybinds**. A custom gamepad binding replaces the default unless it
+includes `pad:default`. For example, `bind_lclick = key:default, pad:lpaddle1` keeps Left Ctrl and assigns
+the action to the first left paddle. Try Left Ctrl while aiming, then compare the assigned button with the
+default binding. If it still fails, include your game update, bindings and active mods in a [bug report](../README.md#reporting-a-problem).

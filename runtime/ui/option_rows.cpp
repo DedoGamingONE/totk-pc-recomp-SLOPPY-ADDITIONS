@@ -30,6 +30,7 @@ static const ImU32 kGrey = IM_COL32(110, 110, 102, 255);
 static float g_scale = 1;
 static bool g_focus_req, g_take_first;   // opt_focus_first: requested / this page's first row takes it
 static char g_focus_key[64];             // opt_focus_key: the row that takes the cursor when it is next drawn
+static char g_last_key[64];              // the row that last had the cursor on this page: opt_focus_restore
 static bool g_held;                      // the last row's left / right has been held a while (steppers go faster)
 static float g_bottom;                   // opt_reserve_bottom: kept free under the panes
 static float g_reserve_right;            // opt_reserve_right: kept free on the right for the menu's tab rail
@@ -58,7 +59,15 @@ static void desc_set(Desc &d, const char *desc, const char *key, const CfgMeta *
         snprintf(d.text + n, sizeof d.text - n, "\n\n%s", menu_text(UI_MENU_AFTER_RESTART));
 }
 
-void opt_focus_first(void) { g_focus_req = true; }
+void opt_focus_first(void) {
+    g_focus_req = true;
+    g_last_key[0] = 0;   // a new page: the row kept from the last one is not on it
+}
+
+void opt_focus_restore(void) {
+    if (g_last_key[0]) opt_focus_key(g_last_key);
+    else opt_focus_first();
+}
 
 void opt_long_desc_next(const char *text) { g_long_next = text && *text ? text : NULL; }
 
@@ -224,6 +233,7 @@ static int row_text(const char *key, const char *label, const char *desc, const 
         g_take_first = false;
         if (to_key) g_focus_key[0] = 0;
     }
+    if (ImGui::IsItemFocused()) snprintf(g_last_key, sizeof g_last_key, "%s", key);
     bool hov = ImGui::IsItemHovered(), foc = ImGui::IsItemFocused() && ImGui::GetCurrentContext()->NavCursorVisible;
     int step = clicked && !off ? 2 : 0;
     g_held = false;
@@ -527,7 +537,11 @@ static int entry_row(const char *id, const char *label, const char *desc, const 
     char c = entry_char(accept);
     if (c && len + 1 < sizeof g_entry_buf - 4) g_entry_buf[len++] = c, g_entry_buf[len] = 0;
     if (ImGui::IsKeyPressed(ImGuiKey_Backspace) && len) g_entry_buf[--len] = 0;
-    if (s != 2 && !ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) return 0;   // A, Enter or a click sets it
+    // A, Enter or a click sets it. Enter is read here, not left to ImGui's nav activation (s == 2): ImGui only activates
+    // while its nav cursor shows, and a mouse click on the row hides it, so Enter after a click did nothing. Win32 sends
+    // the keypad's Enter as VK_RETURN too (menu_win.cpp key_of), so ImGuiKey_Enter covers both there.
+    bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
+    if (s != 2 && !enter) return 0;
     g_entry_id[0] = 0;
     if (!len) return 0;   // nothing typed: the value stays
     snprintf(out, cap, "%s", g_entry_buf);
@@ -719,6 +733,7 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
             g_take_first = false;
             if (to_key) g_focus_key[0] = 0;
         }
+        if (ImGui::IsItemFocused()) snprintf(g_last_key, sizeof g_last_key, "%s", id);
         bool hov = ImGui::IsItemHovered(), foc = ImGui::IsItemFocused() && ImGui::GetCurrentContext()->NavCursorVisible;
         row_foc |= foc;
         row_hov |= hov;

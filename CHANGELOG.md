@@ -5,12 +5,14 @@ The fork's releases, newest first. Each is a tag on `main` with a setup on the
 [TotK Recomp 0.5.1](https://github.com/valentderah/totk-pc-recomp) (v1.0–v1.2), its 0.5.2 line (v1.3 to v1.3.6.1)
 and its 0.5.3 preview (v1.3.6.2 on).
 
-## Features in 1.3.6 and later
+## Current features
 
-Every feature the current release includes, as of 1.3.6; each release below lists only its own changes. The release
-notes of 1.3.6 and every later release repeat this section (`tools/release_notes.py`), and the README's "What's in"
-box says the same. A later release adds or changes bullets here.
+The latest setup includes the features below. Each dated entry records what changed in that release.
 
+- **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
+  (1280×720 to 7680×4320) or render scale (25–400%).
+- **Saved presets and camera paths** let you revisit a colour grade or replay a camera move.
+- **Faster setup and repeat starts** shorten prompt generation and reuse the merged resource table for unchanged mods.
 - **Graphics suite:** colour grading with 10-bit SDR and `.cube` LUTs, XeGTAO ambient occlusion, screen-space
   reflections and GI, SMAA / SSAA / MSAA, DLSS models M and L, a cel shading toggle, and memory-guarded resolution,
   shadow and grass options. All off by default.
@@ -20,8 +22,8 @@ box says the same. A later release adds or changes bullets here.
 - **Free camera and photo mode:** orbit, roll, live field of view, slow motion, keyframe paths and depth of field.
 - **14 native cheats, unlimited amiibo and a rare-drop selector,** all off by default.
 - **Keybinds tab:** every hotkey and the Switch button remapping in one place, a screenshot key, a colour grade
-  bypass key, the controller's Capture button, the F9 cursor key, and a frame rate limit picked from the usual rates
-  or typed in exactly (30–240 fps).
+  bypass key, the controller's Capture button and the F9 cursor key.
+- **General tab** offers common frame rate limits and exact values from 30 to 240 fps.
 - **Hide / show the game HUD on a key or gamepad button** (F12 by default, the Home button bindable for the free
   camera combo too), and the HUD hides on its own while the free camera is on (on by default).
 - **Update from inside the game:** *F1 › General › Updates* checks, downloads and installs a new release and starts
@@ -46,6 +48,49 @@ box says the same. A later release adds or changes bullets here.
   overridden. Switch a pack off and restart to play without it.
 - **ZGW and HDPacks** can run together with Extra texture heap left at 0. On 1.2.1 the port keeps texture offsets
   within 32 bits. On 1.4.3 it recognises the ZGW heap settings and reserves space for the pack and its parent heap.
+
+## 1.4.2 — 2026-12-12
+
+**In short:** Version 1.4.2 brings in fixes from upstream TotK Recomp (the Colgera fight on 1.2.1, three rendering
+glitches, audio and save safety, gamepad bindings), makes the setup faster, and adds a first, experimental Linux
+download.
+
+- **Experimental Linux AppImage:** every release from now on also has `SLOPPY-ADDITIONS-<version>-linux-x86_64.AppImage`.
+  It has passed its build and setup-window checks but has not been played on Linux yet; the README's "Linux
+  (experimental)" section lists what does not work there.
+- **Faster setup:** finding the game's functions took about 109 s on game 1.4.3 and now takes about 3 s, with the same
+  generated code byte for byte.
+
+- **Colgera finishes its fight above 30 fps on 1.2.1:** the boss turned at half speed at 60 fps, circled too wide and
+  never started its second-phase tornado attack. It now turns at the 1.4.3 rate (`ai_turn_fix`, on by default).
+- **Rendering:** the shrine monk's last line no longer shows a glow of shuffled blocks; black rectangles no longer
+  flicker on shrine floors; Hyrule Castle's floor tiles and dirt no longer swap in small squares; contact shadows stay
+  out of caves and wells the sun cannot reach; an out-of-range colour setting no longer turns the picture black.
+- **Audio:** a silent looping sound can no longer stop all game audio; music, effects and voice keep their own volume
+  when streams share a buffer; a new audio device that fails to start keeps the old one playing; master volume goes
+  up to 200%.
+- **Saves:** quicksave keeps the previous copy until the new one is complete; a damaged folder listing can no longer
+  publish an incomplete save; manually named folders in `save-backup` are never rotated away; a second game started on
+  the same profile is refused; profile and save folders may be symlinks or junctions.
+- **Input:** reassigning a button in Controls moves it off every other action that shared it; a motion controller
+  Steam Input hides is retried after a failed open; `gyro_roll_free` keeps aim level on a rolled handheld.
+- **Smaller fixes:** cheat files with old Mac line endings load every entry; the settings menu reopens on the row you
+  left; the Controls page notices when its prompt files are ready; the build kit is restored when an upgrade is
+  cancelled; RecompLauncher asks for `prod.keys` per game; AMD-only GPU markers stay off on NVIDIA.
+
+## 1.4.1 — 2026-12-12
+
+**In short:** Version 1.4.1 fixes two things: a value typed into a settings row after clicking it is kept when you
+press Enter, and the photo-mode depth of field no longer crawls with grain or pumps while it focuses.
+
+- **Typed values set on Enter after a click:** clicking a value to type over it and then pressing Enter dropped the
+  number; only a click elsewhere kept it. Enter now sets it, the same as on a row reached with the keyboard.
+
+- **Steadier depth of field in the free camera:** the blur was sampled in a pattern that turned every frame, so it
+  crawled with grain even with the camera standing still; the pattern now stays put. Auto-focus eases to a new
+  distance over a few frames instead of jumping each time grass, an arm or a particle crosses the middle of the
+  picture. A wide blur takes more samples (up to 64) so it no longer breaks into separate copies of the image, counted
+  from the blur at 1080p so a 4K screen does not pay twice: about 4 ms a frame at 4K, as before.
 
 ## 1.4 — 2026-12-12
 
