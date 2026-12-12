@@ -2315,6 +2315,7 @@ static void tab_advanced(float scale) {
 extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
+extern "C" int mods_descend_state(const char **by);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
 // own their switches. The QOL rows own theirs, so this applies them, every frame the settings changed (cfg_version), so a
@@ -2350,7 +2351,21 @@ static void tab_qol(float scale) {
     opt_begin("##qol", scale);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
-    opt_toggle("TOTK_DESCEND", UI_MENU_QOL_DESCEND, UI_MENU_QOL_DESCEND_DESC);
+    // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
+    // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
+    const char *by = "";
+    const int descend = mods_descend_state(&by);
+    if (descend == 1) {
+        opt_toggle("TOTK_DESCEND", UI_MENU_QOL_DESCEND, UI_MENU_QOL_DESCEND_DESC);
+    } else {
+        char why[512];
+        if (descend == 3) snprintf(why, sizeof why, menu_text(UI_MENU_QOL_DESCEND_BY_MOD), by);
+        else snprintf(why, sizeof why, "%s", menu_text(descend == 2 ? UI_MENU_QOL_DESCEND_NO_DATA
+                                                                     : UI_MENU_QOL_DESCEND_NO_VERSION));
+        // Keep the row focusable so mouse and controller users can read the reason in the side pane.
+        opt_disable_next_text("");
+        opt_toggle_text("##descend_off", menu_text(UI_MENU_QOL_DESCEND), why, false);
+    }
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
     opt_end();
 }
