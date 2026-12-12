@@ -87,9 +87,27 @@ void rt_logf(const char *fmt, ...) {
     va_end(ap);
 }
 
+// TOTK_LOG_TIME=1 (environment only, off by default): every [host] line starts with the seconds since the first log
+// line, "[host] +1.234 cfg: ...", so the start of a run can be split into its phases. The first line is the config
+// read, a few milliseconds after the process starts. Off, the lines are as before, which the log parsers in tools/
+// expect.
+static int log_time_on(uint64_t *t0) {
+    static int on = -1;
+    static uint64_t start;
+    if (on < 0) {
+        const char *e = getenv("TOTK_LOG_TIME");
+        start = plat_now_ns();
+        __atomic_store_n(&on, e && e[0] == '1', __ATOMIC_RELEASE);
+    }
+    *t0 = start;
+    return __atomic_load_n(&on, __ATOMIC_ACQUIRE);
+}
+
 void rt_log(const char *fmt, ...) {
     char buf[2048];
-    int n = snprintf(buf, sizeof buf, "[host] ");
+    uint64_t t0;
+    int n = log_time_on(&t0) ? snprintf(buf, sizeof buf, "[host] +%.3f ", (double)(plat_now_ns() - t0) / 1e9)
+                             : snprintf(buf, sizeof buf, "[host] ");
     va_list ap;
     va_start(ap, fmt);
     int k = vsnprintf(buf + n, sizeof buf - n - 1, fmt, ap);
