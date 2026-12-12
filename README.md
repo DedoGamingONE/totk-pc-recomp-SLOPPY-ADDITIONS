@@ -48,7 +48,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 |---|---|---|
 | [![Custom game resolution](docs/images/tabs/screen.png)](docs/settings-gallery.md#screen) | [![SDR Chroma](docs/images/tabs/color.png)](docs/settings-gallery.md#color) | [![Depth of field](docs/images/focus/depth.png)](docs/settings-gallery.md#free-camera) |
 
-**[All 15 tabs in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
+**[All 16 tabs in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
 [Controls](#controls-and-hotkeys) · [Mods and ZGW](#zgw-mod-support) · [Limitations](#known-limitations) ·
 [Docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Suggest a feature](#suggesting-a-feature) · [Report a problem](#reporting-a-problem) · [Discord](https://discord.gg/SwQAXwrNHd)
 
@@ -248,8 +248,8 @@ baseline and CSV export, so you can measure the options on your own card.
 
 `F1` opens the menu over the game or the loading screen; the game keeps running behind it. Click a slider value, type a number and press Enter to keep it. The window has three columns:
 
-1. **The tab rail** (left): **15 tabs** in four groups. *Graphics* (Screen, Lighting, Anti-aliasing, Color), *Camera*
-   (Camera, Free camera), *System* (Controls, Keybinds, Sound, General, Advanced) and *Extras* (Amiibo, Mods, Cheats,
+1. **The tab rail** (left): **16 tabs** in four groups. *Graphics* (Screen, Lighting, Anti-aliasing, Color), *Camera*
+   (Camera, Free camera), *System* (Controls, Keybinds, Sound, General, Advanced) and *Extras* (Amiibo, Mods, Texture packs, Cheats,
    Quality of life). `L`/`R` or `Q`/`E` change tab; a click works too.
 2. **The rows** (middle): the tab's settings under yellow section headers. The focused row has the gold frame. The
    arrows and the stick move between rows; left and right step the value, and holding them speeds up.
