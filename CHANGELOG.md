@@ -48,6 +48,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Hide quest hint in speech bubbles** in Quality of life hides the red quest icon and its shadow after a restart.
+  Text, map markers and quest notifications stay visible. Off by default.
+
 - **Per-device presets on first start:** detects Steam Deck (LCD/OLED, 1280×800 16:10), ASUS ROG Ally, Lenovo Legion
   Go / Go S, MSI Claw and desktop GPU tiers (high/mid/entry) from DMI and GPU adapter name. Pre-fills a tested preset
   on fresh installs in the setup window and exposes a one-click *Recommended for this PC* reset in both the setup and

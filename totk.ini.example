@@ -1015,3 +1015,6 @@
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.
 # hide_item_sparkle = 0
+# Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
+# Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
+# hide_dialogue_hint = 0

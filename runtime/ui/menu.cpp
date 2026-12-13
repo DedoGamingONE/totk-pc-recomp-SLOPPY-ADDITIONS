@@ -2413,6 +2413,7 @@ static void tab_qol(float scale) {
         opt_disable_next_text("");
         opt_toggle_text("##descend_off", menu_text(UI_MENU_QOL_DESCEND), why, false);
     }
+    opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
     opt_end();
 }
