@@ -8,7 +8,9 @@
 //                                      does for titles that declare save data
 //   <profile>/save-tx/                 the save mount's working copy and Commit's staging (section "save
 //                                      transactions")
-//   <profile>/save-backup/<time>/      the three committed saves before the current one
+//   <profile>/save-backup/<time>-<reason>/
+//                                      automatic commit and boot save snapshots (each with manifest.json), plus
+//                                      protected manual/pre-* snapshots; legacy <time>/ folders count as commits
 //   <profile>/temp/                    emptied at start
 //   <profile>/cache/<index>/           cache storage
 //   <profile>/sdcard/                  the SD card a mod plugin mounts (MountSdCard, under any mount name: Zonai
@@ -23,10 +25,12 @@
 #include <string.h>
 #include <time.h>
 
+#include "cfg.h"
 #include "fs.h"
 #include "host.h"
 #include "platform/platform.h"
 #include "romfs_path.h"
+#include "sha256.h"
 
 #define TOTK_APPLICATION_ID 0x0100f2c0115b6000ull
 #define FILE_BASE 0x200000000ull
@@ -209,10 +213,12 @@ static int remove_tree_retry(const char *path) {
 //   ready-<n> present    the highest n is the newest save and (3) to (5) run (roll forward); the others are deleted;
 //   save/<uid> absent    with no ready-<n> either, old goes back to save/<uid>.
 // Then old, if present, goes to save-backup, and work (changes no Commit took) is deleted.
-#define SAVE_BACKUPS 3
+#define SAVE_BACKUPS_DEFAULT 3
+#define SAVE_BOOT_BACKUPS_DEFAULT 10
 #define COPY_CHUNK (1u << 20)
 
 static char tx_root[1100], backup_root[1100], new_root[1100], old_root[1100];
+static char save_uid_hex[33];   // active user UID as 32 lowercase hex digits (manifest.json "user")
 static char ready_root[1100];   // the newest finished commit not swapped in, empty when none
 static unsigned ready_seq;      // the highest ready-<n> this run made or found
 static PlatMutex tx_lock = PLAT_MUTEX_INIT;   // taken before lock, never inside it
@@ -374,98 +380,402 @@ static int same_tree(const char *a, const char *b) {
     return same;
 }
 
-// Only rotate names the game generates. A player's "1-before-update" or a renamed backup ending in
-// "-manual" must neither set the next timestamp nor be recursively deleted as an old backup.
-static int backup_name(const char *s) {
+// ---- save backup store (<profile>/save-backup/<UTC time>-<reason>/ + manifest.json)
+// Categories: commit (including legacy <UTC time> folders with no reason suffix), boot, and protected safety/manual
+// snapshots (manual, pre-edit, pre-import, pre-restore, pre-update). Commit retention prunes only commit entries; boot
+// retention prunes only boot entries; protected and player-named folders are never pruned.
+enum { BK_NONE = 0, BK_COMMIT, BK_BOOT, BK_PROTECTED };
+
+static int save_backups_limit(void) {
+    int n = cfg_int("TOTK_SAVE_BACKUPS");
+    if (n < 1) n = SAVE_BACKUPS_DEFAULT;
+    return n > 50 ? 50 : n;
+}
+
+static int save_boot_backups_limit(void) {
+    const char *v = cfg_get("TOTK_SAVE_BOOT_BACKUPS");
+    if (!v || !*v) return SAVE_BOOT_BACKUPS_DEFAULT;
+    int n = cfg_int("TOTK_SAVE_BOOT_BACKUPS");
+    return n < 0 ? 0 : n > 50 ? 50 : n;
+}
+
+// Parse a backup folder name: YYYYMMDD-HHMMSS-mmm[-NNN][-<reason>]. Returns BK_* (BK_NONE for player-named or invalid
+// folders). *legacy is set to 1 for pre-C03 timestamp-only folders (counted as BK_COMMIT).
+static int backup_parse(const char *s, int *legacy) {
+    if (legacy) *legacy = 0;
     const char *digits = "0123456789";
     if (strspn(s, digits) != 8 || s[8] != '-' || strspn(s + 9, digits) != 6 || s[15] != '-' ||
-        strspn(s + 16, digits) != 3) return 0;
+        strspn(s + 16, digits) != 3) return BK_NONE;
     int year, month, day, hour, minute, second;
-    if (sscanf(s, "%4d%2d%2d-%2d%2d%2d", &year, &month, &day, &hour, &minute, &second) != 6) return 0;
+    if (sscanf(s, "%4d%2d%2d-%2d%2d%2d", &year, &month, &day, &hour, &minute, &second) != 6) return BK_NONE;
     static const int days[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     int leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
     if (!year || month < 1 || month > 12 || day < 1 || day > days[month] + (month == 2 && leap) ||
-        hour > 23 || minute > 59 || second > 59) return 0;
-    if (!s[19]) return 1;
-    // Collisions use -001, -002, ...; older builds used -1, -2, ...
-    if (s[19] != '-' || !s[20]) return 0;
-    const char *suffix = s + 20;
-    size_t n = strspn(suffix, digits);
-    // Leave oversized counters alone. Eighteen digits leave room for the increment in rotate_backup.
-    return !suffix[n] && n <= 18 && (suffix[0] != '0' || (n == 3 && strcmp(suffix, "000")));
+        hour > 23 || minute > 59 || second > 59) return BK_NONE;
+    if (!s[19]) {
+        if (legacy) *legacy = 1;
+        return BK_COMMIT;
+    }
+    if (s[19] != '-' || !s[20]) return BK_NONE;
+    const char *p = s + 20;
+    if (p[0] >= '0' && p[0] <= '9') {
+        // Collisions use -001, -002, ...; older builds used -1, -2, ...
+        size_t n = strspn(p, digits);
+        if (!n || n > 18) return BK_NONE;
+        if (p[0] == '0' && !(n == 3 && strncmp(p, "000", 3) != 0)) return BK_NONE;
+        p += n;
+        if (!*p) {
+            if (legacy) *legacy = 1;
+            return BK_COMMIT;
+        }
+        if (*p != '-') return BK_NONE;
+        p++;
+    }
+    if (!strcmp(p, "commit")) return BK_COMMIT;
+    if (!strcmp(p, "boot")) return BK_BOOT;
+    if (!strcmp(p, "manual") || !strcmp(p, "pre-edit") || !strcmp(p, "pre-import") || !strcmp(p, "pre-restore") ||
+        !strcmp(p, "pre-update")) return BK_PROTECTED;
+    return BK_NONE;
+}
+
+static int backup_name(const char *s) {
+    int k = backup_parse(s, NULL);
+    return k == BK_COMMIT || k == BK_BOOT;
 }
 
 // Only called on validated names. Order equal timestamps by collision number: -1000 follows -999,
 // and older unpadded numbers such as -9 precede -010.
 static unsigned long long backup_number(const char *name) {
-    return name[19] ? strtoull(name + 20, NULL, 10) : 0;
+    if (name[19] != '-' || name[20] < '0' || name[20] > '9') return 0;
+    return strtoull(name + 20, NULL, 10);
 }
+
+typedef struct { char name[64]; int kind, legacy; } BackupEntry;
+typedef struct { BackupEntry *e; int n; } BackupList;
 
 static int backup_cmp(const void *a, const void *b) {
-    int cmp = strncmp(a, b, 19);
+    const char *sa = a, *sb = b;
+    int cmp = strncmp(sa, sb, 19);
     if (cmp) return cmp;
-    unsigned long long x = backup_number(a), y = backup_number(b);
-    return x == y ? strcmp(a, b) : x < y ? -1 : 1;
+    unsigned long long x = backup_number(sa), y = backup_number(sb);
+    return x == y ? strcmp(sa, sb) : x < y ? -1 : 1;
 }
 
-// The backups' folder names (digits first), sorted: oldest first, as rotate_backup names them in creation order.
-// An incomplete listing returns -1: rotation must neither choose a name nor prune from it.
-static int backup_names(char (*names)[48]) {
-    int n = 0;
+static int backup_entry_cmp(const void *a, const void *b) {
+    return backup_cmp(((const BackupEntry *)a)->name, ((const BackupEntry *)b)->name);
+}
+
+// List all valid snapshot folders in backup_root (oldest first). Returns 0 on success, -1 on listing failure
+// (rotation must neither choose a name nor prune from an incomplete listing).
+static int backup_list(BackupList *out) {
+    out->e = NULL, out->n = 0;
     Listing l;
     if (list_dir(backup_root, &l)) {
         listing_free(l.e, l.n);
         return -1;
     }
-    for (int i = 0; i < l.n; i++)
-        if (l.e[i].kind == PLAT_FS_DIR && n < 64 && backup_name(l.e[i].name))
-            strcpy(names[n++], l.e[i].name);
+    BackupEntry *e = l.n ? malloc((size_t)l.n * sizeof *e) : NULL;
+    if (l.n && !e) { listing_free(l.e, l.n); return -1; }
+    int n = 0;
+    for (int i = 0; i < l.n; i++) {
+        if (l.e[i].kind != PLAT_FS_DIR || strlen(l.e[i].name) >= sizeof e[0].name) continue;
+        int leg = 0, k = backup_parse(l.e[i].name, &leg);
+        if (k != BK_NONE) {
+            strcpy(e[n].name, l.e[i].name);
+            e[n].kind = k, e[n].legacy = leg;
+            n++;
+        }
+    }
     listing_free(l.e, l.n);
-    qsort(names, (size_t)n, sizeof *names, backup_cmp);
-    return n;
+    if (n > 1) qsort(e, (size_t)n, sizeof *e, backup_entry_cmp);
+    out->e = e, out->n = n;
+    return 0;
 }
 
-// Move old to save-backup/<UTC time> and delete all backups but the newest SAVE_BACKUPS. The name always sorts after
-// every existing one: a commit in the same millisecond as the newest backup (or after the clock went back) takes its
-// time and the next -NNN suffix. A name that sorted lower would be the first one pruned, losing the backup just made.
-static void rotate_backup(void) {
-    if (!exists(old_root)) return;
-    static char names[64][48];
-    int n = backup_names(names);
-    if (n < 0) {
-        rt_log("fs: cannot list save-backup; the replaced save stays in save-tx/old for a later retry");
-        return;
+static int listed_name_cmp(const void *a, const void *b) {
+    return strcmp(((const Listed *)a)->name, ((const Listed *)b)->name);
+}
+
+// Deterministic SHA-256 over a save directory's relative paths and file contents (ignores timestamps and root
+// manifest.json). Returns 0 on success, -1 on I/O error.
+static int hash_dir_rec(Sha256 *s, const char *dir, const char *rel, int *files, uint64_t *bytes) {
+    Listing l;
+    if (list_dir(dir, &l)) { listing_free(l.e, l.n); return -1; }
+    if (l.n > 1) qsort(l.e, (size_t)l.n, sizeof *l.e, listed_name_cmp);
+    int bad = 0;
+    uint8_t *buf = NULL;
+    for (int i = 0; i < l.n && !bad; i++) {
+        const char *name = l.e[i].name;
+        if (l.e[i].kind == PLAT_FS_LINK) continue;
+        if (!*rel && !strcmp(name, "manifest.json")) continue;
+        size_t rlen = (*rel ? strlen(rel) + 1 : 0) + strlen(name) + 1;
+        char *subrel = malloc(rlen);
+        char *full = join(dir, name);
+        if (!subrel) { free(full); bad = -1; break; }
+        if (*rel) snprintf(subrel, rlen, "%s/%s", rel, name);
+        else strcpy(subrel, name);
+        if (l.e[i].kind == PLAT_FS_DIR) {
+            bad = hash_dir_rec(s, full, subrel, files, bytes);
+        } else {
+            PlatFile *f = plat_file_open(full);
+            PlatFileId id;
+            if (!f || !plat_file_id(f, &id)) {
+                if (f) plat_file_close(f);
+                bad = -1;
+            } else {
+                sha256_update(s, "F", 2);
+                sha256_update(s, subrel, strlen(subrel) + 1);
+                uint8_t szle[8];
+                for (int b = 0; b < 8; b++) szle[b] = (uint8_t)(id.size >> (b * 8));
+                sha256_update(s, szle, 8);
+                if (!buf) buf = malloc(65536);
+                if (!buf) bad = -1;
+                for (uint64_t off = 0; !bad && off < id.size;) {
+                    uint32_t want = id.size - off > 65536 ? 65536 : (uint32_t)(id.size - off);
+                    int64_t got = plat_file_pread(f, buf, want, off);
+                    if (got <= 0) bad = -1;
+                    else sha256_update(s, buf, (size_t)got), off += (uint64_t)got;
+                }
+                plat_file_close(f);
+                if (!bad) (*files)++, *bytes += id.size;
+            }
+        }
+        free(subrel);
+        free(full);
     }
+    free(buf);
+    listing_free(l.e, l.n);
+    return bad;
+}
+
+static int hash_tree(const char *root, char hex_out[65], int *files_out, uint64_t *bytes_out) {
+    Sha256 s;
+    sha256_init(&s);
+    int files = 0;
+    uint64_t bytes = 0;
+    if (hash_dir_rec(&s, root, "", &files, &bytes)) return -1;
+    uint8_t dig[32];
+    sha256_final(&s, dig);
+    static const char hx[] = "0123456789abcdef";
+    for (int i = 0; i < 32; i++) hex_out[2 * i] = hx[dig[i] >> 4], hex_out[2 * i + 1] = hx[dig[i] & 15];
+    hex_out[64] = 0;
+    if (files_out) *files_out = files;
+    if (bytes_out) *bytes_out = bytes;
+    return 0;
+}
+
+static const char *game_version_str(void) {
+    return rt_game_version == 143 ? "1.4.3" : rt_game_version == 121 ? "1.2.1" : "unknown";
+}
+
+// Write <dir>/manifest.json durably before publishing <dir> into save-backup/. Returns 0 on success.
+static int write_manifest(const char *dir, const char *reason, const char *created_utc, const char *uid_hex,
+                          const char *hash_hex, int files, uint64_t bytes) {
+    char body[1024];
+    int n = snprintf(body, sizeof body,
+                     "{\n"
+                     "  \"format\": 1,\n"
+                     "  \"reason\": \"%s\",\n"
+                     "  \"created_utc\": \"%s\",\n"
+                     "  \"user\": \"%s\",\n"
+                     "  \"game_version\": \"%s\",\n"
+                     "  \"hash\": \"%s\",\n"
+                     "  \"files\": %d,\n"
+                     "  \"size\": %llu\n"
+                     "}\n",
+                     reason, created_utc, uid_hex, game_version_str(), hash_hex, files, (unsigned long long)bytes);
+    if (n <= 0 || n >= (int)sizeof body) return -1;
+    char *path = join(dir, "manifest.json");
+    int ok = plat_file_write(path, body, (size_t)n) && plat_file_flush(path);
+    free(path);
+    return ok ? 0 : -1;
+}
+
+// Minimal JSON string field extractor for manifest.json ("key": "value"). Returns 1 on match.
+static int json_str_field(const char *json, const char *key, char *out, size_t cap) {
+    char pat[64];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = strstr(json, pat);
+    if (!p) return 0;
+    p += strlen(pat);
+    while (*p == ' ' || *p == '\t' || *p == ':' || *p == '\r' || *p == '\n') p++;
+    if (*p != '"') return 0;
+    p++;
+    size_t n = 0;
+    while (*p && *p != '"' && *p != '\\' && n + 1 < cap) out[n++] = *p++;
+    if (*p != '"') return 0;
+    out[n] = 0;
+    return 1;
+}
+
+// Read a complete snapshot's hash from <dir>/manifest.json for want_uid. Returns 1 when complete and user matches,
+// 0 when missing/invalid or belonging to another user (*wrong_user = 1).
+static int read_manifest_hash(const char *dir, const char *want_uid, char hash_out[65], int *wrong_user) {
+    if (wrong_user) *wrong_user = 0;
+    char *path = join(dir, "manifest.json");
+    uint64_t sz = 0;
+    uint8_t *raw = plat_file_read(path, &sz);
+    free(path);
+    if (!raw || sz == 0 || sz > 16384) { free(raw); return 0; }
+    char *txt = malloc((size_t)sz + 1);
+    if (!txt) { free(raw); return 0; }
+    memcpy(txt, raw, (size_t)sz);
+    txt[sz] = 0;
+    free(raw);
+    int ok = 0;
+    if (strstr(txt, "\"format\"") && strstr(txt, ": 1")) {
+        char user[64] = "", hash[72] = "";
+        if (json_str_field(txt, "user", user, sizeof user) && *want_uid && strcmp(user, want_uid) != 0) {
+            if (wrong_user) *wrong_user = 1;
+        } else if (json_str_field(txt, "hash", hash, sizeof hash) && strlen(hash) == 64) {
+            memcpy(hash_out, hash, 65);
+            ok = 1;
+        }
+    }
+    free(txt);
+    return ok;
+}
+
+// Pick a snapshot folder name "<UTC>[-NNN]-<reason>" sorting strictly after every existing commit/boot snapshot
+// (and avoiding collisions with any folder in backup_root), plus ISO-8601 UTC timestamp for manifest.json.
+static void next_backup_name(const BackupList *bl, const char *reason, char name[64], char created_utc[32]) {
     uint64_t ns = plat_unix_time_ns();
     struct tm t;
     plat_gmtime((int64_t)(ns / 1000000000u), &t);
-    char name[48];
-    snprintf(name, sizeof name, "%04d%02d%02d-%02d%02d%02d-%03u", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
-             t.tm_hour, t.tm_min, t.tm_sec, (unsigned)(ns / 1000000u % 1000u));
-    if (n && strcmp(name, names[n - 1]) <= 0) {
-        const char *newest = names[n - 1];
-        snprintf(name, sizeof name, "%.19s-%03llu", newest, backup_number(newest) + 1);
+    unsigned ms = (unsigned)(ns / 1000000u % 1000u);
+    snprintf(created_utc, 32, "%04d-%02d-%02dT%02d:%02d:%02d.%03uZ", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+             t.tm_hour, t.tm_min, t.tm_sec, ms);
+    char base[24];
+    snprintf(base, sizeof base, "%04d%02d%02d-%02d%02d%02d-%03u", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+             t.tm_hour, t.tm_min, t.tm_sec, ms);
+    const char *newest = NULL;
+    for (int i = bl->n - 1; i >= 0; i--) {
+        if (bl->e[i].kind == BK_COMMIT || bl->e[i].kind == BK_BOOT) { newest = bl->e[i].name; break; }
     }
+    unsigned long long seq = 0;
+    if (newest && strncmp(base, newest, 19) <= 0) {
+        snprintf(base, sizeof base, "%.19s", newest);
+        seq = backup_number(newest) + 1;
+    }
+    for (int tries = 0; tries < 1000; tries++, seq++) {
+        if (seq) snprintf(name, 64, "%s-%03llu-%s", base, seq, reason);
+        else snprintf(name, 64, "%s-%s", base, reason);
+        char *probe = join(backup_root, name);
+        int taken = exists(probe);
+        free(probe);
+        if (!taken) return;
+    }
+}
+
+// Prune only snapshots of `kind` (BK_COMMIT or BK_BOOT) beyond `keep`. Protected and other categories stay untouched.
+static void prune_backups(int kind, int keep) {
+    BackupList bl;
+    if (backup_list(&bl)) {
+        rt_log("fs: cannot list save-backup; no backups pruned");
+        return;
+    }
+    int total = 0;
+    for (int i = 0; i < bl.n; i++)
+        if (bl.e[i].kind == kind) total++;
+    for (int i = 0; i < bl.n && total > keep; i++) {
+        if (bl.e[i].kind != kind) continue;
+        char *p = join(backup_root, bl.e[i].name);
+        remove_tree(p);
+        free(p);
+        total--;
+    }
+    free(bl.e);
+}
+
+// Move old to save-backup/<UTC time>-commit with manifest.json and prune only commit backups past TOTK_SAVE_BACKUPS.
+static void rotate_backup(void) {
+    if (!exists(old_root)) return;
+    BackupList bl;
+    if (backup_list(&bl)) {
+        rt_log("fs: cannot list save-backup; the replaced save stays in save-tx/old for a later retry");
+        return;
+    }
+    char name[64], created_utc[32];
+    next_backup_name(&bl, "commit", name, created_utc);
+    free(bl.e);
+    char hash_hex[65] = "";
+    int nfiles = 0;
+    uint64_t nbytes = 0;
+    if (!hash_tree(old_root, hash_hex, &nfiles, &nbytes))
+        write_manifest(old_root, "commit", created_utc, save_uid_hex, hash_hex, nfiles, nbytes);
     char *dst = join(backup_root, name);
     if (move_dir(old_root, dst, MOVE_TRIES)) {
         rt_log("fs: cannot move the replaced save to save-backup; deleted");
         remove_tree(old_root);
     }
     free(dst);
-    n = backup_names(names);
-    if (n < 0) {
-        rt_log("fs: cannot list save-backup; no backups pruned");
-        return;
-    }
-    for (int i = 0; i + SAVE_BACKUPS < n; i++) {
-        char *p = join(backup_root, names[i]);
-        remove_tree(p);
-        free(p);
-    }
+    prune_backups(BK_COMMIT, save_backups_limit());
 }
 
 // The newest save: the finished commit waiting to be swapped in, else the committed save.
 static const char *newest_save(void) { return *ready_root ? ready_root : save_root; }
+
+// Startup boot snapshot (after journal recovery, before first mount): hash committed save by relative paths and
+// contents, compare with the newest complete snapshot for this user across all reasons, and publish a boot snapshot
+// with manifest.json only when changed. Always cleans up any interrupted staging directory first.
+static void save_boot_snapshot(void) {
+    char staging[1200];
+    snprintf(staging, sizeof staging, "%s/boot-staging", tx_root);
+    if (exists(staging)) remove_tree_retry(staging);
+    int keep = save_boot_backups_limit();
+    if (keep <= 0) return;
+    const char *src = newest_save();
+    if (!exists(src)) return;
+    char cur_hash[65];
+    int nfiles = 0;
+    uint64_t nbytes = 0;
+    if (hash_tree(src, cur_hash, &nfiles, &nbytes) || nfiles == 0) return;
+    BackupList bl;
+    if (backup_list(&bl)) {
+        rt_log("fs: cannot list save-backup; boot snapshot skipped");
+        return;
+    }
+    // Find the newest complete snapshot for this user across all reasons (commit, boot, manual, pre-*).
+    for (int i = bl.n - 1; i >= 0; i--) {
+        char *dir = join(backup_root, bl.e[i].name);
+        char prev_hash[65] = "";
+        int wrong_user = 0, complete = read_manifest_hash(dir, save_uid_hex, prev_hash, &wrong_user);
+        if (!complete && !wrong_user && bl.e[i].legacy) {
+            int lf = 0;
+            uint64_t lb = 0;
+            complete = !hash_tree(dir, prev_hash, &lf, &lb) && lf > 0;
+        }
+        free(dir);
+        if (wrong_user) continue;
+        if (!complete) continue;
+        if (!strcmp(prev_hash, cur_hash)) {
+            rt_log("fs: boot snapshot skipped (save matches %s)", bl.e[i].name);
+            free(bl.e);
+            return;
+        }
+        break;   // newest complete snapshot for this user differs: take a new boot snapshot
+    }
+    char name[64], created_utc[32];
+    next_backup_name(&bl, "boot", name, created_utc);
+    free(bl.e);
+    int cn = 0, clinked = 0;
+    uint64_t cbytes = 0;
+    if (copy_tree(src, staging, src, 1, &cn, &clinked, &cbytes) ||
+        write_manifest(staging, "boot", created_utc, save_uid_hex, cur_hash, nfiles, nbytes)) {
+        rt_log("fs: boot snapshot staging failed; skipped");
+        remove_tree_retry(staging);
+        return;
+    }
+    char *dst = join(backup_root, name);
+    if (move_dir(staging, dst, MOVE_TRIES)) {
+        rt_log("fs: cannot publish boot snapshot %s; skipped", name);
+        remove_tree_retry(staging);
+    } else {
+        rt_log("fs: boot snapshot %s (%d files, %.1f MiB)", name, nfiles, nbytes / 1048576.0);
+        prune_backups(BK_BOOT, keep);
+    }
+    free(dst);
+}
 
 // Steps (3) to (5): swap the finished commit ready_root in for the committed save. 0 on success; on failure
 // ready_root stays the newest save. (3) is tried for 200 ms only: the commit is safe in ready_root, the next Commit
@@ -853,10 +1163,11 @@ static void storage_init(void *param) {
     char p[PATH_CAP];
     make_dirs(profile);
     account_uid(uid);
+    snprintf(save_uid_hex, sizeof save_uid_hex, "%016llx%016llx", (unsigned long long)uid[1], (unsigned long long)uid[0]);
     snprintf(p, sizeof p, "%s/save", profile);
     make_dirs(p);
-    need(snprintf(save_root, sizeof save_root, "%s/save/%016llx%016llx", profile, (unsigned long long)uid[1],
-                  (unsigned long long)uid[0]) < (int)sizeof save_root, "save path");
+    need(snprintf(save_root, sizeof save_root, "%s/save/%s", profile, save_uid_hex) < (int)sizeof save_root,
+         "save path");
     need(snprintf(tx_root, sizeof tx_root, "%s/save-tx", profile) < (int)sizeof tx_root, "save path");
     snprintf(work_root, sizeof work_root, "%s/work", tx_root);
     snprintf(backup_root, sizeof backup_root, "%s/save-backup", profile);
@@ -865,6 +1176,7 @@ static void storage_init(void *param) {
     snprintf(new_root, sizeof new_root, "%s/new", tx_root);
     snprintf(old_root, sizeof old_root, "%s/old", tx_root);
     save_recover();   // before save_root is created: an absent save_root means a commit to complete
+    save_boot_snapshot();   // after recovery, before mounting the save: skipped if unchanged from newest snapshot
     make_dirs(save_root);
     snprintf(p, sizeof p, "%s/temp", profile);
     remove_tree(p);
@@ -2454,6 +2766,17 @@ static void probe_romfs_dirs(void) {
 
 // ---- save transactions: restarts, uncommitted and committed changes, a crash at every step of a Commit
 // The process dies here: the save mount goes without Unmount, and the next start runs save_recover and mounts again.
+static int probe_backup_names(char (*names)[64], int cap, int kind) {
+    BackupList bl;
+    if (backup_list(&bl)) return -1;
+    int n = 0;
+    for (int i = 0; i < bl.n && n < cap; i++)
+        if (!kind || bl.e[i].kind == kind) strcpy(names[n++], bl.e[i].name);
+    free(bl.e);
+    return n;
+}
+
+// Simulate a restart without mounting: reset the open save handles and run recovery.
 static void probe_restart(const uint64_t *uid) {
     plat_mutex_lock(&lock);
     for (int i = 0; i < NMOUNTS; i++)
@@ -2558,9 +2881,9 @@ static void probe_save_tx(const uint64_t *uid) {
     int committed = 3, gen = 4, steps = 0, olds = 0, news = 0, mixed = 0;
     for (int mode = 0; mode < 2; mode++) {
         probe_inplace = mode;
-        char previous[64][48], cutoff[48] = "";
-        int previous_count = backup_names(previous);
-        if (previous_count) snprintf(cutoff, sizeof cutoff, "%s", previous[previous_count - 1]);
+        char previous[64][64], cutoff[64] = "";
+        int previous_count = probe_backup_names(previous, 64, BK_COMMIT);
+        if (previous_count > 0) snprintf(cutoff, sizeof cutoff, "%s", previous[previous_count - 1]);
         for (int k = 1; k < 64; k++) {
             int next = ++gen, ok = tx_write(a, next) && tx_write(b, next);
             tx_crash_at = k;
@@ -2575,8 +2898,8 @@ static void probe_save_tx(const uint64_t *uid) {
                 break;
             }
             probe_restart(uid);
-            char names[64][48];
-            int count = backup_names(names);
+            char names[64][64];
+            int count = probe_backup_names(names, 64, BK_COMMIT);
             for (int i = 0; i < count; i++) {
                 if (strcmp(names[i], cutoff) <= 0) continue;
                 char *folder = join(backup_root, names[i]);
@@ -2599,12 +2922,16 @@ static void probe_save_tx(const uint64_t *uid) {
     CHECK(steps >= 4 && olds && news && !mixed, "crash points: %d (%d old, %d new, %d mixed)", steps, olds, news,
           mixed);
     int backups = count_dirs(backup_root);
-    CHECK(backups == SAVE_BACKUPS, "save-backup holds %d saves", backups);
+    CHECK(backups == SAVE_BACKUPS_DEFAULT, "save-backup holds %d saves", backups);
 
     CHECK(backup_name("20240229-235959-999") && backup_name("20240229-235959-999-1") &&
-          backup_name("20240229-235959-999-001") && !backup_name("20230229-235959-999") &&
-          !backup_name("20240229-235959-999-") && !backup_name("20240229-235959-999-000"),
-          "save backup timestamp and collision suffixes");
+          backup_name("20240229-235959-999-001") && backup_name("20240229-235959-999-commit") &&
+          backup_name("20240229-235959-999-001-boot") && !backup_name("20230229-235959-999") &&
+          !backup_name("20240229-235959-999-") && !backup_name("20240229-235959-999-000") &&
+          backup_parse("20000101-000000-000-manual", NULL) == BK_PROTECTED &&
+          backup_parse("20000101-000000-000-pre-edit", NULL) == BK_PROTECTED &&
+          backup_parse("1-before-update", NULL) == BK_NONE,
+          "save backup timestamp, collision and reason parsing");
     CHECK(backup_cmp("20240229-235959-999-9", "20240229-235959-999-010") < 0 &&
           backup_cmp("20240229-235959-999-99999", "20240229-235959-999-100000") < 0 &&
           backup_cmp("20240229-235959-999-99999", "20240301-000000-000") < 0,
@@ -2621,17 +2948,116 @@ static void probe_save_tx(const uint64_t *uid) {
           tx_links_committed("tx_a.sav") == 1, "Commit of one changed file: tx_a %d links, tx_b %d links",
           tx_links_committed("tx_a.sav"), tx_links_committed("tx_b.sav"));
     committed = gen;
-    CHECK(exists(manual) && exists(renamed) && count_dirs(backup_root) == SAVE_BACKUPS + 2,
+    CHECK(exists(manual) && exists(renamed) && count_dirs(backup_root) == SAVE_BACKUPS_DEFAULT + 2,
           "save rotation pruned a manual folder or retained too many automatic backups");
     free(manual);
     free(renamed);
 
     // a Commit that changed no byte (the game rewrites its files at start) makes no new save and no backup
-    static char backups_before[64][48], backups_after[64][48];
-    int nbefore = backup_names(backups_before);
+    static char backups_before[64][64], backups_after[64][64];
+    int nbefore = probe_backup_names(backups_before, 64, BK_COMMIT);
     CHECK(tx_write(a, committed) && tx_commit() == 0 && tx_read_committed("tx_a.sav") == committed &&
-          backup_names(backups_after) == nbefore && !memcmp(backups_before, backups_after, sizeof backups_before),
+          probe_backup_names(backups_after, 64, BK_COMMIT) == nbefore &&
+          !memcmp(backups_before, backups_after, sizeof backups_before),
           "a Commit of unchanged bytes made a backup");
+
+    // ---- C03 backup store: manifest, boot snapshots (deduped across all reasons), keep-N per category, recovery
+    {
+        // 1. Empty store + real save: 3 unchanged launches -> exactly 1 boot snapshot with valid manifest.json
+        remove_tree(backup_root);
+        make_dirs(backup_root);
+        save_boot_snapshot();
+        save_boot_snapshot();
+        save_boot_snapshot();
+        char bnames[64][64];
+        int nb = probe_backup_names(bnames, 64, BK_BOOT);
+        CHECK(nb == 1, "three unchanged launches from empty store made %d boot snapshots (want 1)", nb);
+        char cur_hash[65] = "", got_hash[65] = "";
+        int cf = 0, wrong_user = 0;
+        uint64_t cb = 0;
+        CHECK(!hash_tree(save_root, cur_hash, &cf, &cb) && cf >= 2, "hash_tree of committed save");
+        if (nb == 1) {
+            char *bdir = join(backup_root, bnames[0]);
+            CHECK(read_manifest_hash(bdir, save_uid_hex, got_hash, &wrong_user) && !wrong_user &&
+                      !strcmp(got_hash, cur_hash),
+                  "boot snapshot manifest.json hash matches committed save");
+            free(bdir);
+        }
+
+        // 2. Matching latest commit (across all reasons): 0 new boot snapshots
+        remove_tree(backup_root);
+        make_dirs(backup_root);
+        char *fake_commit = join(backup_root, "20260101-000000-000-commit");
+        int cn = 0, cl = 0;
+        uint64_t cby = 0;
+        CHECK(!copy_tree(save_root, fake_commit, NULL, 1, &cn, &cl, &cby) &&
+                  !write_manifest(fake_commit, "commit", "2026-01-01T00:00:00.000Z", save_uid_hex, cur_hash, cf, cb),
+              "seed matching latest commit snapshot");
+        save_boot_snapshot();
+        CHECK(probe_backup_names(bnames, 64, BK_BOOT) == 0,
+              "boot snapshot skipped when latest commit already matches committed save");
+        free(fake_commit);
+
+        // 3. Changed content (even with same file size / same timestamp): takes a new boot snapshot
+        CHECK(tx_write(a, ++gen) && tx_commit() == 0, "commit changed content for boot snapshot test");
+        committed = gen;
+        save_boot_snapshot();
+        CHECK(probe_backup_names(bnames, 64, BK_BOOT) == 1,
+              "changed content produced a boot snapshot");
+        // Unchanged second launch after that boot snapshot -> still 1
+        save_boot_snapshot();
+        CHECK(probe_backup_names(bnames, 64, BK_BOOT) == 1,
+              "repeat unchanged launch did not duplicate boot snapshot");
+
+        // 4. Separate retention limits, legacy commit pruning, and protected categories
+        char *leg = join(backup_root, "20240101-000000-000");
+        char *man = join(backup_root, "20240102-000000-000-manual");
+        char *pe = join(backup_root, "20240103-000000-000-pre-edit");
+        make_dirs(leg);
+        make_dirs(man);
+        make_dirs(pe);
+        cfg_set("TOTK_SAVE_BACKUPS", "2");
+        cfg_set("TOTK_SAVE_BOOT_BACKUPS", "2");
+        // Two more commits + boot snapshots -> commits pruned to 2 (legacy pruned), boots pruned to 2, protected kept
+        for (int i = 0; i < 2; i++) {
+            CHECK(tx_write(a, ++gen) && tx_commit() == 0, "commit %d under keep-2", i);
+            committed = gen;
+            save_boot_snapshot();
+        }
+        CHECK(!exists(leg), "legacy timestamp folder counted as commit and pruned past TOTK_SAVE_BACKUPS=2");
+        CHECK(exists(man) && exists(pe), "manual and pre-edit snapshots protected from commit/boot pruning");
+        CHECK(probe_backup_names(bnames, 64, BK_COMMIT) == 2,
+              "commit backups pruned to TOTK_SAVE_BACKUPS=2 (got %d)", probe_backup_names(bnames, 64, BK_COMMIT));
+        CHECK(probe_backup_names(bnames, 64, BK_BOOT) == 2,
+              "boot snapshots pruned to TOTK_SAVE_BOOT_BACKUPS=2 (got %d)", probe_backup_names(bnames, 64, BK_BOOT));
+
+        // 5. Interrupted boot-staging recovery + boot snapshots off (0)
+        char staging[1200];
+        snprintf(staging, sizeof staging, "%s/boot-staging", tx_root);
+        make_dirs(staging);
+        char *partial = join(staging, "partial.sav");
+        plat_file_write(partial, "bad", 3);
+        free(partial);
+        CHECK(tx_write(a, ++gen) && tx_commit() == 0, "commit before interrupted boot recovery");
+        committed = gen;
+        save_boot_snapshot();
+        CHECK(!exists(staging), "interrupted boot-staging cleaned up on boot snapshot");
+        CHECK(probe_backup_names(bnames, 64, BK_BOOT) == 2, "boot retention kept 2 after recovery");
+        cfg_set("TOTK_SAVE_BOOT_BACKUPS", "0");
+        CHECK(tx_write(a, ++gen) && tx_commit() == 0, "commit with boot snapshots disabled");
+        committed = gen;
+        char before_off[64][64] = {{0}}, after_off[64][64] = {{0}};
+        int nb_off = probe_backup_names(before_off, 64, BK_BOOT);
+        save_boot_snapshot();
+        CHECK(probe_backup_names(after_off, 64, BK_BOOT) == nb_off &&
+                  !memcmp(before_off, after_off, (size_t)nb_off * sizeof before_off[0]),
+              "TOTK_SAVE_BOOT_BACKUPS=0 took no boot snapshot");
+        cfg_set("TOTK_SAVE_BACKUPS", "3");
+        cfg_set("TOTK_SAVE_BOOT_BACKUPS", "10");
+        free(leg);
+        free(man);
+        free(pe);
+    }
 
     // the background commit: a write right after Commit waits for it and stays out of it; an Unmount right after
     // Commit waits for it and keeps it

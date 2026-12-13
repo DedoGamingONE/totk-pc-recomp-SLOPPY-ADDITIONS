@@ -495,6 +495,8 @@ static const char *const known[] = {
     "RUMBLE_CURVE",
     "RUMBLE_STRENGTH",
     "RUMBLE_TRIGGERS",
+    "SAVE_BACKUPS",
+    "SAVE_BOOT_BACKUPS",
     "SCENE_UPSCALER",
     "SCREENSHOT_KEY",
     "SCREENSHOT_PAD",
@@ -923,6 +925,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_FREE_SHOPPING", "cheats"}, {"CHEAT_GLIDER", "cheats"}, {"CHEAT_HEALTH", "cheats"},
     {"CHEAT_PICKUP", "cheats"}, {"CHEAT_STAMINA", "cheats"}, {"CHEAT_STEALTH", "cheats"},
     {"CHEAT_TIMESTOP", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
     {"FREECAM_ROLL", "input"},
     {"FREECAM_FOV", "input"},
@@ -1309,6 +1312,8 @@ static const CfgMeta metas[] = {
     {"HIDE_ITEM_SPARKLE", "0", "0|1", RESTART},   // sound_mutes.c item_sparkle_build: the effect-link table romfs.c serves
     {"COORDS", "0", "0|1", LIVE},
     {"COORDS_FEED", "0", "0|1", LIVE},
+    {"SAVE_BACKUPS", "3", "1..50", LIVE},        // fs_host.c save_backups_limit
+    {"SAVE_BOOT_BACKUPS", "10", "0..50", LIVE},   // fs_host.c save_boot_backups_limit (0 turns boot snapshots off)
     {"LOD_BIAS", "0", "-1..1", LIVE},
     {"CHEAT_HEALTH", "0", "0|1", LIVE},
     {"CHEAT_DURABILITY", "0", "0|1", LIVE},

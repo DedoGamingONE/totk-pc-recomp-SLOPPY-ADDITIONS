@@ -1289,6 +1289,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "and keep the desktop responsive. At 10 FPS the game also runs slower until you return. Off "
         "keeps the normal limit.",
     [UI_MENU_BG_FPS_OFF] = "Off",
+    [UI_MENU_SAVE_BACKUPS] = "Save commit backups",
+    [UI_MENU_SAVE_BACKUPS_DESC] = "Automatic copies of previous saves kept in profile/save-backup (1 to 50; default 3). "
+                                  "Older commit backups past this limit are deleted; boot, manual and safety snapshots stay.",
+    [UI_MENU_SAVE_BOOT_BACKUPS] = "Save boot snapshots",
+    [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Automatic save snapshots taken on startup when your save changed since the newest "
+                                       "snapshot (0 to 50; default 10). Set to 0 to turn boot snapshots off.",
 };
 
 static const char *const text_ru[UI_TEXT_COUNT] = {
@@ -2149,6 +2155,12 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
         "рабочий стол отзывчивее. При 10 FPS игра ещё и идёт медленнее, пока вы не вернётесь. «Выкл.» "
         "оставляет обычный предел.",
     [UI_MENU_BG_FPS_OFF] = "Выкл.",
+    [UI_MENU_SAVE_BACKUPS] = "Копии сохранений при записи",
+    [UI_MENU_SAVE_BACKUPS_DESC] = "Сколько автоматических копий прошлых сохранений хранить в profile/save-backup (1–50; по "
+                                  "умолчанию 3). Снимки при запуске, ручные и защитные копии не удаляются.",
+    [UI_MENU_SAVE_BOOT_BACKUPS] = "Снимки сохранений при запуске",
+    [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Сколько снимков сохранений при запуске хранить (0–50; по умолчанию 10). Снимок "
+                                       "пропускается, если сохранение не менялось. 0 отключает снимки при запуске.",
 };
 
 static const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3039,6 +3051,12 @@ static const char *const text_pt_br[UI_TEXT_COUNT] = {
         "economizar energia e deixar a área de trabalho responsiva. Em 10 FPS o jogo também fica mais "
         "lento até você voltar. Desligado mantém o limite normal.",
     [UI_MENU_BG_FPS_OFF] = "Desligado",
+    [UI_MENU_SAVE_BACKUPS] = "Backups automáticos de save",
+    [UI_MENU_SAVE_BACKUPS_DESC] = "Cópias automáticas de saves anteriores mantidas em profile/save-backup (1 a 50; padrão 3). "
+                                  "Snapshots de inicialização, manuais e de segurança nunca são apagados por este limite.",
+    [UI_MENU_SAVE_BOOT_BACKUPS] = "Snapshots de save ao iniciar",
+    [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Snapshots automáticos criados ao iniciar quando o save mudou desde o último snapshot "
+                                       "(0 a 50; padrão 10). Defina 0 para desativar.",
 };
 
 // Simplified Chinese: this row covers the software keyboard and the whole menu, so the menu and the overlay read Chinese
@@ -3926,6 +3944,10 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_BG_FPS] = "后台帧率",
     [UI_MENU_BG_FPS_DESC] = "切到其他窗口或最小化游戏时使用更低的帧率上限，以节省电量并让桌面保持流畅。设为 10 FPS 时，游戏在你回来之前也会变慢。关闭则保持正常上限。",
     [UI_MENU_BG_FPS_OFF] = "关闭",
+    [UI_MENU_SAVE_BACKUPS] = "存档提交备份数量",
+    [UI_MENU_SAVE_BACKUPS_DESC] = "在 profile/save-backup 中保留的自动提交备份数量（1 至 50；默认 3）。超出数量时仅清理较早的提交备份，不会删除启动、手动或保护快照。",
+    [UI_MENU_SAVE_BOOT_BACKUPS] = "启动存档快照数量",
+    [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "在启动时若存档相对最新快照有变化则自动保存快照（0 至 50；默认 10）。设为 0 可关闭启动快照。",
 };
 
 // German
@@ -11746,6 +11768,12 @@ static const char *const text_vi[UI_TEXT_COUNT] = {
         "điện và giữ màn hình nền mượt. Ở 10 FPS game cũng chạy chậm hơn cho đến khi bạn quay lại. Tắt "
         "giữ giới hạn bình thường.",
     [UI_MENU_BG_FPS_OFF] = "Tắt",
+    [UI_MENU_SAVE_BACKUPS] = "Bản sao lưu khi ghi save",
+    [UI_MENU_SAVE_BACKUPS_DESC] = "Số bản sao lưu tự động của các bản save trước trong profile/save-backup (1 đến 50; mặc "
+                                  "định 3). Không xóa các bản chụp khi khởi động, thủ công hay an toàn.",
+    [UI_MENU_SAVE_BOOT_BACKUPS] = "Bản chụp save khi khởi động",
+    [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Số bản chụp tự động khi khởi động nếu save đã thay đổi so với bản mới nhất (0 đến 50; "
+                                       "mặc định 10). Đặt 0 để tắt.",
 };
 
 #define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}
