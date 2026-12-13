@@ -222,6 +222,7 @@ static VkFormat g_vk_fmt;
 static float g_font_scale;        // the scale of the uploaded font atlas; 0 when none is uploaded
 static char g_font_lang[16];      // the menu language whose system font the atlas merged first (menu_text_lang)
 static float g_style_scale;       // the scale the style was last sized for
+static int g_style_theme = -1;    // the palette index g_base_style holds
 static ImGuiStyle g_base_style;   // the menu's style at 1080 lines
 static uint64_t g_last_ns;
 static uint64_t g_cost_ns, g_cost_frames;   // CPU time of layout and recording while open, logged per 600 frames
@@ -234,27 +235,174 @@ static float menu_scale(uint32_t h) {
     return ((float)h >= least ? (float)h : least) / 1080.0f;
 }
 
-// SavageWindRecomp's colours: dark green panels, gold accents.
-static void style_init(ImGuiStyle &s) {
-    ImGui::StyleColorsDark(&s);
+enum MenuTheme {
+    MENU_THEME_DEFAULT = 0,
+    MENU_THEME_ZONAI,
+    MENU_THEME_SHEIKAH,
+    MENU_THEME_BLOOD_MOON,
+    MENU_THEME_LIGHT,
+};
+
+static int menu_theme_current(void) {
+    const char *v = cfg_value("TOTK_MENU_THEME");
+    if (!v || !*v) return MENU_THEME_DEFAULT;
+    if (!strcmp(v, "zonai")) return MENU_THEME_ZONAI;
+    if (!strcmp(v, "sheikah")) return MENU_THEME_SHEIKAH;
+    if (!strcmp(v, "blood_moon")) return MENU_THEME_BLOOD_MOON;
+    if (!strcmp(v, "light")) return MENU_THEME_LIGHT;
+    return MENU_THEME_DEFAULT;
+}
+
+static bool style_is_light(const ImGuiStyle &s) {
+    const ImVec4 &bg = s.Colors[ImGuiCol_WindowBg];
+    return (bg.x + bg.y + bg.z) > 1.5f;
+}
+
+// Menu colour palettes (TOTK_MENU_THEME). Default preserves the original dark charcoal/green-slate and gold look.
+static void style_init(ImGuiStyle &s, int theme) {
+    if (theme == MENU_THEME_LIGHT) ImGui::StyleColorsLight(&s);
+    else ImGui::StyleColorsDark(&s);
     s.WindowRounding = 14; s.FrameRounding = 8; s.GrabRounding = 8; s.TabRounding = 8; s.ChildRounding = 10;
     s.WindowPadding = ImVec2(28, 22); s.FramePadding = ImVec2(14, 8); s.ItemSpacing = ImVec2(14, 12);
     s.WindowBorderSize = 0; s.ScrollbarSize = 18;
     ImVec4 *c = s.Colors;
-    ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
-    c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
     c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-    c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
-    c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
-    c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
-    c[ImGuiCol_ButtonHovered] = green;
-    c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
-    c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
-    c[ImGuiCol_TabHovered] = green;
-    c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
-    c[ImGuiCol_TabSelectedOverline] = gold;
-    c[ImGuiCol_NavCursor] = gold;
-    c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+    switch (theme) {
+    case MENU_THEME_ZONAI: {
+        // Deep slate panels with emerald controls and gold highlights.
+        ImVec4 gold(0.92f, 0.78f, 0.34f, 1), emerald(0.10f, 0.42f, 0.34f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.08f, 0.10f, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.11f, 0.13f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.93f, 0.96f, 0.94f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.58f, 0.68f, 0.66f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.11f, 0.16f, 0.18f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.13f, 0.28f, 0.26f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.14f, 0.42f, 0.35f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.11f, 0.18f, 0.20f, 1);
+        c[ImGuiCol_ButtonHovered] = emerald;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.14f, 0.56f, 0.44f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.10f, 0.36f, 0.30f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.12f, 0.46f, 0.37f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.16f, 0.58f, 0.45f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.09f, 0.14f, 0.17f, 1);
+        c[ImGuiCol_TabHovered] = emerald;
+        c[ImGuiCol_TabSelected] = ImVec4(0.12f, 0.50f, 0.39f, 1);
+        c[ImGuiCol_TabSelectedOverline] = gold;
+        c[ImGuiCol_NavCursor] = ImVec4(0.94f, 0.80f, 0.36f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.24f, 0.38f, 0.36f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.22f, 0.38f, 0.35f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.05f, 0.07f, 0.09f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.18f, 0.34f, 0.32f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.14f, 0.48f, 0.39f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = gold;
+        break;
+    }
+    case MENU_THEME_SHEIKAH: {
+        // Midnight navy panels with luminous cyan controls and amber focus highlight.
+        ImVec4 cyan(0.24f, 0.84f, 0.96f, 1), teal(0.10f, 0.34f, 0.48f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.04f, 0.07f, 0.13f, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.06f, 0.10f, 0.17f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.92f, 0.96f, 1.00f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.58f, 0.68f, 0.78f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.09f, 0.14f, 0.24f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.12f, 0.25f, 0.38f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.12f, 0.40f, 0.56f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.09f, 0.15f, 0.26f, 1);
+        c[ImGuiCol_ButtonHovered] = teal;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.14f, 0.48f, 0.64f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.10f, 0.30f, 0.44f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.12f, 0.42f, 0.58f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.16f, 0.54f, 0.72f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.07f, 0.12f, 0.22f, 1);
+        c[ImGuiCol_TabHovered] = teal;
+        c[ImGuiCol_TabSelected] = ImVec4(0.12f, 0.42f, 0.58f, 1);
+        c[ImGuiCol_TabSelectedOverline] = cyan;
+        c[ImGuiCol_NavCursor] = ImVec4(0.98f, 0.68f, 0.22f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.20f, 0.36f, 0.50f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.20f, 0.42f, 0.56f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.03f, 0.05f, 0.10f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.16f, 0.30f, 0.46f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.20f, 0.52f, 0.68f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = cyan;
+        break;
+    }
+    case MENU_THEME_BLOOD_MOON: {
+        // Obsidian panels with crimson accents and warm ivory text.
+        ImVec4 scarlet(0.94f, 0.34f, 0.30f, 1), crimson(0.42f, 0.13f, 0.15f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.04f, 0.05f, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.10f, 0.06f, 0.07f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.97f, 0.93f, 0.87f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.68f, 0.58f, 0.56f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.16f, 0.09f, 0.10f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.34f, 0.12f, 0.14f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.52f, 0.15f, 0.18f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.18f, 0.09f, 0.10f, 1);
+        c[ImGuiCol_ButtonHovered] = crimson;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.58f, 0.17f, 0.19f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.38f, 0.12f, 0.14f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.50f, 0.16f, 0.18f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.64f, 0.20f, 0.22f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.14f, 0.07f, 0.08f, 1);
+        c[ImGuiCol_TabHovered] = crimson;
+        c[ImGuiCol_TabSelected] = ImVec4(0.54f, 0.15f, 0.18f, 1);
+        c[ImGuiCol_TabSelectedOverline] = scarlet;
+        c[ImGuiCol_NavCursor] = ImVec4(0.96f, 0.42f, 0.34f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.38f, 0.20f, 0.22f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.45f, 0.18f, 0.20f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.05f, 0.03f, 0.04f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.32f, 0.14f, 0.16f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.52f, 0.18f, 0.20f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = scarlet;
+        break;
+    }
+    case MENU_THEME_LIGHT: {
+        // Warm parchment panels with dark ink text and deep bronze-amber highlights.
+        ImVec4 bronze(0.58f, 0.34f, 0.08f, 1), ochre_hov(0.80f, 0.74f, 0.61f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.95f, 0.92f, 0.85f, 0.97f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.97f, 0.94f, 0.88f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.12f, 0.11f, 0.09f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.40f, 0.36f, 0.30f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.88f, 0.84f, 0.75f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.82f, 0.77f, 0.66f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.76f, 0.69f, 0.56f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.86f, 0.82f, 0.72f, 1);
+        c[ImGuiCol_ButtonHovered] = ochre_hov;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.71f, 0.64f, 0.50f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.82f, 0.76f, 0.63f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.76f, 0.69f, 0.55f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.69f, 0.60f, 0.45f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.88f, 0.84f, 0.75f, 1);
+        c[ImGuiCol_TabHovered] = ochre_hov;
+        c[ImGuiCol_TabSelected] = ImVec4(0.74f, 0.66f, 0.50f, 1);
+        c[ImGuiCol_TabSelectedOverline] = bronze;
+        c[ImGuiCol_NavCursor] = ImVec4(0.64f, 0.36f, 0.06f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.68f, 0.62f, 0.52f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.66f, 0.60f, 0.49f, 0.85f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.90f, 0.86f, 0.78f, 0.80f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.72f, 0.66f, 0.55f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.62f, 0.55f, 0.44f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = bronze;
+        break;
+    }
+    case MENU_THEME_DEFAULT:
+    default: {
+        // SavageWindRecomp's colours: dark green panels, gold accents.
+        ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
+        c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
+        c[ImGuiCol_ButtonHovered] = green;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
+        c[ImGuiCol_TabHovered] = green;
+        c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
+        c[ImGuiCol_TabSelectedOverline] = gold;
+        c[ImGuiCol_NavCursor] = gold;
+        c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+        break;
+    }
+    }
 }
 
 static void make_context(void) {
@@ -264,7 +412,8 @@ static void make_context(void) {
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     io.BackendPlatformName = "totk_menu";
-    style_init(g_base_style);
+    g_style_theme = menu_theme_current();
+    style_init(g_base_style, g_style_theme);
     ImGui::GetStyle() = g_base_style;
     g_ctx_ok = 1;
 }
@@ -1664,9 +1813,14 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_PRESENCE);
     opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
 
-    // A picture of the player's own behind the menu (ui/menu_bg.cpp). The folder is read when the tab first shows and
-    // on Reload list, not every frame.
+    // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour palette. The folder is read
+    // when the tab first shows and on Reload list, not every frame.
     opt_group(UI_MENU_GRP_MENU_BG);
+    {
+        static const UiTextId themes[] = {UI_MENU_THEME_DEFAULT, UI_MENU_THEME_ZONAI, UI_MENU_THEME_SHEIKAH,
+                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT};
+        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 5, UI_MENU_THEME_DESC);
+    }
     {
         static char files[MENU_BG_MAX_FILES][128];
         static int count = -1;
@@ -2302,11 +2456,12 @@ static bool validation_layer_present(void) {
 
 // Every setting the menu shows back to its default (the environment's keys stay), written to totk.ini.
 static void reset_all(void) {
-    const char *keys[256 + ACTION_COUNT];   // room for cfg.c metas and the Controls tab's bindings
+    enum { MAX_RESET_METAS = 512 };
+    const char *keys[MAX_RESET_METAS + ACTION_COUNT];   // room for cfg.c metas and the Controls tab's bindings
     char bindings[ACTION_COUNT][BINDS_KEY_LEN];
     const char *bind_keys[ACTION_COUNT];
     int n = 0;
-    for (const CfgMeta *m; n < 256 && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
+    for (const CfgMeta *m; n < MAX_RESET_METAS && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
     if (cfg_meta_at(n)) rt_log("menu: reset covers the first %d settings only; raise keys[] in reset_all", n);
     binds_setting_keys(bindings, bind_keys);
     for (int a = 0; a < ACTION_COUNT; a++) keys[n++] = bind_keys[a];
@@ -2751,7 +2906,9 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
     ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_TITLE));
+    const ImGuiStyle &st = ImGui::GetStyle();
+    const bool light_ui = style_is_light(st);
+    ImGui::TextColored(st.Colors[ImGuiCol_TabSelectedOverline], "%s", menu_text(UI_MENU_TITLE));
     // The port and game version used to sit right-aligned on this line. It moved to a General row: the tab strip needs
     // the whole width to keep thirteen tabs on two rows, and a version is something you look up, not something you read
     // every time the menu opens.
@@ -2767,7 +2924,6 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         g_tab_request = -1;
     }
 
-    const ImGuiStyle &st = ImGui::GetStyle();
     float bottom = ImGui::GetFrameHeight() + st.ItemSpacing.y * 2;
     // The tabs are a rail down the left edge, stacked, so every tab stays visible whatever the window
     // width, and it comes before the rows in reading order. It is drawn first and the cursor moved past it afterwards,
@@ -2855,12 +3011,17 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     float y = ImGui::GetCursorPosY();
     if (!cfg_last_save_ok()) {   // stays until a save succeeds; the settings hold for the session
         ImGui::SetCursorPosY(y + st.FramePadding.y);
-        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", menu_text(UI_MENU_SAVE_FAILED));
+        ImGui::TextColored(light_ui ? ImVec4(0.72f, 0.14f, 0.10f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s",
+                           menu_text(UI_MENU_SAVE_FAILED));
     }
     const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT), *restart = menu_text(UI_MENU_RESTART);
     float bw = fmaxf(ImGui::CalcTextSize(cont).x, ImGui::CalcTextSize(quit).x);
     bw = fmaxf(bw, ImGui::CalcTextSize(restart).x) + st.FramePadding.x * 4;
     float right = ImGui::GetWindowWidth() - st.WindowPadding.x;
+    const ImVec4 danger_bg = light_ui ? ImVec4(0.86f, 0.76f, 0.74f, 1) : ImVec4(0.15f, 0.10f, 0.10f, 1);
+    const ImVec4 danger_hov = light_ui ? ImVec4(0.80f, 0.64f, 0.61f, 1) : ImVec4(0.32f, 0.15f, 0.13f, 1);
+    const ImVec4 danger_act = light_ui ? ImVec4(0.73f, 0.54f, 0.50f, 1) : ImVec4(0.40f, 0.18f, 0.15f, 1);
+    const ImVec4 danger_txt = light_ui ? ImVec4(0.48f, 0.12f, 0.10f, 1) : ImVec4(0.88f, 0.62f, 0.56f, 1);
     // Continue is the action people mean and sits on the edge; Quit and Restart are muted, ask first, and sit a gap
     // away. Side by side in the same style, a mistimed press closed the game. Restart is the button a setting's
     // "after restart" note leads to, so it is here on every tab.
@@ -2869,17 +3030,17 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, st.Colors[ImGuiCol_TabHovered]);
     if (ImGui::Button(cont, ImVec2(bw, 0))) set_open(0);
     ImGui::PopStyleColor(2);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.10f, 0.10f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.32f, 0.15f, 0.13f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.40f, 0.18f, 0.15f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.62f, 0.56f, 1));
+    ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, danger_hov);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, danger_act);
+    ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
     ImGui::SetCursorPos(ImVec2(right - bw * 2 - st.ItemSpacing.x * 7, y));
     if (ImGui::Button(quit, ImVec2(bw, 0))) ImGui::OpenPopup("##quit_confirm");
     ImGui::PopStyleColor(4);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.10f, 0.10f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.32f, 0.15f, 0.13f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.40f, 0.18f, 0.15f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.62f, 0.56f, 1));
+    ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, danger_hov);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, danger_act);
+    ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
     ImGui::SetCursorPos(ImVec2(right - bw * 3 - st.ItemSpacing.x * 8, y));
     if (ImGui::Button(restart, ImVec2(bw, 0))) ImGui::OpenPopup("##restart_confirm");
     ImGui::PopStyleColor(4);
@@ -2889,8 +3050,8 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     if (ImGui::BeginPopupModal("##quit_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted(menu_text(UI_MENU_QUIT_CONFIRM));
         ImGui::Spacing();
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.10f, 0.10f, 1));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.62f, 0.56f, 1));
+        ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
+        ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
         if (ImGui::Button(quit, ImVec2(150 * scale, 0))) {
             ImGui::CloseCurrentPopup();
             gfx_window_request_close();
@@ -3800,10 +3961,13 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         set_open(0);
         return 0;
     }
-    if (g_style_scale != scale) {
+    int theme = menu_theme_current();
+    if (g_style_scale != scale || g_style_theme != theme) {
+        style_init(g_base_style, theme);
         ImGui::GetStyle() = g_base_style;
         ImGui::GetStyle().ScaleAllSizes(scale);
         g_style_scale = scale;
+        g_style_theme = theme;
     }
     list_gpus(t->instance);
     ImGuiIO &io = ImGui::GetIO();

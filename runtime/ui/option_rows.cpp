@@ -24,9 +24,60 @@ extern "C" {
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
 
-static const ImU32 kGold = IM_COL32(236, 194, 84, 255);
-static const ImU32 kDim = IM_COL32(150, 150, 140, 255);
-static const ImU32 kGrey = IM_COL32(110, 110, 102, 255);
+// Theme-derived colours for option rows, read from the active ImGuiStyle so live theme switches apply everywhere.
+struct RowPalette {
+    ImVec4 heading, warn;
+    ImU32 accent, accent_soft, split_live, split_idle;
+    ImU32 text, dim, grey, val_changed, val_default, arrow_idle;
+    ImU32 bg_foc, bg_hov, bg_idle, border_idle, border_off, cell_off;
+    ImU32 note, note_off;
+};
+
+static RowPalette row_palette(void) {
+    const ImGuiStyle &st = ImGui::GetStyle();
+    const ImVec4 &wbg = st.Colors[ImGuiCol_WindowBg];
+    bool light = (wbg.x + wbg.y + wbg.z) > 1.5f;
+    ImVec4 acc = st.Colors[ImGuiCol_NavCursor];
+    ImVec4 head = st.Colors[ImGuiCol_TabSelectedOverline];
+    RowPalette p = {};
+    p.heading = head;
+    p.accent = ImGui::ColorConvertFloat4ToU32(acc);
+    p.accent_soft = ImGui::ColorConvertFloat4ToU32(ImVec4(acc.x, acc.y, acc.z, 0.47f));
+    p.split_live = ImGui::ColorConvertFloat4ToU32(ImVec4(head.x, head.y, head.z, 0.92f));
+    p.split_idle = ImGui::ColorConvertFloat4ToU32(ImVec4(head.x, head.y, head.z, 0.43f));
+    p.text = ImGui::ColorConvertFloat4ToU32(st.Colors[ImGuiCol_Text]);
+    p.dim = ImGui::ColorConvertFloat4ToU32(st.Colors[ImGuiCol_TextDisabled]);
+    if (light) {
+        p.warn = ImVec4(0.68f, 0.24f, 0.08f, 1.0f);
+        p.grey = IM_COL32(142, 134, 120, 255);
+        p.val_changed = IM_COL32(18, 16, 12, 255);
+        p.val_default = IM_COL32(82, 74, 62, 255);
+        p.arrow_idle = IM_COL32(104, 92, 76, 255);
+        p.bg_foc = IM_COL32(168, 108, 36, 48);
+        p.bg_hov = IM_COL32(90, 72, 48, 24);
+        p.bg_idle = IM_COL32(80, 66, 44, 18);
+        p.border_idle = IM_COL32(72, 58, 38, 56);
+        p.border_off = IM_COL32(72, 58, 38, 28);
+        p.cell_off = IM_COL32(72, 58, 38, 24);
+        p.note = IM_COL32(150, 76, 18, 255);
+        p.note_off = IM_COL32(150, 88, 32, 255);
+    } else {
+        p.warn = ImVec4(0.95f, 0.66f, 0.40f, 1.0f);
+        p.grey = IM_COL32(110, 110, 102, 255);
+        p.val_changed = IM_COL32(255, 255, 255, 255);
+        p.val_default = IM_COL32(205, 205, 195, 255);
+        p.arrow_idle = IM_COL32(170, 170, 160, 255);
+        p.bg_foc = IM_COL32(255, 255, 255, 42);
+        p.bg_hov = IM_COL32(255, 255, 255, 22);
+        p.bg_idle = IM_COL32(0, 0, 0, 40);
+        p.border_idle = IM_COL32(255, 255, 255, 38);
+        p.border_off = IM_COL32(255, 255, 255, 18);
+        p.cell_off = IM_COL32(255, 255, 255, 14);
+        p.note = IM_COL32(220, 170, 100, 255);
+        p.note_off = IM_COL32(200, 150, 90, 255);
+    }
+    return p;
+}
 
 static float g_scale = 1;
 static bool g_focus_req, g_take_first;   // opt_focus_first: requested / this page's first row takes it
@@ -187,9 +238,10 @@ void opt_end(void) {
             cfg_set("TOTK_MENU_SPLIT", v);
         }
     }
+    const RowPalette pal = row_palette();
     ImGui::SetCursorScreenPos(ImVec2(p.x, p.y));
     ImGui::GetWindowDrawList()->AddLine(ImVec2(p.x + gap * 0.5f, p.y), ImVec2(p.x + gap * 0.5f, p.y + avail.y),
-                                        split_live ? IM_COL32(236, 194, 84, 235) : IM_COL32(236, 194, 84, 110),
+                                        split_live ? pal.split_live : pal.split_idle,
                                         split_live ? 2.0f : 1.0f);
     ImGui::SetCursorScreenPos(ImVec2(p.x + gap, p.y));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * g_scale, 6 * g_scale));
@@ -199,7 +251,7 @@ void opt_end(void) {
     if (g_sel_open) select_draw();
     else {
         if (!g_shown.ext && g_shown.cost) {
-            ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1.0f), "%s", g_shown.cost);
+            ImGui::TextColored(pal.heading, "%s", g_shown.cost);
             ImGui::Dummy(ImVec2(0, 8 * g_scale));
         }
         ImGui::TextUnformatted(g_shown.ext ? g_shown.ext : g_shown.text);
@@ -271,23 +323,23 @@ static int row_text(const char *key, const char *label, const char *desc, const 
     if (hov) desc_set(g_hover, desc, key, m, disabled), g_hover.ext = ext;
     if (!g_first.text[0]) desc_set(g_first, desc, key, m, disabled), g_first.ext = ext;
 
+    const RowPalette pal = row_palette();
     ImDrawList *dl = ImGui::GetWindowDrawList();
     ImFont *font = ImGui::GetFont();
     float r = 9 * g_scale, pad = 16 * g_scale, small = fs * 0.72f;
     // The row the cursor is on is the selected one, so it reads stronger than a row the mouse is only passing over:
     // with both drawn at the same weight it was easy to lose which row the description on the right belonged to.
-    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h),
-                      foc ? IM_COL32(255, 255, 255, 40) : hov ? IM_COL32(255, 255, 255, 22) : IM_COL32(0, 0, 0, 40), r);
+    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), foc ? pal.bg_foc : hov ? pal.bg_hov : pal.bg_idle, r);
     dl->AddRect(p, ImVec2(p.x + w, p.y + h),
-                hov || foc ? (off ? IM_COL32(236, 194, 84, 120) : kGold) : IM_COL32(255, 255, 255, off ? 18 : 38), r, 0,
-                hov || foc ? 2.0f : 1.0f);
+                hov || foc ? (off ? pal.accent_soft : pal.accent) : (off ? pal.border_off : pal.border_idle), r, 0,
+                foc ? 2.5f : hov ? 2.0f : 1.0f);
     float ty = p.y + fs * 0.25f, ny = p.y + fs * 1.3f;   // the label line and the note line under it
     float right = p.x + w - pad;                         // the value's right edge
     float value_left = right;
     if (v.arrows && v.value[0]) {   // < value >, drawn (the font has no arrow glyphs); a click on one steps
         float aw = fs * 0.42f, gap = fs * 0.55f, cy = ty + fs * 0.52f;
         float rx = right - aw, lx = rx - gap - ImGui::CalcTextSize(v.value).x - gap - aw;
-        ImU32 ac = off ? kGrey : hov || foc ? kGold : IM_COL32(170, 170, 160, 255);
+        ImU32 ac = off ? pal.grey : hov || foc ? pal.accent : pal.arrow_idle;
         dl->AddTriangleFilled(ImVec2(lx, cy), ImVec2(lx + aw, cy - aw * 0.75f), ImVec2(lx + aw, cy + aw * 0.75f), ac);
         dl->AddTriangleFilled(ImVec2(rx + aw, cy), ImVec2(rx, cy - aw * 0.75f), ImVec2(rx, cy + aw * 0.75f), ac);
         if (clicked && !off) {
@@ -303,7 +355,7 @@ static int row_text(const char *key, const char *label, const char *desc, const 
         float aw = fs * 0.42f, gap = fs * 0.55f;
         float cx = right - fmaxf(ImGui::CalcTextSize(v.value).x, fs * 2.8f) - gap * 2 - aw;
         float uy = ty + fs * 0.12f, dy = ty + fs * 0.92f;
-        ImU32 ac = off ? kGrey : hov || foc ? kGold : IM_COL32(170, 170, 160, 255);
+        ImU32 ac = off ? pal.grey : hov || foc ? pal.accent : pal.arrow_idle;
         dl->AddTriangleFilled(ImVec2(cx, uy + aw * 0.7f), ImVec2(cx + aw, uy + aw * 0.7f), ImVec2(cx + aw * 0.5f, uy), ac);
         dl->AddTriangleFilled(ImVec2(cx, dy - aw * 0.7f), ImVec2(cx + aw, dy - aw * 0.7f), ImVec2(cx + aw * 0.5f, dy), ac);
         if (clicked && !off) {
@@ -314,23 +366,23 @@ static int row_text(const char *key, const char *label, const char *desc, const 
     }
     if (v.value[0]) {
         float vx = right - ImGui::CalcTextSize(v.value).x;
-        dl->AddText(ImVec2(vx, ty), off ? kGrey : v.is_default ? IM_COL32(205, 205, 195, 255) : IM_COL32(255, 255, 255, 255),
+        dl->AddText(ImVec2(vx, ty), off ? pal.grey : v.is_default ? pal.val_default : pal.val_changed,
                     v.value);
         if (!v.arrows && !movable) value_left = vx;
     }
     if (v.note || v.is_default) {   // under the value, right-aligned with it
         const char *t = v.note ? v.note : menu_text(UI_MENU_DEFAULT_MARK);
         float tw = font->CalcTextSizeA(small, FLT_MAX, 0, t).x;
-        dl->AddText(font, small, ImVec2(right - tw, ny), v.note ? IM_COL32(220, 170, 100, 255) : kDim, t);
+        dl->AddText(font, small, ImVec2(right - tw, ny), v.note ? pal.note : pal.dim, t);
     }
     // the label and its note, clipped before the value
     ImVec4 clip(p.x, p.y, value_left - fs * 0.6f, p.y + h);
-    dl->AddText(font, fs, ImVec2(p.x + pad, ty), off ? kGrey : IM_COL32(240, 236, 224, 255), label, NULL, 0, &clip);
+    dl->AddText(font, fs, ImVec2(p.x + pad, ty), off ? pal.grey : pal.text, label, NULL, 0, &clip);
     const char *note = disabled        ? disabled
                      : off             ? menu_text(UI_MENU_SET_BY_ENV)
                      : m && !m->live ? menu_text(UI_MENU_AFTER_RESTART)
                                      : NULL;
-    if (note) dl->AddText(font, small, ImVec2(p.x + pad, ny), off ? IM_COL32(200, 150, 90, 255) : kDim, note);
+    if (note) dl->AddText(font, small, ImVec2(p.x + pad, ny), off ? pal.note_off : pal.dim, note);
     ImGui::PopID();
     return off ? 0 : step;
 }
@@ -397,25 +449,25 @@ bool opt_toggle_text(const char *id, const char *label, const char *desc, bool o
 void opt_group_text(const char *title) {
     ImGui::Dummy(ImVec2(0, 6 * g_scale));
     ImGui::PushTextWrapPos(0);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", title);
+    ImGui::TextColored(row_palette().heading, "%s", title);
     ImGui::PopTextWrapPos();
 }
 
 void opt_text_str(const char *text, bool warn) {
     ImGui::PushTextWrapPos(0);
-    if (warn) ImGui::TextColored(ImVec4(0.95f, 0.66f, 0.40f, 1), "%s", text);
+    if (warn) ImGui::TextColored(row_palette().warn, "%s", text);
     else ImGui::TextUnformatted(text);
     ImGui::PopTextWrapPos();
 }
 
 void opt_group(UiTextId title) {
     ImGui::Dummy(ImVec2(0, 6 * g_scale));
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(title));
+    ImGui::TextColored(row_palette().heading, "%s", menu_text(title));
 }
 
 void opt_text(UiTextId text, bool warn) {
     ImGui::PushTextWrapPos(0);
-    if (warn) ImGui::TextColored(ImVec4(0.95f, 0.66f, 0.40f, 1), "%s", menu_text(text));
+    if (warn) ImGui::TextColored(row_palette().warn, "%s", menu_text(text));
     else ImGui::TextUnformatted(menu_text(text));
     ImGui::PopTextWrapPos();
 }
@@ -704,28 +756,29 @@ void opt_bind_header(UiTextId c0, UiTextId c1, UiTextId c2) {
     for (int c = 0; c < 3; c++) {
         const char *t = menu_text(cols[c]);
         float tw = font->CalcTextSizeA(fs, FLT_MAX, 0, t).x;
-        ImGui::GetWindowDrawList()->AddText(font, fs, ImVec2(cx[c] + (cw - tw) * 0.5f, p.y), kDim, t);
+        ImGui::GetWindowDrawList()->AddText(font, fs, ImVec2(cx[c] + (cw - tw) * 0.5f, p.y), row_palette().dim, t);
     }
     ImGui::Dummy(ImVec2(w, fs * 1.2f));
 }
 
 int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *const cells[3], const bool enabled[3],
                  const char *note) {
+    const RowPalette pal = row_palette();
     ImGui::PushID(key);
     ImVec2 p = ImGui::GetCursorScreenPos();
     float fs = ImGui::GetFontSize(), w = ImGui::GetContentRegionAvail().x, h = floorf(fs * 1.9f), cx[3], cw;
     bind_columns(p.x, w, cx, &cw);
     ImDrawList *dl = ImGui::GetWindowDrawList();
     float r = 8 * g_scale, pad = 6 * g_scale;
-    fit_text(dl, p.x + 16 * g_scale, cx[0] - fs * 0.3f, p.y, h, IM_COL32(240, 236, 224, 255), label, false);
+    fit_text(dl, p.x + 16 * g_scale, cx[0] - fs * 0.3f, p.y, h, pal.text, label, false);
     int result = -1;
     bool row_foc = false, row_hov = false;
     for (int c = 0; c < 3; c++) {
         ImVec2 a(cx[c], p.y), b(cx[c] + cw, p.y + h);
         const char *t = cells[c] && cells[c][0] ? cells[c] : "-";
         if (!enabled[c]) {   // not a nav item: the cursor skips it
-            dl->AddRect(a, b, IM_COL32(255, 255, 255, 14), r);
-            fit_text(dl, a.x + pad, b.x - pad, a.y, h, kGrey, t, true);
+            dl->AddRect(a, b, pal.cell_off, r);
+            fit_text(dl, a.x + pad, b.x - pad, a.y, h, pal.grey, t, true);
             continue;
         }
         ImGui::SetCursorScreenPos(a);
@@ -752,9 +805,9 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
         if (foc && (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false) ||
                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false)))
             result = 10 + c;
-        dl->AddRectFilled(a, b, hov || foc ? IM_COL32(255, 255, 255, 22) : IM_COL32(0, 0, 0, 40), r);
-        dl->AddRect(a, b, hov || foc ? kGold : IM_COL32(255, 255, 255, 38), r, 0, hov || foc ? 2.0f : 1.0f);
-        fit_text(dl, a.x + pad, b.x - pad, a.y, h, IM_COL32(255, 255, 255, 255), t, true);
+        dl->AddRectFilled(a, b, foc ? pal.bg_foc : hov ? pal.bg_hov : pal.bg_idle, r);
+        dl->AddRect(a, b, hov || foc ? pal.accent : pal.border_idle, r, 0, foc ? 2.5f : hov ? 2.0f : 1.0f);
+        fit_text(dl, a.x + pad, b.x - pad, a.y, h, pal.val_changed, t, true);
         ImGui::PopID();
     }
     char k[64];
