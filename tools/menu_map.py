@@ -49,7 +49,24 @@ INI_CONTINUATION = re.compile(r'^\s*#\s+#')  # the wrapped second half of an inl
 ROWS = r'(opt_[a-z_]+)\s*\(\s*"(TOTK_[A-Z0-9_]+)"\s*,\s*(UI_MENU_[A-Z0-9_]+)'
 GROUP = r'opt_group\(\s*(UI_MENU_[A-Z0-9_]+)\s*\)'
 HELPER_CALL = r'\b(row_[a-z0-9_]+)\(\)'
-HELPER_DEF = r'static void (row_[a-z0-9_]+)\s*\('
+HELPER_DEF = r'static (?:void|const char \*)\s*(row_[a-z0-9_]+)\s*\('
+GFX_COSTS = ROOT / 'runtime/ui/gfx_costs.h'
+
+
+def gfx_costs():
+    """{key: note} read from runtime/ui/gfx_costs.h (the single source of truth for Graphics-tab cost notes)."""
+    if not GFX_COSTS.is_file():
+        return {}
+    src = GFX_COSTS.read_text(encoding='utf-8')
+    consts = {
+        m.group(1): m.group(2)
+        for m in re.finditer(r'static const char (kGfxCost[A-Za-z0-9_]+)\[\]\s*=\s*"([^"]*)";', src)
+    }
+    return {
+        m.group(1): consts[m.group(2)]
+        for m in re.finditer(r'\{"([^"]+)",\s*(kGfxCost[A-Za-z0-9_]+)\}', src)
+        if m.group(2) in consts
+    }
 
 
 def body(src, start):
@@ -161,6 +178,7 @@ def helpers(src):
         'row_window_size': 'Window size', 'row_output_res': 'Output resolution', 'row_gpu': 'Graphics card',
         'row_render_scale': 'Render scale', 'row_hud_width': 'HUD width', 'row_present_mode': 'Presentation',
         'row_resolution': 'Resolution', 'row_shadow_res': 'Shadow resolution', 'row_monitor': 'Monitor',
+        'row_scene_upscaler': '3D scene upscaler',
     }
     out = {}
     for m in re.finditer(HELPER_DEF, src):
@@ -343,10 +361,11 @@ def render_overview(labels, tab_rows, tab_dir_name):
     return '\n'.join(L).rstrip() + '\n'
 
 
-def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, next_slug, overview_name):
+def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, next_slug, overview_name, costs=None):
     name = menu_label(labels, tab_id)
     short = tab_id.replace('UI_MENU_TAB_', '').lower()
     group = next((g for g, members in RAIL if short.upper() in members), 'Other')
+    show_cost = group == 'Graphics' and bool(costs)
     nav = []
     if prev_slug:
         nav.append('[← previous tab](%s.md)' % prev_slug)
@@ -368,11 +387,15 @@ def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, n
     if not items:
         a('_This tab\'s rows are built at run time (a list of mods or cheats), so there are none in the source._')
     else:
-        a('| Row | ini key | Control | Default | What it does |')
-        a('|---|---|---|---|---|')
+        if show_cost:
+            a('| Row | ini key | Control | Default | What it does | GPU cost |')
+            a('|---|---|---|---|---|---|')
+        else:
+            a('| Row | ini key | Control | Default | What it does |')
+            a('|---|---|---|---|---|')
         for it in items:
             if it[0] == 'group':
-                a('| **%s** | | | | |' % menu_label(labels, it[1]))
+                a('| **%s** | | | | |%s' % (menu_label(labels, it[1]), ' |' if show_cost else ''))
                 continue
             _, key, lbl, ctl = it
             short_key = key.replace('TOTK_', '').lower()
@@ -384,8 +407,13 @@ def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, n
             else:
                 cell = '`%s`' % short_key
             what = ini[short_key][1].replace('|', '\\|') if short_key in ini else 'See the linked settings reference.'
-            a('| %s | %s | %s | %s | %s |'
-              % (menu_label(labels, lbl), cell, ctl, defs.get(short_key, ''), what))
+            if show_cost:
+                cost = costs.get(key, '').replace('|', '\\|')
+                a('| %s | %s | %s | %s | %s | %s |'
+                  % (menu_label(labels, lbl), cell, ctl, defs.get(short_key, ''), what, cost))
+            else:
+                a('| %s | %s | %s | %s | %s |'
+                  % (menu_label(labels, lbl), cell, ctl, defs.get(short_key, ''), what))
     a('')
     a('---')
     a('')
@@ -401,6 +429,7 @@ def build_pages(overview=OVERVIEW):
     tab_rows = tabs(src)
     anchors = settings_anchors()
     ini = ini_entries()
+    costs = gfx_costs()
     tab_dir = overview.parent / overview.stem
     slugs = [slug(menu_label(labels, tab_id)) for tab_id, _ in tab_rows]
     if len(set(slugs)) != len(slugs):
@@ -412,7 +441,7 @@ def build_pages(overview=OVERVIEW):
         pages[page] = render_tab(tab_id, slugs[i], items, labels, defs, anchors, ini,
                                  slugs[i - 1] if i else None,
                                  slugs[i + 1] if i + 1 < len(slugs) else None,
-                                 overview.name)
+                                 overview.name, costs=costs)
         for it in items:
             if it[0] == 'row':
                 key = it[1].replace('TOTK_', '').lower()

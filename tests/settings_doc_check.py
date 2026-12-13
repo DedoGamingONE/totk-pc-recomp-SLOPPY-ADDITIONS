@@ -58,6 +58,76 @@ def code_defaults(cfg):
     return found
 
 
+def gfx_cost_problems():
+    """Every row on the four Graphics tabs has one cost note in runtime/ui/gfx_costs.h, with no duplicate keys or
+    duplicated note strings."""
+    costs_src = (ROOT / 'runtime' / 'ui' / 'gfx_costs.h').read_text(encoding='utf-8')
+    menu_src = (ROOT / 'runtime' / 'ui' / 'menu.cpp').read_text(encoding='utf-8')
+    problems = []
+
+    consts = {}
+    seen_notes = {}
+    for m in re.finditer(r'static const char (kGfxCost[A-Za-z0-9_]+)\[\]\s*=\s*"([^"]*)";', costs_src):
+        name, text = m.group(1), m.group(2)
+        if not text.strip():
+            problems.append(f'runtime/ui/gfx_costs.h: {name} is empty')
+        if text in seen_notes:
+            problems.append(f'runtime/ui/gfx_costs.h: {name} duplicates note text of {seen_notes[text]}')
+        seen_notes[text] = name
+        consts[name] = text
+
+    table_keys = []
+    seen_keys = set()
+    for m in re.finditer(r'\{"([^"]+)",\s*(kGfxCost[A-Za-z0-9_]+)\}', costs_src):
+        key, cname = m.group(1), m.group(2)
+        if cname not in consts:
+            problems.append(f'runtime/ui/gfx_costs.h: {key} references unknown constant {cname}')
+        if key in seen_keys:
+            problems.append(f'runtime/ui/gfx_costs.h: {key} appears twice in kGfxCosts[]')
+        seen_keys.add(key)
+        table_keys.append(key)
+
+    def fn_body(name):
+        m = re.search(r'static [^;]*\b' + name + r'\s*\([^)]*\)\s*\{', menu_src)
+        if not m:
+            return ''
+        i = menu_src.find('{', m.start())
+        depth = 0
+        for j in range(i, len(menu_src)):
+            if menu_src[j] == '{':
+                depth += 1
+            elif menu_src[j] == '}':
+                depth -= 1
+                if depth == 0:
+                    return menu_src[i:j]
+        return menu_src[i:]
+
+    def tab_keys(fn_name):
+        b = fn_body(fn_name)
+        keys = set(re.findall(
+            r'\bopt_(?:toggle|choice_list|choice|slider|button|text_row|typed_row|number_entry|pick_text)\s*\(\s*"([^"]+)"',
+            b,
+        ))
+        for hm in re.finditer(r'\b(row_[a-z0-9_]+|folders_retry)\s*\(([^)]*)\)', b):
+            if hm.group(1) == 'folders_retry':
+                id_m = re.search(r'"([^"]+)"', hm.group(2))
+                if id_m:
+                    keys.add(id_m.group(1))
+            else:
+                keys |= tab_keys(hm.group(1))
+        return keys
+
+    gfx_keys = set()
+    for tab in ('tab_screen', 'tab_lighting', 'tab_aa', 'tab_color'):
+        gfx_keys |= tab_keys(tab)
+
+    for key in sorted(gfx_keys - seen_keys):
+        problems.append(f'runtime/ui/gfx_costs.h: missing cost note for Graphics-tab row {key}')
+    for key in sorted(seen_keys - gfx_keys):
+        problems.append(f'runtime/ui/gfx_costs.h: orphan cost note for {key} (not on any Graphics tab)')
+    return problems
+
+
 def main():
     cfg = (ROOT / 'runtime' / 'cfg.c').read_text(encoding='utf-8')
     example = (ROOT / 'totk.ini.example').read_text(encoding='utf-8')
@@ -71,7 +141,7 @@ def main():
         if '<' in name:
             in_doc |= {key.upper() for key in re.findall(r'`(bind_[a-z_]+)`', text)}
 
-    problems = known_problems(cfg)
+    problems = known_problems(cfg) + gfx_cost_problems()
     problems += [f'{name}: in runtime/cfg.c known[], described in neither totk.ini.example nor docs/settings.md'
                  for name in sorted(known - in_example - in_doc)]
     problems += [f'{name}: in docs/settings.md, not in runtime/cfg.c known[]' for name in sorted(in_doc - known)]

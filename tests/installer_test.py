@@ -3168,5 +3168,16 @@ class FsrTest(unittest.TestCase):
         self.assertTrue(ctx.runs['fsr'])
 
 
+class GfxCostsTest(unittest.TestCase):
+    def test_loads_dlss_and_upscaler_costs_from_single_table(self):
+        from installer import guilogic
+        costs = guilogic.load_gfx_costs(ROOT / 'runtime')
+        self.assertIn('TOTK_DLSS', costs)
+        self.assertIn('TOTK_SCENE_UPSCALER', costs)
+        self.assertIn('GPU cost:', costs['TOTK_DLSS'])
+        self.assertIn('GPU cost:', costs['TOTK_SCENE_UPSCALER'])
+        self.assertEqual(guilogic.load_gfx_costs(ROOT / 'nonexistent'), {})
+
+
 if __name__ == '__main__':
     unittest.main()

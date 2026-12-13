@@ -48,6 +48,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Graphics cost notes:** every row on the Screen, Lighting, Anti-aliasing and Color tabs now shows a one-line GPU
+  cost and tuning note under its description, pulled from a single table (`runtime/ui/gfx_costs.h`) that also drives
+  the installer's DLSS/FSR descriptions and the generated Graphics tab docs.
 - **Save backup store:** automatic commit and startup boot snapshots live in `<profile>/save-backup/<UTC>-<reason>/`,
   each published atomically with a `manifest.json` (reason, timestamp, user, game version, SHA-256 content hash, file
   count and size). Boot snapshots skip unchanged saves across all snapshot categories; *Save commit backups* (default

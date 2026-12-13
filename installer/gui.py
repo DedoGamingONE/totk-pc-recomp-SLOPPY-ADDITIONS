@@ -45,7 +45,7 @@ from . import recent
 from . import screens
 from . import updatecheck
 from .guilogic import (DONE, FAILED, PENDING, RUNNING, SKIPPED, UI_LANGUAGE_LABELS, UI_LANGUAGES, Catalog, Form, Model,
-                       Process, amount, default_game_language, describe_event, fsr_default, parse_line,
+                       Process, amount, default_game_language, describe_event, fsr_default, load_gfx_costs, parse_line,
                        windows_ui_language)
 
 POLL_MS = 100
@@ -460,17 +460,24 @@ class App:
         ttk.Entry(grid, textvariable=self.vars['dest']).grid(row=i + 1, column=1, sticky='ew', pady=gap)
         self.button(grid, 'ui.browse', self.pick_dest).grid(row=i + 1, column=2, padx=(dpi.px(8), 0))
         # On by default and named with its source and licence: the player sees what is downloaded and can untick it.
-        # The source and licence line is the first one under More details.
+        # The source and licence line is the first one under More details; the one-line GPU cost comes from gfx_costs.h.
+        costs = load_gfx_costs(self.layout.runtime)
         self.dlss_var = tk.BooleanVar(value=True)
         dlss = ttk.Checkbutton(content, variable=self.dlss_var)
         self.bind_text(dlss, 'text', 'ui.dlss')
         dlss.pack(anchor='w', pady=(dpi.px(12), 0))
+        if 'TOTK_DLSS' in costs:
+            ttk.Label(content, text=costs['TOTK_DLSS'], style='Muted.TLabel',
+                      wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
         # Ticked by default with an AMD display adapter only (guilogic.fsr_default); the player can tick it on any GPU.
         # Its source and licence line follows DLSS's under More details.
         self.fsr_var = tk.BooleanVar(value=fsr_default(screens.windows_adapter_names()))
         fsr = ttk.Checkbutton(content, variable=self.fsr_var)
         self.bind_text(fsr, 'text', 'ui.fsr')
         fsr.pack(anchor='w', pady=(dpi.px(4), 0))
+        if 'TOTK_SCENE_UPSCALER' in costs:
+            ttk.Label(content, text=costs['TOTK_SCENE_UPSCALER'], style='Muted.TLabel',
+                      wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
         # The explanations stay out of the way until asked for: a link opens them under it
         self.details_toggle = ttk.Label(content, style='Link.TLabel', cursor='hand2', takefocus=True)
         self.bind_text(self.details_toggle, 'text', 'ui.more_details')
