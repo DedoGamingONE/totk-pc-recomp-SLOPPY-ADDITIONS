@@ -965,6 +965,52 @@
 # cheat_glider = 0
 # Item pickup multiplier: 0 off, 2, 4 or 8 items at once (1.2.1 main+0x162A408).
 # cheat_pickup = 0
+# Infinite horse stamina: horse spurs never deplete (1.2.1 main+0x1CADA90, 1.4.3 main+0x233765C).
+# cheat_horse_stamina = 0
+# Comfortable temperature: ignore hot and cold weather (1.2.1 main+0xB7D13C, 0xB7D208).
+# cheat_temperature = 0
+# Ignore gloom effects (1.2.1 main+0x64C7A8, 0x64C92C).
+# cheat_gloom = 0
+# Instant sage skills: no companion ability cooldowns (1.2.1 main+0xBAA738, 0xDAB18C).
+# cheat_sage_cd = 0
+# Faster weapon charge (1.2.1 main+0x15D7A0C, 1.4.3 main+0x1B7A48C).
+# cheat_weapon_charge = 0
+# Faster bow charge (1.2.1 main+0x1D2F89C).
+# cheat_bow_charge = 0
+# Quickfire bow: no delay between shots (1.2.1 main+0x1D2FE5C).
+# cheat_quickfire = 0
+# Master Sword beam upgrade: 2x beam damage (1.2.1 main+0x1E36238).
+# cheat_sword_beam = 0
+# No climbing slip: prevents falling on wet surfaces (1.2.1 main+0x1D57248).
+# cheat_no_slip = 0
+# Climbing speed 2x (1.2.1 main+0x65B1C8).
+# cheat_climb_speed = 0
+# Swimming speed 3x (1.2.1 main+0x65B1E8, 0x171E90C).
+# cheat_swim_speed = 0
+# Dive boost: faster skydiving (1.2.1 main+0x1D64AA8).
+# cheat_dive_boost = 0
+# Jump higher (1.2.1 main+0x107EA8C).
+# cheat_jump_higher = 0
+# Default movement is running (1.2.1 main+0x1D6AEF0).
+# cheat_always_run = 0
+# Infinite Zonai device duration: no blinking/despawning (1.2.1 main+0x118E5CC).
+# cheat_zonai_duration = 0
+# Infinite food buff timer (1.2.1 main+0x9E3B7C).
+# cheat_buff_timer = 0
+# Free armor and horse upgrades: ignore material requirements (7 sites in 1.2.1 main).
+# cheat_free_upgrades = 0
+# Show all shrines and caves on the map (1.2.1 main+0xEC206C, 0xD23F60).
+# cheat_show_shrines = 0
+# Show all Korok seeds when zoomed in on the map (1.2.1 main+0xD25670).
+# cheat_show_koroks = 0
+# Remove 21 Zonai device spawn limit (1.2.1 main+0xC6A3CC).
+# cheat_zonai_limit = 0
+# Instant Blood Moon: fires at the next check (1.2.1 main+0x280A5D8).
+# cheat_blood_moon = 0
+# Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
+# cheat_attack_speed = 0
+# Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
+# cheat_day_length = 0
 #
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
 # the menu writes them. cheat_<hash> = 1 switches a cheat on, the hash being FNV-1a 32 of "<mod folder>/<cheat name>".

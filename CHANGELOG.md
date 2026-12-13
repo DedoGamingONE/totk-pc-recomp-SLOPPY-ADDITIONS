@@ -56,6 +56,15 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **23 more native cheats on the Cheats tab:** implemented every remaining clean code-site cheat from the 1.2.1
+  cheat list (infinite horse stamina, comfortable temperature, ignore gloom, instant Sage skills, faster weapon/bow
+  charge, quickfire bow, Master Sword beam upgrade, no climbing slip, climbing/swimming speed, dive boost, jump higher,
+  always run, infinite Zonai duration, infinite food buff timer, free armor/horse upgrades, show all shrines/caves,
+  show all Korok seeds, remove 21 Zonai spawn limit, instant Blood Moon, attack speed 1.5x/2x, and 2x/3x/4x day length;
+  4 also live on 1.4.3).
+
 ## 1.4.5 — 2026-12-13
 
 **In short:** Brazilian Portuguese import on game 1.2.1 with multi-locale `.tkcl` mod merging, 60-second community

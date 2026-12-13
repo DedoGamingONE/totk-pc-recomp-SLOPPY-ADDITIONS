@@ -1359,3 +1359,69 @@ set native_pickup_4 TOTK_CHEAT_PICKUP_4 0
 site native_pickup_4 main 162a408 52800021 52800081   # -> 4
 set native_pickup_8 TOTK_CHEAT_PICKUP_8 0
 site native_pickup_8 main 162a408 52800021 52800101   # -> 8
+
+# ---- Native cheats, third tranche (remaining clean code-site cheats from 9B4E43650501A4D4.txt, docs/cheats-native.md).
+# Every original word was verified against 1.2.1 main (9B4E43650501A4D4).
+set native_horse_stamina TOTK_CHEAT_HORSE_STAMINA 0
+site native_horse_stamina main 1cada90 71000508 d503201f   # subs w8, w8, #1 -> nop: horse spurs never deplete
+set native_temperature TOTK_CHEAT_TEMPERATURE 0
+site native_temperature main b7d13c 1a9f57e0 2a1f03e0      # too-cold check -> mov w0, wzr
+site native_temperature main b7d208 1a9fd7e0 2a1f03e0      # too-hot check -> mov w0, wzr
+set native_gloom TOTK_CHEAT_GLOOM 0
+site native_gloom main 64c7a8 52800088 2a1f03e8            # gloom damage term -> 0
+site native_gloom main 64c92c 1a89c108 1a89c128            # gloom comparison keeps previous value
+set native_sage_cd TOTK_CHEAT_SAGE_CD 0
+site native_sage_cd main baa738 1e212000 1e212020          # fcmp s0, s1 -> fcmp s1, s1: sage skill always ready
+site native_sage_cd main dab18c 1e212000 1e212020          # the same, its second cooldown check
+set native_weapon_charge TOTK_CHEAT_WEAPON_CHARGE 0
+site native_weapon_charge main 15d7a0c 1e201c20 1e211000   # weapon charge step -> 3.0
+set native_bow_charge TOTK_CHEAT_BOW_CHARGE 0
+site native_bow_charge main 1d2f89c 4ea81d00 1e209000      # bow charge step -> 2.5
+set native_quickfire TOTK_CHEAT_QUICKFIRE 0
+site native_quickfire main 1d2fe5c 2d1f8260 291fa268       # bow cooldown stored as zero
+set native_sword_beam TOTK_CHEAT_SWORD_BEAM 0
+site native_sword_beam main 1e36238 bd400000 1e201000      # Master Sword beam damage -> 2.0
+set native_no_slip TOTK_CHEAT_NO_SLIP 0
+site native_no_slip main 1d57248 52800034 2a1f03f4         # climbing slip/fall flag -> 0
+set native_climb_speed TOTK_CHEAT_CLIMB_SPEED 0
+site native_climb_speed main 65b1c8 1e200d28 1e209008      # climbing speed factor -> 2.5
+set native_swim_speed TOTK_CHEAT_SWIM_SPEED 0
+site native_swim_speed main 65b1e8 1e200908 1e211008       # swimming speed factor -> 3.0
+site native_swim_speed main 171e90c 1e281c08 1e221008      # swim dash step -> 4.0
+set native_dive_boost TOTK_CHEAT_DIVE_BOOST 0
+site native_dive_boost main 1d64aa8 940000c0 1e211000      # skydive velocity step -> 3.0
+set native_jump_higher TOTK_CHEAT_JUMP_HIGHER 0
+site native_jump_higher main 107ea8c 1e281c21 1e209001     # jump velocity -> 2.5
+set native_always_run TOTK_CHEAT_ALWAYS_RUN 0
+site native_always_run main 1d6aef0 396b6288 52800028      # default gait flag -> 1 (running)
+set native_zonai_duration TOTK_CHEAT_ZONAI_DURATION 0
+site native_zonai_duration main 118e5cc 1e211c41 1e2703e1  # Zonai device life timer delta -> 0.0
+set native_buff_timer TOTK_CHEAT_BUFF_TIMER 0
+site native_buff_timer main 9e3b7c bd415e80 bd416280 bd015e80   # reload food buff timer from its max each pass
+set native_free_upgrades TOTK_CHEAT_FREE_UPGRADES 0
+site native_free_upgrades main 1b0433c 2a2003e8 2a1f03e8   # ignore horse/armor upgrade material requirements (7 sites)
+site native_free_upgrades main 204bfc8 12000281 32000281
+site native_free_upgrades main 2050788 37000339 14000019
+site native_free_upgrades main 12e42c8 6b09011f 6b09013f
+site native_free_upgrades main 1a5af78 54fff26b d503201f
+site native_free_upgrades main 1fc757c 360000a0 d503201f
+site native_free_upgrades main 2122d08 360000e0 d503201f
+set native_show_shrines TOTK_CHEAT_SHOW_SHRINES 0
+site native_show_shrines main ec206c d10183ff 52800020 d65f03c0   # shrine/cave discovered check -> mov w0, #1; ret
+site native_show_shrines main d23f60 d101c3ff 52800020 d65f03c0   # second map discovery check -> mov w0, #1; ret
+set native_show_koroks TOTK_CHEAT_SHOW_KOROKS 0
+site native_show_koroks main d25670 39407688 14000019      # always take branch that shows Korok seeds on map
+set native_zonai_limit TOTK_CHEAT_ZONAI_LIMIT 0
+site native_zonai_limit main c6a3cc b9401268 52800028      # remove 21 Zonai device spawn limit
+set native_blood_moon TOTK_CHEAT_BLOOD_MOON 0
+site native_blood_moon main 280a5d8 1e2e1001 1e3e1001      # blood moon timer -> -1.0 (fires at next check)
+set native_attack_speed_1_5 TOTK_CHEAT_ATTACK_SPEED_1_5 0
+site native_attack_speed_1_5 main 62e868 1e210800 1e2f1000 # attack time step -> 1.5
+set native_attack_speed_2 TOTK_CHEAT_ATTACK_SPEED_2 0
+site native_attack_speed_2 main 62e868 1e210800 1e201000   # -> 2.0
+set native_day_length_2 TOTK_CHEAT_DAY_LENGTH_2 0
+site native_day_length_2 main b3920c bd403e68 1e2e1008     # clock scale -> 1.0 (2x longer days)
+set native_day_length_3 TOTK_CHEAT_DAY_LENGTH_3 0
+site native_day_length_3 main b3920c bd403e68 1e2c1008     # clock scale -> 0.5 (3x longer days)
+set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
+site native_day_length_4 main b3920c bd403e68 1e2a1008     # clock scale -> 0.25 (4x longer days)
