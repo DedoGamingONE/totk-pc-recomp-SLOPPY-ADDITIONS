@@ -1,7 +1,7 @@
 #pragma once
 
-// The macros every language array of the ui_text catalog shares and the eleven non-English arrays that live
-// in ui_text_langs.c. ui_text.c holds English, the two keyboard-only rows and the lookup. A new string gets
+// The macros every language array of the ui_text catalog shares and the twelve non-English arrays that live
+// in ui_text_langs.c. ui_text.c holds English, the keyboard-only row and the lookup. A new string gets
 // an id in ui_text.h and an entry in every language that has one; a missing entry falls back to English.
 
 // The language names are the same in every row.
@@ -32,6 +32,7 @@
 extern const char *const text_ru[UI_TEXT_COUNT];
 extern const char *const text_pt_br[UI_TEXT_COUNT];
 extern const char *const text_zh_hans[UI_TEXT_COUNT];
+extern const char *const text_zh_hant[UI_TEXT_COUNT];
 extern const char *const text_de[UI_TEXT_COUNT];
 extern const char *const text_fr[UI_TEXT_COUNT];
 extern const char *const text_es[UI_TEXT_COUNT];

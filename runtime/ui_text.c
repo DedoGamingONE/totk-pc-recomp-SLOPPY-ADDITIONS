@@ -1,9 +1,9 @@
 // Catalog of the text the host shows the player (ui_text.h). One array per catalog language, indexed by UiTextId: a new
 // string gets an id in ui_text.h and an entry in every language that has one (a missing entry falls back to English).
-// The software keyboard has every language; the menu has every game language except Portugal's Portuguese and
-// Traditional Chinese (English, Russian, Brazilian Portuguese, Simplified Chinese, German, French, Spanish, Italian,
+// The software keyboard has every language; the menu has every game language except Portugal's Portuguese
+// (English, Russian, Brazilian Portuguese, Simplified Chinese, Traditional Chinese, German, French, Spanish, Italian,
 // Dutch, Japanese, Korean), and Vietnamese.
-// The eleven non-English arrays live in ui_text_langs.c, with the macros every array shares in
+// The twelve non-English arrays live in ui_text_langs.c, with the macros every array shares in
 // ui_text_langs.h.
 #include <ctype.h>
 #include <stdatomic.h>
@@ -1368,7 +1368,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
 
 #define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}
 SWKBD_ONLY(text_pt, "Inserir texto", "Introduz um nome", "Cavalo", "OK", "Cancelar", "Comando: A = OK, B = Cancelar");
-SWKBD_ONLY(text_zh_hant, "文字輸入", "請輸入名字", "馬兒", "確定", "取消", "手把：A 確定，B 取消");
 
 static const Row rows[] = {
     {"en", text_en}, {"ja", text_ja}, {"fr", text_fr}, {"de", text_de}, {"it", text_it}, {"es", text_es},
@@ -1469,7 +1468,7 @@ static const char *resolve_menu_lang(void) {
         memcpy(base, lang, n), base[n] = 0;
         if (ui_text_defined(base, UI_MENU_TITLE)) return find_row(base)->lang;
     }
-    // Traditional Chinese has no menu text: a Chinese reader gets the Simplified Chinese menu, not the English one.
+    // Any other unrecognized Chinese tag falls back to Simplified Chinese rather than English.
     if (!strncmp(lang, "zh", 2)) return "zh-Hans";
     return "en";
 }
