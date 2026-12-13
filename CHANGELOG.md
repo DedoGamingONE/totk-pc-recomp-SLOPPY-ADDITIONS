@@ -47,6 +47,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Function names in crash reports:** each build writes a compact `totk.sym` map of host functions next to `totk.exe`
+  (or `totk` on Linux), verified against the running executable. Crash reports name the host function at the fault and
+  in each host stack frame, while lifted game code continues to report `main+0x…` (and module offsets on host frames
+  too).
 - **Quiet in the background:** the sound fades out while another window is in front or the game is minimised, and
   back in when you return (on by default, Sound tab). A background frame limit of 10 to 30 FPS saves power while you
   are away (off by default, General tab).

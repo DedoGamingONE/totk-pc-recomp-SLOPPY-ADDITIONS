@@ -1499,6 +1499,21 @@ class CompileLockedTest(unittest.TestCase):
             steps.Compile().run(self.ctx)
         self.assertEqual(e.exception.id, 'compile.failed')
 
+    def test_copies_crash_symbols_when_present(self):
+        def fake_ok(ctx, step, script, args, parse=None, cwd=None):
+            b = ctx.temp / 'build'
+            b.mkdir(parents=True, exist_ok=True)
+            (b / ('totk' + steps.EXE)).write_bytes(b'exe')
+            (b / 'totk.sym').write_text('# totk.sym 1 1000 2000\n1000 1010 main\n', encoding='utf-8')
+            (b / 'romfs-index.bin').write_bytes(b'idx')
+            log = ctx.temp / 'compile.log'
+            log.write_text('link: 0.1 s\n', encoding='utf-8')
+            return 0, log
+        steps.run_tool = fake_ok
+        steps.Compile().run(self.ctx)
+        self.assertTrue((self.ctx.dest / 'totk.sym').is_file())
+        self.assertIn('1000 1010 main', (self.ctx.dest / 'totk.sym').read_text(encoding='utf-8'))
+
     def test_message_in_every_language(self):
         for path in sorted((ROOT / 'installer' / 'text').glob('*.json')):
             text = json.loads(path.read_text(encoding='utf-8'))

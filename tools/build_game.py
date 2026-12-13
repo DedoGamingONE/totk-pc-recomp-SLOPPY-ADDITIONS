@@ -1124,6 +1124,88 @@ def mib(n):
     return f'{n / (1 << 20):,.1f} MiB'
 
 
+# ---- compact host symbol map for the crash reporter (runtime/main.c crash_sym_load)
+# Extracted from lld's totk.map (both COFF "Address Size Align" and ELF "VMA LMA Size Align") right after link, leaving
+# out the ~300k lifted game functions (which main.c resolves from the linked module tables to main+0x...). The first
+# line carries the RVAs of main and hostfn_name so the crash handler refuses a stale totk.sym from another build.
+_SYM_ELF_LINE = re.compile(r'^\s*([0-9a-f]+)\s+[0-9a-f]+\s+([0-9a-f]+)\s+\d+( +)(\S.*)$')
+_SYM_COFF_LINE = re.compile(r'^\s*([0-9a-f]+)\s+([0-9a-f]+)\s+\d+( +)(\S.*)$')
+_SYM_LIFTED_NAME = re.compile(r'^f_[0-9a-f]{8,}$')
+_SYM_LIFTED_OBJ = re.compile(r'(?:^|[/\\])obj[/\\](?!runtime[/\\])[^/\\]+[/\\]')
+_SYM_NAME_MAX = 160
+
+
+def write_crash_syms(map_path, out_path):
+    """Build compact <out_path> (totk.sym) of host .text functions from lld's <map_path>; returns (count, bytes)."""
+    map_path, out_path = Path(map_path), Path(out_path)
+    secs = []
+    in_text = False
+    cur = None   # (sec_start, sec_end, in_desc, [(addr, size, name), ...])
+    with map_path.open(encoding='utf-8', errors='replace') as f:
+        header = f.readline()
+        is_elf = 'VMA' in header and 'LMA' in header
+        line_re = _SYM_ELF_LINE if is_elf else _SYM_COFF_LINE
+        for raw in f:
+            s = raw.rstrip('\r\n')
+            m = line_re.match(s)
+            if not m:
+                continue
+            addr, size = int(m.group(1), 16), int(m.group(2), 16)
+            gap, text = len(m.group(3)), m.group(4)
+            if gap <= 4:   # Out column
+                if cur is not None:
+                    secs.append(cur)
+                    cur = None
+                in_text = (text == '.text')
+            elif gap <= 12:   # In column
+                if in_text:
+                    if cur is not None:
+                        secs.append(cur)
+                    cur = (addr, addr + size, text, [])
+            else:   # Symbol column
+                if in_text and cur is not None:
+                    cur[3].append((addr, size, text))
+    if cur is not None:
+        secs.append(cur)
+
+    entries = []
+    anchors = {}
+    for st, en, desc, syms in secs:
+        if not syms or en <= st:
+            continue
+        if _SYM_LIFTED_OBJ.search(desc) or any(_SYM_LIFTED_NAME.match(n) for _, _, n in syms):
+            continue
+        by_addr = {}
+        for a, sz, name in syms:
+            if a < st or a >= en:
+                continue
+            if name.startswith('.') or name.startswith('__imp_'):
+                continue
+            if a not in by_addr:
+                by_addr[a] = (sz, name)
+        ordered = sorted(by_addr.items())
+        for i, (a, (sz, name)) in enumerate(ordered):
+            end_a = ordered[i + 1][0] if i + 1 < len(ordered) else en
+            if sz > 0 and a + sz < end_a:
+                end_a = a + sz
+            if end_a <= a:
+                continue
+            if name in ('main', 'hostfn_name'):
+                anchors.setdefault(name, a)
+            if len(name) > _SYM_NAME_MAX:
+                name = name[:_SYM_NAME_MAX - 3] + '...'
+            entries.append((a, end_a, name))
+
+    entries.sort()
+    lines = [f'# totk.sym 1 {anchors.get("main", 0):x} {anchors.get("hostfn_name", 0):x}\n']
+    lines.extend(f'{a:x} {b:x} {n}\n' for a, b, n in entries)
+    payload = ''.join(lines).encode('utf-8')
+    tmp = out_path.with_name(out_path.name + '.tmp')
+    tmp.write_bytes(payload)
+    os.replace(tmp, out_path)
+    return len(entries), len(payload)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--version', default='v121', help='game version (default v121)')
@@ -1364,6 +1446,9 @@ def main():
     if args.make_runtime_lib:
         print(f'{below_root(exe)}: {mib(exe.stat().st_size)}')
         return
+    if (out / 'totk.map').is_file():
+        nsym, bsym = write_crash_syms(out / 'totk.map', exe.parent / 'totk.sym')
+        print(f'{below_root(exe.parent / "totk.sym")}: {nsym} host symbols ({bsym / 1024:.0f} KiB)')
     for dll in dlls:   # dynamic SDL3 (zlib) and its libiconv (LGPL, unmodified DLL), found next to totk.exe
         shutil.copy2(dll, exe.parent / dll.name)
     sections, image = pe_sections(exe) if WIN else elf_sections(exe)
