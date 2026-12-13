@@ -1295,6 +1295,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_BOOT_BACKUPS] = "Save boot snapshots",
     [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Automatic save snapshots taken on startup when your save changed since the newest "
                                        "snapshot (0 to 50; default 10). Set to 0 to turn boot snapshots off.",
+    [UI_MENU_DEVICE_PRESET] = "Recommended for this PC",
+    [UI_MENU_DEVICE_PRESET_DESC] = "One-click reset to the tested resolution, upscaler, shadow and frame-rate preset for this "
+                                   "handheld or desktop GPU tier. You can still change every setting freely afterwards.",
+    [UI_MENU_DEVICE_PRESET_APPLIED] = "Applied recommended preset for this PC",
 };
 
 static const char *const text_ru[UI_TEXT_COUNT] = {
@@ -2161,6 +2165,10 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_BOOT_BACKUPS] = "Снимки сохранений при запуске",
     [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Сколько снимков сохранений при запуске хранить (0–50; по умолчанию 10). Снимок "
                                        "пропускается, если сохранение не менялось. 0 отключает снимки при запуске.",
+    [UI_MENU_DEVICE_PRESET] = "Рекомендуется для этого ПК",
+    [UI_MENU_DEVICE_PRESET_DESC] = "Сброс в один клик к проверенным настройкам разрешения, апскейлера, теней и FPS для этой "
+                                   "портативной консоли или класса видеокарты. Любой параметр можно изменить вручную.",
+    [UI_MENU_DEVICE_PRESET_APPLIED] = "Применены рекомендуемые настройки для этого ПК",
 };
 
 static const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3057,6 +3065,10 @@ static const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_BOOT_BACKUPS] = "Snapshots de save ao iniciar",
     [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Snapshots automáticos criados ao iniciar quando o save mudou desde o último snapshot "
                                        "(0 a 50; padrão 10). Defina 0 para desativar.",
+    [UI_MENU_DEVICE_PRESET] = "Recomendado para este PC",
+    [UI_MENU_DEVICE_PRESET_DESC] = "Redefine em um clique para a resolução, upscaler, sombras e taxa de quadros testados "
+                                   "para este portátil ou classe de GPU. Todas as opções continuam editáveis.",
+    [UI_MENU_DEVICE_PRESET_APPLIED] = "Predefinição recomendada aplicada",
 };
 
 // Simplified Chinese: this row covers the software keyboard and the whole menu, so the menu and the overlay read Chinese
@@ -3948,6 +3960,9 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_BACKUPS_DESC] = "在 profile/save-backup 中保留的自动提交备份数量（1 至 50；默认 3）。超出数量时仅清理较早的提交备份，不会删除启动、手动或保护快照。",
     [UI_MENU_SAVE_BOOT_BACKUPS] = "启动存档快照数量",
     [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "在启动时若存档相对最新快照有变化则自动保存快照（0 至 50；默认 10）。设为 0 可关闭启动快照。",
+    [UI_MENU_DEVICE_PRESET] = "推荐用于此电脑",
+    [UI_MENU_DEVICE_PRESET_DESC] = "一键重置为针对此掌机或桌面显卡级别测试过的分辨率、超分、阴影与帧率预设。之后仍可自由修改每项设置。",
+    [UI_MENU_DEVICE_PRESET_APPLIED] = "已应用此电脑的推荐预设",
 };
 
 // German
@@ -11774,6 +11789,10 @@ static const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_BOOT_BACKUPS] = "Bản chụp save khi khởi động",
     [UI_MENU_SAVE_BOOT_BACKUPS_DESC] = "Số bản chụp tự động khi khởi động nếu save đã thay đổi so với bản mới nhất (0 đến 50; "
                                        "mặc định 10). Đặt 0 để tắt.",
+    [UI_MENU_DEVICE_PRESET] = "Đề xuất cho máy tính này",
+    [UI_MENU_DEVICE_PRESET_DESC] = "Đặt lại chỉ bằng một cú nhấp về độ phân giải, bộ nâng cấp, đổ bóng và FPS đã kiểm thử "
+                                   "cho máy cầm tay hoặc hạng GPU này. Bạn vẫn có thể chỉnh mọi tùy chọn sau đó.",
+    [UI_MENU_DEVICE_PRESET_APPLIED] = "Đã áp dụng cấu hình đề xuất cho máy này",
 };
 
 #define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}

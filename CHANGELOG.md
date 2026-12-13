@@ -48,6 +48,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Per-device presets on first start:** detects Steam Deck (LCD/OLED, 1280×800 16:10), ASUS ROG Ally, Lenovo Legion
+  Go / Go S, MSI Claw and desktop GPU tiers (high/mid/entry) from DMI and GPU adapter name. Pre-fills a tested preset
+  on fresh installs in the setup window and exposes a one-click *Recommended for this PC* reset in both the setup and
+  *F1 › Screen*; every setting stays freely editable.
 - **Graphics cost notes:** every row on the Screen, Lighting, Anti-aliasing and Color tabs now shows a one-line GPU
   cost and tuning note under its description, pulled from a single table (`runtime/ui/gfx_costs.h`) that also drives
   the installer's DLSS/FSR descriptions and the generated Graphics tab docs.

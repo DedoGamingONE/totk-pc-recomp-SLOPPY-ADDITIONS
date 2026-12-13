@@ -48,7 +48,7 @@ if os.name == 'nt':
 else:
     winreg = None
 
-from . import ini, merge, screens
+from . import ini, merge, presets, screens
 from . import layout as layouts
 from .layout import EXE, SUPPORTED, version_tag
 from .runner import InstallError, Step
@@ -2482,8 +2482,16 @@ class Cleanup(Step):
     def run(self, ctx):
         rep, dest = ctx.reporter, ctx.dest
         rep.progress('cleanup', 'ini', force=True)
+        opts = getattr(ctx, 'options', None)
+        want_preset = getattr(opts, 'preset', False) or getattr(opts, 'reset_preset', False)
+        force_preset = getattr(opts, 'reset_preset', False)
+        preset_settings = None
+        if want_preset:
+            detected = presets.detect_current(host=getattr(ctx, 'host', None))
+            preset_settings = detected.settings
+            rep.log(f'cleanup: recommended preset for this PC: {detected.label} ({detected.summary})')
         try:
-            ini.write(dest, ctx.lang, ctx.layout.ini_example)
+            ini.write(dest, ctx.lang, ctx.layout.ini_example, preset=preset_settings, force_preset=force_preset)
         except OSError as e:
             raise InstallError('cleanup.ini_failed', detail=str(e)) from None
         ctx.state['lang'] = ctx.lang

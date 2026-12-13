@@ -244,9 +244,9 @@
 # null_attach = 0
 
 [display]
-# Device profile: auto (the Steam Deck when this is one), desktop or deck. On a Steam Deck the keys this file does not
-# set default to fullscreen = 1, window_size = 1280x800, output_res = 1280x800, render_scale = game, vk_present = fifo
-# and fps_limit = 40 (starting points, not measured yet). Read at start.
+# Device profile: auto (detects Steam Deck, ROG Ally, Legion Go or MSI Claw from DMI), desktop, deck, ally,
+# legion_go or claw. On a detected handheld, keys this file does not set default to that device's tested resolution,
+# aspect ratio, upscaler and frame-rate preset. Read at start.
 # device_profile = auto
 # Presentation mode: mailbox (default when the driver offers it, vsync otherwise), fifo (vsync), adaptive (vsync that
 # tears the late frame instead of waiting a whole refresh - FIFO_RELAXED, the usual choice with a FreeSync/G-Sync display)

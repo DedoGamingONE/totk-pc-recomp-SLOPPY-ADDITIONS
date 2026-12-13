@@ -188,6 +188,8 @@ class Form:
     dest: str = ''
     dlss: bool = False
     fsr: bool = False
+    preset: bool = False
+    reset_preset: bool = False
 
     def installed_state(self):
         """The recorded state of the install folder (totk-install.json), or None. Never raises."""
@@ -242,6 +244,10 @@ class Form:
             cmd.append('--dlss')
         if self.fsr:
             cmd.append('--fsr')
+        if self.preset:
+            cmd.append('--preset')
+        if self.reset_preset:
+            cmd.append('--reset-preset')
         return cmd
 
 
