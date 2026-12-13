@@ -171,18 +171,23 @@ static int view_format(const tex_t *t, const view_t *v, int blocks, VkFormat *ou
     return 1;
 }
 
-// ---- 3D BC render targets
-// A 3D BC texture has no block views (vk_texture.c create_tex, TOTK_BLOCK_VIEWS_3D): on RDNA2 cards such an image
-// made BLOCK_TEXEL_VIEW_COMPATIBLE and 2D_ARRAY_COMPATIBLE took GPU writes past the end of its memory (issue #5). Draws
-// into it through an uncompressed view of its blocks (agl's BC4 encoder fills 32x32x32 and 64x64x64 volumes and their
-// levels at the logo) go to a stand-in: a 2D array of the blocks of one level in the view's format, one layer per
-// depth plane. It starts with the level's content, so a pass that writes part of a plane keeps the rest, and each pass
-// end copies the planes it drew into the level (a copy between a compressed and a size-compatible uncompressed format).
-typedef struct { VkImage bc, img; VmaAllocation alloc; VkFormat fmt; uint32_t level, w, h, d; } BcStandIn;
-#define BC_STANDINS 64   // one per level drawn: 6 volumes of up to 7 levels at the logo
+// ---- BC render targets
+// 3D and 2D BC textures have no block views by default (vk_texture.c create_tex, TOTK_BLOCK_VIEWS_3D / _2D): on RDNA2
+// cards (driver 26.10.1 / 25.10.30.02) rendering through BLOCK_TEXEL_VIEW_COMPATIBLE wrote past a 3D BC4 volume's
+// memory (issue #5) and corrupted a 2D BC1 target (the Lightroot map-unlock capture, 1920x1080 BC1 via 480x270
+// RGBA16UI) into horizontal stripes (issues #340 and #661). Draws into a BC image without block views go to a stand-in:
+// an uncompressed 2D / 2D-array image of one level's blocks in the view's format (one layer per depth plane for 3D, or
+// per array layer for 2D). It starts with the level's content, so a partial write keeps the rest, and each pass end
+// copies the drawn layers back into the BC level (a core Vulkan copy between compressed and size-compatible
+// uncompressed formats).
+typedef struct { VkImage bc, img; VmaAllocation alloc; VkFormat fmt; uint32_t level, w, h, d; uint8_t is3d; } BcStandIn;
+#define BC_STANDINS 128   // one per level drawn: 3D volumes at the logo plus 2D BC targets (map captures, etc.)
 static BcStandIn bcs[BC_STANDINS];
 static int nbcs;
 static PlatMutex bcs_lock = PLAT_MUTEX_INIT;   // the replay adds and reads; destroy_tex (any thread) removes
+
+enum { HOLD_TEX, HOLD_DLSS, HOLD_WRITES, HOLD_N };
+static void scan_hold(int why);
 
 static void image_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, uint32_t layers) {
     VkImageMemoryBarrier2 ib = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2, .srcStageMask = VK_PIPELINE_STAGE_2_NONE,
@@ -203,8 +208,8 @@ static void memory_barrier(VkCommandBuffer cb, VkPipelineStageFlags2 src, VkAcce
     vkCmdPipelineBarrier2(cb, &di);
 }
 
-// The stand-in of level level of a 3D BC image for draws through view format fmt, made on first use; 0 when none can
-// be made (logged). Replay thread.
+// The stand-in of level level of a 2D or 3D BC image for draws through view format fmt, made on first use; 0 when none
+// can be made (logged). Replay thread.
 static int bc_standin(const VkTexImage *img, uint32_t level, VkFormat fmt, BcStandIn *out) {
     static int warned;
     if (img->gone) return 0;   // dropped since the lookup: a stand-in kept by its handle would outlive it
@@ -218,12 +223,13 @@ static int bc_standin(const VkTexImage *img, uint32_t level, VkFormat fmt, BcSta
         }
     plat_mutex_unlock(&bcs_lock);
     if (full) {
-        if (!warned++) rt_log("vk: more than %d 3D BC render targets: the others are left out", BC_STANDINS);
+        if (!warned++) rt_log("vk: more than %d BC render targets: the others are left out", BC_STANDINS);
         return 0;
     }
+    int is3d = img->type == VK_IMAGE_TYPE_3D;
     uint32_t lw = level_extent(img->width, level), lh = level_extent(img->height, level);
-    BcStandIn s = {img->image, VK_NULL_HANDLE, NULL, fmt, level, (lw + 3) / 4, (lh + 3) / 4,
-                   level_extent(img->depth, level)};
+    uint32_t layers = is3d ? level_extent(img->depth, level) : (img->layers ? img->layers : 1);
+    BcStandIn s = {img->image, VK_NULL_HANDLE, NULL, fmt, level, (lw + 3) / 4, (lh + 3) / 4, layers, (uint8_t)is3d};
     VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = fmt,
                             .extent = {s.w, s.h, 1}, .mipLevels = 1, .arrayLayers = s.d, .samples = VK_SAMPLE_COUNT_1_BIT,
                             .tiling = VK_IMAGE_TILING_OPTIMAL,
@@ -232,7 +238,7 @@ static int bc_standin(const VkTexImage *img, uint32_t level, VkFormat fmt, BcSta
                             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
     VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
     if (vmaCreateImage(vk_ctx()->vma, &ci, &ai, &s.img, &s.alloc, NULL) != VK_SUCCESS) {
-        if (!warned++) rt_log("vk: stand-in for a 3D BC render target could not be created: left out");
+        if (!warned++) rt_log("vk: stand-in for a %s BC render target could not be created: left out", is3d ? "3D" : "2D");
         return 0;
     }
     // In the upload batch, which goes to the queue before this part: GENERAL, then the texture's blocks.
@@ -240,18 +246,31 @@ static int bc_standin(const VkTexImage *img, uint32_t level, VkFormat fmt, BcSta
     image_barrier(cb, s.img, VK_IMAGE_LAYOUT_UNDEFINED, s.d);
     memory_barrier(cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
                    VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    VkImageCopy rg = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1},
+    VkImageCopy rg = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, is3d ? 1 : s.d},
                       .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, s.d},
-                      .extent = {lw, lh, s.d}};   // texels of the compressed source
+                      .extent = {lw, lh, is3d ? s.d : 1}};   // texels of the compressed source
     vkCmdCopyImage(cb, img->image, VK_IMAGE_LAYOUT_GENERAL, s.img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
     memory_barrier(cb, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                    VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     vk_upload_end();
     plat_mutex_lock(&bcs_lock);
+    for (int i = 0; i < nbcs; i++)
+        if (bcs[i].bc == img->image && bcs[i].level == level && bcs[i].fmt == fmt) {
+            *out = bcs[i];
+            plat_mutex_unlock(&bcs_lock);
+            vk_defer_image(s.img, s.alloc);
+            return 1;
+        }
+    if (nbcs == BC_STANDINS) {
+        plat_mutex_unlock(&bcs_lock);
+        vk_defer_image(s.img, s.alloc);
+        if (!warned++) rt_log("vk: more than %d BC render targets: the others are left out", BC_STANDINS);
+        return 0;
+    }
     bcs[nbcs++] = s;
     plat_mutex_unlock(&bcs_lock);
-    rt_log("vk: 3D BC render target %ux%ux%u level %u drawn through a %ux%u x %u stand-in (format %d)", img->width,
-           img->height, img->depth, level, s.w, s.h, s.d, (int)fmt);
+    rt_log("vk: %s BC render target %ux%ux%u level %u drawn through a %ux%u x %u stand-in (format %d)",
+           is3d ? "3D" : "2D", img->width, img->height, is3d ? img->depth : s.d, level, s.w, s.h, s.d, (int)fmt);
     *out = s;
     return 1;
 }
@@ -267,7 +286,7 @@ void vk_exec_bc_gone(VkImage image) {
     plat_mutex_unlock(&bcs_lock);
 }
 
-// At a pass end: the planes the pass drew into a stand-in go to its texture.
+// At a pass end (or whole-target clear): the layers/planes drawn into a stand-in go back to its BC texture.
 static void bc_copy_back(VkExec *ex, const VkExecTarget *t) {
     plat_mutex_lock(&bcs_lock);
     for (int i = 0; i < nbcs; i++) {
@@ -275,9 +294,10 @@ static void bc_copy_back(VkExec *ex, const VkExecTarget *t) {
         memory_barrier(ex->cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
                        VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
         VkImageCopy rg = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, t->base_layer, t->layers},
-                          .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, bcs[i].level, 0, 1},
-                          .dstOffset = {0, 0, (int32_t)t->base_layer},
-                          .extent = {bcs[i].w, bcs[i].h, t->layers}};   // texels of the uncompressed source
+                          .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, bcs[i].level, bcs[i].is3d ? 0 : t->base_layer,
+                                             bcs[i].is3d ? 1 : t->layers},
+                          .dstOffset = {0, 0, bcs[i].is3d ? (int32_t)t->base_layer : 0},
+                          .extent = {bcs[i].w, bcs[i].h, bcs[i].is3d ? t->layers : 1}};   // texels of the uncompressed source
         vkCmdCopyImage(ex->cb, t->image, VK_IMAGE_LAYOUT_GENERAL, bcs[i].bc, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
         memory_barrier(ex->cb, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                        VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
@@ -287,13 +307,17 @@ static void bc_copy_back(VkExec *ex, const VkExecTarget *t) {
     plat_mutex_unlock(&bcs_lock);
 }
 
-// A draw into a 3D BC image without block views through an uncompressed view of its blocks: the target is the
+// A draw into a 2D or 3D BC image without block views through an uncompressed view of its blocks: the target is the
 // image's stand-in (bc_standin). 1 when o is filled (target or left out), 0 for any other target.
 static int bc_target(const tex_t *t, const view_t *v, int has_v, const VkTexImage *img, VkExecTarget *o, int peek) {
     int bw, bh;
-    if (img->type != VK_IMAGE_TYPE_3D || img->block_views || !nvn_fmt_bpb(t->d.format, &bw, &bh) || bw != 4 || bh != 4)
+    if ((img->type != VK_IMAGE_TYPE_2D && img->type != VK_IMAGE_TYPE_3D) || img->block_views ||
+        !nvn_fmt_bpb(t->d.format, &bw, &bh) || bw != 4 || bh != 4)
         return 0;
-    if (peek) return 1;   // the scan makes no stand-in: left out
+    if (peek) {
+        scan_hold(HOLD_TEX);   // the scan makes no stand-in; keep later chunks behind this draw's stand-in creation
+        return 1;
+    }
     VkFormat fmt;
     BcStandIn s;
     uint32_t level = has_v && v->set_levels ? v->base_level : 0;
@@ -315,6 +339,7 @@ static int bc_target(const tex_t *t, const view_t *v, int has_v, const VkTexImag
     if (base + layers > s.d) layers = s.d - base;
     o->image = s.img;   // not img->image: view_of makes this command buffer's view of the stand-in
     o->img = img;
+    o->scale = 1;
     o->format = fmt;
     o->view_type = layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
     o->aspect = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -323,9 +348,6 @@ static int bc_target(const tex_t *t, const view_t *v, int has_v, const VkTexImag
     o->nvn_format = v->format;
     return 1;
 }
-
-enum { HOLD_TEX, HOLD_DLSS, HOLD_WRITES, HOLD_N };
-static void scan_hold(int why);
 
 // scan: the state scan's resolution, which creates nothing and leaves out a texture without an image yet.
 static void resolve_target(const tex_t *t, const view_t *v, int has_v, int depth_slot, VkExecTarget *o, const VkExec *scan) {
@@ -337,7 +359,7 @@ static void resolve_target(const tex_t *t, const view_t *v, int has_v, int depth
         if (t->mem) scan_hold(HOLD_TEX);
         return;
     }
-    if (img && !depth_slot && bc_target(t, v, has_v, img, o, scan != NULL)) return;   // a 3D BC image: its stand-in
+    if (img && !depth_slot && bc_target(t, v, has_v, img, o, scan != NULL)) return;   // a BC image without block views: its stand-in
     VkImageUsageFlags need = depth_slot ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     int is3d = img && img->type == VK_IMAGE_TYPE_3D && !depth_slot;   // slices drawn through 2D views (2D_ARRAY_COMPATIBLE)
     if (!img || !(img->usage & need) || (img->type != VK_IMAGE_TYPE_2D && !is3d)) {
@@ -902,7 +924,7 @@ void vk_exec_pass_end(VkExec *ex) {
         vk_pass_mark_end(ex->cb, ex->mark);
         ex->mark = NULL;
     }
-    for (int i = 0; i < ex->pass_ncolor && i < 8; i++)   // stand-ins of 3D BC targets go to their textures
+    for (int i = 0; i < ex->pass_ncolor && i < 8; i++)   // stand-ins of BC targets go back to their textures
         if (ex->color[i].image && ex->color[i].img && ex->color[i].img->image != ex->color[i].image &&
             !vk_color_is_alias(ex->color[i].image))
             bc_copy_back(ex, &ex->color[i]);
@@ -1010,6 +1032,7 @@ static void clear_color(VkExec *ex, const p_clear_color *c) {
         VkImageSubresourceRange r = {VK_IMAGE_ASPECT_COLOR_BIT, t->level, 1, t->base_layer, t->layers};
         vkCmdClearColorImage(ex->cb, t->image, VK_IMAGE_LAYOUT_GENERAL, &cv, 1, &r);
         ex->recorded++;
+        if (t->img && t->img->image != t->image && !vk_color_is_alias(t->image)) bc_copy_back(ex, t);
         vk_texture_gpu_written(t->tex);
         return;
     }

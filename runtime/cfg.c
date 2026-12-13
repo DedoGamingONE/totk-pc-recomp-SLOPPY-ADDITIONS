@@ -100,6 +100,7 @@ static const char *const known[] = {
     "BIND_Y",
     "BIND_ZL",
     "BIND_ZR",
+    "BLOCK_VIEWS_2D",
     "BLOCK_VIEWS_3D",
     "CEL_SHADING",
     "CHEAT_ALWAYS_RUN",
