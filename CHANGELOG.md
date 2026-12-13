@@ -16,6 +16,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Graphics suite:** colour grading with 10-bit SDR and `.cube` LUTs, XeGTAO ambient occlusion, screen-space
   reflections and GI, SMAA / SSAA / MSAA, DLSS models M and L, a cel shading toggle, and memory-guarded resolution,
   shadow and grass options. All off by default.
+- **Texture packs tab:** import an HDPacks ZIP, 7z or RAR archive from the menu; it runs beside ZGW and keeps other
+  mods' textures.
+- **Menu background:** a picture of your own from the `backgrounds` folder behind the settings menu, with fit,
+  darken and blur (General tab).
 - **Chroma** adjusts colour intensity separately for SDR and HDR while preserving hue and brightness.
 - **Larger heaps on game 1.2.1** leave more room for textures, distant grass and higher-resolution shadows, with or
   without ZGW.
@@ -41,8 +45,16 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.4.3 — 2026-12-13
 
+**In short:** texture packs from the menu, your own menu background, a faster game on 1.2.1 and quicker starts with
+ZGW, and clear notes where Descend or ray tracing cannot work.
+
+- **Faster game on 1.2.1 with ZGW:** the setup builds with a new speed profile recorded from a 29-minute ZGW play
+  session. In repeated tests frames took 6 to 14 % less time than with 1.4.2 (Lookout Landing 6.9 against 7.3 ms,
+  Hyrule Field 5.7 against 6.2 ms, tall grass 5.0 against 5.8 ms). Game 1.4.3 keeps its earlier profile.
+- **Quicker start with ZGW:** setting up the built-in Descend took 1.6 seconds at every start and now takes about
+  15 milliseconds.
 - **Texture packs** in the F1 menu opens the HDPacks download page and imports a local ZIP, 7z or RAR archive.
   Other mods keep their textures, including textures split into several files. The tab shows how many files were
   overridden. Switch a pack off and restart to play without it.
