@@ -20,6 +20,10 @@ The latest setup includes the features below. Each dated entry records what chan
   mods' textures.
 - **Menu background:** a picture of your own from the `backgrounds` folder behind the settings menu, with fit,
   darken and blur (General tab).
+- **Brazilian Portuguese on game 1.2.1 & multi-locale `.tkcl` merging:** import `Mals/USpt` from your own 1.4.3 files
+  under *F1 › General › Language* and merge `.tkcl` mods such as ZGW across every shipped game locale.
+- **Community performance reports:** press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) for a 60-second run
+  exported as a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`.
 - **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
   GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
 - **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
@@ -52,7 +56,11 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.4.5 — 2026-12-13
+
+**In short:** Brazilian Portuguese import on game 1.2.1 with multi-locale `.tkcl` mod merging, 60-second community
+benchmark reports (`Ctrl+F11`), background-thread coordinates feed without micro-stutters, and full texture heap growth
+with multiple code plugins.
 
 - **Brazilian Portuguese on game 1.2.1 & multi-locale `.tkcl` merging:** `totk_tkmerge` now merges every shipped
   `Mals/<locale>.Product.<ver>.sarc.zs` locale (fixing Portuguese and other non-`USen` languages alongside ZGW on both
