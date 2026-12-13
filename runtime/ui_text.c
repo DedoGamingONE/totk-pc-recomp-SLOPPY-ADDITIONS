@@ -621,6 +621,30 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "felt; 1 follows the game as it is; above 1 keeps weak vibration faint.",
     [UI_MENU_RUMBLE_TRIGGERS] = "Trigger vibration (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Vibrates the triggers of an Xbox controller too.",
+    [UI_MENU_GROUP_DUALSENSE] = "DualSense (PS5)",
+    [UI_MENU_DUALSENSE_BATTERY] = "DualSense battery",
+    [UI_MENU_DUALSENSE_BATTERY_DESC] = "Battery charge reported by a connected PlayStation 5 DualSense controller.",
+    [UI_MENU_DUALSENSE_NOT_CONNECTED] = "Not connected",
+    [UI_MENU_DUALSENSE_BATTERY_UNKNOWN] = "Connected (unknown)",
+    [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d%%",
+    [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d%% (charging)",
+    [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d%% (charged)",
+    [UI_MENU_DUALSENSE_TRIGGERS] = "Adaptive triggers",
+    [UI_MENU_DUALSENSE_TRIGGERS_DESC] = "Opt-in DualSense trigger resistance: ZR gives bow-draw tension with a release "
+                                        "snap and ZL gives lighter shield resistance whenever those triggers are "
+                                        "pressed (not gated on equipped gear). Clears while this menu is open. No "
+                                        "effect on Xbox, Switch or other controllers.",
+    [UI_MENU_DUALSENSE_TRIGGER_STRENGTH] = "Adaptive trigger strength",
+    [UI_MENU_DUALSENSE_TRIGGER_STRENGTH_DESC] = "Scales the DualSense adaptive trigger resistance (0 to 100%).",
+    [UI_MENU_DUALSENSE_LED] = "Lightbar colour",
+    [UI_MENU_DUALSENSE_LED_DESC] = "Sets the DualSense lightbar LED colour. Default leaves the controller LED "
+                                   "untouched; Off turns it off. No effect on other controllers.",
+    [UI_MENU_DUALSENSE_LED_DEFAULT] = "Default",
+    [UI_MENU_DUALSENSE_LED_OFF] = "Off",
+    [UI_MENU_DUALSENSE_LED_GREEN] = "Green",
+    [UI_MENU_DUALSENSE_LED_BLUE] = "Blue",
+    [UI_MENU_DUALSENSE_LED_GOLD] = "Gold",
+    [UI_MENU_DUALSENSE_LED_CRIMSON] = "Crimson",
     [UI_MENU_PAD_LAYOUT] = "Button layout",
     [UI_MENU_PAD_LAYOUT_DESC] = "Which button is A. Nintendo: the right one, as on a Switch. Xbox: the bottom one, as "
                                 "labelled on an Xbox controller (cross on a PlayStation controller). Automatic picks "

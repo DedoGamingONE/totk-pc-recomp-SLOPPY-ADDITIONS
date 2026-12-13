@@ -58,6 +58,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **DualSense adaptive triggers, lightbar and battery (PS5):** opt-in adaptive trigger resistance via SDL3
+  (`dualsense_triggers`, default off; `dualsense_trigger_strength`, 0–100%, default 70%) with ZR bow-draw tension and
+  lighter ZL shield resistance, lightbar colour selection (`dualsense_led`: default, off, green, blue, gold, crimson),
+  and live battery status under *F1 › Controls*. Zero effect on Xbox, Switch or other controllers.
 - **23 more native cheats on the Cheats tab:** implemented every remaining clean code-site cheat from the 1.2.1
   cheat list (infinite horse stamina, comfortable temperature, ignore gloom, instant Sage skills, faster weapon/bow
   charge, quickfire bow, Master Sword beam upgrade, no climbing slip, climbing/swimming speed, dive boost, jump higher,

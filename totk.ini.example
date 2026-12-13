@@ -688,6 +688,16 @@
 # rumble_strength = 130
 # rumble_curve = 0.6
 # rumble_triggers = 0
+# DualSense adaptive triggers (PS5 DualSense only; no effect on Xbox, Switch or other controllers). Opt-in: while on,
+# ZR applies bow-draw resistance with a release snap and ZL applies lighter shield resistance whenever those triggers
+# are pressed (not gated on whether a bow or shield is equipped). Changes take effect at once.
+# dualsense_triggers = 0
+# DualSense adaptive trigger resistance strength in percent (0 to 100; 0 turns off resistance). Changes take effect at
+# once.
+# dualsense_trigger_strength = 70
+# DualSense lightbar colour (PS5 DualSense only): default leaves the controller LED untouched; off turns it off; green,
+# blue, gold or crimson sets the lightbar colour. Changes take effect at once.
+# dualsense_led = default
 # Which gamepad button is Switch A: nintendo (by position: east A, south B, west Y, north X), xbox (south A, east B,
 # west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad) or auto (nintendo for a pad with Nintendo
 # labels, xbox for the others). The bind_ lines below apply on top. Changes while the game runs take effect at once.
