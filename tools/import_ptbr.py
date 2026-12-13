@@ -196,6 +196,25 @@ def _default_hactool(dest: Path) -> Path | None:
     return Path(found) if found else None
 
 
+def _maybe_unpack_nsz(source: Path, dest_nsp: Path, *, is_update: bool) -> Path:
+    """If source is an NSZ or XCZ container, unpack it to dest_nsp via tools/ncz.py and return dest_nsp."""
+    try:
+        import ncz  # noqa: E402
+    except ImportError as e:
+        if source.suffix.lower() in ('.nsz', '.xcz'):
+            raise RuntimeError(
+                'Unpacking .nsz/.xcz requires Python 3.14 (compression.zstd) and cryptography'
+            ) from e
+        return source
+    found = ncz.compressed(source)
+    if found is None:
+        return source
+    if is_update and found[0] != 'nsz':
+        raise ValueError(f'{source.name} is an XCZ; a TotK update must be an NSP or NSZ')
+    ncz.unpack(source, dest_nsp)
+    return dest_nsp
+
+
 def _extract_uspt_from_update(
     update_path: Path,
     keys_path: Path,
@@ -210,6 +229,10 @@ def _extract_uspt_from_update(
 
     with tempfile.TemporaryDirectory(prefix='totk-ptbr-') as tmp_str:
         tmp = Path(tmp_str)
+        update_path = _maybe_unpack_nsz(update_path, tmp / 'update.nsp', is_update=True)
+        if base_path is not None:
+            base_path = _maybe_unpack_nsz(base_path, tmp / 'base.nsp', is_update=False)
+
         hactool_keys = tmp / 'hactool.keys'
         ext.hactool_prod_keys(keys_path, hactool_keys)
         title_keys = tmp / 'title.keys'
@@ -219,21 +242,24 @@ def _extract_uspt_from_update(
             update_source, update_rec, update_hdr = inputs[1]
             base_source, base_rec, _ = inputs[0]
         else:
-            # Inspect the update NSP/XCI alone for its Program NCA and title key.
+            # Inspect the update NSP alone for its Program NCA and title key, matching extract.program_ncas:
+            # container entries, common tickets, then the single BKTR Program NCA and its decrypted header.
             tickets = {}
-            update_source = ext.open_source(update_path) if hasattr(ext, 'open_source') else update_path
+            update_source = update_path
             base_source = base_rec = None
-            # Reuse extract.program_ncas when a base is provided; without --base, locate the update Program NCA directly.
-            sys.path.insert(0, str(ext.VENDOR))
+            if str(ext.VENDOR) not in sys.path:
+                sys.path.insert(0, str(ext.VENDOR))
             import extract_exefs  # noqa: E402
             keyset = extract_exefs.load_keys(keys_path)
-            container = extract_exefs.open_container(update_path, keyset)
-            tickets.update(container.tickets)
-            prog = [r for r in container.ncas if r.get('content_type') == 0]
-            if not prog:
-                raise ValueError(f'No Program NCA found inside {update_path}')
-            update_rec = max(prog, key=lambda r: r['size'])
-            update_hdr = extract_exefs.decrypt_nca_header(update_path, ext.record_offset(update_rec), keyset)
+            with update_path.open('rb') as f:
+                kind, entries = extract_exefs.container_entries(f, update_path.stat().st_size)
+                extract_exefs.require(kind == 'nsp', f'{update_path.name} is not an NSP; a TotK update must be an NSP')
+                tickets.update(extract_exefs.common_tickets(f, entries))
+                update_rec, update_hdr = extract_exefs.program_nca(
+                    extract_exefs.nca_inventory(f, entries, keyset), update=True)
+                rights = update_hdr[0x230:0x240]
+                extract_exefs.require(rights == bytes(16) or rights in tickets,
+                                      'Missing common ticket for the update Program NCA')
 
         fd = os.open(title_keys, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
@@ -438,8 +464,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description='Import 1.4.3 Brazilian Portuguese text into a 1.2.1 TotK Recomp install.')
     ap.add_argument('--dest', type=Path, required=True, help='Path to your 1.2.1 TotK Recomp install folder')
     ap.add_argument('--source', type=Path,
-                    help='Path to a 1.4.3 TotK Recomp install, romfs.bin, unpacked 1.4.3 RomFS, USpt.Product.*.sarc.zs, or 1.4.3 update NSP/XCI')
-    ap.add_argument('--keys', type=Path, help='Path to prod.keys (only needed when --source is a Switch NSP/XCI)')
+                    help='Path to a 1.4.3 TotK Recomp install, romfs.bin, unpacked 1.4.3 RomFS, USpt.Product.*.sarc.zs, or 1.4.3 update NSP/NSZ/XCI')
+    ap.add_argument('--keys', type=Path, help='Path to prod.keys (only needed when --source is a Switch NSP/NSZ/XCI)')
     ap.add_argument('--base', type=Path, help='Optional path to 1.0.0 base game NSP/XCI (fallback if --basefake is not enough)')
     ap.add_argument('--hactool', type=Path, help='Optional path to hactool executable')
     ap.add_argument('--status', type=Path, help='Optional JSON status output path for the in-game menu')
