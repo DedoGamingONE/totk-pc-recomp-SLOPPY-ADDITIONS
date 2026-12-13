@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Optional F1 menu themes:** five original colour palettes (*Default*, *Zonai*, *Sheikah*, *Blood Moon*, and *Light*)
+  selectable live under **F1 → General → Menu background → Menu theme** (`menu_theme` in `totk.ini`), with high-contrast
+  text, distinct keyboard/controller focus highlights, persistence across restarts, and Reset restoring *Default*.
 - **DualSense adaptive triggers, lightbar and battery (PS5):** opt-in adaptive trigger resistance via SDL3
   (`dualsense_triggers`, default off; `dualsense_trigger_strength`, 0–100%, default 70%) with ZR bow-draw tension and
   lighter ZL shield resistance, lightbar colour selection (`dualsense_led`: default, off, green, blue, gold, crimson),

@@ -394,6 +394,7 @@ static const char *const known[] = {
     "MENU_TEST_DIR",
     "MENU_TEST_FOCUS",
     "MENU_TEST_SET",
+    "MENU_THEME",
     "MINIMAL_LAYOUT",
     "MIRROR_GAP",
     "MIRROR_LAZY",
@@ -708,6 +709,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"MENU_BG_FIT", "display"},
     {"MENU_BG_DIM", "display"},
     {"MENU_BG_BLUR", "display"},
+    {"MENU_THEME", "display"},
     {"MENU_FONT_FONTCONFIG", "language"},
     {"LANG", "language"},
     {"OPERATION_MODE", "language"},
@@ -1104,6 +1106,7 @@ static const CfgMeta metas[] = {
     {"MENU_BG_FIT", "cover", "cover|contain|stretch", LIVE},
     {"MENU_BG_DIM", "40", "0..90", LIVE},
     {"MENU_BG_BLUR", "0", "0..40", LIVE},
+    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light", LIVE},
     {"MAP_CLICK", "0", "0|1", LIVE},   // input.c: the left mouse button is A on the Purah Pad's map
     {"DIALOGUE_CLICK", "0", "0|1", LIVE},   // menu_cursor.c: in a dialogue box left click is B, right click A
     {"POINTER_IMAGE", "0", "0|1", LIVE},    // input_win.c / input_sdl.c: the game window's own pointer (cursor_art.c)

@@ -169,9 +169,10 @@ void tab_amiibo(float scale) {
     const float left_w = pair_w * opt_split() - pair_gap * 0.5f;
     const float right_w = pair_w - left_w - pair_gap;
 
+    const ImVec4 heading_col = ImGui::GetStyle().Colors[ImGuiCol_TabSelectedOverline];
     // ---- Left Pane: Explorer & List ----
     ImGui::BeginChild("##amiibo_explorer", ImVec2(left_w, content_h), true);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1.0f), "%s", menu_text(UI_MENU_AMIIBO_DIR));
+    ImGui::TextColored(heading_col, "%s", menu_text(UI_MENU_AMIIBO_DIR));
 
     ImGui::TextWrapped("%s", g_current_dir.c_str());
 
@@ -238,9 +239,10 @@ void tab_amiibo(float scale) {
         // the divider itself, drawn where the split falls; dragging it here would be a second place to move the same
         // figure, so the settings tabs own the drag and this page follows it
         ImVec2 lp = ImGui::GetCursorScreenPos();
+        ImU32 div_col = ImGui::ColorConvertFloat4ToU32(ImVec4(heading_col.x, heading_col.y, heading_col.z, 0.43f));
         ImGui::GetWindowDrawList()->AddLine(ImVec2(lp.x + pair_gap * 0.5f, lp.y),
                                             ImVec2(lp.x + pair_gap * 0.5f, lp.y + content_h),
-                                            IM_COL32(236, 194, 84, 110), 1.0f);
+                                            div_col, 1.0f);
         ImGui::Dummy(ImVec2(pair_gap, content_h));
     }
 
@@ -248,7 +250,7 @@ void tab_amiibo(float scale) {
 
     // ---- Right Pane: Controls & Status ----
     ImGui::BeginChild("##amiibo_controls", ImVec2(right_w, content_h), true);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1.0f), "%s", menu_text(UI_MENU_AMIIBO_READER));
+    ImGui::TextColored(heading_col, "%s", menu_text(UI_MENU_AMIIBO_READER));
     ImGui::Separator();
 
     AmiiboDeviceState state = amiibo_get_reader_state();

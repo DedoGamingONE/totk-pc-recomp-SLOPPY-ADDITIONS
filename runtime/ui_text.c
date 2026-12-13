@@ -1336,6 +1336,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_BG_RELOAD] = "Reload list",
     [UI_MENU_MENU_BG_RELOAD_DESC] = "Reads the backgrounds folder again, for pictures added while the game runs.",
     [UI_MENU_MENU_BG_EMPTY] = "No pictures in the backgrounds folder yet",
+    [UI_MENU_THEME] = "Menu theme",
+    [UI_MENU_THEME_DESC] = "Colour palette for the F1 settings menu: Default (dark charcoal and gold), Zonai (deep slate with emerald and gold), Sheikah (midnight navy with cyan and amber), Blood Moon (obsidian with crimson and warm ivory), or Light (warm parchment with dark ink). Applies at once.",
+    [UI_MENU_THEME_DEFAULT] = "Default",
+    [UI_MENU_THEME_ZONAI] = "Zonai",
+    [UI_MENU_THEME_SHEIKAH] = "Sheikah",
+    [UI_MENU_THEME_BLOOD_MOON] = "Blood Moon",
+    [UI_MENU_THEME_LIGHT] = "Light",
     [UI_MENU_BG_MUTE] = "Mute in the background",
     [UI_MENU_BG_MUTE_DESC] = "On (the default), the sound fades out while another window is in front or the game is "
         "minimised, and fades back in when you return.",
