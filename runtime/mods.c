@@ -593,12 +593,30 @@ static void resolve_merged_archives(void) {
     if (!enabled_archives) return;
 
     char base[2048], want[9], got[9], mromfs[2048];
+    int has_base = exe_folder(base, sizeof base);
+    // Mix the imported 1.4.3 PT-BR base Mals size into the key when present on a pre-1.4.3 install (matching
+    // installer/merge.py mods_key): adding or removing romfs-pt-br invalidates merge.stamp so .tkcl mods re-merge onto
+    // the new base automatically. Unchanged when absent.
+    if (has_base && !RT_V143) {
+        char ptpath[2100];
+        if (snprintf(ptpath, sizeof ptpath, "%s/romfs-pt-br/Mals/EUen.Product.121.sarc.zs", base) < (int)sizeof ptpath) {
+            int64_t ptsz = plat_file_size(ptpath);
+            if (ptsz >= 0) {
+                char ptbuf[48];
+                int pn = snprintf(ptbuf, sizeof ptbuf, "%lld", (long long)ptsz);
+                for (const char *p = "ptbr"; *p; p++) h = (h ^ (uint8_t)*p) * 0x01000193u;
+                h = (h ^ 0u) * 0x01000193u;
+                for (int j = 0; j < pn; j++) h = (h ^ (uint8_t)ptbuf[j]) * 0x01000193u;
+                h = (h ^ 0u) * 0x01000193u;
+            }
+        }
+    }
     snprintf(want, sizeof want, "%08X", h);
     // mods_merge = off: the setup is told not to merge, the game must not use a cache left by an earlier run, and a
     // missing merge is nothing a rebuild can fix, so the archives are left waiting without counting as pending.
     int merge_off = !strcmp(cfg_value("TOTK_MODS_MERGE"), "off");
     if (merge_off) return;
-    char *stamp = exe_folder(base, sizeof base) ? read_merge_stamp(base, got) : NULL;
+    char *stamp = has_base ? read_merge_stamp(base, got) : NULL;
     int valid = stamp && !strcmp(want, got) &&
                 snprintf(mromfs, sizeof mromfs, "%s/build-cache/mods-merged/romfs", base) < (int)sizeof mromfs &&
                 plat_dir_exists(mromfs);

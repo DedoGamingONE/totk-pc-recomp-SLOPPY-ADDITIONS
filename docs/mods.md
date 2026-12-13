@@ -106,6 +106,16 @@ Notes:
 - Do not keep both an unpacked folder and the archive it came from (`mods\ZGW` and `ZGW.tkcl`): every file would load
   twice. Keep one.
 - Deleting `build-cache\mods-merged\` is safe; the next start merges again.
+- All game languages shipped in the installed update are merged (14 on game 1.2.1; 15 on 1.4.3, including Brazilian
+  Portuguese). When an archive ships only English text (such as ZGW), untouched game dialogue stays in the chosen
+  language and only the archive's added or edited lines appear in English.
+- **Brazilian Portuguese on game 1.2.1:** game 1.2.1 has no `USpt` text of its own, but you can import `Mals/USpt` from
+  your own 1.4.3 files either in-game under **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** (pick
+  `USpt.Product.*.sarc.zs`, a 1.4.3 `romfs.bin`, or a 1.4.3 update `.nsp`/`.xci`) or from the command line with
+  `python tools/import_ptbr.py --dest "<1.2.1 folder>" --source "<1.4.3 install, USpt.Product.142.sarc.zs, or 1.4.3
+  update NSP>"` (add `--keys "<prod.keys>"` for an NSP/XCI; `--remove` undoes it). The port then offers **Português
+  (Brasil)** in **F1 → General → Game language** on 1.2.1, keeps Celsius and English default voices, and merges `.tkcl`
+  mods such as ZGW on top of that Portuguese base so ZGW's edits overlay in English.
 - The setup's merger (`bin\totk_tkmerge.exe`) is built from
   [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`).
 

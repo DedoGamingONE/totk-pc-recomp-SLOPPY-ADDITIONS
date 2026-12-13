@@ -44,6 +44,8 @@ extern "C" {
 #include "cfg.h"
 #include "fs.h"
 #include "input.h"
+#include "ov.h"
+#include "ptbr_import.h"
 #include "input_map.h"
 #include "mods.h"
 #include "texpacks.h"
@@ -891,7 +893,9 @@ static void row_gpu(void) {
 // of the same catalog language.
 static void row_game_lang(void) {
     UiGameLang langs[16];
-    int n = ui_text_game_langs(rt_game_version, langs, 16);
+    // On 1.2.1, expose Portuguese (Brazil) in the selector when the user imported 1.4.3's USpt archive.
+    int lang_ver = (rt_game_version < 143 && ov_pt_br_pack_path(NULL, 0)) ? 143 : rt_game_version;
+    int n = ui_text_game_langs(lang_ver, langs, 16);
     const char *vals[17], *names[17];
     vals[0] = "";
     names[0] = menu_text(UI_MENU_GAME_LANG_AUTO);
@@ -905,6 +909,38 @@ static void row_game_lang(void) {
     for (int i = 1; i <= n && *now && cur < 0; i++)
         if (!strcmp(ui_text_lang(now), ui_text_lang(vals[i]))) cur = i;
     opt_choice_list("TOTK_LANG", UI_MENU_GAME_LANG, vals, names, n + 1, UI_MENU_GAME_LANG_DESC, cur);
+}
+
+// Game 1.2.1 only: import (or remove) 1.4.3 Brazilian Portuguese text from the player's own 1.4.3 files
+// (ptbr_import.c, tools/import_ptbr.py). Game 1.4.3 already ships Mals/USpt natively, so nothing is drawn there.
+static void row_pt_br_import(void) {
+    if (rt_game_version >= 143) return;
+    char state[512], line[1024] = "", value[64] = "";
+    uint64_t secs = 0;
+    PtBrImportState st = ptbr_import_state(state, sizeof state, &secs);
+    int installed = ov_pt_br_pack_path(NULL, 0);
+    switch (st) {
+    case PTBR_PICKING: snprintf(line, sizeof line, "%s", menu_text(UI_MENU_PTBR_PICKING)); break;
+    case PTBR_PICKING_KEYS: snprintf(line, sizeof line, "%s", menu_text(UI_MENU_PTBR_PICKING_KEYS)); break;
+    case PTBR_IMPORTING:
+        snprintf(line, sizeof line, menu_text(UI_MENU_PTBR_IMPORTING), state, (unsigned long long)secs);
+        break;
+    case PTBR_DONE: snprintf(line, sizeof line, menu_text(UI_MENU_PTBR_DONE), state); break;
+    case PTBR_FAILED: snprintf(line, sizeof line, menu_text(UI_MENU_PTBR_FAILED), state); break;
+    default: break;
+    }
+    if (st == PTBR_PICKING || st == PTBR_PICKING_KEYS) snprintf(value, sizeof value, "...");
+    else if (st == PTBR_IMPORTING) snprintf(value, sizeof value, "%llu s", (unsigned long long)secs);
+    else if (installed) snprintf(value, sizeof value, "%s", menu_text(UI_MENU_PTBR_INSTALLED));
+
+    if (!ptbr_import_supported()) opt_disable_next(UI_MENU_UPDATE_NO_KIT);
+    if (opt_button("##ptbr_import", UI_MENU_PTBR_IMPORT, UI_MENU_PTBR_IMPORT_DESC, value))
+        ptbr_import_start(menu_text(UI_MENU_PTBR_TYPE), menu_text(UI_MENU_PTBR_KEYS_TYPE));
+    if (line[0]) opt_text_str(line, st == PTBR_FAILED);
+    if (installed && st != PTBR_PICKING && st != PTBR_PICKING_KEYS && st != PTBR_IMPORTING) {
+        if (opt_button("##ptbr_remove", UI_MENU_PTBR_REMOVE, UI_MENU_PTBR_REMOVE_DESC))
+            ptbr_import_remove();
+    }
 }
 
 // The frame limit (frame_rate.c limit_parse): a selector of the usual rates and the monitor's rate (stored as
@@ -1617,6 +1653,7 @@ static void tab_general(float scale) {
 
     opt_group(UI_MENU_GRP_LANGUAGE);
     row_game_lang();
+    row_pt_br_import();
     static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
                                      UI_MENU_LANGNAME_PT_BR, UI_MENU_LANGNAME_ZH_HANS, UI_MENU_LANGNAME_DE,
                                      UI_MENU_LANGNAME_FR, UI_MENU_LANGNAME_ES, UI_MENU_LANGNAME_IT,

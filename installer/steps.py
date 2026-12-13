@@ -1427,7 +1427,8 @@ class MergeMods(Step):
             return 'none'
         helper_id = merge.tkmerge_id(ctx.layout.tkmerge)
         return fingerprint('merge-mods-2', ctx.keys['extract'], helper_id,
-                           merge.mods_key(merge.discover_tkcl_mods(ctx.dest)),
+                           merge.game_key(ctx.dest),
+                           merge.mods_key(merge.discover_tkcl_mods(ctx.dest), ctx.dest),
                            merge.archives_key(all_inputs, helper_id))
 
     def current(self, ctx, record):
@@ -1448,6 +1449,8 @@ class MergeMods(Step):
         if not helper or not helper.is_file():
             raise InstallError('merge.helper_missing', path=str(helper or 'totk_tkmerge'))
         helper_id, game = merge.tkmerge_id(helper), merge.game_key(dest)
+        ptbr_pack = merge.ptbr_pack_path(dest)
+        base_mals_args = ['--base-mals', f'EUen={ptbr_pack}'] if ptbr_pack.is_file() else []
         ids = {m.name: merge.prepare_id(m, helper_id) for m in all_inputs}
 
         # 1. prepare the archives that have no prepared folder yet: one full merge of each, alone
@@ -1472,7 +1475,7 @@ class MergeMods(Step):
                 if folder.exists():
                     retrying(lambda: remove(folder), rep, f'remove {folder}')
                 cmd = [str(helper), 'merge', '--romfs', str(dest), '--out', str(staging), '--json-progress',
-                       '--mod', f'{m.name}={m.path}', '--index', str(staging / merge.INDEX_NAME)]
+                       *base_mals_args, '--mod', f'{m.name}={m.path}', '--index', str(staging / merge.INDEX_NAME)]
                 result = self.helper_run(ctx, cmd, staging, 'prepare', est_mid if len(todo) == 1 else None)
                 filtered += result.get('filtered_plugins') or []
                 (staging / merge.PREPARE_STAMP).write_text(
@@ -1495,7 +1498,8 @@ class MergeMods(Step):
         if shared:
             only = staging / 'only.txt'
             only.write_text('\n'.join(shared) + '\n', encoding='utf-8', newline='\n')
-            cmd = [str(helper), 'merge', '--romfs', str(dest), '--out', str(staging), '--json-progress', '--only', str(only)]
+            cmd = [str(helper), 'merge', '--romfs', str(dest), '--out', str(staging), '--json-progress',
+                   *base_mals_args, '--only', str(only)]
             for i, m in enumerate(inputs):
                 if i in involved:
                     cmd += ['--mod', f'{m.name}={m.path}']
@@ -1515,7 +1519,7 @@ class MergeMods(Step):
 
         rep.progress('merge_mods', 'commit', force=True)
         merge.write_stamp(staging, inputs, helper_id, merge.archives_key(all_inputs, helper_id), ids, len(shared),
-                          unresolved, filtered)
+                          unresolved, filtered, dest=dest)
         if target.exists():
             retrying(lambda: os.replace(target, old), rep, f'rotate {target}')
         try:
@@ -1536,7 +1540,7 @@ class MergeMods(Step):
             if d.is_dir() and d.name not in keep:
                 retrying(lambda: remove(d), rep, f'remove {d}')
         return {
-            'mods_key': merge.mods_key(inputs),
+            'mods_key': merge.mods_key(inputs, dest),
             'mods': [m.name for m in inputs],
             'prepared': [m.name for m in todo],
             'shared': len(shared),
