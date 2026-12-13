@@ -236,6 +236,9 @@
 # which applies alpha to coverage while the dynamic state says off and draws the characters black, and on Intel's
 # Windows driver for integrated GPUs (UHD, Iris Xe), which draws coloured noise on foliage with it.
 # vk_dyn_a2c = 1
+# Render 2D compressed targets through block views. Default on, except on the AMD proprietary shader compiler
+# driver for RDNA 1/2, where this causes stripes during Lightroot map reveals. Set 0 to use a temporary image.
+# block_views_2d = 1
 # Pin the shader subgroup size to 32 when the GPU allows it.
 # vk_subgroup_pin = 1
 # 1 gives empty colour slots of a render pass a dummy image instead of none. Default: 0. A workaround to try if the

@@ -42,11 +42,11 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Validation layer | [`vk_validation`](../../totk.ini.example#L228) | on/off | 0 | Vulkan. |
 | Dynamic vertex state | [`vk_dyn_vertex`](../../totk.ini.example#L234) | choice | 1 | Dynamic vertex input, 0 or 1. |
 | Dynamic alpha to coverage | [`vk_dyn_a2c`](../../totk.ini.example#L238) | choice | 1 | Dynamic alpha to coverage, 0 or 1. |
-| Pin subgroup size | [`vk_subgroup_pin`](../../totk.ini.example#L240) | on/off | 1 | Pin the shader subgroup size to 32 when the GPU allows it. |
+| Pin subgroup size | [`vk_subgroup_pin`](../../totk.ini.example#L243) | on/off | 1 | Pin the shader subgroup size to 32 when the GPU allows it. |
 | **Diagnostics** | | | | |
-| Flight recorder | [`flight`](../../totk.ini.example#L1045) | on/off | 0 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
-| Freeze threshold (ms) | [`flight_spike_ms`](../../totk.ini.example#L1046) | slider | 100 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
-| GPU pass marks | [`pass_crumbs`](../../totk.ini.example#L1050) | choice | 1 | GPU pass marks: after a GPU crash (device lost) the log names the render pass or dispatch the GPU had started and the last one it finished. |
+| Flight recorder | [`flight`](../../totk.ini.example#L1048) | on/off | 0 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
+| Freeze threshold (ms) | [`flight_spike_ms`](../../totk.ini.example#L1049) | slider | 100 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
+| GPU pass marks | [`pass_crumbs`](../../totk.ini.example#L1053) | choice | 1 | GPU pass marks: after a GPU crash (device lost) the log names the render pass or dispatch the GPU had started and the last one it finished. |
 
 ---
 
