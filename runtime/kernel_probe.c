@@ -772,8 +772,15 @@ static void crash_shape_fill(Cpu *c) {
     c->x[30] = MOD_MAIN_BASE + 0xe056d4;
 }
 
-static void crash_child_main(Cpu *c) {
+__attribute__((noinline)) static void crash_child_main(Cpu *c) {
     const char *mode = getenv(CRASH_CHILD_ENV);
+    if (mode && !strcmp(mode, "lifted")) {
+        const RtLoaded *m = ldr_module(0);
+        if (m && m->init) {
+            c->sp = 0x10;   // unmapped stack: main's DT_INIT faults on its prologue inside lifted code
+            rt_call(c, m->init, 0);
+        }
+    }
     if (mode && !strcmp(mode, "shape")) crash_shape_fill(c);
     c->x[19] = (uint64_t)(uintptr_t)&crash_guest_words[2];
     c->sp -= 0x100;   // a frame on the guest stack, as a crashing function has
@@ -807,8 +814,32 @@ static void test_crash_report(void) {
     CHECK(strstr(out, "guest stack sp+0x00:"), "crash report: no guest stack words");
     CHECK(report_line(out, "  memory commit: this process ", line, sizeof line) && !strstr(line, "process -1 MB"),
           "crash report: no memory commit line");
-    printf("crash report: exit code %d, host registers, code bytes, memory at rbx and x19, guest stack, commit %s\n", code,
-           failures ? "checked with failures" : "present");
+    int has_sym = 0;
+    {
+        char sym[PLAT_PATH_MAX + 16];
+        if (plat_exe_path(sym, sizeof sym - 16)) {
+            char *cut = plat_last_sep(sym);
+            if (cut) strcpy(cut + 1, "totk.sym"), has_sym = plat_file_exists(sym);
+        }
+    }
+    if (has_sym) {
+        CHECK(report_line(out, "in host code: crash_child_main+0x", line, sizeof line),
+              "crash report: host function name missing (%s)",
+              report_line(out, "in host code", line, sizeof line) ? line : "none");
+        CHECK(report_line(out, "  host frame  0:", line, sizeof line) && strstr(line, "guest_main+0x") != NULL,
+              "crash report: host frame 0 missing guest_main (%s)", line);
+    }
+    printf("crash report: exit code %d, host registers, code bytes, memory at rbx and x19, guest stack, commit%s %s\n",
+           code, has_sym ? ", host function names" : "", failures ? "checked with failures" : "present");
+    code = plat_run_self(CRASH_CHILD_ENV, "lifted", out, sizeof out, 30000);
+    CHECK(code == 71 && report_line(out, "in lifted function f_", line, sizeof line) && strstr(line, "= main+0x"),
+          "crash report (lifted): expected main+0x (%s)",
+          report_line(out, "in lifted function", line, sizeof line) ? line : "none");
+    if (has_sym) {
+        CHECK(strstr(out, "rt_call+0x") != NULL && strstr(out, "crash_child_main+0x") != NULL,
+              "crash report (lifted): host frames rt_call / crash_child_main missing from stack");
+    }
+    printf("crash report, lifted: exit code %d, %s\n", code, failures ? "checked with failures" : "main+offset and host frames");
     if (rt_game_version != 121) return;
     code = plat_run_self(CRASH_CHILD_ENV, "shape", out, sizeof out, 30000);
     CHECK(report_line(out, "  compound shape ", line, sizeof line) && strstr(line, "3 children, 3 records") &&

@@ -108,5 +108,69 @@ class CommandTest(unittest.TestCase):
         self.assertIn('main', (output / 'totk.map').read_text())
 
 
+class CrashSymsTest(unittest.TestCase):
+    """tools/build_game.py write_crash_syms: COFF and ELF lld maps, excluding lifted code and internal labels."""
+
+    COFF_MAP = (
+        "Address  Size     Align Out     In      Symbol\n"
+        "00001000 00100000  4096 .text\n"
+        "00001000 00000200    16         build/obj/main/main_0000.o:(.text)\n"
+        "00001000 00000000     0                 f_7000001000\n"
+        "00001100 00000000     0                 vslow_s\n"
+        "00002000 00000300    16         build/obj/runtime/main.o:(.text)\n"
+        "00002000 00000000     0                 main\n"
+        "00002000 00000000     0                 main\n"
+        "00002100 00000000     0                 ..@100.branch_instr\n"
+        "00002180 00000000     0                 crash_handler\n"
+        "00003000 00000100    16         build/obj/runtime/hostfn.o:(.text)\n"
+        "00003000 00000000     0                 hostfn_name\n"
+        "00101000 00001000  4096 .rdata\n"
+        "00101000 00000010    16         build/obj/runtime/main.o:(.rdata)\n"
+        "00101000 00000000     0                 not_code\n"
+    )
+
+    ELF_MAP = (
+        "             VMA              LMA     Size Align Out     In      Symbol\n"
+        "          401000           401000    10000    16 .text\n"
+        "          401000           401000      200    16         build/obj/sdk/sdk_0000.o:(.text)\n"
+        "          401000           401000       80     1                 f_7005000000\n"
+        "          402000           402000      120    16         build/obj/runtime/main.o:(.text)\n"
+        "          402000           402000       50     1                 main\n"
+        "          402080           402080       40     1                 crash_handler\n"
+        "          403000           403000       60    16         build/obj/runtime/hostfn.o:(.text)\n"
+        "          403000           403000       30     1                 hostfn_name\n"
+    )
+
+    def test_coff_map_filters_lifted_and_labels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            m = Path(tmp) / 'totk.map'
+            s = Path(tmp) / 'totk.sym'
+            m.write_text(self.COFF_MAP, encoding='utf-8')
+            count, _ = build.write_crash_syms(m, s)
+            lines = s.read_text(encoding='utf-8').splitlines()
+        self.assertEqual(count, 3)
+        self.assertEqual(lines, [
+            '# totk.sym 1 2000 3000',
+            '2000 2180 main',
+            '2180 2300 crash_handler',
+            '3000 3100 hostfn_name',
+        ])
+
+    def test_elf_map_uses_vma_and_symbol_sizes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            m = Path(tmp) / 'totk.map'
+            s = Path(tmp) / 'totk.sym'
+            m.write_text(self.ELF_MAP, encoding='utf-8')
+            count, _ = build.write_crash_syms(m, s)
+            lines = s.read_text(encoding='utf-8').splitlines()
+        self.assertEqual(count, 3)
+        self.assertEqual(lines, [
+            '# totk.sym 1 402000 403000',
+            '402000 402050 main',
+            '402080 4020c0 crash_handler',
+            '403000 403030 hostfn_name',
+        ])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

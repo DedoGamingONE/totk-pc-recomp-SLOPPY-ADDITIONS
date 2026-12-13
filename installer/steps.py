@@ -1967,6 +1967,8 @@ class Compile(Step):
             replace_file(exe, dest / exe.name)
         except PermissionError:
             raise InstallError('compile.exe_in_use', path=str(dest / exe.name)) from None
+        if (build / 'totk.sym').is_file():
+            replace_file(build / 'totk.sym', dest / 'totk.sym')
         replace_file(build / 'romfs-index.bin', dest / 'romfs-index.bin')
         for dll in layout.dlls:
             replace_file(dll, dest / dll.name)
