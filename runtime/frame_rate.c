@@ -380,7 +380,11 @@ static void world_clock(double dt, double step) {
 
 void frame_step_present(uint64_t display_ns, int interval) {
     frame_limit_live();
-    double step = 0, dt = last_ns ? (double)(display_ns - last_ns) * 1e-9 : 0;
+    // Account for the step the presented frame ran with, before publishing the next one. A reset keeps
+    // the previous step on the patch page, so timed and untimed input must both count it. Without the real-time
+    // step the game stepped whole vsyncs.
+    double game = realtime_step ? step_now : (interval > 0 ? interval : 1) / 60.0;
+    double dt = last_ns ? (double)(display_ns - last_ns) * 1e-9 : 0;
     if (realtime_step && last_ns) {
         if (dt > STEP_RESET_S || dt < 0.001) {
             sample_count = sample_next = 0;
@@ -390,7 +394,7 @@ void frame_step_present(uint64_t display_ns, int interval) {
             if (sample_count < STEP_SAMPLES) sample_count++;
             double sum = 0;
             for (unsigned i = 0; i < sample_count; i++) sum += samples[i];
-            step = sum / sample_count;
+            double step = sum / sample_count;
             double sm = slowmo_scale();
             if (sm != 1.0) step *= sm;
             if (step < STEP_MIN_S) step = STEP_MIN_S;
@@ -399,12 +403,9 @@ void frame_step_present(uint64_t display_ns, int interval) {
         }
     }
     last_ns = display_ns;
-    // The game clock of untimed script lines: what the game stepped this frame, the patch page's step with the
-    // real-time step (kept through a reset), whole vsyncs without it.
-    double game = realtime_step ? step_now : (interval > 0 ? interval : 1) / 60.0;
     if (!realtime_step && step_word) step_store((float)game);
     atomic_store_explicit(&game_us, atomic_load_explicit(&game_us, memory_order_relaxed) + (uint64_t)(game * 1e6 + 0.5),
                           memory_order_relaxed);
-    world_clock(dt, step);
-    if (rt_trace & RT_TRACE_PERF) speed_report(display_ns, step, interval);
+    world_clock(dt, game);
+    if (rt_trace & RT_TRACE_PERF) speed_report(display_ns, game, interval);
 }
