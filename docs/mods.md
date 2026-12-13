@@ -59,10 +59,11 @@ again. `mods_without_code = 1` under `[mods]` holds the switch on for every mod.
 
 ### Mods that change the same files
 
-Two mods that edit the same game file do not combine: the higher one wins the whole file. Merge such folders with
-[TKMM](https://github.com/TKMM-Team/Tkmm) (TotK Mod Manager) and set its export location to an empty folder inside
-`mods`, for example `mods\TKMM`. The exported folder then counts as one mod here. Mods packaged for TKMM only
-(`.tkcl` files) need no export: put the archive in `mods` and the port merges it itself (see below).
+Run setup after adding or editing loose folders that change the same files. Setup combines supported changes to
+shared packs, archives and data files, including conflicts between folders and TKMM archives. The higher mod wins
+when both change the same value. Files such as audio and textures still use the higher mod's whole file.
+You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
+The exported folder counts as one mod.
 
 The port merges the resource size table on its own: at every start with mods on, it combines the tables the mods ship
 and raises the entries for files a mod made larger or added, the files inside a mod's packs (`Pack\**\*.pack.zs`)
@@ -84,6 +85,40 @@ after it is added, or after the set or order of enabled archives changes, the se
 the background and shows the progress and an estimate; the game starts after it. The merge takes about a minute for a
 large archive (ZGW: about 45 s for 2.7 GB) and uses at most a few GB of memory and disk. The result is kept in
 `build-cache\mods-merged\` and reused, so later starts do not merge again.
+
+Open **F1 → Mods** after setup prepares an archive. Its choices appear under the archive name, grouped by the
+author's labels. Selecting a different item in a single-choice group clears the previous choice. Required groups
+keep at least one choice. Use the **default** row below the choices to restore the author's selections.
+Restart the game to apply changes.
+
+Setup prepares each archive in `build-cache\mods-prepared\<id>\`, including disabled archives. Changing the game
+language or the archive's options prepares it again. To find the ID, look for the archive's `prepared=` line in
+`build-cache\mods-merged\merge.stamp`. If the archive offers options, its prepared folder contains `options.tsv`.
+Each row starting with `O` lists the group, option ID, default flag, name and description in that order.
+Set `mods_options` under `[mods]` in `totk.ini` using `A.tkcl=id1,id2|B.tkcl=id3`, replacing the IDs with those
+from the file. List all desired options for that archive. Use `A.tkcl=` to clear optional choices or remove
+the entry to restore the author's defaults. Required groups keep a selection.
+
+### Optional TKMM desktop build for Windows
+
+With Git, Python and the .NET 10 SDK installed, run the following from the repository root, substituting the
+folder containing your `totk.exe`.
+
+```powershell
+py -3.12 tools/tkmm/build_desktop.py "D:\Games\TotK"
+```
+
+Open `build\tkmm-desktop\app\Tkmm.exe`. This separate portable build reads the installed RomFS directly.
+Import your mods, select a profile and use **Merge & play** on the home page. It writes the profile to
+`mods\TKMM-Recomp` and starts the game after the export succeeds. Close the game before exporting again.
+Keep that folder enabled and avoid installing the same mods separately in Recomp. The first launch with new
+code patches may trigger a rebuild. The ordinary TKMM merge button still uses TKMM's own output setting.
+
+The desktop build keeps the installation path in `recomp-install.txt` beside its executable. Edit that file
+while TKMM is closed to switch installs. Keep local edits outside `mods\TKMM-Recomp` because each successful
+export replaces the previous export. The exporter refuses to overwrite a folder without its ownership marker.
+
+### Archive load order
 
 The merge follows the Mods tab order: when two archives change the same game file, the same bytes of game data or the
 same instruction of game code, the higher one wins; archives the list does not name go below the listed ones, by file

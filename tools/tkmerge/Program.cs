@@ -21,8 +21,10 @@ public static class Program
             Console.Error.WriteLine("  totk_tkmerge merge --romfs <install_or_romfs_dir> --out <dir> --mod <name>=<path> [...] [--json-progress]");
             Console.Error.WriteLine("        [--index <file>]               list every RomFS file written, with its size and hash (preparing one mod)");
             Console.Error.WriteLine("        [--only <file>]                merge and write only the RomFS paths listed in <file> (the shared files)");
-            Console.Error.WriteLine("        [--locales <a,b,...>]          Mals locales to merge (default: all locales shipped in romfs.bin)");
+            Console.Error.WriteLine("        [--locales|--locale <a,b,...>] Mals locales to merge (default: all locales shipped in romfs.bin)");
             Console.Error.WriteLine("        [--base-mals <locale>=<file>]  substitute <file> as the vanilla Mals archive for <locale>");
+            Console.Error.WriteLine("        [--options <name>=<id,...>]    selected option ULIDs for a .tkcl mod");
+            Console.Error.WriteLine("        [--options-out <file>]         write option groups manifest (TSV) for the first .tkcl mod");
             Console.Error.WriteLine("  totk_tkmerge bench --work <dir>");
             return 1;
         }
@@ -174,6 +176,30 @@ public static class Program
                 w.WriteString("author", m.Author);
                 w.WriteNumber("changelog_game_version", m.Changelog.GameVersion);
                 w.WriteNumber("option_group_count", m.OptionGroups.Count);
+                w.WriteStartArray("option_groups");
+                int grpIdx = 0;
+                foreach (var grp in m.OptionGroups.OrderBy(g => g.Priority)) {
+                    w.WriteStartObject();
+                    w.WriteString("id", $"g{grpIdx++}");
+                    w.WriteString("name", grp.Name ?? "");
+                    w.WriteString("description", grp.Description ?? "");
+                    w.WriteString("type", grp.Type.ToString());
+                    w.WriteNumber("priority", grp.Priority);
+                    var defaults = grp.DefaultSelectedOptions.Select(o => o.Id).ToHashSet();
+                    w.WriteStartArray("options");
+                    foreach (var opt in grp.Options.OrderBy(o => o.Priority)) {
+                        w.WriteStartObject();
+                        w.WriteString("id", opt.Id.ToString());
+                        w.WriteString("name", opt.Name ?? "");
+                        w.WriteString("description", opt.Description ?? "");
+                        w.WriteNumber("priority", opt.Priority);
+                        w.WriteBoolean("default_selected", defaults.Contains(opt.Id));
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
                 w.WriteNumber("zip_entries", pkg.Entries.Count);
                 w.WriteNumber("changelog_entries", totalEntries);
                 w.WriteNumber("sarc_entries", sarcEntries);
@@ -221,16 +247,18 @@ public static class Program
         string? indexFile = null;
         string? onlyFile = null;
         string? localesArg = null;
+        string? optionsOutFile = null;
         bool jsonProgress = false;
         var modSpecs = new List<(string Name, string Path)>();
         var baseMalsSpecs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var modOptions = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         for (int i = 0; i < args.Length; i++) {
             if (args[i] == "--romfs" && i + 1 < args.Length) romfsDir = args[++i];
             else if (args[i] == "--out" && i + 1 < args.Length) outDir = args[++i];
             else if (args[i] == "--index" && i + 1 < args.Length) indexFile = args[++i];
             else if (args[i] == "--only" && i + 1 < args.Length) onlyFile = args[++i];
-            else if (args[i] == "--locales" && i + 1 < args.Length) localesArg = args[++i];
+            else if ((args[i] == "--locales" || args[i] == "--locale") && i + 1 < args.Length) localesArg = args[++i];
             else if (args[i] == "--base-mals" && i + 1 < args.Length) {
                 string raw = args[++i];
                 int eq = raw.IndexOf('=');
@@ -238,6 +266,19 @@ public static class Program
                     throw new ArgumentException($"--base-mals expects <4-char-locale>=<path>, got '{raw}'.");
                 }
                 baseMalsSpecs[raw[..eq]] = raw[(eq + 1)..];
+            }
+            else if (args[i] == "--options-out" && i + 1 < args.Length) optionsOutFile = args[++i];
+            else if (args[i] == "--options" && i + 1 < args.Length) {
+                string raw = args[++i];
+                int eq = raw.IndexOf('=');
+                if (eq > 0) {
+                    string mname = raw[..eq];
+                    string vals = raw[(eq + 1)..];
+                    var set = new HashSet<string>(
+                        vals.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                        StringComparer.OrdinalIgnoreCase);
+                    modOptions[mname] = set;
+                }
             }
             else if (args[i] == "--json-progress") jsonProgress = true;
             else if (args[i] == "--mod" && i + 1 < args.Length) {
@@ -297,36 +338,50 @@ public static class Program
             ? localesArg.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : (rom.AvailableLocales.Count > 0 ? rom.AvailableLocales.ToArray() : ["USen"]);
 
-        var openPackages = new List<(string Name, TkclPackage Pkg, List<TkChangelog> Changelogs)>();
+        // With --only, the merge rebuilds only the shared files: parse it before opening mods so loose folder mods only
+        // build changelogs for those shared files (O(|shared|) instead of walking thousands of textures).
+        HashSet<string>? only = null;
+        if (onlyFile is not null) {
+            only = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in File.ReadAllLines(onlyFile)) {
+                string p = line.Trim().Replace('\\', '/');
+                if (p.Length > 0) only.Add(p.StartsWith("romfs/", StringComparison.OrdinalIgnoreCase) ? p : "romfs/" + p);
+            }
+        }
+
+        string builderCacheDir = Path.Combine(outDir, "builder-cache");
+        var openPackages = new List<(string Name, TkclPackage? Pkg, List<TkChangelog> Changelogs)>();
         try {
             long totalItems = 0;
             long totalBytes = 0;
             foreach (var (name, path) in modSpecs) {
                 ct.ThrowIfCancellationRequested();
-                var pkg = TkclPackage.Open(path);
-                var cls = CollectDefaultChangelogs(pkg.Mod);
-                totalItems += cls.Sum(c => c.ChangelogFiles.Count + c.MalsFiles.Count);
-                totalBytes += pkg.Entries.Values.Sum(v => v.Length);
-                openPackages.Add((name, pkg, cls));
+                if (Directory.Exists(path)) {
+                    var cl = FolderModAdapter.BuildChangelog(path, rom, builderCacheDir, only);
+                    var cls = new List<TkChangelog> { cl };
+                    totalItems += cl.ChangelogFiles.Count + cl.MalsFiles.Count;
+                    openPackages.Add((name, null, cls));
+                } else {
+                    var pkg = TkclPackage.Open(path);
+                    modOptions.TryGetValue(name, out var selectedOpts);
+                    var cls = CollectChangelogs(pkg.Mod, selectedOpts);
+                    totalItems += cls.Sum(c => c.ChangelogFiles.Count + c.MalsFiles.Count);
+                    totalBytes += pkg.Entries.Values.Sum(v => v.Length);
+                    openPackages.Add((name, pkg, cls));
+                }
             }
             initSw.Stop();
 
-            // With --only, the merge rebuilds only the shared files: each changelog keeps the entries that write one of
-            // the listed paths (ChangelogOutputs), and the writer drops every other file the merge produces.
-            HashSet<string>? only = null;
             string[] locales = allLocales;
-            if (onlyFile is not null) {
-                only = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var line in File.ReadAllLines(onlyFile)) {
-                    string p = line.Trim().Replace('\\', '/');
-                    if (p.Length > 0) only.Add(p.StartsWith("romfs/", StringComparison.OrdinalIgnoreCase) ? p : "romfs/" + p);
-                }
+            if (only is not null) {
                 locales = allLocales
                     .Where(loc => rom.FindMalsPath(loc) is { } mp && only.Contains("romfs/" + mp))
                     .ToArray();
                 for (int i = 0; i < openPackages.Count; i++) {
                     var (name, pkg, cls) = openPackages[i];
-                    openPackages[i] = (name, pkg, cls.Select(cl => OnlyFor(cl, only, rom, keepMals: locales.Length > 0)).ToList());
+                    if (pkg is not null) {
+                        openPackages[i] = (name, pkg, cls.Select(cl => OnlyFor(cl, only, rom, keepMals: locales.Length > 0)).ToList());
+                    }
                 }
                 totalItems = openPackages.Sum(p => p.Changelogs.Sum(c => c.ChangelogFiles.Count))
                     + (openPackages.Any(p => p.Changelogs.Any(c => c.MalsFiles.Count > 0)) ? locales.Length : 0);
@@ -367,14 +422,15 @@ public static class Program
 
             // TkSharp's TkMerger always applies its own default patch (TkPatch.CreateWithDefaults, the 512
             // shop-parameter limit) on top of the mods' patches, so TKMM output always carries it and ZGW's added
-            // armour entries need it. Attribute it to the highest-priority mod: the runtime enables an archive's patch
-            // sets from its own extracted\exefs folder, so a ZGW-only set still produces the same <build id>.ips.
-            string topMod = openPackages[0].Name;
+            // armour entries need it. Attribute it to the highest-priority .tkcl mod: the runtime enables an archive's
+            // patch sets from its own extracted\exefs folder, so a ZGW-only set still produces the same <build id>.ips.
+            string? topMod = openPackages.FirstOrDefault(p => p.Pkg is not null).Name;
             var defaultPatch = TkPatch.CreateWithDefaults(rom.NsoBinaryId, shopParamLimit: 512);
 
             // The shared-files merge (--only) writes RomFS files only: each mod's code parts were extracted when it was
-            // prepared, and the setup copies them from there.
-            foreach (var (name, _, cls) in only is null ? openPackages : []) {
+            // prepared, and the setup copies them from there. Folder mods serve their own exefs/cheats directly.
+            foreach (var (name, pkg, cls) in only is null ? openPackages : []) {
+                if (pkg is null) continue;
                 ct.ThrowIfCancellationRequested();
                 int subIdx = 1;
                 var seenSubHashes = new HashSet<ulong>();
@@ -445,6 +501,10 @@ public static class Program
             }
             exefsSw.Stop();
             if (indexFile is not null) WriteIndex(indexFile, outDir, writer.WrittenRomfs);
+            if (optionsOutFile is not null) {
+                var firstPkg = openPackages.FirstOrDefault(p => p.Pkg is not null).Pkg;
+                if (firstPkg is not null) WriteOptionsManifest(optionsOutFile, firstPkg.Mod);
+            }
             totalSw.Stop();
 
             using var proc = Process.GetCurrentProcess();
@@ -487,7 +547,7 @@ public static class Program
             return 0;
         }
         finally {
-            foreach (var (_, pkg, _) in openPackages) pkg.Dispose();
+            foreach (var (_, pkg, _) in openPackages) pkg?.Dispose();
         }
     }
 
@@ -578,13 +638,61 @@ public static class Program
     }
 
     private static List<TkChangelog> CollectDefaultChangelogs(TkMod mod)
+        => CollectChangelogs(mod, selectedOptionIds: null);
+
+    private static List<TkChangelog> CollectChangelogs(TkMod mod, HashSet<string>? selectedOptionIds)
     {
         var list = new List<TkChangelog> { mod.Changelog };
         foreach (var grp in mod.OptionGroups.OrderBy(g => g.Priority)) {
-            foreach (var opt in grp.DefaultSelectedOptions.OrderBy(o => o.Priority)) {
+            if (selectedOptionIds is null) {
+                foreach (var opt in grp.DefaultSelectedOptions.OrderBy(o => o.Priority)) {
+                    list.Add(opt.Changelog);
+                }
+                continue;
+            }
+            var ordered = grp.Options.OrderBy(o => o.Priority).ToList();
+            var picked = ordered.Where(o => selectedOptionIds.Contains(o.Id.ToString())).ToList();
+            if (grp.Type is OptionGroupType.Single or OptionGroupType.SingleRequired && picked.Count > 1) {
+                picked = [picked[0]];
+            }
+            if (picked.Count == 0 && grp.Type is OptionGroupType.SingleRequired or OptionGroupType.MultiRequired) {
+                picked = grp.DefaultSelectedOptions.OrderBy(o => o.Priority).ToList();
+                if (picked.Count == 0 && ordered.Count > 0) picked = [ordered[0]];
+            }
+            foreach (var opt in picked) {
                 list.Add(opt.Changelog);
             }
         }
         return list;
+    }
+
+    private static string SanitizeTsv(string? s)
+        => (s ?? string.Empty).Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
+
+    /// <summary>
+    /// Tab-separated manifest of a .tkcl mod's option groups for runtime/mods.c (no JSON parser needed in C):
+    ///   G\t&lt;group_id&gt;\t&lt;type&gt;\t&lt;group_name&gt;
+    ///   O\t&lt;group_id&gt;\t&lt;opt_id&gt;\t&lt;default:0|1&gt;\t&lt;opt_name&gt;\t&lt;opt_desc&gt;
+    /// </summary>
+    private static void WriteOptionsManifest(string path, TkMod mod)
+    {
+        var lines = new List<string>();
+        int grpIdx = 0;
+        foreach (var grp in mod.OptionGroups.OrderBy(g => g.Priority)) {
+            string gid = $"g{grpIdx++}";
+            lines.Add($"G\t{gid}\t{grp.Type}\t{SanitizeTsv(grp.Name)}");
+            var defaults = grp.DefaultSelectedOptions.Select(o => o.Id).ToHashSet();
+            foreach (var opt in grp.Options.OrderBy(o => o.Priority)) {
+                int def = defaults.Contains(opt.Id) ? 1 : 0;
+                lines.Add($"O\t{gid}\t{opt.Id}\t{def}\t{SanitizeTsv(opt.Name)}\t{SanitizeTsv(opt.Description)}");
+            }
+        }
+        if (lines.Count == 0) {
+            if (File.Exists(path)) File.Delete(path);
+            return;
+        }
+        string tmp = path + ".tmp";
+        File.WriteAllText(tmp, string.Join('\n', lines) + "\n", new UTF8Encoding(false));
+        File.Move(tmp, path, overwrite: true);
     }
 }

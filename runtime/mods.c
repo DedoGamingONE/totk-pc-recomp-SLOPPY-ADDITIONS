@@ -522,28 +522,26 @@ static int exe_folder(char *out, size_t cap) {
     return 1;
 }
 
-// The merge stamp (build-cache/mods-merged/merge.stamp, installer/merge.py write_stamp), read whole: 1 when it is of
-// format 2 and names a mods_key (8 hex into key). Format 1 (one merged tree of every archive) predates the prepared
-// archives and is not used: the setup writes format 2 at the next merge.
+// Format 3 separates the installer's detailed cache key from the load order and settings the game can verify.
 static char *read_merge_stamp(const char *base, char key[9]) {
     char p[2100];
     if (snprintf(p, sizeof p, "%s/build-cache/mods-merged/merge.stamp", base) >= (int)sizeof p) return NULL;
     uint64_t n = 0;
     char *txt = (char *)plat_file_read(p, &n);
     if (!txt) return NULL;
-    int format2 = 0, has_key = 0;
+    int format3 = 0, has_key = 0;
     for (const char *line = txt; *line;) {
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
-        if (len == 8 && !memcmp(line, "format=2", 8)) format2 = 1;
-        if (len >= 17 && !memcmp(line, "mods_key=", 9)) {
-            memcpy(key, line + 9, 8);
+        if (len == 8 && !memcmp(line, "format=3", 8)) format3 = 1;
+        if (len == 20 && !memcmp(line, "runtime_key=", 12)) {
+            memcpy(key, line + 12, 8);
             key[8] = 0;
             has_key = 1;
         }
         line = end ? end + 1 : line + len;
     }
-    if (format2 && has_key) return txt;
+    if (format3 && has_key) return txt;
     free(txt);
     return NULL;
 }
@@ -558,7 +556,7 @@ static int stamp_prepared_romfs(const char *stamp, const char *base, const char 
         if (len > 9 + nlen + 1 && !memcmp(line, "prepared=", 9) && !memcmp(line + 9, name, nlen) && line[9 + nlen] == '\t') {
             const char *id = line + 9 + nlen + 1;
             int idlen = (int)(len - (size_t)(id - line));
-            int ok = idlen > 0 && idlen < 64 &&
+            int ok = idlen == 16 && strspn(id, "0123456789abcdef") == 16 &&
                      snprintf(out, cap, "%s/build-cache/mods-prepared/%.*s/romfs", base, idlen, id) < (int)cap;
             return ok && plat_dir_exists(out);
         }
@@ -567,33 +565,53 @@ static int stamp_prepared_romfs(const char *stamp, const char *base, const char 
     return 0;
 }
 
-// Resolve all MOD_ARCHIVE (.tkcl) entries in TOTK_MODS_ORDER against build-cache/mods-merged/merge.stamp. Each enabled
-// archive serves its prepared folder (build-cache/mods-prepared/<id>/romfs: the archive merged alone onto the game) at
-// its own place in the order; the files two of them write differently are served from build-cache/mods-merged/romfs,
-// merged from all of them (romfs.c mods_overlay_init puts that folder above the top archive).
+#include "mod_options.inc"
+
+static uint32_t merge_hash_string(uint32_t h, const char *s) {
+    if (s)
+        while (*s) h = (h ^ (uint8_t)*s++) * 0x01000193u;
+    return h * 0x01000193u;
+}
+
+// Match installer/merge.py runtime_key. Only a merge with folder conflicts depends on the position of loose mods.
 static void resolve_merged_archives(void) {
     merged_romfs_path[0] = 0;
     merged_owner_idx = -1;
     merged_pending_count = 0;
     merged_pending_key = 0;
-
-    uint32_t h = 0x811C9DC5u;
-    int enabled_archives = 0;
-    for (int i = 0; i < nmods; i++) {
-        ModInfo *m = &mods[i];
-        if (!(m->kind & MOD_ARCHIVE) || !m->enabled || m->problem == MOD_BAD_NAME) continue;
-        enabled_archives++;
-        char sizebuf[32];
-        int sn = snprintf(sizebuf, sizeof sizebuf, "%llu", (unsigned long long)m->archive_size);
-        for (const char *p = m->name; *p; p++) h = (h ^ (uint8_t)*p) * 0x01000193u;
-        h = (h ^ 0u) * 0x01000193u;
-        for (int j = 0; j < sn; j++) h = (h ^ (uint8_t)sizebuf[j]) * 0x01000193u;
-        h = (h ^ 0u) * 0x01000193u;
-    }
-    if (!enabled_archives) return;
+    if (!strcmp(cfg_value("TOTK_MODS_MERGE"), "off")) return;
 
     char base[2048], want[9], got[9], mromfs[2048];
     int has_base = exe_folder(base, sizeof base);
+    char *stamp = has_base ? read_merge_stamp(base, got) : NULL;
+    int folders = stamp && strstr(stamp, "\nfolder=");
+    uint32_t h = merge_hash_string(0x811C9DC5u, cfg_get("TOTK_LANG"));
+    h = merge_hash_string(h, cfg_get("TOTK_MODS_OPTIONS"));
+    int enabled_archives = 0;
+    for (int i = 0; i < nmods; i++) {
+        ModInfo *m = &mods[i];
+        if (!m->enabled || m->problem == MOD_BAD_NAME) continue;
+        if (m->kind & MOD_ARCHIVE) {
+            enabled_archives++;
+            char sizebuf[32];
+            snprintf(sizebuf, sizeof sizebuf, "%llu", (unsigned long long)m->archive_size);
+            h = merge_hash_string(merge_hash_string(h, m->name), sizebuf);
+        } else if (folders && m->romfs[0]) {
+            h = merge_hash_string(merge_hash_string(h, m->name), "folder");
+        }
+    }
+    if (stamp) {
+        for (int i = 0; i < nmods; i++) {
+            ModInfo *m = &mods[i];
+            if (!(m->kind & MOD_ARCHIVE) || m->enabled || m->problem == MOD_BAD_NAME) continue;
+            if (stamp_prepared_romfs(stamp, base, m->name, m->romfs, sizeof m->romfs)) load_options(m);
+            m->romfs[0] = 0;
+        }
+    }
+    if (!enabled_archives && !folders) {
+        free(stamp);
+        return;
+    }
     // Mix the imported 1.4.3 PT-BR base Mals size into the key when present on a pre-1.4.3 install (matching
     // installer/merge.py mods_key): adding or removing romfs-pt-br invalidates merge.stamp so .tkcl mods re-merge onto
     // the new base automatically. Unchanged when absent.
@@ -612,11 +630,6 @@ static void resolve_merged_archives(void) {
         }
     }
     snprintf(want, sizeof want, "%08X", h);
-    // mods_merge = off: the setup is told not to merge, the game must not use a cache left by an earlier run, and a
-    // missing merge is nothing a rebuild can fix, so the archives are left waiting without counting as pending.
-    int merge_off = !strcmp(cfg_value("TOTK_MODS_MERGE"), "off");
-    if (merge_off) return;
-    char *stamp = has_base ? read_merge_stamp(base, got) : NULL;
     int valid = stamp && !strcmp(want, got) &&
                 snprintf(mromfs, sizeof mromfs, "%s/build-cache/mods-merged/romfs", base) < (int)sizeof mromfs &&
                 plat_dir_exists(mromfs);
@@ -626,11 +639,25 @@ static void resolve_merged_archives(void) {
         if (!(m->kind & MOD_ARCHIVE) || !m->enabled || m->problem == MOD_BAD_NAME) continue;
         valid = stamp_prepared_romfs(stamp, base, m->name, m->romfs, sizeof m->romfs);
     }
+    if (valid && folders) {
+        const char *owner = strstr(stamp, "\nowner=");
+        if (owner) {
+            owner += 7;
+            size_t len = strcspn(owner, "\n");
+            for (int i = 0; i < nmods; i++) {
+                if (mods[i].enabled && strlen(mods[i].name) == len && !memcmp(owner, mods[i].name, len)) {
+                    merged_owner_idx = i;
+                    break;
+                }
+            }
+        }
+        valid = merged_owner_idx >= 0;
+    }
     free(stamp);
     if (!valid) {
         for (int i = 0; i < nmods; i++)
             if (mods[i].kind & MOD_ARCHIVE) mods[i].romfs[0] = 0;
-        merged_pending_count = enabled_archives;
+        merged_pending_count = enabled_archives + folders;
         merged_pending_key = h;
         return;
     }
@@ -639,6 +666,7 @@ static void resolve_merged_archives(void) {
     for (int i = 0; i < nmods; i++) {
         ModInfo *m = &mods[i];
         if (!(m->kind & MOD_ARCHIVE) || !m->enabled || m->problem == MOD_BAD_NAME) continue;
+        load_options(m);
         m->kind |= MOD_ROMFS;
         char ext_mod[2048], ext_exefs[2048], ext_cheats[2048];
         int has_ext = snprintf(ext_mod, sizeof ext_mod, "%s/build-cache/mods-merged/extracted/%s", base, m->name) <
@@ -710,6 +738,8 @@ void mods_scan(void) {
     order_list = cfg_get("TOTK_MODS_ORDER");
     qsort(mods, nmods, sizeof *mods, by_order);
     order_list = NULL;
+    initial_options = cfg_get("TOTK_MODS_OPTIONS");
+    if (!initial_options) initial_options = "";
     resolve_merged_archives();
     for (int i = 0; i < nmods; i++) {
         if (mods[i].romfs[0])
@@ -1299,6 +1329,8 @@ void mods_move(int i, int delta) {
 }
 
 int mods_changed(void) {
+    const char *options = cfg_get("TOTK_MODS_OPTIONS");
+    if (initial_options && strcmp(initial_options, options ? options : "")) return 1;
     for (int i = 0; i < nmods; i++)
         if (strcmp(mods[i].name, start_order[i]) || mods[i].enabled != start_enabled[i] ||
             mods[i].no_code != start_no_code[i])

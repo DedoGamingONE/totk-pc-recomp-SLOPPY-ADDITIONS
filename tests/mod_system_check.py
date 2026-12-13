@@ -89,6 +89,7 @@ def main() -> int:
     ap.add_argument('--helper', required=True)
     ap.add_argument('--work', required=True, type=Path)
     ap.add_argument('--mod', action='append', required=True, help='name=path, two or more')
+    ap.add_argument('--options-fixture', type=Path, help='Options.tkcl from tests/tkmerge_fixtures')
     args = ap.parse_args()
     mods = [tuple(m.split('=', 1)) for m in args.mod]
     work: Path = args.work
@@ -96,6 +97,19 @@ def main() -> int:
         shutil.rmtree(work)
 
     game = Game(Path(args.romfs))
+    if args.options_fixture:
+        cmd = [args.helper, 'merge', '--romfs', args.romfs, '--mod', f'Options.tkcl={args.options_fixture}']
+        first, second = work / 'default', work / 'override'
+        manifest = first / merge.OPTIONS_NAME
+        run(cmd + ['--out', str(first), '--options-out', str(manifest)])
+        rows = [line.split('\t') for line in manifest.read_text(encoding='utf-8').splitlines()]
+        selected = next(row[2] for row in rows if row[0] == 'O' and row[4] == 'Second')
+        run(cmd + ['--out', str(second), '--options', f'Options.tkcl={selected}'])
+        for folder, suffix in ((first, '002'), (second, '012')):
+            voices = list((folder / 'romfs/Voice/Resource/EUes').rglob('*.bwav'))
+            if len(voices) != 1 or not voices[0].name.endswith(f'_{suffix}_b.bwav'):
+                raise SystemExit(f'Wrong voice selection in {folder}: {voices}')
+        print('Archive defaults and option override OK')
     prepared: dict[str, dict[str, str]] = {}
     for name, path in mods:
         out = work / 'prep' / name
