@@ -11,6 +11,9 @@ itself: the port reads TKMM's archive format, leaves out the Switch-only plugins
 ZGW's code plugin in. The converter in this repo still installs a TKMM export as its own `mods\ZGW` folder, and that
 path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, played).
 
+- **With HDPacks:** keep **Extra texture heap** at **0** on game 1.2.1 or 1.4.3. Use
+  [Texture packs](settings-gallery.md#texture-packs) to import the archive. ZGW and other mods take priority over
+  matching textures. Check the overridden file count after restarting.
 - **Install (archive):** put `ZGW-1.0.8.tkcl` in `mods\` and start the game. The setup merges it (about a minute for
   2.7 GB) and starts the game again; see [mods.md#tkmm-archives-tkcl](mods.md#tkmm-archives-tkcl).
 - **Install (no manual copying):** merge your mods in TKMM as usual, unzip the [converter zip][converter-zip],

@@ -68,7 +68,7 @@ Several of these port changes that moistman7 proposed to the upstream project (p
 
 ## Ray tracing
 
-Version 1.4 fixed missing geometry. Hardware ray tracing remains experimental.
+Version 1.4 fixed missing geometry. Release 1.4.3 marks hardware ray tracing as broken in the Lighting tab.
 [Leave it off for everyday play](README.md#known-limitations).
 
 1. **Check shadow stability.** Retest the [flickering report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37) on the current renderer.
@@ -87,9 +87,11 @@ Version 1.4 fixed missing geometry. Hardware ray tracing remains experimental.
 ## Compatibility requests
 
 The Windows setup supports game updates 1.2.1 and 1.4.3 and accepts untested 1.1.0 dumps.
-[Game 1.5.0](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52) and a packaged
-[Steam Deck or SteamOS build](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/17)
-are open requests without a release date. [Linux build instructions](docs/building.md#linux-in-progress) are available for source builds.
+[Game 1.5.0](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52) is unsupported.
+
+An [experimental Linux AppImage](README.md#linux-experimental) is available. Steam Deck play remains unverified.
+Use Desktop Mode to run setup and report results in [issue #17](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/17).
+[Linux build instructions](docs/building.md#linux-in-progress) are available for source builds.
 
 ## Releases
 
