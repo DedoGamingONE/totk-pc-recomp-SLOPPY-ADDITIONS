@@ -14,6 +14,7 @@
 #include "imgui_internal.h"   // SetKeyOwner, SetFocusID, NavCursorVisible
 
 #include "ui/option_rows.h"
+#include "ui/gfx_costs.h"
 
 extern "C" {
 #include "cfg.h"
@@ -42,13 +43,15 @@ static const char *g_disable_note;
 
 // The description pane: this frame's hovered and selected rows, the page's first row, and the last one shown.
 // ext: a long text shown in place of text (opt_long_desc_next); it outlives the frame, text stays its short form.
-struct Desc { char text[UI_DESC_BYTES]; const char *ext; };
+// cost: one-line GPU cost note from gfx_costs.h for rows on the Graphics tabs, NULL elsewhere.
+struct Desc { char text[UI_DESC_BYTES]; const char *ext; const char *cost; };
 static Desc g_hover, g_focus, g_first, g_shown;
 static const char *g_long_next;   // opt_long_desc_next: the next row's long description
 
 // disabled: the note of a row opt_disable_next greyed out, else NULL.
 static void desc_set(Desc &d, const char *desc, const char *key, const CfgMeta *m, const char *disabled) {
     d.ext = NULL;
+    d.cost = gfx_cost_note(key);
     int n = snprintf(d.text, sizeof d.text, "%s", desc);
     if (n < 0 || n >= (int)sizeof d.text) return;
     if (disabled)
@@ -98,6 +101,7 @@ void opt_begin(const char *id, float scale) {
     g_focus_req = false;
     if (g_take_first) ImGui::NavMoveRequestCancel();   // this frame's move goes to the first row instead
     g_hover.text[0] = g_focus.text[0] = g_first.text[0] = 0;
+    g_hover.cost = g_focus.cost = g_first.cost = NULL;
     ImVec2 avail = ImGui::GetContentRegionAvail();
     avail.x -= g_reserve_right;                        // the menu's tab rail sits on the right edge
     avail.y -= g_bottom;
@@ -192,7 +196,14 @@ void opt_end(void) {
     ImGui::BeginChild("##desc", ImVec2(avail.x - gap, avail.y), ImGuiChildFlags_AlwaysUseWindowPadding, g_sel_open ? 0 : ImGuiWindowFlags_NoNav);
     ImGui::PopStyleVar();
     ImGui::PushTextWrapPos(0);
-    if (g_sel_open) select_draw(); else { ImGui::TextUnformatted(g_shown.ext ? g_shown.ext : g_shown.text); }
+    if (g_sel_open) select_draw();
+    else {
+        if (!g_shown.ext && g_shown.cost) {
+            ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1.0f), "%s", g_shown.cost);
+            ImGui::Dummy(ImVec2(0, 8 * g_scale));
+        }
+        ImGui::TextUnformatted(g_shown.ext ? g_shown.ext : g_shown.text);
+    }
     ImGui::PopTextWrapPos();
     ImGui::EndChild();
     ImGui::PopID();

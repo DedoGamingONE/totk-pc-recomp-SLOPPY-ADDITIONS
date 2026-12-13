@@ -11,6 +11,7 @@ import ctypes
 import json
 import os
 import queue
+import re
 import signal
 import subprocess
 import sys
@@ -46,6 +47,23 @@ GAME_LANGUAGE_FOR_UI = {'ru': 'ru', 'pt-BR': 'pt-BR', 'de': 'de', 'fr': 'fr', 'e
 def load_texts(lang):
     path = TEXT / f'{lang}.json'
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+
+
+def load_gfx_costs(runtime_dir):
+    """Read the single-source GPU cost table from runtime/ui/gfx_costs.h -> {key: note}."""
+    path = Path(runtime_dir) / 'ui' / 'gfx_costs.h'
+    if not path.is_file():
+        return {}
+    src = path.read_text(encoding='utf-8')
+    consts = {
+        m.group(1): m.group(2)
+        for m in re.finditer(r'static const char (kGfxCost[A-Za-z0-9_]+)\[\]\s*=\s*"([^"]*)";', src)
+    }
+    return {
+        m.group(1): consts[m.group(2)]
+        for m in re.finditer(r'\{"([^"]+)",\s*(kGfxCost[A-Za-z0-9_]+)\}', src)
+        if m.group(2) in consts
+    }
 
 
 class Catalog:

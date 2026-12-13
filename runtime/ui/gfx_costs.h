@@ -1,0 +1,257 @@
+// One-line GPU cost and tuning notes for every row on the four Graphics tabs (Screen, Lighting, Anti-aliasing, Color).
+// Single source of truth: runtime/ui/option_rows.cpp shows these under each row's description, installer/gui.py reads
+// the DLSS/FSR lines from this file, tools/menu_map.py renders them into docs/settings-menu/*.md, and
+// tests/settings_doc_check.py checks that every Graphics-tab row is listed once with no duplicate note strings.
+// Measured GPU times come from docs/frame-times.md (RTX 4090 at 3840x2160; 1440p is ~0.44x, 1080p ~0.25x).
+#pragma once
+
+#include <string.h>
+
+// Shared cost notes (one string literal per distinct note so nothing is duplicated).
+static const char kGfxCostAction[] =
+    "GPU cost: none — menu action or status readout only.";
+static const char kGfxCostFullscreen[] =
+    "GPU cost: none (fullscreen avoids desktop compositor overhead) — change to switch between fullscreen and windowed.";
+static const char kGfxCostWindowSize[] =
+    "GPU cost: none by itself (present scale only; Output resolution sets 3D cost) — change to resize the window.";
+static const char kGfxCostPresent[] =
+    "GPU cost: none — VSync prevents tearing; Mailbox lowers latency; Immediate removes sync wait when tearing is OK.";
+static const char kGfxCostGpuIndex[] =
+    "GPU cost: depends on the chosen adapter — change only on multi-GPU systems to force the discrete GPU.";
+static const char kGfxCostPerfOverlay[] =
+    "GPU cost: tiny (<0.1 ms; Pipeline adds GPU timer queries) — enable FPS/Full to check headroom or Pipeline to profile.";
+static const char kGfxCostProfilerView[] =
+    "GPU cost: none — changes how Pipeline overlay rows are grouped while profiling.";
+static const char kGfxCostOutputRes[] =
+    "GPU cost: very high (scales with pixel count; 1440p is 0.44x of 4K, 1080p 0.25x) — lower first when GPU-bound.";
+static const char kGfxCostHudWidth[] =
+    "GPU cost: none — constrains HUD width on ultrawide screens without changing 3D rendering.";
+static const char kGfxCostRenderScale[] =
+    "GPU cost: very high (scales with pixels squared; 83% is 0.69x of 100%) — lower to gain FPS, raise above 100% for SSAA.";
+static const char kGfxCostDynamicRes[] =
+    "GPU cost: saves GPU time when load spikes — keep On for smoother frames on weaker GPUs, Off for locked crispness.";
+static const char kGfxCostUpscaler[] =
+    "GPU cost: tiny (<0.2 ms at 4K) — FSR 1 is sharper than Bilinear when rendering below output resolution.";
+static const char kGfxCostSharpness[] =
+    "GPU cost: free (part of the FSR 1 upscaling pass) — adjust to taste when FSR 1 is active.";
+static const char kGfxCostAspect[] =
+    "GPU cost: none — presentation framing only; keep Fit unless you want the image stretched to fill the window.";
+static const char kGfxCostMovieAspect[] =
+    "GPU cost: none — affects pre-rendered cutscene framing only.";
+static const char kGfxCostAniso[] =
+    "GPU cost: tiny (<0.2 ms even at 16x on modern GPUs) — set 16x on desktop GPUs; lower only on very weak integrated GPUs.";
+static const char kGfxCostGrassRange[] =
+    "GPU cost: moderate to high (CPU+GPU foliage draw grows with distance) — keep 1x on handhelds, raise 1.5x-2x on fast PCs.";
+static const char kGfxCostLodBias[] =
+    "GPU cost: low (slightly more texture bandwidth at negative bias) — use negative values for sharper textures, 0 if shimmering.";
+static const char kGfxCostLodSteady[] =
+    "GPU cost: low (holds higher-detail models slightly longer) — enable to reduce pop-in on mid/high-end GPUs.";
+static const char kGfxCostSceneUpscaler[] =
+    "GPU cost: saves significant GPU time below native (~0.5-1.5 ms overhead) — enable DLSS or FSR 3.1/4 for higher FPS or crisp AA.";
+static const char kGfxCostDlssMode[] =
+    "GPU cost: DLAA adds ~0.8-1.5 ms at native; Quality/Balanced/Performance cut 3D pixels to boost FPS — pick based on GPU headroom.";
+static const char kGfxCostFsrSharpness[] =
+    "GPU cost: free (runs inside the FSR 3.1/4 pass) — raise for a crisper image or lower to reduce ringing.";
+static const char kGfxCostDlssPreset[] =
+    "GPU cost: similar across presets (transformer presets J/K can be slightly heavier) — leave Default unless tuning ghosting/sharpness.";
+static const char kGfxCostDlssCharMask[] =
+    "GPU cost: tiny (<0.1 ms) — raise if Link or NPCs shimmer under DLSS; keep Off if motion looks clean.";
+static const char kGfxCostDlssFixedExposure[] =
+    "GPU cost: none — toggle only if DLSS brightness flickers during dark/bright transitions.";
+static const char kGfxCostDlaaEffectsAfter[] =
+    "GPU cost: none — changes pass ordering; toggle if transparent effects blur or alias under DLSS/DLAA.";
+static const char kGfxCostReflex[] =
+    "GPU cost: near-zero (Boost raises GPU clocks slightly) — use Auto/On to cut input lag when GPU-bound.";
+static const char kGfxCostShadowRes[] =
+    "GPU cost: moderate (higher fixed map sizes cost more shadow fill and VRAM) — 1024-2048 fixes blocky close shadows on mid/high GPUs.";
+static const char kGfxCostShadowScale[] =
+    "GPU cost: moderate to high (2x is 4x shadow pixels, 4x is 16x) — 2x is the sweet spot; avoid 3x-4x on handhelds or 8 GB GPUs.";
+static const char kGfxCostShadowRange[] =
+    "GPU cost: low (same shadow map stretched further, slightly more caster draws) — raise to push cascade seams further out.";
+static const char kGfxCostPcss[] =
+    "GPU cost: moderate (~0.5-1.5 ms at 4K) — adds distance-soft sun shadows; leave 0 on handhelds or if GPU-bound.";
+static const char kGfxCostContactShadows[] =
+    "GPU cost: low to moderate (~0.3-0.8 ms at 4K) — adds fine foot/grass shadows; keep Off on low-power GPUs.";
+static const char kGfxCostGtaoQuality[] =
+    "GPU cost: ~1.0 ms at 4K full-res (RTX 4090) — leave Off on handhelds; Medium/High adds depth in corners and foliage.";
+static const char kGfxCostGtaoParam[] =
+    "GPU cost: none (tunes the active XeGTAO pass) — adjust strength or radius to taste once XeGTAO is enabled.";
+static const char kGfxCostSsrQuality[] =
+    "GPU cost: heavy (~3.7 ms at 4K together with SSGI on RTX 4090) — keep Off on handhelds/mid GPUs; lower first if FPS drops.";
+static const char kGfxCostSsrParam[] =
+    "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
+static const char kGfxCostSsgiQuality[] =
+    "GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom.";
+static const char kGfxCostSsgiParam[] =
+    "GPU cost: none (tunes the active SSGI pass) — adjust bounce intensity once SSGI is enabled.";
+static const char kGfxCostHwrt[] =
+    "GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play.";
+static const char kGfxCostHwrtParam[] =
+    "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
+static const char kGfxCostRtStaticCache[] =
+    "GPU cost: saves CPU/BLAS build cost (uses extra VRAM) — keep On whenever Hardware ray tracing is enabled.";
+static const char kGfxCostCelShading[] =
+    "GPU cost: none — artistic toggle only; turn Off only if you want smooth non-toon shading.";
+static const char kGfxCostAaSummary[] =
+    "GPU cost: summary of measured 4K RTX 4090 AA costs (SMAA <0.6 ms vs MSAA 4x ~8.5 ms) — use this to pick an AA path.";
+static const char kGfxCostFxaa[] =
+    "GPU cost: very low (~0.1-0.2 ms) — turn Off when using DLAA, SMAA or MSAA to avoid extra blur.";
+static const char kGfxCostSmaa[] =
+    "GPU cost: low (<0.6 ms at 4K with color grading and present on RTX 4090) — best lightweight AA when DLAA is off.";
+static const char kGfxCostMsaa[] =
+    "GPU cost: very high (~8.5 ms at 4K 4x on RTX 4090, largest hit in the fork) — prefer DLAA or SMAA unless you have huge headroom.";
+static const char kGfxCostMsaaShading[] =
+    "GPU cost: extreme in Supersample mode (runs fragment shading per sample; 8x SSAA drops 4K RTX 4090 to ~34 fps) — keep Standard.";
+static const char kGfxCostDownscaler[] =
+    "GPU cost: low (~0.2-0.4 ms when supersampling) — active only when Output resolution exceeds window size; Lanczos3 is sharpest.";
+static const char kGfxCostColorPass[] =
+    "GPU cost: very low (<0.6 ms at 4K for the whole color grading + SMAA + present pass on RTX 4090) — adjust freely.";
+static const char kGfxCostColorLut[] =
+    "GPU cost: tiny (one 3D texture lookup in the existing color pass) — Tetrahedral is slightly smoother than Trilinear at near-zero cost.";
+static const char kGfxCostColorClarity[] =
+    "GPU cost: low (~0.2-0.4 ms when above 0%; larger radius samples more pixels) — leave 0% on weak GPUs if you want max FPS.";
+static const char kGfxCostColorOutput[] =
+    "GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding.";
+static const char kGfxCostHdr[] =
+    "GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen.";
+
+typedef struct {
+    const char *key;
+    const char *note;
+} GfxCostEntry;
+
+static const GfxCostEntry kGfxCosts[] = {
+    // Screen tab
+    {"TOTK_FULLSCREEN", kGfxCostFullscreen},
+    {"TOTK_WINDOW_SIZE", kGfxCostWindowSize},
+    {"##window_size_typed", kGfxCostWindowSize},
+    {"TOTK_VK_PRESENT", kGfxCostPresent},
+    {"TOTK_GPU_INDEX", kGfxCostGpuIndex},
+    {"TOTK_PERF_OVERLAY", kGfxCostPerfOverlay},
+    {"TOTK_PROFILER_VIEW", kGfxCostProfilerView},
+    {"##prof_pin", kGfxCostAction},
+    {"##prof_csv", kGfxCostAction},
+    {"TOTK_OUTPUT_RES", kGfxCostOutputRes},
+    {"##output_res_typed", kGfxCostOutputRes},
+    {"##shape_prepare", kGfxCostAction},
+    {"TOTK_HUD_WIDTH", kGfxCostHudWidth},
+    {"TOTK_RENDER_SCALE", kGfxCostRenderScale},
+    {"##render_scale_exact", kGfxCostRenderScale},
+    {"TOTK_DYNAMIC_RES", kGfxCostDynamicRes},
+    {"TOTK_UPSCALER", kGfxCostUpscaler},
+    {"TOTK_SHARPNESS", kGfxCostSharpness},
+    {"TOTK_ASPECT", kGfxCostAspect},
+    {"TOTK_MOVIE_ASPECT", kGfxCostMovieAspect},
+    {"TOTK_ANISO", kGfxCostAniso},
+    {"TOTK_GRASS_RANGE", kGfxCostGrassRange},
+    {"TOTK_LOD_BIAS", kGfxCostLodBias},
+    {"TOTK_LOD_STEADY", kGfxCostLodSteady},
+    {"TOTK_SCENE_UPSCALER", kGfxCostSceneUpscaler},
+    {"TOTK_DLSS", kGfxCostDlssMode},
+    {"TOTK_FSR_SHARPNESS", kGfxCostFsrSharpness},
+    {"TOTK_DLSS_PRESET", kGfxCostDlssPreset},
+    {"TOTK_DLSS_CHAR_MASK", kGfxCostDlssCharMask},
+    {"TOTK_DLSS_FIXED_EXPOSURE", kGfxCostDlssFixedExposure},
+    {"TOTK_DLAA_EFFECTS_AFTER", kGfxCostDlaaEffectsAfter},
+    {"TOTK_REFLEX", kGfxCostReflex},
+    {"##go_color", kGfxCostAction},
+
+    // Lighting tab
+    {"TOTK_SHADOW_RES", kGfxCostShadowRes},
+    {"TOTK_SHADOW_SCALE", kGfxCostShadowScale},
+    {"TOTK_SHADOW_RANGE", kGfxCostShadowRange},
+    {"TOTK_PCSS", kGfxCostPcss},
+    {"TOTK_CONTACT_SHADOWS", kGfxCostContactShadows},
+    {"TOTK_GTAO_QUALITY", kGfxCostGtaoQuality},
+    {"TOTK_GTAO_STRENGTH", kGfxCostGtaoParam},
+    {"TOTK_GTAO_RADIUS", kGfxCostGtaoParam},
+    {"TOTK_SSR_QUALITY", kGfxCostSsrQuality},
+    {"TOTK_SSR_STRENGTH", kGfxCostSsrParam},
+    {"TOTK_SSGI_QUALITY", kGfxCostSsgiQuality},
+    {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
+    {"TOTK_HWRT", kGfxCostHwrt},
+    {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
+    {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},
+    {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
+    {"TOTK_CEL_SHADING", kGfxCostCelShading},
+
+    // Anti-aliasing tab
+    {"##aa_cost", kGfxCostAaSummary},
+    {"TOTK_FXAA", kGfxCostFxaa},
+    {"TOTK_SMAA", kGfxCostSmaa},
+    {"TOTK_MSAA", kGfxCostMsaa},
+    {"TOTK_MSAA_SHADING", kGfxCostMsaaShading},
+    {"TOTK_DOWNSCALER", kGfxCostDownscaler},
+
+    // Color tab
+    {"##cg_st_grade", kGfxCostAction},
+    {"##cg_st_out", kGfxCostAction},
+    {"TOTK_COLOR_BYPASS", kGfxCostColorPass},
+    {"##go_color_bypass_key", kGfxCostAction},
+    {"##cg_reset", kGfxCostAction},
+    {"TOTK_COLOR_PRESET", kGfxCostColorPass},
+    {"##cg_user_preset", kGfxCostAction},
+    {"##cg_save_preset", kGfxCostAction},
+    {"##cg_copy_hdr", kGfxCostAction},
+    {"TOTK_COLOR_CURVE", kGfxCostColorPass},
+    {"TOTK_COLOR_GAME_GRADE", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_EXPOSURE", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_SCENE_TEMP", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_SCENE_TINT", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_EXPOSURE", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_TEMP", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_TINT", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_BLACK", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_WHITE", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_CONTRAST", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_PIVOT", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_SHADOWS", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_HIGHLIGHTS", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_SCURVE", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_GAMMA", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_BRIGHTNESS", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_CONTRAST", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_PIVOT", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_GAMMA", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_SATURATION", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_VIBRANCE", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_CHROMA", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_HUE", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_TEMP", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_TINT", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_GAIN_R", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_GAIN_G", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_GAIN_B", kGfxCostColorPass},
+    {"TOTK_COLOR_SDR_MONO", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_SATURATION", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_VIBRANCE", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_CHROMA", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_HUE", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_GAIN_R", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_GAIN_G", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_GAIN_B", kGfxCostColorPass},
+    {"TOTK_COLOR_HDR_MONO", kGfxCostColorPass},
+    {"TOTK_COLOR_LUT", kGfxCostColorLut},
+    {"TOTK_COLOR_LUT_STRENGTH", kGfxCostColorLut},
+    {"TOTK_COLOR_LUT_INTERP", kGfxCostColorLut},
+    {"##cg_lut_info", kGfxCostAction},
+    {"##cg_lut_reload", kGfxCostAction},
+    {"TOTK_COLOR_CLARITY", kGfxCostColorClarity},
+    {"TOTK_COLOR_CLARITY_RADIUS", kGfxCostColorClarity},
+    {"TOTK_COLOR_CLARITY_THRESH", kGfxCostColorClarity},
+    {"TOTK_COLOR_OUTPUT_DEPTH", kGfxCostColorOutput},
+    {"TOTK_COLOR_DITHER", kGfxCostColorOutput},
+    {"TOTK_HDR", kGfxCostHdr},
+    {"TOTK_HDR_PEAK_NITS", kGfxCostHdr},
+    {"TOTK_HDR_GAME_NITS", kGfxCostHdr},
+    {"TOTK_HDR_UI_NITS", kGfxCostHdr},
+    {"TOTK_HDR_HUE", kGfxCostHdr},
+};
+
+static inline const char *gfx_cost_note(const char *key) {
+    if (!key || !*key) return NULL;
+    for (size_t i = 0; i < sizeof kGfxCosts / sizeof kGfxCosts[0]; i++) {
+        if (!strcmp(kGfxCosts[i].key, key)) return kGfxCosts[i].note;
+    }
+    return NULL;
+}
