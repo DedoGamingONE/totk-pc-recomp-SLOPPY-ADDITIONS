@@ -33,6 +33,7 @@ static int g_font_bad;
 #pragma clang diagnostic pop
 #include "ui/amiibo_page.h"
 #include "ui/binds_page.h"
+#include "ui/menu_bg.h"
 #include "ui/option_rows.h"
 
 extern "C" {
@@ -267,6 +268,7 @@ static void make_context(void) {
 
 static void vk_down(void) {
     if (!g_vk_ok) return;
+    menu_bg_release();   // its descriptor set comes from the back end's pool
     ImGui_ImplVulkan_Shutdown();
     g_vk_ok = 0;
     g_font_scale = 0;
@@ -1588,6 +1590,27 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_PRESENCE);
     opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
 
+    // A picture of the player's own behind the menu (ui/menu_bg.cpp). The folder is read when the tab first shows and
+    // on Reload list, not every frame.
+    opt_group(UI_MENU_GRP_MENU_BG);
+    {
+        static char files[MENU_BG_MAX_FILES][128];
+        static int count = -1;
+        if (count < 0) count = menu_bg_list(files, MENU_BG_MAX_FILES);
+        const char *vals[MENU_BG_MAX_FILES + 1], *names[MENU_BG_MAX_FILES + 1];
+        vals[0] = "off", names[0] = menu_text(UI_MENU_MENU_BG_OFF);
+        for (int i = 0; i < count; i++) vals[i + 1] = names[i + 1] = files[i];
+        const char *err = menu_bg_error();
+        opt_choice_list("TOTK_MENU_BG", UI_MENU_MENU_BG, vals, names, count + 1, UI_MENU_MENU_BG_DESC, -1,
+                        *err ? err : count ? nullptr : menu_text(UI_MENU_MENU_BG_EMPTY));
+        static const UiTextId fits[] = {UI_MENU_MENU_BG_COVER, UI_MENU_MENU_BG_CONTAIN, UI_MENU_MENU_BG_STRETCH};
+        opt_choice("TOTK_MENU_BG_FIT", UI_MENU_MENU_BG_FIT, fits, 3, UI_MENU_MENU_BG_FIT_DESC);
+        opt_slider("TOTK_MENU_BG_DIM", UI_MENU_MENU_BG_DIM, 0, 90, UI_MENU_MENU_BG_DIM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_MENU_BG_BLUR", UI_MENU_MENU_BG_BLUR, 0, 40, UI_MENU_MENU_BG_BLUR_DESC, 2, "%.0f px");
+        if (opt_button("##menu_bg_reload", UI_MENU_MENU_BG_RELOAD, UI_MENU_MENU_BG_RELOAD_DESC))
+            count = menu_bg_list(files, MENU_BG_MAX_FILES);
+    }
+
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
     else if (!update_supported()) opt_disable_next(UI_MENU_UPDATE_NO_KIT);
@@ -2616,7 +2639,9 @@ static void tab_texpacks(float scale) {
 // ---- the window: title, tabs (L / R or Q / E switch), the page, and the bottom row with "Continue", "Restart now"
 // and "Quit game". B on the gamepad and Esc close it.
 static void layout_menu(uint32_t w, uint32_t h, float scale) {
-    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 120));
+    // the game behind the menu, darkened; a background picture brings its own darkening (menu_bg_dim) instead
+    if (!menu_bg_shown())
+        ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 120));
     float ww = fminf(w * 0.88f, 1400 * scale), wh = fminf(h * 0.86f, 820 * scale);
     ImGui::SetNextWindowPos(ImVec2(w * 0.5f, h * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
@@ -3654,6 +3679,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
     int folders_wait = open ? folders_tick(false) : 0;   // before the rows, whose notes it sets
+    if (open) menu_bg_frame(t);   // the background draw list: under every window
     if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
     toast_draw(t, scale);

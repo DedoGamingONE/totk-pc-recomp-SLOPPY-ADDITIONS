@@ -53,6 +53,9 @@ The latest setup includes the features below. Each dated entry records what chan
   with the mod's name, instead of an "on" that does nothing (#53).
 - **Hardware ray tracing is marked broken** in the Lighting tab. Its shadows flicker all the time, so leave it off
   until it is fixed (#37).
+- **Menu background:** put a PNG, JPG, BMP or TGA picture in the `backgrounds` folder next to `totk.exe` and pick it
+  on the General tab of the settings menu. It fills the screen behind the menu while the menu is open; Fit (cover,
+  contain, stretch), Darken and Blur set how it looks. A request from the community Discord.
 
 ## 1.4.2 — 2026-12-12
 
