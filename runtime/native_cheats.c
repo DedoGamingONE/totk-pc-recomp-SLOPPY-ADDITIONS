@@ -56,6 +56,27 @@ static NativeCheat g_cheats[] = {
     {"stealth", "TOTK_CHEAT_STEALTH", "native_stealth", "main+0x695E28 and 0x699360",
      "main+0x4C4D14 and 0x4CB9BC", "stealth mode"},
     {"unlimited amiibo", "TOTK_CHEAT_AMIIBO", "native_amiibo", "main+0x194C8EC", "main+0x1F87E4C", "inf. amiibo usage"},
+    {"infinite horse stamina", "TOTK_CHEAT_HORSE_STAMINA", "native_horse_stamina", "main+0x1CADA90", "main+0x233765C", "inf. horse stamina"},
+    {"comfortable temperature", "TOTK_CHEAT_TEMPERATURE", "native_temperature", "main+0xB7D13C and 0xB7D208", NULL, "perfect goldilocks thermometer*"},
+    {"ignore gloom", "TOTK_CHEAT_GLOOM", "native_gloom", "main+0x64C7A8 and 0x64C92C", NULL, "ignore gloom effects"},
+    {"instant sage skills", "TOTK_CHEAT_SAGE_CD", "native_sage_cd", "main+0xBAA738 and 0xDAB18C", NULL, "instant companion skills*"},
+    {"faster weapon charge", "TOTK_CHEAT_WEAPON_CHARGE", "native_weapon_charge", "main+0x15D7A0C", "main+0x1B7A48C", "faster weapon charge"},
+    {"faster bow charge", "TOTK_CHEAT_BOW_CHARGE", "native_bow_charge", "main+0x1D2F89C", NULL, "faster bow charge"},
+    {"quickfire bow", "TOTK_CHEAT_QUICKFIRE", "native_quickfire", "main+0x1D2FE5C", NULL, "quickfire bow"},
+    {"Master Sword beam upgrade", "TOTK_CHEAT_SWORD_BEAM", "native_sword_beam", "main+0x1E36238", NULL, "master sword beam upgrade"},
+    {"no climbing slip", "TOTK_CHEAT_NO_SLIP", "native_no_slip", "main+0x1D57248", NULL, "spider-man mode*"},
+    {"climbing speed 2x", "TOTK_CHEAT_CLIMB_SPEED", "native_climb_speed", "main+0x65B1C8", NULL, "climbing speed*"},
+    {"swimming speed 3x", "TOTK_CHEAT_SWIM_SPEED", "native_swim_speed", "main+0x65B1E8 and 0x171E90C", NULL, "swimming speed*"},
+    {"dive boost", "TOTK_CHEAT_DIVE_BOOST", "native_dive_boost", "main+0x1D64AA8", NULL, "dive boost"},
+    {"jump higher", "TOTK_CHEAT_JUMP_HIGHER", "native_jump_higher", "main+0x107EA8C", NULL, "jump higher"},
+    {"always run", "TOTK_CHEAT_ALWAYS_RUN", "native_always_run", "main+0x1D6AEF0", NULL, "default movement is running"},
+    {"infinite Zonai duration", "TOTK_CHEAT_ZONAI_DURATION", "native_zonai_duration", "main+0x118E5CC", NULL, "inf. zonai device duration*"},
+    {"infinite food buff timer", "TOTK_CHEAT_BUFF_TIMER", "native_buff_timer", "main+0x9E3B7C", NULL, "inf. food buff timer"},
+    {"free upgrades", "TOTK_CHEAT_FREE_UPGRADES", "native_free_upgrades", "7 sites in main", NULL, "ignore material requirements for upgrades*"},
+    {"show all shrines and caves", "TOTK_CHEAT_SHOW_SHRINES", "native_show_shrines", "main+0xEC206C and 0xD23F60", NULL, "show all shrine and cave locations"},
+    {"show all Korok seeds", "TOTK_CHEAT_SHOW_KOROKS", "native_show_koroks", "main+0xD25670", NULL, "show all korok seed locations*"},
+    {"no Zonai spawn limit", "TOTK_CHEAT_ZONAI_LIMIT", "native_zonai_limit", "main+0xC6A3CC", NULL, "remove 21 zonai device spawn limit"},
+    {"instant Blood Moon", "TOTK_CHEAT_BLOOD_MOON", "native_blood_moon", "main+0x280A5D8", NULL, "instant bloodmoon"},
 };
 enum { NCHEATS = (int)(sizeof g_cheats / sizeof *g_cheats) };
 static unsigned seen;   // cfg_version of the last frame this table was read
@@ -80,6 +101,12 @@ static const char *const g_pickup_sets[] = {NULL, "native_pickup_2", "native_pic
 static const char *const g_amiibo_drop_values[] = {"0", "1", "2"};
 static const char *const g_amiibo_drop_names[] = {"Normal", "Guaranteed", "Fabrics only"};
 static const char *const g_amiibo_drop_sets[] = {NULL, "native_amiibo_rare_1", "native_amiibo_rare_2"};
+static const char *const g_attack_values[] = {"0", "1.5", "2"};
+static const char *const g_attack_names[] = {"Off", "1.5x", "2x"};
+static const char *const g_attack_sets[] = {NULL, "native_attack_speed_1_5", "native_attack_speed_2"};
+static const char *const g_day_values[] = {"0", "2", "3", "4"};
+static const char *const g_day_names[] = {"Normal", "2x", "3x", "4x"};
+static const char *const g_day_sets[] = {NULL, "native_day_length_2", "native_day_length_3", "native_day_length_4"};
 
 typedef struct {
     const char *name;        // the effect as the log names it
@@ -108,6 +135,10 @@ static NativeCheatChoice g_choices[] = {
     {.name = "amiibo rare drops", .key = "TOTK_CHEAT_AMIIBO_DROPS", .values = g_amiibo_drop_values,
      .names = g_amiibo_drop_names, .sets = g_amiibo_drop_sets, .n = 3,
      .where = "main+0x194DA64, 0x194E17C and 0x1950B60", .where143 = "main+0x1F88F14, 0x1F898B4 and 0x1F8B954"},
+    {"attack speed", "TOTK_CHEAT_ATTACK_SPEED", g_attack_values, g_attack_names, g_attack_sets, 3,
+     "main+0x62E868", "attack speed*", .where143 = "main+0x41CA28"},
+    {"day length", "TOTK_CHEAT_DAY_LENGTH", g_day_values, g_day_names, g_day_sets, 4,
+     "main+0xB3920C", "*longer days", .where143 = "main+0x68C15C"},
 };
 enum { NCHOICES = (int)(sizeof g_choices / sizeof *g_choices) };
 
@@ -166,6 +197,10 @@ static void cheat_core(const char *name, char *out, size_t cap) {
 static int name_matches(const char *core, const char *want) {
     if (!want) return 0;
     size_t n = strlen(want);
+    if (n && want[0] == '*') {
+        size_t c = strlen(core);
+        return c >= n - 1 && strcmp(core + c - (n - 1), want + 1) == 0;
+    }
     if (n && want[n - 1] == '*') return strncmp(core, want, n - 1) == 0;
     return strcmp(core, want) == 0;
 }

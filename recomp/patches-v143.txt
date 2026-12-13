@@ -1474,3 +1474,19 @@ site native_pickup_8 main 209e6fc 52800021 52800101   # -> 8
 set durability_numbers TOTK_DURABILITY_NUMBERS 0
 site durability_numbers main 2829f4 b9400901 94e1754f   # ldr w1, [x8, #8] -> bl page+0xf30
 site durability_numbers main 282e58 b9400901 94e17432   # the same -> bl page+0xf20
+
+# ---- Native cheats, third tranche (1.4.3 verified sites matched against 1.4.3 main 277178B7DBA1B6D4).
+set native_horse_stamina TOTK_CHEAT_HORSE_STAMINA 0
+site native_horse_stamina main 233765c 71000508 d503201f   # subs w8, w8, #1 -> nop: horse spurs never deplete
+set native_weapon_charge TOTK_CHEAT_WEAPON_CHARGE 0
+site native_weapon_charge main 1b7a48c 1e201c20 1e211000   # weapon charge step -> 3.0
+set native_attack_speed_1_5 TOTK_CHEAT_ATTACK_SPEED_1_5 0
+site native_attack_speed_1_5 main 41ca28 1e210800 1e2f1000 # attack time step -> 1.5
+set native_attack_speed_2 TOTK_CHEAT_ATTACK_SPEED_2 0
+site native_attack_speed_2 main 41ca28 1e210800 1e201000   # -> 2.0
+set native_day_length_2 TOTK_CHEAT_DAY_LENGTH_2 0
+site native_day_length_2 main 68c15c bd403e69 1e2e1009     # clock scale -> 1.0 (2x longer days)
+set native_day_length_3 TOTK_CHEAT_DAY_LENGTH_3 0
+site native_day_length_3 main 68c15c bd403e69 1e2c1009     # clock scale -> 0.5 (3x longer days)
+set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
+site native_day_length_4 main 68c15c bd403e69 1e2a1009     # clock scale -> 0.25 (4x longer days)
