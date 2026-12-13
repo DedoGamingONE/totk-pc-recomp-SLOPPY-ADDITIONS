@@ -1252,6 +1252,7 @@ int input_pad_stick_percent(double pct[2]) {
 static uint64_t g_buttons_last;   // the merged buttons of the last poll (input_buttons_last)
 
 static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
+    int keyboard_items = 0;
     uint64_t b = 0;
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
     int color_bypass = 0;
@@ -1329,7 +1330,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The HUD toggle key reaches no binding while it is set; checked with the gamepad combo below
             int hud_key = hud_toggle_key();
             if (hud_key != KEY_NONE) { hud_key_down = down[hud_key]; down[hud_key] = 0; }
-            if (cap && !g_menu && !g_block) gameplay_tweaks_prepare_keys(down, b);
+            // With the camera and wheel controls off, A/D item selection still works without grabbing the mouse.
+            keyboard_items = !cap && !g_menu && !g_block && mouse_sens_get() == 0 && !gameplay_tweaks_capture_needed();
+            if (keyboard_items || (cap && !g_menu && !g_block)) gameplay_tweaks_prepare_keys(down, b);
             else gameplay_tweaks_reset();
             b |= input_map_buttons(down);
             int32_t k[2];
@@ -1383,7 +1386,8 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     script_apply(&script_seen, sl, sr);
     b |= script_seen;
     wheel_route(&b, sl, sr);
-    gameplay_tweaks_apply(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), input_gameplay_active(), &b, &sl[0], &sl[1], &sr[0], &sr[1]);
+    gameplay_tweaks_apply(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), keyboard_items || input_gameplay_active(),
+                          &b, &sl[0], &sl[1], &sr[0], &sr[1]);
     rec_apply(b, sl, sr);
     // Track L3+R3 before the menu clears the buttons. A hold through menu close is not a new press.
     static int overlay_held;
