@@ -38,6 +38,7 @@ static int g_font_bad;
 
 extern "C" {
 #include "amiibo.h"
+#include "bench.h"
 #include "cheats.h"
 #include "update.h"
 #include "cfg.h"
@@ -1023,6 +1024,19 @@ static void tab_screen(float scale) {
         if (opt_text_row("##prof_csv", menu_text(UI_MENU_PROF_EXPORT), menu_text(UI_MENU_PROF_EXPORT_NOW), "Alt+F10",
                          menu_text(UI_MENU_PROF_EXPORT_DESC), false) == 2) {
             menu_prof_export_csv();
+        }
+    }
+    {
+        char bval[48];
+        if (bench_is_active()) {
+            snprintf(bval, sizeof bval, "%s (%.0f/%.0f s)", menu_text(UI_MENU_BENCH_STOP),
+                     bench_elapsed_s(), bench_target_s());
+        } else {
+            snprintf(bval, sizeof bval, "%s", menu_text(UI_MENU_BENCH_START));
+        }
+        if (opt_text_row("##bench_run", menu_text(UI_MENU_BENCH_RUN), bval, "Ctrl+F11",
+                         menu_text(UI_MENU_BENCH_RUN_DESC), false) == 2) {
+            menu_bench_toggle();
         }
     }
     opt_group(UI_MENU_GRAPHICS);
@@ -2893,6 +2907,10 @@ extern "C" void menu_prof_export_csv(void) {
     char path[256];
     if (vk_prof_export_csv(path, sizeof path)) menu_toast(UI_PROF_TOAST_EXPORTED, 2800);
     else menu_toast(UI_PROF_TOAST_EXPORT_FAIL, 2800);
+}
+
+extern "C" void menu_bench_toggle(void) {
+    bench_toggle();
 }
 
 // The device the game renders on, for perfmon's GPU counters (by LUID), NVML (by name) and ADL (by PCI bus, else

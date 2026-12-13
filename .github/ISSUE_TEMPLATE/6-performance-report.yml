@@ -1,0 +1,38 @@
+name: Performance report (community benchmark)
+description: Share a 60-second Lookout Landing benchmark run for the README Community performance table.
+labels: [benchmark]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share your 60-second benchmark from **Lookout Landing** so players on similar PCs and handhelds know what to expect.
+
+        **How to record:**
+        1. Fast-travel to **Lookout Landing** and stand on the central stone plaza facing **north toward Hyrule Castle** (skyview tower behind you, main gate ahead).
+        2. Wait 30 seconds after loading so shaders finish warming up.
+        3. Press **Ctrl+F11** (or **F1 → Screen → Community benchmark**) and stay still for **60 seconds**.
+        4. Open `totk-bench-<date>.txt` beside `totk.exe`, check it contains no private info (it excludes usernames, paths and hardware serials), and paste it below or drag the file in.
+
+        Nothing is submitted automatically. Reviewed reports are added to the README table with `tools/bench_table.py`.
+  - type: dropdown
+    id: scene
+    attributes:
+      label: Benchmark location
+      options:
+        - Lookout Landing (standard 60 s standing spot)
+        - Other scene (nonstandard)
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Benchmark report (totk-bench-*.txt)
+      description: Paste the contents of totk-bench-<date>.txt or drag the file into this box.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: notes
+    attributes:
+      label: Notes (optional)
+      description: Power profile (e.g. Steam Deck 15 W, laptop on mains), notable graphics toggles (XeGTAO, SSR, SSGI, MSAA), or mods.

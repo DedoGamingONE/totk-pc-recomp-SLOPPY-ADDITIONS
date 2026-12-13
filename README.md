@@ -428,6 +428,19 @@ figure, 1080p 0.25×). How the numbers were measured and how to replace them wit
 
 </details>
 
+### Community performance
+
+Share a 60-second run from **Lookout Landing** so players on similar GPUs and handhelds can see real measured frame rates:
+
+1. Fast-travel to **Lookout Landing** and stand on the central stone plaza facing **north toward Hyrule Castle** (Skyview Tower behind you, main gate ahead).
+2. Wait **30 seconds** after loading so shaders finish warming up.
+3. Press **Ctrl+F11** (or **F1 → Screen → Community benchmark**) and stay still for **60 seconds**.
+4. Open `totk-bench-<date>.txt` beside `totk.exe` (excludes usernames, paths and hardware serials) and paste or attach it in a **[Performance report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=6-performance-report.yml)** issue.
+
+<!-- BENCH_TABLE_START -->
+_No reviewed community benchmark runs published yet. Record a 60-second run at Lookout Landing with **Ctrl+F11** (or **F1 → Screen → Community benchmark**) and submit it via the **Performance report** issue form._
+<!-- BENCH_TABLE_END -->
+
 ## Known limitations
 
 - **Hardware ray tracing** can produce unstable shadows and light leaks. Leave it off. [Roadmap](ROADMAP.md#ray-tracing)

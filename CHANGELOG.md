@@ -54,6 +54,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Community performance reports:** press **Ctrl+F11** (or **F1 → Screen → Community benchmark**) to record a
+  60-second run with game vs generated frames, 1%/0.1% lows, spike count (≥ 50 ms), shader warm-up detection and peak
+  VRAM into a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`. Plain **F11** fullscreen now ignores modifier
+  chords on Windows and Linux. Added the **Performance report** GitHub issue form, `tools/bench_table.py` and the
+  Lookout Landing guide in `README.md`.
 - **Coordinates feed stutter fix (#76):** `live-position.json` is now written on a dedicated background thread without
   synchronous `FlushFileBuffers` / `MOVEFILE_WRITE_THROUGH` flushes on the present thread, and skips redundant writes
   while Link is standing still (keeping a 2-second heartbeat).

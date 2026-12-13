@@ -131,6 +131,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_PROFILER_VIEW", kGfxCostProfilerView},
     {"##prof_pin", kGfxCostAction},
     {"##prof_csv", kGfxCostAction},
+    {"##bench_run", kGfxCostAction},
     {"##device_preset", kGfxCostAction},
     {"TOTK_OUTPUT_RES", kGfxCostOutputRes},
     {"##output_res_typed", kGfxCostOutputRes},

@@ -237,6 +237,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_PROF_TOAST_CLEARED] = "Profiler baseline cleared",
     [UI_PROF_TOAST_EXPORTED] = "Pipeline CSV exported to logs/",
     [UI_PROF_TOAST_EXPORT_FAIL] = "Pipeline CSV export failed (enable Pipeline overlay first)",
+    [UI_MENU_BENCH_RUN] = "Community benchmark",
+    [UI_MENU_BENCH_RUN_DESC] = "Records 60 seconds of frame times, 1%/0.1% lows, spikes and peak VRAM and writes "
+                               "totk-bench-<date>.txt beside totk.exe (Ctrl+F11). Excludes usernames and paths.",
+    [UI_MENU_BENCH_START] = "Run 60 s",
+    [UI_MENU_BENCH_STOP] = "Cancel",
+    [UI_BENCH_TOAST_START] = "Benchmark started (60 s) — stay still at Lookout Landing",
+    [UI_BENCH_TOAST_DONE] = "Benchmark saved: totk-bench-*.txt beside totk.exe",
+    [UI_BENCH_TOAST_DONE_WARMUP] = "Benchmark saved (shader warm-up detected — re-run after warm-up)",
+    [UI_BENCH_TOAST_CANCELLED] = "Benchmark cancelled",
+    [UI_BENCH_TOAST_FAIL] = "Benchmark save failed — check folder permissions and totk.log",
     // printf format of the overlay line in FPS mode: the frame rate
     [UI_PERF_LINE_FPS] = "%.0f fps",
     [UI_PERF_LINE_FPS_GEN] = "%.0f fps drawn, %.0f shown",
