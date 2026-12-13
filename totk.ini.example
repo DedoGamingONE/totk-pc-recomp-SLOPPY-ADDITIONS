@@ -900,6 +900,12 @@
 # Folder with the Switch shared fonts (BFTTF files, tools/extract_fonts.py output), for Chinese and Korean text.
 # Default: shared-fonts next to totk.exe. TOTK_SHARED_FONTS overrides it.
 # shared_fonts =
+# Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). Legacy timestamp folders count
+# toward this limit; boot, manual and pre-* snapshots are never pruned by it. Live.
+# save_backups = 3
+# Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). Taken on
+# startup before mounting the save and skipped when the save content matches the newest snapshot. Live.
+# save_boot_backups = 10
 
 # Gameplay Tweaks: independent live switches.
 [gameplay tweaks]

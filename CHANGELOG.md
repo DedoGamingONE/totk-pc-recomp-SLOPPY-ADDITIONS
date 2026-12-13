@@ -48,6 +48,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Save backup store:** automatic commit and startup boot snapshots live in `<profile>/save-backup/<UTC>-<reason>/`,
+  each published atomically with a `manifest.json` (reason, timestamp, user, game version, SHA-256 content hash, file
+  count and size). Boot snapshots skip unchanged saves across all snapshot categories; *Save commit backups* (default
+  3) and *Save boot snapshots* (default 10, 0 off) are configurable separately on the General tab without touching
+  manual or safety copies.
 - **Function names in crash reports:** each build writes a compact `totk.sym` map of host functions next to `totk.exe`
   (or `totk` on Linux), verified against the running executable. Crash reports name the host function at the fault and
   in each host stack frame, while lifted game code continues to report `main+0x…` (and module offsets on host frames
