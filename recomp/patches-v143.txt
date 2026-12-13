@@ -1490,3 +1490,11 @@ set native_day_length_3 TOTK_CHEAT_DAY_LENGTH_3 0
 site native_day_length_3 main 68c15c bd403e69 1e2c1009     # clock scale -> 0.5 (3x longer days)
 set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
 site native_day_length_4 main 68c15c bd403e69 1e2a1009     # clock scale -> 0.25 (4x longer days)
+
+# Ultrahand's five part gates, as in patches-v121.txt. The 1.4.3 attach gate reads w8.
+set ultrahand TOTK_ULTRAHAND_PARTS 1
+site ultrahand main 1915d90 51005515 51020115
+site ultrahand main 1915668 7100591f 7102051f
+site ultrahand main 272584 7100591f 7102051f
+site ultrahand main 1c09fbc 7100591f 7102051f
+site ultrahand main 1d6712c 7100591f 7102051f

@@ -1536,6 +1536,8 @@ static void overlay_init(void) {
     slink_overlay();
     elink_overlay();
     dialogue_hint_overlay();
+    static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
+    packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
     for (size_t k = 1; k < noverlay; k++)   // overlay_contest left one per file; the generated ones replace in place

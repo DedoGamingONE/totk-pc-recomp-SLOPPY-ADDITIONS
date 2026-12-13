@@ -62,14 +62,16 @@ static uint64_t rd64(const Buf *b, uint64_t at) { uint64_t v; memcpy(&v, b->d + 
 static uint64_t align8(uint64_t x) { return (x + 7) & ~7ull; }
 
 // Standard CRC-32 (the table's user names are hashed with it).
-static uint32_t crc32_str(const char *s) {
+static uint32_t crc32_bytes(const uint8_t *s, size_t n) {
     uint32_t c = 0xFFFFFFFFu;
-    for (; *s; s++) {
+    for (; n; n--, s++) {
         c ^= (uint8_t)*s;
         for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1));
     }
     return ~c;
 }
+
+static uint32_t crc32_str(const char *s) { return crc32_bytes((const uint8_t *)s, strlen(s)); }
 
 // A string of the name table, or NULL when it runs off the end.
 static const char *name_at(const Buf *b, uint64_t names, uint64_t pos) {
@@ -374,9 +376,9 @@ static const char *const setting[SOUND_MUTE_COUNT] = {
     [SOUND_MUTE_DIALOGUE] = "TOTK_MUTE_DIALOGUE_CUE",
 };
 
-// Unpacks the game's table in[0..n) with the zs.zsdic dictionary of Pack/ZsDic.pack.zs, runs patch on it and packs it
+// Unpacks the served file in[0..n) with the named dictionary of Pack/ZsDic.pack.zs, runs patch on it and packs it
 // again with the same dictionary into *out (malloc'd). 1 when *out holds it; `what` names the change in the log.
-static int repack(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+static int repack(const char *dict, const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
                   size_t *out_n, int (*patch)(uint8_t *raw, size_t size, void *ctx), void *ctx) {
     int ok = 0;
     uint8_t *dics = NULL, *raw = NULL;
@@ -388,8 +390,8 @@ static int repack(const char *what, const void *in, size_t n, const void *zsdic,
     size_t dic_at, dic_n;
     if (dn == ZSTD_CONTENTSIZE_UNKNOWN || dn == ZSTD_CONTENTSIZE_ERROR || dn > MAX_RAW || !(dics = malloc((size_t)dn)) ||
         ZSTD_decompress(dics, (size_t)dn, zsdic, zsdic_n) != dn ||
-        !sarc_member(dics, (size_t)dn, "zs.zsdic", &dic_at, &dic_n)) {
-        rt_log("%s: no zs.zsdic in Pack/ZsDic.pack.zs; the game's table stays", what);
+        !sarc_member(dics, (size_t)dn, dict, &dic_at, &dic_n)) {
+        rt_log("%s: no %s in Pack/ZsDic.pack.zs", what, dict);
         goto done;
     }
     unsigned long long rn = ZSTD_getFrameContentSize(in, n);
@@ -397,7 +399,7 @@ static int repack(const char *what, const void *in, size_t n, const void *zsdic,
     dd = ZSTD_createDDict(dics + dic_at, dic_n);
     if (!dd || id != ZSTD_getDictID_fromDDict(dd) || rn == ZSTD_CONTENTSIZE_UNKNOWN ||
         rn == ZSTD_CONTENTSIZE_ERROR || rn > MAX_RAW || !(raw = malloc((size_t)rn))) {
-        rt_log("%s: the link table is not a zs.zsdic frame with a size; the game's table stays", what);
+        rt_log("%s: expected a %s frame with a size", what, dict);
         goto done;
     }
     ZSTD_DCtx *dctx = ZSTD_createDCtx();
@@ -449,7 +451,30 @@ int sound_mutes_build(const void *in, size_t n, const void *zsdic, size_t zsdic_
     for (int i = 0; i < SOUND_MUTE_COUNT; i++) any |= m.on[i] = (unsigned char)(cfg_bool(setting[i]) != 0);
     *out = NULL;
     if (!any || !in) return any;   // in == NULL: only asks whether a mute is on
-    return repack("sound mutes", in, n, zsdic, zsdic_n, out, out_n, mute_patch, &m);
+    return repack("zs.zsdic", "sound mutes", in, n, zsdic, zsdic_n, out, out_n, mute_patch, &m);
+}
+
+// Dream Home Limit++ 2.0 changes 13 StockNum values in GoodsList. Both builds have
+// the same ShopParam. Leave an unfamiliar shop from another mod intact.
+static int house_stock(uint8_t *raw, size_t size, void *ctx) {
+    (void)ctx;
+    const char *member = "Component/ShopParam/Npc_AncientAssistant003.game__component__ShopParam.bgyml";
+    size_t at, n;
+    if (!sarc_member(raw, size, member, &at, &n) || n != 1956 || crc32_bytes(raw + at, n) != 0xe18df08d) {
+        rt_log("Dream Home: unrecognized shop data, keeping existing stock");
+        return 0;
+    }
+    static const uint16_t stock[] = {0x5ac, 0x5c8, 0x5e4, 0x608, 0x69c, 0x6b8, 0x6dc,
+                                     0x714, 0x730, 0x74c, 0x768, 0x784, 0x7a0};
+    for (size_t i = 0; i < sizeof stock / sizeof *stock; i++) raw[at + stock[i]] = 99;
+    return 1;
+}
+
+int house_shop_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {
+    *out = NULL;
+    if (!rt_patch_enabled(rt_patch_set("dream_home"))) return 0;
+    if (!in) return 1;
+    return repack("pack.zsdic", "Dream Home", in, n, zsdic, zsdic_n, out, out_n, house_stock, NULL);
 }
 
 static int sparkle_patch(uint8_t *raw, size_t size, void *ctx) {
@@ -464,6 +489,6 @@ int item_sparkle_build(const void *in, size_t n, const void *zsdic, size_t zsdic
     *out = NULL;
     if (!cfg_bool("TOTK_HIDE_ITEM_SPARKLE")) return 0;
     if (!in) return 1;
-    return repack("item sparkle", in, n, zsdic, zsdic_n, out, out_n, sparkle_patch, NULL);
+    return repack("zs.zsdic", "item sparkle", in, n, zsdic, zsdic_n, out, out_n, sparkle_patch, NULL);
 }
 #endif
