@@ -29,3 +29,18 @@ static inline int plugin_write_find(const PluginWrite *tab, int n, int plugin, c
             return k;
     return -1;
 }
+
+// 1 when plugin's recorded writes touch the game's HeapDef loader hook window in main (where ZGW's GameCompatibility
+// intercepts HeapDef loading to switch the heap layout: main+0xebc680 on 1.1.0, main+0xe7e3c0 on 1.2.1, main+0xbe0b9c
+// on 1.4.3). Unrelated plugins (such as Zonai Fieldworks) do not write here, so they do not disable heap growth.
+static inline int plugin_writes_heapdef(const PluginWrite *tab, int n, int plugin, int game_version) {
+    uint64_t lo = 0, hi = 0;
+    if (game_version == 110) lo = 0xebc600, hi = 0xebcb00;
+    else if (game_version == 121) lo = 0xe7e300, hi = 0xe7e800;
+    else if (game_version == 143) lo = 0xbe0b00, hi = 0xbe1000;
+    else return 1;   // unknown game version: stay conservative
+    for (int k = 0; k < n; k++)
+        if (tab[k].plugin == plugin && !strcmp(tab[k].module, "main") && tab[k].off >= lo && tab[k].off < hi)
+            return 1;
+    return 0;
+}

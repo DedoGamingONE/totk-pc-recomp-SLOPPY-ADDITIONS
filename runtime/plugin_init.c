@@ -760,7 +760,7 @@ int plugins_has_zgw_heap(void) {
 int plugins_heap_known(void) {
 #if RT_PLUGIN_COUNT
     for (int i = 0; i < RT_PLUGIN_COUNT; i++)
-        if (zgw_entry(i) < 0) return 0;
+        if (zgw_entry(i) < 0 && plugin_writes_heapdef(write_tab, NWRITES, i, rt_game_version)) return 0;
 #endif
     return 1;
 }
