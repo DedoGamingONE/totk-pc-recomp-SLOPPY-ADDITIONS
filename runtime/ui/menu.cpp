@@ -2127,6 +2127,34 @@ static void tab_controls(float scale) {
     opt_slider("TOTK_RSTICK_DEADZONE", UI_MENU_RSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
                pad ? stick_note[1] : nullptr, "TOTK_STICK_DEADZONE");
     opt_slider("TOTK_STICK_SENS", UI_MENU_STICK_SENS, 0.1f, 3, UI_MENU_STICK_SENS_DESC, 0.05f, "%.2f");
+    // PlayStation 5 DualSense: battery readout, opt-in adaptive triggers and lightbar LED.
+    opt_group(UI_MENU_GROUP_DUALSENSE);
+    {
+        int bat_pct = -1, bat_state = PAD_POWER_NONE;
+        char bat_val[64];
+        if (!input_dualsense_connected()) {
+            snprintf(bat_val, sizeof bat_val, "%s", menu_text(UI_MENU_DUALSENSE_NOT_CONNECTED));
+        } else if (input_dualsense_battery(&bat_pct, &bat_state) && bat_pct >= 0) {
+            if (bat_state == PAD_POWER_CHARGING)
+                snprintf(bat_val, sizeof bat_val, menu_text(UI_MENU_DUALSENSE_BATTERY_CHARGING), bat_pct);
+            else if (bat_state == PAD_POWER_CHARGED)
+                snprintf(bat_val, sizeof bat_val, menu_text(UI_MENU_DUALSENSE_BATTERY_CHARGED), bat_pct);
+            else
+                snprintf(bat_val, sizeof bat_val, menu_text(UI_MENU_DUALSENSE_BATTERY_PCT), bat_pct);
+        } else {
+            snprintf(bat_val, sizeof bat_val, "%s", menu_text(UI_MENU_DUALSENSE_BATTERY_UNKNOWN));
+        }
+        opt_text_row("##dualsense_battery", menu_text(UI_MENU_DUALSENSE_BATTERY), bat_val, nullptr,
+                     menu_text(UI_MENU_DUALSENSE_BATTERY_DESC), false);
+    }
+    opt_toggle("TOTK_DUALSENSE_TRIGGERS", UI_MENU_DUALSENSE_TRIGGERS, UI_MENU_DUALSENSE_TRIGGERS_DESC);
+    opt_slider("TOTK_DUALSENSE_TRIGGER_STRENGTH", UI_MENU_DUALSENSE_TRIGGER_STRENGTH, 0, 100,
+               UI_MENU_DUALSENSE_TRIGGER_STRENGTH_DESC, 5, "%.0f %%");
+    static const UiTextId ds_led[] = {
+        UI_MENU_DUALSENSE_LED_DEFAULT, UI_MENU_DUALSENSE_LED_OFF, UI_MENU_DUALSENSE_LED_GREEN,
+        UI_MENU_DUALSENSE_LED_BLUE, UI_MENU_DUALSENSE_LED_GOLD, UI_MENU_DUALSENSE_LED_CRIMSON,
+    };
+    opt_choice("TOTK_DUALSENSE_LED", UI_MENU_DUALSENSE_LED, ds_led, 6, UI_MENU_DUALSENSE_LED_DESC);
     opt_end();
     if (ask) ImGui::OpenPopup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
 }

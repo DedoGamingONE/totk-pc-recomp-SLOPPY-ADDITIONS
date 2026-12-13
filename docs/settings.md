@@ -699,3 +699,13 @@ Patch set `native_health`, 1.2.1 main+0x64C008 (1.4.3 main+0x4407D0): the health
 Patch set `native_durability`, 1.2.1 main+0x1B73A14 and its two callers main+0x835F58 and main+0x836440 (1.4.3 main+0x21ECA9C, 0x282E58 and 0x2829F4): the wear subtraction multiplies by zero and the item's durability is kept.
 
 **Effect of changing it.** `1` stops weapons and shields wearing out while it is on; fire still breaks them, as the game's own item destruction path is untouched. `0` runs the game's own wear code.
+
+## DualSense
+
+Options for a PlayStation 5 DualSense controller over USB or Bluetooth (`runtime/input.c`). All are off or untouched by default and have no effect on Xbox, Switch or other controllers. Game audio is never routed to the controller speaker.
+
+| Setting | What it does | Effect of changing it | Safety |
+| --- | --- | --- | --- |
+| `dualsense_triggers` (default `0`) | `1` enables DualSense adaptive trigger resistance via `SDL_SendGamepadEffect`: bow-draw section resistance on ZR (R2) and lighter continuous resistance on ZL (L2) whenever those triggers are pressed (not gated on equipped gear). Resistance clears while the F1 menu or text entry is open. | Applies at once; `0` clears both trigger motors. No effect on non-DualSense controllers. | Safe |
+| `dualsense_trigger_strength` (default `70`) | Scales DualSense adaptive trigger force from `0` to `100` percent (`0` disables resistance). | Applies at once while `dualsense_triggers = 1`. | Safe |
+| `dualsense_led` (default `default`) | Sets the DualSense lightbar via `SDL_SetGamepadLED`: `default` leaves the controller LED untouched, `off` sets RGB `(0, 0, 0)`, and `green`, `blue`, `gold` or `crimson` sets that colour. | Applies at once on a connected DualSense; no effect on other controllers. | Safe |
