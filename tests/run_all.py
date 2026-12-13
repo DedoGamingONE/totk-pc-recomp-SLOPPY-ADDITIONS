@@ -82,6 +82,7 @@ TESTS = {
     'lift_cache_test':          ('.venv', None, [], ''),
     'ab_summary_test':          ('.venv', None, [], ''),
     'settings_doc_check':       ('.venv', None, [], ''),
+    'steam_hidden_test':        ('.venv', 'cc', ['--cc', '<cc>'], 'checks Steam Input controller lists'),
     'mouse_direct_check':       ('.venv', 'cc', ['--cc', '<cc>'], 'compiles its checks with clang'),
     'color_float_check':        ('system', 'cc', ['--cc', '<cc>'], 'compiles color settings conversion with clang'),
     'input_motion_source_test': ('.venv', 'cc', [], 'compiles the production motion-source selector'),
