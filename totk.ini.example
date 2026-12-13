@@ -874,6 +874,8 @@
 # mods_order =
 # Mods switched off, names separated by |.
 # mods_disabled =
+# Selected option IDs from each prepared archive's options.tsv. Omit an archive to use its defaults.
+# mods_options = A.tkcl=id1,id2|B.tkcl=id3
 # auto: the setup merges the enabled .tkcl mod archives into build-cache/mods-merged at start (a minute or two) and
 # the game loads the merged result. off: the setup makes no merge and the game ignores a cache from an earlier run, so
 # the Mods tab shows each .tkcl as not merged and its files do not load. Read at start. Default: auto.

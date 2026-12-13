@@ -1194,11 +1194,9 @@ static void camera_overlay(void) {
     if (ok && serve_generated(CAMPACK, base, out, out_n, "camera", "camera speed", keeps)) cam_pack_served();
 }
 
-// A link table (an XLNK file packed with zs.zsdic) rebuilt by `build` (sound_mutes.c) from the served one: an overlay
-// that replaces it (ZGW's table), else the RomFS original. The game unpacks these tables with zstd's streaming
-// decoder, which the port does not see, so the change goes into the file and takes effect at the next start. The
-// names are one per game version; build(NULL, ...) says whether its switch is on.
-static void link_overlay(const char *const *names, size_t nnames,
+// Rebuild the served compressed file once at startup. The first matching name selects the game version.
+// build(NULL, ...) checks whether the setting is active before reading the file or dictionary.
+static void packed_overlay(const char *const *names, size_t nnames,
                          int (*build)(const void *, size_t, const void *, size_t, void **, size_t *), const char *sub,
                          const char *what, const char *keeps) {
     const char *rel = NULL;
@@ -1222,13 +1220,13 @@ static void link_overlay(const char *const *names, size_t nnames,
 static void slink_overlay(void) {
     static const char *const names[] = {"SLink2/slink2.Product.110.bslnk.zs", "SLink2/slink2.Product.140.bslnk.zs",
                                         "SLink2/slink2.Product.100.bslnk.zs"};
-    link_overlay(names, 3, sound_mutes_build, "sound", "sound mutes", "the game keeps every sound");
+    packed_overlay(names, 3, sound_mutes_build, "sound", "sound mutes", "the game keeps every sound");
 }
 
 static void elink_overlay(void) {
     static const char *const names[] = {"ELink2/elink2.Product.110.belnk.zs", "ELink2/elink2.Product.140.belnk.zs",
                                         "ELink2/elink2.Product.100.belnk.zs"};
-    link_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
+    packed_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
 }
 
 // The button prompts' folders (input_prompts_folder) and whether each had a manifest next to romfs-index.bin at start;

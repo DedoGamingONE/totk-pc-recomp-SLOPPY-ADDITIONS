@@ -40,7 +40,8 @@ BENCH_NAME = 'merge-bench.json'
 PREPARED_DIR = 'mods-prepared'
 PREPARE_STAMP = 'prepare.stamp'
 INDEX_NAME = 'index.tsv'
-STAMP_FORMAT = '2'
+OPTIONS_NAME = 'options.tsv'
+STAMP_FORMAT = '3'
 # The game's resource size table: every prepared archive writes one, and the game merges all the tables it is given
 # (runtime/romfs.c restbl_overlay), so it is never a shared file.
 RESTBL_PREFIX = 'System/Resource/ResourceSizeTable.'
@@ -51,6 +52,54 @@ PTBR_REL = Path('romfs-pt-br') / 'Mals' / 'EUen.Product.121.sarc.zs'
 def ptbr_pack_path(dest: Path) -> Path:
     return dest / PTBR_REL
 
+# RomFS file suffixes that TkSharp merges semantically (SARC/pack/BYML/MSBT/EventFlow). Non-mergeable assets
+# (textures, audio, shaders) are served directly by runtime/romfs.c in load order without copying into build-cache.
+MERGEABLE_EXTS = (
+    '.pack.zs', '.sarc.zs', '.blarc.zs', '.bfarc.zs', '.byml.zs', '.bgyml.zs', '.msbt.zs', '.bfevfl.zs',
+    '.pack', '.sarc', '.blarc', '.bfarc', '.byml', '.bgyml', '.msbt', '.bfevfl',
+)
+
+# Switch TOTK_LANG (installer/ini.py LANGUAGES) -> TotK Mals locale code (runtime/ui_text.c ui_text_game_langs).
+LANG_TO_MALS: dict[str, str] = {
+    'en-US': 'USen', 'en-GB': 'EUen', 'ja': 'JPja', 'fr': 'EUfr', 'fr-CA': 'USfr',
+    'de': 'EUde', 'it': 'EUit', 'es': 'EUes', 'es-419': 'USes', 'pt-BR': 'USpt',
+    'pt': 'USpt', 'nl': 'EUnl', 'ru': 'EUru', 'ko': 'KRko',
+    'zh-Hans': 'CNzh', 'zh-CN': 'CNzh', 'zh-Hant': 'TWzh', 'zh-TW': 'TWzh',
+}
+
+
+def lang_to_mals_locale(lang: str | None) -> str:
+    """Map a Switch language code (totk.ini lang / TOTK_LANG) to TotK's Mals locale code; default USen."""
+    if not lang:
+        return 'USen'
+    return LANG_TO_MALS.get(lang.strip(), 'USen')
+
+
+def game_locale(dest: Path) -> str:
+    """Active Mals locale for <dest>: totk.ini lang, else totk-install.json lang, else USen."""
+    ini_path = dest / 'totk.ini'
+    lang = None
+    if ini_path.is_file():
+        try:
+            lang = ini.get_language(ini_path.read_text(encoding='utf-8-sig', errors='replace'))
+        except OSError:
+            pass
+    if not lang:
+        try:
+            st = statefile.load(dest)
+            lang = (st or {}).get('lang')
+        except Exception:
+            pass
+    return lang_to_mals_locale(lang)
+
+
+def is_mergeable_path(rel_posix: str) -> bool:
+    """True when a RomFS-relative path is a TkSharp-mergeable container or data file (excluding RESTBL and TexToGo)."""
+    low = rel_posix.lower()
+    if low.startswith('textogo/') or rel_posix.startswith(RESTBL_PREFIX):
+        return False
+    return low.endswith(MERGEABLE_EXTS)
+
 
 @dataclass(frozen=True)
 class TkclInput:
@@ -58,6 +107,13 @@ class TkclInput:
     path: Path
     size: int
     mtime_ns: int
+
+
+@dataclass(frozen=True)
+class FolderModInput:
+    name: str
+    path: Path
+    romfs: Path
 
 
 @dataclass
@@ -190,21 +246,175 @@ def _scan_tkcl(dest: Path, with_disabled: bool) -> list[TkclInput]:
     return found
 
 
-def mods_key(inputs: list[TkclInput], dest: Path | None = None) -> str:
-    """8-hex FNV-1a key matching runtime/mods.c's check over ordered enabled .tkcl (name, size), plus the imported
-    1.4.3 PT-BR base Mals size when present on a 1.2.1 install."""
+def merge_settings(dest: Path) -> tuple[str, str]:
+    """Raw settings the runtime can compare without parsing the option groups."""
+    try:
+        text = (dest / 'totk.ini').read_text(encoding='utf-8-sig', errors='replace')
+    except OSError:
+        return '', ''
+    value = ''
+    for line in text.splitlines():
+        key, _, raw = line.partition('=')
+        if key.strip().lower() in ('mods_options', 'totk_mods_options') and raw.strip():
+            value = raw.strip().strip('"')
+    return ini.get_language(text) or '', value
+
+
+def read_ini_mod_options(dest: Path) -> dict[str, str]:
+    """An absent archive uses defaults. An explicit empty selection clears optional groups."""
+    options = {}
+    for item in merge_settings(dest)[1].split('|'):
+        name, sep, values = item.partition('=')
+        if sep and name.strip():
+            options[name.strip()] = ','.join(x.strip() for x in values.split(',') if x.strip())
+    return options
+
+
+def runtime_key(dest: Path, inputs: list[TkclInput], folders: bool) -> str:
+    """Hash the settings and interleaved load order visible to runtime/mods.c resolve_merged_archives,
+    plus the imported 1.4.3 PT-BR base Mals size when present on a 1.2.1 install."""
+    order, _, _ = read_ini_mods(dest)
+    pos = {name: i for i, name in enumerate(order)}
+    sources = {m.name: str(m.size) for m in inputs}
+    if folders:
+        sources.update((f.name, 'folder') for f in discover_folder_mods(dest))
+    parts = list(merge_settings(dest))
+    for name in sorted(sources, key=lambda n: (0, pos[n]) if n in pos else (1, n)):
+        parts.extend((name, sources[name]))
+    pt = ptbr_pack_path(dest)
+    try:
+        if pt.is_file():
+            parts.extend(('ptbr', str(pt.stat().st_size)))
+    except OSError:
+        pass
+    data = '\0'.join(parts) + '\0'
+    return f'{fnv32(data.encode()):08X}'
+
+
+def resolve_folder_romfs(mod_dir: Path) -> Path | None:
+    """Locate a loose folder mod's RomFS root (matching runtime/mods.c and FolderModAdapter.cs)."""
+    title = '0100F2C0115B6000'
+    for part in ('romfs', 'RomFS', 'romfslite'):
+        for prefix in ('', f'atmosphere/contents/{title}', f'contents/{title}', title):
+            cand = mod_dir / prefix / part
+            if cand.is_dir():
+                return cand
+    return None
+
+
+def discover_folder_mods(dest: Path) -> list[FolderModInput]:
+    """Enabled loose folder mods with a RomFS directory in <dest>/mods/, sorted in TOTK_MODS_ORDER."""
+    mods_dir = dest / 'mods'
+    if not mods_dir.is_dir():
+        return []
+    order, disabled, mode = read_ini_mods(dest)
+    if mode == 'off':
+        return []
+    pos = {name: i for i, name in enumerate(order)}
+    found: list[FolderModInput] = []
+    for entry in mods_dir.iterdir():
+        if not entry.is_dir() or '|' in entry.name or entry.name in disabled:
+            continue
+        romfs = resolve_folder_romfs(entry)
+        if romfs is not None:
+            found.append(FolderModInput(name=entry.name, path=entry, romfs=romfs))
+    found.sort(key=lambda m: (0, pos[m.name]) if m.name in pos else (1, m.name))
+    return found
+
+
+def scan_folder_mergeable(romfs: Path) -> dict[str, str]:
+    """Map RomFS-relative POSIX path -> size and modification time for mergeable files inside a folder mod (skips TexToGo/)."""
+    out: dict[str, str] = {}
+    for root, dirs, files in os.walk(romfs):
+        rel_root = Path(root).relative_to(romfs)
+        if rel_root == Path('.'):
+            dirs[:] = [d for d in dirs if d.lower() != 'textogo']
+        for fn in files:
+            rel = (rel_root / fn).as_posix() if rel_root != Path('.') else fn
+            if is_mergeable_path(rel):
+                try:
+                    st = os.stat(os.path.join(root, fn))
+                    out[rel] = f'{st.st_size}:{st.st_mtime_ns}'
+                except OSError:
+                    pass
+    return out
+
+
+def folder_conflicts(
+    dest: Path,
+    prepared_indexes: dict[str, dict[str, str]] | None = None,
+) -> tuple[list[str], list[FolderModInput], list[tuple[str, list[tuple[str, str]]]]]:
+    """Find mergeable RomFS paths touched by 2+ enabled mods where at least one is a loose folder mod.
+
+    Returns (shared_paths, involved_folders, conflict_key_items) where conflict_key_items is
+    [(folder_name, [(rel, size), ...]), ...] in TOTK_MODS_ORDER for deterministic FNV-1a hashing.
+    """
+    folders = discover_folder_mods(dest)
+    if not folders:
+        return [], [], []
+    if len(folders) < 2 and not prepared_indexes:
+        return [], [], []
+
+    folder_maps: list[tuple[FolderModInput, dict[str, str]]] = [(f, scan_folder_mergeable(f.romfs)) for f in folders]
+    counts: dict[str, int] = {}
+    has_folder: set[str] = set()
+    for _, fmap in folder_maps:
+        for rel in fmap:
+            counts[rel] = counts.get(rel, 0) + 1
+            has_folder.add(rel)
+    if prepared_indexes:
+        for idx in prepared_indexes.values():
+            for rel in idx:
+                if is_mergeable_path(rel):
+                    counts[rel] = counts.get(rel, 0) + 1
+
+    shared = sorted(rel for rel, cnt in counts.items() if cnt >= 2 and rel in has_folder)
+    if not shared:
+        return [], [], []
+    shared_set = set(shared)
+    involved: list[FolderModInput] = []
+    key_items: list[tuple[str, list[tuple[str, str]]]] = []
+    for f, fmap in folder_maps:
+        mine = sorted((rel, fmap[rel]) for rel in fmap if rel in shared_set)
+        if mine:
+            involved.append(f)
+            key_items.append((f.name, mine))
+    return shared, involved, key_items
+
+
+def mods_key(
+    inputs: list[TkclInput],
+    locale: str | Path = 'USen',
+    options: dict[str, str] | None = None,
+    folder_conflict_items: list[tuple[str, list[tuple[str, str]]]] | None = None,
+    dest: Path | None = None,
+) -> str:
+    """Installer cache key over locale, ordered enabled .tkcl (name, size, options),
+    conflicting mergeable files in enabled folder mods, and imported 1.4.3 PT-BR base Mals."""
+    if isinstance(locale, Path):
+        dest, locale = locale, 'USen'
     h = 0x811C9DC5
-    for m in inputs:
-        payload = f'{m.name}\0{m.size}\0'.encode('utf-8')
-        for b in payload:
+
+    def feed(s: str) -> None:
+        nonlocal h
+        for b in s.encode('utf-8'):
             h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    if locale and locale != 'USen':
+        feed(f'locale={locale}\0')
+    for m in inputs:
+        feed(f'{m.name}\0{m.size}\0')
+        if options and m.name in options:
+            feed(f'opt={options[m.name]}\0')
+    if folder_conflict_items:
+        for fname, items in folder_conflict_items:
+            feed(f'folder={fname}\0')
+            for rel, sz in items:
+                feed(f'{rel}\0{sz}\0')
     if dest is not None:
         pt = ptbr_pack_path(dest)
         try:
             if pt.is_file():
-                payload = f'ptbr\0{pt.stat().st_size}\0'.encode('utf-8')
-                for b in payload:
-                    h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+                feed(f'ptbr\0{pt.stat().st_size}\0')
         except OSError:
             pass
     return f'{h:08X}'
@@ -266,11 +476,16 @@ def game_key(dest: Path) -> str:
     return key
 
 
-def prepare_id(inp: TkclInput, helper_id: str) -> str:
-    """The folder name of an archive's prepared merge: changes with the archive file (name, size, write time) and the
-    helper build, and with nothing else, so the folder is reused across mod lists and orders. The game it was merged
-    onto is in its stamp (is_prepared): the keys that take this id are made before Extract runs (runner plan)."""
-    raw = f'{inp.name}\0{inp.size}\0{inp.mtime_ns}\0{helper_id}'.encode('utf-8')
+def prepare_id(inp: TkclInput, helper_id: str, locale: str = 'USen', mod_opts: str | None = None) -> str:
+    """The folder name of an archive's prepared merge: changes with the archive file (name, size, write time), the
+    helper build, the game locale, and any selected option overrides, so the folder is reused across mod lists and
+    orders."""
+    parts = [inp.name, str(inp.size), str(inp.mtime_ns), helper_id]
+    if locale and locale != 'USen':
+        parts.append(f'locale={locale}')
+    if mod_opts is not None:
+        parts.append(f'opt={mod_opts}')
+    raw = '\0'.join(parts).encode('utf-8')
     return hashlib.sha256(raw).hexdigest()[:16]
 
 
@@ -288,14 +503,22 @@ def is_prepared(dest: Path, pid: str) -> bool:
         text = (prepared_dir(dest, pid) / PREPARE_STAMP).read_text(encoding='utf-8')
     except OSError:
         return False
-    return f'game={game_key(dest)}' in text.splitlines()
+    folder = prepared_dir(dest, pid)
+    return (f'game={game_key(dest)}' in text.splitlines() and (folder / 'romfs').is_dir()
+            and (folder / INDEX_NAME).is_file())
 
 
-def archives_key(inputs: list[TkclInput], helper_id: str) -> str:
+def archives_key(
+    inputs: list[TkclInput],
+    helper_id: str,
+    locale: str = 'USen',
+    options: dict[str, str] | None = None,
+) -> str:
     """What build-cache/mods-merged/extracted holds: the prepared archives present, enabled or not, by name. The lift
     reads those code parts, so its key takes this one; the mod list and order are left out, and switching an archive on
     or off lifts nothing."""
-    parts = sorted(f'{m.name}\0{prepare_id(m, helper_id)}' for m in inputs)
+    opts = options or {}
+    parts = sorted(f'{m.name}\0{prepare_id(m, helper_id, locale, opts.get(m.name))}' for m in inputs)
     return hashlib.sha256('\0\0'.join(parts).encode('utf-8')).hexdigest()[:16]
 
 
@@ -329,35 +552,57 @@ def shared_files(indexes: list[dict[str, str]]) -> tuple[list[str], set[int]]:
 
 def merge_is_current(dest: Path, inputs: list[TkclInput], helper_id: str = '',
                      all_inputs: list[TkclInput] | None = None) -> bool:
-    """True when build-cache/mods-merged was made for these enabled archives in this order (mods_key), for the archives
-    present (archives_key), and each of them is still prepared."""
+    """True when build-cache/mods-merged was made for these enabled archives + conflicting folder mods in this order
+    (mods_key), for this locale and option set, for the archives present (archives_key), and each archive is still
+    prepared."""
     if all_inputs is None:
         all_inputs = discover_all_tkcl(dest)
-    if not all_inputs:
+    locale = game_locale(dest)
+    options = read_ini_mod_options(dest)
+    prepared_indexes: dict[str, dict[str, str]] = {}
+    for m in inputs:
+        pid = prepare_id(m, helper_id, locale, options.get(m.name))
+        idx_path = prepared_dir(dest, pid) / INDEX_NAME
+        if is_prepared(dest, pid) and idx_path.is_file():
+            prepared_indexes[m.name] = read_index(idx_path)
+    _, _, f_items = folder_conflicts(dest, prepared_indexes if prepared_indexes else None)
+    if not all_inputs and not f_items:
         return not merged_root(dest).exists() and not prepared_root(dest).exists()
     st = read_stamp(dest)
     if not st or st.get('format') != STAMP_FORMAT:
         return False
-    if st.get('mods_key') != mods_key(inputs, dest) or st.get('archives_key') != archives_key(all_inputs, helper_id):
+    if st.get('runtime_key') != runtime_key(dest, inputs, bool(f_items)):
+        return False
+    if st.get('locale', 'USen') != locale:
+        return False
+    if st.get('mods_key') != mods_key(inputs, locale, options, f_items, dest=dest):
+        return False
+    if st.get('archives_key') != archives_key(all_inputs, helper_id, locale, options):
         return False
     if helper_id and st.get('tkmerge_id') != helper_id:
         return False
-    return (merged_root(dest) / 'romfs').is_dir() and all(is_prepared(dest, prepare_id(m, helper_id)) for m in all_inputs)
+    return (merged_root(dest) / 'romfs').is_dir() and all(
+        is_prepared(dest, prepare_id(m, helper_id, locale, options.get(m.name))) for m in all_inputs
+    )
 
 
 def unprepared(dest: Path, helper_exe: Path | None = None) -> list[TkclInput]:
     """The archives present that have no prepared merge yet: the slow part of a merge (one full merge each)."""
     helper_id = tkmerge_id(helper_exe)
-    return [m for m in discover_all_tkcl(dest) if not is_prepared(dest, prepare_id(m, helper_id))]
+    locale = game_locale(dest)
+    options = read_ini_mod_options(dest)
+    return [m for m in discover_all_tkcl(dest) if not is_prepared(dest, prepare_id(m, helper_id, locale, options.get(m.name)))]
 
 
 def pending_merge(dest: Path, helper_exe: Path | None = None) -> bool:
-    """True when the .tkcl archives of <dest>/mods/ need a merge: one is not prepared yet, or the enabled ones or their
-    order changed since build-cache/mods-merged was written."""
+    """True when the .tkcl archives or conflicting folder mods of <dest>/mods/ need a merge."""
     inputs, all_inputs = discover_tkcl_mods(dest), discover_all_tkcl(dest)
+    helper_id = tkmerge_id(helper_exe)
     if not all_inputs:
-        return False
-    return not merge_is_current(dest, inputs, tkmerge_id(helper_exe), all_inputs)
+        _, _, f_items = folder_conflicts(dest)
+        if not f_items:
+            return False
+    return not merge_is_current(dest, inputs, helper_id, all_inputs)
 
 
 def _load_bench(dest: Path) -> dict | None:
@@ -568,21 +813,32 @@ def update_calibration(dest: Path, written_bytes: int, merge_s: float) -> None:
 
 
 def write_stamp(staging: Path, inputs: list[TkclInput], helper_id: str, archives: str, prepared: dict[str, str],
-                shared: int, unresolved: list[str], filtered: list[dict], dest: Path | None = None) -> None:
+                shared: int, unresolved: list[str], filtered: list[dict], *,
+                locale: str = 'USen', options: dict[str, str] | None = None,
+                folder_conflict_items: list[tuple[str, list[tuple[str, str]]]] | None = None,
+                owner: str = '', dest: Path | None = None) -> None:
     """Write merge.stamp LAST inside staging before the atomic swap. Plain key=value lines for C + Python.
-    prepared=<name><TAB><id> names the prepared folder of each enabled archive, in the mod order: the game serves each
+    prepared=<name><TAB><id> names the prepared folder of each archive, including disabled ones: the game serves each
     archive's files from build-cache/mods-prepared/<id>/romfs and the shared files from romfs/ here (runtime/mods.c)."""
     tab = '\t'
     lines = [
         f'format={STAMP_FORMAT}',
-        f'mods_key={mods_key(inputs, dest)}',
+        f'locale={locale}',
+        f'owner={owner}',
+        f'runtime_key={runtime_key(dest or staging.parent.parent, inputs, bool(folder_conflict_items))}',
+        f'mods_key={mods_key(inputs, locale, options, folder_conflict_items, dest=dest or staging.parent.parent)}',
         f'archives_key={archives}',
         f'tkmerge_id={helper_id}',
         f'shared_files={shared}',
     ]
     for m in inputs:
         lines.append(f'mod={m.name}{tab}{m.size}')
-        lines.append(f'prepared={m.name}{tab}{prepared[m.name]}')
+    # Disabled archives can still be configured in the menu before the player switches them back on.
+    for name, pid in prepared.items():
+        lines.append(f'prepared={name}{tab}{pid}')
+    if folder_conflict_items:
+        for fname, items in folder_conflict_items:
+            lines.append(f'folder={fname}{tab}{len(items)}')
     for path in unresolved:
         lines.append(f'unresolved={path}')
     for fp in filtered:

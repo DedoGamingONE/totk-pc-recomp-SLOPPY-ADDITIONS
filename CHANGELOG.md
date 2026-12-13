@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **TKMM native support:** conflict-only TkSharp merging for loose folder mods alongside `.tkcl` archives, game-language-aware
+  Mals merging, `.tkcl` option group selection in `totk.ini` (`mods_options`) and *F1 › Mods*, and an optional portable
+  Windows TKMM desktop build (`tools/tkmm/build_desktop.py`) with **Merge & play**.
 - **Optional F1 menu themes:** five original colour palettes (*Default*, *Zonai*, *Sheikah*, *Blood Moon*, and *Light*)
   selectable live under **F1 → General → Menu background → Menu theme** (`menu_theme` in `totk.ini`), with high-contrast
   text, distinct keyboard/controller focus highlights, persistence across restarts, and Reset restoring *Default*.

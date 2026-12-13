@@ -2780,6 +2780,23 @@ static void tab_mods(float scale) {
             opt_save_soon();
             continue;   // m is the moved mod's neighbour now; its switch row comes next frame
         }
+        for (int j = 0; j < m->option_count; j++) {
+            const ModOption &o = m->options[j];
+            char oid[48], label[768];
+            snprintf(oid, sizeof oid, "##tkopt%d_%d", m->id, j);
+            snprintf(label, sizeof label, "    %s / %s", o.group, o.name);
+            if (opt_toggle_text(oid, label, *o.description ? o.description : o.group, o.selected) &&
+                mods_select_option(i, j))
+                opt_save_soon();
+        }
+        if (m->custom_options) {
+            char reset[48], label[384];
+            snprintf(reset, sizeof reset, "##tkdefaults%d", m->id);
+            snprintf(label, sizeof label, "    %s", m->name);
+            if (opt_text_row(reset, label, menu_text(UI_MENU_DEFAULT_MARK), "", menu_text(UI_MENU_AFTER_RESTART),
+                             false) && mods_select_option(i, -1))
+                opt_save_soon();
+        }
         // under a mod with code the port cannot run (a code module, an ExeFS patch file it cannot apply): its switch
         // "use without its code"; mods_without_code = 1 holds it on for every mod
         if (m->code[0] || m->unsupported) {
