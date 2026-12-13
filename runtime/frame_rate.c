@@ -256,6 +256,23 @@ double frame_step_limit_hz(void) {
     return !step_word && r > 60 ? 60 : r > LIMIT_MAX_HZ ? LIMIT_MAX_HZ : r;
 }
 
+// TOTK_BG_FPS (live): while the window is not in front (another window has the focus, or the game is minimised), each
+// present is held to at least this period, to save power and leave the desktop the CPU and GPU. 0 (the default) keeps
+// the normal limit. The real-time step never grows past STEP_MAX_S (1/15 s), so under 15 fps the game also runs slower
+// until the window is in front again; without the real-time step game time follows the frames at any cap. Only has an
+// effect while the game keeps running out of focus (TOTK_ASSUME_FOCUS=1, the default). Any thread.
+uint64_t frame_bg_period_ns(void) {
+    static _Atomic unsigned seen = ~0u;
+    static _Atomic int hz;
+    unsigned v = cfg_version();
+    if (atomic_exchange_explicit(&seen, v, memory_order_relaxed) != v) {
+        int n = cfg_int("TOTK_BG_FPS");
+        atomic_store_explicit(&hz, n <= 0 ? 0 : n < 5 ? 5 : n > 60 ? 60 : n, memory_order_relaxed);
+    }
+    int h = atomic_load_explicit(&hz, memory_order_relaxed);
+    return h && !gfx_window_focused() ? 1000000000ull / (uint64_t)h : 0;
+}
+
 // ---- TOTK_TRACE=perf speed lines
 static uint64_t win_t0, win_frames, win_hist[4];   // win_hist: frames by present interval 1, 2, 3+ ([0] unused)
 static double win_game;

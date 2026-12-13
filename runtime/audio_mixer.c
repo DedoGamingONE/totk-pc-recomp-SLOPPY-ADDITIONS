@@ -30,6 +30,7 @@
 #include "audio_reverb.h"
 #include "audio_cat.h"
 #include "audren.h"
+#include "gfx.h"
 #include "host.h"
 #include "ipc.h"
 
@@ -86,6 +87,18 @@ static float host_volume(void) {
     double pct = cfg_double("TOTK_VOLUME");
     v = (float)((pct < 0 ? 0 : pct > 200 ? 200 : pct) / 100);
     return v;
+}
+
+// TOTK_BG_MUTE (live, default on): the output fades to silence over BG_FADE_SAMPLES while the window is not in front
+// (gfx_window_focused: another window has the focus, or the game is minimised) and back when it returns; a ramp, not a
+// cut, so neither edge clicks. Render thread only.
+#define BG_FADE_SAMPLES 960.0f   // 20 ms at the game's 48 kHz
+static float bg_target(void) {
+    static int on = 1;
+    static unsigned seen = ~0u;
+    unsigned ver = cfg_version();
+    if (ver != seen) seen = ver, on = cfg_int("TOTK_BG_MUTE") != 0;
+    return on && !gfx_window_focused() ? 0.0f : 1.0f;
 }
 
 // TOTK_VOLUME_MUSIC / _SFX / _VOICE: per-category volumes in percent on top of TOTK_VOLUME, live like it. Render thread
@@ -1108,7 +1121,11 @@ void audio_mixer_render(AudioRenderer *r, double seconds) {
         const float *ch[6] = {0};
         float raw[2 * MAX_FRAME];
         for (uint32_t c = 0; c < sink->input_count; c++) if (sink->inputs[c] >= 0 && sink->inputs[c] < m->nbuf) ch[c] = mixbuf(m, sink->inputs[c]);
+        static float fade = 1.0f;   // bg_target's ramp
+        const float fade_to = bg_target();
         for (int k = 0; k < frames; k++) {
+            if (fade != fade_to) fade = fade < fade_to ? fminf(fade_to, fade + 1.0f / BG_FADE_SAMPLES)
+                                                       : fmaxf(fade_to, fade - 1.0f / BG_FADE_SAMPLES);
             float s[OUT_MAX] = {0};   /* FL FR C LFE RL RR */
             if (sink->input_count >= 6 && oc == 6) {
                 for (int c = 0; c < 6; c++) s[c] = ch[c] ? ch[c][k] : 0;
@@ -1121,7 +1138,7 @@ void audio_mixer_render(AudioRenderer *r, double seconds) {
             else s[0] = s[1] = ch[0] ? ch[0][k] : 0;
             raw[2 * k] = s[0] * gain; raw[2 * k + 1] = s[1] * gain;   /* TOTK_AUDIO_DUMP: the front pair before clipping */
             for (int c = 0; c < oc; c++) {
-                float x = s[c] * gain;
+                float x = s[c] * gain * fade;
                 out[oc * k + c] = x > 1 ? 1 : x < -1 ? -1 : x;
             }
         }

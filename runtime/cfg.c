@@ -64,6 +64,8 @@ static const char *const known[] = {
     "AUTO_UPDATE",
     "BACKGROUND_WINDOW",
     "BARRIER_MERGE",
+    "BG_FPS",
+    "BG_MUTE",
     "BIND_A",
     "BIND_B",
     "BIND_DOWN",
@@ -598,6 +600,7 @@ static const char *const known[] = {
 static const struct { const char *key, *section; } sections[] = {
     {"FPS_LIMIT", "frame rate"},
     {"FPS60", "frame rate"},
+    {"BG_FPS", "frame rate"},
     {"FRAME_QUEUE", "frame rate"},
     {"FRAME_GEN", "frame rate"},
     {"REALTIME", "frame rate"},
@@ -676,6 +679,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"LANG", "language"},
     {"OPERATION_MODE", "language"},
     {"VOLUME", "audio"},
+    {"BG_MUTE", "audio"},
     {"VOLUME_MUSIC", "audio"},
     {"VOLUME_SFX", "audio"},
     {"VOLUME_VOICE", "audio"},
@@ -1015,8 +1019,10 @@ static const CfgMeta metas[] = {
     {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART},
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART},
     {"ASSUME_FOCUS", "1", "0|1", LIVE},   // read on every focus change (ov_system.c)
+    {"BG_FPS", "0", "0|10|15|20|30", LIVE},   // frame_rate.c frame_bg_period_ns
     // Sound, Controls, Menu
     {"VOLUME", "100", "0..200", LIVE},
+    {"BG_MUTE", "1", "0|1", LIVE},   // audio_mixer.c bg_target, read on each mix
     {"VOLUME_MUSIC", "100", "0..100", LIVE},
     {"VOLUME_SFX", "100", "0..100", LIVE},
     {"VOLUME_VOICE", "100", "0..100", LIVE},

@@ -1281,6 +1281,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_BG_RELOAD] = "Reload list",
     [UI_MENU_MENU_BG_RELOAD_DESC] = "Reads the backgrounds folder again, for pictures added while the game runs.",
     [UI_MENU_MENU_BG_EMPTY] = "No pictures in the backgrounds folder yet",
+    [UI_MENU_BG_MUTE] = "Mute in the background",
+    [UI_MENU_BG_MUTE_DESC] = "On (the default), the sound fades out while another window is in front or the game is "
+        "minimised, and fades back in when you return.",
+    [UI_MENU_BG_FPS] = "Frame rate in the background",
+    [UI_MENU_BG_FPS_DESC] = "A lower frame limit while another window is in front or the game is minimised, to save power "
+        "and keep the desktop responsive. At 10 FPS the game also runs slower until you return. Off "
+        "keeps the normal limit.",
+    [UI_MENU_BG_FPS_OFF] = "Off",
 };
 
 static const char *const text_ru[UI_TEXT_COUNT] = {
@@ -2133,6 +2141,14 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_BG_RELOAD] = "Обновить список",
     [UI_MENU_MENU_BG_RELOAD_DESC] = "Заново читает папку backgrounds, чтобы найти картинки, добавленные во время игры.",
     [UI_MENU_MENU_BG_EMPTY] = "В папке backgrounds пока нет картинок",
+    [UI_MENU_BG_MUTE] = "Без звука в фоне",
+    [UI_MENU_BG_MUTE_DESC] = "Включено (по умолчанию): звук затихает, пока впереди другое окно или игра свёрнута, и "
+        "возвращается, когда вы вернётесь.",
+    [UI_MENU_BG_FPS] = "Частота кадров в фоне",
+    [UI_MENU_BG_FPS_DESC] = "Меньший предел кадров, пока впереди другое окно или игра свёрнута: меньше расход энергии, "
+        "рабочий стол отзывчивее. При 10 FPS игра ещё и идёт медленнее, пока вы не вернётесь. «Выкл.» "
+        "оставляет обычный предел.",
+    [UI_MENU_BG_FPS_OFF] = "Выкл.",
 };
 
 static const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3015,6 +3031,14 @@ static const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_BG_RELOAD] = "Recarregar lista",
     [UI_MENU_MENU_BG_RELOAD_DESC] = "Lê a pasta backgrounds de novo, para imagens adicionadas com o jogo aberto.",
     [UI_MENU_MENU_BG_EMPTY] = "Ainda não há imagens na pasta backgrounds",
+    [UI_MENU_BG_MUTE] = "Silenciar em segundo plano",
+    [UI_MENU_BG_MUTE_DESC] = "Ligado (o padrão), o som some enquanto outra janela está na frente ou o jogo está minimizado, e "
+        "volta quando você retornar.",
+    [UI_MENU_BG_FPS] = "Taxa de quadros em segundo plano",
+    [UI_MENU_BG_FPS_DESC] = "Um limite de quadros menor enquanto outra janela está na frente ou o jogo está minimizado, para "
+        "economizar energia e deixar a área de trabalho responsiva. Em 10 FPS o jogo também fica mais "
+        "lento até você voltar. Desligado mantém o limite normal.",
+    [UI_MENU_BG_FPS_OFF] = "Desligado",
 };
 
 // Simplified Chinese: this row covers the software keyboard and the whole menu, so the menu and the overlay read Chinese
@@ -3897,6 +3921,11 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_BG_RELOAD] = "重新读取列表",
     [UI_MENU_MENU_BG_RELOAD_DESC] = "重新读取 backgrounds 文件夹，找到游戏运行时新加入的图片。",
     [UI_MENU_MENU_BG_EMPTY] = "backgrounds 文件夹里还没有图片",
+    [UI_MENU_BG_MUTE] = "后台静音",
+    [UI_MENU_BG_MUTE_DESC] = "开启（默认）时，切到其他窗口或最小化游戏时声音会淡出，回到游戏后恢复。",
+    [UI_MENU_BG_FPS] = "后台帧率",
+    [UI_MENU_BG_FPS_DESC] = "切到其他窗口或最小化游戏时使用更低的帧率上限，以节省电量并让桌面保持流畅。设为 10 FPS 时，游戏在你回来之前也会变慢。关闭则保持正常上限。",
+    [UI_MENU_BG_FPS_OFF] = "关闭",
 };
 
 // German
@@ -11709,6 +11738,14 @@ static const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_BG_RELOAD] = "Tải lại danh sách",
     [UI_MENU_MENU_BG_RELOAD_DESC] = "Đọc lại thư mục backgrounds để thấy ảnh mới thêm khi trò chơi đang chạy.",
     [UI_MENU_MENU_BG_EMPTY] = "Thư mục backgrounds chưa có ảnh nào",
+    [UI_MENU_BG_MUTE] = "Tắt tiếng khi chạy nền",
+    [UI_MENU_BG_MUTE_DESC] = "Bật (mặc định): âm thanh nhỏ dần khi cửa sổ khác ở phía trước hoặc game bị thu nhỏ, và trở lại "
+        "khi bạn quay lại.",
+    [UI_MENU_BG_FPS] = "Tốc độ khung hình khi chạy nền",
+    [UI_MENU_BG_FPS_DESC] = "Giới hạn khung hình thấp hơn khi cửa sổ khác ở phía trước hoặc game bị thu nhỏ, để tiết kiệm "
+        "điện và giữ màn hình nền mượt. Ở 10 FPS game cũng chạy chậm hơn cho đến khi bạn quay lại. Tắt "
+        "giữ giới hạn bình thường.",
+    [UI_MENU_BG_FPS_OFF] = "Tắt",
 };
 
 #define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}
