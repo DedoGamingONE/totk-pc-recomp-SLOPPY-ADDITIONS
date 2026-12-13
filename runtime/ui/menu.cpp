@@ -3556,7 +3556,8 @@ static bool coords_live(void) {
 
 // ---- the live position feed (TOTK_COORDS_FEED): the same position, written for the ZGW companion app's Live tab
 // five times a second, so the picture can stay clean with Link coordinates off. The app reads the file and needs no
-// screen capture. JSON, one line, replaced whole each time (plat_file_write_atomic); t is the port's monotonic clock.
+// screen capture. JSON, one line, replaced atomically on a dedicated background worker (never on the present thread, and
+// without fsync/write-through, so it never stalls presentation or hammers the disk); t is the port's monotonic clock.
 static const char *coords_feed_path(void) {
     static char path[1024];
     static int built;
@@ -3573,37 +3574,82 @@ static const char *coords_feed_path(void) {
     return path;
 }
 
+static struct {
+    PlatMutex lock;
+    PlatCond wake;
+    bool started;
+    bool pending;
+    char text[192];
+    size_t len;
+} g_coords_feed = {PLAT_MUTEX_INIT, PLAT_COND_INIT, false, false, "", 0};
+
+static void coords_feed_worker(void *) {
+    const char *path = coords_feed_path();
+    int dir_made = 0, told = 0;
+    for (;;) {
+        char buf[192];
+        size_t len = 0;
+        plat_mutex_lock(&g_coords_feed.lock);
+        while (!g_coords_feed.pending) plat_cond_wait(&g_coords_feed.wake, &g_coords_feed.lock);
+        len = g_coords_feed.len;
+        memcpy(buf, g_coords_feed.text, len);
+        g_coords_feed.pending = false;
+        plat_mutex_unlock(&g_coords_feed.lock);
+
+        if (!dir_made) {
+            char dir[1024];
+            snprintf(dir, sizeof dir, "%s", path);
+            char *cut = strrchr(dir, '/');
+#ifdef _WIN32
+            char *bs = strrchr(dir, '\\');
+            if (!cut || (bs && bs > cut)) cut = bs;
+#endif
+            if (cut) *cut = 0, plat_file_mkdir_p(dir);
+            dir_made = 1;
+        }
+        if (!plat_file_write_volatile(path, buf, len) && !told) {
+            told = 1;
+            rt_log("coords: cannot write the live position feed %s", path);
+        }
+    }
+}
+
 static void coords_feed_tick(void) {
     if (!cfg_bool("TOTK_COORDS_FEED")) return;
-    static uint64_t last;
+    static uint64_t last_sample, last_push;
+    static float last_xyz[3];
+    static int have_last;
     uint64_t now = plat_now_ns();
-    if (now - last < 200000000ull) return;   // five times a second, as the overlay
-    last = now;
+    if (now - last_sample < 200000000ull) return;   // five times a second, as the overlay
+    last_sample = now;
     float xyz[3];
     // No save loaded yet, or one still loading: the Player actor then stands at 0, 0, 0, a point inside the map that
     // the companion app would show as Link's place (frame_rate.c world_clock waits for the load the same way)
     if (!frame_step_player_pos(xyz) || fabsf(xyz[0]) + fabsf(xyz[2]) < 1.0f) return;
+    // Skip redundant writes while standing still, keeping a 2-second heartbeat so readers see the feed is live.
+    if (have_last && fabsf(xyz[0] - last_xyz[0]) < 0.05f && fabsf(xyz[1] - last_xyz[1]) < 0.05f &&
+        fabsf(xyz[2] - last_xyz[2]) < 0.05f && now - last_push < 2000000000ull)
+        return;
     char text[192];
     int n = snprintf(text, sizeof text, "{\"version\":1,\"t\":%llu,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f}\n",
                      (unsigned long long)plat_now_ms(), xyz[0], xyz[1], xyz[2]);
     if (n <= 0 || n >= (int)sizeof text) return;
-    const char *path = coords_feed_path();
-    static int dir_made, told;
-    if (!dir_made) {   // %LOCALAPPDATA%\TotK Recomp: the file's own folder, made once
-        char dir[1024];
-        snprintf(dir, sizeof dir, "%s", path);
-        char *cut = strrchr(dir, '/');
-#ifdef _WIN32
-        char *bs = strrchr(dir, '\\');
-        if (!cut || (bs && bs > cut)) cut = bs;
-#endif
-        if (cut) *cut = 0, plat_file_mkdir_p(dir);
-        dir_made = 1;
+    if (!plat_mutex_trylock(&g_coords_feed.lock)) return;   // never block the present thread
+    if (!g_coords_feed.started) {
+        if (!plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0)) {
+            plat_mutex_unlock(&g_coords_feed.lock);
+            return;
+        }
+        g_coords_feed.started = true;
     }
-    if (!plat_file_write_atomic(path, text, (size_t)n) && !told) {
-        told = 1;
-        rt_log("coords: cannot write the live position feed %s", path);
-    }
+    memcpy(g_coords_feed.text, text, (size_t)n);
+    g_coords_feed.len = (size_t)n;
+    g_coords_feed.pending = true;
+    plat_cond_signal(&g_coords_feed.wake);
+    plat_mutex_unlock(&g_coords_feed.lock);
+    last_xyz[0] = xyz[0], last_xyz[1] = xyz[1], last_xyz[2] = xyz[2];
+    last_push = now;
+    have_last = 1;
 }
 
 static void coords_draw(float scale) {
