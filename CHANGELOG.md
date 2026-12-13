@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Complete F1 menu translations & Traditional Chinese (`zh-Hant`):** integrated 5,029 TranslateGemma 27B menu
+  translations across all 11 TotK languages (including full Traditional Chinese support selectable under
+  *F1 › General › Menu language* and `menu_lang = zh-Hant`).
 - **Dream Home Limit++ (1.2.1 & 1.4.3):** optional BYO lifter support for Dream Home Limit++ 2.0 (`recomp/dream_home.py`)
   allowing 128 rooms and 99 shop stock via **F1 → Quality of life → Dream Home Limit++** (`dream_home` under `[cheats]`,
   off by default, restart required), plus Ultrahand part unlimited support on game 1.4.3.
