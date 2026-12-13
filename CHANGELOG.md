@@ -52,6 +52,12 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Heap growth with multiple plugins:** unrelated second code plugins (such as Zonai Fieldworks alongside ZGW) no
+  longer clamp `TextureHeap` growth or re-enable the 3008 MiB pool cap, preventing continuous Panic Blood Moons with 4K
+  texture packs (`TOTK_TEX_HEAP_EXTRA_MB`). Also settles resolution heap budgets before reserving the texture pool.
+
 ## 1.4.4 — 2026-12-13
 
 **In short:** presets matched to your device on first start, a save backup store with manifests, sound and frame
