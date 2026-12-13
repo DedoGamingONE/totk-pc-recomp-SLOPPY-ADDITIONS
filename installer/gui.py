@@ -41,6 +41,7 @@ except ImportError:
 from . import ini
 from . import layout as layouts
 from . import merge
+from . import presets
 from . import recent
 from . import screens
 from . import updatecheck
@@ -478,6 +479,18 @@ class App:
         if 'TOTK_SCENE_UPSCALER' in costs:
             ttk.Label(content, text=costs['TOTK_SCENE_UPSCALER'], style='Muted.TLabel',
                       wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+        # Per-device recommended preset: ticked on fresh installs, with a one-click reset button for existing installs.
+        self.detected_preset = presets.detect_current()
+        preset_row = ttk.Frame(content)
+        preset_row.pack(fill='x', pady=(dpi.px(8), 0))
+        self.preset_var = tk.BooleanVar(value=True)
+        preset_chk = ttk.Checkbutton(preset_row, variable=self.preset_var)
+        self.bind_text(preset_chk, 'text', 'ui.preset', device=self.detected_preset.label)
+        preset_chk.pack(side='left', anchor='w')
+        self.preset_reset_btn = self.button(preset_row, 'ui.preset_reset', self.reset_preset_now)
+        self.preset_reset_btn.pack(side='right')
+        ttk.Label(content, text=self.detected_preset.summary, style='Muted.TLabel',
+                  wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
         # The explanations stay out of the way until asked for: a link opens them under it
         self.details_toggle = ttk.Label(content, style='Link.TLabel', cursor='hand2', takefocus=True)
         self.bind_text(self.details_toggle, 'text', 'ui.more_details')
@@ -662,7 +675,21 @@ class App:
     def form(self):
         return Form(base=self.vars['base'].get(), update=self.vars['update'].get(), keys=self.vars['keys'].get(),
                     firmware=self.vars['firmware'].get(), lang=self.selected_lang(), dest=self.vars['dest'].get(),
-                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get())
+                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get(), preset=self.preset_var.get())
+
+    def reset_preset_now(self):
+        """One-click reset: write the detected recommended preset into an existing install folder's totk.ini."""
+        self.preset_var.set(True)
+        dest = self.vars['dest'].get().strip()
+        if dest and (Path(dest) / 'totk.ini').is_file():
+            try:
+                ini.write(Path(dest), self.selected_lang(), self.layout.ini_example,
+                          preset=self.detected_preset.settings, force_preset=True)
+                self.update_hint.configure(text=self.cat('ui.preset_reset_done', device=self.detected_preset.label))
+                self.fit()
+            except OSError as e:
+                self.form_error.configure(text=self.cat('cleanup.ini_failed', detail=str(e)))
+                self.fit()
 
     def set_prefill(self, name, value):
         self.programmatic = True

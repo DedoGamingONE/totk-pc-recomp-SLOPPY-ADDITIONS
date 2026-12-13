@@ -3179,5 +3179,89 @@ class GfxCostsTest(unittest.TestCase):
         self.assertEqual(guilogic.load_gfx_costs(ROOT / 'nonexistent'), {})
 
 
+class DevicePresetTest(unittest.TestCase):
+    """Per-device presets: handheld DMI detection, desktop GPU tiers, fresh-install write and one-click reset."""
+
+    def test_handheld_presets(self):
+        from installer import presets
+        deck_lcd = presets.recommend(vendor='Valve', product='Jupiter')
+        self.assertEqual(deck_lcd.id, 'deck')
+        self.assertEqual(deck_lcd.settings['output_res'], '1280x800')
+        self.assertEqual(deck_lcd.settings['fps_limit'], '40')
+        self.assertEqual(deck_lcd.settings['vk_present'], 'fifo')
+
+        deck_oled = presets.recommend(vendor='Valve', product='Galileo')
+        self.assertEqual(deck_oled.id, 'deck')
+        self.assertEqual(deck_oled.settings['output_res'], '1280x800')
+
+        deck_env = presets.recommend(steam_deck_env=True)
+        self.assertEqual(deck_env.id, 'deck')
+
+        ally = presets.recommend(vendor='ASUSTeK COMPUTER INC.', product='ROG Ally RC71L_RC71L')
+        self.assertEqual(ally.id, 'ally')
+        self.assertEqual(ally.settings['output_res'], '1920x1080')
+        self.assertEqual(ally.settings['scene_upscaler'], 'fsr3')
+
+        legion = presets.recommend(vendor='LENOVO', product='83E1 Legion Go')
+        self.assertEqual(legion.id, 'legion_go')
+        self.assertEqual(legion.settings['output_res'], '1920x1200')
+
+        claw = presets.recommend(vendor='Micro-Star International Co., Ltd.', product='Claw A1M')
+        self.assertEqual(claw.id, 'claw')
+        self.assertEqual(claw.settings['output_res'], '1920x1080')
+        self.assertEqual(claw.settings['fps_limit'], '45')
+
+        claw8 = presets.recommend(vendor='Micro-Star International Co., Ltd.', product='Claw 8 AI+ A2VM')
+        self.assertEqual(claw8.id, 'claw')
+        self.assertEqual(claw8.settings['output_res'], '1920x1200')
+
+    def test_desktop_gpu_tiers_and_display_cap(self):
+        from installer import presets
+        high_4k = presets.recommend(adapters=['NVIDIA GeForce RTX 4090'], displays=[(3840, 2160)], platform_win=True)
+        self.assertEqual(high_4k.id, 'desktop_high')
+        self.assertEqual(high_4k.settings['output_res'], '3840x2160')
+        self.assertEqual(high_4k.settings['scene_upscaler'], 'dlss')
+        self.assertEqual(high_4k.settings['dlss'], 'quality')
+
+        high_1440 = presets.recommend(adapters=['NVIDIA GeForce RTX 4080'], displays=[(2560, 1440)], platform_win=True)
+        self.assertEqual(high_1440.settings['output_res'], '2560x1440')
+        self.assertEqual(high_1440.settings['dlss'], 'dlaa')
+
+        rdna4 = presets.recommend(adapters=['AMD Radeon RX 9070 XT'], displays=[(3840, 2160)], platform_win=True)
+        self.assertEqual(rdna4.id, 'desktop_high')
+        self.assertEqual(rdna4.settings['scene_upscaler'], 'fsr4')
+
+        mid = presets.recommend(adapters=['Microsoft Basic Render Driver', 'NVIDIA GeForce RTX 3070'],
+                                displays=[(3840, 2160)], platform_win=True)
+        self.assertEqual(mid.id, 'desktop_mid')
+        self.assertEqual(mid.settings['output_res'], '2560x1440')
+        self.assertEqual(mid.settings['scene_upscaler'], 'dlss')
+
+        low = presets.recommend(adapters=['Intel(R) UHD Graphics 770'], displays=[(2560, 1440)], platform_win=True)
+        self.assertEqual(low.id, 'desktop_low')
+        self.assertEqual(low.settings['output_res'], '1920x1080')
+        self.assertEqual(low.settings['scene_upscaler'], 'fsr3')
+
+    def test_ini_write_applies_on_fresh_install_keeps_existing_and_resets_when_forced(self):
+        from installer import ini, presets
+        deck = presets.recommend(vendor='Valve', product='Galileo')
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d)
+            path = ini.write(dest, 'en-US', ROOT / 'totk.ini.example', preset=deck.settings)
+            text = path.read_text(encoding='utf-8')
+            self.assertIn('output_res = 1280x800', text)
+            self.assertIn('fps_limit = 40', text)
+            self.assertIn('device_profile = deck', text)
+
+            # Player edits output_res; update without force_preset preserves player's choice
+            path.write_text(ini.set_key(text, 'output_res', '1920x1080'), encoding='utf-8')
+            ini.write(dest, 'en-US', ROOT / 'totk.ini.example', preset=deck.settings, force_preset=False)
+            self.assertIn('output_res = 1920x1080', path.read_text(encoding='utf-8'))
+
+            # One-click reset with force_preset restores recommended values
+            ini.write(dest, 'en-US', ROOT / 'totk.ini.example', preset=deck.settings, force_preset=True)
+            self.assertIn('output_res = 1280x800', path.read_text(encoding='utf-8'))
+
+
 if __name__ == '__main__':
     unittest.main()

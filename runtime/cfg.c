@@ -12,6 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 #include "cfg.h"
 #include "host.h"
@@ -995,7 +999,7 @@ static const CfgMeta metas[] = {
     {"HDR_GAME_NITS", "203", "80..500", LIVE},
     {"HDR_UI_NITS", "203", "80..500", LIVE},
     {"HDR_HUE", "70", "0..100", LIVE},
-    {"DEVICE_PROFILE", "auto", "auto|desktop|deck", RESTART},
+    {"DEVICE_PROFILE", "auto", "auto|desktop|deck|ally|legion_go|claw", RESTART},
     {"SHADOW_RES", "game", "game|256|512|768|1024|1536|2048", RESTART},
     {"SHADOW_SCALE", "1", "1..4", RESTART},
     {"SHADOW_RANGE", "100", "50..400", RESTART},
@@ -1420,21 +1424,37 @@ int cfg_load(const char *path) {
     return 1;
 }
 
-// ---- device profiles: defaults for a known machine, below the environment and totk.ini and above the table, so any
+// ---- device profiles: defaults for a known handheld, below the environment and totk.ini and above the table, so any
 // key the player sets wins and resetting a key in the menu returns to the profile's value. TOTK_DEVICE_PROFILE = auto
-// (default: the Steam Deck when the firmware says so), desktop (none) or deck.
+// (default: detected handheld from DMI / SteamDeck=1), desktop (none), deck, ally, legion_go or claw.
 //
-// The Steam Deck (LCD Jupiter, OLED Galileo; 1280x800, 16:10, 4 Zen 2 cores, RDNA 2 with 8 CUs sharing 16 GB): the game
-// at the screen's 1280x800 with its own 5/6 scene (the aspect patch gives the camera its 16:10, resolution.c, and the
-// romfs-patches-1280x800 overlay the HUD's);
-// fullscreen and vsync, as gamescope composes Game Mode; 40 fps, which divides 40 Hz (and 120 Hz on the OLED).
-// Starting points to replace with measured ones (docs/tester-guide.md, Steam Deck).
-static const struct { const char *key, *value; } DECK[] = {
-    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1280x800"}, {"OUTPUT_RES", "1280x800"}, {"RENDER_SCALE", "game"},
-    {"VK_PRESENT", "fifo"}, {"FPS_LIMIT", "40"},
-};
-static int profile = -1;   // 0 none, 1 Steam Deck
+// Handheld profiles match installer/presets.py so first-start defaults and one-click resets agree.
+typedef struct { const char *key, *value; } DeviceDefault;
+enum { DEV_DESKTOP = 0, DEV_DECK = 1, DEV_ALLY = 2, DEV_LEGION_GO = 3, DEV_CLAW = 4, DEV_CLAW8 = 5 };
 
+static const DeviceDefault DECK[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1280x800"}, {"OUTPUT_RES", "1280x800"}, {"RENDER_SCALE", "game"},
+    {"VK_PRESENT", "fifo"}, {"FPS_LIMIT", "40"}, {"SCENE_UPSCALER", "off"}, {"ANISO", "8"},
+};
+static const DeviceDefault ALLY[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1080"}, {"OUTPUT_RES", "1920x1080"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "60"}, {"ANISO", "8"},
+};
+static const DeviceDefault LEGION_GO[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1200"}, {"OUTPUT_RES", "1920x1200"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "60"}, {"ANISO", "8"},
+};
+static const DeviceDefault CLAW[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1080"}, {"OUTPUT_RES", "1920x1080"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "45"}, {"ANISO", "8"},
+};
+static const DeviceDefault CLAW8[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1200"}, {"OUTPUT_RES", "1920x1200"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "45"}, {"ANISO", "8"},
+};
+static int profile = -1;   // -1 unset, else DEV_*
+
+#ifndef _WIN32
 static int read_line(const char *path, char *out, size_t n) {
     FILE *f = fopen(path, "r");
     if (!f) return 0;
@@ -1443,15 +1463,96 @@ static int read_line(const char *path, char *out, size_t n) {
     out[ok ? strcspn(out, "\r\n") : 0] = 0;
     return ok;
 }
+#endif
 
-// The Steam Deck: Valve's board, product Jupiter or Galileo (/sys/class/dmi/id); SteamDeck=1, which Steam sets on it.
-static int on_steam_deck(void) {
+static int ci_contains(const char *hay, const char *needle) {
+    if (!hay || !needle || !*needle) return 0;
+    size_t nl = strlen(needle);
+    for (const char *p = hay; *p; p++) {
+        size_t i = 0;
+        while (i < nl && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nl) return 1;
+    }
+    return 0;
+}
+
+static void read_dmi_strings(char *vendor, size_t vcap, char *product, size_t pcap) {
+    vendor[0] = product[0] = 0;
+#ifdef _WIN32
+    typedef LONG(WINAPI *RegGetValueAFn)(HKEY, LPCSTR, LPCSTR, DWORD, LPDWORD, PVOID, LPDWORD);
+    HMODULE adv = LoadLibraryA("advapi32.dll");
+    RegGetValueAFn fn = adv ? (RegGetValueAFn)(void *)GetProcAddress(adv, "RegGetValueA") : NULL;
+    if (fn) {
+        const char *sub = "HARDWARE\\DESCRIPTION\\System\\BIOS";
+        DWORD sz = (DWORD)vcap;
+        if (fn(HKEY_LOCAL_MACHINE, sub, "SystemManufacturer", RRF_RT_REG_SZ, NULL, vendor, &sz) != ERROR_SUCCESS) {
+            sz = (DWORD)vcap;
+            fn(HKEY_LOCAL_MACHINE, sub, "BaseBoardManufacturer", RRF_RT_REG_SZ, NULL, vendor, &sz);
+        }
+        sz = (DWORD)pcap;
+        if (fn(HKEY_LOCAL_MACHINE, sub, "SystemProductName", RRF_RT_REG_SZ, NULL, product, &sz) != ERROR_SUCCESS || !product[0]) {
+            sz = (DWORD)pcap;
+            fn(HKEY_LOCAL_MACHINE, sub, "BaseBoardProduct", RRF_RT_REG_SZ, NULL, product, &sz);
+        }
+    }
+    if (adv) FreeLibrary(adv);
+#else
+    if (!read_line("/sys/class/dmi/id/board_vendor", vendor, vcap))
+        read_line("/sys/class/dmi/id/sys_vendor", vendor, vcap);
+    if (!read_line("/sys/class/dmi/id/product_name", product, pcap))
+        read_line("/sys/class/dmi/id/board_name", product, pcap);
+#endif
+}
+
+static int detect_handheld_dmi(void) {
     const char *env = getenv("SteamDeck");
-    if (env && !strcmp(env, "1")) return 1;
-    char vendor[64], product[64];
-    return read_line("/sys/class/dmi/id/board_vendor", vendor, sizeof vendor) && !strcmp(vendor, "Valve") &&
-           read_line("/sys/class/dmi/id/product_name", product, sizeof product) &&
-           (!strcmp(product, "Jupiter") || !strcmp(product, "Galileo"));
+    if (env && !strcmp(env, "1")) return DEV_DECK;
+    char vendor[128], product[128];
+    read_dmi_strings(vendor, sizeof vendor, product, sizeof product);
+    if ((ci_contains(vendor, "valve") && (!strcasecmp(product, "Jupiter") || !strcasecmp(product, "Galileo"))) ||
+        ci_contains(product, "steam deck"))
+        return DEV_DECK;
+    if (ci_contains(product, "rog ally") || ci_contains(product, "rc71l") || ci_contains(product, "rc72l"))
+        return DEV_ALLY;
+    if (ci_contains(product, "legion go") || ci_contains(product, "8apu1") || ci_contains(product, "83e1") ||
+        ci_contains(product, "83l3") || ci_contains(product, "83n6"))
+        return DEV_LEGION_GO;
+    if (ci_contains(product, "claw"))
+        return ci_contains(product, "claw 8") ? DEV_CLAW8 : DEV_CLAW;
+    return DEV_DESKTOP;
+}
+
+static const DeviceDefault *profile_table(int p, size_t *count) {
+    switch (p) {
+    case DEV_DECK:      *count = sizeof DECK / sizeof *DECK;           return DECK;
+    case DEV_ALLY:      *count = sizeof ALLY / sizeof *ALLY;           return ALLY;
+    case DEV_LEGION_GO: *count = sizeof LEGION_GO / sizeof *LEGION_GO; return LEGION_GO;
+    case DEV_CLAW:      *count = sizeof CLAW / sizeof *CLAW;           return CLAW;
+    case DEV_CLAW8:     *count = sizeof CLAW8 / sizeof *CLAW8;         return CLAW8;
+    default:            *count = 0;                                    return NULL;
+    }
+}
+
+static const char *profile_name(int p) {
+    switch (p) {
+    case DEV_DECK:      return "deck";
+    case DEV_ALLY:      return "ally";
+    case DEV_LEGION_GO: return "legion_go";
+    case DEV_CLAW:
+    case DEV_CLAW8:     return "claw";
+    default:            return "desktop";
+    }
+}
+
+static const char *profile_label(int p) {
+    switch (p) {
+    case DEV_DECK:      return "Steam Deck";
+    case DEV_ALLY:      return "ASUS ROG Ally";
+    case DEV_LEGION_GO: return "Lenovo Legion Go";
+    case DEV_CLAW8:     return "MSI Claw 8";
+    case DEV_CLAW:      return "MSI Claw";
+    default:            return "Desktop";
+    }
 }
 
 static const char *raw_get(const char *name);
@@ -1460,14 +1561,89 @@ static int profile_of(void) {
     int p = __atomic_load_n(&profile, __ATOMIC_ACQUIRE);
     if (p >= 0) return p;
     const char *set = raw_get(PREFIX "DEVICE_PROFILE");
-    if (set && !strcmp(set, "deck")) p = 1;
-    else if (set && *set && strcmp(set, "auto")) p = 0;
-    else p = on_steam_deck();
+    if (set && !strcasecmp(set, "deck")) p = DEV_DECK;
+    else if (set && !strcasecmp(set, "ally")) p = DEV_ALLY;
+    else if (set && !strcasecmp(set, "legion_go")) p = DEV_LEGION_GO;
+    else if (set && !strcasecmp(set, "claw")) p = DEV_CLAW;
+    else if (set && *set && strcasecmp(set, "auto")) p = DEV_DESKTOP;
+    else p = detect_handheld_dmi();
     __atomic_store_n(&profile, p, __ATOMIC_RELEASE);
     return p;
 }
 
-const char *cfg_device_profile(void) { return profile_of() ? "deck" : "desktop"; }
+const char *cfg_device_profile(void) { return profile_name(profile_of()); }
+
+static int classify_desktop_gpu(const char *gpu, int *has_rtx, int *has_rdna4) {
+    *has_rtx = gpu && ci_contains(gpu, "nvidia") && ci_contains(gpu, "rtx");
+    *has_rdna4 = gpu && (ci_contains(gpu, "rx 9070") || ci_contains(gpu, "rx 9060") || ci_contains(gpu, "rx 9080"));
+    if (!gpu || !*gpu) return 0;
+    static const char *const high[] = {"rtx 3090", "rtx 4080", "rtx 4090", "rtx 5070 ti", "rtx 5080", "rtx 5090",
+                                       "rx 7900", "rx 9070"};
+    for (size_t i = 0; i < sizeof high / sizeof *high; i++)
+        if (ci_contains(gpu, high[i])) return 2;
+    static const char *const mid[] = {"rtx 2060", "rtx 2070", "rtx 2080", "rtx 3060", "rtx 3070", "rtx 3080",
+                                      "rtx 4060", "rtx 4070", "rtx 5060", "rtx 5070", "rx 6600", "rx 6650",
+                                      "rx 6700", "rx 6750", "rx 6800", "rx 6900", "rx 6950", "rx 7600", "rx 7700",
+                                      "rx 7800", "rx 9060", "arc a750", "arc a770", "arc b570", "arc b580"};
+    for (size_t i = 0; i < sizeof mid / sizeof *mid; i++)
+        if (ci_contains(gpu, mid[i])) return 1;
+    return 0;
+}
+
+int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *label_out, size_t label_cap, int apply) {
+    int hh = detect_handheld_dmi();
+    if (hh != DEV_DESKTOP) {
+        if (label_out && label_cap) snprintf(label_out, label_cap, "%s", profile_label(hh));
+        if (!apply) return 1;
+        size_t n = 0;
+        const DeviceDefault *t = profile_table(hh, &n);
+        cfg_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
+        for (size_t i = 0; i < n; i++) {
+            char key[64];
+            snprintf(key, sizeof key, PREFIX "%s", t[i].key);
+            cfg_set(key, t[i].value);
+        }
+        return cfg_save();
+    }
+    int has_rtx = 0, has_rdna4 = 0;
+    int tier = classify_desktop_gpu(gpu_name, &has_rtx, &has_rdna4);
+    const char *tier_label = tier == 2 ? "High-end desktop" : tier == 1 ? "Mid-range desktop" : "Entry desktop";
+    if (label_out && label_cap) snprintf(label_out, label_cap, "%s", tier_label);
+    if (!apply) return 1;
+    int cap_h = tier == 2 ? 2160 : tier == 1 ? 1440 : 1080;
+    int dw = mon_w > mon_h ? mon_w : mon_h, dh = mon_w > mon_h ? mon_h : mon_w;
+    int target_h = (dh > 0 && dh < cap_h) ? dh : cap_h;
+    const char *res = (target_h >= 2160 && (!dw || dw >= 3840)) ? "3840x2160"
+                    : (target_h >= 1440 && (!dw || dw >= 2560)) ? "2560x1440"
+                                                                : "1920x1080";
+    cfg_set(PREFIX "DEVICE_PROFILE", "desktop");
+    cfg_set(PREFIX "OUTPUT_RES", res);
+    cfg_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
+    cfg_set(PREFIX "FPS_LIMIT", "60");
+    cfg_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
+    if (tier == 2) {
+#ifdef _WIN32
+        const char *up = has_rtx ? "dlss" : has_rdna4 ? "fsr4" : "fsr3";
+#else
+        const char *up = has_rtx ? "dlss" : "fsr3";
+#endif
+        cfg_set(PREFIX "SHADOW_RES", "1024");
+        cfg_set(PREFIX "SHADOW_SCALE", "2");
+        cfg_set(PREFIX "SCENE_UPSCALER", up);
+        cfg_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
+    } else if (tier == 1) {
+        cfg_set(PREFIX "SHADOW_RES", "1024");
+        cfg_set(PREFIX "SHADOW_SCALE", "1");
+        cfg_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
+        cfg_set(PREFIX "DLSS", "quality");
+    } else {
+        cfg_set(PREFIX "SHADOW_RES", "game");
+        cfg_set(PREFIX "SHADOW_SCALE", "1");
+        cfg_set(PREFIX "SCENE_UPSCALER", "fsr3");
+        cfg_set(PREFIX "DLSS", "quality");
+    }
+    return cfg_save();
+}
 
 // Performance switches that only make sense together are set as one group switch (docs/settings.md). The runtime
 // keeps reading each member under its own key (cfg_get("TOTK_SHADER_KEY"), rt_knob("SHADER_KEY")), and the code's
@@ -1624,11 +1800,14 @@ const char *cfg_get(const char *name) {
         if (m) return m->def;
     }
     if (v) return v;
-    if (!profile_of())
+    int p = profile_of();
+    if (!p)
         return screen_res[0] && !strcasecmp(name + PREFIX_LEN, "OUTPUT_RES") && shape_keeps_prompts() ? screen_res
                                                                                                          : NULL;
-    for (size_t i = 0; i < sizeof DECK / sizeof *DECK; i++)
-        if (!strcasecmp(DECK[i].key, name + PREFIX_LEN)) return DECK[i].value;
+    size_t pn = 0;
+    const DeviceDefault *pt = profile_table(p, &pn);
+    for (size_t i = 0; i < pn; i++)
+        if (!strcasecmp(pt[i].key, name + PREFIX_LEN)) return pt[i].value;
     return NULL;
 }
 
@@ -2001,10 +2180,11 @@ static void load_ini(void) {
 
 void cfg_init(void) {
     load_ini();
-    if (!profile_of()) screen_default();
-    if (profile_of())
-        rt_log("cfg: device profile Steam Deck: defaults for the keys totk.ini does not set (TOTK_DEVICE_PROFILE=desktop "
-               "turns it off)");
+    int p = profile_of();
+    if (!p) screen_default();
+    if (p)
+        rt_log("cfg: device profile %s: defaults for the keys totk.ini does not set (TOTK_DEVICE_PROFILE=desktop "
+               "turns it off)", profile_label(p));
 }
 
 // scene_upscaler, or for a totk.ini that predates it the dlaa switch it replaced: dlaa = 1 is DLSS, anything else off.

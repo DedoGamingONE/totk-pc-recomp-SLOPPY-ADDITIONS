@@ -65,17 +65,59 @@ def get_language(text):
     return None
 
 
-def write(dest, lang, example=None):
-    """Write dest/totk.ini with lang; an existing file keeps its other lines. Returns the path."""
+def set_key(text, key, value, section=None):
+    """Set key = value in totk.ini text: rewrite the last active line, else uncomment the example line, else append."""
+    active = re.compile(rf'^(\s*)(?:totk_)?{re.escape(key)}(\s*=\s*)(.*?)(\s*)$', re.IGNORECASE)
+    commented = re.compile(rf'^\s*[#;]\s*(?:totk_)?{re.escape(key)}\s*=.*$', re.IGNORECASE)
+    lines = text.splitlines()
+    for i in range(len(lines) - 1, -1, -1):
+        m = active.match(lines[i])
+        if m:
+            lines[i] = f'{m.group(1)}{key}{m.group(2)}{value}'
+            return '\n'.join(lines) + '\n'
+    for i, line in enumerate(lines):
+        if commented.match(line):
+            lines[i] = f'{key} = {value}'
+            return '\n'.join(lines) + '\n'
+    if section:
+        for i, line in enumerate(lines):
+            m = SECTION.match(line)
+            if m and m.group(1).strip().lower() == section.lower():
+                lines.insert(i + 1, f'{key} = {value}')
+                return '\n'.join(lines) + '\n'
+        if lines and lines[-1].strip():
+            lines.append('')
+        lines += [f'[{section}]', f'{key} = {value}']
+    else:
+        lines.append(f'{key} = {value}')
+    return '\n'.join(lines) + '\n'
+
+
+def apply_preset(text, settings):
+    """Write every key/value of a device preset dict into totk.ini text without touching unrelated lines."""
+    for key, value in (settings or {}).items():
+        text = set_key(text, key, value, section='display')
+    return text
+
+
+def write(dest, lang, example=None, preset=None, force_preset=False):
+    """Write dest/totk.ini with lang; an existing file keeps its other lines.
+
+    preset: optional {key: value} mapping applied when creating a new totk.ini, or also on an existing file when
+    force_preset is True (one-click "Reset to recommended"). Returns the path.
+    """
     path = Path(dest) / 'totk.ini'
-    if path.is_file():
+    existed = path.is_file()
+    if existed:
         text = path.read_text(encoding='utf-8-sig')
     elif example and Path(example).is_file():
         text = Path(example).read_text(encoding='utf-8')
     else:
         text = ''
     new = set_language(text, lang)
-    if path.is_file() and new == text:
+    if preset and (not existed or force_preset):
+        new = apply_preset(new, preset)
+    if existed and new == text:
         return path
     tmp = path.with_name('totk.ini.tmp')
     tmp.write_text(new, encoding='utf-8', newline='\n')

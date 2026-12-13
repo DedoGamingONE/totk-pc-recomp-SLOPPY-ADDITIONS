@@ -55,6 +55,10 @@ def main(argv=None):
                                                       'to the game, for dlaa and the DLSS modes')
     ap.add_argument('--fsr', action='store_true', help="download AMD's FSR loader and upscaler DLLs (AMD FSR SDK "
                                                      'license) next to the game, for scene_upscaler = fsr4')
+    ap.add_argument('--preset', action='store_true', help='pre-fill totk.ini on a first install with the recommended '
+                                                          'preset for this PC (handheld or desktop GPU tier)')
+    ap.add_argument('--reset-preset', action='store_true', help='apply the recommended preset even when totk.ini '
+                                                                'already exists')
     args = ap.parse_args(argv)
 
     # The window cancels with Ctrl+Break to the installer's process group (CREATE_NEW_PROCESS_GROUP), which also reaches

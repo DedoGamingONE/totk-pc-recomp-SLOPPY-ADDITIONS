@@ -1,6 +1,8 @@
 // Settings: the TOTK_* environment variables, with totk.ini next to totk.exe behind them.
 #pragma once
 
+#include <stddef.h>
+
 // getenv for a setting: the environment variable when set, else the totk.ini key (the name without "TOTK_", any
 // case), else the device profile's default (cfg.c: the Steam Deck), else NULL. Same string semantics as getenv; the pointer stays valid for the process (a value cfg_set replaces
 // is kept). A name without the TOTK_ prefix goes to getenv unchanged. Safe from any thread once cfg_init has returned.
@@ -33,8 +35,12 @@ int cfg_shape_size(unsigned w, unsigned h, unsigned out[2]);
 // next start takes the display's shape again. 0 when the player set output_res, a device profile is in use or the
 // display is 16:9.
 int cfg_screen_size(unsigned out[2]);
-// The device profile in use, "deck" or "desktop" (TOTK_DEVICE_PROFILE, else what the machine is).
+// The device profile in use: "deck", "ally", "legion_go", "claw" or "desktop" (TOTK_DEVICE_PROFILE, else DMI).
 const char *cfg_device_profile(void);
+// Recommended graphics preset for this machine (detected handheld DMI or desktop GPU tier + display size).
+// Writes a concise device/tier label to label_out (when non-NULL); when apply != 0, applies the preset keys via
+// cfg_set() and saves totk.ini. Returns 1 when applied (or label filled), 0 on error.
+int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *label_out, size_t label_cap, int apply);
 // Writes the keys cfg_set changed since the last save into totk.ini next to totk.exe (cfg_save_to: the file at path).
 // Only those lines change: the last line of a changed key gets the new value, a missing key goes under its section
 // (after the commented example line of the key when the section has one; the section is added at the end of the file

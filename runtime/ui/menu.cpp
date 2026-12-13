@@ -1026,6 +1026,22 @@ static void tab_screen(float scale) {
         }
     }
     opt_group(UI_MENU_GRAPHICS);
+    {
+        int mw = 0, mh = 0;
+        gfx_window_monitor_size(&mw, &mh);
+        const char *gpu = g_gpu_n > 0 ? g_gpu_names[0] : "";
+        const char *gi = cfg_get("TOTK_GPU_INDEX");
+        if (gi && *gi) {
+            int idx = atoi(gi);
+            if (idx >= 0 && idx < g_gpu_n) gpu = g_gpu_names[idx];
+        }
+        char preset_lbl[96];
+        cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 0);
+        if (opt_button("##device_preset", UI_MENU_DEVICE_PRESET, UI_MENU_DEVICE_PRESET_DESC, preset_lbl)) {
+            cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 1);
+            menu_toast(UI_MENU_DEVICE_PRESET_APPLIED, 3500);
+        }
+    }
     row_output_res();
     row_hud_width();
     row_render_scale();
