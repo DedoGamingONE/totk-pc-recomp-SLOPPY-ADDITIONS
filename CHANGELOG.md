@@ -45,6 +45,12 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Quiet in the background:** the sound fades out while another window is in front or the game is minimised, and
+  back in when you return (on by default, Sound tab). A background frame limit of 10 to 30 FPS saves power while you
+  are away (off by default, General tab).
+
 ## 1.4.3 — 2026-12-13
 
 **In short:** texture packs from the menu, your own menu background, a faster game on 1.2.1 and quicker starts with
