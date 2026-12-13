@@ -23,10 +23,16 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.3
+## What's in 1.4.4
 
-**Highlights from 1.4 through 1.4.3** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.4.4** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
+- **First start matches your device.** The setup detects a Steam Deck, ROG Ally, Legion Go, MSI Claw or desktop GPU
+  tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
+- **Your saves get a backup store.** Commit and boot snapshots land in `save-backup` with a manifest, and the
+  [General tab](docs/settings-gallery.md#general) controls how many stay.
+- **Quiet while you're away.** Sound fades out when the window is in the background or minimised, and an optional
+  frame cap saves power while you are.
 - **Add texture packs from the menu.** [Import a ZIP, 7z or RAR](#texture-packs) and run HDPacks alongside ZGW with **Extra texture heap** at 0.
 - **Put your own picture behind the menu.** Choose an image on [General](#menu-backgrounds), then fit, darken or blur it.
 - **Play faster on game 1.2.1.** With ZGW, [measured frame times](#performance) fell by 6–14%. Descend setup at launch took 15 ms, down from 1.6 seconds.
@@ -167,7 +173,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.3](#whats-in-143) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.4.4](#whats-in-144) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend and the higher Ultrahand part limit. Durability numbers, ray tracing and cheats start off. |

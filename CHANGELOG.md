@@ -20,6 +20,12 @@ The latest setup includes the features below. Each dated entry records what chan
   mods' textures.
 - **Menu background:** a picture of your own from the `backgrounds` folder behind the settings menu, with fit,
   darken and blur (General tab).
+- **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
+  GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
+- **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
+  configurable keep count (General tab).
+- **Quiet in the background:** sound fades out while the game is in the background and an optional frame cap saves
+  power (Sound and General tabs).
 - **Chroma** adjusts colour intensity separately for SDR and HDR while preserving hue and brightness.
 - **Larger heaps on game 1.2.1** leave more room for textures, distant grass and higher-resolution shadows, with or
   without ZGW.
@@ -46,7 +52,11 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.4.4 — 2026-12-13
+
+**In short:** presets matched to your device on first start, a save backup store with manifests, sound and frame
+rate that relax while the game is in the background, named functions in crash reports, GPU cost notes on the
+graphics tabs and a switch that hides the red quest icon in NPC speech bubbles.
 
 - **Hide quest hint in speech bubbles** in Quality of life hides the red quest icon and its shadow after a restart.
   Text, map markers and quest notifications stay visible. Off by default.
