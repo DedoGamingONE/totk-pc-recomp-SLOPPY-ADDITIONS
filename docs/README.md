@@ -9,7 +9,7 @@ and how to install it.
 |---|---|
 | [Features at a glance](../README.md#features-at-a-glance) | Every feature the fork adds: where it is in the menu, the game updates it works on, its default |
 | [Settings gallery](settings-gallery.md) | All 16 F1 tabs, including texture packs, menu backgrounds and Descend conflicts |
-| [What's in 1.4.3](../README.md#whats-in-143) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
+| [What's in 1.4.4](../README.md#whats-in-144) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
 | [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
 | [Menu backgrounds](settings-gallery.md#menu-backgrounds) | Choose a picture and adjust its fit, brightness and blur |
