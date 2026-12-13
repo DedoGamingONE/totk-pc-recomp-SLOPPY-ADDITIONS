@@ -1477,7 +1477,7 @@ site durability_numbers main 282e58 b9400901 94e17432   # the same -> bl page+0x
 
 # ---- Native cheats, third tranche (1.4.3 verified sites matched against 1.4.3 main 277178B7DBA1B6D4).
 set native_horse_stamina TOTK_CHEAT_HORSE_STAMINA 0
-site native_horse_stamina main 233765c 71000508 d503201f   # subs w8, w8, #1 -> nop: horse spurs never deplete
+site native_horse_stamina main 233765c 71000508 71000108   # subtract zero to keep the spurs and update NZCV
 set native_weapon_charge TOTK_CHEAT_WEAPON_CHARGE 0
 site native_weapon_charge main 1b7a48c 1e201c20 1e211000   # weapon charge step -> 3.0
 set native_attack_speed_1_5 TOTK_CHEAT_ATTACK_SPEED_1_5 0

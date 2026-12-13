@@ -1363,7 +1363,7 @@ site native_pickup_8 main 162a408 52800021 52800101   # -> 8
 # ---- Native cheats, third tranche (remaining clean code-site cheats from 9B4E43650501A4D4.txt, docs/cheats-native.md).
 # Every original word was verified against 1.2.1 main (9B4E43650501A4D4).
 set native_horse_stamina TOTK_CHEAT_HORSE_STAMINA 0
-site native_horse_stamina main 1cada90 71000508 d503201f   # subs w8, w8, #1 -> nop: horse spurs never deplete
+site native_horse_stamina main 1cada90 71000508 71000108   # subtract zero to keep the spurs and update NZCV
 set native_temperature TOTK_CHEAT_TEMPERATURE 0
 site native_temperature main b7d13c 1a9f57e0 2a1f03e0      # too-cold check -> mov w0, wzr
 site native_temperature main b7d208 1a9fd7e0 2a1f03e0      # too-hot check -> mov w0, wzr

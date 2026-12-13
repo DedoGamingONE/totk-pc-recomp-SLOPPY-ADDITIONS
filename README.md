@@ -23,10 +23,16 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.5
+## What's in 1.4.6
 
-**Highlights from 1.4 through 1.4.5** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.4.6** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
+- **More menu and controller options.** Choose one of five F1 themes, use Traditional Chinese, or adjust
+  DualSense triggers and lightbar colour. The Controls tab also shows the controller battery level.
+- **More gameplay options.** Game 1.2.1 gains 23 native cheats. Four also work on 1.4.3, which now supports
+  the higher Ultrahand part limit.
+- **Mod compatibility and graphics.** Select TKMM options in the Mods tab and merge loose folders with
+  `.tkcl` mods. Lightroot reveals no longer show stripes on affected AMD drivers.
 - **Brazilian Portuguese on game 1.2.1 & multi-locale `.tkcl` merging.** Import `Mals/USpt` from your own 1.4.3 files
   under *F1 › General › Language*, and merge ZGW and other `.tkcl` mods onto every shipped game language.
 - **Record 60-second community benchmarks.** Press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) to save a
@@ -179,7 +185,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.5](#whats-in-145) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.4.6](#whats-in-146) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend and the higher Ultrahand part limit. Durability numbers, ray tracing and cheats start off. |
