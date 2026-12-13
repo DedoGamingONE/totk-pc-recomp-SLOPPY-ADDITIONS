@@ -30,7 +30,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - **General tab** offers common frame rate limits and exact values from 30 to 240 fps.
 - **Hide / show the game HUD on a key or gamepad button** (F12 by default, the Home button bindable for the free
   camera combo too), and the HUD hides on its own while the free camera is on (on by default).
-- **Update from inside the game:** *F1 › General › Updates* checks, downloads and installs a new release and starts
+- **Update from inside the game on Windows:** *F1 › General › Updates* checks, downloads and installs a new release and starts
   the game again, or does it at every start with *Automatic updates*; it downloads only the files that changed and
   lists *What's new* in every release since yours.
 - **Mods merged by the setup:** drop a TKMM `.tkcl` archive such as ZGW into `mods\` and the setup merges it itself.
@@ -38,9 +38,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **On the upstream 0.5.3 preview:** faster game code, frames paced once the GPU has finished them, no stalls when
   a controller connects or drops, and the original TotK Recomp's other fixes up to its 0.5.3 release candidate.
 - **Descend, built in:** while aiming Ascend, click the left stick to aim down through the roof, floor or ground
-  under Link and come out below it (on by default, Quality of life tab).
+  under Link and come out below it (on by default, Quality of life tab). A disabled row names the mod that blocks it.
 - **Quality of life:** Ultrahand part limit 128, durability numbers, a pipeline profiler and the port's high-frame-rate
   fixes.
+- **Master volume** goes up to 200% on the Sound tab. Music, effects and voices keep their own sliders.
 - **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.

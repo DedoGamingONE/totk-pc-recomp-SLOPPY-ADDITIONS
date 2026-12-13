@@ -3,6 +3,13 @@
 Run **ZGW** (and the rest of your TKMM mod list) on **TotK Recomp** on Windows. You do **not** need to copy or paste
 files by hand — the converter window does everything for you.
 
+Using **SLOPPY ADDITIONS** with the original `.tkcl` archive? You can also put it in `mods` and start the game.
+Use the converter below if you already have a TKMM merge. Choose one installation method to avoid duplicate copies.
+
+For **HDPacks** with ZGW on game 1.2.1 or 1.4.3, leave **Extra texture heap** at **0**.
+Open **F1 → Texture packs → Import a downloaded pack**, select the archive and restart.
+[Texture pack guide](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/main/docs/mods.md#hd-texture-packs)
+
 ## Quick start (the easy way)
 
 1. **Merge your mods in TKMM as usual.**

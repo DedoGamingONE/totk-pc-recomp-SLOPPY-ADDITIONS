@@ -1,6 +1,6 @@
 # Settings gallery
 
-Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. These menu-only captures use game 1.2.1. The Texture packs tab comes from the preview build. The other tabs show release 1.4.1. Installed files and hardware can change the rows you see.
+Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. These 16 tabs and focused examples show the Windows release **1.4.3** on game **1.2.1**. Installed files and hardware can change the rows you see.
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -28,7 +28,7 @@ Select **Exact 3D render scale**, type a percentage from 25 to 400 and press Ent
 
 [![Lighting tab](images/tabs/lighting.png)](images/tabs/lighting.png)
 
-Start with one effect and watch the frame time. Leave hardware ray tracing off while shadow flicker is unresolved. [Rows and defaults](settings-menu/lighting.md)
+Start with one effect and watch the frame time. Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows and defaults](settings-menu/lighting.md)
 
 ## Anti-aliasing
 
@@ -88,19 +88,34 @@ Set the screenshot and HUD shortcuts here. F12 hides the HUD by default. [Check 
 
 [![Sound tab](images/tabs/sound.png)](images/tabs/sound.png)
 
-Keep music and voices while muting specific cues such as the pickup chime. Restart after changing a mute. [Rows and defaults](settings-menu/sound.md)
+Master volume ranges from 0 to 200% and starts at 100%. Keep music and voices while muting specific cues such as the pickup chime. Restart after changing a mute. [Rows and defaults](settings-menu/sound.md)
+
+### Master volume
+
+[![Master volume at 200% with the three individual sliders at 100%](images/focus/volume.png)](images/focus/volume.png)
+
+The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds can distort above 100%.
 
 ## General
 
 [![General tab](images/tabs/general.png)](images/tabs/general.png)
 
-Automatic updates are optional. For an exact frame rate, scroll to the top of this tab and enter 30–240 fps. [Rows and defaults](settings-menu/general.md)
+On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. For an exact frame rate, scroll to the top of this tab and enter 30–240 fps. [Rows and defaults](settings-menu/general.md)
+
+### Menu backgrounds
+
+[![General showing the background fit, darkening and blur controls](images/focus/background.png)](images/focus/background.png)
+
+Place a PNG, JPG, BMP or TGA in `backgrounds` beside the executable. Choose **Reload list** and pick the picture under **Background image**.
+**Cover** fills the screen and crops the edges. **Contain** keeps the entire image visible with bars as needed.
+**Stretch** fills the screen by changing the proportions. Adjust **Darken** and **Blur** to keep text readable.
+Choose **Off** to return to the game view.
 
 ### Read What’s new
 
 [![Read What’s new](images/focus/notes.png)](images/focus/notes.png)
 
-After an update check, select **What's new** to see changes since the installed release. This example uses the 1.4.1 release notes.
+After an update check, select **What's new** to see changes since the installed release. This example uses the 1.4.3 release notes.
 
 ## Advanced
 
@@ -124,7 +139,7 @@ Enable or disable a mod, then restart. Higher entries win when two mods replace 
 
 [![Texture packs tab](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
 
-Import a downloaded archive, then restart. When a mod and a texture pack replace the same texture, the mod takes priority. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
+Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs. In this example the orange message counts files supplied by other mods. Open **Mods** to see which ones. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
 
 ## Cheats
 
@@ -137,3 +152,10 @@ Native switches start off. Available cheats depend on your game update and insta
 [![Quality of life tab](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
 
 Descend and the higher Ultrahand limit start on. Durability numbers and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
+
+### Descend conflicts
+
+[![Descend disabled by the installed Ultimate Ascend mod](images/focus/descend-conflict.png)](images/focus/descend-conflict.png)
+
+A mod that changes the same code takes priority. Here the separate Ultimate Ascend mod replaces built-in Descend.
+To use the built-in version, disable the named mod in **Mods** and restart. [Check bindings and logs](controls.md#descend-with-remapped-controls).

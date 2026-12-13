@@ -418,13 +418,16 @@ seconds, to check that no frame waits for it.
 
 ## Descend with remapped controls
 
-Enable **F1 → Quality of life → Descend** and aim Ascend. Press the control assigned to **Left stick click**
+Check **F1 → Quality of life → Descend** first. If the row is greyed out, read the explanation on the right.
+When it names a mod, disable that mod in **F1 → Mods** and restart to use built-in Descend.
+[See the conflict message](settings-gallery.md#descend-conflicts).
+
+With Descend enabled, aim Ascend. Press the control assigned to **Left stick click**
 (default L3 or Left Ctrl). With a valid downward destination, press A to travel.
 
 If Link crouches instead, search `logs/totk.log` for `replaces the built-in Descend`. A mod that changes the
 same code takes priority at startup. In [issue #53](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/53)
-the recording contained `LCLICK` events and the log named Master Cycle Zero. Disable the named mod in **F1 → Mods**,
-restart and test again. The Quality of life switch cannot override a conflicting mod.
+the recording contained `LCLICK` events and the log named Master Cycle Zero. The Quality of life switch cannot override a conflicting mod.
 
 If the log shows no conflict, check **F1 → Keybinds**. A custom gamepad binding replaces the default unless it
 includes `pad:default`. For example, `bind_lclick = key:default, pad:lpaddle1` keeps Left Ctrl and assigns

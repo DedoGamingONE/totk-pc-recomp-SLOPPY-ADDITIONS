@@ -8,8 +8,9 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 [![Release date](https://img.shields.io/github/release-date/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS?label=released)][latest-release]
 [![Downloads](https://img.shields.io/github/downloads/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/total)][latest-release]
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/SwQAXwrNHd)
+[![Leave a tip for EmperorRK](https://img.shields.io/badge/Leave_a_tip-DonationAlerts-DC5424)](https://www.donationalerts.com/r/emperorrk)
 
-**[Download for Windows][latest-release]** · [Linux (experimental)](#linux-experimental) · [Install](#installing) · [Update](#updating)
+**[Download for Windows][latest-release]** · **[Download for Linux (experimental)][latest-release]** · [Linux guide](#linux-experimental) · [Install](#installing) · [Update](#updating)
 
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
@@ -24,13 +25,15 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 ## What's in 1.4.3
 
-**New in 1.4 to 1.4.3** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.4.3** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **Add texture packs from the menu.** The new Texture packs tab imports an HDPacks archive and runs it beside ZGW.
-- **Put your own picture behind the menu.** Drop it in `backgrounds`, pick it on the General tab, then fit, darken or blur it.
-- **Play faster on game 1.2.1.** A new speed profile cut frame times by 6 to 14 % in tests, and starts with ZGW lost 1.5 seconds.
-- **Beat Colgera at 60 fps on game 1.2.1.** The boss now turns at the right rate and starts its second phase; shrine
-  floors, Hyrule Castle's floor and the monks' glow draw correctly; saves and audio are safer; volume goes to 200%.
+- **Add texture packs from the menu.** [Import a ZIP, 7z or RAR](#texture-packs) and run HDPacks alongside ZGW with **Extra texture heap** at 0.
+- **Put your own picture behind the menu.** Choose an image on [General](#menu-backgrounds), then fit, darken or blur it.
+- **Play faster on game 1.2.1.** With ZGW, [measured frame times](#performance) fell by 6–14%. Descend setup at launch took 15 ms, down from 1.6 seconds.
+- **Beat Colgera at 60 fps on game 1.2.1.** The boss turns at the right rate and starts its second phase.
+  The update also fixes shrine floors, Hyrule Castle's floor and the monks' glow.
+- **Adjust master volume up to 200%.** The [Sound tab](docs/settings-gallery.md#sound) keeps separate controls for music, effects and voices.
+- **Find out why Descend is unavailable.** A [greyed-out row](docs/settings-gallery.md#descend-conflicts) names the mod that blocks it.
 - **Try the experimental Linux AppImage.** Untested on real Linux so far; see [Linux (experimental)](#linux-experimental).
 - **Enter exact values.** Click a slider, type a number and press Enter. The Screen tab accepts custom game
   resolutions from 1280×720 to 7680×4320 and render scales from 25% to 400%.
@@ -38,18 +41,19 @@ Windows is the supported platform. Each release also has an experimental, untest
   Save colour presets and pick them from a list.
 - **Shoot smoother camera moves.** Record and save keyframe paths. Photo mode now keeps blur steady on still
   shots and eases autofocus past objects that briefly cross the centre.
-- **Spend less time waiting.** In recorded tests the controller prompt step fell from about 150 to 30 seconds.
+- **Spend less time waiting.** On game 1.4.3, setup found functions in about 3 seconds, down from 109.
+  Generating controller prompts took about 30 seconds, down from 150.
   With unchanged ZGW mods the game code started in 4.8 seconds, down from 7.9.
 - **Fit larger texture packs on game 1.2.1.** More memory is available for textures, distant grass and shadows,
   with or without ZGW.
 
 > [!WARNING]
 > Leave **hardware ray tracing off**. The geometry fix in 1.4 addresses missing objects.
-> [Shadow flickering](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37) remains an open report.
+> The Lighting tab marks the feature as broken because [shadows still flicker](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37).
 
-| [Display and scaling](docs/settings-gallery.md#screen) | [Colour and presets](docs/settings-gallery.md#color) | [Photo mode](docs/settings-gallery.md#free-camera) |
+| [Texture packs](#texture-packs) | [Menu backgrounds](#menu-backgrounds) | [Photo mode](docs/settings-gallery.md#free-camera) |
 |---|---|---|
-| [![Custom game resolution](docs/images/tabs/screen.png)](docs/settings-gallery.md#screen) | [![SDR Chroma](docs/images/tabs/color.png)](docs/settings-gallery.md#color) | [![Depth of field](docs/images/focus/depth.png)](docs/settings-gallery.md#free-camera) |
+| [![Import a pack](docs/images/tabs/texture-packs.png)](docs/settings-gallery.md#texture-packs) | [![Background controls](docs/images/focus/background.png)](docs/settings-gallery.md#menu-backgrounds) | [![Depth of field](docs/images/focus/depth.png)](docs/settings-gallery.md#free-camera) |
 
 **[All 16 tabs in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
 [Controls](#controls-and-hotkeys) · [Mods and ZGW](#zgw-mod-support) · [Limitations](#known-limitations) ·
@@ -102,9 +106,14 @@ Building from source instead: [docs/building.md](docs/building.md#linux-in-progr
 
 ### Updating
 
-Every release has one download, `SLOPPY-ADDITIONS-<version>-windows.zip`, for installing and updating. Saves,
-settings and mods stay in the install folder (the one with `totk.exe`) and are kept either way. Back up
-`profile\save` in the install folder first anyway.
+Back up `profile/save` first. Both platforms keep your saves, settings and mods when you select the existing install folder.
+
+| Platform | How to update |
+|---|---|
+| Windows | Use **F1 → General → Updates** or run the setup from the latest `-windows.zip`. |
+| [Linux (experimental)](#linux-experimental) | Download the new `-linux-x86_64.AppImage`, make it executable and run it on the same folder. |
+
+The following steps apply to Windows.
 
 **From the game (recommended):** in the settings menu (`F1`), *General*, *Updates*, press *Check for updates*, then
 *Download update* and, when it is ready, *Install now*. The game fetches only the files of the new release that differ
@@ -171,12 +180,15 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 | Feature | Where | Game update | Default |
 |---|---|---|---|
+| [Import ZIP, 7z or RAR texture packs](#texture-packs) | Texture packs | both | no pack installed |
+| [Menu background, fit, darkening and blur](#menu-backgrounds) | General | both | off |
+| [Master volume up to 200%](docs/settings-gallery.md#master-volume) | Sound | both | 100% |
 | [Custom resolution and exact render scale](docs/settings-gallery.md#screen) | Screen | both | 1920×1080, game scale |
 | [SDR and HDR Chroma](docs/settings-gallery.md#color) | Color | both | 100% |
 | [Camera paths and depth of field](docs/settings-gallery.md#free-camera) | Free camera | both | blur off |
-| [Descend](#quality-of-life-and-the-ports-fixes): Ascend downward through roofs, floors and ground (built in) | Quality of life | both | on |
-| [Update from inside the game](#updating), automatic updates | General › Updates | both | manual |
-| [Changed-files-only updates](#updating), *What's new* list, seconds-long relink | General › Updates | both | — |
+| [Descend](#quality-of-life-and-the-ports-fixes): aim downward or see which mod blocks it | Quality of life | both | on |
+| [Update from inside the game](#updating), automatic updates | General › Updates (Windows) | both | manual |
+| [Changed-files-only updates](#updating), *What's new* list, seconds-long relink | General › Updates (Windows) | both | — |
 | [Mod archives (`.tkcl`) merged by the setup](docs/mods.md#tkmm-archives-tkcl) | `mods\` folder | both | on |
 | [Keybinds tab](#controls-and-hotkeys): remapping, screenshot key, colour bypass key, Capture button | Keybinds | both | — |
 | [Hide / show the HUD](#controls-and-hotkeys), hides with the free camera | Keybinds, Free camera | both | on (F12) |
@@ -203,6 +215,22 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 [Browse every tab with screenshots](docs/settings-gallery.md) · [Look up a setting by name](docs/settings-menu.md)
 
+### Texture packs
+
+Open **F1 → Texture packs → Get it on Nexus Mods** and download the full HDPacks 4K archive.
+Choose **Import a downloaded pack**, select the ZIP, 7z or RAR file and restart. Allow 8.1 GiB free for HDPacks v1.0.
+Leave **Extra texture heap** at **0** with ZGW on game 1.2.1 or 1.4.3.
+
+Other mods win texture conflicts. Check the overridden file count on **Texture packs** and the mod names on **Mods**.
+To play without a pack, switch it off and restart. [Screenshot](docs/settings-gallery.md#texture-packs) ·
+[Installation and troubleshooting](docs/mods.md#hd-texture-packs)
+
+### Menu backgrounds
+
+Put a PNG, JPG, BMP or TGA in `backgrounds` beside `totk.exe`. Open **F1 → General**, select **Reload list**,
+then choose **Background image**. Adjust **Fit**, **Darken** and **Blur** while the menu is open.
+Choose **Off** to see the game behind the menu again. [See the controls](docs/settings-gallery.md#menu-backgrounds)
+
 ### Graphics suite
 
 <details>
@@ -225,7 +253,7 @@ game's picture changes. All of it is off by default; the [Performance](#performa
 Every option, its cost and its caveats: [docs/graphics-suite.md](docs/graphics-suite.md).
 
 <p>
-<img src="docs/images/tabs/lighting.png" width="420" alt="The Lighting tab: shadow map size, shadow resolution and range, soft and contact shadows, XeGTAO and SSR rows">
+<img src="docs/images/tabs/lighting.png" width="420" alt="Lighting with the hardware ray tracing warning selected and ray tracing off">
 <img src="docs/images/tabs/anti-aliasing.png" width="420" alt="The Anti-aliasing tab: FXAA, SMAA, hardware MSAA and the SSAA downscale filter, with MSAA's measured cost">
 </p>
 
@@ -272,8 +300,7 @@ D-pad or arrow keys move, `A` picks. `Continue` (or `Esc`/`F1`) closes the menu,
 when it closes.
 
 More: what each tab is for in [docs/menu.md](docs/menu.md); every row with the ini key it writes, one page per tab,
-in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. The menu pictures in this repository show
-the port's overlay alone, with no game picture behind it.
+in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. The screenshots show the menu over black or an abstract background, without a game frame.
 
 </details>
 
@@ -332,6 +359,7 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
 - **Descend,** built in and on by default (game 1.2.1 and 1.4.3): while aiming Ascend, press [Left stick click](docs/controls.md#descend-with-remapped-controls) to aim
   down. A green marker shows where Link comes out under the roof, floor or ground he stands on, and A takes him there
   through Ascend's own preview, or down to the Depths where a route leads there. The Quality of life tab switches it.
+  A greyed-out Descend row names the conflicting mod. [See an example](docs/settings-gallery.md#descend-conflicts).
   Based on [Ultimate Ascend](https://gamebanana.com/mods/734679) (MIT).
 - **Quality-of-life tab:** the Ultrahand part limit raised from 21 to 128 (on by default), and **Durability numbers** (off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
 - **Sound mutes** (Sound tab, five switches, each off by default and applied at the next start): the item pickup
@@ -346,7 +374,7 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
 
 <p>
 <img src="docs/images/tabs/quality-of-life.png" width="420" alt="The Quality of life tab: Ultrahand part unlimited, Durability numbers, Descend (focused, with its description) and Hide item sparkle">
-<img src="docs/images/tabs/sound.png" width="420" alt="The Sound tab: the volume sliders and the five mutes, Mute pickup chime focused with its description">
+<img src="docs/images/tabs/sound.png" width="420" alt="Master volume and individual sound controls on the Sound tab">
 </p>
 
 ### ZGW mod support
@@ -356,14 +384,24 @@ Put `ZGW-1.0.8.tkcl` in `mods\` and start the game. Use a merge for your game up
 
 ### From upstream
 
-Everything the base port does is unchanged: custom resolutions and FSR 1 / DLSS / DLAA / FSR 3.1 / FSR 4 upscaling,
-HDR10, ultrawide and odd screen shapes, anisotropic filtering, keyboard/mouse/gamepad with rumble and gyro, surround
-sound, a 12-language setup and menu, shaders prepared at install, RomFS/TKMM/ExeFS mods and HD texture packs
-([docs/mods.md](docs/mods.md)), and Atmosphère cheats. The fork does not change the recompiled game's logic, the
-emulation, the audio and input behaviour or the mod formats. The
-[upstream project](https://github.com/valentderah/totk-pc-recomp) has the detail.
+The fork builds on the [upstream project](https://github.com/valentderah/totk-pc-recomp).
+It includes HDR10, ultrawide display support, anisotropic filtering, gyro and rumble, keyboard and mouse controls,
+surround sound, a 12-language setup and menu, shader preparation, [mods](docs/mods.md) and [cheat files](docs/cheats.md).
+Upscaling options include FSR 1, FSR 3.1, FSR 4 and DLSS, with DLAA for native resolution.
+[Linux availability differs](#linux-experimental).
 
 ## Performance
+
+With ZGW on game 1.2.1, the new speed profile reduced frame times by 6–14% in repeated tests.
+Lower numbers mean faster frames. Game 1.4.3 kept its earlier profile.
+
+| Scene | Release 1.4.2 | Release 1.4.3 |
+|---|---:|---:|
+| Lookout Landing | 7.3 ms | 6.9 ms |
+| Hyrule Field | 6.2 ms | 5.7 ms |
+| Tall grass | 5.8 ms | 5.0 ms |
+
+[Release notes and test details](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/tag/v1.4.3)
 
 <details>
 <summary>Measurements and test conditions</summary>
@@ -372,7 +410,7 @@ GPU time of one frame of the cave test scene on an RTX 4090 at native 3840×2160
 
 | Scenario | GPU ms at 4K | What it adds |
 |---|---:|---|
-| **The port alone**, every fork option off | **5.30** | — |
+| **Base port**, every fork option off | **5.30** | — |
 | **+ SSR/SSGI, XeGTAO, SMAA and colour grading** | **10.51** | +5.21 ms |
 
 MSAA is left out on purpose: 4x costs 8.52 ms, more than the screen-space techniques combined. These are GPU times only;
@@ -440,6 +478,13 @@ Testers: [docs/tester-guide.md](docs/tester-guide.md). Contributors: [CONTRIBUTI
 | `recomplauncher.json` | the manifest [RecompLauncher](https://recomplauncher.com) reads from a release; named for this fork (`name` and `repo`) ([docs/installer.md](docs/installer.md)) |
 | `VERSION` | the fork's version, stamped into the setup |
 | `AGENTS.md`, `CLAUDE.md` | instructions for AI coding agents working on the repo |
+
+## Support the project
+
+If you enjoy SLOPPY ADDITIONS, you can [leave EmperorRK a tip on DonationAlerts](https://www.donationalerts.com/r/emperorrk)
+to support development, testing and documentation. Tips are optional. All features remain free.
+
+You can also [support Valent's original TotK Recomp project](https://www.donationalerts.com/r/valentderah).
 
 ## Credits
 

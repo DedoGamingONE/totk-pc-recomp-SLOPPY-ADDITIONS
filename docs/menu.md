@@ -44,14 +44,14 @@ row in General.
 | 6 | **Free camera** | ~19 | the free camera and the film tools: lens, flight, slow motion, spline path, depth of field |
 | 7 | **Controls** | ~21 | pad, motion, rumble, mouse, gameplay, analog sticks |
 | 8 | **Keybinds** | page | port hotkeys (screenshots, free camera, color bypass, quick save, cursor, walk), fixed shortcuts, Switch button remapping |
-| 9 | **Sound** | 6 | volumes, speakers, output device |
-| 10 | **General** | 11 | frame rate limit, frame generation, queue, console mode, play time, both languages, Discord |
+| 9 | **Sound** | 11 | volume, five cue mutes, speakers and output device |
+| 10 | **General** | varies | frame rate, play time, languages, Discord, menu background, updates and build |
 | 11 | **Advanced** | 35 | scheduling, shaders, textures, render fixes, Vulkan, diagnostics |
 | 12 | **Amiibo** | page | the amiibo browser and scanning |
 | 13 | **Mods** | list | the installed mod list and the rebuild |
 | 14 | **Texture packs** | list | the HD texture packs in the mods folder, the 4K pack's download page and its import |
 | 15 | **Cheats** | list | the port's own switches, then the cheats from enabled mods |
-| 16 | **Quality of life** | 1 | gameplay patches: the Ultrahand part limit (see below) |
+| 16 | **Quality of life** | 4 | Ultrahand, durability numbers, Descend and item sparkle |
 
 ## Screen
 
@@ -69,6 +69,9 @@ Everything that decides how light, shadow and reflection are worked out. Section
 shadow resolution, shadow cascade range, soft shadows, contact shadows), **Ambient occlusion** (XeGTAO with strength and
 world radius), **Screen-space reflections**, **Screen-space GI**, **Hardware ray tracing** (mode, strength, shadow
 softness, RT world static cache) and **Style** (cel shading).
+
+Leave **Hardware ray tracing (broken)** off. Shadows still flicker with it enabled.
+[See the warning in Lighting](settings-gallery.md#lighting).
 
 A fixed shadow map and the grass range share one heap budget — see
 [graphics-suite.md](graphics-suite.md#settings) for the ceiling and what happens when a pair does not fit.
@@ -151,7 +154,9 @@ All remappable bindings and port hotkeys in one place (`runtime/ui/binds_page.cp
 
 ## Sound
 
-**6 rows:** Volume, Music, SFX, Voice, Speakers (stereo / surround), output device.
+**Volume** adjusts the master level from 0 to 200% and starts at 100%. Music, SFX and Voice each have a separate
+0–100% slider. Five switches mute the pickup chime, talk cue, action cue, pouch-full cue and dialogue clicks
+individually after a restart. Choose stereo or surround and the output device here too. [Screenshot](settings-gallery.md#sound)
 
 ## General
 
@@ -161,6 +166,12 @@ for live view support in the updated ZGW companion app map editions) and Coordin
 to a file for the companion app, with nothing drawn). **Language:** Game language, Menu language.
 **Presence:** Discord Rich Presence. **Build:** the port version and the game update — what a bug report asks for first,
 and where it moved when the title line became the tab strip.
+
+**Menu background.** Put a PNG, JPG, BMP or TGA in `backgrounds` next to the executable. Select **Reload list**
+and choose **Background image**. The default is Off. [Compare the fit options](settings-gallery.md#menu-backgrounds).
+
+**Updates.** Windows can check for updates, install them and display release notes here. On Linux,
+[run the new AppImage](../README.md#updating) against the existing installation.
 
 ## Advanced
 
@@ -201,13 +212,11 @@ The split above was made because three tabs carried most of the rows and two car
 
 ## Quality of life
 
-Tweaks that change how the game plays rather than how it looks. Each is a code patch set from the version's patch table,
-so a switch costs one byte load at its site and takes effect at once - no restart, no memory write of ours, and the game's
-own instruction runs again the moment the switch goes off.
+Descend and the higher Ultrahand limit are on by default. Durability numbers and Hide item sparkle start off.
 
 | row | what it does |
 |---|---|
 | Ultrahand part limit | raises Ultrahand's cap from 21 parts to 128. The cap is enforced by five separate gates in the game (attach gate, bond-list cap, safety valve, bind-point reject, overflow walk), all patched together; measured sites are in `recomp/patches-v121.txt`. Off is vanilla. A build past roughly 40 parts is untested |
 | Durability numbers | while the weapon (right), bow (right while aiming) or shield (left) quick-select is open, draws the hovered item's remaining uses above the selection frame, hidden while the strip slides and shown again once the cursor locks on the next item. The equipped item's count comes live from the durability read hook, and any other hovered item's from GameData by its offset from the equipped slot. Game versions 1.2.1 and 1.4.3; nothing is drawn while infinite durability is on. Off (the default) is the stock strip |
-
-Shield surfing and Descend will live here too, as they are built.
+| Descend | While aiming Ascend, press Left stick click to aim down. A greyed-out row explains what prevents it from running and names any mod that replaces it. [Troubleshooting](controls.md#descend-with-remapped-controls) |
+| Hide item sparkle | Removes the glint on items on the ground after restart. You can still pick them up. |

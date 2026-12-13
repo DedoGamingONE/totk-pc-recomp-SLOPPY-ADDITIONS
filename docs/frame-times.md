@@ -5,9 +5,9 @@ Three scenarios, because those are the choices a player actually makes: **the or
 grading) with ray tracing off.
 
 > [!NOTE]
-> The ray tracing figures below come from the earlier 0.5.1 measurement. Hardware ray tracing is partly broken in the
-> 1.3 line and a working implementation is in the [plans](../ROADMAP.md#ray-tracing); it is kept here only because its
-> 1.59 ms was part of that profiled frame.
+> The ray tracing figures below come from the earlier 0.5.1 measurement. The 1.59 ms cost belongs to that
+> profiled frame. Leave hardware ray tracing off in 1.4.3 because [shadows still flicker](../ROADMAP.md#ray-tracing).
+> For the more recent ZGW measurements see the [release comparison](../README.md#performance).
 
 The costs are the in-game profiler's breakdown of **one frame** of the cave test scene on an RTX 4090 at native 3840×2160.
 They add up to that frame's measured GPU total of 20.70 ms, so the profile is internally consistent:
