@@ -45,6 +45,7 @@
 #include "audio_cat.h"
 #include "platform/platform.h"
 #include "restbl.h"
+#include "dialogue_hint.h"
 #include "sha256.h"
 
 #include <zstd.h>
@@ -1317,6 +1318,51 @@ static int is_layout_archive(const char *name) {
     return !strncmp(name, head, sizeof head - 1) && ends_with(name, ".Nin_NX_NVN.blarc.zs");
 }
 
+typedef struct { size_t off, size; const uint8_t *raw; unsigned count; } BalloonLayout;
+
+static void find_balloon(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    if (strcmp(name, "blyt/PaBalloonMessage_00.bflyt")) return;
+    BalloonLayout *b = ctx;
+    b->off = (size_t)(data - b->raw);
+    b->size = size;
+    b->count++;
+}
+
+// Use the winning Common archive after the mod and aspect-ratio edits. Keep the shared icon texture
+// intact because the quest log and notifications also use it.
+static void dialogue_hint_overlay(void) {
+    if (!cfg_bool("TOTK_HIDE_DIALOGUE_HINT")) return;
+    uint64_t i = lower("UI/LayoutArchive/Common.Product.");
+    if (i >= file_count || !is_layout_archive(entry_name(entry(i)))) return;
+    const char *rel = entry_name(entry(i)), *keeps = "the speech bubbles keep their quest icon";
+    Overlay *base;
+    size_t n, rn = 0;
+    void *in = read_served(rel, &base, &n, keeps);
+    if (!in) return;
+    Packs ps = {0};
+    packs_open(&ps);
+    uint8_t *raw = pack_unpack(&ps, in, n, &rn);
+    packs_close(&ps);
+    free(in);
+    BalloonLayout b = {.raw = raw};
+    if (!raw || !restbl_sarc_each(raw, rn, find_balloon, &b) || b.count != 1 ||
+        !hide_balloon_hint(raw + b.off, b.size)) {
+        rt_log("RomFS: unrecognised balloon layout in %s, %s", rel, keeps);
+        free(raw);
+        return;
+    }
+    size_t cap = ZSTD_compressBound(rn);
+    void *z = malloc(cap);
+    size_t zn = z ? ZSTD_compress(z, cap, raw, rn, 3) : 0;
+    free(raw);
+    if (!z || ZSTD_isError(zn)) {
+        free(z);
+        rt_log("RomFS: cannot compress %s, %s", rel, keeps);
+        return;
+    }
+    serve_generated(rel, base, z, zn, "dialogue", "speech bubble quest icon hidden", keeps);
+}
+
 // 1 when an overlay the port's patches loaded (not a mod's, not TOTK_ROMFS_MODS) replaces the UI layout archive
 // (layout_overlay). Called before overlay_contest, which drops the losers.
 static int port_layout_loaded(void) {
@@ -1463,6 +1509,7 @@ static void overlay_init(void) {
     camera_overlay();
     slink_overlay();
     elink_overlay();
+    dialogue_hint_overlay();
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
     for (size_t k = 1; k < noverlay; k++)   // overlay_contest left one per file; the generated ones replace in place

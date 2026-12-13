@@ -312,6 +312,7 @@ static const char *const known[] = {
     "HDR_PEAK_NITS",
     "HDR_UI_NITS",
     "HEAP_LAZY",
+    "HIDE_DIALOGUE_HINT",
     "HIDE_ITEM_SPARKLE",
     "HIGHFPS_FIX",
     "HORSE_SPUR_CHIME_FIX",
@@ -928,7 +929,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_DURABILITY", "cheats"}, {"CHEAT_FALL_DAMAGE", "cheats"}, {"CHEAT_FOOD", "cheats"},
     {"CHEAT_FREE_SHOPPING", "cheats"}, {"CHEAT_GLIDER", "cheats"}, {"CHEAT_HEALTH", "cheats"},
     {"CHEAT_PICKUP", "cheats"}, {"CHEAT_STAMINA", "cheats"}, {"CHEAT_STEALTH", "cheats"},
-    {"CHEAT_TIMESTOP", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_TIMESTOP", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
     {"FREECAM_ROLL", "input"},
@@ -1313,6 +1314,7 @@ static const CfgMeta metas[] = {
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
     {"DESCEND", "1", "0|1", LIVE},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods.c descend_apply)
+    {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART},
     {"HIDE_ITEM_SPARKLE", "0", "0|1", RESTART},   // sound_mutes.c item_sparkle_build: the effect-link table romfs.c serves
     {"COORDS", "0", "0|1", LIVE},
     {"COORDS_FEED", "0", "0|1", LIVE},
