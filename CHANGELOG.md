@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Dream Home Limit++ (1.2.1 & 1.4.3):** optional BYO lifter support for Dream Home Limit++ 2.0 (`recomp/dream_home.py`)
+  allowing 128 rooms and 99 shop stock via **F1 → Quality of life → Dream Home Limit++** (`dream_home` under `[cheats]`,
+  off by default, restart required), plus Ultrahand part unlimited support on game 1.4.3.
 - **TKMM native support:** conflict-only TkSharp merging for loose folder mods alongside `.tkcl` archives, game-language-aware
   Mals merging, `.tkcl` option group selection in `totk.ini` (`mods_options`) and *F1 › Mods*, and an optional portable
   Windows TKMM desktop build (`tools/tkmm/build_desktop.py`) with **Merge & play**.

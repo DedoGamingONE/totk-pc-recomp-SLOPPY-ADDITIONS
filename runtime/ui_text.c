@@ -1072,6 +1072,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OV_SCALE_DOWN] = "bilinear (FSR only enlarges)",
     [UI_MENU_TAB_CHEATS] = "Cheats",
     [UI_MENU_TAB_QOL] = "Quality of life",
+    [UI_MENU_DREAM_HOME] = "Dream Home Limit++",
+    [UI_MENU_DREAM_HOME_DESC] = "Allows 128 rooms and stocks 99 of most room types. Restart required. Back up your save first. "
+                                "Keep this on for expanded homes. Leave Ultrahand part unlimited on for large builds.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_CHEATS_NONE] = "No cheats for this game version. A mod's cheats are an Atmosphere cheat file in its "

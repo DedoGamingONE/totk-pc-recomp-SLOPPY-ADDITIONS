@@ -2631,6 +2631,9 @@ static void tab_qol(float scale) {
     // the first row sat next to the tab list and the second wrapped under it, across the tab names
     opt_begin("##qol", scale);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    // House save arrays are sized at startup. Never switch these hooks in a running world.
+    if (rt_patch_set("dream_home") >= 0)
+        opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing

@@ -35,7 +35,7 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 | **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done |
 | **Better inventory** | In the inventory screen: turn Link with the right stick, zoom to the head, torso or legs for an armour piece, preview armour on Link before equipping it, and cycle camera poses. Rotation and zoom come first; preview and poses after them. Our own code, so it works beside ZGW. | Later |
 | **Ascend upgrades** | The other half of the Ultimate Ascend mod: a larger Ascend search range and ascending through the Depths ceiling. | Later: after Descend |
-| **More rooms in a house** | Raise the dream-home room limit above 15. | Later: needs a save test |
+| **More rooms in a house** | [Dream Home Limit++](docs/mods.md#dream-home-limit-on-121-and-143) allows 128 rooms on both builds. | Needs a save and reload test above 15 rooms |
 | **Custom map pins** | More map pins, with a colour per label. | Later: needs the same save test |
 | **Spawning actors** | Spawn a chosen actor near Link. | Later |
 
