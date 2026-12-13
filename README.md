@@ -447,6 +447,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 | GPU | Resolution | CPU | Build / Game | Preset & scale | FG | Mods | Avg FPS | 1% / 0.1% low |
 |---|---|---|---|---|---|---|---:|---:|
 | NVIDIA GeForce RTX 3050 | 1920x1080 | AMD Ryzen 5 4500 6-Core Processor (12 threads) | 1.4.5-custom+68a006ef / 1.2.1 | Entry desktop (game) | off | 2 active (includes ZGW) | 55.3 | 38.5 / 30.3 |
+| NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 57.1 / 54.8 |
 | NVIDIA GeForce RTX 4090 | 3840x2160 | AMD Ryzen 9 9900X 12-Core Processor (24 threads) | 1.4.5-custom+68a006ef / 1.2.1 | High-end desktop (100) | off | 3 active (includes ZGW) | 95.4 | 60.6 / 53.3 |
 
 <details>
@@ -454,8 +455,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 
 | GPU | Resolution | CPU | Build / Game | Preset & scale | FG | Mods | Avg FPS | 1% / 0.1% low | Note |
 |---|---|---|---|---|---|---|---:|---:|---|
-| NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 52.6 / 50.0 | shader warm-up, scene: location unconfirmed |
-| NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 57.1 / 54.8 | scene: location unconfirmed |
+| NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 52.6 / 50.0 | shader warm-up |
 
 </details>
 <!-- BENCH_TABLE_END -->
