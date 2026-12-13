@@ -54,6 +54,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Coordinates feed stutter fix (#76):** `live-position.json` is now written on a dedicated background thread without
+  synchronous `FlushFileBuffers` / `MOVEFILE_WRITE_THROUGH` flushes on the present thread, and skips redundant writes
+  while Link is standing still (keeping a 2-second heartbeat).
 - **Heap growth with multiple plugins:** unrelated second code plugins (such as Zonai Fieldworks alongside ZGW) no
   longer clamp `TextureHeap` growth or re-enable the 3008 MiB pool cap, preventing continuous Panic Blood Moons with 4K
   texture packs (`TOTK_TEX_HEAP_EXTRA_MB`). Also settles resolution heap budgets before reserving the texture pool.
