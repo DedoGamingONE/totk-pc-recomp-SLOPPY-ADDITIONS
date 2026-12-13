@@ -22,10 +22,13 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.2
+## What's in 1.4.3
 
-**New in 1.4 to 1.4.2** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**New in 1.4 to 1.4.3** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
+- **Add texture packs from the menu.** The new Texture packs tab imports an HDPacks archive and runs it beside ZGW.
+- **Put your own picture behind the menu.** Drop it in `backgrounds`, pick it on the General tab, then fit, darken or blur it.
+- **Play faster on game 1.2.1.** A new speed profile cut frame times by 6 to 14 % in tests, and starts with ZGW lost 1.5 seconds.
 - **Beat Colgera at 60 fps on game 1.2.1.** The boss now turns at the right rate and starts its second phase; shrine
   floors, Hyrule Castle's floor and the monks' glow draw correctly; saves and audio are safer; volume goes to 200%.
 - **Try the experimental Linux AppImage.** Untested on real Linux so far; see [Linux (experimental)](#linux-experimental).
@@ -155,7 +158,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.2](#whats-in-142) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.4.3](#whats-in-143) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend and the higher Ultrahand part limit. Durability numbers, ray tracing and cheats start off. |
