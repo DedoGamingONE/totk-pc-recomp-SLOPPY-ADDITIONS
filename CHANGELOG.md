@@ -34,7 +34,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Larger heaps on game 1.2.1** leave more room for textures, distant grass and higher-resolution shadows, with or
   without ZGW.
 - **Free camera and photo mode:** orbit, roll, live field of view, slow motion, keyframe paths and depth of field.
-- **14 native cheats, unlimited amiibo and a rare-drop selector,** all off by default.
+- **Native cheats, unlimited amiibo and a rare-drop selector,** all off by default.
 - **Keybinds tab:** every hotkey and the Switch button remapping in one place, a screenshot key, a colour grade
   bypass key, the controller's Capture button and the F9 cursor key.
 - **General tab** offers common frame rate limits and exact values from 30 to 240 fps.
@@ -56,14 +56,18 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.4.6 — 2026-12-13
 
 - **Complete F1 menu translations & Traditional Chinese (`zh-Hant`):** integrated 5,029 TranslateGemma 27B menu
   translations across all 11 TotK languages (including full Traditional Chinese support selectable under
   *F1 › General › Menu language* and `menu_lang = zh-Hant`).
-- **Dream Home Limit++ (1.2.1 & 1.4.3):** optional BYO lifter support for Dream Home Limit++ 2.0 (`recomp/dream_home.py`)
-  allowing 128 rooms and 99 shop stock via **F1 → Quality of life → Dream Home Limit++** (`dream_home` under `[cheats]`,
-  off by default, restart required), plus Ultrahand part unlimited support on game 1.4.3.
+- **Ultrahand on 1.4.3.** Enable *Ultrahand part unlimited* in Quality of life to attach up to 128 parts.
+  The experimental house expansion and its third-party module are excluded from this release.
+- **AMD Lightroot fix.** The Depths map reveal uses a temporary image on affected AMD drivers to prevent
+  horizontal stripes. Other drivers keep their existing default.
+- **Brazilian Portuguese import.** Fixed extraction from a 1.4.3 update NSP and added NSZ unpacking.
+- **Horse stamina compatibility.** The built-in option preserves flag updates when an external cheat
+  also changes horse stamina, avoiding a build failure.
 - **TKMM native support:** conflict-only TkSharp merging for loose folder mods alongside `.tkcl` archives, game-language-aware
   Mals merging, `.tkcl` option group selection in `totk.ini` (`mods_options`) and *F1 › Mods*, and an optional portable
   Windows TKMM desktop build (`tools/tkmm/build_desktop.py`) with **Merge & play**.
