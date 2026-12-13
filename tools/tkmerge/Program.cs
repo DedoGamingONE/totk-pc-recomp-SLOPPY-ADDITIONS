@@ -19,8 +19,10 @@ public static class Program
             Console.Error.WriteLine("Usage:");
             Console.Error.WriteLine("  totk_tkmerge inspect --romfs <install_or_romfs_dir> --mod <path> [--mod <path>...]");
             Console.Error.WriteLine("  totk_tkmerge merge --romfs <install_or_romfs_dir> --out <dir> --mod <name>=<path> [...] [--json-progress]");
-            Console.Error.WriteLine("        [--index <file>]  list every RomFS file written, with its size and hash (preparing one mod)");
-            Console.Error.WriteLine("        [--only <file>]   merge and write only the RomFS paths listed in <file> (the shared files)");
+            Console.Error.WriteLine("        [--index <file>]               list every RomFS file written, with its size and hash (preparing one mod)");
+            Console.Error.WriteLine("        [--only <file>]                merge and write only the RomFS paths listed in <file> (the shared files)");
+            Console.Error.WriteLine("        [--locales <a,b,...>]          Mals locales to merge (default: all locales shipped in romfs.bin)");
+            Console.Error.WriteLine("        [--base-mals <locale>=<file>]  substitute <file> as the vanilla Mals archive for <locale>");
             Console.Error.WriteLine("  totk_tkmerge bench --work <dir>");
             return 1;
         }
@@ -218,14 +220,25 @@ public static class Program
         string? outDir = null;
         string? indexFile = null;
         string? onlyFile = null;
+        string? localesArg = null;
         bool jsonProgress = false;
         var modSpecs = new List<(string Name, string Path)>();
+        var baseMalsSpecs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         for (int i = 0; i < args.Length; i++) {
             if (args[i] == "--romfs" && i + 1 < args.Length) romfsDir = args[++i];
             else if (args[i] == "--out" && i + 1 < args.Length) outDir = args[++i];
             else if (args[i] == "--index" && i + 1 < args.Length) indexFile = args[++i];
             else if (args[i] == "--only" && i + 1 < args.Length) onlyFile = args[++i];
+            else if (args[i] == "--locales" && i + 1 < args.Length) localesArg = args[++i];
+            else if (args[i] == "--base-mals" && i + 1 < args.Length) {
+                string raw = args[++i];
+                int eq = raw.IndexOf('=');
+                if (eq != 4 || eq + 1 >= raw.Length) {
+                    throw new ArgumentException($"--base-mals expects <4-char-locale>=<path>, got '{raw}'.");
+                }
+                baseMalsSpecs[raw[..eq]] = raw[(eq + 1)..];
+            }
             else if (args[i] == "--json-progress") jsonProgress = true;
             else if (args[i] == "--mod" && i + 1 < args.Length) {
                 string raw = args[++i];
@@ -261,6 +274,29 @@ public static class Program
         using var lookup = new TkPackFileLookup(pkStream);
         using var rom = new RecompTkRom(romfsDir, checksums, lookup);
 
+        // Pre-1.4.0 installs (1.2.1) can carry an imported 1.4.3 Brazilian Portuguese archive at
+        // <install>/romfs-pt-br/Mals/EUen.Product.121.sarc.zs. Register it as the vanilla base for EUen unless
+        // an explicit --base-mals EUen=... override was given, so mods' English text diffs merge onto Portuguese.
+        if (rom.GameVersion < 140 && !baseMalsSpecs.ContainsKey("EUen")) {
+            string? autoPtBr = FindInstalledPtBr(romfsDir);
+            if (autoPtBr is not null) {
+                baseMalsSpecs["EUen"] = autoPtBr;
+            }
+        }
+        foreach (var (loc, hostPath) in baseMalsSpecs) {
+            if (!File.Exists(hostPath)) {
+                throw new FileNotFoundException($"--base-mals file for '{loc}' not found: '{hostPath}'.", hostPath);
+            }
+            string? malsRel = rom.FindMalsPath(loc);
+            if (malsRel is not null) {
+                rom.AddBaseOverride(malsRel, hostPath);
+            }
+        }
+
+        string[] allLocales = localesArg is not null
+            ? localesArg.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : (rom.AvailableLocales.Count > 0 ? rom.AvailableLocales.ToArray() : ["USen"]);
+
         var openPackages = new List<(string Name, TkclPackage Pkg, List<TkChangelog> Changelogs)>();
         try {
             long totalItems = 0;
@@ -278,17 +314,26 @@ public static class Program
             // With --only, the merge rebuilds only the shared files: each changelog keeps the entries that write one of
             // the listed paths (ChangelogOutputs), and the writer drops every other file the merge produces.
             HashSet<string>? only = null;
+            string[] locales = allLocales;
             if (onlyFile is not null) {
                 only = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var line in File.ReadAllLines(onlyFile)) {
                     string p = line.Trim().Replace('\\', '/');
                     if (p.Length > 0) only.Add(p.StartsWith("romfs/", StringComparison.OrdinalIgnoreCase) ? p : "romfs/" + p);
                 }
+                locales = allLocales
+                    .Where(loc => rom.FindMalsPath(loc) is { } mp && only.Contains("romfs/" + mp))
+                    .ToArray();
                 for (int i = 0; i < openPackages.Count; i++) {
                     var (name, pkg, cls) = openPackages[i];
-                    openPackages[i] = (name, pkg, cls.Select(cl => OnlyFor(cl, only, rom)).ToList());
+                    openPackages[i] = (name, pkg, cls.Select(cl => OnlyFor(cl, only, rom, keepMals: locales.Length > 0)).ToList());
                 }
-                totalItems = openPackages.Sum(p => p.Changelogs.Sum(c => c.ChangelogFiles.Count + c.MalsFiles.Count));
+                totalItems = openPackages.Sum(p => p.Changelogs.Sum(c => c.ChangelogFiles.Count))
+                    + (openPackages.Any(p => p.Changelogs.Any(c => c.MalsFiles.Count > 0)) ? locales.Length : 0);
+            }
+            else {
+                totalItems = openPackages.Sum(p => p.Changelogs.Sum(c => c.ChangelogFiles.Count))
+                    + (openPackages.Any(p => p.Changelogs.Any(c => c.MalsFiles.Count > 0)) ? locales.Length : 0);
             }
 
             // TOTK_MODS_ORDER is highest-priority FIRST; TkMerger applies LAST-wins, so reverse!
@@ -305,7 +350,7 @@ public static class Program
             Console.SetOut(TextWriter.Null);
             var mergeSw = Stopwatch.StartNew();
             try {
-                var merger = new TkMerger(writer, rom, locales: ["USen"]);
+                var merger = new TkMerger(writer, rom, locales: locales);
                 await merger.MergeAsync(orderedChangelogs, ct);
             }
             finally {
@@ -483,7 +528,7 @@ public static class Program
     /// the Mals archive when it is not listed). Code parts (patches, cheats, plugins, ExeFS files) are left out. The
     /// resource size override entry stays: TkMerger reads the mod's size table through it.
     /// </summary>
-    private static TkChangelog OnlyFor(TkChangelog cl, HashSet<string> only, ITkRom rom)
+    private static TkChangelog OnlyFor(TkChangelog cl, HashSet<string> only, ITkRom rom, bool keepMals)
     {
         var copy = new TkChangelog { BuilderVersion = cl.BuilderVersion, GameVersion = cl.GameVersion, Source = cl.Source };
         foreach (var e in cl.ChangelogFiles) {
@@ -492,8 +537,23 @@ public static class Program
                 copy.ChangelogFiles.Add(e);
             }
         }
-        copy.MalsFiles.AddRange(cl.MalsFiles);
+        if (keepMals) {
+            copy.MalsFiles.AddRange(cl.MalsFiles);
+        }
         return copy;
+    }
+
+    private static string? FindInstalledPtBr(string installOrRomfsDir)
+    {
+        const string rel = "romfs-pt-br/Mals/EUen.Product.121.sarc.zs";
+        string direct = Path.Combine(installOrRomfsDir, rel);
+        if (File.Exists(direct)) return direct;
+        string? parent = Path.GetDirectoryName(Path.GetFullPath(installOrRomfsDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (parent is not null) {
+            string up = Path.Combine(parent, rel);
+            if (File.Exists(up)) return up;
+        }
+        return null;
     }
 
     /// <summary>

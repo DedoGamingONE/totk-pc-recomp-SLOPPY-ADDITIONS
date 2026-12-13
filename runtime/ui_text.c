@@ -433,6 +433,23 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CLIMB_FIX_DESC] = "Keeps climbing walls and ladders at full speed above 60 frames per second, so Link reaches the top.",
     [UI_MENU_GAME_LANG] = "Game language", [UI_MENU_GAME_LANG_DESC] = "Language of the game's text and voices.",
     [UI_MENU_GAME_LANG_AUTO] = "Automatic",
+    [UI_MENU_PTBR_IMPORT] = "Import 1.4.3 Portuguese (Brazil)",
+    [UI_MENU_PTBR_IMPORT_DESC] = "Import Mals/USpt from your own 1.4.3 files (USpt.Product.*.sarc.zs, a 1.4.3 "
+                                 "romfs.bin, or a 1.4.3 update NSP/XCI) to play game 1.2.1 in Brazilian Portuguese. "
+                                 "Mods such as ZGW keep untouched dialogue in Portuguese and overlay their edits in "
+                                 "English.",
+    [UI_MENU_PTBR_REMOVE] = "Remove 1.4.3 Portuguese (Brazil)",
+    [UI_MENU_PTBR_REMOVE_DESC] = "Remove the imported 1.4.3 Brazilian Portuguese text from this 1.2.1 install. "
+                                 "Restart to return to English and re-merge .tkcl mods.",
+    [UI_MENU_PTBR_INSTALLED] = "Installed",
+    [UI_MENU_PTBR_TYPE] = "1.4.3 Portuguese text (.sarc.zs, romfs.bin, .nsp/.xci)",
+    [UI_MENU_PTBR_KEYS_TYPE] = "Switch keys (prod.keys)",
+    [UI_MENU_PTBR_PICKING] = "Choose your 1.4.3 Portuguese file in the window that opened...",
+    [UI_MENU_PTBR_PICKING_KEYS] = "Choose your prod.keys file in the window that opened...",
+    [UI_MENU_PTBR_IMPORTING] = "Importing %s (%llu s)...",
+    [UI_MENU_PTBR_DONE] = "Imported 1.4.3 Portuguese (Brazil) (%s). Choose Português (Brasil) in Game language above "
+                          "and restart.",
+    [UI_MENU_PTBR_FAILED] = "Import failed: %s",
     [UI_MENU_OPERATION_MODE] = "Console mode",
     [UI_MENU_OPERATION_MODE_DESC] = "Whether the game thinks it runs docked or handheld.",
     [UI_MENU_MODE_DOCKED] = "Docked", [UI_MENU_MODE_HANDHELD] = "Handheld",

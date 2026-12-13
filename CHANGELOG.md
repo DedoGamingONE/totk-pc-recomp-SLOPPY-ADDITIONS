@@ -54,6 +54,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Brazilian Portuguese on game 1.2.1 & multi-locale `.tkcl` merging:** `totk_tkmerge` now merges every shipped
+  `Mals/<locale>.Product.<ver>.sarc.zs` locale (fixing Portuguese and other non-`USen` languages alongside ZGW on both
+  1.2.1 and 1.4.3). On game 1.2.1, **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** extracts `Mals/USpt`
+  from your own 1.4.3 files locally into `romfs-pt-br/` (nothing shipped) and exposes `Português (Brasil)` in Game
+  language.
 - **Community performance reports:** press **Ctrl+F11** (or **F1 → Screen → Community benchmark**) to record a
   60-second run with game vs generated frames, 1%/0.1% lows, spike count (≥ 50 ms), shader warm-up detection and peak
   VRAM into a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`. Plain **F11** fullscreen now ignores modifier

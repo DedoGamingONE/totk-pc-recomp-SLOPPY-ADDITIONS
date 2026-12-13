@@ -40,6 +40,7 @@
 #include "input_map.h"
 #include "loadwin.h"
 #include "mods.h"
+#include "ov.h"
 #include "romfs_config.h"
 #include "romfs_path.h"
 #include "audio_cat.h"
@@ -1371,6 +1372,32 @@ static int port_layout_loaded(void) {
     return 0;
 }
 
+// Imported 1.4.3 Brazilian Portuguese text archive on a pre-1.4.3 install (tools/import_ptbr.py): mounted at prio 1
+// (above romfs-patches at 0, below player mods at MOD_PRIO >= 2) when Portuguese is selected. Added before mods_first
+// so it does not trip overlay_clash against Xbox/PlayStation button prompt icon packs.
+static void pt_br_overlay_init(void) {
+    if (!ov_pt_br_pack_active()) return;
+    char file[2100];
+    if (!ov_pt_br_pack_path(file, sizeof file)) return;
+    static const char target[] = "Mals/EUen.Product.121.sarc.zs";
+    uint64_t idx = lower(target);
+    if (idx >= file_count || strcmp(entry_name(entry(idx)), target)) return;
+    PlatFile *f = open_read(file);
+    if (!f) return;
+    Identity id = identity_of(f);
+    plat_file_close(f);
+    if (noverlay == overlay_cap) {
+        overlay_cap = overlay_cap ? overlay_cap * 2 : 16;
+        overlays = realloc(overlays, overlay_cap * sizeof *overlays);
+        need(overlays != NULL, "overlay table");
+    }
+    char *copy = strdup(file), *rel = strdup(target);
+    need(copy && rel, "overlay path copy");
+    overlays[noverlay++] = (Overlay){idx, id.size, copy, rel, id, 1, 0};
+    rt_log("RomFS overlay: 1.4.3 Brazilian Portuguese text (%s, %llu bytes) replaces %s", file,
+           (unsigned long long)id.size, target);
+}
+
 static void overlay_init(void) {
     // TOTK_ROMFS_PATCHES unset: romfs-patches next to romfs-index.bin if it has a manifest (tools/make_romfs_patches.py).
     // A game resolution that is not 16:9 takes romfs-patches-<w>x<h> instead when it is there (shaped_name: the exact
@@ -1485,6 +1512,7 @@ static void overlay_init(void) {
     if (plain_ok) plain[strlen(plain) - strlen("/manifest.tsv")] = 0;
     if (!patches && !prompts_loaded && plain_ok) patches = plain;
     if (patches && *patches && strcmp(patches, "0")) overlay_load(patches, 0, 0);
+    pt_br_overlay_init();
     size_t mods_first = noverlay;
     if (mods && *mods && strcmp(mods, "0")) overlay_load(mods, 0, 1);
     mods_overlay_init();

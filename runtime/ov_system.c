@@ -124,6 +124,42 @@ const char *ov_language(void) {
     return switch_language(tag);
 }
 
+// Imported 1.4.3 Brazilian Portuguese text archive on a pre-1.4.3 install (tools/import_ptbr.py): sits at
+// <exe_dir>/romfs-pt-br/Mals/EUen.Product.121.sarc.zs. Game 1.4.3 already ships Mals/USpt natively, so this returns 0
+// there. When present on 1.2.1, the F1 Game language menu exposes pt-BR and romfs.c mounts it for Mals/EUen whenever
+// the player picks Portuguese (ov_language() already maps pt/pt-BR to en-GB/EUen on 1.2.1, keeping Celsius and English
+// default voices).
+int ov_pt_br_pack_path(char *buf, size_t n) {
+    if (RT_V143) return 0;
+    char exe[2048];
+    if (!plat_exe_path(exe, sizeof exe)) return 0;
+    char *sep = plat_last_sep(exe);
+    if (!sep) return 0;
+    *sep = 0;
+    char p[2100];
+    if (snprintf(p, sizeof p, "%s/romfs-pt-br/Mals/EUen.Product.121.sarc.zs", exe) >= (int)sizeof p) return 0;
+    if (!plat_file_exists(p)) return 0;
+    if (buf && n) {
+        if ((size_t)snprintf(buf, n, "%s", p) >= n) return 0;
+    }
+    return 1;
+}
+
+static int tag_is_portuguese(const char *tag) {
+    if (!tag || !*tag) return 0;
+    return tolower((unsigned char)tag[0]) == 'p' && tolower((unsigned char)tag[1]) == 't' &&
+           (!tag[2] || tag[2] == '-' || tag[2] == '_');
+}
+
+int ov_pt_br_pack_active(void) {
+    if (!ov_pt_br_pack_path(NULL, 0)) return 0;
+    const char *code = cfg_get("TOTK_LANG");
+    if (code && *code) return !strcmp(code, "pt-BR") || !strcmp(code, "pt");
+    const char *tag = cfg_get("TOTK_LOCALE");
+    if (tag && *tag) return tag_is_portuguese(tag);
+    return tag_is_portuguese(plat_user_locale());
+}
+
 // LanguageCode GetDesiredLanguage(): char[8] in x0
 static void ov_desired_language(Cpu *c) {
     const char *code = ov_language();

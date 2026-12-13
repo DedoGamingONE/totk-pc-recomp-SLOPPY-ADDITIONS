@@ -21,6 +21,11 @@ path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, p
   4-step guide with pictures: [tools/zgw/README.md](../tools/zgw/README.md).
 - **A merge is made for one game update:** a 1.2.1 merge will not load on 1.4.3. The converter tells you which update a
   merge is for and warns when it doesn't match the install.
+- **Brazilian Portuguese:** on game **1.4.3**, the setup's `.tkcl` merger merges all 15 shipped languages including
+  `USpt`, so vanilla dialogue stays in Portuguese and ZGW's new or changed lines appear in English. On game **1.2.1**,
+  use **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** (or `tools/import_ptbr.py`; see
+  [mods.md](mods.md#tkmm-archives-tkcl)) with your own 1.4.3 files for the same Portuguese base with English ZGW
+  overrides.
 - **Your other mods stay:** ZGW installs as its own `mods\ZGW` folder, and each code plugin is judged on its own
   ([mods.md](mods.md#code-plugins-exefs-subsdk)).
 - **The ZGW companion app** (showcase, compendium and Complete Map): the menu's **Link coordinates** toggle (General

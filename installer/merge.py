@@ -44,6 +44,12 @@ STAMP_FORMAT = '2'
 # The game's resource size table: every prepared archive writes one, and the game merges all the tables it is given
 # (runtime/romfs.c restbl_overlay), so it is never a shared file.
 RESTBL_PREFIX = 'System/Resource/ResourceSizeTable.'
+# Optional imported 1.4.3 Brazilian Portuguese text archive on a 1.2.1 install (tools/import_ptbr.py).
+PTBR_REL = Path('romfs-pt-br') / 'Mals' / 'EUen.Product.121.sarc.zs'
+
+
+def ptbr_pack_path(dest: Path) -> Path:
+    return dest / PTBR_REL
 
 
 @dataclass(frozen=True)
@@ -184,13 +190,23 @@ def _scan_tkcl(dest: Path, with_disabled: bool) -> list[TkclInput]:
     return found
 
 
-def mods_key(inputs: list[TkclInput]) -> str:
-    """8-hex FNV-1a key matching runtime/mods.c's check over ordered enabled .tkcl (name, size)."""
+def mods_key(inputs: list[TkclInput], dest: Path | None = None) -> str:
+    """8-hex FNV-1a key matching runtime/mods.c's check over ordered enabled .tkcl (name, size), plus the imported
+    1.4.3 PT-BR base Mals size when present on a 1.2.1 install."""
     h = 0x811C9DC5
     for m in inputs:
         payload = f'{m.name}\0{m.size}\0'.encode('utf-8')
         for b in payload:
             h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    if dest is not None:
+        pt = ptbr_pack_path(dest)
+        try:
+            if pt.is_file():
+                payload = f'ptbr\0{pt.stat().st_size}\0'.encode('utf-8')
+                for b in payload:
+                    h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+        except OSError:
+            pass
     return f'{h:08X}'
 
 
@@ -232,13 +248,22 @@ def read_stamp(dest: Path) -> dict[str, str] | None:
 
 
 def game_key(dest: Path) -> str:
-    """The game RomFS a prepared archive was merged onto: size and write time of <dest>/romfs/romfs.bin (the setup
-    writes it once per extract). '' when it is missing."""
+    """The game RomFS a prepared archive was merged onto: size and write time of <dest>/romfs/romfs.bin (plus the
+    imported 1.4.3 PT-BR base Mals when present, so adding or removing it re-prepares archives onto the right base).
+    '' when romfs.bin is missing."""
     try:
         st = (dest / 'romfs' / 'romfs.bin').stat()
     except OSError:
         return ''
-    return f'{st.st_size}:{st.st_mtime_ns}'
+    key = f'{st.st_size}:{st.st_mtime_ns}'
+    pt = ptbr_pack_path(dest)
+    try:
+        if pt.is_file():
+            pst = pt.stat()
+            key += f'|ptbr={pst.st_size}:{pst.st_mtime_ns}'
+    except OSError:
+        pass
+    return key
 
 
 def prepare_id(inp: TkclInput, helper_id: str) -> str:
@@ -313,7 +338,7 @@ def merge_is_current(dest: Path, inputs: list[TkclInput], helper_id: str = '',
     st = read_stamp(dest)
     if not st or st.get('format') != STAMP_FORMAT:
         return False
-    if st.get('mods_key') != mods_key(inputs) or st.get('archives_key') != archives_key(all_inputs, helper_id):
+    if st.get('mods_key') != mods_key(inputs, dest) or st.get('archives_key') != archives_key(all_inputs, helper_id):
         return False
     if helper_id and st.get('tkmerge_id') != helper_id:
         return False
@@ -543,14 +568,14 @@ def update_calibration(dest: Path, written_bytes: int, merge_s: float) -> None:
 
 
 def write_stamp(staging: Path, inputs: list[TkclInput], helper_id: str, archives: str, prepared: dict[str, str],
-                shared: int, unresolved: list[str], filtered: list[dict]) -> None:
+                shared: int, unresolved: list[str], filtered: list[dict], dest: Path | None = None) -> None:
     """Write merge.stamp LAST inside staging before the atomic swap. Plain key=value lines for C + Python.
     prepared=<name><TAB><id> names the prepared folder of each enabled archive, in the mod order: the game serves each
     archive's files from build-cache/mods-prepared/<id>/romfs and the shared files from romfs/ here (runtime/mods.c)."""
     tab = '\t'
     lines = [
         f'format={STAMP_FORMAT}',
-        f'mods_key={mods_key(inputs)}',
+        f'mods_key={mods_key(inputs, dest)}',
         f'archives_key={archives}',
         f'tkmerge_id={helper_id}',
         f'shared_files={shared}',

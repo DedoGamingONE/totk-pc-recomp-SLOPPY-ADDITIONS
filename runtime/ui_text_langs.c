@@ -227,6 +227,22 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_CLIMB_FIX_DESC] = "Сохраняет нормальную скорость лазания по стенам и лестницам выше 60 кадров в секунду, чтобы Линк добирался до верха.",
     [UI_MENU_GAME_LANG] = "Язык игры", [UI_MENU_GAME_LANG_DESC] = "Язык текста и озвучки игры.",
     [UI_MENU_GAME_LANG_AUTO] = "Автоматически",
+    [UI_MENU_PTBR_IMPORT] = "Импортировать португальский (Бразилия) из 1.4.3",
+    [UI_MENU_PTBR_IMPORT_DESC] = "Импортирует Mals/USpt из ваших файлов 1.4.3 (USpt.Product.*.sarc.zs, romfs.bin из "
+                                 "1.4.3 или обновления 1.4.3 NSP/XCI), чтобы играть в версию 1.2.1 на бразильском "
+                                 "португальском. Моды вроде ZGW сохраняют обычный текст на португальском и накладывают "
+                                 "свои правки на английском.",
+    [UI_MENU_PTBR_REMOVE] = "Удалить португальский (Бразилия) из 1.4.3",
+    [UI_MENU_PTBR_REMOVE_DESC] = "Удаляет импортированный португальский текст 1.4.3 из этой установки 1.2.1. "
+                                 "Перезапустите игру для возврата к английскому.",
+    [UI_MENU_PTBR_INSTALLED] = "Установлен",
+    [UI_MENU_PTBR_TYPE] = "Португальский текст 1.4.3 (.sarc.zs, romfs.bin, .nsp/.xci)",
+    [UI_MENU_PTBR_KEYS_TYPE] = "Ключи Switch (prod.keys)",
+    [UI_MENU_PTBR_PICKING] = "Выберите файл португальского текста 1.4.3 в открывшемся окне...",
+    [UI_MENU_PTBR_PICKING_KEYS] = "Выберите файл prod.keys в открывшемся окне...",
+    [UI_MENU_PTBR_IMPORTING] = "Импорт %s (%llu с)...",
+    [UI_MENU_PTBR_DONE] = "Португальский (Бразилия) из 1.4.3 импортирован (%s). Выберите Português (Brasil) в пункте «Язык игры» выше и перезапустите игру.",
+    [UI_MENU_PTBR_FAILED] = "Ошибка импорта: %s",
     [UI_MENU_OPERATION_MODE] = "Режим консоли",
     [UI_MENU_OPERATION_MODE_DESC] = "Игра считает, что консоль в док-станции или в портативном режиме.",
     [UI_MENU_MODE_DOCKED] = "В док-станции", [UI_MENU_MODE_HANDHELD] = "Портативный",
@@ -1018,6 +1034,23 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_CLIMB_FIX_DESC] = "Mantém a escalada de paredes e escadas na velocidade normal acima de 60 quadros por segundo, para que Link chegue ao topo.",
     [UI_MENU_GAME_LANG] = "Idioma do jogo", [UI_MENU_GAME_LANG_DESC] = "Idioma dos textos e das vozes do jogo.",
     [UI_MENU_GAME_LANG_AUTO] = "Automático",
+    [UI_MENU_PTBR_IMPORT] = "Importar português (Brasil) da 1.4.3",
+    [UI_MENU_PTBR_IMPORT_DESC] = "Importa o Mals/USpt dos seus arquivos da 1.4.3 (USpt.Product.*.sarc.zs, romfs.bin da "
+                                 "1.4.3 ou atualização 1.4.3 NSP/XCI) para jogar a versão 1.2.1 em português do Brasil. "
+                                 "Mods como ZGW mantêm os diálogos originais em português e aplicam suas alterações em "
+                                 "inglês.",
+    [UI_MENU_PTBR_REMOVE] = "Remover português (Brasil) da 1.4.3",
+    [UI_MENU_PTBR_REMOVE_DESC] = "Remove o texto em português do Brasil importado desta instalação 1.2.1. Reinicie o "
+                                 "jogo para voltar ao inglês e refazer a mesclagem de mods .tkcl.",
+    [UI_MENU_PTBR_INSTALLED] = "Instalado",
+    [UI_MENU_PTBR_TYPE] = "Texto em português 1.4.3 (.sarc.zs, romfs.bin, .nsp/.xci)",
+    [UI_MENU_PTBR_KEYS_TYPE] = "Chaves do Switch (prod.keys)",
+    [UI_MENU_PTBR_PICKING] = "Escolha o arquivo em português da 1.4.3 na janela que abriu...",
+    [UI_MENU_PTBR_PICKING_KEYS] = "Escolha o arquivo prod.keys na janela que abriu...",
+    [UI_MENU_PTBR_IMPORTING] = "Importando %s (%llu s)...",
+    [UI_MENU_PTBR_DONE] = "Português (Brasil) da 1.4.3 importado (%s). Escolha Português (Brasil) em Idioma do jogo "
+                          "acima e reinicie.",
+    [UI_MENU_PTBR_FAILED] = "Falha na importação: %s",
     [UI_MENU_OPERATION_MODE] = "Modo do console",
     [UI_MENU_OPERATION_MODE_DESC] = "Se o jogo acha que está no modo TV ou no modo portátil.",
     [UI_MENU_MODE_DOCKED] = "Modo TV", [UI_MENU_MODE_HANDHELD] = "Modo portátil",
@@ -1941,6 +1974,21 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_GAME_LANG] = "游戏语言",
     [UI_MENU_GAME_LANG_DESC] = "游戏文本和语音的语言。",
     [UI_MENU_GAME_LANG_AUTO] = "自动",
+    [UI_MENU_PTBR_IMPORT] = "导入 1.4.3 巴西葡萄牙语",
+    [UI_MENU_PTBR_IMPORT_DESC] = "从你自己的 1.4.3 文件（USpt.Product.*.sarc.zs、1.4.3 的 romfs.bin 或 1.4.3 更新 "
+                                 "NSP/XCI）导入 Mals/USpt，以便在 1.2.1 中使用巴西葡萄牙语。ZGW 等 Mod 会保留原版葡萄牙语"
+                                 "对话，仅以英文覆盖其新增或修改的文本。",
+    [UI_MENU_PTBR_REMOVE] = "移除 1.4.3 巴西葡萄牙语",
+    [UI_MENU_PTBR_REMOVE_DESC] = "从此 1.2.1 安装中移除已导入的 1.4.3 巴西葡萄牙语文本。重启游戏后恢复英语并重新合并 "
+                                 ".tkcl Mod。",
+    [UI_MENU_PTBR_INSTALLED] = "已安装",
+    [UI_MENU_PTBR_TYPE] = "1.4.3 葡萄牙语文本 (.sarc.zs, romfs.bin, .nsp/.xci)",
+    [UI_MENU_PTBR_KEYS_TYPE] = "Switch 密钥 (prod.keys)",
+    [UI_MENU_PTBR_PICKING] = "请在打开的窗口中选择你的 1.4.3 葡萄牙语文件...",
+    [UI_MENU_PTBR_PICKING_KEYS] = "请在打开的窗口中选择你的 prod.keys 文件...",
+    [UI_MENU_PTBR_IMPORTING] = "正在导入 %s（%llu 秒）...",
+    [UI_MENU_PTBR_DONE] = "已导入 1.4.3 巴西葡萄牙语（%s）。请在上方“游戏语言”中选择 Português (Brasil) 并重启。",
+    [UI_MENU_PTBR_FAILED] = "导入失败：%s",
     [UI_MENU_OPERATION_MODE] = "主机模式",
     [UI_MENU_OPERATION_MODE_DESC] = "游戏认为自己处于底座模式还是掌机模式。",
     [UI_MENU_MODE_DOCKED] = "底座模式",
@@ -9880,6 +9928,21 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_CLIMB_FIX_DESC] = "Giữ tốc độ leo tường và thang đầy đủ trên 60 khung hình mỗi giây, để Link lên được tới đỉnh.",
     [UI_MENU_GAME_LANG] = "Ngôn ngữ game", [UI_MENU_GAME_LANG_DESC] = "Ngôn ngữ của văn bản và giọng nói trong game.",
     [UI_MENU_GAME_LANG_AUTO] = "Tự động",
+    [UI_MENU_PTBR_IMPORT] = "Nhập tiếng Bồ Đào Nha (Brazil) từ 1.4.3",
+    [UI_MENU_PTBR_IMPORT_DESC] = "Nhập Mals/USpt từ tệp 1.4.3 của bạn (USpt.Product.*.sarc.zs, romfs.bin của 1.4.3 "
+                                 "hoặc bản cập nhật 1.4.3 NSP/XCI) để chơi bản 1.2.1 bằng tiếng Bồ Đào Nha (Brazil). "
+                                 "Các mod như ZGW giữ nguyên hội thoại tiếng Bồ Đào Nha và chỉ ghi đè phần sửa bằng tiếng Anh.",
+    [UI_MENU_PTBR_REMOVE] = "Gỡ tiếng Bồ Đào Nha (Brazil) 1.4.3",
+    [UI_MENU_PTBR_REMOVE_DESC] = "Gỡ bản dịch tiếng Bồ Đào Nha (Brazil) 1.4.3 đã nhập khỏi bản cài 1.2.1 này. Khởi "
+                                 "động lại để quay về tiếng Anh và gộp lại các mod .tkcl.",
+    [UI_MENU_PTBR_INSTALLED] = "Đã cài",
+    [UI_MENU_PTBR_TYPE] = "Văn bản tiếng Bồ Đào Nha 1.4.3 (.sarc.zs, romfs.bin, .nsp/.xci)",
+    [UI_MENU_PTBR_KEYS_TYPE] = "Khóa Switch (prod.keys)",
+    [UI_MENU_PTBR_PICKING] = "Chọn tệp tiếng Bồ Đào Nha 1.4.3 trong cửa sổ vừa mở...",
+    [UI_MENU_PTBR_PICKING_KEYS] = "Chọn tệp prod.keys trong cửa sổ vừa mở...",
+    [UI_MENU_PTBR_IMPORTING] = "Đang nhập %s (%llu giây)...",
+    [UI_MENU_PTBR_DONE] = "Đã nhập tiếng Bồ Đào Nha (Brazil) 1.4.3 (%s). Chọn Português (Brasil) ở mục Ngôn ngữ game phía trên và khởi động lại.",
+    [UI_MENU_PTBR_FAILED] = "Nhập thất bại: %s",
     [UI_MENU_OPERATION_MODE] = "Chế độ máy",
     [UI_MENU_OPERATION_MODE_DESC] = "Game nghĩ nó đang chạy ở chế độ cắm đế hay cầm tay.",
     [UI_MENU_MODE_DOCKED] = "Cắm đế", [UI_MENU_MODE_HANDHELD] = "Cầm tay",
