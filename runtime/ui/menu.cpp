@@ -464,12 +464,13 @@ static void style_init(ImGuiStyle &s, int theme) {
     }
 }
 
-// The palette the menu draws from right now: TOTK_MENU_COLORS when it holds all ten slots, the applied
-// theme's own colours otherwise, read back off the unscaled base style. The General tab's colour rows
-// show it; editing one writes it back with the theme on custom (menu_colors_apply).
+// The palette the menu draws from right now: with the custom theme, TOTK_MENU_COLORS when it holds all ten slots;
+// otherwise the applied theme's own colours, read back off the unscaled base style. A custom palette left in totk.ini
+// after switching back to a built-in theme is not shown, so an edit starts from the theme on screen. The General tab's
+// colour rows show it; editing one writes it back with the theme on custom (menu_colors_apply).
 static void menu_palette_effective(uint32_t pal[MENU_PALETTE_SLOTS]) {
     const char *v = cfg_value("TOTK_MENU_COLORS");
-    if (v && menu_palette_parse(v, pal) == MENU_PALETTE_SLOTS) return;
+    if (menu_theme_current() == MENU_THEME_CUSTOM && v && menu_palette_parse(v, pal) == MENU_PALETTE_SLOTS) return;
     const ImGuiStyle &s = g_base_style;
     pal[0] = pal_rgb(s.Colors[ImGuiCol_WindowBg]);
     pal[1] = pal_rgb(s.Colors[ImGuiCol_Button]);
