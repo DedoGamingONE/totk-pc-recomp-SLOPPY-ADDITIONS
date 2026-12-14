@@ -573,44 +573,155 @@ static uint32_t merge_hash_string(uint32_t h, const char *s) {
     return h * 0x01000193u;
 }
 
-// Match installer/merge.py runtime_key. Only a merge with folder conflicts depends on the position of loose mods.
-static void resolve_merged_archives(void) {
-    merged_romfs_path[0] = 0;
-    merged_owner_idx = -1;
-    merged_pending_count = 0;
-    merged_pending_key = 0;
-    if (!strcmp(cfg_value("TOTK_MODS_MERGE"), "off")) return;
+// ---- Loose folder mods that change the same mergeable files (installer/merge.py folder_conflicts).
+// Two mods that both ship a pack, a map unit or a data table each ship the whole file: served as files, the higher
+// mod's copy hides every change of the lower one (DotK and ZGW as two folders lose DotK's Depths objects that way). The
+// setup's merge combines such files as a TKMM merge does, but only once something asks for it; this finds them at
+// start, so a new conflict asks for the merge as a new archive does.
 
-    char base[2048], want[9], got[9], mromfs[2048];
-    int has_base = exe_folder(base, sizeof base);
-    char *stamp = has_base ? read_merge_stamp(base, got) : NULL;
-    int folders = stamp && strstr(stamp, "\nfolder=");
+// installer/merge.py MERGEABLE_EXTS
+static const char *const merge_exts[] = {
+    ".pack.zs", ".sarc.zs", ".blarc.zs", ".bfarc.zs", ".byml.zs", ".bgyml.zs", ".msbt.zs", ".bfevfl.zs",
+    ".pack", ".sarc", ".blarc", ".bfarc", ".byml", ".bgyml", ".msbt", ".bfevfl",
+};
+
+// installer/merge.py is_mergeable_path: a file TkSharp merges, except the resource size table (romfs.c merges the
+// tables at every start) and textures.
+static int mergeable_path(const char *rel) {
+    if (!strncasecmp(rel, "textogo/", 8) || !strncmp(rel, "System/Resource/ResourceSizeTable.", 34)) return 0;
+    for (size_t k = 0; k < sizeof merge_exts / sizeof *merge_exts; k++)
+        if (ends_with_ci(rel, merge_exts[k])) return 1;
+    return 0;
+}
+
+typedef struct { uint64_t hash; int mod; } MergePath;   // a mergeable RomFS path and the mods index that ships it
+typedef struct {
+    MergePath *v;
+    size_t n, cap;
+    int mod, failed;
+    char dir[4200], rel[2048];
+} MergeScan;
+
+static void merge_scan_add(MergeScan *s, const char *rel) {
+    if (!mergeable_path(rel)) return;
+    if (s->n == s->cap) {
+        size_t cap = s->cap ? 2 * s->cap : 4096;
+        MergePath *v = realloc(s->v, cap * sizeof *v);
+        if (!v) {
+            s->failed = 1;
+            return;
+        }
+        s->v = v, s->cap = cap;
+    }
+    uint64_t h = 0xcbf29ce484222325ull;   // FNV-1a 64 of the exact path, as installer/merge.py compares them
+    for (const char *p = rel; *p; p++) h = (h ^ (uint8_t)*p) * 0x100000001b3ull;
+    s->v[s->n++] = (MergePath){h, s->mod};
+}
+
+static int merge_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    MergeScan *s = ctx;
+    size_t dl = strlen(s->dir), rl = strlen(s->rel);
+    // installer/merge.py scan_folder_mergeable leaves out the top TexToGo folder: texture packs hold thousands of files
+    if (kind == PLAT_FS_DIR && !rl && !strcasecmp(name, "TexToGo")) return 1;
+    if (snprintf(s->dir + dl, sizeof s->dir - dl, "/%s", name) < (int)(sizeof s->dir - dl) &&
+        snprintf(s->rel + rl, sizeof s->rel - rl, "%s%s", rl ? "/" : "", name) < (int)(sizeof s->rel - rl)) {
+        if (kind == PLAT_FS_DIR) plat_fs_list(s->dir, merge_scan_cb, s);
+        else if (kind == PLAT_FS_FILE) merge_scan_add(s, s->rel);
+    }
+    s->dir[dl] = 0;
+    s->rel[rl] = 0;
+    return 1;
+}
+
+static int merge_path_order(const void *a, const void *b) {
+    const MergePath *x = a, *y = b;
+    if (x->hash != y->hash) return (x->hash > y->hash) - (x->hash < y->hash);
+    return (x->mod > y->mod) - (x->mod < y->mod);
+}
+
+// The enabled folder mods that share a mergeable file with another enabled mod (a folder, or an archive whose prepared
+// index.tsv the stamp names) into in[] (1 each), and the number of such files; 0 when there is none, as for
+// installer/merge.py folder_conflicts. Archives count only where a folder takes part, since the setup merges the
+// files two archives share already.
+static int folder_merge_conflicts(const char *stamp, const char *base, char *in) {
+    int folders = 0, archives = 0;
+    for (int i = 0; i < nmods; i++) {
+        const ModInfo *m = &mods[i];
+        if (!m->enabled || m->problem == MOD_BAD_NAME) continue;
+        if (m->kind & MOD_ARCHIVE) archives++;
+        else if (m->romfs[0]) folders++;
+    }
+    if (!folders || (folders < 2 && !(stamp && archives))) return 0;
+    MergeScan *s = calloc(1, sizeof *s);
+    if (!s) return 0;
+    char *archive = calloc(nmods, 1);
+    for (int i = 0; archive && i < nmods; i++) {
+        const ModInfo *m = &mods[i];
+        if (!m->enabled || m->problem == MOD_BAD_NAME) continue;
+        s->mod = i;
+        if (!(m->kind & MOD_ARCHIVE)) {
+            if (!m->romfs[0]) continue;
+            snprintf(s->dir, sizeof s->dir, "%s", m->romfs);
+            s->rel[0] = 0;
+            plat_fs_list(s->dir, merge_scan_cb, s);
+            continue;
+        }
+        // build-cache/mods-prepared/<id>/index.tsv: path<TAB>size<TAB>hash per file the archive writes
+        char romfs[2048], idx[2100];
+        uint64_t len = 0;
+        char *txt = NULL;
+        if (stamp && stamp_prepared_romfs(stamp, base, m->name, romfs, sizeof romfs) &&
+            snprintf(idx, sizeof idx, "%.*sindex.tsv", (int)(strlen(romfs) - 5), romfs) < (int)sizeof idx)
+            txt = (char *)plat_file_read(idx, &len);
+        archive[i] = 1;
+        for (char *line = txt; line && *line;) {
+            char *end = strchr(line, '\n'), *tab = strchr(line, '\t');
+            if (end) *end = 0;
+            if (tab) {
+                *tab = 0;
+                merge_scan_add(s, line);
+            }
+            line = end ? end + 1 : NULL;
+        }
+        free(txt);
+    }
+    int shared = 0;
+    if (archive && !s->failed) {
+        qsort(s->v, s->n, sizeof *s->v, merge_path_order);
+        for (size_t a = 0, b; a < s->n; a = b) {
+            int mods_in = 0, folder = 0;
+            for (b = a; b < s->n && s->v[b].hash == s->v[a].hash; b++) {
+                mods_in += b == a || s->v[b].mod != s->v[b - 1].mod;
+                folder |= !archive[s->v[b].mod];
+            }
+            if (mods_in < 2 || !folder) continue;
+            shared++;
+            for (size_t k = a; k < b; k++)
+                if (!archive[s->v[k].mod]) in[s->v[k].mod] = 1;
+        }
+    }
+    free(archive);
+    free(s->v);
+    free(s);
+    return shared;
+}
+
+// installer/merge.py runtime_key: the language, the archive options and the enabled archives (name, size) in the
+// load order, with the folder mods in their places (name, "folder") when the merge takes folders in.
+static uint32_t merge_runtime_key(int folders, int has_base, const char *base) {
     uint32_t h = merge_hash_string(0x811C9DC5u, cfg_get("TOTK_LANG"));
     h = merge_hash_string(h, cfg_get("TOTK_MODS_OPTIONS"));
-    int enabled_archives = 0;
     for (int i = 0; i < nmods; i++) {
         ModInfo *m = &mods[i];
         if (!m->enabled || m->problem == MOD_BAD_NAME) continue;
         if (m->kind & MOD_ARCHIVE) {
-            enabled_archives++;
             char sizebuf[32];
             snprintf(sizebuf, sizeof sizebuf, "%llu", (unsigned long long)m->archive_size);
             h = merge_hash_string(merge_hash_string(h, m->name), sizebuf);
         } else if (folders && m->romfs[0]) {
             h = merge_hash_string(merge_hash_string(h, m->name), "folder");
         }
-    }
-    if (stamp) {
-        for (int i = 0; i < nmods; i++) {
-            ModInfo *m = &mods[i];
-            if (!(m->kind & MOD_ARCHIVE) || m->enabled || m->problem == MOD_BAD_NAME) continue;
-            if (stamp_prepared_romfs(stamp, base, m->name, m->romfs, sizeof m->romfs)) load_options(m);
-            m->romfs[0] = 0;
-        }
-    }
-    if (!enabled_archives && !folders) {
-        free(stamp);
-        return;
     }
     // Mix the imported 1.4.3 PT-BR base Mals size into the key when present on a pre-1.4.3 install (matching
     // installer/merge.py mods_key): adding or removing romfs-pt-br invalidates merge.stamp so .tkcl mods re-merge onto
@@ -627,6 +738,64 @@ static void resolve_merged_archives(void) {
                 for (int j = 0; j < pn; j++) h = (h ^ (uint8_t)ptbuf[j]) * 0x01000193u;
                 h = (h ^ 0u) * 0x01000193u;
             }
+        }
+    }
+    return h;
+}
+
+// Match installer/merge.py runtime_key. Only a merge with folder conflicts depends on the position of loose mods.
+static void resolve_merged_archives(void) {
+    merged_romfs_path[0] = 0;
+    merged_owner_idx = -1;
+    merged_pending_count = 0;
+    merged_pending_key = 0;
+    if (!strcmp(cfg_value("TOTK_MODS_MERGE"), "off")) return;
+
+    char base[2048], want[9], got[9], mromfs[2048];
+    int has_base = exe_folder(base, sizeof base);
+    char *stamp = has_base ? read_merge_stamp(base, got) : NULL;
+    int folders = stamp && strstr(stamp, "\nfolder=");
+    int enabled_archives = 0;
+    for (int i = 0; i < nmods; i++)
+        enabled_archives += mods[i].enabled && mods[i].problem != MOD_BAD_NAME && (mods[i].kind & MOD_ARCHIVE);
+    // A merge without folders while folder mods share files: the setup merges them (installer/steps.py MergeMods).
+    // Once it has, the stamp lists the folders and the key above holds their names, so a folder added or moved later
+    // asks for the merge again.
+    int new_folders = 0;
+    char *in = !folders && has_base && nmods ? calloc(nmods, 1) : NULL;
+    int shared = in ? folder_merge_conflicts(stamp, base, in) : 0;
+    if (shared) {
+        char names[512] = "";
+        for (int i = 0; i < nmods; i++) {
+            if (!in[i]) continue;
+            new_folders++;
+            size_t k = strlen(names);
+            snprintf(names + k, sizeof names - k, "%s%s", k ? ", " : "", mods[i].name);
+        }
+        rt_log("mods: %s change the same %d pack or data files; the setup merges them at this start, as a TKMM merge "
+               "would (otherwise the higher mod's whole file hides the other's changes)", names, shared);
+    }
+    free(in);
+    if (stamp) {
+        for (int i = 0; i < nmods; i++) {
+            ModInfo *m = &mods[i];
+            if (!(m->kind & MOD_ARCHIVE) || m->enabled || m->problem == MOD_BAD_NAME) continue;
+            if (stamp_prepared_romfs(stamp, base, m->name, m->romfs, sizeof m->romfs)) load_options(m);
+            m->romfs[0] = 0;
+        }
+    }
+    if (!enabled_archives && !folders && !new_folders) {
+        free(stamp);
+        return;
+    }
+    uint32_t h = merge_runtime_key(folders, has_base, base);
+    if (new_folders) {
+        // the key the merge's stamp will hold; the rebuild that merges them is asked for by mods_merge_pending
+        merged_pending_count = new_folders;
+        merged_pending_key = merge_runtime_key(1, has_base, base);
+        if (!enabled_archives) {
+            free(stamp);
+            return;
         }
     }
     snprintf(want, sizeof want, "%08X", h);
@@ -657,8 +826,8 @@ static void resolve_merged_archives(void) {
     if (!valid) {
         for (int i = 0; i < nmods; i++)
             if (mods[i].kind & MOD_ARCHIVE) mods[i].romfs[0] = 0;
-        merged_pending_count = enabled_archives + folders;
-        merged_pending_key = h;
+        merged_pending_count = enabled_archives + folders + new_folders;
+        if (!new_folders) merged_pending_key = h;
         return;
     }
 

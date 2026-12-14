@@ -56,6 +56,14 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
+  and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
+  start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
+  so the higher mod's whole file hid the other's changes (DotK and ZGW apart: invisible trees and objects in the
+  Depths). `totk.log` names the mods and the number of shared files.
+
 ## 1.4.7 — 2026-12-14
 
 - **Material-aware SSR:** full-resolution screen-space reflections now read material smoothness from G-buffer slot 3
