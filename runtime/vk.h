@@ -215,6 +215,7 @@ void vk_contact_release(void);   // before the device goes away
 int vk_cel_enabled(void);
 const GfxShader *vk_cel_select(const GfxShader *fs);
 void vk_present_flip(void);
+int vk_present_is_immediate(void);   // the swapchain's actual mode after any fallback
 // 1 when a present submission whose blit may still run reads img (its fence not yet waited for and the timeline short
 // of the value after it); *frame gets that present's frame. Lock-free: vk_texture.c destroy_tex asks it.
 int vk_present_reads(VkImage img, uint64_t *frame);

@@ -551,6 +551,7 @@ static void present_mode_created(VkPresentModeKHR got) {
 }
 
 const char *gfx_window_present_mode(void) { return __atomic_load_n(&g_present_got, __ATOMIC_ACQUIRE); }
+int vk_present_is_immediate(void) { return !strcmp(gfx_window_present_mode(), "immediate"); }
 
 // Queues the present of the oldest blit vk_present_blit left waiting (g_pl held).
 static void flip_one(void) {
@@ -626,6 +627,33 @@ static void destroy_swapchain_locked(VkCtx *c) {
     __atomic_store_n(&g_present_got, "", __ATOMIC_RELEASE);
 }
 
+// The driver can return more images than requested. Every acquired index needs an image and a signal
+// semaphore. Keep g_sc_n at the initialized prefix so the usual teardown also handles a partial failure.
+static int setup_swapchain_images(VkCtx *c, VkFormat format) {
+    uint32_t count = MAX_IMAGES;
+    VkResult r = vkGetSwapchainImagesKHR(c->device, g_sc, &count, g_sc_img);
+    if (r != VK_SUCCESS || !count || count > MAX_IMAGES) {
+        rt_log("gfx: cannot enumerate all swapchain images (%d, capacity %u)", (int)r, (unsigned)MAX_IMAGES);
+        return 0;
+    }
+    VkSemaphoreCreateInfo semi = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    for (uint32_t i = 0; i < count; i++) {
+        VkSemaphore done;
+        r = vkCreateSemaphore(c->device, &semi, NULL, &done);
+        if (r != VK_SUCCESS) {
+            rt_log("gfx: swapchain semaphore %u of %u failed (%d)", i + 1, count, (int)r);
+            return 0;
+        }
+        g_render_done[i] = done;
+        g_sc_n = i + 1;
+        VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = g_sc_img[i],
+                                    .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = format,
+                                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (vkCreateImageView(c->device, &vi, NULL, &g_sc_view[i]) != VK_SUCCESS) g_sc_view[i] = VK_NULL_HANDLE;
+    }
+    return 1;
+}
+
 static int build_swapchain(void) {
     flip_locked();   // the acquired image goes out before its swapchain is replaced
     VkCtx *c = vk_ctx();
@@ -690,6 +718,11 @@ static int build_swapchain(void) {
     }
     destroy_swapchain_locked(c);
     g_sc = replacement;
+    if (!setup_swapchain_images(c, sf.format)) {
+        destroy_swapchain_locked(c);
+        vk_queue_unlock();
+        return 0;
+    }
     g_fg_images = fg_images;
     present_mode_created(ci.presentMode);
     g_sc_fmt = sf.format;
@@ -698,16 +731,6 @@ static int build_swapchain(void) {
     vk_color_sdr10_set_active(sdr10);
     if (hdr) vk_hdr_metadata(g_sc, 1);
     g_sc_ext = ext;
-    g_sc_n = MAX_IMAGES;
-    vkGetSwapchainImagesKHR(c->device, g_sc, &g_sc_n, g_sc_img);
-    VkSemaphoreCreateInfo semi = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-    for (uint32_t i = 0; i < g_sc_n; i++) {
-        vkCreateSemaphore(c->device, &semi, NULL, &g_render_done[i]);
-        VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = g_sc_img[i],
-                                    .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = sf.format,
-                                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-        if (vkCreateImageView(c->device, &vi, NULL, &g_sc_view[i]) != VK_SUCCESS) g_sc_view[i] = VK_NULL_HANDLE;
-    }
     free_capture();
     vk_queue_unlock();
     if (fg_images) {
@@ -935,6 +958,28 @@ void gfx_fit_rect(int cw, int ch, int dw, int dh, int out[4]) {
 static volatile int32_t g_hold;
 void gfx_present_hold(int on) { plat_xchg32(&g_hold, on != 0); }
 
+// The acquired image and its semaphore belong to this submit. On an allocation error vkQueueSubmit2
+// leaves them untouched, so retry the same work once. Skipping the slot would leave its reset fence
+// without a submission to signal it and stall every present when that slot comes around again.
+static void submit_present(VkCtx *c, const VkSubmitInfo2 *si, VkFence fence) {
+    VkResult r = vkResetFences(c->device, 1, &fence);
+    if (r != VK_SUCCESS) {
+        vk_device_fault_report(r);
+        rt_fatal("gfx: present fence reset failed (%d)", (int)r);
+    }
+    vk_queue_lock();
+    r = vkQueueSubmit2(c->gfx_queue, 1, si, fence);
+    VkResult first = r;
+    if (r == VK_ERROR_OUT_OF_HOST_MEMORY || r == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+        r = vkQueueSubmit2(c->gfx_queue, 1, si, fence);
+    vk_queue_unlock();
+    if (r != VK_SUCCESS) {
+        vk_device_fault_report(r);
+        rt_fatal("gfx: present submit failed (%d)", (int)r);
+    }
+    if (first != VK_SUCCESS) rt_log("gfx: present submit recovered after allocation error (%d)", (int)first);
+}
+
 // pair: 0 a present of its own; 1 frame generation's generated picture, the first of a pair; 2 the game's frame after
 // it, which leaves the first blit's present waiting in front of its own and draws the menu as that blit laid it out.
 // Returns 1 when the blit was submitted.
@@ -972,7 +1017,6 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     vk_device_fault_report(r);
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) goto out;     // lost, not ready: skip the frame
     if (r == VK_SUBOPTIMAL_KHR) plat_xchg32(&g_dirty, 1);
-    vkResetFences(c->device, 1, &g_fence[slot]);
     if (g_sc_hdr) vk_hdr_metadata(g_sc, 0);   // a changed peak or white goes to the display
     if (g_th_pending[slot]) {   // that fence has signalled: the thumbnail its submission wrote is complete
         g_th_tag[g_th_pending[slot] % (uint64_t)g_th_n] = g_th_pending[slot];
@@ -1122,24 +1166,17 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     VkSubmitInfo2 si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2, .waitSemaphoreInfoCount = 1, .pWaitSemaphoreInfos = &wait,
                         .commandBufferInfoCount = 1, .pCommandBufferInfos = &cbi, .signalSemaphoreInfoCount = 1,
                         .pSignalSemaphoreInfos = &sig};
-    vk_queue_lock();
-    r = vkQueueSubmit2(c->gfx_queue, 1, &si, g_fence[slot]);
-    vk_queue_unlock();
-    if (r == VK_SUCCESS) {
-        __atomic_store_n(&g_src[slot].img, (uint64_t)(uintptr_t)src, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_src[slot].frame, (uint64_t)g_frame, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_src[slot].tl_after, vk_sync_issued() + 1, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_src[slot].busy, 1, __ATOMIC_RELEASE);
-        if (g_flip_n == 2) flip_one();   // (not reached: every blit but a pair's second flushes the waiting ones)
-        g_flip_pid[g_flip_n] = g_blit_pid;   // the frame this blit shows (vk_reflex_present_frame)
-        g_flip_gen[g_flip_n] = pair == 1;
-        g_flip_idx[g_flip_n++] = idx;
-        done = 1;
-        if (!defer) flip_locked();
-    } else {
-        vk_device_fault_report(r);
-        rt_log("gfx: present submit failed (%d)", (int)r);
-    }
+    submit_present(c, &si, g_fence[slot]);
+    __atomic_store_n(&g_src[slot].img, (uint64_t)(uintptr_t)src, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_src[slot].frame, (uint64_t)g_frame, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_src[slot].tl_after, vk_sync_issued() + 1, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_src[slot].busy, 1, __ATOMIC_RELEASE);
+    if (g_flip_n == 2) flip_one();   // (not reached: every blit but a pair's second flushes the waiting ones)
+    g_flip_pid[g_flip_n] = g_blit_pid;   // the frame this blit shows (vk_reflex_present_frame)
+    g_flip_gen[g_flip_n] = pair == 1;
+    g_flip_idx[g_flip_n++] = idx;
+    done = 1;
+    if (!defer) flip_locked();
     g_frame++;
     if (cap && r == VK_SUCCESS) {
         vkWaitForFences(c->device, 1, &g_fence[slot], VK_TRUE, 5000000000ull);
