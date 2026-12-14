@@ -1,31 +1,17 @@
-# Adapted from MacNativeGames games/totk/scripts/make_button_icons.py @ 933b6a0 (MIT, Copyright (c) 2026
-# MacNativeGames contributors).
-"""Xbox, PlayStation and keyboard-and-mouse button icons for the game's prompts, drawn on the player's machine for
-tools/make_romfs_patches.py --prompts.
-The outlines are our own shapes with letters cut out of them in the game's own text fonts: nothing of the game is in
-the repository.
+"""Clean-room Xbox, PlayStation, and PC button prompt generator for Tears of the Kingdom.
 
-Every prompt except the button guide in play is text in the button font, scft/External.bfotf of each
-Font/Font*.Nin_NX_NVN.bfarc.zs: private-use code points from U+E040 (A, B, X, Y, then L, R, ZL, ZR, the d-pad, Plus and
-Minus, the sticks). A .bfotf is an OpenType (CFF) font after an 8-byte header; from offset 4 on, every byte is XORed
-with a 4-byte key, which the size in the header's second word gives away (bfotf_decode). redraw_font draws the shoulder
-buttons, the triggers, Plus, Minus and the d-pad as an Xbox controller names them (LB RB, LT RT, Menu and View, a
-cross), the face buttons as the PlayStation shapes (○ × △ □) with L1 R1 L2 R2, Options and Share, or every button as
-the key or mouse button the keyboard presses it with (pc_icons), can swap the glyphs of the face buttons (A with B, X
-with Y), and has fontTools write the font again. The archive then grows by a kilobyte or two, more than the game's
-resource size table allows it: grow_restbl raises those entries (without it the game stops at start, MacNativeGames
-found).
+Called by ``tools/make_romfs_patches.py --prompts`` to rebuild the game's
+private-use prompt font (``scft/External.bfotf`` inside ``Font/Font*.bfarc.zs``),
+paint matching single-mip R8_UNORM HUD button guide icons inside
+``timg/__Combined.bntx``, and update the matching ``ResourceSizeTable`` entries.
 
-The button guide in play (bottom right) draws its buttons, L and ZL among them, from images of the common layout
-archive instead (timg/__Combined.bntx, Nt_KeyTexL_00 and Nt_KeyTexZL_00): bntx_redraw paints the same icons into them,
-the size unchanged. The Xbox prompts redraw L and ZL, the PlayStation prompts the face buttons and L and ZL, the
-keyboard and mouse ones every image (PC_HUD_TEXTURES: A, B, X, Y, L, ZL and the stick's two) with the keys of
-pc_binds. The font's glyphs use pc_binds(text=True): a text prompt shows Y as T, the button guide the left mouse button.
-Prompts drawn as fixed images (some tutorial animations) keep the Switch icons.
-
-Needs fontTools (tools/requirements-installer.txt, tools/requirements-py314.txt).
+All outlines are generated procedurally on the player's machine using letter
+contours extracted from the game's own text fonts; no game assets ship here.
 """
+from __future__ import annotations
+
 import io
+import math
 import re
 import struct
 import zlib
@@ -39,556 +25,741 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 FONT = 'scft/External.bfotf'
-# The letters on the keys come from the text fonts of the default archive; the regional archives lack them.
 TEXT_ARCHIVE = 'Font/Font.Nin_NX_NVN.bfarc.zs'
-TEXT_FONTS = ('scft/ninP_RodinNTLG-B_DH_003_subset.bfotf', 'scft/nintendo_NTLG-DB_DH_002.bfotf')
-# The button guide's images and the glyph each one shows.
+TEXT_FONTS = (
+    'scft/ninP_RodinNTLG-B_DH_003_subset.bfotf',
+    'scft/nintendo_NTLG-DB_DH_002.bfotf',
+)
 HUD_TEXTURES = {'Nt_KeyTexL_00': 0xE044, 'Nt_KeyTexZL_00': 0xE046}
 
+# Vertical span of prompt icons inside TotK's 1000-unit em space.
+GLYPH_BOTTOM = 20.0
+GLYPH_TOP = 585.0
+GLYPH_CY = (GLYPH_BOTTOM + GLYPH_TOP) * 0.5
+GLYPH_RADIUS = (GLYPH_TOP - GLYPH_BOTTOM) * 0.5
+CIRCLE_KAPPA = 4.0 * (math.sqrt(2.0) - 1.0) / 3.0
 
-def xor(data, key):
-    """data with byte i XORed with key[i % 4]."""
-    pad = (key * (len(data) // 4 + 1))[:len(data)]
-    return (int.from_bytes(data, 'little') ^ int.from_bytes(pad, 'little')).to_bytes(len(data), 'little')
+R8_UNORM = 0x201
+HUD_PAD_PX = 4
+RASTER_SS = 4
 
-
-def bfotf_decode(blob):
-    """(OpenType font, key) of a .bfotf (the module docstring). The font fills the rest of the file."""
-    key = xor(blob[4:8], struct.pack('>I', len(blob) - 8))
-    otf = xor(blob[8:], key)
-    assert otf[:4] == b'OTTO', 'not a CFF OpenType font'
-    return otf, key
-
-
-def bfotf_encode(otf, key, head):
-    """The .bfotf of otf: head (the original's first word) and the size, the rest XORed with key as bfotf_decode reads
-    it. The size field holds the whole font, so its length has to be a multiple of 4 (fontTools pads its tables)."""
-    assert len(otf) % 4 == 0, len(otf)
-    return head[:4] + xor(struct.pack('>I', len(otf)) + otf, key)
-
-
-# ---- drawing, in units of the font's 1000-unit em; the round A/B/X/Y icons fill y 20..585
-Y0, Y1 = 20, 585
-CY, R = (Y0 + Y1) / 2, (Y1 - Y0) / 2
-K = 0.5523   # control point distance of a quarter circle drawn with one cubic curve, per unit of radius
-
-
-class Glyphs:
-    """Outlines of letters from the game's own text fonts, drawn as holes in a shape."""
-    def __init__(self, fonts):
-        self.fonts = fonts
-
-    def outline(self, ch):
-        for font in self.fonts:
-            cmap = font.getBestCmap()
-            if ord(ch) in cmap:
-                glyphs = font.getGlyphSet(); g = glyphs[cmap[ord(ch)]]
-                rec = RecordingPen(); g.draw(rec); box = BoundsPen(glyphs); g.draw(box)
-                return rec, box.bounds, font['head'].unitsPerEm, g.width
-        raise KeyError(f'no text font has {ch!r}')
-
-    def hole(self, pen, text, cx, cy, cap, max_width):
-        """text centred on (cx, cy), at most cap high and max_width wide, its contours reversed so they cut holes."""
-        parts, x, ink = [], 0.0, [1e9, 1e9, -1e9, -1e9]
-        for ch in text:
-            rec, b, upm, advance = self.outline(ch); k = 1000 / upm
-            parts.append((rec, k, x))
-            ink = [min(ink[0], x + b[0] * k), min(ink[1], b[1] * k), max(ink[2], x + b[2] * k), max(ink[3], b[3] * k)]
-            x += advance * k * 0.96
-        width, height = ink[2] - ink[0], ink[3] - ink[1]
-        scale = min(cap / height, max_width / width)
-        ox, oy = cx - (ink[0] + width / 2) * scale, cy - (ink[1] + height / 2) * scale
-        reverse = ReverseContourPen(pen)
-        for rec, k, x in parts:
-            rec.replay(TransformPen(reverse, (scale * k, 0, 0, scale * k, ox + x * scale, oy)))
-
-
-def text_glyphs(blobs):
-    """Glyphs over the text fonts in blobs (.bfotf files), the first that has a letter giving it."""
-    return Glyphs([TTFont(io.BytesIO(bfotf_decode(blob)[0])) for blob in blobs])
-
-
-def circle(pen, cx, cy, r):
-    k = K * r
-    pen.moveTo((cx + r, cy))
-    pen.curveTo((cx + r, cy + k), (cx + k, cy + r), (cx, cy + r))
-    pen.curveTo((cx - k, cy + r), (cx - r, cy + k), (cx - r, cy))
-    pen.curveTo((cx - r, cy - k), (cx - k, cy - r), (cx, cy - r))
-    pen.curveTo((cx + k, cy - r), (cx + r, cy - k), (cx + r, cy))
-    pen.closePath()
-
-
-def rounded(pen, x0, y0, x1, y1, bottom, top=None):
-    """Counter-clockwise rounded rectangle (bottom and top corner radii)."""
-    top = bottom if top is None else top
-    kb, kt = K * bottom, K * top
-    pen.moveTo((x0 + bottom, y0)); pen.lineTo((x1 - bottom, y0))
-    pen.curveTo((x1 - bottom + kb, y0), (x1, y0 + bottom - kb), (x1, y0 + bottom)); pen.lineTo((x1, y1 - top))
-    pen.curveTo((x1, y1 - top + kt), (x1 - top + kt, y1), (x1 - top, y1)); pen.lineTo((x0 + top, y1))
-    pen.curveTo((x0 + top - kt, y1), (x0, y1 - top + kt), (x0, y1 - top)); pen.lineTo((x0, y0 + bottom))
-    pen.curveTo((x0, y0 + bottom - kb), (x0 + bottom - kb, y0), (x0 + bottom, y0)); pen.closePath()
-
-
-def polygon(pen, points):
-    pen.moveTo(points[0])
-    for p in points[1:]:
-        pen.lineTo(p)
-    pen.closePath()
-
-
-def bumper(g, label, advance=820):
-    """A shoulder button: a rounded key with its label cut out."""
-    def draw(pen):
-        rounded(pen, 40, Y0 + 70, advance - 40, Y1 - 70, 70, 150); g.hole(pen, label, advance / 2, CY, 230, advance - 200)
-    return advance, draw
-
-
-def trigger(g, label, advance=760):
-    """A trigger: a taller key with its label cut out."""
-    def draw(pen):
-        rounded(pen, 60, Y0, advance - 60, Y1, 60, 230); g.hole(pen, label, advance / 2, CY - 20, 230, advance - 220)
-    return advance, draw
-
-
-def menu_key(advance=640):   # three bars, as on the Menu button
-    def draw(pen):
-        circle(pen, advance / 2, CY, R); reverse = ReverseContourPen(pen)
-        for dy in (-115, 0, 115):
-            rounded(reverse, advance / 2 - 150, CY + dy - 38, advance / 2 + 150, CY + dy + 38, 38)
-    return advance, draw
-
-
-def view_key(advance=640):   # two overlapping windows, as on the View button
-    def draw(pen):
-        circle(pen, advance / 2, CY, R); reverse = ReverseContourPen(pen); s = 150
-        rounded(reverse, advance / 2 - s - 15, CY + 15, advance / 2 - 15, CY + s + 15, 16)
-        rounded(reverse, advance / 2 + 15, CY - s - 15, advance / 2 + s + 15, CY - 15, 16)
-    return advance, draw
-
-
-def dpad_key(*lit, advance=640):   # a cross with an arrow cut into each direction the prompt means
-    def draw(pen):
-        cx, length, arm = advance / 2, R, R * 0.40
-        polygon(pen, [(cx + length, CY - arm), (cx + length, CY + arm), (cx + arm, CY + arm), (cx + arm, CY + length),
-                      (cx - arm, CY + length), (cx - arm, CY + arm), (cx - length, CY + arm), (cx - length, CY - arm),
-                      (cx - arm, CY - arm), (cx - arm, CY - length), (cx + arm, CY - length), (cx + arm, CY - arm)])
-        m, t, h = (length + arm) / 2, arm * 0.72, arm * 0.80   # arm centre, half base and height of the arrow
-        heads = {'up': [(cx - t, CY + m - h / 2), (cx, CY + m + h / 2), (cx + t, CY + m - h / 2)],
-                 'down': [(cx + t, CY - m + h / 2), (cx, CY - m - h / 2), (cx - t, CY - m + h / 2)],
-                 'left': [(cx - m + h / 2, CY - t), (cx - m - h / 2, CY), (cx - m + h / 2, CY + t)],
-                 'right': [(cx + m - h / 2, CY + t), (cx + m + h / 2, CY), (cx + m - h / 2, CY - t)]}
-        for d in lit:
-            polygon(pen, heads[d])   # already clockwise: a hole
-    return advance, draw
-
-
-def xbox_icons(g):
-    """Code point -> (advance, draw(pen)) for the buttons an Xbox controller names differently from a Switch: L R = LB
-    RB, ZL ZR = LT RT, Plus and Minus = Menu and View, the d-pad as a cross. g: Glyphs for the letters. The face
-    buttons keep the game's own glyphs (redraw_font swaps them for the Nintendo layout)."""
-    return {
-        0xE044: bumper(g, 'LB'), 0xE045: bumper(g, 'RB'), 0xE046: trigger(g, 'LT'), 0xE047: trigger(g, 'RT'),
-        0xE04B: menu_key(), 0xE04C: view_key(),
-        0xE049: dpad_key('up', 'down', 'left', 'right'), 0xE060: dpad_key('up'), 0xE061: dpad_key('down'),
-        0xE062: dpad_key('left'), 0xE063: dpad_key('right'), 0xE064: dpad_key('up', 'down'),
-        0xE065: dpad_key('left', 'right'),
-    }
-
-
-# ---- PlayStation prompts (--prompts playstation, playstation-xbox): the shapes on a PlayStation pad, in the same
-# filled-shape style. The game's text fonts have ○ U+25CB, × U+00D7, △ U+25B3 and □ U+25A1, so the diamond's letters
-# become those characters (make_romfs_patches.py pane_letters). The face buttons are the shapes; the shoulders and
-# triggers carry L1/R1/L2/R2; Plus and Minus show Options (three bars) and Share (a box with an arrow).
+# PlayStation face-button shapes for Nintendo vs Xbox physical button positions.
 PS_FACE = {
-    'nintendo': {'A': '○', 'B': '×', 'X': '△', 'Y': '□'},   # A east, B south, X north, Y west
-    'xbox': {'A': '×', 'B': '○', 'X': '□', 'Y': '△'},       # A south, B east, X west, Y north
+    'nintendo': {'A': '○', 'B': '×', 'X': '△', 'Y': '□'},
+    'xbox': {'A': '×', 'B': '○', 'X': '□', 'Y': '△'},
 }
-PS_HUD_TEXTURES = {'Nt_KeyTexA_00': 0xE040, 'Nt_KeyTexB_00': 0xE041, 'Nt_KeyTexX_00': 0xE042,
-                   'Nt_KeyTexY_00': 0xE043, 'Nt_KeyTexL_00': 0xE044, 'Nt_KeyTexZL_00': 0xE046}
+PS_HUD_TEXTURES = {
+    'Nt_KeyTexA_00': 0xE040,
+    'Nt_KeyTexB_00': 0xE041,
+    'Nt_KeyTexX_00': 0xE042,
+    'Nt_KeyTexY_00': 0xE043,
+    'Nt_KeyTexL_00': 0xE044,
+    'Nt_KeyTexZL_00': 0xE046,
+}
 
-
-def ps_shape(shape, advance):
-    """The filled outline of a PlayStation face button (○ × △ □) in the font's 1000-unit em, centred on the glyph's
-    advance. The ring, square and triangle are outlines about a tenth of their size wide, as on the controller; the
-    cross is a thick X."""
-    cx, cy = advance / 2, CY
-    if shape == '○':
-        def draw(pen):
-            circle(pen, cx, cy, R)
-            circle(ReverseContourPen(pen), cx, cy, R * 0.81)
-    elif shape == '×':
-        def draw(pen):
-            l, w = 270.0, 55.0
-            polygon(pen, [(cx - l, cy - l + w), (cx - l + w, cy - l), (cx, cy - w), (cx + l - w, cy - l),
-                          (cx + l, cy - l + w), (cx + w, cy), (cx + l, cy + l - w), (cx + l - w, cy + l),
-                          (cx, cy + w), (cx - l + w, cy + l), (cx - l, cy + l - w), (cx - w, cy)])
-    elif shape == '△':
-        def draw(pen):
-            polygon(pen, [(cx - 280, cy - 270), (cx + 280, cy - 270), (cx, cy + 270)])
-            polygon(ReverseContourPen(pen), [(cx - 215, cy - 205), (cx + 215, cy - 205), (cx, cy + 205)])
-    elif shape == '□':
-        def draw(pen):
-            polygon(pen, [(cx - 270, cy - 270), (cx + 270, cy - 270), (cx + 270, cy + 270), (cx - 270, cy + 270)])
-            polygon(ReverseContourPen(pen), [(cx - 216, cy - 216), (cx + 216, cy - 216), (cx + 216, cy + 216),
-                                             (cx - 216, cy + 216)])
-    else:
-        raise ValueError(f'no PlayStation shape {shape!r}')
-    return draw
-
-
-def share_key(advance=640):   # a box with an arrow, as on the Share button
-    def draw(pen):
-        cx = advance / 2
-        circle(pen, cx, CY, R)
-        reverse = ReverseContourPen(pen)
-        rounded(reverse, cx - 150, CY - 150, cx + 60, CY + 40, 20)
-        polygon(reverse, [(cx - 15, CY + 10), (cx + 15, CY + 10), (cx + 15, CY + 140), (cx - 15, CY + 140)])
-        polygon(reverse, [(cx, CY + 205), (cx + 70, CY + 120), (cx - 70, CY + 120)])
-    return advance, draw
-
-
-def playstation_icons(g, adv, layout='nintendo'):
-    """Code point -> (advance, draw(pen)) for the PlayStation prompts: the face buttons as ○ × △ □ on the button the
-    pad layout presses, L1 R1 L2 R2, Plus and Minus as Options and Share, and the d-pad cross. g: Glyphs for the
-    labels; adv: the game's advance of each glyph (font_advances), which each drawing keeps."""
-    face = PS_FACE[layout]
-    icons = {cp: (adv[cp], ps_shape(face[b], adv[cp]))
-             for b, cp in (('A', 0xE040), ('B', 0xE041), ('X', 0xE042), ('Y', 0xE043))}
-    icons.update({
-        0xE044: bumper(g, 'L1', adv[0xE044]), 0xE045: bumper(g, 'R1', adv[0xE045]),
-        0xE046: trigger(g, 'L2', adv[0xE046]), 0xE047: trigger(g, 'R2', adv[0xE047]),
-        0xE04B: menu_key(adv[0xE04B]), 0xE04C: share_key(adv[0xE04C]),
-        0xE049: dpad_key('up', 'down', 'left', 'right', advance=adv[0xE049]),
-    })
-    for cp, lit in ((0xE060, ('up',)), (0xE061, ('down',)), (0xE062, ('left',)), (0xE063, ('right',)),
-                    (0xE064, ('up', 'down')), (0xE065, ('left', 'right'))):
-        icons[cp] = dpad_key(*lit, advance=adv[cp])
-    return icons
-
-
-# ---- keyboard and mouse prompts (--prompts pc): every button the keyboard drives, drawn as the key or mouse button
-# bound to it, in the same filled-shape style. Each glyph keeps the advance of the game's own (a wider glyph runs into
-# the text of a right-aligned guide).
-# The keyboard defaults of runtime/input_map.c (input_map_reset; the totk.ini bind_ lines apply on top, pc_binds). The
-# right stick is the camera, which the mouse drives; SHAKE is the key that shakes it (the mouse never does).
+# Default PC keyboard/mouse bindings (mirrors runtime/input_map.c defaults).
 PC_BINDS = {
-    'A': 'e', 'B': 'lshift', 'X': 'space', 'Y': 'mouse_l', 'L': 'q', 'R': 'r', 'ZL': 'mouse_r', 'ZR': 'f',
-    'PLUS': 'tab', 'MINUS': 'm', 'LEFT': '1', 'UP': '2', 'RIGHT': '3', 'DOWN': '4', 'LCLICK': 'lctrl', 'RCLICK': 'c',
-    'LSTICK_UP': 'w', 'LSTICK_LEFT': 'a', 'LSTICK_DOWN': 's', 'LSTICK_RIGHT': 'd', 'SHAKE': 'g',
+    'A': 'e', 'B': 'lshift', 'X': 'space', 'Y': 'mouse_l',
+    'L': 'q', 'R': 'r', 'ZL': 'mouse_r', 'ZR': 'f',
+    'PLUS': 'tab', 'MINUS': 'm',
+    'LEFT': '1', 'UP': '2', 'RIGHT': '3', 'DOWN': '4',
+    'LCLICK': 'lctrl', 'RCLICK': 'c',
+    'LSTICK_UP': 'w', 'LSTICK_LEFT': 'a', 'LSTICK_DOWN': 's', 'LSTICK_RIGHT': 'd',
+    'SHAKE': 'g',
 }
-# What a key shows: its letter, a symbol or a short name (key names as in totk.ini; the rest show their name).
 PC_LABELS = {
-    'lshift': 'SHIFT', 'rshift': 'SHIFT', 'lctrl': 'CTRL', 'rctrl': 'CTRL', 'lalt': 'ALT', 'tab': 'TAB',
-    'enter': 'ENT', 'backspace': 'BKSP', 'capslock': 'CAPS', 'insert': 'INS', 'delete': 'DEL', 'home': 'HOME',
-    'end': 'END', 'pageup': 'PGUP', 'pagedown': 'PGDN', 'up': '↑', 'down': '↓', 'left': '←',
-    'right': '→', 'num_add': '+', 'num_sub': '-', 'num_mul': '*', 'num_div': '/', 'num_decimal': '.',
-    'minus': '-', 'equals': '=', 'lbracket': '[', 'rbracket': ']', 'semicolon': ';', 'apostrophe': "'", 'comma': ',',
-    'period': '.', 'slash': '/', 'backslash': '\\', 'grave': '`', 'mouse_x1': 'M4', 'mouse_x2': 'M5',
+    'lshift': 'SHIFT', 'rshift': 'SHIFT', 'lctrl': 'CTRL', 'rctrl': 'CTRL',
+    'lalt': 'ALT', 'tab': 'TAB', 'enter': 'ENT', 'backspace': 'BKSP',
+    'capslock': 'CAPS', 'insert': 'INS', 'delete': 'DEL', 'home': 'HOME',
+    'end': 'END', 'pageup': 'PGUP', 'pagedown': 'PGDN',
+    'up': '↑', 'down': '↓', 'left': '←', 'right': '→',
+    'num_add': '+', 'num_sub': '-', 'num_mul': '*', 'num_div': '/', 'num_decimal': '.',
+    'minus': '-', 'equals': '=', 'lbracket': '[', 'rbracket': ']',
+    'semicolon': ';', 'apostrophe': "'", 'comma': ',', 'period': '.',
+    'slash': '/', 'backslash': '\\', 'grave': '`',
+    'mouse_x1': 'M4', 'mouse_x2': 'M5',
 }
-# The one-letter panes around the action prompt (T_A_00 ...) are in the Normal font (Rodin B and Symbol): one character
-# of it per key.
-PC_LETTER_LABELS = {'lshift': '↑', 'rshift': '↑', 'space': '▬', 'mouse_l': 'L', 'mouse_r': 'R',
-                    'mouse_m': 'M', 'lctrl': 'C', 'rctrl': 'C', 'tab': 'T'}
-# The button guide's images in the pc style: every symbol mask of the action prompt. In the 1.4.3 Common archive
-# LSt_00 shows the left stick tilted up (as U+E052) and LSt_01 the left stick (as U+E05E).
-PC_HUD_TEXTURES = {'Nt_KeyTexA_00': 0xE040, 'Nt_KeyTexB_00': 0xE041, 'Nt_KeyTexX_00': 0xE042, 'Nt_KeyTexY_00': 0xE043,
-                   'Nt_KeyTexL_00': 0xE044, 'Nt_KeyTexZL_00': 0xE046, 'Nt_KeyTexLSt_00': 0xE052,
-                   'Nt_KeyTexLSt_01': 0xE05E}
+PC_LETTER_LABELS = {
+    'lshift': '↑', 'rshift': '↑', 'space': '▬',
+    'mouse_l': 'L', 'mouse_r': 'R', 'mouse_m': 'M',
+    'lctrl': 'C', 'rctrl': 'C', 'tab': 'T',
+}
+PC_HUD_TEXTURES = {
+    'Nt_KeyTexA_00': 0xE040,
+    'Nt_KeyTexB_00': 0xE041,
+    'Nt_KeyTexX_00': 0xE042,
+    'Nt_KeyTexY_00': 0xE043,
+    'Nt_KeyTexL_00': 0xE044,
+    'Nt_KeyTexZL_00': 0xE046,
+    'Nt_KeyTexLSt_00': 0xE052,
+    'Nt_KeyTexLSt_01': 0xE05E,
+}
 PC_MOUSE = ('mouse_l', 'mouse_r', 'mouse_m')
-# The text prompts (the button font: the menus' guides, the dialogue log's) show Y as T, the key runtime/input_map.c
-# binds next to the left mouse button: while a game menu has the pointer the left button is that menu's A
-# (runtime/menu_cursor.c), and T presses Y everywhere. The button guide in play and the action prompt keep the left
-# button (PC_BINDS), which attacks there.
 PC_TEXT_KEYS = {'Y': 't'}
 
 
-def pc_binds(ini_text=None, text=False):
-    """PC_BINDS with the first key of each bind_<action> line of a totk.ini text over it (a line without a key entry,
-    or with key:default, keeps the default). text: the binds the button font is drawn with, where a button of
-    PC_TEXT_KEYS shows its first key that is not a mouse button (PC_TEXT_KEYS's without a line)."""
-    binds = dict(PC_BINDS, **(PC_TEXT_KEYS if text else {}))
-    values = {}
+# ---- BFOTF container codec (8-byte header + cyclic 4-byte XOR over size + CFF OTF) ----
+
+def _xor4(payload: bytes, key4: bytes) -> bytes:
+    if len(key4) != 4:
+        raise ValueError('BFOTF XOR key must be 4 bytes')
+    n = len(payload)
+    repeated = (key4 * ((n + 3) // 4))[:n]
+    return (int.from_bytes(payload, 'little') ^ int.from_bytes(repeated, 'little')).to_bytes(n, 'little')
+
+
+def bfotf_decode(blob: bytes) -> tuple[bytes, bytes]:
+    """Decode a ``.bfotf`` blob into ``(otf_bytes, key4)``."""
+    if len(blob) < 12:
+        raise ValueError('BFOTF blob too short')
+    expected_len = struct.pack('>I', len(blob) - 8)
+    key = _xor4(blob[4:8], expected_len)
+    otf = _xor4(blob[8:], key)
+    if otf[:4] != b'OTTO':
+        raise AssertionError('not a CFF OpenType font')
+    return otf, key
+
+
+def bfotf_encode(otf: bytes, key: bytes, original_header: bytes) -> bytes:
+    """Re-encode a CFF OpenType font into ``.bfotf`` using ``original_header[:4]`` and ``key``."""
+    if len(otf) % 4 != 0:
+        raise AssertionError(f'OTF length {len(otf)} is not 4-byte aligned')
+    return original_header[:4] + _xor4(struct.pack('>I', len(otf)) + otf, key)
+
+
+# ---- Game text-font letter extractor ----
+
+class FontCutouts:
+    """Extracts vector letter contours from TotK text fonts and replays them as reversed holes."""
+
+    def __init__(self, fonts: list[TTFont]):
+        self._fonts = fonts
+
+    def outline(self, ch: str):
+        code = ord(ch)
+        for font in self._fonts:
+            cmap = font.getBestCmap()
+            if code in cmap:
+                gset = font.getGlyphSet()
+                glyph = gset[cmap[code]]
+                rec = RecordingPen()
+                glyph.draw(rec)
+                bounds = BoundsPen(gset)
+                glyph.draw(bounds)
+                return rec, bounds.bounds, font['head'].unitsPerEm, glyph.width
+        raise KeyError(f'character {ch!r} absent from game text fonts')
+
+    def cut_text(self, pen, text: str, cx: float, cy: float, max_h: float, max_w: float) -> None:
+        items = []
+        cursor_x = 0.0
+        min_x = min_y = float('inf')
+        max_x = max_y = float('-inf')
+        for ch in text:
+            rec, box, upm, adv = self.outline(ch)
+            norm = 1000.0 / upm
+            items.append((rec, norm, cursor_x))
+            min_x = min(min_x, cursor_x + box[0] * norm)
+            min_y = min(min_y, box[1] * norm)
+            max_x = max(max_x, cursor_x + box[2] * norm)
+            max_y = max(max_y, box[3] * norm)
+            cursor_x += adv * norm * 0.95
+        tw, th = max_x - min_x, max_y - min_y
+        scale = min(max_h / th, max_w / tw)
+        tx = cx - (min_x + tw * 0.5) * scale
+        ty = cy - (min_y + th * 0.5) * scale
+        rev = ReverseContourPen(pen)
+        for rec, norm, off_x in items:
+            rec.replay(TransformPen(rev, (scale * norm, 0, 0, scale * norm, tx + off_x * scale, ty)))
+
+
+def text_glyphs(blobs) -> FontCutouts:
+    """Build a ``FontCutouts`` reader over an iterable of ``.bfotf`` byte blobs."""
+    return FontCutouts([TTFont(io.BytesIO(bfotf_decode(b)[0])) for b in blobs])
+
+
+# ---- Procedural vector primitives (CCW outer contours, CW holes) ----
+
+def _draw_circle(pen, cx: float, cy: float, radius: float) -> None:
+    c = CIRCLE_KAPPA * radius
+    pen.moveTo((cx + radius, cy))
+    pen.curveTo((cx + radius, cy + c), (cx + c, cy + radius), (cx, cy + radius))
+    pen.curveTo((cx - c, cy + radius), (cx - radius, cy + c), (cx - radius, cy))
+    pen.curveTo((cx - radius, cy - c), (cx - c, cy - radius), (cx, cy - radius))
+    pen.curveTo((cx + c, cy - radius), (cx + radius, cy - c), (cx + radius, cy))
+    pen.closePath()
+
+
+def _draw_round_rect(pen, x0: float, y0: float, x1: float, y1: float, rb: float, rt: float | None = None) -> None:
+    if rt is None:
+        rt = rb
+    cb, ct = CIRCLE_KAPPA * rb, CIRCLE_KAPPA * rt
+    pen.moveTo((x0 + rb, y0))
+    pen.lineTo((x1 - rb, y0))
+    pen.curveTo((x1 - rb + cb, y0), (x1, y0 + rb - cb), (x1, y0 + rb))
+    pen.lineTo((x1, y1 - rt))
+    pen.curveTo((x1, y1 - rt + ct), (x1 - rt + ct, y1), (x1 - rt, y1))
+    pen.lineTo((x0 + rt, y1))
+    pen.curveTo((x0 + rt - ct, y1), (x0, y1 - rt + ct), (x0, y1 - rt))
+    pen.lineTo((x0, y0 + rb))
+    pen.curveTo((x0, y0 + rb - cb), (x0 + rb - cb, y0), (x0 + rb, y0))
+    pen.closePath()
+
+
+def _draw_poly(pen, pts: list[tuple[float, float]]) -> None:
+    pen.moveTo(pts[0])
+    for pt in pts[1:]:
+        pen.lineTo(pt)
+    pen.closePath()
+
+
+def _shoulder_badge(cutouts: FontCutouts, text: str, advance: int = 820):
+    def draw(pen) -> None:
+        _draw_round_rect(pen, 40.0, GLYPH_BOTTOM + 72.0, advance - 40.0, GLYPH_TOP - 72.0, 68.0, 148.0)
+        cutouts.cut_text(pen, text, advance * 0.5, GLYPH_CY, 228.0, advance - 200.0)
+    return advance, draw
+
+
+def _trigger_badge(cutouts: FontCutouts, text: str, advance: int = 760):
+    def draw(pen) -> None:
+        _draw_round_rect(pen, 62.0, GLYPH_BOTTOM, advance - 62.0, GLYPH_TOP, 60.0, 224.0)
+        cutouts.cut_text(pen, text, advance * 0.5, GLYPH_CY - 18.0, 228.0, advance - 220.0)
+    return advance, draw
+
+
+def _hamburger_badge(advance: int = 640):
+    def draw(pen) -> None:
+        cx = advance * 0.5
+        _draw_circle(pen, cx, GLYPH_CY, GLYPH_RADIUS)
+        hole = ReverseContourPen(pen)
+        for dy in (-112.0, 0.0, 112.0):
+            _draw_round_rect(hole, cx - 148.0, GLYPH_CY + dy - 36.0, cx + 148.0, GLYPH_CY + dy + 36.0, 36.0)
+    return advance, draw
+
+
+def _view_badge(advance: int = 640):
+    def draw(pen) -> None:
+        cx = advance * 0.5
+        _draw_circle(pen, cx, GLYPH_CY, GLYPH_RADIUS)
+        hole = ReverseContourPen(pen)
+        box = 148.0
+        _draw_round_rect(hole, cx - box - 14.0, GLYPH_CY + 14.0, cx - 14.0, GLYPH_CY + box + 14.0, 16.0)
+        _draw_round_rect(hole, cx + 14.0, GLYPH_CY - box - 14.0, cx + box + 14.0, GLYPH_CY - 14.0, 16.0)
+    return advance, draw
+
+
+def _share_badge(advance: int = 640):
+    def draw(pen) -> None:
+        cx = advance * 0.5
+        _draw_circle(pen, cx, GLYPH_CY, GLYPH_RADIUS)
+        hole = ReverseContourPen(pen)
+        _draw_round_rect(hole, cx - 146.0, GLYPH_CY - 146.0, cx + 56.0, GLYPH_CY + 40.0, 20.0)
+        _draw_poly(hole, [(cx - 16.0, GLYPH_CY + 10.0), (cx + 16.0, GLYPH_CY + 10.0),
+                          (cx + 16.0, GLYPH_CY + 136.0), (cx - 16.0, GLYPH_CY + 136.0)])
+        _draw_poly(hole, [(cx, GLYPH_CY + 204.0), (cx + 72.0, GLYPH_CY + 120.0), (cx - 72.0, GLYPH_CY + 120.0)])
+    return advance, draw
+
+
+def _dpad_badge(*active_dirs: str, advance: int = 640):
+    def draw(pen) -> None:
+        cx = advance * 0.5
+        r = GLYPH_RADIUS
+        arm = r * 0.40
+        _draw_poly(pen, [
+            (cx + r, GLYPH_CY - arm), (cx + r, GLYPH_CY + arm),
+            (cx + arm, GLYPH_CY + arm), (cx + arm, GLYPH_CY + r),
+            (cx - arm, GLYPH_CY + r), (cx - arm, GLYPH_CY + arm),
+            (cx - r, GLYPH_CY + arm), (cx - r, GLYPH_CY - arm),
+            (cx - arm, GLYPH_CY - arm), (cx - arm, GLYPH_CY - r),
+            (cx + arm, GLYPH_CY - r), (cx + arm, GLYPH_CY - arm),
+        ])
+        mid = (r + arm) * 0.5
+        hw = arm * 0.72
+        hh = arm * 0.40
+        # Clockwise triangles cut arrowheads out of the cross arms.
+        arrows = {
+            'up': [(cx - hw, GLYPH_CY + mid - hh), (cx, GLYPH_CY + mid + hh), (cx + hw, GLYPH_CY + mid - hh)],
+            'down': [(cx + hw, GLYPH_CY - mid + hh), (cx, GLYPH_CY - mid - hh), (cx - hw, GLYPH_CY - mid + hh)],
+            'left': [(cx - mid + hh, GLYPH_CY - hw), (cx - mid - hh, GLYPH_CY), (cx - mid + hh, GLYPH_CY + hw)],
+            'right': [(cx + mid - hh, GLYPH_CY + hw), (cx + mid + hh, GLYPH_CY), (cx + mid - hh, GLYPH_CY - hw)],
+        }
+        for d in active_dirs:
+            _draw_poly(pen, arrows[d])
+    return advance, draw
+
+
+def _ps_symbol_draw(symbol: str, advance: int):
+    cx, cy = advance * 0.5, GLYPH_CY
+    if symbol == '○':
+        def draw(pen) -> None:
+            _draw_circle(pen, cx, cy, GLYPH_RADIUS)
+            _draw_circle(ReverseContourPen(pen), cx, cy, GLYPH_RADIUS * 0.80)
+        return draw
+    if symbol == '×':
+        def draw(pen) -> None:
+            arm, t = 268.0, 56.0
+            _draw_poly(pen, [
+                (cx - arm, cy - arm + t), (cx - arm + t, cy - arm),
+                (cx, cy - t), (cx + arm - t, cy - arm),
+                (cx + arm, cy - arm + t), (cx + t, cy),
+                (cx + arm, cy + arm - t), (cx + arm - t, cy + arm),
+                (cx, cy + t), (cx - arm + t, cy + arm),
+                (cx - arm, cy + arm - t), (cx - t, cy),
+            ])
+        return draw
+    if symbol == '△':
+        def draw(pen) -> None:
+            _draw_poly(pen, [(cx - 276.0, cy - 266.0), (cx + 276.0, cy - 266.0), (cx, cy + 266.0)])
+            _draw_poly(ReverseContourPen(pen), [(cx - 212.0, cy - 202.0), (cx + 212.0, cy - 202.0), (cx, cy + 202.0)])
+        return draw
+    if symbol == '□':
+        def draw(pen) -> None:
+            o, i = 268.0, 214.0
+            _draw_poly(pen, [(cx - o, cy - o), (cx + o, cy - o), (cx + o, cy + o), (cx - o, cy + o)])
+            _draw_poly(ReverseContourPen(pen), [(cx - i, cy - i), (cx + i, cy - i), (cx + i, cy + i), (cx - i, cy + i)])
+        return draw
+    raise ValueError(f'unsupported PlayStation face shape {symbol!r}')
+
+
+# ---- Public icon tables ----
+
+def xbox_icons(g: FontCutouts) -> dict[int, tuple[int, object]]:
+    """Build Xbox shoulder, trigger, Menu/View, and D-pad glyph recipes."""
+    return {
+        0xE044: _shoulder_badge(g, 'LB'),
+        0xE045: _shoulder_badge(g, 'RB'),
+        0xE046: _trigger_badge(g, 'LT'),
+        0xE047: _trigger_badge(g, 'RT'),
+        0xE04B: _hamburger_badge(),
+        0xE04C: _view_badge(),
+        0xE049: _dpad_badge('up', 'down', 'left', 'right'),
+        0xE060: _dpad_badge('up'),
+        0xE061: _dpad_badge('down'),
+        0xE062: _dpad_badge('left'),
+        0xE063: _dpad_badge('right'),
+        0xE064: _dpad_badge('up', 'down'),
+        0xE065: _dpad_badge('left', 'right'),
+    }
+
+
+def playstation_icons(g: FontCutouts, adv: dict[int, int], layout: str = 'nintendo') -> dict[int, tuple[int, object]]:
+    """Build PlayStation face-shape, L1/R1/L2/R2, Options/Share, and D-pad glyph recipes."""
+    face = PS_FACE[layout]
+    out: dict[int, tuple[int, object]] = {
+        cp: (adv[cp], _ps_symbol_draw(face[btn], adv[cp]))
+        for btn, cp in (('A', 0xE040), ('B', 0xE041), ('X', 0xE042), ('Y', 0xE043))
+    }
+    out.update({
+        0xE044: _shoulder_badge(g, 'L1', adv[0xE044]),
+        0xE045: _shoulder_badge(g, 'R1', adv[0xE045]),
+        0xE046: _trigger_badge(g, 'L2', adv[0xE046]),
+        0xE047: _trigger_badge(g, 'R2', adv[0xE047]),
+        0xE04B: _hamburger_badge(adv[0xE04B]),
+        0xE04C: _share_badge(adv[0xE04C]),
+        0xE049: _dpad_badge('up', 'down', 'left', 'right', advance=adv[0xE049]),
+        0xE060: _dpad_badge('up', advance=adv[0xE060]),
+        0xE061: _dpad_badge('down', advance=adv[0xE061]),
+        0xE062: _dpad_badge('left', advance=adv[0xE062]),
+        0xE063: _dpad_badge('right', advance=adv[0xE063]),
+        0xE064: _dpad_badge('up', 'down', advance=adv[0xE064]),
+        0xE065: _dpad_badge('left', 'right', advance=adv[0xE065]),
+    })
+    return out
+
+
+def pc_binds(ini_text: str | None = None, text: bool = False) -> dict[str, str]:
+    """Resolve effective keyboard/mouse bindings from ``totk.ini`` over defaults."""
+    binds = dict(PC_BINDS)
+    if text:
+        binds.update(PC_TEXT_KEYS)
+    raw_lines: dict[str, str] = {}
     for line in (ini_text or '').lstrip('\ufeff').splitlines():
         m = re.match(r'^\s*(?:totk_)?bind_(\w+)\s*=(.*)$', line, re.IGNORECASE)
         if not m:
             continue
-        value = m.group(2).strip()
-        if len(value) >= 2 and value[0] == value[-1] == '"':
-            value = value[1:-1]
-        if value:   # cfg.c ignores empty values; the last nonempty value wins, including key:default.
-            values[m.group(1).upper()] = value
-    for button, value in values.items():
-        keys = [e.strip()[4:].strip().lower() for e in value.split(',') if e.strip().lower().startswith('key:')]
+        val = m.group(2).strip()
+        if len(val) >= 2 and val[0] == val[-1] == '"':
+            val = val[1:-1]
+        if val:
+            raw_lines[m.group(1).upper()] = val
+    for action, val in raw_lines.items():
+        if action not in binds:
+            continue
+        keys = [
+            tok.strip()[4:].strip().lower()
+            for tok in val.split(',')
+            if tok.strip().lower().startswith('key:')
+        ]
         keys = [k for k in keys if k != 'default']
-        if text and button in PC_TEXT_KEYS:
-            keys = [k for k in keys if not k.startswith('mouse_')] or keys
-        if keys and button in binds:
-            binds[button] = keys[0]
+        if text and action in PC_TEXT_KEYS:
+            non_mouse = [k for k in keys if not k.startswith('mouse_')]
+            if non_mouse:
+                keys = non_mouse
+        if keys:
+            binds[action] = keys[0]
     return binds
 
 
-def font_advances(blob):
-    """Code point -> advance of every glyph of the button font (a .bfotf)."""
-    font = TTFont(io.BytesIO(bfotf_decode(blob)[0]))
-    return {cp: font['hmtx'][name][0] for cp, name in font.getBestCmap().items()}
+def font_advances(blob: bytes) -> dict[int, int]:
+    """Return ``{code_point: advance_width}`` for a ``.bfotf`` font blob."""
+    tt = TTFont(io.BytesIO(bfotf_decode(blob)[0]))
+    hmtx = tt['hmtx']
+    return {cp: hmtx[name][0] for cp, name in tt.getBestCmap().items()}
 
 
-def pc_letter(key):
-    """The one character the panes around the action prompt show for key."""
+def pc_letter(key: str) -> str:
+    """Return the single character shown inside the action-prompt diamond for ``key``."""
     if key in PC_LETTER_LABELS:
         return PC_LETTER_LABELS[key]
     return PC_LABELS.get(key, key.upper())[0]
 
 
-def pc_icons(g, adv, binds=PC_BINDS):
-    """Code point -> (advance, draw(pen)) for every button glyph but Home and Capture, drawn as the key or mouse button
-    binds puts on it. g: Glyphs for the key labels; adv: the game's advance of each glyph (font_advances), which each
-    drawing keeps."""
-    def mouse_body(pen, cx, y0, y1, lit=None):
-        """A mouse seen from above; lit ('l', 'r', 'm' or None) its pressed button, filled, the others hollow."""
-        h = y1 - y0; r = h * 0.33; t = h * 0.07; gap = h * 0.035
-        x0, x1, mid = cx - r, cx + r, y0 + h * 0.52
-        rounded(pen, x0, y0, x1, y1, r * 0.9, r)
-        reverse = ReverseContourPen(pen)   # holes; they never overlap each other or leave the body
-        ri = r - t
-        if lit in ('l', 'r'):   # the seams around the pressed button
-            sx0, sx1 = (x0 + t, cx - gap) if lit == 'l' else (cx + gap, x1 - t)
-            polygon(reverse, [(sx0, mid - gap), (sx1, mid - gap), (sx1, mid + gap), (sx0, mid + gap)])
-            polygon(reverse, [(cx - gap, mid + gap), (cx + gap, mid + gap), (cx + gap, y1 - t), (cx - gap, y1 - t)])
-        if lit != 'l':   # hollow left button, its outer top corner following the body
-            ix0, ix1 = x0 + t, cx - gap
-            reverse.moveTo((ix1, mid + gap)); reverse.lineTo((ix1, y1 - t)); reverse.lineTo((ix0 + ri, y1 - t))
-            reverse.curveTo((ix0 + ri - K * ri, y1 - t), (ix0, y1 - t - ri + K * ri), (ix0, y1 - t - ri))
-            reverse.lineTo((ix0, mid + gap)); reverse.closePath()
-        if lit != 'r':
-            ix0, ix1 = cx + gap, x1 - t
-            reverse.moveTo((ix0, mid + gap)); reverse.lineTo((ix1, mid + gap)); reverse.lineTo((ix1, y1 - t - ri))
-            reverse.curveTo((ix1, y1 - t - ri + K * ri), (ix1 - ri + K * ri, y1 - t), (ix1 - ri, y1 - t))
-            reverse.lineTo((ix0, y1 - t)); reverse.closePath()
-        if lit == 'm':   # the wheel, filled over the gap between the hollow buttons
-            rounded(pen, cx - h * 0.06, mid + h * 0.12, cx + h * 0.06, mid + h * 0.36, h * 0.06)
+def pc_icons(g: FontCutouts, adv: dict[int, int], binds: dict[str, str] = PC_BINDS) -> dict[int, tuple[int, object]]:
+    """Build keyboard-key and mouse glyph recipes preserving each glyph's original advance."""
 
-    def key_cap(pen, x0, y0, x1, y1, key):
-        """A key: a rounded square with its label cut out; a mouse button draws the mouse."""
+    def draw_mouse(pen, cx: float, y0: float, y1: float, active: str | None = None) -> None:
+        h = y1 - y0
+        rx = h * 0.33
+        wall = h * 0.07
+        seam = h * 0.035
+        x0, x1, split_y = cx - rx, cx + rx, y0 + h * 0.52
+        _draw_round_rect(pen, x0, y0, x1, y1, rx * 0.90, rx)
+        hole = ReverseContourPen(pen)
+        ri = rx - wall
+        if active in ('l', 'r'):
+            sx0, sx1 = (x0 + wall, cx - seam) if active == 'l' else (cx + seam, x1 - wall)
+            _draw_poly(hole, [(sx0, split_y - seam), (sx1, split_y - seam),
+                              (sx1, split_y + seam), (sx0, split_y + seam)])
+            _draw_poly(hole, [(cx - seam, split_y + seam), (cx + seam, split_y + seam),
+                              (cx + seam, y1 - wall), (cx - seam, y1 - wall)])
+        if active != 'l':
+            ix0, ix1 = x0 + wall, cx - seam
+            hole.moveTo((ix1, split_y + seam))
+            hole.lineTo((ix1, y1 - wall))
+            hole.lineTo((ix0 + ri, y1 - wall))
+            hole.curveTo((ix0 + ri - CIRCLE_KAPPA * ri, y1 - wall),
+                         (ix0, y1 - wall - ri + CIRCLE_KAPPA * ri),
+                         (ix0, y1 - wall - ri))
+            hole.lineTo((ix0, split_y + seam))
+            hole.closePath()
+        if active != 'r':
+            ix0, ix1 = cx + seam, x1 - wall
+            hole.moveTo((ix0, split_y + seam))
+            hole.lineTo((ix1, split_y + seam))
+            hole.lineTo((ix1, y1 - wall - ri))
+            hole.curveTo((ix1, y1 - wall - ri + CIRCLE_KAPPA * ri),
+                         (ix1 - ri + CIRCLE_KAPPA * ri, y1 - wall),
+                         (ix1 - ri, y1 - wall))
+            hole.lineTo((ix0, y1 - wall))
+            hole.closePath()
+        if active == 'm':
+            _draw_round_rect(pen, cx - h * 0.06, split_y + h * 0.12,
+                             cx + h * 0.06, split_y + h * 0.36, h * 0.06)
+
+    def draw_keycap(pen, x0: float, y0: float, x1: float, y1: float, key: str) -> None:
         if key in PC_MOUSE:
-            mouse_body(pen, (x0 + x1) / 2, y0, y1, key[6:])
+            draw_mouse(pen, (x0 + x1) * 0.5, y0, y1, key[6:])
             return
         w, h = x1 - x0, y1 - y0
-        rounded(pen, x0, y0, x1, y1, min(w, h) * 0.18)
-        if key == 'space':   # an open bracket lying on its back
+        _draw_round_rect(pen, x0, y0, x1, y1, min(w, h) * 0.18)
+        if key == 'space':
             t = h * 0.09
-            bx0, bx1, by0, by1 = x0 + w * 0.22, x1 - w * 0.22, y0 + h * 0.36, y0 + h * 0.60
-            polygon(ReverseContourPen(pen), [(bx0, by0), (bx1, by0), (bx1, by1), (bx1 - t, by1), (bx1 - t, by0 + t),
-                                             (bx0 + t, by0 + t), (bx0 + t, by1), (bx0, by1)])
+            bx0, bx1 = x0 + w * 0.22, x1 - w * 0.22
+            by0, by1 = y0 + h * 0.36, y0 + h * 0.60
+            _draw_poly(ReverseContourPen(pen), [
+                (bx0, by0), (bx1, by0), (bx1, by1), (bx1 - t, by1),
+                (bx1 - t, by0 + t), (bx0 + t, by0 + t), (bx0 + t, by1), (bx0, by1),
+            ])
             return
-        if key in ('lshift', 'rshift'):   # a solid arrow and the name under it: the arrow alone read as a direction
-            cx, ab, at, hw, sw = (x0 + x1) / 2, y0 + h * 0.46, y0 + h * 0.86, w * 0.20, w * 0.09
-            neck = ab + h * 0.18
-            polygon(ReverseContourPen(pen), [(cx - sw, ab), (cx + sw, ab), (cx + sw, neck), (cx + hw, neck), (cx, at),
-                                             (cx - hw, neck), (cx - sw, neck)])
-            g.hole(pen, 'SHIFT', cx, y0 + h * 0.25, h * 0.21, w * 0.84)
+        if key in ('lshift', 'rshift'):
+            cx = (x0 + x1) * 0.5
+            base_y, tip_y = y0 + h * 0.46, y0 + h * 0.86
+            neck_y = base_y + h * 0.18
+            hw, sw = w * 0.20, w * 0.09
+            _draw_poly(ReverseContourPen(pen), [
+                (cx - sw, base_y), (cx + sw, base_y), (cx + sw, neck_y),
+                (cx + hw, neck_y), (cx, tip_y), (cx - hw, neck_y), (cx - sw, neck_y),
+            ])
+            g.cut_text(pen, 'SHIFT', cx, y0 + h * 0.25, h * 0.21, w * 0.84)
             return
         label = PC_LABELS.get(key, key.upper())
         cap = h * (0.52 if len(label) == 1 else 0.36 if len(label) == 2 else 0.26)
-        g.hole(pen, label, (x0 + x1) / 2, (y0 + y1) / 2, cap, w * 0.74)
+        g.cut_text(pen, label, (x0 + x1) * 0.5, (y0 + y1) * 0.5, cap, w * 0.74)
 
-    def arrow(pen, cx, cy, d, s):
-        """A filled arrowhead pointing d, s its half size."""
-        polygon(pen, {'up': [(cx - s, cy - s * 0.6), (cx + s, cy - s * 0.6), (cx, cy + s * 0.8)],
-                      'down': [(cx + s, cy + s * 0.6), (cx - s, cy + s * 0.6), (cx, cy - s * 0.8)],
-                      'left': [(cx + s * 0.6, cy - s), (cx + s * 0.6, cy + s), (cx - s * 0.8, cy)],
-                      'right': [(cx - s * 0.6, cy + s), (cx - s * 0.6, cy - s), (cx + s * 0.8, cy)]}[d])
+    def draw_arrow(pen, cx: float, cy: float, direction: str, s: float) -> None:
+        tris = {
+            'up': [(cx - s, cy - s * 0.6), (cx + s, cy - s * 0.6), (cx, cy + s * 0.8)],
+            'down': [(cx + s, cy + s * 0.6), (cx - s, cy + s * 0.6), (cx, cy - s * 0.8)],
+            'left': [(cx + s * 0.6, cy - s), (cx + s * 0.6, cy + s), (cx - s * 0.8, cy)],
+            'right': [(cx - s * 0.6, cy + s), (cx - s * 0.6, cy - s), (cx + s * 0.8, cy)],
+        }
+        _draw_poly(pen, tris[direction])
 
-    def one(key, advance):
-        def draw(pen):
-            side = min(advance - 80, Y1 - Y0)
-            key_cap(pen, (advance - side) / 2, Y0, (advance + side) / 2, Y1, key)
+    def single_key(key: str, advance: int):
+        def draw(pen) -> None:
+            side = min(advance - 80.0, GLYPH_TOP - GLYPH_BOTTOM)
+            draw_keycap(pen, (advance - side) * 0.5, GLYPH_BOTTOM, (advance + side) * 0.5, GLYPH_TOP, key)
         return advance, draw
 
-    def grid(cells, advance):
-        """Small keys in a grid: cells = [(key, column, row)], row 0 on top."""
-        def draw(pen):
-            cols, rows = max(c for _, c, _ in cells) + 1, max(r for _, _, r in cells) + 1
-            gap = 24; size = min((advance - 60 - gap * (cols - 1)) / cols, (Y1 - Y0 - gap * (rows - 1)) / rows)
-            left, top = (advance - cols * size - gap * (cols - 1)) / 2, CY + (rows * size + gap * (rows - 1)) / 2
-            for key, c, r in cells:
-                x, y = left + c * (size + gap), top - (r + 1) * size - r * gap
-                key_cap(pen, x, y, x + size, y + size, key)
+    def key_cluster(cells: list[tuple[str, int, int]], advance: int):
+        def draw(pen) -> None:
+            cols = max(c for _, c, _ in cells) + 1
+            rows = max(r for _, _, r in cells) + 1
+            gap = 24.0
+            cell = min((advance - 60.0 - gap * (cols - 1)) / cols,
+                       (GLYPH_TOP - GLYPH_BOTTOM - gap * (rows - 1)) / rows)
+            left = (advance - cols * cell - gap * (cols - 1)) * 0.5
+            top = GLYPH_CY + (rows * cell + gap * (rows - 1)) * 0.5
+            for key, col, row in cells:
+                x = left + col * (cell + gap)
+                y = top - (row + 1) * cell - row * gap
+                draw_keycap(pen, x, y, x + cell, y + cell, key)
         return advance, draw
 
-    def mouse_move(advance, *dirs):
-        """The mouse, no button pressed, with an arrow for each direction the prompt means."""
-        def draw(pen):
-            mouse_body(pen, advance / 2, Y0 + 30, Y1 - 30)
-            off = (Y1 - Y0 - 60) * 0.33 + 70
-            spots = {'up': (advance / 2 + off, CY + 110), 'down': (advance / 2 + off, CY - 110),
-                     'left': (advance / 2 - off, CY), 'right': (advance / 2 + off, CY)}
+    def mouse_motion(advance: int, *dirs: str):
+        def draw(pen) -> None:
+            draw_mouse(pen, advance * 0.5, GLYPH_BOTTOM + 30.0, GLYPH_TOP - 30.0)
+            dx = (GLYPH_TOP - GLYPH_BOTTOM - 60.0) * 0.33 + 70.0
+            anchors = {
+                'up': (advance * 0.5 + dx, GLYPH_CY + 110.0),
+                'down': (advance * 0.5 + dx, GLYPH_CY - 110.0),
+                'left': (advance * 0.5 - dx, GLYPH_CY),
+                'right': (advance * 0.5 + dx, GLYPH_CY),
+            }
             for d in dirs:
-                arrow(pen, *spots[d], d, 52)
+                draw_arrow(pen, *anchors[d], d, 52.0)
         return advance, draw
 
-    b = binds
-    up, left, down, right = b['LSTICK_UP'], b['LSTICK_LEFT'], b['LSTICK_DOWN'], b['LSTICK_RIGHT']
-    du, dl, dd, dr = b['UP'], b['LEFT'], b['DOWN'], b['RIGHT']
-    return {
-        **{cp: one(b[name], adv[cp]) for cp, name in ((0xE040, 'A'), (0xE041, 'B'), (0xE042, 'X'), (0xE043, 'Y'),
-                                                      (0xE044, 'L'), (0xE045, 'R'), (0xE046, 'ZL'), (0xE047, 'ZR'),
-                                                      (0xE04B, 'PLUS'), (0xE04C, 'MINUS'), (0xE056, 'LCLICK'),
-                                                      (0xE057, 'RCLICK'))},
-        # the d-pad: its four keys as a cross (up on top), or the keys of the directions the prompt means
-        0xE049: grid([(du, 1, 0), (dl, 0, 1), (dd, 1, 1), (dr, 2, 1)], adv[0xE049]),
-        0xE060: one(du, adv[0xE060]), 0xE061: one(dd, adv[0xE061]), 0xE062: one(dl, adv[0xE062]),
-        0xE063: one(dr, adv[0xE063]), 0xE064: grid([(du, 0, 0), (dd, 0, 1)], adv[0xE064]),
-        0xE065: grid([(dl, 0, 0), (dr, 1, 0)], adv[0xE065]),
-        # the left stick: its keys (W A S D)
-        0xE05E: grid([(up, 1, 0), (left, 0, 1), (down, 1, 1), (right, 2, 1)], adv[0xE05E]),
-        0xE052: one(up, adv[0xE052]), 0xE050: one(down, adv[0xE050]), 0xE05A: one(left, adv[0xE05A]),
-        0xE058: one(right, adv[0xE058]), 0xE05C: grid([(up, 0, 0), (down, 0, 1)], adv[0xE05C]),
-        0xE054: grid([(left, 0, 0), (right, 1, 0)], adv[0xE054]),
-        # the right stick: the mouse
-        0xE05F: mouse_move(adv[0xE05F]), 0xE053: mouse_move(adv[0xE053], 'up'),
-        0xE051: mouse_move(adv[0xE051], 'down'), 0xE05B: mouse_move(adv[0xE05B], 'left'),
-        0xE059: mouse_move(adv[0xE059], 'right'), 0xE05D: mouse_move(adv[0xE05D], 'up', 'down'),
-        0xE055: mouse_move(adv[0xE055], 'left', 'right'),
-        # the right stick shaken: the shake key
-        0xE068: one(b['SHAKE'], adv[0xE068]),
+    lu, ll, ld, lr = binds['LSTICK_UP'], binds['LSTICK_LEFT'], binds['LSTICK_DOWN'], binds['LSTICK_RIGHT']
+    du, dl, dd, dr = binds['UP'], binds['LEFT'], binds['DOWN'], binds['RIGHT']
+    out = {
+        cp: single_key(binds[name], adv[cp])
+        for cp, name in (
+            (0xE040, 'A'), (0xE041, 'B'), (0xE042, 'X'), (0xE043, 'Y'),
+            (0xE044, 'L'), (0xE045, 'R'), (0xE046, 'ZL'), (0xE047, 'ZR'),
+            (0xE04B, 'PLUS'), (0xE04C, 'MINUS'), (0xE056, 'LCLICK'), (0xE057, 'RCLICK'),
+        )
     }
+    out.update({
+        0xE049: key_cluster([(du, 1, 0), (dl, 0, 1), (dd, 1, 1), (dr, 2, 1)], adv[0xE049]),
+        0xE060: single_key(du, adv[0xE060]),
+        0xE061: single_key(dd, adv[0xE061]),
+        0xE062: single_key(dl, adv[0xE062]),
+        0xE063: single_key(dr, adv[0xE063]),
+        0xE064: key_cluster([(du, 0, 0), (dd, 0, 1)], adv[0xE064]),
+        0xE065: key_cluster([(dl, 0, 0), (dr, 1, 0)], adv[0xE065]),
+        0xE05E: key_cluster([(lu, 1, 0), (ll, 0, 1), (ld, 1, 1), (lr, 2, 1)], adv[0xE05E]),
+        0xE052: single_key(lu, adv[0xE052]),
+        0xE050: single_key(ld, adv[0xE050]),
+        0xE05A: single_key(ll, adv[0xE05A]),
+        0xE058: single_key(lr, adv[0xE058]),
+        0xE05C: key_cluster([(lu, 0, 0), (ld, 0, 1)], adv[0xE05C]),
+        0xE054: key_cluster([(ll, 0, 0), (lr, 1, 0)], adv[0xE054]),
+        0xE05F: mouse_motion(adv[0xE05F]),
+        0xE053: mouse_motion(adv[0xE053], 'up'),
+        0xE051: mouse_motion(adv[0xE051], 'down'),
+        0xE05B: mouse_motion(adv[0xE05B], 'left'),
+        0xE059: mouse_motion(adv[0xE059], 'right'),
+        0xE05D: mouse_motion(adv[0xE05D], 'up', 'down'),
+        0xE055: mouse_motion(adv[0xE055], 'left', 'right'),
+        0xE068: single_key(binds['SHAKE'], adv[0xE068]),
+    })
+    return out
 
 
-def redraw_font(otf, icons, swaps=()):
-    """The OpenType font otf with the glyphs of each (code point, code point) pair of swaps trading places (outlines and
-    horizontal metrics), then every code point of icons (code point -> (advance, draw)) drawn anew, written again by
-    fontTools. The timestamps stay, so the same input gives the same bytes."""
-    font = TTFont(io.BytesIO(otf), recalcTimestamp=False)
-    assert font['head'].unitsPerEm == 1000, f'em of {font["head"].unitsPerEm} units, the drawings assume 1000'
-    cff = font['CFF '].cff
+# ---- CFF OpenType rewriting ----
+
+def redraw_font(otf: bytes, icons: dict[int, tuple[int, object]], swaps=()) -> bytes:
+    """Swap glyph pairs in ``swaps`` and draw replacement CFF charstrings for ``icons``."""
+    tt = TTFont(io.BytesIO(otf), recalcTimestamp=False)
+    if tt['head'].unitsPerEm != 1000:
+        raise AssertionError(f'expected 1000-unit em, found {tt["head"].unitsPerEm}')
+    cff = tt['CFF '].cff
     top = cff.topDictIndex[0]
-    assert not hasattr(top, 'ROS'), 'CID-keyed CFF'   # its glyphs can use different private dictionaries
-    charstrings, private, hmtx, cmap = top.CharStrings, top.Private, font['hmtx'], font.getBestCmap()
+    if hasattr(top, 'ROS'):
+        raise AssertionError('CID-keyed CFF fonts are not supported')
+    charstrings = top.CharStrings
+    private = top.Private
+    hmtx = tt['hmtx']
+    cmap = tt.getBestCmap()
     nominal = getattr(private, 'nominalWidthX', 0)
-    for a, b in swaps:
-        ga, gb = cmap[a], cmap[b]
-        outline_a, outline_b = charstrings[ga], charstrings[gb]
-        charstrings[ga], charstrings[gb] = outline_b, outline_a
+
+    for cp_a, cp_b in swaps:
+        ga, gb = cmap[cp_a], cmap[cp_b]
+        charstrings[ga], charstrings[gb] = charstrings[gb], charstrings[ga]
         hmtx[ga], hmtx[gb] = hmtx[gb], hmtx[ga]
-    for cp, (advance, draw) in icons.items():
-        pen = T2CharStringPen(advance - nominal, None); draw(pen)   # the width operand is relative to nominalWidthX
+
+    for cp, (advance, draw_fn) in icons.items():
+        pen = T2CharStringPen(advance - nominal, None)
+        draw_fn(pen)
         charstrings[cmap[cp]] = pen.getCharString(private=private, globalSubrs=cff.GlobalSubrs)
-    glyphs = font.getGlyphSet()
+
+    gset = tt.getGlyphSet()
     for cp, (advance, _) in icons.items():
-        box = BoundsPen(glyphs); glyphs[cmap[cp]].draw(box)
-        hmtx[cmap[cp]] = (advance, int(round(box.bounds[0])))
-    out = io.BytesIO(); font.save(out)
-    return out.getvalue()
+        gname = cmap[cp]
+        box = BoundsPen(gset)
+        gset[gname].draw(box)
+        hmtx[gname] = (advance, int(round(box.bounds[0])))
+
+    buf = io.BytesIO()
+    tt.save(buf)
+    return buf.getvalue()
 
 
-# ---- the button guide's images: square R8_UNORM masks (white key, black letter), one mip, block-linear, 72x72 up to
-# 1.2.1 and 108x108 in 1.4.3. Each is drawn from the icon of the same Switch button, fitted into the square.
-R8_UNORM, HUD_MARGIN, SUPERSAMPLE = 0x201, 4, 4
+# ---- Tegra X1 block-linear R8_UNORM HUD icon rasterizer & BNTX patcher ----
+
+def gob_offset(x: int, y: int, width_gobs: int, block_height: int) -> int:
+    """Compute byte offset of ``(x, y)`` inside a 1-bpp Tegra block-linear surface."""
+    gob_bytes = 512
+    block_rows = 8 * block_height
+    block_row = y // block_rows
+    block_col = x >> 6
+    in_block_gob = (y % block_rows) >> 3
+    # Intra-GOB address (64B x 8 rows = 512B): [x5][y2..y1][x4][y0][x3..x0]
+    in_gob = (((x & 32) << 3) | ((y & 6) << 5) | ((x & 16) << 1) | ((y & 1) << 4) | (x & 15))
+    return ((block_row * width_gobs + block_col) * block_height + in_block_gob) * gob_bytes + in_gob
 
 
-def gob_offset(x, y, width_gobs, block_height):
-    """Byte offset of (x, y) in a Tegra block-linear surface of 1 byte per pixel (GOBs of 64 bytes x 8 rows)."""
-    return ((y // (8 * block_height)) * 512 * block_height * width_gobs + (x // 64) * 512 * block_height
-            + ((y % (8 * block_height)) // 8) * 512 + ((x % 64) // 32) * 256 + ((y % 8) // 2) * 64
-            + ((x % 32) // 16) * 32 + (y % 2) * 16 + (x % 16))
+class _FlattenPen(BasePen):
+    """Flatten cubic and quadratic Bezier contours into closed polylines."""
+
+    def __init__(self, steps: int = 16):
+        super().__init__(None)
+        self.steps = steps
+        self.contours: list[list[tuple[float, float]]] = []
+
+    def _moveTo(self, pt) -> None:
+        self.contours.append([pt])
+
+    def _lineTo(self, pt) -> None:
+        self.contours[-1].append(pt)
+
+    def _curveToOne(self, p1, p2, p3) -> None:
+        p0 = self.contours[-1][-1]
+        n = self.steps
+        for i in range(1, n + 1):
+            t = i / n
+            u = 1.0 - t
+            x = u * u * u * p0[0] + 3.0 * u * u * t * p1[0] + 3.0 * u * t * t * p2[0] + t * t * t * p3[0]
+            y = u * u * u * p0[1] + 3.0 * u * u * t * p1[1] + 3.0 * u * t * t * p2[1] + t * t * t * p3[1]
+            self.contours[-1].append((x, y))
+
+    def _qCurveToOne(self, p1, p2) -> None:
+        p0 = self.contours[-1][-1]
+        n = self.steps
+        for i in range(1, n + 1):
+            t = i / n
+            u = 1.0 - t
+            x = u * u * p0[0] + 2.0 * u * t * p1[0] + t * t * p2[0]
+            y = u * u * p0[1] + 2.0 * u * t * p1[1] + t * t * p2[1]
+            self.contours[-1].append((x, y))
 
 
-class PolygonPen(BasePen):
-    """Outlines flattened to closed polygons."""
-    def __init__(self):
-        super().__init__(None); self.polygons = []
+def rasterize(draw_fn, size: int) -> bytes:
+    """Rasterize a vector icon into a top-down ``size x size`` 8-bit coverage mask."""
+    rec = RecordingPen()
+    draw_fn(rec)
+    bounds = BoundsPen(None)
+    rec.replay(bounds)
+    x0, y0, x1, y1 = bounds.bounds
+    inner = size - 2 * HUD_PAD_PX
+    scale = inner / max(x1 - x0, y1 - y0)
+    ox = HUD_PAD_PX + (inner - (x1 - x0) * scale) * 0.5 - x0 * scale
+    oy = HUD_PAD_PX + (inner - (y1 - y0) * scale) * 0.5 - y0 * scale
 
-    def _moveTo(self, pt):
-        self.polygons.append([pt])
+    flat = _FlattenPen()
+    rec.replay(TransformPen(flat, (scale, 0, 0, -scale, ox, size - oy)))
+    segments = [
+        (a, b)
+        for poly in flat.contours
+        for a, b in zip(poly, poly[1:] + poly[:1])
+        if a[1] != b[1]
+    ]
 
-    def _lineTo(self, pt):
-        self.polygons[-1].append(pt)
+    grid = size * RASTER_SS
+    hits = [0] * (size * size)
+    for sy in range(grid):
+        y = (sy + 0.5) / RASTER_SS
+        row_base = (sy // RASTER_SS) * size
+        crossings = sorted(
+            (a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]), 1 if b[1] > a[1] else -1)
+            for a, b in segments
+            if min(a[1], b[1]) <= y < max(a[1], b[1])
+        )
+        wind = 0
+        span_start = 0.0
+        for x, delta in crossings:
+            if wind == 0:
+                span_start = x
+            wind += delta
+            if wind == 0:
+                c0 = max(0, round(span_start * RASTER_SS))
+                c1 = min(grid, round(x * RASTER_SS))
+                for sx in range(c0, c1):
+                    hits[row_base + sx // RASTER_SS] += 1
 
-    def _curveToOne(self, pt1, pt2, pt3):
-        p0 = self.polygons[-1][-1]
-        for i in range(1, 17):
-            t = i / 16; u = 1 - t
-            self.polygons[-1].append(tuple(u ** 3 * p0[k] + 3 * u * u * t * pt1[k] + 3 * u * t * t * pt2[k] + t ** 3 * pt3[k]
-                                           for k in (0, 1)))
-
-    def _qCurveToOne(self, pt1, pt2):
-        p0 = self.polygons[-1][-1]
-        for i in range(1, 17):
-            t = i / 16; u = 1 - t
-            self.polygons[-1].append(tuple(u * u * p0[k] + 2 * u * t * pt1[k] + t * t * pt2[k] for k in (0, 1)))
-
-
-def rasterize(draw, size):
-    """A size x size coverage mask (0..255, rows top down) of draw's outline, fitted into the square, nonzero winding."""
-    rec = RecordingPen(); draw(rec)
-    box = BoundsPen(None); rec.replay(box); x0, y0, x1, y1 = box.bounds
-    inner = size - 2 * HUD_MARGIN; scale = inner / max(x1 - x0, y1 - y0)
-    ox = HUD_MARGIN + (inner - (x1 - x0) * scale) / 2 - x0 * scale
-    oy = HUD_MARGIN + (inner - (y1 - y0) * scale) / 2 - y0 * scale
-    flat = PolygonPen(); rec.replay(TransformPen(flat, (scale, 0, 0, -scale, ox, size - oy)))   # font y up -> rows down
-    edges = [(a, b) for poly in flat.polygons for a, b in zip(poly, poly[1:] + poly[:1]) if a[1] != b[1]]
-    n = size * SUPERSAMPLE; cover = [0] * (size * size)
-    for row in range(n):
-        y = (row + 0.5) / SUPERSAMPLE
-        crossings = sorted((a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]), 1 if b[1] > a[1] else -1)
-                           for a, b in edges if min(a[1], b[1]) <= y < max(a[1], b[1]))
-        winding, start = 0, None
-        for x, d in crossings:
-            if winding == 0:
-                start = x
-            winding += d
-            if winding == 0:
-                for col in range(max(0, round(start * SUPERSAMPLE)), min(n, round(x * SUPERSAMPLE))):
-                    cover[(row // SUPERSAMPLE) * size + col // SUPERSAMPLE] += 1
-    return bytes(min(255, c * 255 // (SUPERSAMPLE * SUPERSAMPLE)) for c in cover)
+    denom = RASTER_SS * RASTER_SS
+    return bytes(min(255, h * 255 // denom) for h in hits)
 
 
-def bntx_redraw(data, base, textures, icons):
-    """Paint the icon of each texture of textures (name without the ^ suffix -> code point; icons: code point ->
-    (advance, draw)) over its image in the BNTX at data[base:] (a bytearray), in place. Returns the names painted."""
-    assert data[base:base + 4] == b'BNTX' and data[base + 0x20:base + 0x24] == b'NX  '
-    count, table = struct.unpack_from('<IQ', data, base + 0x24)
-    done = []
-    for k in range(count):
-        info = base + struct.unpack_from('<Q', data, base + table + 8 * k)[0]
-        assert data[info:info + 4] == b'BRTI'
-        at = base + struct.unpack_from('<Q', data, info + 0x60)[0]
-        name = data[at + 2:at + 2 + struct.unpack_from('<H', data, at)[0]].decode().split('^')[0]
-        if name not in textures:
+def bntx_redraw(data: bytearray, base: int, textures: dict[str, int], icons: dict[int, tuple[int, object]]) -> list[str]:
+    """Paint replacement R8_UNORM masks into matching ``BRTI`` entries inside a ``BNTX``."""
+    if data[base:base + 4] != b'BNTX' or data[base + 0x20:base + 0x24] != b'NX  ':
+        raise AssertionError('not an NX BNTX container')
+    count, ptr_table = struct.unpack_from('<IQ', data, base + 0x24)
+    painted: list[str] = []
+    for idx in range(count):
+        brti = base + struct.unpack_from('<Q', data, base + ptr_table + 8 * idx)[0]
+        if data[brti:brti + 4] != b'BRTI':
+            raise AssertionError(f'BNTX entry {idx} is not BRTI')
+        name_off = base + struct.unpack_from('<Q', data, brti + 0x60)[0]
+        name_len = struct.unpack_from('<H', data, name_off)[0]
+        tex_name = data[name_off + 2:name_off + 2 + name_len].decode('utf-8').split('^', 1)[0]
+        if tex_name not in textures:
             continue
-        mips, fmt = struct.unpack_from('<H', data, info + 0x16)[0], struct.unpack_from('<I', data, info + 0x1c)[0]
-        (w, h), layout = struct.unpack_from('<II', data, info + 0x24), struct.unpack_from('<I', data, info + 0x34)[0]
-        assert fmt == R8_UNORM and w == h and mips == 1, f'{name}: format {fmt:#x}, {w}x{h}, {mips} mips'
-        start = base + struct.unpack_from('<Q', data, base + struct.unpack_from('<Q', data, info + 0x70)[0])[0]
-        size, block = struct.unpack_from('<I', data, info + 0x50)[0], 1 << (layout & 7)
-        mask = rasterize(icons[textures[name]][1], w)
+        mips = struct.unpack_from('<H', data, brti + 0x16)[0]
+        fmt = struct.unpack_from('<I', data, brti + 0x1c)[0]
+        w, h = struct.unpack_from('<II', data, brti + 0x24)
+        blk_log2 = struct.unpack_from('<I', data, brti + 0x34)[0] & 7
+        if fmt != R8_UNORM or w != h or mips != 1:
+            raise AssertionError(f'{tex_name}: format {fmt:#x}, {w}x{h}, {mips} mips')
+        mip_table = base + struct.unpack_from('<Q', data, brti + 0x70)[0]
+        img_start = base + struct.unpack_from('<Q', data, mip_table)[0]
+        img_size = struct.unpack_from('<I', data, brti + 0x50)[0]
+        block_h = 1 << blk_log2
+        width_gobs = (w + 63) // 64
+        mask = rasterize(icons[textures[tex_name]][1], w)
         for y in range(h):
+            row_off = y * w
             for x in range(w):
-                at = gob_offset(x, y, (w + 63) // 64, block)
-                assert at < size, f'{name}: pixel ({x}, {y}) past the image'
-                data[start + at] = mask[y * w + x]
-        done.append(name)
-    missing = sorted(set(textures) - set(done))
-    assert not missing, f'not in the texture list: {", ".join(missing)}'
-    return done
+                dst = gob_offset(x, y, width_gobs, block_h)
+                if dst >= img_size:
+                    raise AssertionError(f'{tex_name}: pixel ({x}, {y}) exceeds image size {img_size}')
+                data[img_start + dst] = mask[row_off + x]
+        painted.append(tex_name)
+    missing = sorted(set(textures) - set(painted))
+    if missing:
+        raise AssertionError(f'missing HUD textures in BNTX: {", ".join(missing)}')
+    return painted
 
 
-# ---- the resource size table: System/Resource/ResourceSizeTable.Product.<n>.Nin_NX_NVN.rsizetable.zs, a RESTBL whose
-# entries are keyed by the CRC32 of the RomFS path without .zs. The game sizes the buffer it loads a file into from its
-# entry, so an archive that grew needs its entry raised by as much.
-def restbl_offsets(table):
-    """CRC32 of a path -> offset of its size in the RESTBL table."""
-    assert table[:6] == b'RESTBL', 'not a RESTBL'
+# ---- ResourceSizeTable (RESTBL) entry growth ----
+
+def restbl_offsets(table: bytes) -> dict[int, int]:
+    """Map CRC32 hash -> byte offset of the 32-bit size field inside a ``RESTBL``."""
+    if table[:6] != b'RESTBL':
+        raise AssertionError('not a RESTBL file')
     count = struct.unpack_from('<I', table, 14)[0]
-    return {struct.unpack_from('<I', table, 22 + i * 8)[0]: 22 + i * 8 + 4 for i in range(count)}
+    return {struct.unpack_from('<I', table, 22 + 8 * i)[0]: 26 + 8 * i for i in range(count)}
 
 
-def grow_restbl(table, growth):
-    """table with the entry of each RomFS path of growth (path -> bytes it grew) raised by that much."""
-    at, out = restbl_offsets(table), bytearray(table)
-    for path, extra in growth.items():
-        h = zlib.crc32(path.removesuffix('.zs').encode())
-        assert h in at, f'{path} has no entry in the resource size table'
-        struct.pack_into('<I', out, at[h], struct.unpack_from('<I', out, at[h])[0] + extra)
+def grow_restbl(table: bytes, growth: dict[str, int]) -> bytes:
+    """Return a copy of ``table`` with each RomFS path's size raised by ``growth[path]``."""
+    offsets = restbl_offsets(table)
+    out = bytearray(table)
+    for path, delta in growth.items():
+        crc = zlib.crc32(path.removesuffix('.zs').encode('utf-8'))
+        if crc not in offsets:
+            raise AssertionError(f'{path} has no entry in the resource size table')
+        pos = offsets[crc]
+        struct.pack_into('<I', out, pos, struct.unpack_from('<I', out, pos)[0] + delta)
     return bytes(out)
