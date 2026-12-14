@@ -27,8 +27,6 @@ layout(set = 0, binding = 4) buffer RtStats {
     uint candidates, alpha_tested, alpha_cut, confirmed;
     uint alpha_meta, alpha_slot, alpha_noslot, pad2;
     uint t_usable, t_hista, t_depthok, t_rejected;   // Phase 10C, written by hwrt_temporal.comp
-    uint t_rough_hist, t_rough_raw, t_rough_n;       // hwrt_temporal.comp's roughness sums
-    uint near_skips;                                 // sun-ray cutout hits skipped by hwrt_cutout_near
 } u_stats;
 layout(set = 1, binding = 0) uniform accelerationStructureEXT u_tlas;
 layout(set = 2, binding = 0) uniform sampler2D u_tex[4096];               // the bindless material heap (vk_rt_mat.c)
@@ -149,10 +147,7 @@ float sun_ray(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, bool co
         uint inst = rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false);
         uint tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
         vec2 bc = rayQueryGetIntersectionBarycentricsEXT(rq, false);
-        if (near > 0.0 && rayQueryGetIntersectionTEXT(rq, false) < near && from_cutout_draw(inst, tri)) {
-            atomicAdd(u_stats.near_skips, 1u);
-            continue;
-        }
+        if (near > 0.0 && rayQueryGetIntersectionTEXT(rq, false) < near && from_cutout_draw(inst, tri)) continue;
         if (alpha_keeps(inst, tri, bc, cutout, collect)) rayQueryConfirmIntersectionEXT(rq);
     }
     return rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT ? 1.0 : 0.0;
