@@ -1507,3 +1507,9 @@ site ultrahand main 1915668 7100591f 7102051f
 site ultrahand main 272584 7100591f 7102051f
 site ultrahand main 1c09fbc 7100591f 7102051f
 site ultrahand main 1d6712c 7100591f 7102051f
+
+# Inventory camera, as in patches-v121.txt: the step is inlined in main+0x89e4c4 (camera matrix update at +0x89e908,
+# projection offset store at +0x89e980).
+set inv_cam TOTK_INV_CAM 0
+site inv_cam main 89e908 f9400268 94c904fe   # ldr x8, [x19] -> bl page+0xd00
+site inv_cam main 89e980 f80b4268 94c904e4   # stur x8, [x19, #0xb4] -> bl page+0xd10
