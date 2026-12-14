@@ -187,6 +187,7 @@
  "ui.missing_keys": "キーファイルが存在しません。",
  "ui.missing_firmware": "ファームウェアフォルダーが存在しません。",
  "ui.running_install": "インストール中",
+ "ui.running_rebuild": "ビルドに成功するとゲームが自動的に再起動します。",
  "ui.running_resume": "以前のセットアップを続行中",
  "ui.running_update": "インストールを更新中",
  "ui.state_started": "開始",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "このPC向けのおすすめ設定: {device}",
  "ui.preset_reset": "おすすめに戻す",
- "ui.preset_reset_done": "totk.ini をおすすめプリセット ({device}) にリセットしました。"
+ "ui.preset_reset_done": "totk.ini をおすすめプリセット ({device}) にリセットしました。",
+ "ui.step_counter": "ステップ {current} / {total}",
+ "ui.show_details": "詳細を表示",
+ "ui.hide_details": "詳細を隠す",
+ "ui.options_toggle": "▸ オプションと詳細",
+ "ui.options_hide": "▾ オプションと詳細を隠す"
 }

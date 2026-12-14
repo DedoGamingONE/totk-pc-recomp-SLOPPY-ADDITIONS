@@ -187,6 +187,7 @@
  "ui.missing_keys": "키 파일이 없습니다.",
  "ui.missing_firmware": "펌웨어 폴더가 없습니다.",
  "ui.running_install": "설치 중",
+ "ui.running_rebuild": "빌드에 성공하면 게임이 자동으로 다시 시작됩니다.",
  "ui.running_resume": "이전 설치를 이어서 진행하는 중",
  "ui.running_update": "설치를 업데이트하는 중",
  "ui.state_started": "시작됨",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "이 PC에 권장되는 프리셋: {device}",
  "ui.preset_reset": "권장 설정으로 재설정",
- "ui.preset_reset_done": "totk.ini를 권장 프리셋({device})으로 재설정했습니다."
+ "ui.preset_reset_done": "totk.ini를 권장 프리셋({device})으로 재설정했습니다.",
+ "ui.step_counter": "{total}단계 중 {current}단계",
+ "ui.show_details": "자세히 보기",
+ "ui.hide_details": "자세히 숨기기",
+ "ui.options_toggle": "▸ 옵션 및 세부 정보",
+ "ui.options_hide": "▾ 옵션 및 세부 정보 숨기기"
 }

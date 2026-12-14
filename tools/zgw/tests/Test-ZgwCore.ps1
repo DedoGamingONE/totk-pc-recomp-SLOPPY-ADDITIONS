@@ -343,6 +343,32 @@ try {
         Assert-True (Test-Path -LiteralPath (Join-Path $game 'mods\ZGW')) 'mod still installed'
     }
 
+    # The standalone converter zip omits the repository's release sources.
+    if (Test-Path -LiteralPath "$scriptRoot\..\..\tools\make_release.py") {
+        Test-ZgwCase '1.4.6 includes ZGW support and a changed or missing file still fails' {
+            $game = New-TestGame -Root (Join-Path $tempRoot 'game-builtin') -Version '1.4.6-custom+a24951b0'
+            $spec = Get-ZgwPatchSpec -ScriptRoot $scriptRoot
+            $kit = Join-Path $game 'build-kit'
+            foreach ($file in $spec) {
+                Copy-Item -LiteralPath (Join-Path "$scriptRoot\..\.." $file.Rel) -Destination (Join-Path $kit $file.Rel) -Force
+            }
+            $result = Invoke-ZgwInstall -Source $exportParent -Game $game -Log $script:testLogSink -ScriptRoot $scriptRoot
+            Assert-Equal 'BuiltIn' $result.PatchState
+            Assert-True (-not ($result.Warnings -match 'patch|Left out'))
+            Assert-Equal 'BuiltIn' (Invoke-ZgwBuildPatch -Game $game -Spec $spec -Restore)
+            Assert-Equal 0 @(Get-ChildItem -LiteralPath $kit -Recurse -Filter '*.orig').Count
+            $state = Get-ZgwInstallState -Game $game -ScriptRoot $scriptRoot
+            Assert-True $state.CanLaunch
+            Assert-Contains $state.NextStep 'F1 > Mods'
+            Assert-Contains $state.NextStep 'restart after changing'
+            $target = Join-Path $kit 'recomp\gen.py'
+            Set-TestFile $target 'edited'
+            Assert-Throws { Invoke-ZgwBuildPatch -Game $game -Spec $spec } 'ZGW-KIT-UNKNOWN'
+            Assert-Equal 'edited' (Get-TestFile $target)
+            Remove-Item -LiteralPath $target
+            Assert-Contains (Test-ZgwPatchState -Game $game -Spec $spec).Reason 'recomp\gen.py'
+        }
+    }
     Test-ZgwCase 'patch applies, verifies and is idempotent' {
         $game = New-TestGame -Root (Join-Path $tempRoot 'game-patch')
         $specRoot = Join-Path $tempRoot 'patchsrc'
@@ -379,7 +405,7 @@ try {
             }
         )
         Assert-Equal 'Unsupported' (Test-ZgwPatchState -Game $game -Spec $spec).Overall 'state'
-        Assert-Throws { Invoke-ZgwBuildPatch -Game $game -Spec $spec -Log $null } 'not the original'
+        Assert-Throws { Invoke-ZgwBuildPatch -Game $game -Spec $spec -Log $null } 'ZGW-KIT-UNKNOWN'
         Assert-Equal 'HAND-EDITED' (Get-TestFile (Join-Path $game 'build-kit\runtime\plugin_init.c')) 'untouched'
     }
     Test-ZgwCase 'restore refuses when the original backup is missing' {
@@ -538,7 +564,8 @@ try {
 
     Test-ZgwCase 'the plugin verdict is read: accepted plugins, their hooks and the module names' {
         $game = New-TestGame -Root (Join-Path $tempRoot 'verdict-ok')
-        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("AAAA1111`tBBBB2222`tplugin`t-`tplugin0, 142 hooks")
+        New-TestMod -Game $game | Out-Null
+        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("8A5F7F9B`tBBBB2222`tplugin`t-`tplugin0, 142 hooks")
         $verdict = Get-ZgwPluginVerdict -Game $game
         Assert-True $verdict.Present 'present'
         Assert-Equal 'plugin' $verdict.Kind 'kind'
@@ -547,10 +574,24 @@ try {
     }
     Test-ZgwCase 'the plugin verdict is read: a refused plugin keeps its reason' {
         $game = New-TestGame -Root (Join-Path $tempRoot 'verdict-bad')
-        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("AAAA1111`tBBBB2222`tunsupported`t-`tthe code cave at main+2B19FD0 has a branch or pc-relative instruction")
+        New-TestMod -Game $game | Out-Null
+        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("8A5F7F9B`tBBBB2222`tunsupported`t-`tthe code cave at main+2B19FD0 has a branch or pc-relative instruction")
         $verdict = Get-ZgwPluginVerdict -Game $game
         Assert-Equal 'unsupported' $verdict.Kind 'kind'
         Assert-Contains $verdict.Reason 'code cave' 
+    }
+    Test-ZgwCase 'other mods cannot supply or override the ZGW verdict' {
+        $game = New-TestGame -Root (Join-Path $tempRoot 'other-mod')
+        New-TestMod -Game $game | Out-Null
+        $status = Join-Path $game 'build-cache\plugins.status'
+        $other = "AAAA1111`tBBBB2222`tunsupported`t-`tother plugin"
+        Set-TestFile $status $other
+        Assert-Equal $false (Get-ZgwPluginVerdict -Game $game).Present
+        Set-TestFile (Join-Path $game 'build-cache\plugins.stale') $other
+        Set-TestFile $status ("$other`n8A5F7F9B`tBBBB2222`tplugin`t-`tplugin0, 142 hooks")
+        $verdict = Get-ZgwPluginVerdict -Game $game
+        Assert-Equal 'plugin' $verdict.Kind
+        Assert-Equal $false $verdict.Stale
     }
     Test-ZgwCase 'the plugin verdict is read: no file means no verdict' {
         $game = New-TestGame -Root (Join-Path $tempRoot 'verdict-none')
@@ -584,13 +625,13 @@ try {
         Set-TestFile (Join-Path $game 'totk-install.json') '{"version":"1.4.3","release":"1.2-custom+c27f65a"}'
         Copy-TestPatchFiles -Game $game -ScriptRoot $scriptRoot
         New-TestMod -Game $game -Product '140' -BuildId '277178B7DBA1B6D4' | Out-Null
-        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("895F7E08`tB5574096`tplugin`t-`tplugin0, 142 hooks")
+        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("8A5F7F9B`tB5574096`tplugin`t-`tplugin0, 142 hooks")
         $state = Get-ZgwInstallState -Game $game -ScriptRoot $scriptRoot
         Assert-True $state.Ok 'Ok'
         Assert-Equal 'ok' $state.NextKind 'next kind'
         Assert-Equal '1.4.3' $state.GameUpdate 'game update'
         Assert-Equal '1.4.3' $state.Mod.Update 'mod update'
-        Assert-Contains $state.NextStep 'Nothing to do'
+        Assert-Contains $state.NextStep 'accepted the ZGW plugin'
         $text = (@(Format-ZgwInstallState -State $state)) -join "`n"
         Assert-Contains $text 'accepted as plugin0, 142 hooks'
         Assert-Contains $text 'Next:'
@@ -635,7 +676,7 @@ try {
         Set-TestFile (Join-Path $game 'totk-install.json') '{"version":"1.2.1"}'
         Copy-TestPatchFiles -Game $game -ScriptRoot $scriptRoot
         New-TestMod -Game $game -Product '110' | Out-Null
-        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("AAAA1111`tBBBB2222`tunsupported`t-`tthe code cave at main+2B19FD0 has a branch")
+        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("8A5F7F9B`tBBBB2222`tunsupported`t-`tthe code cave at main+2B19FD0 has a branch")
         $state = Get-ZgwInstallState -Game $game -ScriptRoot $scriptRoot
         Assert-Equal 'fail' $state.NextKind 'next kind'
         Assert-Contains $state.NextStep 'refused'
@@ -648,6 +689,7 @@ try {
         Set-TestFile (Join-Path $game 'build-cache\rebuild.skip') 'blocked'
         $state = Get-ZgwInstallState -Game $game -ScriptRoot $scriptRoot
         Assert-Equal 'todo' $state.NextKind 'next kind'
+        Assert-Equal $false $state.CanLaunch
         Assert-Contains $state.NextStep 'rebuild.skip'
     }
     Test-ZgwCase 'check: an unsupported release fails before anything else' {
@@ -667,7 +709,7 @@ try {
     Test-ZgwCase 'a romfs-only re-install keeps the plugin verdict' {
         $game = New-TestGame -Root (Join-Path $tempRoot 'keep-verdict')
         Invoke-ZgwInstall -Source $exportParent -Game $game -Log $null -ScriptRoot $scriptRoot | Out-Null
-        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("AAAA1111`tBBBB2222`tplugin`t-`tplugin0, 103 hooks")
+        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("8A5F7F9B`tBBBB2222`tplugin`t-`tplugin0, 103 hooks")
         # A new merge with one more romfs file and the same code.
         $second = Join-Path $tempRoot 'export-more'
         New-TestExport -Root $second | Out-Null
@@ -680,7 +722,7 @@ try {
     Test-ZgwCase 'a new plugin clears the plugin verdict' {
         $game = New-TestGame -Root (Join-Path $tempRoot 'clear-verdict')
         Invoke-ZgwInstall -Source $exportParent -Game $game -Log $null -ScriptRoot $scriptRoot | Out-Null
-        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("AAAA1111`tBBBB2222`tplugin`t-`tplugin0, 103 hooks")
+        Set-TestFile (Join-Path $game 'build-cache\plugins.status') ("8A5F7F9B`tBBBB2222`tplugin`t-`tplugin0, 103 hooks")
         $second = Join-Path $tempRoot 'export-newcode'
         New-TestExport -Root $second | Out-Null
         Set-TestFile (Join-Path (Join-Path $second 'atmosphere\contents\0100F2C0115B6000') 'exefs\subsdk3') 'ZGW plugin, a newer build'
@@ -698,7 +740,7 @@ try {
         Set-TestFile (Join-Path $healthy 'totk-install.json') '{"version":"1.4.3"}'
         Copy-TestPatchFiles -Game $healthy -ScriptRoot $scriptRoot
         New-TestMod -Game $healthy -Product '140' -BuildId '277178B7DBA1B6D4' | Out-Null
-        Set-TestFile (Join-Path $healthy 'build-cache\plugins.status') ("895F7E08`tB5574096`tplugin`t-`tplugin0, 142 hooks")
+        Set-TestFile (Join-Path $healthy 'build-cache\plugins.status') ("8A5F7F9B`tB5574096`tplugin`t-`tplugin0, 142 hooks")
         $out = @(& $powershellExe -NoProfile -ExecutionPolicy Bypass -File $build -Check $healthy 2>&1 | ForEach-Object { [string]$_ })
         Assert-Equal 0 $LASTEXITCODE ('exit code for a healthy install: ' + ($out -join ' '))
         Assert-Contains ($out -join "`n") 'accepted as plugin0, 142 hooks'
