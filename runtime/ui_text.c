@@ -1364,6 +1364,21 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DEVICE_PRESET_DESC] = "One-click reset to the tested resolution, upscaler, shadow and frame-rate preset for this "
                                    "handheld or desktop GPU tier. You can still change every setting freely afterwards.",
     [UI_MENU_DEVICE_PRESET_APPLIED] = "Applied recommended preset for this PC",
+    [UI_MENU_GRP_FIRST_PERSON] = "First person",
+    [UI_MENU_FIRST_PERSON] = "First-person camera",
+    [UI_MENU_FIRST_PERSON_DESC] = "Mounts the camera on Link's head bone while roaming, riding, climbing, swimming, gliding "
+                                  "or locking on. Automatically yields to the game camera for bow aiming, Purah Pad scope, "
+                                  "dialogue, menus, cutscenes and Free Camera.",
+    [UI_MENU_FIRST_PERSON_FOV] = "First-person FOV",
+    [UI_MENU_FIRST_PERSON_FOV_DESC] = "Vertical field of view in degrees while First-person camera is active (45 to 115; 0 "
+                                      "keeps the game's own FOV).",
+    [UI_MENU_FIRST_PERSON_HEIGHT] = "Eye height offset",
+    [UI_MENU_FIRST_PERSON_HEIGHT_DESC] = "Vertical offset in centimetres from Link's Head bone (-40 to +40 cm; default 8 cm).",
+    [UI_MENU_FIRST_PERSON_FORWARD] = "Eye forward offset",
+    [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Forward offset in centimetres along the view direction (-25 to +40 cm; default 10 cm).",
+    [UI_MENU_FIRST_PERSON_HIDE] = "Hide Link in first person",
+    [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Uses the engine's camera-proximity hide so Link's head, hair and gear do not clip "
+                                       "into the view.",
 };
 
 #define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}

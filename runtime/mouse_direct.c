@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "first_person.h"
 #include "host.h"
 #include "input.h"
 #include "input_map.h"
@@ -383,6 +384,7 @@ static int mouse_shake_step(MouseShake *s, float deg, uint64_t now) {
 // x and s10, which carry the processed camera input (x is s9 in 1.4.3, s11 in 1.2.1: MouseLayout.input_x), and
 // perform the displaced store of x at [x20 + 0x420].
 static void camera_input(Cpu *c) {
+    first_person_before_camera_step();
     const unsigned rx = mouse_layout()->input_x;
     mouse_input_object = 0;
     uint32_t flags = (uint32_t)c->x[21];
@@ -501,6 +503,7 @@ static void orbit_begin(Cpu *c) {
     __atomic_store_n(&cam_kind_at, plat_now_ns(), __ATOMIC_RELEASE);
     orbit.object = 0;
     uint64_t object = c->x[0];
+    first_person_on_orbit(guest_pointer(object + 0x20));
     step_mark_hooked();
     if (direct_mode()) {
         MouseSample m = sample_read();

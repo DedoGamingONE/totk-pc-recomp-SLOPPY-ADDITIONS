@@ -42,6 +42,7 @@ extern "C" {
 #include "cheats.h"
 #include "update.h"
 #include "cfg.h"
+#include "first_person.h"
 #include "fs.h"
 #include "input.h"
 #include "ov.h"
@@ -1578,6 +1579,15 @@ static void tab_camera(float scale) {
     if (opt_text_row("##go_freecam", menu_text(UI_MENU_TAB_FREECAM), menu_text(UI_MENU_GO_FREECAM_VALUE), nullptr,
                      menu_text(UI_MENU_GO_FREECAM_DESC), false) == 2)
         go_to(TAB_FREECAM, "TOTK_FREECAM_PATCH");
+
+    if (first_person_available()) {
+        opt_group(UI_MENU_GRP_FIRST_PERSON);
+        opt_toggle("TOTK_FIRST_PERSON", UI_MENU_FIRST_PERSON, UI_MENU_FIRST_PERSON_DESC);
+        opt_slider("TOTK_FIRST_PERSON_FOV", UI_MENU_FIRST_PERSON_FOV, 0, 115, UI_MENU_FIRST_PERSON_FOV_DESC, 1, "%.0f deg");
+        opt_slider("TOTK_FIRST_PERSON_HEIGHT", UI_MENU_FIRST_PERSON_HEIGHT, -40, 40, UI_MENU_FIRST_PERSON_HEIGHT_DESC, 1, "%.0f cm");
+        opt_slider("TOTK_FIRST_PERSON_FORWARD", UI_MENU_FIRST_PERSON_FORWARD, -25, 40, UI_MENU_FIRST_PERSON_FORWARD_DESC, 1, "%.0f cm");
+        opt_toggle("TOTK_FIRST_PERSON_HIDE_PLAYER", UI_MENU_FIRST_PERSON_HIDE, UI_MENU_FIRST_PERSON_HIDE_DESC);
+    }
 
     opt_end();
 }
