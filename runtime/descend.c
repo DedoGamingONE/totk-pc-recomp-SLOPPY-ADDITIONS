@@ -50,7 +50,6 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 
 #define AIM_FRESH_NS 100000000ull   // aiming counts as on while the clipper saw it this recently (100 ms)
 #define AIM_RESET_NS 500000000ull   // after this long without aiming, the next Ascend aims up again (500 ms)
-#define BUTTON_A (1ull << 0)        // libnx HidNpadButton_A
 #define STICK_L (1ull << 4)         // libnx HidNpadButton_StickL
 #define DESCEND_ID ((uint64_t)-3)   // the prompt message id while Descend aims (the built-in Descend's choice too)
 
@@ -93,6 +92,7 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 #define ROCK_VOTES 5          // this many of the 9 lines starting inside rock: the space below is rock
 #define FIT_REACH 0.4f        // the body-fit lines' length
 #define MAX_CROSSINGS 32
+#define DROP_BELOW 2.8f      // a drop goes to this far under the underside before the fall takes over
 
 typedef struct { float x, y, z; } V3;
 typedef struct { int hit; V3 pos, normal; } Hit;
@@ -106,7 +106,7 @@ static const char *const verdict_names[] = {
     "usable", "no floor under Link", "Link stands inside a shell", "no underside within reach", "floor too thin",
     "floor too deep", "no headroom under the floor", "no landing below", "landing too close under the floor",
     "landing seen from inside", "the space below is rock", "no room for Link below", "the raycast is unavailable"};
-typedef struct { int verdict; float floor, underside; V3 target; } Plan;
+typedef struct { int verdict; float floor, underside; V3 target, drop; } Plan;
 
 static int g_on;                        // set up by descend_init
 static uint64_t g_base;                 // main's base
@@ -196,7 +196,7 @@ static int room_at(Caster *k, V3 p) {
 
 // Straight down from the feet: the floor, the slab under it and the open space under that.
 static Plan plan_at(Caster *k, V3 feet) {
-    Plan p = {V_OK, NAN, NAN, feet};
+    Plan p = {V_OK, NAN, NAN, feet, feet};
     V3 top = v3(feet.x, feet.y + FLOOR_ABOVE, feet.z), low = v3(feet.x, feet.y - FLOOR_BELOW, feet.z);
     Hit floor = cast(k, top, low, 0, LAYER_TERRAIN);
     if (!floor.hit) return p.verdict = V_NO_FLOOR, p;
@@ -230,12 +230,13 @@ static Plan plan_at(Caster *k, V3 feet) {
     if (in_rock(k, v3(feet.x, p.underside - 2.f, feet.z))) return p.verdict = V_ROCK, p;
     if (!room_at(k, v3(feet.x, p.underside, feet.z))) return p.verdict = V_TIGHT, p;
     p.target = v3(feet.x, fminf(p.underside + TARGET_ABOVE, p.floor - 0.1f), feet.z);
+    p.drop = v3(feet.x, p.underside - DROP_BELOW, feet.z);
     return p;
 }
 
 // One probe at the actor's feet on a scratch frame, with every register put back after it.
 static Plan probe(Cpu *c, uint64_t actor) {
-    Plan p = {V_NO_CAST, NAN, NAN, {0}};
+    Plan p = {V_NO_CAST, NAN, NAN, {0}, {0}};
     if (!LD64(g_base + RAY_QUERY_VTABLE) || !LD64(g_base + RAY_FILTER_VTABLE)) return p;
     V3 feet = load_v3(actor + ACTOR_POSITION);
     p.target = feet;
@@ -255,6 +256,146 @@ static Plan probe(Cpu *c, uint64_t actor) {
     return p;
 }
 
+// ---- the descent: the game's own Ascend event, carried downward
+//
+// A press of A on a green marker commits the clipper's pending target (the probe's) and starts the game's Ascend event:
+// the selector, the rise into the ceiling, the travel stage (states up to 5, the preview, and 6, leaving it) and, after
+// B, a timeout or our drop, the cancel stage that carries Link back to a goal with collision off. The event is ours
+// when the committed target is the one the probe armed (resolve); then the rise is skipped, the travel stage's goal is
+// not snapped onto a floor, Link keeps his falling pose while he sinks, and A in the preview becomes the drop: the cancel
+// stage carries him to the drop point under the slab, speeding up like a fall, and ends into a normal fall once
+// collision is back below the underside. B and the timeout keep the game's own return to the start.
+#define ARMED_LIFE_NS 1000000000ull   // a probe result A can still commit
+#define EVENT_IDLE_NS 3000000000ull   // an event no stage touched for this long is over
+#define RETURN_LIFT 1.05f             // the way back ends this far above the start, so collision returns in the air
+#define RELEASE_DEPTH 1.5f            // a drop hands over to the fall this far under the underside
+#define DROP_SPEED 1.f                // m/s when the drop starts ...
+#define DROP_GRAVITY 9.8f             // ... gaining this much each second ...
+#define DROP_MAX_STEP 0.67f           // ... up to this many metres per 30 fps step (the cancel stage's own speed)
+#define PREVIEW_RUNNING 1.1920929e-7f // the preview timer above this: the preview was left by a press, not the timeout
+
+// Game data (1.2.1)
+#define ACTOR_COMPONENTS 552
+#define ACTOR_CLOTH_WIND 800          // 12 bytes the cancel stage copies when it starts the fall itself
+#define COMPONENT_PLAYER 936
+#define COMPONENT_POWER 1144
+#define POWER_CLIPPER 56
+#define CLIPPER_COMMITTED 36          // vec3: the target A committed
+#define PLAYER_WATER_CANCEL 40        // u64: bit 41 plays the cancel splash, which the preview's own B sets
+#define PLAYER_EVENT_FLAGS 2788       // u32: 0x80000 cancel requested, 0x1000 collision off
+#define PLAYER_PREVIEW 2789           // byte: bit 2 (4) in the preview
+#define PLAYER_CANCEL 2790            // byte: bit 3 (8) B was pressed
+#define PLAYER_CANCEL_INPUT 2796      // u32: 0x10 a cancel press waiting
+#define PLAYER_RETURN 4932            // vec3: where the cancel stage takes Link back to
+#define SELECTOR_CEILING 0x20         // float: the ceiling height, NaN until the selector searched
+#define SELECTOR_LATCH 0x5F           // byte: the selector's cancel latch
+#define NODE_CONTEXT 8                // a stage node's context, whose +8 is the owner, whose +504 is the actor
+#define NODE_FLAGS 24                 // byte: bit 1 (2) the node animates
+#define STAGE_STATE 32
+#define MAIN_TARGET 60                // vec3: where the travel stage takes Link
+#define MAIN_TIMER 116                // float: the preview's time left
+#define MAIN_PREVIEW 5
+#define MAIN_LEAVING 6
+#define CANCEL_GOAL 60
+#define CANCEL_WIND 72
+#define CANCEL_SPEED 84               // float: metres per 30 fps step
+#define CANCEL_SLOWDOWN 88
+#define CANCEL_DONE 116               // byte: 1 ends the stage
+#define CANCEL_SWIRL 0
+#define CANCEL_FALLING 3
+#define CANCEL_ARRIVED 6
+#define COMMAND_SWIRL 0x441DF90ull    // animation command slots: the swirl the cancel stage plays, the fall
+#define COMMAND_FALL 0x441DF98ull
+#define PLAY_COMMAND 0xBF82B4ull      // (player, 0, command, 15, 0)
+#define CHECK_COMMAND 0xBF8934ull     // (player, command): playing it already
+#define SELECTOR_POSITION 0x215ACC0ull
+#define SNAP_TO_FLOOR 0x1728A30ull    // bool (actor, const vec3 *in, vec3 *out)
+#define TRAVEL_ANIMATION 0x1C56D4Cull
+#define MAIN_UPDATE 0x1C565ACull      // and its vtable entry
+#define MAIN_UPDATE_SLOT 0x441DF48ull
+#define RISE_UPDATE 0x1C644D0ull
+#define RISE_UPDATE_SLOT 0x441FAD8ull
+#define RISE_RESULT 0x1C6436Cull
+#define RISE_RESULT_SLOT 0x441FA80ull
+#define CANCEL_UPDATE 0x1C57740ull
+#define CANCEL_UPDATE_SLOT 0x441E080ull
+#define CANCEL_LEAVE 0x1C57EC8ull
+#define CANCEL_LEAVE_SLOT 0x441E088ull
+
+typedef struct { int valid; V3 origin, target, drop; float underside, floor; uint64_t ns; } Armed;
+typedef struct {
+    int active, dropped, released, goal_logged;
+    uint32_t serial;
+    uint64_t actor, player, selector;
+    V3 target, drop, start, committed;
+    float underside;
+    uint64_t touched, preview_ns, leave_ns, cancel_ns, fall_ns;
+} Event;
+
+static PlatMutex g_lock;   // g_armed, g_event
+static Armed g_armed;
+static Event g_event;
+static uint64_t g_fall_player, g_fall_ns;   // the drop asked the cancel stage for the fall animation
+
+static uint64_t follow(uint64_t a, uint64_t off) {
+    return a && mem_guest_readable(a + off, 8) ? LD64(a + off) : 0;
+}
+static uint64_t node_actor(uint64_t node) { return follow(follow(follow(node, NODE_CONTEXT), 8), 504); }
+static uint64_t player_of(uint64_t actor) { return follow(follow(actor, ACTOR_COMPONENTS), COMPONENT_PLAYER); }
+static uint64_t clipper_of(uint64_t actor) {
+    return follow(follow(follow(actor, ACTOR_COMPONENTS), COMPONENT_POWER), POWER_CLIPPER);
+}
+static int same(V3 a, V3 b) { return !memcmp(&a, &b, sizeof a); }
+static float load_f(uint64_t a) { float f; memcpy(&f, (const void *)(uintptr_t)a, sizeof f); return f; }
+static void store_f(uint64_t a, float f) { memcpy((void *)(uintptr_t)a, &f, sizeof f); }
+static int mm(float f) { return isfinite(f) ? (int)(f * 1000) : -999999; }
+
+// The game's own B in the travel stage: a cancel request, so the cancel stage takes over.
+static void request_cancel(uint64_t player, uint64_t selector) {
+    uint32_t in = LD32(player + PLAYER_CANCEL_INPUT);
+    if (in & 0x10) ST32(player + PLAYER_CANCEL_INPUT, in & ~0x10u);
+    ST32(player + PLAYER_EVENT_FLAGS, LD32(player + PLAYER_EVENT_FLAGS) | 0x80000);
+    if (selector) ST8(selector + SELECTOR_LATCH, 0);
+    if (LD8(player + PLAYER_PREVIEW) & 4) ST64(player + PLAYER_WATER_CANCEL, LD64(player + PLAYER_WATER_CANCEL) | 1ull << 41);
+}
+
+// Whether the event of this actor is ours: it starts when the committed target is the armed one, and goes on while the
+// same target stays committed and stages keep touching it. Takes g_lock.
+static int resolve(uint64_t actor, uint64_t selector) {
+    uint64_t clipper = clipper_of(actor), player = player_of(actor);
+    if (!clipper || !player) return 0;
+    V3 committed = load_v3(clipper + CLIPPER_COMMITTED);
+    uint64_t now = plat_now_ns();
+    int started = 0, cleared = 0, ours = 0;
+    Event e;
+    plat_mutex_lock(&g_lock);
+    if (g_armed.valid && now - g_armed.ns < ARMED_LIFE_NS && same(committed, g_armed.target)) {
+        V3 start = load_v3(player + PLAYER_RETURN);
+        if (!isfinite(start.x + start.y + start.z)) start = g_armed.origin;
+        g_event = (Event){.active = 1, .serial = g_event.serial + 1, .actor = actor, .player = player,
+                          .selector = selector, .target = g_armed.target, .drop = g_armed.drop, .start = start,
+                          .committed = committed, .underside = g_armed.underside, .touched = now};
+        g_armed.valid = 0;
+        store_v3(player + PLAYER_RETURN, v3(start.x, start.y + RETURN_LIFT, start.z));
+        started = ours = 1;
+        e = g_event;
+    } else if (g_event.active && g_event.actor == actor && same(committed, g_event.committed) &&
+               now - g_event.touched < EVENT_IDLE_NS) {
+        if (selector) g_event.selector = selector;
+        g_event.touched = now;
+        ours = 1;
+    } else if (g_event.active) {
+        g_event.active = 0;
+        cleared = 1;
+    }
+    plat_mutex_unlock(&g_lock);
+    if (cleared) rt_log("descend: event over: the game's own Ascend target is committed");
+    if (started)
+        rt_log("descend: event %u starts at (%d, %d, %d) mm, underside %d mm, target y %d mm", e.serial,
+               mm(e.start.x), mm(e.start.y), mm(e.start.z), mm(e.underside), mm(e.target.y));
+    return ours;
+}
+
 // Ascend's search ran (clipper, context in x0, x1 on entry). While Descend aims, the search's answer is replaced with
 // the probe's: the target below and the usable bit, so the game's marker turns green, or no target, so it turns red.
 // A pending x that the search left at our sentinel means it did not search this frame: it is put back and nothing more.
@@ -271,6 +412,12 @@ static void clipper_update(Cpu *c) {
     }
     uint64_t now = plat_now_ns(), was = __atomic_exchange_n(&g_aim_ns, now, __ATOMIC_ACQ_REL);
     if (!was || now - was >= AIM_FRESH_NS) rt_log("descend: Ascend aiming");
+    plat_mutex_lock(&g_lock);
+    int cleared = g_event.active;
+    g_event.active = 0;   // aiming again: any event of ours is over
+    if (!armed) g_armed.valid = 0;
+    plat_mutex_unlock(&g_lock);
+    if (cleared) rt_log("descend: event over: Ascend aims again");
     if (!armed) return;
     if (LD32(clipper + CLIPPER_PENDING) == SENTINEL) {
         ST32(clipper + CLIPPER_PENDING, saved);
@@ -280,6 +427,9 @@ static void clipper_update(Cpu *c) {
     if (!actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return;
     Plan p = probe(c, actor);
     int ok = p.verdict == V_OK;
+    plat_mutex_lock(&g_lock);
+    g_armed = (Armed){ok, load_v3(actor + ACTOR_POSITION), p.target, p.drop, p.underside, p.floor, now};
+    plat_mutex_unlock(&g_lock);
     store_v3(clipper + CLIPPER_PENDING, p.target);
     ST8(clipper + CLIPPER_FLAGS, (LD8(clipper + CLIPPER_FLAGS) & ~0xd) | (ok ? 1 : 0));
     ST16(clipper + CLIPPER_REASONS, ok ? 0 : 0x40);
@@ -311,8 +461,126 @@ void descend_input(uint64_t *buttons) {
     }
     held = pressed;
     *buttons &= ~STICK_L;   // the click belongs to Descend while Ascend aims
-    // No downward travel yet (milestone 3): A would start an Ascend to the target below
-    if (__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) *buttons &= ~BUTTON_A;
+}
+
+// The rise into the ceiling (update, result: vtable entries): skipped for our event, done at once.
+static void rise_update(Cpu *c) {
+    if (resolve(node_actor(c->x[0]), 0)) c->x[0] = 0;
+    else rt_original(c);
+}
+static void rise_result(Cpu *c) {
+    if (resolve(node_actor(c->x[0]), 0)) c->x[0] = 2;
+    else rt_original(c);
+}
+
+// The travel stage's update (x0 the node, x1 its context). Notes the preview and how it is left; a press of A in the
+// preview (the timer still running, no B) becomes the drop: the return target becomes the drop point and the cancel
+// stage is asked for, which carries Link there.
+static void travel_update(Cpu *c) {
+    uint64_t node = c->x[0], actor = node_actor(node);
+    V3 target = actor ? load_v3(node + MAIN_TARGET) : v3(0, 0, 0);
+    plat_mutex_lock(&g_lock);
+    int owned = actor && g_event.active && g_event.actor == actor && same(target, g_event.target);
+    uint64_t player = g_event.player;
+    plat_mutex_unlock(&g_lock);
+    uint32_t state = owned ? LD32(node + STAGE_STATE) : 0;
+    float timer = owned ? load_f(node + MAIN_TIMER) : 0;
+    int cancelled = owned && (LD8(player + PLAYER_CANCEL) & 8);
+    rt_original(c);
+    if (!owned) return;
+    uint32_t now_state = LD32(node + STAGE_STATE);
+    uint64_t now = plat_now_ns();
+    int leaving = state == MAIN_PREVIEW && now_state == MAIN_LEAVING;
+    int confirmed = leaving && !cancelled && timer > PREVIEW_RUNNING;
+    int first_preview = 0;
+    plat_mutex_lock(&g_lock);
+    Event e = g_event;
+    if (g_event.active) {
+        g_event.touched = now;
+        if (now_state == MAIN_PREVIEW && !g_event.preview_ns) g_event.preview_ns = now, first_preview = 1;
+        if (leaving && !g_event.leave_ns) g_event.leave_ns = now, g_event.dropped = confirmed;
+        e = g_event;
+    }
+    plat_mutex_unlock(&g_lock);
+    if (!e.active) return;
+    if (first_preview) rt_log("descend: event %u preview", e.serial);
+    if (!leaving) return;
+    if (cancelled) {
+        rt_log("descend: event %u preview left with B: back to the start", e.serial);
+        return;
+    }
+    if (confirmed) {
+        store_v3(e.player + PLAYER_RETURN, e.drop);
+        __atomic_store_n(&g_fall_player, e.player, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_fall_ns, now, __ATOMIC_RELEASE);
+    }
+    request_cancel(e.player, e.selector);
+    rt_log("descend: event %u %s", e.serial, confirmed ? "drops below" : "preview timed out: back to the start");
+}
+
+// The cancel stage's update (x0 the node). For a drop: its first update enters the falling state at once (the game
+// would swirl first) and every update sets the speed of a fall; after it, the stage ends once collision is back and
+// Link is RELEASE_DEPTH under the underside. For a return: it ends once collision is back and his feet are above the
+// start, so he lands on the floor.
+static void cancel_update(Cpu *c) {
+    uint64_t node = c->x[0], actor = node_actor(node), now = plat_now_ns();
+    int first = 0, fall_start = 0;
+    plat_mutex_lock(&g_lock);
+    int owned = actor && g_event.active && g_event.actor == actor;
+    Event e = g_event;
+    if (owned) {
+        if (!g_event.leave_ns) g_event.leave_ns = now;   // B while sinking: no preview
+        first = !g_event.cancel_ns;
+        g_event.cancel_ns = g_event.touched = now;
+        if (g_event.dropped && !g_event.fall_ns) g_event.fall_ns = now, fall_start = 1;
+        e = g_event;
+    }
+    plat_mutex_unlock(&g_lock);
+    if (owned && first)
+        rt_log("descend: event %u cancel stage (%s), Link y %d mm, goal y %d mm", e.serial,
+               e.dropped ? "drop" : "return", mm(load_v3(actor + ACTOR_POSITION).y), mm(load_v3(node + CANCEL_GOAL).y));
+    if (owned && !e.released && e.dropped) {
+        if (fall_start) {
+            __atomic_store_n(&g_fall_ns, 0, __ATOMIC_RELEASE);
+            if (LD32(node + STAGE_STATE) == CANCEL_SWIRL) {
+                ST32(node + STAGE_STATE, CANCEL_FALLING);   // the game's own step after the swirl
+                ST64(node + CANCEL_WIND, LD64(actor + ACTOR_CLOTH_WIND));
+                ST32(node + CANCEL_WIND + 8, LD32(actor + ACTOR_CLOTH_WIND + 8));
+            }
+            store_f(node + CANCEL_SLOWDOWN, 0);
+        }
+        float t = (float)(now - e.fall_ns) / 1e9f;
+        store_f(node + CANCEL_SPEED, fminf((DROP_SPEED + DROP_GRAVITY * fmaxf(t, 0)) / 30.f, DROP_MAX_STEP));
+    }
+    rt_original(c);
+    if (!owned || e.released) return;
+    uint64_t r = c->x[0];
+    int collision = !(LD32(e.player + PLAYER_EVENT_FLAGS) & 0x1000);
+    V3 link = load_v3(actor + ACTOR_POSITION);
+    int done = e.dropped ? collision && link.y <= e.underside - RELEASE_DEPTH : collision && link.y >= e.start.y;
+    if (done) {
+        ST8(node + CANCEL_DONE, 1);
+        plat_mutex_lock(&g_lock);
+        if (g_event.serial == e.serial) g_event.released = 1;
+        plat_mutex_unlock(&g_lock);
+        rt_log("descend: event %u %s, Link y %d mm", e.serial, e.dropped ? "falls on" : "is back", mm(link.y));
+    } else if (LD32(node + STAGE_STATE) == CANCEL_ARRIVED && !e.goal_logged) {
+        plat_mutex_lock(&g_lock);
+        if (g_event.serial == e.serial) g_event.goal_logged = 1;
+        plat_mutex_unlock(&g_lock);
+        rt_log("descend: event %u reached the goal without collision back (collision %d, Link y %d mm)", e.serial,
+               collision, mm(link.y));
+    }
+    c->x[0] = r;
+}
+
+static void cancel_leave(Cpu *c) {
+    uint64_t actor = node_actor(c->x[0]);
+    rt_original(c);
+    plat_mutex_lock(&g_lock);
+    if (g_event.active && g_event.actor == actor) g_event.released = 1;
+    plat_mutex_unlock(&g_lock);
+    __atomic_store_n(&g_fall_ns, 0, __ATOMIC_RELEASE);
 }
 
 #ifdef RT_PATCH_PAGE
@@ -320,6 +588,10 @@ void descend_input(uint64_t *buttons) {
 #define HOST_PROMPT_SETUP (RT_PATCH_PAGE + 0xc00)
 #define HOST_PROMPT_REFRESH (RT_PATCH_PAGE + 0xc10)
 #define HOST_MARKER_CAST (RT_PATCH_PAGE + 0xc20)
+#define HOST_SELECTOR (RT_PATCH_PAGE + 0xc30)
+#define HOST_SNAP (RT_PATCH_PAGE + 0xc40)
+#define HOST_ANIMATION (RT_PATCH_PAGE + 0xc50)
+#define HOST_CANCEL_COMMAND (RT_PATCH_PAGE + 0xc60)
 
 // The label is Ascend's ("0028") and Descend aims: the message at msg takes our text (set_text) and id.
 static void prompt_message(uint64_t msg, uint64_t label_slot, int set_text) {
@@ -359,10 +631,75 @@ static void marker_cast(Cpu *c) {
             c->x[7]);
 }
 
+#define CALL_ON(c, fn) rt_call(c, g_base + (fn), 8, c->x[0], c->x[1], c->x[2], c->x[3], c->x[4], c->x[5], c->x[6], c->x[7])
+
+// main+0x215AB3C / 0x215AC5C, the selector's updatePosition (x0 the selector): for our event the ceiling height is the
+// start's, so the selector does not search upward for a ceiling.
+static void selector_position(Cpu *c) {
+    uint64_t sel = c->x[0];
+    if (sel && isnan(load_f(sel + SELECTOR_CEILING)) && resolve(node_actor(sel), sel)) {
+        plat_mutex_lock(&g_lock);
+        float y = g_event.start.y;
+        plat_mutex_unlock(&g_lock);
+        store_f(sel + SELECTOR_CEILING, y);
+    }
+    CALL_ON(c, SELECTOR_POSITION);
+}
+
+// main+0x1C56244 / 0x1C56B58 / 0x1C648C8, the floor snap of a travel goal (x0 actor, x1 the goal, x2 out): our target
+// stays where it is (out = in, false: not snapped).
+static void snap_to_floor(Cpu *c) {
+    uint64_t actor = c->x[0];
+    V3 in = load_v3(c->x[1]);
+    plat_mutex_lock(&g_lock);
+    int ours = g_event.active && g_event.actor == actor && same(in, g_event.target);
+    plat_mutex_unlock(&g_lock);
+    if (!ours) {
+        CALL_ON(c, SNAP_TO_FLOOR);
+        return;
+    }
+    store_v3(c->x[2], in);
+    c->x[0] = 0;
+}
+
+// main+0x1C565E8, the travel stage's animation (x0 the node): while our event sinks Link (up to the preview), he keeps
+// the falling pose instead of Ascend's rising one.
+static void travel_animation(Cpu *c) {
+    uint64_t node = c->x[0], actor = node_actor(node), player = player_of(actor);
+    int keep = 0;
+    if (player && (LD8(node + NODE_FLAGS) & 2)) {
+        plat_mutex_lock(&g_lock);
+        keep = g_event.active && g_event.actor == actor && !g_event.released &&
+               LD32(node + STAGE_STATE) < MAIN_PREVIEW && same(load_v3(node + MAIN_TARGET), g_event.target);
+        plat_mutex_unlock(&g_lock);
+    }
+    if (!keep) {
+        CALL_ON(c, TRAVEL_ANIMATION);
+        return;
+    }
+    if (!(rt_call(c, g_base + CHECK_COMMAND, 2, player, g_base + COMMAND_FALL) & 1))
+        rt_call(c, g_base + PLAY_COMMAND, 5, player, (uint64_t)0, g_base + COMMAND_FALL, (uint64_t)15, (uint64_t)0);
+    c->x[0] = 0;
+}
+
+// main+0x1C573EC, the cancel stage's start (x21 the player, x2 the animation command it plays): after a drop it plays
+// the fall instead of the swirl. Then the displaced mov x0, x21.
+static void cancel_command(Cpu *c) {
+    uint64_t t = __atomic_load_n(&g_fall_ns, __ATOMIC_ACQUIRE);
+    if (t && plat_now_ns() - t < ARMED_LIFE_NS && c->x[21] == __atomic_load_n(&g_fall_player, __ATOMIC_RELAXED) &&
+        c->x[2] == g_base + COMMAND_SWIRL)
+        c->x[2] = g_base + COMMAND_FALL;
+    c->x[0] = c->x[21];
+}
+
 __attribute__((constructor)) static void descend_register(void) {
     rt_register_host(HOST_PROMPT_SETUP, prompt_setup);
     rt_register_host(HOST_PROMPT_REFRESH, prompt_refresh);
     rt_register_host(HOST_MARKER_CAST, marker_cast);
+    rt_register_host(HOST_SELECTOR, selector_position);
+    rt_register_host(HOST_SNAP, snap_to_floor);
+    rt_register_host(HOST_ANIMATION, travel_animation);
+    rt_register_host(HOST_CANCEL_COMMAND, cancel_command);
 }
 
 #endif
@@ -375,20 +712,33 @@ void descend_init(void) {
         rt_log("descend: DESCEND_OWN is built for game version 1.2.1 only; it stays off");
         return;
     }
-    uint64_t base = ldr_module(0)->base, slot = base + CLIPPER_VTABLE_SLOT;
+    // The game functions Descend wraps, each reached only through its vtable entry in main's data: every entry must
+    // hold its function before any is replaced.
+    static const struct { uint64_t slot, fn; GuestFn host; const char *name; } wrap[] = {
+        {CLIPPER_VTABLE_SLOT, CLIPPER_UPDATE, clipper_update, "descend: CeilingClipper::update"},
+        {RISE_UPDATE_SLOT, RISE_UPDATE, rise_update, "descend: rise stage update"},
+        {RISE_RESULT_SLOT, RISE_RESULT, rise_result, "descend: rise stage result"},
+        {MAIN_UPDATE_SLOT, MAIN_UPDATE, travel_update, "descend: travel stage update"},
+        {CANCEL_UPDATE_SLOT, CANCEL_UPDATE, cancel_update, "descend: cancel stage update"},
+        {CANCEL_LEAVE_SLOT, CANCEL_LEAVE, cancel_leave, "descend: cancel stage leave"},
+    };
+    uint64_t base = ldr_module(0)->base;
     g_base = base;
-    if (LD64(slot) != base + CLIPPER_UPDATE) {
-        rt_patch_disable(set);
-        rt_log("descend: the Ascend search's vtable entry holds %#llx, not main+%#llx; DESCEND_OWN stays off",
-               (unsigned long long)LD64(slot), (unsigned long long)CLIPPER_UPDATE);
-        return;
-    }
+    for (size_t i = 0; i < sizeof wrap / sizeof *wrap; i++)
+        if (LD64(base + wrap[i].slot) != base + wrap[i].fn) {
+            rt_patch_disable(set);
+            rt_log("descend: vtable entry main+%#llx holds %#llx, not main+%#llx (%s); DESCEND_OWN stays off",
+                   (unsigned long long)wrap[i].slot, (unsigned long long)LD64(base + wrap[i].slot),
+                   (unsigned long long)wrap[i].fn, wrap[i].name + 9);
+            return;
+        }
     int ua = rt_patch_set("descend");
     if (rt_patch_enabled(ua)) {
         rt_patch_disable(ua);
         rt_log("descend: DESCEND_OWN replaces the built-in Descend, which stays off");
     }
-    ST64(slot, hostfn_register_observer("descend: CeilingClipper::update", clipper_update, base + CLIPPER_UPDATE));
+    for (size_t i = 0; i < sizeof wrap / sizeof *wrap; i++)
+        ST64(base + wrap[i].slot, hostfn_register_observer(wrap[i].name, wrap[i].host, base + wrap[i].fn));
     __atomic_store_n(&g_text_len, (uint32_t)utf8_to_utf16(menu_text(UI_DESCEND_PROMPT), g_text, 32), __ATOMIC_RELEASE);
     g_on = 1;
     rt_log("descend: on (left-stick click while aiming Ascend switches to aiming down)");
