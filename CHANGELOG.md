@@ -56,6 +56,13 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **First-person camera no longer looks out from inside Link:** looking down used to sink the eye into the neck and
+  show the inside of the body. The forward offset now follows the horizontal view direction, the eye moves up to
+  15 cm further forward as the view tilts down, a negative eye height rises back towards the head while looking down,
+  and the near clip shrinks so it no longer cuts the chest open.
+
 ## 1.4.7 — 2026-12-14
 
 - **Material-aware SSR:** full-resolution screen-space reflections now read material smoothness from G-buffer slot 3
