@@ -772,8 +772,9 @@ static void resolve_merged_archives(void) {
             size_t k = strlen(names);
             snprintf(names + k, sizeof names - k, "%s%s", k ? ", " : "", mods[i].name);
         }
-        rt_log("mods: %s change the same %d pack or data files; the setup merges them at this start, as a TKMM merge "
-               "would (otherwise the higher mod's whole file hides the other's changes)", names, shared);
+        rt_log("mods: %s: %d pack or data files that another enabled mod changes too; the setup merges them at this "
+               "start, as a TKMM merge would (served apart, the higher mod's whole file hides the other's changes)",
+               names, shared);
     }
     free(in);
     if (stamp) {

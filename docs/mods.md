@@ -81,7 +81,7 @@ again. `mods_without_code = 1` under `[mods]` holds the switch on for every mod.
 
 Mods kept apart in `mods` are combined the way a TKMM merge combines them. When two enabled mods (folders,
 `.tkcl` archives or one of each) change the same pack, archive, map unit or data table, the game finds this at
-start, logs `mods: A, B change the same N pack or data files; the setup merges them ...` and starts the setup's
+start, logs `mods: A: N pack or data files that another enabled mod changes too; the setup merges them ...` and starts the setup's
 merge, the same background merge as for a new archive. The setup combines the changes of every mod to those files;
 the higher mod wins only where both change the same value. Files such as audio, models and textures still use the
 higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
