@@ -48,7 +48,7 @@ struct RowTheme {
 };
 
 // The warning colour: the custom palette's last slot (menu_palette.h) while TOTK_MENU_THEME=custom holds a
-// valid palette, the page's light or dark constant otherwise. Parsed once per frame; query_row_theme runs
+// valid palette, the logo's hair brown for TOTK_MENU_THEME=rk, the page's light or dark constant otherwise. Parsed once per frame; query_row_theme runs
 // for every row.
 static ImVec4 row_warn_col(bool is_light) {
     static int frame = -1;
@@ -60,6 +60,7 @@ static ImVec4 row_warn_col(bool is_light) {
         valid = false;
         warn = 0;
         const char *theme = cfg_value("TOTK_MENU_THEME");
+        if (theme && !strcmp(theme, "rk")) warn = 0x55311C, valid = true;   // the logo theme: the hair brown
         if (theme && !strcmp(theme, "custom")) {
             const char *v = cfg_value("TOTK_MENU_COLORS");
             uint32_t pal[MENU_PALETTE_SLOTS];
@@ -117,6 +118,23 @@ static RowTheme query_row_theme(void) {
         t.cell_disabled = IM_COL32(255, 255, 255, 14);
         t.badge_fg = IM_COL32(224, 174, 102, 255);
         t.badge_disabled = IM_COL32(202, 152, 92, 255);
+    }
+    // The Ryan Keijzer theme (TOTK_MENU_THEME=rk) uses only the channel logo's colours: the light constants above
+    // become shades of its outline, hair and smile.
+    const char *theme = cfg_value("TOTK_MENU_THEME");
+    if (theme && !strcmp(theme, "rk")) {
+        t.disabled_fg = IM_COL32(85, 49, 28, 140);
+        t.value_active = IM_COL32(12, 13, 11, 255);
+        t.value_default = IM_COL32(85, 49, 28, 255);
+        t.chevron_idle = IM_COL32(85, 49, 28, 255);
+        t.fill_focus = IM_COL32(255, 255, 255, 150);
+        t.fill_hover = IM_COL32(255, 255, 255, 80);
+        t.fill_idle = IM_COL32(255, 255, 255, 45);
+        t.stroke_idle = IM_COL32(12, 13, 11, 70);
+        t.stroke_disabled = IM_COL32(12, 13, 11, 30);
+        t.cell_disabled = IM_COL32(12, 13, 11, 25);
+        t.badge_fg = IM_COL32(85, 49, 28, 255);
+        t.badge_disabled = IM_COL32(85, 49, 28, 170);
     }
     t.warn_col = row_warn_col(is_light);
     return t;

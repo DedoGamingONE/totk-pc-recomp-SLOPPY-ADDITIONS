@@ -250,7 +250,7 @@ enum MenuTheme {
     MENU_THEME_SHEIKAH,
     MENU_THEME_BLOOD_MOON,
     MENU_THEME_LIGHT,
-    MENU_THEME_RK,       // Ryan Keijzer: the channel's teal on warm hair-brown panels
+    MENU_THEME_RK,       // Ryan Keijzer: the channel logo's colours, a light theme on its teal
     MENU_THEME_CUSTOM,   // the player's own palette, TOTK_MENU_COLORS (menu_palette.h)
 };
 
@@ -286,7 +286,7 @@ static uint32_t pal_rgb(const ImVec4 &c) {
 
 // Menu colour palettes (TOTK_MENU_THEME). Default is the black pyramid: charcoal stone on royal blue with gold veins.
 static void style_init(ImGuiStyle &s, int theme) {
-    if (theme == MENU_THEME_LIGHT) ImGui::StyleColorsLight(&s);
+    if (theme == MENU_THEME_LIGHT || theme == MENU_THEME_RK) ImGui::StyleColorsLight(&s);
     else ImGui::StyleColorsDark(&s);
     s.WindowRounding = 12; s.FrameRounding = 7; s.GrabRounding = 7; s.TabRounding = 7; s.ChildRounding = 9;
     s.WindowPadding = ImVec2(26, 20); s.FramePadding = ImVec2(13, 7); s.ItemSpacing = ImVec2(13, 11);
@@ -382,35 +382,42 @@ static void style_init(ImGuiStyle &s, int theme) {
         break;
     }
     case MENU_THEME_RK: {
-        // Ryan Keijzer's channel colours: warm near-black and hair-brown panels, deep teal headers, the channel's
-        // teal (#3AD4B8) as the accent and warm white text. The colour rows read these slots back
-        // (menu_palette_effective).
-        ImVec4 teal = pal_col(0x3AD4B8), brown = pal_col(0x55311B), hover = pal_col(0x3B2718);
-        ImVec4 bg = pal_col(0x14100D), head = pal_col(0x1F6F63);
-        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.95f);
-        c[ImGuiCol_PopupBg] = ImVec4(0.10f, 0.08f, 0.06f, 0.98f);
-        c[ImGuiCol_Text] = pal_col(0xF4F1EC);
-        c[ImGuiCol_TextDisabled] = pal_col(0xB89A86);
-        c[ImGuiCol_FrameBg] = pal_col(0x2A1C12);
-        c[ImGuiCol_FrameBgHovered] = hover;
-        c[ImGuiCol_FrameBgActive] = brown;
-        c[ImGuiCol_Button] = pal_col(0x2A1C12);
-        c[ImGuiCol_ButtonHovered] = hover;
-        c[ImGuiCol_ButtonActive] = brown;
-        c[ImGuiCol_Header] = ImVec4(head.x, head.y, head.z, 0.85f);
-        c[ImGuiCol_HeaderHovered] = pal_col(0x26806F);
-        c[ImGuiCol_HeaderActive] = pal_col(0x2E9583);
-        c[ImGuiCol_Tab] = pal_col(0x22170F);
-        c[ImGuiCol_TabHovered] = hover;
-        c[ImGuiCol_TabSelected] = brown;
-        c[ImGuiCol_TabSelectedOverline] = teal;
-        c[ImGuiCol_NavCursor] = teal;
-        c[ImGuiCol_Separator] = pal_col(0x3A2A1F);
-        c[ImGuiCol_Border] = ImVec4(0.30f, 0.22f, 0.16f, 0.70f);
-        c[ImGuiCol_ScrollbarBg] = ImVec4(0.06f, 0.05f, 0.04f, 0.70f);
-        c[ImGuiCol_ScrollbarGrab] = hover;
-        c[ImGuiCol_ScrollbarGrabHovered] = brown;
-        c[ImGuiCol_ScrollbarGrabActive] = teal;
+        // Ryan Keijzer: only the channel logo's colours (the pixel-art avatar) and lighter or darker shades of them. A
+        // light theme on the logo teal: skin-tone controls, the smile's white for what is selected, the letters' teal
+        // for headers, the black outline for text and lines, the hair brown for the cursor, title and muted text.
+        // The rows' fills, notes and the Restart / Quit buttons follow it too (option_rows.cpp query_row_theme,
+        // menu_overlay_frame's danger colours).
+        ImVec4 hair = pal_col(0x55311C), outline = pal_col(0x0C0D0B), white = pal_col(0xFFFFFF);
+        ImVec4 skin = pal_col(0xCD8962), nose = pal_col(0xD39876), letters = pal_col(0x59BCB9);
+        ImVec4 bg = pal_col(0x3AD4B8);
+        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.97f);
+        c[ImGuiCol_PopupBg] = pal_col(0x75E1CD);   // the logo teal lightened
+        c[ImGuiCol_Text] = outline;
+        c[ImGuiCol_TextDisabled] = hair;
+        c[ImGuiCol_FrameBg] = skin;
+        c[ImGuiCol_FrameBgHovered] = nose;
+        c[ImGuiCol_FrameBgActive] = white;
+        c[ImGuiCol_Button] = skin;
+        c[ImGuiCol_ButtonHovered] = nose;
+        c[ImGuiCol_ButtonActive] = white;
+        c[ImGuiCol_Header] = ImVec4(letters.x, letters.y, letters.z, 0.85f);
+        c[ImGuiCol_HeaderHovered] = pal_col(0x47C5B4);
+        c[ImGuiCol_HeaderActive] = white;
+        c[ImGuiCol_Tab] = skin;
+        c[ImGuiCol_TabHovered] = nose;
+        c[ImGuiCol_TabSelected] = white;
+        c[ImGuiCol_TabSelectedOverline] = hair;
+        c[ImGuiCol_NavCursor] = hair;
+        c[ImGuiCol_Separator] = outline;
+        c[ImGuiCol_Border] = ImVec4(outline.x, outline.y, outline.z, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.17f, 0.55f, 0.48f, 0.50f);   // the letters' shadow, #2C8B7A
+        c[ImGuiCol_ScrollbarGrab] = pal_col(0xBE815D);
+        c[ImGuiCol_ScrollbarGrabHovered] = skin;
+        c[ImGuiCol_ScrollbarGrabActive] = hair;
+        c[ImGuiCol_CheckMark] = hair;
+        c[ImGuiCol_SliderGrab] = hair;
+        c[ImGuiCol_SliderGrabActive] = outline;
+        c[ImGuiCol_TextSelectedBg] = ImVec4(1, 1, 1, 0.60f);
         break;
     }
     case MENU_THEME_LIGHT: {
@@ -529,7 +536,9 @@ static void menu_palette_effective(uint32_t pal[MENU_PALETTE_SLOTS]) {
     pal[6] = pal_rgb(s.Colors[ImGuiCol_TextDisabled]);
     pal[7] = pal_rgb(s.Colors[ImGuiCol_NavCursor]);
     pal[8] = pal_rgb(s.Colors[ImGuiCol_Separator]);
-    pal[9] = style_is_light(s) ? 0xB33B17u : 0xF2A361u;   // the rows' warning constants (option_rows.cpp)
+    pal[9] = menu_theme_current() == MENU_THEME_RK ? 0x55311Cu   // the rows' warning colours (option_rows.cpp)
+             : style_is_light(s)                     ? 0xB33B17u
+                                                     : 0xF2A361u;
 }
 
 // Writes a palette as the custom one: the ten colours to TOTK_MENU_COLORS, the theme to custom, and
@@ -3267,6 +3276,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
                                         ImGuiWindowFlags_NoSavedSettings);
     const ImGuiStyle &st = ImGui::GetStyle();
     const bool light_ui = style_is_light(st);
+    const bool rk_ui = g_style_theme == MENU_THEME_RK;   // the logo theme's own warning and button colours
     ImGui::TextColored(st.Colors[ImGuiCol_TabSelectedOverline], "%s", menu_text(UI_MENU_TITLE));
     // The port and game version used to sit right-aligned on this line. It moved to a General row: the tab strip needs
     // the whole width to keep thirteen tabs on two rows, and a version is something you look up, not something you read
@@ -3370,17 +3380,17 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     float y = ImGui::GetCursorPosY();
     if (!cfg_last_save_ok()) {   // stays until a save succeeds; the settings hold for the session
         ImGui::SetCursorPosY(y + st.FramePadding.y);
-        ImGui::TextColored(light_ui ? ImVec4(0.72f, 0.14f, 0.10f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s",
+        ImGui::TextColored(rk_ui ? pal_col(0x55311C) : light_ui ? ImVec4(0.72f, 0.14f, 0.10f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s",
                            menu_text(UI_MENU_SAVE_FAILED));
     }
     const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT), *restart = menu_text(UI_MENU_RESTART);
     float bw = fmaxf(ImGui::CalcTextSize(cont).x, ImGui::CalcTextSize(quit).x);
     bw = fmaxf(bw, ImGui::CalcTextSize(restart).x) + st.FramePadding.x * 4;
     float right = ImGui::GetWindowWidth() - st.WindowPadding.x;
-    const ImVec4 danger_bg = light_ui ? ImVec4(0.86f, 0.76f, 0.74f, 1) : ImVec4(0.15f, 0.10f, 0.10f, 1);
-    const ImVec4 danger_hov = light_ui ? ImVec4(0.80f, 0.64f, 0.61f, 1) : ImVec4(0.32f, 0.15f, 0.13f, 1);
-    const ImVec4 danger_act = light_ui ? ImVec4(0.73f, 0.54f, 0.50f, 1) : ImVec4(0.40f, 0.18f, 0.15f, 1);
-    const ImVec4 danger_txt = light_ui ? ImVec4(0.48f, 0.12f, 0.10f, 1) : ImVec4(0.88f, 0.62f, 0.56f, 1);
+    const ImVec4 danger_bg = rk_ui ? pal_col(0xBE815D) : light_ui ? ImVec4(0.86f, 0.76f, 0.74f, 1) : ImVec4(0.15f, 0.10f, 0.10f, 1);
+    const ImVec4 danger_hov = rk_ui ? pal_col(0xCD8962) : light_ui ? ImVec4(0.80f, 0.64f, 0.61f, 1) : ImVec4(0.32f, 0.15f, 0.13f, 1);
+    const ImVec4 danger_act = rk_ui ? pal_col(0xD39876) : light_ui ? ImVec4(0.73f, 0.54f, 0.50f, 1) : ImVec4(0.40f, 0.18f, 0.15f, 1);
+    const ImVec4 danger_txt = rk_ui ? pal_col(0x0C0D0B) : light_ui ? ImVec4(0.48f, 0.12f, 0.10f, 1) : ImVec4(0.88f, 0.62f, 0.56f, 1);
     // Continue is the action people mean and sits on the edge; Quit and Restart are muted, ask first, and sit a gap
     // away. Side by side in the same style, a mistimed press closed the game. Restart is the button a setting's
     // "after restart" note leads to, so it is here on every tab.
