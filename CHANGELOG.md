@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Material-aware SSR:** full-resolution screen-space reflections now read material smoothness from G-buffer slot 3
+  (alpha bits 2–7) after upsampling so dry matte terrain no longer turns mirror-like while glossy surfaces keep
+  reflections; skips extra SSR cleanly when slot 3 is unavailable without affecting SSGI.
 - **First-person camera (1.2.1 & 1.4.3):** mounts the camera on Link's live Head/Neck bone under
   **F1 → Camera → First person** (`first_person`, `first_person_fov`, `first_person_height`, `first_person_forward`,
   `first_person_hide_player`), with zero-drift native stick/mouse look, engine camera-proximity player hiding, and

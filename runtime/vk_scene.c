@@ -298,7 +298,8 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.hw_depth = ex->depth;
             if (dp) S.depth = *dp;
             if (al) S.albedo = *al;
-            if (nm) S.normal = *nm;
+            // An eight-slot G-buffer pass can omit slot 3. Never reuse another pass's material.
+            S.normal = nm ? *nm : (VkExecTarget){0};
             if (oid) S.obj_id = *oid;
             S.sun = (VkExecTarget){0};
             return 0;

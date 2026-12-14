@@ -77,6 +77,9 @@ Full-resolution **XeGTAO** horizon-based AO with a depth-aware bilateral denoise
 **Hi-Z SSR** for reflections and **multi-bounce SSGI** for diffuse GI, both at half resolution against a shared 5-level
 Hi-Z depth pyramid, with an **A-Trous wavelet denoise** and a bilateral apply.
 
+- SSR reads material smoothness from the full-resolution G-buffer after upsampling. This keeps reflections off matte
+  pixels even when they share a depth with glossy neighbours. If the matching normal and smoothness texture is
+  unavailable, the renderer skips the extra reflections for that pass. SSGI can still run.
 - Ray budgets scale with quality: SSGI 2/4/6 rays at 10/14/18 steps, SSR 24/40/64 steps.
 - **On:** the **Lighting** tab (Screen-space reflections, Screen-space GI); keys `ssr_quality`, `ssr_strength`,
   `ssgi_quality`, `ssgi_bounce` and `ssrt_debug`.
