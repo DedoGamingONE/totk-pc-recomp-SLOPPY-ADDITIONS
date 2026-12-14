@@ -23,9 +23,16 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.7
+## What's in 1.4.8
 
-**Highlights from 1.4 through 1.4.7** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.4.8** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+- **Menu themes, colours and fonts.** The black pyramid is the new default theme; *F1 › General › Menu theme* adds a
+  dark Ryan Keijzer theme and Custom, where you pick every menu colour, save palettes and choose the menu font.
+- **Mouse capture and smoother pacing.** *Controls › Mouse capture* frees the cursor while you play with a gamepad,
+  and 24 upstream v0.5.3 fixes even out frame pacing and harden the caches, swapchain and saves.
+- **Fewer surprises.** No boot crash with many native cheats on, no purple flash when Ascend starts on NVIDIA, and
+  separate mods that change the same files merge on their own.
 
 - **Head-bone first-person camera (1.2.1 & 1.4.3).** Mount the camera on Link's live Head/Neck bone under
   *F1 › Camera › First person* with zero-drift stick/mouse look, native player hiding, and automatic yielding for
@@ -195,7 +202,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.7](#whats-in-147) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.4.8](#whats-in-148) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend and the higher Ultrahand part limit. Durability numbers, ray tracing and cheats start off. |
