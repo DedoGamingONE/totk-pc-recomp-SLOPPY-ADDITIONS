@@ -392,8 +392,10 @@ static const char *const known[] = {
     "MENU_BG_BLUR",
     "MENU_BG_DIM",
     "MENU_BG_FIT",
+    "MENU_COLORS",
     "MENU_CURSOR",
     "MENU_CURSOR_LOG",
+    "MENU_FONT",
     "MENU_FONT_FONTCONFIG",
     "MENU_LANG",
     "MENU_SPLIT",
@@ -441,6 +443,7 @@ static const char *const known[] = {
     "MVOBJ_TIMES",
     "MVPREV_CHECK",
     "MVPREV_GROW",
+    "MVPREV_RELAX",
     "MVPREV_SKIP",
     "MVPREV_TRUST",
     "MV_CHECK",
@@ -555,6 +558,7 @@ static const char *const known[] = {
     "SHOTS_FULL",
     "SHUTTER_FIX",
     "SKIP_CS",
+    "SKIP_DENSE_UB_CHUNKS",
     "SKIP_FS",
     "SKIP_VS",
     "SMAA",
@@ -627,6 +631,7 @@ static const char *const known[] = {
     "WALK_SCALE",
     "WB_EAGER",
     "WB_EXACT",
+    "WB_FAST",
     "WB_FENCE_LIMIT",
     "WB_MERGE",
     "WINDOW_SIZE",
@@ -719,6 +724,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"MENU_BG_DIM", "display"},
     {"MENU_BG_BLUR", "display"},
     {"MENU_THEME", "display"},
+    {"MENU_COLORS", "display"},
+    {"MENU_FONT", "display"},
     {"MENU_FONT_FONTCONFIG", "language"},
     {"LANG", "language"},
     {"OPERATION_MODE", "language"},
@@ -806,6 +813,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"HOST_CHECKPOINT", "performance"},
     {"REPLAY_ASYNC", "performance"},
     {"REPLAY_WORKERS", "performance"},
+    {"SKIP_DENSE_UB_CHUNKS", "performance"},
     {"FREE_CORES", "performance"},
     {"TIMER_1MS", "performance"},
     {"PIPE_WAIT", "performance"},
@@ -869,6 +877,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"WB_MERGE", "diagnostics"},
     {"WB_EXACT", "diagnostics"},
     {"WB_EAGER", "diagnostics"},
+    {"WB_FAST", "diagnostics"},
     {"MV_SURVEY", "diagnostics"},
     {"PLUGIN_TRACE", "diagnostics"},
     {"GAMEPLAY_TWEAKS_ENABLED", "gameplay tweaks"},
@@ -1120,7 +1129,16 @@ static const CfgMeta metas[] = {
     {"MENU_BG_FIT", "cover", "cover|contain|stretch", LIVE},
     {"MENU_BG_DIM", "40", "0..90", LIVE},
     {"MENU_BG_BLUR", "0", "0..40", LIVE},
-    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light", LIVE},
+    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light|rk|custom", LIVE},
+    // The custom palette (TOTK_MENU_THEME=custom): ten #RRGGBB colours comma separated, in the order
+    // menu_palette.h names them (background, panel, panel hover, panel active, header, text, muted
+    // text, accent, separator, warning). The General tab's colour rows edit it; empty keeps the
+    // chosen theme's own colours.
+    {"MENU_COLORS", "", NULL, LIVE},
+    // A font file from the fonts folder next to totk.exe (.ttf or .otf) that draws the menu; empty is
+    // the built-in Roboto. The General tab lists the folder; a file the font parser cannot read
+    // falls back to the built-in one (ui/menu.cpp fonts_up).
+    {"MENU_FONT", "", NULL, LIVE},
     {"MAP_CLICK", "0", "0|1", LIVE},   // input.c: the left mouse button is A on the Purah Pad's map
     {"DIALOGUE_CLICK", "0", "0|1", LIVE},   // menu_cursor.c: in a dialogue box left click is B, right click A
     {"POINTER_IMAGE", "0", "0|1", LIVE},    // input_win.c / input_sdl.c: the game window's own pointer (cursor_art.c)
@@ -1182,6 +1200,9 @@ static const CfgMeta metas[] = {
     {"REPLAY_CHUNK_DRAWS", "128", "1..100000", RESTART},
     {"REPLAY_STATE_CHECK", "0", "0|1", RESTART},
     {"REPLAY_SKEW_US", "0", "0..100000", RESTART},
+    // vk_exec.c: 1 keeps a submission with fewer than 10 draws per inline uniform update in one stream; ab is on in
+    // the B blocks of TOTK_AB.
+    {"SKIP_DENSE_UB_CHUNKS", "1", "0|1|ab", RESTART},
     // With REPLAY_ASYNC: 0 drains the replay queue at nvnMemoryPoolFinalize / nvnTextureWriteTexels as before
     // (vk_backend.c vk_be_pool_fini, vk_be_write_texels) instead of queueing the teardown or the image write.
     {"REPLAY_QUEUE_POOL_FINI", "1", "0|1", RESTART},
@@ -1257,6 +1278,7 @@ static const CfgMeta metas[] = {
     {"WB_FENCE_LIMIT", "65536", "0..1073741824", RESTART},
     {"WB_MERGE", "1", "0|1", RESTART},
     {"WB_EXACT", "1", "0|1", RESTART},
+    {"WB_FAST", "1", "0|1", RESTART},
     {"WB_EAGER", "1", "0|1|check", RESTART},   // vk_texture.c: part of sync_ahead; 0 and check for comparing
     {"PASS_CRUMBS", "", "0|1", RESTART},   // vk_crumbs.c pass marks; unset: AMD GPUs only
     {"PASS_TIMES", "", NULL, RESTART},   // vk_pass_times.c: w<lo>-<hi>, GPU time per pass over those world seconds
@@ -1480,6 +1502,16 @@ static void migrate(void) {
            prompts ? prompts->value : "xbox");
 }
 
+// The setup accepts CR, LF and CRLF. Use the same boundaries when reading settings and editing the file.
+static size_t line_size(const char *s, size_t n, size_t *body) {
+    size_t i = 0;
+    while (i < n && s[i] != '\r' && s[i] != '\n') i++;
+    *body = i;
+    if (i < n && s[i] == '\r') i++;
+    if (i < n && s[i] == '\n') i++;
+    return i;
+}
+
 int cfg_load(const char *path) {
     clear();
     uint64_t size = 0;
@@ -1487,9 +1519,10 @@ int cfg_load(const char *path) {
     if (!data) return 0;
     char *p = (char *)data;
     if (size >= 3 && !memcmp(p, "\xEF\xBB\xBF", 3)) p += 3;   // editors add a BOM
-    for (int line = 1; *p; line++) {
-        char *eol = strchr(p, '\n');
-        if (eol) *eol = 0;
+    const char *end = (char *)data + size;
+    for (int line = 1; p < end && *p; line++) {
+        size_t body, span = line_size(p, (size_t)(end - p), &body);
+        p[body] = 0;
         char *s = trim(p);
         char *eq = strchr(s, '=');
         if (*s && *s != '#' && *s != ';' && *s != '[') {
@@ -1499,8 +1532,7 @@ int cfg_load(const char *path) {
                 add(trim(s), trim(eq + 1), line);
             }
         }
-        if (!eol) break;
-        p = eol + 1;
+        p += span;
     }
     free(data);
     migrate();
@@ -2009,20 +2041,19 @@ int cfg_int(const char *name) {
 int cfg_bool(const char *name) { return strcmp(cfg_value(name), "0") != 0; }
 
 // ---- cfg_save: the file as lines, each with its line ending
-typedef struct { const char *s; size_t n; } Line;   // n includes the '\n' (and '\r') when present
+typedef struct { const char *s; size_t n, body; } Line;   // n includes the line ending, body excludes it
 
 static int line_count(const char *p, size_t size) {
     int n = 0;
-    for (size_t i = 0; i < size; i++) n += p[i] == '\n';
-    return n + 1;
+    for (size_t at = 0, body; at < size; n++) at += line_size(p + at, size - at, &body);
+    return n;
 }
 
 // The line's text without its ending, BOM and surrounding blanks, into out.
 static void line_text(const Line *l, int first, char *out, size_t cap) {
-    size_t n = l->n;
+    size_t n = l->body;
     const char *s = l->s;
     if (first && n >= 3 && !memcmp(s, "\xEF\xBB\xBF", 3)) s += 3, n -= 3;
-    while (n && (s[n - 1] == '\n' || s[n - 1] == '\r')) n--;
     if (n >= cap) n = cap - 1;
     memcpy(out, s, n);
     out[n] = 0;
@@ -2123,15 +2154,15 @@ int cfg_save_to(const char *path) {
     int *replace = malloc(sizeof(int) * ((size_t)nl + 1)), *after_key = malloc(sizeof(int) * (size_t)(n + 1));
     char *drop = calloc((size_t)nl + 1, 1);   // lines of a reset key
     if (!lines || !replace || !after_key || !drop) rt_fatal("cfg: out of memory writing totk.ini");
-    for (int i = 0, at = 0; i < nl; i++) {
-        size_t start = (size_t)at;
-        while ((uint64_t)at < size && text[at] != '\n') at++;
-        if ((uint64_t)at < size) at++;
-        lines[i] = (Line){text + start, (size_t)at - start};
+    size_t at = 0;
+    const char *eol = "\n";   // new lines follow the first ending; existing lines retain their own
+    for (int i = 0; i < nl; i++) {
+        size_t body, span = line_size(text + at, size - at, &body);
+        lines[i] = (Line){text + at, span, body};
+        if (i == 0 && span > body) eol = span - body == 2 ? "\r\n" : text[body] == '\r' ? "\r" : "\n";
+        at += span;
         replace[i] = -1;
     }
-    if (nl && !lines[nl - 1].n) nl--;   // the text ended with a newline: no last empty line
-    const char *eol = data && strstr(text, "\r\n") ? "\r\n" : "\n";
     char t[1024], k[128], sec[128];
     for (int e = 0; e < n; e++) {
         after_key[e] = -2;   // -2 clean, -1 append in a new section at the end, >= 0 insert after that line
@@ -2168,7 +2199,8 @@ int cfg_save_to(const char *path) {
     Out o = {0};
     for (int i = 0; i < nl; i++) {
         if (drop[i]) {
-            // the line leaves the file; keys inserted after it still need a line ending before them
+            // A reset removes the key, not the file's UTF-8 marker.
+            if (i == 0 && size >= 3 && !memcmp(text, "\xEF\xBB\xBF", 3)) put(&o, text, 3);
         } else if (replace[i] >= 0) {
             // keep the line's indentation and key spelling, put the new value after " = "
             const char *s = lines[i].s;
@@ -2180,14 +2212,13 @@ int cfg_save_to(const char *path) {
             put(&o, s, kn);
             puts_(&o, " = ");
             puts_(&o, entries[replace[i]].value);
-            int had_eol = len && s[len - 1] == '\n';
-            if (had_eol) puts_(&o, eol);
+            put(&o, lines[i].s + lines[i].body, lines[i].n - lines[i].body);
         } else {
             put(&o, lines[i].s, lines[i].n);
         }
         for (int e = 0; e < n; e++)
             if (after_key[e] == i) {
-                if (o.n && o.buf[o.n - 1] != '\n') puts_(&o, eol);
+                if (o.n && o.buf[o.n - 1] != '\n' && o.buf[o.n - 1] != '\r') puts_(&o, eol);
                 put_entry(&o, &entries[e], eol);
             }
     }
@@ -2195,7 +2226,7 @@ int cfg_save_to(const char *path) {
     for (int e = 0; e < n; e++) {
         if (after_key[e] != -1) continue;
         const char *want = section_of(entries[e].key);
-        if (o.n && o.buf[o.n - 1] != '\n') puts_(&o, eol);
+        if (o.n && o.buf[o.n - 1] != '\n' && o.buf[o.n - 1] != '\r') puts_(&o, eol);
         if (want) {
             if (o.n) puts_(&o, eol);
             puts_(&o, "[");

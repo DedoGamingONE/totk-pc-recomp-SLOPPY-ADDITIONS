@@ -79,9 +79,13 @@ again. `mods_without_code = 1` under `[mods]` holds the switch on for every mod.
 
 ### Mods that change the same files
 
-Run setup after adding or editing loose folders that change the same files. Setup combines supported changes to
-shared packs, archives and data files, including conflicts between folders and TKMM archives. The higher mod wins
-when both change the same value. Files such as audio and textures still use the higher mod's whole file.
+Mods kept apart in `mods` are combined the way a TKMM merge combines them. When two enabled mods (folders,
+`.tkcl` archives or one of each) change the same pack, archive, map unit or data table, the game finds this at
+start, logs `mods: A: N pack or data files that another enabled mod changes too; the setup merges them ...` and starts the setup's
+merge, the same background merge as for a new archive. The setup combines the changes of every mod to those files;
+the higher mod wins only where both change the same value. Files such as audio, models and textures still use the
+higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
+it again.
 You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
 The exported folder counts as one mod.
 

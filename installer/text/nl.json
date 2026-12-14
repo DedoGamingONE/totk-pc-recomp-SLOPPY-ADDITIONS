@@ -187,6 +187,7 @@
  "ui.missing_keys": "Het sleutelbestand bestaat niet.",
  "ui.missing_firmware": "De firmwaremap bestaat niet.",
  "ui.running_install": "Installeren",
+ "ui.running_rebuild": "Het spel start automatisch opnieuw zodra de build is gelukt.",
  "ui.running_resume": "Eerdere installatie voortzetten",
  "ui.running_update": "Installatie bijwerken",
  "ui.state_started": "gestart",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Aanbevolen voor deze pc: {device}",
  "ui.preset_reset": "Herstel aanbevolen",
- "ui.preset_reset_done": "totk.ini teruggezet naar de aanbevolen voorinstelling ({device})."
+ "ui.preset_reset_done": "totk.ini teruggezet naar de aanbevolen voorinstelling ({device}).",
+ "ui.step_counter": "Stap {current} van {total}",
+ "ui.show_details": "Details tonen",
+ "ui.hide_details": "Details verbergen",
+ "ui.options_toggle": "▸ Opties en details",
+ "ui.options_hide": "▾ Opties en details verbergen"
 }

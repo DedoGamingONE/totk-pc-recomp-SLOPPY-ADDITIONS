@@ -187,6 +187,7 @@
  "ui.missing_keys": "El archivo de claves no existe.",
  "ui.missing_firmware": "La carpeta del firmware no existe.",
  "ui.running_install": "Instalando",
+ "ui.running_rebuild": "El juego se reiniciará automáticamente cuando termine la compilación correctamente.",
  "ui.running_resume": "Continuando la instalación anterior",
  "ui.running_update": "Actualizando la instalación",
  "ui.state_started": "iniciado",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Recomendado para este PC: {device}",
  "ui.preset_reset": "Restablecer a recomendado",
- "ui.preset_reset_done": "Se restableció totk.ini al perfil recomendado ({device})."
+ "ui.preset_reset_done": "Se restableció totk.ini al perfil recomendado ({device}).",
+ "ui.step_counter": "Paso {current} de {total}",
+ "ui.show_details": "Mostrar detalles",
+ "ui.hide_details": "Ocultar detalles",
+ "ui.options_toggle": "▸ Opciones y detalles",
+ "ui.options_hide": "▾ Ocultar opciones y detalles"
 }

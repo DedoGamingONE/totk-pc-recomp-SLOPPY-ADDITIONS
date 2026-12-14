@@ -58,6 +58,18 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
+  start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
+  is cut short safely if it ever runs out.
+- **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
+  and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
+  start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
+  so the higher mod's whole file hid the other's changes (DotK and ZGW apart: invisible trees and objects in the
+  Depths). `totk.log` names the mods and the number of shared files.
+- **Upstream stability and pacing fixes (TotK Recomp v0.5.3):** frame pacing with a limit above 30 fps is even again (`present_ready` now defaults to off), integer limits pace right on 59.94 / 119.88 Hz monitors, the shader and pipeline caches survive an interrupted write, the swapchain and present retry after transient failures, frame generation no longer draws Link, his horse or vehicles twice, texture write-backs are faster when the camera turns (`wb_fast`), and fixes for Steam-hidden controllers, the overlay reopening on a held stick click, keyboard-only item selection, typing leaking into the free camera, save transactions, screenshots, GPU selection and totk.ini line endings. Thanks to Valiantsin Dzerakh, ShannoonRuaaa, Aidem12 and Trompt.
+- **Installer and ZGW converter are simpler and warn less:** both follow the Windows light or dark theme, open in a compact view with the optional settings under Options & details, and show the rebuild as a stage track with a percentage and time left. The converter no longer warns about build-kit files that match the verified release set, and another mod's refused plugin no longer makes ZGW look broken. Error messages name the fix and keep their codes and log paths.
+- **Menu colours, palettes and fonts:** General → Menu theme gains Ryan Keijzer (the channel logo's outline black and hair brown with its teal) and Custom. Custom lets you pick each of the ten menu colours, save and load palettes (`menu-presets\`) and choose the menu font. The default theme is now the black pyramid: charcoal stone on royal blue with gold accents. The colour rows show the current theme's colours after you leave Custom.
+- **Option rows and performance overlay rewritten:** both were rebuilt clean-room in our own code, so the SavageWindRecomp notice is gone.
 - **First-person camera no longer looks out from inside Link:** looking down used to sink the eye into the neck and
   show the inside of the body. The forward offset now follows the horizontal view direction, the eye moves up to
   15 cm further forward as the view tilts down, a negative eye height rises back towards the head while looking down,

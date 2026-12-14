@@ -89,8 +89,9 @@ Version 1.4 fixed missing geometry. Release 1.4.3 marks hardware ray tracing as 
 The Windows setup supports game updates 1.2.1 and 1.4.3 and accepts untested 1.1.0 dumps.
 [Game 1.5.0](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52) is unsupported.
 
-An [experimental Linux AppImage](README.md#linux-experimental) is available. Steam Deck play remains unverified.
-Use Desktop Mode to run setup and report results in [issue #17](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/17).
+An [experimental Linux AppImage](README.md#linux-experimental) is available and players run it, Steam Deck included
+(run setup in Desktop Mode). Report problems in a
+[bug report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new/choose).
 [Linux build instructions](docs/building.md#linux-in-progress) are available for source builds.
 
 ## Releases

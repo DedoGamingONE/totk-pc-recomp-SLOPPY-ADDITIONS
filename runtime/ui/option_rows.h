@@ -97,6 +97,11 @@ bool opt_number_entry(const char *id, const char *key, UiTextId label, UiTextId 
 // frame the text was set, which is then in out; the caller checks and applies it.
 bool opt_typed_row(const char *id, UiTextId label, UiTextId desc, const char *value, const char *accept, char *out,
                    size_t cap);
+// A colour row (the General tab's menu palette, menu_palette.h): a swatch and #RRGGBB. A / a click or a hex digit
+// typed while the row is focused starts typing (the digits and a-f, '#' via Shift+3); Enter / A sets it, Esc / B
+// cancels. cur: the colour shown, 0xRRGGBB. True on the frame the text was set, which is then in out; the caller
+// validates it with menu_palette_parse_one.
+bool opt_color_row(const char *id, UiTextId label, UiTextId desc, ImU32 cur, char *out, size_t cap);
 // True while an entry is being typed in, or on the frame Esc / B cancelled one: the menu then keeps Esc and B from
 // closing it, and Q / E and the shoulders from switching tabs.
 bool opt_entry_active(void);
