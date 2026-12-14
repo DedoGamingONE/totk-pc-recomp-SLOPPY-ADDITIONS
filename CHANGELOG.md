@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
+  start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
+  is cut short safely if it ever runs out.
 - **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
   and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
   start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
