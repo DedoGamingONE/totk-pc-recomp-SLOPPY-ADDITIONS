@@ -203,23 +203,17 @@ static double refresh_cap_hz(double refresh) {
     return hz;
 }
 
-
-static _Atomic uint64_t cap_last_ns;   // the last frame_step_cap_ns answer, for other threads
-uint64_t frame_step_cap_last_ns(void) { return atomic_load_explicit(&cap_last_ns, memory_order_relaxed); }
-
-// A limit of 60 or 60/k fps on a monitor whose rate divided by a whole number is within 0.5% of it (59.94 Hz, 119.88
-// Hz) paces at that exact rate: at exactly 60 against 59.94 the pacer makes one frame more than the monitor shows every
-// 16.7 s, which mailbox drops and FIFO holds as a frame of latency until its queue is full. The rate is the one
-// Windows reports for the monitor (gfx_window_win.c monitor_rate_hz, QueryDisplayConfig's rational rate). The
-// real-time step follows the display times the pacer gives (frame_step_present), so game speed stays right at 59.94
-// frames a second. 144 Hz, variable refresh and 60.000 Hz monitors keep the limit. 30 on a 59.94 Hz monitor paces at
-// 29.97, just under LIMIT_MIN_HZ: the floors below allow the 0.5%.
+// If a whole number of refresh intervals gives the requested fps within 0.5%, pace at that exact rate.
+// At 60 against 59.94 the pacer makes one extra frame every 16.7 s, which mailbox drops and FIFO holds as
+// latency. The same drift occurs at 45 on 89.887 Hz or 40 on 119.88 Hz. Keep distinct integer targets
+// separate even at high rates (239 on 240 Hz). The real-time step follows the display times, so game speed
+// stays right. The floors below allow 30 on a 59.94 Hz monitor to pace at 29.97.
 // Behaviour from dkb-pc-recomp 1f213ae (its vsync thread and pacer), written here for the limit only.
 static double monitor_locked_hz(int limit) {
     double r = gfx_window_refresh_hz();
-    if (limit <= 0 || 60 % limit || r <= 0) return limit;
+    if (limit <= 0 || r <= 0) return limit;
     double k = round(r / limit), m = k >= 1 ? r / k : 0;
-    if (!(k >= 1 && fabs(m - limit) < limit * 0.005)) return limit;
+    if (!(k >= 1 && round(m) == limit && fabs(m - limit) < limit * 0.005)) return limit;
     static _Atomic uint32_t said_mhz;
     uint32_t mhz = (uint32_t)(m * 1000 + 0.5);
     if (atomic_exchange_explicit(&said_mhz, mhz, memory_order_relaxed) != mhz && m != limit)
@@ -245,9 +239,7 @@ uint64_t frame_step_cap_ns(void) {
     // while the last frame went out with a generated picture: a menu or a fade, which has none, keeps the whole limit.
     // The real-time step follows the game's presents (frame_step_present), so it is the drawn frames' interval.
     if (gfx_frame_gen_live()) hz = hz / 2 < LIMIT_MIN_HZ * 0.995 ? LIMIT_MIN_HZ : hz / 2;
-    uint64_t ns = (uint64_t)(1e9 / hz + 0.5);
-    atomic_store_explicit(&cap_last_ns, ns, memory_order_relaxed);
-    return ns;
+    return (uint64_t)(1e9 / hz + 0.5);
 }
 
 // The frame rate the limit gives, for the performance overlay: the setting, the monitor's rate for "display", 60 at
@@ -386,7 +378,11 @@ static void world_clock(double dt, double step) {
 
 void frame_step_present(uint64_t display_ns, int interval) {
     frame_limit_live();
-    double step = 0, dt = last_ns ? (double)(display_ns - last_ns) * 1e-9 : 0;
+    // Account for the step the presented frame ran with, before publishing the next one. A reset keeps
+    // the previous step on the patch page, so timed and untimed input must both count it. Without the real-time
+    // step the game stepped whole vsyncs.
+    double game = realtime_step ? step_now : (interval > 0 ? interval : 1) / 60.0;
+    double dt = last_ns ? (double)(display_ns - last_ns) * 1e-9 : 0;
     if (realtime_step && last_ns) {
         if (dt > STEP_RESET_S || dt < 0.001) {
             sample_count = sample_next = 0;
@@ -396,7 +392,7 @@ void frame_step_present(uint64_t display_ns, int interval) {
             if (sample_count < STEP_SAMPLES) sample_count++;
             double sum = 0;
             for (unsigned i = 0; i < sample_count; i++) sum += samples[i];
-            step = sum / sample_count;
+            double step = sum / sample_count;
             double sm = slowmo_scale();
             if (sm != 1.0) step *= sm;
             if (step < STEP_MIN_S) step = STEP_MIN_S;
@@ -405,12 +401,9 @@ void frame_step_present(uint64_t display_ns, int interval) {
         }
     }
     last_ns = display_ns;
-    // The game clock of untimed script lines: what the game stepped this frame, the patch page's step with the
-    // real-time step (kept through a reset), whole vsyncs without it.
-    double game = realtime_step ? step_now : (interval > 0 ? interval : 1) / 60.0;
     if (!realtime_step && step_word) step_store((float)game);
     atomic_store_explicit(&game_us, atomic_load_explicit(&game_us, memory_order_relaxed) + (uint64_t)(game * 1e6 + 0.5),
                           memory_order_relaxed);
-    world_clock(dt, step);
-    if (rt_trace & RT_TRACE_PERF) speed_report(display_ns, step, interval);
+    world_clock(dt, game);
+    if (rt_trace & RT_TRACE_PERF) speed_report(display_ns, game, interval);
 }
