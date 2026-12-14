@@ -15,6 +15,7 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cfg.h"
@@ -23,6 +24,7 @@
 #include "input.h"
 #include "layout.h"
 #include "platform/platform.h"
+#include "screenshot.h"
 #include "skeleton.h"
 
 #if __has_include("patches.h")
@@ -80,6 +82,8 @@ typedef struct { double x, v; } Spring;
 
 static struct {
     uint64_t last_ns;          // last S1 call; a gap means the inventory was closed
+    uint64_t open_ns;          // when the inventory opened
+    int demo_shots;            // TOTK_INV_CAM_DEMO: screenshots requested so far
     int shot;
     int r3_down;
     int category;
@@ -184,6 +188,36 @@ static void write_camera(uint64_t cam, const double at[3], const double eye[3]) 
     memcpy((void *)(uintptr_t)(cam + CAM_AT_D), at, 3 * sizeof(double));
 }
 
+// Test switch TOTK_INV_CAM_DEMO=<ms> (environment only): once per opening of the inventory, start each shot <ms>
+// apart, one round, with a screenshot (runtime/screenshot.c, screenshots/ beside totk.exe) 15% into each transition
+// and one at 90%, when it has settled. Lets a scripted run prove the shots and the glide without timed presses, which
+// stop while the paused inventory holds the world clock.
+static void demo(uint64_t now) {
+    static int ms = -1;
+    if (ms < 0) {
+        const char *e = getenv("TOTK_INV_CAM_DEMO");
+        ms = e ? atoi(e) : 0;
+        if (ms < 0) ms = 0;
+    }
+    if (!ms) return;
+    uint64_t t = (now - S.open_ns) / 1000000u;
+    uint64_t round = (uint64_t)ms * (N_SHOTS + 1);
+    if (t < (uint64_t)ms || t >= round) return;
+    int k = (int)(t / (uint64_t)ms);   // 1..N_SHOTS: shot k % N_SHOTS
+    int want = k % N_SHOTS;
+    if (S.shot != want) {
+        S.shot = want;
+        rt_log("inv_cam: demo shot %s", SHOTS[S.shot].name);
+    }
+    double frac = (double)(t % (uint64_t)ms) / ms;
+    int due = 2 * (k - 1) + (frac >= 0.15) + (frac >= 0.9);
+    if (S.demo_shots < due) {
+        S.demo_shots = due;
+        screenshot_request();
+        rt_log("inv_cam: demo screenshot %d (%s, %s)", due, SHOTS[S.shot].name, frac >= 0.9 ? "settled" : "moving");
+    }
+}
+
 static void camera_step(uint64_t cam) {
     uint64_t now = plat_now_ns();
     double dt = S.last_ns ? (double)(now - S.last_ns) * 1e-9 : 0.0;
@@ -194,6 +228,8 @@ static void camera_step(uint64_t cam) {
         S.shot = 0;
         S.logged = 0;
         S.category = -2;
+        S.open_ns = now;
+        S.demo_shots = 0;
         dt = 0.0;
     }
     uint64_t g = g_object();
@@ -215,6 +251,7 @@ static void camera_step(uint64_t cam) {
         rt_log("inv_cam: shot %s", SHOTS[S.shot].name);
     }
     S.r3_down = r3;
+    demo(now);
 
     double at[3], dist, yaw, pitch;
     if (!shot_target(&SHOTS[S.shot], actor, at, &dist, &yaw, &pitch))
