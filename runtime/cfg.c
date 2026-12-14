@@ -1124,7 +1124,7 @@ static const CfgMeta metas[] = {
     {"MENU_BG_FIT", "cover", "cover|contain|stretch", LIVE},
     {"MENU_BG_DIM", "40", "0..90", LIVE},
     {"MENU_BG_BLUR", "0", "0..40", LIVE},
-    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light|custom", LIVE},
+    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light|rk|custom", LIVE},
     // The custom palette (TOTK_MENU_THEME=custom): ten #RRGGBB colours comma separated, in the order
     // menu_palette.h names them (background, panel, panel hover, panel active, header, text, muted
     // text, accent, separator, warning). The General tab's colour rows edit it; empty keeps the

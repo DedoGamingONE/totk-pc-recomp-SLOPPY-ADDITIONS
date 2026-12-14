@@ -250,6 +250,7 @@ enum MenuTheme {
     MENU_THEME_SHEIKAH,
     MENU_THEME_BLOOD_MOON,
     MENU_THEME_LIGHT,
+    MENU_THEME_RK,       // Ryan Keijzer: the channel's teal on warm hair-brown panels
     MENU_THEME_CUSTOM,   // the player's own palette, TOTK_MENU_COLORS (menu_palette.h)
 };
 
@@ -260,6 +261,7 @@ static int menu_theme_current(void) {
     if (!strcmp(v, "sheikah")) return MENU_THEME_SHEIKAH;
     if (!strcmp(v, "blood_moon")) return MENU_THEME_BLOOD_MOON;
     if (!strcmp(v, "light")) return MENU_THEME_LIGHT;
+    if (!strcmp(v, "rk")) return MENU_THEME_RK;
     if (!strcmp(v, "custom")) return MENU_THEME_CUSTOM;
     return MENU_THEME_DEFAULT;
 }
@@ -377,6 +379,38 @@ static void style_init(ImGuiStyle &s, int theme) {
         c[ImGuiCol_ScrollbarGrab] = ImVec4(0.32f, 0.14f, 0.16f, 1);
         c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.52f, 0.18f, 0.20f, 1);
         c[ImGuiCol_ScrollbarGrabActive] = scarlet;
+        break;
+    }
+    case MENU_THEME_RK: {
+        // Ryan Keijzer's channel colours: warm near-black and hair-brown panels, deep teal headers, the channel's
+        // teal (#3AD4B8) as the accent and warm white text. The colour rows read these slots back
+        // (menu_palette_effective).
+        ImVec4 teal = pal_col(0x3AD4B8), brown = pal_col(0x55311B), hover = pal_col(0x3B2718);
+        ImVec4 bg = pal_col(0x14100D), head = pal_col(0x1F6F63);
+        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.10f, 0.08f, 0.06f, 0.98f);
+        c[ImGuiCol_Text] = pal_col(0xF4F1EC);
+        c[ImGuiCol_TextDisabled] = pal_col(0xB89A86);
+        c[ImGuiCol_FrameBg] = pal_col(0x2A1C12);
+        c[ImGuiCol_FrameBgHovered] = hover;
+        c[ImGuiCol_FrameBgActive] = brown;
+        c[ImGuiCol_Button] = pal_col(0x2A1C12);
+        c[ImGuiCol_ButtonHovered] = hover;
+        c[ImGuiCol_ButtonActive] = brown;
+        c[ImGuiCol_Header] = ImVec4(head.x, head.y, head.z, 0.85f);
+        c[ImGuiCol_HeaderHovered] = pal_col(0x26806F);
+        c[ImGuiCol_HeaderActive] = pal_col(0x2E9583);
+        c[ImGuiCol_Tab] = pal_col(0x22170F);
+        c[ImGuiCol_TabHovered] = hover;
+        c[ImGuiCol_TabSelected] = brown;
+        c[ImGuiCol_TabSelectedOverline] = teal;
+        c[ImGuiCol_NavCursor] = teal;
+        c[ImGuiCol_Separator] = pal_col(0x3A2A1F);
+        c[ImGuiCol_Border] = ImVec4(0.30f, 0.22f, 0.16f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.06f, 0.05f, 0.04f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = hover;
+        c[ImGuiCol_ScrollbarGrabHovered] = brown;
+        c[ImGuiCol_ScrollbarGrabActive] = teal;
         break;
     }
     case MENU_THEME_LIGHT: {
@@ -2102,8 +2136,9 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_MENU_BG);
     {
         static const UiTextId themes[] = {UI_MENU_THEME_DEFAULT, UI_MENU_THEME_ZONAI, UI_MENU_THEME_SHEIKAH,
-                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT, UI_MENU_THEME_CUSTOM};
-        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 6, UI_MENU_THEME_DESC);
+                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT, UI_MENU_THEME_RK,
+                                          UI_MENU_THEME_CUSTOM};
+        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 7, UI_MENU_THEME_DESC);
     }
     {
         static char files[MENU_BG_MAX_FILES][128];
