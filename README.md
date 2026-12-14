@@ -93,9 +93,9 @@ Windows is the supported platform. Each release also has an experimental, untest
 > Leave **hardware ray tracing off**. The geometry fix in 1.4 addresses missing objects.
 > The Lighting tab marks the feature as broken because [shadows still flicker](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37).
 
-| [Texture packs](#texture-packs) | [Menu backgrounds](#menu-themes-and-backgrounds) | [Photo mode](docs/settings-gallery.md#free-camera) |
+| [Menu themes](docs/settings-gallery.md#menu-themes) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
-| [![Import a pack](docs/images/tabs/texture-packs.png)](docs/settings-gallery.md#texture-packs) | [![Background controls](docs/images/focus/background.png)](docs/settings-gallery.md#menu-backgrounds) | [![Depth of field](docs/images/focus/depth.png)](docs/settings-gallery.md#free-camera) |
+| [![The six built-in menu themes](docs/images/focus/themes.png)](docs/settings-gallery.md#menu-themes) | [![First-person rows on the Camera tab](docs/images/tabs/camera.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
 
 **[All 16 tabs in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
 [Controls](#controls-and-hotkeys) · [Mods and ZGW](#zgw-mod-support) · [Limitations](#known-limitations) ·
