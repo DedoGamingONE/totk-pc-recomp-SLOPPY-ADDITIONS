@@ -58,6 +58,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **First-person camera (1.2.1 & 1.4.3):** mounts the camera on Link's live Head/Neck bone under
+  **F1 → Camera → First person** (`first_person`, `first_person_fov`, `first_person_height`, `first_person_forward`,
+  `first_person_hide_player`), with zero-drift native stick/mouse look, engine camera-proximity player hiding, and
+  automatic yielding during bow aim, Purah Pad scope, dialogue, menus, cutscenes, and Free Camera.
 - **High-FPS cloth physics & optional flowing garments (1.4.3):** ported upstream PRs #1883 and #1884 — cloth
   automatically follows the game clock with frame-rate-matched garment constraint strength above 30 FPS, and
   **F1 → Mods → Built-in → Flowing garments** (`garment_motion = 0` by default, live toggle on 1.4.3) adds

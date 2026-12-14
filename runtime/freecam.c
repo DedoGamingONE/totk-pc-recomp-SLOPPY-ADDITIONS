@@ -22,6 +22,7 @@
 #endif
 
 #include "cfg.h"
+#include "first_person.h"
 #include "host.h"
 #include "input.h"
 #include "platform/platform.h"
@@ -757,7 +758,11 @@ static void freecam_hook(Cpu *c) {
     memcpy(&c->x[8], (const void *)(uintptr_t)(cam + OFF_LINK), sizeof c->x[8]);
     unsigned gen = __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
     int state = (int)(gen % 3), active = state != FREECAM_OFF;
-    if (!active && !fc.n) return;
+    if (!active && !fc.n) {
+        first_person_camera_hook(cam);
+        return;
+    }
+    if (active) first_person_yield(cam);
     if ((gen + 2) / 3 != fc.flight) {
         fc.flight = (gen + 2) / 3;
         fc.started = 0, fc.anchored = 0, fc.speed = SPEED_START;
