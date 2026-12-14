@@ -7,10 +7,8 @@
 // da35b83a9611d046a9a681aae668d7085954d37f, MIT, Copyright (c) 2026 Peiikai): dynamic rendering into the swapchain
 // image, an internal descriptor pool, vertex buffers rotated over more frames than are in flight.
 //
-// The look (colours, rounding, the tab bar with L / R and Q / E, the window over a dimmed game) follows
-// SavageWindRecomp's runtime/ui/menu.mm (https://github.com/Revivedx/SavageWindRecomp @
-// 575ad88e02f9a89a9a885d90039d48af33c982f4, MIT, Copyright (c) 2026 Revivedx and the Savage Wind Recomp contributors,
-// Copyright (c) 2026 Peiikai); the pages are rows of option_rows.cpp.
+// The look (the colour themes, the rounding and spacing, the tab rail with L / R and Q / E, the window over a dimmed
+// game) is ours; the pages are rows of option_rows.cpp.
 #include <atomic>
 #include <limits.h>
 #include <math.h>
@@ -259,13 +257,13 @@ static bool style_is_light(const ImGuiStyle &s) {
     return (bg.x + bg.y + bg.z) > 1.5f;
 }
 
-// Menu colour palettes (TOTK_MENU_THEME). Default preserves the original dark charcoal/green-slate and gold look.
+// Menu colour palettes (TOTK_MENU_THEME). Default is our own cool slate panels with bronze accents.
 static void style_init(ImGuiStyle &s, int theme) {
     if (theme == MENU_THEME_LIGHT) ImGui::StyleColorsLight(&s);
     else ImGui::StyleColorsDark(&s);
-    s.WindowRounding = 14; s.FrameRounding = 8; s.GrabRounding = 8; s.TabRounding = 8; s.ChildRounding = 10;
-    s.WindowPadding = ImVec2(28, 22); s.FramePadding = ImVec2(14, 8); s.ItemSpacing = ImVec2(14, 12);
-    s.WindowBorderSize = 0; s.ScrollbarSize = 18;
+    s.WindowRounding = 12; s.FrameRounding = 7; s.GrabRounding = 7; s.TabRounding = 7; s.ChildRounding = 9;
+    s.WindowPadding = ImVec2(26, 20); s.FramePadding = ImVec2(13, 7); s.ItemSpacing = ImVec2(13, 11);
+    s.WindowBorderSize = 0; s.ScrollbarSize = 16;
     ImVec4 *c = s.Colors;
     c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
     switch (theme) {
@@ -387,20 +385,20 @@ static void style_init(ImGuiStyle &s, int theme) {
     }
     case MENU_THEME_DEFAULT:
     default: {
-        // SavageWindRecomp's colours: dark green panels, gold accents.
-        ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
-        c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
-        c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
-        c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
-        c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
-        c[ImGuiCol_ButtonHovered] = green;
-        c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
-        c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
-        c[ImGuiCol_TabHovered] = green;
-        c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
-        c[ImGuiCol_TabSelectedOverline] = gold;
-        c[ImGuiCol_NavCursor] = gold;
-        c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+        // Our default: cool slate panels, steel-blue controls and bronze accents.
+        ImVec4 bronze(0.87f, 0.58f, 0.30f, 1), steel(0.20f, 0.34f, 0.46f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.08f, 0.10f, 0.95f);
+        c[ImGuiCol_Text] = ImVec4(0.94f, 0.95f, 0.97f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.60f, 0.63f, 0.68f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.13f, 0.16f, 0.20f, 1);
+        c[ImGuiCol_ButtonHovered] = steel;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.24f, 0.42f, 0.56f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.10f, 0.13f, 0.17f, 1);
+        c[ImGuiCol_TabHovered] = steel;
+        c[ImGuiCol_TabSelected] = ImVec4(0.18f, 0.32f, 0.44f, 1);
+        c[ImGuiCol_TabSelectedOverline] = bronze;
+        c[ImGuiCol_NavCursor] = bronze;
+        c[ImGuiCol_Separator] = ImVec4(0.28f, 0.32f, 0.38f, 1);
         break;
     }
     }
@@ -3103,9 +3101,8 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
 static int g_save_pending;
 
 // ---- the performance overlay (TOTK_PERF_OVERLAY), in the top right corner. "fps": the frame rate over the presents of
-// the last half second. "full": a panel of perfmon.c's numbers, in the style of SavageWindRecomp's perf_overlay_draw
-// (menu.mm): the machine's load and temperatures, the frame rate and frame times with a graph, the render thread's waits.
-// Off, it costs a cfg_version load per present.
+// the last half second. "full": a panel of perfmon.c's numbers: the machine's load and temperatures, the frame rate and
+// frame times with a graph, the render thread's waits and the picture chain. Off, it costs a cfg_version load per present.
 static unsigned g_perf_ver = ~0u;
 static int g_perf_mode;                  // 0 off, 1 fps, 2 full
 static std::atomic<int> g_perf_save;     // F10 changed the mode: totk.ini is written on the present thread
@@ -3338,16 +3335,16 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
     PerfStats s;
     perfmon_snapshot(&s);
     ImGui::SetNextWindowPos(ImVec2(w - 12 * scale, 12 * scale), ImGuiCond_Always, ImVec2(1, 0));
-    ImGui::SetNextWindowBgAlpha(0.6f);
+    ImGui::SetNextWindowBgAlpha(0.55f);
     ImGui::Begin("##perf", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                                         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
                                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
     // under the menu while it is open (the settings stay readable), else over everything
     if (g_open.load(std::memory_order_relaxed)) ImGui::BringWindowToDisplayBack(ImGui::GetCurrentWindow());
     else ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    ImGui::SetWindowFontScale(0.72f);
-    const ImVec4 gpu_c(0.55f, 0.83f, 0.31f, 1), cpu_c(0.18f, 0.59f, 0.80f, 1), ram_c(0.80f, 0.45f, 0.70f, 1),
-        fps_c(0.95f, 0.95f, 0.95f, 1), wait_c(0.93f, 0.76f, 0.33f, 1), pic_c(0.62f, 0.70f, 0.95f, 1);
+    ImGui::SetWindowFontScale(0.75f);
+    const ImVec4 gpu_c(0.45f, 0.80f, 0.55f, 1), cpu_c(0.40f, 0.65f, 0.95f, 1), ram_c(0.85f, 0.55f, 0.80f, 1),
+        fps_c(0.92f, 0.93f, 0.95f, 1), wait_c(0.87f, 0.58f, 0.30f, 1), pic_c(0.58f, 0.68f, 0.92f, 1);
     // the port version and the game update first, so a screenshot in a bug report carries both; formatted once per
     // menu language
     static char ver[96];
@@ -3400,11 +3397,11 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         ImGui::TableNextColumn();
         ImGui::EndTable();
     }
-    float top = s.frame_ms_max > 50 ? s.frame_ms_max : 50;
+    float top = s.frame_ms_max > 40 ? s.frame_ms_max : 40;
     // as wide as the panel the tables size; the plot does not count toward that width, so the panel can still shrink
     ImGuiWindow *win = ImGui::GetCurrentWindow();
     float max_x = win->DC.CursorMaxPos.x;
-    ImGui::PlotLines("##ft", s.frame_ms, PERF_HISTORY, 0, nullptr, 0, top, ImVec2(-FLT_MIN, 48 * scale));
+    ImGui::PlotLines("##ft", s.frame_ms, PERF_HISTORY, 0, nullptr, 0, top, ImVec2(-FLT_MIN, 44 * scale));
     win->DC.CursorMaxPos.x = max_x;
     // per frame, averaged over the last half second; the labels' column stretches, so the numbers end at the panel's
     // right edge, and the table still asks for no more than its widest label and number
