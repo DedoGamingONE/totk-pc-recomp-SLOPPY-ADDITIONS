@@ -146,6 +146,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `test_prepare_shaders` | `1` translates every recorded shader on all usable CPUs during start. | Start takes longer and fills the shader cache folder; the CPU is fully used while it runs. | Caution |
 | `durability_numbers` (default `0`) | `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). [More](#durability_numbers) | Off: the stock strip and the game's own loads. | Safe |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
+| `descend_own` (default `0`) | The port's own Descend, in development on game version 1.2.1 (`runtime/descend.c`): while aiming Ascend, a click of the left stick switches the aim down and the A prompt reads Descend. Ascend itself still goes up. While it is on, the built-in Descend (`descend`) stays off. | Takes effect at the next start. `0` leaves `descend` in charge. | Caution |
 
 #### `durability_numbers`
 

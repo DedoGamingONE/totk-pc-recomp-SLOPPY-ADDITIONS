@@ -1095,6 +1095,10 @@
 # default; off is vanilla Ascend. Based on Ultimate Ascend (MIT; recomp/descend). Changes while the game runs take effect at once. With Ultimate Ascend installed as a
 # mod, the mod's copy runs and this switch does nothing.
 # descend = 1
+# The port's own Descend, in development (milestone 1 of a rewrite that will replace the built-in Descend): a click of
+# the left stick while aiming Ascend switches the aim down and the A prompt reads Descend; Ascend itself still goes up.
+# Game version 1.2.1 only. While it is on, the built-in Descend stays off. Takes effect at the next start.
+# descend_own = 0
 # Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.

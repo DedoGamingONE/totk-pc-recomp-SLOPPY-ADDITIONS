@@ -31,8 +31,8 @@ set cascade), +92..95 the sun shadow map size (runtime/resolution.c shadow_init,
 (set native_amiibo_rare_2), +128..151 the grass map's extent, step and textures (runtime/resolution.c
 res_grass_range, set grass), +152..167 the full map's view bounds (runtime/resolution.c res_init, set mapview),
 +168..187 the grass blade and far grass ring distance factors of 1.4.3 (runtime/resolution.c res_grass_range, set
-grass), and from +0xf80 the camera load sites' host call (runtime/mouse_direct.c, set mouse_direct). A new set takes
-words outside these.
+grass), +0xc00..0xc1f the A prompt's host calls (runtime/descend.c, set descend_own), and from +0xf80 the camera
+load sites' host call (runtime/mouse_direct.c, set mouse_direct). A new set takes words outside these.
 
 The replacement words are lifted at the site's address in place of the original instruction, and the generated C reads
 `if (rt_patch_on[<set>]) { replacement } else { original }`: one byte load and a branch per executed site. Several
