@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **No purple and white flash when Ascend starts or the ability wheel closes:** on NVIDIA GPUs the scene could flash
+  for a frame or two, because a new render target was prepared while earlier GPU work still used its memory. New
+  targets now wait for that work.
 - **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
   start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
   is cut short safely if it ever runs out.
