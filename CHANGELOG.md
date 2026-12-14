@@ -56,7 +56,7 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.4.7 — 2026-12-14
 
 - **Material-aware SSR:** full-resolution screen-space reflections now read material smoothness from G-buffer slot 3
   (alpha bits 2–7) after upsampling so dry matte terrain no longer turns mirror-like while glossy surfaces keep

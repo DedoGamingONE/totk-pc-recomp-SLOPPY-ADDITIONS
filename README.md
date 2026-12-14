@@ -23,9 +23,18 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.6
+## What's in 1.4.7
 
-**Highlights from 1.4 through 1.4.6** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.4.7** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+- **Head-bone first-person camera (1.2.1 & 1.4.3).** Mount the camera on Link's live Head/Neck bone under
+  *F1 › Camera › First person* with zero-drift stick/mouse look, native player hiding, and automatic yielding for
+  bow aim, Purah Pad scope, dialogue, menus, cutscenes, and Free Camera.
+- **High-FPS cloth physics & flowing garments (1.4.3).** Garment constraint strength now matches the frame step
+  above 30 FPS automatically, and *F1 › Mods › Built-in › Flowing garments* adds softer drape, native contacts, wind,
+  rain, and wet-fabric response.
+- **Material-aware SSR.** Full-resolution screen-space reflections read G-buffer material smoothness so dry matte
+  terrain no longer turns mirror-like while glossy surfaces keep crisp reflections.
 
 - **More menu and controller options.** Choose one of five F1 themes, use Traditional Chinese, or adjust
   DualSense triggers and lightbar colour. The Controls tab also shows the controller battery level.
@@ -185,7 +194,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.6](#whats-in-146) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.4.7](#whats-in-147) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend and the higher Ultrahand part limit. Durability numbers, ray tracing and cheats start off. |
