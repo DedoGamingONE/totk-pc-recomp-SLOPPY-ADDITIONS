@@ -589,10 +589,10 @@
 # menu_bg_fit = cover
 # menu_bg_dim = 40
 # menu_bg_blur = 0
-# Settings menu colour palette: default (cool slate with bronze accents), zonai (deep slate with emerald and gold),
-# sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), light (warm parchment
-# with dark ink), rk (dark brown with the Ryan Keijzer channel teal), or custom (your own colours from menu_colors).
-# Applies at once.
+# Settings menu colour palette: default (black pyramid: charcoal stone on royal blue with gold accents), zonai (deep
+# slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm
+# ivory), light (warm parchment with dark ink), rk (dark brown with the Ryan Keijzer channel teal), or custom (your own
+# colours from menu_colors). Applies at once.
 # menu_theme = default
 # The custom palette: ten #RRGGBB colours comma separated, in this order: background, panel, panel hover, panel active,
 # header, text, muted text, accent, separator, warning. The General tab's colour rows edit it and switch menu_theme to

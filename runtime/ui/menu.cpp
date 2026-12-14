@@ -284,7 +284,7 @@ static uint32_t pal_rgb(const ImVec4 &c) {
     return q(c.x) << 16 | q(c.y) << 8 | q(c.z);
 }
 
-// Menu colour palettes (TOTK_MENU_THEME). Default is our own cool slate panels with bronze accents.
+// Menu colour palettes (TOTK_MENU_THEME). Default is the black pyramid: charcoal stone on royal blue with gold veins.
 static void style_init(ImGuiStyle &s, int theme) {
     if (theme == MENU_THEME_LIGHT) ImGui::StyleColorsLight(&s);
     else ImGui::StyleColorsDark(&s);
@@ -479,20 +479,34 @@ static void style_init(ImGuiStyle &s, int theme) {
     }
     case MENU_THEME_DEFAULT:
     default: {
-        // Our default: cool slate panels, steel-blue controls and bronze accents.
-        ImVec4 bronze(0.87f, 0.58f, 0.30f, 1), steel(0.20f, 0.34f, 0.46f, 1);
-        c[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.08f, 0.10f, 0.95f);
-        c[ImGuiCol_Text] = ImVec4(0.94f, 0.95f, 0.97f, 1);
-        c[ImGuiCol_TextDisabled] = ImVec4(0.60f, 0.63f, 0.68f, 1);
-        c[ImGuiCol_Button] = ImVec4(0.13f, 0.16f, 0.20f, 1);
-        c[ImGuiCol_ButtonHovered] = steel;
-        c[ImGuiCol_ButtonActive] = ImVec4(0.24f, 0.42f, 0.56f, 1);
-        c[ImGuiCol_Tab] = ImVec4(0.10f, 0.13f, 0.17f, 1);
-        c[ImGuiCol_TabHovered] = steel;
-        c[ImGuiCol_TabSelected] = ImVec4(0.18f, 0.32f, 0.44f, 1);
-        c[ImGuiCol_TabSelectedOverline] = bronze;
-        c[ImGuiCol_NavCursor] = bronze;
-        c[ImGuiCol_Separator] = ImVec4(0.28f, 0.32f, 0.38f, 1);
+        // Our default, the black pyramid: charcoal stone panels on a deep navy ground, royal-blue controls and
+        // cursor, and the gold of the stone's veins on the title and the selected tab's line.
+        ImVec4 blue = pal_col(0x497BD2), royal = pal_col(0x2C55A5), stone = pal_col(0x302F31);
+        ImVec4 stone_hi = pal_col(0x3C3C3E), gold = pal_col(0xD4B678), navy = pal_col(0x293368), bg = pal_col(0x1A2048);
+        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.12f, 0.14f, 0.30f, 0.98f);
+        c[ImGuiCol_Text] = pal_col(0xEEF0F4);
+        c[ImGuiCol_TextDisabled] = pal_col(0x9A9899);
+        c[ImGuiCol_FrameBg] = stone;
+        c[ImGuiCol_FrameBgHovered] = stone_hi;
+        c[ImGuiCol_FrameBgActive] = royal;
+        c[ImGuiCol_Button] = stone;
+        c[ImGuiCol_ButtonHovered] = stone_hi;
+        c[ImGuiCol_ButtonActive] = royal;
+        c[ImGuiCol_Header] = ImVec4(navy.x, navy.y, navy.z, 0.85f);
+        c[ImGuiCol_HeaderHovered] = pal_col(0x34428A);
+        c[ImGuiCol_HeaderActive] = royal;
+        c[ImGuiCol_Tab] = pal_col(0x262528);
+        c[ImGuiCol_TabHovered] = stone_hi;
+        c[ImGuiCol_TabSelected] = royal;
+        c[ImGuiCol_TabSelectedOverline] = gold;
+        c[ImGuiCol_NavCursor] = blue;
+        c[ImGuiCol_Separator] = pal_col(0x3B393A);
+        c[ImGuiCol_Border] = ImVec4(0.35f, 0.33f, 0.33f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.07f, 0.09f, 0.20f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = stone_hi;
+        c[ImGuiCol_ScrollbarGrabHovered] = pal_col(0x585453);
+        c[ImGuiCol_ScrollbarGrabActive] = blue;
         break;
     }
     }
