@@ -1426,10 +1426,12 @@ site native_day_length_3 main b3920c bd403e68 1e2c1008     # clock scale -> 0.5 
 set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
 site native_day_length_4 main b3920c bd403e68 1e2a1008     # clock scale -> 0.25 (4x longer days)
 
-# The port's own Descend (runtime/descend.c, setting DESCEND_OWN, milestone 1): the A prompt's two message checks call
-# page+0xc00 / page+0xc10 after the lookup, which put "Descend" in place of Ascend's text while Ascend aims down and
-# run the load they displace. The built-in Descend (set `descend`) patches the same two words; descend_init keeps it off
-# while this set is on.
+# The port's own Descend (runtime/descend.c, setting DESCEND_OWN, in development): the A prompt's two message checks
+# call page+0xc00 / page+0xc10 after the lookup, which put "Descend" in place of Ascend's text while Ascend aims down
+# and run the load they displace; the Ascend marker's cast calls page+0xc20, which aims it at the floor under Link while
+# Ascend aims down and then makes the displaced call. The built-in Descend (set `descend`) patches the same words;
+# descend_init keeps it off while this set is on.
 set descend_own TOTK_DESCEND_OWN 0
 site descend_own main 1aeee28 f940fe69 94b0f376   # UIDoCommandScreen::setupCommandArg: ldr x9, [x19, #0x1f8] -> bl page+0xc00
 site descend_own main 1aef1c8 f94013e8 94b0f292   # UIDoCommandScreen::updateImpl_: ldr x8, [sp, #0x20] -> bl page+0xc10
+site descend_own main e50480 97f09a16 94e36de8   # marker postCalc: bl 0xa76cd8 (its cast) -> bl page+0xc20
