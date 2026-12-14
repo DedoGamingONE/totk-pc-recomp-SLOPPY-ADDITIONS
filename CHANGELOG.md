@@ -58,6 +58,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Installer and ZGW converter are simpler and warn less:** both follow the Windows light or dark theme, open in a compact view with the optional settings under Options & details, and show the rebuild as a stage track with a percentage and time left. The converter no longer warns about build-kit files that match the verified release set, and another mod's refused plugin no longer makes ZGW look broken. Error messages name the fix and keep their codes and log paths.
 - **First-person camera no longer looks out from inside Link:** looking down used to sink the eye into the neck and
   show the inside of the body. The forward offset now follows the horizontal view direction, the eye moves up to
   15 cm further forward as the view tilts down, a negative eye height rises back towards the head while looking down,
