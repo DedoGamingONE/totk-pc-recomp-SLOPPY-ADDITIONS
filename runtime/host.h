@@ -390,7 +390,6 @@ const char *rt_patch_name(int set);                        // NULL out of range
 void rt_patch_probe_table(const char *const *names, int n, const RtPatchPick *picks, int npicks);
 void frame_step_init(void);                                // after rt_patches_init: the real-time step's first value
 int frame_step_realtime(void);                             // the real-time step is on: presents ignore the interval
-uint64_t frame_step_cap_last_ns(void);                     // its last answer, without reading the setting (any thread)
 uint64_t frame_step_cap_ns(void);                          // with the real-time step: the shortest frame in ns
 double frame_step_limit_hz(void);                         // the frame rate the limit gives (overlay); 0 unknown
 uint64_t frame_bg_period_ns(void);                         // TOTK_BG_FPS while unfocused: the shortest present period, 0 none
