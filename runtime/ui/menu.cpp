@@ -16,6 +16,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <windows.h>   // the fonts folder listing (menu_font_list)
+#else
+#include <dirent.h>
+#include <strings.h>
+#endif
+
 #include "imgui.h"
 #include "imgui_internal.h"   // SetFocusID, NavCursorVisible
 #include "backends/imgui_impl_vulkan.h"
@@ -29,6 +36,7 @@ static int g_font_bad;
 #pragma clang diagnostic ignored "-Wunused-function"
 #include "imstb_truetype.h"
 #pragma clang diagnostic pop
+#include "menu_palette.h"   // the menu's custom colour palette (a C header, its own guards)
 #include "ui/amiibo_page.h"
 #include "ui/binds_page.h"
 #include "ui/menu_bg.h"
@@ -220,8 +228,10 @@ static int g_vk_ok;               // back end initialised for g_vk_fmt
 static VkFormat g_vk_fmt;
 static float g_font_scale;        // the scale of the uploaded font atlas; 0 when none is uploaded
 static char g_font_lang[16];      // the menu language whose system font the atlas merged first (menu_text_lang)
+static char g_font_file[128];     // the TOTK_MENU_FONT the atlas was last built for ("" the built-in Roboto)
 static float g_style_scale;       // the scale the style was last sized for
 static int g_style_theme = -1;    // the palette index g_base_style holds
+static unsigned g_style_cfg_ver;  // the cfg_version the style was (re)built at; a colour edit bumps it
 static ImGuiStyle g_base_style;   // the menu's style at 1080 lines
 static uint64_t g_last_ns;
 static uint64_t g_cost_ns, g_cost_frames;   // CPU time of layout and recording while open, logged per 600 frames
@@ -240,6 +250,7 @@ enum MenuTheme {
     MENU_THEME_SHEIKAH,
     MENU_THEME_BLOOD_MOON,
     MENU_THEME_LIGHT,
+    MENU_THEME_CUSTOM,   // the player's own palette, TOTK_MENU_COLORS (menu_palette.h)
 };
 
 static int menu_theme_current(void) {
@@ -249,12 +260,26 @@ static int menu_theme_current(void) {
     if (!strcmp(v, "sheikah")) return MENU_THEME_SHEIKAH;
     if (!strcmp(v, "blood_moon")) return MENU_THEME_BLOOD_MOON;
     if (!strcmp(v, "light")) return MENU_THEME_LIGHT;
+    if (!strcmp(v, "custom")) return MENU_THEME_CUSTOM;
     return MENU_THEME_DEFAULT;
 }
 
 static bool style_is_light(const ImGuiStyle &s) {
     const ImVec4 &bg = s.Colors[ImGuiCol_WindowBg];
     return (bg.x + bg.y + bg.z) > 1.5f;
+}
+
+// A palette slot (0xRRGGBB, menu_palette.h) as an ImGui float colour, and back.
+static ImVec4 pal_col(uint32_t rgb) {
+    return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, 1.0f);
+}
+
+static uint32_t pal_rgb(const ImVec4 &c) {
+    auto q = [](float x) {
+        int v = (int)(x * 255.0f + 0.5f);
+        return (uint32_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+    };
+    return q(c.x) << 16 | q(c.y) << 8 | q(c.z);
 }
 
 // Menu colour palettes (TOTK_MENU_THEME). Default is our own cool slate panels with bronze accents.
@@ -383,6 +408,41 @@ static void style_init(ImGuiStyle &s, int theme) {
         c[ImGuiCol_ScrollbarGrabActive] = bronze;
         break;
     }
+    case MENU_THEME_CUSTOM: {
+        // The player's own palette (TOTK_MENU_COLORS, menu_palette.h): ten slots onto the style's controls.
+        // A missing or malformed string leaves the dark base style.
+        uint32_t pal[MENU_PALETTE_SLOTS];
+        const char *v = cfg_value("TOTK_MENU_COLORS");
+        if (!v || menu_palette_parse(v, pal) != MENU_PALETTE_SLOTS) break;
+        ImVec4 bg = pal_col(pal[0]), panel = pal_col(pal[1]), hov = pal_col(pal[2]), act = pal_col(pal[3]);
+        ImVec4 head = pal_col(pal[4]), text = pal_col(pal[5]), muted = pal_col(pal[6]);
+        ImVec4 acc = pal_col(pal[7]), sep = pal_col(pal[8]);
+        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(bg.x, bg.y, bg.z, 0.98f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(bg.x * 0.8f, bg.y * 0.8f, bg.z * 0.8f, 0.70f);
+        c[ImGuiCol_FrameBg] = panel;
+        c[ImGuiCol_FrameBgHovered] = hov;
+        c[ImGuiCol_FrameBgActive] = act;
+        c[ImGuiCol_Button] = panel;
+        c[ImGuiCol_ButtonHovered] = hov;
+        c[ImGuiCol_ButtonActive] = act;
+        c[ImGuiCol_Header] = ImVec4(head.x, head.y, head.z, 0.85f);
+        c[ImGuiCol_HeaderHovered] = head;
+        c[ImGuiCol_HeaderActive] = head;
+        c[ImGuiCol_Tab] = panel;
+        c[ImGuiCol_TabHovered] = hov;
+        c[ImGuiCol_TabSelected] = act;
+        c[ImGuiCol_TabSelectedOverline] = acc;
+        c[ImGuiCol_NavCursor] = acc;
+        c[ImGuiCol_Separator] = sep;
+        c[ImGuiCol_Border] = ImVec4(sep.x, sep.y, sep.z, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = panel;
+        c[ImGuiCol_ScrollbarGrabHovered] = hov;
+        c[ImGuiCol_ScrollbarGrabActive] = acc;
+        c[ImGuiCol_Text] = text;
+        c[ImGuiCol_TextDisabled] = muted;
+        break;
+    }
     case MENU_THEME_DEFAULT:
     default: {
         // Our default: cool slate panels, steel-blue controls and bronze accents.
@@ -404,6 +464,35 @@ static void style_init(ImGuiStyle &s, int theme) {
     }
 }
 
+// The palette the menu draws from right now: TOTK_MENU_COLORS when it holds all ten slots, the applied
+// theme's own colours otherwise, read back off the unscaled base style. The General tab's colour rows
+// show it; editing one writes it back with the theme on custom (menu_colors_apply).
+static void menu_palette_effective(uint32_t pal[MENU_PALETTE_SLOTS]) {
+    const char *v = cfg_value("TOTK_MENU_COLORS");
+    if (v && menu_palette_parse(v, pal) == MENU_PALETTE_SLOTS) return;
+    const ImGuiStyle &s = g_base_style;
+    pal[0] = pal_rgb(s.Colors[ImGuiCol_WindowBg]);
+    pal[1] = pal_rgb(s.Colors[ImGuiCol_Button]);
+    pal[2] = pal_rgb(s.Colors[ImGuiCol_ButtonHovered]);
+    pal[3] = pal_rgb(s.Colors[ImGuiCol_ButtonActive]);
+    pal[4] = pal_rgb(s.Colors[ImGuiCol_Header]);
+    pal[5] = pal_rgb(s.Colors[ImGuiCol_Text]);
+    pal[6] = pal_rgb(s.Colors[ImGuiCol_TextDisabled]);
+    pal[7] = pal_rgb(s.Colors[ImGuiCol_NavCursor]);
+    pal[8] = pal_rgb(s.Colors[ImGuiCol_Separator]);
+    pal[9] = style_is_light(s) ? 0xB33B17u : 0xF2A361u;   // the rows' warning constants (option_rows.cpp)
+}
+
+// Writes a palette as the custom one: the ten colours to TOTK_MENU_COLORS, the theme to custom, and
+// the save scheduled. The style follows on the next frame (g_style_cfg_ver).
+static void menu_colors_apply(const uint32_t pal[MENU_PALETTE_SLOTS]) {
+    char buf[96];
+    if (!menu_palette_format(buf, sizeof buf, pal)) return;
+    cfg_set("TOTK_MENU_COLORS", buf);
+    cfg_set("TOTK_MENU_THEME", "custom");
+    opt_save_soon();
+}
+
 static void make_context(void) {
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
@@ -414,6 +503,7 @@ static void make_context(void) {
     g_style_theme = menu_theme_current();
     style_init(g_base_style, g_style_theme);
     ImGui::GetStyle() = g_base_style;
+    g_style_cfg_ver = cfg_version();
     g_ctx_ok = 1;
 }
 
@@ -521,7 +611,32 @@ static int fonts_up(float scale) {
     const float px = floorf(26.0f * scale + 0.5f);
     ImFontConfig fc;
     fc.FontDataOwnedByAtlas = false;
-    fa->AddFontFromMemoryTTF((void *)roboto_ttf, (int)sizeof roboto_ttf, px, &fc, kRanges);
+    // The player's font (TOTK_MENU_FONT, a .ttf or .otf in the fonts folder) draws the menu when the font parser
+    // reads it; the built-in Roboto otherwise. The CJK system fonts merge over it below, as over Roboto. The buffer
+    // stays alive until the atlas texture is built, like the system font data.
+    const char *font_file = cfg_value("TOTK_MENU_FONT");
+    if (!font_file) font_file = "";
+    uint8_t *user_data = NULL;
+    uint64_t user_size = 0;
+    const void *base = roboto_ttf;
+    int base_size = (int)sizeof roboto_ttf;
+    const char *base_name = "built-in Roboto";
+    if (*font_file) {
+        char path[512];
+        snprintf(path, sizeof path, "fonts/%s", font_file);
+        user_data = plat_file_read(path, &user_size);
+        if (!user_data || !font_usable(user_data, user_size)) {
+            rt_log("menu: menu font %s left out: the font parser cannot read it (%llu bytes); using the built-in font",
+                   path, (unsigned long long)(user_data ? user_size : 0));
+            free(user_data);
+            user_data = NULL;
+        } else {
+            base = user_data;
+            base_size = (int)user_size;
+            base_name = font_file;
+        }
+    }
+    fa->AddFontFromMemoryTTF((void *)base, base_size, px, &fc, kRanges);
     uint8_t *data[N] = {};
     ImVector<ImWchar> ranges[N];
     // The menu's own language first: Dear ImGui keeps the glyph that reached the atlas first ("Don't overwrite existing
@@ -573,10 +688,15 @@ static int fonts_up(float scale) {
     fa->ClearInputData();   // the glyphs are in the texture: the font files and the pixels are not needed again
     fa->ClearTexData();
     for (uint8_t *d : data) free(d);
-    rt_log("menu: font atlas at %.1f px (26 x %.3f), texture %dx%d, menu language %s first, language names from %d of "
-           "%d system fonts", px, scale, tex_w, tex_h, lang, merged, (int)N);
+    free(user_data);
+    rt_log("menu: font atlas at %.1f px (26 x %.3f), texture %dx%d, base font %s, menu language %s first, language "
+           "names from %d of %d system fonts",
+           px, scale, tex_w, tex_h, base_name, lang, merged, (int)N);
     g_font_scale = ok ? scale : 0;
     snprintf(g_font_lang, sizeof g_font_lang, "%s", lang);   // a catalog code, "zh-Hans" the longest
+    // The file the atlas was built for, the one TOTK_MENU_FONT asked for even when the parser refused it: the
+    // reapply hook rebuilds only when the setting itself changes, not every frame after a bad file.
+    snprintf(g_font_file, sizeof g_font_file, "%s", font_file);
     return ok;
 }
 
@@ -1784,6 +1904,161 @@ static bool rows_updates(bool switched_on) {
     return ask;
 }
 
+// The General tab's menu colour rows: the ten palette slots (menu_palette.h) as swatch + #RRGGBB entries. The palette
+// shown is TOTK_MENU_COLORS when it holds all ten slots, the current theme's own colours otherwise (menu_palette_
+// effective); setting one writes the whole palette back and switches the theme to custom (menu_colors_apply), so the
+// rows always show and edit what the menu draws.
+static const UiTextId k_col_labels[MENU_PALETTE_SLOTS] = {
+    UI_MENU_COL_BACKGROUND,   UI_MENU_COL_PANEL,       UI_MENU_COL_PANEL_HOVER, UI_MENU_COL_PANEL_ACTIVE,
+    UI_MENU_COL_HEADER,       UI_MENU_COL_TEXT,        UI_MENU_COL_TEXT_MUTED,  UI_MENU_COL_ACCENT,
+    UI_MENU_COL_SEPARATOR,    UI_MENU_COL_WARN,
+};
+static const UiTextId k_col_descs[MENU_PALETTE_SLOTS] = {
+    UI_MENU_COL_BACKGROUND_DESC,   UI_MENU_COL_PANEL_DESC,       UI_MENU_COL_PANEL_HOVER_DESC,
+    UI_MENU_COL_PANEL_ACTIVE_DESC, UI_MENU_COL_HEADER_DESC,      UI_MENU_COL_TEXT_DESC,
+    UI_MENU_COL_TEXT_MUTED_DESC,   UI_MENU_COL_ACCENT_DESC,      UI_MENU_COL_SEPARATOR_DESC,
+    UI_MENU_COL_WARN_DESC,
+};
+static const char *const k_col_ids[MENU_PALETTE_SLOTS] = {"##menu_col_background", "##menu_col_panel",
+                                                          "##menu_col_panel_hover", "##menu_col_panel_active",
+                                                          "##menu_col_header", "##menu_col_text",
+                                                          "##menu_col_text_muted", "##menu_col_accent",
+                                                          "##menu_col_separator", "##menu_col_warn"};
+
+static void row_menu_colours(void) {
+    opt_group(UI_MENU_GRP_MENU_COLORS);
+    opt_text(UI_MENU_COL_NOTE);
+    uint32_t pal[MENU_PALETTE_SLOTS];
+    menu_palette_effective(pal);
+    for (int i = 0; i < MENU_PALETTE_SLOTS; i++) {
+        char hex[16];
+        if (opt_color_row(k_col_ids[i], k_col_labels[i], k_col_descs[i], pal[i], hex, sizeof hex)) {
+            uint32_t v;
+            if (menu_palette_parse_one(hex, &v)) {
+                pal[i] = v;
+                menu_colors_apply(pal);
+            }
+        }
+    }
+}
+
+// The General tab's saved palettes: menu-presets/*.ini (menu_palette.c). Save writes the ten colours the rows show
+// under a free palette_NN.ini name; the picker loads one (the theme switches to custom); Delete removes the selected
+// file. The folder is read when the tab first shows and after a save or a delete.
+enum { MAX_MENU_PRESETS = 64 };
+static char g_menu_presets[MAX_MENU_PRESETS][128];
+static int g_menu_preset_count = -1, g_menu_preset_sel = 0;
+
+static void row_menu_presets(void) {
+    if (g_menu_preset_count < 0) g_menu_preset_count = menu_preset_list(g_menu_presets, MAX_MENU_PRESETS);
+    if (g_menu_preset_sel >= g_menu_preset_count) g_menu_preset_sel = 0;
+    char colors[96];
+    uint32_t pal[MENU_PALETTE_SLOTS];
+    menu_palette_effective(pal);
+    menu_palette_format(colors, sizeof colors, pal);
+    if (g_menu_preset_count > 0) {
+        const char *pn[MAX_MENU_PRESETS];
+        for (int i = 0; i < g_menu_preset_count; i++) pn[i] = g_menu_presets[i];
+        if (opt_pick_text("##menu_preset_pick", menu_text(UI_MENU_MENU_PRESET_LOAD), pn, g_menu_preset_count,
+                          &g_menu_preset_sel, menu_text(UI_MENU_MENU_PRESET_LOAD_DESC))) {
+            if (menu_preset_load_colors(g_menu_presets[g_menu_preset_sel], pal))
+                menu_colors_apply(pal);
+            else
+                menu_toast(UI_MENU_MENU_PRESET_BAD, 2500);
+        }
+    } else {
+        opt_text(UI_MENU_MENU_PRESET_NONE);
+    }
+    char save_name[64];
+    next_free_name("palette_%02d.ini", g_menu_presets[0], sizeof g_menu_presets[0], g_menu_preset_count, save_name,
+                   sizeof save_name);
+    if (save_name[0] &&
+        opt_button("##menu_preset_save", UI_MENU_MENU_PRESET_SAVE, UI_MENU_MENU_PRESET_SAVE_DESC, save_name) &&
+        menu_preset_save(save_name, colors)) {
+        g_menu_preset_count = menu_preset_list(g_menu_presets, MAX_MENU_PRESETS);
+        for (int i = 0; i < g_menu_preset_count; i++)
+            if (!strcasecmp(g_menu_presets[i], save_name)) g_menu_preset_sel = i;   // the picker shows the file just saved
+    }
+    if (g_menu_preset_count > 0 &&
+        opt_button("##menu_preset_delete", UI_MENU_MENU_PRESET_DELETE, UI_MENU_MENU_PRESET_DELETE_DESC,
+                   g_menu_presets[g_menu_preset_sel]) &&
+        menu_preset_delete(g_menu_presets[g_menu_preset_sel])) {
+        g_menu_preset_count = menu_preset_list(g_menu_presets, MAX_MENU_PRESETS);
+        if (g_menu_preset_sel >= g_menu_preset_count) g_menu_preset_sel = 0;
+    }
+}
+
+// The General tab's font row: a .ttf or .otf from the fonts folder next to totk.exe, or the built-in Roboto when
+// TOTK_MENU_FONT is empty. The folder is read once a second while the tab shows, so a file copied in while the menu is
+// open appears without reopening it. A chosen file that is gone keeps its name as the value with a note; a file the
+// font parser cannot read falls back to the built-in font with a log line (fonts_up).
+enum { MAX_MENU_FONTS = 64 };
+
+static int menu_font_list(char names[][128], int max) {
+    int n = 0;
+#ifdef _WIN32
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA("fonts\\*", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            size_t l = strlen(fd.cFileName);
+            int ttf = l > 4 && !strcasecmp(fd.cFileName + l - 4, ".ttf");
+            int otf = l > 4 && !strcasecmp(fd.cFileName + l - 4, ".otf");
+            if ((ttf || otf) && n < max) snprintf(names[n++], 128, "%s", fd.cFileName);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+#else
+    DIR *d = opendir("fonts");
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d)) && n < max) {
+            size_t l = strlen(e->d_name);
+            if (l > 4 && (!strcasecmp(e->d_name + l - 4, ".ttf") || !strcasecmp(e->d_name + l - 4, ".otf")))
+                snprintf(names[n++], 128, "%s", e->d_name);
+        }
+        closedir(d);
+    }
+#endif
+    qsort(names, (size_t)n, sizeof names[0], [](const void *a, const void *b) {
+        return strcmp((const char *)a, (const char *)b);   // inline char[128] names, not pointers
+    });
+    return n;
+}
+
+static void row_menu_font(void) {
+    opt_group(UI_MENU_GRP_MENU_FONT);
+    static char files[MAX_MENU_FONTS][128];
+    static int count = -1, last_frame = -2;
+    static double next_list;
+    int frame = ImGui::GetFrameCount();
+    double now = ImGui::GetTime();
+    if (frame != last_frame + 1 || now >= next_list) {
+        count = menu_font_list(files, MAX_MENU_FONTS);
+        next_list = now + 1.0;
+    }
+    last_frame = frame;
+    const char *vals[MAX_MENU_FONTS + 1], *names[MAX_MENU_FONTS + 1];
+    vals[0] = "", names[0] = menu_text(UI_MENU_FONT_BUILTIN);
+    for (int i = 0; i < count; i++) vals[i + 1] = names[i + 1] = files[i];
+    // A chosen file that is no longer in the folder keeps its name as the value (the row shows it as it is) with a
+    // note saying where it should be; an empty folder notes itself instead.
+    const char *note = nullptr;
+    if (count == 0) {
+        note = menu_text(UI_MENU_FONT_EMPTY);
+    } else {
+        const char *cur = cfg_value("TOTK_MENU_FONT");
+        if (cur && *cur) {
+            int found = 0;
+            for (int i = 0; i < count; i++)
+                if (!strcmp(files[i], cur)) found = 1;
+            if (!found) note = menu_text(UI_MENU_FONT_MISSING);
+        }
+    }
+    opt_choice_list("TOTK_MENU_FONT", UI_MENU_MENU_FONT, vals, names, count + 1, UI_MENU_MENU_FONT_DESC, -1, note);
+}
+
 // General: how the game runs, the game's own language and the menu language. The Game and Menu tabs were two and six
 // rows and each held half of "the things that are neither picture nor input".
 static void tab_general(float scale) {
@@ -1821,13 +2096,13 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_PRESENCE);
     opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
 
-    // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour palette. The folder is read
+    // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour theme. The folder is read
     // when the tab first shows and on Reload list, not every frame.
     opt_group(UI_MENU_GRP_MENU_BG);
     {
         static const UiTextId themes[] = {UI_MENU_THEME_DEFAULT, UI_MENU_THEME_ZONAI, UI_MENU_THEME_SHEIKAH,
-                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT};
-        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 5, UI_MENU_THEME_DESC);
+                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT, UI_MENU_THEME_CUSTOM};
+        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 6, UI_MENU_THEME_DESC);
     }
     {
         static char files[MENU_BG_MAX_FILES][128];
@@ -1846,6 +2121,12 @@ static void tab_general(float scale) {
         if (opt_button("##menu_bg_reload", UI_MENU_MENU_BG_RELOAD, UI_MENU_MENU_BG_RELOAD_DESC))
             count = menu_bg_list(files, MENU_BG_MAX_FILES);
     }
+
+    // The menu's own colours (the Custom theme's ten slots, menu_palette.h), the palettes saved from them, and the
+    // font that draws the menu. The folders are read when the tab first shows and on the buttons, not every frame.
+    row_menu_colours();
+    row_menu_presets();
+    row_menu_font();
 
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
@@ -3980,8 +4261,13 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     // Check if amiibo page requested font rebuild (e.g., after refreshing directory with new files)
     bool amiibo_rebuild = amiibo_check_font_rebuild();
     // The atlas also follows the menu language: fonts_up merges that language's system font first, so its glyphs win
-    // on the code points two fonts share. A string compare per menu frame; the game's frame path never gets here.
-    bool font_stale = g_font_scale != scale || strcmp(g_font_lang, menu_text_lang()) != 0;
+    // on the code points two fonts share; and the base font follows TOTK_MENU_FONT (g_font_file records the file the
+    // atlas was built for, a refused one included, so a bad file does not rebuild every frame). A string compare per
+    // menu frame; the game's frame path never gets here.
+    const char *font_cfg = cfg_value("TOTK_MENU_FONT");
+    if (!font_cfg) font_cfg = "";
+    bool font_stale = g_font_scale != scale || strcmp(g_font_lang, menu_text_lang()) != 0 ||
+                      strcmp(g_font_file, font_cfg) != 0;
     if (!vk_up(t) || ((font_stale || amiibo_rebuild) && !fonts_up(scale))) {
         rt_log("menu: Dear ImGui Vulkan back end set-up failed; the menu stays closed");
         g_failed.store(1);
@@ -3989,12 +4275,17 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         return 0;
     }
     int theme = menu_theme_current();
-    if (g_style_scale != scale || g_style_theme != theme) {
+    // The custom theme draws from TOTK_MENU_COLORS, which the colour rows edit in place: rebuild the style whenever
+    // the cfg changed under it (cfg_version bumps on every cfg_set), not only on a theme or scale change.
+    unsigned cfg_ver = cfg_version();
+    if (g_style_scale != scale || g_style_theme != theme ||
+        (theme == MENU_THEME_CUSTOM && g_style_cfg_ver != cfg_ver)) {
         style_init(g_base_style, theme);
         ImGui::GetStyle() = g_base_style;
         ImGui::GetStyle().ScaleAllSizes(scale);
         g_style_scale = scale;
         g_style_theme = theme;
+        g_style_cfg_ver = cfg_ver;
     }
     list_gpus(t->instance);
     ImGuiIO &io = ImGui::GetIO();

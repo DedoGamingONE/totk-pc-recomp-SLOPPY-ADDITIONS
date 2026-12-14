@@ -11,6 +11,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 
+#include "menu_palette.h"   // the custom palette string the warning colour reads (a C header, its own guards)
 #include "ui/gfx_costs.h"
 #include "ui/option_rows.h"
 
@@ -46,6 +47,34 @@ struct RowTheme {
     ImU32 badge_disabled;
 };
 
+// The warning colour: the custom palette's last slot (menu_palette.h) while TOTK_MENU_THEME=custom holds a
+// valid palette, the page's light or dark constant otherwise. Parsed once per frame; query_row_theme runs
+// for every row.
+static ImVec4 row_warn_col(bool is_light) {
+    static int frame = -1;
+    static uint32_t warn = 0;
+    static bool valid = false;
+    const int f = ImGui::GetFrameCount();
+    if (f != frame) {
+        frame = f;
+        valid = false;
+        warn = 0;
+        const char *theme = cfg_value("TOTK_MENU_THEME");
+        if (theme && !strcmp(theme, "custom")) {
+            const char *v = cfg_value("TOTK_MENU_COLORS");
+            uint32_t pal[MENU_PALETTE_SLOTS];
+            if (v && menu_palette_parse(v, pal) == MENU_PALETTE_SLOTS) warn = pal[MENU_PALETTE_SLOTS - 1], valid = true;
+        }
+    }
+    if (!valid) return is_light ? ImVec4(0.70f, 0.23f, 0.09f, 1.0f) : ImVec4(0.95f, 0.64f, 0.38f, 1.0f);
+    ImVec4 c;
+    c.x = ((warn >> 16) & 0xFF) / 255.0f;
+    c.y = ((warn >> 8) & 0xFF) / 255.0f;
+    c.z = (warn & 0xFF) / 255.0f;
+    c.w = 1.0f;
+    return c;
+}
+
 static RowTheme query_row_theme(void) {
     const ImGuiStyle &st = ImGui::GetStyle();
     const ImVec4 bg = st.Colors[ImGuiCol_WindowBg];
@@ -63,7 +92,6 @@ static RowTheme query_row_theme(void) {
     t.muted_fg = ImGui::ColorConvertFloat4ToU32(st.Colors[ImGuiCol_TextDisabled]);
 
     if (is_light) {
-        t.warn_col = ImVec4(0.70f, 0.23f, 0.09f, 1.0f);
         t.disabled_fg = IM_COL32(140, 132, 118, 255);
         t.value_active = IM_COL32(20, 18, 14, 255);
         t.value_default = IM_COL32(84, 76, 64, 255);
@@ -77,7 +105,6 @@ static RowTheme query_row_theme(void) {
         t.badge_fg = IM_COL32(152, 78, 20, 255);
         t.badge_disabled = IM_COL32(152, 90, 34, 255);
     } else {
-        t.warn_col = ImVec4(0.95f, 0.64f, 0.38f, 1.0f);
         t.disabled_fg = IM_COL32(114, 114, 106, 255);
         t.value_active = IM_COL32(252, 252, 248, 255);
         t.value_default = IM_COL32(202, 202, 192, 255);
@@ -91,6 +118,7 @@ static RowTheme query_row_theme(void) {
         t.badge_fg = IM_COL32(224, 174, 102, 255);
         t.badge_disabled = IM_COL32(202, 152, 92, 255);
     }
+    t.warn_col = row_warn_col(is_light);
     return t;
 }
 
@@ -397,6 +425,8 @@ struct RowDisplay {
     bool is_default;
     bool show_stepper;
     const char *sub_note;
+    ImU32 swatch;    // the colour box of a colour row (opt_color_row), an ImGui 0xAABBGGRR colour
+    bool has_swatch;
 };
 
 static void apply_focus_if_targeted(const char *id_key) {
@@ -528,6 +558,16 @@ static int draw_option_row(const char *key, const char *label, const char *desc,
         value_left = cx - gap;
     }
 
+    if (disp.has_swatch) {   // the colour box of a colour row, right of its #RRGGBB
+        float sw = fs * 1.05f;
+        float sx = br.x - pad_x - sw;
+        float sy = line_top + fs * 0.52f - sw * 0.5f;
+        dl->AddRectFilled(ImVec2(sx, sy), ImVec2(sx + sw, sy + sw), disp.swatch, 3.0f * g_ui.scale);
+        dl->AddRect(ImVec2(sx, sy), ImVec2(sx + sw, sy + sw), theme.stroke_idle, 3.0f * g_ui.scale, 0, 1.0f);
+        right_x = sx - fs * 0.55f;
+        value_left = right_x;
+    }
+
     if (disp.value[0]) {
         float vx = right_x - ImGui::CalcTextSize(disp.value).x;
         ImU32 vcol = locked ? theme.disabled_fg : disp.is_default ? theme.value_default : theme.value_active;
@@ -579,10 +619,15 @@ static char poll_typed_char(const char *allowed_extra) {
         {ImGuiKey_KeypadSubtract, '-'},
         {ImGuiKey_X, 'x'},
         {ImGuiKey_KeypadMultiply, 'x'},
+        // The hex digits of a colour row (opt_color_row); the strchr gate below lets only the characters the
+        // row's accept list holds through.
+        {ImGuiKey_A, 'a'}, {ImGuiKey_B, 'b'}, {ImGuiKey_C, 'c'},
+        {ImGuiKey_D, 'd'}, {ImGuiKey_E, 'e'}, {ImGuiKey_F, 'f'},
     };
     for (const auto &sym : symbols) {
         if (strchr(allowed_extra, sym.ch) && ImGui::IsKeyPressed(sym.key)) return sym.ch;
     }
+    if (strchr(allowed_extra, '#') && ImGui::IsKeyPressed(ImGuiKey_3) && ImGui::GetIO().KeyShift) return '#';
     return 0;
 }
 
@@ -816,6 +861,15 @@ bool opt_typed_row(const char *id, UiTextId label, UiTextId desc, const char *va
                    size_t cap) {
     RowDisplay disp = {value ? value : "", false, false, nullptr};
     return draw_editable_row(id, menu_text(label), menu_text(desc), disp, accept, true, out, cap) == ROW_ACT_COMMIT;
+}
+
+bool opt_color_row(const char *id, UiTextId label, UiTextId desc, ImU32 cur, char *out, size_t cap) {
+    char hex[16];
+    snprintf(hex, sizeof hex, "#%06X", cur & 0x00FFFFFFu);
+    ImU32 sw = IM_COL32((cur >> 16) & 0xFF, (cur >> 8) & 0xFF, cur & 0xFF, 0xFF);
+    RowDisplay disp = {hex, false, false, nullptr, sw, true};
+    return draw_editable_row(id, menu_text(label), menu_text(desc), disp, "abcdef#", true, out, cap) ==
+           ROW_ACT_COMMIT;
 }
 
 bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId desc, float step, const char *fmt,
