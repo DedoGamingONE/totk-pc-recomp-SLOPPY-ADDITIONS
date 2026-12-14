@@ -32,6 +32,12 @@ UI_LANGUAGE_LABELS = {'en': 'English', 'ru': 'Русский', 'pt-BR': 'Portugu
                       'ja': '日本語', 'ko': '한국어', 'vi': 'Tiếng Việt'}
 STEP_ORDER = ('check', 'kit', 'fonts', 'extract', 'merge_mods', 'lift', 'compile', 'romfs_patches', 'prepare_shaders',
               'pc_prompts', 'shapes', 'dlss', 'fsr', 'cleanup')
+# Relative time weights for the overall progress bar: heavy stages take most of the run, while checks and cleanup are quick.
+STEP_WEIGHTS = {
+    'check': 2, 'kit': 1, 'fonts': 2, 'extract': 20, 'merge_mods': 15,
+    'lift': 20, 'compile': 30, 'romfs_patches': 3, 'prepare_shaders': 15,
+    'prepare': 15, 'pc_prompts': 2, 'shapes': 2, 'dlss': 3, 'fsr': 3, 'cleanup': 1,
+}
 # message parameter -> catalog id prefix of the names that replace its raw values
 PARAM_NAMES = {'lang': 'lang.', 'known': 'lang.', 'step': 'step.', 'input': 'param.input.'}
 LANG_PT_BR = 0x0416   # Portuguese (Brazil), the whole LANGID: Portugal's Portuguese stays English
@@ -383,6 +389,48 @@ class Model:
             return max(0.0, min(1.0, (self.done or 0) / self.total))
         return None
 
+    def active_steps(self):
+        """Non-skipped steps in run order, used by the standard progress view."""
+        return [s for s in self.steps if self.states.get(s) != SKIPPED]
+
+    def active_step_position(self):
+        """(1-based step index, active step count) for the current or failed step, or (done, count)."""
+        active = self.active_steps()
+        if not active:
+            return (0, 0)
+        if self.current in active:
+            return (active.index(self.current) + 1, len(active))
+        for i, s in enumerate(active):
+            if self.states.get(s) == FAILED:
+                return (i + 1, len(active))
+        if self.result == 'ok':
+            return (len(active), len(active))
+        done = sum(1 for s in active if self.states.get(s) == DONE)
+        return (done, len(active))
+
+    def overall_fraction(self):
+        """Weighted 0..1 progress across active (non-skipped) steps, or None before measurable progress starts."""
+        if self.result == 'ok':
+            return 1.0
+        active = self.active_steps()
+        if not active:
+            return None
+        total_w = sum(STEP_WEIGHTS.get(s, 5) for s in active)
+        if total_w <= 0:
+            return None
+        completed_w = 0.0
+        phase_frac = self.fraction()
+        for s in active:
+            st = self.states.get(s, PENDING)
+            w = STEP_WEIGHTS.get(s, 5)
+            if st == DONE:
+                completed_w += w
+            elif st == RUNNING and s == self.current and phase_frac is not None:
+                completed_w += w * phase_frac
+        if completed_w == 0.0 and phase_frac is None:
+            return None
+        return max(0.0, min(1.0, completed_w / total_w))
+
     def eta_seconds(self):
         """Smoothed remaining seconds for the active phase: -1.0 while estimating, None when unavailable/done."""
         frac = self.fraction()
@@ -463,7 +511,7 @@ def describe_event(cat, e):
             text += '  ' + amount(cat, e.get('done'), e['total'], e.get('unit'))
         return text
     if kind in ('warning', 'error'):
-        return f'{cat("ui.log_" + kind)}: {cat(e["id"], **(e.get("params") or {}))}'
+        return f'{cat("ui.log_" + kind)}: {cat(e["id"], **(e.get("params") or {}))}  [{e["id"]}]'
     if kind == 'space':
         return cat('ui.log_space', need=gib(e.get('need', 0)), free=gib(e.get('free', 0)))
     if kind == 'end':

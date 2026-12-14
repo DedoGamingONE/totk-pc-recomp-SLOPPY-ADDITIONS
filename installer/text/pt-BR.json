@@ -187,6 +187,7 @@
  "ui.missing_keys": "O arquivo de chaves não existe.",
  "ui.missing_firmware": "A pasta de firmware não existe.",
  "ui.running_install": "Instalando",
+ "ui.running_rebuild": "O jogo será reiniciado automaticamente se a compilação for concluída com sucesso.",
  "ui.running_resume": "Continuando a instalação anterior",
  "ui.running_update": "Atualizando a instalação",
  "ui.state_started": "iniciada",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Recomendado para este PC: {device}",
  "ui.preset_reset": "Redefinir para o recomendado",
- "ui.preset_reset_done": "totk.ini redefinido para a predefinição recomendada ({device})."
+ "ui.preset_reset_done": "totk.ini redefinido para a predefinição recomendada ({device}).",
+ "ui.step_counter": "Etapa {current} de {total}",
+ "ui.show_details": "Mostrar detalhes",
+ "ui.hide_details": "Ocultar detalhes",
+ "ui.options_toggle": "▸ Opções e detalhes",
+ "ui.options_hide": "▾ Ocultar opções e detalhes"
 }

@@ -63,6 +63,13 @@ The latest setup includes the features below. Each dated entry records what chan
   start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
   so the higher mod's whole file hid the other's changes (DotK and ZGW apart: invisible trees and objects in the
   Depths). `totk.log` names the mods and the number of shared files.
+- **Installer and ZGW converter are simpler and warn less:** both follow the Windows light or dark theme, open in a compact view with the optional settings under Options & details, and show the rebuild as a stage track with a percentage and time left. The converter no longer warns about build-kit files that match the verified release set, and another mod's refused plugin no longer makes ZGW look broken. Error messages name the fix and keep their codes and log paths.
+- **Menu colours, palettes and fonts:** General → Menu theme gains Ryan Keijzer (the channel logo's outline black and hair brown with its teal) and Custom. Custom lets you pick each of the ten menu colours, save and load palettes (`menu-presets\`) and choose the menu font. The default theme is now the black pyramid: charcoal stone on royal blue with gold accents. The colour rows show the current theme's colours after you leave Custom.
+- **Option rows and performance overlay rewritten:** both were rebuilt clean-room in our own code, so the SavageWindRecomp notice is gone.
+- **First-person camera no longer looks out from inside Link:** looking down used to sink the eye into the neck and
+  show the inside of the body. The forward offset now follows the horizontal view direction, the eye moves up to
+  15 cm further forward as the view tilts down, a negative eye height rises back towards the head while looking down,
+  and the near clip shrinks so it no longer cuts the chest open.
 
 ## 1.4.7 — 2026-12-14
 

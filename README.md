@@ -104,10 +104,11 @@ about 36 GiB free during setup (20 GiB after). For Linux see [Linux (experimenta
 
 ### Linux (experimental)
 
-> [!WARNING]
-> **The Linux download is untested.** It is built from the same code as the Windows release, but nobody on this fork
-> has played it yet. Report what breaks in [issue #17](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/17)
-> with `logs/totk.log` from the install folder.
+> [!NOTE]
+> **The Linux download is experimental.** It is built from the same code as the Windows release and players run it,
+> but it is tested less than Windows. Report what breaks in a
+> [bug report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new/choose) with `logs/totk.log`
+> from the install folder.
 
 **Requirements:** x86-64 Linux 6.7 or later (SteamOS 3.8 qualifies), glibc 2.34 or later, a Vulkan 1.3 driver (Mesa
 RADV or NVIDIA) and the same disk space as on Windows.

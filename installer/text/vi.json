@@ -187,6 +187,7 @@
  "ui.missing_keys": "Tệp khóa không tồn tại.",
  "ui.missing_firmware": "Thư mục firmware không tồn tại.",
  "ui.running_install": "Đang cài đặt",
+ "ui.running_rebuild": "Trò chơi sẽ tự khởi động lại khi quá trình biên dịch thành công.",
  "ui.running_resume": "Đang tiếp tục lần cài đặt trước",
  "ui.running_update": "Đang cập nhật bản cài đặt",
  "ui.state_started": "đã bắt đầu",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Đề xuất cho máy tính này: {device}",
  "ui.preset_reset": "Đặt lại về đề xuất",
- "ui.preset_reset_done": "Đã đặt lại totk.ini về cấu hình đề xuất ({device})."
+ "ui.preset_reset_done": "Đã đặt lại totk.ini về cấu hình đề xuất ({device}).",
+ "ui.step_counter": "Bước {current} / {total}",
+ "ui.show_details": "Hiện chi tiết",
+ "ui.hide_details": "Ẩn chi tiết",
+ "ui.options_toggle": "▸ Tùy chọn & chi tiết",
+ "ui.options_hide": "▾ Ẩn tùy chọn & chi tiết"
 }

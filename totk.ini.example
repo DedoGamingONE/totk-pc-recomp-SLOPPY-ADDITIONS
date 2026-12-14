@@ -589,10 +589,20 @@
 # menu_bg_fit = cover
 # menu_bg_dim = 40
 # menu_bg_blur = 0
-# Settings menu colour palette: default (dark charcoal and gold), zonai (deep slate with emerald and gold), sheikah
-# (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), or light (warm parchment with
-# dark ink). Applies at once.
+# Settings menu colour palette: default (black pyramid: charcoal stone on royal blue with gold accents), zonai (deep
+# slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm
+# ivory), light (warm parchment with dark ink), rk (the Ryan Keijzer channel logo: outline black and hair brown
+# with the logo's teal), or custom (your own colours from menu_colors). Applies at once.
 # menu_theme = default
+# The custom palette: ten #RRGGBB colours comma separated, in this order: background, panel, panel hover, panel active,
+# header, text, muted text, accent, separator, warning. The General tab's colour rows edit it and switch menu_theme to
+# custom; the menu-presets folder next to totk.exe saves and loads whole palettes. Empty keeps the chosen theme's own
+# colours. Applies at once.
+# menu_colors = 0e1116,1a2129,232d38,2c3a47,3d4e5f,e8eaf0,9aa3b2,c9a86a,39424e,f2a361
+# The font that draws the menu: a .ttf or .otf file from the fonts folder next to totk.exe, by file name (or pick it on
+# the General tab). A file the game cannot read falls back to the built-in font. Empty is the built-in Roboto. Applies
+# at once.
+# menu_font =
 
 [language]
 # Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). Default: the Windows locale.
@@ -1072,7 +1082,8 @@
 # first_person_fov = 75
 # First-person eye height offset from Link's Head bone in cm (-40..40). Default: 8.
 # first_person_height = 8
-# First-person eye forward offset along the view direction in cm (-25..40). Default: 10.
+# First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm
+# so the view clears the chest. Default: 10.
 # first_person_forward = 10
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1
