@@ -145,6 +145,24 @@ class ModelTest(unittest.TestCase):
         m = fold(START, {'type': 'future_thing', 'x': 1})
         self.assertEqual(m.states['check'], PENDING)
 
+    def test_overall_progress_tracks_active_steps_only(self):
+        m = fold(START, {'type': 'plan', 'run': ['check', 'lift', 'compile', 'cleanup'],
+                         'skip': {'fonts': 'current', 'extract': 'current', 'prepare': 'current'}})
+        self.assertEqual(m.active_steps(), ['check', 'lift', 'compile', 'cleanup'])
+        self.assertIsNone(m.overall_fraction())
+        m.apply({'type': 'step', 'step': 'check', 'state': 'started'})
+        self.assertEqual(m.active_step_position(), (1, 4))
+        self.assertIsNone(m.overall_fraction())
+        m.apply({'type': 'step', 'step': 'check', 'state': 'done', 'seconds': 1.0})
+        m.apply({'type': 'step', 'step': 'lift', 'state': 'started'})
+        m.apply({'type': 'progress', 'step': 'lift', 'phase': 'emit', 'done': 200, 'total': 400, 'unit': 'chunks'})
+        self.assertEqual(m.active_step_position(), (2, 4))
+        # weights: check=2, lift=20 (half done -> 10), compile=30, cleanup=1 => 12 / 53
+        self.assertAlmostEqual(m.overall_fraction(), 12 / 53, places=4)
+        m.apply({'type': 'end', 'result': 'ok', 'seconds': 10.0})
+        self.assertEqual(m.overall_fraction(), 1.0)
+        self.assertEqual(m.active_step_position(), (4, 4))
+
 
 class RunStatesTest(unittest.TestCase):
     OK = [START, {'type': 'plan', 'run': ['check', 'extract'], 'skip': {'fonts': 'current', 'lift': 'current',
@@ -600,6 +618,60 @@ class SmallScreenTest(unittest.TestCase):
         self.assertLessEqual(self.root.winfo_height(), 700)
         bottom = self.app.start_button.winfo_rooty() + self.app.start_button.winfo_height()
         self.assertLessEqual(bottom, self.root.winfo_rooty() + self.root.winfo_height())
+
+    def test_dark_rebuild_and_failure(self):
+        root = gui.tk.Tk()
+        self.addCleanup(root.destroy)
+        with unittest.mock.patch.object(gui, 'dark_apps', return_value=True):
+            app = gui.App(root, 'en', layouts.dev_layout(ROOT))
+        self.assertEqual(gui.ttk.Style(root).theme_use(), 'sun-valley-dark')
+        self.assertEqual(root.winfo_rgb(app.log.cget('background')), root.winfo_rgb(root.cget('background')))
+        app.rebuild = Path(self.tmp.name)
+        app.model.mode = 'resume'
+        app.refresh_run()
+        self.assertIn('restart automatically', app.run_header.cget('text'))
+        app.model.finish(37)
+        app.set_finish_details(app.model.result == 'failed')
+        app.refresh_finish()
+        self.assertTrue(app.finish_details_open)
+        for part in ('retry', '37', '[ui.process_died]'):
+            self.assertIn(part, app.finish_text.cget('text'))
+
+    def test_standard_view_and_visual_progress(self):
+        self.assertFalse(self.app.details_open)
+        self.assertFalse(self.app.run_details_open)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), '')
+        self.app.model = Model()
+        for e in (START,
+                  {'type': 'plan', 'run': ['check', 'lift', 'compile', 'cleanup'],
+                   'skip': {'fonts': 'current', 'extract': 'current', 'prepare': 'current'}},
+                  {'type': 'step', 'step': 'check', 'state': 'started'},
+                  {'type': 'step', 'step': 'check', 'state': 'done', 'seconds': 1.0},
+                  {'type': 'step', 'step': 'lift', 'state': 'started'},
+                  {'type': 'progress', 'step': 'lift', 'phase': 'emit', 'done': 200, 'total': 400, 'unit': 'chunks'}):
+            self.app.feed(json.dumps(e))
+        self.app.show('run')
+        self.app.refresh_run()
+        self.root.update()
+        self.assertEqual(self.app.step_badge.cget('text'), 'Step 2 of 4')
+        self.assertIn('200 / 400', self.app.phase_label.cget('text'))
+        self.assertEqual(self.app.percent_label.cget('text'), '23%')
+        self.assertEqual(len(self.app.progress_visual.stages), 4)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), '')
+        self.app.toggle_run_details()
+        self.root.update()
+        self.assertTrue(self.app.run_details_open)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), 'pack')
+        self.app.toggle_run_details()
+        self.root.update()
+        self.assertFalse(self.app.run_details_open)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), '')
+        self.app.model.apply({'type': 'end', 'result': 'ok', 'seconds': 10.0})
+        self.app.model.finish(0)
+        self.app.set_finish_details(self.app.model.result == 'failed')
+        self.app.refresh_finish()
+        self.assertFalse(self.app.finish_details_open)
+        self.assertEqual(self.app.finish_steps.winfo_manager(), '')
 
     def test_form_fits_a_small_screen_with_large_fonts(self):
         self.assert_start_visible()

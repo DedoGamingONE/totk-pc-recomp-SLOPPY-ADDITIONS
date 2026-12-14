@@ -73,9 +73,12 @@ if ($Restore) {
 }
 
 $state = Test-ZgwPatchState -Game $gamePath -Spec $spec
+if ($state.Overall -eq 'BuiltIn') {
+    Write-Host 'This release includes ZGW support. No patch needed.'
+    exit 0
+}
 if ($state.Overall -eq 'Patched') {
     Write-Host 'TotK Recomp''s build files are already patched. Nothing was written, so build-cache\plugins.status was left alone: the last rebuild''s verdict still stands.'
-    Write-Host 'Start totk.exe: it rebuilds the game, then ZGW''s plugin should be accepted.'
     exit 0
 }
 if ($state.Overall -eq 'Missing' -or $state.Overall -eq 'Unsupported') {

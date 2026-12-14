@@ -187,6 +187,7 @@
  "ui.missing_keys": "Файл ключей не найден.",
  "ui.missing_firmware": "Папки прошивки нет.",
  "ui.running_install": "Установка",
+ "ui.running_rebuild": "После успешной сборки игра перезапустится автоматически.",
  "ui.running_resume": "Продолжение прерванной установки",
  "ui.running_update": "Обновление установки",
  "ui.state_started": "начат",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Рекомендуется для этого ПК: {device}",
  "ui.preset_reset": "Сбросить к рекомендуемым",
- "ui.preset_reset_done": "totk.ini сброшен к рекомендуемому профилю ({device})."
+ "ui.preset_reset_done": "totk.ini сброшен к рекомендуемому профилю ({device}).",
+ "ui.step_counter": "Шаг {current} из {total}",
+ "ui.show_details": "Показать подробности",
+ "ui.hide_details": "Скрыть подробности",
+ "ui.options_toggle": "▸ Параметры и подробности",
+ "ui.options_hide": "▾ Скрыть параметры и подробности"
 }
