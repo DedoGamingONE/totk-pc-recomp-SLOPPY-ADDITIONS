@@ -48,6 +48,9 @@ static volatile int32_t g_block, g_menu;   // text entry / host menu: 0 off, 1 o
 enum { PAD_USED = 16384, MOUSE_USED = 6 };
 static volatile int32_t g_kbm_last = 1;
 int input_kbm_last(void) { return __atomic_load_n(&g_kbm_last, __ATOMIC_RELAXED); }
+enum { MCAM_ON, MCAM_OFF, MCAM_AUTO };   // TOTK_MOUSE_CAMERA (mouse_camera_mode)
+static int mouse_camera_mode(void);
+static volatile int32_t g_auto_free;   // mouse_camera = auto and the gamepad was used last: the cursor is free
 int input_gameplay_active(void) { return !g_menu && !g_block && ikb_foreground() && ikb_captured(); }
 static SDL_Gamepad *pad;
 static uint64_t next_scan;
@@ -1270,7 +1273,8 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
         binds_refresh();
         if (state == 1) pad_read(&b, sl, sr);
         int pad_used = b || abs(sl[0]) > PAD_USED || abs(sl[1]) > PAD_USED || abs(sr[0]) > PAD_USED ||
-                       abs(sr[1]) > PAD_USED, kbm_used = 0, shot_key_down = 0, bypass_key_down = 0, hud_key_down = 0;
+                       abs(sr[1]) > PAD_USED, kbm_used = 0, kbm_press = 0, shot_key_down = 0, bypass_key_down = 0,
+            hud_key_down = 0;
         if (ikb_foreground()) {
             uint8_t down[KEY_COUNT] = {0};
             // Mouse buttons count only while the cursor is captured, and a button already held when the capture began
@@ -1287,6 +1291,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             for (int k = 1; k < KEY_COUNT; k++) {
                 down[k] = ikb_down(k);
                 kbm_used |= down[k];
+                static uint8_t was_down[KEY_COUNT];   // kbm_press: a key or mouse button that went down this poll
+                if (down[k] && !was_down[k]) kbm_press = 1;
+                was_down[k] = down[k];
                 if (k < KEY_MOUSE_L || k > KEY_MOUSE_X2) continue;
                 if (cap && capture != capture_seen) mouse_ignore[k] = down[k];
                 if (!down[k]) mouse_ignore[k] = 0;
@@ -1381,6 +1388,21 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
         // A press or a full-way stick on the pad wins over keys held in the same poll: the player picked it up
         if (pad_used) __atomic_store_n(&g_kbm_last, 0, __ATOMIC_RELAXED);
         else if (kbm_used) __atomic_store_n(&g_kbm_last, 1, __ATOMIC_RELAXED);
+        // TOTK_MOUSE_CAMERA=auto: the gamepad frees the cursor, a key or mouse button pressed in the window captures it
+        // again (the click itself never reaches the game: a button held when the capture begins is ignored above).
+        // Mouse motion alone does not capture, so the pointer can travel across the window to another program.
+        int auto_free = __atomic_load_n(&g_auto_free, __ATOMIC_RELAXED);
+        if (mouse_camera_mode() == MCAM_AUTO) {
+            if (!auto_free && pad_used) {
+                __atomic_store_n(&g_auto_free, 1, __ATOMIC_RELAXED);
+                rt_log("input: mouse_camera = auto: the gamepad is in use, the cursor is free");
+                ikb_cursor_update();
+            } else if (auto_free && kbm_press && !pad_used) {
+                __atomic_store_n(&g_auto_free, 0, __ATOMIC_RELAXED);
+                rt_log("input: mouse_camera = auto: a key or mouse button, the mouse camera has the cursor again");
+                ikb_cursor_update();
+            }
+        } else if (auto_free) __atomic_store_n(&g_auto_free, 0, __ATOMIC_RELAXED), ikb_cursor_update();
     }
     // Without the keyboard and mouse poll above (TOTK_INPUT=none in scripted runs, or the window in the background), a
     // script's MOUSE lines still move the right stick wherever the mouse would (mouse_camera)
@@ -1429,8 +1451,27 @@ uint64_t input_buttons_last(void) { return __atomic_load_n(&g_buttons_last, __AT
 static volatile uint64_t g_block_closed, g_menu_closed;
 #define RELEASE_WAIT_NS 1000000000ull
 
+// TOTK_MOUSE_CAMERA (live): on (the default) captures the cursor for the mouse camera while mouse_sens is above 0;
+// off never captures it, whatever mouse_sens and the gameplay tweaks ask (a controller player's cursor stays free for
+// other programs); auto captures it while keyboard and mouse are in use and frees it once the gamepad is
+// (g_auto_free, set in the poll).
+static int mouse_camera_mode(void) {
+    static unsigned seen = ~0u;
+    static int mode;
+    unsigned v = cfg_version();
+    if (__atomic_load_n(&seen, __ATOMIC_ACQUIRE) != v) {
+        const char *e = cfg_value("TOTK_MOUSE_CAMERA");
+        int m = e && !strcasecmp(e, "off") ? MCAM_OFF : e && !strcasecmp(e, "auto") ? MCAM_AUTO : MCAM_ON;
+        __atomic_store_n(&mode, m, __ATOMIC_RELAXED);
+        __atomic_store_n(&seen, v, __ATOMIC_RELEASE);
+    }
+    return __atomic_load_n(&mode, __ATOMIC_RELAXED);
+}
+
 int input_cursor_allowed(void) {
     const char *in = cfg_get("TOTK_INPUT");
+    int mode = mouse_camera_mode();
+    if (mode == MCAM_OFF || (mode == MCAM_AUTO && __atomic_load_n(&g_auto_free, __ATOMIC_RELAXED))) return 0;
     return g_block != 1 && g_menu != 1 && (gameplay_tweaks_capture_needed() || mouse_sens_get() > 0) &&
            !(in && !strcmp(in, "none")) && !menu_cursor_pointer();
 }

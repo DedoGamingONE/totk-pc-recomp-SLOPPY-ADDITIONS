@@ -395,7 +395,6 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "Быстрое сохранение не удалось: см. totk.log",
     [UI_QS_LOAD_FAILED] = "Быстрая загрузка не удалась: см. totk.log",
     [UI_MENU_MOUSE_SENS] = "Чувствительность мыши",
-    [UI_MENU_MOUSE_SENS_DESC] = "Как быстро мышь поворачивает камеру.",
     [UI_MENU_WALK_KEY] = "Клавиша шага",
     [UI_MENU_WALK_KEY_DESC] = "Удерживайте: стики клавиатуры отклоняются частично, и персонаж идёт, а не бежит. "
                               "Насколько — задаёт сила шага. Контроллер и мышь не затрагиваются.",
@@ -1514,7 +1513,6 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
                                     "agora\" e coloque a zona morta alguns por cento acima.",
     [UI_MENU_STICK_DEADZONE_NOW] = "analógico agora: %.0f %%",
     [UI_MENU_MOUSE_SENS] = "Sensibilidade da câmera no mouse",
-    [UI_MENU_MOUSE_SENS_DESC] = "Quão rápido o mouse gira a câmera.",
 
     [UI_BINDS_HELP] = "Selecione uma célula e aperte A ou Enter, depois a tecla, o botão do mouse ou o botão do "
                       "controle. Delete ou X limpa a célula. Uma tecla já em uso vem para cá; um botão do controle "
@@ -3095,7 +3093,6 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "Schnellspeichern fehlgeschlagen: siehe totk.log",
     [UI_QS_LOAD_FAILED] = "Schnellladen fehlgeschlagen: siehe totk.log",
     [UI_MENU_MOUSE_SENS] = "Mausempfindlichkeit der Kamera",
-    [UI_MENU_MOUSE_SENS_DESC] = "Wie schnell die Maus die Kamera dreht.",
     [UI_MENU_WALK_KEY] = "Gehen-Taste",
     [UI_MENU_WALK_KEY_DESC] = "Gedrückt halten, um die Tastatur-Sticks nur teilweise zu neigen, sodass die Tastatur "
                               "geht statt rennt. Der Geh-Anteil legt fest, wie weit. Controller und Maus sind nicht "
@@ -4565,7 +4562,6 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "Échec de la sauvegarde rapide : voir totk.log",
     [UI_QS_LOAD_FAILED] = "Échec du chargement rapide : voir totk.log",
     [UI_MENU_MOUSE_SENS] = "Sensibilité de la caméra à la souris",
-    [UI_MENU_MOUSE_SENS_DESC] = "La vitesse à laquelle la souris tourne la caméra.",
     [UI_MENU_WALK_KEY] = "Touche de marche",
     [UI_MENU_WALK_KEY_DESC] = "Maintenez-la pour n'incliner qu'en partie les sticks du clavier, afin que le clavier "
                               "marche au lieu de courir. Le facteur de marche fixe de combien. La manette et la "
@@ -6039,7 +6035,6 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "El guardado rápido falló: consulta totk.log",
     [UI_QS_LOAD_FAILED] = "La carga rápida falló: consulta totk.log",
     [UI_MENU_MOUSE_SENS] = "Sensibilidad de cámara con ratón",
-    [UI_MENU_MOUSE_SENS_DESC] = "Lo rápido que el ratón gira la cámara.",
     [UI_MENU_WALK_KEY] = "Tecla de caminar",
     [UI_MENU_WALK_KEY_DESC] = "Mantenla pulsada para inclinar los sticks del teclado solo en parte, de modo que el "
                               "teclado camine en lugar de correr. La escala de caminar fija cuánto. El mando y el "
@@ -7507,7 +7502,6 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "Salvataggio rapido non riuscito: vedi totk.log",
     [UI_QS_LOAD_FAILED] = "Caricamento rapido non riuscito: vedi totk.log",
     [UI_MENU_MOUSE_SENS] = "Sensibilità telecamera con mouse",
-    [UI_MENU_MOUSE_SENS_DESC] = "Quanto velocemente il mouse gira la telecamera.",
     [UI_MENU_WALK_KEY] = "Tasto camminata",
     [UI_MENU_WALK_KEY_DESC] = "Tienilo premuto per inclinare solo in parte le levette della tastiera, così la "
                               "tastiera cammina invece di correre. La scala di camminata stabilisce quanto. "

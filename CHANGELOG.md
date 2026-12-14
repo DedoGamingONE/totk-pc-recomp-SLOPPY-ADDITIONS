@@ -61,6 +61,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **No purple and white flash when Ascend starts or the ability wheel closes:** on NVIDIA GPUs the scene could flash
   for a frame or two, because a new render target was prepared while earlier GPU work still used its memory. New
   targets now wait for that work.
+- **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
+  companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
+  key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
 - **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
   start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
   is cut short safely if it ever runs out.
