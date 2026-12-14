@@ -143,7 +143,6 @@ static const char *const known[] = {
     "CHEAT_ZONAI_DURATION",
     "CHEAT_ZONAI_LIMIT",
     "CLIMB_FIX",
-    "CLOTH_REALTIME",
     "COLOR_BRIGHTNESS",
     "COLOR_BYPASS",
     "COLOR_BYPASS_KEY",
@@ -317,6 +316,7 @@ static const char *const known[] = {
     "GAMEPLAY_ULTRAHAND_ROTATE",
     "GAMEPLAY_WEAPON_SENSITIVITY",
     "GAMEPLAY_WEAPON_WHEEL",
+    "GARMENT_MOTION",
     "GPL",
     "GPL_DRAW_BUILD",
     "GPU",
@@ -641,7 +641,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FRAME_QUEUE", "frame rate"},
     {"FRAME_GEN", "frame rate"},
     {"REALTIME", "frame rate"},
-    {"CLOTH_REALTIME", "frame rate"},
+    {"GARMENT_MOTION", "frame rate"},
     {"AI_TURN_FIX", "frame rate"},
     {"HIGHFPS_FIX", "frame rate"},
     {"CLIMB_FIX", "frame rate"},
@@ -1051,7 +1051,7 @@ static const CfgMeta metas[] = {
     {"FRAME_QUEUE", "0", "0|1", LIVE},
     {"FRAME_GEN", "off", "off|fsr3", LIVE},   // the generator; vk_fg.cpp vk_fg_engine maps it
     {"REALTIME", "1", "0|1", RESTART},
-    {"CLOTH_REALTIME", "1", "0|1", RESTART},
+    {"GARMENT_MOTION", "0", "0|1", LIVE},
     {"MODS_REBUILD", "auto", "auto|off", RESTART},
     {"MODS_MERGE", "auto", "auto|off", RESTART},   // off: the game ignores build-cache/mods-merged (mods.c)
     {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},   // 1: a mod is used without the code module it cannot run (mods.c)
