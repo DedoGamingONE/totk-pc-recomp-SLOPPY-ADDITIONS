@@ -244,7 +244,6 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
                                     "请调高此值：松开摇杆，查看“当前摇杆”，把死区设得比它高几个百分点。",
     [UI_MENU_STICK_DEADZONE_NOW] = "当前摇杆：%.0f %%",
     [UI_MENU_MOUSE_SENS] = "鼠标视角灵敏度",
-    [UI_MENU_MOUSE_SENS_DESC] = "鼠标转动视角的速度。",
 
     [UI_BINDS_HELP] = "选中一个格子后按 A 或 Enter，再按键、鼠标键或手柄按键。"
                       "Delete 或 X 清除格子。已占用的按键会移到这里；"
@@ -1917,7 +1916,6 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_MODE] = "滑鼠攝影機",
     [UI_MENU_MOUSE_MODE_DESC] = "直接控制：相機的轉動幅度取決於滑鼠的移動距離，就像在電腦遊戲中一樣，沒有死區或曲線。模擬搖桿：滑鼠模擬搖桿的功能。",
     [UI_MENU_MOUSE_SENS] = "滑鼠感應度",
-    [UI_MENU_MOUSE_SENS_DESC] = "滑鼠移動的速度會影響相機的轉動速度。",
     [UI_MENU_MOUSE_STICK] = "模擬搖桿",
     [UI_MENU_MOVIE_ASPECT] = "電影的呈現形式",
     [UI_MENU_MOVIE_ASPECT_DESC] = "當遊戲的解析度不是 16:9 時，請保留過場動畫的原始比例，並在畫面兩側加上黑色邊框，或者將其拉伸至覆蓋整個畫面。此設定將從下一個動畫開始生效。",
@@ -2806,7 +2804,6 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "Snel opslaan mislukt: zie totk.log",
     [UI_QS_LOAD_FAILED] = "Snel laden mislukt: zie totk.log",
     [UI_MENU_MOUSE_SENS] = "Muisgevoeligheid camera",
-    [UI_MENU_MOUSE_SENS_DESC] = "Hoe snel de muis de camera draait.",
     [UI_MENU_WALK_KEY] = "Looptoets",
     [UI_MENU_WALK_KEY_DESC] = "Houd hem ingedrukt om de sticks van het toetsenbord maar gedeeltelijk te kantelen, "
                               "zodat het toetsenbord loopt in plaats van rent. De loopschaal bepaalt hoeveel. "
@@ -4162,7 +4159,6 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "クイックセーブに失敗しました: totk.log を確認してください",
     [UI_QS_LOAD_FAILED] = "クイックロードに失敗しました: totk.log を確認してください",
     [UI_MENU_MOUSE_SENS] = "マウスのカメラ感度",
-    [UI_MENU_MOUSE_SENS_DESC] = "マウスでカメラが回る速さです。",
     [UI_MENU_WALK_KEY] = "歩きキー",
     [UI_MENU_WALK_KEY_DESC] = "押している間、キーボードのスティック入力を途中までだけ傾け、走らずに歩くようにします。どれだけ傾けるかは歩きの度合いで決めます。コントローラーとマウスには影響しません。",
     [UI_MENU_WALK_KEY_TAKEN] = "%s にも割り当て",
@@ -5441,7 +5437,6 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "빠른 저장 실패: totk.log를 확인하세요",
     [UI_QS_LOAD_FAILED] = "빠른 불러오기 실패: totk.log를 확인하세요",
     [UI_MENU_MOUSE_SENS] = "마우스 카메라 감도",
-    [UI_MENU_MOUSE_SENS_DESC] = "마우스로 카메라가 도는 속도입니다.",
     [UI_MENU_WALK_KEY] = "걷기 키",
     [UI_MENU_WALK_KEY_DESC] = "누르고 있는 동안 키보드 스틱 입력을 일부만 기울여 뛰지 않고 걷게 합니다. 얼마나 기울일지는 걷기 정도로 정합니다. 컨트롤러와 마우스에는 영향이 없습니다.",
     [UI_MENU_WALK_KEY_TAKEN] = "%s에도 지정됨",
@@ -6714,7 +6709,6 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_QS_FAILED] = "Lưu nhanh thất bại: xem totk.log",
     [UI_QS_LOAD_FAILED] = "Tải nhanh thất bại: xem totk.log",
     [UI_MENU_MOUSE_SENS] = "Độ nhạy camera chuột",
-    [UI_MENU_MOUSE_SENS_DESC] = "Chuột xoay camera nhanh đến đâu.",
     [UI_MENU_WALK_KEY] = "Phím đi bộ",
     [UI_MENU_WALK_KEY_DESC] = "Giữ nó để nghiêng các cần của bàn phím một phần, để bàn phím đi bộ thay vì chạy. Tỷ lệ đi bộ "
                               "đặt độ nghiêng. Tay cầm và chuột không bị ảnh hưởng.",

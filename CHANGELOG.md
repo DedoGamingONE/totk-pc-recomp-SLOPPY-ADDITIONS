@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
+  companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
+  key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
 - **First-person camera no longer looks out from inside Link:** looking down used to sink the eye into the neck and
   show the inside of the body. The forward offset now follows the horizontal view direction, the eye moves up to
   15 cm further forward as the view tilts down, a negative eye height rises back towards the head while looking down,

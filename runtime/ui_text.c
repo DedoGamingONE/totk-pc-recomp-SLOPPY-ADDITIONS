@@ -725,7 +725,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_SCREENSHOT_SAVED] = "Screenshot saved",
     [UI_SCREENSHOT_FAILED] = "Could not save the screenshot: see totk.log",
     [UI_MENU_MOUSE_SENS] = "Mouse camera sensitivity",
-    [UI_MENU_MOUSE_SENS_DESC] = "How fast the mouse turns the camera.",
+    [UI_MENU_MOUSE_SENS_DESC] = "How fast the mouse turns the camera. At 0 (Off) the mouse no longer turns it; Mouse capture "
+        "set to Off also frees the cursor.",
     [UI_MENU_WALK_KEY] = "Walk key",
     [UI_MENU_WALK_KEY_DESC] = "Hold it to tilt the keyboard's sticks part of the way, so the keyboard walks instead of "
                               "runs. The walk scale sets how far. A controller and the mouse are not affected.",
@@ -1380,6 +1381,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_HIDE] = "Hide Link in first person",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Uses the engine's camera-proximity hide so Link's head, hair and gear do not clip "
                                        "into the view.",
+    [UI_MENU_MOUSE_CAMERA] = "Mouse capture",
+    [UI_MENU_MOUSE_CAMERA_DESC] = "On (the default): the mouse turns the camera and the game keeps the cursor inside its "
+        "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "
+        "beside the game. Automatic: the cursor is free while you play with a gamepad; a key press or a click in the "
+        "window brings the mouse camera back (the click does not reach the game).",
 };
 
 #define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}
