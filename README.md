@@ -472,6 +472,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 | GPU | Resolution | CPU | Build / Game | Preset & scale | FG | Mods | Avg FPS | 1% / 0.1% low | Note |
 |---|---|---|---|---|---|---|---:|---:|---|
 | NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 52.6 / 50.0 | shader warm-up |
+| NVIDIA GeForce RTX 4070 Ti SUPER | 2560x1440 | AMD Ryzen 7 9800X3D 8-Core Processor (16 threads) | 1.4.7-custom+d5a9c59d / 1.2.1 | Mid-range desktop (100) | off | 4 active (includes ZGW) | 119.9 | 85.1 / 74.1 | scene: location unconfirmed |
 
 </details>
 <!-- BENCH_TABLE_END -->
