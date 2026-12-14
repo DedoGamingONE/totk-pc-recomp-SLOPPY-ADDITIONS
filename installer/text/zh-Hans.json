@@ -187,6 +187,7 @@
  "ui.missing_keys": "密钥文件不存在。",
  "ui.missing_firmware": "固件文件夹不存在。",
  "ui.running_install": "正在安装",
+ "ui.running_rebuild": "构建成功后，游戏将自动重启。",
  "ui.running_resume": "正在继续之前的安装",
  "ui.running_update": "正在更新安装",
  "ui.state_started": "已开始",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "推荐用于此电脑：{device}",
  "ui.preset_reset": "重置为推荐设置",
- "ui.preset_reset_done": "已将 totk.ini 重置为推荐预设（{device}）。"
+ "ui.preset_reset_done": "已将 totk.ini 重置为推荐预设（{device}）。",
+ "ui.step_counter": "第 {current} / {total} 步",
+ "ui.show_details": "显示详情",
+ "ui.hide_details": "隐藏详情",
+ "ui.options_toggle": "▸ 选项与详情",
+ "ui.options_hide": "▾ 收起选项与详情"
 }

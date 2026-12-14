@@ -187,6 +187,7 @@
  "ui.missing_keys": "Il file delle chiavi non esiste.",
  "ui.missing_firmware": "La cartella del firmware non esiste.",
  "ui.running_install": "Installazione",
+ "ui.running_rebuild": "Il gioco si riavvierà automaticamente se la compilazione riesce.",
  "ui.running_resume": "Ripresa dell'installazione precedente",
  "ui.running_update": "Aggiornamento dell'installazione",
  "ui.state_started": "avviato",
@@ -259,5 +260,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Consigliato per questo PC: {device}",
  "ui.preset_reset": "Ripristina consigliati",
- "ui.preset_reset_done": "totk.ini ripristinato sul profilo consigliato ({device})."
+ "ui.preset_reset_done": "totk.ini ripristinato sul profilo consigliato ({device}).",
+ "ui.step_counter": "Passaggio {current} di {total}",
+ "ui.show_details": "Mostra dettagli",
+ "ui.hide_details": "Nascondi dettagli",
+ "ui.options_toggle": "▸ Opzioni e dettagli",
+ "ui.options_hide": "▾ Nascondi opzioni e dettagli"
 }
