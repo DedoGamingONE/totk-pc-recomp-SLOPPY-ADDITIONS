@@ -138,6 +138,7 @@ class Table:
     (recomp/gen.py chunk_key); a new kind of line the Emitter reads must go there too."""
 
     def __init__(self, sets=(), sites=None, page=0, spins=None, hooks=None, ordered=(), plugins=None, entries=None):
+        self.house_originals = set()
         self.sets = list(sets)
         self.entries = entries or {}   # {module: {offset}}: `entry` lines
         self.sites = sites or {}
@@ -166,7 +167,10 @@ class Table:
 
     def origs_for(self, name, base):
         """The absolute addresses of module name's functions that a plugin's `orig` line copies."""
-        return {base + fo for p in self.plugins.values() for fm, fo in p['origs'].values() if fm == name}
+        originals = {base + fo for p in self.plugins.values() for fm, fo in p['origs'].values() if fm == name}
+        if name == 'main':
+            originals.update(self.house_originals)
+        return originals
 
     def orig_entries(self, name, bases):
         """{trampoline address in module name: absolute address of the function it reaches} (`orig`)."""

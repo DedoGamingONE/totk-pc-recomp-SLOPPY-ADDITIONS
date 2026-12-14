@@ -8,7 +8,11 @@ and how to install it.
 | Document | What it covers |
 |---|---|
 | [Features at a glance](../README.md#features-at-a-glance) | Every feature the fork adds: where it is in the menu, the game updates it works on, its default |
-| [What's in 1.4](../README.md#whats-in-14) | Every feature the current release includes, in one list; [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
+| [Settings gallery](settings-gallery.md) | All 16 F1 tabs, including texture packs, menu backgrounds and Descend conflicts |
+| [What's in 1.4.7](../README.md#whats-in-147) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
+| [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
+| [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
+| [Menu backgrounds](settings-gallery.md#menu-backgrounds) | Choose a picture and adjust its fit, brightness and blur |
 | [installer.md](installer.md) | The setup: what it asks for, what it builds from your files, updating an install |
 | [controls.md](controls.md) | Gamepad, keyboard and mouse bindings, the free camera's keys, remapping |
 | [menu.md](menu.md) | The F1 settings menu: its layout, each tab and what it is for |
@@ -20,7 +24,9 @@ and how to install it.
 | [graphics-suite.md](graphics-suite.md) | The fork's graphics options: what each does, what it costs, the known issues |
 | [frame-times.md](frame-times.md) | What the fork's options cost in milliseconds per frame, and how to estimate it for your card |
 
-Every player setting with its default is in [`totk.ini.example`](../totk.ini.example).
+For defaults see the [tab reference](settings-menu.md) and [example configuration](../totk.ini.example).
+Those pages follow the source branch. The [release gallery](settings-gallery.md) shows the menu in the published build.
+Background muting and the background frame rate limit appear in the source reference but are absent from 1.4.3. See the [changelog](../CHANGELOG.md) for availability.
 
 What is coming next: [ROADMAP.md](../ROADMAP.md). What has shipped: [CHANGELOG.md](../CHANGELOG.md).
 

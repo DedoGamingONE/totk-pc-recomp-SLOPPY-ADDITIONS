@@ -21,7 +21,8 @@
 // Player mods (mods.c): the files under each enabled mod's RomFS root are overlays too, checked by identity only (no
 // hash, no manifest). A path several overlays give is served by one: a player mod higher in the order beats a lower
 // one, any player mod beats the TOTK_ROMFS_MODS manifest, which beats romfs-patches (overlay_contest). A mod path that
-// matches a RomFS path only without case is served under the RomFS spelling.
+// matches a RomFS path only without case is served under the RomFS spelling. An HD texture pack ranks below every
+// other player mod whatever the order says, and gives up each texture another mod ships any file of (texpack_yield).
 //
 // The resource size table: with a player mod enabled, the game's table is rebuilt at start with the tables the mods
 // ship merged in and the entries of the mods' files raised to what they need (restbl_overlay), the members of their
@@ -39,11 +40,13 @@
 #include "input_map.h"
 #include "loadwin.h"
 #include "mods.h"
+#include "ov.h"
 #include "romfs_config.h"
 #include "romfs_path.h"
 #include "audio_cat.h"
 #include "platform/platform.h"
 #include "restbl.h"
+#include "dialogue_hint.h"
 #include "sha256.h"
 
 #include <zstd.h>
@@ -249,11 +252,13 @@ static int overlay_load(const char *dir, int optional, int prio) {
     double t0 = now_s();
     while (fgets(line, sizeof line, m)) {
         if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
-        char name[4096], sha[65], orig[65], hex[65];
+        char name[4096], sha[65], orig[65], hex[65], setting[64] = {0};
         unsigned long long size = 0;
-        need(sscanf(line, "%4095[^\t]\t%llu\t%64[0-9a-f]\t%64[0-9a-f-]", name, &size, sha, orig) == 4 &&
+        need(sscanf(line, "%4095[^\t]\t%llu\t%64[0-9a-f]\t%64[0-9a-f-]\t%63s", name, &size, sha, orig, setting) >= 4 &&
              strlen(sha) == 64 && (strlen(orig) == 64 || !strcmp(orig, "-")), "overlay manifest line");
         need(romfs_path_valid_relative(name), "overlay path");
+        // Only the port's own patch rows carry settings. Player overlays keep their normal precedence.
+        if (prio == 0 && !strcmp(setting, "ai_turn_fix") && !cfg_bool("TOTK_AI_TURN_FIX")) continue;
         uint64_t i = lower(name);
         int known = i < file_count && !strcmp(entry_name(entry(i)), name), add = !strcmp(orig, "-");
         if (!known && !add)
@@ -507,20 +512,118 @@ static void overlay_contest(void) {
     noverlay = kept;
 }
 
+// ---- HD texture packs under the other mods
+// A texture pack (a mod whose own HeapDef grows TextureHeap, texpacks.h) upscales the game's own textures. A mod that
+// ships a texture of its own made its models for that texture, so the mod's wins: packs rank below every other player
+// mod (mod_prio), and a pack gives up every file of a texture another mod ships any file of. A texture is one name
+// under TexToGo/ with all its parts: <name>.txtg and <name>.<n>.txtg. Per file is not enough. ZGW ships some armor
+// textures as <name>.0.txtg to <name>.15.txtg only, and the 4K HDPacks pack ships <name>.txtg only: no file name
+// clashes, the game reads ZGW's parts beside the pack's 4K base and draws the armor magenta. Measured with ZGW 1.0.8
+// and HDPacks' 4K pack v1.0 on 1.2.1: with the pack on top, the weapon strip hangs on "Please wait..." (and 2 of 4
+// starts never reached the world); with ZGW on top but per file, the armor is magenta.
+static int is_texpack(int k) { return mods_at(k)->texture_grow_kib != 0; }
+
+// A player mod's prio (MOD_PRIO), every other mod above every texture pack.
+static int mod_prio(int n, int k) { return MOD_PRIO(n, k) + (is_texpack(k) ? 0 : 2 * n); }
+
+// The texture name of a TexToGo file into out (its path without ".txtg" and a ".<n>" part number); 0 when rel is
+// no TexToGo texture.
+static int texture_stem(const char *rel, char *out, size_t cap) {
+    size_t n = strlen(rel);
+    if (strncasecmp(rel, "TexToGo/", 8) || n < 13 || strcasecmp(rel + n - 5, ".txtg") || n - 5 >= cap) return 0;
+    memcpy(out, rel, n - 5);
+    out[n - 5] = 0;
+    char *dot = strrchr(out, '.');
+    if (dot && dot > out + 8 && dot[1]) {
+        const char *d = dot + 1;
+        while (*d >= '0' && *d <= '9') d++;
+        if (!*d) *dot = 0;
+    }
+    return 1;
+}
+
+typedef struct { char *stem; int mod, prio; } Stem;
+static int stem_order(const void *a, const void *b) { return strcasecmp(((const Stem *)a)->stem, ((const Stem *)b)->stem); }
+
+static int stem_priority(const void *a, const void *b) {
+    int c = stem_order(a, b);
+    return c ? c : ((const Stem *)b)->prio - ((const Stem *)a)->prio;
+}
+
+// Drops each texture pack's TexToGo files of a texture another mod ships any file of (the comment above), counted as
+// overridden on the pack and as a file conflict with the mod that keeps the texture.
+static void texpack_yield(size_t first) {
+    int any = 0;
+    for (int k = 0; k < mods_count(); k++) any |= is_texpack(k) && mods_at(k)->enabled;
+    if (!any) return;
+    Stem *own = NULL;
+    size_t nown = 0, cap = 0;
+    char s[512];
+    for (size_t k = first; k < noverlay; k++) {
+        const Overlay *o = &overlays[k];
+        if (!o->mod || !texture_stem(o->name, s, sizeof s)) continue;
+        if (nown == cap) {
+            cap = cap ? cap * 2 : 256;
+            own = realloc(own, cap * sizeof *own);
+            need(own != NULL, "texture name list");
+        }
+        own[nown] = (Stem){strdup(s), o->mod, o->prio};
+        need(own[nown++].stem != NULL, "texture name");
+    }
+    // Keep exactly one winner per texture. bsearch on equal stems could return any owner, and two packs
+    // must not supply different pieces of the same texture either.
+    if (nown) qsort(own, nown, sizeof *own, stem_priority);
+    size_t unique = 0;
+    for (size_t i = 0; i < nown; i++) {
+        if (unique && !stem_order(&own[unique - 1], &own[i])) free(own[i].stem);
+        else own[unique++] = own[i];
+    }
+    nown = unique;
+    uint32_t *gave = calloc((size_t)mods_count() + 1, sizeof *gave);
+    need(gave != NULL, "texture pack counts");
+    size_t kept = first;
+    for (size_t k = first; k < noverlay; k++) {
+        Overlay *o = &overlays[k];
+        Stem key = {s, 0, 0}, *hit = NULL;
+        if (nown && o->mod && is_texpack(o->mod - 1) && texture_stem(o->name, s, sizeof s))
+            hit = bsearch(&key, own, nown, sizeof *own, stem_order);
+        if (!hit || hit->mod == o->mod) {
+            overlays[kept++] = *o;
+            continue;
+        }
+        ModInfo *m = mods_at(o->mod - 1);
+        m->overridden++;
+        gave[o->mod - 1]++;
+        mods_conflict(mods_at(hit->mod - 1)->id, m->id, MOD_PART_FILES, 1);
+        free(o->path);
+        free(o->name);
+    }
+    noverlay = kept;
+    for (int k = 0; k < mods_count(); k++)
+        if (gave[k])
+            rt_log("mods: %s: a texture pack: %u texture files left to the mods that ship those textures", mods_at(k)->name,
+                   gave[k]);
+    free(gave);
+    for (size_t k = 0; k < nown; k++) free(own[k].stem);
+    free(own);
+}
+
 static void mods_overlay_init(void) {
     mods_scan();
     int n = mods_count();
     const char *merged = mods_merged_romfs();
     int owner = mods_merged_owner_index();
+    size_t first = noverlay;
     for (int k = 0; k < n; k++) {
         const ModInfo *m = mods_at(k);
         // a mod with ExeFS patches waits for the rebuild that applies them: half of a mod is worse than none. An
         // enabled .tkcl archive's RomFS root is its prepared folder (mods.c resolve_merged_archives).
-        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK) mod_walk(k, MOD_PRIO(n, k), m->romfs, "");
+        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK) mod_walk(k, mod_prio(n, k), m->romfs, "");
         // The files two enabled archives write differently, merged from all of them (build-cache/mods-merged/romfs),
         // walked under the topmost archive so layout_overlay, overlay_clash and the counts keep a ModInfo owner.
-        if (k == owner && merged[0]) mod_walk(k, MOD_PRIO(n, k) + 1, merged, "");
+        if (k == owner && merged[0]) mod_walk(k, mod_prio(n, k) + 1, merged, "");
     }
+    texpack_yield(first);
 }
 
 static void mods_overlay_log(void) {
@@ -1091,11 +1194,9 @@ static void camera_overlay(void) {
     if (ok && serve_generated(CAMPACK, base, out, out_n, "camera", "camera speed", keeps)) cam_pack_served();
 }
 
-// A link table (an XLNK file packed with zs.zsdic) rebuilt by `build` (sound_mutes.c) from the served one: an overlay
-// that replaces it (ZGW's table), else the RomFS original. The game unpacks these tables with zstd's streaming
-// decoder, which the port does not see, so the change goes into the file and takes effect at the next start. The
-// names are one per game version; build(NULL, ...) says whether its switch is on.
-static void link_overlay(const char *const *names, size_t nnames,
+// Rebuild the served compressed file once at startup. The first matching name selects the game version.
+// build(NULL, ...) checks whether the setting is active before reading the file or dictionary.
+static void packed_overlay(const char *const *names, size_t nnames,
                          int (*build)(const void *, size_t, const void *, size_t, void **, size_t *), const char *sub,
                          const char *what, const char *keeps) {
     const char *rel = NULL;
@@ -1119,13 +1220,13 @@ static void link_overlay(const char *const *names, size_t nnames,
 static void slink_overlay(void) {
     static const char *const names[] = {"SLink2/slink2.Product.110.bslnk.zs", "SLink2/slink2.Product.140.bslnk.zs",
                                         "SLink2/slink2.Product.100.bslnk.zs"};
-    link_overlay(names, 3, sound_mutes_build, "sound", "sound mutes", "the game keeps every sound");
+    packed_overlay(names, 3, sound_mutes_build, "sound", "sound mutes", "the game keeps every sound");
 }
 
 static void elink_overlay(void) {
     static const char *const names[] = {"ELink2/elink2.Product.110.belnk.zs", "ELink2/elink2.Product.140.belnk.zs",
                                         "ELink2/elink2.Product.100.belnk.zs"};
-    link_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
+    packed_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
 }
 
 // The button prompts' folders (input_prompts_folder) and whether each had a manifest next to romfs-index.bin at start;
@@ -1216,12 +1317,83 @@ static int is_layout_archive(const char *name) {
     return !strncmp(name, head, sizeof head - 1) && ends_with(name, ".Nin_NX_NVN.blarc.zs");
 }
 
+typedef struct { size_t off, size; const uint8_t *raw; unsigned count; } BalloonLayout;
+
+static void find_balloon(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    if (strcmp(name, "blyt/PaBalloonMessage_00.bflyt")) return;
+    BalloonLayout *b = ctx;
+    b->off = (size_t)(data - b->raw);
+    b->size = size;
+    b->count++;
+}
+
+// Use the winning Common archive after the mod and aspect-ratio edits. Keep the shared icon texture
+// intact because the quest log and notifications also use it.
+static void dialogue_hint_overlay(void) {
+    if (!cfg_bool("TOTK_HIDE_DIALOGUE_HINT")) return;
+    uint64_t i = lower("UI/LayoutArchive/Common.Product.");
+    if (i >= file_count || !is_layout_archive(entry_name(entry(i)))) return;
+    const char *rel = entry_name(entry(i)), *keeps = "the speech bubbles keep their quest icon";
+    Overlay *base;
+    size_t n, rn = 0;
+    void *in = read_served(rel, &base, &n, keeps);
+    if (!in) return;
+    Packs ps = {0};
+    packs_open(&ps);
+    uint8_t *raw = pack_unpack(&ps, in, n, &rn);
+    packs_close(&ps);
+    free(in);
+    BalloonLayout b = {.raw = raw};
+    if (!raw || !restbl_sarc_each(raw, rn, find_balloon, &b) || b.count != 1 ||
+        !hide_balloon_hint(raw + b.off, b.size)) {
+        rt_log("RomFS: unrecognised balloon layout in %s, %s", rel, keeps);
+        free(raw);
+        return;
+    }
+    size_t cap = ZSTD_compressBound(rn);
+    void *z = malloc(cap);
+    size_t zn = z ? ZSTD_compress(z, cap, raw, rn, 3) : 0;
+    free(raw);
+    if (!z || ZSTD_isError(zn)) {
+        free(z);
+        rt_log("RomFS: cannot compress %s, %s", rel, keeps);
+        return;
+    }
+    serve_generated(rel, base, z, zn, "dialogue", "speech bubble quest icon hidden", keeps);
+}
+
 // 1 when an overlay the port's patches loaded (not a mod's, not TOTK_ROMFS_MODS) replaces the UI layout archive
 // (layout_overlay). Called before overlay_contest, which drops the losers.
 static int port_layout_loaded(void) {
     for (size_t k = 0; k < noverlay; k++)
         if (!overlays[k].mod && !overlays[k].prio && is_layout_archive(overlays[k].name)) return 1;
     return 0;
+}
+
+// Imported 1.4.3 Brazilian Portuguese text archive on a pre-1.4.3 install (tools/import_ptbr.py): mounted at prio 1
+// (above romfs-patches at 0, below player mods at MOD_PRIO >= 2) when Portuguese is selected. Added before mods_first
+// so it does not trip overlay_clash against Xbox/PlayStation button prompt icon packs.
+static void pt_br_overlay_init(void) {
+    if (!ov_pt_br_pack_active()) return;
+    char file[2100];
+    if (!ov_pt_br_pack_path(file, sizeof file)) return;
+    static const char target[] = "Mals/EUen.Product.121.sarc.zs";
+    uint64_t idx = lower(target);
+    if (idx >= file_count || strcmp(entry_name(entry(idx)), target)) return;
+    PlatFile *f = open_read(file);
+    if (!f) return;
+    Identity id = identity_of(f);
+    plat_file_close(f);
+    if (noverlay == overlay_cap) {
+        overlay_cap = overlay_cap ? overlay_cap * 2 : 16;
+        overlays = realloc(overlays, overlay_cap * sizeof *overlays);
+        need(overlays != NULL, "overlay table");
+    }
+    char *copy = strdup(file), *rel = strdup(target);
+    need(copy && rel, "overlay path copy");
+    overlays[noverlay++] = (Overlay){idx, id.size, copy, rel, id, 1, 0};
+    rt_log("RomFS overlay: 1.4.3 Brazilian Portuguese text (%s, %llu bytes) replaces %s", file,
+           (unsigned long long)id.size, target);
 }
 
 static void overlay_init(void) {
@@ -1338,6 +1510,7 @@ static void overlay_init(void) {
     if (plain_ok) plain[strlen(plain) - strlen("/manifest.tsv")] = 0;
     if (!patches && !prompts_loaded && plain_ok) patches = plain;
     if (patches && *patches && strcmp(patches, "0")) overlay_load(patches, 0, 0);
+    pt_br_overlay_init();
     size_t mods_first = noverlay;
     if (mods && *mods && strcmp(mods, "0")) overlay_load(mods, 0, 1);
     mods_overlay_init();
@@ -1362,6 +1535,9 @@ static void overlay_init(void) {
     camera_overlay();
     slink_overlay();
     elink_overlay();
+    dialogue_hint_overlay();
+    static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
+    packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
     for (size_t k = 1; k < noverlay; k++)   // overlay_contest left one per file; the generated ones replace in place
@@ -1588,7 +1764,7 @@ static int layout_cached(const char *dir, const char *rel, const char *original_
     if (!m) return 0;
     int ok = 0;
     while (!ok && fgets(line, sizeof line, m)) {
-        char name[4096], sha[65], orig[65], hex[65];
+        char name[4096], sha[65], orig[65], hex[65], setting[64] = {0};
         unsigned long long size = 0;
         if (line[0] == '#' || sscanf(line, "%4095[^\t]\t%llu\t%64[0-9a-f]\t%64[0-9a-f]", name, &size, sha, orig) != 4 ||
             strcmp(name, rel) || strcmp(orig, original_sha) || !romfs_path_valid_relative(name) ||

@@ -48,7 +48,7 @@ if os.name == 'nt':
 else:
     winreg = None
 
-from . import ini, merge, screens
+from . import ini, merge, presets, screens
 from . import layout as layouts
 from .layout import EXE, SUPPORTED, version_tag
 from .runner import InstallError, Step
@@ -783,7 +783,9 @@ class Check(Step):
         (runtime/vk_device.c create_instance), so going on would fail after lift and compile."""
         rep = ctx.reporter
         r = self.run_probe(exe)
-        host = parse_host(r.stdout)
+        # The JSON can be complete before vkDestroyInstance crashes. Only a successful exit proves this run passed,
+        # including the retries below that diagnose implicit layers.
+        host = parse_host(r.stdout) if r.returncode == 0 else None
         if host is not None:
             rep.log(f'host: {r.stdout.strip()}')
             return host
@@ -792,15 +794,18 @@ class Check(Step):
         if '"loader": true' not in r.stdout:
             raise InstallError('check.host_probe_failed', code=code)
         retry = self.run_probe(exe, dict(os.environ, VK_LOADER_LAYERS_DISABLE='~implicit~'))
-        if parse_host(retry.stdout) is None:
+        if retry.returncode != 0 or parse_host(retry.stdout) is None:
             rep.log(f'host: without implicit Vulkan layers too: exit code {exit_code(retry.returncode)}, '
                     f'{retry.stdout.strip()!r}')
             raise InstallError('check.vulkan_crash', code=code)
         layers = implicit_vulkan_layers()
         rep.log(f'host: passes with the implicit Vulkan layers off; installed: '
                 f'{", ".join(f"{n} ({p})" for n, p in layers) or "none listed"}')
-        culprits = [(name, path) for name, path in layers[:self.LAYER_TRIES]
-                    if parse_host(self.run_probe(exe, dict(os.environ, VK_LOADER_LAYERS_DISABLE=name)).stdout)]
+        culprits = []
+        for name, path in layers[:self.LAYER_TRIES]:
+            candidate = self.run_probe(exe, dict(os.environ, VK_LOADER_LAYERS_DISABLE=name))
+            if candidate.returncode == 0 and parse_host(candidate.stdout) is not None:
+                culprits.append((name, path))
         if culprits:
             rep.log(f'host: passes without {", ".join(n for n, _ in culprits)}')
             raise InstallError('check.vulkan_layer_crash', code=code,
@@ -1122,7 +1127,8 @@ class Kit(Step):
                     os.replace(kit, old)
                     moved = True
                 os.replace(new, kit)
-            except OSError:
+            except BaseException:
+                # Ctrl+C/installer cancellation must put the installed tools back too, then propagate.
                 if moved and not kit.exists():
                     retrying(lambda: os.replace(old, kit), rep, f'put back {kit}')   # the game keeps the kit it had
                 raise
@@ -1407,22 +1413,29 @@ class Extract(Step):
 
 
 class MergeMods(Step):
-    """The .tkcl archives of <dest>/mods (installer/merge.py has the folder layout). Each archive present, switched on or
-    off, is prepared once: merged alone onto the game into build-cache/mods-prepared/<id>, kept until the archive file
-    changes. Then the files two enabled archives write with different contents are merged again from every enabled
-    archive that writes them (totk_tkmerge merge --only), into build-cache/mods-merged/romfs; the game serves every
-    other file from the prepared folder of its archive. A new mod list or order therefore costs only that second merge,
-    seconds where a full merge takes most of a minute."""
+    """The .tkcl archives and conflicting loose folder mods of <dest>/mods (installer/merge.py has the layout). Each
+    .tkcl archive present, switched on or off, is prepared once: merged alone onto the game into
+    build-cache/mods-prepared/<id>, kept until the archive file, game locale or selected options change. Then the
+    shared files across enabled .tkcl archives and conflicting mergeable files in enabled folder mods are merged
+    together (totk_tkmerge merge --only) into build-cache/mods-merged/romfs; the game serves every other file directly
+    from its folder mod or prepared archive."""
     id = 'merge_mods'
 
     def key(self, ctx):
         all_inputs = merge.discover_all_tkcl(ctx.dest)
-        if not all_inputs:
-            return 'none'
+        inputs = merge.discover_tkcl_mods(ctx.dest)
         helper_id = merge.tkmerge_id(ctx.layout.tkmerge)
-        return fingerprint('merge-mods-2', ctx.keys['extract'], helper_id,
-                           merge.mods_key(merge.discover_tkcl_mods(ctx.dest)),
-                           merge.archives_key(all_inputs, helper_id))
+        locale = merge.game_locale(ctx.dest)
+        options = merge.read_ini_mod_options(ctx.dest)
+        # The key must be identical before and after the first prepare. current() checks the conflicting files
+        # against the completed indexes, which do not exist yet on the first pass.
+        folders = merge.discover_folder_mods(ctx.dest)
+        if not all_inputs and len(folders) < 2:
+            return 'none'
+        return fingerprint('merge-mods-3', ctx.keys['extract'], helper_id, locale,
+                           merge.game_key(ctx.dest),
+                           merge.runtime_key(ctx.dest, inputs, bool(folders)),
+                           merge.archives_key(all_inputs, helper_id, locale, options))
 
     def current(self, ctx, record):
         return merge.merge_is_current(ctx.dest, merge.discover_tkcl_mods(ctx.dest), merge.tkmerge_id(ctx.layout.tkmerge))
@@ -1431,18 +1444,26 @@ class MergeMods(Step):
         rep, dest = ctx.reporter, ctx.dest
         all_inputs = merge.discover_all_tkcl(dest)
         inputs = merge.discover_tkcl_mods(dest)
+        locale = merge.game_locale(dest)
+        options = merge.read_ini_mod_options(dest)
         target = merge.merged_root(dest)
-        if not all_inputs:
-            for gone in (target, merge.prepared_root(dest)):
-                if gone.exists():
-                    retrying(lambda: remove(gone), rep, f'remove {gone}')
-            return {'merged': 0}
-
         helper = ctx.layout.tkmerge
+        helper_id, game = merge.tkmerge_id(helper), merge.game_key(dest)
+        ids = {m.name: merge.prepare_id(m, helper_id, locale, options.get(m.name)) for m in all_inputs}
+
+        # Check early if there is neither any .tkcl archive nor any conflicting folder mod
+        if not all_inputs:
+            _, _, f_items_only = merge.folder_conflicts(dest)
+            if not f_items_only:
+                for gone in (target, merge.prepared_root(dest)):
+                    if gone.exists():
+                        retrying(lambda: remove(gone), rep, f'remove {gone}')
+                return {'merged': 0}
+
         if not helper or not helper.is_file():
             raise InstallError('merge.helper_missing', path=str(helper or 'totk_tkmerge'))
-        helper_id, game = merge.tkmerge_id(helper), merge.game_key(dest)
-        ids = {m.name: merge.prepare_id(m, helper_id) for m in all_inputs}
+        ptbr_pack = merge.ptbr_pack_path(dest)
+        base_mals_args = ['--base-mals', f'EUen={ptbr_pack}'] if ptbr_pack.is_file() else []
 
         # 1. prepare the archives that have no prepared folder yet: one full merge of each, alone
         todo = [m for m in all_inputs if not merge.is_prepared(dest, ids[m.name])]
@@ -1466,16 +1487,24 @@ class MergeMods(Step):
                 if folder.exists():
                     retrying(lambda: remove(folder), rep, f'remove {folder}')
                 cmd = [str(helper), 'merge', '--romfs', str(dest), '--out', str(staging), '--json-progress',
-                       '--mod', f'{m.name}={m.path}', '--index', str(staging / merge.INDEX_NAME)]
+                       *base_mals_args,
+                       '--locale', locale,
+                       '--mod', f'{m.name}={m.path}',
+                       '--index', str(staging / merge.INDEX_NAME),
+                       '--options-out', str(staging / merge.OPTIONS_NAME)]
+                if m.name in options:
+                    cmd += ['--options', f'{m.name}={options[m.name]}']
                 result = self.helper_run(ctx, cmd, staging, 'prepare', est_mid if len(todo) == 1 else None)
                 filtered += result.get('filtered_plugins') or []
+                # Code-only archives can have an empty RomFS overlay.
+                (staging / 'romfs').mkdir(exist_ok=True)
                 (staging / merge.PREPARE_STAMP).write_text(
-                    f'archive={m.name}\nsize={m.size}\ntkmerge_id={helper_id}\ngame={game}\n', encoding='utf-8',
-                    newline='\n')
+                    f'archive={m.name}\nsize={m.size}\ntkmerge_id={helper_id}\ngame={game}\nlocale={locale}\n',
+                    encoding='utf-8', newline='\n')
                 retrying(lambda: os.replace(staging, folder), rep, f'commit {folder}')
                 merge.update_calibration(dest, int(result.get('written_bytes') or 0), float(result.get('merge_s') or 0.0))
 
-        # 2. the shared files of the enabled archives, merged again from every enabled archive that writes them
+        # 2. the shared files across enabled .tkcl archives and conflicting mergeable files in enabled folder mods
         cache_dir = dest / 'build-cache'
         staging = cache_dir / merge.STAGING_DIR
         old = cache_dir / merge.OLD_DIR
@@ -1483,20 +1512,38 @@ class MergeMods(Step):
             if gone.exists():
                 retrying(lambda: remove(gone), rep, f'remove {gone}')
         (staging / 'romfs').mkdir(parents=True)
-        indexes = [merge.read_index(merge.prepared_dir(dest, ids[m.name]) / merge.INDEX_NAME) for m in inputs]
-        shared, involved = merge.shared_files(indexes)
+        prepared_indexes = {m.name: merge.read_index(merge.prepared_dir(dest, ids[m.name]) / merge.INDEX_NAME)
+                            for m in inputs}
+        tkcl_shared, tkcl_involved = merge.shared_files([prepared_indexes[m.name] for m in inputs])
+        folder_shared, involved_folders, f_items = merge.folder_conflicts(
+            dest, prepared_indexes if prepared_indexes else None)
+        shared = sorted(set(tkcl_shared) | set(folder_shared))
+        shared_set = set(shared)
         unresolved: list[str] = []
         if shared:
+            order, _, _ = merge.read_ini_mods(dest)
+            pos = {name: i for i, name in enumerate(order)}
+            # Combine every enabled mod (archive or folder) that writes at least one shared path, in TOTK_MODS_ORDER.
+            combined: list[tuple[str, str, bool]] = []
+            for i, m in enumerate(inputs):
+                if i in tkcl_involved or any(p in shared_set for p in prepared_indexes[m.name]):
+                    combined.append((m.name, str(m.path), True))
+            for f in involved_folders:
+                combined.append((f.name, str(f.romfs), False))
+            combined.sort(key=lambda item: (0, pos[item[0]]) if item[0] in pos else (1, item[0]))
+
             only = staging / 'only.txt'
             only.write_text('\n'.join(shared) + '\n', encoding='utf-8', newline='\n')
-            cmd = [str(helper), 'merge', '--romfs', str(dest), '--out', str(staging), '--json-progress', '--only', str(only)]
-            for i, m in enumerate(inputs):
-                if i in involved:
-                    cmd += ['--mod', f'{m.name}={m.path}']
+            cmd = [str(helper), 'merge', '--romfs', str(dest), '--out', str(staging), '--json-progress',
+                   *base_mals_args, '--locale', locale, '--only', str(only)]
+            for mname, mpath, is_tkcl in combined:
+                cmd += ['--mod', f'{mname}={mpath}']
+                if is_tkcl and mname in options:
+                    cmd += ['--options', f'{mname}={options[mname]}']
             self.helper_run(ctx, cmd, staging, 'shared', None)
             only.unlink()
-            # A shared file the merge did not write stays served by the higher archive's prepared copy, as before this
-            # merge existed; the stamp lists it and the setup log names it.
+            # A shared file the merge did not write stays served by the higher mod's copy, as before this merge
+            # existed; the stamp lists it and the setup log names it.
             unresolved = [p for p in shared if not (staging / 'romfs' / p).is_file()]
             for p in unresolved:
                 rep.log(f'merge_mods: shared file not merged, the higher mod serves it: {p}')
@@ -1507,9 +1554,17 @@ class MergeMods(Step):
             if src.is_dir():
                 shutil.copytree(src, staging / 'extracted' / m.name)
 
+        # Topmost enabled mod participating in the merge (owns the shared merged RomFS overlay priority in romfs.c).
+        order, _, _ = merge.read_ini_mods(dest)
+        pos = {name: i for i, name in enumerate(order)}
+        participants = [m.name for m in inputs] + [f.name for f in involved_folders]
+        participants.sort(key=lambda name: (0, pos[name]) if name in pos else (1, name))
+        owner = participants[0] if participants else ''
+
         rep.progress('merge_mods', 'commit', force=True)
-        merge.write_stamp(staging, inputs, helper_id, merge.archives_key(all_inputs, helper_id), ids, len(shared),
-                          unresolved, filtered)
+        merge.write_stamp(staging, inputs, helper_id, merge.archives_key(all_inputs, helper_id, locale, options), ids,
+                          len(shared), unresolved, filtered, locale=locale, options=options,
+                          folder_conflict_items=f_items, owner=owner, dest=dest)
         if target.exists():
             retrying(lambda: os.replace(target, old), rep, f'rotate {target}')
         try:
@@ -1530,11 +1585,13 @@ class MergeMods(Step):
             if d.is_dir() and d.name not in keep:
                 retrying(lambda: remove(d), rep, f'remove {d}')
         return {
-            'mods_key': merge.mods_key(inputs),
+            'mods_key': merge.mods_key(inputs, locale, options, f_items, dest=dest),
             'mods': [m.name for m in inputs],
+            'folders': [f.name for f in involved_folders],
             'prepared': [m.name for m in todo],
             'shared': len(shared),
             'unresolved': len(unresolved),
+            'locale': locale,
         }
 
     def helper_run(self, ctx, cmd, staging, phase, est_s):
@@ -1732,10 +1789,15 @@ class Lift(Step):
         mods = ctx.dest / 'mods'
         files = cheat_files(ctx, False) + exefs_files(ctx, False) + plugin_files(ctx, False)
         archives = merge.discover_all_tkcl(ctx.dest)
-        merge_key = merge.archives_key(archives, merge.tkmerge_id(ctx.layout.tkmerge)) if archives else 'none'
+        merge_key = (merge.archives_key(archives, merge.tkmerge_id(ctx.layout.tkmerge),
+                                        merge.game_locale(ctx.dest), merge.read_ini_mod_options(ctx.dest))
+                     if archives else 'none')
         has_merged_code = merge_key != 'none'
         extra = ([ctx.layout.tools / 'exefs_plugins.py', Path(__file__), abi_key(ctx, 'plugin')]
                  if plugin_files(ctx, False) or has_merged_code else [])
+        house = ctx.layout.recomp.parent / 'build/dream-home/houselimit.wxlm'
+        if house.is_file():
+            extra.append(house)
         return fingerprint('lift-5', ctx.keys['extract'], ctx.layout.recomp, ctx.layout.patches(game_version(ctx)),
                            ctx.layout.tools / 'cheats.py', ctx.layout.tools / 'exefs_patches.py', *extra,
                            *([merge_key] if has_merged_code else []), *files, *(f.relative_to(mods).as_posix() for f in files))
@@ -1961,6 +2023,8 @@ class Compile(Step):
             replace_file(exe, dest / exe.name)
         except PermissionError:
             raise InstallError('compile.exe_in_use', path=str(dest / exe.name)) from None
+        if (build / 'totk.sym').is_file():
+            replace_file(build / 'totk.sym', dest / 'totk.sym')
         replace_file(build / 'romfs-index.bin', dest / 'romfs-index.bin')
         for dll in layout.dlls:
             replace_file(dll, dest / dll.name)
@@ -2474,8 +2538,16 @@ class Cleanup(Step):
     def run(self, ctx):
         rep, dest = ctx.reporter, ctx.dest
         rep.progress('cleanup', 'ini', force=True)
+        opts = getattr(ctx, 'options', None)
+        want_preset = getattr(opts, 'preset', False) or getattr(opts, 'reset_preset', False)
+        force_preset = getattr(opts, 'reset_preset', False)
+        preset_settings = None
+        if want_preset:
+            detected = presets.detect_current(host=getattr(ctx, 'host', None))
+            preset_settings = detected.settings
+            rep.log(f'cleanup: recommended preset for this PC: {detected.label} ({detected.summary})')
         try:
-            ini.write(dest, ctx.lang, ctx.layout.ini_example)
+            ini.write(dest, ctx.lang, ctx.layout.ini_example, preset=preset_settings, force_preset=force_preset)
         except OSError as e:
             raise InstallError('cleanup.ini_failed', detail=str(e)) from None
         ctx.state['lang'] = ctx.lang

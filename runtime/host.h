@@ -320,6 +320,8 @@ void cam_pack_served(void);                                // romfs.c serves the
 int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // camera_speed.c
 // The sound-link table with the sound mutes of the settings applied (sound_mutes.c); romfs.c serves it at start.
 int sound_mutes_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
+// Dream Home shop stock in the served actor pack.
+int house_shop_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
 // The effect-link table with the item sparkle hidden (sound_mutes.c); romfs.c serves it at start.
 int item_sparkle_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
 // ---- game resolution (resolution.c): TOTK_OUTPUT_RES, TOTK_RENDER_SCALE
@@ -334,6 +336,8 @@ int res_heapdef_tex_grown(const void *in, size_t n);       // the HeapDef table 
                                                            // shipped size (an HD texture pack's)
 int res_heapdef_plain(const void *in, size_t n);           // a readable HeapDef table whose TextureHeap is not
                                                            // grown (a content mod's)
+uint64_t res_heapdef_file_tex_grow_kib(const char *romfs);   // the HeapDef under the RomFS root romfs grows
+                                                           // TextureHeap by this (KiB); 0 = none (a texture pack's grows)
 int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n);   // the HeapDef table (.byml.zs) with
                                                            // the grown heaps, malloc'd; 0 = cannot (logged)
 void res_heapdef_served(void);                             // romfs.c serves the grown table
@@ -389,6 +393,7 @@ int frame_step_realtime(void);                             // the real-time step
 uint64_t frame_step_cap_last_ns(void);                     // its last answer, without reading the setting (any thread)
 uint64_t frame_step_cap_ns(void);                          // with the real-time step: the shortest frame in ns
 double frame_step_limit_hz(void);                         // the frame rate the limit gives (overlay); 0 unknown
+uint64_t frame_bg_period_ns(void);                         // TOTK_BG_FPS while unfocused: the shortest present period, 0 none
 int64_t frame_step_world_us(void);                         // game time since the loaded save's first frame, -1 before
                                                            // (TOTK_FPS_LIMIT, live)
 double frame_step_now_s(void);                             // the step the game reads now (s): the one the frame being presented ran with
@@ -432,6 +437,7 @@ uint64_t plugins_import_caller(void);                      // plugin_init.c: the
 int plugins_start(Cpu *c, const RtLoaded *sdk);            // plugin_init.c: from the module-init callback, before
                                                            // the game's constructors; 1 when it ran sdk's DT_INIT
                                                            // (a plugin's init ran after it)
+int plugins_has_zgw_heap(void);                           // a known ZGW heap policy is compiled in, before mod selection
 int plugins_heap_known(void);                              // plugin_init.c: every plugin in the build is a ZGW
                                                            // build whose heap layout mode the port holds at 0 (or
                                                            // there is none); static, callable before mem_init

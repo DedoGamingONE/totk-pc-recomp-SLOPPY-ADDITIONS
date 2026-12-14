@@ -33,17 +33,23 @@ static int g_font_bad;
 #pragma clang diagnostic pop
 #include "ui/amiibo_page.h"
 #include "ui/binds_page.h"
+#include "ui/menu_bg.h"
 #include "ui/option_rows.h"
 
 extern "C" {
 #include "amiibo.h"
+#include "bench.h"
 #include "cheats.h"
 #include "update.h"
 #include "cfg.h"
+#include "first_person.h"
 #include "fs.h"
 #include "input.h"
+#include "ov.h"
+#include "ptbr_import.h"
 #include "input_map.h"
 #include "mods.h"
+#include "texpacks.h"
 #include "native_cheats.h"
 #include "perfmon.h"
 #include "platform/platform.h"
@@ -217,6 +223,7 @@ static VkFormat g_vk_fmt;
 static float g_font_scale;        // the scale of the uploaded font atlas; 0 when none is uploaded
 static char g_font_lang[16];      // the menu language whose system font the atlas merged first (menu_text_lang)
 static float g_style_scale;       // the scale the style was last sized for
+static int g_style_theme = -1;    // the palette index g_base_style holds
 static ImGuiStyle g_base_style;   // the menu's style at 1080 lines
 static uint64_t g_last_ns;
 static uint64_t g_cost_ns, g_cost_frames;   // CPU time of layout and recording while open, logged per 600 frames
@@ -229,27 +236,174 @@ static float menu_scale(uint32_t h) {
     return ((float)h >= least ? (float)h : least) / 1080.0f;
 }
 
-// SavageWindRecomp's colours: dark green panels, gold accents.
-static void style_init(ImGuiStyle &s) {
-    ImGui::StyleColorsDark(&s);
+enum MenuTheme {
+    MENU_THEME_DEFAULT = 0,
+    MENU_THEME_ZONAI,
+    MENU_THEME_SHEIKAH,
+    MENU_THEME_BLOOD_MOON,
+    MENU_THEME_LIGHT,
+};
+
+static int menu_theme_current(void) {
+    const char *v = cfg_value("TOTK_MENU_THEME");
+    if (!v || !*v) return MENU_THEME_DEFAULT;
+    if (!strcmp(v, "zonai")) return MENU_THEME_ZONAI;
+    if (!strcmp(v, "sheikah")) return MENU_THEME_SHEIKAH;
+    if (!strcmp(v, "blood_moon")) return MENU_THEME_BLOOD_MOON;
+    if (!strcmp(v, "light")) return MENU_THEME_LIGHT;
+    return MENU_THEME_DEFAULT;
+}
+
+static bool style_is_light(const ImGuiStyle &s) {
+    const ImVec4 &bg = s.Colors[ImGuiCol_WindowBg];
+    return (bg.x + bg.y + bg.z) > 1.5f;
+}
+
+// Menu colour palettes (TOTK_MENU_THEME). Default preserves the original dark charcoal/green-slate and gold look.
+static void style_init(ImGuiStyle &s, int theme) {
+    if (theme == MENU_THEME_LIGHT) ImGui::StyleColorsLight(&s);
+    else ImGui::StyleColorsDark(&s);
     s.WindowRounding = 14; s.FrameRounding = 8; s.GrabRounding = 8; s.TabRounding = 8; s.ChildRounding = 10;
     s.WindowPadding = ImVec2(28, 22); s.FramePadding = ImVec2(14, 8); s.ItemSpacing = ImVec2(14, 12);
     s.WindowBorderSize = 0; s.ScrollbarSize = 18;
     ImVec4 *c = s.Colors;
-    ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
-    c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
     c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-    c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
-    c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
-    c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
-    c[ImGuiCol_ButtonHovered] = green;
-    c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
-    c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
-    c[ImGuiCol_TabHovered] = green;
-    c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
-    c[ImGuiCol_TabSelectedOverline] = gold;
-    c[ImGuiCol_NavCursor] = gold;
-    c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+    switch (theme) {
+    case MENU_THEME_ZONAI: {
+        // Deep slate panels with emerald controls and gold highlights.
+        ImVec4 gold(0.92f, 0.78f, 0.34f, 1), emerald(0.10f, 0.42f, 0.34f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.08f, 0.10f, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.11f, 0.13f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.93f, 0.96f, 0.94f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.58f, 0.68f, 0.66f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.11f, 0.16f, 0.18f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.13f, 0.28f, 0.26f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.14f, 0.42f, 0.35f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.11f, 0.18f, 0.20f, 1);
+        c[ImGuiCol_ButtonHovered] = emerald;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.14f, 0.56f, 0.44f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.10f, 0.36f, 0.30f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.12f, 0.46f, 0.37f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.16f, 0.58f, 0.45f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.09f, 0.14f, 0.17f, 1);
+        c[ImGuiCol_TabHovered] = emerald;
+        c[ImGuiCol_TabSelected] = ImVec4(0.12f, 0.50f, 0.39f, 1);
+        c[ImGuiCol_TabSelectedOverline] = gold;
+        c[ImGuiCol_NavCursor] = ImVec4(0.94f, 0.80f, 0.36f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.24f, 0.38f, 0.36f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.22f, 0.38f, 0.35f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.05f, 0.07f, 0.09f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.18f, 0.34f, 0.32f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.14f, 0.48f, 0.39f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = gold;
+        break;
+    }
+    case MENU_THEME_SHEIKAH: {
+        // Midnight navy panels with luminous cyan controls and amber focus highlight.
+        ImVec4 cyan(0.24f, 0.84f, 0.96f, 1), teal(0.10f, 0.34f, 0.48f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.04f, 0.07f, 0.13f, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.06f, 0.10f, 0.17f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.92f, 0.96f, 1.00f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.58f, 0.68f, 0.78f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.09f, 0.14f, 0.24f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.12f, 0.25f, 0.38f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.12f, 0.40f, 0.56f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.09f, 0.15f, 0.26f, 1);
+        c[ImGuiCol_ButtonHovered] = teal;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.14f, 0.48f, 0.64f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.10f, 0.30f, 0.44f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.12f, 0.42f, 0.58f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.16f, 0.54f, 0.72f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.07f, 0.12f, 0.22f, 1);
+        c[ImGuiCol_TabHovered] = teal;
+        c[ImGuiCol_TabSelected] = ImVec4(0.12f, 0.42f, 0.58f, 1);
+        c[ImGuiCol_TabSelectedOverline] = cyan;
+        c[ImGuiCol_NavCursor] = ImVec4(0.98f, 0.68f, 0.22f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.20f, 0.36f, 0.50f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.20f, 0.42f, 0.56f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.03f, 0.05f, 0.10f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.16f, 0.30f, 0.46f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.20f, 0.52f, 0.68f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = cyan;
+        break;
+    }
+    case MENU_THEME_BLOOD_MOON: {
+        // Obsidian panels with crimson accents and warm ivory text.
+        ImVec4 scarlet(0.94f, 0.34f, 0.30f, 1), crimson(0.42f, 0.13f, 0.15f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.04f, 0.05f, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.10f, 0.06f, 0.07f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.97f, 0.93f, 0.87f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.68f, 0.58f, 0.56f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.16f, 0.09f, 0.10f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.34f, 0.12f, 0.14f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.52f, 0.15f, 0.18f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.18f, 0.09f, 0.10f, 1);
+        c[ImGuiCol_ButtonHovered] = crimson;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.58f, 0.17f, 0.19f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.38f, 0.12f, 0.14f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.50f, 0.16f, 0.18f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.64f, 0.20f, 0.22f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.14f, 0.07f, 0.08f, 1);
+        c[ImGuiCol_TabHovered] = crimson;
+        c[ImGuiCol_TabSelected] = ImVec4(0.54f, 0.15f, 0.18f, 1);
+        c[ImGuiCol_TabSelectedOverline] = scarlet;
+        c[ImGuiCol_NavCursor] = ImVec4(0.96f, 0.42f, 0.34f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.38f, 0.20f, 0.22f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.45f, 0.18f, 0.20f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.05f, 0.03f, 0.04f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.32f, 0.14f, 0.16f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.52f, 0.18f, 0.20f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = scarlet;
+        break;
+    }
+    case MENU_THEME_LIGHT: {
+        // Warm parchment panels with dark ink text and deep bronze-amber highlights.
+        ImVec4 bronze(0.58f, 0.34f, 0.08f, 1), ochre_hov(0.80f, 0.74f, 0.61f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.95f, 0.92f, 0.85f, 0.97f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.97f, 0.94f, 0.88f, 0.98f);
+        c[ImGuiCol_Text] = ImVec4(0.12f, 0.11f, 0.09f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.40f, 0.36f, 0.30f, 1);
+        c[ImGuiCol_FrameBg] = ImVec4(0.88f, 0.84f, 0.75f, 1);
+        c[ImGuiCol_FrameBgHovered] = ImVec4(0.82f, 0.77f, 0.66f, 1);
+        c[ImGuiCol_FrameBgActive] = ImVec4(0.76f, 0.69f, 0.56f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.86f, 0.82f, 0.72f, 1);
+        c[ImGuiCol_ButtonHovered] = ochre_hov;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.71f, 0.64f, 0.50f, 1);
+        c[ImGuiCol_Header] = ImVec4(0.82f, 0.76f, 0.63f, 0.85f);
+        c[ImGuiCol_HeaderHovered] = ImVec4(0.76f, 0.69f, 0.55f, 1);
+        c[ImGuiCol_HeaderActive] = ImVec4(0.69f, 0.60f, 0.45f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.88f, 0.84f, 0.75f, 1);
+        c[ImGuiCol_TabHovered] = ochre_hov;
+        c[ImGuiCol_TabSelected] = ImVec4(0.74f, 0.66f, 0.50f, 1);
+        c[ImGuiCol_TabSelectedOverline] = bronze;
+        c[ImGuiCol_NavCursor] = ImVec4(0.64f, 0.36f, 0.06f, 1);
+        c[ImGuiCol_Separator] = ImVec4(0.68f, 0.62f, 0.52f, 1);
+        c[ImGuiCol_Border] = ImVec4(0.66f, 0.60f, 0.49f, 0.85f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.90f, 0.86f, 0.78f, 0.80f);
+        c[ImGuiCol_ScrollbarGrab] = ImVec4(0.72f, 0.66f, 0.55f, 1);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.62f, 0.55f, 0.44f, 1);
+        c[ImGuiCol_ScrollbarGrabActive] = bronze;
+        break;
+    }
+    case MENU_THEME_DEFAULT:
+    default: {
+        // SavageWindRecomp's colours: dark green panels, gold accents.
+        ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
+        c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
+        c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
+        c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
+        c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
+        c[ImGuiCol_ButtonHovered] = green;
+        c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
+        c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
+        c[ImGuiCol_TabHovered] = green;
+        c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
+        c[ImGuiCol_TabSelectedOverline] = gold;
+        c[ImGuiCol_NavCursor] = gold;
+        c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+        break;
+    }
+    }
 }
 
 static void make_context(void) {
@@ -259,13 +413,15 @@ static void make_context(void) {
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     io.BackendPlatformName = "totk_menu";
-    style_init(g_base_style);
+    g_style_theme = menu_theme_current();
+    style_init(g_base_style, g_style_theme);
     ImGui::GetStyle() = g_base_style;
     g_ctx_ok = 1;
 }
 
 static void vk_down(void) {
     if (!g_vk_ok) return;
+    menu_bg_release();   // its descriptor set comes from the back end's pool
     ImGui_ImplVulkan_Shutdown();
     g_vk_ok = 0;
     g_font_scale = 0;
@@ -442,7 +598,7 @@ extern "C" void menu_vk_release(void) {
 // The tab bar scrolls when the tabs do not fit, so the settings tabs come before the content ones: with thirteen tabs a
 // 1920 wide window already scrolls, and Advanced is the one that must not be hidden behind the arrow.
 enum { TAB_SCREEN, TAB_LIGHTING, TAB_AA, TAB_COLOR, TAB_CAMERA, TAB_FREECAM, TAB_CONTROLS, TAB_KEYBINDS, TAB_SOUND,
-       TAB_GENERAL, TAB_ADVANCED, TAB_AMIIBO, TAB_MODS, TAB_CHEATS, TAB_QOL, TAB_COUNT };
+       TAB_GENERAL, TAB_ADVANCED, TAB_AMIIBO, TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_QOL, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -594,8 +750,67 @@ static void row_window_size(void) {
 // start (romfs_folders_prepare: child processes, the menu does not wait), once per request: a request stays the same
 // for SETTLE_NS first, so stepping through the sizes starts none for the ones passed. The notes under the resolution
 // and the prompts say so (row_output_res, prompts_note); when it could not start they say that and offer a retry. The
-// file checks run only when the request changes, after a settings change (cfg_version).
+// file checks run when the request changes; a worker watches a request being made once a second.
 enum { SETTLE_NS = 1500000000 };
+// One persistent worker sleeps when idle. It never holds its lock across file checks; menu frames only try the
+// cached result once a second. A new request cancels the old result even if its file check was already in flight.
+static struct {
+    PlatMutex lock;
+    PlatCond wake;
+    bool started, active;
+    unsigned serial, result_serial, w, h;
+    const char *want;
+    int missing;
+} g_folder_check = {PLAT_MUTEX_INIT, PLAT_COND_INIT, false, false, 0, 0, 0, 0, nullptr, 0};
+
+static void folders_check_worker(void *) {
+    plat_mutex_lock(&g_folder_check.lock);
+    for (;;) {
+        while (!g_folder_check.active) plat_cond_wait(&g_folder_check.wake, &g_folder_check.lock);
+        unsigned serial = g_folder_check.serial, w = g_folder_check.w, h = g_folder_check.h;
+        const char *want = g_folder_check.want;
+        plat_mutex_unlock(&g_folder_check.lock);
+        int missing = romfs_folders_missing(w, h, want);
+        plat_mutex_lock(&g_folder_check.lock);
+        if (serial != g_folder_check.serial) continue;
+        g_folder_check.missing = missing;
+        g_folder_check.result_serial = serial;
+        if (!missing) g_folder_check.active = false;
+        uint64_t next = plat_now_ns() + 1000000000ull;
+        while (g_folder_check.active && serial == g_folder_check.serial) {
+            uint64_t at = plat_now_ns();
+            if (at >= next) break;
+            plat_cond_wait_ns(&g_folder_check.wake, &g_folder_check.lock, next - at);
+        }
+    }
+}
+
+static void folders_check_cancel(void) {
+    plat_mutex_lock(&g_folder_check.lock);
+    g_folder_check.serial++;
+    g_folder_check.active = false;
+    plat_cond_signal(&g_folder_check.wake);
+    plat_mutex_unlock(&g_folder_check.lock);
+}
+
+static bool folders_check_begin(unsigned w, unsigned h, const char *want) {
+    plat_mutex_lock(&g_folder_check.lock);
+    if (!g_folder_check.started) {
+        if (!plat_thread_spawn(folders_check_worker, nullptr, "folder-check", 0)) {
+            plat_mutex_unlock(&g_folder_check.lock);
+            rt_log("menu: could not start the folder completion worker");
+            return false;
+        }
+        g_folder_check.started = true;
+    }
+    g_folder_check.serial++;
+    g_folder_check.w = w, g_folder_check.h = h, g_folder_check.want = want;
+    g_folder_check.active = true;
+    plat_cond_signal(&g_folder_check.wake);
+    plat_mutex_unlock(&g_folder_check.lock);
+    return true;
+}
+
 static struct {
     unsigned seen;            // cfg_version of the last look at the settings
     char request[160];        // output_res|hud_width|prompts folder in the settings
@@ -605,12 +820,16 @@ static struct {
     uint64_t at;              // plat_now_ns from which request starts; 0 none waiting
     char asked[160];          // the request started last
     int started;              // for asked: 1 running, -1 failed to start
-} g_folders = {~0u, "", 0, 0, nullptr, 0, 0, "", 0};
+    uint64_t check_at;        // next completion check while the menu is open
+} g_folders = {~0u, "", 0, 0, nullptr, 0, 0, "", 0, 0};
 
 static void folders_start(void) {
     g_folders.at = 0;
     snprintf(g_folders.asked, sizeof g_folders.asked, "%s", g_folders.request);
     g_folders.started = romfs_folders_prepare(g_folders.w, g_folders.h, g_folders.want) ? 1 : -1;
+    if (g_folders.started > 0 && !folders_check_begin(g_folders.w, g_folders.h, g_folders.want))
+        g_folders.started = -1;
+    g_folders.check_at = plat_now_ns() + 1000000000ull;
 }
 
 // On every frame the menu lays out (now: start a waiting request at once, as the menu closes). 1 while a request
@@ -628,12 +847,26 @@ static int folders_tick(bool now) {
         char request[sizeof g_folders.request];
         snprintf(request, sizeof request, "%ux%u|%s|%s", s[0], s[1], cfg_value("TOTK_HUD_WIDTH"), want ? want : "");
         if (strcmp(request, g_folders.request)) {
+            folders_check_cancel();
             snprintf(g_folders.request, sizeof g_folders.request, "%s", request);
             unsigned w = s[0], h = s[1];
             g_folders.w = w, g_folders.h = h, g_folders.want = want;
             g_folders.missing = w && h ? romfs_folders_missing(w, h, want) : 0;
             g_folders.at = g_folders.missing && strcmp(request, g_folders.asked) && romfs_folders_can_prepare()
                                ? plat_now_ns() + SETTLE_NS : 0;
+            // Returning to the last launched request resumes its watcher without starting its generator twice.
+            if (g_folders.missing && !strcmp(request, g_folders.asked) && g_folders.started > 0 &&
+                !folders_check_begin(w, h, want))
+                g_folders.started = -1;
+        }
+    }
+    // Closed-menu frames do no completion work. The worker keeps watching, so reopening can take its cached result.
+    if (!now && g_folders.missing && g_folders.started > 0 &&
+        !strcmp(g_folders.asked, g_folders.request) && plat_now_ns() >= g_folders.check_at) {
+        if (plat_mutex_trylock(&g_folder_check.lock)) {
+            if (g_folder_check.result_serial == g_folder_check.serial) g_folders.missing = g_folder_check.missing;
+            plat_mutex_unlock(&g_folder_check.lock);
+            g_folders.check_at = plat_now_ns() + 1000000000ull;
         }
     }
     if (!g_folders.at || (!now && plat_now_ns() < g_folders.at)) return g_folders.at != 0;
@@ -810,7 +1043,9 @@ static void row_gpu(void) {
 // of the same catalog language.
 static void row_game_lang(void) {
     UiGameLang langs[16];
-    int n = ui_text_game_langs(rt_game_version, langs, 16);
+    // On 1.2.1, expose Portuguese (Brazil) in the selector when the user imported 1.4.3's USpt archive.
+    int lang_ver = (rt_game_version < 143 && ov_pt_br_pack_path(NULL, 0)) ? 143 : rt_game_version;
+    int n = ui_text_game_langs(lang_ver, langs, 16);
     const char *vals[17], *names[17];
     vals[0] = "";
     names[0] = menu_text(UI_MENU_GAME_LANG_AUTO);
@@ -824,6 +1059,38 @@ static void row_game_lang(void) {
     for (int i = 1; i <= n && *now && cur < 0; i++)
         if (!strcmp(ui_text_lang(now), ui_text_lang(vals[i]))) cur = i;
     opt_choice_list("TOTK_LANG", UI_MENU_GAME_LANG, vals, names, n + 1, UI_MENU_GAME_LANG_DESC, cur);
+}
+
+// Game 1.2.1 only: import (or remove) 1.4.3 Brazilian Portuguese text from the player's own 1.4.3 files
+// (ptbr_import.c, tools/import_ptbr.py). Game 1.4.3 already ships Mals/USpt natively, so nothing is drawn there.
+static void row_pt_br_import(void) {
+    if (rt_game_version >= 143) return;
+    char state[512], line[1024] = "", value[64] = "";
+    uint64_t secs = 0;
+    PtBrImportState st = ptbr_import_state(state, sizeof state, &secs);
+    int installed = ov_pt_br_pack_path(NULL, 0);
+    switch (st) {
+    case PTBR_PICKING: snprintf(line, sizeof line, "%s", menu_text(UI_MENU_PTBR_PICKING)); break;
+    case PTBR_PICKING_KEYS: snprintf(line, sizeof line, "%s", menu_text(UI_MENU_PTBR_PICKING_KEYS)); break;
+    case PTBR_IMPORTING:
+        snprintf(line, sizeof line, menu_text(UI_MENU_PTBR_IMPORTING), state, (unsigned long long)secs);
+        break;
+    case PTBR_DONE: snprintf(line, sizeof line, menu_text(UI_MENU_PTBR_DONE), state); break;
+    case PTBR_FAILED: snprintf(line, sizeof line, menu_text(UI_MENU_PTBR_FAILED), state); break;
+    default: break;
+    }
+    if (st == PTBR_PICKING || st == PTBR_PICKING_KEYS) snprintf(value, sizeof value, "...");
+    else if (st == PTBR_IMPORTING) snprintf(value, sizeof value, "%llu s", (unsigned long long)secs);
+    else if (installed) snprintf(value, sizeof value, "%s", menu_text(UI_MENU_PTBR_INSTALLED));
+
+    if (!ptbr_import_supported()) opt_disable_next(UI_MENU_UPDATE_NO_KIT);
+    if (opt_button("##ptbr_import", UI_MENU_PTBR_IMPORT, UI_MENU_PTBR_IMPORT_DESC, value))
+        ptbr_import_start(menu_text(UI_MENU_PTBR_TYPE), menu_text(UI_MENU_PTBR_KEYS_TYPE));
+    if (line[0]) opt_text_str(line, st == PTBR_FAILED);
+    if (installed && st != PTBR_PICKING && st != PTBR_PICKING_KEYS && st != PTBR_IMPORTING) {
+        if (opt_button("##ptbr_remove", UI_MENU_PTBR_REMOVE, UI_MENU_PTBR_REMOVE_DESC))
+            ptbr_import_remove();
+    }
 }
 
 // The frame limit (frame_rate.c limit_parse): a selector of the usual rates and the monitor's rate (stored as
@@ -945,7 +1212,36 @@ static void tab_screen(float scale) {
             menu_prof_export_csv();
         }
     }
+    {
+        char bval[48];
+        if (bench_is_active()) {
+            snprintf(bval, sizeof bval, "%s (%.0f/%.0f s)", menu_text(UI_MENU_BENCH_STOP),
+                     bench_elapsed_s(), bench_target_s());
+        } else {
+            snprintf(bval, sizeof bval, "%s", menu_text(UI_MENU_BENCH_START));
+        }
+        if (opt_text_row("##bench_run", menu_text(UI_MENU_BENCH_RUN), bval, "Ctrl+F11",
+                         menu_text(UI_MENU_BENCH_RUN_DESC), false) == 2) {
+            menu_bench_toggle();
+        }
+    }
     opt_group(UI_MENU_GRAPHICS);
+    {
+        int mw = 0, mh = 0;
+        gfx_window_monitor_size(&mw, &mh);
+        const char *gpu = g_gpu_n > 0 ? g_gpu_names[0] : "";
+        const char *gi = cfg_get("TOTK_GPU_INDEX");
+        if (gi && *gi) {
+            int idx = atoi(gi);
+            if (idx >= 0 && idx < g_gpu_n) gpu = g_gpu_names[idx];
+        }
+        char preset_lbl[96];
+        cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 0);
+        if (opt_button("##device_preset", UI_MENU_DEVICE_PRESET, UI_MENU_DEVICE_PRESET_DESC, preset_lbl)) {
+            cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 1);
+            menu_toast(UI_MENU_DEVICE_PRESET_APPLIED, 3500);
+        }
+    }
     row_output_res();
     row_hud_width();
     row_render_scale();
@@ -1284,6 +1580,15 @@ static void tab_camera(float scale) {
                      menu_text(UI_MENU_GO_FREECAM_DESC), false) == 2)
         go_to(TAB_FREECAM, "TOTK_FREECAM_PATCH");
 
+    if (first_person_available()) {
+        opt_group(UI_MENU_GRP_FIRST_PERSON);
+        opt_toggle("TOTK_FIRST_PERSON", UI_MENU_FIRST_PERSON, UI_MENU_FIRST_PERSON_DESC);
+        opt_slider("TOTK_FIRST_PERSON_FOV", UI_MENU_FIRST_PERSON_FOV, 0, 115, UI_MENU_FIRST_PERSON_FOV_DESC, 1, "%.0f deg");
+        opt_slider("TOTK_FIRST_PERSON_HEIGHT", UI_MENU_FIRST_PERSON_HEIGHT, -40, 40, UI_MENU_FIRST_PERSON_HEIGHT_DESC, 1, "%.0f cm");
+        opt_slider("TOTK_FIRST_PERSON_FORWARD", UI_MENU_FIRST_PERSON_FORWARD, -25, 40, UI_MENU_FIRST_PERSON_FORWARD_DESC, 1, "%.0f cm");
+        opt_toggle("TOTK_FIRST_PERSON_HIDE_PLAYER", UI_MENU_FIRST_PERSON_HIDE, UI_MENU_FIRST_PERSON_HIDE_DESC);
+    }
+
     opt_end();
 }
 
@@ -1494,21 +1799,55 @@ static void tab_general(float scale) {
     static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
     opt_choice("TOTK_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
     opt_toggle("TOTK_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
+    {   // TOTK_BG_FPS: the frame limit while the window is not in front (frame_rate.c frame_bg_period_ns)
+        static const char *const vals[] = {"0", "10", "15", "20", "30"};
+        const char *names[] = {menu_text(UI_MENU_BG_FPS_OFF), "10 FPS", "15 FPS", "20 FPS", menu_text(UI_MENU_FPS_30)};
+        opt_choice_list("TOTK_BG_FPS", UI_MENU_BG_FPS, vals, names, 5, UI_MENU_BG_FPS_DESC);
+    }
     row_play_time();
+    opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
+    opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
     opt_toggle("TOTK_COORDS", UI_MENU_COORDS, UI_MENU_COORDS_DESC);
     opt_toggle("TOTK_COORDS_FEED", UI_MENU_COORDS_FEED, UI_MENU_COORDS_FEED_DESC);
 
     opt_group(UI_MENU_GRP_LANGUAGE);
     row_game_lang();
+    row_pt_br_import();
     static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
-                                     UI_MENU_LANGNAME_PT_BR, UI_MENU_LANGNAME_ZH_HANS, UI_MENU_LANGNAME_DE,
-                                     UI_MENU_LANGNAME_FR, UI_MENU_LANGNAME_ES, UI_MENU_LANGNAME_IT,
+                                     UI_MENU_LANGNAME_PT_BR, UI_MENU_LANGNAME_ZH_HANS, UI_MENU_LANGNAME_ZH_HANT,
+                                     UI_MENU_LANGNAME_DE, UI_MENU_LANGNAME_FR, UI_MENU_LANGNAME_ES, UI_MENU_LANGNAME_IT,
                                      UI_MENU_LANGNAME_NL, UI_MENU_LANGNAME_JA, UI_MENU_LANGNAME_KO,
                                      UI_MENU_LANGNAME_VI};
     opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
 
     opt_group(UI_MENU_GRP_PRESENCE);
     opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
+
+    // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour palette. The folder is read
+    // when the tab first shows and on Reload list, not every frame.
+    opt_group(UI_MENU_GRP_MENU_BG);
+    {
+        static const UiTextId themes[] = {UI_MENU_THEME_DEFAULT, UI_MENU_THEME_ZONAI, UI_MENU_THEME_SHEIKAH,
+                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT};
+        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 5, UI_MENU_THEME_DESC);
+    }
+    {
+        static char files[MENU_BG_MAX_FILES][128];
+        static int count = -1;
+        if (count < 0) count = menu_bg_list(files, MENU_BG_MAX_FILES);
+        const char *vals[MENU_BG_MAX_FILES + 1], *names[MENU_BG_MAX_FILES + 1];
+        vals[0] = "off", names[0] = menu_text(UI_MENU_MENU_BG_OFF);
+        for (int i = 0; i < count; i++) vals[i + 1] = names[i + 1] = files[i];
+        const char *err = menu_bg_error();
+        opt_choice_list("TOTK_MENU_BG", UI_MENU_MENU_BG, vals, names, count + 1, UI_MENU_MENU_BG_DESC, -1,
+                        *err ? err : count ? nullptr : menu_text(UI_MENU_MENU_BG_EMPTY));
+        static const UiTextId fits[] = {UI_MENU_MENU_BG_COVER, UI_MENU_MENU_BG_CONTAIN, UI_MENU_MENU_BG_STRETCH};
+        opt_choice("TOTK_MENU_BG_FIT", UI_MENU_MENU_BG_FIT, fits, 3, UI_MENU_MENU_BG_FIT_DESC);
+        opt_slider("TOTK_MENU_BG_DIM", UI_MENU_MENU_BG_DIM, 0, 90, UI_MENU_MENU_BG_DIM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_MENU_BG_BLUR", UI_MENU_MENU_BG_BLUR, 0, 40, UI_MENU_MENU_BG_BLUR_DESC, 2, "%.0f px");
+        if (opt_button("##menu_bg_reload", UI_MENU_MENU_BG_RELOAD, UI_MENU_MENU_BG_RELOAD_DESC))
+            count = menu_bg_list(files, MENU_BG_MAX_FILES);
+    }
 
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
@@ -1562,10 +1901,11 @@ static void row_audio_device(void) {
 
 static void tab_sound(float scale) {
     opt_begin("##sound", scale);
-    opt_slider("TOTK_VOLUME", UI_MENU_VOLUME, 0, 100, UI_MENU_VOLUME_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_VOLUME", UI_MENU_VOLUME, 0, 200, UI_MENU_VOLUME_DESC, 5, "%.0f %%");
     opt_slider("TOTK_VOLUME_MUSIC", UI_MENU_VOLUME_MUSIC, 0, 100, UI_MENU_VOLUME_MUSIC_DESC, 5, "%.0f %%");
     opt_slider("TOTK_VOLUME_SFX", UI_MENU_VOLUME_SFX, 0, 100, UI_MENU_VOLUME_SFX_DESC, 5, "%.0f %%");
     opt_slider("TOTK_VOLUME_VOICE", UI_MENU_VOLUME_VOICE, 0, 100, UI_MENU_VOLUME_VOICE_DESC, 5, "%.0f %%");
+    opt_toggle("TOTK_BG_MUTE", UI_MENU_BG_MUTE, UI_MENU_BG_MUTE_DESC);
     opt_toggle("TOTK_MUTE_PICKUP_CHIME", UI_MENU_MUTE_PICKUP_CHIME, UI_MENU_MUTE_PICKUP_CHIME_DESC);
     opt_toggle("TOTK_MUTE_TALK_CUE", UI_MENU_MUTE_TALK_CUE, UI_MENU_MUTE_TALK_CUE_DESC);
     opt_toggle("TOTK_MUTE_ACTION_CUE", UI_MENU_MUTE_ACTION_CUE, UI_MENU_MUTE_ACTION_CUE_DESC);
@@ -1919,6 +2259,7 @@ static void tab_controls(float scale) {
             input_motion_calibrate();
     }
     opt_toggle("TOTK_GYRO_AUTO_BIAS", UI_MENU_GYRO_AUTO_BIAS, UI_MENU_GYRO_AUTO_BIAS_DESC);
+    opt_toggle("TOTK_GYRO_ROLL_FREE", UI_MENU_GYRO_ROLL_FREE, UI_MENU_GYRO_ROLL_FREE_DESC);
     opt_slider("TOTK_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
     opt_slider("TOTK_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
     opt_toggle("TOTK_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
@@ -1950,6 +2291,34 @@ static void tab_controls(float scale) {
     opt_slider("TOTK_RSTICK_DEADZONE", UI_MENU_RSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
                pad ? stick_note[1] : nullptr, "TOTK_STICK_DEADZONE");
     opt_slider("TOTK_STICK_SENS", UI_MENU_STICK_SENS, 0.1f, 3, UI_MENU_STICK_SENS_DESC, 0.05f, "%.2f");
+    // PlayStation 5 DualSense: battery readout, opt-in adaptive triggers and lightbar LED.
+    opt_group(UI_MENU_GROUP_DUALSENSE);
+    {
+        int bat_pct = -1, bat_state = PAD_POWER_NONE;
+        char bat_val[64];
+        if (!input_dualsense_connected()) {
+            snprintf(bat_val, sizeof bat_val, "%s", menu_text(UI_MENU_DUALSENSE_NOT_CONNECTED));
+        } else if (input_dualsense_battery(&bat_pct, &bat_state) && bat_pct >= 0) {
+            if (bat_state == PAD_POWER_CHARGING)
+                snprintf(bat_val, sizeof bat_val, menu_text(UI_MENU_DUALSENSE_BATTERY_CHARGING), bat_pct);
+            else if (bat_state == PAD_POWER_CHARGED)
+                snprintf(bat_val, sizeof bat_val, menu_text(UI_MENU_DUALSENSE_BATTERY_CHARGED), bat_pct);
+            else
+                snprintf(bat_val, sizeof bat_val, menu_text(UI_MENU_DUALSENSE_BATTERY_PCT), bat_pct);
+        } else {
+            snprintf(bat_val, sizeof bat_val, "%s", menu_text(UI_MENU_DUALSENSE_BATTERY_UNKNOWN));
+        }
+        opt_text_row("##dualsense_battery", menu_text(UI_MENU_DUALSENSE_BATTERY), bat_val, nullptr,
+                     menu_text(UI_MENU_DUALSENSE_BATTERY_DESC), false);
+    }
+    opt_toggle("TOTK_DUALSENSE_TRIGGERS", UI_MENU_DUALSENSE_TRIGGERS, UI_MENU_DUALSENSE_TRIGGERS_DESC);
+    opt_slider("TOTK_DUALSENSE_TRIGGER_STRENGTH", UI_MENU_DUALSENSE_TRIGGER_STRENGTH, 0, 100,
+               UI_MENU_DUALSENSE_TRIGGER_STRENGTH_DESC, 5, "%.0f %%");
+    static const UiTextId ds_led[] = {
+        UI_MENU_DUALSENSE_LED_DEFAULT, UI_MENU_DUALSENSE_LED_OFF, UI_MENU_DUALSENSE_LED_GREEN,
+        UI_MENU_DUALSENSE_LED_BLUE, UI_MENU_DUALSENSE_LED_GOLD, UI_MENU_DUALSENSE_LED_CRIMSON,
+    };
+    opt_choice("TOTK_DUALSENSE_LED", UI_MENU_DUALSENSE_LED, ds_led, 6, UI_MENU_DUALSENSE_LED_DESC);
     opt_end();
     if (ask) ImGui::OpenPopup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
 }
@@ -2097,11 +2466,12 @@ static bool validation_layer_present(void) {
 
 // Every setting the menu shows back to its default (the environment's keys stay), written to totk.ini.
 static void reset_all(void) {
-    const char *keys[256 + ACTION_COUNT];   // room for cfg.c metas and the Controls tab's bindings
+    enum { MAX_RESET_METAS = 512 };
+    const char *keys[MAX_RESET_METAS + ACTION_COUNT];   // room for cfg.c metas and the Controls tab's bindings
     char bindings[ACTION_COUNT][BINDS_KEY_LEN];
     const char *bind_keys[ACTION_COUNT];
     int n = 0;
-    for (const CfgMeta *m; n < 256 && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
+    for (const CfgMeta *m; n < MAX_RESET_METAS && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
     if (cfg_meta_at(n)) rt_log("menu: reset covers the first %d settings only; raise keys[] in reset_all", n);
     binds_setting_keys(bindings, bind_keys);
     for (int a = 0; a < ACTION_COUNT; a++) keys[n++] = bind_keys[a];
@@ -2236,6 +2606,7 @@ static void tab_advanced(float scale) {
 extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
+extern "C" int mods_descend_state(const char **by);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
 // own their switches. The QOL rows own theirs, so this applies them, every frame the settings changed (cfg_version), so a
@@ -2270,8 +2641,26 @@ static void tab_qol(float scale) {
     // the first row sat next to the tab list and the second wrapped under it, across the tab names
     opt_begin("##qol", scale);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    // House save arrays are sized at startup. Never switch these hooks in a running world.
+    if (rt_patch_set("dream_home") >= 0)
+        opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
-    opt_toggle("TOTK_DESCEND", UI_MENU_QOL_DESCEND, UI_MENU_QOL_DESCEND_DESC);
+    // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
+    // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
+    const char *by = "";
+    const int descend = mods_descend_state(&by);
+    if (descend == 1) {
+        opt_toggle("TOTK_DESCEND", UI_MENU_QOL_DESCEND, UI_MENU_QOL_DESCEND_DESC);
+    } else {
+        char why[512];
+        if (descend == 3) snprintf(why, sizeof why, menu_text(UI_MENU_QOL_DESCEND_BY_MOD), by);
+        else snprintf(why, sizeof why, "%s", menu_text(descend == 2 ? UI_MENU_QOL_DESCEND_NO_DATA
+                                                                     : UI_MENU_QOL_DESCEND_NO_VERSION));
+        // Keep the row focusable so mouse and controller users can read the reason in the side pane.
+        opt_disable_next_text("");
+        opt_toggle_text("##descend_off", menu_text(UI_MENU_QOL_DESCEND), why, false);
+    }
+    opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
     opt_end();
 }
@@ -2279,7 +2668,8 @@ static void tab_qol(float scale) {
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_SCREEN,   UI_MENU_TAB_LIGHTING, UI_MENU_TAB_AA,       UI_MENU_TAB_COLOR,   UI_MENU_TAB_CAMERA,
     UI_MENU_TAB_FREECAM,  UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS, UI_MENU_TAB_SOUND,   UI_MENU_TAB_GENERAL,
-    UI_MENU_TAB_ADVANCED, UI_MENU_TAB_AMIIBO,   UI_MENU_TAB_MODS,     UI_MENU_TAB_CHEATS,  UI_MENU_TAB_QOL};
+    UI_MENU_TAB_ADVANCED, UI_MENU_TAB_AMIIBO,   UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS, UI_MENU_TAB_CHEATS,
+    UI_MENU_TAB_QOL};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
 static int g_focus_page = -1;   // this tab's first row takes the cursor once it is shown; -1 none
@@ -2305,7 +2695,7 @@ static void mods_builtin_rows(void) {
     snprintf(res, sizeof res, "%d × %d", w, h);   // U+00D7, as row_output_res shows it
     if (opt_button("##mods_res", UI_MENU_MODS_RES, UI_MENU_MODS_RES_DESC, res)) go_to(TAB_SCREEN, "TOTK_OUTPUT_RES");
     opt_toggle("TOTK_REALTIME", UI_MENU_REALTIME, UI_MENU_REALTIME_DESC);
-    opt_toggle("TOTK_CLOTH_REALTIME", UI_MENU_CLOTH_REALTIME, UI_MENU_CLOTH_REALTIME_DESC);
+    if (rt_game_version == 143) opt_toggle("TOTK_GARMENT_MOTION", UI_MENU_GARMENT_MOTION, UI_MENU_GARMENT_MOTION_DESC);
     opt_toggle("TOTK_HIGHFPS_FIX", UI_MENU_HIGHFPS_FIX, UI_MENU_HIGHFPS_FIX_DESC);
     opt_toggle("TOTK_CLIMB_FIX", UI_MENU_CLIMB_FIX, UI_MENU_CLIMB_FIX_DESC);
     opt_button("##mods_quickmenu", UI_MENU_MODS_QUICKMENU, UI_MENU_MODS_QUICKMENU_DESC,
@@ -2403,6 +2793,23 @@ static void tab_mods(float scale) {
             opt_save_soon();
             continue;   // m is the moved mod's neighbour now; its switch row comes next frame
         }
+        for (int j = 0; j < m->option_count; j++) {
+            const ModOption &o = m->options[j];
+            char oid[48], label[768];
+            snprintf(oid, sizeof oid, "##tkopt%d_%d", m->id, j);
+            snprintf(label, sizeof label, "    %s / %s", o.group, o.name);
+            if (opt_toggle_text(oid, label, *o.description ? o.description : o.group, o.selected) &&
+                mods_select_option(i, j))
+                opt_save_soon();
+        }
+        if (m->custom_options) {
+            char reset[48], label[384];
+            snprintf(reset, sizeof reset, "##tkdefaults%d", m->id);
+            snprintf(label, sizeof label, "    %s", m->name);
+            if (opt_text_row(reset, label, menu_text(UI_MENU_DEFAULT_MARK), "", menu_text(UI_MENU_AFTER_RESTART),
+                             false) && mods_select_option(i, -1))
+                opt_save_soon();
+        }
         // under a mod with code the port cannot run (a code module, an ExeFS patch file it cannot apply): its switch
         // "use without its code"; mods_without_code = 1 holds it on for every mod
         if (m->code[0] || m->unsupported) {
@@ -2434,16 +2841,104 @@ static void tab_mods(float scale) {
     }
 }
 
+// ---- Texture packs: the HD texture packs among the mods (texpacks.c), where to get the 4K pack and the import of its
+// downloaded archive into the mods folder, and the memory settings a pack leans on. Switches apply at the next start.
+static void tab_texpacks(float scale) {
+    opt_begin("##texpacks", scale);
+    // Test hook: TOTK_TEXPACK_IMPORT=<archive> imports it once, the first time this page is drawn (TOTK_MENU_TEST), as
+    // if it had been chosen in the dialog. The environment only.
+    static bool test_import;
+    if (!test_import) {
+        test_import = true;
+        const char *t = getenv("TOTK_TEXPACK_IMPORT");
+        if (t && *t) texpacks_import_file(t);
+    }
+    char line[1024], desc[1024], state[512];
+    const ModInfo *hd = nullptr;
+    int n = 0;
+    for (int i = 0; i < mods_count(); i++) {
+        const ModInfo *m = mods_at(i);
+        if (!m->texture_grow_kib) continue;
+        n++;
+        if (m->hdpack_4k && (!hd || m->enabled)) hd = m;
+    }
+    opt_group(UI_MENU_TP_HD_GROUP);
+    if (!hd) {
+        opt_text(UI_MENU_TP_HD_MISSING);
+    } else {
+        snprintf(line, sizeof line, menu_text(hd->enabled ? UI_MENU_TP_HD_ON : UI_MENU_TP_HD_OFF), hd->name,
+                 (unsigned long long)(hd->texture_grow_kib >> 10));
+        opt_text_str(line);
+    }
+    if (opt_button("##tp_get", UI_MENU_TP_GET, UI_MENU_TP_GET_DESC)) plat_open_url(TEXPACKS_HD_URL);
+    uint64_t secs = 0;
+    TexPacksState st = texpacks_import_state(state, sizeof state, &secs);
+    line[0] = 0;
+    switch (st) {
+    case TEXPACKS_PICKING: snprintf(line, sizeof line, "%s", menu_text(UI_MENU_TP_PICKING)); break;
+    case TEXPACKS_UNPACKING:
+        snprintf(line, sizeof line, menu_text(UI_MENU_TP_UNPACKING), state, (unsigned long long)secs);
+        break;
+    case TEXPACKS_DONE: snprintf(line, sizeof line, menu_text(UI_MENU_TP_DONE), state); break;
+    case TEXPACKS_FAILED: snprintf(line, sizeof line, menu_text(UI_MENU_TP_FAILED), state); break;
+    default: break;
+    }
+    // the row's value stays short (the value column is narrow); the whole state goes on the line under it
+    char value[32] = "";
+    if (st == TEXPACKS_PICKING) snprintf(value, sizeof value, "...");
+    if (st == TEXPACKS_UNPACKING) snprintf(value, sizeof value, "%llu s", (unsigned long long)secs);
+    if (opt_button("##tp_import", UI_MENU_TP_IMPORT, UI_MENU_TP_IMPORT_DESC, value))
+        texpacks_import_start(menu_text(UI_MENU_TP_TYPE));
+    if (line[0]) opt_text_str(line, st == TEXPACKS_FAILED);
+
+    opt_group(UI_MENU_TP_INSTALLED_GROUP);
+    if (!n) opt_text(UI_MENU_TP_NONE);
+    for (int i = 0; i < mods_count(); i++) {
+        const ModInfo *m = mods_at(i);
+        if (!m->texture_grow_kib) continue;
+        char id[32];
+        snprintf(id, sizeof id, "##tp%d", m->id);
+        snprintf(desc, sizeof desc, menu_text(UI_MENU_TP_PACK_DESC), (unsigned long long)(m->texture_grow_kib >> 10));
+        if (opt_toggle_text(id, m->name, desc, m->enabled)) {
+            mods_set_enabled(i, !m->enabled);
+            opt_save_soon();
+        }
+        if (m->overridden) {
+            snprintf(line, sizeof line, menu_text(UI_MENU_TP_OVERRIDDEN), m->overridden);
+            opt_text_str(line, true);
+        }
+    }
+    if (mods_changed()) opt_text(UI_MENU_AFTER_RESTART);
+    static uint64_t open_failed;   // plat_now_ns until which the button says it failed
+    if (opt_button("##tp_open", UI_MENU_MODS_OPEN, UI_MENU_MODS_OPEN_DESC,
+                   plat_now_ns() < open_failed ? menu_text(UI_MENU_ACTION_FAILED) : "")) {
+        bool ok = mods_dir()[0] != 0;
+        if (ok) plat_file_mkdir_p(mods_dir());
+        if (!ok || !plat_open_folder(mods_dir())) open_failed = plat_now_ns() + 3000000000ull;
+    }
+
+    opt_group(UI_MENU_TP_MEMORY_GROUP);
+    opt_text(UI_MENU_TP_MEMORY_NOTE);
+    opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 4096, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
+    static const UiTextId astc_bc[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
+    opt_choice("TOTK_ASTC_BC", UI_MENU_ASTC_BC, astc_bc, 3, UI_MENU_ASTC_BC_DESC);
+    opt_end();
+}
+
 // ---- the window: title, tabs (L / R or Q / E switch), the page, and the bottom row with "Continue", "Restart now"
 // and "Quit game". B on the gamepad and Esc close it.
 static void layout_menu(uint32_t w, uint32_t h, float scale) {
-    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 120));
+    // the game behind the menu, darkened; a background picture brings its own darkening (menu_bg_dim) instead
+    if (!menu_bg_shown())
+        ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 120));
     float ww = fminf(w * 0.88f, 1400 * scale), wh = fminf(h * 0.86f, 820 * scale);
     ImGui::SetNextWindowPos(ImVec2(w * 0.5f, h * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
     ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_TITLE));
+    const ImGuiStyle &st = ImGui::GetStyle();
+    const bool light_ui = style_is_light(st);
+    ImGui::TextColored(st.Colors[ImGuiCol_TabSelectedOverline], "%s", menu_text(UI_MENU_TITLE));
     // The port and game version used to sit right-aligned on this line. It moved to a General row: the tab strip needs
     // the whole width to keep thirteen tabs on two rows, and a version is something you look up, not something you read
     // every time the menu opens.
@@ -2459,9 +2954,8 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         g_tab_request = -1;
     }
 
-    const ImGuiStyle &st = ImGui::GetStyle();
     float bottom = ImGui::GetFrameHeight() + st.ItemSpacing.y * 2;
-    // The tabs are a rail down the left edge, stacked, so every one of the thirteen stays visible whatever the window
+    // The tabs are a rail down the left edge, stacked, so every tab stays visible whatever the window
     // width, and it comes before the rows in reading order. It is drawn first and the cursor moved past it afterwards,
     // which keeps the rows and the description direct children of the window: behind another child level the D-pad
     // reached the rail's buttons before the rows.
@@ -2473,7 +2967,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     rail_w = fminf(fmaxf(rail_w + ImGui::GetStyle().FramePadding.x * 2 + 10 * scale, 120 * scale), 250 * scale);
     const ImVec2 page_at = ImGui::GetCursorPos();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(st.ItemSpacing.x, 2 * scale));
-    // Four groups, so the rail is not one flat list of thirteen: a label sits above the first tab of each. The buttons
+    // Four groups, so the rail is not one flat list: a label sits above the first tab of each. The buttons
     // are sized from what is left above Continue and Quit, so the rail can never grow into them.
     static const struct { int tab; UiTextId label; } kRailGroups[] = {
         {TAB_SCREEN, UI_MENU_GROUP_GRAPHICS}, {TAB_CAMERA, UI_MENU_GROUP_CAMERA},
@@ -2524,6 +3018,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         case TAB_CAMERA: tab_camera(scale); break;
         case TAB_FREECAM: tab_freecam(scale); break;
         case TAB_MODS: tab_mods(scale); break;
+        case TAB_TEXPACKS: tab_texpacks(scale); break;
         case TAB_SOUND: tab_sound(scale); break;
         case TAB_CONTROLS: tab_controls(scale); break;
         case TAB_KEYBINDS: tab_keybinds(scale); break;
@@ -2546,12 +3041,17 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     float y = ImGui::GetCursorPosY();
     if (!cfg_last_save_ok()) {   // stays until a save succeeds; the settings hold for the session
         ImGui::SetCursorPosY(y + st.FramePadding.y);
-        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", menu_text(UI_MENU_SAVE_FAILED));
+        ImGui::TextColored(light_ui ? ImVec4(0.72f, 0.14f, 0.10f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s",
+                           menu_text(UI_MENU_SAVE_FAILED));
     }
     const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT), *restart = menu_text(UI_MENU_RESTART);
     float bw = fmaxf(ImGui::CalcTextSize(cont).x, ImGui::CalcTextSize(quit).x);
     bw = fmaxf(bw, ImGui::CalcTextSize(restart).x) + st.FramePadding.x * 4;
     float right = ImGui::GetWindowWidth() - st.WindowPadding.x;
+    const ImVec4 danger_bg = light_ui ? ImVec4(0.86f, 0.76f, 0.74f, 1) : ImVec4(0.15f, 0.10f, 0.10f, 1);
+    const ImVec4 danger_hov = light_ui ? ImVec4(0.80f, 0.64f, 0.61f, 1) : ImVec4(0.32f, 0.15f, 0.13f, 1);
+    const ImVec4 danger_act = light_ui ? ImVec4(0.73f, 0.54f, 0.50f, 1) : ImVec4(0.40f, 0.18f, 0.15f, 1);
+    const ImVec4 danger_txt = light_ui ? ImVec4(0.48f, 0.12f, 0.10f, 1) : ImVec4(0.88f, 0.62f, 0.56f, 1);
     // Continue is the action people mean and sits on the edge; Quit and Restart are muted, ask first, and sit a gap
     // away. Side by side in the same style, a mistimed press closed the game. Restart is the button a setting's
     // "after restart" note leads to, so it is here on every tab.
@@ -2560,17 +3060,17 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, st.Colors[ImGuiCol_TabHovered]);
     if (ImGui::Button(cont, ImVec2(bw, 0))) set_open(0);
     ImGui::PopStyleColor(2);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.10f, 0.10f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.32f, 0.15f, 0.13f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.40f, 0.18f, 0.15f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.62f, 0.56f, 1));
+    ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, danger_hov);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, danger_act);
+    ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
     ImGui::SetCursorPos(ImVec2(right - bw * 2 - st.ItemSpacing.x * 7, y));
     if (ImGui::Button(quit, ImVec2(bw, 0))) ImGui::OpenPopup("##quit_confirm");
     ImGui::PopStyleColor(4);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.10f, 0.10f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.32f, 0.15f, 0.13f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.40f, 0.18f, 0.15f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.62f, 0.56f, 1));
+    ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, danger_hov);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, danger_act);
+    ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
     ImGui::SetCursorPos(ImVec2(right - bw * 3 - st.ItemSpacing.x * 8, y));
     if (ImGui::Button(restart, ImVec2(bw, 0))) ImGui::OpenPopup("##restart_confirm");
     ImGui::PopStyleColor(4);
@@ -2580,8 +3080,8 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     if (ImGui::BeginPopupModal("##quit_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted(menu_text(UI_MENU_QUIT_CONFIRM));
         ImGui::Spacing();
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.10f, 0.10f, 1));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.62f, 0.56f, 1));
+        ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
+        ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
         if (ImGui::Button(quit, ImVec2(150 * scale, 0))) {
             ImGui::CloseCurrentPopup();
             gfx_window_request_close();
@@ -2663,6 +3163,10 @@ extern "C" void menu_prof_export_csv(void) {
     char path[256];
     if (vk_prof_export_csv(path, sizeof path)) menu_toast(UI_PROF_TOAST_EXPORTED, 2800);
     else menu_toast(UI_PROF_TOAST_EXPORT_FAIL, 2800);
+}
+
+extern "C" void menu_bench_toggle(void) {
+    bench_toggle();
 }
 
 // The device the game renders on, for perfmon's GPU counters (by LUID), NVML (by name) and ADL (by PCI bus, else
@@ -3326,7 +3830,8 @@ static bool coords_live(void) {
 
 // ---- the live position feed (TOTK_COORDS_FEED): the same position, written for the ZGW companion app's Live tab
 // five times a second, so the picture can stay clean with Link coordinates off. The app reads the file and needs no
-// screen capture. JSON, one line, replaced whole each time (plat_file_write_atomic); t is the port's monotonic clock.
+// screen capture. JSON, one line, replaced atomically on a dedicated background worker (never on the present thread, and
+// without fsync/write-through, so it never stalls presentation or hammers the disk); t is the port's monotonic clock.
 static const char *coords_feed_path(void) {
     static char path[1024];
     static int built;
@@ -3343,37 +3848,82 @@ static const char *coords_feed_path(void) {
     return path;
 }
 
+static struct {
+    PlatMutex lock;
+    PlatCond wake;
+    bool started;
+    bool pending;
+    char text[192];
+    size_t len;
+} g_coords_feed = {PLAT_MUTEX_INIT, PLAT_COND_INIT, false, false, "", 0};
+
+static void coords_feed_worker(void *) {
+    const char *path = coords_feed_path();
+    int dir_made = 0, told = 0;
+    for (;;) {
+        char buf[192];
+        size_t len = 0;
+        plat_mutex_lock(&g_coords_feed.lock);
+        while (!g_coords_feed.pending) plat_cond_wait(&g_coords_feed.wake, &g_coords_feed.lock);
+        len = g_coords_feed.len;
+        memcpy(buf, g_coords_feed.text, len);
+        g_coords_feed.pending = false;
+        plat_mutex_unlock(&g_coords_feed.lock);
+
+        if (!dir_made) {
+            char dir[1024];
+            snprintf(dir, sizeof dir, "%s", path);
+            char *cut = strrchr(dir, '/');
+#ifdef _WIN32
+            char *bs = strrchr(dir, '\\');
+            if (!cut || (bs && bs > cut)) cut = bs;
+#endif
+            if (cut) *cut = 0, plat_file_mkdir_p(dir);
+            dir_made = 1;
+        }
+        if (!plat_file_write_volatile(path, buf, len) && !told) {
+            told = 1;
+            rt_log("coords: cannot write the live position feed %s", path);
+        }
+    }
+}
+
 static void coords_feed_tick(void) {
     if (!cfg_bool("TOTK_COORDS_FEED")) return;
-    static uint64_t last;
+    static uint64_t last_sample, last_push;
+    static float last_xyz[3];
+    static int have_last;
     uint64_t now = plat_now_ns();
-    if (now - last < 200000000ull) return;   // five times a second, as the overlay
-    last = now;
+    if (now - last_sample < 200000000ull) return;   // five times a second, as the overlay
+    last_sample = now;
     float xyz[3];
     // No save loaded yet, or one still loading: the Player actor then stands at 0, 0, 0, a point inside the map that
     // the companion app would show as Link's place (frame_rate.c world_clock waits for the load the same way)
     if (!frame_step_player_pos(xyz) || fabsf(xyz[0]) + fabsf(xyz[2]) < 1.0f) return;
+    // Skip redundant writes while standing still, keeping a 2-second heartbeat so readers see the feed is live.
+    if (have_last && fabsf(xyz[0] - last_xyz[0]) < 0.05f && fabsf(xyz[1] - last_xyz[1]) < 0.05f &&
+        fabsf(xyz[2] - last_xyz[2]) < 0.05f && now - last_push < 2000000000ull)
+        return;
     char text[192];
     int n = snprintf(text, sizeof text, "{\"version\":1,\"t\":%llu,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f}\n",
                      (unsigned long long)plat_now_ms(), xyz[0], xyz[1], xyz[2]);
     if (n <= 0 || n >= (int)sizeof text) return;
-    const char *path = coords_feed_path();
-    static int dir_made, told;
-    if (!dir_made) {   // %LOCALAPPDATA%\TotK Recomp: the file's own folder, made once
-        char dir[1024];
-        snprintf(dir, sizeof dir, "%s", path);
-        char *cut = strrchr(dir, '/');
-#ifdef _WIN32
-        char *bs = strrchr(dir, '\\');
-        if (!cut || (bs && bs > cut)) cut = bs;
-#endif
-        if (cut) *cut = 0, plat_file_mkdir_p(dir);
-        dir_made = 1;
+    if (!plat_mutex_trylock(&g_coords_feed.lock)) return;   // never block the present thread
+    if (!g_coords_feed.started) {
+        if (!plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0)) {
+            plat_mutex_unlock(&g_coords_feed.lock);
+            return;
+        }
+        g_coords_feed.started = true;
     }
-    if (!plat_file_write_atomic(path, text, (size_t)n) && !told) {
-        told = 1;
-        rt_log("coords: cannot write the live position feed %s", path);
-    }
+    memcpy(g_coords_feed.text, text, (size_t)n);
+    g_coords_feed.len = (size_t)n;
+    g_coords_feed.pending = true;
+    plat_cond_signal(&g_coords_feed.wake);
+    plat_mutex_unlock(&g_coords_feed.lock);
+    last_xyz[0] = xyz[0], last_xyz[1] = xyz[1], last_xyz[2] = xyz[2];
+    last_push = now;
+    have_last = 1;
 }
 
 static void coords_draw(float scale) {
@@ -3441,10 +3991,13 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         set_open(0);
         return 0;
     }
-    if (g_style_scale != scale) {
+    int theme = menu_theme_current();
+    if (g_style_scale != scale || g_style_theme != theme) {
+        style_init(g_base_style, theme);
         ImGui::GetStyle() = g_base_style;
         ImGui::GetStyle().ScaleAllSizes(scale);
         g_style_scale = scale;
+        g_style_theme = theme;
     }
     list_gpus(t->instance);
     ImGuiIO &io = ImGui::GetIO();
@@ -3453,7 +4006,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         io.ClearInputKeys();
         io.ClearInputMouse();
         g_last_ns = 0;
-        g_focus_page = g_tab_request >= 0 ? g_tab_request : g_tab;   // opening: the first row has the cursor
+        if (g_tab_request >= 0) g_focus_page = g_tab_request;   // opening on a given tab: its first row has the cursor
+        else opt_focus_restore();   // reopening: the cursor and the scroll stay where the player left them
         if (GImGui->OpenPopupStack.Size) ImGui::ClosePopupToLevel(0, false);   // a confirmation left open on closing
         g_modal = false;
     }
@@ -3473,6 +4027,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
     int folders_wait = open ? folders_tick(false) : 0;   // before the rows, whose notes it sets
+    if (open) menu_bg_frame(t);   // the background draw list: under every window
     if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
     toast_draw(t, scale);

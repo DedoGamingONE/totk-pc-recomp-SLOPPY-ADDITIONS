@@ -19,6 +19,8 @@ public sealed class RecompTkRom : ITkRom
     private readonly SafeFileHandle _romfsHandle;
     private readonly Dictionary<string, (long Offset, int Size)> _exact;
     private readonly Dictionary<string, (long Offset, int Size)> _nocase;
+    private readonly Dictionary<string, string> _baseOverrides = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _malsByLocale = new(StringComparer.OrdinalIgnoreCase);
     private readonly TkChecksums _checksums;
     private readonly TkPackFileLookup _packFileLookup;
 
@@ -34,6 +36,8 @@ public sealed class RecompTkRom : ITkRom
             (_exact, _nocase) = indexBinPath is not null
                 ? LoadBinaryIndex(indexBinPath)
                 : LoadJsonIndex(indexJsonPath!);
+
+            AvailableLocales = DiscoverLocales(_exact.Keys, _malsByLocale);
 
             using (var regionLangMask = ReadRaw("System/RegionLangMask.txt")) {
                 if (regionLangMask.IsEmpty) {
@@ -91,6 +95,7 @@ public sealed class RecompTkRom : ITkRom
 
     public int GameVersion { get; }
     public string NsoBinaryId { get; }
+    public IReadOnlyList<string> AvailableLocales { get; }
     public TkZstd Zstd { get; }
     public IDictionary<string, string> AddressTable { get; }
     public Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> EventFlowVersions { get; }
@@ -134,9 +139,24 @@ public sealed class RecompTkRom : ITkRom
         _romfsHandle.Dispose();
     }
 
+    public string? FindMalsPath(string locale)
+        => _malsByLocale.TryGetValue(locale, out var path) ? path : null;
+
+    public void AddBaseOverride(string relativeFilePath, string hostFilePath)
+    {
+        var key = relativeFilePath.Replace('\\', '/').TrimStart('/');
+        _baseOverrides[key] = hostFilePath;
+    }
+
     private RentedBuffer<byte> ReadRaw(string relativeFilePath)
     {
         var key = relativeFilePath.Replace('\\', '/').TrimStart('/');
+        if (_baseOverrides.TryGetValue(key, out var overridePath)) {
+            byte[] bytes = File.ReadAllBytes(overridePath);
+            var ovBuf = RentedBuffer<byte>.Allocate(bytes.Length);
+            bytes.AsSpan().CopyTo(ovBuf.Span);
+            return ovBuf;
+        }
         if (!_exact.TryGetValue(key, out var entry) && !_nocase.TryGetValue(key, out entry)) {
             return default;
         }
@@ -245,5 +265,29 @@ public sealed class RecompTkRom : ITkRom
         }
 
         return (exact, nocase);
+    }
+
+    private static string[] DiscoverLocales(IEnumerable<string> paths, Dictionary<string, string> malsByLocale)
+    {
+        var versions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths) {
+            // Expected shape: Mals/<4-char>.Product.<digits>.sarc.zs
+            if (!path.StartsWith("Mals/", StringComparison.Ordinal)
+                || !path.EndsWith(".sarc.zs", StringComparison.Ordinal)) {
+                continue;
+            }
+            string file = path["Mals/".Length..^".sarc.zs".Length];
+            int dot1 = file.IndexOf(".Product.", StringComparison.Ordinal);
+            if (dot1 != 4) continue;
+            string locale = file[..4];
+            if (!int.TryParse(file[(dot1 + ".Product.".Length)..], out int ver)) continue;
+            if (!versions.TryGetValue(locale, out int prev) || ver > prev) {
+                versions[locale] = ver;
+                malsByLocale[locale] = path;
+            }
+        }
+        var locales = malsByLocale.Keys.ToArray();
+        Array.Sort(locales, StringComparer.Ordinal);
+        return locales;
     }
 }

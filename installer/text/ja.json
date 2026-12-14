@@ -256,5 +256,8 @@
  "ui.merge_preview_summary": "{count} mod archive(s) ready to merge ({entries} entries):",
  "ui.merge_time_preview": "Estimated merge time: about {low} - {high}",
  "ui.merge_rebuild_preview": "Estimated code rebuild after merge: about {time}",
- "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)"
+ "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
+ "ui.preset": "このPC向けのおすすめ設定: {device}",
+ "ui.preset_reset": "おすすめに戻す",
+ "ui.preset_reset_done": "totk.ini をおすすめプリセット ({device}) にリセットしました。"
 }

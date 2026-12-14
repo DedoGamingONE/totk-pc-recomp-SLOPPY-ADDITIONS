@@ -1,4 +1,5 @@
-// Builds two small .tkcl mods that touch the same files, for tests/mod_system_check.py: the check prepares each mod on
+// Builds two overlapping mods and a separate Options.tkcl for tests/mod_system_check.py --options-fixture.
+// The check prepares each overlapping mod on
 // its own, merges only the files they share (totk_tkmerge merge --only) and compares the result with one full merge.
 //
 //   dotnet run --project tests/tkmerge_fixtures -- --romfs <install> --out <dir>
@@ -14,6 +15,7 @@ using BymlLibrary;
 using SarcLibrary;
 using TkSharp.Core;
 using TkSharp.Core.IO.Caching;
+using TkSharp.Core.Models;
 using TkSharp.Data.Embedded;
 using TkSharp.Packaging;
 using TotkTkMerge;
@@ -105,6 +107,23 @@ foreach (var mod in new[] { "A", "B" }) {
     using var output = File.Create(Path.Combine(outDir, $"{mod}.tkcl"));
     await project.Package(output, rom);
 }
+
+// Two mutually exclusive choices with distinct output paths make it easy to check the selected option on disk.
+Put("Options", same, Changed(Vanilla(same), 0x33));
+var choices = new TkProject(Path.Combine(outDir, "src", "Options"));
+choices.Mod.Name = "Option fixture";
+choices.Mod.Version = "1.0.0";
+choices.Mod.Author = "TotK Recomp tests";
+var group = new TkModOptionGroup { Name = "Voice", Type = OptionGroupType.SingleRequired };
+choices.Mod.OptionGroups.Add(group);
+foreach (var (name, path) in new[] { ("First", onlyA), ("Second", onlyB) }) {
+    Put(name, path, Changed(Vanilla(path), 0x55));
+    var option = new TkModOption { Name = name, IsDefaultSelected = name == "First" };
+    group.Options.Add(option);
+    choices.RegisterItem(option, Path.Combine(outDir, "src", name));
+}
+using (var output = File.Create(Path.Combine(outDir, "Options.tkcl")))
+    await choices.Package(output, rom);
 
 Console.WriteLine($"pack members: {string.Join(", ", members)}");
 return 0;

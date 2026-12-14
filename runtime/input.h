@@ -172,6 +172,13 @@ uint16_t rumble_motor(float a, float curve, float strength);
 // TOTK_RUMBLE_TRIGGERS=1: input_rumble also drives the impulse triggers (Xbox) with the high motor's value.
 int input_rumble_triggers_enabled(void);
 
+// DualSense (PS5) status: 1 while a DualSense controller is open and connected (0 for Xbox, Switch or no pad).
+// input_dualsense_battery fills *percent (0..100, or -1 if unknown) and *power_state (PAD_POWER_*) from
+// SDL_GetGamepadPowerInfo polled on the gamepad thread; returns 1 when a DualSense power state is known. Any thread.
+enum { PAD_POWER_NONE = 0, PAD_POWER_BATTERY, PAD_POWER_CHARGING, PAD_POWER_CHARGED };
+int input_dualsense_connected(void);
+int input_dualsense_battery(int *percent, int *power_state);
+
 // Motion (TOTK_MOTION=0 turns it off, live). input_motion_start starts the sensor thread once: every 4 ms it reads the
 // gamepad's gyro and accelerometer (when it has them) and feeds motion_global(). Callable from any thread.
 void input_motion_start(void);
@@ -194,6 +201,9 @@ int motion_calibration_enabled(void);
 // The drift tracker's switch (gyro_auto_bias, live): the drift left after calibration, learned while the controller
 // lies still, is subtracted too.
 int motion_auto_bias_enabled(void);
+// The roll-free switch (gyro_roll_free, live): the fusion takes each sample as the same motion of a controller that
+// is not rolled, so tilting a rolled handheld up or down aims up or down only (motion_fusion.c roll_free).
+int motion_roll_free_enabled(void);
 // SDL sensor values (accelerometer m/s^2, gyro rad/s, SDL gamepad axes) to the Switch controller frame motion_feed
 // takes (acceleration in G as gravity reads, rotation rad/s). The mapping is documented in input_win.c.
 void input_motion_axes(const float sdl_acc[3], const float sdl_gyro[3], double acc_g[3], double gyro[3]);

@@ -29,12 +29,22 @@ typedef enum {
                         // is missing or for another mod list or order
 } ModProblem;
 
+// The prepared archive owns the option metadata. The menu edits the selection for the next start.
+typedef struct {
+    const char *group, *name, *description, *id;
+    int single, required, is_default, selected;
+} ModOption;
+
 typedef struct {
     char name[256];        // folder name, UTF-8
     char romfs[2048];      // UTF-8 path of its RomFS root; "" none
     char exefs[2048];      // UTF-8 path of its ExeFS folder; "" none
     char cheats[2048];     // UTF-8 path of its cheats folder; "" none
+    ModOption *options;
+    int option_count, custom_options;
     int kind, enabled;     // kind: MOD_SUBSDK for any code module
+    uint64_t texture_grow_kib;   // pack metadata follows the mod when the menu reorders it
+    int hdpack_4k;                // matches the HDPacks 4K v1.0 texture inventory
     int id;                // its place in the scan: names it in the conflict table, whatever the menu moves
     int no_code;           // its switch "use without its code" (TOTK_MODS_NO_CODE)
     int without_code;      // the scan's: no_code or TOTK_MODS_WITHOUT_CODE (every mod); the code parts it cannot run
@@ -93,6 +103,7 @@ ModInfo *mods_at(int i);           // 0 = top of the order; NULL out of range
 void mods_set_enabled(int i, int on);
 void mods_set_no_code(int i, int on);   // "use without its code" (TOTK_MODS_NO_CODE)
 void mods_move(int i, int delta);  // -1 up, +1 down; nothing at the ends
+int mods_select_option(int mod, int option);   // -1 restores the archive defaults
 int mods_changed(void);            // 1 when the order or a switch differs from the start
 // After ldr_load and rt_patches_init, before any game code: the patch sets of the enabled mods' ExeFS patches on and
 // ranked by the order (rt_patch_rank: the top mod's code runs where several patch one site), the port's own sets they
@@ -101,6 +112,9 @@ void mods_exefs_switch(void);
 // 1 when the built-in Descend (patch set `descend`) may run: built for this game version, its data stored, and no
 // enabled mod replacing it. The QOL tab switches it only then (runtime/ui/menu.cpp qol_apply).
 int mods_descend_usable(void);
+// Why it may or may not run, for the QOL row: 0 not built for this game version, 1 usable, 2 its data could not all be
+// stored, 3 an enabled mod replaces it (*by: that mod's name, else ""). by may be NULL.
+int mods_descend_state(const char **by);
 // What mods_exefs_switch does with main's image at base (size bytes, code below code_end; size 0: no data stored), for
 // every enabled mod from the bottom one up, so that the top mod's data writes win where two mods write the same bytes.
 // store as for mods_exefs_data.

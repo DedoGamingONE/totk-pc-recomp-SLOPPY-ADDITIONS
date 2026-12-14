@@ -1,11 +1,11 @@
 # Custom graphics suite (SLOPPY ADDITIONS fork)
 
-This fork of TotK Recomp (base 0.5.2, game **1.2.1** or **1.4.3**) adds a custom rendering suite on top of the stock
+This fork of TotK Recomp (game **1.2.1** or **1.4.3**) adds a custom rendering suite on top of the stock
 port: scene-stage colour grading, a free camera with photo tools, screen-space AO/GI/reflections, hardware ray tracing,
 hardware MSAA, a GPU/CPU pipeline profiler, and a packaging tool for a self-contained custom setup.
 
-It is **not merged upstream** and it is **experimental**: visual bugs and crashes are expected, and ray tracing has not
-been re-measured on the 0.5.2 base. The costs below were measured on the earlier 0.5.1 base with game 1.2.1.
+The graphics suite is experimental. Enable one option at a time and leave hardware ray tracing off.
+The timings below were recorded on the earlier 0.5.1 base with game 1.2.1.
 
 How each feature was built: [graphics-suite-devlog.md](graphics-suite-devlog.md).
 
@@ -77,6 +77,9 @@ Full-resolution **XeGTAO** horizon-based AO with a depth-aware bilateral denoise
 **Hi-Z SSR** for reflections and **multi-bounce SSGI** for diffuse GI, both at half resolution against a shared 5-level
 Hi-Z depth pyramid, with an **A-Trous wavelet denoise** and a bilateral apply.
 
+- SSR reads material smoothness from the full-resolution G-buffer after upsampling. This keeps reflections off matte
+  pixels even when they share a depth with glossy neighbours. If the matching normal and smoothness texture is
+  unavailable, the renderer skips the extra reflections for that pass. SSGI can still run.
 - Ray budgets scale with quality: SSGI 2/4/6 rays at 10/14/18 steps, SSR 24/40/64 steps.
 - **On:** the **Lighting** tab (Screen-space reflections, Screen-space GI); keys `ssr_quality`, `ssr_strength`,
   `ssgi_quality`, `ssgi_bounce` and `ssrt_debug`.
@@ -105,9 +108,8 @@ alpha-tested cutouts, and temporal accumulation.
 - **Grass:** alpha-tested grass blades shadow each other in the ray-traced sun term, so grass fields look darker than
   with the shadow map alone, which leaves grass out.
 - **Cost:** 1.59 ms, 10 % of the custom cost: the cheapest custom module per frame.
-- **Caveats:** experimental, and partly broken in the 1.3 line, so leave it off unless you are testing. The RT
-  geometry is a coarse proxy: as of `aa9d71a` the static classification yields **zero** static triangles. Debug
-  views draw the sky and HUD on top.
+- **Known issue.** Release 1.4 fixed missing objects, but shadows still flicker. The [Lighting tab](settings-gallery.md#lighting)
+  marks hardware ray tracing as broken. Leave it off. The cost above comes from an earlier build.
 
 ### Hardware MSAA
 
@@ -207,35 +209,33 @@ The profiler's own breakdown of a full-stack frame (20.7 ms GPU total, base game
 | XeGTAO | 0.97 | 6 % |
 | SMAA / colour / present | 0.56 | 4 % |
 
-MSAA and the half-resolution GI denoise dominate; hardware ray tracing is the cheapest module per frame, which is the
-main argument for the RT direction in `implementation_plan.md`.
+MSAA and the half-resolution GI denoise accounted for most of the additional GPU time in this test.
 
 ## Known issues
 
-Honest list, current as of `aa9d71a`.
+- **Hardware ray tracing** still causes flickering shadows. Release 1.4 restored missing static geometry,
+  but the [Lighting tab](settings-gallery.md#lighting) marks the feature as broken in 1.4.3.
+- **Shadow maps and grass range** share a memory budget with textures. The old recommendation to stay at or
+  below 1536 came from a boot crash on an earlier build. Check the [current limits](#settings) for your game
+  update. Leave **Extra texture heap** at **0** for [HDPacks](mods.md#hd-texture-packs).
 
-- **`shadow_res = 2048` crashes the game at boot.** `FATAL: access violation ... reading address 0x30` in a `memcpy` at
-  `main+0x110c094`, before graphics initialisation. **1024 and 1536 are fine**, including `1536 × shadow_scale 2` which
-  draws a 3072² map, so the limit is the page value the patch writes, not the final texture size. Use ≤ 1536.
+### Earlier test results
+
+These observations come from build `aa9d71a` and have not all been retested on the latest release.
+
 - **8× MSAA + supersample shading stipples** hair and other alpha-tested surfaces; 4× standard is clean.
 - **SSR/SSGI contribution is unproven in dim scenes** — both debug buffers are nearly black in the cave test scene; needs
   a daylight water/metal A/B.
 - **The denoise is spatial only.** There is no temporal accumulation yet, so single-frame noise cannot converge:
   half-res SSGI shows blotches on smooth surfaces and occasional bright speckles (unclamped fireflies).
 - **Screen-space effects are half resolution** (SSR/SSGI) while XeGTAO and SMAA are full resolution.
-- **RT geometry is a coarse proxy.** M6 captures only the `SCENE_PASS_GBUF` pass, missing `pass 0037/0038` (the primary
-  opaque draws: characters, terrain, cliffs). Phase 10A widens the capture and adds the world cache, but as of
-  `aa9d71a` the static classification yields **zero** static triangles — the cache is allocated and empty.
 - **Captures are 8-bit.** `save_capture()` re-quantises a 10-bit dithered frame to 8-bit PNG, so screenshots show more
   banding than the display does.
-- **The distributable ZIP is not produced yet.** `tools/make_custom_setup.py` builds the folder; the `--zip` step and the
-  final v2/v3 proofs are outstanding.
 
 ## Trying it
 
-1. Build the runtime lib with `tools/build_game.py` as documented in [building.md](building.md), then deploy to a test
-   install (do not overwrite a working install).
-2. Start with everything off and confirm parity with the stock port.
+1. [Install the latest release](../README.md#installing) or [build from source](building.md).
+2. Start with the default graphics settings and take a frame time reading for comparison.
 3. Enable one feature at a time from the F1 menu's **Screen** tab and the **Lighting**, **Anti-aliasing**, **Color**,
    **Camera** and **Free camera** tabs, checking the log for `0 validation errors` on each step.
    `TOTK_VK_VALIDATION=1` turns Vulkan validation on during testing.

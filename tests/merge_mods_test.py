@@ -39,13 +39,14 @@ class MergeDiscoveryTest(unittest.TestCase):
             found = merge.discover_tkcl_mods(dest)
             self.assertEqual([m.name for m in found], ['good.tkcl'])
 
-    def test_mods_key_matches_c_fnv(self):
+    def test_runtime_key_matches_c_fnv(self):
         inputs = [merge.TkclInput('ZGW-1.0.8.tkcl', Path('ZGW-1.0.8.tkcl'), 2680077376, 0)]
-        k = merge.mods_key(inputs)
+        with tempfile.TemporaryDirectory() as td:
+            k = merge.runtime_key(Path(td), inputs, False)
         self.assertEqual(len(k), 8)
         # Recompute independently matching runtime/mods.c resolve_merged_archives()
         h = 0x811C9DC5
-        for b in b'ZGW-1.0.8.tkcl\x002680077376\x00':
+        for b in b'\0\0ZGW-1.0.8.tkcl\x002680077376\x00':
             h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
         self.assertEqual(k, f'{h:08X}')
 
@@ -59,7 +60,13 @@ class MergeDiscoveryTest(unittest.TestCase):
 
             mroot = merge.merged_root(dest)
             (mroot / 'romfs').mkdir(parents=True)
-            merge.write_stamp(mroot, inputs, 'abc123', {'game_version': 121, 'written_files': 10, 'written_bytes': 100})
+            pid = merge.prepare_id(inputs[0], 'abc123')
+            folder = merge.prepared_dir(dest, pid)
+            (folder / 'romfs').mkdir(parents=True)
+            (folder / merge.INDEX_NAME).touch()
+            (folder / merge.PREPARE_STAMP).write_text('game=\n')
+            merge.write_stamp(mroot, inputs, 'abc123', merge.archives_key(inputs, 'abc123'),
+                              {'a.tkcl': pid}, 0, [], [])
             self.assertTrue(merge.merge_is_current(dest, inputs, 'abc123'))
             self.assertFalse(merge.merge_is_current(dest, inputs, 'different_helper_id'))
 
@@ -67,6 +74,48 @@ class MergeDiscoveryTest(unittest.TestCase):
             (dest / 'mods' / 'a.tkcl').write_bytes(b'hello world')
             inputs2 = merge.discover_tkcl_mods(dest)
             self.assertFalse(merge.merge_is_current(dest, inputs2, 'abc123'))
+
+    def test_prepare_settings_and_missing_index(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            (dest / 'mods').mkdir()
+            (dest / 'mods/a.tkcl').touch()
+            (dest / 'totk.ini').write_text('[language]\nlang = de\n[mods]\nmods_options = a.tkcl=\n')
+            m, = merge.discover_all_tkcl(dest)
+            self.assertEqual(merge.game_locale(dest), 'EUde')
+            self.assertEqual(merge.read_ini_mod_options(dest), {'a.tkcl': ''})
+            pid = merge.prepare_id(m, '', 'EUde', '')
+            self.assertNotEqual(pid, merge.prepare_id(m, '', 'EUde'))
+            self.assertNotEqual(pid, merge.prepare_id(m, '', 'USen', ''))
+            folder = merge.prepared_dir(dest, pid)
+            (folder / 'romfs').mkdir(parents=True)
+            (folder / merge.PREPARE_STAMP).write_text('game=\n')
+            self.assertEqual(merge.unprepared(dest), [m])
+            (folder / merge.INDEX_NAME).touch()
+            self.assertFalse(merge.unprepared(dest))
+
+    def test_mixed_priority_and_same_size_folder_edit(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            folder = dest / 'mods/B/RomFS'
+            folder.mkdir(parents=True)
+            pack = folder / 'test.pack.zs'
+            pack.write_bytes(b'abc')
+            (dest / 'mods/A.tkcl').touch()
+            inputs = merge.discover_tkcl_mods(dest)
+            indexes = {'A.tkcl': {pack.name: '3:123', 'sound.bwav': '1:234'}}
+            (folder / 'sound.bwav').touch()
+            shared, _, before = merge.folder_conflicts(dest, indexes)
+            self.assertEqual(shared, [pack.name])
+            key = merge.runtime_key(dest, inputs, True)
+            (dest / 'totk.ini').write_text('[mods]\nmods_order = B|A.tkcl\n')
+            self.assertNotEqual(key, merge.runtime_key(dest, inputs, True))
+            t = pack.stat().st_mtime + 5
+            pack.write_bytes(b'def')
+            os.utime(pack, (t, t))
+            self.assertNotEqual(before, merge.folder_conflicts(dest, indexes)[2])
+            (dest / 'totk.ini').write_text('[mods]\nmods_disabled = B\n')
+            self.assertFalse(merge.folder_conflicts(dest, indexes)[0])
 
     def test_calibration_ema(self):
         with tempfile.TemporaryDirectory() as td:

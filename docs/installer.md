@@ -7,18 +7,19 @@ setup folder can be deleted after the install and the install folder moved.
 
 ## What the player does
 
-1. Downloads `TotK-Setup-<version>-windows.zip` from GitHub Releases (none is published yet), unpacks it anywhere and
-   starts `TotK-Setup.exe`.
-2. Picks:
-   - the base game (XCI or NSP) and the 1.1.0, 1.2.1 or 1.4.3 update (NSP); an NSZ or XCZ (compressed by the nsz
-     tool) works as it is, the setup unpacks it itself;
-   - their `prod.keys`;
-   - optionally the firmware folder (`system/Contents/registered` of an unpacked firmware or an emulator's install),
-     needed for Chinese, Korean and Traditional Chinese text;
-   - the game language and the install folder.
-3. Waits for the setup, one time. The window shows each step and its progress.
-4. Plays `totk.exe` from the install folder. The setup folder and the source NSP or XCI (or NSZ, XCZ) can be deleted,
-   and the install folder can be moved: code mods rebuild the game with the build kit inside it.
+Download the setup for your platform from the [latest release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest).
+For [experimental Linux](../README.md#linux-experimental), make the `-linux-x86_64.AppImage` executable and run it
+from the desktop. To update, run the new AppImage on the same install folder.
+
+### Windows setup
+
+1. Unpack `SLOPPY-ADDITIONS-<version>-windows.zip` and start `TotK-Setup.exe`.
+2. Select your base game (XCI or NSP), update (NSP) and `prod.keys`. Setup also unpacks NSZ and XCZ files.
+   Game updates **1.2.1** and **1.4.3** are recommended. The installer accepts **1.1.0**, which is untested on this fork.
+3. Choose the game language and install folder. For Chinese, Korean or Traditional Chinese text, select the
+   firmware folder (`system/Contents/registered` from unpacked firmware or an emulator installation).
+4. Wait for setup to finish, then launch `totk.exe` from the install folder. The installed build kit handles
+   code mod rebuilds. Keep your original game dump separate from the setup and install folders.
 
 The install folder (`main.c` `portable_paths()` reads this layout; it stays portable):
 

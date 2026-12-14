@@ -41,11 +41,12 @@ except ImportError:
 from . import ini
 from . import layout as layouts
 from . import merge
+from . import presets
 from . import recent
 from . import screens
 from . import updatecheck
 from .guilogic import (DONE, FAILED, PENDING, RUNNING, SKIPPED, UI_LANGUAGE_LABELS, UI_LANGUAGES, Catalog, Form, Model,
-                       Process, amount, default_game_language, describe_event, fsr_default, parse_line,
+                       Process, amount, default_game_language, describe_event, fsr_default, load_gfx_costs, parse_line,
                        windows_ui_language)
 
 POLL_MS = 100
@@ -460,17 +461,36 @@ class App:
         ttk.Entry(grid, textvariable=self.vars['dest']).grid(row=i + 1, column=1, sticky='ew', pady=gap)
         self.button(grid, 'ui.browse', self.pick_dest).grid(row=i + 1, column=2, padx=(dpi.px(8), 0))
         # On by default and named with its source and licence: the player sees what is downloaded and can untick it.
-        # The source and licence line is the first one under More details.
+        # The source and licence line is the first one under More details; the one-line GPU cost comes from gfx_costs.h.
+        costs = load_gfx_costs(self.layout.runtime)
         self.dlss_var = tk.BooleanVar(value=True)
         dlss = ttk.Checkbutton(content, variable=self.dlss_var)
         self.bind_text(dlss, 'text', 'ui.dlss')
         dlss.pack(anchor='w', pady=(dpi.px(12), 0))
+        if 'TOTK_DLSS' in costs:
+            ttk.Label(content, text=costs['TOTK_DLSS'], style='Muted.TLabel',
+                      wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
         # Ticked by default with an AMD display adapter only (guilogic.fsr_default); the player can tick it on any GPU.
         # Its source and licence line follows DLSS's under More details.
         self.fsr_var = tk.BooleanVar(value=fsr_default(screens.windows_adapter_names()))
         fsr = ttk.Checkbutton(content, variable=self.fsr_var)
         self.bind_text(fsr, 'text', 'ui.fsr')
         fsr.pack(anchor='w', pady=(dpi.px(4), 0))
+        if 'TOTK_SCENE_UPSCALER' in costs:
+            ttk.Label(content, text=costs['TOTK_SCENE_UPSCALER'], style='Muted.TLabel',
+                      wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+        # Per-device recommended preset: ticked on fresh installs, with a one-click reset button for existing installs.
+        self.detected_preset = presets.detect_current()
+        preset_row = ttk.Frame(content)
+        preset_row.pack(fill='x', pady=(dpi.px(8), 0))
+        self.preset_var = tk.BooleanVar(value=True)
+        preset_chk = ttk.Checkbutton(preset_row, variable=self.preset_var)
+        self.bind_text(preset_chk, 'text', 'ui.preset', device=self.detected_preset.label)
+        preset_chk.pack(side='left', anchor='w')
+        self.preset_reset_btn = self.button(preset_row, 'ui.preset_reset', self.reset_preset_now)
+        self.preset_reset_btn.pack(side='right')
+        ttk.Label(content, text=self.detected_preset.summary, style='Muted.TLabel',
+                  wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
         # The explanations stay out of the way until asked for: a link opens them under it
         self.details_toggle = ttk.Label(content, style='Link.TLabel', cursor='hand2', takefocus=True)
         self.bind_text(self.details_toggle, 'text', 'ui.more_details')
@@ -655,7 +675,21 @@ class App:
     def form(self):
         return Form(base=self.vars['base'].get(), update=self.vars['update'].get(), keys=self.vars['keys'].get(),
                     firmware=self.vars['firmware'].get(), lang=self.selected_lang(), dest=self.vars['dest'].get(),
-                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get())
+                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get(), preset=self.preset_var.get())
+
+    def reset_preset_now(self):
+        """One-click reset: write the detected recommended preset into an existing install folder's totk.ini."""
+        self.preset_var.set(True)
+        dest = self.vars['dest'].get().strip()
+        if dest and (Path(dest) / 'totk.ini').is_file():
+            try:
+                ini.write(Path(dest), self.selected_lang(), self.layout.ini_example,
+                          preset=self.detected_preset.settings, force_preset=True)
+                self.update_hint.configure(text=self.cat('ui.preset_reset_done', device=self.detected_preset.label))
+                self.fit()
+            except OSError as e:
+                self.form_error.configure(text=self.cat('cleanup.ini_failed', detail=str(e)))
+                self.fit()
 
     def set_prefill(self, name, value):
         self.programmatic = True

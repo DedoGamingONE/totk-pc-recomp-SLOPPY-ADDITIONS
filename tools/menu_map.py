@@ -37,7 +37,7 @@ RAIL = [
     ('Graphics', ['SCREEN', 'LIGHTING', 'AA', 'COLOR']),
     ('Camera', ['CAMERA', 'FREECAM']),
     ('System', ['CONTROLS', 'KEYBINDS', 'SOUND', 'GENERAL', 'ADVANCED']),
-    ('Extras', ['AMIIBO', 'MODS', 'CHEATS', 'QOL']),
+    ('Extras', ['AMIIBO', 'MODS', 'TEXPACKS', 'CHEATS', 'QOL']),
 ]
 
 CONTROL = {
@@ -49,7 +49,24 @@ INI_CONTINUATION = re.compile(r'^\s*#\s+#')  # the wrapped second half of an inl
 ROWS = r'(opt_[a-z_]+)\s*\(\s*"(TOTK_[A-Z0-9_]+)"\s*,\s*(UI_MENU_[A-Z0-9_]+)'
 GROUP = r'opt_group\(\s*(UI_MENU_[A-Z0-9_]+)\s*\)'
 HELPER_CALL = r'\b(row_[a-z0-9_]+)\(\)'
-HELPER_DEF = r'static void (row_[a-z0-9_]+)\s*\('
+HELPER_DEF = r'static (?:void|const char \*)\s*(row_[a-z0-9_]+)\s*\('
+GFX_COSTS = ROOT / 'runtime/ui/gfx_costs.h'
+
+
+def gfx_costs():
+    """{key: note} read from runtime/ui/gfx_costs.h (the single source of truth for Graphics-tab cost notes)."""
+    if not GFX_COSTS.is_file():
+        return {}
+    src = GFX_COSTS.read_text(encoding='utf-8')
+    consts = {
+        m.group(1): m.group(2)
+        for m in re.finditer(r'static const char (kGfxCost[A-Za-z0-9_]+)\[\]\s*=\s*"([^"]*)";', src)
+    }
+    return {
+        m.group(1): consts[m.group(2)]
+        for m in re.finditer(r'\{"([^"]+)",\s*(kGfxCost[A-Za-z0-9_]+)\}', src)
+        if m.group(2) in consts
+    }
 
 
 def body(src, start):
@@ -78,12 +95,15 @@ def english_labels():
 
 
 def defaults():
-    """key -> default from totk.ini.example, where the example records one (keys there are lower case, no TOTK_)."""
+    """Read defaults from the example file and the settings reference."""
     out = {}
-    if not INI.exists():
-        return out
     for line in INI.read_text(encoding='utf-8').splitlines():
-        m = re.match(r'\s*#?\s*([a-z0-9_]+)\s*=\s*([^#\n]+?)\s*$', line)
+        m = INI_ENTRY.match(line)
+        if m:
+            out.setdefault(m.group(1), m.group(2).partition('#')[0].strip())
+    # Advanced options can have their only documented default in the settings reference.
+    for line in SETTINGS.read_text(encoding='utf-8').splitlines():
+        m = re.match(r'^\| `([a-z0-9_]+)` \(default `([^`]+)`\)', line)
         if m:
             out.setdefault(m.group(1), m.group(2))
     return out
@@ -158,6 +178,7 @@ def helpers(src):
         'row_window_size': 'Window size', 'row_output_res': 'Output resolution', 'row_gpu': 'Graphics card',
         'row_render_scale': 'Render scale', 'row_hud_width': 'HUD width', 'row_present_mode': 'Presentation',
         'row_resolution': 'Resolution', 'row_shadow_res': 'Shadow resolution', 'row_monitor': 'Monitor',
+        'row_scene_upscaler': '3D scene upscaler',
     }
     out = {}
     for m in re.finditer(HELPER_DEF, src):
@@ -267,14 +288,15 @@ def render_overview(labels, tab_rows, tab_dir_name):
     a('')
     a('The port\'s settings live in an in-game menu (**F1**). This page is that menu written out: the same tabs, the same')
     a('rows in the same order, and the ini key each row writes. It is generated from the source that builds the menu —')
-    a('`runtime/ui/menu.cpp` for the order, `runtime/ui_text.c` for the labels, `totk.ini.example` for the recorded')
+    a('`runtime/ui/menu.cpp` for the order, `runtime/ui_text.c` for the labels, `totk.ini.example` and `settings.md` for the recorded')
     a('defaults — by `tools/menu_map.py`. Each tab page below carries a menu-only screenshot (`images/tabs/<tab>.png`)')
-    a('shot with `menu_test` on black before the game drew its first frame, so no game picture is in it; the README also')
-    a('uses [`images/menu-lighting.png`](images/menu-lighting.png) and [`images/menu-cheats.png`](images/menu-cheats.png).')
+    a('shot with `menu_test` on black before the first game frame.')
     a('')
     a('A row changes nothing until the menu closes; some rows only take effect after a restart, which the row itself says.')
     a('Every key is documented, in `totk.ini.example` for player settings and in [`settings.md`](settings.md) for the')
     a('rest, including the ones this menu does not show.')
+    a('')
+    a('See the [settings gallery](settings-gallery.md) for examples of exact values, camera paths and presets.')
     a('')
     a('## The window')
     a('')
@@ -293,12 +315,14 @@ def render_overview(labels, tab_rows, tab_dir_name):
     a('|  |  Free camera       |  |  Resolution patch             1920x1080 |  |           |  |')
     a('|  | System             |  |  ...                                    |  |           |  |')
     a('|  |  Controls          |  +-----------------------------------------+  +-----------+  |')
+    a('|  |  Keybinds          |                                                              |')
     a('|  |  Sound             |                                                              |')
     a('|  |  General           |                                                              |')
     a('|  |  Advanced          |                                                              |')
     a('|  | Extras             |                                                              |')
     a('|  |  Amiibo            |                                                              |')
     a('|  |  Mods              |                                                              |')
+    a('|  |  Texture packs     |                                                              |')
     a('|  |  Cheats            |                                                              |')
     a('|  |  Quality of life   |                                     [ Quit game ] [ Continue ]|')
     a('|  +--------------------+                                                             |')
@@ -337,10 +361,11 @@ def render_overview(labels, tab_rows, tab_dir_name):
     return '\n'.join(L).rstrip() + '\n'
 
 
-def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, next_slug, overview_name):
+def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, next_slug, overview_name, costs=None):
     name = menu_label(labels, tab_id)
     short = tab_id.replace('UI_MENU_TAB_', '').lower()
     group = next((g for g, members in RAIL if short.upper() in members), 'Other')
+    show_cost = group == 'Graphics' and bool(costs)
     nav = []
     if prev_slug:
         nav.append('[← previous tab](%s.md)' % prev_slug)
@@ -362,11 +387,15 @@ def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, n
     if not items:
         a('_This tab\'s rows are built at run time (a list of mods or cheats), so there are none in the source._')
     else:
-        a('| Row | ini key | Control | Default | What it does |')
-        a('|---|---|---|---|---|')
+        if show_cost:
+            a('| Row | ini key | Control | Default | What it does | GPU cost |')
+            a('|---|---|---|---|---|---|')
+        else:
+            a('| Row | ini key | Control | Default | What it does |')
+            a('|---|---|---|---|---|')
         for it in items:
             if it[0] == 'group':
-                a('| **%s** | | | | |' % menu_label(labels, it[1]))
+                a('| **%s** | | | | |%s' % (menu_label(labels, it[1]), ' |' if show_cost else ''))
                 continue
             _, key, lbl, ctl = it
             short_key = key.replace('TOTK_', '').lower()
@@ -377,9 +406,14 @@ def render_tab(tab_id, tab_slug, items, labels, defs, anchors, ini, prev_slug, n
                 cell = '[`%s`](../../totk.ini.example#L%d)' % (short_key, ini[short_key][0])
             else:
                 cell = '`%s`' % short_key
-            what = ini[short_key][1].replace('|', '\\|') if short_key in ini else ''
-            a('| %s | %s | %s | %s | %s |'
-              % (menu_label(labels, lbl), cell, ctl, defs.get(short_key, ''), what))
+            what = ini[short_key][1].replace('|', '\\|') if short_key in ini else 'See the linked settings reference.'
+            if show_cost:
+                cost = costs.get(key, '').replace('|', '\\|')
+                a('| %s | %s | %s | %s | %s | %s |'
+                  % (menu_label(labels, lbl), cell, ctl, defs.get(short_key, ''), what, cost))
+            else:
+                a('| %s | %s | %s | %s | %s |'
+                  % (menu_label(labels, lbl), cell, ctl, defs.get(short_key, ''), what))
     a('')
     a('---')
     a('')
@@ -395,6 +429,7 @@ def build_pages(overview=OVERVIEW):
     tab_rows = tabs(src)
     anchors = settings_anchors()
     ini = ini_entries()
+    costs = gfx_costs()
     tab_dir = overview.parent / overview.stem
     slugs = [slug(menu_label(labels, tab_id)) for tab_id, _ in tab_rows]
     if len(set(slugs)) != len(slugs):
@@ -406,7 +441,7 @@ def build_pages(overview=OVERVIEW):
         pages[page] = render_tab(tab_id, slugs[i], items, labels, defs, anchors, ini,
                                  slugs[i - 1] if i else None,
                                  slugs[i + 1] if i + 1 < len(slugs) else None,
-                                 overview.name)
+                                 overview.name, costs=costs)
         for it in items:
             if it[0] == 'row':
                 key = it[1].replace('TOTK_', '').lower()

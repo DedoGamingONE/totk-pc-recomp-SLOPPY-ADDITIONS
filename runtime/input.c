@@ -54,6 +54,15 @@ static uint64_t next_scan;
 static volatile int32_t rumble_ready;   // the open gamepad has rumble motors (what input_rumble returns)
 static void rumble_cancel(void);
 static int pad_rumble;               // the open gamepad has rumble motors
+static int pad_dualsense;            // the open gamepad is a PS5 DualSense (not Steam Input's virtual pad)
+static volatile int32_t ds_connected;          // pad_dualsense for any thread (input_dualsense_connected)
+static volatile int32_t ds_bat_pct = -1;       // last polled DualSense battery % (-1 unknown)
+static volatile int32_t ds_bat_state;          // last polled DualSense PAD_POWER_* state
+static int ds_applied_strength = -1;           // -1 untouched, 0 cleared, 1..100 active trigger resistance
+static int ds_applied_led = -1;                // -1 untouched, or DS_LED_* last sent to this pad
+static uint64_t ds_next_bat_ns;                // next SDL_GetGamepadPowerInfo poll time
+static int ds_exit_registered;
+static void dualsense_reset_state(void);
 static volatile int32_t pad_labels[4];  // ... and the labels of its south, east, west, north buttons (PAD_LABEL_*), any thread
 static int pad_east_a;               // ... and labels its east face button A (Nintendo layout under TOTK_PAD_LAYOUT=auto)
 static int pad_layout = -1;          // PAD_LAYOUT_* in effect for the open gamepad, -1 to pick again; live (cfg_version)
@@ -563,12 +572,14 @@ static void scan_pads(void) {
         else SDL_CloseGamepad(pad);
         pad = NULL;
         pad_hidden = 0;
+        dualsense_reset_state();
         plat_xchg32(&rumble_ready, 0);
         rumble_cancel();
     }
     if (pad) {
         plat_xchg32(&rumble_ready, 0);
         rumble_cancel();
+        dualsense_reset_state();
         SDL_CloseGamepad(pad); pad = NULL; sensor_pad = 0; sensor_ok = 0;
         // Its bias and an attempt collecting from it go with it; the next pad gets its own in pad_bias_select.
         motion_bias_reset(motion_global());
@@ -592,6 +603,13 @@ static void scan_pads(void) {
     if (!pad) return;
     pad_hidden = steam_hidden_n && steam_hidden_id(SDL_GetGamepadID(pad));
     pad_rumble = SDL_GetBooleanProperty(SDL_GetGamepadProperties(pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+    pad_dualsense = SDL_GetGamepadType(pad) == SDL_GAMEPAD_TYPE_PS5 && !steam_virtual(pad);
+    ds_applied_strength = -1;
+    ds_applied_led = -1;
+    ds_next_bat_ns = 0;
+    plat_xchg32(&ds_bat_pct, -1);
+    plat_xchg32(&ds_bat_state, PAD_POWER_NONE);
+    plat_xchg32(&ds_connected, pad_dualsense);
     plat_xchg32(&rumble_ready, pad_rumble);
     int east_a = SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
     plat_mutex_lock(&lock);
@@ -1527,6 +1545,161 @@ int input_rumble_triggers_enabled(void) {
     return cfg_bool("TOTK_RUMBLE_TRIGGERS");
 }
 
+// ---- DualSense (PS5): adaptive triggers, lightbar LED and battery status (SDL3 only, no raw HID) ----
+// Sony's public 47-byte DualSense output report payload (as documented in SDL3's testcontroller.c; SDL_SendGamepadEffect
+// adds the USB 0x02 or Bluetooth 0x31 framing and checksum). Only trigger effect bits are set here; speaker and audio
+// fields remain zero so game audio is never routed to the controller speaker.
+typedef struct {
+    uint8_t enable_bits1;            // 0x04 right trigger (ZR/R2), 0x08 left trigger (ZL/L2)
+    uint8_t enable_bits2;
+    uint8_t rumble_right;
+    uint8_t rumble_left;
+    uint8_t headphone_volume;
+    uint8_t speaker_volume;
+    uint8_t mic_volume;
+    uint8_t audio_enable_bits;
+    uint8_t mic_light_mode;
+    uint8_t audio_mute_bits;
+    uint8_t right_trigger_effect[11];
+    uint8_t left_trigger_effect[11];
+    uint8_t reserved1[6];
+    uint8_t enable_bits3;
+    uint8_t reserved2[2];
+    uint8_t lightbar_setup;
+    uint8_t led_brightness;
+    uint8_t player_leds;
+    uint8_t led_red;
+    uint8_t led_green;
+    uint8_t led_blue;
+} DualSenseEffect;
+_Static_assert(sizeof(DualSenseEffect) == 47, "DualSense output effect payload is 47 bytes");
+
+enum {
+    DS_LED_DEFAULT = 0,
+    DS_LED_OFF,
+    DS_LED_GREEN,
+    DS_LED_BLUE,
+    DS_LED_GOLD,
+    DS_LED_CRIMSON,
+};
+
+// Under sdl_lock: clear cached DualSense state on disconnect or switch to Steam's virtual pad.
+static void dualsense_reset_state(void) {
+    pad_dualsense = 0;
+    ds_applied_strength = -1;
+    ds_applied_led = -1;
+    ds_next_bat_ns = 0;
+    plat_xchg32(&ds_connected, 0);
+    plat_xchg32(&ds_bat_pct, -1);
+    plat_xchg32(&ds_bat_state, PAD_POWER_NONE);
+}
+
+// Under sdl_lock: send adaptive trigger modes to a connected DualSense. strength 1..100 configures bow-draw section
+// resistance (mode 0x02) on ZR/R2 and lighter continuous resistance (mode 0x01) on ZL/L2; 0 clears both motors.
+static void dualsense_send_triggers(SDL_Gamepad *g, int strength) {
+    DualSenseEffect fx = {0};
+    fx.enable_bits1 = 0x04 | 0x08;
+    if (strength > 0) {
+        if (strength > 100) strength = 100;
+        uint8_t zr_force = (uint8_t)((strength * 255 + 50) / 100);
+        uint8_t zl_force = (uint8_t)((strength * 140 + 50) / 100);
+        fx.right_trigger_effect[0] = 0x02;   // section resistance (bow draw + release snap)
+        fx.right_trigger_effect[1] = 0x20;   // start position
+        fx.right_trigger_effect[2] = 0x90;   // end position
+        fx.right_trigger_effect[3] = zr_force;
+        fx.left_trigger_effect[0] = 0x01;    // continuous resistance (shield feel)
+        fx.left_trigger_effect[1] = 0x28;    // start position
+        fx.left_trigger_effect[2] = zl_force;
+    }
+    SDL_SendGamepadEffect(g, &fx, (int)sizeof fx);
+}
+
+static int dualsense_led_mode(void) {
+    const char *s = cfg_value("TOTK_DUALSENSE_LED");
+    if (!strcasecmp(s, "off")) return DS_LED_OFF;
+    if (!strcasecmp(s, "green")) return DS_LED_GREEN;
+    if (!strcasecmp(s, "blue")) return DS_LED_BLUE;
+    if (!strcasecmp(s, "gold")) return DS_LED_GOLD;
+    if (!strcasecmp(s, "crimson")) return DS_LED_CRIMSON;
+    return DS_LED_DEFAULT;
+}
+
+static void dualsense_exit(void) {
+    plat_mutex_lock(&sdl_lock);
+    if (state == 1 && pad && pad_dualsense && ds_applied_strength > 0) {
+        dualsense_send_triggers(pad, 0);
+        ds_applied_strength = 0;
+    }
+    plat_mutex_unlock(&sdl_lock);
+}
+
+// Under sdl_lock, on the gamepad thread: keep DualSense battery, adaptive triggers and lightbar LED in sync with the
+// live settings. Sends HID reports only when the desired state changes (and never when defaults are untouched).
+static void dualsense_update(void) {
+    if (!pad || !pad_dualsense) return;
+    static unsigned ds_cfg_seen = ~0u;
+    static int ds_cfg_triggers, ds_cfg_strength, ds_cfg_led;
+    unsigned ver = cfg_version();
+    if (ver != ds_cfg_seen) {
+        ds_cfg_seen = ver;
+        ds_cfg_triggers = cfg_bool("TOTK_DUALSENSE_TRIGGERS");
+        int s = cfg_int("TOTK_DUALSENSE_TRIGGER_STRENGTH");
+        ds_cfg_strength = s < 0 ? 0 : s > 100 ? 100 : s;
+        ds_cfg_led = dualsense_led_mode();
+    }
+
+    uint64_t now = plat_now_ns();
+    if (now >= ds_next_bat_ns) {
+        ds_next_bat_ns = now + 2000000000ull;
+        int pct = -1;
+        SDL_PowerState ps = SDL_GetGamepadPowerInfo(pad, &pct);
+        int st = ps == SDL_POWERSTATE_ON_BATTERY ? PAD_POWER_BATTERY
+               : ps == SDL_POWERSTATE_CHARGING   ? PAD_POWER_CHARGING
+               : ps == SDL_POWERSTATE_CHARGED    ? PAD_POWER_CHARGED
+                                                 : PAD_POWER_NONE;
+        plat_xchg32(&ds_bat_pct, st != PAD_POWER_NONE ? pct : -1);
+        plat_xchg32(&ds_bat_state, st);
+    }
+
+    int want_strength = ds_cfg_triggers && !g_menu && !g_block ? ds_cfg_strength : 0;
+    if (want_strength != ds_applied_strength) {
+        if (want_strength > 0 || ds_applied_strength > 0) {
+            if (want_strength > 0 && !ds_exit_registered) {
+                ds_exit_registered = 1;
+                atexit(dualsense_exit);
+            }
+            dualsense_send_triggers(pad, want_strength);
+            ds_applied_strength = want_strength;
+        }
+    }
+
+    if (ds_cfg_led != ds_applied_led) {
+        ds_applied_led = ds_cfg_led;
+        if (ds_cfg_led != DS_LED_DEFAULT) {
+            static const uint8_t rgb[][3] = {
+                [DS_LED_OFF] = {0, 0, 0},
+                [DS_LED_GREEN] = {0, 180, 70},
+                [DS_LED_BLUE] = {30, 144, 255},
+                [DS_LED_GOLD] = {255, 190, 20},
+                [DS_LED_CRIMSON] = {220, 25, 40},
+            };
+            SDL_SetGamepadLED(pad, rgb[ds_cfg_led][0], rgb[ds_cfg_led][1], rgb[ds_cfg_led][2]);
+        }
+    }
+}
+
+int input_dualsense_connected(void) {
+    return (int)plat_cas32(&ds_connected, 0, 0);
+}
+
+int input_dualsense_battery(int *percent, int *power_state) {
+    int st = (int)plat_cas32(&ds_bat_state, 0, 0);
+    int pct = (int)plat_cas32(&ds_bat_pct, 0, 0);
+    if (percent) *percent = pct;
+    if (power_state) *power_state = st;
+    return st != PAD_POWER_NONE;
+}
+
 // The rumble worker. input_rumble only stores the newest request (rq) and wakes the worker; the worker sends it to the
 // gamepad. A Bluetooth HID write can block for tens of milliseconds, and the callers are the guest thread that runs
 // SendVibrationValue and the gamepad thread, so no SDL rumble call is made on them. Requests that pile up
@@ -1706,12 +1879,13 @@ static SDL_Gamepad *motion_source(void) {
             for (int r = 0; r < 8; r++) seen |= rejected[r] == ids[i];
             if (ids[i] == skip || seen || !steam_hidden_id(ids[i])) continue;
             SDL_Gamepad *g = SDL_OpenGamepad(ids[i]);
-            if (g && has_motion(g)) {
+            if (!g) continue;   // an open failure says nothing about sensors; retry at the next bounded scan
+            if (has_motion(g)) {
                 motion_extra = g;
                 rt_log("input: motion from \"%s\" (%04x:%04x), the controller behind Steam Input's virtual gamepad",
                        SDL_GetGamepadName(g), SDL_GetGamepadVendor(g), SDL_GetGamepadProduct(g));
             } else {
-                if (g) SDL_CloseGamepad(g);
+                SDL_CloseGamepad(g);
                 memmove(rejected + 1, rejected, sizeof rejected - sizeof rejected[0]);
                 rejected[0] = ids[i];
             }
@@ -1778,6 +1952,7 @@ static void pad_main(void *arg) {
         int have = 0;
         plat_mutex_lock(&sdl_lock);
         int on = pad_sample(&s);
+        if (on && pad_dualsense) dualsense_update();
         if (motion && !(n & 1)) {
             SDL_Gamepad *src = motion_source();
             have = src && sensors_ready(src) && SDL_GetGamepadSensorData(src, SDL_SENSOR_ACCEL, a, 3) &&

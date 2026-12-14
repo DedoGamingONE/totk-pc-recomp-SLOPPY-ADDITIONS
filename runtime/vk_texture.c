@@ -60,6 +60,8 @@ typedef struct Tex {
     uint8_t run;                  // frames in a row up to run_frame with a GPU write, counted up to WB_RUN
     uint64_t wr_fence;            // any entry: newest submission recorded to write its image (render, copy, clear,
                                   // storage binding); ReadTexels waits for it instead of draining the replay queue
+    uint64_t wr_seq;              // order of the newest GPU write into its image among all entries (gpu_written_seq),
+                                  // or of the one whose content alias_copy took; 0: never written by the GPU
     uint8_t listed;               // in owned[]
     uint8_t eager_cand;           // in eager_c[]: rendered by the value being recorded, snapshot not taken yet
     struct EagerSnap *eager;      // wb_eager: the staging copy of the image that value eager->value ended with
@@ -117,6 +119,7 @@ static Tex **owned;
 static int nowned, cowned;
 static uint64_t max_owned;   // largest storage size in owned[]
 static uint64_t gpu_writes;  // GPU writes into mirrored textures so far: Tex.gpu_seq
+static uint64_t gpu_written_seq;   // GPU writes into any texture so far: Tex.wr_seq
 // Bumped whenever the entry a slot resolves to can change: an entry created or destroyed, released or taken back into
 // use (the slot lookup and the follow of a finalized slot read only by_key, by_addr and the released flags).
 static uint32_t tex_gen = 1;
@@ -465,15 +468,21 @@ static Tex *create_tex(const tex_t *t, const TexKey *k, int defer_init) {
     // TOTK_BLOCK_VIEWS_3D (default 0): a 3D BC image also gets block views. On RDNA2 cards (driver 26.10.1, issue #5)
     // the 32x32x32 BC4 volume the game creates at the logo, made BLOCK_TEXEL_VIEW_COMPATIBLE and 2D_ARRAY_COMPATIBLE,
     // took a GPU write just past the end of its memory: device lost at the first submit after it when the image ended
-    // its memory block. Draws into a 3D BC image go through a stand-in instead (vk_exec.c bc_target).
-    static int bv3d = -1;
+    // its memory block. TOTK_BLOCK_VIEWS_2D (default off on AMD SC): a 2D BC image also gets block views. On the same AMD RDNA2
+    // driver branch (RX 6600, RX 6700 XT, Ryzen 7000 iGPU, issues #340 and #661) drawing into a 2D BC1 image through an
+    // uncompressed RGBA16UI block view (the Lightroot map-unlock capture, 1920x1080 BC1 via 480x270 RGBA16UI) corrupts
+    // its blocks into horizontal stripes. Draws into a BC image without block views go through an uncompressed stand-in
+    // copied back at the pass end (vk_exec.c bc_target).
+    static int bv3d = -1, bv2d = -1;
     if (bv3d < 0) {
         bv3d = rt_knob("BLOCK_VIEWS_3D", "0");
-        rt_log("vk: 3D BC textures %s (TOTK_BLOCK_VIEWS_3D=%d)", bv3d ? "get block views (renderable)" : "have no block views",
-               bv3d);
+        bv2d = rt_knob("BLOCK_VIEWS_2D", vk_caps.amd_sc ? "0" : "1");
+        rt_log("vk: 3D BC textures %s (TOTK_BLOCK_VIEWS_3D=%d); 2D BC textures %s (TOTK_BLOCK_VIEWS_2D=%d)",
+               bv3d ? "get block views (renderable)" : "have no block views", bv3d,
+               bv2d ? "get block views (renderable)" : "have no block views", bv2d);
     }
     if (!ds && samples == 1 && f.vk == f.ideal && nvn_fmt_bpb(d->format, &bw, &bh) && bw == 4 && bh == 4 &&
-        (type != VK_IMAGE_TYPE_3D || bv3d)) {
+        (type == VK_IMAGE_TYPE_3D ? bv3d : type == VK_IMAGE_TYPE_2D ? bv2d : 1)) {
         VkImageCreateInfo bc = ci;   // BC formats: renderable through views of their blocks (block_views_ok)
         bc.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         bc.flags |= VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
@@ -1559,6 +1568,7 @@ static Tex *entry_of(const tex_t *t) {
         if (tex_alias) {
             if (src && alias_copy(e, src)) {
                 n_alias_copied++;
+                e->wr_seq = src->wr_seq;
                 if (e->pub.mirrored) {   // the content is src's GPU render, newer than the storage bytes
                     vk_mem_changed(e->pub.addr, e->t.L.size, 0, &e->wgen);
                     e->uploaded = 1;
@@ -1727,6 +1737,7 @@ void vk_texture_gpu_written(const tex_t *t) {
             e->own_epoch = pos == UINT32_MAX ? 0 : submit_epoch, e->own_pos = pos;
         }
         e->pub.gpu_owned = 1;
+        e->wr_seq = ++gpu_written_seq;
         uint64_t f = vk_exec_recording_fence();
         if (f > e->wr_fence) e->wr_fence = f;
         if (e->pub.mirrored) {
@@ -1841,14 +1852,19 @@ static Tex *slot_resolve(TexSlot *s, view_t *view, int *has_view, uint32_t pos) 
         // thumbnail of the fused object, RGBA8 at the same storage, was the live entry, and the menu drew it behind
         // the wheel (the object's silhouette, or garbled colours). Without such an entry the released one keeps the
         // slot: its image holds what was last written through that descriptor.
+        // Another live entry of the format takes the slot only when the GPU wrote it after the released one (wr_seq),
+        // the newest written of them: the storage holds what was written last. A shrine monk's message box renders the
+        // glow of each phrase into a 435x113 R8 target and finalizes it, and before the last phrase another UI filter
+        // left a live 386x71 R8 target at the same storage; the glow slot followed it, and the 386x71 image read the
+        // 435x113 render in its own block layout: rectangles of shuffled 64x64 blocks around the monk's last words.
         Tex *own = e, *any = NULL;
         e = NULL;
         for (Tex *p = nvn_hm_get(&by_addr, &k.addr); p; p = p->next_at) {
             if (!live_at(p, pos) || linear_format(p->key.d.format) != linear_format(k.d.format)) continue;
-            if (!any) any = p;
             if (same_but_swizzle(&p->key, &k)) { e = p; break; }
+            if (!any || p->wr_seq > any->wr_seq) any = p;
         }
-        if (!e) e = any ? any : own;
+        if (!e) e = any && (!own || any->wr_seq >= own->wr_seq) ? any : own;
     }
     TexSlot copy;   // entry_of may release the lock (a chunk's wait), and a registration then moves tslots
     if (!e && s->t.mem) copy = *s, s = &copy, e = entry_of(&s->t);

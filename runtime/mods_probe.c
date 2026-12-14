@@ -8,6 +8,7 @@
 #include "host.h"
 #include "mods.h"
 #include "platform/platform.h"
+#include "plugin_writes.h"
 #include "restbl.h"
 
 static int fails;
@@ -130,6 +131,13 @@ static void probe_data(const char *root) {
         img[3] = 0x14;
         CHECK(mods_exefs_data(w, base, sizeof img, 8, store_buffer) == -1 && !img[0] && img[3] == 0x14,
               "a text line over bytes that are not zero keeps all out");
+        CHECK(mods_exefs_data(w, base, sizeof img, 8, NULL) == -1 && !img[0] && img[3] == 0x14,
+              "the direct store checks every text byte before writing");
+        memset(img, 0, sizeof img);
+        CHECK(mods_exefs_data(z, base, sizeof img, 8, NULL) == 4 && !memcmp(img + 4, "\xC0\x03\x5F\xD6", 4),
+              "the direct store accepts a zero text gap");
+        CHECK(mods_exefs_data(z, base, sizeof img, 8, NULL) == -1,
+              "reusing a region never skips the zero check on a later patch");
         // every enabled mod as at start: X and Y write the same byte, and Y, the higher one, wins as its RomFS files
         // would; P and Q stay out as above
         memset(img, 0, sizeof img);
@@ -407,6 +415,28 @@ static int ends_with(const char *s, const char *tail) {
     return 1;
 }
 
+// plugins_heap_known() relies on plugin_writes_heapdef() so an unrelated second plugin (e.g. Zonai Fieldworks)
+// does not clamp TextureHeap growth or re-enable the 3008 MiB pool cap when ZGW is held at mode 0.
+static void probe_plugin_heap(void) {
+    static const PluginWrite writes[] = {
+        {0, "main", 0xe7e3c0, 0xaa1303e0u, 0x153e3316u, 0},   // plugin 0: ZGW 1.2.1 HeapDef hook
+        {1, "main", 0x100000, 0xd503201fu, 0x14000001u, 0},   // plugin 1: unrelated plugin (e.g. Zonai Fieldworks)
+        {1, "sdk",  0xe7e3c0, 0xd503201fu, 0x14000001u, 0},   // plugin 1: same offset in sdk, not main
+        {2, "main", 0xe7e3c0, 0xaa1303e0u, 0x153e3316u, 0},   // plugin 2: unrecognised 1.2.1 HeapDef hooker
+        {3, "main", 0xbe0b9c, 0xaa1303e0u, 0x153e3316u, 0},   // plugin 3: unrecognised 1.4.3 HeapDef hooker
+        {4, "main", 0xebc680, 0xaa1303e0u, 0x153e3316u, 0},   // plugin 4: unrecognised 1.1.0 HeapDef hooker
+    };
+    const int n = (int)(sizeof writes / sizeof *writes);
+    CHECK(plugin_writes_heapdef(writes, n, 0, 121) == 1, "ZGW 1.2.1 HeapDef hook detected");
+    CHECK(plugin_writes_heapdef(writes, n, 1, 121) == 0, "unrelated plugin on 1.2.1 does not touch HeapDef");
+    CHECK(plugin_writes_heapdef(writes, n, 1, 143) == 0, "unrelated plugin on 1.4.3 does not touch HeapDef");
+    CHECK(plugin_writes_heapdef(writes, n, 2, 121) == 1, "unrecognised 1.2.1 HeapDef hooker detected");
+    CHECK(plugin_writes_heapdef(writes, n, 2, 143) == 0, "1.2.1 HeapDef offset does not trigger on 1.4.3");
+    CHECK(plugin_writes_heapdef(writes, n, 3, 143) == 1, "unrecognised 1.4.3 HeapDef hooker detected");
+    CHECK(plugin_writes_heapdef(writes, n, 4, 110) == 1, "unrecognised 1.1.0 HeapDef hooker detected");
+    CHECK(plugin_writes_heapdef(writes, n, 1, 999) == 1, "unknown game version stays conservative");
+}
+
 int probe_mods(void) {
     char root[1024];
     if (!plat_exe_path(root, sizeof root)) return 1;
@@ -428,6 +458,7 @@ int probe_mods(void) {
     // an IPS file for this game's main (any file counts as one when main cannot be read), in Atmosphere's layout
     char ips[160];
     snprintf(ips, sizeof ips, "M/atmosphere/exefs_patches/x/%s.ips", *mods_main_build_id() ? mods_main_build_id() : "0");
+    put(root, ".texpack-import-123/romfs/TexToGo/pending.txtg");
     put(root, ips);
 
     cfg_set("TOTK_MODS_DIR", root);
@@ -486,6 +517,7 @@ int probe_mods(void) {
     probe_without_code(root);
     probe_code(root);
     probe_plugins(root);
+    probe_plugin_heap();
     mods_probe_plugins(NULL, NULL);
     printf("mods: %s\n", fails ? "FAIL" : "ok");
     int table = restbl_probe();

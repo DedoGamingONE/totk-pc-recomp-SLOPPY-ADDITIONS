@@ -81,6 +81,8 @@ def main():
 
     out.mkdir(parents=True, exist_ok=True)
     copy(exe, out / f'totk{EXE}')
+    if (build / 'totk.sym').is_file():
+        copy(build / 'totk.sym', out / 'totk.sym')
     for d in DLLS:
         copy(build / d, out / d)
     copy(a.xlate, out / f'totk_xlate{EXE}')

@@ -87,9 +87,29 @@ void rt_logf(const char *fmt, ...) {
     va_end(ap);
 }
 
+// TOTK_LOG_TIME=1 (environment only, off by default): every [host] line starts with the seconds since the first log
+// line, "[host] +1.234 cfg: ...", so the start of a run can be split into its phases. The first line is the config
+// read, a few milliseconds after the process starts. Off, the lines are as before, which the log parsers in tools/
+// expect.
+static int log_time_on(uint64_t *t0) {
+    // Publish the setting and origin together even if two threads log the first line at once.
+    static uint64_t origin;
+    uint64_t value = __atomic_load_n(&origin, __ATOMIC_RELAXED);
+    if (!value) {
+        const char *e = getenv("TOTK_LOG_TIME");
+        uint64_t first = e && !strcmp(e, "1") ? plat_now_ns() : UINT64_MAX;
+        if (__atomic_compare_exchange_n(&origin, &value, first, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+            value = first;
+    }
+    *t0 = value;
+    return value != UINT64_MAX;
+}
+
 void rt_log(const char *fmt, ...) {
     char buf[2048];
-    int n = snprintf(buf, sizeof buf, "[host] ");
+    uint64_t t0;
+    int n = log_time_on(&t0) ? snprintf(buf, sizeof buf, "[host] +%.3f ", (double)(plat_now_ns() - t0) / 1e9)
+                             : snprintf(buf, sizeof buf, "[host] ");
     va_list ap;
     va_start(ap, fmt);
     int k = vsnprintf(buf + n, sizeof buf - n - 1, fmt, ap);
@@ -329,6 +349,88 @@ static void crash_host_name(uintptr_t pc) {
     if (h) rt_logf(" = host %s", h);
 }
 
+// Compact host symbol table (totk.sym next to the executable, written by tools/build_game.py from lld's totk.map).
+// Mapped once inside crash_handler with no heap allocation or locks, verified against the RVAs of main and hostfn_name
+// in its header so a stale totk.sym from another build is refused instead of naming the wrong functions.
+int main(int argc, char **argv);
+static const char *crash_sym_body, *crash_sym_end;
+
+static int crash_parse_hex(const char **pp, const char *end, uintptr_t *out) {
+    const char *p = *pp;
+    uintptr_t v = 0;
+    int n = 0;
+    while (p < end) {
+        unsigned c = (unsigned char)*p, d;
+        if (c - '0' < 10) d = c - '0';
+        else if (c - 'a' < 6) d = c - 'a' + 10;
+        else if (c - 'A' < 6) d = c - 'A' + 10;
+        else break;
+        v = (v << 4) | d;
+        p++;
+        n++;
+    }
+    if (!n) return 0;
+    *pp = p;
+    *out = v;
+    return 1;
+}
+
+static void crash_sym_load(uintptr_t exe) {
+    static int tried;
+    if (tried) return;
+    tried = 1;
+    static char path[PLAT_PATH_MAX + 16];   // static: leaves stack space untouched on a stack overflow
+    if (!plat_exe_path(path, sizeof path - 16)) return;
+    char *cut = plat_last_sep(path);
+    if (!cut) return;
+    strcpy(cut + 1, "totk.sym");
+    PlatFile *f = plat_file_open(path);
+    if (!f) return;
+    PlatFileId id;
+    const char *data = plat_file_id(f, &id) && id.size > 0 && id.size <= (16u << 20) ? plat_file_map(f) : NULL;
+    plat_file_close(f);
+    if (!data) return;
+    const char *end = data + (size_t)id.size;
+    const char *nl = memchr(data, '\n', (size_t)(end - data));
+    if (!nl || (size_t)(nl - data) < 13 || memcmp(data, "# totk.sym 1 ", 13) != 0) return;
+    const char *p = data + 13;
+    uintptr_t a_main = 0, a_hostfn = 0;
+    if (!crash_parse_hex(&p, nl, &a_main) || p >= nl || *p++ != ' ' || !crash_parse_hex(&p, nl, &a_hostfn)) return;
+    uintptr_t want_main = (uintptr_t)&main - exe, want_hostfn = (uintptr_t)&hostfn_name - exe;
+    if (!want_main || a_main != want_main || a_hostfn != want_hostfn) {
+        rt_logf("  (totk.sym does not match this executable)\n");
+        return;
+    }
+    crash_sym_body = nl + 1;
+    crash_sym_end = end;
+}
+
+// Host function holding rva (sorted [start, end) ranges in totk.sym). Returns 1 with its name and start RVA, 0 if none.
+static int crash_sym_find(uintptr_t rva, char *out, size_t cap, uintptr_t *fn_start) {
+    if (!crash_sym_body || !cap) return 0;
+    for (const char *p = crash_sym_body; p < crash_sym_end;) {
+        const char *nl = memchr(p, '\n', (size_t)(crash_sym_end - p));
+        const char *le = nl ? nl : crash_sym_end;
+        const char *q = p;
+        uintptr_t st = 0, en = 0;
+        if (crash_parse_hex(&q, le, &st) && q < le && *q++ == ' ' && crash_parse_hex(&q, le, &en) && q < le &&
+            *q++ == ' ') {
+            if (st > rva) break;   // sorted ascending by start RVA
+            if (rva >= st && rva < en) {
+                while (le > q && le[-1] == '\r') le--;
+                size_t n = (size_t)(le - q);
+                if (n >= cap) n = cap - 1;
+                memcpy(out, q, n);
+                out[n] = 0;
+                if (fn_start) *fn_start = st;
+                return 1;
+            }
+        }
+        p = nl ? nl + 1 : crash_sym_end;
+    }
+    return 0;
+}
+
 // One report per process, written by the first thread that faults. Another thread that faults meanwhile (the same bad
 // object read by several threads, or a thread that ran on into state the first left half done) waits for that report,
 // whose end ends the process; ending the process from here cut the first report off after its first lines. A fault
@@ -377,16 +479,27 @@ static void crash_handler(const PlatCrash *x) {
     double proc, used, limit;
     plat_commit_info(&proc, &used, &limit);
     rt_logf("  memory commit: this process %.0f MB, the system %.0f of %.0f MB\n", proc, used, limit);
+    uintptr_t exe = plat_exe_base();
+    crash_sym_load(exe);
     uintptr_t fstart = 0;
     uint64_t f = x->module ? 0 : lifted_function_at(rip, &fstart);
     if (f) {
         rt_logf("  in lifted function f_%llx = %s, host +%#llx into it\n", (unsigned long long)f,
                 ldr_describe(f, d, sizeof d), (unsigned long long)(rip - fstart));
-    } else if (!x->module && plat_code_start(rip)) {
-        // host code: the offset differs per build, so the function start and the host function it is, when it is one
-        rt_logf("  in host code, function at totk+%#llx", (unsigned long long)(plat_code_start(rip) - plat_exe_base()));
-        crash_host_name(rip);
-        rt_log_raw("\n", 1);
+    } else if (!x->module) {
+        char sym[192];
+        uintptr_t sstart = 0;
+        if (rip >= exe && crash_sym_find(rip - exe, sym, sizeof sym, &sstart)) {
+            rt_logf("  in host code: %s+%#llx (totk+%#llx)", sym, (unsigned long long)((rip - exe) - sstart),
+                    (unsigned long long)sstart);
+            crash_host_name(rip);
+            rt_log_raw("\n", 1);
+        } else if (plat_code_start(rip)) {
+            // host code without totk.sym: the offset differs per build, so the function start and any hostfn name
+            rt_logf("  in host code, function at totk+%#llx", (unsigned long long)(plat_code_start(rip) - exe));
+            crash_host_name(rip);
+            rt_log_raw("\n", 1);
+        }
     }
     if (x->has_regs) {
         static const char *const gpr_names[16] = PLAT_GPR_NAMES;
@@ -396,7 +509,6 @@ static void crash_handler(const PlatCrash *x) {
     }
     // abort and invalid parameter: where the host code called it; a fault in this executable: the host calls that led
     // there; a fault in another module: the driver code and the host calls that led into it
-    uintptr_t exe = plat_exe_base();
     for (int i = 0; i < x->nframes; i++) {
         const char *m = x->frame_module[i];
         if (m) {
@@ -404,10 +516,18 @@ static void crash_handler(const PlatCrash *x) {
                     (unsigned long long)x->frame_offset[i]);
             continue;
         }
-        uint64_t g = lifted_function(x->frames[i]);
-        rt_logf("  host frame %2d: totk+%#llx", i, (unsigned long long)(x->frames[i] - exe));
-        if (g) rt_logf(" in lifted function f_%llx", (unsigned long long)g);
-        else crash_host_name(x->frames[i]);
+        uintptr_t pc = x->frames[i], probe = pc > exe ? pc - 1 : pc;   // return address sits after the call
+        uint64_t g = lifted_function(probe);
+        rt_logf("  host frame %2d: totk+%#llx", i, (unsigned long long)(pc - exe));
+        if (g) {
+            rt_logf(" in lifted function f_%llx = %s", (unsigned long long)g, ldr_describe(g, d, sizeof d));
+        } else {
+            char sym[192];
+            uintptr_t sstart = 0;
+            if (probe >= exe && crash_sym_find(probe - exe, sym, sizeof sym, &sstart))
+                rt_logf(" %s+%#llx", sym, (unsigned long long)((pc - exe) - sstart));
+            crash_host_name(probe);
+        }
         rt_log_raw("\n", 1);
     }
     if (x->frames_left_out) rt_logf("  (%d frames in other modules left out)\n", x->frames_left_out);
@@ -439,6 +559,14 @@ static void crash_handler(const PlatCrash *x) {
                 others == 1 ? "" : "s", crash_other.tid, crash_other.what,
                 !crash_other.module ? "totk" : *crash_other.module ? crash_other.module : "outside every module",
                 (unsigned long long)crash_other.offset);
+        if (!crash_other.module) {
+            uintptr_t sstart = 0;
+            uint64_t og = lifted_function(exe + crash_other.offset);
+            char sym[192];
+            if (og) rt_logf(" (in lifted function f_%llx = %s)", (unsigned long long)og, ldr_describe(og, d, sizeof d));
+            else if (crash_sym_find(crash_other.offset, sym, sizeof sym, &sstart))
+                rt_logf(" (%s+%#llx)", sym, (unsigned long long)(crash_other.offset - sstart));
+        }
         if (crash_other.access >= 0)
             rt_logf(", %s address %#llx", crash_other.access == 1 ? "writing" : crash_other.access == 8 ? "executing"
                                                                                                          : "reading",
@@ -654,12 +782,12 @@ static void (*volatile probe_null)(void);
 // whole, with a line naming the second fault, because crash_handler makes the second thread wait.
 static int *volatile probe_zero;
 
-static void probe_host_write(void *later) {
+__attribute__((noinline)) static void probe_host_write(void *later) {
     while (later && !__atomic_load_n(&crash_owner, __ATOMIC_ACQUIRE)) plat_sleep_ms(0);
     *probe_zero = 1;
 }
 
-static int probe_crash(int kind) {
+__attribute__((noinline)) static int probe_crash(int kind) {
     if (kind == 1) probe_null();
     else if (kind == 2) probe_host_write(NULL);
     else if (kind == 3) {
@@ -782,7 +910,19 @@ int main(int argc, char **argv) {
         size_t early_n = g_log_early_n < sizeof g_log_early ? g_log_early_n : sizeof g_log_early;
         lw_start(g_log_early, early_n);
     }
+    int profile_unlocked = 0;
+    if (!mode || !strcmp(mode, "--boot") || !strcmp(mode, "--plugin-init")) {
+        // Before playtime, account.uid or save recovery can write the profile. A second startup must not treat a
+        // running game's working copy as an interrupted save. Restart already waited for its previous process above.
+        int busy;
+        if (!plat_profile_lock(cfg.profile, &busy)) {
+            if (busy) rt_fatal("profile is already in use by another TotK process: %s", cfg.profile);
+            profile_unlocked = 1;
+        }
+    }
     log_open(!mode);
+    if (profile_unlocked)
+        rt_log("warning: cannot lock profile %s; continuing without concurrent startup protection", cfg.profile);
     if (!mode) {
         cfg.boot = cfg.seconds > 0;   // --seconds starts the game like --boot, with its checkpoints
         discord_init();   // the Rich Presence thread (discord_rpc.c); it reads totk.ini itself and idles while off

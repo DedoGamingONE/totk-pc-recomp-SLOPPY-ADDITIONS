@@ -368,8 +368,12 @@ void mem_init(void) {
     cfg_init();
 
     // Stack and heap block, then the alias region above it, both searched below the module window.
+    // Call res_heap_extra_bytes() first so resolution.c decide() settles tex_cap_kib before tex_pool_bytes() reads it.
     uint64_t low = 0, alias = 0;
-    low_size = LOW_BASE + align_up(tex_pool_bytes(), GiB);
+    uint64_t res_extra = res_heap_extra_bytes();
+    uint64_t grass_extra = res_grass_heap_extra_bytes();
+    uint64_t tex_pool = tex_pool_bytes();
+    low_size = LOW_BASE + align_up(tex_pool, GiB);
     for (uint64_t at = LOW_SEARCH_FROM; at + low_size <= mods_lo && !low; at += GiB)
         if (reserve_at(at, low_size, 1)) low = at;
     if (!low) {
@@ -393,12 +397,12 @@ void mem_init(void) {
     L = (RtGuestLayout){
         .aslr = {low, RT_ADDRESS_LIMIT - low},
         .stack = {low + STACK_OFF, STACK_SIZE},
-        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool_bytes() + res_grass_heap_extra_bytes()},
+        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool + grass_extra},
         .alias = {alias, ALIAS_SIZE},
         .kernel = {RT_KERNEL_BASE, RT_KERNEL_SIZE},
         .hostfn = {RT_HOSTFN_BASE, RT_HOSTFN_SIZE},
         .pool = pool ? strtoull(pool, NULL, 0)
-                     : DEFAULT_POOL + res_heap_extra_bytes() + tex_pool_bytes() + res_grass_heap_extra_bytes(),
+                     : DEFAULT_POOL + res_extra + tex_pool + grass_extra,
     };
     if (!L.pool) rt_fatal("memory: TOTK_APP_POOL is 0");
     pool_explicit = pool != NULL;

@@ -4,6 +4,26 @@ TotK Recomp loads the mods players make for the Switch emulators (Ryujinx, yuzu 
 packs, gameplay and text changes from GameBanana and similar sites, TKMM's merged output, code patches (`.ips`,
 `.pchtxt`) and Atmosphère cheat files. No mod or cheat file ships with the port.
 
+## Dream Home Limit++ on 1.2.1 and 1.4.3
+
+**Back up your save before enabling this option.** In a build with the module included, choose
+**F1 → Quality of life → Dream Home Limit++** and restart. The setting is `dream_home = 0` by default
+under `[cheats]`. Keep it enabled for saves with expanded houses. Restore a backup before returning to the
+original limit. Loading an expanded home with the option off may lose rooms.
+
+The toggle allows 128 rooms and stocks 99 of each eligible room. Racks, stables and picture rooms keep their
+original limits. A mod that changes the shop data keeps its own stock. Leave **Ultrahand part unlimited** on
+to attach more than 21 parts. Autobuild still has its own limit.
+
+For a source build, download [Dream Home Limit++ 2.0](https://gamebanana.com/mods/711571) by Mindstormman
+and use the **No Host** ZIP. From the repository root, with Unicorn installed in the lift environment, run
+`.venv\Scripts\python recomp\dream_home.py path\to\download.zip` before the normal lift and build.
+This imports only the checked module into the ignored `build/dream-home/` folder (the lifter also accepts
+`mods/dream-home/houselimit.wxlm` next to `exefs` or a path set in `TOTK_DREAM_HOME_MODULE`). The generator
+runs its installer in Unicorn and lifts the callbacks into the executable; if Unicorn is not installed in the
+lift Python environment, the module is skipped cleanly without failing the build. Leave the original TKCL out
+of the mods folder to avoid applying its shop changes separately. Builds without the local module omit the row.
+
 ## Install a mod
 
 1. Open the settings menu (F1, Esc, or Minus and Plus together on a controller), go to the Mods tab and choose
@@ -59,10 +79,11 @@ again. `mods_without_code = 1` under `[mods]` holds the switch on for every mod.
 
 ### Mods that change the same files
 
-Two mods that edit the same game file do not combine: the higher one wins the whole file. Merge such folders with
-[TKMM](https://github.com/TKMM-Team/Tkmm) (TotK Mod Manager) and set its export location to an empty folder inside
-`mods`, for example `mods\TKMM`. The exported folder then counts as one mod here. Mods packaged for TKMM only
-(`.tkcl` files) need no export: put the archive in `mods` and the port merges it itself (see below).
+Run setup after adding or editing loose folders that change the same files. Setup combines supported changes to
+shared packs, archives and data files, including conflicts between folders and TKMM archives. The higher mod wins
+when both change the same value. Files such as audio and textures still use the higher mod's whole file.
+You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
+The exported folder counts as one mod.
 
 The port merges the resource size table on its own: at every start with mods on, it combines the tables the mods ship
 and raises the entries for files a mod made larger or added, the files inside a mod's packs (`Pack\**\*.pack.zs`)
@@ -85,6 +106,40 @@ the background and shows the progress and an estimate; the game starts after it.
 large archive (ZGW: about 45 s for 2.7 GB) and uses at most a few GB of memory and disk. The result is kept in
 `build-cache\mods-merged\` and reused, so later starts do not merge again.
 
+Open **F1 → Mods** after setup prepares an archive. Its choices appear under the archive name, grouped by the
+author's labels. Selecting a different item in a single-choice group clears the previous choice. Required groups
+keep at least one choice. Use the **default** row below the choices to restore the author's selections.
+Restart the game to apply changes.
+
+Setup prepares each archive in `build-cache\mods-prepared\<id>\`, including disabled archives. Changing the game
+language or the archive's options prepares it again. To find the ID, look for the archive's `prepared=` line in
+`build-cache\mods-merged\merge.stamp`. If the archive offers options, its prepared folder contains `options.tsv`.
+Each row starting with `O` lists the group, option ID, default flag, name and description in that order.
+Set `mods_options` under `[mods]` in `totk.ini` using `A.tkcl=id1,id2|B.tkcl=id3`, replacing the IDs with those
+from the file. List all desired options for that archive. Use `A.tkcl=` to clear optional choices or remove
+the entry to restore the author's defaults. Required groups keep a selection.
+
+### Optional TKMM desktop build for Windows
+
+With Git, Python and the .NET 10 SDK installed, run the following from the repository root, substituting the
+folder containing your `totk.exe`.
+
+```powershell
+py -3.12 tools/tkmm/build_desktop.py "D:\Games\TotK"
+```
+
+Open `build\tkmm-desktop\app\Tkmm.exe`. This separate portable build reads the installed RomFS directly.
+Import your mods, select a profile and use **Merge & play** on the home page. It writes the profile to
+`mods\TKMM-Recomp` and starts the game after the export succeeds. Close the game before exporting again.
+Keep that folder enabled and avoid installing the same mods separately in Recomp. The first launch with new
+code patches may trigger a rebuild. The ordinary TKMM merge button still uses TKMM's own output setting.
+
+The desktop build keeps the installation path in `recomp-install.txt` beside its executable. Edit that file
+while TKMM is closed to switch installs. Keep local edits outside `mods\TKMM-Recomp` because each successful
+export replaces the previous export. The exporter refuses to overwrite a folder without its ownership marker.
+
+### Archive load order
+
 The merge follows the Mods tab order: when two archives change the same game file, the same bytes of game data or the
 same instruction of game code, the higher one wins; archives the list does not name go below the listed ones, by file
 name. It writes the merged game files to `build-cache\mods-merged\romfs\` (read as one more mod at start) and each
@@ -106,6 +161,16 @@ Notes:
 - Do not keep both an unpacked folder and the archive it came from (`mods\ZGW` and `ZGW.tkcl`): every file would load
   twice. Keep one.
 - Deleting `build-cache\mods-merged\` is safe; the next start merges again.
+- All game languages shipped in the installed update are merged (14 on game 1.2.1; 15 on 1.4.3, including Brazilian
+  Portuguese). When an archive ships only English text (such as ZGW), untouched game dialogue stays in the chosen
+  language and only the archive's added or edited lines appear in English.
+- **Brazilian Portuguese on game 1.2.1:** game 1.2.1 has no `USpt` text of its own, but you can import `Mals/USpt` from
+  your own 1.4.3 files either in-game under **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** (pick
+  `USpt.Product.*.sarc.zs`, a 1.4.3 `romfs.bin`, or a 1.4.3 update `.nsp`/`.xci`) or from the command line with
+  `python tools/import_ptbr.py --dest "<1.2.1 folder>" --source "<1.4.3 install, USpt.Product.142.sarc.zs, or 1.4.3
+  update NSP>"` (add `--keys "<prod.keys>"` for an NSP/XCI; `--remove` undoes it). The port then offers **Português
+  (Brasil)** in **F1 → General → Game language** on 1.2.1, keeps Celsius and English default voices, and merges `.tkcl`
+  mods such as ZGW on top of that Portuguese base so ZGW's edits overlay in English.
 - The setup's merger (`bin\totk_tkmerge.exe`) is built from
   [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`).
 
@@ -147,7 +212,11 @@ instructions. A file is refused when its new code runs on into the game's own in
 game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
-needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off.
+needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
+same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions (Master Cycle Zero's
+plugin does): only one version of an instruction can run, and Descend with a piece missing would misbehave. The
+Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
+`mods: <mod> replaces the built-in Descend; it stays off`.
 
 ## Code plugins (exefs subsdk)
 
@@ -222,12 +291,30 @@ Rename mod folders before you set them up in the menu, not after.
 
 ## HD texture packs
 
+1. Open **F1 → Texture packs → Get it on Nexus Mods**. Sign in with a free account and download the full HDPacks
+   4K archive. The port links to the official page. It does not download or bundle the textures.
+2. Choose **Import a downloaded pack** and select a ZIP, 7z or RAR. Allow 8.1 GiB free for HDPacks v1.0. Windows
+   uses its own tar.exe and Linux uses bsdtar. The importer looks for one RomFS with TexToGo textures and a heap
+   table that grows TextureHeap. Only that RomFS is installed. A name already in use gets a numbered suffix.
+3. Restart to load the pack. The tab recognises HDPacks 4K v1.0 by the texture count, total size and heap growth.
+   Other packs have their own switches below it. To disable one, turn it off and restart. To remove an imported
+   pack, close the game and move its folder out of the mods folder. Keep the original archive.
+
+**Conflicts.** Other mods take priority over packs, even if a pack appears higher in Mods. When another mod supplies
+any part of a texture, the pack yields the whole texture. Among packs, the higher one wins. The tab reports files
+overridden at startup. See Mods for the other mod's name. Leave **Extra texture heap** at **0** for HDPacks.
+On 1.1.0 and 1.2.1, the game stores texture offsets in 32 bits. To keep the pool below 4 GiB, the port limits the
+increase to 3584 MiB, or 3072 MiB in a build with a recognised ZGW heap policy. ZGW scales the heap by another 13%.
+The limit applies to both the pack and the manual setting, even with ZGW switched off in that build. If the game
+stalls or textures appear magenta, disable the pack and restart. If the menu is unavailable, close the game and
+move the pack folder out of mods.
+
 Texture packs made for the emulators replace the game's textures with larger ones, so the heap the world's textures
 stream into must grow. Such a pack grows it in its own `System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs`, sized for
-the emulators' 8 GB memory option. The port reads that file at start: the texture heap grows by the pack's amount and
-the game's memory pool by twice that, and the game gets the port's own heap table with that growth (the log says
+the emulators' 8 GB memory option. The port reads that file at startup, applies the limits above and grows the game's
+memory pool by up to twice the applied increase. It serves the game's own heap table with the new sizes (the log says
 `resolution: mod <name> ships a HeapDef with TextureHeap ...`). Nothing needs to be set. For a pack without such a file
-that still loops the panic Blood Moon, set `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 4096 MiB).
+that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 4096 MiB).
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of

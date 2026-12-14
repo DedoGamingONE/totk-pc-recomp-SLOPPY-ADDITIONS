@@ -123,16 +123,17 @@ static int init_ssrt(VkCtx *c) {
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
     };
-    VkDescriptorSetLayoutBinding ba[5] = {
+    VkDescriptorSetLayoutBinding ba[6] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 3, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 4, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 5, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
     };
     VkDescriptorSetLayoutCreateInfo dt = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 4, .pBindings = bt};
     VkDescriptorSetLayoutCreateInfo dd = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 3, .pBindings = bd};
-    VkDescriptorSetLayoutCreateInfo da = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 5, .pBindings = ba};
+    VkDescriptorSetLayoutCreateInfo da = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 6, .pBindings = ba};
 
     VkPushConstantRange pr48 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkPushConstantRange pr32 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
@@ -267,6 +268,15 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     SsrtSnap s = read_snap();
     int do_ssr = s.ssr_q > 0 && (s.ssr_str > 0.0f || s.debug == 1 || s.debug == 3);
     int do_gi  = s.ssgi_q > 0 && (s.ssgi_bounce > 0.0f || s.debug == 2 || s.debug == 3);
+    // Only sample a matching, resolved G-buffer. Without material data leave the game's reflections alone.
+    const VkExecTarget *normal = &j->normal;
+    VkImageView normal_v = VK_NULL_HANDLE;
+    if (do_ssr && normal->img && normal->format == VK_FORMAT_R8G8B8A8_UNORM &&
+        normal->width == R.fw && normal->height == R.fh && normal->samples == 1 &&
+        normal->layers == 1 && !normal->is3d && !normal->blocks && (normal->img->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+        normal_v = vk_exec_target_view(normal->img, normal->format, VK_IMAGE_VIEW_TYPE_2D,
+                                       VK_IMAGE_ASPECT_COLOR_BIT, normal->level, normal->base_layer, 1, 0);
+    if (!normal_v) do_ssr = 0;
     if (!do_ssr && !do_gi) { plat_mutex_unlock(&R.lock); return; }
 
     VkCommandBuffer cb = ex->cb;
@@ -371,15 +381,18 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     VkDescriptorImageInfo a2 = {R.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo a3 = {R.near_samp, alb_v ? alb_v : R.sc_view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo a4 = {VK_NULL_HANDLE, scene_v, VK_IMAGE_LAYOUT_GENERAL};
-    VkWriteDescriptorSet wa[5] = {
+    // Keep the descriptor valid for SSGI-only dispatches, which skip the material fetch.
+    VkDescriptorImageInfo a5 = {R.near_samp, normal_v ? normal_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet wa[6] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &a0},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &a1},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &a2},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &a3},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &a4},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &a5},
     };
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.p_apply);
-    rec_push(R.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.l_apply, 0, 5, wa);
+    rec_push(R.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.l_apply, 0, 6, wa);
     vkCmdPushConstants(cb, R.l_apply, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc_a, pc_a);
     vkCmdDispatch(cb, fgx, fgy, 1);
     vk_prof_end(cb, &p_ap, 1);

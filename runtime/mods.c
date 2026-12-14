@@ -43,6 +43,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods.h"
+#include "texpacks.h"
 #include "platform/platform.h"
 
 #define TITLE "0100F2C0115B6000"
@@ -429,6 +430,7 @@ static int scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     const char *disabled = ctx;
     int is_tkcl = (kind == PLAT_FS_FILE && ends_with_ci(name, ".tkcl"));
     if (kind != PLAT_FS_DIR && !is_tkcl) return 1;
+    if (texpacks_staging(name)) return 1;
     if (nmods == MAX_MODS) {
         rt_log("mods: more than %d entries in %s; the rest are left out", MAX_MODS, dir);
         return 0;
@@ -453,6 +455,7 @@ static int scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         return 1;
     }
     find_root(path, "romfs", m->romfs, sizeof m->romfs);
+    if (!m->romfs[0]) find_root(path, "RomFS", m->romfs, sizeof m->romfs);   // HDPacks' spelling, where case counts
     if (!m->romfs[0]) find_root(path, "romfslite", m->romfs, sizeof m->romfs);
     find_root(path, "exefs", m->exefs, sizeof m->exefs);
     find_root(path, "cheats", m->cheats, sizeof m->cheats);
@@ -499,10 +502,11 @@ typedef struct {
 static int peek_cb(const char *name, int kind, uint64_t size, void *ctx) {
     (void)size;
     const Peek *pk = ctx;
-    if (kind != PLAT_FS_DIR || listed(pk->disabled, name)) return 1;
+    if (kind != PLAT_FS_DIR || texpacks_staging(name) || listed(pk->disabled, name)) return 1;
     char path[2100], romfs[2048];
     if (snprintf(path, sizeof path, "%s/%s", pk->folder, name) >= (int)sizeof path) return 1;
     find_root(path, "romfs", romfs, sizeof romfs);
+    if (!romfs[0]) find_root(path, "RomFS", romfs, sizeof romfs);
     if (!romfs[0]) find_root(path, "romfslite", romfs, sizeof romfs);
     if (romfs[0]) pk->cb(name, romfs, pk->ctx);
     return 1;
@@ -518,28 +522,26 @@ static int exe_folder(char *out, size_t cap) {
     return 1;
 }
 
-// The merge stamp (build-cache/mods-merged/merge.stamp, installer/merge.py write_stamp), read whole: 1 when it is of
-// format 2 and names a mods_key (8 hex into key). Format 1 (one merged tree of every archive) predates the prepared
-// archives and is not used: the setup writes format 2 at the next merge.
+// Format 3 separates the installer's detailed cache key from the load order and settings the game can verify.
 static char *read_merge_stamp(const char *base, char key[9]) {
     char p[2100];
     if (snprintf(p, sizeof p, "%s/build-cache/mods-merged/merge.stamp", base) >= (int)sizeof p) return NULL;
     uint64_t n = 0;
     char *txt = (char *)plat_file_read(p, &n);
     if (!txt) return NULL;
-    int format2 = 0, has_key = 0;
+    int format3 = 0, has_key = 0;
     for (const char *line = txt; *line;) {
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
-        if (len == 8 && !memcmp(line, "format=2", 8)) format2 = 1;
-        if (len >= 17 && !memcmp(line, "mods_key=", 9)) {
-            memcpy(key, line + 9, 8);
+        if (len == 8 && !memcmp(line, "format=3", 8)) format3 = 1;
+        if (len == 20 && !memcmp(line, "runtime_key=", 12)) {
+            memcpy(key, line + 12, 8);
             key[8] = 0;
             has_key = 1;
         }
         line = end ? end + 1 : line + len;
     }
-    if (format2 && has_key) return txt;
+    if (format3 && has_key) return txt;
     free(txt);
     return NULL;
 }
@@ -554,7 +556,7 @@ static int stamp_prepared_romfs(const char *stamp, const char *base, const char 
         if (len > 9 + nlen + 1 && !memcmp(line, "prepared=", 9) && !memcmp(line + 9, name, nlen) && line[9 + nlen] == '\t') {
             const char *id = line + 9 + nlen + 1;
             int idlen = (int)(len - (size_t)(id - line));
-            int ok = idlen > 0 && idlen < 64 &&
+            int ok = idlen == 16 && strspn(id, "0123456789abcdef") == 16 &&
                      snprintf(out, cap, "%s/build-cache/mods-prepared/%.*s/romfs", base, idlen, id) < (int)cap;
             return ok && plat_dir_exists(out);
         }
@@ -563,38 +565,71 @@ static int stamp_prepared_romfs(const char *stamp, const char *base, const char 
     return 0;
 }
 
-// Resolve all MOD_ARCHIVE (.tkcl) entries in TOTK_MODS_ORDER against build-cache/mods-merged/merge.stamp. Each enabled
-// archive serves its prepared folder (build-cache/mods-prepared/<id>/romfs: the archive merged alone onto the game) at
-// its own place in the order; the files two of them write differently are served from build-cache/mods-merged/romfs,
-// merged from all of them (romfs.c mods_overlay_init puts that folder above the top archive).
+#include "mod_options.inc"
+
+static uint32_t merge_hash_string(uint32_t h, const char *s) {
+    if (s)
+        while (*s) h = (h ^ (uint8_t)*s++) * 0x01000193u;
+    return h * 0x01000193u;
+}
+
+// Match installer/merge.py runtime_key. Only a merge with folder conflicts depends on the position of loose mods.
 static void resolve_merged_archives(void) {
     merged_romfs_path[0] = 0;
     merged_owner_idx = -1;
     merged_pending_count = 0;
     merged_pending_key = 0;
+    if (!strcmp(cfg_value("TOTK_MODS_MERGE"), "off")) return;
 
-    uint32_t h = 0x811C9DC5u;
+    char base[2048], want[9], got[9], mromfs[2048];
+    int has_base = exe_folder(base, sizeof base);
+    char *stamp = has_base ? read_merge_stamp(base, got) : NULL;
+    int folders = stamp && strstr(stamp, "\nfolder=");
+    uint32_t h = merge_hash_string(0x811C9DC5u, cfg_get("TOTK_LANG"));
+    h = merge_hash_string(h, cfg_get("TOTK_MODS_OPTIONS"));
     int enabled_archives = 0;
     for (int i = 0; i < nmods; i++) {
         ModInfo *m = &mods[i];
-        if (!(m->kind & MOD_ARCHIVE) || !m->enabled || m->problem == MOD_BAD_NAME) continue;
-        enabled_archives++;
-        char sizebuf[32];
-        int sn = snprintf(sizebuf, sizeof sizebuf, "%llu", (unsigned long long)m->archive_size);
-        for (const char *p = m->name; *p; p++) h = (h ^ (uint8_t)*p) * 0x01000193u;
-        h = (h ^ 0u) * 0x01000193u;
-        for (int j = 0; j < sn; j++) h = (h ^ (uint8_t)sizebuf[j]) * 0x01000193u;
-        h = (h ^ 0u) * 0x01000193u;
+        if (!m->enabled || m->problem == MOD_BAD_NAME) continue;
+        if (m->kind & MOD_ARCHIVE) {
+            enabled_archives++;
+            char sizebuf[32];
+            snprintf(sizebuf, sizeof sizebuf, "%llu", (unsigned long long)m->archive_size);
+            h = merge_hash_string(merge_hash_string(h, m->name), sizebuf);
+        } else if (folders && m->romfs[0]) {
+            h = merge_hash_string(merge_hash_string(h, m->name), "folder");
+        }
     }
-    if (!enabled_archives) return;
-
-    char base[2048], want[9], got[9], mromfs[2048];
+    if (stamp) {
+        for (int i = 0; i < nmods; i++) {
+            ModInfo *m = &mods[i];
+            if (!(m->kind & MOD_ARCHIVE) || m->enabled || m->problem == MOD_BAD_NAME) continue;
+            if (stamp_prepared_romfs(stamp, base, m->name, m->romfs, sizeof m->romfs)) load_options(m);
+            m->romfs[0] = 0;
+        }
+    }
+    if (!enabled_archives && !folders) {
+        free(stamp);
+        return;
+    }
+    // Mix the imported 1.4.3 PT-BR base Mals size into the key when present on a pre-1.4.3 install (matching
+    // installer/merge.py mods_key): adding or removing romfs-pt-br invalidates merge.stamp so .tkcl mods re-merge onto
+    // the new base automatically. Unchanged when absent.
+    if (has_base && !RT_V143) {
+        char ptpath[2100];
+        if (snprintf(ptpath, sizeof ptpath, "%s/romfs-pt-br/Mals/EUen.Product.121.sarc.zs", base) < (int)sizeof ptpath) {
+            int64_t ptsz = plat_file_size(ptpath);
+            if (ptsz >= 0) {
+                char ptbuf[48];
+                int pn = snprintf(ptbuf, sizeof ptbuf, "%lld", (long long)ptsz);
+                for (const char *p = "ptbr"; *p; p++) h = (h ^ (uint8_t)*p) * 0x01000193u;
+                h = (h ^ 0u) * 0x01000193u;
+                for (int j = 0; j < pn; j++) h = (h ^ (uint8_t)ptbuf[j]) * 0x01000193u;
+                h = (h ^ 0u) * 0x01000193u;
+            }
+        }
+    }
     snprintf(want, sizeof want, "%08X", h);
-    // mods_merge = off: the setup is told not to merge, the game must not use a cache left by an earlier run, and a
-    // missing merge is nothing a rebuild can fix, so the archives are left waiting without counting as pending.
-    int merge_off = !strcmp(cfg_value("TOTK_MODS_MERGE"), "off");
-    if (merge_off) return;
-    char *stamp = exe_folder(base, sizeof base) ? read_merge_stamp(base, got) : NULL;
     int valid = stamp && !strcmp(want, got) &&
                 snprintf(mromfs, sizeof mromfs, "%s/build-cache/mods-merged/romfs", base) < (int)sizeof mromfs &&
                 plat_dir_exists(mromfs);
@@ -604,11 +639,25 @@ static void resolve_merged_archives(void) {
         if (!(m->kind & MOD_ARCHIVE) || !m->enabled || m->problem == MOD_BAD_NAME) continue;
         valid = stamp_prepared_romfs(stamp, base, m->name, m->romfs, sizeof m->romfs);
     }
+    if (valid && folders) {
+        const char *owner = strstr(stamp, "\nowner=");
+        if (owner) {
+            owner += 7;
+            size_t len = strcspn(owner, "\n");
+            for (int i = 0; i < nmods; i++) {
+                if (mods[i].enabled && strlen(mods[i].name) == len && !memcmp(owner, mods[i].name, len)) {
+                    merged_owner_idx = i;
+                    break;
+                }
+            }
+        }
+        valid = merged_owner_idx >= 0;
+    }
     free(stamp);
     if (!valid) {
         for (int i = 0; i < nmods; i++)
             if (mods[i].kind & MOD_ARCHIVE) mods[i].romfs[0] = 0;
-        merged_pending_count = enabled_archives;
+        merged_pending_count = enabled_archives + folders;
         merged_pending_key = h;
         return;
     }
@@ -617,6 +666,7 @@ static void resolve_merged_archives(void) {
     for (int i = 0; i < nmods; i++) {
         ModInfo *m = &mods[i];
         if (!(m->kind & MOD_ARCHIVE) || !m->enabled || m->problem == MOD_BAD_NAME) continue;
+        load_options(m);
         m->kind |= MOD_ROMFS;
         char ext_mod[2048], ext_exefs[2048], ext_cheats[2048];
         int has_ext = snprintf(ext_mod, sizeof ext_mod, "%s/build-cache/mods-merged/extracted/%s", base, m->name) <
@@ -688,8 +738,12 @@ void mods_scan(void) {
     order_list = cfg_get("TOTK_MODS_ORDER");
     qsort(mods, nmods, sizeof *mods, by_order);
     order_list = NULL;
+    initial_options = cfg_get("TOTK_MODS_OPTIONS");
+    if (!initial_options) initial_options = "";
     resolve_merged_archives();
     for (int i = 0; i < nmods; i++) {
+        if (mods[i].romfs[0])
+            mods[i].texture_grow_kib = texpacks_inspect(mods[i].romfs, &mods[i].hdpack_4k);
         snprintf(start_order[i], sizeof start_order[i], "%s", mods[i].name);
         start_enabled[i] = mods[i].enabled;
         start_no_code[i] = mods[i].no_code;
@@ -758,18 +812,36 @@ static int parse_run(const char *line, size_t len, DataRun *r) {
     return nf == 4 || (r->base && r->n == 8) || r->text;
 }
 
+// During startup the loader has finished mapping main and guest threads have not started. A protection
+// query covers a whole region. Reuse it for adjacent patch runs within one pass, checking both bounds
+// because patch files need not be sorted. A custom store may change mappings, so query each page there.
+typedef struct {
+    uint64_t first, end, limit;
+    int prot;
+} MainRegion;
+
+static int main_protection(MainRegion *region, uint64_t page) {
+    uint64_t end;
+    if (!region) return plat_mem_state(page, page + 0x1000, &end);
+    if (page < region->first || page >= region->end) {
+        region->first = page;
+        region->prot = plat_mem_state(page, region->limit, &region->end);
+    }
+    return region->prot;
+}
+
 // Stores n bytes into the loaded main at a: a read-only page (.rodata, loader.c seal) is writable for its part of the
 // copy only, as cheats.c wr_main does. 0 when a page is neither readable nor writable.
-static int store_main(uint64_t a, const uint8_t *from, int n) {
+static int store_main(MainRegion *region, uint64_t a, const uint8_t *from, int n) {
     while (n > 0) {
-        uint64_t page = a & ~0xFFFull, end;
+        uint64_t page = a & ~0xFFFull;
         int k = (int)(page + 0x1000 - a);
         if (k > n) k = n;
-        int prot = plat_mem_state(page, page + 0x1000, &end);
+        int prot = main_protection(region, page);
         if (prot != PLAT_PROT_READ && prot != PLAT_PROT_RW) return 0;
         if (prot == PLAT_PROT_READ && !plat_mem_protect(page, 0x1000, PLAT_PROT_RW)) return 0;
         memcpy((void *)(uintptr_t)a, from, (size_t)k);
-        if (prot == PLAT_PROT_READ) plat_mem_protect(page, 0x1000, PLAT_PROT_READ);
+        if (prot == PLAT_PROT_READ && !plat_mem_protect(page, 0x1000, PLAT_PROT_READ)) return 0;
         a += (uint64_t)k;
         from += k;
         n -= k;
@@ -778,10 +850,9 @@ static int store_main(uint64_t a, const uint8_t *from, int n) {
 }
 
 // 1 when the n bytes at a (in the loaded main, or the probe's buffer standing in for it) are readable and all zero.
-static int zeros_main(uint64_t a, int n) {
-    uint64_t end;
+static int zeros_main(MainRegion *region, uint64_t a, int n) {
     for (uint64_t p = a & ~0xFFFull; p < a + (uint64_t)n; p += 0x1000) {
-        int prot = plat_mem_state(p, p + 0x1000, &end);
+        int prot = main_protection(region, p);
         if (prot != PLAT_PROT_READ && prot != PLAT_PROT_RW) return 0;
     }
     for (int i = 0; i < n; i++)
@@ -791,9 +862,10 @@ static int zeros_main(uint64_t a, int n) {
 
 long mods_exefs_data(const ModInfo *m, uint64_t base, uint64_t size, uint64_t code_end,
                      int (*store)(uint64_t addr, const uint8_t *bytes, int n)) {
-    if (!store) store = store_main;
     long total = 0, found = 0;
     for (int pass = 0; pass < 2; pass++) {   // pass 0 checks every line, pass 1 stores
+        MainRegion region = {.limit = base + size};
+        MainRegion *pages = store ? NULL : &region;
         // exefs.data must hold every byte the status lines count: one missing or cut short would leave the code
         // patches on without their data
         if (pass && found != (long)m->data_bytes) {
@@ -817,7 +889,7 @@ long mods_exefs_data(const ModInfo *m, uint64_t base, uint64_t size, uint64_t co
             // functions, where no lifted code reads; anything else there is the game's own instructions
             if (!parse_run(line, len, &r) || !status_line(r.key, r.content, kind, over, note) ||
                 (strcmp(kind, "code") && strcmp(kind, "data")) || (!r.text && r.off < code_end) || r.off > size ||
-                (uint64_t)r.n > size - r.off || (r.text && !zeros_main(base + r.off, r.n))) {
+                (uint64_t)r.n > size - r.off || (r.text && !zeros_main(pages, base + r.off, r.n))) {
                 rt_log("mods: %s: a line of build-cache/exefs.data does not fit this build: %.*s", m->name, (int)len,
                        line);
                 return -1;
@@ -832,7 +904,8 @@ long mods_exefs_data(const ModInfo *m, uint64_t base, uint64_t size, uint64_t co
                 w += base;
                 memcpy(r.bytes, &w, 8);
             }
-            if (!store(base + r.off, r.bytes, r.n)) {
+            int ok = store ? store(base + r.off, r.bytes, r.n) : store_main(pages, base + r.off, r.bytes, r.n);
+            if (!ok) {
                 rt_log("mods: %s: cannot write main+%#llx", m->name, (unsigned long long)r.off);
                 return -1;
             }
@@ -976,7 +1049,7 @@ static int nspans, cap_spans, span_id, span_pos;
 static int (*span_store)(uint64_t addr, const uint8_t *bytes, int n);
 
 static int record_store(uint64_t addr, const uint8_t *bytes, int n) {
-    if (!(span_store ? span_store : store_main)(addr, bytes, n)) return 0;
+    if (!(span_store ? span_store(addr, bytes, n) : store_main(NULL, addr, bytes, n))) return 0;
     if (nspans == cap_spans) {
         int cap = cap_spans ? 2 * cap_spans : 256;
         DataSpan *grown = realloc(spans, (size_t)cap * sizeof *spans);
@@ -1022,10 +1095,12 @@ static void data_conflicts(void) {
 // copy runs).
 #define DESCEND_KEY "3FD9F805"   // FNV-1a 32 of "descend"
 static int descend_state;        // 0 not built, 1 usable, 2 data not stored, 3 replaced by a mod
+static char descend_by[sizeof mods[0].name];   // state 3: the enabled mod that replaces it, for the QOL row
 
 static void descend_apply(uint64_t base, uint64_t size, uint64_t code_end,
                           int (*store)(uint64_t addr, const uint8_t *bytes, int n)) {
     descend_state = 0;
+    descend_by[0] = 0;
     int set = rt_patch_set("descend");
     if (set < 0) return;
     // An enabled mod that patches its sites (Ultimate Ascend installed as a mod) runs its own copy: its text lines go
@@ -1039,6 +1114,7 @@ static void descend_apply(uint64_t base, uint64_t size, uint64_t code_end,
             if (!strcmp(s, "descend")) {
                 rt_patch_switch(set, 0);
                 descend_state = 3;
+                snprintf(descend_by, sizeof descend_by, "%s", m->name);
                 rt_log("mods: %s replaces the built-in Descend; it stays off", m->name);
                 return;
             }
@@ -1078,6 +1154,11 @@ static void descend_apply(uint64_t base, uint64_t size, uint64_t code_end,
 
 int mods_descend_usable(void) { return descend_state == 1; }
 
+int mods_descend_state(const char **by) {
+    if (by) *by = descend_by;
+    return descend_state;
+}
+
 void mods_exefs_apply(uint64_t base, uint64_t size, uint64_t code_end,
                       int (*store)(uint64_t addr, const uint8_t *bytes, int n)) {
     // The built-in Descend first: its data is the bottom layer, below every mod's.
@@ -1103,7 +1184,10 @@ void mods_exefs_apply(uint64_t base, uint64_t size, uint64_t code_end,
         for (char *s = strtok(over, ","); s; s = strtok(NULL, ",")) {
             int set = rt_patch_set(s);
             if (set >= 0) rt_patch_switch(set, 0);
-            if (!strcmp(s, "descend") && descend_state == 1) descend_state = 3;   // the QOL switch leaves it off too
+            if (!strcmp(s, "descend") && descend_state == 1) {   // the QOL switch leaves it off too
+                descend_state = 3;
+                snprintf(descend_by, sizeof descend_by, "%s", m->name);
+            }
             rt_log("mods: %s replaces the port's patch set %s; it stays off", m->name, s);
         }
         rt_log("mods: %s: %d ExeFS patch files on, %ld bytes of main's data stored", m->name, m->nsets + m->ndata,
@@ -1245,6 +1329,8 @@ void mods_move(int i, int delta) {
 }
 
 int mods_changed(void) {
+    const char *options = cfg_get("TOTK_MODS_OPTIONS");
+    if (initial_options && strcmp(initial_options, options ? options : "")) return 1;
     for (int i = 0; i < nmods; i++)
         if (strcmp(mods[i].name, start_order[i]) || mods[i].enabled != start_enabled[i] ||
             mods[i].no_code != start_no_code[i])

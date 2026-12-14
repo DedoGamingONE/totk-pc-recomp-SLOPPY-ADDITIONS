@@ -17,6 +17,10 @@
 # fps_limit = 60
 # Older key, read only while fps_limit is unset: fps60 = 0 means a limit of 30.
 # fps60 = 1
+# Frame limit while another window is in front or the game is minimised: 0 (off, the default) keeps fps_limit, or 10,
+# 15, 20, 30 (5 to 60 here) to save power and leave the desktop the PC. Under 15 the game also runs slower until you
+# return. Only matters while assume_focus = 1 keeps the game running out of focus. Live.
+# bg_fps = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
@@ -28,10 +32,15 @@
 # frame_gen = off
 # Real-time frame step: game speed follows the clock instead of the frame count.
 # realtime = 1
-# Cloth simulation on the real-time clock. Needs realtime = 1.
-# cloth_realtime = 1
+# Flowing garments (game 1.4.3). Softer drape, moving contacts, rain and immersion.
+# Applies immediately. Extra CPU work for loose clothing.
+# garment_motion = 0
 # Fix for physics that bounce at high frame rates.
 # highfps_fix = 1
+
+# Correct Colgera's turn rate above 30 FPS on game 1.2.1 (already corrected in 1.4.3).
+# Needs current installer-generated RomFS overlays. Restart after changing. 0 uses the original actor packs.
+# ai_turn_fix = 1
 # Climbing walls and ladders at full speed above 60 fps; 30 and 60 fps are unchanged. Needs realtime = 1.
 # climb_fix = 1
 # The game's audio thread takes every queued sound command list each 5 ms instead of one, so the queue does not stay
@@ -82,6 +91,11 @@
 # generation run in chunks too.
 # Read at start.
 # replay_workers = 0
+
+# Shrine floor depth snapshots during sequential replay. 0 disables them, 1 reuses eligible snapshots (default),
+# and 2 copies before every eligible draw. Chunked replay uses the standard feedback handling.
+# feedback_r32_copy = 1
+# feedback_debug = 0
 # EXPERIMENTAL, THE GAME CRASHES WITH 1. 1 lifts the virtual core gate: guest threads run without the console's limit
 # of one thread per core, and the game keeps per-core data without locks. With 1, 1.2.1 and 1.4.3 crash or hang,
 # usually at start (#212). Keep 0 to play.
@@ -223,6 +237,9 @@
 # which applies alpha to coverage while the dynamic state says off and draws the characters black, and on Intel's
 # Windows driver for integrated GPUs (UHD, Iris Xe), which draws coloured noise on foliage with it.
 # vk_dyn_a2c = 1
+# Render 2D compressed targets through block views. Default on, except on the AMD proprietary shader compiler
+# driver for RDNA 1/2, where this causes stripes during Lightroot map reveals. Set 0 to use a temporary image.
+# block_views_2d = 1
 # Pin the shader subgroup size to 32 when the GPU allows it.
 # vk_subgroup_pin = 1
 # 1 gives empty colour slots of a render pass a dummy image instead of none. Default: 0. A workaround to try if the
@@ -231,9 +248,9 @@
 # null_attach = 0
 
 [display]
-# Device profile: auto (the Steam Deck when this is one), desktop or deck. On a Steam Deck the keys this file does not
-# set default to fullscreen = 1, window_size = 1280x800, output_res = 1280x800, render_scale = game, vk_present = fifo
-# and fps_limit = 40 (starting points, not measured yet). Read at start.
+# Device profile: auto (detects Steam Deck, ROG Ally, Legion Go or MSI Claw from DMI), desktop, deck, ally,
+# legion_go or claw. On a detected handheld, keys this file does not set default to that device's tested resolution,
+# aspect ratio, upscaler and frame-rate preset. Read at start.
 # device_profile = auto
 # Presentation mode: mailbox (default when the driver offers it, vsync otherwise), fifo (vsync), adaptive (vsync that
 # tears the late frame instead of waiting a whole refresh - FIFO_RELAXED, the usual choice with a FreeSync/G-Sync display)
@@ -569,6 +586,20 @@
 # picture, matching the light they cast; 0 keeps them fully saturated. Changes take effect at once.
 # hdr_hue = 70
 
+# Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. Put PNG, JPG, BMP or TGA
+# files in the backgrounds folder next to totk.exe and name one here (or pick it on the General tab); off shows the
+# game behind the menu. menu_bg_fit: cover fills the screen and crops, contain shows the whole picture with black
+# bars, stretch fills the screen. menu_bg_dim darkens it in percent (0 to 90) so the menu text stays readable;
+# menu_bg_blur softens it, in pixels at 1080p (0 to 40). All apply at once.
+# menu_bg = off
+# menu_bg_fit = cover
+# menu_bg_dim = 40
+# menu_bg_blur = 0
+# Settings menu colour palette: default (dark charcoal and gold), zonai (deep slate with emerald and gold), sheikah
+# (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), or light (warm parchment with
+# dark ink). Applies at once.
+# menu_theme = default
+
 [language]
 # Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). Default: the Windows locale.
 # locale = en-US
@@ -603,7 +634,7 @@
 # audio = default
 # Audio the output queues before it starts, in ms (0 to 500).
 # audio_prefill_ms = 20
-# Volume in percent (0 to 100), on top of the game's own. Changes while the game runs take effect at once.
+# Master volume (0 to 200 percent), applied live. Above 100% boosts quiet audio but loud sounds may distort.
 # volume = 100
 # Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. Live like volume. Below
 # 100 the port tells the three apart by the sound files the game loads; a value moved during play reaches sounds
@@ -611,6 +642,9 @@
 # volume_music = 100
 # volume_sfx = 100
 # volume_voice = 100
+# Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when
+# you return. 0 keeps playing. Live.
+# bg_mute = 1
 # Mute the item pickup chime (1 = muted): weapons, items and small keys. Rupees, ore and Zonai charges keep their
 # sounds, and so does Link putting the item away. Each mute_* takes effect at the next start: the port then serves the
 # game's sound-link table with the muted calls silenced (runtime/sound_mutes.c), so only the named cue goes.
@@ -648,6 +682,12 @@
 # without a calibration. The log says "gyro drift at rest learned" once it has settled. A controller held in the hand
 # is not learned from, and there is no dead zone, so slow aiming is untouched. Off, nothing is learned or subtracted.
 # gyro_auto_bias = 0
+# Upright aim on a tilted handheld (1 = on, off by default): the game splits motion aiming into up/down and sideways by
+# gravity, so on a handheld held rolled (one grip lower) tilting the screen up or down also moves the aim sideways. On,
+# a tilt of the screen aims up or down only, whatever the roll, and turning about the vertical still turns the aim
+# sideways at its full rate. A controller held level aims the same either way. Changes while the game runs take
+# effect at once.
+# gyro_roll_free = 0
 # The measured bias in rad/s and the controller it was measured from, written by the game when calibration finishes;
 # they are not meant to be typed. The bias applies only while gyro_bias_pad names the connected controller (its name,
 # plus a hash of its serial number when it reports one), so another controller starts with no bias. One controller's
@@ -662,6 +702,16 @@
 # rumble_strength = 130
 # rumble_curve = 0.6
 # rumble_triggers = 0
+# DualSense adaptive triggers (PS5 DualSense only; no effect on Xbox, Switch or other controllers). Opt-in: while on,
+# ZR applies bow-draw resistance with a release snap and ZL applies lighter shield resistance whenever those triggers
+# are pressed (not gated on whether a bow or shield is equipped). Changes take effect at once.
+# dualsense_triggers = 0
+# DualSense adaptive trigger resistance strength in percent (0 to 100; 0 turns off resistance). Changes take effect at
+# once.
+# dualsense_trigger_strength = 70
+# DualSense lightbar colour (PS5 DualSense only): default leaves the controller LED untouched; off turns it off; green,
+# blue, gold or crimson sets the lightbar colour. Changes take effect at once.
+# dualsense_led = default
 # Which gamepad button is Switch A: nintendo (by position: east A, south B, west Y, north X), xbox (south A, east B,
 # west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad) or auto (nintendo for a pad with Nintendo
 # labels, xbox for the others). The bind_ lines below apply on top. Changes while the game runs take effect at once.
@@ -834,6 +884,8 @@
 # mods_order =
 # Mods switched off, names separated by |.
 # mods_disabled =
+# Selected option IDs from each prepared archive's options.tsv. Omit an archive to use its defaults.
+# mods_options = A.tkcl=id1,id2|B.tkcl=id3
 # auto: the setup merges the enabled .tkcl mod archives into build-cache/mods-merged at start (a minute or two) and
 # the game loads the merged result. off: the setup makes no merge and the game ignores a cache from an earlier run, so
 # the Mods tab shows each .tkcl as not merged and its files do not load. Read at start. Default: auto.
@@ -859,10 +911,10 @@
 # restbl_cache = 1
 # Extra room in MiB (0 to 4096) for the heap the world's textures stream into, for HD texture packs. Packs made for
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
-# the port reads that growth at start and applies it itself (about 3339 MiB for the HDPacks 4K pack), so such a pack
-# needs nothing here. Set it for a pack that ships textures without a HeapDef. Without the room the game keeps starting
-# its panic Blood Moon. The memory pool grows by twice the amount (once on 1.2.1 with a plugin other than a ZGW build the
-# port knows), and the PC commits that memory; the larger of this and a mod's growth counts.
+# leave this at 0 for HDPacks. The largest request wins. The 32-bit texture offsets on 1.1.0 and 1.2.1 limit growth
+# to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture heap. For a pack without
+# a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The PC may commit up to twice the
+# applied increase in extra memory.
 # Read at start. Default: 0. Such a pack also needs much more video memory: astc_bc = 1 ([performance]) keeps its
 # textures at a quarter of it.
 # tex_heap_extra_mb = 0
@@ -874,6 +926,12 @@
 # Folder with the Switch shared fonts (BFTTF files, tools/extract_fonts.py output), for Chinese and Korean text.
 # Default: shared-fonts next to totk.exe. TOTK_SHARED_FONTS overrides it.
 # shared_fonts =
+# Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). Legacy timestamp folders count
+# toward this limit; boot, manual and pre-* snapshots are never pruned by it. Live.
+# save_backups = 3
+# Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). Taken on
+# startup before mounting the save and skipped when the save content matches the newest snapshot. Live.
+# save_boot_backups = 10
 
 # Gameplay Tweaks: independent live switches.
 [gameplay tweaks]
@@ -933,6 +991,52 @@
 # cheat_glider = 0
 # Item pickup multiplier: 0 off, 2, 4 or 8 items at once (1.2.1 main+0x162A408).
 # cheat_pickup = 0
+# Infinite horse stamina: horse spurs never deplete (1.2.1 main+0x1CADA90, 1.4.3 main+0x233765C).
+# cheat_horse_stamina = 0
+# Comfortable temperature: ignore hot and cold weather (1.2.1 main+0xB7D13C, 0xB7D208).
+# cheat_temperature = 0
+# Ignore gloom effects (1.2.1 main+0x64C7A8, 0x64C92C).
+# cheat_gloom = 0
+# Instant sage skills: no companion ability cooldowns (1.2.1 main+0xBAA738, 0xDAB18C).
+# cheat_sage_cd = 0
+# Faster weapon charge (1.2.1 main+0x15D7A0C, 1.4.3 main+0x1B7A48C).
+# cheat_weapon_charge = 0
+# Faster bow charge (1.2.1 main+0x1D2F89C).
+# cheat_bow_charge = 0
+# Quickfire bow: no delay between shots (1.2.1 main+0x1D2FE5C).
+# cheat_quickfire = 0
+# Master Sword beam upgrade: 2x beam damage (1.2.1 main+0x1E36238).
+# cheat_sword_beam = 0
+# No climbing slip: prevents falling on wet surfaces (1.2.1 main+0x1D57248).
+# cheat_no_slip = 0
+# Climbing speed 2x (1.2.1 main+0x65B1C8).
+# cheat_climb_speed = 0
+# Swimming speed 3x (1.2.1 main+0x65B1E8, 0x171E90C).
+# cheat_swim_speed = 0
+# Dive boost: faster skydiving (1.2.1 main+0x1D64AA8).
+# cheat_dive_boost = 0
+# Jump higher (1.2.1 main+0x107EA8C).
+# cheat_jump_higher = 0
+# Default movement is running (1.2.1 main+0x1D6AEF0).
+# cheat_always_run = 0
+# Infinite Zonai device duration: no blinking/despawning (1.2.1 main+0x118E5CC).
+# cheat_zonai_duration = 0
+# Infinite food buff timer (1.2.1 main+0x9E3B7C).
+# cheat_buff_timer = 0
+# Free armor and horse upgrades: ignore material requirements (7 sites in 1.2.1 main).
+# cheat_free_upgrades = 0
+# Show all shrines and caves on the map (1.2.1 main+0xEC206C, 0xD23F60).
+# cheat_show_shrines = 0
+# Show all Korok seeds when zoomed in on the map (1.2.1 main+0xD25670).
+# cheat_show_koroks = 0
+# Remove 21 Zonai device spawn limit (1.2.1 main+0xC6A3CC).
+# cheat_zonai_limit = 0
+# Instant Blood Moon: fires at the next check (1.2.1 main+0x280A5D8).
+# cheat_blood_moon = 0
+# Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
+# cheat_attack_speed = 0
+# Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
+# cheat_day_length = 0
 #
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
 # the menu writes them. cheat_<hash> = 1 switches a cheat on, the hash being FNV-1a 32 of "<mod folder>/<cheat name>".
@@ -966,6 +1070,23 @@
 # bytes that went back ("over-default"). Raising it costs a copy per such target and wait.
 # wb_fence_limit = 65536
 
+# First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding,
+# climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes.
+# Applies immediately. Default: 0.
+# first_person = 0
+# First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). Default: 75.
+# first_person_fov = 75
+# First-person eye height offset from Link's Head bone in cm (-40..40). Default: 8.
+# first_person_height = 8
+# First-person eye forward offset along the view direction in cm (-25..40). Default: 10.
+# first_person_forward = 10
+# Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
+# first_person_hide_player = 1
+
+# Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). Restart required.
+# Back up saves before using 128 rooms. Keep enabled when loading an expanded home.
+# dream_home = 0
+
 # Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). In the game the cap is five separate
 # gates, not one number. On by default; off is vanilla, where a 22nd part is refused. Builds past ~40 untested.
 # ultrahand_parts = 1
@@ -983,3 +1104,6 @@
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.
 # hide_item_sparkle = 0
+# Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
+# Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
+# hide_dialogue_hint = 0

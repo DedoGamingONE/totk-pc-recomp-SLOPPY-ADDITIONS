@@ -29,6 +29,7 @@ void menu_perf_cycle(void);               // F10: the performance overlay off, f
 void menu_prof_cycle_view(void);          // Shift+F10: profiler view options, calls, both
 void menu_prof_pin_baseline(void);        // Ctrl+F10: pin or clear delta baseline
 void menu_prof_export_csv(void);          // Alt+F10: export current pipeline breakdown to CSV
+void menu_bench_toggle(void);             // Ctrl+F11: start or cancel the 60-second community benchmark
 void menu_toast(int text, int ms);         // a short line (a UiTextId) at the top of the picture for ms, any thread
 
 // ---- events from the window adapter, used only while the menu is open. key: an ImGuiKey; coordinates in pixels of the

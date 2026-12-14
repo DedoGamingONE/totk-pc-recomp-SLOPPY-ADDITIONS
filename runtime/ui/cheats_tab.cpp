@@ -31,6 +31,27 @@ static void native_texts(int i, UiTextId *label, UiTextId *desc) {
     case 9: *label = UI_MENU_NATIVE_FALL, *desc = UI_MENU_NATIVE_FALL_DESC; break;
     case 10: *label = UI_MENU_NATIVE_STEALTH, *desc = UI_MENU_NATIVE_STEALTH_DESC; break;
     case 11: *label = UI_MENU_NATIVE_AMIIBO, *desc = UI_MENU_NATIVE_AMIIBO_DESC; break;
+    case 12: *label = UI_MENU_NATIVE_HORSE_STAMINA, *desc = UI_MENU_NATIVE_HORSE_STAMINA_DESC; break;
+    case 13: *label = UI_MENU_NATIVE_TEMPERATURE, *desc = UI_MENU_NATIVE_TEMPERATURE_DESC; break;
+    case 14: *label = UI_MENU_NATIVE_GLOOM, *desc = UI_MENU_NATIVE_GLOOM_DESC; break;
+    case 15: *label = UI_MENU_NATIVE_SAGE_CD, *desc = UI_MENU_NATIVE_SAGE_CD_DESC; break;
+    case 16: *label = UI_MENU_NATIVE_WEAPON_CHARGE, *desc = UI_MENU_NATIVE_WEAPON_CHARGE_DESC; break;
+    case 17: *label = UI_MENU_NATIVE_BOW_CHARGE, *desc = UI_MENU_NATIVE_BOW_CHARGE_DESC; break;
+    case 18: *label = UI_MENU_NATIVE_QUICKFIRE, *desc = UI_MENU_NATIVE_QUICKFIRE_DESC; break;
+    case 19: *label = UI_MENU_NATIVE_SWORD_BEAM, *desc = UI_MENU_NATIVE_SWORD_BEAM_DESC; break;
+    case 20: *label = UI_MENU_NATIVE_NO_SLIP, *desc = UI_MENU_NATIVE_NO_SLIP_DESC; break;
+    case 21: *label = UI_MENU_NATIVE_CLIMB_SPEED, *desc = UI_MENU_NATIVE_CLIMB_SPEED_DESC; break;
+    case 22: *label = UI_MENU_NATIVE_SWIM_SPEED, *desc = UI_MENU_NATIVE_SWIM_SPEED_DESC; break;
+    case 23: *label = UI_MENU_NATIVE_DIVE_BOOST, *desc = UI_MENU_NATIVE_DIVE_BOOST_DESC; break;
+    case 24: *label = UI_MENU_NATIVE_JUMP_HIGHER, *desc = UI_MENU_NATIVE_JUMP_HIGHER_DESC; break;
+    case 25: *label = UI_MENU_NATIVE_ALWAYS_RUN, *desc = UI_MENU_NATIVE_ALWAYS_RUN_DESC; break;
+    case 26: *label = UI_MENU_NATIVE_ZONAI_DURATION, *desc = UI_MENU_NATIVE_ZONAI_DURATION_DESC; break;
+    case 27: *label = UI_MENU_NATIVE_BUFF_TIMER, *desc = UI_MENU_NATIVE_BUFF_TIMER_DESC; break;
+    case 28: *label = UI_MENU_NATIVE_FREE_UPGRADES, *desc = UI_MENU_NATIVE_FREE_UPGRADES_DESC; break;
+    case 29: *label = UI_MENU_NATIVE_SHOW_SHRINES, *desc = UI_MENU_NATIVE_SHOW_SHRINES_DESC; break;
+    case 30: *label = UI_MENU_NATIVE_SHOW_KOROKS, *desc = UI_MENU_NATIVE_SHOW_KOROKS_DESC; break;
+    case 31: *label = UI_MENU_NATIVE_ZONAI_LIMIT, *desc = UI_MENU_NATIVE_ZONAI_LIMIT_DESC; break;
+    case 32: *label = UI_MENU_NATIVE_BLOOD_MOON, *desc = UI_MENU_NATIVE_BLOOD_MOON_DESC; break;
     default: *label = UI_MENU_NATIVE_UNAVAILABLE, *desc = UI_MENU_NATIVE_UNAVAILABLE_DESC; break;
     }
 }
@@ -42,6 +63,8 @@ static void native_choice_texts(int i, UiTextId *label, UiTextId *desc) {
     case 1: *label = UI_MENU_NATIVE_GLIDER, *desc = UI_MENU_NATIVE_GLIDER_DESC; break;
     case 2: *label = UI_MENU_NATIVE_PICKUP, *desc = UI_MENU_NATIVE_PICKUP_DESC; break;
     case 3: *label = UI_MENU_NATIVE_AMIIBO_DROPS, *desc = UI_MENU_NATIVE_AMIIBO_DROPS_DESC; break;
+    case 4: *label = UI_MENU_NATIVE_ATTACK_SPEED, *desc = UI_MENU_NATIVE_ATTACK_SPEED_DESC; break;
+    case 5: *label = UI_MENU_NATIVE_DAY_LENGTH, *desc = UI_MENU_NATIVE_DAY_LENGTH_DESC; break;
     default: *label = UI_MENU_NATIVE_UNAVAILABLE, *desc = UI_MENU_NATIVE_UNAVAILABLE_DESC; break;
     }
 }

@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/random.h>
@@ -733,6 +734,26 @@ uint8_t *plat_file_read(const char *path, uint64_t *size) {
     return buf;
 }
 
+PlatProfileLock *plat_profile_lock(const char *dir, int *busy) {
+    *busy = 0;
+    if (!dir || !*dir) return NULL;
+    char path[PATH_MAX];
+    int n = snprintf(path, sizeof path, "%s/.totk.lock", dir);
+    if (n < 0 || n >= (int)sizeof path) return NULL;
+    plat_file_mkdir_p(dir);
+    int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (fd < 0) return NULL;
+    int result;
+    do result = flock(fd, LOCK_EX | LOCK_NB);
+    while (result < 0 && errno == EINTR);
+    if (result < 0) {
+        *busy = errno == EWOULDBLOCK || errno == EAGAIN;
+        close(fd);
+        return NULL;
+    }
+    return (PlatProfileLock *)(intptr_t)(fd + 1);
+}
+
 int plat_file_write(const char *path, const void *data, size_t n) {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0) return 0;
@@ -775,7 +796,7 @@ int plat_file_replace(const char *from, const char *to) {
     return 1;
 }
 
-int plat_file_write_atomic(const char *path, const void *data, size_t n) {
+static int file_write_replace(const char *path, const void *data, size_t n, int durable) {
     // A rename replaces a read-only file here (only the folder's permission counts) but not on Windows: a file the
     // player made read-only stays as it is on both.
     if (access(path, W_OK) && errno != ENOENT) return 0;
@@ -784,15 +805,19 @@ int plat_file_write_atomic(const char *path, const void *data, size_t n) {
     if (len < 0 || len >= (int)sizeof tmp) return 0;
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0) return 0;
-    int ok = write_all(fd, data, n) && fsync(fd) == 0;
+    int ok = write_all(fd, data, n) && (!durable || fsync(fd) == 0);
     ok = close(fd) == 0 && ok;
     if (ok && !rename(tmp, path)) {
-        sync_dir_of(path);
+        if (durable) sync_dir_of(path);
         return 1;
     }
     unlink(tmp);
     return 0;
 }
+
+int plat_file_write_atomic(const char *path, const void *data, size_t n) { return file_write_replace(path, data, n, 1); }
+
+int plat_file_write_volatile(const char *path, const void *data, size_t n) { return file_write_replace(path, data, n, 0); }
 
 int plat_file_flush(const char *path) {
     int fd = open(path, O_WRONLY | O_CLOEXEC);
@@ -1118,6 +1143,7 @@ static int fs_err(int e) {
     case EEXIST: return PLAT_FS_EXISTS;
     case ENOTEMPTY: return PLAT_FS_NOT_EMPTY;
     case EBUSY: case ETXTBSY: return PLAT_FS_BUSY;
+    case EXDEV: return PLAT_FS_XDEV;
     default: return PLAT_FS_ERROR;
     }
 }
@@ -1126,6 +1152,11 @@ int plat_fs_kind(const char *path) {
     struct stat st;
     if (lstat(path, &st)) return PLAT_FS_MISSING;
     return S_ISLNK(st.st_mode) ? PLAT_FS_LINK : S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
+}
+
+int plat_fs_is_dir(const char *path) {
+    struct stat st;
+    return !stat(path, &st) && S_ISDIR(st.st_mode);
 }
 
 int plat_fs_mkdir(const char *path) { return mkdir(path, 0755) ? fs_err(errno) : PLAT_FS_OK; }
@@ -1192,15 +1223,26 @@ int plat_fs_mtime(const char *path, int64_t *posix_seconds) {
 int plat_fs_list(const char *dir, int (*cb)(const char *name, int kind, uint64_t size, void *ctx), void *ctx) {
     DIR *d = opendir(dir);
     if (!d) return fs_err(errno);
-    for (struct dirent *e; (e = readdir(d));) {
+    int result = PLAT_FS_OK;
+    for (;;) {
+        // A callback may use errno too: only readdir's own error distinguishes failure from the end.
+        errno = 0;
+        struct dirent *e = readdir(d);
+        if (!e) {
+            if (errno) result = fs_err(errno);
+            break;
+        }
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         struct stat st;
-        if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW)) continue;
+        if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW)) {
+            result = fs_err(errno);
+            break;
+        }
         int kind = S_ISLNK(st.st_mode) ? PLAT_FS_LINK : S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
         if (!cb(e->d_name, kind, kind == PLAT_FS_FILE ? (uint64_t)st.st_size : 0, ctx)) break;
     }
     closedir(d);
-    return PLAT_FS_OK;
+    return result;
 }
 
 PlatFile *plat_fs_open(const char *path, int write, int *err) {
@@ -2208,6 +2250,26 @@ int plat_spawn(const char *const *argv, const char *cwd) {
     plat_mutex_unlock(&request->lock);
     spawn_request_release(request);
     return ok;   // the worker waits for the child independently of the caller
+}
+
+int plat_unpack(const char *archive, const char *dest, char *err, size_t cap) {
+    // bsdtar reads zip, 7z and rar; GNU tar reads none of them
+    char *argv[] = {"bsdtar", "-xf", (char *)archive, "-C", (char *)dest, NULL};
+    pid_t pid;
+    int e = posix_spawnp(&pid, "bsdtar", NULL, NULL, argv, environ);
+    if (e) {
+        snprintf(err, cap, "bsdtar did not start (%s); install libarchive's bsdtar", strerror(e));
+        return 0;
+    }
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0) {
+        if (errno == EINTR) continue;
+        snprintf(err, cap, "cannot wait for bsdtar (%s)", strerror(errno));
+        return 0;
+    }
+    if (WIFEXITED(st) && WEXITSTATUS(st) == 0) return 1;
+    snprintf(err, cap, "bsdtar could not unpack it (status %d)", st);
+    return 0;
 }
 
 int plat_restart_wait(uint32_t timeout_ms) {

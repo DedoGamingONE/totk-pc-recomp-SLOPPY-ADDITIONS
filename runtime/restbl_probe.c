@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "restbl.h"
+#include "dialogue_hint.h"
 
 static int fails;
 #define CHECK(c, what) do { if (!(c)) { fails++; fprintf(stderr, "FAIL restbl: %s\n", what); } } while (0)
@@ -71,8 +72,40 @@ static void note(const char *key, uint32_t was, uint32_t now, void *ctx) {
     notes += now > was;
 }
 
+// A minimal layout with one unrelated picture and both parts of the speech bubble hint.
+static void probe_balloon(void) {
+    uint8_t layout[20 + 3 * 104] = {0}, expected[sizeof layout];
+    memcpy(layout, "FLYT", 4);
+    wr16(layout + 4, 0xfeff);
+    wr16(layout + 6, 20);
+    wr32(layout + 12, sizeof layout);
+    wr16(layout + 16, 3);
+    const char *names[] = {"P_ChallengeMarkSh_00", "P_Base_00", "P_ChallengeMark_00"};
+    for (int i = 0; i < 3; i++) {
+        uint8_t *s = layout + 20 + i * 104;
+        memcpy(s, "pic1", 4);
+        wr32(s + 4, 104);
+        memcpy(s + 12, names[i], strlen(names[i]));
+        memset(s + 76, 0x40, 8);
+    }
+    memcpy(expected, layout, sizeof layout);
+    memset(expected + 20 + 76, 0, 8);
+    memset(expected + 20 + 208 + 76, 0, 8);
+    CHECK(hide_balloon_hint(layout, sizeof layout) && !memcmp(layout, expected, sizeof layout),
+          "dialogue hint changes only the two picture sizes");
+    memset(layout + 20 + 76, 0x40, 8);
+    uint8_t *last = layout + 20 + 208;
+    last[12] = 'X';
+    CHECK(!hide_balloon_hint(layout, sizeof layout) && layout[20 + 76], "missing mark keeps its shadow");
+    memcpy(last + 12, names[0], strlen(names[0]) + 1);
+    CHECK(!hide_balloon_hint(layout, sizeof layout) && layout[20 + 76], "ambiguous shadow leaves the layout alone");
+    wr32(last + 4, 105);
+    CHECK(!hide_balloon_hint(layout, sizeof layout) && layout[20 + 76], "reject oversized layout section");
+}
+
 int restbl_probe(void) {
     fails = 0;
+    probe_balloon();
     static const char *const keys[] = {"AI/Grow.root.ainb", "AI/Same.root.ainb", "AI/Shrink.root.ainb",
                                        "Component/Shared.bgyml", "Model/Mesh.bfres", "AI/Zs.ainb", "AI/Zs2.ainb"};
     static const uint32_t sizes[] = {13512, 5000, 6000, 9000, 30000, 4400, 3500};

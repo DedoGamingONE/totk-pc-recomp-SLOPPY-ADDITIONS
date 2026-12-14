@@ -5,26 +5,42 @@ The fork's releases, newest first. Each is a tag on `main` with a setup on the
 [TotK Recomp 0.5.1](https://github.com/valentderah/totk-pc-recomp) (v1.0–v1.2), its 0.5.2 line (v1.3 to v1.3.6.1)
 and its 0.5.3 preview (v1.3.6.2 on).
 
-## Features in 1.3.6 and later
+## Current features
 
-Every feature the current release includes, as of 1.3.6; each release below lists only its own changes. The release
-notes of 1.3.6 and every later release repeat this section (`tools/release_notes.py`), and the README's "What's in"
-box says the same. A later release adds or changes bullets here.
+The latest setup includes the features below. Each dated entry records what changed in that release.
 
+- **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
+  (1280×720 to 7680×4320) or render scale (25–400%).
+- **Saved presets and camera paths** let you revisit a colour grade or replay a camera move.
+- **Faster setup and repeat starts** shorten prompt generation and reuse the merged resource table for unchanged mods.
 - **Graphics suite:** colour grading with 10-bit SDR and `.cube` LUTs, XeGTAO ambient occlusion, screen-space
   reflections and GI, SMAA / SSAA / MSAA, DLSS models M and L, a cel shading toggle, and memory-guarded resolution,
   shadow and grass options. All off by default.
+- **Texture packs tab:** import an HDPacks ZIP, 7z or RAR archive from the menu; it runs beside ZGW and keeps other
+  mods' textures.
+- **Menu background:** a picture of your own from the `backgrounds` folder behind the settings menu, with fit,
+  darken and blur (General tab).
+- **Brazilian Portuguese on game 1.2.1 & multi-locale `.tkcl` merging:** import `Mals/USpt` from your own 1.4.3 files
+  under *F1 › General › Language* and merge `.tkcl` mods such as ZGW across every shipped game locale.
+- **Community performance reports:** press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) for a 60-second run
+  exported as a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`.
+- **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
+  GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
+- **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
+  configurable keep count (General tab).
+- **Quiet in the background:** sound fades out while the game is in the background and an optional frame cap saves
+  power (Sound and General tabs).
 - **Chroma** adjusts colour intensity separately for SDR and HDR while preserving hue and brightness.
 - **Larger heaps on game 1.2.1** leave more room for textures, distant grass and higher-resolution shadows, with or
   without ZGW.
 - **Free camera and photo mode:** orbit, roll, live field of view, slow motion, keyframe paths and depth of field.
-- **14 native cheats, unlimited amiibo and a rare-drop selector,** all off by default.
+- **Native cheats, unlimited amiibo and a rare-drop selector,** all off by default.
 - **Keybinds tab:** every hotkey and the Switch button remapping in one place, a screenshot key, a colour grade
-  bypass key, the controller's Capture button, the F9 cursor key, and a frame rate limit picked from the usual rates
-  or typed in exactly (30–240 fps).
+  bypass key, the controller's Capture button and the F9 cursor key.
+- **General tab** offers common frame rate limits and exact values from 30 to 240 fps.
 - **Hide / show the game HUD on a key or gamepad button** (F12 by default, the Home button bindable for the free
   camera combo too), and the HUD hides on its own while the free camera is on (on by default).
-- **Update from inside the game:** *F1 › General › Updates* checks, downloads and installs a new release and starts
+- **Update from inside the game on Windows:** *F1 › General › Updates* checks, downloads and installs a new release and starts
   the game again, or does it at every start with *Automatic updates*; it downloads only the files that changed and
   lists *What's new* in every release since yours.
 - **Mods merged by the setup:** drop a TKMM `.tkcl` archive such as ZGW into `mods\` and the setup merges it itself.
@@ -32,9 +48,10 @@ box says the same. A later release adds or changes bullets here.
 - **On the upstream 0.5.3 preview:** faster game code, frames paced once the GPU has finished them, no stalls when
   a controller connects or drops, and the original TotK Recomp's other fixes up to its 0.5.3 release candidate.
 - **Descend, built in:** while aiming Ascend, click the left stick to aim down through the roof, floor or ground
-  under Link and come out below it (on by default, Quality of life tab).
+  under Link and come out below it (on by default, Quality of life tab). A disabled row names the mod that blocks it.
 - **Quality of life:** Ultrahand part limit 128, durability numbers, a pipeline profiler and the port's high-frame-rate
   fixes.
+- **Master volume** goes up to 200% on the Sound tab. Music, effects and voices keep their own sliders.
 - **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
@@ -47,6 +64,168 @@ box says the same. A later release adds or changes bullets here.
   step edges and other small details get contact shadows the game's shadow map misses. Where the rays have no answer,
   such as the sky and far away, the game's own shadow stays. `hwrt_sunlight = 0` brings back the old look. Grass fields
   look darker than before, because the grass blades shadow each other.
+
+## 1.4.7 — 2026-12-14
+
+- **Material-aware SSR:** full-resolution screen-space reflections now read material smoothness from G-buffer slot 3
+  (alpha bits 2–7) after upsampling so dry matte terrain no longer turns mirror-like while glossy surfaces keep
+  reflections; skips extra SSR cleanly when slot 3 is unavailable without affecting SSGI.
+- **First-person camera (1.2.1 & 1.4.3):** mounts the camera on Link's live Head/Neck bone under
+  **F1 → Camera → First person** (`first_person`, `first_person_fov`, `first_person_height`, `first_person_forward`,
+  `first_person_hide_player`), with zero-drift native stick/mouse look, engine camera-proximity player hiding, and
+  automatic yielding during bow aim, Purah Pad scope, dialogue, menus, cutscenes, and Free Camera.
+- **High-FPS cloth physics & optional flowing garments (1.4.3):** ported upstream PRs #1883 and #1884 — cloth
+  automatically follows the game clock with frame-rate-matched garment constraint strength above 30 FPS, and
+  **F1 → Mods → Built-in → Flowing garments** (`garment_motion = 0` by default, live toggle on 1.4.3) adds
+  softer drape, native body contacts, wind, rain, and wet-fabric response.
+
+## 1.4.6 — 2026-12-13
+
+- **Complete F1 menu translations & Traditional Chinese (`zh-Hant`):** integrated 5,029 TranslateGemma 27B menu
+  translations across all 11 TotK languages (including full Traditional Chinese support selectable under
+  *F1 › General › Menu language* and `menu_lang = zh-Hant`).
+- **Ultrahand on 1.4.3.** Enable *Ultrahand part unlimited* in Quality of life to attach up to 128 parts.
+  The experimental house expansion and its third-party module are excluded from this release.
+- **AMD Lightroot fix.** The Depths map reveal uses a temporary image on affected AMD drivers to prevent
+  horizontal stripes. Other drivers keep their existing default.
+- **Brazilian Portuguese import.** Fixed extraction from a 1.4.3 update NSP and added NSZ unpacking.
+- **Horse stamina compatibility.** The built-in option preserves flag updates when an external cheat
+  also changes horse stamina, avoiding a build failure.
+- **TKMM native support:** conflict-only TkSharp merging for loose folder mods alongside `.tkcl` archives, game-language-aware
+  Mals merging, `.tkcl` option group selection in `totk.ini` (`mods_options`) and *F1 › Mods*, and an optional portable
+  Windows TKMM desktop build (`tools/tkmm/build_desktop.py`) with **Merge & play**.
+- **Optional F1 menu themes:** five original colour palettes (*Default*, *Zonai*, *Sheikah*, *Blood Moon*, and *Light*)
+  selectable live under **F1 → General → Menu background → Menu theme** (`menu_theme` in `totk.ini`), with high-contrast
+  text, distinct keyboard/controller focus highlights, persistence across restarts, and Reset restoring *Default*.
+- **DualSense adaptive triggers, lightbar and battery (PS5):** opt-in adaptive trigger resistance via SDL3
+  (`dualsense_triggers`, default off; `dualsense_trigger_strength`, 0–100%, default 70%) with ZR bow-draw tension and
+  lighter ZL shield resistance, lightbar colour selection (`dualsense_led`: default, off, green, blue, gold, crimson),
+  and live battery status under *F1 › Controls*. Zero effect on Xbox, Switch or other controllers.
+- **23 more native cheats on the Cheats tab:** implemented every remaining clean code-site cheat from the 1.2.1
+  cheat list (infinite horse stamina, comfortable temperature, ignore gloom, instant Sage skills, faster weapon/bow
+  charge, quickfire bow, Master Sword beam upgrade, no climbing slip, climbing/swimming speed, dive boost, jump higher,
+  always run, infinite Zonai duration, infinite food buff timer, free armor/horse upgrades, show all shrines/caves,
+  show all Korok seeds, remove 21 Zonai spawn limit, instant Blood Moon, attack speed 1.5x/2x, and 2x/3x/4x day length;
+  4 also live on 1.4.3).
+
+## 1.4.5 — 2026-12-13
+
+**In short:** Brazilian Portuguese import on game 1.2.1 with multi-locale `.tkcl` mod merging, 60-second community
+benchmark reports (`Ctrl+F11`), background-thread coordinates feed without micro-stutters, and full texture heap growth
+with multiple code plugins.
+
+- **Brazilian Portuguese on game 1.2.1 & multi-locale `.tkcl` merging:** `totk_tkmerge` now merges every shipped
+  `Mals/<locale>.Product.<ver>.sarc.zs` locale (fixing Portuguese and other non-`USen` languages alongside ZGW on both
+  1.2.1 and 1.4.3). On game 1.2.1, **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** extracts `Mals/USpt`
+  from your own 1.4.3 files locally into `romfs-pt-br/` (nothing shipped) and exposes `Português (Brasil)` in Game
+  language.
+- **Community performance reports:** press **Ctrl+F11** (or **F1 → Screen → Community benchmark**) to record a
+  60-second run with game vs generated frames, 1%/0.1% lows, spike count (≥ 50 ms), shader warm-up detection and peak
+  VRAM into a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`. Plain **F11** fullscreen now ignores modifier
+  chords on Windows and Linux. Added the **Performance report** GitHub issue form, `tools/bench_table.py` and the
+  Lookout Landing guide in `README.md`.
+- **Coordinates feed stutter fix (#76):** `live-position.json` is now written on a dedicated background thread without
+  synchronous `FlushFileBuffers` / `MOVEFILE_WRITE_THROUGH` flushes on the present thread, and skips redundant writes
+  while Link is standing still (keeping a 2-second heartbeat).
+- **Heap growth with multiple plugins:** unrelated second code plugins (such as Zonai Fieldworks alongside ZGW) no
+  longer clamp `TextureHeap` growth or re-enable the 3008 MiB pool cap, preventing continuous Panic Blood Moons with 4K
+  texture packs (`TOTK_TEX_HEAP_EXTRA_MB`). Also settles resolution heap budgets before reserving the texture pool.
+
+## 1.4.4 — 2026-12-13
+
+**In short:** presets matched to your device on first start, a save backup store with manifests, sound and frame
+rate that relax while the game is in the background, named functions in crash reports, GPU cost notes on the
+graphics tabs and a switch that hides the red quest icon in NPC speech bubbles.
+
+- **Hide quest hint in speech bubbles** in Quality of life hides the red quest icon and its shadow after a restart.
+  Text, map markers and quest notifications stay visible. Off by default.
+
+- **Per-device presets on first start:** detects Steam Deck (LCD/OLED, 1280×800 16:10), ASUS ROG Ally, Lenovo Legion
+  Go / Go S, MSI Claw and desktop GPU tiers (high/mid/entry) from DMI and GPU adapter name. Pre-fills a tested preset
+  on fresh installs in the setup window and exposes a one-click *Recommended for this PC* reset in both the setup and
+  *F1 › Screen*; every setting stays freely editable.
+- **Graphics cost notes:** every row on the Screen, Lighting, Anti-aliasing and Color tabs now shows a one-line GPU
+  cost and tuning note under its description, pulled from a single table (`runtime/ui/gfx_costs.h`) that also drives
+  the installer's DLSS/FSR descriptions and the generated Graphics tab docs.
+- **Save backup store:** automatic commit and startup boot snapshots live in `<profile>/save-backup/<UTC>-<reason>/`,
+  each published atomically with a `manifest.json` (reason, timestamp, user, game version, SHA-256 content hash, file
+  count and size). Boot snapshots skip unchanged saves across all snapshot categories; *Save commit backups* (default
+  3) and *Save boot snapshots* (default 10, 0 off) are configurable separately on the General tab without touching
+  manual or safety copies.
+- **Function names in crash reports:** each build writes a compact `totk.sym` map of host functions next to `totk.exe`
+  (or `totk` on Linux), verified against the running executable. Crash reports name the host function at the fault and
+  in each host stack frame, while lifted game code continues to report `main+0x…` (and module offsets on host frames
+  too).
+- **Quiet in the background:** the sound fades out while another window is in front or the game is minimised, and
+  back in when you return (on by default, Sound tab). A background frame limit of 10 to 30 FPS saves power while you
+  are away (off by default, General tab).
+
+## 1.4.3 — 2026-12-13
+
+**In short:** texture packs from the menu, your own menu background, a faster game on 1.2.1 and quicker starts with
+ZGW, and clear notes where Descend or ray tracing cannot work.
+
+- **Faster game on 1.2.1 with ZGW:** the setup builds with a new speed profile recorded from a 29-minute ZGW play
+  session. In repeated tests frames took 6 to 14 % less time than with 1.4.2 (Lookout Landing 6.9 against 7.3 ms,
+  Hyrule Field 5.7 against 6.2 ms, tall grass 5.0 against 5.8 ms). Game 1.4.3 keeps its earlier profile.
+- **Quicker start with ZGW:** setting up the built-in Descend took 1.6 seconds at every start and now takes about
+  15 milliseconds.
+- **Texture packs** in the F1 menu opens the HDPacks download page and imports a local ZIP, 7z or RAR archive.
+  Other mods keep their textures, including textures split into several files. The tab shows how many files were
+  overridden. Switch a pack off and restart to play without it.
+- **ZGW and HDPacks** can run together with Extra texture heap left at 0. On 1.2.1 the port keeps texture offsets
+  within 32 bits. On 1.4.3 it recognises the ZGW heap settings and reserves space for the pack and its parent heap.
+- **Descend says why it is off.** When an enabled mod changes the same game code as the built-in Descend (Master
+  Cycle Zero, Ultimate Ascend installed as a mod), Descend stays off. The Quality of Life row now shows that greyed out
+  with the mod's name, instead of an "on" that does nothing (#53).
+- **Hardware ray tracing is marked broken** in the Lighting tab. Its shadows flicker all the time, so leave it off
+  until it is fixed (#37).
+- **Menu background:** put a PNG, JPG, BMP or TGA picture in the `backgrounds` folder next to `totk.exe` and pick it
+  on the General tab of the settings menu. It fills the screen behind the menu while the menu is open; Fit (cover,
+  contain, stretch), Darken and Blur set how it looks. A request from the community Discord.
+
+## 1.4.2 — 2026-12-12
+
+**In short:** Version 1.4.2 brings in fixes from upstream TotK Recomp (the Colgera fight on 1.2.1, three rendering
+glitches, audio and save safety, gamepad bindings), makes the setup faster, and adds a first, experimental Linux
+download.
+
+- **Experimental Linux AppImage:** every release from now on also has `SLOPPY-ADDITIONS-<version>-linux-x86_64.AppImage`.
+  It has passed its build and setup-window checks but has not been played on Linux yet; the README's "Linux
+  (experimental)" section lists what does not work there.
+- **Faster setup:** finding the game's functions took about 109 s on game 1.4.3 and now takes about 3 s, with the same
+  generated code byte for byte.
+
+- **Colgera finishes its fight above 30 fps on 1.2.1:** the boss turned at half speed at 60 fps, circled too wide and
+  never started its second-phase tornado attack. It now turns at the 1.4.3 rate (`ai_turn_fix`, on by default).
+- **Rendering:** the shrine monk's last line no longer shows a glow of shuffled blocks; black rectangles no longer
+  flicker on shrine floors; Hyrule Castle's floor tiles and dirt no longer swap in small squares; contact shadows stay
+  out of caves and wells the sun cannot reach; an out-of-range colour setting no longer turns the picture black.
+- **Audio:** a silent looping sound can no longer stop all game audio; music, effects and voice keep their own volume
+  when streams share a buffer; a new audio device that fails to start keeps the old one playing; master volume goes
+  up to 200%.
+- **Saves:** quicksave keeps the previous copy until the new one is complete; a damaged folder listing can no longer
+  publish an incomplete save; manually named folders in `save-backup` are never rotated away; a second game started on
+  the same profile is refused; profile and save folders may be symlinks or junctions.
+- **Input:** reassigning a button in Controls moves it off every other action that shared it; a motion controller
+  Steam Input hides is retried after a failed open; `gyro_roll_free` keeps aim level on a rolled handheld.
+- **Smaller fixes:** cheat files with old Mac line endings load every entry; the settings menu reopens on the row you
+  left; the Controls page notices when its prompt files are ready; the build kit is restored when an upgrade is
+  cancelled; RecompLauncher asks for `prod.keys` per game; AMD-only GPU markers stay off on NVIDIA.
+
+## 1.4.1 — 2026-12-12
+
+**In short:** Version 1.4.1 fixes two things: a value typed into a settings row after clicking it is kept when you
+press Enter, and the photo-mode depth of field no longer crawls with grain or pumps while it focuses.
+
+- **Typed values set on Enter after a click:** clicking a value to type over it and then pressing Enter dropped the
+  number; only a click elsewhere kept it. Enter now sets it, the same as on a row reached with the keyboard.
+
+- **Steadier depth of field in the free camera:** the blur was sampled in a pattern that turned every frame, so it
+  crawled with grain even with the camera standing still; the pattern now stays put. Auto-focus eases to a new
+  distance over a few frames instead of jumping each time grass, an arm or a particle crosses the middle of the
+  picture. A wide blur takes more samples (up to 64) so it no longer breaks into separate copies of the image, counted
+  from the blur at 1080p so a 4K screen does not pay twice: about 4 ms a frame at 4K, as before.
 
 ## 1.4 — 2026-12-12
 

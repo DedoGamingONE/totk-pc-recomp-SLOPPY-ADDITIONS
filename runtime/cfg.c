@@ -12,6 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 #include "cfg.h"
 #include "host.h"
@@ -40,6 +44,7 @@ static const char *const known[] = {
     "ABILITY_GUARD",
     "AB_ORDER",
     "ADDR_REPORT",
+    "AI_TURN_FIX",
     "AMIIBO_DIR",
     "ANISO",
     "ANV_VS_BARRIER",
@@ -63,6 +68,8 @@ static const char *const known[] = {
     "AUTO_UPDATE",
     "BACKGROUND_WINDOW",
     "BARRIER_MERGE",
+    "BG_FPS",
+    "BG_MUTE",
     "BIND_A",
     "BIND_B",
     "BIND_DOWN",
@@ -93,26 +100,49 @@ static const char *const known[] = {
     "BIND_Y",
     "BIND_ZL",
     "BIND_ZR",
+    "BLOCK_VIEWS_2D",
     "BLOCK_VIEWS_3D",
     "CEL_SHADING",
+    "CHEAT_ALWAYS_RUN",
     "CHEAT_AMIIBO",
     "CHEAT_AMIIBO_DROPS",
     "CHEAT_ARROWS",
+    "CHEAT_ATTACK_SPEED",
     "CHEAT_BATTERY",
+    "CHEAT_BLOOD_MOON",
+    "CHEAT_BOW_CHARGE",
+    "CHEAT_BUFF_TIMER",
+    "CHEAT_CLIMB_SPEED",
     "CHEAT_DAMAGE",
+    "CHEAT_DAY_LENGTH",
+    "CHEAT_DIVE_BOOST",
     "CHEAT_DURABILITY",
     "CHEAT_FALL_DAMAGE",
     "CHEAT_FOOD",
     "CHEAT_FREE_SHOPPING",
+    "CHEAT_FREE_UPGRADES",
     "CHEAT_GLIDER",
+    "CHEAT_GLOOM",
     "CHEAT_HEALTH",
+    "CHEAT_HORSE_STAMINA",
+    "CHEAT_JUMP_HIGHER",
+    "CHEAT_NO_SLIP",
     "CHEAT_PICKUP",
+    "CHEAT_QUICKFIRE",
+    "CHEAT_SAGE_CD",
+    "CHEAT_SHOW_KOROKS",
+    "CHEAT_SHOW_SHRINES",
     "CHEAT_STAMINA",
     "CHEAT_STEALTH",
+    "CHEAT_SWIM_SPEED",
+    "CHEAT_SWORD_BEAM",
+    "CHEAT_TEMPERATURE",
     "CHEAT_TIMESTOP",
+    "CHEAT_WEAPON_CHARGE",
     "CHEAT_ZONAI",
+    "CHEAT_ZONAI_DURATION",
+    "CHEAT_ZONAI_LIMIT",
     "CLIMB_FIX",
-    "CLOTH_REALTIME",
     "COLOR_BRIGHTNESS",
     "COLOR_BYPASS",
     "COLOR_BYPASS_KEY",
@@ -211,6 +241,10 @@ static const char *const known[] = {
     "DRAWCUT",
     "DRAWPLAN_CHECK",
     "DRAW_MEMO",
+    "DREAM_HOME",
+    "DUALSENSE_LED",
+    "DUALSENSE_TRIGGERS",
+    "DUALSENSE_TRIGGER_STRENGTH",
     "DUMP",
     "DUMP_BUF",
     "DUMP_DIR",
@@ -220,12 +254,19 @@ static const char *const known[] = {
     "DYN_DELTA",
     "EXEFS",
     "FEEDBACK",
+    "FEEDBACK_DEBUG",
+    "FEEDBACK_R32_COPY",
     "FG_DEBUG",
     "FG_OBJECTS",
     "FG_SHOT",
     "FG_SHOT_DIR",
     "FG_TEST",
     "FG_TIMES",
+    "FIRST_PERSON",
+    "FIRST_PERSON_FORWARD",
+    "FIRST_PERSON_FOV",
+    "FIRST_PERSON_HEIGHT",
+    "FIRST_PERSON_HIDE_PLAYER",
     "FIXED_RES_PATCH",
     "FIX_C0",
     "FIX_ZERO",
@@ -280,6 +321,7 @@ static const char *const known[] = {
     "GAMEPLAY_ULTRAHAND_ROTATE",
     "GAMEPLAY_WEAPON_SENSITIVITY",
     "GAMEPLAY_WEAPON_WHEEL",
+    "GARMENT_MOTION",
     "GPL",
     "GPL_DRAW_BUILD",
     "GPU",
@@ -296,12 +338,14 @@ static const char *const known[] = {
     "GYRO_BIAS_Y",
     "GYRO_BIAS_Z",
     "GYRO_CALIBRATION",
+    "GYRO_ROLL_FREE",
     "HDR",
     "HDR_GAME_NITS",
     "HDR_HUE",
     "HDR_PEAK_NITS",
     "HDR_UI_NITS",
     "HEAP_LAZY",
+    "HIDE_DIALOGUE_HINT",
     "HIDE_ITEM_SPARKLE",
     "HIGHFPS_FIX",
     "HORSE_SPUR_CHIME_FIX",
@@ -346,6 +390,10 @@ static const char *const known[] = {
     "MEM_MIRROR_FLOOR_MIB",
     "MEM_MIRROR_RETRY",
     "MEM_RESERVE_MIB",
+    "MENU_BG",
+    "MENU_BG_BLUR",
+    "MENU_BG_DIM",
+    "MENU_BG_FIT",
     "MENU_CURSOR",
     "MENU_CURSOR_LOG",
     "MENU_FONT_FONTCONFIG",
@@ -355,6 +403,7 @@ static const char *const known[] = {
     "MENU_TEST_DIR",
     "MENU_TEST_FOCUS",
     "MENU_TEST_SET",
+    "MENU_THEME",
     "MINIMAL_LAYOUT",
     "MIRROR_GAP",
     "MIRROR_LAZY",
@@ -362,6 +411,7 @@ static const char *const known[] = {
     "MODS_DISABLED",
     "MODS_MERGE",
     "MODS_NO_CODE",
+    "MODS_OPTIONS",
     "MODS_ORDER",
     "MODS_REBUILD",
     "MODS_WITHOUT_CODE",
@@ -405,6 +455,7 @@ static const char *const known[] = {
     "PAD_BACKGROUND",
     "PAD_LAYOUT",
     "PASS_CRUMBS",
+    "PASS_TIMES",
     "PATCH_OUTPUT",
     "PATCH_SCENE",
     "PCORE",
@@ -486,6 +537,8 @@ static const char *const known[] = {
     "RUMBLE_CURVE",
     "RUMBLE_STRENGTH",
     "RUMBLE_TRIGGERS",
+    "SAVE_BACKUPS",
+    "SAVE_BOOT_BACKUPS",
     "SCENE_UPSCALER",
     "SCREENSHOT_KEY",
     "SCREENSHOT_PAD",
@@ -591,10 +644,12 @@ static const char *const known[] = {
 static const struct { const char *key, *section; } sections[] = {
     {"FPS_LIMIT", "frame rate"},
     {"FPS60", "frame rate"},
+    {"BG_FPS", "frame rate"},
     {"FRAME_QUEUE", "frame rate"},
     {"FRAME_GEN", "frame rate"},
     {"REALTIME", "frame rate"},
-    {"CLOTH_REALTIME", "frame rate"},
+    {"GARMENT_MOTION", "frame rate"},
+    {"AI_TURN_FIX", "frame rate"},
     {"HIGHFPS_FIX", "frame rate"},
     {"CLIMB_FIX", "frame rate"},
     {"AUDIO_DRAIN_FIX", "frame rate"},
@@ -652,6 +707,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CONTACT_SHADOWS", "display"},
     {"PCSS", "display"},
     {"MODS_DIR", "mods"},
+    {"MODS_OPTIONS", "mods"},
     {"MODS_ORDER", "mods"},
     {"MODS_DISABLED", "mods"},
     {"MODS_MERGE", "mods"},
@@ -660,10 +716,16 @@ static const struct { const char *key, *section; } sections[] = {
     {"MODS_WITHOUT_CODE", "mods"},
     {"TEX_HEAP_EXTRA_MB", "mods"},
     {"MENU_LANG", "language"},
+    {"MENU_BG", "display"},
+    {"MENU_BG_FIT", "display"},
+    {"MENU_BG_DIM", "display"},
+    {"MENU_BG_BLUR", "display"},
+    {"MENU_THEME", "display"},
     {"MENU_FONT_FONTCONFIG", "language"},
     {"LANG", "language"},
     {"OPERATION_MODE", "language"},
     {"VOLUME", "audio"},
+    {"BG_MUTE", "audio"},
     {"VOLUME_MUSIC", "audio"},
     {"VOLUME_SFX", "audio"},
     {"VOLUME_VOICE", "audio"},
@@ -677,9 +739,13 @@ static const struct { const char *key, *section; } sections[] = {
     {"MOTION", "input"},
     {"GYRO_CALIBRATION", "input"},
     {"GYRO_AUTO_BIAS", "input"},
+    {"GYRO_ROLL_FREE", "input"},
     {"RUMBLE_STRENGTH", "input"},
     {"RUMBLE_CURVE", "input"},
     {"RUMBLE_TRIGGERS", "input"},
+    {"DUALSENSE_TRIGGERS", "input"},
+    {"DUALSENSE_TRIGGER_STRENGTH", "input"},
+    {"DUALSENSE_LED", "input"},
     {"SCREENSHOT_KEY", "input"},
     {"SCREENSHOT_PAD", "input"},
     {"GYRO_BIAS_X", "input"},
@@ -798,6 +864,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"TRACE", "diagnostics"},
     {"FLIGHT", "diagnostics"},
     {"PASS_CRUMBS", "diagnostics"},
+    {"PASS_TIMES", "diagnostics"},
     {"ADDR_REPORT", "diagnostics"},
     {"FLIGHT_SPIKE_MS", "diagnostics"},
     {"WB_FENCE_LIMIT", "diagnostics"},
@@ -902,12 +969,21 @@ static const struct { const char *key, *section; } sections[] = {
     {"RT_STATIC_CACHE", "display"},
     // The port's own switches are the [cheats] section totk.ini.example documents for them; without a row here cfg_save
     // writes them under whatever section it happens to be in (they landed in [diagnostics] before this).
-    {"CHEAT_AMIIBO", "cheats"}, {"CHEAT_AMIIBO_DROPS", "cheats"}, {"CHEAT_ARROWS", "cheats"}, {"CHEAT_BATTERY", "cheats"}, {"CHEAT_DAMAGE", "cheats"},
-    {"CHEAT_DURABILITY", "cheats"}, {"CHEAT_FALL_DAMAGE", "cheats"}, {"CHEAT_FOOD", "cheats"},
-    {"CHEAT_FREE_SHOPPING", "cheats"}, {"CHEAT_GLIDER", "cheats"}, {"CHEAT_HEALTH", "cheats"},
-    {"CHEAT_PICKUP", "cheats"}, {"CHEAT_STAMINA", "cheats"}, {"CHEAT_STEALTH", "cheats"},
-    {"CHEAT_TIMESTOP", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_ALWAYS_RUN", "cheats"}, {"CHEAT_AMIIBO", "cheats"}, {"CHEAT_AMIIBO_DROPS", "cheats"}, {"CHEAT_ARROWS", "cheats"}, {"CHEAT_ATTACK_SPEED", "cheats"},
+    {"CHEAT_BATTERY", "cheats"}, {"CHEAT_BLOOD_MOON", "cheats"}, {"CHEAT_BOW_CHARGE", "cheats"}, {"CHEAT_BUFF_TIMER", "cheats"}, {"CHEAT_CLIMB_SPEED", "cheats"},
+    {"CHEAT_DAMAGE", "cheats"}, {"CHEAT_DAY_LENGTH", "cheats"}, {"CHEAT_DIVE_BOOST", "cheats"}, {"CHEAT_DURABILITY", "cheats"}, {"CHEAT_FALL_DAMAGE", "cheats"},
+    {"CHEAT_FOOD", "cheats"}, {"CHEAT_FREE_SHOPPING", "cheats"}, {"CHEAT_FREE_UPGRADES", "cheats"}, {"CHEAT_GLIDER", "cheats"}, {"CHEAT_GLOOM", "cheats"},
+    {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
+    {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
+    {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
+    {"FIRST_PERSON", "input"},
+    {"FIRST_PERSON_FOV", "input"},
+    {"FIRST_PERSON_HEIGHT", "input"},
+    {"FIRST_PERSON_FORWARD", "input"},
+    {"FIRST_PERSON_HIDE_PLAYER", "input"},
     {"FREECAM_ROLL", "input"},
     {"FREECAM_FOV", "input"},
     {"FREECAM_SMOOTH", "input"},
@@ -976,7 +1052,7 @@ static const CfgMeta metas[] = {
     {"HDR_GAME_NITS", "203", "80..500", LIVE},
     {"HDR_UI_NITS", "203", "80..500", LIVE},
     {"HDR_HUE", "70", "0..100", LIVE},
-    {"DEVICE_PROFILE", "auto", "auto|desktop|deck", RESTART},
+    {"DEVICE_PROFILE", "auto", "auto|desktop|deck|ally|legion_go|claw", RESTART},
     {"SHADOW_RES", "game", "game|256|512|768|1024|1536|2048", RESTART},
     {"SHADOW_SCALE", "1", "1..4", RESTART},
     {"SHADOW_RANGE", "100", "50..400", RESTART},
@@ -989,10 +1065,11 @@ static const CfgMeta metas[] = {
     {"FRAME_QUEUE", "0", "0|1", LIVE},
     {"FRAME_GEN", "off", "off|fsr3", LIVE},   // the generator; vk_fg.cpp vk_fg_engine maps it
     {"REALTIME", "1", "0|1", RESTART},
-    {"CLOTH_REALTIME", "1", "0|1", RESTART},
+    {"GARMENT_MOTION", "0", "0|1", LIVE},
     {"MODS_REBUILD", "auto", "auto|off", RESTART},
     {"MODS_MERGE", "auto", "auto|off", RESTART},   // off: the game ignores build-cache/mods-merged (mods.c)
     {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},   // 1: a mod is used without the code module it cannot run (mods.c)
+    {"AI_TURN_FIX", "1", "0|1", RESTART},   // romfs.c: 1.2.1 Colgera turn rate
     {"HIGHFPS_FIX", "1", "0|1", RESTART},
     {"CLIMB_FIX", "1", "0|1", RESTART},
     {"AUDIO_DRAIN_FIX", "1", "0|1", RESTART},
@@ -1002,8 +1079,10 @@ static const CfgMeta metas[] = {
     {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART},
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART},
     {"ASSUME_FOCUS", "1", "0|1", LIVE},   // read on every focus change (ov_system.c)
+    {"BG_FPS", "0", "0|10|15|20|30", LIVE},   // frame_rate.c frame_bg_period_ns
     // Sound, Controls, Menu
-    {"VOLUME", "100", "0..100", LIVE},
+    {"VOLUME", "100", "0..200", LIVE},
+    {"BG_MUTE", "1", "0|1", LIVE},   // audio_mixer.c bg_target, read on each mix
     {"VOLUME_MUSIC", "100", "0..100", LIVE},
     {"VOLUME_SFX", "100", "0..100", LIVE},
     {"VOLUME_VOICE", "100", "0..100", LIVE},
@@ -1017,6 +1096,7 @@ static const CfgMeta metas[] = {
     {"MOTION", "1", "0|1", LIVE},
     {"GYRO_CALIBRATION", "1", "0|1", LIVE},
     {"GYRO_AUTO_BIAS", "0", "0|1", LIVE},
+    {"GYRO_ROLL_FREE", "0", "0|1", LIVE},
     {"RUMBLE_STRENGTH", "130", "0..300", LIVE},
     {"RUMBLE_CURVE", "0.6", "0.2..1.5", LIVE},
     // Written by the Calibrate gyro row (motion_fusion.c save_bias), not by hand; read by input.c pad_bias_select when a
@@ -1026,6 +1106,9 @@ static const CfgMeta metas[] = {
     {"GYRO_BIAS_Z", "", NULL, RESTART},
     {"GYRO_BIAS_PAD", "", NULL, RESTART},
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE},
+    {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE},
+    {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE},
+    {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE},
     {"PAD_LAYOUT", "auto", "auto|nintendo|xbox", LIVE},
     {"PAD_BACKGROUND", "auto", "auto|0|1", RESTART},   // input.c start: SDL's background joystick events (#971, #1462)
     {"PROMPTS", "nintendo", "nintendo|xbox|playstation|pc", RESTART},
@@ -1037,6 +1120,11 @@ static const CfgMeta metas[] = {
     {"MOUSE_SENS", "1", "0..10", LIVE},
     {"MOUSE_AIM_SCALE", "1", "0.1..3", LIVE},
     {"MENU_CURSOR", "1", "0|1", LIVE},
+    {"MENU_BG", "off", NULL, LIVE},   // a file in backgrounds/ (ui/menu_bg.cpp)
+    {"MENU_BG_FIT", "cover", "cover|contain|stretch", LIVE},
+    {"MENU_BG_DIM", "40", "0..90", LIVE},
+    {"MENU_BG_BLUR", "0", "0..40", LIVE},
+    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light", LIVE},
     {"MAP_CLICK", "0", "0|1", LIVE},   // input.c: the left mouse button is A on the Purah Pad's map
     {"DIALOGUE_CLICK", "0", "0|1", LIVE},   // menu_cursor.c: in a dialogue box left click is B, right click A
     {"POINTER_IMAGE", "0", "0|1", LIVE},    // input_win.c / input_sdl.c: the game window's own pointer (cursor_art.c)
@@ -1075,7 +1163,7 @@ static const CfgMeta metas[] = {
     {"GAMEPLAY_ITEM_SENSITIVITY", "1", "0.25..4", LIVE},
     {"GAMEPLAY_WEAPON_WHEEL", "1", "0|1", LIVE},
     {"GAMEPLAY_WEAPON_SENSITIVITY", "1", "0.25..4", LIVE},
-    {"MENU_LANG", "", "en|ru|pt-BR|zh-Hans|de|fr|es|it|nl|ja|ko|vi", LIVE},
+    {"MENU_LANG", "", "en|ru|pt-BR|zh-Hans|zh-Hant|de|fr|es|it|nl|ja|ko|vi", LIVE},
     // plat_font_path on Linux: 1 asks fontconfig which file draws the language, 0 keeps the fixed distribution
     // paths. A rebuild of the atlas reads it, so a change shows on the next window size or language switch.
     {"MENU_FONT_FONTCONFIG", "1", "0|1", LIVE},
@@ -1156,6 +1244,8 @@ static const CfgMeta metas[] = {
     {"TEXCHK_PUSH", "1", "0|1|check|ab", RESTART},
     {"VB_USED", "1", "0|1", RESTART},
     {"DESC_TEMPLATE", "1", "0|1", RESTART},
+    {"FEEDBACK_R32_COPY", "1", "0|1|2", RESTART},
+    {"FEEDBACK_DEBUG", "0", "0|1", RESTART},
     {"PUSH_SKIP", "1", "0|1", RESTART},
     {"SPLIT_DRAWS", "64", "0..1000", RESTART},
     {"SPLIT_US", "1000", "0..20000", RESTART},
@@ -1172,7 +1262,8 @@ static const CfgMeta metas[] = {
     {"WB_MERGE", "1", "0|1", RESTART},
     {"WB_EXACT", "1", "0|1", RESTART},
     {"WB_EAGER", "1", "0|1|check", RESTART},   // vk_texture.c: part of sync_ahead; 0 and check for comparing
-    {"PASS_CRUMBS", "", "0|1", RESTART},   // vk_crumbs.c pass marks; unset: VK_AMD_buffer_marker only
+    {"PASS_CRUMBS", "", "0|1", RESTART},   // vk_crumbs.c pass marks; unset: AMD GPUs only
+    {"PASS_TIMES", "", NULL, RESTART},   // vk_pass_times.c: w<lo>-<hi>, GPU time per pass over those world seconds
     {"ADDR_REPORT", "0", "0|1", RESTART},   // vk_device.c GPU address map for device faults
     {"PLUGIN_TRACE", "0", "0|1", RESTART},   // plugin_init.c: the first call of each mod plugin hook entry
     {"INPUT_RECORD", "", NULL, RESTART},
@@ -1257,6 +1348,11 @@ static const CfgMeta metas[] = {
     {"RT_ALPHA_TEST", "1", "0|1", LIVE},
     {"RT_ALPHA_CUT", "50", "0..100", LIVE},
     {"RT_MV", "1", "0|1", LIVE},
+    {"FIRST_PERSON", "0", "0|1", LIVE},
+    {"FIRST_PERSON_FOV", "75", "0..115", LIVE},
+    {"FIRST_PERSON_HEIGHT", "8", "-40..40", LIVE},
+    {"FIRST_PERSON_FORWARD", "10", "-25..40", LIVE},
+    {"FIRST_PERSON_HIDE_PLAYER", "1", "0|1", LIVE},
     {"FREECAM_ROLL", "0", "-180..180", LIVE},
     {"FREECAM_FOV", "0", "0..120", LIVE},
     {"FREECAM_SMOOTH", "35", "0..95", LIVE},
@@ -1278,12 +1374,16 @@ static const CfgMeta metas[] = {
     {"DOF_NEAR_BLUR", "100", "0..100", LIVE},
     {"DOF_BOKEH_GAIN", "35", "0..100", LIVE},
     {"CHEAT_ARROWS", "0", "0|1", LIVE},
+    {"DREAM_HOME", "0", "0|1", RESTART},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
     {"DESCEND", "1", "0|1", LIVE},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods.c descend_apply)
+    {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART},
     {"HIDE_ITEM_SPARKLE", "0", "0|1", RESTART},   // sound_mutes.c item_sparkle_build: the effect-link table romfs.c serves
     {"COORDS", "0", "0|1", LIVE},
     {"COORDS_FEED", "0", "0|1", LIVE},
+    {"SAVE_BACKUPS", "3", "1..50", LIVE},        // fs_host.c save_backups_limit
+    {"SAVE_BOOT_BACKUPS", "10", "0..50", LIVE},   // fs_host.c save_boot_backups_limit (0 turns boot snapshots off)
     {"LOD_BIAS", "0", "-1..1", LIVE},
     {"CHEAT_HEALTH", "0", "0|1", LIVE},
     {"CHEAT_DURABILITY", "0", "0|1", LIVE},
@@ -1300,6 +1400,29 @@ static const CfgMeta metas[] = {
     {"CHEAT_AMIIBO", "0", "0|1", LIVE},
     {"CHEAT_AMIIBO_DROPS", "0", "0|1|2", LIVE},
     {"CHEAT_TIMESTOP", "0", "0|1", LIVE},
+    {"CHEAT_HORSE_STAMINA", "0", "0|1", LIVE},
+    {"CHEAT_TEMPERATURE", "0", "0|1", LIVE},
+    {"CHEAT_GLOOM", "0", "0|1", LIVE},
+    {"CHEAT_SAGE_CD", "0", "0|1", LIVE},
+    {"CHEAT_WEAPON_CHARGE", "0", "0|1", LIVE},
+    {"CHEAT_BOW_CHARGE", "0", "0|1", LIVE},
+    {"CHEAT_QUICKFIRE", "0", "0|1", LIVE},
+    {"CHEAT_SWORD_BEAM", "0", "0|1", LIVE},
+    {"CHEAT_NO_SLIP", "0", "0|1", LIVE},
+    {"CHEAT_CLIMB_SPEED", "0", "0|1", LIVE},
+    {"CHEAT_SWIM_SPEED", "0", "0|1", LIVE},
+    {"CHEAT_DIVE_BOOST", "0", "0|1", LIVE},
+    {"CHEAT_JUMP_HIGHER", "0", "0|1", LIVE},
+    {"CHEAT_ALWAYS_RUN", "0", "0|1", LIVE},
+    {"CHEAT_ZONAI_DURATION", "0", "0|1", LIVE},
+    {"CHEAT_BUFF_TIMER", "0", "0|1", LIVE},
+    {"CHEAT_FREE_UPGRADES", "0", "0|1", LIVE},
+    {"CHEAT_SHOW_SHRINES", "0", "0|1", LIVE},
+    {"CHEAT_SHOW_KOROKS", "0", "0|1", LIVE},
+    {"CHEAT_ZONAI_LIMIT", "0", "0|1", LIVE},
+    {"CHEAT_BLOOD_MOON", "0", "0|1", LIVE},
+    {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
+    {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
     {"TEX_HEAP_EXTRA_MB", "0", "0..4096", RESTART},
 };
@@ -1390,21 +1513,37 @@ int cfg_load(const char *path) {
     return 1;
 }
 
-// ---- device profiles: defaults for a known machine, below the environment and totk.ini and above the table, so any
+// ---- device profiles: defaults for a known handheld, below the environment and totk.ini and above the table, so any
 // key the player sets wins and resetting a key in the menu returns to the profile's value. TOTK_DEVICE_PROFILE = auto
-// (default: the Steam Deck when the firmware says so), desktop (none) or deck.
+// (default: detected handheld from DMI / SteamDeck=1), desktop (none), deck, ally, legion_go or claw.
 //
-// The Steam Deck (LCD Jupiter, OLED Galileo; 1280x800, 16:10, 4 Zen 2 cores, RDNA 2 with 8 CUs sharing 16 GB): the game
-// at the screen's 1280x800 with its own 5/6 scene (the aspect patch gives the camera its 16:10, resolution.c, and the
-// romfs-patches-1280x800 overlay the HUD's);
-// fullscreen and vsync, as gamescope composes Game Mode; 40 fps, which divides 40 Hz (and 120 Hz on the OLED).
-// Starting points to replace with measured ones (docs/tester-guide.md, Steam Deck).
-static const struct { const char *key, *value; } DECK[] = {
-    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1280x800"}, {"OUTPUT_RES", "1280x800"}, {"RENDER_SCALE", "game"},
-    {"VK_PRESENT", "fifo"}, {"FPS_LIMIT", "40"},
-};
-static int profile = -1;   // 0 none, 1 Steam Deck
+// Handheld profiles match installer/presets.py so first-start defaults and one-click resets agree.
+typedef struct { const char *key, *value; } DeviceDefault;
+enum { DEV_DESKTOP = 0, DEV_DECK = 1, DEV_ALLY = 2, DEV_LEGION_GO = 3, DEV_CLAW = 4, DEV_CLAW8 = 5 };
 
+static const DeviceDefault DECK[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1280x800"}, {"OUTPUT_RES", "1280x800"}, {"RENDER_SCALE", "game"},
+    {"VK_PRESENT", "fifo"}, {"FPS_LIMIT", "40"}, {"SCENE_UPSCALER", "off"}, {"ANISO", "8"},
+};
+static const DeviceDefault ALLY[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1080"}, {"OUTPUT_RES", "1920x1080"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "60"}, {"ANISO", "8"},
+};
+static const DeviceDefault LEGION_GO[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1200"}, {"OUTPUT_RES", "1920x1200"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "60"}, {"ANISO", "8"},
+};
+static const DeviceDefault CLAW[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1080"}, {"OUTPUT_RES", "1920x1080"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "45"}, {"ANISO", "8"},
+};
+static const DeviceDefault CLAW8[] = {
+    {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1920x1200"}, {"OUTPUT_RES", "1920x1200"}, {"RENDER_SCALE", "game"},
+    {"SCENE_UPSCALER", "fsr3"}, {"DLSS", "quality"}, {"VK_PRESENT", "mailbox"}, {"FPS_LIMIT", "45"}, {"ANISO", "8"},
+};
+static int profile = -1;   // -1 unset, else DEV_*
+
+#ifndef _WIN32
 static int read_line(const char *path, char *out, size_t n) {
     FILE *f = fopen(path, "r");
     if (!f) return 0;
@@ -1413,15 +1552,96 @@ static int read_line(const char *path, char *out, size_t n) {
     out[ok ? strcspn(out, "\r\n") : 0] = 0;
     return ok;
 }
+#endif
 
-// The Steam Deck: Valve's board, product Jupiter or Galileo (/sys/class/dmi/id); SteamDeck=1, which Steam sets on it.
-static int on_steam_deck(void) {
+static int ci_contains(const char *hay, const char *needle) {
+    if (!hay || !needle || !*needle) return 0;
+    size_t nl = strlen(needle);
+    for (const char *p = hay; *p; p++) {
+        size_t i = 0;
+        while (i < nl && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nl) return 1;
+    }
+    return 0;
+}
+
+static void read_dmi_strings(char *vendor, size_t vcap, char *product, size_t pcap) {
+    vendor[0] = product[0] = 0;
+#ifdef _WIN32
+    typedef LONG(WINAPI *RegGetValueAFn)(HKEY, LPCSTR, LPCSTR, DWORD, LPDWORD, PVOID, LPDWORD);
+    HMODULE adv = LoadLibraryA("advapi32.dll");
+    RegGetValueAFn fn = adv ? (RegGetValueAFn)(void *)GetProcAddress(adv, "RegGetValueA") : NULL;
+    if (fn) {
+        const char *sub = "HARDWARE\\DESCRIPTION\\System\\BIOS";
+        DWORD sz = (DWORD)vcap;
+        if (fn(HKEY_LOCAL_MACHINE, sub, "SystemManufacturer", RRF_RT_REG_SZ, NULL, vendor, &sz) != ERROR_SUCCESS) {
+            sz = (DWORD)vcap;
+            fn(HKEY_LOCAL_MACHINE, sub, "BaseBoardManufacturer", RRF_RT_REG_SZ, NULL, vendor, &sz);
+        }
+        sz = (DWORD)pcap;
+        if (fn(HKEY_LOCAL_MACHINE, sub, "SystemProductName", RRF_RT_REG_SZ, NULL, product, &sz) != ERROR_SUCCESS || !product[0]) {
+            sz = (DWORD)pcap;
+            fn(HKEY_LOCAL_MACHINE, sub, "BaseBoardProduct", RRF_RT_REG_SZ, NULL, product, &sz);
+        }
+    }
+    if (adv) FreeLibrary(adv);
+#else
+    if (!read_line("/sys/class/dmi/id/board_vendor", vendor, vcap))
+        read_line("/sys/class/dmi/id/sys_vendor", vendor, vcap);
+    if (!read_line("/sys/class/dmi/id/product_name", product, pcap))
+        read_line("/sys/class/dmi/id/board_name", product, pcap);
+#endif
+}
+
+static int detect_handheld_dmi(void) {
     const char *env = getenv("SteamDeck");
-    if (env && !strcmp(env, "1")) return 1;
-    char vendor[64], product[64];
-    return read_line("/sys/class/dmi/id/board_vendor", vendor, sizeof vendor) && !strcmp(vendor, "Valve") &&
-           read_line("/sys/class/dmi/id/product_name", product, sizeof product) &&
-           (!strcmp(product, "Jupiter") || !strcmp(product, "Galileo"));
+    if (env && !strcmp(env, "1")) return DEV_DECK;
+    char vendor[128], product[128];
+    read_dmi_strings(vendor, sizeof vendor, product, sizeof product);
+    if ((ci_contains(vendor, "valve") && (!strcasecmp(product, "Jupiter") || !strcasecmp(product, "Galileo"))) ||
+        ci_contains(product, "steam deck"))
+        return DEV_DECK;
+    if (ci_contains(product, "rog ally") || ci_contains(product, "rc71l") || ci_contains(product, "rc72l"))
+        return DEV_ALLY;
+    if (ci_contains(product, "legion go") || ci_contains(product, "8apu1") || ci_contains(product, "83e1") ||
+        ci_contains(product, "83l3") || ci_contains(product, "83n6"))
+        return DEV_LEGION_GO;
+    if (ci_contains(product, "claw"))
+        return ci_contains(product, "claw 8") ? DEV_CLAW8 : DEV_CLAW;
+    return DEV_DESKTOP;
+}
+
+static const DeviceDefault *profile_table(int p, size_t *count) {
+    switch (p) {
+    case DEV_DECK:      *count = sizeof DECK / sizeof *DECK;           return DECK;
+    case DEV_ALLY:      *count = sizeof ALLY / sizeof *ALLY;           return ALLY;
+    case DEV_LEGION_GO: *count = sizeof LEGION_GO / sizeof *LEGION_GO; return LEGION_GO;
+    case DEV_CLAW:      *count = sizeof CLAW / sizeof *CLAW;           return CLAW;
+    case DEV_CLAW8:     *count = sizeof CLAW8 / sizeof *CLAW8;         return CLAW8;
+    default:            *count = 0;                                    return NULL;
+    }
+}
+
+static const char *profile_name(int p) {
+    switch (p) {
+    case DEV_DECK:      return "deck";
+    case DEV_ALLY:      return "ally";
+    case DEV_LEGION_GO: return "legion_go";
+    case DEV_CLAW:
+    case DEV_CLAW8:     return "claw";
+    default:            return "desktop";
+    }
+}
+
+static const char *profile_label(int p) {
+    switch (p) {
+    case DEV_DECK:      return "Steam Deck";
+    case DEV_ALLY:      return "ASUS ROG Ally";
+    case DEV_LEGION_GO: return "Lenovo Legion Go";
+    case DEV_CLAW8:     return "MSI Claw 8";
+    case DEV_CLAW:      return "MSI Claw";
+    default:            return "Desktop";
+    }
 }
 
 static const char *raw_get(const char *name);
@@ -1430,14 +1650,89 @@ static int profile_of(void) {
     int p = __atomic_load_n(&profile, __ATOMIC_ACQUIRE);
     if (p >= 0) return p;
     const char *set = raw_get(PREFIX "DEVICE_PROFILE");
-    if (set && !strcmp(set, "deck")) p = 1;
-    else if (set && *set && strcmp(set, "auto")) p = 0;
-    else p = on_steam_deck();
+    if (set && !strcasecmp(set, "deck")) p = DEV_DECK;
+    else if (set && !strcasecmp(set, "ally")) p = DEV_ALLY;
+    else if (set && !strcasecmp(set, "legion_go")) p = DEV_LEGION_GO;
+    else if (set && !strcasecmp(set, "claw")) p = DEV_CLAW;
+    else if (set && *set && strcasecmp(set, "auto")) p = DEV_DESKTOP;
+    else p = detect_handheld_dmi();
     __atomic_store_n(&profile, p, __ATOMIC_RELEASE);
     return p;
 }
 
-const char *cfg_device_profile(void) { return profile_of() ? "deck" : "desktop"; }
+const char *cfg_device_profile(void) { return profile_name(profile_of()); }
+
+static int classify_desktop_gpu(const char *gpu, int *has_rtx, int *has_rdna4) {
+    *has_rtx = gpu && ci_contains(gpu, "nvidia") && ci_contains(gpu, "rtx");
+    *has_rdna4 = gpu && (ci_contains(gpu, "rx 9070") || ci_contains(gpu, "rx 9060") || ci_contains(gpu, "rx 9080"));
+    if (!gpu || !*gpu) return 0;
+    static const char *const high[] = {"rtx 3090", "rtx 4080", "rtx 4090", "rtx 5070 ti", "rtx 5080", "rtx 5090",
+                                       "rx 7900", "rx 9070"};
+    for (size_t i = 0; i < sizeof high / sizeof *high; i++)
+        if (ci_contains(gpu, high[i])) return 2;
+    static const char *const mid[] = {"rtx 2060", "rtx 2070", "rtx 2080", "rtx 3060", "rtx 3070", "rtx 3080",
+                                      "rtx 4060", "rtx 4070", "rtx 5060", "rtx 5070", "rx 6600", "rx 6650",
+                                      "rx 6700", "rx 6750", "rx 6800", "rx 6900", "rx 6950", "rx 7600", "rx 7700",
+                                      "rx 7800", "rx 9060", "arc a750", "arc a770", "arc b570", "arc b580"};
+    for (size_t i = 0; i < sizeof mid / sizeof *mid; i++)
+        if (ci_contains(gpu, mid[i])) return 1;
+    return 0;
+}
+
+int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *label_out, size_t label_cap, int apply) {
+    int hh = detect_handheld_dmi();
+    if (hh != DEV_DESKTOP) {
+        if (label_out && label_cap) snprintf(label_out, label_cap, "%s", profile_label(hh));
+        if (!apply) return 1;
+        size_t n = 0;
+        const DeviceDefault *t = profile_table(hh, &n);
+        cfg_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
+        for (size_t i = 0; i < n; i++) {
+            char key[64];
+            snprintf(key, sizeof key, PREFIX "%s", t[i].key);
+            cfg_set(key, t[i].value);
+        }
+        return cfg_save();
+    }
+    int has_rtx = 0, has_rdna4 = 0;
+    int tier = classify_desktop_gpu(gpu_name, &has_rtx, &has_rdna4);
+    const char *tier_label = tier == 2 ? "High-end desktop" : tier == 1 ? "Mid-range desktop" : "Entry desktop";
+    if (label_out && label_cap) snprintf(label_out, label_cap, "%s", tier_label);
+    if (!apply) return 1;
+    int cap_h = tier == 2 ? 2160 : tier == 1 ? 1440 : 1080;
+    int dw = mon_w > mon_h ? mon_w : mon_h, dh = mon_w > mon_h ? mon_h : mon_w;
+    int target_h = (dh > 0 && dh < cap_h) ? dh : cap_h;
+    const char *res = (target_h >= 2160 && (!dw || dw >= 3840)) ? "3840x2160"
+                    : (target_h >= 1440 && (!dw || dw >= 2560)) ? "2560x1440"
+                                                                : "1920x1080";
+    cfg_set(PREFIX "DEVICE_PROFILE", "desktop");
+    cfg_set(PREFIX "OUTPUT_RES", res);
+    cfg_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
+    cfg_set(PREFIX "FPS_LIMIT", "60");
+    cfg_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
+    if (tier == 2) {
+#ifdef _WIN32
+        const char *up = has_rtx ? "dlss" : has_rdna4 ? "fsr4" : "fsr3";
+#else
+        const char *up = has_rtx ? "dlss" : "fsr3";
+#endif
+        cfg_set(PREFIX "SHADOW_RES", "1024");
+        cfg_set(PREFIX "SHADOW_SCALE", "2");
+        cfg_set(PREFIX "SCENE_UPSCALER", up);
+        cfg_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
+    } else if (tier == 1) {
+        cfg_set(PREFIX "SHADOW_RES", "1024");
+        cfg_set(PREFIX "SHADOW_SCALE", "1");
+        cfg_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
+        cfg_set(PREFIX "DLSS", "quality");
+    } else {
+        cfg_set(PREFIX "SHADOW_RES", "game");
+        cfg_set(PREFIX "SHADOW_SCALE", "1");
+        cfg_set(PREFIX "SCENE_UPSCALER", "fsr3");
+        cfg_set(PREFIX "DLSS", "quality");
+    }
+    return cfg_save();
+}
 
 // Performance switches that only make sense together are set as one group switch (docs/settings.md). The runtime
 // keeps reading each member under its own key (cfg_get("TOTK_SHADER_KEY"), rt_knob("SHADER_KEY")), and the code's
@@ -1594,11 +1889,14 @@ const char *cfg_get(const char *name) {
         if (m) return m->def;
     }
     if (v) return v;
-    if (!profile_of())
+    int p = profile_of();
+    if (!p)
         return screen_res[0] && !strcasecmp(name + PREFIX_LEN, "OUTPUT_RES") && shape_keeps_prompts() ? screen_res
                                                                                                          : NULL;
-    for (size_t i = 0; i < sizeof DECK / sizeof *DECK; i++)
-        if (!strcasecmp(DECK[i].key, name + PREFIX_LEN)) return DECK[i].value;
+    size_t pn = 0;
+    const DeviceDefault *pt = profile_table(p, &pn);
+    for (size_t i = 0; i < pn; i++)
+        if (!strcasecmp(pt[i].key, name + PREFIX_LEN)) return pt[i].value;
     return NULL;
 }
 
@@ -1971,10 +2269,11 @@ static void load_ini(void) {
 
 void cfg_init(void) {
     load_ini();
-    if (!profile_of()) screen_default();
-    if (profile_of())
-        rt_log("cfg: device profile Steam Deck: defaults for the keys totk.ini does not set (TOTK_DEVICE_PROFILE=desktop "
-               "turns it off)");
+    int p = profile_of();
+    if (!p) screen_default();
+    if (p)
+        rt_log("cfg: device profile %s: defaults for the keys totk.ini does not set (TOTK_DEVICE_PROFILE=desktop "
+               "turns it off)", profile_label(p));
 }
 
 // scene_upscaler, or for a totk.ini that predates it the dlaa switch it replaced: dlaa = 1 is DLSS, anything else off.
