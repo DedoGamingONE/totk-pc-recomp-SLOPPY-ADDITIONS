@@ -1,10 +1,5 @@
-// Performance overlay numbers (runtime/perfmon.c): the game's frame rate and frame times, the render thread's waits
-// from the perf counters, and the machine's CPU, memory and GPU load and temperatures. A value the machine does not give
-// is negative.
-//
-// Adapted from SavageWindRecomp's runtime/perfmon.h (https://github.com/Revivedx/SavageWindRecomp @
-// 575ad88e02f9a89a9a885d90039d48af33c982f4, MIT, Copyright (c) 2026 Revivedx and the Savage Wind Recomp contributors,
-// Copyright (c) 2026 Peiikai).
+// Performance telemetry and frame-time statistics for the in-game overlay (runtime/perfmon.c).
+// Unavailable hardware metrics are reported as negative values.
 #pragma once
 #include <stdint.h>
 
@@ -12,42 +7,37 @@
 extern "C" {
 #endif
 
-#define PERF_HISTORY 120   // frame times kept for the graph
+#define PERF_HISTORY 120   // Number of recent frame intervals retained for the frame-time plot.
 
 typedef struct {
-    // the game's frames (presents), over the last second
+    // Frame pacing over the last second (presents) and 1% / 0.1% lows over the last 10 seconds (-1 until enough samples).
     float fps, frame_ms_avg, frame_ms_max;
-    // fps of the slowest 1% and 0.1% of the frames over the last ten seconds (-1: too few frames yet)
     float low1_fps, low01_fps;
-    float frame_ms[PERF_HISTORY];   // oldest first
-    // CPU: the whole machine and this process, percent of all logical processors
+    float frame_ms[PERF_HISTORY];   // Oldest sample first.
+    // CPU utilization (total system and current process, % of all logical cores) and temperature.
     char cpu_name[64];
     float cpu_total_pct, cpu_game_pct, cpu_temp_c;
-    // memory, MB
+    // System and process memory usage (MiB).
     float ram_used_mb, ram_total_mb, ram_game_mb;
-    // GPU: load and dedicated memory from the system's counters, temperature, power and clock from NVML (NVIDIA) or
-    // ADL (AMD)
+    // GPU utilization, dedicated memory (MiB), and vendor driver telemetry (temperature, power, graphics clock).
     char gpu_name[96];
     float gpu_pct, gpu_temp_c, gpu_power_w, gpu_clock_mhz, vram_used_mb, vram_total_mb;
-    // per frame, averaged over the last half second: replay (NVN to Vulkan recording), GPU busy time (timestamps; -1
-    // without them), the render thread's waits for pipeline builds, shader translation and texture uploads, and the
-    // textures uploaded
+    // Per-frame render-thread averages over the last 500 ms: replay, GPU busy time (-1 without timestamps), waits, uploads.
     float replay_ms, gpu_ms, pipe_wait_ms, xlate_ms, tex_ms, tex_uploads;
 } PerfStats;
 
-// Overlay mode 0 off, 1 fps, 2 full (TOTK_PERF_OVERLAY), from the present path when the setting changes. Full starts
-// the machine sampling thread (twice a second) and turns on the event counts and GPU timestamps; leaving full stops
-// them. Off: perf_present skips perfmon_frame and nothing samples.
+// Overlay mode: 0 = off, 1 = fps, 2 = full. Mode 2 runs the background hardware telemetry thread (2 Hz) and enables
+// render wait counters and GPU timestamps; mode 0 clears accumulated frame history.
 void perfmon_mode(int mode);
-// The Vulkan device the game renders on: its name, its LUID (8 bytes; NULL when the driver gives none), its PCI bus
-// (-1 unknown) and its device-local memory. Before the first perfmon_mode(2).
+
+// Identify the active Vulkan physical device (name, optional 8-byte LUID, PCI bus or -1, device-local VRAM in MiB).
 void perfmon_set_gpu(const char *name, const uint8_t *luid, int pci_bus, float vram_total_mb);
-// A game frame was presented (perf_present, the render thread, only while the overlay is on): the time since the last
-// one, the render thread's waits of this frame (PERF_N entries, host.h), its replay time and the running count of
-// texture uploads.
+
+// Record a presented frame (called on the render thread while the overlay is active).
 void perfmon_frame(uint64_t now_ns, uint64_t interval_ns, const uint64_t *wait_ns, uint64_t replay_ns,
                    int64_t tex_uploads);
-// The latest numbers (the overlay, present path).
+
+// Copy the latest frame summary and hardware telemetry snapshot for overlay rendering.
 void perfmon_snapshot(PerfStats *out);
 
 #ifdef __cplusplus
