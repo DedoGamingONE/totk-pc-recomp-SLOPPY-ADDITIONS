@@ -56,6 +56,13 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **High-FPS cloth physics & optional flowing garments (1.4.3):** ported upstream PRs #1883 and #1884 — cloth
+  automatically follows the game clock with frame-rate-matched garment constraint strength above 30 FPS, and
+  **F1 → Mods → Built-in → Flowing garments** (`garment_motion = 0` by default, live toggle on 1.4.3) adds
+  softer drape, native body contacts, wind, rain, and wet-fabric response.
+
 ## 1.4.6 — 2026-12-13
 
 - **Complete F1 menu translations & Traditional Chinese (`zh-Hant`):** integrated 5,029 TranslateGemma 27B menu

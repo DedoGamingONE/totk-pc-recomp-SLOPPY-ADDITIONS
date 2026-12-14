@@ -12,26 +12,26 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Fps Limit | [`fps_limit`](../../totk.ini.example#L17) | choice | 60 | Frame rate limit: 30, 40, 45, 60, 90, 120, 144, any whole rate from 30 to 240, or display (the refresh rate of the window's monitor, at most 240). |
 | Frame generation | [`frame_gen`](../settings.md#frame_gen) | choice | off | Frame generation: off, or fsr3 (AMD FSR 3 frame interpolation). |
 | Frame queue | [`frame_queue`](../../totk.ini.example#L26) | on/off | 0 | Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long still makes its turn. |
-| Console mode | [`operation_mode`](../../totk.ini.example#L601) | choice | docked | System mode reported to the game: docked or handheld. |
-| Keep running out of focus | [`assume_focus`](../../totk.ini.example#L271) | on/off | 1 | 1, the default: the game keeps running while you are in another window; the keyboard stays quiet until the window is in front again. |
+| Console mode | [`operation_mode`](../../totk.ini.example#L602) | choice | docked | System mode reported to the game: docked or handheld. |
+| Keep running out of focus | [`assume_focus`](../../totk.ini.example#L272) | on/off | 1 | 1, the default: the game keeps running while you are in another window; the keyboard stays quiet until the window is in front again. |
 | Frame rate in the background | [`bg_fps`](../../totk.ini.example#L23) | choice | 0 | Frame limit while another window is in front or the game is minimised: 0 (off, the default) keeps fps_limit, or 10, 15, 20, 30 (5 to 60 here) to save power and leave the desktop the PC. |
-| Save commit backups | [`save_backups`](../../totk.ini.example#L924) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
-| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L927) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
-| Link coordinates | [`coords`](../../totk.ini.example#L281) | on/off | off | Live player position (x, y, z) in the top left corner, refreshed five times a second; made for live view support in the updated ZGW companion app map editions. |
-| Coordinates feed | [`coords_feed`](../../totk.ini.example#L285) | on/off | 0 | Writes the live player position (x, y, z) five times a second to live-position.json in the port's local app data folder (%LOCALAPPDATA%\TotK Recomp on Windows), for the updated ZGW companion app map editions' Live tab; nothing is drawn on screen. |
+| Save commit backups | [`save_backups`](../../totk.ini.example#L925) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
+| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L928) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
+| Link coordinates | [`coords`](../../totk.ini.example#L282) | on/off | off | Live player position (x, y, z) in the top left corner, refreshed five times a second; made for live view support in the updated ZGW companion app map editions. |
+| Coordinates feed | [`coords_feed`](../../totk.ini.example#L286) | on/off | 0 | Writes the live player position (x, y, z) five times a second to live-position.json in the port's local app data folder (%LOCALAPPDATA%\TotK Recomp on Windows), for the updated ZGW companion app map editions' Live tab; nothing is drawn on screen. |
 | **Language** | | | | |
-| Game Lang | [`lang`](../../totk.ini.example#L599) | choice | en-US | Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). |
-| Menu language | [`menu_lang`](../../totk.ini.example#L604) | choice | en | Language of the settings menu and the overlay: en, ru, pt-BR, zh-Hans, de, fr, es, it, nl, ja, ko or vi. |
+| Game Lang | [`lang`](../../totk.ini.example#L600) | choice | en-US | Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). |
+| Menu language | [`menu_lang`](../../totk.ini.example#L605) | choice | en | Language of the settings menu and the overlay: en, ru, pt-BR, zh-Hans, de, fr, es, it, nl, ja, ko or vi. |
 | **Presence** | | | | |
-| Discord Rich Presence | [`discord_rpc`](../../totk.ini.example#L610) | on/off | 0 | Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the local IPC of a running Discord client. |
+| Discord Rich Presence | [`discord_rpc`](../../totk.ini.example#L611) | on/off | 0 | Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the local IPC of a running Discord client. |
 | **Menu background** | | | | |
-| Menu theme | [`menu_theme`](../../totk.ini.example#L594) | choice | default | Settings menu colour palette: default (dark charcoal and gold), zonai (deep slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), or light (warm parchment with dark ink). |
-| Background image | [`menu_bg`](../../totk.ini.example#L587) | choice | off | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
-| Fit | [`menu_bg_fit`](../../totk.ini.example#L588) | choice | cover | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
-| Darken | [`menu_bg_dim`](../../totk.ini.example#L589) | slider | 40 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
-| Blur | [`menu_bg_blur`](../../totk.ini.example#L590) | slider | 0 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
+| Menu theme | [`menu_theme`](../../totk.ini.example#L595) | choice | default | Settings menu colour palette: default (dark charcoal and gold), zonai (deep slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), or light (warm parchment with dark ink). |
+| Background image | [`menu_bg`](../../totk.ini.example#L588) | choice | off | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
+| Fit | [`menu_bg_fit`](../../totk.ini.example#L589) | choice | cover | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
+| Darken | [`menu_bg_dim`](../../totk.ini.example#L590) | slider | 40 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
+| Blur | [`menu_bg_blur`](../../totk.ini.example#L591) | slider | 0 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
 | **Updates** | | | | |
-| Automatic updates | [`auto_update`](../../totk.ini.example#L623) | on/off | 0 | 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the start after that installs it (the setup window rebuilds the game, then starts it again). |
+| Automatic updates | [`auto_update`](../../totk.ini.example#L624) | on/off | 0 | 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the start after that installs it (the setup window rebuilds the game, then starts it again). |
 | **Build** | | | | |
 
 ---
