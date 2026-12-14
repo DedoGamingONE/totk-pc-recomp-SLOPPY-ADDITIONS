@@ -61,6 +61,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
   companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
   key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
+- **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
+  start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
+  is cut short safely if it ever runs out.
 - **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
   and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
   start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
