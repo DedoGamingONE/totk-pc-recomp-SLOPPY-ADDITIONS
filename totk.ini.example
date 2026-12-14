@@ -1082,7 +1082,8 @@
 # first_person_fov = 75
 # First-person eye height offset from Link's Head bone in cm (-40..40). Default: 8.
 # first_person_height = 8
-# First-person eye forward offset along the view direction in cm (-25..40). Default: 10.
+# First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm
+# so the view clears the chest. Default: 10.
 # first_person_forward = 10
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1

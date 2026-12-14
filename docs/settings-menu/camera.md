@@ -15,8 +15,8 @@ This tab sits in the **Camera** group of the left rail; **F1** opens the menu.
 | First-person camera | [`first_person`](../../totk.ini.example#L1080) | on/off | 0 | First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding, climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes. |
 | First-person FOV | [`first_person_fov`](../../totk.ini.example#L1082) | slider | 75 | First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). |
 | Eye height offset | [`first_person_height`](../../totk.ini.example#L1084) | slider | 8 | First-person eye height offset from Link's Head bone in cm (-40..40). |
-| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1086) | slider | 10 | First-person eye forward offset along the view direction in cm (-25..40). |
-| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1088) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
+| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1087) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
+| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1089) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
 
 ---
 

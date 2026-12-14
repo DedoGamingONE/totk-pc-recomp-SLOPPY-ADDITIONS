@@ -1413,7 +1413,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_HEIGHT] = "Eye height offset",
     [UI_MENU_FIRST_PERSON_HEIGHT_DESC] = "Vertical offset in centimetres from Link's Head bone (-40 to +40 cm; default 8 cm).",
     [UI_MENU_FIRST_PERSON_FORWARD] = "Eye forward offset",
-    [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Forward offset in centimetres along the view direction (-25 to +40 cm; default 10 cm).",
+    [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Forward offset in centimetres along the horizontal view direction (-25 to +40 cm; default 10 cm). "
+                                          "Looking down moves the eye up to 15 cm further forward so the view clears the chest.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Hide Link in first person",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Uses the engine's camera-proximity hide so Link's head, hair and gear do not clip "
                                        "into the view.",
