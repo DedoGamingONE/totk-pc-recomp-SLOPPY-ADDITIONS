@@ -875,6 +875,11 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     if (H.readback_ptr) {
         vmaInvalidateAllocation(c->vma, H.readback_alloc, 0, 80);
         memcpy(prev_stats, H.readback_ptr, 80);
+        // Whether hwrt_cutout_near does anything: the previous frame's sun-ray hits it skipped, beside the alpha-tested
+        // triangles the BLAS held. Zero skips with alpha triangles present means the near hits were not cutout draws.
+        if ((H.frame_idx % 600u) == 300u)
+            rt_log("vk_hwrt: sun rays skipped %u near cutout hits (alpha tris %u, cutout_near %d cm)", prev_stats[19],
+                   prev_stats[3], read_snap().cutout_near);
         if ((H.frame_idx % 120u) == 0u && H.hw && H.hh) {
             // The temporal pass counts accepted pixels into the stats slot it shares with the other RT passes
             // (index 11, which was spare). Read here because this is where prev_stats is refreshed, every frame.
@@ -1008,12 +1013,13 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
             vk_rt_shader_stats(&scanned, &kill, &cuttable);
             rt_log("vk_hwrt: alpha signals: stages scanned=%llu kill=%llu cuttable=%llu; draws seen=%llu "
                    "alpha-state=%llu scan-kill=%llu has-tex=%llu view=%llu slot=%llu; alpha tris=%u "
-                   "(cand=%u tested=%u cut=%u meta=%u slot=%u noslot=%u)",
+                   "(cand=%u tested=%u cut=%u meta=%u slot=%u noslot=%u); sun hits skipped as near cutouts=%u",
                    (unsigned long long)scanned, (unsigned long long)kill, (unsigned long long)cuttable,
                    (unsigned long long)H.draws_seen, (unsigned long long)H.draws_alpha_state,
                    (unsigned long long)H.draws_scan_kill, (unsigned long long)H.draws_alpha_tex,
                    (unsigned long long)H.draws_alpha_view, (unsigned long long)H.draws_alpha_slot, prev_stats[3],
-                   prev_stats[4], prev_stats[5], prev_stats[6], prev_stats[8], prev_stats[9], prev_stats[10]);
+                   prev_stats[4], prev_stats[5], prev_stats[6], prev_stats[8], prev_stats[9], prev_stats[10],
+                   prev_stats[19]);
             if (H.draws_flagged && prev_stats[3] == 0 && prev_stats[4] == 0 && (H.frame_idx % 600u) == 0u)
                 rt_log("vk_hwrt: WARNING %llu draws are alpha-tested but no alpha triangle reached the BLAS: the "
                        "G-buffer pass did not capture them, or the geometry is in another pass",
