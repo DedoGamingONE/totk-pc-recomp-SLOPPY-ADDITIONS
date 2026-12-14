@@ -392,8 +392,10 @@ static const char *const known[] = {
     "MENU_BG_BLUR",
     "MENU_BG_DIM",
     "MENU_BG_FIT",
+    "MENU_COLORS",
     "MENU_CURSOR",
     "MENU_CURSOR_LOG",
+    "MENU_FONT",
     "MENU_FONT_FONTCONFIG",
     "MENU_LANG",
     "MENU_SPLIT",
@@ -719,6 +721,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"MENU_BG_DIM", "display"},
     {"MENU_BG_BLUR", "display"},
     {"MENU_THEME", "display"},
+    {"MENU_COLORS", "display"},
+    {"MENU_FONT", "display"},
     {"MENU_FONT_FONTCONFIG", "language"},
     {"LANG", "language"},
     {"OPERATION_MODE", "language"},
@@ -1120,7 +1124,16 @@ static const CfgMeta metas[] = {
     {"MENU_BG_FIT", "cover", "cover|contain|stretch", LIVE},
     {"MENU_BG_DIM", "40", "0..90", LIVE},
     {"MENU_BG_BLUR", "0", "0..40", LIVE},
-    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light", LIVE},
+    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light|rk|custom", LIVE},
+    // The custom palette (TOTK_MENU_THEME=custom): ten #RRGGBB colours comma separated, in the order
+    // menu_palette.h names them (background, panel, panel hover, panel active, header, text, muted
+    // text, accent, separator, warning). The General tab's colour rows edit it; empty keeps the
+    // chosen theme's own colours.
+    {"MENU_COLORS", "", NULL, LIVE},
+    // A font file from the fonts folder next to totk.exe (.ttf or .otf) that draws the menu; empty is
+    // the built-in Roboto. The General tab lists the folder; a file the font parser cannot read
+    // falls back to the built-in one (ui/menu.cpp fonts_up).
+    {"MENU_FONT", "", NULL, LIVE},
     {"MAP_CLICK", "0", "0|1", LIVE},   // input.c: the left mouse button is A on the Purah Pad's map
     {"DIALOGUE_CLICK", "0", "0|1", LIVE},   // menu_cursor.c: in a dialogue box left click is B, right click A
     {"POINTER_IMAGE", "0", "0|1", LIVE},    // input_win.c / input_sdl.c: the game window's own pointer (cursor_art.c)
