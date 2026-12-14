@@ -55,6 +55,7 @@ typedef struct {
     int casters;      // 0|1 capture the sun's shadow cascade passes too (live)
     unsigned cascades; // bit n: capture cascade layer n (live, default all four)
     int sunlight;     // 0|1 the shadows act on the game's sunlight term before the composite (live, default 1)
+    int sun_casters;  // 0|1 sun rays keep to the shadow cascade geometry when casters are captured (live, default 1)
 } HwrtSnap;
 
 static struct {
@@ -138,6 +139,11 @@ static HwrtSnap read_snap(void) {
             // touch; inside the sunlight term the rays take away direct sunlight only, as the game's shadow maps do.
             const char *sv = cfg_value("TOTK_HWRT_SUNLIGHT");
             s->sunlight = sv && *sv ? (atoi(sv) != 0) : 1;
+            // The camera's passes also draw grass, which the game's shadow maps leave out: dense blades shadowed each
+            // other and the ground between them in the ray-traced sun term. With the casters captured, sun rays test
+            // only the geometry the game itself casts sun shadows with (RT_DRAW_CASCADE_BIT in hwrt_trace.comp).
+            const char *gv = cfg_value("TOTK_HWRT_SUN_CASTERS");
+            s->sun_casters = gv && *gv ? (atoi(gv) != 0) : 1;
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
         }
@@ -1082,7 +1088,9 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         s.alpha_cut, s.alpha_test ? 1.0f : 0.0f,
         // alpha.z packs the GI switches: bit 0 the probe, bit 1 the hit albedo image exists. Both are read per frame; the
         // albedo bit is what makes the probe fall back to the primary pixel instead of sampling a depth view as colour.
-        (float)(((cfg_double("TOTK_HWRT_GI") > 0.5) ? 1 : 0) | (alb_view ? 2 : 0)),
+        // Bit 2: sun rays keep to cascade geometry, only in a frame that captured some, or there would be no casters.
+        (float)(((cfg_double("TOTK_HWRT_GI") > 0.5) ? 1 : 0) | (alb_view ? 2 : 0) |
+                ((s.sun_casters && s.casters && (H.cas_tris[0] | H.cas_tris[1] | H.cas_tris[2] | H.cas_tris[3])) ? 4 : 0)),
         (float)((H.frame_idx & 3u) * RT_MAT_META_MAX)};
     H.frame_idx++;
     vkCmdPushConstants(cb, H.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tr_pc, tr_pc);
