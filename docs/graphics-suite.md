@@ -122,6 +122,9 @@ The game's own environment tables with their numbers scaled, the way palette mod
 start from the files the player has (`runtime/scenery.c`). A palette mod's tables (ZGW's, or a TKMM merge) are the base,
 so its look stays and the settings apply on top.
 
+The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605379) by WarioSnap, a TKMM palette mod
+(CC BY-NC-ND 4.0). None of its files or values are used: the port computes its own changes from the game's tables.
+
 - **What changes:** the open-world palettes (`Pack/EnvPalette.pack.zs`: distance fog, bloom, and the sun, sky and moon
   light of the palettes named by time of day), the cave palettes (`Pack/CavePalette.pack.zs`: fog, light, bloom), the
   cloud layers, the fog seen from the sky islands and the indoor palettes (`Pack/Bootup.Nin_NX_NVN.pack.zs`), and the
