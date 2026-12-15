@@ -28,6 +28,10 @@ void vk_scene_exec(VkExec *ex, const VkExecJob *j);
 // Classify current render pass (used by Hide HUD & Tier 2 XFB capture building blocks).
 VkScenePassKind vk_scene_classify_pass(const VkExec *ex);
 
+// The tonemap mark row of vk_fx_hooks (vk_pass.c): at each draw, notes the game's tonemap draw.
+struct VkFxDraw;
+int vk_scene_tonemap_draw(VkExec *ex, struct VkFxDraw *d);
+
 // Post-tonemap / HUD tracking (used by UltraCam Hide HUD).
 void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h);
 int  vk_scene_after_tonemap(uint32_t *w, uint32_t *h);

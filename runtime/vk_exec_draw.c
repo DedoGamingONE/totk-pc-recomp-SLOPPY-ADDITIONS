@@ -6717,20 +6717,12 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     }
     if (!vs || (has_fs && !fs)) return 0;
     if (draw_skipped(vs, fs)) return perf_count(PERF_CNT_SHADER_SKIP), 0;   // TOTK_SKIP_VS, TOTK_SKIP_FS
-    if (vk_dlaa_skip_draw(ex, fs)) return 0;   // the game's FXAA off, or its scaling replaced by DLSS (vk_dlaa.c)
-    // Cel shading off (TOTK_CEL_SHADING=0): a cel-shaded fragment shader is swapped for its smooth companion here, after
-    // the shader memo and before the pipeline memo, so the toggle takes effect on the next draw (vk_cel.c vk_cel_select)
-    if (has_fs && fs) fs = vk_cel_select(fs);
-    // The game's tonemap draw: the scene's tonemap mark (vk_scene.c). Then the draw hooks (vk_pass.c): in SDR the colour
-    // grade swaps the tonemap's target for a stand-in it grades once the pass ends (vk_color_grade.c).
-    int is_tm = 0;
-    if (has_fs && fs) {
-        vk_scene_audit_tonemap_draw(ex, fs);
-        is_tm = gfx_shader_is_tonemap(fs);
-        if (is_tm && ex->pass_ncolor >= 1 && ex->color[0].img)
-            vk_scene_mark_tonemap_done(ex->color[0].width, ex->color[0].height);
-        vk_fx_draw(ex, fs);
-    }
+    // The draw hooks (vk_pass.c): DLSS leaves out the game's FXAA or scaling draw, cel shading swaps the fragment
+    // shader, the scene notes the tonemap, and in SDR the colour grade swaps the tonemap's target for a stand-in.
+    VkFxDraw fd = {.fs = fs, .has_fs = has_fs};
+    if (vk_fx_draw(ex, &fd)) return 0;
+    fs = fd.fs;
+    int is_tm = has_fs && fs && gfx_shader_is_tonemap(fs);
     // Hide HUD (free camera): a draw into the tonemapped picture after the tonemap is the HUD, skipped unless it is a
     // full-screen copy of the picture itself.
     if (!is_tm && freecam_hide_hud_active()) {

@@ -54,9 +54,7 @@ int vk_scene_needs_storage(void) {
     return 1;
 }
 
-static int vk_scene_any_fx_active(void) {
-    return vk_msaa_wanted() || vk_hwrt_wanted() || vk_gtao_wanted() || vk_ssrt_wanted() || vk_dof_wanted();
-}
+static int vk_scene_any_fx_active(void);   // any row of stages (below) on
 
 void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h) {
     S.tm_w = w;
@@ -64,6 +62,15 @@ void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h) {
     vk_hwrt_frame_reset();
     vk_msaa_frame_end();
     __atomic_store_n(&S.after_tonemap, 1, __ATOMIC_RELEASE);
+}
+
+// The tonemap mark's draw hook (vk_pass.c): the game's tonemap draw ends the scene (vk_scene_mark_tonemap_done).
+int vk_scene_tonemap_draw(VkExec *ex, VkFxDraw *d) {
+    if (!d->has_fs || !d->fs) return 0;
+    vk_scene_audit_tonemap_draw(ex, d->fs);
+    if (gfx_shader_is_tonemap(d->fs) && ex->pass_ncolor >= 1 && ex->color[0].img)
+        vk_scene_mark_tonemap_done(ex->color[0].width, ex->color[0].height);
+    return 0;
 }
 
 int vk_scene_after_tonemap(uint32_t *w, uint32_t *h) {
@@ -407,22 +414,35 @@ static void build_hiz(VkExec *ex, const VkExecTarget *depth) {
     ex->recorded += (int)(S.hiz_levels * 4 + 2);
 }
 
+// The scene-stage effects, recorded in this order after the lighting composite on the linear HDR scene colour, before
+// the game's transparents and tonemap. Each exec returns at once when its setting is off. hiz: it reads the Hi-Z depth
+// pyramid, built once before the first of them that is on.
+static const struct {
+    const char *name;
+    void (*exec)(VkExec *ex, const VkExecJob *j);
+    int (*wanted)(void);
+    uint8_t hiz;
+} stages[] = {
+    {"MSAA edge resolve", vk_msaa_lit_edge_exec, vk_msaa_wanted, 0},   // deferred silhouette coverage resolve
+    {"hardware ray tracing", vk_hwrt_exec, vk_hwrt_wanted, 0},         // sun shadows and RTAO
+    {"ambient occlusion", vk_gtao_exec, vk_gtao_wanted, 1},            // XeGTAO
+    {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
+    {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
+};
+
+static int vk_scene_any_fx_active(void) {
+    for (size_t i = 0; i < sizeof stages / sizeof stages[0]; i++)
+        if (stages[i].wanted()) return 1;
+    return 0;
+}
+
 void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
     if (!j || j->kind != VK_JOB_SCENE_FX) return;
     vk_exec_barrier(ex);
-    int need_hiz = vk_gtao_wanted() || vk_ssrt_wanted();
+    int need_hiz = 0;
+    for (size_t i = 0; i < sizeof stages / sizeof stages[0]; i++) need_hiz |= stages[i].hiz && stages[i].wanted();
     if (need_hiz) build_hiz(ex, &j->depth);
-    // Scene-stage compute passes (in order, pre-tonemap linear HDR):
-    //   0. Hardware MSAA Layer C deferred silhouette coverage resolve (Phase 7)
-    //   1. Tier 2 Experimental HWRT Sun Shadows & Hardware RTAO (Milestone 6)
-    //   2. XeGTAO (Milestone 3)
-    //   3. Tier 1 Hi-Z SSR + SSGI (Milestone 5)
-    //   4. Photo-Mode Bokeh DoF (Milestone 2)
-    vk_msaa_lit_edge_exec(ex, j);
-    vk_hwrt_exec(ex, j);
-    vk_gtao_exec(ex, j);
-    vk_ssrt_exec(ex, j);
-    vk_dof_exec(ex, j);
+    for (size_t i = 0; i < sizeof stages / sizeof stages[0]; i++) stages[i].exec(ex, j);
     vk_exec_draw_new_cb(ex);
 }
 

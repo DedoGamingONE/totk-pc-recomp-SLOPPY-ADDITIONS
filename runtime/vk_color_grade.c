@@ -33,6 +33,7 @@
 #include "ui/menu.h"
 #include "ui_text.h"
 #include "vk_exec.h"
+#include "vk_pass.h"
 #include "vk_prof.h"
 #include "vk_smaa.h"
 
@@ -906,14 +907,15 @@ void vk_color_image_gone_vk(VkImage img) {
 
 // The colour grade's draw hook (vk_pass.c): at the game's tonemap draw in SDR, its target is swapped for the stand-in
 // (the pass ends and begins again with the stand-in resolved in its place), and the grade runs when that pass ends.
-int vk_color_grade_draw(VkExec *ex, const GfxShader *fs) {
-    if (!gfx_shader_is_tonemap(fs) || ex->pass_ncolor < 1 || !ex->color[0].img || vk_hdr_wanted()) return 0;
+int vk_color_grade_draw(VkExec *ex, VkFxDraw *d) {
+    if (!d->has_fs || !gfx_shader_is_tonemap(d->fs) || ex->pass_ncolor < 1 || !ex->color[0].img || vk_hdr_wanted())
+        return 0;
     if (!vk_color_is_alias(ex->color[0].image) && vk_color_alias_arm(ex->color[0].img)) {
         vk_exec_pass_end(ex);
         ex->rt_resolved = 0;
         vk_exec_pass_begin(ex);
     }
-    return vk_color_is_alias(ex->color[0].image);
+    return vk_color_is_alias(ex->color[0].image) ? VK_FX_DRAW_PASS_END : 0;
 }
 
 void vk_color_grade_exec(VkExec *ex) {

@@ -62,18 +62,33 @@ int vk_pass_is_enclosure(const VkExec *ex) {
 // ---- Hooks
 
 static int dlaa_plan(const VkExec *ex, int pass, VkExecJob *j) { return pass && vk_dlaa_plan(ex, j); }
+// The game's FXAA draw with fxaa off, or its scaling draw while DLSS or FSR scales the scene (vk_dlaa.c).
+static int dlaa_draw(VkExec *ex, VkFxDraw *d) { return vk_dlaa_skip_draw(ex, d->fs) ? VK_FX_DRAW_SKIP : 0; }
+// Cel shading off (TOTK_CEL_SHADING=0): a cel-shaded fragment shader is swapped for its smooth companion after the
+// shader memo and before the pipeline memo, so the toggle takes effect on the next draw (vk_cel.c vk_cel_select).
+static int cel_draw(VkExec *ex, VkFxDraw *d) {
+    (void)ex;
+    if (d->has_fs && d->fs) d->fs = vk_cel_select(d->fs);
+    return 0;
+}
 
-// In replay order. Contact shadows come before the scene effects, as the scene effects read the scene colour the march
-// darkened; DLAA's records come last at a pass start, as it copies the lit scene both have finished.
-const VkFxHook vk_fx_hooks[] = {
-    {.name = "contact shadows", .plan = vk_contact_plan, .exec = vk_contact_exec, .at_flush = 1, .revive = 1},
-    {.name = "scene effects", .plan = vk_scene_plan, .exec = vk_scene_exec, .flush_prep = vk_msaa_flush,
-     .at_flush = 1, .revive = 1},
-    {.name = "DLSS", .plan = dlaa_plan, .exec = vk_dlaa_exec, .pass_prep = vk_dlaa_pass_prep},
+// In replay order, indexed by the VK_FX_HOOK_* names. At a pass start contact shadows come before the scene effects,
+// which read the scene colour the march darkened, and DLAA's records last, as it copies the lit scene both finished. At
+// a draw: DLSS's skip, then cel shading's swap, then the scene's tonemap mark (vk_scene.c), then the colour grade, which
+// sees the tonemap draw with the shader it is recorded with.
+const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
+    [VK_FX_HOOK_CONTACT] = {.name = "contact shadows", .plan = vk_contact_plan, .exec = vk_contact_exec, .at_flush = 1,
+                            .revive = 1},
+    [VK_FX_HOOK_SCENE] = {.name = "scene effects", .plan = vk_scene_plan, .exec = vk_scene_exec,
+                          .flush_prep = vk_msaa_flush, .at_flush = 1, .revive = 1},
+    [VK_FX_HOOK_DLSS] = {.name = "DLSS", .plan = dlaa_plan, .exec = vk_dlaa_exec, .pass_prep = vk_dlaa_pass_prep,
+                         .draw = dlaa_draw},
+    [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw},
+    [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw},
     // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
-    {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},
+    [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},
 };
-const int vk_fx_nhooks = (int)(sizeof vk_fx_hooks / sizeof vk_fx_hooks[0]);
+const int vk_fx_nhooks = VK_FX_HOOKS;
 
 void vk_fx_pass_begin(VkExec *ex) {
     for (int i = 0; i < vk_fx_nhooks; i++) {
@@ -94,9 +109,13 @@ void vk_fx_flush(VkExec *ex) {
     }
 }
 
-void vk_fx_draw(VkExec *ex, const GfxShader *fs) {
-    for (int i = 0; i < vk_fx_nhooks; i++)
-        if (vk_fx_hooks[i].draw && vk_fx_hooks[i].draw(ex, fs)) ex->fx_end |= 1u << i;
+int vk_fx_draw(VkExec *ex, VkFxDraw *d) {
+    for (int i = 0; i < vk_fx_nhooks; i++) {
+        int r = vk_fx_hooks[i].draw ? vk_fx_hooks[i].draw(ex, d) : 0;
+        if (r & VK_FX_DRAW_PASS_END) ex->fx_end |= 1u << i;
+        if (r & VK_FX_DRAW_SKIP) return 1;
+    }
+    return 0;
 }
 
 void vk_fx_pass_end(VkExec *ex) {
