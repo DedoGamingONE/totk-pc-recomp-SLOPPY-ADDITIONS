@@ -592,6 +592,45 @@ static void rise_result(Cpu *c) {
     else rt_original(c);
 }
 
+// The in-ceiling screen cover flag (see "the screen cover" below).
+#define SCENE_SLOT 0x462E188ull
+#define SCENE_RENDER 0x128
+#define RENDER_FLAGS 0xCA4
+#define IN_CEILING 0x8000u
+static uint64_t cover_word(void);
+
+// The travel stage moves Link by its speed (+84, metres per step) scaled down over the last slowdown metres (+88,
+// 5 m): through a floor 2 m thick the whole sink is that slowdown, about 0.8 s, most of it before the swirl cover is up
+// (the camera test sets it only after the camera has been inside a while), so the camera showed the room under the
+// floor and then cut to the preview. A sink shorter than SHORT_SINK gets an even speed that takes SINK_SECONDS and a
+// short slowdown, and the cover goes on at its first step, as Ascend's own rise stage does from its update. The speed
+// assumes a step each 60 fps frame; with the stage's own start, a 1.85 m sink takes 1.8 s from A to the preview.
+#define MAIN_SPEED 84
+#define MAIN_SLOWDOWN 88
+#define SHORT_SINK 8.0f
+#define SINK_SECONDS 1.1f
+#define SINK_SLOWDOWN 0.05f
+static void sink_step(uint64_t node, uint64_t actor, uint32_t state) {
+    plat_mutex_lock(&g_lock);
+    float depth = g_event.start.y - g_event.target.y;
+    plat_mutex_unlock(&g_lock);
+    if (depth > 0 && depth < SHORT_SINK) {
+        float speed = depth / (SINK_SECONDS * 60);
+        if (load_f(node + MAIN_SPEED) > speed) store_f(node + MAIN_SPEED, speed);
+        if (load_f(node + MAIN_SLOWDOWN) > SINK_SLOWDOWN) store_f(node + MAIN_SLOWDOWN, SINK_SLOWDOWN);
+    }
+    uint64_t word = cover_word();
+    if (word && !(LD32(word) & IN_CEILING)) ST32(word, LD32(word) | IN_CEILING);
+    if (g_debug) {
+        static uint32_t last_state = 99;
+        if (state != last_state)
+            rt_log("descend: debug travel state %u speed %g slowdown %g at %llu ms, Link y %g", state,
+                   load_f(node + MAIN_SPEED), load_f(node + MAIN_SLOWDOWN),
+                   (unsigned long long)(plat_now_ns() / 1000000 % 100000), load_f(actor + ACTOR_POSITION + 4));
+        last_state = state;
+    }
+}
+
 // The travel stage's update (x0 the node, x1 its context). Notes the preview and how it is left; a press of A in the
 // preview (the timer still running, no B) becomes the drop: the return target becomes the drop point and the cancel
 // stage is asked for, which carries Link there.
@@ -607,6 +646,7 @@ static void travel_update(Cpu *c) {
     uint32_t pre_ev = owned ? LD32(player + PLAYER_EVENT_FLAGS) : 0, pre_in = owned ? LD32(player + PLAYER_CANCEL_INPUT) : 0;
     uint64_t pre_w = owned ? LD64(player + PLAYER_WATER_CANCEL) : 0;
     int cancelled = owned && (LD8(player + PLAYER_CANCEL) & 8);
+    if (owned && state < MAIN_PREVIEW) sink_step(node, actor, state);
     rt_original(c);
     if (!owned) return;
     cancelled |= (LD8(player + PLAYER_CANCEL) & 8) != 0;   // B is read inside the update
@@ -626,6 +666,7 @@ static void travel_update(Cpu *c) {
     plat_mutex_unlock(&g_lock);
     if (!e.active) return;
     if (first_preview) rt_log("descend: event %u preview", e.serial);
+    if (first_preview && g_debug) rt_log("descend: debug preview at %llu ms", (unsigned long long)(now / 1000000 % 100000));
     if (!leaving) return;
     if (g_debug)
         rt_log("descend: debug preview left: timer %g, player +2788 %#x->%#x, +2790 %#x, +2796 %#x->%#x, +40 %#llx->%#llx, "
@@ -896,13 +937,6 @@ static double smooth(uint64_t now, uint64_t since, uint64_t span) {
     double t = (double)(now - since) / (double)span;
     return t >= 1 ? 1 : t * t * (3 - 2 * t);
 }
-
-// The in-ceiling screen cover flag (see "the screen cover" below).
-#define SCENE_SLOT 0x462E188ull
-#define SCENE_RENDER 0x128
-#define RENDER_FLAGS 0xCA4
-#define IN_CEILING 0x8000u
-static uint64_t cover_word(void);
 
 static void render_camera(Cpu *c) {
     uint64_t cam = c->x[0], now = plat_now_ns();
