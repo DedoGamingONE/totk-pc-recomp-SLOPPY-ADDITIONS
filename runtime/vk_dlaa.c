@@ -864,7 +864,7 @@ int vk_dlaa_prev_camera(VkDescriptorBufferInfo *out, float jitter[2]) {
 // surface's behind them, and DLSS carried their old colour along that surface (trails behind sparks, smoke smeared
 // with the camera). DLSS takes a mask of where to trust this frame's colour over the history (NGX
 // "DLSS.Input.Bias.Current.Color.Mask"). It is made from the picture itself, at no cost on the CPU: the light target is
-// copied when the transparents start (the pass that arms DLAA, vk_dlaa_pass) and compared with what DLSS gets
+// copied when the transparents start (the pass that arms DLAA, vk_dlaa_plan) and compared with what DLSS gets
 // (runtime/dlaa_mask_spv.h, tools/make_dlaa_mask.py): the share of a pixel's colour that changed, from MASK_THR on,
 // times MASK_GAIN. Off by default (TOTK_DLSS_REACTIVE=1 turns it on, TOTK_DLAA_MASKDEBUG=1 shows the mask instead of
 // the picture): the pass that arms also draws the sky and blended fog layers over the solid scene, and the mask
@@ -2114,10 +2114,8 @@ void vk_dlaa_exec(VkExec *ex, const VkExecJob *j) {
     evaluate(ex, &t);
 }
 
-void vk_dlaa_pass(VkExec *ex) {
+void vk_dlaa_pass_prep(VkExec *ex) {
     cam_unjitter(ex);
-    VkExecJob j;
-    if (!ex->chunked && vk_dlaa_plan(ex, &j)) vk_dlaa_exec(ex, &j);
 }
 
 // TOTK_DLSS, read at each present (the menu switches it live): the scene size of the mode (resolution.c) and the

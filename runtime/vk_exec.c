@@ -31,6 +31,7 @@
 #include "vk_exec.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
+#include "vk_pass.h"
 #include "vk_prof.h"
 #include "vk_scene.h"
 
@@ -822,9 +823,7 @@ void vk_exec_pass_begin(VkExec *ex) {
     if (ex->in_pass) return;
     resolve_rt(ex);
     vk_msaa_pre_pass(ex);   // resolves dirty MSAA companions this pass cannot attach (vk_msaa.c)
-    vk_contact_pass_begin(ex);
-    vk_scene_pass_begin(ex);   // the scene effects planned at this pass: AO, SSRT, DoF (vk_scene.c)
-    vk_dlaa_pass(ex);   // DLAA runs before the bloom chain's first pass (vk_dlaa.c)
+    vk_fx_pass_begin(ex);   // contact shadows, the scene effects (AO, SSRT, DoF), DLAA: the hooks of vk_pass.c
     // Learned targets (VkTexImage.fb_learned) are attached in the feedback layout (skipped when MSAA companions attach instead)
     int msaa_on = vk_msaa_will_attach(ex);
     VkImage want[9];
@@ -933,10 +932,7 @@ void vk_exec_pass_end(VkExec *ex) {
     for (int i = 0; i < 8; i++)
         if (ex->color[i].image) vk_texture_gpu_written(ex->color[i].tex), tfr_note(&ex->color[i], stamp);
     if (ex->depth.image) vk_texture_gpu_written(ex->depth.tex), tfr_note(&ex->depth, stamp);
-    if (ex->color_grade_pending) {   // the pre-HUD colour grade runs once the scene's last pass ends (vk_exec_draw.c)
-        ex->color_grade_pending = 0;
-        vk_color_grade_exec(ex);
-    }
+    vk_fx_pass_end(ex);   // the hooks a draw of this pass asked for: the pre-HUD colour grade (vk_pass.c)
 }
 
 VkCommandBuffer vk_exec_inline_begin(int *reopen) {
@@ -1260,33 +1256,10 @@ static void run_job(VkExec *ex) {
     if (j.kind == VK_JOB_DLSS) chunks_wait(j.chunk);
     while (__atomic_load_n(&job_turn, __ATOMIC_ACQUIRE) != turn) plat_yield();
     vk_exec_pass_end(ex);
-    if (j.kind == VK_JOB_SCENE_FX) {   // the scene effects (vk_scene.c): their targets resolved as for contact shadows
-        const VkTexImage *si = vk_texture_get(j.scene.tex), *di = vk_texture_get(j.depth.tex);
-        const VkTexImage *ui = j.sun.img ? vk_texture_get(j.sun.tex) : NULL;
-        const VkTexImage *ai = j.albedo.img ? vk_texture_get(j.albedo.tex) : NULL;
-        const VkTexImage *ni = j.normal.img ? vk_texture_get(j.normal.tex) : NULL;
-        j.sun.img = ui, j.sun.image = ui ? ui->image : VK_NULL_HANDLE;
-        j.albedo.img = ai, j.albedo.image = ai ? ai->image : VK_NULL_HANDLE;
-        j.normal.img = ni, j.normal.image = ni ? ni->image : VK_NULL_HANDLE;
-        if (si && di) {
-            j.scene.img = si, j.scene.image = si->image, j.depth.img = di, j.depth.image = di->image;
-            vk_scene_exec(ex, &j);
-        }
-    } else if (j.kind != VK_JOB_CONTACT) {
-        vk_dlaa_exec(ex, &j);
-    } else {
-        // The scan resolved the scene, its depth and the lighting target without creating entries (vk_texture_revive):
-        // their images now. A lighting target without one leaves the frame without the march (vk_contact_exec).
-        const VkTexImage *si = vk_texture_get(j.scene.tex), *di = vk_texture_get(j.depth.tex);
-        const VkTexImage *ui = j.sun.img ? vk_texture_get(j.sun.tex) : NULL;
-        j.sun.img = ui, j.sun.image = ui ? ui->image : VK_NULL_HANDLE;
-        const VkTexImage *ei = j.encl.img ? vk_texture_get(j.encl.tex) : NULL;   // the enclosure cube likewise
-        j.encl.img = ei, j.encl.image = ei ? ei->image : VK_NULL_HANDLE;
-        if (si && di) {
-            j.scene.img = si, j.scene.image = si->image, j.depth.img = di, j.depth.image = di->image;
-            vk_contact_exec(ex, &j);
-        }
-    }
+    // The hook that planned it records it; with revive, once its targets are resolved from their texture records (a
+    // lighting target without an image leaves the frame without the contact shadows' march, vk_contact_exec).
+    const VkFxHook *k = &vk_fx_hooks[j.hook];
+    if (!k->revive || vk_fx_revive(&j)) k->exec(ex, &j);
     __atomic_store_n(&job_turn, turn + 1, __ATOMIC_RELEASE);
     ex->dirty = VK_EXEC_DIRTY_ALL;
     vk_exec_draw_new_cb(ex);
@@ -1806,8 +1779,9 @@ void vk_exec_chunk_settle(void) {
 
 // A record planned before op h, which the scan counted already (s->pos is past it): run_job takes it where the chunk's
 // walk reaches the same position.
-static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h) {
+static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h, int hook) {
     static int full;
+    j->hook = (uint8_t)hook;
     j->chunk = SC.nch - 1;
     j->op = h;
     j->pos = s->pos - 1;
@@ -1816,20 +1790,15 @@ static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h) {
     if (j->kind == VK_JOB_DLSS) scan_hold(HOLD_DLSS);   // the chunks after it read DLSS's output (vk_dlaa_swap_img)
 }
 
-// What vk_contact_pass_begin (pass) and vk_contact_flush do in the sequential replay, in replay order. A pass of the
-// replay may start at any draw or clear here: the plan only looks at the targets, so asking again changes nothing.
-static void scan_contact(const VkExec *s, int pass, const op_hdr *h) {
-    VkExecJob j;
-    if (vk_contact_plan(s, pass, &j)) scan_job(s, &j, h);
-    if (vk_scene_plan(s, pass, &j)) scan_job(s, &j, h);   // vk_scene_pass_begin's effects, in the same order
-}
-
-// What vk_exec_pass_begin asks of contact shadows and DLSS. DLSS's plan, too, gives the same answer for a pass asked
-// again: it moves on only at the passes that arm, end or scale the scene.
-static void scan_pass(const VkExec *s, const op_hdr *h) {
-    scan_contact(s, 1, h);
-    VkExecJob j;
-    if (vk_dlaa_plan(s, &j)) scan_job(s, &j, h);
+// What vk_fx_pass_begin (pass) and vk_fx_flush do in the sequential replay, in replay order: the plans of the hooks
+// of vk_pass.c. A pass of the replay may start at any draw or clear here: the plans only look at the targets and move
+// on only at the passes that arm, end or scale the scene, so asking again changes nothing.
+static void scan_fx(const VkExec *s, int pass, const op_hdr *h) {
+    for (int i = 0; i < vk_fx_nhooks; i++) {
+        VkExecJob j;
+        const VkFxHook *k = &vk_fx_hooks[i];   // rows without a plan act at draws only (vk_fx_draw)
+        if (k->plan && (pass || k->at_flush) && k->plan(s, pass, &j)) scan_job(s, &j, h, i);
+    }
 }
 
 // A draw as prepare_draw sees it: its pass begins, and with it a contact shadow march or a DLSS record may be due.
@@ -1844,9 +1813,9 @@ static void scan_draw(VkExec *s, uint32_t op, const void *a, const op_hdr *h) {
         return;
     if (s->pass_noatt) s->rt_resolved = 0;   // sized by this draw's viewport
     resolve_rt_as(s, 1);
-    scan_pass(s, h);
+    scan_fx(s, 1, h);
     VkExecJob j;
-    if (vk_dlaa_fg_on && vk_dlaa_hud_plan(s, &j)) scan_job(s, &j, h);
+    if (vk_dlaa_fg_on && vk_dlaa_hud_plan(s, &j)) scan_job(s, &j, h, VK_FX_HOOK_DLSS);
     vk_dlaa_scan_draw(s);
     vk_exec_draw_scan_hud(s);   // the HUD hide's tonemap mark, in op order (vk_exec_draw.c hud_mark)
 }
@@ -1865,7 +1834,7 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
         switch (h->op) {   // the ops vk_exec_op_xfer and op_dispatch flush the contact shadows at
         case OP_DISPATCH: case OP_DISPATCH_IND: case OP_COPY_B2B: case OP_COPY_B2T: case OP_COPY_T2B: case OP_COPY_T2T:
         case OP_CLEAR_TEX: case OP_REPORT_COUNTER: case OP_RESET_COUNTER: case OP_RENDER_COND: case OP_CLEAR_BUF:
-            scan_contact(s, 0, h);
+            scan_fx(s, 0, h);
             break;
         default: break;
         }
@@ -1884,7 +1853,7 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
             break;
         case OP_CLEAR_COLOR: case OP_CLEAR_DS:
             SC.open |= !s->render_disabled;
-            if (!s->render_disabled) resolve_rt_as(s, 1), scan_pass(s, h);
+            if (!s->render_disabled) resolve_rt_as(s, 1), scan_fx(s, 1, h);
             break;
         case OP_DRAW: case OP_DRAW_IDX: case OP_DRAW_IDX_IND:
             SC.in_chunk++, SC.open = 1;

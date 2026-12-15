@@ -17,6 +17,7 @@
 #include "host.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
+#include "vk_pass.h"
 
 #define HIZ_MAX_LEVELS 5
 
@@ -54,9 +55,7 @@ int vk_scene_needs_storage(void) {
     return 1;
 }
 
-static int vk_scene_any_fx_active(void) {
-    return vk_msaa_wanted() || vk_hwrt_wanted() || vk_gtao_wanted() || vk_ssrt_wanted() || vk_dof_wanted();
-}
+static int vk_scene_any_fx_active(void);   // any row of stages (below) on
 
 void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h) {
     S.tm_w = w;
@@ -73,6 +72,15 @@ int vk_scene_world_tonemap(uint32_t w, uint32_t h) {
 }
 
 void vk_scene_present(void) { __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE); }
+
+// The tonemap mark's draw hook (vk_pass.c): the game's tonemap draw ends the scene (vk_scene_mark_tonemap_done).
+int vk_scene_tonemap_draw(VkExec *ex, VkFxDraw *d) {
+    if (!d->has_fs || !d->fs) return 0;
+    vk_scene_audit_tonemap_draw(ex, d->fs);
+    if (gfx_shader_is_tonemap(d->fs) && ex->pass_ncolor >= 1 && ex->color[0].img)
+        vk_scene_mark_tonemap_done(ex->color[0].width, ex->color[0].height);
+    return 0;
+}
 
 int vk_scene_after_tonemap(uint32_t *w, uint32_t *h) {
     if (!__atomic_load_n(&S.after_tonemap, __ATOMIC_ACQUIRE)) return 0;
@@ -200,27 +208,13 @@ VkImageView vk_scene_hiz_view(uint32_t *w, uint32_t *h, uint32_t *levels) {
     return S.hiz_full;
 }
 
-// Match TotK's G-buffer passes: BOTH 6-slot primary opaque passes (pass 0037/0038: Link/Zelda, cliffs, terrain,
-// rocks, grass — slots 0=obj_id, 1=albedo, 3=normal+smoothness, 5=scene/emissive + D32F) AND 8-slot G-buffer passes
-// (pass 0045/0051/0095..0098 — adds slot 7=R32F linear depth).
-static int is_gbuffer(const VkExec *ex, const VkExecTarget **scene, const VkExecTarget **depth,
-                      const VkExecTarget **albedo, const VkExecTarget **normal, const VkExecTarget **obj_id) {
-    *scene = *depth = *albedo = *normal = *obj_id = NULL;
-    if (ex->pass_noatt || ex->pass_w < 640 || ex->depth.format != VK_FORMAT_D32_SFLOAT || ex->depth.level ||
-        ex->pass_ncolor < 6)
-        return 0;
-    for (uint32_t i = 0; i < ex->pass_ncolor && i < 8; i++) {
-        const VkExecTarget *t = &ex->color[i];
-        if (!t->image || t->level || t->width != ex->pass_w || t->height != ex->pass_h) continue;
-        if (i == 0 && t->format == VK_FORMAT_R8G8B8A8_UNORM) *obj_id = t;
-        else if (i == 1 && t->format == VK_FORMAT_R8G8B8A8_SRGB) *albedo = t;
-        else if (i == 3 && t->format == VK_FORMAT_R8G8B8A8_UNORM) *normal = t;
-        else if (t->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 && !*scene) *scene = t;
-        else if (t->format == VK_FORMAT_R32_SFLOAT && !*depth) *depth = t;
-    }
-    // Require scene B10G11R11 + either R32F linear depth (8-slot) or albedo+normal (6-slot pass 0037/0038)
-    if (!*scene || (!*depth && (!*albedo || !*normal))) return 0;
-    if (!S.logged_gbuf && *depth) {
+// TotK's G-buffer passes (vk_pass_gbuffer): both six-slot primary opaque passes (Link and Zelda, cliffs, terrain,
+// rocks, grass: slots 0 object id, 1 albedo, 3 normal and smoothness, a B10G11R11 scene colour, D32F) and eight-slot
+// passes, which add an R32F linear depth. The scene colour and either the linear depth or albedo and normal.
+static int is_gbuffer(const VkExec *ex, VkPassGbuf *g) {
+    if (ex->pass_ncolor < 6 || !vk_pass_gbuffer(ex, g)) return 0;
+    if (!g->scene || (!g->lin_depth && (!g->albedo || !g->normal))) return 0;
+    if (!S.logged_gbuf && g->lin_depth) {
         S.logged_gbuf = 1;
         char buf[384];
         int o = snprintf(buf, sizeof buf, "vk_scene: audit G-buffer %ux%u ncolor=%u depth=%d:",
@@ -232,30 +226,18 @@ static int is_gbuffer(const VkExec *ex, const VkExecTarget **scene, const VkExec
     return 1;
 }
 
-// Match TotK's live 6-layer sky/environment cubemap passes (e.g., 16x16x6 / 32x32x6 / 64x64x6 B10G11R11 or RGBA16F).
-static int is_sky_cube(const VkExec *ex) {
-    if (ex->pass_noatt || ex->pass_ncolor != 1) return 0;
-    const VkExecTarget *t = &ex->color[0];
-    if (!t->image || !t->img || t->level || t->width < 16 || t->width > 128 || t->width != t->height) return 0;
-    if (t->img->layers != 6) return 0;
-    if (t->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32 && t->format != VK_FORMAT_R16G16B16A16_SFLOAT) return 0;
-    return 1;
-}
-
 static int is_lighting(const VkExec *ex) {
-    const VkExecTarget *t = &ex->color[0];
-    int ok = S.scene.image && ex->pass_ncolor == 8 && t->image && t->img && !t->level &&
-             t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w * 2 == S.scene.width && ex->pass_h * 2 == S.scene.height;
+    int ok = vk_pass_is_lighting(ex, &S.scene);
     if (ok && !S.logged_light) {
         S.logged_light = 1;
-        rt_log("vk_scene: audit half-res lighting pass %ux%u (8 targets, [0]=fmt:%d)", ex->pass_w, ex->pass_h, (int)t->format);
+        rt_log("vk_scene: audit half-res lighting pass %ux%u (8 targets, [0]=fmt:%d)", ex->pass_w, ex->pass_h,
+               (int)ex->color[0].format);
     }
     return ok;
 }
 
 static int is_composite(const VkExec *ex) {
-    int ok = S.scene.image && ex->pass_ncolor >= 1 && ex->color[0].image == S.scene.image && !ex->color[0].level &&
-             ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_w == S.scene.width && ex->pass_h == S.scene.height;
+    int ok = vk_pass_is_composite(ex, &S.scene);
     if (ok && !S.logged_comp) {
         S.logged_comp = 1;
         rt_log("vk_scene: audit lighting composite %ux%u scene_fmt=%d depth_fmt=%d",
@@ -265,8 +247,7 @@ static int is_composite(const VkExec *ex) {
 }
 
 static int is_shadow_cascade(const VkExec *ex) {
-    int ok = !ex->pass_noatt && ex->pass_ncolor == 0 && ex->depth.image &&
-             ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_w >= 256 && ex->pass_w == ex->pass_h;
+    int ok = vk_pass_is_shadow_cascade(ex);
     if (ok && !S.logged_shadow) {
         S.logged_shadow = 1;
         rt_log("vk_scene: audit shadow cascade pass %ux%u layers=%u depth_fmt=%d",
@@ -276,8 +257,8 @@ static int is_shadow_cascade(const VkExec *ex) {
 }
 
 VkScenePassKind vk_scene_classify_pass(const VkExec *ex) {
-    const VkExecTarget *sc, *dp, *al, *nm, *oid;
-    if (is_gbuffer(ex, &sc, &dp, &al, &nm, &oid)) return SCENE_PASS_GBUF;
+    VkPassGbuf g;
+    if (is_gbuffer(ex, &g)) return SCENE_PASS_GBUF;
     if (is_shadow_cascade(ex)) return SCENE_PASS_SHADOW;
     if (is_lighting(ex)) return SCENE_PASS_LIGHTING;
     if (is_composite(ex)) return SCENE_PASS_COMPOSITE;
@@ -286,11 +267,11 @@ VkScenePassKind vk_scene_classify_pass(const VkExec *ex) {
 
 int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (pass) {
-        const VkExecTarget *sc, *dp, *al, *nm, *oid;
+        VkPassGbuf g;
         const p_bind_buf *b = &ex->ubo[1][1];
         if (!b->addr || b->size != 0x940) b = &ex->ubo[0][1];
         if (b->addr && b->size == 0x940) S.c4 = b->addr;
-        if (is_sky_cube(ex)) {
+        if (vk_pass_is_sky_cube(ex)) {
             S.sky_cube = ex->color[0];
             if (!S.logged_sky) {
                 S.logged_sky = 1;
@@ -299,25 +280,23 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             }
             return 0;
         }
-        if (is_gbuffer(ex, &sc, &dp, &al, &nm, &oid)) {
+        if (is_gbuffer(ex, &g)) {
             vk_color_alias_begin_frame();
             __atomic_store_n(&S.after_tonemap, 0, __ATOMIC_RELEASE);
             S.pending = 0;
-            S.scene = *sc;
+            S.scene = *g.scene;
             __atomic_store_n(&S.gbuf_this_frame, 1, __ATOMIC_RELEASE);
             S.hw_depth = ex->depth;
-            if (dp) S.depth = *dp;
-            if (al) S.albedo = *al;
+            if (g.lin_depth) S.depth = *g.lin_depth;
+            if (g.albedo) S.albedo = *g.albedo;
             // An eight-slot G-buffer pass can omit slot 3. Never reuse another pass's material.
-            S.normal = nm ? *nm : (VkExecTarget){0};
-            if (oid) S.obj_id = *oid;
+            S.normal = g.normal ? *g.normal : (VkExecTarget){0};
+            if (g.obj_id) S.obj_id = *g.obj_id;
             S.sun = (VkExecTarget){0};
             return 0;
         }
-        // Catch standalone full-res R32F linearize pass right after 6-slot G-buffer pass 0037
-        if (S.scene.image && ex->pass_ncolor == 1 && !ex->depth.image && ex->color[0].image &&
-            ex->color[0].format == VK_FORMAT_R32_SFLOAT && ex->color[0].width == S.scene.width &&
-            ex->color[0].height == S.scene.height && !ex->color[0].level) {
+        // The standalone full-size R32F linearise pass right after a six-slot G-buffer pass
+        if (vk_pass_is_linear_depth(ex, &S.scene)) {
             S.depth = ex->color[0];
             return 0;
         }
@@ -445,34 +424,36 @@ static void build_hiz(VkExec *ex, const VkExecTarget *depth) {
     ex->recorded += (int)(S.hiz_levels * 4 + 2);
 }
 
+// The scene-stage effects, recorded in this order after the lighting composite on the linear HDR scene colour, before
+// the game's transparents and tonemap. Each exec returns at once when its setting is off. hiz: it reads the Hi-Z depth
+// pyramid, built once before the first of them that is on.
+static const struct {
+    const char *name;
+    void (*exec)(VkExec *ex, const VkExecJob *j);
+    int (*wanted)(void);
+    uint8_t hiz;
+} stages[] = {
+    {"MSAA edge resolve", vk_msaa_lit_edge_exec, vk_msaa_wanted, 0},   // deferred silhouette coverage resolve
+    {"hardware ray tracing", vk_hwrt_exec, vk_hwrt_wanted, 0},         // sun shadows and RTAO
+    {"ambient occlusion", vk_gtao_exec, vk_gtao_wanted, 1},            // XeGTAO
+    {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
+    {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
+};
+
+static int vk_scene_any_fx_active(void) {
+    for (size_t i = 0; i < sizeof stages / sizeof stages[0]; i++)
+        if (stages[i].wanted()) return 1;
+    return 0;
+}
+
 void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
     if (!j || j->kind != VK_JOB_SCENE_FX) return;
     vk_exec_barrier(ex);
-    int need_hiz = vk_gtao_wanted() || vk_ssrt_wanted();
+    int need_hiz = 0;
+    for (size_t i = 0; i < sizeof stages / sizeof stages[0]; i++) need_hiz |= stages[i].hiz && stages[i].wanted();
     if (need_hiz) build_hiz(ex, &j->depth);
-    // Scene-stage compute passes (in order, pre-tonemap linear HDR):
-    //   0. Hardware MSAA Layer C deferred silhouette coverage resolve (Phase 7)
-    //   1. Tier 2 Experimental HWRT Sun Shadows & Hardware RTAO (Milestone 6)
-    //   2. XeGTAO (Milestone 3)
-    //   3. Tier 1 Hi-Z SSR + SSGI (Milestone 5)
-    //   4. Photo-Mode Bokeh DoF (Milestone 2)
-    vk_msaa_lit_edge_exec(ex, j);
-    vk_hwrt_exec(ex, j);
-    vk_gtao_exec(ex, j);
-    vk_ssrt_exec(ex, j);
-    vk_dof_exec(ex, j);
+    for (size_t i = 0; i < sizeof stages / sizeof stages[0]; i++) stages[i].exec(ex, j);
     vk_exec_draw_new_cb(ex);
-}
-
-void vk_scene_pass_begin(VkExec *ex) {
-    VkExecJob j;
-    if (!ex->chunked && vk_scene_plan(ex, 1, &j)) vk_scene_exec(ex, &j);
-}
-
-void vk_scene_flush(VkExec *ex) {
-    vk_msaa_flush(ex);
-    VkExecJob j;
-    if (!ex->chunked && S.pending && vk_scene_plan(ex, 0, &j)) vk_scene_exec(ex, &j);
 }
 
 // ---- Phase 1.0 Audit (read-only diagnostics for Colour Grading Plan C)

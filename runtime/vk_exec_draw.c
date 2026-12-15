@@ -38,6 +38,7 @@
 #include "vk_rt_mat.h"
 #include "vk_rt_shader.h"
 #include "vk_msaa.h"
+#include "vk_pass.h"
 #include "vk_color_grade.h"
 #include "memx.h"
 
@@ -6791,29 +6792,14 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     }
     if (!vs || (has_fs && !fs)) return 0;
     if (draw_skipped(vs, fs)) return perf_count(PERF_CNT_SHADER_SKIP), 0;   // TOTK_SKIP_VS, TOTK_SKIP_FS
-    if (vk_dlaa_skip_draw(ex, fs)) return 0;   // the game's FXAA off, or its scaling replaced by DLSS (vk_dlaa.c)
-    // Cel shading off (TOTK_CEL_SHADING=0): a cel-shaded fragment shader is swapped for its smooth companion here, after
-    // the shader memo and before the pipeline memo, so the toggle takes effect on the next draw (vk_cel.c vk_cel_select)
-    if (has_fs && fs) fs = vk_cel_select(fs);
-    // The game's tonemap draw: the scene's tonemap mark (vk_scene.c), and in SDR the colour grade swaps its target for a
-    // stand-in it grades once the pass ends (vk_color_grade.c, vk_exec.c vk_exec_pass_end).
-    int is_tm = 0;
-    if (has_fs && fs) {
-        vk_scene_audit_tonemap_draw(ex, fs);
-        is_tm = gfx_shader_is_tonemap(fs);
-        if (is_tm) hud_mark(ex, fs);
-        if (is_tm && ex->pass_ncolor >= 1 && ex->color[0].img) {
-            vk_scene_mark_tonemap_done(ex->color[0].width, ex->color[0].height);
-            if (!vk_hdr_wanted()) {
-                if (!vk_color_is_alias(ex->color[0].image) && vk_color_alias_arm(ex->color[0].img)) {
-                    vk_exec_pass_end(ex);
-                    ex->rt_resolved = 0;
-                    vk_exec_pass_begin(ex);
-                }
-                if (vk_color_is_alias(ex->color[0].image)) ex->color_grade_pending = 1;
-            }
-        }
-    }
+    // The draw hooks (vk_pass.c): DLSS leaves out the game's FXAA or scaling draw, cel shading swaps the fragment
+    // shader, the scene notes the tonemap, and in SDR the colour grade swaps the tonemap's target for a stand-in (of the
+    // same size, so the HUD hide's mark below reads the same size as before it).
+    VkFxDraw fd = {.fs = fs, .has_fs = has_fs};
+    if (vk_fx_draw(ex, &fd)) return 0;
+    fs = fd.fs;
+    int is_tm = has_fs && fs && gfx_shader_is_tonemap(fs);
+    if (is_tm) hud_mark(ex, fs);
     // Hide HUD (the hide key and pad combo, freecam_hide_hud, the free camera's auto-hide): after the world's tonemap
     // in this frame, as this context's ops passed it (hud_mark), a draw into a single target the size of the tonemapped
     // picture or of the output, in a pass without depth, is the HUD, skipped unless it is a full-screen copy of the
@@ -6851,7 +6837,8 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
                   D->PM.s.prim_restart == (uint8_t)(restart != 0);
     // A draw into the colour grade's stand-in, outside the grade itself, keeps the stand-in's alpha at 1 (the scene
     // target it replaces is B10G11R11, which has no alpha): no memo hit, and the alpha write is masked below.
-    int alias_no_a = ex->pass_ncolor >= 1 && vk_color_is_alias(ex->color[0].image) && !ex->color_grade_pending;
+    int alias_no_a = ex->pass_ncolor >= 1 && vk_color_is_alias(ex->color[0].image) &&
+                     !vk_fx_end_due(ex, VK_FX_HOOK_COLOR_GRADE);
     int pg_hit = !alias_no_a && pg && pm_same && D->PM.gen == ex->pipe_gen;
     VkPipeState s;   // built from pipe unless the generation hit
     const VkPipeState *sp = &s;
@@ -8204,8 +8191,7 @@ static void op_dispatch(VkExec *ex, const p_dispatch *d) {
     VkExecDraw *D = ex->draw;
     if (d->x <= 0 || d->y <= 0 || d->z <= 0) return;
     if (!ex->prog) return warn_once(W_PROGRAM, "a dispatch without a bound program is skipped");
-    vk_contact_flush(ex);
-    vk_scene_flush(ex);   // scene effects planned before this dispatch run first, as contact shadows do (vk_scene.c)
+    vk_fx_flush(ex);   // effects planned before this dispatch run first (vk_pass.c)
     cb_res(ex);
     dummies_init();
     int present;

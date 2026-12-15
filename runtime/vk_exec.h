@@ -78,6 +78,7 @@ typedef struct VkExecJob {
     uint32_t pos;                        // vk_exec.c: that op's position (VkExec.pos before it), what run_job matches:
                                          // a called recording replayed twice has the same op addresses twice
     int kind;                            // VK_JOB_*
+    uint8_t hook;                        // vk_exec.c scan_job: the row of vk_fx_hooks that planned it (vk_pass.c)
     int chunk;                           // vk_exec.c: the chunk that holds the op
     VkExecTarget scene, depth;           // contact: the scene colour and the linear depth; DLSS: the light target to copy
                                          // (mask) or the scaling pass's target (evaluation; no tex: in place);
@@ -87,7 +88,7 @@ typedef struct VkExecJob {
     VkExecTarget albedo, normal;         // scene_fx: G-buffer albedo (slot 1) & packed normal/smoothness (slot 3)
     VkExecTarget obj_id, hw_depth;       // scene_fx: G-buffer object class IDs (slot 0) & hardware D32F depth
     VkExecTarget sky_cube;               // scene_fx: TotK live 6-layer sky/environment cubemap
-    VkExecTarget encl;                   // contact: the game's enclosure cube (vk_contact.c is_enclosure; no img: none)
+    VkExecTarget encl;                   // contact: the game's enclosure cube (vk_pass.c vk_pass_is_enclosure; no img: none)
     float pc[16];                        // the march's push constants
 } VkExecJob;
 
@@ -106,7 +107,7 @@ typedef struct VkExec {
     uint64_t fence;                      // timeline value the submission signals (vk_completion_add)
     int recorded;                        // Vulkan commands recorded so far; every handler adds the ones it records
     int in_pass;                         // inside vkCmdBeginRendering
-    int color_grade_pending;             // Stage 2 pre-HUD colour grade runs at vk_exec_pass_end (vk_color_grade.c)
+    uint32_t fx_end;                     // rows of vk_fx_hooks whose pass_end runs when the open pass ends (vk_pass.c)
     uint8_t hwrt_pass_cap;               // current pass captures G-buffer triangles via XFB (vk_hwrt.c)
     uint8_t hwrt_xfb_active;             // vkCmdBeginTransformFeedbackEXT is active inside current pass
     uint32_t dirty;                      // VK_EXEC_DIRTY_*
@@ -356,10 +357,8 @@ int vk_exec_xfer_scan(VkExec *ex, uint32_t op, const void *payload);
 // The guest memory a COPY_B2B, COPY_T2B or CLEAR_BUF op makes the GPU write, as far as the scan can tell without the
 // texture's image: [*addr, *addr + return value).
 uint64_t vk_exec_xfer_written(const VkExec *ex, uint32_t op, const void *payload, uint64_t *addr);
-// vk_contact.c: a pass about to begin (its targets resolved, no pass open), and a dispatch or copy about to be recorded.
-// vk_contact_plan is what they do in replay order (pass: the first; else the second), for the scan; 1: a march is due (j).
-void vk_contact_pass_begin(VkExec *ex);
-void vk_contact_flush(VkExec *ex);
+// vk_contact.c, a row of vk_fx_hooks (vk_pass.c): in replay order at a pass about to begin (pass 1: its targets
+// resolved, no pass open) or a dispatch or copy about to be recorded (pass 0); 1: a march is due (j).
 int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j);
 void vk_contact_exec(VkExec *ex, const VkExecJob *j);
 // vk_exec_xfer.c, samples-passed counting: a draw about to be recorded in the open pass (begins an occlusion query

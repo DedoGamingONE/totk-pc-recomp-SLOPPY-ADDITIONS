@@ -21,14 +21,16 @@ typedef enum VkScenePassKind {
 // 1 if any enabled post-composite scene effect needs VK_IMAGE_USAGE_STORAGE_BIT on B10G11R11 scene targets.
 int vk_scene_needs_storage(void);
 
-// Replay / chunk-scan hooks (mirror vk_contact_* ordering).
+// A row of vk_fx_hooks (vk_pass.c), after contact shadows: the plan in replay order, the exec on the chunk that holds it.
 int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j);
 void vk_scene_exec(VkExec *ex, const VkExecJob *j);
-void vk_scene_pass_begin(VkExec *ex);
-void vk_scene_flush(VkExec *ex);
 
 // Classify current render pass (used by Hide HUD & Tier 2 XFB capture building blocks).
 VkScenePassKind vk_scene_classify_pass(const VkExec *ex);
+
+// The tonemap mark row of vk_fx_hooks (vk_pass.c): at each draw, notes the game's tonemap draw.
+struct VkFxDraw;
+int vk_scene_tonemap_draw(VkExec *ex, struct VkFxDraw *d);
 
 // Post-tonemap / HUD tracking (used by UltraCam Hide HUD).
 void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h);
