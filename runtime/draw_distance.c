@@ -90,31 +90,7 @@ static size_t u24_at(const uint8_t *p, size_t off) {
     return (size_t)p[off] | (size_t)p[off + 1] << 8 | (size_t)p[off + 2] << 16;
 }
 
-// SARC member `name` of the archive p[0..n): its start and size; 0 when it is not there.
-static int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size) {
-    uint32_t data;
-    uint16_t head, count, bom;
-    if (n < 0x14 || memcmp(p, "SARC", 4)) return 0;
-    if (!u16_at(p, n, 4, &head) || !u16_at(p, n, 6, &bom) || bom != 0xfeff || !u32_at(p, n, 12, &data) ||
-        head + 12u > n || memcmp(p + head, "SFAT", 4))
-        return 0;
-    if (!u16_at(p, n, head + 6, &count)) return 0;
-    size_t names = head + 12 + (size_t)count * 16;
-    if (names + 8 > n || memcmp(p + names, "SFNT", 4)) return 0;
-    names += 8;
-    for (unsigned i = 0; i < count; i++) {
-        uint32_t attr, lo, hi;
-        size_t e = head + 12 + (size_t)i * 16;
-        if (!u32_at(p, n, e + 4, &attr) || !u32_at(p, n, e + 8, &lo) || !u32_at(p, n, e + 12, &hi)) return 0;
-        size_t s = names + (size_t)(attr & 0xffffff) * 4, len = strlen(name);
-        if (!(attr >> 24) || s + len + 1 > n || memcmp(p + s, name, len + 1)) continue;
-        if (lo > hi || data > n || (size_t)hi > n - data) return 0;
-        *at = data + lo;
-        *size = hi - lo;
-        return 1;
-    }
-    return 0;
-}
+// SARC members are found with camera_speed.c sarc_member (host.h).
 
 // A BYML string is valid only if its index, offset and terminator fit in the table's buffer.
 static const char *table_string(const uint8_t *p, size_t n, uint32_t table, size_t index) {
