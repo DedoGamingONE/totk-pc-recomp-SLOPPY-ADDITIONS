@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import manager, report, saves
+from . import editor, manager, report, saves
 from .api_saves import current_profile
 from .server import route
 
@@ -117,3 +117,17 @@ def _export(app, query, body):
     out = manager.export_zip(profile, user, report.destination() or app.state, saves.temp_dir(app.state))
     report.reveal(out)
     return 200, {'path': str(out)}
+
+
+@route('POST', '/api/saves/rupees')
+@_guard
+def save_rupees(app, query, body):
+    if not isinstance(body, dict):
+        return 400, {'error': 'Choose a save slot.'}
+    profile, user = _profile_user(app, body)
+    if body.get('profile') != str(profile) or body.get('user') != user:
+        raise manager.Refused('The profile changed. Reload the Saves page.')
+    try:
+        return 200, editor.edit(profile, user, body.get('slot'), body.get('digest'), body.get('amount'))
+    except (OSError, ValueError) as e:
+        raise manager.Refused(f'Could not edit this slot. {e}') from None

@@ -285,6 +285,12 @@ def slot_summary(slot_dir):
         prog = read_progress(p)
         out.update(layout=prog.layout, version=f'{prog.version:#x}', known=prog.known)
         if prog.known:
+            from . import editor, manager
+            try:
+                editor.field(prog)
+                out['edit_digest'] = hashlib.sha256(prog.data).hexdigest()
+            except manager.Refused as e:
+                out['read_only'] = str(e)
             out.update(rupees=prog.get('PlayerStatus.CurrentRupee'), hearts=prog.get('PlayerStatus.MaxLife'),
                        keys=len(prog.index))
     except (OSError, ValueError) as e:
