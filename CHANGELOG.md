@@ -148,6 +148,10 @@ In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, m
 - **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
   start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
   is cut short safely if it ever runs out.
+- **Faster file loading on 1.2.1:** the game's zstd decoder now runs on the host's libzstd on 1.2.1 too, as it
+  already did on 1.4.3 (`TOTK_ZSTD_NATIVE`, on by default). In a test load of a ZGW save the host decoded 16,385
+  frames (268 MiB in, 764 MiB out) in 808 ms where the game's own decoder took 1,485 ms, with no differences in
+  `TOTK_ZSTD_CHECK=1` mode.
 - **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
   and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
   start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
