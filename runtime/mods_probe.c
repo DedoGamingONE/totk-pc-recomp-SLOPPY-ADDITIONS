@@ -402,6 +402,60 @@ static void probe_without_code(const char *root) {
     remove_tree(root);
 }
 
+// Two folder mods that ship the same pack or data file ask for the setup's merge (mods.c folder_merge_conflicts), as a
+// new .tkcl archive does; a shared file the merge leaves alone (audio), a texture or a mod switched off does not. Skipped
+// when a merge stamp sits next to totk.exe: one that lists folders already covers them.
+static void probe_folder_merge(const char *root) {
+    char stamp[1100];
+    if (!plat_exe_path(stamp, sizeof stamp)) return;
+    char *cut = strrchr(stamp, '/'), *back = strrchr(stamp, '\\');
+    if (back > cut) cut = back;
+    if (!cut) return;
+    strcpy(cut + 1, "build-cache/mods-merged/merge.stamp");
+    if (plat_file_exists(stamp)) {
+        printf("mods: folder merge check skipped: %s exists\n", stamp);
+        return;
+    }
+    remove_tree(root);
+    plat_file_mkdir_p(root);
+    static const char *const files[] = {
+        "A/romfs/Sound/Resource/x.bwav", "B/romfs/Sound/Resource/x.bwav",         // shared, never merged
+        "A/romfs/TexToGo/x.byml.zs", "B/romfs/TexToGo/x.byml.zs",                 // textures are left out
+        "A/romfs/System/Resource/ResourceSizeTable.Product.121.rsizetable.zs",
+        "B/romfs/System/Resource/ResourceSizeTable.Product.121.rsizetable.zs",   // the game merges the tables
+    };
+    for (size_t i = 0; i < sizeof files / sizeof *files; i++) put(root, files[i]);
+    cfg_set("TOTK_MODS_DIR", root);
+    cfg_set("TOTK_MODS_ORDER", "A|B|C");
+    cfg_set("TOTK_MODS_DISABLED", "");
+    cfg_set("TOTK_MODS_MERGE", "auto");
+    mods_rescan();
+    mods_scan();
+    uint32_t key = 0;
+    CHECK(mods_merge_pending(&key) == 0, "folder mods sharing only audio, textures and the size table: no merge");
+    put(root, "A/romfs/RSDB/ActorInfo.Product.121.rstbl.byml.zs");
+    put(root, "C/romfs/RSDB/ActorInfo.Product.121.rstbl.byml.zs");
+    mods_rescan();
+    mods_scan();
+    uint32_t k1 = 0;
+    CHECK(mods_merge_pending(&k1) == 2, "two folder mods sharing a data table ask for the merge");
+    cfg_set("TOTK_MODS_ORDER", "C|A|B");
+    mods_rescan();
+    mods_scan();
+    uint32_t k2 = 0;
+    CHECK(mods_merge_pending(&k2) == 2 && k2 != k1, "another order asks for another merge");
+    cfg_set("TOTK_MODS_DISABLED", "C");
+    mods_rescan();
+    mods_scan();
+    key = 0;
+    CHECK(mods_merge_pending(&key) == 0, "the other mod switched off: no merge");
+    cfg_set("TOTK_MODS_DISABLED", "");
+    cfg_set("TOTK_MODS_ORDER", "");
+    cfg_set("TOTK_MODS_MERGE", "");
+    mods_rescan();
+    remove_tree(root);
+}
+
 // s ends in tail, either path separator matching either.
 static int ends_with(const char *s, const char *tail) {
     size_t n = strlen(s), t = strlen(tail);
@@ -517,6 +571,7 @@ int probe_mods(void) {
     probe_without_code(root);
     probe_code(root);
     probe_plugins(root);
+    probe_folder_merge(root);
     probe_plugin_heap();
     mods_probe_plugins(NULL, NULL);
     printf("mods: %s\n", fails ? "FAIL" : "ok");

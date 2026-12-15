@@ -255,24 +255,29 @@ void native_cheats_init(void) {
     // on: without this, a session's log cannot say which cheats were active (it burned a reviewer once - the switch was
     // set in totk.ini, the log was silent, and it read as "never tested").
     {
-        char on[320];
+        // Room for every switch on at once. snprintf returns the length it wanted, so once the list is cut short `at`
+        // can pass the end of the buffer: the room left is clamped to 0 then, so no later name is written past it
+        // (an unclamped `sizeof on - at` wrapped to a huge size and overwrote the stack with about 30 cheats on).
+        char on[2048];
         size_t at = 0;
         int any = 0;
         for (int i = 0; i < NCHEATS; i++) {
             if (!g_cheats[i].on) continue;
-            int w = snprintf(on + at, sizeof on - at, "%s%s", any ? ", " : "", g_cheats[i].name);
+            size_t room = at < sizeof on ? sizeof on - at : 0;
+            int w = snprintf(room ? on + at : NULL, room, "%s%s", any ? ", " : "", g_cheats[i].name);
             if (w > 0) at += (size_t)w;
             any++;
         }
         for (int i = 0; i < NCHOICES; i++) {
             if (g_choices[i].on <= 0) continue;
-            int w = snprintf(on + at, sizeof on - at, "%s%s %s", any ? ", " : "", g_choices[i].name,
+            size_t room = at < sizeof on ? sizeof on - at : 0;
+            int w = snprintf(room ? on + at : NULL, room, "%s%s %s", any ? ", " : "", g_choices[i].name,
                              g_choices[i].names[g_choices[i].on]);
             if (w > 0) at += (size_t)w;
             any++;
         }
         if (any)
-            rt_log("native cheats: on at boot: %s", at < sizeof on ? on : "(list truncated)");
+            rt_log("native cheats: on at boot (%d): %s%s", any, on, at < sizeof on ? "" : " ... (list truncated)");
         else
             rt_log("native cheats: all switches are off at boot");
     }

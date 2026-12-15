@@ -38,7 +38,10 @@ its pixels in place, does not invalidate its descriptors. A draw without a snaps
 
 This is an approximation, rather than a version of the attachments' contents. A snapshot contains depth at the
 first eligible draw, not necessarily at the start of a Vulkan render pass. Writes or clears to unchanged attachments
-do not change the signature. Overlapping materials, repeated uses of the same targets within a frame, and related
+do not change the signature. With `feedback_snap_writes = 1` (the default, `TOTK_FEEDBACK_SNAP_WRITES`), a write
+to the snapshot's source by a draw that does not read the snapshot, or a clear of it, drops the snapshot, and the
+next eligible draw copies again. Without that, a snapshot taken by an eligible draw before the terrain was drawn could
+serve the field geoglyphs after it, and they disappeared (`0` restores that behaviour). Overlapping materials, repeated uses of the same targets within a frame, and related
 view changes need validation. The cache has one most-recent entry, not one permanent entry for every pass/image.
 
 `feedback_r32_copy` in `totk.ini`, or `TOTK_FEEDBACK_R32_COPY` in the environment, selects:

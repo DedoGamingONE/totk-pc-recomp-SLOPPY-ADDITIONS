@@ -78,6 +78,7 @@ typedef struct VkExecJob {
     uint32_t pos;                        // vk_exec.c: that op's position (VkExec.pos before it), what run_job matches:
                                          // a called recording replayed twice has the same op addresses twice
     int kind;                            // VK_JOB_*
+    uint8_t hook;                        // vk_exec.c scan_job: the row of vk_fx_hooks that planned it (vk_pass.c)
     int chunk;                           // vk_exec.c: the chunk that holds the op
     VkExecTarget scene, depth;           // contact: the scene colour and the linear depth; DLSS: the light target to copy
                                          // (mask) or the scaling pass's target (evaluation; no tex: in place);
@@ -87,7 +88,7 @@ typedef struct VkExecJob {
     VkExecTarget albedo, normal;         // scene_fx: G-buffer albedo (slot 1) & packed normal/smoothness (slot 3)
     VkExecTarget obj_id, hw_depth;       // scene_fx: G-buffer object class IDs (slot 0) & hardware D32F depth
     VkExecTarget sky_cube;               // scene_fx: TotK live 6-layer sky/environment cubemap
-    VkExecTarget encl;                   // contact: the game's enclosure cube (vk_contact.c is_enclosure; no img: none)
+    VkExecTarget encl;                   // contact: the game's enclosure cube (vk_pass.c vk_pass_is_enclosure; no img: none)
     float pc[16];                        // the march's push constants
 } VkExecJob;
 
@@ -106,7 +107,7 @@ typedef struct VkExec {
     uint64_t fence;                      // timeline value the submission signals (vk_completion_add)
     int recorded;                        // Vulkan commands recorded so far; every handler adds the ones it records
     int in_pass;                         // inside vkCmdBeginRendering
-    int color_grade_pending;             // Stage 2 pre-HUD colour grade runs at vk_exec_pass_end (vk_color_grade.c)
+    uint32_t fx_end;                     // rows of vk_fx_hooks whose pass_end runs when the open pass ends (vk_pass.c)
     uint8_t hwrt_pass_cap;               // current pass captures G-buffer triangles via XFB (vk_hwrt.c)
     uint8_t hwrt_xfb_active;             // vkCmdBeginTransformFeedbackEXT is active inside current pass
     uint32_t dirty;                      // VK_EXEC_DIRTY_*
@@ -151,6 +152,12 @@ typedef struct VkExec {
     // TOTK_DRAWCUT: the shader answers pipe gives (vk_pipeline_answers), vertex attribute types valid with bit 0 of
     // ans_ok, fragment output types with bit 1. A write that changes pipe.vattr or pipe.color_fmt clears its bit.
     uint8_t ans_ok, ans_attr[16], ans_frag[8];
+    // The HUD hide (vk_exec_draw.c hud_after_tonemap): the frame (gfx_counters.frames + 1) whose world tonemap the ops
+    // so far passed, and that tonemap's size. Queue state, so a chunk of a chunked replay starts with the scan's answer
+    // (vk_exec_draw_scan_hud) and no recording thread reads another's: the scene's own draws in a chunk recorded at the
+    // same time as the tonemap's stay drawn, and the HUD in a chunk recorded before it is still hidden.
+    uint64_t hud_frame;
+    uint32_t hud_w, hud_h;
 
     // ---- vk_exec_draw.c slots (draws, binds, dispatch): left empty by vk_exec.c
     const prog_t *prog;                  // OP_BIND_PROGRAM
@@ -238,6 +245,7 @@ void vk_exec_pass_end(VkExec *ex);
 // Full memory barrier (all commands, all memory); ends the open pass first. Copies and dispatches order themselves with
 // it. Skipped when nothing was recorded since the last one.
 void vk_exec_barrier(VkExec *ex);
+void vk_exec_feedback_cleared(const VkExec *ex, uint32_t slot);   // vk_exec_draw.c: drops a stale depth snapshot
 int vk_exec_barrier_merge_on(void);   // TOTK_BARRIER_MERGE, read once (vk_exec.c barrier_merges)
 // UpdateUniformBuffer overlays (vk_exec_draw.c): the copies into the real buffers that updates inside a pass left for
 // the next barrier (barrier_to records them first), and a GPU write of another kind into [addr, addr+n) of this
@@ -276,6 +284,7 @@ int vk_exec_replay_workers(void);
 // dispatch at state s write, as {address, size} into out; their count, or -1 when there are more than max or a stage's
 // shader is not known yet (no context has translated it). Reads uniform blocks through s->upd like a chunk.
 int vk_exec_draw_writes(const VkExec *s, int dispatch, uint64_t (*out)[2], int max);
+void vk_exec_draw_scan_hud(VkExec *s);   // a chunked replay's scan, at each draw: the HUD hide's tonemap mark
 // vk_exec_draw.c: the vertex and fragment shader of the last draw recorded into this command buffer (NULL: none yet).
 void vk_exec_draw_shaders(const VkExec *ex, const GfxShader **vs, const GfxShader **fs);
 VkBuffer vk_exec_inline_buffer(VkDeviceSize size);
@@ -348,10 +357,8 @@ int vk_exec_xfer_scan(VkExec *ex, uint32_t op, const void *payload);
 // The guest memory a COPY_B2B, COPY_T2B or CLEAR_BUF op makes the GPU write, as far as the scan can tell without the
 // texture's image: [*addr, *addr + return value).
 uint64_t vk_exec_xfer_written(const VkExec *ex, uint32_t op, const void *payload, uint64_t *addr);
-// vk_contact.c: a pass about to begin (its targets resolved, no pass open), and a dispatch or copy about to be recorded.
-// vk_contact_plan is what they do in replay order (pass: the first; else the second), for the scan; 1: a march is due (j).
-void vk_contact_pass_begin(VkExec *ex);
-void vk_contact_flush(VkExec *ex);
+// vk_contact.c, a row of vk_fx_hooks (vk_pass.c): in replay order at a pass about to begin (pass 1: its targets
+// resolved, no pass open) or a dispatch or copy about to be recorded (pass 0); 1: a march is due (j).
 int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j);
 void vk_contact_exec(VkExec *ex, const VkExecJob *j);
 // vk_exec_xfer.c, samples-passed counting: a draw about to be recorded in the open pass (begins an occlusion query

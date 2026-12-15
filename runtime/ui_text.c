@@ -18,6 +18,8 @@
 typedef struct { const char *lang; const char *const *text; } Row;
 
 static const char *const text_en[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Gamepad only",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Ignore keyboard and mouse input in the game while a controller is connected. F1 and F10 still work.",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
     // The SDL text entry draws with SDL's ASCII debug font, so these three exist in English only (the other rows fall
     // back to it).
@@ -351,6 +353,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "less of it. On game version 1.4.3 it also moves where grass blades pop in: blades "
                                  "reach the square root of the setting as far (twice as far at 400 %), and high values "
                                  "draw more far grass, which costs CPU and GPU time. Takes effect at the next start.",
+    [UI_MENU_DRAW_DISTANCE] = "Draw distance",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "How far the game keeps static scenery (terrain props, trees, rocks, ruins, caves) alive. "
+                                   "Higher scales the display and load radii (1.20x, 1.35x, 1.50x) and widens the LOD middle "
+                                   "band (50 -> 60, 70, 80 m). Display radius capped at 1000 m; load radius at least 20 m "
+                                   "beyond display and capped at 1050 m. Takes effect at the next start.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtle (1.20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Balanced (1.35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Extended (1.50x)",
     [UI_MENU_DLSS_PRESET] = "DLSS model",
     [UI_MENU_DLSS_PRESET_DESC] = "Which DLSS model runs. Automatic follows NVIDIA's advice per mode: K for DLAA, Quality "
                                  "and Balanced, M for Performance, L for Ultra Performance. J: slightly less ghosting "
@@ -405,7 +415,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                "rate. Exact frame rate below takes any rate from 30 to 240. Above 60 is experimental "
                                "and needs Game speed follows the clock (Mods tab, on by default).",
     [UI_MENU_FPS_30] = "30 FPS", [UI_MENU_FPS_40] = "40 FPS", [UI_MENU_FPS_45] = "45 FPS",
-    [UI_MENU_FPS_60] = "60 FPS", [UI_MENU_FPS_90] = "90 FPS", [UI_MENU_FPS_120] = "120 FPS", [UI_MENU_FPS_144] = "144 FPS",
+    [UI_MENU_FPS_60] = "60 FPS",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_FPS_90] = "90 FPS", [UI_MENU_FPS_120] = "120 FPS", [UI_MENU_FPS_144] = "144 FPS",
     // the monitor's refresh rate; printf format with the rate in Hz when it is known
     [UI_MENU_FPS_DISPLAY] = "Monitor rate", [UI_MENU_FPS_DISPLAY_HZ] = "Monitor rate (%.0f Hz)",
     // a typed limit that is not in the list; printf format with the rate
@@ -647,12 +660,21 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_LED_CRIMSON] = "Crimson",
     [UI_MENU_PAD_LAYOUT] = "Button layout",
     [UI_MENU_PAD_LAYOUT_DESC] = "Which button is A. Nintendo: the right one, as on a Switch. Xbox: the bottom one, as "
-                                "labelled on an Xbox controller (cross on a PlayStation controller). Automatic picks "
-                                "Nintendo for controllers with Nintendo labels and Xbox for the others. Which "
-                                "controller the game's prompts show is set under Button prompts.",
+                                "labelled on an Xbox controller (cross on a PlayStation controller). Western: A on "
+                                "the bottom one as with Xbox, but X and Y where a Switch has them, so attack stays "
+                                "on the left button (X on Xbox, square on PlayStation) and jump on the top one. "
+                                "Automatic picks Nintendo for controllers with Nintendo labels and Xbox for the "
+                                "others. Which controller the game's prompts show is set under Button prompts.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatic", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A right)",
-    [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A bottom)",
+    [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A bottom)", [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A bottom, attack left)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "in use: %s",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] =
+        "Moves the face buttons as a whole. Nintendo (A right): each action on the button in its Switch place, so on a "
+        "PlayStation controller attack (Y) is □, jump (X) △, A ○ and B ×. Xbox (A bottom): A on the bottom button (×), "
+        "attack on the top one (△). Western (A bottom, attack left): A on × and B on ○, attack on □ and jump on △. "
+        "Buttons remapped below move with the layout. The game's prompts follow the layout from "
+        "the next start with Button prompts (Controls tab) set to Xbox or PlayStation; a remapped button keeps the "
+        "prompt of its Switch button.",
     [UI_MENU_PROMPTS] = "Button prompts",
     [UI_MENU_PROMPTS_DESC] = "Which controller's buttons the game's prompts show. Nintendo: the game's own. Xbox: LB, "
                              "RB, LT, RT, Menu, View and a d-pad cross, and A, B, X and Y as labelled on the button "
@@ -677,6 +699,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHAPE_PREPARE_FAILED] = "the setup's tools did not start: run the setup again",
     [UI_MENU_PROMPTS_OFF_MODS] = "off: a RomFS mod replaces their files",
     [UI_MENU_PROMPTS_OFF_PATCHES] = "off while TOTK_ROMFS_PATCHES is set",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "fitted to your mods: on after a restart",
     [UI_MENU_RESTART] = "Restart now",
     [UI_MENU_RESTART_DESC] = "Closes the game and starts it again with the new prompts. Progress since your last save "
                              "is lost.",
@@ -701,6 +724,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE_DESC] = "While the cursor is not captured (the game's menus, this menu, after Esc), the window shows a gold arrowhead of its own instead of the system arrow, sized for the screen's scale.",
     [UI_MENU_CURSOR_KEY] = "Cursor key",
     [UI_MENU_CURSOR_KEY_DESC] = "Frees the mouse cursor without opening this menu: press it again, or click in the game window, to capture the mouse again. The game keeps the keyboard and the gamepad while the cursor is free, and the mouse camera and mouse buttons stop. A key or mouse button; while it is set it presses no binding, and Delete leaves it without a key. F9 by default.",
+    [UI_GAME_EXIT] = "Exit to Desktop",
+    [UI_GAME_EXIT_CONFIRM] = "Exit to the desktop?\nProgress since your last save will be lost.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Exit to the desktop?",
+    [UI_GAME_EXIT_YES] = "Exit",
+    [UI_MENU_EXIT_BUTTONS] = "Exit to Desktop in the game's menus",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Shows Exit to Desktop on the System tab of the pause menu (above To Title Screen) and at the "
+        "bottom of the title menu, where a Switch 2 without the upgrade pack shows Nintendo Switch "
+        "2 Edition. It asks first, then closes the game as Quit game does: progress since the last "
+        "save is lost. Game version 1.4.3 only.",
+    [UI_GAME_EXIT_CLOSING] = "Closing the game...",
     [UI_MENU_QUICKSAVE] = "Quick save and load",
     [UI_MENU_QUICKSAVE_DESC] = "One key saves the game at once and another loads that save (the two rows below: F6 and F7 by default, as in Half-Life), with no menu on the screen. Keyboard and mouse keys only, game 1.4.3 only. Quick save asks the game for one of its own autosaves, so it replaces the oldest autosave (the manual save stays), keeps a copy of it as the quick save (the quicksave folder of the profile) and shows \"Game saved\" at the top of the picture. Quick load holds the picture on \"Loading the quick save\" while it goes through the game's load list out of sight, and the game loads the quick save (about 5 s). Where the game would not make an autosave itself (a cutscene, a dialogue), nothing is saved and the line says so.",
     [UI_MENU_QUICKSAVE_KEY] = "Quick save key",
@@ -725,7 +758,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_SCREENSHOT_SAVED] = "Screenshot saved",
     [UI_SCREENSHOT_FAILED] = "Could not save the screenshot: see totk.log",
     [UI_MENU_MOUSE_SENS] = "Mouse camera sensitivity",
-    [UI_MENU_MOUSE_SENS_DESC] = "How fast the mouse turns the camera.",
+    [UI_MENU_MOUSE_SENS_DESC] = "How fast the mouse turns the camera. At 0 (Off) the mouse no longer turns it; Mouse capture "
+        "set to Off also frees the cursor.",
     [UI_MENU_WALK_KEY] = "Walk key",
     [UI_MENU_WALK_KEY_DESC] = "Hold it to tilt the keyboard's sticks part of the way, so the keyboard walks instead of "
                               "runs. The walk scale sets how far. A controller and the mouse are not affected.",
@@ -1418,10 +1452,23 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_HIDE] = "Hide Link in first person",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Uses the engine's camera-proximity hide so Link's head, hair and gear do not clip "
                                        "into the view.",
+    [UI_MENU_MOUSE_CAMERA] = "Mouse capture",
+    [UI_MENU_MOUSE_CAMERA_DESC] = "On (the default): the mouse turns the camera and the game keeps the cursor inside its "
+        "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "
+        "beside the game. Automatic: the cursor is free while you play with a gamepad; a key press or a click in the "
+        "window brings the mouse camera back (the click does not reach the game).",
 };
 
-#define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}
-SWKBD_ONLY(text_pt, "Inserir texto", "Introduz um nome", "Cavalo", "OK", "Cancelar", "Comando: A = OK, B = Cancelar");
+// The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only
+#define SWKBD_ONLY(name, exit, confirm, confirm_title, yes, closing, ...) \
+    static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__), [UI_GAME_EXIT] = exit, \
+                                                    [UI_GAME_EXIT_CONFIRM] = confirm, \
+                                                    [UI_GAME_EXIT_CONFIRM_TITLE] = confirm_title, \
+                                                    [UI_GAME_EXIT_YES] = yes, [UI_GAME_EXIT_CLOSING] = closing}
+SWKBD_ONLY(text_pt, "Sair para o ambiente de trabalho",
+           "Sair para o ambiente de trabalho?\nO progresso desde a última gravação será perdido.",
+           "Sair para o ambiente de trabalho?", "Sair", "A fechar o jogo...",
+           "Inserir texto", "Introduz um nome", "Cavalo", "OK", "Cancelar", "Comando: A = OK, B = Cancelar");
 
 static const Row rows[] = {
     {"en", text_en}, {"ja", text_ja}, {"fr", text_fr}, {"de", text_de}, {"it", text_it}, {"es", text_es},

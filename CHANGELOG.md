@@ -58,6 +58,70 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Hide HUD works at the game's own resolution:** the HUD hide key (F12), its controller combo, *Hide game HUD*
+  and the free camera's auto-hide left the HUD and the button prompts on screen unless the game resolution was
+  raised. The game draws its HUD after scaling the picture up to the output size, and the hide looked only at the
+  smaller scene size. It now covers the output size too, so hearts, the map, the icons, text and the prompts near
+  objects all disappear. The game's own menus (the inventory, the map) and their blurred backdrop stay whole while
+  the HUD is hidden, and the hide works the same with `replay_workers` and every scene upscaler.
+- **Gamepad only:** Controls → Gamepad only (`gamepad_only`, off by default). While a controller is connected the
+  keyboard and mouse no longer reach the game and the pointer stays free, so a stray click or key press does nothing;
+  unplug the controller and they work again. Thanks to ShannoonRuaaa (upstream #1861).
+- **Western button layout:** Controls → Button layout gains Western (A bottom, attack left). A and B sit as on an
+  Xbox pad (confirm and interact on the bottom button, cancel on the right), while attack and jump keep their Switch
+  places: attack on the left button (X on Xbox, □ on PlayStation) and jump on the top one. With Xbox or PlayStation
+  prompts the game names those buttons (attack shows X or □) after a restart.
+- **Xbox and PlayStation prompts with ZGW:** a RomFS mod that ships its own UI layout archive or message archive
+  (ZGW ships both) no longer turns the Xbox, PlayStation and keyboard prompts off. The game puts the prompts on the
+  mod's own copies in the background, and from the next start they show with the mod. Before, every ZGW player kept
+  the Switch prompts whatever Button prompts said.
+- **Geoglyphs no longer flicker or show through solid objects:** the geoglyph decals could drop out for a few frames or
+  show through terrain and rocks, because the depth they read had been copied before the terrain drew. The copy is now
+  refreshed when the terrain writes that depth (`feedback_snap_writes`, on by default).
+- **Button layout on the Keybinds tab, with remaps on top:** the *Button layout* row (Nintendo, Xbox or Western
+  face-button positions) now also heads the Keybinds tab's buttons. On a PlayStation controller, Nintendo puts attack
+  on square and jump on triangle, as on a Switch. A face button remapped on the tab now follows the layout, so
+  switching layouts later still swaps all four face buttons, the remapped ones included. Before, the first remap
+  pinned them. `bind_` lines gain `pad:face_a` to `pad:face_y` for this. Other names stay physical buttons. The game's
+  prompts follow the layout from the next start with Button prompts set to Xbox or PlayStation. A remapped button
+  still shows the prompt of its Switch button.
+- **Draw distance presets:** Screen → Draw distance (`draw_distance`) keeps scenery such as rocks, trees and ruins
+  drawn 1.20×, 1.35× or 1.50× further out and widens the middle level of detail. It grows the actor heaps by 32 or
+  64 MiB, counted in the same memory budget as the shadow map, grass range and texture heap. Off by default. Restart to
+  apply.
+- **Exit to Desktop in the game's own menus (game 1.4.3):** Controls → *Exit to Desktop in the game's menus*
+  (`exit_buttons`) adds the button above *To Title Screen* on the pause menu's System tab and at the bottom of the
+  title menu. It asks first. Off by default.
+- **Start menu and desktop shortcuts:** an install or update from the setup window ends with a Start menu entry,
+  *TotK Recomp SLOPPY ADDITIONS*, and a desktop shortcut; untick *Create a desktop shortcut* under Options & details
+  to skip the desktop one. Rebuilds for mods and self-updates leave your shortcuts as they are. On Linux the AppImage
+  adds an applications menu entry instead.
+- **72 and 80 FPS** in the frame rate list (72 divides 144 Hz evenly, 80 divides 240 Hz).
+- **Upstream TotK Recomp 0.5.3:** the rest of the release is merged. It brings swapchain and device-loss hardening,
+  shader and pipeline cache recovery, the previous grass cut map kept for a late fence (`wb_grass_lag`) and GPU sample
+  weighting, plus installer updates that keep the automatic game language and restore the build kit when an update is
+  cancelled. This fork's own updater and installer window stay as they are. Thanks to Valiantsin Dzerakh,
+  ShannoonRuaaa, TromptZ, dx09271, Jaxx497, itaskaev2 and byronlai99.
+
+## 1.4.8 — 2026-12-14
+
+In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, menu themes with your own colours and font, a simpler installer, separate mods that merge on their own, a Mouse capture setting and 24 upstream stability and pacing fixes.
+
+- **No purple and white flash when Ascend starts or the ability wheel closes:** on NVIDIA GPUs the scene could flash
+  for a frame or two, because a new render target was prepared while earlier GPU work still used its memory. New
+  targets now wait for that work.
+- **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
+  companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
+  key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
+- **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
+  start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
+  is cut short safely if it ever runs out.
+- **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
+  and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
+  start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
+  so the higher mod's whole file hid the other's changes (DotK and ZGW apart: invisible trees and objects in the
+  Depths). `totk.log` names the mods and the number of shared files.
+- **Upstream stability and pacing fixes (TotK Recomp v0.5.3):** frame pacing with a limit above 30 fps is even again (`present_ready` now defaults to off), integer limits pace right on 59.94 / 119.88 Hz monitors, the shader and pipeline caches survive an interrupted write, the swapchain and present retry after transient failures, frame generation no longer draws Link, his horse or vehicles twice, texture write-backs are faster when the camera turns (`wb_fast`), and fixes for Steam-hidden controllers, the overlay reopening on a held stick click, keyboard-only item selection, typing leaking into the free camera, save transactions, screenshots, GPU selection and totk.ini line endings. Thanks to Valiantsin Dzerakh, ShannoonRuaaa, Aidem12 and Trompt.
 - **Installer and ZGW converter are simpler and warn less:** both follow the Windows light or dark theme, open in a compact view with the optional settings under Options & details, and show the rebuild as a stage track with a percentage and time left. The converter no longer warns about build-kit files that match the verified release set, and another mod's refused plugin no longer makes ZGW look broken. Error messages name the fix and keep their codes and log paths.
 - **Menu colours, palettes and fonts:** General → Menu theme gains Ryan Keijzer (the channel logo's outline black and hair brown with its teal) and Custom. Custom lets you pick each of the ten menu colours, save and load palettes (`menu-presets\`) and choose the menu font. The default theme is now the black pyramid: charcoal stone on royal blue with gold accents. The colour rows show the current theme's colours after you leave Custom.
 - **Option rows and performance overlay rewritten:** both were rebuilt clean-room in our own code, so the SavageWindRecomp notice is gone.
