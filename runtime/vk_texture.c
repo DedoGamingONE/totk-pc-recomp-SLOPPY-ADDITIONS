@@ -2716,7 +2716,7 @@ void vk_texture_storage_bound_locked(const VkTexImage *img) {
     if (f > e->wr_fence) e->wr_fence = f;
 }
 
-// The same for a caller that does not hold the texture lock (vk_contact.c vk_contact_flush: a compute pass writes the
+// The same for a caller that does not hold the texture lock (vk_contact.c vk_contact_exec: a compute pass writes the
 // scene colour). The lock is recursive.
 void vk_texture_storage_written(const VkTexImage *img) {
     lock();

@@ -21,14 +21,16 @@ int vk_dlaa_available(void);
 // default 1).
 int vk_objmv_wanted(void);
 int vk_fg_objects_on(void);
-// vk_exec.c vk_exec_pass_begin, once the pass's targets are resolved and before its barrier: arms the frame on the
-// scene's light target or, at the first quarter-width pass after it, runs DLAA on that target. Each present ends the
-// frame (vk_dlaa_frame).
+// The DLSS row of vk_fx_hooks (vk_pass.c), asked at each pass start once the pass's targets are resolved and before
+// its barrier: arms the frame on the scene's light target or, at the first quarter-width pass after it, runs DLAA on
+// that target. Each present ends the frame (vk_dlaa_frame).
 typedef struct VkExec VkExec;
 typedef struct VkExecJob VkExecJob;
-void vk_dlaa_pass(VkExec *ex);
-// The same decision for a chunked replay's scan, in replay order: 1 with the record due before this pass (j), which
-// vk_dlaa_exec makes on the chunk that holds the op (vk_exec.c run_job).
+// Before the plan at every pass start, chunked or not (the hook's pass_prep): takes the jitter back off the uniform
+// snapshots after the DLSS point (cam_unjitter).
+void vk_dlaa_pass_prep(VkExec *ex);
+// The decision, in replay order on the replay thread or a chunked replay's scan: 1 with the record due before this pass
+// (j), which vk_dlaa_exec makes (vk_exec.c run_job on the chunk that holds the op).
 int vk_dlaa_plan(const VkExec *ex, VkExecJob *j);
 void vk_dlaa_exec(VkExec *ex, const VkExecJob *j);
 void vk_dlaa_frame(void);

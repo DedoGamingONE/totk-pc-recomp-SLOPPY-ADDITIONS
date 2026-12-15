@@ -38,6 +38,7 @@
 #include "vk_rt_mat.h"
 #include "vk_rt_shader.h"
 #include "vk_msaa.h"
+#include "vk_pass.h"
 #include "vk_color_grade.h"
 #include "memx.h"
 
@@ -8118,8 +8119,7 @@ static void op_dispatch(VkExec *ex, const p_dispatch *d) {
     VkExecDraw *D = ex->draw;
     if (d->x <= 0 || d->y <= 0 || d->z <= 0) return;
     if (!ex->prog) return warn_once(W_PROGRAM, "a dispatch without a bound program is skipped");
-    vk_contact_flush(ex);
-    vk_scene_flush(ex);   // scene effects planned before this dispatch run first, as contact shadows do (vk_scene.c)
+    vk_fx_flush(ex);   // effects planned before this dispatch run first (vk_pass.c)
     cb_res(ex);
     dummies_init();
     int present;
