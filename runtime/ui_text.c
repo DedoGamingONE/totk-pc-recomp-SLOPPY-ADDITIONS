@@ -1343,7 +1343,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_USER_PRESET] = "Saved preset",
     [UI_MENU_CG_USER_PRESET_DESC] = "Loads a preset saved with Save user preset, or put in the color-presets folder "
                                     "next to totk.ini. A opens the list; pick one to load it.",
-    [UI_MENU_CG_HDR_NOTE] = "In HDR the picture goes through the HDR tone mapper (RenoDX with Neutwo); the exposure "
+    [UI_MENU_CG_HDR_NOTE] = "In HDR the picture goes through the HDR tone mapper; the exposure "
                             "and white balance below apply before it.",
     [UI_MENU_CG_LUT_NONE] = "None",
     [UI_MENU_CG_LUT_INFO] = "Loaded LUT",

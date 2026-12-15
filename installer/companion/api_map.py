@@ -8,6 +8,7 @@ import struct
 import sys
 import tempfile
 import shutil
+import threading
 import time
 from pathlib import Path
 
@@ -15,11 +16,64 @@ from . import manager, map_formats as formats, map_tiles, paths, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
-TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_02(?:_T+)?(?:_A)*\.bntx\.zs')
+# Level 02 tiles: 300 pixels per 1000-unit cell, 12 columns (x + 6000) by 10 rows (z + 5000). The T/F letters say
+# whether each Skyview tower region crossing the cell is revealed; only fully revealed (all T, or none) files match.
+# Trailing _A/_B letters are story states of the cell: B shows the region before its quest (the Zora sludge in
+# G_08-04, the Rito blizzard in S_02-01, no Lightning Temple in G_01-08), A after it. Two Sky cells also hold
+# transparent single-letter overlays next to the full two-letter images, so the deepest set of letters is the base.
+TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_02(?:_T+)?((?:_[AB])*)\.bntx\.zs')
 LAYERS = {'G': 'Surface', 'S': 'Sky', 'U': 'Depths'}
+STORIES = {'after': 'A', 'before': 'B'}
+# Places at least this far above the highest ground within REACH units sit on a sky island. On the 1.2.1 and 1.4.3
+# data the highest surface place is 151 above it (Tabantha Great Bridge) and the lowest sky place 280 (Ukoojisi Shrine).
+SKY_ABOVE, REACH = 200, 80
 
 
-def locations(rf, messages):
+class Ground:
+    """UI/Map/HeightMap/G_<col>-<row>.bhtmp: four u32 (100, 100, 0, 0), then 100 x 100 rows of (height, valid) floats,
+    one sample every 10 units of the cell. Chasms and holes have valid = 0."""
+
+    def __init__(self, rf):
+        self.rf, self.cells = rf, {}
+
+    def cell(self, col, row):
+        if (col, row) not in self.cells:
+            path = f'UI/Map/HeightMap/G_{col:02}-{row:02}.bhtmp.zs'
+            values = None
+            if path in self.rf.files:
+                data = self.rf.read(path)
+                if struct.unpack_from('<2I', data) != (100, 100) or len(data) != 16 + 100 * 100 * 8:
+                    raise ValueError('Unexpected map height data.')
+                values = struct.unpack_from('<20000f', data, 16)
+            self.cells[col, row] = values
+        return self.cells[col, row]
+
+    def highest(self, x, z):
+        """Highest valid ground within REACH of (x, z), or None without height data there."""
+        ci, cj, step = int((x + 6000) // 10), int((z + 5000) // 10), REACH // 10
+        best = None
+        for j in range(cj - step, cj + step + 1):
+            for i in range(ci - step, ci + step + 1):
+                values = 0 <= i < 1200 and 0 <= j < 1000 and self.cell(i // 100, j // 100)
+                if values:
+                    k = (j % 100 * 100 + i % 100) * 2
+                    if values[k + 1] and (best is None or values[k] > best):
+                        best = values[k]
+        return best
+
+
+def layer_of(field, category, x, y, z, ground):
+    if field == 'MinusField':
+        return 'U'
+    if category == 'SkyArchipelago':
+        return 'S'
+    floor = ground(x, z)
+    # Without height data fall back to the height every sky island clears.
+    return 'S' if (y - floor >= SKY_ABOVE if floor is not None else y >= 800) else 'G'
+
+
+def locations(rf, messages, ground=None):
+    ground = ground or Ground(rf).highest
     labels = {}
     for name in ('Location', 'Dungeon'):
         labels.update(formats.msbt(messages[f'LocationMsg/{name}.msbt']))
@@ -34,7 +88,7 @@ def locations(rf, messages):
                 for uid, (x, y, z) in zip(e['InstanceID'], e['Trans'], strict=True):
                     if not all(math.isfinite(v) for v in (x, y, z)):
                         raise ValueError('Invalid map coordinates.')
-                    layer = 'U' if field == 'MinusField' else 'S' if category == 'SkyArchipelago' or y >= 800 else 'G'
+                    layer = layer_of(field, category, x, y, z, ground)
                     key = f'{field}/{category}/{uid}'
                     found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name,
                                       x=round(x, 2), y=round(y, 2), z=round(z, 2))
@@ -43,35 +97,130 @@ def locations(rf, messages):
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
+CHEST_UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
+                         r'\.bcett\.byml\.zs')
+
+
+def chests(rf, messages, ground=None):
+    """Treasure chests (TBox_* actors) from the map units, one per actor hash, named by their contents."""
+    ground = ground or Ground(rf).highest
+    names = formats.msbt(messages['ActorMsg/PouchContent.msbt'])
+
+    def label(actor):
+        tokens = actor.split('_')
+        while tokens:
+            hit = names.get('_'.join(tokens) + '_Name')
+            if hit:
+                return hit
+            tokens.pop()
+        return ''
+
+    found = {}
+    for path in rf.find('Banc/'):
+        m = CHEST_UNITS.fullmatch(path)
+        if not m:
+            continue
+        for actor in (formats.byml(rf.read(path)) or {}).get('Actors') or []:
+            gyaml, uid, trans = actor.get('Gyaml') or '', actor.get('Hash'), actor.get('Translate')
+            if not gyaml.startswith('TBox_') or not uid or not trans or str(uid) in found:
+                continue
+            x, y, z = (float(v) for v in trans)
+            if not all(math.isfinite(v) for v in (x, y, z)):
+                continue
+            field = m.group(1)
+            layer = 'S' if m.group(2) == 'Sky' else layer_of(field, 'TBox', x, y, z, ground)
+            drop = str((actor.get('Dynamic') or {}).get('Drop__DropActor') or '')
+            found[str(uid)] = dict(id=f'{field}/TBox/{uid}', name=label(drop) or 'Treasure chest', kind='Chest',
+                                   layer=layer, x=round(x, 2), y=round(y, 2), z=round(z, 2))
+    return sorted(found.values(), key=lambda p: (p['name'], p['id']))
+
+
+# footprint.sav, the Hero Path: the progress.sav layout (saves.Progress) with an int write head (HERO_HEAD), a uint[]
+# of 153600 points (HERO_POINTS), oldest first. Each point: bit 31-20 |z|, 19 z < 0, 18-6 |x|, 5 x < 0, 4-3 layer
+# (0 Sky, 1 Surface, 2 Depths), 2 warp (the last point before fast travel: all 67 jumps over 600 units in a
+# 1.2.1 save follow one), 1 death, in whole world units. The layer codes were matched on 1.2.1 and
+# 1.4.3 saves: every Sky run begins within a few units of a Skyview Tower and every Depths run at a chasm.
+HERO_HEAD, HERO_POINTS = 149471811, 636271612
+HERO_LAYERS = {0: 'S', 1: 'G', 2: 'U'}
+
+
+def hero_path(data):
+    """[[x, z, layer, warp, death], ...] oldest first; None when the file holds no readable path."""
+    fp = saves.Progress(data)
+    head = fp.get(HERO_HEAD)
+    where = fp.index.get(HERO_POINTS)
+    if not fp.known or head is None or not where or where[0] != 'uint[]':
+        return None
+    at = struct.unpack_from('<I', fp.data, where[1] + 4)[0]
+    count = struct.unpack_from('<I', fp.data, at)[0]
+    if count > 1 << 20 or at + 4 + count * 4 > len(fp.data) or not 0 <= head < count:
+        raise ValueError('Damaged Hero Path.')
+    words = struct.unpack_from(f'<{count}I', fp.data, at + 4)
+    # A full buffer keeps writing at head: the points after it are older (inferred; no wrapped save was seen).
+    order = list(range(head + 1, count)) + list(range(head + 1)) if any(words[head + 1:]) else range(head + 1)
+    out = []
+    for i in order:
+        w = words[i]
+        if not w or (w >> 3) & 3 not in HERO_LAYERS:
+            continue
+        out.append([-(w >> 6 & 0x1fff) if w >> 5 & 1 else w >> 6 & 0x1fff,
+                    -(w >> 20) if w >> 19 & 1 else w >> 20, HERO_LAYERS[(w >> 3) & 3], w >> 2 & 1, w >> 1 & 1])
+    return out
+
+
+def pick_tiles(paths):
+    """{story: {layer/col/row: path}} with one fully revealed image per cell and story."""
+    cells = {}
+    for path in paths:
+        m = TILE.fullmatch(path)
+        if m:
+            layer, x, y, letters = m.groups()
+            cells.setdefault(f'{layer}/{int(x)}/{int(y)}', {})[letters.replace('_', '')] = path
+    chosen = {story: {} for story in STORIES}
+    for key, files in cells.items():
+        depth = max(map(len, files))
+        for story, letter in STORIES.items():
+            path = files.get(letter * depth)
+            if path is None:
+                raise ValueError(f'The map tile set lacks a story state for {key}.')
+            chosen[story][key] = path
+    return chosen
+
+
 class Atlas:
     def __init__(self, folder):
         self.folder = folder
-        self.tiles = {}
+        self.tiles = {story: {} for story in STORIES}
         with formats.Romfs(folder) as rf:
             versions = rf.find('Mals/USen.Product.', '.sarc.zs')
             if not versions:
                 raise ValueError('The English location messages are missing.')
             # Language packs can retain an earlier revision than the installed game.
             version = versions[-1].split('.')[2]
+            self.messages_path = versions[-1]
             markers = locations(rf, formats.sarc(rf.read(versions[-1])))
+            # The chest list is built on request (seconds); its cache follows the map units' index entries.
+            units = sorted((p, rf.files[p]) for p in rf.files if CHEST_UNITS.fullmatch(p))
             digest = hashlib.sha256(repr(('vanilla', version, markers)).encode())
             # Freeze every chosen tile in memory before publishing a new map. A replacement
             # with the same game version cannot reuse the previous map's images.
-            for path in rf.find('UI/Map/MainField/'):
-                m = TILE.fullmatch(path)
-                if m:
-                    layer, x, y = m.groups()
-                    key = f'{layer}/{int(x)}/{int(y)}'
-                    if key not in self.tiles:
-                        blocks = map_tiles.texture(rf.read(path))
+            blocks = {}
+            for story, chosen in pick_tiles(rf.find('UI/Map/MainField/')).items():
+                for key, path in sorted(chosen.items()):
+                    if path not in blocks:
+                        blocks[path] = map_tiles.texture(rf.read(path))
                         digest.update(path.encode())
-                        digest.update(blocks)
-                        self.tiles[key] = blocks
-        if set(self.tiles) != {f'{layer}/{x}/{y}' for layer in LAYERS for x in range(12) for y in range(10)}:
+                        digest.update(blocks[path])
+                    self.tiles[story][key] = blocks[path]
+        if set(self.tiles['after']) != {f'{layer}/{x}/{y}' for layer in LAYERS for x in range(12) for y in range(10)}:
             raise ValueError('The map needs all three MainField tile sets.')
         map_tiles.decoder()
-        self.image = functools.lru_cache(maxsize=96)(lambda key: map_tiles.png(self.tiles[key]))
-        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS)
+        self.image = functools.lru_cache(maxsize=96)(lambda story, key: map_tiles.png(self.tiles[story][key]))
+        before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
+        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS,
+                         stories=before)
+        self.chest_key = hashlib.sha256(repr((self.view['fingerprint'], units)).encode()).hexdigest()[:32]
+        self.chests = None
 
 
 @route('POST', '/api/map/open')
@@ -102,9 +251,34 @@ def open_map(app, query, body):
 def tile(app, query, body):
     atlas = app.data.get('atlas')
     key = query.get('cell', [''])[0]
-    if not atlas or query.get('v', [''])[0] != atlas.view['fingerprint'] or key not in atlas.tiles:
+    story = query.get('story', ['after'])[0]
+    if not atlas or query.get('v', [''])[0] != atlas.view['fingerprint'] or story not in STORIES \
+            or key not in atlas.tiles[story]:
         return 404, {'error': 'Map tile unavailable.'}
-    return Raw(data=atlas.image(key), ctype='image/png')
+    return Raw(data=atlas.image(story, key), ctype='image/png')
+
+
+PREFS = 'map-prefs.json'
+
+
+def read_prefs(state):
+    data = paths.read_json(state / PREFS)
+    data = data if isinstance(data, dict) else {}
+    return {'story': data.get('story') if data.get('story') in STORIES else 'after'}
+
+
+@route('GET', '/api/map/prefs')
+@route('POST', '/api/map/prefs')
+def prefs(app, query, body):
+    """Map display choices kept in the companion state folder, never in the game profile."""
+    with app.lock:
+        current = read_prefs(app.state)
+        if body is not None:
+            if not isinstance(body, dict) or set(body) - set(current) or body.get('story', 'after') not in STORIES:
+                return 400, {'error': 'Invalid map preference.'}
+            current.update(body)
+            paths.write_json(app.state / PREFS, current)
+    return 200, current
 
 
 def live_position(path, now):
@@ -190,32 +364,41 @@ def live(app, query, body):
         return 503, {'error': f'Cannot request a live position. {e}'}
 
 
+def slot_file(app, body, name, tmp):
+    """(path of <name> in the chosen slot, slots) from the current save or a backup; (status, reply) on refusal."""
+    profile = current_profile(app)[0]
+    user, backup, slot = body.get('user'), body.get('backup'), body.get('slot')
+    if not profile or (slot is not None and not re.fullmatch(r'slot_[0-9]{2}', slot)):
+        return 422, {'error': 'Choose a save slot.'}
+    if backup:
+        if not saves.parse_backup_name(backup):
+            return 422, {'error': 'Invalid backup.'}
+        root = profile / 'save-backup' / backup
+        manager.check_backup(root)
+    elif re.fullmatch('[a-f0-9]{32}', user or ''):
+        root = saves.snapshot(profile, user, tmp / 'copy', only=lambda p: p.endswith(('/progress.sav', '/' + name)))
+    else:
+        return 422, {'error': 'Choose a user.'}
+    slots = sorted(p.parent.name for p in root.glob('slot_*/progress.sav')
+                   if re.fullmatch(r'slot_[0-9]{2}', p.parent.name))
+    if not slots:
+        return 422, {'error': 'This save has no slots.'}
+    return root / (slot or slots[0]) / name, slots
+
+
 @route('POST', '/api/map/progress')
 def progress(app, query, body):
     """Report only explicit visit booleans. A missing flag says nothing about a place."""
     atlas = app.data.get('atlas')
     if not atlas or body.get('v') != atlas.view['fingerprint']:
         return 409, {'error': 'Reopen the map.'}
-    profile = current_profile(app)[0]
-    user, backup, slot = body.get('user'), body.get('backup'), body.get('slot')
-    if not profile or (slot is not None and not re.fullmatch(r'slot_[0-9]{2}', slot)):
-        return 422, {'error': 'Choose a save slot.'}
     tmp = saves.temp_dir(app.state)
     try:
-        if backup:
-            if not saves.parse_backup_name(backup):
-                return 422, {'error': 'Invalid backup.'}
-            root = profile / 'save-backup' / backup
-            manager.check_backup(root)
-        elif re.fullmatch('[a-f0-9]{32}', user or ''):
-            root = saves.snapshot(profile, user, tmp / 'copy', only=lambda p: p.endswith('/progress.sav'))
-        else:
-            return 422, {'error': 'Choose a user.'}
-        slots = sorted(p.parent.name for p in root.glob('slot_*/progress.sav')
-                       if re.fullmatch(r'slot_[0-9]{2}', p.parent.name))
-        if not slots:
-            return 422, {'error': 'This save has no slots.'}
-        data = saves.read_progress(root / (slot or slots[0]) / 'progress.sav')
+        found = slot_file(app, body, 'progress.sav', tmp)
+        if isinstance(found[0], int):
+            return found
+        path, slots = found
+        data = saves.read_progress(path)
         if not data.known:
             return 422, {'error': 'Unknown save layout.'}
         flags = {}
@@ -228,3 +411,44 @@ def progress(app, query, body):
         return 422, {'error': 'Progress unavailable for this slot.'}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@route('POST', '/api/map/hero')
+def hero(app, query, body):
+    """The slot's Hero Path. A slot without footprint.sav, or with an unknown layout, has none to show."""
+    tmp = saves.temp_dir(app.state)
+    try:
+        found = slot_file(app, body, 'footprint.sav', tmp)
+        if isinstance(found[0], int):
+            return found
+        path, slots = found
+        if not path.is_file():
+            return 200, {'points': None, 'slots': slots}
+        return 200, {'points': hero_path(path.read_bytes()), 'slots': slots}
+    except (OSError, ValueError, struct.error, saves.Unavailable, manager.Refused):
+        return 422, {'error': 'The Hero Path of this slot is unavailable.'}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@route('POST', '/api/map/chests')
+def chest_list(app, query, body):
+    """Chest positions from the open map's RomFS, cached per map and map units. Opened state is not read."""
+    atlas = app.data.get('atlas')
+    if not atlas or (body or {}).get('v') != atlas.view['fingerprint']:
+        return 409, {'error': 'Reopen the map.'}
+    with app.data.setdefault('chest_lock', threading.Lock()):
+        if atlas.chests is None:
+            cache = app.state / 'map-cache' / f'chests-{atlas.chest_key}.json'
+            atlas.chests = (paths.read_json(cache) or {}).get('chests')
+            if not isinstance(atlas.chests, list):
+                try:
+                    with formats.Romfs(atlas.folder) as rf:
+                        atlas.chests = chests(rf, formats.sarc(rf.read(atlas.messages_path)))
+                except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
+                    return 422, {'error': f'Cannot read the chests. {e}'}
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                for old in cache.parent.glob('chests-*.json'):
+                    old.unlink(missing_ok=True)
+                paths.write_json(cache, {'chests': atlas.chests})
+    return 200, {'chests': atlas.chests}

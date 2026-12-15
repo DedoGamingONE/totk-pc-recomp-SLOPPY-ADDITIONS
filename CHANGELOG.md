@@ -65,6 +65,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
   1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
   part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.
+- **Inventory camera aims at the item itself:** the weapon, bow and shield shots look at the middle of the item the
+  inventory's Link holds or carries and frame it by its size, instead of at his hand, so a long weapon is seen whole.
+  Armour now goes to the hovered piece's place: a hat or helmet to his head, a tunic to his upper body, trousers or
+  boots to his legs (before, every piece got the upper-body shot).
 - **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
   in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
   game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
@@ -153,6 +157,8 @@ In short: the HUD hide works at the game's own resolution, an inventory camera t
   weighting, plus installer updates that keep the automatic game language and restore the build kit when an update is
   cancelled. This fork's own updater and installer window stay as they are. Thanks to Valiantsin Dzerakh,
   ShannoonRuaaa, TromptZ, dx09271, Jaxx497, itaskaev2 and byronlai99.
+- **Horse spur chime fixed on 1.2.1 too:** a recovered spur now chimes once at any frame rate on 1.2.1, as it
+  already did on 1.4.3, instead of several times (four at 120 fps). Same switch, `horse_spur_chime_fix`.
 
 ## 1.4.8 — 2026-12-14
 

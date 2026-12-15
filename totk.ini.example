@@ -1124,8 +1124,8 @@
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1
 
-# Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor, with shots aimed
-# at his bones (weapon: right hand, bow and shield: left hand, armour: upper body). The camera moves when you press L3
+# Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
+# weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
 # (Left Ctrl), or after the item has been under the cursor for inv_cam_hover_delay seconds; L3 again goes back to the
 # whole of Link. Applies immediately. Default: 0.
 # inv_cam = 0

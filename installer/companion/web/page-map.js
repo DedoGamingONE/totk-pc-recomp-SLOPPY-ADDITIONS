@@ -17,15 +17,16 @@ Companion.page('map', {
       choose.disabled = true;
       try {
         const data = await post('/api/map/open', { folder });
+        const prefs = await get('/api/map/prefs').catch(() => ({ story: 'after' }));
         if (stale() || current !== seq) return;
         dispose();
         status.textContent = 'Vanilla · English pack ' + data.version + ' · ' + data.markers.length + ' places';
-        dispose = show(data);
+        dispose = show(data, prefs);
       } catch (e) {
         if (current === seq) status.textContent = e.message;
       } finally { choose.disabled = false; }
     }
-    function show(data) {
+    function show(data, prefs) {
       const args = new URLSearchParams(location.hash.split('?')[1] || '');
       const panel = h('div', { class: 'atlas-map', 'aria-label': 'World map' });
       const results = h('div', { class: 'atlas-results' });
@@ -36,12 +37,23 @@ Companion.page('map', {
         [...new Set(data.markers.map(m => m.kind))].sort().map(k => h('option', { value: k }, k.replace(/([a-z])([A-Z])/g, '$1 $2'))));
       const layer = h('select', { 'aria-label': 'Layer', onchange: switchLayer },
         Object.entries(data.layers).map(([v, name]) => h('option', { value: v }, name)));
+      // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      const story = h('select', { 'aria-label': 'Story state', hidden: !data.stories.length, onchange: () => {
+        post('/api/map/prefs', { story: story.value }).catch(() => {});
+        drawTiles();
+      } }, h('option', { value: 'after' }, 'Map after the regional quests'),
+        h('option', { value: 'before' }, 'Map before the regional quests'));
+      story.value = prefs.story;
       const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } }, h('option', { value: '' }, 'No save selected'));
-      const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: loadFlags });
+      const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: () => { loadFlags(); } });
       const saveNote = h('small', { class: 'dim' });
       const liveNote = h('small', { class: 'dim' });
       const live = h('input', { type: 'checkbox', onchange: track });
-      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, layer, search, kind, progress, slot, saveNote,
+      const chestBox = h('input', { type: 'checkbox', onchange: () => loadChests() });
+      const heroBox = h('input', { type: 'checkbox', onchange: () => loadHero() });
+      const heroNote = h('small', { class: 'dim' });
+      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, layer, story, search, kind, progress, slot, saveNote,
+        h('label', null, chestBox, ' Treasure chests'), h('label', null, heroBox, ' Hero Path'), heroNote,
         h('label', null, live, ' Follow live position'), liveNote, detail, results));
       // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels.
       const crs = L.Util.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1/16, 375, -1/16, 312.5) });
@@ -50,9 +62,13 @@ Companion.page('map', {
       const observer = new ResizeObserver(() => map.invalidateSize());
       observer.observe(panel);
       const points = L.layerGroup().addTo(map);
-      let tiles, selected, focus, player, liveTimer, generation = 0, flags = {};
+      const trail = L.layerGroup().addTo(map);
+      let tiles, selected, focus, player, liveTimer, generation = 0, flags = {}, chestList = null, heroPoints = null, heroSeq = 0;
+      const all = () => chestBox.checked && chestList ? data.markers.concat(chestList) : data.markers;
       const at = p => [-p.z, p.x];
-      const visit = m => flags[m.id] === true ? 'Visited' : flags[m.id] === false ? 'Not visited' : 'Visit unknown';
+      // Opened chests are not read from the save yet, so a chest never claims a state.
+      const visit = m => m.kind === 'Chest' ? 'Opened state unknown' :
+        flags[m.id] === true ? 'Visited' : flags[m.id] === false ? 'Not visited' : 'Visit unknown';
       function select(m, center = true) {
         selected = m;
         if (center) map.setView(at(m), 3);
@@ -64,7 +80,7 @@ Companion.page('map', {
       }
       function filter() {
         const q = search.value.toLowerCase().trim();
-        const matches = data.markers.filter(m => m.layer === layer.value && (!kind.value || kind.value === m.kind) &&
+        const matches = all().filter(m => m.layer === layer.value && (!kind.value || kind.value === m.kind) &&
           m.name.toLowerCase().includes(q));
         points.clearLayers();
         if (focus) focus.remove();
@@ -78,12 +94,59 @@ Companion.page('map', {
             h('small', null, m.kind + ' · ' + Math.round(m.x) + ', ' + Math.round(-m.z)));
         }));
       }
-      function switchLayer() {
+      function drawTiles() {
         if (tiles) tiles.remove();
         const key = layer.value;
-        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&cell=' + key + '/{x}/{y}'),
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + key + '/{x}/{y}'),
           { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 2, maxZoom: 5 }).addTo(map);
+      }
+      function switchLayer() { drawTiles(); filter(); drawHero(); }
+      async function loadChests(then) {
+        if (chestBox.checked && !chestList) {
+          detail.textContent = 'Reading chests…';
+          try {
+            chestList = (await post('/api/map/chests', { v: data.fingerprint })).chests;
+            if (!kind.querySelector('option[value="Chest"]')) kind.append(h('option', { value: 'Chest' }, 'Chest'));
+          } catch (e) { if (!stale()) detail.textContent = e.message; return; }
+          if (stale()) return;
+        }
         filter();
+        if (then) then();
+      }
+      function drawHero() {
+        trail.clearLayers();
+        if (!heroBox.checked || !heroPoints) return;
+        // Break the line after every warp point (the game marks the last point before fast travel) and at every
+        // change of layer; show only the selected layer's parts.
+        let run = [], warped = false;
+        const flush = () => { if (run.length > 1) L.polyline(run, { color: '#ff8a3d', weight: 2, opacity: 0.85, interactive: false }).addTo(trail); run = []; };
+        for (const [x, z, lay, warp] of heroPoints) {
+          if (lay !== layer.value || warped) flush();
+          if (lay === layer.value) run.push(at({ x, z }));
+          warped = !!warp;
+        }
+        flush();
+        const last = heroPoints[heroPoints.length - 1];
+        if (last && last[2] === layer.value)
+          L.circleMarker(at({ x: last[0], z: last[1] }), { radius: 5, color: '#ff8a3d', fillOpacity: 1, interactive: false }).addTo(trail);
+      }
+      async function loadHero() {
+        const request = ++heroSeq;
+        heroPoints = null;
+        drawHero();
+        heroNote.textContent = '';
+        const id = progress.value;
+        if (!heroBox.checked) return;
+        if (!id) { heroNote.textContent = 'Choose a save to show its Hero Path.'; return; }
+        heroNote.textContent = 'Reading the Hero Path…';
+        try {
+          const r = await post('/api/map/hero', { slot: slot.value || null,
+            user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
+          if (request !== heroSeq || stale()) return;
+          heroPoints = r.points;
+          heroNote.textContent = heroPoints && heroPoints.length ? heroPoints.length + ' points. The dot is the newest.' : 'This slot has no Hero Path.';
+          drawHero();
+        } catch (e) { if (request === heroSeq) heroNote.textContent = e.message; }
       }
       async function loadFlags() {
         const request = ++generation;
@@ -94,12 +157,13 @@ Companion.page('map', {
         saveNote.textContent = id ? 'Reading progress…' : '';
         function update() { filter(); if (keep && keep.layer === layer.value) select(keep, false); }
         update();
-        if (!id) return;
+        if (!id) { loadHero(); return; }
         try {
           const result = await post('/api/map/progress', { v: data.fingerprint, slot: slot.value || null,
             user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
           if (request !== generation || stale()) return;
           if (!slot.value) slot.replaceChildren(...result.slots.map(s => h('option', null, s)));
+          loadHero();
           flags = result.flags;
           saveNote.textContent = 'Green marks visited places. Gold includes unknown visits.';
           const active = selected;
@@ -146,11 +210,19 @@ Companion.page('map', {
         }
         liveTimer = setTimeout(track, 500);
       }
-      const linked = data.markers.find(m => m.id === args.get('id'));
+      const want = args.get('id') || '';
+      const linked = data.markers.find(m => m.id === want);
       if (linked) layer.value = linked.layer;
       switchLayer();
       if (linked) select(linked);
-      else if (args.has('id')) detail.textContent = 'This place is unavailable on this map.';
+      else if (/^(MainField|MinusField)\/TBox\/\d+$/.test(want)) {
+        chestBox.checked = true;
+        loadChests(() => {
+          const chest = (chestList || []).find(m => m.id === want);
+          if (!chest) { detail.textContent = 'This place is unavailable on this map.'; return; }
+          layer.value = chest.layer; drawTiles(); filter(); drawHero(); select(chest);
+        });
+      } else if (want) detail.textContent = 'This place is unavailable on this map.';
       const remove = () => {
         if (live.checked) stopLive();
         live.checked = false;

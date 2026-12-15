@@ -25,9 +25,9 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Manual completion and migration | Shared. persistUserState and applyLoadedState use browser storage and parent messages. | Legacy state import and stable cross-source ID mapping remain unverified. Never probe old installs. |
 | Saved progress | Coupled. applySaveSnapshot and isMarkerSaveDone expect the parent's save index. | Read a consistent save or backup. Leave unverified flags unknown. |
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
-| Hero Path | Coupled. applyHeroPathData and startHeroPlayback use parent history. | Blocked on verified history and floor mapping. |
-| Chests | markersFromChests uses the ZGW-only chest list. | Vanilla chest placement and opened flags still need separate verification. |
-| Interiors | Unresolved. Exterior tiles do not specify floor transforms. | Exclude LargeDungeon floors until validated. |
+| Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
+| Chests | Shared. TBox actors in the player's map units, api_map.chests. | Positions and contents shown; opened state shown as unknown. See Chests below. |
+| Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
 | Optional source | ZGW-only additions and armour renames use the app and mod files. | Blocked on an explicit source contract and ID mapping. No automatic discovery. |
 
 ## Vanilla tile inventory
@@ -76,8 +76,92 @@ stopped after expiry, resumed on reattachment and stopped again on explicit rele
 permanent feed enabled, writes continued after release. Another game ran during part of the check,
 so these runs verify behavior only.
 
-Sky and Depths are previews. Three-point alignment on each, manual progress migration, the optional
-source, Hero Path, chest flags, interior floors, external entry links, Linux desktop, packaged upgrade
-and frame-time measurements remain open. Height-based Sky classification can misclassify a low island
-or high terrain. The first matching revealed variant is used when a cell has multiple story states.
-The map reads visit flags only, separately from quest or shrine completion.
+## Sky and Depths
+
+The three layers share one transform: the pixel in a 300-pixel cell is 0.3 times the remainder of
+(x + 6000, z + 5000) modulo 1000, with z pointing south. The Sky and Depths art is checked against
+LocationArea positions the same way as the Surface. Three or more widely separated places per layer,
+not on one line, land on their structure in the level 02 art of 1.2.1 and of 1.4.3 (identical positions
+and tiles in both). Tolerance: 5 pixels (17 units), measured on 3x crops with the expected point marked.
+
+| Sky landmark | Position (x, z) | Cell | Expected pixel | Observed |
+| --- | --- | --- | --- | --- |
+| Ganos Shrine | -3370, -467 | 2, 4 | 189, 159 | on the shrine at the east tip of its island, within 2 px |
+| Gikaku Shrine | 4506, -2166 | 10, 2 | 151, 250 | on the island west of the Sky Mine, within 2 px |
+| Joku-usin Shrine | 1075, 3348 | 7, 8 | 22, 104 | centre of the round shrine shape in the Thunderhead Isles, within 1 px |
+
+| Depths landmark | Position (x, z) | Cell | Expected pixel | Observed |
+| --- | --- | --- | --- | --- |
+| Corvash Canyon Mine | -3337, -2329 | 2, 2 | 198, 201 | on the mine's dark disc, within 2 px |
+| Desert Coliseum | -4313, 3850 | 1, 8 | 205, 254 | centre of the ring of pillars, within 3 px |
+| Lone Island Coliseum | 4563, 3604 | 10, 8 | 168, 181 | centre of the coliseum disc, within 1 px |
+
+`tests/companion_map_test.py` (real input) decodes the art under seven points (the Sky three, Corvash, Gerudo and Daval Canyon Mines and Lone Island Coliseum) and requires
+island or structure colour; with z flipped all seven land on cloud or bare floor. Some labels are anchors
+beside their structure rather than its centre: Lomei Depths Labyrinth sits about 18 pixels south of the
+building. Such labels were not used as alignment points.
+
+Sky membership comes from the game's ground heights (UI/Map/HeightMap, 100 by 100 heights per cell).
+A place is on the Sky when its category is SkyArchipelago or it is at least 200 units above the highest
+ground within 80 units. On both versions the highest Surface place is 151 above the ground (Tabantha
+Great Bridge) and the lowest Sky place 280 (Ukoojisi Shrine). The earlier rule, height 800 or more,
+put Taunhiy, Ukoojisi and Joku-u Shrines on the Surface and Sitsum Shrine (on Death Mountain) on the Sky;
+the Sky art confirms the new result for all four. Where no height data exists the old rule remains.
+
+## Map art variants
+
+Each level 02 file is named `<layer>_<col>-<row>_02[_<T/F letters>][_<A/B letters>]`. The T/F letters
+are one per Skyview tower region crossing the cell: F draws the unrevealed grid for that region, T the
+terrain. RSDB/Location gives each place a parent tower region, so a later step can reveal by the save.
+The companion always uses the fully revealed files.
+
+The A/B letters mark a story state. B is the region before its quest and A after it: G_08-04 B has the
+Zora sludge in the river, S_02-01 B the Rito blizzard, G_01-08 B no Lightning Temple. 26 cells have both
+(the same 26 on 1.2.1 and 1.4.3). S_05-06 and S_09-04 also hold single-letter files that are transparent
+overlays beside full two-letter images; the companion uses the deepest set of letters and applies the
+player's choice to every letter. **Map after the regional quests** (A) is the default. The choice is
+stored in `map-prefs.json` in the companion state folder, not in the game profile. The game chooses per
+save, from flags not yet verified, so the map does not follow the save's story state.
+
+## Hero Path
+
+Each slot's `footprint.sav` uses the progress.sav layout: an int write head (hash 149471811) and a uint[]
+of 153600 points (hash 636271612), oldest first. A point packs |z| in bits 31-20 with its sign in bit 19,
+|x| in bits 18-6 with its sign in bit 5, the layer in bits 4-3, a warp flag in bit 2 and a death flag
+in bit 1, in whole world units. Checked on copies of a 1.2.1 save (13076 points) and of 1.4.3 saves in
+both save layouts (12409 to 12509 points):
+
+- Layer 0 is the Sky, 1 the Surface, 2 the Depths. Every save starts with layer 0 at Great Sky Island.
+  In the 1.2.1 save each early Sky run begins within 11 units of a Skyview Tower and each Depths run at
+  a chasm (Hyrule Castle Chasm, Naydra Snowfield Chasm). In a 1.4.3 save 5 of 7 Depths runs start within
+  7 units of a chasm and 28 of 58 Sky runs within 30 units of a tower; the rest begin at other entrances.
+- The warp flag marks the last point before fast travel: every one of the 67 jumps over 600 units in the
+  1.2.1 save follows a warp point. The companion breaks the line there.
+- How a full buffer wraps is inferred, not seen: the companion reads the points after the head first.
+
+**Hero Path** draws the selected slot's path on the selected layer, with a dot at the newest point. A slot
+without footprint.sav reports that it has no Hero Path. Deaths are read but not drawn yet.
+
+## Chests
+
+`api_map.chests` reads TBox actors from the MainField and MinusField map units (the grid units, Sky, Cave,
+DeepHole, LargeDungeon and Castle), one per actor hash: 1347 on 1.2.1 and 1.4.3. The name is the contents'
+PouchContent message, otherwise "Treasure chest". Layers follow the place rule above, with the Sky units
+always on the Sky. The scan takes about seven seconds, so it runs when the player selects **Treasure
+chests** or opens a link to a chest, and is cached in `map-cache/` under a key of the map fingerprint
+and the units' index entries.
+
+The opened state is in the save's single bool64key block, a packed structure that has not been verified
+against known opened chests. Every chest says **Opened state unknown** until it is.
+
+## Dungeon floors
+
+`UI/Map/LargeDungeon/*_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened textures) and
+an outline. The 3000 by 3000 textures carry no world position or scale, and no other file read so far
+supplies one. Floors are not shown; placing them needs a verified transform per temple.
+
+## Open
+
+Opened chests, dungeon floors, manual progress migration, the optional source, external entry
+links, Linux desktop, packaged upgrade and frame-time measurements remain open. The map reads visit
+flags only, separately from quest or shrine completion.
