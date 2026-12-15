@@ -145,6 +145,24 @@ class ModelTest(unittest.TestCase):
         m = fold(START, {'type': 'future_thing', 'x': 1})
         self.assertEqual(m.states['check'], PENDING)
 
+    def test_overall_progress_tracks_active_steps_only(self):
+        m = fold(START, {'type': 'plan', 'run': ['check', 'lift', 'compile', 'cleanup'],
+                         'skip': {'fonts': 'current', 'extract': 'current', 'prepare': 'current'}})
+        self.assertEqual(m.active_steps(), ['check', 'lift', 'compile', 'cleanup'])
+        self.assertIsNone(m.overall_fraction())
+        m.apply({'type': 'step', 'step': 'check', 'state': 'started'})
+        self.assertEqual(m.active_step_position(), (1, 4))
+        self.assertIsNone(m.overall_fraction())
+        m.apply({'type': 'step', 'step': 'check', 'state': 'done', 'seconds': 1.0})
+        m.apply({'type': 'step', 'step': 'lift', 'state': 'started'})
+        m.apply({'type': 'progress', 'step': 'lift', 'phase': 'emit', 'done': 200, 'total': 400, 'unit': 'chunks'})
+        self.assertEqual(m.active_step_position(), (2, 4))
+        # weights: check=2, lift=20 (half done -> 10), compile=30, cleanup=1 => 12 / 53
+        self.assertAlmostEqual(m.overall_fraction(), 12 / 53, places=4)
+        m.apply({'type': 'end', 'result': 'ok', 'seconds': 10.0})
+        self.assertEqual(m.overall_fraction(), 1.0)
+        self.assertEqual(m.active_step_position(), (4, 4))
+
 
 class RunStatesTest(unittest.TestCase):
     OK = [START, {'type': 'plan', 'run': ['check', 'extract'], 'skip': {'fonts': 'current', 'lift': 'current',
@@ -306,7 +324,8 @@ class CatalogTest(unittest.TestCase):
     def test_every_id_the_window_uses_exists(self):
         cat = Catalog('en')
         ids = ['ui.' + n for n in ('title', 'start', 'cancel', 'open_folder', 'notice', 'space_one', 'space_two',
-                                   'process_died', 'result_ok', 'result_failed', 'result_cancelled')]
+                                   'process_died', 'result_ok', 'result_failed', 'result_cancelled',
+                                   'desktop_shortcut', 'shortcut_warning')]
         ids += [f'step.{s}' for s in ('check', 'fonts', 'extract', 'lift', 'compile', 'prepare', 'cleanup')]
         ids += ['ui.state_' + n for n in ('started', 'done', 'skipped', 'pending', 'running', 'failed')]
         for lang in UI_LANGUAGES:
@@ -600,6 +619,98 @@ class SmallScreenTest(unittest.TestCase):
         self.assertLessEqual(self.root.winfo_height(), 700)
         bottom = self.app.start_button.winfo_rooty() + self.app.start_button.winfo_height()
         self.assertLessEqual(bottom, self.root.winfo_rooty() + self.root.winfo_height())
+
+    @unittest.skipUnless(os.name == 'nt' or sys.platform == 'linux', 'Windows or Linux shortcuts')
+    @unittest.mock.patch('installer.gui.App.start_game')
+    @unittest.mock.patch('installer.shortcuts.create_shortcuts', return_value=[])
+    def test_shortcuts_after_install(self, create, start_game):
+        app = self.app
+        self.assertTrue(app.desktop_var.get())
+        for result, desktop in [('failed', True), ('cancelled', True), ('ok', False), ('ok', True)]:
+            create.reset_mock()
+            app.desktop_var.set(desktop)
+            app.model.dest = self.tmp.name
+            app.model.result = result
+            app.process = SimpleNamespace(lines=queue.Queue(), poll=lambda: 0 if result == 'ok' else 1)
+            app.poll()
+            if result == 'ok':
+                create.assert_called_once_with(Path(self.tmp.name), start_menu=True, desktop=desktop)
+            else:
+                create.assert_not_called()
+        # a rebuild (and so a self-update) starts the game and leaves the player's shortcuts alone
+        create.reset_mock()
+        app.rebuild = Path(self.tmp.name)
+        app.model.result = 'ok'
+        app.process = SimpleNamespace(lines=queue.Queue(), poll=lambda: 0)
+        app.poll()
+        start_game.assert_called_once()
+        create.assert_not_called()
+
+    @unittest.skipUnless(os.name == 'nt' or sys.platform == 'linux', 'Windows or Linux shortcuts')
+    @unittest.mock.patch('installer.gui.messagebox.showwarning')
+    @unittest.mock.patch('installer.shortcuts.create_shortcuts', return_value=['Desktop: denied'])
+    def test_shortcut_failure_is_a_warning(self, create, warn):
+        self.app.model.dest = self.tmp.name
+        self.app.model.result = 'ok'
+        self.app.process = SimpleNamespace(lines=queue.Queue(), poll=lambda: 0)
+        self.app.poll()
+        self.assertEqual(self.app.screen, 'finish')
+        warn.assert_called_once()
+        self.assertIn('Desktop: denied', warn.call_args.args[1])
+
+    def test_dark_rebuild_and_failure(self):
+        root = gui.tk.Tk()
+        self.addCleanup(root.destroy)
+        with unittest.mock.patch.object(gui, 'dark_apps', return_value=True):
+            app = gui.App(root, 'en', layouts.dev_layout(ROOT))
+        self.assertEqual(gui.ttk.Style(root).theme_use(), 'sun-valley-dark')
+        self.assertEqual(root.winfo_rgb(app.log.cget('background')), root.winfo_rgb(root.cget('background')))
+        app.rebuild = Path(self.tmp.name)
+        app.model.mode = 'resume'
+        app.refresh_run()
+        self.assertIn('restart automatically', app.run_header.cget('text'))
+        app.model.finish(37)
+        app.set_finish_details(app.model.result == 'failed')
+        app.refresh_finish()
+        self.assertTrue(app.finish_details_open)
+        for part in ('retry', '37', '[ui.process_died]'):
+            self.assertIn(part, app.finish_text.cget('text'))
+
+    def test_standard_view_and_visual_progress(self):
+        self.assertFalse(self.app.details_open)
+        self.assertFalse(self.app.run_details_open)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), '')
+        self.app.model = Model()
+        for e in (START,
+                  {'type': 'plan', 'run': ['check', 'lift', 'compile', 'cleanup'],
+                   'skip': {'fonts': 'current', 'extract': 'current', 'prepare': 'current'}},
+                  {'type': 'step', 'step': 'check', 'state': 'started'},
+                  {'type': 'step', 'step': 'check', 'state': 'done', 'seconds': 1.0},
+                  {'type': 'step', 'step': 'lift', 'state': 'started'},
+                  {'type': 'progress', 'step': 'lift', 'phase': 'emit', 'done': 200, 'total': 400, 'unit': 'chunks'}):
+            self.app.feed(json.dumps(e))
+        self.app.show('run')
+        self.app.refresh_run()
+        self.root.update()
+        self.assertEqual(self.app.step_badge.cget('text'), 'Step 2 of 4')
+        self.assertIn('200 / 400', self.app.phase_label.cget('text'))
+        self.assertEqual(self.app.percent_label.cget('text'), '23%')
+        self.assertEqual(len(self.app.progress_visual.stages), 4)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), '')
+        self.app.toggle_run_details()
+        self.root.update()
+        self.assertTrue(self.app.run_details_open)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), 'pack')
+        self.app.toggle_run_details()
+        self.root.update()
+        self.assertFalse(self.app.run_details_open)
+        self.assertEqual(self.app.run_details_frame.winfo_manager(), '')
+        self.app.model.apply({'type': 'end', 'result': 'ok', 'seconds': 10.0})
+        self.app.model.finish(0)
+        self.app.set_finish_details(self.app.model.result == 'failed')
+        self.app.refresh_finish()
+        self.assertFalse(self.app.finish_details_open)
+        self.assertEqual(self.app.finish_steps.winfo_manager(), '')
 
     def test_form_fits_a_small_screen_with_large_fonts(self):
         self.assert_start_visible()

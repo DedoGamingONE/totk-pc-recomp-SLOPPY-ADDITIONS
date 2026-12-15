@@ -76,6 +76,11 @@ extern "C" void menu_sdl_event(const SDL_Event *e) {
             if (!e->key.repeat) menu_bench_toggle();
             return;
         }
+        if (e->key.scancode == SDL_SCANCODE_F8 && (e->key.mod & SDL_KMOD_CTRL) &&
+            !(e->key.mod & (SDL_KMOD_ALT | SDL_KMOD_SHIFT))) {
+            if (!e->key.repeat) menu_problem_report();
+            return;
+        }
         [[fallthrough]];
     case SDL_EVENT_KEY_UP:
         if (!menu_is_open()) return;

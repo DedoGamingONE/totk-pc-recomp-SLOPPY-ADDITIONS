@@ -16,8 +16,14 @@
 $script:ZgwTitleId = '0100F2C0115B6000'
 # TotK Recomp 0.5.2 and newer are NOT supported: 0.5.2 changed the build files this patch replaces, so ZGW support covers the 0.5.1 line only (stock 0.5.1+889da4e7 and the SLOPPY ADDITIONS 1.x-custom builds made from it).
 #
-# The TotK Recomp releases this tool patches: stock 0.5.1, and the SLOPPY ADDITIONS fork (0.5.1 plus its own patches,
-# whose release string is 1.2-custom+<commit>). Both ship the same build files, so both are patched the same way.
+# SLOPPY ADDITIONS 1.4.6 (a24951b0) ships ZGW support. Recognise the complete
+# build kit by content so a custom version string cannot bypass the patch checks.
+$script:ZgwBuiltIn = @{
+    'runtime\plugin_init.c' = '9a42da4e73fc4ff73827dafb7bef57d6e356d83db652319ed626a309b620d4ee'
+    'tools\exefs_plugins.py' = '38c363e7c987a5b1df26296e2c1ce0571d27ffc6216a7994a49e4f91bca6b46a'
+    'recomp\patches.py' = '585512b9e4f75e881e27caa0a3ea5cd73ffaa109520380f7ad9da474f0241257'
+    'recomp\gen.py' = 'eb6902362b4313c5ca8401d73d9994298b44a233530ff55aee9fb199402b9fda'
+}
 $script:ZgwSupportedRelease = '0.5.1+889da4e7'
 $script:ZgwSupportedPattern = '^\d+(\.\d+)+-custom(\+[0-9A-Fa-f]{7,})?$'
 $script:ZgwSupportedText = '0.5.1+889da4e7, or any SLOPPY ADDITIONS 1.x-custom build'
@@ -654,10 +660,6 @@ function Get-ZgwSourceInventory {
     if ($shaderPresent -eq $false) {
         $warnings.Add('ZGW''s Shader file (Shader\material.Product.110.product.Nin_NX_NVN.bfsha.zs) was not found in the merge result. Outfits or armour may be invisible. Run the merge again from a complete export.')
     }
-    if ($exefsSkipped.Count -gt 0) {
-        $names = @($exefsSkipped | ForEach-Object { $_.Name })
-        $warnings.Add('Left out of the plugin list: ' + ($names -join ', ') + '. TotK Recomp cannot run those.')
-    }
     # Which game update this merge is for: ZGW's files and its code patch are made per update.
     $mergeTarget = Get-ZgwMergeTarget -ExefsFiles $exefsFiles -RomfsFiles $romfsFiles
     if (-not $mergeTarget.GameVersion) {
@@ -803,7 +805,7 @@ function Get-ZgwPatchSpec {
     return $spec
 }
 
-# The build files are recognised in four states:
+# BuiltIn is a complete release set. Otherwise classify each file separately:
 #   Original  the untouched release file                                    -> keep it as .orig, then patch
 #   Outdated  the file an older ZGW tool wrote, which the 1.3 line ships     -> keep it if no .orig yet, upgrade it
 #   Patched   the file this tool writes                                     -> nothing to do
@@ -814,18 +816,20 @@ function Get-ZgwPatchSpec {
 function Test-ZgwPatchState {
     param([string]$Game, $Spec)
 
+    $builtIn = $Spec.Count -eq $script:ZgwBuiltIn.Count
     $rows = New-Object System.Collections.Generic.List[object]
     foreach ($file in $Spec) {
         $target = Join-Path (Join-Path $Game 'build-kit') $file.Rel
         $state = 'Missing'
+        $hash = ''
         if (Test-Path -LiteralPath $target -PathType Leaf) {
-            $hash = ''
             try { $hash = Get-ZgwFileSha256 $target } catch { $hash = '' }
             if ($hash -eq $file.New) { $state = 'Patched' }
             elseif ($file.Old -and @($file.Old) -contains $hash) { $state = 'Outdated' }
             elseif ($hash -eq $file.Orig) { $state = 'Original' }
             elseif ($hash) { $state = 'Other' }
         }
+        if (-not $hash -or $hash -ne $script:ZgwBuiltIn[$file.Rel]) { $builtIn = $false }
         # The backup holds whatever the install had before this tool touched the file: the release's own file
         # (Original), or on the 1.3 line the older ZGW file that release ships (Outdated). Both are valid to restore.
         $backup = $target + '.orig'
@@ -855,7 +859,10 @@ function Test-ZgwPatchState {
     $original = @($states | Where-Object { $_ -eq 'Original' }).Count
     $outdated = @($states | Where-Object { $_ -eq 'Outdated' }).Count
     $overall = 'Mixed'
-    if ($states -contains 'Missing') { $overall = 'Missing' }
+    if ($builtIn) {
+        $overall = 'BuiltIn'
+        foreach ($row in $rows) { $row.State = 'BuiltIn' }
+    } elseif ($states -contains 'Missing') { $overall = 'Missing' }
     elseif ($states -contains 'Other') { $overall = 'Unsupported' }
     elseif ($patched -eq $states.Count) { $overall = 'Patched' }
     elseif ($original -eq $states.Count) { $overall = 'Original' }
@@ -864,10 +871,12 @@ function Test-ZgwPatchState {
     $reason = ''
     switch ($overall) {
         'Missing' {
-            $reason = 'TotK Recomp''s build files are missing (build-kit\runtime\plugin_init.c or build-kit\tools\exefs_plugins.py). Reinstall TotK Recomp first.'
+            $missing = @($rows | Where-Object State -eq 'Missing' | ForEach-Object Rel)
+            $reason = 'Missing or unreadable in build-kit: ' + ($missing -join ', ') + '. Repair the install with TotK Setup and try again. [ZGW-KIT-MISSING]'
         }
         'Unsupported' {
-            $reason = 'These build files are not the original TotK Recomp ' + $script:ZgwSupportedText + ' files, not the older ZGW patch, and not this patch''s files, so the patch was not applied. Install a current SLOPPY ADDITIONS release (or reinstall TotK Recomp) and run this tool again. See the README (After a TotK Recomp update).'
+            $unknown = @($rows | Where-Object State -eq 'Other' | ForEach-Object Rel)
+            $reason = 'Unrecognized build files: ' + ($unknown -join ', ') + '. Left unchanged. Check for a converter update for your release. If the files were edited, restore the matching build kit. [ZGW-KIT-UNKNOWN]'
         }
         'Mixed' {
             $reason = 'Only some of TotK Recomp''s build files are patched. Run the patch again, or reinstall TotK Recomp.'
@@ -895,6 +904,7 @@ function Invoke-ZgwBuildPatch {
 
     $state = Test-ZgwPatchState -Game $Game -Spec $Spec
 
+    if ($state.Overall -eq 'BuiltIn') { return 'BuiltIn' }
     if ($Restore) {
         if ($state.Overall -eq 'Original') {
             Write-ZgwLog $Log 'TotK Recomp''s build files are already the originals.'
@@ -1040,6 +1050,9 @@ function Invoke-ZgwInstall {
 
         Write-ZgwLog $Log 'Reading the TKMM merge result...' 'step'
         $inventory = Get-ZgwSourceInventory -Path $Source -Log $Log
+        foreach ($skipped in $inventory.ExefsSkipped) {
+            Write-ZgwLog $Log ('Left out ' + $skipped.Name + ': ' + $skipped.Reason) 'info'
+        }
         foreach ($warning in $inventory.Warnings) {
             $warnings.Add($warning)
             Write-ZgwLog $Log $warning 'warn'
@@ -1205,7 +1218,11 @@ function Invoke-ZgwInstall {
         Write-ZgwLog $Log 'Checking TotK Recomp''s build files...' 'step'
         $spec = Get-ZgwPatchSpec -ScriptRoot $ScriptRoot
         $patchState = Test-ZgwPatchState -Game $gameInfo.Path -Spec $spec
-        if ($patchState.Overall -eq 'Patched') {
+        if ($patchState.Overall -eq 'BuiltIn') {
+            $result.PatchState = 'BuiltIn'
+            $result.PatchMessage = 'This release includes ZGW support. No patch needed.'
+            Write-ZgwLog $Log $result.PatchMessage 'info'
+        } elseif ($patchState.Overall -eq 'Patched') {
             $result.PatchState = 'Patched'
             $result.PatchMessage = 'TotK Recomp''s build files were already patched.'
             Write-ZgwLog $Log $result.PatchMessage 'info'
@@ -1221,13 +1238,13 @@ function Invoke-ZgwInstall {
                 Write-ZgwLog $Log $result.PatchMessage 'step'
             } catch {
                 $result.PatchState = 'NotApplied'
-                $result.PatchMessage = 'The ZGW mod folder was installed, but TotK Recomp''s build files were not patched: ' + $_.Exception.Message
+                $result.PatchMessage = 'Build files were not patched. ' + $_.Exception.Message
                 $warnings.Add($result.PatchMessage)
                 Write-ZgwLog $Log $result.PatchMessage 'warn'
             }
         } else {
             $result.PatchState = 'NotApplied'
-            $result.PatchMessage = 'The ZGW mod folder was installed, but TotK Recomp''s build files were not patched: ' + $patchState.Reason
+            $result.PatchMessage = 'Build files were not patched. ' + $patchState.Reason
             $warnings.Add($result.PatchMessage)
             Write-ZgwLog $Log $result.PatchMessage 'warn'
         }
@@ -1330,7 +1347,7 @@ function Invoke-ZgwUninstall {
                 $warnings.Add($message)
                 Write-ZgwLog $Log $message 'warn'
             }
-        } elseif ($state.Overall -eq 'Original') {
+        } elseif ($state.Overall -in @('Original', 'BuiltIn')) {
             $result.PatchState = 'AlreadyOriginal'
             Write-ZgwLog $Log 'TotK Recomp''s build files were already the originals.' 'info'
         } else {
@@ -1394,22 +1411,30 @@ function Get-ZgwPluginVerdict {
     $verdict.Path = Join-Path (Join-Path $Game 'build-cache') 'plugins.status'
     $verdict.Exefs = Join-Path (Join-Path (Join-Path $Game 'mods') $Name) 'exefs'
 
-    # The code the verdict is about, and when it was last written.
+    # tools/exefs_plugins.py writes one row per plugin across all mods.
+    # Match the FNV-1a path key used by installer/steps.py built_plugins.
+    $keys = @{}
     if (Test-Path -LiteralPath $verdict.Exefs -PathType Container) {
         $plugins = New-Object System.Collections.Generic.List[string]
         foreach ($file in @(Get-ChildItem -LiteralPath $verdict.Exefs -File -Force -ErrorAction SilentlyContinue)) {
-            if ($file.Name -match '^subsdk\d+$') { $plugins.Add($file.Name) }
+            if ($file.Name -notmatch '^subsdk\d*$' -or (Get-ZgwPluginKind -Path $file.FullName) -ne 'ZGW') { continue }
+            $plugins.Add($file.Name)
+            $hash = 2166136261L
+            foreach ($byte in [Text.Encoding]::UTF8.GetBytes("$Name/exefs/$($file.Name)")) {
+                $hash = (($hash -bxor $byte) * 16777619L) -band 4294967295L
+            }
+            $keys[$hash.ToString('X8')] = $true
             if ($null -eq $verdict.Newest -or $file.LastWriteTime -gt $verdict.Newest) { $verdict.Newest = $file.LastWriteTime }
         }
         $verdict.Plugins = @($plugins | Sort-Object)
     }
 
     if (Test-Path -LiteralPath $verdict.Path -PathType Leaf) {
-        $verdict.Present = $true
         try { $verdict.Written = (Get-Item -LiteralPath $verdict.Path).LastWriteTime } catch { }
         $lines = @()
         try { $lines = @(Get-Content -LiteralPath $verdict.Path -ErrorAction Stop) } catch { $lines = @() }
-        $lines = @($lines | Where-Object { $_ -and $_.Trim().Length -gt 0 })
+        $lines = @($lines | Where-Object { $keys.ContainsKey(($_ -split "\t", 2)[0]) })
+        $verdict.Present = $lines.Count -gt 0
         $verdict.Text = ($lines -join ' | ')
         $sawPlugin = $false
         $sawUnsupported = $false
@@ -1444,7 +1469,10 @@ function Get-ZgwPluginVerdict {
     $stalePath = Join-Path (Join-Path $Game 'build-cache') 'plugins.stale'
     if (Test-Path -LiteralPath $stalePath -PathType Leaf) {
         $staleText = ''
-        try { $staleText = (Get-Content -LiteralPath $stalePath -Raw -ErrorAction Stop).Trim() } catch { $staleText = '' }
+        try {
+            $staleText = @(Get-Content -LiteralPath $stalePath -ErrorAction Stop |
+                Where-Object { $keys.ContainsKey(($_ -split "\t", 2)[0]) }) -join ' '
+        } catch { $staleText = '' }
         if ($staleText) {
             $verdict.Stale = $true
             $verdict.StaleText = $staleText
@@ -1545,6 +1573,7 @@ function Get-ZgwInstallState {
         Patch            = $null
         Mod              = $null
         Verdict          = $null
+        CanLaunch        = $false
         NextStep         = ''
         NextKind         = 'todo'
     }
@@ -1612,6 +1641,9 @@ function Get-ZgwInstallState {
         $spec = Get-ZgwPatchSpec -ScriptRoot $ScriptRoot
         $state.Patch = Test-ZgwPatchState -Game $full -Spec $spec
         switch ([string]$state.Patch.Overall) {
+            'BuiltIn' {
+                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'ok'; Text = 'ZGW support included with this release' })
+            }
             'Patched' {
                 $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'ok'; Text = 'patched with this tool''s files' })
             }
@@ -1625,7 +1657,7 @@ function Get-ZgwInstallState {
                 $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'todo'; Text = 'only partly patched' })
             }
             'Missing' {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'fail'; Text = 'missing: build-kit\runtime\plugin_init.c or build-kit\tools\exefs_plugins.py is not there' })
+                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'fail'; Text = $state.Patch.Reason })
             }
             default {
                 $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'fail'; Text = 'not ones this tool can patch (' + $state.Patch.Reason + ')' })
@@ -1658,7 +1690,7 @@ function Get-ZgwInstallState {
         $when = ''
         if ($state.Verdict.Written) { $when = ' (recorded ' + $state.Verdict.Written.ToString('dd/MM/yyyy HH:mm') + ')' }
         if (-not $state.Verdict.Present) {
-            $checks.Add([pscustomobject]@{ Name = 'Plugin'; State = 'todo'; Text = 'no verdict yet: build-cache\plugins.status is not there' })
+            $checks.Add([pscustomobject]@{ Name = 'Plugin'; State = 'todo'; Text = 'no ZGW entry yet in build-cache\plugins.status' })
         } elseif ($state.Verdict.Kind -eq 'plugin') {
             $detail = ($state.Verdict.Modules -join ', ')
             if ($state.Verdict.Hooks -gt 0) { $detail += ', ' + $state.Verdict.Hooks + ' hooks' }
@@ -1688,7 +1720,7 @@ function Get-ZgwInstallState {
 
         $skip = Join-Path (Join-Path $full 'build-cache') 'rebuild.skip'
         if (Test-Path -LiteralPath $skip -PathType Leaf) {
-            $checks.Add([pscustomobject]@{ Name = 'Rebuild gate'; State = 'todo'; Text = 'build-cache\rebuild.skip is there: the port refuses to rebuild until it is deleted' })
+            $checks.Add([pscustomobject]@{ Name = 'Rebuild gate'; State = 'todo'; Text = 'build-cache\rebuild.skip is there: a previous cancellation or failure can block a retry for the same code' })
         } else {
             $checks.Add([pscustomobject]@{ Name = 'Rebuild gate'; State = 'ok'; Text = 'no rebuild.skip' })
         }
@@ -1697,6 +1729,7 @@ function Get-ZgwInstallState {
     # What to do next, in the order that clears the way: the folder and its release, the build files, the mod, then the
     # verdict the build writes once the game has started.
     $nextKind = 'ok'
+    $startGame = $false
     $next = ''
     if (-not $folderOk) {
         $nextKind = 'fail'
@@ -1733,7 +1766,8 @@ function Get-ZgwInstallState {
         $next = 'Delete build-cache\rebuild.skip (the game is closed), then start totk.exe: it rebuilds the game and records the plugin verdict.'
     } elseif (-not $state.Verdict.Present) {
         $nextKind = 'todo'
-        $next = 'Start totk.exe once. It rebuilds the game (a few minutes) and records the plugin verdict in build-cache\plugins.status; then check again.'
+        $startGame = $true
+        $next = 'Start totk.exe. By default, setup rebuilds changed code and relaunches the game on success. Allow a few minutes.'
     } elseif ($state.Verdict.Kind -eq 'unsupported') {
         if ($state.Patch.Overall -eq 'Outdated') {
             $nextKind = 'todo'
@@ -1742,19 +1776,27 @@ function Get-ZgwInstallState {
             $nextKind = 'fail'
             $next = 'TotK Recomp refused ZGW''s plugin: ' + $state.Verdict.Reason + ' Do not switch on "Use ZGW without its code": ZGW''s romfs crashes the game without its code.'
         }
+    } elseif ($state.Verdict.Kind -ne 'plugin') {
+        $nextKind = 'fail'
+        $next = 'Could not verify ZGW in build-cache\plugins.status. Check the rebuild log and retry. [ZGW-STATUS]'
     } elseif ($state.Verdict.Outdated -or $state.Verdict.Stale) {
         $nextKind = 'todo'
+        $startGame = $true
         $next = 'Start totk.exe once so the game re-checks the mod''s plugin files; then check again.'
     } elseif ($state.Patch.Overall -eq 'Outdated') {
         $nextKind = 'ok'
-        $next = 'Nothing to do: ZGW is installed and TotK Recomp accepted its plugin. (The build files are older ones that still accept this plugin; replace them before you switch game updates, or the plugin may be refused.)'
+        $next = 'TotK Recomp accepted the ZGW plugin. (The build files are older ones that still accept this plugin; replace them before you switch game updates, or the plugin may be refused.)'
     } else {
         $nextKind = 'ok'
         $detail = ($state.Verdict.Modules -join ', ')
         if ($state.Verdict.Hooks -gt 0) { $detail += ', ' + $state.Verdict.Hooks + ' hooks' }
-        $next = 'Nothing to do: ZGW is installed and TotK Recomp accepted its plugin (' + $detail + ').'
+        $next = 'TotK Recomp accepted the ZGW plugin (' + $detail + ').'
     }
 
+    $state.CanLaunch = ($nextKind -eq 'ok' -or $startGame)
+    if ($state.CanLaunch) {
+        $next += ' In F1 > Mods, enable ' + $Name + ' if needed and restart after changing it. Leave "Use ' + $Name + ' without its code" off. After the first run with the mod enabled, restart once for the UI fixes.'
+    }
     $state.Checks = $checks.ToArray()
     $state.NextKind = $nextKind
     $state.NextStep = $next

@@ -145,6 +145,8 @@ def build_runtime(out, gen, work_dir, version_tag='v121'):
             env=env)
         shutil.copy2(bdir / 'libtotkrt.a', rt / lib_name)
 
+    # The companion builds the existing CPU map tile decoder with the kit's Clang.
+    shutil.copy2(ROOT / 'runtime' / 'tex_astc.c', rt / 'tex_astc.c')
     for p in sorted((ROOT / 'runtime').rglob('*')):
         if p.is_file() and p.suffix in RUNTIME_SUFFIXES:
             rel = p.relative_to(ROOT / 'runtime')
