@@ -840,7 +840,7 @@
 # hud_toggle_key = f12
 # hud_toggle_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
-# no key at all. On by default. hud_hide_hud below overrides it when it is not off. Changes while the game runs.
+# no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1
 # UltraCam-style Free Camera & Photo-Mode Bokeh DoF (Camera tab in F1 menu, live):
 # freecam_roll = 0                  # -180 to 180 deg Dutch angle (D-pad L/R live, keys 1/3)
