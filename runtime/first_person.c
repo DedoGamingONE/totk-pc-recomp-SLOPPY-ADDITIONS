@@ -50,6 +50,11 @@ enum {
 };
 
 #define FP_TARGET_M 10.0
+// Extra forward eye offset at a straight-down look (scaled by how far the view points down), in metres.
+#define FP_DOWN_CLEAR_M 0.15
+// Near clip while looking straight down: the body is then right below the eye, and a larger near clip cuts the chest
+// open and shows the inside of the mesh.
+#define FP_DOWN_ZNEAR 0.05f
 
 static int read_guest(uint64_t a, void *out, size_t n) { return a && plat_mem_read(a, out, n); }
 static uint64_t read_ptr(uint64_t a) {
@@ -213,6 +218,8 @@ static struct {
     float saved_znear;
     int has_znear;
     uint64_t hidden_pcam;
+    double heading[2];   // last horizontal view direction (x, z), for a straight-up or straight-down look
+    int has_heading;
 } fp;
 
 static _Atomic int fp_active_flag;
@@ -267,6 +274,7 @@ static void restore_cam(uint64_t cam) {
     fp.cam = 0;
     fp.has_fov = 0;
     fp.has_znear = 0;
+    fp.has_heading = 0;
     atomic_store_explicit(&fp_active_flag, 0, memory_order_relaxed);
 }
 
@@ -363,10 +371,37 @@ void first_person_camera_hook(uint64_t cam) {
     fp.lookat = lookat;
     fp.lookat_dirty = (lookat != 0);
 
+    // Place the eye from the heading (yaw) only, never along the full view direction: moving it along a pitched-down
+    // view direction turns the forward offset into a downward one, and at a steep downward look the eye sinks below
+    // the Head bone into Link's neck and chest (the camera then shows the inside of the body).
+    // The eye also moves further forward the further the camera looks down (FP_DOWN_CLEAR_M at straight down) so the
+    // view clears the chin, collar and chest instead of starting inside them.
+    double down = dir[1] < 0.0 ? -dir[1] : 0.0;
+    double hx = dir[0], hz = dir[2];
+    double hlen = sqrt(hx * hx + hz * hz);
+    if (hlen > 1e-3) {
+        hx /= hlen;
+        hz /= hlen;
+    } else if (fp.has_heading) {
+        // Looking straight up or down the heading is undefined: keep last frame's.
+        hx = fp.heading[0];
+        hz = fp.heading[1];
+    } else {
+        hx = 0.0;
+        hz = 0.0;
+    }
+    fp.heading[0] = hx;
+    fp.heading[1] = hz;
+    fp.has_heading = (hx != 0.0 || hz != 0.0);
+    double fwd = cfg.forward_m + FP_DOWN_CLEAR_M * down;
+    double up = cfg.height_m;
+    // A negative height offset puts the eye in the neck: while looking down, raise it back towards the Head bone so a
+    // low eye still looks over the chest instead of from inside it.
+    if (up < 0.0) up *= 1.0 - down;
     double fp_eye[3] = {
-        head[0] + dir[0] * cfg.forward_m,
-        head[1] + cfg.height_m + dir[1] * cfg.forward_m,
-        head[2] + dir[2] * cfg.forward_m,
+        head[0] + hx * fwd,
+        head[1] + up,
+        head[2] + hz * fwd,
     };
     double fp_target[3] = {
         fp_eye[0] + dir[0] * FP_TARGET_M,
@@ -386,6 +421,9 @@ void first_person_camera_hook(uint64_t cam) {
 
     if (fp.has_znear) {
         float zn = cfg.hide_player ? 0.08f : 0.25f;
+        // Without the hide the larger near clip keeps Link's own face out of view; looking down the face is behind
+        // the eye, so blend towards a small near clip that does not cut into the chest.
+        zn += (FP_DOWN_ZNEAR - zn) * (float)down;
         memcpy((void *)(uintptr_t)(cam + FP_OFF_ZNEAR), &zn, sizeof zn);
     }
 }

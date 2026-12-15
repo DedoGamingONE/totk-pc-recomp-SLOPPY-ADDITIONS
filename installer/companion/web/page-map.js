@@ -1,0 +1,167 @@
+'use strict';
+Companion.page('map', {
+  title: 'Compendium', order: 4,
+  render({ get, post, h, withToken, stale }) {
+    const status = h('span', { class: 'dim', role: 'status' });
+    const main = h('div', { class: 'atlas' });
+    const choose = h('button', { onclick: async () => {
+      try {
+        const { path } = await post('/api/pick', { kind: 'romfs' });
+        if (path && !stale()) open(path);
+      } catch (e) { status.textContent = e.message; }
+    } }, 'Choose RomFS…');
+    let seq = 0, dispose = () => {};
+    async function open(folder) {
+      const current = ++seq;
+      status.textContent = 'Reading vanilla map…';
+      choose.disabled = true;
+      try {
+        const data = await post('/api/map/open', { folder });
+        if (stale() || current !== seq) return;
+        dispose();
+        status.textContent = 'Vanilla · English pack ' + data.version + ' · ' + data.markers.length + ' places';
+        dispose = show(data);
+      } catch (e) {
+        if (current === seq) status.textContent = e.message;
+      } finally { choose.disabled = false; }
+    }
+    function show(data) {
+      const args = new URLSearchParams(location.hash.split('?')[1] || '');
+      const panel = h('div', { class: 'atlas-map', 'aria-label': 'World map' });
+      const results = h('div', { class: 'atlas-results' });
+      const detail = h('div', { class: 'atlas-detail' });
+      const search = h('input', { type: 'search', placeholder: 'Search places', 'aria-label': 'Search places', oninput: filter });
+      const kind = h('select', { 'aria-label': 'Category', onchange: filter },
+        h('option', { value: '' }, 'All categories'),
+        [...new Set(data.markers.map(m => m.kind))].sort().map(k => h('option', { value: k }, k.replace(/([a-z])([A-Z])/g, '$1 $2'))));
+      const layer = h('select', { 'aria-label': 'Layer', onchange: switchLayer },
+        Object.entries(data.layers).map(([v, name]) => h('option', { value: v }, name)));
+      const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } }, h('option', { value: '' }, 'No save selected'));
+      const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: loadFlags });
+      const saveNote = h('small', { class: 'dim' });
+      const liveNote = h('small', { class: 'dim' });
+      const live = h('input', { type: 'checkbox', onchange: track });
+      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, layer, search, kind, progress, slot, saveNote,
+        h('label', null, live, ' Follow live position'), liveNote, detail, results));
+      // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels.
+      const crs = L.Util.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1/16, 375, -1/16, 312.5) });
+      const bounds = [[-5000, -6000], [5000, 6000]];
+      const map = L.map(panel, { crs, minZoom: 0, maxZoom: 5, maxBounds: bounds, preferCanvas: true }).setView([0, 0], 1);
+      const observer = new ResizeObserver(() => map.invalidateSize());
+      observer.observe(panel);
+      const points = L.layerGroup().addTo(map);
+      let tiles, selected, focus, player, liveTimer, generation = 0, flags = {};
+      const at = p => [-p.z, p.x];
+      const visit = m => flags[m.id] === true ? 'Visited' : flags[m.id] === false ? 'Not visited' : 'Visit unknown';
+      function select(m, center = true) {
+        selected = m;
+        if (center) map.setView(at(m), 3);
+        if (focus) focus.remove();
+        focus = L.circleMarker(at(m), { radius: 10, color: '#fff', weight: 3, interactive: false }).addTo(map);
+        detail.replaceChildren(h('strong', null, m.name), h('div', null, m.kind, ' · ', visit(m)),
+          h('div', { class: 'mono' }, [m.x, -m.z, m.y].map(Math.round).join(', ')),
+          h('a', { href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place'));
+      }
+      function filter() {
+        const q = search.value.toLowerCase().trim();
+        const matches = data.markers.filter(m => m.layer === layer.value && (!kind.value || kind.value === m.kind) &&
+          m.name.toLowerCase().includes(q));
+        points.clearLayers();
+        if (focus) focus.remove();
+        selected = null;
+        detail.textContent = matches.length + ' places';
+        results.replaceChildren(...matches.map(m => {
+          L.circleMarker(at(m), { radius: 4, weight: 1.5, color: '#12201e', fillOpacity: 1,
+            fillColor: flags[m.id] ? '#8be9bb' : '#ffda82' }).bindTooltip(h('span', null, m.name))
+            .on('click', () => select(m, false)).addTo(points);
+          return h('button', { onclick: () => select(m) }, m.name,
+            h('small', null, m.kind + ' · ' + Math.round(m.x) + ', ' + Math.round(-m.z)));
+        }));
+      }
+      function switchLayer() {
+        if (tiles) tiles.remove();
+        const key = layer.value;
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&cell=' + key + '/{x}/{y}'),
+          { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 2, maxZoom: 5 }).addTo(map);
+        filter();
+      }
+      async function loadFlags() {
+        const request = ++generation;
+        const keep = selected;
+        const id = progress.value;
+        slot.hidden = !id;
+        flags = {};
+        saveNote.textContent = id ? 'Reading progress…' : '';
+        function update() { filter(); if (keep && keep.layer === layer.value) select(keep, false); }
+        update();
+        if (!id) return;
+        try {
+          const result = await post('/api/map/progress', { v: data.fingerprint, slot: slot.value || null,
+            user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
+          if (request !== generation || stale()) return;
+          if (!slot.value) slot.replaceChildren(...result.slots.map(s => h('option', null, s)));
+          flags = result.flags;
+          saveNote.textContent = 'Green marks visited places. Gold includes unknown visits.';
+          const active = selected;
+          filter();
+          if (active) select(active, false);
+        } catch (e) { if (request === generation) saveNote.textContent = e.message; }
+      }
+      get('/api/saves').then(({ profile: p }) => {
+        if (!p || stale()) return;
+        if (p.user) {
+          progress.dataset.user = p.user;
+          progress.append(h('option', { value: 'current' }, 'Current save'));
+        }
+        for (const b of p.backups) progress.append(h('option', { value: b.name }, b.label || b.name));
+      }).catch(() => { saveNote.textContent = 'Saves unavailable.'; });
+      const client = crypto.randomUUID().replaceAll('-', '');
+      let liveSeq = 0;
+      function stopLive() {
+        ++liveSeq;
+        clearTimeout(liveTimer);
+        if (player) player.remove();
+        player = null;
+        liveNote.textContent = '';
+        post('/api/map/live', { client, follow: false }).catch(() => {}); // expiry also covers a closed window
+      }
+      async function track() {
+        if (!live.checked || stale()) { stopLive(); return; }
+        const seq = ++liveSeq;
+        let pos, error;
+        try { pos = (await post('/api/map/live', { client, follow: true })).position; }
+        catch (e) { error = e.message; }
+        if (seq !== liveSeq || !live.checked || stale()) return;
+        if (pos) {
+          liveNote.textContent = '';
+          const key = Object.keys(data.layers).find(k => data.layers[k].toLowerCase() === String(pos.layer).toLowerCase());
+          if (key && key !== layer.value) { layer.value = key; switchLayer(); }
+          if (player) player.setLatLng(at(pos));
+          else player = L.circleMarker(at(pos), { color: '#fff', fillColor: '#168eff', fillOpacity: 1, radius: 8 }).addTo(map);
+          map.panTo(at(pos), { animate: false });
+        } else {
+          if (player) player.remove();
+          player = null;
+          liveNote.textContent = error || 'Waiting for a position. Load a save to begin. Older builds need the in-game feed enabled.';
+        }
+        liveTimer = setTimeout(track, 500);
+      }
+      const linked = data.markers.find(m => m.id === args.get('id'));
+      if (linked) layer.value = linked.layer;
+      switchLayer();
+      if (linked) select(linked);
+      else if (args.has('id')) detail.textContent = 'This place is unavailable on this map.';
+      const remove = () => {
+        if (live.checked) stopLive();
+        live.checked = false;
+        observer.disconnect();
+        map.remove();
+        window.removeEventListener('hashchange', remove);
+      };
+      window.addEventListener('hashchange', remove);
+      return remove;
+    }
+    open();
+    return h('div', { class: 'atlas-page' }, h('div', { class: 'row' }, h('h1', null, 'Compendium'), status, choose), main);
+  }
+});

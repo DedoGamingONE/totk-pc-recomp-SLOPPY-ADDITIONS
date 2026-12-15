@@ -26,6 +26,7 @@
 #include "input.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
+#include "problem_report.h"
 #include "screenshot.h"
 #include "ui/menu.h"
 #include "update.h"
@@ -195,6 +196,26 @@ static VkFormat g_th_fmt;
 static VkBuffer g_th_buf;
 static VmaAllocation g_th_alloc;
 static uint8_t *g_th_ptr;
+
+// ---- Problem recorder frames (problem_report.c; g_pl): at the recorder's rate (problem_rec_due) the present blits the
+// picture, after scaling and before the menu overlay, down into slot seq % RV_SLOTS of a host-visible ring. A slot's tag
+// is the sequence number of the frame it holds complete: recording a new frame clears it first, the fence of that
+// present sets it. The encoder thread copies a slot without the lock and keeps the copy only if the tag is unchanged.
+#define RV_SLOTS PROBLEM_VID_SLOTS
+#define RV_BYTES ((VkDeviceSize)PROBLEM_VID_MAX_W * PROBLEM_VID_MAX_H * 4)
+static int g_rv_failed;
+static VkImage g_rv_img;
+static VmaAllocation g_rv_img_alloc;
+static VkFormat g_rv_fmt;
+static VkBuffer g_rv_buf;
+static VmaAllocation g_rv_alloc;
+static uint8_t *g_rv_ptr;
+static uint32_t g_rv_seq;                    // the last sequence number recorded
+static volatile uint32_t g_rv_tag[RV_SLOTS];
+static volatile uint32_t g_rv_newest;
+static uint32_t g_rv_pending[FRAMES];        // per fence slot: the sequence its submission writes
+static struct { int w, h, hdr; VkFormat fmt; uint64_t t_ns, frame; } g_rv_meta[RV_SLOTS];
+static PlatMutex g_rv_read = PLAT_MUTEX_INIT;   // a reader's copy against free_recvid (the device going away)
 
 // ---- vsync
 static PlatMutex g_vs_lock = PLAT_MUTEX_INIT;
@@ -551,6 +572,7 @@ static void present_mode_created(VkPresentModeKHR got) {
 }
 
 const char *gfx_window_present_mode(void) { return __atomic_load_n(&g_present_got, __ATOMIC_ACQUIRE); }
+int vk_present_is_immediate(void) { return !strcmp(gfx_window_present_mode(), "immediate"); }
 
 // Queues the present of the oldest blit vk_present_blit left waiting (g_pl held).
 static void flip_one(void) {
@@ -626,6 +648,33 @@ static void destroy_swapchain_locked(VkCtx *c) {
     __atomic_store_n(&g_present_got, "", __ATOMIC_RELEASE);
 }
 
+// The driver can return more images than requested. Every acquired index needs an image and a signal
+// semaphore. Keep g_sc_n at the initialized prefix so the usual teardown also handles a partial failure.
+static int setup_swapchain_images(VkCtx *c, VkFormat format) {
+    uint32_t count = MAX_IMAGES;
+    VkResult r = vkGetSwapchainImagesKHR(c->device, g_sc, &count, g_sc_img);
+    if (r != VK_SUCCESS || !count || count > MAX_IMAGES) {
+        rt_log("gfx: cannot enumerate all swapchain images (%d, capacity %u)", (int)r, (unsigned)MAX_IMAGES);
+        return 0;
+    }
+    VkSemaphoreCreateInfo semi = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    for (uint32_t i = 0; i < count; i++) {
+        VkSemaphore done;
+        r = vkCreateSemaphore(c->device, &semi, NULL, &done);
+        if (r != VK_SUCCESS) {
+            rt_log("gfx: swapchain semaphore %u of %u failed (%d)", i + 1, count, (int)r);
+            return 0;
+        }
+        g_render_done[i] = done;
+        g_sc_n = i + 1;
+        VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = g_sc_img[i],
+                                    .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = format,
+                                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (vkCreateImageView(c->device, &vi, NULL, &g_sc_view[i]) != VK_SUCCESS) g_sc_view[i] = VK_NULL_HANDLE;
+    }
+    return 1;
+}
+
 static int build_swapchain(void) {
     flip_locked();   // the acquired image goes out before its swapchain is replaced
     VkCtx *c = vk_ctx();
@@ -690,6 +739,11 @@ static int build_swapchain(void) {
     }
     destroy_swapchain_locked(c);
     g_sc = replacement;
+    if (!setup_swapchain_images(c, sf.format)) {
+        destroy_swapchain_locked(c);
+        vk_queue_unlock();
+        return 0;
+    }
     g_fg_images = fg_images;
     present_mode_created(ci.presentMode);
     g_sc_fmt = sf.format;
@@ -698,16 +752,6 @@ static int build_swapchain(void) {
     vk_color_sdr10_set_active(sdr10);
     if (hdr) vk_hdr_metadata(g_sc, 1);
     g_sc_ext = ext;
-    g_sc_n = MAX_IMAGES;
-    vkGetSwapchainImagesKHR(c->device, g_sc, &g_sc_n, g_sc_img);
-    VkSemaphoreCreateInfo semi = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-    for (uint32_t i = 0; i < g_sc_n; i++) {
-        vkCreateSemaphore(c->device, &semi, NULL, &g_render_done[i]);
-        VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = g_sc_img[i],
-                                    .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = sf.format,
-                                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-        if (vkCreateImageView(c->device, &vi, NULL, &g_sc_view[i]) != VK_SUCCESS) g_sc_view[i] = VK_NULL_HANDLE;
-    }
     free_capture();
     vk_queue_unlock();
     if (fg_images) {
@@ -871,6 +915,149 @@ int vk_thumbs_read(uint64_t frame, uint8_t *rgba) {
     return ok != 0;
 }
 
+// The swapchain's 4-byte pixels to sRGB RGBA bytes, in place allowed: what save_capture writes and the recorder encodes.
+static void sc_to_rgba8(const uint8_t *in, uint8_t *out, size_t px, VkFormat fmt, int hdr, int fast) {
+    int a2r = fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32;
+    if (hdr && (fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || a2r))
+        (fast ? vk_hdr_to_srgb8_fast : vk_hdr_to_srgb8)(in, out, px, a2r);
+    else if (fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || a2r) vk_color_sdr10_to_srgb8(in, out, px, a2r);
+    else {
+        int bgra = fmt == VK_FORMAT_B8G8R8A8_UNORM || fmt == VK_FORMAT_B8G8R8A8_SRGB;
+        for (size_t i = 0; i < px * 4; i += 4) {
+            uint8_t r = in[i + (bgra ? 2 : 0)], g = in[i + 1], b = in[i + (bgra ? 0 : 2)];
+            out[i] = r, out[i + 1] = g, out[i + 2] = b, out[i + 3] = 255;
+        }
+    }
+}
+
+static void free_recvid(void) {
+    VkCtx *c = vk_ctx();
+    plat_mutex_lock(&g_rv_read);
+    for (int i = 0; i < RV_SLOTS; i++) __atomic_store_n(&g_rv_tag[i], 0, __ATOMIC_RELEASE);
+    if (g_rv_img && c) vmaDestroyImage(c->vma, g_rv_img, g_rv_img_alloc);
+    if (g_rv_buf && c) vmaDestroyBuffer(c->vma, g_rv_buf, g_rv_alloc);
+    g_rv_img = VK_NULL_HANDLE, g_rv_buf = VK_NULL_HANDLE, g_rv_ptr = NULL;
+    plat_mutex_unlock(&g_rv_read);
+    memset(g_rv_pending, 0, sizeof g_rv_pending);
+}
+
+// The ring (about 10 MB) on the first recorded present, the blit target again when the swapchain format changes. A
+// 10-bit swapchain keeps its format when the GPU can blit into it, so the encoder converts PQ or 10-bit SDR exactly as
+// screenshots do; otherwise RGBA8. A failure turns the recorder's video off for the session.
+static int ensure_recvid(void) {
+    if (g_rv_failed) return 0;
+    VkCtx *c = vk_ctx();
+    if (!g_rv_buf) {
+        VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = RV_BYTES * RV_SLOTS,
+                                 .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
+                                      .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+        VmaAllocationInfo info;
+        if (vmaCreateBuffer(c->vma, &bi, &ai, &g_rv_buf, &g_rv_alloc, &info) != VK_SUCCESS || !info.pMappedData) {
+            if (g_rv_buf) vmaDestroyBuffer(c->vma, g_rv_buf, g_rv_alloc);
+            g_rv_buf = VK_NULL_HANDLE;
+            g_rv_failed = 1;
+            rt_log("gfx: problem recorder video off: no host-visible ring of %llu MB", (unsigned long long)(bi.size >> 20));
+            return 0;
+        }
+        g_rv_ptr = info.pMappedData;
+    }
+    VkFormat tf = VK_FORMAT_R8G8B8A8_UNORM;
+    if (g_sc_fmt == VK_FORMAT_B8G8R8A8_UNORM || g_sc_fmt == VK_FORMAT_R8G8B8A8_UNORM || g_sc_fmt == VK_FORMAT_B8G8R8A8_SRGB ||
+        g_sc_fmt == VK_FORMAT_R8G8B8A8_SRGB)
+        tf = g_sc_fmt;   // the same format: the bytes as shown, no sRGB decode on the way
+    else if (g_sc_fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || g_sc_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32) {
+        VkFormatProperties fp;
+        vkGetPhysicalDeviceFormatProperties(c->phys, g_sc_fmt, &fp);
+        if (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) tf = g_sc_fmt;
+    }
+    if (g_rv_img && g_rv_fmt != tf) {
+        vmaDestroyImage(c->vma, g_rv_img, g_rv_img_alloc);   // the previous present's fence was waited for: idle
+        g_rv_img = VK_NULL_HANDLE;
+    }
+    if (!g_rv_img) {
+        VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = tf,
+                                .extent = {PROBLEM_VID_MAX_W, PROBLEM_VID_MAX_H, 1}, .mipLevels = 1, .arrayLayers = 1,
+                                .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                                .usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                                .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+        if (vmaCreateImage(c->vma, &ci, &ai, &g_rv_img, &g_rv_img_alloc, NULL) != VK_SUCCESS) {
+            g_rv_img = VK_NULL_HANDLE;
+            g_rv_failed = 1;
+            rt_log("gfx: problem recorder video off: no %ux%u image", PROBLEM_VID_MAX_W, PROBLEM_VID_MAX_H);
+            return 0;
+        }
+        g_rv_fmt = tf;
+    }
+    return 1;
+}
+
+// dst (the swapchain image, the picture at to = {x, y, w, h}, in layout *last) -> recorder image -> the next ring slot.
+// The copy keeps the picture's aspect ratio inside PROBLEM_VID_MAX_W x PROBLEM_VID_MAX_H, with even sides.
+static void record_vid(VkCommandBuffer cb, VkImage dst, unsigned fence_slot, const int to[4], uint64_t frame,
+                       VkImageLayout *last, VkPipelineStageFlags2 *last_stage, VkAccessFlags2 *last_write) {
+    if (to[2] <= 0 || to[3] <= 0) return;
+    int w = PROBLEM_VID_MAX_W, h = (int)((int64_t)PROBLEM_VID_MAX_W * to[3] / to[2]);
+    if (h > PROBLEM_VID_MAX_H) h = PROBLEM_VID_MAX_H, w = (int)((int64_t)PROBLEM_VID_MAX_H * to[2] / to[3]);
+    w &= ~1, h &= ~1;
+    if (w < 2 || h < 2) return;
+    uint32_t seq = ++g_rv_seq;
+    if (!seq) seq = g_rv_seq = 1;   // 0 means none
+    unsigned ring = seq % RV_SLOTS;
+    __atomic_store_n(&g_rv_tag[ring], 0, __ATOMIC_RELEASE);   // before the GPU may write it: readers drop their copy
+    g_rv_meta[ring].w = w, g_rv_meta[ring].h = h, g_rv_meta[ring].fmt = g_rv_fmt, g_rv_meta[ring].hdr = g_sc_hdr;
+    g_rv_meta[ring].t_ns = kern_now_ns(), g_rv_meta[ring].frame = frame;
+    sync_barrier(cb, dst, *last, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, *last_stage, *last_write,
+                 VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    sync_barrier(cb, g_rv_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkImageBlit region = {
+        .srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .srcOffsets = {{to[0], to[1], 0}, {to[0] + to[2], to[1] + to[3], 1}},
+        .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .dstOffsets = {{0, 0, 0}, {w, h, 1}}};
+    vkCmdBlitImage(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g_rv_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region,
+                   VK_FILTER_LINEAR);
+    sync_barrier(cb, g_rv_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                 VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                 VK_ACCESS_2_TRANSFER_READ_BIT);
+    VkBufferImageCopy bc = {.bufferOffset = RV_BYTES * ring, .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                            .imageExtent = {(uint32_t)w, (uint32_t)h, 1}};
+    vkCmdCopyImageToBuffer(cb, g_rv_img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g_rv_buf, 1, &bc);
+    VkMemoryBarrier2 mb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                           .srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT, .dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT,
+                           .dstAccessMask = VK_ACCESS_2_HOST_READ_BIT};
+    VkDependencyInfo d = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
+    vkCmdPipelineBarrier2(cb, &d);
+    g_rv_pending[fence_slot] = seq;
+    *last = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    *last_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    *last_write = 0;
+}
+
+uint32_t vk_recvid_newest(void) { return __atomic_load_n(&g_rv_newest, __ATOMIC_ACQUIRE); }
+
+int vk_recvid_read(uint32_t seq, uint8_t *rgba, int *w, int *h, uint64_t *t_ns, uint64_t *frame) {
+    unsigned ring = seq % RV_SLOTS;
+    if (!seq || __atomic_load_n(&g_rv_tag[ring], __ATOMIC_ACQUIRE) != seq) return 0;
+    plat_mutex_lock(&g_rv_read);
+    uint8_t *ptr = g_rv_ptr;
+    int mw = g_rv_meta[ring].w, mh = g_rv_meta[ring].h, hdr = g_rv_meta[ring].hdr;
+    VkFormat fmt = g_rv_meta[ring].fmt;
+    uint64_t t = g_rv_meta[ring].t_ns, f = g_rv_meta[ring].frame;
+    VkCtx *c = vk_ctx();
+    int ok = ptr && c && mw > 0 && mh > 0;
+    if (ok) {
+        vmaInvalidateAllocation(c->vma, g_rv_alloc, RV_BYTES * ring, RV_BYTES);
+        memcpy(rgba, ptr + RV_BYTES * ring, (size_t)mw * (size_t)mh * 4);
+    }
+    plat_mutex_unlock(&g_rv_read);
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    if (!ok || __atomic_load_n(&g_rv_tag[ring], __ATOMIC_ACQUIRE) != seq) return 0;   // overwritten while copying
+    sc_to_rgba8(rgba, rgba, (size_t)mw * (size_t)mh, fmt, hdr, 1);
+    *w = mw, *h = mh, *t_ns = t, *frame = f;
+    return 1;
+}
+
 void vk_present_capture(int on) {
     plat_rmutex_lock(&g_pl);
     g_capture = on;
@@ -891,16 +1078,7 @@ static int save_capture(const char *path) {
     size_t n = (size_t)g_cap_w * (size_t)g_cap_h * 4;
     uint8_t *px = malloc(n);
     if (!px) return 0;
-    int bgra = g_sc_fmt == VK_FORMAT_B8G8R8A8_UNORM || g_sc_fmt == VK_FORMAT_B8G8R8A8_SRGB;
-    if (g_sc_hdr) vk_hdr_to_srgb8(g_cap_ptr, px, n / 4, g_sc_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32);
-    else if (g_sc_fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || g_sc_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32)
-        vk_color_sdr10_to_srgb8(g_cap_ptr, px, n / 4, g_sc_fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32);
-    else for (size_t i = 0; i < n; i += 4) {
-        px[i] = g_cap_ptr[i + (bgra ? 2 : 0)];
-        px[i + 1] = g_cap_ptr[i + 1];
-        px[i + 2] = g_cap_ptr[i + (bgra ? 0 : 2)];
-        px[i + 3] = 255;
-    }
+    sc_to_rgba8(g_cap_ptr, px, n / 4, g_sc_fmt, g_sc_hdr, 0);
     int ok = rt_write_png_try(path, px, (uint32_t)g_cap_w, (uint32_t)g_cap_h);
     free(px);
     if (ok) rt_log("gfx: shot %s (%dx%d)", path, g_cap_w, g_cap_h);
@@ -934,6 +1112,28 @@ void gfx_fit_rect(int cw, int ch, int dw, int dh, int out[4]) {
 // no new frame is presented until gfx_present_hold(0), as while the window is minimized.
 static volatile int32_t g_hold;
 void gfx_present_hold(int on) { plat_xchg32(&g_hold, on != 0); }
+
+// The acquired image and its semaphore belong to this submit. On an allocation error vkQueueSubmit2
+// leaves them untouched, so retry the same work once. Skipping the slot would leave its reset fence
+// without a submission to signal it and stall every present when that slot comes around again.
+static void submit_present(VkCtx *c, const VkSubmitInfo2 *si, VkFence fence) {
+    VkResult r = vkResetFences(c->device, 1, &fence);
+    if (r != VK_SUCCESS) {
+        vk_device_fault_report(r);
+        rt_fatal("gfx: present fence reset failed (%d)", (int)r);
+    }
+    vk_queue_lock();
+    r = vkQueueSubmit2(c->gfx_queue, 1, si, fence);
+    VkResult first = r;
+    if (r == VK_ERROR_OUT_OF_HOST_MEMORY || r == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+        r = vkQueueSubmit2(c->gfx_queue, 1, si, fence);
+    vk_queue_unlock();
+    if (r != VK_SUCCESS) {
+        vk_device_fault_report(r);
+        rt_fatal("gfx: present submit failed (%d)", (int)r);
+    }
+    if (first != VK_SUCCESS) rt_log("gfx: present submit recovered after allocation error (%d)", (int)first);
+}
 
 // pair: 0 a present of its own; 1 frame generation's generated picture, the first of a pair; 2 the game's frame after
 // it, which leaves the first blit's present waiting in front of its own and draws the menu as that blit laid it out.
@@ -972,11 +1172,16 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     vk_device_fault_report(r);
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) goto out;     // lost, not ready: skip the frame
     if (r == VK_SUBOPTIMAL_KHR) plat_xchg32(&g_dirty, 1);
-    vkResetFences(c->device, 1, &g_fence[slot]);
     if (g_sc_hdr) vk_hdr_metadata(g_sc, 0);   // a changed peak or white goes to the display
     if (g_th_pending[slot]) {   // that fence has signalled: the thumbnail its submission wrote is complete
         g_th_tag[g_th_pending[slot] % (uint64_t)g_th_n] = g_th_pending[slot];
         g_th_pending[slot] = 0;
+    }
+    if (g_rv_pending[slot]) {   // and so is the recorder frame
+        uint32_t seq = g_rv_pending[slot];
+        __atomic_store_n(&g_rv_tag[seq % RV_SLOTS], seq, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rv_newest, seq, __ATOMIC_RELEASE);
+        g_rv_pending[slot] = 0;
     }
 
     int cx = 0, cy = 0, cw = w, ch = h;
@@ -991,6 +1196,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     // generated one before it.
     char shot_path[PLAT_PATH_MAX + 64];
     int shot = pair != 1 && screenshot_pending(shot_path, sizeof shot_path);
+    int report_shot = pair != 1 && problem_report_shot_wanted();   // a problem report's full-size screenshot
     const char *menu_shot = NULL;
     MenuTarget mt = {c->instance, c->phys, c->device, c->gfx_family, c->gfx_queue,
                      g_sc_hdr ? VK_FORMAT_R8G8B8A8_UNORM : g_sc_fmt, g_sc_ext.width,
@@ -1003,8 +1209,9 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
                   menu_overlay_frame(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), &mt, &menu_shot);
         g_overlay_on = overlay;
     }
-    int cap = (g_capture || menu_shot || shot) && ensure_capture_buffer();
+    int cap = (g_capture || menu_shot || shot || report_shot) && ensure_capture_buffer();
     int thumb = pair != 1 && g_th_n && ensure_thumbs();   // the flight recorder keeps the game's frames
+    int vid = pair != 1 && problem_rec_due(kern_now_ns()) && ensure_recvid();
 
     VkCommandBuffer cb = g_cb[slot];
     vkResetCommandBuffer(cb, 0);
@@ -1067,6 +1274,8 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     VkImageLayout last = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     VkPipelineStageFlags2 last_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
     VkAccessFlags2 last_write = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    // the problem recorder's frame: the game's picture without the menu over it
+    if (vid) record_vid(cb, dst, slot, to, crumb, &last, &last_stage, &last_write);
     // HDR10: the menu goes into vk_hdr.c's RGBA8 image, which is then blended onto the swapchain image at the HUD's white
     VkImageView menu_view = overlay && g_sc_hdr ? vk_hdr_ui_target(cb, g_sc_ext.width, g_sc_ext.height) : VK_NULL_HANDLE;
     if (overlay && g_sc_hdr && !menu_view) overlay = 0;
@@ -1122,24 +1331,17 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     VkSubmitInfo2 si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2, .waitSemaphoreInfoCount = 1, .pWaitSemaphoreInfos = &wait,
                         .commandBufferInfoCount = 1, .pCommandBufferInfos = &cbi, .signalSemaphoreInfoCount = 1,
                         .pSignalSemaphoreInfos = &sig};
-    vk_queue_lock();
-    r = vkQueueSubmit2(c->gfx_queue, 1, &si, g_fence[slot]);
-    vk_queue_unlock();
-    if (r == VK_SUCCESS) {
-        __atomic_store_n(&g_src[slot].img, (uint64_t)(uintptr_t)src, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_src[slot].frame, (uint64_t)g_frame, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_src[slot].tl_after, vk_sync_issued() + 1, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_src[slot].busy, 1, __ATOMIC_RELEASE);
-        if (g_flip_n == 2) flip_one();   // (not reached: every blit but a pair's second flushes the waiting ones)
-        g_flip_pid[g_flip_n] = g_blit_pid;   // the frame this blit shows (vk_reflex_present_frame)
-        g_flip_gen[g_flip_n] = pair == 1;
-        g_flip_idx[g_flip_n++] = idx;
-        done = 1;
-        if (!defer) flip_locked();
-    } else {
-        vk_device_fault_report(r);
-        rt_log("gfx: present submit failed (%d)", (int)r);
-    }
+    submit_present(c, &si, g_fence[slot]);
+    __atomic_store_n(&g_src[slot].img, (uint64_t)(uintptr_t)src, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_src[slot].frame, (uint64_t)g_frame, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_src[slot].tl_after, vk_sync_issued() + 1, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_src[slot].busy, 1, __ATOMIC_RELEASE);
+    if (g_flip_n == 2) flip_one();   // (not reached: every blit but a pair's second flushes the waiting ones)
+    g_flip_pid[g_flip_n] = g_blit_pid;   // the frame this blit shows (vk_reflex_present_frame)
+    g_flip_gen[g_flip_n] = pair == 1;
+    g_flip_idx[g_flip_n++] = idx;
+    done = 1;
+    if (!defer) flip_locked();
     g_frame++;
     if (cap && r == VK_SUCCESS) {
         vkWaitForFences(c->device, 1, &g_fence[slot], VK_TRUE, 5000000000ull);
@@ -1149,8 +1351,15 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         g_cap_valid = 1;
         if (menu_shot) save_capture(menu_shot);
         if (shot) screenshot_saved(save_capture(shot_path), shot_path);
-    } else if (shot) {
-        screenshot_saved(0, shot_path);
+        if (report_shot) {
+            size_t px = (size_t)g_cap_w * (size_t)g_cap_h;
+            uint8_t *rgba = malloc(px * 4);
+            if (rgba) sc_to_rgba8(g_cap_ptr, rgba, px, g_sc_fmt, g_sc_hdr, 1);
+            problem_report_shot(rgba, g_cap_w, g_cap_h);
+        }
+    } else {
+        if (shot) screenshot_saved(0, shot_path);
+        if (report_shot) problem_report_shot(NULL, 0, 0);
     }
 out:
     plat_rmutex_unlock(&g_pl);
@@ -1236,6 +1445,7 @@ void gfx_window_release_vk(void) {
         g_reflex_mode = -1;
         free_capture();
         free_thumbs();
+        free_recvid();
         for (int i = 0; i < FRAMES; i++) {
             vkDestroySemaphore(c->device, g_acquire[i], NULL);
             vkDestroyFence(c->device, g_fence[i], NULL);

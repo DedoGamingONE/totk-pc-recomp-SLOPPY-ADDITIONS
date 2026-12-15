@@ -38,6 +38,7 @@
 #include "vk_rt_mat.h"
 #include "vk_rt_shader.h"
 #include "vk_msaa.h"
+#include "vk_pass.h"
 #include "vk_color_grade.h"
 #include "memx.h"
 
@@ -2335,6 +2336,13 @@ int vk_exec_draw_writes(const VkExec *s, int dispatch, uint64_t (*out)[2], int m
     return n;
 }
 
+// The fragment shader a context has translated for the program the scan's state has bound (wt_find, as
+// vk_exec_draw_writes), for the hooks' scan_draw (vk_pass.h); NULL when none has yet.
+const GfxShader *vk_exec_draw_scan_fs(const VkExec *s) {
+    const GfxShader *fs = NULL;
+    return s->prog && wt_find(prog_serial(s), NVN_STAGE_FS, &fs) ? fs : NULL;
+}
+
 // ---- feedback loops (maxwell.md 1.9, vk.h VkCtx.feedback)
 // TotK's G-buffer and terrain shaders sample targets of the pass that renders them, at their own pixel, after earlier
 // draws of the pass wrote them (albedo, normals, R32F linear depth). Maxwell reads see those writes; in Vulkan the read
@@ -2550,7 +2558,12 @@ static struct {
 } feedback_bindings;
 // Reuse the first hazardous draw's snapshot while the frame and attachment set match. This approximates soft
 // materials blending against an earlier opaque scene, avoiding a copy and render pass restart for every mesh.
-// It intentionally does not include intervening writes to the same attachments; mode 2 copies before every draw.
+// Writes by draws that read the snapshot themselves are left out of it; mode 2 copies before every draw. A write by
+// any other draw or a clear drops it (feedback_snap_written, TOTK_FEEDBACK_SNAP_WRITES): the scene it holds is then
+// out of date. Without that, an eligible draw earlier in the frame could snapshot linear depth before the terrain was
+// drawn, and the field geoglyphs (fragment shader a3f389d1ef445d5c), which rebuild their position from that depth
+// and discard outside their box, vanished in every frame with such a decal before them.
+// Measured: game 1.2.1, Hyrule Field near geoglyph 04, frame dump pass 104.
 static struct { uint64_t sig, gen; VkImage image; FeedbackCopy *copy; } feedback_pass_snap;
 static nvn_hmap feedback_cutouts;
 
@@ -2635,7 +2648,7 @@ static uint64_t feedback_pass_sig(const VkExec *ex) {
 // plus a running summary. A player's run then says which feedback draws the snapshot covers and what copying every
 // eligible material would cost there.
 static struct {
-    uint64_t draws, eligible, copied, cutout, blended, own, skipped, last[7];
+    uint64_t draws, eligible, copied, cutout, blended, own, skipped, stale, last[8];
     struct { const GfxShader *fs; uint32_t mask, wmask, blend_en; uint8_t ncolor, cut, blend, copied; } seen[48];
     int nseen;
 } fb_stat;
@@ -2677,14 +2690,37 @@ static void feedback_window(void) {
     if (++calls & 4095 || !feedback_debug()) return;
     rt_log("vk_exec: feedback window: %llu feedback draws, %llu eligible attachments, %llu snapshots taken, "
            "%llu skipped (not cutout, blended or self-readable), %llu cutout shaders, %llu blended draws, "
-           "%llu draws reading their own colour",
+           "%llu draws reading their own colour, %llu reusable snapshots dropped by a later write",
            (unsigned long long)(fb_stat.draws - fb_stat.last[0]), (unsigned long long)(fb_stat.eligible - fb_stat.last[1]),
            (unsigned long long)(fb_stat.copied - fb_stat.last[2]), (unsigned long long)(fb_stat.skipped - fb_stat.last[6]),
            (unsigned long long)(fb_stat.cutout - fb_stat.last[3]),
-           (unsigned long long)(fb_stat.blended - fb_stat.last[4]), (unsigned long long)(fb_stat.own - fb_stat.last[5]));
+           (unsigned long long)(fb_stat.blended - fb_stat.last[4]), (unsigned long long)(fb_stat.own - fb_stat.last[5]),
+           (unsigned long long)(fb_stat.stale - fb_stat.last[7]));
+    fb_stat.last[7] = fb_stat.stale;
     fb_stat.last[0] = fb_stat.draws, fb_stat.last[1] = fb_stat.eligible, fb_stat.last[2] = fb_stat.copied;
     fb_stat.last[3] = fb_stat.cutout, fb_stat.last[4] = fb_stat.blended, fb_stat.last[5] = fb_stat.own;
     fb_stat.last[6] = fb_stat.skipped;
+}
+
+// TOTK_FEEDBACK_SNAP_WRITES: 1 (the default) drops the reusable snapshot at a write by another draw or a clear of
+// its source; 0 keeps it for the rest of the frame, as before.
+static int feedback_snap_writes(void) {
+    static int on = -1;
+    if (on < 0) on = cfg_int("TOTK_FEEDBACK_SNAP_WRITES");
+    return on;
+}
+
+// The reusable snapshot (feedback_pass_snap) no longer matches its source: the next eligible draw copies again.
+static void feedback_snap_written(void) {
+    feedback_pass_snap.copy = NULL;
+    if (feedback_debug()) fb_stat.stale++;
+}
+
+// A clear of colour attachment slot of the open pass (vk_exec.c clear_attachment) changes what a snapshot of it holds.
+void vk_exec_feedback_cleared(const VkExec *ex, uint32_t slot) {
+    if (!ex->chunked && feedback_pass_snap.copy && slot < 8 && ex->color[slot].image == feedback_pass_snap.image &&
+        feedback_snap_writes())
+        feedback_snap_written();
 }
 
 typedef struct { VkImage image; VmaAllocation alloc; ViewNode *views; } FeedbackRetired;
@@ -2916,6 +2952,18 @@ static void feedback_barrier(VkExec *ex, uint32_t m) {
 // marked and returns 0.
 static uint32_t feedback_written(VkExec *ex, const VkPipeState *s, uint32_t fbl) {
     if (vk_ctx()->feedback == VK_FEEDBACK_OFF) return 0;
+    if (!ex->chunked && feedback_pass_snap.copy && feedback_snap_writes()) {
+        // This draw's snapshot bindings are the ones feedback_prepare just recorded (feedback_reads).
+        int reads_snap = 0;
+        for (uint32_t k = 0; k < feedback_nreads; k++)
+            if (feedback_reads[k].copy == feedback_pass_snap.copy) reads_snap = 1;
+        if (!reads_snap)
+            for (uint32_t i = 0; i < ex->pass_ncolor; i++)
+                if (ex->color[i].image == feedback_pass_snap.image && vk_pipeline_target_wmask(s, (int)i)) {
+                    feedback_snap_written();
+                    break;
+                }
+    }
     if (ex->depth.image && !(ex->fb_dirty & 0x100) && ((s->ds.dt && s->ds.dw) || s->ds.st)) ex->fb_dirty |= 0x100;
     uint32_t w = 0;
     for (uint32_t i = 0; i < ex->pass_ncolor; i++)
@@ -6716,39 +6764,12 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     }
     if (!vs || (has_fs && !fs)) return 0;
     if (draw_skipped(vs, fs)) return perf_count(PERF_CNT_SHADER_SKIP), 0;   // TOTK_SKIP_VS, TOTK_SKIP_FS
-    if (vk_dlaa_skip_draw(ex, fs)) return 0;   // the game's FXAA off, or its scaling replaced by DLSS (vk_dlaa.c)
-    // Cel shading off (TOTK_CEL_SHADING=0): a cel-shaded fragment shader is swapped for its smooth companion here, after
-    // the shader memo and before the pipeline memo, so the toggle takes effect on the next draw (vk_cel.c vk_cel_select)
-    if (has_fs && fs) fs = vk_cel_select(fs);
-    // The game's tonemap draw: the scene's tonemap mark (vk_scene.c), and in SDR the colour grade swaps its target for a
-    // stand-in it grades once the pass ends (vk_color_grade.c, vk_exec.c vk_exec_pass_end).
-    int is_tm = 0;
-    if (has_fs && fs) {
-        vk_scene_audit_tonemap_draw(ex, fs);
-        is_tm = gfx_shader_is_tonemap(fs);
-        if (is_tm && ex->pass_ncolor >= 1 && ex->color[0].img) {
-            vk_scene_mark_tonemap_done(ex->color[0].width, ex->color[0].height);
-            if (!vk_hdr_wanted()) {
-                if (!vk_color_is_alias(ex->color[0].image) && vk_color_alias_arm(ex->color[0].img)) {
-                    vk_exec_pass_end(ex);
-                    ex->rt_resolved = 0;
-                    vk_exec_pass_begin(ex);
-                }
-                if (vk_color_is_alias(ex->color[0].image)) ex->color_grade_pending = 1;
-            }
-        }
-    }
-    // Hide HUD (free camera): a draw into the tonemapped picture after the tonemap is the HUD, skipped unless it is a
-    // full-screen copy of the picture itself.
-    if (!is_tm && freecam_hide_hud_active()) {
-        uint32_t tm_w = 0, tm_h = 0;
-        if (vk_scene_after_tonemap(&tm_w, &tm_h) && ex->pass_ncolor == 1 && ex->color[0].image &&
-            ex->pass_w == tm_w && ex->pass_h == tm_h) {
-            int fs_copy = count <= 6 && !(ex->pipe.color.blend_en & 1) &&
-                          sc.extent.width * 2 >= ex->pass_w && sc.extent.height * 2 >= ex->pass_h;
-            if (!fs_copy) return 0;
-        }
-    }
+    // The draw hooks (vk_pass.c): DLSS leaves out the game's FXAA or scaling draw, cel shading swaps the fragment
+    // shader, the scene notes the tonemap, in SDR the colour grade swaps the tonemap's target for a stand-in, and the HUD
+    // hide leaves out the HUD's draws.
+    VkFxDraw fd = {.fs = fs, .has_fs = has_fs, .count = count, .scissor = sc};
+    if (vk_fx_draw(ex, &fd)) return 0;
+    fs = fd.fs;
     if (ex->pass_merged && merge_guard(ex, vs, fs)) {   // barrier_merge: the full barrier the merged Barrier skipped
         vk_exec_pass_end(ex);
         vk_exec_pass_begin(ex);
@@ -6765,7 +6786,8 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
                   D->PM.s.prim_restart == (uint8_t)(restart != 0);
     // A draw into the colour grade's stand-in, outside the grade itself, keeps the stand-in's alpha at 1 (the scene
     // target it replaces is B10G11R11, which has no alpha): no memo hit, and the alpha write is masked below.
-    int alias_no_a = ex->pass_ncolor >= 1 && vk_color_is_alias(ex->color[0].image) && !ex->color_grade_pending;
+    int alias_no_a = ex->pass_ncolor >= 1 && vk_color_is_alias(ex->color[0].image) &&
+                     !vk_fx_end_due(ex, VK_FX_HOOK_COLOR_GRADE);
     int pg_hit = !alias_no_a && pg && pm_same && D->PM.gen == ex->pipe_gen;
     VkPipeState s;   // built from pipe unless the generation hit
     const VkPipeState *sp = &s;
@@ -7358,7 +7380,18 @@ static void mvobj_banks(VkExec *ex) {
 // 1: old is cur a little changed or the same (every float within 10 %, at least 1.0 and at most 4.0); *changed: not
 // the same. The cap: TotK's world positions are in the thousands, and 10 % of them let another object's block a few
 // units away pass as this one moved; nothing moves 4 units in a frame.
-static int mo_similar(const uint8_t *cur, const uint8_t *old, uint64_t n, int *changed) {
+// relax (mo_relax, for the matrix banks c5 and c7), by how the address rule found the copy. 1, the nearer of two
+// neighbours (MVPREV_NEARER): words 0-2 of each row of four (a 3x4 matrix's rotation and scale) may change by up to
+// 2.5, as a bone turns by up to 180 degrees between two drawn frames, and word 3 (its translation) keeps the rule above
+// with a cap of 16. A galloping horse's legs and a hoverbike rider's head turned 60-120 degrees between frames at 30
+// drawn fps (bone entries 0.85 -> -0.16, -0.91 -> 0.99), and the 1.0 floor refused 14 % of the bone lookups: those
+// parts kept the camera's motion and frame generation drew them twice. 2, the only neighbour bound last frame
+// (MVPREV_SIDE): rotation and scale are not compared and the translation may change by up to 1000, which refuses a
+// teleport or another object's block after a spawn. With the nearer rule on these copies too, 12 833 bone and about
+// 9 000 place copies were refused in a horse, hoverbike, grass and dive run and every double image came back: bones of
+// scaled skeletons pass 2.5 as they turn, and place translations went 30-300 between frames on copies that, taken
+// (mvprev_trust), drew nothing wrong.
+static int mo_similar(const uint8_t *cur, const uint8_t *old, uint64_t n, int *changed, int relax) {
     *changed = 0;
     if (!memcmp(cur, old, n)) return 1;
     // word by word as integers; float arithmetic only on two normal floats (the blocks hold integers too, and
@@ -7371,10 +7404,31 @@ static int mo_similar(const uint8_t *cur, const uint8_t *old, uint64_t n, int *c
         float fx, fy;
         memcpy(&fx, &x[w], 4), memcpy(&fy, &y[w], 4);
         float dd = fabsf(fx - fy), tol = 0.1f * fabsf(fy);
-        if (dd > (tol < 1.0f ? 1.0f : tol > 4.0f ? 4.0f : tol)) return 0;
+        if (relax == 2) {
+            if ((w & 3) == 3 && dd > 1000.0f) return 0;
+        } else if (relax && (w & 3) != 3) {
+            if (dd > 2.5f) return 0;
+        } else if (dd > (tol < 1.0f ? 1.0f : tol > (relax ? 16.0f : 4.0f) ? (relax ? 16.0f : 4.0f) : tol)) {
+            return 0;
+        }
     }
     *changed = 1;
     return 1;
+}
+
+// TOTK_MVPREV_RELAX (default 1, read once): how mo_prev_block checks the last-frame copies of the matrix banks, bones
+// (c5) and place (c7). A place block is compared on its 3x4 matrix alone (its first 48 bytes): the rest of the 0x100
+// block holds other values, one of which went 1 -> 100 -> 1 every frame on many objects and refused their copies as
+// another object's, so they kept the camera's motion. The copy is then checked with mo_similar's relaxed rules: the
+// only neighbour bound last frame (MVPREV_SIDE) on its translation alone, with a cap that refuses a teleport or
+// another object's block after a spawn; the nearer of two (MVPREV_NEARER) on rotation and translation. With frame generation, refused copies were the double image of Link, his
+// horse and a hoverbike at 10-20 m/s and Link in tall grass; with every c5 and c7 copy taken (mvprev_trust = a0) they
+// were gone, a crowded camp (Lookout Landing) included. 0: the strict check on the whole block, as before; "ab"
+// alternates (test with RT_KNOB_ON).
+static int mo_relax(void) {
+    static int on = -1;
+    if (on < 0) on = rt_knob("MVPREV_RELAX", "1");
+    return on;
 }
 
 // The banks mo_prev_block leaves at this frame's block (TOTK_MVPREV_SKIP, bit n: cn; default c9 and c11, see there).
@@ -7430,7 +7484,9 @@ static int mo_prev_block(int index, const p_bind_buf *u, VkDescriptorBufferInfo 
         *changed = memcmp(cur, old, n) != 0;
         return 1;
     }
-    int r = mo_similar(cur, old, n, changed);
+    int matrix = RT_KNOB_ON(mo_relax()) && (index == 2 || index == 4);   // c5 bones, c7 place
+    uint64_t cn = matrix && index == 4 && n > 48 ? 48 : n;               // the place: its 3x4 matrix alone
+    int r = mo_similar(cur, old, cn, changed, matrix ? (how == MVPREV_SIDE ? 2 : 1) : 0);
     MO.cyc[2] += __builtin_ia32_rdtsc() - c2;
     if (!r && index >= 0 && index < 14) MO.lk[index][4]++;
     return r;
@@ -8084,8 +8140,7 @@ static void op_dispatch(VkExec *ex, const p_dispatch *d) {
     VkExecDraw *D = ex->draw;
     if (d->x <= 0 || d->y <= 0 || d->z <= 0) return;
     if (!ex->prog) return warn_once(W_PROGRAM, "a dispatch without a bound program is skipped");
-    vk_contact_flush(ex);
-    vk_scene_flush(ex);   // scene effects planned before this dispatch run first, as contact shadows do (vk_scene.c)
+    vk_fx_flush(ex);   // effects planned before this dispatch run first (vk_pass.c)
     cb_res(ex);
     dummies_init();
     int present;

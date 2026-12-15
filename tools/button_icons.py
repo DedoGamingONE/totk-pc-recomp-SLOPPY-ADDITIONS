@@ -47,6 +47,7 @@ RASTER_SS = 4
 PS_FACE = {
     'nintendo': {'A': '○', 'B': '×', 'X': '△', 'Y': '□'},
     'xbox': {'A': '×', 'B': '○', 'X': '□', 'Y': '△'},
+    'western': {'A': '×', 'B': '○', 'X': '△', 'Y': '□'},
 }
 PS_HUD_TEXTURES = {
     'Nt_KeyTexA_00': 0xE040,

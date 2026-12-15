@@ -52,13 +52,19 @@ from the game's own files on the player's machine, nothing added (tools/button_i
   every pad not labelled the Nintendo way), so the face buttons keep their letters. The action prompt's diamond is
   laid out as an Xbox pad's (bflyt_xbox_diamond): A at the bottom, B on the right, X on the left, Y at the top, the
   button the prompt names lit in its place with its bar.
---prompts playstation | playstation-xbox: the same overlay with PlayStation button icons in the game's prompts, for
-prompts = playstation (romfs-patches-playstation for pad_layout = nintendo, romfs-patches-playstation-xbox for xbox and
-auto). The face buttons become the circle, cross, triangle and square shapes (button_icons.PS_FACE: with nintendo A is
+- xbox-western, for pad_layout = western. That layout puts Switch A and B where xbox does (A on the bottom button,
+  labelled A) and X and Y where a Switch has them (Y on the left button, labelled X), so A and B keep their letters and
+  X and Y are swapped as for xbox: the images Nt_KeyTexX/Y_00, the glyphs U+E042 and U+E043 and the diamond's X and Y
+  letters trade places. The diamond is laid out with A at the bottom and B on the right (bflyt_xbox_diamond with the
+  A and B pair only); X and Y keep their places.
+--prompts playstation | playstation-xbox | playstation-western: the same overlay with PlayStation button icons in the
+game's prompts, for prompts = playstation (romfs-patches-playstation for pad_layout = nintendo,
+romfs-patches-playstation-xbox for xbox and auto, romfs-patches-playstation-western for western). The face buttons become the circle, cross, triangle and square shapes (button_icons.PS_FACE: with nintendo A is
 the circle and B the cross, as the buttons sit; with xbox and auto A is the cross and B the circle), the shoulders and
 triggers L1 R1 L2 R2, Plus and Minus Options and Share, and the d-pad keeps its cross. The game's text fonts get the
 four shapes, so the diamond's letters become those characters; playstation-xbox lays the diamond out as xbox-label
-does, since the face buttons sit where an Xbox pad's do. Drawn from the game's own files like the Xbox prompts
+does, since the face buttons sit where an Xbox pad's do; playstation-western as xbox-western does (A the cross, B the
+circle, X the triangle, Y the square). Drawn from the game's own files like the Xbox prompts
 (tools/button_icons.py).
 --xbox-prompts is the older name of --prompts xbox. With --aspect, romfs-patches-<style>-<w>x<h>: the same prompts with
 that shape's UI layout.
@@ -111,11 +117,13 @@ ap.add_argument('--aspect', help='<w>x<h> of a game resolution of another shape 
 ap.add_argument('--hud', choices=('full', '21:9', '16:9'), default='full',
                 help='with --aspect on a wider screen: the HUD stays within the middle 21:9 or 16:9 (default full: the '
                      'screen\'s corners); the default --out gets a -hud21x9 or -hud16x9 suffix')
-ap.add_argument('--prompts', choices=('xbox', 'xbox-label', 'playstation', 'playstation-xbox', 'pc'),
+ap.add_argument('--prompts', choices=('xbox', 'xbox-label', 'xbox-western', 'playstation', 'playstation-xbox',
+                                      'playstation-western', 'pc'),
                 help='Xbox or PlayStation button icons in the prompts: xbox for pad_layout = nintendo (A shown as B, '
                      'X as Y), xbox-label for pad_layout = xbox or auto (the face buttons keep their letters), '
-                     'playstation for the PlayStation shapes on the Nintendo layout and playstation-xbox for xbox and '
-                     'auto, pc for the keyboard and mouse')
+                     'xbox-western for pad_layout = western (X shown as Y), playstation for the PlayStation shapes on '
+                     'the Nintendo layout, playstation-xbox for xbox and auto and playstation-western for western, pc '
+                     'for the keyboard and mouse')
 ap.add_argument('--binds', type=Path, help='--prompts pc: a totk.ini whose bind_ lines the key icons follow')
 ap.add_argument('--xbox-prompts', dest='prompts', action='store_const', const='xbox', help='the same as --prompts xbox')
 ap.add_argument('--ai-turn-fix', choices=('0', '1'), default='1',
@@ -127,11 +135,18 @@ ap.add_argument('--background', action='store_true',
 ap.add_argument('--archive', type=Path,
                 help='a mod\'s UI/LayoutArchive/Common archive (.blarc.zs) to edit instead of the game\'s: an edit '
                      'is made where the mod kept the game\'s value and skipped (listed in the summary) where it changed '
-                     'it. The manifest\'s original SHA-256 is the mod file\'s')
+                     'it. The manifest\'s original SHA-256 is the mod file\'s. With --prompts the button icons go '
+                     'on the mod\'s copy too (runtime/romfs.c prompts_mod_files)')
+ap.add_argument('--mals', type=Path, action='append', default=[],
+                help='with --prompts: a mod\'s Mals/<language>.Product.<n>.sarc.zs to put the diamond\'s letters in '
+                     'instead of the game\'s, named as the game\'s file is (repeatable)')
 args = ap.parse_args()
 args.romfs = args.romfs or root / 'build/extracted' / args.version / 'romfs'
-if args.archive and args.prompts: ap.error('--archive takes no --prompts: the prompts replace the archive as a whole')
 if args.archive and not args.archive.is_file(): ap.error(f'--archive {args.archive}: no such file')
+if args.mals and not args.prompts: ap.error('--mals needs --prompts')
+for m in args.mals:
+    if not m.is_file(): ap.error(f'--mals {m}: no such file')
+MOD_MALS = {f'Mals/{m.name}': m for m in args.mals}   # RomFS path -> the mod's copy
 width = height = None
 if args.aspect:
     match = re.fullmatch(r'([1-9][0-9]*)x([1-9][0-9]*)', args.aspect.lower())
@@ -343,20 +358,28 @@ DIAMOND_BASES = [('P_BaseA_00', 'P_BaseB_00'), ('P_BaseA_01', 'P_BaseB_00'), ('P
                  ('P_BaseX_00', 'P_BaseY_00'), ('P_BaseY_00', 'P_BaseX_00')]
 
 
-def bflyt_xbox_diamond(data, base, end):
+def bflyt_xbox_diamond(data, base, end, pairs='ABXY'):
     """Lay the action prompt's diamond in the BFLYT at data[base:end] (blyt/DoCommand_00.bflyt) out as an Xbox pad's
-    face buttons (DIAMOND_* above); returns the panes changed. A pane section holds its origin at +0x09, translation
+    face buttons (DIAMOND_* above); returns the panes changed. pairs: the buttons that trade places, 'ABXY' for both
+    pairs (pad_layout = xbox) or 'AB' for A and B alone (western, where X and Y stay as on a Switch). A pane section holds its origin at +0x09, translation
     (3 floats) at +0x2C, rotation (3) at +0x38 and scale (2) at +0x44; a text pane its text position at +0x5C; a
     picture pane its material index at +0x64, and a material its first texture's index at +0x2C."""
     panes, mats, textures = bflyt_panes(data, base, end)
     old = bytes(data)   # every piece takes its partner's place as the game has it
     changed = []
+
+    def moves(name):   # a piece of a button that trades places: its name holds that button's letter after the kind
+        m = re.match(r'(?:N_Btn|N_CompanionBtn|P_Capture|P_Base)([ABXY])_', name)
+        return m and m[1] in pairs
+
     for name, at in panes.items():
         m = re.fullmatch(r'T_([ABXY])_\d+', name)
-        if m:   # a letter around a diamond: its partner's place
+        if m and m[1] in pairs:   # a letter around a diamond: its partner's place
             struct.pack_into('<2f', data, at + 0x2C, *DIAMOND_SLOTS[DIAMOND_PARTNER[m[1]]])
             changed.append(name)
     for name, like in DIAMOND_MOVES:
+        if not moves(name):
+            continue
         data[panes[name] + 0x2C:panes[name] + 0x34] = old[panes[like] + 0x2C:panes[like] + 0x34]
         changed.append(name)
     # A's hold flashes (N_LoopA_03) sit 129 right of the diamond, as A's repeated-press ones: the same move as those
@@ -365,7 +388,7 @@ def bflyt_xbox_diamond(data, base, end):
     x, y = struct.unpack_from('<2f', old, panes['N_LoopA_03'] + 0x2C)
     struct.pack_into('<2f', data, panes['N_LoopA_03'] + 0x2C, x + dx, y + dy)
     changed.append('N_LoopA_03')
-    for a, b in DIAMOND_MIRROR:
+    for a, b in DIAMOND_MIRROR if 'X' in pairs else ():   # X and Y only: they stay on their sides with 'AB'
         pa, pb = panes[a], panes[b]
         for lo, hi in ((0x09, 0x0A), (0x2C, 0x4C)) + (((0x5C, 0x5D),) if old[pa:pa + 4] == b'txt1' else ()):
             data[pa + lo:pa + hi], data[pb + lo:pb + hi] = old[pb + lo:pb + hi], old[pa + lo:pa + hi]
@@ -376,6 +399,8 @@ def bflyt_xbox_diamond(data, base, end):
         return in_order[struct.unpack_from('<H', old, panes[name] + 0x64)[0]]
 
     for name, like in DIAMOND_BASES:
+        if not moves(name):
+            continue
         assert old[panes[name]:panes[name] + 4] == b'pic1', name
         data[panes[name] + 0x38:panes[name] + 0x4C] = old[panes[like] + 0x38:panes[like] + 0x4C]
         mine, theirs = material(name), material(like)
@@ -449,8 +474,8 @@ for p in files:
         MALS[m[1]] = (int(m[2]), p)
 MALS = sorted(p for _, p in MALS.values())
 LAYOUT_MSG = 'LayoutMsg/DoCommand_00.msbt'
-# The resource size table (System/Resource/ResourceSizeTable.Product.<n>...rsizetable.zs, matched as loosely as
-# MacNativeGames make_button_icons.py does), likewise the newest version in the RomFS.
+# The resource size table (System/Resource/ResourceSizeTable.<anything>.rsizetable.zs, matched loosely so any
+# version's name fits), likewise the newest version in the RomFS.
 RESTBL = max((p for p in files if p.startswith('System/Resource/ResourceSizeTable.') and p.endswith('.rsizetable.zs')),
              key=lambda p: int((re.search(r'\.(\d+)\.', p) or [0, 0])[1]), default=None)
 # (packs, member, SHA-256 of the member, [(offset in the member, old bytes, new bytes)]); see the top of this file. AINB
@@ -463,10 +488,19 @@ AI_FIXES = {'v121': [
      '2066ed41d4d64970122a453daa8bd80481ab5b7084c028ca2e22a7d7634fd81a',
      [(0x62a4, '4d00000000000000', 'ffff000001000080')]),   # node 2 RotateAngularSpeed: node 77 -> CurRotSpeed
 ]}.get(args.version, []) if not args.archive and args.ai_turn_fix == '1' else []   # --archive makes the Common archive alone
-by_position = args.prompts == 'xbox'   # the face buttons' prompts swapped to the labels (pad_layout = nintendo)
+# The Xbox face buttons' prompts swapped to name the labels: A with B and X with Y for pad_layout = nintendo, X with Y
+# alone for western (its A and B are on the buttons labelled so, its X and Y where a Switch has them)
+xbox_swaps = {'xbox': 'ABXY', 'xbox-western': 'XY'}.get(args.prompts, '')
+by_position = bool(xbox_swaps)
 pc = args.prompts == 'pc'
-ps = args.prompts in ('playstation', 'playstation-xbox')
-ps_layout = 'nintendo' if args.prompts == 'playstation' else 'xbox'
+ps = args.prompts in ('playstation', 'playstation-xbox', 'playstation-western')
+ps_layout = {'playstation': 'nintendo', 'playstation-western': 'western'}.get(args.prompts, 'xbox')
+# The action prompt's diamond laid out as an Xbox pad's: both pairs trade places for xbox and auto, A and B alone for
+# western
+diamond_pairs = {'xbox-label': 'ABXY', 'playstation-xbox': 'ABXY', 'xbox-western': 'AB',
+                 'playstation-western': 'AB'}.get(args.prompts)
+key_textures = tuple(p for p in KEY_TEXTURES if p[0][-4] in xbox_swaps)   # Nt_KeyTex<letter>_00
+key_glyphs = tuple(p for p, (a, _) in zip(KEY_GLYPHS, KEY_TEXTURES) if a[-4] in xbox_swaps)
 letter_panes = by_position or pc or ps      # the one-letter panes around the action prompt change
 if args.prompts:
     assert FONTS, 'no Font/Font*.Nin_NX_NVN.bfarc.zs in the RomFS'
@@ -492,6 +526,10 @@ with (args.romfs / 'romfs.bin').open('rb') as image:
     prompt_files = (FONTS + (MALS if letter_panes else []) + [RESTBL]) if args.prompts else []
     ai_packs = [pack for packs, *_ in AI_FIXES for pack in packs]
     originals = {path: read(path) for path in [ARCHIVE] + prompt_files + ai_packs}
+unknown = sorted(set(MOD_MALS) - set(MALS if letter_panes else []))
+if unknown: raise SystemExit(f'--mals: {", ".join(unknown)} is not a message archive these prompts change')
+for path, mod in MOD_MALS.items():   # the letters go into the mod's copy (runtime/romfs.c prompts_mod_files)
+    originals[path] = mod.read_bytes()
 if args.archive:   # a mod's copy (runtime/romfs.c layout_overlay); its frame may carry no dictionary or content size
     originals[ARCHIVE] = args.archive.read_bytes()
 raw = originals[ARCHIVE]
@@ -564,14 +602,14 @@ if args.prompts:
         pane_letters = icons.PS_FACE[ps_layout]
     else:
         drawn = font_drawn = icons.xbox_icons(glyphs)
-        pane_letters = KEY_LETTERS
+        pane_letters = {k: v for k, v in KEY_LETTERS.items() if k in xbox_swaps}
     bntx = members['timg/__Combined.bntx'][0]
     letters = {}
     if by_position:
-        bntx_swap(blarc, bntx, KEY_TEXTURES)
+        bntx_swap(blarc, bntx, key_textures)
     diamond = []
-    if args.prompts in ('xbox-label', 'playstation-xbox'):
-        diamond = bflyt_xbox_diamond(blarc, *members['blyt/DoCommand_00.bflyt'])
+    if diamond_pairs:
+        diamond = bflyt_xbox_diamond(blarc, *members['blyt/DoCommand_00.bflyt'], diamond_pairs)
     if letter_panes:
         for member, (lo, hi) in members.items():
             if member.endswith('.bflyt'):
@@ -587,7 +625,7 @@ if args.prompts:
         lo, hi = sarc_members(bfarc)[icons.FONT]
         otf, key = icons.bfotf_decode(bfarc[lo:hi])
         if otf not in fonts:
-            fonts[otf] = icons.redraw_font(otf, font_drawn, KEY_GLYPHS if by_position else ())
+            fonts[otf] = icons.redraw_font(otf, font_drawn, key_glyphs)
         outputs[path] = sarc_replace(bfarc, {icons.FONT: icons.bfotf_encode(fonts[otf], key, bfarc[lo:hi])})
     messages = {}
     for path in MALS if letter_panes else []:
@@ -603,7 +641,7 @@ if args.prompts:
     grown = {path: len(data) - sizes[path] for path, data in outputs.items() if len(data) > sizes[path]}
     if grown:
         outputs[RESTBL] = icons.grow_restbl(unpack(RESTBL), grown)
-    prompts = dict(style=args.prompts, textures=KEY_TEXTURES if by_position else [], letters=letters,
+    prompts = dict(style=args.prompts, textures=key_textures, letters=letters,
                    diamond=len(diamond), messages=messages, hud=hud, icons=len(drawn), fonts=FONTS, grown=grown)
 ai_fixed = {}   # pack -> member edited (AI_FIXES)
 for packs, member, sha, edits in AI_FIXES:

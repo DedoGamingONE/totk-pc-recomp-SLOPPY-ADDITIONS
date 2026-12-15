@@ -231,6 +231,8 @@ def runtime_lib(out, llvm, sysroot, pgo):
              '--version', version, '--gen', MAIN_ROOT / 'generated' / version, '--out', build,
              *(['--pgo', newest[0][1]] if newest else [])])
         shutil.copy2(build / 'libtotkrt.a', rt / name)
+    # The companion builds the existing CPU map tile decoder with the kit's Clang.
+    shutil.copy2(ROOT / 'runtime' / 'tex_astc.c', rt / 'tex_astc.c')
     for p in sorted((ROOT / 'runtime').rglob('*')):
         if p.suffix in mr.RUNTIME_SUFFIXES and p.is_file():
             (rt / p.relative_to(ROOT / 'runtime')).parent.mkdir(parents=True, exist_ok=True)
@@ -458,6 +460,12 @@ export TK_LIBRARY="$HERE/python/lib/tk9.0"
 if [ "$1" = "--make-romfs-patches" ]; then
     shift
     exec "$HERE/python/bin/python3" "$HERE/tools/make_romfs_patches.py" "$@"
+fi
+# The companion window (installer/companion): the game's F1 rows start it with --companion (runtime/companion.c),
+# since build-cache/rebuild.txt names this AppImage. The mount stays while it runs.
+if [ "$1" = "--companion" ]; then
+    shift
+    exec "$HERE/python/bin/python3" -m installer.companion "$@"
 fi
 # RecompLauncher's setup step (recomplauncher.json "prepare"): the setup without its window, on game/ beside AppRun in
 # the folder the launcher unpacked the AppImage to (installer/recomplauncher.py).

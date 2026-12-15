@@ -67,7 +67,6 @@ static struct {
     VmaAllocation ao_alloc;
     VkImageView ao_view;
     uint32_t w, h;
-    uint32_t frame;
 } G = {.lock = PLAT_MUTEX_INIT};
 
 static void img_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout old_l, VkImageLayout new_l,
@@ -100,14 +99,15 @@ static int make_pipe(VkCtx *c, VkPipelineLayout layout, const uint32_t *code, si
 static int init_gtao(VkCtx *c) {
     G.tried = 1;
     G.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding b[3] = {
+    VkDescriptorSetLayoutBinding b[4] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 3, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
     };
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 3, .pBindings = b};
+                                           .bindingCount = 4, .pBindings = b};
     VkPushConstantRange pr_main = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkPushConstantRange pr_den  = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
     VkPipelineLayoutCreateInfo l_main = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &G.dsl,
@@ -190,6 +190,7 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
                                                          VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0)
                                    : VK_NULL_HANDLE;
     if (!depth_v || !scene_v) { plat_mutex_unlock(&G.lock); return; }
+    VkImageView normal_v = vk_scene_normal_view(&j->normal, &j->scene);   // the shading normal, when the frame has one
 
     GtaoSnap s = read_snap();
     static const float q_slices[5] = {0, 2, 2, 3, 4};
@@ -205,18 +206,20 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
     float pc_main[12] = {
         px, py, zfar, s.radius,
         (float)j->scene.width, (float)j->scene.height, 1.0f / (float)j->scene.width, 1.0f / (float)j->scene.height,
-        q_slices[s.quality], q_steps[s.quality], 1.50f, (float)(G.frame++ & 63)
+        q_slices[s.quality], q_steps[s.quality], 1.50f, normal_v ? 1.0f : 0.0f
     };
     VkDescriptorImageInfo d0 = {G.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo d1 = {G.near_samp, hiz_v ? hiz_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo d2 = {VK_NULL_HANDLE, G.ao_view, VK_IMAGE_LAYOUT_GENERAL};
-    VkWriteDescriptorSet w1[3] = {
+    VkDescriptorImageInfo d3 = {G.near_samp, normal_v ? normal_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};   // not read without one
+    VkWriteDescriptorSet w1[4] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d0},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d1},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &d2},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d3},
     };
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.main_pipe);
-    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.main_layout, 0, 3, w1);
+    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.main_layout, 0, 4, w1);
     vkCmdPushConstants(cb, G.main_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc_main, pc_main);
     vkCmdDispatch(cb, (j->scene.width + 7) / 8, (j->scene.height + 7) / 8, 1);
     vk_prof_end(cb, &p_gt, 1);

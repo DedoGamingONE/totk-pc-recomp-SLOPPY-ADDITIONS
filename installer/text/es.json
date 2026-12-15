@@ -157,6 +157,8 @@
  "ui.firmware_help": "Para texto en chino, coreano y chino tradicional: la carpeta Contents/registered del firmware, por ejemplo de Ryujinx o Yuzu. El instalador copia de ella las fuentes del sistema de Switch a la carpeta de instalación.",
  "ui.dlss": "Descargar NVIDIA DLSS (nvngx_dlss.dll) para tarjetas gráficas NVIDIA RTX",
  "ui.dlss_help": "Del DLSS SDK de NVIDIA en GitHub, bajo la licencia RTX SDK de NVIDIA (github.com/NVIDIA/DLSS). Hace que funcionen los ajustes dlaa y DLSS; sin él no hacen nada.",
+ "ui.desktop_shortcut": "Crear un acceso directo en el escritorio",
+ "ui.shortcut_warning": "La instalación terminó, pero no se pudieron crear todos los accesos directos.",
  "ui.fsr": "Descargar AMD FSR 4 (bibliotecas del FSR SDK de AMD) para tarjetas gráficas AMD Radeon",
  "ui.fsr_help": "Del FSR SDK de AMD en GitHub, bajo la licencia FSR SDK de AMD (github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK). Hace que funcione la opción AMD FSR 4 del escalador de la escena 3D en las tarjetas Radeon para las que las bibliotecas de AMD ofrecen FSR 4; sin ellas esa opción no hace nada. Viene marcada si el equipo tiene una tarjeta gráfica AMD.",
  "ui.compressed_help": "Los archivos comprimidos NSZ y XCZ funcionan tal cual: el instalador los descomprime por sí mismo (hasta que se extraen los datos del juego, necesita tanto espacio libre como ocupan los archivos descomprimidos).",
@@ -187,6 +189,7 @@
  "ui.missing_keys": "El archivo de claves no existe.",
  "ui.missing_firmware": "La carpeta del firmware no existe.",
  "ui.running_install": "Instalando",
+ "ui.running_rebuild": "El juego se reiniciará automáticamente cuando termine la compilación correctamente.",
  "ui.running_resume": "Continuando la instalación anterior",
  "ui.running_update": "Actualizando la instalación",
  "ui.state_started": "iniciado",
@@ -221,6 +224,7 @@
  "launcher.title": "Instalador de TotK",
  "launcher.python_missing": "Los archivos del instalador están incompletos: falta la carpeta python junto a TotK-Setup.exe. Descomprime de nuevo todo el archivo e inicia TotK-Setup.exe desde la carpeta descomprimida.",
  "lang.ja": "Japonés",
+ "lang.auto": "Automático",
  "lang.en-US": "Inglés (EE. UU.)",
  "lang.en-GB": "Inglés (Reino Unido)",
  "lang.fr": "Francés",
@@ -259,5 +263,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Recomendado para este PC: {device}",
  "ui.preset_reset": "Restablecer a recomendado",
- "ui.preset_reset_done": "Se restableció totk.ini al perfil recomendado ({device})."
+ "ui.preset_reset_done": "Se restableció totk.ini al perfil recomendado ({device}).",
+ "ui.step_counter": "Paso {current} de {total}",
+ "ui.show_details": "Mostrar detalles",
+ "ui.hide_details": "Ocultar detalles",
+ "ui.options_toggle": "▸ Opciones y detalles",
+ "ui.options_hide": "▾ Ocultar opciones y detalles"
 }

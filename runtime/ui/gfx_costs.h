@@ -40,6 +40,8 @@ static const char kGfxCostMovieAspect[] =
     "GPU cost: none — affects pre-rendered cutscene framing only.";
 static const char kGfxCostAniso[] =
     "GPU cost: tiny (<0.2 ms even at 16x on modern GPUs) — set 16x on desktop GPUs; lower only on very weak integrated GPUs.";
+static const char kGfxCostDrawDistance[] =
+    "GPU and CPU cost: low to moderate (more scenery stays drawn; 32-64 MiB more actor heap) — lower first in dense areas.";
 static const char kGfxCostGrassRange[] =
     "GPU cost: moderate to high (CPU+GPU foliage draw grows with distance) — keep 1x on handhelds, raise 1.5x-2x on fast PCs.";
 static const char kGfxCostLodBias[] =
@@ -80,6 +82,8 @@ static const char kGfxCostSsrQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSGI on RTX 4090) — keep Off on handhelds/mid GPUs; lower first if FPS drops.";
 static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
+static const char kGfxCostSunShafts[] =
+    "GPU cost: low — worked out at a quarter of the game's resolution.";
 static const char kGfxCostSsgiQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom.";
 static const char kGfxCostSsgiParam[] =
@@ -147,6 +151,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_ANISO", kGfxCostAniso},
     {"TOTK_GRASS_RANGE", kGfxCostGrassRange},
     {"TOTK_LOD_BIAS", kGfxCostLodBias},
+    {"TOTK_DRAW_DISTANCE", kGfxCostDrawDistance},
     {"TOTK_LOD_STEADY", kGfxCostLodSteady},
     {"TOTK_SCENE_UPSCALER", kGfxCostSceneUpscaler},
     {"TOTK_DLSS", kGfxCostDlssMode},
@@ -171,6 +176,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSR_STRENGTH", kGfxCostSsrParam},
     {"TOTK_SSGI_QUALITY", kGfxCostSsgiQuality},
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
+    {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_HWRT", kGfxCostHwrt},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},

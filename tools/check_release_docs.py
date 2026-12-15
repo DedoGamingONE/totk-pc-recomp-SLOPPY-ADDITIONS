@@ -48,7 +48,8 @@ def main():
         for item in items:
             if item[0] == "row":
                 key = item[1].removeprefix("TOTK_").lower()
-                if not defaults.get(key):
+                # A `# key =` line with no value documents an empty default (menu_font: empty is the built-in font)
+                if key not in defaults:
                     errors.append(f"{slug}: missing documented default for {key}")
     for error in errors:
         print(error, file=sys.stderr)

@@ -24,6 +24,10 @@ The latest setup includes the features below. Each dated entry records what chan
   under *F1 › General › Language* and merge `.tkcl` mods such as ZGW across every shipped game locale.
 - **Community performance reports:** press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) for a 60-second run
   exported as a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`.
+- **Problem reports:** press **Ctrl+F8** (or *F1 › Advanced › Save problem report*) to save one zip with the last 20
+  seconds as a video, a screenshot, the frame times and inputs of those seconds, the log, your settings and mods, sized
+  to attach on Discord. The video needs *Problem recorder* on (Advanced tab, off by default); the Windows user and
+  computer names are taken out.
 - **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
   GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
 - **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
@@ -55,6 +59,128 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
+
+## Unreleased
+
+- **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
+  in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
+  game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
+- **Ambient occlusion follows the game's shading normals:** XeGTAO measured its horizons around a normal rebuilt from
+  depth, which drew the edges of large flat polygons as hard dark lines on cliffs. It now reads the game's own normal
+  where the frame has one: the lines are gone and normal-mapped rock gets a light shading of its relief.
+- **Smoother screen-space GI:** SSGI casts its rays around the shading normal, changes its ray pattern every frame and
+  accumulates the result over about ten frames in a history that follows the camera, so the dots and blotches of a
+  single frame average out.
+- **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
+  the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
+- **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a
+  problem, mods, the map, the save editor). Open it from the Start menu entry *TotK Companion* with the game closed,
+  or from *F1 › General › Open the Companion*. It is an app window of Edge (or Chrome, Brave, Chromium) served by the
+  setup's own Python on this PC only; it remembers its place and size, also on a second monitor, and comes back on the
+  main monitor when that place is gone. Opening it again shows the page in the window you have. See
+  [docs/companion.md](docs/companion.md).
+- **Companion › Saves:** your save slots (when saved, rupees, hearts) and every backup in the save backup store, also
+  while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
+  never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
+  one you play.
+- **Companion › Saves** can edit rupees while the game is closed. It verifies a full backup first and
+  preserves other slots and unknown mod data.
+- **Companion › Saves, save manager:** back up your save under a name, restore any backup (your save is backed up
+  first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
+  folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
+  game closed.
+- **Companion › Mods:** your mods in the game's order, to move, switch on or off and remove (moved aside, never
+  deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
+  open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
+  untested, and UltraCam and WiiXLaunch are refused.
+- **Companion › Compendium** opens a searchable second-screen map from your own vanilla game files.
+  Choose a save or backup for visit flags. Sky and Depths are previews. Follow live position requests
+  coordinates temporarily without changing the game's own feed setting.
+- **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
+  last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
+  It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
+  replaced.
+
+## 1.4.9 — 2026-12-15
+
+In short: the HUD hide works at the game's own resolution, an inventory camera that frames the item under the cursor, a Western button layout, Xbox and PlayStation prompts with ZGW, draw distance presets, no more geoglyph flicker, a Gamepad only switch, Start menu and desktop shortcuts, and the rest of upstream TotK Recomp 0.5.3.
+
+- **Inventory camera (1.2.1 & 1.4.3, off by default):** Camera → Inventory camera frames the inventory's Link by the item under the cursor, aimed at his skeleton's bones: a weapon in his right hand, a bow or shield in his left, armour on his upper body (one shot for every piece for now). L3 (Left Ctrl) shows the item's shot or goes back to the whole of Link; the camera also moves by itself once an item has stayed under the cursor for *Show item after* seconds (10 by default, 0 for L3 only), or at once with *Show items at once*. Shots glide with a critically damped spring whose time is adjustable (350 ms by default, 0 cuts), and the near clip drops to 5 cm so close shots show Link instead of cutting him open.
+- **Hide HUD works at the game's own resolution:** the HUD hide key (F12), its controller combo, *Hide game HUD*
+  and the free camera's auto-hide left the HUD and the button prompts on screen unless the game resolution was
+  raised. The game draws its HUD after scaling the picture up to the output size, and the hide looked only at the
+  smaller scene size. It now covers the output size too, so hearts, the map, the icons, text and the prompts near
+  objects all disappear. The game's own menus (the inventory, the map) and their blurred backdrop stay whole while
+  the HUD is hidden, and the hide works the same with `replay_workers` and every scene upscaler.
+- **Gamepad only:** Controls → Gamepad only (`gamepad_only`, off by default). While a controller is connected the
+  keyboard and mouse no longer reach the game and the pointer stays free, so a stray click or key press does nothing;
+  unplug the controller and they work again. Thanks to ShannoonRuaaa (upstream #1861).
+- **Western button layout:** Controls → Button layout gains Western (A bottom, attack left). A and B sit as on an
+  Xbox pad (confirm and interact on the bottom button, cancel on the right), while attack and jump keep their Switch
+  places: attack on the left button (X on Xbox, □ on PlayStation) and jump on the top one. With Xbox or PlayStation
+  prompts the game names those buttons (attack shows X or □) after a restart.
+- **Xbox and PlayStation prompts with ZGW:** a RomFS mod that ships its own UI layout archive or message archive
+  (ZGW ships both) no longer turns the Xbox, PlayStation and keyboard prompts off. The game puts the prompts on the
+  mod's own copies in the background, and from the next start they show with the mod. Before, every ZGW player kept
+  the Switch prompts whatever Button prompts said.
+- **Geoglyphs no longer flicker or show through solid objects:** the geoglyph decals could drop out for a few frames or
+  show through terrain and rocks, because the depth they read had been copied before the terrain drew. The copy is now
+  refreshed when the terrain writes that depth (`feedback_snap_writes`, on by default).
+- **Button layout on the Keybinds tab, with remaps on top:** the *Button layout* row (Nintendo, Xbox or Western
+  face-button positions) now also heads the Keybinds tab's buttons. On a PlayStation controller, Nintendo puts attack
+  on square and jump on triangle, as on a Switch. A face button remapped on the tab now follows the layout, so
+  switching layouts later still swaps all four face buttons, the remapped ones included. Before, the first remap
+  pinned them. `bind_` lines gain `pad:face_a` to `pad:face_y` for this. Other names stay physical buttons. The game's
+  prompts follow the layout from the next start with Button prompts set to Xbox or PlayStation. A remapped button
+  still shows the prompt of its Switch button.
+- **Draw distance presets:** Screen → Draw distance (`draw_distance`) keeps scenery such as rocks, trees and ruins
+  drawn 1.20×, 1.35× or 1.50× further out and widens the middle level of detail. It grows the actor heaps by 32 or
+  64 MiB, counted in the same memory budget as the shadow map, grass range and texture heap. Off by default. Restart to
+  apply.
+- **Exit to Desktop in the game's own menus (game 1.4.3):** Controls → *Exit to Desktop in the game's menus*
+  (`exit_buttons`) adds the button above *To Title Screen* on the pause menu's System tab and at the bottom of the
+  title menu. It asks first. Off by default.
+- **Start menu and desktop shortcuts:** an install or update from the setup window ends with a Start menu entry,
+  *TotK Recomp SLOPPY ADDITIONS*, and a desktop shortcut; untick *Create a desktop shortcut* under Options & details
+  to skip the desktop one. Rebuilds for mods and self-updates leave your shortcuts as they are. On Linux the AppImage
+  adds an applications menu entry instead.
+- **72 and 80 FPS** in the frame rate list (72 divides 144 Hz evenly, 80 divides 240 Hz).
+- **Upstream TotK Recomp 0.5.3:** the rest of the release is merged. It brings swapchain and device-loss hardening,
+  shader and pipeline cache recovery, the previous grass cut map kept for a late fence (`wb_grass_lag`) and GPU sample
+  weighting, plus installer updates that keep the automatic game language and restore the build kit when an update is
+  cancelled. This fork's own updater and installer window stay as they are. Thanks to Valiantsin Dzerakh,
+  ShannoonRuaaa, TromptZ, dx09271, Jaxx497, itaskaev2 and byronlai99.
+
+## 1.4.8 — 2026-12-14
+
+In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, menu themes with your own colours and font, a simpler installer, separate mods that merge on their own, a Mouse capture setting and 24 upstream stability and pacing fixes.
+
+- **No purple and white flash when Ascend starts or the ability wheel closes:** on NVIDIA GPUs the scene could flash
+  for a frame or two, because a new render target was prepared while earlier GPU work still used its memory. New
+  targets now wait for that work.
+- **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
+  companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
+  key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
+- **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
+  start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
+  is cut short safely if it ever runs out.
+- **Faster file loading on 1.2.1:** the game's zstd decoder now runs on the host's libzstd on 1.2.1 too, as it
+  already did on 1.4.3 (`TOTK_ZSTD_NATIVE`, on by default). In a test load of a ZGW save the host decoded 16,385
+  frames (268 MiB in, 764 MiB out) in 808 ms where the game's own decoder took 1,485 ms, with no differences in
+  `TOTK_ZSTD_CHECK=1` mode.
+- **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
+  and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
+  start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
+  so the higher mod's whole file hid the other's changes (DotK and ZGW apart: invisible trees and objects in the
+  Depths). `totk.log` names the mods and the number of shared files.
+- **Upstream stability and pacing fixes (TotK Recomp v0.5.3):** frame pacing with a limit above 30 fps is even again (`present_ready` now defaults to off), integer limits pace right on 59.94 / 119.88 Hz monitors, the shader and pipeline caches survive an interrupted write, the swapchain and present retry after transient failures, frame generation no longer draws Link, his horse or vehicles twice, texture write-backs are faster when the camera turns (`wb_fast`), and fixes for Steam-hidden controllers, the overlay reopening on a held stick click, keyboard-only item selection, typing leaking into the free camera, save transactions, screenshots, GPU selection and totk.ini line endings. Thanks to Valiantsin Dzerakh, ShannoonRuaaa, Aidem12 and Trompt.
+- **Installer and ZGW converter are simpler and warn less:** both follow the Windows light or dark theme, open in a compact view with the optional settings under Options & details, and show the rebuild as a stage track with a percentage and time left. The converter no longer warns about build-kit files that match the verified release set, and another mod's refused plugin no longer makes ZGW look broken. Error messages name the fix and keep their codes and log paths.
+- **Menu colours, palettes and fonts:** General → Menu theme gains Ryan Keijzer (the channel logo's outline black and hair brown with its teal) and Custom. Custom lets you pick each of the ten menu colours, save and load palettes (`menu-presets\`) and choose the menu font. The default theme is now the black pyramid: charcoal stone on royal blue with gold accents. The colour rows show the current theme's colours after you leave Custom.
+- **Option rows and performance overlay rewritten:** both were rebuilt clean-room in our own code, so the SavageWindRecomp notice is gone.
+- **First-person camera no longer looks out from inside Link:** looking down used to sink the eye into the neck and
+  show the inside of the body. The forward offset now follows the horizontal view direction, the eye moves up to
+  15 cm further forward as the view tilts down, a negative eye height rises back towards the head while looking down,
+  and the near clip shrinks so it no longer cuts the chest open.
 
 ## 1.4.7 — 2026-12-14
 
