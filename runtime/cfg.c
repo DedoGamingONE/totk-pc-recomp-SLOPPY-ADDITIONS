@@ -419,6 +419,7 @@ static const char *const known[] = {
     "MOD_LAYOUT",
     "MOTION",
     "MOUSE_AIM_SCALE",
+    "MOUSE_CAMERA",
     "MOUSE_DIRECT_PATCH",
     "MOUSE_MODE",
     "MOUSE_SENS",
@@ -774,6 +775,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"QUICKSAVE_KEY", "input"},
     {"QUICKLOAD_KEY", "input"},
     {"MOUSE_MODE", "input"},
+    {"MOUSE_CAMERA", "input"},
     {"MOUSE_SENS", "input"},
     {"MOUSE_AIM_SCALE", "input"},
     {"WALK_KEY", "input"},
@@ -1123,6 +1125,7 @@ static const CfgMeta metas[] = {
     {"LSTICK_DEADZONE", "", "0..50", LIVE},
     {"RSTICK_DEADZONE", "", "0..50", LIVE},
     {"MOUSE_MODE", "direct", "stick|direct", LIVE},
+    {"MOUSE_CAMERA", "on", "on|off|auto", LIVE},   // input.c mouse_camera_mode
     {"MOUSE_SENS", "1", "0..10", LIVE},
     {"MOUSE_AIM_SCALE", "1", "0.1..3", LIVE},
     {"MENU_CURSOR", "1", "0|1", LIVE},

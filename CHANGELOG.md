@@ -56,8 +56,19 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.4.8 — 2026-12-14
 
+In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, menu themes with your own colours and font, a simpler installer, separate mods that merge on their own, a Mouse capture setting and 24 upstream stability and pacing fixes.
+
+- **No purple and white flash when Ascend starts or the ability wheel closes:** on NVIDIA GPUs the scene could flash
+  for a frame or two, because a new render target was prepared while earlier GPU work still used its memory. New
+  targets now wait for that work.
+- **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
+  companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
+  key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
+- **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
+  start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
+  is cut short safely if it ever runs out.
 - **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
   and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
   start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
