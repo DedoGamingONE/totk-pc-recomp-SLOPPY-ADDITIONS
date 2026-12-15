@@ -133,14 +133,24 @@ static void mesa_cache_beside_exe(void) {
     plat_setenv("MESA_SHADER_CACHE_DIR", dir);
 }
 
+// The probes read the count after teardown. Keep any gap in coverage across the same device lifetimes.
+static const char *validation_gap;
+
+void vk_validation_summary(char out[64], long errors) {
+    if (!errors && validation_gap) snprintf(out, 64, "%s", validation_gap);
+    else snprintf(out, 64, "%ld validation errors", errors);
+}
+
 static int create_instance(void) {
     mesa_cache_beside_exe();
     const char *ext[12];
     uint32_t n_ext = (uint32_t)gfx_window_vk_extensions(ext, 7);
     const char *layers[] = {"VK_LAYER_KHRONOS_validation"};
     int validate = cfg_bool("TOTK_VK_VALIDATION");
+    if (!validate) validation_gap = "validation off (TOTK_VK_VALIDATION=1 to enable)";
     if (validate && !layer_present(layers[0])) {
-        rt_log("vk: TOTK_VK_VALIDATION set but %s is not installed; continuing without", layers[0]);
+        validation_gap = "validation layer unavailable";
+        rt_log("vk: TOTK_VK_VALIDATION set but %s is unavailable; continuing without", layers[0]);
         validate = 0;
     }
     ab_want = cfg_bool("TOTK_ADDR_REPORT") && instance_ext_present(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
@@ -169,7 +179,10 @@ static int create_instance(void) {
                                        VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT : 0) |
                            (ab_want ? VK_DEBUG_UTILS_MESSAGE_TYPE_DEVICE_ADDRESS_BINDING_BIT_EXT : 0),
             .pfnUserCallback = debug_cb};
-        if (!f || f(g_vk.instance, &mi, NULL, &g_vk.messenger) != VK_SUCCESS) ab_want = 0;
+        if (!f || f(g_vk.instance, &mi, NULL, &g_vk.messenger) != VK_SUCCESS) {
+            ab_want = 0;
+            if (validate) validation_gap = "validation callback unavailable";
+        }
     }
     return 1;
 }
@@ -205,7 +218,33 @@ static int name_has(const char *s, const char *sub) {
     return 0;
 }
 
-// First discrete GPU with Vulkan 1.3, the required extensions and a graphics+present queue; TOTK_GPU_INDEX (index) or
+// Check the same feature bits when ranking adapters and when creating the selected device.
+static const char *missing_feature(const VkPhysicalDeviceFeatures *h, const VkPhysicalDeviceVulkan12Features *f12,
+                                   const VkPhysicalDeviceVulkan13Features *f13, const VkPhysicalDeviceDepthClipControlFeaturesEXT *clip) {
+    if (!f12->timelineSemaphore) return "timelineSemaphore";
+    if (!f13->dynamicRendering) return "dynamicRendering";
+    if (!f13->synchronization2) return "synchronization2";
+    if (!h->shaderStorageImageWriteWithoutFormat) return "shaderStorageImageWriteWithoutFormat";
+    if (!clip->depthClipControl) return "depthClipControl";
+    if (!h->shaderInt64) return "shaderInt64";
+    if (!h->samplerAnisotropy) return "samplerAnisotropy";
+    if (!h->independentBlend) return "independentBlend";
+    if (!h->geometryShader) return "geometryShader";
+    if (!h->textureCompressionBC) return "textureCompressionBC";
+    return NULL;
+}
+
+static const char *missing_device_feature(VkPhysicalDevice pd) {
+    VkPhysicalDeviceDepthClipControlFeaturesEXT clip = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_CONTROL_FEATURES_EXT};
+    VkPhysicalDeviceVulkan13Features f13 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = &clip};
+    VkPhysicalDeviceVulkan12Features f12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13};
+    VkPhysicalDeviceFeatures2 f2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &f12};
+    vkGetPhysicalDeviceFeatures2(pd, &f2);
+    return missing_feature(&f2.features, &f12, &f13, &clip);
+}
+
+// Prefer a discrete GPU with Vulkan 1.3, required extensions and features, and a graphics+compute+present queue; TOTK_GPU_INDEX (index) or
 // TOTK_GPU_NAME (case-insensitive part of the name) overrides.
 static int pick_device(void) {
     uint32_t n = 0;
@@ -234,6 +273,11 @@ static int pick_device(void) {
         uint32_t fam = find_gfx_family(pd[i], qp, nq);
         free(qp);
         if (fam == UINT32_MAX) { rt_log("vk: gpu %u skipped: no graphics+compute+present queue family", i); continue; }
+        // A sole device gets the full feature check in create_device. With alternatives, filter before scoring.
+        if (n > 1 && (miss = missing_device_feature(pd[i]))) {
+            rt_log("vk: gpu %u skipped: required feature missing on %s: %s", i, p.deviceName, miss);
+            continue;
+        }
         int score = (int)i == want ? 100 : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3
                   : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1;
         if (score > best_score) { best_score = score; best = (int)i; }
@@ -241,7 +285,7 @@ static int pick_device(void) {
     if (best < 0) {
         if (want >= 0) rt_log("vk: TOTK_GPU_INDEX=%d is not usable (see above)", want);
         else if (name && *name) rt_log("vk: no usable gpu matches TOTK_GPU_NAME=%s (see above)", name);
-        else rt_log("vk: no device with Vulkan 1.3 and the required extensions (see above)");
+        else rt_log("vk: no usable Vulkan 1.3 device (see above)");
         free(pd);
         return 0;
     }
@@ -263,6 +307,8 @@ static int pick_device(void) {
         }
     free(qp);
     rt_log("vk: using gpu %d: %s", best, g_vk.props.deviceName);
+    if (g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
+        rt_log("vk: warning: %s renders on the CPU. Expect very low frame rates.", g_vk.props.deviceName);
     return 1;
 }
 
@@ -434,17 +480,7 @@ static int create_device(void) {
         if (!vk_caps_gpl(&c->gpl, &gp)) { *gpl_link = NULL; n_ext -= 2; }
     }
     const VkPhysicalDeviceFeatures *h = &c->f2.features;
-    const char *miss = NULL;
-    if (!c->f12.timelineSemaphore) miss = "timelineSemaphore";
-    else if (!c->f13.dynamicRendering) miss = "dynamicRendering";
-    else if (!c->f13.synchronization2) miss = "synchronization2";
-    else if (!h->shaderStorageImageWriteWithoutFormat) miss = "shaderStorageImageWriteWithoutFormat";
-    else if (!c->clip.depthClipControl) miss = "depthClipControl";
-    else if (!h->shaderInt64) miss = "shaderInt64";
-    else if (!h->samplerAnisotropy) miss = "samplerAnisotropy";
-    else if (!h->independentBlend) miss = "independentBlend";
-    else if (!h->geometryShader) miss = "geometryShader";
-    else if (!h->textureCompressionBC) miss = "textureCompressionBC";
+    const char *miss = missing_feature(h, &c->f12, &c->f13, &c->clip);
     if (miss) { rt_log("vk: required feature missing on %s: %s", g_vk.props.deviceName, miss); free(c); return 0; }
     if (!c->fault.deviceFault) g_vk.has_device_fault = 0;   // vkGetDeviceFaultInfoEXT needs the feature, not just the extension
     if (!c->xfb.transformFeedback) g_vk.has_transform_feedback = 0;
@@ -648,12 +684,25 @@ void vk_device_fault_report(VkResult r) {
     }
     VkDeviceFaultCountsEXT n = {.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT};
     VkResult q = get(c->device, &n, NULL);
-    VkDeviceFaultAddressInfoEXT *ai = calloc(n.addressInfoCount + 1, sizeof *ai);
-    VkDeviceFaultVendorInfoEXT *vi = calloc(n.vendorInfoCount + 1, sizeof *vi);
+    if (q != VK_SUCCESS) {
+        rt_log("vk: device lost; vkGetDeviceFaultInfoEXT counts failed (%d)", (int)q);
+        plat_mutex_unlock(&lock);
+        return;
+    }
+    VkDeviceFaultAddressInfoEXT *ai = calloc(n.addressInfoCount ? n.addressInfoCount : 1, sizeof *ai);
+    VkDeviceFaultVendorInfoEXT *vi = calloc(n.vendorInfoCount ? n.vendorInfoCount : 1, sizeof *vi);
+    if (!ai || !vi) {
+        rt_log("vk: device lost; cannot allocate fault report (%u address infos, %u vendor infos)",
+               n.addressInfoCount, n.vendorInfoCount);
+        free(ai);
+        free(vi);
+        plat_mutex_unlock(&lock);
+        return;
+    }
     VkDeviceFaultInfoEXT info = {.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_INFO_EXT, .pAddressInfos = ai, .pVendorInfos = vi};
     uint64_t binary = n.vendorBinarySize;
     n.vendorBinarySize = 0;   // the vendor binary is not fetched; its size alone is logged
-    if (q == VK_SUCCESS && ai && vi) q = get(c->device, &n, &info);
+    q = get(c->device, &n, &info);
     if (q != VK_SUCCESS && q != VK_INCOMPLETE) {
         rt_log("vk: device lost; vkGetDeviceFaultInfoEXT failed (%d)", (int)q);
     } else {
@@ -702,7 +751,12 @@ int vk_selftest(void) {
 int probe_vkdevice(void) {
     int rc = vk_selftest();
     VkCtx *c = vk_ctx();
-    if (rc || !c) { printf("probe-vkdevice: FAILED (selftest %d)\n", rc ? rc : 1); vk_shutdown(); return 1; }
+    if (rc || !c) {
+        printf("probe-vkdevice: FAILED (selftest %d)\n", rc ? rc : 1);
+        vk_mem_shutdown();
+        vk_shutdown();
+        return 1;
+    }
     uint32_t v = c->props.apiVersion;
     printf("probe-vkdevice: device %d \"%s\" api %u.%u.%u, gfx queue family %u, transfer family %u%s, host import alignment %#x\n",
            c->device_index, c->props.deviceName, VK_API_VERSION_MAJOR(v), VK_API_VERSION_MINOR(v), VK_API_VERSION_PATCH(v),
@@ -713,7 +767,10 @@ int probe_vkdevice(void) {
            c->has_conditional_rendering, c->has_transform_feedback, c->has_provoking_vertex, c->has_robustness2,
            c->has_device_fault, c->has_memory_budget, c->has_buffer_device_address, c->has_fragment_shader_interlock,
            c->has_buffer_marker, c->has_nv_checkpoints, c->validation);
+    vk_mem_shutdown();   // vk_init created upload pools that must go before the allocator
     vk_shutdown();
-    printf("probe-vkdevice: %s (validation errors %ld)\n", g_errors_total ? "FAILED" : "passed", g_errors_total);
+    char validation[64];
+    vk_validation_summary(validation, g_errors_total);
+    printf("probe-vkdevice: %s (%s)\n", g_errors_total ? "FAILED" : "passed", validation);
     return g_errors_total ? 1 : 0;
 }

@@ -157,6 +157,8 @@
  "ui.firmware_help": "Dành cho văn bản tiếng Trung Giản thể, tiếng Hàn và tiếng Trung Phồn thể: thư mục Contents/registered của firmware, ví dụ từ Ryujinx hoặc Yuzu. Trình cài đặt sẽ sao chép phông chữ hệ thống của Switch từ đó vào thư mục cài đặt.",
  "ui.dlss": "Tải xuống NVIDIA DLSS (nvngx_dlss.dll) cho card đồ họa NVIDIA RTX",
  "ui.dlss_help": "Từ DLSS SDK của NVIDIA trên GitHub, theo giấy phép RTX SDK của NVIDIA (github.com/NVIDIA/DLSS). Thư viện này giúp các tùy chọn dlaa và DLSS hoạt động; nếu không có, các tùy chọn đó không có tác dụng.",
+ "ui.desktop_shortcut": "Tạo lối tắt trên màn hình nền",
+ "ui.shortcut_warning": "Đã cài đặt xong nhưng không thể tạo một số lối tắt.",
  "ui.fsr": "Tải xuống AMD FSR 4 (thư viện FSR SDK của AMD) cho card đồ họa AMD Radeon",
  "ui.fsr_help": "Từ FSR SDK của AMD trên GitHub, theo giấy phép FSR SDK của AMD (github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK). Thư viện này giúp lựa chọn AMD FSR 4 cho bộ nâng độ phân giải cảnh 3D hoạt động trên các card Radeon mà thư viện của AMD hỗ trợ FSR 4; nếu không có, lựa chọn đó không có tác dụng. Được chọn sẵn khi máy có card đồ họa AMD.",
  "ui.compressed_help": "Các tệp nén NSZ và XCZ dùng được ngay: trình cài đặt tự giải nén chúng (cho đến khi dữ liệu trò chơi được trích xuất xong, cần dung lượng trống bằng dung lượng của các tệp sau khi giải nén).",
@@ -187,6 +189,7 @@
  "ui.missing_keys": "Tệp khóa không tồn tại.",
  "ui.missing_firmware": "Thư mục firmware không tồn tại.",
  "ui.running_install": "Đang cài đặt",
+ "ui.running_rebuild": "Trò chơi sẽ tự khởi động lại khi quá trình biên dịch thành công.",
  "ui.running_resume": "Đang tiếp tục lần cài đặt trước",
  "ui.running_update": "Đang cập nhật bản cài đặt",
  "ui.state_started": "đã bắt đầu",
@@ -221,6 +224,7 @@
  "launcher.title": "Cài đặt TotK",
  "launcher.python_missing": "Các tệp cài đặt không đầy đủ: thiếu thư mục python bên cạnh TotK-Setup.exe. Hãy giải nén lại toàn bộ tệp lưu trữ và khởi động TotK-Setup.exe từ thư mục đã giải nén.",
  "lang.ja": "Tiếng Nhật",
+ "lang.auto": "Tự động",
  "lang.en-US": "Tiếng Anh (Mỹ)",
  "lang.en-GB": "Tiếng Anh (Anh)",
  "lang.fr": "Tiếng Pháp",
@@ -259,5 +263,10 @@
  "ui.merge_space_preview": "Disk space needed: about {need} GB (free: {free} GB)",
  "ui.preset": "Đề xuất cho máy tính này: {device}",
  "ui.preset_reset": "Đặt lại về đề xuất",
- "ui.preset_reset_done": "Đã đặt lại totk.ini về cấu hình đề xuất ({device})."
+ "ui.preset_reset_done": "Đã đặt lại totk.ini về cấu hình đề xuất ({device}).",
+ "ui.step_counter": "Bước {current} / {total}",
+ "ui.show_details": "Hiện chi tiết",
+ "ui.hide_details": "Ẩn chi tiết",
+ "ui.options_toggle": "▸ Tùy chọn & chi tiết",
+ "ui.options_hide": "▾ Ẩn tùy chọn & chi tiết"
 }

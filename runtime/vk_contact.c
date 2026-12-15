@@ -1,7 +1,7 @@
 // Screen-space contact shadows (TOTK_CONTACT_SHADOWS, percent strength, 0 = off). TotK fills a full-resolution
 // G-buffer whose targets include a B10G11R11 scene colour, an R32F linear depth (view distance / far) and a D32F depth
-// (is_gbuffer), lights it in half resolution, and then composites the lighting into that scene colour in one pass
-// whose only target is the scene colour, with a D16 depth that sorts pixels into material classes (is_composite).
+// (vk_pass.c vk_pass_gbuffer), lights it in half resolution, and then composites the lighting into that scene colour in one pass
+// whose only target is the scene colour, with a D16 depth that sorts pixels into material classes (vk_pass_is_composite).
 // When the pass after the composite begins, or a dispatch or copy comes first, runtime/shaders/contact_shadow.comp
 // marches each pixel of a surface facing the sun (normal from the linear depth) a short way toward the sun through the
 // linear depth and darkens the scene colour where the ray passes behind nearby geometry: the small shadows at feet,
@@ -9,8 +9,8 @@
 // they get no direct light to take away, and the colour the composite wrote already holds their ambient light and fog.
 // Transparent surfaces, the sky and post-processing come after, untouched.
 //
-// vk_contact_plan decides that in replay order and vk_contact_exec records it: a chunked replay's scan
-// plans the march (vk_exec.c scan_contact) and the chunk that holds its op records it.
+// vk_contact_plan decides that in replay order and vk_contact_exec records it, as the first row of vk_fx_hooks
+// (vk_pass.c): a chunked replay's scan plans the march (vk_exec.c scan_fx) and the chunk that holds its op records it.
 //
 // Inputs from the game, read where the march is planned from the fragment stage's uniform block c4 bound in the
 // composite pass (guest memory, so it may be one frame newer than the replay): the projection scales c4[7].x and
@@ -28,7 +28,7 @@
 //
 // Some caves get a sun visibility of 1 all the same (the Rauru Settlement Ruins well: every wall took contact shadows).
 // Each frame, before the G-buffer, the game renders one face of a cube around the camera into a 64x64 depth and reduces
-// it into one layer of a 16x16 R16F cube (is_enclosure): per texel clamp((distance - 5 m) / 5 m), 0 where geometry is
+// it into one layer of a 16x16 R16F cube (vk_pass.c vk_pass_is_enclosure): per texel clamp((distance - 5 m) / 5 m), 0 where geometry is
 // within 5 m. The march samples the upward face (layer 2) and leaves pixels alone while rock covers most of it.
 // TOTK_CONTACT_DEBUG=3 shows that cover in red (magenta: no cube in the frame).
 #include "vk.h"
@@ -42,6 +42,8 @@
 #include "host.h"
 #include "nvn_api.h"
 #include "vk_exec.h"
+#include "vk_pass.h"
+#include "vk_scene.h"
 
 static struct {
     int read, tried, ok, strength, debug, logged, logged_up;
@@ -51,11 +53,12 @@ static struct {
     VkPipeline pipe;
     VkSampler sampler;
     VkExecTarget scene, depth;         // the last G-buffer's scene colour and linear depth
+    VkExecTarget normal;               // and its normal target (slot 3); no img: that pass had none
     VkExecTarget sun;                  // this frame's half-resolution lighting target (is_lighting); no img: none seen
     uint64_t sun_frame;                // gfx_counters.frames when sun was taken: it serves that frame only
     int sun_missing;                   // the last march had no sun visibility
     unsigned sun_frames, sun_lines;    // marches since the visibility was last found or lost; log lines written
-    VkExecTarget encl;                 // the enclosure cube (is_enclosure), last seen at frame encl_frame; no img: none
+    VkExecTarget encl;                 // the enclosure cube (vk_pass_is_enclosure), last seen at frame encl_frame; no img: none
     uint64_t encl_frame;
     int pending;                       // the composite into scene ran; the march waits for the next pass
     uint64_t c4;
@@ -78,7 +81,7 @@ static int init(VkCtx *c) {
                                                       // 3: the overhead cover
     C.debug = e ? atoi(e) : 0;
     C.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding b[4] = {
+    VkDescriptorSetLayoutBinding b[5] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1,
@@ -86,10 +89,12 @@ static int init(VkCtx *c) {
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 3, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
+         .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 4, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT}};
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 4, .pBindings = b};
+                                           .bindingCount = 5, .pBindings = b};
     VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 64};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
                                      .pSetLayouts = &C.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
@@ -122,16 +127,12 @@ static int init(VkCtx *c) {
     return C.ok = 1;
 }
 
-// A G-buffer pass: a B10G11R11 scene colour, an R32F linear depth and a D32F depth, all one size, at least 640 wide.
-static int is_gbuffer(const VkExec *ex, const VkExecTarget **scene, const VkExecTarget **depth) {
-    *scene = *depth = NULL;
-    if (ex->pass_noatt || ex->pass_w < 640 || ex->depth.format != VK_FORMAT_D32_SFLOAT || ex->depth.level) return 0;
-    for (uint32_t i = 0; i < ex->pass_ncolor && i < 8; i++) {
-        const VkExecTarget *t = &ex->color[i];
-        if (!t->image || t->level || t->width != ex->pass_w || t->height != ex->pass_h) continue;
-        if (t->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 && !*scene) *scene = t;
-        if (t->format == VK_FORMAT_R32_SFLOAT && !*depth) *depth = t;
-    }
+// A G-buffer pass (vk_pass_gbuffer) with a B10G11R11 scene colour the march can write and an R32F linear depth.
+static int is_gbuffer(const VkExec *ex, const VkExecTarget **scene, const VkExecTarget **depth,
+                      const VkExecTarget **normal) {
+    VkPassGbuf g;
+    vk_pass_gbuffer(ex, &g);
+    *scene = g.scene, *depth = g.lin_depth, *normal = g.normal;
     return *scene && *depth && (*scene)->img && ((*scene)->img->usage & VK_IMAGE_USAGE_STORAGE_BIT);
 }
 
@@ -145,25 +146,9 @@ static void mem_barrier(VkCommandBuffer cb) {
     vkCmdPipelineBarrier2(cb, &d);
 }
 
-// The half-resolution lighting pass after the G-buffer: eight targets at half the scene's size, the first RGBA8.
-static int is_lighting(const VkExec *ex) {
-    const VkExecTarget *t = &ex->color[0];
-    return C.scene.image && ex->pass_ncolor == 8 && t->image && t->img && !t->level &&
-           t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w * 2 == C.scene.width && ex->pass_h * 2 == C.scene.height;
-}
-
-// The game's enclosure cube: one 16x16 R16F target, a layer of a six-layer image, the pass's only target.
-static int is_enclosure(const VkExec *ex) {
-    const VkExecTarget *t = &ex->color[0];
-    return ex->pass_ncolor == 1 && t->image && t->img && !t->level && t->format == VK_FORMAT_R16_SFLOAT &&
-           t->width == 16 && t->height == 16 && t->img->layers == 6 && t->base_layer < 6;
-}
-
-// The lighting composite: the remembered scene colour as the only target, with a D16 depth of its size.
-static int is_composite(const VkExec *ex) {
-    return C.scene.image && ex->pass_ncolor >= 1 && ex->color[0].image == C.scene.image && !ex->color[0].level &&
-           ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_w == C.scene.width && ex->pass_h == C.scene.height;
-}
+// The lighting pass and the composite of the remembered scene colour (vk_pass.c).
+static int is_lighting(const VkExec *ex) { return vk_pass_is_lighting(ex, &C.scene); }
+static int is_composite(const VkExec *ex) { return vk_pass_is_composite(ex, &C.scene); }
 
 // The frames presented so far. The replay and the plan run in the order of the game's submissions and presents (the
 // replay thread handles a present after the submissions queued before it), so the value names the frame being replayed.
@@ -174,12 +159,12 @@ static uint64_t frame_now(void) {
 int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (!vk_contact_strength()) return 0;
     if (pass) {
-        const VkExecTarget *scene, *depth;
+        const VkExecTarget *scene, *depth, *normal;
         // The camera block: c4 of the fragment stage, 0x940 bytes. The composite binds it only after its pass begins, so
         // the newest one seen at any pass start serves.
         const p_bind_buf *b = &ex->ubo[1][1];
         if (b->addr && b->size == 0x940) C.c4 = b->addr;
-        if (is_gbuffer(ex, &scene, &depth)) {
+        if (is_gbuffer(ex, &scene, &depth, &normal)) {
             C.pending = 0;
             // A later G-buffer pass into the same scene colour and depth continues this frame's scene after its
             // lighting pass (the cooking scene draws one): keep the sun visibility, or the frame's march finds none.
@@ -189,10 +174,11 @@ int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
             int same = C.sun.img && C.sun_frame == frame_now() && C.scene.image == scene->image &&
                        C.depth.image == depth->image;
             C.scene = *scene, C.depth = *depth;
+            C.normal = normal ? *normal : (VkExecTarget){0};   // never another pass's: an eight-slot pass may have none
             if (!same) C.sun = (VkExecTarget){0};
             return 0;
         }
-        if (is_enclosure(ex)) {
+        if (vk_pass_is_enclosure(ex)) {
             C.encl = ex->color[0];   // a frame may hold more than one G-buffer pass: kept by frame, not reset there
             C.encl_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
             return 0;
@@ -217,7 +203,7 @@ int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (!(ll > 1e-6f) || !(px > 0) || !(py > 0) || !(zfar > 1)) return 0;
     float w = (float)C.scene.width, h = (float)C.scene.height;
     uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
-    *j = (VkExecJob){.scene = C.scene, .depth = C.depth, .sun = sun,
+    *j = (VkExecJob){.scene = C.scene, .depth = C.depth, .sun = sun, .normal = C.normal,
                      // The game renders one face per frame but skips some frames (about one in nine in the
                      // Rauru well): a cube from up to 30 frames back serves, or the march flickered on and off.
                      .encl = fr - C.encl_frame <= 30 ? C.encl : (VkExecTarget){0},
@@ -268,6 +254,8 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
     pcv[12] = (float)C.debug;
     pcv[13] = 1.0f;   // a sun visibility view (the shader scales the darkening by it)
     pcv[14] = up ? 1.0f : 0.0f;
+    VkImageView nv = vk_scene_normal_view(&j->normal, &j->scene);   // the shading normal, when the frame has one
+    pcv[15] = nv ? 1.0f : 0.0f;
     if (!C.logged) {
         C.logged = 1;
         rt_log("vk: contact shadows on a %ux%u scene, sun toward %.3f %.3f %.3f (view space), far %g; "
@@ -279,8 +267,9 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
     }
     VkDescriptorImageInfo ii = {C.sampler, in, VK_IMAGE_LAYOUT_GENERAL}, oi = {VK_NULL_HANDLE, out, VK_IMAGE_LAYOUT_GENERAL},
                           si = {C.sampler, sun, VK_IMAGE_LAYOUT_GENERAL},
-                          ui = {C.sampler, up ? up : in, VK_IMAGE_LAYOUT_GENERAL};     // not read without an up view
-    VkWriteDescriptorSet w[4] = {
+                          ui = {C.sampler, up ? up : in, VK_IMAGE_LAYOUT_GENERAL},     // not read without an up view
+                          ni = {C.sampler, nv ? nv : in, VK_IMAGE_LAYOUT_GENERAL};     // nor this one without a normal
+    VkWriteDescriptorSet w[5] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1,
@@ -288,9 +277,11 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &si},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1,
-         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ui}};
+         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ui},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4, .descriptorCount = 1,
+         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ni}};
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.pipe);
-    rec_push(C.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.layout, 0, 4, w);
+    rec_push(C.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.layout, 0, 5, w);
     vkCmdPushConstants(cb, C.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pcv, pcv);
     vkCmdDispatch(cb, (j->scene.width + 7) / 8, (j->scene.height + 7) / 8, 1);
     vk_texture_storage_written(j->scene.img);   // the march wrote the scene colour: a fence write-back snapshot made before is stale
@@ -300,16 +291,6 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
 }
 
 // The sequential replay's hooks; a chunk leaves the marches to the scan.
-void vk_contact_pass_begin(VkExec *ex) {
-    VkExecJob j;
-    if (!ex->chunked && vk_contact_plan(ex, 1, &j)) vk_contact_exec(ex, &j);
-}
-
-void vk_contact_flush(VkExec *ex) {
-    VkExecJob j;
-    if (!ex->chunked && C.pending && vk_contact_plan(ex, 0, &j)) vk_contact_exec(ex, &j);
-}
-
 void vk_contact_release(void) {
     VkCtx *c = vk_ctx();
     if (!c || !C.tried) return;

@@ -8,6 +8,7 @@
 #include "bench.h"
 #include "cfg.h"
 #include "flight.h"
+#include "problem_report.h"
 #include "gfx.h"
 #include "host.h"
 #include "perfmon.h"
@@ -301,6 +302,7 @@ void perf_present(uint64_t frame) {
     if (__atomic_load_n(&overlay, __ATOMIC_RELAXED))   // the overlay's only cost while it is off: this branch
         perfmon_frame(now, d, frame_ns, rep, __atomic_load_n(&counts[PERF_CNT_TEX_UP], __ATOMIC_RELAXED));
     bench_frame(frame, now, d, frame_ns);
+    problem_report_frame(frame, now, d, frame_ns);   // the last seconds' frame times for a problem report
     kern_core_diag_frame(frame, d);
     if (flight_on) flight_frame(frame, now, d, frame_ns, counts);
     if (!(rt_trace & RT_TRACE_PERF)) {

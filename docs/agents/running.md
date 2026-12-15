@@ -56,11 +56,12 @@ scene you expected. Title menus on a slow boot eat presses, and runs of one scri
 |---|---|
 | pictures over a time span | `TOTK_SHOTS=w<lo>-<hi>:<step>` (world seconds) and `TOTK_SHOTS_DIR`; 480x270 by default |
 | the frames around a hitch or a one-frame glitch | `TOTK_FLIGHT=1`: keeps the last 600 frames with timings and thumbnails, dumps on F8, on a frame over `TOTK_FLIGHT_SPIKE_MS` or at `TOTK_FLIGHT_AT=<frame>`; `python tools/flight_view.py <dump dir>` lists the worst frames and writes a contact sheet |
-| every render pass of one frame | `TOTK_DUMP=<frame>` and `TOTK_DUMP_DIR`: a PNG per pass target plus `passes.txt` (draws, bound textures with swizzles, storage buffers, copies, clears) and `images.txt`; `TOTK_DUMP_BUF` adds a guest buffer |
+| every render pass of one frame | `TOTK_DUMP=<frame>` (or `w<ms>`: the first frame at that world-clock time, which a scripted run reaches at another frame number each time; `TOTK_DUMP_LOG` takes the same form and then logs each frame's world time) and `TOTK_DUMP_DIR`: a PNG per pass target plus `passes.txt` (draws, bound textures with swizzles, storage buffers, copies, clears) and `images.txt`; `TOTK_DUMP_BUF` adds a guest buffer |
 | Vulkan misuse | `TOTK_VK_VALIDATION=1` (needs the Vulkan SDK), run into the world; compare the message kinds with a run without your change. The layer caps repeats, so counts are not totals |
 | which pass the GPU was in at a device lost | the `vk: pass marks` lines; on by default on AMD, `TOTK_PASS_CRUMBS=1` elsewhere |
 | which object held the address of a GPU memory fault | `TOTK_ADDR_REPORT=1` (off by default: it slows recording, on AMD's Windows driver more and more over a session); the `vk: fault address` lines after the device lost |
 | a crash | the crash report at the end of the log: exception, guest and host addresses, registers |
+| what a player saw, from their machine | their problem report zip (Ctrl+F8, `runtime/problem_report.c`, [tester-guide.md](../tester-guide.md#save-a-problem-report)): `video.avi` (MJPEG, the last 20 s at 15 fps; extract frames with `ffmpeg -i video.avi -vf fps=5 f%03d.png`), `frametimes.tsv` and `inputs.tsv` on the same clock as `video_frames.tsv` (ms before the report), `report.txt` with the player position, mods and settings, and the log |
 | a run on a large card that acts like a small one | `TOTK_VRAM_LIMIT_MIB=<MiB>` |
 
 Frame dumps: a draw's argument lines come before its pass header. Pass numbers shift between runs, so find a pass by

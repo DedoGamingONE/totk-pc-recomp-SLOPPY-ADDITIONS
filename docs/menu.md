@@ -40,7 +40,7 @@ row in General.
 | 2 | **Lighting** | 17 | shadows, ambient occlusion, SSR, SSGI, hardware ray tracing, cel shading |
 | 3 | **Anti-aliasing** | 6 | FXAA, SMAA, MSAA, the supersampling filter, and what MSAA costs |
 | 4 | **Color** | ~45 | the colour grading, LUT and HDR output (see below) |
-| 5 | **Camera** | 3 | the game's own camera: field of view and the 16:9 width |
+| 5 | **Camera** | ~11 | the game's own camera: field of view, the 16:9 width, first person and the inventory camera |
 | 6 | **Free camera** | ~19 | the free camera and the film tools: lens, flight, slow motion, spline path, depth of field |
 | 7 | **Controls** | ~21 | pad, motion, rumble, mouse, gameplay, analog sticks |
 | 8 | **Keybinds** | page | port hotkeys (screenshots, free camera, color bypass, quick save, cursor, walk), fixed shortcuts, Switch button remapping |
@@ -60,7 +60,8 @@ immediate), Graphics card. **Performance:** the overlay (cycles `off → fps →
 profiler view, with *Pin profiler baseline* and *Export pipeline CSV* when the overlay is on `pipeline`.
 
 **Picture:** Game resolution, HUD width, 3D render scale, Dynamic resolution, Scaling to the window (FSR 1 / bilinear),
-FSR sharpness, Picture shape, Movie shape, Texture filtering, Grass range, Steady detail under load. **Upscaling:**
+FSR sharpness, Picture shape, Movie shape, Texture filtering, Grass range, Draw distance (off, 1.20×, 1.35×,
+1.50×; restart), Steady detail under load. **Upscaling:**
 the scene upscaler, DLSS model, character trails, fixed exposure, particles after DLAA, Low Latency.
 
 ## Lighting
@@ -102,8 +103,15 @@ menu brightness, highlight hue correction.
 
 ## Camera
 
-The game's own camera, and nothing else: **Field of view** and **Keep the 16:9 width**. The last row says where the free
-camera went and opens that tab.
+The game's own camera: **Field of view** and **Keep the 16:9 width**, then **First person** (game 1.2.1 and 1.4.3,
+off by default). First person puts the camera at Link's eyes and hides his body; the normal camera returns for bow
+aim, the Purah Pad scope, dialogue, menus, cutscenes and the free camera. Its sliders set the field of view (75° by
+default), the eye height and how far forward the eye sits. The last row says where the free camera went and opens
+that tab. [Screenshot](settings-gallery.md#first-person-camera)
+
+**Inventory camera** (game 1.2.1 and 1.4.3, off by default) frames the inventory's Link by the item under the cursor.
+**L3** (Left Ctrl) switches between the item's shot and the whole of Link; *Camera glide time*, *Show item after* and
+*Show items at once* set how it moves. [Screenshot](settings-gallery.md#inventory-camera)
 
 ## Free camera
 
@@ -135,10 +143,13 @@ bokeh highlight gain.
 
 Input, devices and gameplay conveniences, plus jumps to **Keybinds** and **Free camera**.
 
-**Pad:** Button layout, Button prompts, Restart now. **Motion:** motion controls, gyro bias calibration, calibrate gyro,
-gyro drift learning at rest. **Vibration:** strength, curve, trigger vibration (Xbox). **Mouse:** mouse camera,
+**Pad:** Gamepad only (keyboard and mouse ignored while a controller is connected), Button layout (Nintendo,
+Xbox, Western or automatic), Button prompts, Restart now. **Motion:** motion controls, gyro bias calibration, calibrate gyro,
+gyro drift learning at rest. **Vibration:** strength, curve, trigger vibration (Xbox). **Mouse:** mouse capture (off frees the cursor for other programs while you play with a gamepad), mouse camera,
 sensitivity, mouse in the game's menus, left click on the map, clicks in dialogue, game pointer. **Gameplay:** quick
-save and load, walk scale, gameplay tweaks. **Sticks:** left and right dead zone, stick camera speed.
+save and load, walk scale, Exit to Desktop in the game's menus (1.4.3), gameplay tweaks. **Sticks:** left and right dead zone, stick camera speed.
+**DualSense (PS5):** adaptive triggers (off by default) and their strength, the lightbar colour and the controller's
+battery level. Other controllers ignore these rows.
 
 ## Keybinds
 
@@ -156,7 +167,8 @@ All remappable bindings and port hotkeys in one place (`runtime/ui/binds_page.cp
 
 **Volume** adjusts the master level from 0 to 200% and starts at 100%. Music, SFX and Voice each have a separate
 0–100% slider. Five switches mute the pickup chime, talk cue, action cue, pouch-full cue and dialogue clicks
-individually after a restart. Choose stereo or surround and the output device here too. [Screenshot](settings-gallery.md#sound)
+individually after a restart. **Mute in the background** (on by default) fades the sound out while another window is
+in front. Choose stereo or surround and the output device here too. [Screenshot](settings-gallery.md#sound)
 
 ## General
 
@@ -166,6 +178,13 @@ for live view support in the updated ZGW companion app map editions) and Coordin
 to a file for the companion app, with nothing drawn). **Language:** Game language, Menu language.
 **Presence:** Discord Rich Presence. **Build:** the port version and the game update — what a bug report asks for first,
 and where it moved when the title line became the tab strip.
+
+**Background and saves.** *Frame rate in the background* caps the frame rate while another window is in front (off
+by default). *Save commit backups* and *Save boot snapshots* set how many automatic save backups stay in
+`save-backup` (3 and 10).
+
+**Menu theme.** Default (black pyramid), Zonai, Sheikah, Blood Moon, Light, Ryan Keijzer or Custom; the change is
+immediate. Custom picks each menu colour, saves and loads palettes and sets the menu font. [Compare them](settings-gallery.md#menu-themes)
 
 **Menu background.** Put a PNG, JPG, BMP or TGA in `backgrounds` next to the executable. Select **Reload list**
 and choose **Background image**. The default is Off. [Compare the fit options](settings-gallery.md#menu-backgrounds).
@@ -193,7 +212,8 @@ in six sections**, the best-organised tab in the menu:
 ## Amiibo, Mods, Texture packs, Cheats
 
 **Amiibo** is a page rather than a settings tab (`runtime/ui/amiibo_page.cpp`); its files live in `amiibo/`. **Mods** is
-the installed list with *Rebuild the game now* and *Open mods folder* ([mods.md](mods.md)). **Texture packs** shows
+the installed list with *Rebuild the game now* and *Open mods folder* ([mods.md](mods.md)), each `.tkcl` mod's own
+options, and the built-in **Flowing garments** (game 1.4.3, off by default). **Texture packs** shows
 whether the HDPacks 4K texture pack is installed, opens its Nexus Mods download page, imports the downloaded archive
 into the mods folder, lists every texture pack with its switch and memory cost, and repeats the texture compression
 choice ([mods.md](mods.md#hd-texture-packs)). **Cheats** opens with the
@@ -212,7 +232,8 @@ The split above was made because three tabs carried most of the rows and two car
 
 ## Quality of life
 
-Descend and the higher Ultrahand limit are on by default. Durability numbers and Hide item sparkle start off.
+Descend and the higher Ultrahand limit are on by default (the limit works on 1.2.1 and 1.4.3). Durability numbers, Hide
+item sparkle and Hide quest hint start off.
 
 | row | what it does |
 |---|---|
@@ -220,3 +241,4 @@ Descend and the higher Ultrahand limit are on by default. Durability numbers and
 | Durability numbers | while the weapon (right), bow (right while aiming) or shield (left) quick-select is open, draws the hovered item's remaining uses above the selection frame, hidden while the strip slides and shown again once the cursor locks on the next item. The equipped item's count comes live from the durability read hook, and any other hovered item's from GameData by its offset from the equipped slot. Game versions 1.2.1 and 1.4.3; nothing is drawn while infinite durability is on. Off (the default) is the stock strip |
 | Descend | While aiming Ascend, press Left stick click to aim down. A greyed-out row explains what prevents it from running and names any mod that replaces it. [Troubleshooting](controls.md#descend-with-remapped-controls) |
 | Hide item sparkle | Removes the glint on items on the ground after restart. You can still pick them up. |
+| Hide quest hint in speech bubbles | Removes the red quest icon from NPC speech bubbles. Off by default. |

@@ -50,6 +50,31 @@ The game keeps running behind other windows (`assume_focus = 0` in `totk.ini` pa
 the first minutes of play can stutter.
 Play into the open field (load a save, walk around for a minute, fight something if you can), then close the window.
 
+## Save a problem report
+
+When something looks or behaves wrong, press **Ctrl+F8** (or **F1 → Advanced → Save problem report**) right after it
+happens. The game saves `reports\totk-report-<date>-<time>.zip` next to `totk.exe`, and **Open reports folder** in the
+same group shows it. Attach the zip to your bug report and say in a sentence what went wrong and how many seconds
+before the end of the video.
+
+| File | What it holds |
+|---|---|
+| `report.txt` | build, game version, where Link stood, the mods and whether they were on, GPU, driver, CPU, RAM and every setting |
+| `video.avi` | the last 20 seconds at 854x480 and 15 frames a second, without the settings menu; only with **Problem recorder** on |
+| `video_frames.tsv` | each video frame's time before the report and its game frame number |
+| `screenshot.jpg` | the picture at full size when the report was saved |
+| `frametimes.tsv` | every frame of those seconds: how long it took and how long it waited for shaders |
+| `inputs.tsv` | the controller input of those seconds, one line per change |
+| `log.txt` | the log of this run (its start and its last 3 MB when it is longer) |
+
+**Problem recorder** (Advanced tab, `problem_rec = 1`, off by default) keeps the video. It costs about 3 ms of one CPU
+core 15 times a second and about 20 MB of memory, so turn it on while you look for a bug, not for every session. The
+zip stays under 10 MB, the upload limit of a Discord message: the video's quality follows the scene, and when a
+detailed scene still runs over, the report keeps the newest seconds that fit.
+
+The text files have your Windows user name and computer name replaced by `<user>` and `<computer>`. A report holds no
+keys, saves or game files; the video and the screenshot show the game as you saw it.
+
 ## Choosing the GPU
 
 A laptop with an iGPU and a discrete GPU, or two cards, lists every GPU at the top of the log (`vk: gpu 0: ...`).
@@ -73,7 +98,8 @@ report a problem with mods, list them with their download links.
 2. GPU model, driver version, CPU, RAM, and whether it is a laptop. Copy system info in the settings menu's Advanced
    tab (F1) puts these and your changed settings on the clipboard. Say which game update you ran.
 3. What you saw: how far it got (menu, loading, field), roughly how smooth it ran, and screenshots of anything wrong
-   (black or missing areas, flickering, wrong colours, missing grass). Win+Shift+S is fine.
+   (black or missing areas, flickering, wrong colours, missing grass). A [problem report](#save-a-problem-report)
+   (Ctrl+F8) right after it happens carries the video, a screenshot and the log at once.
 4. If it crashed or hung: what you were doing. The log of that run ends with the crash report, so send it whole.
 5. For a bug you can trigger again: a recording of your input (`set TOTK_INPUT_RECORD=input.txt`, see
    [controls.md](controls.md), "Scripted input") and the save you started from.
