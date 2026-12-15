@@ -170,8 +170,8 @@ nothing says the place is unavailable. A selection survives a change of source w
 the new data; otherwise the panel says it is not on this map. Two places with the same name keep separate
 IDs (test_same_label_keeps_two_ids).
 
-The old patcher's external wiki links opened ZGW's own pages. The companion offers no external link: a
-vanilla destination needs a decision (see PLAN-companion section 7).
+The old patcher's external wiki links opened ZGW's own pages. The companion offers no external link: the
+map stays self-contained (the user's decision of 2026-12-16).
 
 ## Optional ZGW data
 
@@ -229,6 +229,6 @@ import changed nothing.
 
 ## Open
 
-Opened chests, dungeon floors, external wiki
-links, Linux desktop, packaged upgrade and frame-time measurements remain open. The map reads visit
-flags only, separately from quest or shrine completion.
+Opened chests, dungeon floors, Linux desktop, packaged upgrade and frame-time measurements remain open. The
+map reads visit flags only, separately from quest or shrine completion. The release checks and what they did not cover are in
+[map-release-checks.md](map-release-checks.md).

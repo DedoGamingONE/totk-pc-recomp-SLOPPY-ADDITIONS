@@ -2,9 +2,12 @@
 import hashlib
 import json
 import os
+import re
+import subprocess
 import struct
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -357,6 +360,107 @@ class MapTest(unittest.TestCase):
         self.assertEqual(again['fingerprint'], mod['fingerprint'])
         self.assertEqual(len(api_map.chest_list(app, {}, {'v': again['fingerprint']})[1]['chests']), len(modded))
 
+    def test_rapid_switches_keep_the_newest_or_the_working_map(self):
+        app = self.isolated()
+        zgw = self.root / 'chosen-mod'
+        zgw.mkdir()
+        gate, entered = threading.Event(), threading.Event()
+
+        class Fake:
+            def __init__(self, folder, mod=None):
+                if mod and 'slow' in str(mod):
+                    entered.set()
+                    gate.wait(10)
+                if mod and 'bad' in str(mod):
+                    raise ValueError('broken')
+                self.folder, self.zgw = folder, mod
+                self.view = {'source': 'ZGW' if mod else 'vanilla'}
+
+        def late(target):
+            replies = []
+            thread = threading.Thread(target=lambda: replies.append(api_map.open_map(app, {}, {'zgw': str(target)})))
+            thread.start()
+            self.assertTrue(entered.wait(10))
+            return thread, replies
+
+        slow = self.root / 'slow-mod'
+        slow.mkdir()
+        with patch.object(api_map, 'Atlas', Fake):
+            api_map.open_map(app, {}, {'folder': str(self.folder)})
+            # A slow ZGW load answered after a newer vanilla choice is dropped; vanilla stays shown and stored.
+            thread, replies = late(slow)
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'vanilla'})[1]['source'], 'vanilla')
+            gate.set()
+            thread.join()
+            self.assertEqual(replies[0][0], 409)
+            self.assertEqual(app.data['atlas'].view['source'], 'vanilla')
+            self.assertIsNone(paths.read_json(self.state / 'map-source.json')['zgw'])
+            # A newer choice that fails also drops the older one in flight: the map shown before both stays.
+            working = app.data['atlas']
+            gate.clear(), entered.clear()
+            bad = self.root / 'bad-mod'
+            bad.mkdir()
+            thread, replies = late(slow)
+            self.assertEqual(api_map.open_map(app, {}, {'zgw': str(bad)})[0], 422)
+            gate.set()
+            thread.join()
+            self.assertEqual(replies[0][0], 409)
+            self.assertIs(app.data['atlas'], working)
+
+    def test_clean_start_touches_no_mod_files(self):
+        """A file-access trace (Python audit hooks) of a fresh companion: start, the map page's calls, and with
+        COMPANION_TEST_ROMFS a real vanilla map. Every path opened or listed stays in the state folder, the input
+        or the Python installation, and nothing names ZGW, the old map or Zelda Dungeon."""
+        romfs = os.environ.get('COMPANION_TEST_ROMFS', '')
+        script = r"""
+import json, os, sys
+seen = []
+sys.addaudithook(lambda event, args: seen.append((event, str(args[0]))) if event in (
+    'open', 'os.listdir', 'os.scandir', 'glob.glob', 'os.mkdir', 'os.rename', 'os.remove', 'shutil.copyfile') and args
+    and isinstance(args[0], (str, bytes, os.PathLike)) else None)
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from installer.companion import api_map, server
+state, romfs = Path(sys.argv[2]), sys.argv[3]
+app = server.App(state, install=state / 'no-install')
+replies = [api_map.open_map(app, {}, {})[0], api_map.prefs(app, {}, None)[0], api_map.marks(app, {}, None)[0]]
+if romfs:
+    status, view = api_map.open_map(app, {}, {'folder': romfs})
+    replies.append(status)
+    replies.append(api_map.chest_list(app, {}, {'v': view.get('fingerprint')})[0])
+print(json.dumps({'replies': replies, 'seen': seen}))
+"""
+        r = subprocess.run([sys.executable, '-c', script, str(ROOT), str(self.state), romfs], capture_output=True,
+                           text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(out['replies'], [422, 200, 200] + ([200, 200] if romfs else []))
+        # In a release ROOT is the install's build-kit, the setup's own files; the install's mods folder is beside it.
+        allowed = [str(self.state), str(ROOT), sys.base_prefix, sys.prefix, tempfile.gettempdir()] + ([romfs] if romfs else [])
+        norm = lambda p: os.path.normcase(os.path.abspath(p))
+        for event, path in out['seen']:
+            if path.isdigit():
+                continue   # a file descriptor
+            self.assertFalse(re.search(r'zgw|app\.asar|compendium|zelda.?dungeon|map-progress', path, re.I),
+                             f'{event} {path}')
+            self.assertTrue(any(norm(path).startswith(norm(a)) for a in allowed), f'{event} {path}')
+        if os.environ.get('COMPANION_TEST_TRACE'):
+            areas = sorted({os.path.relpath(p, ROOT).split(os.sep)[0] if norm(p).startswith(norm(ROOT)) else
+                            'state' if norm(p).startswith(norm(self.state)) else 'temp' if norm(p).startswith(norm(tempfile.gettempdir())) else 'romfs' if romfs and
+                            norm(p).startswith(norm(romfs)) else 'python' for _, p in out['seen'] if not p.isdigit()})
+            print('trace:', len(out['seen']), 'events in', areas, file=sys.stderr)
+
+    def test_package_has_no_developer_paths_or_data(self):
+        """The release copies installer/ without __pycache__ (tools/make_release.py build_sources): the companion
+        ships only its code, page files and the Leaflet licence, with no absolute paths, data files or fixtures."""
+        shipped = [p for p in (ROOT / 'installer' / 'companion').rglob('*') if p.is_file() and '__pycache__' not in p.parts]
+        self.assertTrue(shipped)
+        for p in shipped:
+            self.assertIn(p.suffix, {'.py', '.js', '.css', '.html', '.svg', '.txt'}, p)
+            self.assertLess(p.stat().st_size, 300_000, p)
+            text = p.read_text(encoding='utf-8')
+            self.assertFalse(re.search(r'\b[A-Za-z]:[\\/]+(?:Users|totk|TOTK|Switch)|/home/\w|F:/totk', text), p)
+
     def test_story_preference(self):
         app = self.isolated()
         defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
@@ -418,6 +522,11 @@ class MapTest(unittest.TestCase):
         self.assertEqual(stored['legacy']['pending']['rom:loc:Twin'], False)
         for bad in ({'id': 'x'}, {'id': '', 'done': True}, {'id': 'x', 'done': 1}):
             self.assertEqual(api_map.marks(app, {}, bad)[0], 400)
+        # A restart (a new companion on the same state folder) keeps the marks, the choices and the import record.
+        again = server.App(self.state, install=self.root / 'empty')
+        self.assertEqual(api_map.marks(again, {}, None)[1], api_map.marks(app, {}, None)[1])
+        self.assertEqual(api_map.prefs(again, {}, None)[1]['chests'], True)
+        self.assertEqual(api_map.import_legacy(again, {}, {'path': str(legacy)})[1]['already'], True)
 
     def test_old_missing_and_stale_feed(self):
         feed = self.root / 'position.json'
