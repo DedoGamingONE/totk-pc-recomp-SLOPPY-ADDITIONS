@@ -268,7 +268,5 @@
  "ui.show_details": "詳細を表示",
  "ui.hide_details": "詳細を隠す",
  "ui.options_toggle": "▸ オプションと詳細",
- "ui.options_hide": "▾ オプションと詳細を隠す",
- "ui.desktop_shortcut": "デスクトップにショートカットを作成する",
- "ui.shortcut_warning": "インストールは完了しましたが、一部のショートカットを作成できませんでした。"
+ "ui.options_hide": "▾ オプションと詳細を隠す"
 }

@@ -268,7 +268,5 @@
  "ui.show_details": "Mostrar detalles",
  "ui.hide_details": "Ocultar detalles",
  "ui.options_toggle": "▸ Opciones y detalles",
- "ui.options_hide": "▾ Ocultar opciones y detalles",
- "ui.desktop_shortcut": "Crear un acceso directo en el escritorio",
- "ui.shortcut_warning": "La instalación terminó, pero no se pudieron crear todos los accesos directos."
+ "ui.options_hide": "▾ Ocultar opciones y detalles"
 }

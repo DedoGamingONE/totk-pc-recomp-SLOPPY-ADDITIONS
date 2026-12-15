@@ -268,7 +268,5 @@
  "ui.show_details": "Details anzeigen",
  "ui.hide_details": "Details ausblenden",
  "ui.options_toggle": "▸ Optionen & Details",
- "ui.options_hide": "▾ Optionen & Details ausblenden",
- "ui.desktop_shortcut": "Desktopverknüpfung erstellen",
- "ui.shortcut_warning": "Die Installation ist abgeschlossen, aber einige Verknüpfungen konnten nicht erstellt werden."
+ "ui.options_hide": "▾ Optionen & Details ausblenden"
 }

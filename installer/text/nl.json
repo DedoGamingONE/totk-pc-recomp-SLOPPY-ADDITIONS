@@ -268,7 +268,5 @@
  "ui.show_details": "Details tonen",
  "ui.hide_details": "Details verbergen",
  "ui.options_toggle": "▸ Opties en details",
- "ui.options_hide": "▾ Opties en details verbergen",
- "ui.desktop_shortcut": "Snelkoppeling op het bureaublad maken",
- "ui.shortcut_warning": "De installatie is voltooid, maar sommige snelkoppelingen konden niet worden gemaakt."
+ "ui.options_hide": "▾ Opties en details verbergen"
 }
