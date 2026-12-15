@@ -40,6 +40,8 @@ static const char kGfxCostMovieAspect[] =
     "GPU cost: none — affects pre-rendered cutscene framing only.";
 static const char kGfxCostAniso[] =
     "GPU cost: tiny (<0.2 ms even at 16x on modern GPUs) — set 16x on desktop GPUs; lower only on very weak integrated GPUs.";
+static const char kGfxCostDrawDistance[] =
+    "GPU and CPU cost: low to moderate (more scenery stays drawn; 32-64 MiB more actor heap) — lower first in dense areas.";
 static const char kGfxCostGrassRange[] =
     "GPU cost: moderate to high (CPU+GPU foliage draw grows with distance) — keep 1x on handhelds, raise 1.5x-2x on fast PCs.";
 static const char kGfxCostLodBias[] =
@@ -147,6 +149,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_ANISO", kGfxCostAniso},
     {"TOTK_GRASS_RANGE", kGfxCostGrassRange},
     {"TOTK_LOD_BIAS", kGfxCostLodBias},
+    {"TOTK_DRAW_DISTANCE", kGfxCostDrawDistance},
     {"TOTK_LOD_STEADY", kGfxCostLodSteady},
     {"TOTK_SCENE_UPSCALER", kGfxCostSceneUpscaler},
     {"TOTK_DLSS", kGfxCostDlssMode},

@@ -1200,6 +1200,15 @@ static void row_grass_range(void) {
     opt_choice_list("TOTK_GRASS_RANGE", UI_MENU_GRASS_RANGE, vals, names, 6, UI_MENU_GRASS_RANGE_DESC);
 }
 
+// TOTK_DRAW_DISTANCE (draw_distance.c): the static actors' draw radii and the LOD middle band, with the actor heaps
+// grown to hold the extra actors (resolution.c res_heapdef_build)
+static void row_draw_distance(void) {
+    static const char *const vals[] = {"off", "subtle", "balanced", "extended"};
+    const char *names[4] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_DRAW_DISTANCE_SUBTLE),
+                            menu_text(UI_MENU_DRAW_DISTANCE_BALANCED), menu_text(UI_MENU_DRAW_DISTANCE_EXTENDED)};
+    opt_choice_list("TOTK_DRAW_DISTANCE", UI_MENU_DRAW_DISTANCE, vals, names, 4, UI_MENU_DRAW_DISTANCE_DESC);
+}
+
 static void row_gpu(void) {
     const char *vals[MAX_GPUS + 1], *names[MAX_GPUS + 1];
     char idx[MAX_GPUS][4];
@@ -1272,9 +1281,11 @@ static void row_pt_br_import(void) {
 // "display"), and under it the exact rate typed in, 30 to 240. A typed rate that is not in the list shows in the
 // selector as "Custom (75 FPS)". Unset, the older fps60 = 0 still means 30.
 static void row_fps_limit() {
-    static const char *const rates[] = {"30", "40", "45", "60", "90", "120", "144"};
-    static const UiTextId rate_names[] = {UI_MENU_FPS_30, UI_MENU_FPS_40, UI_MENU_FPS_45, UI_MENU_FPS_60,
-                                          UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144};
+    // 72 divides 144 Hz evenly and 80 divides 240 Hz
+    static const char *const rates[] = {"30", "40", "45", "60", "72", "80", "90", "120", "144"};
+    static const UiTextId rate_names[] = {UI_MENU_FPS_30, UI_MENU_FPS_40, UI_MENU_FPS_45, UI_MENU_FPS_60, UI_MENU_FPS_72,
+                                          UI_MENU_FPS_80, UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144};
+    enum { RATES = sizeof rates / sizeof *rates };
     static char top[64], custom[48], custom_val[8];
     double hz = gfx_window_refresh_hz();
     if (hz > 0) snprintf(top, sizeof top, menu_text(UI_MENU_FPS_DISPLAY_HZ), hz);
@@ -1289,9 +1300,9 @@ static void row_fps_limit() {
         if (now > 240) now = 240;
         if (now < 30) now = 60;
     }
-    const char *vals[9], *names[9];
+    const char *vals[RATES + 2], *names[RATES + 2];
     int n = 0, cur = -1;
-    for (int i = 0; i < 7; i++, n++) {
+    for (int i = 0; i < RATES; i++, n++) {
         vals[n] = rates[i], names[n] = menu_text(rate_names[i]);
         if (now == atoi(rates[i])) cur = n;
     }
@@ -1436,6 +1447,7 @@ static void tab_screen(float scale) {
     static const char *const lodn[] = {"-1.00 (sharpest)", "-0.75", "-0.50", "-0.25", "0.00 (game's own)",
                                      "+0.25", "+0.50", "+0.75", "+1.00 (softest)"};
     opt_choice_list("TOTK_LOD_BIAS", UI_MENU_LOD_BIAS, lodv, lodn, 9, UI_MENU_LOD_BIAS_DESC);
+    row_draw_distance();
     opt_toggle("TOTK_LOD_STEADY", UI_MENU_LOD_STEADY, UI_MENU_LOD_STEADY_DESC);
     const char *engine = row_scene_upscaler();
     if (strcmp(engine, "off")) {   // the mode serves both engines
@@ -2731,6 +2743,8 @@ static void tab_keybinds(float scale) {
     row_quicksave_key();
     row_quickload_key();
     row_cursor_key();
+    if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
+    opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
     row_walk_key();
     if (opt_button("##hotkeys_reset", UI_MENU_HOTKEYS_RESET, UI_MENU_HOTKEYS_RESET_DESC)) {
         static const char *const kReset[] = {

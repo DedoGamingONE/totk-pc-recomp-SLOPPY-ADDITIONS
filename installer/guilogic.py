@@ -111,6 +111,40 @@ def flat(value):
     return ', '.join(str(v) for v in value) if isinstance(value, (list, tuple)) else value
 
 
+def system_dark_mode():
+    """Read the application colour preference once, before drawing the installer."""
+    if sys.platform == 'win32':
+        try:
+            import winreg
+            path = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+                value, kind = winreg.QueryValueEx(key, 'AppsUseLightTheme')
+            return kind == winreg.REG_DWORD and value == 0
+        except (ImportError, OSError):
+            return False
+    if not sys.platform.startswith('linux'):
+        return False
+
+    # Prefer the desktop portal (including KDE). Some desktops only expose GSettings.
+    # A missing or unresponsive session bus must not keep Setup waiting for a D-Bus timeout.
+    def read(*args):
+        try:
+            return subprocess.check_output(args, stderr=subprocess.DEVNULL, timeout=0.25).strip()
+        except (OSError, subprocess.SubprocessError):
+            return b''
+
+    if os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
+        result = read('/usr/bin/gdbus', 'call', '--session', '--dest', 'org.freedesktop.portal.Desktop',
+                      '--object-path', '/org/freedesktop/portal/desktop',
+                      '--method', 'org.freedesktop.portal.Settings.Read',
+                      'org.freedesktop.appearance', 'color-scheme')
+        # Read wraps the uint32 in a variant inside a variant. 0 means no preference.
+        match = re.fullmatch(rb'\(<+uint32 ([012])>+,\)', result)
+        if match:
+            return match[1] == b'1'
+    return read('/usr/bin/gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme') == b"'prefer-dark'"
+
+
 def windows_ui_language():
     """The window language for the display language: the Windows one (ui_language_for_langid); elsewhere LC_ALL,
     LC_MESSAGES or LANG (ui_language_for_locale)."""
@@ -223,7 +257,7 @@ class Form:
                     found.append(f'ui.need_{name}')
                 elif not Path(value).is_file():
                     found.append(f'ui.missing_{name}')
-            if self.lang not in ini.LANGUAGES:
+            if self.lang not in ini.LANGUAGE_CHOICES:
                 found.append('ui.need_lang')
         else:
             for name in ('base', 'update', 'keys'):
