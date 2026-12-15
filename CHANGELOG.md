@@ -58,6 +58,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Gamepad only:** Controls → Gamepad only (`gamepad_only`, off by default). While a controller is connected the
+  keyboard and mouse no longer reach the game and the pointer stays free, so a stray click or key press does nothing;
+  unplug the controller and they work again. Thanks to ShannoonRuaaa (upstream #1861).
 - **Western button layout:** Controls → Button layout gains Western (A bottom, attack left). A and B sit as on an
   Xbox pad (confirm and interact on the bottom button, cancel on the right), while attack and jump keep their Switch
   places: attack on the left button (X on Xbox, □ on PlayStation) and jump on the top one. With Xbox or PlayStation
