@@ -62,6 +62,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Film look (new, off by default):** Color → Film look → Vignette, Film grain and Chromatic aberration
+  (`color_vignette`, `color_grain`, `color_chromatic`, each 0 to 100 %). Darker corners, fine moving grain and colour
+  fringes toward the corners, as through a camera lens. They are applied before the HUD is drawn, so hearts, map and
+  menus stay clean. SDR only for now.
 - **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
   1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
   part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.
