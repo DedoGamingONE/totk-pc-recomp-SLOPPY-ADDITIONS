@@ -42,6 +42,26 @@ game's own snapshots at each in-game save and at each start, and your own).
 - **Unknown saves:** a save layout the companion does not know (a newer game update) is shown read-only, with its
   layout number.
 
+## Save manager
+
+The buttons on the Saves page change saves only with the game closed: each one takes the game's profile lock first,
+and while the game runs they say so and change nothing. Every change makes a backup in the save backup store first,
+in the same format the game uses, so the game and the companion read each other's backups.
+
+- **Take a snapshot** puts a whole copy of your save into the store, with a name you choose. Your own backups and the
+  ones the companion makes before a change (*pre-restore*, *pre-import*) are kept until you delete them; the game's
+  own snapshots are kept and removed by the game, so the companion does not delete them.
+- **Restore** puts a backup back as your save after checking it against its manifest (a damaged backup is refused).
+  Your current save becomes a *pre-restore* backup first. The swap survives a crash or power cut: the next start of
+  the companion finishes it or puts the old save back.
+- **Import** takes a save from another emulator or a backup tool: a folder or a `.zip` from Ryujinx
+  (`bis/user/save/0000000000000001/0`), yuzu, Eden and their forks (`nand/user/save/...`), JKSV or Checkpoint. The
+  page shows what it found (slots, layout, rupees, hearts) before anything changes, and your save becomes a
+  *pre-import* backup. It refuses a folder with two saves in it, a save from a newer game update than your install, a
+  save layout it does not know, and archives with paths that leave the folder.
+- **Export as .zip** writes a `.zip` of your save to your Desktop, with the save files at the top of the zip as emulators and
+  JKSV expect.
+
 ## Report a problem
 
 The **Report a problem** page (also F1 › General › Companion › Report a problem) packs one zip for a bug report onto
