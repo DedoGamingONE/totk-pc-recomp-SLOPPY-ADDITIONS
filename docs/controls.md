@@ -6,7 +6,7 @@ Input comes from the first SDL3 gamepad, the keyboard and the mouse, merged into
 free and ignores physical keys, clicks, movement and scrolling during gameplay and in the game's menus while a
 controller is connected. The default is off. Disconnect the controller to use the keyboard and mouse again.
 While connected, the controller also disables the quick save and load keys (F6 and F7 by default), the walk key and the free camera key in this mode.
-The setting stays on for the next connection. F1, F10, the settings menu, text entry and input scripts still work.
+The setting stays on for the next connection. F1, F10, the settings menu, text entry, input scripts and the screenshot, colour grade bypass and HUD toggle keys still work.
 
 `TOTK_PAD_LAYOUT` (`pad_layout`, the *Button layout* row on the Controls tab, live) picks which face button is Switch A:
 
