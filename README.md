@@ -23,9 +23,19 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.8
+## What's in 1.4.9
 
-**Highlights from 1.4 through 1.4.8** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.4.9** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+**New in 1.4.9**
+
+- **Hide the HUD at any resolution.** F12, the controller combo and the free camera's auto-hide now clear hearts, the
+  map and the button prompts at the game's own resolution too, while the inventory and map menus stay whole.
+- **An inventory camera and a Western button layout.** *F1 › Camera › Inventory camera* frames the item under the
+  cursor on Link (off by default). *Controls › Button layout* adds Western: A on the bottom, attack on the left.
+- **Xbox and PlayStation prompts with ZGW, and more.** Prompts follow *Button prompts* with ZGW installed, geoglyphs
+  no longer flicker, *Screen › Draw distance* draws scenery further out, and the setup adds Start menu and desktop
+  shortcuts.
 
 **New in 1.4.8**
 
@@ -210,7 +220,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.8](#whats-in-148) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.4.9](#whats-in-149) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
