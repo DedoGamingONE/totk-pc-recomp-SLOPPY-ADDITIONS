@@ -123,11 +123,13 @@ Beams of light and shade in the air where trees, cliffs and clouds stand in fron
   each pixel. The beams therefore have the colour of the hour, keep their weight whatever the game's exposure is, fade
   under an even overcast and are absent indoors and underground.
 - The sun's place comes from the direction of the game's first shadow cascade. The shafts fade out as the sun leaves
-  the picture and stop when it is behind the camera. Checked by day; sunset and moonlight are not checked yet.
+  the picture and stop when it is behind the camera. Checked from mid-afternoon into the night on the Lurelin beach:
+  the shafts take the sunset's colours and are gone once the sky is even after dusk. At night the direction is the
+  moon's; with the moon behind a cliff nothing is added, and a moon in open sky has not been looked at.
 - **On:** *Sun rays* on the **Lighting** tab (Atmosphere), key `sun_shafts` 0 to 100; `shafts_debug` shows the shafts alone (1) or the
   sky light they are made from (2).
-- **Cost:** three compute passes, two of them at a quarter of the scene's size; the pipeline profiler lists them as
-  *Sun rays*.
+- **Cost:** three compute passes, two of them at a quarter of the scene's size: 0.05 ms a frame on an RTX 4090 at a
+  1600x900 scene (the pipeline profiler's *Sun rays* row).
 - **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
   shafts, so they do not bloom.
 
