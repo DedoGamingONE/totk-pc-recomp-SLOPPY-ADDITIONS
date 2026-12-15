@@ -369,6 +369,10 @@ int probe_cfg(void) {
               EQ(input_prompts_folder(PROMPTS_XBOX, "auto"), "romfs-patches-xbox-label") &&
               EQ(input_prompts_folder(PROMPTS_XBOX, NULL), "romfs-patches-xbox-label"),
           "prompts: the face buttons by position for the Nintendo layout, by label for xbox and auto");
+    CHECK(input_pad_layout_pick("western", 1) == PAD_LAYOUT_WESTERN && input_pad_layout_pick("Western", 0) == PAD_LAYOUT_WESTERN &&
+              EQ(input_prompts_folder(PROMPTS_XBOX, "western"), "romfs-patches-xbox-western") &&
+              EQ(input_prompts_folder(PROMPTS_PLAYSTATION, "western"), "romfs-patches-playstation-western"),
+          "prompts: the western layout has a folder of its own for each pad");
     CHECK(input_prompts_pick("PlayStation", "nintendo") == PROMPTS_PLAYSTATION &&
               input_prompts_pick("playstation", "xbox") == PROMPTS_PLAYSTATION &&
               input_prompts_pick("ps", "auto") == PROMPTS_PLAYSTATION,
@@ -493,6 +497,10 @@ int probe_cfg(void) {
     CHECK(input_map_pad_buttons(pd, PAD_LAYOUT_NINTENDO) == (1ull << B_B | 1ull << B_X) &&
           input_map_pad_buttons(pd, PAD_LAYOUT_XBOX) == (1ull << B_A | 1ull << B_Y),
           "pad layout: south and north are B and X by position, A and Y on Xbox");
+    CHECK(input_map_pad_buttons(pd, PAD_LAYOUT_WESTERN) == (1ull << B_A | 1ull << B_X) &&
+              input_map_pad_buttons((uint8_t[PAD_COUNT]){[PAD_EAST] = 1}, PAD_LAYOUT_WESTERN) == 1ull << B_B &&
+              input_map_pad_buttons((uint8_t[PAD_COUNT]){[PAD_WEST] = 1}, PAD_LAYOUT_WESTERN) == 1ull << B_Y,
+          "pad layout: western is A south and B east as on Xbox, Y west and X north as on a Switch");
     pd[PAD_SOUTH] = pd[PAD_NORTH] = 0;
     pd[PAD_START] = pd[PAD_ZR] = 1;
     CHECK(input_map_pad_buttons(pd, PAD_LAYOUT_XBOX) == (1ull << B_PLUS | 1ull << B_ZR), "pad layout: Xbox keeps the other buttons");

@@ -1283,7 +1283,7 @@ static void draw_distance_overlay(int actor_grown) {
 // did not load (ROMFS_PROMPTS_*). The menu compares them with the settings in effect (ui/menu.cpp prompts_note).
 // Each folder keeps its name, but at a game resolution of another shape than 16:9 its files come from dir,
 // <name>-<w>x<h> (overlay_init), and ready is that one's.
-#define PROMPTS_FOLDERS 5   // the two Xbox folders, the two PlayStation ones, the PC one (overlay_init)
+#define PROMPTS_FOLDERS 7   // the three Xbox folders, the three PlayStation ones, the PC one (overlay_init)
 static struct { const char *name; int ready; char dir[64]; } prompts_folders[PROMPTS_FOLDERS];
 static const char *prompts_wanted, *prompts_loaded;
 static int prompts_off;
@@ -1359,6 +1359,10 @@ static int selected_shape(const char *base, const char *prefix, unsigned w, unsi
 }
 
 static void layout_overlay(int port_has, unsigned w, unsigned h, int wide);
+static int prompts_mod_files(size_t a, size_t b, size_t c, size_t d, const char *folder, const char *dir_name,
+                             unsigned w, unsigned h, int wide);
+static void prompts_mod_serve(void);
+static int prompts_mod_archive;   // prompts_mod_serve put the prompts on a mod's UI layout archive: layout_overlay skips it
 
 // UI/LayoutArchive/Common.Product.<n>.Nin_NX_NVN.blarc.zs: the archive tools/make_romfs_patches.py edits.
 static int is_layout_archive(const char *name) {
@@ -1458,9 +1462,11 @@ static void overlay_init(void) {
     // romfs-patches as a whole. At a game resolution of another shape the prompts come from <folder>-<w>x<h>
     // (make_romfs_patches.py --prompts <style> --aspect): it carries that shape's UI layout too, so it replaces
     // romfs-patches-<w>x<h> as the folder replaces romfs-patches. Without it the Switch prompts stay with the shape's
-    // layout. So they do when a RomFS mod (the TOTK_ROMFS_MODS manifest or a player mod) replaces one of the prompts'
-    // fonts: romfs-patches loads in their place, so the mod's file is not served beside prompts files made for the
-    // game's own. A mod's resource size table is no clash: restbl_overlay merges it with the prompts' one.
+    // layout. A RomFS mod (the TOTK_ROMFS_MODS manifest or a player mod) that replaces the prompts' UI layout archive or
+    // a message archive gets the prompts on its own copy (prompts_mod_files; the Switch prompts stay the one start
+    // they are being made). One that replaces another of their files, the fonts, keeps the Switch prompts:
+    // romfs-patches loads in their place, so the mod's file is not served beside prompts files made for the game's
+    // own. A mod's resource size table is no clash: restbl_overlay merges it with the prompts' one.
     char def[2100], path[2100];
     const char *patches = cfg_get("TOTK_ROMFS_PATCHES"), *mods = cfg_get("TOTK_ROMFS_MODS");
     int wide = 0;
@@ -1485,10 +1491,10 @@ static void overlay_init(void) {
         }
     }
     // one of each Xbox and PlayStation folder, then the PC one
-    static const char *const layouts[2] = {"nintendo", "xbox"};
+    static const char *const layouts[3] = {"nintendo", "xbox", "western"};
     for (int i = 0; i < PROMPTS_FOLDERS; i++) {
-        const char *name = i < 2 ? input_prompts_folder(PROMPTS_XBOX, layouts[i])
-                          : i < 4 ? input_prompts_folder(PROMPTS_PLAYSTATION, layouts[i - 2])
+        const char *name = i < 3 ? input_prompts_folder(PROMPTS_XBOX, layouts[i])
+                          : i < 6 ? input_prompts_folder(PROMPTS_PLAYSTATION, layouts[i - 3])
                                   : input_prompts_folder(PROMPTS_PC, 0);
         char *dir = prompts_folders[i].dir;
         prompts_folders[i].name = name;
@@ -1564,12 +1570,17 @@ static void overlay_init(void) {
     if (mods && *mods && strcmp(mods, "0")) overlay_load(mods, 0, 1);
     mods_overlay_init();
     const char *clash = prompts_loaded ? overlay_clash(first, prompts_end, mods_first, noverlay) : NULL;
-    if (clash) {
-        rt_log("RomFS overlay: a RomFS mod replaces %s, which the %s prompts change too; Switch prompts stay", clash,
-               style);
+    // A mod's copy of the UI layout archive or of a message archive (ZGW ships both) takes the prompts' edits:
+    // prompts_mod_files serves them on the mod's files when they are made, else starts making them for the next start.
+    int mod_files = clash ? prompts_mod_files(first, prompts_end, mods_first, noverlay, prompts_loaded, wanted_dir,
+                                              out[0], out[1], wide)
+                          : 1;
+    if (mod_files <= 0) {
+        rt_log("RomFS overlay: a RomFS mod replaces %s, which the %s prompts change too; Switch prompts stay%s", clash,
+               style, mod_files ? "" : " this start");
         overlay_drop(first, prompts_end);
         prompts_loaded = NULL;
-        prompts_off = ROMFS_PROMPTS_MODS;
+        prompts_off = mod_files ? ROMFS_PROMPTS_MODS : ROMFS_PROMPTS_MODS_MAKING;
         if (wide) overlay_load(def, 0, 0);
         else if (plain_ok) overlay_load(plain, 0, 0);
     }
@@ -1577,6 +1588,7 @@ static void overlay_init(void) {
     int port_layout = port_layout_loaded();
     overlay_contest();
     mods_overlay_log();
+    prompts_mod_serve();
     layout_overlay(port_layout, out[0], out[1], wide);
     restbl_overlay();
     lw_count_end(LW_FILES);
@@ -1833,7 +1845,7 @@ static int layout_cached(const char *dir, const char *rel, const char *original_
 
 static void layout_overlay(int port_has, unsigned w, unsigned h, int wide) {
     const char *flag = cfg_get("TOTK_MOD_LAYOUT");
-    if (!port_has || (flag && !strcmp(flag, "0"))) return;
+    if (!port_has || prompts_mod_archive || (flag && !strcmp(flag, "0"))) return;
     Overlay *o = NULL;
     for (size_t k = 0; k < noverlay; k++)
         if (overlays[k].mod && is_layout_archive(overlays[k].name)) o = &overlays[k];
@@ -1897,6 +1909,142 @@ static void layout_overlay(int port_has, unsigned w, unsigned h, int wide) {
     rt_log("RomFS overlay: %s replaces the UI layout archive; %s the port's %s edits on it in the background for the "
            "next start (%s)", mod, started ? "making" : "could not start making", wide ? "60 fps and UI layout" : "60 fps",
            dir);
+}
+
+// ---- the button prompts on a mod's own copies of their files (overlay_init, prompts_mod_serve)
+// The prompts' folder replaces the UI layout archive (the action prompt's key images and its diamond) and, when the
+// diamond's letters change, the message archives (LayoutMsg/DoCommand_00.msbt). A mod that ships its own copy of one
+// (ZGW ships the Common archive and Mals/USen) wins it, and the prompts' other files (the fonts) made for the game's
+// copy would draw a mix, so the prompts went off for every such mod. Here the mod's copies take the prompts' edits:
+// make_romfs_patches.py --prompts <style> --archive <mod's archive> --mals <mod's messages> edits the mod's files as it
+// edits the game's. The result is kept per prompts folder (its shaped name, as the archive differs per shape) and per
+// set of mod files in <profile>/prompts-mods/<folder>/<first 16 hex digits of a SHA-256 over the files' paths and
+// SHA-256s>/, with the generator's manifest, whose original SHA-256 of each file is the mod file's: a changed mod file
+// has another folder. When it is complete, the prompts' folder loads and the made files serve in place of the mod's
+// (prompts_mod_serve, after overlay_contest); else the generator starts in the background, linking the prompts'
+// unchanged files (--reuse), and the Switch prompts stay this start.
+#define PROMPTS_MOD_SUB "prompts-mods"
+#define PROMPTS_MOD_MAX 16   // the Common archive and one message archive per language
+static struct { char rel[256], file[2600]; } prompts_mod_swaps[PROMPTS_MOD_MAX];
+static int prompts_mod_n;
+
+// 1: the prompts' files are made on the mods' copies of every file the overlays [a, b) (the prompts' folder) and
+// [c, d) (the RomFS mods) both replace, and prompts_mod_serve serves them. 0: their generator started for the next
+// start. -1: they cannot be made (another file, no setup tools next to the game).
+static int prompts_mod_files(size_t a, size_t b, size_t c, size_t d, const char *folder, const char *dir_name,
+                             unsigned w, unsigned h, int wide) {
+    struct { const char *rel, *path; char sha[65]; } clash[PROMPTS_MOD_MAX];
+    int n = 0;
+    const char *archive = NULL;
+    for (size_t i = a; i < b; i++) {
+        if (overlays[i].index == ADDED || !strcmp(overlays[i].name, restbl_rel)) continue;
+        const Overlay *won = NULL;   // the mod's overlay overlay_contest keeps: the highest prio
+        for (size_t j = c; j < d; j++)
+            if (overlays[j].index == overlays[i].index && (!won || overlays[j].prio > won->prio)) won = &overlays[j];
+        if (!won) continue;
+        int is_archive = is_layout_archive(won->name);
+        if ((!is_archive && strncmp(won->name, "Mals/", 5)) || n == PROMPTS_MOD_MAX ||
+            strlen(won->name) >= sizeof prompts_mod_swaps[0].rel) {
+            rt_log("RomFS overlay: %s from %s: the button prompts are not made on a mod's copy of it", won->name,
+                   owner_name(won));
+            return -1;
+        }
+        PlatFile *f = open_read(won->path);
+        if (!f) return -1;
+        sha_range(f, 0, won->size, clash[n].sha, 0);
+        plat_file_close(f);
+        clash[n].rel = won->name;
+        clash[n].path = won->path;
+        if (is_archive) archive = won->path;
+        n++;
+    }
+    Sha256 h_;
+    sha256_init(&h_);
+    for (int k = 0; k < n; k++) {
+        sha256_update(&h_, clash[k].rel, strlen(clash[k].rel) + 1);
+        sha256_update(&h_, clash[k].sha, 65);
+    }
+    uint8_t sum[32];
+    char key[65], dir[2400];
+    sha256_final(&h_, sum);
+    hex32(sum, key);
+    need(snprintf(dir, sizeof dir, "%s/" PROMPTS_MOD_SUB "/%s/%.16s", rt_config()->profile, dir_name, key) <
+             (int)sizeof dir, "prompts overlay path");
+    int cached = 1;
+    for (int k = 0; k < n && cached; k++)
+        cached = layout_cached(dir, clash[k].rel, clash[k].sha, prompts_mod_swaps[k].file, sizeof prompts_mod_swaps[k].file);
+    if (cached) {
+        for (int k = 0; k < n; k++)   // a copy: overlay_contest frees the names of the overlays it drops
+            snprintf(prompts_mod_swaps[k].rel, sizeof prompts_mod_swaps[k].rel, "%s", clash[k].rel);
+        prompts_mod_n = n;
+        return 1;
+    }
+    // Not made yet: the generator writes dir for the next start, as layout_overlay starts its own.
+    char python[1024], script[1100], idir[2100], romfs[2200], reuse[2300], binds[2300], size[32], version[8], tag[160];
+    if (!prepare_tools(python, sizeof python, script, sizeof script, idir, sizeof idir)) {
+        rt_log("RomFS overlay: no setup tools next to the game to put the button prompts on the RomFS mods' files "
+               "(tools/make_romfs_patches.py --prompts --archive --mals)");
+        return -1;
+    }
+    const char *style = folder + strlen("romfs-patches-");
+    snprintf(version, sizeof version, "v%d", rt_game_version);
+    snprintf(romfs, sizeof romfs, "%s/romfs", idir);
+    snprintf(reuse, sizeof reuse, "%s/%s", idir, dir_name);
+    snprintf(tag, sizeof tag, PROMPTS_MOD_SUB "/%s/%.16s", dir_name, key);
+    // 13 fixed arguments, 2 per mod file, 4 for a shape, 2 for --binds and the NULL
+    const char *argv[20 + 2 * PROMPTS_MOD_MAX] = {python, script, "--version", version, "--romfs", romfs, "--out", dir,
+                                                  "--background", "--prompts", style, "--reuse", reuse};
+    int argc = 13;
+    if (archive) argv[argc++] = "--archive", argv[argc++] = archive;
+    for (int k = 0; k < n; k++)
+        if (clash[k].path != archive) argv[argc++] = "--mals", argv[argc++] = clash[k].path;
+    if (wide) {
+        unsigned s[2] = {w, h};
+        cfg_shape_size(w, h, s);
+        snprintf(size, sizeof size, "%ux%u", s[0], s[1]);
+        argv[argc++] = "--aspect", argv[argc++] = size;
+        argv[argc++] = "--hud", argv[argc++] = *hud_suffix(w, h) ? cfg_value("TOTK_HUD_WIDTH") : "full";
+    }
+    // The keyboard and mouse icons follow totk.ini's bind_ lines, as romfs_folders_prepare draws them.
+    snprintf(binds, sizeof binds, "%s/totk.ini", idir);
+    if (!strcmp(style, "pc") && plat_file_exists(binds)) argv[argc++] = "--binds", argv[argc++] = binds;
+    argv[argc] = NULL;
+    char parent[2400];
+    snprintf(parent, sizeof parent, "%s/" PROMPTS_MOD_SUB "/%s", rt_config()->profile, dir_name);
+    plat_file_mkdir_p(parent);
+    if (!shape_spawn(argv, idir, tag)) {
+        rt_log("RomFS overlay: could not start putting the button prompts on the RomFS mods' files (%s)", dir);
+        return -1;
+    }
+    rt_log("RomFS overlay: putting the button prompts on %d file%s of the RomFS mods in the background for the next "
+           "start (%s)", n, n == 1 ? "" : "s", dir);
+    return 0;
+}
+
+// The files prompts_mod_files found made serve in place of the mods' ones that won overlay_contest.
+static void prompts_mod_serve(void) {
+    for (int k = 0; k < prompts_mod_n; k++) {
+        Overlay *o = NULL;
+        for (size_t i = 0; i < noverlay && !o; i++)
+            if (overlays[i].mod && !strcmp(overlays[i].name, prompts_mod_swaps[k].rel)) o = &overlays[i];
+        if (!o) {
+            for (size_t i = 0; i < noverlay && !o; i++)   // the TOTK_ROMFS_MODS manifest's own files
+                if (overlays[i].prio && !strcmp(overlays[i].name, prompts_mod_swaps[k].rel)) o = &overlays[i];
+        }
+        if (!o) continue;
+        PlatFile *r = open_read(prompts_mod_swaps[k].file);
+        need(r != NULL, "prompts overlay file");
+        Identity id = identity_of(r);
+        plat_file_close(r);
+        char *copy = strdup(prompts_mod_swaps[k].file);
+        need(copy != NULL, "overlay path copy");
+        rt_log("RomFS overlay: %s: its %s with the button prompts (%s)", owner_name(o), o->name, copy);
+        if (is_layout_archive(o->name)) prompts_mod_archive = 1;
+        free(o->path);
+        o->path = copy;
+        o->size = id.size;
+        o->id = id;
+    }
 }
 
 static void load_index(void) {

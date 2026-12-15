@@ -1,6 +1,6 @@
 # Settings gallery
 
-Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. These 16 tabs and focused examples show the Windows release **1.4.3** on game **1.2.1**. Installed files and hardware can change the rows you see.
+Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. The 16 tabs and the theme, DualSense and mouse capture examples show the Windows release **1.4.8** on game **1.2.1** with ZGW, in the default theme. The other focused examples were taken on 1.4.3, before the default theme changed colour; their rows are the same. Installed files and hardware can change the rows you see.
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -54,6 +54,13 @@ Choose **Save user preset** to store both SDR and HDR settings under the next av
 
 Change field of view for normal play. The Free camera tab has its own lens controls. [Rows and defaults](settings-menu/camera.md)
 
+### First-person camera
+
+Turn on **First-person camera** (game 1.2.1 and 1.4.3). The camera moves to Link's eyes and **Hide Link in first
+person** keeps his body out of the view. **First-person FOV** starts at 75°; **Eye height offset** and **Eye forward
+offset** move the eye in centimetres if the view clips. The normal camera returns for bow aim, the Purah Pad scope,
+dialogue, menus, cutscenes and the free camera.
+
 ## Free camera
 
 [![Free camera tab](images/tabs/free-camera.png)](images/tabs/free-camera.png)
@@ -78,6 +85,22 @@ Choose Free Camera for photo-only blur. Use centre autofocus or choose manual fo
 
 Choose a controller layout, button prompts and gyro calibration. Use Keybinds for individual actions. [Rows and defaults](settings-menu/controls.md)
 
+### DualSense
+
+[![The DualSense section on Controls: battery status and Adaptive triggers](images/focus/dualsense.png)](images/focus/dualsense.png)
+
+With a PS5 DualSense, **Adaptive triggers** adds resistance: ZR tightens as the bow draws and ZL resists lightly
+while the shield is up. Set the strength (70% by default) and the **Lightbar colour** below it. The battery row shows
+the charge, or *Not connected* as here. Other controllers ignore these rows.
+
+### Mouse capture
+
+[![Mouse capture focused on the Controls tab](images/focus/mouse-capture.png)](images/focus/mouse-capture.png)
+
+**On** (the default) keeps the cursor in the window and turns the camera with the mouse. **Off** never captures the
+cursor, so it stays free for a companion app. **Automatic** frees it while you play with a gamepad and captures it again
+when you use the keyboard or click in the window.
+
 ## Keybinds
 
 [![Keybinds tab](images/tabs/keybinds.png)](images/tabs/keybinds.png)
@@ -101,6 +124,15 @@ The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds
 [![General tab](images/tabs/general.png)](images/tabs/general.png)
 
 On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. For an exact frame rate, scroll to the top of this tab and enter 30–240 fps. [Rows and defaults](settings-menu/general.md)
+
+### Menu themes
+
+[![The Screen tab in the six built-in themes](images/focus/themes.png)](images/focus/themes.png)
+
+Choose **Menu theme** under *Menu background*: Default (black pyramid), Zonai, Sheikah, Blood Moon, Light or Ryan
+Keijzer. The change is immediate and **Reset** returns to Default. **Custom** shows ten colour rows below the theme row;
+pick each colour, save the set as a palette in `menu-presets\`, load it later, and choose a menu font from the `fonts`
+folder beside `totk.exe`.
 
 ### Menu backgrounds
 
@@ -133,25 +165,25 @@ Select a dump from your own collection, tap it and lift it from the reader. Fold
 
 [![Mods tab](images/tabs/mods.png)](images/tabs/mods.png)
 
-Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
+Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. *Built into the port* lists the port's own patches; on game 1.4.3 it also has **Flowing garments**. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
 
 ## Texture packs
 
 [![Texture packs tab](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
 
-Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs. In this example the orange message counts files supplied by other mods. Open **Mods** to see which ones. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
+Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the tab counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
 
 ## Cheats
 
 [![Cheats tab](images/tabs/cheats.png)](images/tabs/cheats.png)
 
-Native switches start off. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
+Native switches start off: 37 on game 1.2.1, 18 on 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
 
 ## Quality of life
 
 [![Quality of life tab](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
 
-Descend and the higher Ultrahand limit start on. Durability numbers and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
+Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
 
 ### Descend conflicts
 
