@@ -85,6 +85,17 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "SDR only; 0 is off.",
     [UI_MENU_CG_CLARITY_RAD] = "Clarity radius", [UI_MENU_CG_CLARITY_RAD_DESC] = "Sampling radius in pixels for Clarity local contrast (1 to 8).",
     [UI_MENU_CG_CLARITY_TH] = "Clarity threshold", [UI_MENU_CG_CLARITY_TH_DESC] = "Protects smooth gradients and skies from noise amplification (0% to 20%).",
+    [UI_MENU_GRP_CG_FILM] = "Film look",
+    [UI_MENU_CG_VIGNETTE] = "Vignette",
+    [UI_MENU_CG_VIGNETTE_DESC] = "Darkens the picture toward its corners, as a camera lens does. The HUD stays as it is. "
+                                 "SDR only; 0 is off.",
+    [UI_MENU_CG_GRAIN] = "Film grain",
+    [UI_MENU_CG_GRAIN_DESC] = "Fine moving grain over the picture, strongest in the midtones. The HUD stays clean. "
+                              "SDR only; 0 is off.",
+    [UI_MENU_CG_CHROMATIC] = "Chromatic aberration",
+    [UI_MENU_CG_CHROMATIC_DESC] = "Colour fringes toward the corners of the picture, as through a simple lens; the "
+                                  "middle stays sharp. SDR only; 0 is off.",
+    [UI_MENU_CG_FILM_SDR_ONLY] = "The film look applies in SDR only.",
     [UI_MENU_CG_DEPTH] = "SDR output depth",
     [UI_MENU_CG_DEPTH_DESC] = "The color depth the picture is sent to the screen in (SDR). 10-bit removes banding in "
                               "skies and fog where the display takes it; Automatic uses 10-bit when it can, else "

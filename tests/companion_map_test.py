@@ -1,11 +1,17 @@
 """Vanilla startup, missing input, isolated recovery and map state. Optional COMPANION_TEST_ROMFS uses real data."""
+import hashlib
+import json
 import os
+import re
+import subprocess
 import struct
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -354,15 +360,173 @@ class MapTest(unittest.TestCase):
         self.assertEqual(again['fingerprint'], mod['fingerprint'])
         self.assertEqual(len(api_map.chest_list(app, {}, {'v': again['fingerprint']})[1]['chests']), len(modded))
 
+    def test_rapid_switches_keep_the_newest_or_the_working_map(self):
+        app = self.isolated()
+        zgw = self.root / 'chosen-mod'
+        zgw.mkdir()
+        gate, entered = threading.Event(), threading.Event()
+
+        class Fake:
+            def __init__(self, folder, mod=None):
+                if mod and 'slow' in str(mod):
+                    entered.set()
+                    gate.wait(10)
+                if mod and 'bad' in str(mod):
+                    raise ValueError('broken')
+                self.folder, self.zgw = folder, mod
+                self.view = {'source': 'ZGW' if mod else 'vanilla'}
+
+        def late(target):
+            replies = []
+            thread = threading.Thread(target=lambda: replies.append(api_map.open_map(app, {}, {'zgw': str(target)})))
+            thread.start()
+            self.assertTrue(entered.wait(10))
+            return thread, replies
+
+        slow = self.root / 'slow-mod'
+        slow.mkdir()
+        with patch.object(api_map, 'Atlas', Fake):
+            api_map.open_map(app, {}, {'folder': str(self.folder)})
+            # A slow ZGW load answered after a newer vanilla choice is dropped; vanilla stays shown and stored.
+            thread, replies = late(slow)
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'vanilla'})[1]['source'], 'vanilla')
+            gate.set()
+            thread.join()
+            self.assertEqual(replies[0][0], 409)
+            self.assertEqual(app.data['atlas'].view['source'], 'vanilla')
+            self.assertIsNone(paths.read_json(self.state / 'map-source.json')['zgw'])
+            # A newer choice that fails also drops the older one in flight: the map shown before both stays.
+            working = app.data['atlas']
+            gate.clear(), entered.clear()
+            bad = self.root / 'bad-mod'
+            bad.mkdir()
+            thread, replies = late(slow)
+            self.assertEqual(api_map.open_map(app, {}, {'zgw': str(bad)})[0], 422)
+            gate.set()
+            thread.join()
+            self.assertEqual(replies[0][0], 409)
+            self.assertIs(app.data['atlas'], working)
+
+    def test_clean_start_touches_no_mod_files(self):
+        """A file-access trace (Python audit hooks) of a fresh companion: start, the map page's calls, and with
+        COMPANION_TEST_ROMFS a real vanilla map. Every path opened or listed stays in the state folder, the input
+        or the Python installation, and nothing names ZGW, the old map or Zelda Dungeon."""
+        romfs = os.environ.get('COMPANION_TEST_ROMFS', '')
+        script = r"""
+import json, os, sys
+seen = []
+sys.addaudithook(lambda event, args: seen.append((event, str(args[0]))) if event in (
+    'open', 'os.listdir', 'os.scandir', 'glob.glob', 'os.mkdir', 'os.rename', 'os.remove', 'shutil.copyfile') and args
+    and isinstance(args[0], (str, bytes, os.PathLike)) else None)
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from installer.companion import api_map, server
+state, romfs = Path(sys.argv[2]), sys.argv[3]
+app = server.App(state, install=state / 'no-install')
+replies = [api_map.open_map(app, {}, {})[0], api_map.prefs(app, {}, None)[0], api_map.marks(app, {}, None)[0]]
+if romfs:
+    status, view = api_map.open_map(app, {}, {'folder': romfs})
+    replies.append(status)
+    replies.append(api_map.chest_list(app, {}, {'v': view.get('fingerprint')})[0])
+print(json.dumps({'replies': replies, 'seen': seen}))
+"""
+        r = subprocess.run([sys.executable, '-c', script, str(ROOT), str(self.state), romfs], capture_output=True,
+                           text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(out['replies'], [422, 200, 200] + ([200, 200] if romfs else []))
+        # In a release ROOT is the install's build-kit, the setup's own files; the install's mods folder is beside it.
+        allowed = [str(self.state), str(ROOT), sys.base_prefix, sys.prefix, tempfile.gettempdir()] + ([romfs] if romfs else [])
+        norm = lambda p: os.path.normcase(os.path.abspath(p))
+        for event, path in out['seen']:
+            if path.isdigit():
+                continue   # a file descriptor
+            self.assertFalse(re.search(r'zgw|app\.asar|compendium|zelda.?dungeon|map-progress', path, re.I),
+                             f'{event} {path}')
+            self.assertTrue(any(norm(path).startswith(norm(a)) for a in allowed), f'{event} {path}')
+        if os.environ.get('COMPANION_TEST_TRACE'):
+            areas = sorted({os.path.relpath(p, ROOT).split(os.sep)[0] if norm(p).startswith(norm(ROOT)) else
+                            'state' if norm(p).startswith(norm(self.state)) else 'temp' if norm(p).startswith(norm(tempfile.gettempdir())) else 'romfs' if romfs and
+                            norm(p).startswith(norm(romfs)) else 'python' for _, p in out['seen'] if not p.isdigit()})
+            print('trace:', len(out['seen']), 'events in', areas, file=sys.stderr)
+
+    def test_package_has_no_developer_paths_or_data(self):
+        """The release copies installer/ without __pycache__ (tools/make_release.py build_sources): the companion
+        ships only its code, page files and the Leaflet licence, with no absolute paths, data files or fixtures."""
+        shipped = [p for p in (ROOT / 'installer' / 'companion').rglob('*') if p.is_file() and '__pycache__' not in p.parts]
+        self.assertTrue(shipped)
+        for p in shipped:
+            self.assertIn(p.suffix, {'.py', '.js', '.css', '.html', '.svg', '.txt'}, p)
+            self.assertLess(p.stat().st_size, 300_000, p)
+            text = p.read_text(encoding='utf-8')
+            self.assertFalse(re.search(r'\b[A-Za-z]:[\\/]+(?:Users|totk|TOTK|Switch)|/home/\w|F:/totk', text), p)
+
     def test_story_preference(self):
         app = self.isolated()
-        self.assertEqual(api_map.prefs(app, {}, None), (200, {'story': 'after'}))
-        for bad in ([], {'story': 'later'}, {'other': 1}):
+        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+        self.assertEqual(api_map.prefs(app, {}, None), (200, defaults))
+        for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}):
             self.assertEqual(api_map.prefs(app, {}, bad)[0], 400)
-        self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, {'story': 'before'}))
-        self.assertEqual(api_map.prefs(app, {}, None), (200, {'story': 'before'}))
+        self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, dict(defaults, story='before')))
+        self.assertEqual(api_map.prefs(app, {}, {'chests': True})[1], dict(defaults, story='before', chests=True))
+        # Only the player's choices are stored, so an import can tell them from defaults.
+        self.assertEqual(paths.read_json(self.state / 'map-prefs.json'), {'story': 'before', 'chests': True})
         paths.write_json(self.state / 'map-prefs.json', {'story': 'nonsense'})
         self.assertEqual(api_map.prefs(app, {}, None)[1]['story'], 'after')
+
+    def test_old_map_import(self):
+        app = self.isolated()
+        chest = 'ZGW/MainField/TBox/' + str(int('000e5b2ba5123e00', 16))
+        place = lambda i, loc: dict(id=f'MainField/Village/{i}', location=loc, name=loc, layer='G')
+        app.data['atlas'] = SimpleNamespace(view={'markers': [place(1, 'Ganos'), place(2, 'Twin'), place(3, 'Twin')]},
+                                            chests=[{'id': 'MainField/TBox/5'}])
+        old = {'manual': {'zgw:000e5b2ba5123e00': True, 'rom:loc:Ganos': True, 'rom:loc:Twin': False,
+                          'zd:s:123': True, 'bad': 'yes'},
+               'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto'}
+        legacy = self.root / 'map-progress.json'
+        legacy.write_text(json.dumps(old), encoding='utf-8')
+        api_map.prefs(app, {}, {'hide_done': False})                 # a newer choice than the import
+        api_map.marks(app, {}, {'id': chest, 'done': False})
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'none.json')})[0], 422)
+        (self.root / 'other.json').write_text('{"a": 1}', encoding='utf-8')
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'other.json')})[0], 422)
+
+        status, r = api_map.import_legacy(app, {}, {'path': str(legacy)})
+        self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 2, 'pending': 3}))
+        self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'after', 'hide_done': False, 'chests': True,
+                                                          'hero': False})
+        self.assertEqual(api_map.marks(app, {}, None)[1], {'marks': {chest: False, 'MainField/Village/1': True},
+                                                           'pending': 3})
+        kept = self.state / 'map-legacy' / (hashlib.sha256(legacy.read_bytes()).hexdigest() + '.json')
+        self.assertEqual(kept.read_bytes(), legacy.read_bytes())       # the original stays as it was
+        before = (self.state / 'map-marks.json').read_bytes()
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(legacy)})[1]['already'], True)
+        self.assertEqual((self.state / 'map-marks.json').read_bytes(), before)
+
+        # The ZGW chest appears once ZGW data is open; the player's newer mark on it stays.
+        app.data['atlas'].chests.append({'id': chest})
+        self.assertEqual(api_map.marks(app, {}, None)[1]['pending'], 2)
+        self.assertIs(api_map.marks(app, {}, None)[1]['marks'][chest], False)
+        api_map.marks(app, {}, {'id': chest, 'done': None})
+        self.assertNotIn(chest, api_map.marks(app, {}, None)[1]['marks'])
+
+        # An export of the old map's browser storage; repeated IDs are not added twice.
+        export = self.root / 'export.json'
+        export.write_text(json.dumps({api_map.LEGACY_KEY: json.dumps({'manual': {'rom:loc:Twin': True,
+                                                                                    'zd:d:9': False}})}),
+                          encoding='utf-8')
+        status, r = api_map.import_legacy(app, {}, {'path': str(export)})
+        self.assertEqual((r['marks'], r['prefs'], r['pending']), (1, 0, 3))
+        stored = paths.read_json(self.state / 'map-marks.json')
+        self.assertEqual(len(stored['legacy']['imports']), 2)
+        self.assertEqual(stored['legacy']['pending']['rom:loc:Twin'], False)
+        for bad in ({'id': 'x'}, {'id': '', 'done': True}, {'id': 'x', 'done': 1}):
+            self.assertEqual(api_map.marks(app, {}, bad)[0], 400)
+        # A restart (a new companion on the same state folder) keeps the marks, the choices and the import record.
+        again = server.App(self.state, install=self.root / 'empty')
+        self.assertEqual(api_map.marks(again, {}, None)[1], api_map.marks(app, {}, None)[1])
+        self.assertEqual(api_map.prefs(again, {}, None)[1]['chests'], True)
+        self.assertEqual(api_map.import_legacy(again, {}, {'path': str(legacy)})[1]['already'], True)
 
     def test_old_missing_and_stale_feed(self):
         feed = self.root / 'position.json'
