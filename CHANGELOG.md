@@ -64,6 +64,10 @@ The latest setup includes the features below. Each dated entry records what chan
   setup's own Python on this PC only; it remembers its place and size, also on a second monitor, and comes back on the
   main monitor when that place is gone. Opening it again shows the page in the window you have. See
   [docs/companion.md](docs/companion.md).
+- **Companion › Saves:** your save slots (when saved, rupees, hearts) and every backup in the save backup store, also
+  while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
+  never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
+  one you play.
 
 ## 1.4.9 — 2026-12-15
 
