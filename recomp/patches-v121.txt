@@ -1443,3 +1443,5 @@ site descend_own main 1c56b58 97eb47b6 94ab543a   # travel: bl snap-to-floor -> 
 site descend_own main 1c648c8 97eb105a 94ab1cde   # rise: bl snap-to-floor -> bl page+0xc40
 site descend_own main 1c565e8 940001d9 94ab559a   # travel: bl its animation -> bl page+0xc50 (falling pose)
 site descend_own main 1c573ec aa1503e0 94ab521d   # cancel start: mov x0, x21 -> bl page+0xc60 (fall, not swirl)
+site descend_own main deb138 97fb2434 94e502ce   # bl render camera update 0xcb4208 -> bl page+0xc70 (preview camera)
+site descend_own main cb3fec 14000087 14e9df21   # its tail call: b 0xcb4208 -> b page+0xc70

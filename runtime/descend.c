@@ -1,7 +1,7 @@
-// The port's own Descend (notes: DESCEND-OWN-PLAN.md), milestones 1 and 2: see when Ascend aims, switch Ascend to aim
-// down with a left-stick click, show "Descend" on the A prompt, and probe straight down from Link's feet for a way
-// through the floor, shown by the game's own Ascend marker (green: usable, red: not). No travel yet: while Ascend aims
-// down, A is held back from the game.
+// The port's own Descend (notes: DESCEND-OWN-PLAN.md), milestones 1 to 3: see when Ascend aims, switch Ascend to aim
+// down with a left-stick click, show "Descend" on the A prompt, probe straight down from Link's feet for a way through
+// the floor, shown by the game's own Ascend marker (green: usable, red: not), and on A carry the game's own Ascend
+// event downward (the descent section below) with a preview camera under the slab (the preview camera section).
 //
 // The setting DESCEND_OWN (TOTK_DESCEND_OWN, off by default) switches the patch set `descend_own`
 // (recomp/patches-v121.txt). It replaces the built-in Descend (the set `descend`, recomp/descend): both hook the same
@@ -93,6 +93,10 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 #define FIT_REACH 0.4f        // the body-fit lines' length
 #define MAX_CROSSINGS 32
 #define DROP_BELOW 2.8f      // a drop goes to this far under the underside before the fall takes over
+#define VIEW_OUT 4.f          // the preview camera stands this far out from under Link ...
+#define VIEW_NEAR 2.5f        // ... or this far when nothing is clear at VIEW_OUT ...
+#define VIEW_DOWN 1.f         // ... this far under the underside ...
+#define VIEW_LOOK 1.2f        // ... and looks at the point this far under the underside below Link
 
 typedef struct { float x, y, z; } V3;
 typedef struct { int hit; V3 pos, normal; } Hit;
@@ -106,7 +110,7 @@ static const char *const verdict_names[] = {
     "usable", "no floor under Link", "Link stands inside a shell", "no underside within reach", "floor too thin",
     "floor too deep", "no headroom under the floor", "no landing below", "landing too close under the floor",
     "landing seen from inside", "the space below is rock", "no room for Link below", "the raycast is unavailable"};
-typedef struct { int verdict; float floor, underside; V3 target, drop; } Plan;
+typedef struct { int verdict; float floor, underside; V3 target, drop; int view; V3 eye, look; } Plan;
 
 static int g_on;                        // set up by descend_init
 static uint64_t g_base;                 // main's base
@@ -115,6 +119,8 @@ static int g_down;                      // Ascend aims down
 static uint64_t g_up_since;             // input thread: when aiming stopped, for the reset
 static uint16_t g_text[32];             // the prompt text, UTF-16
 static uint32_t g_text_len;             // its length in UTF-16 units
+static double g_cam[3];                // input thread..render: the player camera's last native position
+static uint64_t g_cam_ns;               // when the render camera wrapper last saw it
 static uint64_t g_marker_ns;            // when the probe last published the marker's cast
 static uint32_t g_marker[9];            // the marker cast's start, end and miss point (float bits)
 static int g_logged = -1;               // the verdict logged last
@@ -194,9 +200,35 @@ static int room_at(Caster *k, V3 p) {
     return 1;
 }
 
+// The preview camera's spot under the slab: VIEW_OUT out from under Link (VIEW_NEAR when nothing is clear there), VIEW_DOWN
+// under the underside, looking at the point VIEW_LOOK under the underside below Link; the sight line clear both ways
+// on both layers. The directions are tried from the player camera's side outward, so the preview looks the same way
+// the player did. None clear: no spot, the game's own camera stays.
+static int pick_view(Caster *k, V3 feet, float underside, float landing, V3 *eye, V3 *look) {
+    *look = v3(feet.x, underside - VIEW_LOOK, feet.z);
+    float base = 0;
+    uint64_t seen = __atomic_load_n(&g_cam_ns, __ATOMIC_ACQUIRE);
+    if (seen && plat_now_ns() - seen < AIM_RESET_NS)
+        base = atan2f((float)g_cam[2] - feet.z, (float)g_cam[0] - feet.x);
+    float y = fmaxf(underside - VIEW_DOWN, landing + 0.6f);
+    static const float reach[2] = {VIEW_OUT, VIEW_NEAR};
+    static const int order[8] = {0, 1, -1, 2, -2, 3, -3, 4};
+    for (int r = 0; r < 2; r++)
+        for (int i = 0; i < 8; i++) {
+            float a = base + (float)order[i] * 0.785398f;
+            V3 e = v3(feet.x + reach[r] * cosf(a), y, feet.z + reach[r] * sinf(a));
+            if (cast(k, *look, e, 0, LAYER_TERRAIN).hit || cast(k, e, *look, 0, LAYER_TERRAIN).hit ||
+                cast(k, *look, e, 0, LAYER_SOLID).hit || cast(k, e, *look, 0, LAYER_SOLID).hit)
+                continue;
+            *eye = e;
+            return 1;
+        }
+    return 0;
+}
+
 // Straight down from the feet: the floor, the slab under it and the open space under that.
 static Plan plan_at(Caster *k, V3 feet) {
-    Plan p = {V_OK, NAN, NAN, feet, feet};
+    Plan p = {V_OK, NAN, NAN, feet, feet, 0, {0}, {0}};
     V3 top = v3(feet.x, feet.y + FLOOR_ABOVE, feet.z), low = v3(feet.x, feet.y - FLOOR_BELOW, feet.z);
     Hit floor = cast(k, top, low, 0, LAYER_TERRAIN);
     if (!floor.hit) return p.verdict = V_NO_FLOOR, p;
@@ -231,12 +263,13 @@ static Plan plan_at(Caster *k, V3 feet) {
     if (!room_at(k, v3(feet.x, p.underside, feet.z))) return p.verdict = V_TIGHT, p;
     p.target = v3(feet.x, fminf(p.underside + TARGET_ABOVE, p.floor - 0.1f), feet.z);
     p.drop = v3(feet.x, p.underside - DROP_BELOW, feet.z);
+    p.view = pick_view(k, feet, p.underside, land.pos.y, &p.eye, &p.look);
     return p;
 }
 
 // One probe at the actor's feet on a scratch frame, with every register put back after it.
 static Plan probe(Cpu *c, uint64_t actor) {
-    Plan p = {V_NO_CAST, NAN, NAN, {0}, {0}};
+    Plan p = {V_NO_CAST, NAN, NAN, {0}, {0}, 0, {0}, {0}};
     if (!LD64(g_base + RAY_QUERY_VTABLE) || !LD64(g_base + RAY_FILTER_VTABLE)) return p;
     V3 feet = load_v3(actor + ACTOR_POSITION);
     p.target = feet;
@@ -322,14 +355,14 @@ static Plan probe(Cpu *c, uint64_t actor) {
 #define CANCEL_LEAVE 0x1C57EC8ull
 #define CANCEL_LEAVE_SLOT 0x441E088ull
 
-typedef struct { int valid; V3 origin, target, drop; float underside, floor; uint64_t ns; } Armed;
+typedef struct { int valid, view; V3 origin, target, drop, eye, look; float underside, floor; uint64_t ns; } Armed;
 typedef struct {
-    int active, dropped, released, goal_logged;
+    int active, dropped, released, goal_logged, view, view_logged;
     uint32_t serial;
     uint64_t actor, player, selector;
-    V3 target, drop, start, committed;
+    V3 target, drop, start, committed, eye, look;
     float underside;
-    uint64_t touched, preview_ns, leave_ns, cancel_ns, fall_ns;
+    uint64_t touched, preview_ns, leave_ns, cancel_ns, fall_ns, released_ns;
 } Event;
 
 static PlatMutex g_lock;   // g_armed, g_event
@@ -374,7 +407,8 @@ static int resolve(uint64_t actor, uint64_t selector) {
         if (!isfinite(start.x + start.y + start.z)) start = g_armed.origin;
         g_event = (Event){.active = 1, .serial = g_event.serial + 1, .actor = actor, .player = player,
                           .selector = selector, .target = g_armed.target, .drop = g_armed.drop, .start = start,
-                          .committed = committed, .underside = g_armed.underside, .touched = now};
+                          .committed = committed, .underside = g_armed.underside, .touched = now,
+                          .view = g_armed.view, .eye = g_armed.eye, .look = g_armed.look};
         g_armed.valid = 0;
         store_v3(player + PLAYER_RETURN, v3(start.x, start.y + RETURN_LIFT, start.z));
         started = ours = 1;
@@ -428,15 +462,16 @@ static void clipper_update(Cpu *c) {
     Plan p = probe(c, actor);
     int ok = p.verdict == V_OK;
     plat_mutex_lock(&g_lock);
-    g_armed = (Armed){ok, load_v3(actor + ACTOR_POSITION), p.target, p.drop, p.underside, p.floor, now};
+    g_armed = (Armed){ok, ok && p.view, load_v3(actor + ACTOR_POSITION), p.target, p.drop, p.eye, p.look, p.underside,
+                      p.floor, now};
     plat_mutex_unlock(&g_lock);
     store_v3(clipper + CLIPPER_PENDING, p.target);
     ST8(clipper + CLIPPER_FLAGS, (LD8(clipper + CLIPPER_FLAGS) & ~0xd) | (ok ? 1 : 0));
     ST16(clipper + CLIPPER_REASONS, ok ? 0 : 0x40);
     if (p.verdict != g_logged) {
         g_logged = p.verdict;
-        rt_log("descend: %s (floor %.2f, underside %.2f, target y %.2f)", verdict_names[p.verdict], p.floor,
-               p.underside, p.target.y);
+        rt_log("descend: %s (floor %.2f, underside %.2f, target y %.2f%s)", verdict_names[p.verdict], p.floor,
+               p.underside, p.target.y, ok && !p.view ? ", no clear preview spot" : "");
     }
 }
 
@@ -561,7 +596,7 @@ static void cancel_update(Cpu *c) {
     if (done) {
         ST8(node + CANCEL_DONE, 1);
         plat_mutex_lock(&g_lock);
-        if (g_event.serial == e.serial) g_event.released = 1;
+        if (g_event.serial == e.serial) g_event.released = 1, g_event.released_ns = plat_now_ns();
         plat_mutex_unlock(&g_lock);
         rt_log("descend: event %u %s, Link y %d mm", e.serial, e.dropped ? "falls on" : "is back", mm(link.y));
     } else if (LD32(node + STAGE_STATE) == CANCEL_ARRIVED && !e.goal_logged) {
@@ -578,7 +613,7 @@ static void cancel_leave(Cpu *c) {
     uint64_t actor = node_actor(c->x[0]);
     rt_original(c);
     plat_mutex_lock(&g_lock);
-    if (g_event.active && g_event.actor == actor) g_event.released = 1;
+    if (g_event.active && g_event.actor == actor && !g_event.released) g_event.released = 1, g_event.released_ns = plat_now_ns();
     plat_mutex_unlock(&g_lock);
     __atomic_store_n(&g_fall_ns, 0, __ATOMIC_RELEASE);
 }
@@ -592,6 +627,7 @@ static void cancel_leave(Cpu *c) {
 #define HOST_SNAP (RT_PATCH_PAGE + 0xc40)
 #define HOST_ANIMATION (RT_PATCH_PAGE + 0xc50)
 #define HOST_CANCEL_COMMAND (RT_PATCH_PAGE + 0xc60)
+#define HOST_RENDER_CAMERA (RT_PATCH_PAGE + 0xc70)
 
 // The label is Ascend's ("0028") and Descend aims: the message at msg takes our text (set_text) and id.
 static void prompt_message(uint64_t msg, uint64_t label_slot, int set_text) {
@@ -692,6 +728,84 @@ static void cancel_command(Cpu *c) {
     c->x[0] = c->x[21];
 }
 
+// ---- the preview camera
+//
+// The game's render camera update (main+0xCB4208, x0 the camera) builds the view from its position (doubles +0xE8) and
+// look-at (+0x110), unless an override position (+0x180) or look-at (+0x198) is non-zero: then it uses that and clears
+// it. It is reached by a call at main+0xDEB138 and a tail branch at main+0xCB3FEC, both of which come here. For our
+// event every camera within CAM_REACH of Link gets an override: blended from its own pose to the probe's preview spot
+// when the preview starts, held there (looking at Link once he drops), and blended back once he falls on, returns or
+// the event ends.
+#define RENDER_CAMERA 0xCB4208ull
+#define CAM_POS 0xE8
+#define CAM_LOOK 0x110
+#define CAM_OVERRIDE_POS 0x180
+#define CAM_OVERRIDE_LOOK 0x198
+#define CAM_REACH 60.0
+#define CAM_IN_NS 300000000ull      // the blend to the preview spot
+#define CAM_TURN_NS 200000000ull    // the turn to look at Link when he drops
+#define CAM_OUT_NS 600000000ull     // the blend back to the game's camera
+#define CAM_DROP_MAX_NS 3000000000ull   // a drop that never falls on hands back after this
+
+static double smooth(uint64_t now, uint64_t since, uint64_t span) {
+    if (!since || now <= since) return 0;
+    double t = (double)(now - since) / (double)span;
+    return t >= 1 ? 1 : t * t * (3 - 2 * t);
+}
+
+static void render_camera(Cpu *c) {
+    uint64_t cam = c->x[0], now = plat_now_ns();
+    plat_mutex_lock(&g_lock);
+    Event e = g_event;
+    V3 aimer = g_armed.origin;
+    uint64_t aimed = g_armed.ns;
+    plat_mutex_unlock(&g_lock);
+    double pos[3], look[3];
+    int readable = cam && mem_guest_readable(cam + CAM_POS, 0x18) && mem_guest_readable(cam + CAM_LOOK, 0x18) &&
+                   mem_guest_readable(cam + CAM_OVERRIDE_POS, 0x30);
+    if (readable) {
+        memcpy(pos, (const void *)(uintptr_t)(cam + CAM_POS), sizeof pos);
+        memcpy(look, (const void *)(uintptr_t)(cam + CAM_LOOK), sizeof look);
+    }
+    double w = 0;
+    V3 link = {0};
+    if (readable && e.active && e.view && e.preview_ns && e.actor && mem_guest_readable(e.actor + ACTOR_POSITION, 12)) {
+        link = load_v3(e.actor + ACTOR_POSITION);
+        uint64_t end = e.dropped ? (e.released ? e.released_ns : e.leave_ns + CAM_DROP_MAX_NS) : e.leave_ns;
+        w = smooth(now, e.preview_ns, CAM_IN_NS) * (1 - smooth(now, end, CAM_OUT_NS));
+        double dx = pos[0] - link.x, dy = pos[1] - link.y, dz = pos[2] - link.z;
+        if (dx * dx + dy * dy + dz * dz > CAM_REACH * CAM_REACH) w = 0;
+    }
+    if (w > 0) {
+        double turn = e.dropped ? smooth(now, e.leave_ns, CAM_TURN_NS) : 0;
+        double at[3] = {e.look.x + (link.x - e.look.x) * turn, e.look.y + (link.y + 0.9 - e.look.y) * turn,
+                        e.look.z + (link.z - e.look.z) * turn};
+        double eye[3] = {e.eye.x, e.eye.y, e.eye.z}, op[3], ol[3];
+        for (int i = 0; i < 3; i++) op[i] = pos[i] + (eye[i] - pos[i]) * w, ol[i] = look[i] + (at[i] - look[i]) * w;
+        if (op[0] == 0 && op[1] == 0 && op[2] == 0) op[0] = 1e-9;   // all zero reads as no override
+        if (ol[0] == 0 && ol[1] == 0 && ol[2] == 0) ol[0] = 1e-9;
+        memcpy((void *)(uintptr_t)(cam + CAM_OVERRIDE_POS), op, sizeof op);
+        memcpy((void *)(uintptr_t)(cam + CAM_OVERRIDE_LOOK), ol, sizeof ol);
+        if (!e.view_logged) {
+            plat_mutex_lock(&g_lock);
+            int first = g_event.serial == e.serial && !g_event.view_logged;
+            if (first) g_event.view_logged = 1;
+            plat_mutex_unlock(&g_lock);
+            if (first)
+                rt_log("descend: event %u preview camera at (%d, %d, %d) mm looking at (%d, %d, %d) mm", e.serial,
+                       mm(e.eye.x), mm(e.eye.y), mm(e.eye.z), mm(e.look.x), mm(e.look.y), mm(e.look.z));
+        }
+    } else if (readable && aimed && now - aimed < AIM_RESET_NS) {
+        // A camera near where Descend aims last: the player's side, for the next probe's preview spot.
+        double dx = pos[0] - aimer.x, dz = pos[2] - aimer.z;
+        if (dx * dx + dz * dz < 30.0 * 30.0) {
+            memcpy(g_cam, pos, sizeof pos);
+            __atomic_store_n(&g_cam_ns, now, __ATOMIC_RELEASE);
+        }
+    }
+    CALL_ON(c, RENDER_CAMERA);
+}
+
 __attribute__((constructor)) static void descend_register(void) {
     rt_register_host(HOST_PROMPT_SETUP, prompt_setup);
     rt_register_host(HOST_PROMPT_REFRESH, prompt_refresh);
@@ -700,6 +814,7 @@ __attribute__((constructor)) static void descend_register(void) {
     rt_register_host(HOST_SNAP, snap_to_floor);
     rt_register_host(HOST_ANIMATION, travel_animation);
     rt_register_host(HOST_CANCEL_COMMAND, cancel_command);
+    rt_register_host(HOST_RENDER_CAMERA, render_camera);
 }
 
 #endif
