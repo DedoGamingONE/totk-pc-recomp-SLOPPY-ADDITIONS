@@ -24,12 +24,13 @@
 
 // By position: south is Switch B, east A, west Y, north X (Nintendo layout); the Xbox layout swaps A with B and X with Y
 // (south A, as the Xbox labels; cross A on a PlayStation pad); the western layout swaps A with B only. The triggers are
-// ZL and ZR.
+// ZL and ZR. The face buttons follow the layout (PadBinding.follow): the other tables are the Nintendo one with them
+// moved across (pad_across).
 #define DEFAULT_PADS(south, east, west, north) \
-    {PAD_SOUTH, south}, {PAD_EAST, east}, {PAD_WEST, west}, {PAD_NORTH, north}, {PAD_LSTICK, B_STICK_L}, \
-    {PAD_RSTICK, B_STICK_R}, {PAD_L, B_L}, {PAD_R, B_R}, {PAD_START, B_PLUS}, {PAD_BACK, B_MINUS}, \
-    {PAD_DPAD_LEFT, B_LEFT}, {PAD_DPAD_UP, B_UP}, {PAD_DPAD_RIGHT, B_RIGHT}, {PAD_DPAD_DOWN, B_DOWN}, {PAD_ZL, B_ZL}, \
-    {PAD_ZR, B_ZR}
+    {PAD_SOUTH, south, 1}, {PAD_EAST, east, 1}, {PAD_WEST, west, 1}, {PAD_NORTH, north, 1}, \
+    {PAD_LSTICK, B_STICK_L, 0}, {PAD_RSTICK, B_STICK_R, 0}, {PAD_L, B_L, 0}, {PAD_R, B_R, 0}, {PAD_START, B_PLUS, 0}, \
+    {PAD_BACK, B_MINUS, 0}, {PAD_DPAD_LEFT, B_LEFT, 0}, {PAD_DPAD_UP, B_UP, 0}, {PAD_DPAD_RIGHT, B_RIGHT, 0}, \
+    {PAD_DPAD_DOWN, B_DOWN, 0}, {PAD_ZL, B_ZL, 0}, {PAD_ZR, B_ZR, 0}
 #define NINTENDO_PADS DEFAULT_PADS(B_B, B_A, B_Y, B_X)
 #define XBOX_PADS DEFAULT_PADS(B_A, B_B, B_X, B_Y)
 #define WESTERN_PADS DEFAULT_PADS(B_A, B_B, B_Y, B_X)
@@ -63,6 +64,9 @@ static const char *const key_names[KEY_COUNT] = {   // each group starts at its 
     [KEY_MINUS] = "minus", "equals", "lbracket", "rbracket", "semicolon", "apostrophe", "comma", "period", "slash",
     "backslash", "grave"};
 
+// pad:face_a ... face_y: the face button the layout gives Switch A, B, X or Y (input_map.h), by action A B X Y.
+static const char *const face_names[4] = {"face_a", "face_b", "face_x", "face_y"};
+
 const char *input_action_name(int action) { return action >= 0 && action < ACTION_COUNT ? action_names[action] : NULL; }
 const char *input_key_name(int key) { return key > KEY_NONE && key < KEY_COUNT ? key_names[key] : NULL; }
 const char *input_pad_name(int pad) { return pad > PAD_NONE && pad < PAD_COUNT ? pad_names[pad] : NULL; }
@@ -79,6 +83,24 @@ int input_pad_id(const char *name) {
     for (int p = PAD_SOUTH; p < PAD_COUNT; p++)
         if (!strcasecmp(pad_names[p], name)) return p;
     return PAD_NONE;
+}
+
+// The face button layout gives Switch A, B, X or Y by default; PAD_NONE for any other action.
+static int face_pad(int layout, int action) {
+    if (action < B_A || action > B_Y) return PAD_NONE;
+    for (int i = 0; i < defaults.npads[layout]; i++)
+        if (defaults.pads[layout][i].action == action) return defaults.pads[layout][i].pad;
+    return PAD_NONE;
+}
+
+// pad of layout `from` as layout `to` places it: the layouts differ only in their face buttons (NINTENDO_PADS,
+// XBOX_PADS, WESTERN_PADS), so a face button moves to where `to` puts the Switch button `from` gives it; every other
+// button is the same in all of them.
+static int pad_across(int pad, int from, int to) {
+    if (from == to) return pad;
+    for (int a = B_A; a <= B_Y; a++)
+        if (face_pad(from, a) == pad && pad != PAD_NONE) return face_pad(to, a);
+    return pad;
 }
 
 static char *trim(char *s) {
@@ -111,14 +133,44 @@ static void keys_put(InputMap *m, int action, const uint8_t *list, int n) {
     for (int i = 0; i < n && m->nkeys < INPUT_BINDING_MAX; i++) m->keys[m->nkeys++] = (Binding){list[i], (uint8_t)action};
 }
 
-static void pads_put(InputMap *m, int layout, int action, const uint8_t *list, int n) {
-    PadBinding *t = m->pads[layout];
+// The Nintendo table holds the gamepad bindings; every other layout's table is made from it (derive_layouts). Each
+// entry is a physical button, or one that follows the layout (follow): a face button the other layouts have where they
+// put that face button. So a remap of a face button sits on top of the layout, and pad:<name> stays physical.
+
+// entry as layout has it
+static int pad_in(PadBinding e, int layout) { return e.follow ? pad_across(e.pad, PAD_LAYOUT_NINTENDO, layout) : e.pad; }
+
+// action's Nintendo entries, at most max; returns how many.
+static int entries_of(const InputMap *m, int action, PadBinding *out, int max) {
+    int n = 0;
+    for (int i = 0; i < m->npads[PAD_LAYOUT_NINTENDO]; i++)
+        if (m->pads[PAD_LAYOUT_NINTENDO][i].action == action && n < max) out[n++] = m->pads[PAD_LAYOUT_NINTENDO][i];
+    return n;
+}
+
+// action's Nintendo entries become list[0..n) (their action is set here), as keys_put does for keys.
+static void entries_put(InputMap *m, int action, const PadBinding *list, int n) {
+    PadBinding *t = m->pads[PAD_LAYOUT_NINTENDO];
     int w = 0;
-    for (int i = 0; i < m->npads[layout]; i++)
+    for (int i = 0; i < m->npads[PAD_LAYOUT_NINTENDO]; i++)
         if (t[i].action != action) t[w++] = t[i];
-    m->npads[layout] = w;
-    for (int i = 0; i < n && m->npads[layout] < INPUT_PAD_BINDING_MAX; i++)
-        t[m->npads[layout]++] = (PadBinding){list[i], (uint8_t)action};
+    m->npads[PAD_LAYOUT_NINTENDO] = w;
+    for (int i = 0; i < n && m->npads[PAD_LAYOUT_NINTENDO] < INPUT_PAD_BINDING_MAX; i++) {
+        t[m->npads[PAD_LAYOUT_NINTENDO]] = list[i];
+        t[m->npads[PAD_LAYOUT_NINTENDO]++].action = (uint8_t)action;
+    }
+}
+
+// The other layouts' tables from the Nintendo one, entry by entry.
+static void derive_layouts(InputMap *m) {
+    for (int l = 0; l < PAD_LAYOUT_COUNT; l++) {
+        if (l == PAD_LAYOUT_NINTENDO) continue;
+        m->npads[l] = m->npads[PAD_LAYOUT_NINTENDO];
+        for (int i = 0; i < m->npads[l]; i++) {
+            m->pads[l][i] = m->pads[PAD_LAYOUT_NINTENDO][i];
+            m->pads[l][i].pad = (uint8_t)pad_in(m->pads[l][i], l);
+        }
+    }
 }
 
 int input_map_bind(const char *button, const char *list) {
@@ -126,7 +178,9 @@ int input_map_bind(const char *button, const char *list) {
     for (int a = 0; a < ACTION_COUNT; a++)
         if (!strcasecmp(action_names[a], button)) action = a;
     if (action < 0) { rt_log("input: bind: unknown button '%s'", button); return 0; }
-    uint8_t keys[INPUT_BINDING_MAX], pads[INPUT_PAD_BINDING_MAX];
+    // pads[]: a physical button, or pad:face_<a b x y> as Nintendo has that face button, following the layout
+    uint8_t keys[INPUT_BINDING_MAX];
+    PadBinding pads[INPUT_PAD_BINDING_MAX];
     int nk = 0, np = 0, none = 0, key_def = 0, pad_def = 0, bad = 0;
     char buf[INPUT_BINDING_TEXT_MAX];
     snprintf(buf, sizeof buf, "%s", list);
@@ -136,9 +190,11 @@ int input_map_bind(const char *button, const char *list) {
         int ok = 0;
         if (!strncasecmp(tok, "pad:", 4) && action < B_SL_LEFT) {
             const char *name = trim(tok + 4);
-            int p = input_pad_id(name);
+            int p = input_pad_id(name), follow = 0;
+            for (int f = 0; f < 4 && !p; f++)
+                if (!strcasecmp(name, face_names[f])) p = face_pad(PAD_LAYOUT_NINTENDO, B_A + f), follow = 1;
             if (!strcasecmp(name, "default")) pad_def = ok = 1;
-            else if (p && np < INPUT_PAD_BINDING_MAX) pads[np++] = (uint8_t)p, ok = 1;
+            else if (p && np < INPUT_PAD_BINDING_MAX) pads[np++] = (PadBinding){(uint8_t)p, 0, (uint8_t)follow}, ok = 1;
         } else if (!strncasecmp(tok, "key:", 4)) {
             const char *name = trim(tok + 4);
             int k = input_key_id(name);
@@ -159,12 +215,11 @@ int input_map_bind(const char *button, const char *list) {
     int n = key_def ? input_map_keys_of(&defaults, action, list_k, INPUT_BINDING_MAX) : 0;
     for (int i = 0; i < nk && n < INPUT_BINDING_MAX; i++) list_k[n++] = keys[i];
     keys_put(&input_map, action, list_k, n);
-    for (int l = 0; l < PAD_LAYOUT_COUNT; l++) {   // a bind line names physical buttons: the same in every layout
-        uint8_t list_p[INPUT_PAD_BINDING_MAX];
-        int c = pad_def ? input_map_pads_of(&defaults, action, l, list_p, INPUT_PAD_BINDING_MAX) : 0;
-        for (int i = 0; i < np && c < INPUT_PAD_BINDING_MAX; i++) list_p[c++] = pads[i];
-        pads_put(&input_map, l, action, list_p, c);
-    }
+    PadBinding list_p[INPUT_PAD_BINDING_MAX];
+    int c = pad_def ? entries_of(&defaults, action, list_p, INPUT_PAD_BINDING_MAX) : 0;
+    for (int i = 0; i < np && c < INPUT_PAD_BINDING_MAX; i++) list_p[c++] = pads[i];
+    entries_put(&input_map, action, list_p, c);
+    derive_layouts(&input_map);
     return 1;
 }
 
@@ -192,12 +247,10 @@ void input_map_configure(void) {
         for (int i = 0; i < n; i++)
             if (!bound[list[i]]) list[w++] = list[i];
         keys_put(&input_map, a, list, w);
-        for (int l = 0; l < PAD_LAYOUT_COUNT; l++) {
-            uint8_t pads[INPUT_PAD_BINDING_MAX];
-            int np = input_map_pads_of(&defaults, a, l, pads, INPUT_PAD_BINDING_MAX);
-            pads_put(&input_map, l, a, pads, np);
-        }
+        PadBinding pads[INPUT_PAD_BINDING_MAX];
+        entries_put(&input_map, a, pads, entries_of(&defaults, a, pads, INPUT_PAD_BINDING_MAX));
     }
+    derive_layouts(&input_map);
 }
 
 int input_map_set_key(InputMap *m, int action, int slot, int key) {
@@ -246,53 +299,39 @@ static int pads_at_defaults(const InputMap *m, int layout) {
 }
 
 int input_map_set_pad(InputMap *m, int action, int layout, int pad) {
-    uint8_t mine[INPUT_PAD_BINDING_MAX];
-    int n = input_map_pads_of(m, action, layout, mine, INPUT_PAD_BINDING_MAX), other = -1;
-    uint32_t changed = (1u << B_A) | (1u << B_B) | (1u << B_X) | (1u << B_Y) | (1u << action);
+    // The press is a button of layout: a face button follows the layout from here on, stored as Nintendo has it.
+    int face = pad == PAD_SOUTH || pad == PAD_EAST || pad == PAD_WEST || pad == PAD_NORTH;
+    PadBinding want = {(uint8_t)pad_across(pad, layout, PAD_LAYOUT_NINTENDO), (uint8_t)action, (uint8_t)face};
+    PadBinding mine[INPUT_PAD_BINDING_MAX];
+    int n = entries_of(m, action, mine, INPUT_PAD_BINDING_MAX), other = -1;
     if (pad != PAD_NONE) {
         // Explicit lines can share a physical button. Every previous action swaps it for this action's old
-        // button; leaving any of them in place would make the newly assigned button press them too.
+        // button; leaving any of them in place would make the newly assigned button press them too. The buttons are
+        // compared as layout has them, where the player pressed.
+        int old = n ? pad_in(mine[0], layout) : PAD_NONE;
         for (int a = 0; a < B_SL_LEFT; a++) {
             if (a == action) continue;
-            uint8_t list[INPUT_PAD_BINDING_MAX];
-            int c = 0, found = 0, have_old = 0;
-            for (int i = 0; i < m->npads[layout]; i++) {
-                if (m->pads[layout][i].action != a) continue;
-                int p = m->pads[layout][i].pad;
+            PadBinding list[INPUT_PAD_BINDING_MAX], all[INPUT_PAD_BINDING_MAX];
+            int c = 0, found = 0, have_old = 0, na = entries_of(m, a, all, INPUT_PAD_BINDING_MAX);
+            for (int i = 0; i < na; i++) {
+                int p = pad_in(all[i], layout);
                 if (p == pad) found = 1;
                 else {
-                    list[c++] = (uint8_t)p;
-                    if (n && p == mine[0]) have_old = 1;
+                    list[c++] = all[i];
+                    if (n && p == old) have_old = 1;
                 }
             }
             if (!found) continue;
-            if (n && mine[0] != pad && !have_old && c < INPUT_PAD_BINDING_MAX) list[c++] = mine[0];
-            pads_put(m, layout, a, list, c);
+            if (n && old != pad && !have_old && c < INPUT_PAD_BINDING_MAX) list[c++] = mine[0];
+            entries_put(m, a, list, c);
             other = a;
-            changed |= 1u << a;
         }
     }
-    uint8_t p = (uint8_t)pad;
-    pads_put(m, layout, action, &p, pad != PAD_NONE);
-    if (pads_at_defaults(m, layout)) {   // put back as it was: the layout setting moves the face buttons again
+    entries_put(m, action, &want, pad != PAD_NONE);
+    derive_layouts(m);
+    if (pads_at_defaults(m, layout)) {   // put back as it was: also drops what hand-written lines left in other layouts
         memcpy(m->pads, defaults.pads, sizeof m->pads);
         memcpy(m->npads, defaults.npads, sizeof m->npads);
-        return other;
-    }
-    for (int l = 0; l < PAD_LAYOUT_COUNT; l++) {
-        if (l == layout) continue;
-        // Free the changed rows before adding their replacements: a full table must not drop a growing row
-        // while the row that gives up its button is still waiting to shrink.
-        int keep = 0;
-        for (int i = 0; i < m->npads[l]; i++)
-            if (!(changed & (1u << m->pads[l][i].action))) m->pads[l][keep++] = m->pads[l][i];
-        m->npads[l] = keep;
-        for (int a = 0; a < B_SL_LEFT; a++) {
-            if (!(changed & (1u << a))) continue;
-            uint8_t list[INPUT_PAD_BINDING_MAX];
-            int c = input_map_pads_of(m, a, layout, list, INPUT_PAD_BINDING_MAX);
-            pads_put(m, l, a, list, c);
-        }
     }
     return other;
 }
@@ -332,9 +371,16 @@ void input_map_line(const InputMap *m, int action, char *out, size_t n) {
         for (int i = 0; i < nk; i++) PUT("%skey:%s", len ? ", " : "", key_names[k[i]]);
     if (pad_def && action < B_SL_LEFT) PUT("%spad:default", len ? ", " : "");
     else if (!pad_def) {
-        uint8_t p[INPUT_PAD_BINDING_MAX];
-        int np = input_map_pads_of(m, action, PAD_LAYOUT_NINTENDO, p, INPUT_PAD_BINDING_MAX);
-        for (int i = 0; i < np; i++) PUT("%spad:%s", len ? ", " : "", pad_names[p[i]]);
+        // The Nintendo entries: a physical button by its name, one that follows the layout as face_<the letter
+        // Nintendo gives it>.
+        PadBinding e[INPUT_PAD_BINDING_MAX];
+        int np = entries_of(m, action, e, INPUT_PAD_BINDING_MAX);
+        for (int i = 0; i < np; i++) {
+            const char *name = pad_names[e[i].pad];
+            for (int f = 0; f < 4 && e[i].follow; f++)
+                if (face_pad(PAD_LAYOUT_NINTENDO, B_A + f) == e[i].pad) name = face_names[f];
+            PUT("%spad:%s", len ? ", " : "", name);
+        }
     }
     if (!len) PUT("none");
 #undef PUT

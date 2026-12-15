@@ -78,6 +78,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Geoglyphs no longer flicker or show through solid objects:** the geoglyph decals could drop out for a few frames or
   show through terrain and rocks, because the depth they read had been copied before the terrain drew. The copy is now
   refreshed when the terrain writes that depth (`feedback_snap_writes`, on by default).
+- **Button layout on the Keybinds tab, with remaps on top:** the *Button layout* row (Nintendo, Xbox or Western
+  face-button positions) now also heads the Keybinds tab's buttons. On a PlayStation controller, Nintendo puts attack
+  on square and jump on triangle, as on a Switch. A face button remapped on the tab now follows the layout, so
+  switching layouts later still swaps all four face buttons, the remapped ones included. Before, the first remap
+  pinned them. `bind_` lines gain `pad:face_a` to `pad:face_y` for this. Other names stay physical buttons. The game's
+  prompts follow the layout from the next start with Button prompts set to Xbox or PlayStation. A remapped button
+  still shows the prompt of its Switch button.
 - **Draw distance presets:** Screen → Draw distance (`draw_distance`) keeps scenery such as rocks, trees and ruins
   drawn 1.20×, 1.35× or 1.50× further out and widens the middle level of detail. It grows the actor heaps by 32 or
   64 MiB, counted in the same memory budget as the shadow map, grass range and texture heap. Off by default. Restart to

@@ -2772,7 +2772,10 @@ static void tab_keybinds(float scale) {
                      false);
     }
 
-    binds_rows(scale);
+    // The prompts note when the layout change needs a restart for the game's prompts to follow, else the layout in use.
+    bool prompts_restart;
+    const char *prompts = prompts_note(&prompts_restart);
+    binds_rows(scale, prompts_restart ? prompts : pad_layout_note());
     opt_end();
     binds_after_page();
 }

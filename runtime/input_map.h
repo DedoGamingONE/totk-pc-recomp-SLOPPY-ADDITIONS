@@ -63,8 +63,11 @@ enum { PAD_LAYOUT_NINTENDO, PAD_LAYOUT_XBOX, PAD_LAYOUT_WESTERN, PAD_LAYOUT_COUN
 enum { INPUT_BINDING_MAX = 96, INPUT_PAD_BINDING_MAX = 48, INPUT_BINDING_TEXT_MAX = 4096 };
 
 typedef struct { uint8_t key; uint8_t action; } Binding;
-typedef struct { uint8_t pad; uint8_t action; } PadBinding;
-// The keyboard and mouse table and one gamepad table per layout.
+// follow: a face button that moves with the layout (the defaults, pad:face_ entries and face buttons the remapping rows
+// set), held in each layout's table where that layout has it; 0 for a physical button, the same in every layout.
+typedef struct { uint8_t pad; uint8_t action; uint8_t follow; } PadBinding;
+// The keyboard and mouse table and one gamepad table per layout. The Nintendo table holds the bindings, the others are
+// made from it (input_map.c derive_layouts), so a remap always sits on top of the layout.
 typedef struct InputMap {
     Binding keys[INPUT_BINDING_MAX];
     int nkeys;
@@ -87,7 +90,10 @@ const char *input_pad_name(int pad);
 // Replaces every binding of the action `button` (an action name) with `list`: comma separated "pad:<name>" and
 // "key:<name>" entries, "key:default" / "pad:default" for that part's defaults, or "none" for no input. A part the list
 // names neither way is left unbound. Pad names are physical buttons, so pad entries go into the gamepad table of every
-// layout; pad:default keeps each layout's own button. Stick directions and SHAKE take keys only. Invalid entries are logged and
+// layout; pad:default keeps each layout's own button, and pad:face_a, face_b, face_x, face_y name the face button the
+// layout gives Switch A, B, X or Y (east, south, north, west in Nintendo; south, east, west, north in Xbox;
+// south, east, north, west in Western), so they
+// move with the layout setting. Stick directions and SHAKE take keys only. Invalid entries are logged and
 // skipped; when none is valid the action keeps its bindings. 1 when applied.
 int input_map_bind(const char *button, const char *list);
 // Applies the TOTK_BIND_<action> settings (cfg_get) over the defaults: at start, and again when one of them changes.
@@ -157,9 +163,11 @@ int input_map_pads_of(const InputMap *m, int action, int layout, uint8_t *out, i
 // has it. Returns the last action that lost it, -1 when none.
 int input_map_set_key(InputMap *m, int action, int slot, int key);
 // action's gamepad button in layout becomes pad; PAD_NONE clears it. The action that had pad takes action's old button
-// (a swap): returns it, -1 when none. A remapped button is physical, so the face buttons (A B X Y) and the changed actions
-// get the result in every layout: the layout setting no longer moves them. A change that puts every button of layout
-// back at its default restores the defaults of every layout instead.
+// (a swap): returns it, -1 when none. A face button set here follows the layout (PadBinding.follow): the other layouts
+// get the same change with the face button where they put that Switch button (Nintendo's east is south in Xbox and
+// Western), so the layout setting still swaps the face buttons as a whole, remapped ones included; input_map_line writes such an
+// entry as pad:face_<letter>. Other buttons are physical. A change that puts every button of layout back at its default
+// restores the defaults of every layout instead.
 int input_map_set_pad(InputMap *m, int action, int layout, int pad);
 // The bind_ value that gives action its bindings of m: "" when they are the defaults (no line needed), else the entries,
 // with key:default / pad:default for a part at its defaults, or "none".

@@ -580,11 +580,68 @@ int probe_cfg(void) {
     CHECK(input_map_set_pad(&mp, B_X, PAD_LAYOUT_XBOX, PAD_SOUTH) == B_A, "edit: south swaps X with A (Xbox layout)");
     uint8_t ps[8];
     CHECK(input_map_pads_of(&mp, B_A, PAD_LAYOUT_XBOX, ps, 8) == 1 && ps[0] == PAD_WEST, "edit: A takes X's west button");
-    CHECK(input_map_pads_of(&mp, B_A, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_WEST &&
-              input_map_pads_of(&mp, B_B, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_EAST,
-          "edit: the face buttons are pinned in every layout after a gamepad edit");
+    // The edit sits on top of the layout: in Nintendo X takes east (where Nintendo has A) and A takes north (X's)
+    CHECK(input_map_pads_of(&mp, B_X, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_EAST &&
+              input_map_pads_of(&mp, B_A, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_NORTH &&
+              input_map_pads_of(&mp, B_B, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_SOUTH &&
+              input_map_pads_of(&mp, B_Y, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_WEST,
+          "edit: a face-button swap follows the other layout's positions");
     input_map_line(&mp, B_X, line, sizeof line);
-    CHECK(!strcmp(line, "key:default, pad:south"), "edit: X's line is key:default, pad:south");
+    CHECK(!strcmp(line, "key:default, pad:face_a"), "edit: X's line is key:default, pad:face_a");
+    input_map_line(&mp, B_A, line, sizeof line);
+    CHECK(!strcmp(line, "key:default, pad:face_x"), "edit: A's line is key:default, pad:face_x");
+    input_map_line(&mp, B_B, line, sizeof line);
+    CHECK(!line[0], "edit: B, untouched, keeps no line");
+    {   // the lines read back give the same tables
+        InputMap saved = input_map;
+        input_map_reset();
+        CHECK(input_map_bind("X", "key:default, pad:face_a") && input_map_bind("A", "key:default, pad:face_x"),
+              "bind: pad:face_ entries parse");
+        int same = 1;
+        for (int l = 0; l < PAD_LAYOUT_COUNT; l++)
+            for (int a = 0; a < B_SL_LEFT; a++) {
+                uint8_t want[8], got[8];
+                int nw = input_map_pads_of(&mp, a, l, want, 8), ng = input_map_pads_of(&input_map, a, l, got, 8);
+                same &= nw == ng && !memcmp(want, got, (size_t)nw);
+            }
+        CHECK(same, "bind: face_ lines reproduce the edited tables in both layouts");
+        CHECK(input_pad_id("face_a") == PAD_NONE, "bind: face_ names are no physical button (combos refuse them)");
+        input_map = saved;
+    }
+    // A non-face button is the same in both layouts: rpaddle1 for Y, and the layouts still swap the rest
+    {
+        InputMap e = input_map;
+        input_map_set_pad(&e, B_Y, PAD_LAYOUT_NINTENDO, PAD_RPADDLE1);
+        CHECK(input_map_pads_of(&e, B_Y, PAD_LAYOUT_XBOX, ps, 8) == 1 && ps[0] == PAD_RPADDLE1 &&
+                  input_map_pads_of(&e, B_A, PAD_LAYOUT_XBOX, ps, 8) == 1 && ps[0] == PAD_SOUTH &&
+                  input_map_pads_of(&e, B_A, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_EAST,
+              "edit: a paddle is physical, the face buttons keep following the layout");
+        input_map_line(&e, B_Y, line, sizeof line);
+        CHECK(!strcmp(line, "key:default, pad:rpaddle1"), "edit: Y's paddle line is physical");
+    }
+    // Western derives from Nintendo too: A and B swap places, X and Y stay. X set on Western's south (A's button) is
+    // face_a, which Nintendo has on east and Xbox on south.
+    {
+        InputMap e = input_map;
+        CHECK(input_map_set_pad(&e, B_X, PAD_LAYOUT_WESTERN, PAD_SOUTH) == B_A, "edit: Western south swaps X with A");
+        CHECK(input_map_pads_of(&e, B_X, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_EAST &&
+                  input_map_pads_of(&e, B_X, PAD_LAYOUT_XBOX, ps, 8) == 1 && ps[0] == PAD_SOUTH &&
+                  input_map_pads_of(&e, B_A, PAD_LAYOUT_WESTERN, ps, 8) == 1 && ps[0] == PAD_NORTH &&
+                  input_map_pads_of(&e, B_A, PAD_LAYOUT_XBOX, ps, 8) == 1 && ps[0] == PAD_WEST,
+              "edit: a Western face swap follows Nintendo and Xbox positions");
+        input_map_line(&e, B_X, line, sizeof line);
+        CHECK(!strcmp(line, "key:default, pad:face_a"), "edit: the Western edit writes face_a");
+    }
+    // Hand-written physical lines stay physical in every layout
+    {
+        InputMap saved = input_map;
+        input_map_reset();
+        input_map_bind("Y", "pad:west");
+        InputMap e = input_map;
+        input_map_line(&e, B_Y, line, sizeof line);
+        CHECK(!strcmp(line, "pad:west"), "bind: a physical face line writes back physical");
+        input_map = saved;
+    }
     input_map_set_pad(&mp, B_X, PAD_LAYOUT_XBOX, PAD_WEST);   // and back
     input_map_line(&mp, B_A, line, sizeof line);
     CHECK(!line[0] && input_map_pads_of(&mp, B_A, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_EAST,

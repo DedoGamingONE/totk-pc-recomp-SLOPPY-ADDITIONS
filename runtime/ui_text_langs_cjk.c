@@ -1404,6 +1404,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA_DESC] = "开启（默认设置）：鼠标控制相机，游戏会将光标限制在游戏窗口内。关闭：不启用鼠标控制相机，光标可以自由地用于其他程序，例如与游戏同时运行的辅助应用程序。自动：在您使用游戏手柄进行游戏时，光标可以自由移动；按下键盘上的某个键或在窗口中单击，即可恢复鼠标控制相机（单击操作不会影响游戏）。",
     [UI_MENU_BENCH_RUN_DESC] = "记录 60 秒内的帧时间、1%/0.1% 的最低帧率、帧率峰值以及峰值显存使用量，并将数据写入 totk-bench-<日期>.txt 文件，该文件与 totk.exe 位于同一目录下（按 Ctrl+F11）。不包含用户名和路径。",
     [UI_MENU_DUALSENSE_TRIGGER_STRENGTH_DESC] = "调整 DualSense 自适应扳机的阻力范围（0% 到 100%）。",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "将所有按键作为一个整体进行移动。任天堂（右侧）：每个按键在 Switch 上的操作方式如下，因此在 PlayStation 控制器上，攻击（Y）对应于 □，跳跃（X）对应于 △，A 对应于 ○，B 对应于 ×。Xbox（底部）：底部的 A 键（×），顶部的攻击键（△）。Western（A 在底部，攻击在左侧）：A 对应 ×，B 对应 ○，攻击对应 □，跳跃对应 △。下方重新映射的按键会按照新的布局进行移动。游戏提示将遵循从下次开始时的布局，并将“按键提示”（控制选项卡）设置为 Xbox 或 PlayStation；重新映射的按键将保留其在 Switch 上的按键提示。",
     // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
     [UI_GAME_EXIT] = "退出到桌面",
     [UI_GAME_EXIT_CONFIRM] = "要退出到桌面吗？\n上次存档之后的进度将会丢失。",
@@ -2623,6 +2624,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA_DESC] = "預設狀態：滑鼠控制相機，遊戲會將游標限制在視窗內。關閉狀態：不啟用滑鼠控制相機，游標可以自由移動，供其他程式使用，例如遊戲旁邊的輔助應用程式。自動狀態：在您使用遊戲手把遊玩時，游標可以自由移動；按下按鍵或在視窗中點擊，即可將滑鼠控制相機切換回來（點擊不會影響遊戲）。",
     [UI_MENU_BENCH_RUN_DESC] = "記錄 60 秒的畫面幀數、1%/0.1% 的最低幀數、峰值幀數，以及峰值 VRAM 使用量，並將結果寫入名為 totk-bench-<日期>.txt 的檔案中，該檔案與 totk.exe 位於同一目錄下（按 Ctrl+F11）。檔案內容不包含使用者名稱和檔案路徑。",
     [UI_MENU_COL_NOTE] = "您可以編輯任何顏色，以自訂菜單的外觀：主題會切換為「自訂」模式，而 totk.ini 檔案會保留這些顏色。內建的主題會保留各自的調色板；「自訂」模式則會將您選擇的顏色重新應用。",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "將按鈕整體移動。任天堂（右側）：每個按鈕在 Switch 模式下的操作方式如下，因此在 PlayStation 控制器上，攻擊按鈕為 □，跳躍按鈕為 △，A 按鈕為 ○，B 按鈕為 ×。Xbox（底部）：底部的 A 按鈕為 ×，頂部的攻擊按鈕為 △。Western（A 在底部，攻擊在左側）：A 為 ×，B 為 ○，攻擊為 □，跳躍為 △。下方重新配置的按鈕會按照佈局一起移動。遊戲提示將遵循從下一次開始時的佈局，並將「按鈕提示」（控制選項卡）設定為 Xbox 或 PlayStation；重新配置的按鈕會保留其在 Switch 模式下的按鈕提示。",
     // ported with upstream 0.5.3: the game's own menus (exit_buttons.c)
     [UI_GAME_EXIT] = "退出至桌面", [UI_GAME_EXIT_CONFIRM] = "要退出至桌面嗎？\n上次存檔之後的進度將會遺失。",
     [UI_GAME_EXIT_CONFIRM_TITLE] = "要退出至桌面嗎？", [UI_GAME_EXIT_YES] = "退出", [UI_GAME_EXIT_CLOSING] = "正在關閉遊戲…",
@@ -4221,6 +4223,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA] = "Muizen vangen",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Aan (standaardinstelling): de muis bedient de camera en het spel zorgt ervoor dat de cursor binnen het venster blijft. Uit: geen muisbediening van de camera, en de cursor is altijd vrij voor andere programma's, zoals een bijbehorende app naast het spel. Automatisch: de cursor is vrij tijdens het spelen met een gamepad; een toetsaanslag of een klik in het venster activeert de muisbediening van de camera (de klik heeft geen effect op het spel).",
     [UI_MENU_BENCH_RUN_DESC] = "Registreert 60 seconden aan frametijden, de laagste waarden (1%/0,1%), pieken en de maximale hoeveelheid VRAM, en schrijft deze gegevens naar het bestand totk-bench-<datum>.txt, naast het bestand totk.exe. (Ctrl+F11). Gebruikersnamen en bestandspaden worden niet opgenomen.",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "Verplaatst alle knoppen op het bedieningspaneel als geheel. Nintendo (A rechts): elke actie op de knop komt overeen met de positie op de Switch-controller, dus op een PlayStation-controller is aanval (Y) □, springen (X) △, A ○ en B ×. Xbox (A onder): A op de onderste knop (×), aanval op de bovenste knop (△). Western (A onder, aanval links): A op ×, B op ○, aanval op □ en springen op △. De knoppen die hieronder opnieuw zijn toegewezen, bewegen mee met de lay-out. De aanwijzingen in het spel volgen de lay-out vanaf het volgende begin, waarbij de instelling voor knoppen (tabblad ‘Bediening’) is ingesteld op Xbox of PlayStation; een opnieuw toegewezen knop behoudt de aanwijzing van de oorspronkelijke knop op de Switch-controller.",
     // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
     [UI_GAME_EXIT] = "Naar bureaublad",
     [UI_GAME_EXIT_CONFIRM] = "Afsluiten naar het bureaublad?\nVoortgang sinds de laatste keer opslaan gaat verloren.",
@@ -5667,6 +5670,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA_DESC] = "「オン」（デフォルト設定）：マウスでカメラを操作し、ゲームはカーソルをウィンドウ内に表示したままにします。「オフ」：マウスによるカメラ操作は行われず、カーソルは常に自由に移動でき、ゲームの他に別のアプリケーション（例えば、ゲームと並行して動作するアプリ）で使用できます。「自動」：ゲームパッドでプレイしている間はカーソルは自由に移動できます。キーを押すか、ウィンドウ内でクリックすると、マウスによるカメラ操作が再開されます（ただし、クリックはゲームに影響しません）。",
     [UI_MENU_BENCH_RUN_DESC] = "60秒間のフレーム時間、1%/0.1%の最低値、スパイク、および最大VRAMの使用量を記録し、totk.exeの横にtotk-bench-<日付>.txtというファイル名で保存します（Ctrl+F11）。ユーザー名とパスは記録対象から除外します。",
     [UI_MENU_MENU_FONT_DESC] = "メニューに表示されるフォントを指定します。.ttfまたは.otf形式のフォントファイルを、totk.exeファイルと同じフォルダにあるフォントフォルダにコピーし、ここで選択してください。ゲームが指定されたフォントを読み込めない場合、デフォルトのフォントが使用されます。設定はすぐに反映されます。",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "A・B・X・Yボタンをまとめて入れ替えます。Nintendo（右）：各ボタンはSwitchの配置に対応したアクションを行います。PlayStationコントローラーでは、攻撃が□、ジャンプが△、Aが○、Bが×となります。Xbox（下）：下のボタンがA（×）、上のボタンが攻撃（△）となります。Western（A下、攻撃左）：Aが×、Bが○、攻撃が□、ジャンプが△となります。下で割り当てを変えたボタンも、レイアウトに合わせて移動します。ゲーム内の指示は、ボタンの配置設定（コントロールタブ）をXboxまたはPlayStationに設定した場合から、次回起動時にその配置に従います。配置を変更したボタンは、元のSwitchのボタンの指示を維持します。",
     // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
     [UI_GAME_EXIT] = "デスクトップに戻る",
     [UI_GAME_EXIT_CONFIRM] = "デスクトップに戻りますか？\n最後にセーブしてからの進行状況は失われます。",
@@ -7105,6 +7109,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d%%",
     [UI_MENU_MENU_FONT_DESC] = "메뉴를 표시하는 데 사용되는 글꼴입니다. .ttf 또는 .otf 파일들을 totk.exe 파일이 있는 폴더의 글꼴 폴더에 복사한 후, 여기서 원하는 글꼴을 선택하세요. 게임에서 해당 글꼴을 인식하지 못할 경우, 기본 글꼴이 대신 사용됩니다. 변경 사항은 즉시 적용됩니다.",
     [UI_MENU_PTBR_DONE] = "1.4.3 버전의 포르투갈어(브라질) 패치를 가져왔습니다(%s). 위에서 게임 언어를 ‘Português (Brasil)’로 선택하고 게임을 다시 시작하세요.",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "버튼 전체를 이동합니다. 닌텐도(오른쪽): 각 버튼이 스위치에서 수행하는 동작에 따라, 플레이스테이션 컨트롤러에서는 공격(Y)이 □, 점프(X)가 △, A는 ○, B는 ×로 매핑됩니다. Xbox(아래쪽): 아래쪽 버튼에 A(×)를, 위쪽 버튼에 공격(△)을 매핑합니다. Western(A 아래쪽, 공격 왼쪽): A는 ×, B는 ○, 공격은 □, 점프는 △입니다. 아래에 재매핑된 버튼은 해당 레이아웃에 따라 이동합니다. 게임 내 팁은 다음 시작 시 버튼 팁(컨트롤 탭)을 Xbox 또는 PlayStation으로 설정한 레이아웃을 따릅니다. 재매핑된 버튼은 스위치 버튼의 팁을 유지합니다.",
     // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
     [UI_GAME_EXIT] = "데스크톱으로 나가기",
     [UI_GAME_EXIT_CONFIRM] = "데스크톱으로 나가시겠습니까?\n마지막 저장 이후의 진행 상황은 사라집니다.",
