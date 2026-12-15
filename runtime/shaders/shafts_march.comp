@@ -6,8 +6,8 @@
 // light scattering (GPU Gems 3, chapter 13); our own code.
 //
 // What shines is decided against the picture itself, as the game exposes its scene by the hour and a fixed level
-// would fit only one: the sky's mean luminance is measured on a grid, and a sky pixel counts from 1.15 times that
-// mean, in full from 2.2 times. Plain blue sky and an even overcast stay under it; the glow around the sun, lit cloud
+// would fit only one: the sky's mean luminance is measured on a grid, and a sky pixel counts from that mean on, in
+// full from 1.8 times it. Plain blue sky and an even overcast stay under it; the glow around the sun, lit cloud
 // edges and the moon's halo pass. Sky far from the sun's direction counts less (the fourth power of the cosine): air
 // scatters sunlight mostly forward, and a bright cloud at the other end of the sky casts no shafts from the sun.
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -58,7 +58,7 @@ void main() {
         vec3 ray = normalize(vec3((q.x * 2.0 - 1.0) * pc.cfg.y, (1.0 - q.y * 2.0) * pc.cfg.z, -1.0));
         float c = max(dot(ray, pc.dir.xyz), 0.0);
         c *= c;
-        acc += s.rgb * (smoothstep(1.15 * ref, 2.2 * ref, lum) * c * c * w);
+        acc += s.rgb * (smoothstep(ref, 1.8 * ref, lum) * c * c * w);
     }
     imageStore(u_out, p, vec4(acc / wsum, 1.0));
 }

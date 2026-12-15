@@ -227,12 +227,12 @@ void vk_shafts_exec(VkExec *ex, const VkExecJob *j) {
     float pc_march[16] = {(float)qw, (float)qh, 1.0f / (float)qw, 1.0f / (float)qh, sx, sy, 48.0f, 0.96f,
                           1.0f, 1.0f / px, 1.0f / py, 0, sv[0], sv[1], sv[2], 0};
     pass(cb, G.p_march, G.view[0], G.view[0], G.view[1], pc_march, qw, qh);
-    // 3. onto the scene colour: at full strength 80 % of the gathered light, of which a pixel 30 m from the camera
+    // 3. onto the scene colour: at full strength 1.6 times the gathered light, of which a pixel 30 m from the camera
     // gets 63 %. The gathered light is in the scene's own units, so the shafts keep their weight in the picture
     // whatever the game's exposure is.
     img_barrier(cb, G.img[1], CS, WR, CS, RD, VK_IMAGE_LAYOUT_GENERAL);
     float pc_apply[16] = {(float)fw, (float)fh, 1.0f / (float)fw, 1.0f / (float)fh,
-                          debug ? 1.0f : strength * 0.8f, zfar, 30.0f, (float)debug};
+                          debug ? 1.0f : strength * 1.6f, zfar, 30.0f, (float)debug};
     pass(cb, G.p_apply, G.view[debug == 2 ? 0 : 1], depth_v, scene_v, pc_apply, fw, fh);
     vk_prof_end(cb, &span, 3);
     vk_texture_storage_written(j->scene.img);   // a write-back snapshot of the scene colour made before is stale
