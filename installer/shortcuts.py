@@ -10,6 +10,10 @@ from pathlib import Path
 # upstream install on the same machine keeps its own Start menu entry and desktop shortcut.
 NAME = 'TotK Recomp SLOPPY ADDITIONS'
 DESKTOP_FILE = 'totk-sloppy-additions.desktop'
+# The companion window (installer/companion): a Start menu / applications entry only, beside the game's, so it starts
+# with the game closed. It runs from the install's build kit (Windows) or the AppImage the setup ran from (Linux).
+COMPANION_NAME = 'TotK Companion'
+COMPANION_DESKTOP_FILE = 'totk-companion.desktop'
 
 
 def _folder(csidl: int) -> Path:
@@ -21,7 +25,7 @@ def _folder(csidl: int) -> Path:
     return Path(path.value)
 
 
-def _save(link: Path, exe: Path) -> None:
+def _save(link: Path, exe: Path, args: str = '', icon: Path | None = None) -> None:
     # Windows Script Host is available through Windows PowerShell without bundling
     # a Python COM package. Keep user paths out of the script text.
     script = """
@@ -30,15 +34,15 @@ $ErrorActionPreference = 'Stop'
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($env:TOTK_LINK)
 $shortcut.TargetPath = $env:TOTK_EXE
-$shortcut.Arguments = ''
+$shortcut.Arguments = $env:TOTK_ARGS
 $shortcut.WorkingDirectory = [IO.Path]::GetDirectoryName($env:TOTK_EXE)
-$shortcut.IconLocation = $env:TOTK_EXE + ',0'
+$shortcut.IconLocation = $env:TOTK_ICON + ',0'
 $shortcut.Save()
 """
     powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
     result = subprocess.run(
         [str(powershell), '-NoProfile', '-NonInteractive', '-Command', script],
-        env=dict(os.environ, TOTK_LINK=str(link), TOTK_EXE=str(exe)),
+        env=dict(os.environ, TOTK_LINK=str(link), TOTK_EXE=str(exe), TOTK_ARGS=args, TOTK_ICON=str(icon or exe)),
         creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True, timeout=15,
         encoding='utf-8', errors='replace')
     if result.returncode or not link.is_file():
@@ -97,6 +101,9 @@ def _linux_shortcuts(game: Path, start_menu: bool, desktop: bool) -> list[str]:
             apps = data / 'applications'
             apps.mkdir(parents=True, exist_ok=True)
             _publish(apps / DESKTOP_FILE, entry, 0o644)
+            companion = companion_entry(game, icon)
+            if companion:
+                _publish(apps / COMPANION_DESKTOP_FILE, companion, 0o644)
         except OSError as exc:
             errors.append(f'Applications: {exc}')
     if desktop:
@@ -105,6 +112,33 @@ def _linux_shortcuts(game: Path, start_menu: bool, desktop: bool) -> list[str]:
         except (OSError, subprocess.TimeoutExpired) as exc:
             errors.append(f'Desktop: {exc}')
     return errors
+
+
+def companion_command(game: Path):
+    """(program, arguments) that start the companion for the install game, or None when this setup cannot: Windows
+    the build kit's pythonw (its ._pth puts the kit on sys.path), Linux the AppImage file ($APPIMAGE; the mount the setup
+    runs from goes away with it). A source checkout makes none."""
+    if os.name == 'nt':
+        pyw = game / 'build-kit' / 'python' / 'pythonw.exe'
+        if pyw.is_file() and (game / 'build-kit' / 'installer' / 'companion' / '__main__.py').is_file():
+            return pyw, ['-m', 'installer.companion', '--install', str(game)]
+        return None
+    appimage = os.environ.get('APPIMAGE', '')
+    if appimage and Path(appimage).is_file():
+        return Path(appimage).resolve(), ['--companion', '--install', str(game)]
+    return None
+
+
+def companion_entry(game: Path, icon: str):
+    cmd = companion_command(game)
+    if not cmd:
+        return None
+    quote = lambda v: '"' + ''.join('\\' + c if c in '\\"$\x60' else c for c in str(v)).replace('%', '%%') + '"'
+    field = lambda v: str(v).replace('\\', '\\\\').replace('\n', '\\n')
+    exec_line = ' '.join(quote(a) for a in [cmd[0], *cmd[1]])
+    return (f'[Desktop Entry]\nType=Application\nName={COMPANION_NAME}\n'
+            f'Comment=Saves, mods, the map and bug reports for {field(NAME)}\n'
+            f'Exec={field(exec_line)}\nIcon={field(icon)}\nTerminal=false\nCategories=Game;Utility;\n').encode()
 
 
 def create_shortcuts(game_dir: Path, *, start_menu: bool, desktop: bool) -> list[str]:
@@ -118,6 +152,10 @@ def create_shortcuts(game_dir: Path, *, start_menu: bool, desktop: bool) -> list
             if enabled:
                 try:
                     _save(_folder(csidl) / f'{NAME}.lnk', exe)
+                    companion = companion_command(game_dir.absolute()) if csidl == 2 else None
+                    if companion:
+                        args = subprocess.list2cmdline(companion[1])
+                        _save(_folder(csidl) / f'{COMPANION_NAME}.lnk', companion[0], args, exe)
                 except subprocess.TimeoutExpired:
                     errors.append(f'{name}: PowerShell timeout')
                 except OSError as exc:

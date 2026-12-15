@@ -47,6 +47,7 @@ extern "C" {
 #include "bench.h"
 #include "cheats.h"
 #include "update.h"
+#include "companion.h"
 #include "cfg.h"
 #include "first_person.h"
 #include "inv_cam.h"
@@ -60,6 +61,7 @@ extern "C" {
 #include "native_cheats.h"
 #include "perfmon.h"
 #include "platform/platform.h"
+#include "problem_report.h"
 #include "sysinfo.h"
 #include "ui/menu.h"
 #include "ui_text.h"
@@ -1506,6 +1508,9 @@ static void tab_lighting(float scale) {
     if (strcmp(cfg_value("TOTK_SSGI_QUALITY"), "off"))
         opt_slider("TOTK_SSGI_BOUNCE", UI_MENU_SSGI_BOUNCE, 0, 200, UI_MENU_SSGI_BOUNCE_DESC, 10, "%.0f %%");
 
+    opt_group(UI_MENU_GRP_ATMOS);
+    opt_slider("TOTK_SUN_SHAFTS", UI_MENU_SUN_SHAFTS, 0, 100, UI_MENU_SUN_SHAFTS_DESC, 10, "%.0f %%");
+
     opt_group(UI_MENU_GRP_HWRT);
     if (vk_hwrt_supported()) {
         static const UiTextId hwrt_m[] = {UI_MENU_HWRT_OFF, UI_MENU_HWRT_RTAO, UI_MENU_HWRT_SHADOWS, UI_MENU_HWRT_BOTH};
@@ -2207,6 +2212,15 @@ static void tab_general(float scale) {
     row_menu_presets();
     row_menu_font();
 
+    // The companion window (companion.c): the game only starts it, with the page the row names.
+    opt_group(UI_MENU_GROUP_COMPANION);
+    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+    if (opt_button("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC) && companion_supported())
+        companion_open("home");
+    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+    if (opt_button("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC) && companion_supported())
+        companion_open("report");
+
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
     else if (!update_supported()) opt_disable_next(UI_MENU_UPDATE_NO_KIT);
@@ -2779,6 +2793,8 @@ static void tab_keybinds(float scale) {
                      menu_text(UI_MENU_FIXED_FULLSCREEN_DESC), false);
         opt_text_row("##fixed_flight", menu_text(UI_MENU_FLIGHT), "F8", nullptr, menu_text(UI_MENU_FIXED_FLIGHT_DESC),
                      false);
+        opt_text_row("##fixed_report", menu_text(UI_MENU_PROBLEM_REPORT), "Ctrl+F8", nullptr,
+                     menu_text(UI_MENU_FIXED_REPORT_DESC), false);
     }
 
     // The prompts note when the layout change needs a restart for the game's prompts to follow, else the layout in use.
@@ -2868,8 +2884,22 @@ static const char *action_value(const ActionNote &a, UiTextId done_text) {
 static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
 
 static void tab_advanced(float scale) {
-    static ActionNote copy_note, log_note;
+    static ActionNote copy_note, log_note, reports_note;
     opt_begin("##advanced", scale);
+    // Problem reports first: the rows every player may be asked for, above the warning that covers the tuning below
+    opt_group(UI_MENU_GROUP_REPORT);
+    opt_toggle("TOTK_PROBLEM_REC", UI_MENU_PROBLEM_REC, UI_MENU_PROBLEM_REC_DESC);
+    const char *rval = menu_text(problem_report_busy() ? UI_MENU_PROBLEM_REPORT_SAVING : UI_MENU_PROBLEM_REPORT_SAVE);
+    if (opt_text_row("##problem_report", menu_text(UI_MENU_PROBLEM_REPORT), rval, "Ctrl+F8",
+                     menu_text(UI_MENU_PROBLEM_REPORT_DESC), false) == 2)
+        menu_problem_report();
+    if (opt_button("##open_reports", UI_MENU_OPEN_REPORTS, UI_MENU_OPEN_REPORTS_DESC,
+                   action_value(reports_note, UI_MENU_OPEN_REPORTS))) {
+        char dir[PLAT_PATH_MAX];
+        problem_report_folder(dir, sizeof dir);
+        plat_file_mkdir_p(dir);
+        if (!plat_open_folder(dir)) action_done(reports_note, false);   // success shows as the opened folder
+    }
     opt_text(UI_MENU_ADV_WARNING, true);
 
     opt_group(UI_MENU_GROUP_SCHED);
@@ -3546,6 +3576,13 @@ extern "C" void menu_bench_toggle(void) {
     bench_toggle();
 }
 
+// Ctrl+F8 and the Advanced tab's button: the menu closes first, so the report's screenshot shows the game.
+extern "C" void menu_problem_report(void) {
+    int was_open = menu_is_open();
+    if (was_open) set_open(0);
+    problem_report_request(was_open);
+}
+
 // The device the game renders on, for perfmon's GPU counters (by LUID), NVML (by name) and ADL (by PCI bus, else
 // name); once, before full mode.
 static void perf_gpu_once(const MenuTarget *t) {
@@ -4205,68 +4242,98 @@ static bool coords_live(void) {
     return v && strcmp(v, "0");
 }
 
-// ---- the live position feed (TOTK_COORDS_FEED): the same position, written for the ZGW companion app's Live tab
-// five times a second, so the picture can stay clean with Link coordinates off. The app reads the file and needs no
-// screen capture. JSON, one line, replaced atomically on a dedicated background worker (never on the present thread, and
-// without fsync/write-through, so it never stalls presentation or hammers the disk); t is the port's monotonic clock.
-static const char *coords_feed_path(void) {
-    static char path[1024];
-    static int built;
-    if (built) return path;
-    char base[768];   // plat_getenv gives 0 for an unset, empty or too long variable
-#ifdef _WIN32
-    if (!plat_getenv("LOCALAPPDATA", base, sizeof base)) snprintf(base, sizeof base, ".");
-    snprintf(path, sizeof path, "%s\\TotK Recomp\\live-position.json", base);
-#else
-    if (!plat_getenv("XDG_RUNTIME_DIR", base, sizeof base)) snprintf(base, sizeof base, "/tmp");
-    snprintf(path, sizeof path, "%s/totk-recomp-live-position.json", base);
-#endif
-    built = 1;
-    return path;
-}
+// The map can request the same feed as TOTK_COORDS_FEED without changing that setting. Only the worker touches
+// files. The present thread samples the position and publishes it to the worker without waiting.
+static std::atomic<bool> g_coords_attached{false};
 
 static struct {
     PlatMutex lock;
     PlatCond wake;
-    bool started;
     bool pending;
+    bool permanent;
     char text[192];
     size_t len;
 } g_coords_feed = {PLAT_MUTEX_INIT, PLAT_COND_INIT, false, false, "", 0};
 
+// installer/companion/api_map.py renew_live writes a fixed version tag and a little-endian Unix millisecond
+// timestamp. The game sets the lifetime itself. Stale, future, malformed or missing requests grant no access.
+static bool coords_requested(const char *request) {
+    if (!request[0] || plat_fs_kind(request) != PLAT_FS_FILE) return false;
+    PlatFile *file = plat_file_open_shared(request);
+    if (!file) return false;
+    uint8_t bytes[17];
+    int64_t n = plat_file_pread(file, bytes, sizeof bytes, 0);
+    plat_file_close(file);
+    if (n != 16 || memcmp(bytes, "TOTKLIV1", 8)) return false;
+    uint64_t sent;
+    memcpy(&sent, bytes + 8, sizeof sent);
+    uint64_t now = plat_unix_time_ns() / 1000000;
+    return sent <= now && now - sent < 5000;
+}
+
 static void coords_feed_worker(void *) {
-    const char *path = coords_feed_path();
-    int dir_made = 0, told = 0;
+    char base[768], feed[1024], local[1024] = {}, request[1100] = {};
+#ifdef _WIN32
+    bool user_dir = plat_getenv("LOCALAPPDATA", base, sizeof base) != 0;
+    snprintf(feed, sizeof feed, "%s\\TotK Recomp\\live-position.json", user_dir ? base : ".");
+    if (user_dir) snprintf(local, sizeof local, "%s", feed);
+#else
+    bool user_dir = plat_getenv("XDG_RUNTIME_DIR", base, sizeof base) != 0;
+    snprintf(feed, sizeof feed, "%s/totk-recomp-live-position.json", user_dir ? base : "/tmp");
+    // Keep /tmp for older consumers of the manually enabled feed. Another user must not be able to attach
+    // through a predictable shared path when the desktop has no XDG runtime directory.
+    if (user_dir) snprintf(local, sizeof local, "%s", feed);
+    else if (plat_getenv("HOME", base, sizeof base))
+        snprintf(local, sizeof local, "%s/.local/state/totk-recomp/live-position.json", base);
+#endif
+    if (local[0]) snprintf(request, sizeof request, "%s.request", local);
+    bool told = false, attached = false;
+    const char *last_path = nullptr;
+    uint64_t next_check = 0;
     for (;;) {
+        uint64_t now = plat_now_ms();
+        if (now >= next_check) {
+            attached = coords_requested(request);
+            g_coords_attached.store(attached, std::memory_order_relaxed);
+            next_check = now + 500;
+        }
         char buf[192];
-        size_t len = 0;
         plat_mutex_lock(&g_coords_feed.lock);
-        while (!g_coords_feed.pending) plat_cond_wait(&g_coords_feed.wake, &g_coords_feed.lock);
-        len = g_coords_feed.len;
+        if (!g_coords_feed.pending) {
+            plat_cond_wait_ms(&g_coords_feed.wake, &g_coords_feed.lock, (uint32_t)(next_check - now));
+            plat_mutex_unlock(&g_coords_feed.lock);
+            continue;
+        }
+        size_t len = g_coords_feed.len;
+        bool permanent = g_coords_feed.permanent;
         memcpy(buf, g_coords_feed.text, len);
         g_coords_feed.pending = false;
         plat_mutex_unlock(&g_coords_feed.lock);
 
-        if (!dir_made) {
+        if (!permanent && !attached) continue;
+        const char *path = permanent ? feed : local;
+        if (path != last_path) {
             char dir[1024];
             snprintf(dir, sizeof dir, "%s", path);
-            char *cut = strrchr(dir, '/');
-#ifdef _WIN32
-            char *bs = strrchr(dir, '\\');
-            if (!cut || (bs && bs > cut)) cut = bs;
-#endif
+            char *cut = plat_last_sep(dir);
             if (cut) *cut = 0, plat_file_mkdir_p(dir);
-            dir_made = 1;
+            last_path = path;
         }
         if (!plat_file_write_volatile(path, buf, len) && !told) {
-            told = 1;
+            told = true;
             rt_log("coords: cannot write the live position feed %s", path);
         }
     }
 }
 
 static void coords_feed_tick(void) {
-    if (!cfg_bool("TOTK_COORDS_FEED")) return;
+    static bool started;
+    if (!started) {
+        started = plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0);
+        if (!started) return;
+    }
+    bool permanent = cfg_bool("TOTK_COORDS_FEED");
+    if (!permanent && !g_coords_attached.load(std::memory_order_relaxed)) return;
     static uint64_t last_sample, last_push;
     static float last_xyz[3];
     static int have_last;
@@ -4286,13 +4353,7 @@ static void coords_feed_tick(void) {
                      (unsigned long long)plat_now_ms(), xyz[0], xyz[1], xyz[2]);
     if (n <= 0 || n >= (int)sizeof text) return;
     if (!plat_mutex_trylock(&g_coords_feed.lock)) return;   // never block the present thread
-    if (!g_coords_feed.started) {
-        if (!plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0)) {
-            plat_mutex_unlock(&g_coords_feed.lock);
-            return;
-        }
-        g_coords_feed.started = true;
-    }
+    g_coords_feed.permanent = permanent;
     memcpy(g_coords_feed.text, text, (size_t)n);
     g_coords_feed.len = (size_t)n;
     g_coords_feed.pending = true;

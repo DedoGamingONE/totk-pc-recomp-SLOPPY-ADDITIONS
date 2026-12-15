@@ -12,6 +12,8 @@
 #include "ssrt_denoise_spv.h"
 #include "ssrt_ssgi_spv.h"
 #include "ssrt_ssr_spv.h"
+#include "ssrt_temporal_spv.h"
+#include "nvn_api.h"
 #include "vk_exec.h"
 #include "vk_scene.h"
 
@@ -71,13 +73,20 @@ static struct {
     PFN_vkCmdPushDescriptorSetKHR push;
     VkDescriptorSetLayout dsl_trace, dsl_den, dsl_apply;
     VkPipelineLayout l_trace, l_den, l_apply;
-    VkPipeline p_ssr, p_ssgi, p_den, p_apply;
+    VkPipeline p_ssr, p_ssgi, p_temporal, p_den, p_apply;
     VkSampler lin_samp, near_samp;
 
     // Persistent images: full-res HDR scene copy (B10G11R11) + half-res SSR/SSGI/ping-pong (RGBA16F)
     VkImage sc_copy, ssr_a, ssr_b, gi_a, gi_b;
     VmaAllocation sc_alloc, ssr_a_alloc, ssr_b_alloc, gi_a_alloc, gi_b_alloc;
     VkImageView sc_view, ssr_a_view, ssr_b_view, gi_a_view, gi_b_view;
+    // SSGI's history (ssrt_temporal.comp): the pass reads gi_h[hist] and writes the other one. hist_frame: the frame
+    // (gfx_counters.frames) gi_h[hist] was written in, 0: no history (new images, or the pass has not run yet).
+    VkImage gi_h[2];
+    VmaAllocation gi_h_alloc[2];
+    VkImageView gi_h_view[2];
+    int hist;
+    uint64_t hist_frame;
     uint32_t fw, fh, hw, hh;
     uint32_t frame;
 } R = {.lock = PLAT_MUTEX_INIT};
@@ -112,11 +121,13 @@ static int make_pipe(VkCtx *c, VkPipelineLayout layout, const uint32_t *code, si
 static int init_ssrt(VkCtx *c) {
     R.tried = 1;
     R.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding bt[4] = {
+    // The trace layout: SSR, SSGI and SSGI's temporal pass. Binding 4 is the G-buffer normal, which only SSGI reads.
+    VkDescriptorSetLayoutBinding bt[5] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 3, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 4, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
     };
     VkDescriptorSetLayoutBinding bd[3] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
@@ -131,11 +142,11 @@ static int init_ssrt(VkCtx *c) {
         {.binding = 4, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 5, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
     };
-    VkDescriptorSetLayoutCreateInfo dt = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 4, .pBindings = bt};
+    VkDescriptorSetLayoutCreateInfo dt = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 5, .pBindings = bt};
     VkDescriptorSetLayoutCreateInfo dd = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 3, .pBindings = bd};
     VkDescriptorSetLayoutCreateInfo da = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 6, .pBindings = ba};
 
-    VkPushConstantRange pr48 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
+    VkPushConstantRange pr48 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 96};   // the temporal pass: two vec4 and a 4x4
     VkPushConstantRange pr32 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
     VkPipelineLayoutCreateInfo lt = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &R.dsl_trace, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr48};
     VkPipelineLayoutCreateInfo ld = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &R.dsl_den, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr32};
@@ -159,6 +170,7 @@ static int init_ssrt(VkCtx *c) {
         vkCreateSampler(c->device, &ls, NULL, &R.lin_samp) != VK_SUCCESS ||
         !make_pipe(c, R.l_trace, ssrt_ssr_spv, sizeof ssrt_ssr_spv, &R.p_ssr) ||
         !make_pipe(c, R.l_trace, ssrt_ssgi_spv, sizeof ssrt_ssgi_spv, &R.p_ssgi) ||
+        !make_pipe(c, R.l_trace, ssrt_temporal_spv, sizeof ssrt_temporal_spv, &R.p_temporal) ||
         !make_pipe(c, R.l_den, ssrt_denoise_spv, sizeof ssrt_denoise_spv, &R.p_den) ||
         !make_pipe(c, R.l_apply, ssrt_apply_spv, sizeof ssrt_apply_spv, &R.p_apply)) {
         rt_log("vk_ssrt: init failed");
@@ -168,10 +180,13 @@ static int init_ssrt(VkCtx *c) {
 }
 
 static void free_imgs(VkCtx *c) {
-    VkImageView *vs[5] = {&R.sc_view, &R.ssr_a_view, &R.ssr_b_view, &R.gi_a_view, &R.gi_b_view};
-    VkImage *is[5] = {&R.sc_copy, &R.ssr_a, &R.ssr_b, &R.gi_a, &R.gi_b};
-    VmaAllocation *as[5] = {&R.sc_alloc, &R.ssr_a_alloc, &R.ssr_b_alloc, &R.gi_a_alloc, &R.gi_b_alloc};
-    for (int i = 0; i < 5; i++) {
+    VkImageView *vs[7] = {&R.sc_view, &R.ssr_a_view, &R.ssr_b_view, &R.gi_a_view, &R.gi_b_view, &R.gi_h_view[0],
+                          &R.gi_h_view[1]};
+    VkImage *is[7] = {&R.sc_copy, &R.ssr_a, &R.ssr_b, &R.gi_a, &R.gi_b, &R.gi_h[0], &R.gi_h[1]};
+    VmaAllocation *as[7] = {&R.sc_alloc, &R.ssr_a_alloc, &R.ssr_b_alloc, &R.gi_a_alloc, &R.gi_b_alloc, &R.gi_h_alloc[0],
+                            &R.gi_h_alloc[1]};
+    R.hist_frame = 0;
+    for (int i = 0; i < 7; i++) {
         if (*vs[i]) vkDestroyImageView(c->device, *vs[i], NULL), *vs[i] = VK_NULL_HANDLE;
         if (*is[i]) vmaDestroyImage(c->vma, *is[i], *as[i]), *is[i] = VK_NULL_HANDLE;
     }
@@ -204,13 +219,15 @@ static int ensure_imgs(VkCtx *c, uint32_t fw, uint32_t fh) {
         !make_img2d(c, hw, hh, VK_FORMAT_R16G16B16A16_SFLOAT, u_half, &R.ssr_a, &R.ssr_a_alloc, &R.ssr_a_view) ||
         !make_img2d(c, hw, hh, VK_FORMAT_R16G16B16A16_SFLOAT, u_half, &R.ssr_b, &R.ssr_b_alloc, &R.ssr_b_view) ||
         !make_img2d(c, hw, hh, VK_FORMAT_R16G16B16A16_SFLOAT, u_half, &R.gi_a, &R.gi_a_alloc, &R.gi_a_view) ||
-        !make_img2d(c, hw, hh, VK_FORMAT_R16G16B16A16_SFLOAT, u_half, &R.gi_b, &R.gi_b_alloc, &R.gi_b_view)) {
+        !make_img2d(c, hw, hh, VK_FORMAT_R16G16B16A16_SFLOAT, u_half, &R.gi_b, &R.gi_b_alloc, &R.gi_b_view) ||
+        !make_img2d(c, hw, hh, VK_FORMAT_R16G16B16A16_SFLOAT, u_half, &R.gi_h[0], &R.gi_h_alloc[0], &R.gi_h_view[0]) ||
+        !make_img2d(c, hw, hh, VK_FORMAT_R16G16B16A16_SFLOAT, u_half, &R.gi_h[1], &R.gi_h_alloc[1], &R.gi_h_view[1])) {
         free_imgs(c);
         return 0;
     }
     VkCommandBuffer cb = vk_upload_begin();
-    VkImage all[5] = {R.sc_copy, R.ssr_a, R.ssr_b, R.gi_a, R.gi_b};
-    for (int i = 0; i < 5; i++)
+    VkImage all[7] = {R.sc_copy, R.ssr_a, R.ssr_b, R.gi_a, R.gi_b, R.gi_h[0], R.gi_h[1]};
+    for (int i = 0; i < 7; i++)
         img_barrier(cb, all[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
                     VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     vk_upload_end();
@@ -268,14 +285,9 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     SsrtSnap s = read_snap();
     int do_ssr = s.ssr_q > 0 && (s.ssr_str > 0.0f || s.debug == 1 || s.debug == 3);
     int do_gi  = s.ssgi_q > 0 && (s.ssgi_bounce > 0.0f || s.debug == 2 || s.debug == 3);
-    // Only sample a matching, resolved G-buffer. Without material data leave the game's reflections alone.
-    const VkExecTarget *normal = &j->normal;
-    VkImageView normal_v = VK_NULL_HANDLE;
-    if (do_ssr && normal->img && normal->format == VK_FORMAT_R8G8B8A8_UNORM &&
-        normal->width == R.fw && normal->height == R.fh && normal->samples == 1 &&
-        normal->layers == 1 && !normal->is3d && !normal->blocks && (normal->img->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
-        normal_v = vk_exec_target_view(normal->img, normal->format, VK_IMAGE_VIEW_TYPE_2D,
-                                       VK_IMAGE_ASPECT_COLOR_BIT, normal->level, normal->base_layer, 1, 0);
+    // Only sample a matching, resolved G-buffer. Without material data leave the game's reflections alone; SSGI then
+    // takes its normals from the depth.
+    VkImageView normal_v = vk_scene_normal_view(&j->normal, &j->scene);
     if (!normal_v) do_ssr = 0;
     if (!do_ssr && !do_gi) { plat_mutex_unlock(&R.lock); return; }
 
@@ -333,7 +345,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
                     CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     }
 
-    // 3. Pass 2: SSGI -> gi_a, then 3x A-Trous denoise (gi_a -> gi_b -> gi_a -> gi_b)
+    // 3. Pass 2: SSGI -> gi_a, the temporal pass into the history, then 3x A-Trous denoise (history -> gi_b -> gi_a
+    //    -> gi_b)
     VkImageView gi_final_v = R.gi_a_view;
     if (do_gi) {
         VkProfSpan p_gi = vk_prof_begin(cb, PROF_SSRT_SSGI);
@@ -341,30 +354,61 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         static const float gi_steps[4] = {0, 10.0f, 14.0f, 18.0f};
         img_barrier(cb, R.gi_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                     ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
-        float pc[12] = {px, py, zfar, s.ssgi_bounce,
+        float pc[16] = {px, py, zfar, s.ssgi_bounce,
                         (float)R.hw, (float)R.hh, 1.0f / (float)R.hw, 1.0f / (float)R.hh,
-                        gi_rays[s.ssgi_q], gi_steps[s.ssgi_q], (float)R.fw, (float)R.fh};
+                        gi_rays[s.ssgi_q], gi_steps[s.ssgi_q], (float)R.fw, (float)R.fh,
+                        (float)(fr & 63), normal_v ? 1.0f : 0.0f, 0, 0};
         VkDescriptorImageInfo d0 = {R.lin_samp, R.sc_view, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo d1 = {R.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo d2 = {R.near_samp, hiz_v ? hiz_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo d3 = {VK_NULL_HANDLE, R.gi_a_view, VK_IMAGE_LAYOUT_GENERAL};
-        VkWriteDescriptorSet w[4] = {
+        VkDescriptorImageInfo d4 = {R.near_samp, normal_v ? normal_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};   // not read without one
+        VkWriteDescriptorSet w[5] = {
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d0},
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d1},
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d2},
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &d3},
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d4},
         };
         vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.p_ssgi);
-        rec_push(R.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.l_trace, 0, 4, w);
+        rec_push(R.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.l_trace, 0, 5, w);
         vkCmdPushConstants(cb, R.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
         vkCmdDispatch(cb, hgx, hgy, 1);
         vk_prof_end(cb, &p_gi, 1);
 
+        // The temporal pass: gi_a and the history gi_h[hist] into gi_h[!hist], which the spatial filter then reads. A
+        // history older than the previous frame is not used: the effect was off, or a menu was open, in between.
         VkProfSpan p_gd = vk_prof_begin(cb, PROF_SSRT_DENOISE);
-        run_atrous(cb, R.gi_a, R.gi_a_view, R.gi_b, R.gi_b_view, depth_v, 1.0f, zfar, 0.0f);
+        uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+        int hist_ok = j->reproj_ok && R.hist_frame && now - R.hist_frame <= 2;
+        int dst = !R.hist;
+        img_barrier(cb, R.gi_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        img_barrier(cb, R.gi_h[R.hist], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        img_barrier(cb, R.gi_h[dst], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        float pt[24] = {px, py, zfar, hist_ok ? 1.0f : 0.0f, (float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh};
+        memcpy(pt + 8, j->reproj, 16 * sizeof(float));
+        VkDescriptorImageInfo t0 = {R.near_samp, R.gi_a_view, VK_IMAGE_LAYOUT_GENERAL};
+        VkDescriptorImageInfo t2 = {R.lin_samp, R.gi_h_view[R.hist], VK_IMAGE_LAYOUT_GENERAL};
+        VkDescriptorImageInfo t3 = {VK_NULL_HANDLE, R.gi_h_view[dst], VK_IMAGE_LAYOUT_GENERAL};
+        VkWriteDescriptorSet wt[4] = {
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &t0},
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d1},
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &t2},
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &t3},
+        };
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.p_temporal);
+        rec_push(R.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.l_trace, 0, 4, wt);
+        vkCmdPushConstants(cb, R.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pt, pt);
+        vkCmdDispatch(cb, hgx, hgy, 1);
+        R.hist = dst, R.hist_frame = now;
+
+        run_atrous(cb, R.gi_h[dst], R.gi_h_view[dst], R.gi_b, R.gi_b_view, depth_v, 1.0f, zfar, 0.0f);
         run_atrous(cb, R.gi_b, R.gi_b_view, R.gi_a, R.gi_a_view, depth_v, 2.0f, zfar, 0.0f);
         run_atrous(cb, R.gi_a, R.gi_a_view, R.gi_b, R.gi_b_view, depth_v, 4.0f, zfar, 0.0f);
-        vk_prof_end(cb, &p_gd, 3);
+        vk_prof_end(cb, &p_gd, 4);
         img_barrier(cb, R.gi_b, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                     CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
         gi_final_v = R.gi_b_view;
@@ -400,7 +444,7 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     vk_texture_storage_written(j->scene.img);
     img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
-    ex->recorded += 28;
+    ex->recorded += 34;
     if (!R.logged) {
         R.logged = 1;
         static const char *const qn[4] = {"off", "low", "medium", "high"};
@@ -418,6 +462,7 @@ void vk_ssrt_release(void) {
     free_imgs(c);
     if (R.p_ssr) vkDestroyPipeline(c->device, R.p_ssr, NULL), R.p_ssr = VK_NULL_HANDLE;
     if (R.p_ssgi) vkDestroyPipeline(c->device, R.p_ssgi, NULL), R.p_ssgi = VK_NULL_HANDLE;
+    if (R.p_temporal) vkDestroyPipeline(c->device, R.p_temporal, NULL), R.p_temporal = VK_NULL_HANDLE;
     if (R.p_den) vkDestroyPipeline(c->device, R.p_den, NULL), R.p_den = VK_NULL_HANDLE;
     if (R.p_apply) vkDestroyPipeline(c->device, R.p_apply, NULL), R.p_apply = VK_NULL_HANDLE;
     if (R.lin_samp) vkDestroySampler(c->device, R.lin_samp, NULL), R.lin_samp = VK_NULL_HANDLE;

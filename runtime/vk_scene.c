@@ -18,6 +18,7 @@
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_pass.h"
+#include "vk_shafts.h"
 
 #define HIZ_MAX_LEVELS 5
 
@@ -39,6 +40,7 @@ static struct {
     VkSceneCam cam;
     uint64_t c4;
     int pending;
+    uint64_t late_c4;   // sun shafts are due at this frame's bloom start: the scene's c4 (vk_scene_plan); 0: not due
     int after_tonemap;
     int gbuf_this_frame;   // a G-buffer pass since the last present (vk_scene_plan): the world was drawn
     uint32_t tm_w, tm_h;
@@ -284,6 +286,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             vk_color_alias_begin_frame();
             __atomic_store_n(&S.after_tonemap, 0, __ATOMIC_RELEASE);
             S.pending = 0;
+            S.late_c4 = 0;
             S.scene = *g.scene;
             __atomic_store_n(&S.gbuf_this_frame, 1, __ATOMIC_RELEASE);
             S.hw_depth = ex->depth;
@@ -307,7 +310,26 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         }
         if (is_composite(ex)) {
             S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE && vk_scene_any_fx_active());
+            S.late_c4 = S.depth.image != VK_NULL_HANDLE && vk_shafts_wanted() ? S.c4 : 0;
             return 0;
+        }
+        // The sun shafts wait for the sky, the clouds and the transparents the game draws after the composite: they
+        // run where its bloom chain starts, with the camera of the composite (a later pass may bind another c4).
+        if (S.late_c4 && !S.pending && vk_pass_is_bloom_start(ex, S.scene.width)) {
+            uint64_t c4 = S.late_c4;
+            S.late_c4 = 0;
+            const float *u = (const float *)(uintptr_t)c4;
+            if (!mem_guest_readable(c4, 0x940)) return 0;
+            float lx = -u[44 * 4 + 0], ly = -u[44 * 4 + 1], lz = -u[44 * 4 + 2];
+            float ll = sqrtf(lx * lx + ly * ly + lz * lz);
+            if (!(ll > 1e-6f)) return 0;
+            memset(j, 0, sizeof *j);
+            j->kind = VK_JOB_SCENE_LATE;
+            j->scene = S.scene;
+            j->depth = S.depth;
+            j->pc[0] = u[7 * 4 + 0], j->pc[1] = u[8 * 4 + 1], j->pc[2] = u[14 * 4 + 1];
+            j->pc[4] = lx / ll, j->pc[5] = ly / ll, j->pc[6] = lz / ll;
+            return 1;
         }
     }
     if (!S.pending) return 0;
@@ -322,6 +344,9 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     float sv[3] = {lx / ll, ly / ll, lz / ll};
 
     // Update world-space camera snapshot (c4 rows 0..2 = View 3x4, rows 3..6 = VP 4x4, rows 7..10 = Proj 4x4)
+    // For later light work: fragment uniform slot N of the composite's draws is the translated shaders' c(N+3)
+    // (measured on 1.2.1: slot 1 is c4; slot 6, 0x11c0 bytes, is c9, whose row 4 is the sun's world direction, pointing
+    // away from the sun, and row 5 its colour; slot 10, 0x3a0 bytes, is c13).
     if (S.cam.valid) {
         memcpy(S.cam.prev_vp, S.cam.vp, sizeof S.cam.prev_vp);
         memcpy(S.cam.prev_cam_world, S.cam.cam_world, sizeof S.cam.prev_cam_world);
@@ -370,7 +395,30 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     j->pc[0] = px;      j->pc[1] = py;      j->pc[2] = zfar;   j->pc[3] = 0.0f;
     j->pc[4] = sv[0];   j->pc[5] = sv[1];   j->pc[6] = sv[2];  j->pc[7] = 0.0f;
     j->pc[8] = w;       j->pc[9] = h;       j->pc[10] = 1.0f / w; j->pc[11] = 1.0f / h;
+    // For the effects that keep a history (vk_ssrt.c): a view-space position of this scene in the clip space of the
+    // scene before it, prev_vp * inverse(view). The view is a rotation R and a translation t (rows 0..2 of c4), so its
+    // inverse is R^T and the camera's world position.
+    if (S.cam.prev_valid) {
+        const float *v = S.cam.view, *p = S.cam.prev_vp;
+        float inv[16] = {v[0], v[4], v[8], S.cam.cam_world[0],
+                         v[1], v[5], v[9], S.cam.cam_world[1],
+                         v[2], v[6], v[10], S.cam.cam_world[2],
+                         0, 0, 0, 1};
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 4; c++)
+                j->reproj[r * 4 + c] = p[r * 4] * inv[c] + p[r * 4 + 1] * inv[4 + c] + p[r * 4 + 2] * inv[8 + c] +
+                                       p[r * 4 + 3] * inv[12 + c];
+        j->reproj_ok = 1;
+    }
     return 1;
+}
+
+VkImageView vk_scene_normal_view(const VkExecTarget *n, const VkExecTarget *scene) {
+    if (!n->img || n->format != VK_FORMAT_R8G8B8A8_UNORM || n->width != scene->width || n->height != scene->height ||
+        n->samples != 1 || n->layers != 1 || n->is3d || n->blocks || !(n->img->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+        return VK_NULL_HANDLE;
+    return vk_exec_target_view(n->img, n->format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, n->level,
+                               n->base_layer, 1, 0);
 }
 
 static void hiz_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout old_l, VkImageLayout new_l,
@@ -447,6 +495,12 @@ static int vk_scene_any_fx_active(void) {
 }
 
 void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
+    if (j && j->kind == VK_JOB_SCENE_LATE) {
+        vk_exec_barrier(ex);
+        vk_shafts_exec(ex, j);
+        vk_exec_draw_new_cb(ex);
+        return;
+    }
     if (!j || j->kind != VK_JOB_SCENE_FX) return;
     vk_exec_barrier(ex);
     int need_hiz = 0;
@@ -521,6 +575,7 @@ void vk_scene_release(void) {
     vk_hwrt_release();
     vk_ssrt_release();
     vk_gtao_release();
+    vk_shafts_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;

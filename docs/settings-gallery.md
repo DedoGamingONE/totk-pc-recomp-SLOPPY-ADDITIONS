@@ -1,6 +1,6 @@
 # Settings gallery
 
-Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. The 16 tabs and the theme, DualSense and mouse capture examples show the Windows release **1.4.8** on game **1.2.1** with ZGW, in the default theme. The other focused examples were taken on 1.4.3, before the default theme changed colour; their rows are the same. Installed files and hardware can change the rows you see.
+Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. The 16 tabs and most focused examples show the Windows release **1.4.9** on game **1.2.1** with ZGW, in the default theme. The theme, DualSense and mouse capture examples are from 1.4.8; the menu background, What's new and Descend conflict examples were taken on 1.4.3, before the default theme changed colour, and their rows are the same. Installed files and hardware can change the rows you see.
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -23,6 +23,14 @@ Set **Custom game resolution** to a width and height such as `2560x1440`. The me
 [![Type an exact render scale](images/focus/scale.png)](images/focus/scale.png)
 
 Select **Exact 3D render scale**, type a percentage from 25 to 400 and press Enter. Restart to apply it. This changes scene detail independently of the interface.
+
+### Draw distance
+
+[![Draw distance set to Balanced on the Screen tab](images/focus/draw-distance.png)](images/focus/draw-distance.png)
+
+**Draw distance** keeps rocks, trees, ruins and other scenery drawn further out: **Subtle** 1.20×, **Balanced** 1.35×
+or **Extended** 1.50×, with a wider middle level of detail. It adds 32 or 64 MiB to the actor heaps, counted in the
+same memory budget as the shadow map, grass range and texture heap. Off by default; restart to apply.
 
 ## Lighting
 
@@ -61,6 +69,16 @@ person** keeps his body out of the view. **First-person FOV** starts at 75°; **
 offset** move the eye in centimetres if the view clips. The normal camera returns for bow aim, the Purah Pad scope,
 dialogue, menus, cutscenes and the free camera.
 
+### Inventory camera
+
+[![The Inventory camera rows on the Camera tab](images/focus/inventory-camera.png)](images/focus/inventory-camera.png)
+
+Turn on **Inventory camera** (game 1.2.1 and 1.4.3) and the inventory's Link is framed by the item under the cursor: a
+weapon in his right hand, a bow or shield in his left, armour on his upper body. **L3** (Left Ctrl) switches between
+the item's shot and the whole of Link. **Show item after** moves the camera on its own once an item has stayed under
+the cursor that many seconds (10 by default, 0 for L3 only); **Show items at once** skips the wait. **Camera glide
+time** sets how long a change of shot takes (350 ms, 0 cuts at once).
+
 ## Free camera
 
 [![Free camera tab](images/tabs/free-camera.png)](images/tabs/free-camera.png)
@@ -85,6 +103,24 @@ Choose Free Camera for photo-only blur. Use centre autofocus or choose manual fo
 
 Choose a controller layout, button prompts and gyro calibration. Use Keybinds for individual actions. [Rows and defaults](settings-menu/controls.md)
 
+### Button layout
+
+[![Button layout set to Western at the top of the Keybinds buttons](images/focus/button-layout.png)](images/focus/button-layout.png)
+
+**Button layout** sets which physical button is the Switch's A. **Nintendo** keeps the Switch positions, **Xbox** puts
+A on the bottom and B on the right, and **Western** does the same for A and B but keeps attack on the left button (X on
+Xbox, □ on PlayStation) and jump on the top one. **Automatic** picks Nintendo for a pad with Nintendo labels and Xbox
+for the others. With **Button prompts** set to Xbox or PlayStation, the game's prompts follow the layout from the next
+start, ZGW installed or not.
+
+### Gamepad only
+
+[![Gamepad only turned on on the Controls tab](images/focus/gamepad-only.png)](images/focus/gamepad-only.png)
+
+With **Gamepad only** on, the keyboard and mouse no longer reach the game while a controller is connected, and the
+pointer stays free, so a stray click or key press does nothing. Unplug the controller and they work again. Off by
+default.
+
 ### DualSense
 
 [![The DualSense section on Controls: battery status and Adaptive triggers](images/focus/dualsense.png)](images/focus/dualsense.png)
@@ -105,7 +141,15 @@ when you use the keyboard or click in the window.
 
 [![Keybinds tab](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
-Set the screenshot and HUD shortcuts here. F12 hides the HUD by default. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. The *Button layout* row heads the buttons, and face buttons remapped here follow the layout when you change it later. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+
+### Hide the HUD
+
+[![The same moment in game with the HUD shown and hidden](images/focus/hide-hud.jpg)](images/focus/hide-hud.jpg)
+
+Press **F12**, set a controller button or combo on this tab, or set *Hide game HUD* on Free camera. Hearts, the map,
+the icons, text and the prompts near objects disappear, at the game's own resolution as well as a raised one. The
+inventory and map menus stay whole while the HUD is hidden. Taken on 1.4.9, game 1.2.1, with ZGW.
 
 ## Sound
 

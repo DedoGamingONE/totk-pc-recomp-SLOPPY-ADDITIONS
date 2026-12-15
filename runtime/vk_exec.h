@@ -71,8 +71,11 @@ typedef struct {
 // decides it in replay order, vk_contact_exec records it), or DLSS's copy of the lit scene or its evaluation
     // (vk_dlaa.c: vk_dlaa_plan, vk_dlaa_exec), frame generation's copy of the picture before the HUD (vk_dlaa.c:
     // vk_dlaa_hud_plan, vk_dlaa_exec), or this fork's scene effects (vk_scene_fx.c: G-buffer albedo/normal, object ids,
-    // hardware depth, the sky cubemap) and colour grade. The chunk that holds the op records it.
-    enum { VK_JOB_CONTACT, VK_JOB_DLSS_MASK, VK_JOB_DLSS, VK_JOB_FG_HUD, VK_JOB_SCENE_FX, VK_JOB_COLOR_GRADE };
+    // hardware depth, the sky cubemap) and colour grade, or the effects that wait for the finished scene
+    // (VK_JOB_SCENE_LATE, vk_scene.c: the sun shafts at the bloom chain's first pass). The chunk that holds the op
+    // records it.
+    enum { VK_JOB_CONTACT, VK_JOB_DLSS_MASK, VK_JOB_DLSS, VK_JOB_FG_HUD, VK_JOB_SCENE_FX, VK_JOB_COLOR_GRADE,
+           VK_JOB_SCENE_LATE };
 typedef struct VkExecJob {
     const void *op;                      // vk_exec.c: the op it precedes in a scanned submission
     uint32_t pos;                        // vk_exec.c: that op's position (VkExec.pos before it), what run_job matches:
@@ -90,6 +93,8 @@ typedef struct VkExecJob {
     VkExecTarget sky_cube;               // scene_fx: TotK live 6-layer sky/environment cubemap
     VkExecTarget encl;                   // contact: the game's enclosure cube (vk_pass.c vk_pass_is_enclosure; no img: none)
     float pc[16];                        // the march's push constants
+    float reproj[16];                    // scene_fx: this frame's view space to the previous scene's clip space, row
+    uint8_t reproj_ok;                   // major (vk_scene.c vk_scene_plan); reproj_ok 0: no previous scene yet
 } VkExecJob;
 
 // An OP_UPDATE_UB of the submission: [lo, hi) of guest memory takes data (vk_exec_draw.c ubo_ptr reads them).
@@ -152,9 +157,9 @@ typedef struct VkExec {
     // TOTK_DRAWCUT: the shader answers pipe gives (vk_pipeline_answers), vertex attribute types valid with bit 0 of
     // ans_ok, fragment output types with bit 1. A write that changes pipe.vattr or pipe.color_fmt clears its bit.
     uint8_t ans_ok, ans_attr[16], ans_frag[8];
-    // The HUD hide (vk_exec_draw.c hud_after_tonemap): the frame (gfx_counters.frames + 1) whose world tonemap the ops
+    // The HUD hide (vk_hud_hide.c): the frame (gfx_counters.frames + 1) whose world tonemap the ops
     // so far passed, and that tonemap's size. Queue state, so a chunk of a chunked replay starts with the scan's answer
-    // (vk_exec_draw_scan_hud) and no recording thread reads another's: the scene's own draws in a chunk recorded at the
+    // (vk_hud_hide_scan_draw) and no recording thread reads another's: the scene's own draws in a chunk recorded at the
     // same time as the tonemap's stay drawn, and the HUD in a chunk recorded before it is still hidden.
     uint64_t hud_frame;
     uint32_t hud_w, hud_h;
@@ -284,7 +289,7 @@ int vk_exec_replay_workers(void);
 // dispatch at state s write, as {address, size} into out; their count, or -1 when there are more than max or a stage's
 // shader is not known yet (no context has translated it). Reads uniform blocks through s->upd like a chunk.
 int vk_exec_draw_writes(const VkExec *s, int dispatch, uint64_t (*out)[2], int max);
-void vk_exec_draw_scan_hud(VkExec *s);   // a chunked replay's scan, at each draw: the HUD hide's tonemap mark
+const GfxShader *vk_exec_draw_scan_fs(const VkExec *s);   // a chunked replay's scan: the bound program's fragment shader
 // vk_exec_draw.c: the vertex and fragment shader of the last draw recorded into this command buffer (NULL: none yet).
 void vk_exec_draw_shaders(const VkExec *ex, const GfxShader **vs, const GfxShader **fs);
 VkBuffer vk_exec_inline_buffer(VkDeviceSize size);

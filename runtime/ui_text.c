@@ -361,6 +361,25 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtle (1.20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Balanced (1.35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Extended (1.50x)",
+    [UI_MENU_GROUP_REPORT] = "Problem reports",
+    [UI_MENU_PROBLEM_REC] = "Problem recorder",
+    [UI_MENU_PROBLEM_REC_DESC] = "Keeps the last 20 seconds of the picture (854x480, 15 frames a second) in memory, so "
+                                 "a problem report has a video of what went wrong. Costs about 3 ms of one CPU core 15 "
+                                 "times a second and about 20 MB of memory; the GPU cost is too small to measure.",
+    [UI_MENU_PROBLEM_REPORT] = "Save problem report",
+    [UI_MENU_PROBLEM_REPORT_DESC] = "Saves a zip in the reports folder: the video (with the recorder on), a screenshot, "
+                                    "the last frame times and inputs, the log, your settings and mods. Your Windows "
+                                    "user and computer names are taken out. Attach it to your bug report.",
+    [UI_MENU_PROBLEM_REPORT_SAVE] = "Save", [UI_MENU_PROBLEM_REPORT_SAVING] = "Saving...",
+    [UI_MENU_OPEN_REPORTS] = "Open reports folder",
+    [UI_MENU_OPEN_REPORTS_DESC] = "Shows the folder with the saved problem reports.",
+    [UI_MENU_FIXED_REPORT_DESC] = "Saves a problem report: video (with the problem recorder on), screenshot and log in "
+                                  "one zip in the reports folder.",
+    [UI_REPORT_TOAST_SAVING] = "Saving problem report...",
+    [UI_REPORT_TOAST_SAVED] = "Problem report saved in the reports folder beside totk.exe",
+    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Problem report saved (no video: turn on F1 > Advanced > Problem recorder)",
+    [UI_REPORT_TOAST_FAILED] = "Problem report could not be saved: see totk.log",
+    [UI_REPORT_TOAST_BUSY] = "A problem report is already being saved",
     [UI_MENU_DLSS_PRESET] = "DLSS model",
     [UI_MENU_DLSS_PRESET_DESC] = "Which DLSS model runs. Automatic follows NVIDIA's advice per mode: K for DLAA, Quality "
                                  "and Balanced, M for Performance, L for Ultra Performance. J: slightly less ghosting "
@@ -915,6 +934,17 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Shows \"Playing TotK Recomp\" with the play time in your Discord status while the "
                                  "game runs. discord_app_id and discord_image in totk.ini choose the application.",
+    [UI_MENU_GROUP_COMPANION] = "Companion",
+    [UI_MENU_COMPANION_OPEN] = "Open the Companion",
+    [UI_MENU_COMPANION_OPEN_DESC] = "Opens the TotK Companion in its own window beside the game: your saves and "
+                                    "backups, mods, the map and bug reports. It keeps running when the game closes, "
+                                    "and it remembers where you put its window, also on a second monitor.",
+    [UI_MENU_COMPANION_NO_KIT] = "needs an install made by the setup",
+    [UI_MENU_COMPANION_REPORT] = "Report a problem",
+    [UI_MENU_COMPANION_REPORT_DESC] = "Opens the companion's Report a problem page: it packs the game's last logs, the "
+                                      "mod reports and your settings into one zip on your Desktop, to attach to a bug "
+                                      "report. It holds no saves, game files or keys, and your user name and folders "
+                                      "are replaced; the page shows every file before it is written.",
     [UI_MENU_GROUP_UPDATES] = "Updates",
     [UI_MENU_AUTO_UPDATE] = "Automatic updates",
     [UI_MENU_AUTO_UPDATE_DESC] = "Each start asks GitHub for a newer release of this port and downloads its small update "
@@ -1244,6 +1274,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_AO] = "Ambient occlusion",
     [UI_MENU_GRP_SSR] = "Screen-space reflections",
     [UI_MENU_GRP_SSGI] = "Screen-space global illumination",
+    [UI_MENU_GRP_ATMOS] = "Atmosphere",
+    [UI_MENU_SUN_SHAFTS] = "Sun rays",
+    [UI_MENU_SUN_SHAFTS_DESC] = "Rays of sunlight in the air around the sun, with darker streaks behind trees, cliffs "
+                                "and clouds. They take their color from the sky. 0 turns them off.",
     [UI_MENU_GRP_HWRT] = "Hardware ray tracing",
     [UI_MENU_GRP_STYLE] = "Style",
     [UI_MENU_GRP_AA] = "Anti-aliasing",

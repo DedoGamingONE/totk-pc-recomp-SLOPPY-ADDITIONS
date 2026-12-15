@@ -1444,3 +1444,16 @@ set spurchime TOTK_HORSE_SPUR_CHIME_FIX 1
 site spurchime main 1af5240 f9400d00 f9400d00 bd405000 1e203920 1e260009 37f800c9
 #   ldr x0, [x8, #0x18] (Recover); ldr s0, [x0, #0x50] (speed); fsub s0, s9, s0; fmov w9, s0;
 #   tbnz w9, #31, 0x1af5258 (frame < speed: skip Play)
+
+# The game's zstd decoder through the host's libzstd (runtime/ov_zstd.c), as in patches-v143.txt. In 1.2.1
+# ZSTD_decompressMultiFrame is main+0x7bd0b0 and its wrapper ZSTD_decompress_usingDDict main+0x7bd0a0 (the same
+# mov x7, x5; mov x5, xzr; mov x6, xzr; b as 1.4.3, so the arguments are unchanged). Each site below is the 1.2.1
+# counterpart of a 1.4.3 site: the caller has the same argument setup before the call. Not main+0x1386580: it is the
+# 1.4.3 main+0x547a04 caller (same offset +0xa0 in its function, same setup), which resets a static DCtx of its own.
+# main+0xa68e64 is the 1.4.3 main+0xbdc8e8/main+0xbdc910 caller (same DCtx reset, same +0x90 offset): 1.4.3 picks
+# the wrapper when a DDict is given, while 1.2.1 always calls ZSTD_decompressMultiFrame with the DDict in x7.
+set zstd     TOTK_ZSTD_NATIVE    1
+site zstd   main c24c8c 97ee6109 94ec1cd9   # bl ZSTD_decompressMultiFrame -> page+0xff0
+site zstd   main 21cd664 9797be93 94957a63  # bl ZSTD_decompressMultiFrame -> page+0xff0
+site zstd   main a68e64 97f55093 94f30c63   # bl ZSTD_decompressMultiFrame -> page+0xff0
+site zstd   main 2681e04 9784eca7 9482a877  # bl ZSTD_decompress_usingDDict -> page+0xfe0
