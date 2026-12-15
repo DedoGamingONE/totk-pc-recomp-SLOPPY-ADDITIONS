@@ -1,7 +1,8 @@
-// The port's own Descend (notes: DESCEND-OWN-PLAN.md), milestones 1 to 3: see when Ascend aims, switch Ascend to aim
+// The port's own Descend (notes: DESCEND-OWN-PLAN.md), milestones 1 to 4: see when Ascend aims, switch Ascend to aim
 // down with a left-stick click, show "Descend" on the A prompt, probe straight down from Link's feet for a way through
 // the floor, shown by the game's own Ascend marker (green: usable, red: not), and on A carry the game's own Ascend
-// event downward (the descent section below) with a preview camera under the slab (the preview camera section).
+// event downward (the descent section below) with a preview camera under the slab (the preview camera section) and
+// the game's swirl screen cover kept off for a drop (the screen cover section).
 //
 // The setting DESCEND_OWN (TOTK_DESCEND_OWN, off by default) switches the patch set `descend_own`
 // (recomp/patches-v121.txt). It replaces the built-in Descend (the set `descend`, recomp/descend): both hook the same
@@ -401,7 +402,7 @@ static Plan probe(Cpu *c, uint64_t actor) {
 
 typedef struct { int valid, view; V3 origin, target, drop, eye, look; float underside, floor; uint64_t ns; } Armed;
 typedef struct {
-    int active, dropped, released, goal_logged, view, view_logged;
+    int active, dropped, released, goal_logged, view, view_logged, cover_logged;
     uint32_t serial;
     uint64_t actor, player, selector;
     V3 target, drop, start, committed, eye, look;
@@ -722,6 +723,7 @@ static void cancel_leave(Cpu *c) {
 #define HOST_EXIT_CHECK (RT_PATCH_PAGE + 0xc80)
 #define HOST_PRECHECK (RT_PATCH_PAGE + 0xc90)
 #define HOST_SEARCH (RT_PATCH_PAGE + 0xca0)
+#define HOST_COVER_STORE (RT_PATCH_PAGE + 0xcb0)
 
 // The label is Ascend's ("0028") and Descend aims: the message at msg takes our text (set_text) and id.
 static void prompt_message(uint64_t msg, uint64_t label_slot, int set_text) {
@@ -875,16 +877,16 @@ static void search_target(Cpu *c) {
 // The game's render camera update (main+0xCB4208, x0 the camera) builds the view from its position (doubles +0xE8) and
 // look-at (+0x110), unless an override position (+0x180) or look-at (+0x198) is non-zero: then it uses that and clears
 // it. It is reached by a call at main+0xDEB138 and a tail branch at main+0xCB3FEC, both of which come here. For our
-// event every camera within CAM_REACH of Link gets an override: blended from its own pose to the probe's preview spot
-// when the preview starts, held there (looking at Link once he drops), and blended back once he falls on, returns or
-// the event ends.
+// event every camera within CAM_REACH of Link gets an override: cut to the probe's preview spot on the first preview
+// frame, held there (looking at Link once he drops), and blended back once he falls on, returns or the event ends.
+// The cut is not blended: the sink's swirl cover is still up until the camera leaves the slab, and a blend from the
+// game's close view under Link showed a sweep through the room with Link half inside the floor.
 #define RENDER_CAMERA 0xCB4208ull
 #define CAM_POS 0xE8
 #define CAM_LOOK 0x110
 #define CAM_OVERRIDE_POS 0x180
 #define CAM_OVERRIDE_LOOK 0x198
 #define CAM_REACH 60.0
-#define CAM_IN_NS 300000000ull      // the blend to the preview spot
 #define CAM_TURN_NS 200000000ull    // the turn to look at Link when he drops
 #define CAM_OUT_NS 600000000ull     // the blend back to the game's camera
 #define CAM_DROP_MAX_NS 3000000000ull   // a drop that never falls on hands back after this
@@ -894,6 +896,13 @@ static double smooth(uint64_t now, uint64_t since, uint64_t span) {
     double t = (double)(now - since) / (double)span;
     return t >= 1 ? 1 : t * t * (3 - 2 * t);
 }
+
+// The in-ceiling screen cover flag (see "the screen cover" below).
+#define SCENE_SLOT 0x462E188ull
+#define SCENE_RENDER 0x128
+#define RENDER_FLAGS 0xCA4
+#define IN_CEILING 0x8000u
+static uint64_t cover_word(void);
 
 static void render_camera(Cpu *c) {
     uint64_t cam = c->x[0], now = plat_now_ns();
@@ -914,7 +923,7 @@ static void render_camera(Cpu *c) {
     if (readable && e.active && e.view && e.preview_ns && e.actor && mem_guest_readable(e.actor + ACTOR_POSITION, 12)) {
         link = load_v3(e.actor + ACTOR_POSITION);
         uint64_t end = e.dropped ? (e.released ? e.released_ns : e.leave_ns + CAM_DROP_MAX_NS) : e.leave_ns;
-        w = smooth(now, e.preview_ns, CAM_IN_NS) * (1 - smooth(now, end, CAM_OUT_NS));
+        w = 1 - smooth(now, end, CAM_OUT_NS);
         double dx = pos[0] - link.x, dy = pos[1] - link.y, dz = pos[2] - link.z;
         if (dx * dx + dy * dy + dz * dz > CAM_REACH * CAM_REACH) w = 0;
     }
@@ -945,7 +954,55 @@ static void render_camera(Cpu *c) {
             __atomic_store_n(&g_cam_ns, now, __ATOMIC_RELEASE);
         }
     }
+    if (g_debug && e.active) {
+        uint64_t word = cover_word();
+        static uint32_t was = 1;
+        uint32_t bit = word ? (LD32(word) & IN_CEILING) != 0 : 2;
+        if (bit != was) rt_log("descend: debug cover %u at %lld ms after the preview", bit, e.preview_ns ? (long long)(now - e.preview_ns) / 1000000 : -1);
+        was = bit;
+    }
     CALL_ON(c, RENDER_CAMERA);
+}
+
+// ---- the screen cover
+//
+// The swirl that covers the screen inside a ceiling is one render flag: bit 0x8000 of the word at +0xCA4 of the object
+// at +0x128 of the game's scene singleton (the pointer at main+0x462E188). Ascend's travel sets it while the camera
+// follows Link through the slab and clears it once the camera is out. A Descend drop leaves the slab into an open
+// room the preview camera already shows, yet the game's camera test still finds its own (unused) camera inside the
+// slab and sets the flag: 0.6 s of swirl over the fall. For a drop that store leaves the bit out. It is the store
+// itself, on the game's thread, so no frame sees the bit flip and the effect and scene passes always agree (the
+// built-in Descend flips it from other threads, the one-frame swirl flash). A return (B or the timeout) keeps the
+// game's cover, which hides Link going back up through the slab.
+static uint64_t cover_word(void) {
+    uint64_t owner = follow(follow(follow(g_base, SCENE_SLOT), 0), SCENE_RENDER);
+    return owner && mem_guest_readable(owner + RENDER_FLAGS, 4) ? owner + RENDER_FLAGS : 0;
+}
+
+// Our event is a drop: A in the preview, until Link falls on.
+static int dropping(Event *e) {
+    plat_mutex_lock(&g_lock);
+    *e = g_event;
+    plat_mutex_unlock(&g_lock);
+    uint64_t a = __atomic_load_n(&g_a_ns, __ATOMIC_ACQUIRE);
+    return e->active && !e->released && e->preview_ns && (e->dropped || (!e->leave_ns && a > e->preview_ns));
+}
+
+// main+0x1BD22D4: the camera test's store of the flags word with the bit set (str w9, [x8, #0xCA4]) becomes this call,
+// which writes the word itself, without the bit during a drop.
+static void cover_store(Cpu *c) {
+    uint64_t word = c->x[8] + RENDER_FLAGS;
+    uint32_t value = (uint32_t)c->x[9];
+    Event e;
+    if ((value & IN_CEILING) && dropping(&e) && !(LD32(word) & IN_CEILING)) {
+        value &= ~IN_CEILING;
+        plat_mutex_lock(&g_lock);
+        int first = g_event.serial == e.serial && !g_event.cover_logged;
+        if (first) g_event.cover_logged = 1;
+        plat_mutex_unlock(&g_lock);
+        if (first) rt_log("descend: event %u drop keeps the screen cover off", e.serial);
+    }
+    ST32(word, value);
 }
 
 __attribute__((constructor)) static void descend_register(void) {
@@ -958,6 +1015,7 @@ __attribute__((constructor)) static void descend_register(void) {
     rt_register_host(HOST_CANCEL_COMMAND, cancel_command);
     rt_register_host(HOST_RENDER_CAMERA, render_camera);
     rt_register_host(HOST_EXIT_CHECK, exit_check);
+    rt_register_host(HOST_COVER_STORE, cover_store);
     rt_register_host(HOST_PRECHECK, search_precheck);
     rt_register_host(HOST_SEARCH, search_target);
 }

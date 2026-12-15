@@ -1448,3 +1448,4 @@ site descend_own main cb3fec 14000087 14e9df21   # its tail call: b 0xcb4208 -> 
 site descend_own main 1c56b00 97eb46e8 94ab5460   # preview: bl can-exit-here 0x17286a0 -> bl page+0xc80 (A exits ours)
 site descend_own main 175c260 940001cf 94bf3e8c   # clipper update: bl precheck 0x175c99c -> bl page+0xc90
 site descend_own main 175c2b8 9400037f 94bf3e7a   # clipper update: bl search 0x175d0b4 -> bl page+0xca0 (our target)
+site descend_own main 1bd22d4 b90ca509 94ad6677   # camera ceiling test: str w9, [x8, #0xca4] (sets the cover) -> bl page+0xcb0 (a drop stores it without the bit)
