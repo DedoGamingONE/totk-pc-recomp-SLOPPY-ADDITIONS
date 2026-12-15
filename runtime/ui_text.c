@@ -361,6 +361,25 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtle (1.20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Balanced (1.35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Extended (1.50x)",
+    [UI_MENU_GROUP_REPORT] = "Problem reports",
+    [UI_MENU_PROBLEM_REC] = "Problem recorder",
+    [UI_MENU_PROBLEM_REC_DESC] = "Keeps the last 20 seconds of the picture (854x480, 15 frames a second) in memory, so "
+                                 "a problem report has a video of what went wrong. Costs about 3 ms of one CPU core 15 "
+                                 "times a second and about 20 MB of memory; the GPU cost is too small to measure.",
+    [UI_MENU_PROBLEM_REPORT] = "Save problem report",
+    [UI_MENU_PROBLEM_REPORT_DESC] = "Saves a zip in the reports folder: the video (with the recorder on), a screenshot, "
+                                    "the last frame times and inputs, the log, your settings and mods. Your Windows "
+                                    "user and computer names are taken out. Attach it to your bug report.",
+    [UI_MENU_PROBLEM_REPORT_SAVE] = "Save", [UI_MENU_PROBLEM_REPORT_SAVING] = "Saving...",
+    [UI_MENU_OPEN_REPORTS] = "Open reports folder",
+    [UI_MENU_OPEN_REPORTS_DESC] = "Shows the folder with the saved problem reports.",
+    [UI_MENU_FIXED_REPORT_DESC] = "Saves a problem report: video (with the problem recorder on), screenshot and log in "
+                                  "one zip in the reports folder.",
+    [UI_REPORT_TOAST_SAVING] = "Saving problem report...",
+    [UI_REPORT_TOAST_SAVED] = "Problem report saved in the reports folder beside totk.exe",
+    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Problem report saved (no video: turn on F1 > Advanced > Problem recorder)",
+    [UI_REPORT_TOAST_FAILED] = "Problem report could not be saved: see totk.log",
+    [UI_REPORT_TOAST_BUSY] = "A problem report is already being saved",
     [UI_MENU_DLSS_PRESET] = "DLSS model",
     [UI_MENU_DLSS_PRESET_DESC] = "Which DLSS model runs. Automatic follows NVIDIA's advice per mode: K for DLAA, Quality "
                                  "and Balanced, M for Performance, L for Ultra Performance. J: slightly less ghosting "

@@ -24,6 +24,10 @@ The latest setup includes the features below. Each dated entry records what chan
   under *F1 › General › Language* and merge `.tkcl` mods such as ZGW across every shipped game locale.
 - **Community performance reports:** press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) for a 60-second run
   exported as a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`.
+- **Problem reports:** press **Ctrl+F8** (or *F1 › Advanced › Save problem report*) to save one zip with the last 20
+  seconds as a video, a screenshot, the frame times and inputs of those seconds, the log, your settings and mods, sized
+  to attach on Discord. The video needs *Problem recorder* on (Advanced tab, off by default); the Windows user and
+  computer names are taken out.
 - **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
   GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
 - **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
