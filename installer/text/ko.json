@@ -269,5 +269,7 @@
  "ui.show_details": "자세히 보기",
  "ui.hide_details": "자세히 숨기기",
  "ui.options_toggle": "▸ 옵션 및 세부 정보",
- "ui.options_hide": "▾ 옵션 및 세부 정보 숨기기"
+ "ui.options_hide": "▾ 옵션 및 세부 정보 숨기기",
+ "ui.desktop_shortcut": "바탕 화면에 바로 가기 만들기",
+ "ui.shortcut_warning": "설치가 완료되었지만 일부 바로 가기를 만들 수 없습니다."
 }

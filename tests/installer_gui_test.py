@@ -351,7 +351,8 @@ class CatalogTest(unittest.TestCase):
     def test_every_id_the_window_uses_exists(self):
         cat = Catalog('en')
         ids = ['ui.' + n for n in ('title', 'start', 'cancel', 'open_folder', 'notice', 'space_one', 'space_two',
-                                   'process_died', 'result_ok', 'result_failed', 'result_cancelled')]
+                                   'process_died', 'result_ok', 'result_failed', 'result_cancelled',
+                                   'desktop_shortcut', 'shortcut_warning')]
         ids += [f'step.{s}' for s in ('check', 'fonts', 'extract', 'lift', 'compile', 'prepare', 'cleanup')]
         ids += ['ui.state_' + n for n in ('started', 'done', 'skipped', 'pending', 'running', 'failed')]
         for lang in UI_LANGUAGES:
@@ -688,6 +689,44 @@ class SmallScreenTest(unittest.TestCase):
         self.assertLessEqual(self.root.winfo_height(), 700)
         bottom = self.app.start_button.winfo_rooty() + self.app.start_button.winfo_height()
         self.assertLessEqual(bottom, self.root.winfo_rooty() + self.root.winfo_height())
+
+    @unittest.skipUnless(os.name == 'nt' or sys.platform == 'linux', 'Windows or Linux shortcuts')
+    @unittest.mock.patch('installer.gui.App.start_game')
+    @unittest.mock.patch('installer.shortcuts.create_shortcuts', return_value=[])
+    def test_shortcuts_after_install(self, create, start_game):
+        app = self.app
+        self.assertTrue(app.desktop_var.get())
+        for result, desktop in [('failed', True), ('cancelled', True), ('ok', False), ('ok', True)]:
+            create.reset_mock()
+            app.desktop_var.set(desktop)
+            app.model.dest = self.tmp.name
+            app.model.result = result
+            app.process = SimpleNamespace(lines=queue.Queue(), poll=lambda: 0 if result == 'ok' else 1)
+            app.poll()
+            if result == 'ok':
+                create.assert_called_once_with(Path(self.tmp.name), start_menu=True, desktop=desktop)
+            else:
+                create.assert_not_called()
+        # a rebuild (and so a self-update) starts the game and leaves the player's shortcuts alone
+        create.reset_mock()
+        app.rebuild = Path(self.tmp.name)
+        app.model.result = 'ok'
+        app.process = SimpleNamespace(lines=queue.Queue(), poll=lambda: 0)
+        app.poll()
+        start_game.assert_called_once()
+        create.assert_not_called()
+
+    @unittest.skipUnless(os.name == 'nt' or sys.platform == 'linux', 'Windows or Linux shortcuts')
+    @unittest.mock.patch('installer.gui.messagebox.showwarning')
+    @unittest.mock.patch('installer.shortcuts.create_shortcuts', return_value=['Desktop: denied'])
+    def test_shortcut_failure_is_a_warning(self, create, warn):
+        self.app.model.dest = self.tmp.name
+        self.app.model.result = 'ok'
+        self.app.process = SimpleNamespace(lines=queue.Queue(), poll=lambda: 0)
+        self.app.poll()
+        self.assertEqual(self.app.screen, 'finish')
+        warn.assert_called_once()
+        self.assertIn('Desktop: denied', warn.call_args.args[1])
 
     def test_dark_rebuild_and_failure(self):
         root = gui.tk.Tk()

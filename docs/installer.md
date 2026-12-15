@@ -18,8 +18,25 @@ from the desktop. To update, run the new AppImage on the same install folder.
    Game updates **1.2.1** and **1.4.3** are recommended. The installer accepts **1.1.0**, which is untested on this fork.
 3. Choose the game language and install folder. For Chinese, Korean or Traditional Chinese text, select the
    firmware folder (`system/Contents/registered` from unpacked firmware or an emulator installation).
-4. Wait for setup to finish, then launch `totk.exe` from the install folder. The installed build kit handles
-   code mod rebuilds. Keep your original game dump separate from the setup and install folders.
+4. Wait for setup to finish, then launch the game from the Start menu, the desktop shortcut or `totk.exe` in the
+   install folder. The installed build kit handles code mod rebuilds. Keep your original game dump separate from the
+   setup and install folders.
+
+### Shortcuts
+
+When an install or update from the setup window ends ok, the window creates a per-user Start menu entry named
+**TotK Recomp SLOPPY ADDITIONS** that starts `totk.exe` in the install folder (`installer/shortcuts.py`,
+`create_shortcuts`; `installer/gui.py`, `App.make_shortcuts`). **Create a desktop shortcut** under Options & details,
+on by default, adds the same shortcut to the desktop. On Linux the AppImage's window writes
+`totk-sloppy-additions.desktop` to `~/.local/share/applications` and, when ticked, to the desktop folder. The name
+differs from upstream TotK Recomp's, so an upstream install on the same machine keeps its own shortcuts.
+
+- A run that failed or was cancelled creates none. Rebuilds for mods and self-updates (`--rebuild`) start the game
+  instead and leave the shortcuts as they are, so a shortcut the player deleted stays deleted; the next run from the
+  window creates them again.
+- A folder that refuses a shortcut gives a warning after the finished install, which stays installed.
+- RecompLauncher and the command-line setup create no shortcuts: the launcher starts the game itself.
+- Moving the install folder breaks the shortcuts; running the setup window on the new folder makes new ones.
 
 The install folder (`main.c` `portable_paths()` reads this layout; it stays portable):
 

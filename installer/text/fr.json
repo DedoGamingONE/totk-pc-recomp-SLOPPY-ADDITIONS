@@ -269,5 +269,7 @@
  "ui.show_details": "Afficher les détails",
  "ui.hide_details": "Masquer les détails",
  "ui.options_toggle": "▸ Options et détails",
- "ui.options_hide": "▾ Masquer les options et détails"
+ "ui.options_hide": "▾ Masquer les options et détails",
+ "ui.desktop_shortcut": "Créer un raccourci sur le Bureau",
+ "ui.shortcut_warning": "Installation terminée, mais certains raccourcis n’ont pas pu être créés."
 }

@@ -268,5 +268,7 @@
  "ui.show_details": "显示详情",
  "ui.hide_details": "隐藏详情",
  "ui.options_toggle": "▸ 选项与详情",
- "ui.options_hide": "▾ 收起选项与详情"
+ "ui.options_hide": "▾ 收起选项与详情",
+ "ui.desktop_shortcut": "创建桌面快捷方式",
+ "ui.shortcut_warning": "安装已完成，但部分快捷方式创建失败。"
 }

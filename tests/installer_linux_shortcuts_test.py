@@ -34,6 +34,8 @@ class LinuxShortcuts(unittest.TestCase):
         self.assertEqual(desktop.read_text(encoding='utf-8'), entry)
         self.assertIn('[Desktop Entry]', entry.splitlines())
         self.assertIn('Type=Application', entry.splitlines())
+        self.assertIn(f'Name={shortcuts.NAME}', entry.splitlines())
+        self.assertEqual(menu.name, shortcuts.DESKTOP_FILE)
         exe = str(self.game / 'totk').replace('\\', '\\\\\\\\').replace('%', '%%')
         self.assertIn(f'Exec=/usr/bin/env -- "{exe}"', entry.splitlines())
         if os.name == 'posix':

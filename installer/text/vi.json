@@ -269,5 +269,7 @@
  "ui.show_details": "Hiện chi tiết",
  "ui.hide_details": "Ẩn chi tiết",
  "ui.options_toggle": "▸ Tùy chọn & chi tiết",
- "ui.options_hide": "▾ Ẩn tùy chọn & chi tiết"
+ "ui.options_hide": "▾ Ẩn tùy chọn & chi tiết",
+ "ui.desktop_shortcut": "Tạo lối tắt trên màn hình nền",
+ "ui.shortcut_warning": "Đã cài đặt xong nhưng không thể tạo một số lối tắt."
 }

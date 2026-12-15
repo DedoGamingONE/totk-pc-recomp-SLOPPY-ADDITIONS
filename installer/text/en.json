@@ -268,5 +268,7 @@
  "ui.show_details": "Show details",
  "ui.hide_details": "Hide details",
  "ui.options_toggle": "▸ Options & details",
- "ui.options_hide": "▾ Hide options & details"
+ "ui.options_hide": "▾ Hide options & details",
+ "ui.desktop_shortcut": "Create a desktop shortcut",
+ "ui.shortcut_warning": "Setup completed, but some shortcuts could not be created."
 }

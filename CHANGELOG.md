@@ -65,6 +65,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Exit to Desktop in the game's own menus (game 1.4.3):** Controls → *Exit to Desktop in the game's menus*
   (`exit_buttons`) adds the button above *To Title Screen* on the pause menu's System tab and at the bottom of the
   title menu. It asks first. Off by default.
+- **Start menu and desktop shortcuts:** an install or update from the setup window ends with a Start menu entry,
+  *TotK Recomp SLOPPY ADDITIONS*, and a desktop shortcut; untick *Create a desktop shortcut* under Options & details
+  to skip the desktop one. Rebuilds for mods and self-updates leave your shortcuts as they are. On Linux the AppImage
+  adds an applications menu entry instead.
 - **72 and 80 FPS** in the frame rate list (72 divides 144 Hz evenly, 80 divides 240 Hz).
 - **Upstream TotK Recomp 0.5.3:** the rest of the release is merged. It brings swapchain and device-loss hardening,
   shader and pipeline cache recovery, the previous grass cut map kept for a late fence (`wb_grass_lag`) and GPU sample

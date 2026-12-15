@@ -268,5 +268,7 @@
  "ui.show_details": "Mostrar detalhes",
  "ui.hide_details": "Ocultar detalhes",
  "ui.options_toggle": "▸ Opções e detalhes",
- "ui.options_hide": "▾ Ocultar opções e detalhes"
+ "ui.options_hide": "▾ Ocultar opções e detalhes",
+ "ui.desktop_shortcut": "Criar atalho na área de trabalho",
+ "ui.shortcut_warning": "A instalação foi concluída, mas não foi possível criar todos os atalhos."
 }

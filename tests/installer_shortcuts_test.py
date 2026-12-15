@@ -41,6 +41,7 @@ class Shortcuts(unittest.TestCase):
             with mock.patch.object(shortcuts, '_folder', return_value=root):
                 self.assertEqual(shortcuts.create_shortcuts(game, start_menu=True, desktop=False), [])
             link, = root.glob('*.lnk')
+            self.assertEqual(link.name, f'{shortcuts.NAME}.lnk')
             script = """
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TOTK_LINK)
