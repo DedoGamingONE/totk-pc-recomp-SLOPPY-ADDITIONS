@@ -62,6 +62,34 @@ in the same format the game uses, so the game and the companion read each other'
 - **Export as .zip** writes a `.zip` of your save to your Desktop, with the save files at the top of the zip as emulators and
   JKSV expect.
 
+## Mods
+
+The **Mods** page has three tabs.
+
+- **Installed** lists the mods in the order the game uses them: a mod higher in the list wins whatever two mods both
+  change. Move mods with the arrows, switch them on or off, then **Save order and switches**; the game uses them at
+  its next start. The list shows what each mod holds (files, patches, code, cheats, a TKMM archive) and what the game
+  said about it at its last start. **Remove** moves a mod to `mods-removed` beside the mods folder, where **Put back**
+  finds it again; nothing is deleted.
+- **Install from a file** takes a `.zip`, `.7z`, `.rar` or TKMM `.tkcl`. The companion unpacks it into a staging
+  folder beside the mods folder, shows every mod it found in it, and moves the one you pick into the mods folder,
+  switched on and at the top of the order. A package with more than one option shows each one. `.7z` and `.rar` are
+  unpacked by the system's own `tar` (Windows 10 1803 or later; `bsdtar` on Linux), the same way the game's texture
+  pack import does; nothing extra is installed.
+- **GameBanana** browses and searches the TotK mods on gamebanana.com. **Download and check** downloads only files
+  GameBanana has scanned as clean, checks the size and checksum GameBanana lists, and then shows the package like
+  Install from a file.
+- **Nexus Mods** opens the TotK page on nexusmods.com in your browser. Nexus lets apps download only with a
+  registered application and your own key, so for now download the mod there ("Manual download") and use Install from
+  a file.
+
+The companion installs only mods it recognises: a mod folder in a layout the game reads (`romfs`, `exefs`, `cheats`,
+the Atmosphere layout or a bare RomFS) whose version-bound files fit your game. It labels as *untested*, and leaves to
+you, a mod with code modules (`subsdk`), ExeFS patches or a resource size table for another game version, and a
+TKMM `.tkcl` archive (the setup merges those at the next start, a minute or two). It refuses UltraCam and WiiXLaunch,
+which are Switch plugins the port replaces with its own settings, folders with nothing the game reads, archives with
+paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
+
 ## Report a problem
 
 The **Report a problem** page (also F1 › General › Companion › Report a problem) packs one zip for a bug report onto

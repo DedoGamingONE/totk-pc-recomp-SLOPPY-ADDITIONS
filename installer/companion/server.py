@@ -33,7 +33,15 @@ PAGES = ('home', 'saves', 'report', 'mods', 'map', 'editor')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
-PAGE_MODULES = ('api_saves', 'api_report', 'api_manager')   # each registers its calls with @route when imported
+PAGE_MODULES = ('api_saves', 'api_report', 'api_manager', 'api_mods')   # each registers its calls with @route when imported
+
+
+def version():
+    """The release's VERSION file (the root above installer/), None when there is none."""
+    try:
+        return (Path(__file__).resolve().parents[2] / 'VERSION').read_text(encoding='utf-8').strip()
+    except OSError:
+        return None
 
 
 def load_pages():
@@ -220,7 +228,7 @@ def _handler(app):
             if ctype.startswith('text/') or ctype in ('application/javascript', 'image/svg+xml'):
                 ctype += '; charset=utf-8'
             self._send(200, target.read_bytes(), ctype,
-                       {'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; "
+                       {'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://images.gamebanana.com; "
                                                    "style-src 'self' 'unsafe-inline'; connect-src 'self'; "
                                                    "frame-ancestors 'none'"})
 
@@ -285,18 +293,12 @@ def _window(app, query, body):
 @route('GET', '/api/info')
 def _info(app, query, body):
     from . import paths
-    version = None
-    root = Path(__file__).resolve().parents[2]
-    try:
-        version = (root / 'VERSION').read_text(encoding='utf-8').strip()
-    except OSError:
-        pass
     profile = app.profile
     try:
         from .api_saves import current_profile
         profile = current_profile(app)[0] or profile
     except (ImportError, OSError):
         pass
-    return 200, {'version': version, 'install': str(app.install) if app.install else None,
+    return 200, {'version': version(), 'install': str(app.install) if app.install else None,
                  'profile': str(profile) if profile else None, 'state': str(app.state),
                  'install_ok': bool(app.install and paths.is_install(app.install))}

@@ -72,6 +72,10 @@ The latest setup includes the features below. Each dated entry records what chan
   first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
   folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
   game closed.
+- **Companion › Mods:** your mods in the game's order, to move, switch on or off and remove (moved aside, never
+  deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
+  open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
+  untested, and UltraCam and WiiXLaunch are refused.
 - **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
   last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
   It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are

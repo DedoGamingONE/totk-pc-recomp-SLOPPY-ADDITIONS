@@ -38,3 +38,13 @@ code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px
 #offline { position: fixed; inset: auto 0 0 0; background: #4a2a24; color: var(--text); padding: 10px 20px; }
 .grid2 { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
 pre { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); padding: 8px; border-radius: 6px; max-height: 320px; overflow: auto; }
+/* Mods page */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 6px 0 14px; }
+.tab { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: none; }
+.tab.active { background: var(--panel); border-color: var(--line); }
+button.small { padding: 2px 8px; font-size: 12px; }
+.mcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 10px 0; }
+.mcard { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.mcard img, .mcard .noimg { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--panel2); }
+.mshot { max-width: 530px; width: 100%; border-radius: 6px; }
+p.pre { white-space: pre-line; }
