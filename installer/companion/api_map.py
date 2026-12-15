@@ -1,6 +1,7 @@
 """Vanilla map. Open only an install's RomFS or a folder the player chose explicitly."""
 import functools
 import hashlib
+import json
 import math
 import os
 import re
@@ -346,12 +347,22 @@ def tile(app, query, body):
 
 
 PREFS = 'map-prefs.json'
+# Display choices and their defaults. The file holds only what the player chose, so an import of the old map's
+# preferences can fill in the rest without overwriting a newer choice.
+PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+
+
+def valid_pref(key, value):
+    return value in STORIES if key == 'story' else type(value) is bool
+
+
+def chosen_prefs(state):
+    data = paths.read_json(state / PREFS) or {}
+    return {k: v for k, v in data.items() if k in PREF_DEFAULTS and valid_pref(k, v)}
 
 
 def read_prefs(state):
-    data = paths.read_json(state / PREFS)
-    data = data if isinstance(data, dict) else {}
-    return {'story': data.get('story') if data.get('story') in STORIES else 'after'}
+    return dict(PREF_DEFAULTS, **chosen_prefs(state))
 
 
 @route('GET', '/api/map/prefs')
@@ -359,13 +370,12 @@ def read_prefs(state):
 def prefs(app, query, body):
     """Map display choices kept in the companion state folder, never in the game profile."""
     with app.lock:
-        current = read_prefs(app.state)
         if body is not None:
-            if not isinstance(body, dict) or set(body) - set(current) or body.get('story', 'after') not in STORIES:
+            if not isinstance(body, dict) or not body or any(k not in PREF_DEFAULTS or not valid_pref(k, v)
+                                                             for k, v in body.items()):
                 return 400, {'error': 'Invalid map preference.'}
-            current.update(body)
-            paths.write_json(app.state / PREFS, current)
-    return 200, current
+            paths.write_json(app.state / PREFS, dict(chosen_prefs(app.state), **body))
+        return 200, read_prefs(app.state)
 
 
 def live_position(path, now):
@@ -539,3 +549,153 @@ def chest_list(app, query, body):
                     old.unlink(missing_ok=True)
                 paths.write_json(cache, {'chests': atlas.chests})
     return 200, {'chests': atlas.chests}
+
+
+# The player's own marks: place or chest ID -> done (True) or not done (False). A mark overrides what the save says.
+MARKS = 'map-marks.json'
+# The old ZGW-based map (tools/compendium-patcher) keeps its state in map-progress.json beside its app settings, the
+# same object it stores in localStorage under this key. An export of that storage holds the object as a string.
+LEGACY_KEY = 'zgw-complete-map:state:v1'
+LEGACY_MAX = 4 * 1024 * 1024
+
+
+def read_marks(state):
+    data = paths.read_json(state / MARKS) or {}
+    clean = lambda d: {k: v for k, v in d.items() if isinstance(k, str) and type(v) is bool} \
+        if isinstance(d, dict) else {}
+    legacy = data.get('legacy') if isinstance(data.get('legacy'), dict) else {}
+    imports = legacy.get('imports') if isinstance(legacy.get('imports'), list) else []
+    done = legacy.get('resolved') if isinstance(legacy.get('resolved'), dict) else {}
+    return {'marks': clean(data.get('marks')),
+            'legacy': {'pending': clean(legacy.get('pending')), 'imports': [i for i in imports if isinstance(i, dict)],
+                       'resolved': {k: v for k, v in done.items() if isinstance(k, str) and isinstance(v, str)}}}
+
+
+def legacy_target(old, places, chests):
+    """Our ID for an old map's marker ID, or None while it does not resolve on the open map.
+
+    ZGW chests (zgw:<actor hash in hex>) match a chest by its actor hash. Discovered locations
+    (rom:loc:<location name>) match only when one place carries that location name: the old map numbered repeats
+    (_2, _3) in its own order, which says nothing about ours, so those stay unresolved. Every other old marker came
+    from Zelda Dungeon's data or the old map's quest lists and has no counterpart here."""
+    m = re.fullmatch(r'zgw:([0-9a-f]{16})', old)
+    if m:
+        uid = str(int(m.group(1), 16))
+        hits = [c['id'] for c in chests or () if c['id'].rsplit('/', 1)[-1] == uid]
+        return hits[0] if len(hits) == 1 else None
+    m = re.fullmatch(r'rom:loc:([A-Za-z0-9_]+)', old)
+    if m:
+        hits = [p['id'] for p in places if p.get('location') == m.group(1)]
+        return hits[0] if len(hits) == 1 else None
+    return None
+
+
+def resolve_legacy(state, atlas):
+    """Move imported old marks whose places are on the open map into the player's marks. A mark the player set
+    here is newer and wins. Returns the marks as stored."""
+    data = read_marks(state)
+    pending = data['legacy']['pending']
+    if not atlas or not pending:
+        return data
+    changed = False
+    for old, done in list(pending.items()):
+        new = legacy_target(old, atlas.view['markers'], atlas.chests)
+        if new:
+            data['marks'].setdefault(new, done)
+            data['legacy']['resolved'][old] = new
+            del pending[old]
+            changed = True
+    if changed:
+        paths.write_json(state / MARKS, data)
+    return data
+
+
+@route('GET', '/api/map/marks')
+@route('POST', '/api/map/marks')
+def marks(app, query, body):
+    """GET: the marks, after resolving imported ones against the open map. POST {id, done: true|false|null} sets or
+    clears one mark."""
+    with app.lock:
+        if body is not None:
+            if not isinstance(body, dict) or not isinstance(body.get('id'), str) or not 0 < len(body['id']) <= 200 \
+                    or 'done' not in body or body['done'] is not None and type(body['done']) is not bool:
+                return 400, {'error': 'Invalid mark.'}
+            data = read_marks(app.state)
+            if body['done'] is None:
+                data['marks'].pop(body['id'], None)
+            else:
+                data['marks'][body['id']] = body['done']
+            paths.write_json(app.state / MARKS, data)
+        data = resolve_legacy(app.state, app.data.get('atlas'))
+        return 200, {'marks': data['marks'], 'pending': len(data['legacy']['pending'])}
+
+
+def legacy_state(raw):
+    """The old map's state object from map-progress.json or from an export of its browser storage."""
+    data = json.loads(raw.decode('utf-8-sig'))
+    if isinstance(data, dict) and isinstance(data.get(LEGACY_KEY), str):
+        data = json.loads(data[LEGACY_KEY])
+    if not isinstance(data, dict) or not isinstance(data.get('manual', {}), dict) or \
+            not any(k in data for k in ('manual', 'enabledCats', 'hideCompleted')):
+        raise ValueError('This file holds no state of the old map.')
+    return data
+
+
+def legacy_prefs(old):
+    """Our display choices that the old map's state expresses. Everything else stays in the kept copy."""
+    out = {}
+    if type(old.get('hideCompleted')) is bool:
+        out['hide_done'] = old['hideCompleted']
+    if isinstance(old.get('enabledCats'), list):
+        out['chests'] = any(c in ('ZGW Custom Chest', 'Treasure Chest') for c in old['enabledCats'])
+    if type(old.get('heroKeepVisible')) is bool:
+        out['hero'] = old['heroKeepVisible']
+    return out
+
+
+@route('POST', '/api/map/legacy')
+def import_legacy(app, query, body):
+    """Import the old map's progress and preferences from a file the player chose; never searched for.
+
+    The original file is kept as it was in the companion's state folder. Marks for places this map lacks stay
+    pending and resolve when they appear (for example once ZGW map data is added). Importing the same file again
+    changes nothing; another file adds only marks and preferences the player has not set. The import counts only
+    after the written file reads back the same."""
+    path = Path((body or {}).get('path') or '')
+    if not path.name or not path.is_file():
+        return 422, {'error': 'Choose the old map\'s map-progress.json.'}
+    try:
+        if path.stat().st_size > LEGACY_MAX:
+            raise ValueError('This file is too large for the old map\'s state.')
+        raw = path.read_bytes()
+        old = legacy_state(raw)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return 422, {'error': f'Cannot import this file. {e}'}
+    digest = hashlib.sha256(raw).hexdigest()
+    with app.lock:
+        data = read_marks(app.state)
+        legacy = data['legacy']
+        if any(i.get('sha256') == digest for i in legacy['imports']):
+            return 200, {'already': True, 'marks': 0, 'prefs': 0, 'pending': len(legacy['pending'])}
+        kept = app.state / 'map-legacy' / f'{digest}.json'
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(raw)
+        added = 0
+        for old_id, done in old.get('manual', {}).items():
+            if isinstance(old_id, str) and type(done) is bool and old_id not in legacy['pending'] \
+                    and old_id not in legacy['resolved']:
+                legacy['pending'][old_id] = done
+                added += 1
+        chosen = chosen_prefs(app.state)
+        new_prefs = {k: v for k, v in legacy_prefs(old).items() if k not in chosen}
+        paths.write_json(app.state / MARKS, data)
+        if new_prefs:
+            paths.write_json(app.state / PREFS, dict(chosen, **new_prefs))
+        if read_marks(app.state) != data or any(read_prefs(app.state)[k] != v for k, v in new_prefs.items()):
+            return 500, {'error': 'The imported state did not read back the same. Nothing was marked as imported.'}
+        legacy['imports'].append({'sha256': digest, 'file': path.name, 'marks': added, 'prefs': sorted(new_prefs),
+                                  'at': time.strftime('%Y-%m-%dT%H:%M:%S')})
+        paths.write_json(app.state / MARKS, data)
+        data = resolve_legacy(app.state, app.data.get('atlas'))
+        return 200, {'already': False, 'marks': added, 'prefs': len(new_prefs),
+                     'pending': len(data['legacy']['pending'])}

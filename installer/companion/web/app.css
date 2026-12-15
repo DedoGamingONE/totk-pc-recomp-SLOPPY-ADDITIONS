@@ -25,6 +25,8 @@ p { margin: 6px 0; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 10px 0; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 button, .btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+/* The hidden attribute wins over the display rules above. */
+[hidden] { display: none !important; }
 button:hover, .btn:hover { border-color: var(--accent); }
 button.primary { background: #1f4a40; border-color: #2f6b5c; }
 button:disabled { opacity: .5; cursor: default; border-color: var(--line); }

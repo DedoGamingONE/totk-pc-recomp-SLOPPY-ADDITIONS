@@ -19,6 +19,11 @@ if kind == 'folder':
     p = filedialog.askdirectory(title='Pick the save folder (Ryujinx, yuzu, Eden, JKSV or Checkpoint)')
 elif kind == 'romfs':
     p = filedialog.askdirectory(title='Choose the vanilla romfs folder with index.json and romfs.bin')
+elif kind == 'zgw':
+    p = filedialog.askdirectory(title='Choose the romfs folder inside the ZGW mod')
+elif kind == 'mapstate':
+    p = filedialog.askopenfilename(title="Choose the old map's map-progress.json",
+                                   filetypes=[('Old map state', '*.json'), ('All files', '*.*')])
 elif kind == 'mod':
     p = filedialog.askopenfilename(title='Pick a mod archive', filetypes=[('Mod archive', '*.zip *.7z *.rar *.tkcl'),
                                                                           ('All files', '*.*')])
@@ -53,7 +58,7 @@ def _guard(fn):
 
 @route('POST', '/api/pick')
 def _pick(app, query, body):
-    kind = (body or {}).get('kind') if (body or {}).get('kind') in ('folder', 'mod', 'romfs') else 'zip'
+    kind = (body or {}).get('kind') if (body or {}).get('kind') in ('folder', 'mod', 'romfs', 'zgw', 'mapstate') else 'zip'
     py = Path(sys.executable)
     if py.name.lower() == 'pythonw.exe':
         py = py.with_name('python.exe') if py.with_name('python.exe').is_file() else py
