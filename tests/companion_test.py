@@ -194,6 +194,27 @@ class PlacementTest(unittest.TestCase):
         self.assertTrue(mons and any(m[4] for m in mons))
 
 
+class BrowserTest(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows browser search')
+    def test_edge_first(self):
+        from unittest import mock
+        from installer.companion import browser
+        with tempfile.TemporaryDirectory() as t:
+            edge = Path(t) / 'Microsoft' / 'Edge' / 'Application' / 'msedge.exe'
+            edge.parent.mkdir(parents=True)
+            edge.write_bytes(b'')
+            other = Path(t) / 'other-chromium.exe'
+            env = {'ProgramFiles(x86)': t, 'ProgramFiles': '', 'LOCALAPPDATA': ''}
+            with mock.patch.dict(os.environ, env), \
+                    mock.patch.object(browser, '_app_path', lambda exe: other if exe == 'chrome.exe' else None):
+                os.environ.pop(browser.ENV, None)
+                self.assertEqual(browser.find(), edge, 'Edge in its folder wins over a registered chrome.exe')
+                edge.unlink()
+                self.assertEqual(browser.find(), other)
+            with mock.patch.dict(os.environ, {browser.ENV: 'none'}):
+                self.assertEqual(browser.find(), 'none')
+
+
 class ShortcutTest(unittest.TestCase):
     def test_command_needs_the_kit(self):
         from installer import shortcuts
