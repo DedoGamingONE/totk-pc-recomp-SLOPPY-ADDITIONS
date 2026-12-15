@@ -62,6 +62,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Inventory camera aims at the item itself:** the weapon, bow and shield shots look at the middle of the item the
+  inventory's Link holds or carries and frame it by its size, instead of at his hand, so a long weapon is seen whole.
+  Armour now goes to the hovered piece's place: a hat or helmet to his head, a tunic to his upper body, trousers or
+  boots to his legs (before, every piece got the upper-body shot).
 - **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
   in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
   game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.

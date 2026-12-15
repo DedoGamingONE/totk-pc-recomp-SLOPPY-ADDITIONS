@@ -73,8 +73,9 @@ dialogue, menus, cutscenes and the free camera.
 
 [![The Inventory camera rows on the Camera tab](images/focus/inventory-camera.png)](images/focus/inventory-camera.png)
 
-Turn on **Inventory camera** (game 1.2.1 and 1.4.3) and the inventory's Link is framed by the item under the cursor: a
-weapon in his right hand, a bow or shield in his left, armour on his upper body. **L3** (Left Ctrl) switches between
+Turn on **Inventory camera** (game 1.2.1 and 1.4.3) and the inventory's Link is framed by the item under the cursor: the
+camera looks at the middle of the weapon, bow or shield he holds or carries, and at his head, upper body or legs for
+the armour piece under the cursor. **L3** (Left Ctrl) switches between
 the item's shot and the whole of Link. **Show item after** moves the camera on its own once an item has stayed under
 the cursor that many seconds (10 by default, 0 for L3 only); **Show items at once** skips the wait. **Camera glide
 time** sets how long a change of shot takes (350 ms, 0 cuts at once).
