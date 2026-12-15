@@ -87,17 +87,96 @@ class MapTest(unittest.TestCase):
         status, view = api_map.open_map(app, {}, {'folder': os.environ['COMPANION_TEST_ROMFS']})
         self.assertEqual(status, 200, view.get('error'))
         self.assertTrue(any(p['name'] == 'Lookout Landing' and p['layer'] == 'G' for p in view['markers']))
-        self.assertEqual(len(app.data['atlas'].tiles), 360)
-        self.assertTrue(app.data['atlas'].image('G/5/4').startswith(b'\x89PNG'))
+        atlas = app.data['atlas']
+        self.assertEqual(len(atlas.tiles['after']), 360)
+        self.assertEqual(len(atlas.tiles['before']), 360)
+        self.assertTrue(atlas.image('after', 'G/5/4').startswith(b'\x89PNG'))
+        # Zora sludge, the Rito blizzard and the Lightning Temple change with their quests.
+        self.assertTrue({'G/8/4', 'S/2/1', 'G/1/8'} <= set(view['stories']))
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['before']}, None)
+                         .ctype, 'image/png')
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['x']}, None)[0], 404)
+        layer = {m['name']: m['layer'] for m in view['markers'] if m['kind'] == 'Shrine'}
+        # Sky shrines below 800 and a surface shrine on Death Mountain above it (checked on the Sky tiles).
+        for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
+            self.assertEqual(layer[name], 'S', name)
+        self.assertEqual(layer['Sitsum Shrine'], 'G')
         self.assertFalse(self.probes)
+        # Widely separated, non-collinear landmarks per layer land on their structure: tan island art on Sky,
+        # brown mine or coliseum art on Depths. With z flipped every one of them lands on cloud or bare floor.
+        import ctypes
+        checks = [('S', 'Ganos Shrine'), ('S', 'Gikaku Shrine'), ('S', 'Joku-usin Shrine'),
+                  ('U', 'Corvash Canyon Mine'), ('U', 'Gerudo Canyon Mine'), ('U', 'Daval Canyon Mine'),
+                  ('U', 'Lone Island Coliseum')]
+        for lay, name in checks:
+            m = next(p for p in view['markers'] if p['name'] == name and p['layer'] == lay)
+            col, row = int((m['x'] + 6000) // 1000), int((m['z'] + 5000) // 1000)
+            px, py = int((m['x'] + 6000) % 1000 * 0.3), int((m['z'] + 5000) % 1000 * 0.3)
+            rgba = ctypes.create_string_buffer(300 * 300 * 4)
+            api_map.map_tiles.decoder()(atlas.tiles['after'][f'{lay}/{col}/{row}'], 300, 300, 8, 8, True, rgba)
+            near = [rgba.raw[((py + dy) * 300 + px + dx) * 4:][:3] for dy in range(-2, 3) for dx in range(-2, 3)
+                    if 0 <= px + dx < 300 and 0 <= py + dy < 300]
+            self.assertTrue(any(r - b > 20 for r, g, b in near), (name, near))
 
     def test_same_label_keeps_two_ids(self):
         data = {'City': [{'InstanceID': ['12', '13'], 'Trans': [[1, 2, 3], [4, 5, 6]], 'LocationName': 'place'}]}
         with patch.object(api_map.formats, 'msbt', return_value={'place': 'Town'}), \
                 patch.object(api_map.formats, 'byml', side_effect=[data, {}]):
-            pts = api_map.locations(unittest.mock.Mock(), {'LocationMsg/Location.msbt': b'', 'LocationMsg/Dungeon.msbt': b''})
+            pts = api_map.locations(unittest.mock.Mock(), {'LocationMsg/Location.msbt': b'', 'LocationMsg/Dungeon.msbt': b''},
+                                    ground=lambda x, z: None)
         self.assertEqual(len(pts), 2)
         self.assertNotEqual(pts[0]['id'], pts[1]['id'])
+
+    def test_tile_variants(self):
+        base = 'UI/Map/MainField/'
+        names = ['G_00-00_02_F', 'G_00-00_02_T', 'S_01-02_02_FT_A', 'S_01-02_02_TT_A', 'S_01-02_02_TT_B',
+                 'S_05-06_02_T_A', 'S_05-06_02_T_B', 'S_05-06_02_T_A_A', 'S_05-06_02_T_B_B', 'S_05-06_02_T_A_B',
+                 'U_03-04_02', 'U_03-04_00', 'Grid_00']
+        chosen = api_map.pick_tiles([f'{base}{n}.bntx.zs' for n in names])
+        short = {story: {k: v[len(base):-8] for k, v in c.items()} for story, c in chosen.items()}
+        self.assertEqual(short['after'], {'G/0/0': 'G_00-00_02_T', 'S/1/2': 'S_01-02_02_TT_A',
+                                          'S/5/6': 'S_05-06_02_T_A_A', 'U/3/4': 'U_03-04_02'})
+        self.assertEqual(short['before']['S/1/2'], 'S_01-02_02_TT_B')
+        self.assertEqual(short['before']['S/5/6'], 'S_05-06_02_T_B_B')
+        self.assertEqual(short['before']['U/3/4'], 'U_03-04_02')
+        with self.assertRaises(ValueError):
+            api_map.pick_tiles([base + 'S_01-02_02_TT_A.bntx.zs'])
+
+    def test_sky_by_height_above_ground(self):
+        def ground(x, z):
+            return 500 if x > 0 else None
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', 1, 720, 0, ground), 'S')
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', 1, 690, 0, ground), 'G')
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', -1, 799, 0, ground), 'G')
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', -1, 800, 0, ground), 'S')
+        self.assertEqual(api_map.layer_of('MainField', 'SkyArchipelago', 1, 0, 0, ground), 'S')
+        self.assertEqual(api_map.layer_of('MinusField', 'CheckPoint', 1, 2000, 0, ground), 'U')
+
+        class Heights:
+            files = {'UI/Map/HeightMap/G_06-05.bhtmp.zs'}
+
+            def read(self, path):
+                values = [0.0] * 20000
+                values[(10 * 100 + 10) * 2:(10 * 100 + 10) * 2 + 2] = [300.0, 1.0]   # 100 units from the cell corner
+                values[(12 * 100 + 12) * 2:(12 * 100 + 12) * 2 + 2] = [900.0, 0.0]   # a hole is ignored
+                return struct.pack('<4I', 100, 100, 0, 0) + struct.pack('<20000f', *values)
+
+        g = api_map.Ground(Heights())
+        self.assertEqual(g.highest(100, 100), 300)
+        self.assertIsNone(g.highest(190, 100))
+        self.assertIsNone(g.highest(-3000, 0))
+        with self.assertRaises(ValueError):
+            api_map.Ground(type('Bad', (), {'files': Heights.files, 'read': lambda self, p: b'\0' * 16})()).highest(100, 100)
+
+    def test_story_preference(self):
+        app = self.isolated()
+        self.assertEqual(api_map.prefs(app, {}, None), (200, {'story': 'after'}))
+        for bad in ([], {'story': 'later'}, {'other': 1}):
+            self.assertEqual(api_map.prefs(app, {}, bad)[0], 400)
+        self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, {'story': 'before'}))
+        self.assertEqual(api_map.prefs(app, {}, None), (200, {'story': 'before'}))
+        paths.write_json(self.state / 'map-prefs.json', {'story': 'nonsense'})
+        self.assertEqual(api_map.prefs(app, {}, None)[1]['story'], 'after')
 
     def test_old_missing_and_stale_feed(self):
         feed = self.root / 'position.json'
