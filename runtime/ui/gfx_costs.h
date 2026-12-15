@@ -83,7 +83,7 @@ static const char kGfxCostSsrQuality[] =
 static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
 static const char kGfxCostSunShafts[] =
-    "GPU cost: low — worked out at a quarter of the game's resolution.";
+    "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
 static const char kGfxCostSsgiQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom.";
 static const char kGfxCostSsgiParam[] =
