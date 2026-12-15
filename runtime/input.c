@@ -29,6 +29,7 @@
 #include "vk.h"
 #include "platform/platform.h"
 #include "gameplay_tweaks.h"
+#include "problem_report.h"
 #include "screenshot.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
@@ -1452,6 +1453,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     gameplay_tweaks_apply(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), keyboard_items || input_gameplay_active(),
                           &b, &sl[0], &sl[1], &sr[0], &sr[1]);
     rec_apply(b, sl, sr);
+    problem_report_input(b, sl, sr);   // what a problem report lists as the last seconds' input
     // Track L3+R3 before the menu clears the buttons. A hold through menu close is not a new press.
     static int overlay_held;
     int overlay = input_overlay_gate(&overlay_held, &b);

@@ -82,6 +82,8 @@ static const char kGfxCostSsrQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSGI on RTX 4090) — keep Off on handhelds/mid GPUs; lower first if FPS drops.";
 static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
+static const char kGfxCostSunShafts[] =
+    "GPU cost: low — worked out at a quarter of the game's resolution.";
 static const char kGfxCostSsgiQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom.";
 static const char kGfxCostSsgiParam[] =
@@ -174,6 +176,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSR_STRENGTH", kGfxCostSsrParam},
     {"TOTK_SSGI_QUALITY", kGfxCostSsgiQuality},
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
+    {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_HWRT", kGfxCostHwrt},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},

@@ -233,6 +233,13 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 | Feature | Where | Game update | Default |
 |---|---|---|---|
+| [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Camera | both | off |
+| [Western button layout](docs/settings-gallery.md#button-layout) (A on the bottom, attack on the left), also on Keybinds | Controls, Keybinds | both | auto |
+| Xbox and PlayStation button prompts, now with ZGW too | Controls › Button prompts | both | Nintendo |
+| [Gamepad only](docs/settings-gallery.md#gamepad-only): keyboard and mouse ignored while a controller is connected | Controls | both | off |
+| [Draw distance](docs/settings-gallery.md#draw-distance): scenery drawn 1.20×, 1.35× or 1.50× further out | Screen | both | off |
+| Exit to Desktop in the game's own pause and title menus | Controls | 1.4.3 | off |
+| Start menu and desktop shortcuts | Setup | — | both on |
 | [First-person camera](docs/settings-gallery.md#first-person-camera): field of view, eye position, hide Link | Camera | both | off |
 | [Flowing garments](docs/settings-gallery.md#mods) (cloth speed above 30 fps is always fixed) | Mods › Built-in | 1.4.3 | off |
 | [Menu themes, custom colours, palettes and font](docs/settings-gallery.md#menu-themes), menu language | General | both | black pyramid, game language |
@@ -240,6 +247,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [DualSense adaptive triggers, lightbar colour, battery level](docs/settings-gallery.md#controls) | Controls | both | off |
 | [TKMM mod options and loose-folder mods](docs/mods.md) | Mods | both | the mod's defaults |
 | [Community benchmark](#community-performance) | Screen; `Ctrl+F11` | both | — |
+| [Problem reports](docs/tester-guide.md#save-a-problem-report): the last 20 s as video, screenshot, log and settings in one zip | Advanced; `Ctrl+F8` | both | recorder off |
 | Device-matched first-start preset, *Recommended for this PC* | Setup; Screen | both | detected |
 | Save backups: commit and start-up snapshots | General | both | 3 and 10 kept |
 | Mute and frame cap in the background | Sound, General | both | mute on, cap off |
@@ -256,8 +264,8 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Changed-files-only updates](#updating), *What's new* list, seconds-long relink | General › Updates (Windows) | both | — |
 | [Mod archives (`.tkcl`) merged by the setup](docs/mods.md#tkmm-archives-tkcl) | `mods\` folder | both | on |
 | [Keybinds tab](#controls-and-hotkeys): remapping, screenshot key, colour bypass key, Capture button | Keybinds | both | — |
-| [Hide / show the HUD](#controls-and-hotkeys), hides with the free camera | Keybinds, Free camera | both | on (F12) |
-| Frame rate limit: the usual rates, the monitor's rate or an exact typed rate (30–240 fps) | General | both | 60 |
+| [Hide / show the HUD](#controls-and-hotkeys) at any resolution, hides with the free camera | Keybinds, Free camera | both | on (F12) |
+| Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–240 fps) | General | both | 60 |
 | [Coordinates feed](#zgw-mod-support) for the companion map | General | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Amiibo, Cheats | both | off |
@@ -337,6 +345,14 @@ climb, swim, glide or lock on, and Link's body is hidden. The normal camera come
 scope, dialogue, menus, cutscenes and the free camera. Field of view (75° by default) and eye height and distance are
 sliders on the same tab. [Screenshot](docs/settings-gallery.md#first-person-camera)
 
+### Inventory camera
+
+Turn on **F1 → Camera → Inventory camera** (game 1.2.1 or 1.4.3, off by default) and the inventory's Link is framed by
+the item under the cursor: a weapon in his right hand, a bow or shield in his left, armour on his upper body. **L3**
+(Left Ctrl) switches between the item's shot and the whole of Link. The camera also moves on its own after *Show item
+after* seconds (10 by default), and *Camera glide time* sets how smoothly it moves.
+[Settings](docs/settings-gallery.md#inventory-camera)
+
 ### Free camera and photo mode
 
 Orbit, Dutch roll, live field of view, hide-HUD, slow motion that keeps the game's physics sane, a keyframe path
@@ -414,9 +430,14 @@ warns about conflicts, resets to defaults and lists the fixed shortcuts.
 
 - **Screenshot key:** saves the next frame as a PNG in `screenshots` next to `totk.exe`.
 - **Hide / show HUD key (F12):** hides or shows hearts, the minimap, icons and text for a clean screenshot, with or
-  without the free camera; a gamepad button or combo can do the same, Home included. The HUD also hides on its own
-  while the free camera is on (on by default).
+  without the free camera, at any game resolution; a gamepad button or combo can do the same, Home included. The
+  inventory and map menus stay whole while the HUD is hidden. The HUD also hides on its own while the free camera is
+  on (on by default). [Before and after](docs/settings-gallery.md#hide-the-hud)
 - **Colour grade bypass key:** switches the colour grade off and on while playing, to compare.
+- **Button layout:** Nintendo, Xbox or Western face-button positions, on Controls and at the top of the Keybinds
+  buttons. Western puts A on the bottom and attack on the left (X on Xbox, □ on PlayStation); remapped face buttons
+  follow the layout. [Picture](docs/settings-gallery.md#button-layout)
+- **Gamepad only:** while a controller is connected, the keyboard and mouse no longer reach the game (off by default).
 - **Capture button:** the Pro Controller's Capture button (Share on an Xbox Series pad, mute on a DualSense) toggles
   the free camera by default.
 - **Cursor key (F9):** frees the mouse cursor without opening the menu, so the mouse can go to another window.
@@ -424,8 +445,8 @@ warns about conflicts, resets to defaults and lists the fixed shortcuts.
   ZL) with a strength slider, the lightbar colour, and the battery level on the Controls tab. Other controllers are
   unaffected.
 - **Restart now:** a button on every tab's bottom row, for settings marked *after restart*.
-- **Frame rate limit:** a list on the General tab with the usual rates and the monitor's rate, and an *Exact frame
-  rate* box under it that takes any rate from 30 to 240 fps.
+- **Frame rate limit:** a list on the General tab with the usual rates (72 and 80 fps included) and the monitor's
+  rate, and an *Exact frame rate* box under it that takes any rate from 30 to 240 fps.
 
 Every binding: [docs/controls.md](docs/controls.md).
 

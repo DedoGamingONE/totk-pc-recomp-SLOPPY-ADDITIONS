@@ -62,6 +62,7 @@ typedef enum {
     // XeGTAO (Milestone 3)
     PROF_GTAO_TRACE,
     PROF_GTAO_DENOISE,
+    PROF_SHAFTS,   // sun shafts (vk_shafts.c): the sky, the march and the apply
     // Tier 1 SSRT (Milestone 5)
     PROF_SSRT_SSR,
     PROF_SSRT_SSGI,

@@ -24,6 +24,10 @@ The latest setup includes the features below. Each dated entry records what chan
   under *F1 › General › Language* and merge `.tkcl` mods such as ZGW across every shipped game locale.
 - **Community performance reports:** press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) for a 60-second run
   exported as a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`.
+- **Problem reports:** press **Ctrl+F8** (or *F1 › Advanced › Save problem report*) to save one zip with the last 20
+  seconds as a video, a screenshot, the frame times and inputs of those seconds, the log, your settings and mods, sized
+  to attach on Discord. The video needs *Problem recorder* on (Advanced tab, off by default); the Windows user and
+  computer names are taken out.
 - **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
   GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
 - **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
@@ -61,6 +65,44 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
   1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
   part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.
+- **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
+  in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
+  game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
+- **Ambient occlusion follows the game's shading normals:** XeGTAO measured its horizons around a normal rebuilt from
+  depth, which drew the edges of large flat polygons as hard dark lines on cliffs. It now reads the game's own normal
+  where the frame has one: the lines are gone and normal-mapped rock gets a light shading of its relief.
+- **Smoother screen-space GI:** SSGI casts its rays around the shading normal, changes its ray pattern every frame and
+  accumulates the result over about ten frames in a history that follows the camera, so the dots and blotches of a
+  single frame average out.
+- **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
+  the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
+- **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a
+  problem, mods, the map, the save editor). Open it from the Start menu entry *TotK Companion* with the game closed,
+  or from *F1 › General › Open the Companion*. It is an app window of Edge (or Chrome, Brave, Chromium) served by the
+  setup's own Python on this PC only; it remembers its place and size, also on a second monitor, and comes back on the
+  main monitor when that place is gone. Opening it again shows the page in the window you have. See
+  [docs/companion.md](docs/companion.md).
+- **Companion › Saves:** your save slots (when saved, rupees, hearts) and every backup in the save backup store, also
+  while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
+  never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
+  one you play.
+- **Companion › Saves** can edit rupees while the game is closed. It verifies a full backup first and
+  preserves other slots and unknown mod data.
+- **Companion › Saves, save manager:** back up your save under a name, restore any backup (your save is backed up
+  first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
+  folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
+  game closed.
+- **Companion › Mods:** your mods in the game's order, to move, switch on or off and remove (moved aside, never
+  deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
+  open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
+  untested, and UltraCam and WiiXLaunch are refused.
+- **Companion › Compendium** opens a searchable second-screen map from your own vanilla game files.
+  Choose a save or backup for visit flags. Sky and Depths are previews. Follow live position requests
+  coordinates temporarily without changing the game's own feed setting.
+- **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
+  last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
+  It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
+  replaced.
 
 ## 1.4.9 — 2026-12-15
 
@@ -125,6 +167,10 @@ In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, m
 - **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
   start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
   is cut short safely if it ever runs out.
+- **Faster file loading on 1.2.1:** the game's zstd decoder now runs on the host's libzstd on 1.2.1 too, as it
+  already did on 1.4.3 (`TOTK_ZSTD_NATIVE`, on by default). In a test load of a ZGW save the host decoded 16,385
+  frames (268 MiB in, 764 MiB out) in 808 ms where the game's own decoder took 1,485 ms, with no differences in
+  `TOTK_ZSTD_CHECK=1` mode.
 - **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
   and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
   start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
