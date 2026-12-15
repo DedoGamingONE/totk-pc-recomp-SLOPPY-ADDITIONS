@@ -1445,3 +1445,4 @@ site descend_own main 1c565e8 940001d9 94ab559a   # travel: bl its animation -> 
 site descend_own main 1c573ec aa1503e0 94ab521d   # cancel start: mov x0, x21 -> bl page+0xc60 (fall, not swirl)
 site descend_own main deb138 97fb2434 94e502ce   # bl render camera update 0xcb4208 -> bl page+0xc70 (preview camera)
 site descend_own main cb3fec 14000087 14e9df21   # its tail call: b 0xcb4208 -> b page+0xc70
+site descend_own main 1c56b00 97eb46e8 94ab5460   # preview: bl can-exit-here 0x17286a0 -> bl page+0xc80 (A exits ours)

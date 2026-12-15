@@ -14,7 +14,8 @@
 // it last saw aiming and, while Ascend aims down, replaces the search's answer with the probe's (plan_at).
 //
 // The probe casts with the game's own raycast (main+0x858590) on Ascend's terrain layer: the floor under the feet, then
-// down through the faces to where the ray is out of every solid again (the underside), then checks the space under it:
+// down through the faces to the first one the ray leaves a solid through with open space under it (the underside;
+// entry and exit faces come from the query's face filter, first), then checks the space under it:
 // headroom, a landing on the solid layer, not inside rock (most of 9 lines from there leave a face first), room for
 // Link. Each refusal has a name in the log.
 //
@@ -75,6 +76,8 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 #define Q_HIT 0x24
 #define Q_NORMAL 0x30
 #define Q_FACES 0x84          // 0 every face, 1 faces the ray enters through, 2 faces it leaves through
+#define Q_ENTRY 1
+#define Q_EXIT 2
 #define Q_FILTER 0x128
 #define LAYER_TERRAIN 0x25    // what Ascend's own search casts against
 #define LAYER_SOLID 0x20      // the solid world: terrain and objects
@@ -99,7 +102,7 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 #define VIEW_LOOK 1.2f        // ... and looks at the point this far under the underside below Link
 
 typedef struct { float x, y, z; } V3;
-typedef struct { int hit; V3 pos, normal; } Hit;
+typedef struct { int hit, exit; V3 pos, normal; } Hit;
 
 // What the probe found, and why it refused when it did. Logged on change.
 enum {
@@ -123,7 +126,9 @@ static double g_cam[3];                // input thread..render: the player camer
 static uint64_t g_cam_ns;               // when the render camera wrapper last saw it
 static uint64_t g_marker_ns;            // when the probe last published the marker's cast
 static uint32_t g_marker[9];            // the marker cast's start, end and miss point (float bits)
-static int g_logged = -1;               // the verdict logged last
+static int g_logged = -1;
+static int g_up_logged = -1;
+static int g_debug;                     // TOTK_DESCEND_DEBUG=1: log the faces under and over each new aim            // the game's own answer up logged last               // the verdict logged last
 
 int descend_own_on(void) { return g_on; }
 int descend_aiming_down(void) { return __atomic_load_n(&g_down, __ATOMIC_ACQUIRE); }
@@ -171,9 +176,17 @@ static Hit cast(Caster *k, V3 from, V3 to, uint32_t faces, uint32_t layer) {
     return h;
 }
 
-// A hit face is one the ray leaves through when its normal points along the ray.
-static int leaves(Hit h, V3 from, V3 to) {
-    return (to.x - from.x) * h.normal.x + (to.y - from.y) * h.normal.y + (to.z - from.z) * h.normal.z > 0;
+// The first face on the line and whether the line leaves a solid through it. The normal the raycast returns always
+// faces the ray, so it cannot tell: the face filter can. One cast for the faces the line enters through, one for those
+// it leaves through, and the nearer hit wins.
+static Hit first(Caster *k, V3 from, V3 to, uint32_t layer) {
+    Hit in = cast(k, from, to, Q_ENTRY, layer), out = cast(k, from, to, Q_EXIT, layer);
+    out.exit = 1;
+    if (!out.hit) return in;
+    if (!in.hit) return out;
+    float din = fabsf(in.pos.x - from.x) + fabsf(in.pos.y - from.y) + fabsf(in.pos.z - from.z);
+    float dout = fabsf(out.pos.x - from.x) + fabsf(out.pos.y - from.y) + fabsf(out.pos.z - from.z);
+    return dout < din ? out : in;
 }
 
 // Most of 9 lines from p (8 level directions and one down) meeting a face they leave through first: p is inside rock.
@@ -182,8 +195,8 @@ static int in_rock(Caster *k, V3 p) {
     for (int i = 0; i < 9; i++) {
         float a = (float)i * 0.785398f;
         V3 to = i == 8 ? v3(p.x, p.y - ROCK_LINE, p.z) : v3(p.x + ROCK_LINE * cosf(a), p.y, p.z + ROCK_LINE * sinf(a));
-        Hit h = cast(k, p, to, 0, LAYER_TERRAIN);
-        votes += h.hit && leaves(h, p, to);
+        Hit h = first(k, p, to, LAYER_TERRAIN);
+        votes += h.hit && h.exit;
     }
     return votes >= ROCK_VOTES;
 }
@@ -230,41 +243,61 @@ static int pick_view(Caster *k, V3 feet, float underside, float landing, V3 *eye
 static Plan plan_at(Caster *k, V3 feet) {
     Plan p = {V_OK, NAN, NAN, feet, feet, 0, {0}, {0}};
     V3 top = v3(feet.x, feet.y + FLOOR_ABOVE, feet.z), low = v3(feet.x, feet.y - FLOOR_BELOW, feet.z);
-    Hit floor = cast(k, top, low, 0, LAYER_TERRAIN);
+    Hit floor = first(k, top, low, LAYER_TERRAIN);
     if (!floor.hit) return p.verdict = V_NO_FLOOR, p;
     p.floor = floor.pos.y;
-    // Standing on a face the ray leaves through: Link is inside a shell (a hollow model), not on top of it.
-    if (leaves(floor, top, low)) return p.verdict = V_INSIDE, p;
-    // Walk down through the faces: entering one goes a level deeper into solid, leaving one comes a level out. The
-    // underside is where the walk is out of every solid again.
+    // Standing on a face the line leaves through: Link is inside a shell (a hollow model), not on top of it.
+    if (floor.exit) return p.verdict = V_INSIDE, p;
+    // Walk down through the faces. The world is built of overlapping shells, so entry and exit faces do not pair up
+    // into depths: the underside is the first face the line leaves through with HEADROOM of open space under it, no
+    // face of either kind there.
     float limit = p.floor - SLAB_MAX - HEADROOM;
     V3 at = v3(feet.x, p.floor - 0.02f, feet.z);
-    int depth = 1;
-    for (int n = 0; n < MAX_CROSSINGS && depth > 0; n++) {
-        V3 to = v3(at.x, limit, at.z);
-        Hit h = cast(k, at, to, 0, LAYER_TERRAIN);
+    int exits = 0;
+    for (int n = 0; n < MAX_CROSSINGS; n++) {
+        Hit h = first(k, at, v3(at.x, limit, at.z), LAYER_TERRAIN);
         if (!h.hit) break;
-        depth += leaves(h, at, to) ? -1 : 1;
-        if (!depth) p.underside = h.pos.y;
+        if (h.exit) {
+            exits++;
+            V3 under = v3(at.x, h.pos.y - 0.02f, at.z);
+            if (!cast(k, under, v3(under.x, h.pos.y - HEADROOM, under.z), 0, LAYER_TERRAIN).hit) {
+                p.underside = h.pos.y;
+                break;
+            }
+        }
         at.y = h.pos.y - 0.01f;
     }
-    if (isnan(p.underside)) return p.verdict = V_NO_UNDERSIDE, p;
+    if (isnan(p.underside)) return p.verdict = exits ? V_HEADROOM : V_NO_UNDERSIDE, p;
     float slab = p.floor - p.underside;
     if (slab < SLAB_MIN) return p.verdict = V_THIN, p;
     if (slab > SLAB_MAX) return p.verdict = V_DEEP, p;
     V3 under = v3(feet.x, p.underside - 0.02f, feet.z);
-    if (cast(k, under, v3(under.x, p.underside - HEADROOM, under.z), 0, LAYER_TERRAIN).hit) return p.verdict = V_HEADROOM, p;
     V3 far = v3(under.x, p.underside - LANDING_MAX, under.z);
-    Hit land = cast(k, under, far, 0, LAYER_SOLID);
+    Hit land = first(k, under, far, LAYER_SOLID);
     if (!land.hit) return p.verdict = V_NO_LANDING, p;
     if (p.underside - land.pos.y < LANDING_MIN) return p.verdict = V_LANDING_CLOSE, p;
-    if (leaves(land, under, far)) return p.verdict = V_LANDING_FACE, p;
+    if (land.exit) return p.verdict = V_LANDING_FACE, p;
     if (in_rock(k, v3(feet.x, p.underside - 2.f, feet.z))) return p.verdict = V_ROCK, p;
     if (!room_at(k, v3(feet.x, p.underside, feet.z))) return p.verdict = V_TIGHT, p;
     p.target = v3(feet.x, fminf(p.underside + TARGET_ABOVE, p.floor - 0.1f), feet.z);
     p.drop = v3(feet.x, p.underside - DROP_BELOW, feet.z);
     p.view = pick_view(k, feet, p.underside, land.pos.y, &p.eye, &p.look);
     return p;
+}
+
+// TOTK_DESCEND_DEBUG=1: the faces a line from p crosses up to len metres along dy (+1 up, -1 down), on a layer, logged.
+static void walk_log(Caster *k, V3 p, float dy, float len, uint32_t layer, uint32_t faces) {
+    char line[600];
+    int n = snprintf(line, sizeof line, "descend: debug %s from %.2f on %#x faces %u:", dy > 0 ? "up" : "down", p.y,
+                     layer, faces);
+    V3 at = p, end = v3(p.x, p.y + dy * len, p.z);
+    for (int i = 0; i < 12 && n < (int)sizeof line - 40; i++) {
+        Hit h = cast(k, at, end, faces, layer);
+        if (!h.hit) break;
+        n += snprintf(line + n, sizeof line - n, " %.2f", h.pos.y);
+        at.y = h.pos.y + dy * 0.01f;
+    }
+    rt_log("%s", line);
 }
 
 // One probe at the actor's feet on a scratch frame, with every register put back after it.
@@ -280,6 +313,14 @@ static Plan probe(Cpu *c, uint64_t actor) {
     rt_call(c, g_base + GROUP_OF, 1, actor);
     k.group = LD64(k.frame + 0x220);
     p = plan_at(&k, feet);
+    if (g_logged < 0 && g_debug) {
+        V3 eye = v3(feet.x, feet.y + 0.3f, feet.z);
+        for (uint32_t f = 0; f < 3; f++) {
+            walk_log(&k, eye, 1, 40, LAYER_TERRAIN, f);
+            walk_log(&k, eye, -1, 40, LAYER_TERRAIN, f);
+        }
+        walk_log(&k, eye, -1, 40, LAYER_SOLID, 2);
+    }
     *c = keep;
     // The marker cast (marker_cast) runs from just above the feet down to the floor, so the marker sits under Link.
     const float m[9] = {feet.x, feet.y + FLOOR_ABOVE, feet.z, feet.x, feet.y - FLOOR_BELOW, feet.z,
@@ -445,19 +486,31 @@ static void clipper_update(Cpu *c) {
         return;
     }
     uint64_t now = plat_now_ns(), was = __atomic_exchange_n(&g_aim_ns, now, __ATOMIC_ACQ_REL);
-    if (!was || now - was >= AIM_FRESH_NS) rt_log("descend: Ascend aiming");
+    if (!was || now - was >= AIM_FRESH_NS) {
+        rt_log("descend: Ascend aiming");
+        g_up_logged = -1;   // each new aim logs its first answer up
+    }
     plat_mutex_lock(&g_lock);
     int cleared = g_event.active;
     g_event.active = 0;   // aiming again: any event of ours is over
     if (!armed) g_armed.valid = 0;
     plat_mutex_unlock(&g_lock);
     if (cleared) rt_log("descend: event over: Ascend aims again");
-    if (!armed) return;
+    uint64_t actor = context && mem_guest_readable(context + 8, 8) ? LD64(context + 8) : 0;
+    if (!armed) {
+        // Aiming up: the game's own answer, logged when it changes (where Ascend can go is where Descend can come back).
+        int up = LD8(clipper + CLIPPER_FLAGS) & 1;
+        if (up != g_up_logged && actor && mem_guest_readable(actor + ACTOR_POSITION, 12)) {
+            g_up_logged = up;
+            V3 at = load_v3(actor + ACTOR_POSITION);
+            rt_log("descend: Ascend up %s at (%.2f, %.2f, %.2f)", up ? "usable" : "not usable", at.x, at.y, at.z);
+        }
+        return;
+    }
     if (LD32(clipper + CLIPPER_PENDING) == SENTINEL) {
         ST32(clipper + CLIPPER_PENDING, saved);
         return;
     }
-    uint64_t actor = context && mem_guest_readable(context + 8, 8) ? LD64(context + 8) : 0;
     if (!actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return;
     Plan p = probe(c, actor);
     int ok = p.verdict == V_OK;
@@ -470,8 +523,8 @@ static void clipper_update(Cpu *c) {
     ST16(clipper + CLIPPER_REASONS, ok ? 0 : 0x40);
     if (p.verdict != g_logged) {
         g_logged = p.verdict;
-        rt_log("descend: %s (floor %.2f, underside %.2f, target y %.2f%s)", verdict_names[p.verdict], p.floor,
-               p.underside, p.target.y, ok && !p.view ? ", no clear preview spot" : "");
+        rt_log("descend: %s at (%.2f, %.2f) (floor %.2f, underside %.2f, target y %.2f%s)", verdict_names[p.verdict],
+               p.target.x, p.target.z, p.floor, p.underside, p.target.y, ok && !p.view ? ", no clear preview spot" : "");
     }
 }
 
@@ -628,6 +681,7 @@ static void cancel_leave(Cpu *c) {
 #define HOST_ANIMATION (RT_PATCH_PAGE + 0xc50)
 #define HOST_CANCEL_COMMAND (RT_PATCH_PAGE + 0xc60)
 #define HOST_RENDER_CAMERA (RT_PATCH_PAGE + 0xc70)
+#define HOST_EXIT_CHECK (RT_PATCH_PAGE + 0xc80)
 
 // The label is Ascend's ("0028") and Descend aims: the message at msg takes our text (set_text) and id.
 static void prompt_message(uint64_t msg, uint64_t label_slot, int set_text) {
@@ -728,6 +782,22 @@ static void cancel_command(Cpu *c) {
     c->x[0] = c->x[21];
 }
 
+// main+0x1C56B00, the preview's A (x0 the actor): the game lets Link leave the preview only where its check
+// (main+0x17286A0) finds room to come out. Our Link waits inside the slab, which that check refuses, and A leaves to the
+// drop instead: for our event the answer is yes.
+#define EXIT_CHECK 0x17286A0ull
+static void exit_check(Cpu *c) {
+    uint64_t actor = c->x[0];
+    plat_mutex_lock(&g_lock);
+    int ours = actor && g_event.active && g_event.actor == actor && !g_event.released;
+    plat_mutex_unlock(&g_lock);
+    if (!ours) {
+        CALL_ON(c, EXIT_CHECK);
+        return;
+    }
+    c->x[0] = 1;
+}
+
 // ---- the preview camera
 //
 // The game's render camera update (main+0xCB4208, x0 the camera) builds the view from its position (doubles +0xE8) and
@@ -815,6 +885,7 @@ __attribute__((constructor)) static void descend_register(void) {
     rt_register_host(HOST_ANIMATION, travel_animation);
     rt_register_host(HOST_CANCEL_COMMAND, cancel_command);
     rt_register_host(HOST_RENDER_CAMERA, render_camera);
+    rt_register_host(HOST_EXIT_CHECK, exit_check);
 }
 
 #endif
@@ -855,6 +926,8 @@ void descend_init(void) {
     for (size_t i = 0; i < sizeof wrap / sizeof *wrap; i++)
         ST64(base + wrap[i].slot, hostfn_register_observer(wrap[i].name, wrap[i].host, base + wrap[i].fn));
     __atomic_store_n(&g_text_len, (uint32_t)utf8_to_utf16(menu_text(UI_DESCEND_PROMPT), g_text, 32), __ATOMIC_RELEASE);
+    const char *dbg = cfg_get("TOTK_DESCEND_DEBUG");
+    g_debug = dbg && *dbg == '1';
     g_on = 1;
     rt_log("descend: on (left-stick click while aiming Ascend switches to aiming down)");
 }
