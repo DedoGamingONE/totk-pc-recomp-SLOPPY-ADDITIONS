@@ -78,6 +78,11 @@ extern "C" int menu_window_msg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res)
             *res = 0;
             return 1;
         }
+        if (w == VK_F8 && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_SHIFT) >= 0) {
+            if (!(l & (1 << 30))) menu_problem_report();
+            *res = 0;
+            return 1;
+        }
         [[fallthrough]];
     case WM_KEYUP:
     case WM_SYSKEYUP:

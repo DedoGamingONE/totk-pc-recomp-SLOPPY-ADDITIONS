@@ -63,8 +63,10 @@ int romfs_patches_loaded(void);                            // a romfs-patches ma
 // folder had a manifest at start; and why the folder the settings asked for at start was not loaded (ROMFS_PROMPTS_OK
 // for any other folder: it was not asked for). romfs-patches-pc goes by that name also where romfs-patches-pc-<w>x<h>
 // stands in for it (romfs.c overlay_init).
+// ROMFS_PROMPTS_MODS_MAKING: a RomFS mod replaces some of their files, and the prompts are being put on the mod's copies
+// in the background for the next start (romfs.c prompts_mod_files); ROMFS_PROMPTS_MODS: they cannot be.
 enum { ROMFS_PROMPTS_OK, ROMFS_PROMPTS_MISSING, ROMFS_PROMPTS_FAILED, ROMFS_PROMPTS_SHAPE, ROMFS_PROMPTS_MODS,
-       ROMFS_PROMPTS_PATCHES };
+       ROMFS_PROMPTS_PATCHES, ROMFS_PROMPTS_MODS_MAKING };
 const char *romfs_prompts(void);
 int romfs_prompts_ready(const char *folder);
 // The folders a start at game resolution w x h with prompts_folder (input_prompts_folder; NULL for the game's own

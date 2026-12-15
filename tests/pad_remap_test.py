@@ -1,4 +1,9 @@
-"""Exercise Controls gamepad swaps with shared bindings, persistence and both layouts."""
+"""Exercise Controls gamepad swaps with shared bindings, persistence and both layouts.
+
+A face button set on the Keybinds tab follows the button layout: the cases set it in the Nintendo layout, and the
+Xbox and Western layouts have it where they put that face button (Xbox swaps south with east and west with north,
+Western only south with east). Buttons named by a bind
+line (pad:south) stay physical in both."""
 import argparse
 import os
 from pathlib import Path
@@ -31,6 +36,15 @@ static uint64_t held(const InputMap *m, int pad, int layout) {
     down[pad] = 1;
     return input_map_pad_buttons(down, layout);
 }
+// pad (Nintendo layout) where layout has that face button; other buttons are the same everywhere.
+// Western swaps only south with east (A and B as on Xbox, X and Y in their Switch places).
+static int at(int pad, int layout) {
+    if (layout == PAD_LAYOUT_NINTENDO) return pad;
+    if (pad == PAD_SOUTH) return PAD_EAST;
+    if (pad == PAD_EAST) return PAD_SOUTH;
+    if (layout == PAD_LAYOUT_WESTERN) return pad;
+    return pad == PAD_WEST ? PAD_NORTH : pad == PAD_NORTH ? PAD_WEST : pad;
+}
 static void roundtrip(const InputMap *m) {
     for (int a = 0; a < ACTION_COUNT; a++) input_map_line(m, a, saved[a], sizeof saved[a]);
     input_map_configure();
@@ -53,15 +67,17 @@ int main(int argc, char **argv) {
         InputMap before = input_map, m = input_map;
         assert(held(&m, PAD_SOUTH, PAD_LAYOUT_NINTENDO) == ((1ull<<B_B)|(1ull<<B_L)|(1ull<<B_R)));
         input_map_set_pad(&m, B_Y, PAD_LAYOUT_NINTENDO, PAD_SOUTH);
+        uint64_t south = held(&m, PAD_SOUTH, PAD_LAYOUT_NINTENDO);
+        printf("nintendo: south=%#llx, expected Y=%#llx\n", (unsigned long long)south, (unsigned long long)(1ull<<B_Y));
+        assert(south == (1ull<<B_Y));
+        // B, L and R took Y's west; Y's west follows the layout, so L and R now follow it too
         for (int layout = 0; layout < PAD_LAYOUT_COUNT; layout++) {
-            uint64_t south = held(&m, PAD_SOUTH, layout);
-            printf("layout %d: south=%#llx, expected Y=%#llx\n", layout,
-                   (unsigned long long)south, (unsigned long long)(1ull<<B_Y));
-            assert(south == (1ull<<B_Y));
-            assert(held(&m, PAD_WEST, layout) == ((1ull<<B_B)|(1ull<<B_L)|(1ull<<B_R)));
+            assert(held(&m, at(PAD_SOUTH, layout), layout) == (1ull<<B_Y));
+            assert(held(&m, at(PAD_WEST, layout), layout) == ((1ull<<B_B)|(1ull<<B_L)|(1ull<<B_R)));
             assert(held(&m, PAD_L, layout) == (1ull<<B_L));
             assert(held(&m, PAD_R, layout) == (1ull<<B_R));
         }
+        assert(held(&m, PAD_SOUTH, PAD_LAYOUT_XBOX) == (1ull<<B_A));
         assert(m.nkeys == before.nkeys && !memcmp(m.keys, before.keys, sizeof m.keys));
         roundtrip(&m);
     } else if (!strcmp(argv[1], "empty")) {
@@ -71,10 +87,12 @@ int main(int argc, char **argv) {
         input_map_set_pad(&m, B_Y, PAD_LAYOUT_NINTENDO, PAD_NONE);
         input_map_set_pad(&m, B_Y, PAD_LAYOUT_NINTENDO, PAD_SOUTH);
         for (int layout = 0; layout < PAD_LAYOUT_COUNT; layout++) {
-            assert(held(&m, PAD_SOUTH, layout) == (1ull<<B_Y));
+            assert(held(&m, at(PAD_SOUTH, layout), layout) == (1ull<<B_Y));
             assert(held(&m, PAD_L, layout) == (1ull<<B_L));
             assert(held(&m, PAD_R, layout) == (1ull<<B_R));
         }
+        // L and R gave up their south and had nothing to take for it (Y had no button): Xbox's south is A alone
+        assert(held(&m, PAD_SOUTH, PAD_LAYOUT_XBOX) == (1ull<<B_A));
         roundtrip(&m);
     } else if (!strcmp(argv[1], "existing-alternate")) {
         input_map_bind("L", "key:default,pad:south,pad:l,pad:west");
@@ -83,9 +101,12 @@ int main(int argc, char **argv) {
         for (int layout = 0; layout < PAD_LAYOUT_COUNT; layout++) {
             uint8_t pads[INPUT_PAD_BINDING_MAX];
             assert(input_map_pads_of(&m, B_L, layout, pads, INPUT_PAD_BINDING_MAX) == 2);
-            assert(held(&m, PAD_SOUTH, layout) == (1ull<<B_Y));
-            assert(held(&m, PAD_WEST, layout) == ((1ull<<B_B)|(1ull<<B_L)));
+            assert(held(&m, at(PAD_SOUTH, layout), layout) == (1ull<<B_Y));
         }
+        // L's west is physical: Nintendo's west holds B and L, Xbox moves B to north and leaves L on west with X
+        assert(held(&m, PAD_WEST, PAD_LAYOUT_NINTENDO) == ((1ull<<B_B)|(1ull<<B_L)));
+        assert(held(&m, PAD_NORTH, PAD_LAYOUT_XBOX) == (1ull<<B_B));
+        assert(held(&m, PAD_WEST, PAD_LAYOUT_XBOX) == ((1ull<<B_X)|(1ull<<B_L)));
         roundtrip(&m);
     } else if (!strcmp(argv[1], "reselect")) {
         input_map_bind("L", "key:default,pad:south,pad:l");
@@ -93,10 +114,11 @@ int main(int argc, char **argv) {
         InputMap m = input_map;
         input_map_set_pad(&m, B_Y, PAD_LAYOUT_NINTENDO, PAD_SOUTH);
         for (int layout = 0; layout < PAD_LAYOUT_COUNT; layout++) {
-            assert(held(&m, PAD_SOUTH, layout) == (1ull<<B_Y));
+            assert(held(&m, at(PAD_SOUTH, layout), layout) == (1ull<<B_Y));
             assert(held(&m, PAD_L, layout) == (1ull<<B_L));
-            assert(!held(&m, PAD_WEST, layout));
+            assert(!(held(&m, at(PAD_WEST, layout), layout) & (1ull<<B_Y)));
         }
+        assert(!held(&m, PAD_WEST, PAD_LAYOUT_NINTENDO));
         roundtrip(&m);
     } else if (!strcmp(argv[1], "full")) {
         input_map_bind("A", "key:default");
@@ -114,15 +136,21 @@ int main(int argc, char **argv) {
         assert(m.npads[0] == INPUT_PAD_BINDING_MAX && m.npads[1] == INPUT_PAD_BINDING_MAX);
         input_map_set_pad(&m, B_A, PAD_LAYOUT_NINTENDO, PAD_SOUTH);
         for (int layout = 0; layout < PAD_LAYOUT_COUNT; layout++) {
-            assert(held(&m, PAD_SOUTH, layout) == (1ull<<B_A));
+            assert(held(&m, at(PAD_SOUTH, layout), layout) & (1ull<<B_A));
             assert(m.npads[layout] == INPUT_PAD_BINDING_MAX - 2);
         }
+        // Nintendo's south is A alone; Xbox puts A on east, where L and R keep their own physical east
+        assert(held(&m, PAD_SOUTH, PAD_LAYOUT_NINTENDO) == (1ull<<B_A));
+        assert(held(&m, PAD_EAST, PAD_LAYOUT_XBOX) == ((1ull<<B_A)|(1ull<<B_L)|(1ull<<B_R)));
         roundtrip(&m);
     } else if (!strcmp(argv[1], "ordinary")) {
         InputMap m = defaults;
         assert(input_map_set_pad(&m, B_X, PAD_LAYOUT_XBOX, PAD_SOUTH) == B_A);
         assert(held(&m, PAD_SOUTH, PAD_LAYOUT_XBOX) == (1ull<<B_X));
         assert(held(&m, PAD_WEST, PAD_LAYOUT_XBOX) == (1ull<<B_A));
+        // the same swap where Nintendo has those face buttons: X on east, A on north
+        assert(held(&m, PAD_EAST, PAD_LAYOUT_NINTENDO) == (1ull<<B_X));
+        assert(held(&m, PAD_NORTH, PAD_LAYOUT_NINTENDO) == (1ull<<B_A));
         roundtrip(&m);
         input_map_set_pad(&m, B_X, PAD_LAYOUT_XBOX, PAD_WEST);
         assert(!memcmp(m.pads, defaults.pads, sizeof m.pads));
