@@ -247,6 +247,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [DualSense adaptive triggers, lightbar colour, battery level](docs/settings-gallery.md#controls) | Controls | both | off |
 | [TKMM mod options and loose-folder mods](docs/mods.md) | Mods | both | the mod's defaults |
 | [Community benchmark](#community-performance) | Screen; `Ctrl+F11` | both | — |
+| [Problem reports](docs/tester-guide.md#save-a-problem-report): the last 20 s as video, screenshot, log and settings in one zip | Advanced; `Ctrl+F8` | both | recorder off |
 | Device-matched first-start preset, *Recommended for this PC* | Setup; Screen | both | detected |
 | Save backups: commit and start-up snapshots | General | both | 3 and 10 kept |
 | Mute and frame cap in the background | Sound, General | both | mute on, cap off |

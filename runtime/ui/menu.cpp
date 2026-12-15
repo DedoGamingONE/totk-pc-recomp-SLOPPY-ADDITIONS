@@ -60,6 +60,7 @@ extern "C" {
 #include "native_cheats.h"
 #include "perfmon.h"
 #include "platform/platform.h"
+#include "problem_report.h"
 #include "sysinfo.h"
 #include "ui/menu.h"
 #include "ui_text.h"
@@ -2779,6 +2780,8 @@ static void tab_keybinds(float scale) {
                      menu_text(UI_MENU_FIXED_FULLSCREEN_DESC), false);
         opt_text_row("##fixed_flight", menu_text(UI_MENU_FLIGHT), "F8", nullptr, menu_text(UI_MENU_FIXED_FLIGHT_DESC),
                      false);
+        opt_text_row("##fixed_report", menu_text(UI_MENU_PROBLEM_REPORT), "Ctrl+F8", nullptr,
+                     menu_text(UI_MENU_FIXED_REPORT_DESC), false);
     }
 
     // The prompts note when the layout change needs a restart for the game's prompts to follow, else the layout in use.
@@ -2868,8 +2871,22 @@ static const char *action_value(const ActionNote &a, UiTextId done_text) {
 static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
 
 static void tab_advanced(float scale) {
-    static ActionNote copy_note, log_note;
+    static ActionNote copy_note, log_note, reports_note;
     opt_begin("##advanced", scale);
+    // Problem reports first: the rows every player may be asked for, above the warning that covers the tuning below
+    opt_group(UI_MENU_GROUP_REPORT);
+    opt_toggle("TOTK_PROBLEM_REC", UI_MENU_PROBLEM_REC, UI_MENU_PROBLEM_REC_DESC);
+    const char *rval = menu_text(problem_report_busy() ? UI_MENU_PROBLEM_REPORT_SAVING : UI_MENU_PROBLEM_REPORT_SAVE);
+    if (opt_text_row("##problem_report", menu_text(UI_MENU_PROBLEM_REPORT), rval, "Ctrl+F8",
+                     menu_text(UI_MENU_PROBLEM_REPORT_DESC), false) == 2)
+        menu_problem_report();
+    if (opt_button("##open_reports", UI_MENU_OPEN_REPORTS, UI_MENU_OPEN_REPORTS_DESC,
+                   action_value(reports_note, UI_MENU_OPEN_REPORTS))) {
+        char dir[PLAT_PATH_MAX];
+        problem_report_folder(dir, sizeof dir);
+        plat_file_mkdir_p(dir);
+        if (!plat_open_folder(dir)) action_done(reports_note, false);   // success shows as the opened folder
+    }
     opt_text(UI_MENU_ADV_WARNING, true);
 
     opt_group(UI_MENU_GROUP_SCHED);
@@ -3544,6 +3561,13 @@ extern "C" void menu_prof_export_csv(void) {
 
 extern "C" void menu_bench_toggle(void) {
     bench_toggle();
+}
+
+// Ctrl+F8 and the Advanced tab's button: the menu closes first, so the report's screenshot shows the game.
+extern "C" void menu_problem_report(void) {
+    int was_open = menu_is_open();
+    if (was_open) set_open(0);
+    problem_report_request(was_open);
 }
 
 // The device the game renders on, for perfmon's GPU counters (by LUID), NVML (by name) and ADL (by PCI bus, else

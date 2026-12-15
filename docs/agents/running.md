@@ -61,6 +61,7 @@ scene you expected. Title menus on a slow boot eat presses, and runs of one scri
 | which pass the GPU was in at a device lost | the `vk: pass marks` lines; on by default on AMD, `TOTK_PASS_CRUMBS=1` elsewhere |
 | which object held the address of a GPU memory fault | `TOTK_ADDR_REPORT=1` (off by default: it slows recording, on AMD's Windows driver more and more over a session); the `vk: fault address` lines after the device lost |
 | a crash | the crash report at the end of the log: exception, guest and host addresses, registers |
+| what a player saw, from their machine | their problem report zip (Ctrl+F8, `runtime/problem_report.c`, [tester-guide.md](../tester-guide.md#save-a-problem-report)): `video.avi` (MJPEG, the last 20 s at 15 fps; extract frames with `ffmpeg -i video.avi -vf fps=5 f%03d.png`), `frametimes.tsv` and `inputs.tsv` on the same clock as `video_frames.tsv` (ms before the report), `report.txt` with the player position, mods and settings, and the log |
 | a run on a large card that acts like a small one | `TOTK_VRAM_LIMIT_MIB=<MiB>` |
 
 Frame dumps: a draw's argument lines come before its pass header. Pass numbers shift between runs, so find a pass by
