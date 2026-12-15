@@ -24,6 +24,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Left click on the map | [`map_click`](../../totk.ini.example#L766) | on/off | 0 | The left mouse button on the Purah Pad's map, 1.4.3 only. |
 | Clicks in dialogue | [`dialogue_click`](../../totk.ini.example#L773) | on/off | 0 | The mouse buttons in dialogue, 1.4.3 only. |
 | Game pointer | [`pointer_image`](../../totk.ini.example#L777) | on/off | 0 | The mouse pointer over the game window while the cursor is not captured (the game's menus, the settings menu, after Esc). |
+| Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | Quick save and load | [`quicksave`](../settings.md#quicksave) | on/off | 0 | Quick save and quick load, 1.4.3 only. |
 | Walk scale | [`walk_scale`](../../totk.ini.example#L830) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | **Analog sticks** | | | | |
