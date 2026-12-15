@@ -114,6 +114,8 @@ static const char kGfxCostColorLut[] =
     "GPU cost: tiny (one 3D texture lookup in the existing color pass) — Tetrahedral is slightly smoother than Trilinear at near-zero cost.";
 static const char kGfxCostColorClarity[] =
     "GPU cost: low (~0.2-0.4 ms when above 0%; larger radius samples more pixels) — leave 0% on weak GPUs if you want max FPS.";
+static const char kGfxCostColorFilm[] =
+    "GPU cost: tiny (a few more lines in the existing color pass) — safe on any GPU.";
 static const char kGfxCostColorOutput[] =
     "GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding.";
 static const char kGfxCostHdr[] =
@@ -247,6 +249,9 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_COLOR_CLARITY", kGfxCostColorClarity},
     {"TOTK_COLOR_CLARITY_RADIUS", kGfxCostColorClarity},
     {"TOTK_COLOR_CLARITY_THRESH", kGfxCostColorClarity},
+    {"TOTK_COLOR_VIGNETTE", kGfxCostColorFilm},
+    {"TOTK_COLOR_GRAIN", kGfxCostColorFilm},
+    {"TOTK_COLOR_CHROMATIC", kGfxCostColorFilm},
     {"TOTK_COLOR_OUTPUT_DEPTH", kGfxCostColorOutput},
     {"TOTK_COLOR_DITHER", kGfxCostColorOutput},
     {"TOTK_HDR", kGfxCostHdr},

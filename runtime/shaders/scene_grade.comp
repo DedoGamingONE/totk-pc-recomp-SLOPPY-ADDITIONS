@@ -11,7 +11,10 @@
 //   7. display temperature/tint, saturation, vibrance, OkLab chroma, hue, RGB gain, monochrome
 //   8. 3D .cube LUT (tetrahedral or trilinear)
 //   9. optional Clarity (multi-tap luminance local contrast)
-//  10. sRGB decode -> linear -> write A
+//  10. film grain (display space), sRGB decode -> linear, vignette (linear) -> write A
+// Before all of it, with chromatic aberration on, red and blue are read a little further out and further in than
+// green, so the picture's corners get the colour fringes of a simple lens. The three film-look steps run before the
+// HUD is drawn, so the HUD stays clean.
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
@@ -28,6 +31,7 @@ layout(set = 0, binding = 3, std140) uniform GradeUBO {
     vec4 gain_cl;       // xyz = rgb_gain (0.8..1.2), w = clarity_radius (1..8)
     vec4 lut_dom;       // xyz = domain_min, w = clarity_thresh (0..0.2)
     vec4 lut_inv;       // xyz = 1.0 / (domain_max - domain_min), w = OkLab chroma scale (0..2)
+    vec4 film;          // x = vignette, y = film grain, z = chromatic aberration (each 0..1), w = frame number
 } u;
 
 const vec3 REC709 = vec3(0.2126, 0.7152, 0.0722);
@@ -234,6 +238,13 @@ vec3 grade_display(vec3 c) {
     return c;
 }
 
+// A number in 0..1 from a pixel and a frame (PCG's output step on a mix of the three).
+float grain_hash(uvec3 v) {
+    uint s = v.x * 1664525u + v.y * 22695477u + v.z * 747796405u + 2891336453u;
+    s = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    return float((s >> 22u) ^ s) * (1.0 / 4294967295.0);
+}
+
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     if (p.x >= u.size_flags.x || p.y >= u.size_flags.y) return;
@@ -241,6 +252,15 @@ void main() {
     vec2 inv_sz = 1.0 / vec2(u.size_flags.xy);
     vec2 uv = (vec2(p) + 0.5) * inv_sz;
     vec4 src = texelFetch(u_src, p, 0);
+    // Chromatic aberration: the shift grows with the square of the distance from the centre, so the middle of the
+    // picture stays sharp; at full strength the corners' red and blue lie 0.45 % of the picture's width apart.
+    vec2 from_mid = uv - 0.5;
+    float r2 = dot(from_mid, from_mid) * 2.0;   // 0 in the centre, 1 in the corners
+    if (u.film.z > 0.0) {
+        vec2 off = from_mid * (r2 * u.film.z * 0.0045);
+        src.r = textureLod(u_src, uv + off, 0.0).r;
+        src.b = textureLod(u_src, uv - off, 0.0).b;
+    }
 
     // 1. linear -> sRGB
     vec3 c = grade_display(lin_to_srgb(src.rgb));
@@ -272,6 +292,21 @@ void main() {
         c = clamp(c + vec3(boost), 0.0, 1.0);
     }
 
-    // 10. sRGB -> linear
-    imageStore(u_dst, p, vec4(srgb_to_lin(c), 1.0));
+    // 10. Film grain: grey noise with a triangular spread, new every frame, strongest in the midtones and gone in
+    // pure black and white, as on film. A grain is one pixel up to 1080 lines and grows with the picture above that.
+    if (u.film.y > 0.0) {
+        ivec2 gp = ivec2(vec2(p) * min(1.0, 1080.0 / float(u.size_flags.y)));
+        float n = grain_hash(uvec3(gp, uint(u.film.w))) - grain_hash(uvec3(gp.yx + 977, uint(u.film.w) + 131u));
+        float l = dot(c, REC709);
+        c = clamp(c + vec3(n * u.film.y * 0.10 * (0.25 + 3.0 * l * (1.0 - l))), 0.0, 1.0);
+    }
+
+    // sRGB -> linear, then the vignette on the light itself: the falloff of a lens toward the corners,
+    // 1 / (1 + k r^2)^2, which at full strength leaves the corners a quarter of their light (two stops).
+    vec3 lin = srgb_to_lin(c);
+    if (u.film.x > 0.0) {
+        float f = 1.0 / (1.0 + u.film.x * r2);
+        lin *= f * f;
+    }
+    imageStore(u_dst, p, vec4(lin, 1.0));
 }

@@ -98,7 +98,7 @@ Exposure, Temperature and Tint. **Tone:** in SDR, Black point, White point, Cont
 Highlights, S-curve, Gamma, Brightness; in HDR, Contrast, Contrast pivot and Gamma. **Color:** Saturation, Vibrance,
 Chroma, Hue shift, Temperature and Tint trim, Red / Green / Blue gain, Monochrome. **3D LUT (.cube):** the `.cube` file,
 strength, interpolation, LUT info, reload (re-reads `color-luts/`); SDR only. **Clarity:** clarity, radius, threshold;
-SDR only. **Output & HDR:** SDR output depth (8 / 10-bit), dither, HDR output, peak brightness, game brightness, HUD and
+SDR only. **Film look:** vignette, film grain, chromatic aberration; SDR only. **Output & HDR:** SDR output depth (8 / 10-bit), dither, HDR output, peak brightness, game brightness, HUD and
 menu brightness, highlight hue correction.
 
 ## Camera

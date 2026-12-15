@@ -67,6 +67,8 @@ typedef struct {
     float lut_strength;
     int lut_tetra;
     float clarity_strength, clarity_radius, clarity_thresh;
+    // Film look (SDR v1): each 0..1, 0 = off
+    float vignette, grain, chromatic;
     // Output & dither
     int output_depth;    // 0=auto, 1=8bit, 2=10bit
     int dither;          // 0=off, 1=ordered, 2=triangular
@@ -169,6 +171,9 @@ static ColorSnap read_snap(void) {
             s->clarity_strength = clampf((float)cfg_double("TOTK_COLOR_CLARITY"), 0.0f, 100.0f) / 100.0f;
             s->clarity_radius = clampf((float)cfg_double("TOTK_COLOR_CLARITY_RADIUS"), 1.0f, 8.0f);
             s->clarity_thresh = clampf((float)cfg_double("TOTK_COLOR_CLARITY_THRESH"), 0.0f, 20.0f) / 100.0f;
+            s->vignette = clampf((float)cfg_double("TOTK_COLOR_VIGNETTE"), 0.0f, 100.0f) / 100.0f;
+            s->grain = clampf((float)cfg_double("TOTK_COLOR_GRAIN"), 0.0f, 100.0f) / 100.0f;
+            s->chromatic = clampf((float)cfg_double("TOTK_COLOR_CHROMATIC"), 0.0f, 100.0f) / 100.0f;
 
             s->output_depth = parse_depth(cfg_value("TOTK_COLOR_OUTPUT_DEPTH"));
             s->dither = parse_dither(cfg_value("TOTK_COLOR_DITHER"));
@@ -180,7 +185,7 @@ static ColorSnap read_snap(void) {
                 s->sdr_vib != 0.0f || s->sdr_chroma != 1.0f || s->sdr_hue_rad != 0.0f || s->sdr_temp != 0.0f ||
                 s->sdr_tint != 0.0f || s->sdr_gr != 1.0f || s->sdr_gg != 1.0f || s->sdr_gb != 1.0f ||
                 s->sdr_mono != 0 || (s->lut_name[0] != 0 && s->lut_strength > 0.0f) ||
-                s->clarity_strength > 0.0f);
+                s->clarity_strength > 0.0f || s->vignette > 0.0f || s->grain > 0.0f || s->chromatic > 0.0f);
 
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
@@ -314,6 +319,7 @@ typedef struct {
     float gain_cl[4];
     float lut_dom[4];
     float lut_inv[4];
+    float film[4];   // vignette, grain, chromatic aberration (each 0..1), the grain's frame number
 } GradeUBO;
 
 typedef struct {
@@ -990,6 +996,8 @@ void vk_color_grade_exec(VkExec *ex) {
     }
     u.lut_dom[3] = s.clarity_thresh;
     u.lut_inv[3] = s.sdr_chroma;   // OkLab chroma scale (scene_grade.comp step 7)
+    u.film[0] = s.vignette, u.film[1] = s.grain, u.film[2] = s.chromatic;
+    u.film[3] = (float)(G.ubo_slot & 1023);   // one more each graded frame: the grain moves, also in a paused game
     memcpy(G.ubo_ptr + slot * 256, &u, sizeof u);
     vmaFlushAllocation(c->vma, G.ubo_alloc, slot * 256, sizeof u);
 
@@ -1217,6 +1225,7 @@ static const char *const k_sdr_keys[] = {
     "COLOR_SDR_GAIN_R", "COLOR_SDR_GAIN_G", "COLOR_SDR_GAIN_B", "COLOR_SDR_MONO",
     "COLOR_LUT", "COLOR_LUT_STRENGTH", "COLOR_LUT_INTERP",
     "COLOR_CLARITY", "COLOR_CLARITY_RADIUS", "COLOR_CLARITY_THRESH",
+    "COLOR_VIGNETTE", "COLOR_GRAIN", "COLOR_CHROMATIC",
     "COLOR_BRIGHTNESS", "COLOR_CONTRAST", "COLOR_SATURATION", "COLOR_GAMMA",
 };
 

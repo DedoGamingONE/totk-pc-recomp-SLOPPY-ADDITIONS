@@ -62,6 +62,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Film look (new, off by default):** Color → Film look → Vignette, Film grain and Chromatic aberration
+  (`color_vignette`, `color_grain`, `color_chromatic`, each 0 to 100 %). Darker corners, fine moving grain and colour
+  fringes toward the corners, as through a camera lens. They are applied before the HUD is drawn, so hearts, map and
+  menus stay clean. SDR only for now.
 - **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
   in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
   game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
