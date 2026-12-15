@@ -1234,7 +1234,7 @@ static void elink_overlay(void) {
 // did not load (ROMFS_PROMPTS_*). The menu compares them with the settings in effect (ui/menu.cpp prompts_note).
 // Each folder keeps its name, but at a game resolution of another shape than 16:9 its files come from dir,
 // <name>-<w>x<h> (overlay_init), and ready is that one's.
-#define PROMPTS_FOLDERS 5   // the two Xbox folders, the two PlayStation ones, the PC one (overlay_init)
+#define PROMPTS_FOLDERS 7   // the three Xbox folders, the three PlayStation ones, the PC one (overlay_init)
 static struct { const char *name; int ready; char dir[64]; } prompts_folders[PROMPTS_FOLDERS];
 static const char *prompts_wanted, *prompts_loaded;
 static int prompts_off;
@@ -1436,10 +1436,10 @@ static void overlay_init(void) {
         }
     }
     // one of each Xbox and PlayStation folder, then the PC one
-    static const char *const layouts[2] = {"nintendo", "xbox"};
+    static const char *const layouts[3] = {"nintendo", "xbox", "western"};
     for (int i = 0; i < PROMPTS_FOLDERS; i++) {
-        const char *name = i < 2 ? input_prompts_folder(PROMPTS_XBOX, layouts[i])
-                          : i < 4 ? input_prompts_folder(PROMPTS_PLAYSTATION, layouts[i - 2])
+        const char *name = i < 3 ? input_prompts_folder(PROMPTS_XBOX, layouts[i])
+                          : i < 6 ? input_prompts_folder(PROMPTS_PLAYSTATION, layouts[i - 3])
                                   : input_prompts_folder(PROMPTS_PC, 0);
         char *dir = prompts_folders[i].dir;
         prompts_folders[i].name = name;

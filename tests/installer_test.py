@@ -2213,6 +2213,10 @@ class ShapesTest(unittest.TestCase):
                                                              'pad_layout = nintendo\nprompts = playstation',
                                                              'pad_layout = xbox\nprompts = playstation')],
                          ['playstation-xbox', 'playstation-xbox', 'playstation', 'playstation-xbox'])
+        self.assertEqual([screens.prompts_style(t) for t in ('pad_layout = western\nprompts = xbox',
+                                                             'pad_layout = Western\nprompts = playstation',
+                                                             'pad_layout = western')],
+                         ['xbox-western', 'playstation-western', None])
 
     def test_playstation_shapes_replace_every_older_shaped_folder(self):
         screens.displays = lambda: [(2560, 1080)]

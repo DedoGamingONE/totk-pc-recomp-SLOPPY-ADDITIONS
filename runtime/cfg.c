@@ -1114,7 +1114,7 @@ static const CfgMeta metas[] = {
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE},
     {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE},
-    {"PAD_LAYOUT", "auto", "auto|nintendo|xbox", LIVE},
+    {"PAD_LAYOUT", "auto", "auto|nintendo|xbox|western", LIVE},
     {"PAD_BACKGROUND", "auto", "auto|0|1", RESTART},   // input.c start: SDL's background joystick events (#971, #1462)
     {"PROMPTS", "nintendo", "nintendo|xbox|playstation|pc", RESTART},
     {"STICK_DEADZONE", "8", "0..50", LIVE},
@@ -1862,17 +1862,18 @@ int cfg_shape_size(unsigned w, unsigned h, unsigned out[2]) {
 static char screen_res[16];   // set once by cfg_init, "" for none
 // Which pad and keyboard prompts' folders have a manifest at screen_res's shape (<folder>-<screen_res>; set once by
 // cfg_init): the folders input_map.c input_prompts_folder names
-static const char *const screen_folders[5] = {"romfs-patches-xbox", "romfs-patches-xbox-label",
-                                              "romfs-patches-playstation", "romfs-patches-playstation-xbox",
-                                              "romfs-patches-pc"};
-static int screen_prompts[5];
+#define SCREEN_FOLDERS 7
+static const char *const screen_folders[SCREEN_FOLDERS] = {
+    "romfs-patches-xbox", "romfs-patches-xbox-label", "romfs-patches-xbox-western", "romfs-patches-playstation",
+    "romfs-patches-playstation-xbox", "romfs-patches-playstation-western", "romfs-patches-pc"};
+static int screen_prompts[SCREEN_FOLDERS];
 
 // Whether the prompts in effect have their folder at screen_res: the folder input_map.c input_prompts_pick and
 // input_prompts_folder pick at start. The game's own prompts need none.
 static int shape_keeps_prompts(void) {
     const char *layout = raw_get(PREFIX "PAD_LAYOUT");
     const char *want = input_prompts_folder(input_prompts_pick(raw_get(PREFIX "PROMPTS"), layout), layout);
-    for (int i = 0; want && i < 5; i++)
+    for (int i = 0; want && i < SCREEN_FOLDERS; i++)
         if (!strcmp(screen_folders[i], want)) return screen_prompts[i];
     return 1;
 }
@@ -1892,7 +1893,7 @@ static void screen_default(void) {
     if (best < 0) best = fit;
     if (best < 0) return;
     snprintf(screen_res, sizeof screen_res, "%ux%u", SHAPED[best][0], SHAPED[best][1]);
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < SCREEN_FOLDERS; i++)
         screen_prompts[i] = romfs_shaped_prompts_ready(screen_folders[i], SHAPED[best][0], SHAPED[best][1]);
     if (!raw_get(PREFIX "OUTPUT_RES") && shape_keeps_prompts())
         rt_log("cfg: the display is %dx%d: output_res defaults to %s, its shape (totk.ini output_res sets another)", sw,
