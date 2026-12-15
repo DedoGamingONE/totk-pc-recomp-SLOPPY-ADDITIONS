@@ -101,6 +101,50 @@ CHEST_UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dyn
                          r'\.bcett\.byml\.zs')
 
 
+# The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
+# files it is an overlay: it replaces 218 map units, the English messages and GameDataList, and adds 159 chests,
+# renames the contents of 41 and one place (Link's House); no place or chest moves or disappears, and LocationArea
+# is untouched. Shared records keep their vanilla IDs; chests only ZGW places carry a ZGW/ prefix.
+OVERLAY = ('Mals/', 'Banc/')
+
+
+class Layered(formats.Romfs):
+    """The vanilla RomFS with a mod's loose Mals and Banc files over it; only these two folders are looked at."""
+
+    def __init__(self, folder, mod):
+        super().__init__(folder)
+        self.mod = Path(mod)
+        self.base = dict(self.files)
+        self.modded = {}
+        for top in OVERLAY:
+            base = self.mod / top
+            if base.is_dir():
+                for path in sorted(base.rglob('*')):
+                    if path.is_file():
+                        rel = path.relative_to(self.mod).as_posix()
+                        st = path.stat()
+                        self.modded[rel] = path
+                        self.files[rel] = ('mod', st.st_size, st.st_mtime_ns)
+        if not any(p.startswith('Mals/USen.Product.') for p in self.modded):
+            raise ValueError('This folder has no English ZGW messages (Mals/USen.Product.*.sarc.zs). '
+                             'Choose the romfs folder inside the ZGW mod.')
+
+    def read(self, path):
+        mod = self.modded.get(path)
+        if mod is None:
+            return super().read(path)
+        raw = mod.read_bytes()
+        return self.decompress_bytes(raw, path) if path.endswith('.zs') else raw
+
+    def raw(self, path):
+        offset, length = self.base[path]
+        self._fp.seek(offset)
+        return self._fp.read(length)
+
+    def read_vanilla(self, path):
+        return super().read(path) if path in self.base else None
+
+
 def chests(rf, messages, ground=None):
     """Treasure chests (TBox_* actors) from the map units, one per actor hash, named by their contents."""
     ground = ground or Ground(rf).highest
@@ -116,10 +160,16 @@ def chests(rf, messages, ground=None):
         return ''
 
     found = {}
+    modded = getattr(rf, 'modded', {})
     for path in rf.find('Banc/'):
         m = CHEST_UNITS.fullmatch(path)
         if not m:
             continue
+        # A chest the mod adds to a unit it replaces is mod-only; one it keeps keeps the vanilla ID.
+        vanilla = None
+        if path in modded:
+            original = rf.read_vanilla(path)
+            vanilla = {a.get('Hash') for a in ((formats.byml(original) or {}).get('Actors') or [])} if original else set()
         for actor in (formats.byml(rf.read(path)) or {}).get('Actors') or []:
             gyaml, uid, trans = actor.get('Gyaml') or '', actor.get('Hash'), actor.get('Translate')
             if not gyaml.startswith('TBox_') or not uid or not trans or str(uid) in found:
@@ -130,8 +180,10 @@ def chests(rf, messages, ground=None):
             field = m.group(1)
             layer = 'S' if m.group(2) == 'Sky' else layer_of(field, 'TBox', x, y, z, ground)
             drop = str((actor.get('Dynamic') or {}).get('Drop__DropActor') or '')
-            found[str(uid)] = dict(id=f'{field}/TBox/{uid}', name=label(drop) or 'Treasure chest', kind='Chest',
-                                   layer=layer, x=round(x, 2), y=round(y, 2), z=round(z, 2))
+            only_mod = vanilla is not None and uid not in vanilla
+            found[str(uid)] = dict(id=('ZGW/' if only_mod else '') + f'{field}/TBox/{uid}',
+                                   name=label(drop) or 'Treasure chest', kind='Chest', layer=layer,
+                                   source='ZGW' if only_mod else 'vanilla', x=round(x, 2), y=round(y, 2), z=round(z, 2))
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
@@ -188,20 +240,31 @@ def pick_tiles(paths):
 
 
 class Atlas:
-    def __init__(self, folder):
-        self.folder = folder
+    def __init__(self, folder, zgw=None):
+        self.folder, self.zgw = folder, zgw
         self.tiles = {story: {} for story in STORIES}
-        with formats.Romfs(folder) as rf:
-            versions = rf.find('Mals/USen.Product.', '.sarc.zs')
+        with (Layered(folder, zgw) if zgw else formats.Romfs(folder)) as rf:
+            versions = [p for p in rf.find('Mals/USen.Product.', '.sarc.zs') if not zgw or p in rf.base]
             if not versions:
                 raise ValueError('The English location messages are missing.')
             # Language packs can retain an earlier revision than the installed game.
             version = versions[-1].split('.')[2]
             self.messages_path = versions[-1]
+            source = ('vanilla',)
+            if zgw:
+                # The mod's messages must be the same pack revision as the game's, or names and flags mismatch.
+                theirs = sorted(p for p in rf.modded if p.startswith('Mals/USen.Product.') and p.endswith('.sarc.zs'))
+                if theirs[-1] != self.messages_path:
+                    raise Mismatch(f'This ZGW folder has English pack {theirs[-1].split(".")[2]} and the game '
+                                   f'RomFS has {version}. Use the ZGW release for this game version.')
+                content = hashlib.sha256()
+                for rel in sorted(rf.modded):
+                    content.update(rel.encode() + b'\0' + rf.modded[rel].read_bytes())
+                source = ('ZGW', content.hexdigest())
             markers = locations(rf, formats.sarc(rf.read(versions[-1])))
             # The chest list is built on request (seconds); its cache follows the map units' index entries.
             units = sorted((p, rf.files[p]) for p in rf.files if CHEST_UNITS.fullmatch(p))
-            digest = hashlib.sha256(repr(('vanilla', version, markers)).encode())
+            digest = hashlib.sha256(repr((source, version, markers)).encode())
             # Freeze every chosen tile in memory before publishing a new map. A replacement
             # with the same game version cannot reuse the previous map's images.
             blocks = {}
@@ -218,33 +281,57 @@ class Atlas:
         self.image = functools.lru_cache(maxsize=96)(lambda story, key: map_tiles.png(self.tiles[story][key]))
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
         self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS,
-                         stories=before)
+                         stories=before, source=source[0])
         self.chest_key = hashlib.sha256(repr((self.view['fingerprint'], units)).encode()).hexdigest()[:32]
         self.chests = None
 
 
+class Mismatch(ValueError):
+    pass
+
+
 @route('POST', '/api/map/open')
 def open_map(app, query, body):
+    """Open the vanilla map, or vanilla with ZGW over it. ZGW is only ever read from a folder the player chose:
+    body.zgw (a new choice), body.source 'zgw' (the folder chosen before) or a stored, earlier successful choice.
+    body.source 'vanilla' opens vanilla; with remember false it leaves the stored choice alone. A failure keeps the
+    previous map and the stored choice."""
+    body = body or {}
     with app.lock:
         request = app.data['map_request'] = object()
     config = app.state / 'map-source.json'
-    chosen = (body or {}).get('folder')
-    folder = chosen or (paths.read_json(config) or {}).get('folder')
+    stored = paths.read_json(config) or {}
+    chosen = body.get('folder')
+    folder = chosen or stored.get('folder')
     if not folder and app.install:
         folder = app.install / 'romfs'
+    source = body.get('source')
+    zgw = body.get('zgw') or (stored.get('zgw_folder') if source == 'zgw' else
+                              None if source == 'vanilla' else stored.get('zgw'))
+    if source == 'zgw' and not zgw:
+        return 422, {'error': 'Choose the ZGW romfs folder first.'}
     if not folder or not (Path(folder) / 'index.json').is_file() or not (Path(folder) / 'romfs.bin').is_file():
         return 422, {'error': 'Choose the vanilla romfs folder containing index.json and romfs.bin.'}
+    if zgw and not Path(zgw).is_dir():
+        return 422, {'error': 'The ZGW folder is missing. Choose it again or open the vanilla map.', 'vanilla': True}
     try:
-        candidate = Atlas(Path(folder))
+        candidate = Atlas(Path(folder), Path(zgw) if zgw else None)
+    except Mismatch as e:
+        return 422, {'error': str(e), 'vanilla': True}
     except (OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError, struct.error, OverflowError, AttributeError) as e:
+        if zgw:
+            return 422, {'error': f'Cannot load ZGW from this folder. {e}', 'vanilla': True}
         return 422, {'error': f'Cannot load this vanilla RomFS. {e}'}
     with app.lock:
         if request is not app.data['map_request']:
             return 409, {'error': 'A newer map was requested.'}
-        if chosen:
-            paths.write_json(config, {'folder': str(candidate.folder.resolve())})
+        if chosen or body.get('zgw') or (source in ('vanilla', 'zgw') and body.get('remember', True)):
+            used = str(Path(zgw).resolve()) if zgw else None
+            stored = {'folder': str(candidate.folder.resolve()), 'zgw': used,
+                      'zgw_folder': used or stored.get('zgw_folder')}
+            paths.write_json(config, stored)
         app.data['atlas'] = candidate
-    return 200, candidate.view
+    return 200, dict(candidate.view, zgw_folder=stored.get('zgw_folder'))
 
 
 @route('GET', '/api/map/tile')
@@ -443,7 +530,7 @@ def chest_list(app, query, body):
             atlas.chests = (paths.read_json(cache) or {}).get('chests')
             if not isinstance(atlas.chests, list):
                 try:
-                    with formats.Romfs(atlas.folder) as rf:
+                    with (Layered(atlas.folder, atlas.zgw) if atlas.zgw else formats.Romfs(atlas.folder)) as rf:
                         atlas.chests = chests(rf, formats.sarc(rf.read(atlas.messages_path)))
                 except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
                     return 422, {'error': f'Cannot read the chests. {e}'}

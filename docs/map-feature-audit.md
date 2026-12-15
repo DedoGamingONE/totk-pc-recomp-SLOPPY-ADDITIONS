@@ -21,14 +21,14 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Change layer | Shared. setLayer and hasTile use the selected tile pack. | Check MainField backgrounds against independent placement records before claiming alignment. |
 | Filter | Shared. renderFiltersTab reads categories from the marker pack. | Select a category and compare the markers and results. |
 | Search and select | Shared. renderSearchResultsOnly, flyToMarker and renderDetailCard depend on external data. | Use the local LocationArea instance ID and MSBT label. Test equal labels with different IDs. |
-| Entry links in both directions | Coupled. renderDetailCard and pushParentState call the Electron parent. | Keep selection by ID. External wiki and reverse entry links remain unresolved. |
+| Entry links in both directions | Shared. `#/map?id=<ID>` in page-map.js. | Place and chest IDs open their entry; see Entry links below. External wiki links are not offered. |
 | Manual completion and migration | Shared. persistUserState and applyLoadedState use browser storage and parent messages. | Legacy state import and stable cross-source ID mapping remain unverified. Never probe old installs. |
 | Saved progress | Coupled. applySaveSnapshot and isMarkerSaveDone expect the parent's save index. | Read a consistent save or backup. Leave unverified flags unknown. |
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
 | Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
 | Chests | Shared. TBox actors in the player's map units, api_map.chests. | Positions and contents shown; opened state shown as unknown. See Chests below. |
 | Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
-| Optional source | ZGW-only additions and armour renames use the app and mod files. | Blocked on an explicit source contract and ID mapping. No automatic discovery. |
+| Optional source | Shared. api_map.Layered over the player's chosen ZGW romfs folder. | An overlay; see Optional ZGW data below. |
 
 ## Vanilla tile inventory
 
@@ -160,8 +160,44 @@ against known opened chests. Every chest says **Opened state unknown** until it 
 an outline. The 3000 by 3000 textures carry no world position or scale, and no other file read so far
 supplies one. Floors are not shown; placing them needs a verified transform per temple.
 
+## Entry links
+
+Every place and chest has a stable ID: `<field>/<category>/<instance>` for places and `<field>/TBox/<actor
+hash>` for chests, the same on 1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
+selects that entry and its layer; a chest link loads the chests first. A link to a mod-only chest
+(`ZGW/...`) on the vanilla map says the place comes from ZGW and loads nothing. A link that resolves to
+nothing says the place is unavailable. A selection survives a change of source when its ID exists in
+the new data; otherwise the panel says it is not on this map. Two places with the same name keep separate
+IDs (test_same_label_keeps_two_ids).
+
+The old patcher's external wiki links opened ZGW's own pages. The companion offers no external link: a
+vanilla destination needs a decision (see PLAN-companion section 7).
+
+## Optional ZGW data
+
+ZGW is read only from a folder the player chooses (**Add ZGW from its romfs folder…**) and only after that
+choice: never searched for, never taken from the install's mods folder. A fresh profile builds vanilla
+only (test_source_choice_is_explicit_and_failures_keep_the_map). The companion lays the chosen folder's
+`Mals/` and `Banc/` over the vanilla RomFS; nothing else in the mod is read.
+
+Measured on ZGW's 1.2.1 and 1.4.3 files the result is an overlay, not a replacement. It replaces 218 map
+units, the English messages and GameDataList. It adds 159 chests, renames the contents of 41 chests and
+one place (Link's House becomes Zelda's House). No place or chest moves or disappears, and LocationArea is
+unchanged. Shared records keep their vanilla IDs. A chest found only in a ZGW unit is `ZGW/<vanilla-style
+ID>` and is labelled **Added by ZGW**. The names come from ZGW's messages while it is on.
+
+A successful explicit choice is stored in `map-source.json` (`zgw`, plus `zgw_folder` for the list) and
+honoured at the next start. **Vanilla map data** switches back and keeps the folder for **Vanilla + ZGW**.
+The fingerprint, and so the tile and chest caches, include the mod files' content. A ZGW pack whose
+English messages differ from the game's revision (a 1.2.1 ZGW on a 1.4.3 RomFS) is refused with the two
+revisions named. Like a missing or unreadable folder, it leaves the working map and the stored choice,
+and offers **Open vanilla map** for the session.
+
+Map tiles, places and visit flags come from vanilla in both modes. The map has no mod-only progress yet,
+so there is nothing to hide or restore; migrated completion (step 4) will be kept per ID across sources.
+
 ## Open
 
-Opened chests, dungeon floors, manual progress migration, the optional source, external entry
+Opened chests, dungeon floors, manual progress migration, external wiki
 links, Linux desktop, packaged upgrade and frame-time measurements remain open. The map reads visit
 flags only, separately from quest or shrine completion.

@@ -7,23 +7,32 @@ Companion.page('map', {
     const choose = h('button', { onclick: async () => {
       try {
         const { path } = await post('/api/pick', { kind: 'romfs' });
-        if (path && !stale()) open(path);
+        if (path && !stale()) open({ folder: path });
       } catch (e) { status.textContent = e.message; }
     } }, 'Choose RomFS…');
-    let seq = 0, dispose = () => {};
-    async function open(folder) {
+    // Offered after a failed ZGW load: opens vanilla for this session and keeps the stored choice.
+    const vanillaButton = h('button', { hidden: true, onclick: () => open({ source: 'vanilla', remember: false }) },
+      'Open vanilla map');
+    let seq = 0, dispose = () => {}, keepId = null;
+    async function open(request) {
       const current = ++seq;
-      status.textContent = 'Reading vanilla map…';
+      status.textContent = request.zgw || request.source === 'zgw' ? 'Reading vanilla and ZGW map data…' : 'Reading vanilla map…';
       choose.disabled = true;
+      vanillaButton.hidden = true;
       try {
-        const data = await post('/api/map/open', { folder });
+        const data = await post('/api/map/open', request);
         const prefs = await get('/api/map/prefs').catch(() => ({ story: 'after' }));
-        if (stale() || current !== seq) return;
+        if (stale() || current !== seq) return;   // a late answer for an older choice is dropped
         dispose();
-        status.textContent = 'Vanilla · English pack ' + data.version + ' · ' + data.markers.length + ' places';
+        status.textContent = (data.source === 'ZGW' ? 'Vanilla + ZGW' : 'Vanilla') + ' · English pack ' + data.version +
+          ' · ' + data.markers.length + ' places';
         dispose = show(data, prefs);
       } catch (e) {
-        if (current === seq) status.textContent = e.message;
+        if (current === seq) {
+          // The working map stays; only the message changes.
+          status.textContent = e.message;
+          vanillaButton.hidden = !/ZGW/.test(e.message);
+        }
       } finally { choose.disabled = false; }
     }
     function show(data, prefs) {
@@ -38,6 +47,20 @@ Companion.page('map', {
       const layer = h('select', { 'aria-label': 'Layer', onchange: switchLayer },
         Object.entries(data.layers).map(([v, name]) => h('option', { value: v }, name)));
       // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      const source = h('select', { 'aria-label': 'Map data', onchange: async () => {
+        const value = source.value;
+        source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';   // the shown map stays until the new one loads
+        keepId = selected ? selected.id : null;
+        if (value === 'pick') {
+          try {
+            const { path } = await post('/api/pick', { kind: 'folder' });
+            if (path && !stale()) open({ zgw: path });
+          } catch (e) { status.textContent = e.message; }
+        } else open({ source: value });
+      } }, h('option', { value: 'vanilla' }, 'Vanilla map data'),
+        data.zgw_folder ? h('option', { value: 'zgw' }, 'Vanilla + ZGW') : null,
+        h('option', { value: 'pick' }, 'Add ZGW from its romfs folder…'));
+      source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';
       const story = h('select', { 'aria-label': 'Story state', hidden: !data.stories.length, onchange: () => {
         post('/api/map/prefs', { story: story.value }).catch(() => {});
         drawTiles();
@@ -52,7 +75,7 @@ Companion.page('map', {
       const chestBox = h('input', { type: 'checkbox', onchange: () => loadChests() });
       const heroBox = h('input', { type: 'checkbox', onchange: () => loadHero() });
       const heroNote = h('small', { class: 'dim' });
-      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, layer, story, search, kind, progress, slot, saveNote,
+      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, source, layer, story, search, kind, progress, slot, saveNote,
         h('label', null, chestBox, ' Treasure chests'), h('label', null, heroBox, ' Hero Path'), heroNote,
         h('label', null, live, ' Follow live position'), liveNote, detail, results));
       // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels.
@@ -75,6 +98,7 @@ Companion.page('map', {
         if (focus) focus.remove();
         focus = L.circleMarker(at(m), { radius: 10, color: '#fff', weight: 3, interactive: false }).addTo(map);
         detail.replaceChildren(h('strong', null, m.name), h('div', null, m.kind, ' · ', visit(m)),
+          m.source === 'ZGW' ? h('div', { class: 'dim' }, 'Added by ZGW') : null,
           h('div', { class: 'mono' }, [m.x, -m.z, m.y].map(Math.round).join(', ')),
           h('a', { href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place'));
       }
@@ -210,19 +234,24 @@ Companion.page('map', {
         }
         liveTimer = setTimeout(track, 500);
       }
-      const want = args.get('id') || '';
+      const want = keepId || args.get('id') || '';
+      const kept = !!keepId;
+      keepId = null;
       const linked = data.markers.find(m => m.id === want);
       if (linked) layer.value = linked.layer;
       switchLayer();
       if (linked) select(linked);
-      else if (/^(MainField|MinusField)\/TBox\/\d+$/.test(want)) {
+      else if (/^ZGW\//.test(want) && data.source !== 'ZGW') {
+        // A saved link to mod-only content never loads ZGW by itself.
+        detail.textContent = 'This place comes from ZGW. Choose Vanilla + ZGW under map data to see it.';
+      } else if (/^(ZGW\/)?(MainField|MinusField)\/TBox\/\d+$/.test(want)) {
         chestBox.checked = true;
         loadChests(() => {
           const chest = (chestList || []).find(m => m.id === want);
           if (!chest) { detail.textContent = 'This place is unavailable on this map.'; return; }
           layer.value = chest.layer; drawTiles(); filter(); drawHero(); select(chest);
         });
-      } else if (want) detail.textContent = 'This place is unavailable on this map.';
+      } else if (want) detail.textContent = kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.';
       const remove = () => {
         if (live.checked) stopLive();
         live.checked = false;
@@ -233,7 +262,7 @@ Companion.page('map', {
       window.addEventListener('hashchange', remove);
       return remove;
     }
-    open();
-    return h('div', { class: 'atlas-page' }, h('div', { class: 'row' }, h('h1', null, 'Compendium'), status, choose), main);
+    open({});
+    return h('div', { class: 'atlas-page' }, h('div', { class: 'row' }, h('h1', null, 'Compendium'), status, vanillaButton, choose), main);
   }
 });

@@ -246,7 +246,7 @@ class MapTest(unittest.TestCase):
     def test_chest_cache_follows_map(self):
         app = self.isolated()
         atlas = unittest.mock.Mock(view={'fingerprint': 'f'}, chest_key='k1', chests=None, folder=self.folder,
-                                   messages_path='m')
+                                   messages_path='m', zgw=None)
         app.data['atlas'] = atlas
         self.assertEqual(api_map.chest_list(app, {}, {'v': 'old'})[0], 409)
         with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), \
@@ -259,6 +259,100 @@ class MapTest(unittest.TestCase):
             api_map.chest_list(app, {}, {'v': 'f'})
             self.assertEqual(built.call_count, 2)
         self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['chests-k2.json'])
+
+    def tiny_romfs(self, files):
+        folder = self.root / 'tiny'
+        folder.mkdir()
+        blob, index = b'', []
+        for path, data in files.items():
+            index.append({'path': path, 'offset': len(blob), 'size': len(data)})
+            blob += data
+        (folder / 'romfs.bin').write_bytes(blob)
+        (folder / 'index.json').write_text(__import__('json').dumps({'files': index}))
+        return folder
+
+    def test_layered_reads_only_mod_mals_and_banc(self):
+        base = self.tiny_romfs({'Mals/USen.Product.121.sarc': b'v-mals', 'Banc/a.byml': b'v-a', 'UI/x': b'v-x'})
+        mod = self.root / 'mod'
+        for rel, data in {'Mals/USen.Product.121.sarc': b'm-mals', 'Banc/b.byml': b'm-b', 'UI/x': b'm-x'}.items():
+            (mod / rel).parent.mkdir(parents=True, exist_ok=True)
+            (mod / rel).write_bytes(data)
+        with api_map.Layered(base, mod) as rf:
+            self.assertEqual(rf.read('Mals/USen.Product.121.sarc'), b'm-mals')
+            self.assertEqual(rf.read('Banc/a.byml'), b'v-a')
+            self.assertEqual(rf.read('Banc/b.byml'), b'm-b')
+            self.assertEqual(rf.read('UI/x'), b'v-x')   # outside Mals and Banc the mod is not read
+            self.assertEqual(rf.read_vanilla('Mals/USen.Product.121.sarc'), b'v-mals')
+            self.assertIsNone(rf.read_vanilla('Banc/b.byml'))
+        (mod / 'Mals/USen.Product.121.sarc').unlink()
+        with self.assertRaises(ValueError):
+            api_map.Layered(base, mod)
+
+    def test_source_choice_is_explicit_and_failures_keep_the_map(self):
+        app = self.isolated()
+        zgw = self.root / 'chosen-mod'
+        zgw.mkdir()
+        built = []
+
+        class Fake:
+            def __init__(self, folder, mod=None):
+                if mod and 'bad' in str(mod):
+                    raise api_map.Mismatch('This ZGW folder has English pack 121 and the game RomFS has 142.')
+                built.append(mod)
+                self.folder, self.zgw = folder, mod
+                self.view = {'source': 'ZGW' if mod else 'vanilla'}
+
+        config = self.state / 'map-source.json'
+        with patch.object(api_map, 'Atlas', Fake):
+            self.assertEqual(api_map.open_map(app, {}, {'folder': str(self.folder)})[1]['source'], 'vanilla')
+            self.assertEqual(built, [None])                       # a fresh profile constructs vanilla only
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'zgw'})[0], 422)   # nothing chosen yet
+            self.assertEqual(api_map.open_map(app, {}, {'zgw': str(zgw)})[1]['source'], 'ZGW')
+            self.assertEqual(paths.read_json(config)['zgw'], str(zgw.resolve()))
+            self.assertEqual(api_map.open_map(app, {}, {})[1]['source'], 'ZGW')     # the stored choice is honoured
+            working = app.data['atlas']
+            bad = self.root / 'bad-mod'
+            bad.mkdir()
+            status, reply = api_map.open_map(app, {}, {'zgw': str(bad)})
+            self.assertEqual((status, reply['vanilla']), (422, True))
+            self.assertIs(app.data['atlas'], working)                                # the working map stays
+            self.assertEqual(paths.read_json(config)['zgw'], str(zgw.resolve()))    # and so does the choice
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'vanilla', 'remember': False})[1]['source'], 'vanilla')
+            self.assertEqual(paths.read_json(config)['zgw'], str(zgw.resolve()))
+            reply = api_map.open_map(app, {}, {'source': 'vanilla'})[1]
+            self.assertEqual((reply['source'], reply['zgw_folder']), ('vanilla', str(zgw.resolve())))
+            self.assertIsNone(paths.read_json(config)['zgw'])
+            self.assertEqual(api_map.open_map(app, {}, {})[1]['source'], 'vanilla')
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'zgw'})[1]['source'], 'ZGW')
+            zgw.rmdir()
+            self.assertEqual(api_map.open_map(app, {}, {})[1]['vanilla'], True)     # a vanished folder: no search
+
+    @unittest.skipUnless(os.environ.get('COMPANION_TEST_ROMFS') and os.environ.get('COMPANION_TEST_ZGW'),
+                         'no private RomFS and ZGW romfs specified')
+    def test_real_zgw_overlay_round_trip(self):
+        app = server.App(self.state, install=None)
+        romfs, zgw = os.environ['COMPANION_TEST_ROMFS'], os.environ['COMPANION_TEST_ZGW']
+        status, vanilla = api_map.open_map(app, {}, {'folder': romfs})
+        self.assertEqual(status, 200, vanilla.get('error'))
+        names = {m['id']: m['name'] for m in vanilla['markers']}
+        status, mod = api_map.open_map(app, {}, {'zgw': zgw})
+        if status == 422 and mod.get('vanilla'):
+            self.skipTest(mod['error'])   # a ZGW release for another game version: the mismatch is the result
+        self.assertEqual(status, 200, mod.get('error'))
+        self.assertNotEqual(mod['fingerprint'], vanilla['fingerprint'])
+        self.assertEqual({m['id'] for m in mod['markers']}, set(names))          # places keep their IDs
+        renamed = [m for m in mod['markers'] if m['name'] != names[m['id']]]
+        self.assertTrue(renamed)
+        modded = api_map.chest_list(app, {}, {'v': mod['fingerprint']})[1]['chests']
+        only = [c for c in modded if c['id'].startswith('ZGW/')]
+        self.assertTrue(only and all(c['source'] == 'ZGW' for c in only))
+        status, back = api_map.open_map(app, {}, {'source': 'vanilla'})
+        plain = api_map.chest_list(app, {}, {'v': back['fingerprint']})[1]['chests']
+        self.assertFalse([c for c in plain if c['id'].startswith('ZGW/')])
+        self.assertEqual(len(plain), len(modded) - len(only))
+        status, again = api_map.open_map(app, {}, {'source': 'zgw'})
+        self.assertEqual(again['fingerprint'], mod['fingerprint'])
+        self.assertEqual(len(api_map.chest_list(app, {}, {'v': again['fingerprint']})[1]['chests']), len(modded))
 
     def test_story_preference(self):
         app = self.isolated()
