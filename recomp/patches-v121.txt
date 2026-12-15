@@ -1426,7 +1426,7 @@ site native_day_length_3 main b3920c bd403e68 1e2c1008     # clock scale -> 0.5 
 set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
 site native_day_length_4 main b3920c bd403e68 1e2a1008     # clock scale -> 0.25 (4x longer days)
 
-# Inventory camera (runtime/inv_cam.c, notes better-inventory-anchors.md). The inventory Link's step (main+0xcdb724)
+# Inventory camera (runtime/inv_cam.c). The inventory Link's step (main+0xcdb724)
 # rewrites the ModelViewer scene's camera and projection from constants every frame. S1 is the vtable load before the
 # camera's matrix update (x19 = camera, page +0xd00 sets eye and at); S2 the projection's screen-offset store (x19 =
 # projection, page +0xd10). Follows TOTK_INV_CAM (off by default); runtime/inv_cam.c inv_cam_live switches it live.

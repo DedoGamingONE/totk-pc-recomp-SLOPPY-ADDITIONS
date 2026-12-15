@@ -1,5 +1,5 @@
-// Inventory camera (notes: BETTER-INVENTORY-PLAN.md, better-inventory-anchors.md): camera shots on the bones of the
-// inventory's own Link (the PouchPlayer actor), blended with a critically damped spring.
+// Inventory camera: camera shots on the bones of the inventory's own Link (the PouchPlayer actor), blended with a
+// critically damped spring.
 //
 // How the game draws the inventory Link: a global UI object G owns a controller P = [G + 0x1ab8]. Every frame the UI
 // update calls P's step (1.2.1 main+0xcdb724, inlined in 1.4.3's main+0x89e4c4), which rewrites the ModelViewer
