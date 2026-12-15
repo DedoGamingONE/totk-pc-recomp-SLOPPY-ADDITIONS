@@ -1,0 +1,64 @@
+#version 450
+// Sun shafts, pass 2 (runtime/vk_shafts.c): each quarter-size pixel walks across the picture toward the sun's place
+// on the screen and adds up the sky that shines (shafts_src.comp) along the way, the first steps counting most. Where
+// a tree, a cliff or a dark cloud stands between the pixel and the sun the walk finds black, so the sum keeps the
+// occluder's outline as a dark streak pointing away from the sun: the shafts. After Kenny Mitchell's post-process
+// light scattering (GPU Gems 3, chapter 13); our own code.
+//
+// What shines is decided against the picture itself, as the game exposes its scene by the hour and a fixed level
+// would fit only one: the sky's mean luminance is measured on a grid, and a sky pixel counts from 1.15 times that
+// mean, in full from 2.2 times. Plain blue sky and an even overcast stay under it; the glow around the sun, lit cloud
+// edges and the moon's halo pass. Sky far from the sun's direction counts less (the fourth power of the cosine): air
+// scatters sunlight mostly forward, and a bright cloud at the other end of the sky casts no shafts from the sun.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_src;                 // the sky, quarter size (bilinear): rgb times a, a
+layout(binding = 1) uniform sampler2D u_unused;
+layout(binding = 2, rgba16f) uniform writeonly image2D u_out;// quarter size: rgb = the light the walk gathered
+
+layout(push_constant) uniform MarchPC {
+    vec4 size;   // quarter width, height, 1/width, 1/height
+    vec4 sun;    // xy: the sun's place in uv (may lie outside 0..1), z: steps, w: the weight kept per step
+    vec4 cfg;    // x: the share of the way to the sun the walk covers, yz: 1 / the projection's x and y scales
+    vec4 dir;    // xyz: the view-space direction toward the sun
+} pc;
+
+float ign(vec2 px) {
+    return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(pc.size.x) || p.y >= int(pc.size.y)) return;
+    // the sky's mean luminance: 8x6 taps spread over the picture, the same for every pixel
+    vec4 m = vec4(0.0);
+    for (int j = 0; j < 6; j++)
+        for (int i = 0; i < 8; i++) m += textureLod(u_src, (vec2(i, j) + 0.5) / vec2(8.0, 6.0), 0.0);
+    if (m.a < 0.5) {   // next to no sky in the picture (48 taps add up to 48 under open sky): nothing shines
+        imageStore(u_out, p, vec4(0.0));
+        return;
+    }
+    float ref = dot(m.rgb, LUMA) / m.a;
+
+    vec2 uv = (vec2(p) + 0.5) * pc.size.zw;
+    int n = int(pc.sun.z + 0.5);
+    vec2 step_uv = (pc.sun.xy - uv) * (pc.cfg.x / float(n));
+    // a start offset per pixel hides the steps; the apply pass's filter turns it into a smooth ramp
+    vec2 q = uv + step_uv * ign(vec2(p));
+    vec3 acc = vec3(0.0);
+    float w = 1.0, wsum = 0.0;
+    for (int i = 0; i < n; i++, q += step_uv, w *= pc.sun.w) {
+        wsum += w;
+        if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) continue;   // off screen: unknown, dark
+        vec4 s = textureLod(u_src, q, 0.0);
+        if (s.a < 0.01) continue;
+        float lum = dot(s.rgb, LUMA) / s.a;
+        vec3 ray = normalize(vec3((q.x * 2.0 - 1.0) * pc.cfg.y, (1.0 - q.y * 2.0) * pc.cfg.z, -1.0));
+        float c = max(dot(ray, pc.dir.xyz), 0.0);
+        c *= c;
+        acc += s.rgb * (smoothstep(1.15 * ref, 2.2 * ref, lum) * c * c * w);
+    }
+    imageStore(u_out, p, vec4(acc / wsum, 1.0));
+}

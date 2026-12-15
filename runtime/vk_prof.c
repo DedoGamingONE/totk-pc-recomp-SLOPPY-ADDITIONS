@@ -73,6 +73,8 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_GTAO_TRACE]     = {"XeGTAO: Horizon Trace",        PROF_GRP_GTAO},
     [PROF_GTAO_DENOISE]   = {"XeGTAO: Bilateral Denoise",    PROF_GRP_GTAO},
 
+    [PROF_SHAFTS]         = {"Sun shafts: Sky, March, Apply", PROF_GRP_SCENE},
+
     [PROF_SSRT_SSR]       = {"SSRT: Hi-Z SSR Trace",         PROF_GRP_SSRT},
     [PROF_SSRT_SSGI]      = {"SSRT: Multi-Bounce SSGI",      PROF_GRP_SSRT},
     [PROF_SSRT_DENOISE]   = {"SSRT: A-Trous Denoise",        PROF_GRP_SSRT},

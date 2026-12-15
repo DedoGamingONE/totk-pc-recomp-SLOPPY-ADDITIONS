@@ -24,12 +24,14 @@ This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 | **Screen-space global illumination** | | | | | |
 | Screen-space GI (SSGI) | [`ssgi_quality`](../../totk.ini.example#L542) | choice | off | off, low, medium, high | GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom. |
 | SSGI bounce intensity | [`ssgi_bounce`](../../totk.ini.example#L543) | slider | 100 | 0 to 200 % | GPU cost: none (tunes the active SSGI pass) — adjust bounce intensity once SSGI is enabled. |
+| **Atmosphere** | | | | | |
+| Sun shafts | [`sun_shafts`](../../totk.ini.example#L549) | slider | 0 | Sun shafts, strength in percent (0 = off): beams of light and shade in the air where trees, cliffs and clouds stand in front of the sun. | GPU cost: low — works at a quarter of the scene's size; the profiler lists it as Sun shafts. |
 | **Hardware ray tracing** | | | | | |
-| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L547) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play. |
-| Hardware RT strength | [`hwrt_strength`](../../totk.ini.example#L548) | slider | 100 | 0 to 150 % (live) | GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled. |
-| RT shadow softness | [`hwrt_softness`](../../totk.ini.example#L549) | slider | 35 | 0 to 100 % sun penumbra softness (live) | GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled. |
-| RT world static cache | [`rt_static_cache`](../../totk.ini.example#L577) | on/off | 1 | 1=persistent 64 m world-space static BLAS cell cache for behind-camera RT geometry (live) | GPU cost: saves CPU/BLAS build cost (uses extra VRAM) — keep On whenever Hardware ray tracing is enabled. |
-| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L547) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play. |
+| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L553) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play. |
+| Hardware RT strength | [`hwrt_strength`](../../totk.ini.example#L554) | slider | 100 | 0 to 150 % (live) | GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled. |
+| RT shadow softness | [`hwrt_softness`](../../totk.ini.example#L555) | slider | 35 | 0 to 100 % sun penumbra softness (live) | GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled. |
+| RT world static cache | [`rt_static_cache`](../../totk.ini.example#L583) | on/off | 1 | 1=persistent 64 m world-space static BLAS cell cache for behind-camera RT geometry (live) | GPU cost: saves CPU/BLAS build cost (uses extra VRAM) — keep On whenever Hardware ray tracing is enabled. |
+| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L553) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play. |
 | **Style** | | | | | |
 | Cel shading | [`cel_shading`](../../totk.ini.example#L526) | on/off | 1 | Cel shading (1 = on, the game's stylized toon shading; 0 = off, smooth PBR lighting). | GPU cost: none — artistic toggle only; turn Off only if you want smooth non-toon shading. |
 

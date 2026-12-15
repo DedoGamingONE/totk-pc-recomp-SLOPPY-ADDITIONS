@@ -1244,6 +1244,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_AO] = "Ambient occlusion",
     [UI_MENU_GRP_SSR] = "Screen-space reflections",
     [UI_MENU_GRP_SSGI] = "Screen-space global illumination",
+    [UI_MENU_GRP_ATMOS] = "Atmosphere",
+    [UI_MENU_SUN_SHAFTS] = "Sun shafts",
+    [UI_MENU_SUN_SHAFTS_DESC] = "Beams of light and shade in the air where trees, cliffs and clouds stand in front of the "
+                                "sun. They take their color from the game's own sky. 0 turns them off.",
     [UI_MENU_GRP_HWRT] = "Hardware ray tracing",
     [UI_MENU_GRP_STYLE] = "Style",
     [UI_MENU_GRP_AA] = "Anti-aliasing",

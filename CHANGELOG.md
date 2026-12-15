@@ -56,6 +56,20 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Sun shafts (new, off by default):** Lighting → Atmosphere → Sun shafts (`sun_shafts`, 0 to 100 %). Beams of light
+  and shade in the air where trees, cliffs and clouds stand in front of the sun. They are made from the
+  game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
+- **Ambient occlusion follows the game's shading normals:** XeGTAO measured its horizons around a normal rebuilt from
+  depth, which drew the edges of large flat polygons as hard dark lines on cliffs. It now reads the game's own normal
+  where the frame has one: the lines are gone and normal-mapped rock gets a light shading of its relief.
+- **Smoother screen-space GI:** SSGI casts its rays around the shading normal, changes its ray pattern every frame and
+  accumulates the result over about ten frames in a history that follows the camera, so the dots and blotches of a
+  single frame average out.
+- **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
+  the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
+
 ## 1.4.9 — 2026-12-15
 
 In short: the HUD hide works at the game's own resolution, an inventory camera that frames the item under the cursor, a Western button layout, Xbox and PlayStation prompts with ZGW, draw distance presets, no more geoglyph flicker, a Gamepad only switch, Start menu and desktop shortcuts, and the rest of upstream TotK Recomp 0.5.3.

@@ -43,6 +43,7 @@
 #include "nvn_api.h"
 #include "vk_exec.h"
 #include "vk_pass.h"
+#include "vk_scene.h"
 
 static struct {
     int read, tried, ok, strength, debug, logged, logged_up;
@@ -52,6 +53,7 @@ static struct {
     VkPipeline pipe;
     VkSampler sampler;
     VkExecTarget scene, depth;         // the last G-buffer's scene colour and linear depth
+    VkExecTarget normal;               // and its normal target (slot 3); no img: that pass had none
     VkExecTarget sun;                  // this frame's half-resolution lighting target (is_lighting); no img: none seen
     uint64_t sun_frame;                // gfx_counters.frames when sun was taken: it serves that frame only
     int sun_missing;                   // the last march had no sun visibility
@@ -79,7 +81,7 @@ static int init(VkCtx *c) {
                                                       // 3: the overhead cover
     C.debug = e ? atoi(e) : 0;
     C.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding b[4] = {
+    VkDescriptorSetLayoutBinding b[5] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1,
@@ -87,10 +89,12 @@ static int init(VkCtx *c) {
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 3, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
+         .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 4, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT}};
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 4, .pBindings = b};
+                                           .bindingCount = 5, .pBindings = b};
     VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 64};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
                                      .pSetLayouts = &C.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
@@ -124,10 +128,11 @@ static int init(VkCtx *c) {
 }
 
 // A G-buffer pass (vk_pass_gbuffer) with a B10G11R11 scene colour the march can write and an R32F linear depth.
-static int is_gbuffer(const VkExec *ex, const VkExecTarget **scene, const VkExecTarget **depth) {
+static int is_gbuffer(const VkExec *ex, const VkExecTarget **scene, const VkExecTarget **depth,
+                      const VkExecTarget **normal) {
     VkPassGbuf g;
     vk_pass_gbuffer(ex, &g);
-    *scene = g.scene, *depth = g.lin_depth;
+    *scene = g.scene, *depth = g.lin_depth, *normal = g.normal;
     return *scene && *depth && (*scene)->img && ((*scene)->img->usage & VK_IMAGE_USAGE_STORAGE_BIT);
 }
 
@@ -154,12 +159,12 @@ static uint64_t frame_now(void) {
 int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (!vk_contact_strength()) return 0;
     if (pass) {
-        const VkExecTarget *scene, *depth;
+        const VkExecTarget *scene, *depth, *normal;
         // The camera block: c4 of the fragment stage, 0x940 bytes. The composite binds it only after its pass begins, so
         // the newest one seen at any pass start serves.
         const p_bind_buf *b = &ex->ubo[1][1];
         if (b->addr && b->size == 0x940) C.c4 = b->addr;
-        if (is_gbuffer(ex, &scene, &depth)) {
+        if (is_gbuffer(ex, &scene, &depth, &normal)) {
             C.pending = 0;
             // A later G-buffer pass into the same scene colour and depth continues this frame's scene after its
             // lighting pass (the cooking scene draws one): keep the sun visibility, or the frame's march finds none.
@@ -169,6 +174,7 @@ int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
             int same = C.sun.img && C.sun_frame == frame_now() && C.scene.image == scene->image &&
                        C.depth.image == depth->image;
             C.scene = *scene, C.depth = *depth;
+            C.normal = normal ? *normal : (VkExecTarget){0};   // never another pass's: an eight-slot pass may have none
             if (!same) C.sun = (VkExecTarget){0};
             return 0;
         }
@@ -197,7 +203,7 @@ int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (!(ll > 1e-6f) || !(px > 0) || !(py > 0) || !(zfar > 1)) return 0;
     float w = (float)C.scene.width, h = (float)C.scene.height;
     uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
-    *j = (VkExecJob){.scene = C.scene, .depth = C.depth, .sun = sun,
+    *j = (VkExecJob){.scene = C.scene, .depth = C.depth, .sun = sun, .normal = C.normal,
                      // The game renders one face per frame but skips some frames (about one in nine in the
                      // Rauru well): a cube from up to 30 frames back serves, or the march flickered on and off.
                      .encl = fr - C.encl_frame <= 30 ? C.encl : (VkExecTarget){0},
@@ -248,6 +254,8 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
     pcv[12] = (float)C.debug;
     pcv[13] = 1.0f;   // a sun visibility view (the shader scales the darkening by it)
     pcv[14] = up ? 1.0f : 0.0f;
+    VkImageView nv = vk_scene_normal_view(&j->normal, &j->scene);   // the shading normal, when the frame has one
+    pcv[15] = nv ? 1.0f : 0.0f;
     if (!C.logged) {
         C.logged = 1;
         rt_log("vk: contact shadows on a %ux%u scene, sun toward %.3f %.3f %.3f (view space), far %g; "
@@ -259,8 +267,9 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
     }
     VkDescriptorImageInfo ii = {C.sampler, in, VK_IMAGE_LAYOUT_GENERAL}, oi = {VK_NULL_HANDLE, out, VK_IMAGE_LAYOUT_GENERAL},
                           si = {C.sampler, sun, VK_IMAGE_LAYOUT_GENERAL},
-                          ui = {C.sampler, up ? up : in, VK_IMAGE_LAYOUT_GENERAL};     // not read without an up view
-    VkWriteDescriptorSet w[4] = {
+                          ui = {C.sampler, up ? up : in, VK_IMAGE_LAYOUT_GENERAL},     // not read without an up view
+                          ni = {C.sampler, nv ? nv : in, VK_IMAGE_LAYOUT_GENERAL};     // nor this one without a normal
+    VkWriteDescriptorSet w[5] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1,
@@ -268,9 +277,11 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &si},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1,
-         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ui}};
+         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ui},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4, .descriptorCount = 1,
+         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ni}};
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.pipe);
-    rec_push(C.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.layout, 0, 4, w);
+    rec_push(C.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.layout, 0, 5, w);
     vkCmdPushConstants(cb, C.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pcv, pcv);
     vkCmdDispatch(cb, (j->scene.width + 7) / 8, (j->scene.height + 7) / 8, 1);
     vk_texture_storage_written(j->scene.img);   // the march wrote the scene colour: a fence write-back snapshot made before is stale
