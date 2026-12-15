@@ -40,6 +40,9 @@ static struct {
     uint64_t c4;
     int pending;
     int after_tonemap;
+    int gbuf_this_frame;   // a G-buffer pass since the last present (vk_scene_plan): the world was drawn
+    int tm_this_frame;     // the world's tonemap drew since the last present (vk_scene_tonemap_this_frame)
+    uint32_t wtm_w, wtm_h; // its size
     uint32_t tm_w, tm_h;
 
     // One-time Phase 1.0 audit flags
@@ -62,6 +65,25 @@ void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h) {
     vk_hwrt_frame_reset();
     vk_msaa_frame_end();
     __atomic_store_n(&S.after_tonemap, 1, __ATOMIC_RELEASE);
+    // The world's tonemap only: one at the size of this frame's G-buffer scene. The game's menus tonemap too (the
+    // inventory a 1920x1080 picture and its item previews at about 216x216) in frames that draw no world, and the HUD
+    // hide must leave those menus whole.
+    if (__atomic_load_n(&S.gbuf_this_frame, __ATOMIC_ACQUIRE) && w == S.scene.width && h == S.scene.height) {
+        S.wtm_w = w, S.wtm_h = h;
+        __atomic_store_n(&S.tm_this_frame, 1, __ATOMIC_RELEASE);
+    }
+}
+
+int vk_scene_tonemap_this_frame(uint32_t *w, uint32_t *h) {
+    if (!__atomic_load_n(&S.tm_this_frame, __ATOMIC_ACQUIRE)) return 0;
+    if (w) *w = S.wtm_w;
+    if (h) *h = S.wtm_h;
+    return 1;
+}
+
+void vk_scene_present(void) {
+    __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&S.tm_this_frame, 0, __ATOMIC_RELEASE);
 }
 
 // The tonemap mark's draw hook (vk_pass.c): the game's tonemap draw ends the scene (vk_scene_mark_tonemap_done).
@@ -276,6 +298,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             __atomic_store_n(&S.after_tonemap, 0, __ATOMIC_RELEASE);
             S.pending = 0;
             S.scene = *g.scene;
+            __atomic_store_n(&S.gbuf_this_frame, 1, __ATOMIC_RELEASE);
             S.hw_depth = ex->depth;
             if (g.lin_depth) S.depth = *g.lin_depth;
             if (g.albedo) S.albedo = *g.albedo;

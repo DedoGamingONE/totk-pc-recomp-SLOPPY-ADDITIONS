@@ -680,6 +680,9 @@
 # audio_device = default
 
 [input]
+# Ignore physical keyboard and mouse gameplay input while a gamepad is connected. F1 and F10 still work.
+# Disconnecting the gamepad restores keyboard and mouse controls. Changes while the game runs.
+# gamepad_only = 0
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
@@ -854,7 +857,7 @@
 # hud_toggle_key = f12
 # hud_toggle_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
-# no key at all. On by default. hud_hide_hud below overrides it when it is not off. Changes while the game runs.
+# no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1
 # UltraCam-style Free Camera & Photo-Mode Bokeh DoF (Camera tab in F1 menu, live):
 # freecam_roll = 0                  # -180 to 180 deg Dutch angle (D-pad L/R live, keys 1/3)

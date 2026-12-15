@@ -6763,12 +6763,19 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     if (vk_fx_draw(ex, &fd)) return 0;
     fs = fd.fs;
     int is_tm = has_fs && fs && gfx_shader_is_tonemap(fs);
-    // Hide HUD (free camera): a draw into the tonemapped picture after the tonemap is the HUD, skipped unless it is a
-    // full-screen copy of the picture itself.
+    // Hide HUD (the hide key and pad combo, freecam_hide_hud, the free camera's auto-hide): a draw after the tonemap
+    // into a single target the size of the tonemapped picture or of the output is the HUD, skipped unless it is a
+    // full-screen copy of the picture itself. The game tonemaps at the scene size and draws its HUD after scaling the
+    // picture to the output size (1600x900 and 1920x1080 at its own resolution), so the output size is the HUD's
+    // canvas whenever the two differ; the upscale itself is one of the full-screen copies. Only in a frame that drew
+    // the world and tonemapped it (vk_scene.c vk_scene_tonemap_this_frame): the game's menus draw their whole picture at
+    // the output size and tonemap pictures of their own, and stay whole.
     if (!is_tm && freecam_hide_hud_active()) {
         uint32_t tm_w = 0, tm_h = 0;
-        if (vk_scene_after_tonemap(&tm_w, &tm_h) && ex->pass_ncolor == 1 && ex->color[0].image &&
-            ex->pass_w == tm_w && ex->pass_h == tm_h) {
+        unsigned out[2], scene[2];
+        if (vk_scene_tonemap_this_frame(&tm_w, &tm_h) && ex->pass_ncolor == 1 && ex->color[0].image &&
+            ((ex->pass_w == tm_w && ex->pass_h == tm_h) ||
+             (res_sizes(out, scene), ex->pass_w == out[0] && ex->pass_h == out[1]))) {
             int fs_copy = count <= 6 && !(ex->pipe.color.blend_en & 1) &&
                           sc.extent.width * 2 >= ex->pass_w && sc.extent.height * 2 >= ex->pass_h;
             if (!fs_copy) return 0;
