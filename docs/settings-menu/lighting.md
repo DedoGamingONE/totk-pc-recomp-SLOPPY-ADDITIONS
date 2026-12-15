@@ -25,7 +25,7 @@ This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 | Screen-space GI (SSGI) | [`ssgi_quality`](../../totk.ini.example#L542) | choice | off | off, low, medium, high | GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom. |
 | SSGI bounce intensity | [`ssgi_bounce`](../../totk.ini.example#L543) | slider | 100 | 0 to 200 % | GPU cost: none (tunes the active SSGI pass) — adjust bounce intensity once SSGI is enabled. |
 | **Atmosphere** | | | | | |
-| Sun rays | [`sun_shafts`](../../totk.ini.example#L549) | slider | 0 | Sun shafts, strength in percent (0 = off): beams of light and shade in the air where trees, cliffs and clouds stand in front of the sun. | GPU cost: low — worked out at a quarter of the game's resolution. |
+| Sun rays | [`sun_shafts`](../../totk.ini.example#L549) | slider | 0 | Sun shafts, strength in percent (0 = off): beams of light and shade in the air where trees, cliffs and clouds stand in front of the sun. | GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution. |
 | **Hardware ray tracing** | | | | | |
 | Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L553) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play. |
 | Hardware RT strength | [`hwrt_strength`](../../totk.ini.example#L554) | slider | 100 | 0 to 150 % (live) | GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled. |

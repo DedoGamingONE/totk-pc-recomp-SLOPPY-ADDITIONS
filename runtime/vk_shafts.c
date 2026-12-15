@@ -14,8 +14,10 @@
 // 3. shafts_apply.comp: the sum is added to the scene colour, scaled by how much air lies in front of the pixel.
 // The sun's place comes from the direction the game's first shadow cascade looks along (c4[44], as vk_contact.c). With
 // the sun behind the camera, or further outside the picture than half its size, there is nothing to smear and the
-// passes are skipped. Checked by day on the Lurelin beach (3:30 PM, sun in and just above the picture); sunset and
-// the moon at night are not checked yet.
+// passes are skipped. Checked on the Lurelin beach from 3:30 PM into the night with the camera toward the sun: the
+// shafts take the sunset's orange and red, weaken as the sun leaves the picture and are gone by 8 PM, when the sky is
+// even. At night the direction is the moon's and the passes run when the camera faces it; with the moon behind a
+// cliff they add nothing. A moon in open sky has not been looked at.
 //
 // The shafts are added before DLSS or FSR takes the scene (vk_pass.c: the scene effects' row comes before DLSS's). The
 // game has made its bloom's first reduction (640x360 of a 1600x900 scene) before the pass the shafts run at, so the
