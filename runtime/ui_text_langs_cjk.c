@@ -229,13 +229,6 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "扳机振动（Xbox）",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Xbox 手柄的扳机也会振动。",
     [UI_MENU_PAD_LAYOUT] = "按键布局",
-    [UI_MENU_PAD_LAYOUT_DESC] = "哪个按键是 A。Nintendo：右侧按键，与 Switch 相同。Xbox：下方按键，"
-                                "与 Xbox 手柄上的标注一致（PlayStation 手柄上为叉键）。自动："
-                                "带 Nintendo 标注的手柄使用 Nintendo 布局，其他手柄使用 Xbox 布局。"
-                                "Xbox 按键提示：A 仍是右侧键，但游戏显示 Xbox 标注（A 显示为 B、"
-                                "B 显示为 A、X 显示为 Y、Y 显示为 X），重启后生效。"
-                                "这些字母来自游戏文件，因此在“操作”中重映射过的按键，"
-                                "屏幕上仍显示原来的字母。",
     [UI_MENU_PAD_LAYOUT_AUTO] = "自动",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo（A 在右）",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox（A 在下）",
@@ -1422,6 +1415,18 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "微弱 (1.20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "平衡 (1.35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "扩展 (1.50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "哪个按钮是“A”？任天堂：右边的按钮，就像在Switch上一样。Xbox：底部的按钮，就像Xbox手柄上标记的一样（PlayStation手柄上的“十字”按钮）。Western：与Xbox一样，A键在底部，但X键和Y键的位置与Switch上的位置相同，因此攻击键仍然在左边的按钮上（Xbox上的X键，PlayStation上的方块键），跳跃键在顶部的按钮上。系统会自动选择带有任天堂标记的手柄时使用任天堂布局，其他手柄则使用Xbox布局。游戏提示中显示的手柄布局可以在“按钮提示”设置中进行调整。",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western（A 在下，攻击在左）",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "已适配您的模组：重启后生效。",
+    [UI_MENU_GRP_INV_CAM] = "物品栏镜头",
+    [UI_MENU_INV_CAM] = "物品栏镜头",
+    [UI_MENU_INV_CAM_DESC] = "在物品栏中按光标所指的物品取景林克：武器在右手，弓或盾在左手，防具在身上。按 L3（左 Ctrl）显示该物品的镜头，或回到林克全身。关闭：使用游戏自带的镜头。",
+    [UI_MENU_INV_CAM_TRANSITION] = "镜头过渡时间",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "相机从一个镜头平滑过渡到下一个镜头需要多长时间，单位为毫秒（一次切换镜头数为 0；默认值为 350）。",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "停留多久后显示物品",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "在相机自动显示物品之前，该物品停留在光标下的时间（默认值为 10 秒；设置为 0 时，只有在按下 L3 键或左侧 Ctrl 键时才会显示）。",
+    [UI_MENU_INV_CAM_AUTO] = "立即显示物品",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "当光标移动到某个物品时，摄像头会立即对准该物品，无需等待或按下 L3 键。",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -2186,10 +2191,9 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_OV_WINDOW] = "窗戶",
     [UI_MENU_PAD_LAYOUT] = "按鈕佈局",
     [UI_MENU_PAD_LAYOUT_AUTO] = "自動的",
-    [UI_MENU_PAD_LAYOUT_DESC] = "哪個按鈕是「A」？任天堂：右邊的按鈕，就像在 Switch 上一樣。Xbox：下方的按鈕，就像在 Xbox 控制器上標示的那樣（PlayStation 控制器上的按鈕是十字形）。系統會自動為帶有任天堂標籤的控制器選擇任天堂，為其他控制器選擇 Xbox。遊戲提示中顯示的控制器設定可在「按鈕提示」中找到。",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "已使用： %s",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "任天堂（右側）",
-    [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox（底部）",
+    [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox（A 在下）",
     [UI_MENU_PASS_CRUMBS] = "GPU 測試通過",
     [UI_MENU_PASS_CRUMBS_DESC] = "在 GPU 崩潰後，日誌會顯示當時正在執行的渲染階段名稱。自動模式：僅適用於 AMD。手動模式：也適用於 NVIDIA，但需要付出一些額外成本。",
     [UI_MENU_PCSS] = "柔和的陰影",
@@ -2628,6 +2632,29 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     // ported with upstream 0.5.3: the game's own menus (exit_buttons.c)
     [UI_GAME_EXIT] = "退出至桌面", [UI_GAME_EXIT_CONFIRM] = "要退出至桌面嗎？\n上次存檔之後的進度將會遺失。",
     [UI_GAME_EXIT_CONFIRM_TITLE] = "要退出至桌面嗎？", [UI_GAME_EXIT_YES] = "退出", [UI_GAME_EXIT_CLOSING] = "正在關閉遊戲…",
+    [UI_MENU_GAMEPAD_ONLY] = "僅含遊戲手把。",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "遊戲進行時，若已連接遊戲手把，則會忽略鍵盤和滑鼠的輸入。F1 和 F10 鍵仍然可以正常使用。",
+    [UI_MENU_DRAW_DISTANCE] = "繪製距離",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "遊戲中，靜態場景（地形物件、樹木、岩石、遺跡、洞穴）的呈現方式會如何影響遊戲體驗。更高的比例會擴大顯示範圍和載入半徑（1.20 倍、1.35 倍、1.50 倍），並擴大 LOD 中間帶的範圍（從 50 公尺擴大到 60 公尺、70 公尺、80 公尺）。顯示半徑上限為 1000 公尺；載入半徑至少超出顯示範圍 20 公尺，且上限為 1050 公尺。這些設定將在下次啟動遊戲時生效。",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "微妙（1.20 倍）",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "平衡（1.35 倍）",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "擴展（1.50 倍）",
+    [UI_MENU_FPS_72] = "每秒 72 幀",
+    [UI_MENU_FPS_80] = "每秒 80 幀",
+    [UI_MENU_PAD_LAYOUT_DESC] = "哪個按鈕是「A」？任天堂：右邊的按鈕，就像在 Switch 上一樣。Xbox：下方的按鈕，就像在 Xbox 控制器上標示的那樣（PlayStation 控制器上的十字按鈕）。Western：與 Xbox 模式相同，A 按鈕在下方，但 X 和 Y 按鈕的位置與 Switch 相同，因此攻擊動作仍然使用左邊的按鈕（Xbox 上的 X 按鈕，PlayStation 上的方形按鈕），跳躍動作則使用上方的按鈕。系統會自動為帶有任天堂標籤的控制器選擇任天堂模式，為其他控制器選擇 Xbox 模式。遊戲提示中顯示的控制器設定可在「按鈕提示」選項中調整。",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western（A 在下，攻擊在左）",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "已適配您的模組：重新啟動後生效。",
+    [UI_MENU_EXIT_BUTTONS] = "在遊戲的選單中選擇「返回桌面」。",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "在暫停選單的「系統」分頁中（位於「返回遊戲標題畫面」上方），以及遊戲標題選單的底部，會顯示「返回桌面」選項。如果使用的是未安裝升級套件的 Switch 2，則會顯示「Nintendo Switch 2 版本」。系統會先詢問，然後關閉遊戲，效果與「結束遊戲」選項相同：自上次儲存以來的進度將會遺失。僅適用於遊戲版本 1.4.3。",
+    [UI_MENU_GRP_INV_CAM] = "物品欄鏡頭",
+    [UI_MENU_INV_CAM] = "物品欄鏡頭",
+    [UI_MENU_INV_CAM_DESC] = "在物品欄中依游標所指的物品取景林克：武器在右手，弓或盾在左手，防具在身上。按 L3（左 Ctrl）顯示該物品的鏡頭，或回到林克全身。關閉：使用遊戲內建的鏡頭。",
+    [UI_MENU_INV_CAM_TRANSITION] = "鏡頭過渡時間",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "相機從一個鏡頭平滑切換到下一個鏡頭需要多長時間，以毫秒為單位（一次切換 0 個鏡頭；預設值為 350）。",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "停留多久後顯示物品",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "物品停留在滑鼠游標下方後，相機會自動顯示該物品，持續時間為幾秒（預設為 10 秒；設定為 0 時，只有在按下 L3 或左側 Ctrl 鍵時才會顯示）。",
+    [UI_MENU_INV_CAM_AUTO] = "立即顯示物品",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "相機會立即移動到游標所指的每個項目，無需等待或按下 L3 鍵。",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -3005,10 +3032,6 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Triggertrilling (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Laat ook de triggers van een Xbox-controller trillen.",
     [UI_MENU_PAD_LAYOUT] = "Knopindeling",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Welke knop A is. Nintendo: de rechter, zoals op een Switch. Xbox: de onderste, zoals "
-                                "gelabeld op een Xbox-controller (kruis op een PlayStation-controller). Automatisch "
-                                "kiest Nintendo voor controllers met Nintendo-labels en Xbox voor de rest. Welke "
-                                "controller de aanwijzingen van het spel tonen, stel je in bij Knopsymbolen.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatisch",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A rechts)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A onder)",
@@ -4245,6 +4268,18 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtiel (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Gebalanceerd (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Uitgebreid (1,50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "Welke knop is A? Nintendo: de rechterknop, zoals op een Switch. Xbox: de onderste knop, zoals aangegeven op een Xbox-controller (kruis op een PlayStation-controller). Western: A op de onderste knop, zoals bij Xbox, maar X en Y op de plaats waar een Switch ze heeft, dus de aanval blijft op de linkerknop (X op Xbox, vierkant op PlayStation) en springen op de bovenste knop. Het systeem kiest automatisch voor Nintendo voor controllers met Nintendo-labels en voor Xbox voor de andere controllers. Welke controller in de aanwijzingen van het spel wordt weergegeven, kan worden ingesteld onder ‘Knopaanwijzingen’.",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A onder, aanval links)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "aangepast aan je mods: actief na een herstart",
+    [UI_MENU_GRP_INV_CAM] = "Inventariscamera",
+    [UI_MENU_INV_CAM] = "Inventariscamera",
+    [UI_MENU_INV_CAM_DESC] = "Brengt Link in de inventaris in beeld volgens het voorwerp onder de cursor: een wapen in zijn rechterhand, een boog of schild in zijn linker, harnas op zijn lichaam. L3 (linker Ctrl) toont het shot van het voorwerp of weer de hele Link. Uit: de eigen camera van het spel.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Duur van de camerabeweging",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "Hoeveel tijd de camera nodig heeft om van de ene opname naar de volgende te bewegen, in milliseconden (0 overgangen tegelijk; standaardwaarde 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Voorwerp tonen na",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "Het aantal seconden dat een object onder de cursor blijft staan voordat de camera het automatisch in beeld brengt (standaardwaarde is 10; bij 0 wordt het alleen in beeld gebracht wanneer u op L3 of de linker Ctrl-toets drukt).",
+    [UI_MENU_INV_CAM_AUTO] = "Voorwerp meteen tonen",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "De camera richt zich op elk object zodra de cursor erop wijst, zonder dat er gewacht hoeft te worden of dat de L3-knop ingedrukt hoeft te worden.",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -4549,9 +4584,6 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "トリガーの振動 (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Xbox コントローラーのトリガーも振動させます。",
     [UI_MENU_PAD_LAYOUT] = "ボタン配置",
-    [UI_MENU_PAD_LAYOUT_DESC] = "どのボタンを A にするかです。Nintendo: Switch と同じく右のボタン。Xbox: Xbox コントローラーの表記どおり下のボタン "
-                                "(PlayStation コントローラーでは ×)。自動は、Nintendo 表記のコントローラーには Nintendo を、それ以外には Xbox "
-                                "を選びます。ゲームのボタン表示にどのコントローラーを使うかは「ボタン表示」で設定します。",
     [UI_MENU_PAD_LAYOUT_AUTO] = "自動",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A が右)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A が下)",
@@ -5688,6 +5720,18 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "控えめ (1.20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "バランス (1.35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "拡張 (1.50x)",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A が下、攻撃が左)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "MODに合わせて調整：再起動後に有効",
+    [UI_MENU_GRP_INV_CAM] = "ポーチのカメラ",
+    [UI_MENU_INV_CAM] = "ポーチのカメラ",
+    [UI_MENU_INV_CAM_DESC] = "ポーチでカーソル下のアイテムに合わせてリンクを映します。武器は右手、弓や盾は左手、防具は体です。L3（左Ctrl）でアイテムのカットを表示、またはリンク全体に戻ります。オフ：ゲーム本来のカメラ。",
+    [UI_MENU_INV_CAM_TRANSITION] = "カメラの移動時間",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "カメラが1つのショットから次のショットへ移動するのにかかる時間（ミリ秒単位）。一度に切り替わるショットの数は0、デフォルトは350。",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "アイテムを映すまでの時間",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "カメラが自動的にアイテムを表示する前に、カーソルがアイテムの上にどれくらいの時間（秒単位）留まるかを設定します（デフォルトは10秒。0に設定すると、L3ボタンまたは左Ctrlキーを押したときにのみ表示されます）。",
+    [UI_MENU_INV_CAM_AUTO] = "すぐにアイテムを映す",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "カーソルが各アイテムに到達すると、カメラはすぐにそのアイテムに移動し、待機時間やL3の操作は必要ありません。",
+    [UI_MENU_PAD_LAYOUT_DESC] = "どのボタンを A にするか。Nintendo：Switch と同じく右のボタン。Xbox：Xbox コントローラーの表記どおり下のボタン（PlayStation コントローラーでは ×）。Western：Xbox と同じく A は下のボタンですが、X と Y は Switch と同じ位置なので、攻撃は左のボタン（Xbox では X、PlayStation では □）、ジャンプは上のボタンです。自動：Nintendo 表記のコントローラーでは Nintendo、それ以外では Xbox を選びます。ゲームのボタン表示をどのコントローラーにするかは「ボタン表示」で設定します。",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -5992,9 +6036,6 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "트리거 진동 (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Xbox 컨트롤러의 트리거도 진동시킵니다.",
     [UI_MENU_PAD_LAYOUT] = "버튼 배치",
-    [UI_MENU_PAD_LAYOUT_DESC] = "어느 버튼을 A로 할지입니다. Nintendo: Switch처럼 오른쪽 버튼. Xbox: Xbox 컨트롤러 표기대로 아래 버튼(PlayStation "
-                                "컨트롤러에서는 ×). 자동은 Nintendo 표기 컨트롤러에는 Nintendo를, 그 외에는 Xbox를 고릅니다. 게임의 버튼 표시에 어느 컨트롤러를 "
-                                "쓸지는 '버튼 표시'에서 설정합니다.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "자동",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A가 오른쪽)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A가 아래)",
@@ -7129,6 +7170,18 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "은은함 (1.20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "균형 (1.35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "확장 (1.50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "어떤 버튼이 A 버튼일까요? 닌텐도: 스위치와 마찬가지로 오른쪽 버튼입니다. Xbox: Xbox 컨트롤러에 표시된 대로 아래쪽 버튼입니다(플레이스테이션 컨트롤러의 십자 버튼). Western: Xbox와 마찬가지로 아래쪽 버튼이 A 버튼이고, 스위치에 있는 X와 Y 버튼의 위치에 X와 Y 버튼이 있습니다. 따라서 공격 버튼은 왼쪽 버튼(Xbox의 X 버튼, 플레이스테이션의 사각형 버튼)에, 점프 버튼은 위쪽 버튼에 위치합니다. 닌텐도 로고가 있는 컨트롤러는 자동으로 닌텐도로 설정되고, 그 외 컨트롤러는 Xbox로 설정됩니다. 게임에서 표시되는 컨트롤러 버튼 설정은 ‘버튼 안내’ 메뉴에서 변경할 수 있습니다.",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A가 아래, 공격이 왼쪽)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "설치된 모드에 맞게 적용됨: 재시작 후 적용됨",
+    [UI_MENU_GRP_INV_CAM] = "인벤토리 카메라",
+    [UI_MENU_INV_CAM] = "인벤토리 카메라",
+    [UI_MENU_INV_CAM_DESC] = "인벤토리에서 커서 아래 아이템에 맞춰 링크를 비춥니다. 무기는 오른손, 활이나 방패는 왼손, 방어구는 몸입니다. L3(왼쪽 Ctrl)로 아이템 장면을 보이거나 링크 전체로 돌아갑니다. 끄기: 게임 자체 카메라.",
+    [UI_MENU_INV_CAM_TRANSITION] = "카메라 이동 시간",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "카메라가 한 장면에서 다음 장면으로 부드럽게 이동하는 데 걸리는 시간(밀리초 단위, 한 번에 0컷; 기본값 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "아이템을 보여 주기까지",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "카메라가 자동으로 해당 항목을 보여주기 전에 커서 아래에 항목이 머무르는 시간(기본값은 10초; 0으로 설정하면 L3 버튼이나 왼쪽 Ctrl 키를 누를 때만 해당 항목이 표시됨).",
+    [UI_MENU_INV_CAM_AUTO] = "아이템을 바로 보여 주기",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "커서가 각 항목에 닿는 즉시 카메라가 해당 항목으로 이동하며, 대기하거나 L3 키를 누를 필요가 없습니다.",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -7441,10 +7494,6 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Rung cò (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Rung cả các cò của tay cầm Xbox.",
     [UI_MENU_PAD_LAYOUT] = "Bố cục nút",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Nút nào là A. Nintendo: nút bên phải, như trên Switch. Xbox: nút phía dưới, như ghi trên tay "
-                                "cầm Xbox (dấu X trên tay cầm PlayStation). Tự động chọn Nintendo cho tay cầm có nhãn "
-                                "Nintendo và Xbox cho các tay cầm khác. Biểu tượng tay cầm nào hiện trong game được đặt ở "
-                                "Biểu tượng nút.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Tự động", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A bên phải)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A phía dưới)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "đang dùng: %s",
