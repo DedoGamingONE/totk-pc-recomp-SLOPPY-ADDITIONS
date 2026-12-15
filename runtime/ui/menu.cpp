@@ -1747,6 +1747,16 @@ static void tab_color(float scale) {
         opt_text(UI_MENU_CG_CLARITY_SDR_ONLY);
     }
 
+    // Film look (SDR only in v1): vignette, grain and colour fringes in the grade's pass, before the HUD
+    opt_group(UI_MENU_GRP_CG_FILM);
+    if (!hdr) {
+        any_changed |= opt_slider("TOTK_COLOR_VIGNETTE", UI_MENU_CG_VIGNETTE, 0, 100, UI_MENU_CG_VIGNETTE_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_GRAIN", UI_MENU_CG_GRAIN, 0, 100, UI_MENU_CG_GRAIN_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_CHROMATIC", UI_MENU_CG_CHROMATIC, 0, 100, UI_MENU_CG_CHROMATIC_DESC, 5, "%.0f %%");
+    } else {
+        opt_text(UI_MENU_CG_FILM_SDR_ONLY);
+    }
+
     if (any_changed) cfg_set("TOTK_COLOR_PRESET", "custom");
 
     // 8.7 Output & HDR

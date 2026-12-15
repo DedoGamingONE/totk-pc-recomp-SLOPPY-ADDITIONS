@@ -96,6 +96,11 @@ seconds. Whether a chest is opened is not read from the save yet. **Hero Path** 
 recorded route on the current layer, with a dot at the newest point.
 An unknown visit means the slot did not supply a verified flag.
 
+Click a place or chest to **Mark as done** or **Mark as not done**; your mark wins over the save, and
+**Hide done places** hides them. Players of the old ZGW map edition can bring its progress and settings over
+with **Import old map progress…** and its `map-progress.json` (in `%APPDATA%`, in the old app's folder).
+Importing twice adds nothing, and marks for places this map does not show wait until they appear.
+
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
@@ -156,7 +161,8 @@ know are left out, since a mod's or tool's entry can hold a path.
 
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
-(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `tmp\` (copies
+(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` and
+`map-legacy\` (map choices, your marks and kept copies of imported old-map files), `tmp\` (copies
 while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 
 ## For developers

@@ -170,8 +170,8 @@ nothing says the place is unavailable. A selection survives a change of source w
 the new data; otherwise the panel says it is not on this map. Two places with the same name keep separate
 IDs (test_same_label_keeps_two_ids).
 
-The old patcher's external wiki links opened ZGW's own pages. The companion offers no external link: a
-vanilla destination needs a decision (see PLAN-companion section 7).
+The old patcher's external wiki links opened ZGW's own pages. The companion offers no external link: the
+map stays self-contained (the user's decision of 2026-12-16).
 
 ## Optional ZGW data
 
@@ -193,11 +193,42 @@ English messages differ from the game's revision (a 1.2.1 ZGW on a 1.4.3 RomFS) 
 revisions named. Like a missing or unreadable folder, it leaves the working map and the stored choice,
 and offers **Open vanilla map** for the session.
 
-Map tiles, places and visit flags come from vanilla in both modes. The map has no mod-only progress yet,
-so there is nothing to hide or restore; migrated completion (step 4) will be kept per ID across sources.
+Map tiles, places and visit flags come from vanilla in both modes. Marks on mod-only chests stay stored
+by their `ZGW/` IDs while vanilla is shown and return with **Vanilla + ZGW**.
+
+## Marks and the old map's progress
+
+**Mark as done** and **Mark as not done** set the player's own mark on a place or chest; **Clear my mark**
+removes it. A mark wins over the save's visit flag, and **Hide done places** hides marked-done and visited
+entries (a selected place stays shown). Marks live in `map-marks.json` and the display choices (story,
+chests, hide done, Hero Path) in `map-prefs.json`, both in the companion's state folder. `map-prefs.json`
+holds only what the player chose.
+
+The old ZGW-based map (`tools/compendium-patcher`) keeps its state in `map-progress.json` beside its own
+settings (`%APPDATA%\<its app name>\`), the same object it stores in browser storage under
+`zgw-complete-map:state:v1`. **Import old map progress…** reads that file, or an export of the browser
+storage holding the key, only after the player picks it: nothing is searched for. The import:
+
+- keeps the original file unchanged under `map-legacy/<sha256>.json`;
+- maps `hideCompleted` to **Hide done places**, a chest category in `enabledCats` to **Treasure chests** and
+  `heroKeepVisible` to **Hero Path**, only where the player has not chosen here yet;
+- takes every `manual` mark as pending and resolves it against the open map: `zgw:<actor hash hex>` to the
+  chest with that hash, `rom:loc:<location>` to the one place with that location name. The old map
+  numbered repeated location names in its own order, so those (174 of 1319 names on 1.2.1) stay pending,
+  as do Zelda Dungeon markers, quests and other kinds this map lacks. A mark the player set here wins.
+- counts only after `map-marks.json` and `map-prefs.json` read back as written; importing the same file
+  again changes nothing, and another file adds only IDs not yet seen.
+
+The old map's links still open: `#/map?chest=<hash>`, `?marker=<ID>`, `?layer=surface|sky|depths` and the
+view `?x=&y=&z=`. Live and window-capture settings have no counterpart and stay in the kept copy. The old
+patcher is untouched and keeps working (PLAN-companion section 7 item 4).
+
+Checked with test_old_map_import and on a copy of a real 1.0.8 map edition's `map-progress.json` with
+marks added: the ZGW chest and Kakariko resolved, the Zelda Dungeon marker stayed pending, a second
+import changed nothing.
 
 ## Open
 
-Opened chests, dungeon floors, manual progress migration, external wiki
-links, Linux desktop, packaged upgrade and frame-time measurements remain open. The map reads visit
-flags only, separately from quest or shrine completion.
+Opened chests, dungeon floors, Linux desktop, packaged upgrade and frame-time measurements remain open. The
+map reads visit flags only, separately from quest or shrine completion. The release checks and what they did not cover are in
+[map-release-checks.md](map-release-checks.md).

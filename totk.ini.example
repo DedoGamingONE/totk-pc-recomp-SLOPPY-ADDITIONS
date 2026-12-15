@@ -396,6 +396,9 @@
 # color_clarity = 0                  # 0 to 100 %
 # color_clarity_radius = 2.0         # 1.0 to 8.0 px
 # color_clarity_thresh = 5           # 0 to 20 %
+# color_vignette = 0                 # 0 to 100 %: darker corners, as through a lens (SDR only)
+# color_grain = 0                    # 0 to 100 %: moving film grain (SDR only)
+# color_chromatic = 0                # 0 to 100 %: colour fringes toward the corners (SDR only)
 # color_hdr_exposure = 0             # HDR profile parity (-2.0 to 2.0 EV)
 # color_hdr_temp = 0                 # -50 to 50
 # color_hdr_tint = 0                 # -50 to 50
