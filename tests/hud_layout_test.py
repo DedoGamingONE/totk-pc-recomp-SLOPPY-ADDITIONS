@@ -320,16 +320,15 @@ class HudLayoutTest(unittest.TestCase):
         self.assertEqual(skipped, [])
         self.assertEqual(data, full)
 
-    def test_cli_archive_rejects_prompts_and_missing_file(self):
+    def test_cli_archive_rejects_missing_file(self):
+        # --archive with --prompts is allowed: the prompts go on the mod's copy (runtime/romfs.c prompts_mod_files).
         with tempfile.TemporaryDirectory() as folder:
-            out, mod = Path(folder) / 'output', Path(folder) / 'mod.blarc.zs'
-            mod.write_bytes(b'')
-            for arguments in (['--archive', str(mod), '--prompts', 'xbox'], ['--archive', str(Path(folder) / 'none')]):
-                result = subprocess.run([sys.executable, str(TOOL), '--out', str(out), *arguments], capture_output=True,
-                                        text=True)
-                self.assertEqual(result.returncode, 2, result.stderr)
-                self.assertIn('--archive', result.stderr)
-                self.assertFalse(out.exists())
+            out = Path(folder) / 'output'
+            result = subprocess.run([sys.executable, str(TOOL), '--out', str(out), '--archive', str(Path(folder) / 'none')],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn('--archive', result.stderr)
+            self.assertFalse(out.exists())
 
     def test_default_names_and_explicit_output(self):
         source = TOOL.read_text().split("index = json.loads", 1)[0]
