@@ -1155,8 +1155,9 @@ static void *plain_mod_heapdef(size_t *n, const char **who) {
     }
     return NULL;
 }
-static void heapdef_overlay(void) {
-    if (!res_heap_extra_kib() && !res_tex_heap_extra_bytes() && !res_grass_heap_extra_kib()) return;
+static int heapdef_overlay(void) {
+    if (!res_heap_extra_kib() && !res_tex_heap_extra_bytes() && !res_grass_heap_extra_kib()
+        && !draw_distance_actor_heap_extra_kib()) return 0;
     static const char keeps[] = "the game keeps its own resolution";
     Overlay *base;
     size_t n;
@@ -1172,9 +1173,12 @@ static void heapdef_overlay(void) {
             rt_log("RomFS: %s: the game's own HeapDef with the mod's texture heap growth in place of the mod's table",
                    mods_at(base->mod - 1)->name);
     }
-    int ok = in && res_heapdef_build(in, n, &out, &out_n);
+    int actor_grown = 0;
+    int ok = in && res_heapdef_build(in, n, &out, &out_n, &actor_grown);
     free(in);
-    if (ok && serve_generated(HEAPDEF, base, out, out_n, "resolution", "grown heaps", keeps)) res_heapdef_served();
+    if (!ok || !serve_generated(HEAPDEF, base, out, out_n, "resolution", "grown heaps", keeps)) return 0;
+    res_heapdef_served();
+    return actor_grown;
 }
 
 // The player camera's pack with its stick speeds multiplied by TOTK_STICK_SENS (camera_speed.c). The base is an
@@ -1227,6 +1231,51 @@ static void elink_overlay(void) {
     static const char *const names[] = {"ELink2/elink2.Product.110.belnk.zs", "ELink2/elink2.Product.140.belnk.zs",
                                         "ELink2/elink2.Product.100.belnk.zs"};
     packed_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
+}
+
+// Draw Distance: TOTK_DRAW_DISTANCE scales static actor radii in RSDB/ActorInfo.Product.*.rstbl.byml.zs
+// and widens the LOD middle band in Pack/ResidentCommon.pack.zs. The base is the RomFS original
+// (or a mod's pack if it replaces one of them); the dictionary is Pack/ZsDic.pack.zs.
+// The actor table uses zs.zsdic, the LOD pack uses pack.zsdic; the dict ID is matched automatically.
+#define ACTORINFO_PATTERN "RSDB/ActorInfo.Product."
+#define RESIDENT_COMMON "Pack/ResidentCommon.pack.zs"
+
+static int find_actorinfo_index(void) {
+    for (uint64_t i = 0; i < file_count; i++) {
+        const char *n = entry_name(entry(i));
+        if (!strncmp(n, ACTORINFO_PATTERN, strlen(ACTORINFO_PATTERN)) &&
+            strstr(n, ".rstbl.byml.zs"))
+            return (int)i;
+    }
+    return -1;
+}
+
+static void draw_distance_overlay(int actor_grown) {
+    if (!draw_distance_actor_heap_extra_kib()) return;
+    static const char keeps[] = "the game keeps its own draw distances";
+    Overlay *base, *dic_base;
+    size_t dn, n, out_n;
+    void *dic = read_served("Pack/ZsDic.pack.zs", &dic_base, &dn, keeps);
+    if (!dic) return;
+
+    int actor_idx = find_actorinfo_index();
+    if (!actor_grown) {
+        rt_log("draw_distance: actor radii unchanged because the actor heap could not be grown");
+    } else if (actor_idx < 0) {
+        rt_log("draw_distance: no ActorInfo table in RomFS");
+    } else {
+        const char *name = entry_name(entry((uint64_t)actor_idx));
+        void *in = read_served(name, &base, &n, keeps), *out;
+        if (in && draw_distance_pack_build(name, 1, in, n, dic, dn, &out, &out_n))
+            serve_generated(name, base, out, out_n, "draw_distance", "actor distances", keeps);
+        free(in);
+    }
+
+    void *in = read_served(RESIDENT_COMMON, &base, &n, keeps), *out;
+    if (in && draw_distance_pack_build(RESIDENT_COMMON, 0, in, n, dic, dn, &out, &out_n))
+        serve_generated(RESIDENT_COMMON, base, out, out_n, "draw_distance", "LOD scale", keeps);
+    free(in);
+    free(dic);
 }
 
 // The button prompts' folders (input_prompts_folder) and whether each had a manifest next to romfs-index.bin at start;
@@ -1543,13 +1592,14 @@ static void overlay_init(void) {
     layout_overlay(port_layout, out[0], out[1], wide);
     restbl_overlay();
     lw_count_end(LW_FILES);
-    heapdef_overlay();
+    int actor_grown = heapdef_overlay();
     camera_overlay();
     slink_overlay();
     elink_overlay();
     dialogue_hint_overlay();
     static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
     packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
+    draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
     for (size_t k = 1; k < noverlay; k++)   // overlay_contest left one per file; the generated ones replace in place

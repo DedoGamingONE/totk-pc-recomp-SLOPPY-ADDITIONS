@@ -58,6 +58,15 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Hide HUD works at the game's own resolution:** the HUD hide key (F12), its controller combo, *Hide game HUD*
+  and the free camera's auto-hide left the HUD and the button prompts on screen unless the game resolution was
+  raised. The game draws its HUD after scaling the picture up to the output size, and the hide looked only at the
+  smaller scene size. It now covers the output size too, so hearts, the map, the icons, text and the prompts near
+  objects all disappear. The game's own menus (the inventory, the map) and their blurred backdrop stay whole while
+  the HUD is hidden, and the hide works the same with `replay_workers` and every scene upscaler.
+- **Gamepad only:** Controls → Gamepad only (`gamepad_only`, off by default). While a controller is connected the
+  keyboard and mouse no longer reach the game and the pointer stays free, so a stray click or key press does nothing;
+  unplug the controller and they work again. Thanks to ShannoonRuaaa (upstream #1861).
 - **Western button layout:** Controls → Button layout gains Western (A bottom, attack left). A and B sit as on an
   Xbox pad (confirm and interact on the bottom button, cancel on the right), while attack and jump keep their Switch
   places: attack on the left button (X on Xbox, □ on PlayStation) and jump on the top one. With Xbox or PlayStation
@@ -76,6 +85,23 @@ The latest setup includes the features below. Each dated entry records what chan
   pinned them. `bind_` lines gain `pad:face_a` to `pad:face_y` for this. Other names stay physical buttons. The game's
   prompts follow the layout from the next start with Button prompts set to Xbox or PlayStation. A remapped button
   still shows the prompt of its Switch button.
+- **Draw distance presets:** Screen → Draw distance (`draw_distance`) keeps scenery such as rocks, trees and ruins
+  drawn 1.20×, 1.35× or 1.50× further out and widens the middle level of detail. It grows the actor heaps by 32 or
+  64 MiB, counted in the same memory budget as the shadow map, grass range and texture heap. Off by default. Restart to
+  apply.
+- **Exit to Desktop in the game's own menus (game 1.4.3):** Controls → *Exit to Desktop in the game's menus*
+  (`exit_buttons`) adds the button above *To Title Screen* on the pause menu's System tab and at the bottom of the
+  title menu. It asks first. Off by default.
+- **Start menu and desktop shortcuts:** an install or update from the setup window ends with a Start menu entry,
+  *TotK Recomp SLOPPY ADDITIONS*, and a desktop shortcut; untick *Create a desktop shortcut* under Options & details
+  to skip the desktop one. Rebuilds for mods and self-updates leave your shortcuts as they are. On Linux the AppImage
+  adds an applications menu entry instead.
+- **72 and 80 FPS** in the frame rate list (72 divides 144 Hz evenly, 80 divides 240 Hz).
+- **Upstream TotK Recomp 0.5.3:** the rest of the release is merged. It brings swapchain and device-loss hardening,
+  shader and pipeline cache recovery, the previous grass cut map kept for a late fence (`wb_grass_lag`) and GPU sample
+  weighting, plus installer updates that keep the automatic game language and restore the build kit when an update is
+  cancelled. This fork's own updater and installer window stay as they are. Thanks to Valiantsin Dzerakh,
+  ShannoonRuaaa, TromptZ, dx09271, Jaxx497, itaskaev2 and byronlai99.
 
 ## 1.4.8 — 2026-12-14
 
