@@ -2550,7 +2550,12 @@ static struct {
 } feedback_bindings;
 // Reuse the first hazardous draw's snapshot while the frame and attachment set match. This approximates soft
 // materials blending against an earlier opaque scene, avoiding a copy and render pass restart for every mesh.
-// It intentionally does not include intervening writes to the same attachments; mode 2 copies before every draw.
+// Writes by draws that read the snapshot themselves are left out of it; mode 2 copies before every draw. A write by
+// any other draw or a clear drops it (feedback_snap_written, TOTK_FEEDBACK_SNAP_WRITES): the scene it holds is then
+// out of date. Without that, an eligible draw earlier in the frame could snapshot linear depth before the terrain was
+// drawn, and the field geoglyphs (fragment shader a3f389d1ef445d5c), which rebuild their position from that depth
+// and discard outside their box, vanished in every frame with such a decal before them.
+// Measured: game 1.2.1, Hyrule Field near geoglyph 04, frame dump pass 104.
 static struct { uint64_t sig, gen; VkImage image; FeedbackCopy *copy; } feedback_pass_snap;
 static nvn_hmap feedback_cutouts;
 
@@ -2635,7 +2640,7 @@ static uint64_t feedback_pass_sig(const VkExec *ex) {
 // plus a running summary. A player's run then says which feedback draws the snapshot covers and what copying every
 // eligible material would cost there.
 static struct {
-    uint64_t draws, eligible, copied, cutout, blended, own, skipped, last[7];
+    uint64_t draws, eligible, copied, cutout, blended, own, skipped, stale, last[8];
     struct { const GfxShader *fs; uint32_t mask, wmask, blend_en; uint8_t ncolor, cut, blend, copied; } seen[48];
     int nseen;
 } fb_stat;
@@ -2677,14 +2682,37 @@ static void feedback_window(void) {
     if (++calls & 4095 || !feedback_debug()) return;
     rt_log("vk_exec: feedback window: %llu feedback draws, %llu eligible attachments, %llu snapshots taken, "
            "%llu skipped (not cutout, blended or self-readable), %llu cutout shaders, %llu blended draws, "
-           "%llu draws reading their own colour",
+           "%llu draws reading their own colour, %llu reusable snapshots dropped by a later write",
            (unsigned long long)(fb_stat.draws - fb_stat.last[0]), (unsigned long long)(fb_stat.eligible - fb_stat.last[1]),
            (unsigned long long)(fb_stat.copied - fb_stat.last[2]), (unsigned long long)(fb_stat.skipped - fb_stat.last[6]),
            (unsigned long long)(fb_stat.cutout - fb_stat.last[3]),
-           (unsigned long long)(fb_stat.blended - fb_stat.last[4]), (unsigned long long)(fb_stat.own - fb_stat.last[5]));
+           (unsigned long long)(fb_stat.blended - fb_stat.last[4]), (unsigned long long)(fb_stat.own - fb_stat.last[5]),
+           (unsigned long long)(fb_stat.stale - fb_stat.last[7]));
+    fb_stat.last[7] = fb_stat.stale;
     fb_stat.last[0] = fb_stat.draws, fb_stat.last[1] = fb_stat.eligible, fb_stat.last[2] = fb_stat.copied;
     fb_stat.last[3] = fb_stat.cutout, fb_stat.last[4] = fb_stat.blended, fb_stat.last[5] = fb_stat.own;
     fb_stat.last[6] = fb_stat.skipped;
+}
+
+// TOTK_FEEDBACK_SNAP_WRITES: 1 (the default) drops the reusable snapshot at a write by another draw or a clear of
+// its source; 0 keeps it for the rest of the frame, as before.
+static int feedback_snap_writes(void) {
+    static int on = -1;
+    if (on < 0) on = cfg_int("TOTK_FEEDBACK_SNAP_WRITES");
+    return on;
+}
+
+// The reusable snapshot (feedback_pass_snap) no longer matches its source: the next eligible draw copies again.
+static void feedback_snap_written(void) {
+    feedback_pass_snap.copy = NULL;
+    if (feedback_debug()) fb_stat.stale++;
+}
+
+// A clear of colour attachment slot of the open pass (vk_exec.c clear_attachment) changes what a snapshot of it holds.
+void vk_exec_feedback_cleared(const VkExec *ex, uint32_t slot) {
+    if (!ex->chunked && feedback_pass_snap.copy && slot < 8 && ex->color[slot].image == feedback_pass_snap.image &&
+        feedback_snap_writes())
+        feedback_snap_written();
 }
 
 typedef struct { VkImage image; VmaAllocation alloc; ViewNode *views; } FeedbackRetired;
@@ -2916,6 +2944,18 @@ static void feedback_barrier(VkExec *ex, uint32_t m) {
 // marked and returns 0.
 static uint32_t feedback_written(VkExec *ex, const VkPipeState *s, uint32_t fbl) {
     if (vk_ctx()->feedback == VK_FEEDBACK_OFF) return 0;
+    if (!ex->chunked && feedback_pass_snap.copy && feedback_snap_writes()) {
+        // This draw's snapshot bindings are the ones feedback_prepare just recorded (feedback_reads).
+        int reads_snap = 0;
+        for (uint32_t k = 0; k < feedback_nreads; k++)
+            if (feedback_reads[k].copy == feedback_pass_snap.copy) reads_snap = 1;
+        if (!reads_snap)
+            for (uint32_t i = 0; i < ex->pass_ncolor; i++)
+                if (ex->color[i].image == feedback_pass_snap.image && vk_pipeline_target_wmask(s, (int)i)) {
+                    feedback_snap_written();
+                    break;
+                }
+    }
     if (ex->depth.image && !(ex->fb_dirty & 0x100) && ((s->ds.dt && s->ds.dw) || s->ds.st)) ex->fb_dirty |= 0x100;
     uint32_t w = 0;
     for (uint32_t i = 0; i < ex->pass_ncolor; i++)

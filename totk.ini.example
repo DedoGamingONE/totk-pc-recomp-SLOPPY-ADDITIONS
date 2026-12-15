@@ -4,13 +4,13 @@
 # '#' and ';' start a comment; [sections] only group lines.
 
 [frame rate]
-# Frame rate limit: 30, 40, 45, 60, 90, 120, 144, any whole rate from 30 to 240, or display (the refresh rate of the
+# Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, any integer from 30 to 240, or display (the refresh rate of the
 # window's monitor, at most 240). A higher rate gives 240: above it the game's physics runs out of memory. Above 60
 # is experimental and needs realtime = 1. Changes while the game runs take effect at once.
 # With mailbox or fifo presentation (vk_present, the default) a frame reaches the screen at a vertical blank, so a limit
 # that does not divide the monitor's refresh rate keeps each frame on screen for a different number of refreshes. On a
 # 320 Hz monitor 80, 64, 40 and 32 divide it and 90 does not: 90 fps alternates 3 and 4 refreshes per frame, which reads
-# as judder while the frame counter still shows 90. Likewise on 240 Hz 60, 48 and 40 divide it and on 144 Hz 72, 48 and
+# as judder while the frame counter still shows 90. Likewise on 240 Hz 80, 60, 48 and 40 divide it and on 144 Hz 72, 48 and
 # 36 do, while 60 does not. vk_present = immediate shows a frame as soon as it is presented, without this quantisation,
 # at the cost of tearing. A monitor running with variable refresh (FreeSync, G-Sync) follows the frames instead, so
 # there any limit inside its range is even.
@@ -443,6 +443,12 @@
 # heap to grow with it, so a percentage that does not fit beside the shadow map is lowered and logged rather than left to
 # fail at start.
 # grass_range = 100
+# Draw distance for static scenery (terrain props, trees, rocks, ruins, caves): scales the display and load radii
+# (1.20x, 1.35x, 1.50x) and widens the LOD middle band (50 -> 60, 70, 80 m). Display radius capped at 1000 m;
+# load radius at least 20 m beyond display and capped at 1050 m. To avoid Panic Blood Moons with high grass range
+# the actor heap grows by 32 MiB (subtle/balanced) or 64 MiB (extended). Game versions 1.1.0, 1.2.1 and 1.4.3.
+# Read at start.
+# draw_distance = off
 # Steady detail under load: 1 skips the game's setup for lowering model and texture detail when the frame rate drops,
 # as the emulator mod "Disable LOD Quality Reduction" does (set steady); 0 (the default) leaves it. Leave it off on weak
 # PCs, where that drop keeps the frame rate up. Game versions 1.1.0, 1.2.1 and 1.4.3. Read at start.
@@ -618,7 +624,7 @@
 
 [discord]
 # Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the
-# local IPC of a running Discord client. 1 = on; the Menu tab of the settings menu (F1) switches it too, and the
+# local IPC of a running Discord client. 1 = on; the Game tab of the settings menu (F1) switches it too, and the
 # change reaches the presence thread at once.
 # discord_rpc = 0
 # The application whose name and artwork the status shows. The default is the project's own application,
@@ -719,8 +725,10 @@
 # blue, gold or crimson sets the lightbar colour. Changes take effect at once.
 # dualsense_led = default
 # Which gamepad button is Switch A: nintendo (by position: east A, south B, west Y, north X), xbox (south A, east B,
-# west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad) or auto (nintendo for a pad with Nintendo
-# labels, xbox for the others). The bind_ lines below apply on top. Changes while the game runs take effect at once.
+# west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad), western (south A, east B as with xbox,
+# west Y, north X as on a Switch: attack on the left button, X on Xbox and square on PlayStation) or auto (nintendo for
+# a pad with Nintendo labels, xbox for the others). The bind_ lines below apply on top. Changes while the game runs
+# take effect at once.
 # 0.1.9's xbox_prompts is read as nintendo with prompts = xbox.
 # pad_layout = auto
 # The gamepad while the game window has no focus (Linux; on Windows it always plays): 1 keeps it playing behind other
@@ -728,8 +736,9 @@
 # (the Quick Access menu in SteamOS's Game Mode) get the gamepad while they are open. Read at start.
 # pad_background = auto
 # The buttons the game's prompts show: nintendo (the game's own), xbox (LB RB LT RT, Menu, View and a d-pad cross,
-# and A B X Y as labelled on the button pad_layout presses: with nintendo, A shows as B and X as Y), playstation
-# (○ × △ □, L1 R1 L2 R2, Options and Share, on the button pad_layout presses: with nintendo, A shows as ○), or pc
+# and A B X Y as labelled on the button pad_layout presses: with nintendo, A shows as B and X as Y; with western, X
+# shows as Y), playstation (○ × △ □, L1 R1 L2 R2, Options and Share, on the button pad_layout presses: with nintendo,
+# A shows as ○; with western, Y shows as □), or pc
 # (the key or mouse button the keyboard defaults press each button with: E, Shift, Space, left click, Q, R, right
 # click, F, Tab, M, 1 to 4, W A S D, Ctrl, C, and the mouse for the right stick, whatever pad_layout). Read at start
 # (docs/controls.md, "Xbox and PlayStation button prompts", "PC button prompts").
@@ -803,6 +812,11 @@
 # gamepad is in use and captures it again on a key press or a click in the window (that click does not reach the
 # game; moving the mouse alone does not capture it). Changes while the game runs.
 # mouse_camera = on
+# Exit to Desktop in the game's own menus, 1.4.3 only. 1: the System tab of the pause menu shows Exit to Desktop above
+# To Title Screen, and the title menu shows it at the bottom (where a Switch 2 without the upgrade pack shows Nintendo
+# Switch 2 Edition). It asks first, then closes the game as Quit game in this menu does: progress since the last save
+# is lost. 0 (the default) leaves both menus as the game ships them. Read at start.
+# exit_buttons = 0
 # Mouse camera sensitivity (0 to 10; 0 = no mouse camera and no cursor capture). With mouse_mode = direct, 1 turns the
 # camera 0.08 degrees per count, the same in every camera mode (about 14.3 cm a turn at 800 DPI).
 # mouse_sens = 1

@@ -24,15 +24,15 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 
 | Feature | What it does | Status |
 |---|---|---|
-| **Third cheat tranche** | Eight more native switches, among them horse stamina, gloom, companions, faster weapon and bow charge, quick-fire and the Master Sword beam. | Planned |
+| **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
 | **Teleport** | Move Link to a chosen point. | Planned |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
-| **Time control** | Speed up, slow down or stop the day clock. | Planned |
+| **Time control** | Speed up, slow down or stop the day clock. | Partly done: time stop and 2/3/4x day length are native cheats |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
 | **Free Autobuild** | Autobuild without spending zonaite. | Later |
-| **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Later |
+| **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Done on 1.2.1: the *Remove 21 Zonai spawn limit* cheat (1.4.6) |
 | **Weather control** | Choose the weather. | Later: after time control |
-| **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done |
+| **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done: shipped |
 | **Better inventory** | In the inventory screen: turn Link with the right stick, zoom to the head, torso or legs for an armour piece, preview armour on Link before equipping it, and cycle camera poses. Rotation and zoom come first; preview and poses after them. Our own code, so it works beside ZGW. | Later |
 | **Ascend upgrades** | The other half of the Ultimate Ascend mod: a larger Ascend search range and ascending through the Depths ceiling. | Later: after Descend |
 | **More rooms in a house** | [Dream Home Limit++](docs/mods.md#dream-home-limit-on-121-and-143) allows 128 rooms on both builds. | Needs a save and reload test above 15 rooms |
@@ -44,7 +44,7 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 | Feature | What it does | Status |
 |---|---|---|
 | **True pause** | Freeze the game on one frame, for screenshots and for checking a picture. | Planned |
-| **Benchmark suite** | Fixed scenes that report their frame times as a file, so cards and settings can be compared. | Planned |
+| **Benchmark suite** | Fixed scenes that report their frame times as a file, so cards and settings can be compared. | Partly done: the 60-second [community benchmark](README.md#community-performance) (`Ctrl+F11`) |
 | **Camera smoothing** | A smoother mode for the game's own camera, if the existing one isn't enough. | Planned |
 | **High frame rate notes** | Document the frame rate the game's physics can take (240 fps is measured). | Planned |
 | **Cinematic sequencer** | Keyframes that hold the free camera, the time of day and the weather, played back as one shot, saved and loaded as files, with a jump to a keyframe's spot. | Later: after time and weather control |
