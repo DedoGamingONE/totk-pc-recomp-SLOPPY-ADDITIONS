@@ -62,6 +62,32 @@ in the same format the game uses, so the game and the companion read each other'
 - **Export as .zip** writes a `.zip` of your save to your Desktop, with the save files at the top of the zip as emulators and
   JKSV expect.
 
+## Compendium
+
+Open **Compendium** with the game closed or on another monitor while playing. If the install has no
+available map, choose the vanilla `romfs` folder containing `index.json` and `romfs.bin`. The companion
+remembers a successful choice. Cancelling leaves the previous map intact. No additional app is required.
+
+Search the selected layer, filter by category and click a place to see its coordinates. Surface uses the
+revealed map. Sky and Depths are previews. A save or backup supplies visit flags for the chosen slot.
+An unknown visit means the slot did not supply a verified flag.
+
+**Follow live position** temporarily requests coordinates from a running game. Select it each time
+you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
+A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
+The independent **F1 › General › Coordinates feed** setting stays as you set it. Older builds need
+that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.
+
+The companion renews a local request once a second next to the position file. On Windows this is
+`%LOCALAPPDATA%\TotK Recomp\live-position.json.request`. Linux uses
+`$XDG_RUNTIME_DIR/totk-recomp-live-position.json.request` or, without a desktop runtime directory,
+`$HOME/.local/state/totk-recomp/live-position.json.request`. No runtime network connection is involved.
+
+The setup kit compiles the port's CPU decoder on first use in each session. Run
+`python tests/companion_map_test.py` from the kit with the test file copied under `tests/` and
+`COMPANION_TEST_ROMFS` set to a private vanilla folder to include the real-input check.
+See the [map audit](map-feature-audit.md) for coverage and outstanding checks.
+
 ## Mods
 
 The **Mods** page has three tabs.
@@ -113,7 +139,7 @@ while a page reads them). Deleting the folder resets the companion; it holds not
 
 The code is `installer/companion/` (see its `__init__.py`). Why this design, and what it replaced: the companion plan's
 host decision (a browser in app mode served by the setup's own Python, rather than WebView2): no new package in the
-setup's Python, one host for Windows and the AppImage, and the map's Leaflet page runs unchanged.
+setup's Python, one host for Windows and the AppImage, and the map uses the same Leaflet renderer.
 
 - The server listens on 127.0.0.1 only, on a random port. Every request must carry `Host: 127.0.0.1:<port>`, and every
   `/api/` call this run's token (header `X-Companion-Token`, or `?t=` for the event stream and downloads). POSTs
