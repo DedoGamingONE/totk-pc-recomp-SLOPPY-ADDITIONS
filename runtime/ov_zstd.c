@@ -1,7 +1,8 @@
 // The game's zstd decoder on the host's libzstd. Most RomFS files of TotK 1.4.3 are zstd frames, many with a
 // dictionary from Pack/ZsDic.pack.zs; the decoder is BSD zstd linked into main. The patch set "zstd"
-// (recomp/patches-v143.txt) sends every call of ZSTD_decompressMultiFrame (main+0x3a1f0) and of ZSTD_decompress_usingDDict
-// (main+0x3a1e0) to the two host functions below, on the patch page. Lifted, the decoder ran its literal and match
+// (recomp/patches-v143.txt, patches-v121.txt) sends every call of ZSTD_decompressMultiFrame (1.4.3 main+0x3a1f0,
+// 1.2.1 main+0x7bd0b0) and of ZSTD_decompress_usingDDict (1.4.3 main+0x3a1e0, 1.2.1 main+0x7bd0a0) to the two host
+// functions below, on the patch page. Lifted, the decoder ran its literal and match
 // copies as chains of small functions with the registers in Cpu; here the same frames decode in native code.
 //
 // - Results match the guest's: libzstd decodes the same format, and every result that is an error goes to the guest
@@ -29,8 +30,9 @@
 
 #ifdef RT_PATCH_PAGE
 
-#define GUEST_MULTIFRAME 0x700003a1f0ull   // 1.4.3 main: ZSTD_decompressMultiFrame (only 1.4.3 has the patch sites)
-#define GUEST_USING_DDICT 0x700003a1e0ull  // ZSTD_decompress_usingDDict
+// The guest decoder, for fallbacks and checks. Only 1.2.1 and 1.4.3 have the patch sites.
+#define GUEST_MULTIFRAME (rt_game_version == 121 ? 0x70007bd0b0ull : 0x700003a1f0ull)   // ZSTD_decompressMultiFrame
+#define GUEST_USING_DDICT (rt_game_version == 121 ? 0x70007bd0a0ull : 0x700003a1e0ull)  // ZSTD_decompress_usingDDict
 #define HOST_MULTIFRAME (RT_PATCH_PAGE + 0xff0)
 #define HOST_USING_DDICT (RT_PATCH_PAGE + 0xfe0)
 #define AWAY_BYTES (64u << 10)

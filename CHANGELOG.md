@@ -24,6 +24,10 @@ The latest setup includes the features below. Each dated entry records what chan
   under *F1 › General › Language* and merge `.tkcl` mods such as ZGW across every shipped game locale.
 - **Community performance reports:** press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) for a 60-second run
   exported as a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`.
+- **Problem reports:** press **Ctrl+F8** (or *F1 › Advanced › Save problem report*) to save one zip with the last 20
+  seconds as a video, a screenshot, the frame times and inputs of those seconds, the log, your settings and mods, sized
+  to attach on Discord. The video needs *Problem recorder* on (Advanced tab, off by default); the Windows user and
+  computer names are taken out.
 - **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
   GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
 - **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
@@ -83,6 +87,10 @@ The latest setup includes the features below. Each dated entry records what chan
   first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
   folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
   game closed.
+- **Companion › Mods:** your mods in the game's order, to move, switch on or off and remove (moved aside, never
+  deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
+  open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
+  untested, and UltraCam and WiiXLaunch are refused.
 - **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
   last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
   It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
@@ -151,6 +159,10 @@ In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, m
 - **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
   start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
   is cut short safely if it ever runs out.
+- **Faster file loading on 1.2.1:** the game's zstd decoder now runs on the host's libzstd on 1.2.1 too, as it
+  already did on 1.4.3 (`TOTK_ZSTD_NATIVE`, on by default). In a test load of a ZGW save the host decoded 16,385
+  frames (268 MiB in, 764 MiB out) in 808 ms where the game's own decoder took 1,485 ms, with no differences in
+  `TOTK_ZSTD_CHECK=1` mode.
 - **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
   and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
   start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,

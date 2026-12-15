@@ -17,6 +17,9 @@ root = tkinter.Tk(); root.withdraw(); root.attributes('-topmost', True)
 kind = sys.argv[1]
 if kind == 'folder':
     p = filedialog.askdirectory(title='Pick the save folder (Ryujinx, yuzu, Eden, JKSV or Checkpoint)')
+elif kind == 'mod':
+    p = filedialog.askopenfilename(title='Pick a mod archive', filetypes=[('Mod archive', '*.zip *.7z *.rar *.tkcl'),
+                                                                          ('All files', '*.*')])
 else:
     p = filedialog.askopenfilename(title='Pick a save .zip', filetypes=[('Zip archive', '*.zip'), ('All files', '*.*')])
 sys.stdout.write(p or '')
@@ -48,7 +51,7 @@ def _guard(fn):
 
 @route('POST', '/api/pick')
 def _pick(app, query, body):
-    kind = 'folder' if (body or {}).get('kind') == 'folder' else 'zip'
+    kind = (body or {}).get('kind') if (body or {}).get('kind') in ('folder', 'mod') else 'zip'
     py = Path(sys.executable)
     if py.name.lower() == 'pythonw.exe':
         py = py.with_name('python.exe') if py.with_name('python.exe').is_file() else py

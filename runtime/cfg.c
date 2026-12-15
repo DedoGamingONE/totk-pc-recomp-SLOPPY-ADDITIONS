@@ -493,6 +493,8 @@ static const char *const known[] = {
     "PROBE_MOVIE",
     "PROBE_MOVIE_BENCH",
     "PROBE_MOVIE_SHOT",
+    "PROBLEM_REC",
+    "PROBLEM_REPORT_AT",
     "PROFILE",
     "PROFILER_VIEW",
     "PROFILE_CHAINS",
@@ -886,6 +888,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"AUTOBUILD_GUARD", "performance"},
     {"TRACE", "diagnostics"},
     {"FLIGHT", "diagnostics"},
+    {"PROBLEM_REC", "diagnostics"},
     {"PASS_CRUMBS", "diagnostics"},
     {"PASS_TIMES", "diagnostics"},
     {"ADDR_REPORT", "diagnostics"},
@@ -1303,6 +1306,8 @@ static const CfgMeta metas[] = {
     // diagnostics
     {"TRACE", "", NULL, RESTART},
     {"FLIGHT", "0", "0|1", RESTART},
+    // problem_report.c: the last 20 s of video for a problem report (Ctrl+F8); the present picks a change up at once
+    {"PROBLEM_REC", "0", "0|1", LIVE},
     {"FLIGHT_SPIKE_MS", "100", "0..60000", RESTART},
     {"WB_FENCE_LIMIT", "65536", "0..1073741824", RESTART},
     {"WB_MERGE", "1", "0|1", RESTART},
