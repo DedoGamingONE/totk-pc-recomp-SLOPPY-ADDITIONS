@@ -420,40 +420,65 @@ static int pack_patch(uint8_t *raw, size_t size, void *ctx) {
     return c->changed > 0;
 }
 
-// Unpacks a pack.zsdic pack, patches it and packs it again (the same steps as sound_mutes.c repack).
+// The dictionaries of Pack/ZsDic.pack.zs. The game's packs name theirs by ID (most use pack.zsdic, Bootup another
+// one); a mod may compress its copy without a dictionary, or with one but without writing the ID in the frame.
+typedef struct {
+    const uint8_t *at[8];
+    size_t n[8];
+    int count;
+} Dicts;
+
+static void dict_add(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    Dicts *d = ctx;
+    if (strstr(name, ".zsdic") && d->count < 8) {
+        d->at[d->count] = data;
+        d->n[d->count++] = size;
+    }
+}
+
+// Unpacks a pack, patches it and packs it again the way it came: with the same dictionary, or none.
 #define MAX_RAW (64u << 20)
 static int repack(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
                   size_t *out_n, PackCtx *ctx) {
-    int ok = 0;
+    int ok = 0, used = -1;   // the dictionary the frame decompressed with; -1 none
     uint8_t *dics = NULL, *raw = NULL;
-    ZSTD_DDict *dd = NULL;
-    ZSTD_CDict *cd = NULL;
     void *z = NULL;
-    unsigned long long dn = ZSTD_getFrameContentSize(zsdic, zsdic_n);
-    size_t dic_at, dic_n;
+    Dicts d = {0};
+    unsigned long long dn = ZSTD_getFrameContentSize(zsdic, zsdic_n), rn = ZSTD_getFrameContentSize(in, n);
     if (dn == ZSTD_CONTENTSIZE_UNKNOWN || dn == ZSTD_CONTENTSIZE_ERROR || dn > MAX_RAW || !(dics = malloc((size_t)dn)) ||
-        ZSTD_decompress(dics, (size_t)dn, zsdic, zsdic_n) != dn ||
-        !sarc_member(dics, (size_t)dn, "pack.zsdic", &dic_at, &dic_n)) {
-        rt_log("scenery: %s: no pack.zsdic in Pack/ZsDic.pack.zs", what);
+        ZSTD_decompress(dics, (size_t)dn, zsdic, zsdic_n) != dn || !restbl_sarc_each(dics, (size_t)dn, dict_add, &d)) {
+        rt_log("scenery: %s: cannot read Pack/ZsDic.pack.zs", what);
         goto done;
     }
-    unsigned long long rn = ZSTD_getFrameContentSize(in, n);
+    if (rn == ZSTD_CONTENTSIZE_UNKNOWN || rn == ZSTD_CONTENTSIZE_ERROR || rn > MAX_RAW || !(raw = malloc((size_t)rn))) {
+        rt_log("scenery: %s: expected a zstd frame with a size", what);
+        goto done;
+    }
     unsigned id = ZSTD_getDictID_fromFrame(in, n);
-    dd = ZSTD_createDDict(dics + dic_at, dic_n);
-    if (!dd || id != ZSTD_getDictID_fromDDict(dd) || rn == ZSTD_CONTENTSIZE_UNKNOWN ||
-        rn == ZSTD_CONTENTSIZE_ERROR || rn > MAX_RAW || !(raw = malloc((size_t)rn))) {
-        rt_log("scenery: %s: expected a pack.zsdic frame with a size", what);
+    size_t got = 0;
+    ZSTD_DCtx *dctx = ZSTD_createDCtx();
+    for (int i = -1; dctx && i < d.count; i++) {   // -1: no dictionary
+        if (i >= 0 && id && ZSTD_getDictID_fromDict(d.at[i], d.n[i]) != id) continue;
+        if (i < 0 && id) continue;
+        got = i < 0 ? ZSTD_decompressDCtx(dctx, raw, (size_t)rn, in, n)
+                    : ZSTD_decompress_usingDict(dctx, raw, (size_t)rn, in, n, d.at[i], d.n[i]);
+        if (!ZSTD_isError(got) && got == rn) {
+            used = i;
+            break;
+        }
+    }
+    ZSTD_freeDCtx(dctx);
+    if (ZSTD_isError(got) || got != rn) {
+        rt_log("scenery: %s: cannot unpack it (dictionary %u)", what, id);
         goto done;
     }
-    ZSTD_DCtx *dctx = ZSTD_createDCtx();
-    size_t got = dctx ? ZSTD_decompress_usingDDict(dctx, raw, (size_t)rn, in, n, dd) : 0;
-    ZSTD_freeDCtx(dctx);
     rt_log("scenery: %s", what);
-    if (ZSTD_isError(got) || got != rn || !pack_patch(raw, (size_t)rn, ctx)) goto done;
-    cd = ZSTD_createCDict(dics + dic_at, dic_n, 9);
+    if (!pack_patch(raw, (size_t)rn, ctx)) goto done;
     size_t cap = ZSTD_compressBound((size_t)rn), zn = 0;
-    ZSTD_CCtx *cctx = cd ? ZSTD_createCCtx() : NULL;
-    if (cctx && (z = malloc(cap))) zn = ZSTD_compress_usingCDict(cctx, z, cap, raw, (size_t)rn, cd);
+    ZSTD_CCtx *cctx = ZSTD_createCCtx();
+    if (cctx && (z = malloc(cap)))
+        zn = used < 0 ? ZSTD_compressCCtx(cctx, z, cap, raw, (size_t)rn, 9)
+                      : ZSTD_compress_usingDict(cctx, z, cap, raw, (size_t)rn, d.at[used], d.n[used], 9);
     ZSTD_freeCCtx(cctx);
     if (!z || !zn || ZSTD_isError(zn)) goto done;
     *out = z;
@@ -464,8 +489,6 @@ done:
     free(z);
     free(raw);
     free(dics);
-    ZSTD_freeDDict(dd);
-    ZSTD_freeCDict(cd);
     return ok;
 }
 
