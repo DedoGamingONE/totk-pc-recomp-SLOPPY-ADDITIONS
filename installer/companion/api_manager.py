@@ -1,0 +1,116 @@
+"""The save manager's calls (manager.py does the work). Every write answers 409 with the reason when it is refused, so
+the page can say "close the game first" and change nothing."""
+import subprocess
+import sys
+from pathlib import Path
+
+from . import manager, report, saves
+from .api_saves import current_profile
+from .server import route
+
+# A file or folder picker: a browser page cannot hand over a path, so the setup's own Tk asks, in a process of its
+# own (Tk wants its own main thread); it prints the chosen path, or nothing when cancelled.
+PICK = r'''
+import sys, tkinter
+from tkinter import filedialog
+root = tkinter.Tk(); root.withdraw(); root.attributes('-topmost', True)
+kind = sys.argv[1]
+if kind == 'folder':
+    p = filedialog.askdirectory(title='Pick the save folder (Ryujinx, yuzu, Eden, JKSV or Checkpoint)')
+else:
+    p = filedialog.askopenfilename(title='Pick a save .zip', filetypes=[('Zip archive', '*.zip'), ('All files', '*.*')])
+sys.stdout.write(p or '')
+'''
+
+
+def _profile_user(app, body):
+    profile = current_profile(app)[0]
+    if not profile:
+        raise manager.Refused('no profile chosen')
+    from . import profiles
+    users = profiles.users_in(profile)
+    user = (body or {}).get('user') or profiles.active_user(profile) or (users[0] if users else None)
+    if not user or len(user) != 32 or any(c not in '0123456789abcdef' for c in user):
+        raise manager.Refused('no user to work on')
+    return profile, user
+
+
+def _guard(fn):
+    def call(app, query, body):
+        try:
+            return fn(app, query, body)
+        except manager.Refused as e:
+            return 409, {'error': str(e)}
+        except saves.Unavailable as e:
+            return 409, {'error': str(e)}
+    return call
+
+
+@route('POST', '/api/pick')
+def _pick(app, query, body):
+    kind = 'folder' if (body or {}).get('kind') == 'folder' else 'zip'
+    py = Path(sys.executable)
+    if py.name.lower() == 'pythonw.exe':
+        py = py.with_name('python.exe') if py.with_name('python.exe').is_file() else py
+    r = subprocess.run([str(py), '-c', PICK, kind], capture_output=True, text=True, timeout=600,
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    return 200, {'path': r.stdout.strip() or None}
+
+
+@route('POST', '/api/saves/snapshot')
+@_guard
+def _snapshot(app, query, body):
+    profile, user = _profile_user(app, body)
+    return 200, {'name': manager.snapshot(profile, user, str((body or {}).get('label', '')))}
+
+
+@route('POST', '/api/saves/label')
+@_guard
+def _label(app, query, body):
+    profile, _ = _profile_user(app, body)
+    manager.set_label(profile, str(body.get('name', '')), str(body.get('label', '')))
+    return 200, {'ok': True}
+
+
+@route('POST', '/api/saves/delete')
+@_guard
+def _delete(app, query, body):
+    profile, _ = _profile_user(app, body)
+    manager.delete(profile, str(body.get('name', '')))
+    return 200, {'ok': True}
+
+
+@route('POST', '/api/saves/restore')
+@_guard
+def _restore(app, query, body):
+    profile, user = _profile_user(app, body)
+    before = manager.restore(profile, user, str(body.get('name', '')))
+    return 200, {'backup': before}
+
+
+@route('POST', '/api/saves/import/preview')
+@_guard
+def _import_preview(app, query, body):
+    src = manager.Source(str((body or {}).get('path', '')), saves.temp_dir(app.state))
+    try:
+        return 200, {'slots': src.slots, 'layout': src.layout, 'problem': manager.import_problem(src, app.install),
+                     'game': manager.install_game_version(app.install)}
+    finally:
+        src.close()
+
+
+@route('POST', '/api/saves/import')
+@_guard
+def _import(app, query, body):
+    profile, user = _profile_user(app, body)
+    before = manager.import_save(profile, user, str(body.get('path', '')), app.install, saves.temp_dir(app.state))
+    return 200, {'backup': before}
+
+
+@route('POST', '/api/saves/export')
+@_guard
+def _export(app, query, body):
+    profile, user = _profile_user(app, body)
+    out = manager.export_zip(profile, user, report.destination() or app.state, saves.temp_dir(app.state))
+    report.reveal(out)
+    return 200, {'path': str(out)}

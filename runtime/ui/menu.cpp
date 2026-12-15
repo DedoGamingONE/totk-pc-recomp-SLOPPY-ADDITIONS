@@ -47,6 +47,7 @@ extern "C" {
 #include "bench.h"
 #include "cheats.h"
 #include "update.h"
+#include "companion.h"
 #include "cfg.h"
 #include "first_person.h"
 #include "inv_cam.h"
@@ -2207,6 +2208,15 @@ static void tab_general(float scale) {
     row_menu_colours();
     row_menu_presets();
     row_menu_font();
+
+    // The companion window (companion.c): the game only starts it, with the page the row names.
+    opt_group(UI_MENU_GROUP_COMPANION);
+    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+    if (opt_button("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC) && companion_supported())
+        companion_open("home");
+    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+    if (opt_button("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC) && companion_supported())
+        companion_open("report");
 
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
