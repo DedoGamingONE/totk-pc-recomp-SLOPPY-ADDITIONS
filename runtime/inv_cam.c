@@ -8,7 +8,7 @@
 //   S1 (page + 0xd00) at the `ldr x8, [x19]` before the camera's matrix update: x19 is the camera. The hook runs the
 //      load, then writes our eye and at (the f32 and f64 copies) so the game builds the view matrix from them.
 //   S2 (page + 0xd10) at the `stur x8, [x19, #0xb4]` that stores the projection's screen offset: x19 is the
-//      projection. The hook runs the store and leaves the projection as it is (field of view later).
+//      projection. The hook runs the store and lowers the near plane (see inv_proj_hook).
 // Nothing needs restoring: the step writes the constants again next frame, so with the setting off the camera is
 // the game's at once.
 #include "inv_cam.h"
@@ -59,7 +59,8 @@ static const double VANILLA_AT[3] = {0.0, 0.95, 0.0};
 
 // Shots of the prototype; R3 steps through them while the inventory is open. focus: up to two bones (midpoint),
 // none = the game's look-at point. dist in metres at the game's 30-degree field of view (a shot shows 0.54 * dist
-// metres of height); yaw/pitch are added to the game's own direction.
+// metres of height); yaw/pitch are added to the game's own direction. Negative yaw swings the camera to Link's right
+// (screen left): the shield on his left side blocks close shots taken from that side.
 typedef struct {
     const char *name;
     const char *bone_a, *bone_b;
@@ -67,11 +68,11 @@ typedef struct {
 } Shot;
 static const Shot SHOTS[] = {
     {"overview", NULL, NULL, 0.0, VANILLA_DIST, 0, 0},
-    {"head", "Head", NULL, 0.04, 0.95, 12, 4},
-    {"upper body", "Spine_2", NULL, 0.0, 1.55, 10, 3},
-    {"legs", "Leg_2_L", "Leg_2_R", 0.05, 2.0, 8, 2},
-    {"right hand", "Weapon_R", NULL, 0.0, 1.3, 25, 5},
-    {"back", "Pod_A", NULL, 0.0, 1.9, 160, 6},
+    {"head", "Head", NULL, 0.04, 1.7, -14, 4},
+    {"upper body", "Spine_2", NULL, 0.0, 2.6, -12, 3},
+    {"legs", "Leg_2_L", "Leg_2_R", 0.05, 3.0, -6, 2},
+    {"right hand", "Weapon_R", NULL, 0.0, 2.2, -32, 5},
+    {"back", "Pod_A", NULL, 0.0, 3.0, -160, 6},
 };
 #define N_SHOTS ((int)(sizeof SHOTS / sizeof SHOTS[0]))
 
@@ -293,10 +294,19 @@ static void inv_cam_hook(Cpu *c) {
     if (enabled()) camera_step(cam);
 }
 
-// S2: stur x8, [x19, #0xb4]
+// S2: stur x8, [x19, #0xb4]. Just before it the game stores near 1.0 / far 10.0 at +0x98 and marks the projection
+// dirty (+8), every frame. A near plane of 1 m cuts away every part of Link closer than 1 m to the lens, so the close
+// shots showed only what lies behind (the hat brim, the back shield); the feature lowers it to 5 cm.
+#define PROJ_NEAR 0x98
+#define INV_CAM_NEAR 0.05f
 static void inv_proj_hook(Cpu *c) {
     uint64_t proj = c->x[19];
-    if (mem_guest_readable(proj + 0xb4, 8)) memcpy((void *)(uintptr_t)(proj + 0xb4), &c->x[8], 8);
+    if (!mem_guest_readable(proj + 0xb4, 8)) return;
+    memcpy((void *)(uintptr_t)(proj + 0xb4), &c->x[8], 8);
+    if (enabled()) {
+        float near = INV_CAM_NEAR;
+        memcpy((void *)(uintptr_t)(proj + PROJ_NEAR), &near, 4);
+    }
 }
 
 __attribute__((constructor)) static void inv_cam_register(void) {
