@@ -129,6 +129,26 @@ Beams of light and shade in the air where trees, cliffs and clouds stand in fron
 - **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
   shafts, so they do not bloom.
 
+### Camera motion blur
+
+The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
+(`runtime/vk_mblur.c`).
+
+- Runs where the sun rays run, at the start of the game's bloom chain, on the finished scene colour: sky, water and
+  transparents blur too. Each pixel's place in view space is carried into the previous scene's picture, and the pixel
+  is averaged along that line (11 taps, at most 4 % of the picture's width).
+- Only the camera's own movement is known, so characters are left sharp by their object class in the G-buffer:
+  Link stays crisp while the ground under a run or a turn blurs. Other things that move by themselves are blurred as
+  if they stood still in the world.
+- A scene whose camera jumped (a cut, a warp: more than 4 m, or the view's centre off by a quarter of the picture) is
+  left alone.
+- **On:** *Motion blur* on the **Lighting** tab (Atmosphere), key `motion_blur` 0 to 100: the share of the way between two scenes
+  the blur covers (50 is a film camera's half-open shutter). `motion_blur_debug = 1` shows the blur's direction and
+  length as colours, characters white.
+- **Cost:** two compute passes at the scene's size: 0.07 ms a frame on an RTX 4090 at a 1600x900 scene (the pipeline
+  profiler's *Motion blur* row).
+- **Caveats:** made before DLSS or FSR takes the scene. A frame without the object classes blurs characters too.
+
 ### Hardware ray tracing (experimental)
 
 Tier 2 path on `VK_KHR_ray_query` and `VK_KHR_acceleration_structure`: **RTAO** and **RT sun shadows** from a
@@ -211,6 +231,7 @@ the HeapDef, so the range itself is the only lever there is.
 | AA / downscale | `smaa` `downscaler` `sharpness` |
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
+| Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |
 | Profiler | `perf_overlay` `profiler_view` |

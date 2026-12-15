@@ -62,6 +62,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
+  along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
+  50 % is a film camera's look.
 - **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
   1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
   part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.

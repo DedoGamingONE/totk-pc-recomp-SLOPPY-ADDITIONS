@@ -1,0 +1,19 @@
+#version 450
+// Camera motion blur, pass 2 (runtime/vk_mblur.c): the blurred picture (mblur.comp) goes back into the scene colour.
+// Two passes because a pixel's taps read its neighbours: blurring in place would read pixels already blurred.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_blurred;
+layout(binding = 1) uniform sampler2D u_unused;
+layout(binding = 2, r11f_g11f_b10f) uniform writeonly image2D u_scene;
+layout(binding = 3) uniform sampler2D u_unused2;
+
+layout(push_constant) uniform CopyPC {
+    vec4 size;   // width, height, 1/width, 1/height
+} pc;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(pc.size.x) || p.y >= int(pc.size.y)) return;
+    imageStore(u_scene, p, vec4(texelFetch(u_blurred, p, 0).rgb, 1.0));
+}
