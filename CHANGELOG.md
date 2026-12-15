@@ -56,6 +56,12 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Geoglyphs no longer flicker or show through solid objects:** the geoglyph decals could drop out for a few frames or
+  show through terrain and rocks, because the depth they read had been copied before the terrain drew. The copy is now
+  refreshed when the terrain writes that depth (`feedback_snap_writes`, on by default).
+
 ## 1.4.8 — 2026-12-14
 
 In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, menu themes with your own colours and font, a simpler installer, separate mods that merge on their own, a Mouse capture setting and 24 upstream stability and pacing fixes.
