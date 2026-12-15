@@ -332,10 +332,6 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Вибрация триггеров (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Вибрация и в триггерах контроллера Xbox.",
     [UI_MENU_PAD_LAYOUT] = "Раскладка кнопок",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Какая кнопка работает как A. Nintendo: правая, как на Switch. Xbox: нижняя, как "
-                                "подписано на контроллере Xbox (крест на контроллере PlayStation). Автоматически: "
-                                "Nintendo для контроллеров с подписями Nintendo, Xbox для остальных. Кнопки какого "
-                                "контроллера показывают подсказки игры, задаётся в строке «Подсказки кнопок».",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Автоматически", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A справа)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A снизу)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "сейчас: %s",
@@ -1409,6 +1405,18 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Тонкий (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Сбалансированный (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Расширенный (1,50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "Какая кнопка соответствует «А». Nintendo: правая, как на Switch. Xbox: нижняя, как указано на контроллере Xbox (крестовина на контроллере PlayStation). Западная схема: «А» на нижней кнопке, как на Xbox, но «X» и «Y» расположены там, где они находятся на Switch, поэтому атака остается на левой кнопке («X» на Xbox, квадрат на PlayStation), а прыжок — на верхней. Автоматически выбирается Nintendo для контроллеров с надписями Nintendo и Xbox для остальных. Какая схема управления используется в игре, отображается в настройках «Подсказки к кнопкам».",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A снизу, атака слева)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "подогнано под ваши моды: после перезапуска",
+    [UI_MENU_GRP_INV_CAM] = "Камера инвентаря",
+    [UI_MENU_INV_CAM] = "Камера инвентаря",
+    [UI_MENU_INV_CAM_DESC] = "Камера в инвентаре показывает Линка по предмету под курсором: оружие в правой руке, лук или щит в левой, броню на теле. L3 (левый Ctrl) показывает ракурс предмета или возвращает к Линку целиком. Выкл.: камера самой игры.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Время перемещения камеры",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "Сколько времени в миллисекундах требуется камере, чтобы плавно перейти от одного кадра к следующему (0 кадров одновременно; по умолчанию — 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Показать предмет через",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "Количество секунд, в течение которых объект находится под курсором, прежде чем камера автоматически сфокусируется на нём (по умолчанию — 10; при значении 0 фокусировка происходит только при нажатии кнопки L3 или левой клавиши Ctrl).",
+    [UI_MENU_INV_CAM_AUTO] = "Сразу показывать предмет",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "Камера автоматически переключается на каждый объект, как только курсор на него наводится, без необходимости ожидания или нажатия кнопки L3.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -1617,13 +1625,6 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Vibração dos gatilhos (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Também vibra os gatilhos de um controle de Xbox.",
     [UI_MENU_PAD_LAYOUT] = "Layout dos botões",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Qual botão é o A. Nintendo: o da direita, como no Switch. Xbox: o de baixo, como "
-                                "indicado no controle de Xbox (cruz no controle de PlayStation). Automático escolhe "
-                                "Nintendo para controles com os rótulos da Nintendo e Xbox para os demais. Ícones de "
-                                "Xbox: o A é o da direita, como no Nintendo, e o jogo mostra os rótulos do Xbox (B no "
-                                "lugar de A, A no lugar de B, Y no lugar de X, X no lugar de Y); os ícones mudam após "
-                                "reiniciar. As letras fazem parte dos arquivos do jogo, então um botão remapeado em "
-                                "Controles continua com a letra antiga na tela.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automático", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A à direita)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A embaixo)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "em uso: %s",
@@ -2846,6 +2847,18 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Sutil (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Equilibrado (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Estendido (1,50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "Qual botão corresponde a A. Nintendo: o botão da direita, como no Switch. Xbox: o botão inferior, como indicado em um controle do Xbox (cruz em um controle do PlayStation). Estilo ocidental: A no botão inferior, como no Xbox, mas X e Y onde o Switch os tem, então o ataque permanece no botão da esquerda (X no Xbox, quadrado no PlayStation) e o pulo no botão superior. O jogo seleciona automaticamente o Nintendo para controles com etiquetas da Nintendo e o Xbox para os demais. O controle que o jogo usa para exibir os comandos é definido em \"Configurações dos botões\".",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A embaixo, ataque à esquerda)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "ajustado aos seus mods: ativo após reiniciar",
+    [UI_MENU_GRP_INV_CAM] = "Câmera do inventário",
+    [UI_MENU_INV_CAM] = "Câmera do inventário",
+    [UI_MENU_INV_CAM_DESC] = "No inventário, enquadra Link pelo item sob o cursor: uma arma na mão direita, um arco ou escudo na esquerda, a armadura no corpo. L3 (Ctrl esquerdo) mostra o enquadramento do item ou volta ao Link inteiro. Desligado: a câmera do próprio jogo.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Tempo de deslize da câmera",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "Qual o tempo que a câmera leva para fazer a transição de um enquadramento para o próximo, em milissegundos (0 cortes simultâneos; padrão: 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Mostrar o item após",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "O número de segundos que um item permanece sob o cursor antes que a câmera o mostre automaticamente (o padrão é 10; 0 faz com que ele seja exibido apenas quando você pressiona L3 ou Ctrl esquerdo).",
+    [UI_MENU_INV_CAM_AUTO] = "Mostrar o item na hora",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "A câmera se move para cada item assim que o cursor o alcança, sem esperar ou usar o botão L3.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -3230,11 +3243,6 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Trigger-Vibration (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Lässt auch die Trigger eines Xbox-Controllers vibrieren.",
     [UI_MENU_PAD_LAYOUT] = "Tastenbelegung",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Welche Taste A ist. Nintendo: die rechte, wie auf der Switch. Xbox: die untere, wie "
-                                "auf einem Xbox-Controller beschriftet (Kreuz auf einem PlayStation-Controller). "
-                                "Automatisch wählt Nintendo für Controller mit Nintendo-Beschriftung und Xbox für die "
-                                "übrigen. Welche Controller-Tasten das Spiel anzeigt, wird unter Tastensymbole "
-                                "eingestellt.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatisch",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A rechts)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A unten)",
@@ -4473,6 +4481,18 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtil (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Ausgewogen (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Erweitert (1,50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "Welcher Knopf ist A? Nintendo: der rechte, wie bei einer Switch. Xbox: der untere, wie auf einem Xbox-Controller beschriftet (Kreuz auf einem PlayStation-Controller). Westlich: A auf dem unteren Knopf, wie bei Xbox, aber X und Y dort, wo sie bei einer Switch sind, sodass die Angriffstaste auf dem linken Knopf bleibt (X bei Xbox, Quadrat bei PlayStation) und die Sprungtaste auf dem oberen Knopf. Das Spiel wählt automatisch Nintendo für Controller mit Nintendo-Beschriftung und Xbox für die anderen aus. Welcher Controller in den Spielhinweisen angezeigt wird, kann unter „Knopfhinweise“ eingestellt werden.",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A unten, Angriff links)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "an Ihre Mods angepasst: aktiv nach einem Neustart",
+    [UI_MENU_GRP_INV_CAM] = "Inventarkamera",
+    [UI_MENU_INV_CAM] = "Inventarkamera",
+    [UI_MENU_INV_CAM_DESC] = "Rahmt Link im Inventar nach dem Gegenstand unter dem Cursor ein: eine Waffe in der rechten Hand, Bogen oder Schild in der linken, Rüstung am Körper. L3 (linke Strg-Taste) zeigt die Einstellung des Gegenstands oder wieder den ganzen Link. Aus: die Kamera des Spiels.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Gleitzeit der Kamera",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "Wie lange die Kamera benötigt, um von einer Einstellung zur nächsten zu gleiten, in Millisekunden (0 Schnitte gleichzeitig; Standardwert 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Gegenstand zeigen nach",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "Die Zeitspanne, in der ein Objekt unter dem Cursor verbleibt, bevor die Kamera es automatisch anzeigt (Standardwert: 10; bei 0 wird es nur angezeigt, wenn Sie L3 oder die linke Steuerungstaste drücken).",
+    [UI_MENU_INV_CAM_AUTO] = "Gegenstand sofort zeigen",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "Die Kamera schwenkt zu jedem Objekt, sobald der Cursor es erreicht, ohne zu warten oder die Taste L3 zu drücken.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -4863,11 +4883,6 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Vibration des gâchettes (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Fait aussi vibrer les gâchettes d'une manette Xbox.",
     [UI_MENU_PAD_LAYOUT] = "Disposition des boutons",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Quel bouton est A. Nintendo : celui de droite, comme sur une Switch. Xbox : celui du "
-                                "bas, comme indiqué sur une manette Xbox (croix sur une manette PlayStation). "
-                                "Automatique choisit Nintendo pour les manettes aux inscriptions Nintendo et Xbox "
-                                "pour les autres. La manette affichée dans les indications du jeu se règle dans "
-                                "Icônes des boutons.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatique",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A à droite)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A en bas)",
@@ -6125,6 +6140,18 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtil (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Équilibré (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Étendu (1,50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "Quelle touche correspond à A ? Nintendo : la touche de droite, comme sur une Switch. Xbox : la touche du bas, comme indiqué sur une manette Xbox (croix sur une manette PlayStation). Mode « Western » : A sur la touche du bas, comme pour Xbox, mais X et Y aux mêmes endroits que sur une Switch. Ainsi, l’attaque reste sur la touche de gauche (X sur Xbox, carré sur PlayStation) et le saut sur la touche du haut. Le jeu sélectionne automatiquement Nintendo pour les manettes portant les indications Nintendo et Xbox pour les autres. La manette pour laquelle les instructions du jeu sont affichées est définie dans les paramètres « Instructions des touches ».",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A en bas, attaque à gauche)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "adapté à vos modifications : prend effet après un redémarrage.",
+    [UI_MENU_GRP_INV_CAM] = "Caméra de l’inventaire",
+    [UI_MENU_INV_CAM] = "Caméra de l’inventaire",
+    [UI_MENU_INV_CAM_DESC] = "Cadre Link dans l’inventaire selon l’objet sous le curseur : une arme dans la main droite, un arc ou un bouclier dans la gauche, l’armure sur le corps. L3 (Ctrl gauche) montre le plan de l’objet ou revient à Link en entier. Désactivé : la caméra du jeu.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Durée du glissement de la caméra",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "Combien de temps faut-il au mouvement de caméra pour passer d’un plan au suivant, en millisecondes (0 coupure simultanée ; valeur par défaut : 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Montrer l’objet après",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "Nombre de secondes pendant lesquelles un objet doit rester sous le curseur avant que la caméra ne l’affiche automatiquement (valeur par défaut : 10 ; 0 signifie qu’il n’est affiché que lorsque vous appuyez sur L3 ou sur la touche Ctrl gauche).",
+    [UI_MENU_INV_CAM_AUTO] = "Montrer l’objet tout de suite",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "La caméra se déplace vers chaque élément dès que le curseur le sélectionne, sans attendre ni appuyer sur la touche L3.",
 };
 
 const char *const text_es[UI_TEXT_COUNT] = {
@@ -6508,10 +6535,6 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Vibración de gatillos (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Hace vibrar también los gatillos de un mando Xbox.",
     [UI_MENU_PAD_LAYOUT] = "Distribución de botones",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Qué botón es A. Nintendo: el derecho, como en Switch. Xbox: el inferior, como está "
-                                "rotulado en un mando Xbox (cruz en un mando PlayStation). Automático elige Nintendo "
-                                "para mandos con rótulos de Nintendo y Xbox para los demás. El mando que muestran los "
-                                "avisos del juego se elige en Iconos de botones.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automático",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A a la derecha)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A abajo)",
@@ -7759,6 +7782,18 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Sutil (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Equilibrado (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Extendida (1,50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "¿Qué botón corresponde a la letra A? Nintendo: el botón de la derecha, como en una consola Switch. Xbox: el botón inferior, como se indica en el mando de una Xbox (la cruz en el mando de una PlayStation). Estilo occidental: la letra A en el botón inferior, como en la Xbox, pero la X y la Y en las posiciones donde las tiene la Switch, de modo que el ataque sigue estando en el botón de la izquierda (la X en la Xbox, el cuadrado en la PlayStation) y el salto en el botón superior. El sistema selecciona automáticamente Nintendo para los mandos con etiquetas de Nintendo y Xbox para los demás. El mando que se muestra en las indicaciones del juego se puede configurar en la sección «Indicaciones de los botones».",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A abajo, ataque a la izquierda)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "se adapta a tus modificaciones: se aplica después de reiniciar.",
+    [UI_MENU_GRP_INV_CAM] = "Cámara del inventario",
+    [UI_MENU_INV_CAM] = "Cámara del inventario",
+    [UI_MENU_INV_CAM_DESC] = "Encuadra a Link en el inventario según el objeto bajo el cursor: un arma en la mano derecha, un arco o escudo en la izquierda, la armadura en el cuerpo. L3 (Ctrl izquierdo) muestra el plano del objeto o vuelve a Link entero. Desactivado: la cámara del propio juego.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Tiempo de deslizamiento de la cámara",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "¿Cuánto tiempo tarda la cámara en desplazarse de una toma a la siguiente, en milisegundos (0 cortes simultáneos; valor predeterminado: 350)?",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Mostrar el objeto tras",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "El tiempo, en segundos, que un objeto permanece bajo el cursor antes de que la cámara lo muestre por sí solo (el valor predeterminado es 10; si se establece en 0, solo se mostrará cuando se presione L3 o el botón Ctrl izquierdo).",
+    [UI_MENU_INV_CAM_AUTO] = "Mostrar el objeto al instante",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "La cámara se desplaza hacia cada objeto tan pronto como el cursor lo alcanza, sin esperar ni utilizar la función L3.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -8140,11 +8175,6 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Vibrazione dei grilletti (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Fa vibrare anche i grilletti di un controller Xbox.",
     [UI_MENU_PAD_LAYOUT] = "Disposizione dei pulsanti",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Quale pulsante è A. Nintendo: quello a destra, come su Switch. Xbox: quello in "
-                                "basso, come indicato su un controller Xbox (croce su un controller PlayStation). "
-                                "Automatico sceglie Nintendo per i controller con scritte Nintendo e Xbox per gli "
-                                "altri. Il controller mostrato nei suggerimenti del gioco si sceglie in Icone dei "
-                                "pulsanti.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatico",
     [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A a destra)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A in basso)",
@@ -9392,4 +9422,16 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Sottile (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Bilanciato (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Estesa (1,50x)",
+    [UI_MENU_PAD_LAYOUT_DESC] = "Quale pulsante corrisponde ad A? Nintendo: quello a destra, come su una Switch. Xbox: quello in basso, come indicato su un controller Xbox (la croce su un controller PlayStation). Configurazione occidentale: A sul pulsante in basso, come su Xbox, ma X e Y nella posizione in cui si trovano su una Switch, quindi l’attacco rimane sul pulsante a sinistra (X su Xbox, quadrato su PlayStation) e il salto sul pulsante in alto. Il gioco seleziona automaticamente Nintendo per i controller con etichette Nintendo e Xbox per gli altri. Il controller per cui vengono visualizzate le istruzioni di gioco può essere impostato nella sezione «Istruzioni sui pulsanti».",
+    [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A in basso, attacco a sinistra)",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "si adatta alle tue modifiche: l’effetto si manifesta dopo il riavvio.",
+    [UI_MENU_GRP_INV_CAM] = "Telecamera dell’inventario",
+    [UI_MENU_INV_CAM] = "Telecamera dell’inventario",
+    [UI_MENU_INV_CAM_DESC] = "Inquadra Link nell’inventario in base all’oggetto sotto il cursore: un’arma nella mano destra, un arco o uno scudo nella sinistra, l’armatura sul corpo. L3 (Ctrl sinistro) mostra l’inquadratura dell’oggetto o torna a Link intero. Disattivata: la telecamera del gioco.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Tempo di scorrimento della telecamera",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "Quanto tempo impiega la telecamera per passare da una ripresa alla successiva, espresso in millisecondi (0 tagli simultanei; valore predefinito: 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Mostra l’oggetto dopo",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "Indica il numero di secondi per cui un oggetto deve rimanere sotto il cursore prima che la telecamera lo mostri automaticamente (valore predefinito: 10; impostando a 0, l’oggetto verrà mostrato solo quando si preme L3 o il tasto Ctrl sinistro).",
+    [UI_MENU_INV_CAM_AUTO] = "Mostra subito l’oggetto",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "La telecamera si sposta su ciascun elemento non appena il cursore lo raggiunge, senza attendere o premere il tasto L3.",
 };
