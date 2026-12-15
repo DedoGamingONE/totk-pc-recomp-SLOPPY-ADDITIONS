@@ -1508,6 +1508,9 @@ static void tab_lighting(float scale) {
     if (strcmp(cfg_value("TOTK_SSGI_QUALITY"), "off"))
         opt_slider("TOTK_SSGI_BOUNCE", UI_MENU_SSGI_BOUNCE, 0, 200, UI_MENU_SSGI_BOUNCE_DESC, 10, "%.0f %%");
 
+    opt_group(UI_MENU_GRP_ATMOS);
+    opt_slider("TOTK_SUN_SHAFTS", UI_MENU_SUN_SHAFTS, 0, 100, UI_MENU_SUN_SHAFTS_DESC, 10, "%.0f %%");
+
     opt_group(UI_MENU_GRP_HWRT);
     if (vk_hwrt_supported()) {
         static const UiTextId hwrt_m[] = {UI_MENU_HWRT_OFF, UI_MENU_HWRT_RTAO, UI_MENU_HWRT_SHADOWS, UI_MENU_HWRT_BOTH};

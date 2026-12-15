@@ -7,6 +7,7 @@
 
 typedef struct VkExec VkExec;
 typedef struct VkExecJob VkExecJob;
+typedef struct VkExecTarget VkExecTarget;
 
 typedef enum VkScenePassKind {
     SCENE_PASS_OTHER = 0,
@@ -62,6 +63,11 @@ const VkSceneCam *vk_scene_camera(void);
 // Shared 5-level R32F Hi-Z depth pyramid built on demand from the G-buffer linear depth target.
 // Returns full-mip sampled view (levels 0..4) or VK_NULL_HANDLE if unavailable.
 VkImageView vk_scene_hiz_view(uint32_t *w, uint32_t *h, uint32_t *levels);
+
+// The G-buffer's normal target (slot 3: the shading normal and the smoothness) as a view an effect can sample beside
+// scene, or VK_NULL_HANDLE: only a single-sampled RGBA8 target of the scene's size. Under hardware MSAA, or after an
+// eight-slot G-buffer pass that left slot 3 out, the effects fall back on a normal taken from the depth.
+VkImageView vk_scene_normal_view(const VkExecTarget *normal, const VkExecTarget *scene);
 
 // Phase 1.0 read-only audit hooks (log once per session).
 void vk_scene_audit_shader(const uint32_t *spirv, uint64_t words, int *is_tonemap_out);

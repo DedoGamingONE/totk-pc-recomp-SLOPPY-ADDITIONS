@@ -58,6 +58,11 @@ Runs **before the HUD**, so the interface keeps its own colours while the 3D sce
 
 Full-resolution **XeGTAO** horizon-based AO with a depth-aware bilateral denoise.
 
+- The horizons are measured around the game's own shading normal (G-buffer slot 3) where the frame has one, which is
+  smooth across the edges of large polygons: the hard dark lines the depth's normal drew along them are gone, and a
+  normal map's relief gets a light shading. Half of the lean between the shading normal and the triangle it is drawn
+  on is taken out again, or every triangle of a smooth low-polygon wall would show as a gradient. Without a shading
+  normal the normal is rebuilt from depth as before.
 - **On:** `gtao_quality` off/low/medium/high/ultra, plus `gtao_strength`, `gtao_radius` in metres and `gtao_debug`,
   on the **Lighting** tab (Ambient occlusion).
 - **Cost:** 0.97 ms, 6 % of the custom cost.
@@ -77,6 +82,11 @@ Full-resolution **XeGTAO** horizon-based AO with a depth-aware bilateral denoise
 **Hi-Z SSR** for reflections and **multi-bounce SSGI** for diffuse GI, both at half resolution against a shared 5-level
 Hi-Z depth pyramid, with an **A-Trous wavelet denoise** and a bilateral apply.
 
+- SSGI casts its rays around the game's shading normal and changes its ray directions every frame; a **temporal
+  accumulation** pass then blends each frame into a history that follows the camera (about ten frames), and drops the
+  history wherever the surface it showed is no longer the one on screen. The blotches and dots of a single frame
+  average out.
+
 - SSR reads material smoothness from the full-resolution G-buffer after upsampling. This keeps reflections off matte
   pixels even when they share a depth with glossy neighbours. If the matching normal and smoothness texture is
   unavailable, the renderer skips the extra reflections for that pass. SSGI can still run.
@@ -84,8 +94,27 @@ Hi-Z depth pyramid, with an **A-Trous wavelet denoise** and a bilateral apply.
 - **On:** the **Lighting** tab (Screen-space reflections, Screen-space GI); keys `ssr_quality`, `ssr_strength`,
   `ssgi_quality`, `ssgi_bounce` and `ssrt_debug`.
 - **Cost:** 3.68 ms, 24 % of the custom cost.
-- **Caveats:** the contribution is unproven in dim scenes, and the denoise is spatial only (see
+- **Caveats:** the contribution is unproven in dim scenes, and SSR has no temporal accumulation (see
   [Known issues](#known-issues)).
+
+### Sun rays
+
+Beams of light and shade in the air where trees, cliffs and clouds stand in front of the sun
+(`runtime/vk_shafts.c`).
+
+- The light is the game's own finished sky, taken where its bloom chain starts. At a quarter of the scene's size, the
+  sky that shines (well above the sky's mean brightness, and near the sun's direction) is added up along each pixel's
+  line toward the sun's place on the screen, and the sum is added to the scene in proportion to the air in front of
+  each pixel. The beams therefore have the colour of the hour, keep their weight whatever the game's exposure is, fade
+  under an even overcast and are absent indoors and underground.
+- The sun's place comes from the direction of the game's first shadow cascade. The shafts fade out as the sun leaves
+  the picture and stop when it is behind the camera. Checked by day; sunset and moonlight are not checked yet.
+- **On:** *Sun rays* on the **Lighting** tab (Atmosphere), key `sun_shafts` 0 to 100; `shafts_debug` shows the shafts alone (1) or the
+  sky light they are made from (2).
+- **Cost:** three compute passes, two of them at a quarter of the scene's size; the pipeline profiler lists them as
+  *Sun rays*.
+- **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
+  shafts, so they do not bloom.
 
 ### Hardware ray tracing (experimental)
 
@@ -166,6 +195,7 @@ the HeapDef, so the range itself is the only lever there is.
 | AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` |
 | AA / downscale | `smaa` `downscaler` `sharpness` |
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
+| Sun rays | `sun_shafts` `shafts_debug` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |
 | Profiler | `perf_overlay` `profiler_view` |
@@ -216,8 +246,8 @@ These observations come from build `aa9d71a` and have not all been retested on t
 - **8× MSAA + supersample shading stipples** hair and other alpha-tested surfaces; 4× standard is clean.
 - **SSR/SSGI contribution is unproven in dim scenes** — both debug buffers are nearly black in the cave test scene; needs
   a daylight water/metal A/B.
-- **The denoise is spatial only.** There is no temporal accumulation yet, so single-frame noise cannot converge:
-  half-res SSGI shows blotches on smooth surfaces and occasional bright speckles (unclamped fireflies).
+- **SSR's denoise is spatial only.** SSGI accumulates over frames; SSR does not yet, so its single-frame noise
+  cannot converge on rough surfaces.
 - **Screen-space effects are half resolution** (SSR/SSGI) while XeGTAO and SMAA are full resolution.
 - **Captures are 8-bit.** `save_capture()` re-quantises a 10-bit dithered frame to 8-bit PNG, so screenshots show more
   banding than the display does.

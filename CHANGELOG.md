@@ -62,6 +62,17 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
+  in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
+  game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
+- **Ambient occlusion follows the game's shading normals:** XeGTAO measured its horizons around a normal rebuilt from
+  depth, which drew the edges of large flat polygons as hard dark lines on cliffs. It now reads the game's own normal
+  where the frame has one: the lines are gone and normal-mapped rock gets a light shading of its relief.
+- **Smoother screen-space GI:** SSGI casts its rays around the shading normal, changes its ray pattern every frame and
+  accumulates the result over about ten frames in a history that follows the camera, so the dots and blotches of a
+  single frame average out.
+- **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
+  the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
 - **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a
   problem, mods, the map, the save editor). Open it from the Start menu entry *TotK Companion* with the game closed,
   or from *F1 › General › Open the Companion*. It is an app window of Edge (or Chrome, Brave, Chromium) served by the

@@ -542,6 +542,12 @@
 # ssgi_quality = off                 # off, low, medium, high
 # ssgi_bounce = 100                  # 0 to 200 %
 # ssrt_debug = 0                     # 0=composite, 1=SSR only, 2=SSGI only, 3=both
+# Sun shafts, strength in percent (0 = off): beams of light and shade in the air where trees, cliffs and clouds stand
+# in front of the sun. The light is the game's own sky as it is drawn, so the beams have the colour of the
+# hour, fade under an even overcast and are absent indoors and underground. Worked out at a quarter of the scene's
+# size before DLSS or FSR. Changes while the game runs take effect at once.
+# sun_shafts = 0
+# shafts_debug = 0                   # 1 = the shafts alone, 2 = the sky light they are made from
 
 # Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in, restart required):
 # hwrt = off                         # off, rtao, shadows, both (requires restart; zero overhead when off)

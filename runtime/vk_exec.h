@@ -71,8 +71,11 @@ typedef struct {
 // decides it in replay order, vk_contact_exec records it), or DLSS's copy of the lit scene or its evaluation
     // (vk_dlaa.c: vk_dlaa_plan, vk_dlaa_exec), frame generation's copy of the picture before the HUD (vk_dlaa.c:
     // vk_dlaa_hud_plan, vk_dlaa_exec), or this fork's scene effects (vk_scene_fx.c: G-buffer albedo/normal, object ids,
-    // hardware depth, the sky cubemap) and colour grade. The chunk that holds the op records it.
-    enum { VK_JOB_CONTACT, VK_JOB_DLSS_MASK, VK_JOB_DLSS, VK_JOB_FG_HUD, VK_JOB_SCENE_FX, VK_JOB_COLOR_GRADE };
+    // hardware depth, the sky cubemap) and colour grade, or the effects that wait for the finished scene
+    // (VK_JOB_SCENE_LATE, vk_scene.c: the sun shafts at the bloom chain's first pass). The chunk that holds the op
+    // records it.
+    enum { VK_JOB_CONTACT, VK_JOB_DLSS_MASK, VK_JOB_DLSS, VK_JOB_FG_HUD, VK_JOB_SCENE_FX, VK_JOB_COLOR_GRADE,
+           VK_JOB_SCENE_LATE };
 typedef struct VkExecJob {
     const void *op;                      // vk_exec.c: the op it precedes in a scanned submission
     uint32_t pos;                        // vk_exec.c: that op's position (VkExec.pos before it), what run_job matches:
@@ -90,6 +93,8 @@ typedef struct VkExecJob {
     VkExecTarget sky_cube;               // scene_fx: TotK live 6-layer sky/environment cubemap
     VkExecTarget encl;                   // contact: the game's enclosure cube (vk_pass.c vk_pass_is_enclosure; no img: none)
     float pc[16];                        // the march's push constants
+    float reproj[16];                    // scene_fx: this frame's view space to the previous scene's clip space, row
+    uint8_t reproj_ok;                   // major (vk_scene.c vk_scene_plan); reproj_ok 0: no previous scene yet
 } VkExecJob;
 
 // An OP_UPDATE_UB of the submission: [lo, hi) of guest memory takes data (vk_exec_draw.c ubo_ptr reads them).
