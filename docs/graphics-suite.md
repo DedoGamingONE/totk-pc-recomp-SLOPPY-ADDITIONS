@@ -29,7 +29,8 @@ version without touching the game files.
 
 Free-fly camera with orbit, Dutch roll (±180°), live FOV, and exponential smoothing/inertia; **Hide HUD**; **safe
 slow-mo** at 15-200 % time scale; and **photo-mode bokeh DoF** with f-stop, focus distance/auto-focus, max blur and
-bokeh gain.
+bokeh gain. *Measure focus distance* locks the manual focus onto what is in the centre of the frame; *Reset focus
+distance* returns it to 8 m.
 
 - **On:** the **Free camera** tab; the keys are `freecam_*` and `dof_*`.
 - **Cost:** no separate figure is measured.

@@ -73,6 +73,10 @@ The latest setup includes the features below. Each dated entry records what chan
   inventory's Link holds or carries and frame it by its size, instead of at his hand, so a long weapon is seen whole.
   Armour now goes to the hovered piece's place: a hat or helmet to his head, a tunic to his upper body, trousers or
   boots to his legs (before, every piece got the upper-body shot).
+- **Focus lock** in Free camera → Depth of field lets you press **F5** or select *Measure focus distance* to
+  lock the distance to the centre of the frame. The distance stays fixed as you move the camera. You can also
+  type a distance or choose *Reset focus distance* to return to 8 m. Change the key or assign a controller
+  combo on the Keybinds tab.
 - **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
   in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
   game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
