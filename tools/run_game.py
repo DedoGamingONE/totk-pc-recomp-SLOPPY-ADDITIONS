@@ -42,7 +42,7 @@ def count(image):
 
 
 def busy():
-    return count('totk.exe') + count('ninja.exe')
+    return count('totk.exe') + count('ninja.exe') + count('totk_ninja.exe')
 
 
 def keep_in_background(proc, stop):

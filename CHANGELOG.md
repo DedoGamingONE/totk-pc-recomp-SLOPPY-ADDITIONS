@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Discord status shows ZGW:** with Rich Presence on and ZGW switched on, the status shows the ZGW logo
+  (`discord_zgw_image`) and says ZGW.
+- **Setup no longer shows up as another game in Discord:** setup's copy of Ninja is now `bin\totk_ninja.exe`.
+  Discord recognised the old `ninja.exe` as Mark of the Ninja and showed that in your status while setup compiled.
 - **Armor sets (Gameplay tab, off by default):** save what Link wears as one of nine named sets and put the next one
   on with one key (F4) or a controller combo, with no game menu; another key (F2) puts back the outfit worn before, so
   a second press swaps back. For a moment after a change a list at the right shows every set with its defense, effects

@@ -1066,6 +1066,7 @@ static void mod_patches_scan(void) {
 }
 
 static int scanned;
+static volatile int32_t start_known;   // mods_scan has filled start_order and start_enabled
 
 void mods_scan(void) {
     if (scanned) return;
@@ -1105,6 +1106,16 @@ void mods_scan(void) {
                    "rest of the mod is used", m->name, m->unsupported, m->note);
     }
     rt_log("mods: %d folders in %s", nmods, dir);
+    plat_xchg32(&start_known, 1);   // start_order/start_enabled are final: mods_zgw_on may read them from any thread
+}
+
+int mods_zgw_on(void) {
+    // The start's list, not the menu's edits since: those take effect at the next start. A ZGW folder decides; a
+    // build without one (ZGW merged into one archive) goes by the ZGW heap policy compiled into its plugins.
+    if (plat_add32(&start_known, 0))
+        for (int i = 0; i < nmods; i++)
+            if (!strcasecmp(start_order[i], "ZGW")) return start_enabled[i];
+    return plugins_has_zgw_heap();
 }
 
 // ---- ExeFS data writes (build-cache/exefs.data; tools/exefs_patches.py data_line has the format)

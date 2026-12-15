@@ -737,6 +737,9 @@
 # discord_app_id = 1567232599846293504
 # The key of the application's uploaded art asset shown as the status's large image.
 # discord_image = totk_512x512
+# The art key shown instead while you play with ZGW (its folder switched on at start); the status then also says
+# ZGW. An application without that asset shows no image for it.
+# discord_zgw_image = zgw_logo
 
 [updates]
 # 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the
