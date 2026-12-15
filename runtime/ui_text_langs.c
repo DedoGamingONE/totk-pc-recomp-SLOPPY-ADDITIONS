@@ -4,6 +4,8 @@
 #include "ui_text_langs.h"
 
 const char *const text_ru[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Только геймпад",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Пока подключён геймпад, игра игнорирует клавиатуру и мышь. F1 и F10 по-прежнему работают.",
     SWKBD("Ввод текста", "Введите имя", "Лошадь", "ОК", "Отмена", "Контроллер: A — ОК, B — отмена"),
 
     [UI_MENU_TITLE] = "Настройки",
@@ -1409,6 +1411,8 @@ const char *const text_ru[UI_TEXT_COUNT] = {
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Apenas controle",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Ignora o teclado e o mouse no jogo enquanto um controle estiver conectado. F1 e F10 continuam funcionando.",
     SWKBD("Inserir texto", "Insira um nome", "Cavalo", "OK", "Cancelar", "Controle: A = OK, B = Cancelar"),
 
     [UI_MENU_TITLE] = "Configurações",
@@ -2843,6 +2847,8 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Nur Controller",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Solange ein Controller verbunden ist, ignoriert das Spiel Tastatur und Maus. F1 und F10 bleiben aktiv.",
     SWKBD("Texteingabe", "Gib einen Namen ein", "Pferd", "OK", "Abbrechen", "Controller: A = OK, B = Abbrechen"),
 
     [UI_MENU_TITLE] = "Einstellungen",
@@ -4467,6 +4473,8 @@ const char *const text_de[UI_TEXT_COUNT] = {
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Manette uniquement",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Le jeu ignore le clavier et la souris tant qu’une manette est connectée. F1 et F10 restent disponibles.",
     SWKBD("Saisie de texte", "Entrez un nom", "Cheval", "OK", "Annuler", "Manette : A = OK, B = Annuler"),
 
     [UI_MENU_TITLE] = "Paramètres",
@@ -6116,6 +6124,8 @@ const char *const text_fr[UI_TEXT_COUNT] = {
 };
 
 const char *const text_es[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Solo mando",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "El juego ignora el teclado y el ratón mientras haya un mando conectado. F1 y F10 siguen funcionando.",
     SWKBD("Introducir texto", "Introduce un nombre", "Caballo", "Aceptar", "Cancelar", "Mando: A = Aceptar, B = Cancelar"),
 
     [UI_MENU_TITLE] = "Ajustes",
@@ -7747,6 +7757,8 @@ const char *const text_es[UI_TEXT_COUNT] = {
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Solo controller",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Il gioco ignora mouse e tastiera quando è collegato un controller. F1 e F10 restano attivi.",
     SWKBD("Inserimento testo", "Inserisci un nome", "Cavallo", "OK", "Annulla", "Controller: A = OK, B = Annulla"),
 
     [UI_MENU_TITLE] = "Impostazioni",
