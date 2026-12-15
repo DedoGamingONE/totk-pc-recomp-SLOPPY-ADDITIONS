@@ -1452,6 +1452,19 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_HIDE] = "Hide Link in first person",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Uses the engine's camera-proximity hide so Link's head, hair and gear do not clip "
                                        "into the view.",
+    [UI_MENU_GRP_INV_CAM] = "Inventory camera",
+    [UI_MENU_INV_CAM] = "Inventory camera",
+    [UI_MENU_INV_CAM_DESC] = "Frames Link in the inventory by the item under the cursor: a weapon in his right hand, a "
+                             "bow or shield in his left, armour on his body. Press L3 (Left Ctrl) to show the item's shot or "
+                             "go back to the whole of Link. Off: the game's own camera.",
+    [UI_MENU_INV_CAM_TRANSITION] = "Camera glide time",
+    [UI_MENU_INV_CAM_TRANSITION_DESC] = "How long the camera takes to glide from one shot to the next, in milliseconds "
+                                        "(0 cuts at once; default 350).",
+    [UI_MENU_INV_CAM_HOVER_DELAY] = "Show item after",
+    [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "Seconds an item stays under the cursor before the camera shows it by itself "
+                                         "(default 10; 0 shows it only when you press L3 or Left Ctrl).",
+    [UI_MENU_INV_CAM_AUTO] = "Show items at once",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting or L3.",
     [UI_MENU_MOUSE_CAMERA] = "Mouse capture",
     [UI_MENU_MOUSE_CAMERA_DESC] = "On (the default): the mouse turns the camera and the game keeps the cursor inside its "
         "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "

@@ -55,6 +55,7 @@
 #include "input.h"
 #include "layout.h"
 #include "garments.h"
+#include "inv_cam.h"
 #if __has_include("patches.h")
 #include "patches.h"
 #endif
@@ -149,6 +150,7 @@ static void frame_limit_live(void) {
     limit_read = 1;
     limit_seen = v;
     if (rt_game_version == 143) garment_toggle(cfg_bool("TOTK_GARMENT_MOTION"));
+    inv_cam_live();
     int hz = limit_parse();
     if (hz == limit_hz) return;
     limit_hz = hz;

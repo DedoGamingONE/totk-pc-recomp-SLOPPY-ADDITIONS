@@ -58,6 +58,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Inventory camera (1.2.1 & 1.4.3, off by default):** Camera → Inventory camera frames the inventory's Link by the item under the cursor, aimed at his skeleton's bones: a weapon in his right hand, a bow or shield in his left, armour on his upper body (one shot for every piece for now). L3 (Left Ctrl) shows the item's shot or goes back to the whole of Link; the camera also moves by itself once an item has stayed under the cursor for *Show item after* seconds (10 by default, 0 for L3 only), or at once with *Show items at once*. Shots glide with a critically damped spring whose time is adjustable (350 ms by default, 0 cuts), and the near clip drops to 5 cm so close shots show Link instead of cutting him open.
 - **Hide HUD works at the game's own resolution:** the HUD hide key (F12), its controller combo, *Hide game HUD*
   and the free camera's auto-hide left the HUD and the button prompts on screen unless the game resolution was
   raised. The game draws its HUD after scaling the picture up to the output size, and the hide looked only at the
