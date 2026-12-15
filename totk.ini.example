@@ -1088,12 +1088,17 @@
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1
 
-# Inventory camera (game 1.2.1 and 1.4.3, in development): camera shots aimed at the inventory Link's bones. While
-# the inventory is open, R3 steps through overview, head, upper body, legs, right hand and back. Applies immediately.
-# Default: 0.
+# Inventory camera (game 1.2.1 and 1.4.3, in development): camera shots aimed at the inventory Link's bones. The
+# camera shows the item under the cursor (weapon: right hand, bow and shield: left hand, armour: upper body) when you
+# press L3, or after the item has been under the cursor for inv_cam_hover_delay seconds; L3 again goes back to the
+# overview. Applies immediately. Default: 0.
 # inv_cam = 0
 # Time a change of shot takes, in milliseconds (0 cuts at once). Default: 350.
 # inv_cam_transition_ms = 350
+# Show the item's shot as soon as the cursor reaches it, without L3 or the delay. Default: 0.
+# inv_cam_auto = 0
+# Seconds an item stays under the cursor before the camera shows it (0: only on L3). Default: 10.
+# inv_cam_hover_delay = 10
 
 # Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). Restart required.
 # Back up saves before using 128 rooms. Keep enabled when loading an expanded home.

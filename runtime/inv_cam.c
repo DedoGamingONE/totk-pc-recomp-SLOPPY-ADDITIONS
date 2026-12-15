@@ -47,7 +47,9 @@ enum {
     G_ROTATE_MODE = 0x1fcbd,    // u8: the right stick turns Link
     P_LINK_HANDLE = 0x10,       // ActorLink at P + 8: handle pointer, id at P + 0x18
     P_LINK_ID = 0x18,
-    P_CATEGORY = 0x68,          // s32: the active pouch category (QueryGetPouchPlayerActiveCategory)
+    P_CATEGORY = 0x68,          // s32: the active pouch category (QueryGetPouchPlayerActiveCategory); trails G_TAB
+    G_TAB = 0x18c,              // s32: the open tab (TAB_*), set at once on L/R
+    G_CURSOR = 0x1d8,           // s32: the cursor's slot in the open tab, row-major, -1 while the tab has none
     CAM_EYE_F = 0x38, CAM_AT_F = 0x44, CAM_EYE_D = 0x60, CAM_AT_D = 0x78,
 };
 
@@ -57,7 +59,10 @@ static const double VANILLA_AT[3] = {0.0, 0.95, 0.0};
 #define VANILLA_YAW (-0.042080)     // atan2(-0.2, 4.75)
 #define VANILLA_PITCH 0.052535      // asin(0.25 / 4.760777)
 
-// Shots of the prototype; R3 steps through them while the inventory is open. focus: up to two bones (midpoint),
+// The inventory's tabs, left to right, as G_TAB numbers them (1.2.1 and 1.4.3; found with a scripted L/R walk).
+enum { TAB_ARMOR, TAB_BOWS, TAB_SHIELDS, TAB_WEAPONS, TAB_MATERIALS, TAB_FOOD, TAB_ZONAI, TAB_KEY, TAB_SYSTEM };
+
+// The shots. focus: up to two bones (midpoint),
 // none = the game's look-at point. dist in metres at the game's 30-degree field of view (a shot shows 0.54 * dist
 // metres of height); yaw/pitch are added to the game's own direction. Negative yaw swings the camera to Link's right
 // (screen left): the shield on his left side blocks close shots taken from that side.
@@ -71,12 +76,15 @@ static const Shot SHOTS[] = {
     {"head", "Head", NULL, 0.04, 1.7, -14, 4},
     {"upper body", "Spine_2", NULL, 0.0, 2.6, -12, 3},
     {"legs", "Leg_2_L", "Leg_2_R", 0.05, 3.0, -6, 2},
-    {"right hand", "Weapon_R", NULL, 0.0, 2.2, -32, 5},
+    {"right hand", "Weapon_R", NULL, 0.0, 3.0, -32, 5},
     {"back", "Pod_A", NULL, 0.0, 3.0, -160, 6},
+    {"bow", "Weapon_L", NULL, 0.0, 2.6, 18, 4},       // the Bows tab puts the bow in Link's left hand
+    {"shield", "Weapon_L", NULL, 0.0, 3.3, 22, 3},    // the Shields tab shows the shield on his left arm
 };
+enum { SHOT_OVERVIEW, SHOT_HEAD, SHOT_UPPER, SHOT_LEGS, SHOT_RIGHT_HAND, SHOT_BACK, SHOT_BOW, SHOT_SHIELD };
 #define N_SHOTS ((int)(sizeof SHOTS / sizeof SHOTS[0]))
 
-static const char *const BONES[] = {"Head", "Spine_2", "Leg_2_L", "Leg_2_R", "Weapon_R", "Pod_A", "Root"};
+static const char *const BONES[] = {"Head", "Spine_2", "Leg_2_L", "Leg_2_R", "Weapon_R", "Weapon_L", "Pod_A", "Root"};
 #define N_BONES ((int)(sizeof BONES / sizeof BONES[0]))
 
 typedef struct { double x, v; } Spring;
@@ -86,8 +94,12 @@ static struct {
     uint64_t open_ns;          // when the inventory opened
     int demo_shots;            // TOTK_INV_CAM_DEMO: screenshots requested so far
     int shot;
-    int r3_down;
+    int l3_down;
     int category;
+    int64_t hover_key;         // tab << 32 | cursor of the item under the cursor
+    uint64_t hover_ns;         // when the cursor came to it
+    int item_shot;             // the camera shows the hovered item's shot, not the overview
+    int held_off;              // L3 turned the item's shot off for this item
     int logged;
     Spring at[3], dist, yaw, pitch;
     SkelCache skel;
@@ -116,6 +128,55 @@ static void spring(Spring *s, double target, double dt, double t) {
     double x = (f * s->x + dt * s->v + hhoo * target) * inv;
     s->v = (s->v + hoo * (target - s->x)) * inv;
     s->x = x;
+}
+
+// Settings read again only when the ini changes (cfg_version).
+static struct { unsigned seen; int auto_shot, hover_s; } C = {~0u, 0, 10};
+static void read_settings(void) {
+    unsigned v = cfg_version();
+    if (v == C.seen) return;
+    C.seen = v;
+    C.auto_shot = cfg_bool("TOTK_INV_CAM_AUTO") != 0;
+    int h = cfg_int("TOTK_INV_CAM_HOVER_DELAY");
+    C.hover_s = h < 0 ? 10 : h > 60 ? 60 : h;
+}
+
+// The shot of the item under the cursor, by tab. Armour is the upper body until the hovered piece's slot is known.
+static int item_shot_for(int tab, int cursor) {
+    if (cursor < 0) return SHOT_OVERVIEW;
+    switch (tab) {
+    case TAB_ARMOR: return SHOT_UPPER;
+    case TAB_BOWS: return SHOT_BOW;
+    case TAB_SHIELDS: return SHOT_SHIELD;
+    case TAB_WEAPONS: return SHOT_RIGHT_HAND;
+    default: return SHOT_OVERVIEW;
+    }
+}
+
+// The hover rule: a new item under the cursor brings the overview back (or its own shot at once with
+// inv_cam_auto); the item's shot follows on L3 or once it has been hovered inv_cam_hover_delay seconds (0: only L3).
+// L3 on the item's shot goes back to the overview. R3 is taken: the game hides the item panel with it.
+static void hover(uint64_t g, uint64_t now) {
+    read_settings();
+    int32_t tab = -1, cursor = -1;
+    read_guest(g + G_TAB, &tab, 4), read_guest(g + G_CURSOR, &cursor, 4);
+    int64_t key = (int64_t)tab << 32 | (uint32_t)cursor;
+    if (key != S.hover_key) {
+        S.hover_key = key, S.hover_ns = now, S.item_shot = C.auto_shot, S.held_off = 0;
+    }
+    int l3 = (input_buttons_last() >> 4) & 1;
+    if (l3 && !S.l3_down) {
+        S.item_shot = !S.item_shot;
+        S.held_off = !S.item_shot;   // the delay must not bring it back while the cursor stays
+        rt_log("inv_cam: L3, %s", S.item_shot ? "item shot" : "overview");
+    }
+    S.l3_down = l3;
+    if (!S.item_shot && !S.held_off && C.hover_s && now - S.hover_ns >= (uint64_t)C.hover_s * 1000000000u) S.item_shot = 1;
+    int want = S.item_shot ? item_shot_for(tab, cursor) : SHOT_OVERVIEW;
+    if (want != S.shot) {
+        S.shot = want;
+        rt_log("inv_cam: shot %s (tab %d cursor %d)", SHOTS[want].name, tab, cursor);
+    }
 }
 
 static void snap_vanilla(void) {
@@ -192,18 +253,18 @@ static void write_camera(uint64_t cam, const double at[3], const double eye[3]) 
 // Test switch TOTK_INV_CAM_DEMO=<ms> (environment only): once per opening of the inventory, start each shot <ms>
 // apart, one round, with a screenshot (runtime/screenshot.c, screenshots/ beside totk.exe) 15% into each transition
 // and one at 90%, when it has settled. Lets a scripted run prove the shots and the glide without timed presses, which
-// stop while the paused inventory holds the world clock.
-static void demo(uint64_t now) {
+// stop while the paused inventory holds the world clock. Returns 1 while the round runs.
+static int demo(uint64_t now) {
     static int ms = -1;
     if (ms < 0) {
         const char *e = getenv("TOTK_INV_CAM_DEMO");
         ms = e ? atoi(e) : 0;
         if (ms < 0) ms = 0;
     }
-    if (!ms) return;
+    if (!ms) return 0;
     uint64_t t = (now - S.open_ns) / 1000000u;
     uint64_t round = (uint64_t)ms * (N_SHOTS + 1);
-    if (t < (uint64_t)ms || t >= round) return;
+    if (t < (uint64_t)ms || t >= round) return 0;
     int k = (int)(t / (uint64_t)ms);   // 1..N_SHOTS: shot k % N_SHOTS
     int want = k % N_SHOTS;
     if (S.shot != want) {
@@ -217,6 +278,7 @@ static void demo(uint64_t now) {
         screenshot_request();
         rt_log("inv_cam: demo screenshot %d (%s, %s)", due, SHOTS[S.shot].name, frac >= 0.9 ? "settled" : "moving");
     }
+    return 1;
 }
 
 static void camera_step(uint64_t cam) {
@@ -229,6 +291,9 @@ static void camera_step(uint64_t cam) {
         S.shot = 0;
         S.logged = 0;
         S.category = -2;
+        S.hover_key = -1;
+        S.item_shot = 0;
+        S.held_off = 0;
         S.open_ns = now;
         S.demo_shots = 0;
         dt = 0.0;
@@ -246,13 +311,7 @@ static void camera_step(uint64_t cam) {
         }
     }
 
-    int r3 = (input_buttons_last() >> 5) & 1;
-    if (r3 && !S.r3_down) {
-        S.shot = (S.shot + 1) % N_SHOTS;
-        rt_log("inv_cam: shot %s", SHOTS[S.shot].name);
-    }
-    S.r3_down = r3;
-    demo(now);
+    if (!demo(now) && is_ptr(g)) hover(g, now);   // the demo owns the shot while it runs
 
     double at[3], dist, yaw, pitch;
     if (!shot_target(&SHOTS[S.shot], actor, at, &dist, &yaw, &pitch))
