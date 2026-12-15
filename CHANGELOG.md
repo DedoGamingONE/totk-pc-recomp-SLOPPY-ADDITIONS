@@ -58,8 +58,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
-- **Sun shafts (new, off by default):** Lighting → Atmosphere → Sun shafts (`sun_shafts`, 0 to 100 %). Beams of light
-  and shade in the air where trees, cliffs and clouds stand in front of the sun. They are made from the
+- **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
+  in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
   game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
 - **Ambient occlusion follows the game's shading normals:** XeGTAO measured its horizons around a normal rebuilt from
   depth, which drew the edges of large flat polygons as hard dark lines on cliffs. It now reads the game's own normal

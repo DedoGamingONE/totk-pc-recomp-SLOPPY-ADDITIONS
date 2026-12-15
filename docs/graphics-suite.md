@@ -97,7 +97,7 @@ Hi-Z depth pyramid, with an **A-Trous wavelet denoise** and a bilateral apply.
 - **Caveats:** the contribution is unproven in dim scenes, and SSR has no temporal accumulation (see
   [Known issues](#known-issues)).
 
-### Sun shafts
+### Sun rays
 
 Beams of light and shade in the air where trees, cliffs and clouds stand in front of the sun
 (`runtime/vk_shafts.c`).
@@ -109,10 +109,10 @@ Beams of light and shade in the air where trees, cliffs and clouds stand in fron
   under an even overcast and are absent indoors and underground.
 - The sun's place comes from the direction of the game's first shadow cascade. The shafts fade out as the sun leaves
   the picture and stop when it is behind the camera. Checked by day; sunset and moonlight are not checked yet.
-- **On:** `sun_shafts` 0 to 100 on the **Lighting** tab (Atmosphere); `shafts_debug` shows the shafts alone (1) or the
+- **On:** *Sun rays* on the **Lighting** tab (Atmosphere), key `sun_shafts` 0 to 100; `shafts_debug` shows the shafts alone (1) or the
   sky light they are made from (2).
 - **Cost:** three compute passes, two of them at a quarter of the scene's size; the pipeline profiler lists them as
-  *Sun shafts*.
+  *Sun rays*.
 - **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
   shafts, so they do not bloom.
 
@@ -195,7 +195,7 @@ the HeapDef, so the range itself is the only lever there is.
 | AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` |
 | AA / downscale | `smaa` `downscaler` `sharpness` |
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
-| Sun shafts | `sun_shafts` `shafts_debug` |
+| Sun rays | `sun_shafts` `shafts_debug` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |
 | Profiler | `perf_overlay` `profiler_view` |
