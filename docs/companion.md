@@ -70,9 +70,18 @@ remembers a successful choice. Cancelling leaves the previous map intact. No add
 
 Search the selected layer, filter by category and click a place to see its coordinates. Surface uses the
 revealed map. Sky and Depths are previews. A save or backup supplies visit flags for the chosen slot.
-An unknown visit means the slot did not supply a verified flag. **Follow live position** reads the game's
-optional coordinate feed until you leave the page. Enable the feed separately in game. A missing or
-stale feed hides the position marker and leaves the map available.
+An unknown visit means the slot did not supply a verified flag.
+
+**Follow live position** temporarily requests coordinates from a running game. Select it each time
+you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
+A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
+The independent **F1 › General › Coordinates feed** setting stays as you set it. Older builds need
+that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.
+
+The companion renews a local request once a second next to the position file. On Windows this is
+`%LOCALAPPDATA%\TotK Recomp\live-position.json.request`. Linux uses
+`$XDG_RUNTIME_DIR/totk-recomp-live-position.json.request` or, without a desktop runtime directory,
+`$HOME/.local/state/totk-recomp/live-position.json.request`. No runtime network connection is involved.
 
 The setup kit compiles the port's CPU decoder on first use in each session. Run
 `python tests/companion_map_test.py` from the kit with the test file copied under `tests/` and

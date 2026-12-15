@@ -4239,68 +4239,98 @@ static bool coords_live(void) {
     return v && strcmp(v, "0");
 }
 
-// ---- the live position feed (TOTK_COORDS_FEED): the same position, written for the ZGW companion app's Live tab
-// five times a second, so the picture can stay clean with Link coordinates off. The app reads the file and needs no
-// screen capture. JSON, one line, replaced atomically on a dedicated background worker (never on the present thread, and
-// without fsync/write-through, so it never stalls presentation or hammers the disk); t is the port's monotonic clock.
-static const char *coords_feed_path(void) {
-    static char path[1024];
-    static int built;
-    if (built) return path;
-    char base[768];   // plat_getenv gives 0 for an unset, empty or too long variable
-#ifdef _WIN32
-    if (!plat_getenv("LOCALAPPDATA", base, sizeof base)) snprintf(base, sizeof base, ".");
-    snprintf(path, sizeof path, "%s\\TotK Recomp\\live-position.json", base);
-#else
-    if (!plat_getenv("XDG_RUNTIME_DIR", base, sizeof base)) snprintf(base, sizeof base, "/tmp");
-    snprintf(path, sizeof path, "%s/totk-recomp-live-position.json", base);
-#endif
-    built = 1;
-    return path;
-}
+// The map can request the same feed as TOTK_COORDS_FEED without changing that setting. Only the worker touches
+// files. The present thread samples the position and publishes it to the worker without waiting.
+static std::atomic<bool> g_coords_attached{false};
 
 static struct {
     PlatMutex lock;
     PlatCond wake;
-    bool started;
     bool pending;
+    bool permanent;
     char text[192];
     size_t len;
 } g_coords_feed = {PLAT_MUTEX_INIT, PLAT_COND_INIT, false, false, "", 0};
 
+// installer/companion/api_map.py renew_live writes a fixed version tag and a little-endian Unix millisecond
+// timestamp. The game sets the lifetime itself. Stale, future, malformed or missing requests grant no access.
+static bool coords_requested(const char *request) {
+    if (!request[0] || plat_fs_kind(request) != PLAT_FS_FILE) return false;
+    PlatFile *file = plat_file_open_shared(request);
+    if (!file) return false;
+    uint8_t bytes[17];
+    int64_t n = plat_file_pread(file, bytes, sizeof bytes, 0);
+    plat_file_close(file);
+    if (n != 16 || memcmp(bytes, "TOTKLIV1", 8)) return false;
+    uint64_t sent;
+    memcpy(&sent, bytes + 8, sizeof sent);
+    uint64_t now = plat_unix_time_ns() / 1000000;
+    return sent <= now && now - sent < 5000;
+}
+
 static void coords_feed_worker(void *) {
-    const char *path = coords_feed_path();
-    int dir_made = 0, told = 0;
+    char base[768], feed[1024], local[1024] = {}, request[1100] = {};
+#ifdef _WIN32
+    bool user_dir = plat_getenv("LOCALAPPDATA", base, sizeof base) != 0;
+    snprintf(feed, sizeof feed, "%s\\TotK Recomp\\live-position.json", user_dir ? base : ".");
+    if (user_dir) snprintf(local, sizeof local, "%s", feed);
+#else
+    bool user_dir = plat_getenv("XDG_RUNTIME_DIR", base, sizeof base) != 0;
+    snprintf(feed, sizeof feed, "%s/totk-recomp-live-position.json", user_dir ? base : "/tmp");
+    // Keep /tmp for older consumers of the manually enabled feed. Another user must not be able to attach
+    // through a predictable shared path when the desktop has no XDG runtime directory.
+    if (user_dir) snprintf(local, sizeof local, "%s", feed);
+    else if (plat_getenv("HOME", base, sizeof base))
+        snprintf(local, sizeof local, "%s/.local/state/totk-recomp/live-position.json", base);
+#endif
+    if (local[0]) snprintf(request, sizeof request, "%s.request", local);
+    bool told = false, attached = false;
+    const char *last_path = nullptr;
+    uint64_t next_check = 0;
     for (;;) {
+        uint64_t now = plat_now_ms();
+        if (now >= next_check) {
+            attached = coords_requested(request);
+            g_coords_attached.store(attached, std::memory_order_relaxed);
+            next_check = now + 500;
+        }
         char buf[192];
-        size_t len = 0;
         plat_mutex_lock(&g_coords_feed.lock);
-        while (!g_coords_feed.pending) plat_cond_wait(&g_coords_feed.wake, &g_coords_feed.lock);
-        len = g_coords_feed.len;
+        if (!g_coords_feed.pending) {
+            plat_cond_wait_ms(&g_coords_feed.wake, &g_coords_feed.lock, (uint32_t)(next_check - now));
+            plat_mutex_unlock(&g_coords_feed.lock);
+            continue;
+        }
+        size_t len = g_coords_feed.len;
+        bool permanent = g_coords_feed.permanent;
         memcpy(buf, g_coords_feed.text, len);
         g_coords_feed.pending = false;
         plat_mutex_unlock(&g_coords_feed.lock);
 
-        if (!dir_made) {
+        if (!permanent && !attached) continue;
+        const char *path = permanent ? feed : local;
+        if (path != last_path) {
             char dir[1024];
             snprintf(dir, sizeof dir, "%s", path);
-            char *cut = strrchr(dir, '/');
-#ifdef _WIN32
-            char *bs = strrchr(dir, '\\');
-            if (!cut || (bs && bs > cut)) cut = bs;
-#endif
+            char *cut = plat_last_sep(dir);
             if (cut) *cut = 0, plat_file_mkdir_p(dir);
-            dir_made = 1;
+            last_path = path;
         }
         if (!plat_file_write_volatile(path, buf, len) && !told) {
-            told = 1;
+            told = true;
             rt_log("coords: cannot write the live position feed %s", path);
         }
     }
 }
 
 static void coords_feed_tick(void) {
-    if (!cfg_bool("TOTK_COORDS_FEED")) return;
+    static bool started;
+    if (!started) {
+        started = plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0);
+        if (!started) return;
+    }
+    bool permanent = cfg_bool("TOTK_COORDS_FEED");
+    if (!permanent && !g_coords_attached.load(std::memory_order_relaxed)) return;
     static uint64_t last_sample, last_push;
     static float last_xyz[3];
     static int have_last;
@@ -4320,13 +4350,7 @@ static void coords_feed_tick(void) {
                      (unsigned long long)plat_now_ms(), xyz[0], xyz[1], xyz[2]);
     if (n <= 0 || n >= (int)sizeof text) return;
     if (!plat_mutex_trylock(&g_coords_feed.lock)) return;   // never block the present thread
-    if (!g_coords_feed.started) {
-        if (!plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0)) {
-            plat_mutex_unlock(&g_coords_feed.lock);
-            return;
-        }
-        g_coords_feed.started = true;
-    }
+    g_coords_feed.permanent = permanent;
     memcpy(g_coords_feed.text, text, (size_t)n);
     g_coords_feed.len = (size_t)n;
     g_coords_feed.pending = true;

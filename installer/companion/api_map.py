@@ -6,6 +6,7 @@ import os
 import re
 import struct
 import sys
+import tempfile
 import shutil
 import time
 from pathlib import Path
@@ -119,13 +120,74 @@ def live_position(path, now):
     return None
 
 
-@route('GET', '/api/map/live')
-def live(app, query, body):
+def live_paths():
+    """Temporary feed and the game's persistent setting. Keep the legacy /tmp file read-only here."""
     if sys.platform == 'win32':
-        path = Path(os.environ.get('LOCALAPPDATA', '.')) / 'TotK Recomp' / 'live-position.json'
-    else:
-        path = Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp')) / 'totk-recomp-live-position.json'
-    return 200, {'position': live_position(path, time.time())}
+        base = os.environ.get('LOCALAPPDATA')
+        if not base:
+            raise OSError('LOCALAPPDATA is unavailable.')
+        feed = Path(base) / 'TotK Recomp' / 'live-position.json'
+        return feed, feed
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    feed = Path(runtime or '/tmp') / 'totk-recomp-live-position.json'
+    if runtime:
+        return feed, feed
+    if not os.environ.get('HOME'):
+        raise OSError('No user directory is available for Live.')
+    return Path(os.environ['HOME']) / '.local/state/totk-recomp/live-position.json', feed
+
+
+def renew_live(app, feed, client, follow):
+    # Each open map renews its own interest. The game checks the timestamp independently, so no timer
+    # in the server can keep tracking alive after a browser crash. Only remove our own last request.
+    path = feed.with_suffix('.json.request')
+    with app.lock:
+        now = time.monotonic()
+        clients = app.data.setdefault('live_clients', {})
+        for old in [k for k, seen in clients.items() if now - seen >= 5]:
+            del clients[old]
+        if not follow:
+            clients.pop(client, None)
+            if not clients:
+                last = app.data.pop('live_request', None)
+                if last and path.is_file() and path.read_bytes() == last[1]:
+                    path.unlink(missing_ok=True)
+            return
+        clients[client] = now
+        last = app.data.get('live_request')
+        if last and now - last[0] < 1:
+            return
+        data = struct.pack('<8sQ', b'TOTKLIV1', time.time_ns() // 1_000_000)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.live-')
+        try:
+            with os.fdopen(fd, 'wb') as out:
+                out.write(data)
+            os.replace(tmp, path)
+            app.data['live_request'] = (now, data)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+
+
+@route('GET', '/api/map/live')
+@route('POST', '/api/map/live')
+def live(app, query, body):
+    try:
+        feed, legacy = live_paths()
+        if body is not None:
+            if not isinstance(body, dict) or type(body.get('follow')) is not bool or not isinstance(body.get('client'), str) \
+                    or not re.fullmatch('[a-f0-9]{32}', body['client']):
+                return 400, {'error': 'Invalid Live request.'}
+            renew_live(app, feed, body['client'], body['follow'])
+            if not body['follow']:
+                return 200, {'position': None}
+        now = time.time()
+        pos = live_position(feed, now)
+        if pos is None and feed != legacy:
+            pos = live_position(legacy, now)
+        return 200, {'position': pos}
+    except OSError as e:
+        return 503, {'error': f'Cannot request a live position. {e}'}
 
 
 @route('POST', '/api/map/progress')

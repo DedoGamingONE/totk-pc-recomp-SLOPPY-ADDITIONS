@@ -1,5 +1,6 @@
 """Vanilla startup, missing input, isolated recovery and map state. Optional COMPANION_TEST_ROMFS uses real data."""
 import os
+import struct
 import sys
 import tempfile
 import time
@@ -105,6 +106,59 @@ class MapTest(unittest.TestCase):
         now = feed.stat().st_mtime
         self.assertEqual(api_map.live_position(feed, now)['z'], -3)
         self.assertIsNone(api_map.live_position(feed, now + 6))
+
+    def test_live_requires_opt_in_and_renews_until_last_detach(self):
+        app = self.isolated()
+        feed = self.root / 'live-position.json'
+        request = self.root / 'live-position.json.request'
+        first = dict(follow=True, client='a' * 32)
+        second = dict(follow=True, client='b' * 32)
+        with patch.object(api_map, 'live_paths', return_value=(feed, feed)), \
+                patch.object(time, 'monotonic', return_value=10) as clock, \
+                patch.object(time, 'time_ns', return_value=1234000000) as wall:
+            self.assertEqual(api_map.live(app, {}, None), (200, {'position': None}))
+            for bad in [{}, dict(first, follow='yes'), dict(first, client='bad')]:
+                self.assertEqual(api_map.live(app, {}, bad)[0], 400)
+            self.assertFalse(request.exists())
+            self.assertEqual(api_map.live(app, {}, first)[0], 200)
+            self.assertEqual(request.read_bytes(), struct.pack('<8sQ', b'TOTKLIV1', 1234))
+            wall.return_value += 500000000
+            clock.return_value += 0.5
+            api_map.live(app, {}, first)
+            self.assertEqual(request.read_bytes(), struct.pack('<8sQ', b'TOTKLIV1', 1234))
+            wall.return_value += 500000000
+            clock.return_value += 0.5
+            api_map.live(app, {}, second)
+            self.assertEqual(request.read_bytes(), struct.pack('<8sQ', b'TOTKLIV1', 2234))
+            api_map.live(app, {}, dict(first, follow=False))
+            self.assertTrue(request.exists())
+            api_map.live(app, {}, dict(second, follow=False))
+            self.assertFalse(request.exists())
+
+    def test_abandoned_client_and_foreign_request(self):
+        app = self.isolated()
+        feed = self.root / 'live-position.json'
+        request = self.root / 'live-position.json.request'
+        with patch.object(time, 'monotonic', return_value=10) as clock:
+            api_map.renew_live(app, feed, 'a', True)
+            clock.return_value += 6
+            api_map.renew_live(app, feed, 'b', True)
+            api_map.renew_live(app, feed, 'b', False)
+            self.assertFalse(request.exists())
+            api_map.renew_live(app, feed, 'a', True)
+            request.write_bytes(b'another companion')
+            api_map.renew_live(app, feed, 'a', False)
+            self.assertEqual(request.read_bytes(), b'another companion')
+
+    def test_linux_fallback_does_not_request_in_shared_tmp(self):
+        with patch.object(sys, 'platform', 'linux'), patch.dict(os.environ, {'HOME': str(self.root)}, clear=True):
+            feed, legacy = api_map.live_paths()
+            self.assertEqual(feed, self.root / '.local/state/totk-recomp/live-position.json')
+            self.assertEqual(legacy, Path('/tmp/totk-recomp-live-position.json'))
+            os.environ['XDG_RUNTIME_DIR'] = str(self.root)
+            feed, legacy = api_map.live_paths()
+            self.assertEqual(feed, self.root / 'totk-recomp-live-position.json')
+            self.assertEqual(feed, legacy)
 
     def test_malformed_tile_rejected(self):
         with self.assertRaises(ValueError):

@@ -115,20 +115,35 @@ Companion.page('map', {
         }
         for (const b of p.backups) progress.append(h('option', { value: b.name }, b.label || b.name));
       }).catch(() => { saveNote.textContent = 'Saves unavailable.'; });
-      async function track() {
+      const client = crypto.randomUUID().replaceAll('-', '');
+      let liveSeq = 0;
+      function stopLive() {
+        ++liveSeq;
         clearTimeout(liveTimer);
         if (player) player.remove();
+        player = null;
         liveNote.textContent = '';
-        if (!live.checked || stale()) return;
-        let pos;
-        try { pos = (await get('/api/map/live')).position; } catch (_) { pos = null; }
-        if (!live.checked || stale()) return;
+        post('/api/map/live', { client, follow: false }).catch(() => {}); // expiry also covers a closed window
+      }
+      async function track() {
+        if (!live.checked || stale()) { stopLive(); return; }
+        const seq = ++liveSeq;
+        let pos, error;
+        try { pos = (await post('/api/map/live', { client, follow: true })).position; }
+        catch (e) { error = e.message; }
+        if (seq !== liveSeq || !live.checked || stale()) return;
         if (pos) {
+          liveNote.textContent = '';
           const key = Object.keys(data.layers).find(k => data.layers[k].toLowerCase() === String(pos.layer).toLowerCase());
           if (key && key !== layer.value) { layer.value = key; switchLayer(); }
-          player = L.circleMarker(at(pos), { color: '#fff', fillColor: '#168eff', fillOpacity: 1, radius: 8 }).addTo(map);
+          if (player) player.setLatLng(at(pos));
+          else player = L.circleMarker(at(pos), { color: '#fff', fillColor: '#168eff', fillOpacity: 1, radius: 8 }).addTo(map);
           map.panTo(at(pos), { animate: false });
-        } else liveNote.textContent = 'No recent position. Enable the coordinate feed in the game.';
+        } else {
+          if (player) player.remove();
+          player = null;
+          liveNote.textContent = error || 'Waiting for a position. Load a save to begin. Older builds need the in-game feed enabled.';
+        }
         liveTimer = setTimeout(track, 500);
       }
       const linked = data.markers.find(m => m.id === args.get('id'));
@@ -137,8 +152,8 @@ Companion.page('map', {
       if (linked) select(linked);
       else if (args.has('id')) detail.textContent = 'This place is unavailable on this map.';
       const remove = () => {
+        if (live.checked) stopLive();
         live.checked = false;
-        clearTimeout(liveTimer);
         observer.disconnect();
         map.remove();
         window.removeEventListener('hashchange', remove);

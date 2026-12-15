@@ -68,6 +68,14 @@ detail from unknown to visited. Great Sky Island and Stakijat Lightroot opened o
 A Python audit hook observed zero legacy app or third-party map probes. The native picker was simulated.
 The file and import checks do not replace a clean-machine OS trace.
 
+The browser left the live request absent until **Follow live position** was selected, renewed it
+while selected and removed it on deselection or navigation. In a separate Windows 1.2.1 gameplay
+check with ZGW active and a copied profile, the game ignored malformed, expired and future requests.
+With the permanent feed disabled, renewing for 7.5 seconds produced four position updates. Writes
+stopped after expiry, resumed on reattachment and stopped again on explicit release. With the
+permanent feed enabled, writes continued after release. Another game ran during part of the check,
+so these runs verify behavior only.
+
 Sky and Depths are previews. Three-point alignment on each, manual progress migration, the optional
 source, Hero Path, chest flags, interior floors, external entry links, Linux desktop, packaged upgrade
 and frame-time measurements remain open. Height-based Sky classification can misclassify a low island
