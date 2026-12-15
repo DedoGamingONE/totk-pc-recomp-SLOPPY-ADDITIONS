@@ -23,7 +23,8 @@
     {KEY_TAB, B_PLUS}, {KEY_M, B_MINUS}, {KEY_G, B_SHAKE}
 
 // By position: south is Switch B, east A, west Y, north X (Nintendo layout); the Xbox layout swaps A with B and X with Y
-// (south A, as the Xbox labels; cross A on a PlayStation pad). The triggers are ZL and ZR.
+// (south A, as the Xbox labels; cross A on a PlayStation pad); the western layout swaps A with B only. The triggers are
+// ZL and ZR.
 #define DEFAULT_PADS(south, east, west, north) \
     {PAD_SOUTH, south}, {PAD_EAST, east}, {PAD_WEST, west}, {PAD_NORTH, north}, {PAD_LSTICK, B_STICK_L}, \
     {PAD_RSTICK, B_STICK_R}, {PAD_L, B_L}, {PAD_R, B_R}, {PAD_START, B_PLUS}, {PAD_BACK, B_MINUS}, \
@@ -31,13 +32,15 @@
     {PAD_ZR, B_ZR}
 #define NINTENDO_PADS DEFAULT_PADS(B_B, B_A, B_Y, B_X)
 #define XBOX_PADS DEFAULT_PADS(B_A, B_B, B_X, B_Y)
+#define WESTERN_PADS DEFAULT_PADS(B_A, B_B, B_Y, B_X)
 enum { DEFAULT_KEY_COUNT = 28, DEFAULT_PAD_COUNT = 16 };
 _Static_assert(sizeof (Binding[]){DEFAULT_KEYS} / sizeof (Binding) == DEFAULT_KEY_COUNT, "DEFAULT_KEY_COUNT");
 
-static const InputMap defaults = {{DEFAULT_KEYS}, DEFAULT_KEY_COUNT, {{NINTENDO_PADS}, {XBOX_PADS}},
-                                  {DEFAULT_PAD_COUNT, DEFAULT_PAD_COUNT}};
-InputMap input_map = {{DEFAULT_KEYS}, DEFAULT_KEY_COUNT, {{NINTENDO_PADS}, {XBOX_PADS}},
-                      {DEFAULT_PAD_COUNT, DEFAULT_PAD_COUNT}};
+static const InputMap defaults = {{DEFAULT_KEYS}, DEFAULT_KEY_COUNT, {{NINTENDO_PADS}, {XBOX_PADS}, {WESTERN_PADS}},
+                                  {DEFAULT_PAD_COUNT, DEFAULT_PAD_COUNT, DEFAULT_PAD_COUNT}};
+InputMap input_map = {{DEFAULT_KEYS}, DEFAULT_KEY_COUNT, {{NINTENDO_PADS}, {XBOX_PADS}, {WESTERN_PADS}},
+                      {DEFAULT_PAD_COUNT, DEFAULT_PAD_COUNT, DEFAULT_PAD_COUNT}};
+_Static_assert(PAD_LAYOUT_COUNT == 3, "a gamepad table per layout");
 
 static const char *const action_names[ACTION_COUNT] = {
     "A", "B", "X", "Y", "LCLICK", "RCLICK", "L", "R", "ZL", "ZR", "PLUS", "MINUS", "LEFT", "UP", "RIGHT", "DOWN",
@@ -340,6 +343,7 @@ void input_map_line(const InputMap *m, int action, char *out, size_t n) {
 int input_pad_layout_pick(const char *setting, int east_labelled_a) {
     if (setting && (!strcasecmp(setting, "nintendo") || !strcasecmp(setting, "xbox_prompts"))) return PAD_LAYOUT_NINTENDO;
     if (setting && !strcasecmp(setting, "xbox")) return PAD_LAYOUT_XBOX;
+    if (setting && !strcasecmp(setting, "western")) return PAD_LAYOUT_WESTERN;
     return east_labelled_a ? PAD_LAYOUT_NINTENDO : PAD_LAYOUT_XBOX;
 }
 
@@ -359,13 +363,17 @@ int input_prompts_pick(const char *prompts, const char *pad_layout) {
 
 const char *input_prompts_folder(int prompts, const char *pad_layout) {
     if (prompts == PROMPTS_PC) return "romfs-patches-pc";
-    if (prompts == PROMPTS_PLAYSTATION)
-        return input_pad_layout_pick(pad_layout, 0) == PAD_LAYOUT_NINTENDO ? "romfs-patches-playstation"
-                                                                          : "romfs-patches-playstation-xbox";
-    if (prompts != PROMPTS_XBOX) return NULL;
     // The folders are read at start, before a pad is open: auto counts as Xbox, as for a pad without Nintendo labels.
     // A Nintendo-labelled pad under auto plays by label too (its A is on the button labelled A), so it matches as well.
-    return input_pad_layout_pick(pad_layout, 0) == PAD_LAYOUT_NINTENDO ? "romfs-patches-xbox" : "romfs-patches-xbox-label";
+    int layout = input_pad_layout_pick(pad_layout, 0);
+    if (prompts == PROMPTS_PLAYSTATION)
+        return layout == PAD_LAYOUT_NINTENDO ? "romfs-patches-playstation"
+             : layout == PAD_LAYOUT_WESTERN  ? "romfs-patches-playstation-western"
+                                             : "romfs-patches-playstation-xbox";
+    if (prompts != PROMPTS_XBOX) return NULL;
+    return layout == PAD_LAYOUT_NINTENDO ? "romfs-patches-xbox"
+         : layout == PAD_LAYOUT_WESTERN  ? "romfs-patches-xbox-western"
+                                         : "romfs-patches-xbox-label";
 }
 
 uint64_t input_map_pad_buttons(const uint8_t down[PAD_COUNT], int layout) {
