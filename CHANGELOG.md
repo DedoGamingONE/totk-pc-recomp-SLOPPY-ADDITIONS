@@ -78,6 +78,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Smoother screen-space GI:** SSGI casts its rays around the shading normal, changes its ray pattern every frame and
   accumulates the result over about ten frames in a history that follows the camera, so the dots and blotches of a
   single frame average out.
+- **Reflections that settle and do not stop at a line:** screen-space reflections (Lighting → Screen-space
+  reflections) now blend each frame into a history that follows the reflected picture, so they stop shimmering: on
+  the Lightning Temple's polished floor the frame-to-frame flicker fell from about 6 % of the reflection's brightness
+  to about 1 %. Where a reflected thing is off screen, the reflection continues in the game's own environment probe
+  (a coarse picture of the surroundings the game renders around Link) instead of ending at an edge, so a glossy floor
+  is covered whole. Water is left to the game's own reflections. Measured cost at High on an RTX 4090 at 1600×900:
+  0.1 ms a frame.
 - **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
   the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
 - **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a

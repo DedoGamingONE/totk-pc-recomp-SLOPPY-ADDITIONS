@@ -564,6 +564,25 @@ int vk_prof_export_csv(char *out_path, size_t cap) {
     return 1;
 }
 
+// At the end of a run with the profiler on (perf_overlay = pipeline; vk_backend.c's exit statistics): the last
+// averages of every active scope go to the log, so a scripted run can read what an effect costs. The overlay is drawn
+// after the picture a screenshot takes, and the CSV export needs a key press.
+void vk_prof_exit_log(void) {
+    static int32_t done;
+    if (!P.tried || plat_xchg32(&done, 1)) return;
+    VkProfSnapshot s;
+    vk_prof_snapshot(&s);
+    if (!s.valid) return;
+    rt_log("vk_prof: at exit: GPU %.3f ms a frame (game %.3f, effects %.3f)", s.total_gpu_ms, s.base_game_ms,
+           s.custom_fx_ms);
+    for (int i = 0; i < PROF_SCOPE_COUNT; i++) {
+        const VkProfScopeStat *st = &s.scopes[i];
+        if (st->active)
+            rt_log("vk_prof: at exit: %s: %.3f ms, peak %.3f ms, %u calls", SCOPE_META[i].name, st->gpu_ms,
+                   st->gpu_peak_ms, st->calls);
+    }
+}
+
 void vk_prof_release(void) {
     VkCtx *c = vk_ctx();
     if (!c || !P.tried) return;

@@ -90,7 +90,9 @@ typedef struct VkExecJob {
                                          // (no img: none in this frame); scene_fx: the same target
     VkExecTarget albedo, normal;         // scene_fx: G-buffer albedo (slot 1) & packed normal/smoothness (slot 3)
     VkExecTarget obj_id, hw_depth;       // scene_fx: G-buffer object class IDs (slot 0) & hardware D32F depth
-    VkExecTarget sky_cube;               // scene_fx: TotK live 6-layer sky/environment cubemap
+    VkExecTarget sky_cube;               // scene_fx: the game's environment cube of this frame (vk_scene.c
+                                         // vk_scene_plan; no img: none)
+    float view[12];                      // scene_fx: the scene's world to view rows (c4 rows 0..2)
     VkExecTarget encl;                   // contact: the game's enclosure cube (vk_pass.c vk_pass_is_enclosure; no img: none)
     float pc[16];                        // the march's push constants
     float reproj[16];                    // scene_fx: this frame's view space to the previous scene's clip space, row
