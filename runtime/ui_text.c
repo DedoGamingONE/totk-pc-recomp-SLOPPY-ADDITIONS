@@ -653,6 +653,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatic", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A right)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A bottom)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "in use: %s",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] =
+        "Moves the face buttons as a whole. Nintendo (A right): each action on the button in its Switch place, so on a "
+        "PlayStation controller attack (Y) is □, jump (X) △, A ○ and B ×. Xbox (A bottom): A on the bottom button (×), "
+        "attack on the top one (△). Buttons remapped below move with the layout. The game's prompts follow the layout from "
+        "the next start with Button prompts (Controls tab) set to Xbox or PlayStation; a remapped button keeps the "
+        "prompt of its Switch button.",
     [UI_MENU_PROMPTS] = "Button prompts",
     [UI_MENU_PROMPTS_DESC] = "Which controller's buttons the game's prompts show. Nintendo: the game's own. Xbox: LB, "
                              "RB, LT, RT, Menu, View and a d-pad cross, and A, B, X and Y as labelled on the button "

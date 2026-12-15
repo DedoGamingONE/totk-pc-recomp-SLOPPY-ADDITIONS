@@ -1382,6 +1382,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA] = "Захват изображения с экрана мышью",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Включено (по умолчанию): мышью можно управлять камерой, при этом курсор остаётся в пределах окна игры. Выключено: управление камерой мышью отключено, и курсор всегда свободен для использования в других программах, например, в дополнительном приложении, работающем параллельно с игрой. Автоматически: курсор свободен, пока вы играете с помощью геймпада; нажатие клавиши или щелчок в окне возвращает управление камерой к мыши (щелчок не влияет на игру).",
     [UI_MENU_BENCH_RUN_DESC] = "Записывает данные о времени отрисовки каждого кадра в течение 60 секунд, минимальные значения (1%/0,1%), пиковые значения и максимальный объём используемой видеопамяти, а затем сохраняет их в файл totk-bench-<дата>.txt рядом с файлом totk.exe (Ctrl+F11). Исключает из записи имена пользователей и пути к файлам.",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "Перемещает кнопки управления персонажем целиком. Nintendo (кнопка A справа): каждое действие, выполняемое кнопкой, соответствует её расположению на приставке Switch, поэтому на контроллере PlayStation атака выполняется кнопкой □, прыжок — кнопкой △, кнопка A — кнопкой ○, а кнопка B — кнопкой ×. Xbox (кнопка A снизу): кнопка A находится на нижней кнопке (×), атака — на верхней кнопке (△). Переназначенные кнопки, указанные ниже, перемещаются вместе с новой раскладкой. В игре подсказки соответствуют новой раскладке, начиная со следующего запуска, при условии, что в настройках (вкладка «Управление») выбрана раскладка Xbox или PlayStation; переназначенная кнопка сохраняет подсказку, соответствующую её исходной функции на приставке Switch.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -2794,6 +2795,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d%%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d%% (carregando)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d%% (carregado)",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "Move os botões do controle como um conjunto. Nintendo (A, lado direito): cada ação no botão corresponde à sua função no Switch, portanto, em um controle de PlayStation, atacar (Y) é □, pular (X) é △, A é ○ e B é ×. Xbox (A, lado inferior): A no botão inferior (×), atacar no botão superior (△). Os botões remapeados abaixo se movem de acordo com o layout. As instruções do jogo seguem o layout a partir do próximo início, com as instruções dos botões (guia Controles) definidas para Xbox ou PlayStation; um botão remapeado mantém a instrução do seu botão original no Switch.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -4397,6 +4399,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d %%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d %% (wird geladen)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d %% (geladen)",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "Verschiebt die Tasten für die Steuerung als Ganzes. Nintendo (A rechts): Jede Aktion auf der Taste entspricht ihrer Position auf der Switch-Konsole, also ist auf einem PlayStation-Controller „Angreifen“ (Y) gleich □, „Springen“ (X) gleich △, A gleich ○ und B gleich ×. Xbox (A unten): A auf der unteren Taste (×), „Angreifen“ auf der oberen Taste (△). Die unten neu belegten Tasten bewegen sich zusammen mit dem Layout. Die Spielhinweise folgen ab dem nächsten Start dem Layout, wobei unter „Tastenbelegung“ (Register „Steuerung“) entweder Xbox oder PlayStation eingestellt ist; eine neu belegte Taste behält die ursprüngliche Funktion der entsprechenden Taste auf der Switch-Konsole bei.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -6025,6 +6028,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d %%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d %% (en cours de chargement)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d %% (niveau de charge)",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "Déplace l’ensemble des boutons de la manette. Nintendo (A, à droite) : chaque action correspondante sur la manette Switch, donc sur une manette PlayStation, l’attaque (Y) correspond à □, le saut (X) à △, A à ○ et B à ×. Xbox (A, en bas) : A sur le bouton du bas (×), l’attaque sur le bouton du haut (△). Les boutons dont la fonction a été modifiée ci-dessous se déplacent en fonction de la disposition. Les instructions du jeu suivent la disposition à partir du prochain démarrage, avec les instructions des boutons (onglet « Commandes ») définies sur Xbox ou PlayStation ; un bouton dont la fonction a été modifiée conserve l’instruction de son bouton Switch.",
 };
 
 const char *const text_es[UI_TEXT_COUNT] = {
@@ -7634,6 +7638,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d %%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d %% (cargando)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d %% (cargado)",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "Mueve todos los botones del mando como un bloque. Nintendo (A, botón derecho): cada acción del botón se corresponde con su posición en el mando de Switch, por lo que en un mando de PlayStation, el botón de ataque (Y) es □, el de salto (X) es △, A es ○ y B es ×. Xbox (A, botón inferior): A en el botón inferior (×), ataque en el botón superior (△). Los botones reasignados que se muestran a continuación se mueven según la configuración. Las indicaciones del juego seguirán la configuración a partir del siguiente inicio, con las indicaciones de los botones (pestaña Controles) establecidas en Xbox o PlayStation; un botón reasignado conservará la indicación del botón de Switch original.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -9243,4 +9248,5 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d%%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d%% (in carica)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d%% (carica)",
+    [UI_MENU_PAD_LAYOUT_BINDS_DESC] = "Sposta tutti i pulsanti contemporaneamente. Nintendo (A a destra): ogni azione associata a un pulsante corrisponde alla sua posizione sulla console Switch, quindi su un controller PlayStation, l’attacco (Y) corrisponde a □, il salto (X) a △, A a ○ e B a ×. Xbox (A in basso): A sul pulsante inferiore (×), attacco sul pulsante superiore (△). I pulsanti riassegnati si muovono in base alla nuova disposizione. Le istruzioni del gioco seguono la nuova disposizione a partire dall’avvio successivo, con le istruzioni sui pulsanti (scheda Controlli) impostate su Xbox o PlayStation; un pulsante riassegnato mantiene l’istruzione associata al pulsante originale della console Switch.",
 };

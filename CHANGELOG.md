@@ -56,6 +56,16 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Button layout on the Keybinds tab, with remaps on top:** the *Button layout* row (Nintendo or Xbox face-button
+  positions) now also heads the Keybinds tab's buttons. On a PlayStation controller, Nintendo puts attack on square
+  and jump on triangle, as on a Switch. A face button remapped on the tab now follows the layout, so switching
+  layouts later still swaps all four face buttons, the remapped ones included. Before, the first remap pinned them.
+  `bind_` lines gain `pad:face_a` to `pad:face_y` for this. Other names stay physical buttons. The game's prompts
+  follow the layout from the next start with Button prompts set to Xbox or PlayStation. A remapped button still shows
+  the prompt of its Switch button.
+
 ## 1.4.8 — 2026-12-14
 
 In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, menu themes with your own colours and font, a simpler installer, separate mods that merge on their own, a Mouse capture setting and 24 upstream stability and pacing fixes.
