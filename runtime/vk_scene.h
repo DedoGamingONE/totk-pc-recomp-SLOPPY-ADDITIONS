@@ -35,10 +35,10 @@ int vk_scene_tonemap_draw(VkExec *ex, struct VkFxDraw *d);
 // Post-tonemap / HUD tracking (used by UltraCam Hide HUD).
 void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h);
 int  vk_scene_after_tonemap(uint32_t *w, uint32_t *h);
-// The same for the world's tonemap of the frame being recorded only: one at the size of that frame's G-buffer scene,
-// 0 again from the next present (vk_scene_present). The HUD hide uses it, so the game's menus, which draw no world and
-// tonemap pictures of their own, keep everything they draw.
-int  vk_scene_tonemap_this_frame(uint32_t *w, uint32_t *h);
+// 1 when a tonemap of w x h is the world's: a G-buffer pass came since the last present (vk_scene_present) and the
+// tonemap has its scene's size. The HUD hide counts only that one, so the game's menus, which draw no world and tonemap
+// pictures of their own, keep everything they draw. Set by the scan of a chunked replay, which is ahead of the chunks.
+int  vk_scene_world_tonemap(uint32_t w, uint32_t h);
 void vk_scene_present(void);   // vk_backend.c present_image: the frame's last draw is recorded
 
 typedef struct VkSceneCam {

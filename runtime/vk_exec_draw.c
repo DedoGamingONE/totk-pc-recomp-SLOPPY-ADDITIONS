@@ -2336,6 +2336,41 @@ int vk_exec_draw_writes(const VkExec *s, int dispatch, uint64_t (*out)[2], int m
     return n;
 }
 
+// ---- the HUD hide (the hide key and pad combo, freecam_hide_hud, the free camera's auto-hide; prepare_draw)
+// The world's tonemap draw marks the context's state with the frame and its size (VkExec.hud_frame): the draws after it
+// in that frame are the post effects, the scaling to the output size and the HUD. Only while the hide is on, so the
+// scan and the chunks agree with the sequential replay (TOTK_REPLAY_STATE_CHECK).
+static void hud_mark(VkExec *ex, const GfxShader *fs) {
+    if (!fs || !gfx_shader_is_tonemap(fs) || ex->pass_ncolor < 1 || !freecam_hide_hud_active()) return;
+    uint32_t w = ex->color[0].width, h = ex->color[0].height;
+    if (!vk_scene_world_tonemap(w, h)) return;
+    ex->hud_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+    ex->hud_w = w, ex->hud_h = h;
+}
+
+// A draw into a G-buffer (several targets and depth) begins another scene: the draws after it are not the HUD until
+// that scene's own tonemap. As a menu opens the game renders the world a second time in the frame, after the HUD, to
+// blur it behind the menu; with the first tonemap's mark kept, its draws were skipped and the backdrop came out black.
+static void hud_scene(VkExec *ex) {
+    if (ex->hud_frame && ex->pass_ncolor >= 4 && ex->depth.image) ex->hud_frame = 0;
+}
+
+// A chunked replay's scan marks the tonemap where the sequential replay would, from the fragment shader a context has
+// translated for the bound program (wt_find, as vk_exec_draw_writes): the scan looks up no shader itself. One not
+// translated yet (its first frames) leaves the HUD of the chunks after it on screen for that frame.
+void vk_exec_draw_scan_hud(VkExec *s) {
+    const GfxShader *fs = NULL;
+    hud_scene(s);
+    if (s->prog && wt_find(prog_serial(s), NVN_STAGE_FS, &fs)) hud_mark(s, fs);
+}
+
+// 1 when the world's tonemap of this frame came before this draw (hud_mark); its size in w, h.
+static int hud_after_tonemap(const VkExec *ex, uint32_t *w, uint32_t *h) {
+    if (ex->hud_frame != __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1) return 0;
+    *w = ex->hud_w, *h = ex->hud_h;
+    return 1;
+}
+
 // ---- feedback loops (maxwell.md 1.9, vk.h VkCtx.feedback)
 // TotK's G-buffer and terrain shaders sample targets of the pass that renders them, at their own pixel, after earlier
 // draws of the pass wrote them (albedo, normals, R32F linear depth). Maxwell reads see those writes; in Vulkan the read
@@ -6758,22 +6793,27 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     if (!vs || (has_fs && !fs)) return 0;
     if (draw_skipped(vs, fs)) return perf_count(PERF_CNT_SHADER_SKIP), 0;   // TOTK_SKIP_VS, TOTK_SKIP_FS
     // The draw hooks (vk_pass.c): DLSS leaves out the game's FXAA or scaling draw, cel shading swaps the fragment
-    // shader, the scene notes the tonemap, and in SDR the colour grade swaps the tonemap's target for a stand-in.
+    // shader, the scene notes the tonemap, and in SDR the colour grade swaps the tonemap's target for a stand-in (of the
+    // same size, so the HUD hide's mark below reads the same size as before it).
     VkFxDraw fd = {.fs = fs, .has_fs = has_fs};
     if (vk_fx_draw(ex, &fd)) return 0;
     fs = fd.fs;
     int is_tm = has_fs && fs && gfx_shader_is_tonemap(fs);
-    // Hide HUD (the hide key and pad combo, freecam_hide_hud, the free camera's auto-hide): a draw after the tonemap
-    // into a single target the size of the tonemapped picture or of the output is the HUD, skipped unless it is a
-    // full-screen copy of the picture itself. The game tonemaps at the scene size and draws its HUD after scaling the
-    // picture to the output size (1600x900 and 1920x1080 at its own resolution), so the output size is the HUD's
-    // canvas whenever the two differ; the upscale itself is one of the full-screen copies. Only in a frame that drew
-    // the world and tonemapped it (vk_scene.c vk_scene_tonemap_this_frame): the game's menus draw their whole picture at
-    // the output size and tonemap pictures of their own, and stay whole.
+    if (is_tm) hud_mark(ex, fs);
+    // Hide HUD (the hide key and pad combo, freecam_hide_hud, the free camera's auto-hide): after the world's tonemap
+    // in this frame, as this context's ops passed it (hud_mark), a draw into a single target the size of the tonemapped
+    // picture or of the output, in a pass without depth, is the HUD, skipped unless it is a full-screen copy of the
+    // picture itself. The game tonemaps at the scene size and draws its HUD after scaling the picture to the output size
+    // (1600x900 and 1920x1080 at its own resolution), so the output size is the HUD's canvas whenever the two differ;
+    // the scaling draw is one of the full-screen copies. Its post effects after the tonemap (the bloom composite, FXAA)
+    // have the scene depth attached, and so has the scene it renders into the HUD's canvas as a menu opens, to blur
+    // behind the menu (skipped, the inventory's backdrop was black). The menus themselves draw no world and keep
+    // everything they draw.
+    hud_scene(ex);
     if (!is_tm && freecam_hide_hud_active()) {
         uint32_t tm_w = 0, tm_h = 0;
         unsigned out[2], scene[2];
-        if (vk_scene_tonemap_this_frame(&tm_w, &tm_h) && ex->pass_ncolor == 1 && ex->color[0].image &&
+        if (hud_after_tonemap(ex, &tm_w, &tm_h) && ex->pass_ncolor == 1 && ex->color[0].image && !ex->depth.image &&
             ((ex->pass_w == tm_w && ex->pass_h == tm_h) ||
              (res_sizes(out, scene), ex->pass_w == out[0] && ex->pass_h == out[1]))) {
             int fs_copy = count <= 6 && !(ex->pipe.color.blend_en & 1) &&

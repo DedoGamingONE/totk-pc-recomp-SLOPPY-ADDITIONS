@@ -152,6 +152,12 @@ typedef struct VkExec {
     // TOTK_DRAWCUT: the shader answers pipe gives (vk_pipeline_answers), vertex attribute types valid with bit 0 of
     // ans_ok, fragment output types with bit 1. A write that changes pipe.vattr or pipe.color_fmt clears its bit.
     uint8_t ans_ok, ans_attr[16], ans_frag[8];
+    // The HUD hide (vk_exec_draw.c hud_after_tonemap): the frame (gfx_counters.frames + 1) whose world tonemap the ops
+    // so far passed, and that tonemap's size. Queue state, so a chunk of a chunked replay starts with the scan's answer
+    // (vk_exec_draw_scan_hud) and no recording thread reads another's: the scene's own draws in a chunk recorded at the
+    // same time as the tonemap's stay drawn, and the HUD in a chunk recorded before it is still hidden.
+    uint64_t hud_frame;
+    uint32_t hud_w, hud_h;
 
     // ---- vk_exec_draw.c slots (draws, binds, dispatch): left empty by vk_exec.c
     const prog_t *prog;                  // OP_BIND_PROGRAM
@@ -278,6 +284,7 @@ int vk_exec_replay_workers(void);
 // dispatch at state s write, as {address, size} into out; their count, or -1 when there are more than max or a stage's
 // shader is not known yet (no context has translated it). Reads uniform blocks through s->upd like a chunk.
 int vk_exec_draw_writes(const VkExec *s, int dispatch, uint64_t (*out)[2], int max);
+void vk_exec_draw_scan_hud(VkExec *s);   // a chunked replay's scan, at each draw: the HUD hide's tonemap mark
 // vk_exec_draw.c: the vertex and fragment shader of the last draw recorded into this command buffer (NULL: none yet).
 void vk_exec_draw_shaders(const VkExec *ex, const GfxShader **vs, const GfxShader **fs);
 VkBuffer vk_exec_inline_buffer(VkDeviceSize size);
