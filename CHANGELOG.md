@@ -103,6 +103,8 @@ The latest setup includes the features below. Each dated entry records what chan
   weighting, plus installer updates that keep the automatic game language and restore the build kit when an update is
   cancelled. This fork's own updater and installer window stay as they are. Thanks to Valiantsin Dzerakh,
   ShannoonRuaaa, TromptZ, dx09271, Jaxx497, itaskaev2 and byronlai99.
+- **Horse spur chime fixed on 1.2.1 too:** a recovered spur now chimes once at any frame rate on 1.2.1, as it
+  already did on 1.4.3, instead of several times (four at 120 fps). Same switch, `horse_spur_chime_fix`.
 
 ## 1.4.8 — 2026-12-14
 
