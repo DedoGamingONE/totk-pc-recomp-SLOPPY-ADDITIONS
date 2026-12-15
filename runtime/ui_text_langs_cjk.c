@@ -1404,6 +1404,23 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA_DESC] = "开启（默认设置）：鼠标控制相机，游戏会将光标限制在游戏窗口内。关闭：不启用鼠标控制相机，光标可以自由地用于其他程序，例如与游戏同时运行的辅助应用程序。自动：在您使用游戏手柄进行游戏时，光标可以自由移动；按下键盘上的某个键或在窗口中单击，即可恢复鼠标控制相机（单击操作不会影响游戏）。",
     [UI_MENU_BENCH_RUN_DESC] = "记录 60 秒内的帧时间、1%/0.1% 的最低帧率、帧率峰值以及峰值显存使用量，并将数据写入 totk-bench-<日期>.txt 文件，该文件与 totk.exe 位于同一目录下（按 Ctrl+F11）。不包含用户名和路径。",
     [UI_MENU_DUALSENSE_TRIGGER_STRENGTH_DESC] = "调整 DualSense 自适应扳机的阻力范围（0% 到 100%）。",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "退出到桌面",
+    [UI_GAME_EXIT_CONFIRM] = "要退出到桌面吗？\n上次存档之后的进度将会丢失。",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "要退出到桌面吗？",
+    [UI_GAME_EXIT_YES] = "退出",
+    [UI_GAME_EXIT_CLOSING] = "正在关闭游戏…",
+    [UI_MENU_EXIT_BUTTONS] = "在游戏菜单中退出到桌面",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "在暂停菜单“系统”页（“返回标题画面”上方）和标题菜单底部显示“退出到桌面”，即未购买升级包的 "
+        "Switch 2 显示 Nintendo Switch 2 Edition 的位置。先确认，再像“退出游戏”一样关闭游戏：上次存档之后的进度会丢失。仅限游戏版本 "
+        "1.4.3。",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "绘制距离",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "游戏保留静态场景（地形道具、树木、岩石、废墟、洞穴）的距离。调高后缩放显示与加载半径（1.20x、1.35x、1.50x）并扩展中间 LOD 带（50 -> 60、70、80 米）。显示半径上限 1000 米；加载半径至少比显示半径多 20 米且上限 1050 米。下次启动时生效。",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "微弱 (1.20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "平衡 (1.35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "扩展 (1.50x)",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -2606,6 +2623,9 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA_DESC] = "預設狀態：滑鼠控制相機，遊戲會將游標限制在視窗內。關閉狀態：不啟用滑鼠控制相機，游標可以自由移動，供其他程式使用，例如遊戲旁邊的輔助應用程式。自動狀態：在您使用遊戲手把遊玩時，游標可以自由移動；按下按鍵或在視窗中點擊，即可將滑鼠控制相機切換回來（點擊不會影響遊戲）。",
     [UI_MENU_BENCH_RUN_DESC] = "記錄 60 秒的畫面幀數、1%/0.1% 的最低幀數、峰值幀數，以及峰值 VRAM 使用量，並將結果寫入名為 totk-bench-<日期>.txt 的檔案中，該檔案與 totk.exe 位於同一目錄下（按 Ctrl+F11）。檔案內容不包含使用者名稱和檔案路徑。",
     [UI_MENU_COL_NOTE] = "您可以編輯任何顏色，以自訂菜單的外觀：主題會切換為「自訂」模式，而 totk.ini 檔案會保留這些顏色。內建的主題會保留各自的調色板；「自訂」模式則會將您選擇的顏色重新應用。",
+    // ported with upstream 0.5.3: the game's own menus (exit_buttons.c)
+    [UI_GAME_EXIT] = "退出至桌面", [UI_GAME_EXIT_CONFIRM] = "要退出至桌面嗎？\n上次存檔之後的進度將會遺失。",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "要退出至桌面嗎？", [UI_GAME_EXIT_YES] = "退出", [UI_GAME_EXIT_CLOSING] = "正在關閉遊戲…",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -4201,6 +4221,27 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA] = "Muizen vangen",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Aan (standaardinstelling): de muis bedient de camera en het spel zorgt ervoor dat de cursor binnen het venster blijft. Uit: geen muisbediening van de camera, en de cursor is altijd vrij voor andere programma's, zoals een bijbehorende app naast het spel. Automatisch: de cursor is vrij tijdens het spelen met een gamepad; een toetsaanslag of een klik in het venster activeert de muisbediening van de camera (de klik heeft geen effect op het spel).",
     [UI_MENU_BENCH_RUN_DESC] = "Registreert 60 seconden aan frametijden, de laagste waarden (1%/0,1%), pieken en de maximale hoeveelheid VRAM, en schrijft deze gegevens naar het bestand totk-bench-<datum>.txt, naast het bestand totk.exe. (Ctrl+F11). Gebruikersnamen en bestandspaden worden niet opgenomen.",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Naar bureaublad",
+    [UI_GAME_EXIT_CONFIRM] = "Afsluiten naar het bureaublad?\nVoortgang sinds de laatste keer opslaan gaat verloren.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Afsluiten naar het bureaublad?",
+    [UI_GAME_EXIT_YES] = "Afsluiten",
+    [UI_GAME_EXIT_CLOSING] = "Het spel wordt afgesloten...",
+    [UI_MENU_EXIT_BUTTONS] = "Naar bureaublad in de menu's van het spel",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Toont 'Naar bureaublad' op het tabblad Systeem van het pauzemenu (boven de terugkeer naar "
+        "het titelscherm) en onderaan het titelmenu, waar een Switch 2 zonder upgradepakket Nintendo "
+        "Switch 2 Edition toont. Vraagt het eerst en sluit het spel dan af zoals 'Spel afsluiten': "
+        "voortgang sinds de laatste opslag gaat verloren. Alleen spelversie 1.4.3.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "Tekenafstand",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Hoe ver het spel statische decor (terreinobjecten, bomen, rotsen, ruïnes, grotten) laadt. "
+                                   "Hoger schaalt de weergave- en laadradius (1,20x, 1,35x, 1,50x) en verbreeft de "
+                                   "middelste LOD-band (50 -> 60, 70, 80 m). Weergaveradius max 1000 m; laadradius "
+                                   "min. 20 m erbij en max 1050 m. Werkt bij de volgende start.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtiel (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Gebalanceerd (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Uitgebreid (1,50x)",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -5626,6 +5667,23 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA_DESC] = "「オン」（デフォルト設定）：マウスでカメラを操作し、ゲームはカーソルをウィンドウ内に表示したままにします。「オフ」：マウスによるカメラ操作は行われず、カーソルは常に自由に移動でき、ゲームの他に別のアプリケーション（例えば、ゲームと並行して動作するアプリ）で使用できます。「自動」：ゲームパッドでプレイしている間はカーソルは自由に移動できます。キーを押すか、ウィンドウ内でクリックすると、マウスによるカメラ操作が再開されます（ただし、クリックはゲームに影響しません）。",
     [UI_MENU_BENCH_RUN_DESC] = "60秒間のフレーム時間、1%/0.1%の最低値、スパイク、および最大VRAMの使用量を記録し、totk.exeの横にtotk-bench-<日付>.txtというファイル名で保存します（Ctrl+F11）。ユーザー名とパスは記録対象から除外します。",
     [UI_MENU_MENU_FONT_DESC] = "メニューに表示されるフォントを指定します。.ttfまたは.otf形式のフォントファイルを、totk.exeファイルと同じフォルダにあるフォントフォルダにコピーし、ここで選択してください。ゲームが指定されたフォントを読み込めない場合、デフォルトのフォントが使用されます。設定はすぐに反映されます。",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "デスクトップに戻る",
+    [UI_GAME_EXIT_CONFIRM] = "デスクトップに戻りますか？\n最後にセーブしてからの進行状況は失われます。",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "デスクトップに戻りますか？",
+    [UI_GAME_EXIT_YES] = "終了する",
+    [UI_GAME_EXIT_CLOSING] = "ゲームを終了しています…",
+    [UI_MENU_EXIT_BUTTONS] = "ゲームのメニューからデスクトップに戻る",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "ポーズメニューのシステムタブ（タイトル画面に戻る項目の上）とタイトルメニューの一番下に「デスクトップに戻る」を表示します（アップグレードパック未購入の "
+        "Switch 2 で Nintendo Switch 2 Edition が表示される場所）。確認してから「ゲームを終了」と同じようにゲームを閉じます。最後のセーブ以降の進行状況は失われます。ゲームバージョン "
+        "1.4.3 のみ。",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "描画距離",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "ゲームが静的な風景 (地形オブジェクト、木、岩、遺跡、洞窟) をどこまで保持するかです。高くすると表示半径と読み込み半径をスケール (1.20x、1.35x、1.50x) し、中間 LOD バンドを拡張 (50 -> 60、70、80 m) します。表示半径は最大 1000 m。読み込み半径は表示半径より最低 20 m 必要で、最大 1050 m です。次回の起動時に反映されます。",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "控えめ (1.20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "バランス (1.35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "拡張 (1.50x)",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -7047,6 +7105,25 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d%%",
     [UI_MENU_MENU_FONT_DESC] = "메뉴를 표시하는 데 사용되는 글꼴입니다. .ttf 또는 .otf 파일들을 totk.exe 파일이 있는 폴더의 글꼴 폴더에 복사한 후, 여기서 원하는 글꼴을 선택하세요. 게임에서 해당 글꼴을 인식하지 못할 경우, 기본 글꼴이 대신 사용됩니다. 변경 사항은 즉시 적용됩니다.",
     [UI_MENU_PTBR_DONE] = "1.4.3 버전의 포르투갈어(브라질) 패치를 가져왔습니다(%s). 위에서 게임 언어를 ‘Português (Brasil)’로 선택하고 게임을 다시 시작하세요.",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "데스크톱으로 나가기",
+    [UI_GAME_EXIT_CONFIRM] = "데스크톱으로 나가시겠습니까?\n마지막 저장 이후의 진행 상황은 사라집니다.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "데스크톱으로 나가시겠습니까?",
+    [UI_GAME_EXIT_YES] = "나가기",
+    [UI_GAME_EXIT_CLOSING] = "게임을 종료하는 중…",
+    [UI_MENU_EXIT_BUTTONS] = "게임 메뉴에서 데스크톱으로 나가기",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "일시 정지 메뉴의 시스템 탭(타이틀 화면으로 돌아가기 위)과 타이틀 "
+        "메뉴 맨 아래에 '데스크톱으로 나가기'를 표시합니다(업그레이드 팩이 "
+        "없는 Switch 2에서 Nintendo Switch 2 Edition이 표시되는 자리). 먼저 확인한 "
+        "뒤 '게임 종료'처럼 게임을 닫습니다. 마지막 저장 이후의 진행 상황은 "
+        "사라집니다. 게임 버전 1.4.3 전용.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "그리기 거리",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "게임이 정적 배경(지형 오브젝트, 나무, 바위, 유적, 동굴)을 어디까지 유지하는지입니다. 높이면 표시/로드 반경을 스케일(1.20x, 1.35x, 1.50x)하고 중간 LOD 대역을 확장(50 -> 60, 70, 80 m)합니다. 표시 반경 최대 1000 m; 로드 반경은 표시 반경보다 최소 20 m 더, 최대 1050 m. 다음 실행 시 적용됩니다.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "은은함 (1.20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "균형 (1.35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "확장 (1.50x)",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -7932,4 +8009,22 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_DEVICE_PRESET_DESC] = "Đặt lại chỉ bằng một cú nhấp về độ phân giải, bộ nâng cấp, đổ bóng và FPS đã kiểm thử "
                                    "cho máy cầm tay hoặc hạng GPU này. Bạn vẫn có thể chỉnh mọi tùy chọn sau đó.",
     [UI_MENU_DEVICE_PRESET_APPLIED] = "Đã áp dụng cấu hình đề xuất cho máy này",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Thoát ra màn hình nền",
+    [UI_GAME_EXIT_CONFIRM] = "Thoát ra màn hình nền?\nTiến trình từ lần lưu cuối sẽ bị mất.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Thoát ra màn hình nền?",
+    [UI_GAME_EXIT_YES] = "Thoát",
+    [UI_GAME_EXIT_CLOSING] = "Đang đóng game...",
+    [UI_MENU_EXIT_BUTTONS] = "Thoát ra màn hình nền trong menu của game",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Hiện mục Thoát ra màn hình nền trong thẻ Hệ thống của menu tạm dừng (trên "
+        "mục về màn hình tiêu đề) và ở cuối menu tiêu đề, nơi Switch 2 chưa có "
+        "gói nâng cấp hiện Nintendo Switch 2 Edition. Hỏi trước, rồi đóng game như "
+        "Thoát game: tiến trình từ lần lưu cuối bị mất. Chỉ phiên bản game 1.4.3.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "Khoảng cách vẽ",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Game giữ cảnh vật tĩnh (đối tượng địa hình, cây, đá, tàn tích, hang động) đến đâu. Cao hơn thì tỷ lệ bán kính hiển thị và tải (1,20x, 1,35x, 1,50x) và mở rộng dải LOD giữa (50 -> 60, 70, 80 m). Bán kính hiển thị tối đa 1000 m; bán kính tải ít nhất 20 m hơn hiển thị và tối đa 1050 m. Có hiệu lực từ lần khởi động kế tiếp.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Nhẹ (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Cân bằng (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Mở rộng (1,50x)",
 };

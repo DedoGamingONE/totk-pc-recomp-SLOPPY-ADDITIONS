@@ -240,6 +240,7 @@ static const char *const known[] = {
     "DOWNSCALER",
     "DRAWCUT",
     "DRAWPLAN_CHECK",
+    "DRAW_DISTANCE",
     "DRAW_MEMO",
     "DREAM_HOME",
     "DUALSENSE_LED",
@@ -253,6 +254,7 @@ static const char *const known[] = {
     "DYNAMIC_RES",
     "DYN_DELTA",
     "EXEFS",
+    "EXIT_BUTTONS",
     "FEEDBACK",
     "FEEDBACK_DEBUG",
     "FEEDBACK_R32_COPY",
@@ -636,6 +638,7 @@ static const char *const known[] = {
     "WB_EXACT",
     "WB_FAST",
     "WB_FENCE_LIMIT",
+    "WB_GRASS_LAG",
     "WB_MERGE",
     "WINDOW_SIZE",
     "XLATE",
@@ -672,6 +675,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"UPSCALER", "display"},
     {"HUD_WIDTH", "display"},
     {"SHARPNESS", "display"},
+    {"DRAW_DISTANCE", "display"},
     {"DYNAMIC_RES", "display"},
     {"ASPECT", "display"},
     {"MOVIE_ASPECT", "display"},
@@ -776,6 +780,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"QUICKSAVE", "input"},
     {"QUICKSAVE_KEY", "input"},
     {"QUICKLOAD_KEY", "input"},
+    {"EXIT_BUTTONS", "input"},
     {"MOUSE_MODE", "input"},
     {"MOUSE_CAMERA", "input"},
     {"MOUSE_SENS", "input"},
@@ -883,6 +888,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"WB_EXACT", "diagnostics"},
     {"WB_EAGER", "diagnostics"},
     {"WB_FAST", "diagnostics"},
+    {"WB_GRASS_LAG", "diagnostics"},
     {"MV_SURVEY", "diagnostics"},
     {"PLUGIN_TRACE", "diagnostics"},
     {"GAMEPLAY_TWEAKS_ENABLED", "gameplay tweaks"},
@@ -1031,6 +1037,7 @@ static const CfgMeta metas[] = {
     {"OUTPUT_RES", "1920x1080", NULL, RESTART},
     {"RENDER_SCALE", "game", "game|50|67|75|100|125|150|200", RESTART},
     {"HUD_WIDTH", "full", "full|21:9|16:9", RESTART},
+    {"DRAW_DISTANCE", "off", "off|subtle|balanced|extended", RESTART},
     {"DYNAMIC_RES", "1", "0|1", LIVE},   // resolution.c res_dynres_live
     {"UPSCALER", "fsr", "fsr|bilinear", LIVE},
     {"SHARPNESS", "80", "0..100", LIVE},
@@ -1070,7 +1077,7 @@ static const CfgMeta metas[] = {
     {"CONTACT_SHADOWS", "0", "0..100", RESTART},
     {"PCSS", "0", "0..200", RESTART},
     // Game
-    {"FPS_LIMIT", "60", "30|40|45|60|90|120|144|display", LIVE},
+    {"FPS_LIMIT", "60", "30|40|45|60|72|80|90|120|144|display", LIVE},
     {"FPS60", "1", "0|1", LIVE},
     {"FRAME_QUEUE", "0", "0|1", LIVE},
     {"FRAME_GEN", "off", "off|fsr3", LIVE},   // the generator; vk_fg.cpp vk_fg_engine maps it
@@ -1159,6 +1166,7 @@ static const CfgMeta metas[] = {
     // are the bind_ pad names plus guide: "capture" is a Switch Pro Controller's Capture button)
     {"SCREENSHOT_KEY", "none", NULL, LIVE},
     {"SCREENSHOT_PAD", "guide", NULL, LIVE},
+    {"EXIT_BUTTONS", "0", "0|1", RESTART},   // exit_buttons.c: Exit to Desktop on the System tab (patch set, 1.4.3)
     {"WALK_KEY", "none", NULL, LIVE},
     {"WALK_SCALE", "0.51", "0.2..0.9", LIVE},
     // freecam.c: the patch set of its hook (off: the game's camera code as shipped), then the combo and key that step it
@@ -1189,7 +1197,7 @@ static const CfgMeta metas[] = {
     // paths. A rebuild of the atlas reads it, so a change shows on the next window size or language switch.
     {"MENU_FONT_FONTCONFIG", "1", "0|1", LIVE},
     {"AMIIBO_DIR", "", NULL, LIVE},
-    // Discord Rich Presence (discord_rpc.c): off by default, the Menu tab of the settings menu switches it.
+    // Discord Rich Presence (discord_rpc.c): off by default, the Game tab of the settings menu switches it.
     {"DISCORD_RPC", "0", "0|1", LIVE},
     {"DISCORD_APP_ID", "1567232599846293504", NULL, LIVE},
     {"DISCORD_IMAGE", "totk_512x512", NULL, LIVE},
@@ -1287,6 +1295,7 @@ static const CfgMeta metas[] = {
     {"WB_MERGE", "1", "0|1", RESTART},
     {"WB_EXACT", "1", "0|1", RESTART},
     {"WB_FAST", "1", "0|1", RESTART},
+    {"WB_GRASS_LAG", "1", "0|1", RESTART},   // vk_texture.c: previous grass cut map; 0 keeps only the newest copy
     {"WB_EAGER", "1", "0|1|check", RESTART},   // vk_texture.c: part of sync_ahead; 0 and check for comparing
     {"PASS_CRUMBS", "", "0|1", RESTART},   // vk_crumbs.c pass marks; unset: AMD GPUs only
     {"PASS_TIMES", "", NULL, RESTART},   // vk_pass_times.c: w<lo>-<hi>, GPU time per pass over those world seconds

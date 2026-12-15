@@ -1384,6 +1384,30 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_MOUSE_CAMERA] = "Захват изображения с экрана мышью",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Включено (по умолчанию): мышью можно управлять камерой, при этом курсор остаётся в пределах окна игры. Выключено: управление камерой мышью отключено, и курсор всегда свободен для использования в других программах, например, в дополнительном приложении, работающем параллельно с игрой. Автоматически: курсор свободен, пока вы играете с помощью геймпада; нажатие клавиши или щелчок в окне возвращает управление камерой к мыши (щелчок не влияет на игру).",
     [UI_MENU_BENCH_RUN_DESC] = "Записывает данные о времени отрисовки каждого кадра в течение 60 секунд, минимальные значения (1%/0,1%), пиковые значения и максимальный объём используемой видеопамяти, а затем сохраняет их в файл totk-bench-<дата>.txt рядом с файлом totk.exe (Ctrl+F11). Исключает из записи имена пользователей и пути к файлам.",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Выйти на рабочий стол",
+    [UI_GAME_EXIT_CONFIRM] = "Выйти на рабочий стол?\nПрогресс после последнего сохранения будет потерян.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Выйти на рабочий стол?",
+    [UI_GAME_EXIT_YES] = "Выйти",
+    [UI_GAME_EXIT_CLOSING] = "Игра закрывается...",
+    [UI_MENU_EXIT_BUTTONS] = "Выход на рабочий стол в меню игры",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Показывает пункт «Выйти на рабочий стол» на вкладке "
+        "«Система» меню паузы (над выходом на титульный экран) "
+        "и внизу титульного меню, там, где Switch 2 без пакета улучшения "
+        "показывает Nintendo Switch 2 Edition. Сначала спрашивает, затем "
+        "закрывает игру, как «Выйти из игры»: прогресс после "
+        "последнего сохранения теряется. Только версия игры "
+        "1.4.3.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "Дальность отрисовки",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Как далеко игра сохраняет статичную сцену (объекты ландшафта, деревья, камни, руины, пещеры). "
+                                   "Выше: масштабирует радиусы отображения и загрузки (1,20x, 1,35x, 1,50x) и расширяет "
+                                   "средний LOD-диапазон (50 -> 60, 70, 80 м). Радиус отображения ограничен 1000 м; "
+                                   "радиус загрузки как минимум 20 м за отображением и ограничен 1050 м. Действует после перезапуска.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Тонкий (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Сбалансированный (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Расширенный (1,50x)",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -2798,6 +2822,28 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d%%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d%% (carregando)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d%% (carregado)",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Sair para a área de trabalho",
+    [UI_GAME_EXIT_CONFIRM] = "Sair para a área de trabalho?\nO progresso desde o último salvamento será perdido.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Sair para a área de trabalho?",
+    [UI_GAME_EXIT_YES] = "Sair",
+    [UI_GAME_EXIT_CLOSING] = "Fechando o jogo...",
+    [UI_MENU_EXIT_BUTTONS] = "Sair para a área de trabalho nos menus do jogo",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Mostra Sair para a área de trabalho na aba Sistema do menu de pausa (acima de Ir para a tela "
+        "de título) e no fim do menu de título, onde um Switch 2 sem o pacote de melhoria mostra "
+        "Nintendo Switch 2 Edition. Pergunta antes e então fecha o jogo como Sair do jogo: o progresso "
+        "desde o último salvamento é perdido. Somente na versão 1.4.3 do jogo.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "Alcance de renderização",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Até onde objetos estáticos do cenário (árvores, rochas, ruínas e cavernas) "
+                                   "permanecem visíveis. Níveis mais altos aumentam a distância de exibição e "
+                                   "carregamento (1,20x, 1,35x, 1,50x) e ampliam a faixa de LOD médio (de 50 para 60, "
+                                   "70 ou 80 m), com limite de 1000 m para exibição e 1050 m para carregamento. Vale "
+                                   "no próximo início.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Sutil (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Equilibrado (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Estendido (1,50x)",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -4403,6 +4449,27 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d %%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d %% (wird geladen)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d %% (geladen)",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Zum Desktop",
+    [UI_GAME_EXIT_CONFIRM] = "Zum Desktop beenden?\nFortschritt seit dem letzten Speichern geht verloren.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Zum Desktop beenden?",
+    [UI_GAME_EXIT_YES] = "Beenden",
+    [UI_GAME_EXIT_CLOSING] = "Das Spiel wird beendet...",
+    [UI_MENU_EXIT_BUTTONS] = "Zum Desktop in den Spielmenüs",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Zeigt „Zum Desktop“ im Reiter „System“ des Pausenmenüs (über „Zum Titelbildschirm“) "
+        "und unten im Titelmenü, wo eine Switch 2 ohne Upgrade-Paket Nintendo Switch 2 Edition zeigt. "
+        "Fragt zuerst nach und beendet das Spiel dann wie „Spiel beenden“: Fortschritt seit dem "
+        "letzten Speichern geht verloren. Nur Spielversion 1.4.3.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "Zeichendistanz",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Wie weit das Spiel statische Szenerie (Geländeobjekte, Bäume, Felsen, Ruinen, Höhlen) "
+                                   "lädt. Höher skaliert Anzeige- und Laderadius (1,20x, 1,35x, 1,50x) und verbreitert "
+                                   "das mittlere LOD-Band (50 -> 60, 70, 80 m). Anzeigeradius max. 1000 m; Laderadius "
+                                   "mind. 20 m über Anzeigeradius und max. 1050 m. Wirkt beim nächsten Start.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtil (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Ausgewogen (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Erweitert (1,50x)",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -6033,6 +6100,27 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d %%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d %% (en cours de chargement)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d %% (niveau de charge)",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Quitter vers le bureau",
+    [UI_GAME_EXIT_CONFIRM] = "Quitter vers le bureau ?\nLa progression depuis la dernière sauvegarde sera perdue.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Quitter vers le bureau ?",
+    [UI_GAME_EXIT_YES] = "Quitter",
+    [UI_GAME_EXIT_CLOSING] = "Fermeture du jeu...",
+    [UI_MENU_EXIT_BUTTONS] = "Quitter vers le bureau dans les menus du jeu",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Affiche « Quitter vers le bureau » dans l'onglet Système du menu pause (au-dessus du retour "
+        "à l'écran titre) et en bas du menu titre, là où une Switch 2 sans le pack d'amélioration "
+        "affiche Nintendo Switch 2 Edition. Demande d'abord, puis ferme le jeu comme « Quitter le "
+        "jeu » : la progression depuis la dernière sauvegarde est perdue. Version 1.4.3 du jeu uniquement.",
+    [UI_MENU_FPS_72] = "72 IPS",
+    [UI_MENU_FPS_80] = "80 IPS",
+    [UI_MENU_DRAW_DISTANCE] = "Distance de rendu",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Jusqu'où le jeu garde le décor statique (objets de terrain, arbres, rochers, ruines, grottes). "
+                                   "Plus haut met à l'échelle les rayons d'affichage et de chargement (1,20x, 1,35x, 1,50x) et "
+                                   "élargit la bande LOD moyenne (50 -> 60, 70, 80 m). Rayon d'affichage max 1000 m ; rayon "
+                                   "de chargement au moins 20 m au-delà et max 1050 m. Prend effet au prochain démarrage.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Subtil (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Équilibré (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Étendu (1,50x)",
 };
 
 const char *const text_es[UI_TEXT_COUNT] = {
@@ -7644,6 +7732,28 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d %%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d %% (cargando)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d %% (cargado)",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Salir al escritorio",
+    [UI_GAME_EXIT_CONFIRM] = "¿Salir al escritorio?\nSe perderá el progreso desde la última partida guardada.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "¿Salir al escritorio?",
+    [UI_GAME_EXIT_YES] = "Salir",
+    [UI_GAME_EXIT_CLOSING] = "Cerrando el juego...",
+    [UI_MENU_EXIT_BUTTONS] = "Salir al escritorio en los menús del juego",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Muestra «Salir al escritorio» en la pestaña Sistema del menú de pausa (encima de la vuelta "
+        "a la pantalla de título) y al final del menú de título, donde una Switch 2 sin el paquete "
+        "de mejora muestra Nintendo Switch 2 Edition. Pregunta primero y luego cierra el juego como "
+        "«Salir del juego»: se pierde el progreso desde la última partida guardada. Solo en la versión "
+        "1.4.3 del juego.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "Distancia de dibujo",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Hasta dónde el juego mantiene el escenario estático (objetos de terreno, árboles, rocas, ruinas, cuevas). "
+                                   "Más alto escala los radios de visualización y carga (1,20x, 1,35x, 1,50x) y ensancha la "
+                                   "banda LOD media (50 -> 60, 70, 80 m). Radio de visualización máx. 1000 m; radio de "
+                                   "carga al menos 20 m más y máx. 1050 m. Se aplica en el próximo inicio.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Sutil (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Equilibrado (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Extendida (1,50x)",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -9255,4 +9365,25 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_BATTERY_PCT] = "%d%%",
     [UI_MENU_DUALSENSE_BATTERY_CHARGING] = "%d%% (in carica)",
     [UI_MENU_DUALSENSE_BATTERY_CHARGED] = "%d%% (carica)",
+    // ported with upstream 0.5.3: Exit to Desktop, 72/80 FPS, draw distance
+    [UI_GAME_EXIT] = "Esci al desktop",
+    [UI_GAME_EXIT_CONFIRM] = "Uscire al desktop?\nI progressi dall'ultimo salvataggio andranno persi.",
+    [UI_GAME_EXIT_CONFIRM_TITLE] = "Uscire al desktop?",
+    [UI_GAME_EXIT_YES] = "Esci",
+    [UI_GAME_EXIT_CLOSING] = "Chiusura del gioco...",
+    [UI_MENU_EXIT_BUTTONS] = "Esci al desktop nei menu del gioco",
+    [UI_MENU_EXIT_BUTTONS_DESC] = "Mostra «Esci al desktop» nella scheda Sistema del menu di pausa (sopra il ritorno alla schermata "
+        "del titolo) e in fondo al menu del titolo, dove una Switch 2 senza il pacchetto di aggiornamento "
+        "mostra Nintendo Switch 2 Edition. Chiede prima, poi chiude il gioco come «Esci dal gioco»: "
+        "i progressi dall'ultimo salvataggio vanno persi. Solo versione 1.4.3 del gioco.",
+    [UI_MENU_FPS_72] = "72 FPS",
+    [UI_MENU_FPS_80] = "80 FPS",
+    [UI_MENU_DRAW_DISTANCE] = "Distanza di disegno",
+    [UI_MENU_DRAW_DISTANCE_DESC] = "Fino a dove il gioco mantiene lo scenario statico (oggetti del terreno, alberi, rocce, rovine, grotte). "
+                                   "Più alto scala i raggi di visualizzazione e caricamento (1,20x, 1,35x, 1,50x) e allarga la "
+                                   "banda LOD centrale (50 -> 60, 70, 80 m). Raggio di visualizzazione max 1000 m; raggio "
+                                   "di caricamento almeno 20 m oltre e max 1050 m. Ha effetto al prossimo avvio.",
+    [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Sottile (1,20x)",
+    [UI_MENU_DRAW_DISTANCE_BALANCED] = "Bilanciato (1,35x)",
+    [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Estesa (1,50x)",
 };

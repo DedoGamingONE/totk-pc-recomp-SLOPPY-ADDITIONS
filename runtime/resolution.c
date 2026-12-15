@@ -343,7 +343,9 @@ static void decide(void) {
     }
     {
         int asked_pct = cfg_int("TOTK_GRASS_RANGE");
-        uint64_t base = res_heap_extra_kib();           // the shadow map as fitted above
+        // the shadow map as fitted above, and the draw distance's actor heaps (draw_distance.c), which take a fixed
+        // amount out of the same rest of the game heap
+        uint64_t base = res_heap_extra_kib() + draw_distance_actor_heap_extra_kib();
         uint64_t asked_grass = asked_pct > 100
             ? (uint64_t)GRASS_HEAP_KIB * (uint64_t)(asked_pct * asked_pct - 10000) / 10000 : 0;
         uint64_t room = heap_budget_kib() > base ? heap_budget_kib() - base : 0;
@@ -360,7 +362,7 @@ static void decide(void) {
     // and 16 MB does not (523264 / 587776). Held under the same budget as the rest, at two megabytes per megabyte.
     {
         unsigned asked_mb = (unsigned)cfg_int("TOTK_TEX_HEAP_EXTRA_MB");
-        uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib();
+        uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib() + draw_distance_actor_heap_extra_kib();
         // The known 1.4.3 ZGW layout also gets twice the texture growth in memory.c tex_pool_bytes.
         // Leave the separate shadow and grass limits alone.
         uint64_t budget = heap_budget_kib();
@@ -617,10 +619,12 @@ int res_heapdef_plain(const void *in, size_t n) {
     return th > 0 && th <= (int32_t)TEX_HEAP_KIB;
 }
 
-int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n) {
+int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown) {
+    *actor_grown = 0;
     uint64_t extra = res_heap_extra_kib(), tex = tex_heap_extra_kib(), grass = res_grass_heap_extra_kib();
+    uint64_t actor_extra = draw_distance_actor_heap_extra_kib();
     *out = NULL;
-    if (!extra && !tex && !grass) return 0;
+    if (!extra && !tex && !grass && !actor_extra) return 0;
     Byml b;
     uint32_t heaps = 0;
     size_t dta_at = 0, gfx_at = 0;
@@ -670,6 +674,25 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n) {
             rt_log("resolution: HeapDef grass heap %d -> %d KiB (TOTK_GRASS_RANGE)", g, g2);
         } else
             rt_log("resolution: the HeapDef table has no grass heap; grass_range may run out of grass memory");
+    }
+    if (actor_extra) {
+        // ActorInstanceHeap and its parent Actor
+        size_t ai_at = heap_size_field(&b, heaps, "ActorInstanceHeap");
+        size_t a_at = heap_size_field(&b, heaps, "Actor");
+        int32_t ai = 0, a = 0;
+        if (ai_at && a_at) {
+            memcpy(&ai, b.p + ai_at, 4);
+            memcpy(&a, b.p + a_at, 4);
+        }
+        if (ai > 0 && a >= ai && a <= INT32_MAX - (int32_t)actor_extra) {
+            int32_t ai2 = ai + (int32_t)actor_extra, a2 = a + (int32_t)actor_extra;
+            memcpy(b.p + ai_at, &ai2, 4);
+            memcpy(b.p + a_at, &a2, 4);
+            *actor_grown = 1;
+            rt_log("resolution: HeapDef ActorInstanceHeap %d -> %d KiB, Actor %d -> %d KiB (TOTK_DRAW_DISTANCE)",
+                   ai, ai2, a, a2);
+        } else
+            rt_log("resolution: cannot grow ActorInstanceHeap and Actor for draw_distance");
     }
     {   // What the game is handed and what this process has committed: the pair that decides whether the boot survives
         // (HEAP_GROWTH_MAX_KIB above). One line, so a working run and a failing one can be compared directly.
