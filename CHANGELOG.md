@@ -58,6 +58,17 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Western button layout:** Controls → Button layout gains Western (A bottom, attack left). A and B sit as on an
+  Xbox pad (confirm and interact on the bottom button, cancel on the right), while attack and jump keep their Switch
+  places: attack on the left button (X on Xbox, □ on PlayStation) and jump on the top one. With Xbox or PlayStation
+  prompts the game names those buttons (attack shows X or □) after a restart.
+- **Xbox and PlayStation prompts with ZGW:** a RomFS mod that ships its own UI layout archive or message archive
+  (ZGW ships both) no longer turns the Xbox, PlayStation and keyboard prompts off. The game puts the prompts on the
+  mod's own copies in the background, and from the next start they show with the mod. Before, every ZGW player kept
+  the Switch prompts whatever Button prompts said.
+- **Geoglyphs no longer flicker or show through solid objects:** the geoglyph decals could drop out for a few frames or
+  show through terrain and rocks, because the depth they read had been copied before the terrain drew. The copy is now
+  refreshed when the terrain writes that depth (`feedback_snap_writes`, on by default).
 - **Draw distance presets:** Screen → Draw distance (`draw_distance`) keeps scenery such as rocks, trees and ruins
   drawn 1.20×, 1.35× or 1.50× further out and widens the middle level of detail. It grows the actor heaps by 32 or
   64 MiB, counted in the same memory budget as the shadow map, grass range and texture heap. Off by default. Restart to
