@@ -4,7 +4,7 @@
 // and albedo-weighted energy conservation (preserving TotK's stylized lighting balance).
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(binding = 0) uniform sampler2D u_ssr;                    // denoised half-res SSR (rgb = refl, a = blend)
+layout(binding = 0) uniform sampler2D u_ssr;                    // denoised half-res SSR (rgb = refl * blend, a = blend)
 layout(binding = 1) uniform sampler2D u_ssgi;                   // denoised half-res SSGI (rgb = indirect irradiance)
 layout(binding = 2) uniform sampler2D u_depth;                  // full-res R32F linear depth
 layout(binding = 3) uniform sampler2D u_albedo;                 // full-res G-buffer albedo (R8G8B8A8_SRGB)
@@ -13,7 +13,8 @@ layout(binding = 5) uniform sampler2D u_normal;                 // G-buffer slot
 
 layout(push_constant) uniform ApplyPC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
-    vec4 opt;    // x: ssr_on (0/1), y: ssgi_bounce (0..2), z: zfar, w: debug (0=composite, 1=SSR, 2=SSGI, 3=both)
+    vec4 opt;    // x: ssr_on (0/1), y: ssgi_bounce (0..2), z: zfar, w: debug (0=composite, 1=SSR, 2=SSGI, 3=both,
+                 // 4=the environment cube alone, as ssrt_ssr.comp wrote it)
 } pc;
 
 // 2x2 joint-bilateral depth-weighted upsample from half-res to full-res
@@ -42,6 +43,8 @@ void upsample_bilateral(ivec2 fpx, float z0, out vec4 ssr_out, out vec4 ssgi_out
         }
     }
     ssr_out /= max(wsum, 1e-4);
+    // ssrt_ssr.comp writes the reflection premultiplied by its blend weight: the colour alone again
+    ssr_out.rgb /= max(ssr_out.a, 1e-4);
     ssgi_out /= max(wsum, 1e-4);
 }
 
@@ -78,6 +81,9 @@ void main() {
         return;
     } else if (dbg == 2) {
         imageStore(u_scene, px, vec4(bounce * 3.0, 1.0));
+        return;
+    } else if (dbg == 4) {
+        imageStore(u_scene, px, vec4(ssr.rgb, 1.0));
         return;
     } else if (dbg == 3) {
         imageStore(u_scene, px, vec4(ssr.rgb * ssr_w * 2.0 + bounce * 3.0, 1.0));
