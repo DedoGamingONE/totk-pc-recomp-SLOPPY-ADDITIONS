@@ -921,6 +921,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                     "backups, mods, the map and bug reports. It keeps running when the game closes, "
                                     "and it remembers where you put its window, also on a second monitor.",
     [UI_MENU_COMPANION_NO_KIT] = "needs an install made by the setup",
+    [UI_MENU_COMPANION_REPORT] = "Report a problem",
+    [UI_MENU_COMPANION_REPORT_DESC] = "Opens the companion's Report a problem page: it packs the game's last logs, the "
+                                      "mod reports and your settings into one zip on your Desktop, to attach to a bug "
+                                      "report. It holds no saves, game files or keys, and your user name and folders "
+                                      "are replaced; the page shows every file before it is written.",
     [UI_MENU_GROUP_UPDATES] = "Updates",
     [UI_MENU_AUTO_UPDATE] = "Automatic updates",
     [UI_MENU_AUTO_UPDATE_DESC] = "Each start asks GitHub for a newer release of this port and downloads its small update "

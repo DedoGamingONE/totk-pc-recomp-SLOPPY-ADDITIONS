@@ -42,6 +42,18 @@ game's own snapshots at each in-game save and at each start, and your own).
 - **Unknown saves:** a save layout the companion does not know (a newer game update) is shown read-only, with its
   layout number.
 
+## Report a problem
+
+The **Report a problem** page (also F1 › General › Companion › Report a problem) packs one zip for a bug report onto
+your Desktop: the game's last two logs (the end of each, at most 4 MB), the mod, patch, plugin and cheat reports from
+`build-cache`, the `totk.ini` settings the port knows, the release and setup steps, the names of your mod folders and
+a short system line. Before anything is written the page shows every file as it will be in the zip.
+
+It never holds saves, backups, game files, keys, screenshots or crash dumps. Paths are cut to the game folder
+(`<install>`), and your home folder, user name, the keys file, 32-digit hex values (the length of a Switch key) and
+e-mail addresses are replaced by `<home>`, `<user>`, `<keys>`, `<hex32>` and `<email>`. Settings the port does not
+know are left out, since a mod's or tool's entry can hold a path.
+
 ## Data it keeps
 
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`

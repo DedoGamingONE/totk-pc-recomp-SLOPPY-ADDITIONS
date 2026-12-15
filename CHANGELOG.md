@@ -68,6 +68,10 @@ The latest setup includes the features below. Each dated entry records what chan
   while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
   never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
   one you play.
+- **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
+  last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
+  It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
+  replaced.
 
 ## 1.4.9 — 2026-12-15
 
