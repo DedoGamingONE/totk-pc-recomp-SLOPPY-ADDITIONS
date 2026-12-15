@@ -87,7 +87,8 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 #define FLOOR_BELOW 1.5f      // ... and ends this far below them
 #define SLAB_MIN 0.1f         // thinner than this is no floor to pass
 #define SLAB_MAX 40.f         // deeper than this is too far to travel
-#define TARGET_ABOVE 0.5f     // the travel target sits this far above the underside
+#define TARGET_ABOVE 0.5f     // the travel target sits this far above the underside ...
+#define TARGET_MIN_DROP 1.85f // ... and at least this far under the feet (the game wants 1.8 m: CeilingClipper::update)
 #define HEADROOM 2.9f         // free height under the underside
 #define LANDING_MIN 2.2f      // a landing closer than this under the underside is no room to stand
 #define LANDING_MAX 200.f     // farther than this counts as no landing
@@ -125,6 +126,8 @@ static uint32_t g_text_len;             // its length in UTF-16 units
 static double g_cam[3];                // input thread..render: the player camera's last native position
 static uint64_t g_cam_ns;               // when the render camera wrapper last saw it
 static uint64_t g_marker_ns;            // when the probe last published the marker's cast
+static uint64_t g_a_ns;                 // input thread: the last press of A
+static uint64_t g_aim_start_ns;         // when the current aim began (Link cannot walk while Ascend aims)
 static uint32_t g_marker[9];            // the marker cast's start, end and miss point (float bits)
 static int g_logged = -1;
 static int g_up_logged = -1;
@@ -279,7 +282,7 @@ static Plan plan_at(Caster *k, V3 feet) {
     if (land.exit) return p.verdict = V_LANDING_FACE, p;
     if (in_rock(k, v3(feet.x, p.underside - 2.f, feet.z))) return p.verdict = V_ROCK, p;
     if (!room_at(k, v3(feet.x, p.underside, feet.z))) return p.verdict = V_TIGHT, p;
-    p.target = v3(feet.x, fminf(p.underside + TARGET_ABOVE, p.floor - 0.1f), feet.z);
+    p.target = v3(feet.x, fminf(p.underside + TARGET_ABOVE, p.floor - TARGET_MIN_DROP), feet.z);
     p.drop = v3(feet.x, p.underside - DROP_BELOW, feet.z);
     p.view = pick_view(k, feet, p.underside, land.pos.y, &p.eye, &p.look);
     return p;
@@ -471,24 +474,27 @@ static int resolve(uint64_t actor, uint64_t selector) {
     return ours;
 }
 
-// Ascend's search ran (clipper, context in x0, x1 on entry). While Descend aims, the search's answer is replaced with
-// the probe's: the target below and the usable bit, so the game's marker turns green, or no target, so it turns red.
-// A pending x that the search left at our sentinel means it did not search this frame: it is put back and nothing more.
-#define SENTINEL 0x7fc0de5cu   // a quiet NaN no position holds
+// Ascend's search (CeilingClipper::update, clipper and context in x0, x1 on entry). Each call that searches resets the
+// pending target to Link's feet with reason 0x40, asks a precheck (main+0x175C99C) and then the search proper
+// (main+0x175D0B4, target out in [x3]), and marks the target usable (flags bit 0, pending = target) when it lies 1.8 m
+// or more from the feet. While Descend aims, the two calls come here (search_precheck, search_target) and answer
+// with the probe's plan, so the game writes our answer itself, at the moment it writes its own: the commit on A,
+// elsewhere, never sees a half-written answer. The observer around the update notes the aiming and logs.
+static Plan g_plan;                  // the plan the search answered with last (game thread)
+static V3 g_plan_at;
+static uint64_t g_plan_ns;
+#define PROBE_AGE 250000000ull       // a plan this old is probed again; so is one from another spot or aim
+
 static void clipper_update(Cpu *c) {
     uint64_t clipper = c->x[0], context = c->x[1];
-    int armed = clipper && __atomic_load_n(&g_down, __ATOMIC_ACQUIRE);
-    uint32_t saved = armed ? LD32(clipper + CLIPPER_PENDING) : 0;
-    if (armed) ST32(clipper + CLIPPER_PENDING, SENTINEL);
     rt_original(c);
-    if (!clipper || LD8(clipper + CLIPPER_AIMING) != 1) {
-        if (armed && LD32(clipper + CLIPPER_PENDING) == SENTINEL) ST32(clipper + CLIPPER_PENDING, saved);
-        return;
-    }
+    if (!clipper || LD8(clipper + CLIPPER_AIMING) != 1) return;
+    int armed = __atomic_load_n(&g_down, __ATOMIC_ACQUIRE);
     uint64_t now = plat_now_ns(), was = __atomic_exchange_n(&g_aim_ns, now, __ATOMIC_ACQ_REL);
     if (!was || now - was >= AIM_FRESH_NS) {
         rt_log("descend: Ascend aiming");
         g_up_logged = -1;   // each new aim logs its first answer up
+        __atomic_store_n(&g_aim_start_ns, now, __ATOMIC_RELEASE);
     }
     plat_mutex_lock(&g_lock);
     int cleared = g_event.active;
@@ -497,30 +503,32 @@ static void clipper_update(Cpu *c) {
     plat_mutex_unlock(&g_lock);
     if (cleared) rt_log("descend: event over: Ascend aims again");
     uint64_t actor = context && mem_guest_readable(context + 8, 8) ? LD64(context + 8) : 0;
+    if (!actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return;
+    V3 feet = load_v3(actor + ACTOR_POSITION);
     if (!armed) {
         // Aiming up: the game's own answer, logged when it changes (where Ascend can go is where Descend can come back).
         int up = LD8(clipper + CLIPPER_FLAGS) & 1;
-        if (up != g_up_logged && actor && mem_guest_readable(actor + ACTOR_POSITION, 12)) {
+        if (up != g_up_logged) {
             g_up_logged = up;
-            V3 at = load_v3(actor + ACTOR_POSITION);
-            rt_log("descend: Ascend up %s at (%.2f, %.2f, %.2f)", up ? "usable" : "not usable", at.x, at.y, at.z);
+            rt_log("descend: Ascend up %s at (%.2f, %.2f, %.2f)", up ? "usable" : "not usable", feet.x, feet.y, feet.z);
         }
         return;
     }
-    if (LD32(clipper + CLIPPER_PENDING) == SENTINEL) {
-        ST32(clipper + CLIPPER_PENDING, saved);
-        return;
-    }
-    if (!actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return;
-    Plan p = probe(c, actor);
+    if (!g_plan_ns || g_plan_ns < __atomic_load_n(&g_aim_start_ns, __ATOMIC_ACQUIRE)) return;   // not searched yet
+    Plan p = g_plan;
     int ok = p.verdict == V_OK;
     plat_mutex_lock(&g_lock);
-    g_armed = (Armed){ok, ok && p.view, load_v3(actor + ACTOR_POSITION), p.target, p.drop, p.eye, p.look, p.underside,
-                      p.floor, now};
+    g_armed = (Armed){ok, ok && p.view, feet, p.target, p.drop, p.eye, p.look, p.underside, p.floor, now};
     plat_mutex_unlock(&g_lock);
-    store_v3(clipper + CLIPPER_PENDING, p.target);
-    ST8(clipper + CLIPPER_FLAGS, (LD8(clipper + CLIPPER_FLAGS) & ~0xd) | (ok ? 1 : 0));
-    ST16(clipper + CLIPPER_REASONS, ok ? 0 : 0x40);
+    if (g_debug) {
+        static uint32_t last = ~0u;
+        uint32_t st = LD8(clipper + CLIPPER_FLAGS) | (uint32_t)LD16(clipper + CLIPPER_REASONS) << 8;
+        if (st != last) {
+            last = st;
+            V3 pd = load_v3(clipper + CLIPPER_PENDING);
+            rt_log("descend: debug clipper: flags %#x reasons %#x pending y %.2f", st & 0xff, st >> 8, pd.y);
+        }
+    }
     if (p.verdict != g_logged) {
         g_logged = p.verdict;
         rt_log("descend: %s at (%.2f, %.2f) (floor %.2f, underside %.2f, target y %.2f%s)", verdict_names[p.verdict],
@@ -528,9 +536,27 @@ static void clipper_update(Cpu *c) {
     }
 }
 
+// The plan for the actor (x21 in the update) where it stands now: the last one while Link stays put and it is fresh.
+static Plan *plan_now(Cpu *c) {
+    uint64_t actor = c->x[21], now = plat_now_ns();
+    if (!actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return NULL;
+    V3 feet = load_v3(actor + ACTOR_POSITION);
+    if (!g_plan_ns || g_plan_ns < __atomic_load_n(&g_aim_start_ns, __ATOMIC_ACQUIRE) || now - g_plan_ns >= PROBE_AGE ||
+        !same(feet, g_plan_at)) {
+        g_plan = probe(c, actor);
+        g_plan_at = feet;
+        g_plan_ns = now;
+    }
+    return &g_plan;
+}
+
 void descend_input(uint64_t *buttons) {
     if (!g_on) return;
     uint64_t now = plat_now_ns();
+    static int a_was;
+    int a_now = (*buttons & 1) != 0;   // HidNpadButton_A
+    if (a_now && !a_was) __atomic_store_n(&g_a_ns, now, __ATOMIC_RELEASE);
+    a_was = a_now;
     if (!aiming(now)) {
         if (!g_up_since) g_up_since = now;
         if (now - g_up_since >= AIM_RESET_NS && __atomic_exchange_n(&g_down, 0, __ATOMIC_ACQ_REL)) {
@@ -548,6 +574,10 @@ void descend_input(uint64_t *buttons) {
         rt_log("descend: aiming %s", down ? "down" : "up");
     }
     held = pressed;
+    static int a_held;
+    int a = (*buttons & 1) != 0;   // HidNpadButton_A
+    if (g_debug && a && !a_held && __atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) rt_log("descend: debug A while aiming down");
+    a_held = a;
     *buttons &= ~STICK_L;   // the click belongs to Descend while Ascend aims
 }
 
@@ -573,9 +603,12 @@ static void travel_update(Cpu *c) {
     plat_mutex_unlock(&g_lock);
     uint32_t state = owned ? LD32(node + STAGE_STATE) : 0;
     float timer = owned ? load_f(node + MAIN_TIMER) : 0;
+    uint32_t pre_ev = owned ? LD32(player + PLAYER_EVENT_FLAGS) : 0, pre_in = owned ? LD32(player + PLAYER_CANCEL_INPUT) : 0;
+    uint64_t pre_w = owned ? LD64(player + PLAYER_WATER_CANCEL) : 0;
     int cancelled = owned && (LD8(player + PLAYER_CANCEL) & 8);
     rt_original(c);
     if (!owned) return;
+    cancelled |= (LD8(player + PLAYER_CANCEL) & 8) != 0;   // B is read inside the update
     uint32_t now_state = LD32(node + STAGE_STATE);
     uint64_t now = plat_now_ns();
     int leaving = state == MAIN_PREVIEW && now_state == MAIN_LEAVING;
@@ -593,6 +626,11 @@ static void travel_update(Cpu *c) {
     if (!e.active) return;
     if (first_preview) rt_log("descend: event %u preview", e.serial);
     if (!leaving) return;
+    if (g_debug)
+        rt_log("descend: debug preview left: timer %g, player +2788 %#x->%#x, +2790 %#x, +2796 %#x->%#x, +40 %#llx->%#llx, "
+               "+0xae4 %#x", timer, pre_ev, LD32(e.player + PLAYER_EVENT_FLAGS), LD8(e.player + PLAYER_CANCEL), pre_in,
+               LD32(e.player + PLAYER_CANCEL_INPUT), (unsigned long long)pre_w,
+               (unsigned long long)LD64(e.player + PLAYER_WATER_CANCEL), LD32(e.player + 0xae4));
     if (cancelled) {
         rt_log("descend: event %u preview left with B: back to the start", e.serial);
         return;
@@ -682,6 +720,8 @@ static void cancel_leave(Cpu *c) {
 #define HOST_CANCEL_COMMAND (RT_PATCH_PAGE + 0xc60)
 #define HOST_RENDER_CAMERA (RT_PATCH_PAGE + 0xc70)
 #define HOST_EXIT_CHECK (RT_PATCH_PAGE + 0xc80)
+#define HOST_PRECHECK (RT_PATCH_PAGE + 0xc90)
+#define HOST_SEARCH (RT_PATCH_PAGE + 0xca0)
 
 // The label is Ascend's ("0028") and Descend aims: the message at msg takes our text (set_text) and id.
 static void prompt_message(uint64_t msg, uint64_t label_slot, int set_text) {
@@ -706,11 +746,14 @@ static void prompt_refresh(Cpu *c) {   // main+0x1AEF1C8, displaced: ldr x8, [sp
 }
 
 // main+0xE50480, the marker's postCalc calling its cast (x0 the query: start +0x10, end +0x1C, miss point -0x10). The
-// game casts up from Link to find the ceiling to mark; while the probe is fresh the cast runs from just above Link's
-// feet to under them instead, so the marker sits on the floor Link stands on. Then the displaced call.
+// game casts up from Link to find the ceiling to mark; while Ascend aims down and the probe ran during this aim, the
+// cast runs from just above Link's feet to under them instead, so the marker sits on the floor Link stands on. The
+// game stops searching once its answer settles, and with it the probe, so the probe's age does not count: Link cannot
+// walk while Ascend aims, and the cast stays where it was. Then the displaced call.
 static void marker_cast(Cpu *c) {
-    uint64_t q = c->x[0], t = __atomic_load_n(&g_marker_ns, __ATOMIC_ACQUIRE);
-    if (t && plat_now_ns() - t < AIM_FRESH_NS && __atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
+    uint64_t q = c->x[0], t = __atomic_load_n(&g_marker_ns, __ATOMIC_ACQUIRE), now = plat_now_ns();
+    if (t && t >= __atomic_load_n(&g_aim_start_ns, __ATOMIC_ACQUIRE) && aiming(now) &&
+        __atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
         for (int i = 0; i < 3; i++) {
             ST32(q + 0x10 + 4 * i, __atomic_load_n(&g_marker[i], __ATOMIC_RELAXED));
             ST32(q + 0x1c + 4 * i, __atomic_load_n(&g_marker[3 + i], __ATOMIC_RELAXED));
@@ -782,19 +825,48 @@ static void cancel_command(Cpu *c) {
     c->x[0] = c->x[21];
 }
 
-// main+0x1C56B00, the preview's A (x0 the actor): the game lets Link leave the preview only where its check
-// (main+0x17286A0) finds room to come out. Our Link waits inside the slab, which that check refuses, and A leaves to the
-// drop instead: for our event the answer is yes.
+// main+0x1C56B00 (x0 the actor): every frame of the preview the game asks whether Link can come out where he is
+// (main+0x17286A0); no answer runs its timer down, and at 0 he goes back. Our Link waits inside the slab, where that
+// check says no: for our event the answer is yes once A was pressed in the preview, which then drops him.
 #define EXIT_CHECK 0x17286A0ull
 static void exit_check(Cpu *c) {
     uint64_t actor = c->x[0];
     plat_mutex_lock(&g_lock);
     int ours = actor && g_event.active && g_event.actor == actor && !g_event.released;
+    uint64_t preview = g_event.preview_ns;
     plat_mutex_unlock(&g_lock);
     if (!ours) {
         CALL_ON(c, EXIT_CHECK);
         return;
     }
+    uint64_t a = __atomic_load_n(&g_a_ns, __ATOMIC_ACQUIRE);
+    c->x[0] = preview && a > preview;
+}
+
+// main+0x175C260 / 0x175C2B8 in CeilingClipper::update: the precheck (x0 the clipper; true goes on to the search) and
+// the search (x3 the target out; true: found). While Descend aims, both answer with the plan: no usable way down stops
+// at the precheck, so the target stays unusable with reason 0x40; a usable one is the search's target.
+#define SEARCH_PRECHECK 0x175C99Cull
+#define SEARCH_TARGET 0x175D0B4ull
+static void search_precheck(Cpu *c) {
+    if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
+        CALL_ON(c, SEARCH_PRECHECK);
+        return;
+    }
+    Plan *p = plan_now(c);
+    c->x[0] = p && p->verdict == V_OK;
+}
+static void search_target(Cpu *c) {
+    if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
+        CALL_ON(c, SEARCH_TARGET);
+        return;
+    }
+    Plan *p = plan_now(c);
+    if (!p || p->verdict != V_OK) {
+        c->x[0] = 0;
+        return;
+    }
+    store_v3(c->x[3], p->target);
     c->x[0] = 1;
 }
 
@@ -886,6 +958,8 @@ __attribute__((constructor)) static void descend_register(void) {
     rt_register_host(HOST_CANCEL_COMMAND, cancel_command);
     rt_register_host(HOST_RENDER_CAMERA, render_camera);
     rt_register_host(HOST_EXIT_CHECK, exit_check);
+    rt_register_host(HOST_PRECHECK, search_precheck);
+    rt_register_host(HOST_SEARCH, search_target);
 }
 
 #endif
