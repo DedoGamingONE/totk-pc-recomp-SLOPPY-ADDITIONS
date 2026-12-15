@@ -46,7 +46,7 @@ const Companion = (() => {
   function page(name, def) {
     pages[name] = def;
     drawNav();
-    if (!current && location.hash.slice(2) === name) show();
+    // The initial route is rendered on DOMContentLoaded once all page scripts have registered.
   }
 
   function drawNav() {
