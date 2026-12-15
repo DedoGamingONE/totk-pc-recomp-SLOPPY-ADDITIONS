@@ -24,7 +24,7 @@ def profile_view(profile):
 def read_slots(app, profile, user):
     tmp = saves.temp_dir(app.state)
     try:
-        copy = saves.snapshot(profile, user, tmp / 'save')
+        copy = saves.snapshot(profile, user, tmp / 'save', only=saves.progress_only)
         return {'slots': saves.save_summary(copy), 'consistent': True}
     except saves.Unavailable as e:
         return {'slots': [], 'consistent': False, 'error': str(e)}

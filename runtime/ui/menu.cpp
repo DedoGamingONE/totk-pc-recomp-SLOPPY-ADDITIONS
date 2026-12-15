@@ -2213,6 +2213,9 @@ static void tab_general(float scale) {
     if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
     if (opt_button("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC) && companion_supported())
         companion_open("home");
+    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+    if (opt_button("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC) && companion_supported())
+        companion_open("report");
 
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);

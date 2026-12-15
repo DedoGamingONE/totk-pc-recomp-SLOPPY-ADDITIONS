@@ -5,7 +5,7 @@ const Companion = (() => {
   const params = new URLSearchParams(location.search);
   if (params.get('t')) {
     sessionStorage.setItem('companion-token', params.get('t'));
-    history.replaceState(null, '', location.pathname + location.hash);   // the token leaves the address
+    history.replaceState(null, '', location.pathname + (params.get('static') ? '?static=1' : '') + location.hash);   // the token leaves the address
   }
   const token = sessionStorage.getItem('companion-token') || '';
   const pages = {};
@@ -115,9 +115,11 @@ const Companion = (() => {
 
   window.addEventListener('hashchange', show);
   window.addEventListener('DOMContentLoaded', () => {
-    events();
+    if (!params.get('static')) {   // static=1: no event stream and no placement (headless screenshots in tests)
+      events();
+      watchPlacement();
+    }
     drawStatus();
-    watchPlacement();
     if (!location.hash) location.hash = '#/home'; else show();
   });
   return { page, api, get, post, h, withToken, refreshStatus: drawStatus };
