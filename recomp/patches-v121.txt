@@ -52,6 +52,11 @@ site cloth main 822a40 bd0127e8 d10083ff f90003e9 3d8007ff @page:x9 bd40013f 1e3
 site cloth main 83182c 1e210801 f81f0fe9 @page:x9 bd400521 1e210801 f84107e9   # fmul s1, s0, s1
 site cloth main 831830 bd0137e0 d10083ff f90003e9 3d8007ff @page:x9 bd40013f 1e3f081f bd0157ff 3dc007ff f94003e9 910083ff   # str s0, [sp, #0x134]
 site cloth main 8222f0 9401d7cf @page:x8 bd400104 1e240842 1e240863 9401d7cf   # bl 0x89822c
+# At the cloth constraint dispatch, s0 holds this set's strength. As in patches-v143.txt (main+0x1517b18): the
+# real-time clock shortens the force integration step but the links still project once per pass per frame, so the
+# host hook (runtime/garments.c, page +0xb50) normalizes the garment links. The function (main+0x495280) is the 1.4.3
+# one instruction for instruction (167, same registers and offsets, same callees and strings).
+site cloth main 495368 39468668 @call:main+472bb50 39468668   # ldrb w8, [x19, #0x1a1]
 
 # Trampolines (upstream 27c3b43): the slow-motion check compares time object +0x28 (30 / (ratio * time scale)) with
 # 100; compare +0x28 * +0x38 (30 / time scale) instead, the same value at 30 Hz and independent of the frame rate.

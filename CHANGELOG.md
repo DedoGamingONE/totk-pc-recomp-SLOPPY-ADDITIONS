@@ -62,6 +62,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
+  1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
+  part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.
 - **Inventory camera aims at the item itself:** the weapon, bow and shield shots look at the middle of the item the
   inventory's Link holds or carries and frame it by its size, instead of at his hand, so a long weapon is seen whole.
   Armour now goes to the hovered piece's place: a hat or helmet to his head, a tunic to his upper body, trousers or
