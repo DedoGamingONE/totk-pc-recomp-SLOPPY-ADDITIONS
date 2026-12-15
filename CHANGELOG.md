@@ -56,7 +56,9 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.4.9 — 2026-12-15
+
+In short: the HUD hide works at the game's own resolution, an inventory camera that frames the item under the cursor, a Western button layout, Xbox and PlayStation prompts with ZGW, draw distance presets, no more geoglyph flicker, a Gamepad only switch, Start menu and desktop shortcuts, and the rest of upstream TotK Recomp 0.5.3.
 
 - **Inventory camera (1.2.1 & 1.4.3, off by default):** Camera → Inventory camera frames the inventory's Link by the item under the cursor, aimed at his skeleton's bones: a weapon in his right hand, a bow or shield in his left, armour on his upper body (one shot for every piece for now). L3 (Left Ctrl) shows the item's shot or goes back to the whole of Link; the camera also moves by itself once an item has stayed under the cursor for *Show item after* seconds (10 by default, 0 for L3 only), or at once with *Show items at once*. Shots glide with a critically damped spring whose time is adjustable (350 ms by default, 0 cuts), and the near clip drops to 5 cm so close shots show Link instead of cutting him open.
 - **Hide HUD works at the game's own resolution:** the HUD hide key (F12), its controller combo, *Hide game HUD*
