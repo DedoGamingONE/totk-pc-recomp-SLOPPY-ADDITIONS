@@ -135,11 +135,18 @@ ap.add_argument('--background', action='store_true',
 ap.add_argument('--archive', type=Path,
                 help='a mod\'s UI/LayoutArchive/Common archive (.blarc.zs) to edit instead of the game\'s: an edit '
                      'is made where the mod kept the game\'s value and skipped (listed in the summary) where it changed '
-                     'it. The manifest\'s original SHA-256 is the mod file\'s')
+                     'it. The manifest\'s original SHA-256 is the mod file\'s. With --prompts the button icons go '
+                     'on the mod\'s copy too (runtime/romfs.c prompts_mod_files)')
+ap.add_argument('--mals', type=Path, action='append', default=[],
+                help='with --prompts: a mod\'s Mals/<language>.Product.<n>.sarc.zs to put the diamond\'s letters in '
+                     'instead of the game\'s, named as the game\'s file is (repeatable)')
 args = ap.parse_args()
 args.romfs = args.romfs or root / 'build/extracted' / args.version / 'romfs'
-if args.archive and args.prompts: ap.error('--archive takes no --prompts: the prompts replace the archive as a whole')
 if args.archive and not args.archive.is_file(): ap.error(f'--archive {args.archive}: no such file')
+if args.mals and not args.prompts: ap.error('--mals needs --prompts')
+for m in args.mals:
+    if not m.is_file(): ap.error(f'--mals {m}: no such file')
+MOD_MALS = {f'Mals/{m.name}': m for m in args.mals}   # RomFS path -> the mod's copy
 width = height = None
 if args.aspect:
     match = re.fullmatch(r'([1-9][0-9]*)x([1-9][0-9]*)', args.aspect.lower())
@@ -519,6 +526,10 @@ with (args.romfs / 'romfs.bin').open('rb') as image:
     prompt_files = (FONTS + (MALS if letter_panes else []) + [RESTBL]) if args.prompts else []
     ai_packs = [pack for packs, *_ in AI_FIXES for pack in packs]
     originals = {path: read(path) for path in [ARCHIVE] + prompt_files + ai_packs}
+unknown = sorted(set(MOD_MALS) - set(MALS if letter_panes else []))
+if unknown: raise SystemExit(f'--mals: {", ".join(unknown)} is not a message archive these prompts change')
+for path, mod in MOD_MALS.items():   # the letters go into the mod's copy (runtime/romfs.c prompts_mod_files)
+    originals[path] = mod.read_bytes()
 if args.archive:   # a mod's copy (runtime/romfs.c layout_overlay); its frame may carry no dictionary or content size
     originals[ARCHIVE] = args.archive.read_bytes()
 raw = originals[ARCHIVE]

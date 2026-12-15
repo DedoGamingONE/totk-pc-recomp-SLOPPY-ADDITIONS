@@ -2467,7 +2467,7 @@ static void row_hud_toggle_key(void) {
 // reads its fonts and UI archive once at start (romfs.c overlay_init). While the folder in use differs: when the
 // install lacks the one asked for (folders_tick looked), that it is being made in the background, or that it is
 // missing (no setup's tools) or could not be made; else why it was left out at start (damaged, a RomFS mod with the
-// same files, TOTK_ROMFS_PATCHES), else "prompts change after restart", and only then *restart is set: a restart would
+// same files, which they are being put on for the next start or cannot be, TOTK_ROMFS_PATCHES), else "prompts change after restart", and only then *restart is set: a restart would
 // bring the prompts asked for. NULL when they match.
 static const char *prompts_note(bool *restart) {
     *restart = false;
@@ -2486,6 +2486,7 @@ static const char *prompts_note(bool *restart) {
     switch (romfs_prompts_off(want)) {
     case ROMFS_PROMPTS_FAILED: return menu_text(UI_MENU_PROMPTS_FAILED);
     case ROMFS_PROMPTS_MODS: return menu_text(UI_MENU_PROMPTS_OFF_MODS);
+    case ROMFS_PROMPTS_MODS_MAKING: *restart = true; return menu_text(UI_MENU_PROMPTS_MODS_MAKING);
     case ROMFS_PROMPTS_PATCHES: return menu_text(UI_MENU_PROMPTS_OFF_PATCHES);
     default: *restart = true; return menu_text(UI_MENU_PROMPTS_RESTART);
     }

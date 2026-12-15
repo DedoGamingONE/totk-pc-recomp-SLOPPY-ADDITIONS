@@ -62,6 +62,10 @@ The latest setup includes the features below. Each dated entry records what chan
   Xbox pad (confirm and interact on the bottom button, cancel on the right), while attack and jump keep their Switch
   places: attack on the left button (X on Xbox, □ on PlayStation) and jump on the top one. With Xbox or PlayStation
   prompts the game names those buttons (attack shows X or □) after a restart.
+- **Xbox and PlayStation prompts with ZGW:** a RomFS mod that ships its own UI layout archive or message archive
+  (ZGW ships both) no longer turns the Xbox, PlayStation and keyboard prompts off. The game puts the prompts on the
+  mod's own copies in the background, and from the next start they show with the mod. Before, every ZGW player kept
+  the Switch prompts whatever Button prompts said.
 - **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
   start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
   is cut short safely if it ever runs out.

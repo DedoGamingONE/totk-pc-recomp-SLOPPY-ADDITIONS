@@ -737,6 +737,43 @@ class PromptsTest(unittest.TestCase):
                     self.assertEqual((int(size), sha), (len(data), hashlib.sha256(data).hexdigest()), path)
                     self.assertEqual(original, hashlib.sha256(romfs.files[path]).hexdigest(), path)
 
+    def test_prompts_go_on_a_mods_archive_and_messages(self):
+        # A mod's own Common archive and message archive (ZGW ships both) take the prompts' edits and keep the mod's
+        # members (runtime/romfs.c prompts_mod_files); a mod file may be stored without the game's dictionary.
+        romfs = self.romfs['v121']
+        mod = self.base / 'mod-files'
+        mod.mkdir()
+        common = sarc({**sarc_files(romfs.contents[romfs.common]), 'blyt/Mod_00.bflyt': bflyt({'N_Mod_00': 'Q'})})
+        mals = sarc({**sarc_files(romfs.contents[romfs.mals[1]]), 'LayoutMsg/Mod_00.msbt': msbt({'T_Mod': 'Q'})})
+        archive, messages = mod / Path(romfs.common).name, mod / Path(romfs.mals[1]).name
+        archive.write_bytes(zstd.compress(common))
+        messages.write_bytes(zstd.compress(mals, zstd_dict=romfs.dictionary))
+        out = self.base / 'mod-xbox'
+        proc = romfs.run(out, '--prompts', 'xbox', '--archive', str(archive), '--mals', str(messages),
+                         '--reuse', str(self.outs['v121', 'xbox'][0]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        summary = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(summary['skipped'], [])
+        game = self.outs['v121', 'xbox'][0]
+        after = sarc_files(romfs.read(out, romfs.common))
+        self.assertEqual(after['blyt/Mod_00.bflyt'], bflyt({'N_Mod_00': 'Q'}))
+        expect = sarc_files(romfs.read(game, romfs.common))   # the same edits as on the game's own archive
+        self.assertEqual({k: v for k, v in after.items() if k != 'blyt/Mod_00.bflyt'}, expect)
+        texts = sarc_files(romfs.read(out, romfs.mals[1]))
+        self.assertEqual(texts['LayoutMsg/Mod_00.msbt'], msbt({'T_Mod': 'Q'}))
+        self.assertEqual(texts['LayoutMsg/DoCommand_00.msbt'],
+                         sarc_files(romfs.read(game, romfs.mals[1]))['LayoutMsg/DoCommand_00.msbt'])
+        lines = manifest(out)
+        self.assertEqual(lines[romfs.common][2], hashlib.sha256(archive.read_bytes()).hexdigest())
+        self.assertEqual(lines[romfs.mals[1]][2], hashlib.sha256(messages.read_bytes()).hexdigest())
+        self.assertEqual(lines[romfs.mals[0]][2], hashlib.sha256(romfs.files[romfs.mals[0]]).hexdigest())
+        # A message archive the prompts do not change, and --mals without --prompts, are refused.
+        other = mod / 'Other.Product.121.sarc.zs'
+        other.write_bytes(messages.read_bytes())
+        self.assertNotEqual(romfs.run(self.base / 'mod-bad', '--prompts', 'xbox', '--mals', str(other)).returncode, 0)
+        self.assertNotEqual(romfs.run(self.base / 'mod-bad', '--mals', str(messages)).returncode, 0)
+        self.assertFalse((self.base / 'mod-bad').exists())
+
     def test_pc_prompts_draw_every_button_as_its_key(self):
         for romfs, _, out, _ in self.each(('pc',)):
             with self.subTest(version=romfs.version):
