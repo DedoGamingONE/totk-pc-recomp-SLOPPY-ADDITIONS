@@ -56,6 +56,15 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a
+  problem, mods, the map, the save editor). Open it from the Start menu entry *TotK Companion* with the game closed,
+  or from *F1 › General › Open the Companion*. It is an app window of Edge (or Chrome, Brave, Chromium) served by the
+  setup's own Python on this PC only; it remembers its place and size, also on a second monitor, and comes back on the
+  main monitor when that place is gone. Opening it again shows the page in the window you have. See
+  [docs/companion.md](docs/companion.md).
+
 ## 1.4.9 — 2026-12-15
 
 In short: the HUD hide works at the game's own resolution, an inventory camera that frames the item under the cursor, a Western button layout, Xbox and PlayStation prompts with ZGW, draw distance presets, no more geoglyph flicker, a Gamepad only switch, Start menu and desktop shortcuts, and the rest of upstream TotK Recomp 0.5.3.

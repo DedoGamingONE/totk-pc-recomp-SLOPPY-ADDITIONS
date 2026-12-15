@@ -915,6 +915,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Shows \"Playing TotK Recomp\" with the play time in your Discord status while the "
                                  "game runs. discord_app_id and discord_image in totk.ini choose the application.",
+    [UI_MENU_GROUP_COMPANION] = "Companion",
+    [UI_MENU_COMPANION_OPEN] = "Open the Companion",
+    [UI_MENU_COMPANION_OPEN_DESC] = "Opens the TotK Companion in its own window beside the game: your saves and "
+                                    "backups, mods, the map and bug reports. It keeps running when the game closes, "
+                                    "and it remembers where you put its window, also on a second monitor.",
+    [UI_MENU_COMPANION_NO_KIT] = "needs an install made by the setup",
     [UI_MENU_GROUP_UPDATES] = "Updates",
     [UI_MENU_AUTO_UPDATE] = "Automatic updates",
     [UI_MENU_AUTO_UPDATE_DESC] = "Each start asks GitHub for a newer release of this port and downloads its small update "
