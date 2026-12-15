@@ -46,13 +46,13 @@ def find():
     if choice:
         return Path(choice) if Path(choice).is_file() else 'default'
     if sys.platform == 'win32':
-        for exe in WIN_EXES:
-            p = _app_path(exe)
+        # each browser by its App Paths key, then its standard folders; Edge first, the browser Windows ships
+        for exe, rel in zip(WIN_EXES + ('',), WIN_FOLDERS):
+            p = _app_path(exe) if exe else None
             if p:
                 return p
-        for var in ('ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'):
-            base = os.environ.get(var)
-            for rel in WIN_FOLDERS:
+            for var in ('ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'):
+                base = os.environ.get(var)
                 if base and (Path(base) / rel).is_file():
                     return Path(base) / rel
         return 'default'

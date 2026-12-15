@@ -55,6 +55,11 @@ class Raw:
         self.data, self.path, self.ctype, self.filename = data, path, ctype, filename
 
 
+class _Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        pass   # a window closing mid-request resets its connection; under pythonw there is no console to tell
+
+
 class App:
     def __init__(self, state, install=None, profile=None, idle_exit=IDLE_EXIT, first_window=FIRST_WINDOW):
         self.state = Path(state)
@@ -112,7 +117,7 @@ class App:
             return self.last_client is not None and now - self.last_client > self.idle_exit
 
     def serve(self):
-        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), _handler(self))
+        self.httpd = _Server(('127.0.0.1', 0), _handler(self))
         self.httpd.daemon_threads = True
         return self.httpd
 
