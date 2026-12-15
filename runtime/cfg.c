@@ -1394,7 +1394,7 @@ static const CfgMeta metas[] = {
     {"SSR_STRENGTH", "65", "0..100", LIVE},
     {"SSGI_QUALITY", "off", "off|low|medium|high", LIVE},
     {"SSGI_BOUNCE", "100", "0..200", LIVE},
-    {"SSRT_DEBUG", "0", "0..3", LIVE},
+    {"SSRT_DEBUG", "0", "0..4", LIVE},
     {"SUN_SHAFTS", "0", "0..100", LIVE},
     {"SHAFTS_DEBUG", "0", "0..2", LIVE},
     {"HWRT", "off", "off|rtao|shadows|both", RESTART},

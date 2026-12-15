@@ -78,6 +78,7 @@ its draw count or its targets, not by its number. RenderDoc cannot capture this 
 | slow frames | count the `perf: slow frame` lines; each names what the render thread was blocked on (pipeline, translation, texture, fence, pacing) |
 | the frame's critical path, by thread and state | `TOTK_CRIT=w<lo>-<hi>` and `TOTK_CRIT_OUT=<absolute path>` with `sched` tracing, then `python tools\crit_path.py <file>` |
 | where GPU time goes, by render pass and dispatch | `TOTK_PASS_TIMES=w<lo>-<hi>`; the `vk: pass times` lines once the world clock passes `<hi>`, the costliest kinds first |
+| what each of our effects costs on the GPU | `perf_overlay = pipeline` in `totk.ini`; the `vk_prof: at exit` lines list every active scope's average and peak in milliseconds when the run ends |
 | where CPU time goes | `TOTK_PROFILE=<path>` and `TOTK_PROFILE_FRAMES=w<lo>-<hi>`, then `python tools\prof_report.py <profile> <totk.map>`; `TOTK_PROFILE_RENDER=1` samples the render thread with call chains |
 | a switch on a static scene | a setting set to `ab` with `TOTK_AB=<seconds>` alternates the two sides in blocks of game time; `python tools\ab_summary.py <log> --skip <seconds>`. On a moving scene compare whole runs instead |
 

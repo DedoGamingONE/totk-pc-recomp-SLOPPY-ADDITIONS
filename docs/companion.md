@@ -80,8 +80,20 @@ Open **Compendium** with the game closed or on another monitor while playing. If
 available map, choose the vanilla `romfs` folder containing `index.json` and `romfs.bin`. The companion
 remembers a successful choice. Cancelling leaves the previous map intact. No additional app is required.
 
-Search the selected layer, filter by category and click a place to see its coordinates. Surface uses the
-revealed map. Sky and Depths are previews. A save or backup supplies visit flags for the chosen slot.
+Search the selected layer, filter by category and click a place to see its coordinates. Surface, Sky and
+Depths show the fully revealed map. Some regions look different before their regional quest: the Zora
+sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after the regional quests** or
+**Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
+flags for the chosen slot.
+
+**Map data** starts as **Vanilla map data**. To add ZGW's chests and names, choose **Add ZGW from its romfs
+folder…** and pick the `romfs` folder inside the ZGW mod. The companion never looks for ZGW by itself.
+ZGW's chests say **Added by ZGW**, and a link to one tells you to switch to **Vanilla + ZGW** when vanilla
+is shown. A ZGW release for another game version is refused; **Open vanilla map** keeps you browsing.
+
+**Treasure chests** adds every chest from your RomFS, named by its contents; the first time takes a few
+seconds. Whether a chest is opened is not read from the save yet. **Hero Path** draws the chosen slot's
+recorded route on the current layer, with a dot at the newest point.
 An unknown visit means the slot did not supply a verified flag.
 
 **Follow live position** temporarily requests coordinates from a running game. Select it each time

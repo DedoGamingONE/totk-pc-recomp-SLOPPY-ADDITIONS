@@ -91,15 +91,26 @@ Hi-Z depth pyramid, with an **A-Trous wavelet denoise** and a bilateral apply.
   history wherever the surface it showed is no longer the one on screen. The blotches and dots of a single frame
   average out.
 
+- SSR keeps a history too: each frame is blended into the frames before it (about eight), read where the reflected
+  picture stood in the previous frame (behind the surface, at the reflected thing's distance) and held within the
+  range of the current frame's neighbourhood, so a moving reflection leaves no trail. On the Lightning Temple's
+  polished floor the frame-to-frame flicker of the reflection fell from about 6 % of its brightness to about 1 %.
+- A reflection ray that finds nothing on screen ends in the **game's environment cube**: a 64×64 probe of the
+  surroundings (terrain, walls, sky) that the game renders around Link and filters every frame. The screen hit fades
+  into it toward the picture's border, so reflections no longer stop where the reflected thing leaves the screen.
+  Water takes no cube, because the game draws its own reflections over it; `ssrt_debug = 4` shows the cube alone,
+  laid over the scene.
 - SSR reads material smoothness from the full-resolution G-buffer after upsampling. This keeps reflections off matte
   pixels even when they share a depth with glossy neighbours. If the matching normal and smoothness texture is
   unavailable, the renderer skips the extra reflections for that pass. SSGI can still run.
 - Ray budgets scale with quality: SSGI 2/4/6 rays at 10/14/18 steps, SSR 24/40/64 steps.
 - **On:** the **Lighting** tab (Screen-space reflections, Screen-space GI); keys `ssr_quality`, `ssr_strength`,
   `ssgi_quality`, `ssgi_bounce` and `ssrt_debug`.
-- **Cost:** 3.68 ms, 24 % of the custom cost.
-- **Caveats:** the contribution is unproven in dim scenes, and SSR has no temporal accumulation (see
-  [Known issues](#known-issues)).
+- **Cost:** 3.68 ms, 24 % of the custom cost (build `aa9d71a`). SSR alone at High, with its history and the cube,
+  measured 0.1 ms a frame on an RTX 4090 at a 1600×900 scene (Lightning Temple).
+- **Caveats:** the contribution is unproven in dim scenes (see [Known issues](#known-issues)). The environment cube
+  is coarse and centred on Link, so what it shows in a reflection is blurred and a little out of place next to a
+  screen hit. Reflections reach surfaces the game marks as smooth; outdoors on dry ground that is very little.
 
 ### Sun rays
 
@@ -156,6 +167,8 @@ True Vulkan MSAA 2x/4x/8x through a 3-layer hybrid design:
   chooses the tables.
 - Hotkeys: `F10` cycles the overlay, `Shift+F10` switches the view, `Ctrl+F10` pins/clears the baseline, `Alt+F10`
   exports a CSV to `logs/`. The pin and export actions are also on the **Screen** tab.
+- A scripted run reads the same figures from the log: with `perf_overlay = pipeline` the `vk_prof: at exit` lines
+  list every active scope's average GPU time when the game closes.
 - **Cost:** no separate figure is measured.
 
 ### Custom setup packaging
@@ -250,8 +263,8 @@ These observations come from build `aa9d71a` and have not all been retested on t
 - **8× MSAA + supersample shading stipples** hair and other alpha-tested surfaces; 4× standard is clean.
 - **SSR/SSGI contribution is unproven in dim scenes** — both debug buffers are nearly black in the cave test scene; needs
   a daylight water/metal A/B.
-- **SSR's denoise is spatial only.** SSGI accumulates over frames; SSR does not yet, so its single-frame noise
-  cannot converge on rough surfaces.
+- **SSR adds nothing to water.** The game shades water after the stage SSR runs in and draws its own reflections
+  there.
 - **Screen-space effects are half resolution** (SSR/SSGI) while XeGTAO and SMAA are full resolution.
 - **Captures are 8-bit.** `save_capture()` re-quantises a 10-bit dithered frame to 8-bit PNG, so screenshots show more
   banding than the display does.

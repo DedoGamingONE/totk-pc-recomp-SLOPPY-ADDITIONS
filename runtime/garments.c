@@ -1,5 +1,5 @@
-// Optional garment motion for 1.4.3. Only the standard contact path uses
-// the private collision view. Range limits and pinned particles stay native.
+// Optional garment motion for 1.4.3, and the cloth constraint step on 1.2.1 and 1.4.3.
+// Only the standard contact path uses the private collision view. Range limits and pinned particles stay native.
 #include "garments.h"
 #include "cloth_step.h"
 #include "host.h"
@@ -1381,9 +1381,17 @@ void f_7003adfb50(Cpu *c) {
     strength *= scale;
     memcpy(&c->v[0], &strength, sizeof strength);
 }
+// The same dispatch on 1.2.1 (patches-v121.txt, main+0x495368, page +0xb50 at main+0x472bb50). Only the frame-rate
+// normalization runs there: the flowing garments set exists on 1.4.3 only, so garment_motion stays 0.
+void f_700472bb50(Cpu *c) { f_7003adfb50(c); }
+
 void garment_init(_Atomic uint64_t *step) {
     step_word = step;
 #ifdef RT_PATCH_PAGE
+    if (rt_game_version == 121) {
+        rt_register_host(RT_PATCH_PAGE + 0xb50, f_700472bb50);
+        return;
+    }
     rt_register_host(RT_PATCH_PAGE + 0xb30, f_7003adfb30);
     rt_register_host(RT_PATCH_PAGE + 0xb40, f_7003adfb40);
     rt_register_host(RT_PATCH_PAGE + 0xb50, f_7003adfb50);

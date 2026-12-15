@@ -15,6 +15,7 @@
 #include "cfg.h"
 #include "hiz_depth_spv.h"
 #include "host.h"
+#include "nvn_api.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_pass.h"
@@ -37,6 +38,8 @@ static struct {
 
     // Tracked frame targets (updated in replay / scan order)
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
+    uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was rendered in, and its image's
+    uint32_t sky_levels;               // level count
     VkSceneCam cam;
     uint64_t c4;
     int pending;
@@ -274,11 +277,19 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         if (!b->addr || b->size != 0x940) b = &ex->ubo[0][1];
         if (b->addr && b->size == 0x940) S.c4 = b->addr;
         if (vk_pass_is_sky_cube(ex)) {
-            S.sky_cube = ex->color[0];
-            if (!S.logged_sky) {
-                S.logged_sky = 1;
-                rt_log("vk_scene: captured live sky cubemap (%ux%ux6 fmt=%d)",
-                       S.sky_cube.width, S.sky_cube.height, (int)S.sky_cube.format);
+            // The environment cube: each frame the game filters two faces of a 64x64 cube with a mip chain from its
+            // probe of the surroundings (terrain, walls and sky around the camera; all six faces are new every three
+            // frames). Some frames also convolve cubes of one level in scratch memory, which match the recogniser
+            // too: within a frame the cube with mips wins, whichever comes first.
+            uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+            uint32_t levels = ex->color[0].img->levels;
+            if (S.sky_frame != fr || levels >= S.sky_levels) {
+                S.sky_cube = ex->color[0], S.sky_frame = fr, S.sky_levels = levels;
+                if (!S.logged_sky) {
+                    S.logged_sky = 1;
+                    rt_log("vk_scene: the game's environment cube found (%ux%ux6, %u levels, fmt=%d)",
+                           S.sky_cube.width, S.sky_cube.height, levels, (int)S.sky_cube.format);
+                }
             }
             return 0;
         }
@@ -391,7 +402,10 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     j->albedo = S.albedo;
     j->normal = S.normal;
     j->obj_id = S.obj_id;
-    j->sky_cube = S.sky_cube;
+    // A cube last rendered more than a few frames ago may be freed by now (a loading screen): none then
+    if (S.sky_cube.img && __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) - S.sky_frame <= 3)
+        j->sky_cube = S.sky_cube;
+    memcpy(j->view, S.cam.view, sizeof j->view);
     j->pc[0] = px;      j->pc[1] = py;      j->pc[2] = zfar;   j->pc[3] = 0.0f;
     j->pc[4] = sv[0];   j->pc[5] = sv[1];   j->pc[6] = sv[2];  j->pc[7] = 0.0f;
     j->pc[8] = w;       j->pc[9] = h;       j->pc[10] = 1.0f / w; j->pc[11] = 1.0f / h;

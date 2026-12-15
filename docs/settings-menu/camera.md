@@ -18,7 +18,7 @@ This tab sits in the **Camera** group of the left rail; **F1** opens the menu.
 | Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1126) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
 | Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1128) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
 | **Inventory camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1134) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor, with shots aimed at his bones (weapon: right hand, bow and shield: left hand, armour: upper body). |
+| Inventory camera | [`inv_cam`](../../totk.ini.example#L1134) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
 | Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1136) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
 | Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1140) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
 | Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1138) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |

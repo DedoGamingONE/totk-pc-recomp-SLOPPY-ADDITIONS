@@ -21,14 +21,14 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Change layer | Shared. setLayer and hasTile use the selected tile pack. | Check MainField backgrounds against independent placement records before claiming alignment. |
 | Filter | Shared. renderFiltersTab reads categories from the marker pack. | Select a category and compare the markers and results. |
 | Search and select | Shared. renderSearchResultsOnly, flyToMarker and renderDetailCard depend on external data. | Use the local LocationArea instance ID and MSBT label. Test equal labels with different IDs. |
-| Entry links in both directions | Coupled. renderDetailCard and pushParentState call the Electron parent. | Keep selection by ID. External wiki and reverse entry links remain unresolved. |
+| Entry links in both directions | Shared. `#/map?id=<ID>` in page-map.js. | Place and chest IDs open their entry; see Entry links below. External wiki links are not offered. |
 | Manual completion and migration | Shared. persistUserState and applyLoadedState use browser storage and parent messages. | Legacy state import and stable cross-source ID mapping remain unverified. Never probe old installs. |
 | Saved progress | Coupled. applySaveSnapshot and isMarkerSaveDone expect the parent's save index. | Read a consistent save or backup. Leave unverified flags unknown. |
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
-| Hero Path | Coupled. applyHeroPathData and startHeroPlayback use parent history. | Blocked on verified history and floor mapping. |
-| Chests | markersFromChests uses the ZGW-only chest list. | Vanilla chest placement and opened flags still need separate verification. |
-| Interiors | Unresolved. Exterior tiles do not specify floor transforms. | Exclude LargeDungeon floors until validated. |
-| Optional source | ZGW-only additions and armour renames use the app and mod files. | Blocked on an explicit source contract and ID mapping. No automatic discovery. |
+| Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
+| Chests | Shared. TBox actors in the player's map units, api_map.chests. | Positions and contents shown; opened state shown as unknown. See Chests below. |
+| Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
+| Optional source | Shared. api_map.Layered over the player's chosen ZGW romfs folder. | An overlay; see Optional ZGW data below. |
 
 ## Vanilla tile inventory
 
@@ -76,8 +76,128 @@ stopped after expiry, resumed on reattachment and stopped again on explicit rele
 permanent feed enabled, writes continued after release. Another game ran during part of the check,
 so these runs verify behavior only.
 
-Sky and Depths are previews. Three-point alignment on each, manual progress migration, the optional
-source, Hero Path, chest flags, interior floors, external entry links, Linux desktop, packaged upgrade
-and frame-time measurements remain open. Height-based Sky classification can misclassify a low island
-or high terrain. The first matching revealed variant is used when a cell has multiple story states.
-The map reads visit flags only, separately from quest or shrine completion.
+## Sky and Depths
+
+The three layers share one transform: the pixel in a 300-pixel cell is 0.3 times the remainder of
+(x + 6000, z + 5000) modulo 1000, with z pointing south. The Sky and Depths art is checked against
+LocationArea positions the same way as the Surface. Three or more widely separated places per layer,
+not on one line, land on their structure in the level 02 art of 1.2.1 and of 1.4.3 (identical positions
+and tiles in both). Tolerance: 5 pixels (17 units), measured on 3x crops with the expected point marked.
+
+| Sky landmark | Position (x, z) | Cell | Expected pixel | Observed |
+| --- | --- | --- | --- | --- |
+| Ganos Shrine | -3370, -467 | 2, 4 | 189, 159 | on the shrine at the east tip of its island, within 2 px |
+| Gikaku Shrine | 4506, -2166 | 10, 2 | 151, 250 | on the island west of the Sky Mine, within 2 px |
+| Joku-usin Shrine | 1075, 3348 | 7, 8 | 22, 104 | centre of the round shrine shape in the Thunderhead Isles, within 1 px |
+
+| Depths landmark | Position (x, z) | Cell | Expected pixel | Observed |
+| --- | --- | --- | --- | --- |
+| Corvash Canyon Mine | -3337, -2329 | 2, 2 | 198, 201 | on the mine's dark disc, within 2 px |
+| Desert Coliseum | -4313, 3850 | 1, 8 | 205, 254 | centre of the ring of pillars, within 3 px |
+| Lone Island Coliseum | 4563, 3604 | 10, 8 | 168, 181 | centre of the coliseum disc, within 1 px |
+
+`tests/companion_map_test.py` (real input) decodes the art under seven points (the Sky three, Corvash, Gerudo and Daval Canyon Mines and Lone Island Coliseum) and requires
+island or structure colour; with z flipped all seven land on cloud or bare floor. Some labels are anchors
+beside their structure rather than its centre: Lomei Depths Labyrinth sits about 18 pixels south of the
+building. Such labels were not used as alignment points.
+
+Sky membership comes from the game's ground heights (UI/Map/HeightMap, 100 by 100 heights per cell).
+A place is on the Sky when its category is SkyArchipelago or it is at least 200 units above the highest
+ground within 80 units. On both versions the highest Surface place is 151 above the ground (Tabantha
+Great Bridge) and the lowest Sky place 280 (Ukoojisi Shrine). The earlier rule, height 800 or more,
+put Taunhiy, Ukoojisi and Joku-u Shrines on the Surface and Sitsum Shrine (on Death Mountain) on the Sky;
+the Sky art confirms the new result for all four. Where no height data exists the old rule remains.
+
+## Map art variants
+
+Each level 02 file is named `<layer>_<col>-<row>_02[_<T/F letters>][_<A/B letters>]`. The T/F letters
+are one per Skyview tower region crossing the cell: F draws the unrevealed grid for that region, T the
+terrain. RSDB/Location gives each place a parent tower region, so a later step can reveal by the save.
+The companion always uses the fully revealed files.
+
+The A/B letters mark a story state. B is the region before its quest and A after it: G_08-04 B has the
+Zora sludge in the river, S_02-01 B the Rito blizzard, G_01-08 B no Lightning Temple. 26 cells have both
+(the same 26 on 1.2.1 and 1.4.3). S_05-06 and S_09-04 also hold single-letter files that are transparent
+overlays beside full two-letter images; the companion uses the deepest set of letters and applies the
+player's choice to every letter. **Map after the regional quests** (A) is the default. The choice is
+stored in `map-prefs.json` in the companion state folder, not in the game profile. The game chooses per
+save, from flags not yet verified, so the map does not follow the save's story state.
+
+## Hero Path
+
+Each slot's `footprint.sav` uses the progress.sav layout: an int write head (hash 149471811) and a uint[]
+of 153600 points (hash 636271612), oldest first. A point packs |z| in bits 31-20 with its sign in bit 19,
+|x| in bits 18-6 with its sign in bit 5, the layer in bits 4-3, a warp flag in bit 2 and a death flag
+in bit 1, in whole world units. Checked on copies of a 1.2.1 save (13076 points) and of 1.4.3 saves in
+both save layouts (12409 to 12509 points):
+
+- Layer 0 is the Sky, 1 the Surface, 2 the Depths. Every save starts with layer 0 at Great Sky Island.
+  In the 1.2.1 save each early Sky run begins within 11 units of a Skyview Tower and each Depths run at
+  a chasm (Hyrule Castle Chasm, Naydra Snowfield Chasm). In a 1.4.3 save 5 of 7 Depths runs start within
+  7 units of a chasm and 28 of 58 Sky runs within 30 units of a tower; the rest begin at other entrances.
+- The warp flag marks the last point before fast travel: every one of the 67 jumps over 600 units in the
+  1.2.1 save follows a warp point. The companion breaks the line there.
+- How a full buffer wraps is inferred, not seen: the companion reads the points after the head first.
+
+**Hero Path** draws the selected slot's path on the selected layer, with a dot at the newest point. A slot
+without footprint.sav reports that it has no Hero Path. Deaths are read but not drawn yet.
+
+## Chests
+
+`api_map.chests` reads TBox actors from the MainField and MinusField map units (the grid units, Sky, Cave,
+DeepHole, LargeDungeon and Castle), one per actor hash: 1347 on 1.2.1 and 1.4.3. The name is the contents'
+PouchContent message, otherwise "Treasure chest". Layers follow the place rule above, with the Sky units
+always on the Sky. The scan takes about seven seconds, so it runs when the player selects **Treasure
+chests** or opens a link to a chest, and is cached in `map-cache/` under a key of the map fingerprint
+and the units' index entries.
+
+The opened state is in the save's single bool64key block, a packed structure that has not been verified
+against known opened chests. Every chest says **Opened state unknown** until it is.
+
+## Dungeon floors
+
+`UI/Map/LargeDungeon/*_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened textures) and
+an outline. The 3000 by 3000 textures carry no world position or scale, and no other file read so far
+supplies one. Floors are not shown; placing them needs a verified transform per temple.
+
+## Entry links
+
+Every place and chest has a stable ID: `<field>/<category>/<instance>` for places and `<field>/TBox/<actor
+hash>` for chests, the same on 1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
+selects that entry and its layer; a chest link loads the chests first. A link to a mod-only chest
+(`ZGW/...`) on the vanilla map says the place comes from ZGW and loads nothing. A link that resolves to
+nothing says the place is unavailable. A selection survives a change of source when its ID exists in
+the new data; otherwise the panel says it is not on this map. Two places with the same name keep separate
+IDs (test_same_label_keeps_two_ids).
+
+The old patcher's external wiki links opened ZGW's own pages. The companion offers no external link: a
+vanilla destination needs a decision (see PLAN-companion section 7).
+
+## Optional ZGW data
+
+ZGW is read only from a folder the player chooses (**Add ZGW from its romfs folder…**) and only after that
+choice: never searched for, never taken from the install's mods folder. A fresh profile builds vanilla
+only (test_source_choice_is_explicit_and_failures_keep_the_map). The companion lays the chosen folder's
+`Mals/` and `Banc/` over the vanilla RomFS; nothing else in the mod is read.
+
+Measured on ZGW's 1.2.1 and 1.4.3 files the result is an overlay, not a replacement. It replaces 218 map
+units, the English messages and GameDataList. It adds 159 chests, renames the contents of 41 chests and
+one place (Link's House becomes Zelda's House). No place or chest moves or disappears, and LocationArea is
+unchanged. Shared records keep their vanilla IDs. A chest found only in a ZGW unit is `ZGW/<vanilla-style
+ID>` and is labelled **Added by ZGW**. The names come from ZGW's messages while it is on.
+
+A successful explicit choice is stored in `map-source.json` (`zgw`, plus `zgw_folder` for the list) and
+honoured at the next start. **Vanilla map data** switches back and keeps the folder for **Vanilla + ZGW**.
+The fingerprint, and so the tile and chest caches, include the mod files' content. A ZGW pack whose
+English messages differ from the game's revision (a 1.2.1 ZGW on a 1.4.3 RomFS) is refused with the two
+revisions named. Like a missing or unreadable folder, it leaves the working map and the stored choice,
+and offers **Open vanilla map** for the session.
+
+Map tiles, places and visit flags come from vanilla in both modes. The map has no mod-only progress yet,
+so there is nothing to hide or restore; migrated completion (step 4) will be kept per ID across sources.
+
+## Open
+
+Opened chests, dungeon floors, manual progress migration, external wiki
+links, Linux desktop, packaged upgrade and frame-time measurements remain open. The map reads visit
+flags only, separately from quest or shrine completion.

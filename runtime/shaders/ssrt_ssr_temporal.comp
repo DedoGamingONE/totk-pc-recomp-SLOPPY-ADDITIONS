@@ -1,0 +1,74 @@
+#version 450
+// Screen-space reflections, temporal pass (runtime/vk_ssrt.c): blends this frame's half-resolution reflections with
+// the frames before them, so the march's per-frame jitter (ssrt_ssr.comp) averages out instead of shimmering, and a
+// ray that hits in one frame and misses in the next gives a steady share of both.
+//
+// A reflection does not move across the screen with the surface that shows it: a mirror's picture lies as far behind
+// the surface as the reflected thing lies before it. The history is therefore read where that picture stood in the
+// previous frame: the point on this pixel's view ray at the surface's distance plus the ray's length (u_len), carried
+// into the previous frame's picture (reproj: this frame's view space to the previous frame's clip space). The
+// environment cube's share has a length so large that only the camera's turn moves it.
+//
+// What the history may hold is bounded by this frame: it is clamped to the range of this frame's 3x3 neighbourhood
+// (mean and deviation per channel), so the reflection of something that moved, or a history read off another surface,
+// cannot stay as a ghost. In and out are premultiplied (rgb = radiance * weight, a = weight).
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_cur;                 // this frame's SSR (ssrt_ssr.comp)
+layout(binding = 1) uniform sampler2D u_depth;               // full-res R32F linear depth (view distance / far)
+layout(binding = 2) uniform sampler2D u_hist;                // the previous frame's output of this pass (bilinear)
+layout(binding = 3, rgba16f) uniform writeonly image2D u_out;
+layout(binding = 4) uniform sampler2D u_len;                 // this frame's ray lengths in metres
+
+layout(push_constant) uniform TemporalPC {
+    vec4 proj;      // x: px, y: py, z: zfar, w: 1 with a usable history
+    vec4 size;      // x: half_w, y: half_h, z: full_w, w: full_h
+    vec4 reproj[4]; // rows: this frame's view space -> the previous frame's clip space
+} pc;
+
+// The share of this frame in the result: about eight frames stand behind a pixel that keeps its history
+const float BLEND = 0.12;
+// The history's range around the neighbourhood's mean, in deviations
+const float RANGE = 1.5;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 hlim = ivec2(pc.size.xy) - 1;
+    if (p.x > hlim.x || p.y > hlim.y) return;
+    ivec2 fpx = min(p * 2, ivec2(pc.size.zw) - 1);
+    float d0 = texelFetch(u_depth, fpx, 0).x;
+    if (d0 <= 0.0 || d0 >= 0.999) {
+        imageStore(u_out, p, vec4(0.0));
+        return;
+    }
+    vec4 cur = max(texelFetch(u_cur, p, 0), vec4(0.0));
+    vec4 acc = cur;
+    if (pc.proj.w > 0.5) {
+        float z = d0 * pc.proj.z;
+        vec2 uv = (vec2(fpx) + 0.5) / pc.size.zw;
+        vec2 ndc = uv * 2.0 - 1.0;
+        vec3 P = vec3(ndc.x * z / pc.proj.x, -ndc.y * z / pc.proj.y, -z);
+        float dist = length(P);
+        vec4 v = vec4(P * ((dist + texelFetch(u_len, p, 0).x) / dist), 1.0);
+        vec4 c = vec4(dot(pc.reproj[0], v), dot(pc.reproj[1], v), dot(pc.reproj[2], v), dot(pc.reproj[3], v));
+        if (c.w > 0.05) {
+            vec2 puv = vec2(0.5 + 0.5 * c.x / c.w, 0.5 - 0.5 * c.y / c.w);
+            if (all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
+                vec4 h = textureLod(u_hist, puv, 0.0);
+                // NaN in the history (never, but it would stay for ever) fails the comparison
+                if (all(greaterThanEqual(h, vec4(0.0))) && all(lessThan(h, vec4(64.0)))) {
+                    vec4 m1 = vec4(0.0), m2 = vec4(0.0);
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++) {
+                            vec4 q = max(texelFetch(u_cur, clamp(p + ivec2(dx, dy), ivec2(0), hlim), 0), vec4(0.0));
+                            m1 += q, m2 += q * q;
+                        }
+                    m1 /= 9.0;
+                    vec4 dev = sqrt(max(m2 / 9.0 - m1 * m1, vec4(0.0))) * RANGE;
+                    acc = mix(clamp(h, m1 - dev, m1 + dev), cur, BLEND);
+                }
+            }
+        }
+    }
+    imageStore(u_out, p, acc);
+}
