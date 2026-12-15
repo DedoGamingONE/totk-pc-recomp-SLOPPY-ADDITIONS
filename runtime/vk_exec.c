@@ -1848,6 +1848,7 @@ static void scan_draw(VkExec *s, uint32_t op, const void *a, const op_hdr *h) {
     VkExecJob j;
     if (vk_dlaa_fg_on && vk_dlaa_hud_plan(s, &j)) scan_job(s, &j, h);
     vk_dlaa_scan_draw(s);
+    vk_exec_draw_scan_hud(s);   // the HUD hide's tonemap mark, in op order (vk_exec_draw.c hud_mark)
 }
 
 static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
