@@ -26,6 +26,8 @@ void opt_reserve_right(float w);
 float opt_split(void);
 // The height opt_reserve_bottom keeps free, for a tab that lays out its own panes (ui/amiibo_page.cpp).
 float opt_bottom(void);
+// Connect a custom control to the page's description pane and focus requests.
+void opt_custom_item(const char *id, const char *description);
 // The next page's first row takes the controller's cursor (opening the menu, switching tabs).
 void opt_focus_first(void);
 // Reopening the menu: the row that had the cursor takes it again, scrolled into view; the first row if none did.
