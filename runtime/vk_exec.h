@@ -107,7 +107,7 @@ typedef struct VkExec {
     uint64_t fence;                      // timeline value the submission signals (vk_completion_add)
     int recorded;                        // Vulkan commands recorded so far; every handler adds the ones it records
     int in_pass;                         // inside vkCmdBeginRendering
-    int color_grade_pending;             // Stage 2 pre-HUD colour grade runs at vk_exec_pass_end (vk_color_grade.c)
+    uint32_t fx_end;                     // rows of vk_fx_hooks whose pass_end runs when the open pass ends (vk_pass.c)
     uint8_t hwrt_pass_cap;               // current pass captures G-buffer triangles via XFB (vk_hwrt.c)
     uint8_t hwrt_xfb_active;             // vkCmdBeginTransformFeedbackEXT is active inside current pass
     uint32_t dirty;                      // VK_EXEC_DIRTY_*

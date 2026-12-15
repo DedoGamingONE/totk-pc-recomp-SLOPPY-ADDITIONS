@@ -5,8 +5,8 @@
 // effect remembers across passes (this frame's scene colour, its lighting target) stays the effect's own: the rules
 // take it as an argument.
 //
-// Hooks: every effect that records work at a pass start or at a flush point (a dispatch, a copy, a clear) is a row of
-// vk_fx_hooks. The sequential replay (vk_fx_pass_begin, vk_fx_flush), the chunked replay's scan (vk_exec.c
+// Hooks: every effect that records work at a pass start or at a flush point (a dispatch, a copy, a clear), or that acts
+// on one of the game's draws and then at the end of that draw's pass, is a row of vk_fx_hooks. The sequential replay (vk_fx_pass_begin, vk_fx_flush), the chunked replay's scan (vk_exec.c
 // scan_fx) and the job runner (vk_exec.c run_job) walk that table, so a new effect is one row and its
 // plan and exec functions, and the three paths stay in the same order.
 #pragma once
@@ -49,10 +49,15 @@ int vk_pass_is_enclosure(const VkExec *ex);
 
 typedef struct VkFxHook {
     const char *name;
-    // Replay order, on the replay thread or the scan: pass 1 at a pass start, 0 at a flush point. 1 with work due (j).
-    // Asked again for the same point it gives the same answer.
+    // Optional. Replay order, on the replay thread or the scan: pass 1 at a pass start, 0 at a flush point. 1 with work
+    // due (j). Asked again for the same point it gives the same answer.
     int (*plan)(const VkExec *ex, int pass, VkExecJob *j);
     void (*exec)(VkExec *ex, const VkExecJob *j);   // records the work j describes, outside a render pass
+    // Optional. At each of the game's draws once its fragment shader is known, before its pipeline is chosen, on the
+    // context that records the draw (vk_exec_draw.c): may end and begin the pass to change its targets. 1 asks for
+    // pass_end when this draw's pass ends (VkExec.fx_end).
+    int (*draw)(VkExec *ex, const GfxShader *fs);
+    void (*pass_end)(VkExec *ex);   // after vkCmdEndRendering of a pass a draw asked it for (vk_exec_pass_end)
     void (*pass_prep)(VkExec *ex);    // optional: at every pass start of the replay before the plan, chunked or not
     void (*flush_prep)(VkExec *ex);   // optional: likewise at every flush point
     uint8_t at_flush;                 // asked at flush points too, not only at pass starts
@@ -62,13 +67,18 @@ typedef struct VkFxHook {
 extern const VkFxHook vk_fx_hooks[];
 // The rows a caller names: DLSS's also takes frame generation's HUD copy, which the scan plans at each draw
 // (vk_dlaa_hud_plan) and its exec records.
-enum { VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS };
+enum { VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS, VK_FX_HOOK_COLOR_GRADE };
 extern const int vk_fx_nhooks;
 
 // The sequential replay's calls: every hook in order at a pass start (vk_exec_pass_begin), the at_flush ones at a
 // flush point (vk_exec_op_xfer, op_dispatch).
 void vk_fx_pass_begin(VkExec *ex);
 void vk_fx_flush(VkExec *ex);
+// A draw's turn for the draw hooks (vk_exec_draw.c prepare_draw), and the pass_end of those that asked for it
+// (vk_exec_pass_end). vk_fx_end_due: 1 while the given row waits for the end of the open pass.
+void vk_fx_draw(VkExec *ex, const GfxShader *fs);
+void vk_fx_pass_end(VkExec *ex);
+int vk_fx_end_due(const VkExec *ex, int hook);
 // A planned job's targets as of now: the scan resolved them without creating entries (vk_texture_revive), so the
 // images come from the texture records. 0 when the scene colour or the depth has none: the job is dropped.
 int vk_fx_revive(VkExecJob *j);

@@ -6721,23 +6721,15 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     // Cel shading off (TOTK_CEL_SHADING=0): a cel-shaded fragment shader is swapped for its smooth companion here, after
     // the shader memo and before the pipeline memo, so the toggle takes effect on the next draw (vk_cel.c vk_cel_select)
     if (has_fs && fs) fs = vk_cel_select(fs);
-    // The game's tonemap draw: the scene's tonemap mark (vk_scene.c), and in SDR the colour grade swaps its target for a
-    // stand-in it grades once the pass ends (vk_color_grade.c, vk_exec.c vk_exec_pass_end).
+    // The game's tonemap draw: the scene's tonemap mark (vk_scene.c). Then the draw hooks (vk_pass.c): in SDR the colour
+    // grade swaps the tonemap's target for a stand-in it grades once the pass ends (vk_color_grade.c).
     int is_tm = 0;
     if (has_fs && fs) {
         vk_scene_audit_tonemap_draw(ex, fs);
         is_tm = gfx_shader_is_tonemap(fs);
-        if (is_tm && ex->pass_ncolor >= 1 && ex->color[0].img) {
+        if (is_tm && ex->pass_ncolor >= 1 && ex->color[0].img)
             vk_scene_mark_tonemap_done(ex->color[0].width, ex->color[0].height);
-            if (!vk_hdr_wanted()) {
-                if (!vk_color_is_alias(ex->color[0].image) && vk_color_alias_arm(ex->color[0].img)) {
-                    vk_exec_pass_end(ex);
-                    ex->rt_resolved = 0;
-                    vk_exec_pass_begin(ex);
-                }
-                if (vk_color_is_alias(ex->color[0].image)) ex->color_grade_pending = 1;
-            }
-        }
+        vk_fx_draw(ex, fs);
     }
     // Hide HUD (free camera): a draw into the tonemapped picture after the tonemap is the HUD, skipped unless it is a
     // full-screen copy of the picture itself.
@@ -6766,7 +6758,8 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
                   D->PM.s.prim_restart == (uint8_t)(restart != 0);
     // A draw into the colour grade's stand-in, outside the grade itself, keeps the stand-in's alpha at 1 (the scene
     // target it replaces is B10G11R11, which has no alpha): no memo hit, and the alpha write is masked below.
-    int alias_no_a = ex->pass_ncolor >= 1 && vk_color_is_alias(ex->color[0].image) && !ex->color_grade_pending;
+    int alias_no_a = ex->pass_ncolor >= 1 && vk_color_is_alias(ex->color[0].image) &&
+                     !vk_fx_end_due(ex, VK_FX_HOOK_COLOR_GRADE);
     int pg_hit = !alias_no_a && pg && pm_same && D->PM.gen == ex->pipe_gen;
     VkPipeState s;   // built from pipe unless the generation hit
     const VkPipeState *sp = &s;

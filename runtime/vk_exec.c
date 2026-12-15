@@ -932,10 +932,7 @@ void vk_exec_pass_end(VkExec *ex) {
     for (int i = 0; i < 8; i++)
         if (ex->color[i].image) vk_texture_gpu_written(ex->color[i].tex), tfr_note(&ex->color[i], stamp);
     if (ex->depth.image) vk_texture_gpu_written(ex->depth.tex), tfr_note(&ex->depth, stamp);
-    if (ex->color_grade_pending) {   // the pre-HUD colour grade runs once the scene's last pass ends (vk_exec_draw.c)
-        ex->color_grade_pending = 0;
-        vk_color_grade_exec(ex);
-    }
+    vk_fx_pass_end(ex);   // the hooks a draw of this pass asked for: the pre-HUD colour grade (vk_pass.c)
 }
 
 VkCommandBuffer vk_exec_inline_begin(int *reopen) {
@@ -1798,7 +1795,8 @@ static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h, int hook) {
 static void scan_fx(const VkExec *s, int pass, const op_hdr *h) {
     for (int i = 0; i < vk_fx_nhooks; i++) {
         VkExecJob j;
-        if ((pass || vk_fx_hooks[i].at_flush) && vk_fx_hooks[i].plan(s, pass, &j)) scan_job(s, &j, h, i);
+        const VkFxHook *k = &vk_fx_hooks[i];   // rows without a plan act at draws only (vk_fx_draw)
+        if (k->plan && (pass || k->at_flush) && k->plan(s, pass, &j)) scan_job(s, &j, h, i);
     }
 }
 

@@ -1,5 +1,6 @@
 // The pass layer: recognition of TotK's render passes and the table of effect hooks (vk_pass.h).
 #include "vk_pass.h"
+#include "vk_color_grade.h"
 #include "vk_dlaa.h"
 #include "vk_exec.h"
 #include "vk_msaa.h"
@@ -69,6 +70,8 @@ const VkFxHook vk_fx_hooks[] = {
     {.name = "scene effects", .plan = vk_scene_plan, .exec = vk_scene_exec, .flush_prep = vk_msaa_flush,
      .at_flush = 1, .revive = 1},
     {.name = "DLSS", .plan = dlaa_plan, .exec = vk_dlaa_exec, .pass_prep = vk_dlaa_pass_prep},
+    // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
+    {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},
 };
 const int vk_fx_nhooks = (int)(sizeof vk_fx_hooks / sizeof vk_fx_hooks[0]);
 
@@ -77,19 +80,33 @@ void vk_fx_pass_begin(VkExec *ex) {
         const VkFxHook *k = &vk_fx_hooks[i];
         if (k->pass_prep) k->pass_prep(ex);
         VkExecJob j;
-        if (!ex->chunked && k->plan(ex, 1, &j)) k->exec(ex, &j);
+        if (k->plan && !ex->chunked && k->plan(ex, 1, &j)) k->exec(ex, &j);
     }
 }
 
 void vk_fx_flush(VkExec *ex) {
     for (int i = 0; i < vk_fx_nhooks; i++) {
         const VkFxHook *k = &vk_fx_hooks[i];
-        if (!k->at_flush) continue;
+        if (!k->at_flush || !k->plan) continue;
         if (k->flush_prep) k->flush_prep(ex);
         VkExecJob j;
         if (!ex->chunked && k->plan(ex, 0, &j)) k->exec(ex, &j);
     }
 }
+
+void vk_fx_draw(VkExec *ex, const GfxShader *fs) {
+    for (int i = 0; i < vk_fx_nhooks; i++)
+        if (vk_fx_hooks[i].draw && vk_fx_hooks[i].draw(ex, fs)) ex->fx_end |= 1u << i;
+}
+
+void vk_fx_pass_end(VkExec *ex) {
+    uint32_t m = ex->fx_end;
+    ex->fx_end = 0;
+    for (int i = 0; m; i++, m >>= 1)
+        if (m & 1) vk_fx_hooks[i].pass_end(ex);
+}
+
+int vk_fx_end_due(const VkExec *ex, int hook) { return ex->fx_end >> hook & 1; }
 
 static void revive_opt(VkExecTarget *t) {
     const VkTexImage *ti = t->img ? vk_texture_get(t->tex) : NULL;

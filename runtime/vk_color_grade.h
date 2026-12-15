@@ -32,7 +32,9 @@ int  vk_color_alias_reading(void);
 void vk_color_image_gone(const VkTexImage *tex);
 void vk_color_image_gone_vk(VkImage img);
 
-// Stage 2: pre-HUD compute grade pass (called at vk_exec_pass_end right after the tonemap draw).
+// Stage 2, the colour grade row of vk_fx_hooks (vk_pass.c): at the game's tonemap draw the target goes to the stand-in
+// (1: grade at the pass end), and the pre-HUD compute grade runs when that pass ends.
+int vk_color_grade_draw(VkExec *ex, const GfxShader *fs);
 void vk_color_grade_exec(VkExec *ex);
 
 // 10-bit SDR swapchain & present encoder (gfx_present.c).
