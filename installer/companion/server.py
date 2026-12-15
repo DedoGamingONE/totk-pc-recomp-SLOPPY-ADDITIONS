@@ -33,7 +33,7 @@ PAGES = ('home', 'saves', 'report', 'mods', 'map', 'editor')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
-PAGE_MODULES = ('api_saves', 'api_report')   # each registers its calls with @route when imported
+PAGE_MODULES = ('api_saves', 'api_report', 'api_manager')   # each registers its calls with @route when imported
 
 
 def load_pages():
