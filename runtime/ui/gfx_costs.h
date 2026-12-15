@@ -84,6 +84,8 @@ static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
 static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
+static const char kGfxCostHaze[] =
+    "GPU cost: tiny (~0.02 ms on a fast GPU) — one pass at the game's resolution.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostSsgiQuality[] =
@@ -180,6 +182,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
+    {"TOTK_HAZE", kGfxCostHaze},
     {"TOTK_HWRT", kGfxCostHwrt},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},

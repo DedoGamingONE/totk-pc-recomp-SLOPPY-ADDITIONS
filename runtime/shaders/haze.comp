@@ -1,0 +1,52 @@
+#version 450
+// Haze (runtime/vk_haze.c): the air between the camera and what a pixel shows takes on the colour of the horizon, the
+// more of it the further away the thing is, so far hills fade into the sky as they do on a hazy day.
+//
+// The amount is 1 - exp(-optical depth). The air is taken to thin out with height above the camera (its density
+// falls to 37 % every `fall` metres), so the depth along a line that climbs is shorter than along a level one: a peak
+// stands clearer than the plain at its foot, and looking down from a height the valley is hazier than the next peak.
+// The colour is the game's own environment cube, read near the horizon in the pixel's compass direction at a
+// coarse level: the haze has the sky's colour of the hour, warm toward a low sun and dark at night, with no rule of ours.
+// The sky itself (depth 1) is left alone, and so is everything high above the horizon.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_depth;                // the game's linear depth: view distance / far
+layout(binding = 1) uniform samplerCube u_env;                // the game's environment cube, a coarse level
+layout(binding = 2, r11f_g11f_b10f) uniform image2D u_scene;  // the scene colour, hazed in place
+
+layout(push_constant) uniform HazePC {
+    vec4 size;     // width, height, 1/width, 1/height
+    vec4 proj;     // x: px, y: py, z: zfar, w: strength (0..1)
+    vec4 cfg;      // x: the distance at which level air hides 63 % at full strength (m), y: fall (m), z: debug view
+    vec4 view[3];  // xyz: the rows of the world-to-view rotation
+} pc;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(pc.size.x) || p.y >= int(pc.size.y)) return;
+    float d = texelFetch(u_depth, p, 0).x;
+    if (d <= 0.0 || d >= 0.999) {
+        if (pc.cfg.z > 0.5) imageStore(u_scene, p, vec4(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+    float z = d * pc.proj.z;
+    vec2 ndc = (vec2(p) + 0.5) * pc.size.zw * 2.0 - 1.0;
+    vec3 P = vec3(ndc.x * z / pc.proj.x, -ndc.y * z / pc.proj.y, -z);
+    float dist = length(P);
+    vec3 V = P / dist;
+    // view to world: the transpose of the rotation
+    vec3 w = V.x * pc.view[0].xyz + V.y * pc.view[1].xyz + V.z * pc.view[2].xyz;
+    // the optical depth of air whose density is exp(-height above the camera / fall), along the line to the pixel
+    float k = clamp(w.y * dist / pc.cfg.y, -3.0, 30.0);
+    float thin = abs(k) < 1e-3 ? 1.0 : (1.0 - exp(-k)) / k;
+    float f = pc.proj.w * (1.0 - exp(-dist / pc.cfg.x * thin));
+    // Nothing from 16 degrees above the horizon on, fading in below 5: what stands that high in the picture is sky
+    // islands and peaks, often behind a cloud the depth knows nothing of, and haze over them would paint their
+    // outline onto the cloud.
+    f *= 1.0 - smoothstep(0.08, 0.28, w.y);
+    // the horizon's colour in this direction; the cube takes the world direction with z negated (vk_ssrt.c)
+    vec3 h = normalize(vec3(w.x, 0.12, w.z));
+    vec3 air = max(textureLod(u_env, vec3(h.x, h.y, -h.z), 0.0).rgb, vec3(0.0));
+    vec3 c = imageLoad(u_scene, p).rgb;
+    imageStore(u_scene, p, vec4(pc.cfg.z > 0.5 ? vec3(f) : mix(c, air, f), 1.0));
+}

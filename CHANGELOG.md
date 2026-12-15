@@ -62,6 +62,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Haze (new, off by default):** Lighting → Atmosphere → Haze (`haze`, 0 to 100 %). Far hills and shores fade toward
+  the colour of the horizon, more with distance and less with height, so peaks stay clearer than valleys. The colour
+  follows the hour. It adds to the game's own fog.
 - **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
   along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
   50 % is a film camera's look.

@@ -548,6 +548,11 @@
 # size before DLSS or FSR. Changes while the game runs take effect at once.
 # sun_shafts = 0
 # shafts_debug = 0                   # 1 = the shafts alone, 2 = the sky light they are made from
+# Haze, strength in percent (0 = off): far terrain fades toward the colour of the horizon, more with distance and less
+# with height above the camera. The colour is the game's own surroundings, so it follows the hour. It adds to the
+# game's fog and takes none away.
+# haze = 0
+# haze_debug = 0                     # 1 = the amount of haze alone (white = all haze)
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.

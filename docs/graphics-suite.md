@@ -129,6 +129,25 @@ Beams of light and shade in the air where trees, cliffs and clouds stand in fron
 - **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
   shafts, so they do not bloom.
 
+### Haze
+
+Far terrain fades toward the colour of the horizon, as on a hazy day (`runtime/vk_haze.c`). It adds to the game's own
+fog and takes none away.
+
+- One compute pass on the finished scene at the start of the game's bloom chain, before the sun rays and the motion
+  blur, so water and shore fade alike.
+- The amount follows the length of air between the camera and a pixel. The air thins with height above the camera
+  (to 37 % every 250 m), so a peak stays clearer than the plain at its foot. At 100 % level air hides 63 % of what
+  lies 700 m away.
+- The colour is the game's environment cube near the horizon in the pixel's compass direction, at a coarse level: it
+  follows the hour and the weather with no rule of ours.
+- The sky is left alone, and so is everything from 16 degrees above the horizon on: sky islands and high peaks often
+  stand behind clouds that the depth buffer does not hold, and haze over them would draw their outline on the cloud.
+- **On:** *Haze* on the **Lighting** tab (Atmosphere), key `haze` 0 to 100; `haze_debug = 1` shows the amount alone.
+- **Cost:** 0.02 ms a frame on an RTX 4090 at a 1600x900 scene (the pipeline profiler's *Haze* row).
+- **Caveats:** smoke, clouds and other transparents low over far terrain take the haze of the terrain behind them.
+  No haze while the game has not drawn its environment cube (the first frames, some menus).
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -231,6 +250,7 @@ the HeapDef, so the range itself is the only lever there is.
 | AA / downscale | `smaa` `downscaler` `sharpness` |
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
+| Haze | `haze` `haze_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |

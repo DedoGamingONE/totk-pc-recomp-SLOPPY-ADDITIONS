@@ -19,6 +19,7 @@
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_pass.h"
+#include "vk_haze.h"
 #include "vk_mblur.h"
 #include "vk_shafts.h"
 
@@ -44,7 +45,7 @@ static struct {
     VkSceneCam cam;
     uint64_t c4;
     int pending;
-    uint64_t late_c4;   // sun shafts or motion blur are due at this frame's bloom start: the scene's c4
+    uint64_t late_c4;   // haze, sun shafts or motion blur are due at this frame's bloom start: the scene's c4
                         // (vk_scene_plan); 0: not due
     float reproj[16];   // VkExecJob.reproj as the scene effects' plan worked it out, kept for the late job
     uint64_t reproj_frame;   // the frame (gfx_counters.frames) it belongs to
@@ -325,13 +326,13 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             return 0;
         }
         if (is_composite(ex)) {
-            // Motion blur needs the camera the plan below keeps, so it asks for that plan too
-            S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
-                         (vk_scene_any_fx_active() || vk_mblur_wanted()));
-            S.late_c4 = S.depth.image != VK_NULL_HANDLE && (vk_shafts_wanted() || vk_mblur_wanted()) ? S.c4 : 0;
+            // Motion blur and haze need the camera the plan below keeps, so they ask for that plan too
+            int late_cam = vk_mblur_wanted() || vk_haze_wanted();
+            S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE && (vk_scene_any_fx_active() || late_cam));
+            S.late_c4 = S.depth.image != VK_NULL_HANDLE && (vk_shafts_wanted() || late_cam) ? S.c4 : 0;
             return 0;
         }
-        // The sun shafts and the motion blur wait for the sky, the clouds and the transparents the game draws after
+        // The haze, the sun shafts and the motion blur wait for the sky, the clouds and the transparents the game draws after
         // the composite: they run where its bloom chain starts, with the camera of the composite (a later pass may
         // bind another c4).
         if (S.late_c4 && !S.pending && vk_pass_is_bloom_start(ex, S.scene.width)) {
@@ -347,6 +348,13 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             j->scene = S.scene;
             j->depth = S.depth;
             j->obj_id = S.obj_id;
+            // The haze's colour and compass: the environment cube when it is fresh (as for the scene effects' job)
+            // and the view the scene effects' plan kept this frame
+            if (S.sky_cube.img && __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) - S.sky_frame <= 3 &&
+                S.reproj_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) {
+                j->sky_cube = S.sky_cube;
+                memcpy(j->view, S.cam.view, sizeof j->view);
+            }
             j->pc[0] = u[7 * 4 + 0], j->pc[1] = u[8 * 4 + 1], j->pc[2] = u[14 * 4 + 1];
             j->pc[4] = lx / ll, j->pc[5] = ly / ll, j->pc[6] = lz / ll;
             // The motion blur's line: this scene's reprojection, when the scene before it was seen from nearby
@@ -535,6 +543,7 @@ static int vk_scene_any_fx_active(void) {
 void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
     if (j && j->kind == VK_JOB_SCENE_LATE) {
         vk_exec_barrier(ex);
+        vk_haze_exec(ex, j);    // first: the shafts shine through the hazed air
         vk_shafts_exec(ex, j);
         vk_mblur_exec(ex, j);   // after the shafts: their light is blurred with the rest
         vk_exec_draw_new_cb(ex);
@@ -616,6 +625,7 @@ void vk_scene_release(void) {
     vk_gtao_release();
     vk_shafts_release();
     vk_mblur_release();
+    vk_haze_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;
