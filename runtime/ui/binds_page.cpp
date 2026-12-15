@@ -285,8 +285,9 @@ void binds_rows(float scale, const char *layout_note) {
     opt_group(UI_BINDS_GROUP_BUTTONS);
     // The layout first: it moves the face buttons as a whole, and the controller cells below show its table. A remap
     // sits on top of it (input_map_set_pad), so changing it later still swaps the face buttons.
-    static const UiTextId layouts[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX};
-    opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layouts, 3, UI_MENU_PAD_LAYOUT_BINDS_DESC, layout_note);
+    static const UiTextId layouts[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
+                                       UI_MENU_PAD_LAYOUT_WESTERN};
+    opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layouts, 4, UI_MENU_PAD_LAYOUT_BINDS_DESC, layout_note);
     InputMap m;
     input_map_snapshot(&m);
     int layout = shown_layout();

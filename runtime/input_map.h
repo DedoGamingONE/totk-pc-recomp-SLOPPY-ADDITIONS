@@ -55,7 +55,9 @@ enum { PAD_GUIDE = PAD_COUNT };
 
 // Gamepad layouts (TOTK_PAD_LAYOUT): which face button is Switch A. Nintendo: by position, east A, south B, west Y,
 // north X. Xbox: south A, east B, west X, north Y, as an Xbox pad labels them (cross A, circle B on a PlayStation pad).
-enum { PAD_LAYOUT_NINTENDO, PAD_LAYOUT_XBOX, PAD_LAYOUT_COUNT };
+// Western: A and B as the Xbox layout has them (south A, east B), X and Y where a Switch has them (west Y, north X), so
+// attack stays on the left button (labelled X on an Xbox pad, square on a PlayStation pad) and confirm is the bottom one.
+enum { PAD_LAYOUT_NINTENDO, PAD_LAYOUT_XBOX, PAD_LAYOUT_WESTERN, PAD_LAYOUT_COUNT };
 
 // A full action's 96 key and 48 pad entries serialize to less than 2401 bytes with the current names.
 enum { INPUT_BINDING_MAX = 96, INPUT_PAD_BINDING_MAX = 48, INPUT_BINDING_TEXT_MAX = 4096 };
@@ -89,7 +91,8 @@ const char *input_pad_name(int pad);
 // "key:<name>" entries, "key:default" / "pad:default" for that part's defaults, or "none" for no input. A part the list
 // names neither way is left unbound. Pad names are physical buttons, so pad entries go into the gamepad table of every
 // layout; pad:default keeps each layout's own button, and pad:face_a, face_b, face_x, face_y name the face button the
-// layout gives Switch A, B, X or Y (east, south, north, west in Nintendo; south, east, west, north in Xbox), so they
+// layout gives Switch A, B, X or Y (east, south, north, west in Nintendo; south, east, west, north in Xbox;
+// south, east, north, west in Western), so they
 // move with the layout setting. Stick directions and SHAKE take keys only. Invalid entries are logged and
 // skipped; when none is valid the action keeps its bindings. 1 when applied.
 int input_map_bind(const char *button, const char *list);
@@ -97,7 +100,7 @@ int input_map_bind(const char *button, const char *list);
 // A key a line binds leaves the defaults of the actions that have no line.
 void input_map_configure(void);
 
-// The layout for a TOTK_PAD_LAYOUT value: "nintendo" or "xbox" (any case); "xbox_prompts", 0.1.9's name for the Nintendo
+// The layout for a TOTK_PAD_LAYOUT value: "nintendo", "xbox" or "western" (any case); "xbox_prompts", 0.1.9's name for the Nintendo
 // layout with the Xbox prompts, maps the buttons as "nintendo". Anything else ("auto", NULL) picks Nintendo when the
 // pad's east button is labelled A (a Switch Pro Controller, a GuliKit) and Xbox otherwise.
 int input_pad_layout_pick(const char *setting, int east_labelled_a);
@@ -122,7 +125,9 @@ int input_prompts_pick(const char *prompts, const char *pad_layout);
 // (romfs-patches-xbox: the right button does A and is labelled B); xbox and auto put every Switch button on the button
 // labelled with its letter (auto picks the layout per pad by its labels), so they share romfs-patches-xbox-label. The
 // PlayStation prompts have the same two folders: romfs-patches-playstation (Nintendo layout, A on the right button is
-// circle) and romfs-patches-playstation-xbox (xbox and auto, A on the bottom button is cross). The PC prompts follow no
+// circle) and romfs-patches-playstation-xbox (xbox and auto, A on the bottom button is cross). The western layout has
+// one of each of its own (romfs-patches-xbox-western, romfs-patches-playstation-western): A and B keep their letters as
+// with xbox, X and Y are named the other way round as with nintendo. The PC prompts follow no
 // pad: romfs-patches-pc whatever the layout (romfs.c overlay_init serves romfs-patches-pc-<w>x<h> under that name at a
 // game resolution of another shape).
 const char *input_prompts_folder(int prompts, const char *pad_layout);
@@ -159,8 +164,8 @@ int input_map_pads_of(const InputMap *m, int action, int layout, uint8_t *out, i
 int input_map_set_key(InputMap *m, int action, int slot, int key);
 // action's gamepad button in layout becomes pad; PAD_NONE clears it. The action that had pad takes action's old button
 // (a swap): returns it, -1 when none. A face button set here follows the layout (PadBinding.follow): the other layouts
-// get the same change with the face button where they have it (south in one is east in the other, west is north), so
-// the layout setting still swaps the face buttons as a whole, remapped ones included; input_map_line writes such an
+// get the same change with the face button where they put that Switch button (Nintendo's east is south in Xbox and
+// Western), so the layout setting still swaps the face buttons as a whole, remapped ones included; input_map_line writes such an
 // entry as pad:face_<letter>. Other buttons are physical. A change that puts every button of layout back at its default
 // restores the defaults of every layout instead.
 int input_map_set_pad(InputMap *m, int action, int layout, int pad);

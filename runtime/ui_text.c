@@ -647,16 +647,19 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_LED_CRIMSON] = "Crimson",
     [UI_MENU_PAD_LAYOUT] = "Button layout",
     [UI_MENU_PAD_LAYOUT_DESC] = "Which button is A. Nintendo: the right one, as on a Switch. Xbox: the bottom one, as "
-                                "labelled on an Xbox controller (cross on a PlayStation controller). Automatic picks "
-                                "Nintendo for controllers with Nintendo labels and Xbox for the others. Which "
-                                "controller the game's prompts show is set under Button prompts.",
+                                "labelled on an Xbox controller (cross on a PlayStation controller). Western: A on "
+                                "the bottom one as with Xbox, but X and Y where a Switch has them, so attack stays "
+                                "on the left button (X on Xbox, square on PlayStation) and jump on the top one. "
+                                "Automatic picks Nintendo for controllers with Nintendo labels and Xbox for the "
+                                "others. Which controller the game's prompts show is set under Button prompts.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatic", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A right)",
-    [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A bottom)",
+    [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A bottom)", [UI_MENU_PAD_LAYOUT_WESTERN] = "Western (A bottom, attack left)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "in use: %s",
     [UI_MENU_PAD_LAYOUT_BINDS_DESC] =
         "Moves the face buttons as a whole. Nintendo (A right): each action on the button in its Switch place, so on a "
         "PlayStation controller attack (Y) is □, jump (X) △, A ○ and B ×. Xbox (A bottom): A on the bottom button (×), "
-        "attack on the top one (△). Buttons remapped below move with the layout. The game's prompts follow the layout from "
+        "attack on the top one (△). Western (A bottom, attack left): A on × and B on ○, attack on □ and jump on △. "
+        "Buttons remapped below move with the layout. The game's prompts follow the layout from "
         "the next start with Button prompts (Controls tab) set to Xbox or PlayStation; a remapped button keeps the "
         "prompt of its Switch button.",
     [UI_MENU_PROMPTS] = "Button prompts",
@@ -683,6 +686,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHAPE_PREPARE_FAILED] = "the setup's tools did not start: run the setup again",
     [UI_MENU_PROMPTS_OFF_MODS] = "off: a RomFS mod replaces their files",
     [UI_MENU_PROMPTS_OFF_PATCHES] = "off while TOTK_ROMFS_PATCHES is set",
+    [UI_MENU_PROMPTS_MODS_MAKING] = "fitted to your mods: on after a restart",
     [UI_MENU_RESTART] = "Restart now",
     [UI_MENU_RESTART_DESC] = "Closes the game and starts it again with the new prompts. Progress since your last save "
                              "is lost.",

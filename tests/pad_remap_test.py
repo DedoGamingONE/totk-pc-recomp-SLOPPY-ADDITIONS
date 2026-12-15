@@ -1,7 +1,8 @@
 """Exercise Controls gamepad swaps with shared bindings, persistence and both layouts.
 
 A face button set on the Keybinds tab follows the button layout: the cases set it in the Nintendo layout, and the
-Xbox layout has it where Xbox puts that face button (south there is east here, west is north). Buttons named by a bind
+Xbox and Western layouts have it where they put that face button (Xbox swaps south with east and west with north,
+Western only south with east). Buttons named by a bind
 line (pad:south) stay physical in both."""
 import argparse
 import os
@@ -36,10 +37,13 @@ static uint64_t held(const InputMap *m, int pad, int layout) {
     return input_map_pad_buttons(down, layout);
 }
 // pad (Nintendo layout) where layout has that face button; other buttons are the same everywhere.
+// Western swaps only south with east (A and B as on Xbox, X and Y in their Switch places).
 static int at(int pad, int layout) {
     if (layout == PAD_LAYOUT_NINTENDO) return pad;
-    return pad == PAD_SOUTH ? PAD_EAST : pad == PAD_EAST ? PAD_SOUTH : pad == PAD_WEST ? PAD_NORTH
-         : pad == PAD_NORTH ? PAD_WEST : pad;
+    if (pad == PAD_SOUTH) return PAD_EAST;
+    if (pad == PAD_EAST) return PAD_SOUTH;
+    if (layout == PAD_LAYOUT_WESTERN) return pad;
+    return pad == PAD_WEST ? PAD_NORTH : pad == PAD_NORTH ? PAD_WEST : pad;
 }
 static void roundtrip(const InputMap *m) {
     for (int a = 0; a < ACTION_COUNT; a++) input_map_line(m, a, saved[a], sizeof saved[a]);

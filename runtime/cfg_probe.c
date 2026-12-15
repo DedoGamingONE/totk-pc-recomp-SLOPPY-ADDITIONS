@@ -369,6 +369,10 @@ int probe_cfg(void) {
               EQ(input_prompts_folder(PROMPTS_XBOX, "auto"), "romfs-patches-xbox-label") &&
               EQ(input_prompts_folder(PROMPTS_XBOX, NULL), "romfs-patches-xbox-label"),
           "prompts: the face buttons by position for the Nintendo layout, by label for xbox and auto");
+    CHECK(input_pad_layout_pick("western", 1) == PAD_LAYOUT_WESTERN && input_pad_layout_pick("Western", 0) == PAD_LAYOUT_WESTERN &&
+              EQ(input_prompts_folder(PROMPTS_XBOX, "western"), "romfs-patches-xbox-western") &&
+              EQ(input_prompts_folder(PROMPTS_PLAYSTATION, "western"), "romfs-patches-playstation-western"),
+          "prompts: the western layout has a folder of its own for each pad");
     CHECK(input_prompts_pick("PlayStation", "nintendo") == PROMPTS_PLAYSTATION &&
               input_prompts_pick("playstation", "xbox") == PROMPTS_PLAYSTATION &&
               input_prompts_pick("ps", "auto") == PROMPTS_PLAYSTATION,
@@ -493,6 +497,10 @@ int probe_cfg(void) {
     CHECK(input_map_pad_buttons(pd, PAD_LAYOUT_NINTENDO) == (1ull << B_B | 1ull << B_X) &&
           input_map_pad_buttons(pd, PAD_LAYOUT_XBOX) == (1ull << B_A | 1ull << B_Y),
           "pad layout: south and north are B and X by position, A and Y on Xbox");
+    CHECK(input_map_pad_buttons(pd, PAD_LAYOUT_WESTERN) == (1ull << B_A | 1ull << B_X) &&
+              input_map_pad_buttons((uint8_t[PAD_COUNT]){[PAD_EAST] = 1}, PAD_LAYOUT_WESTERN) == 1ull << B_B &&
+              input_map_pad_buttons((uint8_t[PAD_COUNT]){[PAD_WEST] = 1}, PAD_LAYOUT_WESTERN) == 1ull << B_Y,
+          "pad layout: western is A south and B east as on Xbox, Y west and X north as on a Switch");
     pd[PAD_SOUTH] = pd[PAD_NORTH] = 0;
     pd[PAD_START] = pd[PAD_ZR] = 1;
     CHECK(input_map_pad_buttons(pd, PAD_LAYOUT_XBOX) == (1ull << B_PLUS | 1ull << B_ZR), "pad layout: Xbox keeps the other buttons");
@@ -610,6 +618,19 @@ int probe_cfg(void) {
               "edit: a paddle is physical, the face buttons keep following the layout");
         input_map_line(&e, B_Y, line, sizeof line);
         CHECK(!strcmp(line, "key:default, pad:rpaddle1"), "edit: Y's paddle line is physical");
+    }
+    // Western derives from Nintendo too: A and B swap places, X and Y stay. X set on Western's south (A's button) is
+    // face_a, which Nintendo has on east and Xbox on south.
+    {
+        InputMap e = input_map;
+        CHECK(input_map_set_pad(&e, B_X, PAD_LAYOUT_WESTERN, PAD_SOUTH) == B_A, "edit: Western south swaps X with A");
+        CHECK(input_map_pads_of(&e, B_X, PAD_LAYOUT_NINTENDO, ps, 8) == 1 && ps[0] == PAD_EAST &&
+                  input_map_pads_of(&e, B_X, PAD_LAYOUT_XBOX, ps, 8) == 1 && ps[0] == PAD_SOUTH &&
+                  input_map_pads_of(&e, B_A, PAD_LAYOUT_WESTERN, ps, 8) == 1 && ps[0] == PAD_NORTH &&
+                  input_map_pads_of(&e, B_A, PAD_LAYOUT_XBOX, ps, 8) == 1 && ps[0] == PAD_WEST,
+              "edit: a Western face swap follows Nintendo and Xbox positions");
+        input_map_line(&e, B_X, line, sizeof line);
+        CHECK(!strcmp(line, "key:default, pad:face_a"), "edit: the Western edit writes face_a");
     }
     // Hand-written physical lines stay physical in every layout
     {

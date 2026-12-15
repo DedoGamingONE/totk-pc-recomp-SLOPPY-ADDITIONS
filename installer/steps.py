@@ -2038,11 +2038,11 @@ ROMFS_PATCH_TOOLS = ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_ico
 
 class RomfsPatches(Step):
     """The game data patches the game runs with: romfs-patches for the Nintendo prompts, and romfs-patches-xbox /
-    -xbox-label / -playstation / -playstation-xbox for the other prompt layouts (tools/make_romfs_patches.py
-    --prompts; runtime/input_map.c input_prompts_folder picks one). All are written on every install, so the menu
-    choices work without another run of the setup. Optional folders: when one fails, the game keeps the Switch prompts
-    with that layout and the menu says the files are missing, so the setup warns once and goes on. The keyboard and
-    mouse prompts are the PcPrompts step's.
+    -xbox-label / -xbox-western / -playstation / -playstation-xbox / -playstation-western for the other prompt
+    layouts (tools/make_romfs_patches.py --prompts; runtime/input_map.c input_prompts_folder picks one). All are
+    written on every install, so the menu choices work without another run of the setup. Optional folders: when one
+    fails, the game keeps the Switch prompts with that layout and the menu says the files are missing, so the setup
+    warns once and goes on. The keyboard and mouse prompts are the PcPrompts step's.
 
     Its own step, keyed by the extraction and the generator only: the prepared shaders do not depend on these folders,
     and a runtime change that leaves the generator alone keeps them (they are 147 s of the 158 s `prepare` used to
@@ -2061,7 +2061,7 @@ class RomfsPatches(Step):
     def run(self, ctx):
         layout, rep, dest = ctx.layout, ctx.reporter, ctx.dest
         rep.progress('romfs_patches', 'write', force=True)
-        # The five folders are independent and each run is mostly level 19 compression, so they run side by side:
+        # The seven folders are independent and each run is mostly level 19 compression, so they run side by side:
         # about the time of the slowest (47 s) instead of the sum (147 s).
         common = ['--version', version_tag(game_version(ctx)), '--romfs', dest / 'romfs']
         jobs = [('romfs_patches', layout.tools / 'make_romfs_patches.py', common + ['--out', dest / 'romfs-patches'])]
