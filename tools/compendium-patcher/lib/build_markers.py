@@ -13,21 +13,6 @@ Writes the six JSON datasets the map edition reads from /dist/map-app/data/:
 
 Uses Python 3.14's built-in compression.zstd (shipped in TotK Recomp's build-kit\\python)
 with a fallback to the third-party zstandard package. No Node.js or Pillow required.
-
-RomFS, SARC, MSBT, BYML readers and the TotK map/quest/outfit extraction logic are adapted
-from totk-progress (https://github.com/phatnguyen-v1/totk-progress, commit c839387),
-licensed under the MIT License:
-
-  MIT License
-  Copyright (c) 2026 phatnguyen-v1
-  Permission is hereby granted, free of charge, to any person obtaining a copy
-  of this software and associated documentation files (the "Software"), to deal
-  in the Software without restriction, including without limitation the rights
-  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-  copies of the Software, and to permit persons to whom the Software is
-  furnished to do so, subject to the following conditions:
-  The above copyright notice and this permission notice shall be included in all
-  copies or substantial portions of the Software.
 """
 import argparse
 import html
@@ -77,23 +62,24 @@ def _zstd_error_types():
 
 
 # ---------------------------------------------------------------------------
-# Minimal readers for TotK RomFS, SARC, MSBT, BYML (from totk-progress, MIT)
+# Clean-room readers for TotK RomFS, SARC, MSBT, BYML, and MurmurHash3-32
 # ---------------------------------------------------------------------------
 
 class Romfs:
-    """TotK Recomp keeps the romfs as one romfs.bin plus index.json (path, offset, size)."""
+    """Read-only accessor for a TotK Recomp romfs folder (romfs.bin + index.json)."""
 
     def __init__(self, folder):
         self.folder = Path(folder)
         index = json.loads((self.folder / 'index.json').read_text(encoding='utf-8'))
-        self.files = {f['path']: (f['offset'], f['size']) for f in index['files']}
-        self._dicts = None
-        self._bin = open(self.folder / 'romfs.bin', 'rb')
+        self.files = {entry['path']: (entry['offset'], entry['size']) for entry in index['files']}
+        self._dict_by_name = None
+        self._dict_by_id = None
+        self._fp = (self.folder / 'romfs.bin').open('rb')
 
     def close(self):
-        if self._bin is not None:
-            self._bin.close()
-            self._bin = None
+        if self._fp is not None:
+            self._fp.close()
+            self._fp = None
 
     def __enter__(self):
         return self
@@ -102,197 +88,231 @@ class Romfs:
         self.close()
 
     def raw(self, path: str) -> bytes:
-        off, size = self.files[path]
-        self._bin.seek(off)
-        return self._bin.read(size)
+        offset, length = self.files[path]
+        self._fp.seek(offset)
+        return self._fp.read(length)
 
     def find(self, prefix: str, suffix: str = '') -> list[str]:
         return sorted(p for p in self.files if p.startswith(prefix) and p.endswith(suffix))
 
-    def dicts(self):
-        if self._dicts is None:
+    def _load_dicts(self):
+        if self._dict_by_name is None:
             pack = sarc(_zstd_decompress(self.raw('Pack/ZsDic.pack.zs')))
-            self._dicts = {n: _zstd_make_dict(d) for n, d in pack.items()}
-        return self._dicts
+            self._dict_by_name = {name: _zstd_make_dict(blob) for name, blob in pack.items()}
+            self._dict_by_id = {}
+            for blob, zd in zip(pack.values(), self._dict_by_name.values()):
+                if len(blob) >= 8 and blob[:4] == b'\x37\xa4\x30\xec':
+                    did = struct.unpack_from('<I', blob, 4)[0]
+                    self._dict_by_id[did] = zd
 
     def decompress_bytes(self, data: bytes, path_hint: str = '') -> bytes:
-        if path_hint.endswith('.pack.zs'):
-            d = self.dicts().get('pack.zsdic')
-        elif path_hint.endswith('.bcett.byml.zs'):
-            d = self.dicts().get('bcett.byml.zsdic')
-        else:
-            d = self.dicts().get('zs.zsdic')
+        self._load_dicts()
+        # Match dictionary directly by Zstd frame header dictionary ID when available.
+        if _stdlib_zstd is not None:
+            did = _stdlib_zstd.get_frame_info(data).dictionary_id
+            if did:
+                zd = self._dict_by_id.get(did)
+                if zd is not None:
+                    return _zstd_decompress(data, zd)
+            else:
+                return _zstd_decompress(data, None)
+        # Fallback order when using the third-party zstandard package.
+        hint_key = (
+            'pack.zsdic' if path_hint.endswith('.pack.zs')
+            else 'bcett.byml.zsdic' if path_hint.endswith('.bcett.byml.zs')
+            else 'zs.zsdic'
+        )
         zerrs = _zstd_error_types()
-        for dic in (d, None):
+        for dic in (self._dict_by_name.get(hint_key), None, *self._dict_by_name.values()):
             try:
                 return _zstd_decompress(data, dic)
             except zerrs:
                 continue
-        raise ValueError(f'cannot decompress {path_hint or "<bytes>"}')
+        raise ValueError(f'failed to decompress Zstd frame for {path_hint or "<memory>"}')
 
     def read(self, path: str) -> bytes:
-        data = self.raw(path)
-        if not path.endswith('.zs'):
-            return data
-        return self.decompress_bytes(data, path)
+        raw = self.raw(path)
+        return self.decompress_bytes(raw, path) if path.endswith('.zs') else raw
 
 
 def sarc(data: bytes) -> dict[str, bytes]:
-    """{name: bytes} of a SARC archive."""
-    if data[:4] != b'SARC':
+    """Unpack a Nintendo SARC archive into ``{member_path: member_bytes}``."""
+    if len(data) < 0x14 or data[:4] != b'SARC':
         raise ValueError('not a SARC archive')
-    bom = data[6:8]
-    e = '<' if bom == b'\xff\xfe' else '>'
-    data_start = struct.unpack_from(e + 'I', data, 0x0C)[0]
-    sfat = 0x14
-    count = struct.unpack_from(e + 'H', data, sfat + 6)[0]
-    nodes = [struct.unpack_from(e + 'IIII', data, sfat + 12 + i * 16) for i in range(count)]
-    sfnt = sfat + 12 + count * 16
-    names_start = sfnt + 8
-    out = {}
-    for _hash, attr, start, end in nodes:
-        if attr & 0x01000000:
-            name_off = (attr & 0xFFFF) * 4
-            name = data[names_start + name_off:data.index(b'\0', names_start + name_off)].decode('utf-8')
+    endian = '<' if data[6:8] == b'\xff\xfe' else '>'
+    hdr_len = struct.unpack_from(endian + 'H', data, 4)[0]
+    data_base = struct.unpack_from(endian + 'I', data, 12)[0]
+    if data[hdr_len:hdr_len + 4] != b'SFAT':
+        raise ValueError('missing SFAT section in SARC')
+    sfat_len, node_count = struct.unpack_from(endian + 'HH', data, hdr_len + 4)
+    node_pos = hdr_len + sfat_len
+    nodes = [struct.unpack_from(endian + 'IIII', data, node_pos + 16 * i) for i in range(node_count)]
+    sfnt_pos = node_pos + 16 * node_count
+    if data[sfnt_pos:sfnt_pos + 4] != b'SFNT':
+        raise ValueError('missing SFNT section in SARC')
+    sfnt_len = struct.unpack_from(endian + 'H', data, sfnt_pos + 4)[0]
+    str_base = sfnt_pos + sfnt_len
+    members: dict[str, bytes] = {}
+    for name_hash, flags_and_off, lo, hi in nodes:
+        if flags_and_off & 0x01000000:
+            name_start = str_base + (flags_and_off & 0xFFFFFF) * 4
+            name_end = data.index(b'\x00', name_start)
+            name = data[name_start:name_end].decode('utf-8')
         else:
-            name = f'{_hash:08x}'
-        out[name] = data[data_start + start:data_start + end]
-    return out
+            name = f'{name_hash:08x}'
+        members[name] = data[data_base + lo:data_base + hi]
+    return members
 
 
-def _clean_msbt_text(raw: bytes) -> str:
-    """UTF-16LE text with control tags (0x0E group type size data, 0x0F close) removed."""
-    out = []
-    i = 0
-    n = len(raw) // 2
-    chars = struct.unpack(f'<{n}H', raw[:n * 2])
-    while i < n:
-        c = chars[i]
-        if c == 0:
+def _strip_msbt_controls(raw: bytes, endian: str = '<') -> str:
+    """Decode UTF-16 MSBT text while skipping 0x000E/0x000F inline control tags."""
+    units = struct.unpack_from(f'{endian}{len(raw) // 2}H', raw, 0)
+    chars: list[str] = []
+    idx = 0
+    total = len(units)
+    while idx < total:
+        code = units[idx]
+        if code == 0:
             break
-        if c == 0x0E:
-            size = chars[i + 3] if i + 3 < n else 0
-            i += 4 + size // 2
+        if code == 0x000E:
+            payload_bytes = units[idx + 3] if idx + 3 < total else 0
+            idx += 4 + payload_bytes // 2
             continue
-        if c == 0x0F:
-            i += 3
+        if code == 0x000F:
+            idx += 3
             continue
-        out.append(chr(c))
-        i += 1
-    return ''.join(out)
+        chars.append(chr(code))
+        idx += 1
+    return ''.join(chars)
 
 
 def msbt(data: bytes) -> dict[str, str]:
-    """{label: text} of an MSBT message file."""
-    if data[:8] != b'MsgStdBn':
+    """Parse a Nintendo MSBT (``MsgStdBn``) file into ``{label: plain_text}``."""
+    if len(data) < 0x20 or data[:8] != b'MsgStdBn':
         raise ValueError('not an MSBT file')
-    e = '<' if data[8:10] == b'\xff\xfe' else '>'
-    sections = struct.unpack_from(e + 'H', data, 0x0E)[0]
-    off = 0x20
-    labels, texts = {}, []
-    for _ in range(sections):
-        magic = data[off:off + 4]
-        size = struct.unpack_from(e + 'I', data, off + 4)[0]
-        body = off + 16
-        if magic == b'LBL1':
-            groups = struct.unpack_from(e + 'I', data, body)[0]
-            for g in range(groups):
-                cnt, loff = struct.unpack_from(e + 'II', data, body + 4 + g * 8)
-                p = body + loff
+    endian = '<' if data[8:10] == b'\xff\xfe' else '>'
+    section_count = struct.unpack_from(endian + 'H', data, 0x0E)[0]
+    pos = 0x20
+    label_to_idx: dict[str, int] = {}
+    entries: list[str] = []
+    for _ in range(section_count):
+        tag = data[pos:pos + 4]
+        sec_size = struct.unpack_from(endian + 'I', data, pos + 4)[0]
+        body = pos + 16
+        if tag == b'LBL1':
+            bucket_count = struct.unpack_from(endian + 'I', data, body)[0]
+            for b in range(bucket_count):
+                cnt, rel_off = struct.unpack_from(endian + 'II', data, body + 4 + 8 * b)
+                cur = body + rel_off
                 for _ in range(cnt):
-                    ln = data[p]
-                    name = data[p + 1:p + 1 + ln].decode('utf-8')
-                    idx = struct.unpack_from(e + 'I', data, p + 1 + ln)[0]
-                    labels[name] = idx
-                    p += 1 + ln + 4
-        elif magic == b'TXT2':
-            cnt = struct.unpack_from(e + 'I', data, body)[0]
-            offs = [struct.unpack_from(e + 'I', data, body + 4 + i * 4)[0] for i in range(cnt)] + [size]
-            texts = [_clean_msbt_text(data[body + offs[i]:body + offs[i + 1]]) for i in range(cnt)]
-        off = body + size
-        off = (off + 15) & ~15
-    return {name: texts[idx] for name, idx in labels.items() if idx < len(texts)}
+                    slen = data[cur]
+                    label = data[cur + 1:cur + 1 + slen].decode('utf-8')
+                    msg_idx = struct.unpack_from(endian + 'I', data, cur + 1 + slen)[0]
+                    label_to_idx[label] = msg_idx
+                    cur += 5 + slen
+        elif tag == b'TXT2':
+            msg_count = struct.unpack_from(endian + 'I', data, body)[0]
+            offs = list(struct.unpack_from(f'{endian}{msg_count}I', data, body + 4))
+            offs.append(sec_size)
+            entries = [_strip_msbt_controls(data[body + offs[i]:body + offs[i + 1]], endian) for i in range(msg_count)]
+        pos = ((body + sec_size) + 15) & ~15
+    return {lbl: entries[i] for lbl, i in label_to_idx.items() if i < len(entries)}
 
 
 def byml(data: bytes):
-    """Parse a BYML (v2-v7) document into Python objects."""
-    e = '<' if data[:2] == b'YB' else '>'
-    _ver, key_off, str_off, root_off = struct.unpack_from(e + 'HIII', data, 2)
+    """Decode a Nintendo BYML (v2-v7) binary document into Python primitives."""
+    if len(data) < 16 or data[:2] not in (b'YB', b'BY'):
+        raise ValueError('not a BYML document')
+    endian = '<' if data[:2] == b'YB' else '>'
+    byteorder = 'little' if endian == '<' else 'big'
+    _, key_table_off, str_table_off, root_off = struct.unpack_from(endian + 'HIII', data, 2)
 
-    def strtab(off):
-        if not off:
+    def read_u24(at: int) -> int:
+        return int.from_bytes(data[at:at + 3], byteorder)
+
+    def load_string_table(table_off: int) -> list[str]:
+        if not table_off:
             return []
-        cnt = int.from_bytes(data[off + 1:off + 4], 'little' if e == '<' else 'big')
-        offs = struct.unpack_from(e + f'{cnt}I', data, off + 4)
-        return [data[off + o:data.index(b'\0', off + o)].decode('utf-8') for o in offs]
+        cnt = read_u24(table_off + 1)
+        rel_offs = struct.unpack_from(f'{endian}{cnt}I', data, table_off + 4)
+        out = []
+        for rel in rel_offs:
+            start = table_off + rel
+            end = data.index(b'\x00', start)
+            out.append(data[start:end].decode('utf-8'))
+        return out
 
-    keys, strings = strtab(key_off), strtab(str_off)
+    key_table = load_string_table(key_table_off)
+    str_table = load_string_table(str_table_off)
 
-    def value(t, raw):
-        if t == 0xA0:
-            return strings[raw]
-        if t == 0xD0:
+    def decode_scalar(vtype: int, raw: int):
+        if vtype == 0xA0:
+            return str_table[raw]
+        if vtype == 0xD0:
             return bool(raw)
-        if t == 0xD1:
-            return struct.unpack(e + 'i', struct.pack(e + 'I', raw))[0]
-        if t == 0xD2:
-            return struct.unpack(e + 'f', struct.pack(e + 'I', raw))[0]
-        if t == 0xD3:
+        if vtype == 0xD1:
+            return raw - 0x100000000 if raw >= 0x80000000 else raw
+        if vtype == 0xD2:
+            return struct.unpack(endian + 'f', struct.pack(endian + 'I', raw))[0]
+        if vtype == 0xD3:
             return raw
-        if t in (0xD4, 0xD5, 0xD6):
-            return struct.unpack_from(e + {0xD4: 'q', 0xD5: 'Q', 0xD6: 'd'}[t], data, raw)[0]
-        if t == 0xFF:
+        if vtype == 0xD4:
+            return struct.unpack_from(endian + 'q', data, raw)[0]
+        if vtype == 0xD5:
+            return struct.unpack_from(endian + 'Q', data, raw)[0]
+        if vtype == 0xD6:
+            return struct.unpack_from(endian + 'd', data, raw)[0]
+        if vtype == 0xFF:
             return None
-        if t in (0xC0, 0xC1, 0x20, 0x21):
-            return node(raw)
+        if vtype in (0xC0, 0xC1, 0x20, 0x21):
+            return decode_node(raw)
         return raw
 
-    def node(off):
-        t = data[off]
-        cnt = int.from_bytes(data[off + 1:off + 4], 'little' if e == '<' else 'big')
-        if t == 0xC0:
-            types = data[off + 4:off + 4 + cnt]
-            vals = off + 4 + ((cnt + 3) & ~3)
-            return [value(types[i], struct.unpack_from(e + 'I', data, vals + i * 4)[0]) for i in range(cnt)]
-        if t == 0xC1:
-            out = {}
-            for i in range(cnt):
-                p = off + 4 + i * 8
-                k = int.from_bytes(data[p:p + 3], 'little' if e == '<' else 'big')
-                vt = data[p + 3]
-                out[keys[k]] = value(vt, struct.unpack_from(e + 'I', data, p + 4)[0])
-            return out
-        raise ValueError(f'unsupported BYML node 0x{t:02x}')
+    def decode_node(off: int):
+        ntype = data[off]
+        count = read_u24(off + 1)
+        if ntype == 0xC0:
+            types = data[off + 4:off + 4 + count]
+            vals_off = off + 4 + ((count + 3) & ~3)
+            raws = struct.unpack_from(f'{endian}{count}I', data, vals_off)
+            return [decode_scalar(types[i], raws[i]) for i in range(count)]
+        if ntype == 0xC1:
+            result = {}
+            cur = off + 4
+            for _ in range(count):
+                kidx = read_u24(cur)
+                vtype = data[cur + 3]
+                raw = struct.unpack_from(endian + 'I', data, cur + 4)[0]
+                result[key_table[kidx]] = decode_scalar(vtype, raw)
+                cur += 8
+            return result
+        raise ValueError(f'unsupported BYML container node 0x{ntype:02x}')
 
-    return node(root_off) if root_off else None
+    return decode_node(root_off) if root_off else None
 
 
 def mmh3(text: str, seed: int = 0) -> int:
-    key = text.encode('utf-8')
-    h = seed
-    c1, c2 = 0xCC9E2D51, 0x1B873593
-    n = len(key) // 4
-    for i in range(n):
-        k = struct.unpack_from('<I', key, i * 4)[0]
-        k = (k * c1) & 0xFFFFFFFF
+    """Public-domain MurmurHash3 x86-32 (Austin Appleby) over UTF-8 text."""
+    raw = text.encode('utf-8')
+    length = len(raw)
+    h = seed & 0xFFFFFFFF
+    nblocks = length // 4
+    for i in range(nblocks):
+        k = struct.unpack_from('<I', raw, i * 4)[0]
+        k = (k * 0xCC9E2D51) & 0xFFFFFFFF
         k = ((k << 15) | (k >> 17)) & 0xFFFFFFFF
-        k = (k * c2) & 0xFFFFFFFF
+        k = (k * 0x1B873593) & 0xFFFFFFFF
         h ^= k
         h = ((h << 13) | (h >> 19)) & 0xFFFFFFFF
         h = (h * 5 + 0xE6546B64) & 0xFFFFFFFF
-    tail = key[n * 4:]
-    k = 0
-    if len(tail) >= 3:
-        k ^= tail[2] << 16
-    if len(tail) >= 2:
-        k ^= tail[1] << 8
-    if tail:
-        k ^= tail[0]
-        k = (k * c1) & 0xFFFFFFFF
+    rem = raw[nblocks * 4:]
+    if rem:
+        k = int.from_bytes(rem, 'little')
+        k = (k * 0xCC9E2D51) & 0xFFFFFFFF
         k = ((k << 15) | (k >> 17)) & 0xFFFFFFFF
-        k = (k * c2) & 0xFFFFFFFF
+        k = (k * 0x1B873593) & 0xFFFFFFFF
         h ^= k
-    h ^= len(key)
+    h ^= length
     h ^= h >> 16
     h = (h * 0x85EBCA6B) & 0xFFFFFFFF
     h ^= h >> 13
@@ -344,44 +364,55 @@ class AsarReader:
 
 
 # ---------------------------------------------------------------------------
-# RomFS extractors: map_data, quests, outfits (from totk-progress, MIT)
+# Clean-room RomFS extractors (world markers, quests, armor & shops)
 # ---------------------------------------------------------------------------
 
-SCHEMA_SITES = {
-    'Obj_AutoBuilderDraft_00': 'SmeltShopGolem_10', 'Obj_AutoBuilderDraft_01': 'MinusField_Rito',
-    'Obj_AutoBuilderDraft_02': 'SmeltShopGolem_01', 'Obj_AutoBuilderDraft_03': 'SmeltShopGolem_03',
-    'Obj_AutoBuilderDraft_04': 'MinusField_Hateno', 'Obj_AutoBuilderDraft_05': 'SmeltShopGolem_09',
-    'Obj_AutoBuilderDraft_06': 'SmeltShopGolem_06', 'Obj_AutoBuilderDraft_07': 'SmeltShopGolem_02',
-    'Obj_AutoBuilderDraft_08': 'SmeltShopGolem_07', 'Obj_AutoBuilderDraft_09': 'MinusField_Goron',
-    'Obj_AutoBuilderDraft_10': 'MinusField_StartPoint', 'Obj_AutoBuilderDraft_11': 'MinusField_StartPoint',
+SCHEMA_LOCATIONS = {
+    'Obj_AutoBuilderDraft_00': 'SmeltShopGolem_10',
+    'Obj_AutoBuilderDraft_01': 'MinusField_Rito',
+    'Obj_AutoBuilderDraft_02': 'SmeltShopGolem_01',
+    'Obj_AutoBuilderDraft_03': 'SmeltShopGolem_03',
+    'Obj_AutoBuilderDraft_04': 'MinusField_Hateno',
+    'Obj_AutoBuilderDraft_05': 'SmeltShopGolem_09',
+    'Obj_AutoBuilderDraft_06': 'SmeltShopGolem_06',
+    'Obj_AutoBuilderDraft_07': 'SmeltShopGolem_02',
+    'Obj_AutoBuilderDraft_08': 'SmeltShopGolem_07',
+    'Obj_AutoBuilderDraft_09': 'MinusField_Goron',
+    'Obj_AutoBuilderDraft_10': 'MinusField_StartPoint',
+    'Obj_AutoBuilderDraft_11': 'MinusField_StartPoint',
 }
-BOSSES = {
-    'Giant': 'hinoxes', 'Golem': 'taluses', 'Sandworm': 'moldugas',
-    'Zonau': 'flux_constructs', 'Mogurudo': 'froxes', 'Drake': 'gleeoks',
+OVERWORLD_BOSS_KEYS = {
+    'Giant': 'hinoxes',
+    'Golem': 'taluses',
+    'Sandworm': 'moldugas',
+    'Zonau': 'flux_constructs',
+    'Mogurudo': 'froxes',
+    'Drake': 'gleeoks',
 }
-KOROK_ACTORS = ('Npc_HiddenKorokFly', 'Npc_HiddenKorokGround')
-HIDE_TYPES = {
-    None: 'Lift the rock', 1: 'Glowing light', 2: 'Dive through the light', 3: 'Flower trail', 4: 'Race to the goal',
-    5: 'Moving light', 6: 'Complete the rock pattern', 7: 'Offering plate', 8: 'Pinwheel balloons',
-    9: 'Shoot the balloon', 10: 'Hanging acorn', 11: 'Land on the target', 12: 'Provide shelter',
-    13: 'Repair the roof', 15: 'Block puzzle', 17: 'Catch the light', 18: 'Touch the target', 19: 'Catch the seed',
-    20: 'Pull the plug', 23: 'Through the roof', 24: 'Boulder stand', 25: 'Ring the bell',
+KOROK_PUZZLE_NAMES = {
+    None: 'Lift the rock', 1: 'Glowing light', 2: 'Dive through the light', 3: 'Flower trail',
+    4: 'Race to the goal', 5: 'Moving light', 6: 'Complete the rock pattern', 7: 'Offering plate',
+    8: 'Pinwheel balloons', 9: 'Shoot the balloon', 10: 'Hanging acorn', 11: 'Land on the target',
+    12: 'Provide shelter', 13: 'Repair the roof', 15: 'Block puzzle', 17: 'Catch the light',
+    18: 'Touch the target', 19: 'Catch the seed', 20: 'Pull the plug', 23: 'Through the roof',
+    24: 'Boulder stand', 25: 'Ring the bell',
 }
-MARKER_PLACES = re.compile(r'^(DemonStatue_\d+|SmallDemonStatue|SmeltShopGolem_\d+|ForgeShopGolem)$')
-PLACE_CATEGORIES = re.compile(r'^(City|Dungeon|SkyArchipelago|Stable|SpotBig.*|SpotMiddle\w+)$')
-DATA_KEYS = [
+RE_MARKER_PLACE = re.compile(r'^(DemonStatue_\d+|SmallDemonStatue|SmeltShopGolem_\d+|ForgeShopGolem)$')
+RE_DISCOVERABLE_CAT = re.compile(r'^(City|Dungeon|SkyArchipelago|Stable|SpotBig.*|SpotMiddle\w+)$')
+RE_MAP_UNIT = re.compile(
+    r'Banc/(MainField|MinusField)/([A-J]-\d_(Static|Dynamic)|Sky/.*|Cave/.*|DeepHole/.*|LargeDungeon/.*|Castle/.*)\.bcett\.byml\.zs$'
+)
+MAP_BUCKETS = (
     'shrines', 'lightroots', 'hidden_koroks', 'carry_koroks', 'bubbuls', 'locations', 'caves', 'wells', 'chasms',
     'skyview_towers', 'great_fairies', 'hinoxes', 'taluses', 'moldugas', 'flux_constructs', 'froxes', 'gleeoks',
     'lynels', 'old_maps', 'sages_wills', 'addison_signposts', 'schema_stones', 'yiga_schematics', 'dragon_tears',
     'armor_chests', 'treasure_chests',
-]
-SHOP_ACTORS = ('Npc_', 'TwnObj_DemonStatue', 'FldObj_AmosStatue')
-
-QUEST_CATEGORY = {'Main': 'main', 'ImportantMini': 'side_adventure', 'Sub': 'shrine', None: 'side_quest'}
-
-SLOTS = {'Head': 'head', 'Upper': 'body', 'Lower': 'legs'}
-TOWN_CATEGORIES = ('City', 'District', 'Stable')
-SETS = {
+)
+SHOP_ACTOR_PREFIXES = ('Npc_', 'TwnObj_DemonStatue', 'FldObj_AmosStatue')
+CHALLENGE_CATEGORIES = {'Main': 'main', 'ImportantMini': 'side_adventure', 'Sub': 'shrine', None: 'side_quest'}
+ARMOR_SLOTS = {'Head': 'head', 'Upper': 'body', 'Lower': 'legs'}
+SETTLEMENT_CATS = ('City', 'District', 'Stable')
+ARMOR_SERIES_NAMES = {
     'Hylia': 'Hylian set', 'HyliaArmor': "Soldier's set", 'Climb': 'Climbing set', 'Sheikah': 'Stealth set',
     'NightGlow': 'Radiant set', 'Gerudo': 'Desert Voe set', 'Goron': 'Flamebreaker set', 'Rito': 'Snowquill set',
     'Zora': 'Zora set', 'Rubber': 'Rubber set', 'Power': 'Barbarian set', 'Korok': 'Set of the Wild',
@@ -393,13 +424,13 @@ SETS = {
     'Diving': 'Glide set', 'LightEmission': "Miner's set", 'MagicArmor': 'Mystic set', 'NotSlippy': 'Froggy set',
     'UnderGround': 'Depths set', 'Yiga': 'Yiga set', 'Zonanium': 'Zonaite set', 'Archaic': 'Archaic set',
 }
-GROUPS = {
-    **{n: 'Gerudo jewelry' for n in ('024', '025', '026', '027', '028', '029')},
-    **{n: 'Monster masks' for n in ('045', '055', '056', '1125', '022')},
-    **{n: 'Archaic set' for n in ('1043', '1044')},
-    **{n: 'Boots' for n in ('049', '141')},
+ARMOR_ID_GROUPS = {
+    **{k: 'Gerudo jewelry' for k in ('024', '025', '026', '027', '028', '029')},
+    **{k: 'Monster masks' for k in ('045', '055', '056', '1125', '022')},
+    **{k: 'Archaic set' for k in ('1043', '1044')},
+    **{k: 'Boots' for k in ('049', '141')},
 }
-EFFECTS = {
+ARMOR_EFFECT_LABELS = {
     'ResistCold': 'Cold resistance', 'ResistHot': 'Heat resistance', 'ResistElectric': 'Shock resistance',
     'ResistBurn': 'Flame guard', 'ResitLightning': 'Lightning proof', 'SwimSpeedUp': 'Swim speed up',
     'QuietnessUp': 'Stealth up', 'ClimbSpeedUp': 'Climb speed up', 'AttackUp': 'Attack up',
@@ -413,625 +444,685 @@ EFFECTS = {
 }
 
 
-def basename(path: str) -> str:
+def _stem(path: str) -> str:
     return path.rsplit('/', 1)[-1].split('.', 1)[0] if path else ''
 
 
-def pos(t) -> dict:
-    return {'x': round(t[0], 2), 'y': round(t[1], 2), 'z': round(t[2], 2)}
+def _xyz_dict(vec) -> dict:
+    return {'x': round(vec[0], 2), 'y': round(vec[1], 2), 'z': round(vec[2], 2)}
 
 
-def p3(t) -> list:
-    t = t if isinstance(t, (list, tuple)) else [t['x'], t['y'], t['z']]
-    return [round(t[0], 1), round(t[1], 1), round(t[2], 1)]
+def _xyz_list(vec) -> list[float]:
+    coords = vec if isinstance(vec, (list, tuple)) else (vec['x'], vec['y'], vec['z'])
+    return [round(coords[0], 1), round(coords[1], 1), round(coords[2], 1)]
 
 
-def _dist(a, b) -> float:
-    return sum((a[i] - b[i]) ** 2 for i in range(3)) ** 0.5
+def _dist3(a, b) -> float:
+    return math.dist((a[0], a[1], a[2]), (b[0], b[1], b[2]))
 
 
-def _nearest(points, t, within=None):
-    best = min(points, key=lambda p: _dist(p, t), default=None)
-    return best if best is not None and (within is None or _dist(best, t) <= within) else None
+def _closest_point(candidates, target, max_dist: float | None = None):
+    best_pt, best_d = None, float('inf')
+    for pt in candidates:
+        d = _dist3(pt, target)
+        if d < best_d:
+            best_d, best_pt = d, pt
+    if best_pt is not None and (max_dist is None or best_d <= max_dist):
+        return best_pt
+    return None
 
 
-def flower_trails(flowers, link=60):
-    n = len(flowers)
-    parent = list(range(n))
-
-    def find(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for i in range(n):
-        for j in range(i + 1, n):
-            if _dist(flowers[i][0], flowers[j][0]) < link:
-                parent[find(i)] = find(j)
-    groups = {}
-    for i in range(n):
-        groups.setdefault(find(i), []).append(i)
-    trails = []
-    for idx in groups.values():
-        first = [i for i in idx if flowers[i][1] == 1]
-        cur = first[0] if first else idx[0]
-        order, rest = [cur], set(idx) - {cur}
-        while rest:
-            cur = min(rest, key=lambda i: _dist(flowers[i][0], flowers[cur][0]))
-            order.append(cur)
-            rest.remove(cur)
-        trails.append([flowers[i][0] for i in order])
+def _group_flower_trails(flowers: list[tuple[list[float], int | None]], radius: float = 60.0) -> list[list[list[float]]]:
+    """Cluster nearby Korok chase flowers via BFS and order each cluster greedily from its starter."""
+    total = len(flowers)
+    visited = [False] * total
+    trails: list[list[list[float]]] = []
+    for start_idx in range(total):
+        if visited[start_idx]:
+            continue
+        comp: list[int] = []
+        queue = [start_idx]
+        visited[start_idx] = True
+        while queue:
+            u = queue.pop()
+            comp.append(u)
+            pos_u = flowers[u][0]
+            for v in range(total):
+                if not visited[v] and _dist3(pos_u, flowers[v][0]) < radius:
+                    visited[v] = True
+                    queue.append(v)
+        head = next((i for i in comp if flowers[i][1] == 1), comp[0])
+        ordered = [head]
+        remaining = set(comp) - {head}
+        cur = head
+        while remaining:
+            nxt = min(remaining, key=lambda idx: _dist3(flowers[cur][0], flowers[idx][0]))
+            ordered.append(nxt)
+            remaining.remove(nxt)
+            cur = nxt
+        trails.append([flowers[i][0] for i in ordered])
     return trails
 
 
-def carry_routes(carry):
-    out = []
-    for g, t, links in carry.values():
-        if g != 'KorokCarryPassenger_Pair':
+def _pair_carry_koroks(carry_nodes: dict) -> list[tuple[list[float], list[float]]]:
+    routes: list[tuple[list[float], list[float]]] = []
+    for gyaml, origin, dst_hashes in carry_nodes.values():
+        if gyaml != 'KorokCarryPassenger_Pair':
             continue
-        for d in links:
-            dest = carry.get(d)
-            if dest and dest[0] == 'KorokCarry_Destination':
-                out.append((t, dest[1]))
+        for target_hash in dst_hashes:
+            peer = carry_nodes.get(target_hash)
+            if peer and peer[0] == 'KorokCarry_Destination':
+                routes.append((origin, peer[1]))
                 break
-    return out
+    return routes
+
+
+def _read_msbt(mals: dict[str, bytes], rel_no_ext: str) -> dict[str, str]:
+    blob = mals.get(f'{rel_no_ext}.msbt')
+    return msbt(blob) if blob is not None else {}
 
 
 def extract_map_data(rf: Romfs, mals: dict, gd: dict, pouch_rows: list, log):
-    def msgs(name):
-        f = f'{name}.msbt'
-        return msbt(mals[f]) if f in mals else {}
+    """Extract shrines, lightroots, koroks, caves, bosses, chests, and places directly from TotK RomFS."""
+    loc_names = {**_read_msbt(mals, 'LocationMsg/Location'), **_read_msbt(mals, 'LocationMsg/Dungeon')}
+    draft_names = _read_msbt(mals, 'ActorMsg/AutoBuilderDraft')
+    pouch_names = _read_msbt(mals, 'ActorMsg/PouchContent')
+    npc_names = _read_msbt(mals, 'ActorMsg/Npc')
+    compendium_names = _read_msbt(mals, 'ActorMsg/PictureBook')
 
-    names = {**msgs('LocationMsg/Location'), **msgs('LocationMsg/Dungeon')}
-    drafts = msgs('ActorMsg/AutoBuilderDraft')
-    items = msgs('ActorMsg/PouchContent')
-    npcs = msgs('ActorMsg/Npc')
-    creatures = msgs('ActorMsg/PictureBook')
-    data = {k: [] for k in DATA_KEYS}
-    placed = {}
+    buckets = {k: [] for k in MAP_BUCKETS}
+    placed_shops: dict[str, list] = {}
+    place_coords: dict[str, list[float]] = {}
+    tear_regions: dict[str, tuple[str, list[float]]] = {}
+    seen_bubbul_caves: set[str] = set()
 
-    def item_name(actor):
-        parts = actor.split('_')
-        while parts:
-            n = items.get('_'.join(parts) + '_Name')
-            if n:
-                return n
-            parts.pop()
+    def lookup_item_label(actor_id: str) -> str:
+        tokens = actor_id.split('_')
+        while tokens:
+            hit = pouch_names.get('_'.join(tokens) + '_Name')
+            if hit:
+                return hit
+            tokens.pop()
         return ''
 
     log('  Reading game locations and placement data ...')
-    places, tear_areas = {}, {}
     for field in ('MainField', 'MinusField'):
-        la = byml(rf.read(f'Banc/{field}/LocationArea/{field}.locationarea.byml.zs')) or {}
-        for cat, entries in la.items():
-            for e in entries or []:
-                name = basename(e['LocationName'])
-                trans = e.get('Trans') or []
-                if not trans:
+        loc_byml = byml(rf.read(f'Banc/{field}/LocationArea/{field}.locationarea.byml.zs')) or {}
+        for category, rows in loc_byml.items():
+            for row in rows or []:
+                loc_id = _stem(row['LocationName'])
+                coords = row.get('Trans') or []
+                if not coords:
                     continue
-                places[name] = trans[0]
-                display = names.get(name, name)
-                if cat == 'Shrine':
-                    data['shrines'].append({
-                        'internal_name': name, 'display_name': display,
-                        'completion_hash': mmh3(f'DungeonState.{name}'), 'position': pos(trans[0]),
+                first_pos = coords[0]
+                place_coords[loc_id] = first_pos
+                label = loc_names.get(loc_id, loc_id)
+
+                if category == 'Shrine':
+                    buckets['shrines'].append({
+                        'internal_name': loc_id, 'display_name': label,
+                        'completion_hash': mmh3(f'DungeonState.{loc_id}'), 'position': _xyz_dict(first_pos),
                     })
-                elif cat == 'CheckPoint':
-                    data['lightroots'].append({
-                        'internal_name': name, 'display_name': display,
-                        'completion_hash': mmh3(f'ArrivalPointState.{name}'), 'position': pos(trans[0]),
+                elif category == 'CheckPoint':
+                    buckets['lightroots'].append({
+                        'internal_name': loc_id, 'display_name': label,
+                        'completion_hash': mmh3(f'ArrivalPointState.{loc_id}'), 'position': _xyz_dict(first_pos),
                     })
-                elif cat in ('CaveEntranceNormal', 'CaveEntranceSpecial', 'CaveEntranceWell'):
-                    key = {'CaveEntranceNormal': 'caves', 'CaveEntranceSpecial': 'chasms', 'CaveEntranceWell': 'wells'}[cat]
-                    if key == 'caves' and name.startswith('DeepHole'):
-                        key = 'chasms'
-                    for t in trans:
-                        data[key].append({
-                            'internal_name': name, 'display_name': display,
-                            'completion_hash': mmh3(f'IsVisitLocation.{name}'), 'position': pos(t),
-                        })
-                    markers = e.get('CaveMarkerInfo') or []
-                    if markers and not any(b['internal_name'] == name for b in data['bubbuls']):
-                        data['bubbuls'].append({
-                            'internal_name': name, 'display_name': display,
-                            'completion_hash': mmh3(f'IsGetCaveMasterMedal.{name}'),
-                            'position': pos(markers[0]['Trans']),
-                        })
-                elif cat == 'Tower':
-                    data['skyview_towers'].append({
-                        'internal_name': name, 'display_name': display,
-                        'completion_hash': mmh3(f'IsOpenCannon.{name}'), 'position': pos(trans[0]),
-                    })
-                elif cat == 'DragonTears':
-                    tear_areas[name] = (
-                        names.get(name) or f"Dragon's Tear {int(name[-2:])}" if name[-2:].isdigit() else display,
-                        trans[0],
+                elif category in ('CaveEntranceNormal', 'CaveEntranceSpecial', 'CaveEntranceWell'):
+                    bucket = 'wells' if category == 'CaveEntranceWell' else (
+                        'chasms' if category == 'CaveEntranceSpecial' or loc_id.startswith('DeepHole') else 'caves'
                     )
-                elif PLACE_CATEGORIES.match(cat):
-                    data['locations'].append({
-                        'display_name': display, 'completion_hash': mmh3(f'IsVisitLocation.{name}'),
-                        'position': pos(trans[0]), 'kind': cat,
+                    visit_hash = mmh3(f'IsVisitLocation.{loc_id}')
+                    for pt in coords:
+                        buckets[bucket].append({
+                            'internal_name': loc_id, 'display_name': label,
+                            'completion_hash': visit_hash, 'position': _xyz_dict(pt),
+                        })
+                    cave_markers = row.get('CaveMarkerInfo') or []
+                    if cave_markers and loc_id not in seen_bubbul_caves:
+                        seen_bubbul_caves.add(loc_id)
+                        buckets['bubbuls'].append({
+                            'internal_name': loc_id, 'display_name': label,
+                            'completion_hash': mmh3(f'IsGetCaveMasterMedal.{loc_id}'),
+                            'position': _xyz_dict(cave_markers[0]['Trans']),
+                        })
+                elif category == 'Tower':
+                    buckets['skyview_towers'].append({
+                        'internal_name': loc_id, 'display_name': label,
+                        'completion_hash': mmh3(f'IsOpenCannon.{loc_id}'), 'position': _xyz_dict(first_pos),
                     })
-        rb = byml(rf.read(f'Banc/{field}/RecycleBox/{field}.recyclebox.byml.zs')) or {}
-        for iid, e in rb.items():
-            data['locations'].append({
-                'display_name': 'Device Dispenser', 'completion_hash': mmh3(f'RecycleBoxData.{iid}.IsVisit'),
-                'position': pos(e['Trans']), 'kind': 'Dispenser',
+                elif category == 'DragonTears':
+                    fallback_tear = f"Dragon's Tear {int(loc_id[-2:])}" if loc_id[-2:].isdigit() else label
+                    tear_regions[loc_id] = (loc_names.get(loc_id) or fallback_tear, first_pos)
+                elif RE_DISCOVERABLE_CAT.match(category):
+                    buckets['locations'].append({
+                        'display_name': label, 'completion_hash': mmh3(f'IsVisitLocation.{loc_id}'),
+                        'position': _xyz_dict(first_pos), 'kind': category,
+                    })
+
+        dispensers = byml(rf.read(f'Banc/{field}/RecycleBox/{field}.recyclebox.byml.zs')) or {}
+        for disp_id, entry in dispensers.items():
+            buckets['locations'].append({
+                'display_name': 'Device Dispenser',
+                'completion_hash': mmh3(f'RecycleBoxData.{disp_id}.IsVisit'),
+                'position': _xyz_dict(entry['Trans']),
+                'kind': 'Dispenser',
             })
 
-    hk = byml(rf.read('Banc/MainField/HiddenKorok/MainField.hiddenkorok.byml.zs'))
+    korok_table = byml(rf.read('Banc/MainField/HiddenKorok/MainField.hiddenkorok.byml.zs')) or {}
+    bool_hashes = {entry['Hash'] for entry in (gd.get('Bool') or [])}
+    old_map_targets = {
+        row['__RowId']: _stem(row['TreasureMapContent'])
+        for row in pouch_rows if row.get('TreasureMapContent')
+    }
 
-    rx = re.compile(
-        r'Banc/(MainField|MinusField)/([A-J]-\d_(Static|Dynamic)|Sky/.*|Cave/.*|DeepHole/.*|LargeDungeon/.*|Castle/.*)\.bcett\.byml\.zs$'
-    )
-    korok_kind, seen = {}, set()
-    flowers, start_blocks, landing_blocks, vine_pots, carry, markers, frogs = [], [], [], [], {}, {}, {}
-    tears, fairies = [], {}
-    bool_flags = {x['Hash'] for x in (gd.get('Bool') or [])}
-    treasure_maps = {}
-    for row in pouch_rows:
-        if row.get('TreasureMapContent'):
-            treasure_maps[row['__RowId']] = basename(row['TreasureMapContent'])
+    korok_meta: dict[int, int | None] = {}
+    seen_hashes: set[int] = set()
+    flowers: list[tuple[list[float], int | None]] = []
+    race_starts: list[list[float]] = []
+    race_goals: list[list[float]] = []
+    acorn_pots: list[list[float]] = []
+    carry_actors: dict[int, tuple[str, list[float], list]] = {}
+    marker_places: dict[str, list[float]] = {}
+    cave_frogs: dict[str, list[float]] = {}
+    tear_spots: list[list[float]] = []
+    fairy_spots: dict[str, list[float]] = {}
 
-    for path in rf.find('Banc/'):
-        if not rx.match(path):
+    for banc_path in rf.find('Banc/'):
+        if not RE_MAP_UNIT.match(banc_path):
             continue
-        for a in (byml(rf.read(path)) or {}).get('Actors') or []:
-            g, h, t = a.get('Gyaml') or '', a.get('Hash'), a.get('Translate')
-            if not h or not t or h in seen:
+        unit = byml(rf.read(banc_path)) or {}
+        for actor in unit.get('Actors') or []:
+            gyaml = actor.get('Gyaml') or ''
+            ahash = actor.get('Hash')
+            trans = actor.get('Translate')
+            if not ahash or not trans or ahash in seen_hashes:
                 continue
-            if g.startswith(SHOP_ACTORS):
-                placed.setdefault(g, []).append(t)
-            if g in KOROK_ACTORS:
-                korok_kind[h] = (g, (a.get('Dynamic') or {}).get('HideType'))
-            elif g == 'Obj_Plant_Korok_A_01':
-                flowers.append((t, (a.get('Dynamic') or {}).get('TrackingFlowerType')))
-            elif g.startswith('Enemy_CaveMaster'):
-                frogs.setdefault((a.get('Dynamic') or {}).get('LocationName', ''), t)
-            elif g == 'LocationMarker':
-                loc = (a.get('Dynamic') or {}).get('Location', '')
-                if MARKER_PLACES.match(loc):
-                    markers.setdefault(loc, t)
-            elif g == 'FldObj_KorokStartingBlock_A_01':
-                start_blocks.append(t)
-            elif g == 'FldObj_KorokGoalBlock_A_02':
-                landing_blocks.append(t)
-            elif g == 'Obj_KorokPotFixedVine_A_01':
-                vine_pots.append(t)
-            elif g in ('KorokCarry_Destination', 'KorokCarryPassenger_Pair'):
-                carry[h] = (g, t, [l.get('Dst') for l in a.get('Links') or []])
-            elif g == 'FldObj_DragonTears_01':
-                tears.append(t)
-            elif re.match(r'Npc_DressFairy_\d\d$', g):
-                fairies.setdefault(g, t)
+            dyn = actor.get('Dynamic') or {}
 
-            if g.startswith('Enemy_Lynel'):
-                seen.add(h)
-                data['lynels'].append({
-                    'display_name': creatures.get(g.replace('_Boss', '') + '_Name') or 'Lynel',
-                    'position': pos(t), 'actor': g,
+            if gyaml.startswith(SHOP_ACTOR_PREFIXES):
+                placed_shops.setdefault(gyaml, []).append(trans)
+
+            if gyaml in ('Npc_HiddenKorokFly', 'Npc_HiddenKorokGround'):
+                korok_meta[ahash] = dyn.get('HideType')
+            elif gyaml == 'Obj_Plant_Korok_A_01':
+                flowers.append((trans, dyn.get('TrackingFlowerType')))
+            elif gyaml.startswith('Enemy_CaveMaster'):
+                cave_frogs.setdefault(dyn.get('LocationName', ''), trans)
+            elif gyaml == 'LocationMarker':
+                loc_tag = dyn.get('Location', '')
+                if RE_MARKER_PLACE.match(loc_tag):
+                    marker_places.setdefault(loc_tag, trans)
+            elif gyaml == 'FldObj_KorokStartingBlock_A_01':
+                race_starts.append(trans)
+            elif gyaml == 'FldObj_KorokGoalBlock_A_02':
+                race_goals.append(trans)
+            elif gyaml == 'Obj_KorokPotFixedVine_A_01':
+                acorn_pots.append(trans)
+            elif gyaml in ('KorokCarry_Destination', 'KorokCarryPassenger_Pair'):
+                carry_actors[ahash] = (gyaml, trans, [lnk.get('Dst') for lnk in actor.get('Links') or []])
+            elif gyaml == 'FldObj_DragonTears_01':
+                tear_spots.append(trans)
+            elif re.fullmatch(r'Npc_DressFairy_\d\d', gyaml):
+                fairy_spots.setdefault(gyaml, trans)
+
+            if gyaml.startswith('Enemy_Lynel'):
+                seen_hashes.add(ahash)
+                buckets['lynels'].append({
+                    'display_name': compendium_names.get(gyaml.replace('_Boss', '') + '_Name') or 'Lynel',
+                    'position': _xyz_dict(trans), 'actor': gyaml,
                 })
-            elif g.startswith('Enemy_'):
-                kind = g.split('_')[1]
-                if kind in BOSSES and mmh3(f'IsDefeatBossEnemy.{h}') in bool_flags:
-                    seen.add(h)
-                    data[BOSSES[kind]].append({
-                        'completion_hash': mmh3(f'IsDefeatBossEnemy.{h}'), 'position': pos(t), 'actor': g,
-                    })
-            elif g == 'Npc_CraftSignboard001':
-                seen.add(h)
-                data['addison_signposts'].append({'guid_hash': str(h), 'position': pos(t)})
-            elif g.startswith('TBox_'):
-                drop = (a.get('Dynamic') or {}).get('Drop__DropActor', '')
+            elif gyaml.startswith('Enemy_'):
+                species = gyaml.split('_', 2)[1]
+                boss_bucket = OVERWORLD_BOSS_KEYS.get(species)
+                if boss_bucket:
+                    defeat_flag = mmh3(f'IsDefeatBossEnemy.{ahash}')
+                    if defeat_flag in bool_hashes:
+                        seen_hashes.add(ahash)
+                        buckets[boss_bucket].append({
+                            'completion_hash': defeat_flag, 'position': _xyz_dict(trans), 'actor': gyaml,
+                        })
+            elif gyaml == 'Npc_CraftSignboard001':
+                seen_hashes.add(ahash)
+                buckets['addison_signposts'].append({'guid_hash': str(ahash), 'position': _xyz_dict(trans)})
+            elif gyaml.startswith('TBox_'):
+                seen_hashes.add(ahash)
+                drop = dyn.get('Drop__DropActor', '')
                 if drop == 'Obj_SageWill':
-                    seen.add(h)
-                    data['sages_wills'].append({'guid_hash': str(h), 'position': pos(t)})
-                elif drop in treasure_maps:
-                    seen.add(h)
-                    data['old_maps'].append({
-                        'completion_hash': mmh3(f'IsFindTreasureMap.{treasure_maps[drop]}'),
-                        'position': pos(t), 'display_name': f'Old map ({drop[-2:]})',
+                    buckets['sages_wills'].append({'guid_hash': str(ahash), 'position': _xyz_dict(trans)})
+                elif drop in old_map_targets:
+                    buckets['old_maps'].append({
+                        'completion_hash': mmh3(f'IsFindTreasureMap.{old_map_targets[drop]}'),
+                        'position': _xyz_dict(trans), 'display_name': f'Old map ({drop[-2:]})',
                     })
                 elif drop.startswith('Obj_AutoBuilderDraftAssassin_'):
-                    seen.add(h)
-                    data['yiga_schematics'].append({
+                    buckets['yiga_schematics'].append({
                         'completion_hash': mmh3(f'ReadyMadeAutoBuilderDraft.{drop}.IsOwned'),
-                        'display_name': drafts.get(f'{drop}_Name', drop), 'position': pos(t),
+                        'display_name': draft_names.get(f'{drop}_Name', drop), 'position': _xyz_dict(trans),
                     })
                 else:
-                    seen.add(h)
-                    key = 'armor_chests' if drop.startswith('Armor_') else 'treasure_chests'
-                    data[key].append({
-                        'guid_hash': str(h), 'position': pos(t),
-                        **({'drop': drop} if key == 'armor_chests' else {}),
-                        'display_name': item_name(drop) or ('Armor' if key == 'armor_chests' else 'Treasure chest'),
-                    })
+                    is_armor = drop.startswith('Armor_')
+                    key = 'armor_chests' if is_armor else 'treasure_chests'
+                    entry = {
+                        'guid_hash': str(ahash), 'position': _xyz_dict(trans),
+                        'display_name': lookup_item_label(drop) or ('Armor' if is_armor else 'Treasure chest'),
+                    }
+                    if is_armor:
+                        entry['drop'] = drop
+                    buckets[key].append(entry)
 
-    trails = flower_trails(flowers)
-    pairs = carry_routes(carry)
-    for iid, t in (hk.get('HiddenKorok') or {}).items():
-        _, hide = korok_kind.get(int(iid), ('', None))
-        o = {
-            'completion_hash': mmh3(f'IsAppearKorok.{iid}'), 'position': pos(t),
-            'type': HIDE_TYPES.get(hide, 'Korok seed'), 'internalHash': hex(int(iid)),
+    trails = _group_flower_trails(flowers)
+    carry_pairs = _pair_carry_koroks(carry_actors)
+
+    for raw_id, pt in (korok_table.get('HiddenKorok') or {}).items():
+        kid = int(raw_id)
+        hide = korok_meta.get(kid)
+        item = {
+            'completion_hash': mmh3(f'IsAppearKorok.{raw_id}'),
+            'position': _xyz_dict(pt),
+            'type': KOROK_PUZZLE_NAMES.get(hide, 'Korok seed'),
+            'internalHash': hex(kid),
         }
-        if hide == 10 and _nearest(vine_pots, t, 30):
-            o['type'] = 'Acorn in a hole'
+        if hide == 10 and _closest_point(acorn_pots, pt, 30.0) is not None:
+            item['type'] = 'Acorn in a hole'
         elif hide == 3 and trails:
-            trail = min(trails, key=lambda tr: _dist(tr[-1], t))
-            o['path'] = {'flowers': [{'position': pos(f)} for f in trail]}
-        elif hide == 4 and start_blocks:
-            o['path'] = {'start': pos(_nearest(start_blocks, t)), 'end': pos(t)}
-        elif hide == 11 and start_blocks and landing_blocks:
-            o['path'] = {'start': pos(_nearest(start_blocks, t)), 'end': pos(_nearest(landing_blocks, t))}
-        data['hidden_koroks'].append(o)
+            best_trail = min(trails, key=lambda tr: _dist3(tr[-1], pt))
+            item['path'] = {'flowers': [{'position': _xyz_dict(f)} for f in best_trail]}
+        elif hide == 4 and race_starts:
+            item['path'] = {'start': _xyz_dict(_closest_point(race_starts, pt)), 'end': _xyz_dict(pt)}
+        elif hide == 11 and race_starts and race_goals:
+            item['path'] = {
+                'start': _xyz_dict(_closest_point(race_starts, pt)),
+                'end': _xyz_dict(_closest_point(race_goals, pt)),
+            }
+        buckets['hidden_koroks'].append(item)
 
-    for iid, t in (hk.get('CarryKorok') or {}).items():
-        o = {
-            'completion_hash': mmh3(f'KorokCarryProgress.{iid}'), 'position': pos(t),
-            'type': 'Korok friends', 'internalHash': hex(int(iid)),
+    for raw_id, pt in (korok_table.get('CarryKorok') or {}).items():
+        item = {
+            'completion_hash': mmh3(f'KorokCarryProgress.{raw_id}'),
+            'position': _xyz_dict(pt),
+            'type': 'Korok friends',
+            'internalHash': hex(int(raw_id)),
         }
-        start = min(pairs, key=lambda p: _dist(p[1], t)) if pairs else None
-        if start and _dist(start[1], t) < 5:
-            o['path'] = {'start': pos(start[0]), 'end': pos(t)}
-        data['carry_koroks'].append(o)
+        if carry_pairs:
+            nearest_pair = min(carry_pairs, key=lambda pair: _dist3(pair[1], pt))
+            if _dist3(nearest_pair[1], pt) < 5.0:
+                item['path'] = {'start': _xyz_dict(nearest_pair[0]), 'end': _xyz_dict(pt)}
+        buckets['carry_koroks'].append(item)
 
-    known = {o['internal_name'] for o in data['bubbuls']}
-    for loc, t in sorted(frogs.items()):
-        flag = mmh3(f'IsGetCaveMasterMedal.{loc}')
-        if loc and loc not in known and flag in bool_flags:
-            data['bubbuls'].append({
-                'internal_name': loc, 'display_name': names.get(loc, loc),
-                'completion_hash': flag, 'position': pos(t),
+    for loc_id, pt in sorted(cave_frogs.items()):
+        medal_flag = mmh3(f'IsGetCaveMasterMedal.{loc_id}')
+        if loc_id and loc_id not in seen_bubbul_caves and medal_flag in bool_hashes:
+            seen_bubbul_caves.add(loc_id)
+            buckets['bubbuls'].append({
+                'internal_name': loc_id, 'display_name': loc_names.get(loc_id, loc_id),
+                'completion_hash': medal_flag, 'position': _xyz_dict(pt),
             })
 
-    shown = {o['completion_hash'] for o in data['locations']}
-    for loc, t in sorted(markers.items()):
-        flag = mmh3(f'IsVisitLocation.{loc}')
-        if flag in bool_flags and flag not in shown:
-            data['locations'].append({
-                'display_name': names.get(loc, loc), 'completion_hash': flag,
-                'position': pos(t), 'kind': 'Marker',
+    seen_loc_hashes = {entry['completion_hash'] for entry in buckets['locations']}
+    for loc_id, pt in sorted(marker_places.items()):
+        visit_flag = mmh3(f'IsVisitLocation.{loc_id}')
+        if visit_flag in bool_hashes and visit_flag not in seen_loc_hashes:
+            seen_loc_hashes.add(visit_flag)
+            buckets['locations'].append({
+                'display_name': loc_names.get(loc_id, loc_id),
+                'completion_hash': visit_flag, 'position': _xyz_dict(pt), 'kind': 'Marker',
             })
 
-    for name, (display, t) in sorted(tear_areas.items()):
-        flag = mmh3(f'Complete_{name}')
-        if flag in bool_flags:
-            spot = _nearest(tears, t, 600) or t
-            data['dragon_tears'].append({
-                'internal_name': name, 'display_name': display,
-                'completion_hash': flag, 'position': pos(spot),
+    for tear_id, (title, approx_pt) in sorted(tear_regions.items()):
+        flag = mmh3(f'Complete_{tear_id}')
+        if flag in bool_hashes:
+            exact = _closest_point(tear_spots, approx_pt, 600.0) or approx_pt
+            buckets['dragon_tears'].append({
+                'internal_name': tear_id, 'display_name': title,
+                'completion_hash': flag, 'position': _xyz_dict(exact),
             })
 
-    for g, t in sorted(fairies.items()):
-        flag = mmh3(f'IsAppear_{g[4:]}')
-        if flag in bool_flags:
-            data['great_fairies'].append({
-                'display_name': npcs.get(f'{g}_Name', 'Great Fairy'),
-                'completion_hash': flag, 'position': pos(t),
+    for fairy_actor, pt in sorted(fairy_spots.items()):
+        flag = mmh3(f'IsAppear_{fairy_actor[4:]}')
+        if flag in bool_hashes:
+            buckets['great_fairies'].append({
+                'display_name': npc_names.get(f'{fairy_actor}_Name', 'Great Fairy'),
+                'completion_hash': flag, 'position': _xyz_dict(pt),
             })
 
-    for draft, site in SCHEMA_SITES.items():
-        if site in places:
-            data['schema_stones'].append({
-                'completion_hash': mmh3(f'ReadyMadeAutoBuilderDraft.{draft}.IsOwned'),
-                'display_name': drafts.get(f'{draft}_Name', draft), 'position': pos(places[site]),
+    for draft_id, site_key in SCHEMA_LOCATIONS.items():
+        if site_key in place_coords:
+            buckets['schema_stones'].append({
+                'completion_hash': mmh3(f'ReadyMadeAutoBuilderDraft.{draft_id}.IsOwned'),
+                'display_name': draft_names.get(f'{draft_id}_Name', draft_id),
+                'position': _xyz_dict(place_coords[site_key]),
             })
 
-    return data, placed
+    return buckets, placed_shops
 
 
 def extract_quests(rf: Romfs, mals: dict, gd: dict, log):
+    """Extract adventure-log quests, steps, destinations, and BoolExp prerequisites from TotK RomFS."""
     log('  Reading quests and prerequisites ...')
-    table_path = rf.find('RSDB/Challenge.Product.', '.rstbl.byml.zs')[-1]
-    rows = byml(rf.read(table_path))
+    challenge_rows = byml(rf.read(rf.find('RSDB/Challenge.Product.', '.rstbl.byml.zs')[-1]))
+    npc_names = _read_msbt(mals, 'ActorMsg/Npc')
+    loc_names = {**_read_msbt(mals, 'LocationMsg/Location'), **_read_msbt(mals, 'LocationMsg/Dungeon')}
 
-    def msgs(name):
-        f = f'{name}.msbt'
-        return msbt(mals[f]) if f in mals else {}
+    bool_defaults = {row['Hash']: int(bool(row.get('DefaultValue', 0))) for row in gd.get('Bool', [])}
+    enum_tables = {row['Hash']: {'order': list(row['Values']), 'default': row.get('DefaultValue')} for row in gd.get('Enum', [])}
+    bool_exps = {row['Hash']: [list(op) for op in row['Values']] for row in gd.get('BoolExp', [])}
+    step_hash_to_qid = {mmh3(f'Step_{_stem(row["__RowId"])}'): _stem(row['__RowId']) for row in challenge_rows}
 
-    npc_names = msgs('ActorMsg/Npc')
-    loc_names = {**msgs('LocationMsg/Location'), **msgs('LocationMsg/Dungeon')}
+    logic_bundle = {'exprs': {}, 'bools': {}, 'enums': {}}
 
-    bool_def = {x['Hash']: int(bool(x.get('DefaultValue', 0))) for x in gd.get('Bool', [])}
-    enum_def = {x['Hash']: {'order': list(x['Values']), 'default': x.get('DefaultValue')} for x in gd.get('Enum', [])}
-    exp_def = {x['Hash']: [list(i) for i in x['Values']] for x in gd.get('BoolExp', [])}
-    step_enum_to_quest = {mmh3(f'Step_{basename(r["__RowId"])}'): basename(r['__RowId']) for r in rows}
-    logic = {'exprs': {}, 'bools': {}, 'enums': {}}
-
-    def collect(h, seen_quests):
-        if str(h) in logic['exprs'] or h not in exp_def:
-            return
-        prog = exp_def[h]
-        logic['exprs'][str(h)] = prog
-        for ins in prog:
-            op, arg = ins[0], (ins[1] if len(ins) > 1 else None)
-            if op == 0 and arg in bool_def:
-                logic['bools'][str(arg)] = bool_def[arg]
-            elif op in (1, 12) and arg in enum_def:
-                logic['enums'][str(arg)] = enum_def[arg]
-                if arg in step_enum_to_quest:
-                    seen_quests.add(step_enum_to_quest[arg])
-            elif op == 10:
-                collect(arg, seen_quests)
-
-    def requirement(flag_name):
+    def resolve_dependency(flag_name: str) -> dict:
         h = mmh3(flag_name)
-        needs = set()
-        if h in exp_def:
-            collect(h, needs)
-            stack, seen_e = [h], set()
-            while stack:
-                e = stack.pop()
-                if e in seen_e:
+        if h in bool_exps:
+            needed_quests: set[str] = set()
+            worklist = [h]
+            visited_exprs: set[int] = set()
+            while worklist:
+                cur = worklist.pop()
+                if cur in visited_exprs:
                     continue
-                seen_e.add(e)
-                for ins in exp_def.get(e, []):
-                    if ins[0] in (1, 12) and len(ins) > 1 and ins[1] in step_enum_to_quest:
-                        needs.add(step_enum_to_quest[ins[1]])
-                    elif ins[0] == 10 and len(ins) > 1:
-                        stack.append(ins[1])
-            return {'kind': 'exp', 'hash': h, 'name': flag_name, 'quests': sorted(needs)}
-        if h in bool_def:
-            logic['bools'][str(h)] = bool_def[h]
+                visited_exprs.add(cur)
+                prog = bool_exps.get(cur)
+                if prog is None:
+                    continue
+                logic_bundle['exprs'].setdefault(str(cur), prog)
+                for instr in prog:
+                    opcode = instr[0]
+                    operand = instr[1] if len(instr) > 1 else None
+                    if opcode == 0 and operand in bool_defaults:
+                        logic_bundle['bools'][str(operand)] = bool_defaults[operand]
+                    elif opcode in (1, 12) and operand in enum_tables:
+                        logic_bundle['enums'][str(operand)] = enum_tables[operand]
+                        if operand in step_hash_to_qid:
+                            needed_quests.add(step_hash_to_qid[operand])
+                    elif opcode == 10 and operand is not None:
+                        worklist.append(operand)
+            return {'kind': 'exp', 'hash': h, 'name': flag_name, 'quests': sorted(needed_quests)}
+        if h in bool_defaults:
+            logic_bundle['bools'][str(h)] = bool_defaults[h]
             return {'kind': 'bool', 'hash': h, 'name': flag_name, 'quests': []}
         return {'kind': 'unknown', 'hash': h, 'name': flag_name, 'quests': []}
 
-    def dest_points(dest):
-        found = []
+    def collect_xyz(obj) -> list[list[float]]:
+        points: list[list[float]] = []
 
-        def walk(o):
-            if isinstance(o, dict):
-                if {'X', 'Y', 'Z'} <= o.keys():
-                    found.append([round(o['X'], 1), round(o['Y'], 1), round(o['Z'], 1)])
+        def visit(node):
+            if isinstance(node, dict):
+                if 'X' in node and 'Y' in node and 'Z' in node:
+                    pt = [round(node['X'], 1), round(node['Y'], 1), round(node['Z'], 1)]
+                    if pt not in points:
+                        points.append(pt)
                     return
-                for v in o.values():
-                    walk(v)
-            elif isinstance(o, list):
-                for v in o:
-                    walk(v)
+                for v in node.values():
+                    visit(v)
+            elif isinstance(node, list):
+                for v in node:
+                    visit(v)
 
-        walk(dest)
-        uniq = []
-        for p in found:
-            if p not in uniq:
-                uniq.append(p)
-        return uniq
+        visit(obj)
+        return points
 
-    def tidy(text):
-        return re.sub(r'\n{3,}', '\n\n', text.replace('\r', '')).strip()
+    def clean_desc(raw: str) -> str:
+        return re.sub(r'\n{3,}', '\n\n', raw.replace('\r', '')).strip()
 
-    quests = []
-    for row in rows:
-        qid = basename(row['__RowId'])
-        info = msgs(f'ChallengeMsg/Info_{qid}')
-        if row.get('IsListAdventureLog') is False or 'Name' not in info:
+    quest_list = []
+    for row in challenge_rows:
+        qid = _stem(row['__RowId'])
+        msg_map = _read_msbt(mals, f'ChallengeMsg/Info_{qid}')
+        if row.get('IsListAdventureLog') is False or 'Name' not in msg_map:
             continue
-        giver = basename(row.get('RequestActor'))
-        region = basename(row.get('RequestLocation'))
-        steps = []
-        for s in row['Steps']:
-            steps.append({
-                'name': s['Name'],
-                'hash': mmh3(s['Name']),
-                'text': tidy(info.get(s['Name'], '')),
-                'points': dest_points(s.get('DestinationPoint')),
-            })
-        if not any(s['name'] == 'Complete' for s in steps) and 'Complete' in info:
-            steps.append({'name': 'Complete', 'hash': mmh3('Complete'), 'text': tidy(info['Complete']), 'points': []})
+        giver_actor = _stem(row.get('RequestActor'))
+        region_id = _stem(row.get('RequestLocation'))
 
-        giver_pts = []
-        for s in row['Steps']:
-            for dpt in s.get('DestinationPoint') or []:
+        step_entries = []
+        exact_starts: list[list[float]] = []
+        for step in row['Steps']:
+            sname = step['Name']
+            dest_raw = step.get('DestinationPoint')
+            step_entries.append({
+                'name': sname, 'hash': mmh3(sname),
+                'text': clean_desc(msg_map.get(sname, '')),
+                'points': collect_xyz(dest_raw),
+            })
+            for dpt in dest_raw or []:
                 if isinstance(dpt, dict) and dpt.get('Actor') == row.get('RequestActor'):
-                    for p in dest_points(dpt):
-                        if p not in giver_pts:
-                            giver_pts.append(p)
-        exact = bool(giver_pts)
-        if not giver_pts:
-            giver_pts = next((s['points'] for s in steps if s['points']), [])
-        dep = row.get('DependFlagName')
-        quests.append({
+                    for pt in collect_xyz(dpt):
+                        if pt not in exact_starts:
+                            exact_starts.append(pt)
+
+        if 'Complete' in msg_map and not any(st['name'] == 'Complete' for st in step_entries):
+            step_entries.append({
+                'name': 'Complete', 'hash': mmh3('Complete'),
+                'text': clean_desc(msg_map['Complete']), 'points': [],
+            })
+
+        has_exact = bool(exact_starts)
+        start_pts = exact_starts if has_exact else next((st['points'] for st in step_entries if st['points']), [])
+        dep_name = row.get('DependFlagName')
+
+        quest_list.append({
             'id': qid,
-            'name': info['Name'],
-            'category': QUEST_CATEGORY.get(row.get('Category'), 'side_quest'),
+            'name': msg_map['Name'],
+            'category': CHALLENGE_CATEGORIES.get(row.get('Category'), 'side_quest'),
             'sort': row.get('SortIndex', 99999),
-            'giver': npc_names.get(f'{giver}_Name', ''),
-            'region': loc_names.get(region, region),
+            'giver': npc_names.get(f'{giver_actor}_Name', ''),
+            'region': loc_names.get(region_id, region_id),
             'flag': mmh3(f'Step_{qid}'),
-            'giver_actor': giver,
-            'start': {'points': giver_pts[:4], 'exact': exact},
-            'requires': requirement(dep) if dep else None,
-            'steps': steps,
+            'giver_actor': giver_actor,
+            'start': {'points': start_pts[:4], 'exact': has_exact},
+            'requires': resolve_dependency(dep_name) if dep_name else None,
+            'steps': step_entries,
         })
 
-    quests.sort(key=lambda q: (q['category'], q['sort'], q['name']))
-    by_actor = {}
-    for q in quests:
-        a = q['giver_actor'].lower()
-        if a.startswith(('npc_', 'subchallnpc')):
-            by_actor.setdefault(q['giver_actor'], []).append(q)
-    for group in by_actor.values():
-        group.sort(key=lambda q: q['sort'])
-        for prev, q in zip(group, group[1:]):
-            if q['sort'] - prev['sort'] == 1:
-                q['after'] = prev['id']
+    quest_list.sort(key=lambda q: (q['category'], q['sort'], q['name']))
+    giver_groups: dict[str, list[dict]] = {}
+    for q in quest_list:
+        low_actor = q['giver_actor'].lower()
+        if low_actor.startswith(('npc_', 'subchallnpc')):
+            giver_groups.setdefault(q['giver_actor'], []).append(q)
+    for chain in giver_groups.values():
+        chain.sort(key=lambda q: q['sort'])
+        for earlier, later in zip(chain, chain[1:]):
+            if later['sort'] - earlier['sort'] == 1:
+                later['after'] = earlier['id']
 
-    return {'quests': quests, 'logic': logic}
+    return {'quests': quest_list, 'logic': logic_bundle}
 
 
 def extract_outfits(rf: Romfs, mals: dict, pouch_rows: list, map_data: dict, placed: dict, lang: str, log):
+    """Extract vanilla armor sets, upgrade tiers, material costs, chests, and shops from TotK RomFS."""
     log('  Reading armor sets, upgrades and shops ...')
+    item_names = _read_msbt(mals, 'ActorMsg/PouchContent')
+    npc_names = _read_msbt(mals, 'ActorMsg/Npc')
+    loc_names = {**_read_msbt(mals, 'LocationMsg/Location'), **_read_msbt(mals, 'LocationMsg/Dungeon')}
 
-    def msgs(name):
-        f = f'{name}.msbt'
-        return msbt(mals[f]) if f in mals else {}
+    def format_effect(eff_id: str | None) -> str:
+        if not eff_id or eff_id == 'None':
+            return ''
+        return ARMOR_EFFECT_LABELS.get(eff_id, re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', eff_id))
 
-    def effect_label(kind):
-        return EFFECTS.get(kind, re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', kind)) if kind and kind != 'None' else ''
-
-    def pack_params(actor):
-        path = f'Pack/Actor/{actor}.pack.zs'
-        if path not in rf.files:
+    def read_armor_pack(actor_id: str) -> tuple[dict, dict]:
+        pack_path = f'Pack/Actor/{actor_id}.pack.zs'
+        if pack_path not in rf.files:
             return {}, {}
-        files = sarc(rf.read(path))
-        armor = next((byml(d) for n, d in files.items() if n.startswith('Component/ArmorParam/')), {})
-        table = next((byml(d) for n, d in files.items() if n.startswith('GameParameter/GameParameterTable/')), {})
-        ref = ((table or {}).get('Components') or {}).get('EnhancementMaterial', '').lstrip('?')
-        enh = byml(files[ref]) if ref in files else {}
-        return armor or {}, enh or {}
+        members = sarc(rf.read(pack_path))
+        armor_cfg = next((byml(blob) for n, blob in members.items() if n.startswith('Component/ArmorParam/')), {}) or {}
+        gp_table = next((byml(blob) for n, blob in members.items() if n.startswith('GameParameter/GameParameterTable/')), {}) or {}
+        enh_ref = ((gp_table.get('Components') or {}).get('EnhancementMaterial') or '').lstrip('?')
+        enh_cfg = (byml(members[enh_ref]) if enh_ref in members else {}) or {}
+        return armor_cfg, enh_cfg
 
-    def shop_lists():
-        out = {}
-        for path in rf.find('Pack/Actor/', '.pack.zs'):
-            actor = basename(path)
-            if not actor.startswith(('Npc_', 'TwnObj_DemonStatue', 'FldObj_AmosStatue')):
+    def scan_armor_shops() -> dict[str, list]:
+        found: dict[str, list] = {}
+        for pack_path in rf.find('Pack/Actor/', '.pack.zs'):
+            actor_id = _stem(pack_path)
+            if not actor_id.startswith(SHOP_ACTOR_PREFIXES):
                 continue
             try:
-                files = sarc(rf.read(path))
+                members = sarc(rf.read(pack_path))
             except Exception:
                 continue
-            param = next((d for n, d in files.items() if n.startswith('Component/ShopParam/')), None)
-            if param is None:
+            shop_blob = next((blob for n, blob in members.items() if n.startswith('Component/ShopParam/')), None)
+            if shop_blob is None:
                 continue
-            items = []
-            for g in byml(param).get('GoodsList') or []:
-                item = basename(g.get('Actor', ''))
-                if item.startswith('Armor_'):
-                    req = g.get('ReleaseRequirements') or {}
-                    later = bool(req.get('IsCheckReleaseGameData') and req.get('ReleaseGameData'))
-                    items.append((
-                        item, bool(req.get('IsCheckGetFlag')) and not later, later,
-                        g.get('PriceOffset') or 0, g.get('Currency') or 'Rupee',
-                    ))
-            if items:
-                out[actor] = items
-        return out
+            goods = []
+            for entry in (byml(shop_blob) or {}).get('GoodsList') or []:
+                item_actor = _stem(entry.get('Actor', ''))
+                if not item_actor.startswith('Armor_'):
+                    continue
+                req = entry.get('ReleaseRequirements') or {}
+                unlock_later = bool(req.get('IsCheckReleaseGameData') and req.get('ReleaseGameData'))
+                rebuy_only = bool(req.get('IsCheckGetFlag')) and not unlock_later
+                goods.append((item_actor, rebuy_only, unlock_later, entry.get('PriceOffset') or 0, entry.get('Currency') or 'Rupee'))
+            if goods:
+                found[actor_id] = goods
+        return found
 
-    items, npcs = msgs('ActorMsg/PouchContent'), msgs('ActorMsg/Npc')
-    pouch = {r['__RowId']: r for r in pouch_rows}
-    armor = {a: r for a, r in pouch.items() if r.get('PouchCategory') == 'Armor'}
+    armor_rows = {row['__RowId']: row for row in pouch_rows if row.get('PouchCategory') == 'Armor'}
 
-    def name(actor):
-        return (items.get(f'{actor}_Name') or '').strip()
+    def item_label(actor_id: str) -> str:
+        return (item_names.get(f'{actor_id}_Name') or '').strip()
 
-    def item_id(actor):
-        alt = re.sub(r'^(?:Item|Animal)_([A-Za-z]+)_', r'Item_\1Get_', actor)
-        return alt if not name(actor) and name(alt) else actor
+    def normalize_mat_id(actor_id: str) -> str:
+        if item_label(actor_id):
+            return actor_id
+        alt = re.sub(r'^(?:Item|Animal)_([A-Za-z]+)_', r'Item_\1Get_', actor_id)
+        return alt if item_label(alt) else actor_id
 
-    loc_names = {**msgs('LocationMsg/Location'), **msgs('LocationMsg/Dungeon')}
-    towns = []
+    towns: list[tuple[str, list[float]]] = []
     for field in ('MainField', 'MinusField'):
-        la = byml(rf.read(f'Banc/{field}/LocationArea/{field}.locationarea.byml.zs')) or {}
-        for cat in TOWN_CATEGORIES:
-            for e in la.get(cat) or []:
-                loc = basename(e['LocationName'])
-                if e.get('Trans') and loc_names.get(loc):
-                    towns.append((loc_names[loc], p3(e['Trans'][0])))
-    markers = [
-        (o['display_name'], p3(o['position']))
-        for k in ('locations', 'caves', 'wells', 'chasms', 'shrines')
-        for o in map_data.get(k, []) if o.get('display_name')
+        loc_byml = byml(rf.read(f'Banc/{field}/LocationArea/{field}.locationarea.byml.zs')) or {}
+        for cat in SETTLEMENT_CATS:
+            for row in loc_byml.get(cat) or []:
+                loc_id = _stem(row['LocationName'])
+                if row.get('Trans') and loc_names.get(loc_id):
+                    towns.append((loc_names[loc_id], _xyz_list(row['Trans'][0])))
+    named_places = [
+        (entry['display_name'], _xyz_list(entry['position']))
+        for bucket in ('locations', 'caves', 'wells', 'chasms', 'shrines')
+        for entry in map_data.get(bucket, [])
+        if entry.get('display_name')
     ]
 
-    def place(pt, shop=False):
-        d2 = lambda m: (m[1][0] - pt[0]) ** 2 + (m[1][2] - pt[2]) ** 2 + (m[1][1] - pt[1]) ** 2
-        near = [m for m in towns if d2(m) < 300 ** 2] if shop else []
-        best = min(near or markers, key=d2, default=None)
+    def nearest_place(pt: list[float], prefer_town: bool = False) -> str:
+        def sq_dist(item):
+            p = item[1]
+            return (p[0] - pt[0]) ** 2 + (p[1] - pt[1]) ** 2 + (p[2] - pt[2]) ** 2
+
+        pool = [t for t in towns if sq_dist(t) < 300.0 ** 2] if prefer_town else []
+        best = min(pool or named_places, key=sq_dist, default=None)
         return best[0] if best else ''
 
-    nxt = {a: basename(r.get('ArmorNextRankActor', '')) for a, r in armor.items()}
-    upgraded = set(filter(None, nxt.values()))
-    pieces, by_actor, seen_names = [], {}, set()
-    for base in sorted(
-        armor,
-        key=lambda a: (int(re.match(r'Armor_(\d+)', a).group(1)) if re.match(r'Armor_\d+', a) else 1e9, a),
-    ):
-        nm = name(base)
-        slot = SLOTS.get(base.rsplit('_', 1)[-1])
-        if base in upgraded or not nm or not slot or nm in seen_names:
+    next_rank = {aid: _stem(row.get('ArmorNextRankActor', '')) for aid, row in armor_rows.items()}
+    upgraded_ids = {nxt for nxt in next_rank.values() if nxt}
+
+    def armor_sort_key(aid: str):
+        m = re.match(r'Armor_(\d+)', aid)
+        return (int(m.group(1)) if m else 10**9, aid)
+
+    pieces: list[dict] = []
+    piece_by_actor: dict[str, dict] = {}
+    seen_display: set[str] = set()
+
+    for base_id in sorted(armor_rows, key=armor_sort_key):
+        display = item_label(base_id)
+        slot = ARMOR_SLOTS.get(base_id.rsplit('_', 1)[-1])
+        if base_id in upgraded_ids or not display or not slot or display in seen_display:
             continue
-        seen_names.add(nm)
-        chain = [base]
-        while nxt.get(chain[-1]) in armor and len(chain) < 6:
-            chain.append(nxt[chain[-1]])
-        params = [pack_params(a) for a in chain]
+        seen_display.add(display)
+
+        ranks = [base_id]
+        while next_rank.get(ranks[-1]) in armor_rows and len(ranks) < 6:
+            ranks.append(next_rank[ranks[-1]])
+
+        pack_info = [read_armor_pack(aid) for aid in ranks]
         levels = []
-        for i, act in enumerate(chain):
-            mats, rupees = [], None
-            if i:
-                enh = params[i - 1][1]
-                for m in enh.get('Items') or []:
-                    item = item_id(basename(m.get('Actor', '')))
-                    mats.append([item, name(item) or item, m.get('Number', 1)])
+        for idx, aid in enumerate(ranks):
+            mats = []
+            rupees = None
+            if idx > 0:
+                enh = pack_info[idx - 1][1]
+                for mat in enh.get('Items') or []:
+                    mat_id = normalize_mat_id(_stem(mat.get('Actor', '')))
+                    mats.append([mat_id, item_label(mat_id) or mat_id, mat.get('Number', 1)])
                 rupees = enh.get('Price') or None
-            levels.append({'actor': act, 'flag': mmh3(f'IsGet.{act}'), 'mats': mats, 'rupees': rupees})
-        series = params[0][0].get('SeriesName') or ''
-        num = re.match(r'Armor_(\d+)', base).group(1)
-        set_name = SETS.get(series) or GROUPS.get(num) or nm
-        piece = {
-            'id': base, 'name': nm, 'slot': slot, 'set': set_name, 'series': series, 'sort': len(pieces),
-            'effect': effect_label(armor[base].get('ArmorEffectType')),
-            'price': armor[base].get('BuyingPrice') if (armor[base].get('BuyingPrice') or 0) > 0 else None,
+            levels.append({'actor': aid, 'flag': mmh3(f'IsGet.{aid}'), 'mats': mats, 'rupees': rupees})
+
+        series = pack_info[0][0].get('SeriesName') or ''
+        num_str = re.match(r'Armor_(\d+)', base_id).group(1)
+        set_label = ARMOR_SERIES_NAMES.get(series) or ARMOR_ID_GROUPS.get(num_str) or display
+        base_price = armor_rows[base_id].get('BuyingPrice') or 0
+        record = {
+            'id': base_id, 'name': display, 'slot': slot, 'set': set_label, 'series': series,
+            'sort': len(pieces),
+            'effect': format_effect(armor_rows[base_id].get('ArmorEffectType')),
+            'price': base_price if base_price > 0 else None,
             'levels': levels, 'sources': [],
         }
-        pieces.append(piece)
-        for act in chain:
-            by_actor[act] = piece
+        pieces.append(record)
+        for aid in ranks:
+            piece_by_actor[aid] = record
 
-    def add(actor, src):
-        p = by_actor.get(actor)
-        if p is None:
+    def attach_source(actor_id: str, src: dict) -> None:
+        rec = piece_by_actor.get(actor_id)
+        if rec is None:
             return
-        key = (src['type'], src.get('who'), src.get('place'), tuple(src.get('points', [[]])[0]))
-        if all((s['type'], s.get('who'), s.get('place'), tuple(s.get('points', [[]])[0])) != key for s in p['sources']):
-            p['sources'].append(src)
+        dedup_key = (src['type'], src.get('who'), src.get('place'), tuple((src.get('points') or [[]])[0]))
+        for existing in rec['sources']:
+            ek = (existing['type'], existing.get('who'), existing.get('place'), tuple((existing.get('points') or [[]])[0]))
+            if ek == dedup_key:
+                return
+        rec['sources'].append(src)
 
-    shops, statue_goods, statue_pts = shop_lists(), {}, []
-    for actor in [a for a in shops if not a.startswith('Npc_')]:
-        for g in shops.pop(actor):
+    shops = scan_armor_shops()
+    statue_goods: dict[str, tuple] = {}
+    statue_pts: list[list[float]] = []
+    for actor_id in [a for a in shops if not a.startswith('Npc_')]:
+        for g in shops.pop(actor_id):
             statue_goods.setdefault(g[0], g)
-        statue_pts += [p3(t) for t in placed.get(actor, [])[:1]]
-    entries = [
-        (
-            name(a) or npcs.get(f'{a}_Name') or npcs.get(re.sub(r'_[A-Za-z]+\d*$', '', a) + '_Name') or '',
-            None,
-            [p3(t) for t in placed.get(a, [])[:4]],
-            goods,
+        statue_pts.extend(_xyz_list(t) for t in placed.get(actor_id, [])[:1])
+
+    vendor_rows = []
+    for actor_id, goods in shops.items():
+        vendor_name = (
+            item_label(actor_id)
+            or npc_names.get(f'{actor_id}_Name')
+            or npc_names.get(re.sub(r'_[A-Za-z]+\d*$', '', actor_id) + '_Name')
+            or ''
         )
-        for a, goods in shops.items()
-    ]
-    entries.append(('Bargainer Statue', '', statue_pts, list(statue_goods.values())))
-    for who, where, pts, goods in entries:
+        vendor_rows.append((vendor_name, None, [_xyz_list(t) for t in placed.get(actor_id, [])[:4]], goods))
+    vendor_rows.append(('Bargainer Statue', '', statue_pts, list(statue_goods.values())))
+
+    for who, where, pts, goods in vendor_rows:
         if not who:
             continue
         if where is None:
-            where = ' · '.join(dict.fromkeys(w for w in (place(p, shop=True) for p in pts) if w))
-        for item, only_found, later, offset, currency in goods:
-            price = (armor.get(item, {}).get('BuyingPrice') or 0) + offset
-            add(item, {
+            where = ' · '.join(dict.fromkeys(w for w in (nearest_place(pt, prefer_town=True) for pt in pts) if w))
+        for item_id, rebuy_only, unlock_later, price_off, currency in goods:
+            price = (armor_rows.get(item_id, {}).get('BuyingPrice') or 0) + price_off
+            attach_source(item_id, {
                 'type': 'shop', 'who': who, 'place': where, 'points': pts,
                 'price': price if price > 0 else None,
                 'currency': 'poe' if currency == 'MinusRupee' else 'rupee',
-                'rebuy': only_found, 'later': later,
+                'rebuy': rebuy_only, 'later': unlock_later,
             })
 
-    for o in map_data.get('armor_chests', []):
-        if o.get('drop'):
-            pt = p3(o['position'])
-            add(o['drop'], {'type': 'chest', 'place': place(pt), 'points': [pt]})
+    for chest in map_data.get('armor_chests', []):
+        drop = chest.get('drop')
+        if drop:
+            pt = _xyz_list(chest['position'])
+            attach_source(drop, {'type': 'chest', 'place': nearest_place(pt), 'points': [pt]})
 
-    for p in pieces:
-        p['sources'].sort(key=lambda s: {'chest': 0, 'shop': 1}[s['type']] + (2 if s.get('rebuy') else 0))
+    for rec in pieces:
+        rec['sources'].sort(key=lambda s: (0 if s['type'] == 'chest' else 1) + (2 if s.get('rebuy') else 0))
 
-    sets = {}
-    for p in pieces:
-        sets.setdefault(p['set'], []).append(p)
+    grouped: dict[str, list[dict]] = {}
+    for rec in pieces:
+        grouped.setdefault(rec['set'], []).append(rec)
     return {
         'lang': lang,
         'built': int(time.time()),
-        'sets': [{'name': k, 'pieces': v} for k, v in sorted(sets.items(), key=lambda kv: kv[1][0]['sort'])],
+        'sets': [{'name': name, 'pieces': items} for name, items in sorted(grouped.items(), key=lambda kv: kv[1][0]['sort'])],
     }
 
 

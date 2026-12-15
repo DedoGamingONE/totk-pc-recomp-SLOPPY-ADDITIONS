@@ -42,6 +42,18 @@ game's own snapshots at each in-game save and at each start, and your own).
 - **Unknown saves:** a save layout the companion does not know (a newer game update) is shown read-only, with its
   layout number.
 
+## Edit rupees
+
+Close the game, open **Saves**, and choose **Edit** beside a slot's rupee count. Enter a whole number
+from 0 to 999999 and choose **Back up and save**. The companion locks the profile, checks that the
+slot still matches the preview, and verifies a complete backup of that user's save. The backup appears
+under **Before an edit** and can be restored from the same page. Restoring it also restores the other
+slots for that user.
+
+Only the four-byte rupee field in the selected progress file can change. Keeping the same amount
+leaves the save and backup history untouched. Unknown layouts, ambiguous fields and slots with an
+outstanding game commit stay read-only. If a save changed since opening the page, reload before editing.
+
 ## Save manager
 
 The buttons on the Saves page change saves only with the game closed: each one takes the game's profile lock first,
@@ -49,7 +61,7 @@ and while the game runs they say so and change nothing. Every change makes a bac
 in the same format the game uses, so the game and the companion read each other's backups.
 
 - **Take a snapshot** puts a whole copy of your save into the store, with a name you choose. Your own backups and the
-  ones the companion makes before a change (*pre-restore*, *pre-import*) are kept until you delete them; the game's
+  ones the companion makes before a change (*pre-restore*, *pre-import*, *pre-edit*) are kept until you delete them; the game's
   own snapshots are kept and removed by the game, so the companion does not delete them.
 - **Restore** puts a backup back as your save after checking it against its manifest (a damaged backup is refused).
   Your current save becomes a *pre-restore* backup first. The swap survives a crash or power cut: the next start of
@@ -61,6 +73,32 @@ in the same format the game uses, so the game and the companion read each other'
   save layout it does not know, and archives with paths that leave the folder.
 - **Export as .zip** writes a `.zip` of your save to your Desktop, with the save files at the top of the zip as emulators and
   JKSV expect.
+
+## Compendium
+
+Open **Compendium** with the game closed or on another monitor while playing. If the install has no
+available map, choose the vanilla `romfs` folder containing `index.json` and `romfs.bin`. The companion
+remembers a successful choice. Cancelling leaves the previous map intact. No additional app is required.
+
+Search the selected layer, filter by category and click a place to see its coordinates. Surface uses the
+revealed map. Sky and Depths are previews. A save or backup supplies visit flags for the chosen slot.
+An unknown visit means the slot did not supply a verified flag.
+
+**Follow live position** temporarily requests coordinates from a running game. Select it each time
+you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
+A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
+The independent **F1 › General › Coordinates feed** setting stays as you set it. Older builds need
+that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.
+
+The companion renews a local request once a second next to the position file. On Windows this is
+`%LOCALAPPDATA%\TotK Recomp\live-position.json.request`. Linux uses
+`$XDG_RUNTIME_DIR/totk-recomp-live-position.json.request` or, without a desktop runtime directory,
+`$HOME/.local/state/totk-recomp/live-position.json.request`. No runtime network connection is involved.
+
+The setup kit compiles the port's CPU decoder on first use in each session. Run
+`python tests/companion_map_test.py` from the kit with the test file copied under `tests/` and
+`COMPANION_TEST_ROMFS` set to a private vanilla folder to include the real-input check.
+See the [map audit](map-feature-audit.md) for coverage and outstanding checks.
 
 ## Mods
 
@@ -113,7 +151,7 @@ while a page reads them). Deleting the folder resets the companion; it holds not
 
 The code is `installer/companion/` (see its `__init__.py`). Why this design, and what it replaced: the companion plan's
 host decision (a browser in app mode served by the setup's own Python, rather than WebView2): no new package in the
-setup's Python, one host for Windows and the AppImage, and the map's Leaflet page runs unchanged.
+setup's Python, one host for Windows and the AppImage, and the map uses the same Leaflet renderer.
 
 - The server listens on 127.0.0.1 only, on a random port. Every request must carry `Host: 127.0.0.1:<port>`, and every
   `/api/` call this run's token (header `X-Companion-Token`, or `?t=` for the event stream and downloads). POSTs

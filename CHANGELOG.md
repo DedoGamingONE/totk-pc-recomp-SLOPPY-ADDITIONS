@@ -87,6 +87,8 @@ The latest setup includes the features below. Each dated entry records what chan
   while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
   never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
   one you play.
+- **Companion › Saves** can edit rupees while the game is closed. It verifies a full backup first and
+  preserves other slots and unknown mod data.
 - **Companion › Saves, save manager:** back up your save under a name, restore any backup (your save is backed up
   first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
   folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
@@ -95,6 +97,9 @@ The latest setup includes the features below. Each dated entry records what chan
   deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
   open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
   untested, and UltraCam and WiiXLaunch are refused.
+- **Companion › Compendium** opens a searchable second-screen map from your own vanilla game files.
+  Choose a save or backup for visit flags. Sky and Depths are previews. Follow live position requests
+  coordinates temporarily without changing the game's own feed setting.
 - **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
   last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
   It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
