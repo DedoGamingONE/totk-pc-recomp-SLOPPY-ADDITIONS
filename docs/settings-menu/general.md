@@ -15,8 +15,8 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Console mode | [`operation_mode`](../../totk.ini.example#L620) | choice | docked | System mode reported to the game: docked or handheld. |
 | Keep running out of focus | [`assume_focus`](../../totk.ini.example#L274) | on/off | 1 | 1, the default: the game keeps running while you are in another window; the keyboard stays quiet until the window is in front again. |
 | Frame rate in the background | [`bg_fps`](../../totk.ini.example#L25) | choice | 0 | Frame limit while another window is in front or the game is minimised: 0 (off, the default) keeps fps_limit, or 10, 15, 20, 30 (5 to 60 here) to save power and leave the desktop the PC. |
-| Save commit backups | [`save_backups`](../../totk.ini.example#L957) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
-| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L960) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
+| Save commit backups | [`save_backups`](../../totk.ini.example#L960) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
+| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L963) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
 | Link coordinates | [`coords`](../../totk.ini.example#L284) | on/off | off | Live player position (x, y, z) in the top left corner, refreshed five times a second; made for live view support in the updated ZGW companion app map editions. |
 | Coordinates feed | [`coords_feed`](../../totk.ini.example#L288) | on/off | 0 | Writes the live player position (x, y, z) five times a second to live-position.json in the port's local app data folder (%LOCALAPPDATA%\TotK Recomp on Windows), for the updated ZGW companion app map editions' Live tab; nothing is drawn on screen. |
 | **Language** | | | | |

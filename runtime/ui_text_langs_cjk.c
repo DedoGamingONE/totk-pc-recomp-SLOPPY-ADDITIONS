@@ -4,6 +4,8 @@
 #include "ui_text_langs.h"
 
 const char *const text_zh_hans[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "仅使用手柄",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "连接手柄时，游戏会忽略键盘和鼠标输入。F1 和 F10 仍然可用。",
     SWKBD("文字输入", "请输入名字", "马儿", "确定", "取消", "手柄：A 确定，B 取消"),
 
     [UI_MENU_TITLE] = "设置",
@@ -2627,6 +2629,8 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Alleen controller",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Het spel negeert het toetsenbord en de muis zolang er een controller is aangesloten. F1 en F10 blijven werken.",
     SWKBD("Tekstinvoer", "Voer een naam in", "Paard", "OK", "Annuleren", "Controller: A = OK, B = Annuleren"),
 
     [UI_MENU_TITLE] = "Instellingen",
@@ -4241,6 +4245,8 @@ const char *const text_nl[UI_TEXT_COUNT] = {
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "コントローラーのみ",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "コントローラー接続中はゲーム内のキーボードとマウスの入力を無視します。F1 と F10 は引き続き使えます。",
     SWKBD("文字入力", "名前を入力してください", "ウマ", "OK", "キャンセル", "コントローラー: A = OK、B = キャンセル"),
 
     [UI_MENU_TITLE] = "設定",
@@ -5681,6 +5687,8 @@ const char *const text_ja[UI_TEXT_COUNT] = {
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "게임패드만 사용",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "게임패드가 연결된 동안 게임에서 키보드와 마우스 입력을 무시합니다. F1과 F10은 계속 사용할 수 있습니다.",
     SWKBD("문자 입력", "이름을 입력하세요", "말", "확인", "취소", "컨트롤러: A 확인, B 취소"),
 
     [UI_MENU_TITLE] = "설정",
@@ -7119,6 +7127,8 @@ const char *const text_ko[UI_TEXT_COUNT] = {
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
+    [UI_MENU_GAMEPAD_ONLY] = "Chỉ dùng tay cầm",
+    [UI_MENU_GAMEPAD_ONLY_DESC] = "Bỏ qua bàn phím và chuột trong trò chơi khi có kết nối tay cầm. F1 và F10 vẫn hoạt động.",
     SWKBD("Nhập văn bản", "Nhập một cái tên", "Ngựa", "OK", "Hủy", "Tay cầm: A = OK, B = Hủy"),
 
     [UI_MENU_TITLE] = "Cài đặt",
