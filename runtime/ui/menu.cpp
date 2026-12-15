@@ -49,6 +49,7 @@ extern "C" {
 #include "update.h"
 #include "cfg.h"
 #include "first_person.h"
+#include "inv_cam.h"
 #include "fs.h"
 #include "input.h"
 #include "ov.h"
@@ -1774,6 +1775,14 @@ static void tab_camera(float scale) {
         opt_slider("TOTK_FIRST_PERSON_HEIGHT", UI_MENU_FIRST_PERSON_HEIGHT, -40, 40, UI_MENU_FIRST_PERSON_HEIGHT_DESC, 1, "%.0f cm");
         opt_slider("TOTK_FIRST_PERSON_FORWARD", UI_MENU_FIRST_PERSON_FORWARD, -25, 40, UI_MENU_FIRST_PERSON_FORWARD_DESC, 1, "%.0f cm");
         opt_toggle("TOTK_FIRST_PERSON_HIDE_PLAYER", UI_MENU_FIRST_PERSON_HIDE, UI_MENU_FIRST_PERSON_HIDE_DESC);
+    }
+
+    if (inv_cam_available()) {
+        opt_group(UI_MENU_GRP_INV_CAM);
+        opt_toggle("TOTK_INV_CAM", UI_MENU_INV_CAM, UI_MENU_INV_CAM_DESC);
+        opt_slider("TOTK_INV_CAM_TRANSITION_MS", UI_MENU_INV_CAM_TRANSITION, 0, 2000, UI_MENU_INV_CAM_TRANSITION_DESC, 50, "%.0f ms");
+        opt_slider("TOTK_INV_CAM_HOVER_DELAY", UI_MENU_INV_CAM_HOVER_DELAY, 0, 60, UI_MENU_INV_CAM_HOVER_DELAY_DESC, 1, "%.0f s");
+        opt_toggle("TOTK_INV_CAM_AUTO", UI_MENU_INV_CAM_AUTO, UI_MENU_INV_CAM_AUTO_DESC);
     }
 
     opt_end();

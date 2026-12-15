@@ -15,7 +15,6 @@
 
 #include <math.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "cfg.h"
@@ -92,7 +91,7 @@ typedef struct { double x, v; } Spring;
 static struct {
     uint64_t last_ns;          // last S1 call; a gap means the inventory was closed
     uint64_t open_ns;          // when the inventory opened
-    int demo_shots;            // TOTK_INV_CAM_DEMO: screenshots requested so far
+    int demo_shots;            // inv_cam_demo: screenshots requested so far
     int shot;
     int l3_down;
     int category;
@@ -131,7 +130,7 @@ static void spring(Spring *s, double target, double dt, double t) {
 }
 
 // Settings read again only when the ini changes (cfg_version).
-static struct { unsigned seen; int auto_shot, hover_s; } C = {~0u, 0, 10};
+static struct { unsigned seen; int auto_shot, hover_s, demo_ms; } C = {~0u, 0, 10, 0};
 static void read_settings(void) {
     unsigned v = cfg_version();
     if (v == C.seen) return;
@@ -139,9 +138,13 @@ static void read_settings(void) {
     C.auto_shot = cfg_bool("TOTK_INV_CAM_AUTO") != 0;
     int h = cfg_int("TOTK_INV_CAM_HOVER_DELAY");
     C.hover_s = h < 0 ? 10 : h > 60 ? 60 : h;
+    int d = cfg_int("TOTK_INV_CAM_DEMO");
+    C.demo_ms = d < 0 ? 0 : d;
 }
 
-// The shot of the item under the cursor, by tab. Armour is the upper body until the hovered piece's slot is known.
+// The shot of the item under the cursor, by tab. Armour is the upper body for every piece: the inventory's UI object
+// holds no name of the hovered piece (no "Armor_" string within two pointer steps of G), so its slot (head, body,
+// legs) would need the armour pouch's element from GameData, as runtime/m1_wear.c reads the weapon pouch.
 static int item_shot_for(int tab, int cursor) {
     if (cursor < 0) return SHOT_OVERVIEW;
     switch (tab) {
@@ -250,17 +253,14 @@ static void write_camera(uint64_t cam, const double at[3], const double eye[3]) 
     memcpy((void *)(uintptr_t)(cam + CAM_AT_D), at, 3 * sizeof(double));
 }
 
-// Test switch TOTK_INV_CAM_DEMO=<ms> (environment only): once per opening of the inventory, start each shot <ms>
-// apart, one round, with a screenshot (runtime/screenshot.c, screenshots/ beside totk.exe) 15% into each transition
-// and one at 90%, when it has settled. Lets a scripted run prove the shots and the glide without timed presses, which
-// stop while the paused inventory holds the world clock. Returns 1 while the round runs.
+// Test setting inv_cam_demo = <ms> (docs/settings.md, "Automated tests and test hooks"): once per opening of the
+// inventory, start each shot <ms> apart, one round, with a screenshot (runtime/screenshot.c, screenshots/ beside
+// totk.exe) 15% into each transition and one at 90%, when it has settled. Lets a scripted run prove the shots and the
+// glide without timed presses, which stop while the paused inventory holds the world clock. Returns 1 while the round
+// runs.
 static int demo(uint64_t now) {
-    static int ms = -1;
-    if (ms < 0) {
-        const char *e = getenv("TOTK_INV_CAM_DEMO");
-        ms = e ? atoi(e) : 0;
-        if (ms < 0) ms = 0;
-    }
+    read_settings();
+    int ms = C.demo_ms;
     if (!ms) return 0;
     uint64_t t = (now - S.open_ns) / 1000000u;
     uint64_t round = (uint64_t)ms * (N_SHOTS + 1);
