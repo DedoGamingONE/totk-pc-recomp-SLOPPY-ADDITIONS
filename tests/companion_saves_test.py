@@ -208,6 +208,15 @@ class SnapshotTest(unittest.TestCase):
             self.assertGreater(ok, 5)
             self.assertGreater(commits[0], 5, 'the writer really committed during the reads')
 
+    def test_only_some_files(self):
+        with tempfile.TemporaryDirectory() as t:
+            prof = make_profile(Path(t) / 'p')
+            (prof / 'save' / UID / 'album').mkdir()
+            (prof / 'save' / UID / 'album' / '000_Photo.jpg').write_bytes(b'j' * 100)
+            out = saves.snapshot(prof, UID, Path(t) / 'c', only=saves.progress_only)
+            self.assertTrue((out / 'slot_00' / 'progress.sav').is_file())
+            self.assertFalse((out / 'album').exists())
+
     def test_missing_save(self):
         with tempfile.TemporaryDirectory() as t:
             with self.assertRaises(saves.Unavailable):

@@ -177,9 +177,23 @@ def save_dir(profile, user):
     return Path(profile) / 'save' / user
 
 
-def snapshot(profile, user, dest, tries=6, wait=0.25):
+def progress_only(rel):
+    """snapshot's `only` for pages that read slot data alone: slot_*/progress.sav and the slot's small files, not the
+    album photos."""
+    return rel.startswith('slot_') and not rel.endswith('.jpg')
+
+
+def _copy_some(src, dest, only):
+    for rel in sorted(k for k in _identity(src) if k != '.'):
+        if only(rel):
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            _copy_file(src / rel, dest / rel)
+
+
+def snapshot(profile, user, dest, tries=6, wait=0.25, only=None):
     """Copy the committed save of user into dest (created; must not exist) so that it is one whole commit. Retries
-    while commits land; Unavailable when it never settles or there is no save."""
+    while commits land; Unavailable when it never settles or there is no save. only(relative posix path) limits the
+    copy to some files; the identity check still covers the whole save."""
     src = save_dir(profile, user)
     dest = Path(dest)
     for attempt in range(tries):
@@ -187,7 +201,11 @@ def snapshot(profile, user, dest, tries=6, wait=0.25):
             shutil.rmtree(dest)
         try:
             before = _identity(src)
-            shutil.copytree(src, dest, copy_function=lambda a, b: _copy_file(a, b))
+            if only:
+                dest.mkdir(parents=True)
+                _copy_some(src, dest, only)
+            else:
+                shutil.copytree(src, dest, copy_function=lambda a, b: _copy_file(a, b))
             after = _identity(src)
         except (FileNotFoundError, NotADirectoryError):
             before, after = None, 1   # swapped away mid-copy: try again
