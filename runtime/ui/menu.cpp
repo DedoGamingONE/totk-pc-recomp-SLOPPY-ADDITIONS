@@ -2604,7 +2604,18 @@ static void tab_controls(float scale) {
     opt_toggle("TOTK_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
     static const UiTextId mouse_modes[] = {UI_MENU_MOUSE_STICK, UI_MENU_MOUSE_DIRECT};
     opt_choice("TOTK_MOUSE_MODE", UI_MENU_MOUSE_MODE, mouse_modes, 2, UI_MENU_MOUSE_MODE_DESC);
-    opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f, "%.1f");
+    {   // the mouse camera and the cursor capture (input.c mouse_camera_mode); 0 on the slider reads "Off"
+        static const UiTextId mouse_camera[] = {UI_MENU_ON, UI_MENU_OFF, UI_MENU_AUTO};
+        opt_choice("TOTK_MOUSE_CAMERA", UI_MENU_MOUSE_CAMERA, mouse_camera, 3, UI_MENU_MOUSE_CAMERA_DESC);
+        char off_fmt[64], *o = off_fmt;   // the word as a printf format: any '%' in a translation doubled
+        for (const char *p = menu_text(UI_MENU_OFF); *p && o < off_fmt + sizeof off_fmt - 2; p++) {
+            if (*p == '%') *o++ = '%';
+            *o++ = *p;
+        }
+        *o = 0;
+        opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f,
+                   cfg_double("TOTK_MOUSE_SENS") <= 0 ? off_fmt : "%.1f");
+    }
     opt_toggle("TOTK_MENU_CURSOR", UI_MENU_MENU_CURSOR, UI_MENU_MENU_CURSOR_DESC);
     opt_toggle("TOTK_MAP_CLICK", UI_MENU_MAP_CLICK, UI_MENU_MAP_CLICK_DESC);
     opt_toggle("TOTK_DIALOGUE_CLICK", UI_MENU_DIALOGUE_CLICK, UI_MENU_DIALOGUE_CLICK_DESC);

@@ -800,6 +800,12 @@
 # A key or mouse button that takes the same picture: a key name of the bind_ lines below, or none; while it is set it
 # presses no button. The Keybinds tab sets it by pressing the key. Changes while the game runs.
 # screenshot_key = none
+# Mouse camera: on (the default) turns the camera with the mouse and keeps the cursor inside the window while it is
+# in front; off never captures the cursor and has no mouse camera, whatever mouse_sens and the gameplay tweaks ask,
+# so the pointer stays free for other programs (a companion app beside the game); auto frees the cursor while the
+# gamepad is in use and captures it again on a key press or a click in the window (that click does not reach the
+# game; moving the mouse alone does not capture it). Changes while the game runs.
+# mouse_camera = on
 # Mouse camera sensitivity (0 to 10; 0 = no mouse camera and no cursor capture). With mouse_mode = direct, 1 turns the
 # camera 0.08 degrees per count, the same in every camera mode (about 14.3 cm a turn at 800 DPI).
 # mouse_sens = 1

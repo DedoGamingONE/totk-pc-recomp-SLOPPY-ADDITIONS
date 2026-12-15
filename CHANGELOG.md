@@ -66,6 +66,20 @@ The latest setup includes the features below. Each dated entry records what chan
   (ZGW ships both) no longer turns the Xbox, PlayStation and keyboard prompts off. The game puts the prompts on the
   mod's own copies in the background, and from the next start they show with the mod. Before, every ZGW player kept
   the Switch prompts whatever Button prompts said.
+- **Geoglyphs no longer flicker or show through solid objects:** the geoglyph decals could drop out for a few frames or
+  show through terrain and rocks, because the depth they read had been copied before the terrain drew. The copy is now
+  refreshed when the terrain writes that depth (`feedback_snap_writes`, on by default).
+
+## 1.4.8 — 2026-12-14
+
+In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, menu themes with your own colours and font, a simpler installer, separate mods that merge on their own, a Mouse capture setting and 24 upstream stability and pacing fixes.
+
+- **No purple and white flash when Ascend starts or the ability wheel closes:** on NVIDIA GPUs the scene could flash
+  for a frame or two, because a new render target was prepared while earlier GPU work still used its memory. New
+  targets now wait for that work.
+- **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
+  companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
+  key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
 - **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
   start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
   is cut short safely if it ever runs out.
