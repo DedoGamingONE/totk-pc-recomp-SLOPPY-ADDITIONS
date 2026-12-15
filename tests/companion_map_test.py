@@ -1,4 +1,6 @@
 """Vanilla startup, missing input, isolated recovery and map state. Optional COMPANION_TEST_ROMFS uses real data."""
+import hashlib
+import json
 import os
 import struct
 import sys
@@ -6,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -356,13 +359,65 @@ class MapTest(unittest.TestCase):
 
     def test_story_preference(self):
         app = self.isolated()
-        self.assertEqual(api_map.prefs(app, {}, None), (200, {'story': 'after'}))
-        for bad in ([], {'story': 'later'}, {'other': 1}):
+        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+        self.assertEqual(api_map.prefs(app, {}, None), (200, defaults))
+        for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}):
             self.assertEqual(api_map.prefs(app, {}, bad)[0], 400)
-        self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, {'story': 'before'}))
-        self.assertEqual(api_map.prefs(app, {}, None), (200, {'story': 'before'}))
+        self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, dict(defaults, story='before')))
+        self.assertEqual(api_map.prefs(app, {}, {'chests': True})[1], dict(defaults, story='before', chests=True))
+        # Only the player's choices are stored, so an import can tell them from defaults.
+        self.assertEqual(paths.read_json(self.state / 'map-prefs.json'), {'story': 'before', 'chests': True})
         paths.write_json(self.state / 'map-prefs.json', {'story': 'nonsense'})
         self.assertEqual(api_map.prefs(app, {}, None)[1]['story'], 'after')
+
+    def test_old_map_import(self):
+        app = self.isolated()
+        chest = 'ZGW/MainField/TBox/' + str(int('000e5b2ba5123e00', 16))
+        place = lambda i, loc: dict(id=f'MainField/Village/{i}', location=loc, name=loc, layer='G')
+        app.data['atlas'] = SimpleNamespace(view={'markers': [place(1, 'Ganos'), place(2, 'Twin'), place(3, 'Twin')]},
+                                            chests=[{'id': 'MainField/TBox/5'}])
+        old = {'manual': {'zgw:000e5b2ba5123e00': True, 'rom:loc:Ganos': True, 'rom:loc:Twin': False,
+                          'zd:s:123': True, 'bad': 'yes'},
+               'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto'}
+        legacy = self.root / 'map-progress.json'
+        legacy.write_text(json.dumps(old), encoding='utf-8')
+        api_map.prefs(app, {}, {'hide_done': False})                 # a newer choice than the import
+        api_map.marks(app, {}, {'id': chest, 'done': False})
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'none.json')})[0], 422)
+        (self.root / 'other.json').write_text('{"a": 1}', encoding='utf-8')
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'other.json')})[0], 422)
+
+        status, r = api_map.import_legacy(app, {}, {'path': str(legacy)})
+        self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 2, 'pending': 3}))
+        self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'after', 'hide_done': False, 'chests': True,
+                                                          'hero': False})
+        self.assertEqual(api_map.marks(app, {}, None)[1], {'marks': {chest: False, 'MainField/Village/1': True},
+                                                           'pending': 3})
+        kept = self.state / 'map-legacy' / (hashlib.sha256(legacy.read_bytes()).hexdigest() + '.json')
+        self.assertEqual(kept.read_bytes(), legacy.read_bytes())       # the original stays as it was
+        before = (self.state / 'map-marks.json').read_bytes()
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(legacy)})[1]['already'], True)
+        self.assertEqual((self.state / 'map-marks.json').read_bytes(), before)
+
+        # The ZGW chest appears once ZGW data is open; the player's newer mark on it stays.
+        app.data['atlas'].chests.append({'id': chest})
+        self.assertEqual(api_map.marks(app, {}, None)[1]['pending'], 2)
+        self.assertIs(api_map.marks(app, {}, None)[1]['marks'][chest], False)
+        api_map.marks(app, {}, {'id': chest, 'done': None})
+        self.assertNotIn(chest, api_map.marks(app, {}, None)[1]['marks'])
+
+        # An export of the old map's browser storage; repeated IDs are not added twice.
+        export = self.root / 'export.json'
+        export.write_text(json.dumps({api_map.LEGACY_KEY: json.dumps({'manual': {'rom:loc:Twin': True,
+                                                                                    'zd:d:9': False}})}),
+                          encoding='utf-8')
+        status, r = api_map.import_legacy(app, {}, {'path': str(export)})
+        self.assertEqual((r['marks'], r['prefs'], r['pending']), (1, 0, 3))
+        stored = paths.read_json(self.state / 'map-marks.json')
+        self.assertEqual(len(stored['legacy']['imports']), 2)
+        self.assertEqual(stored['legacy']['pending']['rom:loc:Twin'], False)
+        for bad in ({'id': 'x'}, {'id': '', 'done': True}, {'id': 'x', 'done': 1}):
+            self.assertEqual(api_map.marks(app, {}, bad)[0], 400)
 
     def test_old_missing_and_stale_feed(self):
         feed = self.root / 'position.json'
