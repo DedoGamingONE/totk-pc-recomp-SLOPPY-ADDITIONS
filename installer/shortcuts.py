@@ -6,6 +6,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+# The fork's product name, the same as recomplauncher.json's "name". It differs from upstream TotK Recomp's, so an
+# upstream install on the same machine keeps its own Start menu entry and desktop shortcut.
+NAME = 'TotK Recomp SLOPPY ADDITIONS'
+DESKTOP_FILE = 'totk-sloppy-additions.desktop'
+
 
 def _folder(csidl: int) -> Path:
     # Ask the shell so redirected desktops and localized folder names work.
@@ -84,19 +89,19 @@ def _linux_shortcuts(game: Path, start_menu: bool, desktop: bool) -> list[str]:
     # Exec quoting is decoded after desktop-entry string escapes. No shell is involved.
     exe = ''.join('\\' + c if c in '\\"$\x60' else c for c in str(game / 'totk')).replace('%', '%%')
     # GIO checks the first executable before expanding %% in the game path.
-    entry = ('[Desktop Entry]\nType=Application\nName=TotK Recomp\n'
+    entry = (f'[Desktop Entry]\nType=Application\nName={field(NAME)}\n'
              f'Exec=/usr/bin/env -- "{field(exe)}"\nPath={field(game)}\nIcon={field(icon)}\n'
              'Terminal=false\nCategories=Game;\n').encode()
     if start_menu:
         try:
             apps = data / 'applications'
             apps.mkdir(parents=True, exist_ok=True)
-            _publish(apps / 'totk.desktop', entry, 0o644)
+            _publish(apps / DESKTOP_FILE, entry, 0o644)
         except OSError as exc:
             errors.append(f'Applications: {exc}')
     if desktop:
         try:
-            _publish(_desktop_dir() / 'totk.desktop', entry, 0o755)
+            _publish(_desktop_dir() / DESKTOP_FILE, entry, 0o755)
         except (OSError, subprocess.TimeoutExpired) as exc:
             errors.append(f'Desktop: {exc}')
     return errors
@@ -112,7 +117,7 @@ def create_shortcuts(game_dir: Path, *, start_menu: bool, desktop: bool) -> list
         for enabled, csidl, name in ((start_menu, 2, 'Programs'), (desktop, 16, 'Desktop')):
             if enabled:
                 try:
-                    _save(_folder(csidl) / 'TotK Recomp.lnk', exe)
+                    _save(_folder(csidl) / f'{NAME}.lnk', exe)
                 except subprocess.TimeoutExpired:
                     errors.append(f'{name}: PowerShell timeout')
                 except OSError as exc:

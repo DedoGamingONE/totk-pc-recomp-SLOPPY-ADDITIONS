@@ -679,6 +679,12 @@ class App:
         self.preset_reset_btn.pack(side='right')
         ttk.Label(self.details, text=self.detected_preset.summary, style='Muted.TLabel',
                   wraplength=WRAP - dpi.px(32), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+        # A Start menu entry is always made after an install that ends ok (App.poll); the desktop one is this tick box.
+        self.desktop_var = tk.BooleanVar(value=True)
+        if os.name == 'nt' or sys.platform == 'linux':
+            desktop = ttk.Checkbutton(self.details, variable=self.desktop_var)
+            self.bind_text(desktop, 'text', 'ui.desktop_shortcut')
+            desktop.pack(anchor='w', pady=(dpi.px(8), 0))
         ttk.Separator(self.details).pack(fill='x', pady=(dpi.px(10), dpi.px(4)))
         for id in ('ui.dlss_help', 'ui.fsr_help', 'ui.formats_help', 'ui.compressed_help', 'ui.firmware_help',
                    'ui.keys_private'):
@@ -1027,8 +1033,23 @@ class App:
         self.set_finish_details(self.model.result == 'failed')
         self.refresh_finish()
         self.show('finish')
+        if not self.closing and self.model.result == 'ok':
+            self.make_shortcuts()
         if self.closing:
             self.root.destroy()
+
+    def make_shortcuts(self):
+        """After an install from the window that ended ok: the Start menu entry, and the desktop shortcut when ticked.
+        A rebuild or a self-update never gets here (poll starts the game instead), so shortcuts the player deleted stay
+        deleted. A folder that refuses one is a warning: the install itself is done."""
+        dest = self.model.dest or self.vars['dest'].get().strip()   # the CLI's start event names the resolved folder
+        if not dest or not (os.name == 'nt' or sys.platform == 'linux'):
+            return
+        from .shortcuts import create_shortcuts
+        errors = create_shortcuts(Path(dest), start_menu=True, desktop=self.desktop_var.get())
+        if errors:
+            messagebox.showwarning(self.cat('ui.title'), self.cat('ui.shortcut_warning') + '\n\n' + '\n'.join(errors),
+                                   parent=self.root)
 
     def feed(self, line):
         """One stdout line of the CLI: an event updates the model and the log, anything else goes to the log as is."""
