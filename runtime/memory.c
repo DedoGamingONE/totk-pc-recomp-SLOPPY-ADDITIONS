@@ -397,12 +397,12 @@ void mem_init(void) {
     L = (RtGuestLayout){
         .aslr = {low, RT_ADDRESS_LIMIT - low},
         .stack = {low + STACK_OFF, STACK_SIZE},
-        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool + grass_extra},
+        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool + grass_extra + draw_distance_actor_heap_extra_bytes()},
         .alias = {alias, ALIAS_SIZE},
         .kernel = {RT_KERNEL_BASE, RT_KERNEL_SIZE},
         .hostfn = {RT_HOSTFN_BASE, RT_HOSTFN_SIZE},
         .pool = pool ? strtoull(pool, NULL, 0)
-                     : DEFAULT_POOL + res_extra + tex_pool + grass_extra,
+                     : DEFAULT_POOL + res_extra + tex_pool + grass_extra + draw_distance_actor_heap_extra_bytes(),
     };
     if (!L.pool) rt_fatal("memory: TOTK_APP_POOL is 0");
     pool_explicit = pool != NULL;
