@@ -56,6 +56,12 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
+  1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
+  part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.
+
 ## 1.4.9 — 2026-12-15
 
 In short: the HUD hide works at the game's own resolution, an inventory camera that frames the item under the cursor, a Western button layout, Xbox and PlayStation prompts with ZGW, draw distance presets, no more geoglyph flicker, a Gamepad only switch, Start menu and desktop shortcuts, and the rest of upstream TotK Recomp 0.5.3.
