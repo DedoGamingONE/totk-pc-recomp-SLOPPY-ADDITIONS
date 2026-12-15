@@ -58,6 +58,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Hide HUD works at the game's own resolution:** the HUD hide key (F12), its controller combo, *Hide game HUD*
+  and the free camera's auto-hide left the HUD and the button prompts on screen unless the game resolution was
+  raised. The game draws its HUD after scaling the picture up to the output size, and the hide looked only at the
+  smaller scene size. It now covers the output size too, so hearts, the map, the icons, text and the prompts near
+  objects all disappear. The game's own menus (the inventory, the map) stay whole while the HUD is hidden.
 - **Gamepad only:** Controls → Gamepad only (`gamepad_only`, off by default). While a controller is connected the
   keyboard and mouse no longer reach the game and the pointer stays free, so a stray click or key press does nothing;
   unplug the controller and they work again. Thanks to ShannoonRuaaa (upstream #1861).
