@@ -1,6 +1,6 @@
 # Settings gallery
 
-Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. These 16 tabs and focused examples show the Windows release **1.4.3** on game **1.2.1**. Installed files and hardware can change the rows you see.
+Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. The 16 tabs and most focused examples show the Windows release **1.4.9** on game **1.2.1** with ZGW, in the default theme. The theme, DualSense and mouse capture examples are from 1.4.8; the menu background, What's new and Descend conflict examples were taken on 1.4.3, before the default theme changed colour, and their rows are the same. Installed files and hardware can change the rows you see.
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -23,6 +23,14 @@ Set **Custom game resolution** to a width and height such as `2560x1440`. The me
 [![Type an exact render scale](images/focus/scale.png)](images/focus/scale.png)
 
 Select **Exact 3D render scale**, type a percentage from 25 to 400 and press Enter. Restart to apply it. This changes scene detail independently of the interface.
+
+### Draw distance
+
+[![Draw distance set to Balanced on the Screen tab](images/focus/draw-distance.png)](images/focus/draw-distance.png)
+
+**Draw distance** keeps rocks, trees, ruins and other scenery drawn further out: **Subtle** 1.20×, **Balanced** 1.35×
+or **Extended** 1.50×, with a wider middle level of detail. It adds 32 or 64 MiB to the actor heaps, counted in the
+same memory budget as the shadow map, grass range and texture heap. Off by default; restart to apply.
 
 ## Lighting
 
@@ -54,6 +62,23 @@ Choose **Save user preset** to store both SDR and HDR settings under the next av
 
 Change field of view for normal play. The Free camera tab has its own lens controls. [Rows and defaults](settings-menu/camera.md)
 
+### First-person camera
+
+Turn on **First-person camera** (game 1.2.1 and 1.4.3). The camera moves to Link's eyes and **Hide Link in first
+person** keeps his body out of the view. **First-person FOV** starts at 75°; **Eye height offset** and **Eye forward
+offset** move the eye in centimetres if the view clips. The normal camera returns for bow aim, the Purah Pad scope,
+dialogue, menus, cutscenes and the free camera.
+
+### Inventory camera
+
+[![The Inventory camera rows on the Camera tab](images/focus/inventory-camera.png)](images/focus/inventory-camera.png)
+
+Turn on **Inventory camera** (game 1.2.1 and 1.4.3) and the inventory's Link is framed by the item under the cursor: a
+weapon in his right hand, a bow or shield in his left, armour on his upper body. **L3** (Left Ctrl) switches between
+the item's shot and the whole of Link. **Show item after** moves the camera on its own once an item has stayed under
+the cursor that many seconds (10 by default, 0 for L3 only); **Show items at once** skips the wait. **Camera glide
+time** sets how long a change of shot takes (350 ms, 0 cuts at once).
+
 ## Free camera
 
 [![Free camera tab](images/tabs/free-camera.png)](images/tabs/free-camera.png)
@@ -78,11 +103,53 @@ Choose Free Camera for photo-only blur. Use centre autofocus or choose manual fo
 
 Choose a controller layout, button prompts and gyro calibration. Use Keybinds for individual actions. [Rows and defaults](settings-menu/controls.md)
 
+### Button layout
+
+[![Button layout set to Western at the top of the Keybinds buttons](images/focus/button-layout.png)](images/focus/button-layout.png)
+
+**Button layout** sets which physical button is the Switch's A. **Nintendo** keeps the Switch positions, **Xbox** puts
+A on the bottom and B on the right, and **Western** does the same for A and B but keeps attack on the left button (X on
+Xbox, □ on PlayStation) and jump on the top one. **Automatic** picks Nintendo for a pad with Nintendo labels and Xbox
+for the others. With **Button prompts** set to Xbox or PlayStation, the game's prompts follow the layout from the next
+start, ZGW installed or not.
+
+### Gamepad only
+
+[![Gamepad only turned on on the Controls tab](images/focus/gamepad-only.png)](images/focus/gamepad-only.png)
+
+With **Gamepad only** on, the keyboard and mouse no longer reach the game while a controller is connected, and the
+pointer stays free, so a stray click or key press does nothing. Unplug the controller and they work again. Off by
+default.
+
+### DualSense
+
+[![The DualSense section on Controls: battery status and Adaptive triggers](images/focus/dualsense.png)](images/focus/dualsense.png)
+
+With a PS5 DualSense, **Adaptive triggers** adds resistance: ZR tightens as the bow draws and ZL resists lightly
+while the shield is up. Set the strength (70% by default) and the **Lightbar colour** below it. The battery row shows
+the charge, or *Not connected* as here. Other controllers ignore these rows.
+
+### Mouse capture
+
+[![Mouse capture focused on the Controls tab](images/focus/mouse-capture.png)](images/focus/mouse-capture.png)
+
+**On** (the default) keeps the cursor in the window and turns the camera with the mouse. **Off** never captures the
+cursor, so it stays free for a companion app. **Automatic** frees it while you play with a gamepad and captures it again
+when you use the keyboard or click in the window.
+
 ## Keybinds
 
 [![Keybinds tab](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
-Set the screenshot and HUD shortcuts here. F12 hides the HUD by default. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. The *Button layout* row heads the buttons, and face buttons remapped here follow the layout when you change it later. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+
+### Hide the HUD
+
+[![The same moment in game with the HUD shown and hidden](images/focus/hide-hud.jpg)](images/focus/hide-hud.jpg)
+
+Press **F12**, set a controller button or combo on this tab, or set *Hide game HUD* on Free camera. Hearts, the map,
+the icons, text and the prompts near objects disappear, at the game's own resolution as well as a raised one. The
+inventory and map menus stay whole while the HUD is hidden. Taken on 1.4.9, game 1.2.1, with ZGW.
 
 ## Sound
 
@@ -101,6 +168,15 @@ The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds
 [![General tab](images/tabs/general.png)](images/tabs/general.png)
 
 On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. For an exact frame rate, scroll to the top of this tab and enter 30–240 fps. [Rows and defaults](settings-menu/general.md)
+
+### Menu themes
+
+[![The Screen tab in the six built-in themes](images/focus/themes.png)](images/focus/themes.png)
+
+Choose **Menu theme** under *Menu background*: Default (black pyramid), Zonai, Sheikah, Blood Moon, Light or Ryan
+Keijzer. The change is immediate and **Reset** returns to Default. **Custom** shows ten colour rows below the theme row;
+pick each colour, save the set as a palette in `menu-presets\`, load it later, and choose a menu font from the `fonts`
+folder beside `totk.exe`.
 
 ### Menu backgrounds
 
@@ -133,25 +209,25 @@ Select a dump from your own collection, tap it and lift it from the reader. Fold
 
 [![Mods tab](images/tabs/mods.png)](images/tabs/mods.png)
 
-Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
+Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. *Built into the port* lists the port's own patches; on game 1.4.3 it also has **Flowing garments**. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
 
 ## Texture packs
 
 [![Texture packs tab](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
 
-Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs. In this example the orange message counts files supplied by other mods. Open **Mods** to see which ones. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
+Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the tab counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
 
 ## Cheats
 
 [![Cheats tab](images/tabs/cheats.png)](images/tabs/cheats.png)
 
-Native switches start off. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
+Native switches start off: 37 on game 1.2.1, 18 on 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
 
 ## Quality of life
 
 [![Quality of life tab](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
 
-Descend and the higher Ultrahand limit start on. Durability numbers and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
+Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
 
 ### Descend conflicts
 

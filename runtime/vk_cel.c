@@ -12,7 +12,7 @@
 //      -0.75 * 16) neutralized in-place into smooth shading.
 //
 // Each cel-shaded GfxShader keeps a companion `cel_off` GfxShader created via gfx_shader_own() once at shader load;
-// vk_exec_draw.c calls vk_cel_select(fs) per draw so toggling Cel shading in Screen settings takes effect live on the
+// the cel shading draw hook (vk_pass.c cel_draw) calls vk_cel_select(fs) per draw so toggling Cel shading in Screen settings takes effect live on the
 // very next frame without touching the disk shader cache or requiring a restart.
 #include "vk.h"
 

@@ -38,11 +38,14 @@ spec.loader.exec_module(icons)
 # The face button each Switch button is in a pad layout (docs/controls.md, runtime/input_map.c), the label an Xbox pad
 # prints on it, and the layout each overlay is made for (runtime/input_map.c input_prompts_folder).
 POSITION = {'nintendo': {'A': 'east', 'B': 'south', 'X': 'north', 'Y': 'west'},
-            'xbox': {'A': 'south', 'B': 'east', 'X': 'west', 'Y': 'north'}}
+            'xbox': {'A': 'south', 'B': 'east', 'X': 'west', 'Y': 'north'},
+            'western': {'A': 'south', 'B': 'east', 'X': 'north', 'Y': 'west'}}
 XBOX_LABEL = {'south': 'A', 'east': 'B', 'west': 'X', 'north': 'Y'}
 PS_SHAPE = {'nintendo': {'A': '○', 'B': '×', 'X': '△', 'Y': '□'},   # A east, B south, X north, Y west
-            'xbox': {'A': '×', 'B': '○', 'X': '□', 'Y': '△'}}       # A south, B east, X west, Y north
-STYLE_LAYOUT = {'xbox': 'nintendo', 'xbox-label': 'xbox', 'playstation': 'nintendo', 'playstation-xbox': 'xbox'}
+            'xbox': {'A': '×', 'B': '○', 'X': '□', 'Y': '△'},       # A south, B east, X west, Y north
+            'western': {'A': '×', 'B': '○', 'X': '△', 'Y': '□'}}    # A south, B east, X north, Y west
+STYLE_LAYOUT = {'xbox': 'nintendo', 'xbox-label': 'xbox', 'xbox-western': 'western', 'playstation': 'nintendo',
+                'playstation-xbox': 'xbox', 'playstation-western': 'western'}
 FACE = {'A': 0xE040, 'B': 0xE041, 'X': 0xE042, 'Y': 0xE043}
 # The glyphs drawn as Xbox icons, with their advance: LB RB LT RT, Menu and View, the d-pad.
 DRAWN = {0xE044: 820, 0xE045: 820, 0xE046: 760, 0xE047: 760, 0xE04B: 640, 0xE04C: 640, 0xE049: 640,
@@ -476,7 +479,8 @@ class PromptsTest(unittest.TestCase):
         cls.romfs = {v: Romfs(cls.base / v / 'romfs', v) for v in VERSIONS}
         cls.outs = {}
         for v, romfs in cls.romfs.items():
-            for style in ('plain', 'xbox', 'xbox-label', 'playstation', 'playstation-xbox', 'pc'):
+            for style in ('plain', 'xbox', 'xbox-label', 'xbox-western', 'playstation', 'playstation-xbox',
+                          'playstation-western', 'pc'):
                 out = cls.base / v / style
                 proc = romfs.run(out, *(() if style == 'plain' else ('--prompts', style)))
                 assert proc.returncode == 0, proc.stderr
@@ -486,7 +490,7 @@ class PromptsTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def each(self, styles=('xbox', 'xbox-label')):
+    def each(self, styles=('xbox', 'xbox-label', 'xbox-western')):
         """(RomFS, style, overlay folder, summary) of every run of these styles."""
         return [(self.romfs[v], style, out, summary) for (v, style), (out, summary) in self.outs.items()
                 if style in styles]
@@ -508,7 +512,7 @@ class PromptsTest(unittest.TestCase):
                 before, after = sarc_files(romfs.contents[romfs.common]), sarc_files(romfs.read(out, romfs.common))
                 old, new = bntx_images(before['timg/__Combined.bntx']), bntx_images(after['timg/__Combined.bntx'])
                 panes, messages = pane_texts(after['blyt/DoCommand_00.bflyt']), {}
-                for path in romfs.mals if layout == 'nintendo' else []:
+                for path in romfs.mals if layout != 'xbox' else []:   # a layout whose letters change
                     messages[path] = message_texts(sarc_files(romfs.read(out, path))['LayoutMsg/DoCommand_00.msbt'])
                 original = font(sarc_files(romfs.contents[DEFAULT_FONT])['scft/External.bfotf'])
                 for path in (DEFAULT_FONT, REGIONAL_FONT):
@@ -544,6 +548,21 @@ class PromptsTest(unittest.TestCase):
             for a, b in (('N_CaptureX_00', 'N_CaptureY_00'), ('P_CaptureKeyX_00', 'P_CaptureKeyY_00'),
                          ('T_CaptureGuideX_00', 'T_CaptureGuideY_00'), ('T_CaptureGuideX_TW', 'T_CaptureGuideY_TW')):
                 self.assertEqual((new_t[a], new_t[b]), (old_t[b], old_t[a]))
+
+    def test_western_diamond_moves_a_and_b_only(self):
+        # western: A at the bottom and B on the right as on an Xbox pad, X at the top and Y on the left as on a Switch
+        for romfs, _, out, _ in self.each(('xbox-western', 'playstation-western')):
+            before = sarc_files(romfs.contents[romfs.common])['blyt/DoCommand_00.bflyt']
+            after = sarc_files(romfs.read(out, romfs.common))['blyt/DoCommand_00.bflyt']
+            old, new = pane_positions(before), pane_positions(after)
+            self.assertEqual(new['T_A_00'], (2, -39))
+            self.assertEqual(new['T_B_00'], (39, 1))
+            self.assertEqual(new['T_X_00'], old['T_X_00'])
+            self.assertEqual(new['T_Y_00'], old['T_Y_00'])
+            self.assertEqual(new['N_BtnA_00'], old['N_BtnB_00'])
+            self.assertEqual(new['N_BtnB_00'], old['N_BtnA_00'])
+            self.assertEqual((new['N_BtnX_00'], new['N_BtnY_00']), (old['N_BtnX_00'], old['N_BtnY_00']))
+            self.assertEqual(pane_transforms(after)['N_CaptureX_00'], pane_transforms(before)['N_CaptureX_00'])
 
     def test_nintendo_layout_diamonds_keep_the_switch_positions(self):
         for romfs, _, out, _ in self.each(('xbox', 'playstation')):
@@ -598,7 +617,7 @@ class PromptsTest(unittest.TestCase):
                         self.assertEqual(after[member], before[member], member)
 
     def test_face_buttons_are_playstation_shapes(self):
-        for romfs, style, out, _ in self.each(('playstation', 'playstation-xbox')):
+        for romfs, style, out, _ in self.each(('playstation', 'playstation-xbox', 'playstation-western')):
             with self.subTest(version=romfs.version, style=style):
                 layout = STYLE_LAYOUT[style]
                 shape = PS_SHAPE[layout]
@@ -634,7 +653,7 @@ class PromptsTest(unittest.TestCase):
                     self.assertEqual(sarc_files(romfs.read(out, path))['LayoutMsg/Other_00.msbt'], msbt({'T_A_00': 'A'}))
 
     def test_other_buttons_are_drawn_as_playstation_icons(self):
-        for romfs, style, out, _ in self.each(('playstation', 'playstation-xbox')):
+        for romfs, style, out, _ in self.each(('playstation', 'playstation-xbox', 'playstation-western')):
             with self.subTest(version=romfs.version, style=style):
                 layout = STYLE_LAYOUT[style]
                 advances = icons.font_advances(sarc_files(romfs.contents[DEFAULT_FONT])['scft/External.bfotf'])
@@ -666,7 +685,7 @@ class PromptsTest(unittest.TestCase):
                 self.assertEqual(struct.unpack_from('<I', regional['scft/External.bfotf'])[0] ^ MAGIC, 0x77777777)
 
     def test_playstation_button_guide_images_show_the_same_icons(self):
-        for romfs, style, out, _ in self.each(('playstation', 'playstation-xbox')):
+        for romfs, style, out, _ in self.each(('playstation', 'playstation-xbox', 'playstation-western')):
             with self.subTest(version=romfs.version, style=style):
                 size = VERSIONS[romfs.version]['size']
                 layout = STYLE_LAYOUT[style]
@@ -687,7 +706,8 @@ class PromptsTest(unittest.TestCase):
                         self.assertEqual(after[member], before[member], member)
 
     def test_resource_size_table_grows_with_the_fonts(self):
-        for romfs, style, out, summary in self.each(('xbox', 'xbox-label', 'playstation', 'playstation-xbox', 'pc')):
+        for romfs, style, out, summary in self.each(('xbox', 'xbox-label', 'xbox-western', 'playstation',
+                                                     'playstation-xbox', 'playstation-western', 'pc')):
             with self.subTest(version=romfs.version, style=style):
                 table = restbl_sizes(romfs.read(out, romfs.restbl))
                 original = restbl_sizes(romfs.contents[romfs.restbl])
@@ -703,18 +723,56 @@ class PromptsTest(unittest.TestCase):
                 self.assertEqual(set(table), set(original))
 
     def test_manifest_lists_what_changed_with_both_hashes(self):
-        for romfs, style, out, _ in self.each(('plain', 'xbox', 'xbox-label', 'playstation', 'playstation-xbox', 'pc')):
+        for romfs, style, out, _ in self.each(('plain', 'xbox', 'xbox-label', 'xbox-western', 'playstation',
+                                               'playstation-xbox', 'playstation-western', 'pc')):
             with self.subTest(version=romfs.version, style=style):
                 expect = {romfs.common}
                 if style != 'plain':
                     expect |= {DEFAULT_FONT, REGIONAL_FONT, romfs.restbl}
-                    expect |= set(romfs.mals) if style in ('xbox', 'playstation', 'playstation-xbox', 'pc') else set()
+                    expect |= set(romfs.mals) if style != 'xbox-label' else set()   # every other style's letters change
                 lines = manifest(out)
                 self.assertEqual(set(lines), expect)
                 for path, (size, sha, original) in lines.items():
                     data = (out / path).read_bytes()
                     self.assertEqual((int(size), sha), (len(data), hashlib.sha256(data).hexdigest()), path)
                     self.assertEqual(original, hashlib.sha256(romfs.files[path]).hexdigest(), path)
+
+    def test_prompts_go_on_a_mods_archive_and_messages(self):
+        # A mod's own Common archive and message archive (ZGW ships both) take the prompts' edits and keep the mod's
+        # members (runtime/romfs.c prompts_mod_files); a mod file may be stored without the game's dictionary.
+        romfs = self.romfs['v121']
+        mod = self.base / 'mod-files'
+        mod.mkdir()
+        common = sarc({**sarc_files(romfs.contents[romfs.common]), 'blyt/Mod_00.bflyt': bflyt({'N_Mod_00': 'Q'})})
+        mals = sarc({**sarc_files(romfs.contents[romfs.mals[1]]), 'LayoutMsg/Mod_00.msbt': msbt({'T_Mod': 'Q'})})
+        archive, messages = mod / Path(romfs.common).name, mod / Path(romfs.mals[1]).name
+        archive.write_bytes(zstd.compress(common))
+        messages.write_bytes(zstd.compress(mals, zstd_dict=romfs.dictionary))
+        out = self.base / 'mod-xbox'
+        proc = romfs.run(out, '--prompts', 'xbox', '--archive', str(archive), '--mals', str(messages),
+                         '--reuse', str(self.outs['v121', 'xbox'][0]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        summary = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(summary['skipped'], [])
+        game = self.outs['v121', 'xbox'][0]
+        after = sarc_files(romfs.read(out, romfs.common))
+        self.assertEqual(after['blyt/Mod_00.bflyt'], bflyt({'N_Mod_00': 'Q'}))
+        expect = sarc_files(romfs.read(game, romfs.common))   # the same edits as on the game's own archive
+        self.assertEqual({k: v for k, v in after.items() if k != 'blyt/Mod_00.bflyt'}, expect)
+        texts = sarc_files(romfs.read(out, romfs.mals[1]))
+        self.assertEqual(texts['LayoutMsg/Mod_00.msbt'], msbt({'T_Mod': 'Q'}))
+        self.assertEqual(texts['LayoutMsg/DoCommand_00.msbt'],
+                         sarc_files(romfs.read(game, romfs.mals[1]))['LayoutMsg/DoCommand_00.msbt'])
+        lines = manifest(out)
+        self.assertEqual(lines[romfs.common][2], hashlib.sha256(archive.read_bytes()).hexdigest())
+        self.assertEqual(lines[romfs.mals[1]][2], hashlib.sha256(messages.read_bytes()).hexdigest())
+        self.assertEqual(lines[romfs.mals[0]][2], hashlib.sha256(romfs.files[romfs.mals[0]]).hexdigest())
+        # A message archive the prompts do not change, and --mals without --prompts, are refused.
+        other = mod / 'Other.Product.121.sarc.zs'
+        other.write_bytes(messages.read_bytes())
+        self.assertNotEqual(romfs.run(self.base / 'mod-bad', '--prompts', 'xbox', '--mals', str(other)).returncode, 0)
+        self.assertNotEqual(romfs.run(self.base / 'mod-bad', '--mals', str(messages)).returncode, 0)
+        self.assertFalse((self.base / 'mod-bad').exists())
 
     def test_pc_prompts_draw_every_button_as_its_key(self):
         for romfs, _, out, _ in self.each(('pc',)):

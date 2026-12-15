@@ -102,7 +102,7 @@ function Invoke-ZgwConsoleMode {
         if ($RestorePatch) {
             $spec = Get-ZgwPatchSpec -ScriptRoot $here
             $state = Invoke-ZgwBuildPatch -Game $Game -Spec $spec -Log $log -Restore
-            Clear-ZgwBuildCache -Game $Game -Log $log
+            if ($state -eq 'Restored') { Clear-ZgwBuildCache -Game $Game -Log $log }
             Write-Host ''
             Write-Host ('Build files: ' + $state) -ForegroundColor Green
             return 0
@@ -267,6 +267,15 @@ function Set-ZgwBusy {
     $ui.GameBox.ReadOnly = $Busy
     $ui.LaunchCheck.Enabled = -not $Busy
     $ui.StopBtn.Visible = $Busy
+    if ($ui.Progress -and $ui.Form) {
+        if ($Busy -and $ui.StopBtn) {
+            $gap = [Math]::Max(8, [int]($ui.Progress.Left * 0.65))
+            $ui.Progress.Width = [Math]::Max(80, $ui.StopBtn.Left - $ui.Progress.Left - $gap)
+        } else {
+            $ui.Progress.Width = [Math]::Max(80, $ui.Form.ClientSize.Width - (2 * $ui.Progress.Left))
+        }
+        $ui.Progress.Invalidate()
+    }
     if (-not $Busy) { Update-ZgwPathHints }
 }
 
@@ -328,6 +337,7 @@ function Update-ZgwPathHints {
                     $spec = Get-ZgwPatchSpec -ScriptRoot $ui.ScriptRoot
                     $patch = Test-ZgwPatchState -Game $gameInfo.Path -Spec $spec
                     switch ($patch.Overall) {
+                        'BuiltIn' { $bits.Add('ZGW support included') }
                         'Patched' { $bits.Add('patch applied') }
                         'Outdated' { $bits.Add('older ZGW patch: fine for game 1.2.1, not for 1.4.3 - it will be upgraded') }
                         'Original' { $bits.Add('patch will be applied on install') }
@@ -427,6 +437,83 @@ function Start-ZgwWorker {
     return @{ PowerShell = $powerShell; Handle = $handle; Queue = $queue; Action = $Action }
 }
 
+function New-ZgwRoundedPath {
+    param([float]$X, [float]$Y, [float]$W, [float]$H, [float]$Radius)
+    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    if ($W -le 0 -or $H -le 0) { return $path }
+    $r = [Math]::Min($Radius, [Math]::Min($W, $H) / 2.0)
+    $d = $r * 2.0
+    if ($d -le 0.5) {
+        $path.AddRectangle((New-Object System.Drawing.RectangleF -ArgumentList $X, $Y, $W, $H))
+        return $path
+    }
+    $path.AddArc($X, $Y, $d, $d, 180, 90)
+    $path.AddArc($X + $W - $d, $Y, $d, $d, 270, 90)
+    $path.AddArc($X + $W - $d, $Y + $H - $d, $d, $d, 0, 90)
+    $path.AddArc($X, $Y + $H - $d, $d, $d, 90, 90)
+    $path.CloseFigure()
+    return $path
+}
+
+function Set-ZgwProgressVisual {
+    param(
+        [int]$Percent = -1,
+        [int]$Stage = -1,
+        [string]$State = '',
+        [string]$StatusText = '',
+        [string[]]$Stages = $null
+    )
+    $ui = $script:ui
+    if (-not $ui) { return }
+    if ($Stages) { $ui.ProgressStages = $Stages }
+    if ($Percent -ge 0) {
+        if ($Percent -gt 100) { $Percent = 100 }
+        $ui.ProgressValue = $Percent
+    }
+    if ($Stage -ge 0) { $ui.ProgressStage = $Stage }
+    if ($State) { $ui.ProgressState = $State }
+    if ($StatusText) { $ui.StatusLabel.Text = $StatusText }
+    if ($ui.PercentLabel) {
+        if ($ui.ProgressState -eq 'idle') { $ui.PercentLabel.Text = '' }
+        else { $ui.PercentLabel.Text = ($ui.ProgressValue.ToString() + '%') }
+    }
+    if ($ui.Progress) { $ui.Progress.Invalidate() }
+    if ($ui.StagePanel) { $ui.StagePanel.Invalidate() }
+}
+
+function Set-ZgwDetailsOpen {
+    param([bool]$Open, [hashtable]$TargetUi = $null)
+    $ui = if ($TargetUi) { $TargetUi } else { $script:ui }
+    if (-not $ui -or -not $ui.Form -or -not $ui.LogBox) { return }
+    $ui.DetailsOpen = $Open
+    $form = $ui.Form
+    $logBox = $ui.LogBox
+    if ($Open) {
+        $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+        $chromeH = $form.Height - $form.ClientSize.Height
+        $maxClientH = [Math]::Max($ui.CompactClientHeight + 120, $work.Height - 30 - $chromeH)
+        $targetH = [Math]::Min($ui.ExpandedClientHeight, $maxClientH)
+        $logBox.Anchor = 'Top,Left,Right'
+        if ($form.ClientSize.Height -lt $targetH) {
+            $form.ClientSize = New-Object System.Drawing.Size -ArgumentList $form.ClientSize.Width, $targetH
+        }
+        $logW = [Math]::Max(100, $form.ClientSize.Width - (2 * $ui.LogBoxLeft))
+        $logH = [Math]::Max(100, $form.ClientSize.Height - $ui.LogBoxTop - $ui.LogBoxBottomPad)
+        $logBox.Location = New-Object System.Drawing.Point -ArgumentList $ui.LogBoxLeft, $ui.LogBoxTop
+        $logBox.Size = New-Object System.Drawing.Size -ArgumentList $logW, $logH
+        $logBox.Anchor = 'Top,Bottom,Left,Right'
+        $logBox.Visible = $true
+        if ($ui.DetailsBtn) { $ui.DetailsBtn.Text = 'Hide details' }
+    } else {
+        $logBox.Visible = $false
+        $logBox.Anchor = 'Top,Left,Right'
+        if ($form.ClientSize.Height -ne $ui.CompactClientHeight) {
+            $form.ClientSize = New-Object System.Drawing.Size -ArgumentList $form.ClientSize.Width, $ui.CompactClientHeight
+        }
+        if ($ui.DetailsBtn) { $ui.DetailsBtn.Text = 'Show details' }
+    }
+}
+
 function Drain-ZgwWorkerQueue {
     $ui = $script:ui
     if (-not $ui -or -not $ui.Job) { return }
@@ -434,14 +521,41 @@ function Drain-ZgwWorkerQueue {
     $count = 0
     while ($ui.Job.Queue.TryDequeue([ref]$message)) {
         if ($message) {
-            Write-ZgwUiLog -Text ([string]$message.Text) -Kind ([string]$message.Kind)
-            if ($message.Percent -ge 0) {
-                $value = [int]$message.Percent
-                if ($value -lt 0) { $value = 0 }
-                if ($value -gt 100) { $value = 100 }
-                $ui.Progress.Value = $value
+            $kind = [string]$message.Kind
+            $text = [string]$message.Text
+            if ($kind -ne 'progress') {
+                Write-ZgwUiLog -Text $text -Kind $kind
             }
-            if ($message.Kind -eq 'step') { $ui.StatusLabel.Text = [string]$message.Text }
+            if ($ui.Job.Action -eq 'install') {
+                if ($kind -eq 'progress' -and $message.Percent -ge 0) {
+                    $scaled = 10 + [int]([Math]::Round(([int]$message.Percent) * 0.75))
+                    Set-ZgwProgressVisual -Percent $scaled -Stage 1 -State 'running' -StatusText $text
+                } elseif ($kind -eq 'step') {
+                    if ($text -like 'Checking the TotK*') {
+                        Set-ZgwProgressVisual -Percent 4 -Stage 0 -State 'running' -StatusText $text
+                    } elseif ($text -like 'Reading the TKMM*') {
+                        Set-ZgwProgressVisual -Percent 8 -Stage 0 -State 'running' -StatusText $text
+                    } elseif ($text -like 'Copying *') {
+                        Set-ZgwProgressVisual -Percent 10 -Stage 1 -State 'running' -StatusText $text
+                    } elseif ($text -like 'Copy complete*' -or $text -like 'Removing the old*') {
+                        Set-ZgwProgressVisual -Percent 88 -Stage 2 -State 'running' -StatusText $text
+                    } elseif ($text -like 'Checking TotK Recomp*' -or $text -like 'Patched*' -or $text -like 'Upgraded*') {
+                        Set-ZgwProgressVisual -Percent 94 -Stage 3 -State 'running' -StatusText $text
+                    } else {
+                        Set-ZgwProgressVisual -StatusText $text
+                    }
+                }
+            } else {
+                if ($kind -eq 'step') {
+                    if ($text -like 'Removing mods*') {
+                        Set-ZgwProgressVisual -Percent 30 -Stage 0 -State 'running' -StatusText $text
+                    } elseif ($text -like 'Restored*') {
+                        Set-ZgwProgressVisual -Percent 75 -Stage 1 -State 'running' -StatusText $text
+                    } else {
+                        Set-ZgwProgressVisual -StatusText $text
+                    }
+                }
+            }
         }
         $message = $null
         $count++
@@ -474,49 +588,42 @@ function Complete-ZgwWorker {
     Set-ZgwBusy $false
 
     if ($state -eq 'Stopped') {
-        $ui.Progress.Value = 0
-        $ui.StatusLabel.Text = 'Stopped.'
+        Set-ZgwProgressVisual -Percent 0 -State 'warn' -StatusText 'Stopped.'
         Write-ZgwUiLog -Text 'Stopped. Nothing was left half-installed.' -Kind 'warn'
+        Set-ZgwDetailsOpen -Open $true
         Show-ZgwMessage -Text 'Stopped. Nothing was left half-installed.' -Icon 'Information' | Out-Null
         return
     }
     if ($errorText) {
-        $ui.Progress.Value = 0
-        $ui.StatusLabel.Text = 'Something went wrong.'
+        Set-ZgwProgressVisual -State 'error' -StatusText 'Something went wrong.'
         Write-ZgwUiLog -Text $errorText -Kind 'error'
+        Set-ZgwDetailsOpen -Open $true
         Show-ZgwMessage -Text $errorText -Icon 'Error' | Out-Null
         return
     }
     if (-not $outcome) {
-        $text = 'The work stopped without a result. Check the log above.'
-        $ui.StatusLabel.Text = 'Something went wrong.'
+        $text = 'The work stopped without a result. Check the log below.'
+        Set-ZgwProgressVisual -State 'error' -StatusText 'Something went wrong.'
         Write-ZgwUiLog -Text $text -Kind 'error'
+        Set-ZgwDetailsOpen -Open $true
         Show-ZgwMessage -Text $text -Icon 'Error' | Out-Null
         return
     }
     if (-not $outcome.Ok) {
         $text = [string]$outcome.Error
-        if (-not $text) { $text = 'The work stopped without a result. Check the log above.' }
-        $ui.Progress.Value = 0
-        $ui.StatusLabel.Text = 'Something went wrong.'
+        if (-not $text) { $text = 'The work stopped without a result. Check the log below.' }
+        Set-ZgwProgressVisual -State 'error' -StatusText 'Something went wrong.'
         Write-ZgwUiLog -Text $text -Kind 'error'
+        Set-ZgwDetailsOpen -Open $true
         Show-ZgwMessage -Text $text -Icon 'Error' | Out-Null
         return
     }
 
     $result = $outcome.Result
-    $ui.Progress.Value = 100
     Save-ZgwSettings -Source $ui.SourceBox.Text.Trim() -Game $ui.GameBox.Text.Trim() -LaunchGame $ui.LaunchCheck.Checked
 
     if ($outcome.Action -eq 'install') {
-        $ui.StatusLabel.Text = 'Done.'
         Write-ZgwUiLog -Text $result.Message -Kind 'info'
-        foreach ($warning in $result.Warnings) { Write-ZgwUiLog -Text $warning -Kind 'warn' }
-        if ($result.Skipped.Count -gt 0) {
-            foreach ($skipped in $result.Skipped) {
-                Write-ZgwUiLog -Text ('Left out ' + $skipped.Name + ': ' + $skipped.Reason) -Kind 'info'
-            }
-        }
         $gameInfo = Test-ZgwGameFolder -Path $ui.GameBox.Text.Trim()
         # What the install looks like now, and what is left: the verdict itself only appears once the game has rebuilt.
         $state = $null
@@ -529,32 +636,49 @@ function Complete-ZgwWorker {
         $lines.Add('ZGW is installed in mods\ZGW.')
         $lines.Add($result.Files.ToString() + ' files, ' + (Format-ZgwSize $result.Bytes) + ' copied.')
         $lines.Add('')
-        $lines.Add($result.PatchMessage)
-        if ($result.Warnings.Count -gt 0) {
-            $lines.Add('')
-            $lines.Add('Read the log above: there are ' + $result.Warnings.Count + ' warning(s).')
-        }
-        $lines.Add('')
-        if ($state) { $lines.Add('Next: ' + $state.NextStep) }
-        else { $lines.Add('Next: start totk.exe. It rebuilds the game first (a few minutes), then starts with ZGW.') }
-        $lines.Add('Keep the resolution at 1080p for this first run.')
-        $lines.Add('In the game, open the mods tab (F1): "Use ZGW without its code" must be off.')
         $icon = 'Information'
-        if ($result.PatchState -ne 'Patched') { $icon = 'Warning' }
+        if ($result.PatchState -eq 'NotApplied') {
+            $lines.Add($result.PatchMessage)
+            $icon = 'Warning'
+        } elseif ($state) {
+            $lines.Add($state.NextStep)
+            if ($state.NextKind -eq 'fail') { $icon = 'Warning' }
+        } else {
+            $lines.Add('Use Check to verify the installation before starting totk.exe.')
+        }
+        $otherWarnings = @($result.Warnings | Where-Object { $_ -ne $result.PatchMessage })
+        if ($otherWarnings.Count) {
+            $lines.Add('')
+            $lines.Add($otherWarnings[0])
+            if ($otherWarnings.Count -gt 1) { $lines.Add('See the details log for additional warnings.') }
+            $icon = 'Warning'
+        }
+        if ($icon -eq 'Warning') {
+            Set-ZgwProgressVisual -Percent 100 -Stage 3 -State 'warn' -StatusText 'Installed with warnings.'
+            Set-ZgwDetailsOpen -Open $true
+        } else {
+            Set-ZgwProgressVisual -Percent 100 -Stage 4 -State 'done' -StatusText 'Done.'
+        }
         Show-ZgwMessage -Text ($lines -join "`r`n") -Icon $icon | Out-Null
 
-        if ($ui.LaunchCheck.Checked -and $gameInfo.Ok -and $gameInfo.TotkExe) {
+        if ($ui.LaunchCheck.Checked -and $gameInfo.Ok -and $gameInfo.TotkExe -and $state -and
+            $state.CanLaunch -and $result.PatchState -ne 'NotApplied') {
             try {
                 Start-Process -FilePath $gameInfo.TotkExe -WorkingDirectory $gameInfo.Path
-                Write-ZgwUiLog -Text 'Started totk.exe. The game rebuilds first (a few minutes).' -Kind 'info'
+                Write-ZgwUiLog -Text 'Started totk.exe. Setup runs automatically if a rebuild is needed and enabled.' -Kind 'info'
             } catch {
                 Write-ZgwUiLog -Text ('Could not start totk.exe: ' + $_.Exception.Message) -Kind 'warn'
             }
         }
     } else {
-        $ui.StatusLabel.Text = 'Done.'
         Write-ZgwUiLog -Text $result.Message -Kind 'info'
         foreach ($warning in $result.Warnings) { Write-ZgwUiLog -Text $warning -Kind 'warn' }
+        if ($result.Warnings.Count -gt 0) {
+            Set-ZgwProgressVisual -Percent 100 -Stage 2 -State 'warn' -StatusText 'Removed with warnings.'
+            Set-ZgwDetailsOpen -Open $true
+        } else {
+            Set-ZgwProgressVisual -Percent 100 -Stage 3 -State 'done' -StatusText 'Done.'
+        }
         $lines = New-Object System.Collections.Generic.List[string]
         $lines.Add($result.Message)
         $lines.Add('')
@@ -568,12 +692,36 @@ function Start-ZgwUiWork {
     $ui = $script:ui
     if ($ui.Job) { return }
     $ui.LogBox.Clear()
-    $ui.Progress.Value = 0
-    if ($Action -eq 'install') { $ui.StatusLabel.Text = 'Installing ZGW...' }
-    else { $ui.StatusLabel.Text = 'Removing ZGW...' }
+    if ($Action -eq 'install') {
+        Set-ZgwProgressVisual -Percent 2 -Stage 0 -State 'running' -StatusText 'Installing ZGW...' -Stages @('Check', 'Copy mod', 'Install', 'Build files')
+    } else {
+        Set-ZgwProgressVisual -Percent 10 -Stage 0 -State 'running' -StatusText 'Removing ZGW...' -Stages @('Remove mod', 'Build files', 'Done')
+    }
     Set-ZgwBusy $true
     $ui.Job = Start-ZgwWorker -Action $Action -Source $ui.SourceBox.Text.Trim() -Game $ui.GameBox.Text.Trim() -Name 'ZGW' -CorePath $ui.CorePath -ScriptRoot $ui.ScriptRoot
     $ui.WorkTimer.Start()
+}
+
+function Test-ZgwDarkMode {
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    try { return (Get-ItemPropertyValue -Path $key -Name AppsUseLightTheme -ErrorAction Stop) -eq 0 }
+    catch { return $false }
+}
+
+function Set-ZgwDarkColors($Form, $PrimaryButton) {
+    $Form.BackColor = [Drawing.Color]::FromArgb(30, 32, 36)
+    $Form.ForeColor = [Drawing.Color]::WhiteSmoke
+    foreach ($control in $Form.Controls) {
+        if ($control -eq $PrimaryButton) { continue }
+        $control.ForeColor = $Form.ForeColor
+        if ($control -is [Windows.Forms.Button]) {
+            $control.BackColor = [Drawing.Color]::FromArgb(55, 60, 68)
+            $control.FlatAppearance.BorderColor = [Drawing.Color]::SlateGray
+            $control.FlatAppearance.MouseOverBackColor = [Drawing.Color]::FromArgb(76, 84, 96)
+        } elseif ($control -is [Windows.Forms.TextBoxBase] -or $control -is [Windows.Forms.ListBox]) {
+            $control.BackColor = [Drawing.Color]::FromArgb(42, 46, 52)
+        }
+    }
 }
 
 function Show-ZgwInstallPicker {
@@ -622,6 +770,7 @@ function Show-ZgwInstallPicker {
     $form.Controls.Add($list)
     $form.Controls.Add($ok)
     $form.Controls.Add($cancel)
+    if (Test-ZgwDarkMode) { Set-ZgwDarkColors $form $ok }
     $measure = $form.CreateGraphics()
     $scale = 1.0
     try { $scale = [double]$measure.DpiX / 96.0 } finally { $measure.Dispose() }
@@ -644,6 +793,7 @@ function New-ZgwMainForm {
         [string]$Source = '',
         [string]$Game = '',
         [bool]$LaunchGame = $false,
+        [bool]$Dark = (Test-ZgwDarkMode),
         [string]$CorePath,
         [string]$ScriptRoot
     )
@@ -654,6 +804,17 @@ function New-ZgwMainForm {
     $Ui.GoodColor = [System.Drawing.Color]::FromArgb(4, 120, 87)
     $Ui.WarnColor = [System.Drawing.Color]::FromArgb(180, 83, 9)
     $Ui.BadColor = [System.Drawing.Color]::FromArgb(185, 28, 28)
+    $Ui.AccentColor = [System.Drawing.Color]::FromArgb(37, 99, 235)
+    $Ui.HaloColor = [System.Drawing.Color]::FromArgb(191, 219, 254)
+    $Ui.TrackColor = [System.Drawing.Color]::FromArgb(221, 227, 234)
+    $Ui.TrackBorder = [System.Drawing.Color]::FromArgb(197, 206, 216)
+    $Ui.PendingFill = [System.Drawing.Color]::FromArgb(245, 247, 250)
+    $Ui.PendingBorder = [System.Drawing.Color]::FromArgb(168, 179, 192)
+    $Ui.ProgressStages = @('Check', 'Copy mod', 'Install', 'Build files')
+    $Ui.ProgressStage = 0
+    $Ui.ProgressValue = 0
+    $Ui.ProgressState = 'idle'
+    $Ui.DetailsOpen = $false
 
     $form = New-Object System.Windows.Forms.Form
     # The layout below is written for 96 dpi; it is scaled for the real display
@@ -662,7 +823,7 @@ function New-ZgwMainForm {
     $form.AutoScaleMode = 'None'
     $form.Text = 'ZGW for TotK Recomp'
     $form.ClientSize = New-Object System.Drawing.Size -ArgumentList 920, 760
-    $form.MinimumSize = New-Object System.Drawing.Size -ArgumentList 700, 540
+    $form.MinimumSize = New-Object System.Drawing.Size -ArgumentList 700, 480
     $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
     $form.BackColor = [System.Drawing.Color]::FromArgb(248, 250, 252)
     $form.Font = New-ZgwFont -Size 9
@@ -670,17 +831,18 @@ function New-ZgwMainForm {
     $Ui.Form = $form
 
     $title = New-ZgwUiLabel -Text 'ZGW for TotK Recomp' -X 18 -Y 10 -W 700 -H 36 -Font (New-ZgwFont -Size 17.5 -Style ([System.Drawing.FontStyle]::Bold)) -Color ([System.Drawing.Color]::FromArgb(15, 23, 42))
-    $subtitle = New-ZgwUiLabel -Text 'Point at the folder TKMM merged into, pick your TotK Recomp folder, then press Install.' -X 20 -Y 46 -W 880 -H 24 -Font (New-ZgwFont -Size 9.75) -Color $Ui.MutedColor
+    $subtitle = New-ZgwUiLabel -Text 'Point at the folder TKMM merged into, pick your TotK Recomp folder, then press Install.' -X 20 -Y 46 -W 880 -H 22 -Font (New-ZgwFont -Size 9.75) -Color $Ui.MutedColor
 
     $rule = New-Object System.Windows.Forms.Panel
-    $rule.Location = New-Object System.Drawing.Point -ArgumentList 18, 82
+    $rule.Location = New-Object System.Drawing.Point -ArgumentList 18, 76
     $rule.Size = New-Object System.Drawing.Size -ArgumentList 884, 1
+    $rule.Anchor = 'Top,Left,Right'
     $rule.BackColor = [System.Drawing.Color]::FromArgb(226, 232, 240)
 
-    $stepOne = New-ZgwUiLabel -Text '1.  Your TKMM merge result' -X 18 -Y 94 -W 500 -H 24 -Font (New-ZgwFont -Size 10.5 -Style ([System.Drawing.FontStyle]::Bold)) -Color ([System.Drawing.Color]::FromArgb(31, 41, 55))
+    $stepOne = New-ZgwUiLabel -Text '1.  Your TKMM merge result' -X 18 -Y 88 -W 500 -H 22 -Font (New-ZgwFont -Size 10.5 -Style ([System.Drawing.FontStyle]::Bold)) -Color ([System.Drawing.Color]::FromArgb(31, 41, 55))
 
     $sourceBox = New-Object System.Windows.Forms.TextBox
-    $sourceBox.Location = New-Object System.Drawing.Point -ArgumentList 18, 120
+    $sourceBox.Location = New-Object System.Drawing.Point -ArgumentList 18, 112
     $sourceBox.Size = New-Object System.Drawing.Size -ArgumentList 786, 26
     $sourceBox.Font = New-ZgwFont -Size 9.75
     $sourceBox.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -688,18 +850,18 @@ function New-ZgwMainForm {
     $sourceBox.Anchor = 'Top,Left,Right'
     $Ui.SourceBox = $sourceBox
 
-    $browseSource = New-ZgwUiButton -Text 'Browse...' -X 812 -Y 119 -W 90 -H 28
+    $browseSource = New-ZgwUiButton -Text 'Browse...' -X 812 -Y 111 -W 90 -H 28
     $browseSource.Anchor = 'Top,Right'
     $Ui.BrowseSource = $browseSource
 
-    $sourceHint = New-ZgwUiLabel -Text '' -X 18 -Y 150 -W 884 -H 32 -Font (New-ZgwFont -Size 8.75) -Color $Ui.MutedColor
+    $sourceHint = New-ZgwUiLabel -Text '' -X 18 -Y 142 -W 884 -H 30 -Font (New-ZgwFont -Size 8.75) -Color $Ui.MutedColor
     $sourceHint.Anchor = 'Top,Left,Right'
     $Ui.SourceHint = $sourceHint
 
-    $stepTwo = New-ZgwUiLabel -Text '2.  Your TotK Recomp folder' -X 18 -Y 192 -W 500 -H 24 -Font (New-ZgwFont -Size 10.5 -Style ([System.Drawing.FontStyle]::Bold)) -Color ([System.Drawing.Color]::FromArgb(31, 41, 55))
+    $stepTwo = New-ZgwUiLabel -Text '2.  Your TotK Recomp folder' -X 18 -Y 180 -W 500 -H 22 -Font (New-ZgwFont -Size 10.5 -Style ([System.Drawing.FontStyle]::Bold)) -Color ([System.Drawing.Color]::FromArgb(31, 41, 55))
 
     $gameBox = New-Object System.Windows.Forms.TextBox
-    $gameBox.Location = New-Object System.Drawing.Point -ArgumentList 18, 218
+    $gameBox.Location = New-Object System.Drawing.Point -ArgumentList 18, 204
     $gameBox.Size = New-Object System.Drawing.Size -ArgumentList 654, 26
     $gameBox.Font = New-ZgwFont -Size 9.75
     $gameBox.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -707,42 +869,185 @@ function New-ZgwMainForm {
     $gameBox.Anchor = 'Top,Left,Right'
     $Ui.GameBox = $gameBox
 
-    $browseGame = New-ZgwUiButton -Text 'Browse...' -X 680 -Y 217 -W 90 -H 28
+    $browseGame = New-ZgwUiButton -Text 'Browse...' -X 680 -Y 203 -W 90 -H 28
     $browseGame.Anchor = 'Top,Right'
     $Ui.BrowseGame = $browseGame
 
-    $findGame = New-ZgwUiButton -Text 'Find game folder' -X 778 -Y 217 -W 124 -H 28
+    $findGame = New-ZgwUiButton -Text 'Find game folder' -X 778 -Y 203 -W 124 -H 28
     $findGame.Anchor = 'Top,Right'
     $Ui.FindGameBtn = $findGame
 
-    $gameHint = New-ZgwUiLabel -Text '' -X 18 -Y 248 -W 884 -H 32 -Font (New-ZgwFont -Size 8.75) -Color $Ui.MutedColor
+    $gameHint = New-ZgwUiLabel -Text '' -X 18 -Y 234 -W 884 -H 30 -Font (New-ZgwFont -Size 8.75) -Color $Ui.MutedColor
     $gameHint.Anchor = 'Top,Left,Right'
     $Ui.GameHint = $gameHint
 
-    $installBtn = New-ZgwUiButton -Text 'Install ZGW' -X 18 -Y 292 -W 250 -H 46 -Font (New-ZgwFont -Size 11.5 -Style ([System.Drawing.FontStyle]::Bold)) -Primary $true
+    $installBtn = New-ZgwUiButton -Text 'Install ZGW' -X 18 -Y 274 -W 210 -H 44 -Font (New-ZgwFont -Size 11 -Style ([System.Drawing.FontStyle]::Bold)) -Primary $true
     $Ui.InstallBtn = $installBtn
 
-    $removeBtn = New-ZgwUiButton -Text 'Remove ZGW' -X 280 -Y 296 -W 180 -H 38
+    $removeBtn = New-ZgwUiButton -Text 'Remove ZGW' -X 238 -Y 278 -W 140 -H 36
     $Ui.RemoveBtn = $removeBtn
 
+    # Says whether the install can run ZGW right now: release, build files, mod folder, plugin verdict and the next step.
+    $checkBtn = New-ZgwUiButton -Text 'Check this install' -X 388 -Y 278 -W 154 -H 36
+    $Ui.CheckBtn = $checkBtn
+
     $launchCheck = New-Object System.Windows.Forms.CheckBox
-    $launchCheck.Text = 'Start the game when it''s done (it rebuilds first)'
-    $launchCheck.Location = New-Object System.Drawing.Point -ArgumentList 488, 302
-    $launchCheck.Size = New-Object System.Drawing.Size -ArgumentList 414, 24
+    $launchCheck.Text = 'Start the game after installation'
+    $launchCheck.Location = New-Object System.Drawing.Point -ArgumentList 556, 284
+    $launchCheck.Size = New-Object System.Drawing.Size -ArgumentList 346, 24
     $launchCheck.Font = New-ZgwFont -Size 9
     $launchCheck.ForeColor = [System.Drawing.Color]::FromArgb(55, 65, 81)
     $launchCheck.Checked = $LaunchGame
     $Ui.LaunchCheck = $launchCheck
 
-    $logLabel = New-ZgwUiLabel -Text 'What happened' -X 18 -Y 352 -W 300 -H 20 -Font (New-ZgwFont -Size 10 -Style ([System.Drawing.FontStyle]::Bold)) -Color ([System.Drawing.Color]::FromArgb(31, 41, 55))
+    $progressRule = New-Object System.Windows.Forms.Panel
+    $progressRule.Location = New-Object System.Drawing.Point -ArgumentList 18, 330
+    $progressRule.Size = New-Object System.Drawing.Size -ArgumentList 884, 1
+    $progressRule.Anchor = 'Top,Left,Right'
+    $progressRule.BackColor = [System.Drawing.Color]::FromArgb(226, 232, 240)
 
-    # Says whether the install can run ZGW right now: release, build files, mod folder, plugin verdict and the next step.
-    $checkBtn = New-ZgwUiButton -Text 'Check this install' -X 326 -Y 346 -W 160 -H 26
-    $Ui.CheckBtn = $checkBtn
+    $stagePanel = New-Object System.Windows.Forms.PictureBox
+    $stagePanel.Location = New-Object System.Drawing.Point -ArgumentList 18, 342
+    $stagePanel.Size = New-Object System.Drawing.Size -ArgumentList 884, 44
+    $stagePanel.Anchor = 'Top,Left,Right'
+    $stagePanel.Font = New-ZgwFont -Size 8.5
+    $stagePanel.Tag = $Ui
+    $stagePanel.add_Paint({
+        param($sender, $e)
+        $u = $sender.Tag
+        if (-not $u) { return }
+        $g = $e.Graphics
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+        $stages = @($u.ProgressStages)
+        $n = $stages.Count
+        if ($n -le 0) { return }
+        $w = [float]$sender.ClientSize.Width
+        $h = [float]$sender.ClientSize.Height
+        $r = [Math]::Max(5.0, $h * 0.16)
+        $cy = $h * 0.30
+        $pad = [Math]::Max($r + 36.0, $w * 0.08)
+        $xs = @()
+        if ($n -eq 1) { $xs = @($w / 2.0) }
+        else {
+            for ($i = 0; $i -lt $n; $i++) {
+                $xs += ($pad + ($w - 2.0 * $pad) * $i / ($n - 1))
+            }
+        }
+        $lineW = [Math]::Max(2.0, $h * 0.06)
+        for ($i = 0; $i -lt ($n - 1); $i++) {
+            $doneSeg = ($u.ProgressState -eq 'done') -or (($u.ProgressState -ne 'idle') -and ($i -lt $u.ProgressStage))
+            $segColor = if ($doneSeg) { $u.GoodColor } else { $u.TrackColor }
+            $pen = New-Object System.Drawing.Pen -ArgumentList $segColor, $lineW
+            try { $g.DrawLine($pen, [float]$xs[$i], [float]$cy, [float]$xs[$i + 1], [float]$cy) }
+            finally { $pen.Dispose() }
+        }
+        $sf = New-Object System.Drawing.StringFormat
+        $sf.Alignment = [System.Drawing.StringAlignment]::Center
+        $sf.LineAlignment = [System.Drawing.StringAlignment]::Near
+        try {
+            for ($i = 0; $i -lt $n; $i++) {
+                $x = [float]$xs[$i]
+                $isDone = ($u.ProgressState -eq 'done') -or (($u.ProgressState -ne 'idle') -and ($i -lt $u.ProgressStage))
+                $isActive = ($u.ProgressState -eq 'running') -and ($i -eq $u.ProgressStage)
+                $isErr = ($u.ProgressState -eq 'error') -and ($i -eq $u.ProgressStage)
+                $isWarn = ($u.ProgressState -eq 'warn') -and ($i -eq $u.ProgressStage)
+                if ($isActive) {
+                    $hr = $r + [Math]::Max(3.0, $r * 0.65)
+                    $hb = New-Object System.Drawing.SolidBrush -ArgumentList $u.HaloColor
+                    $fb = New-Object System.Drawing.SolidBrush -ArgumentList $u.AccentColor
+                    try {
+                        $g.FillEllipse($hb, [float]($x - $hr), [float]($cy - $hr), [float](2.0 * $hr), [float](2.0 * $hr))
+                        $g.FillEllipse($fb, [float]($x - $r), [float]($cy - $r), [float](2.0 * $r), [float](2.0 * $r))
+                    } finally { $hb.Dispose(); $fb.Dispose() }
+                } elseif ($isDone -or $isErr -or $isWarn) {
+                    $col = if ($isErr) { $u.BadColor } elseif ($isWarn) { $u.WarnColor } else { $u.GoodColor }
+                    $fb = New-Object System.Drawing.SolidBrush -ArgumentList $col
+                    try { $g.FillEllipse($fb, [float]($x - $r), [float]($cy - $r), [float](2.0 * $r), [float](2.0 * $r)) }
+                    finally { $fb.Dispose() }
+                } else {
+                    $fb = New-Object System.Drawing.SolidBrush -ArgumentList $u.PendingFill
+                    $bp = New-Object System.Drawing.Pen -ArgumentList $u.PendingBorder, ([Math]::Max(1.0, $lineW * 0.6))
+                    try {
+                        $g.FillEllipse($fb, [float]($x - $r), [float]($cy - $r), [float](2.0 * $r), [float](2.0 * $r))
+                        $g.DrawEllipse($bp, [float]($x - $r), [float]($cy - $r), [float](2.0 * $r), [float](2.0 * $r))
+                    } finally { $fb.Dispose(); $bp.Dispose() }
+                }
+                $txtColor = if ($isActive -or $isErr -or $isWarn -or $isDone) { $sender.ForeColor } else { $u.MutedColor }
+                $tb = New-Object System.Drawing.SolidBrush -ArgumentList $txtColor
+                try {
+                    $labelY = [float]($cy + $r + 4.0)
+                    $g.DrawString([string]$stages[$i], $sender.Font, $tb, $x, $labelY, $sf)
+                } finally { $tb.Dispose() }
+            }
+        } finally { $sf.Dispose() }
+    })
+    $Ui.StagePanel = $stagePanel
+
+    $statusLabel = New-ZgwUiLabel -Text 'Ready.' -X 18 -Y 392 -W 756 -H 24 -Font (New-ZgwFont -Size 9.5 -Style ([System.Drawing.FontStyle]::Bold)) -Color ([System.Drawing.Color]::FromArgb(31, 41, 55))
+    $statusLabel.Anchor = 'Top,Left,Right'
+    $Ui.StatusLabel = $statusLabel
+
+    $percentLabel = New-ZgwUiLabel -Text '' -X 782 -Y 390 -W 120 -H 26 -Font (New-ZgwFont -Size 11 -Style ([System.Drawing.FontStyle]::Bold)) -Color $Ui.AccentColor
+    $percentLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
+    $percentLabel.Anchor = 'Top,Right'
+    $Ui.PercentLabel = $percentLabel
+
+    $progress = New-Object System.Windows.Forms.PictureBox
+    $progress.Location = New-Object System.Drawing.Point -ArgumentList 18, 420
+    $progress.Size = New-Object System.Drawing.Size -ArgumentList 884, 20
+    $progress.Anchor = 'Top,Left,Right'
+    $progress.Tag = $Ui
+    $progress.add_Paint({
+        param($sender, $e)
+        $u = $sender.Tag
+        if (-not $u) { return }
+        $g = $e.Graphics
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $w = [float]$sender.ClientSize.Width - 2.0
+        $h = [float]$sender.ClientSize.Height - 2.0
+        if ($w -le 4 -or $h -le 4) { return }
+        $radius = $h / 2.0
+        $trackPath = New-ZgwRoundedPath -X 1.0 -Y 1.0 -W $w -H $h -Radius $radius
+        $trackBrush = New-Object System.Drawing.SolidBrush -ArgumentList $u.TrackColor
+        $borderPen = New-Object System.Drawing.Pen -ArgumentList $u.TrackBorder, 1.0
+        try {
+            $g.FillPath($trackBrush, $trackPath)
+            $g.DrawPath($borderPen, $trackPath)
+        } finally { $trackPath.Dispose(); $trackBrush.Dispose(); $borderPen.Dispose() }
+        $val = [int]$u.ProgressValue
+        if ($val -gt 0) {
+            if ($val -gt 100) { $val = 100 }
+            $fillW = [Math]::Max($h - 2.0, ($w - 2.0) * ($val / 100.0))
+            $fillColor = switch ($u.ProgressState) {
+                'done' { $u.GoodColor }
+                'error' { $u.BadColor }
+                'warn' { $u.WarnColor }
+                default { $u.AccentColor }
+            }
+            $fillPath = New-ZgwRoundedPath -X 2.0 -Y 2.0 -W $fillW -H ($h - 2.0) -Radius (($h - 2.0) / 2.0)
+            $fillBrush = New-Object System.Drawing.SolidBrush -ArgumentList $fillColor
+            try { $g.FillPath($fillBrush, $fillPath) }
+            finally { $fillPath.Dispose(); $fillBrush.Dispose() }
+        }
+    })
+    $Ui.Progress = $progress
+
+    $stopBtn = New-ZgwUiButton -Text 'Stop' -X 822 -Y 416 -W 80 -H 28
+    $stopBtn.Anchor = 'Top,Right'
+    $stopBtn.Visible = $false
+    $Ui.StopBtn = $stopBtn
+
+    $detailsBtn = New-ZgwUiButton -Text 'Show details' -X 18 -Y 456 -W 136 -H 28
+    $detailsBtn.Anchor = 'Top,Left'
+    $Ui.DetailsBtn = $detailsBtn
+
+    $detailsHint = New-ZgwUiLabel -Text 'Step-by-step log and install check report' -X 164 -Y 460 -W 738 -H 20 -Font (New-ZgwFont -Size 8.75) -Color $Ui.MutedColor
+    $detailsHint.Anchor = 'Top,Left,Right'
 
     $logBox = New-Object System.Windows.Forms.TextBox
-    $logBox.Location = New-Object System.Drawing.Point -ArgumentList 18, 374
-    $logBox.Size = New-Object System.Drawing.Size -ArgumentList 884, 298
+    $logBox.Location = New-Object System.Drawing.Point -ArgumentList 18, 496
+    $logBox.Size = New-Object System.Drawing.Size -ArgumentList 884, 248
     $logBox.Multiline = $true
     $logBox.ReadOnly = $true
     $logBox.WordWrap = $false
@@ -754,24 +1059,6 @@ function New-ZgwMainForm {
     $logBox.Anchor = 'Top,Bottom,Left,Right'
     $logBox.Text = "ZGW for TotK Recomp`r`n`r`n1. Point at the folder TKMM merged into.`r`n2. Pick the TotK Recomp folder (the one with totk.exe).`r`n3. Press Install ZGW.`r`n`r`nNothing is changed until you press a button.`r`n"
     $Ui.LogBox = $logBox
-
-    $statusLabel = New-ZgwUiLabel -Text 'Ready.' -X 18 -Y 684 -W 760 -H 22 -Font (New-ZgwFont -Size 9) -Color $Ui.MutedColor
-    $statusLabel.Anchor = 'Bottom,Left,Right'
-    $Ui.StatusLabel = $statusLabel
-
-    $progress = New-Object System.Windows.Forms.ProgressBar
-    $progress.Location = New-Object System.Drawing.Point -ArgumentList 18, 710
-    $progress.Size = New-Object System.Drawing.Size -ArgumentList 790, 18
-    $progress.Minimum = 0
-    $progress.Maximum = 100
-    $progress.Style = [System.Windows.Forms.ProgressBarStyle]::Continuous
-    $progress.Anchor = 'Bottom,Left,Right'
-    $Ui.Progress = $progress
-
-    $stopBtn = New-ZgwUiButton -Text 'Stop' -X 836 -Y 704 -W 66 -H 28
-    $stopBtn.Anchor = 'Bottom,Right'
-    $stopBtn.Visible = $false
-    $Ui.StopBtn = $stopBtn
 
     $hintTimer = New-Object System.Windows.Forms.Timer
     $hintTimer.Interval = 600
@@ -875,6 +1162,10 @@ function New-ZgwMainForm {
         }
     })
 
+    $detailsBtn.add_Click({
+        Set-ZgwDetailsOpen -Open (-not $Ui.DetailsOpen) -TargetUi $Ui
+    })
+
     $checkBtn.add_Click({
         $gamePath = ConvertTo-ZgwFullPath $Ui.GameBox.Text
         if (-not $gamePath) {
@@ -894,6 +1185,7 @@ function New-ZgwMainForm {
         $report = @(Format-ZgwInstallState -State $state)
         Write-ZgwUiLog -Text '' -Kind 'info'
         foreach ($line in $report) { Write-ZgwUiLog -Text $line -Kind 'info' }
+        Set-ZgwDetailsOpen -Open $true -TargetUi $Ui
         $icon = 'Information'
         if ($state.NextKind -eq 'fail') { $icon = 'Error' }
         elseif ($state.NextKind -eq 'todo') { $icon = 'Warning' }
@@ -949,9 +1241,35 @@ function New-ZgwMainForm {
     foreach ($control in @(
             $title, $subtitle, $rule, $stepOne, $sourceBox, $browseSource, $sourceHint,
             $stepTwo, $gameBox, $browseGame, $findGame, $gameHint, $installBtn, $removeBtn,
-            $launchCheck, $logLabel, $checkBtn, $logBox, $statusLabel, $progress, $stopBtn
+            $checkBtn, $launchCheck, $progressRule, $stagePanel, $statusLabel, $percentLabel,
+            $progress, $stopBtn, $detailsBtn, $detailsHint, $logBox
         )) {
         $form.Controls.Add($control)
+    }
+
+    if ($Dark) {
+        Set-ZgwDarkColors $form $installBtn
+        $rule.BackColor = [Drawing.Color]::SlateGray
+        $progressRule.BackColor = [Drawing.Color]::SlateGray
+        $stagePanel.BackColor = $form.BackColor
+        $progress.BackColor = $form.BackColor
+        $Ui.MutedColor = [Drawing.Color]::LightGray
+        $Ui.GoodColor = [Drawing.Color]::LightGreen
+        $Ui.WarnColor = [Drawing.Color]::Gold
+        $Ui.BadColor = [Drawing.Color]::LightSalmon
+        $Ui.AccentColor = [Drawing.Color]::FromArgb(76, 194, 255)
+        $Ui.HaloColor = [Drawing.Color]::FromArgb(35, 74, 102)
+        $Ui.TrackColor = [Drawing.Color]::FromArgb(52, 57, 66)
+        $Ui.TrackBorder = [Drawing.Color]::FromArgb(71, 78, 90)
+        $Ui.PendingFill = [Drawing.Color]::FromArgb(44, 48, 56)
+        $Ui.PendingBorder = [Drawing.Color]::FromArgb(90, 98, 112)
+        $percentLabel.ForeColor = $Ui.AccentColor
+        foreach ($label in @($subtitle, $sourceHint, $gameHint, $detailsHint)) {
+            $label.ForeColor = $Ui.MutedColor
+        }
+    } else {
+        $stagePanel.BackColor = $form.BackColor
+        $progress.BackColor = $form.BackColor
     }
 
     # High display scaling can otherwise make the window taller than the screen.
@@ -961,6 +1279,12 @@ function New-ZgwMainForm {
     if ($scale -gt 1.01) {
         $form.Scale((New-Object System.Drawing.SizeF -ArgumentList ([single]$scale), ([single]$scale)))
     }
+    $Ui.ExpandedClientHeight = $form.ClientSize.Height
+    $Ui.CompactClientHeight = [int][Math]::Round(500 * $scale)
+    $Ui.LogBoxLeft = $logBox.Left
+    $Ui.LogBoxTop = $logBox.Top
+    $Ui.LogBoxBottomPad = [Math]::Max(12, $form.ClientSize.Height - $logBox.Bottom)
+    Set-ZgwDetailsOpen -Open $false -TargetUi $Ui
     $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     $maxWidth = $work.Width - 30
     $maxHeight = $work.Height - 30
@@ -1019,21 +1343,32 @@ if ($SelfTest) {
     Add-Type -AssemblyName System.Drawing
     Enable-ZgwDpiAwareness
     $ui = @{ SuppressSettingsSave = $true }
-    $form = New-ZgwMainForm -Ui $ui -Source 'C:\Example\TKMM-export' -Game 'C:\Example\TotK' -CorePath (Join-Path $here 'ZGW-Core.ps1') -ScriptRoot $here
+    $script:ui = $ui
+    $form = New-ZgwMainForm -Ui $ui -Dark $true -Source 'C:\Example\TKMM-export' -Game 'C:\Example\TotK' -CorePath (Join-Path $here 'ZGW-Core.ps1') -ScriptRoot $here
     $required = @('Form', 'SourceBox', 'GameBox', 'SourceHint', 'GameHint', 'InstallBtn', 'RemoveBtn',
-        'BrowseSource', 'BrowseGame', 'FindGameBtn', 'CheckBtn', 'LogBox', 'Progress', 'StatusLabel', 'StopBtn',
-        'WorkTimer', 'HintTimer', 'CorePath', 'ScriptRoot')
+        'BrowseSource', 'BrowseGame', 'FindGameBtn', 'CheckBtn', 'StagePanel', 'PercentLabel', 'DetailsBtn',
+        'LogBox', 'Progress', 'StatusLabel', 'StopBtn', 'WorkTimer', 'HintTimer', 'CorePath', 'ScriptRoot')
     $missing = @($required | Where-Object { -not $ui.ContainsKey($_) })
     $problems = New-Object System.Collections.Generic.List[string]
     if ($missing.Count -gt 0) { $problems.Add('missing: ' + ($missing -join ', ')) }
+
+    if ($ui.SourceBox.BackColor.GetBrightness() -ge $ui.SourceBox.ForeColor.GetBrightness() -or
+        $form.BackColor.GetBrightness() -ge $ui.WarnColor.GetBrightness()) {
+        $problems.Add('dark theme text must be lighter than its background')
+    }
+    if ($ui.DetailsOpen -or $ui.LogBox.Visible) {
+        $problems.Add('standard view should start with details collapsed')
+    }
 
     # Show it invisibly so WinForms applies the display scaling and the
     # sizing that the Shown handler does, then measure the real layout.
     $form.Opacity = 0
     $form.ShowInTaskbar = $false
     $form.Show()
+    Set-ZgwBusy $true
+    Set-ZgwProgressVisual -Percent 42 -Stage 1 -State 'running' -StatusText 'Copying 120 of 300 files'
     [System.Windows.Forms.Application]::DoEvents()
-    Start-Sleep -Milliseconds 400
+    Start-Sleep -Milliseconds 300
     [System.Windows.Forms.Application]::DoEvents()
 
     $count = $form.Controls.Count
@@ -1043,32 +1378,35 @@ if ($SelfTest) {
     try { $dpi = $measure.DpiX } catch { } finally { if ($measure) { $measure.Dispose() } }
     $scale = $dpi / 96.0
     $designWidth = [int][Math]::Round(920 * $scale)
-    $designHeight = [int][Math]::Round(760 * $scale)
+    $compactDesignHeight = [int][Math]::Round(500 * $scale)
+    $expandedDesignHeight = [int][Math]::Round(760 * $scale)
     if ($count -lt 15) { $problems.Add('only ' + $count + ' controls were created') }
+    if ($ui.PercentLabel.Text -ne '42%') { $problems.Add('percent label did not update (' + $ui.PercentLabel.Text + ')') }
     if ($form.Width -gt $work.Width - 29) { $problems.Add('the window is wider than the screen') }
     if ($form.Height -gt $work.Height - 29) { $problems.Add('the window is taller than the screen') }
     if ($form.ClientSize.Width -gt $designWidth + 2) {
         $problems.Add('the window is wider than the scaled design (possible double scaling)')
     }
-    if ($form.ClientSize.Height -gt $designHeight + 2) {
-        $problems.Add('the window is taller than the scaled design (possible double scaling)')
+    if ($form.ClientSize.Height -gt $compactDesignHeight + 2) {
+        $problems.Add('the standard view is taller than the compact design (' + $form.ClientSize.Height + ' vs ' + $compactDesignHeight + ')')
     }
     if ($form.ClientSize.Width -lt [int]($designWidth * 0.9)) {
         $problems.Add('the window is too narrow (client ' + $form.ClientSize.Width + ', expected about ' + $designWidth + ')')
     }
-    if ($form.ClientSize.Height -lt 420) { $problems.Add('the window is too short (client ' + $form.ClientSize.Height + ')') }
     foreach ($name in @('SourceBox', 'BrowseSource', 'GameBox', 'BrowseGame', 'FindGameBtn', 'InstallBtn',
-            'RemoveBtn', 'LaunchCheck', 'LogBox', 'StatusLabel', 'Progress', 'StopBtn')) {
+            'RemoveBtn', 'CheckBtn', 'LaunchCheck', 'StagePanel', 'StatusLabel', 'PercentLabel', 'Progress',
+            'StopBtn', 'DetailsBtn')) {
         $control = $ui[$name]
         if (-not $control) { continue }
         if ($control.Left -lt 0 -or $control.Top -lt 0 -or
             $control.Right -gt $form.ClientSize.Width + 1 -or $control.Bottom -gt $form.ClientSize.Height + 1) {
-            $problems.Add($name + ' is outside the window')
+            $problems.Add($name + ' is outside the standard view window')
         }
     }
     foreach ($pair in @(@('SourceBox', 'BrowseSource'), @('GameBox', 'BrowseGame'), @('GameBox', 'FindGameBtn'),
-            @('BrowseGame', 'FindGameBtn'), @('InstallBtn', 'RemoveBtn'), @('RemoveBtn', 'LaunchCheck'),
-            @('StatusLabel', 'Progress'), @('StatusLabel', 'StopBtn'), @('Progress', 'StopBtn'))) {
+            @('BrowseGame', 'FindGameBtn'), @('InstallBtn', 'RemoveBtn'), @('RemoveBtn', 'CheckBtn'),
+            @('CheckBtn', 'LaunchCheck'), @('StagePanel', 'StatusLabel'), @('StatusLabel', 'PercentLabel'),
+            @('StatusLabel', 'Progress'), @('Progress', 'StopBtn'), @('Progress', 'DetailsBtn'))) {
         $leftControl = $ui[$pair[0]]
         $rightControl = $ui[$pair[1]]
         if (-not $leftControl -or -not $rightControl) { continue }
@@ -1076,15 +1414,26 @@ if ($SelfTest) {
         $rightRect = New-Object System.Drawing.Rectangle -ArgumentList $rightControl.Left, $rightControl.Top, $rightControl.Width, $rightControl.Height
         if ($leftRect.IntersectsWith($rightRect)) { $problems.Add($pair[0] + ' overlaps ' + $pair[1]) }
     }
+    $compactClient = ($form.ClientSize.Width.ToString() + 'x' + $form.ClientSize.Height.ToString())
+    Set-ZgwDetailsOpen -Open $true -TargetUi $ui
+    [System.Windows.Forms.Application]::DoEvents()
+    if (-not $ui.DetailsOpen -or -not $ui.LogBox.Visible) { $problems.Add('details toggle did not reveal the log') }
+    if ($form.ClientSize.Height -gt $expandedDesignHeight + 2) {
+        $problems.Add('the expanded view is taller than the scaled design')
+    }
     if ($ui.LogBox.Height -lt 100) { $problems.Add('the log area is too short') }
-    $clientText = ($form.ClientSize.Width.ToString() + 'x' + $form.ClientSize.Height.ToString())
+    if ($ui.LogBox.Bottom -gt $form.ClientSize.Height + 1) { $problems.Add('LogBox is outside the expanded window') }
+    $expandedClient = ($form.ClientSize.Width.ToString() + 'x' + $form.ClientSize.Height.ToString())
+    Set-ZgwDetailsOpen -Open $false -TargetUi $ui
+    [System.Windows.Forms.Application]::DoEvents()
+    if ($ui.LogBox.Visible) { $problems.Add('details toggle did not hide the log') }
     $form.Close()
     $form.Dispose()
     if ($problems.Count -gt 0) {
         Write-Host ('GUI self-test FAILED: ' + ($problems -join '; '))
         exit 1
     }
-    Write-Host ('GUI self-test OK (' + $count + ' controls, client ' + $clientText + ', dpi ' + $dpi + ', screen ' + $work.Width + 'x' + $work.Height + ').')
+    Write-Host ('GUI self-test OK (' + $count + ' controls, compact ' + $compactClient + ', expanded ' + $expandedClient + ', dpi ' + $dpi + ', screen ' + $work.Width + 'x' + $work.Height + ').')
     exit 0
 }
 

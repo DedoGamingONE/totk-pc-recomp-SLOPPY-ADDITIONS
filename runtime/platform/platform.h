@@ -339,6 +339,8 @@ int plat_file_list(const char *dir, const char *ext, int (*cb)(const char *name,
 // Open files for positional reads: any thread, in parallel on one handle, no file pointer.
 typedef struct PlatFile PlatFile;
 PlatFile *plat_file_open(const char *path);               // read-only; NULL when missing or unreadable
+// The same for a file another handle is still writing (this run's log: problem_report.c); Windows shares it for writes.
+PlatFile *plat_file_open_shared(const char *path);
 // The same without the OS's file cache (reads go to the disk into the buffer): offsets, sizes and buffers aligned to
 // the sector size.
 PlatFile *plat_file_open_unbuffered(const char *path);

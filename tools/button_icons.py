@@ -195,13 +195,14 @@ def xbox_icons(g):
     }
 
 
-# ---- PlayStation prompts (--prompts playstation, playstation-xbox): the shapes on a PlayStation pad, in the same
+# ---- PlayStation prompts (--prompts playstation, playstation-xbox, playstation-western): the shapes on a PlayStation pad, in the same
 # filled-shape style. The game's text fonts have ○ U+25CB, × U+00D7, △ U+25B3 and □ U+25A1, so the diamond's letters
 # become those characters (make_romfs_patches.py pane_letters). The face buttons are the shapes; the shoulders and
 # triggers carry L1/R1/L2/R2; Plus and Minus show Options (three bars) and Share (a box with an arrow).
 PS_FACE = {
     'nintendo': {'A': '○', 'B': '×', 'X': '△', 'Y': '□'},   # A east, B south, X north, Y west
     'xbox': {'A': '×', 'B': '○', 'X': '□', 'Y': '△'},       # A south, B east, X west, Y north
+    'western': {'A': '×', 'B': '○', 'X': '△', 'Y': '□'},    # A south, B east, X north, Y west
 }
 PS_HUD_TEXTURES = {'Nt_KeyTexA_00': 0xE040, 'Nt_KeyTexB_00': 0xE041, 'Nt_KeyTexX_00': 0xE042,
                    'Nt_KeyTexY_00': 0xE043, 'Nt_KeyTexL_00': 0xE044, 'Nt_KeyTexZL_00': 0xE046}

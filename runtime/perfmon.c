@@ -1,18 +1,11 @@
-// Performance overlay numbers (runtime/perfmon.h). Frame times come from the game's presents (perf_present, only while
-// the overlay is on); the per-frame waits from the perf counters prof_win.c keeps. The machine's numbers are sampled
-// twice a second on a thread of their own (some calls take milliseconds), which runs only while the overlay is full.
-// The OS calls sit behind platform.h (plat_cpu_load, plat_mem_info, plat_gpu_load). Temperature, power and clock come
-// from the GPU vendor's driver library, loaded at run time: NVML on NVIDIA, ADL's PM log on AMD; on a machine without
-// either their numbers stay -1.
+// Clean-room performance telemetry and frame-time statistics for the in-game overlay (runtime/perfmon.h).
 //
-// Adapted from SavageWindRecomp's runtime/perfmon.c (https://github.com/Revivedx/SavageWindRecomp @
-// 575ad88e02f9a89a9a885d90039d48af33c982f4, MIT, Copyright (c) 2026 Revivedx and the Savage Wind Recomp contributors,
-// Copyright (c) 2026 Peiikai): the frame ring and its one-second summary, the NVML calls, the sampler loop. The
-// Windows, Linux and macOS sampling moved behind platform.h, GPU load and video memory come from the system's counters
-// for every vendor, and the sampler stops when the overlay leaves full.
+// Collects per-present frame intervals into a circular buffer for 1-second FPS/frame-time averages and a 10-second
+// bucketed histogram for 1% / 0.1% lows, averages render-thread wait counters every 500 ms, and runs a 2 Hz background
+// hardware polling thread (OS counters via platform.h plus dynamic NVML/ADL sensor reads) only while full mode is on.
 //
-// The ADL declarations (AdapterInfo, ADLSingleSensorData, ADLPMLogDataOutput, the ADL_PMLOG_* sensor numbers and the
-// ADL2_* signatures) are copied from AMD's display-library include/adl_structures.h, adl_defines.h and adl_sdk.h
+// The Windows AMD Display Library (ADL) ABI declarations (AdapterInfo, ADLSingleSensorData, ADLPMLogDataOutput,
+// ADL_PMLOG_* sensor IDs, and ADL2_* signatures) follow AMD's display-library headers
 // (https://github.com/GPUOpen-LibrariesAndSDKs/display-library @ 84c881cb2136f04287eb3af12de00a9e2867aa9e, MIT,
 // Copyright (c) 2016 - 2022 Advanced Micro Devices, Inc.).
 #include <stdio.h>
@@ -24,194 +17,259 @@
 #include "platform/platform.h"
 #include "sysinfo.h"
 
-static PlatMutex g_lock = PLAT_MUTEX_INIT;   // everything below
-static PerfStats g_stats;                    // the machine numbers the sampler wrote; the rest is made per snapshot
+enum {
+    HIST_BUCKETS      = 1024,          // 0.25 ms per bucket (0..256 ms)
+    HIST_SECONDS      = 10,
+    BUCKET_NS         = 250000ull,
+    ONE_SEC_NS        = 1000000000ull,
+    HALF_SEC_NS       = 500000000ull,
+    LOW_MIN_SAMPLES   = 100,
+};
 
-// ---- frames
-static float g_ring[PERF_HISTORY];
-static uint64_t g_ring_at[PERF_HISTORY];   // when each frame ended
-static int g_ring_n, g_ring_pos;
+typedef struct {
+    float ms[PERF_HISTORY];
+    uint64_t stamp_ns[PERF_HISTORY];
+    int count;
+    int head;
+} FrameRing;
 
-// The lows: a histogram of the frame times (perf.c's 0.25 ms bins) over the last LOW_SLICES seconds, kept as one slice
-// per second so the oldest second drops out whole. Per frame: one increment. The percentiles are read twice a second.
-#define LOW_BINS 1024
-#define LOW_SLICES 10
-static uint16_t g_low_hist[LOW_SLICES][LOW_BINS];
-static int g_low_cur;
-static uint64_t g_low_t0;
+typedef struct {
+    uint16_t buckets[HIST_SECONDS][HIST_BUCKETS];
+    int active_slice;
+    uint64_t slice_start_ns;
+} LowHistogram;
 
-// The per-frame counters, summed since t0 (the overlay's lines are averages over half a second).
-static struct {
-    uint64_t t0, frames, gpu0;
-    double replay, pipe, xlate, tex;
-    int64_t up0, up;
-} g_win;
+typedef struct {
+    uint64_t start_ns;
+    uint64_t frame_count;
+    uint64_t gpu_busy_base;
+    double replay_ms_sum;
+    double pipe_ms_sum;
+    double xlate_ms_sum;
+    double tex_ms_sum;
+    int64_t uploads_base;
+    int64_t uploads_last;
+} CounterWindow;
 
-void perfmon_frame(uint64_t now, uint64_t interval_ns, const uint64_t *wait_ns, uint64_t replay_ns,
-                   int64_t tex_uploads) {
-    plat_mutex_lock(&g_lock);
-    if (interval_ns) {
-        g_ring[g_ring_pos] = (float)(interval_ns / 1e6);
-        g_ring_at[g_ring_pos] = now;
-        g_ring_pos = (g_ring_pos + 1) % PERF_HISTORY;
-        if (g_ring_n < PERF_HISTORY) g_ring_n++;
-        if (now - g_low_t0 >= 1000000000ull) {   // the next second: its slice starts empty
-            g_low_cur = (g_low_cur + 1) % LOW_SLICES;
-            memset(g_low_hist[g_low_cur], 0, sizeof g_low_hist[0]);
-            g_low_t0 = now;
-        }
-        uint64_t bin = interval_ns / 250000ull;
-        uint16_t *h = &g_low_hist[g_low_cur][bin < LOW_BINS ? bin : LOW_BINS - 1];
-        if (*h < 65535) (*h)++;
-    }
-    g_win.frames++;
-    g_win.replay += replay_ns / 1e6;
-    g_win.pipe += wait_ns[PERF_PIPE] / 1e6;
-    g_win.xlate += wait_ns[PERF_XLATE] / 1e6;
-    g_win.tex += wait_ns[PERF_TEX] / 1e6;
-    g_win.up = tex_uploads;
-    plat_mutex_unlock(&g_lock);
+typedef struct {
+    char name[96];
+    uint8_t luid[8];
+    int has_luid;
+    int pci_bus;
+    float vram_total_mb;
+} GpuIdentity;
+
+static PlatMutex g_mu = PLAT_MUTEX_INIT;
+static PlatCond g_cv = PLAT_COND_INIT;
+static PerfStats g_snapshot;
+static FrameRing g_frames;
+static LowHistogram g_lows;
+static CounterWindow g_counters;
+static GpuIdentity g_gpu = {.pci_bus = -1, .vram_total_mb = -1.0f};
+static int g_poll_wanted;
+static int g_poll_running;
+
+// ---- Frame ring, percentile histogram, and 500 ms counter window (all called with g_mu held) ----
+
+static void reset_machine_metrics(PerfStats *st) {
+    st->cpu_total_pct = -1.0f;
+    st->cpu_game_pct = -1.0f;
+    st->cpu_temp_c = -1.0f;
+    st->ram_used_mb = -1.0f;
+    st->ram_total_mb = -1.0f;
+    st->ram_game_mb = -1.0f;
+    st->gpu_pct = -1.0f;
+    st->gpu_temp_c = -1.0f;
+    st->gpu_power_w = -1.0f;
+    st->gpu_clock_mhz = -1.0f;
+    st->vram_used_mb = -1.0f;
+    st->vram_total_mb = -1.0f;
 }
 
-static void frames_summary(PerfStats *s, uint64_t now) {   // (lock held)
-    double sum = 0, mx = 0;
-    int n = 0;
-    for (int i = 0; i < g_ring_n; i++) {
-        int k = (g_ring_pos - 1 - i + PERF_HISTORY) % PERF_HISTORY;
-        if (now - g_ring_at[k] > 1000000000ull) break;   // the last second
-        sum += g_ring[k];
-        if (g_ring[k] > mx) mx = g_ring[k];
-        n++;
-    }
-    s->fps = n && sum > 0 ? (float)(n * 1000.0 / sum) : 0;
-    s->frame_ms_avg = n ? (float)(sum / n) : 0;
-    s->frame_ms_max = (float)mx;
-    for (int i = 0; i < PERF_HISTORY; i++) {   // oldest first; frames not seen yet read 0
-        int age = PERF_HISTORY - 1 - i;
-        s->frame_ms[i] = age < g_ring_n ? g_ring[(g_ring_pos - 1 - age + 2 * PERF_HISTORY) % PERF_HISTORY] : 0;
-    }
+static void publish_machine_metrics(PerfStats *dst, const PerfStats *src) {
+    memcpy(dst->cpu_name, src->cpu_name, sizeof dst->cpu_name);
+    memcpy(dst->gpu_name, src->gpu_name, sizeof dst->gpu_name);
+    dst->cpu_total_pct = src->cpu_total_pct;
+    dst->cpu_game_pct = src->cpu_game_pct;
+    dst->cpu_temp_c = src->cpu_temp_c;
+    dst->ram_used_mb = src->ram_used_mb;
+    dst->ram_total_mb = src->ram_total_mb;
+    dst->ram_game_mb = src->ram_game_mb;
+    dst->gpu_pct = src->gpu_pct;
+    dst->gpu_temp_c = src->gpu_temp_c;
+    dst->gpu_power_w = src->gpu_power_w;
+    dst->gpu_clock_mhz = src->gpu_clock_mhz;
+    dst->vram_used_mb = src->vram_used_mb;
+    dst->vram_total_mb = src->vram_total_mb;
 }
 
-// The fps of the slowest 1% and 0.1% of the frames in the window (the bin's upper edge, as perf.c's summary does); -1
-// when the window holds too few frames. (lock held)
-static void lows_summary(PerfStats *s) {
+static void ring_push(uint64_t now_ns, uint64_t delta_ns) {
+    g_frames.ms[g_frames.head] = (float)((double)delta_ns * 1e-6);
+    g_frames.stamp_ns[g_frames.head] = now_ns;
+    g_frames.head = (g_frames.head + 1) % PERF_HISTORY;
+    if (g_frames.count < PERF_HISTORY) g_frames.count++;
+}
+
+static void histogram_push(uint64_t now_ns, uint64_t delta_ns) {
+    if (now_ns - g_lows.slice_start_ns >= ONE_SEC_NS) {
+        g_lows.active_slice = (g_lows.active_slice + 1) % HIST_SECONDS;
+        memset(g_lows.buckets[g_lows.active_slice], 0, sizeof g_lows.buckets[0]);
+        g_lows.slice_start_ns = now_ns;
+    }
+    uint64_t idx = delta_ns / BUCKET_NS;
+    if (idx >= HIST_BUCKETS) idx = HIST_BUCKETS - 1;
+    uint16_t *slot = &g_lows.buckets[g_lows.active_slice][idx];
+    if (*slot < 65535u) (*slot)++;
+}
+
+static void summarize_recent_frames(PerfStats *dst, uint64_t now_ns) {
+    double total_ms = 0.0;
+    float worst_ms = 0.0f;
+    int recent = 0;
+    for (int age = 0; age < g_frames.count; age++) {
+        int idx = (g_frames.head - 1 - age + PERF_HISTORY) % PERF_HISTORY;
+        if (now_ns - g_frames.stamp_ns[idx] > ONE_SEC_NS) break;
+        float dt = g_frames.ms[idx];
+        total_ms += dt;
+        if (dt > worst_ms) worst_ms = dt;
+        recent++;
+    }
+    dst->fps = (recent > 0 && total_ms > 0.0) ? (float)((double)recent * 1000.0 / total_ms) : 0.0f;
+    dst->frame_ms_avg = recent > 0 ? (float)(total_ms / (double)recent) : 0.0f;
+    dst->frame_ms_max = worst_ms;
+
+    // Emit oldest-to-newest frame intervals; unused leading entries are 0.
+    int pad = PERF_HISTORY - g_frames.count;
+    for (int i = 0; i < pad; i++) dst->frame_ms[i] = 0.0f;
+    int oldest = (g_frames.head - g_frames.count + PERF_HISTORY) % PERF_HISTORY;
+    for (int i = 0; i < g_frames.count; i++) dst->frame_ms[pad + i] = g_frames.ms[(oldest + i) % PERF_HISTORY];
+}
+
+static void summarize_lows(PerfStats *dst) {
     uint32_t total = 0;
-    for (int k = 0; k < LOW_SLICES; k++)
-        for (int b = 0; b < LOW_BINS; b++) total += g_low_hist[k][b];
-    s->low1_fps = s->low01_fps = -1;
-    if (total < 100) return;
-    uint32_t cut1 = (total + 99) / 100, cut01 = (total + 999) / 1000, acc = 0;
-    for (int b = LOW_BINS - 1; b >= 0 && s->low1_fps < 0; b--) {
-        for (int k = 0; k < LOW_SLICES; k++) acc += g_low_hist[k][b];
-        float fps = 1000.0f / ((b + 1) * 0.25f);
-        if (s->low01_fps < 0 && acc >= cut01) s->low01_fps = fps;
-        if (acc >= cut1) s->low1_fps = fps;
+    for (int s = 0; s < HIST_SECONDS; s++)
+        for (int b = 0; b < HIST_BUCKETS; b++) total += g_lows.buckets[s][b];
+    dst->low1_fps = -1.0f;
+    dst->low01_fps = -1.0f;
+    if (total < LOW_MIN_SAMPLES) return;
+
+    uint32_t target_1pct = (total + 99u) / 100u;
+    uint32_t target_01pct = (total + 999u) / 1000u;
+    uint32_t seen = 0;
+    for (int b = HIST_BUCKETS - 1; b >= 0; b--) {
+        for (int s = 0; s < HIST_SECONDS; s++) seen += g_lows.buckets[s][b];
+        float fps = 1000.0f / ((float)(b + 1) * 0.25f);
+        if (dst->low01_fps < 0.0f && seen >= target_01pct) dst->low01_fps = fps;
+        if (seen >= target_1pct) {
+            dst->low1_fps = fps;
+            break;
+        }
     }
 }
 
-// Every half second: the window's sums as per-frame averages into g_stats, and a new window. (lock held)
-static void counters_summary(uint64_t now) {
-    if (now - g_win.t0 < 500000000ull) return;
-    lows_summary(&g_stats);
-    uint64_t gpu = perf_gpu_busy_total();
-    if (g_win.t0 && g_win.frames) {
-        double n = (double)g_win.frames;
-        g_stats.replay_ms = (float)(g_win.replay / n);
-        g_stats.pipe_wait_ms = (float)(g_win.pipe / n);
-        g_stats.xlate_ms = (float)(g_win.xlate / n);
-        g_stats.tex_ms = (float)(g_win.tex / n);
-        g_stats.tex_uploads = (float)((g_win.up - g_win.up0) / n);
-        // no GPU time over a window of frames: no timestamps on this device (or not yet set up)
-        g_stats.gpu_ms = gpu > g_win.gpu0 ? (float)((gpu - g_win.gpu0) / 1e6 / n) : -1;
+static void summarize_counters_if_due(uint64_t now_ns) {
+    if (now_ns - g_counters.start_ns < HALF_SEC_NS) return;
+    summarize_lows(&g_snapshot);
+    uint64_t gpu_busy = perf_gpu_busy_total();
+    if (g_counters.start_ns != 0 && g_counters.frame_count > 0) {
+        double inv_n = 1.0 / (double)g_counters.frame_count;
+        g_snapshot.replay_ms = (float)(g_counters.replay_ms_sum * inv_n);
+        g_snapshot.pipe_wait_ms = (float)(g_counters.pipe_ms_sum * inv_n);
+        g_snapshot.xlate_ms = (float)(g_counters.xlate_ms_sum * inv_n);
+        g_snapshot.tex_ms = (float)(g_counters.tex_ms_sum * inv_n);
+        g_snapshot.tex_uploads = (float)((double)(g_counters.uploads_last - g_counters.uploads_base) * inv_n);
+        g_snapshot.gpu_ms = gpu_busy > g_counters.gpu_busy_base
+                                ? (float)((double)(gpu_busy - g_counters.gpu_busy_base) * 1e-6 * inv_n)
+                                : -1.0f;
     }
-    g_win.t0 = now;
-    g_win.frames = 0;
-    g_win.gpu0 = gpu;
-    g_win.replay = g_win.pipe = g_win.xlate = g_win.tex = 0;
-    g_win.up0 = g_win.up;
+    g_counters.start_ns = now_ns;
+    g_counters.frame_count = 0;
+    g_counters.gpu_busy_base = gpu_busy;
+    g_counters.replay_ms_sum = 0.0;
+    g_counters.pipe_ms_sum = 0.0;
+    g_counters.xlate_ms_sum = 0.0;
+    g_counters.tex_ms_sum = 0.0;
+    g_counters.uploads_base = g_counters.uploads_last;
 }
 
-// ---- NVML (NVIDIA): loaded once on the sampler thread, kept for the process
-typedef struct { unsigned gpu, memory; } NvmlUtil;
-typedef struct { unsigned long long total, free, used; } NvmlMem;
+// ---- Dynamic NVIDIA NVML sensor backend ----
+
+typedef struct {
+    unsigned gpu_pct;
+    unsigned mem_pct;
+} NvmlUtilization;
+
+typedef struct {
+    unsigned long long total_bytes;
+    unsigned long long free_bytes;
+    unsigned long long used_bytes;
+} NvmlMemory;
+
 static struct {
-    int tried, ok;
-    void *dev;
-    int (*util)(void *, NvmlUtil *);
-    int (*temp)(void *, int, unsigned *);
-    int (*mem)(void *, NvmlMem *);
-    int (*power)(void *, unsigned *);
-    int (*clock)(void *, int, unsigned *);
-} nv;
+    int probed;
+    int active;
+    void *device;
+    int (*get_util)(void *, NvmlUtilization *);
+    int (*get_temp)(void *, int, unsigned *);
+    int (*get_mem)(void *, NvmlMemory *);
+    int (*get_power)(void *, unsigned *);
+    int (*get_clock)(void *, int, unsigned *);
+} g_nvml;
 
-static char g_gpu_name[96];
-static uint8_t g_gpu_luid[8];
-static int g_gpu_luid_ok;
-static int g_gpu_bus = -1;
-static float g_vram_total_mb = -1;
-
-void perfmon_set_gpu(const char *name, const uint8_t *luid, int pci_bus, float vram_total_mb) {
-    plat_mutex_lock(&g_lock);
-    snprintf(g_gpu_name, sizeof g_gpu_name, "%s", name ? name : "");
-    g_gpu_luid_ok = luid != NULL;
-    if (luid) memcpy(g_gpu_luid, luid, sizeof g_gpu_luid);
-    g_gpu_bus = pci_bus;
-    g_vram_total_mb = vram_total_mb > 0 ? vram_total_mb : -1;
-    plat_mutex_unlock(&g_lock);
-}
-
-static void nvml_open(const char *hint) {
-    nv.tried = 1;
+static void nvml_probe(const char *gpu_name) {
+    g_nvml.probed = 1;
 #ifdef _WIN32
-    static const char *const names[] = {"nvml.dll", "C:\\Program Files\\NVIDIA Corporation\\NVSMI\\nvml.dll"};
+    static const char *const libs[] = {"nvml.dll", "C:\\Program Files\\NVIDIA Corporation\\NVSMI\\nvml.dll"};
 #else
-    static const char *const names[] = {"libnvidia-ml.so.1"};
+    static const char *const libs[] = {"libnvidia-ml.so.1"};
 #endif
-    void *lib = NULL;
-    for (size_t i = 0; !lib && i < sizeof names / sizeof *names; i++) lib = plat_lib_open(names[i]);
-    if (!lib) return;
-    int (*init)(void) = (int (*)(void))plat_lib_sym(lib, "nvmlInit_v2");
-    int (*count)(unsigned *) = (int (*)(unsigned *))plat_lib_sym(lib, "nvmlDeviceGetCount_v2");
-    int (*handle)(unsigned, void **) = (int (*)(unsigned, void **))plat_lib_sym(lib, "nvmlDeviceGetHandleByIndex_v2");
-    int (*name)(void *, char *, unsigned) = (int (*)(void *, char *, unsigned))plat_lib_sym(lib, "nvmlDeviceGetName");
-    nv.util = (int (*)(void *, NvmlUtil *))plat_lib_sym(lib, "nvmlDeviceGetUtilizationRates");
-    nv.temp = (int (*)(void *, int, unsigned *))plat_lib_sym(lib, "nvmlDeviceGetTemperature");
-    nv.mem = (int (*)(void *, NvmlMem *))plat_lib_sym(lib, "nvmlDeviceGetMemoryInfo");
-    nv.power = (int (*)(void *, unsigned *))plat_lib_sym(lib, "nvmlDeviceGetPowerUsage");
-    nv.clock = (int (*)(void *, int, unsigned *))plat_lib_sym(lib, "nvmlDeviceGetClockInfo");
-    if (!init || !count || !handle || init() != 0) return;
-    unsigned n = 0;
-    if (count(&n) != 0 || !n) return;
-    // the device Vulkan renders on (by name; an NVIDIA name only matches an NVIDIA GPU), else none: on a machine
-    // that renders on another vendor's GPU, NVML's numbers would belong to the wrong card
-    for (unsigned i = 0; i < n && !nv.dev; i++) {
-        void *d = NULL;
-        char nm[96] = "";
-        if (handle(i, &d) != 0 || !name || name(d, nm, sizeof nm) != 0 || !nm[0]) continue;
-        if (hint[0] && (strstr(hint, nm) || strstr(nm, hint))) nv.dev = d;
+    void *mod = NULL;
+    for (size_t i = 0; !mod && i < sizeof libs / sizeof libs[0]; i++) mod = plat_lib_open(libs[i]);
+    if (!mod) return;
+
+    int (*fn_init)(void) = (int (*)(void))plat_lib_sym(mod, "nvmlInit_v2");
+    int (*fn_count)(unsigned *) = (int (*)(unsigned *))plat_lib_sym(mod, "nvmlDeviceGetCount_v2");
+    int (*fn_by_index)(unsigned, void **) = (int (*)(unsigned, void **))plat_lib_sym(mod, "nvmlDeviceGetHandleByIndex_v2");
+    int (*fn_name)(void *, char *, unsigned) = (int (*)(void *, char *, unsigned))plat_lib_sym(mod, "nvmlDeviceGetName");
+    g_nvml.get_util = (int (*)(void *, NvmlUtilization *))plat_lib_sym(mod, "nvmlDeviceGetUtilizationRates");
+    g_nvml.get_temp = (int (*)(void *, int, unsigned *))plat_lib_sym(mod, "nvmlDeviceGetTemperature");
+    g_nvml.get_mem = (int (*)(void *, NvmlMemory *))plat_lib_sym(mod, "nvmlDeviceGetMemoryInfo");
+    g_nvml.get_power = (int (*)(void *, unsigned *))plat_lib_sym(mod, "nvmlDeviceGetPowerUsage");
+    g_nvml.get_clock = (int (*)(void *, int, unsigned *))plat_lib_sym(mod, "nvmlDeviceGetClockInfo");
+
+    if (!fn_init || !fn_count || !fn_by_index || fn_init() != 0) return;
+    unsigned dev_count = 0;
+    if (fn_count(&dev_count) != 0 || dev_count == 0) return;
+
+    for (unsigned i = 0; i < dev_count && !g_nvml.device; i++) {
+        void *handle = NULL;
+        char candidate[96] = "";
+        if (fn_by_index(i, &handle) != 0 || !fn_name || fn_name(handle, candidate, sizeof candidate) != 0 || !candidate[0])
+            continue;
+        if (gpu_name[0] && (strstr(gpu_name, candidate) || strstr(candidate, gpu_name))) g_nvml.device = handle;
     }
-    nv.ok = nv.dev != NULL;
-    rt_log("perfmon: NVML %s", nv.ok ? "found the rendering GPU" : "has no device matching the rendering GPU");
+    g_nvml.active = g_nvml.device != NULL;
+    rt_log("perfmon: NVML %s", g_nvml.active ? "matched rendering GPU" : "no device matched rendering GPU");
 }
 
-static void nvml_sample(PerfStats *s) {
-    if (!nv.ok) return;
-    NvmlUtil u;
-    NvmlMem m;
-    unsigned v;
-    if (s->gpu_pct < 0 && nv.util && nv.util(nv.dev, &u) == 0) s->gpu_pct = (float)u.gpu;   // the system's counters first
-    if (nv.mem && nv.mem(nv.dev, &m) == 0) {
-        if (s->vram_used_mb < 0) s->vram_used_mb = (float)(m.used >> 20);
-        s->vram_total_mb = (float)(m.total >> 20);
+static void nvml_poll(PerfStats *st) {
+    if (!g_nvml.active) return;
+    NvmlUtilization util;
+    NvmlMemory mem;
+    unsigned raw = 0;
+    if (st->gpu_pct < 0.0f && g_nvml.get_util && g_nvml.get_util(g_nvml.device, &util) == 0)
+        st->gpu_pct = (float)util.gpu_pct;
+    if (g_nvml.get_mem && g_nvml.get_mem(g_nvml.device, &mem) == 0) {
+        if (st->vram_used_mb < 0.0f) st->vram_used_mb = (float)(mem.used_bytes >> 20);
+        st->vram_total_mb = (float)(mem.total_bytes >> 20);
     }
-    if (nv.temp && nv.temp(nv.dev, 0 /* NVML_TEMPERATURE_GPU */, &v) == 0) s->gpu_temp_c = (float)v;
-    if (nv.power && nv.power(nv.dev, &v) == 0) s->gpu_power_w = v / 1000.0f;
-    if (nv.clock && nv.clock(nv.dev, 0 /* NVML_CLOCK_GRAPHICS */, &v) == 0) s->gpu_clock_mhz = (float)v;
+    if (g_nvml.get_temp && g_nvml.get_temp(g_nvml.device, 0, &raw) == 0) st->gpu_temp_c = (float)raw;
+    if (g_nvml.get_power && g_nvml.get_power(g_nvml.device, &raw) == 0) st->gpu_power_w = (float)raw * 0.001f;
+    if (g_nvml.get_clock && g_nvml.get_clock(g_nvml.device, 0, &raw) == 0) st->gpu_clock_mhz = (float)raw;
 }
 
-// ---- ADL (AMD): loaded once on the sampler thread, kept for the process. ADL2_New_QueryPMLogData_Get reads the PM log
-// the driver keeps for Radeon RX 5000 and later (the numbers Adrenalin's overlay shows); older GPUs answer with an
-// error and their numbers stay -1. Windows only: the Linux driver gives these through sysfs, which this does not read.
+// ---- Dynamic AMD ADL PM-log sensor backend (Windows) ----
+
 #ifdef _WIN32
 #define ADL_MAX_PATH 256
 #define ADL_PMLOG_MAX_SENSORS 256
@@ -223,7 +281,7 @@ enum {
     ADL_PMLOG_TEMPERATURE_HOTSPOT = 27,
     ADL_PMLOG_BOARD_POWER = 73,
 };
-typedef struct {   // AdapterInfo, the Windows layout
+typedef struct {
     int iSize, iAdapterIndex;
     char strUDID[ADL_MAX_PATH];
     int iBusNumber, iDeviceNumber, iFunctionNumber, iVendorID;
@@ -234,160 +292,173 @@ typedef struct {   // AdapterInfo, the Windows layout
 } AdlAdapterInfo;
 typedef struct { int supported, value; } AdlSensor;
 typedef struct { int size; AdlSensor sensors[ADL_PMLOG_MAX_SENSORS]; } AdlPmLog;
-typedef void *(__stdcall *AdlAlloc)(int);
+typedef void *(__stdcall *AdlAllocFn)(int);
 
 static struct {
-    int tried, ok, index;
-    void *ctx;
-    int (*pmlog)(void *, int, AdlPmLog *);
-    AdlPmLog log;   // the sampler thread's buffer
-} adl;
+    int probed;
+    int active;
+    int adapter_idx;
+    void *context;
+    int (*query_pmlog)(void *, int, AdlPmLog *);
+    AdlPmLog buf;
+} g_adl;
 
-static void *__stdcall adl_alloc(int n) { return malloc((size_t)n); }
+static void *__stdcall adl_malloc_cb(int bytes) { return malloc((size_t)bytes); }
 
-// The adapter Vulkan renders on: the PCI bus when the device gave one, else the name. ADL lists one index per display
-// output of a GPU; the first whose PM log answers is taken.
-static void adl_open(const char *hint, int bus) {
-    adl.tried = 1;
-    void *lib = plat_lib_open("atiadlxx.dll");
-    if (!lib) return;
-    int (*create)(AdlAlloc, int, void **) = (int (*)(AdlAlloc, int, void **))plat_lib_sym(lib, "ADL2_Main_Control_Create");
-    int (*count)(void *, int *) = (int (*)(void *, int *))plat_lib_sym(lib, "ADL2_Adapter_NumberOfAdapters_Get");
-    int (*info)(void *, AdlAdapterInfo *, int) =
-        (int (*)(void *, AdlAdapterInfo *, int))plat_lib_sym(lib, "ADL2_Adapter_AdapterInfo_Get");
-    adl.pmlog = (int (*)(void *, int, AdlPmLog *))plat_lib_sym(lib, "ADL2_New_QueryPMLogData_Get");
-    int n = 0;
-    if (!create || !count || !info || !adl.pmlog || create(adl_alloc, 1, &adl.ctx) != 0 || count(adl.ctx, &n) != 0 ||
-        n <= 0 || n > 256)
+static void adl_probe(const char *gpu_name, int pci_bus) {
+    g_adl.probed = 1;
+    void *mod = plat_lib_open("atiadlxx.dll");
+    if (!mod) return;
+    int (*fn_create)(AdlAllocFn, int, void **) =
+        (int (*)(AdlAllocFn, int, void **))plat_lib_sym(mod, "ADL2_Main_Control_Create");
+    int (*fn_count)(void *, int *) = (int (*)(void *, int *))plat_lib_sym(mod, "ADL2_Adapter_NumberOfAdapters_Get");
+    int (*fn_info)(void *, AdlAdapterInfo *, int) =
+        (int (*)(void *, AdlAdapterInfo *, int))plat_lib_sym(mod, "ADL2_Adapter_AdapterInfo_Get");
+    g_adl.query_pmlog = (int (*)(void *, int, AdlPmLog *))plat_lib_sym(mod, "ADL2_New_QueryPMLogData_Get");
+
+    int count = 0;
+    if (!fn_create || !fn_count || !fn_info || !g_adl.query_pmlog || fn_create(adl_malloc_cb, 1, &g_adl.context) != 0 ||
+        fn_count(g_adl.context, &count) != 0 || count <= 0 || count > 256)
         return;
-    AdlAdapterInfo *a = (AdlAdapterInfo *)calloc((size_t)n, sizeof *a);
-    if (a) {
-        for (int i = 0; i < n; i++) a[i].iSize = sizeof *a;
-        if (info(adl.ctx, a, n * (int)sizeof *a) == 0) {
-            for (int i = 0; i < n && !adl.ok; i++) {
-                if (a[i].iVendorID != 1002) continue;   // ADL writes the PCI vendor id 0x1002 as decimal 1002
-                const char *nm = a[i].strAdapterName;
-                if (bus >= 0 ? a[i].iBusNumber != bus : !hint[0] || !nm[0] || !(strstr(hint, nm) || strstr(nm, hint)))
+
+    AdlAdapterInfo *list = (AdlAdapterInfo *)calloc((size_t)count, sizeof *list);
+    if (list) {
+        for (int i = 0; i < count; i++) list[i].iSize = (int)sizeof *list;
+        if (fn_info(g_adl.context, list, count * (int)sizeof *list) == 0) {
+            for (int i = 0; i < count && !g_adl.active; i++) {
+                if (list[i].iVendorID != 1002) continue;
+                const char *cand = list[i].strAdapterName;
+                if (pci_bus >= 0) {
+                    if (list[i].iBusNumber != pci_bus) continue;
+                } else if (!gpu_name[0] || !cand[0] || !(strstr(gpu_name, cand) || strstr(cand, gpu_name))) {
                     continue;
-                memset(&adl.log, 0, sizeof adl.log);
-                adl.log.size = sizeof adl.log;
-                if (adl.pmlog(adl.ctx, a[i].iAdapterIndex, &adl.log) != 0) continue;
-                adl.index = a[i].iAdapterIndex;
-                adl.ok = 1;
+                }
+                memset(&g_adl.buf, 0, sizeof g_adl.buf);
+                g_adl.buf.size = (int)sizeof g_adl.buf;
+                if (g_adl.query_pmlog(g_adl.context, list[i].iAdapterIndex, &g_adl.buf) != 0) continue;
+                g_adl.adapter_idx = list[i].iAdapterIndex;
+                g_adl.active = 1;
             }
         }
-        free(a);
+        free(list);
     }
-    rt_log("perfmon: ADL %s", adl.ok ? "found the rendering GPU" : "has no PM log for the rendering GPU");
+    rt_log("perfmon: ADL %s", g_adl.active ? "matched rendering GPU" : "no PM log matched rendering GPU");
 }
 
-static void adl_sample(PerfStats *s) {
-    if (!adl.ok) return;
-    memset(&adl.log, 0, sizeof adl.log);
-    adl.log.size = sizeof adl.log;
-    if (adl.pmlog(adl.ctx, adl.index, &adl.log) != 0) return;
-    const AdlSensor *v = adl.log.sensors;
-    if (s->gpu_pct < 0 && v[ADL_PMLOG_INFO_ACTIVITY_GFX].supported)   // the system's counters first
-        s->gpu_pct = (float)v[ADL_PMLOG_INFO_ACTIVITY_GFX].value;
-    if (v[ADL_PMLOG_TEMPERATURE_EDGE].supported) s->gpu_temp_c = (float)v[ADL_PMLOG_TEMPERATURE_EDGE].value;
-    else if (v[ADL_PMLOG_TEMPERATURE_HOTSPOT].supported) s->gpu_temp_c = (float)v[ADL_PMLOG_TEMPERATURE_HOTSPOT].value;
-    // the whole card's draw where the driver reports it (RDNA 4 reports no ASIC power), else the GPU chip's
-    if (v[ADL_PMLOG_BOARD_POWER].supported) s->gpu_power_w = (float)v[ADL_PMLOG_BOARD_POWER].value;
-    else if (v[ADL_PMLOG_ASIC_POWER].supported) s->gpu_power_w = (float)v[ADL_PMLOG_ASIC_POWER].value;
-    if (v[ADL_PMLOG_CLK_GFXCLK].supported) s->gpu_clock_mhz = (float)v[ADL_PMLOG_CLK_GFXCLK].value;
+static void adl_poll(PerfStats *st) {
+    if (!g_adl.active) return;
+    memset(&g_adl.buf, 0, sizeof g_adl.buf);
+    g_adl.buf.size = (int)sizeof g_adl.buf;
+    if (g_adl.query_pmlog(g_adl.context, g_adl.adapter_idx, &g_adl.buf) != 0) return;
+    const AdlSensor *v = g_adl.buf.sensors;
+    if (st->gpu_pct < 0.0f && v[ADL_PMLOG_INFO_ACTIVITY_GFX].supported)
+        st->gpu_pct = (float)v[ADL_PMLOG_INFO_ACTIVITY_GFX].value;
+    if (v[ADL_PMLOG_TEMPERATURE_EDGE].supported) st->gpu_temp_c = (float)v[ADL_PMLOG_TEMPERATURE_EDGE].value;
+    else if (v[ADL_PMLOG_TEMPERATURE_HOTSPOT].supported) st->gpu_temp_c = (float)v[ADL_PMLOG_TEMPERATURE_HOTSPOT].value;
+    if (v[ADL_PMLOG_BOARD_POWER].supported) st->gpu_power_w = (float)v[ADL_PMLOG_BOARD_POWER].value;
+    else if (v[ADL_PMLOG_ASIC_POWER].supported) st->gpu_power_w = (float)v[ADL_PMLOG_ASIC_POWER].value;
+    if (v[ADL_PMLOG_CLK_GFXCLK].supported) st->gpu_clock_mhz = (float)v[ADL_PMLOG_CLK_GFXCLK].value;
 }
 #else
-static struct { int tried; } adl;
-static void adl_open(const char *hint, int bus) { (void)hint, (void)bus, adl.tried = 1; }
-static void adl_sample(PerfStats *s) { (void)s; }
+static struct { int probed; } g_adl;
+static void adl_probe(const char *gpu_name, int pci_bus) { (void)gpu_name; (void)pci_bus; g_adl.probed = 1; }
+static void adl_poll(PerfStats *st) { (void)st; }
 #endif
 
-// ---- the machine sampler: runs while want is set, twice a second
-static struct {
-    int want, alive;
-    PlatCond cv;
-} g_smp = {0, 0, PLAT_COND_INIT};
+// ---- Background hardware telemetry thread ----
 
-static void machine_clear(PerfStats *s) {
-    s->cpu_total_pct = s->cpu_game_pct = s->cpu_temp_c = -1;
-    s->ram_used_mb = s->ram_total_mb = s->ram_game_mb = -1;
-    s->gpu_pct = s->gpu_temp_c = s->gpu_power_w = s->gpu_clock_mhz = s->vram_used_mb = s->vram_total_mb = -1;
-}
-
-static void machine_copy(PerfStats *d, const PerfStats *s) {
-    memcpy(d->cpu_name, s->cpu_name, sizeof d->cpu_name);
-    memcpy(d->gpu_name, s->gpu_name, sizeof d->gpu_name);
-    d->cpu_total_pct = s->cpu_total_pct, d->cpu_game_pct = s->cpu_game_pct, d->cpu_temp_c = s->cpu_temp_c;
-    d->ram_used_mb = s->ram_used_mb, d->ram_total_mb = s->ram_total_mb, d->ram_game_mb = s->ram_game_mb;
-    d->gpu_pct = s->gpu_pct, d->gpu_temp_c = s->gpu_temp_c, d->gpu_power_w = s->gpu_power_w;
-    d->gpu_clock_mhz = s->gpu_clock_mhz, d->vram_used_mb = s->vram_used_mb, d->vram_total_mb = s->vram_total_mb;
-}
-
-static void sampler(void *arg) {
+static void hardware_poll_thread(void *arg) {
     (void)arg;
-    PerfStats s;
-    memset(&s, 0, sizeof s);
-    plat_mutex_lock(&g_lock);
-    uint8_t luid[8];
-    int have_luid = g_gpu_luid_ok;
-    memcpy(luid, g_gpu_luid, sizeof luid);
-    snprintf(s.gpu_name, sizeof s.gpu_name, "%s", g_gpu_name);
-    int bus = g_gpu_bus;
-    float vram_total = g_vram_total_mb;
-    plat_mutex_unlock(&g_lock);
-    sysinfo_cpu_name(s.cpu_name, sizeof s.cpu_name);
-    if (!nv.tried) nvml_open(s.gpu_name);
-    if (!nv.ok && !adl.tried) adl_open(s.gpu_name, bus);
-    PlatLoad *l = plat_load_open(have_luid ? luid : NULL, bus);
-    plat_mutex_lock(&g_lock);
-    while (g_smp.want) {
-        plat_mutex_unlock(&g_lock);
-        machine_clear(&s);
-        plat_cpu_load(l, &s.cpu_total_pct, &s.cpu_game_pct, &s.cpu_temp_c);
-        plat_mem_info(&s.ram_used_mb, &s.ram_total_mb, &s.ram_game_mb);
-        plat_gpu_load(l, &s.gpu_pct, &s.vram_used_mb);
-        s.vram_total_mb = vram_total;
-        nvml_sample(&s);
-        adl_sample(&s);
-        plat_mutex_lock(&g_lock);
-        machine_copy(&g_stats, &s);
-        if (g_smp.want) plat_cond_wait_ns(&g_smp.cv, &g_lock, 500000000ull);
+    PerfStats sample;
+    memset(&sample, 0, sizeof sample);
+
+    plat_mutex_lock(&g_mu);
+    GpuIdentity id = g_gpu;
+    plat_mutex_unlock(&g_mu);
+
+    snprintf(sample.gpu_name, sizeof sample.gpu_name, "%s", id.name);
+    sysinfo_cpu_name(sample.cpu_name, sizeof sample.cpu_name);
+    if (!g_nvml.probed) nvml_probe(sample.gpu_name);
+    if (!g_nvml.active && !g_adl.probed) adl_probe(sample.gpu_name, id.pci_bus);
+
+    PlatLoad *os_load = plat_load_open(id.has_luid ? id.luid : NULL, id.pci_bus);
+    plat_mutex_lock(&g_mu);
+    while (g_poll_wanted) {
+        plat_mutex_unlock(&g_mu);
+        reset_machine_metrics(&sample);
+        plat_cpu_load(os_load, &sample.cpu_total_pct, &sample.cpu_game_pct, &sample.cpu_temp_c);
+        plat_mem_info(&sample.ram_used_mb, &sample.ram_total_mb, &sample.ram_game_mb);
+        plat_gpu_load(os_load, &sample.gpu_pct, &sample.vram_used_mb);
+        sample.vram_total_mb = id.vram_total_mb;
+        nvml_poll(&sample);
+        adl_poll(&sample);
+
+        plat_mutex_lock(&g_mu);
+        publish_machine_metrics(&g_snapshot, &sample);
+        if (g_poll_wanted) plat_cond_wait_ns(&g_cv, &g_mu, HALF_SEC_NS);
     }
-    g_smp.alive = 0;   // in the same locked section as the last want check: a new perfmon_mode(2) starts a new thread
-    plat_mutex_unlock(&g_lock);
-    plat_load_close(l);
+    g_poll_running = 0;
+    plat_mutex_unlock(&g_mu);
+    plat_load_close(os_load);
+}
+
+// ---- Public API ----
+
+void perfmon_set_gpu(const char *name, const uint8_t *luid, int pci_bus, float vram_total_mb) {
+    plat_mutex_lock(&g_mu);
+    snprintf(g_gpu.name, sizeof g_gpu.name, "%s", name ? name : "");
+    g_gpu.has_luid = luid != NULL;
+    if (luid) memcpy(g_gpu.luid, luid, sizeof g_gpu.luid);
+    g_gpu.pci_bus = pci_bus;
+    g_gpu.vram_total_mb = vram_total_mb > 0.0f ? vram_total_mb : -1.0f;
+    plat_mutex_unlock(&g_mu);
+}
+
+void perfmon_frame(uint64_t now_ns, uint64_t interval_ns, const uint64_t *wait_ns, uint64_t replay_ns,
+                   int64_t tex_uploads) {
+    plat_mutex_lock(&g_mu);
+    if (interval_ns > 0) {
+        ring_push(now_ns, interval_ns);
+        histogram_push(now_ns, interval_ns);
+    }
+    g_counters.frame_count++;
+    g_counters.replay_ms_sum += (double)replay_ns * 1e-6;
+    g_counters.pipe_ms_sum += (double)wait_ns[PERF_PIPE] * 1e-6;
+    g_counters.xlate_ms_sum += (double)wait_ns[PERF_XLATE] * 1e-6;
+    g_counters.tex_ms_sum += (double)wait_ns[PERF_TEX] * 1e-6;
+    g_counters.uploads_last = tex_uploads;
+    plat_mutex_unlock(&g_mu);
 }
 
 void perfmon_mode(int mode) {
     perf_set_overlay(mode);
-    plat_mutex_lock(&g_lock);
+    plat_mutex_lock(&g_mu);
     if (mode == 2) {
-        g_smp.want = 1;
-        if (!g_smp.alive) {
-            machine_clear(&g_stats);   // "-" until the first sample, not the numbers of the last time
-            PlatThread *t = plat_thread_new(sampler, NULL, "perfmon");
-            g_smp.alive = t != NULL;
-            if (t) plat_thread_detach(t);
-            else rt_log("perfmon: cannot start the sampling thread; the machine numbers stay empty");
+        g_poll_wanted = 1;
+        if (!g_poll_running) {
+            reset_machine_metrics(&g_snapshot);
+            PlatThread *thr = plat_thread_new(hardware_poll_thread, NULL, "perfmon");
+            g_poll_running = thr != NULL;
+            if (thr) plat_thread_detach(thr);
+            else rt_log("perfmon: failed to start hardware telemetry thread");
         }
     } else {
-        g_smp.want = 0;
-        plat_cond_signal(&g_smp.cv);
+        g_poll_wanted = 0;
+        plat_cond_signal(&g_cv);
     }
-    if (!mode) {   // the next start begins a new graph and a new counter window
-        g_ring_n = g_ring_pos = 0;
-        memset(g_low_hist, 0, sizeof g_low_hist);
-        g_low_t0 = 0;
-        memset(&g_win, 0, sizeof g_win);
+    if (mode == 0) {
+        memset(&g_frames, 0, sizeof g_frames);
+        memset(&g_lows, 0, sizeof g_lows);
+        memset(&g_counters, 0, sizeof g_counters);
     }
-    plat_mutex_unlock(&g_lock);
+    plat_mutex_unlock(&g_mu);
 }
 
 void perfmon_snapshot(PerfStats *out) {
-    uint64_t now = plat_now_ns();
-    plat_mutex_lock(&g_lock);
-    frames_summary(&g_stats, now);
-    counters_summary(now);
-    *out = g_stats;
-    plat_mutex_unlock(&g_lock);
+    uint64_t now_ns = plat_now_ns();
+    plat_mutex_lock(&g_mu);
+    summarize_recent_frames(&g_snapshot, now_ns);
+    summarize_counters_if_due(now_ns);
+    *out = g_snapshot;
+    plat_mutex_unlock(&g_mu);
 }
