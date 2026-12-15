@@ -17,15 +17,16 @@ Companion.page('map', {
       choose.disabled = true;
       try {
         const data = await post('/api/map/open', { folder });
+        const prefs = await get('/api/map/prefs').catch(() => ({ story: 'after' }));
         if (stale() || current !== seq) return;
         dispose();
         status.textContent = 'Vanilla · English pack ' + data.version + ' · ' + data.markers.length + ' places';
-        dispose = show(data);
+        dispose = show(data, prefs);
       } catch (e) {
         if (current === seq) status.textContent = e.message;
       } finally { choose.disabled = false; }
     }
-    function show(data) {
+    function show(data, prefs) {
       const args = new URLSearchParams(location.hash.split('?')[1] || '');
       const panel = h('div', { class: 'atlas-map', 'aria-label': 'World map' });
       const results = h('div', { class: 'atlas-results' });
@@ -36,12 +37,19 @@ Companion.page('map', {
         [...new Set(data.markers.map(m => m.kind))].sort().map(k => h('option', { value: k }, k.replace(/([a-z])([A-Z])/g, '$1 $2'))));
       const layer = h('select', { 'aria-label': 'Layer', onchange: switchLayer },
         Object.entries(data.layers).map(([v, name]) => h('option', { value: v }, name)));
+      // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      const story = h('select', { 'aria-label': 'Story state', hidden: !data.stories.length, onchange: () => {
+        post('/api/map/prefs', { story: story.value }).catch(() => {});
+        drawTiles();
+      } }, h('option', { value: 'after' }, 'Map after the regional quests'),
+        h('option', { value: 'before' }, 'Map before the regional quests'));
+      story.value = prefs.story;
       const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } }, h('option', { value: '' }, 'No save selected'));
       const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: loadFlags });
       const saveNote = h('small', { class: 'dim' });
       const liveNote = h('small', { class: 'dim' });
       const live = h('input', { type: 'checkbox', onchange: track });
-      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, layer, search, kind, progress, slot, saveNote,
+      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, layer, story, search, kind, progress, slot, saveNote,
         h('label', null, live, ' Follow live position'), liveNote, detail, results));
       // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels.
       const crs = L.Util.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1/16, 375, -1/16, 312.5) });
@@ -78,13 +86,13 @@ Companion.page('map', {
             h('small', null, m.kind + ' · ' + Math.round(m.x) + ', ' + Math.round(-m.z)));
         }));
       }
-      function switchLayer() {
+      function drawTiles() {
         if (tiles) tiles.remove();
         const key = layer.value;
-        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&cell=' + key + '/{x}/{y}'),
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + key + '/{x}/{y}'),
           { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 2, maxZoom: 5 }).addTo(map);
-        filter();
       }
+      function switchLayer() { drawTiles(); filter(); }
       async function loadFlags() {
         const request = ++generation;
         const keep = selected;
