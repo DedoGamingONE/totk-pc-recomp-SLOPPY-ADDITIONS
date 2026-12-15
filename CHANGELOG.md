@@ -69,6 +69,24 @@ The latest setup includes the features below. Each dated entry records what chan
   single frame average out.
 - **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
   the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
+- **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a
+  problem, mods, the map, the save editor). Open it from the Start menu entry *TotK Companion* with the game closed,
+  or from *F1 › General › Open the Companion*. It is an app window of Edge (or Chrome, Brave, Chromium) served by the
+  setup's own Python on this PC only; it remembers its place and size, also on a second monitor, and comes back on the
+  main monitor when that place is gone. Opening it again shows the page in the window you have. See
+  [docs/companion.md](docs/companion.md).
+- **Companion › Saves:** your save slots (when saved, rupees, hearts) and every backup in the save backup store, also
+  while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
+  never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
+  one you play.
+- **Companion › Saves, save manager:** back up your save under a name, restore any backup (your save is backed up
+  first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
+  folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
+  game closed.
+- **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
+  last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
+  It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
+  replaced.
 
 ## 1.4.9 — 2026-12-15
 

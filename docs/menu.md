@@ -40,7 +40,7 @@ row in General.
 | 2 | **Lighting** | 17 | shadows, ambient occlusion, SSR, SSGI, hardware ray tracing, cel shading |
 | 3 | **Anti-aliasing** | 6 | FXAA, SMAA, MSAA, the supersampling filter, and what MSAA costs |
 | 4 | **Color** | ~45 | the colour grading, LUT and HDR output (see below) |
-| 5 | **Camera** | 3 | the game's own camera: field of view and the 16:9 width |
+| 5 | **Camera** | ~11 | the game's own camera: field of view, the 16:9 width, first person and the inventory camera |
 | 6 | **Free camera** | ~19 | the free camera and the film tools: lens, flight, slow motion, spline path, depth of field |
 | 7 | **Controls** | ~21 | pad, motion, rumble, mouse, gameplay, analog sticks |
 | 8 | **Keybinds** | page | port hotkeys (screenshots, free camera, color bypass, quick save, cursor, walk), fixed shortcuts, Switch button remapping |
@@ -60,7 +60,8 @@ immediate), Graphics card. **Performance:** the overlay (cycles `off → fps →
 profiler view, with *Pin profiler baseline* and *Export pipeline CSV* when the overlay is on `pipeline`.
 
 **Picture:** Game resolution, HUD width, 3D render scale, Dynamic resolution, Scaling to the window (FSR 1 / bilinear),
-FSR sharpness, Picture shape, Movie shape, Texture filtering, Grass range, Steady detail under load. **Upscaling:**
+FSR sharpness, Picture shape, Movie shape, Texture filtering, Grass range, Draw distance (off, 1.20×, 1.35×,
+1.50×; restart), Steady detail under load. **Upscaling:**
 the scene upscaler, DLSS model, character trails, fixed exposure, particles after DLAA, Low Latency.
 
 ## Lighting
@@ -108,6 +109,10 @@ aim, the Purah Pad scope, dialogue, menus, cutscenes and the free camera. Its sl
 default), the eye height and how far forward the eye sits. The last row says where the free camera went and opens
 that tab. [Screenshot](settings-gallery.md#first-person-camera)
 
+**Inventory camera** (game 1.2.1 and 1.4.3, off by default) frames the inventory's Link by the item under the cursor.
+**L3** (Left Ctrl) switches between the item's shot and the whole of Link; *Camera glide time*, *Show item after* and
+*Show items at once* set how it moves. [Screenshot](settings-gallery.md#inventory-camera)
+
 ## Free camera
 
 The camera that leaves Link behind. Its switches only mean something once it is on, which is why they have their own
@@ -138,10 +143,11 @@ bokeh highlight gain.
 
 Input, devices and gameplay conveniences, plus jumps to **Keybinds** and **Free camera**.
 
-**Pad:** Button layout, Button prompts, Restart now. **Motion:** motion controls, gyro bias calibration, calibrate gyro,
+**Pad:** Gamepad only (keyboard and mouse ignored while a controller is connected), Button layout (Nintendo,
+Xbox, Western or automatic), Button prompts, Restart now. **Motion:** motion controls, gyro bias calibration, calibrate gyro,
 gyro drift learning at rest. **Vibration:** strength, curve, trigger vibration (Xbox). **Mouse:** mouse capture (off frees the cursor for other programs while you play with a gamepad), mouse camera,
 sensitivity, mouse in the game's menus, left click on the map, clicks in dialogue, game pointer. **Gameplay:** quick
-save and load, walk scale, gameplay tweaks. **Sticks:** left and right dead zone, stick camera speed.
+save and load, walk scale, Exit to Desktop in the game's menus (1.4.3), gameplay tweaks. **Sticks:** left and right dead zone, stick camera speed.
 **DualSense (PS5):** adaptive triggers (off by default) and their strength, the lightbar colour and the controller's
 battery level. Other controllers ignore these rows.
 

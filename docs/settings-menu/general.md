@@ -31,6 +31,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Darken | [`menu_bg_dim`](../../totk.ini.example#L604) | slider | 40 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
 | Blur | [`menu_bg_blur`](../../totk.ini.example#L605) | slider | 0 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
 | Menu Font | [`menu_font`](../settings.md#paths-and-files) | choice |  | The font that draws the menu: a .ttf or .otf file from the fonts folder next to totk.exe, by file name (or pick it on the General tab). |
+| **Companion** | | | | |
 | **Updates** | | | | |
 | Automatic updates | [`auto_update`](../../totk.ini.example#L648) | on/off | 0 | 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the start after that installs it (the setup window rebuilds the game, then starts it again). |
 | **Build** | | | | |

@@ -499,6 +499,9 @@ typedef enum {
     UI_MENU_UPDATE_PAGE_DESC, UI_MENU_UPDATE_BUSY, UI_MENU_UPDATE_CONFIRM, UI_MENU_UPDATE_YES,
     UI_MENU_UPDATE_READY_TOAST, UI_MENU_UPDATE_NO_KIT, UI_MENU_UPDATE_LAUNCHER, UI_MENU_UPDATE_LAUNCHER_SHORT,
     UI_MENU_UPDATE_NOTES, UI_MENU_UPDATE_NOTES_DESC, UI_MENU_UPDATE_DONE_TOAST,
+    // General, Companion (companion.c): the rows that open a page of the companion window
+    UI_MENU_GROUP_COMPANION, UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC, UI_MENU_COMPANION_NO_KIT,
+    UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC,
     // Group headings and the rows menu.cpp used to write in English: the tabs' status rows, the typed sizes,
     // the saved preset and path pickers, the fixed shortcuts and the quit confirmation
     UI_MENU_GRP_SHADOWS, UI_MENU_GRP_AO, UI_MENU_GRP_SSR, UI_MENU_GRP_SSGI, UI_MENU_GRP_HWRT, UI_MENU_GRP_STYLE,

@@ -459,6 +459,12 @@ if [ "$1" = "--make-romfs-patches" ]; then
     shift
     exec "$HERE/python/bin/python3" "$HERE/tools/make_romfs_patches.py" "$@"
 fi
+# The companion window (installer/companion): the game's F1 rows start it with --companion (runtime/companion.c),
+# since build-cache/rebuild.txt names this AppImage. The mount stays while it runs.
+if [ "$1" = "--companion" ]; then
+    shift
+    exec "$HERE/python/bin/python3" -m installer.companion "$@"
+fi
 # RecompLauncher's setup step (recomplauncher.json "prepare"): the setup without its window, on game/ beside AppRun in
 # the folder the launcher unpacked the AppImage to (installer/recomplauncher.py).
 if [ "$1" = "--launcher-prepare" ]; then
