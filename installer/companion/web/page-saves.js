@@ -18,6 +18,44 @@
     return box;
   }
 
+  function rupeeCell({ h, post }, profile, slot) {
+    const cell = h('td', null);
+    const value = slot.rupees == null ? '—' : String(slot.rupees);
+    if (!profile.consistent || profile.in_use !== false || !slot.edit_digest) {
+      cell.append(h('span', { title: slot.read_only || 'Read-only' }, value));
+      return cell;
+    }
+    function reset(text) {
+      cell.replaceChildren(h('button', { title: 'Edit rupees in ' + slot.slot, onclick: edit }, text + ' · Edit'));
+    }
+    function edit() {
+      const field = h('input', { type: 'number', min: 0, max: 999999, step: 1, required: true,
+        value, 'aria-label': 'Rupees for ' + slot.slot });
+      const note = h('p', { class: 'dim', role: 'status' }, 'A complete backup is verified before saving.');
+      const submit = h('button', { type: 'submit', class: 'primary' }, 'Back up and save');
+      const cancel = h('button', { type: 'button', onclick: () => reset(value) }, 'Cancel');
+      const form = h('form', { onsubmit: async e => {
+        e.preventDefault();
+        const amount = field.valueAsNumber;
+        if (amount === slot.rupees) { reset(value); return; }
+        submit.disabled = cancel.disabled = field.disabled = true;
+        try {
+          await post('/api/saves/rupees', { profile: profile.path, user: profile.user, slot: slot.slot,
+            digest: slot.edit_digest, amount });
+          location.reload();
+        } catch (err) {
+          note.className = 'bad';
+          note.textContent = err.message;
+          cancel.disabled = false;
+        }
+      } }, h('b', null, slot.slot + ' · Rupees'), note, h('div', { class: 'row' }, field, submit, cancel));
+      cell.replaceChildren(form);
+      field.select();
+    }
+    reset(value);
+    return cell;
+  }
+
   Companion.page('saves', {
     title: 'Saves', order: 2,
     async render(ctx) {
@@ -48,7 +86,7 @@
         const rows = p.slots.map(s => h('tr', null,
           h('td', null, s.slot), h('td', null, fmtTime(s.modified)),
           h('td', null, s.error ? h('span', { class: 'bad' }, s.error) : s.known ? s.layout : h('span', { class: 'warn' }, 'unknown layout ' + s.version + ' (read-only)')),
-          h('td', null, s.rupees ?? ''), h('td', null, s.hearts != null ? (s.hearts / 4) : ''), h('td', null, fmtSize(s.size))));
+          rupeeCell(ctx, p, s), h('td', null, s.hearts != null ? (s.hearts / 4) : ''), h('td', null, fmtSize(s.size))));
         out.append(h('table', null, h('tr', null, ['Slot', 'Saved', 'Layout', 'Rupees', 'Hearts', 'Size'].map(t => h('th', null, t))), rows));
         if (Companion.savesActions) out.append(Companion.savesActions.slots(ctx, p));
       }

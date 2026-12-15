@@ -83,6 +83,8 @@ The latest setup includes the features below. Each dated entry records what chan
   while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
   never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
   one you play.
+- **Companion › Saves** can edit rupees while the game is closed. It verifies a full backup first and
+  preserves other slots and unknown mod data.
 - **Companion › Saves, save manager:** back up your save under a name, restore any backup (your save is backed up
   first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
   folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
