@@ -1816,8 +1816,7 @@ static void scan_draw(VkExec *s, uint32_t op, const void *a, const op_hdr *h) {
     scan_fx(s, 1, h);
     VkExecJob j;
     if (vk_dlaa_fg_on && vk_dlaa_hud_plan(s, &j)) scan_job(s, &j, h, VK_FX_HOOK_DLSS);
-    vk_dlaa_scan_draw(s);
-    vk_exec_draw_scan_hud(s);   // the HUD hide's tonemap mark, in op order (vk_exec_draw.c hud_mark)
+    vk_fx_scan_draw(s, vk_exec_draw_scan_fs(s));   // DLSS's camera, the HUD hide's tonemap mark: in op order
 }
 
 static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
