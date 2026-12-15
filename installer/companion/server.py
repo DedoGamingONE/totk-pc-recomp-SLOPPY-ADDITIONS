@@ -33,6 +33,13 @@ PAGES = ('home', 'saves', 'report', 'mods', 'map', 'editor')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
+PAGE_MODULES = ('api_saves',)   # each registers its calls with @route when imported
+
+
+def load_pages():
+    import importlib
+    for name in PAGE_MODULES:
+        importlib.import_module(f'{__package__}.{name}')
 
 
 def route(method, path):
@@ -68,6 +75,7 @@ class App:
         self.httpd = None
         self.opener = None        # callable(page) that opens a new window; set by __main__
         self.data = {}            # per-page caches and state
+        load_pages()
 
     @property
     def port(self):
@@ -283,6 +291,12 @@ def _info(app, query, body):
         version = (root / 'VERSION').read_text(encoding='utf-8').strip()
     except OSError:
         pass
+    profile = app.profile
+    try:
+        from .api_saves import current_profile
+        profile = current_profile(app)[0] or profile
+    except (ImportError, OSError):
+        pass
     return 200, {'version': version, 'install': str(app.install) if app.install else None,
-                 'profile': str(app.profile) if app.profile else None, 'state': str(app.state),
+                 'profile': str(profile) if profile else None, 'state': str(app.state),
                  'install_ok': bool(app.install and paths.is_install(app.install))}

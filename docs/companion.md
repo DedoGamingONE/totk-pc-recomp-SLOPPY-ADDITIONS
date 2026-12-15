@@ -27,11 +27,27 @@ It remembers where you put the window and how large it was. If that place is gon
 unplugged, the resolution dropped) the window opens in the middle of the main monitor instead. On Linux the window
 manager places the window; only its size is kept.
 
+## Saves
+
+The **Saves** page shows the profile the companion uses, whether the game holds it right now, the slots of your
+committed save (when it was saved, rupees, hearts, the save layout) and every backup in the save backup store (the
+game's own snapshots at each in-game save and at each start, and your own).
+
+- **Which profile:** the install the companion was started for (F1, the Start menu entry). Started without one, it
+  uses a profile you picked before, else the last install the setup made. When two installs on this PC hold saves and
+  nothing says which one you play, the page asks instead of guessing, and remembers your answer.
+- **While you play:** the page reads a copy of your last committed save, checked to be one whole in-game save (a save
+  that lands while it copies makes it copy again). It never reads the half-written working copy, and it never writes
+  while the game runs: the companion takes the same profile lock the game holds, so only one of them can change saves.
+- **Unknown saves:** a save layout the companion does not know (a newer game update) is shown read-only, with its
+  layout number.
+
 ## Data it keeps
 
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
-(the window's browser profile). Deleting the folder resets the companion; it holds nothing of your saves.
+(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `tmp\` (copies
+while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 
 ## For developers
 
