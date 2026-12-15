@@ -49,6 +49,8 @@ class MapTest(unittest.TestCase):
         raw = [b'first']
 
         class Fixture:
+            files = {}
+
             def __init__(self, path):
                 self.read = lambda key: raw[0]
 
@@ -101,6 +103,11 @@ class MapTest(unittest.TestCase):
         for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
             self.assertEqual(layer[name], 'S', name)
         self.assertEqual(layer['Sitsum Shrine'], 'G')
+        status, reply = api_map.chest_list(app, {}, {'v': view['fingerprint']})
+        self.assertEqual(status, 200, reply)
+        self.assertGreater(len(reply['chests']), 1300)
+        self.assertEqual(len({c['id'] for c in reply['chests']}), len(reply['chests']))
+        self.assertTrue({'S', 'G', 'U'} <= {c['layer'] for c in reply['chests']})
         self.assertFalse(self.probes)
         # Widely separated, non-collinear landmarks per layer land on their structure: tan island art on Sky,
         # brown mine or coliseum art on Depths. With z flipped every one of them lands on cloud or bare floor.
@@ -167,6 +174,91 @@ class MapTest(unittest.TestCase):
         self.assertIsNone(g.highest(-3000, 0))
         with self.assertRaises(ValueError):
             api_map.Ground(type('Bad', (), {'files': Heights.files, 'read': lambda self, p: b'\0' * 16})()).highest(100, 100)
+
+    @staticmethod
+    def footprint(words, head):
+        """A footprint.sav in the progress.sav layout: the write head in the int section, the points in uint[]."""
+        from installer.companion import saves
+        table = []
+        for i, name in enumerate(saves.SECTIONS):
+            table.append((0, i))
+            if name == 'int':
+                table.append((api_map.HERO_HEAD, head))
+            if name == 'uint[]':
+                table.append((api_map.HERO_POINTS, None))
+        start = 0x20 + 8 * len(table)
+        body = b''.join(struct.pack('<II', h, start if v is None else v) for h, v in table)
+        return (struct.pack('<III', saves.MAGIC, 0x47e0f4, start) + bytes(20) + body
+                + struct.pack(f'<I{len(words)}I', len(words), *words))
+
+    @staticmethod
+    def point(x, z, layer, warp=0, death=0):
+        return (abs(z) << 20 | (z < 0) << 19 | abs(x) << 6 | (x < 0) << 5 | layer << 3 | warp << 2 | death << 1)
+
+    def test_hero_path(self):
+        pt = self.point
+        words = [pt(337, 1752, 0), pt(-4529, -3621, 1, warp=1), pt(10, 20, 2, death=1), 0, 0]
+        self.assertEqual(api_map.hero_path(self.footprint(words, 2)),
+                         [[337, 1752, 'S', 0, 0], [-4529, -3621, 'G', 1, 0], [10, 20, 'U', 0, 1]])
+        # A full buffer: entries after the head are older.
+        words = [pt(1, 1, 1), pt(2, 2, 1), pt(3, 3, 1), pt(4, 4, 1)]
+        self.assertEqual([p[0] for p in api_map.hero_path(self.footprint(words, 1))], [3, 4, 1, 2])
+        self.assertEqual(api_map.hero_path(self.footprint([pt(1, 1, 3)], 0)), [])
+        with self.assertRaises(ValueError):
+            api_map.hero_path(self.footprint([pt(1, 1, 1)], 5))
+        no_head = self.footprint([pt(1, 1, 1)], 0).replace(struct.pack('<I', api_map.HERO_HEAD), struct.pack('<I', 7))
+        self.assertIsNone(api_map.hero_path(no_head))
+
+    @unittest.skipUnless(os.environ.get('COMPANION_TEST_FOOTPRINT'), 'no private footprint.sav specified')
+    def test_real_hero_path(self):
+        points = api_map.hero_path(Path(os.environ['COMPANION_TEST_FOOTPRINT']).read_bytes())
+        self.assertGreater(len(points), 1000)
+        self.assertEqual(points[0][2], 'S')   # every game starts on Great Sky Island
+        self.assertEqual({p[2] for p in points}, {'S', 'G', 'U'})
+        self.assertTrue(all(abs(p[0]) <= 6000 and abs(p[1]) <= 5000 for p in points))
+
+    def test_chests(self):
+        units = {'Banc/MainField/A-1_Static.bcett.byml.zs': [
+                     dict(Gyaml='TBox_Field_Stone', Hash=11, Translate=[1, 900, 2], Dynamic={'Drop__DropActor': 'Weapon_Bow_017'}),
+                     dict(Gyaml='TBox_Field_Stone', Hash=12, Translate=[1, 100, 2], Dynamic={'Drop__DropActor': 'Obj_Gem_Ruby'}),
+                     dict(Gyaml='Enemy_Bokoblin', Hash=13, Translate=[0, 0, 0])],
+                 'Banc/MainField/Sky/X.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=14, Translate=[5, 50, 5])],
+                 'Banc/MinusField/B-2_Dynamic.bcett.byml.zs': [dict(Gyaml='TBox_Dungeon', Hash=11, Translate=[9, 9, 9]),
+                                                                dict(Gyaml='TBox_Dungeon', Hash=15, Translate=[9, -500, 9])],
+                 'Banc/MainField/Other/Y.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=16, Translate=[0, 0, 0])]}
+
+        class Rf:
+            def find(self, prefix):
+                return sorted(units)
+
+            def read(self, path):
+                return path
+
+        with patch.object(api_map.formats, 'byml', side_effect=lambda path: {'Actors': units[path]}), \
+                patch.object(api_map.formats, 'msbt', return_value={'Weapon_Bow_017_Name': 'Great Eagle Bow'}):
+            found = {c['id']: c for c in api_map.chests(Rf(), {'ActorMsg/PouchContent.msbt': b''}, ground=lambda x, z: 300)}
+        self.assertEqual(set(found), {'MainField/TBox/11', 'MainField/TBox/12', 'MainField/TBox/14', 'MinusField/TBox/15'})
+        self.assertEqual((found['MainField/TBox/11']['name'], found['MainField/TBox/11']['layer']), ('Great Eagle Bow', 'S'))
+        self.assertEqual((found['MainField/TBox/12']['name'], found['MainField/TBox/12']['layer']), ('Treasure chest', 'G'))
+        self.assertEqual(found['MainField/TBox/14']['layer'], 'S')
+        self.assertEqual(found['MinusField/TBox/15']['layer'], 'U')
+
+    def test_chest_cache_follows_map(self):
+        app = self.isolated()
+        atlas = unittest.mock.Mock(view={'fingerprint': 'f'}, chest_key='k1', chests=None, folder=self.folder,
+                                   messages_path='m')
+        app.data['atlas'] = atlas
+        self.assertEqual(api_map.chest_list(app, {}, {'v': 'old'})[0], 409)
+        with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), \
+                patch.object(api_map, 'chests', return_value=[{'id': 'a'}]) as built:
+            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'}), (200, {'chests': [{'id': 'a'}]}))
+            atlas.chests = None
+            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'})[1]['chests'], [{'id': 'a'}])
+            self.assertEqual(built.call_count, 1)   # the second open used the cache file
+            atlas.chests, atlas.chest_key = None, 'k2'
+            api_map.chest_list(app, {}, {'v': 'f'})
+            self.assertEqual(built.call_count, 2)
+        self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['chests-k2.json'])
 
     def test_story_preference(self):
         app = self.isolated()

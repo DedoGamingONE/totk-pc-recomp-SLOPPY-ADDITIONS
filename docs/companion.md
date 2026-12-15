@@ -85,6 +85,10 @@ Depths show the fully revealed map. Some regions look different before their reg
 sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after the regional quests** or
 **Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
 flags for the chosen slot.
+
+**Treasure chests** adds every chest from your RomFS, named by its contents; the first time takes a few
+seconds. Whether a chest is opened is not read from the save yet. **Hero Path** draws the chosen slot's
+recorded route on the current layer, with a dot at the newest point.
 An unknown visit means the slot did not supply a verified flag.
 
 **Follow live position** temporarily requests coordinates from a running game. Select it each time

@@ -25,9 +25,9 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Manual completion and migration | Shared. persistUserState and applyLoadedState use browser storage and parent messages. | Legacy state import and stable cross-source ID mapping remain unverified. Never probe old installs. |
 | Saved progress | Coupled. applySaveSnapshot and isMarkerSaveDone expect the parent's save index. | Read a consistent save or backup. Leave unverified flags unknown. |
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
-| Hero Path | Coupled. applyHeroPathData and startHeroPlayback use parent history. | Blocked on verified history and floor mapping. |
-| Chests | markersFromChests uses the ZGW-only chest list. | Vanilla chest placement and opened flags still need separate verification. |
-| Interiors | Unresolved. Exterior tiles do not specify floor transforms. | Exclude LargeDungeon floors until validated. |
+| Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
+| Chests | Shared. TBox actors in the player's map units, api_map.chests. | Positions and contents shown; opened state shown as unknown. See Chests below. |
+| Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
 | Optional source | ZGW-only additions and armour renames use the app and mod files. | Blocked on an explicit source contract and ID mapping. No automatic discovery. |
 
 ## Vanilla tile inventory
@@ -123,8 +123,45 @@ player's choice to every letter. **Map after the regional quests** (A) is the de
 stored in `map-prefs.json` in the companion state folder, not in the game profile. The game chooses per
 save, from flags not yet verified, so the map does not follow the save's story state.
 
+## Hero Path
+
+Each slot's `footprint.sav` uses the progress.sav layout: an int write head (hash 149471811) and a uint[]
+of 153600 points (hash 636271612), oldest first. A point packs |z| in bits 31-20 with its sign in bit 19,
+|x| in bits 18-6 with its sign in bit 5, the layer in bits 4-3, a warp flag in bit 2 and a death flag
+in bit 1, in whole world units. Checked on copies of a 1.2.1 save (13076 points) and of 1.4.3 saves in
+both save layouts (12409 to 12509 points):
+
+- Layer 0 is the Sky, 1 the Surface, 2 the Depths. Every save starts with layer 0 at Great Sky Island.
+  In the 1.2.1 save each early Sky run begins within 11 units of a Skyview Tower and each Depths run at
+  a chasm (Hyrule Castle Chasm, Naydra Snowfield Chasm). In a 1.4.3 save 5 of 7 Depths runs start within
+  7 units of a chasm and 28 of 58 Sky runs within 30 units of a tower; the rest begin at other entrances.
+- The warp flag marks the last point before fast travel: every one of the 67 jumps over 600 units in the
+  1.2.1 save follows a warp point. The companion breaks the line there.
+- How a full buffer wraps is inferred, not seen: the companion reads the points after the head first.
+
+**Hero Path** draws the selected slot's path on the selected layer, with a dot at the newest point. A slot
+without footprint.sav reports that it has no Hero Path. Deaths are read but not drawn yet.
+
+## Chests
+
+`api_map.chests` reads TBox actors from the MainField and MinusField map units (the grid units, Sky, Cave,
+DeepHole, LargeDungeon and Castle), one per actor hash: 1347 on 1.2.1 and 1.4.3. The name is the contents'
+PouchContent message, otherwise "Treasure chest". Layers follow the place rule above, with the Sky units
+always on the Sky. The scan takes about seven seconds, so it runs when the player selects **Treasure
+chests** or opens a link to a chest, and is cached in `map-cache/` under a key of the map fingerprint
+and the units' index entries.
+
+The opened state is in the save's single bool64key block, a packed structure that has not been verified
+against known opened chests. Every chest says **Opened state unknown** until it is.
+
+## Dungeon floors
+
+`UI/Map/LargeDungeon/*_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened textures) and
+an outline. The 3000 by 3000 textures carry no world position or scale, and no other file read so far
+supplies one. Floors are not shown; placing them needs a verified transform per temple.
+
 ## Open
 
-Manual progress migration, the optional source, Hero Path, chest flags, interior floors, external entry
+Opened chests, dungeon floors, manual progress migration, the optional source, external entry
 links, Linux desktop, packaged upgrade and frame-time measurements remain open. The map reads visit
 flags only, separately from quest or shrine completion.
