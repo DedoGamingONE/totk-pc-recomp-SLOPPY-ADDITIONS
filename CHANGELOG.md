@@ -78,6 +78,12 @@ The latest setup includes the features below. Each dated entry records what chan
   Lightning Temple and the sky islands as the chosen save has them, as the game does. Each chasm also shows on the
   Depths where the fall lands; the Mini Stables, Forge Constructs and Crystal Refineries sit with the stables and
   shops; and towns, stables and temples show once. The companion shows the plain version number too.
+- **Mods keep their text in Brazilian Portuguese on game 1.2.1:** the imported Portuguese text is now a base layer under
+  every mod, as texture packs are. A folder mod such as `mods\ZGW`, which ships English text only, used to lose all of
+  its text to the Portuguese archive: characters said "Link" where ZGW says "Zelda", and ZGW's own menus such as the
+  dye shop's Advanced Customisation had no text. The setup now merges each mod's message changes onto the Portuguese
+  text; lines a mod leaves alone stay Portuguese. Players of British English with the import present no longer get
+  the Portuguese text through a `.tkcl` mod's merged messages.
 
 ## 1.5.1 — 2026-12-16
 
