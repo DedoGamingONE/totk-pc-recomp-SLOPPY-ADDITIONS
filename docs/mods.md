@@ -168,6 +168,15 @@ Notes:
 - All game languages shipped in the installed update are merged (14 on game 1.2.1; 15 on 1.4.3, including Brazilian
   Portuguese). When an archive ships only English text (such as ZGW), untouched game dialogue stays in the chosen
   language and only the archive's added or edited lines appear in English.
+- **A folder mod's text in every language:** the game reads one text archive, the one for its language
+  (`Mals/<locale>.Product.<n>.sarc.zs`). A folder mod that ships text archives, none of them for that language (the ZGW
+  converter's `mods\ZGW` has `Mals/USen` only), would never be read, so its own menus, such as the dye shop's Advanced
+  Customisation, had no text. The setup merges such a folder's message changes onto the game's archive for the
+  language, as for a `.tkcl` archive: the game's lines stay in the chosen language, and the mod's added or changed
+  lines appear in its closest language. A folder that ships the language's archive itself is served as it is. The game
+  asks for the merge at its next start after you change the language (`lang` in `totk.ini`, or the menu) or the mod;
+  with no language set the game follows Windows' language, but the setup and that check take US English, so pick
+  the language in the menu to get the mod's text in it.
 - **Brazilian Portuguese on game 1.2.1:** game 1.2.1 has no `USpt` text of its own, but you can import `Mals/USpt` from
   your own 1.4.3 files either in-game under **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** (pick
   `USpt.Product.*.sarc.zs`, a 1.4.3 `romfs.bin`, or a 1.4.3 update `.nsp`/`.xci`) or from the command line with
@@ -179,7 +188,7 @@ Notes:
   text. Lines a mod leaves alone stay Portuguese; lines it adds or changes appear as the mod wrote them, in English
   for ZGW (its names, its new menus such as the dye shop's Advanced Customisation, and its rewritten dialogue). The
   game asks for that merge at its next start after you pick Portuguese, add the import or change a mod; in another
-  language the mods' text stays on the game's own.
+  language the mods' text merges onto the game's own text for that language instead (see above).
 - The setup's merger (`bin\totk_tkmerge.exe`) is built from
   [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`).
 

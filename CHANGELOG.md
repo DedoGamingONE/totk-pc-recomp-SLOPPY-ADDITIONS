@@ -64,6 +64,17 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Mods keep their text in every game language:** a folder mod that ships its text in one language only, such as
+  `mods\ZGW` from the ZGW converter (US English), used to lose all of its text in any other game language: the game
+  reads the archive for the chosen language, so ZGW's own menus, such as the Hateno dye shop's Advanced
+  Customisation with its skin tone options, had no text or did not open in Spanish, French, British English and the
+  rest. The setup now merges the mod's added and changed lines onto the game's text for the chosen language, as it
+  did for imported Brazilian Portuguese in 1.5.2: the game's lines stay in your language, and the mod's lines appear
+  as the mod wrote them where it has no translation. The game asks for the merge at its next start after you change
+  the language or a mod.
+
 ## 1.5.2 — 2026-12-16
 
 In short: place up to four lights of your own in the world, the companion map adds temple and Hyrule Castle floors and follows your save's story, DLSS stops shaking with dynamic resolution on, ZGW keeps its text with the imported Brazilian Portuguese on game 1.2.1, and the new menu text is translated.
