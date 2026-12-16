@@ -13,7 +13,7 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(binding = 0) uniform sampler2D u_scene;               // the scene colour (bilinear)
-layout(binding = 1) uniform sampler2D u_depth;               // the game's linear depth: view distance / far
+layout(binding = 1) uniform sampler2D u_depth;               // the game's linear depth: 0 at the near plane, 1 at the far plane (lin_z)
 layout(binding = 2, rgba16f) uniform writeonly image2D u_out;// the blurred scene, same size
 layout(binding = 3) uniform sampler2D u_class;               // G-buffer slot 0: object classes
 
@@ -23,6 +23,10 @@ layout(push_constant) uniform BlurPC {
     vec4 cfg;       // x: the longest blur as a share of the picture's width, y: 1 with a class buffer, z: debug view
     vec4 reproj[4]; // rows: this frame's view space -> the previous frame's clip space
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.cfg.w) + pc.cfg.w; }
 
 const int TAPS = 11;
 
@@ -44,7 +48,7 @@ void main() {
     bool ch = character(p);
     vec2 uv = (vec2(p) + 0.5) * pc.size.zw;
     // the way this pixel came, in uv
-    float z = clamp(texelFetch(u_depth, p, 0).x, 1e-5, 1.0) * pc.proj.z;
+    float z = lin_z(clamp(texelFetch(u_depth, p, 0).x, 1e-5, 1.0));
     vec2 ndc = uv * 2.0 - 1.0;
     vec4 v = vec4(ndc.x * z / pc.proj.x, -ndc.y * z / pc.proj.y, -z, 1.0);
     vec4 c = vec4(dot(pc.reproj[0], v), dot(pc.reproj[1], v), dot(pc.reproj[2], v), dot(pc.reproj[3], v));

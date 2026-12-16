@@ -18,17 +18,22 @@
 // highlight.
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(binding = 0) uniform sampler2D u_depth;                   // the game's linear depth: view distance / far
+layout(binding = 0) uniform sampler2D u_depth;                   // the game's linear depth: 0 at the near plane, 1 at the far plane (lin_z)
 layout(binding = 1) uniform sampler2D u_albedo;                  // G-buffer slot 1: albedo, material bits in alpha
 layout(binding = 2, r11f_g11f_b10f) uniform image2D u_scene;     // the lit scene colour, added to in place
 layout(binding = 3) uniform sampler2D u_normal;                  // G-buffer slot 3: packed normal, smoothness in alpha
 layout(binding = 4, std140) uniform U {
     vec4 size;     // xy: the scene's size, zw: one over it
     vec4 proj;     // x, y: the projection's scales, z: far (m), w: the number of lights
-    vec4 cfg;      // x: 1 with cel shading on, y: debug view (1: the lights alone), z: 1 with the object classes bound
+    vec4 cfg;      // x: 1 with cel shading on, y: debug view (1: the lights alone), z: 1 with the object classes bound,
+                   // w: the camera's near plane (m), see lin_z
     vec4 pos[4];   // xyz: the light in view space, w: its reach (m)
     vec4 col[4];   // rgb: its colour times its strength, w: 1 when it casts contact shadows
 } u;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (u.proj.z - u.cfg.w) + u.cfg.w; }
 layout(binding = 5) uniform sampler2D u_class;                   // G-buffer slot 0: object classes (cfg.z)
 
 const float PI = 3.14159265;
@@ -79,7 +84,7 @@ float contact(vec3 p, vec3 l, float dist, vec2 px) {
         if (q.z > -0.05) break;
         vec2 uv = to_uv(q);
         if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
-        float sz = textureLod(u_depth, uv, 0.0).x * u.proj.z;
+        float sz = lin_z(textureLod(u_depth, uv, 0.0).x);
         float behind = -q.z - sz;   // > 0: the ray is behind what the screen shows there
         float lo = 0.02 + 0.01 * sz;
         if (behind < SH_THICK) hidden += smoothstep(lo, lo * 2.5, behind) * (1.0 - 0.5 * t / reach);
@@ -93,7 +98,7 @@ void main() {
     vec2 uv = (vec2(px) + 0.5) * u.size.zw;
     float d = texelFetch(u_depth, px, 0).x;
     bool sky = d <= 0.0 || d >= 0.999;
-    float z = d * u.proj.z;
+    float z = lin_z(d);
     vec3 P = view_pos(uv, z);
     int n = int(u.proj.w + 0.5);
     vec3 add = vec3(0.0);
