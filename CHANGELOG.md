@@ -65,6 +65,18 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
   along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
   50 % is a film camera's look.
+
+## 1.5.0 — 2026-12-16
+
+**TotK Companion** brings saves, mods, the map and problem reports together in one window.
+This release also adds manual camera focus lock and new lighting options.
+
+**Game versions.** Use game update 1.2.1 or 1.4.3. The port's version is 1.5.0. Game update 1.5.0 remains unsupported.
+Some new controls still use English labels.
+
+- **Problem capture.** Ctrl+F8 saves a local report with a screenshot, log and settings. Enable the optional
+  recorder to include the last 20 seconds of video. Review the files for personal information before sharing.
+
 - **Film look (new, off by default):** Color → Film look → Vignette, Film grain and Chromatic aberration
   (`color_vignette`, `color_grain`, `color_chromatic`, each 0 to 100 %). Darker corners, fine moving grain and colour
   fringes toward the corners, as through a camera lens. They are applied before the HUD is drawn, so hearts, map and
@@ -76,6 +88,10 @@ The latest setup includes the features below. Each dated entry records what chan
   inventory's Link holds or carries and frame it by its size, instead of at his hand, so a long weapon is seen whole.
   Armour now goes to the hovered piece's place: a hat or helmet to his head, a tunic to his upper body, trousers or
   boots to his legs (before, every piece got the upper-body shot).
+- **Focus lock** in Free camera → Depth of field lets you press **F5** or select *Measure focus distance* to
+  lock the distance to the centre of the frame. The distance stays fixed as you move the camera. You can also
+  type a distance or choose *Reset focus distance* to return to 8 m. Change the key or assign a controller
+  combo on the Keybinds tab.
 - **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
   in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
   game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
@@ -114,9 +130,10 @@ The latest setup includes the features below. Each dated entry records what chan
   deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
   open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
   untested, and UltraCam and WiiXLaunch are refused.
-- **Companion › Compendium** opens a searchable second-screen map from your own vanilla game files.
-  Choose a save or backup for visit flags. Sky and Depths are previews. Follow live position requests
-  coordinates temporarily without changing the game's own feed setting.
+- **Companion › Compendium** opens a searchable map built from your own files. Browse the Surface, Sky and Depths,
+  see story variants, chest locations and Hero Path, and choose a ZGW folder for extra data. Mark places done,
+  hide completed places or import your old map progress. Follow live position requests coordinates temporarily
+  without changing the game's own feed setting.
 - **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
   last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
   It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
