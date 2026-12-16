@@ -92,17 +92,6 @@ void main() {
     float NdotH2 = NdotH * NdotH;
     float LdotH = clamp(dot(L_scaled, H), 0.0, 1.0);
 
-    // Roughness from G-buffer normal.w (bits 2..7 = smoothness)
-    int nw_bits = int(trunc(gnorm.w * 255.0));
-    float rough = clamp(fma(float(nw_bits & 252), -0.004, 1.0), 0.08, 1.0);
-    float a = clamp(rough * rough + 0.01, 0.0, 1.0);
-    float a2 = a * a;
-    float k = rough * 0.5 + 0.5;
-    k = k * k * 0.5;
-    float d_denom = fma(NdotH2, a2, -NdotH2) + 1.0;
-    float g_v = fma(NdotV, d_denom * (1.0 - k), d_denom * k);
-    float g_l = fma(NdotL, d_denom * (1.0 - k), d_denom * k);
-
     // Metallic & subsurface from G-buffer albedo.w
     int aw_bits = int(trunc(galb.w * 255.0));
     float m_val = float(aw_bits & 248) * (1.0 / 248.0);
@@ -110,6 +99,22 @@ void main() {
     float sss = m_val * is_sss;
     float metallic = m_val * (1.0 - is_sss);
     float one_minus_m = 1.0 - metallic;
+
+    // Roughness from G-buffer normal.w (bits 2..7 = smoothness)
+    int nw_bits = int(trunc(gnorm.w * 255.0));
+    float rough = clamp(fma(float(nw_bits & 252), -0.004, 1.0), 0.08, 1.0);
+    // The character smoothness channel carries painted highlight strokes. On
+    // unmarked dielectrics these turn into stripes in both GGX and the grazing
+    // environment reflection. Use a satin response and keep tagged materials'
+    // original smoothness, including metal trim and subsurface materials.
+    if (m_val == 0.0 && is_sss == 0.0) rough = 0.78;
+    float a = clamp(rough * rough + 0.01, 0.0, 1.0);
+    float a2 = a * a;
+    float k = rough * 0.5 + 0.5;
+    k = k * k * 0.5;
+    float d_denom = fma(NdotH2, a2, -NdotH2) + 1.0;
+    float g_v = fma(NdotV, d_denom * (1.0 - k), d_denom * k);
+    float g_l = fma(NdotL, d_denom * (1.0 - k), d_denom * k);
 
     // Smooth 3D hemisphere ambient lighting (preserves cave/shadow exposure with smooth form shading)
     float hemi = dot(N, world_up) * 0.5 + 0.5;
