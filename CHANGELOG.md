@@ -69,6 +69,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Far mountains stop flickering:** snow on distant peaks no longer switches to rock for single frames while the
   camera stands still or turns slowly. A cached texture binding gave the far terrain a depth snapshot that belonged to
   an earlier draw. The workaround `bind_fast = 0` in totk.ini is no longer needed.
+- **Fog, light, bloom and clouds (new):** Lighting → *Fog, light and bloom* and *Clouds*. Fourteen sliders scale the
+  game's own environment tables at start: distance fog, the fog seen from the sky islands, cave and indoor fog, bloom,
+  day, night and cave light, the Radiant set's glow, and the clouds' density, opacity, size, speed and height. 100 %
+  keeps the game's look (or your palette mod's); restart to apply. No GPU cost.
 
 ## 1.5.0 — 2026-12-16
 

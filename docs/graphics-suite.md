@@ -134,6 +134,26 @@ Beams of light and shade in the air where trees, cliffs and clouds stand in fron
 - **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
   shafts, so they do not bloom.
 
+### Fog, light, bloom and clouds
+
+The game's own environment tables with their numbers scaled, the way palette mods change them, but worked out at
+start from the files the player has (`runtime/scenery.c`). A palette mod's tables (ZGW's, or a TKMM merge) are the base,
+so its look stays and the settings apply on top.
+
+The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605379) by WarioSnap, a TKMM palette mod
+(CC BY-NC-ND 4.0). None of its files or values are used: the port computes its own changes from the game's tables.
+
+- **What changes:** the open-world palettes (`Pack/EnvPalette.pack.zs`: distance fog, bloom, and the sun, sky and moon
+  light of the palettes named by time of day), the cave palettes (`Pack/CavePalette.pack.zs`: fog, light, bloom), the
+  cloud layers, the fog seen from the sky islands and the indoor palettes (`Pack/Bootup.Nin_NX_NVN.pack.zs`), and the
+  Radiant set's light (`Pack/Actor/Player.pack.zs`). Values are written in place: a key a palette inherits from its
+  parent palette is changed in the parent.
+- **On:** the **Lighting** tab, groups *Fog, light and bloom* and *Clouds*; keys `scenery_*` (percent of the game's
+  own value, 100 = unchanged). Read at start: restart to apply.
+- **Cost:** none at run time; a few milliseconds at start to rebuild the packs that a setting touches.
+- **Caveats:** night light and cave light below 100 also darken the fog, so that it does not glow grey against a dark
+  landscape. Raised clouds multiply the cloud layers' height; how it looks at every hour is not checked yet.
+
 ### Hardware ray tracing (experimental)
 
 Tier 2 path on `VK_KHR_ray_query` and `VK_KHR_acceleration_structure`: **RTAO** and **RT sun shadows** from a
@@ -216,6 +236,7 @@ the HeapDef, so the range itself is the only lever there is.
 | AA / downscale | `smaa` `downscaler` `sharpness` |
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
+| Scenery | `scenery_fog` `_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |
 | Profiler | `perf_overlay` `profiler_view` |

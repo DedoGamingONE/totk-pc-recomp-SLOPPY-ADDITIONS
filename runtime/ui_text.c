@@ -1302,6 +1302,44 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SUN_SHAFTS] = "Sun rays",
     [UI_MENU_SUN_SHAFTS_DESC] = "Rays of sunlight in the air around the sun, with darker streaks behind trees, cliffs "
                                 "and clouds. They take their color from the sky. 0 turns them off.",
+    [UI_MENU_GRP_SCENERY] = "Fog, light and bloom",
+    [UI_MENU_SCENERY_NOTE] = "These change the game's own fog, light and cloud tables when the game starts. Restart to "
+                             "apply. 100 % is the game's own look; a palette mod stays and these apply on top.",
+    [UI_MENU_SCENERY_FOG] = "Distance fog",
+    [UI_MENU_SCENERY_FOG_DESC] = "How thick the haze over the land is. Below 100 % you see further; above, the distance "
+                                 "fades sooner. Restart required.",
+    [UI_MENU_SCENERY_SKY_FOG] = "Fog seen from the sky",
+    [UI_MENU_SCENERY_SKY_FOG_DESC] = "How much fog hides the surface when you look down from the sky islands. Restart "
+                                     "required.",
+    [UI_MENU_SCENERY_CAVE_FOG] = "Cave fog",
+    [UI_MENU_SCENERY_CAVE_FOG_DESC] = "How thick the fog in caves is. 0 removes it. Restart required.",
+    [UI_MENU_SCENERY_INDOOR_FOG] = "Indoor fog",
+    [UI_MENU_SCENERY_INDOOR_FOG_DESC] = "The haze inside houses and other rooms. Off clears it. Restart required.",
+    [UI_MENU_SCENERY_BLOOM] = "Bloom",
+    [UI_MENU_SCENERY_BLOOM_DESC] = "The glow around bright light and sky. 0 turns it off. Restart required.",
+    [UI_MENU_SCENERY_DAY_LIGHT] = "Daylight",
+    [UI_MENU_SCENERY_DAY_LIGHT_DESC] = "How bright the sun and sky light the land from sunrise to sunset. Restart "
+                                       "required.",
+    [UI_MENU_SCENERY_NIGHT_LIGHT] = "Night light",
+    [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "How bright the moon and sky light the land at night. Lower values give darker "
+                                         "nights; the fog darkens with them. Restart required.",
+    [UI_MENU_SCENERY_CAVE_LIGHT] = "Cave light",
+    [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "How bright caves are. Lower values make them darker, with darker fog. Restart "
+                                        "required.",
+    [UI_MENU_SCENERY_GLOW] = "Radiant armor glow",
+    [UI_MENU_SCENERY_GLOW_DESC] = "How brightly the Radiant set lights the area around Link. Restart required.",
+    [UI_MENU_GRP_CLOUDS] = "Clouds",
+    [UI_MENU_SCENERY_CLOUD_DENSITY] = "Cloud cover",
+    [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "How much of the sky the clouds cover. Restart required.",
+    [UI_MENU_SCENERY_CLOUD_OPACITY] = "Cloud opacity",
+    [UI_MENU_SCENERY_CLOUD_OPACITY_DESC] = "How solid the clouds look. 0 removes them. Restart required.",
+    [UI_MENU_SCENERY_CLOUD_SIZE] = "Cloud size",
+    [UI_MENU_SCENERY_CLOUD_SIZE_DESC] = "How big each cloud is. Restart required.",
+    [UI_MENU_SCENERY_CLOUD_SPEED] = "Cloud speed",
+    [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "How fast the clouds drift. 0 stops them. Restart required.",
+    [UI_MENU_SCENERY_CLOUD_HIGH] = "Clouds among the sky islands",
+    [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer so clouds also drift past the sky islands, not only "
+                                        "over the surface. Restart required.",
     [UI_MENU_GRP_HWRT] = "Hardware ray tracing",
     [UI_MENU_GRP_STYLE] = "Style",
     [UI_MENU_GRP_AA] = "Anti-aliasing",

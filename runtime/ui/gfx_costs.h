@@ -84,6 +84,8 @@ static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
 static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
+static const char kGfxCostScenery[] =
+    "GPU cost: none to tiny (heavier fog or more clouds draw what the game would draw anyway) — restart to apply.";
 static const char kGfxCostSsgiQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom.";
 static const char kGfxCostSsgiParam[] =
@@ -179,6 +181,20 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSGI_QUALITY", kGfxCostSsgiQuality},
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
+    {"TOTK_SCENERY_FOG", kGfxCostScenery},
+    {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},
+    {"TOTK_SCENERY_CAVE_FOG", kGfxCostScenery},
+    {"TOTK_SCENERY_INDOOR_FOG", kGfxCostScenery},
+    {"TOTK_SCENERY_BLOOM", kGfxCostScenery},
+    {"TOTK_SCENERY_DAY_LIGHT", kGfxCostScenery},
+    {"TOTK_SCENERY_NIGHT_LIGHT", kGfxCostScenery},
+    {"TOTK_SCENERY_CAVE_LIGHT", kGfxCostScenery},
+    {"TOTK_SCENERY_GLOW", kGfxCostScenery},
+    {"TOTK_SCENERY_CLOUD_DENSITY", kGfxCostScenery},
+    {"TOTK_SCENERY_CLOUD_OPACITY", kGfxCostScenery},
+    {"TOTK_SCENERY_CLOUD_SIZE", kGfxCostScenery},
+    {"TOTK_SCENERY_CLOUD_SPEED", kGfxCostScenery},
+    {"TOTK_SCENERY_CLOUD_HIGH", kGfxCostScenery},
     {"TOTK_HWRT", kGfxCostHwrt},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},
