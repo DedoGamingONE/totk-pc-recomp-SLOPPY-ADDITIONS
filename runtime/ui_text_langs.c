@@ -420,6 +420,13 @@ const char *const text_ru[UI_TEXT_COUNT] = {
                                  "или увеличивают скорость вдвое. Версия игры 1.2.1 / 1.4.3. Клавиши крестовины влево "
                                  "и вправо (1 и 3) наклоняют вид, клавиши крестовины вверх и вниз (2 и 4) и колесо "
                                  "мыши меняют приближение.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Комбинация телепорта к камере",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Пока свободная камера летает, кнопки геймпада, нажатые вместе, переносят Линка туда, где находится "
+        "камера, и возвращают ему управление. Он сохраняет высоту камеры и падает оттуда; дальнее место "
+        "может ещё загружаться, когда он прибудет. По умолчанию: зажать оба курка и нажать нижнюю кнопку.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Клавиша телепорта к камере",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Клавиша, которая делает то же самое, пока свободная камера летает: Линк переносится туда, "
+        "где находится камера, и свободная камера выключается. По умолчанию T.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Геймплей",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Настройки геймплея",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Управление колесом мыши: вращение и дистанция предметов в Ультраруке, выбор оружия и предметов, плавный зум карты.",
@@ -2133,6 +2140,14 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
                                  "velocidade à metade ou a dobram. Versão do jogo 1.2.1 / 1.4.3. As teclas do "
                                  "direcional esquerda e direita (1 e 3) inclinam a vista; as do direcional cima e "
                                  "baixo (2 e 4) e a roda do mouse dão zoom.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Combinação de teletransporte para a câmera",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Enquanto a câmera livre voa, botões do controle pressionados juntos que levam o Link até onde "
+        "a câmera está e devolvem os controles a ele. Ele mantém a altura da câmera e cai de lá; um "
+        "lugar distante pode ainda estar carregando quando ele chegar. Padrão: os dois gatilhos segurados "
+        "e o botão frontal de baixo pressionado.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Tecla de teletransporte para a câmera",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Uma tecla que faz o mesmo enquanto a câmera livre voa: o Link vai até onde a câmera está e "
+        "a câmera livre desliga. T por padrão.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Ajustes de jogabilidade",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Ajustes de jogabilidade",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Controles com a roda do mouse para rotação e distância na Ultramão, seleção de armas e itens, e zoom suave no mapa.",
@@ -3599,6 +3614,14 @@ const char *const text_de[UI_TEXT_COUNT] = {
                                  "Tempo. Spielversion 1.2.1 / 1.4.3. Die auf Steuerkreuz links und rechts gelegten "
                                  "Tasten (1 und 3) neigen die Ansicht; die auf Steuerkreuz oben und unten (2 und 4) "
                                  "und das Mausrad zoomen.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Kombination: Teleport zur Kamera",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Während die freie Kamera fliegt, Gamepad-Tasten, die zusammen gedrückt Link dorthin setzen, "
+        "wo die Kamera ist, und ihm die Steuerung zurückgeben. Er behält die Höhe der Kamera und fällt "
+        "von dort; ein ferner Ort kann noch laden, wenn er ankommt. Standard: beide Trigger gehalten "
+        "und die untere Aktionstaste gedrückt.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Taste: Teleport zur Kamera",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Eine Taste, die dasselbe tut, während die freie Kamera fliegt: Link kommt dorthin, wo die "
+        "Kamera ist, und die freie Kamera schaltet sich aus. Standard: T.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Gameplay-Anpassungen",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Gameplay-Anpassungen",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Mausrad-Steuerung für Drehung und Abstand der Ultrahand, Wechsel von "
@@ -5356,6 +5379,14 @@ const char *const text_fr[UI_TEXT_COUNT] = {
                                  "la vitesse. Version 1.2.1 / 1.4.3 du jeu. Les touches attribuées à la croix gauche "
                                  "et droite (1 et 3) inclinent la vue ; celles de la croix haut et bas (2 et 4) et la "
                                  "molette zooment.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Combinaison de téléportation vers la caméra",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Pendant que la caméra libre vole, boutons de la manette pressés ensemble qui placent Link "
+        "là où se trouve la caméra et lui rendent les commandes. Il garde la hauteur de la caméra et "
+        "tombe de là ; un lieu lointain peut encore être en chargement à son arrivée. Par défaut : "
+        "les deux gâchettes maintenues et le bouton du bas pressé.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Touche de téléportation vers la caméra",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Une touche qui fait de même pendant que la caméra libre vole : Link va là où se trouve la "
+        "caméra et la caméra libre s’éteint. T par défaut.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Ajustements de jeu",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Ajustements de jeu",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Commandes à la molette de la souris pour la rotation et la distance de "

@@ -657,6 +657,10 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_KEY_DESC] = "让镜头依次切换相同阶段的按键：脱离林克自由飞行、停在原处而林克恢复操作、回到林克。飞行期间：W A S D 沿视线方向和左右移动，ZR 和 ZL 对应的按键（默认 X "
                                  "和 Z）上升和下降，鼠标和方向键转动视角，L 和 R 对应的按键（默认 Q 和 R）让速度减半或加倍。游戏版本 1.2.1 / 1.4.3。 "
                                  "方向键左、右对应的按键（1 和 3）让画面倾斜；方向键上、下对应的按键（2 和 4）和鼠标滚轮用于缩放。",
+    [UI_MENU_FREECAM_WARP_PAD] = "传送到镜头组合键",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "自由镜头飞行时，同时按下这些手柄按键会把林克放到镜头所在的位置，并把操作交还给他。他会保持镜头的高度并从那里落下；远处的地点在他到达时可能仍在加载。默认：按住两个扳机键并按下最下方的面键。",
+    [UI_MENU_FREECAM_WARP_KEY] = "传送到镜头按键",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "自由镜头飞行时作用相同的按键：林克会去到镜头所在的位置，自由镜头随之关闭。默认为 T。",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "游戏操作微调",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "启用操作微调",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "使用鼠标滚轮控制究极手物体旋转与距离、武器与道具切换以及地图平滑缩放。",
@@ -1948,6 +1952,10 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_DESC] = "按下組合鍵或指定的按鍵，即可將視角從角色身上分離，並讓視角自由移動。預設狀態為關閉：關閉後，遊戲的攝影機程式將以原始設定執行。重新啟動遊戲後生效。適用於遊戲版本 1.2.1 和 1.4.3。",
     [UI_MENU_FREECAM_KEY] = "免費的相機按鈕",
     [UI_MENU_FREECAM_KEY_DESC] = "一個可以逐步調整視角的按鍵：它會讓林克（Link）跳躍並飛行，在林克繼續遊戲時，它會停留在原地，然後再返回。當它飛行時：使用「W」、「A」、「S」、「D」按鍵可以沿著視角方向和左右方向移動，綁定到「ZR」和「ZL」（預設為「X」和「Z」）的按鍵可以控制上下移動，滑鼠和方向鍵可以控制旋轉，綁定到「L」和「R」（預設為「Q」和「R」）的按鍵可以將速度減半或加倍。遊戲版本為 1.2.1 和 1.4.3。綁定到方向鍵左側和右側（「1」和「3」）的按鍵可以滾動視角；綁定到方向鍵上方和下方（「2」和「4」）的按鍵以及滑鼠滾輪可以進行縮放。",
+    [UI_MENU_FREECAM_WARP_PAD] = "傳送到鏡頭組合鍵",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "自由鏡頭飛行時，同時按下這些手把按鍵會把林克放到鏡頭所在的位置，並把操作交還給他。他會保持鏡頭的高度並從那裡落下；遠處的地點在他抵達時可能仍在載入。預設：按住兩個扳機鍵並按下最下方的面鍵。",
+    [UI_MENU_FREECAM_WARP_KEY] = "傳送到鏡頭按鍵",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "自由鏡頭飛行時作用相同的按鍵：林克會前往鏡頭所在的位置，自由鏡頭隨之關閉。預設為 T。",
     [UI_MENU_FREECAM_OFF_NOTE] = "開啟上方「自由視角」功能，然後重新啟動。",
     [UI_MENU_FREECAM_PAD] = "免費相機組合",
     [UI_MENU_FREECAM_PAD_DESC] = "同時按下遊戲手把上的按鈕，畫面會分三個階段切換：首先，它會讓林克離開並飛離；其次，它會停留在原地，讓林克繼續遊戲；最後，它會返回。當它飛行時，遊戲不會接收任何輸入：左搖桿會沿著畫面方向和左右方向移動，扳機按鈕會上下移動，右搖桿會轉動，每次按下 L 或 R 按鈕，速度會減半或加倍。鎖定狀態下，林克會朝著螢幕上左搖桿所指的方向移動。遊戲版本為 1.2.1 和 1.4.3。",
@@ -3395,6 +3403,14 @@ const char *const text_nl[UI_TEXT_COUNT] = {
                                  "toetsen gekoppeld aan L en R (Q en R) halveren of verdubbelen de snelheid. "
                                  "Spelversie 1.2.1 / 1.4.3. De toetsen gekoppeld aan D-pad links en rechts (1 en 3) "
                                  "kantelen het beeld; die van D-pad omhoog en omlaag (2 en 4) en het muiswiel zoomen.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Combinatie: teleporteren naar camera",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Terwijl de vrije camera vliegt: gamepadknoppen die samen ingedrukt Link neerzetten waar de "
+        "camera is en hem de besturing teruggeven. Hij houdt de hoogte van de camera en valt van daar; "
+        "een verre plek kan nog laden als hij aankomt. Standaard: beide triggers ingehouden en de onderste "
+        "actieknop ingedrukt.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Toets: teleporteren naar camera",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Een toets die hetzelfde doet terwijl de vrije camera vliegt: Link gaat naar waar de camera "
+        "is en de vrije camera gaat uit. Standaard T.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Spelaanpassingen",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Spelaanpassingen",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Muiswielbesturing voor draaien en afstand bij Ultrahand, wisselen van "
@@ -5029,6 +5045,11 @@ const char *const text_ja[UI_TEXT_COUNT] = {
                                  "と ZL に割り当てたキー (既定では X と Z) で上下、マウスと矢印キーで向きを変え、L と R に割り当てたキー (Q と R) で速度を半分または 2 "
                                  "倍にします。ゲームのバージョン 1.2.1 / 1.4.3。 十字ボタンの左右に割り当てたキー (1 と 3) で視点を傾け、上下に割り当てたキー (2 と 4) "
                                  "とマウスホイールでズームします。",
+    [UI_MENU_FREECAM_WARP_PAD] = "カメラへテレポートのボタン組み合わせ",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "フリーカメラが飛んでいる間に同時に押すと、リンクをカメラのある場所へ移し、操作をリンクに戻すゲームパッドのボタンです。リンクはカメラの高さのまま移り、そこから落ちます。遠い場所は到着時にまだ読み込み中のことがあります。既"
+        "定: 両方のトリガーを押したまま一番下のフェイスボタンを押す。",
+    [UI_MENU_FREECAM_WARP_KEY] = "カメラへテレポートのキー",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "フリーカメラが飛んでいる間に同じことをするキーです: リンクがカメラのある場所へ移り、フリーカメラはオフになります。既定は T。",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "ゲームプレイの調整",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "ゲームプレイの調整",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "マウスホイールによる、ウルトラハンドの回転と距離、アイテムと武器の切り替え、マップの滑らかなズームの操作です。",
@@ -6594,6 +6615,11 @@ const char *const text_ko[UI_TEXT_COUNT] = {
                                  "S D는 시선 방향과 옆으로, ZR과 ZL에 지정된 키(기본값 X와 Z)는 위아래로 움직이고, 마우스와 화살표 키는 회전하며, L과 R에 지정된 "
                                  "키(Q와 R)는 속도를 절반 또는 두 배로 합니다. 게임 버전 1.2.1 / 1.4.3. 방향 버튼 왼쪽과 오른쪽에 지정된 키(1과 3)는 시점을 "
                                  "기울이고, 위아래에 지정된 키(2와 4)와 마우스 휠은 확대/축소합니다.",
+    [UI_MENU_FREECAM_WARP_PAD] = "카메라로 순간이동 조합",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "자유 카메라가 날아다니는 동안 함께 누르면 링크를 카메라가 있는 곳으로 옮기고 조작을 링크에게 돌려주는 게임패드 버튼입니다. 링크는 카메라의 높이를 그대로 유지해 "
+        "거기서 떨어지며, 먼 곳은 도착했을 때 아직 불러오는 중일 수 있습니다. 기본값: 두 트리거를 누른 채 아래쪽 페이스 버튼 누르기.",
+    [UI_MENU_FREECAM_WARP_KEY] = "카메라로 순간이동 키",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "자유 카메라가 날아다니는 동안 같은 일을 하는 키입니다: 링크가 카메라가 있는 곳으로 가고 자유 카메라가 꺼집니다. 기본값은 T.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "게임플레이 조정",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "게임플레이 조정",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "울트라핸드 회전과 거리, 아이템과 무기 전환, 부드러운 지도 확대를 마우스 휠로 조작합니다.",
@@ -8157,6 +8183,13 @@ const char *const text_vi[UI_TEXT_COUNT] = {
                                  "độ. Game phiên bản 1.2.1 / 1.4.3. Các phím gán cho D-pad trái và phải (1 và 3) "
                                  "nghiêng góc nhìn; các phím gán cho D-pad lên và xuống (2 và 4) cùng con lăn chuột "
                                  "để phóng to thu nhỏ.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Tổ hợp dịch chuyển tới camera",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Khi camera tự do đang bay, các nút tay cầm nhấn cùng lúc để đưa Link tới chỗ camera và trả "
+        "lại quyền điều khiển cho Link. Link giữ độ cao của camera và rơi xuống từ đó; một nơi ở xa "
+        "có thể vẫn đang tải khi Link tới. Mặc định: giữ cả hai cò và nhấn nút mặt dưới cùng.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Phím dịch chuyển tới camera",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Một phím làm điều tương tự khi camera tự do đang bay: Link tới chỗ camera và camera tự do "
+        "tắt đi. Mặc định là T.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Tinh chỉnh lối chơi",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Tinh chỉnh lối chơi",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Điều khiển bằng con lăn chuột cho xoay và khoảng cách của Ultrahand, đổi vật phẩm và vũ khí, và thu phóng bản đồ mượt.",

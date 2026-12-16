@@ -890,6 +890,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "double the speed. Game versions 1.2.1 and 1.4.3. The keys bound to D-pad left and "
                                  "right (1 and 3) roll the view; those bound to D-pad up and down (2 and 4) and the "
                                  "mouse wheel zoom.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Teleport to camera combo",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "While the free camera flies, gamepad buttons pressed together that put Link where the camera "
+        "is and give him back the controls. He keeps the camera's height and falls from there; a far "
+        "place may still be loading when he arrives. Default: both triggers held and the bottom face "
+        "button pressed.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Teleport to camera key",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "A key that does the same while the free camera flies: Link goes to where the camera is and "
+        "the free camera switches off. T by default.",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "
