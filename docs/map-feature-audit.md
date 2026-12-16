@@ -27,7 +27,7 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
 | Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
 | Chests and other places | Shared. The player's map units and tables, map_places.scan. | See Places and save tracks below. |
-| Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
+| Interiors | Shared. The temple scenes and floor pictures, map_temples. | Their own layer, one floor at a time. See Dungeon floors below. |
 | Optional source | Shared. api_map.Layered over the player's chosen ZGW romfs folder. | An overlay; see Optional ZGW data below. |
 
 ## Vanilla tile inventory
@@ -189,7 +189,7 @@ Goddess statue, the temple for its boss):
 | Other Travel Gate | DgnObj_WarpPoint_Zonau_A_02/03/05/06, FieldObj_WarpPoint_A_01, Obj_ZonauContainer_WarpPoint | 13 |
 | Zonai Elevator | Obj_Zonau_DeepElevator_* | 8 |
 | Minigame | Npc_MiniGame_*, Npc_*_Minigame and the mine carts (*_MiniGame) | 7 |
-| Unique Weapon | a chest weapon in no other chest of the map units, not placed loose nor carried by an enemy | 10 |
+| Unique Weapon | a chest weapon in no other chest of the map units, not placed loose nor carried by an enemy | 11 |
 | Zonaite Deposit | Obj_Mineral_D_01 grouped into 300-unit cells | 743 cells of 5437 |
 | Tech Lab, Bargainer Statue | LocationArea HatenoLabo, AncientLabo, SmallDemonStatue, DemonStatue_NN | 2, 7 |
 
@@ -244,14 +244,34 @@ seconds. All three are built with the places and kept in the same cache file.
 
 ## Dungeon floors
 
-`UI/Map/LargeDungeon/*_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened textures) and
-an outline. The 3000 by 3000 textures carry no world position or scale, and no other file read so far
-supplies one. Floors are not shown; placing them needs a verified transform per temple.
+`UI/Map/LargeDungeon/LargeDungeon<name>_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened
+textures) and an outline (Type 1). The temple interiors are scenes of their own, `Banc/LargeDungeon/LargeDungeon<scene>_
+{Static,Dynamic}`, in their own coordinates: none of their actors is in the MainField units, so their chests were
+missing from the world map. The UI's Electric is the scene Thunder; the Spirit Temple has a table but no pictures.
+
+The floor pictures are 3000-pixel ASTC 4x4 squares (format 0x2d06, `map_tiles.picture`) centred on the scene's origin
+at 6 pixels a unit, 500 units across. Measured: the Wind Temple's hatch at (9, 9) with its six gears falls on the
+drawn hatch, the Fire Temple's boss on the centre of its arena, and the chests of the Water and Lightning Temples in
+their rooms. The `_L` pictures are the same drawings at 2100 pixels.
+
+The scene's `LargeDungeonFloorArea` boxes say which floor a place is on, as the game uses them to pick the floor it
+shows: centre, yaw, half extents in Scale and FloorNumber (0 when absent). Half extents with the yaw as written
+hold the most actors (913 of 1099 in the Wind Temple, against 580 with the yaw reversed and 259 as full sizes).
+`map_temples.floor_of` takes the smallest box holding a place and the nearest box when none does.
+
+From these scenes the scan takes the chests (with contents and save tracking, as on the world map) and the locks the
+sages open (`DgnObj_<tribe>SwitchBlock_A_01`: five in the Wind and Fire Temples, four in the Water and Lightning
+Temples), as layer T with their temple and floor; the bosses and travel gates are on the world map already. The
+Hyrule Castle scene repeats 4 of its 21 chests in MainField at one shared offset; those copies are dropped. A castle
+chest adds the Royal Guard's Sword to the unique weapons (11). **Temples** beside the layer switch shows one floor
+over the faint outline, with a temple picker and floor buttons that count what is not done on each floor; a temple's
+place on the world map has **Floor map**. The world's categories do not filter a floor: it shows all of its places.
 
 ## Entry links
 
 Every place has a stable ID: `<field>/<category>/<instance>` for named places, `<field>/TBox/<actor
-hash>` for chests and `<field>/<kind>/<actor hash or table key>` for the other scanned places, the same on
+hash>` for chests (`LargeDungeon/TBox/<hash>` inside a temple) and `<field>/<kind>/<actor hash or table key>` for the
+other scanned places, the same on
 1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
 selects that entry and its layer; a link to a scanned place waits for the scan. A link to a mod-only chest
 (`ZGW/...`) on the vanilla map says the place comes from ZGW and loads nothing. A link that resolves to
@@ -318,5 +338,6 @@ import changed nothing.
 
 ## Open
 
-Dungeon floors and the Linux desktop remain open. The release checks and what they did not cover are in
+The Linux desktop remains open. The temple floors place the interiors in the temples' own coordinates; where a
+temple sits in the world (the scenes' offset into MainField) is not read. The release checks and what they did not cover are in
 [map-release-checks.md](map-release-checks.md).

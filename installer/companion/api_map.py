@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import manager, map_catalog, map_formats as formats, map_places, map_tiles, paths, saves
+from . import manager, map_catalog, map_formats as formats, map_places, map_temples, map_tiles, paths, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
@@ -219,9 +219,9 @@ def regions(rf, messages):
     return sorted(out, key=lambda r: (r['layer'], r['name']))
 
 
-PLACES_FORMAT = 7   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
+PLACES_FORMAT = 8   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
                     # 6: Goddess statues, Gloom spawn, Koltin, temple bosses, gates, elevators, minigames, Zonaite;
-                    # 7: temple boss tracks
+                    # 7: temple boss tracks; 8: temple chests and locks
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
@@ -380,10 +380,23 @@ class Atlas:
                 region_labels = regions(rf, messages)
             except (KeyError, ValueError, TypeError, IndexError, AttributeError, struct.error):
                 region_labels = []         # names on the overview are a nicety; the map opens without them
+            try:
+                temples = map_temples.temples(rf)
+                titles = {m.get('location'): m.get('name') for m in markers}
+                temple_view = [dict(id=t['id'], location=t['location'], name=titles.get(t['location']) or t['id'],
+                                    floors=[dict(id=f['id'], number=f['number']) for f in t['floors']], outline=bool(t['outline']))
+                               for t in temples.values()]
+                # Floor 'Outline' is the whole temple's outline, drawn faintly under the chosen floor.
+                self.floor_pictures = {(t['id'], f['id']): f"UI/Map/LargeDungeon/{f['picture']}.bntx.zs"
+                                       for t in temples.values()
+                                       for f in t['floors'] + [{'id': 'Outline', 'picture': t['outline']}] if f['picture']}
+                pictures = [(p, rf.files[p]) for p in sorted(self.floor_pictures.values())]
+            except (KeyError, ValueError, TypeError, IndexError, AttributeError, struct.error):
+                temple_view, self.floor_pictures, pictures = [], {}, []   # the world map opens without the floors
             # The place list is built on request (seconds); its cache follows the index entries of the files it reads.
             units = sorted((p, rf.files[p]) for p in rf.files if map_places.UNITS.fullmatch(p) or
                            p.startswith(map_places.TABLES))
-            digest = hashlib.sha256(repr((source, version, markers, region_labels)).encode())
+            digest = hashlib.sha256(repr((source, version, markers, region_labels, temple_view, pictures)).encode())
             # Freeze every chosen tile in memory before publishing a new map. A replacement
             # with the same game version cannot reuse the previous map's images.
             blocks = {}
@@ -410,8 +423,9 @@ class Atlas:
         self.pixels = {'01': functools.lru_cache(maxsize=12)(self._pixels),
                        '00': functools.lru_cache(maxsize=3)(self._pixels)}
         self.reading = threading.Lock()
+        self.floor = functools.lru_cache(maxsize=4)(self._floor)
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
-        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, regions=region_labels, layers=LAYERS,
+        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, regions=region_labels, temples=temple_view, layers=LAYERS,
                          stories=before, source=source[0])
         # The place list's format version is part of the key, so a cache written by an older companion is rebuilt.
         self.places_key = hashlib.sha256(repr((PLACES_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
@@ -425,6 +439,19 @@ class Atlas:
         with formats.Romfs(self.folder) as rf:
             data = rf.read(path)
         return map_tiles.rgba(map_tiles.texture(data, size), size)
+
+    def _floor(self, temple, floor):
+        """PNG of one temple floor (map_temples), or None for a floor the map does not have."""
+        path = self.floor_pictures.get((temple, floor))
+        if not path:
+            return None
+        if stamp(self.folder) != self.stamp:
+            raise ValueError('The RomFS changed since the map opened.')
+        with (Layered(self.folder, self.zgw) if self.zgw else formats.Romfs(self.folder)) as rf:
+            data = rf.read(path)
+        with self.reading:
+            pixels, edge = map_tiles.picture(data)
+        return map_tiles.encode(pixels, edge, edge)
 
     def _cut(self, story, layer, zoom, x, y):
         level, size = ZOOMS[zoom]
@@ -515,6 +542,22 @@ def tile(app, query, body):
     if data is None:
         return 404, {'error': 'Map tile unavailable.'}
     # The fingerprint in the address names this exact image, so the page may keep it while the map is open.
+    return Raw(data=data, ctype='image/png', cache='private, max-age=3600')
+
+
+@route('GET', '/api/map/temple')
+def temple_floor(app, query, body):
+    """The picture of one temple floor: temple the temple's scene, floor its floor (the open map's view lists both). The
+    page's token is t."""
+    atlas = app.data.get('atlas')
+    if not atlas or query.get('v', [''])[0] != atlas.view['fingerprint']:
+        return 404, {'error': 'Floor map unavailable.'}
+    try:
+        data = atlas.floor(query.get('temple', [''])[0], query.get('floor', [''])[0])
+    except (OSError, ValueError, KeyError, struct.error) as e:
+        return 404, {'error': f'Floor map unavailable. {e}'}
+    if data is None:
+        return 404, {'error': 'Floor map unavailable.'}
     return Raw(data=data, ctype='image/png', cache='private, max-age=3600')
 
 

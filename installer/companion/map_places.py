@@ -1,6 +1,7 @@
 """Places from the map units of the player's RomFS: chests by their contents, koroks with their puzzle paths, overworld
 bosses, Lynels, Hudson signs, Great Fairies, dragon's tears, bubbulfrogs, schema stones, device dispensers, Goddess
-statues, Gloom spawn, Koltin, temple bosses, travel gates, Zonai elevators, minigames and Zonaite deposits. Ported
+statues, Gloom spawn, Koltin, temple bosses, travel gates, Zonai elevators, minigames and Zonaite deposits, and the
+chests and locks inside the temples (layer 'T', with their temple and floor; map_temples). Ported
 from our own builder for the old ZGW map (tools/compendium-patcher/lib/build_markers.py, extract_map_data), without
 its Zelda Dungeon matching: every place here comes from the game files alone.
 
@@ -17,7 +18,9 @@ import math
 import struct
 import re
 
-from . import map_formats as formats
+import collections
+
+from . import map_formats as formats, map_temples
 
 # Overworld bosses by the species part of their actor name.
 BOSSES = {'Giant': 'Hinox', 'Golem': 'Stone Talus', 'Sandworm': 'Molduga', 'Zonau': 'Flux Construct',
@@ -46,6 +49,9 @@ TRAVEL_GATES = ('DgnObj_WarpPoint_Zonau_A_02', 'DgnObj_WarpPoint_Zonau_A_03', 'D
 TEMPLE_BOSSES = re.compile(r'Enemy_DungeonBoss_(Gerudo|Rito|Zora|Goron|Zonau)(_Underground)?')
 # The main quest whose end follows each temple boss's fight (the boss names the quest's events, e.g. SageOfWind_BossBattle).
 TEMPLE_QUESTS = {'Rito': 'SageOfWind', 'Goron': 'SageOfFire', 'Zora': 'SageOfZora', 'Gerudo': 'SageOfGerudo', 'Zonau': 'SageOfSoul'}
+# The switch each temple's sage opens: the five (four in the Water Temple) locks of the Rito, Goron, Zora and Gerudo
+# temples.
+TEMPLE_LOCKS = re.compile(r'DgnObj_(Rito|Goron|Zora|Gerudo)SwitchBlock_A_01')
 MINIGAMES = re.compile(r'Npc_(MiniGame|Minigame)_.*|Npc_.*_Minigame|.*_MiniGame')
 # Zonaite deposits are grouped into square cells of this many units: the Depths alone hold over 5,000.
 ZONAITE_CELL = 300.0
@@ -54,7 +60,8 @@ ZONAITE_CELL = 300.0
 TABLES = ('GameData/GameDataList.Product.', 'RSDB/PouchActorInfo.', 'Banc/MainField/LocationArea/',
           'Banc/MinusField/LocationArea/', 'Banc/MainField/RecycleBox/', 'Banc/MinusField/RecycleBox/',
           'Banc/MainField/HiddenKorok/', 'RSDB/Challenge.', 'Pack/Actor/Armor_', 'Pack/Actor/Npc_',
-          'Pack/Actor/TwnObj_DemonStatue', 'Pack/Actor/FldObj_AmosStatue')
+          'Pack/Actor/TwnObj_DemonStatue', 'Pack/Actor/FldObj_AmosStatue', 'Banc/LargeDungeon/LargeDungeon',
+          'UI/Map/LargeDungeon/')
 SHOP_ACTORS = ('Npc_', 'TwnObj_DemonStatue', 'FldObj_AmosStatue')
 UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
                    r'\.bcett\.byml\.zs')
@@ -88,6 +95,31 @@ def _flower_trails(flowers, radius=60.0):
             rest.remove(cur)
         trails.append([flowers[i][0] for i in order])
     return trails
+
+
+def place_temples(out, temples, temple_of, boxes, names):
+    """Give each temple place its temple and floor, and drop the temple copies of world chests: a few Hyrule Castle
+    chests are placed both in its scene and in MainField, at the one offset the copies share."""
+    world = {}
+    for p in out.values():
+        if p['layer'] != 'T' and p['kind'] == 'Chest':
+            world.setdefault(p.get('reward'), []).append(p)
+    for scene, temple in temples.items():
+        mine = [p for p in out.values() if p['layer'] == 'T' and temple_of.get(p['id'].rsplit('/', 1)[1]) == scene]
+        title = names.get(temple['location']) or scene
+        for p in mine:
+            p['temple'] = scene
+            p['floor'] = map_temples.floor_id(temple, map_temples.floor_of(boxes[scene], (p['x'], p['y'], p['z'])))
+            p['sub'] = f"{title} {p['floor']}"
+        chests = [p for p in mine if p['kind'] == 'Chest']
+        shifts = collections.Counter((round(w['x'] - p['x']), round(w['y'] - p['y']), round(w['z'] - p['z']))
+                                     for p in chests for w in world.get(p.get('reward'), ()))
+        shift, count = shifts.most_common(1)[0] if shifts else (None, 0)
+        if count >= 3:
+            for p in chests:
+                if any(math.dist((w['x'], w['y'], w['z']), (p['x'] + shift[0], p['y'] + shift[1], p['z'] + shift[2])) < 3
+                       for w in world.get(p.get('reward'), ())):
+                    del out[p['id']]
 
 
 def scan(rf, messages, layer_of, shops=None, objects=None):
@@ -181,11 +213,17 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
     modded = getattr(rf, 'modded', {})
     seen, korok_types, flowers, starts, goals, pots, carry, tears, fairies, frogs = (set(), {}, [], [], [], [], {}, [], {}, {})
     weapon_chests, loose_weapons, zonaite = {}, set(), []
+    # The temple interiors: their own scenes, in their own coordinates. Only their chests and locks are taken; the
+    # bosses and travel gates are on the world map already.
+    temples = map_temples.temples(rf)
+    temple_units = {path: scene for scene in temples for path in map_temples.units(scene)}
+    temple_of, boxes = {}, {scene: [] for scene in temples}
     for path in rf.find('Banc/', '.bcett.byml.zs'):
         m = UNITS.fullmatch(path)
-        if not m:
+        scene = temple_units.get(path)
+        if not m and not scene:
             continue
-        field, sky = m.group(1), m.group(2) == 'Sky'
+        field, sky = (m.group(1), m.group(2) == 'Sky') if m else ('LargeDungeon', False)
         vanilla = None
         if path in modded:
             original = rf.read_vanilla(path)
@@ -196,15 +234,22 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                 continue
             seen.add(uid)
             dyn = actor.get('Dynamic') or {}
-            if shops is not None and gyaml.startswith(SHOP_ACTORS) and len(shops.setdefault(gyaml, [])) < 4:
+            if scene:
+                box = map_temples.floor_box(actor)
+                if box:
+                    boxes[scene].append(box)
+                if not (gyaml.startswith('TBox_') or TEMPLE_LOCKS.fullmatch(gyaml)):
+                    continue
+                temple_of[str(uid)] = scene
+            if shops is not None and not scene and gyaml.startswith(SHOP_ACTORS) and len(shops.setdefault(gyaml, [])) < 4:
                 shops[gyaml].append([float(v) for v in trans])
-            if objects is not None and gyaml + '_Name' in book_names and all(math.isfinite(float(v)) for v in trans):
+            if objects is not None and not scene and gyaml + '_Name' in book_names and all(math.isfinite(float(v)) for v in trans):
                 x, y, z = (float(v) for v in trans)
                 objects.setdefault(gyaml, []).append([round(x), round(z), 'S' if sky else layer_of(field, 'Object', x, y, z)])
             only_mod = vanilla is not None and uid not in vanilla
             prefix = 'ZGW/' if only_mod else ''
             source = 'ZGW' if only_mod else 'vanilla'
-            layer = 'S' if sky else None
+            layer = 'S' if sky else 'T' if scene else None
             if not gyaml.startswith('TBox_'):
                 if gyaml.startswith('Weapon_'):
                     loose_weapons.add(gyaml)
@@ -229,6 +274,8 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                 name = draft_names.get(f'{drop}_Name') if cat == 'Yiga Schematic' else None
                 add(f'{prefix}{field}/TBox/{uid}', field, cat, name or label(drop) or 'Treasure chest', trans, track,
                     kind='Chest', layer=layer, source=source, reward=drop, **extra)
+            elif scene:
+                add(f'{prefix}{field}/Lock/{uid}', field, 'Temple Lock', 'Temple lock', trans, layer=layer, source=source)
             elif gyaml.startswith('Enemy_Lynel'):
                 add(f'{prefix}{field}/Lynel/{uid}', field, 'Lynel', book_names.get(gyaml.replace('_Boss', '') + '_Name') or 'Lynel',
                     trans, layer=layer, source=source)
@@ -301,10 +348,13 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
             elif gyaml == 'Obj_Mineral_D_01':
                 zonaite.append((field, layer, trans))
 
+    place_temples(out, temples, temple_of, boxes, places_msg)
+
     # A chest weapon found nowhere else in the map units (in no other chest, not lying around, not carried by an
     # enemy) is a unique weapon: Biggoron's Sword, the Hylian Shield, the Fierce Deity Sword and the like.
     for drop, keys in weapon_chests.items():
-        if len(keys) == 1 and drop not in loose_weapons and keys[0] in out:
+        keys = [k for k in keys if k in out]           # the temple copies of world chests are gone
+        if len(keys) == 1 and drop not in loose_weapons:
             out[keys[0]]['cat'] = 'Unique Weapon'
     cells = {}
     for field, layer, pos in zonaite:

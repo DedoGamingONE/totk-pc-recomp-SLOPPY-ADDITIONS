@@ -120,7 +120,10 @@ current step, which also appears on the map as a Quest Objective) or can be star
 needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,
 the chests that hold it (click to show the chest) and the materials of the next upgrade, counted against your
 pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
-placed: turn entries on to draw them as coloured dots. **Hero's Path** draws
+placed: turn entries on to draw them as coloured dots. **Temples**, beside Sky, Surface and Depths, shows the
+floor maps of the Wind, Fire, Water and Lightning Temples and Hyrule Castle with their chests and locks: pick the
+temple and floor at the top right (each floor counts what is not done yet), or choose **Floor map** on a temple's
+place. **Hero's Path** draws
 the chosen slot's recorded route on the current layer, with a dot at the newest point and red crosses where Link
 died. Its playback replays the journey: drag the timeline or play it forwards or backwards at 1× (a minute of
 play a second) to 200×; the map follows the head and changes layer with it, **Last hour** draws only the hour

@@ -54,6 +54,7 @@ const MapIcons = (() => {
     fin: '<path d="M4 16.5c4 0 6-8.5 9-8.5 2 0 3.5 4 7 8.5zM4 18.5h16"/>',
     horns: '<path d="M7 5.5c0 3 2 5.5 5 5.5s5-2.5 5-5.5M9 11l-1 7.5h8L15 11"/>',
     hand: '<path d="M8 18.5v-6M10 18.5V7M12 18.5V6M14 18.5V7M16 18.5v-5"/>',
+    lock: '<rect x="6.5" y="11" width="11" height="8" rx="1.5"/><path d="M9 11V8.5a3 3 0 0 1 6 0V11M12 14.2v1.8"/>',
     skull: '<path d="M7 11a5 5 0 0 1 10 0v3l-1.5 1v3h-7v-3L7 14z"/><circle cx="10" cy="12" r="1.2" fill="#fff"/><circle cx="14" cy="12" r="1.2" fill="#fff"/>',
   };
   const colors = { zgw: '#c9971c', travel: '#16907e', quests: '#d0762a', collectibles: '#2f78b8',
@@ -72,7 +73,8 @@ const MapIcons = (() => {
     ['explore', 'Exploration & Landmarks', [['Village', 'house', true], ['Stable', 'horseshoe', true],
       ['Great Fairy', 'flower', true], ['Chasm', 'chasm', false], ['Cave', 'cave', false], ['Well', 'well', false],
       ['Device Dispenser', 'gear', false], ['Goddess Statue', 'statue', false], ['Cherry Tree', 'blossom', false],
-      ['Zonai Elevator', 'up', false], ['Minigame', 'dice', false], ['Discovered Location', 'pin', false]]],
+      ['Zonai Elevator', 'up', false], ['Minigame', 'dice', false], ['Temple Lock', 'lock', false],
+      ['Discovered Location', 'pin', false]]],
     ['shops', 'Shops & Services', [['Armor Shop', 'armor', true], ['Bargainer Statue', 'statueShop', true],
       ['General Store', 'bag', false], ['Inn', 'bed', false], ['Koltin Balloon', 'balloon', false],
       ['Other Shops', 'coin', false], ['Cooking Pot', 'pot', false]]],

@@ -14,6 +14,9 @@ function labelZoom(kind) {
 }
 
 const MAP_LAYERS = [['S', 'Sky'], ['G', 'Surface'], ['U', 'Depths']];
+// The temple floor maps (map_temples): layer 'T' shows one floor of one temple in the temple's own coordinates, a
+// picture 500 units across centred on the origin, with the temple's chests and locks.
+const TEMPLE_EDGE = 250, TEMPLE_ZOOM = 4.5;
 const MAP_TABS = {
   filters: ['Map', 'Categories & filters', 'Filters'], search: ['Search', 'Find a place', 'Search'],
   progress: ['Progress', 'What this save has done', 'Progress'],
@@ -189,7 +192,7 @@ Companion.page('map', {
         objects: null, objShown: new Map(), objGroup: 'all',
         heroCursor: null, heroPlaying: false, heroSpeed: 20, heroDir: 1, heroFollow: true, heroAutoLayer: true, heroRecent: false,
         deaths: prefs.deaths !== false, paths: prefs.paths !== false, size: prefs.size || 'normal', trailShown: true, liveLayer: true,
-        player: null, trail: [], live: false, follow: true, search: '' };
+        player: null, trail: [], live: false, follow: true, search: '', temple: null, floor: null, worldView: null };
       keepTab = null;
 
       // Map data choice, story state, save, slot: the Save tool. They stay alive across tab changes.
@@ -252,6 +255,10 @@ Companion.page('map', {
       const rail = h('nav', { class: 'cm-rail', 'aria-label': 'Map tools' }, ...railButtons, h('div', { class: 'cm-rail-spacer' }), railStat);
       const layerButtons = MAP_LAYERS.map(([key, name]) => h('button', { class: 'cm-layer-btn', role: 'tab', 'data-layer': key,
         onclick: () => setLayer(key) }, name));
+      const temples = data.temples || [];
+      if (temples.length) layerButtons.push(h('button', { class: 'cm-layer-btn', role: 'tab', 'data-layer': 'T',
+        title: "The temples' floor maps", onclick: () => setTemple(st.temple) }, 'Temples'));
+      const templeBar = h('div', { class: 'cm-temple-bar', hidden: true });
       const liveDot = h('span', { class: 'cm-dot' });
       const saveDot = h('span', { class: 'cm-dot' });
       const saveLabel = h('span', null, 'Choose save');
@@ -265,7 +272,7 @@ Companion.page('map', {
       let map;
       const stage = h('main', { class: 'cm-stage' }, panel,
         h('div', { class: 'cm-float-tr' }, h('div', { class: 'cm-layers', role: 'tablist', 'aria-label': 'Map layers' }, ...layerButtons),
-          h('div', { class: 'cm-quick' }, liveButton, saveButton, hideButton)),
+          templeBar, h('div', { class: 'cm-quick' }, liveButton, saveButton, hideButton)),
         h('div', { class: 'cm-float-br' }, coords, h('div', { class: 'cm-zoom' },
           h('button', { title: 'Zoom in', 'aria-label': 'Zoom in', onclick: () => map.zoomIn() }, '+'),
           h('button', { title: 'Zoom out', 'aria-label': 'Zoom out', onclick: () => map.zoomOut() }, '−'))),
@@ -284,6 +291,14 @@ Companion.page('map', {
       let tiles;
       function drawTiles() {
         if (tiles) tiles.remove();
+        if (st.layer === 'T') {
+          const t = temples.find(x => x.id === st.temple), edge = [[-TEMPLE_EDGE, -TEMPLE_EDGE], [TEMPLE_EDGE, TEMPLE_EDGE]];
+          const picture = floor => withToken('/api/map/temple?v=' + data.fingerprint + '&temple=' + encodeURIComponent(st.temple) +
+            '&floor=' + encodeURIComponent(floor));
+          tiles = L.layerGroup([t.outline ? L.imageOverlay(picture('Outline'), edge, { opacity: 0.3 }) : null,
+            L.imageOverlay(picture(st.floor), edge)].filter(Boolean)).addTo(map);
+          return;
+        }
         tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + st.layer + '/{z}/{x}/{y}'),
           { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 5, maxZoom: 6 }).addTo(map);
         tiles.bringToBack();
@@ -344,7 +359,9 @@ Companion.page('map', {
         if (st.found.has(m.id)) return 'Found, not cleared yet';
         return st.flags[m.id] === true ? v[0] + ' in this save' : st.flags[m.id] === false ? v[1] : 'This save does not say';
       };
-      const shown = m => m.layer === st.layer && enabled.has(m.cat) && !(st.hideDone && done(m));
+      // A temple floor shows all of its places; the category filters are for the world map.
+      const shown = m => m.layer === st.layer && (m.layer === 'T' ? m.temple === st.temple && m.floor === st.floor : enabled.has(m.cat)) &&
+        !(st.hideDone && done(m));
 
       // Drawing.
       let hits = [];
@@ -551,7 +568,7 @@ Companion.page('map', {
       });
 
       // The detail card: one place, or the list of places under the click.
-      const layerName = key => (MAP_LAYERS.find(l => l[0] === key) || [key, key])[1];
+      const layerName = key => key === 'T' ? 'Temple' : (MAP_LAYERS.find(l => l[0] === key) || [key, key])[1];
       async function mark(m, value) {
         try {
           marks = (await post('/api/map/marks', { id: m.id, done: value })).marks;
@@ -587,6 +604,8 @@ Companion.page('map', {
             h('button', { class: isDone ? '' : 'primary', onclick: () => mark(m, !isDone) }, isDone ? 'Mark as not done' : 'Mark as done'),
             marked(m) ? h('button', { class: 'small', title: 'Go back to what the save says', onclick: () => mark(m, null) }, 'Clear my mark') : '',
             m.quest ? h('button', { class: 'small', onclick: () => { st.questOpen = m.quest; st.tab = 'quests'; st.drawer = true; layout(); } }, 'Open in quests') : '',
+            temples.some(t => t.location === m.location) && m.layer !== 'T' ?
+              h('button', { class: 'small', onclick: () => setTemple(temples.find(t => t.location === m.location).id) }, 'Floor map') : '',
             copy, m.quest ? '' : h('a', { class: 'btn small', href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place')));
         detail.hidden = false;
       }
@@ -596,9 +615,10 @@ Companion.page('map', {
           done(m) ? h('span', { class: 'cm-tag done' }, 'Done') : m.source === 'ZGW' ? h('span', { class: 'cm-tag zgw' }, 'ZGW') : '');
       }
       function select(m, center = true) {
+        if (m.layer === 'T') setTemple(m.temple, m.floor);
+        else if (m.layer !== st.layer) setLayer(m.layer);
         st.selected = m;
         st.stack = null;
-        if (m.layer !== st.layer) setLayer(m.layer);
         if (center) map.setView(at(m), Math.max(map.getZoom(), 3));
         renderDetail();
         redraw();
@@ -613,6 +633,7 @@ Companion.page('map', {
           b.classList.toggle('active', on);
           b.setAttribute('aria-selected', String(on));
         }
+        renderTempleBar();
         hideButton.setAttribute('aria-pressed', String(st.hideDone));
         hideButton.classList.toggle('on', st.hideDone);
         liveButton.setAttribute('aria-pressed', String(st.live));
@@ -980,8 +1001,8 @@ Companion.page('map', {
         st.heroCursor = Math.max(0, Math.min(n - 1, c));
         const head = heroHead();
         if (head) {
-          if (st.heroAutoLayer && head.layer !== st.layer) setLayer(head.layer);
-          if (st.heroFollow && st.heroPlaying) map.panTo([-head.z, head.x], { animate: false });
+          if (st.heroAutoLayer && st.layer !== 'T' && head.layer !== st.layer) setLayer(head.layer);
+          if (st.heroFollow && st.heroPlaying && st.layer !== 'T') map.panTo([-head.z, head.x], { animate: false });
         }
         updateHeroReadout();
         redraw();
@@ -1100,11 +1121,54 @@ Companion.page('map', {
       }
       function setLayer(key) {
         if (!MAP_LAYERS.some(l => l[0] === key) || key === st.layer) return;
+        const fromTemple = st.layer === 'T';
         st.layer = key;
         if (st.selected && st.selected.layer !== key) { st.selected = null; renderDetail(); }
+        if (fromTemple) {
+          map.setMaxBounds(bounds);
+          if (st.worldView) map.setView(st.worldView.center, st.worldView.zoom, { animate: false });
+        }
         drawTiles();
         layout();
         redraw();
+      }
+      // Show a temple's floor: the temple's 1F unless another floor is asked for, and the first temple when none is.
+      function setTemple(id, floor) {
+        const t = temples.find(x => x.id === id) || temples[0];
+        if (!t) return;
+        const f = t.floors.find(x => x.id === floor) || t.floors.find(x => x.number === 0) || t.floors[0];
+        if (st.layer === 'T' && st.temple === t.id && st.floor === f.id) return;
+        const entering = st.layer !== 'T', moved = entering || st.temple !== t.id;
+        if (entering) st.worldView = { center: map.getCenter(), zoom: map.getZoom() };
+        st.layer = 'T';
+        st.temple = t.id;
+        st.floor = f.id;
+        if (st.selected && !(st.selected.temple === t.id && st.selected.floor === f.id)) { st.selected = null; renderDetail(); }
+        st.stack = null;
+        if (moved) {
+          map.setMaxBounds([[-1.3 * TEMPLE_EDGE, -1.3 * TEMPLE_EDGE], [1.3 * TEMPLE_EDGE, 1.3 * TEMPLE_EDGE]]);
+          map.setView([0, 0], TEMPLE_ZOOM, { animate: false });
+        }
+        drawTiles();
+        layout();
+        redraw();
+      }
+      // The temple and floor choice, shown over the map while a temple is open; each floor says how many of its
+      // places are not done yet.
+      function renderTempleBar() {
+        templeBar.hidden = st.layer !== 'T';
+        if (templeBar.hidden) { templeBar.replaceChildren(); return; }
+        const t = temples.find(x => x.id === st.temple);
+        const left = f => (st.places || []).filter(m => m.layer === 'T' && m.temple === t.id && m.floor === f.id && !done(m)).length;
+        templeBar.replaceChildren(
+          h('select', { class: 'cm-temple-pick', 'aria-label': 'Temple', onchange: e => setTemple(e.target.value) },
+            temples.map(x => h('option', { value: x.id, selected: x.id === t.id }, x.name))),
+          h('div', { class: 'cm-floors', role: 'tablist', 'aria-label': 'Floor' }, t.floors.map(f => {
+            const n = left(f);
+            return h('button', { class: 'cm-floor-btn' + (f.id === st.floor ? ' active' : ''), role: 'tab', 'aria-selected': String(f.id === st.floor),
+              title: n ? n + ' not done on this floor' : 'Nothing left on this floor', onclick: () => setTemple(t.id, f.id) },
+              f.id, n ? h('span', { class: 'cm-floor-n' }, String(n)) : '');
+          })));
       }
       function setHideDone(v) { st.hideDone = v; keep('hide_done', v); layout(); redraw(); }
 
@@ -1228,8 +1292,9 @@ Companion.page('map', {
             st.trail.push({ x: pos.x, z: pos.z, layer: st.player.layer });
             if (st.trail.length > 600) st.trail.shift();
           }
-          if (key && key !== st.layer && st.liveLayer) setLayer(key);
-          if (st.follow) map.panTo(at(pos), { animate: false });
+          // A temple floor stays open: its coordinates are the temple's own, not the world's.
+          if (key && key !== st.layer && st.liveLayer && st.layer !== 'T') setLayer(key);
+          if (st.follow && st.layer !== 'T') map.panTo(at(pos), { animate: false });
         } else {
           st.player = null;
           liveNote.textContent = error || 'Waiting for a position. Load a save to begin. Older builds need the in-game feed enabled.';
@@ -1278,7 +1343,7 @@ Companion.page('map', {
       if (linked) select(linked);
       else if (oldChest) placeLink(m => m.id.endsWith('/TBox/' + oldChest), true);
       else if (/^ZGW\//.test(want) && data.source !== 'ZGW') unavailable(zgwOnly);   // a saved link never loads ZGW by itself
-      else if (/^(ZGW\/)?(MainField|MinusField)\/\w+\/\w+$/.test(want)) placeLink(m => m.id === want, false);
+      else if (/^(ZGW\/)?(MainField|MinusField|LargeDungeon)\/\w+\/\w+$/.test(want)) placeLink(m => m.id === want, false);
       else if (want) unavailable(kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.');
       loadPlaces();
       if (st.hero) loadHero();
