@@ -382,7 +382,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE] = "Игровой курсор",
     [UI_MENU_POINTER_IMAGE_DESC] = "Пока курсор не захвачен (меню игры, это меню, после Esc), окно показывает собственный золотой наконечник вместо системной стрелки, по масштабу экрана.",
     [UI_MENU_QUICKSAVE] = "Быстрое сохранение и загрузка",
-    [UI_MENU_QUICKSAVE_DESC] = "Одна клавиша сразу сохраняет игру, другая загружает это сохранение (две строки ниже: по умолчанию F6 и F7, как в Half-Life), без всяких меню на экране. Только клавиатура и мышь, только версия игры 1.4.3. Быстрое сохранение просит игру сделать одно из её собственных автосохранений, поэтому заменяет самое старое автосохранение (ручное сохранение остаётся), держит его копию как быстрое сохранение (папка quicksave профиля) и пишет «Игра сохранена» вверху экрана. Быстрая загрузка держит картинку с надписью «Загрузка быстрого сохранения», пока за кадром проходит список загрузки игры, и игра загружает быстрое сохранение (около 5 с). Где игра сама не стала бы автосохраняться (сценка, диалог), ничего не сохраняется, и надпись говорит об этом.",
+    [UI_MENU_QUICKSAVE_DESC] = "Одна клавиша сразу сохраняет игру, другая загружает это сохранение (задаются на вкладке «Назначение клавиш»: по умолчанию F6 и F7, как в Half-Life), без всяких меню на экране. Только клавиатура и мышь, только версия игры 1.4.3. Быстрое сохранение просит игру сделать одно из её собственных автосохранений, поэтому заменяет самое старое автосохранение (ручное сохранение остаётся), держит его копию как быстрое сохранение (папка quicksave профиля) и пишет «Игра сохранена» вверху экрана. Быстрая загрузка держит картинку с надписью «Загрузка быстрого сохранения», пока за кадром проходит список загрузки игры, и игра загружает быстрое сохранение (около 5 с). Где игра сама не стала бы автосохраняться (сценка, диалог), ничего не сохраняется, и надпись говорит об этом.",
     [UI_MENU_QUICKSAVE_KEY] = "Клавиша быстрого сохранения",
     [UI_MENU_QUICKLOAD_KEY] = "Клавиша быстрой загрузки",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "Клавиша, которая запускает быстрое сохранение или быструю загрузку; по умолчанию F6 и F7, как в Half-Life. Выберите ячейку и нажмите любую клавишу или кнопку мыши; Delete оставляет действие без клавиши. Пока быстрое сохранение включено, эти две клавиши больше ничего не делают (если клавиша занята в раскладке, это написано под значением). В totk.ini подходит любое имя клавиши из раскладки (quicksave_key, quickload_key).",
@@ -2032,7 +2032,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE] = "Ponteiro do jogo",
     [UI_MENU_POINTER_IMAGE_DESC] = "Enquanto o cursor não está capturado (os menus do jogo, este menu, depois de Esc), a janela mostra uma ponta de flecha dourada própria em vez da seta do sistema, no tamanho da escala da tela.",
     [UI_MENU_QUICKSAVE] = "Salvamento e carregamento rápidos",
-    [UI_MENU_QUICKSAVE_DESC] = "Uma tecla salva o jogo na hora e outra carrega esse salvamento (as duas linhas abaixo: F6 e F7 por padrão, como no Half-Life), sem nenhum menu na tela. Só teclado e mouse, só o jogo 1.4.3. O salvamento rápido pede ao jogo um dos seus próprios salvamentos automáticos, então substitui o salvamento automático mais antigo (o salvamento manual fica), guarda uma cópia dele como salvamento rápido (a pasta quicksave do perfil) e mostra \"Jogo salvo\" no alto da imagem. O carregamento rápido segura a imagem em \"Carregando o salvamento rápido\" enquanto passa pela lista de carregamento do jogo fora de vista, e o jogo carrega o salvamento rápido (cerca de 5 s). Onde o próprio jogo não faria um salvamento automático (uma cena, um diálogo), nada é salvo e a linha avisa.",
+    [UI_MENU_QUICKSAVE_DESC] = "Uma tecla salva o jogo na hora e outra carrega esse salvamento (definidas na aba Atalhos de teclado: F6 e F7 por padrão, como no Half-Life), sem nenhum menu na tela. Só teclado e mouse, só o jogo 1.4.3. O salvamento rápido pede ao jogo um dos seus próprios salvamentos automáticos, então substitui o salvamento automático mais antigo (o salvamento manual fica), guarda uma cópia dele como salvamento rápido (a pasta quicksave do perfil) e mostra \"Jogo salvo\" no alto da imagem. O carregamento rápido segura a imagem em \"Carregando o salvamento rápido\" enquanto passa pela lista de carregamento do jogo fora de vista, e o jogo carrega o salvamento rápido (cerca de 5 s). Onde o próprio jogo não faria um salvamento automático (uma cena, um diálogo), nada é salvo e a linha avisa.",
     [UI_MENU_QUICKSAVE_KEY] = "Tecla de salvamento rápido",
     [UI_MENU_QUICKLOAD_KEY] = "Tecla de carregamento rápido",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "A tecla que inicia o salvamento ou o carregamento rápido; F6 e F7 por padrão, como no Half-Life. Selecione a célula e aperte qualquer tecla ou botão do mouse; Delete deixa essa ação sem tecla. Com o salvamento rápido ligado, as duas teclas não fazem mais nada (uma nota aparece quando um mapeamento também usa a tecla). O totk.ini aceita qualquer nome de tecla dos mapeamentos (quicksave_key, quickload_key).",
@@ -3459,8 +3459,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
                                    "das Fenster statt des Systempfeils eine eigene goldene Pfeilspitze, passend zur "
                                    "Skalierung des Bildschirms.",
     [UI_MENU_QUICKSAVE] = "Schnellspeichern/-laden",
-    [UI_MENU_QUICKSAVE_DESC] = "Eine Taste speichert das Spiel sofort, eine andere lädt diesen Spielstand (die zwei "
-                               "Zeilen darunter: standardmäßig F6 und F7, wie in Half-Life), ohne Menü auf dem "
+    [UI_MENU_QUICKSAVE_DESC] = "Eine Taste speichert das Spiel sofort, eine andere lädt diesen Spielstand (festgelegt unter Tastenbelegungen: standardmäßig F6 und F7, wie in Half-Life), ohne Menü auf dem "
                                "Bildschirm. Nur Tastatur- und Maustasten, nur Spiel 1.4.3. Schnellspeichern fordert "
                                "vom Spiel eine seiner eigenen automatischen Speicherungen an, ersetzt also die "
                                "älteste automatische Speicherung (der manuelle Spielstand bleibt), behält eine Kopie "
@@ -5175,7 +5174,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
                                    "à la taille de l'échelle de l'écran.",
     [UI_MENU_QUICKSAVE] = "Sauvegarde/chargement rapide",
     [UI_MENU_QUICKSAVE_DESC] = "Une touche sauvegarde la partie immédiatement et une autre charge cette sauvegarde "
-                               "(les deux lignes ci-dessous : F6 et F7 par défaut, comme dans Half-Life), sans aucun "
+                               "(réglées dans l’onglet Raccourcis clavier : F6 et F7 par défaut, comme dans Half-Life), sans aucun "
                                "menu à l'écran. Touches du clavier et de la souris uniquement, jeu 1.4.3 uniquement. "
                                "La sauvegarde rapide demande au jeu l'une de ses propres sauvegardes automatiques, "
                                "elle remplace donc la plus ancienne sauvegarde automatique (la sauvegarde manuelle "
@@ -6895,8 +6894,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                    "ventana muestra su propia punta de flecha dorada en lugar de la flecha del "
                                    "sistema, con un tamaño según la escala de la pantalla.",
     [UI_MENU_QUICKSAVE] = "Guardado y carga rápidos",
-    [UI_MENU_QUICKSAVE_DESC] = "Una tecla guarda la partida al momento y otra carga ese guardado (las dos filas de "
-                               "abajo: F6 y F7 de forma predeterminada, como en Half-Life), sin ningún menú en "
+    [UI_MENU_QUICKSAVE_DESC] = "Una tecla guarda la partida al momento y otra carga ese guardado (se configuran en Combinaciones de teclas: F6 y F7 de forma predeterminada, como en Half-Life), sin ningún menú en "
                                "pantalla. Solo teclas del teclado y del ratón, solo la versión 1.4.3 del juego. El "
                                "guardado rápido pide al juego uno de sus propios autoguardados, así que sustituye al "
                                "autoguardado más antiguo (el guardado manual se conserva), guarda una copia como "
@@ -8608,8 +8606,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
                                    "finestra mostra una propria punta di freccia dorata invece della freccia di "
                                    "sistema, dimensionata secondo la scala dello schermo.",
     [UI_MENU_QUICKSAVE] = "Salvataggio/caricamento rapido",
-    [UI_MENU_QUICKSAVE_DESC] = "Un tasto salva subito la partita e un altro carica quel salvataggio (le due righe qui "
-                               "sotto: F6 e F7 per impostazione predefinita, come in Half-Life), senza nessun menu "
+    [UI_MENU_QUICKSAVE_DESC] = "Un tasto salva subito la partita e un altro carica quel salvataggio (impostati in Combinazioni di tasti: F6 e F7 per impostazione predefinita, come in Half-Life), senza nessun menu "
                                "sullo schermo. Solo tasti della tastiera e del mouse, solo gioco 1.4.3. Il "
                                "salvataggio rapido chiede al gioco uno dei suoi salvataggi automatici, quindi "
                                "sostituisce il salvataggio automatico più vecchio (il salvataggio manuale resta), ne "

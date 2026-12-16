@@ -1329,6 +1329,7 @@ static void row_fps_limit() {
 static const char *present_name(const char *mode) {
     static const struct { const char *mode; UiTextId name; } names[] = {
         {"mailbox", UI_MENU_PRESENT_MAILBOX}, {"fifo", UI_MENU_PRESENT_VSYNC}, {"immediate", UI_MENU_PRESENT_IMMEDIATE},
+        {"adaptive", UI_MENU_PRESENT_ADAPTIVE},
     };
     for (const auto &n : names)
         if (!strcmp(n.mode, mode)) return menu_text(n.name);
@@ -1383,8 +1384,9 @@ static void tab_screen(float scale) {
     opt_begin("##screen", scale);
     opt_toggle("TOTK_FULLSCREEN", UI_MENU_FULLSCREEN, UI_MENU_FULLSCREEN_DESC);
     row_window_size();
-    static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_ADAPTIVE,
-                                       UI_MENU_PRESENT_IMMEDIATE};
+    // in cfg.c's value order (mailbox|fifo|immediate|adaptive): opt_choice pairs names and values by position
+    static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_IMMEDIATE,
+                                       UI_MENU_PRESENT_ADAPTIVE};
     opt_choice("TOTK_VK_PRESENT", UI_MENU_PRESENT, present, 4, UI_MENU_PRESENT_DESC, present_note());
     row_gpu();
     static const UiTextId perf[] = {UI_MENU_PERF_OFF, UI_MENU_PERF_FPS, UI_MENU_PERF_FULL, UI_MENU_PERF_PIPELINE};
@@ -1642,9 +1644,13 @@ static void tab_color(float scale) {
 
     // 8.8 Presets (built-in + user color-presets/)
     opt_group(UI_MENU_GRP_CG_PRESETS);
-    static const UiTextId pnames[] = {UI_MENU_CG_PRESET_DEFAULT, UI_MENU_CG_PRESET_NEUTRAL,
-                                      UI_MENU_CG_PRESET_PUNCHY, UI_MENU_CG_PRESET_FILMIC, UI_MENU_CG_PRESET_CUSTOM};
-    if (opt_choice("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pnames, 5, UI_MENU_COLOR_PRESET_DESC)) {
+    // Values named one by one: cfg.c's list also has vivid and clarity, which vk_color_apply_builtin_preset does not
+    // fill, so pairing names with that list by position stored "vivid" for Custom. Custom keeps the sliders as they are.
+    static const char *const pvals[] = {"default", "neutral", "punchy", "filmic", "custom"};
+    const char *pnames[] = {menu_text(UI_MENU_CG_PRESET_DEFAULT), menu_text(UI_MENU_CG_PRESET_NEUTRAL),
+                            menu_text(UI_MENU_CG_PRESET_PUNCHY), menu_text(UI_MENU_CG_PRESET_FILMIC),
+                            menu_text(UI_MENU_CG_PRESET_CUSTOM)};
+    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, 5, UI_MENU_COLOR_PRESET_DESC)) {
         const char *pv = cfg_value("TOTK_COLOR_PRESET");
         if (strcmp(pv, "custom") != 0) vk_color_apply_builtin_preset(pv, hdr ? 1 : 0);
     }
@@ -2356,7 +2362,8 @@ static void tab_sound(float scale) {
     opt_end();
 }
 
-// A confirmation is open (Controls: restart, Advanced: reset): B and Esc close it, not the menu; L / R stay on the page.
+// A confirmation is open (restart, reset, quit, a binding capture): B and Esc close it, not the menu; L / R stay on the
+// page. layout_menu takes it from ImGui's popup stack at the start of each frame, so every popup counts alike.
 static bool g_modal;
 
 // The note under the layout: Automatic with a gamepad connected, the layout it picked ("in use: Xbox"). NULL otherwise.
@@ -2611,12 +2618,10 @@ static const char *prompts_note(bool *restart) {
 // also lets the next start rebuild for cheats whose last rebuild failed (cheats_rebuild_allow).
 static bool restart_rebuild;
 static void restart_confirm(void) {
-    g_modal = false;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal("##restart_confirm", nullptr,
                                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize))
         return;
-    g_modal = true;
     ImGui::TextUnformatted(menu_text(restart_update ? UI_MENU_UPDATE_CONFIRM : UI_MENU_RESTART_CONFIRM));
     bool saving = fs_save_busy() != 0;
     if (saving || !cfg_last_save_ok())
@@ -2649,6 +2654,19 @@ static void restart_confirm(void) {
         restart_update = false;
     }
     ImGui::EndPopup();
+}
+
+// Quick save (quicksave.c, 1.4.3 only) and the keys it listens to, which are set on Keybinds: the row says where.
+static void rows_quicksave(void) {
+    if (rt_game_version != 143) opt_disable_next(UI_MENU_QUICKSAVE_V143);
+    opt_toggle("TOTK_QUICKSAVE", UI_MENU_QUICKSAVE, UI_MENU_QUICKSAVE_DESC);
+    char keys[160], save_key[64], load_key[64];
+    hotkey_summary(nullptr, "TOTK_QUICKSAVE_KEY", save_key, sizeof save_key);
+    hotkey_summary(nullptr, "TOTK_QUICKLOAD_KEY", load_key, sizeof load_key);
+    snprintf(keys, sizeof keys, "%s / %s", save_key, load_key);
+    if (opt_text_row("##go_quicksave_keys", menu_text(UI_MENU_QUICKSAVE_KEYS), keys, menu_text(UI_MENU_KEYBINDS_NOTE),
+                     menu_text(UI_MENU_QUICKSAVE_KEYS_DESC), false) == 2)
+        go_to(TAB_KEYBINDS, "QUICKSAVE_KEY#0");   // binds_key_row's first cell
 }
 
 static void rows_gameplay_tweaks(void) {
@@ -2734,7 +2752,7 @@ static void tab_controls(float scale) {
     opt_toggle("TOTK_POINTER_IMAGE", UI_MENU_POINTER_IMAGE, UI_MENU_POINTER_IMAGE_DESC);
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
-    opt_toggle("TOTK_QUICKSAVE", UI_MENU_QUICKSAVE, UI_MENU_QUICKSAVE_DESC);
+    rows_quicksave();
     opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
     if (opt_button("##go_keybinds", UI_MENU_GO_KEYBINDS, UI_MENU_GO_KEYBINDS_DESC))
         go_to(TAB_KEYBINDS, "TOTK_SCREENSHOT_PAD");
@@ -2946,17 +2964,29 @@ static bool validation_layer_present(void) {
 }
 
 // Every setting the menu shows back to its default (the environment's keys stay), written to totk.ini.
+// C on purpose: tests/menu_reset_bindings_test.py compiles this body as C against cfg.c.
 static void reset_all(void) {
-    enum { MAX_RESET_METAS = 512 };
-    const char *keys[MAX_RESET_METAS + ACTION_COUNT];   // room for cfg.c metas and the Controls tab's bindings
+    // Left alone: Dream Home sizes the house save arrays at start, and turning it off with more rooms than the game's
+    // own limit can cost the save (its description says so). Its own row still turns it off.
+    static const char *const keep[] = {"DREAM_HOME"};
+    int metas = 0;
+    while (cfg_meta_at(metas)) metas++;
+    // cfg.c's whole table, however long, then the Controls tab's bindings
+    const char **keys = (const char **)malloc(sizeof *keys * (size_t)(metas + ACTION_COUNT));
+    if (!keys) return;
+    int n = 0;
+    for (int i = 0; i < metas; i++) {
+        const char *k = cfg_meta_at(i)->key;
+        int kept = 0;
+        for (size_t j = 0; j < sizeof keep / sizeof *keep; j++) kept |= !strcmp(keep[j], k);
+        if (!kept) keys[n++] = k;
+    }
     char bindings[ACTION_COUNT][BINDS_KEY_LEN];
     const char *bind_keys[ACTION_COUNT];
-    int n = 0;
-    for (const CfgMeta *m; n < MAX_RESET_METAS && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
-    if (cfg_meta_at(n)) rt_log("menu: reset covers the first %d settings only; raise keys[] in reset_all", n);
     binds_setting_keys(bindings, bind_keys);
     for (int a = 0; a < ACTION_COUNT; a++) keys[n++] = bind_keys[a];
     int done = cfg_reset(keys, n);
+    free(keys);
     opt_save_soon();
     rt_log("menu: reset %d settings to their defaults", done);
 }
@@ -3067,11 +3097,9 @@ static void tab_advanced(float scale) {
     if (ask) ImGui::OpenPopup("##reset_confirm");   // at the level BeginPopupModal looks it up
 
     // the confirmation, over the menu; Cancel has the cursor first
-    g_modal = false;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (ImGui::BeginPopupModal("##reset_confirm", nullptr,
                                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
-        g_modal = true;
         ImGui::TextUnformatted(menu_text(UI_MENU_RESET_CONFIRM));
         ImGui::Spacing();
         const char *yes = menu_text(UI_MENU_RESET_YES), *no = menu_text(UI_MENU_RESET_NO);
@@ -3434,6 +3462,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     const ImGuiStyle &st = ImGui::GetStyle();
     const bool light_ui = style_is_light(st);
     const bool rk_ui = g_style_theme == MENU_THEME_RK;   // the logo theme's own warning and button colours
+    g_modal = GImGui->OpenPopupStack.Size > 0;
     ImGui::TextColored(st.Colors[ImGuiCol_TabSelectedOverline], "%s", menu_text(UI_MENU_TITLE));
     // The port and game version used to sit right-aligned on this line. It moved to a General row: the tab strip needs
     // the whole width to keep thirteen tabs on two rows, and a version is something you look up, not something you read
@@ -3573,23 +3602,29 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // The bottom row's Restart now and the tabs' own (the prompts note, the cheats rebuild) open one popup; it is
     // drawn here for every tab, so the button works wherever the player is.
     restart_confirm();
-    if (ImGui::BeginPopupModal("##quit_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    // Like the other confirmations: the safe choice first with the cursor on it, Esc / B cancel.
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("##quit_confirm", nullptr,
+                               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted(menu_text(UI_MENU_QUIT_CONFIRM));
         ImGui::Spacing();
+        bool close = ImGui::Button(cont, ImVec2(150 * scale, 0));
+        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
         ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
         if (ImGui::Button(quit, ImVec2(150 * scale, 0))) {
-            ImGui::CloseCurrentPopup();
+            close = true;
             gfx_window_request_close();
         }
         ImGui::PopStyleColor(2);
-        ImGui::SameLine();
-        if (ImGui::Button(cont, ImVec2(150 * scale, 0))) ImGui::CloseCurrentPopup();
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+            close = true;
+        if (close) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
     // Esc / B cancels a typed entry or closes an open list first
     bool was_modal = g_modal || binds_modal() || opt_entry_active() || opt_list_open();
-    if (g_tab != TAB_ADVANCED && g_tab != TAB_CONTROLS && !ImGui::IsPopupOpen("##restart_confirm")) g_modal = false;
     if (!was_modal && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
         set_open(0);
     ImGui::End();

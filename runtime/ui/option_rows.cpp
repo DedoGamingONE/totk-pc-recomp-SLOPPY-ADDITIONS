@@ -164,6 +164,7 @@ struct DrawerState {
     char labels[DRAWER_CAPACITY][96];
     char picked_key[64];
     int picked_index;
+    char changed_key[64];   // a setting the list just wrote: its row reports the change on its next draw
 };
 
 struct EditorState {
@@ -333,6 +334,7 @@ static void render_choice_drawer(void) {
                 d.picked_index = i;
             } else {
                 write_cfg_value(d.key, d.values[i]);
+                snprintf(d.changed_key, sizeof d.changed_key, "%s", d.key);
             }
             d.open = false;
         }
@@ -768,8 +770,13 @@ static bool draw_choice_common(const char *key, const char *label, const char *d
         }
     }
 
+    // A value picked from the list was written by the drawer (render_choice_drawer) after this row drew; the row returns
+    // true now, so a caller's change handler (the colour profile's preset) runs for a list pick as for left and right.
+    const bool listed = g_ui.drawer.changed_key[0] && !strcmp(g_ui.drawer.changed_key, key);
+    if (listed) g_ui.drawer.changed_key[0] = 0;
     RowDisplay disp = {cur >= 0 ? names[cur] : live_val, cur == def_idx, true, note};
     int act = draw_option_row(key, label, desc, disp, false);
+    if (listed) return true;
     if (n <= 0 || act == ROW_ACT_NONE) return false;
 
     if (n > 2) {
