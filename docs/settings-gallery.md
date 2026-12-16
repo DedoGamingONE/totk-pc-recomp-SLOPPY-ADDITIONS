@@ -1,6 +1,10 @@
 # Settings gallery
 
-Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. The 16 tabs and most focused examples show the Windows release **1.4.9** on game **1.2.1** with ZGW, in the default theme. The theme, DualSense and mouse capture examples are from 1.4.8; the menu background, What's new and Descend conflict examples were taken on 1.4.3, before the default theme changed colour, and their rows are the same. Installed files and hardware can change the rows you see.
+Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. The tab screenshots show **1.5.1** on Windows with game **1.2.1**. Installed files and hardware can change the rows you see.
+
+The Companion, Lighting, Film look and focus measurement examples are also from 1.5.1. Most other examples show 1.4.9 with ZGW. The theme, DualSense and mouse capture examples show 1.4.8. The background, What's new and Descend conflict examples show 1.4.3, before the default theme changed colour.
+
+**New in 1.5.1** · [Map and save progress](#totk-companion) · [Light beams, motion blur and fog](#lighting) · [Clouds](#clouds)
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -16,12 +20,11 @@ Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to op
 
 [![General showing Open the Companion and Report a problem](images/focus/companion.png)](images/focus/companion.png)
 
-The 1.5 development capture shows the two shortcuts under **F1 → General → Companion**.
-Choose **Open the Companion** for [saves, mods and the map](companion.md), or **Report a problem** for
-a diagnostic preview. For screenshots and optional video, use [Ctrl+F8](tester-guide.md#save-a-problem-report).
+Choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
+Pick a save and select **Hide done** to see which chests and Koroks remain. Use **Settings** to resize markers,
+show place names or display Korok paths. **Hero's Path** replays your route at 1× to 200× and marks deaths.
 
-The older tab pictures below predate **Sun rays**, **Film look** and **Measure focus distance**.
-The instructions include those 1.5 controls.
+**Report a problem** opens a diagnostic preview. For screenshots and optional video, use [Ctrl+F8](tester-guide.md#save-a-problem-report).
 
 ## Screen
 
@@ -47,7 +50,24 @@ same memory budget as the shadow map, grass range and texture heap. Off by defau
 
 [![Lighting tab](images/tabs/lighting.png)](images/tabs/lighting.png)
 
-Try **Atmosphere → Sun rays** outside near trees. Start at 0% and raise the slider while looking toward the sun. Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows and defaults](settings-menu/lighting.md)
+Under **Atmosphere**, try **Sun rays** looking toward the sun through trees. Choose **Light beams** to
+see sunlight between shadows even when the sun is out of frame. Turn the camera with **Motion blur**
+at 50% to soften the moving scenery while characters stay sharp. All three default to 0%.
+
+[![Lighting with Fog selected under Fog, light and bloom](images/focus/fog.png)](images/focus/fog.png)
+
+**Fog** changes the view immediately, including in caves and under water. Lower it to 0% to clear the haze,
+return to 100% for the usual view or raise it up to 400% for thicker fog. Restart to apply the other rows in
+**Fog, light and bloom**, including sky and cave fog, indoor haze, bloom, daylight, night light and Radiant armor glow.
+
+### Clouds
+
+[![Cloud speed and cloud layer settings](images/focus/clouds.png)](images/focus/clouds.png)
+
+Change cloud cover, opacity, size or speed, then restart. Set **Cloud speed** to 0% to stop the clouds,
+or enable **Clouds among the sky islands** to move the layer higher.
+
+Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows and defaults](settings-menu/lighting.md)
 
 ## Anti-aliasing
 
@@ -58,6 +78,8 @@ Compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA level
 ## Color
 
 [![Color tab](images/tabs/color.png)](images/tabs/color.png)
+
+[![Film look with Chromatic aberration selected](images/focus/film-look.png)](images/focus/film-look.png)
 
 Under **Film look** in SDR, try Vignette, Film grain and Chromatic aberration independently. Each starts at 0% and leaves the HUD clean.
 
@@ -109,7 +131,11 @@ Move to each position and choose **Add spline keyframe**. Preview the move with 
 
 [![Set depth of field](images/focus/depth.png)](images/focus/depth.png)
 
-Choose Free Camera for photo-only blur. Press **F5** or choose **Measure focus distance** to lock the centre distance. Reframe the shot, then measure again or choose Auto to resume autofocus. **Reset focus distance** restores 8 m. Smaller f-numbers give a shallower focus range.
+Choose Free Camera for photo-only blur.
+
+[![Measure focus distance in the Free camera tab](images/focus/measure-focus.png)](images/focus/measure-focus.png)
+
+Press **F5** or choose **Measure focus distance** to lock the centre distance. Reframe the shot, then measure again or choose Auto to resume autofocus. **Reset focus distance** restores 8 m. Smaller f-numbers give a shallower focus range.
 
 ## Controls
 
@@ -181,7 +207,7 @@ The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds
 
 [![General tab](images/tabs/general.png)](images/tabs/general.png)
 
-On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. For an exact frame rate, scroll to the top of this tab and enter 30–240 fps. [Rows and defaults](settings-menu/general.md)
+On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. For an exact frame rate, select **Exact frame rate** and enter 30–240 fps. [Rows and defaults](settings-menu/general.md)
 
 ### Menu themes
 

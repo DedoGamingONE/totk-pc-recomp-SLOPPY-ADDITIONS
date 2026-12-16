@@ -111,5 +111,25 @@ def crop(pixels, size, x, y, edge):
     return b''.join(pixels[(y + j) * stride + x * 4:(y + j) * stride + (x + edge) * 4] for j in range(edge))
 
 
+def picture(data):
+    """(RGBA rows, edge) of a square map picture in ASTC 4x4 (format 0x2d06), the temple floor maps."""
+    def u64(at):
+        return struct.unpack_from('<Q', data, at)[0]
+
+    if data[:4] != b'BNTX':
+        raise ValueError('Expected a BNTX map picture.')
+    info = u64(u64(0x28))
+    fmt, _, w, h, _, _, block = struct.unpack_from('<7I', data, info + 0x1c)
+    if data[info:info+4] != b'BRTI' or fmt != 0x2d06 or w != h or not 0 < w <= 4096:
+        raise ValueError('Unsupported map picture format.')
+    start = u64(u64(info + 0x70))
+    indices = offsets((w + 3) // 4, 1 << (block & 7))
+    if start + max(indices) + 16 > len(data):
+        raise ValueError('Incomplete map picture.')
+    out = ctypes.create_string_buffer(w * w * 4)
+    decoder()(b''.join(data[start+i:start+i+16] for i in indices), w, w, 4, 4, True, out)
+    return out.raw, w
+
+
 def png(blocks):
     return encode(rgba(blocks), 300, 300)
