@@ -1437,8 +1437,9 @@ class MergeMods(Step):
         # The key must be identical before and after the first prepare. current() checks the conflicting files
         # against the completed indexes, which do not exist yet on the first pass.
         folders = merge.discover_folder_mods(ctx.dest)
-        # One folder mod needs the merge too when the imported Portuguese text is its base (merge.folder_conflicts).
-        if not all_inputs and len(folders) < 2 and not (folders and merge.ptbr_base(ctx.dest)):
+        # One folder mod needs the merge too when the game's text is its base: its messages miss the game's language,
+        # or the imported Portuguese text is served (merge.text_base_needed, merge.folder_conflicts).
+        if not all_inputs and len(folders) < 2 and not merge.text_base_needed(ctx.dest, folders):
             return 'none'
         return fingerprint('merge-mods-3', ctx.keys['extract'], helper_id, locale,
                            merge.game_key(ctx.dest),

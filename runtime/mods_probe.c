@@ -449,6 +449,54 @@ static void probe_folder_merge(const char *root) {
     mods_scan();
     key = 0;
     CHECK(mods_merge_pending(&key) == 0, "the other mod switched off: no merge");
+    // The game's text is a layer under the mods (mods.c folder_needs_text_base): one folder mod whose messages miss the
+    // game's language (English only here, as the ZGW converter's mods\ZGW) asks for the merge that puts them on the
+    // game's archive for that language; one that ships the language's own archive replaces it whole and does not.
+    {
+        cfg_set("TOTK_MODS_DISABLED", "B|C");
+        put(root, "A/romfs/Mals/USen.Product.121.sarc.zs");
+        const char *lang = cfg_get("TOTK_LANG");
+        char was[32];
+        snprintf(was, sizeof was, "%s", lang ? lang : "");
+        static const struct { const char *lang; int want; const char *what; } cases[] = {
+            {"en-US", 0, "English-only messages in US English: no merge"},
+            {"", 0, "English-only messages with no language set (US English): no merge"},
+            {"es", 1, "English-only messages in Spanish ask for the merge onto EUes"},
+            {"es-419", 1, "English-only messages in Latin American Spanish ask for the merge onto USes"},
+            {"en-GB", 1, "English-only messages in British English ask for the merge onto EUen"},
+            {"ja", 1, "English-only messages in Japanese ask for the merge onto JPja"},
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+            cfg_set("TOTK_LANG", cases[i].lang);
+            mods_rescan();
+            mods_scan();
+            key = 0;
+            CHECK(mods_merge_pending(&key) == cases[i].want, cases[i].what);
+        }
+        uint32_t k_es = 0, k_ja = 0;
+        cfg_set("TOTK_LANG", "es");
+        mods_rescan();
+        mods_scan();
+        mods_merge_pending(&k_es);
+        cfg_set("TOTK_LANG", "ja");
+        mods_rescan();
+        mods_scan();
+        mods_merge_pending(&k_ja);
+        CHECK(k_es != k_ja, "another language asks for another merge");
+        cfg_set("TOTK_LANG", "es");
+        put(root, "A/romfs/Mals/EUes.Product.121.sarc.zs");
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 0, "a folder mod with its own Spanish archive in Spanish: no merge");
+        char p[2048];
+        snprintf(p, sizeof p, "%s/A/romfs/Mals/EUes.Product.121.sarc.zs", root);
+        plat_fs_unlink(p);
+        snprintf(p, sizeof p, "%s/A/romfs/Mals/USen.Product.121.sarc.zs", root);
+        plat_fs_unlink(p);
+        cfg_set("TOTK_LANG", was);
+        cfg_set("TOTK_MODS_DISABLED", "C");
+    }
     // The imported Portuguese text is a layer under the mods (mods.c folder_merge_conflicts): with Portuguese chosen on
     // a build before 1.4.3, one folder mod with messages of its own (English only here) asks for the merge that puts
     // them on the Portuguese text; in another language it does not. Skipped when the folder has an import of its own.

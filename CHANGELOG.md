@@ -69,6 +69,14 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Teleport to the free camera (game 1.2.1 and 1.4.3, new):** while the free camera flies, hold ZL+ZR and press the
   bottom face button (LT+RT+A on an Xbox pad), or press T, and Link appears where the camera is, with the free camera
   switched off. Any distance; from high up he falls. Both are rebindable on the Keybinds tab.
+- **Mods keep their text in every game language:** a folder mod that ships its text in one language only, such as
+  `mods\ZGW` from the ZGW converter (US English), used to lose all of its text in any other game language: the game
+  reads the archive for the chosen language, so ZGW's own menus, such as the Hateno dye shop's Advanced
+  Customisation with its skin tone options, had no text or did not open in Spanish, French, British English and the
+  rest. The setup now merges the mod's added and changed lines onto the game's text for the chosen language, as it
+  did for imported Brazilian Portuguese in 1.5.2: the game's lines stay in your language, and the mod's lines appear
+  as the mod wrote them where it has no translation. The game asks for the merge at its next start after you change
+  the language or a mod.
 - **Scene effects measure distance correctly:** ambient occlusion, reflections, bounce light, contact shadows, light
   beams, sun rays, motion blur, photo depth of field and placed lights placed everything one metre too close to the
   camera, because the game's depth starts at its near plane and not at the camera. Near the camera that made occlusion

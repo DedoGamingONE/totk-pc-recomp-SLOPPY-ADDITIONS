@@ -10,6 +10,7 @@ GPU semantics behind the graphics rows: [maxwell.md](../maxwell.md). The method 
 
 | Symptom | Usual causes | First check |
 |---|---|---|
+| a mod's own menu or option never appears or has no text (ZGW's dye shop Advanced Customisation, skin tone options) in a game language other than the mod's, while its models and outfits load | the mod's folder ships text archives for other languages only (the ZGW converter's `mods\ZGW` has `Mals/USen`), and the game reads the archive for its language; the setup merges the mod's messages onto it (fixed: `installer/merge.py` `text_base_needed`, `runtime/mods.c` `folder_needs_text_base`) | `lang` in `totk.ini`, the mod's `romfs\Mals` file names, and the log's `the game's text in <locale>` merge request; `build-cache\mods-merged\merge.stamp` names the locale merged |
 | Link crouches when aiming Ascend, Descend unavailable | an enabled mod overrides Descend or Left stick click is remapped | Search the log for `replaces the built-in Descend` (`runtime/mods.c`, `descend_apply`). If absent, compare `LCLICK` events and [bindings](../controls.md#descend-with-remapped-controls). |
 
 ## Graphics
