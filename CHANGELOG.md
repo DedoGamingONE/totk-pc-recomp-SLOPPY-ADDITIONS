@@ -66,7 +66,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
-- **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Quality-of-life tab, then on the
+- **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
   map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
   him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by
   default; not on game 1.4.3 yet.
@@ -74,6 +74,19 @@ The latest setup includes the features below. Each dated entry records what chan
   of Link instead of dropping to his empty hand at hip height. Item shots stand further back and put the piece above
   the item's panel and clear of the screen's edge, so a shield held at the hip is no longer cut off. A newly equipped
   shield no longer sometimes sends the camera to a spot below Link's feet.
+- **Settings menu reorganised** into 16 pages in four groups: Graphics (Display, Performance, Image quality, Lighting,
+  Color & HDR), Play (Gameplay & saves, Camera & photo, Controls, Keybinds), Content (Mods, Texture packs, Cheats,
+  Amiibo) and System (Sound, General, Advanced). The frame-rate rows moved to Performance, HDR output leads Color & HDR,
+  and the camera and free camera share one page.
+- **Find a setting** (`Ctrl+F`) searches every page, takes typos and common names (`fps`, `photo mode`, `F6`, `zgw`)
+  and opens the row; `Esc` goes back to the results.
+- **Jump to section** on long pages, rows that show a setting owned by another page and open it, Back over those
+  jumps, and each page remembers the row it was left on.
+- Rows away from their default say *changed*; *restart needed* appears only once a value differs from the one the
+  game started with. Recommended for this PC lists what it would set before applying it.
+- Fixed: Presentation's Immediate and Adaptive were swapped; choosing a colour profile from the list skipped its
+  values and Custom was stored as Vivid; Reset all no longer resets Dream Home, which could put an expanded
+  home at risk; Quit and Reset now focus Continue first and close with `Esc` or `B`; quick save is greyed out off game 1.4.3.
 
 ## 1.5.2 — 2026-12-16
 

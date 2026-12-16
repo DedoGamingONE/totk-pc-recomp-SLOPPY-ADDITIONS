@@ -1,6 +1,6 @@
 # Settings gallery
 
-Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to open it at full resolution. The screenshots use Windows and game **1.2.1**. The Lighting and Keybinds tabs, fog and placed light examples show **1.5.2**. The remaining tabs show **1.5.1**. Installed files and hardware can change the rows you see.
+Press **F1** and change pages with **Q / E** or **L / R**, or press **Ctrl+F** and type what you are looking for: "fps", "photo mode" or a misspelt "frmae rate" all find their rows, and Enter opens the first result. On a page of three sections or more, **Jump to section** at the top goes straight to one. Select a picture to open it at full resolution. The page screenshots show the 16-page menu on Windows with game **1.2.1**; the fog and placed light examples show **1.5.2**. Installed files and hardware can change the rows you see.
 
 The Companion, clouds, Film look and focus measurement examples are also from 1.5.1. Most other examples show 1.4.9 with ZGW. The theme, DualSense and mouse capture examples show 1.4.8. The background, What's new and Descend conflict examples show 1.4.3, before the default theme changed colour.
 
@@ -8,13 +8,13 @@ The Companion, clouds, Film look and focus measurement examples are also from 1.
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
-**Graphics** · [Screen](#screen) · [Lighting](#lighting) · [Anti-aliasing](#anti-aliasing) · [Color](#color)
+**Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Color & HDR](#color--hdr)
 
-**Camera** · [Camera](#camera) · [Free camera](#free-camera)
+**Play** · [Gameplay & saves](#gameplay--saves) · [Camera & photo](#camera--photo) · [Controls](#controls) · [Keybinds](#keybinds)
 
-**System** · [Controls](#controls) · [Keybinds](#keybinds) · [Sound](#sound) · [General](#general) · [Advanced](#advanced)
+**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Cheats](#cheats) · [Amiibo](#amiibo)
 
-**Extras** · [Amiibo](#amiibo) · [Mods](#mods) · [Texture packs](#texture-packs) · [Cheats](#cheats) · [Quality of life](#quality-of-life)
+**System** · [Sound](#sound) · [General](#general) · [Advanced](#advanced)
 
 ## TotK Companion
 
@@ -29,11 +29,23 @@ follows your regional quest progress. [Map walkthrough](companion.md#story-progr
 
 **Report a problem** opens a diagnostic preview. For screenshots and optional video, use [Ctrl+F8](tester-guide.md#save-a-problem-report).
 
-## Screen
+## Display
 
-[![Screen tab](images/tabs/screen.png)](images/tabs/screen.png)
+[![Display page](images/tabs/display.png)](images/tabs/display.png)
 
-Set **Custom game resolution** to a width and height such as `2560x1440`. The menu accepts 1280×720 through 7680×4320. [Rows and defaults](settings-menu/screen.md)
+Choose **Recommended for this PC** to apply the tested resolution, upscaler, shadow and frame-rate preset for this computer; its description lists every value it sets, with the current one in brackets. Set **Custom game resolution** to a width and height such as `2560x1440`. The menu accepts 1280×720 through 7680×4320. The rows under **Related** show the frame rate, HDR and upscaler and open the page that sets them. [Rows and defaults](settings-menu/display.md)
+
+## Performance
+
+[![Performance page](images/tabs/performance.png)](images/tabs/performance.png)
+
+Set the frame-rate limit, frame generation, frame queue and Low Latency here, and the frame rate while the window is in the background. Turn on the performance overlay to see frame times. [Rows and defaults](settings-menu/performance.md)
+
+## Image quality
+
+[![Image quality page](images/tabs/image-quality.png)](images/tabs/image-quality.png)
+
+Choose the 3D scene upscaler and render scale, then compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA levels can be expensive. [Rows and defaults](settings-menu/image-quality.md)
 
 ### Type an exact render scale
 
@@ -43,7 +55,7 @@ Select **Exact 3D render scale**, type a percentage from 25 to 400 and press Ent
 
 ### Draw distance
 
-[![Draw distance set to Balanced on the Screen tab](images/focus/draw-distance.png)](images/focus/draw-distance.png)
+[![Draw distance set to Balanced on the Image quality page](images/focus/draw-distance.png)](images/focus/draw-distance.png)
 
 **Draw distance** keeps rocks, trees, ruins and other scenery drawn further out: **Subtle** 1.20×, **Balanced** 1.35×
 or **Extended** 1.50×, with a wider middle level of detail. It adds 32 or 64 MiB to the actor heaps, counted in the
@@ -51,7 +63,7 @@ same memory budget as the shadow map, grass range and texture heap. Off by defau
 
 ## Lighting
 
-[![Lighting tab](images/tabs/lighting.png)](images/tabs/lighting.png)
+[![Lighting page](images/tabs/lighting.png)](images/tabs/lighting.png)
 
 Under **Atmosphere**, try **Sun rays** looking toward the sun through trees. Choose **Light beams** to
 see sunlight between shadows even when the sun is out of frame. Turn the camera with **Motion blur**
@@ -85,21 +97,15 @@ Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows a
 Lights survive restarts. A fifth replaces the oldest. Switch **Placed lights** off to hide them temporarily
 or choose **Remove all placed lights** to clear them. [Change the shortcut](#place-light-shortcut)
 
-## Anti-aliasing
+## Color & HDR
 
-[![Anti-aliasing tab](images/tabs/anti-aliasing.png)](images/tabs/anti-aliasing.png)
-
-Compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA levels can be expensive. [Rows and defaults](settings-menu/anti-aliasing.md)
-
-## Color
-
-[![Color tab](images/tabs/color.png)](images/tabs/color.png)
+[![Color & HDR page](images/tabs/color--hdr.png)](images/tabs/color--hdr.png)
 
 [![Film look with Chromatic aberration selected](images/focus/film-look.png)](images/focus/film-look.png)
 
 Under **Film look** in SDR, try Vignette, Film grain and Chromatic aberration independently. Each starts at 0% and leaves the HUD clean.
 
-Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR and HDR have separate sliders. [Rows and defaults](settings-menu/color.md)
+Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR and HDR have separate sliders. HDR output and its brightness come first on the page. [Rows and defaults](settings-menu/color--hdr.md)
 
 ### Save a colour preset
 
@@ -107,11 +113,24 @@ Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR a
 
 Choose **Save user preset** to store both SDR and HDR settings under the next available name. Load a saved profile to reuse it.
 
-## Camera
+## Gameplay & saves
 
-[![Camera tab](images/tabs/camera.png)](images/tabs/camera.png)
+[![Gameplay & saves page](images/tabs/gameplay--saves.png)](images/tabs/gameplay--saves.png)
 
-Change field of view for normal play. The Free camera tab has its own lens controls. [Rows and defaults](settings-menu/camera.md)
+Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). Under **Saves**, Quick save and load (game 1.4.3) and the save backups sit together. [Rows and defaults](settings-menu/gameplay--saves.md)
+
+### Descend conflicts
+
+[![Descend disabled by the installed Ultimate Ascend mod](images/focus/descend-conflict.png)](images/focus/descend-conflict.png)
+
+A mod that changes the same code takes priority. Here the separate Ultimate Ascend mod replaces built-in Descend.
+To use the built-in version, disable the named mod in **Mods** and restart. [Check bindings and logs](controls.md#descend-with-remapped-controls).
+
+## Camera & photo
+
+[![Camera & photo page](images/tabs/camera--photo.png)](images/tabs/camera--photo.png)
+
+Change the field of view for normal play, the first-person and inventory cameras, and the free camera with its lens, path and depth-of-field rows; the free camera keeps its own lens controls. Choose the camera state, then frame the shot with roll and field of view. Hide the HUD for a clean capture. [Rows and defaults](settings-menu/camera--photo.md)
 
 ### First-person camera
 
@@ -122,7 +141,7 @@ dialogue, menus, cutscenes and the free camera.
 
 ### Inventory camera
 
-[![The Inventory camera rows on the Camera tab](images/focus/inventory-camera.png)](images/focus/inventory-camera.png)
+[![The Inventory camera rows on Camera & photo](images/focus/inventory-camera.png)](images/focus/inventory-camera.png)
 
 Turn on **Inventory camera** (game 1.2.1 and 1.4.3) and the inventory's Link is framed by the item under the cursor: the
 camera looks at the middle of the weapon, bow or shield he holds or carries, and at his head, upper body or legs for
@@ -130,12 +149,6 @@ the armour piece under the cursor. **L3** (Left Ctrl) switches between
 the item's shot and the whole of Link. **Show item after** moves the camera on its own once an item has stayed under
 the cursor that many seconds (10 by default, 0 for L3 only); **Show items at once** skips the wait. **Camera glide
 time** sets how long a change of shot takes (350 ms, 0 cuts at once).
-
-## Free camera
-
-[![Free camera tab](images/tabs/free-camera.png)](images/tabs/free-camera.png)
-
-Choose the camera state, then frame the shot with roll and field of view. Hide the HUD for a clean capture. [Rows and defaults](settings-menu/free-camera.md)
 
 ### Record a camera path
 
@@ -149,13 +162,13 @@ Move to each position and choose **Add spline keyframe**. Preview the move with 
 
 Choose Free Camera for photo-only blur.
 
-[![Measure focus distance in the Free camera tab](images/focus/measure-focus.png)](images/focus/measure-focus.png)
+[![Measure focus distance on Camera & photo](images/focus/measure-focus.png)](images/focus/measure-focus.png)
 
 Press **F5** or choose **Measure focus distance** to lock the centre distance. Reframe the shot, then measure again or choose Auto to resume autofocus. **Reset focus distance** restores 8 m. Smaller f-numbers give a shallower focus range.
 
 ## Controls
 
-[![Controls tab](images/tabs/controls.png)](images/tabs/controls.png)
+[![Controls page](images/tabs/controls.png)](images/tabs/controls.png)
 
 Choose a controller layout, button prompts and gyro calibration. Use Keybinds for individual actions. [Rows and defaults](settings-menu/controls.md)
 
@@ -171,7 +184,7 @@ start, ZGW installed or not.
 
 ### Gamepad only
 
-[![Gamepad only turned on on the Controls tab](images/focus/gamepad-only.png)](images/focus/gamepad-only.png)
+[![Gamepad only turned on on Controls](images/focus/gamepad-only.png)](images/focus/gamepad-only.png)
 
 With **Gamepad only** on, the keyboard and mouse no longer reach the game while a controller is connected, and the
 pointer stays free, so a stray click or key press does nothing. Unplug the controller and they work again. Off by
@@ -187,7 +200,7 @@ the charge, or *Not connected* as here. Other controllers ignore these rows.
 
 ### Mouse capture
 
-[![Mouse capture focused on the Controls tab](images/focus/mouse-capture.png)](images/focus/mouse-capture.png)
+[![Mouse capture focused on Controls](images/focus/mouse-capture.png)](images/focus/mouse-capture.png)
 
 **On** (the default) keeps the cursor in the window and turns the camera with the mouse. **Off** never captures the
 cursor, so it stays free for a companion app. **Automatic** frees it while you play with a gamepad and captures it again
@@ -195,7 +208,7 @@ when you use the keyboard or click in the window.
 
 ## Keybinds
 
-[![Keybinds tab](images/tabs/keybinds.png)](images/tabs/keybinds.png)
+[![Keybinds page](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
 Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. The *Button layout* row heads the buttons, and face buttons remapped here follow the layout when you change it later. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
 
@@ -210,13 +223,37 @@ here to [place or remove lights](#placed-lights) without a keyboard.
 
 [![The same moment in game with the HUD shown and hidden](images/focus/hide-hud.jpg)](images/focus/hide-hud.jpg)
 
-Press **F12**, set a controller button or combo on this tab, or set *Hide game HUD* on Free camera. Hearts, the map,
+Press **F12**, set a controller button or combo on this page, or set *Hide game HUD* on Camera & photo. Hearts, the map,
 the icons, text and the prompts near objects disappear, at the game's own resolution as well as a raised one. The
 inventory and map menus stay whole while the HUD is hidden. Taken on 1.4.9, game 1.2.1, with ZGW.
 
+## Mods
+
+[![Mods page](images/tabs/mods.png)](images/tabs/mods.png)
+
+Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. *Built into the port* lists the port's own patches; on game 1.4.3 it also has **Flowing garments**. A mod with options shows **Configure options**, and a single choice says *Choose one*. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
+
+## Texture packs
+
+[![Texture packs page](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
+
+Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the page counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
+
+## Cheats
+
+[![Cheats page](images/tabs/cheats.png)](images/tabs/cheats.png)
+
+Native switches start off: 37 on game 1.2.1, 18 on 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
+
+## Amiibo
+
+[![Amiibo page](images/tabs/amiibo.png)](images/tabs/amiibo.png)
+
+Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/amiibo.md)
+
 ## Sound
 
-[![Sound tab](images/tabs/sound.png)](images/tabs/sound.png)
+[![Sound page](images/tabs/sound.png)](images/tabs/sound.png)
 
 Master volume ranges from 0 to 200% and starts at 100%. Keep music and voices while muting specific cues such as the pickup chime. Restart after changing a mute. [Rows and defaults](settings-menu/sound.md)
 
@@ -228,13 +265,13 @@ The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds
 
 ## General
 
-[![General tab](images/tabs/general.png)](images/tabs/general.png)
+[![General page](images/tabs/general.png)](images/tabs/general.png)
 
-On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. For an exact frame rate, select **Exact frame rate** and enter 30–240 fps. [Rows and defaults](settings-menu/general.md)
+On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. The menu language, theme and background, the Companion and the update check are here too. [Rows and defaults](settings-menu/general.md)
 
 ### Menu themes
 
-[![The Screen tab in the six built-in themes](images/focus/themes.png)](images/focus/themes.png)
+[![A settings page in the six built-in themes](images/focus/themes.png)](images/focus/themes.png)
 
 Choose **Menu theme** under *Menu background*: Default (black pyramid), Zonai, Sheikah, Blood Moon, Light or Ryan
 Keijzer. The change is immediate and **Reset** returns to Default. **Custom** shows ten colour rows below the theme row;
@@ -258,43 +295,6 @@ After an update check, select **What's new** to see changes since the installed 
 
 ## Advanced
 
-[![Advanced tab](images/tabs/advanced.png)](images/tabs/advanced.png)
+[![Advanced page](images/tabs/advanced.png)](images/tabs/advanced.png)
 
 These controls are for testing and troubleshooting. Record the original value before changing one. [Rows and defaults](settings-menu/advanced.md)
-
-## Amiibo
-
-[![Amiibo tab](images/tabs/amiibo.png)](images/tabs/amiibo.png)
-
-Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/amiibo.md)
-
-## Mods
-
-[![Mods tab](images/tabs/mods.png)](images/tabs/mods.png)
-
-Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. *Built into the port* lists the port's own patches; on game 1.4.3 it also has **Flowing garments**. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
-
-## Texture packs
-
-[![Texture packs tab](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
-
-Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the tab counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
-
-## Cheats
-
-[![Cheats tab](images/tabs/cheats.png)](images/tabs/cheats.png)
-
-Native switches start off: 37 on game 1.2.1, 18 on 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
-
-## Quality of life
-
-[![Quality of life tab](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
-
-Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
-
-### Descend conflicts
-
-[![Descend disabled by the installed Ultimate Ascend mod](images/focus/descend-conflict.png)](images/focus/descend-conflict.png)
-
-A mod that changes the same code takes priority. Here the separate Ultimate Ascend mod replaces built-in Descend.
-To use the built-in version, disable the named mod in **Mods** and restart. [Check bindings and logs](controls.md#descend-with-remapped-controls).

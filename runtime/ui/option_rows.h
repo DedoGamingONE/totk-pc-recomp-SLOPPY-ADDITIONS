@@ -34,12 +34,26 @@ void opt_focus_first(void);
 void opt_focus_restore(void);
 // The row of key (or button id) takes the cursor, scrolled into view, when it is next drawn.
 void opt_focus_key(const char *key);
+// The key (or id) of the row that last had the cursor, "" none: what Back and a page's memory return to.
+const char *opt_focused_key(void);
+
+// Capture: while fn is set, the pages' rows report themselves to fn and draw nothing (opt_begin and opt_end draw no
+// panes, opt_group names the group the next rows report). The menu runs every page this way to build its search index.
+// key: the setting or the row's id (a binding row: "<key>#0"); value: what the row shows; disabled: the note of a greyed
+// row, else NULL. The strings last for the call only. fn NULL stops it.
+typedef void (*OptCaptureFn)(void *ctx, const char *key, const char *label, const char *desc, const char *group,
+                             const char *value, const char *disabled);
+void opt_capture(OptCaptureFn fn, void *ctx);
+bool opt_capturing(void);
 // The next row is greyed out like one the environment fixes, with note under its label and in its description.
 void opt_disable_next(UiTextId note);
 void opt_disable_next_text(const char *note);   // note must outlive the frame
 // The next row's description pane shows text in place of its desc: a text longer than the pane's own buffer (the
 // release notes of the Updates rows). text must outlive the frame; the mouse wheel scrolls the pane.
 void opt_long_desc_next(const char *text);
+// The description pane shows the first row's text this frame, unless a row is hovered or focused (search results while
+// the cursor is in the search field).
+void opt_desc_follow_first(void);
 
 // Page text that is not a row: a group heading in the accent colour, a wrapped paragraph (warn: the warning colour).
 void opt_group(UiTextId title);

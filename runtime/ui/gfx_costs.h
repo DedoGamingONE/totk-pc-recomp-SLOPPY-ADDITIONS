@@ -1,4 +1,5 @@
-// One-line GPU cost and tuning notes for every row on the four Graphics tabs (Screen, Lighting, Anti-aliasing, Color).
+// One-line GPU cost and tuning notes for every row on the five Graphics pages (Display, Performance, Image quality,
+// Lighting, Color & HDR).
 // Single source of truth: runtime/ui/option_rows.cpp shows these under each row's description, installer/gui.py reads
 // the DLSS/FSR lines from this file, tools/menu_map.py renders them into docs/settings-menu/*.md, and
 // tests/settings_doc_check.py checks that every Graphics-tab row is listed once with no duplicate note strings.
@@ -10,6 +11,16 @@
 // Shared cost notes (one string literal per distinct note so nothing is duplicated).
 static const char kGfxCostAction[] =
     "GPU cost: none — menu action or status readout only.";
+static const char kGfxCostFpsLimit[] =
+    "GPU cost: scales with the rate (each frame costs the same GPU time, so 120 FPS needs twice the GPU time of 60) — lower it to save power.";
+static const char kGfxCostFrameGen[] =
+    "GPU cost: low (one generated picture per drawn pair; the game runs at half the limit) — for 120 Hz displays with headroom.";
+static const char kGfxCostFrameQueue[] =
+    "GPU cost: none (overlaps CPU and GPU work; up to one frame more input delay) — on when frames drop at the limit.";
+static const char kGfxCostBgFps[] =
+    "GPU cost: lower while the window is in the background — cap it to save power when you switch away.";
+static const char kGfxCostOperationMode[] =
+    "GPU cost: none from the port — the game chooses its own docked or handheld detail from this setting.";
 static const char kGfxCostFullscreen[] =
     "GPU cost: none (fullscreen avoids desktop compositor overhead) — change to switch between fullscreen and windowed.";
 static const char kGfxCostWindowSize[] =
@@ -177,7 +188,14 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_DLSS_FIXED_EXPOSURE", kGfxCostDlssFixedExposure},
     {"TOTK_DLAA_EFFECTS_AFTER", kGfxCostDlaaEffectsAfter},
     {"TOTK_REFLEX", kGfxCostReflex},
-    {"##go_color", kGfxCostAction},
+
+    // Performance page
+    {"TOTK_FPS_LIMIT", kGfxCostFpsLimit},
+    {"##fps_limit_exact", kGfxCostFpsLimit},
+    {"TOTK_FRAME_GEN", kGfxCostFrameGen},
+    {"TOTK_FRAME_QUEUE", kGfxCostFrameQueue},
+    {"TOTK_BG_FPS", kGfxCostBgFps},
+    {"TOTK_OPERATION_MODE", kGfxCostOperationMode},
 
     // Lighting tab
     {"TOTK_SHADOW_RES", kGfxCostShadowRes},

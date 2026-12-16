@@ -1849,6 +1849,36 @@ static int classify_desktop_gpu(const char *gpu, int *has_rtx, int *has_rdna4) {
     return 0;
 }
 
+// While cfg_recommended_preview runs: the "key = value (now)" lines of what the preset would change, in place of
+// setting it.
+static char *g_preview;
+static size_t g_preview_cap;
+
+static void preset_set(const char *key, const char *value) {
+    if (!g_preview) {
+        cfg_set(key, value);
+        return;
+    }
+    const char *now = cfg_value(key);
+    if (now && !strcmp(now, value)) return;
+    size_t at = strlen(g_preview);
+    char name[64];
+    snprintf(name, sizeof name, "%s", key + strlen(PREFIX));
+    for (char *p = name; *p; p++) *p = (char)(*p >= 'A' && *p <= 'Z' ? *p - 'A' + 'a' : *p);
+    if (at < g_preview_cap)
+        snprintf(g_preview + at, g_preview_cap - at, "%s%s = %s (%s)", at ? "\n" : "", name, value,
+                 now && *now ? now : "-");
+}
+
+int cfg_recommended_preview(const char *gpu_name, int mon_w, int mon_h, char *out, size_t cap) {
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    g_preview = out, g_preview_cap = cap;
+    int ok = cfg_recommended_preset(gpu_name, mon_w, mon_h, NULL, 0, 1);
+    g_preview = NULL, g_preview_cap = 0;
+    return ok;
+}
+
 int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *label_out, size_t label_cap, int apply) {
     int hh = detect_handheld_dmi();
     if (hh != DEV_DESKTOP) {
@@ -1856,13 +1886,13 @@ int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *lab
         if (!apply) return 1;
         size_t n = 0;
         const DeviceDefault *t = profile_table(hh, &n);
-        cfg_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
+        preset_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
         for (size_t i = 0; i < n; i++) {
             char key[64];
             snprintf(key, sizeof key, PREFIX "%s", t[i].key);
-            cfg_set(key, t[i].value);
+            preset_set(key, t[i].value);
         }
-        return cfg_save();
+        return g_preview ? 1 : cfg_save();
     }
     int has_rtx = 0, has_rdna4 = 0;
     int tier = classify_desktop_gpu(gpu_name, &has_rtx, &has_rdna4);
@@ -1875,33 +1905,33 @@ int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *lab
     const char *res = (target_h >= 2160 && (!dw || dw >= 3840)) ? "3840x2160"
                     : (target_h >= 1440 && (!dw || dw >= 2560)) ? "2560x1440"
                                                                 : "1920x1080";
-    cfg_set(PREFIX "DEVICE_PROFILE", "desktop");
-    cfg_set(PREFIX "OUTPUT_RES", res);
-    cfg_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
-    cfg_set(PREFIX "FPS_LIMIT", "60");
-    cfg_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
+    preset_set(PREFIX "DEVICE_PROFILE", "desktop");
+    preset_set(PREFIX "OUTPUT_RES", res);
+    preset_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
+    preset_set(PREFIX "FPS_LIMIT", "60");
+    preset_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
     if (tier == 2) {
 #ifdef _WIN32
         const char *up = has_rtx ? "dlss" : has_rdna4 ? "fsr4" : "fsr3";
 #else
         const char *up = has_rtx ? "dlss" : "fsr3";
 #endif
-        cfg_set(PREFIX "SHADOW_RES", "1024");
-        cfg_set(PREFIX "SHADOW_SCALE", "2");
-        cfg_set(PREFIX "SCENE_UPSCALER", up);
-        cfg_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
+        preset_set(PREFIX "SHADOW_RES", "1024");
+        preset_set(PREFIX "SHADOW_SCALE", "2");
+        preset_set(PREFIX "SCENE_UPSCALER", up);
+        preset_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
     } else if (tier == 1) {
-        cfg_set(PREFIX "SHADOW_RES", "1024");
-        cfg_set(PREFIX "SHADOW_SCALE", "1");
-        cfg_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
-        cfg_set(PREFIX "DLSS", "quality");
+        preset_set(PREFIX "SHADOW_RES", "1024");
+        preset_set(PREFIX "SHADOW_SCALE", "1");
+        preset_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
+        preset_set(PREFIX "DLSS", "quality");
     } else {
-        cfg_set(PREFIX "SHADOW_RES", "game");
-        cfg_set(PREFIX "SHADOW_SCALE", "1");
-        cfg_set(PREFIX "SCENE_UPSCALER", "fsr3");
-        cfg_set(PREFIX "DLSS", "quality");
+        preset_set(PREFIX "SHADOW_RES", "game");
+        preset_set(PREFIX "SHADOW_SCALE", "1");
+        preset_set(PREFIX "SCENE_UPSCALER", "fsr3");
+        preset_set(PREFIX "DLSS", "quality");
     }
-    return cfg_save();
+    return g_preview ? 1 : cfg_save();
 }
 
 // Performance switches that only make sense together are set as one group switch (docs/settings.md). The runtime

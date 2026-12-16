@@ -142,6 +142,12 @@ int main(void) {
     env("TOTK_VOLUME", NULL);
     check(mapping(B_B, KEY_H, PAD_NORTH, PAD_NORTH) && cfg_int("TOTK_VOLUME") == 35,
           "protected file values return when environment clears");
+    cfg_set("TOTK_COLOR_LUT", "test.cube");
+    cfg_set("TOTK_TEX_HEAP_EXTRA_MB", "128");
+    cfg_set("TOTK_DREAM_HOME", "1");
+    reset_all();
+    check(!cfg_get("TOTK_COLOR_LUT") && !cfg_get("TOTK_TEX_HEAP_EXTRA_MB"), "reset covers the end of the settings table");
+    check(cfg_bool("TOTK_DREAM_HOME"), "reset leaves Dream Home as it is");
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

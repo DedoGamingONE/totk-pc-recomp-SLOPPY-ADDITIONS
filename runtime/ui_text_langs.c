@@ -382,7 +382,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE] = "Игровой курсор",
     [UI_MENU_POINTER_IMAGE_DESC] = "Пока курсор не захвачен (меню игры, это меню, после Esc), окно показывает собственный золотой наконечник вместо системной стрелки, по масштабу экрана.",
     [UI_MENU_QUICKSAVE] = "Быстрое сохранение и загрузка",
-    [UI_MENU_QUICKSAVE_DESC] = "Одна клавиша сразу сохраняет игру, другая загружает это сохранение (две строки ниже: по умолчанию F6 и F7, как в Half-Life), без всяких меню на экране. Только клавиатура и мышь, только версия игры 1.4.3. Быстрое сохранение просит игру сделать одно из её собственных автосохранений, поэтому заменяет самое старое автосохранение (ручное сохранение остаётся), держит его копию как быстрое сохранение (папка quicksave профиля) и пишет «Игра сохранена» вверху экрана. Быстрая загрузка держит картинку с надписью «Загрузка быстрого сохранения», пока за кадром проходит список загрузки игры, и игра загружает быстрое сохранение (около 5 с). Где игра сама не стала бы автосохраняться (сценка, диалог), ничего не сохраняется, и надпись говорит об этом.",
+    [UI_MENU_QUICKSAVE_DESC] = "Одна клавиша сразу сохраняет игру, другая загружает это сохранение (задаются на вкладке «Назначение клавиш»: по умолчанию F6 и F7, как в Half-Life), без всяких меню на экране. Только клавиатура и мышь, только версия игры 1.4.3. Быстрое сохранение просит игру сделать одно из её собственных автосохранений, поэтому заменяет самое старое автосохранение (ручное сохранение остаётся), держит его копию как быстрое сохранение (папка quicksave профиля) и пишет «Игра сохранена» вверху экрана. Быстрая загрузка держит картинку с надписью «Загрузка быстрого сохранения», пока за кадром проходит список загрузки игры, и игра загружает быстрое сохранение (около 5 с). Где игра сама не стала бы автосохраняться (сценка, диалог), ничего не сохраняется, и надпись говорит об этом.",
     [UI_MENU_QUICKSAVE_KEY] = "Клавиша быстрого сохранения",
     [UI_MENU_QUICKLOAD_KEY] = "Клавиша быстрой загрузки",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "Клавиша, которая запускает быстрое сохранение или быструю загрузку; по умолчанию F6 и F7, как в Half-Life. Выберите ячейку и нажмите любую клавишу или кнопку мыши; Delete оставляет действие без клавиши. Пока быстрое сохранение включено, эти две клавиши больше ничего не делают (если клавиша занята в раскладке, это написано под значением). В totk.ini подходит любое имя клавиши из раскладки (quicksave_key, quickload_key).",
@@ -1520,6 +1520,17 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_REMOVED] = "Свет убран (осталось %.0f)",
     [UI_MENU_MAP_TRAVEL] = "Путешествие к отметкам на карте",
     [UI_MENU_MAP_TRAVEL_DESC] = "На карте зажмите левый стик (Left Ctrl) и нажмите A на отметке или метке, чтобы быстро переместиться туда, как к святилищу. Линк встанет на землю под ней: на вершину небесного острова, на поверхность или на дно Глубин, в зависимости от слоя карты. Одна кнопка A по-прежнему открывает меню отметки. Версия игры 1.2.1.",
+    [UI_MENU_TAB_DISPLAY] = "Дисплей",
+    [UI_MENU_TAB_PERFORMANCE] = "Производительность",
+    [UI_MENU_TAB_IMAGE] = "Качество изображения",
+    [UI_MENU_TAB_COLOR_HDR] = "Цвет и HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Игра и сохранения",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Камера и фото",
+    [UI_MENU_GROUP_PLAY] = "Игра",
+    [UI_MENU_GROUP_CONTENT] = "Контент",
+    [UI_MENU_SEARCH_HINT] = "Найти настройку (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Перейти к разделу",
+    [UI_MENU_CHANGED_MARK] = "изменено",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -2063,7 +2074,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE] = "Ponteiro do jogo",
     [UI_MENU_POINTER_IMAGE_DESC] = "Enquanto o cursor não está capturado (os menus do jogo, este menu, depois de Esc), a janela mostra uma ponta de flecha dourada própria em vez da seta do sistema, no tamanho da escala da tela.",
     [UI_MENU_QUICKSAVE] = "Salvamento e carregamento rápidos",
-    [UI_MENU_QUICKSAVE_DESC] = "Uma tecla salva o jogo na hora e outra carrega esse salvamento (as duas linhas abaixo: F6 e F7 por padrão, como no Half-Life), sem nenhum menu na tela. Só teclado e mouse, só o jogo 1.4.3. O salvamento rápido pede ao jogo um dos seus próprios salvamentos automáticos, então substitui o salvamento automático mais antigo (o salvamento manual fica), guarda uma cópia dele como salvamento rápido (a pasta quicksave do perfil) e mostra \"Jogo salvo\" no alto da imagem. O carregamento rápido segura a imagem em \"Carregando o salvamento rápido\" enquanto passa pela lista de carregamento do jogo fora de vista, e o jogo carrega o salvamento rápido (cerca de 5 s). Onde o próprio jogo não faria um salvamento automático (uma cena, um diálogo), nada é salvo e a linha avisa.",
+    [UI_MENU_QUICKSAVE_DESC] = "Uma tecla salva o jogo na hora e outra carrega esse salvamento (definidas na aba Atalhos de teclado: F6 e F7 por padrão, como no Half-Life), sem nenhum menu na tela. Só teclado e mouse, só o jogo 1.4.3. O salvamento rápido pede ao jogo um dos seus próprios salvamentos automáticos, então substitui o salvamento automático mais antigo (o salvamento manual fica), guarda uma cópia dele como salvamento rápido (a pasta quicksave do perfil) e mostra \"Jogo salvo\" no alto da imagem. O carregamento rápido segura a imagem em \"Carregando o salvamento rápido\" enquanto passa pela lista de carregamento do jogo fora de vista, e o jogo carrega o salvamento rápido (cerca de 5 s). Onde o próprio jogo não faria um salvamento automático (uma cena, um diálogo), nada é salvo e a linha avisa.",
     [UI_MENU_QUICKSAVE_KEY] = "Tecla de salvamento rápido",
     [UI_MENU_QUICKLOAD_KEY] = "Tecla de carregamento rápido",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "A tecla que inicia o salvamento ou o carregamento rápido; F6 e F7 por padrão, como no Half-Life. Selecione a célula e aperte qualquer tecla ou botão do mouse; Delete deixa essa ação sem tecla. Com o salvamento rápido ligado, as duas teclas não fazem mais nada (uma nota aparece quando um mapeamento também usa a tecla). O totk.ini aceita qualquer nome de tecla dos mapeamentos (quicksave_key, quickload_key).",
@@ -3065,6 +3076,17 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_REMOVED] = "Luz removida (restam %.0f)",
     [UI_MENU_MAP_TRAVEL] = "Viajar para carimbos do mapa",
     [UI_MENU_MAP_TRAVEL_DESC] = "No mapa, segure o clique do analógico esquerdo (Left Ctrl) e pressione A sobre um carimbo ou alfinete para viajar rapidamente até lá, como a um santuário. Link é colocado no chão abaixo dele: o topo de uma ilha do céu, a superfície ou o chão das Profundezas, conforme a camada do mapa. Só A continua abrindo o menu do carimbo. Versão do jogo 1.2.1.",
+    [UI_MENU_TAB_DISPLAY] = "Tela",
+    [UI_MENU_TAB_PERFORMANCE] = "Desempenho",
+    [UI_MENU_TAB_IMAGE] = "Qualidade de imagem",
+    [UI_MENU_TAB_COLOR_HDR] = "Cor e HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Jogo e salvamentos",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Câmera e foto",
+    [UI_MENU_GROUP_PLAY] = "Jogo",
+    [UI_MENU_GROUP_CONTENT] = "Conteúdo",
+    [UI_MENU_SEARCH_HINT] = "Encontrar uma opção (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Ir para a seção",
+    [UI_MENU_CHANGED_MARK] = "alterado",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -3521,8 +3543,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
                                    "das Fenster statt des Systempfeils eine eigene goldene Pfeilspitze, passend zur "
                                    "Skalierung des Bildschirms.",
     [UI_MENU_QUICKSAVE] = "Schnellspeichern/-laden",
-    [UI_MENU_QUICKSAVE_DESC] = "Eine Taste speichert das Spiel sofort, eine andere lädt diesen Spielstand (die zwei "
-                               "Zeilen darunter: standardmäßig F6 und F7, wie in Half-Life), ohne Menü auf dem "
+    [UI_MENU_QUICKSAVE_DESC] = "Eine Taste speichert das Spiel sofort, eine andere lädt diesen Spielstand (festgelegt unter Tastenbelegungen: standardmäßig F6 und F7, wie in Half-Life), ohne Menü auf dem "
                                "Bildschirm. Nur Tastatur- und Maustasten, nur Spiel 1.4.3. Schnellspeichern fordert "
                                "vom Spiel eine seiner eigenen automatischen Speicherungen an, ersetzt also die "
                                "älteste automatische Speicherung (der manuelle Spielstand bleibt), behält eine Kopie "
@@ -4802,6 +4823,17 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_REMOVED] = "Licht entfernt (%.0f übrig)",
     [UI_MENU_MAP_TRAVEL] = "Zu Kartenstempeln reisen",
     [UI_MENU_MAP_TRAVEL_DESC] = "Halte auf der Karte den linken Stick gedrückt (Left Ctrl) und drücke A auf einem Stempel oder einer Markierung, um dorthin zu reisen wie zu einem Schrein. Link wird auf den Boden darunter gesetzt: auf eine Himmelsinsel, die Oberfläche oder den Boden der Tiefen, je nach Kartenebene. A allein öffnet weiter das Stempelmenü. Spielversion 1.2.1.",
+    [UI_MENU_TAB_DISPLAY] = "Anzeige",
+    [UI_MENU_TAB_PERFORMANCE] = "Leistung",
+    [UI_MENU_TAB_IMAGE] = "Bildqualität",
+    [UI_MENU_TAB_COLOR_HDR] = "Farbe und HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Spiel und Spielstände",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Kamera und Foto",
+    [UI_MENU_GROUP_PLAY] = "Spiel",
+    [UI_MENU_GROUP_CONTENT] = "Inhalte",
+    [UI_MENU_SEARCH_HINT] = "Einstellung suchen (Strg+F)",
+    [UI_MENU_SECTIONS] = "Zu Abschnitt springen",
+    [UI_MENU_CHANGED_MARK] = "geändert",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -5268,7 +5300,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
                                    "à la taille de l'échelle de l'écran.",
     [UI_MENU_QUICKSAVE] = "Sauvegarde/chargement rapide",
     [UI_MENU_QUICKSAVE_DESC] = "Une touche sauvegarde la partie immédiatement et une autre charge cette sauvegarde "
-                               "(les deux lignes ci-dessous : F6 et F7 par défaut, comme dans Half-Life), sans aucun "
+                               "(réglées dans l’onglet Raccourcis clavier : F6 et F7 par défaut, comme dans Half-Life), sans aucun "
                                "menu à l'écran. Touches du clavier et de la souris uniquement, jeu 1.4.3 uniquement. "
                                "La sauvegarde rapide demande au jeu l'une de ses propres sauvegardes automatiques, "
                                "elle remplace donc la plus ancienne sauvegarde automatique (la sauvegarde manuelle "
@@ -6564,4 +6596,15 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_REMOVED] = "Lumière retirée (%.0f restantes)",
     [UI_MENU_MAP_TRAVEL] = "Voyager vers les tampons de la carte",
     [UI_MENU_MAP_TRAVEL_DESC] = "Sur la carte, maintenez le stick gauche enfoncé (Left Ctrl) et appuyez sur A sur un tampon ou un repère pour vous y téléporter, comme vers un sanctuaire. Link est posé sur le sol en dessous : le haut d’une île céleste, la surface ou le sol des Profondeurs, selon la couche de la carte. A seul ouvre toujours le menu du tampon. Version du jeu 1.2.1.",
+    [UI_MENU_TAB_DISPLAY] = "Affichage",
+    [UI_MENU_TAB_PERFORMANCE] = "Performances",
+    [UI_MENU_TAB_IMAGE] = "Qualité d’image",
+    [UI_MENU_TAB_COLOR_HDR] = "Couleur et HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Jeu et sauvegardes",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Caméra et photo",
+    [UI_MENU_GROUP_PLAY] = "Jeu",
+    [UI_MENU_GROUP_CONTENT] = "Contenu",
+    [UI_MENU_SEARCH_HINT] = "Chercher un réglage (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Aller à la section",
+    [UI_MENU_CHANGED_MARK] = "modifié",
 };
