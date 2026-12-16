@@ -15,7 +15,7 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
 > **1.2.1** is the most tested. **1.4.3** also works. Setup accepts **1.1.0**, which is untested here.
-> **1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
+> **Port 1.5.0 runs earlier game updates. Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
 > The program built on your machine contains game data. Keep it private. We don't provide dumping instructions.
 
 Windows is the supported platform. Each release also has an experimental, untested Linux AppImage: see
@@ -32,7 +32,12 @@ Windows is the supported platform. Each release also has an experimental, untest
 - **[TotK Companion](docs/companion.md)** brings together save backups, mod management, problem reports and
   a searchable map. Open it from the Start menu or *F1 › General › Open the Companion*.
 - **Explore the map** with Hero Path, chest locations, marks and optional ZGW data. Import progress from your old map.
-- **Camera and lighting** gain focus lock, sun rays, smoother reflections and optional SDR film effects.
+- **Lock focus with F5.** Centre your subject, measure once and reframe without autofocus shifting to the background.
+  [Photo controls](#free-camera-and-photo-mode)
+- **Try sun rays and SDR film effects.** Reflections shimmer less, indirect lighting looks smoother and contact shadows
+  follow the surface more closely. [Lighting and colour](#lighting-and-colour)
+- **Inspect equipment.** The [inventory camera](#inventory-camera) fits long items in frame and follows the selected armour piece.
+- **Capture a problem with Ctrl+F8** or preview a diagnostics ZIP in Companion. [Choose a report](#reporting-a-problem)
 - **Game compatibility** remains unchanged. This is the port's version number. Game update 1.5.0 is unsupported.
 
 **New in 1.4.9**
@@ -241,6 +246,13 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 | Feature | Where | Game update | Default |
 |---|---|---|---|
+| [TotK Companion](#totk-companion) | General → Companion or applications menu | both | open on demand |
+| [Backup, restore, import, export and edit rupees](docs/companion.md#saves) | Companion → Saves | both | close game to edit |
+| [Install and reorder mods](docs/companion.md#mods) | Companion → Mods | both | changes at next start |
+| [Map, Hero Path and chest locations](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
+| [Lock focus at the centre of the frame](#free-camera-and-photo-mode) | Free camera → Depth of field, `F5` | both | autofocus, blur off |
+| [Sun rays](#lighting-and-colour) | Lighting → Atmosphere | both | 0% |
+| [Vignette, film grain and chromatic aberration](#lighting-and-colour) | Color → Film look | both | 0%, SDR only |
 | [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Camera | both | off |
 | [Western button layout](docs/settings-gallery.md#button-layout) (A on the bottom, attack on the left), also on Keybinds | Controls, Keybinds | both | auto |
 | Xbox and PlayStation button prompts, now with ZGW too | Controls › Button prompts | both | Nintendo |
@@ -255,7 +267,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [DualSense adaptive triggers, lightbar colour, battery level](docs/settings-gallery.md#controls) | Controls | both | off |
 | [TKMM mod options and loose-folder mods](docs/mods.md) | Mods | both | the mod's defaults |
 | [Community benchmark](#community-performance) | Screen; `Ctrl+F11` | both | — |
-| [Problem reports](docs/tester-guide.md#save-a-problem-report): the last 20 s as video, screenshot, log and settings in one zip | Advanced; `Ctrl+F8` | both | recorder off |
+| [Problem reports](docs/tester-guide.md#save-a-problem-report): screenshot, log and settings with optional 20-second video | Advanced; `Ctrl+F8` | both | recorder off |
 | Device-matched first-start preset, *Recommended for this PC* | Setup; Screen | both | detected |
 | Save backups: commit and start-up snapshots | General | both | 3 and 10 kept |
 | Mute and frame cap in the background | Sound, General | both | mute on, cap off |
@@ -296,6 +308,20 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 [Browse every tab with screenshots](docs/settings-gallery.md) · [Look up a setting by name](docs/settings-menu.md)
 
+### TotK Companion
+
+Open **F1 → General → Companion → Open the Companion** while playing, or launch **TotK Companion** from
+the Windows Start menu or Linux applications menu with the game closed. [See the menu](docs/settings-gallery.md#totk-companion).
+
+- **[Saves](docs/companion.md#save-manager)** shows slots and backups while you play. Close the game to create a named
+  backup, restore one, import a folder or ZIP, export a ZIP or [edit rupees](docs/companion.md#edit-rupees).
+- **[Mods](docs/companion.md#mods)** accepts ZIP, 7z, RAR and TKMM `.tkcl` files. Browse GameBanana or open Nexus Mods
+  for manual downloads. Save the order and switches before restarting. **Put back** recovers a removed mod.
+- **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Switch between Sky,
+  Surface and Depths, review Hero Path, hide completed locations or import old map progress. Live tracking requests
+  coordinates temporarily and leaves your feed setting unchanged.
+- **[Report a problem](#reporting-a-problem)** lets you inspect the files before creating a ZIP.
+
 ### Texture packs
 
 Open **F1 → Texture packs → Get it on Nexus Mods** and download the full HDPacks 4K archive.
@@ -317,6 +343,20 @@ from the `fonts` folder. [See them side by side](docs/settings-gallery.md#menu-t
 Put a PNG, JPG, BMP or TGA in `backgrounds` beside `totk.exe`. Open **F1 → General**, select **Reload list**,
 then choose **Background image**. Adjust **Fit**, **Darken** and **Blur** while the menu is open.
 Choose **Off** to see the game behind the menu again. [See the controls](docs/settings-gallery.md#menu-backgrounds)
+
+### Lighting and colour
+
+Try **F1 → Lighting → Atmosphere → Sun rays** outdoors with the sun behind trees. Clouds soften the beams and
+they disappear indoors. Under **Color → Film look**, add a vignette for darker corners, moving film grain or
+chromatic aberration for colour fringes. All four sliders start at zero and reach 100%. The three film effects
+work in SDR and leave the HUD and menus clean.
+
+Existing lighting options also benefit. XeGTAO and contact shadows follow the game's surface shading. Screen-space
+GI blends several frames to reduce speckling. Reflections use the surrounding scene when an object leaves the
+screen. Water keeps the game's own reflections. [Graphics guide](docs/graphics-suite.md)
+
+On game 1.2.1, the cloth fix now keeps capes and tunics flexible above 30 fps as it does on 1.4.3.
+The separate **Flowing garments** option still requires game 1.4.3.
 
 ### Graphics suite
 
@@ -355,13 +395,19 @@ sliders on the same tab. [Screenshot](docs/settings-gallery.md#first-person-came
 
 ### Inventory camera
 
-Turn on **F1 → Camera → Inventory camera** (game 1.2.1 or 1.4.3, off by default) and the inventory's Link is framed by
-the item under the cursor: a weapon in his right hand, a bow or shield in his left, armour on his upper body. **L3**
+Turn on **F1 → Camera → Inventory camera** (game 1.2.1 or 1.4.3, off by default) to frame the highlighted equipment.
+The camera centres weapons, bows and shields and adjusts the framing to their size. Armour moves the view to the
+head, torso or legs according to the selected piece. **L3**
 (Left Ctrl) switches between the item's shot and the whole of Link. The camera also moves on its own after *Show item
 after* seconds (10 by default), and *Camera glide time* sets how smoothly it moves.
 [Settings](docs/settings-gallery.md#inventory-camera)
 
 ### Free camera and photo mode
+
+**Focus lock.** Enable depth of field, centre your subject and press **F5** or choose **Measure focus distance**.
+Focus switches to Manual and holds that distance while you move. Measure again for a new subject, type a distance,
+or select **Reset focus distance** for 8 m. Choose Auto to resume autofocus. Rebind F5 or assign a controller
+combination on **Keybinds**.
 
 Orbit, Dutch roll, live field of view, hide-HUD, slow motion that keeps the game's physics sane, a keyframe path
 recorder and bokeh depth of field. The game keeps running while you use it. Controls:
@@ -597,6 +643,13 @@ You can also post ideas in the `#feature-suggestions` forum on the [Discord serv
 commit is announced too.
 
 ## Reporting a problem
+
+| What you need | How to save it |
+|---|---|
+| A screenshot of something that just happened | Press **Ctrl+F8** or use **Advanced → Save problem report**. The [capture ZIP](docs/tester-guide.md#save-a-problem-report) includes logs and settings. Enable **Problem recorder** beforehand for the last 20 seconds of video. |
+| Diagnostics you can preview, including after a crash | Open **General → Companion → Report a problem** or launch [Companion](docs/companion.md#report-a-problem) with the game closed. Review the files and save the ZIP to your Desktop. It excludes screenshots and saves. |
+
+Review either archive for personal information before sharing it.
 
 Open an [issue](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues) with:
 

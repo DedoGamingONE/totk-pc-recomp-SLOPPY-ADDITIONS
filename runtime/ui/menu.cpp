@@ -79,7 +79,7 @@ double frame_step_limit_hz(void);
 uint64_t gfx_presents_shown(void);   // gfx_present.c
 int gfx_frame_gen_live(void);        // vk_backend.c
 extern const int rt_game_version;
-extern const char rt_port_version[];
+extern const char rt_port_label[];
 void cheats_frame(uint64_t frame);   // cheats.c
 bool tab_cheats(float scale);        // ui/cheats_tab.cpp; true: restart into the rebuild
 // audren.h pulls in cpu.h through host.h: the one call the Sound tab needs from it, as declared there.
@@ -2001,7 +2001,9 @@ static bool rows_updates(bool switched_on) {
     update_status(&st);
     if (switched_on && !st.running && st.state != UPDATE_READY)
         update_run("prepare");   // Automatic updates switched on: the first download need not wait for the next start
-    const char *version = st.latest[0] ? st.latest : st.local;
+    char version[sizeof st.latest];
+    const char *release = st.latest[0] ? st.latest : st.local;
+    snprintf(version, sizeof version, "%.*s", (int)strspn(release, "0123456789."), release);
     char value[128] = "", note[352] = "";
     switch (st.state) {
     case UPDATE_NONE: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_NEVER)); break;
@@ -2298,7 +2300,7 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_BUILD);
     char game[16], version[96];
     snprintf(game, sizeof game, "%d.%d.%d", rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10);
-    snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_version, game);
+    snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_label, game);
     opt_text_row("##version", menu_text(UI_MENU_VERSION_LABEL), version, menu_text(UI_MENU_VERSION_NOTE),
                  menu_text(UI_MENU_VERSION_DESC), false);
 
@@ -3856,7 +3858,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         ver_fmt = menu_text(UI_MENU_VERSION);
         char game[16];
         snprintf(game, sizeof game, "%d.%d.%d", rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10);
-        snprintf(ver, sizeof ver, ver_fmt, rt_port_version, game);
+        snprintf(ver, sizeof ver, ver_fmt, rt_port_label, game);
     }
     ImGui::TextDisabled("%s", ver);
     if (ImGui::BeginTable("##perft", 4, ImGuiTableFlags_SizingFixedFit)) {
@@ -4051,7 +4053,7 @@ static void perf_pipeline_draw(const MenuTarget *t, float scale) {
     res_sizes(out, scene);
     ImGui::TextColored(ImVec4(0.98f, 0.85f, 0.42f, 1.0f), "PIPELINE PROFILER");
     ImGui::SameLine();
-    ImGui::TextDisabled("v%s · %d.%d.%d · %ux%u (scene %ux%u)", rt_port_version,
+    ImGui::TextDisabled("v%s · %d.%d.%d · %ux%u (scene %ux%u)", rt_port_label,
                         rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10,
                         out[0], out[1], scene[0], scene[1]);
 

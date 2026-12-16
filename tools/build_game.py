@@ -495,7 +495,10 @@ def module_glue(layout, linked, hashes, paths, version, plugins=None, plt=()):
     for name in ('exefs', 'romfs', 'profile'):
         out.append(f'const char rt_default_{name}[] = {c_string(paths[name].as_posix())};')
     number = int(DISPLAY_VERSIONS[version].replace('.', '')) if version in DISPLAY_VERSIONS else 0   # 1.4.3 -> 143
-    out += [f'const int rt_game_version = {number};', f'const char rt_port_version[] = {c_string(port_version())};', '']
+    release = port_version()
+    out += [f'const int rt_game_version = {number};',
+            f'const char rt_port_version[] = {c_string(release)};',
+            f'const char rt_port_label[] = {c_string(display_version(release))};', '']
     return '\n'.join(out)
 
 
@@ -506,17 +509,29 @@ def port_version():
     return path.read_text(encoding='utf-8').strip() if path.is_file() else 'unknown'
 
 
+def display_version(release):
+    """The version players see. A release shows its number only ('1.5.0-custom+3b9a51df' -> '1.5.0'); a test build
+    shows the release it was made on and its branch ('1.5.0-tkmm-native-support+3b9a51df' -> '1.5.0
+    (tkmm-native-support)'), the names tools/make_custom_setup.py custom_version stamps. Logs and the update check
+    keep the full release string."""
+    m = re.match(r'v?(\d+(?:\.\d+)*)(?:-([^+]*))?', release)
+    if not m:
+        return release
+    tag = m.group(2)
+    return m.group(1) if tag in (None, '', 'custom') else f'{m.group(1)} ({tag})'
+
+
 VERSION_HEADER = 'totk_version.h'
 
 
 def version_header(version):
     """totk_version.h, read by runtime/versioninfo.inc (the VERSIONINFO of totk.exe and TotK-Setup.exe): the leading
-    dotted numbers of version as the four numbers of FILEVERSION (missing ones 0) and version as text. Antivirus
+    dotted numbers of version as the four numbers of FILEVERSION (missing ones 0) and the display version as text. Antivirus
     heuristics count an exe without version information against it, and every player's totk.exe is a new unsigned file."""
     m = re.match(r'\d+(?:\.\d+){0,3}', version)
     numbers = [int(n) & 0xFFFF for n in m.group().split('.')] if m else []
     numbers += [0] * (4 - len(numbers))
-    text = ''.join(c if ' ' <= c <= '~' and c not in '"\\' else '_' for c in version)
+    text = ''.join(c if ' ' <= c <= '~' and c not in '"\\' else '_' for c in display_version(version))
     return ('/* Written by tools/build_game.py version_header; included by runtime/versioninfo.inc. */\n'
             f'#define TOTK_VERSION_NUMBERS {",".join(map(str, numbers))}\n'
             f'#define TOTK_VERSION_TEXT "{text}"\n')
