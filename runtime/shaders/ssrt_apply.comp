@@ -10,6 +10,8 @@ layout(binding = 2) uniform sampler2D u_depth;                  // full-res R32F
 layout(binding = 3) uniform sampler2D u_albedo;                 // full-res G-buffer albedo (R8G8B8A8_SRGB)
 layout(binding = 4, r11f_g11f_b10f) uniform image2D u_scene;    // full-res lit HDR scene (updated in place)
 layout(binding = 5) uniform sampler2D u_normal;                 // G-buffer slot 3, packed smoothness in alpha
+layout(binding = 6) uniform sampler2D u_class;                  // G-buffer slot 0: object classes (green 125/253 a
+                                                                // character); the depth view (green 0) when missing
 
 layout(push_constant) uniform ApplyPC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
@@ -72,6 +74,12 @@ void main() {
         // Match cel_off.frag main: the low two bits are flags. Fade sharp reflections out on rough surfaces.
         int packed_alpha = int(round(texelFetch(u_normal, px, 0).a * 255.0));
         float smoothness = float(packed_alpha & 252) * 0.004;
+        // Character skins and cloth paint strokes into the smoothness (ZGW's skin, some of the game's own): on a
+        // character pixel with neither the metallic bits (albedo.w & 248) nor the SSS flag (& 2) the smoothness is
+        // taken as cel_off.frag main takes it, rough 0.78, which gives no gloss below.
+        int cls_g = int(texelFetch(u_class, px, 0).g * 255.0 + 0.5);
+        int aw_bits = int(round(texelFetch(u_albedo, px, 0).a * 255.0));
+        if ((cls_g == 125 || cls_g == 253) && (aw_bits & 250) == 0) smoothness = min(smoothness, 0.22);
         float gloss = smoothstep(0.35, 0.9, smoothness);
         ssr_w = clamp(ssr.a, 0.0, 0.85) * gloss * gloss;
     }

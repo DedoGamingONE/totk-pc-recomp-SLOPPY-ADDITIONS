@@ -35,8 +35,8 @@ world's tonemap from those.
 | Target | Format | Content |
 |---|---|---|
 | G-buffer slot 0 | RGBA8 | object classes: green 125 or 253 a character, green 32 pool water, red 51 the sea's surface |
-| G-buffer slot 1 | RGBA8 sRGB | albedo |
-| G-buffer slot 3 | RGBA8 | the packed shading normal and the smoothness (missing in some eight-slot passes) |
+| G-buffer slot 1 | RGBA8 sRGB | albedo; alpha (not sRGB-encoded) holds material bits: `& 248` the metallic or SSS amount, `& 2` the SSS (skin) flag |
+| G-buffer slot 3 | RGBA8 | the packed shading normal and the smoothness, alpha `& 252` (missing in some eight-slot passes). On characters the smoothness carries strokes painted into the texture (ZGW's skin, some of the game's own skins and cloth): read raw they draw white hatching in a specular or reflection term; see "Adding an effect" |
 | Scene colour | B10G11R11 float | linear HDR light; the lighting composites into it and everything up to the bloom draws on it |
 | Linear depth | R32F | view distance / far plane; the sky is 1.0 |
 | Hardware depth | D32F | the G-buffer's depth |
@@ -144,7 +144,12 @@ depth, albedo, normal, object classes, the lighting target, the environment cube
 5. The setting: `runtime/cfg.c` (`known[]` in strcmp order, the section map, the defaults), `runtime/ui/menu.cpp`,
    `runtime/ui_text.c` and `.h`, `totk.ini.example`, a cost note in `runtime/ui/gfx_costs.h` (only for a setting on a
    Graphics tab), then `python tools/menu_map.py --write docs/settings-menu.md`.
-6. Check with replay workers 0 and 4, once with `TOTK_VK_VALIDATION=1`, and give it a debug view that shows the
+6. An effect that reads the smoothness (slot 3 alpha) treats painted character surfaces as rough: where slot 0 marks a
+   character (green 125 or 253) and slot 1's alpha has neither metallic bits (`& 248`) nor the SSS flag (`& 2`), take
+   smoothness 0.22 (roughness 0.78). `ssrt_apply.comp` `main` does this for the reflections, keeping glossy floors and
+   ice; `cel_off.frag` `main` uses the same value for every such pixel, and the menu's character view gets its own
+   clamp from `vk_cel.c` `soften_cel_spirv`.
+7. Check with replay workers 0 and 4, once with `TOTK_VK_VALIDATION=1`, and give it a debug view that shows the
    effect alone: cloud cover differs from one start to the next, so two screenshots of the whole picture prove little.
 
 ## Not known yet
