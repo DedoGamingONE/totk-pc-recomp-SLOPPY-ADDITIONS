@@ -1,4 +1,62 @@
 'use strict';
+// Leaflet zoom from which a kind of place is named on the map (0 shows all of Hyrule in about 750 pixels, 2 one
+// 1000-unit cell in 250), or undefined for never. Towns, temples and the large areas name the overview; the smallest
+// spots and the places that also have their own marker wait until the map is close.
+function labelZoom(kind) {
+  if (/^(City|Dungeon|SkyArchipelago|SpotBig)/.test(kind)) return 1;
+  if (/^(Stable|District|SpotMiddle)/.test(kind)) return 2;
+  if (/^SpotSmall/.test(kind)) return 3;
+  if (/^(Shrine|Tower|CheckPoint|CaveEntrance|Shop)/.test(kind)) return 4;
+}
+
+// Place names drawn on one canvas above the map pictures and below the markers, each just under its place's dot. A
+// name that would overlap one drawn before it is left out; places are drawn in order of importance, so the larger
+// place keeps its name.
+const PlaceNames = L.Layer.extend({
+  initialize(places) { this.places = places; },
+  onAdd(map) {
+    this.canvas = L.DomUtil.create('canvas', 'atlas-names');
+    map.getPane('names').appendChild(this.canvas);
+    map.on('move resize viewreset zoomend', this.draw, this);
+    map.on('zoomstart', this.hide, this);
+    this.draw();
+  },
+  onRemove(map) {
+    map.off('move resize viewreset zoomend', this.draw, this);
+    map.off('zoomstart', this.hide, this);
+    this.canvas.remove();
+  },
+  hide() { this.canvas.style.visibility = 'hidden'; },
+  draw() {
+    const map = this._map, size = map.getSize(), ratio = Math.min(devicePixelRatio || 1, 2), zoom = map.getZoom();
+    L.DomUtil.setPosition(this.canvas, map.containerPointToLayerPoint([0, 0]));
+    Object.assign(this.canvas, { width: size.x * ratio, height: size.y * ratio });
+    Object.assign(this.canvas.style, { width: size.x + 'px', height: size.y + 'px', visibility: 'visible' });
+    const ctx = this.canvas.getContext('2d');
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const boxes = [];
+    for (const p of this.places) {
+      if (p.zoom > zoom) continue;
+      const pt = map.latLngToContainerPoint([-p.z, p.x]);
+      if (pt.x < -100 || pt.y < -20 || pt.x > size.x + 100 || pt.y > size.y + 20) continue;
+      const major = p.zoom <= 1, px = major ? (zoom <= 1 ? 12.5 : 14) : 11.5;
+      ctx.font = (major ? '700 ' : '500 ') + px + 'px system-ui, sans-serif';
+      const half = ctx.measureText(p.name).width / 2 + 3, y = pt.y + 6 + px / 2;
+      const box = [pt.x - half, y - px / 2 - 2, pt.x + half, y + px / 2 + 2];
+      if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      boxes.push(box);
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
+      ctx.strokeText(p.name, pt.x, y);
+      ctx.fillStyle = major ? 'rgba(245, 224, 152, 0.95)' : 'rgba(232, 238, 234, 0.88)';
+      ctx.fillText(p.name, pt.x, y);
+    }
+  },
+});
+
 Companion.page('map', {
   title: 'Compendium', order: 4,
   render({ get, post, h, withToken, stale }) {
@@ -77,6 +135,7 @@ Companion.page('map', {
       const chestBox = h('input', { type: 'checkbox', checked: prefs.chests, onchange: () => { keep('chests', chestBox); loadChests(); } });
       const heroBox = h('input', { type: 'checkbox', checked: prefs.hero, onchange: () => { keep('hero', heroBox); loadHero(); } });
       const hideDone = h('input', { type: 'checkbox', checked: prefs.hide_done, onchange: () => { keep('hide_done', hideDone); filter(); } });
+      const namesBox = h('input', { type: 'checkbox', checked: prefs.labels, onchange: () => { keep('labels', namesBox); drawNames(); } });
       const importNote = h('small', { class: 'dim', role: 'status' });
       // The old ZGW-based map's progress and preferences come in only from a file the player picks.
       const importButton = h('button', { onclick: async () => {
@@ -94,12 +153,29 @@ Companion.page('map', {
       const heroNote = h('small', { class: 'dim' });
       main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, source, layer, story, search, kind, progress, slot, saveNote,
         h('label', null, chestBox, ' Treasure chests'), h('label', null, hideDone, ' Hide done places'),
+        h('label', null, namesBox, ' Place names'),
         h('label', null, heroBox, ' Hero Path'), heroNote,
         h('label', null, live, ' Follow live position'), liveNote, importButton, importNote, detail, results));
-      // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels.
+      // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels; zoom 5
+      // draws the game's sharpest map images (api_map.ZOOMS) at 2000 pixels a cell.
       const crs = L.Util.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1/16, 375, -1/16, 312.5) });
       const bounds = [[-5000, -6000], [5000, 6000]];
-      const map = L.map(panel, { crs, minZoom: 0, maxZoom: 5, maxBounds: bounds, preferCanvas: true }).setView([0, 0], 1);
+      const map = L.map(panel, { crs, minZoom: 0, maxZoom: 6, maxBounds: bounds, preferCanvas: true }).setView([0, 0], 1);
+      map.createPane('names').style.zIndex = 350;
+      map.getPane('names').style.pointerEvents = 'none';
+      // One name per place and layer, the most important kinds first.
+      const named = new Map();
+      for (const m of data.markers) {
+        const zoom = labelZoom(m.kind), key = m.layer + '|' + m.name;
+        if (zoom !== undefined && !(named.get(key)?.zoom <= zoom)) named.set(key, { name: m.name, x: m.x, z: m.z, layer: m.layer, zoom });
+      }
+      const placesByLayer = {};
+      for (const p of [...named.values()].sort((a, b) => a.zoom - b.zoom)) (placesByLayer[p.layer] ||= []).push(p);
+      let names;
+      function drawNames() {
+        if (names) names.remove();
+        names = namesBox.checked ? new PlaceNames(placesByLayer[layer.value] || []).addTo(map) : null;
+      }
       const observer = new ResizeObserver(() => map.invalidateSize());
       observer.observe(panel);
       const points = L.layerGroup().addTo(map);
@@ -157,10 +233,10 @@ Companion.page('map', {
       function drawTiles() {
         if (tiles) tiles.remove();
         const key = layer.value;
-        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + key + '/{x}/{y}'),
-          { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 2, maxZoom: 5 }).addTo(map);
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + key + '/{z}/{x}/{y}'),
+          { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 5, maxZoom: 6 }).addTo(map);
       }
-      function switchLayer() { drawTiles(); filter(); drawHero(); }
+      function switchLayer() { drawTiles(); drawNames(); filter(); drawHero(); }
       let chestsLoading = null;
       async function loadChests(then) {
         if (chestBox.checked && !chestList && chestsLoading) { await chestsLoading; if (stale()) return; }
@@ -313,7 +389,7 @@ Companion.page('map', {
               'This place comes from ZGW. Choose Vanilla + ZGW under map data to see it.';
             return;
           }
-          layer.value = chest[0].layer; drawTiles(); filter(); drawHero(); select(chest[0]);
+          layer.value = chest[0].layer; switchLayer(); select(chest[0]);
         });
       } else if (/^ZGW\//.test(want) && data.source !== 'ZGW') {
         // A saved link to mod-only content never loads ZGW by itself.
@@ -323,7 +399,7 @@ Companion.page('map', {
         loadChests(() => {
           const chest = (chestList || []).find(m => m.id === want);
           if (!chest) { detail.textContent = 'This place is unavailable on this map.'; return; }
-          layer.value = chest.layer; drawTiles(); filter(); drawHero(); select(chest);
+          layer.value = chest.layer; switchLayer(); select(chest);
         });
       } else if (want) detail.textContent = kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.';
       if (chestBox.checked && !chestList && !chestsLoading) loadChests();
