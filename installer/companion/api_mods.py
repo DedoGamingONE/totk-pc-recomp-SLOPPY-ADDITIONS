@@ -175,10 +175,45 @@ def _stage(app, query, body):
 @route('POST', '/api/mods/install')
 @_guard
 def _install_staged(app, query, body):
+    """Install one candidate of a stage; keep leaves the stage for another (a package with several variants). A TKMM
+    project is packed into a .tkcl first, which takes a while: that install runs as a job."""
     install = _install(app)
+    sid, index = str(body.get('stage', '')), int(body.get('index', -1))
+    args = (install, sid, index, body.get('name') or None, bool(body.get('replace')), bool(body.get('keep')))
+
+    def work(progress=None):
+        with _locked(app):
+            return mods.install_staged(*args)
+    if mods.staged_is_project(install, sid, index):
+        return _job(work, 'Packing the TKMM project')
+    return 200, work()
+
+
+@route('GET', '/api/mods/options')
+@_guard
+def _options(app, query, body):
+    return 200, mods.options(_install(app), _q(query, 'name'))
+
+
+@route('POST', '/api/mods/options')
+@_guard
+def _set_options(app, query, body):
+    install = _install(app)
+    chosen = body.get('chosen')
     with _locked(app):
-        return 200, mods.install_staged(install, str(body.get('stage', '')), int(body.get('index', -1)),
-                                        body.get('name') or None, bool(body.get('replace')))
+        return 200, mods.set_options(install, str(body.get('name', '')), chosen)
+
+
+@route('POST', '/api/mods/pack')
+@_guard
+def _pack(app, query, body):
+    install = _install(app)
+    name = str(body.get('name', ''))
+
+    def work(progress):
+        with _locked(app):
+            return mods.pack_installed(install, name)
+    return _job(work, f'Packing {name}')
 
 
 @route('POST', '/api/mods/discard')

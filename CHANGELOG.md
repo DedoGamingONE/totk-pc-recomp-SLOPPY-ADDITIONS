@@ -9,8 +9,8 @@ and its 0.5.3 preview (v1.3.6.2 on).
 
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
-- **TotK Companion** opens from General or the applications menu. Manage saves and mods, edit rupees with
-  the game closed, explore the Compendium map and review diagnostics before saving a report.
+- **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
 - **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
 - **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
@@ -71,6 +71,13 @@ The latest setup includes the features below. Each dated entry records what chan
   camera, because the game's depth starts at its near plane and not at the camera. Near the camera that made occlusion
   wider and contact shadows longer than set, and ambient occlusion drew the flat facets of distant rock faces. The
   facets are gone; the rest changes only slightly.
+- **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
+  material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
+  durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from
+  your own game files. Every edit writes only the changed values after a verified backup.
+- **Mod options in the companion:** choose a TKMM `.tkcl` archive's options on the Mods page before the game starts,
+  so the setup merges it with them the first time. TKMM project folders are packed into a `.tkcl` on install (or with
+  **Pack with options**), and a package with several variants installs each one you pick as a mod of its own.
 - **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
   map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
   him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by
