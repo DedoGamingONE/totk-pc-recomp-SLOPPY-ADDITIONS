@@ -70,6 +70,14 @@ The latest setup includes the features below. Each dated entry records what chan
   on used to switch off the renderer's recorder thread, which cost 6 to 10 % of the frame rate whatever the ray tracing
   itself did. The thread now stays on. Ray tracing is still marked as broken (flickering shadows) and stays off by
   default.
+- **Hardware ray tracing traces the real scene (experimental feature):** three faults made its picture of the world
+  mostly wrong. Textured objects were read with the wrong record size and became scrambled triangles (the black blotch
+  on rocks), every object kept only a third of its triangles, and every ray started one metre in front of its surface,
+  which left the ray-traced ambient occlusion blank and made contact shadows impossible. With them fixed, Link, palm
+  fronds and rocks cast sharp shadows and the occlusion shades where things touch. Two parts are now off by default:
+  the static world cache, which can cast shadows from outdated geometry, and the shadow-map casters, which the game's
+  own shadow map already covers (`rt_static_cache`, `hwrt_casters`). New test views `hwrt_debug = 7` and `11` show the
+  traced scene and whether it lies on the visible surfaces. Ray tracing stays off by default.
 - **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
   map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
   him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by

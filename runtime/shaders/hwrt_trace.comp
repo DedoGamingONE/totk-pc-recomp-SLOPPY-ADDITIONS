@@ -14,7 +14,7 @@
 // cross-run comparison is involved, so a difference between R and G can only be the cutout itself.
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-res R32F linear depth (z / zfar)
+layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-res R32F linear depth (see lin_z)
 layout(set = 0, binding = 1, rg16f) uniform writeonly image2D u_out;      // half-res raw RT: r = sun_vis, g = rtao_vis
 layout(set = 0, binding = 2) readonly buffer RtUv {
     vec4 u[];                                                             // per vertex: xy = UV0, zw = octahedral normal
@@ -44,7 +44,14 @@ layout(push_constant) uniform HwrtTracePC {
     vec4 vrow1;  // c4 View row 1: (R10, R11, R12, ty)
     vec4 vrow2;  // c4 View row 2: (R20, R21, R22, tz)
     vec4 alpha;  // x: alpha cutoff (0..1), y: cutout enabled, z: GI flags (bit0 probe, bit1 hit albedo), w: record base
+    vec4 depth;  // x: the camera's near plane in metres
 } pc;
+
+// The view distance of a linear depth value. The game's linear depth is 0 at the near plane and 1 at the far plane,
+// (distance - near) / (far - near); read as distance / far it puts every surface one near plane (1 m) too close to the
+// camera, which left the rays starting in the air in front of the surface they belong to. Measured against the captured
+// triangles: 4 mm apart at 7 m, 12 mm at 47 m.
+float lin_z(float d) { return d * (pc.proj.z - pc.depth.x) + pc.depth.x; }
 
 #define RT_MAT_META_MAX 16384u
 #define RT_DRAW_ALPHA_BIT 8u
@@ -71,7 +78,7 @@ vec3 view_pos(vec2 uv, float z) {
 vec3 pos_at(ivec2 q, ivec2 lim, vec2 inv_full) {
     q = clamp(q, ivec2(0), lim);
     float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * inv_full, max(d * pc.proj.z, 0.05));
+    return view_pos((vec2(q) + 0.5) * inv_full, max(lin_z(d), 0.05));
 }
 
 vec3 normal_at(ivec2 fpx, vec3 p, ivec2 lim, vec2 inv_full) {
@@ -265,15 +272,33 @@ void main() {
     ivec2 fpx = min(hpx * 2, full_lim);
     vec2 uv = (vec2(fpx) + 0.5) * inv_full;
 
-    float d0 = texelFetch(u_depth, fpx, 0).x;
-    if (d0 <= 0.0 || d0 >= 0.999) {
-        imageStore(u_out, hpx, vec4(1.0, 1.0, 0.0, 1.0));
+    // DEBUG=7: the traced scene as the camera would see it, whatever the depth buffer holds: the distance of the first
+    // hit of the per-frame geometry (r) and of the static cells (g) along the pixel's ray, 0 for a miss.
+    if (int(pc.opt.w + 0.5) == 7) {
+        vec3 eye_dir = normalize(view_to_world_rel(view_pos(uv, 1.0)));
+        vec2 t = vec2(0.0);
+        for (int k = 0; k < 2; k++) {
+            rayQueryEXT rq;
+            rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsOpaqueEXT, k == 0 ? 0x01u : 0x02u, vec3(0.0), 0.05, eye_dir, 2000.0);
+            while (rayQueryProceedEXT(rq)) {}
+            if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT)
+                t[k] = rayQueryGetIntersectionTEXT(rq, true);
+        }
+        imageStore(u_out, hpx, vec4(t, 0.0, 1.0));
         return;
     }
 
-    float z0 = d0 * pc.proj.z;
+    // Where nothing is traced the result is "unshadowed, unoccluded"; the scene-match view (11) shows a miss there.
+    vec4 untraced = int(pc.opt.w + 0.5) == 11 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(1.0, 1.0, 0.0, 1.0);
+    float d0 = texelFetch(u_depth, fpx, 0).x;
+    if (d0 <= 0.0 || d0 >= 0.999) {
+        imageStore(u_out, hpx, untraced);
+        return;
+    }
+
+    float z0 = lin_z(d0);
     if (z0 > 145.0) {
-        imageStore(u_out, hpx, vec4(1.0, 1.0, 0.0, 1.0));
+        imageStore(u_out, hpx, untraced);
         return;
     }
 
@@ -326,6 +351,26 @@ void main() {
                 stat_id = 32.0 + float(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true));
         }
         imageStore(u_out, hpx, vec4(live_hit, stat_id, 0.0, 1.0));
+        return;
+    }
+
+    // DEBUG=11: does the traced scene match the picture? One ray from the camera through the pixel, against the
+    // per-frame geometry (r) and against the static cells (g): the distance of the first hit over the distance of the
+    // surface in the depth buffer, 0 for a miss. 1 is a match, less is something in front that the picture does not
+    // show, more is a hole where the surface should be.
+    if (dbg == 11) {
+        float dist_p = length(P);
+        vec3 eye_dir = P / dist_p;
+        vec2 ratio = vec2(0.0);
+        for (int k = 0; k < 2; k++) {
+            rayQueryEXT rq;
+            rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsOpaqueEXT, k == 0 ? 0x01u : 0x02u, vec3(0.0), 0.05, eye_dir,
+                                  dist_p * 1.5 + 1.0);
+            while (rayQueryProceedEXT(rq)) {}
+            if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT)
+                ratio[k] = rayQueryGetIntersectionTEXT(rq, true) / dist_p;
+        }
+        imageStore(u_out, hpx, vec4(ratio, 0.0, 1.0));
         return;
     }
 

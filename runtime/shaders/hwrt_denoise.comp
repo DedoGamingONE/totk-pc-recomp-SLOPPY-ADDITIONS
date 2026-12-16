@@ -14,8 +14,11 @@ layout(binding = 5) uniform sampler2D u_mv;                     // Phase 10C: fu
 layout(push_constant) uniform HwrtDenoisePC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
     vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 3=both), y: strength (0..1.5), z: zfar, w: debug (0..3)
-    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: 0, w: 0
+    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres, w: 0
 } pc;
+
+// The view distance of a linear depth value, 0 at the near plane and 1 at the far plane (hwrt_trace.comp lin_z)
+float lin_z(float d) { return d * (pc.opt.z - pc.flags.z) + pc.flags.z; }
 
 // Jimenez multi-bounce AO approximation so hardware RTAO keeps rich coloured bounce in crevices
 vec3 multi_bounce_ao(float vis, vec3 albedo) {
@@ -46,13 +49,21 @@ void main() {
     if (px.x >= W || px.y >= H) return;
 
     int dbg = int(pc.opt.w + 0.5);
+    if (dbg == 7) {
+        // The traced scene alone (hwrt_trace.comp), sky pixels included: brightness falls with the distance of the
+        // first hit, green for the per-frame geometry, blue for the static cells, black where a ray meets nothing.
+        vec2 t = texelFetch(u_raw, clamp(px / 2, ivec2(0), ivec2(int(pc.size.z) - 1, int(pc.size.w) - 1)), 0).rg;
+        vec2 v = vec2(t.x > 0.0 ? 1.0 / (1.0 + t.x * 0.05) : 0.0, t.y > 0.0 ? 1.0 / (1.0 + t.y * 0.05) : 0.0);
+        imageStore(u_scene, px, vec4(0.0, v.x, v.y, 1.0));
+        return;
+    }
     float d0 = texelFetch(u_depth, px, 0).x;
     if (d0 <= 0.0 || d0 >= 0.999) {
         if (dbg > 0) imageStore(u_scene, px, vec4(dbg_linear(1.0), dbg_linear(1.0), dbg_linear(1.0), 1.0));
         return;
     }
 
-    float z0 = d0 * pc.opt.z;
+    float z0 = lin_z(d0);
     ivec2 hlim = ivec2(int(pc.size.z) - 1, int(pc.size.w) - 1);
     ivec2 flim = ivec2(W - 1, H - 1);
     ivec2 hc = clamp(px / 2, ivec2(0), hlim);
@@ -80,7 +91,7 @@ void main() {
         for (int dx = -2; dx <= 2; dx++) {
             ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
             float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
-            float dz = (dq > 0.0 && dq < 0.999) ? abs(dq * pc.opt.z - z0) * inv_dz : 12.0;
+            float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
             float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
             acc += texelFetch(u_raw, q, 0).rg * w;
             wsum += w;
@@ -109,6 +120,16 @@ void main() {
         float solid_v = clamp(raw.g, 0.0, 1.0);
         float diff = clamp((solid_v - cut_v) * 4.0, 0.0, 1.0);
         imageStore(u_scene, px, vec4(dbg_linear(cut_v), dbg_linear(solid_v), dbg_linear(diff), 1.0));
+        return;
+    }
+    if (dbg == 11) {
+        // Scene match (hwrt_trace.comp): green where the per-frame geometry lies on the pictured surface, blue where a
+        // static cell does (cyan: both), red where either has something in front of it, black where neither has it.
+        vec2 q = texelFetch(u_raw, hc, 0).rg;
+        bvec2 on = bvec2(abs(q.x - 1.0) <= 0.03, abs(q.y - 1.0) <= 0.03);
+        bool front = (q.x > 0.0 && q.x < 0.97) || (q.y > 0.0 && q.y < 0.97);
+        vec3 col = vec3(front ? 0.9 : 0.0, on.x ? 0.8 : 0.0, on.y ? 0.8 : 0.0);
+        imageStore(u_scene, px, vec4(col, 1.0));
         return;
     }
     if (dbg == 8) {

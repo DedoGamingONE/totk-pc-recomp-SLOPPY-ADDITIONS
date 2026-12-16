@@ -603,13 +603,18 @@
 #                                    # (20..150, live). Lower keeps the shadows of what is near and stops thin geometry far
 #                                    # away - masts, fences, banner poles - from ruling long bars across the field at a low
 #                                    # sun, which the game's own shadow map never shades. 120 was the fixed figure before.
-# hwrt_casters = 1                   # 1=also take the ray-traced scene from the sun's shadow-map passes, which draw every
+# hwrt_casters = 0                   # 1=also take the ray-traced scene from the sun's shadow-map passes, which draw every
 #                                    # caster the game shades with, including those behind or above the camera that the
-#                                    # camera's own passes leave out; 0=camera passes only, for an A/B (live)
+#                                    # camera's own passes leave out; 0=camera passes only: the game's own shadow map
+#                                    # shades what is out of view and the rays add the contact detail (live). 1 adds
+#                                    # 300,000 to 500,000 triangles a frame and can fill the capture buffer outdoors
 # hwrt_cascades = 15                 # which shadow-map cascades hwrt_casters takes, bit n = cascade n (0..15, live); the
 #                                    # cascades overlap, so a nearer one adds detail and a farther one reach
-# hwrt_debug = 0                     # 0=composite, 1=sun, 2=AO, 3=both, 8=BLAS heatmap, 9=cutout vs solid, 10=motion
-#                                    # vectors, 12=reprojection offset, 13=history validity, 14=frame count, 15=A/B,
+# hwrt_debug = 0                     # 0=composite, 1=sun, 2=AO, 3=both, 7=the traced scene as the rays see it (green
+#                                    # this frame's geometry, blue the static cells), 8=BLAS heatmap, 9=cutout vs solid,
+#                                    # 10=motion vectors, 11=traced scene against the depth buffer (green or blue = the
+#                                    # first hit lies on the visible surface, red = something in front of it, black =
+#                                    # no geometry there), 12=reprojection offset, 13=history validity, 14=frame count, 15=A/B,
 #                                    # 16=A/B with broken reprojection, 17=GI probe, 18=flat grey, 19=GI term alone,
 #                                    # 20=checkerboard A/B (0..20 live)
 # Hardware RT temporal accumulation (10C): carries the ray-traced signal across frames instead of filtering
@@ -626,7 +631,8 @@
 # rt_alpha_cut = 50                  # alpha percent below which a hit is transparent (0..100; 50 matches the game's cutout) (live)
 # rt_mv = 1                          # 1=full-resolution camera motion vectors for RT (SVGF denoise, reflections), generated even
 #                                    # when no upscaler is armed; 0=skip the pass (live)
-# rt_static_cache = 1                # 1=persistent 64 m world-space static BLAS cell cache for behind-camera RT geometry (live)
+# rt_static_cache = 0                # 1=persistent 64 m world-space static BLAS cell cache for behind-camera RT geometry (live).
+#                                    # Experimental: a cell can keep outdated geometry that casts wrong shadows
 
 # HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with
 # colour management; without it the picture stays SDR). The game's tonemap keeps highlights up to hdr_peak_nits (your

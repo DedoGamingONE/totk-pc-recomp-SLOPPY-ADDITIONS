@@ -27,15 +27,18 @@
 #include "vk_scene.h"
 
 // Phase 10B: a vertex record is clip_pos (16 B) plus the UV0 vec4 (16 B) when the draw's fragment stage samples a
-// material texture with an interpolated varying; draws without one keep the 16-byte position-only record. The ring is
-// sized for the wider record: 1048576 triangles x 96 B = 96 MiB, the same order as the 72 MiB Phase 10A ring.
-#define HWRT_MAX_XFB_TRIS   1048576u
+// material texture with an interpolated varying; draws without one keep the 16-byte position-only record. The buffer
+// is sized for the wider record: 1572864 triangles x 96 B = 144 MiB. The camera's passes alone ask for 670,000 to
+// 780,000 triangles in four outdoor scenes and 1,130,000 at the Lightning Temple's entrance (2026-12-16, the count
+// in the "vk_hwrt: casters" log line); the cascades add 500,000 or more. A draw that finds the buffer full is not
+// captured, and the terrain pass is the last camera pass, so an overflow takes the ground out first.
+#define HWRT_MAX_XFB_TRIS   1572864u
 #define HWRT_XFB_BYTES      ((VkDeviceSize)HWRT_MAX_XFB_TRIS * 96ull)
 #define HWRT_XFB_STRIDE_MAX 32u
 #define HWRT_RT_UV_BYTES    ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 48ull)  // 3 x vec4: UV0 + packed normal
-#define HWRT_MAX_BLAS_TRIS  1048576u                                   // 1M BLAS tris (~36 MiB packed float3)
+#define HWRT_MAX_BLAS_TRIS  HWRT_MAX_XFB_TRIS                          // every captured triangle is a BLAS primitive
 #define HWRT_RT_VERT_BYTES  ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 36ull) // 36 bytes/tri (3 * vec3)
-#define HWRT_TRI_META_BYTES ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 4ull)  // 4 MiB per-tri flags + mat_id
+#define HWRT_TRI_META_BYTES ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 4ull)  // per-tri flags + mat_id
 
 typedef struct {
     int mode;         // startup-constant: 0=off, 1=rtao, 2=shadows, 3=both
@@ -49,6 +52,26 @@ typedef struct {
     int casters;      // 0|1 capture the sun's shadow cascade passes too (live)
     unsigned cascades; // bit n: capture cascade layer n (live, default all four)
 } HwrtSnap;
+
+// TOTK_HWRT_AB names one change the B blocks of an A/B run (TOTK_AB, perf.c rt_ab) make to the settings, so that one
+// start of the game measures or shows both sides in the same weather: "off" idles ray tracing (no capture, no trace),
+// "nocache" drops the static cells, "nocasters" the cascade capture, "noalpha" the cutout test. Read once; without
+// TOTK_AB every frame is an A frame.
+enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA };
+
+static int hwrt_test(void) {
+    static int mode = -1;
+    int m = __atomic_load_n(&mode, __ATOMIC_ACQUIRE);
+    if (m >= 0) return m;
+    static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha"};
+    const char *v = cfg_get("TOTK_HWRT_AB");
+    int want = HWRT_AB_NONE;
+    for (int i = 1; v && i < (int)(sizeof names / sizeof *names); i++)
+        if (!strcmp(v, names[i])) want = i;
+    if (want) rt_log("vk_hwrt: the B blocks of an A/B run change: %s (TOTK_HWRT_AB)", names[want]);
+    __atomic_store_n(&mode, want, __ATOMIC_RELEASE);
+    return want;
+}
 
 static struct {
     int mode_cached;  // -1 until queried
@@ -121,10 +144,13 @@ static HwrtSnap read_snap(void) {
             // why the picture disagreed with the rest of the art. 60 m keeps every nearby caster.
             s->shadow_dist = clampf((float)cfg_double("TOTK_HWRT_SHADOW_DIST"), 20.0f, 150.0f);
             // The G-buffer passes hold only what the camera's own culling kept, so a caster behind the camera or above
-            // the frame was missing from the BLAS and its shadow with it. The sun's shadow map draws exactly the
-            // casters the game itself shades with, wherever they are relative to the camera.
+            // the frame is missing from the BLAS and its shadow with it. The sun's shadow map draws exactly the
+            // casters the game itself shades with, wherever they are relative to the camera. Off unless asked for:
+            // the four cascades ask for 500,000 triangles or more on top of the camera's (HWRT_MAX_XFB_TRIS has the
+            // figures), and the game's own shadow map already shades what the camera cannot see. The ray-traced term
+            // adds the contact detail that map is too coarse for.
             const char *cv = cfg_value("TOTK_HWRT_CASTERS");
-            s->casters = cv && *cv ? (atoi(cv) != 0) : 1;
+            s->casters = cv && *cv ? (atoi(cv) != 0) : 0;
             const char *lv = cfg_value("TOTK_HWRT_CASCADES");
             s->cascades = lv && *lv ? (unsigned)atoi(lv) & 15u : 15u;
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
@@ -132,7 +158,15 @@ static HwrtSnap read_snap(void) {
         }
         plat_mutex_unlock(&P.lock);
     }
-    return P.snap[__atomic_load_n(&P.cur, __ATOMIC_ACQUIRE)];
+    HwrtSnap s = P.snap[__atomic_load_n(&P.cur, __ATOMIC_ACQUIRE)];
+    int test = hwrt_test();
+    if (test && rt_ab()) {
+        if (test == HWRT_AB_OFF) s.mode = 0;
+        else if (test == HWRT_AB_NOCACHE) s.static_cache = 0;
+        else if (test == HWRT_AB_NOCASTERS) s.casters = 0;
+        else if (test == HWRT_AB_NOALPHA) s.alpha_test = 0;
+    }
+    return s;
 }
 
 int vk_hwrt_wanted(void) {
@@ -146,10 +180,18 @@ static struct {
     int tried, ok, logged_init, logged_world, logged_cells;
     int frame_started;
     VkDeviceSize xfb_cursor;
+    int xfb_cleared_once;
     // Triangles streamed this frame. Records are 48 or 96 bytes a triangle depending on the draw, so the byte cursor
     // does not count them: the compactor numbers triangles by this and finds each one's bytes through its slice.
     uint32_t tri_cursor;
     uint32_t frame_draws;
+    uint32_t frame_overlay;   // camera-pass draws of the frame left out because they do not write depth
+    // Triangles the frame's draws asked for, whether or not the capture buffer had room: [0..2] the first three camera
+    // passes that captured (the last also takes any later one), [3] the cascades. The log line compares them with
+    // what was captured, which is how an overflow shows and which pass it cut.
+    uint64_t want[4];
+    uint32_t cam_pass;
+    uint32_t frame_capped;    // draws of the frame cut at the per-draw limit
     uint32_t frame_idx;
     uint64_t draws_seen, draws_alpha_state, draws_scan_kill, draws_flagged;
     uint64_t draws_alpha_tex, draws_alpha_view, draws_alpha_slot;
@@ -490,7 +532,7 @@ static int init_hwrt(VkCtx *c) {
     }
 
     VkPushConstantRange pr_comp = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 80};
-    VkPushConstantRange pr_tr   = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 128};
+    VkPushConstantRange pr_tr   = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 144};
     VkPushConstantRange pr_den  = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkDescriptorSetLayout tr_sets[3] = {H.dsl_trace0, vk_rt_scene_tlas_dsl(), vk_rt_mat_dsl()};
     VkPipelineLayoutCreateInfo lc = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
@@ -668,10 +710,11 @@ static int cascade_inverse(VkExec *ex, const double **inv) {
 
 int vk_hwrt_pass_prepare(VkExec *ex) {
     if (!vk_hwrt_xfb_enabled() || !ex || ex->chunked) return 0;
+    HwrtSnap s = read_snap();
+    if (!s.mode) return 0;   // idled by the A/B switch: nothing is captured, vk_hwrt_exec returns at once
     VkScenePassKind kind = vk_scene_classify_pass(ex);
     int cap = kind == SCENE_PASS_GBUF ? 1 : 0;
     if (kind == SCENE_PASS_SHADOW) {
-        HwrtSnap s = read_snap();
         uint32_t layer = ex->depth.base_layer;
         if (s.casters && layer < 4 && (s.cascades & (1u << layer))) cap = 2;
         H.cas_addr = 0;
@@ -694,7 +737,11 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
                     VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
                     VK_PIPELINE_STAGE_2_TRANSFER_BIT,
                     VK_ACCESS_2_TRANSFER_WRITE_BIT);
-        vkCmdFillBuffer(ex->cb, H.xfb_buf, 0, HWRT_XFB_BYTES, 0);
+        // Only the bytes the frame before streamed into can be non-zero: every frame clears what the one before it
+        // wrote, so the rest of the buffer is still zero from its own last clear (or from the first, which is whole).
+        VkDeviceSize dirty = H.xfb_cleared_once ? H.xfb_cursor : HWRT_XFB_BYTES;
+        H.xfb_cleared_once = 1;
+        if (dirty) vkCmdFillBuffer(ex->cb, H.xfb_buf, 0, dirty, 0);
         vkCmdFillBuffer(ex->cb, H.stats_buf, 0, 80, 0);
         mem_barrier(ex->cb,
                     VK_PIPELINE_STAGE_2_TRANSFER_BIT,
@@ -707,18 +754,29 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
         H.xfb_cursor = 0;
         H.tri_cursor = 0;
         H.frame_draws = 0;
+        H.frame_overlay = 0;
+        memset(H.want, 0, sizeof H.want);
+        H.cam_pass = 0;
+        H.frame_capped = 0;
         H.frame_started = 1;
         memset(H.cas_draws, 0, sizeof H.cas_draws);
         memset(H.cas_tris, 0, sizeof H.cas_tris);
         H.cas_refused = H.cas_full = 0;
         vk_rt_scene_frame_begin();
     }
+    if (cap == 1) H.cam_pass++;
     return cap;
 }
 
 void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances, uint32_t vs_ubo_mask,
-                        const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state) {
+                        const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state, int solid) {
     if (!ex || !ex->hwrt_pass_cap || !H.ok) return;
+    // Camera-pass draws without depth write are not captured (hwrt_begin in vk_exec_draw.c says why). The cascade
+    // passes hold casters only.
+    if (!solid && ex->hwrt_pass_cap == 1) {
+        H.frame_overlay++;
+        return;
+    }
     uint64_t tris = tri_upper_bound(prim, count, instances);
     if (!tris) return;
     const double *xform = NULL;
@@ -726,14 +784,18 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
         H.cas_refused++;
         return;
     }
+    H.want[xform ? 3 : H.cam_pass >= 3 ? 2 : H.cam_pass ? H.cam_pass - 1 : 0] += tris;
     // Cap any single giant instanced draw slice so one foliage batch never exhausts the whole frame budget
-    if (tris > 131072ull) tris = 131072ull;
+    if (tris > 131072ull) tris = 131072ull, H.frame_capped++;
     uint32_t stride = rt && rt->stride ? rt->stride : 16u;
     if (stride < 16u || stride > HWRT_XFB_STRIDE_MAX) stride = 16u;
     uint32_t uv_off = stride > 16u ? 16u : 0xffffffffu;
-    VkDeviceSize rem = HWRT_XFB_BYTES > H.xfb_cursor ? ((HWRT_XFB_BYTES - H.xfb_cursor) / stride) * stride : 0;
-    if (rem < stride) return;
-    VkDeviceSize bytes = (VkDeviceSize)tris * stride;
+    // A triangle is three records. The range used to be tris * stride, a third of that, and transform feedback stops
+    // at the end of its range: every draw lost the last two thirds of its triangles.
+    VkDeviceSize tri_bytes = 3ull * stride;
+    VkDeviceSize rem = HWRT_XFB_BYTES > H.xfb_cursor ? ((HWRT_XFB_BYTES - H.xfb_cursor) / tri_bytes) * tri_bytes : 0;
+    if (rem < tri_bytes) return;
+    VkDeviceSize bytes = (VkDeviceSize)tris * tri_bytes;
     if (bytes > rem) bytes = rem;
     VkDeviceSize off = H.xfb_cursor;
     uint32_t ntris = (uint32_t)(bytes / stride / 3u);
@@ -1000,11 +1062,14 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
 
     if ((H.frame_idx % 600u) == 30u)
         rt_log("vk_hwrt: casters %s: cascade draws %u/%u/%u/%u, tris %u/%u/%u/%u, half-width %.0f/%.0f/%.0f/%.0f m, "
-               "refused %u, table full %u; slices %u; xfb %u of %u tris",
+               "refused %u, table full %u; slices %u; xfb %u of %u tris, asked for %llu/%llu/%llu by the camera passes "
+               "and %llu by the cascades, %u draws cut at 131072; %u valid triangles the frame before; %u draws without "
+               "depth write left out",
                s.casters ? "on" : "off", H.cas_draws[0], H.cas_draws[1], H.cas_draws[2], H.cas_draws[3],
                H.cas_tris[0], H.cas_tris[1], H.cas_tris[2], H.cas_tris[3], (double)H.cas_extent[0],
                (double)H.cas_extent[1], (double)H.cas_extent[2], (double)H.cas_extent[3], H.cas_refused, H.cas_full,
-               n_slices, raw_tris, HWRT_MAX_XFB_TRIS);
+               n_slices, raw_tris, HWRT_MAX_XFB_TRIS, (unsigned long long)H.want[0], (unsigned long long)H.want[1],
+               (unsigned long long)H.want[2], (unsigned long long)H.want[3], H.frame_capped, prev_stats[0], H.frame_overlay);
 
     // 4. Pass 2: Hardware rayQueryEXT trace in camera-centered world space against multi-instance TLAS
     mem_barrier(cb, ASB, VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
@@ -1043,7 +1108,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_tr[2]}};
     rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 0, 6, w_tr);
     float cone_tan = 0.006f + s.softness * 0.052f;
-    float tr_pc[32] = {
+    float tr_pc[36] = {
         j->pc[0], j->pc[1], j->pc[2], (float)s.mode,
         cam->sun_world[0], cam->sun_world[1], cam->sun_world[2], cone_tan,
         (float)H.hw, (float)H.hh, (float)W, (float)Hh,
@@ -1057,7 +1122,8 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
         // alpha.z packs the GI switches: bit 0 the probe, bit 1 the hit albedo image exists. Both are read per frame; the
         // albedo bit is what makes the probe fall back to the primary pixel instead of sampling a depth view as colour.
         (float)(((cfg_double("TOTK_HWRT_GI") > 0.5) ? 1 : 0) | (alb_view ? 2 : 0)),
-        (float)((H.frame_idx & 3u) * RT_MAT_META_MAX)};
+        (float)((H.frame_idx & 3u) * RT_MAT_META_MAX),
+        j->fr.znear, 0.0f, 0.0f, 0.0f};
     H.frame_idx++;
     vkCmdPushConstants(cb, H.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tr_pc, tr_pc);
     vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);
@@ -1233,7 +1299,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
     float den_pc[12] = {
         (float)W, (float)Hh, (float)H.hw, (float)H.hh,
         (float)s.mode, s.strength, j->pc[2], (float)s.debug,
-        sun_view ? 1.0f : 0.0f, alb_view ? 1.0f : 0.0f, 0.0f, 0.0f};
+        sun_view ? 1.0f : 0.0f, alb_view ? 1.0f : 0.0f, j->fr.znear, 0.0f};
     vkCmdPushConstants(cb, H.l_den, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof den_pc, den_pc);
     vkCmdDispatch(cb, (W + 7u) / 8u, (Hh + 7u) / 8u, 1);
     vk_prof_end(cb, &p_den, 1);

@@ -247,18 +247,30 @@ The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605
 ### Hardware ray tracing (experimental)
 
 Tier 2 path on `VK_KHR_ray_query` and `VK_KHR_acceleration_structure`: **RTAO** and **RT sun shadows** from a
-per-frame **BLAS + TLAS**, a world-space **64 m static spatial-cell BLAS cache** for geometry behind the camera,
-alpha-tested cutouts, and temporal accumulation.
+per-frame **BLAS + TLAS** of what the camera's own passes draw, alpha-tested cutouts, and temporal accumulation. Two
+further sources of geometry are off by default: the sun's shadow-map passes (`hwrt_casters`), which add the casters
+outside the view, and a world-space **64 m static spatial-cell BLAS cache** (`rt_static_cache`) for geometry behind
+the camera. The game's own shadow map shades what the camera cannot see; the rays add the contact detail that map is
+too coarse for.
 
 - `hwrt = rtao | shadows | both`; the mode needs a restart. The strength, softness and shadow reach are live.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
   `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
   default **60**) and `hwrt_temporal` / `hwrt_gi`.
-- **Cost:** 0.9 to 1.8 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
-  2026-12-16): about half is the per-frame BLAS build, then the trace. The replay's recorder thread (`vk_rec.c`)
+- **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
+  2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
+  (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and
+  the capture buffer (1,572,864 triangles) overflowed in one of the five scenes with it. The "vk_hwrt: casters" log
+  line gives a frame's counts: what each pass asked for and what was captured. The replay's recorder thread (`vk_rec.c`)
   stays on with ray tracing: the capture's transform feedback calls are recorder packets (`rec_xfb_begin`,
   `rec_xfb_end`), and only the acceleration structure builds, a few a frame, wait for the recorder. Before that
   change ray tracing switched the recorder off, which cost 6 to 10 % of the frame rate in those scenes.
+- **Test views** (`hwrt_debug`, live): 1 the sun's visibility, 2 the occlusion, 7 the scene as the rays see it (one ray
+  a pixel from the camera: green is this frame's geometry, blue the static cells, brighter is nearer), 11 the traced
+  scene against the depth buffer (green or blue where the first hit lies on the visible surface within 3 %, red where
+  something is in front of it, black where no geometry is). View 11 is the check that the capture is complete and in
+  the right place: cutout cards read red, everything else should be green. `hwrt_ab = off | nocache | nocasters |
+  noalpha` with `ab = <seconds>` switches that part off in the B blocks of one run ([settings.md](settings.md)).
 - **Known issue.** Release 1.4 fixed missing objects, but shadows still flicker. The [Lighting tab](settings-gallery.md#lighting)
   marks hardware ray tracing as broken. Leave it off.
 
