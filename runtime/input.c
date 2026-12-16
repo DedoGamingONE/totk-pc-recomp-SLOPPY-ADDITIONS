@@ -1118,6 +1118,34 @@ static int hud_toggle_key(void) {
     return key;
 }
 
+// TOTK_DOF_MEASURE_PAD (live): gamepad combo that locks the depth of field focus on the centre of the frame, none by
+// default. Under lock.
+static uint32_t dof_measure_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_DOF_MEASURE_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_DOF_MEASURE_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_DOF_MEASURE_KEY (live): key that locks the depth of field focus, f5 by default; none for no key. Under lock.
+static int dof_measure_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_DOF_MEASURE_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_DOF_MEASURE_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 static float trigger_unit(int16_t v) {   // 0..1 past a 5 % dead zone
     float t = v / 32767.0f;
     return t < 0.05f ? 0 : (t - 0.05f) / 0.95f;
@@ -1259,6 +1287,30 @@ static int input_hud_toggle_gate(int key_down, int act) {
     return fire;
 }
 
+// The depth of field focus lock (vk_dof.c vk_dof_measure_hotkey): a fresh press of TOTK_DOF_MEASURE_KEY or
+// TOTK_DOF_MEASURE_PAD, in play and in the free camera, not while the menu or a text entry is open (the menu has its
+// own Measure row). Under lock; the caller acts after unlocking.
+static int input_dof_measure_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = dof_measure_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1;
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    return fire;
+}
+
 int input_pad_stick_percent(double pct[2]) {
     int ok = 0;
     pct[0] = pct[1] = 0;
@@ -1279,7 +1331,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     uint64_t b = 0;
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
     int color_bypass = 0;
-    int hud_toggle = 0;
+    int hud_toggle = 0, dof_measure = 0, dof_key_down = 0;
     plat_mutex_lock(&lock);
     if (!state) start();
     // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
@@ -1370,6 +1422,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The HUD toggle key reaches no binding while it is set; checked with the gamepad combo below
             int hud_key = hud_toggle_key();
             if (hud_key != KEY_NONE) { hud_key_down = down[hud_key]; down[hud_key] = 0; }
+            // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
+            int dof_key = dof_measure_key();
+            if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
             // Gamepad only (TOTK_GAMEPAD_ONLY) with a pad connected: past the screenshot, colour bypass and HUD keys
             // above, no key or mouse button reaches the game, quick save and the walk key included
             if (only) {
@@ -1464,12 +1519,16 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (toggle || g_menu || g_block) overlay = 0;
     sl[0] = st[0], sl[1] = st[1], sr[0] = st[2], sr[1] = st[3];
     freecam_gate(&b, sl, sr, toggle || g_menu || g_block);   // TOTK_FREECAM_PAD steps the free camera, which takes the pad while moving (freecam.c)
+    // The depth of field focus lock, beside the free camera's gate so the input script reaches its combo with the
+    // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
+    dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
     plat_mutex_unlock(&lock);
     if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
     if (overlay) menu_perf_cycle();
     if (color_bypass) vk_color_bypass_toggle();
     if (hud_toggle) freecam_hud_toggle();
+    if (dof_measure) vk_dof_measure_hotkey();
     stick_bits(&b, sl[0], sl[1], B_SL_LEFT);
     stick_bits(&b, sr[0], sr[1], B_SR_LEFT);
     __atomic_store_n(&g_buttons_last, b, __ATOMIC_RELAXED);
