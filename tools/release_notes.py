@@ -1,7 +1,7 @@
 """Print one release's section of CHANGELOG.md, to start its GitHub release notes from.
 
     python tools/release_notes.py 1.3.3 > notes.md
-    gh release create v1.3.3 --notes-file notes.md ...      (or: gh release edit v1.3.3 --notes-file notes.md)
+    gh release create v1.3.3 --title 1.3.3 --notes-file notes.md ...      (or: gh release edit v1.3.3 --notes-file notes.md)
 
 The changelog is written first and the release notes come from it, so the two cannot say different things. The section
 is the text under "## <version> — <date>" up to the next "## " heading; the output adds a title line and a link to the
@@ -57,7 +57,7 @@ def main(argv):
         body += f'\n\n## Everything this release includes\n\n{line[1]}'
     # The footer names the one download and the two ways to update; README.md "Updating" has the same steps in full.
     # installer/updatecheck.py release_changes cuts the in-game notes at this heading, so a new name goes there too.
-    print(f'# SLOPPY ADDITIONS {version}\n\n{body}\n\n'
+    print(f'# {version}\n\n{body}\n\n'
           f'## Install or update\n\n'
           f'Download `SLOPPY-ADDITIONS-{version}-windows.zip`. It installs and updates.\n\n'
           f'- **From the game (already playing):** *F1 › General › Updates* downloads only the files that changed '
