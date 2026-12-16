@@ -17,6 +17,8 @@ const MAP_LAYERS = [['S', 'Sky'], ['G', 'Surface'], ['U', 'Depths']];
 const MAP_TABS = {
   filters: ['Map', 'Categories & filters', 'Filters'], search: ['Search', 'Find a place', 'Search'],
   progress: ['Progress', 'What this save has done', 'Progress'],
+  quests: ['Adventure log', 'Quests', 'Quests'], outfits: ['Armor', 'Outfits', 'Outfits'],
+  objects: ['Hyrule Compendium', 'Where things are found', 'Objects'],
   hero: ['Journey', "Hero's Path", "Hero's Path"], live: ['Live', 'Live position', 'Live'],
   sync: ['Save & map', 'Save, map data and import', 'Save'],
 };
@@ -24,6 +26,9 @@ const RAIL_ICONS = {
   filters: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
   search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
   progress: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  quests: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3a2 2 0 0 0-2 2v2h2M9 8h6M9 12h6M9 16h4"/>',
+  outfits: '<path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c0 2-1.8 3-4 3S8 5 8 3z"/>',
+  objects: '<circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="9" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/>',
   hero: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7.2 17.5C11 16.5 9 11 13 10.5s3-3.5 3.8-4.2"/>',
   live: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
   sync: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
@@ -67,6 +72,14 @@ const MapCanvas = L.Layer.extend({
     this.paint(ctx, map, size);
   },
 });
+
+// Quest categories of map_catalog and their map categories (web/map-icons.js); steps that are states, not tasks.
+const QUEST_CATS = [['main', 'Main Quest', 'Main quests'], ['side_adventure', 'Side Adventure', 'Side adventures'],
+  ['shrine', 'Shrine Quest', 'Shrine quests'], ['side_quest', 'Side Quest', 'Side quests']];
+const QUEST_STATES = { active: 'In progress', available: 'Can start', done: 'Done', locked: 'Not available yet' };
+const NOT_STEPS = new Set(['NotReady', 'Ready', 'Complete']);
+// Colours of the compendium entries shown at once, in the order they are turned on.
+const OBJECT_COLORS = ['#f472b6', '#facc15', '#22d3ee', '#a3e635', '#fb923c', '#c084fc', '#f87171', '#34d399'];
 
 const iconImages = new Map();
 function iconImage(url, redraw) {
@@ -137,6 +150,8 @@ Companion.page('map', {
       const collapsed = new Set(prefs.collapsed || []);
       const st = { layer: 'G', tab: keepTab || 'filters', drawer: true, hideDone: !!prefs.hide_done, labels: prefs.labels !== false,
         hero: !!prefs.hero, selected: null, stack: null, hovered: null, flags: {}, found: new Set(), places: null, heroPoints: null,
+        book: null, quests: null, outfits: null, position: null, questFilter: 'all', questOpen: null, outfitFilter: 'all',
+        objects: null, objShown: new Map(), objGroup: 'all',
         player: null, trail: [], live: false, follow: true, search: '' };
       keepTab = null;
 
@@ -248,9 +263,26 @@ Companion.page('map', {
 
       // Progress: the player's own mark wins over the save. The save's verdict per place comes from its track
       // (api_map.TRACKS, map_places.state); a place without one is only ever marked by hand.
-      const all = () => st.places ? data.markers.concat(st.places) : data.markers;
+      // Quest markers: where each quest starts and, for a quest in progress, where its current step leads.
+      let questMarkers = [];
+      function buildQuestMarkers() {
+        questMarkers = [];
+        if (!st.book) return;
+        const catOf = Object.fromEntries(QUEST_CATS.map(([k, c]) => [k, c]));
+        for (const q of st.book.quests.quests) {
+          const p = q.start.points[0];
+          if (p) questMarkers.push({ id: 'Quest/' + q.id, name: q.name, cat: catOf[q.category], kind: 'Quest', quest: q.id,
+            sub: q.region || '', x: p[0], y: p[1], z: p[2], layer: p[3] });
+          const s = st.quests && st.quests[q.id];
+          const step = s && s[0] === 'active' && q.steps.find(x => x.name === s[1]);
+          if (step) step.points.forEach((pt, i) => questMarkers.push({ id: 'Objective/' + q.id + '/' + i, name: q.name, cat: 'Quest Objective',
+            kind: 'Objective', quest: q.id, sub: (step.text.split('\n')[0] || '').slice(0, 90), x: pt[0], y: pt[1], z: pt[2], layer: pt[3] }));
+        }
+      }
+      const all = () => (st.places ? data.markers.concat(st.places) : data.markers).concat(questMarkers);
       const marked = m => Object.prototype.hasOwnProperty.call(marks, m.id);
-      const done = m => marked(m) ? marks[m.id] : st.flags[m.id] === true;
+      const questState = id => st.quests && st.quests[id] ? st.quests[id][0] : null;
+      const done = m => marked(m) ? marks[m.id] : m.quest ? questState(m.quest) === 'done' : st.flags[m.id] === true;
       // [done, not done] in the words of the flag behind the place.
       const VERBS = [[/^DungeonState\./, 'Cleared', 'Not found yet'], [/^ArrivalPointState\./, 'Lit', 'Not lit yet'],
         [/^IsOpenCannon\./, 'Unlocked', 'Not unlocked yet'], [/^IsVisitLocation\./, 'Visited', 'Not visited yet'],
@@ -267,6 +299,7 @@ Companion.page('map', {
       };
       const visit = m => {
         if (marked(m)) return marks[m.id] ? 'Marked done' : 'Marked not done';
+        if (m.quest) return !progress.value ? 'Choose a save to see its progress' : QUEST_STATES[questState(m.quest)] || 'This save does not say';
         const v = verbs(m);
         if (!v) return 'The save does not record this; mark it yourself';
         if (!progress.value) return 'Choose a save to see its progress';
@@ -340,6 +373,19 @@ Companion.page('map', {
         };
         if (zoom >= 4) for (const mk of st.places || []) if (mk.path && shown(mk) && mk !== st.selected && mk !== st.hovered) pathOf(mk);
         pathOf(st.selected); if (st.hovered !== st.selected) pathOf(st.hovered);
+        // Compendium entries the Objects tab shows: small dots in the entry's colour.
+        for (const [actor, color] of st.objShown) {
+          const o = st.objects && st.objects.find(x => x.actor === actor);
+          if (!o) continue;
+          ctx.fillStyle = color; ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)'; ctx.lineWidth = 1.2;
+          const r = zoom >= 4 ? 4.5 : zoom >= 2 ? 3.5 : 2.5;
+          for (const [x, z, lay] of o.points) {
+            if (lay !== st.layer) continue;
+            const pt = m.latLngToContainerPoint([-z, x]);
+            if (!inView(pt)) continue;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+        }
         // Markers. Selected and hovered ones grow; ZGW chests not yet done get a gold ring; done ones fade with a check.
         const scale = zoom <= 1 ? 0.8 : zoom <= 2 ? 0.92 : zoom >= 5 ? 1.15 : 1.02;
         const next = [];
@@ -467,7 +513,8 @@ Companion.page('map', {
           h('div', { class: 'cm-actions' },
             h('button', { class: isDone ? '' : 'primary', onclick: () => mark(m, !isDone) }, isDone ? 'Mark as not done' : 'Mark as done'),
             marked(m) ? h('button', { class: 'small', title: 'Go back to what the save says', onclick: () => mark(m, null) }, 'Clear my mark') : '',
-            copy, h('a', { class: 'btn small', href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place')));
+            m.quest ? h('button', { class: 'small', onclick: () => { st.questOpen = m.quest; st.tab = 'quests'; st.drawer = true; layout(); } }, 'Open in quests') : '',
+            copy, m.quest ? '' : h('a', { class: 'btn small', href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place')));
         detail.hidden = false;
       }
       function row(m, onclick) {
@@ -511,7 +558,8 @@ Companion.page('map', {
         const [eyebrow, title] = MAP_TABS[st.tab];
         drawerEyebrow.textContent = eyebrow;
         drawerTitle.textContent = title;
-        const body = { filters: filtersTab, search: searchTab, progress: progressTab, hero: heroTab, live: liveTab, sync: syncTab }[st.tab]();
+        const body = { filters: filtersTab, search: searchTab, progress: progressTab, quests: questsTab, outfits: outfitsTab, objects: objectsTab,
+          hero: heroTab, live: liveTab, sync: syncTab }[st.tab]();
         drawerBody.replaceChildren(...[body].flat().filter(Boolean));
       }
       function counts() {
@@ -626,6 +674,162 @@ Companion.page('map', {
           st.places ? null : h('p', { class: 'dim' }, 'Reading chests, koroks and the other places…'),
           ...groups];
       }
+      // The quest log: every adventure-log quest of the RomFS, its giver, region, steps and what the save says.
+      function questsTab() {
+        if (!st.book) return h('p', { class: 'dim' }, 'Reading the quests…');
+        const list = h('div', { class: 'cm-list' });
+        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search quests, givers and regions', 'aria-label': 'Search quests',
+          value: st.questSearch || '', oninput: () => { st.questSearch = input.value; fill(); } });
+        const quests = st.book.quests.quests, byId = new Map(quests.map(q => [q.id, q]));
+        const stateOf = q => questState(q.id) || 'unknown';
+        const counts = {};
+        for (const q of quests) counts[stateOf(q)] = (counts[stateOf(q)] || 0) + 1;
+        const pills = h('div', { class: 'cm-toolbar' }, ['all', 'active', 'available', 'done', 'locked'].map(k => h('button', {
+          class: 'small' + (st.questFilter === k ? ' primary' : ''), disabled: k !== 'all' && !st.quests,
+          onclick: () => { st.questFilter = k; renderDrawer(); } }, (k === 'all' ? 'All' : QUEST_STATES[k]) + (k === 'all' ? ' ' + quests.length : counts[k] ? ' ' + counts[k] : ''))));
+        function detailOf(q) {
+          const s = st.quests && st.quests[q.id];
+          const current = s && s[0] === 'active' ? s[1] : null;
+          // An active quest lists its steps up to the current one, as the game's log does.
+          let steps = q.steps.filter(x => !NOT_STEPS.has(x.name) && x.text);
+          const upTo = steps.findIndex(x => x.name === current);
+          if (upTo >= 0) steps = steps.slice(0, upTo + 1);
+          const need = (q.requires && q.requires.quests || []).map(id => byId.get(id)).filter(Boolean);
+          const marker = questMarkers.find(m => m.id === 'Quest/' + q.id);
+          return h('div', { class: 'cm-quest-body' },
+            h('div', { class: 'cm-chips' }, q.giver ? h('span', { class: 'cm-chip' }, 'From ' + q.giver) : '', q.region ? h('span', { class: 'cm-chip' }, q.region) : ''),
+            s && s[0] === 'available' && s[2] === false ? h('p', { class: 'dim' }, 'The save does not meet what this quest needs yet.') : '',
+            need.length ? h('p', { class: 'dim' }, 'Needs: ', ...need.map((n, i) => h('button', { class: 'cm-link', onclick: () => { st.questOpen = n.id; renderDrawer(); } }, n.name + (i < need.length - 1 ? ',' : '')))) : '',
+            q.after && byId.get(q.after) ? h('p', { class: 'dim' }, 'Follows ', h('button', { class: 'cm-link', onclick: () => { st.questOpen = q.after; renderDrawer(); } }, byId.get(q.after).name)) : '',
+            h('ol', { class: 'cm-steps' }, steps.map(x => h('li', { class: x.name === current ? 'now' : '' },
+              x.text.replace(/([^\n])\n(?!\n)/g, '$1 ')))),   // the game breaks lines for its own text box
+            h('div', { class: 'cm-actions' }, marker ? h('button', { class: 'small', onclick: () => {
+              if (!enabled.has(marker.cat)) setCats([...enabled, marker.cat]);
+              select(marker);
+            } }, 'Show on map') : h('span', { class: 'dim' }, 'No map position')));
+        }
+        function fill() {
+          const q = (st.questSearch || '').trim().toLowerCase();
+          const shownQ = quests.filter(x => (st.questFilter === 'all' || stateOf(x) === st.questFilter) &&
+            (!q || (x.name + ' ' + x.giver + ' ' + x.region).toLowerCase().includes(q)));
+          list.replaceChildren(...QUEST_CATS.map(([key, cat, title]) => {
+            const items = shownQ.filter(x => x.category === key);
+            if (!items.length) return null;
+            const doneN = items.filter(x => stateOf(x) === 'done').length;
+            return h('div', { class: 'cm-group' }, h('div', { class: 'cm-group-head' }, h('span', { class: 'cm-group-name' }, title),
+              h('span', { class: 'dim' }, st.quests ? doneN + ' / ' + items.length : String(items.length))),
+              items.map(x => {
+                const open = st.questOpen === x.id, state = stateOf(x);
+                return h('div', { class: 'cm-quest' + (open ? ' open' : '') },
+                  h('button', { class: 'cm-row', onclick: () => { st.questOpen = open ? null : x.id; fill(); } },
+                    h('img', { src: MapIcons.meta(cat).url, alt: '' }),
+                    h('div', { class: 'cm-grow' }, h('div', { class: 'cm-row-title' }, x.name), h('div', { class: 'cm-row-sub' }, [x.giver, x.region].filter(Boolean).join(' · '))),
+                    st.quests ? h('span', { class: 'cm-tag ' + state }, QUEST_STATES[state] || '?') : ''),
+                  open ? detailOf(x) : '');
+              }));
+          }).filter(Boolean));
+          if (!list.childNodes.length) list.replaceChildren(h('p', { class: 'dim' }, 'No quest matches.'));
+          const openRow = list.querySelector('.cm-quest.open');
+          if (openRow) setTimeout(() => openRow.scrollIntoView({ block: 'nearest' }), 0);
+        }
+        fill();
+        return [st.quests ? null : h('p', { class: 'dim' }, 'Choose a save under Save to see which quests are done.'), input, pills, list];
+      }
+      // Outfits: every armor piece with its upgrades, where to buy or find it, and what the save owns.
+      function outfitsTab() {
+        if (!st.book) return h('p', { class: 'dim' }, 'Reading the outfits…');
+        const own = st.outfits ? st.outfits.pieces : null, mats = st.outfits ? st.outfits.materials : {};
+        const list = h('div', { class: 'cm-list' });
+        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search armor, sets and effects', 'aria-label': 'Search outfits',
+          value: st.outfitSearch || '', oninput: () => { st.outfitSearch = input.value; fill(); } });
+        const pills = h('div', { class: 'cm-toolbar' }, [['all', 'All'], ['owned', 'Owned'], ['missing', 'Missing']].map(([k, t]) => h('button', {
+          class: 'small' + (st.outfitFilter === k ? ' primary' : ''), disabled: k !== 'all' && !own,
+          onclick: () => { st.outfitFilter = k; renderDrawer(); } }, t)));
+        const stars = (n, max) => [h('b', null, '★'.repeat(Math.max(0, n))), '★'.repeat(Math.max(0, max - Math.max(0, n)))];
+        function piece(p) {
+          const o = own ? own[p.id] : null, ever = o ? o[0] : -1, max = p.levels.length - 1;
+          const nextLv = p.levels[ever + 1];
+          const src = p.sources.map(x => x.type === 'chest' ?
+            h('button', { class: 'cm-link', title: 'Show this chest', onclick: () => {
+              const chest = (st.places || []).find(c => c.id === x.id);
+              if (chest) { if (!enabled.has(chest.cat)) setCats([...enabled, chest.cat]); select(chest); }
+            } }, '◆ Chest' + (x.place ? ' near ' + x.place : '')) :
+            h('div', { class: 'cm-src' }, (x.currency === 'poe' ? '◇ ' : '◇ ') + x.who + (x.place ? ', ' + x.place : '') +
+              (x.price ? ' · ' + x.price + (x.currency === 'poe' ? ' poes' : ' rupees') : '') + (x.later ? ' · later in the story' : '') + (x.rebuy ? ' · to buy again' : '')));
+          const upgrade = ever >= 0 && nextLv && nextLv.mats.length ? h('div', { class: 'cm-src' }, 'Next upgrade: ',
+            ...nextLv.mats.map(([id, name, n], i) => h('span', { class: (mats[id] || 0) >= n ? 'ok' : 'short' },
+              name + ' ' + (own ? (mats[id] || 0) + '/' : '') + n + (i < nextLv.mats.length - 1 ? ', ' : ''))),
+            nextLv.rupees ? ' · ' + nextLv.rupees + ' rupees' : '') : '';
+          return h('div', { class: 'cm-piece' + (ever >= 0 ? ' owned' : '') },
+            h('div', { class: 'cm-piece-head' }, h('span', { class: 'cm-row-title' }, p.name),
+              max ? h('span', { class: 'cm-stars', title: own ? 'Upgrade level ever reached' : 'Upgrade levels' }, ...stars(ever, max)) : '',
+              own ? h('span', { class: 'cm-tag ' + (ever >= 0 ? 'done' : '') }, ever >= 0 ? (o[1] >= 0 ? 'Carried' : 'Owned') : 'Missing') : ''),
+            h('div', { class: 'cm-row-sub' }, [p.slot, p.effect, p.price ? p.price + ' rupees' : ''].filter(Boolean).join(' · ')),
+            ...src, upgrade);
+        }
+        function fill() {
+          const q = (st.outfitSearch || '').trim().toLowerCase();
+          const keepPiece = p => (st.outfitFilter === 'all' || (st.outfitFilter === 'owned') === ((own && own[p.id] ? own[p.id][0] : -1) >= 0)) &&
+            (!q || (p.name + ' ' + p.set + ' ' + p.effect).toLowerCase().includes(q));
+          let total = 0, have = 0;
+          for (const set of st.book.outfits.sets) for (const p of set.pieces) { total++; if (own && own[p.id] && own[p.id][0] >= 0) have++; }
+          list.replaceChildren(own ? h('div', { class: 'dim' }, have + ' of ' + total + ' pieces owned') : '',
+            ...st.book.outfits.sets.map(set => {
+              const pieces = set.pieces.filter(keepPiece);
+              if (!pieces.length) return null;
+              const n = own ? set.pieces.filter(p => own[p.id] && own[p.id][0] >= 0).length : null;
+              return h('div', { class: 'cm-group' }, h('div', { class: 'cm-group-head' }, h('span', { class: 'cm-group-name' }, set.name),
+                h('span', { class: 'dim' }, n === null ? String(set.pieces.length) : n + ' / ' + set.pieces.length)), pieces.map(piece));
+            }).filter(Boolean));
+        }
+        fill();
+        return [own ? null : h('p', { class: 'dim' }, 'Choose a save under Save to see which pieces you own and what upgrades need.'), input, pills, list];
+      }
+      // Objects: every Hyrule Compendium entry placed in the map units, with where it is placed on each layer.
+      let objectsLoading = null;
+      function objectsTab() {
+        if (!st.objects) {
+          if (!objectsLoading) objectsLoading = post('/api/map/objects', { v: data.fingerprint }).then(r => {
+            if (stale()) return;
+            st.objects = r.objects;
+            if (st.tab === 'objects') renderDrawer();
+          }).catch(e => { if (!stale()) status.textContent = e.message; }).finally(() => { objectsLoading = null; });
+          return h('p', { class: 'dim' }, 'Reading where things are placed…');
+        }
+        const list = h('div', { class: 'cm-list' });
+        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search creatures, monsters, materials…', 'aria-label': 'Search the compendium',
+          value: st.objSearch || '', oninput: () => { st.objSearch = input.value; fill(); } });
+        const groups = ['all', 'Creatures', 'Monsters', 'Materials', 'Equipment', 'Other'];
+        const pills = h('div', { class: 'cm-toolbar' }, groups.map(g => h('button', { class: 'small' + (st.objGroup === g ? ' primary' : ''),
+          onclick: () => { st.objGroup = g; renderDrawer(); } }, g === 'all' ? 'All' : g)));
+        const shownList = h('div', { class: 'cm-chips' }, [...st.objShown].map(([actor, color]) => {
+          const o = st.objects.find(x => x.actor === actor);
+          return h('button', { class: 'cm-chip', title: 'Hide', onclick: () => toggleObject(actor) },
+            h('span', { class: 'cm-swatch', style: 'background:' + color }), (o ? o.name : actor) + ' ✕');
+        }), st.objShown.size ? h('button', { class: 'cm-link', onclick: () => { st.objShown.clear(); renderDrawer(); redraw(); } }, 'Clear all') : '');
+        function toggleObject(actor) {
+          if (st.objShown.has(actor)) st.objShown.delete(actor);
+          else {
+            const used = new Set(st.objShown.values());
+            st.objShown.set(actor, OBJECT_COLORS.find(c => !used.has(c)) || OBJECT_COLORS[st.objShown.size % OBJECT_COLORS.length]);
+          }
+          renderDrawer(); redraw();
+        }
+        function fill() {
+          const q = (st.objSearch || '').trim().toLowerCase();
+          const found = st.objects.filter(o => (st.objGroup === 'all' || o.group === st.objGroup) && (!q || o.name.toLowerCase().includes(q)));
+          list.replaceChildren(h('div', { class: 'dim' }, found.length + ' entries · turn one on to see where it is placed'),
+            ...found.slice(0, 200).map(o => {
+              const here = o.points.filter(p => p[2] === st.layer).length, color = st.objShown.get(o.actor);
+              return h('button', { class: 'cm-row' + (color ? ' on' : ''), 'aria-pressed': String(!!color), onclick: () => toggleObject(o.actor) },
+                h('span', { class: 'cm-swatch', style: color ? 'background:' + color : '' }),
+                h('div', { class: 'cm-grow' }, h('div', { class: 'cm-row-title' }, o.name), h('div', { class: 'cm-row-sub' }, o.group)),
+                h('span', { class: 'cm-tag', title: 'On this layer / everywhere' }, here + ' / ' + o.points.length));
+            }));
+        }
+        fill();
+        return [input, pills, shownList, list];
+      }
       function heroTab() {
         return [h('p', { class: 'dim' }, 'The route the game records as you play, from the save chosen under Save. It breaks at every fast travel; the green dot is the newest point.'),
           toggle("Show Hero's Path", st.hero, v => { st.hero = v; keep('hero', v); loadHero(); }), heroNote,
@@ -669,6 +873,11 @@ Companion.page('map', {
             st.places = list;
             marks = fresh;
             renderDrawer(); renderDetail(); redraw();
+            const book = await post('/api/map/catalog', { v: data.fingerprint });
+            if (stale()) return;
+            st.book = book;
+            buildQuestMarkers();
+            renderDrawer(); redraw();
           } catch (e) { if (!stale()) status.textContent = e.message; }
           finally { placesLoading = null; }
         })();
@@ -701,6 +910,8 @@ Companion.page('map', {
         slot.hidden = !id;
         st.flags = {};
         st.found = new Set();
+        st.quests = st.outfits = st.position = null;
+        buildQuestMarkers();
         saveNote.textContent = id ? 'Reading progress…' : '';
         layout(); renderDetail(); redraw();
         if (!id) { loadHero(); return; }
@@ -713,6 +924,10 @@ Companion.page('map', {
           loadHero();
           st.flags = result.flags;
           st.found = new Set(result.found || []);
+          st.quests = result.quests || null;
+          st.outfits = result.outfits || null;
+          st.position = result.position || null;
+          buildQuestMarkers();
           saveNote.textContent = 'What this save has done shows as done. Your own marks win.';
           layout(); renderDetail(); redraw();
         } catch (e) { if (request === generation) saveNote.textContent = e.message; }
