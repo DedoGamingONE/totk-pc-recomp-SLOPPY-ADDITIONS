@@ -43,6 +43,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods.h"
+#include "ov.h"
 #include "texpacks.h"
 #include "platform/platform.h"
 
@@ -598,12 +599,19 @@ typedef struct { uint64_t hash; int mod; } MergePath;   // a mergeable RomFS pat
 typedef struct {
     MergePath *v;
     size_t n, cap;
-    int mod, failed;
+    int mod, failed, ptbr;
     char dir[4200], rel[2048];
 } MergeScan;
 
+// installer/merge.py PTBR_TARGET: the message archive a 1.2.1 game reads in Portuguese, which the imported Portuguese
+// text replaces (romfs.c pt_br_overlay_init).
+static const char ptbr_target[] = "Mals/EUen.Product.121.sarc.zs";
+
 static void merge_scan_add(MergeScan *s, const char *rel) {
     if (!mergeable_path(rel)) return;
+    // installer/merge.py text_layer_path: with the Portuguese base in use, every message archive a mod ships, whatever
+    // its locale, is merged into the one the game reads
+    if (s->ptbr && !strncmp(rel, "Mals/", 5) && strstr(rel, ".Product.")) rel = ptbr_target;
     if (s->n == s->cap) {
         size_t cap = s->cap ? 2 * s->cap : 4096;
         MergePath *v = realloc(s->v, cap * sizeof *v);
@@ -643,7 +651,9 @@ static int merge_path_order(const void *a, const void *b) {
 // The enabled folder mods that share a mergeable file with another enabled mod (a folder, or an archive whose prepared
 // index.tsv the stamp names) into in[] (1 each), and the number of such files; 0 when there is none, as for
 // installer/merge.py folder_conflicts. Archives count only where a folder takes part, since the setup merges the
-// files two archives share already.
+// files two archives share already. The imported Portuguese text, when the game serves it (ov_pt_br_pack_active), is a
+// writer of the message archive the game reads, under the mods: a folder mod with its own messages shares that archive
+// with it, so the setup puts the mod's messages on the Portuguese text.
 static int folder_merge_conflicts(const char *stamp, const char *base, char *in) {
     int folders = 0, archives = 0;
     for (int i = 0; i < nmods; i++) {
@@ -652,10 +662,18 @@ static int folder_merge_conflicts(const char *stamp, const char *base, char *in)
         if (m->kind & MOD_ARCHIVE) archives++;
         else if (m->romfs[0]) folders++;
     }
-    if (!folders || (folders < 2 && !(stamp && archives))) return 0;
+    int ptbr = ov_pt_br_pack_active();
+    if (!folders || (folders < 2 && !(stamp && archives) && !ptbr)) return 0;
     MergeScan *s = calloc(1, sizeof *s);
     if (!s) return 0;
-    char *archive = calloc(nmods, 1);
+    s->ptbr = ptbr;
+    // archive[nmods]: the Portuguese base, counted as a writer that is not a folder
+    char *archive = calloc(nmods + 1, 1);
+    if (archive && ptbr) {
+        archive[nmods] = 1;
+        s->mod = nmods;
+        merge_scan_add(s, ptbr_target);
+    }
     for (int i = 0; archive && i < nmods; i++) {
         const ModInfo *m = &mods[i];
         if (!m->enabled || m->problem == MOD_BAD_NAME) continue;

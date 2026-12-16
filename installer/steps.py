@@ -1437,7 +1437,8 @@ class MergeMods(Step):
         # The key must be identical before and after the first prepare. current() checks the conflicting files
         # against the completed indexes, which do not exist yet on the first pass.
         folders = merge.discover_folder_mods(ctx.dest)
-        if not all_inputs and len(folders) < 2:
+        # One folder mod needs the merge too when the imported Portuguese text is its base (merge.folder_conflicts).
+        if not all_inputs and len(folders) < 2 and not (folders and merge.ptbr_base(ctx.dest)):
             return 'none'
         return fingerprint('merge-mods-3', ctx.keys['extract'], helper_id, locale,
                            merge.game_key(ctx.dest),
@@ -1469,8 +1470,9 @@ class MergeMods(Step):
 
         if not helper or not helper.is_file():
             raise InstallError('merge.helper_missing', path=str(helper or 'totk_tkmerge'))
-        ptbr_pack = merge.ptbr_pack_path(dest)
-        base_mals_args = ['--base-mals', f'EUen={ptbr_pack}'] if ptbr_pack.is_file() else []
+        # The imported Portuguese text, when the game serves it, is the base the mods' messages merge onto (EUen).
+        ptbr_pack = merge.ptbr_base(dest)
+        base_mals_args = ['--base-mals', f'EUen={ptbr_pack}'] if ptbr_pack else []
 
         # 1. prepare the archives that have no prepared folder yet: one full merge of each, alone
         todo = [m for m in all_inputs if not merge.is_prepared(dest, ids[m.name])]

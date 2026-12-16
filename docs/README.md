@@ -12,7 +12,7 @@ and how to install it.
 | [Photo controls](../README.md#free-camera-and-photo-mode) | Measure and lock focus with F5 or a controller |
 | [Lighting and colour](../README.md#lighting-and-colour) | Live fog, light beams, motion blur, clouds and SDR film effects |
 | [Settings gallery](settings-gallery.md) | All 16 F1 tabs, including first person, menu themes, DualSense, texture packs and Descend conflicts |
-| [What's in 1.5.1](../README.md#whats-in-151) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
+| [What's in 1.5.2](../README.md#whats-in-152) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
 | [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
 | [Menu themes](settings-gallery.md#menu-themes) and [backgrounds](settings-gallery.md#menu-backgrounds) | Pick a colour theme or your own colours and font, or a picture of your own with fit, brightness and blur |

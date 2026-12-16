@@ -66,24 +66,22 @@ public static class FolderModAdapter
                     string rel = want.StartsWith("romfs/", StringComparison.OrdinalIgnoreCase)
                         ? want["romfs/".Length..]
                         : want;
-                    string full = ProgressModWriter.Inside(romfsRoot, rel);
-                    if (File.Exists(full)) {
-                        if (added.Add(rel)) _files.Add(($"romfs/{rel}", full));
-                        continue;
-                    }
-                    // Mals files carry a game version in their filename (e.g. Mals/USen.Product.110.sarc.zs);
-                    // match any versioned file for the same locale when the exact installed version is absent.
+                    // A message archive target takes every message archive the mod ships, whatever its locale and
+                    // version (Mals/USen.Product.121.sarc.zs): the merge picks the mod's closest locale for the one the
+                    // game reads (TkSharp MalsMerger GetBestMals), so a mod with English text only still reaches EUen
+                    // or another locale's archive.
                     if (rel.StartsWith("Mals/", StringComparison.OrdinalIgnoreCase)) {
-                        int dot = rel.IndexOf(".Product.", StringComparison.OrdinalIgnoreCase);
                         string malsDir = Path.Combine(romfsRoot, "Mals");
-                        if (dot > 5 && Directory.Exists(malsDir)) {
-                            string prefix = rel[5..(dot + ".Product.".Length)];
-                            foreach (var cand in Directory.EnumerateFiles(malsDir, $"{prefix}*")) {
+                        if (Directory.Exists(malsDir)) {
+                            foreach (var cand in Directory.EnumerateFiles(malsDir, "*.Product.*")) {
                                 string candRel = "Mals/" + Path.GetFileName(cand);
                                 if (added.Add(candRel)) _files.Add(($"romfs/{candRel}", cand));
                             }
                         }
+                        continue;
                     }
+                    string full = ProgressModWriter.Inside(romfsRoot, rel);
+                    if (File.Exists(full) && added.Add(rel)) _files.Add(($"romfs/{rel}", full));
                 }
                 return;
             }
