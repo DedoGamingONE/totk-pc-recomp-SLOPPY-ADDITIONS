@@ -1103,8 +1103,6 @@ static uint32_t *spirv_xfb_uv(const uint32_t *w, uint64_t n, uint64_t *out_n, in
             pos_struct = a[0], pos_mem = a[1];
         } else if (op == SPV_OP_DECORATE && l >= 4 && a[1] == SPV_DEC_BUILTIN && a[2] == 0) {
             direct_pos_var = a[0];
-        } else if (op == SPV_OP_DECORATE && l >= 4 && a[1] == SPV_DEC_LOCATION && (int)a[2] == uv_loc) {
-            uv_target = a[0];
         } else if (op == SPV_OP_VARIABLE && l >= 4 && a[1] < bound) {
             var_sc[a[1]] = a[2], var_type[a[1]] = a[0];
         } else if (op == SPV_OP_TYPE_POINTER && l >= 4 && a[0] < bound) {
@@ -1131,13 +1129,12 @@ static uint32_t *spirv_xfb_uv(const uint32_t *w, uint64_t n, uint64_t *out_n, in
     } else {
         pos_var = direct_pos_var;
     }
-    // The UV output: an Output variable at that Location whose type is a float vector of 2 to 4 components.
-    int have_uv = 0;
-    if (is_vs && uv_loc >= 0 && uv_target && uv_target < bound && uv_target != pos_var &&
-        var_sc[uv_target] == SC_OUTPUT2 && type_op[type_a2[uv_target]] == OP_TYPE_VECTOR2) {
-        uint32_t vt = type_a2[uv_target];
-        if (type_op[type_a1[vt]] == OP_TYPE_FLOAT2 && type_a2[vt] >= 2 && type_a2[vt] <= 4) have_uv = 1;
-    }
+    // The UV output: an Output variable at that Location whose type is a float vector of 2 to 4 components. The draw
+    // side takes the record size from the same function (vk_rt_shader.c vk_rt_shader_info). Until 2026-12-16 the type
+    // was looked up by the variable's id instead of its type's, so no module ever streamed a UV while the draws of
+    // every textured material were read as 32-byte records: their triangles were made of every other vertex.
+    uv_target = is_vs ? vk_rt_shader_vs_uv_output(w, n, uv_loc) : 0;
+    int have_uv = uv_target && uv_target < bound && uv_target != pos_var;
     if (!is_vs || has_xfb || !entry_id || (!pos_struct && !direct_pos_var)) {
         free(type_op), free(type_a1), free(type_a2), free(var_sc), free(var_type);
         return NULL;
