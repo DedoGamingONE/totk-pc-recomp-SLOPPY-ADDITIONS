@@ -25,6 +25,13 @@ enum {
     VK_C9_BYTES = 0x11c0,
     VK_C9_SUN_DIR = 4,     // xyz: the sun's (at night the moon's) world direction, pointing away from it
     VK_C9_SUN_COLOR = 5,   // rgb: its light
+    // The fog, as the lighting shaders compute it (read from their SPIR-V): four layers, each a colour (rgb) with an
+    // opacity (w) in its first row. The two distance layers ramp with the view distance d as
+    // pow(clamp(d * [row + 2].x + [row + 1].w), [row + 2].y); the height layers ramp with world height.
+    VK_C9_FOG_FAR = 16,    // rows 16..18: a distance layer
+    VK_C9_FOG_NEAR = 19,   // rows 19..21: the other distance layer
+    VK_C9_FOG_HEIGHT = 30, // rgb and opacity of the height fog; its ramp is row 29
+    VK_C9_FOG_LOW = 68,    // rgb and opacity of a second height layer; its ramp is row 69
 };
 
 typedef struct VkFrame {
@@ -52,3 +59,10 @@ typedef struct VkFrame {
 int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f);
 // A world direction as the game's environment cube takes it, and a view-space direction in the world
 void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]);
+
+// ---- Live edits of the light block (vk_frame.c), called by vk_usnap.c as it builds a submission's uniform snapshot
+void vk_frame_edit_begin(void);              // vk_usnap_begin: a new submission
+void vk_frame_light_bound(uint64_t addr);    // bind_ranges: the submission binds a light block at this guest address
+// bytes is the snapshot's copy of guest [lo, hi); the submission's light blocks inside it take the settings' edits
+// (TOTK_FOG). Returns at once when every setting is at the game's value.
+void vk_frame_edit(uint64_t lo, uint64_t hi, uint8_t *bytes);

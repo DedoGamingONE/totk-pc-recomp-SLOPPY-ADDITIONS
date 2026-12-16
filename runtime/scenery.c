@@ -35,7 +35,6 @@
 // ---- the settings
 
 static const char *const setting_names[SCENERY_COUNT] = {
-    [SCENERY_FOG] = "TOTK_SCENERY_FOG",
     [SCENERY_SKY_FOG] = "TOTK_SCENERY_SKY_FOG",
     [SCENERY_CAVE_FOG] = "TOTK_SCENERY_CAVE_FOG",
     [SCENERY_INDOOR_FOG] = "TOTK_SCENERY_INDOOR_FOG",
@@ -55,13 +54,13 @@ const char *scenery_setting_name(int s) { return s >= 0 && s < SCENERY_COUNT ? s
 
 // Each percent's range; the menu and cfg.c use the same bounds. INDOOR_FOG and CLOUD_HIGH are switches (0 or 1).
 static const float lo[SCENERY_COUNT] = {
-    [SCENERY_FOG] = 25, [SCENERY_SKY_FOG] = 25, [SCENERY_CAVE_FOG] = 0, [SCENERY_INDOOR_FOG] = 0,
+    [SCENERY_SKY_FOG] = 25, [SCENERY_CAVE_FOG] = 0, [SCENERY_INDOOR_FOG] = 0,
     [SCENERY_BLOOM] = 0, [SCENERY_DAY_LIGHT] = 50, [SCENERY_NIGHT_LIGHT] = 10, [SCENERY_CAVE_LIGHT] = 10,
     [SCENERY_GLOW] = 25, [SCENERY_CLOUD_DENSITY] = 25, [SCENERY_CLOUD_OPACITY] = 0, [SCENERY_CLOUD_SIZE] = 25,
     [SCENERY_CLOUD_SPEED] = 0, [SCENERY_CLOUD_HIGH] = 0,
 };
 static const float hi[SCENERY_COUNT] = {
-    [SCENERY_FOG] = 400, [SCENERY_SKY_FOG] = 400, [SCENERY_CAVE_FOG] = 300, [SCENERY_INDOOR_FOG] = 1,
+    [SCENERY_SKY_FOG] = 400, [SCENERY_CAVE_FOG] = 300, [SCENERY_INDOOR_FOG] = 1,
     [SCENERY_BLOOM] = 300, [SCENERY_DAY_LIGHT] = 200, [SCENERY_NIGHT_LIGHT] = 200, [SCENERY_CAVE_LIGHT] = 200,
     [SCENERY_GLOW] = 300, [SCENERY_CLOUD_DENSITY] = 400, [SCENERY_CLOUD_OPACITY] = 350, [SCENERY_CLOUD_SIZE] = 400,
     [SCENERY_CLOUD_SPEED] = 400, [SCENERY_CLOUD_HIGH] = 1,
@@ -145,12 +144,7 @@ static int is_day(const char *m) {
 #define LIGHT "/LightObjectParam/"
 
 static const Rule rules[] = {
-    // Distance fog in the open world: more fog brings its start and end closer and thickens the height fog and the
-    // volume mask (the haze in the air). FogEnd is kept at least 10 m past FogStart after the change (scenery_patch).
-    {SCENERY_FOG, ENV, NULL, "FogStart", NULL, OP_DIV, 1, NOLIM},
-    {SCENERY_FOG, ENV, NULL, "FogEnd", NULL, OP_DIV, 1, NOLIM},
-    {SCENERY_FOG, ENV, NULL, "YFogColor", "A", OP_MUL, 1, 0, 1},
-    {SCENERY_FOG, ENV, NULL, "VolumeMaskIntensity", NULL, OP_MUL, 1, 0, 8},
+    // The fog over the land is not here: the Fog setting scales it live in the game's light block (vk_frame.c).
     // Fog seen from the sky islands: the scattering fog's density and how far it reaches.
     {SCENERY_SKY_FOG, STATIC, NULL, "ScatterFog_Density", NULL, OP_MUL, 1, 0, 8},
     {SCENERY_SKY_FOG, STATIC, NULL, "ScatterFog_Far", NULL, OP_DIV, 1, NOLIM},
@@ -333,27 +327,6 @@ int scenery_patch_byml(uint8_t *p, size_t n, const char *member, const float f[S
     int r = -1;
     if (container_ok(&w->b, root) && p[root] == T_DICT) {
         walk_dict(w, root, NULL, 0);
-        // FogEnd after FogStart: the fog setting divides both, and a negative FogStart (some palettes start the fog
-        // behind the camera) moves the other way. Keep at least 10 m between them.
-        if (f[SCENERY_FOG] != 1 && strstr(member, ENV)) {
-            size_t count = rd24(p + root + 1), at = root + 4;
-            uint8_t *start = NULL, *end = NULL;
-            for (size_t i = 0; i < count && count <= (n - at) / 8; i++) {
-                uint8_t *e = p + at + i * 8;
-                const char *key = key_at(&w->b, rd24(e));
-                if (key && e[3] == T_FLOAT && !strcmp(key, "FogStart")) start = e + 4;
-                if (key && e[3] == T_FLOAT && !strcmp(key, "FogEnd")) end = e + 4;
-            }
-            if (start && end) {
-                float s, en;
-                memcpy(&s, start, 4);
-                memcpy(&en, end, 4);
-                if (en < s + 10) {
-                    en = s + 10;
-                    memcpy(end, &en, 4);
-                }
-            }
-        }
         r = w->changed;
         if (shared) *shared += w->shared;
     }

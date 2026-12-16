@@ -88,6 +88,8 @@ static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
+static const char kGfxCostFog[] =
+    "GPU cost: none — the game draws its own fog with other numbers.";
 static const char kGfxCostScenery[] =
     "GPU cost: none to tiny (heavier fog or more clouds draw what the game would draw anyway) — restart to apply.";
 static const char kGfxCostSsgiQuality[] =
@@ -187,7 +189,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
-    {"TOTK_SCENERY_FOG", kGfxCostScenery},
+    {"TOTK_FOG", kGfxCostFog},
     {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_CAVE_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_INDOOR_FOG", kGfxCostScenery},

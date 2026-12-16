@@ -73,10 +73,14 @@ layout change, between barriers.
 |---|---|---|
 | 4 | the sun's world direction, pointing away from it | not kept: `sun_world` comes from the shadow cascade |
 | 5 | the sun's light | `sun_color` |
+| 16 to 18 | a distance fog layer: `[16]` rgb colour and w opacity; ramp `pow(clamp(d * [18].x + [17].w), [18].y)` with d the view distance | `VK_C9_FOG_FAR` |
+| 19 to 21 | the other distance fog layer, same shape: `[19]` colour and opacity, ramp from `[21].x`, `[20].w`, `[21].y` | `VK_C9_FOG_NEAR` |
+| 29, 30 | the height fog: `[30]` colour and opacity, `[29]` its ramp over world height | `VK_C9_FOG_HEIGHT` |
+| 68, 69 | a second height layer: `[68]` colour and opacity, `[69]` its ramp | `VK_C9_FOG_LOW` |
 | 44, 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
 
-A fragment uniform slot N of the composite's draws is the translated shaders' `c(N + 3)`. The fog's constants are in
-neither table yet: they are the next rows worth finding (a live fog control needs them).
+A fragment uniform slot N of the composite's draws is the translated shaders' `c(N + 3)`. The fog rows also carry the
+cave fog and the murk under water: scaling them changes all three.
 
 Directions and the environment cube: the cube takes a world direction with z negated (`VkFrame.sun_cube` is the sun's
 direction ready for it).
@@ -84,6 +88,18 @@ direction ready for it).
 To find a row: dump a frame (`TOTK_DUMP=w<ms>`, [agents/running.md](agents/running.md)), take the pass's fragment
 shader from the shader cache, and read it with `spirv-cross --hlsl --shader-model 50` (the GLSL back end refuses the
 game's shadow sampling).
+
+## Changing what the game itself computes
+
+An effect adds a pass; a control changes the numbers the game's own shaders read. The replay binds uniform blocks from
+a copy taken when a submission starts (`vk_usnap.c` `vk_usnap_begin`), and `vk_frame_edit` edits the light block in
+that copy by the rows of `edits[]` in `runtime/vk_frame.c`: a float of the block times a setting's factor. Guest memory
+stays the game's, every pass that binds the block sees the change (the lighting passes and the forward passes alike),
+there is no GPU cost, and the setting is live. The *Fog* setting (`fog`) works this way.
+
+A new control of this kind is a row in `edits[]` once the row of the block is known. What to check: the block is found
+by the address the lighting passes bind, so a pass that binds another block with its own copy of the numbers is not
+reached; and the rows are measured on 1.2.1, so look at 1.4.3 before a setting ships there.
 
 ## Where our effects run
 
@@ -124,7 +140,9 @@ depth, albedo, normal, object classes, the lighting target, the environment cube
 
 ## Not known yet
 
-- The fog's constants (their block and rows), and which of the lighting pass's eight targets holds the fog.
+- Which of the lighting pass's eight targets holds the fog, and the light block's rows 26 to 28 (read beside the
+  fog: a volume mask or scattering term).
+- Whether the fog rows are the same on game 1.4.3.
 - What the game's compute dispatches that sample the shadow array do (possibly its own volume fog).
 - The remaining rows of both blocks, and the blocks of the passes after the composite.
 - Whether the shadow rows and the light block hold on game 1.4.3 (the view, projection and sun rows do: the

@@ -32,6 +32,7 @@
 #include "nvn_api.h"
 #include "vk.h"
 #include "vk_dlaa.h"
+#include "vk_frame.h"
 #include "platform/platform.h"
 
 #define ALIGN 256u
@@ -160,6 +161,8 @@ static void arena_done(void *arg) {   // completion thread: the GPU has read it
 // at most MAX_RANGE from the bound address, and with the motion check its neighbours that lie in an imported pool.
 static inline __attribute__((always_inline)) int bind_ranges(const p_bind_buf *b, Rng *out) {
     if (!b->addr || !b->size) return 0;
+    // the game's light block (fragment slot 6): vk_frame.c edits its copy for the settings that change the game's fog
+    if (b->stage == 1 && b->index == 6 && b->size == VK_C9_BYTES) vk_frame_light_bound(b->addr);
     int m = 0;
     uint64_t n = b->size < MAX_RANGE ? b->size : MAX_RANGE;
     // TOTK_MVPREV_CHECK: the vertex stage's object and bone blocks, also the game's other copy on either side, which
@@ -739,6 +742,7 @@ void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
     // the A blocks of TOTK_USNAP_FAST=ab) or with no snapshot at all, where binds_build does not run.
     BR.cur = BR.mode == 3 ? 3 : RT_KNOB_ON(BR.mode) ? 1 : 0, BR.on = 0, BR.list = NULL, BR.serial++;
     U.on = 0, U.fence = fence, U.gen++, U.fast_now = 0;
+    vk_frame_edit_begin();
     vk_bind_epoch_bump();
     IX.ok = 0;
     summary();
@@ -789,6 +793,7 @@ void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
         uint64_t len = r->hi - r->lo;
         if (r->host) memcpy(cpu + r->off, (const void *)(uintptr_t)r->lo, len), memcpy(map + r->off, cpu + r->off, len), hbytes += len;
         else memcpy(map + r->off, (const void *)(uintptr_t)r->lo, len);
+        vk_frame_edit(r->lo, r->hi, map + r->off);   // the settings that change the game's own numbers (TOTK_FOG)
     }
     vmaFlushAllocation(vk_ctx()->vma, U.arena->alloc, 0, total);   // a no-op on coherent memory
     if (fast) ix_build(), binds_build();   // TOTK_USNAP_FAST; off, region_of searches (or takes TOTK_USNAP_HINT's hint)

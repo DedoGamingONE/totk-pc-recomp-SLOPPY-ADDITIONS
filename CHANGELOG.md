@@ -68,10 +68,12 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
   along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
   50 % is a film camera's look.
-- **Fog, light, bloom and clouds (new):** Lighting → *Fog, light and bloom* and *Clouds*. Fourteen sliders scale the
-  game's own environment tables at start: distance fog, the fog seen from the sky islands, cave and indoor fog, bloom,
-  day, night and cave light, the Radiant set's glow, and the clouds' density, opacity, size, speed and height. 100 %
-  keeps the game's look (or your palette mod's); restart to apply. No GPU cost.
+- **Fog (new):** Lighting → *Fog, light and bloom* → Fog (`fog`, 0 to 400 %) scales the game's own fog live: the haze
+  over the land, cave fog and the murk under water. 0 removes it and you see to the horizon. No GPU cost.
+- **Light, bloom and clouds (new):** Lighting → *Fog, light and bloom* and *Clouds*. Thirteen settings scale the game's
+  own environment tables at start: the fog seen from the sky islands, cave and indoor fog, bloom, day, night and cave
+  light, the Radiant set's glow, and the clouds' density, opacity, size, speed and height. 100 % keeps the game's look
+  (or your palette mod's); restart to apply. No GPU cost.
 
 ## 1.5.0 — 2026-12-16
 

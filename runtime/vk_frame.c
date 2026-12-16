@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "cfg.h"
 #include "host.h"
 
 void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]) {
@@ -53,4 +54,78 @@ int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f) {
         f->light_ok = 1;
     }
     return f->ok = 1;
+}
+
+// ---- Live edits of the light block
+//
+// A setting that changes what the game's own shaders compute changes the numbers they read. The replay binds uniform
+// blocks from a copy taken when a submission starts (vk_usnap.c vk_usnap_begin), so the edit is made in that copy:
+// guest memory stays the game's, every draw of the submission that binds the block reads the edited rows (the
+// lighting passes and the forward passes alike), and a setting moved in the menu shows in the next frame.
+//
+// The light blocks of a submission are the ones its own bind list names: every uniform binding the snapshot collects
+// passes vk_usnap.c bind_ranges, which reports a fragment slot 6 binding of the block's size here
+// (vk_frame_light_bound). The game keeps several such blocks a frame and moves them between frames, so nothing is
+// remembered from one submission to the next. With TOTK_UBO_SNAPSHOT=0 there is no copy and no edit.
+// All three functions run on the thread that builds the snapshot, one submission at a time.
+
+enum { SUB_LIGHTS = 64 };
+static uint64_t sub_light[SUB_LIGHTS];
+static int sub_nlight;
+
+void vk_frame_edit_begin(void) { sub_nlight = 0; }
+
+void vk_frame_light_bound(uint64_t addr) {
+    for (int i = 0; i < sub_nlight; i++)
+        if (sub_light[i] == addr) return;   // a block is edited once however many draws bind it
+    if (sub_nlight < SUB_LIGHTS) sub_light[sub_nlight++] = addr;
+}
+
+// The edits: a float of the block times a setting's factor. cap: the result is held at or below it (a fog layer's
+// opacity above 1 would overshoot the fog colour); 0: none.
+enum { EDIT_FOG, EDIT_COUNT };
+static const struct { uint16_t row; uint8_t col; uint8_t what; float cap; } edits[] = {
+    // Fog (TOTK_FOG): each layer's opacity, and for the two distance layers the slope of the distance ramp, so more
+    // fog also starts nearer (the ramp's offset row holds -start * slope and stays as it is)
+    {VK_C9_FOG_FAR, 3, EDIT_FOG, 1},      {VK_C9_FOG_FAR + 2, 0, EDIT_FOG, 0},
+    {VK_C9_FOG_NEAR, 3, EDIT_FOG, 1},     {VK_C9_FOG_NEAR + 2, 0, EDIT_FOG, 0},
+    {VK_C9_FOG_HEIGHT, 3, EDIT_FOG, 1},   {VK_C9_FOG_LOW, 3, EDIT_FOG, 1},
+};
+
+static struct {
+    unsigned seen;
+    float k[EDIT_COUNT];
+    int any, logged;
+} E = {.seen = ~0u};
+
+static void edits_cfg(void) {
+    unsigned v = cfg_version();
+    if (__atomic_load_n(&E.seen, __ATOMIC_ACQUIRE) == v) return;
+    double fog = cfg_double("TOTK_FOG");
+    float k = (float)((fog < 0 ? 0 : fog > 400 ? 400 : fog) / 100.0);
+    __atomic_store_n(&E.k[EDIT_FOG], k, __ATOMIC_RELAXED);
+    __atomic_store_n(&E.any, k != 1.0f, __ATOMIC_RELAXED);
+    __atomic_store_n(&E.seen, v, __ATOMIC_RELEASE);
+}
+
+void vk_frame_edit(uint64_t lo, uint64_t hi, uint8_t *bytes) {
+    if (!sub_nlight) return;
+    edits_cfg();
+    if (!__atomic_load_n(&E.any, __ATOMIC_RELAXED)) return;
+    for (int i = 0; i < sub_nlight; i++) {
+        uint64_t a = sub_light[i];
+        if (a < lo || a + VK_C9_BYTES > hi) continue;
+        uint8_t *blk = bytes + (a - lo);
+        for (size_t e = 0; e < sizeof edits / sizeof edits[0]; e++) {
+            float v;
+            uint8_t *at = blk + (edits[e].row * 4 + edits[e].col) * sizeof(float);
+            memcpy(&v, at, sizeof v);
+            v *= __atomic_load_n(&E.k[edits[e].what], __ATOMIC_RELAXED);
+            if (edits[e].cap > 0 && v > edits[e].cap) v = edits[e].cap;
+            memcpy(at, &v, sizeof v);
+        }
+        if (!__atomic_exchange_n(&E.logged, 1, __ATOMIC_RELAXED))
+            rt_log("vk_frame: the game's fog is scaled to %.0f%% in its light blocks",
+                   (double)__atomic_load_n(&E.k[EDIT_FOG], __ATOMIC_RELAXED) * 100.0);
+    }
 }

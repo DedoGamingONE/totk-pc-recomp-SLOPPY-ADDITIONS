@@ -20,7 +20,7 @@ from common import MSYS_BIN, compiler  # noqa: E402
 
 # The settings to try on each pack, by the pack's file name.
 RUNS = {
-    'EnvPalette': ['fog=200', 'fog=50', 'bloom=0', 'bloom=200', 'day_light=150', 'night_light=30'],
+    'EnvPalette': ['bloom=0', 'bloom=200', 'day_light=150', 'night_light=30'],
     'CavePalette': ['cave_fog=0', 'cave_fog=200', 'cave_light=40', 'bloom=0'],
     'Bootup': ['cloud_density=200', 'cloud_opacity=0', 'cloud_size=200', 'cloud_speed=300', 'cloud_high=1',
                'sky_fog=200', 'indoor_fog=0', 'bloom=0'],
