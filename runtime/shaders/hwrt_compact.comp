@@ -241,7 +241,8 @@ void main() {
     rtu.u[tid * 3u + 0u] = vec4(uv0, oct);
     rtu.u[tid * 3u + 1u] = vec4(uv1, oct);
     rtu.u[tid * 3u + 2u] = vec4(uv2, oct);
-    tri_meta.m[tid] = 1u | ((flags & 7u) << 1u) | ((mat_id & 0xFFFFu) << 8u);
+    // Bit 4 is RT_DRAW_OWN_XFORM: a shadow cascade's triangle, which the static cell bake leaves out.
+    tri_meta.m[tid] = 1u | ((flags & 15u) << 1u) | ((mat_id & 0xFFFFu) << 8u);
     atomicAdd(stats.valid_tris, 1u);
     if ((flags & 1u) != 0u) atomicAdd(stats.static_tris, 1u);
     else atomicAdd(stats.dynamic_tris, 1u);
