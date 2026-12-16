@@ -7,9 +7,9 @@ writes a small mod that loads above ZGW:
 
 - colour: the chosen stroke groups are filled from the skin around them (a normalised Gaussian fill with a feathered
   edge, which also takes the light rim beside each stroke), the same mask in every variant;
-- normal map: ZGW's 512 map is scaled to the colour's size and smoothed, and the removed strokes come back as soft
-  surface shape (grooves and ridges) that the lighting shows only when light grazes them;
-- ambient occlusion and specular: scaled to the colour's size and smoothed;
+- normal map, ambient occlusion and specular: scaled to the colour's size with a Lanczos filter, which keeps their
+  edges sharp (no smoothing on top); --shape N also draws the removed strokes into the normal map as soft grooves
+  and ridges (off by default);
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have.
 
 No ZGW pixels are stored here: the strokes are found in the player's file by the detector below, inside the group
@@ -170,17 +170,16 @@ def write(t: txtg.Txtg, levels: list[np.ndarray], path: Path, quality: str) -> N
     path.write_bytes(t.serialize())
 
 
-def upscale(a: np.ndarray, size: int, smooth: float) -> np.ndarray:
-    return imgops.gaussian(imgops.resize_up(a, size, size), smooth)
+def upscale(a: np.ndarray, size: int) -> np.ndarray:
+    return a.astype(np.float32) if a.shape[0] == size else imgops.resize_up(a, size, size, "lanczos")
 
 
 def normal_map(t: txtg.Txtg, size: int, shapes: list[tuple[np.ndarray, int]], strength: float) -> np.ndarray:
-    """ZGW's normals at size, smoothed, with the stroke shapes added: each stroke a soft groove or ridge of height
+    """ZGW's normals at size, with the stroke shapes added: each stroke a soft groove or ridge of height
     strength, turned into slopes and combined with the base by adding the slopes (whiteout blend). The game's
     normal maps are green-up: x = -dh/dcolumn, y = +dh/drow (measured on vanilla maps)."""
     base = txtg.decode(t).astype(np.float32) / 127.5 - 1
-    s = size / base.shape[1]
-    v = np.dstack([upscale(base[..., 0], size, 0.6 * s), upscale(base[..., 1], size, 0.6 * s)])
+    v = np.clip(np.dstack([upscale(base[..., 0], size), upscale(base[..., 1], size)]), -1, 1)
     z = np.sqrt(np.clip(1 - (v ** 2).sum(2), 1e-4, 1))
     height = np.zeros((size, size), np.float32)
     for mask, sign in shapes:
@@ -202,7 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", required=True, help="the mod folder to write")
     ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9", help="stroke groups to remove (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
-    ap.add_argument("--shape", type=float, default=6.0, help="height of the rebuilt shapes; 0 leaves them out")
+    ap.add_argument("--shape", type=float, default=0.0, help="draw the removed strokes into the normal map as grooves "
+                    "and ridges of this height (default 0: left out; 6 is a soft shape)")
     ap.add_argument("--quality", default="-thorough", help="astcenc quality preset (default -thorough)")
     ap.add_argument("--astcenc", help="astcenc executable")
     ap.add_argument("--jobs", type=int, default=4)
@@ -279,13 +279,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {name}: {t.kind[0]}, left as ZGW has it")
             continue
         img = txtg.decode(t)
-        s = a.size / img.shape[1]
-        up = np.clip(upscale(img, a.size, 0.6 * s) + 0.5, 0, 255).astype(np.uint8)
+        up = np.clip(upscale(img, a.size) + 0.5, 0, 255).astype(np.uint8)
         write(t, mips_plain(up), out / name, a.quality)
         print("  wrote", name)
     (Path(a.out) / "README.txt").write_text(
-        "ZGW Clean Skin: Zelda's ZGW skin without the painted anatomy lines, with smoother normal, ambient\n"
-        "occlusion and specular maps and mipmaps. Made on this machine from your own ZGW files by\n"
+        "ZGW Clean Skin: Zelda's ZGW skin without the painted anatomy lines, with normal, ambient occlusion\n"
+        "and specular maps at the colour's size and mipmaps. Made on this machine from your own ZGW files by\n"
         "tools/zgw_skin.py (TotK Recomp). It needs ZGW and must load above it.\n", encoding="utf-8")
     print(f"done: {out}")
     return 0
