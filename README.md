@@ -337,7 +337,7 @@ Open **F1 → General → Companion → Open the Companion** while playing, or l
 the Windows Start menu or Linux applications menu with the game closed. [See the menu](docs/settings-gallery.md#totk-companion).
 
 - **[Saves](docs/companion.md#save-manager)** shows slots and backups while you play. Close the game to create a named
-  backup, restore one, import a folder or ZIP, export a ZIP or [edit rupees](docs/companion.md#edit-rupees).
+  backup, restore one, import a folder or ZIP, export a ZIP or [edit a save](docs/companion.md#edit-a-save) (rupees, hearts, stamina, items, durability, horse names).
 - **[Mods](docs/companion.md#mods)** accepts ZIP, 7z, RAR and TKMM `.tkcl` files. Browse GameBanana or open Nexus Mods
   for manual downloads. Save the order and switches before restarting. **Put back** recovers a removed mod.
 - **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Pick a save to see regional
