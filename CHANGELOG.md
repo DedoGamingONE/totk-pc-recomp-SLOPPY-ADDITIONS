@@ -60,6 +60,12 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Far mountains stop flickering:** snow on distant peaks no longer switches to rock for single frames while the
+  camera stands still or turns slowly. A cached texture binding gave the far terrain a depth snapshot that belonged to
+  an earlier draw. The workaround `bind_fast = 0` in totk.ini is no longer needed.
+
 ## 1.5.0 — 2026-12-16
 
 **TotK Companion** brings saves, mods, the map and problem reports together in one window.

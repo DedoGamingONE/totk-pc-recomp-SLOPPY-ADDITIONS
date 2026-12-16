@@ -713,9 +713,11 @@ typedef struct { uint64_t raddr, rserial, addr, size, ovgen, ovfence; int32_t re
 // the bind marks clear them at each prepared draw, sld_begin) and the generation group the build read kept its version
 // (v against gtv for textures, gbv for uniform buffers: bumped when G_tex or G_buf differs from the last draw's). An
 // entry also keeps what it was built for: the bound range (uniform), the handle, resource type and separate flag
-// (texture). Uniform slots 3..20 and sampled texture slots 0..127; 12.5 KiB, nothing grows.
+// (texture), and for a texture the linear-depth snapshot binding of the draw that built it (fbk, sld_fbk): tex_info
+// gives a draw with a snapshot the copy in GENERAL where a draw without one gets the attachment itself in the feedback
+// layout, for the same handle and type. Uniform slots 3..20 and sampled texture slots 0..127; 14.5 KiB, nothing grows.
 typedef struct { VkDescSlot d; BiMeta m; uint64_t addr, size; uint32_t v; } SldUbo;
-typedef struct { VkDescSlot d; uint64_t h; uint32_t v; uint16_t type; uint8_t sep; } SldTex;
+typedef struct { VkDescSlot d; uint64_t h, fbk; uint32_t v; uint16_t type; uint8_t sep; } SldTex;
 typedef struct {
     uint64_t fence;                      // the submission the entries belong to
     uint64_t gt[4], gb[4];               // G_tex and G_buf at the last draw
@@ -1473,8 +1475,8 @@ static int texchk_mode(void) {
 
 // Per-draw census of bind_fast_ok under TOTK_TRACE=perf (bind_draw): which test fails first, and the draws whose only
 // failing test is a uniform slot the pipeline reads changed (TOTK_UBO_LEAN's share). The replay thread's context only.
-enum { BFW_OK, BFW_NOBUILD, BFW_PIPE, BFW_TRANSIENT, BFW_COUNTING, BFW_LIST, BFW_GTEX, BFW_GBUF, BFW_PROG, BFW_UBO,
-       BFW_SSBO, BFW_IMG, BFW_TEX, BFW_C0SS, BFW_MODES, BFW_SUPPORT, BFW_LAYOUT, BFW_SETS, BFW_N };
+enum { BFW_OK, BFW_NOBUILD, BFW_PIPE, BFW_TRANSIENT, BFW_COUNTING, BFW_LIST, BFW_GTEX, BFW_GBUF, BFW_FBKEY, BFW_PROG,
+       BFW_UBO, BFW_SSBO, BFW_IMG, BFW_TEX, BFW_C0SS, BFW_MODES, BFW_SUPPORT, BFW_LAYOUT, BFW_SETS, BFW_N };
 static struct { uint64_t draws, bound, why[BFW_N], list[BFL_N], ubo_only, frame; } BW;   // list: by BFL_* (bf_info)
 
 // TOTK_TRACE=perf: the TP and BW counts per frame, once per 60 frames, at the first submission after the perf line.
@@ -1500,12 +1502,13 @@ static void drawcut_perf_lines(void) {
     const uint64_t *w = BW.why;
     rt_log("perf: frame %llu: bind fast: %.1f draws a frame bound, %.1f through bind_fast_ok, kept %.1f; first failing "
            "test (draws a frame): no build %.1f, pipeline %.1f, transient %.1f, counting %.1f, list %.1f, G_tex %.1f, "
-           "G_buf %.1f, program %.1f, uniform %.1f, storage %.1f, image %.1f, texture %.1f, c0 storage %.1f, modes %.1f, "
-           "support %.1f, layout %.1f, sets %.1f; uniform only %.1f",
+           "G_buf %.1f, depth snapshot %.1f, program %.1f, uniform %.1f, storage %.1f, image %.1f, texture %.1f, c0 "
+           "storage %.1f, modes %.1f, support %.1f, layout %.1f, sets %.1f; uniform only %.1f",
            (unsigned long long)f, BW.draws / fr, BW.bound / fr, w[BFW_OK] / fr, w[BFW_NOBUILD] / fr, w[BFW_PIPE] / fr,
            w[BFW_TRANSIENT] / fr, w[BFW_COUNTING] / fr, w[BFW_LIST] / fr, w[BFW_GTEX] / fr, w[BFW_GBUF] / fr,
-           w[BFW_PROG] / fr, w[BFW_UBO] / fr, w[BFW_SSBO] / fr, w[BFW_IMG] / fr, w[BFW_TEX] / fr, w[BFW_C0SS] / fr,
-           w[BFW_MODES] / fr, w[BFW_SUPPORT] / fr, w[BFW_LAYOUT] / fr, w[BFW_SETS] / fr, BW.ubo_only / fr);
+           w[BFW_FBKEY] / fr, w[BFW_PROG] / fr, w[BFW_UBO] / fr, w[BFW_SSBO] / fr, w[BFW_IMG] / fr, w[BFW_TEX] / fr,
+           w[BFW_C0SS] / fr, w[BFW_MODES] / fr, w[BFW_SUPPORT] / fr, w[BFW_LAYOUT] / fr, w[BFW_SETS] / fr,
+           BW.ubo_only / fr);
     const uint64_t *q = BW.list;
     rt_log("perf: frame %llu: bind fast: list refused (draws a frame): not graphics %.1f, no sparse plan %.1f, too many "
            "bindings or sets %.1f, a binding built every draw: written storage buffer %.1f, storage buffer addressed by a "
@@ -4910,6 +4913,10 @@ static int sld_kind(const VkPipeBinding *b, int st, int *s) {
     return 0;
 }
 
+// The linear-depth snapshot binding the descriptor of a sampled-texture slot of stage st was built for: tex_info puts
+// the snapshot in for fragment-stage slots only, so a vertex-stage entry holds across draws with and without one.
+static uint64_t sld_fbk(const VkExec *ex, int st) { return st == NVN_STAGE_FS ? feedback_binding_key(ex) : 0; }
+
 // bind_resources, a binding (b, r, stage st, cnt descriptors) a draw TOTK_BIND_INC keeps nothing from would build: 1
 // with every descriptor and its census in o and m when each slot's entry holds (sld_begin's rules), and the group was
 // not moved by a build earlier in this draw (built, midmv: bind_resources' own, read again here as for a kept binding).
@@ -4931,7 +4938,8 @@ static int sld_find(VkExec *ex, const VkPipeBinding *b, const GfxShaderRes *r, i
         } else {
             if (slot < 0 || slot >= 128 || !(S->tv[s][slot >> 6] >> (slot & 63) & 1)) return 0;
             const SldTex *e = &S->t[s][slot];
-            if (e->v != S->gtv || e->h != ex->tex[st][slot] || e->type != r->type || e->sep != (uint8_t)r->separate)
+            if (e->v != S->gtv || e->h != ex->tex[st][slot] || e->type != r->type || e->sep != (uint8_t)r->separate ||
+                e->fbk != sld_fbk(ex, st))
                 return 0;
             o[k] = e->d;
             memset(&m[k], 0, sizeof m[k]);
@@ -4989,8 +4997,8 @@ static void sld_fill(VkExec *ex, const VkPipeBinding *b, const GfxShaderRes *r, 
                 S->tv[s][slot >> 6] &= ~bit;
                 continue;
             }
-            S->t[s][slot] = (SldTex){.d = o[k], .h = ex->tex[st][slot], .v = S->gtv, .type = (uint16_t)r->type,
-                                     .sep = (uint8_t)r->separate};
+            S->t[s][slot] = (SldTex){.d = o[k], .h = ex->tex[st][slot], .fbk = sld_fbk(ex, st), .v = S->gtv,
+                                     .type = (uint16_t)r->type, .sep = (uint8_t)r->separate};
             S->tv[s][slot >> 6] |= bit;
         }
     }
@@ -6091,6 +6099,8 @@ static const RsList *bind_fast_ok(VkExec *ex, const VkPipeInfo *info, const uint
     if (!l->bf.ok) BF_FAIL(BFW_LIST);
     if (memcmp(gt, L->gt, 4 * sizeof *gt)) BF_FAIL(BFW_GTEX);
     if (memcmp(gb, L->gb, 4 * sizeof *gb)) BF_FAIL(BFW_GBUF);
+    // The last draw's descriptors hold its linear-depth snapshot binding (tex_info), as bi_plan's BW_FBKEY says.
+    if (L->feedback_key != feedback_binding_key(ex)) BF_FAIL(BFW_FBKEY);
     const VkExecDirty *dt = &ex->dirt;
     if (dt->prog || ex->prog != L->prog || prog_serial(ex) != L->serial || D->c0_binst != L->binst) BF_FAIL(BFW_PROG);
     const BiSparse *x = l->sp;
