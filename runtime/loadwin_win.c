@@ -355,7 +355,7 @@ static void paint(HDC dc, RECT cr, uint32_t *px) {
     char line[512], a[160], b[160];
     char game[16];
     snprintf(game, sizeof game, "%d.%d.%d", rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10);
-    snprintf(line, sizeof line, menu_text(UI_LW_VERSION), rt_port_version, game);
+    snprintf(line, sizeof line, menu_text(UI_LW_VERSION), rt_port_label, game);
     draw_u8(dc, line, (RECT){0, S(157), w, S(177)}, DT_CENTER | DT_SINGLELINE | DT_VCENTER, G.f_ver, C_DIM);
 
     if (v->failed) {   // a heading, the reason in place of the hearts, what to do under it
