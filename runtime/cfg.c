@@ -1332,7 +1332,7 @@ static const CfgMeta metas[] = {
     {"AMIIBO_DIR", "", NULL, LIVE},
     // Discord Rich Presence (discord_rpc.c): off by default, the Game tab of the settings menu switches it.
     {"DISCORD_RPC", "0", "0|1", LIVE},
-    {"DISCORD_APP_ID", "1567232599846293504", NULL, LIVE},
+    {"DISCORD_APP_ID", "1582617832770904104", NULL, LIVE},
     {"DISCORD_IMAGE", "totk_512x512", NULL, LIVE},
     // the art key shown instead while the run plays with ZGW (discord_rpc.c)
     {"DISCORD_ZGW_IMAGE", "zgw_logo", NULL, LIVE},
