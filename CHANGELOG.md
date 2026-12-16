@@ -60,7 +60,16 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.5.0 — 2026-12-16
+
+**TotK Companion** brings saves, mods, the map and problem reports together in one window.
+This release also adds manual camera focus lock and new lighting options.
+
+**Game versions.** Use game update 1.2.1 or 1.4.3. The port's version is 1.5.0. Game update 1.5.0 remains unsupported.
+Some new controls still use English labels.
+
+- **Problem capture.** Ctrl+F8 saves a local report with a screenshot, log and settings. Enable the optional
+  recorder to include the last 20 seconds of video. Review the files for personal information before sharing.
 
 - **Film look (new, off by default):** Color → Film look → Vignette, Film grain and Chromatic aberration
   (`color_vignette`, `color_grain`, `color_chromatic`, each 0 to 100 %). Darker corners, fine moving grain and colour
@@ -115,9 +124,10 @@ The latest setup includes the features below. Each dated entry records what chan
   deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
   open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
   untested, and UltraCam and WiiXLaunch are refused.
-- **Companion › Compendium** opens a searchable second-screen map from your own vanilla game files.
-  Choose a save or backup for visit flags. Sky and Depths are previews. Follow live position requests
-  coordinates temporarily without changing the game's own feed setting.
+- **Companion › Compendium** opens a searchable map built from your own files. Browse the Surface, Sky and Depths,
+  see story variants, chest locations and Hero Path, and choose a ZGW folder for extra data. Mark places done,
+  hide completed places or import your old map progress. Follow live position requests coordinates temporarily
+  without changing the game's own feed setting.
 - **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
   last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
   It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
