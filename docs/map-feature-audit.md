@@ -188,6 +188,25 @@ The bool64key entry 0xa3db7114 holds the offset of a list of u64 actor hashes th
 1.2.1 test save 503 entries, of which 74 match the save's opened chests and fixed signs. Lynels, cooking pots
 and cherry trees have no flag and are only marked by hand.
 
+## Quests, outfits and objects
+
+`map_catalog` ports our own `extract_quests` and `extract_outfits` (tools/compendium-patcher) and the old map's
+save reader, without the Zelda Dungeon and ZGW wiki matching. Quests are the RSDB/Challenge rows listed in the
+adventure log (253 on 1.2.1: 23 main, 60 side adventures, 31 shrine quests, 139 side quests) with their
+ChallengeMsg texts and step destinations. The save's enum Step_<quest> is NotReady (locked), Ready (can start),
+Complete, or the hash of the current step's name. Whether a Ready quest can start is its DependFlagName: a
+GameDataList Bool, or a BoolExp program (0 bool, 10 sub-expression, 1 or 12 then 2 enum equal or later, 3 and,
+4 or, 5 not) evaluated with three-valued logic. Quest destinations carry no field; below -120 they are Depths.
+
+Outfits: 135 armor pieces in 52 sets on 1.2.1, with upgrade ranks (ArmorNextRankActor), each upgrade's
+EnhancementMaterial, the ShopParam goods of the NPCs and Bargainer statues the map units place, and the armor
+chests. The save gives IsGet.<armor> per rank, the carried pieces (Pouch.Armor.Content.Name, a str64[]) and the
+pouch materials (Pouch.Material.Content.Name and StockNum). Set names are our own English labels by SeriesName.
+
+Objects: every placement of an actor with a PictureBook name, 42,970 on 1.2.1 over 333 entries. Their layer
+comes from the nearest height sample (`Ground.at`) instead of the highest ground around, which would take
+seconds. All three are built with the places and kept in the same cache file.
+
 ## Dungeon floors
 
 `UI/Map/LargeDungeon/*_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened textures) and
@@ -264,5 +283,5 @@ import changed nothing.
 
 ## Open
 
-Dungeon floors, quests, outfits and the Linux desktop remain open. The release checks and what they did not cover are in
+Dungeon floors and the Linux desktop remain open. The release checks and what they did not cover are in
 [map-release-checks.md](map-release-checks.md).

@@ -37,10 +37,13 @@ SCHEMA_STONES = {
     'Obj_AutoBuilderDraft_08': 'SmeltShopGolem_07', 'Obj_AutoBuilderDraft_09': 'MinusField_Goron',
     'Obj_AutoBuilderDraft_10': 'MinusField_StartPoint', 'Obj_AutoBuilderDraft_11': 'MinusField_StartPoint',
 }
-# The single tables the scan reads besides the map units; their index entries key the companion's cache of places.
+# The tables the scan and the compendium (map_catalog) read besides the map units; their index entries key the
+# companion's cache of places, quests and outfits.
 TABLES = ('GameData/GameDataList.Product.', 'RSDB/PouchActorInfo.', 'Banc/MainField/LocationArea/',
           'Banc/MinusField/LocationArea/', 'Banc/MainField/RecycleBox/', 'Banc/MinusField/RecycleBox/',
-          'Banc/MainField/HiddenKorok/')
+          'Banc/MainField/HiddenKorok/', 'RSDB/Challenge.', 'Pack/Actor/Armor_', 'Pack/Actor/Npc_',
+          'Pack/Actor/TwnObj_DemonStatue', 'Pack/Actor/FldObj_AmosStatue')
+SHOP_ACTORS = ('Npc_', 'TwnObj_DemonStatue', 'FldObj_AmosStatue')
 UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
                    r'\.bcett\.byml\.zs')
 
@@ -75,8 +78,11 @@ def _flower_trails(flowers, radius=60.0):
     return trails
 
 
-def scan(rf, messages, layer_of):
-    """All places of the map units. layer_of(field, kind, x, y, z) -> 'S', 'G' or 'U'."""
+def scan(rf, messages, layer_of, shops=None, objects=None):
+    """All places of the map units. layer_of(field, kind, x, y, z) -> 'S', 'G' or 'U'. shops, when given, receives the
+    first positions of every actor that may sell something (SHOP_ACTORS), for the outfits. objects, when given,
+    receives every placement of an actor with a Hyrule Compendium entry: {actor: [[x, z, layer], ...]} (layer_of is
+    asked with kind 'Object' and may answer from a cheaper test)."""
     def names(path):
         blob = messages.get(path)
         return formats.msbt(blob) if blob is not None else {}
@@ -160,6 +166,11 @@ def scan(rf, messages, layer_of):
                 continue
             seen.add(uid)
             dyn = actor.get('Dynamic') or {}
+            if shops is not None and gyaml.startswith(SHOP_ACTORS) and len(shops.setdefault(gyaml, [])) < 4:
+                shops[gyaml].append([float(v) for v in trans])
+            if objects is not None and gyaml + '_Name' in book_names and all(math.isfinite(float(v)) for v in trans):
+                x, y, z = (float(v) for v in trans)
+                objects.setdefault(gyaml, []).append([round(x), round(z), 'S' if sky else layer_of(field, 'Object', x, y, z)])
             only_mod = vanilla is not None and uid not in vanilla
             prefix = 'ZGW/' if only_mod else ''
             source = 'ZGW' if only_mod else 'vanilla'

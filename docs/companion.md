@@ -107,7 +107,13 @@ seconds. A selected Korok shows its puzzle and, for flower trails, races and Kor
 closest zooms every shown Korok's path is drawn. With a save chosen, each place says what the save records:
 a shrine cleared or only found (an amber dot), a lightroot lit, a tower unlocked, a chest opened, a seed found,
 a boss defeated, a cave visited. Lynels, cooking pots and cherry trees are not recorded by the game; mark
-them yourself. **Progress** counts, per category, what the save (or your marks) has done. **Hero Path** draws
+them yourself. **Progress** counts, per category, what the save (or your marks) has done. **Quests** lists the 253 quests of the
+adventure log by kind, with giver, region and steps; with a save it shows which are done, in progress (up to the
+current step, which also appears on the map as a Quest Objective) or can be started, and what a locked quest
+needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,
+the chests that hold it (click to show the chest) and the materials of the next upgrade, counted against your
+pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
+placed: turn entries on to draw them as coloured dots. **Hero Path** draws
 the chosen slot's recorded route on the current layer, with a dot at the newest point. A place the slot has
 no flag for says so.
 

@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import manager, map_formats as formats, map_places, map_tiles, paths, saves
+from . import manager, map_catalog, map_formats as formats, map_places, map_tiles, paths, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
@@ -53,6 +53,13 @@ class Ground:
                 values = struct.unpack_from('<20000f', data, 16)
             self.cells[col, row] = values
         return self.cells[col, row]
+
+    def at(self, x, z):
+        """The ground height at (x, z) from the nearest sample, or None where there is none (a chasm, no data)."""
+        i, j = int((x + 6000) // 10), int((z + 5000) // 10)
+        values = 0 <= i < 1200 and 0 <= j < 1000 and self.cell(i // 100, j // 100)
+        k = (j % 100 * 100 + i % 100) * 2
+        return values[k] if values and values[k + 1] else None
 
     def highest(self, x, z):
         """Highest valid ground within REACH of (x, z), or None without height data there."""
@@ -118,7 +125,7 @@ def locations(rf, messages, ground=None):
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
-PLACES_FORMAT = 3   # 3: every place of map_places.scan with its save track
+PLACES_FORMAT = 5   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
@@ -165,10 +172,36 @@ class Layered(formats.Romfs):
         return super().read(path) if path in self.base else None
 
 
-def places(rf, messages, ground=None):
-    """Chests, koroks, bosses and the other places of the map units (map_places.scan)."""
+def places(rf, messages, ground=None, shops=None, objects=None):
+    """Chests, koroks, bosses and the other places of the map units (map_places.scan). The 43,000 compendium
+    placements (objects) take their layer from the single nearest height sample instead of the highest ground around."""
+    heights = Ground(rf)
+    ground = ground or heights.highest
+
+    def layer(field, kind, x, y, z):
+        return layer_of(field, kind, x, y, z, heights.at if kind == 'Object' else ground)
+    return map_places.scan(rf, messages, layer, shops=shops, objects=objects)
+
+
+def object_list(messages, objects):
+    """[{actor, name, group, points}] for the Objects tab, by name."""
+    book = formats.msbt(messages['ActorMsg/PictureBook.msbt']) if 'ActorMsg/PictureBook.msbt' in messages else {}
+    groups = {'Animal': 'Creatures', 'Enemy': 'Monsters', 'Item': 'Materials', 'Weapon': 'Equipment'}
+    return sorted(({'actor': a, 'name': book.get(a + '_Name') or a, 'group': groups.get(a.split('_')[0], 'Other'),
+                    'points': pts} for a, pts in objects.items()), key=lambda o: (o['name'], o['actor']))
+
+
+# Quest destinations carry no field: below this height they are in the Depths (the Depths floor lies far lower, the
+# surface's deepest ground a little above it; the old map used the same line).
+DEPTHS_BELOW = -120
+
+
+def catalog(rf, messages, found, shops, ground=None):
+    """The quest log and the outfits (map_catalog) of the open map."""
     ground = ground or Ground(rf).highest
-    return map_places.scan(rf, messages, lambda field, kind, x, y, z: layer_of(field, kind, x, y, z, ground))
+    layer = lambda x, y, z: 'U' if y < DEPTHS_BELOW else layer_of('MainField', 'Quest', x, y, z, ground)
+    return {'quests': map_catalog.quests(rf, messages, layer),
+            'outfits': map_catalog.outfits(rf, messages, found, shops)}
 
 
 # footprint.sav, the Hero Path: the progress.sav layout (saves.Progress) with an int write head (HERO_HEAD), a uint[]
@@ -282,6 +315,7 @@ class Atlas:
         # The place list's format version is part of the key, so a cache written by an older companion is rebuilt.
         self.places_key = hashlib.sha256(repr((PLACES_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
         self.places = None
+        self.book = None
 
 
     def _pixels(self, path, size):
@@ -551,7 +585,12 @@ def progress(app, query, body):
                     flags[m['id']] = state == 'done'
                     if state == 'found':
                         seen.append(m['id'])
-        return 200, {'flags': flags, 'found': seen, 'slots': slots, 'places': atlas.places is not None}
+        reply = {'flags': flags, 'found': seen, 'slots': slots, 'places': atlas.places is not None,
+                 'position': map_catalog.save_position(data)}
+        if atlas.book:
+            reply['quests'] = map_catalog.quest_states(data, atlas.book['quests'])
+            reply['outfits'] = map_catalog.outfit_state(data, atlas.book['outfits'])
+        return 200, reply
     except (OSError, ValueError, struct.error, saves.Unavailable, manager.Refused):
         return 422, {'error': 'Progress unavailable for this slot.'}
     finally:
@@ -577,20 +616,28 @@ def hero(app, query, body):
 
 
 def load_places(app, atlas):
-    """The open map's places, read once per map and kept in map-cache/ under the map and files they come from."""
+    """The open map's places, quests and outfits, read once per map and kept in map-cache/ under the map and the
+    files they come from. The first read takes a few seconds."""
     with app.data.setdefault('places_lock', threading.Lock()):
         if atlas.places is None:
             cache = app.state / 'map-cache' / f'places-{atlas.places_key}.json'
-            found = (paths.read_json(cache) or {}).get('places')
-            if not isinstance(found, list):
+            stored = paths.read_json(cache) or {}
+            if not isinstance(stored.get('places'), list) or not isinstance(stored.get('book'), dict):
                 with (Layered(atlas.folder, atlas.zgw) if atlas.zgw else formats.Romfs(atlas.folder)) as rf:
-                    found = places(rf, formats.sarc(rf.read(atlas.messages_path)))
+                    messages = formats.sarc(rf.read(atlas.messages_path))
+                    ground = Ground(rf).highest
+                    shops, objects = {}, {}
+                    found = places(rf, messages, ground, shops, objects)
+                    book = catalog(rf, messages, found + atlas.view['markers'], shops, ground)
+                    book['objects'] = object_list(messages, objects)
+                stored = {'places': found, 'book': book}
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 for old in cache.parent.glob('*.json'):
                     if old.name.startswith(('places-', 'chests-')):
                         old.unlink(missing_ok=True)
-                paths.write_json(cache, {'places': found})
-            atlas.places = found
+                paths.write_json(cache, stored)
+            atlas.book = stored['book']
+            atlas.places = stored['places']
     return atlas.places
 
 
@@ -604,6 +651,32 @@ def place_list(app, query, body):
         return 200, {'places': load_places(app, atlas)}
     except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
         return 422, {'error': f'Cannot read the places. {e}'}
+
+
+@route('POST', '/api/map/catalog')
+def catalog_list(app, query, body):
+    """The quest log and the outfits of the open map."""
+    atlas = app.data.get('atlas')
+    if not atlas or (body or {}).get('v') != atlas.view['fingerprint']:
+        return 409, {'error': 'Reopen the map.'}
+    try:
+        load_places(app, atlas)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
+        return 422, {'error': f'Cannot read the quests and outfits. {e}'}
+    return 200, {k: v for k, v in atlas.book.items() if k != 'objects'}
+
+
+@route('POST', '/api/map/objects')
+def object_route(app, query, body):
+    """Where each Hyrule Compendium entry is placed on the open map."""
+    atlas = app.data.get('atlas')
+    if not atlas or (body or {}).get('v') != atlas.view['fingerprint']:
+        return 409, {'error': 'Reopen the map.'}
+    try:
+        load_places(app, atlas)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
+        return 422, {'error': f'Cannot read the objects. {e}'}
+    return 200, {'objects': atlas.book.get('objects') or []}
 
 
 # The player's own marks: place or chest ID -> done (True) or not done (False). A mark overrides what the save says.

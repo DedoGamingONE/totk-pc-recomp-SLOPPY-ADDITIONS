@@ -133,6 +133,21 @@ class MapTest(unittest.TestCase):
             self.assertEqual(count(cat), n, cat)
         self.assertGreater(sum(1 for c in found if c['cat'] == 'Korok Seed' and c.get('path')), 150)
         self.assertTrue(all(c['track'] for c in found if c['cat'] not in ('Lynel', 'Cooking Pot', 'Cherry Tree')))
+        status, book = api_map.catalog_list(app, {}, {'v': view['fingerprint']})
+        self.assertEqual(status, 200, book)
+        # 253 adventure-log quests: 23 main quests, 60 side adventures, 31 shrine quests, 139 side quests.
+        self.assertEqual(len(book['quests']['quests']), 253)
+        self.assertEqual(sum(1 for q in book['quests']['quests'] if q['category'] == 'main'), 23)
+        pieces = [p for s in book['outfits']['sets'] for p in s['pieces']]
+        self.assertGreater(len(pieces), 130)
+        hood = next(p for p in pieces if p['id'] == 'Armor_001_Head')
+        self.assertEqual((hood['set'], len(hood['levels'])), ('Hylian set', 5))
+        self.assertTrue(any(src['type'] == 'shop' for src in hood['sources']))
+        self.assertTrue(any(src['type'] == 'chest' for p in pieces for src in p['sources']))
+        objects = api_map.object_route(app, {}, {'v': view['fingerprint']})[1]['objects']
+        self.assertGreater(len(objects), 300)              # Hyrule Compendium entries placed on the map
+        self.assertGreater(sum(len(o['points']) for o in objects), 40000)
+        self.assertEqual({p[2] for o in objects for p in o['points']}, {'S', 'G', 'U'})
         self.assertFalse(self.probes)
         # Widely separated, non-collinear landmarks per layer land on their structure: tan island art on Sky,
         # brown mine or coliseum art on Depths. With z flipped every one of them lands on cloud or bare floor.
@@ -307,20 +322,61 @@ class MapTest(unittest.TestCase):
         progress.data = progress.data[:16]   # no terminating 0
         self.assertIsNone(places.guids(progress))
 
+    def test_quest_and_outfit_states(self):
+        mm, book = api_map.saves.murmur3, api_map.map_catalog
+        quests = {'quests': [
+            dict(id='A', flag=1, requires=None, steps=[]),
+            dict(id='B', flag=2, requires={'kind': 'exp', 'hash': 50}, steps=[]),
+            dict(id='C', flag=3, requires={'kind': 'bool', 'hash': 60}, steps=[]),
+            dict(id='D', flag=4, requires=None, steps=[{'name': 'Talk', 'hash': mm('Talk')}]),
+            dict(id='E', flag=5, requires={'kind': 'exp', 'hash': 51}, steps=[])],
+            # 50: flag 70 and (enum 80 later than value 8); 51: not flag 71 (unknown, no default)
+            'logic': {'exprs': {'50': [[0, 70], [12, 80], [2, 8], [3]], '51': [[0, 71], [5]]}, 'bools': {'60': 1},
+                      'enums': {'80': {'order': [7, 8, 9], 'default': 7}}}}
+        values = {1: book.COMPLETE, 2: book.READY, 3: book.READY, 4: mm('Talk'), 5: book.READY, 70: True, 80: 9}
+        progress = SimpleNamespace(get=lambda key: values.get(key if isinstance(key, int) else mm(key)))
+        self.assertEqual(book.quest_states(progress, quests), {
+            'A': ['done', 'Complete', None], 'B': ['available', None, True], 'C': ['available', None, True],
+            'D': ['active', 'Talk', None], 'E': ['available', None, None]})
+        values[80] = 7
+        self.assertEqual(book.quest_states(progress, quests)['B'], ['available', None, False])
+        del values[1]
+        self.assertEqual(book.quest_states(progress, quests)['A'], ['locked', None, False])
+
+        # Arrays: an offset to a u32 count and the items; SavePos an offset to three floats.
+        names = b''.join(n.ljust(64, b'\0') for n in (b'Armor_002_Head', b'Item_Ore_F', b'Item_Ore_F'))
+        data = bytearray(8) + struct.pack('<I', 1) + b'Armor_002_Head'.ljust(64, b'\0')    # carried armor at 8
+        data += struct.pack('<I', 3) + names[64:] + names[64:128]                          # material names at 76
+        data += struct.pack('<4i', 3, 5, 2, 0)                                              # counts at 272
+        data += struct.pack('<3f', 10.5, 20, -30)                                           # save position at 288
+        entry = lambda at: struct.pack('<II', 0, at)
+        index = {book.ARMOR_NAMES: ('str64[]', len(data)), book.MATERIAL_NAMES: ('str64[]', len(data) + 8),
+                 book.MATERIAL_COUNTS: ('int[]', len(data) + 16), book.SAVE_POS: ('vec3', len(data) + 24)}
+        data += entry(8) + entry(76) + entry(272) + entry(288)
+        values = {mm('IsGet.Armor_001_Head'): True}
+        save = SimpleNamespace(data=bytes(data), data_offset=8, index=index, get=lambda key: values.get(mm(key)))
+        outfits = {'sets': [{'pieces': [{'id': 'Armor_001_Head', 'levels': [{'actor': 'Armor_001_Head'}, {'actor': 'Armor_002_Head'}]},
+                                        {'id': 'Armor_005_Upper', 'levels': [{'actor': 'Armor_005_Upper'}]}]}]}
+        self.assertEqual(book.outfit_state(save, outfits), {'pieces': {'Armor_001_Head': [1, 1], 'Armor_005_Upper': [-1, -1]},
+                                                             'materials': {'Item_Ore_F': 7}})
+        self.assertEqual(book.save_position(save), [10.5, 20.0, -30.0])
+
     def test_place_cache_follows_map(self):
         app = self.isolated()
-        atlas = unittest.mock.Mock(view={'fingerprint': 'f'}, places_key='k1', places=None, folder=self.folder,
+        atlas = unittest.mock.Mock(view={'fingerprint': 'f', 'markers': []}, places_key='k1', places=None, folder=self.folder,
                                    messages_path='m', zgw=None)
         app.data['atlas'] = atlas
         (self.state / 'map-cache').mkdir(parents=True)
         (self.state / 'map-cache' / 'chests-old.json').write_text('{}', encoding='utf-8')   # an older companion's
         self.assertEqual(api_map.place_list(app, {}, {'v': 'old'})[0], 409)
-        with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), \
+        with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), patch.object(api_map, 'Ground'), \
+                patch.object(api_map, 'catalog', return_value={'quests': {}, 'outfits': {}}), \
                 patch.object(api_map, 'places', return_value=[{'id': 'a'}]) as built:
             self.assertEqual(api_map.place_list(app, {}, {'v': 'f'}), (200, {'places': [{'id': 'a'}]}))
             atlas.places = None
             self.assertEqual(api_map.place_list(app, {}, {'v': 'f'})[1]['places'], [{'id': 'a'}])
             self.assertEqual(built.call_count, 1)   # the second open used the cache file
+            self.assertEqual(api_map.catalog_list(app, {}, {'v': 'f'}), (200, {'quests': {}, 'outfits': {}}))
             atlas.places, atlas.places_key = None, 'k2'
             api_map.place_list(app, {}, {'v': 'f'})
             self.assertEqual(built.call_count, 2)
