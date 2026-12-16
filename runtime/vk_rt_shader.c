@@ -355,6 +355,66 @@ void vk_rt_shader_stats(uint64_t *scanned, uint64_t *kill, uint64_t *cuttable) {
     if (cuttable) *cuttable = RTS.cuttable;
 }
 
+uint32_t vk_rt_shader_vs_uv_output(const uint32_t *w, uint64_t n, int uv_loc) {
+    enum { OP_CAPABILITY = 17, OP_DECORATE = 71, OP_FUNCTION = 54, CAP_XFB = 53, DEC_LOCATION = 30, SC_OUTPUT = 3 };
+    if (!w || n < 5 || uv_loc < 0 || uv_loc > 31) return 0;
+    // A vertex module uses one Location number for an attribute it reads and for a varying it writes, so every
+    // variable decorated with the Location is a candidate until its storage class and type are known.
+    uint32_t cand[8], nc = 0, found = 0;
+    for (int pass = 0; pass < 2 && !found; pass++) {
+        for (uint64_t i = 5; i < n;) {
+            uint32_t op = w[i] & 0xffff, l = w[i] >> 16;
+            if (!l || i + l > n) return 0;
+            const uint32_t *a = w + i + 1;
+            if (op == OP_FUNCTION) break;
+            if (pass == 0) {
+                if (op == OP_CAPABILITY && l >= 2 && a[0] == CAP_XFB) return 0;
+                if (op == OP_DECORATE && l >= 4 && a[1] == DEC_LOCATION && (int)a[2] == uv_loc && nc < 8) cand[nc++] = a[0];
+            } else if (op == OP_VARIABLE && l >= 4 && a[2] == SC_OUTPUT) {
+                for (uint32_t c = 0; c < nc && !found; c++) {
+                    if (cand[c] != a[1]) continue;
+                    // Variable -> its pointer type -> the pointee, which must be a vector of floats
+                    uint32_t pointee = 0, comp = 0, count = 0;
+                    int is_float = 0;
+                    for (uint64_t k = 5; k < n;) {
+                        uint32_t o2 = w[k] & 0xffff, l2 = w[k] >> 16;
+                        if (!l2 || k + l2 > n || o2 == OP_FUNCTION) break;
+                        const uint32_t *b = w + k + 1;
+                        if (o2 == OP_TYPE_POINTER && l2 >= 4 && b[0] == a[0]) pointee = b[2];
+                        k += l2;
+                    }
+                    for (uint64_t k = 5; pointee && k < n;) {
+                        uint32_t o2 = w[k] & 0xffff, l2 = w[k] >> 16;
+                        if (!l2 || k + l2 > n || o2 == OP_FUNCTION) break;
+                        const uint32_t *b = w + k + 1;
+                        if (o2 == OP_TYPE_VECTOR && l2 >= 4 && b[0] == pointee) comp = b[1], count = b[2];
+                        k += l2;
+                    }
+                    for (uint64_t k = 5; comp && k < n;) {
+                        uint32_t o2 = w[k] & 0xffff, l2 = w[k] >> 16;
+                        if (!l2 || k + l2 > n || o2 == OP_FUNCTION) break;
+                        const uint32_t *b = w + k + 1;
+                        if (o2 == OP_TYPE_FLOAT && l2 >= 3 && b[0] == comp && b[1] == 32) is_float = 1;
+                        k += l2;
+                    }
+                    if (is_float && count >= 2 && count <= 4) found = a[1];
+                }
+            }
+            i += l;
+        }
+        if (!nc) return 0;
+    }
+    return found;
+}
+
+// 1 when the pipeline streams the fragment stage's UV varying of this vertex stage (vk_rt_shader_vs_uv_output).
+static int vs_streams_uv(const GfxShader *vs, int uv_loc) {
+    if (!vs || uv_loc > 31 || !(gfx_shader_outputs(vs, NULL) >> uv_loc & 1u)) return 0;
+    uint64_t vw = 0;
+    const uint32_t *vc = gfx_shader_spirv(vs, &vw);
+    return vk_rt_shader_vs_uv_output(vc, vw, uv_loc) != 0;
+}
+
 // (vs, fs) pointer memo: a hash table, since direct mapping thrashed over the thousands of G-buffer pipeline pairs.
 #define RT_INFO_SLOTS 8192u
 typedef struct {
@@ -383,7 +443,7 @@ void vk_rt_shader_info(const GfxShader *vs, const GfxShader *fs, VkRtPipeInfo *o
             if (info.alpha) RTS.kill++;
             // The XFB patch can only stream a varying the vertex stage actually writes; a location the pipeline's
             // spirv_add_outputs invented holds undefined data and must not be used as a UV.
-            if (info.uv_loc < 32 && vs && (gfx_shader_outputs(vs, NULL) >> info.uv_loc & 1u)) {
+            if (vs_streams_uv(vs, info.uv_loc)) {
                 info.stride = 32, info.uv_off = 16;
             } else {
                 info.uv_loc = 0xff, info.uv_off = 0xff, info.stride = 16;
@@ -406,7 +466,7 @@ void vk_rt_shader_info(const GfxShader *vs, const GfxShader *fs, VkRtPipeInfo *o
     const uint32_t *fc = gfx_shader_spirv(fs, &fw);
     VkRtPipeInfo info;
     vk_rt_shader_fs_scan(fc, fw, &info);
-    if (info.uv_loc < 32 && vs && (gfx_shader_outputs(vs, NULL) >> info.uv_loc & 1u)) info.stride = 32, info.uv_off = 16;
+    if (vs_streams_uv(vs, info.uv_loc)) info.stride = 32, info.uv_off = 16;
     else info.uv_loc = 0xff, info.uv_off = 0xff, info.stride = 16;
     if (!info.alpha) info.has_tex = 0, info.tex_binding = 0;
     plat_mutex_unlock(&rt_info_lock);

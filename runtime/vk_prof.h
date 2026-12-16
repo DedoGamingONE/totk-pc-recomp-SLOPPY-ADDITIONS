@@ -50,6 +50,7 @@ typedef enum {
     PROF_RT_XFB_CLEAR,
     PROF_RT_COMPACT,
     PROF_RT_BLAS,
+    PROF_RT_CELL_BAKE,
     PROF_RT_TLAS,
     PROF_RT_SHARC,
     PROF_RT_SHADOW_AO,

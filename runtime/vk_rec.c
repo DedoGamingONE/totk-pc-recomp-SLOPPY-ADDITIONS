@@ -17,7 +17,6 @@
 #include "host.h"
 #include "memx.h"
 #include "vk.h"
-#include "vk_hwrt.h"
 #include "platform/platform.h"
 
 #define RING_WORDS (1u << 21)   // 16 MiB: a part of a submission is ~1-2 MiB of packets in the town
@@ -72,7 +71,7 @@ enum {
     R_SetRasterizerDiscardEnable, R_SetScissorWithCount, R_SetStencilCompareMask, R_SetStencilOp, R_SetStencilReference,
     R_SetStencilTestEnable, R_SetStencilWriteMask, R_SetViewportWithCount, R_WriteTimestamp, R_WriteTimestamp2,
     R_PushTpl, R_Push, R_VertexInput, R_Bool, R_PolygonMode, R_BlendEnable, R_BlendEquation, R_WriteMask, R_EndCb,
-    R_PassMark, R_BeginCb, R_Submit, R_SetTpl,
+    R_PassMark, R_BeginCb, R_Submit, R_SetTpl, R_XfbBegin, R_XfbEnd,
 };
 
 static uint64_t now_ns(void) { return plat_now_ns(); }
@@ -247,7 +246,9 @@ void rec_begin(VkCommandBuffer cb, uint64_t fence, int crumb, uint64_t n) {
         // begins, ends and submits its own parts (TOTK_REC_END, which ended a GPU hang on AMD at split submissions),
         // and AMD players who turned it on reported more FPS, so it is on again; TOTK_VK_RECORDER=0 turns it off
         // where the device is still lost.
-        mode = vk_hwrt_xfb_enabled() ? 0 : rt_knob("VK_RECORDER", "1");
+        // Hardware ray tracing keeps it on: the capture's transform feedback calls are packets (rec_xfb_begin), and
+        // the acceleration structure builds, a few a frame, wait for the recorder (vk_hwrt.c vk_hwrt_exec).
+        mode = rt_knob("VK_RECORDER", "1");
         if (mode) {
             plat_event_init(&wake_ev, 0, 0);
             rec_prio = plat_thread_priority_get();
@@ -922,6 +923,28 @@ void rec_bool(PFN_vkCmdSetDepthClampEnableEXT fn, VkCommandBuffer cb, VkBool32 v
     pub();
 }
 
+typedef struct { PFN_vkCmdBindTransformFeedbackBuffersEXT bind; PFN_vkCmdBeginTransformFeedbackEXT begin; VkBuffer buf;
+                 VkDeviceSize off, size; } A_XfbBegin;
+void rec_xfb_begin(PFN_vkCmdBindTransformFeedbackBuffersEXT bind, PFN_vkCmdBeginTransformFeedbackEXT begin,
+                   VkCommandBuffer cb, VkBuffer buf, VkDeviceSize off, VkDeviceSize size) {
+    if (!OWNED(cb)) {
+        bind(cb, 0, 1, &buf, &off, &size);
+        begin(cb, 0, 0, NULL, NULL);
+        return;
+    }
+    A_XfbBegin *a = put(R_XfbBegin, sizeof *a);
+    *a = (A_XfbBegin){bind, begin, buf, off, size};
+    pub();
+}
+
+typedef struct { PFN_vkCmdEndTransformFeedbackEXT fn; } A_XfbEnd;
+void rec_xfb_end(PFN_vkCmdEndTransformFeedbackEXT fn, VkCommandBuffer cb) {
+    if (!OWNED(cb)) { fn(cb, 0, 0, NULL, NULL); return; }
+    A_XfbEnd *a = put(R_XfbEnd, sizeof *a);
+    *a = (A_XfbEnd){fn};
+    pub();
+}
+
 typedef struct { PFN_vkCmdSetPolygonModeEXT fn; VkPolygonMode m; } A_PolygonMode;
 void rec_polygon_mode(PFN_vkCmdSetPolygonModeEXT fn, VkCommandBuffer cb, VkPolygonMode m) {
     if (!OWNED(cb)) { fn(cb, m); return; }
@@ -1037,6 +1060,13 @@ static void exec_packet(uint32_t op, void *p) {
     case R_VertexInput: { A_VertexInput *a = p; a->fn(cb, a->nb, a->b, a->na, a->v); break; }
     case R_Bool: { A_Bool *a = p; a->fn(cb, a->v); break; }
     case R_PolygonMode: { A_PolygonMode *a = p; a->fn(cb, a->m); break; }
+    case R_XfbBegin: {
+        A_XfbBegin *a = p;
+        a->bind(cb, 0, 1, &a->buf, &a->off, &a->size);
+        a->begin(cb, 0, 0, NULL, NULL);
+        break;
+    }
+    case R_XfbEnd: { A_XfbEnd *a = p; a->fn(cb, 0, 0, NULL, NULL); break; }
     case R_BlendEnable: { A_Targets *a = p; ((PFN_vkCmdSetColorBlendEnableEXT)a->fn)(cb, a->first, a->n, a->v); break; }
     case R_BlendEquation: { A_Targets *a = p; ((PFN_vkCmdSetColorBlendEquationEXT)a->fn)(cb, a->first, a->n, a->v); break; }
     case R_WriteMask: { A_Targets *a = p; ((PFN_vkCmdSetColorWriteMaskEXT)a->fn)(cb, a->first, a->n, a->v); break; }
