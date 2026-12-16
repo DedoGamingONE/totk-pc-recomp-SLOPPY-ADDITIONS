@@ -36,6 +36,9 @@ results without flooding its context. Setting names and file formats live in [se
   deflection too small to move. Positive y on the left stick walks forward, away from the camera. To see the player
   character from the front, walk toward the camera for a moment: `@4500 LSTICK 0 -32767 200` turns the character to face the
   camera with one step, and 400 ms brings it close to the lens. Without input the camera shows its back.
+  To orbit the camera instead, hold the right stick: at full deflection it turns about 90 degrees per 600 ms, so
+  `@4500 RSTICK 32767 0 1000` swings it 180 degrees to the character's front without moving the character (1500 ms is
+  about 270). Measured in the Gerudo desert save of the cel-shading tests; the rate is the game's default camera speed.
 - Timed lines (`@<ms>`) run on the world clock, which stops while a menu is open: in the inventory a timed `RSTICK`
   line does not rotate the character view. Turn the character in the world before opening the menu (`@4500 PLUS 100`
   opens the inventory).
