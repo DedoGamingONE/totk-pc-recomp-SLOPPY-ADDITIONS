@@ -254,9 +254,13 @@ alpha-tested cutouts, and temporal accumulation.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
   `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
   default **60**) and `hwrt_temporal` / `hwrt_gi`.
-- **Cost:** 1.59 ms, 10 % of the custom cost: the cheapest custom module per frame.
+- **Cost:** 0.9 to 1.8 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
+  2026-12-16): about half is the per-frame BLAS build, then the trace. The replay's recorder thread (`vk_rec.c`)
+  stays on with ray tracing: the capture's transform feedback calls are recorder packets (`rec_xfb_begin`,
+  `rec_xfb_end`), and only the acceleration structure builds, a few a frame, wait for the recorder. Before that
+  change ray tracing switched the recorder off, which cost 6 to 10 % of the frame rate in those scenes.
 - **Known issue.** Release 1.4 fixed missing objects, but shadows still flicker. The [Lighting tab](settings-gallery.md#lighting)
-  marks hardware ray tracing as broken. Leave it off. The cost above comes from an earlier build.
+  marks hardware ray tracing as broken. Leave it off.
 
 ### Hardware MSAA
 

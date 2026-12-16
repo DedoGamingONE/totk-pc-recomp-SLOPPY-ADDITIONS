@@ -786,9 +786,7 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
         return;
     }
     if (xform && H.cas_layer < 4) H.cas_draws[H.cas_layer]++, H.cas_tris[H.cas_layer] += ntris;
-    if (rec_owns(ex->cb)) rec_drain();
-    H.cmd_bind_xfb(ex->cb, 0, 1, &H.xfb_buf, &off, &bytes);
-    H.cmd_begin_xfb(ex->cb, 0, 0, NULL, NULL);
+    rec_xfb_begin(H.cmd_bind_xfb, H.cmd_begin_xfb, ex->cb, H.xfb_buf, off, bytes);
     ex->hwrt_xfb_active = 1;
     H.xfb_cursor += bytes;
     H.tri_cursor += ntris;
@@ -798,8 +796,7 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
 
 void vk_hwrt_draw_end(VkExec *ex) {
     if (!ex || !ex->hwrt_xfb_active || !H.ok) return;
-    if (rec_owns(ex->cb)) rec_drain();
-    H.cmd_end_xfb(ex->cb, 0, 0, NULL, NULL);
+    rec_xfb_end(H.cmd_end_xfb, ex->cb);
     ex->hwrt_xfb_active = 0;
     ex->recorded++;
 }
