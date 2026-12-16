@@ -144,6 +144,18 @@ class Strokes(unittest.TestCase):
         out = zgw_skin.fill(skin, m)
         self.assertLess(np.abs(out[280:345, 880:1170] - (160, 120, 95)).max(), 3)
 
+    def test_finds_the_blush_hatching(self):
+        import zgw_skin
+        face = np.full((512, 512, 4), 255, np.uint8)
+        face[360:405, 40:200, :3] = 170   # the blush band
+        for k in range(5):                # five diagonal strokes across it
+            for t in range(18):
+                face[368 + t, 62 + 22 * k + t:64 + 22 * k + t, :3] = 120
+        m, hits = zgw_skin.find_blush(face)
+        self.assertEqual(hits, 5)
+        out = zgw_skin.fill(face[..., :3].astype(np.float32), m, sigma=4)
+        self.assertLess(np.abs(out[370:385, 70:170] - 170).max(), 6)
+
     def test_normal_mips_stay_unit_length(self):
         import zgw_skin
         xy = np.full((16, 16, 2), 128, np.uint8)

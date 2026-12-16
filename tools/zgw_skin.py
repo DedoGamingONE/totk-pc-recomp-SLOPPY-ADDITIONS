@@ -13,6 +13,8 @@ writes a small mod that loads above ZGW:
 - normal map, ambient occlusion and specular: scaled to the colour's size with a Lanczos filter, which keeps their
   edges sharp (no smoothing on top); --shape N also draws the removed strokes into the normal map as soft grooves
   and ridges (off by default);
+- face: the blush mask (ZeldaV3_Head_Red_Alb) has five dark hatching strokes across its cheek band, which the game
+  draws as striped blush; group 13 fills them from the band around them, so the blush stays and the stripes go;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
   with one level (face colour and occlusion, the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
@@ -101,6 +103,31 @@ def find_strokes(rgb: np.ndarray, groups: list[int]) -> dict[int, tuple[np.ndarr
                     hits += 1
         out[g] = (m, hits)
     return out
+
+
+# Group 13: hatching in the face's blush mask, on its 512 layout (x0, y0, x1, y1).
+BLUSH = (13, "blush hatching on the cheeks", "ZeldaV3_Head_Red_Alb.txtg", (55, 362, 182, 402))
+
+
+def find_blush(img: np.ndarray) -> tuple[np.ndarray, int]:
+    """(float mask, stroke count) of the dark strokes in the blush band: darker than a 15-pixel median of the band
+    by more than 4 levels, at least 20 pixels each, inside BLUSH's box (which leaves the island edges out)."""
+    x0, y0, x1, y1 = BLUSH[3]
+    H, W = img.shape[:2]
+    cx0, cy0, cx1, cy1 = max(0, x0 - 16), max(0, y0 - 16), min(W, x1 + 16), min(H, y1 + 16)
+    L = img[cy0:cy1, cx0:cx1, :3].astype(np.float32).mean(2)
+    cand = (imgops.median(np.clip(L, 0, 255).astype(np.uint8), 15).astype(np.float32) - L) > 4
+    box = np.zeros_like(cand)
+    box[y0 - cy0:y1 - cy0, x0 - cx0:x1 - cx0] = True
+    lab, n = imgops.label(cand & box)
+    m = np.zeros((H, W), np.uint8)
+    hits = 0
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(lab == i)
+        if len(xs) >= 20:
+            m[ys + cy0, xs + cx0] = 1
+            hits += 1
+    return (imgops.dilate_disk(m, 2) if hits else m).astype(np.float32), hits
 
 
 def find_paint(rgb: np.ndarray, g: int) -> tuple[np.ndarray, int]:
@@ -242,8 +269,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12",
-                    help="groups to remove: 1-9 strokes, 10-12 painted light (default: all)")
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13",
+                    help="groups to remove: 1-9 strokes, 10-12 painted light, 13 blush hatching (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
     ap.add_argument("--shape", type=float, default=0.0, help="draw the removed strokes into the normal map as grooves "
                     "and ridges of this height (default 0: left out; 6 is a soft shape)")
@@ -341,6 +368,24 @@ def main(argv: list[str] | None = None) -> int:
         up = np.clip(upscale(img, a.size) + 0.5, 0, 255).astype(np.uint8)
         write(t, mips_plain(up), out / name, a.quality)
         print("  wrote", name)
+    red = src / BLUSH[2]
+    if BLUSH[0] in groups and red.is_file():
+        t = txtg.Txtg.parse(red.read_bytes())
+        img = txtg.decode(t)
+        if img.shape[:2] == (512, 512) and img.ndim == 3:
+            m, hits = find_blush(img)
+            print(f"  {BLUSH[0]} {BLUSH[1]}: {hits} strokes{'' if hits >= 3 else ', too few: left in'}")
+            if hits >= 3:
+                rgb = fill(img[..., :3].astype(np.float32), m, sigma=4)
+                # the fill leaves a faint ripple where the strokes were and a light notch where the last one runs out
+                # of the band: a soft blur over the strokes' surroundings evens both out
+                w = np.clip(imgops.gaussian(imgops.dilate_disk(m > 0, 6).astype(np.float32), 2), 0, 1)[..., None]
+                rgb = rgb * (1 - w) + imgops.gaussian(rgb, 4) * w
+                new = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
+                write(t, mips_rgba(new), out / red.name, a.quality)
+        else:
+            print(f"  {red.name}: {img.shape[1]}x{img.shape[0]}, not the measured layout; left as ZGW has it")
+
     # Zelda's other single-level maps: the same pixels, with a mip chain
     def add_mips(path: Path) -> str:
         t = txtg.Txtg.parse(path.read_bytes())
