@@ -9,8 +9,8 @@ and its 0.5.3 preview (v1.3.6.2 on).
 
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
-- **TotK Companion** opens from General or the applications menu. Manage saves and mods, edit rupees with
-  the game closed, explore the Compendium map and review diagnostics before saving a report.
+- **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
 - **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
 - **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
@@ -74,6 +74,34 @@ The latest setup includes the features below. Each dated entry records what chan
   did for imported Brazilian Portuguese in 1.5.2: the game's lines stay in your language, and the mod's lines appear
   as the mod wrote them where it has no translation. The game asks for the merge at its next start after you change
   the language or a mod.
+- **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
+  material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
+  durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from
+  your own game files. Every edit writes only the changed values after a verified backup.
+- **Mod options in the companion:** choose a TKMM `.tkcl` archive's options on the Mods page before the game starts,
+  so the setup merges it with them the first time. TKMM project folders are packed into a `.tkcl` on install (or with
+  **Pack with options**), and a package with several variants installs each one you pick as a mod of its own.
+- **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
+  map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
+  him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by
+  default; not on game 1.4.3 yet.
+- **Inventory camera keeps the shield in view:** with no weapon, bow or shield equipped, the item shots keep the whole
+  of Link instead of dropping to his empty hand at hip height. Item shots stand further back and put the piece above
+  the item's panel and clear of the screen's edge, so a shield held at the hip is no longer cut off. A newly equipped
+  shield no longer sometimes sends the camera to a spot below Link's feet.
+- **Settings menu reorganised** into 16 pages in four groups: Graphics (Display, Performance, Image quality, Lighting,
+  Color & HDR), Play (Gameplay & saves, Camera & photo, Controls, Keybinds), Content (Mods, Texture packs, Cheats,
+  Amiibo) and System (Sound, General, Advanced). The frame-rate rows moved to Performance, HDR output leads Color & HDR,
+  and the camera and free camera share one page.
+- **Find a setting** (`Ctrl+F`) searches every page, takes typos and common names (`fps`, `photo mode`, `F6`, `zgw`)
+  and opens the row; `Esc` goes back to the results.
+- **Jump to section** on long pages, rows that show a setting owned by another page and open it, Back over those
+  jumps, and each page remembers the row it was left on.
+- Rows away from their default say *changed*; *restart needed* appears only once a value differs from the one the
+  game started with. Recommended for this PC lists what it would set before applying it.
+- Fixed: Presentation's Immediate and Adaptive were swapped; choosing a colour profile from the list skipped its
+  values and Custom was stored as Vivid; Reset all no longer resets Dream Home, which could put an expanded
+  home at risk; Quit and Reset now focus Continue first and close with `Esc` or `B`; quick save is greyed out off game 1.4.3.
 
 ## 1.5.2 — 2026-12-16
 

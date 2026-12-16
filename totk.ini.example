@@ -1202,6 +1202,11 @@
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
 # game runs take effect at once.
 # durability_numbers = 0
+# Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel
+# there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the
+# Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game version 1.2.1. Off by default. Changes
+# while the game runs take effect at once.
+# map_travel = 0
 # Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under
 # Link to the open space below it (Depths over a route down to the Depths). Game versions 1.2.1 and 1.4.3. On by
 # default; off is vanilla Ascend. Based on Ultimate Ascend (MIT; recomp/descend). Changes while the game runs take effect at once. With Ultimate Ascend installed as a

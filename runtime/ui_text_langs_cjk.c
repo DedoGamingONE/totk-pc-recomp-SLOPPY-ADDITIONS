@@ -4,6 +4,17 @@
 #include "ui_text_langs.h"
 
 const char *const text_zh_hans[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "显示",
+    [UI_MENU_TAB_PERFORMANCE] = "性能",
+    [UI_MENU_TAB_IMAGE] = "画质",
+    [UI_MENU_TAB_COLOR_HDR] = "色彩与 HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "游戏与存档",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "镜头与拍照",
+    [UI_MENU_GROUP_PLAY] = "游戏",
+    [UI_MENU_GROUP_CONTENT] = "内容",
+    [UI_MENU_SEARCH_HINT] = "查找设置 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "跳转到分组",
+    [UI_MENU_CHANGED_MARK] = "已更改",
     [UI_MENU_GAMEPAD_ONLY] = "仅使用手柄",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "连接手柄时，游戏会忽略键盘和鼠标输入。F1 和 F10 仍然可用。",
     SWKBD("文字输入", "请输入名字", "马儿", "确定", "取消", "手柄：A 确定，B 取消"),
@@ -602,7 +613,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE] = "游戏指针",
     [UI_MENU_POINTER_IMAGE_DESC] = "光标未被捕获时（游戏菜单、本菜单、按 Esc 之后），窗口显示自带的金色箭头，而不是系统箭头，大小随屏幕缩放。",
     [UI_MENU_QUICKSAVE] = "快速存档与读档",
-    [UI_MENU_QUICKSAVE_DESC] = "一个键立即保存游戏，另一个键读取该存档（见下方两行：默认 F6 和 F7，与 Half-Life 相同），屏幕上不会出现任何菜单。仅限键盘和鼠标按键，仅限游戏 1.4.3。快速存档会让游戏自己进行一次自动存档，因此会替换最旧的自动存档（手动存档保留），并将其副本保存为快速存档（配置文件中的 quicksave 文件夹），画面顶部显示“游戏已保存”。快速读档时画面停留在“正在读取快速存档”，同时在后台走完游戏的读档列表，游戏随即读取快速存档（约 5 秒）。在游戏本身不会自动存档的地方（过场动画、对话），不会保存，并会显示提示。",
+    [UI_MENU_QUICKSAVE_DESC] = "一个键立即保存游戏，另一个键读取该存档（在“按键设置”页设置：默认 F6 和 F7，与 Half-Life 相同），屏幕上不会出现任何菜单。仅限键盘和鼠标按键，仅限游戏 1.4.3。快速存档会让游戏自己进行一次自动存档，因此会替换最旧的自动存档（手动存档保留），并将其副本保存为快速存档（配置文件中的 quicksave 文件夹），画面顶部显示“游戏已保存”。快速读档时画面停留在“正在读取快速存档”，同时在后台走完游戏的读档列表，游戏随即读取快速存档（约 5 秒）。在游戏本身不会自动存档的地方（过场动画、对话），不会保存，并会显示提示。",
     [UI_MENU_QUICKSAVE_KEY] = "快速存档键",
     [UI_MENU_QUICKLOAD_KEY] = "快速读档键",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "启动快速存档或快速读档的按键；默认 F6 和 F7，与 Half-Life 相同。选中该格后按下任意键盘按键或鼠标按键；按 Delete 则该操作没有按键。快速存档开启时，这两个键不再有其他作用（若按键映射也使用该键，值下方会有提示）。totk.ini 接受按键映射中的任意按键名（quicksave_key、quickload_key）。",
@@ -1124,6 +1135,8 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_DOWNSCALER_DESC] = "当绘制的 3D 场景尺寸大于窗口时，此滤镜会缩小图像（3D 渲染比例超过 100%）。兰科斯滤镜效果最锐利，双线性滤镜效果最柔和。一次性应用。",
     [UI_MENU_DURABILITY_NUMBERS] = "耐用性指标。",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "当武器、弓或盾牌的快速选择界面打开时，会显示悬停物品剩余的使用次数，显示位置在选择框上方。当选择界面滑动时，该信息会隐藏。适用于游戏版本 1.2.1 和 1.4.3；如果物品耐久度为无限，则不会显示任何信息。关闭该功能后，选择界面保持原样。",
+    [UI_MENU_MAP_TRAVEL] = "传送至地图印章",
+    [UI_MENU_MAP_TRAVEL_DESC] = "在地图上按住左摇杆（Left Ctrl）并在印章或图钉上按 A，即可像前往神庙一样传送过去。林克会落在其下方的地面上：按地图层分别为空岛顶部、地表或地底的地面。单按 A 仍会打开印章菜单。游戏版本 1.2.1。",
     [UI_MENU_ENTRY_BAD] = "不在尺寸范围内：没有任何更改。",
     [UI_MENU_ENTRY_HINT] = "输入一个数字，然后按回车键即可设置。",
     [UI_MENU_FC_CONTROLS] = "使用左侧摇杆或 WASD 键控制移动。使用右侧摇杆或鼠标控制视角。",
@@ -1297,7 +1310,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_SSR_Q_DESC] = "水中的倒影、光滑的地面以及屏幕上显示的物体表面的湿石效果（屏幕空间反射），这些效果会在用户界面（HUD）绘制之前呈现。只有相机所能看到的物体才能产生倒影。更高的质量意味着更平滑的倒影效果，但会占用更多的GPU资源。效果会立即生效。",
     [UI_MENU_SSR_STR] = "SSR 强度",
     [UI_MENU_SSR_STR_DESC] = "水面、光亮的地面、湿润的石头和金属表面的屏幕反射效果有多强？",
-    [UI_MENU_TAB_KEYBINDS] = "按键设置。",
+    [UI_MENU_TAB_KEYBINDS] = "按键设置",
     [UI_MENU_VERSION_DESC] = "目前正在使用的端口版本和游戏更新版本。复制系统信息（在“高级”选项卡下的“诊断”部分），并将这些信息与 GPU、驱动程序和 Vulkan 的详细信息一起提交，以便进行错误报告。",
     [UI_MENU_VERSION_LABEL] = "版本",
     [UI_MENU_VERSION_NOTE] = "复制系统信息，其余部分也会被复制。",
@@ -1531,6 +1544,17 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "顯示",
+    [UI_MENU_TAB_PERFORMANCE] = "效能",
+    [UI_MENU_TAB_IMAGE] = "畫質",
+    [UI_MENU_TAB_COLOR_HDR] = "色彩與 HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "遊戲與存檔",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "鏡頭與拍照",
+    [UI_MENU_GROUP_PLAY] = "遊戲",
+    [UI_MENU_GROUP_CONTENT] = "內容",
+    [UI_MENU_SEARCH_HINT] = "尋找設定 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "跳至分組",
+    [UI_MENU_CHANGED_MARK] = "已變更",
     SWKBD("文字輸入", "請輸入名字", "馬兒", "確定", "取消", "手把：A 確定，B 取消"),
     [UI_MENU_AA_COST] = "MSAA 的成本最高。",
     [UI_MENU_AA_COST_DESC] = "MSAA 會針對 3D 畫面中的每個像素採樣多次，而不是對完成的圖像進行平滑處理，因此其運算成本遠高於其他選項。在 RTX 4090 上，以 3840 × 2160 的解析度進行測試，4x 採樣需要 8.5 毫秒，而一幀畫面總共需要 20.7 毫秒，這佔了遊戲所添加的所有特效的 56%；使用超取樣著色技術的 8x 採樣則將同一場景的幀數從 52.3 降低到 33.6。SMAA 和 FXAA 各只需對完成的圖像進行一次處理，其運算成本遠低於 MSAA。4x 標準設定是最乾淨的設定；8x 則會在頭髮和葉子的邊緣留下點狀痕跡。",
@@ -1863,6 +1887,8 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_DREAM_HOME_DESC] = "最多可容納 128 間房間，且庫存量包含最多種類的 99 種房間。需要重新啟動。請先備份您的遊戲進度。開啟此功能以擴展房屋。對於大型建築，請將「超能力之手」零件的使用次數設定為無限。",
     [UI_MENU_DURABILITY_NUMBERS] = "耐用度數值",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "當武器、弓或盾牌的快速選擇介面開啟時，會顯示懸停物品的剩餘使用次數，顯示位置在選擇框上方；當快速選擇介面滑動時，則會隱藏。適用於遊戲版本 1.2.1 和 1.4.3；如果耐久度為無限，則不會顯示任何資訊。關閉快速選擇介面時，介面會保持原樣。",
+    [UI_MENU_MAP_TRAVEL] = "傳送至地圖印章",
+    [UI_MENU_MAP_TRAVEL_DESC] = "在地圖上按住左搖桿（Left Ctrl）並在印章或圖釘上按 A，即可像前往神廟一樣傳送過去。林克會落在其下方的地面上：依地圖層分別為空島頂部、地表或地底的地面。單按 A 仍會開啟印章選單。遊戲版本 1.2.1。",
     [UI_MENU_DYNAMIC_RES] = "動態解析度",
     [UI_MENU_DYNAMIC_RES_DESC] = "讓遊戲將 3D 畫面降低至 90% 或 80%。遊戲會根據為 Switch 估算的數值來判斷，而這個數值會忽略您的 GPU，因此即使在高性能的電腦上，寬廣的場景也會出現畫面下降的情況。關閉此設定可維持渲染比例。",
     [UI_MENU_ENTRY_BAD] = "不在尺寸範圍內：沒有任何變更。",
@@ -2374,7 +2400,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_ULTRAHAND_DESC] = "「超手」功能會持續增加零件，超過 21 個；上限已達到（128 個零件）。關閉功能後，會回到預設狀態，此時無法再增加第 22 個零件。超過約 40 個零件的組合尚未經過測試。",
     [UI_MENU_QUICKLOAD_KEY] = "快速載入按鍵",
     [UI_MENU_QUICKSAVE] = "快速儲存和載入",
-    [UI_MENU_QUICKSAVE_DESC] = "一個按鍵即可立即儲存遊戲，另一個按鍵則載入該儲存檔（預設為下方兩排按鍵：F6 和 F7，如同《半條命》），螢幕上不會顯示任何選單。僅使用鍵盤和滑鼠按鍵，適用於遊戲版本 1.4.3。快速儲存功能會要求遊戲從其自動儲存檔中選擇一個，然後取代最舊的自動儲存檔（手動儲存檔會保留），並將其副本作為快速儲存檔（儲存在個人檔案的快速儲存資料夾中），同時在圖片頂部顯示「遊戲已儲存」。快速載入功能會將圖片停留在「正在載入快速儲存檔」的畫面，同時在螢幕外執行遊戲的載入程序，然後載入快速儲存檔（約需 5 秒）。如果遊戲本身沒有自動儲存（例如過場動畫或對話），則不會儲存任何內容，並且會顯示相應的提示。",
+    [UI_MENU_QUICKSAVE_DESC] = "一個按鍵即可立即儲存遊戲，另一個按鍵則載入該儲存檔（在「按鍵設定」分頁設定，預設為 F6 和 F7，如同《半條命》），螢幕上不會顯示任何選單。僅使用鍵盤和滑鼠按鍵，適用於遊戲版本 1.4.3。快速儲存功能會要求遊戲從其自動儲存檔中選擇一個，然後取代最舊的自動儲存檔（手動儲存檔會保留），並將其副本作為快速儲存檔（儲存在個人檔案的快速儲存資料夾中），同時在圖片頂部顯示「遊戲已儲存」。快速載入功能會將圖片停留在「正在載入快速儲存檔」的畫面，同時在螢幕外執行遊戲的載入程序，然後載入快速儲存檔（約需 5 秒）。如果遊戲本身沒有自動儲存（例如過場動畫或對話），則不會儲存任何內容，並且會顯示相應的提示。",
     [UI_MENU_QUICKSAVE_KEY] = "快速儲存按鍵",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "用於啟動快速儲存或快速載入功能的按鍵；預設為 F6 和 F7，與《半條命》中的設定相同。選取單元格，然後按下任何按鍵或滑鼠按鈕；按下「刪除」鍵會移除該單元格的按鍵設定。當啟用快速儲存功能時，這兩個按鍵不會執行其他任何操作（如果按鍵設定也使用了該按鍵，則會顯示一條說明）。totk.ini 檔案會使用任何按鍵名稱來設定快速儲存和快速載入功能（例如：quicksave_key、quickload_key）。",
     [UI_MENU_QUIT] = "退出遊戲",
@@ -2860,6 +2886,17 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Beeldscherm",
+    [UI_MENU_TAB_PERFORMANCE] = "Prestaties",
+    [UI_MENU_TAB_IMAGE] = "Beeldkwaliteit",
+    [UI_MENU_TAB_COLOR_HDR] = "Kleur en HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Gameplay en opslaan",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Camera en foto",
+    [UI_MENU_GROUP_PLAY] = "Spelen",
+    [UI_MENU_GROUP_CONTENT] = "Inhoud",
+    [UI_MENU_SEARCH_HINT] = "Instelling zoeken (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Naar sectie",
+    [UI_MENU_CHANGED_MARK] = "gewijzigd",
     [UI_MENU_GAMEPAD_ONLY] = "Alleen controller",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Het spel negeert het toetsenbord en de muis zolang er een controller is aangesloten. F1 en F10 blijven werken.",
     SWKBD("Tekstinvoer", "Voer een naam in", "Paard", "OK", "Annuleren", "Controller: A = OK, B = Annuleren"),
@@ -3305,8 +3342,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
                                    "venster een eigen gouden pijlpunt in plaats van de systeempijl, op maat van de "
                                    "schaal van het scherm.",
     [UI_MENU_QUICKSAVE] = "Snel opslaan en laden",
-    [UI_MENU_QUICKSAVE_DESC] = "Eén toets slaat het spel meteen op en een andere laadt die opslag (de twee rijen "
-                               "hieronder: standaard F6 en F7, zoals in Half-Life), zonder menu op het scherm. Alleen "
+    [UI_MENU_QUICKSAVE_DESC] = "Eén toets slaat het spel meteen op en een andere laadt die opslag (in te stellen bij Toetscombinaties: standaard F6 en F7, zoals in Half-Life), zonder menu op het scherm. Alleen "
                                "toetsenbord- en muisknoppen, alleen spel 1.4.3. Snel opslaan vraagt het spel om een "
                                "van zijn eigen automatische opslagen, dus het vervangt de oudste automatische opslag "
                                "(de handmatige opslag blijft), bewaart er een kopie van als snelle opslag (de map "
@@ -4084,6 +4120,8 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_DOWNSCALER_DESC] = "Dit filter verkleint de afbeelding wanneer de 3D-scène groter wordt weergegeven dan het venster (een 3D-weergaveschaal van meer dan 100%). Lanczos zorgt voor het scherpste resultaat, Bilinear voor het zachtste. Het effect wordt direct toegepast.",
     [UI_MENU_DURABILITY_NUMBERS] = "Waarden voor de duurzaamheid",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Zolang het snelle selectiemenu voor wapens, bogen of schilden geopend is, wordt boven het selectiekader het aantal resterende keren dat het geselecteerde item gebruikt kan worden weergegeven. Dit wordt verborgen wanneer de balk verschuift. Geldt voor gameversies 1.2.1 en 1.4.3; als de duurzaamheid oneindig is, wordt er niets weergegeven. Als de functie is uitgeschakeld, blijft de balk zoals hij is.",
+    [UI_MENU_MAP_TRAVEL] = "Reizen naar kaartstempels",
+    [UI_MENU_MAP_TRAVEL_DESC] = "Houd op de kaart de linkerstick ingedrukt (Left Ctrl) en druk op A op een stempel of speld om daarheen te reizen, zoals naar een schrijn. Link wordt op de grond eronder gezet: de top van een hemeleiland, het oppervlak of de bodem van de Diepten, naar de kaartlaag. Alleen A opent nog steeds het stempelmenu. Spelversie 1.2.1.",
     [UI_MENU_ENTRY_BAD] = "Er is geen maatwijziging doorgevoerd: alles is hetzelfde gebleven.",
     [UI_MENU_ENTRY_HINT] = "typ een getal, druk op Enter om het in te voeren",
     [UI_MENU_FC_CONTROLS] = "Beweeg met de linker joystick of de WASD-toetsen. Kijk rond met de rechter joystick of de muis.",
@@ -4586,6 +4624,17 @@ const char *const text_nl[UI_TEXT_COUNT] = {
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "ディスプレイ",
+    [UI_MENU_TAB_PERFORMANCE] = "パフォーマンス",
+    [UI_MENU_TAB_IMAGE] = "画質",
+    [UI_MENU_TAB_COLOR_HDR] = "色と HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "ゲームとセーブ",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "カメラと写真",
+    [UI_MENU_GROUP_PLAY] = "プレイ",
+    [UI_MENU_GROUP_CONTENT] = "コンテンツ",
+    [UI_MENU_SEARCH_HINT] = "設定を検索 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "セクションへ移動",
+    [UI_MENU_CHANGED_MARK] = "変更済み",
     [UI_MENU_GAMEPAD_ONLY] = "コントローラーのみ",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "コントローラー接続中はゲーム内のキーボードとマウスの入力を無視します。F1 と F10 は引き続き使えます。",
     SWKBD("文字入力", "名前を入力してください", "ウマ", "OK", "キャンセル", "コントローラー: A = OK、B = キャンセル"),
@@ -4943,7 +4992,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE_DESC] = "カーソルがキャプチャされていない間 (ゲームのメニュー、このメニュー、Esc の後)、ウィンドウにはシステムの矢印の代わりに独自の金色の矢"
                                    "じりが、画面の拡大率に合わせた大きさで表示されます。",
     [UI_MENU_QUICKSAVE] = "クイックセーブとロード",
-    [UI_MENU_QUICKSAVE_DESC] = "1 つのキーでゲームをすぐにセーブし、もう 1 つのキーでそのセーブを読み込みます (下の 2 行: 既定では Half-Life と同じく F6 と "
+    [UI_MENU_QUICKSAVE_DESC] = "1 つのキーでゲームをすぐにセーブし、もう 1 つのキーでそのセーブを読み込みます (キー設定タブで設定: 既定では Half-Life と同じく F6 と "
                                "F7)。画面にメニューは出ません。キーボードとマウスのキーのみ、ゲーム 1.4.3 のみです。クイックセーブはゲーム自身にオートセーブを 1 "
                                "つ作らせるため、最も古いオートセーブが置き換わり (手動セーブはそのまま)、そのコピーをクイックセーブとして保存し (プロファイルの quicksave "
                                "フォルダー)、画面上部に \"セーブしました\" と表示します。クイックロードは、画面に \"クイックセーブを読み込み中\" "
@@ -5641,6 +5690,8 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_DOWNSCALER_DESC] = "3Dシーンがウィンドウよりも大きく描画される場合に、画像を縮小するフィルターです（3Dレンダリングのスケールが100%を超える場合）。ランチョスフィルターは最もシャープで、バイリニアフィルターは最もソフトです。一度に適用されます。",
     [UI_MENU_DURABILITY_NUMBERS] = "耐久性の数値",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "武器、弓、または盾のクイック選択画面が開いている間、選択フレームの上に、選択されたアイテムの残りの使用回数が表示されます。ただし、選択肢がスクロールされる間は表示されません。ゲームバージョン1.2.1および1.4.3の場合。耐久度が無限の場合、何も表示されません。オフにすると、選択肢はそのままの状態になります。",
+    [UI_MENU_MAP_TRAVEL] = "マップのスタンプへワープ",
+    [UI_MENU_MAP_TRAVEL_DESC] = "マップで左スティックを押し込んだまま（Left Ctrl）、スタンプやピンの上で A を押すと、祠と同じようにそこへワープします。リンクはその下の地面に降ろされます：マップの階層に応じて空島の上、地上、または地底の地面です。A だけならスタンプのメニューが開きます。ゲームバージョン 1.2.1。",
     [UI_MENU_ENTRY_BAD] = "指定された範囲内にサイズが存在しません：変更は一切行われていません。",
     [UI_MENU_ENTRY_HINT] = "数値を入力し、Enterキーを押すと、その値が設定されます。",
     [UI_MENU_FC_CONTROLS] = "左スティックまたはWASDキーで移動します。右スティックまたはマウスで視点を操作します。",
@@ -6139,6 +6190,17 @@ const char *const text_ja[UI_TEXT_COUNT] = {
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "디스플레이",
+    [UI_MENU_TAB_PERFORMANCE] = "성능",
+    [UI_MENU_TAB_IMAGE] = "화질",
+    [UI_MENU_TAB_COLOR_HDR] = "색상 및 HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "게임플레이 및 저장",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "카메라 및 사진",
+    [UI_MENU_GROUP_PLAY] = "플레이",
+    [UI_MENU_GROUP_CONTENT] = "콘텐츠",
+    [UI_MENU_SEARCH_HINT] = "설정 찾기 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "섹션으로 이동",
+    [UI_MENU_CHANGED_MARK] = "변경됨",
     [UI_MENU_GAMEPAD_ONLY] = "게임패드만 사용",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "게임패드가 연결된 동안 게임에서 키보드와 마우스 입력을 무시합니다. F1과 F10은 계속 사용할 수 있습니다.",
     SWKBD("문자 입력", "이름을 입력하세요", "말", "확인", "취소", "컨트롤러: A 확인, B 취소"),
@@ -6495,7 +6557,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE] = "게임 포인터",
     [UI_MENU_POINTER_IMAGE_DESC] = "커서가 잡혀 있지 않은 동안(게임 메뉴, 이 메뉴, Esc 이후) 창에 시스템 화살표 대신 화면 배율에 맞춘 자체 금색 화살촉이 표시됩니다.",
     [UI_MENU_QUICKSAVE] = "빠른 저장 및 불러오기",
-    [UI_MENU_QUICKSAVE_DESC] = "키 하나로 즉시 게임을 저장하고, 다른 키로 그 저장을 불러옵니다(아래 두 줄: 기본값은 Half-Life처럼 F6, F7). 화면에 메뉴가 뜨지 "
+    [UI_MENU_QUICKSAVE_DESC] = "키 하나로 즉시 게임을 저장하고, 다른 키로 그 저장을 불러옵니다(키 설정 탭에서 설정: 기본값은 Half-Life처럼 F6, F7). 화면에 메뉴가 뜨지 "
                                "않습니다. 키보드와 마우스 키 전용이며 게임 1.4.3 전용입니다. 빠른 저장은 게임에 자체 자동 저장 하나를 요청하므로 가장 오래된 자동 저장을 "
                                "대체하고(수동 저장은 남음), 그 사본을 빠른 저장으로 보관하며(프로필의 quicksave 폴더) 화면 위쪽에 \"게임을 저장했습니다\"를 표시합니다. "
                                "빠른 불러오기는 보이지 않는 곳에서 게임의 불러오기 과정을 거치는 동안 화면을 \"빠른 저장 불러오는 중\"에 멈춰 두고, 게임이 빠른 저장을 "
@@ -7190,6 +7252,8 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_DOWNSCALER_DESC] = "3D 장면이 창보다 크게 그려질 때 이미지를 축소하는 필터입니다(3D 렌더링 비율이 100%를 초과할 때). 란초스 필터는 가장 선명하고, 양선형 필터는 가장 부드럽습니다. 한 번에 적용됩니다.",
     [UI_MENU_DURABILITY_NUMBERS] = "내구성 수치",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "무기, 활 또는 방패를 빠르게 선택하는 메뉴가 열려 있는 동안에는 선택 프레임 위에 마우스 커서가 가리키는 아이템의 남은 사용 횟수를 표시하며, 메뉴가 옆으로 움직일 때는 해당 정보가 숨겨집니다. 게임 버전 1.2.1 및 1.4.3에서, 내구도가 무한대로 설정된 경우에는 아무것도 표시되지 않습니다. ‘끔’으로 설정하면 메뉴가 원래대로 유지됩니다.",
+    [UI_MENU_MAP_TRAVEL] = "지도 스탬프로 이동",
+    [UI_MENU_MAP_TRAVEL_DESC] = "지도에서 왼쪽 스틱을 누른 채(Left Ctrl) 스탬프나 핀 위에서 A를 누르면 사당처럼 그곳으로 이동합니다. 링크는 그 아래 땅에 놓입니다: 지도 층에 따라 하늘 섬 위, 지상, 또는 지저의 바닥입니다. A만 누르면 스탬프 메뉴가 그대로 열립니다. 게임 버전 1.2.1.",
     [UI_MENU_ENTRY_BAD] = "해당 범위 내의 크기는 없습니다. 변경된 사항은 없습니다.",
     [UI_MENU_ENTRY_HINT] = "숫자를 입력하고, Enter 키를 누르면 설정됩니다.",
     [UI_MENU_FC_CONTROLS] = "왼쪽 스틱 또는 WASD 키를 사용하여 이동하고, 오른쪽 스틱 또는 마우스를 사용하여 시야를 조절합니다.",
@@ -7690,6 +7754,17 @@ const char *const text_ko[UI_TEXT_COUNT] = {
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Hiển thị",
+    [UI_MENU_TAB_PERFORMANCE] = "Hiệu năng",
+    [UI_MENU_TAB_IMAGE] = "Chất lượng hình ảnh",
+    [UI_MENU_TAB_COLOR_HDR] = "Màu sắc và HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Lối chơi và lưu game",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Máy quay và ảnh",
+    [UI_MENU_GROUP_PLAY] = "Chơi",
+    [UI_MENU_GROUP_CONTENT] = "Nội dung",
+    [UI_MENU_SEARCH_HINT] = "Tìm cài đặt (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Chuyển đến mục",
+    [UI_MENU_CHANGED_MARK] = "đã đổi",
     [UI_MENU_GAMEPAD_ONLY] = "Chỉ dùng tay cầm",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Bỏ qua bàn phím và chuột trong trò chơi khi có kết nối tay cầm. F1 và F10 vẫn hoạt động.",
     SWKBD("Nhập văn bản", "Nhập một cái tên", "Ngựa", "OK", "Hủy", "Tay cầm: A = OK, B = Hủy"),
@@ -8047,7 +8122,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_POINTER_IMAGE] = "Con trỏ game",
     [UI_MENU_POINTER_IMAGE_DESC] = "Khi con trỏ không bị bắt (menu của game, menu này, sau khi nhấn Esc), cửa sổ hiện một mũi tên vàng riêng thay cho mũi tên hệ thống, cỡ theo tỷ lệ màn hình.",
     [UI_MENU_QUICKSAVE] = "Lưu nhanh và tải nhanh",
-    [UI_MENU_QUICKSAVE_DESC] = "Một phím lưu game ngay và một phím khác tải bản lưu đó (hai dòng bên dưới: mặc định F6 và F7, như Half-Life), không hiện menu trên màn hình. Chỉ phím bàn phím và nút chuột, chỉ game 1.4.3. Lưu nhanh nhờ game tạo một bản lưu tự động của chính nó, nên nó thay bản lưu tự động cũ nhất (bản lưu thủ công vẫn giữ), giữ một bản sao làm bản lưu nhanh (thư mục quicksave của hồ sơ) và hiện \"Đã lưu game\" ở đầu hình. Tải nhanh giữ hình ở dòng \"Đang tải bản lưu nhanh\" trong lúc nó đi qua danh sách tải của game khuất tầm nhìn, rồi game tải bản lưu nhanh (khoảng 5 giây). Ở chỗ game không tự tạo bản lưu tự động (cảnh cắt, hội thoại), sẽ không lưu gì và dòng chữ cho biết điều đó.",
+    [UI_MENU_QUICKSAVE_DESC] = "Một phím lưu game ngay và một phím khác tải bản lưu đó (đặt ở thẻ Keybinds: mặc định F6 và F7, như Half-Life), không hiện menu trên màn hình. Chỉ phím bàn phím và nút chuột, chỉ game 1.4.3. Lưu nhanh nhờ game tạo một bản lưu tự động của chính nó, nên nó thay bản lưu tự động cũ nhất (bản lưu thủ công vẫn giữ), giữ một bản sao làm bản lưu nhanh (thư mục quicksave của hồ sơ) và hiện \"Đã lưu game\" ở đầu hình. Tải nhanh giữ hình ở dòng \"Đang tải bản lưu nhanh\" trong lúc nó đi qua danh sách tải của game khuất tầm nhìn, rồi game tải bản lưu nhanh (khoảng 5 giây). Ở chỗ game không tự tạo bản lưu tự động (cảnh cắt, hội thoại), sẽ không lưu gì và dòng chữ cho biết điều đó.",
     [UI_MENU_QUICKSAVE_KEY] = "Phím lưu nhanh",
     [UI_MENU_QUICKLOAD_KEY] = "Phím tải nhanh",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "Phím bắt đầu lưu nhanh hoặc tải nhanh; mặc định F6 và F7, như Half-Life. Chọn ô rồi nhấn phím hoặc nút chuột bất kỳ; Delete để ô đó không có phím. Khi lưu nhanh đang bật, hai phím này không làm gì khác (có ghi chú khi một phím gán cũng dùng phím đó). totk.ini nhận mọi tên phím của phần gán phím (quicksave_key, quickload_key).",
@@ -8586,4 +8661,6 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_SUBTLE] = "Nhẹ (1,20x)",
     [UI_MENU_DRAW_DISTANCE_BALANCED] = "Cân bằng (1,35x)",
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Mở rộng (1,50x)",
+    [UI_MENU_MAP_TRAVEL] = "Dịch chuyển đến tem bản đồ",
+    [UI_MENU_MAP_TRAVEL_DESC] = "Trên bản đồ, giữ nhấn cần trái (Left Ctrl) và nhấn A trên một tem hoặc ghim để dịch chuyển đến đó như đến một đền thờ. Link được đặt xuống mặt đất bên dưới: đỉnh một hòn đảo trên trời, mặt đất hoặc đáy Vực sâu, theo lớp bản đồ. Chỉ nhấn A vẫn mở menu tem. Phiên bản game 1.2.1.",
 };

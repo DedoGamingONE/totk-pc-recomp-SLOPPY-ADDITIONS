@@ -41,6 +41,10 @@ void menu_event_mouse_pos(float x, float y);
 void menu_event_mouse_button(int button, int down);   // 0 left, 1 right, 2 middle
 void menu_event_wheel(float dx, float dy);
 void menu_event_focus(int focused);
+// A typed character, for the search field: a Unicode code point (SDL's text input), or one UTF-16 unit (WM_CHAR, a
+// surrogate pair as two calls). Control characters are left out by the callers.
+void menu_event_char(unsigned codepoint);
+void menu_event_char16(unsigned unit);
 
 // ---- the overlay, drawn into the swapchain image after the game image (gfx_present.c, present lock held)
 typedef struct {

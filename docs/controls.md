@@ -145,7 +145,7 @@ bind_Y = pad:north, key:mouse_l
 ## Free camera
 
 On game 1.4.3, a chosen gamepad combo or a key steps the free camera through three stages: move, lock, and off again.
-It is off by default: turn on *Free camera* on the Free camera tab (`freecam_patch = 1`) and restart. `freecam_pad`
+It is off by default: turn on *Free camera* on Camera & photo (`freecam_patch = 1`) and restart. `freecam_pad`
 defaults to `capture` (a Switch Pro Controller's Capture button, Share on an Xbox Series pad, or the DualSense's mute
 button — unbound in the game, so toggling the camera never triggers a Switch action), and `freecam_key` defaults to
 `none`. Both can be changed in `totk.ini` or on the Keybinds tab (for example ZL+ZR+L3, LT+RT+L3 on an Xbox pad, the
@@ -154,20 +154,20 @@ gamepad would; the keys bound to its buttons do not. While the free camera moves
 no input, so Link stands where he was.
 
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
-leaves (`hud_toggle_auto = 1`, the default; the Free camera tab's *Hide HUD with free camera* row). A separate
+leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
 
-With depth of field on (Free camera tab), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
+With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
-and switches *Focus mode* to Manual, with a short note at the top of the picture. The Free camera tab's *Measure focus
+and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus
 distance* row does the same from the menu, and *Reset focus distance* returns the distance to 8 m.
 
-`world_light_key` (F3 by default) or `world_light_pad` (`none` by default) sets a placed light down above the
-character (at the free camera while that is on), or takes away the one standing there; both are on the Keybinds
-tab and live. The lights
-themselves are on the Lighting tab ([graphics-suite.md](graphics-suite.md), "Placed lights").
+Press **F3** to place a light above Link or at the free camera. Press it again there to remove the light.
+Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **Place light button**
+(`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
+D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
 
 Locked, the view stays where the flight left it and the game gets its input back. Link walks where the left stick
 points on screen, as the game steers him by the camera it draws. The right stick and the mouse turn the game camera,
@@ -442,7 +442,7 @@ seconds, to check that no frame waits for it.
 
 ## Descend with remapped controls
 
-Check **F1 → Quality of life → Descend** first. If the row is greyed out, read the explanation on the right.
+Check **F1 → Gameplay & saves → Descend** first. If the row is greyed out, read the explanation on the right.
 When it names a mod, disable that mod in **F1 → Mods** and restart to use built-in Descend.
 [See the conflict message](settings-gallery.md#descend-conflicts).
 

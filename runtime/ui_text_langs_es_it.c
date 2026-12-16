@@ -456,8 +456,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                    "ventana muestra su propia punta de flecha dorada en lugar de la flecha del "
                                    "sistema, con un tamaño según la escala de la pantalla.",
     [UI_MENU_QUICKSAVE] = "Guardado y carga rápidos",
-    [UI_MENU_QUICKSAVE_DESC] = "Una tecla guarda la partida al momento y otra carga ese guardado (las dos filas de "
-                               "abajo: F6 y F7 de forma predeterminada, como en Half-Life), sin ningún menú en "
+    [UI_MENU_QUICKSAVE_DESC] = "Una tecla guarda la partida al momento y otra carga ese guardado (se configuran en Combinaciones de teclas: F6 y F7 de forma predeterminada, como en Half-Life), sin ningún menú en "
                                "pantalla. Solo teclas del teclado y del ratón, solo la versión 1.4.3 del juego. El "
                                "guardado rápido pide al juego uno de sus propios autoguardados, así que sustituye al "
                                "autoguardado más antiguo (el guardado manual se conserva), guarda una copia como "
@@ -1744,6 +1743,19 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_PAD_DESC] = "Botón o combinación de botones del mando que permite activar o desactivar una fuente de luz que se ha colocado previamente, de la misma manera que lo hace la tecla mencionada anteriormente; los botones se combinan según su posición mediante el signo +. Por defecto, no hay ninguna combinación. Los cambios se aplican mientras el juego está en funcionamiento.",
     [UI_MENU_WLIGHT_PLACED] = "Luz colocada (%.0f de 4)",
     [UI_MENU_WLIGHT_REMOVED] = "Luz quitada (quedan %.0f)",
+    [UI_MENU_MAP_TRAVEL] = "Viajar a sellos del mapa",
+    [UI_MENU_MAP_TRAVEL_DESC] = "En el mapa, mantén pulsado el stick izquierdo (Left Ctrl) y pulsa A sobre un sello o una marca para viajar allí como a un santuario. Link queda sobre el suelo de debajo: la cima de una isla celeste, la superficie o el suelo del Subsuelo, según la capa del mapa. Solo A sigue abriendo el menú del sello. Versión del juego 1.2.1.",
+    [UI_MENU_TAB_DISPLAY] = "Pantalla",
+    [UI_MENU_TAB_PERFORMANCE] = "Rendimiento",
+    [UI_MENU_TAB_IMAGE] = "Calidad de imagen",
+    [UI_MENU_TAB_COLOR_HDR] = "Color y HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Juego y guardado",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Cámara y foto",
+    [UI_MENU_GROUP_PLAY] = "Juego",
+    [UI_MENU_GROUP_CONTENT] = "Contenido",
+    [UI_MENU_SEARCH_HINT] = "Buscar un ajuste (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Ir a la sección",
+    [UI_MENU_CHANGED_MARK] = "cambiado",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -2198,8 +2210,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
                                    "finestra mostra una propria punta di freccia dorata invece della freccia di "
                                    "sistema, dimensionata secondo la scala dello schermo.",
     [UI_MENU_QUICKSAVE] = "Salvataggio/caricamento rapido",
-    [UI_MENU_QUICKSAVE_DESC] = "Un tasto salva subito la partita e un altro carica quel salvataggio (le due righe qui "
-                               "sotto: F6 e F7 per impostazione predefinita, come in Half-Life), senza nessun menu "
+    [UI_MENU_QUICKSAVE_DESC] = "Un tasto salva subito la partita e un altro carica quel salvataggio (impostati in Combinazioni di tasti: F6 e F7 per impostazione predefinita, come in Half-Life), senza nessun menu "
                                "sullo schermo. Solo tasti della tastiera e del mouse, solo gioco 1.4.3. Il "
                                "salvataggio rapido chiede al gioco uno dei suoi salvataggi automatici, quindi "
                                "sostituisce il salvataggio automatico più vecchio (il salvataggio manuale resta), ne "
@@ -3485,4 +3496,17 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_PAD_DESC] = "Pulsante o combinazione di pulsanti sul controller che permette di attivare o disattivare una fonte luminosa posizionata, come fa il tasto indicato sopra; i pulsanti vengono associati in base alla loro posizione tramite il simbolo «+». Per impostazione predefinita, non è associato alcun pulsante. Le modifiche vengono applicate durante l’esecuzione del gioco.",
     [UI_MENU_WLIGHT_PLACED] = "Luce posizionata (%.0f su 4)",
     [UI_MENU_WLIGHT_REMOVED] = "Luce rimossa (ne restano %.0f)",
+    [UI_MENU_MAP_TRAVEL] = "Viaggio verso i timbri della mappa",
+    [UI_MENU_MAP_TRAVEL_DESC] = "Sulla mappa, tieni premuto lo stick sinistro (Left Ctrl) e premi A su un timbro o un segnaposto per viaggiare lì come verso un sacrario. Link viene posato sul terreno sottostante: la cima di un'isola celeste, la superficie o il fondo del Sottosuolo, secondo il livello della mappa. Il solo A apre ancora il menu del timbro. Versione del gioco 1.2.1.",
+    [UI_MENU_TAB_DISPLAY] = "Schermo",
+    [UI_MENU_TAB_PERFORMANCE] = "Prestazioni",
+    [UI_MENU_TAB_IMAGE] = "Qualità immagine",
+    [UI_MENU_TAB_COLOR_HDR] = "Colore e HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Gioco e salvataggi",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Telecamera e foto",
+    [UI_MENU_GROUP_PLAY] = "Gioco",
+    [UI_MENU_GROUP_CONTENT] = "Contenuti",
+    [UI_MENU_SEARCH_HINT] = "Cerca un'impostazione (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Vai alla sezione",
+    [UI_MENU_CHANGED_MARK] = "modificato",
 };

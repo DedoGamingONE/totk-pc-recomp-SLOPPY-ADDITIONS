@@ -7,7 +7,7 @@ packs, gameplay and text changes from GameBanana and similar sites, TKMM's merge
 ## Dream Home Limit++ on 1.2.1 and 1.4.3
 
 **Back up your save before enabling this option.** In a build with the module included, choose
-**F1 → Quality of life → Dream Home Limit++** and restart. The setting is `dream_home = 0` by default
+**F1 → Gameplay & saves → Dream Home Limit++** and restart. The setting is `dream_home = 0` by default
 under `[cheats]`. Keep it enabled for saves with expanded houses. Restore a backup before returning to the
 original limit. Loading an expanded home with the option off may lose rooms.
 
@@ -109,6 +109,10 @@ after it is added, or after the set or order of enabled archives changes, the se
 the background and shows the progress and an estimate; the game starts after it. The merge takes about a minute for a
 large archive (ZGW: about 45 s for 2.7 GB) and uses at most a few GB of memory and disk. The result is kept in
 `build-cache\mods-merged\` and reused, so later starts do not merge again.
+
+The TotK Companion's Mods page shows an archive's options before the first start too (**Options…**, see
+[the companion's Mod options](companion.md#mod-options)), and packs a TKMM project folder (`.tkproj` or an `options`
+folder of option groups) into a `.tkcl` so its options can be chosen; the game reads such a folder only as plain files.
 
 Open **F1 → Mods** after setup prepares an archive. Its choices appear under the archive name, grouped by the
 author's labels. Selecting a different item in a single-choice group clears the previous choice. Required groups

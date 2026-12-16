@@ -138,3 +138,68 @@ def save_rupees(app, query, body):
         return 200, editor.edit(profile, user, body.get('slot'), body.get('digest'), body.get('amount'))
     except (OSError, ValueError) as e:
         raise manager.Refused(f'Could not edit this slot. {e}') from None
+
+
+def item_names(app):
+    """{actor: English display name} from ActorMsg/PouchContent.msbt of the player's own romfs: the folder the map
+    uses, else the install's romfs. {} when there is none or it cannot be read; the page then shows actor names."""
+    from . import paths
+    from . import map_formats as formats
+    folder = (paths.read_json(app.state / 'map-source.json') or {}).get('folder')
+    if not folder and app.install:
+        folder = app.install / 'romfs'
+    if not folder or not (Path(folder) / 'index.json').is_file():
+        return {}
+    cache = app.data.setdefault('item_names', {})
+    if str(folder) not in cache:
+        names = {}
+        try:
+            with formats.Romfs(Path(folder)) as rf:
+                packs = rf.find('Mals/USen.Product.', '.sarc.zs')
+                if packs:
+                    msbt = formats.sarc(rf.read(packs[-1])).get('ActorMsg/PouchContent.msbt')
+                    if msbt:
+                        names = {k[:-5]: v.strip() for k, v in formats.msbt(msbt).items() if k.endswith('_Name') and v.strip()}
+        except Exception:                       # names are a nicety; the editor works with actor names
+            names = {}
+        cache[str(folder)] = names
+    return cache[str(folder)]
+
+
+@route('GET', '/api/saves/slot')
+@_guard
+def save_slot(app, query, body):
+    """What the editor can change in one slot, read from a consistent copy of the committed save."""
+    import hashlib
+    import shutil
+    profile, user = _profile_user(app, {'user': (query.get('user') or [None])[0]})
+    slot = (query.get('slot') or [''])[0]
+    editor._target(profile, user, slot)
+    tmp = saves.temp_dir(app.state)
+    try:
+        copy = saves.snapshot(profile, user, tmp / 'save', only=lambda rel: rel == f'{slot}/progress.sav')
+        data = (copy / slot / 'progress.sav').read_bytes()
+    except OSError:
+        raise manager.Refused('This slot has no progress.sav.') from None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        view = editor.describe(data, item_names(app))
+    except ValueError as e:
+        raise manager.Refused(f'Cannot read this slot. {e}') from None
+    return 200, dict(view, slot=slot, user=user, profile=str(profile), digest=hashlib.sha256(data).hexdigest(),
+                     editable=saves.in_use(profile) is False)
+
+
+@route('POST', '/api/saves/edit')
+@_guard
+def save_edit(app, query, body):
+    if not isinstance(body, dict):
+        return 400, {'error': 'Choose a save slot.'}
+    profile, user = _profile_user(app, body)
+    if body.get('profile') != str(profile) or body.get('user') != user:
+        raise manager.Refused('The profile changed. Reload the Saves page.')
+    try:
+        return 200, editor.edit_fields(profile, user, body.get('slot'), body.get('digest'), body.get('changes'))
+    except (OSError, ValueError) as e:
+        raise manager.Refused(f'Could not edit this slot. {e}') from None

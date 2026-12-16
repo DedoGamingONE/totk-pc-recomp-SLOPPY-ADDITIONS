@@ -225,8 +225,11 @@ def recognise(root, install, game_version):
         if any(key in n for n in names):
             return 'refused', [why]
     if root.is_file():
-        return 'untested', ['a TKMM mod archive (.tkcl): the setup merges it at the next start, which takes a minute '
-                            'or two; its options are chosen in F1 › Mods']
+        return 'ok', ['a TKMM mod archive (.tkcl): the setup merges it at the next start, which takes a minute or two; '
+                      'choose its options on the Mods page or in F1 › Mods']
+    if is_project(root):
+        return 'ok', ['a TKMM project with options: the companion packs it into a .tkcl archive when it installs it, '
+                      'so its options can be chosen and the setup merges it']
     d = describe(root)
     if not d['parts']:
         return 'refused', ['no romfs, exefs or cheats folder in it; not a TotK mod in a layout the game reads']
@@ -278,7 +281,8 @@ def listing(install):
     for name in sort_like_game(_entries(folder), order):
         d = describe(folder / name)
         mods.append({'name': name, 'enabled': name not in disabled, 'parts': d['parts'], 'code': d['code'],
-                     'last': seen.get(name), 'bad_name': '|' in name})
+                     'last': seen.get(name), 'bad_name': '|' in name, 'archive': name.lower().endswith('.tkcl'),
+                     'project': is_project(folder / name)})
     removed = sorted((e.name for e in os.scandir(_removed_dir(folder)) if e.is_dir() or e.is_file()), reverse=True) \
         if _removed_dir(folder).is_dir() else []
     return {'dir': str(folder), 'exists': folder.is_dir(), 'mods': mods, 'removed': removed}
@@ -447,6 +451,10 @@ def find_roots(base):
         d = Path(dirpath)
         depth = len(d.relative_to(base).parts)
         roots += [d / f for f in filenames if f.lower().endswith('.tkcl')]
+        if is_project(d):
+            roots.append(d)          # one mod with options: its option folders are not mods of their own
+            dirnames[:] = []
+            continue
         if any(find_part(d, n) for n in ROMFS_NAMES + ('exefs', 'cheats')) or \
                 (d / 'atmosphere' / 'exefs_patches').is_dir():
             if d.name.lower() not in ROMFS_NAMES + ('exefs', 'cheats'):
@@ -519,9 +527,10 @@ def stage(install, archive, game_version, title=None):
         raise
 
 
-def install_staged(install, sid, index, name=None, replace=False):
+def install_staged(install, sid, index, name=None, replace=False, keep=False):
     """Move candidate index of a stage into the mods folder (only an 'ok' one). replace moves an installed mod of the
-    same name to mods-removed first. The new mod goes to the top of the order, switched on."""
+    same name to mods-removed first. The new mod goes to the top of the order, switched on. keep leaves the rest of
+    the stage for another candidate (a package with several variants). A TKMM project is packed into a .tkcl."""
     folder = mods_dir(install)
     if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}', sid or ''):
         raise Refused('no such stage')
@@ -536,7 +545,8 @@ def install_staged(install, sid, index, name=None, replace=False):
     name = _clean_name(name or c['name'])
     if not src.is_dir() and not src.is_file():
         raise Refused('The staged mod has gone away. Pick the file again.')
-    if src.is_file() and not name.lower().endswith('.tkcl'):
+    project = src.is_dir() and is_project(src)
+    if (src.is_file() or project) and not name.lower().endswith('.tkcl'):
         name += '.tkcl'
     folder.mkdir(parents=True, exist_ok=True)
     removed = None
@@ -545,14 +555,182 @@ def install_staged(install, sid, index, name=None, replace=False):
             raise Refused(f'a mod named {name} is installed; choose Replace or another name')
         removed = remove(install, name)
     dest = folder / name
-    os.replace(src, dest)
-    shutil.rmtree(work, ignore_errors=True)
-    _drop_if_empty(work.parent)
+    if project:
+        pack_project(install, src, dest)
+    else:
+        os.replace(src, dest)
+    if not keep:
+        shutil.rmtree(work, ignore_errors=True)
+        _drop_if_empty(work.parent)
     order, disabled = order_and_disabled(install)
     names = set(_entries(folder))
     order = [name] + [n for n in sort_like_game(names, order) if n != name]
     set_state(install, order, [n for n in disabled if n in names and n != name])
     return {'name': name, 'replaced': removed}
+
+
+# ---- TKMM options
+
+def is_project(path):
+    """A TKMM project folder: the mod's files at the top with a .tkproj, or an options folder holding option groups
+    whose options hold mod files (options/<group>/<option>/romfs, exefs or cheats)."""
+    path = Path(path)
+    if not path.is_dir():
+        return False
+    if (path / '.tkproj').is_file():
+        return True
+    options = path / 'options'
+    if not options.is_dir():
+        return False
+    return any(any(find_part(o, n) for n in ROMFS_NAMES + ('exefs', 'cheats'))
+               for g in options.iterdir() if g.is_dir() for o in g.iterdir() if o.is_dir())
+
+
+def helper():
+    """The setup kit's merge helper (bin/totk_tkmerge), which reads and packs TKMM archives."""
+    from .. import layout
+    exe = layout.find().tkmerge
+    if not exe or not Path(exe).is_file():
+        raise Refused('the merge helper (totk_tkmerge) is missing from the setup kit; run the setup again')
+    return Path(exe)
+
+
+def _run_helper(args, timeout):
+    r = subprocess.run([str(helper()), *args], capture_output=True, text=True, timeout=timeout,
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    if r.returncode != 0:
+        tail = (r.stderr or r.stdout).strip().splitlines()
+        raise Refused('the merge helper failed: ' + (tail[0] if tail else f'exit {r.returncode}'))
+    import json
+    return json.loads(r.stdout)
+
+
+def pack_project(install, src, dest):
+    """Pack the TKMM project folder src into the archive dest with the helper (TkSharp's packager), via a temporary
+    name beside dest. The vanilla files come from the install's romfs.bin."""
+    tmp = Path(dest).with_name(Path(dest).name + '.packing')
+    try:
+        _run_helper(['pack', '--romfs', str(install), '--project', str(src), '--out', str(tmp),
+                     '--cache', str(Path(install) / 'build-cache' / 'tkmerge-pack-cache')], timeout=1800)
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _mod_options(install):
+    """{archive name: [option ids]} of totk.ini [mods] mods_options (A.tkcl=id1,id2|B.tkcl=), as installer/merge.py
+    read_ini_mod_options; an archive not named uses its author's defaults."""
+    out = {}
+    for item in (_mods_keys(install).get('mods_options') or '').split('|'):
+        name, sep, values = item.partition('=')
+        if sep and name.strip():
+            out[name.strip()] = [x.strip() for x in values.split(',') if x.strip()]
+    return out
+
+
+def options(install, name):
+    """The option groups of one installed .tkcl (the helper's inspect) and which options are chosen:
+    {'groups': [{name, description, type, options: [{id, name, description, default}]}], 'custom': bool,
+     'chosen': [ids]}. chosen is what the merge uses: the stored choice, or the defaults."""
+    folder = mods_dir(install)
+    if name not in _entries(folder) or not name.lower().endswith('.tkcl'):
+        raise Refused(f'no TKMM archive named {name}')
+    info = _run_helper(['inspect', '--mod', str(folder / name)], timeout=120)
+    mod = (info.get('mods') or [{}])[0]
+    groups = [{'name': g.get('name') or '', 'description': g.get('description') or '', 'type': g.get('type') or 'Multi',
+               'options': [{'id': o['id'], 'name': o.get('name') or '', 'description': o.get('description') or '',
+                            'default': bool(o.get('default_selected'))} for o in g.get('options') or []]}
+              for g in mod.get('option_groups') or []]
+    stored = _mod_options(install).get(name)
+    chosen = effective(groups, stored)
+    return {'name': name, 'title': mod.get('name') or name, 'version': mod.get('version') or '',
+            'groups': groups, 'custom': stored is not None, 'chosen': chosen}
+
+
+def effective(groups, stored):
+    """The options the merge applies, as the game's F1 › Mods computes them (runtime/mod_options.inc load_options):
+    without a stored choice the defaults; a single-choice group keeps its first chosen option; a required group with
+    none takes its defaults, else its first option."""
+    out = []
+    for g in groups:
+        ids = [o['id'] for o in g['options']]
+        picked = [i for i in ids if (i in stored if stored is not None else
+                                      next(o['default'] for o in g['options'] if o['id'] == i))]
+        if g['type'].startswith('Single'):
+            picked = picked[:1]
+        if not picked and g['type'].endswith('Required') and ids:
+            picked = [o['id'] for o in g['options'] if o['default']][:1 if g['type'].startswith('Single') else None] \
+                or ids[:1]
+        out += picked
+    return out
+
+
+def set_options(install, name, chosen):
+    """Store the chosen options of one archive in mods_options; chosen None restores the author's defaults. Refuses
+    ids the archive does not have, two in a single-choice group and none in a required group."""
+    info = options(install, name)
+    if any(ch in name for ch in '|=,\r\n'):
+        raise Refused(f'{name} contains a separator of mods_options. Rename it first')
+    stored = _mod_options(install)
+    if chosen is None:
+        stored.pop(name, None)
+    else:
+        if not isinstance(chosen, list) or not all(isinstance(i, str) for i in chosen):
+            raise Refused('choose options by their ids')
+        known = {o['id']: g for g in info['groups'] for o in g['options']}
+        for i in chosen:
+            if i not in known:
+                raise Refused('the archive has no such option; reload the page')
+        for g in info['groups']:
+            n = sum(1 for o in g['options'] if o['id'] in chosen)
+            if g['type'].startswith('Single') and n > 1:
+                raise Refused(f'"{g["name"]}" takes one option')
+            if g['type'].endswith('Required') and n == 0:
+                raise Refused(f'"{g["name"]}" needs an option')
+        stored[name] = [i for i in dict.fromkeys(chosen)]
+    have = set(_entries(mods_dir(install)))
+    value = '|'.join(f'{n}={",".join(ids)}' for n, ids in stored.items() if n in have)
+    path = ini_path(install)
+    try:
+        text = path.read_text(encoding='utf-8')
+    except FileNotFoundError:
+        text = ''
+    text = ini.set_key(text, 'mods_options', value, section='mods')
+    tmp = path.with_name(path.name + '.companion-tmp')
+    tmp.write_text(text, encoding='utf-8', newline='')
+    os.replace(tmp, path)
+    return options(install, name)
+
+
+def pack_installed(install, name):
+    """Pack an installed TKMM project folder into <name>.tkcl in its place in the order, with its switch; the folder
+    goes to mods-removed (it can be put back)."""
+    folder = mods_dir(install)
+    if name not in _entries(folder) or not is_project(folder / name):
+        raise Refused(f'{name} is not a TKMM project folder')
+    stem = name[:-5] if name.lower().endswith('.tkcl') else name
+    target = next((p for p in (folder / (stem + ('' if k == 1 else f' ({k})') + '.tkcl') for k in range(1, 100))
+                   if not p.exists()), None)
+    if target is None:
+        raise Refused('pick another name: too many mods by that name')
+    order, disabled = order_and_disabled(install)
+    names = sort_like_game(_entries(folder), order)
+    pack_project(install, folder / name, target)
+    removed = remove(install, name)
+    order = [target.name if n == name else n for n in names]
+    off = {target.name if n == name else n for n in disabled}
+    set_state(install, order, [n for n in order if n in off])
+    return {'name': target.name, 'removed': removed}
+
+
+def staged_is_project(install, sid, index):
+    """Whether candidate index of a stage is a TKMM project (installed by packing it)."""
+    if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}', sid or ''):
+        return False
+    work = _staging_dir(mods_dir(install)) / sid
+    st = paths.read_json(work / 'stage.json') or {}
+    cands = st.get('candidates') or []
+    return 0 <= index < len(cands) and is_project(work / cands[index]['root'])
 
 
 def discard(install, sid):

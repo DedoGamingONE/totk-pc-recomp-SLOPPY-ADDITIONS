@@ -41,6 +41,7 @@ static ImGuiKey key_of(SDL_Scancode sc) {
     case SDL_SCANCODE_MINUS: return ImGuiKey_Minus;
     case SDL_SCANCODE_KP_MINUS: return ImGuiKey_KeypadSubtract;
     case SDL_SCANCODE_X: return ImGuiKey_X;
+    case SDL_SCANCODE_F: return ImGuiKey_F;   // Ctrl+F: the search field
     case SDL_SCANCODE_KP_MULTIPLY: return ImGuiKey_KeypadMultiply;
     default: break;
     }
@@ -52,7 +53,27 @@ static ImGuiKey key_of(SDL_Scancode sc) {
     return ImGuiKey_None;
 }
 
+// SDL sends typed text only between SDL_StartTextInput and SDL_StopTextInput: on while the menu is open, for its
+// search field. Checked before and after every event, so the first key after F1 is not lost.
+static void text_input_sync(void) {
+    static bool on;
+    bool want = menu_is_open() != 0;
+    SDL_Window *w = gfx_window_sdl();
+    if (want == on || !w) return;
+    if (want) SDL_StartTextInput(w);
+    else SDL_StopTextInput(w);
+    on = want;
+}
+
+static void menu_sdl_event_one(const SDL_Event *e);
+
 extern "C" void menu_sdl_event(const SDL_Event *e) {
+    text_input_sync();
+    menu_sdl_event_one(e);
+    text_input_sync();
+}
+
+static void menu_sdl_event_one(const SDL_Event *e) {
     float d = (float)gfx_window_sdl_density();
     switch (e->type) {
     case SDL_EVENT_KEY_DOWN:
@@ -99,6 +120,17 @@ extern "C" void menu_sdl_event(const SDL_Event *e) {
         menu_event_mouse_button(b, e->type == SDL_EVENT_MOUSE_BUTTON_DOWN);
         return;
     }
+    case SDL_EVENT_TEXT_INPUT:
+        if (menu_is_open()) {   // UTF-8 to code points
+            for (const unsigned char *p = (const unsigned char *)e->text.text; p && *p;) {
+                unsigned c = *p, n = c < 0x80 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
+                c &= n ? 0x3Fu >> n : 0x7Fu;
+                p++;
+                for (; n && (*p & 0xC0) == 0x80; n--) c = c << 6 | (*p++ & 0x3F);
+                if (c >= 0x20 && c != 0x7f) menu_event_char(c);
+            }
+        }
+        return;
     case SDL_EVENT_MOUSE_WHEEL:
         if (menu_is_open()) menu_event_wheel(e->wheel.x, e->wheel.y);
         return;

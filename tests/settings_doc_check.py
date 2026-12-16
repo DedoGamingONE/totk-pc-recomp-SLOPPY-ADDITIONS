@@ -59,7 +59,7 @@ def code_defaults(cfg):
 
 
 def gfx_cost_problems():
-    """Every row on the four Graphics tabs has one cost note in runtime/ui/gfx_costs.h, with no duplicate keys or
+    """Every row on the five Graphics pages has one cost note in runtime/ui/gfx_costs.h, with no duplicate keys or
     duplicated note strings."""
     costs_src = (ROOT / 'runtime' / 'ui' / 'gfx_costs.h').read_text(encoding='utf-8')
     menu_src = (ROOT / 'runtime' / 'ui' / 'menu.cpp').read_text(encoding='utf-8')
@@ -108,7 +108,7 @@ def gfx_cost_problems():
             r'\bopt_(?:toggle|choice_list|choice|slider|button|text_row|typed_row|number_entry|pick_text)\s*\(\s*"([^"]+)"',
             b,
         ))
-        for hm in re.finditer(r'\b(row_[a-z0-9_]+|folders_retry)\s*\(([^)]*)\)', b):
+        for hm in re.finditer(r'\b(rows?_[a-z0-9_]+|folders_retry)\s*\(([^)]*)\)', b):
             if hm.group(1) == 'folders_retry':
                 id_m = re.search(r'"([^"]+)"', hm.group(2))
                 if id_m:
@@ -118,7 +118,7 @@ def gfx_cost_problems():
         return keys
 
     gfx_keys = set()
-    for tab in ('tab_screen', 'tab_lighting', 'tab_aa', 'tab_color'):
+    for tab in ('tab_display', 'tab_performance', 'tab_image', 'tab_lighting', 'tab_color'):
         gfx_keys |= tab_keys(tab)
 
     for key in sorted(gfx_keys - seen_keys):
