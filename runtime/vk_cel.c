@@ -84,10 +84,13 @@ enum {
     SPV_OP_NAME = 5,
     SPV_OP_EXT_INST_IMPORT = 11,
     SPV_OP_EXT_INST = 12,
+    SPV_OP_TYPE_INT = 21,
     SPV_OP_TYPE_FLOAT = 22,
     SPV_OP_CONSTANT = 43,
+    SPV_OP_CONVERT_S_TO_F = 111,
     SPV_OP_FADD = 129,
     SPV_OP_FMUL = 133,
+    SPV_OP_BITWISE_AND = 199,
     GLSL_FMA = 50,
 };
 
@@ -147,7 +150,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
     uint32_t bound = w[3];
     if (!bound || bound > (1u << 20)) return NULL;
 
-    uint32_t glsl = 0, f32 = 0;
+    uint32_t glsl = 0, f32 = 0, i32 = 0, id_252 = 0, id_inv252 = 0;
     uint32_t id_0 = 0, id_1 = 0, id_7_5 = 0, id_75 = 0, id_70 = 0, id_40 = 0, id_16 = 0;
     uint32_t id_n04 = 0, id_n014 = 0, id_n05 = 0, id_n075 = 0;
     const uint32_t b_0 = 0x00000000u, b_1 = 0x3f800000u;
@@ -155,6 +158,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
     const uint32_t b_40 = f32_bits(40.0f), b_16 = f32_bits(16.0f);
     const uint32_t b_n04 = f32_bits(-0.4f), b_n014 = f32_bits(-0.14f);
     const uint32_t b_n05 = f32_bits(-0.5f), b_n075 = f32_bits(-0.75f);
+    const uint32_t b_inv252 = f32_bits(0.0039682541973888874f);
 
     int has_fma75 = 0;
     for (uint64_t i = 5; i < n;) {
@@ -163,6 +167,8 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
         const uint32_t *a = w + i + 1;
         if (op == SPV_OP_EXT_INST_IMPORT && len >= 3 && name_is(a, len, "GLSL.std.450")) glsl = a[0];
         else if (op == SPV_OP_TYPE_FLOAT && len == 3 && a[1] == 32) f32 = a[0];
+        else if (op == SPV_OP_TYPE_INT && len == 4 && a[1] == 32) i32 = a[0];
+        else if (op == SPV_OP_CONSTANT && len == 4 && i32 && a[0] == i32 && a[2] == 252) id_252 = a[1];
         else if (op == SPV_OP_CONSTANT && len == 4 && f32 && a[0] == f32) {
             uint32_t v = a[2], id = a[1];
             if (v == b_0) id_0 = id;
@@ -176,6 +182,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
             else if (v == b_n014) id_n014 = id;
             else if (v == b_n05) id_n05 = id;
             else if (v == b_n075) id_n075 = id;
+            else if (v == b_inv252) id_inv252 = id;
         } else if (op == SPV_OP_EXT_INST && len == 8 && glsl && a[2] == glsl && a[3] == GLSL_FMA &&
                    id_7_5 && id_75 && a[5] == id_7_5 && a[6] == id_75) {
             has_fma75 = 1;
@@ -189,8 +196,9 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
     uint64_t *add_pos = calloc(bound, sizeof *add_pos);
     uint8_t *add_kind = calloc(bound, 1); // 1: -0.4, 2: -0.14, 3: -0.5, 4: -0.75
     uint8_t *is_fma75 = calloc(bound, 1);
-    if (!out || !add_pos || !add_kind || !is_fma75) {
-        free(out), free(add_pos), free(add_kind), free(is_fma75);
+    uint8_t *smooth_bits = calloc(bound, 1); // 1: int(x) & 252, 2: float(int(x) & 252)
+    if (!out || !add_pos || !add_kind || !is_fma75 || !smooth_bits) {
+        free(out), free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits);
         return NULL;
     }
     memcpy(out, w, n * sizeof *out);
@@ -212,6 +220,22 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
             else if (id_n05 && (a[2] == id_n05 || a[3] == id_n05)) k = 3;
             else if (id_n075 && (a[2] == id_n075 || a[3] == id_n075)) k = 4;
             if (k) add_pos[a[1]] = i, add_kind[a[1]] = k;
+        } else if (op == SPV_OP_BITWISE_AND && len == 5 && id_252 && a[1] < bound &&
+                   (a[2] == id_252 || a[3] == id_252)) {
+            smooth_bits[a[1]] = 1;
+        } else if (op == SPV_OP_CONVERT_S_TO_F && len == 4 && a[0] == f32 && a[1] < bound && a[2] < bound &&
+                   smooth_bits[a[2]] == 1) {
+            smooth_bits[a[1]] = 2;
+        } else if (op == SPV_OP_FMUL && len == 5 && a[0] == f32 && id_inv252 &&
+                   ((a[2] < bound && smooth_bits[a[2]] == 2 && a[3] == id_inv252) ||
+                    (a[3] < bound && smooth_bits[a[3]] == 2 && a[2] == id_inv252))) {
+            // Smoothness decode float(int(gbuf_normal.w * 255) & 252) / 252 -> 75 / 252 = 0.30. The character
+            // smoothness channel carries painted highlight strokes that these shaders square and boost into white
+            // hatching (Pause-Menu inventory preview); a constant satin value removes the strokes. 75.0 is the
+            // cel-step constant every softened shader has (has_fma75).
+            if (a[2] == id_inv252) a[3] = id_75;
+            else a[2] = id_75;
+            edits++;
         } else if (op == SPV_OP_FMUL && len == 5 && a[0] == f32) {
             // Check each operand pair (x, slope)
             for (int side = 0; side < 2; side++) {
@@ -249,7 +273,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
         i += len;
     }
 
-    free(add_pos), free(add_kind), free(is_fma75);
+    free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits);
     if (!edits) {
         free(out);
         return NULL;
