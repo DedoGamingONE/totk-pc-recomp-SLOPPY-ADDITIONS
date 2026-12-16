@@ -99,8 +99,9 @@ def _flower_trails(flowers, radius=60.0):
 
 def place_temples(out, temples, temple_of, boxes, names):
     """Give each temple place its temple and floor, and drop the temple copies of world chests: a few Hyrule Castle
-    chests are placed both in its scene and in MainField, at the one offset the copies share."""
-    world = {}
+    chests are placed both in its scene and in MainField, at the one offset the copies share. Returns {scene: that
+    offset}: the castle scene is not turned, so the offset places the whole scene in the world."""
+    world, shifted = {}, {}
     for p in out.values():
         if p['layer'] != 'T' and p['kind'] == 'Chest':
             world.setdefault(p.get('reward'), []).append(p)
@@ -116,10 +117,12 @@ def place_temples(out, temples, temple_of, boxes, names):
                                      for p in chests for w in world.get(p.get('reward'), ()))
         shift, count = shifts.most_common(1)[0] if shifts else (None, 0)
         if count >= 3:
-            for p in chests:
-                if any(math.dist((w['x'], w['y'], w['z']), (p['x'] + shift[0], p['y'] + shift[1], p['z'] + shift[2])) < 3
-                       for w in world.get(p.get('reward'), ())):
-                    del out[p['id']]
+            pairs = [(p, w) for p in chests for w in world.get(p.get('reward'), ())
+                     if math.dist((w['x'], w['y'], w['z']), (p['x'] + shift[0], p['y'] + shift[1], p['z'] + shift[2])) < 3]
+            shifted[scene] = tuple(sum(w[k] - p[k] for p, w in pairs) / len(pairs) for k in 'xyz')
+            for p, _ in pairs:
+                out.pop(p['id'], None)
+    return shifted
 
 
 def scan(rf, messages, layer_of, shops=None, objects=None, temples_out=None):
@@ -358,14 +361,17 @@ def scan(rf, messages, layer_of, shops=None, objects=None, temples_out=None):
             elif gyaml == 'Obj_Mineral_D_01':
                 zonaite.append((field, layer, trans))
 
-    place_temples(out, temples, temple_of, boxes, places_msg)
+    shifted = place_temples(out, temples, temple_of, boxes, places_msg)
     if temples_out is not None:
         for scene, temple in temples.items():
             name = temple['location']
             gate = gates.get(name, {})
+            place = map_temples.placement(markers['scene'].get(name, []), markers['world'].get(name, []),
+                                          (gate['scene'], gate['world']) if len(gate) == 2 else None)
+            if not place and scene in shifted:
+                place = dict(zip(('yaw', 'x', 'y', 'z'), (0.0, *(round(v, 3) for v in shifted[scene]))))
             temples_out[scene] = {
-                'place': map_temples.placement(markers['scene'].get(name, []), markers['world'].get(name, []),
-                                               (gate['scene'], gate['world']) if len(gate) == 2 else None),
+                'place': place,
                 'boxes': [[*(round(v, 3) for v in centre), round(yaw, 6), *(round(v, 3) for v in half),
                            map_temples.floor_id(temple, number)] for centre, yaw, half, number in boxes[scene]]}
 

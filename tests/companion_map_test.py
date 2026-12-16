@@ -173,10 +173,15 @@ class MapTest(unittest.TestCase):
         hatch = [c for c in inside if c['temple'] == 'Wind' and c['cat'] == 'Temple Lock' and c['floor'] == '1F']
         self.assertTrue(hatch and all(abs(c['x']) < 250 and abs(c['z']) < 250 for c in hatch))
         # Where the game loads each temple: the Wind and Fire Temples turned 45 degrees, the Water Temple 160 and the
-        # Lightning Temple 90. The castle's one marker does not match its world copy, so it has no placement.
+        # Lightning Temple 90. The castle's one marker does not match its world copy; the castle scene is placed unturned
+        # at the offset of its chests that MainField places again.
         geo = api_map.place_list(app, {}, {'v': view['fingerprint']})[1]['temples']
         turns = {k: None if not v['place'] else round(math.degrees(v['place']['yaw'])) for k, v in geo.items()}
-        self.assertEqual(turns, {'Wind': 45, 'Fire': 45, 'Water': 160, 'Thunder': 90, 'HyruleCastle': None})
+        self.assertEqual(turns, {'Wind': 45, 'Fire': 45, 'Water': 160, 'Thunder': 90, 'HyruleCastle': 0})
+        castle = geo['HyruleCastle']['place']
+        self.assertLess(math.dist((castle['x'], castle['y'], castle['z']), (-214, 215, -1021)), 1, castle)
+        hc = [(b[:3], b[3], b[4:7], b[7]) for b in geo['HyruleCastle']['boxes']]
+        self.assertEqual({b[3] for b in hc}, {'1F', 'B1F', 'B2F', 'B3F'})
         # A save on the Lightning Temple's entrance floor (world -4523.4, 134.49, 3615.49) is on its 1F.
         place = geo['Thunder']['place']
         x, z = map_temples.turn(-place['yaw'], -4523.4 - place['x'], 3615.49 - place['z'])
