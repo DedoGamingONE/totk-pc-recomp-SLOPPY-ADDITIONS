@@ -80,6 +80,7 @@ void quicksave_keys(uint8_t *down, int act);
 void quicksave_request(int load);
 void quicksave_guest(struct Cpu *c);
 void m1_durability_guest(struct Cpu *c);   // m1_wear.c: the durability numbers' GameData lookup
+void map_travel_guest(struct Cpu *c);      // map_travel.c: puts Link on the ground after a map stamp travel
 int quicksave_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 int quicksave_busy(void);
 // The same for host UI (the text entry): never blocked. input_block(1) while a text entry is open: input_poll then

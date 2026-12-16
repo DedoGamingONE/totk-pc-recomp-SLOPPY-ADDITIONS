@@ -3159,8 +3159,9 @@ static void qol_apply(void) {
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
+        {"map_travel", "TOTK_MAP_TRAVEL"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods.c descend_apply); otherwise its set stays off whatever the row says
@@ -3182,6 +3183,10 @@ static void tab_qol(float scale) {
     if (rt_patch_set("dream_home") >= 0)
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
+    // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
+    // not mapped yet, so the row shows on 1.2.1 only
+    if (rt_game_version == 121 && rt_patch_set("map_travel") >= 0)
+        opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
     const char *by = "";

@@ -64,6 +64,13 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Quality-of-life tab, then on the
+  map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
+  him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by
+  default; not on game 1.4.3 yet.
+
 ## 1.5.2 — 2026-12-16
 
 In short: place up to four lights of your own in the world, the companion map adds temple and Hyrule Castle floors and follows your save's story, DLSS stops shaking with dynamic resolution on, ZGW keeps its text with the imported Brazilian Portuguese on game 1.2.1, and the new menu text is translated.
