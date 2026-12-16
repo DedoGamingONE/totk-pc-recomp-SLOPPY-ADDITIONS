@@ -3659,6 +3659,23 @@ static void tab_texpacks(float scale) {
 
     opt_group(UI_MENU_TP_MEMORY_GROUP);
     opt_text(UI_MENU_TP_MEMORY_NOTE);
+    // What this start asked of the texture heap against what it got (resolution.c res_tex_heap_status): a pack that
+    // gets less than it asks for runs out of room in play, and the game answers with its Blood Moon over and over.
+    {
+        uint64_t asked = 0, given = 0;
+        int why = res_tex_heap_status(&asked, &given);
+        if (asked && given >= asked) {
+            snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_OK), (unsigned long long)(asked >> 10));
+            opt_text_str(line);
+        } else if (asked) {
+            static const UiTextId reason[] = {UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_SLIDER,
+                                              UI_MENU_TP_SHORT_POOL32};
+            snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_SHORT), (unsigned long long)(given >> 10),
+                     (unsigned long long)(asked >> 10), (unsigned long long)((asked - given) >> 10));
+            opt_text_str(line, true);
+            opt_text(reason[why >= 0 && why < 4 ? why : RES_TEX_BUDGET]);
+        }
+    }
     opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 4096, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
     static const UiTextId astc_bc[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
     opt_choice("TOTK_ASTC_BC", UI_MENU_ASTC_BC, astc_bc, 3, UI_MENU_ASTC_BC_DESC);

@@ -643,6 +643,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                              "Return to 0 when you no longer need it.",
     [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 7 GB more PC memory and much more video memory. Texture "
                                "compression keeps its textures at a quarter of the video memory.",
+    [UI_MENU_TP_HEAP_OK] = "At this start the texture heap got all %llu MiB asked for.",
+    [UI_MENU_TP_HEAP_SHORT] = "At this start the texture heap got %llu of the %llu MiB asked for: %llu MiB short. "
+                              "Textures that do not fit make the game start its Blood Moon again and again.",
+    [UI_MENU_TP_SHORT_BUDGET] = "The resolution, shadow map and grass range leave no more room. Lower one of them "
+                                "and restart.",
+    [UI_MENU_TP_SHORT_SLIDER] = "Extra texture heap is above 0, and its limit also cut the pack's own request. "
+                                "Set it to 0 and restart.",
+    [UI_MENU_TP_SHORT_POOL32] = "Game 1.2.1 keeps all texture memory under 4 GiB, so this is the most it can give "
+                                "(3072 MiB with ZGW, 3584 MiB without). Game 1.4.3 has no such limit.",
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",

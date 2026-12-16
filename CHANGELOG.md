@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Texture packs tab shows when a pack is short of memory:** under Memory, a line says how much texture memory
+  this start asked for and how much the game got. When it got less, the line turns red, warns that the game may start
+  its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
+  texture heap is above 0 and its limit also cut the pack's own request, or game 1.2.1's 4 GiB texture memory limit.
+  The log has the same numbers.
 - **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
   map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
   him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by

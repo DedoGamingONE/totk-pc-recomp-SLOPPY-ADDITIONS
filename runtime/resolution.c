@@ -454,11 +454,19 @@ static uint64_t cfg_tex_heap_kib(void) {
     return (uint64_t)mb << 10;
 }
 
+// What this start asked of the texture heap and what it got (res_tex_heap_status), kept by tex_heap_extra_kib.
+static struct { uint64_t asked, given; int why; } TS;
+
 // The larger of TOTK_TEX_HEAP_EXTRA_MB and what an enabled mod's own HeapDef adds to the texture heap (mod_tex_heap_kib).
 static uint64_t tex_heap_extra_kib(void) {
     uint64_t c = cfg_tex_heap_kib(), m = mod_tex_heap_kib();
     uint64_t kib = c > m ? c : m;
-    if (tex_cap_kib && kib > tex_cap_kib) kib = tex_cap_kib;   // see decide()
+    int why = RES_TEX_FULL;
+    TS.asked = kib;
+    if (tex_cap_kib && kib > tex_cap_kib) {   // see decide()
+        kib = tex_cap_kib;
+        why = m > c ? RES_TEX_SLIDER : RES_TEX_BUDGET;
+    }
     // On 1.1.0 and 1.2.1 the texture loader stores byte offsets in a word (pooloff in recomp/patches-v121.txt).
     // Keep the entire pool below 4 GiB. The shipped 495 MiB plus 3584 MiB leaves room for pool overhead.
     // ZGW scales the resulting heap by 1.13 even in layout mode 0. With 3072 MiB extra that leaves about
@@ -470,9 +478,29 @@ static uint64_t tex_heap_extra_kib(void) {
             if (!logged++) rt_log("resolution: texture heap growth limited from %llu to %llu KiB for 32-bit pool offsets",
                                   (unsigned long long)kib, (unsigned long long)limit);
             kib = limit;
+            why = RES_TEX_POOL32;
         }
     }
+    TS.given = kib;
+    TS.why = why;
+    if (kib < TS.asked) {
+        static int logged;
+        if (!logged++)
+            rt_log("resolution: the texture heap gets %llu of the %llu KiB asked (%llu KiB short, reason %d); textures "
+                   "that do not fit make the game start its panic Blood Moon over and over",
+                   (unsigned long long)kib, (unsigned long long)TS.asked, (unsigned long long)(TS.asked - kib), why);
+    }
     return kib;
+}
+
+// For the menu's Texture packs tab: the texture heap growth this start asked for (the larger of the setting and an
+// enabled pack's HeapDef) and what it got, in KiB, and why it got less (RES_TEX_*, host.h). The values are the ones
+// the game started with: a switch or setting changed since applies at the next start.
+int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib) {
+    tex_heap_extra_kib();
+    if (asked_kib) *asked_kib = TS.asked;
+    if (given_kib) *given_kib = TS.given;
+    return TS.why;
 }
 
 uint64_t res_tex_heap_extra_bytes(void) { return ((tex_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
