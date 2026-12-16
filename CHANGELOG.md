@@ -78,6 +78,15 @@ The latest setup includes the features below. Each dated entry records what chan
   the static world cache, which can cast shadows from outdated geometry, and the shadow-map casters, which the game's
   own shadow map already covers (`rt_static_cache`, `hwrt_casters`). New test views `hwrt_debug = 7` and `11` show the
   traced scene and whether it lies on the visible surfaces. Ray tracing stays off by default.
+- **Ray tracing's memory of the scenery behind the camera works (experimental feature, off by default):** the static
+  world cache (`rt_static_cache`, "RT world static cache" on the Lighting page) cast wedge-shaped shadows from
+  nothing: a full cell let two triangles write the same slot and mixed their corners. It is rebuilt. A cell now
+  replaces what is in view with what the game draws and keeps the rest, rays use it only outside the picture, leaf
+  cards stay out (they would shade as solid sheets), and a full cell drops its smallest triangles first. Walls,
+  trunks and rocks behind the camera cast ray-traced shadows again once the camera has looked at them. It costs
+  up to 0.2 ms of GPU time (RTX 4090) and 140 MB of VRAM. New test view `hwrt_debug = 21` shows what the
+  rays find behind the camera. The ray-traced GI probe (`hwrt_gi`, a test feature) now sees this frame's geometry:
+  its rays passed through everything but the cache before, so it read open sky everywhere.
 - **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
   map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
   him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by

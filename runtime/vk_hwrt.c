@@ -135,7 +135,7 @@ static HwrtSnap read_snap(void) {
             int dbg = (int)cfg_double("TOTK_HWRT_DEBUG");
             // 20, not 10: the temporal and GI diagnostics are numbered 12..17, and this clamp silently turned every one of them
     // into view 10 - which is why six attempts to look at a diagnostic showed a plausible picture of something else.
-    s->debug = dbg < 0 ? 0 : dbg > 20 ? 20 : dbg;
+    s->debug = dbg < 0 ? 0 : dbg > 21 ? 21 : dbg;
             const char *av = cfg_value("TOTK_RT_ALPHA_TEST");
             s->alpha_test = av && *av ? (atoi(av) != 0) : 1;
             s->alpha_cut = clampf((float)cfg_double("TOTK_RT_ALPHA_CUT"), 0.0f, 100.0f) / 100.0f;
@@ -1025,8 +1025,12 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
 
     // 3. Update persistent world-space static cell cache (<=1 cell/frame) + build multi-instance world TLAS
     uint32_t active_cells = 0, baked_cells = 0;
-    vk_rt_scene_update_and_build(cb, cam, H.rt_vert_buf, H.tri_meta_buf, build_tris,
-                                 H.blas_addr, H.scratch_addr, s.static_cache,
+    // The cell bake reads the material table and the heap, as the trace does further down
+    vk_rt_mat_meta_flush(H.frame_idx & 3u);
+    vk_rt_mat_dummy_prime(cb);
+    const RtLiveTris live = {H.rt_vert_buf, H.tri_meta_buf, H.rt_uv_buf, build_tris,
+                             (H.frame_idx & 3u) * RT_MAT_META_MAX};
+    vk_rt_scene_update_and_build(cb, cam, &live, H.blas_addr, H.scratch_addr, s.static_cache,
                                  &active_cells, &baked_cells);
 
     if (!H.logged_init || (!H.logged_world && prev_stats[0] > 40000u) ||
@@ -1071,6 +1075,14 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
                n_slices, raw_tris, HWRT_MAX_XFB_TRIS, (unsigned long long)H.want[0], (unsigned long long)H.want[1],
                (unsigned long long)H.want[2], (unsigned long long)H.want[3], H.frame_capped, prev_stats[0], H.frame_overlay);
 
+    if (s.static_cache && (H.frame_idx % 600u) == 30u) {
+        uint32_t cells = 0, tris = 0, fullest = 0, dropped = 0;
+        vk_rt_scene_cache_stats(&cells, &tris, &fullest, &dropped);
+        rt_log("vk_hwrt: static cells: %u traced, holding %u triangles, %u bakes so far; the fullest asked for %u of "
+               "%u, %u triangles dropped for want of room",
+               cells, tris, baked_cells, fullest, RT_CELL_MAX_TRIS, dropped);
+    }
+
     // 4. Pass 2: Hardware rayQueryEXT trace in camera-centered world space against multi-instance TLAS
     mem_barrier(cb, ASB, VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
                 CS, VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
@@ -1081,8 +1093,6 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_trace);
     VkDescriptorSet tr_sets2[2] = {vk_rt_scene_tlas_set(), vk_rt_mat_set()};
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 1, 2, tr_sets2, 0, NULL);
-    vk_rt_mat_meta_flush(H.frame_idx & 3u);
-    vk_rt_mat_dummy_prime(cb);
     VkDescriptorImageInfo ii_tr[3] = {
         {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
         {VK_NULL_HANDLE, H.raw_view, VK_IMAGE_LAYOUT_GENERAL},
@@ -1123,7 +1133,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
         // albedo bit is what makes the probe fall back to the primary pixel instead of sampling a depth view as colour.
         (float)(((cfg_double("TOTK_HWRT_GI") > 0.5) ? 1 : 0) | (alb_view ? 2 : 0)),
         (float)((H.frame_idx & 3u) * RT_MAT_META_MAX),
-        j->fr.znear, 0.0f, 0.0f, 0.0f};
+        j->fr.znear, active_cells ? 1.0f : 0.0f, 0.0f, 0.0f};
     H.frame_idx++;
     vkCmdPushConstants(cb, H.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tr_pc, tr_pc);
     vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);

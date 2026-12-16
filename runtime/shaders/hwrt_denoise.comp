@@ -49,9 +49,10 @@ void main() {
     if (px.x >= W || px.y >= H) return;
 
     int dbg = int(pc.opt.w + 0.5);
-    if (dbg == 7) {
+    if (dbg == 7 || dbg == 21) {
         // The traced scene alone (hwrt_trace.comp), sky pixels included: brightness falls with the distance of the
         // first hit, green for the per-frame geometry, blue for the static cells, black where a ray meets nothing.
+        // 7 looks where the camera looks, 21 behind it.
         vec2 t = texelFetch(u_raw, clamp(px / 2, ivec2(0), ivec2(int(pc.size.z) - 1, int(pc.size.w) - 1)), 0).rg;
         vec2 v = vec2(t.x > 0.0 ? 1.0 / (1.0 + t.x * 0.05) : 0.0, t.y > 0.0 ? 1.0 / (1.0 + t.y * 0.05) : 0.0);
         imageStore(u_scene, px, vec4(0.0, v.x, v.y, 1.0));
