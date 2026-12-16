@@ -1,0 +1,191 @@
+"""Checks for tools/txtg.py, tools/imgops.py, tools/zgw_skin.py and the installer's ZgwSkin step helpers, on
+synthetic data only (no game or ZGW files).
+
+    python tests/zgw_skin_check.py
+"""
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+sys.path.insert(0, str(ROOT))
+
+import imgops  # noqa: E402
+import txtg  # noqa: E402
+
+
+def header(width, height, code, mips=1):
+    h = bytearray(0x50)
+    h[0:8] = struct.pack('<HH4s', 0x50, 0x11, b'6PK0')
+    struct.pack_into('<HHHB', h, 8, width, height, 1, mips)
+    struct.pack_into('<H', h, 0x3C, code)
+    struct.pack_into('<I', h, 0x44, 0x7F33)
+    return h
+
+
+class Layout(unittest.TestCase):
+    def test_swizzle_is_a_bijection(self):
+        rng = np.random.default_rng(1)
+        for w, h, base in ((2048, 2048, 2048), (512, 512, 512), (256, 64, 256), (16, 16, 2048), (4, 4, 2048),
+                           (1, 1, 2048), (100, 36, 36)):
+            blk = txtg.Block(4, 4, 16)
+            n = -(-w // 4) * -(-h // 4) * 16
+            lin = rng.integers(0, 256, n, dtype=np.uint8).tobytes()
+            sw = txtg.swizzle(lin, w, h, base, blk)
+            self.assertEqual(txtg.deswizzle(sw, w, h, base, blk), lin, (w, h, base))
+
+    def test_written_texture_parses_back(self):
+        img = np.clip(imgops.gaussian(np.random.default_rng(4).random((64, 64)) * 600, 4), 0, 255).astype(np.uint8)
+        # a one-level BC4 texture built here, then given a full mip chain
+        levels = [img]
+        while levels[-1].shape[0] > 1:
+            levels.append(np.clip(imgops.half(levels[-1]) + 0.5, 0, 255).astype(np.uint8))
+        data = [txtg.bc4_encode(lv) for lv in levels]
+        frame = txtg._zstd_compress(txtg.swizzle(data[0], 64, 64, 64, txtg.Block(4, 4, 8)), 3)
+        raw = bytes(header(64, 64, 0x0602)) + struct.pack('<I', 0) + struct.pack('<II', len(frame), 0) + frame
+        t = txtg.Txtg.parse(raw)
+        t.replace(data)
+        again = txtg.Txtg.parse(t.serialize(3))
+        self.assertEqual(again.mips, len(levels))
+        for m, lv in enumerate(levels):
+            got = txtg.decode(again, m).astype(int)
+            self.assertLessEqual(np.abs(got - lv.astype(int)).max(), 20, m)
+
+    def test_bc7_header_switch(self):
+        t = txtg.Txtg(bytearray(header(8, 8, 0x0901)), [])
+        self.assertEqual(t.kind[0], 'bc7')
+        t.set_astc_4x4()
+        self.assertEqual(t.kind, ('astc', txtg.Block(4, 4, 16)))
+
+
+class Codecs(unittest.TestCase):
+    def test_bc4_round_trip(self):
+        rng = np.random.default_rng(2)
+        smooth = imgops.gaussian(rng.random((64, 64)) * 255, 3)
+        img = np.clip(smooth / smooth.max() * 255, 0, 255).astype(np.uint8)
+        got = txtg.bc4_decode(txtg.bc4_encode(img), 64, 64).astype(int)
+        self.assertLessEqual(np.abs(got - img).max(), 12)
+
+    def test_bc4_pads_small_levels(self):
+        img = np.array([[10, 200], [90, 30]], np.uint8)
+        got = txtg.bc4_decode(txtg.bc4_encode(img), 2, 2)
+        self.assertEqual(got.shape, (2, 2))
+        self.assertLessEqual(np.abs(got.astype(int) - img).max(), 12)
+
+    def test_bc5_two_channels(self):
+        img = np.dstack([np.full((8, 8), 40, np.uint8), np.full((8, 8), 220, np.uint8)])
+        got = txtg.bc5_decode(txtg.bc5_encode(img), 8, 8)
+        self.assertTrue(np.array_equal(got, img))
+
+
+class ImageOps(unittest.TestCase):
+    def test_gaussian_keeps_the_mean(self):
+        a = np.random.default_rng(3).random((128, 96)).astype(np.float32)
+        self.assertAlmostEqual(float(imgops.gaussian(a, 5).mean()), float(a.mean()), places=2)
+
+    def test_dilate_and_erode(self):
+        m = np.zeros((41, 41), np.uint8)
+        m[20, 20] = 1
+        self.assertEqual(int(imgops.dilate_disk(m, 5).sum()), int((np.hypot(*np.mgrid[-5:6, -5:6]) ** 2 <= 30).sum()))
+        sq = np.zeros((20, 20), np.uint8)
+        sq[5:15, 5:15] = 1
+        self.assertEqual(int(imgops.erode_box(sq, 3).sum()), 64)
+
+    def test_label_counts_8_connected(self):
+        m = np.zeros((10, 10), np.uint8)
+        m[1, 1] = m[2, 2] = 1      # diagonal: one component
+        m[6:8, 6:8] = 1
+        lab, n = imgops.label(m)
+        self.assertEqual(n, 2)
+        self.assertEqual(lab[1, 1], lab[2, 2])
+
+    def test_median_removes_a_thin_line(self):
+        a = np.full((60, 60), 150, np.uint8)
+        a[30, :] = 40
+        self.assertTrue((imgops.median(a, 25) == 150).all())
+
+    def test_resize_and_half(self):
+        a = np.full((8, 8), 7.0, np.float32)
+        self.assertTrue(np.allclose(imgops.resize_up(a, 32, 32), 7.0, atol=1e-4))
+        self.assertTrue(np.allclose(imgops.resize_up(a, 32, 32, 'lanczos'), 7.0, atol=1e-4))
+        self.assertEqual(imgops.half(np.ones((1, 4))).shape, (1, 2))
+
+
+class Strokes(unittest.TestCase):
+    def test_finds_and_fills_a_painted_rib_line(self):
+        import zgw_skin
+        skin = np.zeros((2048, 2048, 4), np.uint8)
+        skin[..., :3] = (160, 120, 95)
+        skin[..., 3] = 255
+        for x0 in (900, 1100):   # group 4's box, one stroke on each half
+            for x in range(x0, x0 + 50):
+                skin[505 + (x - x0) // 10, x, :3] = (110, 75, 60)
+        found = zgw_skin.find_strokes(skin, [4, 6])
+        self.assertEqual(found[4][1], 2)
+        self.assertEqual(found[6][1], 0)
+        area = imgops.dilate_disk(found[4][0], 11).astype(np.float32)
+        out = zgw_skin.fill(skin[..., :3].astype(np.float32), area)
+        self.assertLess(np.abs(out[490:530, 880:1170] - (160, 120, 95)).max(), 3)
+
+    def test_normal_mips_stay_unit_length(self):
+        import zgw_skin
+        xy = np.full((16, 16, 2), 128, np.uint8)
+        levels = zgw_skin.mips_normal(xy)
+        self.assertEqual(levels[-1].shape[:2], (1, 1))
+        self.assertTrue(all(np.abs(lv.astype(int) - 128).max() <= 1 for lv in levels))
+
+
+class InstallerStep(unittest.TestCase):
+    def setUp(self):
+        from installer import steps
+        self.steps = steps
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dest = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ini(self, text):
+        (self.dest / 'totk.ini').write_text(text, encoding='utf-8')
+
+    def test_setting(self):
+        s = self.steps.zgw_skin_setting
+        self.assertIsNone(s(self.dest))
+        for text, want in (('zgw_clean_skin = 1\n', 2048), ('[mods]\nZGW_CLEAN_SKIN=4096\n', 4096),
+                           ('zgw_clean_skin = 0\n', None), ('# zgw_clean_skin = 1\n', None),
+                           ('zgw_clean_skin = 1\nzgw_clean_skin = off\n', None)):
+            self.ini(text)
+            self.assertEqual(s(self.dest), want, text)
+
+    def test_source_needs_an_enabled_zgw_folder(self):
+        tex = self.dest / 'mods' / 'ZGW' / 'romfs' / 'TexToGo'
+        tex.mkdir(parents=True)
+        self.assertIsNone(self.steps.zgw_skin_source(self.dest))
+        (tex / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
+        self.assertEqual(self.steps.zgw_skin_source(self.dest).name, 'ZGW')
+        self.ini('[mods]\nmods_disabled = ZGW\n')
+        self.assertIsNone(self.steps.zgw_skin_source(self.dest))
+
+    def test_order_puts_the_skin_right_above_zgw(self):
+        o = self.steps.zgw_skin_order
+        mod = self.steps.ZGW_SKIN_MOD
+        self.assertEqual(o([], 'ZGW'), [mod])
+        self.assertEqual(o(['A', 'ZGW', 'B'], 'ZGW'), ['A', mod, 'ZGW', 'B'])
+        self.assertEqual(o(['A', mod, 'B', 'ZGW'], 'ZGW'), ['A', 'B', mod, 'ZGW'])
+        self.assertEqual(o(['A'], 'ZGW'), ['A', mod])
+
+    def test_order_is_written_in_the_mods_section(self):
+        self.ini('[graphics]\ncel_shading = 0\n')
+        self.steps.zgw_skin_set_order(self.dest, ['ZGW Clean Skin', 'ZGW'])
+        from installer import merge
+        order, _, _ = merge.read_ini_mods(self.dest)
+        self.assertEqual(order, ['ZGW Clean Skin', 'ZGW'])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1419,6 +1419,125 @@ class Extract(Step):
 # ---- 3b. merge_mods (native .tkcl merger via totk_tkmerge)
 
 
+# ---- 3b. ZGW clean skin (opt-in, no menu entry)
+
+ZGW_SKIN_MOD = 'ZGW Clean Skin'
+ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
+ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
+ZGW_SKIN_TOOLS = ('zgw_skin.py', 'txtg.py', 'imgops.py')
+
+
+def zgw_skin_setting(dest):
+    """The texture size totk.ini's zgw_clean_skin asks for: 2048 for 1/on/yes/true/2048, 4096 for 4096, else None
+    (also when the key is missing). The key is read in any section, as the game reads totk.ini."""
+    try:
+        text = (dest / 'totk.ini').read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    value = None
+    for line in text.splitlines():
+        m = re.match(r'^\s*(?:totk_)?zgw_clean_skin\s*=\s*(\S*)', line, re.IGNORECASE)
+        if m:
+            value = m.group(1).lower()
+    if value in ('1', 'on', 'yes', 'true', '2048'):
+        return 2048
+    return 4096 if value == '4096' else None
+
+
+def zgw_skin_source(dest):
+    """The enabled folder mod of <dest>/mods that ships ZGW's skin (romfs/TexToGo/<ZGW_SKIN_FILE>), or None."""
+    mods = dest / 'mods'
+    _, disabled, _ = merge.read_ini_mods(dest)
+    try:
+        names = sorted(p.name for p in mods.iterdir() if p.is_dir())
+    except OSError:
+        return None
+    for name in names:
+        if name != ZGW_SKIN_MOD and name not in disabled and (mods / name / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file():
+            return mods / name
+    return None
+
+
+def zgw_skin_order(order, source):
+    """mods_order with the clean skin right above source: before it when the list names it, else at the end of the
+    named ones (which all load above the unnamed). The other mods keep their places."""
+    order = [n for n in order if n != ZGW_SKIN_MOD]
+    if source in order:
+        order.insert(order.index(source), ZGW_SKIN_MOD)
+    else:
+        order.append(ZGW_SKIN_MOD)
+    return order
+
+
+def zgw_skin_set_order(dest, order):
+    path = dest / 'totk.ini'
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        text = ''
+    new = ini.set_key(text, 'mods_order', '|'.join(order), section='mods')
+    if new != text:
+        path.write_text(new, encoding='utf-8', newline='\n')
+
+
+class ZgwSkin(Step):
+    """ZGW's skin for Zelda without its painted anatomy lines, made from the player's own ZGW files by
+    tools/zgw_skin.py into mods/ZGW Clean Skin, which loads above ZGW. Off unless totk.ini has zgw_clean_skin = 1
+    (or 4096 for 4096 textures); the setup lists no switch for it. Without an enabled ZGW folder mod, or with the key
+    off, the step removes the folder it wrote (only one holding its stamp) and its place in mods_order. Optional:
+    a failure warns and leaves the game as it was."""
+
+    id = 'zgw_skin'
+
+    def key(self, ctx):
+        size, source = zgw_skin_setting(ctx.dest), zgw_skin_source(ctx.dest)
+        if not size or not source:
+            return 'off'
+        tex = source / 'romfs' / 'TexToGo'
+        files = sorted(tex.glob('ZeldaV3_RaulSkin_*.txtg'))
+        return fingerprint('zgw-skin-1', size, source.name, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
+                           *(f'{f.name}:{f.stat().st_size}' for f in files), file_sha256(tex / ZGW_SKIN_FILE))
+
+    def current(self, ctx, record):
+        out = ctx.dest / 'mods' / ZGW_SKIN_MOD
+        if ctx.keys.get(self.id) == 'off':
+            return not (out / ZGW_SKIN_STAMP).is_file()
+        return (out / ZGW_SKIN_STAMP).is_file() and (out / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file()
+
+    def remove_output(self, ctx):
+        out = ctx.dest / 'mods' / ZGW_SKIN_MOD
+        if (out / ZGW_SKIN_STAMP).is_file():
+            remove(out)
+            order, _, _ = merge.read_ini_mods(ctx.dest)
+            if ZGW_SKIN_MOD in order:
+                zgw_skin_set_order(ctx.dest, [n for n in order if n != ZGW_SKIN_MOD])
+
+    def run(self, ctx):
+        dest = ctx.dest
+        size, source = zgw_skin_setting(dest), zgw_skin_source(dest)
+        if not size or not source:
+            self.remove_output(ctx)
+            return {}
+        out = dest / 'mods' / ZGW_SKIN_MOD
+        if out.exists() and not (out / ZGW_SKIN_STAMP).is_file():
+            ctx.reporter.warning('warn.zgw_skin_failed', code='-', log=f'{out} is a folder of yours; left as it is')
+            return {}
+        work = ctx.temp / 'zgw-skin'
+        remove(work)
+        code, log = run_tool(ctx, 'zgw_skin', ctx.layout.tools / 'zgw_skin.py',
+                             ['--zgw', source, '--out', work, '--size', size])
+        if code:
+            remove(work)
+            ctx.reporter.warning('warn.zgw_skin_failed', code=code, log=str(log))
+            return {}
+        (work / ZGW_SKIN_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
+        remove(out)
+        shutil.move(str(work), str(out))
+        order, _, _ = merge.read_ini_mods(dest)
+        zgw_skin_set_order(dest, zgw_skin_order(order, source.name))
+        return {}
+
+
 class MergeMods(Step):
     """The .tkcl archives and conflicting loose folder mods of <dest>/mods (installer/merge.py has the layout). Each
     .tkcl archive present, switched on or off, is prepared once: merged alone onto the game into
@@ -2634,5 +2753,5 @@ def romfs_problem(romfs, expected):
 
 
 def all_steps():
-    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
+    return [Check(), Kit(), Fonts(), Extract(), ZgwSkin(), MergeMods(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), Dlss(), Fsr(), Cleanup()]

@@ -12,7 +12,8 @@ surface in the Tegra block-linear layout. Header fields used here:
 Every other header byte is kept from the source file when a texture is rewritten.
 
 Pixels: BC4 and BC5 are coded here; ASTC goes through ARM's astcenc (Apache-2.0), found by --astcenc, the
-ASTCENC environment variable, next to this script in astcenc/ or on PATH.
+ASTCENC environment variable, next to this script in astcenc/ (the release ships it there) or on PATH, through
+uncompressed TGA (in) and DDS (out) files. BC1, BC3 and BC7 are decoded through Pillow.
 
     python tools/txtg.py info <file.txtg>
     python tools/txtg.py decode <file.txtg> <out.png>
@@ -307,7 +308,10 @@ def bc7_decode(data: bytes, width: int, height: int, dxgi: int = 98) -> np.ndarr
     """RGBA from BC7 blocks (or BC1/BC3 with dxgi 71/77), through Pillow's DDS reader (a DX10 header around the
     linear blocks)."""
     import io
-    from PIL import Image
+    try:
+        from PIL import Image
+    except ImportError:
+        raise RuntimeError("BC1, BC3 and BC7 textures need Pillow (pip install pillow)") from None
     hdr = struct.pack("<4sIIIIIII44sIIIIIIIIIIIII", b"DDS ", 124, 0x1007, height, width, len(data), 0, 1,
                       bytes(44), 32, 4, 0x30315844, 0, 0, 0, 0, 0, 0x1000, 0, 0, 0, 0)
     dx10 = struct.pack("<IIIII", dxgi, 3, 0, 1, 0)   # the DXGI format, 2D texture, one item
@@ -316,9 +320,18 @@ def bc7_decode(data: bytes, width: int, height: int, dxgi: int = 98) -> np.ndarr
 
 
 def find_astcenc(hint: str | None = None) -> str:
-    for c in (hint, os.environ.get("ASTCENC"), str(Path(__file__).parent / "astcenc" / "astcenc-avx2.exe"),
-              shutil.which("astcenc-avx2"), shutil.which("astcenc")):
+    """The astcenc executable: hint, $ASTCENC, the release's tools/astcenc/ (the AVX2 build when it runs on this CPU,
+    else the SSE2 one), or PATH."""
+    here = Path(__file__).parent / "astcenc"
+    for c in (hint, os.environ.get("ASTCENC")):
         if c and Path(c).is_file():
+            return c
+    for name in ("astcenc-avx2.exe", "astcenc-sse2.exe", "astcenc-avx2", "astcenc-sse2"):
+        c = here / name
+        if c.is_file() and subprocess.run([str(c), "-version"], capture_output=True).returncode == 0:
+            return str(c)
+    for c in (shutil.which("astcenc-avx2"), shutil.which("astcenc")):
+        if c:
             return c
     raise FileNotFoundError("astcenc not found: pass --astcenc or set ASTCENC")
 
@@ -330,24 +343,56 @@ def _astc_file(blocks: bytes, width: int, height: int, blk: Block) -> bytes:
     return hdr + blocks
 
 
+def _write_tga(path: Path, img: np.ndarray) -> None:
+    """Uncompressed 32-bit TGA, top row first (descriptor bit 5), the format astcenc reads without Pillow here."""
+    h, w = img.shape[:2]
+    if img.ndim != 3 or img.shape[2] not in (3, 4):
+        raise ValueError("RGB or RGBA expected")
+    rgba = img if img.shape[2] == 4 else np.dstack([img, np.full((h, w), 255, np.uint8)])
+    hdr = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 0x28)
+    path.write_bytes(hdr + np.ascontiguousarray(rgba[..., [2, 1, 0, 3]]).tobytes())
+
+
+def _read_dds(path: Path) -> np.ndarray:
+    """RGBA from an uncompressed DDS as astcenc writes a decoded LDR image: 8 to 32 bits a pixel, channels given by
+    the header's bit masks, luminance (flag 0x20000) copied to R, G and B."""
+    b = path.read_bytes()
+    h, w = struct.unpack_from("<II", b, 12)
+    flags, _, bits, rm, gm, bm, am = struct.unpack_from("<II5I", b, 80)
+    c = bits // 8
+    raw = np.frombuffer(b, np.uint8, w * h * c, 128).reshape(h, w, c).astype(np.uint32)
+    px = np.zeros((h, w), np.uint32)
+    for i in range(c):
+        px |= raw[..., i] << np.uint32(8 * i)
+
+    def chan(mask, default):
+        if not mask:
+            return np.full((h, w), default, np.uint8)
+        shift = (mask & -mask).bit_length() - 1
+        top = mask >> shift
+        return ((px >> np.uint32(shift)) & np.uint32(top)).astype(np.uint32) * 255 // top
+    r = chan(rm, 0)
+    g, bl = (r, r) if flags & 0x20000 else (chan(gm, 0), chan(bm, 0))
+    a = chan(am, 255) if flags & 0x1 else np.full((h, w), 255, np.uint8)
+    return np.dstack([r, g, bl, a]).astype(np.uint8)
+
+
 def astc_decode(blocks: bytes, width: int, height: int, blk: Block, srgb: bool = True,
                 astcenc: str | None = None) -> np.ndarray:
-    from PIL import Image
     exe = find_astcenc(astcenc)
     with tempfile.TemporaryDirectory() as d:
-        src, dst = Path(d, "in.astc"), Path(d, "out.png")
+        src, dst = Path(d, "in.astc"), Path(d, "out.dds")
         src.write_bytes(_astc_file(blocks, width, height, blk))
         subprocess.run([exe, "-ds" if srgb else "-dl", str(src), str(dst)], check=True, capture_output=True)
-        return np.array(Image.open(dst).convert("RGBA"))
+        return _read_dds(dst)
 
 
 def astc_encode(img: np.ndarray, blk: Block, srgb: bool = True, quality: str = "-exhaustive",
                 astcenc: str | None = None) -> bytes:
-    from PIL import Image
     exe = find_astcenc(astcenc)
     with tempfile.TemporaryDirectory() as d:
-        src, dst = Path(d, "in.png"), Path(d, "out.astc")
-        Image.fromarray(img).save(src)
+        src, dst = Path(d, "in.tga"), Path(d, "out.astc")
+        _write_tga(src, img)
         subprocess.run([exe, "-cs" if srgb else "-cl", str(src), str(dst), f"{blk.w}x{blk.h}", quality,
                         "-silent"], check=True, capture_output=True)
         return dst.read_bytes()[16:]

@@ -112,6 +112,16 @@ PINS = {
             '44c81162337915afecda3185f66fd98268a54454580b2717080c9dfef57fe781'),
     'zstd': (MSYS2 + 'mingw-w64-ucrt-x86_64-zstd-1.5.7-2-any.pkg.tar.zst',   # static libzstd.a (runtime/resolution.c)
              'dbdb8427280046a2b41697780aa4c52983b708082b0da4755951dc3bea96ca89'),
+    # ARM's ASTC encoder: tools/zgw_skin.py writes ASTC textures through it (tools/txtg.py find_astcenc)
+    'astcenc': ('https://github.com/ARM-software/astc-encoder/releases/download/5.7.1/astcenc-5.7.1-windows-x64.zip',
+                '117ed7cc2b0cc4f3d5774eaa1bde3a2ba75695c2f490e84e4a08d1726c963db8'),
+    'astcenc-src': ('https://github.com/ARM-software/astc-encoder/archive/refs/tags/5.7.1.tar.gz',   # LICENSE.txt only
+                    '37ff3928c4c156fb3ac0d1adb5df144ff9c5cdbc8a8e1ffeb20229cc7f35c767'),
+    # the Pillow pin of tools/requirements-installer.txt as a wheel: tools/make_custom_setup.py adds it to a --base whose
+    # Python predates it
+    'pillow-win': ('https://files.pythonhosted.org/packages/50/e2/7ad17747517e4c813dca78257d6bb593466f8231baf1384bc98d92745edb/'
+                   'pillow-13.0.0-cp314-cp314-win_amd64.whl',
+                   'f7cbb7a64e7ec664775195e4f81923bc8a93d9451b963f844e59118f63147a7a'),
 }
 # The component MSI inside the python.org installer that carries Tcl/Tk and tkinter (Burn names its payloads a0..a27).
 TCLTK_PAYLOAD = ('a12', 'ac87609db3f715404dd41a989c2f1706ea1512f3d86217f938d11c63af8eb505')
@@ -131,7 +141,8 @@ LLVM_SKIP_SUFFIXES = {'.idl', '.tlb'}
 TOOLS_FILES = ['build_game.py', 'build_shaders.py', 'button_icons.py', 'check_content.py', 'check_isa.py', 'extract.py',
                'hostmem.py', 'import_ptbr.py', 'make_romfs_patches.py', 'ncz.py', 'pack_shader_cache.py', 'prepare_shaders.py',
                'release_manifest.py', 'romfs_index.py', 'runtime_abi.py', 'shader_census.py', 'shader_list.py',
-               'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py']
+               'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py', 'imgops.py',
+               'zgw_skin.py']
 TOOLS_DIRS = ['vendor/macnativegames', 'data']   # data/: expected hashes
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}   # .ico: the installer window icon
 
@@ -155,6 +166,8 @@ def fetch(name):
         path = DL / f'{name}-9.0.4.tar.gz'   # upstream archives have identical basenames
     if name == 'libvpx-src':
         path = DL / 'libvpx-1.17.0.tar.gz'
+    if name == 'astcenc-src':
+        path = DL / 'astc-encoder-5.7.1.tar.gz'
     if path.is_file():
         if sha256_file(path) == want:
             return path
@@ -389,6 +402,8 @@ def collect_licenses(out):
     with tarfile.open(fetch('libvpx-src')) as t:   # the MSYS2 package carries no licence text; the notice needs both
         for member, name in (('libvpx-1.17.0/LICENSE', 'libvpx-LICENSE.txt'), ('libvpx-1.17.0/PATENTS', 'libvpx-PATENTS.txt')):
             (lic / name).write_bytes(t.extractfile(member).read())
+    with tarfile.open(fetch('astcenc-src')) as t:   # the binary zip carries no licence text
+        (lic / 'astcenc-LICENSE.txt').write_bytes(t.extractfile('astc-encoder-5.7.1/LICENSE.txt').read())
     for name in ('LICENSE.TXT',):
         shutil.copy2(out / 'llvm' / name, lic / 'llvm-mingw-LICENSE.txt')
 
@@ -469,6 +484,10 @@ def build_sources(out, pgo):
         shutil.copy2(ROOT / 'tools' / f, out / 'tools' / f)
     for d in TOOLS_DIRS:
         copy_tree(ROOT / 'tools' / d, out / 'tools' / d, lambda r: '__pycache__' in r or r.endswith('.md'))
+    # astcenc next to tools/txtg.py, which looks in tools/astcenc/: the AVX2 build and the SSE2 one for older CPUs
+    (out / 'tools' / 'astcenc').mkdir(parents=True, exist_ok=True)
+    for exe in ('astcenc-avx2.exe', 'astcenc-sse2.exe'):
+        shutil.copy2(unpack('astcenc') / 'bin' / exe, out / 'tools' / 'astcenc' / exe)
     (out / 'data').mkdir(exist_ok=True)
     text = shader_list.history(MAIN_ROOT / 'refs' / 'MacNativeGames', MNG_COMMIT)
     (out / 'data' / 'shader_list.tsv').write_text(text, encoding='utf-8', newline='\n')
