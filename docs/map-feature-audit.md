@@ -153,7 +153,13 @@ both save layouts (12409 to 12509 points):
 - How a full buffer wraps is inferred, not seen: the companion reads the points after the head first.
 
 **Hero Path** draws the selected slot's path on the selected layer, with a dot at the newest point. A slot
-without footprint.sav reports that it has no Hero Path. Deaths are read but not drawn yet.
+without footprint.sav reports that it has no Hero Path. Deaths are drawn as red crosses and listed.
+
+Playback treats the points as evenly spaced, about 6 seconds of play each: 153,600 points fill the old map's
+256 hours, and a 1.2.1 test save's 13,076 points (21.8 hours at 6 seconds) sit close to its recorded play time,
+21.1 hours (the uint at hash 0xe573f564). The head interpolates
+between two points of one layer and never across a warp. The slot's save position is PlayerStatus.SavePos (a
+vec3), placed by the place rule, below -120 in the Depths.
 
 ## Places and save tracks
 

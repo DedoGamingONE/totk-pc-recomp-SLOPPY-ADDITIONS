@@ -580,13 +580,16 @@ print(json.dumps({'replies': replies, 'seen': seen}))
     def test_story_preference(self):
         app = self.isolated()
         defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True,
-                    'cats': None, 'collapsed': []}
+                    'cats': None, 'collapsed': [], 'paths': True, 'size': 'normal', 'deaths': True}
         self.assertEqual(api_map.prefs(app, {}, None), (200, defaults))
         for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}, {'cats': 'Lynel'}, {'cats': [1]},
-                    {'cats': ['a', 'a']}, {'collapsed': [''] }, {'cats': None}):
+                    {'cats': ['a', 'a']}, {'collapsed': [''] }, {'cats': None}, {'size': 'huge'}, {'paths': 'yes'}):
             self.assertEqual(api_map.prefs(app, {}, bad)[0], 400)
         self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, dict(defaults, story='before')))
         self.assertEqual(api_map.prefs(app, {}, {'chests': True})[1], dict(defaults, story='before', chests=True))
+        self.assertEqual(api_map.prefs(app, {}, {'size': 'large'})[1]['size'], 'large')
+        api_map.prefs(app, {}, {'size': 'normal'})
+        (self.state / 'map-prefs.json').write_text(json.dumps({'story': 'before', 'chests': True}), encoding='utf-8')
         # Only the player's choices are stored, so an import can tell them from defaults.
         self.assertEqual(paths.read_json(self.state / 'map-prefs.json'), {'story': 'before', 'chests': True})
         self.assertEqual(api_map.prefs(app, {}, {'cats': ['Lynel', 'Cave'], 'collapsed': ['zgw']})[1]['cats'],
@@ -616,7 +619,8 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 5, 'pending': 3}))
         self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'after', 'hide_done': False, 'chests': True,
                                                           'hero': False, 'labels': False, 'cats': ['ZGW Custom Chest'],
-                                                          'collapsed': ['zgw']})
+                                                          'collapsed': ['zgw'], 'paths': True, 'size': 'normal',
+                                                          'deaths': True})
         self.assertEqual(api_map.marks(app, {}, None)[1], {'marks': {chest: False, 'MainField/Village/1': True},
                                                            'pending': 3})
         kept = self.state / 'map-legacy' / (hashlib.sha256(legacy.read_bytes()).hexdigest() + '.json')
@@ -631,6 +635,8 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertIs(api_map.marks(app, {}, None)[1]['marks'][chest], False)
         api_map.marks(app, {}, {'id': chest, 'done': None})
         self.assertNotIn(chest, api_map.marks(app, {}, None)[1]['marks'])
+        # Clearing every mark leaves the imported ones still waiting for their places.
+        self.assertEqual(api_map.marks(app, {}, {'clear': 'all'})[1], {'marks': {}, 'pending': 2})
 
         # An export of the old map's browser storage; repeated IDs are not added twice.
         export = self.root / 'export.json'

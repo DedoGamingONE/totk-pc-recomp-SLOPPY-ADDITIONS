@@ -21,6 +21,7 @@ const MAP_TABS = {
   objects: ['Hyrule Compendium', 'Where things are found', 'Objects'],
   hero: ['Journey', "Hero's Path", "Hero's Path"], live: ['Live', 'Live position', 'Live'],
   sync: ['Save & map', 'Save, map data and import', 'Save'],
+  settings: ['Settings', 'Map display and your marks', 'Settings'],
 };
 const RAIL_ICONS = {
   filters: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
@@ -31,6 +32,7 @@ const RAIL_ICONS = {
   objects: '<circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="9" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/>',
   hero: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7.2 17.5C11 16.5 9 11 13 10.5s3-3.5 3.8-4.2"/>',
   live: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+  settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   sync: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
 };
 
@@ -80,6 +82,12 @@ const QUEST_STATES = { active: 'In progress', available: 'Can start', done: 'Don
 const NOT_STEPS = new Set(['NotReady', 'Ready', 'Complete']);
 // Colours of the compendium entries shown at once, in the order they are turned on.
 const OBJECT_COLORS = ['#f472b6', '#facc15', '#22d3ee', '#a3e635', '#fb923c', '#c084fc', '#f87171', '#34d399'];
+
+// The Hero Path holds one point about every 6 seconds of play (153,600 points fill 256 hours). Playback speeds are
+// points per second; 1x plays a minute of the journey each second.
+const HERO_SECONDS = 6, HERO_SPEEDS = [1, 5, 20, 60, 200], HERO_BASE = 10, HERO_RECENT = 600;
+const MARKER_SCALE = { small: 0.8, normal: 1, large: 1.3 };
+const clock = s => Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0');
 
 const iconImages = new Map();
 function iconImage(url, redraw) {
@@ -152,6 +160,8 @@ Companion.page('map', {
         hero: !!prefs.hero, selected: null, stack: null, hovered: null, flags: {}, found: new Set(), places: null, heroPoints: null,
         book: null, quests: null, outfits: null, position: null, questFilter: 'all', questOpen: null, outfitFilter: 'all',
         objects: null, objShown: new Map(), objGroup: 'all',
+        heroCursor: null, heroPlaying: false, heroSpeed: 20, heroDir: 1, heroFollow: true, heroAutoLayer: true, heroRecent: false,
+        deaths: prefs.deaths !== false, paths: prefs.paths !== false, size: prefs.size || 'normal', trailShown: true, liveLayer: true,
         player: null, trail: [], live: false, follow: true, search: '' };
       keepTab = null;
 
@@ -337,11 +347,15 @@ Companion.page('map', {
           }
         }
         // The Hero Path: broken after every warp point (the game marks the last point before fast travel) and at
-        // every change of layer; only the shown layer's parts. A dark casing under a green line, the newest point ringed.
-        if (st.hero && st.heroPoints) {
+        // every change of layer; only the shown layer's parts. A dark casing under a green line. During playback the
+        // line ends at the playback head, drawn as an arrow between two points; deaths are red crosses.
+        if (st.hero && st.heroPoints && st.heroPoints.length) {
+          const pts = st.heroPoints, end = st.heroCursor === null ? pts.length - 1 : Math.floor(st.heroCursor);
+          const from = st.heroRecent ? Math.max(0, end - HERO_RECENT) : 0;
           ctx.beginPath();
           let pen = false, warped = false;
-          for (const [x, z, lay, warp] of st.heroPoints) {
+          for (let i = from; i <= end; i++) {
+            const [x, z, lay, warp] = pts[i];
             if (lay !== st.layer) { pen = false; warped = !!warp; continue; }
             const pt = m.latLngToContainerPoint([-z, x]);
             if (!pen || warped) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
@@ -350,12 +364,40 @@ Companion.page('map', {
           }
           ctx.strokeStyle = 'rgba(5, 46, 22, 0.78)'; ctx.lineWidth = zoom >= 4 ? 6 : 5; ctx.stroke();
           ctx.strokeStyle = 'rgba(74, 222, 128, 0.92)'; ctx.lineWidth = zoom >= 4 ? 3 : 2.3; ctx.stroke();
-          const last = st.heroPoints[st.heroPoints.length - 1];
-          if (last && last[2] === st.layer) {
-            const pt = m.latLngToContainerPoint([-last[1], last[0]]);
-            ctx.beginPath(); ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
-            ctx.fillStyle = '#4ade80'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#052e16'; ctx.stroke();
+          if (st.deaths) {
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.6;
+            for (let i = from; i <= end; i++) {
+              const p = pts[i];
+              if (!p[4] || p[2] !== st.layer) continue;
+              const pt = m.latLngToContainerPoint([-p[1], p[0]]);
+              if (!inView(pt)) continue;
+              ctx.beginPath(); ctx.arc(pt.x, pt.y, 6.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; ctx.fill();
+              ctx.beginPath(); ctx.moveTo(pt.x - 3.5, pt.y - 3.5); ctx.lineTo(pt.x + 3.5, pt.y + 3.5);
+              ctx.moveTo(pt.x + 3.5, pt.y - 3.5); ctx.lineTo(pt.x - 3.5, pt.y + 3.5); ctx.stroke();
+            }
           }
+          const head = heroHead();
+          if (head && head.layer === st.layer) {
+            const pt = m.latLngToContainerPoint([-head.z, head.x]);
+            if (st.heroCursor === null) {
+              ctx.beginPath(); ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+              ctx.fillStyle = '#4ade80'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#052e16'; ctx.stroke();
+            } else {
+              ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(head.heading);
+              ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8.5, 8); ctx.lineTo(0, 3.5); ctx.lineTo(-8.5, 8); ctx.closePath();
+              ctx.fillStyle = '#4ade80'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#052e16'; ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+        // Where the chosen slot was saved.
+        if (st.position && st.position[3] === st.layer) {
+          const pt = m.latLngToContainerPoint([-st.position[2], st.position[0]]);
+          ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x - 9, pt.y - 15); ctx.lineTo(pt.x + 9, pt.y - 15); ctx.closePath();
+          ctx.fillStyle = '#facc15'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#422006'; ctx.stroke();
+          ctx.font = '700 10px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('SAVED HERE', pt.x, pt.y - 21);
+          ctx.fillStyle = '#fde68a'; ctx.fillText('SAVED HERE', pt.x, pt.y - 21);
         }
         // Korok puzzle paths (the flower trail, the race from its start block, the friend to carry): the selected or
         // hovered place's always, every shown one's from zoom 4.
@@ -371,7 +413,7 @@ Companion.page('map', {
           ctx.beginPath(); ctx.arc(start.x, start.y, 4, 0, Math.PI * 2);
           ctx.fillStyle = '#bef264'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1a2e05'; ctx.stroke();
         };
-        if (zoom >= 4) for (const mk of st.places || []) if (mk.path && shown(mk) && mk !== st.selected && mk !== st.hovered) pathOf(mk);
+        if (zoom >= 4 && st.paths) for (const mk of st.places || []) if (mk.path && shown(mk) && mk !== st.selected && mk !== st.hovered) pathOf(mk);
         pathOf(st.selected); if (st.hovered !== st.selected) pathOf(st.hovered);
         // Compendium entries the Objects tab shows: small dots in the entry's colour.
         for (const [actor, color] of st.objShown) {
@@ -387,7 +429,7 @@ Companion.page('map', {
           }
         }
         // Markers. Selected and hovered ones grow; ZGW chests not yet done get a gold ring; done ones fade with a check.
-        const scale = zoom <= 1 ? 0.8 : zoom <= 2 ? 0.92 : zoom >= 5 ? 1.15 : 1.02;
+        const scale = (zoom <= 1 ? 0.8 : zoom <= 2 ? 0.92 : zoom >= 5 ? 1.15 : 1.02) * (MARKER_SCALE[st.size] || 1);
         const next = [];
         let count = 0;
         const drawOne = mk => {
@@ -427,7 +469,7 @@ Companion.page('map', {
         railStat.textContent = String(count);
         // The live position: its recent trail and an arrow in the direction of travel.
         if (st.live && st.player && st.player.layer === st.layer) {
-          if (st.trail.length > 1) {
+          if (st.trailShown && st.trail.length > 1) {
             ctx.beginPath();
             let pen = false;
             for (const p of st.trail) {
@@ -559,7 +601,7 @@ Companion.page('map', {
         drawerEyebrow.textContent = eyebrow;
         drawerTitle.textContent = title;
         const body = { filters: filtersTab, search: searchTab, progress: progressTab, quests: questsTab, outfits: outfitsTab, objects: objectsTab,
-          hero: heroTab, live: liveTab, sync: syncTab }[st.tab]();
+          hero: heroTab, live: liveTab, sync: syncTab, settings: settingsTab }[st.tab]();
         drawerBody.replaceChildren(...[body].flat().filter(Boolean));
       }
       function counts() {
@@ -830,25 +872,147 @@ Companion.page('map', {
         fill();
         return [input, pills, shownList, list];
       }
+      // Hero's Path playback: the head moves along the recorded points; the map follows it and changes layer with it.
+      function heroHead() {
+        const pts = st.heroPoints;
+        if (!pts || !pts.length) return null;
+        const c = st.heroCursor === null ? pts.length - 1 : Math.min(st.heroCursor, pts.length - 1);
+        const i = Math.floor(c), a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)], f = c - i;
+        const same = b[2] === a[2] && !a[3];
+        const x = same ? a[0] + (b[0] - a[0]) * f : a[0], z = same ? a[1] + (b[1] - a[1]) * f : a[1];
+        // Heading from the next point that moved, so a pause keeps the last direction.
+        let k = i, heading = 0;
+        while (k + 1 < pts.length && k < i + 20) {
+          const n = pts[k + 1];
+          if (n[2] === a[2] && (n[0] !== pts[k][0] || n[1] !== pts[k][1])) { heading = Math.atan2(n[0] - pts[k][0], -(n[1] - pts[k][1])); break; }
+          k++;
+        }
+        return { x, z, layer: a[2], heading, index: i };
+      }
+      let heroFrame = 0, heroLast = 0;
+      function setHeroCursor(c) {
+        const n = st.heroPoints ? st.heroPoints.length : 0;
+        st.heroCursor = Math.max(0, Math.min(n - 1, c));
+        const head = heroHead();
+        if (head) {
+          if (st.heroAutoLayer && head.layer !== st.layer) setLayer(head.layer);
+          if (st.heroFollow && st.heroPlaying) map.panTo([-head.z, head.x], { animate: false });
+        }
+        updateHeroReadout();
+        redraw();
+      }
+      function heroStep(ts) {
+        if (!st.heroPlaying) return;
+        const dt = Math.min(0.1, heroLast ? (ts - heroLast) / 1000 : 0);
+        heroLast = ts;
+        const next = st.heroCursor + st.heroDir * st.heroSpeed * HERO_BASE * dt, n = st.heroPoints.length;
+        if (next >= n - 1 || next <= 0) { setHeroCursor(next); setHeroPlaying(false); return; }
+        setHeroCursor(next);
+        heroFrame = requestAnimationFrame(heroStep);
+      }
+      function setHeroPlaying(on, dir = st.heroDir) {
+        cancelAnimationFrame(heroFrame);
+        const was = st.heroPlaying;
+        st.heroPlaying = on && !!st.heroPoints && st.heroPoints.length > 1;
+        st.heroDir = dir;
+        if (st.heroPlaying) {
+          if (st.heroCursor === null || (dir > 0 && st.heroCursor >= st.heroPoints.length - 1.5)) st.heroCursor = 0;
+          heroLast = 0;
+          heroFrame = requestAnimationFrame(heroStep);
+        }
+        if (st.tab === 'hero' && (was || st.heroPlaying)) renderDrawer();   // the play button's face
+      }
+      const heroReadout = h('div', { class: 'cm-hero-readout' });
+      const heroSlider = h('input', { type: 'range', class: 'cm-slider', min: 0, value: 0, 'aria-label': 'Hero Path playback position',
+        oninput: () => { const at = Number(heroSlider.value); if (st.heroPlaying) setHeroPlaying(false); setHeroCursor(at); } });
+      function updateHeroReadout() {
+        const pts = st.heroPoints;
+        if (!pts || !pts.length) { heroReadout.textContent = ''; return; }
+        const c = st.heroCursor === null ? pts.length - 1 : st.heroCursor, head = heroHead();
+        heroSlider.max = String(pts.length - 1);
+        heroSlider.value = String(Math.round(c));
+        heroReadout.textContent = clock(Math.round(c) * HERO_SECONDS) + ' of ' + clock((pts.length - 1) * HERO_SECONDS) + ' played · ' +
+          layerName(head.layer) + ' · ' + Math.round(head.x) + ', ' + Math.round(head.z);
+      }
       function heroTab() {
-        return [h('p', { class: 'dim' }, 'The route the game records as you play, from the save chosen under Save. It breaks at every fast travel; the green dot is the newest point.'),
-          toggle("Show Hero's Path", st.hero, v => { st.hero = v; keep('hero', v); loadHero(); }), heroNote,
-          progress.value ? null : h('button', { onclick: () => { st.tab = 'sync'; layout(); } }, 'Choose a save…')];
+        const pts = st.heroPoints;
+        const deaths = pts ? pts.map((p, i) => p[4] ? i : -1).filter(i => i >= 0) : [];
+        const btn = (label, title, onclick, on) => h('button', { class: 'small' + (on ? ' primary' : ''), title, 'aria-label': title, onclick }, label);
+        updateHeroReadout();
+        return [h('p', { class: 'dim' }, 'The route the game records as you play, from the save chosen under Save. It breaks at every fast travel.'),
+          toggle("Show Hero's Path", st.hero, v => { st.hero = v; keep('hero', v); setHeroPlaying(false); loadHero(); }), heroNote,
+          progress.value ? null : h('button', { onclick: () => { st.tab = 'sync'; layout(); } }, 'Choose a save…'),
+          st.hero && pts && pts.length > 1 ? h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Playback'), heroSlider, heroReadout,
+            h('div', { class: 'cm-toolbar' },
+              btn('⏮', 'Back to the start', () => { setHeroPlaying(false); setHeroCursor(0); }),
+              btn('◀', 'Play backwards', () => setHeroPlaying(!(st.heroPlaying && st.heroDir < 0), -1), st.heroPlaying && st.heroDir < 0),
+              btn(st.heroPlaying && st.heroDir > 0 ? '⏸' : '▶', st.heroPlaying ? 'Pause' : 'Play', () => setHeroPlaying(!(st.heroPlaying && st.heroDir > 0), 1), st.heroPlaying && st.heroDir > 0),
+              btn('⏭', 'To the newest point', () => { setHeroPlaying(false); st.heroCursor = null; updateHeroReadout(); redraw(); }),
+              btn('⌖', 'Centre on the playback head', () => { const hd = heroHead(); if (hd) { if (hd.layer !== st.layer) setLayer(hd.layer); map.setView([-hd.z, hd.x], Math.max(map.getZoom(), 3)); } })),
+            h('div', { class: 'cm-toolbar' }, HERO_SPEEDS.map(sp => btn(sp + '×', 'Speed ' + sp + '×', () => { st.heroSpeed = sp; renderDrawer(); }, st.heroSpeed === sp))),
+            h('div', { class: 'cm-toolbar' }, btn('Full journey', 'Draw the whole path', () => { st.heroRecent = false; renderDrawer(); redraw(); }, !st.heroRecent),
+              btn('Last hour', 'Draw the hour before the playback head', () => { st.heroRecent = true; renderDrawer(); redraw(); }, st.heroRecent))) : null,
+          st.hero && pts && pts.length > 1 ? toggle('Follow the playback head', st.heroFollow, v => { st.heroFollow = v; }) : null,
+          st.hero && pts && pts.length > 1 ? toggle('Switch Sky, Surface and Depths with it', st.heroAutoLayer, v => { st.heroAutoLayer = v; }) : null,
+          st.hero && pts ? toggle('Show deaths (' + deaths.length + ')', st.deaths, v => { st.deaths = v; keep('deaths', v); renderDrawer(); redraw(); }) : null,
+          st.hero && st.deaths && deaths.length ? h('div', { class: 'cm-list' }, deaths.slice(-50).reverse().map(i => h('button', { class: 'cm-row', onclick: () => {
+            setHeroPlaying(false); setHeroCursor(i);
+            const hd = heroHead(); if (hd.layer !== st.layer) setLayer(hd.layer); map.setView([-hd.z, hd.x], Math.max(map.getZoom(), 4));
+          } }, h('span', { class: 'cm-death' }, '✕'), h('div', { class: 'cm-grow' }, h('div', { class: 'cm-row-title' }, 'Died at ' + clock(i * HERO_SECONDS)),
+            h('div', { class: 'cm-row-sub' }, layerName(pts[i][2]) + ' · ' + pts[i][0] + ', ' + pts[i][1]))))) : null];
       }
       function liveTab() {
         return [h('p', { class: 'dim' }, "Follows Link while TotK Recomp runs on this PC, from the game's position feed. The map switches layer with him."),
           toggle('Follow live position', st.live, setLive),
           toggle('Keep Link centred', st.follow, v => { st.follow = v; }),
+          toggle('Switch Sky, Surface and Depths with Link', st.liveLayer, v => { st.liveLayer = v; }),
+          toggle('Show the trail behind Link', st.trailShown, v => { st.trailShown = v; redraw(); }),
+          h('div', { class: 'cm-toolbar' }, h('button', { class: 'small', onclick: () => { st.trail = []; redraw(); } }, 'Clear trail'),
+            st.player ? h('button', { class: 'small', onclick: () => { if (st.player.layer !== st.layer) setLayer(st.player.layer); map.setView(at(st.player), Math.max(map.getZoom(), 4)); } }, 'Centre on Link') : ''),
           liveNote];
       }
       function syncTab() {
-        return [h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Save'), progress, slot, saveNote),
+        return [h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Save'), progress, slot, saveNote,
+            st.position ? h('button', { class: 'small', onclick: jumpToSave }, 'Show where this slot was saved') : ''),
           h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Map'), source, story, h('small', { class: 'dim' }, status.textContent),
             h('div', { class: 'row' }, choose, vanillaButton)),
           h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Old ZGW map'),
             h('p', { class: 'dim' }, 'Bring your marks and settings over from the old ZGW Complete Map (its map-progress.json).'), importButton, importNote)];
       }
 
+      function jumpToSave() {
+        if (!st.position) return;
+        if (st.position[3] !== st.layer) setLayer(st.position[3]);
+        map.setView([-st.position[2], st.position[0]], Math.max(map.getZoom(), 4));
+      }
+      // Settings: how the map draws, and the player's own marks.
+      function settingsTab() {
+        const n = Object.keys(marks).length;
+        const sizes = h('div', { class: 'cm-toolbar' }, Object.keys(MARKER_SCALE).map(k => h('button', { class: 'small' + (st.size === k ? ' primary' : ''),
+          onclick: () => { st.size = k; keep('size', k); renderDrawer(); redraw(); } }, k[0].toUpperCase() + k.slice(1))));
+        const clearNote = h('small', { class: 'dim', role: 'status' });
+        let armed = false;
+        const clear = h('button', { class: 'small', disabled: !n, onclick: async () => {
+          if (!armed) { armed = true; clear.textContent = 'Click again to remove ' + n + ' marks'; return; }
+          try { marks = (await post('/api/map/marks', { clear: 'all' })).marks; } catch (e) { clearNote.textContent = e.message; return; }
+          if (stale()) return;
+          renderDrawer(); renderDetail(); redraw();
+        } }, 'Clear all my marks');
+        const counts = {};
+        for (const m of all()) counts[m.layer] = (counts[m.layer] || 0) + 1;
+        return [h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Map display'),
+            toggle('Hide done places', st.hideDone, setHideDone),
+            toggle('Place names', st.labels, v => { st.labels = v; keep('labels', v); redraw(); }),
+            toggle('Korok puzzle paths (close zoom)', st.paths, v => { st.paths = v; keep('paths', v); redraw(); }),
+            h('div', { class: 'cm-eyebrow' }, 'Marker size'), sizes),
+          h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Your marks'),
+            h('p', { class: 'dim' }, n ? n + ' places marked by you. The save decides for the rest.' : 'You have not marked any place.'), clear, clearNote),
+          h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Map data'),
+            h('small', { class: 'dim' }, (data.source === 'ZGW' ? 'Vanilla + ZGW' : 'Vanilla') + ' · English pack ' + data.version),
+            h('small', { class: 'dim' }, MAP_LAYERS.map(([k, name]) => name + ' ' + (counts[k] || 0)).join(' · ') + ' places' +
+              (st.places ? '' : ' (still reading)')),
+            h('small', { class: 'dim mono' }, 'Fingerprint ' + data.fingerprint.slice(0, 12)))];
+      }
       function setLayer(key) {
         if (!MAP_LAYERS.some(l => l[0] === key) || key === st.layer) return;
         st.layer = key;
@@ -899,6 +1063,9 @@ Companion.page('map', {
             user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
           if (request !== heroSeq || stale()) return;
           st.heroPoints = r.points;
+          st.heroCursor = null;
+          setHeroPlaying(false);
+          if (st.tab === 'hero') renderDrawer();   // the playback controls need the points
           heroNote.textContent = st.heroPoints && st.heroPoints.length ? st.heroPoints.length + ' points.' : 'This slot has no Hero Path.';
           redraw();
         } catch (e) { if (request === heroSeq) heroNote.textContent = e.message; }
@@ -976,7 +1143,7 @@ Companion.page('map', {
             st.trail.push({ x: pos.x, z: pos.z, layer: st.player.layer });
             if (st.trail.length > 600) st.trail.shift();
           }
-          if (key && key !== st.layer) setLayer(key);
+          if (key && key !== st.layer && st.liveLayer) setLayer(key);
           if (st.follow) map.panTo(at(pos), { animate: false });
         } else {
           st.player = null;
@@ -1034,6 +1201,8 @@ Companion.page('map', {
       const remove = () => {
         if (st.live) stopLive();
         st.live = false;
+        st.heroPlaying = false;
+        cancelAnimationFrame(heroFrame);
         observer.disconnect();
         map.remove();
         window.removeEventListener('hashchange', remove);

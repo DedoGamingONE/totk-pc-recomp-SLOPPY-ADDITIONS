@@ -128,3 +128,7 @@
 .cm-swatch { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1px solid var(--line); display: inline-block; }
 .cm-row.on { background: var(--panel2); }
 .cm-chips .cm-chip { display: inline-flex; align-items: center; gap: 5px; }
+/* Hero's Path playback */
+.cm-slider { width: 100%; accent-color: #4ade80; }
+.cm-hero-readout { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.cm-death { color: #ef4444; font-weight: 700; width: 20px; text-align: center; flex: none; }
