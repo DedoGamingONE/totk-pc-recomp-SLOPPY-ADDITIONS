@@ -16,12 +16,14 @@ function labelZoom(kind) {
 const MAP_LAYERS = [['S', 'Sky'], ['G', 'Surface'], ['U', 'Depths']];
 const MAP_TABS = {
   filters: ['Map', 'Categories & filters', 'Filters'], search: ['Search', 'Find a place', 'Search'],
+  progress: ['Progress', 'What this save has done', 'Progress'],
   hero: ['Journey', "Hero's Path", "Hero's Path"], live: ['Live', 'Live position', 'Live'],
   sync: ['Save & map', 'Save, map data and import', 'Save'],
 };
 const RAIL_ICONS = {
   filters: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
   search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  progress: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   hero: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7.2 17.5C11 16.5 9 11 13 10.5s3-3.5 3.8-4.2"/>',
   live: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
   sync: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
@@ -134,7 +136,7 @@ Companion.page('map', {
       const enabled = new Set((prefs.cats || MapIcons.defaults).filter(c => known.has(c)));
       const collapsed = new Set(prefs.collapsed || []);
       const st = { layer: 'G', tab: keepTab || 'filters', drawer: true, hideDone: !!prefs.hide_done, labels: prefs.labels !== false,
-        hero: !!prefs.hero, selected: null, stack: null, hovered: null, flags: {}, chests: null, heroPoints: null,
+        hero: !!prefs.hero, selected: null, stack: null, hovered: null, flags: {}, found: new Set(), places: null, heroPoints: null,
         player: null, trail: [], live: false, follow: true, search: '' };
       keepTab = null;
 
@@ -244,15 +246,33 @@ Companion.page('map', {
       const namesByLayer = {};
       for (const p of [...named.values()].sort((a, b) => a.zoom - b.zoom)) (namesByLayer[p.layer] ||= []).push(p);
 
-      // Progress: the player's own mark wins over the save. Opened chests are not read from the save yet, so without
-      // a mark a chest never claims a state.
-      const all = () => st.chests ? data.markers.concat(st.chests) : data.markers;
+      // Progress: the player's own mark wins over the save. The save's verdict per place comes from its track
+      // (api_map.TRACKS, map_places.state); a place without one is only ever marked by hand.
+      const all = () => st.places ? data.markers.concat(st.places) : data.markers;
       const marked = m => Object.prototype.hasOwnProperty.call(marks, m.id);
       const done = m => marked(m) ? marks[m.id] : st.flags[m.id] === true;
-      const visit = m => marked(m) ? (marks[m.id] ? 'Marked done' : 'Marked not done') :
-        m.kind === 'Chest' ? 'Opened state unknown' :
-        st.flags[m.id] === true ? 'Visited in this save' : st.flags[m.id] === false ? 'Not visited in this save' :
-        progress.value ? 'Visit unknown' : 'Choose a save to see whether you visited it';
+      // [done, not done] in the words of the flag behind the place.
+      const VERBS = [[/^DungeonState\./, 'Cleared', 'Not found yet'], [/^ArrivalPointState\./, 'Lit', 'Not lit yet'],
+        [/^IsOpenCannon\./, 'Unlocked', 'Not unlocked yet'], [/^IsVisitLocation\./, 'Visited', 'Not visited yet'],
+        [/^IsAppearKorok\.|^KorokCarryProgress\./, 'Seed found', 'Seed not found yet'],
+        [/^IsDefeatBossEnemy\./, 'Defeated', 'Not defeated yet'], [/^IsGetCaveMasterMedal\./, 'Bubbulfrog caught', 'Bubbulfrog not caught yet'],
+        [/^IsFindTreasureMap\./, 'Treasure found', 'Treasure not found yet'], [/IsOwned$/, 'Schematic owned', 'Schematic not owned yet'],
+        [/^RecycleBoxData\./, 'Used', 'Not used yet'], [/^IsAppear_/, 'Met', 'Not met yet'], [/^Complete_/, 'Memory seen', 'Memory not seen yet'],
+        [/_Generation$/, 'Read', 'Not read yet']];
+      const verbs = m => {
+        if (!m.track) return null;
+        if (m.track[0] === 'guid' || m.track[0] === 'armor') return m.cat === 'Hudson Sign' ? ['Fixed', 'Not fixed yet'] : ['Opened', 'Not opened yet'];
+        const v = VERBS.find(r => r[0].test(m.track[1]));
+        return v ? [v[1], v[2]] : ['Done', 'Not done yet'];
+      };
+      const visit = m => {
+        if (marked(m)) return marks[m.id] ? 'Marked done' : 'Marked not done';
+        const v = verbs(m);
+        if (!v) return 'The save does not record this; mark it yourself';
+        if (!progress.value) return 'Choose a save to see its progress';
+        if (st.found.has(m.id)) return 'Found, not cleared yet';
+        return st.flags[m.id] === true ? v[0] + ' in this save' : st.flags[m.id] === false ? v[1] : 'This save does not say';
+      };
       const shown = m => m.layer === st.layer && enabled.has(m.cat) && !(st.hideDone && done(m));
 
       // Drawing.
@@ -304,6 +324,22 @@ Companion.page('map', {
             ctx.fillStyle = '#4ade80'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#052e16'; ctx.stroke();
           }
         }
+        // Korok puzzle paths (the flower trail, the race from its start block, the friend to carry): the selected or
+        // hovered place's always, every shown one's from zoom 4.
+        const pathOf = mk => {
+          if (!mk || !mk.path || mk.layer !== st.layer) return;
+          ctx.beginPath();
+          mk.path.forEach(([x, z], i) => { const pt = m.latLngToContainerPoint([-z, x]); if (i) ctx.lineTo(pt.x, pt.y); else ctx.moveTo(pt.x, pt.y); });
+          ctx.setLineDash([6, 5]);
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)'; ctx.lineWidth = 4; ctx.stroke();
+          ctx.strokeStyle = 'rgba(190, 242, 100, 0.95)'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.setLineDash([]);
+          const start = m.latLngToContainerPoint([-mk.path[0][1], mk.path[0][0]]);
+          ctx.beginPath(); ctx.arc(start.x, start.y, 4, 0, Math.PI * 2);
+          ctx.fillStyle = '#bef264'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1a2e05'; ctx.stroke();
+        };
+        if (zoom >= 4) for (const mk of st.places || []) if (mk.path && shown(mk) && mk !== st.selected && mk !== st.hovered) pathOf(mk);
+        pathOf(st.selected); if (st.hovered !== st.selected) pathOf(st.hovered);
         // Markers. Selected and hovered ones grow; ZGW chests not yet done get a gold ring; done ones fade with a check.
         const scale = zoom <= 1 ? 0.8 : zoom <= 2 ? 0.92 : zoom >= 5 ? 1.15 : 1.02;
         const next = [];
@@ -326,6 +362,10 @@ Companion.page('map', {
           if (img.complete && img.naturalWidth) ctx.drawImage(img, pt.x - r, pt.y - r, r * 2, r * 2);
           else { ctx.beginPath(); ctx.arc(pt.x, pt.y, r * 0.7, 0, Math.PI * 2); ctx.fillStyle = MapIcons.meta(mk.cat).color; ctx.fill(); }
           ctx.globalAlpha = 1;
+          if (!isDone && st.found.has(mk.id) && !marked(mk)) {
+            ctx.beginPath(); ctx.arc(pt.x + r * 0.72, pt.y + r * 0.68, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = '#451a03'; ctx.stroke();
+          }
           if (isDone) {
             const bx = pt.x + r * 0.72, by = pt.y + r * 0.68;
             ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, Math.PI * 2);
@@ -377,7 +417,7 @@ Companion.page('map', {
         panel.style.cursor = mk ? 'pointer' : '';
         if (mk !== st.hovered) { st.hovered = mk; redraw(); }
         if (mk) {
-          tip.replaceChildren(h('strong', null, mk.name), h('span', null, mk.cat + (found.length > 1 ? ' · ' + (found.length - 1) + ' more here' : '')));
+          tip.replaceChildren(h('strong', null, mk.name), h('span', null, (mk.sub || mk.cat) + (found.length > 1 ? ' · ' + (found.length - 1) + ' more here' : '')));
           tip.style.left = (e.containerPoint.x + 16) + 'px';
           tip.style.top = (e.containerPoint.y + 12) + 'px';
           tip.hidden = false;
@@ -420,8 +460,9 @@ Companion.page('map', {
         detail.replaceChildren(
           h('div', { class: 'cm-detail-head' }, h('img', { class: 'cm-detail-icon', src: MapIcons.meta(m.cat).url, alt: '' }),
             h('div', { class: 'cm-grow' }, h('div', { class: 'cm-eyebrow' }, m.cat + ' · ' + layerName(m.layer)), h('h3', null, m.name)), close),
-          h('div', { class: 'cm-badge ' + (isDone ? 'done' : 'open') }, (isDone ? '✓ ' : '○ ') + visit(m)),
-          h('div', { class: 'cm-chips' }, m.source === 'ZGW' ? h('span', { class: 'cm-chip zgw' }, 'Added by ZGW') : '',
+          h('div', { class: 'cm-badge ' + (isDone ? 'done' : st.found.has(m.id) && !marked(m) ? 'found' : 'open') }, (isDone ? '✓ ' : '○ ') + visit(m)),
+          h('div', { class: 'cm-chips' }, m.sub ? h('span', { class: 'cm-chip' }, m.sub) : '',
+            m.source === 'ZGW' ? h('span', { class: 'cm-chip zgw' }, 'Added by ZGW') : '',
             h('span', { class: 'cm-chip mono', title: 'X, Z, height' }, coordText)),
           h('div', { class: 'cm-actions' },
             h('button', { class: isDone ? '' : 'primary', onclick: () => mark(m, !isDone) }, isDone ? 'Mark as not done' : 'Mark as done'),
@@ -431,7 +472,7 @@ Companion.page('map', {
       }
       function row(m, onclick) {
         return h('button', { class: 'cm-row', onclick }, h('img', { src: MapIcons.meta(m.cat).url, alt: '' }),
-          h('div', { class: 'cm-grow' }, h('div', { class: 'cm-row-title' }, m.name), h('div', { class: 'cm-row-sub' }, m.cat + ' · ' + layerName(m.layer))),
+          h('div', { class: 'cm-grow' }, h('div', { class: 'cm-row-title' }, m.name), h('div', { class: 'cm-row-sub' }, (m.sub ? m.sub + ' · ' : '') + m.cat + ' · ' + layerName(m.layer))),
           done(m) ? h('span', { class: 'cm-tag done' }, 'Done') : m.source === 'ZGW' ? h('span', { class: 'cm-tag zgw' }, 'ZGW') : '');
       }
       function select(m, center = true) {
@@ -470,7 +511,7 @@ Companion.page('map', {
         const [eyebrow, title] = MAP_TABS[st.tab];
         drawerEyebrow.textContent = eyebrow;
         drawerTitle.textContent = title;
-        const body = { filters: filtersTab, search: searchTab, hero: heroTab, live: liveTab, sync: syncTab }[st.tab]();
+        const body = { filters: filtersTab, search: searchTab, progress: progressTab, hero: heroTab, live: liveTab, sync: syncTab }[st.tab]();
         drawerBody.replaceChildren(...[body].flat().filter(Boolean));
       }
       function counts() {
@@ -483,19 +524,17 @@ Companion.page('map', {
         }
         return out;
       }
-      const chestCats = ['Treasure Chest', 'ZGW Custom Chest'];
       function setCats(list) {
         enabled.clear();
         for (const c of list) enabled.add(c);
         keep('cats', [...enabled]);
-        if (chestCats.some(c => enabled.has(c))) loadChests();
         renderDrawer();
         redraw();
       }
       function filtersTab() {
         const c = counts();
-        // A chest category is offered before the chests are read; ZGW's only while ZGW is on.
-        const has = cat => c.has(cat) || (!st.chests && (cat === 'Treasure Chest' || (cat === 'ZGW Custom Chest' && data.source === 'ZGW')));
+        // While the places are read every category is offered; ZGW's only while ZGW is on.
+        const has = cat => c.has(cat) || (!st.places && (cat !== 'ZGW Custom Chest' || data.source === 'ZGW'));
         const groups = MapIcons.groups.map(g => {
           const items = g.items.filter(it => has(it.cat));
           if (!items.length) return null;
@@ -516,7 +555,7 @@ Companion.page('map', {
                 onclick: () => setCats(on ? [...enabled].filter(x => x !== it.cat) : [...enabled, it.cat]) },
                 h('img', { src: it.url, alt: '' }), h('span', { class: 'cm-cat-name' }, it.cat),
                 h('span', { class: 'cm-cat-count' + (n.total && n.done >= n.total ? ' all' : '') },
-                  chestCats.includes(it.cat) && !st.chests ? '…' : n.done ? n.done + '/' + n.total : String(n.total)));
+                  !st.places && !n.total ? '…' : n.done ? n.done + '/' + n.total : String(n.total)));
             })));
         });
         const present = MapIcons.groups.flatMap(g => g.items.map(i => i.cat)).filter(has);
@@ -530,16 +569,16 @@ Companion.page('map', {
       }
       function searchTab() {
         const results = h('div', { class: 'cm-list' });
-        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search places and chests', 'aria-label': 'Search places and chests',
+        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search places, chests and koroks', 'aria-label': 'Search places, chests and koroks',
           value: st.search, oninput: () => { st.search = input.value; fill(); } });
         function fill() {
           const q = st.search.trim().toLowerCase();
           if (!q) {
-            results.replaceChildren(h('p', { class: 'dim' }, 'Search any shrine, lightroot, tower, cave, town or landmark' +
-              (st.chests ? ', or a chest by its contents.' : '. Turn on a chest category to search chests too.')));
+            results.replaceChildren(h('p', { class: 'dim' }, 'Search any shrine, lightroot, tower, cave, town or landmark, a chest by its ' +
+              'contents, a boss by its name or a korok by its puzzle' + (st.places ? '.' : ' (still reading the places).')));
             return;
           }
-          const found = all().filter(m => (m.name + ' ' + m.cat).toLowerCase().includes(q))
+          const found = all().filter(m => (m.name + ' ' + m.cat + ' ' + (m.sub || '')).toLowerCase().includes(q))
             .sort((a, b) => (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
           results.replaceChildren(h('div', { class: 'dim' }, found.length > 100 ? 'First 100 of ' + found.length : found.length + ' found'),
             ...found.slice(0, 100).map(m => row(m, () => select(m))));
@@ -547,6 +586,45 @@ Companion.page('map', {
         fill();
         setTimeout(() => input.focus(), 0);
         return [input, results];
+      }
+      // Progress: per category, the places the save (or the player's marks) counts as done. Only categories whose
+      // places the save records count; the others are listed by their totals.
+      function progressTab() {
+        const c = counts(), tracked = new Map();
+        for (const m of all()) if (m.track || marked(m)) {
+          if (!tracked.has(m.cat)) tracked.set(m.cat, { total: 0, done: 0, found: 0 });
+          const t = tracked.get(m.cat);
+          t.total++;
+          if (done(m)) t.done++; else if (st.found.has(m.id)) t.found++;
+        }
+        let total = 0, finished = 0;
+        for (const t of tracked.values()) { total += t.total; finished += t.done; }
+        const bar = (doneN, totalN, foundN = 0) => h('div', { class: 'cm-bar' },
+          h('span', { class: 'cm-bar-done', style: 'width:' + (totalN ? 100 * doneN / totalN : 0).toFixed(2) + '%' }),
+          foundN ? h('span', { class: 'cm-bar-found', style: 'width:' + (100 * foundN / totalN).toFixed(2) + '%' }) : '');
+        const pct = (a, b) => b ? Math.floor(100 * a / b) + '%' : '—';
+        const groups = MapIcons.groups.map(g => {
+          const items = g.items.filter(it => c.has(it.cat));
+          if (!items.length) return null;
+          return h('div', { class: 'cm-group' }, h('div', { class: 'cm-group-head' }, h('span', { class: 'cm-group-name' }, g.label)),
+            items.map(it => {
+              const t = tracked.get(it.cat), n = c.get(it.cat);
+              return h('button', { class: 'cm-prog', title: 'Show ' + it.cat + ' on the map', onclick: () => {
+                if (!enabled.has(it.cat)) setCats([...enabled, it.cat]);
+                st.tab = 'filters'; layout(); redraw();
+              } }, h('img', { src: it.url, alt: '' }), h('div', { class: 'cm-grow' },
+                h('div', { class: 'cm-prog-head' }, h('span', null, it.cat),
+                  h('span', { class: 'cm-prog-num' }, t ? t.done + ' / ' + t.total + (t.found ? ' · ' + t.found + ' found' : '') : n.total + ' on the map')),
+                t ? bar(t.done, t.total, t.found) : ''));
+            }));
+        });
+        return [h('div', { class: 'cm-card cm-prog-total' }, h('div', { class: 'cm-eyebrow' }, progress.value ? 'This save' : 'Your marks'),
+            h('div', { class: 'cm-prog-big' }, pct(finished, total)), h('small', { class: 'dim' }, finished + ' of ' + total + ' places the save can record'),
+            bar(finished, total)),
+          progress.value ? null : h('p', { class: 'dim' }, 'Choose a save under Save to count what it has done; until then only your own marks count.',
+            ' ', h('button', { class: 'small', onclick: () => { st.tab = 'sync'; layout(); } }, 'Choose a save…')),
+          st.places ? null : h('p', { class: 'dim' }, 'Reading chests, koroks and the other places…'),
+          ...groups];
       }
       function heroTab() {
         return [h('p', { class: 'dim' }, 'The route the game records as you play, from the save chosen under Save. It breaks at every fast travel; the green dot is the newest point.'),
@@ -577,24 +655,24 @@ Companion.page('map', {
       }
       function setHideDone(v) { st.hideDone = v; keep('hide_done', v); layout(); redraw(); }
 
-      // Chests load on request, the first time in a few seconds.
-      let chestsLoading = null;
-      function loadChests() {
-        if (st.chests) return Promise.resolve();
-        if (!chestsLoading) chestsLoading = (async () => {
+      // Chests, koroks, bosses and the other places of the map units: read once per map (the first time takes a
+      // few seconds, later opens use the companion's cache).
+      let placesLoading = null;
+      function loadPlaces() {
+        if (st.places) return Promise.resolve();
+        if (!placesLoading) placesLoading = (async () => {
           try {
-            const list = (await post('/api/map/chests', { v: data.fingerprint })).chests;
+            const list = (await post('/api/map/places', { v: data.fingerprint })).places;
             // Imported marks for chests resolve once the chests are known.
             const fresh = (await get('/api/map/marks').catch(() => ({ marks }))).marks;
             if (stale()) return;
-            st.chests = list;
+            st.places = list;
             marks = fresh;
-            keep('chests', true);
             renderDrawer(); renderDetail(); redraw();
           } catch (e) { if (!stale()) status.textContent = e.message; }
-          finally { chestsLoading = null; }
+          finally { placesLoading = null; }
         })();
-        return chestsLoading;
+        return placesLoading;
       }
 
       let heroSeq = 0;
@@ -622,17 +700,20 @@ Companion.page('map', {
         const id = progress.value;
         slot.hidden = !id;
         st.flags = {};
+        st.found = new Set();
         saveNote.textContent = id ? 'Reading progress…' : '';
         layout(); renderDetail(); redraw();
         if (!id) { loadHero(); return; }
         try {
+          await loadPlaces();   // the save is read for every place, so the places come first
           const result = await post('/api/map/progress', { v: data.fingerprint, slot: slot.value || null,
             user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
           if (request !== generation || stale()) return;
           if (!slot.value) slot.replaceChildren(...result.slots.map(s => h('option', null, s)));
           loadHero();
           st.flags = result.flags;
-          saveNote.textContent = 'Places this save visited show as done. Your own marks win.';
+          st.found = new Set(result.found || []);
+          saveNote.textContent = 'What this save has done shows as done. Your own marks win.';
           layout(); renderDetail(); redraw();
         } catch (e) { if (request === generation) saveNote.textContent = e.message; }
       }
@@ -718,21 +799,21 @@ Companion.page('map', {
       }
       const unavailable = text => { detail.replaceChildren(h('div', { class: 'cm-detail-head' }, h('p', { class: 'cm-grow' }, text))); detail.hidden = false; };
       const zgwOnly = 'This place comes from ZGW. Choose Vanilla + ZGW under Save to see it.';
-      const chestLink = (test, fromZgw) => {
-        loadChests().then(() => {
+      const placeLink = (test, fromZgw) => {
+        loadPlaces().then(() => {
           if (stale()) return;
-          const chest = (st.chests || []).filter(test);
+          const chest = (st.places || []).filter(test);
           if (chest.length !== 1) { unavailable(fromZgw && data.source !== 'ZGW' ? zgwOnly : 'This place is unavailable on this map.'); return; }
           if (!enabled.has(chest[0].cat)) setCats([...enabled, chest[0].cat]);
           select(chest[0]);
         });
       };
       if (linked) select(linked);
-      else if (oldChest) chestLink(m => m.id.endsWith('/TBox/' + oldChest), true);
+      else if (oldChest) placeLink(m => m.id.endsWith('/TBox/' + oldChest), true);
       else if (/^ZGW\//.test(want) && data.source !== 'ZGW') unavailable(zgwOnly);   // a saved link never loads ZGW by itself
-      else if (/^(ZGW\/)?(MainField|MinusField)\/TBox\/\d+$/.test(want)) chestLink(m => m.id === want, false);
+      else if (/^(ZGW\/)?(MainField|MinusField)\/\w+\/\w+$/.test(want)) placeLink(m => m.id === want, false);
       else if (want) unavailable(kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.');
-      if (enabled.has('Treasure Chest') || (enabled.has('ZGW Custom Chest') && data.source === 'ZGW')) loadChests();
+      loadPlaces();
       if (st.hero) loadHero();
 
       const remove = () => {

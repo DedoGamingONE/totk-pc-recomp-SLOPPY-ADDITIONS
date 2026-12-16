@@ -23,10 +23,10 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Search and select | Shared. renderSearchResultsOnly, flyToMarker and renderDetailCard depend on external data. | Use the local LocationArea instance ID and MSBT label. Test equal labels with different IDs. |
 | Entry links in both directions | Shared. `#/map?id=<ID>` in page-map.js. | Place and chest IDs open their entry; see Entry links below. External wiki links are not offered. |
 | Manual completion and migration | Shared. persistUserState and applyLoadedState use browser storage and parent messages. | Legacy state import and stable cross-source ID mapping remain unverified. Never probe old installs. |
-| Saved progress | Coupled. applySaveSnapshot and isMarkerSaveDone expect the parent's save index. | Read a consistent save or backup. Leave unverified flags unknown. |
+| Saved progress | Shared. Each place carries a save track; map_places.state reads it from a consistent save or backup copy. | See Places and save tracks below. A missing flag stays unknown. |
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
 | Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
-| Chests | Shared. TBox actors in the player's map units, api_map.chests. | Positions and contents shown; opened state shown as unknown. See Chests below. |
+| Chests and other places | Shared. The player's map units and tables, map_places.scan. | See Places and save tracks below. |
 | Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
 | Optional source | Shared. api_map.Layered over the player's chosen ZGW romfs folder. | An overlay; see Optional ZGW data below. |
 
@@ -155,17 +155,38 @@ both save layouts (12409 to 12509 points):
 **Hero Path** draws the selected slot's path on the selected layer, with a dot at the newest point. A slot
 without footprint.sav reports that it has no Hero Path. Deaths are read but not drawn yet.
 
-## Chests
+## Places and save tracks
 
-`api_map.chests` reads TBox actors from the MainField and MinusField map units (the grid units, Sky, Cave,
-DeepHole, LargeDungeon and Castle), one per actor hash: 1347 on 1.2.1 and 1.4.3. The name is the contents'
-PouchContent message, otherwise "Treasure chest". Layers follow the place rule above, with the Sky units
-always on the Sky. The scan takes about seven seconds, so it runs when the player selects **Treasure
-chests** or opens a link to a chest, and is cached in `map-cache/` under a key of the map fingerprint
-and the units' index entries.
+`map_places.scan` reads the MainField and MinusField map units (the grid units, Sky, Cave, DeepHole,
+LargeDungeon and Castle) once per actor hash, plus LocationArea, RecycleBox, HiddenKorok, GameDataList and
+RSDB/PouchActorInfo. It ports the romfs part of our own builder for the old map
+(tools/compendium-patcher/lib/build_markers.py, extract_map_data) without its Zelda Dungeon matching. On
+1.2.1 it finds 2816 places: 1347 chests (by contents: Armor, Sage's Will, Old Map, Yiga Schematic, Treasure
+Chest), 800 hidden Koroks and 100 Korok friends, 147 bubbulfrogs, 81 Hudson signs, 12 Dragon's Tears, 12
+stone tablets, 12 schema stones, 30 device dispensers, the four Great Fairies and Malanya, 249 overworld bosses
+(those with an IsDefeatBossEnemy flag in GameDataList), 34 Lynels, 170 cooking pots and 8 cherry trees; 1.4.3
+has 3007. The scan takes about eight seconds and is cached in `map-cache/` under a key of the map fingerprint
+and the index entries of the files it reads.
 
-The opened state is in the save's single bool64key block, a packed structure that has not been verified
-against known opened chests. Every chest says **Opened state unknown** until it is.
+Every place carries a track, `[rule, flag]`, evaluated by `map_places.state` against the chosen slot's
+progress.sav:
+
+| Places | Flag | Done when |
+| --- | --- | --- |
+| Shrines | DungeonState.<location> | Clear; Open or Enter is "found" |
+| Lightroots | ArrivalPointState.<location> | Open |
+| Skyview Towers | IsOpenCannon.<location> | not 0 |
+| Other named places | IsVisitLocation.<location> | not 0 |
+| Chests, Hudson signs | the actor hash in the bool64key list | listed |
+| Armor chests | as chests, or IsGet.<armor> | either |
+| Koroks / Korok friends | IsAppearKorok.<id> / KorokCarryProgress.<id> | not 0 / Clear |
+| Bosses, bubbulfrogs | IsDefeatBossEnemy.<hash>, IsGetCaveMasterMedal.<cave> | not 0 |
+| Old maps, schematics, schema stones | IsFindTreasureMap.<target>, ReadyMadeAutoBuilderDraft.<draft>.IsOwned | not 0 |
+| Dragon's Tears, Great Fairies, tablets, dispensers | Complete_<tear>, IsAppear_<fairy>, <tablet>_Generation, RecycleBoxData.<id>.IsVisit | not 0 |
+
+The bool64key entry 0xa3db7114 holds the offset of a list of u64 actor hashes that ends at the first 0: on a
+1.2.1 test save 503 entries, of which 74 match the save's opened chests and fixed signs. Lynels, cooking pots
+and cherry trees have no flag and are only marked by hand.
 
 ## Dungeon floors
 
@@ -175,9 +196,10 @@ supplies one. Floors are not shown; placing them needs a verified transform per 
 
 ## Entry links
 
-Every place and chest has a stable ID: `<field>/<category>/<instance>` for places and `<field>/TBox/<actor
-hash>` for chests, the same on 1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
-selects that entry and its layer; a chest link loads the chests first. A link to a mod-only chest
+Every place has a stable ID: `<field>/<category>/<instance>` for named places, `<field>/TBox/<actor
+hash>` for chests and `<field>/<kind>/<actor hash or table key>` for the other scanned places, the same on
+1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
+selects that entry and its layer; a link to a scanned place waits for the scan. A link to a mod-only chest
 (`ZGW/...`) on the vanilla map says the place comes from ZGW and loads nothing. A link that resolves to
 nothing says the place is unavailable. A selection survives a change of source when its ID exists in
 the new data; otherwise the panel says it is not on this map. Two places with the same name keep separate
@@ -242,6 +264,5 @@ import changed nothing.
 
 ## Open
 
-Opened chests, dungeon floors and the Linux desktop remain open. The map reads visit flags only, separately
-from quest or shrine completion. The release checks and what they did not cover are in
+Dungeon floors, quests, outfits and the Linux desktop remain open. The release checks and what they did not cover are in
 [map-release-checks.md](map-release-checks.md).
