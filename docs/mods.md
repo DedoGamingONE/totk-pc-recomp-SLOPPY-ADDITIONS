@@ -173,8 +173,13 @@ Notes:
   `USpt.Product.*.sarc.zs`, a 1.4.3 `romfs.bin`, or a 1.4.3 update `.nsp`/`.xci`) or from the command line with
   `python tools/import_ptbr.py --dest "<1.2.1 folder>" --source "<1.4.3 install, USpt.Product.142.sarc.zs, or 1.4.3
   update NSP>"` (add `--keys "<prod.keys>"` for an NSP/XCI; `--remove` undoes it). The port then offers **Português
-  (Brasil)** in **F1 → General → Game language** on 1.2.1, keeps Celsius and English default voices, and merges `.tkcl`
-  mods such as ZGW on top of that Portuguese base so ZGW's edits overlay in English.
+  (Brasil)** in **F1 → General → Game language** on 1.2.1 and keeps Celsius and English default voices. The imported
+  text is a base layer under every mod, as texture packs are: with Portuguese chosen, the setup merges each mod's
+  message changes (a `.tkcl` archive or a folder such as `mods\ZGW`, whichever languages it ships) onto the Portuguese
+  text. Lines a mod leaves alone stay Portuguese; lines it adds or changes appear as the mod wrote them, in English
+  for ZGW (its names, its new menus such as the dye shop's Advanced Customisation, and its rewritten dialogue). The
+  game asks for that merge at its next start after you pick Portuguese, add the import or change a mod; in another
+  language the mods' text stays on the game's own.
 - The setup's merger (`bin\totk_tkmerge.exe`) is built from
   [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`).
 

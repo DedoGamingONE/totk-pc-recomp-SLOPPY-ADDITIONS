@@ -315,22 +315,13 @@ public static class Program
         using var lookup = new TkPackFileLookup(pkStream);
         using var rom = new RecompTkRom(romfsDir, checksums, lookup);
 
-        // Pre-1.4.0 installs (1.2.1) can carry an imported 1.4.3 Brazilian Portuguese archive at
-        // <install>/romfs-pt-br/Mals/EUen.Product.121.sarc.zs. Register it as the vanilla base for EUen unless
-        // an explicit --base-mals EUen=... override was given, so mods' English text diffs merge onto Portuguese.
-        if (rom.GameVersion < 140 && !baseMalsSpecs.ContainsKey("EUen")) {
-            string? autoPtBr = FindInstalledPtBr(romfsDir);
-            if (autoPtBr is not null) {
-                baseMalsSpecs["EUen"] = autoPtBr;
-            }
-        }
+        // --base-mals <locale>=<file>: the setup passes the imported 1.4.3 Brazilian Portuguese archive as EUen when the
+        // player reads Portuguese on 1.2.1 (installer/merge.py ptbr_base), so the mods' message changes land on the
+        // Portuguese text. It is registered after the mods' changelogs are built (below): a folder mod's messages are
+        // compared with the game's own text, or every entry of a folder mod's EUen archive would count as changed.
         foreach (var (loc, hostPath) in baseMalsSpecs) {
             if (!File.Exists(hostPath)) {
                 throw new FileNotFoundException($"--base-mals file for '{loc}' not found: '{hostPath}'.", hostPath);
-            }
-            string? malsRel = rom.FindMalsPath(loc);
-            if (malsRel is not null) {
-                rom.AddBaseOverride(malsRel, hostPath);
             }
         }
 
@@ -389,6 +380,10 @@ public static class Program
             else {
                 totalItems = openPackages.Sum(p => p.Changelogs.Sum(c => c.ChangelogFiles.Count))
                     + (openPackages.Any(p => p.Changelogs.Any(c => c.MalsFiles.Count > 0)) ? locales.Length : 0);
+            }
+
+            foreach (var (loc, hostPath) in baseMalsSpecs) {
+                if (rom.FindMalsPath(loc) is { } malsRel) rom.AddBaseOverride(malsRel, hostPath);
             }
 
             // TOTK_MODS_ORDER is highest-priority FIRST; TkMerger applies LAST-wins, so reverse!
@@ -603,18 +598,6 @@ public static class Program
         return copy;
     }
 
-    private static string? FindInstalledPtBr(string installOrRomfsDir)
-    {
-        const string rel = "romfs-pt-br/Mals/EUen.Product.121.sarc.zs";
-        string direct = Path.Combine(installOrRomfsDir, rel);
-        if (File.Exists(direct)) return direct;
-        string? parent = Path.GetDirectoryName(Path.GetFullPath(installOrRomfsDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        if (parent is not null) {
-            string up = Path.Combine(parent, rel);
-            if (File.Exists(up)) return up;
-        }
-        return null;
-    }
 
     /// <summary>
     /// The prepare index: one line per RomFS file the merge wrote, "path\tsize\thash" (path relative to romfs/, forward
