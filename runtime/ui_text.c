@@ -520,6 +520,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "remaining uses above the selection frame, hidden while the strip slides. Game "
                                         "versions 1.2.1 and 1.4.3; nothing shows with infinite durability on. Off "
                                         "leaves the strip as it is.",
+    [UI_MENU_MAP_TRAVEL] = "Travel to map stamps",
+    [UI_MENU_MAP_TRAVEL_DESC] = "On the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to "
+                                "fast-travel there, as to a shrine. Link is set down on the ground below it: the top of "
+                                "a sky island, the surface, or the Depths floor, by the stamp's map layer. A alone keeps "
+                                "the stamp menu. Game version 1.2.1.",
     [UI_MENU_QOL_DESCEND] = "Descend",
     [UI_MENU_QOL_DESCEND_DESC] = "While aiming Ascend, click the left stick to aim down instead: under a roof, a "
                                  "floor or the ground, a green marker shows where Link comes out, and A goes there "

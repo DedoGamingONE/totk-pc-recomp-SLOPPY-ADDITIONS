@@ -25,7 +25,7 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 | Feature | What it does | Status |
 |---|---|---|
 | **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
-| **Teleport** | Move Link to a chosen point. | Planned |
+| **Teleport** | Move Link to a chosen point. | Partly done: travel to a map stamp or pin (1.2.1), the `map_travel` row |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
 | **Time control** | Speed up, slow down or stop the day clock. | Partly done: time stop and 2/3/4x day length are native cheats |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
