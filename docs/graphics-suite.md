@@ -181,13 +181,19 @@ so its look stays and the settings apply on top.
 The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605379) by WarioSnap, a TKMM palette mod
 (CC BY-NC-ND 4.0). None of its files or values are used: the port computes its own changes from the game's tables.
 
-- **What changes:** the open-world palettes (`Pack/EnvPalette.pack.zs`: distance fog, bloom, and the sun, sky and moon
+- **What changes:** the open-world palettes (`Pack/EnvPalette.pack.zs`: bloom, and the sun, sky and moon
   light of the palettes named by time of day), the cave palettes (`Pack/CavePalette.pack.zs`: fog, light, bloom), the
   cloud layers, the fog seen from the sky islands and the indoor palettes (`Pack/Bootup.Nin_NX_NVN.pack.zs`), and the
   Radiant set's light (`Pack/Actor/Player.pack.zs`). Values are written in place: a key a palette inherits from its
   parent palette is changed in the parent.
-- **On:** the **Lighting** tab, groups *Fog, light and bloom* and *Clouds*; keys `scenery_*` (percent of the game's
-  own value, 100 = unchanged). Read at start: restart to apply.
+- **Fog is live:** *Fog* (`fog`, 0 to 400 %) does not go through the tables. It scales the fog rows of the game's own
+  light block as each frame's uniforms are taken (`runtime/vk_frame.c`, [pipeline.md](pipeline.md)): the opacity of
+  the game's five fog terms (two distance layers, two height layers and the haze that fades the land into the sky's
+  colour) and the reach of the three that grow with distance. 0 removes the fog, and the change shows at once. It
+  covers the haze over the land, cave fog and the murk under water together. The game's own fog changes with its
+  weather, so the same percentage is thicker under cloud than under a clear sky; 400 % under cloud is a white-out.
+- **On:** the **Lighting** tab, groups *Fog, light and bloom* and *Clouds*; keys `fog` and `scenery_*` (percent of the
+  game's own value, 100 = unchanged). The `scenery_*` keys are read at start: restart to apply.
 - **Cost:** none at run time; a few milliseconds at start to rebuild the packs that a setting touches.
 - **Caveats:** night light and cave light below 100 also darken the fog, so that it does not glow grey against a dark
   landscape. Raised clouds multiply the cloud layers' height; how it looks at every hour is not checked yet.
@@ -276,7 +282,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
-| Scenery | `scenery_fog` `_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` |
+| Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |
 | Profiler | `perf_overlay` `profiler_view` |

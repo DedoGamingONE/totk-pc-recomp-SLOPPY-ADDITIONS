@@ -1516,8 +1516,9 @@ static void tab_lighting(float scale) {
 
     // scenery.c: the game's own fog, light and cloud tables, changed when romfs.c serves them at start
     opt_group(UI_MENU_GRP_SCENERY);
+    // vk_frame.c: the fog rows of the game's light block, scaled as each frame's uniforms are taken; live
+    opt_slider("TOTK_FOG", UI_MENU_SCENERY_FOG, 0, 400, UI_MENU_SCENERY_FOG_DESC, 5, "%.0f %%");
     opt_text(UI_MENU_SCENERY_NOTE);
-    opt_slider("TOTK_SCENERY_FOG", UI_MENU_SCENERY_FOG, 25, 400, UI_MENU_SCENERY_FOG_DESC, 5, "%.0f %%");
     opt_slider("TOTK_SCENERY_SKY_FOG", UI_MENU_SCENERY_SKY_FOG, 25, 400, UI_MENU_SCENERY_SKY_FOG_DESC, 5, "%.0f %%");
     opt_slider("TOTK_SCENERY_CAVE_FOG", UI_MENU_SCENERY_CAVE_FOG, 0, 300, UI_MENU_SCENERY_CAVE_FOG_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_SCENERY_INDOOR_FOG", UI_MENU_SCENERY_INDOOR_FOG, UI_MENU_SCENERY_INDOOR_FOG_DESC);

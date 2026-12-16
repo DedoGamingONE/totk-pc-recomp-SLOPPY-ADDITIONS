@@ -562,10 +562,13 @@
 # motion_blur = 0
 # motion_blur_debug = 0              # 1 = the blur's direction and length as colours, characters white
 
+# Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
+# the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.
+# fog = 100
+
 # Scenery (Lighting tab, "Fog, light and bloom" and "Clouds"): the game's own environment tables (fog, bloom, light,
 # clouds) changed when the game starts, the way palette mods change them. Percent of the game's own value; 100 leaves
 # it. A mod's palettes stay and these apply on top. Read at start: restart to apply.
-# scenery_fog = 100                  # 25 to 400: distance fog over the land; lower sees further
 # scenery_sky_fog = 100              # 25 to 400: fog hiding the surface seen from the sky islands
 # scenery_cave_fog = 100             # 0 to 300: cave fog; 0 removes it
 # scenery_indoor_fog = 1             # 0 clears the haze inside houses and rooms

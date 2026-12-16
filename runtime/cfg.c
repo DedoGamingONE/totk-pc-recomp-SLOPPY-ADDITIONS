@@ -285,6 +285,7 @@ static const char *const known[] = {
     "FLIGHT_SPIKE_MS",
     "FLIGHT_THUMBS",
     "FLUSH_SPAN",
+    "FOG",
     "FOV",
     "FOV_PATCH",
     "FPS60",
@@ -570,7 +571,6 @@ static const char *const known[] = {
     "SCENERY_CLOUD_SIZE",
     "SCENERY_CLOUD_SPEED",
     "SCENERY_DAY_LIGHT",
-    "SCENERY_FOG",
     "SCENERY_GLOW",
     "SCENERY_INDOOR_FOG",
     "SCENERY_NIGHT_LIGHT",
@@ -711,6 +711,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"DYNAMIC_RES", "display"},
     {"ASPECT", "display"},
     {"MOVIE_ASPECT", "display"},
+    {"FOG", "display"},
     {"FOV", "display"},
     {"VERT_PLUS", "display"},
     {"ANISO", "display"},
@@ -1017,7 +1018,6 @@ static const struct { const char *key, *section; } sections[] = {
     {"SCENERY_CLOUD_SIZE", "display"},
     {"SCENERY_CLOUD_SPEED", "display"},
     {"SCENERY_DAY_LIGHT", "display"},
-    {"SCENERY_FOG", "display"},
     {"SCENERY_GLOW", "display"},
     {"SCENERY_INDOOR_FOG", "display"},
     {"SCENERY_NIGHT_LIGHT", "display"},
@@ -1116,6 +1116,8 @@ static const CfgMeta metas[] = {
     {"LOD_STEADY", "0", "0|1", RESTART},   // sets steady
     {"ASPECT", "fit", "fit|stretch", LIVE},
     {"MOVIE_ASPECT", "keep", "keep|stretch", LIVE},
+    // vk_frame.c: the game's fog scaled in its light block, percent of the game's own (100: untouched)
+    {"FOG", "100", "0..400", LIVE},
     {"FOV", "100", "70..140", LIVE},
     {"VERT_PLUS", "0", "0|1", LIVE},   // resolution.c res_fov_live
     {"ANISO", "game", "game|2|4|8|16", RESTART},   // vk_texture.c sampler_features
@@ -1439,7 +1441,6 @@ static const CfgMeta metas[] = {
     {"SSRT_DEBUG", "0", "0..4", LIVE},
     {"SUN_SHAFTS", "0", "0..100", LIVE},
     // scenery.c: the environment packs romfs.c serves at start (fog, bloom, light, clouds); 100 / 1 / 0 = the game's own
-    {"SCENERY_FOG", "100", "25..400", RESTART},
     {"SCENERY_SKY_FOG", "100", "25..400", RESTART},
     {"SCENERY_CAVE_FOG", "100", "0..300", RESTART},
     {"SCENERY_INDOOR_FOG", "1", "0|1", RESTART},

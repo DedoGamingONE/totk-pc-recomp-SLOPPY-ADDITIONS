@@ -1311,11 +1311,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "does. Link and other characters stay sharp. 50 is a film camera's look; 0 turns "
                                  "it off.",
     [UI_MENU_GRP_SCENERY] = "Fog, light and bloom",
-    [UI_MENU_SCENERY_NOTE] = "These change the game's own fog, light and cloud tables when the game starts. Restart to "
-                             "apply. 100 % is the game's own look; a palette mod stays and these apply on top.",
-    [UI_MENU_SCENERY_FOG] = "Distance fog",
-    [UI_MENU_SCENERY_FOG_DESC] = "How thick the haze over the land is. Below 100 % you see further; above, the distance "
-                                 "fades sooner. Restart required.",
+    [UI_MENU_SCENERY_NOTE] = "The settings below change the game's own fog, light and cloud tables when the game starts. "
+                             "Restart to apply. 100 % is the game's own look; a palette mod stays and these apply on "
+                             "top.",
+    [UI_MENU_SCENERY_FOG] = "Fog",
+    [UI_MENU_SCENERY_FOG_DESC] = "How thick the game's fog is: the haze over the land, cave fog and the murk under "
+                                 "water. 0 removes it and you see to the horizon; above 100 % the distance fades "
+                                 "sooner. Changes at once.",
     [UI_MENU_SCENERY_SKY_FOG] = "Fog seen from the sky",
     [UI_MENU_SCENERY_SKY_FOG_DESC] = "How much fog hides the surface when you look down from the sky islands. Restart "
                                      "required.",

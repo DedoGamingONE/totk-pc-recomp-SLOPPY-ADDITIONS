@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 enum {
-    SCENERY_FOG,            // open-world distance fog, percent
     SCENERY_SKY_FOG,        // fog seen from the sky islands, percent
     SCENERY_CAVE_FOG,       // cave fog, percent
     SCENERY_INDOOR_FOG,     // 1 on (the game's), 0 off
@@ -21,7 +20,7 @@ enum {
     SCENERY_COUNT
 };
 
-const char *scenery_setting_name(int s);          // "TOTK_SCENERY_FOG", ...
+const char *scenery_setting_name(int s);          // "TOTK_SCENERY_SKY_FOG", ...
 float scenery_clamp(int s, float percent);        // the setting's range
 void scenery_factors_default(float f[SCENERY_COUNT]);
 // One BYML member of a pack, `member` its path with a leading '/': the factors applied in place. The number of values
