@@ -30,7 +30,7 @@ installed on the test machine, so the page has not been checked in Edge.
 | Upgrade | Pass | test_old_map_import: the old map's progress and settings import once; a restart keeps marks, choices and the import record; a second import adds nothing. A copy of a real `map-progress.json` imported and resolved its marks (#151). |
 | No feed | Pass | With no feed published (the position file a day old), **Follow live position** says "Waiting for a position…". All 1181 Surface places stay listed and the map's status is unchanged. test_old_missing_and_stale_feed covers missing and stale feeds. |
 | Package contents | Pass | test_package_has_no_developer_paths_or_data: the shipped companion holds only code, page files and the Leaflet licence. No file is over 300 KB, and none holds an absolute developer path. `tools/check_content.py` guards game content. |
-| Frame time | Not run | See below. |
+| Frame time | Pass | No cost above run-to-run noise; under the 0.5 ms target. See below. |
 | Native file dialogs | Not run | The RomFS, ZGW and old-map pickers are Tk dialogs in a process of their own. The checks called the routes behind them directly. Clicking each dialog once needs a person. |
 
 ## Frame time
@@ -41,8 +41,24 @@ With the companion following, it also samples Link's position five times a secon
 worker thread without waiting (a try-lock). The file is written on that worker. A worker checks the request
 file twice a second, off the present thread.
 
-The plan's target is under 0.5 ms per frame. A measured A/B (`--quiet`, feed requested and not) has not been
-run: another thread's game was running on the test machine, and timings come only from quiet runs.
+The plan's target is under 0.5 ms per frame. The A/B ran four 150-second runs, alternating feed off and on:
+off, on, off, on. Each started only when no other game was running.
+
+- Build and inputs: a 1.2.1 build from main with the feed code, ZGW fully on ("mods: ZGW: on ... ok" in every
+  run), 1920x1080 windowed, `TOTK_TRACE=perf`, a copied profile and `tools/input/load_save.txt`.
+- "On" runs renewed the live-position request once a second, as the companion does. The game wrote the
+  position file in both "on" runs and in neither "off" run.
+- Metric: the median of the per-60-frame "render busy avg" over frames 2000 to 3960, the stretch every run
+  reached after loading. The game is capped at 60 fps, so frame rates cannot show a sub-millisecond cost.
+
+| Run | Off | On | On − off |
+|---|---|---|---|
+| First pair | 2.77 ms | 2.63 ms | −0.14 ms |
+| Second pair | 2.73 ms | 3.08 ms | +0.35 ms |
+
+The two pairs disagree in sign, so the differences are run-to-run noise: the second "off" run also had a
+2.6-second stall. Pooled, the feed costs about +0.1 ms per frame, below the target. Over frames 2000 to 8000,
+which only the first pair fully covers, the medians are 2.63 ms off and 2.62 ms on.
 
 ## Not covered
 
