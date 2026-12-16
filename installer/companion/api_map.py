@@ -78,6 +78,14 @@ def layer_of(field, category, x, y, z, ground):
     return 'S' if (y - floor >= SKY_ABOVE if floor is not None else y >= 800) else 'G'
 
 
+# The map page's category of each LocationArea kind (the categories of the old ZGW map, web/map-icons.js). Kinds not
+# listed are named places without a marker of their own: Discovered Location.
+CATEGORIES = {'Shrine': 'Shrine of Light', 'Tower': 'Skyview Tower', 'CheckPoint': 'Lightroot', 'City': 'Village',
+              'Stable': 'Stable', 'Dungeon': 'Dungeon', 'CaveEntranceNormal': 'Cave', 'CaveEntranceSpecial': 'Cave',
+              'CaveEntranceWell': 'Well', 'ShopArmor': 'Armor Shop', 'ShopGeneral': 'General Store', 'ShopInn': 'Inn',
+              'ShopDye': 'Other Shops', 'ShopJewelry': 'Other Shops'}
+
+
 def locations(rf, messages, ground=None):
     ground = ground or Ground(rf).highest
     labels = {}
@@ -97,12 +105,14 @@ def locations(rf, messages, ground=None):
                     layer = layer_of(field, category, x, y, z, ground)
                     key = f'{field}/{category}/{uid}'
                     found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name,
+                                      cat=CATEGORIES.get(category, 'Discovered Location'),
                                       x=round(x, 2), y=round(y, 2), z=round(z, 2))
     if not found:
         raise ValueError('The map has no named locations.')
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
+CHEST_FORMAT = 2   # 2: chests carry cat and reward
 CHEST_UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
                          r'\.bcett\.byml\.zs')
 
@@ -189,6 +199,7 @@ def chests(rf, messages, ground=None):
             only_mod = vanilla is not None and uid not in vanilla
             found[str(uid)] = dict(id=('ZGW/' if only_mod else '') + f'{field}/TBox/{uid}',
                                    name=label(drop) or 'Treasure chest', kind='Chest', layer=layer,
+                                   cat='ZGW Custom Chest' if only_mod else 'Treasure Chest', reward=drop,
                                    source='ZGW' if only_mod else 'vanilla', x=round(x, 2), y=round(y, 2), z=round(z, 2))
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
@@ -300,7 +311,8 @@ class Atlas:
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
         self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS,
                          stories=before, source=source[0])
-        self.chest_key = hashlib.sha256(repr((self.view['fingerprint'], units)).encode()).hexdigest()[:32]
+        # The chest list's format version is part of the key, so a cache written by an older companion is rebuilt.
+        self.chest_key = hashlib.sha256(repr((CHEST_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
         self.chests = None
 
 
@@ -406,10 +418,16 @@ def tile(app, query, body):
 PREFS = 'map-prefs.json'
 # Display choices and their defaults. The file holds only what the player chose, so an import of the old map's
 # preferences can fill in the rest without overwriting a newer choice.
-PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True}
+# cats: the shown categories (None: the page's defaults); collapsed: the filter groups folded shut.
+PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True, 'cats': None,
+                 'collapsed': []}
+LIST_PREFS = {'cats', 'collapsed'}
 
 
 def valid_pref(key, value):
+    if key in LIST_PREFS:
+        return (isinstance(value, list) and len(value) <= 200 and len(set(value)) == len(value)
+                and all(isinstance(v, str) and 0 < len(v) <= 60 for v in value))
     return value in STORIES if key == 'story' else type(value) is bool
 
 
@@ -705,6 +723,13 @@ def legacy_prefs(old):
         out['hide_done'] = old['hideCompleted']
     if isinstance(old.get('enabledCats'), list):
         out['chests'] = any(c in ('ZGW Custom Chest', 'Treasure Chest') for c in old['enabledCats'])
+        cats = list(dict.fromkeys(c for c in old['enabledCats'] if isinstance(c, str)))
+        if valid_pref('cats', cats):
+            out['cats'] = cats
+    if isinstance(old.get('collapsedGroups'), dict):
+        folded = [k for k, v in old['collapsedGroups'].items() if v is True]
+        if valid_pref('collapsed', folded):
+            out['collapsed'] = folded
     if type(old.get('heroKeepVisible')) is bool:
         out['hero'] = old['heroKeepVisible']
     if type(old.get('showLabels')) is bool:

@@ -1,4 +1,8 @@
 'use strict';
+// The Compendium: the map page. Its layout follows the old ZGW map (tools/compendium-patcher, complete-map.js): a tool
+// rail, a drawer with the chosen tool, the map with the layer switch and quick buttons floating over it, a detail card
+// and a hover tip. Markers, place names, the Hero Path and the live position are drawn on one canvas (MapCanvas).
+
 // Leaflet zoom from which a kind of place is named on the map (0 shows all of Hyrule in about 750 pixels, 2 one
 // 1000-unit cell in 250), or undefined for never. Towns, temples and the large areas name the overview; the smallest
 // spots and the places that also have their own marker wait until the map is close.
@@ -9,59 +13,83 @@ function labelZoom(kind) {
   if (/^(Shrine|Tower|CheckPoint|CaveEntrance|Shop)/.test(kind)) return 4;
 }
 
-// Place names drawn on one canvas above the map pictures and below the markers, each just under its place's dot. A
-// name that would overlap one drawn before it is left out; places are drawn in order of importance, so the larger
-// place keeps its name.
-const PlaceNames = L.Layer.extend({
-  initialize(places) { this.places = places; },
+const MAP_LAYERS = [['S', 'Sky'], ['G', 'Surface'], ['U', 'Depths']];
+const MAP_TABS = {
+  filters: ['Map', 'Categories & filters', 'Filters'], search: ['Search', 'Find a place', 'Search'],
+  hero: ['Journey', "Hero's Path", "Hero's Path"], live: ['Live', 'Live position', 'Live'],
+  sync: ['Save & map', 'Save, map data and import', 'Save'],
+};
+const RAIL_ICONS = {
+  filters: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  hero: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7.2 17.5C11 16.5 9 11 13 10.5s3-3.5 3.8-4.2"/>',
+  live: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+  sync: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+};
+
+// One canvas over the map for place names, the Hero Path, markers and the live arrow. The page hands it a paint
+// function; the layer keeps the canvas on the visible area and hides it while a zoom animates.
+const MapCanvas = L.Layer.extend({
+  initialize(paint) { this.paint = paint; },
   onAdd(map) {
-    this.canvas = L.DomUtil.create('canvas', 'atlas-names');
-    map.getPane('names').appendChild(this.canvas);
-    map.on('move resize viewreset zoomend', this.draw, this);
+    this.canvas = L.DomUtil.create('canvas', 'cm-canvas');
+    map.getPane('overlayPane').appendChild(this.canvas);
+    map.on('move resize viewreset', this.schedule, this);
     map.on('zoomstart', this.hide, this);
-    this.draw();
+    map.on('zoomend', this.show, this);
+    this.schedule();
   },
   onRemove(map) {
-    map.off('move resize viewreset zoomend', this.draw, this);
+    map.off('move resize viewreset', this.schedule, this);
     map.off('zoomstart', this.hide, this);
+    map.off('zoomend', this.show, this);
+    cancelAnimationFrame(this.frame);
     this.canvas.remove();
   },
-  hide() { this.canvas.style.visibility = 'hidden'; },
+  hide() { this.zooming = true; this.canvas.style.visibility = 'hidden'; },
+  show() { this.zooming = false; this.canvas.style.visibility = 'visible'; this.schedule(); },
+  schedule() {
+    if (this.frame || this.zooming || !this._map) return;
+    this.frame = requestAnimationFrame(() => { this.frame = 0; if (!this.zooming && this._map) this.draw(); });
+  },
   draw() {
-    const map = this._map, size = map.getSize(), ratio = Math.min(devicePixelRatio || 1, 2), zoom = map.getZoom();
+    const map = this._map, size = map.getSize(), ratio = Math.min(devicePixelRatio || 1, 2);
     L.DomUtil.setPosition(this.canvas, map.containerPointToLayerPoint([0, 0]));
-    Object.assign(this.canvas, { width: size.x * ratio, height: size.y * ratio });
-    Object.assign(this.canvas.style, { width: size.x + 'px', height: size.y + 'px', visibility: 'visible' });
+    if (this.canvas.width !== Math.round(size.x * ratio) || this.canvas.height !== Math.round(size.y * ratio)) {
+      Object.assign(this.canvas, { width: Math.round(size.x * ratio), height: Math.round(size.y * ratio) });
+      Object.assign(this.canvas.style, { width: size.x + 'px', height: size.y + 'px' });
+    }
     const ctx = this.canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    const boxes = [];
-    for (const p of this.places) {
-      if (p.zoom > zoom) continue;
-      const pt = map.latLngToContainerPoint([-p.z, p.x]);
-      if (pt.x < -100 || pt.y < -20 || pt.x > size.x + 100 || pt.y > size.y + 20) continue;
-      const major = p.zoom <= 1, px = major ? (zoom <= 1 ? 12.5 : 14) : 11.5;
-      ctx.font = (major ? '700 ' : '500 ') + px + 'px system-ui, sans-serif';
-      const half = ctx.measureText(p.name).width / 2 + 3, y = pt.y + 6 + px / 2;
-      const box = [pt.x - half, y - px / 2 - 2, pt.x + half, y + px / 2 + 2];
-      if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      boxes.push(box);
-      ctx.lineWidth = 3.2;
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
-      ctx.strokeText(p.name, pt.x, y);
-      ctx.fillStyle = major ? 'rgba(245, 224, 152, 0.95)' : 'rgba(232, 238, 234, 0.88)';
-      ctx.fillText(p.name, pt.x, y);
-    }
+    ctx.clearRect(0, 0, size.x, size.y);
+    this.paint(ctx, map, size);
   },
 });
+
+const iconImages = new Map();
+function iconImage(url, redraw) {
+  let img = iconImages.get(url);
+  if (!img) {
+    img = new Image();
+    img.onload = redraw;
+    img.src = url;
+    iconImages.set(url, img);
+  }
+  return img;
+}
 
 Companion.page('map', {
   title: 'Compendium', order: 4,
   render({ get, post, h, withToken, stale }) {
-    const status = h('span', { class: 'dim', role: 'status' });
-    const main = h('div', { class: 'atlas' });
+    const svgIcon = body => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      el.setAttribute('viewBox', '0 0 24 24');
+      el.innerHTML = body;   // fixed strings from RAIL_ICONS only
+      return el;
+    };
+    const status = h('span', { role: 'status' });
+    const curtainText = h('div', null, 'Reading the map…');
+    const curtain = h('div', { class: 'cm-loading' }, h('div', { class: 'cm-loading-box' }, h('img', { src: 'icon.svg', alt: '' }), curtainText));
     const choose = h('button', { onclick: async () => {
       try {
         const { path } = await post('/api/pick', { kind: 'romfs' });
@@ -69,12 +97,14 @@ Companion.page('map', {
       } catch (e) { status.textContent = e.message; }
     } }, 'Choose RomFS…');
     // Offered after a failed ZGW load: opens vanilla for this session and keeps the stored choice.
-    const vanillaButton = h('button', { hidden: true, onclick: () => open({ source: 'vanilla', remember: false }) },
-      'Open vanilla map');
-    let seq = 0, dispose = () => {}, keepId = null;
+    const vanillaButton = h('button', { hidden: true, onclick: () => open({ source: 'vanilla', remember: false }) }, 'Open vanilla map');
+    const root = h('div', { class: 'cm' }, h('main', { class: 'cm-stage' }, curtain));
+    let seq = 0, dispose = () => {}, keepId = null, keepTab = null;
     async function open(request) {
       const current = ++seq;
-      status.textContent = request.zgw || request.source === 'zgw' ? 'Reading vanilla and ZGW map data…' : 'Reading vanilla map…';
+      const text = request.zgw || request.source === 'zgw' ? 'Reading vanilla and ZGW map data…' : 'Reading vanilla map…';
+      status.textContent = text;
+      curtainText.textContent = text;
       choose.disabled = true;
       vanillaButton.hidden = true;
       try {
@@ -91,25 +121,29 @@ Companion.page('map', {
           // The working map stays; only the message changes.
           status.textContent = e.message;
           vanillaButton.hidden = !/ZGW/.test(e.message);
+          if (!root.querySelector('.cm-map'))
+            root.replaceChildren(h('div', { class: 'cm-start' }, h('h1', null, 'Compendium'), h('p', null, e.message), h('div', { class: 'row' }, choose, vanillaButton)));
         }
       } finally { choose.disabled = false; }
     }
+
     function show(data, prefs, marks) {
       const args = new URLSearchParams(location.hash.split('?')[1] || '');
-      const panel = h('div', { class: 'atlas-map', 'aria-label': 'World map' });
-      const results = h('div', { class: 'atlas-results' });
-      const detail = h('div', { class: 'atlas-detail' });
-      const search = h('input', { type: 'search', placeholder: 'Search places', 'aria-label': 'Search places', oninput: filter });
-      const kind = h('select', { 'aria-label': 'Category', onchange: filter },
-        h('option', { value: '' }, 'All categories'),
-        [...new Set(data.markers.map(m => m.kind))].sort().map(k => h('option', { value: k }, k.replace(/([a-z])([A-Z])/g, '$1 $2'))));
-      const layer = h('select', { 'aria-label': 'Layer', onchange: switchLayer },
-        Object.entries(data.layers).map(([v, name]) => h('option', { value: v }, name)));
-      // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      const keep = (key, value) => post('/api/map/prefs', { [key]: value }).catch(() => {});
+      const known = new Set(MapIcons.groups.flatMap(g => g.items.map(i => i.cat)));
+      const enabled = new Set((prefs.cats || MapIcons.defaults).filter(c => known.has(c)));
+      const collapsed = new Set(prefs.collapsed || []);
+      const st = { layer: 'G', tab: keepTab || 'filters', drawer: true, hideDone: !!prefs.hide_done, labels: prefs.labels !== false,
+        hero: !!prefs.hero, selected: null, stack: null, hovered: null, flags: {}, chests: null, heroPoints: null,
+        player: null, trail: [], live: false, follow: true, search: '' };
+      keepTab = null;
+
+      // Map data choice, story state, save, slot: the Save tool. They stay alive across tab changes.
       const source = h('select', { 'aria-label': 'Map data', onchange: async () => {
         const value = source.value;
         source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';   // the shown map stays until the new one loads
-        keepId = selected ? selected.id : null;
+        keepId = st.selected ? st.selected.id : null;
+        keepTab = st.tab;
         if (value === 'pick') {
           try {
             const { path } = await post('/api/pick', { kind: 'zgw' });
@@ -120,22 +154,19 @@ Companion.page('map', {
         data.zgw_folder ? h('option', { value: 'zgw' }, 'Vanilla + ZGW') : null,
         h('option', { value: 'pick' }, 'Add ZGW from its romfs folder…'));
       source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';
-      const story = h('select', { 'aria-label': 'Story state', hidden: !data.stories.length, onchange: () => {
-        post('/api/map/prefs', { story: story.value }).catch(() => {});
+      // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      const story = h('select', { 'aria-label': 'Story state', disabled: !data.stories.length, onchange: () => {
+        keep('story', story.value);
         drawTiles();
       } }, h('option', { value: 'after' }, 'Map after the regional quests'),
         h('option', { value: 'before' }, 'Map before the regional quests'));
-      story.value = prefs.story;
-      const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } }, h('option', { value: '' }, 'No save selected'));
-      const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: () => { loadFlags(); } });
+      story.value = prefs.story || 'after';
+      const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } },
+        h('option', { value: '' }, 'No save selected'));
+      const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: () => loadFlags() });
       const saveNote = h('small', { class: 'dim' });
+      const heroNote = h('small', { class: 'dim' });
       const liveNote = h('small', { class: 'dim' });
-      const live = h('input', { type: 'checkbox', onchange: track });
-      const keep = (key, box) => post('/api/map/prefs', { [key]: box.checked }).catch(() => {});
-      const chestBox = h('input', { type: 'checkbox', checked: prefs.chests, onchange: () => { keep('chests', chestBox); loadChests(); } });
-      const heroBox = h('input', { type: 'checkbox', checked: prefs.hero, onchange: () => { keep('hero', heroBox); loadHero(); } });
-      const hideDone = h('input', { type: 'checkbox', checked: prefs.hide_done, onchange: () => { keep('hide_done', hideDone); filter(); } });
-      const namesBox = h('input', { type: 'checkbox', checked: prefs.labels, onchange: () => { keep('labels', namesBox); drawNames(); } });
       const importNote = h('small', { class: 'dim', role: 'status' });
       // The old ZGW-based map's progress and preferences come in only from a file the player picks.
       const importButton = h('button', { onclick: async () => {
@@ -147,161 +178,452 @@ Companion.page('map', {
           if (r.already) importNote.textContent = 'This file was already imported.';
           else importNote.textContent = 'Imported ' + r.marks + ' marks and ' + r.prefs + ' settings from the old map.' +
             (r.pending ? ' ' + r.pending + ' marks wait for places this map does not show yet.' : '');
-          if (!r.already) open({ source: data.source === 'ZGW' ? 'zgw' : 'vanilla', remember: false });
+          if (!r.already) { keepTab = st.tab; open({ source: data.source === 'ZGW' ? 'zgw' : 'vanilla', remember: false }); }
         } catch (e) { importNote.textContent = e.message; }
       } }, 'Import old map progress…');
-      const heroNote = h('small', { class: 'dim' });
-      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, source, layer, story, search, kind, progress, slot, saveNote,
-        h('label', null, chestBox, ' Treasure chests'), h('label', null, hideDone, ' Hide done places'),
-        h('label', null, namesBox, ' Place names'),
-        h('label', null, heroBox, ' Hero Path'), heroNote,
-        h('label', null, live, ' Follow live position'), liveNote, importButton, importNote, detail, results));
-      // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels; zoom 5
-      // draws the game's sharpest map images (api_map.ZOOMS) at 2000 pixels a cell.
+
+      // Layout.
+      const panel = h('div', { class: 'cm-map', 'aria-label': 'World map' });
+      const drawerBody = h('div', { class: 'cm-drawer-body' });
+      const drawerEyebrow = h('div', { class: 'cm-eyebrow' });
+      const drawerTitle = h('h2');
+      const drawer = h('aside', { class: 'cm-drawer', 'aria-label': 'Map tool' },
+        h('header', { class: 'cm-drawer-head' }, h('div', null, drawerEyebrow, drawerTitle),
+          h('button', { class: 'cm-icon-btn', title: 'Collapse panel', 'aria-label': 'Collapse panel', onclick: () => { st.drawer = false; layout(); } }, '✕')),
+        drawerBody);
+      const railStat = h('div', { class: 'cm-rail-stat', title: 'Markers in view' }, '0');
+      const railButtons = Object.keys(MAP_TABS).map(tab => h('button', { class: 'cm-rail-btn', 'data-tab': tab, title: MAP_TABS[tab][1],
+        'aria-label': MAP_TABS[tab][1], onclick: () => { st.drawer = !(st.drawer && st.tab === tab); st.tab = tab; layout(); } },
+        svgIcon(RAIL_ICONS[tab]), h('span', null, MAP_TABS[tab][2])));
+      const rail = h('nav', { class: 'cm-rail', 'aria-label': 'Map tools' }, ...railButtons, h('div', { class: 'cm-rail-spacer' }), railStat);
+      const layerButtons = MAP_LAYERS.map(([key, name]) => h('button', { class: 'cm-layer-btn', role: 'tab', 'data-layer': key,
+        onclick: () => setLayer(key) }, name));
+      const liveDot = h('span', { class: 'cm-dot' });
+      const saveDot = h('span', { class: 'cm-dot' });
+      const saveLabel = h('span', null, 'Choose save');
+      const hideButton = h('button', { class: 'cm-pill', onclick: () => setHideDone(!st.hideDone) }, 'Hide done');
+      const liveButton = h('button', { class: 'cm-pill', title: 'Follow the live position from the game', onclick: () => setLive(!st.live) }, liveDot, 'Live');
+      const saveButton = h('button', { class: 'cm-pill', title: 'Choose the save whose progress the map shows',
+        onclick: () => { st.tab = 'sync'; st.drawer = true; layout(); } }, saveDot, saveLabel);
+      const coords = h('div', { class: 'cm-coords', title: 'Map position (X, Z)' }, '—');
+      const detail = h('section', { class: 'cm-detail', hidden: true, 'aria-label': 'Place details' });
+      const tip = h('div', { class: 'cm-tip', hidden: true });
+      let map;
+      const stage = h('main', { class: 'cm-stage' }, panel,
+        h('div', { class: 'cm-float-tr' }, h('div', { class: 'cm-layers', role: 'tablist', 'aria-label': 'Map layers' }, ...layerButtons),
+          h('div', { class: 'cm-quick' }, liveButton, saveButton, hideButton)),
+        h('div', { class: 'cm-float-br' }, coords, h('div', { class: 'cm-zoom' },
+          h('button', { title: 'Zoom in', 'aria-label': 'Zoom in', onclick: () => map.zoomIn() }, '+'),
+          h('button', { title: 'Zoom out', 'aria-label': 'Zoom out', onclick: () => map.zoomOut() }, '−'))),
+        detail, tip);
+      root.replaceChildren(rail, drawer, stage);
+
+      // The map. Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS
+      // pixels; zoom 5 draws the game's sharpest map images (api_map.ZOOMS) at 2000 pixels a cell.
       const crs = L.Util.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1/16, 375, -1/16, 312.5) });
       const bounds = [[-5000, -6000], [5000, 6000]];
-      const map = L.map(panel, { crs, minZoom: 0, maxZoom: 6, maxBounds: bounds, preferCanvas: true }).setView([0, 0], 1);
-      map.createPane('names').style.zIndex = 350;
-      map.getPane('names').style.pointerEvents = 'none';
+      map = L.map(panel, { crs, minZoom: 0, maxZoom: 6, maxBounds: bounds, zoomControl: false, attributionControl: false,
+        zoomSnap: 0.5 }).setView([0, 0], 1);
+      const observer = new ResizeObserver(() => map.invalidateSize());
+      observer.observe(panel);
+      const at = p => [-p.z, p.x];
+      let tiles;
+      function drawTiles() {
+        if (tiles) tiles.remove();
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + st.layer + '/{z}/{x}/{y}'),
+          { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 5, maxZoom: 6 }).addTo(map);
+        tiles.bringToBack();
+      }
+
       // One name per place and layer, the most important kinds first.
       const named = new Map();
       for (const m of data.markers) {
         const zoom = labelZoom(m.kind), key = m.layer + '|' + m.name;
         if (zoom !== undefined && !(named.get(key)?.zoom <= zoom)) named.set(key, { name: m.name, x: m.x, z: m.z, layer: m.layer, zoom });
       }
-      const placesByLayer = {};
-      for (const p of [...named.values()].sort((a, b) => a.zoom - b.zoom)) (placesByLayer[p.layer] ||= []).push(p);
-      let names;
-      function drawNames() {
-        if (names) names.remove();
-        names = namesBox.checked ? new PlaceNames(placesByLayer[layer.value] || []).addTo(map) : null;
-      }
-      const observer = new ResizeObserver(() => map.invalidateSize());
-      observer.observe(panel);
-      const points = L.layerGroup().addTo(map);
-      const trail = L.layerGroup().addTo(map);
-      let tiles, selected, focus, player, liveTimer, generation = 0, flags = {}, chestList = null, heroPoints = null, heroSeq = 0;
-      const all = () => chestBox.checked && chestList ? data.markers.concat(chestList) : data.markers;
-      const at = p => [-p.z, p.x];
-      // The player's own mark wins over the save. Opened chests are not read from the save yet, so without a mark
-      // a chest never claims a state.
+      const namesByLayer = {};
+      for (const p of [...named.values()].sort((a, b) => a.zoom - b.zoom)) (namesByLayer[p.layer] ||= []).push(p);
+
+      // Progress: the player's own mark wins over the save. Opened chests are not read from the save yet, so without
+      // a mark a chest never claims a state.
+      const all = () => st.chests ? data.markers.concat(st.chests) : data.markers;
       const marked = m => Object.prototype.hasOwnProperty.call(marks, m.id);
-      const done = m => marked(m) ? marks[m.id] : flags[m.id] === true;
+      const done = m => marked(m) ? marks[m.id] : st.flags[m.id] === true;
       const visit = m => marked(m) ? (marks[m.id] ? 'Marked done' : 'Marked not done') :
         m.kind === 'Chest' ? 'Opened state unknown' :
-        flags[m.id] === true ? 'Visited' : flags[m.id] === false ? 'Not visited' : 'Visit unknown';
+        st.flags[m.id] === true ? 'Visited in this save' : st.flags[m.id] === false ? 'Not visited in this save' :
+        progress.value ? 'Visit unknown' : 'Choose a save to see whether you visited it';
+      const shown = m => m.layer === st.layer && enabled.has(m.cat) && !(st.hideDone && done(m));
+
+      // Drawing.
+      let hits = [];
+      const canvas = new MapCanvas((ctx, m, size) => {
+        const zoom = m.getZoom(), pad = 40;
+        const inView = pt => pt.x >= -pad && pt.y >= -pad && pt.x <= size.x + pad && pt.y <= size.y + pad;
+        ctx.lineCap = ctx.lineJoin = 'round';
+        // Place names under their places, decluttered: a name that would overlap one drawn before it is left out.
+        if (st.labels) {
+          const boxes = [];
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (const p of namesByLayer[st.layer] || []) {
+            if (p.zoom > zoom) continue;
+            const pt = m.latLngToContainerPoint(at(p));
+            if (pt.x < -100 || pt.y < -20 || pt.x > size.x + 100 || pt.y > size.y + 20) continue;
+            const major = p.zoom <= 1, px = major ? (zoom <= 1 ? 12.5 : 14) : 11.5;
+            ctx.font = (major ? '700 ' : '500 ') + px + 'px "Segoe UI", system-ui, sans-serif';
+            const half = ctx.measureText(p.name).width / 2 + 3, y = pt.y + 10 + px / 2;
+            const box = [pt.x - half, y - px / 2 - 2, pt.x + half, y + px / 2 + 2];
+            if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+            boxes.push(box);
+            ctx.lineWidth = 3.2;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
+            ctx.strokeText(p.name, pt.x, y);
+            ctx.fillStyle = major ? 'rgba(245, 224, 152, 0.95)' : 'rgba(232, 238, 234, 0.88)';
+            ctx.fillText(p.name, pt.x, y);
+          }
+        }
+        // The Hero Path: broken after every warp point (the game marks the last point before fast travel) and at
+        // every change of layer; only the shown layer's parts. A dark casing under a green line, the newest point ringed.
+        if (st.hero && st.heroPoints) {
+          ctx.beginPath();
+          let pen = false, warped = false;
+          for (const [x, z, lay, warp] of st.heroPoints) {
+            if (lay !== st.layer) { pen = false; warped = !!warp; continue; }
+            const pt = m.latLngToContainerPoint([-z, x]);
+            if (!pen || warped) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+            pen = true;
+            warped = !!warp;
+          }
+          ctx.strokeStyle = 'rgba(5, 46, 22, 0.78)'; ctx.lineWidth = zoom >= 4 ? 6 : 5; ctx.stroke();
+          ctx.strokeStyle = 'rgba(74, 222, 128, 0.92)'; ctx.lineWidth = zoom >= 4 ? 3 : 2.3; ctx.stroke();
+          const last = st.heroPoints[st.heroPoints.length - 1];
+          if (last && last[2] === st.layer) {
+            const pt = m.latLngToContainerPoint([-last[1], last[0]]);
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+            ctx.fillStyle = '#4ade80'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#052e16'; ctx.stroke();
+          }
+        }
+        // Markers. Selected and hovered ones grow; ZGW chests not yet done get a gold ring; done ones fade with a check.
+        const scale = zoom <= 1 ? 0.8 : zoom <= 2 ? 0.92 : zoom >= 5 ? 1.15 : 1.02;
+        const next = [];
+        let count = 0;
+        const drawOne = mk => {
+          const pt = m.latLngToContainerPoint(at(mk));
+          if (!inView(pt)) return;
+          count++;
+          const isSel = st.selected === mk, isHov = st.hovered === mk, isDone = done(mk);
+          const r = 11 * scale * (isSel || isHov ? 1.25 : 1);
+          if (isSel) {
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, r * 1.55, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.25)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fde047'; ctx.stroke();
+          } else if (mk.cat === 'ZGW Custom Chest' && !isDone) {
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, r * 1.3, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(230, 198, 103, 0.2)'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(243, 214, 125, 0.8)'; ctx.stroke();
+          }
+          const img = iconImage(MapIcons.meta(mk.cat).url, () => canvas.schedule());
+          ctx.globalAlpha = isDone && !isSel ? 0.45 : 1;
+          if (img.complete && img.naturalWidth) ctx.drawImage(img, pt.x - r, pt.y - r, r * 2, r * 2);
+          else { ctx.beginPath(); ctx.arc(pt.x, pt.y, r * 0.7, 0, Math.PI * 2); ctx.fillStyle = MapIcons.meta(mk.cat).color; ctx.fill(); }
+          ctx.globalAlpha = 1;
+          if (isDone) {
+            const bx = pt.x + r * 0.72, by = pt.y + r * 0.68;
+            ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#16a34a'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = '#052e16'; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(bx - 2.8, by + 0.1); ctx.lineTo(bx - 0.7, by + 2.2); ctx.lineTo(bx + 3, by - 2);
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
+          }
+          next.push({ mk, x: pt.x, y: pt.y, r: Math.max(12, r) });
+        };
+        for (const mk of all()) if (mk !== st.selected && shown(mk)) drawOne(mk);
+        if (st.selected && st.selected.layer === st.layer) drawOne(st.selected);   // on top, even when filtered out
+        hits = next;
+        railStat.textContent = String(count);
+        // The live position: its recent trail and an arrow in the direction of travel.
+        if (st.live && st.player && st.player.layer === st.layer) {
+          if (st.trail.length > 1) {
+            ctx.beginPath();
+            let pen = false;
+            for (const p of st.trail) {
+              if (p.layer !== st.layer) { pen = false; continue; }
+              const pt = m.latLngToContainerPoint(at(p));
+              if (pen) ctx.lineTo(pt.x, pt.y); else ctx.moveTo(pt.x, pt.y);
+              pen = true;
+            }
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)'; ctx.lineWidth = 3; ctx.stroke();
+          }
+          const lp = m.latLngToContainerPoint(at(st.player));
+          ctx.beginPath(); ctx.arc(lp.x, lp.y, 17, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.24)'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#38bdf8'; ctx.stroke();
+          ctx.save(); ctx.translate(lp.x, lp.y); ctx.rotate(st.player.heading || 0);
+          ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8.5, 8); ctx.lineTo(0, 3.5); ctx.lineTo(-8.5, 8); ctx.closePath();
+          ctx.fillStyle = '#22d3ee'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+          ctx.restore();
+          ctx.font = '700 11px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('LIVE', lp.x, lp.y - 21);
+          ctx.fillStyle = '#7dd3fc'; ctx.fillText('LIVE', lp.x, lp.y - 21);
+        }
+      }).addTo(map);
+      const redraw = () => canvas.schedule();
+
+      function hitsAt(pt) {
+        return hits.map(t => ({ mk: t.mk, d: Math.hypot(pt.x - t.x, pt.y - t.y), r: t.r }))
+          .filter(t => t.d <= t.r).sort((a, b) => a.d - b.d).map(t => t.mk);
+      }
+      map.on('mousemove', e => {
+        coords.textContent = Math.round(e.latlng.lng) + ', ' + Math.round(-e.latlng.lat);
+        const found = hitsAt(e.containerPoint);
+        const mk = found[0] || null;
+        panel.style.cursor = mk ? 'pointer' : '';
+        if (mk !== st.hovered) { st.hovered = mk; redraw(); }
+        if (mk) {
+          tip.replaceChildren(h('strong', null, mk.name), h('span', null, mk.cat + (found.length > 1 ? ' · ' + (found.length - 1) + ' more here' : '')));
+          tip.style.left = (e.containerPoint.x + 16) + 'px';
+          tip.style.top = (e.containerPoint.y + 12) + 'px';
+          tip.hidden = false;
+        } else tip.hidden = true;
+      });
+      map.on('mouseout', () => { tip.hidden = true; if (st.hovered) { st.hovered = null; redraw(); } });
+      map.on('click', e => {
+        const found = hitsAt(e.containerPoint);
+        if (found.length > 1) { st.stack = found; st.selected = null; renderDetail(); redraw(); }
+        else if (found.length === 1) select(found[0], false);
+        else if (st.selected || st.stack) { st.selected = null; st.stack = null; renderDetail(); redraw(); }
+      });
+
+      // The detail card: one place, or the list of places under the click.
+      const layerName = key => (MAP_LAYERS.find(l => l[0] === key) || [key, key])[1];
       async function mark(m, value) {
         try {
           marks = (await post('/api/map/marks', { id: m.id, done: value })).marks;
-        } catch (e) { detail.append(h('div', null, e.message)); return; }
+        } catch (e) { detail.append(h('div', { class: 'bad' }, e.message)); return; }
         if (stale()) return;
-        filter();
-        if (m.layer === layer.value) select(m, false);
+        renderDetail(); renderDrawer(); redraw();
+      }
+      function renderDetail() {
+        const close = h('button', { class: 'cm-icon-btn', title: 'Close', 'aria-label': 'Close',
+          onclick: () => { st.selected = null; st.stack = null; renderDetail(); redraw(); } }, '✕');
+        if (st.stack) {
+          detail.replaceChildren(h('div', { class: 'cm-detail-head' }, h('div', { class: 'cm-grow' },
+            h('div', { class: 'cm-eyebrow' }, 'Overlapping places (' + st.stack.length + ')'), h('h3', null, 'Choose one')), close),
+            h('div', { class: 'cm-list' }, st.stack.map(m => row(m, () => select(m, false)))));
+          detail.hidden = false;
+          return;
+        }
+        const m = st.selected;
+        if (!m) { detail.hidden = true; detail.replaceChildren(); return; }
+        const isDone = done(m);
+        const coordText = [m.x, m.z, m.y].map(Math.round).join(', ');
+        const copy = h('button', { class: 'small', onclick: async () => {
+          try { await navigator.clipboard.writeText(coordText); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Copy failed'; }
+        } }, 'Copy coordinates');
+        detail.replaceChildren(
+          h('div', { class: 'cm-detail-head' }, h('img', { class: 'cm-detail-icon', src: MapIcons.meta(m.cat).url, alt: '' }),
+            h('div', { class: 'cm-grow' }, h('div', { class: 'cm-eyebrow' }, m.cat + ' · ' + layerName(m.layer)), h('h3', null, m.name)), close),
+          h('div', { class: 'cm-badge ' + (isDone ? 'done' : 'open') }, (isDone ? '✓ ' : '○ ') + visit(m)),
+          h('div', { class: 'cm-chips' }, m.source === 'ZGW' ? h('span', { class: 'cm-chip zgw' }, 'Added by ZGW') : '',
+            h('span', { class: 'cm-chip mono', title: 'X, Z, height' }, coordText)),
+          h('div', { class: 'cm-actions' },
+            h('button', { class: isDone ? '' : 'primary', onclick: () => mark(m, !isDone) }, isDone ? 'Mark as not done' : 'Mark as done'),
+            marked(m) ? h('button', { class: 'small', title: 'Go back to what the save says', onclick: () => mark(m, null) }, 'Clear my mark') : '',
+            copy, h('a', { class: 'btn small', href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place')));
+        detail.hidden = false;
+      }
+      function row(m, onclick) {
+        return h('button', { class: 'cm-row', onclick }, h('img', { src: MapIcons.meta(m.cat).url, alt: '' }),
+          h('div', { class: 'cm-grow' }, h('div', { class: 'cm-row-title' }, m.name), h('div', { class: 'cm-row-sub' }, m.cat + ' · ' + layerName(m.layer))),
+          done(m) ? h('span', { class: 'cm-tag done' }, 'Done') : m.source === 'ZGW' ? h('span', { class: 'cm-tag zgw' }, 'ZGW') : '');
       }
       function select(m, center = true) {
-        selected = m;
-        if (center) map.setView(at(m), 3);
-        if (focus) focus.remove();
-        focus = L.circleMarker(at(m), { radius: 10, color: '#fff', weight: 3, interactive: false }).addTo(map);
-        detail.replaceChildren(h('strong', null, m.name), h('div', null, m.kind, ' · ', visit(m)),
-          m.source === 'ZGW' ? h('div', { class: 'dim' }, 'Added by ZGW') : '',
-          h('div', { class: 'mono' }, [m.x, -m.z, m.y].map(Math.round).join(', ')),
-          h('div', { class: 'row' }, h('button', { onclick: () => mark(m, true) }, 'Mark as done'),
-            h('button', { onclick: () => mark(m, false) }, 'Mark as not done'),
-            marked(m) ? h('button', { onclick: () => mark(m, null) }, 'Clear my mark') : null),
-          h('a', { href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place'));
+        st.selected = m;
+        st.stack = null;
+        if (m.layer !== st.layer) setLayer(m.layer);
+        if (center) map.setView(at(m), Math.max(map.getZoom(), 3));
+        renderDetail();
+        redraw();
       }
-      function filter() {
-        const q = search.value.toLowerCase().trim();
-        const matches = all().filter(m => m.layer === layer.value && (!kind.value || kind.value === m.kind) &&
-          m.name.toLowerCase().includes(q) && !(hideDone.checked && done(m)));
-        points.clearLayers();
-        if (focus) focus.remove();
-        // A selected place on the shown layer stays selected, even when the filter now hides it.
-        const keep = selected && selected.layer === layer.value && all().includes(selected) ? selected : null;
-        selected = null;
-        detail.textContent = matches.length + ' places';
-        results.replaceChildren(...matches.map(m => {
-          L.circleMarker(at(m), { radius: 4, weight: 1.5, color: '#12201e', fillOpacity: 1,
-            fillColor: done(m) ? '#8be9bb' : '#ffda82' }).bindTooltip(h('span', null, m.name))
-            .on('click', () => select(m, false)).addTo(points);
-          return h('button', { onclick: () => select(m) }, m.name,
-            h('small', null, m.kind + ' · ' + Math.round(m.x) + ', ' + Math.round(-m.z)));
-        }));
-        if (keep) select(keep, false);
+
+      // The drawer's tools.
+      function layout() {
+        drawer.hidden = !st.drawer;
+        for (const b of railButtons) b.classList.toggle('active', st.drawer && b.dataset.tab === st.tab);
+        for (const b of layerButtons) {
+          const on = b.dataset.layer === st.layer;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', String(on));
+        }
+        hideButton.setAttribute('aria-pressed', String(st.hideDone));
+        hideButton.classList.toggle('on', st.hideDone);
+        liveButton.setAttribute('aria-pressed', String(st.live));
+        liveButton.classList.toggle('on', st.live);
+        liveDot.classList.toggle('live', st.live && !!st.player);
+        saveDot.classList.toggle('ok', !!progress.value);
+        saveLabel.textContent = progress.value ? progress.selectedOptions[0].textContent : 'Choose save';
+        renderDrawer();
+        map.invalidateSize();
       }
-      function drawTiles() {
-        if (tiles) tiles.remove();
-        const key = layer.value;
-        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + key + '/{z}/{x}/{y}'),
-          { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 5, maxZoom: 6 }).addTo(map);
+      function toggle(label, checked, onchange) {
+        return h('label', { class: 'cm-toggle' }, h('span', null, label), h('input', { type: 'checkbox', checked, onchange: e => onchange(e.target.checked) }));
       }
-      function switchLayer() { drawTiles(); drawNames(); filter(); drawHero(); }
+      function renderDrawer() {
+        if (!st.drawer) return;
+        const [eyebrow, title] = MAP_TABS[st.tab];
+        drawerEyebrow.textContent = eyebrow;
+        drawerTitle.textContent = title;
+        const body = { filters: filtersTab, search: searchTab, hero: heroTab, live: liveTab, sync: syncTab }[st.tab]();
+        drawerBody.replaceChildren(...[body].flat().filter(Boolean));
+      }
+      function counts() {
+        const out = new Map();
+        for (const m of all()) {
+          if (!out.has(m.cat)) out.set(m.cat, { total: 0, done: 0 });
+          const c = out.get(m.cat);
+          c.total++;
+          if (done(m)) c.done++;
+        }
+        return out;
+      }
+      const chestCats = ['Treasure Chest', 'ZGW Custom Chest'];
+      function setCats(list) {
+        enabled.clear();
+        for (const c of list) enabled.add(c);
+        keep('cats', [...enabled]);
+        if (chestCats.some(c => enabled.has(c))) loadChests();
+        renderDrawer();
+        redraw();
+      }
+      function filtersTab() {
+        const c = counts();
+        // A chest category is offered before the chests are read; ZGW's only while ZGW is on.
+        const has = cat => c.has(cat) || (!st.chests && (cat === 'Treasure Chest' || (cat === 'ZGW Custom Chest' && data.source === 'ZGW')));
+        const groups = MapIcons.groups.map(g => {
+          const items = g.items.filter(it => has(it.cat));
+          if (!items.length) return null;
+          const folded = collapsed.has(g.id);
+          return h('div', { class: 'cm-group' },
+            h('div', { class: 'cm-group-head' },
+              h('button', { class: 'cm-link cm-group-name', 'aria-expanded': String(!folded), onclick: () => {
+                if (folded) collapsed.delete(g.id); else collapsed.add(g.id);
+                keep('collapsed', [...collapsed]);
+                renderDrawer();
+              } }, (folded ? '▸ ' : '▾ ') + g.label),
+              h('span', null, h('button', { class: 'cm-link', onclick: () => setCats([...enabled, ...items.map(i => i.cat)]) }, 'All'),
+                h('button', { class: 'cm-link', onclick: () => setCats([...enabled].filter(x => !items.some(i => i.cat === x))) }, 'None'))),
+            folded ? null : h('div', { class: 'cm-cats' }, items.map(it => {
+              const n = c.get(it.cat) || { total: 0, done: 0 };
+              const on = enabled.has(it.cat);
+              return h('button', { class: 'cm-cat' + (on ? ' on' : ''), 'aria-pressed': String(on),
+                onclick: () => setCats(on ? [...enabled].filter(x => x !== it.cat) : [...enabled, it.cat]) },
+                h('img', { src: it.url, alt: '' }), h('span', { class: 'cm-cat-name' }, it.cat),
+                h('span', { class: 'cm-cat-count' + (n.total && n.done >= n.total ? ' all' : '') },
+                  chestCats.includes(it.cat) && !st.chests ? '…' : n.done ? n.done + '/' + n.total : String(n.total)));
+            })));
+        });
+        const present = MapIcons.groups.flatMap(g => g.items.map(i => i.cat)).filter(has);
+        return [h('div', { class: 'cm-toolbar' },
+          h('button', { class: 'small primary', onclick: () => setCats(MapIcons.defaults) }, 'Core'),
+          h('button', { class: 'small', onclick: () => setCats(present) }, 'Show all'),
+          h('button', { class: 'small', onclick: () => setCats([]) }, 'Hide all')),
+          toggle('Hide done places', st.hideDone, setHideDone),
+          toggle('Place names', st.labels, v => { st.labels = v; keep('labels', v); redraw(); }),
+          ...groups];
+      }
+      function searchTab() {
+        const results = h('div', { class: 'cm-list' });
+        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search places and chests', 'aria-label': 'Search places and chests',
+          value: st.search, oninput: () => { st.search = input.value; fill(); } });
+        function fill() {
+          const q = st.search.trim().toLowerCase();
+          if (!q) {
+            results.replaceChildren(h('p', { class: 'dim' }, 'Search any shrine, lightroot, tower, cave, town or landmark' +
+              (st.chests ? ', or a chest by its contents.' : '. Turn on a chest category to search chests too.')));
+            return;
+          }
+          const found = all().filter(m => (m.name + ' ' + m.cat).toLowerCase().includes(q))
+            .sort((a, b) => (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
+          results.replaceChildren(h('div', { class: 'dim' }, found.length > 100 ? 'First 100 of ' + found.length : found.length + ' found'),
+            ...found.slice(0, 100).map(m => row(m, () => select(m))));
+        }
+        fill();
+        setTimeout(() => input.focus(), 0);
+        return [input, results];
+      }
+      function heroTab() {
+        return [h('p', { class: 'dim' }, 'The route the game records as you play, from the save chosen under Save. It breaks at every fast travel; the green dot is the newest point.'),
+          toggle("Show Hero's Path", st.hero, v => { st.hero = v; keep('hero', v); loadHero(); }), heroNote,
+          progress.value ? null : h('button', { onclick: () => { st.tab = 'sync'; layout(); } }, 'Choose a save…')];
+      }
+      function liveTab() {
+        return [h('p', { class: 'dim' }, "Follows Link while TotK Recomp runs on this PC, from the game's position feed. The map switches layer with him."),
+          toggle('Follow live position', st.live, setLive),
+          toggle('Keep Link centred', st.follow, v => { st.follow = v; }),
+          liveNote];
+      }
+      function syncTab() {
+        return [h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Save'), progress, slot, saveNote),
+          h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Map'), source, story, h('small', { class: 'dim' }, status.textContent),
+            h('div', { class: 'row' }, choose, vanillaButton)),
+          h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Old ZGW map'),
+            h('p', { class: 'dim' }, 'Bring your marks and settings over from the old ZGW Complete Map (its map-progress.json).'), importButton, importNote)];
+      }
+
+      function setLayer(key) {
+        if (!MAP_LAYERS.some(l => l[0] === key) || key === st.layer) return;
+        st.layer = key;
+        if (st.selected && st.selected.layer !== key) { st.selected = null; renderDetail(); }
+        drawTiles();
+        layout();
+        redraw();
+      }
+      function setHideDone(v) { st.hideDone = v; keep('hide_done', v); layout(); redraw(); }
+
+      // Chests load on request, the first time in a few seconds.
       let chestsLoading = null;
-      async function loadChests(then) {
-        if (chestBox.checked && !chestList && chestsLoading) { await chestsLoading; if (stale()) return; }
-        if (chestBox.checked && !chestList) {
-          let finish;
-          chestsLoading = new Promise(r => { finish = r; });
-          try { await fetchChests(); } finally { chestsLoading = null; finish(); }
-          if (stale() || !chestList) return;
-        }
-        filter();
-        if (then) then();
+      function loadChests() {
+        if (st.chests) return Promise.resolve();
+        if (!chestsLoading) chestsLoading = (async () => {
+          try {
+            const list = (await post('/api/map/chests', { v: data.fingerprint })).chests;
+            // Imported marks for chests resolve once the chests are known.
+            const fresh = (await get('/api/map/marks').catch(() => ({ marks }))).marks;
+            if (stale()) return;
+            st.chests = list;
+            marks = fresh;
+            keep('chests', true);
+            renderDrawer(); renderDetail(); redraw();
+          } catch (e) { if (!stale()) status.textContent = e.message; }
+          finally { chestsLoading = null; }
+        })();
+        return chestsLoading;
       }
-      async function fetchChests() {
-        detail.textContent = 'Reading chests…';
-        try {
-          chestList = (await post('/api/map/chests', { v: data.fingerprint })).chests;
-          if (!kind.querySelector('option[value="Chest"]')) kind.append(h('option', { value: 'Chest' }, 'Chest'));
-          // Imported marks for chests resolve once the chests are known.
-          marks = (await get('/api/map/marks').catch(() => ({ marks }))).marks;
-        } catch (e) { if (!stale()) detail.textContent = e.message; }
-      }
-      function drawHero() {
-        trail.clearLayers();
-        if (!heroBox.checked || !heroPoints) return;
-        // Break the line after every warp point (the game marks the last point before fast travel) and at every
-        // change of layer; show only the selected layer's parts.
-        let run = [], warped = false;
-        const flush = () => { if (run.length > 1) L.polyline(run, { color: '#ff8a3d', weight: 2, opacity: 0.85, interactive: false }).addTo(trail); run = []; };
-        for (const [x, z, lay, warp] of heroPoints) {
-          if (lay !== layer.value || warped) flush();
-          if (lay === layer.value) run.push(at({ x, z }));
-          warped = !!warp;
-        }
-        flush();
-        const last = heroPoints[heroPoints.length - 1];
-        if (last && last[2] === layer.value)
-          L.circleMarker(at({ x: last[0], z: last[1] }), { radius: 5, color: '#ff8a3d', fillOpacity: 1, interactive: false }).addTo(trail);
-      }
+
+      let heroSeq = 0;
       async function loadHero() {
         const request = ++heroSeq;
-        heroPoints = null;
-        drawHero();
+        st.heroPoints = null;
+        redraw();
         heroNote.textContent = '';
         const id = progress.value;
-        if (!heroBox.checked) return;
-        if (!id) { heroNote.textContent = 'Choose a save to show its Hero Path.'; return; }
+        if (!st.hero) return;
+        if (!id) { heroNote.textContent = 'Choose a save under Save to show its Hero Path.'; return; }
         heroNote.textContent = 'Reading the Hero Path…';
         try {
           const r = await post('/api/map/hero', { slot: slot.value || null,
             user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
           if (request !== heroSeq || stale()) return;
-          heroPoints = r.points;
-          heroNote.textContent = heroPoints && heroPoints.length ? heroPoints.length + ' points. The dot is the newest.' : 'This slot has no Hero Path.';
-          drawHero();
+          st.heroPoints = r.points;
+          heroNote.textContent = st.heroPoints && st.heroPoints.length ? st.heroPoints.length + ' points.' : 'This slot has no Hero Path.';
+          redraw();
         } catch (e) { if (request === heroSeq) heroNote.textContent = e.message; }
       }
+      let generation = 0;
       async function loadFlags() {
         const request = ++generation;
-        const keep = selected;
         const id = progress.value;
         slot.hidden = !id;
-        flags = {};
+        st.flags = {};
         saveNote.textContent = id ? 'Reading progress…' : '';
-        function update() { filter(); if (keep && keep.layer === layer.value) select(keep, false); }
-        update();
+        layout(); renderDetail(); redraw();
         if (!id) { loadHero(); return; }
         try {
           const result = await post('/api/map/progress', { v: data.fingerprint, slot: slot.value || null,
@@ -309,11 +631,9 @@ Companion.page('map', {
           if (request !== generation || stale()) return;
           if (!slot.value) slot.replaceChildren(...result.slots.map(s => h('option', null, s)));
           loadHero();
-          flags = result.flags;
-          saveNote.textContent = 'Green marks visited or done places. Gold includes unknown visits.';
-          const active = selected;
-          filter();
-          if (active) select(active, false);
+          st.flags = result.flags;
+          saveNote.textContent = 'Places this save visited show as done. Your own marks win.';
+          layout(); renderDetail(); redraw();
         } catch (e) { if (request === generation) saveNote.textContent = e.message; }
       }
       get('/api/saves').then(({ profile: p }) => {
@@ -324,43 +644,59 @@ Companion.page('map', {
         }
         for (const b of p.backups) progress.append(h('option', { value: b.name }, b.label || b.name));
       }).catch(() => { saveNote.textContent = 'Saves unavailable.'; });
+
+      // The live position, asked for every half second while the page follows it.
       const client = crypto.randomUUID().replaceAll('-', '');
-      let liveSeq = 0;
+      let liveSeq = 0, liveTimer;
+      function setLive(v) {
+        st.live = v;
+        if (v) track(); else stopLive();
+        layout();
+      }
       function stopLive() {
         ++liveSeq;
         clearTimeout(liveTimer);
-        if (player) player.remove();
-        player = null;
+        st.player = null;
+        st.trail = [];
         liveNote.textContent = '';
+        redraw();
         post('/api/map/live', { client, follow: false }).catch(() => {}); // expiry also covers a closed window
       }
       async function track() {
-        if (!live.checked || stale()) { stopLive(); return; }
-        const seq = ++liveSeq;
+        if (!st.live || stale()) { stopLive(); return; }
+        const n = ++liveSeq;
         let pos, error;
         try { pos = (await post('/api/map/live', { client, follow: true })).position; }
         catch (e) { error = e.message; }
-        if (seq !== liveSeq || !live.checked || stale()) return;
+        if (n !== liveSeq || !st.live || stale()) return;
         if (pos) {
           liveNote.textContent = '';
-          const key = Object.keys(data.layers).find(k => data.layers[k].toLowerCase() === String(pos.layer).toLowerCase());
-          if (key && key !== layer.value) { layer.value = key; switchLayer(); }
-          if (player) player.setLatLng(at(pos));
-          else player = L.circleMarker(at(pos), { color: '#fff', fillColor: '#168eff', fillOpacity: 1, radius: 8 }).addTo(map);
-          map.panTo(at(pos), { animate: false });
+          const key = (MAP_LAYERS.find(l => l[1].toLowerCase() === String(pos.layer).toLowerCase()) || [])[0];
+          const prev = st.player;
+          const moved = prev ? Math.hypot(pos.x - prev.x, pos.z - prev.z) : 0;
+          st.player = { x: pos.x, y: pos.y, z: pos.z, layer: key || st.layer,
+            heading: moved > 0.5 ? Math.atan2(pos.x - prev.x, -(pos.z - prev.z)) : prev ? prev.heading : 0 };
+          if (!prev || moved > 2) {
+            st.trail.push({ x: pos.x, z: pos.z, layer: st.player.layer });
+            if (st.trail.length > 600) st.trail.shift();
+          }
+          if (key && key !== st.layer) setLayer(key);
+          if (st.follow) map.panTo(at(pos), { animate: false });
         } else {
-          if (player) player.remove();
-          player = null;
+          st.player = null;
           liveNote.textContent = error || 'Waiting for a position. Load a save to begin. Older builds need the in-game feed enabled.';
         }
+        liveDot.classList.toggle('live', !!st.player);
+        redraw();
         liveTimer = setTimeout(track, 500);
       }
-      // Links of the old ZGW-based map: ?chest=<actor hash>, ?marker=<its ID>, ?layer=surface|sky|depths and a view
-      // from x (north-south), y (east-west) and zoom z. Its marker IDs resolve as api_map.legacy_target says.
+
+      // Links: ours (?id=) and the old ZGW-based map's: ?chest=<actor hash>, ?marker=<its ID>, ?layer=surface|sky|depths
+      // and a view from x (north-south), y (east-west) and zoom z. Its marker IDs resolve as api_map.legacy_target says.
       let want = keepId || args.get('id') || '';
       const oldId = !want && (args.get('chest') ? 'zgw:' + args.get('chest').toLowerCase() : args.get('marker') || '');
       const oldLayer = { surface: 'G', sky: 'S', depths: 'U' }[args.get('layer')];
-      if (oldLayer && data.layers[oldLayer]) layer.value = oldLayer;
+      if (oldLayer) st.layer = oldLayer;
       let oldChest = null;
       if (oldId) {
         const place = /^rom:loc:(\w+)$/.exec(oldId);
@@ -373,40 +709,35 @@ Companion.page('map', {
       const kept = !!keepId;
       keepId = null;
       const linked = data.markers.find(m => m.id === want);
-      if (linked) layer.value = linked.layer;
-      switchLayer();
+      if (linked) st.layer = linked.layer;
+      drawTiles();
+      layout();
       if (!want && !oldChest && args.get('x') && args.get('y')) {
         const view = [Number(args.get('x')), Number(args.get('y'))], zoom = Number(args.get('z') || 2);
         if (view.every(Number.isFinite)) map.setView(view, Number.isFinite(zoom) ? zoom : 2);
       }
+      const unavailable = text => { detail.replaceChildren(h('div', { class: 'cm-detail-head' }, h('p', { class: 'cm-grow' }, text))); detail.hidden = false; };
+      const zgwOnly = 'This place comes from ZGW. Choose Vanilla + ZGW under Save to see it.';
+      const chestLink = (test, fromZgw) => {
+        loadChests().then(() => {
+          if (stale()) return;
+          const chest = (st.chests || []).filter(test);
+          if (chest.length !== 1) { unavailable(fromZgw && data.source !== 'ZGW' ? zgwOnly : 'This place is unavailable on this map.'); return; }
+          if (!enabled.has(chest[0].cat)) setCats([...enabled, chest[0].cat]);
+          select(chest[0]);
+        });
+      };
       if (linked) select(linked);
-      else if (oldChest) {
-        chestBox.checked = true;
-        loadChests(() => {
-          const chest = (chestList || []).filter(m => m.id.endsWith('/TBox/' + oldChest));
-          if (chest.length !== 1) {
-            detail.textContent = data.source === 'ZGW' ? 'This place is unavailable on this map.' :
-              'This place comes from ZGW. Choose Vanilla + ZGW under map data to see it.';
-            return;
-          }
-          layer.value = chest[0].layer; switchLayer(); select(chest[0]);
-        });
-      } else if (/^ZGW\//.test(want) && data.source !== 'ZGW') {
-        // A saved link to mod-only content never loads ZGW by itself.
-        detail.textContent = 'This place comes from ZGW. Choose Vanilla + ZGW under map data to see it.';
-      } else if (/^(ZGW\/)?(MainField|MinusField)\/TBox\/\d+$/.test(want)) {
-        chestBox.checked = true;
-        loadChests(() => {
-          const chest = (chestList || []).find(m => m.id === want);
-          if (!chest) { detail.textContent = 'This place is unavailable on this map.'; return; }
-          layer.value = chest.layer; switchLayer(); select(chest);
-        });
-      } else if (want) detail.textContent = kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.';
-      if (chestBox.checked && !chestList && !chestsLoading) loadChests();
-      if (heroBox.checked) loadHero();
+      else if (oldChest) chestLink(m => m.id.endsWith('/TBox/' + oldChest), true);
+      else if (/^ZGW\//.test(want) && data.source !== 'ZGW') unavailable(zgwOnly);   // a saved link never loads ZGW by itself
+      else if (/^(ZGW\/)?(MainField|MinusField)\/TBox\/\d+$/.test(want)) chestLink(m => m.id === want, false);
+      else if (want) unavailable(kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.');
+      if (enabled.has('Treasure Chest') || (enabled.has('ZGW Custom Chest') && data.source === 'ZGW')) loadChests();
+      if (st.hero) loadHero();
+
       const remove = () => {
-        if (live.checked) stopLive();
-        live.checked = false;
+        if (st.live) stopLive();
+        st.live = false;
         observer.disconnect();
         map.remove();
         window.removeEventListener('hashchange', remove);
@@ -415,6 +746,6 @@ Companion.page('map', {
       return remove;
     }
     open({});
-    return h('div', { class: 'atlas-page' }, h('div', { class: 'row' }, h('h1', null, 'Compendium'), status, vanillaButton, choose), main);
+    return h('div', { class: 'atlas-page' }, root);
   }
 });
