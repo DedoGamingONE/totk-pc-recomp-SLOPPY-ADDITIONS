@@ -69,6 +69,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Teleport to the free camera (game 1.2.1 and 1.4.3, new):** while the free camera flies, hold ZL+ZR and press the
   bottom face button (LT+RT+A on an Xbox pad), or press T, and Link appears where the camera is, with the free camera
   switched off. Any distance; from high up he falls. Both are rebindable on the Keybinds tab.
+- **Scene effects measure distance correctly:** ambient occlusion, reflections, bounce light, contact shadows, light
+  beams, sun rays, motion blur, photo depth of field and placed lights placed everything one metre too close to the
+  camera, because the game's depth starts at its near plane and not at the camera. Near the camera that made occlusion
+  wider and contact shadows longer than set, and ambient occlusion drew the flat facets of distant rock faces. The
+  facets are gone; the rest changes only slightly.
 - **Hardware ray tracing no longer slows the frame rate on a fast graphics card (experimental feature):** turning it
   on used to switch off the renderer's recorder thread, which cost 6 to 10 % of the frame rate whatever the ray tracing
   itself did. The thread now stays on. Ray tracing is still marked as broken (flickering shadows) and stays off by

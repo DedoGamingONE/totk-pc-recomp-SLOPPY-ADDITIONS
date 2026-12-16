@@ -15,6 +15,13 @@ void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]) {
     out[2] = m[2] * v[0] + m[6] * v[1] + m[10] * v[2];
 }
 
+float vk_depth_near(float znear) {
+    static int mode = -1;
+    int m = __atomic_load_n(&mode, __ATOMIC_RELAXED);
+    if (m < 0) m = rt_knob("DEPTH_NEAR", "1"), __atomic_store_n(&mode, m, __ATOMIC_RELAXED);
+    return RT_KNOB_ON(m) && znear > 0.0f ? znear : 0.0f;
+}
+
 int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f) {
     memset(f, 0, sizeof *f);
     if (!c4 || !mem_guest_readable(c4, VK_C4_BYTES)) return 0;

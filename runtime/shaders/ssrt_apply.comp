@@ -15,7 +15,12 @@ layout(push_constant) uniform ApplyPC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
     vec4 opt;    // x: ssr_on (0/1), y: ssgi_bounce (0..2), z: zfar, w: debug (0=composite, 1=SSR, 2=SSGI, 3=both,
                  // 4=the environment cube alone, as ssrt_ssr.comp wrote it)
+    vec4 depth;  // x: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.opt.z - pc.depth.x) + pc.depth.x; }
 
 // 2x2 joint-bilateral depth-weighted upsample from half-res to full-res
 void upsample_bilateral(ivec2 fpx, float z0, out vec4 ssr_out, out vec4 ssgi_out) {
@@ -35,7 +40,7 @@ void upsample_bilateral(ivec2 fpx, float z0, out vec4 ssr_out, out vec4 ssgi_out
             ivec2 q = clamp(h0 + ivec2(dx, dy), ivec2(0), hlim);
             float bw = (dx == 0 ? 1.0 - fr.x : fr.x) * (dy == 0 ? 1.0 - fr.y : fr.y);
             float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
-            float dz = (dq > 0.0 && dq < 0.999) ? abs(dq * pc.opt.z - z0) * inv_dz : 10.0;
+            float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 10.0;
             float w = bw * exp(-dz * dz * 3.0) + 1e-4;
             if (pc.opt.x > 0.5) ssr_out += texelFetch(u_ssr, q, 0) * w;
             if (pc.opt.y > 0.001) ssgi_out += texelFetch(u_ssgi, q, 0) * w;
@@ -60,7 +65,7 @@ void main() {
         return;
     }
 
-    float z0 = d0 * pc.opt.z;
+    float z0 = lin_z(d0);
     vec4 ssr, ssgi;
     upsample_bilateral(px, z0, ssr, ssgi);
 
