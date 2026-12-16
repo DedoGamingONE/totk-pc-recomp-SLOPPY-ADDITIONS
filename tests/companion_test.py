@@ -13,6 +13,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -75,6 +76,14 @@ class ServerTest(Served):
         for bad in ('/../server.py', '/%2e%2e/server.py', '/..%5cserver.py', '/web/../../server.py'):
             self.assertEqual(request(self.app, 'GET', bad)[0], 404, bad)
         self.assertEqual(request(self.app, 'GET', '/app.js')[0], 200)
+
+    def test_info_labels_the_version(self):
+        # The window shows players the bare number (AGENTS.md, "Writing"); the full string stays for reports.
+        with mock.patch.object(server, 'version', return_value='1.5.1-custom+2942e30c'):
+            st, info = request(self.app, 'GET', '/api/info', self.app.token)
+        self.assertEqual((st, info['version'], info['label']), (200, '1.5.1-custom+2942e30c', '1.5.1'))
+        with mock.patch.object(server, 'version', return_value='1.5.1-map-story+2942e30c'):
+            self.assertEqual(request(self.app, 'GET', '/api/info', self.app.token)[1]['label'], '1.5.1 (map-story)')
 
     def test_unknown_call(self):
         self.assertEqual(request(self.app, 'GET', '/api/nothing', self.app.token)[0], 404)

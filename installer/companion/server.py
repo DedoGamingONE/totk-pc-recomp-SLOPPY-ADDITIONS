@@ -301,6 +301,9 @@ def _info(app, query, body):
         profile = current_profile(app)[0] or profile
     except (ImportError, OSError):
         pass
-    return 200, {'version': version(), 'install': str(app.install) if app.install else None,
+    from ..updatecheck import display_version      # players see the bare number; version stays for reports
+    full = version()
+    return 200, {'version': full, 'label': display_version(full) if full else None,
+                 'install': str(app.install) if app.install else None,
                  'profile': str(profile) if profile else None, 'state': str(app.state),
                  'install_ok': bool(app.install and paths.is_install(app.install))}

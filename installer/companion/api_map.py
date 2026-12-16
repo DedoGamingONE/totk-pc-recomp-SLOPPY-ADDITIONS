@@ -219,10 +219,10 @@ def regions(rf, messages):
     return sorted(out, key=lambda r: (r['layer'], r['name']))
 
 
-PLACES_FORMAT = 9   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
+PLACES_FORMAT = 10  # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
                     # 6: Goddess statues, Gloom spawn, Koltin, temple bosses, gates, elevators, minigames, Zonaite;
                     # 7: temple boss tracks; 8: temple chests and locks;
-                    # 9: temple placements and floor boxes
+                    # 9: temple placements and floor boxes; 10: the castle placed by its repeated chests
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1

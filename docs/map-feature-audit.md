@@ -272,7 +272,9 @@ whose `GameDataForLoadLargeDungeon` actor sets InLargeDungeon<temple>), turned a
 in world coordinates. `map_temples.placement` finds the turn and move: the scene's LocationArea and the world's both list
 the temple's markers under LargeDungeon<scene>, and its travel gate (`DgnObj_WarpPoint_*` named LargeDungeon<scene>)
 stands in both with its rotation. Every pair of markers matched to an equally distant world pair, and the gate, proposes
-a placement; the one that puts the most markers on a world marker (within 2 units) wins, the gate on a tie.
+a placement; the one that puts the most markers on a world marker (within 2 units) wins, the gate on a tie. A scene
+with no such placement but at least three chests repeated in MainField at one offset (Hyrule Castle) is placed
+unturned at that offset (map_places.place_temples).
 
 | Temple | Turn | Move | Markers that agree |
 | --- | --- | --- | --- |
@@ -280,7 +282,7 @@ a placement; the one that puts the most markers on a world marker (within 2 unit
 | Fire | 45° | (1348.8, -618.0, -2822.8) | 2, and the gate gives the same |
 | Water | 160° | (3382.4, 1827.4, -732.2) | 3; the gate's position agrees, its model is turned 180° |
 | Lightning | 90° | (-4538.6, 28.7, 3611.6) | 8 of 9; the seven GerudoPyramidDungeon spots agree too |
-| Hyrule Castle | none | | its one marker does not match its world copy |
+| Hyrule Castle | 0° | (-214.0, 214.8, -1021.4) | its one marker does not match its world copy; the move is the shared offset of the 4 chests MainField repeats, and the castle chests fall inside its floor boxes |
 
 The same on 1.2.1 and 1.4.3. A save on the Lightning Temple's entrance floor (world -4523.4, 134.49, 3615.49) maps to
 its 1F and onto the drawn entrance room; another slot's save maps onto the drawn 5F walkway.
@@ -361,6 +363,5 @@ import changed nothing.
 
 ## Open
 
-The Linux desktop remains open. Hyrule Castle's floors have no world placement, so the live and save positions do not
-show on them. The release checks and what they did not cover are in
+The Linux desktop remains open. The release checks and what they did not cover are in
 [map-release-checks.md](map-release-checks.md).
