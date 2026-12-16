@@ -4,6 +4,17 @@
 #include "ui_text_langs.h"
 
 const char *const text_ru[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Дисплей",
+    [UI_MENU_TAB_PERFORMANCE] = "Производительность",
+    [UI_MENU_TAB_IMAGE] = "Качество изображения",
+    [UI_MENU_TAB_COLOR_HDR] = "Цвет и HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Игра и сохранения",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Камера и фото",
+    [UI_MENU_GROUP_PLAY] = "Игра",
+    [UI_MENU_GROUP_CONTENT] = "Контент",
+    [UI_MENU_SEARCH_HINT] = "Найти настройку (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Перейти к разделу",
+    [UI_MENU_CHANGED_MARK] = "изменено",
     [UI_MENU_GAMEPAD_ONLY] = "Только геймпад",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Пока подключён геймпад, игра игнорирует клавиатуру и мышь. F1 и F10 по-прежнему работают.",
     SWKBD("Ввод текста", "Введите имя", "Лошадь", "ОК", "Отмена", "Контроллер: A — ОК, B — отмена"),
@@ -1492,6 +1503,17 @@ const char *const text_ru[UI_TEXT_COUNT] = {
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Tela",
+    [UI_MENU_TAB_PERFORMANCE] = "Desempenho",
+    [UI_MENU_TAB_IMAGE] = "Qualidade de imagem",
+    [UI_MENU_TAB_COLOR_HDR] = "Cor e HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Jogo e salvamentos",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Câmera e foto",
+    [UI_MENU_GROUP_PLAY] = "Jogo",
+    [UI_MENU_GROUP_CONTENT] = "Conteúdo",
+    [UI_MENU_SEARCH_HINT] = "Encontrar uma opção (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Ir para a seção",
+    [UI_MENU_CHANGED_MARK] = "alterado",
     [UI_MENU_GAMEPAD_ONLY] = "Apenas controle",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Ignora o teclado e o mouse no jogo enquanto um controle estiver conectado. F1 e F10 continuam funcionando.",
     SWKBD("Inserir texto", "Insira um nome", "Cavalo", "OK", "Cancelar", "Controle: A = OK, B = Cancelar"),
@@ -3006,6 +3028,17 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Anzeige",
+    [UI_MENU_TAB_PERFORMANCE] = "Leistung",
+    [UI_MENU_TAB_IMAGE] = "Bildqualität",
+    [UI_MENU_TAB_COLOR_HDR] = "Farbe und HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Spiel und Spielstände",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Kamera und Foto",
+    [UI_MENU_GROUP_PLAY] = "Spiel",
+    [UI_MENU_GROUP_CONTENT] = "Inhalte",
+    [UI_MENU_SEARCH_HINT] = "Einstellung suchen (Strg+F)",
+    [UI_MENU_SECTIONS] = "Zu Abschnitt springen",
+    [UI_MENU_CHANGED_MARK] = "geändert",
     [UI_MENU_GAMEPAD_ONLY] = "Nur Controller",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Solange ein Controller verbunden ist, ignoriert das Spiel Tastatur und Maus. F1 und F10 bleiben aktiv.",
     SWKBD("Texteingabe", "Gib einen Namen ein", "Pferd", "OK", "Abbrechen", "Controller: A = OK, B = Abbrechen"),
@@ -4711,6 +4744,17 @@ const char *const text_de[UI_TEXT_COUNT] = {
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Affichage",
+    [UI_MENU_TAB_PERFORMANCE] = "Performances",
+    [UI_MENU_TAB_IMAGE] = "Qualité d’image",
+    [UI_MENU_TAB_COLOR_HDR] = "Couleur et HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Jeu et sauvegardes",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Caméra et photo",
+    [UI_MENU_GROUP_PLAY] = "Jeu",
+    [UI_MENU_GROUP_CONTENT] = "Contenu",
+    [UI_MENU_SEARCH_HINT] = "Chercher un réglage (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Aller à la section",
+    [UI_MENU_CHANGED_MARK] = "modifié",
     [UI_MENU_GAMEPAD_ONLY] = "Manette uniquement",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Le jeu ignore le clavier et la souris tant qu’une manette est connectée. F1 et F10 restent disponibles.",
     SWKBD("Saisie de texte", "Entrez un nom", "Cheval", "OK", "Annuler", "Manette : A = OK, B = Annuler"),
@@ -6442,6 +6486,17 @@ const char *const text_fr[UI_TEXT_COUNT] = {
 };
 
 const char *const text_es[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Pantalla",
+    [UI_MENU_TAB_PERFORMANCE] = "Rendimiento",
+    [UI_MENU_TAB_IMAGE] = "Calidad de imagen",
+    [UI_MENU_TAB_COLOR_HDR] = "Color y HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Juego y guardado",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Cámara y foto",
+    [UI_MENU_GROUP_PLAY] = "Juego",
+    [UI_MENU_GROUP_CONTENT] = "Contenido",
+    [UI_MENU_SEARCH_HINT] = "Buscar un ajuste (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Ir a la sección",
+    [UI_MENU_CHANGED_MARK] = "cambiado",
     [UI_MENU_GAMEPAD_ONLY] = "Solo mando",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "El juego ignora el teclado y el ratón mientras haya un mando conectado. F1 y F10 siguen funcionando.",
     SWKBD("Introducir texto", "Introduce un nombre", "Caballo", "Aceptar", "Cancelar", "Mando: A = Aceptar, B = Cancelar"),
@@ -8155,6 +8210,17 @@ const char *const text_es[UI_TEXT_COUNT] = {
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Schermo",
+    [UI_MENU_TAB_PERFORMANCE] = "Prestazioni",
+    [UI_MENU_TAB_IMAGE] = "Qualità immagine",
+    [UI_MENU_TAB_COLOR_HDR] = "Colore e HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Gioco e salvataggi",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Telecamera e foto",
+    [UI_MENU_GROUP_PLAY] = "Gioco",
+    [UI_MENU_GROUP_CONTENT] = "Contenuti",
+    [UI_MENU_SEARCH_HINT] = "Cerca un'impostazione (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Vai alla sezione",
+    [UI_MENU_CHANGED_MARK] = "modificato",
     [UI_MENU_GAMEPAD_ONLY] = "Solo controller",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Il gioco ignora mouse e tastiera quando è collegato un controller. F1 e F10 restano attivi.",
     SWKBD("Inserimento testo", "Inserisci un nome", "Cavallo", "OK", "Annulla", "Controller: A = OK, B = Annulla"),

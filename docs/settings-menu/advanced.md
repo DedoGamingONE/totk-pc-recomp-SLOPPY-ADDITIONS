@@ -2,7 +2,7 @@
 
 This tab sits in the **System** group of the left rail; **F1** opens the menu.
 
-[← previous tab](general.md) · [All tabs](../settings-menu.md) · [next tab →](amiibo.md)
+[← previous tab](general.md) · [All tabs](../settings-menu.md)
 
 ![Advanced tab](../images/tabs/advanced.png)
 

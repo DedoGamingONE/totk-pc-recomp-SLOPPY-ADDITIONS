@@ -2,7 +2,7 @@
 
 This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 
-[← previous tab](screen.md) · [All tabs](../settings-menu.md) · [next tab →](anti-aliasing.md)
+[← previous tab](image-quality.md) · [All tabs](../settings-menu.md) · [next tab →](color--hdr.md)
 
 ![Lighting tab](../images/tabs/lighting.png)
 

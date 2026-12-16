@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <string>
+#include <unordered_map>
+
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -196,6 +199,8 @@ struct UiState {
     DescEntry desc_focus;
     DescEntry desc_first;
     DescEntry desc_visible;
+    char desc_page[48];       // the page the shown description came from
+    bool desc_follow_first;   // opt_desc_follow_first: this frame shows the first row's description
 
     DrawerState drawer;
     EditorState editor;
@@ -203,6 +208,64 @@ struct UiState {
     uint64_t save_deadline_ns;
     bool save_warned;
 };
+
+// ---- Capture (opt_capture): the rows a page would draw, reported instead of drawn, for the menu's search index.
+static struct {
+    OptCaptureFn fn;
+    void *ctx;
+    char group[128];
+} g_cap;
+
+// ---- Section shortcuts: the headings of each page (opt_group) and the row that follows each one, taken while the page
+// is drawn and shown by the page's next frame as a "Jump to section" row at its top.
+enum { SECTION_PAGES = 24, SECTION_MAX = 24 };
+struct PageSections {
+    char page[32];
+    int n;
+    char title[SECTION_MAX][96];
+    char key[SECTION_MAX][64];
+    int focused;   // the heading above the row with the cursor, -1 none
+};
+static PageSections g_sections[SECTION_PAGES];
+static PageSections g_sec_now;     // the page being drawn
+static bool g_sec_want_key;        // the next row is the first of the heading just drawn
+
+static PageSections *sections_of(const char *page, bool make) {
+    for (PageSections &p : g_sections)
+        if (p.page[0] && !strcmp(p.page, page)) return &p;
+    if (!make) return nullptr;
+    for (PageSections &p : g_sections)
+        if (!p.page[0]) return &p;
+    return &g_sections[0];
+}
+
+static void section_heading(const char *title) {
+    if (g_sec_now.n >= SECTION_MAX) return;
+    snprintf(g_sec_now.title[g_sec_now.n], sizeof g_sec_now.title[0], "%s", title);
+    g_sec_now.key[g_sec_now.n][0] = 0;
+    g_sec_now.n++;
+    g_sec_want_key = true;
+}
+
+static void section_row(const char *key) {
+    if (!g_sec_want_key || !g_sec_now.n) return;
+    snprintf(g_sec_now.key[g_sec_now.n - 1], sizeof g_sec_now.key[0], "%s", key);
+    g_sec_want_key = false;
+}
+
+// The value each live-only (restart) setting had the first time a row showed it: what the running game uses. A row
+// says a restart is needed only while its value differs, so changing a setting back clears the note.
+static std::unordered_map<std::string, std::string> g_start_values;
+
+static bool differs_from_start(const char *key) {
+    const char *now = cfg_value(key);
+    auto it = g_start_values.find(key);
+    if (it == g_start_values.end()) {
+        g_start_values.emplace(key, now ? now : "");
+        return false;
+    }
+    return it->second != (now ? now : "");
+}
 
 // The -1 sentinels (a drawer or editor never closed or cancelled) cannot come from a designated initializer: that
 // would leave every other field unmentioned.
@@ -266,6 +329,16 @@ void opt_focus_restore(void) {
     else opt_focus_first();
 }
 
+const char *opt_focused_key(void) { return g_ui.last_focused_key; }
+
+void opt_capture(OptCaptureFn fn, void *ctx) {
+    g_cap.fn = fn;
+    g_cap.ctx = ctx;
+    g_cap.group[0] = 0;
+}
+
+bool opt_capturing(void) { return g_cap.fn != nullptr; }
+
 void opt_focus_key(const char *key) {
     snprintf(g_ui.target_focus_key, sizeof g_ui.target_focus_key, "%s", key ? key : "");
 }
@@ -278,6 +351,8 @@ void opt_disable_next_text(const char *note) {
 void opt_disable_next(UiTextId note) {
     opt_disable_next_text(menu_text(note));
 }
+
+void opt_desc_follow_first(void) { g_ui.desc_follow_first = true; }
 
 void opt_long_desc_next(const char *text) {
     g_ui.long_desc_pending = (text && *text) ? text : nullptr;
@@ -350,6 +425,11 @@ static void render_choice_drawer(void) {
 // ---- Two-pane container ----
 
 void opt_begin(const char *id, float scale) {
+    if (g_cap.fn) {
+        g_cap.group[0] = 0;
+        ImGui::PushID(id);
+        return;
+    }
     g_ui.scale = scale;
     g_ui.claim_first_focus = g_ui.want_first_focus;
     g_ui.want_first_focus = false;
@@ -358,6 +438,10 @@ void opt_begin(const char *id, float scale) {
     g_ui.desc_hover = {};
     g_ui.desc_focus = {};
     g_ui.desc_first = {};
+    if (strcmp(g_ui.desc_page, id)) {   // another page: its own rows' text, not the last page's
+        g_ui.desc_visible = {};
+        snprintf(g_ui.desc_page, sizeof g_ui.desc_page, "%s", id);
+    }
 
     ImVec2 avail = ImGui::GetContentRegionAvail();
     avail.x -= g_ui.reserve_right;
@@ -368,15 +452,44 @@ void opt_begin(const char *id, float scale) {
     ImGui::PushID(id);
     ImGui::BeginChild("##rows", ImVec2(avail.x * opt_split(), avail.y), ImGuiChildFlags_NavFlattened);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 3.5f * scale));
+
+    // "Jump to section" on a page of three headings or more, from the headings its last frame drew: a controller
+    // reaches any section in two presses instead of scrolling through the ones before it
+    const PageSections *last = sections_of(id, false);
+    g_sec_now = {};
+    snprintf(g_sec_now.page, sizeof g_sec_now.page, "%s", id);
+    g_sec_want_key = false;
+    if (last && last->n >= 3) {
+        const char *names[SECTION_MAX];
+        int at[SECTION_MAX], n = 0, pick = 0;   // the headings with a row under them; the one the cursor is in shows
+        for (int i = 0; i < last->n; i++) {
+            if (!last->key[i][0]) continue;
+            if (i == last->focused) pick = n;
+            at[n] = i;
+            names[n++] = last->title[i];
+        }
+        // A or a click lists the headings; left and right go straight to the previous or next one
+        const int shown = pick;
+        if (n >= 3 && (opt_pick_text("##sections", menu_text(UI_MENU_SECTIONS), names, n, &pick,
+                                     menu_text(UI_MENU_SECTIONS_DESC), nullptr) || pick != shown))
+            opt_focus_key(last->key[at[pick]]);
+    }
+    g_sec_now.focused = -1;
 }
 
 void opt_end(void) {
+    if (g_cap.fn) {
+        ImGui::PopID();
+        return;
+    }
+    *sections_of(g_sec_now.page, true) = g_sec_now;
     ImGui::PopStyleVar();
     ImGui::EndChild();
 
     if (g_ui.desc_hover.body[0]) g_ui.desc_visible = g_ui.desc_hover;
     else if (g_ui.desc_focus.body[0]) g_ui.desc_visible = g_ui.desc_focus;
-    else if (!g_ui.desc_visible.body[0]) g_ui.desc_visible = g_ui.desc_first;
+    else if (!g_ui.desc_visible.body[0] || g_ui.desc_follow_first) g_ui.desc_visible = g_ui.desc_first;
+    g_ui.desc_follow_first = false;
 
     ImGui::SameLine(0.0f, 0.0f);
     ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -461,6 +574,11 @@ static int draw_option_row(const char *key, const char *label, const char *desc,
     g_ui.disable_pending = false;
     g_ui.disable_reason = nullptr;
     g_ui.long_desc_pending = nullptr;
+    if (g_cap.fn) {
+        g_cap.fn(g_cap.ctx, key, label, desc, g_cap.group, disp.value, disabled);
+        return ROW_ACT_NONE;
+    }
+    if (strcmp(key, "##sections")) section_row(key);
 
     const bool locked = disabled != nullptr || cfg_from_env(key) != 0;
     const float fs = ImGui::GetFontSize();
@@ -474,7 +592,10 @@ static int draw_option_row(const char *key, const char *label, const char *desc,
     ImGui::PopStyleColor();
 
     apply_focus_if_targeted(key);
-    if (ImGui::IsItemFocused()) snprintf(g_ui.last_focused_key, sizeof g_ui.last_focused_key, "%s", key);
+    if (ImGui::IsItemFocused()) {
+        snprintf(g_ui.last_focused_key, sizeof g_ui.last_focused_key, "%s", key);
+        if (g_sec_now.n) g_sec_now.focused = g_sec_now.n - 1;
+    }
 
     const bool hovered = ImGui::IsItemHovered();
     const bool focused = ImGui::IsItemFocused() && ImGui::GetCurrentContext()->NavCursorVisible;
@@ -589,23 +710,39 @@ static int draw_option_row(const char *key, const char *label, const char *desc,
         if (!disp.show_stepper && !movable) value_left = vx;
     }
 
-    if (disp.sub_note || disp.is_default) {
-        const char *tag = disp.sub_note ? disp.sub_note : menu_text(UI_MENU_DEFAULT_MARK);
-        float tw = font->CalcTextSizeA(sub_fs, FLT_MAX, 0.0f, tag).x;
-        dl->AddText(font, sub_fs, ImVec2(right_x - tw, line_sub), disp.sub_note ? theme.badge_fg : theme.muted_fg, tag);
-    }
+    // Under the value: the row's own note, else "changed" on a setting away from its default. Defaults carry no mark,
+    // so the changed rows are the ones that stand out.
 
     ImVec4 label_clip(pos.x, pos.y, value_left - fs * 0.6f, br.y);
     dl->AddText(font, fs, ImVec2(pos.x + pad_x, line_top), locked ? theme.disabled_fg : theme.label_fg, label, nullptr,
                 0.0f, &label_clip);
 
+    // A setting read at start says so; once its value differs from the one the game started with, it says a restart
+    // applies it, in the badge colour.
+    const bool restart_due = meta && !meta->live && differs_from_start(key);
     const char *left_note = disabled             ? disabled
                           : locked               ? menu_text(UI_MENU_SET_BY_ENV)
+                          : restart_due          ? menu_text(UI_MENU_RESTART_NEEDED)
                           : (meta && !meta->live) ? menu_text(UI_MENU_AFTER_RESTART)
                                                  : nullptr;
     if (left_note) {
-        dl->AddText(font, sub_fs, ImVec2(pos.x + pad_x, line_sub), locked ? theme.badge_disabled : theme.muted_fg,
-                    left_note);
+        dl->AddText(font, sub_fs, ImVec2(pos.x + pad_x, line_sub),
+                    locked ? theme.badge_disabled : restart_due ? theme.badge_fg : theme.muted_fg, left_note);
+    }
+
+    // Under the value: the row's own note, else "changed" on a setting away from its default. Defaults carry no mark,
+    // so the changed rows are the ones that stand out. A note too long for the room beside the restart note starts
+    // after it and is cut at the value's edge instead of drawing over it.
+    const bool changed = meta && !disp.is_default && !disp.sub_note && !locked;
+    if (disp.sub_note || changed) {
+        const char *tag = disp.sub_note ? disp.sub_note : menu_text(UI_MENU_CHANGED_MARK);
+        float tw = font->CalcTextSizeA(sub_fs, FLT_MAX, 0.0f, tag).x;
+        float left_end = pos.x + pad_x;
+        if (left_note) left_end += font->CalcTextSizeA(sub_fs, FLT_MAX, 0.0f, left_note).x + sub_fs;
+        float tx = fmaxf(right_x - tw, left_end);
+        ImVec4 clip(tx, pos.y, right_x, br.y);
+        dl->AddText(font, sub_fs, ImVec2(tx, line_sub), disp.sub_note ? theme.badge_fg : theme.accent, tag, nullptr,
+                    0.0f, &clip);
     }
 
     ImGui::PopID();
@@ -701,11 +838,15 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
 // ---- Public row widgets ----
 
 void opt_group(UiTextId title) {
-    ImGui::Dummy(ImVec2(0.0f, 6.0f * g_ui.scale));
-    ImGui::TextColored(query_row_theme().heading_col, "%s", menu_text(title));
+    opt_group_text(menu_text(title));
 }
 
 void opt_group_text(const char *title) {
+    if (g_cap.fn) {
+        snprintf(g_cap.group, sizeof g_cap.group, "%s", title);
+        return;
+    }
+    section_heading(title);
     ImGui::Dummy(ImVec2(0.0f, 6.0f * g_ui.scale));
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(query_row_theme().heading_col, "%s", title);
@@ -717,6 +858,7 @@ void opt_text(UiTextId text, bool warn) {
 }
 
 void opt_text_str(const char *text, bool warn) {
+    if (g_cap.fn) return;
     ImGui::PushTextWrapPos(0.0f);
     if (warn) ImGui::TextColored(query_row_theme().warn_col, "%s", text);
     else ImGui::TextUnformatted(text);
@@ -772,7 +914,7 @@ static bool draw_choice_common(const char *key, const char *label, const char *d
 
     // A value picked from the list was written by the drawer (render_choice_drawer) after this row drew; the row returns
     // true now, so a caller's change handler (the colour profile's preset) runs for a list pick as for left and right.
-    const bool listed = g_ui.drawer.changed_key[0] && !strcmp(g_ui.drawer.changed_key, key);
+    const bool listed = !g_cap.fn && g_ui.drawer.changed_key[0] && !strcmp(g_ui.drawer.changed_key, key);
     if (listed) g_ui.drawer.changed_key[0] = 0;
     RowDisplay disp = {cur >= 0 ? names[cur] : live_val, cur == def_idx, true, note};
     int act = draw_option_row(key, label, desc, disp, false);
@@ -841,7 +983,7 @@ bool opt_choice(const char *key, UiTextId label, const UiTextId *names, int n, U
 
 bool opt_pick_text(const char *id, const char *label, const char *const *names, int n, int *cur, const char *desc,
                    const char *note) {
-    if (g_ui.drawer.picked_key[0] && !strcmp(g_ui.drawer.picked_key, id)) {
+    if (!g_cap.fn && g_ui.drawer.picked_key[0] && !strcmp(g_ui.drawer.picked_key, id)) {
         g_ui.drawer.picked_key[0] = 0;
         *cur = g_ui.drawer.picked_index;
         return true;
@@ -1014,6 +1156,17 @@ void opt_bind_header(UiTextId c0, UiTextId c1, UiTextId c2) {
 
 int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *const cells[3], const bool enabled[3],
                  const char *note) {
+    if (g_cap.fn) {
+        char cell_key[96];
+        snprintf(cell_key, sizeof cell_key, "%s#0", key);
+        g_cap.fn(g_cap.ctx, cell_key, label, menu_text(desc), g_cap.group, cells[0], nullptr);
+        return -1;
+    }
+    {
+        char cell_key[96];
+        snprintf(cell_key, sizeof cell_key, "%s#0", key);
+        section_row(cell_key);
+    }
     const RowTheme theme = query_row_theme();
     ImGui::PushID(key);
     ImVec2 pos = ImGui::GetCursorScreenPos();

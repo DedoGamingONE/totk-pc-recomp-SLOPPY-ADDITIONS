@@ -64,6 +64,22 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Settings menu reorganised** into 16 pages in four groups: Graphics (Display, Performance, Image quality, Lighting,
+  Color & HDR), Play (Gameplay & saves, Camera & photo, Controls, Keybinds), Content (Mods, Texture packs, Cheats,
+  Amiibo) and System (Sound, General, Advanced). The frame-rate rows moved to Performance, HDR output leads Color & HDR,
+  and the camera and free camera share one page.
+- **Find a setting** (`Ctrl+F`) searches every page, takes typos and common names (`fps`, `photo mode`, `F6`, `zgw`)
+  and opens the row; `Esc` goes back to the results.
+- **Jump to section** on long pages, rows that show a setting owned by another page and open it, Back over those
+  jumps, and each page remembers the row it was left on.
+- Rows away from their default say *changed*; *restart needed* appears only once a value differs from the one the
+  game started with. Recommended for this PC lists what it would set before applying it.
+- Fixed: Presentation's Immediate and Adaptive were swapped; choosing a colour profile from the list skipped its
+  values and Custom was stored as Vivid; Reset all no longer resets Dream Home, which could put an expanded
+  home at risk; Quit and Reset now focus Continue first and close with `Esc` or `B`; quick save is greyed out off game 1.4.3.
+
 ## 1.5.1 — 2026-12-16
 
 In short: far mountains stop flickering, the companion map catches up with the old ZGW Complete Map (sharper pictures, every collectible with save progress, quests, outfits, Hero's Path playback), a live Fog slider, light beams, camera motion blur, scenery settings for light, bloom and clouds, every new menu text translated, and players see a plain version number.

@@ -4,6 +4,17 @@
 #include "ui_text_langs.h"
 
 const char *const text_zh_hans[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "显示",
+    [UI_MENU_TAB_PERFORMANCE] = "性能",
+    [UI_MENU_TAB_IMAGE] = "画质",
+    [UI_MENU_TAB_COLOR_HDR] = "色彩与 HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "游戏与存档",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "镜头与拍照",
+    [UI_MENU_GROUP_PLAY] = "游戏",
+    [UI_MENU_GROUP_CONTENT] = "内容",
+    [UI_MENU_SEARCH_HINT] = "查找设置 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "跳转到分组",
+    [UI_MENU_CHANGED_MARK] = "已更改",
     [UI_MENU_GAMEPAD_ONLY] = "仅使用手柄",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "连接手柄时，游戏会忽略键盘和鼠标输入。F1 和 F10 仍然可用。",
     SWKBD("文字输入", "请输入名字", "马儿", "确定", "取消", "手柄：A 确定，B 取消"),
@@ -1502,6 +1513,17 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "顯示",
+    [UI_MENU_TAB_PERFORMANCE] = "效能",
+    [UI_MENU_TAB_IMAGE] = "畫質",
+    [UI_MENU_TAB_COLOR_HDR] = "色彩與 HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "遊戲與存檔",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "鏡頭與拍照",
+    [UI_MENU_GROUP_PLAY] = "遊戲",
+    [UI_MENU_GROUP_CONTENT] = "內容",
+    [UI_MENU_SEARCH_HINT] = "尋找設定 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "跳至分組",
+    [UI_MENU_CHANGED_MARK] = "已變更",
     SWKBD("文字輸入", "請輸入名字", "馬兒", "確定", "取消", "手把：A 確定，B 取消"),
     [UI_MENU_AA_COST] = "MSAA 的成本最高。",
     [UI_MENU_AA_COST_DESC] = "MSAA 會針對 3D 畫面中的每個像素採樣多次，而不是對完成的圖像進行平滑處理，因此其運算成本遠高於其他選項。在 RTX 4090 上，以 3840 × 2160 的解析度進行測試，4x 採樣需要 8.5 毫秒，而一幀畫面總共需要 20.7 毫秒，這佔了遊戲所添加的所有特效的 56%；使用超取樣著色技術的 8x 採樣則將同一場景的幀數從 52.3 降低到 33.6。SMAA 和 FXAA 各只需對完成的圖像進行一次處理，其運算成本遠低於 MSAA。4x 標準設定是最乾淨的設定；8x 則會在頭髮和葉子的邊緣留下點狀痕跡。",
@@ -2802,6 +2824,17 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Beeldscherm",
+    [UI_MENU_TAB_PERFORMANCE] = "Prestaties",
+    [UI_MENU_TAB_IMAGE] = "Beeldkwaliteit",
+    [UI_MENU_TAB_COLOR_HDR] = "Kleur en HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Gameplay en opslaan",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Camera en foto",
+    [UI_MENU_GROUP_PLAY] = "Spelen",
+    [UI_MENU_GROUP_CONTENT] = "Inhoud",
+    [UI_MENU_SEARCH_HINT] = "Instelling zoeken (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Naar sectie",
+    [UI_MENU_CHANGED_MARK] = "gewijzigd",
     [UI_MENU_GAMEPAD_ONLY] = "Alleen controller",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Het spel negeert het toetsenbord en de muis zolang er een controller is aangesloten. F1 en F10 blijven werken.",
     SWKBD("Tekstinvoer", "Voer een naam in", "Paard", "OK", "Annuleren", "Controller: A = OK, B = Annuleren"),
@@ -4498,6 +4531,17 @@ const char *const text_nl[UI_TEXT_COUNT] = {
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "ディスプレイ",
+    [UI_MENU_TAB_PERFORMANCE] = "パフォーマンス",
+    [UI_MENU_TAB_IMAGE] = "画質",
+    [UI_MENU_TAB_COLOR_HDR] = "色と HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "ゲームとセーブ",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "カメラと写真",
+    [UI_MENU_GROUP_PLAY] = "プレイ",
+    [UI_MENU_GROUP_CONTENT] = "コンテンツ",
+    [UI_MENU_SEARCH_HINT] = "設定を検索 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "セクションへ移動",
+    [UI_MENU_CHANGED_MARK] = "変更済み",
     [UI_MENU_GAMEPAD_ONLY] = "コントローラーのみ",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "コントローラー接続中はゲーム内のキーボードとマウスの入力を無視します。F1 と F10 は引き続き使えます。",
     SWKBD("文字入力", "名前を入力してください", "ウマ", "OK", "キャンセル", "コントローラー: A = OK、B = キャンセル"),
@@ -6022,6 +6066,17 @@ const char *const text_ja[UI_TEXT_COUNT] = {
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "디스플레이",
+    [UI_MENU_TAB_PERFORMANCE] = "성능",
+    [UI_MENU_TAB_IMAGE] = "화질",
+    [UI_MENU_TAB_COLOR_HDR] = "색상 및 HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "게임플레이 및 저장",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "카메라 및 사진",
+    [UI_MENU_GROUP_PLAY] = "플레이",
+    [UI_MENU_GROUP_CONTENT] = "콘텐츠",
+    [UI_MENU_SEARCH_HINT] = "설정 찾기 (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "섹션으로 이동",
+    [UI_MENU_CHANGED_MARK] = "변경됨",
     [UI_MENU_GAMEPAD_ONLY] = "게임패드만 사용",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "게임패드가 연결된 동안 게임에서 키보드와 마우스 입력을 무시합니다. F1과 F10은 계속 사용할 수 있습니다.",
     SWKBD("문자 입력", "이름을 입력하세요", "말", "확인", "취소", "컨트롤러: A 확인, B 취소"),
@@ -7544,6 +7599,17 @@ const char *const text_ko[UI_TEXT_COUNT] = {
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
+    [UI_MENU_TAB_DISPLAY] = "Hiển thị",
+    [UI_MENU_TAB_PERFORMANCE] = "Hiệu năng",
+    [UI_MENU_TAB_IMAGE] = "Chất lượng hình ảnh",
+    [UI_MENU_TAB_COLOR_HDR] = "Màu sắc và HDR",
+    [UI_MENU_TAB_GAMEPLAY] = "Lối chơi và lưu game",
+    [UI_MENU_TAB_CAMERA_PHOTO] = "Máy quay và ảnh",
+    [UI_MENU_GROUP_PLAY] = "Chơi",
+    [UI_MENU_GROUP_CONTENT] = "Nội dung",
+    [UI_MENU_SEARCH_HINT] = "Tìm cài đặt (Ctrl+F)",
+    [UI_MENU_SECTIONS] = "Chuyển đến mục",
+    [UI_MENU_CHANGED_MARK] = "đã đổi",
     [UI_MENU_GAMEPAD_ONLY] = "Chỉ dùng tay cầm",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Bỏ qua bàn phím và chuột trong trò chơi khi có kết nối tay cầm. F1 và F10 vẫn hoạt động.",
     SWKBD("Nhập văn bản", "Nhập một cái tên", "Ngựa", "OK", "Hủy", "Tay cầm: A = OK, B = Hủy"),

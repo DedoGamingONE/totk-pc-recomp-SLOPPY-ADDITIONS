@@ -1,13 +1,19 @@
-# Color tab
+# Color & HDR tab
 
 This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 
-[← previous tab](anti-aliasing.md) · [All tabs](../settings-menu.md) · [next tab →](camera.md)
+[← previous tab](lighting.md) · [All tabs](../settings-menu.md) · [next tab →](gameplay--saves.md)
 
-![Color tab](../images/tabs/color.png)
+![Color & HDR tab](../images/tabs/color--hdr.png)
 
 | Row | ini key | Control | Default | What it does | GPU cost |
 |---|---|---|---|---|---|
+| **HDR output** | | | | | |
+| HDR output | [`hdr`](../../totk.ini.example#L623) | on/off | 0 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
+| Peak brightness | [`hdr_peak_nits`](../../totk.ini.example#L624) | slider | 1000 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
+| Game brightness | [`hdr_game_nits`](../../totk.ini.example#L625) | slider | 203 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
+| HUD and menu brightness | [`hdr_ui_nits`](../../totk.ini.example#L626) | slider | 203 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
+| Highlight hue correction | [`hdr_hue`](../../totk.ini.example#L629) | slider | 70 | Highlight hue correction in percent (0 to 100): bright colours such as fire turn towards white as in the game's SDR picture, matching the light they cast; 0 keeps them fully saturated. | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
 | **Status** | | | | | |
 | Bypass grade (A/B) | [`color_bypass`](../../totk.ini.example#L361) | on/off | 0 | legacy: migrated to color_sdr_gamma | GPU cost: very low (<0.6 ms at 4K for the whole color grading + SMAA + present pass on RTX 4090) — adjust freely. |
 | **Presets** | | | | | |
@@ -68,11 +74,6 @@ This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 | **Output and HDR** | | | | | |
 | SDR output depth | [`color_output_depth`](../../totk.ini.example#L369) | choice | auto | auto (10-bit SDR when available), 8bit, 10bit | GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding. |
 | Output dither | [`color_dither`](../../totk.ini.example#L370) | choice | ordered | off, ordered, triangular | GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding. |
-| HDR output | [`hdr`](../../totk.ini.example#L623) | on/off | 0 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
-| Peak brightness | [`hdr_peak_nits`](../../totk.ini.example#L624) | slider | 1000 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
-| Game brightness | [`hdr_game_nits`](../../totk.ini.example#L625) | slider | 203 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
-| HUD and menu brightness | [`hdr_ui_nits`](../../totk.ini.example#L626) | slider | 203 | HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with colour management; without it the picture stays SDR). | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
-| Highlight hue correction | [`hdr_hue`](../../totk.ini.example#L629) | slider | 70 | Highlight hue correction in percent (0 to 100): bright colours such as fire turn towards white as in the game's SDR picture, matching the light they cast; 0 keeps them fully saturated. | GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen. |
 
 ---
 

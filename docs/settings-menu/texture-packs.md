@@ -1,6 +1,6 @@
 # Texture packs tab
 
-This tab sits in the **Extras** group of the left rail; **F1** opens the menu.
+This tab sits in the **Content** group of the left rail; **F1** opens the menu.
 
 [← previous tab](mods.md) · [All tabs](../settings-menu.md) · [next tab →](cheats.md)
 
@@ -8,6 +8,7 @@ This tab sits in the **Extras** group of the left rail; **F1** opens the menu.
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
+| **Installed texture packs** | | | | |
 | **4K Texture Pack (HDPacks)** | | | | |
 | **Installed texture packs** | | | | |
 | **Memory** | | | | |
