@@ -23,9 +23,17 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.9
+## What's in 1.5.0
 
-**Highlights from 1.4 through 1.4.9** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.5.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+**New in 1.5.0**
+
+- **[TotK Companion](docs/companion.md)** brings together save backups, mod management, problem reports and
+  a searchable map. Open it from the Start menu or *F1 › General › Open the Companion*.
+- **Explore the map** with Hero Path, chest locations, marks and optional ZGW data. Import progress from your old map.
+- **Camera and lighting** gain focus lock, sun rays, smoother reflections and optional SDR film effects.
+- **Game compatibility** remains unchanged. This is the port's version number. Game update 1.5.0 is unsupported.
 
 **New in 1.4.9**
 
@@ -220,7 +228,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.9](#whats-in-149) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.5.0](#whats-in-150) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |

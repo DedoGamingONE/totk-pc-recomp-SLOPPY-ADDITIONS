@@ -875,6 +875,10 @@
 # no other button. Both change while the game runs; the Keybinds tab sets them.
 # hud_toggle_key = f12
 # hud_toggle_pad = none
+# Lock the depth of field focus on the centre of the frame (Manual focus, the distance measured): a key and a gamepad
+# combo, as for the HUD toggle above. Live.
+# dof_measure_key = f5
+# dof_measure_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
 # no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1

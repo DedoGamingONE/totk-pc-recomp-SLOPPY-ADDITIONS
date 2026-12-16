@@ -147,7 +147,20 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "the time.",
     [UI_MENU_DOF_MODE] = "Focus mode", [UI_MENU_DOF_MODE_DESC] = "Center Auto-Focus tracks whatever is in the center of the frame; Manual uses the fixed Focus Distance slider.",
     [UI_MENU_DOF_AUTO] = "Center Auto-Focus", [UI_MENU_DOF_MANUAL] = "Manual Distance",
-    [UI_MENU_DOF_DIST] = "Focus distance", [UI_MENU_DOF_DIST_DESC] = "Distance to the sharp focal plane in meters (used in Manual focus mode).",
+    [UI_MENU_DOF_DIST] = "Focus distance", [UI_MENU_DOF_DIST_DESC] = "Distance to the sharp focal plane in meters (used in Manual focus mode). Type a value and press Enter to set it exactly.",
+    [UI_MENU_DOF_MEASURE] = "Measure focus distance",
+    [UI_MENU_DOF_MEASURE_DESC] = "Measures the distance from the camera to whatever is in the center of the frame, sets Focus distance to it and switches Focus mode to Manual, so the focus stays locked there while you move the camera. Depth of Field must be showing (with the free camera on, or set to Always). The Lock focus key (F5 by default, Keybinds tab) does the same without opening the menu.",
+    [UI_MENU_DOF_MEASURE_KEY] = "Lock focus key",
+    [UI_MENU_DOF_MEASURE_KEY_DESC] = "A key or mouse button that measures the distance to the center of the frame and "
+        "locks the Depth of Field focus there (Manual focus), as Measure focus distance on the Free camera tab does. "
+        "F5 by default; while it is set it presses no other button.",
+    [UI_MENU_DOF_MEASURE_PAD] = "Lock focus button",
+    [UI_MENU_DOF_MEASURE_PAD_DESC] = "Gamepad button or combo that locks the Depth of Field focus on the center of "
+        "the frame, as the key above does; buttons by position joined with +. none by default. Changes while the "
+        "game runs.",
+    [UI_MENU_DOF_MEASURE_DONE] = "Set to %.1f m", [UI_MENU_DOF_MEASURE_OFF] = "Turn Depth of Field on first",
+    [UI_MENU_DOF_RESET_DIST] = "Reset focus distance",
+    [UI_MENU_DOF_RESET_DIST_DESC] = "Sets Focus distance back to its default. The focus mode stays as it is.",
     [UI_MENU_DOF_APERTURE] = "Aperture (f-stop)", [UI_MENU_DOF_APERTURE_DESC] = "Simulated lens aperture (f/1.4 very shallow bokeh, f/16 deep focus).",
     [UI_MENU_DOF_BLUR] = "Max blur radius", [UI_MENU_DOF_BLUR_DESC] = "Maximum bokeh disc radius in pixels (scaled automatically to render resolution).",
     [UI_MENU_DOF_NEAR] = "Near-field blur", [UI_MENU_DOF_NEAR_DESC] = "Controls blur strength for foreground objects closer than the focal plane.",

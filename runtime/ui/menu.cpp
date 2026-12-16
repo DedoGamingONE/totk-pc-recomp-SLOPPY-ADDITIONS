@@ -102,6 +102,7 @@ void vk_color_copy_sdr_to_hdr(void);
 void vk_color_reset_defaults(int hdr_profile);
 void vk_color_apply_builtin_preset(const char *name, int hdr_profile);
 int playtime_get(uint64_t *total_s, uint64_t *session_s);   // playtime.c
+float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
 }
 
@@ -1908,6 +1909,31 @@ static void tab_freecam(float scale) {
     static const UiTextId dof_modes[] = {UI_MENU_DOF_AUTO, UI_MENU_DOF_MANUAL};
     opt_choice("TOTK_DOF_FOCUS_MODE", UI_MENU_DOF_MODE, dof_modes, 2, UI_MENU_DOF_MODE_DESC);
     opt_slider("TOTK_DOF_FOCUS_DIST", UI_MENU_DOF_DIST, 0.5f, 200.0f, UI_MENU_DOF_DIST_DESC, 0.5f, "%.1f m");
+    // Measure: the distance at the centre of the frame (what the auto-focus would pick, without its easing) becomes the
+    // manual focus distance, and the focus mode switches to manual so it stays there while the camera moves. The value
+    // column says what was set, or why nothing was, for a few seconds.
+    static uint64_t measure_until;
+    static char measure_note[64];
+    if (plat_now_ns() > measure_until) measure_note[0] = 0;
+    if (opt_button("##dof_measure", UI_MENU_DOF_MEASURE, UI_MENU_DOF_MEASURE_DESC, measure_note)) {
+        float d = vk_dof_measure_lock();
+        if (d > 0.0f) {
+            opt_save_soon();
+            snprintf(measure_note, sizeof measure_note, menu_text(UI_MENU_DOF_MEASURE_DONE), d);
+        } else {
+            snprintf(measure_note, sizeof measure_note, "%s", menu_text(UI_MENU_DOF_MEASURE_OFF));
+        }
+        measure_until = plat_now_ns() + 4000000000ull;
+    }
+    // Reset: the focus distance back to its default (the key leaves totk.ini); the focus mode stays as it is.
+    const CfgMeta *dist_meta = cfg_meta("TOTK_DOF_FOCUS_DIST");
+    char def_note[24] = "";
+    if (dist_meta && dist_meta->def[0]) snprintf(def_note, sizeof def_note, "%.1f m", strtod(dist_meta->def, nullptr));
+    if (opt_button("##dof_reset_dist", UI_MENU_DOF_RESET_DIST, UI_MENU_DOF_RESET_DIST_DESC, def_note)) {
+        const char *k = "TOTK_DOF_FOCUS_DIST";
+        cfg_reset(&k, 1);
+        opt_save_soon();
+    }
     opt_slider("TOTK_DOF_APERTURE", UI_MENU_DOF_APERTURE, 1.4f, 16.0f, UI_MENU_DOF_APERTURE_DESC, 0.2f, "f/%.1f");
     opt_slider("TOTK_DOF_MAX_BLUR", UI_MENU_DOF_BLUR, 4, 32, UI_MENU_DOF_BLUR_DESC, 1, "%.0f px");
     opt_slider("TOTK_DOF_NEAR_BLUR", UI_MENU_DOF_NEAR, 0, 100, UI_MENU_DOF_NEAR_DESC, 5, "%.0f %%");
@@ -2342,6 +2368,8 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
         {"TOTK_WALK_KEY", UI_MENU_WALK_KEY},
+        {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
+        {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
     };
     for (const auto &hk : kHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -2392,6 +2420,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_PAD", UI_MENU_FREECAM_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
+        {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -2501,6 +2530,12 @@ static void row_color_bypass_key(void) {
     static char note[64];
     binds_key_row("TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY, UI_MENU_CG_BYPASS_KEY_DESC,
                   key_taken("TOTK_COLOR_BYPASS_KEY", note, sizeof note));
+}
+
+static void row_dof_measure_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY, UI_MENU_DOF_MEASURE_KEY_DESC,
+                  key_taken("TOTK_DOF_MEASURE_KEY", note, sizeof note));
 }
 
 static void row_hud_toggle_key(void) {
@@ -2769,6 +2804,18 @@ static void tab_keybinds(float scale) {
     }
     row_hud_toggle_key();
     {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_up", "zl+zr+dpad_up"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_UP));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_UP));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD, combos, names, 4, UI_MENU_DOF_MEASURE_PAD_DESC,
+                        -1, pad_taken("TOTK_DOF_MEASURE_PAD", note, sizeof note));
+    }
+    row_dof_measure_key();
+    {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
         snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
@@ -2788,7 +2835,7 @@ static void tab_keybinds(float scale) {
         static const char *const kReset[] = {
             "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
-            "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD",
+            "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
@@ -4133,8 +4180,17 @@ static void perf_draw(const MenuTarget *t, float scale) {
 // out in its last half second (quick save's "Game saved", quicksave.c). Any thread sets it; the overlay draws it.
 static std::atomic<int> g_toast_text{-1};
 static std::atomic<uint64_t> g_toast_until{0};
+static std::atomic<bool> g_toast_has_value{false};
+static std::atomic<double> g_toast_value{0.0};   // formatted into the text when g_toast_has_value (menu_toast_value)
 extern "C" void menu_toast(int text, int ms) {
     g_toast_until.store(plat_now_ns() + (uint64_t)(ms > 0 ? ms : 1) * 1000000ull, std::memory_order_relaxed);
+    g_toast_has_value.store(false, std::memory_order_relaxed);
+    g_toast_text.store(text, std::memory_order_release);
+}
+extern "C" void menu_toast_value(int text, double value, int ms) {
+    g_toast_until.store(plat_now_ns() + (uint64_t)(ms > 0 ? ms : 1) * 1000000ull, std::memory_order_relaxed);
+    g_toast_value.store(value, std::memory_order_relaxed);
+    g_toast_has_value.store(true, std::memory_order_relaxed);
     g_toast_text.store(text, std::memory_order_release);
 }
 
@@ -4150,6 +4206,11 @@ static void toast_draw(const MenuTarget *t, float scale) {
     double left_ms = (until - now) / 1e6;
     float a = left_ms < 500 ? (float)(left_ms / 500) : 1.0f;
     const char *text = ui_text((UiTextId)id);
+    char formatted[128];
+    if (g_toast_has_value.load(std::memory_order_relaxed)) {
+        snprintf(formatted, sizeof formatted, text, g_toast_value.load(std::memory_order_relaxed));
+        text = formatted;
+    }
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     ImFont *font = ImGui::GetFont();
     float size = ImGui::GetFontSize() * 1.25f, pad = 10 * scale;

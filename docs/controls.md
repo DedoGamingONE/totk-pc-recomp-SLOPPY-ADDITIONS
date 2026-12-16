@@ -159,6 +159,11 @@ rebindable toggle hides or shows it at any time, for a clean screenshot with the
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
 
+With depth of field on (Free camera tab), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
+measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
+and switches *Focus mode* to Manual, with a short note at the top of the picture. The Free camera tab's *Measure focus
+distance* row does the same from the menu, and *Reset focus distance* returns the distance to 8 m.
+
 Locked, the view stays where the flight left it and the game gets its input back. Link walks where the left stick
 points on screen, as the game steers him by the camera it draws. The right stick and the mouse turn the game camera,
 which still follows Link unseen.
