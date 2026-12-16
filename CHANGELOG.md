@@ -64,6 +64,13 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Inventory camera keeps the shield in view:** with no weapon, bow or shield equipped, the item shots keep the whole
+  of Link instead of dropping to his empty hand at hip height. Item shots stand further back and put the piece above
+  the item's panel and clear of the screen's edge, so a shield held at the hip is no longer cut off. A newly equipped
+  shield no longer sometimes sends the camera to a spot below Link's feet.
+
 ## 1.5.2 — 2026-12-16
 
 In short: place up to four lights of your own in the world, the companion map adds temple and Hyrule Castle floors and follows your save's story, DLSS stops shaking with dynamic resolution on, ZGW keeps its text with the imported Brazilian Portuguese on game 1.2.1, and the new menu text is translated.
