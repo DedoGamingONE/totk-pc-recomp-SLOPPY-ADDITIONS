@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Placed lights (new):** press F3 (Keybinds → Place light key, or a gamepad combo) to set a light down above the
+  character; it stays there while you walk away and after a restart. Up to four, each with its own color, brightness,
+  reach and shadows (Lighting → Placed lights). Press the key again at a light to take it away. With the free camera
+  on, the light goes where the camera is, so it can hang anywhere. Characters are lit as the material they are: metal
+  and eyes gleam, skin, cloth and hair stay matte, and with cel shading on they keep the game's two-tone look.
 - **Companion map, temples and search:** the map names Hyrule's regions. One search box finds places, quests, armor
   and Compendium entries. Temple bosses and their rematches are ticked off from your save. A new Temples layer shows
   each temple's floor maps with their chests and locks. When Link is inside a temple, Live and "Show where this slot

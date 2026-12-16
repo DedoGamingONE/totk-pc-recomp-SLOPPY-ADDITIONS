@@ -1306,6 +1306,41 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_LIGHT_BEAMS_DESC] = "Beams of sunlight in the air under trees, past cliffs and through openings, made "
                                  "from the game's own shadows. They show whichever way you look, unlike Sun rays, "
                                  "which need the sun in view. 0 turns them off.",
+    [UI_MENU_GRP_WLIGHT] = "Placed lights",
+    [UI_MENU_WLIGHT] = "Placed lights",
+    [UI_MENU_WLIGHT_DESC] = "Lets you set down up to four lights in the world. They stay where you put them, also "
+                            "after a restart. Press the Place light key (F3 by default, Keybinds tab) to set one "
+                            "above the character; press it again while standing at a light to take that one away. "
+                            "With the free camera on, the light goes where the camera is. A fifth light replaces "
+                            "the oldest.",
+    [UI_MENU_WLIGHT_COLOR] = "New light: color",
+    [UI_MENU_WLIGHT_COLOR_DESC] = "Color of the next light you place. Lights already placed keep theirs.",
+    [UI_MENU_WLIGHT_WARM] = "Warm", [UI_MENU_WLIGHT_WHITE] = "White", [UI_MENU_WLIGHT_COOL] = "Cool",
+    [UI_MENU_WLIGHT_RED] = "Red", [UI_MENU_WLIGHT_GREEN] = "Green", [UI_MENU_WLIGHT_BLUE] = "Blue",
+    [UI_MENU_WLIGHT_PURPLE] = "Purple",
+    [UI_MENU_WLIGHT_BRIGHT] = "New light: brightness",
+    [UI_MENU_WLIGHT_BRIGHT_DESC] = "Brightness of the next light you place. At 100 the ground under it is about as "
+                                   "bright as in sunlight. Lights already placed keep theirs.",
+    [UI_MENU_WLIGHT_RADIUS] = "New light: reach",
+    [UI_MENU_WLIGHT_RADIUS_DESC] = "How far the next light you place shines, in meters. Lights already placed keep "
+                                   "theirs.",
+    [UI_MENU_WLIGHT_SHADOWS] = "New light: shadows",
+    [UI_MENU_WLIGHT_SHADOWS_DESC] = "The next light you place casts short shadows behind what is on screen, such as "
+                                    "the character, grass and rocks. Things outside the picture cast none.",
+    [UI_MENU_WLIGHT_PLACE] = "Place or remove a light here",
+    [UI_MENU_WLIGHT_PLACE_DESC] = "Does what the Place light key does: sets a light above the character (at the "
+                                  "free camera while that is on), or takes away the light standing there.",
+    [UI_MENU_WLIGHT_CLEAR] = "Remove all placed lights",
+    [UI_MENU_WLIGHT_CLEAR_DESC] = "Takes away every light you placed.",
+    [UI_MENU_WLIGHT_COUNT] = "%d of 4 placed",
+    [UI_MENU_WLIGHT_KEY] = "Place light key",
+    [UI_MENU_WLIGHT_KEY_DESC] = "A key or mouse button that sets a light down above the character (at the free "
+        "camera while that is on), or takes away the light standing there (Lighting tab, Placed lights). F3 by "
+        "default; while it is set it presses no other button.",
+    [UI_MENU_WLIGHT_PAD] = "Place light button",
+    [UI_MENU_WLIGHT_PAD_DESC] = "Gamepad button or combo that sets down or takes away a placed light, as the key "
+        "above does; buttons by position joined with +. none by default. Changes while the game runs.",
+    [UI_MENU_WLIGHT_PLACED] = "Light placed (%.0f of 4)", [UI_MENU_WLIGHT_REMOVED] = "Light removed (%.0f left)",
     [UI_MENU_MOTION_BLUR] = "Motion blur",
     [UI_MENU_MOTION_BLUR_DESC] = "Blurs the world along the camera's movement when you turn or run, as a film camera "
                                  "does. Link and other characters stay sharp. 50 is a film camera's look; 0 turns "
