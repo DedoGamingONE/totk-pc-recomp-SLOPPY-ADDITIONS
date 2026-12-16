@@ -45,6 +45,19 @@ cell. For example, at column 4 and row 3, FFF is obscured by a grid and TTT show
 The four Grid files are separate. A sampled G tile has widths 3000, 840, 300, 135 and 27
 at levels 00 through 04. Coverage counts alone do not prove registration or version compatibility.
 
+Levels 00, 01 and 02 each have all 360 cells, with the same T/F and A/B naming. Level 02 is 8x8 ASTC, as is
+level 01 (840 pixels); level 00 (3000 pixels) is 12x12 ASTC. The page's zoom 2 shows level 02 whole, zooms 3 and
+4 cut level 01 in 2 x 2 and 4 x 4, and zoom 5 cuts level 00 in 8 x 8 (375 pixels a tile, shown at 250); zoom 6
+enlarges zoom 5 (api_map.ZOOMS). Level 02 is read when the map opens. Levels 01 and 00 are read when a tile asks
+for them: about 1 MB a cell at level 00. Their RomFS index entries are part of the fingerprint, and a RomFS
+whose files changed since the map opened serves no more of them (Atlas._pixels). The first tile of a level 00
+cell takes about 0.3 s to decode on the test machine; the other 63 come from the same decode.
+
+Place names come from the same LocationArea places, tiered by kind (labelZoom in page-map.js). Region and area
+names (Hebra, Eldin Canyon) are in the messages (MapRegion_*, MapArea_*) but have no position in
+LocationArea or RSDB/Location; Ecosystem/FieldMapArea/*.beco holds an area grid whose numbers are not yet tied
+to names, so region names are not drawn yet.
+
 ## First vanilla checkpoint
 
 On Windows the private setup-kit test ran the bundled Python 3.14 and Clang against both the 1.2.1

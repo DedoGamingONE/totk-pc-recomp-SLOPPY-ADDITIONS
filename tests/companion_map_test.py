@@ -78,7 +78,7 @@ class MapTest(unittest.TestCase):
                 patch.object(api_map.map_tiles, 'decoder'), patch.object(api_map.map_tiles, 'png', side_effect=lambda d: d):
             status, view = api_map.open_map(app, {}, {'folder': str(self.folder)})
             self.assertEqual(status, 200)
-            q = {'cell': ['G/1/1'], 'v': [view['fingerprint']]}
+            q = {'cell': ['G/2/1/1'], 'v': [view['fingerprint']]}
             self.assertEqual(api_map.tile(app, q, None).data, b'first')
             self.assertEqual(api_map.open_map(app, {}, {'folder': str(self.root / 'missing')})[0], 422)
             self.assertEqual(api_map.tile(app, q, None).data, b'first')
@@ -101,9 +101,18 @@ class MapTest(unittest.TestCase):
         self.assertTrue(atlas.image('after', 'G/5/4').startswith(b'\x89PNG'))
         # Zora sludge, the Rito blizzard and the Lightning Temple change with their quests.
         self.assertTrue({'G/8/4', 'S/2/1', 'G/1/8'} <= set(view['stories']))
-        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['before']}, None)
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/2/1'], 'v': [view['fingerprint']], 'story': ['before']}, None)
                          .ctype, 'image/png')
-        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['x']}, None)[0], 404)
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/2/1'], 'v': [view['fingerprint']], 'story': ['x']}, None)[0], 404)
+        # The closer levels: 420-pixel quarters of the 840-pixel images at zoom 3, 375-pixel cuts of the 3000-pixel
+        # ones at zoom 5, and the story state reaches them too.
+        for cell, edge in (('G/3/10/8', 420), ('G/4/21/17', 210), ('G/5/42/35', 375), ('U/5/95/79', 375)):
+            png = api_map.tile(app, {'cell': [cell], 'v': [view['fingerprint']]}, None).data
+            self.assertEqual(struct.unpack('>II', png[16:24]), (edge, edge), cell)
+        def piece(story, x, y):
+            return api_map.tile(app, {'cell': [f'S/5/{x}/{y}'], 'v': [view['fingerprint']], 'story': [story]}, None).data
+        # The Rito blizzard covers part of cell S/2/1, zoom 5 tiles 16 to 23 by 8 to 15.
+        self.assertTrue(any(piece('before', x, y) != piece('after', x, y) for x in range(16, 24) for y in range(8, 16)))
         layer = {m['name']: m['layer'] for m in view['markers'] if m['kind'] == 'Shrine'}
         # Sky shrines below 800 and a surface shrine on Death Mountain above it (checked on the Sky tiles).
         for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
@@ -463,7 +472,7 @@ print(json.dumps({'replies': replies, 'seen': seen}))
 
     def test_story_preference(self):
         app = self.isolated()
-        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True}
         self.assertEqual(api_map.prefs(app, {}, None), (200, defaults))
         for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}):
             self.assertEqual(api_map.prefs(app, {}, bad)[0], 400)
@@ -482,7 +491,8 @@ print(json.dumps({'replies': replies, 'seen': seen}))
                                             chests=[{'id': 'MainField/TBox/5'}])
         old = {'manual': {'zgw:000e5b2ba5123e00': True, 'rom:loc:Ganos': True, 'rom:loc:Twin': False,
                           'zd:s:123': True, 'bad': 'yes'},
-               'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto'}
+               'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto',
+               'showLabels': False}
         legacy = self.root / 'map-progress.json'
         legacy.write_text(json.dumps(old), encoding='utf-8')
         api_map.prefs(app, {}, {'hide_done': False})                 # a newer choice than the import
@@ -492,9 +502,9 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'other.json')})[0], 422)
 
         status, r = api_map.import_legacy(app, {}, {'path': str(legacy)})
-        self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 2, 'pending': 3}))
+        self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 3, 'pending': 3}))
         self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'after', 'hide_done': False, 'chests': True,
-                                                          'hero': False})
+                                                          'hero': False, 'labels': False})
         self.assertEqual(api_map.marks(app, {}, None)[1], {'marks': {chest: False, 'MainField/Village/1': True},
                                                            'pending': 3})
         kept = self.state / 'map-legacy' / (hashlib.sha256(legacy.read_bytes()).hexdigest() + '.json')
@@ -592,6 +602,44 @@ print(json.dumps({'replies': replies, 'seen': seen}))
     def test_malformed_tile_rejected(self):
         with self.assertRaises(ValueError):
             api_map.map_tiles.texture(b'wrong format')
+        with self.assertRaises(ValueError):
+            api_map.map_tiles.texture(b'BNTX', 1000)
+
+    def test_zoom_tiles_cut_the_closer_levels(self):
+        # Zoom 5 tile (9, 2) is in cell (1, 0) and is its piece (1, 2) of 8 x 8; zoom 3 tile (3, 1) is piece (1, 1) of
+        # cell (1, 0). Small stand-in images keep the arithmetic visible: 16 pixels a cell at level 00, 8 at level 01.
+        atlas = object.__new__(api_map.Atlas)
+        atlas.fine = {'00': {'after': {'G/1/0': 'fine00'}}, '01': {'after': {'G/1/0': 'fine01'}}}
+        atlas.image = lambda story, key: ('overview', key)
+        atlas.reading = threading.Lock()
+        atlas.cut = atlas._cut
+        pixels = {'fine00': bytes(range(16)) * 64, 'fine01': bytes(range(8)) * 32}
+        atlas.pixels = {level: (lambda path, size: pixels[path]) for level in ('00', '01')}
+        with patch.dict(api_map.ZOOMS, {3: ('01', 8), 4: ('01', 8), 5: ('00', 16)}), \
+                patch.object(api_map.map_tiles, 'encode', side_effect=lambda px, w, h: (px, w, h)):
+            px, w, h = atlas.tile('after', 'G/5/9/2')
+            self.assertEqual((w, h), (2, 2))
+            self.assertEqual(px, pixels['fine00'][(4 * 16 + 2) * 4:][:8] + pixels['fine00'][(5 * 16 + 2) * 4:][:8])
+            px, w, h = atlas.tile('after', 'G/3/3/1')
+            self.assertEqual(px, b''.join(pixels['fine01'][((4 + j) * 8 + 4) * 4:][:16] for j in range(4)))
+            self.assertEqual(atlas.tile('after', 'G/2/1/0'), ('overview', 'G/1/0'))
+            for bad in ('G/5/96/0', 'G/5/0/80', 'G/6/0/0', 'G/1/0/0', 'X/2/0/0', 'G/2/0'):
+                self.assertIsNone(atlas.tile('after', bad), bad)
+            self.assertIsNone(atlas.tile('later', 'G/2/1/0'))
+
+    def test_changed_romfs_stops_serving_closer_tiles(self):
+        atlas = object.__new__(api_map.Atlas)
+        atlas.folder, atlas.stamp = self.folder, api_map.stamp(self.folder)
+        (self.folder / 'romfs.bin').write_bytes(b'replaced')
+        with self.assertRaisesRegex(ValueError, 'RomFS changed'):
+            atlas._pixels('UI/Map/MainField/G_00-00_00_T.bntx.zs', 3000)
+
+    def test_block_linear_offsets(self):
+        # Block (5, 9) of a texture 10 x 10 blocks whose block of GOBs is 1 GOB tall: three GOBs a row, GOB row 1
+        # (block rows 8 to 15) and GOB column 1 (blocks 4 to 7), so GOB number 1 * 3 + 1; inside it block column 1, row 1.
+        offsets = api_map.map_tiles.offsets(10, 1)
+        self.assertEqual(offsets[9 * 10 + 5], 4 * 512 + 0 * 256 + 0 * 64 + 1 * 32 + 1 * 16)
+        self.assertEqual(len(set(api_map.map_tiles.offsets(250, 16))), 250 * 250)
 
 
 if __name__ == '__main__':

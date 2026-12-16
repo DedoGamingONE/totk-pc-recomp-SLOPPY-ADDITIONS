@@ -86,6 +86,10 @@ sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after th
 **Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
 flags for the chosen slot.
 
+The map uses the game's own map pictures at three levels of detail and switches as you zoom; at the closest zoom a
+1000-unit map square is 2000 pixels wide. **Place names** labels towns, temples and large areas on the overview and
+smaller places as you zoom in; where two names would overlap, the larger place keeps its name.
+
 **Map data** starts as **Vanilla map data**. To add ZGW's chests and names, choose **Add ZGW from its romfs
 folder…** and pick the `romfs` folder inside the ZGW mod. The companion never looks for ZGW by itself.
 ZGW's chests say **Added by ZGW**, and a link to one tells you to switch to **Vanilla + ZGW** when vanilla

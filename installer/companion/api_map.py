@@ -17,12 +17,17 @@ from . import manager, map_formats as formats, map_tiles, paths, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
-# Level 02 tiles: 300 pixels per 1000-unit cell, 12 columns (x + 6000) by 10 rows (z + 5000). The T/F letters say
+# Map tiles: one image per 1000-unit cell, 12 columns (x + 6000) by 10 rows (z + 5000), at three levels of detail:
+# 02 has 300 pixels per cell, 01 has 840 and 00 has 3000. The T/F letters say
 # whether each Skyview tower region crossing the cell is revealed; only fully revealed (all T, or none) files match.
 # Trailing _A/_B letters are story states of the cell: B shows the region before its quest (the Zora sludge in
 # G_08-04, the Rito blizzard in S_02-01, no Lightning Temple in G_01-08), A after it. Two Sky cells also hold
 # transparent single-letter overlays next to the full two-letter images, so the deepest set of letters is the base.
-TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_02(?:_T+)?((?:_[AB])*)\.bntx\.zs')
+TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_(0[0-2])(?:_T+)?((?:_[AB])*)\.bntx\.zs')
+# Leaflet zoom of the map page -> (level, edge in pixels). At zoom 2 one cell is one 250-pixel tile, and each zoom
+# step splits a tile in four: zoom 3 and 4 cut the 840-pixel images in 2 x 2 and 4 x 4, zoom 5 the 3000-pixel ones
+# in 8 x 8 (375 pixels a tile). The page scales each one to 250 pixels.
+ZOOMS = {2: ('02', 300), 3: ('01', 840), 4: ('01', 840), 5: ('00', 3000)}
 LAYERS = {'G': 'Surface', 'S': 'Sky', 'U': 'Depths'}
 STORIES = {'after': 'A', 'before': 'B'}
 # Places at least this far above the highest ground within REACH units sit on a sky island. On the 1.2.1 and 1.4.3
@@ -221,13 +226,13 @@ def hero_path(data):
     return out
 
 
-def pick_tiles(paths):
-    """{story: {layer/col/row: path}} with one fully revealed image per cell and story."""
+def pick_tiles(paths, level='02'):
+    """{story: {layer/col/row: path}} with one fully revealed image per cell and story at one level of detail."""
     cells = {}
     for path in paths:
         m = TILE.fullmatch(path)
-        if m:
-            layer, x, y, letters = m.groups()
+        if m and m.group(4) == level:
+            layer, x, y, _, letters = m.groups()
             cells.setdefault(f'{layer}/{int(x)}/{int(y)}', {})[letters.replace('_', '')] = path
     chosen = {story: {} for story in STORIES}
     for key, files in cells.items():
@@ -269,22 +274,70 @@ class Atlas:
             # Freeze every chosen tile in memory before publishing a new map. A replacement
             # with the same game version cannot reuse the previous map's images.
             blocks = {}
-            for story, chosen in pick_tiles(rf.find('UI/Map/MainField/')).items():
+            ui = rf.find('UI/Map/MainField/')
+            for story, chosen in pick_tiles(ui).items():
                 for key, path in sorted(chosen.items()):
                     if path not in blocks:
                         blocks[path] = map_tiles.texture(rf.read(path))
                         digest.update(path.encode())
                         digest.update(blocks[path])
                     self.tiles[story][key] = blocks[path]
+            # The closer levels are read when a tile is asked for (about 1 MB a cell at level 00). Their index entries
+            # join the fingerprint, and the RomFS files' size and time must still match at read time.
+            self.fine = {level: pick_tiles(ui, level) for level in ('01', '00')}
+            for level in sorted(self.fine):
+                for path in sorted({p for chosen in self.fine[level].values() for p in chosen.values()}):
+                    digest.update(f'{path}:{rf.files[path]}'.encode())
+        self.stamp = stamp(folder)
         if set(self.tiles['after']) != {f'{layer}/{x}/{y}' for layer in LAYERS for x in range(12) for y in range(10)}:
             raise ValueError('The map needs all three MainField tile sets.')
         map_tiles.decoder()
         self.image = functools.lru_cache(maxsize=96)(lambda story, key: map_tiles.png(self.tiles[story][key]))
+        self.cut = functools.lru_cache(maxsize=192)(self._cut)
+        self.pixels = {'01': functools.lru_cache(maxsize=12)(self._pixels),
+                       '00': functools.lru_cache(maxsize=3)(self._pixels)}
+        self.reading = threading.Lock()
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
         self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS,
                          stories=before, source=source[0])
         self.chest_key = hashlib.sha256(repr((self.view['fingerprint'], units)).encode()).hexdigest()[:32]
         self.chests = None
+
+
+    def _pixels(self, path, size):
+        if stamp(self.folder) != self.stamp:
+            raise ValueError('The RomFS changed since the map opened.')
+        with formats.Romfs(self.folder) as rf:
+            data = rf.read(path)
+        return map_tiles.rgba(map_tiles.texture(data, size), size)
+
+    def _cut(self, story, layer, zoom, x, y):
+        level, size = ZOOMS[zoom]
+        n = 1 << (zoom - 2)
+        key = f'{layer}/{x // n}/{y // n}'
+        if level == '02':
+            return self.image(story, key)
+        path = self.fine[level][story][key]
+        with self.reading:   # one decode per image while the page asks for its tiles in parallel
+            pixels = self.pixels[level](path, size)
+        edge = size // n
+        return map_tiles.encode(map_tiles.crop(pixels, size, x % n * edge, y % n * edge, edge), edge, edge)
+
+    def tile(self, story, cell):
+        """PNG of one page tile, cell 'layer/zoom/x/y', or None outside the map."""
+        m = re.fullmatch(r'([GSU])/(\d)/(\d{1,3})/(\d{1,3})', cell)
+        if not m or story not in STORIES or int(m[2]) not in ZOOMS:
+            return None
+        layer, zoom, x, y = m[1], int(m[2]), int(m[3]), int(m[4])
+        n = 1 << (zoom - 2)
+        if x >= 12 * n or y >= 10 * n:
+            return None
+        return self.cut(story, layer, zoom, x, y)
+
+
+def stamp(folder):
+    """Size and modification time of the RomFS files: a replaced RomFS no longer serves this map's tiles."""
+    return tuple((st.st_size, st.st_mtime_ns) for st in (Path(folder, n).stat() for n in ('index.json', 'romfs.bin')))
 
 
 class Mismatch(ValueError):
@@ -338,18 +391,22 @@ def open_map(app, query, body):
 @route('GET', '/api/map/tile')
 def tile(app, query, body):
     atlas = app.data.get('atlas')
-    key = query.get('cell', [''])[0]
-    story = query.get('story', ['after'])[0]
-    if not atlas or query.get('v', [''])[0] != atlas.view['fingerprint'] or story not in STORIES \
-            or key not in atlas.tiles[story]:
+    if not atlas or query.get('v', [''])[0] != atlas.view['fingerprint']:
         return 404, {'error': 'Map tile unavailable.'}
-    return Raw(data=atlas.image(story, key), ctype='image/png')
+    try:
+        data = atlas.tile(query.get('story', ['after'])[0], query.get('cell', [''])[0])
+    except (OSError, ValueError, KeyError, struct.error) as e:
+        return 404, {'error': f'Map tile unavailable. {e}'}
+    if data is None:
+        return 404, {'error': 'Map tile unavailable.'}
+    # The fingerprint in the address names this exact image, so the page may keep it while the map is open.
+    return Raw(data=data, ctype='image/png', cache='private, max-age=3600')
 
 
 PREFS = 'map-prefs.json'
 # Display choices and their defaults. The file holds only what the player chose, so an import of the old map's
 # preferences can fill in the rest without overwriting a newer choice.
-PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True}
 
 
 def valid_pref(key, value):
@@ -650,6 +707,8 @@ def legacy_prefs(old):
         out['chests'] = any(c in ('ZGW Custom Chest', 'Treasure Chest') for c in old['enabledCats'])
     if type(old.get('heroKeepVisible')) is bool:
         out['hero'] = old['heroKeepVisible']
+    if type(old.get('showLabels')) is bool:
+        out['labels'] = old['showLabels']
     return out
 
 
