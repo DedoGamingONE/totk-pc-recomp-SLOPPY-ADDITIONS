@@ -49,7 +49,7 @@ int vk_beams_wanted(void) {
 typedef struct {
     float size[4], proj[4], cfg[4], sun[4], sun_cube[4], splits[4], m[64];
 } BeamsUBO;
-enum { UBO_SLOTS = 8, UBO_STRIDE = 512, PC_BYTES = 32 };
+enum { UBO_SLOTS = 8, UBO_STRIDE = 512, PC_BYTES = 48 };
 // The environment cube's level the colour is read from: 8x8 texels a face (vk_haze.c reads the same level)
 enum { ENV_LEVEL = 3 };
 // How far behind the map's depth a point may lie and still be lit, in the map's depth units
@@ -208,7 +208,7 @@ void vk_beams_exec(VkExec *ex, const VkExecJob *j) {
         !(sh->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !j->scene.img || !j->depth.img || j->scene.samples != 1 ||
         !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT))
         return;
-    float px = j->fr.px, py = j->fr.py, zfar = j->fr.zfar;
+    float px = j->fr.px, py = j->fr.py, zfar = j->fr.zfar, znear = vk_depth_near(j->fr.znear);
     const float *sv = j->fr.sun_view;
     if (!j->fr.ok || !j->fr.sun_ok) return;
     VkCtx *c = vk_ctx();
@@ -237,14 +237,14 @@ void vk_beams_exec(VkExec *ex, const VkExecJob *j) {
     BeamsUBO u = {.size = {(float)qw, (float)qh, 1.0f / (float)fw, 1.0f / (float)fh},
                   .proj = {px, py, zfar, (float)__atomic_load_n(&P.strength, __ATOMIC_RELAXED) / 100.0f * BEAMS_GAIN},
                   .cfg = {BEAMS_REACH, BEAMS_STEPS, (float)debug, BEAMS_BIAS},
-                  .sun = {sv[0], sv[1], sv[2], 0}};
+                  .sun = {sv[0], sv[1], sv[2], znear}};
     memcpy(u.sun_cube, j->fr.sun_cube, sizeof j->fr.sun_cube);
     memcpy(u.m, j->fr.shadow_m, sizeof u.m);
     memcpy(u.splits, j->fr.shadow_split, sizeof j->fr.shadow_split);
     u.splits[3] = BEAMS_FALL;
     memcpy(G.ubo_ptr + slot * UBO_STRIDE, &u, sizeof u);
     vmaFlushAllocation(c->vma, G.ubo_alloc, slot * UBO_STRIDE, sizeof u);
-    float pc[PC_BYTES / 4] = {(float)fw, (float)fh, (float)qw, (float)qh, px, py, zfar, debug ? 1.0f : 0.0f};
+    float pc[PC_BYTES / 4] = {(float)fw, (float)fh, (float)qw, (float)qh, px, py, zfar, debug ? 1.0f : 0.0f, znear};
 
     VkCommandBuffer cb = ex->cb;
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;

@@ -46,7 +46,7 @@ typedef struct VkFrame {
     float view_proj[16];   // world to clip
     float proj[16];        // view to clip
     float px, py;          // the projection's scales: view x = ndc x * depth / px, view y likewise with py
-    float znear, zfar;     // m; the linear depth target holds view distance / zfar
+    float znear, zfar;     // m; the linear depth target holds (view depth - znear) / (zfar - znear): vk_depth_near
     float cam_world[3];    // the camera's world position
     float cam_fwd[3];      // its forward direction in the world
     float sun_view[3];     // toward the sun (the moon at night), view space: the depth axis of the first shadow
@@ -61,6 +61,11 @@ typedef struct VkFrame {
 // Reads the blocks at the guest addresses c4 and c9 (c9 0: none bound). 0, with f->ok 0, when the camera block is not
 // readable or holds no projection.
 int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f);
+// The near plane a shader adds when it turns the linear depth target into metres: view depth = d * (zfar - near) +
+// near (each effect shader's lin_z). znear is the camera block's (VkFrame.znear, 0 when the block was not read: the
+// depth then reads as d * zfar, as every effect read it before). depth_near = 0 gives 0 always and depth_near = ab
+// in the A blocks of an A/B run, to compare the two readings in one start of the game.
+float vk_depth_near(float znear);
 // A world direction as the game's environment cube takes it, and a view-space direction in the world
 void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]);
 

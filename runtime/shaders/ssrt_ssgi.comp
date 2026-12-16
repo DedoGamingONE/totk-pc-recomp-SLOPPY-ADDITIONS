@@ -15,8 +15,12 @@ layout(push_constant) uniform SsgiPC {
     vec4 size;   // x: half_w, y: half_h, z: inv_half_w, w: inv_half_h
     vec4 cfg;    // x: ray_count (2/4/6), y: steps_per_ray (10/14/18), z: full_w, w: full_h
     vec4 ext;    // x: frame number mod 64 (0 without the temporal pass: the noise then stays in place), y: 1 with
-                 // u_normal bound
+                 // u_normal bound, z: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.ext.z) + pc.ext.z; }
 
 const float PI = 3.14159265359;
 
@@ -37,7 +41,7 @@ vec2 to_uv(vec3 p) {
 vec3 pos_at(ivec2 q, ivec2 lim, vec2 inv_full) {
     q = clamp(q, ivec2(0), lim);
     float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * inv_full, max(d * pc.proj.z, 0.05));
+    return view_pos((vec2(q) + 0.5) * inv_full, max(lin_z(d), 0.05));
 }
 
 vec3 normal_at(ivec2 fpx, vec3 p, ivec2 lim, vec2 inv_full) {
@@ -88,7 +92,7 @@ void main() {
         return;
     }
 
-    float z0 = d0 * pc.proj.z;
+    float z0 = lin_z(d0);
     float dist_fade = 1.0 - smoothstep(45.0, 85.0, z0);
     if (dist_fade <= 0.001) {
         imageStore(u_out, hpx, vec4(0.0));
@@ -144,7 +148,7 @@ void main() {
             float lod = s >= 2 ? clamp(log2(float(s)) * 0.85, 0.0, 3.0) : 0.0;
             float sd = textureLod(u_hiz, quv, lod).x;
             if (sd > 0.0 && sd < 0.999) {
-                float sz = sd * pc.proj.z;
+                float sz = lin_z(sd);
                 float dz = qz - sz;
                 float thick = 0.25 + sz * 0.06 + step_len * 0.9;
                 if (dz > 0.0 && dz < thick) {

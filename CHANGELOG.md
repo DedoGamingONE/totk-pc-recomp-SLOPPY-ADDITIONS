@@ -74,6 +74,11 @@ The latest setup includes the features below. Each dated entry records what chan
   did for imported Brazilian Portuguese in 1.5.2: the game's lines stay in your language, and the mod's lines appear
   as the mod wrote them where it has no translation. The game asks for the merge at its next start after you change
   the language or a mod.
+- **Scene effects measure distance correctly:** ambient occlusion, reflections, bounce light, contact shadows, light
+  beams, sun rays, motion blur, photo depth of field and placed lights placed everything one metre too close to the
+  camera, because the game's depth starts at its near plane and not at the camera. Near the camera that made occlusion
+  wider and contact shadows longer than set, and ambient occlusion drew the flat facets of distant rock faces. The
+  facets are gone; the rest changes only slightly.
 - **Hardware ray tracing no longer slows the frame rate on a fast graphics card (experimental feature):** turning it
   on used to switch off the renderer's recorder thread, which cost 6 to 10 % of the frame rate whatever the ray tracing
   itself did. The thread now stays on. Ray tracing is still marked as broken (flickering shadows) and stays off by

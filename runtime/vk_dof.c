@@ -114,7 +114,7 @@ static int init_dof(VkCtx *c) {
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                            .bindingCount = 4, .pBindings = b};
-    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
+    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 64};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
                                      .setLayoutCount = 1, .pSetLayouts = &D.dsl,
                                      .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
@@ -240,11 +240,12 @@ void vk_dof_exec(VkExec *ex, const VkExecJob *j) {
     D.last_auto = s.auto_focus;
     uint32_t slot = D.frame++ & 1;
     float scale_1080 = (float)j->scene.height / 1080.0f;
-    float pcv[12] = {
+    float pcv[16] = {
         zfar, s.focus_dist, s.aperture, s.max_blur * scale_1080,
         s.near_blur, s.bokeh_gain, (float)j->scene.width, (float)j->scene.height,
         1.0f / (float)j->scene.width, 1.0f / (float)j->scene.height,
-        (float)slot, (float)((s.auto_focus ? 1 : 0) | (reset ? 2 : 0))
+        (float)slot, (float)((s.auto_focus ? 1 : 0) | (reset ? 2 : 0)),
+        vk_depth_near(j->fr.znear), 0.0f, 0.0f, 0.0f
     };
     VkDescriptorImageInfo si = {D.lin_samp, D.tmp_view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo di = {D.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};

@@ -5,7 +5,7 @@
 // thin-occluder thickness falloff to prevent dark halos around foliage and characters.
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(binding = 0) uniform sampler2D u_depth;             // full-res R32F linear depth (view_z / zfar)
+layout(binding = 0) uniform sampler2D u_depth;             // full-res R32F linear depth (0 at the near plane, 1 at the far plane: lin_z)
 layout(binding = 1) uniform sampler2D u_hiz;               // 5-level Hi-Z depth pyramid (half-res mip 0..4)
 layout(binding = 2, rg16f) uniform writeonly image2D u_ao; // x = raw visibility [0..1], y = normalized depth
 layout(binding = 3) uniform sampler2D u_normal;            // G-buffer slot 3: the shading normal (read with cfg.w = 1)
@@ -14,7 +14,12 @@ layout(push_constant) uniform GtaoParams {
     vec4 proj;   // x: px, y: py, z: zfar, w: radius_m (world metres, 0.2..3.0)
     vec4 size;   // x: width, y: height, z: inv_w, w: inv_h
     vec4 cfg;    // x: slices (2..4), y: steps_per_side (2..5), z: falloff_mul, w: 1 with u_normal bound
+    vec4 depth;  // x: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.depth.x) + pc.depth.x; }
 
 const float PI = 3.14159265359;
 const float HALF_PI = 1.57079632679;
@@ -31,7 +36,7 @@ vec3 view_pos(vec2 uv, float z) {
 vec3 pos_at(ivec2 q) {
     q = clamp(q, ivec2(0), ivec2(pc.size.xy) - 1);
     float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * pc.size.zw, max(d * pc.proj.z, 0.05));
+    return view_pos((vec2(q) + 0.5) * pc.size.zw, max(lin_z(d), 0.05));
 }
 
 // Edge-aware geometric normal from linear depth (identical convention to contact_shadow.comp)
@@ -82,7 +87,7 @@ void main() {
         return;
     }
 
-    float z = d0 * pc.proj.z;
+    float z = lin_z(d0);
     // Smooth distance fade so far mountains & atmospheric fog are never darkened
     float dist_fade = 1.0 - smoothstep(55.0, 95.0, z);
     if (dist_fade <= 0.001) {
@@ -165,7 +170,7 @@ void main() {
                 float sd = lod < 0.0 ? textureLod(u_depth, suv, 0.0).x : textureLod(u_hiz, suv, lod).x;
                 if (sd <= 0.0 || sd >= 0.999) continue;
 
-                vec3 S = view_pos(suv, sd * pc.proj.z);
+                vec3 S = view_pos(suv, lin_z(sd));
                 vec3 H = S - P;
                 float dist = length(H);
                 if (dist < 1e-4) continue;
@@ -196,7 +201,7 @@ void main() {
                 vec2 suv = uv + (side == 0 ? luv : -luv);
                 float sd = textureLod(u_depth, suv, 0.0).x;
                 if (sd <= 0.0 || sd >= 0.999) continue;
-                vec3 Hl = view_pos(suv, sd * pc.proj.z) - P;
+                vec3 Hl = view_pos(suv, lin_z(sd)) - P;
                 float dl = length(Hl);
                 if (dl < 1e-5 || dl > falloff_start) continue;   // another surface, far in front or behind
                 float hl = fast_acos(dot(Hl, V) / dl);
