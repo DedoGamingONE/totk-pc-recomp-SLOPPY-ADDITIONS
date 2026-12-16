@@ -19,6 +19,7 @@
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_pass.h"
+#include "vk_mblur.h"
 #include "vk_shafts.h"
 
 #define HIZ_MAX_LEVELS 5
@@ -43,7 +44,11 @@ static struct {
     VkSceneCam cam;
     uint64_t c4;
     int pending;
-    uint64_t late_c4;   // sun shafts are due at this frame's bloom start: the scene's c4 (vk_scene_plan); 0: not due
+    uint64_t late_c4;   // sun shafts or motion blur are due at this frame's bloom start: the scene's c4
+                        // (vk_scene_plan); 0: not due
+    float reproj[16];   // VkExecJob.reproj as the scene effects' plan worked it out, kept for the late job
+    uint64_t reproj_frame;   // the frame (gfx_counters.frames) it belongs to
+    int reproj_near;         // 1: the camera of the scene before was close to this one's (no cut, no warp)
     int after_tonemap;
     int gbuf_this_frame;   // a G-buffer pass since the last present (vk_scene_plan): the world was drawn
     uint32_t tm_w, tm_h;
@@ -320,12 +325,15 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             return 0;
         }
         if (is_composite(ex)) {
-            S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE && vk_scene_any_fx_active());
-            S.late_c4 = S.depth.image != VK_NULL_HANDLE && vk_shafts_wanted() ? S.c4 : 0;
+            // Motion blur needs the camera the plan below keeps, so it asks for that plan too
+            S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
+                         (vk_scene_any_fx_active() || vk_mblur_wanted()));
+            S.late_c4 = S.depth.image != VK_NULL_HANDLE && (vk_shafts_wanted() || vk_mblur_wanted()) ? S.c4 : 0;
             return 0;
         }
-        // The sun shafts wait for the sky, the clouds and the transparents the game draws after the composite: they
-        // run where its bloom chain starts, with the camera of the composite (a later pass may bind another c4).
+        // The sun shafts and the motion blur wait for the sky, the clouds and the transparents the game draws after
+        // the composite: they run where its bloom chain starts, with the camera of the composite (a later pass may
+        // bind another c4).
         if (S.late_c4 && !S.pending && vk_pass_is_bloom_start(ex, S.scene.width)) {
             uint64_t c4 = S.late_c4;
             S.late_c4 = 0;
@@ -333,13 +341,19 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             if (!mem_guest_readable(c4, 0x940)) return 0;
             float lx = -u[44 * 4 + 0], ly = -u[44 * 4 + 1], lz = -u[44 * 4 + 2];
             float ll = sqrtf(lx * lx + ly * ly + lz * lz);
-            if (!(ll > 1e-6f)) return 0;
+            if (!(ll > 1e-6f)) lx = ly = lz = 0, ll = 1;   // no light direction: the shafts skip the frame
             memset(j, 0, sizeof *j);
             j->kind = VK_JOB_SCENE_LATE;
             j->scene = S.scene;
             j->depth = S.depth;
+            j->obj_id = S.obj_id;
             j->pc[0] = u[7 * 4 + 0], j->pc[1] = u[8 * 4 + 1], j->pc[2] = u[14 * 4 + 1];
             j->pc[4] = lx / ll, j->pc[5] = ly / ll, j->pc[6] = lz / ll;
+            // The motion blur's line: this scene's reprojection, when the scene before it was seen from nearby
+            if (S.reproj_near && S.reproj_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) {
+                memcpy(j->reproj, S.reproj, sizeof j->reproj);
+                j->reproj_ok = 1;
+            }
             return 1;
         }
     }
@@ -423,8 +437,18 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
                 j->reproj[r * 4 + c] = p[r * 4] * inv[c] + p[r * 4 + 1] * inv[4 + c] + p[r * 4 + 2] * inv[8 + c] +
                                        p[r * 4 + 3] * inv[12 + c];
         j->reproj_ok = 1;
+        // Kept for the late job (motion blur). A camera that jumped is no motion to blur along: more than 4 m
+        // between two scenes, or the point straight ahead further than a quarter of the picture from the middle of
+        // the previous one (behind that camera included).
+        const float *r = j->reproj, *cw = S.cam.cam_world, *pw = S.cam.prev_cam_world;
+        float fx = -100.0f * r[2] + r[3], fy = -100.0f * r[6] + r[7], fw = -100.0f * r[14] + r[15];
+        float dx = cw[0] - pw[0], dy = cw[1] - pw[1], dz = cw[2] - pw[2];
+        memcpy(S.reproj, r, sizeof S.reproj);
+        S.reproj_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+        S.reproj_near = fw > 0.05f && fabsf(fx) < 0.5f * fw && fabsf(fy) < 0.5f * fw &&
+                        dx * dx + dy * dy + dz * dz < 16.0f;
     }
-    return 1;
+    return vk_scene_any_fx_active();   // asked for by the motion blur alone: the camera is kept, no job is due
 }
 
 VkImageView vk_scene_normal_view(const VkExecTarget *n, const VkExecTarget *scene) {
@@ -512,6 +536,7 @@ void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
     if (j && j->kind == VK_JOB_SCENE_LATE) {
         vk_exec_barrier(ex);
         vk_shafts_exec(ex, j);
+        vk_mblur_exec(ex, j);   // after the shafts: their light is blurred with the rest
         vk_exec_draw_new_cb(ex);
         return;
     }
@@ -590,6 +615,7 @@ void vk_scene_release(void) {
     vk_ssrt_release();
     vk_gtao_release();
     vk_shafts_release();
+    vk_mblur_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;

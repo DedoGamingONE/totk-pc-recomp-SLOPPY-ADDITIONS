@@ -84,6 +84,8 @@ static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
 static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
+static const char kGfxCostMotionBlur[] =
+    "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostScenery[] =
     "GPU cost: none to tiny (heavier fog or more clouds draw what the game would draw anyway) — restart to apply.";
 static const char kGfxCostSsgiQuality[] =
@@ -181,6 +183,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSGI_QUALITY", kGfxCostSsgiQuality},
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
+    {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"TOTK_SCENERY_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_CAVE_FOG", kGfxCostScenery},

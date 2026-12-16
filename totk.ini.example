@@ -551,6 +551,11 @@
 # size before DLSS or FSR. Changes while the game runs take effect at once.
 # sun_shafts = 0
 # shafts_debug = 0                   # 1 = the shafts alone, 2 = the sky light they are made from
+# Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
+# half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
+# the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
+# motion_blur = 0
+# motion_blur_debug = 0              # 1 = the blur's direction and length as colours, characters white
 
 # Scenery (Lighting tab, "Fog, light and bloom" and "Clouds"): the game's own environment tables (fog, bloom, light,
 # clouds) changed when the game starts, the way palette mods change them. Percent of the game's own value; 100 leaves

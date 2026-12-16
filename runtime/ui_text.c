@@ -1302,6 +1302,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SUN_SHAFTS] = "Sun rays",
     [UI_MENU_SUN_SHAFTS_DESC] = "Rays of sunlight in the air around the sun, with darker streaks behind trees, cliffs "
                                 "and clouds. They take their color from the sky. 0 turns them off.",
+    [UI_MENU_MOTION_BLUR] = "Motion blur",
+    [UI_MENU_MOTION_BLUR_DESC] = "Blurs the world along the camera's movement when you turn or run, as a film camera "
+                                 "does. Link and other characters stay sharp. 50 is a film camera's look; 0 turns "
+                                 "it off.",
     [UI_MENU_GRP_SCENERY] = "Fog, light and bloom",
     [UI_MENU_SCENERY_NOTE] = "These change the game's own fog, light and cloud tables when the game starts. Restart to "
                              "apply. 100 % is the game's own look; a palette mod stays and these apply on top.",

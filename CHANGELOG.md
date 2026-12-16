@@ -73,6 +73,9 @@ The latest setup includes the features below. Each dated entry records what chan
   game's own environment tables at start: distance fog, the fog seen from the sky islands, cave and indoor fog, bloom,
   day, night and cave light, the Radiant set's glow, and the clouds' density, opacity, size, speed and height. 100 %
   keeps the game's look (or your palette mod's); restart to apply. No GPU cost.
+- **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
+  along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
+  50 % is a film camera's look.
 
 ## 1.5.0 — 2026-12-16
 
