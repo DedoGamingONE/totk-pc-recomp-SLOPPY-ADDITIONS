@@ -177,8 +177,10 @@ written to `world-lights.txt` beside `totk.exe`, so the lights are there again a
   subsurface amount (skin, cloth, hair) counts as rough (0.78), because its smoothness channel carries brush strokes
   and not a material; eyes and nails, at full smoothness, keep their gloss. A surface the game flags as subsurface
   takes wrapped light with a red edge and a dimmed highlight; on the ZGW player model that is the lashes only, not
-  the skin. The baked character occlusion darkens creases. With cel shading on, a character's light is cut into two bands like the game's own and only metal
-  keeps a highlight.
+  the skin. Skin carries no flag, so with cel shading off it is told by its colour among the painted surfaces: the
+  light wraps past the terminator on it and the wrapped part comes out red. The baked character occlusion darkens
+  creases. With cel shading on, a character's light is cut into two bands like the game's own and only metal keeps a
+  highlight.
 - **Shadows:** with `world_light_shadows` on, each lit pixel walks 24 steps (up to 2.5 m) toward the light through
   the depth on screen. What is in the picture casts a short shadow; what is outside it casts none.
 - **On:** *Placed lights* on the **Lighting** tab, key `world_lights` (on by default; nothing runs until a light is

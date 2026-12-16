@@ -11,6 +11,8 @@
 // - normal.a & 252 is the smoothness. On a character (object class green 125 or 253) with neither amount the channel
 //   carries painted strokes, not a material: such a surface is taken as rough 0.78 (skin, cloth, hair). Full
 //   smoothness (252) is kept as it is: eyes and nails sit there and no stroke reaches it;
+// - skin is found by colour among those plain character pixels (cel_off.frag main, "Skin"): the light wraps past the
+//   terminator on it and the wrapped part comes out red;
 // - normal.z bits 5..7 are a character's baked occlusion.
 // With cel shading on, a character's diffuse light is cut into two bands like the game's own, and only metal keeps a
 // highlight.
@@ -41,6 +43,10 @@ const float SH_REACH = 2.5, SH_THICK = 0.35;
 // A ray counts as fully hidden after this many of its steps lay behind a surface: one step behind a blade of grass
 // darkens a little, a body darkens fully, and the pixel-to-pixel jitter of the steps shows as a soft edge, not a hatch
 const float SH_FULL = 3.0;
+// Skin with cel shading off: how far the light wraps past the terminator, and the share of the wrapped band that
+// green and blue lose (light scattered under skin comes back red). The values of cel_off.frag main.
+const float SKIN_WRAP = 0.4;
+const vec3 SKIN_BAND_LOSS = vec3(0.0, 0.55, 0.70);
 
 vec3 view_pos(vec2 uv, float z) {   // z: distance in front of the camera
     vec2 ndc = uv * 2.0 - 1.0;
@@ -103,9 +109,19 @@ void main() {
         bool is_sss = (aw & 2) != 0;
         float sss = is_sss ? amount : 0.0, metallic = is_sss ? 0.0 : amount;
         float rough = clamp(1.0 - float(nw & 252) * 0.004, 0.08, 1.0);
-        if (chr && amount == 0.0 && !is_sss && (nw & 252) != 252) rough = 0.78;
+        bool plain = chr && amount == 0.0 && !is_sss && (nw & 252) != 252;
+        if (plain) rough = 0.78;
         float occ = chr ? mix(0.4, 1.0, clamp(float(nz & 224) * (1.0 / 112.0), 0.0, 1.0)) : 1.0;
         bool toon = chr && u.cfg.x > 0.5;
+        // Skin carries no flag (on the ZGW player model its albedo alpha is 4 or 5), so it is told by colour: linear
+        // albedo with green/red below about 0.6 and blue/red below about 0.55. Hair and eyebrows lie above; brown
+        // leather can pass, where the effect is mild. With cel shading on the bands below stand instead.
+        float skin = 0.0;
+        if (plain && !toon) {
+            float g_r = ga.g / max(ga.r, 1e-4), b_r = ga.b / max(ga.r, 1e-4);
+            skin = (1.0 - smoothstep(0.56, 0.66, g_r)) * (1.0 - smoothstep(0.50, 0.60, b_r)) *
+                   smoothstep(0.02, 0.05, ga.r);
+        }
         float a = rough * rough, a2 = a * a, k = (rough + 1.0) * (rough + 1.0) * 0.125;
         float ndv = max(dot(N, V), 1e-3);
         vec3 f0 = mix(vec3(0.04), albedo, metallic);
@@ -119,14 +135,18 @@ void main() {
             float w = 1.0 - pow(dist / reach, 4.0);
             float att = w * w / (1.0 + dist * dist / (FALL_START * FALL_START));
             float ndl = dot(N, L);
-            // skin lets light through at the edge of the lit side, and it comes out red
+            // a surface flagged subsurface lets light through at the edge of the lit side, and it comes out red
             float wrap = 0.35 * sss;
             float lit = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
+            // skin: the wrapped light, and the band it adds over plain Lambert, which is the scattered part
+            float wrap_l = clamp((ndl + SKIN_WRAP) / (1.0 + SKIN_WRAP), 0.0, 1.0);
+            float band = skin * max(wrap_l - max(ndl, 0.0), 0.0);
+            lit = mix(lit, wrap_l, skin);
             vec3 tint = mix(vec3(1.0), mix(vec3(1.0, 0.42, 0.30), vec3(1.0), smoothstep(0.0, 0.5, lit)), sss);
             if (toon) lit = smoothstep(0.02, 0.10, lit) * 0.9, tint = vec3(1.0);
             if (lit <= 0.0) continue;
             float sh = u.col[i].w > 0.5 ? contact(P + N * (0.02 + 0.004 * z), L, dist, vec2(px)) : 1.0;
-            vec3 diff = albedo * (1.0 - metallic) * lit * occ * tint * (1.0 / PI);
+            vec3 diff = albedo * (1.0 - metallic) * occ * (lit * tint - band * SKIN_BAND_LOSS) * (1.0 / PI);
             vec3 spec = vec3(0.0);
             if (ndl > 0.0 && !(toon && metallic == 0.0)) {
                 vec3 H = normalize(L + V);
