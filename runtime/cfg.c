@@ -310,6 +310,8 @@ static const char *const known[] = {
     "FREECAM_TIME_SCALE",
     "FREECAM_TIME_SCOPE",
     "FREECAM_TURN_SPEED",
+    "FREECAM_WARP_KEY",
+    "FREECAM_WARP_PAD",
     "FREEZE_IDLE",
     "FREE_CORES",
     "FSR3_DEBUG",
@@ -836,6 +838,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATCH", "input"},
     {"FREECAM_PAD", "input"},
     {"FREECAM_KEY", "input"},
+    {"FREECAM_WARP_PAD", "input"},
+    {"FREECAM_WARP_KEY", "input"},
     {"HUD_TOGGLE_AUTO", "input"},
     {"HUD_TOGGLE_KEY", "input"},
     {"HUD_TOGGLE_PAD", "input"},
@@ -1259,6 +1263,9 @@ static const CfgMeta metas[] = {
     {"FREECAM_PATCH", "0", "0|1", RESTART},
     {"FREECAM_PAD", "capture", NULL, LIVE},
     {"FREECAM_KEY", "none", NULL, LIVE},
+    // freecam.c freecam_warp_request: the combo and key that teleport Link to the flying free camera
+    {"FREECAM_WARP_PAD", "zl+zr+south", NULL, LIVE},
+    {"FREECAM_WARP_KEY", "t", NULL, LIVE},
     // input.c / freecam.c: the manual HUD hide — the key and gamepad combo that hide or show the game HUD for
     // screenshots, and the auto-follow that hides it while the free camera is on (on by default)
     {"HUD_TOGGLE_AUTO", "1", "0|1", LIVE},

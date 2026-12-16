@@ -66,6 +66,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Teleport to the free camera (game 1.2.1 and 1.4.3, new):** while the free camera flies, hold ZL+ZR and press the
+  bottom face button (LT+RT+A on an Xbox pad), or press T, and Link appears where the camera is, with the free camera
+  switched off. Any distance; from high up he falls. Both are rebindable on the Keybinds tab.
 - **Mods keep their text in every game language:** a folder mod that ships its text in one language only, such as
   `mods\ZGW` from the ZGW converter (US English), used to lose all of its text in any other game language: the game
   reads the archive for the chosen language, so ZGW's own menus, such as the Hateno dye shop's Advanced

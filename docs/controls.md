@@ -153,6 +153,12 @@ Home button, and F2; `none` turns one off). An input script can press the combo 
 gamepad would; the keys bound to its buttons do not. While the free camera moves, the world goes on but the game gets
 no input, so Link stands where he was.
 
+While the free camera flies, `freecam_warp_pad` (ZL+ZR and the bottom face button by default: LT+RT+A on an Xbox pad)
+or `freecam_warp_key` (T by default) teleports Link to where the camera is and switches the free camera off, so he is
+yours again at once. There is no distance limit. Link keeps the camera's height, so from high up he falls (and can
+take fall damage), and a far place can still be loading when he arrives. The buttons of the combo reach the game only
+once they are let go. Both are on the Keybinds tab and change live; `none` turns one off.
+
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
 leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`
