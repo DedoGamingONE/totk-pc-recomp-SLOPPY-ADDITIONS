@@ -7,7 +7,13 @@ the Fire Temple's boss arena and the chests of the Water and Lightning Temples f
 exist only in those scenes, in their own coordinates; the MainField units hold none of their actors.
 
 The scene's LargeDungeonFloorArea boxes (position, yaw, half extents in Scale, and FloorNumber, 0 when absent) are
-how the game decides which floor to show, and so which floor a place is on."""
+how the game decides which floor to show, and so which floor a place is on.
+
+In the game a temple's scene is loaded into the world around its exterior (MainField or MinusField, LargeDungeon/),
+turned and moved, and the player's position stays in world coordinates. placement() finds that turn and move from
+the temple's location markers, which both the scene's LocationArea and the world's list under the temple's name
+(LargeDungeon<scene>), and from its travel gate, which both place with its rotation."""
+import itertools
 import math
 import re
 
@@ -75,6 +81,50 @@ def floor_of(boxes, pos):
 
     best = min(boxes, key=lambda b: (gap(b), b[2][0] * b[2][1] * b[2][2]), default=None)
     return best[3] if best else 0
+
+
+def turn(yaw, x, z):
+    """(x, z) turned by yaw: positive turns +x towards +z, clockwise on the map."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    return x * c - z * s, x * s + z * c
+
+
+def placement(local, world, gate=None, reach=2.0):
+    """{'yaw', 'x', 'y', 'z'}: world = turn(yaw, scene point) + (x, y, z), or None. local and world are the temple's
+    marker positions in the scene and in the world, in any order; gate is ((scene position, scene yaw), (world
+    position, world yaw)) of its travel gate, the game's yaws turning the other way. Every pair of markers matched to
+    a pair of world markers as far apart, and the gate, proposes a placement; the one that puts the most markers on a
+    world marker wins, the gate on a tie (the Wind Temple's markers stand on one vertical line and fix no turn). At
+    least two markers must agree."""
+    tries = []
+    if gate:
+        (lp, lyaw), (wp, wyaw) = gate
+        yaw = lyaw - wyaw
+        x, z = turn(yaw, lp[0], lp[2])
+        tries.append((yaw, wp[0] - x, wp[1] - lp[1], wp[2] - z))
+    for a, b in itertools.permutations(local, 2):
+        apart = math.hypot(b[0] - a[0], b[2] - a[2])
+        if apart < 5:
+            continue
+        for wa, wb in itertools.permutations(world, 2):
+            if abs(math.hypot(wb[0] - wa[0], wb[2] - wa[2]) - apart) > 0.5 or abs((wb[1] - wa[1]) - (b[1] - a[1])) > reach:
+                continue
+            yaw = math.atan2(wb[2] - wa[2], wb[0] - wa[0]) - math.atan2(b[2] - a[2], b[0] - a[0])
+            x, z = turn(yaw, a[0], a[2])
+            tries.append((yaw, wa[0] - x, wa[1] - a[1], wa[2] - z))
+    best, most = None, 1
+    for yaw, ox, oy, oz in tries:
+        hits = 0
+        for p in local:
+            x, z = turn(yaw, p[0], p[2])
+            hits += any(math.dist((x + ox, p[1] + oy, z + oz), w) <= reach for w in world)
+        if hits > most:
+            best, most = (yaw, ox, oy, oz), hits
+    if not best:
+        return None
+    yaw, ox, oy, oz = best
+    yaw = math.atan2(math.sin(yaw), math.cos(yaw))
+    return {'yaw': round(yaw, 6), 'x': round(ox, 3), 'y': round(oy, 3), 'z': round(oz, 3)}
 
 
 def floor_id(temple, number):

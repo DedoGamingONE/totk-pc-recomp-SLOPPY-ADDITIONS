@@ -219,9 +219,10 @@ def regions(rf, messages):
     return sorted(out, key=lambda r: (r['layer'], r['name']))
 
 
-PLACES_FORMAT = 8   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
+PLACES_FORMAT = 9   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
                     # 6: Goddess statues, Gloom spawn, Koltin, temple bosses, gates, elevators, minigames, Zonaite;
-                    # 7: temple boss tracks; 8: temple chests and locks
+                    # 7: temple boss tracks; 8: temple chests and locks;
+                    # 9: temple placements and floor boxes
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
@@ -268,7 +269,7 @@ class Layered(formats.Romfs):
         return super().read(path) if path in self.base else None
 
 
-def places(rf, messages, ground=None, shops=None, objects=None):
+def places(rf, messages, ground=None, shops=None, objects=None, temples=None):
     """Chests, koroks, bosses and the other places of the map units (map_places.scan). The 43,000 compendium
     placements (objects) take their layer from the single nearest height sample instead of the highest ground around."""
     heights = Ground(rf)
@@ -276,7 +277,7 @@ def places(rf, messages, ground=None, shops=None, objects=None):
 
     def layer(field, kind, x, y, z):
         return layer_of(field, kind, x, y, z, heights.at if kind == 'Object' else ground)
-    return map_places.scan(rf, messages, layer, shops=shops, objects=objects)
+    return map_places.scan(rf, messages, layer, shops=shops, objects=objects, temples_out=temples)
 
 
 def object_list(messages, objects):
@@ -430,6 +431,7 @@ class Atlas:
         # The place list's format version is part of the key, so a cache written by an older companion is rebuilt.
         self.places_key = hashlib.sha256(repr((PLACES_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
         self.places = None
+        self.temples = None
         self.book = None
 
 
@@ -780,33 +782,35 @@ def load_places(app, atlas):
         if atlas.places is None:
             cache = app.state / 'map-cache' / f'places-{atlas.places_key}.json'
             stored = paths.read_json(cache) or {}
-            if not isinstance(stored.get('places'), list) or not isinstance(stored.get('book'), dict):
+            if not all(isinstance(stored.get(k), t) for k, t in (('places', list), ('book', dict), ('temples', dict))):
                 with (Layered(atlas.folder, atlas.zgw) if atlas.zgw else formats.Romfs(atlas.folder)) as rf:
                     messages = formats.sarc(rf.read(atlas.messages_path))
                     ground = Ground(rf).highest
-                    shops, objects = {}, {}
-                    found = places(rf, messages, ground, shops, objects)
+                    shops, objects, temples = {}, {}, {}
+                    found = places(rf, messages, ground, shops, objects, temples)
                     book = catalog(rf, messages, found + atlas.view['markers'], shops, ground)
                     book['objects'] = object_list(messages, objects)
-                stored = {'places': found, 'book': book}
+                stored = {'places': found, 'book': book, 'temples': temples}
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 for old in cache.parent.glob('*.json'):
                     if old.name.startswith(('places-', 'chests-')):
                         old.unlink(missing_ok=True)
                 paths.write_json(cache, stored)
             atlas.book = stored['book']
+            atlas.temples = stored['temples']
             atlas.places = stored['places']
     return atlas.places
 
 
 @route('POST', '/api/map/places')
 def place_list(app, query, body):
-    """Chests, koroks, bosses and the other places from the open map's RomFS."""
+    """Chests, koroks, bosses and the other places from the open map's RomFS, and where each temple's floors lie in
+    the world (map_places.scan temples_out), for the live position."""
     atlas = app.data.get('atlas')
     if not atlas or (body or {}).get('v') != atlas.view['fingerprint']:
         return 409, {'error': 'Reopen the map.'}
     try:
-        return 200, {'places': load_places(app, atlas)}
+        return 200, {'places': load_places(app, atlas), 'temples': atlas.temples}
     except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
         return 422, {'error': f'Cannot read the places. {e}'}
 
