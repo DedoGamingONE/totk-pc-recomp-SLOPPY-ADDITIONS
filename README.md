@@ -15,7 +15,7 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
 > **1.2.1** is the most tested. **1.4.3** also works. Setup accepts **1.1.0**, which is untested here.
-> **Port 1.5.0 runs earlier game updates. Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
+> The port and game have separate version numbers. **Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
 > The program built on your machine contains game data. Keep it private. We don't provide dumping instructions.
 
 Windows is the supported platform. Each release also has an experimental, untested Linux AppImage: see
@@ -30,16 +30,19 @@ Windows is the supported platform. Each release also has an experimental, untest
 **New in 1.5.1**
 
 - **Far mountains stop flickering.** Snow on distant peaks no longer flips to rock for single frames.
+  If you added `bind_fast = 0` to `totk.ini` for this issue, you can remove that line.
 - **A complete companion map.** Sharper pictures, every collectible ticked off from your save, quests, outfits and
   Hero's Path playback. [TotK Companion](docs/companion.md)
 - **A live Fog slider, light beams and camera motion blur,** plus settings for the game's own light, bloom and
   clouds. [Lighting and colour](#lighting-and-colour)
+- **All 11 menu languages** include the new settings. Setup, the game and Companion now show the
+  release number as `1.5.1`. Test builds also show the branch name.
 
 **New in 1.5.0**
 
 - **[TotK Companion](docs/companion.md)** brings together save backups, mod management, problem reports and
   a searchable map. Open it from the Start menu or *F1 › General › Open the Companion*.
-- **Explore the map** with Hero Path, chest locations, marks and optional ZGW data. Import progress from your old map.
+- **Explore the map** with Hero's Path, chest locations, marks and optional ZGW data. Import progress from your old map.
 - **Lock focus with F5.** Centre your subject, measure once and reframe without autofocus shifting to the background.
   [Photo controls](#free-camera-and-photo-mode)
 - **Try sun rays and SDR film effects.** Reflections shimmer less, indirect lighting looks smoother and contact shadows
@@ -257,9 +260,11 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [TotK Companion](#totk-companion) | General → Companion or applications menu | both | open on demand |
 | [Backup, restore, import, export and edit rupees](docs/companion.md#saves) | Companion → Saves | both | close game to edit |
 | [Install and reorder mods](docs/companion.md#mods) | Companion → Mods | both | changes at next start |
-| [Map, Hero Path and chest locations](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
+| [Map, save progress and Hero's Path](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
 | [Lock focus at the centre of the frame](#free-camera-and-photo-mode) | Free camera → Depth of field, `F5` | both | autofocus, blur off |
-| [Sun rays](#lighting-and-colour) | Lighting → Atmosphere | both | 0% |
+| [Sun rays, light beams and motion blur](#lighting-and-colour) | Lighting → Atmosphere | both | 0% |
+| [Live fog](docs/settings-gallery.md#lighting) | Lighting → Fog, light and bloom → Fog | both | 100% |
+| [Scenery lighting, bloom and clouds](docs/settings-menu/lighting.md) | Lighting → Fog, light and bloom / Clouds | both | game or palette mod defaults, restart to apply |
 | [Vignette, film grain and chromatic aberration](#lighting-and-colour) | Color → Film look | both | 0%, SDR only |
 | [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Camera | both | off |
 | [Western button layout](docs/settings-gallery.md#button-layout) (A on the bottom, attack on the left), also on Keybinds | Controls, Keybinds | both | auto |
@@ -326,8 +331,9 @@ the Windows Start menu or Linux applications menu with the game closed. [See the
 - **[Mods](docs/companion.md#mods)** accepts ZIP, 7z, RAR and TKMM `.tkcl` files. Browse GameBanana or open Nexus Mods
   for manual downloads. Save the order and switches before restarting. **Put back** recovers a removed mod.
 - **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Switch between Sky,
-  Surface and Depths, review Hero Path, hide completed locations or import old map progress. Live tracking requests
-  coordinates temporarily and leaves your feed setting unchanged.
+  Surface and Depths. Pick a save and turn on **Hide done** to find remaining chests and Koroks. Replay
+  **Hero's Path** at 1× to 200×, check quests or look up outfits. Live tracking requests coordinates temporarily
+  and leaves your feed setting unchanged.
 - **[Report a problem](#reporting-a-problem)** lets you inspect the files before creating a ZIP.
 
 ### Texture packs
@@ -354,10 +360,15 @@ Choose **Off** to see the game behind the menu again. [See the controls](docs/se
 
 ### Lighting and colour
 
-Try **F1 → Lighting → Atmosphere → Sun rays** outdoors with the sun behind trees. Clouds soften the beams and
-they disappear indoors. Under **Color → Film look**, add a vignette for darker corners, moving film grain or
-chromatic aberration for colour fringes. All four sliders start at zero and reach 100%. The three film effects
-work in SDR and leave the HUD and menus clean.
+Open **F1 → Lighting → Atmosphere**. Try **Sun rays** looking toward the sun through trees, or **Light beams**
+to see shafts of light even with the sun outside the frame. **Motion blur** softens the passing scenery when
+you turn the camera while keeping characters sharp. All three start at 0%.
+
+For a clearer view, lower **Fog** under **Fog, light and bloom**. The change is immediate. Other settings in
+that section and **Clouds** take effect after a restart. [See the Lighting controls](docs/settings-gallery.md#lighting).
+
+Under **Color → Film look**, add a vignette for darker corners, moving film grain or chromatic aberration for
+colour fringes. These SDR effects range from 0% (off) to 100% and leave the HUD and menus clean.
 
 Existing lighting options also benefit. XeGTAO and contact shadows follow the game's surface shading. Screen-space
 GI blends several frames to reduce speckling. Reflections use the surrounding scene when an object leaves the
