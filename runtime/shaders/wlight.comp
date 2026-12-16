@@ -5,10 +5,12 @@
 //
 // The material rule is the one the cel-shading-off composite uses (cel_off.frag main), so a character looks the same
 // material under a placed light as under the sun:
-// - albedo.a bits 3..7 are a five-bit amount, bit 1 says which: with it the amount is subsurface (skin), without it
-//   metallic;
-// - normal.a bits 2..7 are the smoothness. On a character (object class green 125 or 253) with neither amount the
-//   channel carries painted strokes, not a material: such a surface is taken as rough 0.78 (cloth, hair);
+// - albedo.a & 248 is a five-bit amount, albedo.a & 2 says which: with it the amount is subsurface, without it
+//   metallic. The game sets the subsurface flag sparingly: on the ZGW player model the lashes carry it and the skin
+//   does not, so skin shades as a painted surface below;
+// - normal.a & 252 is the smoothness. On a character (object class green 125 or 253) with neither amount the channel
+//   carries painted strokes, not a material: such a surface is taken as rough 0.78 (skin, cloth, hair). Full
+//   smoothness (252) is kept as it is: eyes and nails sit there and no stroke reaches it;
 // - normal.z bits 5..7 are a character's baked occlusion.
 // With cel shading on, a character's diffuse light is cut into two bands like the game's own, and only metal keeps a
 // highlight.
@@ -101,7 +103,7 @@ void main() {
         bool is_sss = (aw & 2) != 0;
         float sss = is_sss ? amount : 0.0, metallic = is_sss ? 0.0 : amount;
         float rough = clamp(1.0 - float(nw & 252) * 0.004, 0.08, 1.0);
-        if (chr && amount == 0.0 && !is_sss) rough = 0.78;
+        if (chr && amount == 0.0 && !is_sss && (nw & 252) != 252) rough = 0.78;
         float occ = chr ? mix(0.4, 1.0, clamp(float(nz & 224) * (1.0 / 112.0), 0.0, 1.0)) : 1.0;
         bool toon = chr && u.cfg.x > 0.5;
         float a = rough * rough, a2 = a * a, k = (rough + 1.0) * (rough + 1.0) * 0.125;

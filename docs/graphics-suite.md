@@ -173,10 +173,11 @@ written to `world-lights.txt` beside `totk.exe`, so the lights are there again a
   from the G-buffer: albedo, the shading normal, and the material bits the game's own lighting reads. A light shows
   as a small glowing orb where nothing stands in front of it.
 - **Characters get the material they are made of**, by the rule the cel-shading-off composite uses
-  (`cel_off.frag` `main`): skin (the subsurface flag) takes wrapped light with a red edge and a dimmed highlight,
-  metal reflects the light in its own colour, and a painted surface with neither (cloth, hair) counts as rough
-  (0.78), because its smoothness channel carries brush strokes and not a material. The baked character occlusion
-  darkens creases. With cel shading on, a character's light is cut into two bands like the game's own and only metal
+  (`cel_off.frag` `main`): metal reflects the light in its own colour, and a painted surface without a metal or
+  subsurface amount (skin, cloth, hair) counts as rough (0.78), because its smoothness channel carries brush strokes
+  and not a material; eyes and nails, at full smoothness, keep their gloss. A surface the game flags as subsurface
+  takes wrapped light with a red edge and a dimmed highlight; on the ZGW player model that is the lashes only, not
+  the skin. The baked character occlusion darkens creases. With cel shading on, a character's light is cut into two bands like the game's own and only metal
   keeps a highlight.
 - **Shadows:** with `world_light_shadows` on, each lit pixel walks 24 steps (up to 2.5 m) toward the light through
   the depth on screen. What is in the picture casts a short shadow; what is outside it casts none.
