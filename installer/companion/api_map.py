@@ -91,6 +91,10 @@ CATEGORIES = {'Shrine': 'Shrine of Light', 'Tower': 'Skyview Tower', 'CheckPoint
               'Stable': 'Stable', 'Dungeon': 'Dungeon', 'CaveEntranceNormal': 'Cave', 'CaveEntranceSpecial': 'Cave',
               'CaveEntranceWell': 'Well', 'ShopArmor': 'Armor Shop', 'ShopGeneral': 'General Store', 'ShopInn': 'Inn',
               'ShopDye': 'Other Shops', 'ShopJewelry': 'Other Shops'}
+# Places of a kind of their own among the spots of LocationArea, by location name: the two Ancient Tech Labs and the
+# Bargainer statues (the Cliff and Plains Bargainer Statue areas name the land around two of them, not a statue).
+NAMED = {'HatenoLabo': 'Tech Lab', 'AncientLabo': 'Tech Lab', 'SmallDemonStatue': 'Bargainer Statue'}
+BARGAINER = re.compile(r'DemonStatue_\d+')
 # How a save says a place is done (map_places.state): a shrine is cleared, a lightroot lit, a tower unlocked; every
 # other named place is visited.
 TRACKS = {'Shrine': ('shrine', 'DungeonState'), 'CheckPoint': ('open', 'ArrivalPointState'), 'Tower': ('nz', 'IsOpenCannon')}
@@ -109,7 +113,10 @@ def locations(rf, messages, ground=None):
                 name = e['LocationName'].rsplit('/', 1)[-1].split('.')[0]
                 if not labels.get(name):
                     continue
-                for uid, (x, y, z) in zip(e['InstanceID'], e['Trans'], strict=True):
+                special = NAMED.get(name) or ('Bargainer Statue' if BARGAINER.fullmatch(name) else None)
+                for n, (uid, (x, y, z)) in enumerate(zip(e['InstanceID'], e['Trans'], strict=True)):
+                    if special and n:
+                        continue   # one marker per lab or statue; a second spot marks the same one
                     if not all(math.isfinite(v) for v in (x, y, z)):
                         raise ValueError('Invalid map coordinates.')
                     layer = layer_of(field, category, x, y, z, ground)
@@ -118,6 +125,7 @@ def locations(rf, messages, ground=None):
                     cat = CATEGORIES.get(category, 'Discovered Location')
                     if category == 'CaveEntranceSpecial' or category.startswith('CaveEntrance') and name.startswith('DeepHole'):
                         cat = 'Chasm'
+                    cat = special or cat
                     found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name, cat=cat,
                                       track=[rule, f'{flag}.{name}'], x=round(x, 2), y=round(y, 2), z=round(z, 2))
     if not found:
@@ -125,7 +133,8 @@ def locations(rf, messages, ground=None):
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
-PLACES_FORMAT = 5   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects
+PLACES_FORMAT = 6   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
+                    # 6: Goddess statues, Gloom spawn, Koltin, temple bosses, gates, elevators, minigames, Zonaite
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
