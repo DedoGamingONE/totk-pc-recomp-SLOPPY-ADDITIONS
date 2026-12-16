@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Scene effects measure distance correctly:** ambient occlusion, reflections, bounce light, contact shadows, light
+  beams, sun rays, motion blur, photo depth of field and placed lights placed everything one metre too close to the
+  camera, because the game's depth starts at its near plane and not at the camera. Near the camera that made occlusion
+  wider and contact shadows longer than set, and ambient occlusion drew the flat facets of distant rock faces. The
+  facets are gone; the rest changes only slightly.
 - **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
   map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
   him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by

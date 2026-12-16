@@ -210,6 +210,7 @@ static const char *const known[] = {
     "CRIT_OUT",
     "CURSOR_KEY",
     "DEMOTE",
+    "DEPTH_NEAR",
     "DESCEND",
     "DESC_TEMPLATE",
     "DESWIZZLE",
@@ -1095,6 +1096,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATH_LOOP", "input"},
     {"FREECAM_PATH_EASE", "input"},
     {"DOF_ENABLE", "display"},
+    {"DEPTH_NEAR", "display"},
     {"DOF_FOCUS_MODE", "display"},
     {"DOF_FOCUS_DIST", "display"},
     {"DOF_APERTURE", "display"},
@@ -1306,6 +1308,7 @@ static const CfgMeta metas[] = {
     // vk_exec.c: 1 keeps a submission with fewer than 10 draws per inline uniform update in one stream; ab is on in
     // the B blocks of TOTK_AB.
     {"SKIP_DENSE_UB_CHUNKS", "1", "0|1|ab", RESTART},
+    {"DEPTH_NEAR", "1", "0|1|ab", RESTART},   // vk_frame.c vk_depth_near: the near plane in the effects' depth
     // With REPLAY_ASYNC: 0 drains the replay queue at nvnMemoryPoolFinalize / nvnTextureWriteTexels as before
     // (vk_backend.c vk_be_pool_fini, vk_be_write_texels) instead of queueing the teardown or the image write.
     {"REPLAY_QUEUE_POOL_FINI", "1", "0|1", RESTART},
