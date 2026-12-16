@@ -62,6 +62,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Light beams (new, off by default):** Lighting → Atmosphere → Light beams (`light_beams`, 0 to 100 %). Sunlit air
+  shows between the shadows of trees, roofs and cliffs, read from the game's own shadow maps, also with the sun
+  outside the picture.
 - **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
   along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
   50 % is a film camera's look.

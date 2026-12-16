@@ -1,0 +1,82 @@
+#version 450
+// Light beams, pass 1 (runtime/vk_beams.c): how much sunlit air lies between the camera and what each pixel shows,
+// read from the game's own shadow maps. A quarter-size pixel walks its view ray in even steps and asks at every step
+// whether the sun reaches that point; the lit share of the way is the light the air scatters toward the camera.
+// Where a tree, a roof or a cliff shades the air the walk finds dark stretches, so beams stand between the shadows,
+// also with the sun far outside the picture.
+//
+// The shadow maps are the game's four cascades (one D16 array, a layer each). A point is carried into a cascade the
+// way the game's lighting shader does it: the cascade is chosen by the view depth against three split distances
+// (c4 row 58), the cascade's matrix (c4 rows 42 + 4 * cascade, four rows) takes the view-space point to the map's
+// uv, depth and w, and the point is lit when its depth is not behind the map's.
+//
+// Air scatters sunlight mostly forward: the light counts in full looking toward the sun and falls to a fifth looking
+// across it (a Henyey-Greenstein lobe over a floor). Its colour is the game's environment cube toward the sun at a
+// coarse level, so the beams are white at noon, orange at dusk and faint under the moon.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_depth;        // the game's linear depth, full size: view distance / far
+layout(binding = 1) uniform sampler2DArray u_shadow;  // the four cascades' depth (nearest)
+layout(binding = 2, rgba16f) uniform writeonly image2D u_out;   // quarter size: rgb the light, a the ray's end (m)
+layout(binding = 3) uniform samplerCube u_env;        // the game's environment cube, a coarse level
+layout(binding = 4, std140) uniform BeamsUBO {
+    vec4 size;     // quarter width, height, 1 / full width, 1 / full height
+    vec4 proj;     // x: px, y: py, z: zfar, w: the light an endless sunlit ray adds, in sky brightnesses
+    vec4 cfg;      // x: the longest walk (m), y: steps, z: debug view, w: the depth bias
+    vec4 sun;      // xyz: the view-space direction toward the sun
+    vec4 sun_cube; // xyz: the same direction as the environment cube takes it (world, z negated)
+    vec4 splits;   // xyz: the view depths where cascade 1, 2 and 3 begin, w: the distance over which air fades (m)
+    vec4 m[16];    // four rows (x, y, depth, w) for each cascade: view space to the shadow map
+} u;
+
+float ign(vec2 px) {
+    return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+// 1 when the sun reaches the view-space point P, 0 in shadow; outside the maps the point counts as lit
+float lit(vec3 P) {
+    float z = -P.z;
+    int c = int(z > u.splits.x) + int(z > u.splits.y) + int(z > u.splits.z);
+    vec4 v = vec4(P, 1.0);
+    float w = dot(u.m[c * 4 + 3], v);
+    if (abs(w) < 1e-6) return 1.0;
+    vec3 s = vec3(dot(u.m[c * 4], v), dot(u.m[c * 4 + 1], v), dot(u.m[c * 4 + 2], v)) / w;
+    if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThan(s.xy, vec2(1.0))) || s.z >= 1.0) return 1.0;
+    return s.z - u.cfg.w <= textureLod(u_shadow, vec3(s.xy, float(c)), 0.0).r ? 1.0 : 0.0;
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(u.size.x) || p.y >= int(u.size.y)) return;
+    // the full-size pixel in the middle of this quarter-size one
+    vec2 uv = (vec2(p * 4) + 2.5) * u.size.zw;
+    float d = textureLod(u_depth, uv, 0.0).x;
+    float z = (d <= 0.0 || d >= 0.999 ? 1.0 : d) * u.proj.z;
+    vec2 ndc = uv * 2.0 - 1.0;
+    vec3 P = vec3(ndc.x * z / u.proj.x, -ndc.y * z / u.proj.y, -z);
+    float dist = length(P);
+    vec3 V = P / dist;
+    if (u.cfg.z > 1.5) {   // debug 2: the maps' answer at the surface itself, which must match the scene's shadows
+        imageStore(u_out, p, vec4(vec3(d >= 0.999 ? 0.0 : lit(P - V * 0.3)), dist));
+        return;
+    }
+    // The walk's steps grow with the distance (the i-th ends at the square of its share of the way), so the air next
+    // to the camera, where a beam's edge is sharpest, is sampled finely. Air further off counts for less, falling to
+    // a third every BEAMS_FALL metres (vk_beams.c), as if the nearer air dimmed it: an open plain then gains a bounded veil
+    // instead of a glare that grows with the view distance, and what stands out is where the lit air is missing.
+    float end = min(dist, u.cfg.x);
+    int n = int(u.cfg.y + 0.5);
+    float j = ign(vec2(p)), fall = u.splits.w, sum = 0.0, t0 = 0.0;
+    for (int i = 0; i < n; i++) {
+        float a = (float(i) + 1.0) / float(n), b = (float(i) + j) / float(n);
+        float t1 = end * a * a, t = end * b * b;
+        sum += lit(V * t) * (exp(-t0 / fall) - exp(-t1 / fall));
+        t0 = t1;
+    }
+    // sum: the lit share of the air, 0..1, with 1 for an endless sunlit ray
+    float cs = dot(V, u.sun.xyz), g = 0.5;
+    float hg = pow((1.0 - g) * (1.0 - g) / (1.0 + g * g - 2.0 * g * cs), 1.5);   // 1 toward the sun
+    vec3 col = max(textureLod(u_env, u.sun_cube.xyz, 0.0).rgb, vec3(0.0));
+    // an endless sunlit ray toward the sun adds BEAMS_GAIN (vk_beams.c) of the sun-side sky's brightness at full strength
+    imageStore(u_out, p, vec4(col * (u.proj.w * sum * (0.15 + 0.85 * hg)), dist));
+}
