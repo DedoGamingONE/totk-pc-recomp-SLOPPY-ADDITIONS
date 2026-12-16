@@ -139,12 +139,12 @@ def ptbr_base(dest: Path) -> Path | None:
 
 
 def mals_locale(rel_posix: str) -> str | None:
-    """The locale of a message archive path (Mals/USen.Product.121.sarc.zs -> USen), else None."""
+    """The locale of a message archive path (Mals/USen.Product.121.sarc.zs -> USen), else None. Four letters, as
+    runtime/mods.c is_mals_path reads them."""
     if not rel_posix.startswith('Mals/'):
         return None
     name = rel_posix[5:]
-    dot = name.find('.Product.')
-    return name[:dot] if dot > 0 and '/' not in name else None
+    return name[:4] if name.find('.Product.') == 4 and '/' not in name else None
 
 
 _mals_names: dict[tuple[str, int, int], list[str]] = {}
