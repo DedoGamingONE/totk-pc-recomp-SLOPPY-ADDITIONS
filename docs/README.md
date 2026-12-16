@@ -8,11 +8,11 @@ and how to install it.
 | Document | What it covers |
 |---|---|
 | [Features at a glance](../README.md#features-at-a-glance) | Every feature the fork adds: where it is in the menu, the game updates it works on, its default |
-| [TotK Companion](companion.md) | Manage saves and mods, edit rupees, track collectibles and replay Hero’s Path and preview diagnostic reports |
+| [TotK Companion](companion.md) | Manage saves and mods, explore temple floors, replay Hero’s Path and preview reports |
 | [Photo controls](../README.md#free-camera-and-photo-mode) | Measure and lock focus with F5 or a controller |
-| [Lighting and colour](../README.md#lighting-and-colour) | Live fog, light beams, motion blur, clouds and SDR film effects |
+| [Lighting and colour](../README.md#lighting-and-colour) | [Placed lights](settings-gallery.md#placed-lights), fog, light beams, motion blur, clouds and SDR film effects |
 | [Settings gallery](settings-gallery.md) | All 16 F1 tabs, including first person, menu themes, DualSense, texture packs and Descend conflicts |
-| [What's in 1.5.1](../README.md#whats-in-151) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
+| [What's in 1.5.2](../README.md#whats-in-152) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
 | [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
 | [Menu themes](settings-gallery.md#menu-themes) and [backgrounds](settings-gallery.md#menu-backgrounds) | Pick a colour theme or your own colours and font, or a picture of your own with fit, brightness and blur |

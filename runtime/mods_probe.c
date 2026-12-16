@@ -449,6 +449,41 @@ static void probe_folder_merge(const char *root) {
     mods_scan();
     key = 0;
     CHECK(mods_merge_pending(&key) == 0, "the other mod switched off: no merge");
+    // The imported Portuguese text is a layer under the mods (mods.c folder_merge_conflicts): with Portuguese chosen on
+    // a build before 1.4.3, one folder mod with messages of its own (English only here) asks for the merge that puts
+    // them on the Portuguese text; in another language it does not. Skipped when the folder has an import of its own.
+    strcpy(cut + 1, "romfs-pt-br/Mals/EUen.Product.121.sarc.zs");
+    if (!RT_V143 && !plat_file_exists(stamp)) {
+        cfg_set("TOTK_MODS_DISABLED", "B|C");
+        put(root, "A/romfs/Mals/USen.Product.121.sarc.zs");
+        const char *lang = cfg_get("TOTK_LANG");
+        char was[32];
+        snprintf(was, sizeof was, "%s", lang ? lang : "");
+        cfg_set("TOTK_LANG", "en-US");
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 0, "one folder mod with messages, no Portuguese import: no merge");
+        char dir[1100];
+        snprintf(dir, sizeof dir, "%s", stamp);
+        *strrchr(dir, '/') = 0;
+        plat_file_mkdir_p(dir);
+        plat_file_write(stamp, "probe", 5);
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 0, "the Portuguese import in English: no merge");
+        cfg_set("TOTK_LANG", "pt-BR");
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 1, "one folder mod's messages on the Portuguese import ask for the merge");
+        cfg_set("TOTK_LANG", was);
+        plat_fs_unlink(stamp);
+        plat_fs_rmdir(dir);
+        *strrchr(dir, '/') = 0;
+        plat_fs_rmdir(dir);
+    }
     cfg_set("TOTK_MODS_DISABLED", "");
     cfg_set("TOTK_MODS_ORDER", "");
     cfg_set("TOTK_MODS_MERGE", "");

@@ -153,6 +153,52 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Placed lights
+
+[See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
+
+To hide the lights temporarily, turn off **Lighting → Placed lights**. This also disables the placement
+shortcut. Turn it back on to restore the saved lights.
+
+Up to four point lights the player sets down in the world (`runtime/vk_wlight.c`, `runtime/shaders/wlight.comp`).
+They are anchored to the world: a light keeps its position while the player and the camera move, and the list is
+written to `world-lights.txt` beside `totk.exe`, so the lights are there again after a restart.
+
+- **Placing:** the *Place light key* (`world_light_key`, F3 by default) or its gamepad combo (`world_light_pad`,
+  `none` by default) sets a light 2.5 m above the character's feet. A press within 2.5 m of a light's foot point
+  takes that one away instead; with four placed, a new one replaces the oldest. While the free camera is on, the
+  camera stands in for the character: the light goes where the camera is, and a press with the camera within 2.5 m
+  of a light takes that one away. The menu's *Place or remove a light here* row does the same as the key, and
+  *Remove all placed lights* empties the list.
+- **Each light keeps its own** colour (`world_light_color`: warm, white, cool, red, green, blue, purple), brightness
+  (`world_light_brightness`, 10 to 400 %), reach (`world_light_radius`, 2 to 30 m) and shadow choice
+  (`world_light_shadows`), taken from the settings at the moment it is placed.
+- **Shading:** one compute pass in the scene stage, after the ambient occlusion and before the reflections. Each
+  pixel's light falls off with the square of the distance and reaches zero at the light's reach. The surface comes
+  from the G-buffer: albedo, the shading normal, and the material bits the game's own lighting reads. A light shows
+  as a small glowing orb where nothing stands in front of it.
+- **Characters get the material they are made of**, by the rule the cel-shading-off composite uses
+  (`cel_off.frag` `main`): metal reflects the light in its own colour, and a painted surface without a metal or
+  subsurface amount (skin, cloth, hair) counts as rough (0.78), because its smoothness channel carries brush strokes
+  and not a material; eyes and nails, at full smoothness, keep their gloss. A surface the game flags as subsurface
+  takes wrapped light with a red edge and a dimmed highlight; on the ZGW player model that is the lashes only, not
+  the skin. Skin carries no flag, so with cel shading off it is told by its colour among the painted surfaces: the
+  light wraps past the terminator on it and the wrapped part comes out red. The baked character occlusion darkens
+  creases. With cel shading on, a character's light is cut into two bands like the game's own and only metal keeps a
+  highlight.
+- **Shadows:** with `world_light_shadows` on, each lit pixel walks 24 steps (up to 2.5 m) toward the light through
+  the depth on screen. What is in the picture casts a short shadow; what is outside it casts none.
+- **On:** *Placed lights* on the **Lighting** tab, key `world_lights` (on by default; nothing runs until a light is
+  placed). `world_lights_debug = 1` shows the lights alone.
+- **Cost:** one compute pass at the scene's size: about 0.05 ms a frame with one light and up to 0.16 ms with four
+  on an RTX 4090 at a 1600x900 scene (the pipeline profiler's *Placed lights* row). Nothing runs while no light is
+  placed.
+- **Caveats:** the pass runs before the game draws its water surface, particles and other transparents, so those
+  are not lit. A light is not stopped by a wall the depth on screen does not show: its reach is the only limit
+  there. The game's own bloom is made from the scene with the lights in it, so a bright light blooms. On sunlit
+  sand or snow a light only tints the ground, which is near white already. Looked at on the Lurelin beach by day
+  and at night on game 1.2.1 and by day on 1.4.3; caves, interiors, rain and the Depths are not checked.
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -281,6 +327,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |

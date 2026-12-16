@@ -164,6 +164,11 @@ measures the distance to whatever is in the centre of the frame and locks the fo
 and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus
 distance* row does the same from the menu, and *Reset focus distance* returns the distance to 8 m.
 
+Press **F3** to place a light above Link or at the free camera. Press it again there to remove the light.
+Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **Place light button**
+(`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
+D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
+
 Locked, the view stays where the flight left it and the game gets its input back. Link walks where the left stick
 points on screen, as the game steers him by the camera it draws. The right stick and the mouse turn the game camera,
 which still follows Link unseen.

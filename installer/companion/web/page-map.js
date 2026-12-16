@@ -192,7 +192,7 @@ Companion.page('map', {
         objects: null, objShown: new Map(), objGroup: 'all',
         heroCursor: null, heroPlaying: false, heroSpeed: 20, heroDir: 1, heroFollow: true, heroAutoLayer: true, heroRecent: false,
         deaths: prefs.deaths !== false, paths: prefs.paths !== false, size: prefs.size || 'normal', trailShown: true, liveLayer: true,
-        player: null, trail: [], live: false, follow: true, search: '', temple: null, floor: null, worldView: null };
+        player: null, trail: [], live: false, follow: true, search: '', temple: null, floor: null, worldView: null, worldLayer: 'G', templeGeo: null };
       keepTab = null;
 
       // Map data choice, story state, save, slot: the Save tool. They stay alive across tab changes.
@@ -211,13 +211,18 @@ Companion.page('map', {
         data.zgw_folder ? h('option', { value: 'zgw' }, 'Vanilla + ZGW') : null,
         h('option', { value: 'pick' }, 'Add ZGW from its romfs folder…'));
       source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';
-      // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      // Regions whose map art changes with a regional quest. The game picks per save from the save's flags
+      // (data.story_flags, read with the chosen save); the player can also show the whole map before or after.
       const story = h('select', { 'aria-label': 'Story state', disabled: !data.stories.length, onchange: () => {
         keep('story', story.value);
         drawTiles();
-      } }, h('option', { value: 'after' }, 'Map after the regional quests'),
+      } }, data.story_flags.length ? h('option', { value: 'save' }, 'Map as the chosen save shows it') : null,
+        h('option', { value: 'after' }, 'Map after the regional quests'),
         h('option', { value: 'before' }, 'Map before the regional quests'));
-      story.value = prefs.story || 'after';
+      story.value = prefs.story === 'save' && !data.story_flags.length ? 'after' : prefs.story || 'save';
+      // The tiles' story: a letter per story flag (A set, B clear; unknown counts as set) with a save, else after.
+      const storyParam = () => story.value !== 'save' ? story.value : !st.story ? 'after' :
+        'save:' + data.story_flags.map(f => st.story[f] === false ? 'B' : 'A').join('');
       const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } },
         h('option', { value: '' }, 'No save selected'));
       const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: () => loadFlags() });
@@ -288,6 +293,39 @@ Companion.page('map', {
       const observer = new ResizeObserver(() => map.invalidateSize());
       observer.observe(panel);
       const at = p => [-p.z, p.x];
+      // A world position inside a temple, in the temple's own coordinates with its floor (map_temples: the scene is
+      // turned by yaw and moved to place; the smallest floor box holding the point names the floor), or null. heading
+      // is a map angle and turns with the temple.
+      function templeAt(p) {
+        if (!st.templeGeo || !Number.isFinite(p.y)) return null;
+        for (const [id, g] of Object.entries(st.templeGeo)) {
+          if (!g.place) continue;
+          const c = Math.cos(g.place.yaw), s = Math.sin(g.place.yaw), dx = p.x - g.place.x, dz = p.z - g.place.z;
+          const x = dx * c + dz * s, y = p.y - g.place.y, z = -dx * s + dz * c;
+          let best = null;
+          for (const b of g.boxes) {
+            const bx = x - b[0], bz = z - b[2], bc = Math.cos(b[3]), bs = Math.sin(b[3]), size = b[4] * b[5] * b[6];
+            if (Math.abs(bx * bc - bz * bs) <= b[4] && Math.abs(y - b[1]) <= b[5] && Math.abs(bx * bs + bz * bc) <= b[6] &&
+                !(best && best.size <= size)) best = { size, floor: b[7] };
+          }
+          if (best) return { temple: id, floor: best.floor, x, y, z, heading: (p.heading || 0) - g.place.yaw };
+        }
+        return null;
+      }
+      // Where a world position shows in the current view: on its own layer as it is, on a temple floor in the
+      // temple's coordinates when that floor holds it, else nowhere.
+      function viewOf(p) {
+        if (st.layer !== 'T') return p.layer === st.layer ? p : null;
+        const t = templeAt(p);
+        return t && t.temple === st.temple && t.floor === st.floor ? t : null;
+      }
+      // Show the view that holds a world position: its temple floor, or its layer.
+      function showLayerOf(p) {
+        const t = templeAt(p);
+        if (t) setTemple(t.temple, t.floor);
+        else if (p.layer !== st.layer) setLayer(p.layer);
+        return viewOf(p);
+      }
       let tiles;
       function drawTiles() {
         if (tiles) tiles.remove();
@@ -299,7 +337,7 @@ Companion.page('map', {
             L.imageOverlay(picture(st.floor), edge)].filter(Boolean)).addTo(map);
           return;
         }
-        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + st.layer + '/{z}/{x}/{y}'),
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + storyParam() + '&cell=' + st.layer + '/{z}/{x}/{y}'),
           { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 5, maxZoom: 6 }).addTo(map);
         tiles.bringToBack();
       }
@@ -438,8 +476,9 @@ Companion.page('map', {
           }
         }
         // Where the chosen slot was saved.
-        if (st.position && st.position[3] === st.layer) {
-          const pt = m.latLngToContainerPoint([-st.position[2], st.position[0]]);
+        const saved = st.position && viewOf(savedAt());
+        if (saved) {
+          const pt = m.latLngToContainerPoint(at(saved));
           ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x - 9, pt.y - 15); ctx.lineTo(pt.x + 9, pt.y - 15); ctx.closePath();
           ctx.fillStyle = '#facc15'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#422006'; ctx.stroke();
           ctx.font = '700 10px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center';
@@ -516,22 +555,24 @@ Companion.page('map', {
         hits = next;
         railStat.textContent = String(count);
         // The live position: its recent trail and an arrow in the direction of travel.
-        if (st.live && st.player && st.player.layer === st.layer) {
+        const me = st.live && st.player ? viewOf(st.player) : null;
+        if (me) {
           if (st.trailShown && st.trail.length > 1) {
             ctx.beginPath();
             let pen = false;
             for (const p of st.trail) {
-              if (p.layer !== st.layer) { pen = false; continue; }
-              const pt = m.latLngToContainerPoint(at(p));
+              const v = viewOf(p);
+              if (!v) { pen = false; continue; }
+              const pt = m.latLngToContainerPoint(at(v));
               if (pen) ctx.lineTo(pt.x, pt.y); else ctx.moveTo(pt.x, pt.y);
               pen = true;
             }
             ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)'; ctx.lineWidth = 3; ctx.stroke();
           }
-          const lp = m.latLngToContainerPoint(at(st.player));
+          const lp = m.latLngToContainerPoint(at(me));
           ctx.beginPath(); ctx.arc(lp.x, lp.y, 17, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(56, 189, 248, 0.24)'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#38bdf8'; ctx.stroke();
-          ctx.save(); ctx.translate(lp.x, lp.y); ctx.rotate(st.player.heading || 0);
+          ctx.save(); ctx.translate(lp.x, lp.y); ctx.rotate(me.heading || 0);
           ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8.5, 8); ctx.lineTo(0, 3.5); ctx.lineTo(-8.5, 8); ctx.closePath();
           ctx.fillStyle = '#22d3ee'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff'; ctx.stroke();
           ctx.restore();
@@ -1074,7 +1115,7 @@ Companion.page('map', {
           toggle('Switch Sky, Surface and Depths with Link', st.liveLayer, v => { st.liveLayer = v; }),
           toggle('Show the trail behind Link', st.trailShown, v => { st.trailShown = v; redraw(); }),
           h('div', { class: 'cm-toolbar' }, h('button', { class: 'small', onclick: () => { st.trail = []; redraw(); } }, 'Clear trail'),
-            st.player ? h('button', { class: 'small', onclick: () => { if (st.player.layer !== st.layer) setLayer(st.player.layer); map.setView(at(st.player), Math.max(map.getZoom(), 4)); } }, 'Centre on Link') : ''),
+            st.player ? h('button', { class: 'small', onclick: () => { const v = showLayerOf(st.player); if (v) map.setView(at(v), Math.max(map.getZoom(), 4)); } }, 'Centre on Link') : ''),
           liveNote];
       }
       function syncTab() {
@@ -1086,10 +1127,11 @@ Companion.page('map', {
             h('p', { class: 'dim' }, 'Bring your marks and settings over from the old ZGW Complete Map (its map-progress.json).'), importButton, importNote)];
       }
 
+      const savedAt = () => ({ x: st.position[0], y: st.position[1], z: st.position[2], layer: st.position[3] });
       function jumpToSave() {
         if (!st.position) return;
-        if (st.position[3] !== st.layer) setLayer(st.position[3]);
-        map.setView([-st.position[2], st.position[0]], Math.max(map.getZoom(), 4));
+        const v = showLayerOf(savedAt());
+        if (v) map.setView(at(v), Math.max(map.getZoom(), 4));
       }
       // Settings: how the map draws, and the player's own marks.
       function settingsTab() {
@@ -1139,7 +1181,7 @@ Companion.page('map', {
         const f = t.floors.find(x => x.id === floor) || t.floors.find(x => x.number === 0) || t.floors[0];
         if (st.layer === 'T' && st.temple === t.id && st.floor === f.id) return;
         const entering = st.layer !== 'T', moved = entering || st.temple !== t.id;
-        if (entering) st.worldView = { center: map.getCenter(), zoom: map.getZoom() };
+        if (entering) { st.worldView = { center: map.getCenter(), zoom: map.getZoom() }; st.worldLayer = st.layer; }
         st.layer = 'T';
         st.temple = t.id;
         st.floor = f.id;
@@ -1179,7 +1221,8 @@ Companion.page('map', {
         if (st.places) return Promise.resolve();
         if (!placesLoading) placesLoading = (async () => {
           try {
-            const list = (await post('/api/map/places', { v: data.fingerprint })).places;
+            const reply = await post('/api/map/places', { v: data.fingerprint }), list = reply.places;
+            st.templeGeo = reply.temples || {};
             // Imported marks for chests resolve once the chests are known.
             const fresh = (await get('/api/map/marks').catch(() => ({ marks }))).marks;
             if (stale()) return;
@@ -1227,6 +1270,7 @@ Companion.page('map', {
         st.flags = {};
         st.found = new Set();
         st.quests = st.outfits = st.position = null;
+        if (st.story) { st.story = null; if (story.value === 'save') drawTiles(); }
         buildQuestMarkers();
         saveNote.textContent = id ? 'Reading progress…' : '';
         layout(); renderDetail(); redraw();
@@ -1243,6 +1287,8 @@ Companion.page('map', {
           st.quests = result.quests || null;
           st.outfits = result.outfits || null;
           st.position = result.position || null;
+          st.story = result.story || null;
+          if (story.value === 'save') drawTiles();
           buildQuestMarkers();
           saveNote.textContent = 'What this save has done shows as done. Your own marks win.';
           layout(); renderDetail(); redraw();
@@ -1286,15 +1332,17 @@ Companion.page('map', {
           const key = (MAP_LAYERS.find(l => l[1].toLowerCase() === String(pos.layer).toLowerCase()) || [])[0];
           const prev = st.player;
           const moved = prev ? Math.hypot(pos.x - prev.x, pos.z - prev.z) : 0;
-          st.player = { x: pos.x, y: pos.y, z: pos.z, layer: key || st.layer,
+          // The game's feed may not name the layer: then the world layer shown, or the one left for a temple floor.
+          st.player = { x: pos.x, y: pos.y, z: pos.z, layer: key || (st.layer === 'T' ? st.worldLayer : st.layer),
             heading: moved > 0.5 ? Math.atan2(pos.x - prev.x, -(pos.z - prev.z)) : prev ? prev.heading : 0 };
           if (!prev || moved > 2) {
-            st.trail.push({ x: pos.x, z: pos.z, layer: st.player.layer });
+            st.trail.push({ x: pos.x, y: pos.y, z: pos.z, layer: st.player.layer });
             if (st.trail.length > 600) st.trail.shift();
           }
-          // A temple floor stays open: its coordinates are the temple's own, not the world's.
-          if (key && key !== st.layer && st.liveLayer && st.layer !== 'T') setLayer(key);
-          if (st.follow && st.layer !== 'T') map.panTo(at(pos), { animate: false });
+          // Following the layer follows Link into a temple's floor map and out again.
+          if (st.liveLayer) showLayerOf(st.player);
+          const v = viewOf(st.player);
+          if (st.follow && v) map.panTo(at(v), { animate: false });
         } else {
           st.player = null;
           liveNote.textContent = error || 'Waiting for a position. Load a save to begin. Older builds need the in-game feed enabled.';

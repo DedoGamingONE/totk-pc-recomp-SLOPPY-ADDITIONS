@@ -9,32 +9,32 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Gameplay** | | | | |
-| Ultrahand part unlimited | [`ultrahand_parts`](../../totk.ini.example#L1183) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
-| Dream Home Limit++ | [`dream_home`](../../totk.ini.example#L1179) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
+| Ultrahand part unlimited | [`ultrahand_parts`](../../totk.ini.example#L1199) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
+| Dream Home Limit++ | [`dream_home`](../../totk.ini.example#L1195) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
-| Hide quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1200) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
-| Hide item sparkle | [`hide_item_sparkle`](../../totk.ini.example#L1197) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Hide quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1216) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Hide item sparkle | [`hide_item_sparkle`](../../totk.ini.example#L1213) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
-| Walk scale | [`walk_scale`](../../totk.ini.example#L876) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
+| Walk scale | [`walk_scale`](../../totk.ini.example#L888) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | **Gameplay tweaks** | | | | |
-| Gameplay tweaks | [`gameplay_tweaks_enabled`](../../totk.ini.example#L1012) | on/off | 0 |  |
-| Ultrahand wheel rotation | [`gameplay_ultrahand_rotate`](../../totk.ini.example#L1013) | on/off | 1 |  |
-| Ultrahand C rotation axis | [`gameplay_ultrahand_c_axis`](../../totk.ini.example#L1014) | on/off | 1 |  |
-| Ultrahand rotation sensitivity | [`gameplay_rotation_sensitivity`](../../totk.ini.example#L1022) | slider | 1 |  |
-| Ultrahand wheel distance | [`gameplay_ultrahand_distance`](../../totk.ini.example#L1015) | on/off | 1 |  |
-| Ultrahand distance sensitivity | [`gameplay_distance_sensitivity`](../../totk.ini.example#L1023) | slider | 1 |  |
-| Weapon wheel selection | [`gameplay_weapon_wheel`](../../totk.ini.example#L1016) | on/off | 1 |  |
-| Weapon wheel sensitivity | [`gameplay_weapon_sensitivity`](../../totk.ini.example#L1017) | slider | 1 |  |
-| Quick menu wheel selection | [`gameplay_item_wheel`](../../totk.ini.example#L1018) | on/off | 1 |  |
-| Quick menu wheel sensitivity | [`gameplay_item_sensitivity`](../../totk.ini.example#L1024) | slider | 1 |  |
-| Quick menu A / D navigation | [`gameplay_item_ad`](../../totk.ini.example#L1019) | on/off | 1 |  |
-| Smooth map zoom | [`gameplay_map_zoom`](../../totk.ini.example#L1020) | on/off | 1 |  |
-| Map zoom sensitivity | [`gameplay_map_zoom_sensitivity`](../../totk.ini.example#L1021) | slider | 1 |  |
+| Gameplay tweaks | [`gameplay_tweaks_enabled`](../../totk.ini.example#L1028) | on/off | 0 |  |
+| Ultrahand wheel rotation | [`gameplay_ultrahand_rotate`](../../totk.ini.example#L1029) | on/off | 1 |  |
+| Ultrahand C rotation axis | [`gameplay_ultrahand_c_axis`](../../totk.ini.example#L1030) | on/off | 1 |  |
+| Ultrahand rotation sensitivity | [`gameplay_rotation_sensitivity`](../../totk.ini.example#L1038) | slider | 1 |  |
+| Ultrahand wheel distance | [`gameplay_ultrahand_distance`](../../totk.ini.example#L1031) | on/off | 1 |  |
+| Ultrahand distance sensitivity | [`gameplay_distance_sensitivity`](../../totk.ini.example#L1039) | slider | 1 |  |
+| Weapon wheel selection | [`gameplay_weapon_wheel`](../../totk.ini.example#L1032) | on/off | 1 |  |
+| Weapon wheel sensitivity | [`gameplay_weapon_sensitivity`](../../totk.ini.example#L1033) | slider | 1 |  |
+| Quick menu wheel selection | [`gameplay_item_wheel`](../../totk.ini.example#L1034) | on/off | 1 |  |
+| Quick menu wheel sensitivity | [`gameplay_item_sensitivity`](../../totk.ini.example#L1040) | slider | 1 |  |
+| Quick menu A / D navigation | [`gameplay_item_ad`](../../totk.ini.example#L1035) | on/off | 1 |  |
+| Smooth map zoom | [`gameplay_map_zoom`](../../totk.ini.example#L1036) | on/off | 1 |  |
+| Map zoom sensitivity | [`gameplay_map_zoom_sensitivity`](../../totk.ini.example#L1037) | slider | 1 |  |
 | **Saves** | | | | |
 | Quick save and load | [`quicksave`](../settings.md#quicksave) | on/off | 0 | Quick save and quick load, 1.4.3 only. |
-| Save commit backups | [`save_backups`](../../totk.ini.example#L1005) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
-| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L1008) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
+| Save commit backups | [`save_backups`](../../totk.ini.example#L1021) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
+| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L1024) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
 
 ---
 

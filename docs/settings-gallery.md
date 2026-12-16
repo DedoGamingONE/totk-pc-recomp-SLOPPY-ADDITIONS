@@ -1,10 +1,10 @@
 # Settings gallery
 
-Press **F1** and change pages with **Q / E** or **L / R**, or press **Ctrl+F** and type what you are looking for: "fps", "photo mode" or a misspelt "frmae rate" all find their rows, and Enter opens the first result. On a page of three sections or more, **Jump to section** at the top goes straight to one. Select a picture to open it at full resolution. The page screenshots show the 16-page menu on Windows with game **1.2.1**. Installed files and hardware can change the rows you see.
+Press **F1** and change pages with **Q / E** or **L / R**, or press **Ctrl+F** and type what you are looking for: "fps", "photo mode" or a misspelt "frmae rate" all find their rows, and Enter opens the first result. On a page of three sections or more, **Jump to section** at the top goes straight to one. Select a picture to open it at full resolution. The page screenshots show the 16-page menu on Windows with game **1.2.1**; the fog and placed light examples show **1.5.2**. Installed files and hardware can change the rows you see.
 
-The Companion, Lighting, Film look and focus measurement examples are also from 1.5.1. Most other examples show 1.4.9 with ZGW. The theme, DualSense and mouse capture examples show 1.4.8. The background, What's new and Descend conflict examples show 1.4.3, before the default theme changed colour.
+The Companion, clouds, Film look and focus measurement examples are also from 1.5.1. Most other examples show 1.4.9 with ZGW. The theme, DualSense and mouse capture examples show 1.4.8. The background, What's new and Descend conflict examples show 1.4.3, before the default theme changed colour.
 
-**New in 1.5.1** · [Map and save progress](#totk-companion) · [Light beams, motion blur and fog](#lighting) · [Clouds](#clouds)
+**New in 1.5.2** · [Place a light](#placed-lights) · [Change the shortcut](#place-light-shortcut) · [Temple and castle floors](companion.md#temple-and-castle-floors)
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -23,6 +23,9 @@ The Companion, Lighting, Film look and focus measurement examples are also from 
 Choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
 Pick a save and select **Hide done** to see which chests and Koroks remain. Use **Settings** to resize markers,
 show place names or display Korok paths. **Hero's Path** replays your route at 1× to 200× and marks deaths.
+
+Select **Temples** to browse floor maps for four temples and Hyrule Castle. **Map as the chosen save shows it**
+follows your regional quest progress. [Map walkthrough](companion.md#story-progress-on-the-map)
 
 **Report a problem** opens a diagnostic preview. For screenshots and optional video, use [Ctrl+F8](tester-guide.md#save-a-problem-report).
 
@@ -80,6 +83,19 @@ Change cloud cover, opacity, size or speed, then restart. Set **Cloud speed** to
 or enable **Clouds among the sky islands** to move the layer higher.
 
 Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows and defaults](settings-menu/lighting.md)
+
+### Placed lights
+
+[![Placed lights with colour, brightness, reach and shadow controls](images/focus/placed-lights.png)](images/focus/placed-lights.png)
+
+1. Under **F1 → Lighting → Placed lights**, choose the next light's colour, brightness, reach and shadows.
+2. Press **F3** to place it above Link. For a floating light, fly the free camera to the spot and press **F3**.
+   The menu row **Place or remove a light here** does the same thing.
+3. Move away to see the result. To change that light, return to its position, press **F3** to remove it,
+   change the settings and place it again.
+
+Lights survive restarts. A fifth replaces the oldest. Switch **Placed lights** off to hide them temporarily
+or choose **Remove all placed lights** to clear them. [Change the shortcut](#place-light-shortcut)
 
 ## Color & HDR
 
@@ -195,6 +211,13 @@ when you use the keyboard or click in the window.
 [![Keybinds page](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
 Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. The *Button layout* row heads the buttons, and face buttons remapped here follow the layout when you change it later. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+
+### Place light shortcut
+
+[![Keybinds showing the controller and keyboard shortcuts for placing lights](images/focus/place-light-key.png)](images/focus/place-light-key.png)
+
+Change **Place light key** to rebind **F3**. **Place light button** starts off. Assign a controller shortcut
+here to [place or remove lights](#placed-lights) without a keyboard.
 
 ### Hide the HUD
 

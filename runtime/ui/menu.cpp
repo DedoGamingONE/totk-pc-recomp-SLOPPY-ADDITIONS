@@ -106,6 +106,9 @@ void vk_color_copy_sdr_to_hdr(void);
 void vk_color_reset_defaults(int hdr_profile);
 void vk_color_apply_builtin_preset(const char *name, int hdr_profile);
 int playtime_get(uint64_t *total_s, uint64_t *session_s);   // playtime.c
+void vk_wlight_hotkey(void);       // vk_wlight.c: set down a light above the player or take away the one at hand
+void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
+int vk_wlight_count(void);         // vk_wlight.c: how many are placed
 float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
 }
@@ -1599,6 +1602,24 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_LIGHT_BEAMS", UI_MENU_LIGHT_BEAMS, 0, 100, UI_MENU_LIGHT_BEAMS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
 
+    // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
+    opt_group(UI_MENU_GRP_WLIGHT);
+    opt_toggle("TOTK_WORLD_LIGHTS", UI_MENU_WLIGHT, UI_MENU_WLIGHT_DESC);
+    if (strcmp(cfg_value("TOTK_WORLD_LIGHTS"), "0")) {
+        static const UiTextId wl_col[] = {UI_MENU_WLIGHT_WARM, UI_MENU_WLIGHT_WHITE, UI_MENU_WLIGHT_COOL,
+                                          UI_MENU_WLIGHT_RED, UI_MENU_WLIGHT_GREEN, UI_MENU_WLIGHT_BLUE,
+                                          UI_MENU_WLIGHT_PURPLE};
+        opt_choice("TOTK_WORLD_LIGHT_COLOR", UI_MENU_WLIGHT_COLOR, wl_col, 7, UI_MENU_WLIGHT_COLOR_DESC);
+        opt_slider("TOTK_WORLD_LIGHT_BRIGHTNESS", UI_MENU_WLIGHT_BRIGHT, 10, 400, UI_MENU_WLIGHT_BRIGHT_DESC, 10,
+                   "%.0f %%");
+        opt_slider("TOTK_WORLD_LIGHT_RADIUS", UI_MENU_WLIGHT_RADIUS, 2, 30, UI_MENU_WLIGHT_RADIUS_DESC, 1, "%.0f m");
+        opt_toggle("TOTK_WORLD_LIGHT_SHADOWS", UI_MENU_WLIGHT_SHADOWS, UI_MENU_WLIGHT_SHADOWS_DESC);
+        static char wl_count[48];
+        snprintf(wl_count, sizeof wl_count, menu_text(UI_MENU_WLIGHT_COUNT), vk_wlight_count());
+        if (opt_button("##wlight_place", UI_MENU_WLIGHT_PLACE, UI_MENU_WLIGHT_PLACE_DESC, wl_count)) vk_wlight_hotkey();
+        if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
+    }
+
     // scenery.c: the game's own fog, light and cloud tables, changed when romfs.c serves them at start
     opt_group(UI_MENU_GRP_SCENERY);
     // vk_frame.c: the fog rows of the game's light block, scaled as each frame's uniforms are taken; live
@@ -2490,6 +2511,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_WALK_KEY", UI_MENU_WALK_KEY},
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
+        {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
     };
     for (const auto &hk : kHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -2541,6 +2563,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
+        {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -2656,6 +2679,12 @@ static void row_dof_measure_key(void) {
     static char note[64];
     binds_key_row("TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY, UI_MENU_DOF_MEASURE_KEY_DESC,
                   key_taken("TOTK_DOF_MEASURE_KEY", note, sizeof note));
+}
+
+static void row_world_light_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY, UI_MENU_WLIGHT_KEY_DESC,
+                  key_taken("TOTK_WORLD_LIGHT_KEY", note, sizeof note));
 }
 
 static void row_hud_toggle_key(void) {
@@ -2948,6 +2977,18 @@ static void tab_keybinds(float scale) {
     }
     row_dof_measure_key();
     {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_left", "zl+zr+dpad_left"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_LEFT));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_LEFT));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD, combos, names, 4, UI_MENU_WLIGHT_PAD_DESC,
+                        -1, pad_taken("TOTK_WORLD_LIGHT_PAD", note, sizeof note));
+    }
+    row_world_light_key();
+    {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
         snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
@@ -2968,6 +3009,7 @@ static void tab_keybinds(float scale) {
             "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
+            "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();

@@ -323,7 +323,8 @@
 # Dynamic resolution: 1 lets the game lower the scene to 90 or 80 % of that size, 0 keeps it at 100 %. The game decides
 # by a cost estimate made for the Switch, which grows with the scene's width and ignores how fast your GPU is: a
 # scene wider than about 3000 pixels can drop to 80 % on any GPU. 1 is the default. 1.1.0, 1.2.1 and 1.4.3. Changes in
-# the menu take effect at once. While FSR upscales the scene (scene_upscaler = fsr3 or fsr4) it stays at 100 %.
+# the menu take effect at once. While DLSS or FSR upscales the scene (scene_upscaler = dlss, fsr3 or fsr4) it stays at
+# 100 %.
 # dynamic_res = 1
 # Scaling to the window when it is larger than the game resolution: fsr (AMD FSR 1) or bilinear, and FSR's sharpening
 # from 0 (off) to 100. Changes while the game runs take effect at once.
@@ -556,6 +557,17 @@
 # camera looks, strongest toward the sun. Outdoors only: where the game draws no sun shadows there are none.
 # light_beams = 0
 # light_beams_debug = 0              # 1 = the beams alone, 2 = the shadow maps' answer at each surface
+# Placed lights: up to four lights set down in the world with world_light_key (F3) or world_light_pad, each above the
+# character at the moment of the press (at the free camera while that is on). A press while standing at a light
+# takes it away; a fifth replaces the oldest.
+# They stay where they were placed and are kept in world-lights.txt beside totk.exe. 0 hides them and turns the key
+# off. The four keys below are those of the next light placed; a light keeps what it was placed with.
+# world_lights = 1
+# world_light_color = warm           # warm, white, cool, red, green, blue or purple
+# world_light_brightness = 100       # percent, 10 to 400; at 100 the ground under the light is about sunlit
+# world_light_radius = 10            # how far it shines, in metres, 2 to 30
+# world_light_shadows = 1            # short shadows behind what is on screen
+# world_lights_debug = 0             # 1 = the lights alone
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
@@ -900,6 +912,10 @@
 # combo, as for the HUD toggle above. Live.
 # dof_measure_key = f5
 # dof_measure_pad = none
+# Set down a placed light above the character, or take away the one the character stands at (world_lights above): a
+# key and a gamepad combo, as for the HUD toggle above. Live.
+# world_light_key = f3
+# world_light_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
 # no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1

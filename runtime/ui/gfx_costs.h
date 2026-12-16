@@ -97,6 +97,12 @@ static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
+static const char kGfxCostWorldLights[] =
+    "GPU cost: none until a light is placed, then tiny — one pass at the game's resolution.";
+static const char kGfxCostWorldLightParam[] =
+    "GPU cost: none (sets up the next light you place).";
+static const char kGfxCostWorldLightShadows[] =
+    "GPU cost: tiny — a light with shadows walks 24 steps through the depth on screen for each pixel it reaches.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostFog[] =
@@ -207,6 +213,13 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
+    {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
+    {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_BRIGHTNESS", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_RADIUS", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_SHADOWS", kGfxCostWorldLightShadows},
+    {"##wlight_place", kGfxCostAction},
+    {"##wlight_clear", kGfxCostAction},
     {"TOTK_FOG", kGfxCostFog},
     {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_CAVE_FOG", kGfxCostScenery},

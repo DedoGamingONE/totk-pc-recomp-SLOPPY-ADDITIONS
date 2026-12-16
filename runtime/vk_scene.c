@@ -23,6 +23,7 @@
 #include "vk_beams.h"
 #include "vk_mblur.h"
 #include "vk_shafts.h"
+#include "vk_wlight.h"
 
 #define HIZ_MAX_LEVELS 5
 
@@ -520,6 +521,7 @@ static const struct {
     {"MSAA edge resolve", vk_msaa_lit_edge_exec, vk_msaa_wanted, 0},   // deferred silhouette coverage resolve
     {"hardware ray tracing", vk_hwrt_exec, vk_hwrt_wanted, 0},         // sun shadows and RTAO
     {"ambient occlusion", vk_gtao_exec, vk_gtao_wanted, 1},            // XeGTAO
+    {"placed lights", vk_wlight_exec, vk_wlight_wanted, 0},            // the player's point lights
     {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
     {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
 };
@@ -632,6 +634,7 @@ void vk_scene_release(void) {
     vk_shafts_release();
     vk_mblur_release();
     vk_beams_release();
+    vk_wlight_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;

@@ -80,6 +80,33 @@ The latest setup includes the features below. Each dated entry records what chan
   values and Custom was stored as Vivid; Reset all no longer resets Dream Home, which could put an expanded
   home at risk; Quit and Reset now focus Continue first and close with `Esc` or `B`; quick save is greyed out off game 1.4.3.
 
+## 1.5.2 — 2026-12-16
+
+In short: place up to four lights of your own in the world, the companion map adds temple and Hyrule Castle floors and follows your save's story, DLSS stops shaking with dynamic resolution on, ZGW keeps its text with the imported Brazilian Portuguese on game 1.2.1, and the new menu text is translated.
+
+- **Placed lights (new):** press F3 (Keybinds → Place light key, or a gamepad combo) to set a light down above the
+  character; it stays there while you walk away and after a restart. Up to four, each with its own color, brightness,
+  reach and shadows (Lighting → Placed lights). Press the key again at a light to take it away. With the free camera
+  on, the light goes where the camera is, so it can hang anywhere. Characters are lit as the material they are: metal
+  and eyes gleam, skin, cloth and hair stay matte, and with cel shading on they keep the game's two-tone look.
+- **Companion map, temples and search:** the map names Hyrule's regions. One search box finds places, quests, armor
+  and Compendium entries. Temple bosses and their rematches are ticked off from your save. A new Temples layer shows
+  each temple's floor maps with their chests and locks. When Link is inside a temple or Hyrule Castle, Live and
+  "Show where this slot was saved" open the right floor. The map draws the Zora sludge, the Rito blizzard, the
+  Lightning Temple and the sky islands as the chosen save has them, as the game does. Each chasm also shows on the
+  Depths where the fall lands; the Mini Stables, Forge Constructs and Crystal Refineries sit with the stables and
+  shops; and towns, stables and temples show once. The companion shows the plain version number too.
+- **Mods keep their text in Brazilian Portuguese on game 1.2.1:** the imported Portuguese text is now a base layer under
+  every mod, as texture packs are. A folder mod such as `mods\ZGW`, which ships English text only, used to lose all of
+  its text to the Portuguese archive: characters said "Link" where ZGW says "Zelda", and ZGW's own menus such as the
+  dye shop's Advanced Customisation had no text. The setup now merges each mod's message changes onto the Portuguese
+  text; lines a mod leaves alone stay Portuguese. Players of British English with the import present no longer get
+  the Portuguese text through a `.tkcl` mod's merged messages.
+- **DLSS no longer shakes the picture with dynamic resolution on:** the game's dynamic resolution now stays at 100 %
+  while DLSS upscales the scene, as it already did for FSR 3.1 and FSR 4. Before, a wide game resolution such as
+  3840x2160 kept changing the scene's size, and DLSS shook the whole picture.
+- **Translations:** every new menu text of this release is translated into all 11 menu languages.
+
 ## 1.5.1 — 2026-12-16
 
 In short: far mountains stop flickering, the companion map catches up with the old ZGW Complete Map (sharper pictures, every collectible with save progress, quests, outfits, Hero's Path playback), a live Fog slider, light beams, camera motion blur, scenery settings for light, bloom and clouds, every new menu text translated, and players see a plain version number.

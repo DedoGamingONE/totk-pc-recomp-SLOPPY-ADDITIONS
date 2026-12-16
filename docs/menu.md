@@ -90,12 +90,18 @@ stack adds, and 8x with supersampled shading took the same scene from 52.3 to 33
 MSAA and its shading mode, and **Supersampling** (the downscale filter). **Textures and distance:** Texture filtering,
 LOD bias, Draw distance (off, 1.20×, 1.35×, 1.50×; restart), Grass range, Steady detail under load.
 
+**Dynamic resolution** normally lets the game lower the scene resolution under load. While DLSS, FSR 3.1
+or FSR 4 upscales the scene, the game keeps it at 100% of the selected input size even if the switch is on.
+This keeps the input steady without changing your output resolution.
+
 ## Lighting
 
 Open **F1 → Lighting** to adjust shadows, ambient occlusion, screen-space reflections, global illumination
 and cel shading. [All Lighting rows and defaults](settings-menu/lighting.md)
 
 - **Atmosphere** controls Sun rays, Light beams and Motion blur. Each starts off.
+- **[Placed lights](settings-gallery.md#placed-lights)** sets the colour, brightness, reach and shadows
+  for the next light. Press **F3** to place or remove one. Rebind it or assign a controller shortcut in **Keybinds**.
 - **Fog, light and bloom → Fog** changes haze immediately, including in caves and under water.
   The other controls in this section apply after restart. For brighter caves without changing daylight,
   raise **Cave light**.
