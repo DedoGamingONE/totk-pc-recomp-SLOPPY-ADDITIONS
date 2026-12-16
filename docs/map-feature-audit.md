@@ -267,6 +267,29 @@ chest adds the Royal Guard's Sword to the unique weapons (11). **Temples** besid
 over the faint outline, with a temple picker and floor buttons that count what is not done on each floor; a temple's
 place on the world map has **Floor map**. The world's categories do not filter a floor: it shows all of its places.
 
+In the game a temple's scene is loaded into the world around its exterior (`Banc/{MainField,MinusField}/LargeDungeon/`,
+whose `GameDataForLoadLargeDungeon` actor sets InLargeDungeon<temple>), turned and moved, and the player's position stays
+in world coordinates. `map_temples.placement` finds the turn and move: the scene's LocationArea and the world's both list
+the temple's markers under LargeDungeon<scene>, and its travel gate (`DgnObj_WarpPoint_*` named LargeDungeon<scene>)
+stands in both with its rotation. Every pair of markers matched to an equally distant world pair, and the gate, proposes
+a placement; the one that puts the most markers on a world marker (within 2 units) wins, the gate on a tie.
+
+| Temple | Turn | Move | Markers that agree |
+| --- | --- | --- | --- |
+| Wind | 45° | (-2859.5, 1485.4, -3005.5) | 3, all on one vertical line: the gate fixes the turn; the ship then runs north-south as on the Sky map |
+| Fire | 45° | (1348.8, -618.0, -2822.8) | 2, and the gate gives the same |
+| Water | 160° | (3382.4, 1827.4, -732.2) | 3; the gate's position agrees, its model is turned 180° |
+| Lightning | 90° | (-4538.6, 28.7, 3611.6) | 8 of 9; the seven GerudoPyramidDungeon spots agree too |
+| Hyrule Castle | none | | its one marker does not match its world copy |
+
+The same on 1.2.1 and 1.4.3. A save on the Lightning Temple's entrance floor (world -4523.4, 134.49, 3615.49) maps to
+its 1F and onto the drawn entrance room; another slot's save maps onto the drawn 5F walkway.
+
+/api/map/places returns each temple's placement and floor boxes with the places (`temples`), and the page maps a world
+position into a temple and floor with them (page-map.js `templeAt`). The live position and the save position show on
+the floor that holds them, and following the layer follows Link onto the temple's floor map and out again. Hero's Path
+points carry no height, so they cannot be given a floor and stay on the world map.
+
 ## Entry links
 
 Every place has a stable ID: `<field>/<category>/<instance>` for named places, `<field>/TBox/<actor
@@ -338,6 +361,6 @@ import changed nothing.
 
 ## Open
 
-The Linux desktop remains open. The temple floors place the interiors in the temples' own coordinates; where a
-temple sits in the world (the scenes' offset into MainField) is not read. The release checks and what they did not cover are in
+The Linux desktop remains open. Hyrule Castle's floors have no world placement, so the live and save positions do not
+show on them. The release checks and what they did not cover are in
 [map-release-checks.md](map-release-checks.md).
