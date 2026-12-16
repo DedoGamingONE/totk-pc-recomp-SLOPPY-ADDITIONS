@@ -17,6 +17,18 @@ jobs:
   tools:
     runs-on: ubuntu-latest
     steps:
+      - name: Use the version number as the release title
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          TITLE: ${{ github.event.release.name }}
+        run: |
+          if [[ "$TAG" =~ ^v?([0-9]+(\.[0-9]+)+)$ && "$TITLE" != "${TAG#v}" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -f "name=${TAG#v}" --silent
+          fi
+
       - name: Check out the release
         uses: actions/checkout@v4
         with:
