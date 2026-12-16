@@ -6,11 +6,16 @@ port's lighting they read as dark pen lines (docs/agents/symptoms.md). This tool
 writes a small mod that loads above ZGW:
 
 - colour: the chosen stroke groups are filled from the skin around them (a normalised Gaussian fill with a feathered
-  edge, which also takes the light rim beside each stroke), the same mask in every variant;
+  edge, which also takes the light rim beside each stroke), the same mask in every variant; then the painted light
+  goes the same way (groups 10 to 12): the highlight ovals on the breasts and what the stroke fill leaves at the
+  collarbones and the breast fold are removed, and the shade painted under the breasts is halved, since the port's
+  lighting, ambient occlusion and ray tracing light those shapes from the mesh;
 - normal map, ambient occlusion and specular: scaled to the colour's size with a Lanczos filter, which keeps their
   edges sharp (no smoothing on top); --shape N also draws the removed strokes into the normal map as soft grooves
   and ridges (off by default);
-- every texture gets a full mip chain (ZGW ships one level), as the game's own textures have.
+- every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
+  with one level (face colour and occlusion, the red masks, the arm pattern, the nails) are written again unchanged
+  with their mips, so they stop shimmering at a distance.
 
 No ZGW pixels are stored here: the strokes are found in the player's file by the detector below, inside the group
 boxes, which are coordinates on ZGW's 2048 UV layout. The mod is written to --out as <out>/romfs/TexToGo/, a folder
@@ -53,6 +58,15 @@ GROUPS = {
     9: ("knee marks", [(200, 1535, 500, 1645), (830, 1600, 1215, 1645), (1540, 1535, 1840, 1645)], 18, 9, 0),
 }
 
+# Painted light on the 2048 layout, found after the strokes are filled: boxes, what is taken (light: brighter than
+# the skin around; any: any colour off it), the share of it removed (1 all, 0.5 half), the mask's growth in pixels.
+PAINT = {
+    10: ("highlights on the breasts", [(880, 278, 942, 347), (1106, 278, 1168, 347)], "light", 1.0, 4),
+    11: ("stroke leftovers at the collarbones and the breast fold", [(935, 140, 1115, 240), (990, 446, 1058, 490)],
+         "any", 1.0, 4),
+    12: ("shade under the breasts", [(852, 404, 1018, 474), (1030, 404, 1196, 474)], "any", 0.5, 6),
+}
+
 
 def find_strokes(rgb: np.ndarray, groups: list[int]) -> dict[int, tuple[np.ndarray, int]]:
     """Per group, (uint8 mask of its strokes on rgb, stroke count): dark thin lines against a 25-pixel median of the
@@ -87,6 +101,35 @@ def find_strokes(rgb: np.ndarray, groups: list[int]) -> dict[int, tuple[np.ndarr
                     hits += 1
         out[g] = (m, hits)
     return out
+
+
+def find_paint(rgb: np.ndarray, g: int) -> tuple[np.ndarray, int]:
+    """(float mask, boxes with a find) of group g's painted light on rgb (the stroke-filled colour): pixels in a box
+    whose colour is more than 3 levels off the skin around them, that skin being a median over 124 pixels taken on a
+    quarter-size crop (the patches are wider than the stroke median sees)."""
+    _, boxes, kind, _, grow = PAINT[g]
+    H, W = rgb.shape[:2]
+    m = np.zeros((H, W), np.uint8)
+    hits = 0
+    for x0, y0, x1, y1 in boxes:
+        cx0, cy0, cx1, cy1 = max(0, x0 - 96), max(0, y0 - 96), min(W, x1 + 96), min(H, y1 + 96)
+        cx1, cy1 = cx0 + (cx1 - cx0) // 4 * 4, cy0 + (cy1 - cy0) // 4 * 4
+        c = rgb[cy0:cy1, cx0:cx1, :3].astype(np.float32)
+        h, w = c.shape[:2]
+        bg = np.dstack([imgops.resize_up(imgops.median(np.clip(c[..., k].reshape(h // 4, 4, w // 4, 4).mean((1, 3)),
+                                                                0, 255).astype(np.uint8), 31).astype(np.float32),
+                                         w, h) for k in range(3)])
+        d = c - bg
+        lum = d @ np.array([0.299, 0.587, 0.114], np.float32)
+        off = lum > 2.5 if kind == "light" else np.sqrt((d * d).sum(2)) > 3
+        inner = imgops.erode_box(c.mean(2) > 20, 9) > 0
+        box = np.zeros((h, w), bool)
+        box[y0 - cy0:y1 - cy0, x0 - cx0:x1 - cx0] = True
+        found = off & inner & box
+        if found.sum() >= 30:
+            m[cy0:cy1, cx0:cx1] |= found.astype(np.uint8)
+            hits += 1
+    return (imgops.dilate_disk(m, grow) if m.any() else m).astype(np.float32), hits
 
 
 def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14) -> np.ndarray:
@@ -199,7 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9", help="stroke groups to remove (default: all)")
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12",
+                    help="groups to remove: 1-9 strokes, 10-12 painted light (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
     ap.add_argument("--shape", type=float, default=0.0, help="draw the removed strokes into the normal map as grooves "
                     "and ridges of this height (default 0: left out; 6 is a soft shape)")
@@ -224,9 +268,9 @@ def main(argv: list[str] | None = None) -> int:
     if ref.shape[:2] != (2048, 2048):
         print(f"{alb0.name} is {ref.shape[1]}x{ref.shape[0]}, the boxes are for 2048x2048; nothing written")
         return 2
-    found = find_strokes(ref, groups)
+    found = find_strokes(ref, [g for g in groups if g in GROUPS])
     masks = {}
-    for g in groups:
+    for g in [g for g in groups if g in GROUPS]:
         m, hits = found[g]
         need = len(GROUPS[g][1]) if len(GROUPS[g][1]) > 1 else 2
         ok = hits >= need or (known and hits)
@@ -241,6 +285,19 @@ def main(argv: list[str] | None = None) -> int:
         area = d if area is None else np.maximum(area, d)
     area = None if area is None else area.astype(np.float32)
 
+    # painted light, found on the stroke-filled colour; removed (share 1) or partly blended out
+    paint = []
+    clean_ref = ref[..., :3].astype(np.float32)
+    if area is not None:
+        clean_ref = fill(clean_ref, area)
+    for g in [g for g in groups if g in PAINT]:
+        m, hits = find_paint(clean_ref, g)
+        need = len(PAINT[g][1]) if known else 1
+        ok = hits >= need
+        print(f"  {g} {PAINT[g][0]}: {hits} of {len(PAINT[g][1])} areas{'' if ok else ', too few: left in'}")
+        if ok:
+            paint.append((m, PAINT[g][3]))
+
     out = Path(a.out) / "romfs" / "TexToGo"
     out.mkdir(parents=True, exist_ok=True)
 
@@ -252,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
         rgb = img[..., :3].astype(np.float32)
         if area is not None:
             rgb = fill(rgb, area)
+        for m, share in paint:
+            rgb = rgb + share * (fill(rgb, m) - rgb)
         new = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
         if a.size != 2048:
             new = np.clip(imgops.resize_up(new, a.size, a.size, "lanczos") + 0.5, 0, 255).astype(np.uint8)
@@ -282,6 +341,31 @@ def main(argv: list[str] | None = None) -> int:
         up = np.clip(upscale(img, a.size) + 0.5, 0, 255).astype(np.uint8)
         write(t, mips_plain(up), out / name, a.quality)
         print("  wrote", name)
+    # Zelda's other single-level maps: the same pixels, with a mip chain
+    def add_mips(path: Path) -> str:
+        t = txtg.Txtg.parse(path.read_bytes())
+        if t.mips > 1 or min(t.width, t.height) < 64:
+            return ""
+        kind = t.kind[0]
+        if kind not in ("bc4", "bc5", "astc", "bc1", "bc3", "bc7"):
+            return f"{path.name}: {kind}, left as ZGW has it"
+        img = txtg.decode(t)
+        if np.ptp(img) == 0:
+            return ""   # one flat colour: nothing to shimmer
+        if kind == "bc5":
+            levels = mips_normal(img)
+        elif kind == "bc4" or not any(k in path.name for k in ("_Alb", "_Emc")):
+            levels = mips_plain(img)
+        else:
+            levels = mips_rgba(img)
+        write(t, levels, out / path.name, a.quality)
+        return "mips for " + path.name
+
+    rest = [p for p in sorted(src.glob("ZeldaV3_*.txtg")) if not (out / p.name).exists()]
+    with ThreadPoolExecutor(a.jobs) as ex:
+        for r in ex.map(add_mips, rest):
+            if r:
+                print("  " + r)
     (Path(a.out) / "README.txt").write_text(
         "ZGW Clean Skin: Zelda's ZGW skin without the painted anatomy lines, with normal, ambient occlusion\n"
         "and specular maps at the colour's size and mipmaps. Made on this machine from your own ZGW files by\n"

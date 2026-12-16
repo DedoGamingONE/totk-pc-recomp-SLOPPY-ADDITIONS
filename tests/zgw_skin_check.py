@@ -132,6 +132,18 @@ class Strokes(unittest.TestCase):
         out = zgw_skin.fill(skin[..., :3].astype(np.float32), area)
         self.assertLess(np.abs(out[490:530, 880:1170] - (160, 120, 95)).max(), 3)
 
+    def test_finds_and_removes_a_painted_highlight(self):
+        import zgw_skin
+        skin = np.full((2048, 2048, 3), (160, 120, 95), np.float32)
+        y, x = np.mgrid[:2048, :2048]
+        for cx in (910, 1137):   # group 10's boxes, an oval on each breast
+            skin[((x - cx) / 16.0) ** 2 + ((y - 312) / 21.0) ** 2 <= 1] += 12
+        m, hits = zgw_skin.find_paint(skin, 10)
+        self.assertEqual(hits, 2)
+        self.assertEqual(zgw_skin.find_paint(skin, 12)[1], 0)   # nothing under the breasts
+        out = zgw_skin.fill(skin, m)
+        self.assertLess(np.abs(out[280:345, 880:1170] - (160, 120, 95)).max(), 3)
+
     def test_normal_mips_stay_unit_length(self):
         import zgw_skin
         xy = np.full((16, 16, 2), 128, np.uint8)
