@@ -136,11 +136,13 @@ Windows is the supported platform. Each release also has an experimental, untest
 > Leave **hardware ray tracing off**. The geometry fix in 1.4 addresses missing objects.
 > The Lighting tab marks the feature as broken because [shadows still flicker](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37).
 
-| [Menu themes](docs/settings-gallery.md#menu-themes) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
-|---|---|---|
-| [![The six built-in menu themes](docs/images/focus/themes.png)](docs/settings-gallery.md#menu-themes) | [![The Camera & photo page](docs/images/tabs/camera--photo.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
+**Menu preview** · These screenshots show the redesigned settings on `main`. The 1.5.2 download still uses the previous layout.
 
-**[All 16 tabs in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
+| [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
+|---|---|---|
+| [![Find a setting with Ctrl+F](docs/images/focus/find-setting.png)](docs/settings-gallery.md#find-a-setting) | [![The Camera & photo page](docs/images/tabs/camera--photo.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
+
+**[All 16 pages in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
 [Controls](#controls-and-hotkeys) · [Mods and ZGW](#zgw-mod-support) · [Limitations](#known-limitations) ·
 [Docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Suggest a feature](#suggesting-a-feature) · [Report a problem](#reporting-a-problem) · [Discord](https://discord.gg/SwQAXwrNHd)
 

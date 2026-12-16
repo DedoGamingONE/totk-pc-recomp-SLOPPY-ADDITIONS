@@ -11,7 +11,7 @@ and how to install it.
 | [TotK Companion](companion.md) | Manage saves and mods, explore temple floors, replay Hero’s Path and preview reports |
 | [Photo controls](../README.md#free-camera-and-photo-mode) | Measure and lock focus with F5 or a controller |
 | [Lighting and colour](../README.md#lighting-and-colour) | [Placed lights](settings-gallery.md#placed-lights), fog, light beams, motion blur, clouds and SDR film effects |
-| [Settings gallery](settings-gallery.md) | All 16 F1 tabs, including first person, menu themes, DualSense, texture packs and Descend conflicts |
+| [Settings gallery](settings-gallery.md) | All 16 F1 pages, including first person, menu themes, DualSense, texture packs and Descend conflicts |
 | [What's in 1.5.2](../README.md#whats-in-152) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
 | [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
@@ -28,7 +28,7 @@ and how to install it.
 | [frame-times.md](frame-times.md) | What the fork's options cost in milliseconds per frame, and how to estimate it for your card |
 
 For defaults see the [tab reference](settings-menu.md) and [example configuration](../totk.ini.example).
-Those pages follow the source branch. The [release gallery](settings-gallery.md) shows the menu in the published build.
+Those pages follow the source branch. The [settings gallery](settings-gallery.md) previews the redesigned menu on `main`.
 
 What is coming next: [ROADMAP.md](../ROADMAP.md). What has shipped: [CHANGELOG.md](../CHANGELOG.md).
 
