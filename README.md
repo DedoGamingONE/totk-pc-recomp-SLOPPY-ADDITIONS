@@ -23,9 +23,18 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.5.1
+## What's in 1.5.2
 
-**Highlights from 1.4 through 1.5.1** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.5.2** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+**New in 1.5.2**
+
+- **Lights you place yourself.** Press F3 to set down up to four lights in the world, each with its own colour,
+  brightness, reach and shadows. [Lighting and colour](#lighting-and-colour)
+- **Temple and castle floors on the companion map,** and the map follows your save's story: the Zora sludge, the Rito
+  blizzard and the sky islands look as they do in your game. [TotK Companion](docs/companion.md)
+- **DLSS stops shaking** with dynamic resolution on, and ZGW keeps its text with the imported Brazilian Portuguese on
+  game 1.2.1.
 
 **New in 1.5.1**
 
@@ -244,7 +253,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.5.1](#whats-in-151) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.5.2](#whats-in-152) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |

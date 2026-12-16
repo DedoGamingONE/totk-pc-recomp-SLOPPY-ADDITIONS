@@ -64,7 +64,9 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.5.2 — 2026-12-16
+
+In short: place up to four lights of your own in the world, the companion map adds temple and Hyrule Castle floors and follows your save's story, DLSS stops shaking with dynamic resolution on, ZGW keeps its text with the imported Brazilian Portuguese on game 1.2.1, and the new menu text is translated.
 
 - **Placed lights (new):** press F3 (Keybinds → Place light key, or a gamepad combo) to set a light down above the
   character; it stays there while you walk away and after a restart. Up to four, each with its own color, brightness,
@@ -84,6 +86,10 @@ The latest setup includes the features below. Each dated entry records what chan
   dye shop's Advanced Customisation had no text. The setup now merges each mod's message changes onto the Portuguese
   text; lines a mod leaves alone stay Portuguese. Players of British English with the import present no longer get
   the Portuguese text through a `.tkcl` mod's merged messages.
+- **DLSS no longer shakes the picture with dynamic resolution on:** the game's dynamic resolution now stays at 100 %
+  while DLSS upscales the scene, as it already did for FSR 3.1 and FSR 4. Before, a wide game resolution such as
+  3840x2160 kept changing the scene's size, and DLSS shook the whole picture.
+- **Translations:** every new menu text of this release is translated into all 11 menu languages.
 
 ## 1.5.1 — 2026-12-16
 
