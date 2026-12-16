@@ -64,12 +64,18 @@ FSR sharpness, Picture shape, Movie shape, Texture filtering, Grass range, Draw 
 1.50×; restart), Steady detail under load. **Upscaling:**
 the scene upscaler, DLSS model, character trails, fixed exposure, particles after DLAA, Low Latency.
 
+**Dynamic resolution** normally lets the game lower the scene resolution under load. While DLSS, FSR 3.1
+or FSR 4 upscales the scene, the game keeps it at 100% of the selected input size even if the switch is on.
+This keeps the input steady without changing your output resolution.
+
 ## Lighting
 
 Open **F1 → Lighting** to adjust shadows, ambient occlusion, screen-space reflections, global illumination
 and cel shading. [All Lighting rows and defaults](settings-menu/lighting.md)
 
 - **Atmosphere** controls Sun rays, Light beams and Motion blur. Each starts off.
+- **[Placed lights](settings-gallery.md#placed-lights)** sets the colour, brightness, reach and shadows
+  for the next light. Press **F3** to place or remove one. Rebind it or assign a controller shortcut in **Keybinds**.
 - **Fog, light and bloom → Fog** changes haze immediately, including in caves and under water.
   The other controls in this section apply after restart. For brighter caves without changing daylight,
   raise **Cave light**.

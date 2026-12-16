@@ -81,16 +81,32 @@ available map, choose the vanilla `romfs` folder containing `index.json` and `ro
 remembers a successful choice. Cancelling leaves the previous map intact. No additional app is required.
 
 The page follows the old ZGW Complete Map's layout: a tool rail on the left (**Filters**, **Search**, **Hero's Path**,
-**Live**, **Save**) opens a panel beside the map, and the Sky/Surface/Depths switch, **Live**, the chosen save and
+**Live**, **Save**) opens a panel beside the map, and the layer switch, **Live**, the chosen save and
 **Hide done** float over the map's top right; the bottom right shows the position under the mouse and the zoom
 buttons. **Filters** lists the categories in groups, each with its own icon and how many places it has (done/total
 once a save is chosen); **Core**, **Show all** and **Hide all** set them at once, and the companion remembers the
 choice. Hover a marker for its name; click it for the detail card, or for a list when markers overlap. Surface, Sky and
-Depths show the fully revealed map. Some regions look different before their regional quest: the Zora
-sludge, the Rito blizzard and the buried Lightning Temple. **Map as the chosen save shows it** (the default) draws
-each of them as the game would for the chosen save, and the after-map while no save is chosen; **Map after the
-regional quests** and **Map before the regional quests** show the whole map one way. The companion remembers the
-choice. A save or backup supplies visit flags for the chosen slot.
+Depths show the fully revealed map. Choose a save or backup to see the places visited in that slot.
+
+### Story progress on the map
+
+Leave **Map as the chosen save shows it** selected to see the Zora sludge, Rito blizzard, Lightning Temple
+and sky islands as they appear at that point in the story. With no save selected, the map shows the world
+after the regional quests. To compare the two versions, switch between **Map before the regional quests**
+and **Map after the regional quests**. Companion remembers the setting. Switch back to the default to
+follow your save again.
+
+### Temple and castle floors
+
+1. Choose **Temples** beside Sky, Surface and Depths, or click a temple marker and choose **Floor map**.
+2. Select the Wind, Fire, Water or Lightning Temple or Hyrule Castle at the top right.
+3. Pick a floor to see its chests and locks. Each floor button counts unfinished locations.
+   The world map's category filters do not hide markers on floor maps.
+
+If Link is inside, **Follow live position** opens his current floor. To see the floor from a save instead,
+choose **Save → Show where this slot was saved**. [Floor map coverage](map-feature-audit.md#dungeon-floors)
+
+### Finding places and tracking progress
 
 The map uses the game's own map pictures at three levels of detail and switches as you zoom; at the closest zoom a
 1000-unit map square is 2000 pixels wide. **Place names** labels towns, temples and large areas on the overview and
@@ -121,11 +137,11 @@ current step, which also appears on the map as a Quest Objective) or can be star
 needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,
 the chests that hold it (click to show the chest) and the materials of the next upgrade, counted against your
 pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
-placed: turn entries on to draw them as coloured dots. **Temples**, beside Sky, Surface and Depths, shows the
-floor maps of the Wind, Fire, Water and Lightning Temples and Hyrule Castle with their chests and locks: pick the
-temple and floor at the top right (each floor counts what is not done yet), or choose **Floor map** on a temple's
-place. Inside a temple or Hyrule Castle the live position and **Show where this slot was saved** open the floor
-Link is on. **Hero's Path** draws
+placed: turn entries on to draw them as coloured dots.
+
+### Hero's Path and live tracking
+
+**Hero's Path** draws
 the chosen slot's recorded route on the current layer, with a dot at the newest point and red crosses where Link
 died. Its playback replays the journey: drag the timeline or play it forwards or backwards at 1× (a minute of
 play a second) to 200×; the map follows the head and changes layer with it, **Last hour** draws only the hour
