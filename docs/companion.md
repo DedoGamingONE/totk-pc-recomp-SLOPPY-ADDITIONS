@@ -87,13 +87,18 @@ buttons. **Filters** lists the categories in groups, each with its own icon and 
 once a save is chosen); **Core**, **Show all** and **Hide all** set them at once, and the companion remembers the
 choice. Hover a marker for its name; click it for the detail card, or for a list when markers overlap. Surface, Sky and
 Depths show the fully revealed map. Some regions look different before their regional quest: the Zora
-sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after the regional quests** or
-**Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
-flags for the chosen slot.
+sludge, the Rito blizzard and the buried Lightning Temple. **Map as the chosen save shows it** (the default) draws
+each of them as the game would for the chosen save, and the after-map while no save is chosen; **Map after the
+regional quests** and **Map before the regional quests** show the whole map one way. The companion remembers the
+choice. A save or backup supplies visit flags for the chosen slot.
 
 The map uses the game's own map pictures at three levels of detail and switches as you zoom; at the closest zoom a
 1000-unit map square is 2000 pixels wide. **Place names** labels towns, temples and large areas on the overview and
-smaller places as you zoom in; where two names would overlap, the larger place keeps its name.
+smaller places as you zoom in; where two names would overlap, the larger place keeps its name. On the overview the
+region names (Hebra, Lanayru Wetlands, Central Hyrule Depths) are drawn above the markers.
+
+**Search** finds places, quests, armor and Hyrule Compendium entries at once: a quest opens in **Quests**, an armor
+piece in **Outfits**, and a Compendium entry is turned on in **Objects**.
 
 **Map data** starts as **Vanilla map data**. To add ZGW's chests and names, choose **Add ZGW from its romfs
 folder…** and pick the `romfs` folder inside the ZGW mod. The companion never looks for ZGW by itself.
@@ -108,14 +113,19 @@ your RomFS, with the Tech Labs and Bargainer statues as their own categories. Zo
 area ("10 Zonaite deposits"); the Objects tab shows each one. The first time takes a few seconds. A selected Korok shows its puzzle and, for flower trails, races and Korok friends, its path; from the
 closest zooms every shown Korok's path is drawn. With a save chosen, each place says what the save records:
 a shrine cleared or only found (an amber dot), a lightroot lit, a tower unlocked, a chest opened, a seed found,
-a boss defeated, a cave visited. Lynels, cooking pots, cherry trees and the landmarks above are not recorded
-by the game; mark them yourself. **Progress** counts, per category, what the save (or your marks) has done. **Quests** lists the 253 quests of the
+a boss defeated, a cave visited, a temple cleared (its main quest done) or its Depths rematch won. Lynels,
+cooking pots, cherry trees and the other landmarks above are not recorded by the game; mark them yourself. **Progress** counts, per category, what the save (or your marks) has done, and with a save the quests done
+and the armor pieces owned. **Quests** lists the 253 quests of the
 adventure log by kind, with giver, region and steps; with a save it shows which are done, in progress (up to the
 current step, which also appears on the map as a Quest Objective) or can be started, and what a locked quest
 needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,
 the chests that hold it (click to show the chest) and the materials of the next upgrade, counted against your
 pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
-placed: turn entries on to draw them as coloured dots. **Hero's Path** draws
+placed: turn entries on to draw them as coloured dots. **Temples**, beside Sky, Surface and Depths, shows the
+floor maps of the Wind, Fire, Water and Lightning Temples and Hyrule Castle with their chests and locks: pick the
+temple and floor at the top right (each floor counts what is not done yet), or choose **Floor map** on a temple's
+place. Inside a temple or Hyrule Castle the live position and **Show where this slot was saved** open the floor
+Link is on. **Hero's Path** draws
 the chosen slot's recorded route on the current layer, with a dot at the newest point and red crosses where Link
 died. Its playback replays the journey: drag the timeline or play it forwards or backwards at 1× (a minute of
 play a second) to 200×; the map follows the head and changes layer with it, **Last hour** draws only the hour
