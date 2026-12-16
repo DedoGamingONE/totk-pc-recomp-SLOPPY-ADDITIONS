@@ -136,10 +136,25 @@ The companion always uses the fully revealed files.
 The A/B letters mark a story state. B is the region before its quest and A after it: G_08-04 B has the
 Zora sludge in the river, S_02-01 B the Rito blizzard, G_01-08 B no Lightning Temple. 26 cells have both
 (the same 26 on 1.2.1 and 1.4.3). S_05-06 and S_09-04 also hold single-letter files that are transparent
-overlays beside full two-letter images; the companion uses the deepest set of letters and applies the
-player's choice to every letter. **Map after the regional quests** (A) is the default. The choice is
-stored in `map-prefs.json` in the companion state folder, not in the game profile. The game chooses per
-save, from flags not yet verified, so the map does not follow the save's story state.
+overlays beside full two-letter images; the companion uses the deepest set of letters.
+
+The game picks the letters per save. `UI/RelatedLocationListArray2` in the Bootup pack lists, for each column
+and row, the Skyview towers that reveal the cell and the flags it depends on (`DependFlag` with
+`DependTargetLayer` Ground or Sky). A Ground flag gives the Surface and the Sky image a letter, a Sky flag only
+the Sky image, the Ground flags' letters first; a set flag gives A (1.2.1 `f_7000b63474` appends the letters,
+`f_7000f60cf0` builds the name). The table names 7 flags for 8 Surface and 18 Sky cells, exactly the lettered
+files: SageOfWind_CumulonimbusDel (the Rito blizzard), SageOfZora_IsAfter_TouchSecretStone_Exp (the sludge),
+SageOfGerudo_IsAfter_DungeonFind_Exp (the Lightning Temple), RitoBridgeRepair_FinishRepair,
+Connect_FirstIsland_DrawWater, FirstSkyIslandReturns_OnDisplayHiddenIsland and
+GotoFironeZonauRemains_ZonauRemains_AppearsSkyIsland. Three are BoolExps, evaluated like the quests'
+prerequisites (map_catalog.flag_value). The table was confirmed against the game's own cell list read from a
+running 1.2.1 build. On copies of a 1.2.1 save the Zora flag is set and the Rito blizzard is not; the slot saved
+inside the Lightning Temple has that temple found.
+
+**Map as the chosen save shows it** is the default: the page asks for tiles with one letter per flag from the
+chosen save (`story=save:` + letters), and the after-map while no save is chosen. **Map after the regional
+quests** and **Map before** apply one letter to every cell. The choice is stored in `map-prefs.json` in the
+companion state folder, not in the game profile.
 
 ## Hero Path
 

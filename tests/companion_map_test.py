@@ -115,6 +115,29 @@ class MapTest(unittest.TestCase):
             return api_map.tile(app, {'cell': [f'S/5/{x}/{y}'], 'v': [view['fingerprint']], 'story': [story]}, None).data
         # The Rito blizzard covers part of cell S/2/1, zoom 5 tiles 16 to 23 by 8 to 15.
         self.assertTrue(any(piece('before', x, y) != piece('after', x, y) for x in range(16, 24) for y in range(8, 16)))
+        # The game's own table (UI/RelatedLocationListArray2) picks each cell's letters from 7 flags: 8 Surface and
+        # 18 Sky cells, every lettered image. A save with every flag set or clear shows the after or before map; a
+        # mixed one picks the two-letter Sky images (S/5/6: the first island's water, then the hidden island).
+        flags = view['story_flags']
+        self.assertEqual(len(flags), 7)
+        self.assertIn('SageOfWind_CumulonimbusDel', flags)
+        self.assertEqual((sum(k[0] == 'G' for k in atlas.story), sum(k[0] == 'S' for k in atlas.story)), (8, 18))
+        self.assertEqual(set(atlas.story), set(atlas.variants['02']))
+        self.assertEqual(atlas.story['S/5/6'], ['Connect_FirstIsland_DrawWater', 'FirstSkyIslandReturns_OnDisplayHiddenIsland'])
+        def save_tile(cell, letters):
+            return api_map.tile(app, {'cell': [cell], 'v': [view['fingerprint']], 'story': [letters]}, None)
+        self.assertEqual(save_tile('S/2/2/1', 'save:' + 'B' * 7).data, save_tile('S/2/2/1', 'before').data)
+        self.assertEqual(save_tile('S/3/10/2', 'save:' + 'A' * 7).data, save_tile('S/3/10/2', 'after').data)
+        mixed = 'save:' + ''.join('A' if f == 'Connect_FirstIsland_DrawWater' else 'B' for f in flags)
+        shots = {save_tile('S/2/5/6', st).data for st in (mixed, 'after', 'before')}
+        self.assertEqual(len(shots), 3)
+        self.assertEqual(save_tile('S/2/5/6', 'save:AB')[0], 404)
+        self.assertEqual(save_tile('S/2/5/6', 'save:' + 'C' * 7)[0], 404)
+        # A new game: no flag set, the enums at their defaults, so every story flag is clear (the before map).
+        class NewGame:
+            def get(self, key):
+                return None
+        self.assertEqual(atlas.story_state(NewGame()), {f: False for f in flags})
         layer = {m['name']: m['layer'] for m in view['markers'] if m['kind'] == 'Shrine'}
         # Sky shrines below 800 and a surface shrine on Death Mountain above it (checked on the Sky tiles).
         for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
@@ -726,7 +749,7 @@ print(json.dumps({'replies': replies, 'seen': seen}))
 
     def test_story_preference(self):
         app = self.isolated()
-        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True,
+        defaults = {'story': 'save', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True,
                     'cats': None, 'collapsed': [], 'paths': True, 'size': 'normal', 'deaths': True}
         self.assertEqual(api_map.prefs(app, {}, None), (200, defaults))
         for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}, {'cats': 'Lynel'}, {'cats': [1]},
@@ -742,7 +765,7 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual(api_map.prefs(app, {}, {'cats': ['Lynel', 'Cave'], 'collapsed': ['zgw']})[1]['cats'],
                          ['Lynel', 'Cave'])
         paths.write_json(self.state / 'map-prefs.json', {'story': 'nonsense'})
-        self.assertEqual(api_map.prefs(app, {}, None)[1]['story'], 'after')
+        self.assertEqual(api_map.prefs(app, {}, None)[1]['story'], 'save')
 
     def test_old_map_import(self):
         app = self.isolated()
@@ -764,7 +787,7 @@ print(json.dumps({'replies': replies, 'seen': seen}))
 
         status, r = api_map.import_legacy(app, {}, {'path': str(legacy)})
         self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 5, 'pending': 3}))
-        self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'after', 'hide_done': False, 'chests': True,
+        self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'save', 'hide_done': False, 'chests': True,
                                                           'hero': False, 'labels': False, 'cats': ['ZGW Custom Chest'],
                                                           'collapsed': ['zgw'], 'paths': True, 'size': 'normal',
                                                           'deaths': True})

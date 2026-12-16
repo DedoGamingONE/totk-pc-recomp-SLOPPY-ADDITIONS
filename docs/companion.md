@@ -87,9 +87,10 @@ buttons. **Filters** lists the categories in groups, each with its own icon and 
 once a save is chosen); **Core**, **Show all** and **Hide all** set them at once, and the companion remembers the
 choice. Hover a marker for its name; click it for the detail card, or for a list when markers overlap. Surface, Sky and
 Depths show the fully revealed map. Some regions look different before their regional quest: the Zora
-sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after the regional quests** or
-**Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
-flags for the chosen slot.
+sludge, the Rito blizzard and the buried Lightning Temple. **Map as the chosen save shows it** (the default) draws
+each of them as the game would for the chosen save, and the after-map while no save is chosen; **Map after the
+regional quests** and **Map before the regional quests** show the whole map one way. The companion remembers the
+choice. A save or backup supplies visit flags for the chosen slot.
 
 The map uses the game's own map pictures at three levels of detail and switches as you zoom; at the closest zoom a
 1000-unit map square is 2000 pixels wide. **Place names** labels towns, temples and large areas on the overview and

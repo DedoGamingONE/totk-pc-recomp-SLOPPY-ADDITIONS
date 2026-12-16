@@ -211,13 +211,18 @@ Companion.page('map', {
         data.zgw_folder ? h('option', { value: 'zgw' }, 'Vanilla + ZGW') : null,
         h('option', { value: 'pick' }, 'Add ZGW from its romfs folder…'));
       source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';
-      // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      // Regions whose map art changes with a regional quest. The game picks per save from the save's flags
+      // (data.story_flags, read with the chosen save); the player can also show the whole map before or after.
       const story = h('select', { 'aria-label': 'Story state', disabled: !data.stories.length, onchange: () => {
         keep('story', story.value);
         drawTiles();
-      } }, h('option', { value: 'after' }, 'Map after the regional quests'),
+      } }, data.story_flags.length ? h('option', { value: 'save' }, 'Map as the chosen save shows it') : null,
+        h('option', { value: 'after' }, 'Map after the regional quests'),
         h('option', { value: 'before' }, 'Map before the regional quests'));
-      story.value = prefs.story || 'after';
+      story.value = prefs.story === 'save' && !data.story_flags.length ? 'after' : prefs.story || 'save';
+      // The tiles' story: a letter per story flag (A set, B clear; unknown counts as set) with a save, else after.
+      const storyParam = () => story.value !== 'save' ? story.value : !st.story ? 'after' :
+        'save:' + data.story_flags.map(f => st.story[f] === false ? 'B' : 'A').join('');
       const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } },
         h('option', { value: '' }, 'No save selected'));
       const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: () => loadFlags() });
@@ -332,7 +337,7 @@ Companion.page('map', {
             L.imageOverlay(picture(st.floor), edge)].filter(Boolean)).addTo(map);
           return;
         }
-        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + st.layer + '/{z}/{x}/{y}'),
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + storyParam() + '&cell=' + st.layer + '/{z}/{x}/{y}'),
           { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 5, maxZoom: 6 }).addTo(map);
         tiles.bringToBack();
       }
@@ -1265,6 +1270,7 @@ Companion.page('map', {
         st.flags = {};
         st.found = new Set();
         st.quests = st.outfits = st.position = null;
+        if (st.story) { st.story = null; if (story.value === 'save') drawTiles(); }
         buildQuestMarkers();
         saveNote.textContent = id ? 'Reading progress…' : '';
         layout(); renderDetail(); redraw();
@@ -1281,6 +1287,8 @@ Companion.page('map', {
           st.quests = result.quests || null;
           st.outfits = result.outfits || null;
           st.position = result.position || null;
+          st.story = result.story || null;
+          if (story.value === 'save') drawTiles();
           buildQuestMarkers();
           saveNote.textContent = 'What this save has done shows as done. Your own marks win.';
           layout(); renderDetail(); redraw();
