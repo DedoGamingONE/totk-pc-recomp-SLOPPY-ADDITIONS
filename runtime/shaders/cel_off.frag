@@ -106,8 +106,9 @@ void main() {
     // The character smoothness channel carries painted highlight strokes. On
     // unmarked dielectrics these turn into stripes in both GGX and the grazing
     // environment reflection. Use a satin response and keep tagged materials'
-    // original smoothness, including metal trim and subsurface materials.
-    if (m_val == 0.0 && is_sss == 0.0) rough = 0.78;
+    // original smoothness, including metal trim and subsurface materials. Full smoothness (252) is the eyes' (and
+    // nails'): no stroke reaches it on ZGW's or the game's skin, so it keeps its gloss and the eyes stay wet.
+    if (m_val == 0.0 && is_sss == 0.0 && (nw_bits & 252) != 252) rough = 0.78;
     float a = clamp(rough * rough + 0.01, 0.0, 1.0);
     float a2 = a * a;
     float k = rough * 0.5 + 0.5;

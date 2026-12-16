@@ -76,10 +76,12 @@ void main() {
         float smoothness = float(packed_alpha & 252) * 0.004;
         // Character skins and cloth paint strokes into the smoothness (ZGW's skin, some of the game's own): on a
         // character pixel with neither the metallic bits (albedo.w & 248) nor the SSS flag (& 2) the smoothness is
-        // taken as cel_off.frag main takes it, rough 0.78, which gives no gloss below.
+        // taken as cel_off.frag main takes it, rough 0.78, which gives no gloss below. Full smoothness (252, the
+        // eyes) is kept, as there.
         int cls_g = int(texelFetch(u_class, px, 0).g * 255.0 + 0.5);
         int aw_bits = int(round(texelFetch(u_albedo, px, 0).a * 255.0));
-        if ((cls_g == 125 || cls_g == 253) && (aw_bits & 250) == 0) smoothness = min(smoothness, 0.22);
+        if ((cls_g == 125 || cls_g == 253) && (aw_bits & 250) == 0 && (packed_alpha & 252) != 252)
+            smoothness = min(smoothness, 0.22);
         float gloss = smoothstep(0.35, 0.9, smoothness);
         ssr_w = clamp(ssr.a, 0.0, 0.85) * gloss * gloss;
     }
