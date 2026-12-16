@@ -37,21 +37,21 @@ row in General.
 | # | Tab | Rows | Holds |
 |---|---|---|---|
 | 1 | **Screen** | ~28 | window, resolution, scaling, upscaling and the profiler rows |
-| 2 | **Lighting** | 17 | shadows, ambient occlusion, SSR, SSGI, hardware ray tracing, cel shading |
+| 2 | **Lighting** | varies | shadows, reflections, atmosphere, fog, bloom, clouds, ray tracing and cel shading |
 | 3 | **Anti-aliasing** | 6 | FXAA, SMAA, MSAA, the supersampling filter, and what MSAA costs |
 | 4 | **Color** | ~45 | the colour grading, LUT and HDR output (see below) |
 | 5 | **Camera** | ~11 | the game's own camera: field of view, the 16:9 width, first person and the inventory camera |
 | 6 | **Free camera** | ~19 | the free camera and the film tools: lens, flight, slow motion, spline path, depth of field |
 | 7 | **Controls** | ~21 | pad, motion, rumble, mouse, gameplay, analog sticks |
 | 8 | **Keybinds** | page | port hotkeys (screenshots, free camera, color bypass, quick save, cursor, walk), fixed shortcuts, Switch button remapping |
-| 9 | **Sound** | 11 | volume, five cue mutes, speakers and output device |
+| 9 | **Sound** | 12 | volume, five cue mutes, speakers and output device |
 | 10 | **General** | varies | frame rate, play time, languages, Discord, menu background, updates and build |
 | 11 | **Advanced** | 35 | scheduling, shaders, textures, render fixes, Vulkan, diagnostics |
 | 12 | **Amiibo** | page | the amiibo browser and scanning |
 | 13 | **Mods** | list | the installed mod list and the rebuild |
 | 14 | **Texture packs** | list | the HD texture packs in the mods folder, the 4K pack's download page and its import |
 | 15 | **Cheats** | list | the port's own switches, then the cheats from enabled mods |
-| 16 | **Quality of life** | 4 | Ultrahand, durability numbers, Descend and item sparkle |
+| 16 | **Quality of life** | 5–6 | Ultrahand, durability numbers, Descend, item sparkle and quest hints |
 
 ## Screen
 
@@ -66,13 +66,15 @@ the scene upscaler, DLSS model, character trails, fixed exposure, particles afte
 
 ## Lighting
 
-Under **Atmosphere**, raise **Sun rays** from 0% to see sunlight filtered by clouds, trees and cliffs outdoors.
-[Lighting and colour](../README.md#lighting-and-colour) explains the changes to reflections, GI and shadows.
+Open **F1 → Lighting** to adjust shadows, ambient occlusion, screen-space reflections, global illumination
+and cel shading. [All Lighting rows and defaults](settings-menu/lighting.md)
 
-Everything that decides how light, shadow and reflection are worked out. Sections: **Shadows** (shadow map size,
-shadow resolution, shadow cascade range, soft shadows, contact shadows), **Ambient occlusion** (XeGTAO with strength and
-world radius), **Screen-space reflections**, **Screen-space GI**, **Hardware ray tracing** (mode, strength, shadow
-softness, RT world static cache) and **Style** (cel shading).
+- **Atmosphere** controls Sun rays, Light beams and Motion blur. Each starts off.
+- **Fog, light and bloom → Fog** changes haze immediately, including in caves and under water.
+  The other controls in this section apply after restart. For brighter caves without changing daylight,
+  raise **Cave light**.
+- **Clouds** changes cover, opacity, size, speed and height after restart. Set **Cloud speed** to 0%
+  to stop the clouds, or turn on **Clouds among the sky islands** to raise the cloud layer.
 
 Leave **Hardware ray tracing (broken)** off. Shadows still flicker with it enabled.
 [See the warning in Lighting](settings-gallery.md#lighting).
@@ -188,8 +190,8 @@ How the game runs and which language it runs in. **Running:** Frame rate limit, 
 mode (docked / handheld), Keep running out of focus, Play time, Link coordinates (live player position overlay, made
 for live view support in the updated ZGW companion app map editions) and Coordinates feed (the same position written
 to a file for the companion app, with nothing drawn). **Language:** Game language, Menu language.
-**Presence:** Discord Rich Presence. **Build:** the port version and the game update — what a bug report asks for first,
-and where it moved when the title line became the tab strip.
+**Presence:** Discord Rich Presence. **Build** shows the port version and the game update separately. For example, a player can run port
+**1.5.1** with game **1.2.1**. Include both numbers in a bug report. Test builds also show the branch name.
 
 **Background and saves.** *Frame rate in the background* caps the frame rate while another window is in front (off
 by default). *Save commit backups* and *Save boot snapshots* set how many automatic save backups stay in
@@ -233,19 +235,11 @@ port's own switches — one code patch set each, greyed out when this game versi
 ([cheats-native.md](cheats-native.md)) — then lists the cheats in enabled mods with a rebuild prompt when a code cheat
 needs the game re-lifted ([cheats.md](cheats.md)).
 
-## What is left to improve
-
-The split above was made because three tabs carried most of the rows and two carried almost none. What remains:
-
-- **Section headers in Screen, Lighting, Anti-aliasing, Color, Free camera and General are English only.** They use
-  `opt_group_text` with a literal, the way the Camera tab always has. Every translated string in the menu now lives in
-  `runtime/ui_text.c` across twelve language tables (`pt` and `zh-Hant` are keyboard-string overrides of those), and a
-  new one costs twelve entries.
-
 ## Quality of life
 
 Descend and the higher Ultrahand limit are on by default (the limit works on 1.2.1 and 1.4.3). Durability numbers, Hide
-item sparkle and Hide quest hint start off.
+item sparkle and Hide quest hint start off. Builds with [Dream Home Limit++](mods.md#dream-home-limit-on-121-and-143)
+also show a sixth row. Back up your save before enabling it.
 
 | row | what it does |
 |---|---|
