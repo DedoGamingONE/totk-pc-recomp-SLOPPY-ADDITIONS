@@ -167,11 +167,31 @@ vec3), placed by the place rule, below -120 in the Depths.
 LargeDungeon and Castle) once per actor hash, plus LocationArea, RecycleBox, HiddenKorok, GameDataList and
 RSDB/PouchActorInfo. It ports the romfs part of our own builder for the old map
 (tools/compendium-patcher/lib/build_markers.py, extract_map_data) without its Zelda Dungeon matching. On
-1.2.1 it finds 2816 places: 1347 chests (by contents: Armor, Sage's Will, Old Map, Yiga Schematic, Treasure
-Chest), 800 hidden Koroks and 100 Korok friends, 147 bubbulfrogs, 81 Hudson signs, 12 Dragon's Tears, 12
+1.2.1 it finds 1347 chests (by contents: Armor, Sage's Will, Old Map, Yiga Schematic, Unique
+Weapon, Treasure Chest), 800 hidden Koroks and 100 Korok friends, 147 bubbulfrogs, 81 Hudson signs, 12 Dragon's Tears, 12
 stone tablets, 12 schema stones, 30 device dispensers, the four Great Fairies and Malanya, 249 overworld bosses
-(those with an IsDefeatBossEnemy flag in GameDataList), 34 Lynels, 170 cooking pots and 8 cherry trees; 1.4.3
-has 3007. The scan takes about eight seconds and is cached in `map-cache/` under a key of the map fingerprint
+(those with an IsDefeatBossEnemy flag in GameDataList), 34 Lynels, 170 cooking pots and 8 cherry trees.
+
+The landmarks besides, each named after the nearest LocationArea place (shops left out, a town preferred for a
+Goddess statue, the temple for its boss):
+
+| Category | Actors | 1.2.1 |
+| --- | --- | --- |
+| Goddess Statue | TwnObj_GoddesStatue_A_02 in towns, the three spring statues, TwnObj_SuperGoddesStatue_A_01 | 15 |
+| Gloom Spawn | MiasmaSwarm | 47 |
+| Koltin Balloon | Npc_NushiShop | 8 |
+| Dungeon Boss | Enemy_DungeonBoss_<tribe> once per temple, and the _Underground Depths rematches | 5 + 12 |
+| Other Travel Gate | DgnObj_WarpPoint_Zonau_A_02/03/05/06, FieldObj_WarpPoint_A_01, Obj_ZonauContainer_WarpPoint | 13 |
+| Zonai Elevator | Obj_Zonau_DeepElevator_* | 8 |
+| Minigame | Npc_MiniGame_*, Npc_*_Minigame and the mine carts (*_MiniGame) | 7 |
+| Unique Weapon | a chest weapon in no other chest of the map units, not placed loose nor carried by an enemy | 10 |
+| Zonaite Deposit | Obj_Mineral_D_01 grouped into 300-unit cells | 743 cells of 5437 |
+| Tech Lab, Bargainer Statue | LocationArea HatenoLabo, AncientLabo, SmallDemonStatue, DemonStatue_NN | 2, 7 |
+
+The old map's Ascend Point and Large Zonaite Deposit came from Zelda Dungeon's lists; the game has no such
+actors, so the companion shows Zonai elevators and every deposit instead. The final battle's _Uncleared boss
+copies are left out. In all, 1.2.1 and 1.4.3 each have 3865 places. The scan takes about
+eight seconds and is cached in `map-cache/` under a key of the map fingerprint
 and the index entries of the files it reads.
 
 Every place carries a track, `[rule, flag]`, evaluated by `map_places.state` against the chosen slot's
@@ -191,8 +211,8 @@ progress.sav:
 | Dragon's Tears, Great Fairies, tablets, dispensers | Complete_<tear>, IsAppear_<fairy>, <tablet>_Generation, RecycleBoxData.<id>.IsVisit | not 0 |
 
 The bool64key entry 0xa3db7114 holds the offset of a list of u64 actor hashes that ends at the first 0: on a
-1.2.1 test save 503 entries, of which 74 match the save's opened chests and fixed signs. Lynels, cooking pots
-and cherry trees have no flag and are only marked by hand.
+1.2.1 test save 503 entries, of which 74 match the save's opened chests and fixed signs. Lynels, cooking pots,
+cherry trees and the landmarks of the table above have no flag and are only marked by hand.
 
 ## Quests, outfits and objects
 

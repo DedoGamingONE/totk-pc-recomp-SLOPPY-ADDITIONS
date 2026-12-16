@@ -102,12 +102,14 @@ is shown. A ZGW release for another game version is refused; **Open vanilla map*
 
 Besides the named places, the map reads every chest (named by its contents), Korok seed, bubbulfrog, Hudson
 sign, Sage's Will, Old Map, Yiga schematic, schema stone, Dragon's Tear, stone tablet, Great Fairy, device
-dispenser, overworld boss, Lynel, cooking pot and cherry tree from your RomFS; the first time takes a few
-seconds. A selected Korok shows its puzzle and, for flower trails, races and Korok friends, its path; from the
+dispenser, overworld boss, Lynel, cooking pot, cherry tree, Goddess statue, Gloom spawn site, Koltin stop,
+temple boss (and its Depths rematches), travel gate, Zonai elevator, minigame and one-of-a-kind chest weapon from
+your RomFS, with the Tech Labs and Bargainer statues as their own categories. Zonaite deposits are grouped by
+area ("10 Zonaite deposits"); the Objects tab shows each one. The first time takes a few seconds. A selected Korok shows its puzzle and, for flower trails, races and Korok friends, its path; from the
 closest zooms every shown Korok's path is drawn. With a save chosen, each place says what the save records:
 a shrine cleared or only found (an amber dot), a lightroot lit, a tower unlocked, a chest opened, a seed found,
-a boss defeated, a cave visited. Lynels, cooking pots and cherry trees are not recorded by the game; mark
-them yourself. **Progress** counts, per category, what the save (or your marks) has done. **Quests** lists the 253 quests of the
+a boss defeated, a cave visited. Lynels, cooking pots, cherry trees and the landmarks above are not recorded
+by the game; mark them yourself. **Progress** counts, per category, what the save (or your marks) has done. **Quests** lists the 253 quests of the
 adventure log by kind, with giver, region and steps; with a save it shows which are done, in progress (up to the
 current step, which also appears on the map as a Quest Objective) or can be started, and what a locked quest
 needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,

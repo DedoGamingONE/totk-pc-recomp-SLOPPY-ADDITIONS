@@ -132,7 +132,24 @@ class MapTest(unittest.TestCase):
                        ('Stone Tablet', 12), ('Schema Stone', 12)):
             self.assertEqual(count(cat), n, cat)
         self.assertGreater(sum(1 for c in found if c['cat'] == 'Korok Seed' and c.get('path')), 150)
-        self.assertTrue(all(c['track'] for c in found if c['cat'] not in ('Lynel', 'Cooking Pot', 'Cherry Tree')))
+        # 11 town Goddess statues, 3 at the springs and the Forgotten Temple's; 47 Gloom spawn sites; Koltin's 8 spots;
+        # the 5 temple bosses and 12 Depths rematches; 7 minigame hosts and mine carts; one-of-a-kind chest weapons.
+        for cat, n in (('Goddess Statue', 15), ('Gloom Spawn', 47), ('Koltin Balloon', 8), ('Dungeon Boss', 17),
+                       ('Minigame', 7), ('Unique Weapon', 10), ('Zonai Elevator', 8), ('Other Travel Gate', 13)):
+            self.assertEqual(count(cat), n, cat)
+        unique = {c['name'] for c in found if c['cat'] == 'Unique Weapon'}
+        self.assertTrue({"Biggoron's Sword", 'Fierce Deity Sword', 'Hylian Shield'} <= unique, unique)
+        towns = {c['sub'] for c in found if c['cat'] == 'Goddess Statue'}
+        self.assertTrue({'Kakariko Village', 'Rito Village', 'Lookout Landing', 'Spring of Courage'} <= towns, towns)
+        self.assertEqual({c['sub'] for c in found if c['cat'] == 'Dungeon Boss' and c['sub'] != 'Depths rematch'},
+                         {'Wind Temple', 'Fire Temple', 'Water Temple', 'Lightning Temple', 'Spirit Temple'})
+        deposits = [c for c in found if c['cat'] == 'Zonaite Deposit']
+        self.assertTrue(400 < len(deposits) < 1500)                     # over 5,400 deposits grouped by cell
+        self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Bargainer Statue']), 7)
+        self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Tech Lab']), 2)
+        untracked = ('Lynel', 'Cooking Pot', 'Cherry Tree', 'Goddess Statue', 'Gloom Spawn', 'Koltin Balloon', 'Dungeon Boss',
+                     'Minigame', 'Zonai Elevator', 'Other Travel Gate', 'Zonaite Deposit')
+        self.assertTrue(all(c['track'] for c in found if c['cat'] not in untracked))
         status, book = api_map.catalog_list(app, {}, {'v': view['fingerprint']})
         self.assertEqual(status, 200, book)
         # 253 adventure-log quests: 23 main quests, 60 side adventures, 31 shrine quests, 139 side quests.
@@ -301,6 +318,61 @@ class MapTest(unittest.TestCase):
         self.assertEqual(found['MainField/Korok/30']['sub'], 'Race to the goal')
         self.assertEqual(found['MainField/Korok/30']['path'], [[100.0, 100.0], [9.0, 5.0]])
         self.assertEqual(found['MainField/Korok/30']['track'], ['nz', 'IsAppearKorok.30'])
+
+    def test_landmarks_and_unique_weapons(self):
+        """Goddess statues named after their town, a temple boss once per temple, one marker per travel gate,
+        unique chest weapons and Zonaite deposits grouped by cell."""
+        def actor(gyaml, uid, pos, **dyn):
+            return dict(Gyaml=gyaml, Hash=uid, Translate=pos, Dynamic=dyn)
+        units = {'Banc/MainField/A-1_Static.bcett.byml.zs': [
+                     actor('TwnObj_GoddesStatue_A_02', 1, [100, 0, 100]),
+                     actor('TwnObj_GoddesStatue_A_01', 2, [100, 0, 100]),               # a decoration, not a statue
+                     actor('MiasmaSwarm', 3, [900, 0, 900]),
+                     actor('Npc_NushiShop', 4, [120, 0, 100]),
+                     actor('Enemy_DungeonBoss_Rito', 5, [2000, 0, 0]),
+                     actor('Enemy_DungeonBoss_Rito', 6, [2100, 0, 0]),                  # the same fight's second phase
+                     actor('Enemy_DungeonBoss_Rito_Uncleared', 7, [2500, 0, 0]),        # the final battle's copy
+                     actor('DgnObj_WarpPoint_Zonau_A_05', 8, [3000, 0, 0]),
+                     actor('DgnObj_WarpPoint_Zonau_A_06', 9, [3000, 0, 0]),             # the same gate
+                     actor('Npc_MiniGame_Golf', 10, [4000, 0, 0]),
+                     actor('TBox_Field_Stone', 11, [0, 0, 10], Drop__DropActor='Weapon_Sword_059'),
+                     actor('TBox_Field_Stone', 12, [0, 0, 20], Drop__DropActor='Weapon_Sword_001'),
+                     actor('TBox_Field_Stone', 13, [0, 0, 30], Drop__DropActor='Weapon_Sword_001'),
+                     actor('TBox_Field_Stone', 14, [0, 0, 40], Drop__DropActor='Weapon_Sword_002'),
+                     actor('Enemy_Bokoblin', 15, [0, 0, 50], EquipmentUser_Weapon='Weapon_Sword_002')]
+                 + [actor('Obj_Mineral_D_01', 20 + i, [10 + i, 0, 10]) for i in range(3)]
+                 + [actor('Obj_Mineral_D_01', 30, [700, 0, 10])]}
+        towns = {'Banc/MainField/LocationArea/MainField.locationarea.byml.zs': {
+            'City': [{'LocationName': 'Work/Location/TownA.gyml', 'Trans': [[0, 0, 0]]}],
+            'Dungeon': [{'LocationName': 'Work/Location/TempleA.gyml', 'Trans': [[2000, 0, 50]]}],
+            'ShopInn': [{'LocationName': 'Work/Location/InnA.gyml', 'Trans': [[100, 0, 101]]}]}}
+        messages = {'TownA': 'Town A', 'TempleA': 'Temple A', 'InnA': 'Inn', 'Npc_NushiShop_Name': 'Koltin',
+                    'Npc_MiniGame_Golf_Name': 'Modar', 'Enemy_DungeonBoss_Rito_Name': 'Colgera',
+                    'Weapon_Sword_059_Name': 'Sea-Breeze Boomerang'}
+
+        class Rf:
+            def find(self, prefix, suffix=''):
+                return sorted(p for p in {**units, **towns} if p.startswith(prefix) and p.endswith(suffix))
+
+            def read(self, path):
+                return path
+
+        with patch.object(api_map.formats, 'byml', side_effect=lambda path: towns.get(path) or {'Actors': units[path]}), \
+                patch.object(api_map.formats, 'msbt', return_value=messages):
+            found = api_map.places(Rf(), {'ActorMsg/PouchContent.msbt': b'', 'ActorMsg/Npc.msbt': b'',
+                                         'ActorMsg/PictureBook.msbt': b'', 'LocationMsg/Location.msbt': b''},
+                                   ground=lambda x, z: 0)
+        by_cat = {}
+        for c in found:
+            by_cat.setdefault(c['cat'], []).append(c)
+        self.assertEqual([(c['name'], c['sub']) for c in by_cat['Goddess Statue']], [('Goddess Statue', 'Town A')])
+        self.assertEqual([c['sub'] for c in by_cat['Koltin Balloon']], ['Town A'])        # the inn is skipped
+        self.assertEqual(len(by_cat['Gloom Spawn']), 1)
+        self.assertEqual([(c['name'], c['sub']) for c in by_cat['Dungeon Boss']], [('Colgera', 'Temple A')])
+        self.assertEqual(len(by_cat['Other Travel Gate']), 1)
+        self.assertEqual([c['sub'] for c in by_cat['Minigame']], ['Host: Modar'])
+        self.assertEqual([c['name'] for c in by_cat['Unique Weapon']], ['Sea-Breeze Boomerang'])
+        self.assertEqual(sorted(c['name'] for c in by_cat['Zonaite Deposit']), ['3 Zonaite deposits', 'Zonaite deposit'])
 
     def test_save_states(self):
         """A save's verdict on each track rule; the actor list behind bool64key ends at its first 0."""

@@ -1,5 +1,6 @@
 """Places from the map units of the player's RomFS: chests by their contents, koroks with their puzzle paths, overworld
-bosses, Lynels, Hudson signs, Great Fairies, dragon's tears, bubbulfrogs, schema stones and device dispensers. Ported
+bosses, Lynels, Hudson signs, Great Fairies, dragon's tears, bubbulfrogs, schema stones, device dispensers, Goddess
+statues, Gloom spawn, Koltin, temple bosses, travel gates, Zonai elevators, minigames and Zonaite deposits. Ported
 from our own builder for the old ZGW map (tools/compendium-patcher/lib/build_markers.py, extract_map_data), without
 its Zelda Dungeon matching: every place here comes from the game files alone.
 
@@ -37,6 +38,14 @@ SCHEMA_STONES = {
     'Obj_AutoBuilderDraft_08': 'SmeltShopGolem_07', 'Obj_AutoBuilderDraft_09': 'MinusField_Goron',
     'Obj_AutoBuilderDraft_10': 'MinusField_StartPoint', 'Obj_AutoBuilderDraft_11': 'MinusField_StartPoint',
 }
+# Actors placed once per place, by map category; the place is named after the nearest LocationArea place.
+GODDESS_STATUES = re.compile(r'TwnObj_(GoddesStatue_A_02|SuperGoddesStatue_A_01|GoddesStatue_(Courage|Power|Wisdom)_A_10)')
+TRAVEL_GATES = ('DgnObj_WarpPoint_Zonau_A_02', 'DgnObj_WarpPoint_Zonau_A_03', 'DgnObj_WarpPoint_Zonau_A_05',
+                'DgnObj_WarpPoint_Zonau_A_06', 'FieldObj_WarpPoint_A_01', 'Obj_ZonauContainer_WarpPoint')
+TEMPLE_BOSSES = re.compile(r'Enemy_DungeonBoss_(Gerudo|Rito|Zora|Goron|Zonau)(_Underground)?')
+MINIGAMES = re.compile(r'Npc_(MiniGame|Minigame)_.*|Npc_.*_Minigame|.*_MiniGame')
+# Zonaite deposits are grouped into square cells of this many units: the Depths alone hold over 5,000.
+ZONAITE_CELL = 300.0
 # The tables the scan and the compendium (map_catalog) read besides the map units; their index entries key the
 # companion's cache of places, quests and outfits.
 TABLES = ('GameData/GameDataList.Product.', 'RSDB/PouchActorInfo.', 'Banc/MainField/LocationArea/',
@@ -117,6 +126,21 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
         return ''
 
     out = {}
+    named_places = []
+
+    def nearest(field, pos, kind='', reach=math.inf):
+        """The name of the closest LocationArea place whose category starts with kind, within reach. Shops are left
+        out: their names are the generic "Inn" or "General Store"."""
+        hit = min((p for p in named_places if p[0] == field and p[3].startswith(kind) and not p[3].startswith('Shop')),
+                  key=lambda p: math.dist(p[2], pos), default=None)
+        return hit[1] if hit and math.dist(hit[2], pos) <= reach else None
+
+    def add_near(key, field, cat, name, pos, layer=None, min_gap=0.0, **extra):
+        """A place named after where it stands; min_gap drops a second actor of the same category that close by."""
+        if min_gap and any(o['cat'] == cat and math.dist((o['x'], o['y'], o['z']), [float(v) for v in pos]) < min_gap
+                           for o in out.values()):
+            return
+        add(key, field, cat, name, pos, layer=layer, **{'sub': nearest(field, pos), **extra})
 
     def add(key, field, cat, name, pos, track=None, kind=None, layer=None, **extra):
         x, y, z = (float(v) for v in pos)
@@ -136,6 +160,8 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                 if not coords:
                     continue
                 place_at.setdefault(loc, (field, coords[0]))
+                if places_msg.get(loc):
+                    named_places.append((field, places_msg[loc], coords[0], category))
                 frogs = row.get('CaveMarkerInfo') or []
                 if frogs and category.startswith('CaveEntrance'):
                     add(f'{field}/Bubbulfrog/{loc}', field, 'Bubbulfrog', places_msg.get(loc) or loc, frogs[0]['Trans'],
@@ -151,6 +177,7 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
     # The map units, once each actor hash. A unit the mod replaces may add actors: those are mod-only.
     modded = getattr(rf, 'modded', {})
     seen, korok_types, flowers, starts, goals, pots, carry, tears, fairies, frogs = (set(), {}, [], [], [], [], {}, [], {}, {})
+    weapon_chests, loose_weapons, zonaite = {}, set(), []
     for path in rf.find('Banc/', '.bcett.byml.zs'):
         m = UNITS.fullmatch(path)
         if not m:
@@ -175,6 +202,10 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
             prefix = 'ZGW/' if only_mod else ''
             source = 'ZGW' if only_mod else 'vanilla'
             layer = 'S' if sky else None
+            if not gyaml.startswith('TBox_'):
+                if gyaml.startswith('Weapon_'):
+                    loose_weapons.add(gyaml)
+                loose_weapons.update(v for v in dyn.values() if isinstance(v, str) and v.startswith('Weapon_'))
             if gyaml.startswith('TBox_'):
                 drop = str(dyn.get('Drop__DropActor') or '')
                 track, extra = ['guid', str(uid)], {}
@@ -190,6 +221,8 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                     cat, track = 'Armor', ['armor', str(uid), f'IsGet.{drop}']
                 else:
                     cat = 'Treasure Chest'
+                if cat == 'Treasure Chest' and drop.startswith('Weapon_'):
+                    weapon_chests.setdefault(drop, []).append(f'{prefix}{field}/TBox/{uid}')
                 name = draft_names.get(f'{drop}_Name') if cat == 'Yiga Schematic' else None
                 add(f'{prefix}{field}/TBox/{uid}', field, cat, name or label(drop) or 'Treasure chest', trans, track,
                     kind='Chest', layer=layer, source=source, reward=drop, **extra)
@@ -233,6 +266,50 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                 add(f'{prefix}{field}/Pot/{uid}', field, 'Cooking Pot', 'Cooking pot', trans, layer=layer, source=source)
             elif gyaml.startswith('Obj_TreeCherry_A_01'):
                 add(f'{prefix}{field}/Cherry/{uid}', field, 'Cherry Tree', 'Cherry tree', trans, layer=layer, source=source)
+            elif GODDESS_STATUES.fullmatch(gyaml):
+                add_near(f'{prefix}{field}/Goddess/{uid}', field, 'Goddess Statue',
+                         npc_names.get(f'{gyaml}_Name') or npc_names.get('TwnObj_SuperGoddesStatue_A_01_Name') or 'Goddess Statue',
+                         trans, layer=layer, source=source,
+                         sub=nearest(field, trans, 'City', 400.0) or nearest(field, trans, 'Spot', 150.0) or nearest(field, trans))
+            elif gyaml == 'MiasmaSwarm':
+                add_near(f'{prefix}{field}/Gloom/{uid}', field, 'Gloom Spawn', 'Gloom spawn', trans, layer=layer, source=source)
+            elif gyaml == 'Npc_NushiShop':
+                add_near(f'{prefix}{field}/Koltin/{uid}', field, 'Koltin Balloon', npc_names.get('Npc_NushiShop_Name') or 'Koltin',
+                         trans, layer=layer, source=source)
+            elif TEMPLE_BOSSES.fullmatch(gyaml):
+                base = gyaml.removesuffix('_Underground')
+                add_near(f'{prefix}{field}/TempleBoss/{uid}', field, 'Dungeon Boss', book_names.get(f'{base}_Name') or 'Temple boss',
+                         trans, layer=layer, min_gap=250.0, source=source,
+                         sub='Depths rematch' if gyaml != base else nearest(field, trans, 'Dungeon'))
+            elif gyaml in TRAVEL_GATES:
+                add_near(f'{prefix}{field}/Gate/{uid}', field, 'Other Travel Gate', 'Travel gate', trans, layer=layer, min_gap=10.0,
+                         source=source)
+            elif gyaml.startswith('Obj_Zonau_DeepElevator_'):
+                add_near(f'{prefix}{field}/Elevator/{uid}', field, 'Zonai Elevator', 'Zonai elevator', trans, layer=layer,
+                         source=source)
+            elif MINIGAMES.fullmatch(gyaml):
+                host = npc_names.get(f'{gyaml}_Name') or npc_names.get(f"{gyaml.rsplit('_', 1)[0]}_Name")
+                add_near(f'{prefix}{field}/Minigame/{uid}', field, 'Minigame', nearest(field, trans) or 'Minigame', trans,
+                         layer=layer, min_gap=100.0, source=source, sub=f'Host: {host}' if host else 'Mine cart' if 'Train' in gyaml else None)
+            elif gyaml == 'Obj_Mineral_D_01':
+                zonaite.append((field, layer, trans))
+
+    # A chest weapon found nowhere else in the map units (in no other chest, not lying around, not carried by an
+    # enemy) is a unique weapon: Biggoron's Sword, the Hylian Shield, the Fierce Deity Sword and the like.
+    for drop, keys in weapon_chests.items():
+        if len(keys) == 1 and drop not in loose_weapons and keys[0] in out:
+            out[keys[0]]['cat'] = 'Unique Weapon'
+    cells = {}
+    for field, layer, pos in zonaite:
+        x, y, z = (float(v) for v in pos)
+        if all(math.isfinite(v) for v in (x, y, z)):
+            layer = layer or layer_of(field, 'Zonaite Deposit', x, y, z)
+            cells.setdefault((field, layer, math.floor(x / ZONAITE_CELL), math.floor(z / ZONAITE_CELL)), []).append((x, y, z))
+    for (field, layer, cx, cz), points in sorted(cells.items()):
+        mid = [sum(p[i] for p in points) / len(points) for i in range(3)]
+        pos = min(points, key=lambda p: math.dist(p, mid))
+        add_near(f'{field}/Zonaite/{layer}/{cx}/{cz}', field, 'Zonaite Deposit',
+                 'Zonaite deposit' if len(points) == 1 else f'{len(points)} Zonaite deposits', pos, layer=layer)
 
     for loc, (field, pos) in sorted(frogs.items()):
         if loc and has(f'IsGetCaveMasterMedal.{loc}'):
