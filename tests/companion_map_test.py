@@ -118,6 +118,13 @@ class MapTest(unittest.TestCase):
         for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
             self.assertEqual(layer[name], 'S', name)
         self.assertEqual(layer['Sitsum Shrine'], 'G')
+        # Region labels: the game's regions and areas, placed from the named places that share their location hash.
+        regions = {(r['layer'], r['name']): r for r in view['regions']}
+        for name in ('Hebra', 'Eldin', 'Akkala', 'Faron', 'Gerudo', 'Central Hyrule', 'Tabantha Frontier', 'Hyrule Ridge'):
+            self.assertIn(('G', name), regions)
+        self.assertLess(regions['G', 'Tabantha Frontier']['x'], regions['G', 'Hyrule Ridge']['x'])   # Tabantha lies west
+        self.assertLess(regions['G', 'Hebra']['z'], regions['G', 'Gerudo']['z'])                      # Hebra lies north
+        self.assertTrue(any(layer == 'U' for layer, _ in regions))
         status, reply = api_map.place_list(app, {}, {'v': view['fingerprint']})
         self.assertEqual(status, 200, reply)
         found = reply['places']
@@ -147,7 +154,7 @@ class MapTest(unittest.TestCase):
         self.assertTrue(400 < len(deposits) < 1500)                     # over 5,400 deposits grouped by cell
         self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Bargainer Statue']), 7)
         self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Tech Lab']), 2)
-        untracked = ('Lynel', 'Cooking Pot', 'Cherry Tree', 'Goddess Statue', 'Gloom Spawn', 'Koltin Balloon', 'Dungeon Boss',
+        untracked = ('Lynel', 'Cooking Pot', 'Cherry Tree', 'Goddess Statue', 'Gloom Spawn', 'Koltin Balloon',
                      'Minigame', 'Zonai Elevator', 'Other Travel Gate', 'Zonaite Deposit')
         self.assertTrue(all(c['track'] for c in found if c['cat'] not in untracked))
         status, book = api_map.catalog_list(app, {}, {'v': view['fingerprint']})
@@ -368,7 +375,8 @@ class MapTest(unittest.TestCase):
         self.assertEqual([(c['name'], c['sub']) for c in by_cat['Goddess Statue']], [('Goddess Statue', 'Town A')])
         self.assertEqual([c['sub'] for c in by_cat['Koltin Balloon']], ['Town A'])        # the inn is skipped
         self.assertEqual(len(by_cat['Gloom Spawn']), 1)
-        self.assertEqual([(c['name'], c['sub']) for c in by_cat['Dungeon Boss']], [('Colgera', 'Temple A')])
+        self.assertEqual([(c['name'], c['sub'], c['track']) for c in by_cat['Dungeon Boss']],
+                         [('Colgera', 'Temple A', ['complete', 'Step_SageOfWind'])])
         self.assertEqual(len(by_cat['Other Travel Gate']), 1)
         self.assertEqual([c['sub'] for c in by_cat['Minigame']], ['Host: Modar'])
         self.assertEqual([c['name'] for c in by_cat['Unique Weapon']], ['Sea-Breeze Boomerang'])
@@ -378,7 +386,8 @@ class MapTest(unittest.TestCase):
         """A save's verdict on each track rule; the actor list behind bool64key ends at its first 0."""
         mm, places = api_map.saves.murmur3, api_map.map_places
         values = {mm('IsAppearKorok.1'): 1, mm('DungeonState.A'): places.ENTER, mm('DungeonState.B'): places.CLEAR,
-                  mm('ArrivalPointState.C'): places.OPEN, mm('KorokCarryProgress.2'): 7, mm('IsGet.Armor_001_Head'): 0}
+                  mm('ArrivalPointState.C'): places.OPEN, mm('KorokCarryProgress.2'): 7, mm('IsGet.Armor_001_Head'): 0,
+                  mm('Step_SageOfWind'): mm('Complete'), mm('Step_SageOfFire'): mm('Ready')}
         progress = SimpleNamespace(get=lambda key: values.get(mm(key)), data=b'\0' * 8 + struct.pack('<3Q', 5, 9, 0),
                                    data_offset=8, index={places.GUID_LIST: ('bool64key', 0)})
         progress.data = struct.pack('<II', 0, 8) + progress.data[8:]
@@ -387,7 +396,8 @@ class MapTest(unittest.TestCase):
         cases = [(['nz', 'IsAppearKorok.1'], 'done'), (['nz', 'IsAppearKorok.3'], None), (['shrine', 'DungeonState.A'], 'found'),
                  (['shrine', 'DungeonState.B'], 'done'), (['open', 'ArrivalPointState.C'], 'done'),
                  (['clear', 'KorokCarryProgress.2'], 'open'), (['guid', '9'], 'done'), (['guid', '4'], 'open'),
-                 (['armor', '4', 'IsGet.Armor_001_Head'], 'open'), (['armor', '5', 'IsGet.Armor_001_Head'], 'done')]
+                 (['armor', '4', 'IsGet.Armor_001_Head'], 'open'), (['armor', '5', 'IsGet.Armor_001_Head'], 'done'),
+                 (['complete', 'Step_SageOfWind'], 'done'), (['complete', 'Step_SageOfFire'], 'open')]
         for track, want in cases:
             self.assertEqual(places.state(progress, used, track), want, track)
         self.assertIsNone(places.state(progress, None, ['guid', '9']))

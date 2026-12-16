@@ -9,6 +9,7 @@ Each place carries track = [rule, key], how a save says it is done (api_map.save
   open    the enum flag key is Open (lightroots)
   shrine  the enum flag key is Clear (done) or Open/Enter (found but not cleared)
   clear   the enum flag key is Clear (Korok friends)
+  complete the quest enum Step_<quest> is Complete (a temple boss: its temple's main quest ends with the fight)
   guid    the actor hash key is in the save's list of 64-bit keys (opened chests, Hudson signs)
   armor   guid, or the flag IsGet.<armor> once that piece was ever obtained: [rule, hash, flag]
 """
@@ -43,6 +44,8 @@ GODDESS_STATUES = re.compile(r'TwnObj_(GoddesStatue_A_02|SuperGoddesStatue_A_01|
 TRAVEL_GATES = ('DgnObj_WarpPoint_Zonau_A_02', 'DgnObj_WarpPoint_Zonau_A_03', 'DgnObj_WarpPoint_Zonau_A_05',
                 'DgnObj_WarpPoint_Zonau_A_06', 'FieldObj_WarpPoint_A_01', 'Obj_ZonauContainer_WarpPoint')
 TEMPLE_BOSSES = re.compile(r'Enemy_DungeonBoss_(Gerudo|Rito|Zora|Goron|Zonau)(_Underground)?')
+# The main quest whose end follows each temple boss's fight (the boss names the quest's events, e.g. SageOfWind_BossBattle).
+TEMPLE_QUESTS = {'Rito': 'SageOfWind', 'Goron': 'SageOfFire', 'Zora': 'SageOfZora', 'Gerudo': 'SageOfGerudo', 'Zonau': 'SageOfSoul'}
 MINIGAMES = re.compile(r'Npc_(MiniGame|Minigame)_.*|Npc_.*_Minigame|.*_MiniGame')
 # Zonaite deposits are grouped into square cells of this many units: the Depths alone hold over 5,000.
 ZONAITE_CELL = 300.0
@@ -278,8 +281,12 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                          trans, layer=layer, source=source)
             elif TEMPLE_BOSSES.fullmatch(gyaml):
                 base = gyaml.removesuffix('_Underground')
+                # A Depths rematch has its own defeat flag, as the overworld bosses do; a temple boss counts when the
+                # temple's quest is complete.
+                track = (['nz', f'IsDefeatBossEnemy.{uid}'] if gyaml != base and has(f'IsDefeatBossEnemy.{uid}') else
+                         ['complete', f"Step_{TEMPLE_QUESTS[TEMPLE_BOSSES.fullmatch(gyaml).group(1)]}"] if gyaml == base else None)
                 add_near(f'{prefix}{field}/TempleBoss/{uid}', field, 'Dungeon Boss', book_names.get(f'{base}_Name') or 'Temple boss',
-                         trans, layer=layer, min_gap=250.0, source=source,
+                         trans, layer=layer, min_gap=250.0, source=source, track=track,
                          sub='Depths rematch' if gyaml != base else nearest(field, trans, 'Dungeon'))
             elif gyaml in TRAVEL_GATES:
                 add_near(f'{prefix}{field}/Gate/{uid}', field, 'Other Travel Gate', 'Travel gate', trans, layer=layer, min_gap=10.0,
@@ -360,7 +367,7 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
 
 
 # Enum values in progress.sav are the murmur3 hashes of their names.
-CLEAR, OPEN, ENTER = 1654019904, 404286466, 2121473774
+CLEAR, OPEN, ENTER, COMPLETE = 1654019904, 404286466, 2121473774, 1275749364
 # bool64key entry whose value is the offset of a list of u64 actor hashes ending in 0: the actors the save remembers
 # as used for good (opened chests, Hudson signs). Read the same way by the old ZGW map (save-format.mjs).
 GUID_LIST = 0xa3db7114
@@ -403,6 +410,8 @@ def state(progress, used, track):
         return 'done' if value == OPEN else 'open'
     if rule == 'clear':
         return 'done' if value == CLEAR else 'open'
+    if rule == 'complete':
+        return 'done' if value == COMPLETE else 'open'
     if rule == 'shrine':
         return 'done' if value == CLEAR else 'found' if value in (OPEN, ENTER) else 'open'
     return None

@@ -53,10 +53,15 @@ for them: about 1 MB a cell at level 00. Their RomFS index entries are part of t
 whose files changed since the map opened serves no more of them (Atlas._pixels). The first tile of a level 00
 cell takes about 0.3 s to decode on the test machine; the other 63 come from the same decode.
 
-Place names come from the same LocationArea places, tiered by kind (labelZoom in page-map.js). Region and area
-names (Hebra, Eldin Canyon) are in the messages (MapRegion_*, MapArea_*) but have no position in
-LocationArea or RSDB/Location; Ecosystem/FieldMapArea/*.beco holds an area grid whose numbers are not yet tied
-to names, so region names are not drawn yet.
+Place names come from the same LocationArea places, tiered by kind (labelZoom in page-map.js). Region names
+(MapRegion_*, MapArea_* in the messages) have no position of their own. RSDB/Location gives every row a
+DependenceLocationHash, which the MapRegion/MapArea rows share with the named places of their region (roughly a
+Skyview tower region). api_map.regions groups the LocationArea places by that hash, per layer, and puts the
+region's name at the median of its places: the MapRegion name when the group has one, else its single MapArea
+name (on the Depths the `_Underground` one). A surface group with two area names is split in two: a
+SpotSmallWater area (Necluda Sea) takes the southern half, otherwise each place goes to the name sharing more
+words with it. Groups under 15 places are skipped. 1.2.1 and 1.4.3 each give 17 surface and 8 Depths names.
+Ecosystem/FieldMapArea/*.beco holds an area grid whose numbers are not tied to names and is not used.
 
 ## First vanilla checkpoint
 
@@ -180,7 +185,7 @@ Goddess statue, the temple for its boss):
 | Goddess Statue | TwnObj_GoddesStatue_A_02 in towns, the three spring statues, TwnObj_SuperGoddesStatue_A_01 | 15 |
 | Gloom Spawn | MiasmaSwarm | 47 |
 | Koltin Balloon | Npc_NushiShop | 8 |
-| Dungeon Boss | Enemy_DungeonBoss_<tribe> once per temple, and the _Underground Depths rematches | 5 + 12 |
+| Dungeon Boss | Enemy_DungeonBoss_<tribe> once per temple, and the _Underground Depths rematches | 5 + 12 (tracked) |
 | Other Travel Gate | DgnObj_WarpPoint_Zonau_A_02/03/05/06, FieldObj_WarpPoint_A_01, Obj_ZonauContainer_WarpPoint | 13 |
 | Zonai Elevator | Obj_Zonau_DeepElevator_* | 8 |
 | Minigame | Npc_MiniGame_*, Npc_*_Minigame and the mine carts (*_MiniGame) | 7 |
@@ -209,10 +214,14 @@ progress.sav:
 | Bosses, bubbulfrogs | IsDefeatBossEnemy.<hash>, IsGetCaveMasterMedal.<cave> | not 0 |
 | Old maps, schematics, schema stones | IsFindTreasureMap.<target>, ReadyMadeAutoBuilderDraft.<draft>.IsOwned | not 0 |
 | Dragon's Tears, Great Fairies, tablets, dispensers | Complete_<tear>, IsAppear_<fairy>, <tablet>_Generation, RecycleBoxData.<id>.IsVisit | not 0 |
+| Temple bosses | Step_<quest> of the temple's main quest (SageOfWind, SageOfFire, SageOfZora, SageOfGerudo, SageOfSoul) | Complete |
+| Depths boss rematches | IsDefeatBossEnemy.<hash> | not 0 |
 
 The bool64key entry 0xa3db7114 holds the offset of a list of u64 actor hashes that ends at the first 0: on a
 1.2.1 test save 503 entries, of which 74 match the save's opened chests and fixed signs. Lynels, cooking pots,
-cherry trees and the landmarks of the table above have no flag and are only marked by hand.
+cherry trees and the other landmarks of the table above have no flag and are only marked by hand: candidate
+names (IsMeetNushiShop and the like) hashed against GameDataList matched nothing for Koltin, statues, Gloom
+spawns, gates, elevators or minigames.
 
 ## Quests, outfits and objects
 

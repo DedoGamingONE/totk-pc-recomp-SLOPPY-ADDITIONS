@@ -133,8 +133,95 @@ def locations(rf, messages, ground=None):
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
-PLACES_FORMAT = 6   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
-                    # 6: Goddess statues, Gloom spawn, Koltin, temple bosses, gates, elevators, minigames, Zonaite
+# Region names for the overview. The messages name the regions (MapRegion_*) and their areas (MapArea_*), and
+# RSDB/Location gives every location a DependenceLocationHash shared by a region, its areas and the named places
+# in it, but no region has a position. So each group of named places is labelled at its median: with its region's
+# name, or its one area's name. On the Surface a group of two areas is split in two by distance: a sea area (RSDB
+# category SpotSmallWater) takes the lower half, otherwise each half takes the area whose name shares the most words
+# with the names of the places in it (Tabantha Frontier holds Tabantha Bridge Stable). The Depths take only whole
+# groups: their halves do not follow the Surface's.
+REGION_MIN_PLACES = 15     # smaller groups are single landmarks with a dependence of their own
+
+
+def _median(values):
+    values = sorted(values)
+    return values[len(values) // 2]
+
+
+def _words(text):
+    return {w for w in re.findall(r'\w+', text.lower()) if len(w) >= 4}
+
+
+def _split(points):
+    """Two groups by distance (two-means, seeded by the two farthest points along the wider axis)."""
+    axis = 0 if (max(p[0] for p in points) - min(p[0] for p in points) >= max(p[1] for p in points) - min(p[1] for p in points)) else 1
+    centres = [min(points, key=lambda p: p[axis]), max(points, key=lambda p: p[axis])]
+    for _ in range(12):
+        halves = ([], [])
+        for p in points:
+            halves[0 if math.dist(p[:2], centres[0][:2]) <= math.dist(p[:2], centres[1][:2]) else 1].append(p)
+        if not halves[0] or not halves[1]:
+            return None
+        centres = [(sum(p[0] for p in h) / len(h), sum(p[1] for p in h) / len(h)) for h in halves]
+    return halves
+
+
+def regions(rf, messages):
+    """[{name, x, z, layer}] region labels for the Surface and the Depths."""
+    labels = formats.msbt(messages['LocationMsg/Location.msbt'])
+    hits = rf.find('RSDB/Location.', '.byml.zs')
+    if not hits:
+        return []
+    dep, named, water = {}, {}, set()
+    for row in formats.byml(rf.read(hits[-1])) or []:
+        name = row['__RowId'].rsplit('/', 1)[-1].split('.')[0]
+        if row.get('DependenceLocationHash'):
+            dep[name] = row['DependenceLocationHash']
+        if name.startswith(('MapRegion_', 'MapArea_')) and row.get('DependenceLocationHash'):
+            named.setdefault(row['DependenceLocationHash'], []).append(name)
+        if row.get('Category') == 'SpotSmallWater':
+            water.add(name)
+    out = []
+    for field, layer, suffix in (('MainField', 'G', ''), ('MinusField', 'U', '_Underground')):
+        areas = formats.byml(rf.read(f'Banc/{field}/LocationArea/{field}.locationarea.byml.zs')) or {}
+        groups = {}
+        for rows in areas.values():
+            for row in rows or []:
+                name = row['LocationName'].rsplit('/', 1)[-1].split('.')[0]
+                for x, y, z in (row.get('Trans') or [])[:1]:
+                    if dep.get(name) and labels.get(name) and (field == 'MinusField' or y < 800) and math.isfinite(x + z):
+                        groups.setdefault(dep[name], []).append((x, z, labels[name], y))
+        for h, points in groups.items():
+            if len(points) < REGION_MIN_PLACES:
+                continue
+            def title(stem):
+                return labels.get(stem + suffix) or labels.get(stem)
+            names = named.get(h, [])
+            region = next((title(n) for n in sorted(names) if n.startswith('MapRegion_') and not n.endswith(('_Sky', '_Underground'))), None)
+            stems = sorted(n for n in names if n.startswith('MapArea_') and not n.endswith(('_Sky', '_Underground')) and title(n))
+            parts = [title(n) for n in stems]
+            if region or len(parts) == 1:
+                out.append(dict(name=region or parts[0], x=round(_median(p[0] for p in points)),
+                                z=round(_median(p[1] for p in points)), layer=layer))
+            elif len(parts) == 2 and layer == 'G' and (halves := _split(points)):
+                if (stems[0] in water) != (stems[1] in water):
+                    low = 0 if _median(p[3] for p in halves[0]) < _median(p[3] for p in halves[1]) else 1
+                    sea = 0 if stems[0] in water else 1
+                    first, second = (parts[sea], parts[1 - sea]) if low == 0 else (parts[1 - sea], parts[sea])
+                else:
+                    score = lambda a, b: (sum(len(_words(a) & _words(p[2])) for p in halves[0]) +
+                                          sum(len(_words(b) & _words(p[2])) for p in halves[1]))
+                    if score(*parts) == score(parts[1], parts[0]):
+                        continue                   # the names do not tell the halves apart
+                    first, second = parts if score(*parts) > score(parts[1], parts[0]) else parts[::-1]
+                for name, half in zip((first, second), halves):
+                    out.append(dict(name=name, x=round(_median(p[0] for p in half)), z=round(_median(p[1] for p in half)), layer=layer))
+    return sorted(out, key=lambda r: (r['layer'], r['name']))
+
+
+PLACES_FORMAT = 7   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
+                    # 6: Goddess statues, Gloom spawn, Koltin, temple bosses, gates, elevators, minigames, Zonaite;
+                    # 7: temple boss tracks
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
@@ -287,11 +374,16 @@ class Atlas:
                 for rel in sorted(rf.modded):
                     content.update(rel.encode() + b'\0' + rf.modded[rel].read_bytes())
                 source = ('ZGW', content.hexdigest())
-            markers = locations(rf, formats.sarc(rf.read(versions[-1])))
+            messages = formats.sarc(rf.read(versions[-1]))
+            markers = locations(rf, messages)
+            try:
+                region_labels = regions(rf, messages)
+            except (KeyError, ValueError, TypeError, IndexError, AttributeError, struct.error):
+                region_labels = []         # names on the overview are a nicety; the map opens without them
             # The place list is built on request (seconds); its cache follows the index entries of the files it reads.
             units = sorted((p, rf.files[p]) for p in rf.files if map_places.UNITS.fullmatch(p) or
                            p.startswith(map_places.TABLES))
-            digest = hashlib.sha256(repr((source, version, markers)).encode())
+            digest = hashlib.sha256(repr((source, version, markers, region_labels)).encode())
             # Freeze every chosen tile in memory before publishing a new map. A replacement
             # with the same game version cannot reuse the previous map's images.
             blocks = {}
@@ -319,7 +411,7 @@ class Atlas:
                        '00': functools.lru_cache(maxsize=3)(self._pixels)}
         self.reading = threading.Lock()
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
-        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS,
+        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, regions=region_labels, layers=LAYERS,
                          stories=before, source=source[0])
         # The place list's format version is part of the key, so a cache written by an older companion is rebuilt.
         self.places_key = hashlib.sha256(repr((PLACES_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
