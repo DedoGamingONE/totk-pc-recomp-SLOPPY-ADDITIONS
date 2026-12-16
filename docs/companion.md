@@ -42,17 +42,29 @@ game's own snapshots at each in-game save and at each start, and your own).
 - **Unknown saves:** a save layout the companion does not know (a newer game update) is shown read-only, with its
   layout number.
 
-## Edit rupees
+## Edit a save
 
-Close the game, open **Saves**, and choose **Edit** beside a slot's rupee count. Enter a whole number
-from 0 to 999999 and choose **Back up and save**. The companion locks the profile, checks that the
-slot still matches the preview, and verifies a complete backup of that user's save. The backup appears
-under **Before an edit** and can be restored from the same page. Restoring it also restores the other
-slots for that user.
+Close the game, open **Saves**, and choose **Edit…** beside a slot. The editor shows what it can change in that slot:
 
-Only the four-byte rupee field in the selected progress file can change. Keeping the same amount
-leaves the save and backup history untouched. Unknown layouts, ambiguous fields and slots with an
-outstanding game commit stay read-only. If a save changed since opening the page, reload before editing.
+- **Status:** rupees (0 to 999999), hearts (1 to 40), stamina wheels (1 to 3, in fifths: one stamina vessel is
+  0.2) and battery cells (1 to 8, in fifths). Lowering the hearts below the current hearts lowers those too.
+- **Materials, Arrows, Zonai devices, Key items:** the count of every item you carry, 1 to 999 (key items such as
+  Korok seeds, Poes, Lights of Blessing and Bubbul gems 0 to 9999). Single key items without a count, such as the
+  paraglider, are not listed. Items are named from your own game files when the companion can read them (the
+  Compendium map's RomFS or the install's), otherwise by their internal names.
+- **Weapon, Bow and Shield durability:** 1 to 9999 for each item you carry.
+- **Horses:** the names of your registered horses, up to 15 characters.
+
+Change any of them and choose **Back up and save**. Only the changed values are written. The companion locks the
+profile, checks that the slot still matches what the page read, and verifies a complete backup of that user's save
+first. The backup appears under **Before an edit** and can be restored from the same page; restoring it also
+restores the other slots for that user.
+
+The editor overwrites only the bytes of the values it changes, so keys a mod added and everything else stay as they
+were. It adds and removes nothing: an item you do not carry cannot be added. Unknown layouts and slots with an
+outstanding game commit stay read-only, and so does a group whose data the editor cannot identify uniquely (the other
+groups stay editable). If the save changed since opening the editor, reload the page before editing. How the
+values are found is in `installer/companion/editor.py`.
 
 ## Save manager
 
@@ -182,7 +194,9 @@ The **Mods** page has three tabs.
   finds it again; nothing is deleted.
 - **Install from a file** takes a `.zip`, `.7z`, `.rar` or TKMM `.tkcl`. The companion unpacks it into a staging
   folder beside the mods folder, shows every mod it found in it, and moves the one you pick into the mods folder,
-  switched on and at the top of the order. A package with more than one option shows each one. `.7z` and `.rar` are
+  switched on and at the top of the order. A package that holds several variants (one folder per option, as many
+  GameBanana zips do) shows each one: install every variant you want, each becomes a mod of its own, and the order
+  decides which wins where two change the same file. `.7z` and `.rar` are
   unpacked by the system's own `tar` (Windows 10 1803 or later; `bsdtar` on Linux), the same way the game's texture
   pack import does; nothing extra is installed.
 - **GameBanana** browses and searches the TotK mods on gamebanana.com. **Download and check** downloads only files
@@ -192,10 +206,24 @@ The **Mods** page has three tabs.
   registered application and your own key, so for now download the mod there ("Manual download") and use Install from
   a file.
 
+### Mod options
+
+A TKMM `.tkcl` archive can offer options: groups of alternatives its author lets you choose between, such as a
+colour or a strength. **Options…** beside the archive shows them as the game's F1 › Mods does: a group marked *one
+of* takes one option, a group marked *any of* any number, and a *required* group at least one. **Save options**
+stores the choice in `totk.ini` (`mods_options`), and the setup merges the archive with it at the next start, so the
+merged files are those of the options you chose. **Use the author's defaults** removes your choice. Choose the
+options before the first start after installing an archive to merge it only once.
+
+A TKMM *project* folder (a `.tkproj` file or an `options` folder of option groups, as the TKMM editor saves a mod)
+is packed into a `.tkcl` archive when it is installed, so its options can be chosen the same way. One already in the
+mods folder shows **Pack with options**, which packs it in place in the order and moves the folder to
+`mods-removed`. Packing reads the unmodified game files from the install and takes a minute or two.
+
 The companion installs only mods it recognises: a mod folder in a layout the game reads (`romfs`, `exefs`, `cheats`,
-the Atmosphere layout or a bare RomFS) whose version-bound files fit your game. It labels as *untested*, and leaves to
-you, a mod with code modules (`subsdk`), ExeFS patches or a resource size table for another game version, and a
-TKMM `.tkcl` archive (the setup merges those at the next start, a minute or two). It refuses UltraCam and WiiXLaunch,
+the Atmosphere layout or a bare RomFS), a TKMM archive or project, whose version-bound files fit your game. It labels
+as *untested*, and leaves to you, a mod with code modules (`subsdk`), ExeFS patches or a resource size table for
+another game version. The setup merges TKMM archives at the next start, a minute or two. It refuses UltraCam and WiiXLaunch,
 which are Switch plugins the port replaces with its own settings, folders with nothing the game reads, archives with
 paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
 

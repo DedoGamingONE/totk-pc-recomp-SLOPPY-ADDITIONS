@@ -18,42 +18,90 @@
     return box;
   }
 
-  function rupeeCell({ h, post }, profile, slot) {
-    const cell = h('td', null);
-    const value = slot.rupees == null ? '—' : String(slot.rupees);
-    if (!profile.consistent || profile.in_use !== false || !slot.edit_digest) {
-      cell.append(h('span', { title: slot.read_only || 'Read-only' }, value));
-      return cell;
+  // The slot editor: status values in the units the game shows (hearts, stamina wheels, battery cells), item counts,
+  // durability and horse names. Only changed values are sent; the companion backs up the whole save first.
+  const UNITS = { hearts: [4, 'Hearts', 1], stamina: [1000, 'Stamina wheels', 0.2], battery: [1000, 'Battery cells', 0.2],
+                  rupees: [1, 'Rupees', 1] };
+  async function slotEditor(ctx, profile, slot, box) {
+    const { get, post, h } = ctx;
+    box.replaceChildren(h('p', { class: 'dim' }, 'Reading ' + slot.slot + '…'));
+    let v;
+    try {
+      v = await get(`/api/saves/slot?user=${encodeURIComponent(profile.user)}&slot=${encodeURIComponent(slot.slot)}`);
+    } catch (err) {
+      box.replaceChildren(h('p', { class: 'bad' }, err.message));
+      return;
     }
-    function reset(text) {
-      cell.replaceChildren(h('button', { title: 'Edit rupees in ' + slot.slot, onclick: edit }, text + ' · Edit'));
+    const inputs = [];
+    const readOnly = !v.editable;
+    function number(change, value, min, max, step, scale, label) {
+      const shown = +(value / scale).toFixed(2);
+      const field = h('input', { type: 'number', min: min / scale, max: max / scale, step, value: shown,
+        disabled: readOnly, 'aria-label': label, class: 'num' });
+      inputs.push({ field, read: () => {
+        const n = field.valueAsNumber;
+        if (!Number.isFinite(n) || n === shown) return null;
+        return { ...change, value: Math.round(n * scale) };
+      } });
+      return field;
     }
-    function edit() {
-      const field = h('input', { type: 'number', min: 0, max: 999999, step: 1, required: true,
-        value, 'aria-label': 'Rupees for ' + slot.slot });
-      const note = h('p', { class: 'dim', role: 'status' }, 'A complete backup is verified before saving.');
-      const submit = h('button', { type: 'submit', class: 'primary' }, 'Back up and save');
-      const cancel = h('button', { type: 'button', onclick: () => reset(value) }, 'Cancel');
-      const form = h('form', { onsubmit: async e => {
-        e.preventDefault();
-        const amount = field.valueAsNumber;
-        if (amount === slot.rupees) { reset(value); return; }
-        submit.disabled = cancel.disabled = field.disabled = true;
-        try {
-          await post('/api/saves/rupees', { profile: profile.path, user: profile.user, slot: slot.slot,
-            digest: slot.edit_digest, amount });
-          location.reload();
-        } catch (err) {
-          note.className = 'bad';
-          note.textContent = err.message;
-          cancel.disabled = false;
-        }
-      } }, h('b', null, slot.slot + ' · Rupees'), note, h('div', { class: 'row' }, field, submit, cancel));
-      cell.replaceChildren(form);
-      field.select();
+    const out = [h('h3', null, slot.slot + ' · Edit')];
+    if (readOnly) out.push(h('p', { class: 'warn' }, 'The game is running: close it to edit this slot.'));
+
+    const status = h('div', { class: 'grid2' });
+    for (const [fid, f] of Object.entries(v.status)) {
+      const [scale, label, step] = UNITS[fid] || [1, f.label, 1];
+      status.append(h('span', { class: 'dim' }, label),
+        f.error ? h('span', { class: 'warn' }, f.error) : number({ status: fid }, f.value, f.low, f.high, step, scale, label));
     }
-    reset(value);
-    return cell;
+    out.push(h('h4', null, 'Status'), status);
+
+    for (const [pouch, g] of Object.entries(v.pouches)) {
+      const body = h('details', null, h('summary', null, `${g.label || pouch} (${g.items ? g.items.length : 0})`));
+      if (g.error) body.append(h('p', { class: 'warn' }, g.error));
+      else if (!g.items.length) body.append(h('p', { class: 'dim' }, 'None in this save.'));
+      else {
+        const filter = h('input', { type: 'search', placeholder: 'Filter', 'aria-label': 'Filter ' + (g.label || pouch) });
+        const rows = g.items.map(it => h('tr', { 'data-name': (it.name + ' ' + it.actor).toLowerCase() },
+          h('td', { title: it.actor }, it.name),
+          h('td', null, number({ pouch, index: it.index, actor: it.actor }, it.value, g.low, g.high, 1, 1, it.name))));
+        filter.oninput = () => { const q = filter.value.toLowerCase(); rows.forEach(r => { r.hidden = !r.dataset.name.includes(q); }); };
+        if (g.items.length > 12) body.append(filter);
+        body.append(h('table', { class: 'items' }, rows));
+      }
+      out.push(body);
+    }
+
+    const horses = h('details', null, h('summary', null, 'Horses'));
+    if (v.horses.error) horses.append(h('p', { class: 'warn' }, v.horses.error));
+    else if (!v.horses.items.length) horses.append(h('p', { class: 'dim' }, 'No registered horses.'));
+    else for (const horse of v.horses.items) {
+      const field = h('input', { type: 'text', maxlength: 15, value: horse.name, disabled: readOnly, 'aria-label': 'Name of horse ' + (horse.index + 1) });
+      inputs.push({ field, read: () => field.value !== horse.name ? { horse: horse.index, value: field.value } : null });
+      horses.append(h('div', { class: 'row' }, field, h('span', { class: 'dim' }, horse.actor)));
+    }
+    out.push(horses);
+
+    const note = h('p', { class: 'dim', role: 'status' }, 'A complete backup of every slot is verified before saving.');
+    const submit = h('button', { class: 'primary', disabled: readOnly, onclick: async () => {
+      const changes = inputs.map(i => i.read()).filter(Boolean);
+      if (!changes.length) { note.textContent = 'Nothing changed.'; return; }
+      submit.disabled = true;
+      try {
+        const r = await post('/api/saves/edit', { profile: profile.path, user: profile.user, slot: slot.slot,
+                                                   digest: v.digest, changes });
+        note.className = 'ok';
+        note.textContent = `Saved ${r.changed} value(s). Backup: ${r.backup}.`;
+        setTimeout(() => location.reload(), 1200);
+      } catch (err) {
+        note.className = 'bad';
+        note.textContent = err.message;
+        submit.disabled = false;
+      }
+    } }, 'Back up and save');
+    const close = h('button', { onclick: () => box.replaceChildren() }, 'Close');
+    out.push(note, h('div', { class: 'row' }, submit, close));
+    box.replaceChildren(h('div', { class: 'card' }, ...out));
   }
 
   Companion.page('saves', {
@@ -83,11 +131,15 @@
       if (p.user) {
         out.append(h('h2', null, 'Slots'));
         if (!p.consistent) out.append(h('p', { class: 'warn' }, 'The save could not be read in one piece right now (' + p.error + '). Try again in a moment.'));
+        const panel = h('div', null);
+        const editButton = s => s.known && !s.error && p.consistent
+          ? h('button', { onclick: () => slotEditor(ctx, p, s, panel) }, 'Edit…') : '';
         const rows = p.slots.map(s => h('tr', null,
-          h('td', null, s.slot), h('td', null, fmtTime(s.modified)),
+          h('td', null, s.slot, ' ', editButton(s)), h('td', null, fmtTime(s.modified)),
           h('td', null, s.error ? h('span', { class: 'bad' }, s.error) : s.known ? s.layout : h('span', { class: 'warn' }, 'unknown layout ' + s.version + ' (read-only)')),
-          rupeeCell(ctx, p, s), h('td', null, s.hearts != null ? (s.hearts / 4) : ''), h('td', null, fmtSize(s.size))));
+          h('td', null, s.rupees == null ? '—' : String(s.rupees)), h('td', null, s.hearts != null ? (s.hearts / 4) : ''), h('td', null, fmtSize(s.size))));
         out.append(h('table', null, h('tr', null, ['Slot', 'Saved', 'Layout', 'Rupees', 'Hearts', 'Size'].map(t => h('th', null, t))), rows));
+        out.append(panel);
         if (Companion.savesActions) out.append(Companion.savesActions.slots(ctx, p));
       }
       out.append(h('h2', null, `Backups (${p.backups.length})`));

@@ -46,11 +46,25 @@
         h('td', null, h('span', { class: r.bad_name ? 'bad' : null }, r.name)),
         h('td', null, r.parts.length ? r.parts.map(p => h('span', { class: 'pill' }, PART[p] || p)) : h('span', { class: 'dim' }, 'empty')),
         h('td', { class: 'dim' }, r.last ? r.last.verdict : 'not seen by the game yet'),
-        h('td', null, h('button', { class: 'small', disabled: busy, onclick: async () => {
+        h('td', null,
+          r.archive ? h('button', { class: 'small', onclick: () => optionsPanel(c, m, r.name, panel, redraw) }, 'Options…') : null,
+          r.project ? h('button', { class: 'small', disabled: busy, title: 'Pack this TKMM project into a .tkcl archive so its options can be chosen and merged',
+            onclick: async () => {
+              const line = h('span', { class: 'dim' }, 'Packing ' + r.name + '…');
+              msg.replaceChildren(line);
+              try {
+                const { job } = await post('/api/mods/pack', { name: r.name });
+                const res = await wait(get, job, line);
+                say('ok', `Packed into ${res.name}; the folder went to mods-removed.`);
+                setTimeout(redraw, 1200);
+              } catch (e) { say('bad', e.message); }
+            } }, 'Pack with options') : null,
+          h('button', { class: 'small', disabled: busy, onclick: async () => {
           if (!confirm(`Remove ${r.name}? It is moved to mods-removed beside the mods folder, where you can put it back.`)) return;
           try { await post('/api/mods/remove', { name: r.name }); redraw(); } catch (e) { say('bad', e.message); }
         } }, 'Remove')))));
     }
+    const panel = h('div', null);
     draw();
 
     async function stageFile() {
@@ -80,12 +94,56 @@
         (m.unpack_7z ? 'Files: .zip, .7z, .rar or a TKMM .tkcl.' : 'Files: .zip or a TKMM .tkcl (.7z and .rar need tar.exe or bsdtar).')),
       msg,
       staged ? stagedCard(c, m, redraw) : null,
+      panel,
       rows.length ? h('table', null, h('thead', null, h('tr', null, ['#', 'Order', 'On', 'Mod', 'Holds', 'At the last start', ''].map(t => h('th', null, t)))), body)
         : h('p', { class: 'dim' }, m.exists ? 'No mods installed.' : 'There is no mods folder yet; installing a mod makes it.'),
       m.removed.length ? h('details', { class: 'card' }, h('summary', null, `Removed mods (${m.removed.length})`),
         m.removed.map(n => h('div', { class: 'row' }, h('span', null, n), h('button', { class: 'small', disabled: busy, onclick: async () => {
           try { await post('/api/mods/putback', { name: n }); redraw(); } catch (e) { say('bad', e.message); }
         } }, 'Put back')))) : null);
+  }
+
+  // A TKMM archive's options, as F1 › Mods shows them: a single-choice group takes one, a required group at least one.
+  // Saved in totk.ini [mods] mods_options; the setup merges the archive again with them at the next start.
+  async function optionsPanel(c, m, name, panel, redraw) {
+    const { h, get, post } = c;
+    panel.replaceChildren(h('p', { class: 'dim' }, 'Reading the options of ' + name + '…'));
+    let o;
+    try { o = await get('/api/mods/options?name=' + encodeURIComponent(name)); }
+    catch (e) { panel.replaceChildren(h('p', { class: 'bad' }, e.message)); return; }
+    const chosen = new Set(o.chosen);
+    const note = h('p', { class: 'dim', role: 'status' }, o.custom ? 'Your own choice.' : "The author's defaults.");
+    const groups = o.groups.map((g, gi) => {
+      const single = g.type.startsWith('Single'), required = g.type.endsWith('Required');
+      return h('fieldset', { class: 'card' },
+        h('legend', null, g.name + (required ? ' (required)' : '') + (single ? ' · one of' : ' · any of')),
+        g.description ? h('p', { class: 'dim' }, g.description) : null,
+        g.options.map(opt => h('label', { class: 'row', title: opt.description || '' },
+          h('input', { type: single ? 'radio' : 'checkbox', name: 'g' + gi, checked: chosen.has(opt.id), disabled: m.running,
+            onchange: e => {
+              if (single) g.options.forEach(x => chosen.delete(x.id));
+              if (e.target.checked) chosen.add(opt.id); else chosen.delete(opt.id);
+            } }),
+          h('span', null, opt.name + (opt.default ? ' (default)' : '')),
+          opt.description ? h('span', { class: 'dim' }, ' — ' + opt.description) : null)));
+    });
+    const store = async value => {
+      try {
+        const r = await post('/api/mods/options', { name, chosen: value });
+        note.className = 'ok';
+        note.textContent = 'Saved. The setup merges ' + name + ' with these options at the next start.';
+        setTimeout(() => optionsPanel(c, m, name, panel, redraw), 1500);
+        return r;
+      } catch (e) { note.className = 'bad'; note.textContent = e.message; }
+    };
+    panel.replaceChildren(h('div', { class: 'card' },
+      h('h3', null, (o.title || name) + (o.version ? ' ' + o.version : '') + ' · Options'),
+      o.groups.length ? groups : h('p', { class: 'dim' }, 'This archive has no options.'),
+      note,
+      h('div', { class: 'row' },
+        o.groups.length ? h('button', { class: 'primary', disabled: m.running, onclick: () => store([...chosen]) }, 'Save options') : null,
+        o.groups.length && o.custom ? h('button', { disabled: m.running, onclick: () => store(null) }, "Use the author's defaults") : null,
+        h('button', { onclick: () => panel.replaceChildren() }, 'Close'))));
   }
 
   function stagedCard(c, m, redraw) {
@@ -95,14 +153,19 @@
     const cands = staged.candidates;
     return h('div', { class: 'card' },
       h('p', null, h('b', null, cands.length ? 'Found in the package:' : 'Nothing the game can use was found in this package.')),
-      cands.length > 1 ? h('p', { class: 'dim' }, 'The package holds more than one mod or option; install the one you want.') : null,
+      cands.length > 1 ? h('p', { class: 'dim' }, 'The package holds more than one mod or option. Install each one you want: they become mods of their own, and the Mods list order decides which wins where two change the same file.') : null,
       cands.map((x, i) => {
+        staged.done = staged.done || [];
+        if (staged.done.includes(i)) return h('div', { class: 'card' }, h('span', { class: 'pill ok' }, 'installed'), ' ', h('span', { class: 'mono dim' }, x.inside));
         const name = h('input', { value: x.name, 'aria-label': 'Name in the mods folder' });
         const exists = staged.installed.includes(x.name);
         const go = replace => async () => {
+          const others = cands.some((y, j) => j !== i && y.verdict === 'ok' && !staged.done.includes(j));
           try {
-            await post('/api/mods/install', { stage: staged.stage, index: i, name: name.value, replace });
-            staged = null; redraw();
+            const r = await post('/api/mods/install', { stage: staged.stage, index: i, name: name.value, replace, keep: others });
+            if (r.job) await wait(c.get, r.job, msg);
+            if (others) { staged.done.push(i); staged.installed.push(name.value); redraw(); }
+            else { staged = null; redraw(); }
           } catch (e) { msg.replaceChildren(h('span', { class: 'bad' }, e.message)); }
         };
         return h('div', { class: 'card' },
