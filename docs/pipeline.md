@@ -1,0 +1,131 @@
+# The frame, pass by pass
+
+What Tears of the Kingdom draws in one frame as our Vulkan replay sees it, what each target and uniform block holds,
+and where the effects we add plug in. Read this before adding or changing a graphics effect. The Maxwell behaviour the
+replay must match is in [maxwell.md](maxwell.md); the effects themselves are described for players in
+[graphics-suite.md](graphics-suite.md).
+
+Everything here was measured on game 1.2.1 at a 1600x900 scene unless a line says otherwise. A fact that is missing is
+unknown, not absent: add it here when you measure it, with how.
+
+## The passes of a frame
+
+In replay order. The recogniser is the function in `runtime/vk_pass.c` that tells the pass from its targets alone; the
+profiler row is the name under *Base game* in the pipeline profiler (`perf_overlay = pipeline`).
+
+| # | Pass | Targets | Recogniser | Profiler row |
+|---|---|---|---|---|
+| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube with mips | `vk_pass_is_sky_cube` | Pre-Pass / Cubemaps |
+| 2 | Enclosure cube | a 16x16 R16F face of a six-layer image | `vk_pass_is_enclosure` | Pre-Pass / Cubemaps |
+| 3 | G-buffer | six or eight colour targets at the scene's size and a D32F depth | `vk_pass_gbuffer` | G-Buffer Opaque |
+| 4 | Linear depth | a full-size R32F target without depth (after a six-slot G-buffer) | `vk_pass_is_linear_depth` | Depth Linearize / Downsample |
+| 5 | Shadow cascades | four passes, each a layer of one square D16 array | `vk_pass_is_shadow_cascade` | Shadow Cascades |
+| 6 | Lighting | eight targets at half the scene's size, the first RGBA8 | `vk_pass_is_lighting` | Half-Res Lighting & Fog |
+| 7 | Lighting composite | the scene colour with a D16 depth of its size | `vk_pass_is_composite` | Lighting Composite |
+| 8 | Sky, water, particles, transparents | the scene colour and the G-buffer's depth | none | Forward 3D / Water / VFX |
+| 9 | Bloom chain | starts at a quarter of the scene's width or less, into a scene colour target | `vk_pass_is_bloom_start` | Bloom & Post Chain |
+| 10 | Tonemap | one draw whose fragment shader is the tonemap (`gfx_shader_is_tonemap`) | the *tonemap mark* draw hook | Tonemap Pass |
+| 11 | HUD and menus | the tonemapped picture | `vk_scene_after_tonemap` | HUD & UI |
+
+The game's menus tonemap pictures of their own in frames that draw no world; `vk_scene_world_tonemap` tells the
+world's tonemap from those.
+
+## What the targets hold
+
+| Target | Format | Content |
+|---|---|---|
+| G-buffer slot 0 | RGBA8 | object classes: green 125 or 253 a character, green 32 pool water, red 51 the sea's surface |
+| G-buffer slot 1 | RGBA8 sRGB | albedo |
+| G-buffer slot 3 | RGBA8 | the packed shading normal and the smoothness (missing in some eight-slot passes) |
+| Scene colour | B10G11R11 float | linear HDR light; the lighting composites into it and everything up to the bloom draws on it |
+| Linear depth | R32F | view distance / far plane; the sky is 1.0 |
+| Hardware depth | D32F | the G-buffer's depth |
+| Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
+| Lighting target 0 | RGBA8, half size | alpha is the sun's visibility |
+| Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
+
+Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
+the water classes.
+
+Every image the game renders stays in `VK_IMAGE_LAYOUT_GENERAL`, so an effect samples or writes a target without a
+layout change, between barriers.
+
+## The uniform blocks
+
+`runtime/vk_frame.h` names the rows and `vk_frame_read` decodes them once per scene into a `VkFrame`; an effect reads
+`j->fr` (`VkExecJob.fr`) and never a row number. Both blocks are arrays of four-float rows.
+
+**The camera block** (fragment uniform slot 1, 0x940 bytes; `c4` in the translated shaders):
+
+| Rows | Content | `VkFrame` |
+|---|---|---|
+| 0 to 2 | world to view, 3x4 | `view`, `cam_world`, `cam_fwd` |
+| 3 to 6 | world to clip | `view_proj` |
+| 7 to 10 | view to clip; `[7].x` and `[8].y` are the projection's scales | `proj`, `px`, `py` |
+| 14 | x near, y far | `znear`, `zfar` |
+| 42 to 57 | a matrix of four rows (x, y, depth, w) for each shadow cascade: the view-space point (x, y, -depth, 1) to the cascade's map, uv = rows 0 and 1 over w, already 0 to 1 | `shadow_m` |
+| 44 | the first cascade's depth row; negated, the view-space direction toward the sun | `sun_view`, `sun_world`, `sun_cube` |
+| 58 | xyz: the view depths where cascades 1, 2 and 3 begin | `shadow_split` |
+
+**The light block** (fragment slot 6, 0x11c0 bytes; `c9`):
+
+| Rows | Content | `VkFrame` |
+|---|---|---|
+| 4 | the sun's world direction, pointing away from it | not kept: `sun_world` comes from the shadow cascade |
+| 5 | the sun's light | `sun_color` |
+| 44, 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
+
+A fragment uniform slot N of the composite's draws is the translated shaders' `c(N + 3)`. The fog's constants are in
+neither table yet: they are the next rows worth finding (a live fog control needs them).
+
+Directions and the environment cube: the cube takes a world direction with z negated (`VkFrame.sun_cube` is the sun's
+direction ready for it).
+
+To find a row: dump a frame (`TOTK_DUMP=w<ms>`, [agents/running.md](agents/running.md)), take the pass's fragment
+shader from the shader cache, and read it with `spirv-cross --hlsl --shader-model 50` (the GLSL back end refuses the
+game's shadow sampling).
+
+## Where our effects run
+
+All of them are rows of `vk_fx_hooks` in `runtime/vk_pass.c`, taken in the same order by the sequential replay, the
+chunked replay's scan and the job runner.
+
+| Point | When | Scene colour holds | What runs there |
+|---|---|---|---|
+| Contact shadows | after the lighting, before the composite | nothing yet | `vk_contact.c` |
+| Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, screen-space reflections and GI, depth of field |
+| Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: light beams, sun rays, motion blur |
+| Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |
+| Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
+| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only) |
+| HUD | each HUD draw | | HUD hide |
+
+The game makes its bloom from the scene colour at the late stage's point, so light added at the scene stage blooms and
+light added at the late stage does not.
+
+A job carries what its stage may read (`VkExecJob` in `runtime/vk_exec.h`): the scene colour, the linear and hardware
+depth, albedo, normal, object classes, the lighting target, the environment cube when it is fresh, the shadow cascades
+(late stage), the reprojection into the previous scene, and the `VkFrame`.
+
+## Adding an effect
+
+1. Pick the stage by what the scene colour must hold (table above) and add a row to `stages[]` or `late[]` in
+   `vk_scene.c`: a `wanted` function (the setting is on) and an `exec` that returns at once when it is not.
+2. Read inputs from the job and `j->fr`. An input the job lacks is captured in `vk_scene_plan` from the pass that
+   renders it and added to `VkExecJob`; a target the chunked replay resolves late also needs a line in `vk_fx_revive`.
+3. A uniform row that is not named: add it to `vk_frame.h` and the tables above.
+4. Give it a profiler scope (`runtime/vk_prof.h`, `SCOPE_META` in `vk_prof.c`) and measure it with
+   `perf_overlay = pipeline`: the `vk_prof: at exit` lines give its average and peak.
+5. The setting: `runtime/cfg.c` (`known[]` in strcmp order, the section map, the defaults), `runtime/ui/menu.cpp`,
+   `runtime/ui_text.c` and `.h`, `totk.ini.example`, a cost note in `runtime/ui/gfx_costs.h` (only for a setting on a
+   Graphics tab), then `python tools/menu_map.py --write docs/settings-menu.md`.
+6. Check with replay workers 0 and 4, once with `TOTK_VK_VALIDATION=1`, and give it a debug view that shows the
+   effect alone: cloud cover differs from one start to the next, so two screenshots of the whole picture prove little.
+
+## Not known yet
+
+- The fog's constants (their block and rows), and which of the lighting pass's eight targets holds the fog.
+- What the game's compute dispatches that sample the shadow array do (possibly its own volume fog).
+- The remaining rows of both blocks, and the blocks of the passes after the composite.
+- Whether the shadow rows and the light block hold on game 1.4.3 (the view, projection and sun rows do: the
+  effects that read them run there).
