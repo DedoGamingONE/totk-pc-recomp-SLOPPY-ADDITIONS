@@ -12,6 +12,17 @@ Press **F1** and change tabs with **Q / E** or **L / R**. Select a picture to op
 
 **Extras** · [Amiibo](#amiibo) · [Mods](#mods) · [Texture packs](#texture-packs) · [Cheats](#cheats) · [Quality of life](#quality-of-life)
 
+## TotK Companion
+
+[![General showing Open the Companion and Report a problem](images/focus/companion.png)](images/focus/companion.png)
+
+The 1.5 development capture shows the two shortcuts under **F1 → General → Companion**.
+Choose **Open the Companion** for [saves, mods and the map](companion.md), or **Report a problem** for
+a diagnostic preview. For screenshots and optional video, use [Ctrl+F8](tester-guide.md#save-a-problem-report).
+
+The older tab pictures below predate **Sun rays**, **Film look** and **Measure focus distance**.
+The instructions include those 1.5 controls.
+
 ## Screen
 
 [![Screen tab](images/tabs/screen.png)](images/tabs/screen.png)
@@ -36,7 +47,7 @@ same memory budget as the shadow map, grass range and texture heap. Off by defau
 
 [![Lighting tab](images/tabs/lighting.png)](images/tabs/lighting.png)
 
-Start with one effect and watch the frame time. Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows and defaults](settings-menu/lighting.md)
+Try **Atmosphere → Sun rays** outside near trees. Start at 0% and raise the slider while looking toward the sun. Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows and defaults](settings-menu/lighting.md)
 
 ## Anti-aliasing
 
@@ -47,6 +58,8 @@ Compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA level
 ## Color
 
 [![Color tab](images/tabs/color.png)](images/tabs/color.png)
+
+Under **Film look** in SDR, try Vignette, Film grain and Chromatic aberration independently. Each starts at 0% and leaves the HUD clean.
 
 Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR and HDR have separate sliders. [Rows and defaults](settings-menu/color.md)
 
@@ -96,7 +109,7 @@ Move to each position and choose **Add spline keyframe**. Preview the move with 
 
 [![Set depth of field](images/focus/depth.png)](images/focus/depth.png)
 
-Choose Free Camera for photo-only blur. Use centre autofocus or choose manual focus and set a distance. Smaller f-numbers give a shallower focus range.
+Choose Free Camera for photo-only blur. Press **F5** or choose **Measure focus distance** to lock the centre distance. Reframe the shot, then measure again or choose Auto to resume autofocus. **Reset focus distance** restores 8 m. Smaller f-numbers give a shallower focus range.
 
 ## Controls
 

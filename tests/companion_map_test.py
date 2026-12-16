@@ -78,7 +78,7 @@ class MapTest(unittest.TestCase):
                 patch.object(api_map.map_tiles, 'decoder'), patch.object(api_map.map_tiles, 'png', side_effect=lambda d: d):
             status, view = api_map.open_map(app, {}, {'folder': str(self.folder)})
             self.assertEqual(status, 200)
-            q = {'cell': ['G/1/1'], 'v': [view['fingerprint']]}
+            q = {'cell': ['G/2/1/1'], 'v': [view['fingerprint']]}
             self.assertEqual(api_map.tile(app, q, None).data, b'first')
             self.assertEqual(api_map.open_map(app, {}, {'folder': str(self.root / 'missing')})[0], 422)
             self.assertEqual(api_map.tile(app, q, None).data, b'first')
@@ -101,19 +101,70 @@ class MapTest(unittest.TestCase):
         self.assertTrue(atlas.image('after', 'G/5/4').startswith(b'\x89PNG'))
         # Zora sludge, the Rito blizzard and the Lightning Temple change with their quests.
         self.assertTrue({'G/8/4', 'S/2/1', 'G/1/8'} <= set(view['stories']))
-        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['before']}, None)
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/2/1'], 'v': [view['fingerprint']], 'story': ['before']}, None)
                          .ctype, 'image/png')
-        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['x']}, None)[0], 404)
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/2/1'], 'v': [view['fingerprint']], 'story': ['x']}, None)[0], 404)
+        # The closer levels: 420-pixel quarters of the 840-pixel images at zoom 3, 375-pixel cuts of the 3000-pixel
+        # ones at zoom 5, and the story state reaches them too.
+        for cell, edge in (('G/3/10/8', 420), ('G/4/21/17', 210), ('G/5/42/35', 375), ('U/5/95/79', 375)):
+            png = api_map.tile(app, {'cell': [cell], 'v': [view['fingerprint']]}, None).data
+            self.assertEqual(struct.unpack('>II', png[16:24]), (edge, edge), cell)
+        def piece(story, x, y):
+            return api_map.tile(app, {'cell': [f'S/5/{x}/{y}'], 'v': [view['fingerprint']], 'story': [story]}, None).data
+        # The Rito blizzard covers part of cell S/2/1, zoom 5 tiles 16 to 23 by 8 to 15.
+        self.assertTrue(any(piece('before', x, y) != piece('after', x, y) for x in range(16, 24) for y in range(8, 16)))
         layer = {m['name']: m['layer'] for m in view['markers'] if m['kind'] == 'Shrine'}
         # Sky shrines below 800 and a surface shrine on Death Mountain above it (checked on the Sky tiles).
         for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
             self.assertEqual(layer[name], 'S', name)
         self.assertEqual(layer['Sitsum Shrine'], 'G')
-        status, reply = api_map.chest_list(app, {}, {'v': view['fingerprint']})
+        status, reply = api_map.place_list(app, {}, {'v': view['fingerprint']})
         self.assertEqual(status, 200, reply)
-        self.assertGreater(len(reply['chests']), 1300)
-        self.assertEqual(len({c['id'] for c in reply['chests']}), len(reply['chests']))
-        self.assertTrue({'S', 'G', 'U'} <= {c['layer'] for c in reply['chests']})
+        found = reply['places']
+        self.assertEqual(len({c['id'] for c in found}), len(found))
+        count = lambda cat: sum(1 for c in found if c['cat'] == cat)
+        self.assertGreater(sum(1 for c in found if c['kind'] == 'Chest'), 1300)
+        self.assertTrue({'S', 'G', 'U'} <= {c['layer'] for c in found if c['kind'] == 'Chest'})
+        # The game's own counts: 800 hidden Koroks and 100 pairs of Korok friends, 147 bubbulfrogs, 81 Hudson signs,
+        # 20 Sage's Wills, 12 Dragon's Tears, 12 stone tablets and 12 schema stones.
+        self.assertEqual(count('Korok Seed'), 900)
+        for cat, n in (('Bubbulfrog', 147), ('Hudson Sign', 81), ("Sage's Will", 20), ("Dragon's Tear", 12),
+                       ('Stone Tablet', 12), ('Schema Stone', 12)):
+            self.assertEqual(count(cat), n, cat)
+        self.assertGreater(sum(1 for c in found if c['cat'] == 'Korok Seed' and c.get('path')), 150)
+        # 11 town Goddess statues, 3 at the springs and the Forgotten Temple's; 47 Gloom spawn sites; Koltin's 8 spots;
+        # the 5 temple bosses and 12 Depths rematches; 7 minigame hosts and mine carts; one-of-a-kind chest weapons.
+        for cat, n in (('Goddess Statue', 15), ('Gloom Spawn', 47), ('Koltin Balloon', 8), ('Dungeon Boss', 17),
+                       ('Minigame', 7), ('Unique Weapon', 10), ('Zonai Elevator', 8), ('Other Travel Gate', 13)):
+            self.assertEqual(count(cat), n, cat)
+        unique = {c['name'] for c in found if c['cat'] == 'Unique Weapon'}
+        self.assertTrue({"Biggoron's Sword", 'Fierce Deity Sword', 'Hylian Shield'} <= unique, unique)
+        towns = {c['sub'] for c in found if c['cat'] == 'Goddess Statue'}
+        self.assertTrue({'Kakariko Village', 'Rito Village', 'Lookout Landing', 'Spring of Courage'} <= towns, towns)
+        self.assertEqual({c['sub'] for c in found if c['cat'] == 'Dungeon Boss' and c['sub'] != 'Depths rematch'},
+                         {'Wind Temple', 'Fire Temple', 'Water Temple', 'Lightning Temple', 'Spirit Temple'})
+        deposits = [c for c in found if c['cat'] == 'Zonaite Deposit']
+        self.assertTrue(400 < len(deposits) < 1500)                     # over 5,400 deposits grouped by cell
+        self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Bargainer Statue']), 7)
+        self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Tech Lab']), 2)
+        untracked = ('Lynel', 'Cooking Pot', 'Cherry Tree', 'Goddess Statue', 'Gloom Spawn', 'Koltin Balloon', 'Dungeon Boss',
+                     'Minigame', 'Zonai Elevator', 'Other Travel Gate', 'Zonaite Deposit')
+        self.assertTrue(all(c['track'] for c in found if c['cat'] not in untracked))
+        status, book = api_map.catalog_list(app, {}, {'v': view['fingerprint']})
+        self.assertEqual(status, 200, book)
+        # 253 adventure-log quests: 23 main quests, 60 side adventures, 31 shrine quests, 139 side quests.
+        self.assertEqual(len(book['quests']['quests']), 253)
+        self.assertEqual(sum(1 for q in book['quests']['quests'] if q['category'] == 'main'), 23)
+        pieces = [p for s in book['outfits']['sets'] for p in s['pieces']]
+        self.assertGreater(len(pieces), 130)
+        hood = next(p for p in pieces if p['id'] == 'Armor_001_Head')
+        self.assertEqual((hood['set'], len(hood['levels'])), ('Hylian set', 5))
+        self.assertTrue(any(src['type'] == 'shop' for src in hood['sources']))
+        self.assertTrue(any(src['type'] == 'chest' for p in pieces for src in p['sources']))
+        objects = api_map.object_route(app, {}, {'v': view['fingerprint']})[1]['objects']
+        self.assertGreater(len(objects), 300)              # Hyrule Compendium entries placed on the map
+        self.assertGreater(sum(len(o['points']) for o in objects), 40000)
+        self.assertEqual({p[2] for o in objects for p in o['points']}, {'S', 'G', 'U'})
         self.assertFalse(self.probes)
         # Widely separated, non-collinear landmarks per layer land on their structure: tan island art on Sky,
         # brown mine or coliseum art on Depths. With z flipped every one of them lands on cloud or bare floor.
@@ -223,48 +274,185 @@ class MapTest(unittest.TestCase):
         self.assertEqual({p[2] for p in points}, {'S', 'G', 'U'})
         self.assertTrue(all(abs(p[0]) <= 6000 and abs(p[1]) <= 5000 for p in points))
 
-    def test_chests(self):
+    def test_places(self):
+        mm = api_map.saves.murmur3
         units = {'Banc/MainField/A-1_Static.bcett.byml.zs': [
                      dict(Gyaml='TBox_Field_Stone', Hash=11, Translate=[1, 900, 2], Dynamic={'Drop__DropActor': 'Weapon_Bow_017'}),
                      dict(Gyaml='TBox_Field_Stone', Hash=12, Translate=[1, 100, 2], Dynamic={'Drop__DropActor': 'Obj_Gem_Ruby'}),
-                     dict(Gyaml='Enemy_Bokoblin', Hash=13, Translate=[0, 0, 0])],
+                     dict(Gyaml='TBox_Field_Stone', Hash=17, Translate=[3, 100, 2], Dynamic={'Drop__DropActor': 'Armor_001_Head'}),
+                     dict(Gyaml='TBox_Field_Stone', Hash=18, Translate=[4, 100, 2], Dynamic={'Drop__DropActor': 'Obj_SageWill'}),
+                     dict(Gyaml='Enemy_Bokoblin', Hash=13, Translate=[0, 0, 0]),
+                     dict(Gyaml='Enemy_Giant_Junior', Hash=20, Translate=[5, 5, 5]),
+                     dict(Gyaml='Enemy_Giant_Junior', Hash=21, Translate=[6, 5, 5]),   # no defeat flag: not a boss
+                     dict(Gyaml='Enemy_Lynel_Dark', Hash=22, Translate=[7, 5, 5]),
+                     dict(Gyaml='Npc_CraftSignboard001', Hash=23, Translate=[8, 5, 5]),
+                     dict(Gyaml='Npc_HiddenKorokGround', Hash=30, Translate=[9, 5, 5], Dynamic={'HideType': 4}),
+                     dict(Gyaml='FldObj_KorokStartingBlock_A_01', Hash=31, Translate=[100, 5, 100])],
                  'Banc/MainField/Sky/X.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=14, Translate=[5, 50, 5])],
                  'Banc/MinusField/B-2_Dynamic.bcett.byml.zs': [dict(Gyaml='TBox_Dungeon', Hash=11, Translate=[9, 9, 9]),
                                                                 dict(Gyaml='TBox_Dungeon', Hash=15, Translate=[9, -500, 9])],
                  'Banc/MainField/Other/Y.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=16, Translate=[0, 0, 0])]}
+        tables = {'GameData/GameDataList.Product.100.byml.zs': {'Data': {'Bool': [{'Hash': mm('IsDefeatBossEnemy.20')}]}},
+                  'Banc/MainField/HiddenKorok/MainField.hiddenkorok.byml.zs': {'HiddenKorok': {'30': [9, 5, 5]}}}
 
         class Rf:
-            def find(self, prefix):
-                return sorted(units)
+            def find(self, prefix, suffix=''):
+                return sorted(p for p in {**units, **tables} if p.startswith(prefix) and p.endswith(suffix))
 
             def read(self, path):
                 return path
 
-        with patch.object(api_map.formats, 'byml', side_effect=lambda path: {'Actors': units[path]}), \
+        with patch.object(api_map.formats, 'byml', side_effect=lambda path: tables.get(path) or {'Actors': units[path]}), \
                 patch.object(api_map.formats, 'msbt', return_value={'Weapon_Bow_017_Name': 'Great Eagle Bow'}):
-            found = {c['id']: c for c in api_map.chests(Rf(), {'ActorMsg/PouchContent.msbt': b''}, ground=lambda x, z: 300)}
-        self.assertEqual(set(found), {'MainField/TBox/11', 'MainField/TBox/12', 'MainField/TBox/14', 'MinusField/TBox/15'})
+            found = {c['id']: c for c in api_map.places(Rf(), {'ActorMsg/PouchContent.msbt': b''}, ground=lambda x, z: 300)}
+        self.assertEqual(set(found), {'MainField/TBox/11', 'MainField/TBox/12', 'MainField/TBox/14', 'MinusField/TBox/15',
+                                      'MainField/TBox/17', 'MainField/TBox/18', 'MainField/Boss/20', 'MainField/Lynel/22',
+                                      'MainField/Sign/23', 'MainField/Korok/30'})
         self.assertEqual((found['MainField/TBox/11']['name'], found['MainField/TBox/11']['layer']), ('Great Eagle Bow', 'S'))
         self.assertEqual((found['MainField/TBox/12']['name'], found['MainField/TBox/12']['layer']), ('Treasure chest', 'G'))
         self.assertEqual(found['MainField/TBox/14']['layer'], 'S')
         self.assertEqual(found['MinusField/TBox/15']['layer'], 'U')
+        self.assertEqual([found[k]['cat'] for k in ('MainField/TBox/17', 'MainField/TBox/18', 'MainField/Boss/20')],
+                         ['Armor', "Sage's Will", 'Hinox'])
+        self.assertEqual(found['MainField/TBox/17']['track'], ['armor', '17', 'IsGet.Armor_001_Head'])
+        self.assertEqual(found['MainField/Korok/30']['sub'], 'Race to the goal')
+        self.assertEqual(found['MainField/Korok/30']['path'], [[100.0, 100.0], [9.0, 5.0]])
+        self.assertEqual(found['MainField/Korok/30']['track'], ['nz', 'IsAppearKorok.30'])
 
-    def test_chest_cache_follows_map(self):
+    def test_landmarks_and_unique_weapons(self):
+        """Goddess statues named after their town, a temple boss once per temple, one marker per travel gate,
+        unique chest weapons and Zonaite deposits grouped by cell."""
+        def actor(gyaml, uid, pos, **dyn):
+            return dict(Gyaml=gyaml, Hash=uid, Translate=pos, Dynamic=dyn)
+        units = {'Banc/MainField/A-1_Static.bcett.byml.zs': [
+                     actor('TwnObj_GoddesStatue_A_02', 1, [100, 0, 100]),
+                     actor('TwnObj_GoddesStatue_A_01', 2, [100, 0, 100]),               # a decoration, not a statue
+                     actor('MiasmaSwarm', 3, [900, 0, 900]),
+                     actor('Npc_NushiShop', 4, [120, 0, 100]),
+                     actor('Enemy_DungeonBoss_Rito', 5, [2000, 0, 0]),
+                     actor('Enemy_DungeonBoss_Rito', 6, [2100, 0, 0]),                  # the same fight's second phase
+                     actor('Enemy_DungeonBoss_Rito_Uncleared', 7, [2500, 0, 0]),        # the final battle's copy
+                     actor('DgnObj_WarpPoint_Zonau_A_05', 8, [3000, 0, 0]),
+                     actor('DgnObj_WarpPoint_Zonau_A_06', 9, [3000, 0, 0]),             # the same gate
+                     actor('Npc_MiniGame_Golf', 10, [4000, 0, 0]),
+                     actor('TBox_Field_Stone', 11, [0, 0, 10], Drop__DropActor='Weapon_Sword_059'),
+                     actor('TBox_Field_Stone', 12, [0, 0, 20], Drop__DropActor='Weapon_Sword_001'),
+                     actor('TBox_Field_Stone', 13, [0, 0, 30], Drop__DropActor='Weapon_Sword_001'),
+                     actor('TBox_Field_Stone', 14, [0, 0, 40], Drop__DropActor='Weapon_Sword_002'),
+                     actor('Enemy_Bokoblin', 15, [0, 0, 50], EquipmentUser_Weapon='Weapon_Sword_002')]
+                 + [actor('Obj_Mineral_D_01', 20 + i, [10 + i, 0, 10]) for i in range(3)]
+                 + [actor('Obj_Mineral_D_01', 30, [700, 0, 10])]}
+        towns = {'Banc/MainField/LocationArea/MainField.locationarea.byml.zs': {
+            'City': [{'LocationName': 'Work/Location/TownA.gyml', 'Trans': [[0, 0, 0]]}],
+            'Dungeon': [{'LocationName': 'Work/Location/TempleA.gyml', 'Trans': [[2000, 0, 50]]}],
+            'ShopInn': [{'LocationName': 'Work/Location/InnA.gyml', 'Trans': [[100, 0, 101]]}]}}
+        messages = {'TownA': 'Town A', 'TempleA': 'Temple A', 'InnA': 'Inn', 'Npc_NushiShop_Name': 'Koltin',
+                    'Npc_MiniGame_Golf_Name': 'Modar', 'Enemy_DungeonBoss_Rito_Name': 'Colgera',
+                    'Weapon_Sword_059_Name': 'Sea-Breeze Boomerang'}
+
+        class Rf:
+            def find(self, prefix, suffix=''):
+                return sorted(p for p in {**units, **towns} if p.startswith(prefix) and p.endswith(suffix))
+
+            def read(self, path):
+                return path
+
+        with patch.object(api_map.formats, 'byml', side_effect=lambda path: towns.get(path) or {'Actors': units[path]}), \
+                patch.object(api_map.formats, 'msbt', return_value=messages):
+            found = api_map.places(Rf(), {'ActorMsg/PouchContent.msbt': b'', 'ActorMsg/Npc.msbt': b'',
+                                         'ActorMsg/PictureBook.msbt': b'', 'LocationMsg/Location.msbt': b''},
+                                   ground=lambda x, z: 0)
+        by_cat = {}
+        for c in found:
+            by_cat.setdefault(c['cat'], []).append(c)
+        self.assertEqual([(c['name'], c['sub']) for c in by_cat['Goddess Statue']], [('Goddess Statue', 'Town A')])
+        self.assertEqual([c['sub'] for c in by_cat['Koltin Balloon']], ['Town A'])        # the inn is skipped
+        self.assertEqual(len(by_cat['Gloom Spawn']), 1)
+        self.assertEqual([(c['name'], c['sub']) for c in by_cat['Dungeon Boss']], [('Colgera', 'Temple A')])
+        self.assertEqual(len(by_cat['Other Travel Gate']), 1)
+        self.assertEqual([c['sub'] for c in by_cat['Minigame']], ['Host: Modar'])
+        self.assertEqual([c['name'] for c in by_cat['Unique Weapon']], ['Sea-Breeze Boomerang'])
+        self.assertEqual(sorted(c['name'] for c in by_cat['Zonaite Deposit']), ['3 Zonaite deposits', 'Zonaite deposit'])
+
+    def test_save_states(self):
+        """A save's verdict on each track rule; the actor list behind bool64key ends at its first 0."""
+        mm, places = api_map.saves.murmur3, api_map.map_places
+        values = {mm('IsAppearKorok.1'): 1, mm('DungeonState.A'): places.ENTER, mm('DungeonState.B'): places.CLEAR,
+                  mm('ArrivalPointState.C'): places.OPEN, mm('KorokCarryProgress.2'): 7, mm('IsGet.Armor_001_Head'): 0}
+        progress = SimpleNamespace(get=lambda key: values.get(mm(key)), data=b'\0' * 8 + struct.pack('<3Q', 5, 9, 0),
+                                   data_offset=8, index={places.GUID_LIST: ('bool64key', 0)})
+        progress.data = struct.pack('<II', 0, 8) + progress.data[8:]
+        used = places.guids(progress)
+        self.assertEqual(used, {5, 9})
+        cases = [(['nz', 'IsAppearKorok.1'], 'done'), (['nz', 'IsAppearKorok.3'], None), (['shrine', 'DungeonState.A'], 'found'),
+                 (['shrine', 'DungeonState.B'], 'done'), (['open', 'ArrivalPointState.C'], 'done'),
+                 (['clear', 'KorokCarryProgress.2'], 'open'), (['guid', '9'], 'done'), (['guid', '4'], 'open'),
+                 (['armor', '4', 'IsGet.Armor_001_Head'], 'open'), (['armor', '5', 'IsGet.Armor_001_Head'], 'done')]
+        for track, want in cases:
+            self.assertEqual(places.state(progress, used, track), want, track)
+        self.assertIsNone(places.state(progress, None, ['guid', '9']))
+        progress.data = progress.data[:16]   # no terminating 0
+        self.assertIsNone(places.guids(progress))
+
+    def test_quest_and_outfit_states(self):
+        mm, book = api_map.saves.murmur3, api_map.map_catalog
+        quests = {'quests': [
+            dict(id='A', flag=1, requires=None, steps=[]),
+            dict(id='B', flag=2, requires={'kind': 'exp', 'hash': 50}, steps=[]),
+            dict(id='C', flag=3, requires={'kind': 'bool', 'hash': 60}, steps=[]),
+            dict(id='D', flag=4, requires=None, steps=[{'name': 'Talk', 'hash': mm('Talk')}]),
+            dict(id='E', flag=5, requires={'kind': 'exp', 'hash': 51}, steps=[])],
+            # 50: flag 70 and (enum 80 later than value 8); 51: not flag 71 (unknown, no default)
+            'logic': {'exprs': {'50': [[0, 70], [12, 80], [2, 8], [3]], '51': [[0, 71], [5]]}, 'bools': {'60': 1},
+                      'enums': {'80': {'order': [7, 8, 9], 'default': 7}}}}
+        values = {1: book.COMPLETE, 2: book.READY, 3: book.READY, 4: mm('Talk'), 5: book.READY, 70: True, 80: 9}
+        progress = SimpleNamespace(get=lambda key: values.get(key if isinstance(key, int) else mm(key)))
+        self.assertEqual(book.quest_states(progress, quests), {
+            'A': ['done', 'Complete', None], 'B': ['available', None, True], 'C': ['available', None, True],
+            'D': ['active', 'Talk', None], 'E': ['available', None, None]})
+        values[80] = 7
+        self.assertEqual(book.quest_states(progress, quests)['B'], ['available', None, False])
+        del values[1]
+        self.assertEqual(book.quest_states(progress, quests)['A'], ['locked', None, False])
+
+        # Arrays: an offset to a u32 count and the items; SavePos an offset to three floats.
+        names = b''.join(n.ljust(64, b'\0') for n in (b'Armor_002_Head', b'Item_Ore_F', b'Item_Ore_F'))
+        data = bytearray(8) + struct.pack('<I', 1) + b'Armor_002_Head'.ljust(64, b'\0')    # carried armor at 8
+        data += struct.pack('<I', 3) + names[64:] + names[64:128]                          # material names at 76
+        data += struct.pack('<4i', 3, 5, 2, 0)                                              # counts at 272
+        data += struct.pack('<3f', 10.5, 20, -30)                                           # save position at 288
+        entry = lambda at: struct.pack('<II', 0, at)
+        index = {book.ARMOR_NAMES: ('str64[]', len(data)), book.MATERIAL_NAMES: ('str64[]', len(data) + 8),
+                 book.MATERIAL_COUNTS: ('int[]', len(data) + 16), book.SAVE_POS: ('vec3', len(data) + 24)}
+        data += entry(8) + entry(76) + entry(272) + entry(288)
+        values = {mm('IsGet.Armor_001_Head'): True}
+        save = SimpleNamespace(data=bytes(data), data_offset=8, index=index, get=lambda key: values.get(mm(key)))
+        outfits = {'sets': [{'pieces': [{'id': 'Armor_001_Head', 'levels': [{'actor': 'Armor_001_Head'}, {'actor': 'Armor_002_Head'}]},
+                                        {'id': 'Armor_005_Upper', 'levels': [{'actor': 'Armor_005_Upper'}]}]}]}
+        self.assertEqual(book.outfit_state(save, outfits), {'pieces': {'Armor_001_Head': [1, 1], 'Armor_005_Upper': [-1, -1]},
+                                                             'materials': {'Item_Ore_F': 7}})
+        self.assertEqual(book.save_position(save), [10.5, 20.0, -30.0])
+
+    def test_place_cache_follows_map(self):
         app = self.isolated()
-        atlas = unittest.mock.Mock(view={'fingerprint': 'f'}, chest_key='k1', chests=None, folder=self.folder,
+        atlas = unittest.mock.Mock(view={'fingerprint': 'f', 'markers': []}, places_key='k1', places=None, folder=self.folder,
                                    messages_path='m', zgw=None)
         app.data['atlas'] = atlas
-        self.assertEqual(api_map.chest_list(app, {}, {'v': 'old'})[0], 409)
-        with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), \
-                patch.object(api_map, 'chests', return_value=[{'id': 'a'}]) as built:
-            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'}), (200, {'chests': [{'id': 'a'}]}))
-            atlas.chests = None
-            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'})[1]['chests'], [{'id': 'a'}])
+        (self.state / 'map-cache').mkdir(parents=True)
+        (self.state / 'map-cache' / 'chests-old.json').write_text('{}', encoding='utf-8')   # an older companion's
+        self.assertEqual(api_map.place_list(app, {}, {'v': 'old'})[0], 409)
+        with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), patch.object(api_map, 'Ground'), \
+                patch.object(api_map, 'catalog', return_value={'quests': {}, 'outfits': {}}), \
+                patch.object(api_map, 'places', return_value=[{'id': 'a'}]) as built:
+            self.assertEqual(api_map.place_list(app, {}, {'v': 'f'}), (200, {'places': [{'id': 'a'}]}))
+            atlas.places = None
+            self.assertEqual(api_map.place_list(app, {}, {'v': 'f'})[1]['places'], [{'id': 'a'}])
             self.assertEqual(built.call_count, 1)   # the second open used the cache file
-            atlas.chests, atlas.chest_key = None, 'k2'
-            api_map.chest_list(app, {}, {'v': 'f'})
+            self.assertEqual(api_map.catalog_list(app, {}, {'v': 'f'}), (200, {'quests': {}, 'outfits': {}}))
+            atlas.places, atlas.places_key = None, 'k2'
+            api_map.place_list(app, {}, {'v': 'f'})
             self.assertEqual(built.call_count, 2)
-        self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['chests-k2.json'])
+        self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['places-k2.json'])
 
     def tiny_romfs(self, files):
         folder = self.root / 'tiny'
@@ -349,16 +537,16 @@ class MapTest(unittest.TestCase):
         self.assertEqual({m['id'] for m in mod['markers']}, set(names))          # places keep their IDs
         renamed = [m for m in mod['markers'] if m['name'] != names[m['id']]]
         self.assertTrue(renamed)
-        modded = api_map.chest_list(app, {}, {'v': mod['fingerprint']})[1]['chests']
+        modded = api_map.place_list(app, {}, {'v': mod['fingerprint']})[1]['places']
         only = [c for c in modded if c['id'].startswith('ZGW/')]
         self.assertTrue(only and all(c['source'] == 'ZGW' for c in only))
         status, back = api_map.open_map(app, {}, {'source': 'vanilla'})
-        plain = api_map.chest_list(app, {}, {'v': back['fingerprint']})[1]['chests']
+        plain = api_map.place_list(app, {}, {'v': back['fingerprint']})[1]['places']
         self.assertFalse([c for c in plain if c['id'].startswith('ZGW/')])
         self.assertEqual(len(plain), len(modded) - len(only))
         status, again = api_map.open_map(app, {}, {'source': 'zgw'})
         self.assertEqual(again['fingerprint'], mod['fingerprint'])
-        self.assertEqual(len(api_map.chest_list(app, {}, {'v': again['fingerprint']})[1]['chests']), len(modded))
+        self.assertEqual(len(api_map.place_list(app, {}, {'v': again['fingerprint']})[1]['places']), len(modded))
 
     def test_rapid_switches_keep_the_newest_or_the_working_map(self):
         app = self.isolated()
@@ -427,7 +615,7 @@ replies = [api_map.open_map(app, {}, {})[0], api_map.prefs(app, {}, None)[0], ap
 if romfs:
     status, view = api_map.open_map(app, {}, {'folder': romfs})
     replies.append(status)
-    replies.append(api_map.chest_list(app, {}, {'v': view.get('fingerprint')})[0])
+    replies.append(api_map.place_list(app, {}, {'v': view.get('fingerprint')})[0])
 print(json.dumps({'replies': replies, 'seen': seen}))
 """
         r = subprocess.run([sys.executable, '-c', script, str(ROOT), str(self.state), romfs], capture_output=True,
@@ -463,14 +651,21 @@ print(json.dumps({'replies': replies, 'seen': seen}))
 
     def test_story_preference(self):
         app = self.isolated()
-        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True,
+                    'cats': None, 'collapsed': [], 'paths': True, 'size': 'normal', 'deaths': True}
         self.assertEqual(api_map.prefs(app, {}, None), (200, defaults))
-        for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}):
+        for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}, {'cats': 'Lynel'}, {'cats': [1]},
+                    {'cats': ['a', 'a']}, {'collapsed': [''] }, {'cats': None}, {'size': 'huge'}, {'paths': 'yes'}):
             self.assertEqual(api_map.prefs(app, {}, bad)[0], 400)
         self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, dict(defaults, story='before')))
         self.assertEqual(api_map.prefs(app, {}, {'chests': True})[1], dict(defaults, story='before', chests=True))
+        self.assertEqual(api_map.prefs(app, {}, {'size': 'large'})[1]['size'], 'large')
+        api_map.prefs(app, {}, {'size': 'normal'})
+        (self.state / 'map-prefs.json').write_text(json.dumps({'story': 'before', 'chests': True}), encoding='utf-8')
         # Only the player's choices are stored, so an import can tell them from defaults.
         self.assertEqual(paths.read_json(self.state / 'map-prefs.json'), {'story': 'before', 'chests': True})
+        self.assertEqual(api_map.prefs(app, {}, {'cats': ['Lynel', 'Cave'], 'collapsed': ['zgw']})[1]['cats'],
+                         ['Lynel', 'Cave'])
         paths.write_json(self.state / 'map-prefs.json', {'story': 'nonsense'})
         self.assertEqual(api_map.prefs(app, {}, None)[1]['story'], 'after')
 
@@ -479,10 +674,11 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         chest = 'ZGW/MainField/TBox/' + str(int('000e5b2ba5123e00', 16))
         place = lambda i, loc: dict(id=f'MainField/Village/{i}', location=loc, name=loc, layer='G')
         app.data['atlas'] = SimpleNamespace(view={'markers': [place(1, 'Ganos'), place(2, 'Twin'), place(3, 'Twin')]},
-                                            chests=[{'id': 'MainField/TBox/5'}])
+                                            places=[{'id': 'MainField/TBox/5', 'kind': 'Chest'}])
         old = {'manual': {'zgw:000e5b2ba5123e00': True, 'rom:loc:Ganos': True, 'rom:loc:Twin': False,
                           'zd:s:123': True, 'bad': 'yes'},
-               'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto'}
+               'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto',
+               'showLabels': False, 'collapsedGroups': {'zgw': True, 'travel': False}}
         legacy = self.root / 'map-progress.json'
         legacy.write_text(json.dumps(old), encoding='utf-8')
         api_map.prefs(app, {}, {'hide_done': False})                 # a newer choice than the import
@@ -492,9 +688,11 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'other.json')})[0], 422)
 
         status, r = api_map.import_legacy(app, {}, {'path': str(legacy)})
-        self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 2, 'pending': 3}))
+        self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 5, 'pending': 3}))
         self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'after', 'hide_done': False, 'chests': True,
-                                                          'hero': False})
+                                                          'hero': False, 'labels': False, 'cats': ['ZGW Custom Chest'],
+                                                          'collapsed': ['zgw'], 'paths': True, 'size': 'normal',
+                                                          'deaths': True})
         self.assertEqual(api_map.marks(app, {}, None)[1], {'marks': {chest: False, 'MainField/Village/1': True},
                                                            'pending': 3})
         kept = self.state / 'map-legacy' / (hashlib.sha256(legacy.read_bytes()).hexdigest() + '.json')
@@ -504,11 +702,13 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual((self.state / 'map-marks.json').read_bytes(), before)
 
         # The ZGW chest appears once ZGW data is open; the player's newer mark on it stays.
-        app.data['atlas'].chests.append({'id': chest})
+        app.data['atlas'].places.append({'id': chest, 'kind': 'Chest'})
         self.assertEqual(api_map.marks(app, {}, None)[1]['pending'], 2)
         self.assertIs(api_map.marks(app, {}, None)[1]['marks'][chest], False)
         api_map.marks(app, {}, {'id': chest, 'done': None})
         self.assertNotIn(chest, api_map.marks(app, {}, None)[1]['marks'])
+        # Clearing every mark leaves the imported ones still waiting for their places.
+        self.assertEqual(api_map.marks(app, {}, {'clear': 'all'})[1], {'marks': {}, 'pending': 2})
 
         # An export of the old map's browser storage; repeated IDs are not added twice.
         export = self.root / 'export.json'
@@ -592,6 +792,44 @@ print(json.dumps({'replies': replies, 'seen': seen}))
     def test_malformed_tile_rejected(self):
         with self.assertRaises(ValueError):
             api_map.map_tiles.texture(b'wrong format')
+        with self.assertRaises(ValueError):
+            api_map.map_tiles.texture(b'BNTX', 1000)
+
+    def test_zoom_tiles_cut_the_closer_levels(self):
+        # Zoom 5 tile (9, 2) is in cell (1, 0) and is its piece (1, 2) of 8 x 8; zoom 3 tile (3, 1) is piece (1, 1) of
+        # cell (1, 0). Small stand-in images keep the arithmetic visible: 16 pixels a cell at level 00, 8 at level 01.
+        atlas = object.__new__(api_map.Atlas)
+        atlas.fine = {'00': {'after': {'G/1/0': 'fine00'}}, '01': {'after': {'G/1/0': 'fine01'}}}
+        atlas.image = lambda story, key: ('overview', key)
+        atlas.reading = threading.Lock()
+        atlas.cut = atlas._cut
+        pixels = {'fine00': bytes(range(16)) * 64, 'fine01': bytes(range(8)) * 32}
+        atlas.pixels = {level: (lambda path, size: pixels[path]) for level in ('00', '01')}
+        with patch.dict(api_map.ZOOMS, {3: ('01', 8), 4: ('01', 8), 5: ('00', 16)}), \
+                patch.object(api_map.map_tiles, 'encode', side_effect=lambda px, w, h: (px, w, h)):
+            px, w, h = atlas.tile('after', 'G/5/9/2')
+            self.assertEqual((w, h), (2, 2))
+            self.assertEqual(px, pixels['fine00'][(4 * 16 + 2) * 4:][:8] + pixels['fine00'][(5 * 16 + 2) * 4:][:8])
+            px, w, h = atlas.tile('after', 'G/3/3/1')
+            self.assertEqual(px, b''.join(pixels['fine01'][((4 + j) * 8 + 4) * 4:][:16] for j in range(4)))
+            self.assertEqual(atlas.tile('after', 'G/2/1/0'), ('overview', 'G/1/0'))
+            for bad in ('G/5/96/0', 'G/5/0/80', 'G/6/0/0', 'G/1/0/0', 'X/2/0/0', 'G/2/0'):
+                self.assertIsNone(atlas.tile('after', bad), bad)
+            self.assertIsNone(atlas.tile('later', 'G/2/1/0'))
+
+    def test_changed_romfs_stops_serving_closer_tiles(self):
+        atlas = object.__new__(api_map.Atlas)
+        atlas.folder, atlas.stamp = self.folder, api_map.stamp(self.folder)
+        (self.folder / 'romfs.bin').write_bytes(b'replaced')
+        with self.assertRaisesRegex(ValueError, 'RomFS changed'):
+            atlas._pixels('UI/Map/MainField/G_00-00_00_T.bntx.zs', 3000)
+
+    def test_block_linear_offsets(self):
+        # Block (5, 9) of a texture 10 x 10 blocks whose block of GOBs is 1 GOB tall: three GOBs a row, GOB row 1
+        # (block rows 8 to 15) and GOB column 1 (blocks 4 to 7), so GOB number 1 * 3 + 1; inside it block column 1, row 1.
+        offsets = api_map.map_tiles.offsets(10, 1)
+        self.assertEqual(offsets[9 * 10 + 5], 4 * 512 + 0 * 256 + 0 * 64 + 1 * 32 + 1 * 16)
+        self.assertEqual(len(set(api_map.map_tiles.offsets(250, 16))), 250 * 250)
 
 
 if __name__ == '__main__':

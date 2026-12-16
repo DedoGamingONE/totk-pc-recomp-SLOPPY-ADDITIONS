@@ -9,6 +9,10 @@ and its 0.5.3 preview (v1.3.6.2 on).
 
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
+- **TotK Companion** opens from General or the applications menu. Manage saves and mods, edit rupees with
+  the game closed, explore the Compendium map and review diagnostics before saving a report.
+- **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
+- **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
   (1280×720 to 7680×4320) or render scale (25–400%).
 - **Saved presets and camera paths** let you revisit a colour grade or replay a camera move.
@@ -59,6 +63,24 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
+
+## Unreleased
+
+- **Far mountains stop flickering:** snow on distant peaks no longer switches to rock for single frames while the
+  camera stands still or turns slowly. A cached texture binding gave the far terrain a depth snapshot that belonged to
+  an earlier draw. The workaround `bind_fast = 0` in totk.ini is no longer needed.
+- **Light beams (new, off by default):** Lighting → Atmosphere → Light beams (`light_beams`, 0 to 100 %). Sunlit air
+  shows between the shadows of trees, roofs and cliffs, read from the game's own shadow maps, also with the sun
+  outside the picture.
+- **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
+  along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
+  50 % is a film camera's look.
+- **Fog (new):** Lighting → *Fog, light and bloom* → Fog (`fog`, 0 to 400 %) scales the game's own fog live: the haze
+  over the land, cave fog and the murk under water. 0 removes it and you see to the horizon. No GPU cost.
+- **Light, bloom and clouds (new):** Lighting → *Fog, light and bloom* and *Clouds*. Thirteen settings scale the game's
+  own environment tables at start: the fog seen from the sky islands, cave and indoor fog, bloom, day, night and cave
+  light, the Radiant set's glow, and the clouds' density, opacity, size, speed and height. 100 % keeps the game's look
+  (or your palette mod's); restart to apply. No GPU cost.
 
 ## 1.5.0 — 2026-12-16
 

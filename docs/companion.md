@@ -8,10 +8,10 @@ companion is a separate program, and nothing it does changes a frame of the game
 
 - **With the game closed:** Start menu › **TotK Companion** (made by the setup next to the game's own entry; on Linux
   the applications menu entry of the same name).
-- **From the game:** F1 › General › Companion › **Open the Companion**. Later pages add their own rows (Report a
-  problem opens that page directly).
+- **From the game:** F1 › General › Companion › **Open the Companion**. Choose **Report a problem** to go
+  straight to the diagnostic preview. [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
-  `TotK-Setup-x86_64.AppImage --companion` on Linux.
+  `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
 
 Opening it again while it runs shows the page you asked for in the window you already have; there is never a second
 window. Closing the window ends the companion about half a minute later.
@@ -80,21 +80,49 @@ Open **Compendium** with the game closed or on another monitor while playing. If
 available map, choose the vanilla `romfs` folder containing `index.json` and `romfs.bin`. The companion
 remembers a successful choice. Cancelling leaves the previous map intact. No additional app is required.
 
-Search the selected layer, filter by category and click a place to see its coordinates. Surface, Sky and
+The page follows the old ZGW Complete Map's layout: a tool rail on the left (**Filters**, **Search**, **Hero's Path**,
+**Live**, **Save**) opens a panel beside the map, and the Sky/Surface/Depths switch, **Live**, the chosen save and
+**Hide done** float over the map's top right; the bottom right shows the position under the mouse and the zoom
+buttons. **Filters** lists the categories in groups, each with its own icon and how many places it has (done/total
+once a save is chosen); **Core**, **Show all** and **Hide all** set them at once, and the companion remembers the
+choice. Hover a marker for its name; click it for the detail card, or for a list when markers overlap. Surface, Sky and
 Depths show the fully revealed map. Some regions look different before their regional quest: the Zora
 sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after the regional quests** or
 **Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
 flags for the chosen slot.
+
+The map uses the game's own map pictures at three levels of detail and switches as you zoom; at the closest zoom a
+1000-unit map square is 2000 pixels wide. **Place names** labels towns, temples and large areas on the overview and
+smaller places as you zoom in; where two names would overlap, the larger place keeps its name.
 
 **Map data** starts as **Vanilla map data**. To add ZGW's chests and names, choose **Add ZGW from its romfs
 folder…** and pick the `romfs` folder inside the ZGW mod. The companion never looks for ZGW by itself.
 ZGW's chests say **Added by ZGW**, and a link to one tells you to switch to **Vanilla + ZGW** when vanilla
 is shown. A ZGW release for another game version is refused; **Open vanilla map** keeps you browsing.
 
-**Treasure chests** adds every chest from your RomFS, named by its contents; the first time takes a few
-seconds. Whether a chest is opened is not read from the save yet. **Hero Path** draws the chosen slot's
-recorded route on the current layer, with a dot at the newest point.
-An unknown visit means the slot did not supply a verified flag.
+Besides the named places, the map reads every chest (named by its contents), Korok seed, bubbulfrog, Hudson
+sign, Sage's Will, Old Map, Yiga schematic, schema stone, Dragon's Tear, stone tablet, Great Fairy, device
+dispenser, overworld boss, Lynel, cooking pot, cherry tree, Goddess statue, Gloom spawn site, Koltin stop,
+temple boss (and its Depths rematches), travel gate, Zonai elevator, minigame and one-of-a-kind chest weapon from
+your RomFS, with the Tech Labs and Bargainer statues as their own categories. Zonaite deposits are grouped by
+area ("10 Zonaite deposits"); the Objects tab shows each one. The first time takes a few seconds. A selected Korok shows its puzzle and, for flower trails, races and Korok friends, its path; from the
+closest zooms every shown Korok's path is drawn. With a save chosen, each place says what the save records:
+a shrine cleared or only found (an amber dot), a lightroot lit, a tower unlocked, a chest opened, a seed found,
+a boss defeated, a cave visited. Lynels, cooking pots, cherry trees and the landmarks above are not recorded
+by the game; mark them yourself. **Progress** counts, per category, what the save (or your marks) has done. **Quests** lists the 253 quests of the
+adventure log by kind, with giver, region and steps; with a save it shows which are done, in progress (up to the
+current step, which also appears on the map as a Quest Objective) or can be started, and what a locked quest
+needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,
+the chests that hold it (click to show the chest) and the materials of the next upgrade, counted against your
+pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
+placed: turn entries on to draw them as coloured dots. **Hero's Path** draws
+the chosen slot's recorded route on the current layer, with a dot at the newest point and red crosses where Link
+died. Its playback replays the journey: drag the timeline or play it forwards or backwards at 1× (a minute of
+play a second) to 200×; the map follows the head and changes layer with it, **Last hour** draws only the hour
+before the head, and the list of deaths jumps to each one. **Show where this slot was saved** (under Save) puts a
+pin where the slot was saved. **Live** can also keep or clear the trail behind Link and stop following his layer.
+**Settings** holds the display choices (place names, Korok paths, marker size) and **Clear all my marks**. A
+place the slot has no flag for says so.
 
 Click a place or chest to **Mark as done** or **Mark as not done**; your mark wins over the save, and
 **Hide done places** hides them. Players of the old ZGW map edition can bring its progress and settings over
@@ -146,6 +174,9 @@ which are Switch plugins the port replaces with its own settings, folders with n
 paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
 
 ## Report a problem
+
+If you want a screenshot or video, use [Ctrl+F8 in the game](tester-guide.md#save-a-problem-report).
+The Companion report is for diagnostics you can review even after the game closes.
 
 The **Report a problem** page (also F1 › General › Companion › Report a problem) packs one zip for a bug report onto
 your Desktop: the game's last two logs (the end of each, at most 4 MB), the mod, patch, plugin and cheat reports from

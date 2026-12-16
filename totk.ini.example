@@ -551,6 +551,37 @@
 # size before DLSS or FSR. Changes while the game runs take effect at once.
 # sun_shafts = 0
 # shafts_debug = 0                   # 1 = the shafts alone, 2 = the sky light they are made from
+# Light beams, strength in percent (0 = off): sunlight made visible in the air where trees, cliffs and roofs shade
+# part of it, worked out from the game's own shadow maps at a quarter of the scene's size. They show whichever way the
+# camera looks, strongest toward the sun. Outdoors only: where the game draws no sun shadows there are none.
+# light_beams = 0
+# light_beams_debug = 0              # 1 = the beams alone, 2 = the shadow maps' answer at each surface
+# Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
+# half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
+# the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
+# motion_blur = 0
+# motion_blur_debug = 0              # 1 = the blur's direction and length as colours, characters white
+
+# Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
+# the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.
+# fog = 100
+
+# Scenery (Lighting tab, "Fog, light and bloom" and "Clouds"): the game's own environment tables (fog, bloom, light,
+# clouds) changed when the game starts, the way palette mods change them. Percent of the game's own value; 100 leaves
+# it. A mod's palettes stay and these apply on top. Read at start: restart to apply.
+# scenery_sky_fog = 100              # 25 to 400: fog hiding the surface seen from the sky islands
+# scenery_cave_fog = 100             # 0 to 300: cave fog; 0 removes it
+# scenery_indoor_fog = 1             # 0 clears the haze inside houses and rooms
+# scenery_bloom = 100                # 0 to 300: glow around bright light; 0 off
+# scenery_day_light = 100            # 50 to 200: sun and sky light from sunrise to sunset
+# scenery_night_light = 100          # 10 to 200: moon and sky light at night; the night fog darkens with it
+# scenery_cave_light = 100           # 10 to 200: cave light; the cave fog darkens with it
+# scenery_glow = 100                 # 25 to 300: the Radiant set's glow
+# scenery_cloud_density = 100        # 25 to 400: how much of the sky the clouds cover
+# scenery_cloud_opacity = 100        # 0 to 350: how solid clouds look; 0 no clouds
+# scenery_cloud_size = 100           # 25 to 400: above 100 bigger clouds
+# scenery_cloud_speed = 100          # 0 to 400: 0 stops the clouds
+# scenery_cloud_high = 0             # 1 raises the cloud layer so clouds drift past the sky islands
 
 # Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in, restart required):
 # hwrt = off                         # off, rtao, shadows, both (requires restart; zero overhead when off)

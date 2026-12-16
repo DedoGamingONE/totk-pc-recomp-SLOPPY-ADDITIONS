@@ -334,6 +334,15 @@ class UpdateCheckTest(unittest.TestCase):
             return body
         return open_
 
+    def test_update_labels(self):
+        tag = 'v1.3.5.2-custom+3b9a51df'
+        self.assertEqual(updatecheck.version_number(tag), '1.3.5.2')
+        self.assertEqual(updatecheck.display_version(tag), '1.3.5.2')
+        self.assertEqual(updatecheck.display_version('1.5.0-tkmm-native-support+3b9a51df'), '1.5.0 (tkmm-native-support)')
+        self.assertEqual(updatecheck.display_version('1.5.0'), '1.5.0')
+        releases = [{'tag_name': tag, 'body': 'Changes'}]
+        self.assertEqual(updatecheck.notes_since(releases, '1.3.5', tag), [('1.3.5.2', '', 'Changes')])
+
     def test_versions_compare_by_number(self):
         self.assertEqual(updatecheck.version_tuple('v1.3.6'), (1, 3, 6))
         self.assertEqual(updatecheck.version_tuple('1.3.5-custom+b2bd0848'), (1, 3, 5))

@@ -59,8 +59,8 @@ def route(method, path):
 
 class Raw:
     """A download: bytes (or a file path, streamed) with its type and file name."""
-    def __init__(self, data=None, path=None, ctype='application/octet-stream', filename=None):
-        self.data, self.path, self.ctype, self.filename = data, path, ctype, filename
+    def __init__(self, data=None, path=None, ctype='application/octet-stream', filename=None, cache=None):
+        self.data, self.path, self.ctype, self.filename, self.cache = data, path, ctype, filename, cache
 
 
 class _Server(ThreadingHTTPServer):
@@ -152,7 +152,7 @@ def _handler(app):
             self.send_response(status)
             self.send_header('Content-Type', ctype)
             self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Cache-Control', (extra or {}).pop('Cache-Control', 'no-store'))
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Referrer-Policy', 'no-referrer')
             for k, v in (extra or {}).items():
@@ -216,6 +216,8 @@ def _handler(app):
             extra = {}
             if r.filename:
                 extra['Content-Disposition'] = f'attachment; filename="{r.filename}"'
+            if r.cache:
+                extra['Cache-Control'] = r.cache
             data = r.data if r.data is not None else Path(r.path).read_bytes()
             self._send(200, data, r.ctype, extra)
 

@@ -134,6 +134,70 @@ Beams of light and shade in the air where trees, cliffs and clouds stand in fron
 - **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
   shafts, so they do not bloom.
 
+### Light beams
+
+Sunlit air between the shadows of trees, roofs and cliffs, read from the game's own shadow maps
+(`runtime/vk_beams.c`). Unlike the sun rays above, the sun does not have to be in the picture.
+
+- At a quarter of the scene's size each pixel walks its view ray (24 steps, up to 160 m, finer near the camera) and
+  asks the game's four shadow cascades whether the sun reaches each point, the way the game's lighting shader reads
+  them. The lit share of the air is added to the scene at full size with a blur that respects depth edges.
+- Air further off counts for less, so an open plain gains a light veil and the beams stand where lit air and shaded
+  air alternate. The light is strongest looking toward the sun and falls to a fifth looking across it; its colour is
+  the game's environment cube toward the sun, so the beams follow the hour.
+- **On:** *Light beams* on the **Lighting** tab (Atmosphere), key `light_beams` 0 to 100. `light_beams_debug` shows
+  the beams alone (1) or the shadow maps' answer at the surface (2), which matches the scene's shadows.
+- **Cost:** two compute passes, one at a quarter of the scene's size: 0.03 ms a frame on an RTX 4090 at a 1600x900
+  scene (the pipeline profiler's *Light beams* row).
+- **Caveats:** beyond the shadow maps' reach the air counts as lit. Clouds do not cast into the maps, so cloud shadows
+  make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
+  beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
+
+### Camera motion blur
+
+The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
+(`runtime/vk_mblur.c`).
+
+- Runs where the sun rays run, at the start of the game's bloom chain, on the finished scene colour: sky, water and
+  transparents blur too. Each pixel's place in view space is carried into the previous scene's picture, and the pixel
+  is averaged along that line (11 taps, at most 4 % of the picture's width).
+- Only the camera's own movement is known, so characters are left sharp by their object class in the G-buffer:
+  Link stays crisp while the ground under a run or a turn blurs. Other things that move by themselves are blurred as
+  if they stood still in the world.
+- A scene whose camera jumped (a cut, a warp: more than 4 m, or the view's centre off by a quarter of the picture) is
+  left alone.
+- **On:** *Motion blur* on the **Lighting** tab (Atmosphere), key `motion_blur` 0 to 100: the share of the way between two scenes
+  the blur covers (50 is a film camera's half-open shutter). `motion_blur_debug = 1` shows the blur's direction and
+  length as colours, characters white.
+- **Cost:** two compute passes at the scene's size: 0.07 ms a frame on an RTX 4090 at a 1600x900 scene (the pipeline
+  profiler's *Motion blur* row).
+- **Caveats:** made before DLSS or FSR takes the scene. A frame without the object classes blurs characters too.
+### Fog, light, bloom and clouds
+
+The game's own environment tables with their numbers scaled, the way palette mods change them, but worked out at
+start from the files the player has (`runtime/scenery.c`). A palette mod's tables (ZGW's, or a TKMM merge) are the base,
+so its look stays and the settings apply on top.
+
+The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605379) by WarioSnap, a TKMM palette mod
+(CC BY-NC-ND 4.0). None of its files or values are used: the port computes its own changes from the game's tables.
+
+- **What changes:** the open-world palettes (`Pack/EnvPalette.pack.zs`: bloom, and the sun, sky and moon
+  light of the palettes named by time of day), the cave palettes (`Pack/CavePalette.pack.zs`: fog, light, bloom), the
+  cloud layers, the fog seen from the sky islands and the indoor palettes (`Pack/Bootup.Nin_NX_NVN.pack.zs`), and the
+  Radiant set's light (`Pack/Actor/Player.pack.zs`). Values are written in place: a key a palette inherits from its
+  parent palette is changed in the parent.
+- **Fog is live:** *Fog* (`fog`, 0 to 400 %) does not go through the tables. It scales the fog rows of the game's own
+  light block as each frame's uniforms are taken (`runtime/vk_frame.c`, [pipeline.md](pipeline.md)): the opacity of
+  the game's five fog terms (two distance layers, two height layers and the haze that fades the land into the sky's
+  colour) and the reach of the three that grow with distance. 0 removes the fog, and the change shows at once. It
+  covers the haze over the land, cave fog and the murk under water together. The game's own fog changes with its
+  weather, so the same percentage is thicker under cloud than under a clear sky; 400 % under cloud is a white-out.
+- **On:** the **Lighting** tab, groups *Fog, light and bloom* and *Clouds*; keys `fog` and `scenery_*` (percent of the
+  game's own value, 100 = unchanged). The `scenery_*` keys are read at start: restart to apply.
+- **Cost:** none at run time; a few milliseconds at start to rebuild the packs that a setting touches.
+- **Caveats:** night light and cave light below 100 also darken the fog, so that it does not glow grey against a dark
+  landscape. Raised clouds multiply the cloud layers' height; how it looks at every hour is not checked yet.
+
 ### Hardware ray tracing (experimental)
 
 Tier 2 path on `VK_KHR_ray_query` and `VK_KHR_acceleration_structure`: **RTAO** and **RT sun shadows** from a
@@ -216,6 +280,9 @@ the HeapDef, so the range itself is the only lever there is.
 | AA / downscale | `smaa` `downscaler` `sharpness` |
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
+| Light beams | `light_beams` `light_beams_debug` |
+| Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |
 | Profiler | `perf_overlay` `profiler_view` |

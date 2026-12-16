@@ -23,10 +23,10 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Search and select | Shared. renderSearchResultsOnly, flyToMarker and renderDetailCard depend on external data. | Use the local LocationArea instance ID and MSBT label. Test equal labels with different IDs. |
 | Entry links in both directions | Shared. `#/map?id=<ID>` in page-map.js. | Place and chest IDs open their entry; see Entry links below. External wiki links are not offered. |
 | Manual completion and migration | Shared. persistUserState and applyLoadedState use browser storage and parent messages. | Legacy state import and stable cross-source ID mapping remain unverified. Never probe old installs. |
-| Saved progress | Coupled. applySaveSnapshot and isMarkerSaveDone expect the parent's save index. | Read a consistent save or backup. Leave unverified flags unknown. |
+| Saved progress | Shared. Each place carries a save track; map_places.state reads it from a consistent save or backup copy. | See Places and save tracks below. A missing flag stays unknown. |
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
 | Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
-| Chests | Shared. TBox actors in the player's map units, api_map.chests. | Positions and contents shown; opened state shown as unknown. See Chests below. |
+| Chests and other places | Shared. The player's map units and tables, map_places.scan. | See Places and save tracks below. |
 | Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
 | Optional source | Shared. api_map.Layered over the player's chosen ZGW romfs folder. | An overlay; see Optional ZGW data below. |
 
@@ -44,6 +44,19 @@ cell. For example, at column 4 and row 3, FFF is obscured by a grid and TTT show
 
 The four Grid files are separate. A sampled G tile has widths 3000, 840, 300, 135 and 27
 at levels 00 through 04. Coverage counts alone do not prove registration or version compatibility.
+
+Levels 00, 01 and 02 each have all 360 cells, with the same T/F and A/B naming. Level 02 is 8x8 ASTC, as is
+level 01 (840 pixels); level 00 (3000 pixels) is 12x12 ASTC. The page's zoom 2 shows level 02 whole, zooms 3 and
+4 cut level 01 in 2 x 2 and 4 x 4, and zoom 5 cuts level 00 in 8 x 8 (375 pixels a tile, shown at 250); zoom 6
+enlarges zoom 5 (api_map.ZOOMS). Level 02 is read when the map opens. Levels 01 and 00 are read when a tile asks
+for them: about 1 MB a cell at level 00. Their RomFS index entries are part of the fingerprint, and a RomFS
+whose files changed since the map opened serves no more of them (Atlas._pixels). The first tile of a level 00
+cell takes about 0.3 s to decode on the test machine; the other 63 come from the same decode.
+
+Place names come from the same LocationArea places, tiered by kind (labelZoom in page-map.js). Region and area
+names (Hebra, Eldin Canyon) are in the messages (MapRegion_*, MapArea_*) but have no position in
+LocationArea or RSDB/Location; Ecosystem/FieldMapArea/*.beco holds an area grid whose numbers are not yet tied
+to names, so region names are not drawn yet.
 
 ## First vanilla checkpoint
 
@@ -140,19 +153,85 @@ both save layouts (12409 to 12509 points):
 - How a full buffer wraps is inferred, not seen: the companion reads the points after the head first.
 
 **Hero Path** draws the selected slot's path on the selected layer, with a dot at the newest point. A slot
-without footprint.sav reports that it has no Hero Path. Deaths are read but not drawn yet.
+without footprint.sav reports that it has no Hero Path. Deaths are drawn as red crosses and listed.
 
-## Chests
+Playback treats the points as evenly spaced, about 6 seconds of play each: 153,600 points fill the old map's
+256 hours, and a 1.2.1 test save's 13,076 points (21.8 hours at 6 seconds) sit close to its recorded play time,
+21.1 hours (the uint at hash 0xe573f564). The head interpolates
+between two points of one layer and never across a warp. The slot's save position is PlayerStatus.SavePos (a
+vec3), placed by the place rule, below -120 in the Depths.
 
-`api_map.chests` reads TBox actors from the MainField and MinusField map units (the grid units, Sky, Cave,
-DeepHole, LargeDungeon and Castle), one per actor hash: 1347 on 1.2.1 and 1.4.3. The name is the contents'
-PouchContent message, otherwise "Treasure chest". Layers follow the place rule above, with the Sky units
-always on the Sky. The scan takes about seven seconds, so it runs when the player selects **Treasure
-chests** or opens a link to a chest, and is cached in `map-cache/` under a key of the map fingerprint
-and the units' index entries.
+## Places and save tracks
 
-The opened state is in the save's single bool64key block, a packed structure that has not been verified
-against known opened chests. Every chest says **Opened state unknown** until it is.
+`map_places.scan` reads the MainField and MinusField map units (the grid units, Sky, Cave, DeepHole,
+LargeDungeon and Castle) once per actor hash, plus LocationArea, RecycleBox, HiddenKorok, GameDataList and
+RSDB/PouchActorInfo. It ports the romfs part of our own builder for the old map
+(tools/compendium-patcher/lib/build_markers.py, extract_map_data) without its Zelda Dungeon matching. On
+1.2.1 it finds 1347 chests (by contents: Armor, Sage's Will, Old Map, Yiga Schematic, Unique
+Weapon, Treasure Chest), 800 hidden Koroks and 100 Korok friends, 147 bubbulfrogs, 81 Hudson signs, 12 Dragon's Tears, 12
+stone tablets, 12 schema stones, 30 device dispensers, the four Great Fairies and Malanya, 249 overworld bosses
+(those with an IsDefeatBossEnemy flag in GameDataList), 34 Lynels, 170 cooking pots and 8 cherry trees.
+
+The landmarks besides, each named after the nearest LocationArea place (shops left out, a town preferred for a
+Goddess statue, the temple for its boss):
+
+| Category | Actors | 1.2.1 |
+| --- | --- | --- |
+| Goddess Statue | TwnObj_GoddesStatue_A_02 in towns, the three spring statues, TwnObj_SuperGoddesStatue_A_01 | 15 |
+| Gloom Spawn | MiasmaSwarm | 47 |
+| Koltin Balloon | Npc_NushiShop | 8 |
+| Dungeon Boss | Enemy_DungeonBoss_<tribe> once per temple, and the _Underground Depths rematches | 5 + 12 |
+| Other Travel Gate | DgnObj_WarpPoint_Zonau_A_02/03/05/06, FieldObj_WarpPoint_A_01, Obj_ZonauContainer_WarpPoint | 13 |
+| Zonai Elevator | Obj_Zonau_DeepElevator_* | 8 |
+| Minigame | Npc_MiniGame_*, Npc_*_Minigame and the mine carts (*_MiniGame) | 7 |
+| Unique Weapon | a chest weapon in no other chest of the map units, not placed loose nor carried by an enemy | 10 |
+| Zonaite Deposit | Obj_Mineral_D_01 grouped into 300-unit cells | 743 cells of 5437 |
+| Tech Lab, Bargainer Statue | LocationArea HatenoLabo, AncientLabo, SmallDemonStatue, DemonStatue_NN | 2, 7 |
+
+The old map's Ascend Point and Large Zonaite Deposit came from Zelda Dungeon's lists; the game has no such
+actors, so the companion shows Zonai elevators and every deposit instead. The final battle's _Uncleared boss
+copies are left out. In all, 1.2.1 and 1.4.3 each have 3865 places. The scan takes about
+eight seconds and is cached in `map-cache/` under a key of the map fingerprint
+and the index entries of the files it reads.
+
+Every place carries a track, `[rule, flag]`, evaluated by `map_places.state` against the chosen slot's
+progress.sav:
+
+| Places | Flag | Done when |
+| --- | --- | --- |
+| Shrines | DungeonState.<location> | Clear; Open or Enter is "found" |
+| Lightroots | ArrivalPointState.<location> | Open |
+| Skyview Towers | IsOpenCannon.<location> | not 0 |
+| Other named places | IsVisitLocation.<location> | not 0 |
+| Chests, Hudson signs | the actor hash in the bool64key list | listed |
+| Armor chests | as chests, or IsGet.<armor> | either |
+| Koroks / Korok friends | IsAppearKorok.<id> / KorokCarryProgress.<id> | not 0 / Clear |
+| Bosses, bubbulfrogs | IsDefeatBossEnemy.<hash>, IsGetCaveMasterMedal.<cave> | not 0 |
+| Old maps, schematics, schema stones | IsFindTreasureMap.<target>, ReadyMadeAutoBuilderDraft.<draft>.IsOwned | not 0 |
+| Dragon's Tears, Great Fairies, tablets, dispensers | Complete_<tear>, IsAppear_<fairy>, <tablet>_Generation, RecycleBoxData.<id>.IsVisit | not 0 |
+
+The bool64key entry 0xa3db7114 holds the offset of a list of u64 actor hashes that ends at the first 0: on a
+1.2.1 test save 503 entries, of which 74 match the save's opened chests and fixed signs. Lynels, cooking pots,
+cherry trees and the landmarks of the table above have no flag and are only marked by hand.
+
+## Quests, outfits and objects
+
+`map_catalog` ports our own `extract_quests` and `extract_outfits` (tools/compendium-patcher) and the old map's
+save reader, without the Zelda Dungeon and ZGW wiki matching. Quests are the RSDB/Challenge rows listed in the
+adventure log (253 on 1.2.1: 23 main, 60 side adventures, 31 shrine quests, 139 side quests) with their
+ChallengeMsg texts and step destinations. The save's enum Step_<quest> is NotReady (locked), Ready (can start),
+Complete, or the hash of the current step's name. Whether a Ready quest can start is its DependFlagName: a
+GameDataList Bool, or a BoolExp program (0 bool, 10 sub-expression, 1 or 12 then 2 enum equal or later, 3 and,
+4 or, 5 not) evaluated with three-valued logic. Quest destinations carry no field; below -120 they are Depths.
+
+Outfits: 135 armor pieces in 52 sets on 1.2.1, with upgrade ranks (ArmorNextRankActor), each upgrade's
+EnhancementMaterial, the ShopParam goods of the NPCs and Bargainer statues the map units place, and the armor
+chests. The save gives IsGet.<armor> per rank, the carried pieces (Pouch.Armor.Content.Name, a str64[]) and the
+pouch materials (Pouch.Material.Content.Name and StockNum). Set names are our own English labels by SeriesName.
+
+Objects: every placement of an actor with a PictureBook name, 42,970 on 1.2.1 over 333 entries. Their layer
+comes from the nearest height sample (`Ground.at`) instead of the highest ground around, which would take
+seconds. All three are built with the places and kept in the same cache file.
 
 ## Dungeon floors
 
@@ -162,9 +241,10 @@ supplies one. Floors are not shown; placing them needs a verified transform per 
 
 ## Entry links
 
-Every place and chest has a stable ID: `<field>/<category>/<instance>` for places and `<field>/TBox/<actor
-hash>` for chests, the same on 1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
-selects that entry and its layer; a chest link loads the chests first. A link to a mod-only chest
+Every place has a stable ID: `<field>/<category>/<instance>` for named places, `<field>/TBox/<actor
+hash>` for chests and `<field>/<kind>/<actor hash or table key>` for the other scanned places, the same on
+1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
+selects that entry and its layer; a link to a scanned place waits for the scan. A link to a mod-only chest
 (`ZGW/...`) on the vanilla map says the place comes from ZGW and loads nothing. A link that resolves to
 nothing says the place is unavailable. A selection survives a change of source when its ID exists in
 the new data; otherwise the panel says it is not on this map. Two places with the same name keep separate
@@ -229,6 +309,5 @@ import changed nothing.
 
 ## Open
 
-Opened chests, dungeon floors, Linux desktop, packaged upgrade and frame-time measurements remain open. The
-map reads visit flags only, separately from quest or shrine completion. The release checks and what they did not cover are in
+Dungeon floors and the Linux desktop remain open. The release checks and what they did not cover are in
 [map-release-checks.md](map-release-checks.md).

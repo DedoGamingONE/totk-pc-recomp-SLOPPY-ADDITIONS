@@ -185,11 +185,11 @@ void vk_shafts_exec(VkExec *ex, const VkExecJob *j) {
     if (!j->scene.img || !j->depth.img || j->scene.samples != 1 ||
         !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT))
         return;
-    float px = j->pc[0], py = j->pc[1], zfar = j->pc[2];
-    const float *sv = &j->pc[4];
+    float px = j->fr.px, py = j->fr.py, zfar = j->fr.zfar;
+    const float *sv = j->fr.sun_view;
     // The sun's place on the screen. Behind the camera, or beyond half a picture outside it: no shafts, and they fade
     // in over that half picture so nothing pops as the camera turns.
-    if (!(px > 0) || !(py > 0) || !(zfar > 1) || !(sv[2] < -0.02f)) return;
+    if (!j->fr.ok || !j->fr.sun_ok || !(sv[2] < -0.02f)) return;
     float sx = 0.5f + 0.5f * sv[0] * px / -sv[2], sy = 0.5f - 0.5f * sv[1] * py / -sv[2];
     float ox = fabsf(sx - 0.5f) - 0.5f, oy = fabsf(sy - 0.5f) - 0.5f, out = ox > oy ? ox : oy;
     float edge = out <= 0 ? 1.0f : out >= 0.5f ? 0.0f : 1.0f - out * 2.0f;
