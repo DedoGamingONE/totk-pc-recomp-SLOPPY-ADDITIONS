@@ -61,7 +61,7 @@ TABLES = ('GameData/GameDataList.Product.', 'RSDB/PouchActorInfo.', 'Banc/MainFi
           'Banc/MinusField/LocationArea/', 'Banc/MainField/RecycleBox/', 'Banc/MinusField/RecycleBox/',
           'Banc/MainField/HiddenKorok/', 'RSDB/Challenge.', 'Pack/Actor/Armor_', 'Pack/Actor/Npc_',
           'Pack/Actor/TwnObj_DemonStatue', 'Pack/Actor/FldObj_AmosStatue', 'Banc/LargeDungeon/LargeDungeon',
-          'UI/Map/LargeDungeon/')
+          'Banc/LargeDungeon/LocationArea/', 'UI/Map/LargeDungeon/')
 SHOP_ACTORS = ('Npc_', 'TwnObj_DemonStatue', 'FldObj_AmosStatue')
 UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
                    r'\.bcett\.byml\.zs')
@@ -99,8 +99,9 @@ def _flower_trails(flowers, radius=60.0):
 
 def place_temples(out, temples, temple_of, boxes, names):
     """Give each temple place its temple and floor, and drop the temple copies of world chests: a few Hyrule Castle
-    chests are placed both in its scene and in MainField, at the one offset the copies share."""
-    world = {}
+    chests are placed both in its scene and in MainField, at the one offset the copies share. Returns {scene: that
+    offset}: the castle scene is not turned, so the offset places the whole scene in the world."""
+    world, shifted = {}, {}
     for p in out.values():
         if p['layer'] != 'T' and p['kind'] == 'Chest':
             world.setdefault(p.get('reward'), []).append(p)
@@ -116,17 +117,21 @@ def place_temples(out, temples, temple_of, boxes, names):
                                      for p in chests for w in world.get(p.get('reward'), ()))
         shift, count = shifts.most_common(1)[0] if shifts else (None, 0)
         if count >= 3:
-            for p in chests:
-                if any(math.dist((w['x'], w['y'], w['z']), (p['x'] + shift[0], p['y'] + shift[1], p['z'] + shift[2])) < 3
-                       for w in world.get(p.get('reward'), ())):
-                    del out[p['id']]
+            pairs = [(p, w) for p in chests for w in world.get(p.get('reward'), ())
+                     if math.dist((w['x'], w['y'], w['z']), (p['x'] + shift[0], p['y'] + shift[1], p['z'] + shift[2])) < 3]
+            shifted[scene] = tuple(sum(w[k] - p[k] for p, w in pairs) / len(pairs) for k in 'xyz')
+            for p, _ in pairs:
+                out.pop(p['id'], None)
+    return shifted
 
 
-def scan(rf, messages, layer_of, shops=None, objects=None):
+def scan(rf, messages, layer_of, shops=None, objects=None, temples_out=None):
     """All places of the map units. layer_of(field, kind, x, y, z) -> 'S', 'G' or 'U'. shops, when given, receives the
     first positions of every actor that may sell something (SHOP_ACTORS), for the outfits. objects, when given,
     receives every placement of an actor with a Hyrule Compendium entry: {actor: [[x, z, layer], ...]} (layer_of is
-    asked with kind 'Object' and may answer from a cheaper test)."""
+    asked with kind 'Object' and may answer from a cheaper test). temples_out, when given, receives each temple's
+    world placement and floor boxes: {scene: {'place': map_temples.placement or None, 'boxes': [[x, y, z, yaw,
+    half x, half y, half z, floor id], ...]}}."""
     def names(path):
         blob = messages.get(path)
         return formats.msbt(blob) if blob is not None else {}
@@ -184,8 +189,11 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
         out[key] = dict(id=key, name=name, cat=cat, kind=kind or cat, layer=layer or layer_of(field, cat, x, y, z),
                         x=round(x, 2), y=round(y, 2), z=round(z, 2), track=track, **extra)
 
-    # LocationArea: bubbulfrog caves, dragon's tear regions and the places schema stones name.
-    place_at, tear_regions = {}, {}
+    # LocationArea: bubbulfrog caves, dragon's tear regions and the places schema stones name; the temples' markers.
+    place_at, tear_regions, markers = {}, {}, {'scene': {}, 'world': {}}
+    for row in (table('Banc/LargeDungeon/LocationArea/LargeDungeon.locationarea') or {}).get('Dungeon') or []:
+        loc = row['LocationName'].rsplit('/', 1)[-1].split('.')[0]
+        markers['scene'].setdefault(loc, []).extend(row.get('Trans') or [])
     for field in ('MainField', 'MinusField'):
         areas = table(f'Banc/{field}/LocationArea/{field}.locationarea') or {}
         for category, rows in areas.items():
@@ -195,6 +203,8 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                 if not coords:
                     continue
                 place_at.setdefault(loc, (field, coords[0]))
+                if loc.startswith('LargeDungeon'):
+                    markers['world'].setdefault(loc, []).extend(coords)
                 if places_msg.get(loc):
                     named_places.append((field, places_msg[loc], coords[0], category))
                 frogs = row.get('CaveMarkerInfo') or []
@@ -217,7 +227,7 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
     # bosses and travel gates are on the world map already.
     temples = map_temples.temples(rf)
     temple_units = {path: scene for scene in temples for path in map_temples.units(scene)}
-    temple_of, boxes = {}, {scene: [] for scene in temples}
+    temple_of, boxes, gates = {}, {scene: [] for scene in temples}, {}
     for path in rf.find('Banc/', '.bcett.byml.zs'):
         m = UNITS.fullmatch(path)
         scene = temple_units.get(path)
@@ -234,6 +244,9 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
                 continue
             seen.add(uid)
             dyn = actor.get('Dynamic') or {}
+            if gyaml.startswith('DgnObj_WarpPoint_') and str(actor.get('Name') or '').startswith('LargeDungeon'):
+                gates.setdefault(actor['Name'], {})['scene' if scene else 'world'] = (
+                    [float(v) for v in trans], float((actor.get('Rotate') or (0, 0, 0))[1]))
             if scene:
                 box = map_temples.floor_box(actor)
                 if box:
@@ -348,7 +361,19 @@ def scan(rf, messages, layer_of, shops=None, objects=None):
             elif gyaml == 'Obj_Mineral_D_01':
                 zonaite.append((field, layer, trans))
 
-    place_temples(out, temples, temple_of, boxes, places_msg)
+    shifted = place_temples(out, temples, temple_of, boxes, places_msg)
+    if temples_out is not None:
+        for scene, temple in temples.items():
+            name = temple['location']
+            gate = gates.get(name, {})
+            place = map_temples.placement(markers['scene'].get(name, []), markers['world'].get(name, []),
+                                          (gate['scene'], gate['world']) if len(gate) == 2 else None)
+            if not place and scene in shifted:
+                place = dict(zip(('yaw', 'x', 'y', 'z'), (0.0, *(round(v, 3) for v in shifted[scene]))))
+            temples_out[scene] = {
+                'place': place,
+                'boxes': [[*(round(v, 3) for v in centre), round(yaw, 6), *(round(v, 3) for v in half),
+                           map_temples.floor_id(temple, number)] for centre, yaw, half, number in boxes[scene]]}
 
     # A chest weapon found nowhere else in the map units (in no other chest, not lying around, not carried by an
     # enemy) is a unique weapon: Biggoron's Sword, the Hylian Shield, the Fierce Deity Sword and the like.

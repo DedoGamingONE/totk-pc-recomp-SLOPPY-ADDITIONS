@@ -1,5 +1,6 @@
 """Vanilla map. Open only an install's RomFS or a folder the player chose explicitly."""
 import functools
+import itertools
 import hashlib
 import json
 import math
@@ -23,6 +24,10 @@ from .server import Raw, route
 # Trailing _A/_B letters are story states of the cell: B shows the region before its quest (the Zora sludge in
 # G_08-04, the Rito blizzard in S_02-01, no Lightning Temple in G_01-08), A after it. Two Sky cells also hold
 # transparent single-letter overlays next to the full two-letter images, so the deepest set of letters is the base.
+# The game picks the letters per save (1.2.1 f_7000b63474 appends them): UI/RelatedLocationListArray2 in the Bootup
+# pack lists, for each column then row, the flags a cell depends on (DependFlag) and the layer they apply to
+# (DependTargetLayer). A Ground flag gives the Surface and the Sky image one letter each, a Sky flag only the Sky
+# image; the Sky's letters are the Ground flags' then the Sky flags'. A set flag gives A, a clear one B.
 TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_(0[0-2])(?:_T+)?((?:_[AB])*)\.bntx\.zs')
 # Leaflet zoom of the map page -> (level, edge in pixels). At zoom 2 one cell is one 250-pixel tile, and each zoom
 # step splits a tile in four: zoom 3 and 4 cut the 840-pixel images in 2 x 2 and 4 x 4, zoom 5 the 3000-pixel ones
@@ -30,21 +35,23 @@ TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_(0[0-2])(?:_T+)?((?:_
 ZOOMS = {2: ('02', 300), 3: ('01', 840), 4: ('01', 840), 5: ('00', 3000)}
 LAYERS = {'G': 'Surface', 'S': 'Sky', 'U': 'Depths'}
 STORIES = {'after': 'A', 'before': 'B'}
+STORY_TABLE = ('Pack/Bootup.', '.pack.zs',
+               'UI/RelatedLocationListArray2/RelatedLocationListArray2.game__ui__RelatedLocationListArray2.bgyml')
 # Places at least this far above the highest ground within REACH units sit on a sky island. On the 1.2.1 and 1.4.3
 # data the highest surface place is 151 above it (Tabantha Great Bridge) and the lowest sky place 280 (Ukoojisi Shrine).
 SKY_ABOVE, REACH = 200, 80
 
 
 class Ground:
-    """UI/Map/HeightMap/G_<col>-<row>.bhtmp: four u32 (100, 100, 0, 0), then 100 x 100 rows of (height, valid) floats,
-    one sample every 10 units of the cell. Chasms and holes have valid = 0."""
+    """UI/Map/HeightMap/<layer>_<col>-<row>.bhtmp: four u32 (100, 100, 0, 0), then 100 x 100 rows of (height, valid)
+    floats, one sample every 10 units of the cell. Chasms and holes have valid = 0. G is the Surface, U the Depths."""
 
-    def __init__(self, rf):
-        self.rf, self.cells = rf, {}
+    def __init__(self, rf, layer='G'):
+        self.rf, self.layer, self.cells = rf, layer, {}
 
     def cell(self, col, row):
         if (col, row) not in self.cells:
-            path = f'UI/Map/HeightMap/G_{col:02}-{row:02}.bhtmp.zs'
+            path = f'UI/Map/HeightMap/{self.layer}_{col:02}-{row:02}.bhtmp.zs'
             values = None
             if path in self.rf.files:
                 data = self.rf.read(path)
@@ -91,17 +98,25 @@ CATEGORIES = {'Shrine': 'Shrine of Light', 'Tower': 'Skyview Tower', 'CheckPoint
               'Stable': 'Stable', 'Dungeon': 'Dungeon', 'CaveEntranceNormal': 'Cave', 'CaveEntranceSpecial': 'Cave',
               'CaveEntranceWell': 'Well', 'ShopArmor': 'Armor Shop', 'ShopGeneral': 'General Store', 'ShopInn': 'Inn',
               'ShopDye': 'Other Shops', 'ShopJewelry': 'Other Shops'}
-# Places of a kind of their own among the spots of LocationArea, by location name: the two Ancient Tech Labs and the
-# Bargainer statues (the Cliff and Plains Bargainer Statue areas name the land around two of them, not a statue).
+# Places of a kind of their own among the spots of LocationArea, by location name: the two Ancient Tech Labs, the
+# Bargainer statues (the Cliff and Plains Bargainer Statue areas name the land around two of them, not a statue), the
+# two Mini Stables (HorseStableBranchOffice_*), and the shops that are spots: the Forge and Smithing Constructs
+# (SmeltShopGolem_*, ForgeShopGolem) and the Crystal Refineries (BatteryExchangeShop_*).
 NAMED = {'HatenoLabo': 'Tech Lab', 'AncientLabo': 'Tech Lab', 'SmallDemonStatue': 'Bargainer Statue'}
-BARGAINER = re.compile(r'DemonStatue_\d+')
+NAMED_KINDS = ((re.compile(r'DemonStatue_\d+'), 'Bargainer Statue'), (re.compile(r'HorseStableBranchOffice_\w+'), 'Stable'),
+               (re.compile(r'(SmeltShopGolem|BatteryExchangeShop)_\d+|ForgeShopGolem'), 'Other Shops'))
+# A town, stable or temple whose area has several spots is one place: its first spot marks it.
+ONE_SPOT = ('City', 'Stable', 'Dungeon')
 # How a save says a place is done (map_places.state): a shrine is cleared, a lightroot lit, a tower unlocked; every
 # other named place is visited.
 TRACKS = {'Shrine': ('shrine', 'DungeonState'), 'CheckPoint': ('open', 'ArrivalPointState'), 'Tower': ('nz', 'IsOpenCannon')}
 
 
 def locations(rf, messages, ground=None):
+    """Named places of LocationArea. Each Surface chasm also gets a Depths marker straight below it, on the Depths
+    ground (UI/Map/HeightMap/U_*), where the fall through it lands."""
     ground = ground or Ground(rf).highest
+    depths = Ground(rf, 'U').highest
     labels = {}
     for name in ('Location', 'Dungeon'):
         labels.update(formats.msbt(messages[f'LocationMsg/{name}.msbt']))
@@ -113,10 +128,10 @@ def locations(rf, messages, ground=None):
                 name = e['LocationName'].rsplit('/', 1)[-1].split('.')[0]
                 if not labels.get(name):
                     continue
-                special = NAMED.get(name) or ('Bargainer Statue' if BARGAINER.fullmatch(name) else None)
+                special = NAMED.get(name) or next((cat for kind, cat in NAMED_KINDS if kind.fullmatch(name)), None)
                 for n, (uid, (x, y, z)) in enumerate(zip(e['InstanceID'], e['Trans'], strict=True)):
-                    if special and n:
-                        continue   # one marker per lab or statue; a second spot marks the same one
+                    if (special or category in ONE_SPOT) and n:
+                        continue   # one marker per place; a second spot marks the same one
                     if not all(math.isfinite(v) for v in (x, y, z)):
                         raise ValueError('Invalid map coordinates.')
                     layer = layer_of(field, category, x, y, z, ground)
@@ -128,6 +143,8 @@ def locations(rf, messages, ground=None):
                     cat = special or cat
                     found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name, cat=cat,
                                       track=[rule, f'{flag}.{name}'], x=round(x, 2), y=round(y, 2), z=round(z, 2))
+                    if cat == 'Chasm' and layer == 'G' and (below := depths(x, z)) is not None:
+                        found[key + '/Depths'] = dict(found[key], id=key + '/Depths', layer='U', y=round(below, 2))
     if not found:
         raise ValueError('The map has no named locations.')
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
@@ -219,9 +236,10 @@ def regions(rf, messages):
     return sorted(out, key=lambda r: (r['layer'], r['name']))
 
 
-PLACES_FORMAT = 8   # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
+PLACES_FORMAT = 10  # 3: every place of map_places.scan with its save track; 4: quests and outfits; 5: objects;
                     # 6: Goddess statues, Gloom spawn, Koltin, temple bosses, gates, elevators, minigames, Zonaite;
-                    # 7: temple boss tracks; 8: temple chests and locks
+                    # 7: temple boss tracks; 8: temple chests and locks;
+                    # 9: temple placements and floor boxes; 10: the castle placed by its repeated chests
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
@@ -268,7 +286,7 @@ class Layered(formats.Romfs):
         return super().read(path) if path in self.base else None
 
 
-def places(rf, messages, ground=None, shops=None, objects=None):
+def places(rf, messages, ground=None, shops=None, objects=None, temples=None):
     """Chests, koroks, bosses and the other places of the map units (map_places.scan). The 43,000 compendium
     placements (objects) take their layer from the single nearest height sample instead of the highest ground around."""
     heights = Ground(rf)
@@ -276,7 +294,7 @@ def places(rf, messages, ground=None, shops=None, objects=None):
 
     def layer(field, kind, x, y, z):
         return layer_of(field, kind, x, y, z, heights.at if kind == 'Object' else ground)
-    return map_places.scan(rf, messages, layer, shops=shops, objects=objects)
+    return map_places.scan(rf, messages, layer, shops=shops, objects=objects, temples_out=temples)
 
 
 def object_list(messages, objects):
@@ -331,6 +349,37 @@ def hero_path(data):
         out.append([-(w >> 6 & 0x1fff) if w >> 5 & 1 else w >> 6 & 0x1fff,
                     -(w >> 20) if w >> 19 & 1 else w >> 20, HERO_LAYERS[(w >> 3) & 3], w >> 2 & 1, w >> 1 & 1])
     return out
+
+
+def story_cells(rf):
+    """{'G/x/y' or 'S/x/y': [flag, ...]}: the flags that choose each cell's letters, in the order of the letters."""
+    prefix, suffix, name = STORY_TABLE
+    packs = rf.find(prefix, suffix)
+    if not packs:
+        return {}
+    table = formats.byml(formats.sarc(rf.read(packs[-1]))[name])
+    out = {}
+    for x, column in enumerate(table['RelatedLocationListArray2']):
+        for y, cell in enumerate(column.get('LocationListArray') or []):
+            deps = cell.get('DependFlagSet') or []
+            ground = [d['DependFlag'] for d in deps if d.get('DependTargetLayer') == 'Ground']
+            sky = [d['DependFlag'] for d in deps if d.get('DependTargetLayer') == 'Sky']
+            if ground:
+                out[f'G/{x}/{y}'] = ground
+            if ground or sky:
+                out[f'S/{x}/{y}'] = ground + sky
+    return out
+
+
+def tile_variants(paths, level):
+    """{layer/col/row: {letters: path}} of the cells with story letters, one fully revealed image each."""
+    cells = {}
+    for path in paths:
+        m = TILE.fullmatch(path)
+        if m and m.group(4) == level and m.group(5):
+            layer, x, y, _, letters = m.groups()
+            cells.setdefault(f'{layer}/{int(x)}/{int(y)}', {})[letters.replace('_', '')] = path
+    return cells
 
 
 def pick_tiles(paths, level='02'):
@@ -411,6 +460,16 @@ class Atlas:
             # The closer levels are read when a tile is asked for (about 1 MB a cell at level 00). Their index entries
             # join the fingerprint, and the RomFS files' size and time must still match at read time.
             self.fine = {level: pick_tiles(ui, level) for level in ('01', '00')}
+            # Each lettered cell's other images (A and B mixed) are read when asked for, like the closer levels.
+            self.variants = {level: tile_variants(ui, level) for level in ('02', '01', '00')}
+            try:
+                cells = story_cells(rf)
+            except (KeyError, ValueError, TypeError, IndexError, AttributeError, struct.error):
+                cells = {}                 # without the table the player picks the story state for the whole map
+            # A cell follows the save only when it has an image for every letter combination of its flags.
+            self.story = {k: v for k, v in cells.items() if k in self.variants['02'] and
+                          all(''.join(c) in self.variants['02'][k] for c in itertools.product('AB', repeat=len(v)))}
+            digest.update(repr(sorted(self.story.items())).encode())
             for level in sorted(self.fine):
                 for path in sorted({p for chosen in self.fine[level].values() for p in chosen.values()}):
                     digest.update(f'{path}:{rf.files[path]}'.encode())
@@ -420,16 +479,19 @@ class Atlas:
         map_tiles.decoder()
         self.image = functools.lru_cache(maxsize=96)(lambda story, key: map_tiles.png(self.tiles[story][key]))
         self.cut = functools.lru_cache(maxsize=192)(self._cut)
-        self.pixels = {'01': functools.lru_cache(maxsize=12)(self._pixels),
+        self.pixels = {'02': functools.lru_cache(maxsize=6)(self._pixels),
+                       '01': functools.lru_cache(maxsize=12)(self._pixels),
                        '00': functools.lru_cache(maxsize=3)(self._pixels)}
         self.reading = threading.Lock()
         self.floor = functools.lru_cache(maxsize=4)(self._floor)
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
         self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, regions=region_labels, temples=temple_view, layers=LAYERS,
-                         stories=before, source=source[0])
+                         stories=before, story_flags=sorted({f for v in self.story.values() for f in v}), source=source[0])
+        self.story_logic = None
         # The place list's format version is part of the key, so a cache written by an older companion is rebuilt.
         self.places_key = hashlib.sha256(repr((PLACES_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
         self.places = None
+        self.temples = None
         self.book = None
 
 
@@ -457,24 +519,40 @@ class Atlas:
         level, size = ZOOMS[zoom]
         n = 1 << (zoom - 2)
         key = f'{layer}/{x // n}/{y // n}'
-        if level == '02':
+        if story in STORIES and level == '02':
             return self.image(story, key)
-        path = self.fine[level][story][key]
+        path = self.fine[level][story][key] if story in STORIES else self.variants[level][key][story]
         with self.reading:   # one decode per image while the page asks for its tiles in parallel
             pixels = self.pixels[level](path, size)
         edge = size // n
         return map_tiles.encode(map_tiles.crop(pixels, size, x % n * edge, y % n * edge, edge), edge, edge)
 
     def tile(self, story, cell):
-        """PNG of one page tile, cell 'layer/zoom/x/y', or None outside the map."""
+        """PNG of one page tile, cell 'layer/zoom/x/y', or None outside the map. story is 'after', 'before' or
+        'save:' with one letter (A set, B clear) for each of view['story_flags'], as the chosen save has them."""
         m = re.fullmatch(r'([GSU])/(\d)/(\d{1,3})/(\d{1,3})', cell)
-        if not m or story not in STORIES or int(m[2]) not in ZOOMS:
+        if not m or int(m[2]) not in ZOOMS:
             return None
         layer, zoom, x, y = m[1], int(m[2]), int(m[3]), int(m[4])
         n = 1 << (zoom - 2)
         if x >= 12 * n or y >= 10 * n:
             return None
+        if story.startswith('save:'):
+            states = dict(zip(self.view['story_flags'], story[5:]))
+            if len(story) - 5 != len(self.view['story_flags']) or set(story[5:]) - {'A', 'B'}:
+                return None
+            letters = ''.join(states[f] for f in self.story.get(f'{layer}/{x // n}/{y // n}', ()))
+            story = 'after' if set(letters) <= {'A'} else 'before' if set(letters) == {'B'} else letters
+        elif story not in STORIES:
+            return None
         return self.cut(story, layer, zoom, x, y)
+
+    def story_state(self, data):
+        """{flag: True, False or None} of view['story_flags'] in a save's progress."""
+        if self.story_logic is None:
+            with (Layered(self.folder, self.zgw) if self.zgw else formats.Romfs(self.folder)) as rf:
+                self.story_logic = map_catalog.flag_logic(rf, self.view['story_flags'])
+        return {f: map_catalog.flag_value(data, self.story_logic, f) for f in self.view['story_flags']}
 
 
 def stamp(folder):
@@ -565,7 +643,7 @@ PREFS = 'map-prefs.json'
 # Display choices and their defaults. The file holds only what the player chose, so an import of the old map's
 # preferences can fill in the rest without overwriting a newer choice.
 # cats: the shown categories (None: the page's defaults); collapsed: the filter groups folded shut.
-PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True, 'cats': None,
+PREF_DEFAULTS = {'story': 'save', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True, 'cats': None,
                  'collapsed': [], 'paths': True, 'size': 'normal', 'deaths': True}
 SIZES = ('small', 'normal', 'large')
 LIST_PREFS = {'cats', 'collapsed'}
@@ -577,7 +655,8 @@ def valid_pref(key, value):
                 and all(isinstance(v, str) and 0 < len(v) <= 60 for v in value))
     if key == 'size':
         return value in SIZES
-    return value in STORIES if key == 'story' else type(value) is bool
+    # 'save': each cell as the chosen save has it (after the regional quests while no save is chosen).
+    return (value in STORIES or value == 'save') if key == 'story' else type(value) is bool
 
 
 def chosen_prefs(state):
@@ -744,7 +823,7 @@ def progress(app, query, body):
                     if state == 'found':
                         seen.append(m['id'])
         reply = {'flags': flags, 'found': seen, 'slots': slots, 'places': atlas.places is not None,
-                 'position': saved_at(atlas, map_catalog.save_position(data))}
+                 'position': saved_at(atlas, map_catalog.save_position(data)), 'story': atlas.story_state(data)}
         if atlas.book:
             reply['quests'] = map_catalog.quest_states(data, atlas.book['quests'])
             reply['outfits'] = map_catalog.outfit_state(data, atlas.book['outfits'])
@@ -780,33 +859,35 @@ def load_places(app, atlas):
         if atlas.places is None:
             cache = app.state / 'map-cache' / f'places-{atlas.places_key}.json'
             stored = paths.read_json(cache) or {}
-            if not isinstance(stored.get('places'), list) or not isinstance(stored.get('book'), dict):
+            if not all(isinstance(stored.get(k), t) for k, t in (('places', list), ('book', dict), ('temples', dict))):
                 with (Layered(atlas.folder, atlas.zgw) if atlas.zgw else formats.Romfs(atlas.folder)) as rf:
                     messages = formats.sarc(rf.read(atlas.messages_path))
                     ground = Ground(rf).highest
-                    shops, objects = {}, {}
-                    found = places(rf, messages, ground, shops, objects)
+                    shops, objects, temples = {}, {}, {}
+                    found = places(rf, messages, ground, shops, objects, temples)
                     book = catalog(rf, messages, found + atlas.view['markers'], shops, ground)
                     book['objects'] = object_list(messages, objects)
-                stored = {'places': found, 'book': book}
+                stored = {'places': found, 'book': book, 'temples': temples}
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 for old in cache.parent.glob('*.json'):
                     if old.name.startswith(('places-', 'chests-')):
                         old.unlink(missing_ok=True)
                 paths.write_json(cache, stored)
             atlas.book = stored['book']
+            atlas.temples = stored['temples']
             atlas.places = stored['places']
     return atlas.places
 
 
 @route('POST', '/api/map/places')
 def place_list(app, query, body):
-    """Chests, koroks, bosses and the other places from the open map's RomFS."""
+    """Chests, koroks, bosses and the other places from the open map's RomFS, and where each temple's floors lie in
+    the world (map_places.scan temples_out), for the live position."""
     atlas = app.data.get('atlas')
     if not atlas or (body or {}).get('v') != atlas.view['fingerprint']:
         return 409, {'error': 'Reopen the map.'}
     try:
-        return 200, {'places': load_places(app, atlas)}
+        return 200, {'places': load_places(app, atlas), 'temples': atlas.temples}
     except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
         return 422, {'error': f'Cannot read the places. {e}'}
 

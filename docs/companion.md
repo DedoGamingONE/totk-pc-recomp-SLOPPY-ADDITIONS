@@ -87,9 +87,10 @@ buttons. **Filters** lists the categories in groups, each with its own icon and 
 once a save is chosen); **Core**, **Show all** and **Hide all** set them at once, and the companion remembers the
 choice. Hover a marker for its name; click it for the detail card, or for a list when markers overlap. Surface, Sky and
 Depths show the fully revealed map. Some regions look different before their regional quest: the Zora
-sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after the regional quests** or
-**Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
-flags for the chosen slot.
+sludge, the Rito blizzard and the buried Lightning Temple. **Map as the chosen save shows it** (the default) draws
+each of them as the game would for the chosen save, and the after-map while no save is chosen; **Map after the
+regional quests** and **Map before the regional quests** show the whole map one way. The companion remembers the
+choice. A save or backup supplies visit flags for the chosen slot.
 
 The map uses the game's own map pictures at three levels of detail and switches as you zoom; at the closest zoom a
 1000-unit map square is 2000 pixels wide. **Place names** labels towns, temples and large areas on the overview and
@@ -123,7 +124,8 @@ pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters
 placed: turn entries on to draw them as coloured dots. **Temples**, beside Sky, Surface and Depths, shows the
 floor maps of the Wind, Fire, Water and Lightning Temples and Hyrule Castle with their chests and locks: pick the
 temple and floor at the top right (each floor counts what is not done yet), or choose **Floor map** on a temple's
-place. **Hero's Path** draws
+place. Inside a temple or Hyrule Castle the live position and **Show where this slot was saved** open the floor
+Link is on. **Hero's Path** draws
 the chosen slot's recorded route on the current layer, with a dot at the newest point and red crosses where Link
 died. Its playback replays the journey: drag the timeline or play it forwards or backwards at 1× (a minute of
 play a second) to 200×; the map follows the head and changes layer with it, **Last hour** draws only the hour

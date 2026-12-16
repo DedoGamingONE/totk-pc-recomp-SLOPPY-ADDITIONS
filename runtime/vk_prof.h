@@ -65,6 +65,7 @@ typedef enum {
     PROF_SHAFTS,   // sun shafts (vk_shafts.c): the sky, the march and the apply
     PROF_MBLUR,    // camera motion blur (vk_mblur.c): the blur and the copy back
     PROF_BEAMS,    // light beams (vk_beams.c): the march through the shadow maps and the apply
+    PROF_WLIGHT,   // placed lights (vk_wlight.c): the shading of every light in one pass
     // Tier 1 SSRT (Milestone 5)
     PROF_SSRT_SSR,
     PROF_SSRT_SSGI,
