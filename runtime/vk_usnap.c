@@ -161,8 +161,8 @@ static void arena_done(void *arg) {   // completion thread: the GPU has read it
 // at most MAX_RANGE from the bound address, and with the motion check its neighbours that lie in an imported pool.
 static inline __attribute__((always_inline)) int bind_ranges(const p_bind_buf *b, Rng *out) {
     if (!b->addr || !b->size) return 0;
-    // the game's light block (fragment slot 6): vk_frame.c edits its copy for the settings that change the game's fog
-    if (b->stage == 1 && b->index == 6 && b->size == VK_C9_BYTES) vk_frame_light_bound(b->addr);
+    // the game's light block (slot 6 of any stage): vk_frame.c edits its copy for the settings that change the game's fog
+    if (b->index == 6 && b->size == VK_C9_BYTES) vk_frame_light_bound(b->addr);
     int m = 0;
     uint64_t n = b->size < MAX_RANGE ? b->size : MAX_RANGE;
     // TOTK_MVPREV_CHECK: the vertex stage's object and bone blocks, also the game's other copy on either side, which

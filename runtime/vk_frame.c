@@ -64,9 +64,10 @@ int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f) {
 // lighting passes and the forward passes alike), and a setting moved in the menu shows in the next frame.
 //
 // The light blocks of a submission are the ones its own bind list names: every uniform binding the snapshot collects
-// passes vk_usnap.c bind_ranges, which reports a fragment slot 6 binding of the block's size here
-// (vk_frame_light_bound). The game keeps several such blocks a frame and moves them between frames, so nothing is
-// remembered from one submission to the next. With TOTK_UBO_SNAPSHOT=0 there is no copy and no edit.
+// passes vk_usnap.c bind_ranges, which reports a slot 6 binding of the block's size here (vk_frame_light_bound). The
+// game binds one block at slot 6 of every stage (vertex shaders fog forward-drawn things from the same rows) and at
+// other slots of a few passes, all at one address, so the edit by address reaches every reader. It keeps one or two
+// such blocks a frame and moves them between frames, so nothing is remembered from one submission to the next. With TOTK_UBO_SNAPSHOT=0 there is no copy and no edit.
 // All three functions run on the thread that builds the snapshot, one submission at a time.
 
 enum { SUB_LIGHTS = 64 };
@@ -85,10 +86,12 @@ void vk_frame_light_bound(uint64_t addr) {
 // opacity above 1 would overshoot the fog colour); 0: none.
 enum { EDIT_FOG, EDIT_COUNT };
 static const struct { uint16_t row; uint8_t col; uint8_t what; float cap; } edits[] = {
-    // Fog (TOTK_FOG): each layer's opacity, and for the two distance layers the slope of the distance ramp, so more
-    // fog also starts nearer (the ramp's offset row holds -start * slope and stays as it is)
+    // Fog (TOTK_FOG): each term's opacity, and for the two distance layers and the sky haze the slope of the distance
+    // ramp, so more fog also starts nearer (the ramps' offsets stay as they are). Without the sky haze 0 % left the
+    // land hazy under an overcast sky, where that term is most of what shows.
     {VK_C9_FOG_FAR, 3, EDIT_FOG, 1},      {VK_C9_FOG_FAR + 2, 0, EDIT_FOG, 0},
     {VK_C9_FOG_NEAR, 3, EDIT_FOG, 1},     {VK_C9_FOG_NEAR + 2, 0, EDIT_FOG, 0},
+    {VK_C9_FOG_SKY + 1, 2, EDIT_FOG, 1},  {VK_C9_FOG_SKY, 0, EDIT_FOG, 0},
     {VK_C9_FOG_HEIGHT, 3, EDIT_FOG, 1},   {VK_C9_FOG_LOW, 3, EDIT_FOG, 1},
 };
 

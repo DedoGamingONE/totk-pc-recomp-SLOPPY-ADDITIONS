@@ -188,8 +188,10 @@ The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605
   parent palette is changed in the parent.
 - **Fog is live:** *Fog* (`fog`, 0 to 400 %) does not go through the tables. It scales the fog rows of the game's own
   light block as each frame's uniforms are taken (`runtime/vk_frame.c`, [pipeline.md](pipeline.md)): the opacity of
-  the game's four fog layers and the reach of the two distance layers. 0 removes the fog, and the change shows at
-  once. It covers the haze over the land, cave fog and the murk under water together.
+  the game's five fog terms (two distance layers, two height layers and the haze that fades the land into the sky's
+  colour) and the reach of the three that grow with distance. 0 removes the fog, and the change shows at once. It
+  covers the haze over the land, cave fog and the murk under water together. The game's own fog changes with its
+  weather, so the same percentage is thicker under cloud than under a clear sky; 400 % under cloud is a white-out.
 - **On:** the **Lighting** tab, groups *Fog, light and bloom* and *Clouds*; keys `fog` and `scenery_*` (percent of the
   game's own value, 100 = unchanged). The `scenery_*` keys are read at start: restart to apply.
 - **Cost:** none at run time; a few milliseconds at start to rebuild the packs that a setting touches.

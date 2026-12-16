@@ -25,12 +25,16 @@ enum {
     VK_C9_BYTES = 0x11c0,
     VK_C9_SUN_DIR = 4,     // xyz: the sun's (at night the moon's) world direction, pointing away from it
     VK_C9_SUN_COLOR = 5,   // rgb: its light
-    // The fog, as the lighting shaders compute it (read from their SPIR-V): four layers, each a colour (rgb) with an
-    // opacity (w) in its first row. The two distance layers ramp with the view distance d as
-    // pow(clamp(d * [row + 2].x + [row + 1].w), [row + 2].y); the height layers ramp with world height.
+    // The fog, as the lighting shaders compute it (read from their SPIR-V): five terms. Four layers have a colour
+    // (rgb) with an opacity (w) in their first row: the two distance layers ramp with the view distance d as
+    // pow(clamp(d * [row + 2].x + [row + 1].w), [row + 2].y), the height layers ramp with world height. The fifth, the
+    // sky haze, fades the land into the sky's colour (a texture looked up by view direction):
+    // [27].z * (1 - pow(1 - clamp(d * [26].x - [26].y), [27].x)). The game changes the opacities with its weather:
+    // under cloud they are about twice the clear-sky values.
     VK_C9_FOG_FAR = 16,    // rows 16..18: a distance layer
     VK_C9_FOG_NEAR = 19,   // rows 19..21: the other distance layer
-    VK_C9_FOG_HEIGHT = 30, // rgb and opacity of the height fog; its ramp is row 29
+    VK_C9_FOG_SKY = 26,    // rows 26, 27: the sky haze; [26].x its slope over distance, [27].z its opacity
+    VK_C9_FOG_HEIGHT = 30, // rgb and opacity of the height fog; its ramp is row 29, its fade-in over distance row 28
     VK_C9_FOG_LOW = 68,    // rgb and opacity of a second height layer; its ramp is row 69
 };
 

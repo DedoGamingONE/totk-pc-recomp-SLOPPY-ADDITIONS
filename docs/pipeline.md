@@ -75,12 +75,20 @@ layout change, between barriers.
 | 5 | the sun's light | `sun_color` |
 | 16 to 18 | a distance fog layer: `[16]` rgb colour and w opacity; ramp `pow(clamp(d * [18].x + [17].w), [18].y)` with d the view distance | `VK_C9_FOG_FAR` |
 | 19 to 21 | the other distance fog layer, same shape: `[19]` colour and opacity, ramp from `[21].x`, `[20].w`, `[21].y` | `VK_C9_FOG_NEAR` |
-| 29, 30 | the height fog: `[30]` colour and opacity, `[29]` its ramp over world height | `VK_C9_FOG_HEIGHT` |
+| 26, 27 | the sky haze, which fades the land into the sky's colour (a texture looked up by view direction): `[27].z * (1 - pow(1 - clamp(d * [26].x - [26].y), [27].x))`; `[27].y` and `[27].w` shape the texture lookup | `VK_C9_FOG_SKY` |
+| 28 to 30 | the height fog: `[30]` colour and opacity, `[29]` its ramp over world height, `[28]` its fade-in over distance | `VK_C9_FOG_HEIGHT` |
 | 68, 69 | a second height layer: `[68]` colour and opacity, `[69]` its ramp | `VK_C9_FOG_LOW` |
 | 44, 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
 
 A fragment uniform slot N of the composite's draws is the translated shaders' `c(N + 3)`. The fog rows also carry the
-cave fog and the murk under water: scaling them changes all three.
+cave fog and the murk under water: scaling them changes all three. The game binds the light block at slot 6 of every
+stage and at other slots of a few passes, always at one address per view; forward-drawn things take their fog from
+rows 16 to 18 in the vertex shader.
+
+The game changes its fog with the weather it picks when a save loads: on the same save the opacities `[16].w` and
+`[30].w` were 0.04 to 0.20 and 0.06 to 0.28 from one start to the next, and cloud shadows come and go. Two starts are
+not comparable for anything that touches fog or light. Compare inside one run: `TOTK_AB=<seconds>` with the setting
+switched by `rt_ab()`, and a picture series (`TOTK_SHOTS=w<lo>-<hi>:1`).
 
 Directions and the environment cube: the cube takes a world direction with z negated (`VkFrame.sun_cube` is the sun's
 direction ready for it).
@@ -98,8 +106,9 @@ stays the game's, every pass that binds the block sees the change (the lighting 
 there is no GPU cost, and the setting is live. The *Fog* setting (`fog`) works this way.
 
 A new control of this kind is a row in `edits[]` once the row of the block is known. What to check: the block is found
-by the address the lighting passes bind, so a pass that binds another block with its own copy of the numbers is not
-reached; and the rows are measured on 1.2.1, so look at 1.4.3 before a setting ships there.
+by the address bound at slot 6, so a pass that binds another block with its own copy of the numbers is not reached;
+every term the shaders add is in the table (a 0 % that leaves something behind means a term is missing: the sky haze
+was found that way); and the rows hold on both game versions (the fog rows read the same on 1.2.1 and 1.4.3).
 
 ## Where our effects run
 
@@ -140,9 +149,8 @@ depth, albedo, normal, object classes, the lighting target, the environment cube
 
 ## Not known yet
 
-- Which of the lighting pass's eight targets holds the fog, and the light block's rows 26 to 28 (read beside the
-  fog: a volume mask or scattering term).
-- Whether the fog rows are the same on game 1.4.3.
+- Which of the lighting pass's eight targets holds the fog.
+- Row 10 of the light block, a copy of row 30 that no shader of the frames read so far uses.
 - What the game's compute dispatches that sample the shadow array do (possibly its own volume fog).
 - The remaining rows of both blocks, and the blocks of the passes after the composite.
 - Whether the shadow rows and the light block hold on game 1.4.3 (the view, projection and sun rows do: the
