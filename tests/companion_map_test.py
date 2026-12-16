@@ -1,5 +1,7 @@
 """Vanilla startup, missing input, isolated recovery and map state. Optional COMPANION_TEST_ROMFS uses real data."""
+import collections
 import hashlib
+import math
 import json
 import os
 import re
@@ -118,6 +120,13 @@ class MapTest(unittest.TestCase):
         for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
             self.assertEqual(layer[name], 'S', name)
         self.assertEqual(layer['Sitsum Shrine'], 'G')
+        # Region labels: the game's regions and areas, placed from the named places that share their location hash.
+        regions = {(r['layer'], r['name']): r for r in view['regions']}
+        for name in ('Hebra', 'Eldin', 'Akkala', 'Faron', 'Gerudo', 'Central Hyrule', 'Tabantha Frontier', 'Hyrule Ridge'):
+            self.assertIn(('G', name), regions)
+        self.assertLess(regions['G', 'Tabantha Frontier']['x'], regions['G', 'Hyrule Ridge']['x'])   # Tabantha lies west
+        self.assertLess(regions['G', 'Hebra']['z'], regions['G', 'Gerudo']['z'])                      # Hebra lies north
+        self.assertTrue(any(layer == 'U' for layer, _ in regions))
         status, reply = api_map.place_list(app, {}, {'v': view['fingerprint']})
         self.assertEqual(status, 200, reply)
         found = reply['places']
@@ -135,10 +144,10 @@ class MapTest(unittest.TestCase):
         # 11 town Goddess statues, 3 at the springs and the Forgotten Temple's; 47 Gloom spawn sites; Koltin's 8 spots;
         # the 5 temple bosses and 12 Depths rematches; 7 minigame hosts and mine carts; one-of-a-kind chest weapons.
         for cat, n in (('Goddess Statue', 15), ('Gloom Spawn', 47), ('Koltin Balloon', 8), ('Dungeon Boss', 17),
-                       ('Minigame', 7), ('Unique Weapon', 10), ('Zonai Elevator', 8), ('Other Travel Gate', 13)):
+                       ('Minigame', 7), ('Unique Weapon', 11), ('Zonai Elevator', 8), ('Other Travel Gate', 13)):
             self.assertEqual(count(cat), n, cat)
         unique = {c['name'] for c in found if c['cat'] == 'Unique Weapon'}
-        self.assertTrue({"Biggoron's Sword", 'Fierce Deity Sword', 'Hylian Shield'} <= unique, unique)
+        self.assertTrue({"Biggoron's Sword", 'Fierce Deity Sword', 'Hylian Shield', "Royal Guard's Sword"} <= unique, unique)
         towns = {c['sub'] for c in found if c['cat'] == 'Goddess Statue'}
         self.assertTrue({'Kakariko Village', 'Rito Village', 'Lookout Landing', 'Spring of Courage'} <= towns, towns)
         self.assertEqual({c['sub'] for c in found if c['cat'] == 'Dungeon Boss' and c['sub'] != 'Depths rematch'},
@@ -147,9 +156,25 @@ class MapTest(unittest.TestCase):
         self.assertTrue(400 < len(deposits) < 1500)                     # over 5,400 deposits grouped by cell
         self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Bargainer Statue']), 7)
         self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Tech Lab']), 2)
-        untracked = ('Lynel', 'Cooking Pot', 'Cherry Tree', 'Goddess Statue', 'Gloom Spawn', 'Koltin Balloon', 'Dungeon Boss',
-                     'Minigame', 'Zonai Elevator', 'Other Travel Gate', 'Zonaite Deposit')
+        untracked = ('Lynel', 'Cooking Pot', 'Cherry Tree', 'Goddess Statue', 'Gloom Spawn', 'Koltin Balloon',
+                     'Minigame', 'Zonai Elevator', 'Other Travel Gate', 'Zonaite Deposit', 'Temple Lock')
         self.assertTrue(all(c['track'] for c in found if c['cat'] not in untracked))
+        # The temples' floor maps: four temples and the castle, each place on one of its temple's floors. The locks the
+        # sages open: five in the Wind and Fire Temples, four in the Water and Lightning Temples.
+        temples = {t['id']: t for t in view['temples']}
+        self.assertEqual(set(temples), {'Wind', 'Fire', 'Water', 'Thunder', 'HyruleCastle'})
+        self.assertEqual([f['id'] for f in temples['Thunder']['floors']], ['7F', '6F', '5F', '4F', '3F', '2F', '1F', 'B1F'])
+        self.assertEqual(temples['Wind']['name'], 'Wind Temple')
+        inside = [c for c in found if c['layer'] == 'T']
+        self.assertTrue(all(c['floor'] in {f['id'] for f in temples[c['temple']]['floors']} for c in inside))
+        locks = collections.Counter(c['temple'] for c in inside if c['cat'] == 'Temple Lock')
+        self.assertEqual(locks, {'Wind': 5, 'Fire': 5, 'Water': 4, 'Thunder': 4})
+        self.assertGreater(sum(1 for c in inside if c['kind'] == 'Chest'), 50)
+        hatch = [c for c in inside if c['temple'] == 'Wind' and c['cat'] == 'Temple Lock' and c['floor'] == '1F']
+        self.assertTrue(hatch and all(abs(c['x']) < 250 and abs(c['z']) < 250 for c in hatch))
+        floor = api_map.temple_floor(app, {'v': [view['fingerprint']], 'temple': ['Fire'], 'floor': ['2F']}, None)
+        self.assertEqual(floor.data[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(api_map.temple_floor(app, {'v': [view['fingerprint']], 'temple': ['Fire'], 'floor': ['9F']}, None)[0], 404)
         status, book = api_map.catalog_list(app, {}, {'v': view['fingerprint']})
         self.assertEqual(status, 200, book)
         # 253 adventure-log quests: 23 main quests, 60 side adventures, 31 shrine quests, 139 side quests.
@@ -368,17 +393,35 @@ class MapTest(unittest.TestCase):
         self.assertEqual([(c['name'], c['sub']) for c in by_cat['Goddess Statue']], [('Goddess Statue', 'Town A')])
         self.assertEqual([c['sub'] for c in by_cat['Koltin Balloon']], ['Town A'])        # the inn is skipped
         self.assertEqual(len(by_cat['Gloom Spawn']), 1)
-        self.assertEqual([(c['name'], c['sub']) for c in by_cat['Dungeon Boss']], [('Colgera', 'Temple A')])
+        self.assertEqual([(c['name'], c['sub'], c['track']) for c in by_cat['Dungeon Boss']],
+                         [('Colgera', 'Temple A', ['complete', 'Step_SageOfWind'])])
         self.assertEqual(len(by_cat['Other Travel Gate']), 1)
         self.assertEqual([c['sub'] for c in by_cat['Minigame']], ['Host: Modar'])
         self.assertEqual([c['name'] for c in by_cat['Unique Weapon']], ['Sea-Breeze Boomerang'])
         self.assertEqual(sorted(c['name'] for c in by_cat['Zonaite Deposit']), ['3 Zonaite deposits', 'Zonaite deposit'])
 
+    def test_temple_floors(self):
+        from installer.companion import map_temples
+        box = lambda pos, yaw, half, floor=None: map_temples.floor_box(
+            {'Gyaml': 'LargeDungeonFloorArea', 'Translate': pos, 'Rotate': [0, yaw, 0], 'Scale': half,
+             **({'Dynamic': {'FloorNumber': floor}} if floor is not None else {})})
+        self.assertIsNone(map_temples.floor_box({'Gyaml': 'TBox_Field_Stone', 'Translate': [0, 0, 0]}))
+        # A long box turned a quarter: 100 along z, 10 along x. FloorNumber left out is 1F (0).
+        boxes = [box([0, 0, 0], math.pi / 2, [100, 10, 10]), box([0, 50, 0], 0, [10, 10, 10], 2),
+                 box([0, 50, 0], 0, [30, 30, 30], 1)]
+        self.assertEqual(map_temples.floor_of(boxes, (0, 0, 80)), 0)
+        self.assertEqual(map_temples.floor_of(boxes[:1] + boxes[2:], (80, 0, 0)), 1)  # outside: the nearest box
+        self.assertEqual(map_temples.floor_of(boxes, (0, 50, 5)), 2)                  # overlap: the smallest box
+        self.assertEqual(map_temples.floor_of([], (0, 0, 0)), 0)
+        temple = {'floors': [{'id': '2F', 'number': 1}, {'id': '1F', 'number': 0}, {'id': 'B2F', 'number': -2}]}
+        self.assertEqual([map_temples.floor_id(temple, n) for n in (1, 0, -1, -3, 5)], ['2F', '1F', '1F', 'B2F', '2F'])
+
     def test_save_states(self):
         """A save's verdict on each track rule; the actor list behind bool64key ends at its first 0."""
         mm, places = api_map.saves.murmur3, api_map.map_places
         values = {mm('IsAppearKorok.1'): 1, mm('DungeonState.A'): places.ENTER, mm('DungeonState.B'): places.CLEAR,
-                  mm('ArrivalPointState.C'): places.OPEN, mm('KorokCarryProgress.2'): 7, mm('IsGet.Armor_001_Head'): 0}
+                  mm('ArrivalPointState.C'): places.OPEN, mm('KorokCarryProgress.2'): 7, mm('IsGet.Armor_001_Head'): 0,
+                  mm('Step_SageOfWind'): mm('Complete'), mm('Step_SageOfFire'): mm('Ready')}
         progress = SimpleNamespace(get=lambda key: values.get(mm(key)), data=b'\0' * 8 + struct.pack('<3Q', 5, 9, 0),
                                    data_offset=8, index={places.GUID_LIST: ('bool64key', 0)})
         progress.data = struct.pack('<II', 0, 8) + progress.data[8:]
@@ -387,7 +430,8 @@ class MapTest(unittest.TestCase):
         cases = [(['nz', 'IsAppearKorok.1'], 'done'), (['nz', 'IsAppearKorok.3'], None), (['shrine', 'DungeonState.A'], 'found'),
                  (['shrine', 'DungeonState.B'], 'done'), (['open', 'ArrivalPointState.C'], 'done'),
                  (['clear', 'KorokCarryProgress.2'], 'open'), (['guid', '9'], 'done'), (['guid', '4'], 'open'),
-                 (['armor', '4', 'IsGet.Armor_001_Head'], 'open'), (['armor', '5', 'IsGet.Armor_001_Head'], 'done')]
+                 (['armor', '4', 'IsGet.Armor_001_Head'], 'open'), (['armor', '5', 'IsGet.Armor_001_Head'], 'done'),
+                 (['complete', 'Step_SageOfWind'], 'done'), (['complete', 'Step_SageOfFire'], 'open')]
         for track, want in cases:
             self.assertEqual(places.state(progress, used, track), want, track)
         self.assertIsNone(places.state(progress, None, ['guid', '9']))

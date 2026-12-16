@@ -14,6 +14,9 @@ function labelZoom(kind) {
 }
 
 const MAP_LAYERS = [['S', 'Sky'], ['G', 'Surface'], ['U', 'Depths']];
+// The temple floor maps (map_temples): layer 'T' shows one floor of one temple in the temple's own coordinates, a
+// picture 500 units across centred on the origin, with the temple's chests and locks.
+const TEMPLE_EDGE = 250, TEMPLE_ZOOM = 4.5;
 const MAP_TABS = {
   filters: ['Map', 'Categories & filters', 'Filters'], search: ['Search', 'Find a place', 'Search'],
   progress: ['Progress', 'What this save has done', 'Progress'],
@@ -89,6 +92,33 @@ const HERO_SECONDS = 6, HERO_SPEEDS = [1, 5, 20, 60, 200], HERO_BASE = 10, HERO_
 const MARKER_SCALE = { small: 0.8, normal: 1, large: 1.3 };
 const clock = s => Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0');
 
+// Region names (api_map.regions) over the overview, fainter as the map comes closer. Returns the boxes they
+// take; draws them only when asked, so place names can keep clear of them before the markers are drawn.
+function regionNames(ctx, map, zoom, draw) {
+  const data = regionNames.data, boxes = [];
+  if (!data) return boxes;
+  const px = zoom <= 0 ? 15 : zoom <= 1 ? 19 : 22;
+  ctx.save();
+  ctx.font = '600 ' + px + 'px "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+  for (const r of data.regions) {
+    if (r.layer !== data.layer()) continue;
+    const pt = map.latLngToContainerPoint([-r.z, r.x]), text = r.name.toUpperCase();
+    const half = ctx.measureText(text).width / 2 + 4;
+    boxes.push([pt.x - half, pt.y - px / 2 - 2, pt.x + half, pt.y + px / 2 + 2]);
+    if (!draw) continue;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 0, 0, ' + (zoom <= 1 ? 0.55 : 0.4) + ')';
+    ctx.strokeText(text, pt.x, pt.y);
+    ctx.fillStyle = 'rgba(255, 244, 214, ' + (zoom <= 1 ? 0.85 : 0.55) + ')';
+    ctx.fillText(text, pt.x, pt.y);
+  }
+  ctx.restore();
+  return boxes;
+}
+
 const iconImages = new Map();
 function iconImage(url, redraw) {
   let img = iconImages.get(url);
@@ -162,7 +192,7 @@ Companion.page('map', {
         objects: null, objShown: new Map(), objGroup: 'all',
         heroCursor: null, heroPlaying: false, heroSpeed: 20, heroDir: 1, heroFollow: true, heroAutoLayer: true, heroRecent: false,
         deaths: prefs.deaths !== false, paths: prefs.paths !== false, size: prefs.size || 'normal', trailShown: true, liveLayer: true,
-        player: null, trail: [], live: false, follow: true, search: '' };
+        player: null, trail: [], live: false, follow: true, search: '', temple: null, floor: null, worldView: null };
       keepTab = null;
 
       // Map data choice, story state, save, slot: the Save tool. They stay alive across tab changes.
@@ -225,6 +255,10 @@ Companion.page('map', {
       const rail = h('nav', { class: 'cm-rail', 'aria-label': 'Map tools' }, ...railButtons, h('div', { class: 'cm-rail-spacer' }), railStat);
       const layerButtons = MAP_LAYERS.map(([key, name]) => h('button', { class: 'cm-layer-btn', role: 'tab', 'data-layer': key,
         onclick: () => setLayer(key) }, name));
+      const temples = data.temples || [];
+      if (temples.length) layerButtons.push(h('button', { class: 'cm-layer-btn', role: 'tab', 'data-layer': 'T',
+        title: "The temples' floor maps", onclick: () => setTemple(st.temple) }, 'Temples'));
+      const templeBar = h('div', { class: 'cm-temple-bar', hidden: true });
       const liveDot = h('span', { class: 'cm-dot' });
       const saveDot = h('span', { class: 'cm-dot' });
       const saveLabel = h('span', null, 'Choose save');
@@ -238,7 +272,7 @@ Companion.page('map', {
       let map;
       const stage = h('main', { class: 'cm-stage' }, panel,
         h('div', { class: 'cm-float-tr' }, h('div', { class: 'cm-layers', role: 'tablist', 'aria-label': 'Map layers' }, ...layerButtons),
-          h('div', { class: 'cm-quick' }, liveButton, saveButton, hideButton)),
+          templeBar, h('div', { class: 'cm-quick' }, liveButton, saveButton, hideButton)),
         h('div', { class: 'cm-float-br' }, coords, h('div', { class: 'cm-zoom' },
           h('button', { title: 'Zoom in', 'aria-label': 'Zoom in', onclick: () => map.zoomIn() }, '+'),
           h('button', { title: 'Zoom out', 'aria-label': 'Zoom out', onclick: () => map.zoomOut() }, '−'))),
@@ -257,11 +291,20 @@ Companion.page('map', {
       let tiles;
       function drawTiles() {
         if (tiles) tiles.remove();
+        if (st.layer === 'T') {
+          const t = temples.find(x => x.id === st.temple), edge = [[-TEMPLE_EDGE, -TEMPLE_EDGE], [TEMPLE_EDGE, TEMPLE_EDGE]];
+          const picture = floor => withToken('/api/map/temple?v=' + data.fingerprint + '&temple=' + encodeURIComponent(st.temple) +
+            '&floor=' + encodeURIComponent(floor));
+          tiles = L.layerGroup([t.outline ? L.imageOverlay(picture('Outline'), edge, { opacity: 0.3 }) : null,
+            L.imageOverlay(picture(st.floor), edge)].filter(Boolean)).addTo(map);
+          return;
+        }
         tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + st.layer + '/{z}/{x}/{y}'),
           { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 5, maxZoom: 6 }).addTo(map);
         tiles.bringToBack();
       }
 
+      regionNames.data = { regions: data.regions || [], layer: () => st.layer };
       // One name per place and layer, the most important kinds first.
       const named = new Map();
       for (const m of data.markers) {
@@ -300,7 +343,7 @@ Companion.page('map', {
         [/^IsDefeatBossEnemy\./, 'Defeated', 'Not defeated yet'], [/^IsGetCaveMasterMedal\./, 'Bubbulfrog caught', 'Bubbulfrog not caught yet'],
         [/^IsFindTreasureMap\./, 'Treasure found', 'Treasure not found yet'], [/IsOwned$/, 'Schematic owned', 'Schematic not owned yet'],
         [/^RecycleBoxData\./, 'Used', 'Not used yet'], [/^IsAppear_/, 'Met', 'Not met yet'], [/^Complete_/, 'Memory seen', 'Memory not seen yet'],
-        [/_Generation$/, 'Read', 'Not read yet']];
+        [/_Generation$/, 'Read', 'Not read yet'], [/^Step_/, 'Temple cleared', 'Temple not cleared yet']];
       const verbs = m => {
         if (!m.track) return null;
         if (m.track[0] === 'guid' || m.track[0] === 'armor') return m.cat === 'Hudson Sign' ? ['Fixed', 'Not fixed yet'] : ['Opened', 'Not opened yet'];
@@ -316,7 +359,9 @@ Companion.page('map', {
         if (st.found.has(m.id)) return 'Found, not cleared yet';
         return st.flags[m.id] === true ? v[0] + ' in this save' : st.flags[m.id] === false ? v[1] : 'This save does not say';
       };
-      const shown = m => m.layer === st.layer && enabled.has(m.cat) && !(st.hideDone && done(m));
+      // A temple floor shows all of its places; the category filters are for the world map.
+      const shown = m => m.layer === st.layer && (m.layer === 'T' ? m.temple === st.temple && m.floor === st.floor : enabled.has(m.cat)) &&
+        !(st.hideDone && done(m));
 
       // Drawing.
       let hits = [];
@@ -329,6 +374,8 @@ Companion.page('map', {
           const boxes = [];
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
+          // Region names keep their room; they are drawn over the markers below.
+          if (zoom <= 2) boxes.push(...regionNames(ctx, m, zoom, false));
           for (const p of namesByLayer[st.layer] || []) {
             if (p.zoom > zoom) continue;
             const pt = m.latLngToContainerPoint(at(p));
@@ -465,6 +512,7 @@ Companion.page('map', {
         };
         for (const mk of all()) if (mk !== st.selected && shown(mk)) drawOne(mk);
         if (st.selected && st.selected.layer === st.layer) drawOne(st.selected);   // on top, even when filtered out
+        if (st.labels && zoom <= 2) regionNames(ctx, m, zoom, true);
         hits = next;
         railStat.textContent = String(count);
         // The live position: its recent trail and an arrow in the direction of travel.
@@ -520,7 +568,7 @@ Companion.page('map', {
       });
 
       // The detail card: one place, or the list of places under the click.
-      const layerName = key => (MAP_LAYERS.find(l => l[0] === key) || [key, key])[1];
+      const layerName = key => key === 'T' ? 'Temple' : (MAP_LAYERS.find(l => l[0] === key) || [key, key])[1];
       async function mark(m, value) {
         try {
           marks = (await post('/api/map/marks', { id: m.id, done: value })).marks;
@@ -556,6 +604,8 @@ Companion.page('map', {
             h('button', { class: isDone ? '' : 'primary', onclick: () => mark(m, !isDone) }, isDone ? 'Mark as not done' : 'Mark as done'),
             marked(m) ? h('button', { class: 'small', title: 'Go back to what the save says', onclick: () => mark(m, null) }, 'Clear my mark') : '',
             m.quest ? h('button', { class: 'small', onclick: () => { st.questOpen = m.quest; st.tab = 'quests'; st.drawer = true; layout(); } }, 'Open in quests') : '',
+            temples.some(t => t.location === m.location) && m.layer !== 'T' ?
+              h('button', { class: 'small', onclick: () => setTemple(temples.find(t => t.location === m.location).id) }, 'Floor map') : '',
             copy, m.quest ? '' : h('a', { class: 'btn small', href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place')));
         detail.hidden = false;
       }
@@ -565,9 +615,10 @@ Companion.page('map', {
           done(m) ? h('span', { class: 'cm-tag done' }, 'Done') : m.source === 'ZGW' ? h('span', { class: 'cm-tag zgw' }, 'ZGW') : '');
       }
       function select(m, center = true) {
+        if (m.layer === 'T') setTemple(m.temple, m.floor);
+        else if (m.layer !== st.layer) setLayer(m.layer);
         st.selected = m;
         st.stack = null;
-        if (m.layer !== st.layer) setLayer(m.layer);
         if (center) map.setView(at(m), Math.max(map.getZoom(), 3));
         renderDetail();
         redraw();
@@ -582,6 +633,7 @@ Companion.page('map', {
           b.classList.toggle('active', on);
           b.setAttribute('aria-selected', String(on));
         }
+        renderTempleBar();
         hideButton.setAttribute('aria-pressed', String(st.hideDone));
         hideButton.classList.toggle('on', st.hideDone);
         liveButton.setAttribute('aria-pressed', String(st.live));
@@ -659,26 +711,68 @@ Companion.page('map', {
       }
       function searchTab() {
         const results = h('div', { class: 'cm-list' });
-        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search places, chests and koroks', 'aria-label': 'Search places, chests and koroks',
+        const input = h('input', { type: 'search', class: 'cm-input', placeholder: 'Search places, quests, armor and the compendium', 'aria-label': 'Search everything',
           value: st.search, oninput: () => { st.search = input.value; fill(); } });
         function fill() {
           const q = st.search.trim().toLowerCase();
           if (!q) {
             results.replaceChildren(h('p', { class: 'dim' }, 'Search any shrine, lightroot, tower, cave, town or landmark, a chest by its ' +
-              'contents, a boss by its name or a korok by its puzzle' + (st.places ? '.' : ' (still reading the places).')));
+              'contents, a boss by its name, a korok by its puzzle, a quest, an armor piece or a compendium entry' +
+              (st.places ? '.' : ' (still reading the places).')));
             return;
           }
-          const found = all().filter(m => (m.name + ' ' + m.cat + ' ' + (m.sub || '')).toLowerCase().includes(q))
-            .sort((a, b) => (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
-          results.replaceChildren(h('div', { class: 'dim' }, found.length > 100 ? 'First 100 of ' + found.length : found.length + ' found'),
-            ...found.slice(0, 100).map(m => row(m, () => select(m))));
+          const has = text => text.toLowerCase().includes(q);
+          const first = (a, b) => (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name);
+          const found = all().filter(m => has(m.name + ' ' + m.cat + ' ' + (m.sub || ''))).sort(first);
+          const quests = st.book ? st.book.quests.quests.filter(x => has(x.name + ' ' + (x.giver || '') + ' ' + (x.region || ''))).sort(first) : [];
+          const pieces = st.book ? st.book.outfits.sets.flatMap(set => set.pieces).filter(x => has(x.name + ' ' + x.set + ' ' + (x.effect || ''))).sort(first) : [];
+          const entries = st.objects ? st.objects.filter(o => has(o.name)).sort(first) : [];
+          const head = (title, n, max) => h('div', { class: 'cm-group-head' }, h('span', { class: 'cm-group-name' }, title),
+            h('span', { class: 'dim' }, n > max ? 'first ' + max + ' of ' + n : String(n)));
+          const line = (title, sub, onclick, tag) => h('button', { class: 'cm-row', onclick }, h('div', { class: 'cm-grow' },
+            h('div', { class: 'cm-row-title' }, title), h('div', { class: 'cm-row-sub' }, sub)), tag || '');
+          const go = tab => { st.tab = tab; st.drawer = true; layout(); };
+          results.replaceChildren(
+            head('Places', found.length, 100), ...found.slice(0, 100).map(m => row(m, () => select(m))),
+            quests.length ? head('Quests', quests.length, 30) : '', ...quests.slice(0, 30).map(x => line(x.name,
+              [x.giver && 'From ' + x.giver, x.region].filter(Boolean).join(' · ') || 'Quest',
+              () => { st.questOpen = x.id; st.questSearch = ''; st.questFilter = 'all'; go('quests'); },
+              questState(x.id) === 'done' ? h('span', { class: 'cm-tag done' }, 'Done') : '')),
+            pieces.length ? head('Armor', pieces.length, 30) : '', ...pieces.slice(0, 30).map(x => line(x.name, x.set + (x.effect ? ' · ' + x.effect : ''),
+              () => { st.outfitSearch = x.name; st.outfitFilter = 'all'; go('outfits'); })),
+            entries.length ? head('Compendium', entries.length, 30) : '', ...entries.slice(0, 30).map(o => line(o.name, o.group + ' · ' + o.points.length + ' placed',
+              () => {
+                if (!st.objShown.has(o.actor)) {
+                  const used = new Set(st.objShown.values());
+                  st.objShown.set(o.actor, OBJECT_COLORS.find(c => !used.has(c)) || OBJECT_COLORS[st.objShown.size % OBJECT_COLORS.length]);
+                }
+                go('objects'); redraw();
+              })));
         }
+        // The compendium entries are read on first use; a search asks for them once.
+        if (!st.objects && !objectsLoading) objectsLoading = post('/api/map/objects', { v: data.fingerprint }).then(r => {
+          if (stale()) return;
+          st.objects = r.objects;
+          if (st.tab === 'search') fill();
+        }).catch(() => {}).finally(() => { objectsLoading = null; });
         fill();
         setTimeout(() => input.focus(), 0);
         return [input, results];
       }
       // Progress: per category, the places the save (or the player's marks) counts as done. Only categories whose
       // places the save records count; the others are listed by their totals.
+      // Armor pieces of the outfits that the save has ever owned, and those raised to their highest level.
+      function armorCount() {
+        const own = st.outfits ? st.outfits.pieces : null;
+        let total = 0, have = 0, full = 0;
+        for (const set of st.book.outfits.sets) for (const p of set.pieces) {
+          total++;
+          const ever = own && own[p.id] ? own[p.id][0] : -1;
+          if (ever >= 0) have++;
+          if (ever >= 0 && ever >= p.levels.length - 1) full++;
+        }
+        return { total, have, full };
+      }
       function progressTab() {
         const c = counts(), tracked = new Map();
         for (const m of all()) if (m.track || marked(m)) {
@@ -714,7 +808,20 @@ Companion.page('map', {
           progress.value ? null : h('p', { class: 'dim' }, 'Choose a save under Save to count what it has done; until then only your own marks count.',
             ' ', h('button', { class: 'small', onclick: () => { st.tab = 'sync'; layout(); } }, 'Choose a save…')),
           st.places ? null : h('p', { class: 'dim' }, 'Reading chests, koroks and the other places…'),
+          progress.value && st.book ? bookProgress(bar) : null,
           ...groups];
+      }
+      // The quest log and the armor, counted from the save like the places.
+      function bookProgress(bar) {
+        const quests = st.book.quests.quests, doneQ = quests.filter(q => questState(q.id) === 'done').length;
+        const activeQ = quests.filter(q => questState(q.id) === 'active').length;
+        const a = armorCount();
+        const line = (label, n, total, note, tab) => h('button', { class: 'cm-prog', title: 'Open ' + label, onclick: () => { st.tab = tab; layout(); } },
+          h('div', { class: 'cm-grow' }, h('div', { class: 'cm-prog-head' }, h('span', null, label),
+            h('span', { class: 'cm-prog-num' }, n + ' / ' + total + (note ? ' · ' + note : ''))), bar(n, total)));
+        return h('div', { class: 'cm-group' }, h('div', { class: 'cm-group-head' }, h('span', { class: 'cm-group-name' }, 'Adventure log & armor')),
+          st.quests ? line('Quests done', doneQ, quests.length, activeQ + ' in progress', 'quests') : '',
+          st.outfits ? line('Armor owned', a.have, a.total, a.full + ' fully upgraded', 'outfits') : '');
       }
       // The quest log: every adventure-log quest of the RomFS, its giver, region, steps and what the save says.
       function questsTab() {
@@ -813,9 +920,8 @@ Companion.page('map', {
           const q = (st.outfitSearch || '').trim().toLowerCase();
           const keepPiece = p => (st.outfitFilter === 'all' || (st.outfitFilter === 'owned') === ((own && own[p.id] ? own[p.id][0] : -1) >= 0)) &&
             (!q || (p.name + ' ' + p.set + ' ' + p.effect).toLowerCase().includes(q));
-          let total = 0, have = 0;
-          for (const set of st.book.outfits.sets) for (const p of set.pieces) { total++; if (own && own[p.id] && own[p.id][0] >= 0) have++; }
-          list.replaceChildren(own ? h('div', { class: 'dim' }, have + ' of ' + total + ' pieces owned') : '',
+          const a = armorCount();
+          list.replaceChildren(own ? h('div', { class: 'dim' }, a.have + ' of ' + a.total + ' pieces owned · ' + a.full + ' fully upgraded') : '',
             ...st.book.outfits.sets.map(set => {
               const pieces = set.pieces.filter(keepPiece);
               if (!pieces.length) return null;
@@ -895,8 +1001,8 @@ Companion.page('map', {
         st.heroCursor = Math.max(0, Math.min(n - 1, c));
         const head = heroHead();
         if (head) {
-          if (st.heroAutoLayer && head.layer !== st.layer) setLayer(head.layer);
-          if (st.heroFollow && st.heroPlaying) map.panTo([-head.z, head.x], { animate: false });
+          if (st.heroAutoLayer && st.layer !== 'T' && head.layer !== st.layer) setLayer(head.layer);
+          if (st.heroFollow && st.heroPlaying && st.layer !== 'T') map.panTo([-head.z, head.x], { animate: false });
         }
         updateHeroReadout();
         redraw();
@@ -1015,11 +1121,54 @@ Companion.page('map', {
       }
       function setLayer(key) {
         if (!MAP_LAYERS.some(l => l[0] === key) || key === st.layer) return;
+        const fromTemple = st.layer === 'T';
         st.layer = key;
         if (st.selected && st.selected.layer !== key) { st.selected = null; renderDetail(); }
+        if (fromTemple) {
+          map.setMaxBounds(bounds);
+          if (st.worldView) map.setView(st.worldView.center, st.worldView.zoom, { animate: false });
+        }
         drawTiles();
         layout();
         redraw();
+      }
+      // Show a temple's floor: the temple's 1F unless another floor is asked for, and the first temple when none is.
+      function setTemple(id, floor) {
+        const t = temples.find(x => x.id === id) || temples[0];
+        if (!t) return;
+        const f = t.floors.find(x => x.id === floor) || t.floors.find(x => x.number === 0) || t.floors[0];
+        if (st.layer === 'T' && st.temple === t.id && st.floor === f.id) return;
+        const entering = st.layer !== 'T', moved = entering || st.temple !== t.id;
+        if (entering) st.worldView = { center: map.getCenter(), zoom: map.getZoom() };
+        st.layer = 'T';
+        st.temple = t.id;
+        st.floor = f.id;
+        if (st.selected && !(st.selected.temple === t.id && st.selected.floor === f.id)) { st.selected = null; renderDetail(); }
+        st.stack = null;
+        if (moved) {
+          map.setMaxBounds([[-1.3 * TEMPLE_EDGE, -1.3 * TEMPLE_EDGE], [1.3 * TEMPLE_EDGE, 1.3 * TEMPLE_EDGE]]);
+          map.setView([0, 0], TEMPLE_ZOOM, { animate: false });
+        }
+        drawTiles();
+        layout();
+        redraw();
+      }
+      // The temple and floor choice, shown over the map while a temple is open; each floor says how many of its
+      // places are not done yet.
+      function renderTempleBar() {
+        templeBar.hidden = st.layer !== 'T';
+        if (templeBar.hidden) { templeBar.replaceChildren(); return; }
+        const t = temples.find(x => x.id === st.temple);
+        const left = f => (st.places || []).filter(m => m.layer === 'T' && m.temple === t.id && m.floor === f.id && !done(m)).length;
+        templeBar.replaceChildren(
+          h('select', { class: 'cm-temple-pick', 'aria-label': 'Temple', onchange: e => setTemple(e.target.value) },
+            temples.map(x => h('option', { value: x.id, selected: x.id === t.id }, x.name))),
+          h('div', { class: 'cm-floors', role: 'tablist', 'aria-label': 'Floor' }, t.floors.map(f => {
+            const n = left(f);
+            return h('button', { class: 'cm-floor-btn' + (f.id === st.floor ? ' active' : ''), role: 'tab', 'aria-selected': String(f.id === st.floor),
+              title: n ? n + ' not done on this floor' : 'Nothing left on this floor', onclick: () => setTemple(t.id, f.id) },
+              f.id, n ? h('span', { class: 'cm-floor-n' }, String(n)) : '');
+          })));
       }
       function setHideDone(v) { st.hideDone = v; keep('hide_done', v); layout(); redraw(); }
 
@@ -1143,8 +1292,9 @@ Companion.page('map', {
             st.trail.push({ x: pos.x, z: pos.z, layer: st.player.layer });
             if (st.trail.length > 600) st.trail.shift();
           }
-          if (key && key !== st.layer && st.liveLayer) setLayer(key);
-          if (st.follow) map.panTo(at(pos), { animate: false });
+          // A temple floor stays open: its coordinates are the temple's own, not the world's.
+          if (key && key !== st.layer && st.liveLayer && st.layer !== 'T') setLayer(key);
+          if (st.follow && st.layer !== 'T') map.panTo(at(pos), { animate: false });
         } else {
           st.player = null;
           liveNote.textContent = error || 'Waiting for a position. Load a save to begin. Older builds need the in-game feed enabled.';
@@ -1193,7 +1343,7 @@ Companion.page('map', {
       if (linked) select(linked);
       else if (oldChest) placeLink(m => m.id.endsWith('/TBox/' + oldChest), true);
       else if (/^ZGW\//.test(want) && data.source !== 'ZGW') unavailable(zgwOnly);   // a saved link never loads ZGW by itself
-      else if (/^(ZGW\/)?(MainField|MinusField)\/\w+\/\w+$/.test(want)) placeLink(m => m.id === want, false);
+      else if (/^(ZGW\/)?(MainField|MinusField|LargeDungeon)\/\w+\/\w+$/.test(want)) placeLink(m => m.id === want, false);
       else if (want) unavailable(kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.');
       loadPlaces();
       if (st.hero) loadHero();
