@@ -64,7 +64,18 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.5.1 — 2026-12-16
+
+In short: far mountains stop flickering, the companion map catches up with the old ZGW Complete Map (sharper pictures, every collectible with save progress, quests, outfits, Hero's Path playback), a live Fog slider, light beams, camera motion blur, scenery settings for light, bloom and clouds, every new menu text translated, and players see a plain version number.
+
+- **Companion map, now as complete as the old ZGW Complete Map:** pictures up to ten times sharper as you zoom,
+  place names, a layout with filters, search and our own icons; every chest, Korok, boss and collectible read from
+  your own RomFS and ticked off from the save you pick; the quest log, an outfit guide and compendium spawn points;
+  Goddess Statues, Gloom Spawn, Koltin, Zonaite deposits and more; Hero's Path playback at 1 to 200x with deaths,
+  a pin where each save slot was made, and a Settings tab for marker size, Korok paths and place names.
+- **Plain version number:** Setup, the game and the companion show `1.5.1` instead of `1.5.1-custom+<commit>`. Test
+  builds from a branch show the branch too, so they can't be mistaken for a release.
+- **Translations:** every new menu text of this release is translated into all 11 menu languages.
 
 - **Far mountains stop flickering:** snow on distant peaks no longer switches to rock for single frames while the
   camera stands still or turns slowly. A cached texture binding gave the far terrain a depth snapshot that belonged to

@@ -23,9 +23,17 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.5.0
+## What's in 1.5.1
 
-**Highlights from 1.4 through 1.5.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.5.1** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+**New in 1.5.1**
+
+- **Far mountains stop flickering.** Snow on distant peaks no longer flips to rock for single frames.
+- **A complete companion map.** Sharper pictures, every collectible ticked off from your save, quests, outfits and
+  Hero's Path playback. [TotK Companion](docs/companion.md)
+- **A live Fog slider, light beams and camera motion blur,** plus settings for the game's own light, bloom and
+  clouds. [Lighting and colour](#lighting-and-colour)
 
 **New in 1.5.0**
 
@@ -233,7 +241,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.5.0](#whats-in-150) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.5.1](#whats-in-151) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
