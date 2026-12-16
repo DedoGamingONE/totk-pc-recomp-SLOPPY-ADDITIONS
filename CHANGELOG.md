@@ -75,8 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
   and Compendium entries. Temple bosses and their rematches are ticked off from your save. A new Temples layer shows
   each temple's floor maps with their chests and locks. When Link is inside a temple or Hyrule Castle, Live and
   "Show where this slot was saved" open the right floor. The map draws the Zora sludge, the Rito blizzard, the
-  Lightning Temple and the sky islands as the chosen save has them, as the game does. The companion shows the plain
-  version number too.
+  Lightning Temple and the sky islands as the chosen save has them, as the game does. Each chasm also shows on the
+  Depths where the fall lands; the Mini Stables, Forge Constructs and Crystal Refineries sit with the stables and
+  shops; and towns, stables and temples show once. The companion shows the plain version number too.
 
 ## 1.5.1 — 2026-12-16
 

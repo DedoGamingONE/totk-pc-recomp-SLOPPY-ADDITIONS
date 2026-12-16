@@ -179,6 +179,20 @@ class MapTest(unittest.TestCase):
         self.assertTrue(400 < len(deposits) < 1500)                     # over 5,400 deposits grouped by cell
         self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Bargainer Statue']), 7)
         self.assertEqual(len([m for m in view['markers'] if m['cat'] == 'Tech Lab']), 2)
+        # One marker per town, stable and temple; the 14 stables and 2 Mini Stables; 12 Forge and Smithing Constructs
+        # and 2 Crystal Refineries among the shops; each of the 36 chasms on the Surface and on the Depths below it.
+        def markers(cat, layer=None):
+            return [m for m in view['markers'] if m['cat'] == cat and layer in (None, m['layer'])]
+        for cat in ('Village', 'Stable', 'Dungeon'):
+            names = [(m['layer'], m['location']) for m in markers(cat)]
+            self.assertEqual(len(names), len(set(names)), cat)
+        self.assertEqual(len(markers('Stable')), 16)
+        self.assertEqual(len(markers('Other Shops')), 16)
+        self.assertEqual(len(markers('Dungeon')), 6)
+        surface, below = markers('Chasm', 'G'), markers('Chasm', 'U')
+        self.assertEqual(len(surface), 36)
+        self.assertEqual({(m['x'], m['z'], m['track'][1]) for m in surface}, {(m['x'], m['z'], m['track'][1]) for m in below})
+        self.assertTrue(all(-1200 < m['y'] < 0 for m in below))
         untracked = ('Lynel', 'Cooking Pot', 'Cherry Tree', 'Goddess Statue', 'Gloom Spawn', 'Koltin Balloon',
                      'Minigame', 'Zonai Elevator', 'Other Travel Gate', 'Zonaite Deposit', 'Temple Lock')
         self.assertTrue(all(c['track'] for c in found if c['cat'] not in untracked))
@@ -246,13 +260,16 @@ class MapTest(unittest.TestCase):
             self.assertTrue(any(r - b > 20 for r, g, b in near), (name, near))
 
     def test_same_label_keeps_two_ids(self):
-        data = {'City': [{'InstanceID': ['12', '13'], 'Trans': [[1, 2, 3], [4, 5, 6]], 'LocationName': 'place'}]}
-        with patch.object(api_map.formats, 'msbt', return_value={'place': 'Town'}), \
-                patch.object(api_map.formats, 'byml', side_effect=[data, {}]):
-            pts = api_map.locations(unittest.mock.Mock(), {'LocationMsg/Location.msbt': b'', 'LocationMsg/Dungeon.msbt': b''},
-                                    ground=lambda x, z: None)
+        def spots(kind):
+            data = {kind: [{'InstanceID': ['12', '13'], 'Trans': [[1, 2, 3], [4, 5, 6]], 'LocationName': 'place'}]}
+            with patch.object(api_map.formats, 'msbt', return_value={'place': 'Town'}), \
+                    patch.object(api_map.formats, 'byml', side_effect=[data, {}]):
+                return api_map.locations(unittest.mock.Mock(), {'LocationMsg/Location.msbt': b'', 'LocationMsg/Dungeon.msbt': b''},
+                                         ground=lambda x, z: None)
+        pts = spots('SpotBig')
         self.assertEqual(len(pts), 2)
         self.assertNotEqual(pts[0]['id'], pts[1]['id'])
+        self.assertEqual([p['id'] for p in spots('City')], ['MainField/City/12'])   # a town's second spot is the same town
 
     def test_tile_variants(self):
         base = 'UI/Map/MainField/'

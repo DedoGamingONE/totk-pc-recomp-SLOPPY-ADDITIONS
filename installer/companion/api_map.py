@@ -43,15 +43,15 @@ SKY_ABOVE, REACH = 200, 80
 
 
 class Ground:
-    """UI/Map/HeightMap/G_<col>-<row>.bhtmp: four u32 (100, 100, 0, 0), then 100 x 100 rows of (height, valid) floats,
-    one sample every 10 units of the cell. Chasms and holes have valid = 0."""
+    """UI/Map/HeightMap/<layer>_<col>-<row>.bhtmp: four u32 (100, 100, 0, 0), then 100 x 100 rows of (height, valid)
+    floats, one sample every 10 units of the cell. Chasms and holes have valid = 0. G is the Surface, U the Depths."""
 
-    def __init__(self, rf):
-        self.rf, self.cells = rf, {}
+    def __init__(self, rf, layer='G'):
+        self.rf, self.layer, self.cells = rf, layer, {}
 
     def cell(self, col, row):
         if (col, row) not in self.cells:
-            path = f'UI/Map/HeightMap/G_{col:02}-{row:02}.bhtmp.zs'
+            path = f'UI/Map/HeightMap/{self.layer}_{col:02}-{row:02}.bhtmp.zs'
             values = None
             if path in self.rf.files:
                 data = self.rf.read(path)
@@ -98,17 +98,25 @@ CATEGORIES = {'Shrine': 'Shrine of Light', 'Tower': 'Skyview Tower', 'CheckPoint
               'Stable': 'Stable', 'Dungeon': 'Dungeon', 'CaveEntranceNormal': 'Cave', 'CaveEntranceSpecial': 'Cave',
               'CaveEntranceWell': 'Well', 'ShopArmor': 'Armor Shop', 'ShopGeneral': 'General Store', 'ShopInn': 'Inn',
               'ShopDye': 'Other Shops', 'ShopJewelry': 'Other Shops'}
-# Places of a kind of their own among the spots of LocationArea, by location name: the two Ancient Tech Labs and the
-# Bargainer statues (the Cliff and Plains Bargainer Statue areas name the land around two of them, not a statue).
+# Places of a kind of their own among the spots of LocationArea, by location name: the two Ancient Tech Labs, the
+# Bargainer statues (the Cliff and Plains Bargainer Statue areas name the land around two of them, not a statue), the
+# two Mini Stables (HorseStableBranchOffice_*), and the shops that are spots: the Forge and Smithing Constructs
+# (SmeltShopGolem_*, ForgeShopGolem) and the Crystal Refineries (BatteryExchangeShop_*).
 NAMED = {'HatenoLabo': 'Tech Lab', 'AncientLabo': 'Tech Lab', 'SmallDemonStatue': 'Bargainer Statue'}
-BARGAINER = re.compile(r'DemonStatue_\d+')
+NAMED_KINDS = ((re.compile(r'DemonStatue_\d+'), 'Bargainer Statue'), (re.compile(r'HorseStableBranchOffice_\w+'), 'Stable'),
+               (re.compile(r'(SmeltShopGolem|BatteryExchangeShop)_\d+|ForgeShopGolem'), 'Other Shops'))
+# A town, stable or temple whose area has several spots is one place: its first spot marks it.
+ONE_SPOT = ('City', 'Stable', 'Dungeon')
 # How a save says a place is done (map_places.state): a shrine is cleared, a lightroot lit, a tower unlocked; every
 # other named place is visited.
 TRACKS = {'Shrine': ('shrine', 'DungeonState'), 'CheckPoint': ('open', 'ArrivalPointState'), 'Tower': ('nz', 'IsOpenCannon')}
 
 
 def locations(rf, messages, ground=None):
+    """Named places of LocationArea. Each Surface chasm also gets a Depths marker straight below it, on the Depths
+    ground (UI/Map/HeightMap/U_*), where the fall through it lands."""
     ground = ground or Ground(rf).highest
+    depths = Ground(rf, 'U').highest
     labels = {}
     for name in ('Location', 'Dungeon'):
         labels.update(formats.msbt(messages[f'LocationMsg/{name}.msbt']))
@@ -120,10 +128,10 @@ def locations(rf, messages, ground=None):
                 name = e['LocationName'].rsplit('/', 1)[-1].split('.')[0]
                 if not labels.get(name):
                     continue
-                special = NAMED.get(name) or ('Bargainer Statue' if BARGAINER.fullmatch(name) else None)
+                special = NAMED.get(name) or next((cat for kind, cat in NAMED_KINDS if kind.fullmatch(name)), None)
                 for n, (uid, (x, y, z)) in enumerate(zip(e['InstanceID'], e['Trans'], strict=True)):
-                    if special and n:
-                        continue   # one marker per lab or statue; a second spot marks the same one
+                    if (special or category in ONE_SPOT) and n:
+                        continue   # one marker per place; a second spot marks the same one
                     if not all(math.isfinite(v) for v in (x, y, z)):
                         raise ValueError('Invalid map coordinates.')
                     layer = layer_of(field, category, x, y, z, ground)
@@ -135,6 +143,8 @@ def locations(rf, messages, ground=None):
                     cat = special or cat
                     found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name, cat=cat,
                                       track=[rule, f'{flag}.{name}'], x=round(x, 2), y=round(y, 2), z=round(z, 2))
+                    if cat == 'Chasm' and layer == 'G' and (below := depths(x, z)) is not None:
+                        found[key + '/Depths'] = dict(found[key], id=key + '/Depths', layer='U', y=round(below, 2))
     if not found:
         raise ValueError('The map has no named locations.')
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))

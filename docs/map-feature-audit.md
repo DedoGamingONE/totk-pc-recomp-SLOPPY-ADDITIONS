@@ -208,6 +208,12 @@ Goddess statue, the temple for its boss):
 | Zonaite Deposit | Obj_Mineral_D_01 grouped into 300-unit cells | 743 cells of 5437 |
 | Tech Lab, Bargainer Statue | LocationArea HatenoLabo, AncientLabo, SmallDemonStatue, DemonStatue_NN | 2, 7 |
 
+The named places come from LocationArea, one marker per spot of each place, except that a town, stable or
+temple marks only its first spot (Gerudo Town has three spots, the Lightning Temple nine). The two Mini Stables
+(HorseStableBranchOffice_*) count as stables. The Forge and Smithing Constructs (SmeltShopGolem_*, ForgeShopGolem)
+and the Crystal Refineries (BatteryExchangeShop_*) count among Other Shops. Each of the 36 chasms has a second
+marker on the Depths straight below it, at the Depths ground height (UI/Map/HeightMap/U_*), where the fall lands.
+
 The old map's Ascend Point and Large Zonaite Deposit came from Zelda Dungeon's lists; the game has no such
 actors, so the companion shows Zonai elevators and every deposit instead. The final battle's _Uncleared boss
 copies are left out. In all, 1.2.1 and 1.4.3 each have 3865 places. The scan takes about
@@ -376,7 +382,28 @@ Checked with test_old_map_import and on a copy of a real 1.0.8 map edition's `ma
 marks added: the ZGW chest and Kakariko resolved, the Zelda Dungeon marker stayed pending, a second
 import changed nothing.
 
+## Side by side with the old map
+
+The old map's category counts (its 1.0.8 map edition, vanilla, read from its own category list) set against the
+companion's on the 1.2.1 romfs, layer by layer, Hyrule Castle's interior left out. 33 of its 53 categories match.
+The others:
+
+| Category | Old | Companion | Why |
+| --- | --- | --- | --- |
+| ZGW Custom Chest | 159 | with **Vanilla + ZGW** | read from the player's ZGW folder |
+| Main Quest, Side Adventure, Shrine Quest, Side Quest | 252 | Quests panel | quests are listed, not placed |
+| Large Zonaite Deposit, Ascend Point | 98, 16 | Zonaite Deposit 743, Zonai Elevator 8 | Zelda Dungeon lists; the game's actors instead |
+| Village | 18 | 10 | the game's towns (City); Kara Kara Bazaar, Yiga Clan Hideout, YunoboCo HQ and five more are Discovered Locations |
+| General Store | 29 | 18 | the same 18 shopkeepers; the old map also filed the Forge Constructs here |
+| Other Shops | 20 | 16 | Dye and Jewelry shops, Forge and Smithing Constructs, Crystal Refineries; the old map added Zelda Dungeon's restaurants, rentals and races |
+| Discovered Location | 354 | 887 | every named LocationArea spot; the old map took Zelda Dungeon's list |
+| Treasure Chest, Unique Weapon | 1161, 6 | 1167, 10 | a weapon found in one chest only counts as unique |
+| Goddess Statue, Gloom Spawn, Minigame, Other Travel Gate, Dungeon Boss, Tech Lab | 18, 49, 16, 2, 12, 1 | 15, 47, 7, 13, 17, 2 | the actors in the table under Places and save tracks |
+
+Checked with `test_real_vanilla` on 1.2.1 and 1.4.3.
+
 ## Open
 
-The Linux desktop remains open. The release checks and what they did not cover are in
-[map-release-checks.md](map-release-checks.md).
+The release checks and what they did not cover are in [map-release-checks.md](map-release-checks.md). The
+map's tests pass on Linux with the 1.5.1 Linux release's Python, and the page served from that copy draws
+the Surface and a temple floor; the Linux desktop app itself was not opened.
