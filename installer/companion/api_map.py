@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import manager, map_formats as formats, map_tiles, paths, saves
+from . import manager, map_formats as formats, map_places, map_tiles, paths, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
@@ -84,6 +84,9 @@ CATEGORIES = {'Shrine': 'Shrine of Light', 'Tower': 'Skyview Tower', 'CheckPoint
               'Stable': 'Stable', 'Dungeon': 'Dungeon', 'CaveEntranceNormal': 'Cave', 'CaveEntranceSpecial': 'Cave',
               'CaveEntranceWell': 'Well', 'ShopArmor': 'Armor Shop', 'ShopGeneral': 'General Store', 'ShopInn': 'Inn',
               'ShopDye': 'Other Shops', 'ShopJewelry': 'Other Shops'}
+# How a save says a place is done (map_places.state): a shrine is cleared, a lightroot lit, a tower unlocked; every
+# other named place is visited.
+TRACKS = {'Shrine': ('shrine', 'DungeonState'), 'CheckPoint': ('open', 'ArrivalPointState'), 'Tower': ('nz', 'IsOpenCannon')}
 
 
 def locations(rf, messages, ground=None):
@@ -104,17 +107,18 @@ def locations(rf, messages, ground=None):
                         raise ValueError('Invalid map coordinates.')
                     layer = layer_of(field, category, x, y, z, ground)
                     key = f'{field}/{category}/{uid}'
-                    found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name,
-                                      cat=CATEGORIES.get(category, 'Discovered Location'),
-                                      x=round(x, 2), y=round(y, 2), z=round(z, 2))
+                    rule, flag = TRACKS.get(category, ('nz', 'IsVisitLocation'))
+                    cat = CATEGORIES.get(category, 'Discovered Location')
+                    if category == 'CaveEntranceSpecial' or category.startswith('CaveEntrance') and name.startswith('DeepHole'):
+                        cat = 'Chasm'
+                    found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name, cat=cat,
+                                      track=[rule, f'{flag}.{name}'], x=round(x, 2), y=round(y, 2), z=round(z, 2))
     if not found:
         raise ValueError('The map has no named locations.')
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
-CHEST_FORMAT = 2   # 2: chests carry cat and reward
-CHEST_UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
-                         r'\.bcett\.byml\.zs')
+PLACES_FORMAT = 3   # 3: every place of map_places.scan with its save track
 
 
 # The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
@@ -161,47 +165,10 @@ class Layered(formats.Romfs):
         return super().read(path) if path in self.base else None
 
 
-def chests(rf, messages, ground=None):
-    """Treasure chests (TBox_* actors) from the map units, one per actor hash, named by their contents."""
+def places(rf, messages, ground=None):
+    """Chests, koroks, bosses and the other places of the map units (map_places.scan)."""
     ground = ground or Ground(rf).highest
-    names = formats.msbt(messages['ActorMsg/PouchContent.msbt'])
-
-    def label(actor):
-        tokens = actor.split('_')
-        while tokens:
-            hit = names.get('_'.join(tokens) + '_Name')
-            if hit:
-                return hit
-            tokens.pop()
-        return ''
-
-    found = {}
-    modded = getattr(rf, 'modded', {})
-    for path in rf.find('Banc/'):
-        m = CHEST_UNITS.fullmatch(path)
-        if not m:
-            continue
-        # A chest the mod adds to a unit it replaces is mod-only; one it keeps keeps the vanilla ID.
-        vanilla = None
-        if path in modded:
-            original = rf.read_vanilla(path)
-            vanilla = {a.get('Hash') for a in ((formats.byml(original) or {}).get('Actors') or [])} if original else set()
-        for actor in (formats.byml(rf.read(path)) or {}).get('Actors') or []:
-            gyaml, uid, trans = actor.get('Gyaml') or '', actor.get('Hash'), actor.get('Translate')
-            if not gyaml.startswith('TBox_') or not uid or not trans or str(uid) in found:
-                continue
-            x, y, z = (float(v) for v in trans)
-            if not all(math.isfinite(v) for v in (x, y, z)):
-                continue
-            field = m.group(1)
-            layer = 'S' if m.group(2) == 'Sky' else layer_of(field, 'TBox', x, y, z, ground)
-            drop = str((actor.get('Dynamic') or {}).get('Drop__DropActor') or '')
-            only_mod = vanilla is not None and uid not in vanilla
-            found[str(uid)] = dict(id=('ZGW/' if only_mod else '') + f'{field}/TBox/{uid}',
-                                   name=label(drop) or 'Treasure chest', kind='Chest', layer=layer,
-                                   cat='ZGW Custom Chest' if only_mod else 'Treasure Chest', reward=drop,
-                                   source='ZGW' if only_mod else 'vanilla', x=round(x, 2), y=round(y, 2), z=round(z, 2))
-    return sorted(found.values(), key=lambda p: (p['name'], p['id']))
+    return map_places.scan(rf, messages, lambda field, kind, x, y, z: layer_of(field, kind, x, y, z, ground))
 
 
 # footprint.sav, the Hero Path: the progress.sav layout (saves.Progress) with an int write head (HERO_HEAD), a uint[]
@@ -279,8 +246,9 @@ class Atlas:
                     content.update(rel.encode() + b'\0' + rf.modded[rel].read_bytes())
                 source = ('ZGW', content.hexdigest())
             markers = locations(rf, formats.sarc(rf.read(versions[-1])))
-            # The chest list is built on request (seconds); its cache follows the map units' index entries.
-            units = sorted((p, rf.files[p]) for p in rf.files if CHEST_UNITS.fullmatch(p))
+            # The place list is built on request (seconds); its cache follows the index entries of the files it reads.
+            units = sorted((p, rf.files[p]) for p in rf.files if map_places.UNITS.fullmatch(p) or
+                           p.startswith(map_places.TABLES))
             digest = hashlib.sha256(repr((source, version, markers)).encode())
             # Freeze every chosen tile in memory before publishing a new map. A replacement
             # with the same game version cannot reuse the previous map's images.
@@ -311,9 +279,9 @@ class Atlas:
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
         self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS,
                          stories=before, source=source[0])
-        # The chest list's format version is part of the key, so a cache written by an older companion is rebuilt.
-        self.chest_key = hashlib.sha256(repr((CHEST_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
-        self.chests = None
+        # The place list's format version is part of the key, so a cache written by an older companion is rebuilt.
+        self.places_key = hashlib.sha256(repr((PLACES_FORMAT, self.view['fingerprint'], units)).encode()).hexdigest()[:32]
+        self.places = None
 
 
     def _pixels(self, path, size):
@@ -560,7 +528,8 @@ def slot_file(app, body, name, tmp):
 
 @route('POST', '/api/map/progress')
 def progress(app, query, body):
-    """Report only explicit visit booleans. A missing flag says nothing about a place."""
+    """What the chosen save says of every place: done (true or false) and the shrines found but not cleared. A place
+    whose flag the save lacks is left out: a missing flag says nothing about it."""
     atlas = app.data.get('atlas')
     if not atlas or body.get('v') != atlas.view['fingerprint']:
         return 409, {'error': 'Reopen the map.'}
@@ -573,13 +542,17 @@ def progress(app, query, body):
         data = saves.read_progress(path)
         if not data.known:
             return 422, {'error': 'Unknown save layout.'}
-        flags = {}
-        for m in atlas.view['markers']:
-            visited = data.get('IsVisitLocation.' + m['location'])
-            if isinstance(visited, bool):
-                flags[m['id']] = visited
-        return 200, {'flags': flags, 'slots': slots}
-    except (OSError, ValueError, saves.Unavailable, manager.Refused):
+        used = map_places.guids(data)
+        flags, seen = {}, []
+        for m in atlas.view['markers'] + (atlas.places or []):
+            if m.get('track'):
+                state = map_places.state(data, used, m['track'])
+                if state:
+                    flags[m['id']] = state == 'done'
+                    if state == 'found':
+                        seen.append(m['id'])
+        return 200, {'flags': flags, 'found': seen, 'slots': slots, 'places': atlas.places is not None}
+    except (OSError, ValueError, struct.error, saves.Unavailable, manager.Refused):
         return 422, {'error': 'Progress unavailable for this slot.'}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -603,27 +576,34 @@ def hero(app, query, body):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-@route('POST', '/api/map/chests')
-def chest_list(app, query, body):
-    """Chest positions from the open map's RomFS, cached per map and map units. Opened state is not read."""
+def load_places(app, atlas):
+    """The open map's places, read once per map and kept in map-cache/ under the map and files they come from."""
+    with app.data.setdefault('places_lock', threading.Lock()):
+        if atlas.places is None:
+            cache = app.state / 'map-cache' / f'places-{atlas.places_key}.json'
+            found = (paths.read_json(cache) or {}).get('places')
+            if not isinstance(found, list):
+                with (Layered(atlas.folder, atlas.zgw) if atlas.zgw else formats.Romfs(atlas.folder)) as rf:
+                    found = places(rf, formats.sarc(rf.read(atlas.messages_path)))
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                for old in cache.parent.glob('*.json'):
+                    if old.name.startswith(('places-', 'chests-')):
+                        old.unlink(missing_ok=True)
+                paths.write_json(cache, {'places': found})
+            atlas.places = found
+    return atlas.places
+
+
+@route('POST', '/api/map/places')
+def place_list(app, query, body):
+    """Chests, koroks, bosses and the other places from the open map's RomFS."""
     atlas = app.data.get('atlas')
     if not atlas or (body or {}).get('v') != atlas.view['fingerprint']:
         return 409, {'error': 'Reopen the map.'}
-    with app.data.setdefault('chest_lock', threading.Lock()):
-        if atlas.chests is None:
-            cache = app.state / 'map-cache' / f'chests-{atlas.chest_key}.json'
-            atlas.chests = (paths.read_json(cache) or {}).get('chests')
-            if not isinstance(atlas.chests, list):
-                try:
-                    with (Layered(atlas.folder, atlas.zgw) if atlas.zgw else formats.Romfs(atlas.folder)) as rf:
-                        atlas.chests = chests(rf, formats.sarc(rf.read(atlas.messages_path)))
-                except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
-                    return 422, {'error': f'Cannot read the chests. {e}'}
-                cache.parent.mkdir(parents=True, exist_ok=True)
-                for old in cache.parent.glob('chests-*.json'):
-                    old.unlink(missing_ok=True)
-                paths.write_json(cache, {'chests': atlas.chests})
-    return 200, {'chests': atlas.chests}
+    try:
+        return 200, {'places': load_places(app, atlas)}
+    except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
+        return 422, {'error': f'Cannot read the places. {e}'}
 
 
 # The player's own marks: place or chest ID -> done (True) or not done (False). A mark overrides what the save says.
@@ -646,7 +626,7 @@ def read_marks(state):
                        'resolved': {k: v for k, v in done.items() if isinstance(k, str) and isinstance(v, str)}}}
 
 
-def legacy_target(old, places, chests):
+def legacy_target(old, markers, found):
     """Our ID for an old map's marker ID, or None while it does not resolve on the open map.
 
     ZGW chests (zgw:<actor hash in hex>) match a chest by its actor hash. Discovered locations
@@ -656,11 +636,11 @@ def legacy_target(old, places, chests):
     m = re.fullmatch(r'zgw:([0-9a-f]{16})', old)
     if m:
         uid = str(int(m.group(1), 16))
-        hits = [c['id'] for c in chests or () if c['id'].rsplit('/', 1)[-1] == uid]
+        hits = [c['id'] for c in found or () if c.get('kind') == 'Chest' and c['id'].rsplit('/', 1)[-1] == uid]
         return hits[0] if len(hits) == 1 else None
     m = re.fullmatch(r'rom:loc:([A-Za-z0-9_]+)', old)
     if m:
-        hits = [p['id'] for p in places if p.get('location') == m.group(1)]
+        hits = [p['id'] for p in markers if p.get('location') == m.group(1)]
         return hits[0] if len(hits) == 1 else None
     return None
 
@@ -674,7 +654,7 @@ def resolve_legacy(state, atlas):
         return data
     changed = False
     for old, done in list(pending.items()):
-        new = legacy_target(old, atlas.view['markers'], atlas.chests)
+        new = legacy_target(old, atlas.view['markers'], atlas.places)
         if new:
             data['marks'].setdefault(new, done)
             data['legacy']['resolved'][old] = new

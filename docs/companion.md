@@ -100,10 +100,16 @@ folder…** and pick the `romfs` folder inside the ZGW mod. The companion never 
 ZGW's chests say **Added by ZGW**, and a link to one tells you to switch to **Vanilla + ZGW** when vanilla
 is shown. A ZGW release for another game version is refused; **Open vanilla map** keeps you browsing.
 
-**Treasure Chest** (under Collectibles & Treasure) adds every chest from your RomFS, named by its contents; the first time takes a few
-seconds. Whether a chest is opened is not read from the save yet. **Hero Path** draws the chosen slot's
-recorded route on the current layer, with a dot at the newest point.
-An unknown visit means the slot did not supply a verified flag.
+Besides the named places, the map reads every chest (named by its contents), Korok seed, bubbulfrog, Hudson
+sign, Sage's Will, Old Map, Yiga schematic, schema stone, Dragon's Tear, stone tablet, Great Fairy, device
+dispenser, overworld boss, Lynel, cooking pot and cherry tree from your RomFS; the first time takes a few
+seconds. A selected Korok shows its puzzle and, for flower trails, races and Korok friends, its path; from the
+closest zooms every shown Korok's path is drawn. With a save chosen, each place says what the save records:
+a shrine cleared or only found (an amber dot), a lightroot lit, a tower unlocked, a chest opened, a seed found,
+a boss defeated, a cave visited. Lynels, cooking pots and cherry trees are not recorded by the game; mark
+them yourself. **Progress** counts, per category, what the save (or your marks) has done. **Hero Path** draws
+the chosen slot's recorded route on the current layer, with a dot at the newest point. A place the slot has
+no flag for says so.
 
 Click a place or chest to **Mark as done** or **Mark as not done**; your mark wins over the save, and
 **Hide done places** hides them. Players of the old ZGW map edition can bring its progress and settings over

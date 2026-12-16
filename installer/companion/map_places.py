@@ -1,0 +1,320 @@
+"""Places from the map units of the player's RomFS: chests by their contents, koroks with their puzzle paths, overworld
+bosses, Lynels, Hudson signs, Great Fairies, dragon's tears, bubbulfrogs, schema stones and device dispensers. Ported
+from our own builder for the old ZGW map (tools/compendium-patcher/lib/build_markers.py, extract_map_data), without
+its Zelda Dungeon matching: every place here comes from the game files alone.
+
+Each place carries track = [rule, key], how a save says it is done (api_map.save_state):
+  nz      the flag named key is not 0 (a bool, int or enum)
+  open    the enum flag key is Open (lightroots)
+  shrine  the enum flag key is Clear (done) or Open/Enter (found but not cleared)
+  clear   the enum flag key is Clear (Korok friends)
+  guid    the actor hash key is in the save's list of 64-bit keys (opened chests, Hudson signs)
+  armor   guid, or the flag IsGet.<armor> once that piece was ever obtained: [rule, hash, flag]
+"""
+import math
+import struct
+import re
+
+from . import map_formats as formats
+
+# Overworld bosses by the species part of their actor name.
+BOSSES = {'Giant': 'Hinox', 'Golem': 'Stone Talus', 'Sandworm': 'Molduga', 'Zonau': 'Flux Construct',
+          'Mogurudo': 'Frox', 'Drake': 'Gleeok'}
+KOROK_PUZZLES = {
+    None: 'Lift the rock', 1: 'Glowing light', 2: 'Dive through the light', 3: 'Flower trail',
+    4: 'Race to the goal', 5: 'Moving light', 6: 'Complete the rock pattern', 7: 'Offering plate',
+    8: 'Pinwheel balloons', 9: 'Shoot the balloon', 10: 'Hanging acorn', 11: 'Land on the target',
+    12: 'Provide shelter', 13: 'Repair the roof', 15: 'Block puzzle', 17: 'Catch the light',
+    18: 'Touch the target', 19: 'Catch the seed', 20: 'Pull the plug', 23: 'Through the roof',
+    24: 'Boulder stand', 25: 'Ring the bell',
+}
+# Schema stones stand at a Steward Construct forge or a Depths camp; the draft names the LocationArea place.
+SCHEMA_STONES = {
+    'Obj_AutoBuilderDraft_00': 'SmeltShopGolem_10', 'Obj_AutoBuilderDraft_01': 'MinusField_Rito',
+    'Obj_AutoBuilderDraft_02': 'SmeltShopGolem_01', 'Obj_AutoBuilderDraft_03': 'SmeltShopGolem_03',
+    'Obj_AutoBuilderDraft_04': 'MinusField_Hateno', 'Obj_AutoBuilderDraft_05': 'SmeltShopGolem_09',
+    'Obj_AutoBuilderDraft_06': 'SmeltShopGolem_06', 'Obj_AutoBuilderDraft_07': 'SmeltShopGolem_02',
+    'Obj_AutoBuilderDraft_08': 'SmeltShopGolem_07', 'Obj_AutoBuilderDraft_09': 'MinusField_Goron',
+    'Obj_AutoBuilderDraft_10': 'MinusField_StartPoint', 'Obj_AutoBuilderDraft_11': 'MinusField_StartPoint',
+}
+# The single tables the scan reads besides the map units; their index entries key the companion's cache of places.
+TABLES = ('GameData/GameDataList.Product.', 'RSDB/PouchActorInfo.', 'Banc/MainField/LocationArea/',
+          'Banc/MinusField/LocationArea/', 'Banc/MainField/RecycleBox/', 'Banc/MinusField/RecycleBox/',
+          'Banc/MainField/HiddenKorok/')
+UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
+                   r'\.bcett\.byml\.zs')
+
+
+def _near(points, target, limit=None):
+    best = min(points, key=lambda p: math.dist(p, target), default=None)
+    return best if best is not None and (limit is None or math.dist(best, target) <= limit) else None
+
+
+def _flower_trails(flowers, radius=60.0):
+    """Korok chase flowers grouped by distance, each group ordered from its first flower (type 1) onwards."""
+    seen, trails = [False] * len(flowers), []
+    for start in range(len(flowers)):
+        if seen[start]:
+            continue
+        group, queue = [], [start]
+        seen[start] = True
+        while queue:
+            u = queue.pop()
+            group.append(u)
+            for v in range(len(flowers)):
+                if not seen[v] and math.dist(flowers[u][0], flowers[v][0]) < radius:
+                    seen[v] = True
+                    queue.append(v)
+        cur = next((i for i in group if flowers[i][1] == 1), group[0])
+        order, rest = [cur], set(group) - {cur}
+        while rest:
+            cur = min(rest, key=lambda i: math.dist(flowers[cur][0], flowers[i][0]))
+            order.append(cur)
+            rest.remove(cur)
+        trails.append([flowers[i][0] for i in order])
+    return trails
+
+
+def scan(rf, messages, layer_of):
+    """All places of the map units. layer_of(field, kind, x, y, z) -> 'S', 'G' or 'U'."""
+    def names(path):
+        blob = messages.get(path)
+        return formats.msbt(blob) if blob is not None else {}
+
+    pouch_names = names('ActorMsg/PouchContent.msbt')
+    places_msg = {**names('LocationMsg/Location.msbt'), **names('LocationMsg/Dungeon.msbt')}
+    npc_names = names('ActorMsg/Npc.msbt')
+    draft_names = names('ActorMsg/AutoBuilderDraft.msbt')
+    book_names = names('ActorMsg/PictureBook.msbt')
+    def table(prefix, suffix='.byml.zs'):
+        hits = rf.find(prefix, suffix)
+        return formats.byml(rf.read(hits[-1])) if hits else None
+
+    gd = (table('GameData/GameDataList.Product.') or {}).get('Data') or {}
+    flags = {e['Hash'] for e in gd.get('Bool') or []} | {e['Hash'] for e in gd.get('Enum') or []}
+    from .saves import murmur3
+
+    def has(flag):
+        return murmur3(flag) in flags
+
+    pouch = table('RSDB/PouchActorInfo.') or []
+    old_maps = {r['__RowId']: r['TreasureMapContent'].rsplit('/', 1)[-1].split('.')[0]
+                for r in pouch if r.get('TreasureMapContent')}
+
+    def label(actor):
+        tokens = actor.split('_')
+        while tokens:
+            hit = pouch_names.get('_'.join(tokens) + '_Name')
+            if hit:
+                return hit
+            tokens.pop()
+        return ''
+
+    out = {}
+
+    def add(key, field, cat, name, pos, track=None, kind=None, layer=None, **extra):
+        x, y, z = (float(v) for v in pos)
+        if not all(math.isfinite(v) for v in (x, y, z)) or key in out:
+            return
+        out[key] = dict(id=key, name=name, cat=cat, kind=kind or cat, layer=layer or layer_of(field, cat, x, y, z),
+                        x=round(x, 2), y=round(y, 2), z=round(z, 2), track=track, **extra)
+
+    # LocationArea: bubbulfrog caves, dragon's tear regions and the places schema stones name.
+    place_at, tear_regions = {}, {}
+    for field in ('MainField', 'MinusField'):
+        areas = table(f'Banc/{field}/LocationArea/{field}.locationarea') or {}
+        for category, rows in areas.items():
+            for row in rows or []:
+                loc = row['LocationName'].rsplit('/', 1)[-1].split('.')[0]
+                coords = row.get('Trans') or []
+                if not coords:
+                    continue
+                place_at.setdefault(loc, (field, coords[0]))
+                frogs = row.get('CaveMarkerInfo') or []
+                if frogs and category.startswith('CaveEntrance'):
+                    add(f'{field}/Bubbulfrog/{loc}', field, 'Bubbulfrog', places_msg.get(loc) or loc, frogs[0]['Trans'],
+                        ['nz', f'IsGetCaveMasterMedal.{loc}'], sub='Bubbulfrog')
+                if category == 'DragonTears':
+                    fallback = f"Dragon's Tear {int(loc[-2:])}" if loc[-2:].isdigit() else loc
+                    tear_regions[loc] = (places_msg.get(loc) or fallback, coords[0])
+        boxes = table(f'Banc/{field}/RecycleBox/{field}.recyclebox') or {}
+        for box, entry in boxes.items():
+            add(f'{field}/Dispenser/{box}', field, 'Device Dispenser', 'Device Dispenser', entry['Trans'],
+                ['nz', f'RecycleBoxData.{box}.IsVisit'])
+
+    # The map units, once each actor hash. A unit the mod replaces may add actors: those are mod-only.
+    modded = getattr(rf, 'modded', {})
+    seen, korok_types, flowers, starts, goals, pots, carry, tears, fairies, frogs = (set(), {}, [], [], [], [], {}, [], {}, {})
+    for path in rf.find('Banc/', '.bcett.byml.zs'):
+        m = UNITS.fullmatch(path)
+        if not m:
+            continue
+        field, sky = m.group(1), m.group(2) == 'Sky'
+        vanilla = None
+        if path in modded:
+            original = rf.read_vanilla(path)
+            vanilla = {a.get('Hash') for a in ((formats.byml(original) or {}).get('Actors') or [])} if original else set()
+        for actor in (formats.byml(rf.read(path)) or {}).get('Actors') or []:
+            gyaml, uid, trans = actor.get('Gyaml') or '', actor.get('Hash'), actor.get('Translate')
+            if not uid or not trans or uid in seen:
+                continue
+            seen.add(uid)
+            dyn = actor.get('Dynamic') or {}
+            only_mod = vanilla is not None and uid not in vanilla
+            prefix = 'ZGW/' if only_mod else ''
+            source = 'ZGW' if only_mod else 'vanilla'
+            layer = 'S' if sky else None
+            if gyaml.startswith('TBox_'):
+                drop = str(dyn.get('Drop__DropActor') or '')
+                track, extra = ['guid', str(uid)], {}
+                if only_mod:
+                    cat = 'ZGW Custom Chest'
+                elif drop == 'Obj_SageWill':
+                    cat = "Sage's Will"
+                elif drop in old_maps:
+                    cat, track = 'Old Map', ['nz', f'IsFindTreasureMap.{old_maps[drop]}']
+                elif drop.startswith('Obj_AutoBuilderDraftAssassin_'):
+                    cat, track = 'Yiga Schematic', ['nz', f'ReadyMadeAutoBuilderDraft.{drop}.IsOwned']
+                elif drop.startswith('Armor_'):
+                    cat, track = 'Armor', ['armor', str(uid), f'IsGet.{drop}']
+                else:
+                    cat = 'Treasure Chest'
+                name = draft_names.get(f'{drop}_Name') if cat == 'Yiga Schematic' else None
+                add(f'{prefix}{field}/TBox/{uid}', field, cat, name or label(drop) or 'Treasure chest', trans, track,
+                    kind='Chest', layer=layer, source=source, reward=drop, **extra)
+            elif gyaml.startswith('Enemy_Lynel'):
+                add(f'{prefix}{field}/Lynel/{uid}', field, 'Lynel', book_names.get(gyaml.replace('_Boss', '') + '_Name') or 'Lynel',
+                    trans, layer=layer, source=source)
+            elif gyaml.startswith('Enemy_') and gyaml.split('_', 2)[1] in BOSSES:
+                if has(f'IsDefeatBossEnemy.{uid}'):
+                    cat = BOSSES[gyaml.split('_', 2)[1]]
+                    add(f'{prefix}{field}/Boss/{uid}', field, cat, book_names.get(gyaml + '_Name') or cat, trans,
+                        ['nz', f'IsDefeatBossEnemy.{uid}'], layer=layer, source=source)
+            elif gyaml.startswith('Enemy_CaveMaster'):
+                frogs.setdefault(dyn.get('LocationName', ''), (field, trans))
+            elif gyaml == 'Npc_CraftSignboard001':
+                add(f'{prefix}{field}/Sign/{uid}', field, 'Hudson Sign', 'Hudson construction sign', trans, ['guid', str(uid)],
+                    layer=layer, source=source)
+            elif gyaml in ('Npc_HiddenKorokFly', 'Npc_HiddenKorokGround'):
+                korok_types[uid] = dyn.get('HideType')
+            elif gyaml == 'Obj_Plant_Korok_A_01':
+                flowers.append((trans, dyn.get('TrackingFlowerType')))
+            elif gyaml == 'FldObj_KorokStartingBlock_A_01':
+                starts.append(trans)
+            elif gyaml == 'FldObj_KorokGoalBlock_A_02':
+                goals.append(trans)
+            elif gyaml == 'Obj_KorokPotFixedVine_A_01':
+                pots.append(trans)
+            elif gyaml in ('KorokCarry_Destination', 'KorokCarryPassenger_Pair'):
+                carry[uid] = (gyaml, trans, [link.get('Dst') for link in actor.get('Links') or []])
+            elif gyaml == 'FldObj_DragonTears_01':
+                tears.append(trans)
+            elif re.fullmatch(r'Npc_DressFairy_\d\d', gyaml):
+                fairies.setdefault(gyaml, trans)
+            elif gyaml == 'FldObj_CliffHorseGod_A_01' and has('IsAppear_HorseGod'):
+                add(f'MainField/GreatFairy/HorseGod', 'MainField', 'Great Fairy', npc_names.get('Npc_HorseGod_Name') or 'Malanya',
+                    trans, ['nz', 'IsAppear_HorseGod'], sub='Horse god')
+            elif re.fullmatch(r'Obj_ResearcherNotes_A_\d\d', gyaml):
+                flag = gyaml + '_Generation'
+                add(f'{prefix}{field}/Tablet/{uid}', field, 'Stone Tablet', 'Stone tablet', trans,
+                    ['nz', flag] if has(flag) else None, layer=layer, source=source, sub=f'Tablet {int(gyaml[-2:])}')
+            elif gyaml.startswith('Item_CookSet'):
+                add(f'{prefix}{field}/Pot/{uid}', field, 'Cooking Pot', 'Cooking pot', trans, layer=layer, source=source)
+            elif gyaml.startswith('Obj_TreeCherry_A_01'):
+                add(f'{prefix}{field}/Cherry/{uid}', field, 'Cherry Tree', 'Cherry tree', trans, layer=layer, source=source)
+
+    for loc, (field, pos) in sorted(frogs.items()):
+        if loc and has(f'IsGetCaveMasterMedal.{loc}'):
+            add(f'{field}/Bubbulfrog/{loc}', field, 'Bubbulfrog', places_msg.get(loc) or loc, pos,
+                ['nz', f'IsGetCaveMasterMedal.{loc}'], sub='Bubbulfrog')
+    for tear, (title, near) in sorted(tear_regions.items()):
+        if has(f'Complete_{tear}'):
+            add(f'MainField/DragonTear/{tear}', 'MainField', "Dragon's Tear", title, _near(tears, near, 600.0) or near,
+                ['nz', f'Complete_{tear}'])
+    for actor, pos in sorted(fairies.items()):
+        if has(f'IsAppear_{actor[4:]}'):
+            add(f'MainField/GreatFairy/{actor}', 'MainField', 'Great Fairy', npc_names.get(f'{actor}_Name') or 'Great Fairy',
+                pos, ['nz', f'IsAppear_{actor[4:]}'])
+    for draft, place in SCHEMA_STONES.items():
+        if place in place_at:
+            field, pos = place_at[place]
+            add(f'{field}/SchemaStone/{draft}', field, 'Schema Stone', draft_names.get(f'{draft}_Name') or 'Schema stone', pos,
+                ['nz', f'ReadyMadeAutoBuilderDraft.{draft}.IsOwned'])
+
+    # Koroks: the hidden ones and the pairs of Korok friends, from the game's own korok table.
+    koroks = table('Banc/MainField/HiddenKorok/MainField.hiddenkorok') or {}
+    trails = _flower_trails(flowers)
+    pairs = []
+    for gyaml, origin, targets in carry.values():
+        if gyaml == 'KorokCarryPassenger_Pair':
+            peer = next((carry[t] for t in targets if t in carry and carry[t][0] == 'KorokCarry_Destination'), None)
+            if peer:
+                pairs.append((origin, peer[1]))
+    for raw, pos in (koroks.get('HiddenKorok') or {}).items():
+        hide = korok_types.get(int(raw))
+        sub, path = KOROK_PUZZLES.get(hide, 'Korok seed'), None
+        if hide == 10 and _near(pots, pos, 30.0) is not None:
+            sub = 'Acorn in a hole'
+        elif hide == 3 and trails:
+            path = min(trails, key=lambda t: math.dist(t[-1], pos)) + [pos]
+        elif hide == 4 and starts:
+            path = [_near(starts, pos), pos]
+        elif hide == 11 and starts and goals:
+            path = [_near(starts, pos), _near(goals, pos)]
+        add(f'MainField/Korok/{raw}', 'MainField', 'Korok Seed', 'Korok seed', pos, ['nz', f'IsAppearKorok.{raw}'], sub=sub,
+            path=[[round(p[0], 1), round(p[2], 1)] for p in path] if path else None)
+    for raw, pos in (koroks.get('CarryKorok') or {}).items():
+        pair = _near([p[1] for p in pairs], pos, 5.0)
+        start = next((p[0] for p in pairs if p[1] is pair), None) if pair else None
+        add(f'MainField/KorokFriends/{raw}', 'MainField', 'Korok Seed', 'Korok friends', pos, ['clear', f'KorokCarryProgress.{raw}'],
+            sub='Bring the Korok to its friend', path=[[round(start[0], 1), round(start[2], 1)], [round(pos[0], 1), round(pos[2], 1)]] if start else None)
+    return sorted(out.values(), key=lambda p: (p['cat'], p['name'], p['id']))
+
+
+# Enum values in progress.sav are the murmur3 hashes of their names.
+CLEAR, OPEN, ENTER = 1654019904, 404286466, 2121473774
+# bool64key entry whose value is the offset of a list of u64 actor hashes ending in 0: the actors the save remembers
+# as used for good (opened chests, Hudson signs). Read the same way by the old ZGW map (save-format.mjs).
+GUID_LIST = 0xa3db7114
+
+
+def guids(progress):
+    """The save's set of used actor hashes; None when the save has no list or it runs off the end."""
+    where = progress.index.get(GUID_LIST)
+    if not where or where[0] != 'bool64key':
+        return None
+    at = struct.unpack_from('<I', progress.data, where[1] + 4)[0]
+    if at < progress.data_offset or at % 4:
+        return None
+    found = set()
+    for at in range(at, len(progress.data) - 7, 8):
+        value = struct.unpack_from('<Q', progress.data, at)[0]
+        if not value:
+            return found
+        found.add(value)
+    return None
+
+
+def state(progress, used, track):
+    """'done', 'found' (a shrine entered, not cleared), 'open' (not done) or None when the save says nothing."""
+    rule, key = track[0], track[1]
+    if rule in ('guid', 'armor'):
+        if used is not None and int(key) in used:
+            return 'done'
+        if rule == 'armor':
+            value = progress.get(track[2])
+            if value is not None:
+                return 'done' if value else 'open'
+        return None if used is None else 'open'
+    value = progress.get(key)
+    if value is None:
+        return None
+    if rule == 'nz':
+        return 'done' if value else 'open'
+    if rule == 'open':
+        return 'done' if value == OPEN else 'open'
+    if rule == 'clear':
+        return 'done' if value == CLEAR else 'open'
+    if rule == 'shrine':
+        return 'done' if value == CLEAR else 'found' if value in (OPEN, ENTER) else 'open'
+    return None

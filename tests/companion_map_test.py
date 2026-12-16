@@ -118,11 +118,21 @@ class MapTest(unittest.TestCase):
         for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
             self.assertEqual(layer[name], 'S', name)
         self.assertEqual(layer['Sitsum Shrine'], 'G')
-        status, reply = api_map.chest_list(app, {}, {'v': view['fingerprint']})
+        status, reply = api_map.place_list(app, {}, {'v': view['fingerprint']})
         self.assertEqual(status, 200, reply)
-        self.assertGreater(len(reply['chests']), 1300)
-        self.assertEqual(len({c['id'] for c in reply['chests']}), len(reply['chests']))
-        self.assertTrue({'S', 'G', 'U'} <= {c['layer'] for c in reply['chests']})
+        found = reply['places']
+        self.assertEqual(len({c['id'] for c in found}), len(found))
+        count = lambda cat: sum(1 for c in found if c['cat'] == cat)
+        self.assertGreater(sum(1 for c in found if c['kind'] == 'Chest'), 1300)
+        self.assertTrue({'S', 'G', 'U'} <= {c['layer'] for c in found if c['kind'] == 'Chest'})
+        # The game's own counts: 800 hidden Koroks and 100 pairs of Korok friends, 147 bubbulfrogs, 81 Hudson signs,
+        # 20 Sage's Wills, 12 Dragon's Tears, 12 stone tablets and 12 schema stones.
+        self.assertEqual(count('Korok Seed'), 900)
+        for cat, n in (('Bubbulfrog', 147), ('Hudson Sign', 81), ("Sage's Will", 20), ("Dragon's Tear", 12),
+                       ('Stone Tablet', 12), ('Schema Stone', 12)):
+            self.assertEqual(count(cat), n, cat)
+        self.assertGreater(sum(1 for c in found if c['cat'] == 'Korok Seed' and c.get('path')), 150)
+        self.assertTrue(all(c['track'] for c in found if c['cat'] not in ('Lynel', 'Cooking Pot', 'Cherry Tree')))
         self.assertFalse(self.probes)
         # Widely separated, non-collinear landmarks per layer land on their structure: tan island art on Sky,
         # brown mine or coliseum art on Depths. With z flipped every one of them lands on cloud or bare floor.
@@ -232,48 +242,89 @@ class MapTest(unittest.TestCase):
         self.assertEqual({p[2] for p in points}, {'S', 'G', 'U'})
         self.assertTrue(all(abs(p[0]) <= 6000 and abs(p[1]) <= 5000 for p in points))
 
-    def test_chests(self):
+    def test_places(self):
+        mm = api_map.saves.murmur3
         units = {'Banc/MainField/A-1_Static.bcett.byml.zs': [
                      dict(Gyaml='TBox_Field_Stone', Hash=11, Translate=[1, 900, 2], Dynamic={'Drop__DropActor': 'Weapon_Bow_017'}),
                      dict(Gyaml='TBox_Field_Stone', Hash=12, Translate=[1, 100, 2], Dynamic={'Drop__DropActor': 'Obj_Gem_Ruby'}),
-                     dict(Gyaml='Enemy_Bokoblin', Hash=13, Translate=[0, 0, 0])],
+                     dict(Gyaml='TBox_Field_Stone', Hash=17, Translate=[3, 100, 2], Dynamic={'Drop__DropActor': 'Armor_001_Head'}),
+                     dict(Gyaml='TBox_Field_Stone', Hash=18, Translate=[4, 100, 2], Dynamic={'Drop__DropActor': 'Obj_SageWill'}),
+                     dict(Gyaml='Enemy_Bokoblin', Hash=13, Translate=[0, 0, 0]),
+                     dict(Gyaml='Enemy_Giant_Junior', Hash=20, Translate=[5, 5, 5]),
+                     dict(Gyaml='Enemy_Giant_Junior', Hash=21, Translate=[6, 5, 5]),   # no defeat flag: not a boss
+                     dict(Gyaml='Enemy_Lynel_Dark', Hash=22, Translate=[7, 5, 5]),
+                     dict(Gyaml='Npc_CraftSignboard001', Hash=23, Translate=[8, 5, 5]),
+                     dict(Gyaml='Npc_HiddenKorokGround', Hash=30, Translate=[9, 5, 5], Dynamic={'HideType': 4}),
+                     dict(Gyaml='FldObj_KorokStartingBlock_A_01', Hash=31, Translate=[100, 5, 100])],
                  'Banc/MainField/Sky/X.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=14, Translate=[5, 50, 5])],
                  'Banc/MinusField/B-2_Dynamic.bcett.byml.zs': [dict(Gyaml='TBox_Dungeon', Hash=11, Translate=[9, 9, 9]),
                                                                 dict(Gyaml='TBox_Dungeon', Hash=15, Translate=[9, -500, 9])],
                  'Banc/MainField/Other/Y.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=16, Translate=[0, 0, 0])]}
+        tables = {'GameData/GameDataList.Product.100.byml.zs': {'Data': {'Bool': [{'Hash': mm('IsDefeatBossEnemy.20')}]}},
+                  'Banc/MainField/HiddenKorok/MainField.hiddenkorok.byml.zs': {'HiddenKorok': {'30': [9, 5, 5]}}}
 
         class Rf:
-            def find(self, prefix):
-                return sorted(units)
+            def find(self, prefix, suffix=''):
+                return sorted(p for p in {**units, **tables} if p.startswith(prefix) and p.endswith(suffix))
 
             def read(self, path):
                 return path
 
-        with patch.object(api_map.formats, 'byml', side_effect=lambda path: {'Actors': units[path]}), \
+        with patch.object(api_map.formats, 'byml', side_effect=lambda path: tables.get(path) or {'Actors': units[path]}), \
                 patch.object(api_map.formats, 'msbt', return_value={'Weapon_Bow_017_Name': 'Great Eagle Bow'}):
-            found = {c['id']: c for c in api_map.chests(Rf(), {'ActorMsg/PouchContent.msbt': b''}, ground=lambda x, z: 300)}
-        self.assertEqual(set(found), {'MainField/TBox/11', 'MainField/TBox/12', 'MainField/TBox/14', 'MinusField/TBox/15'})
+            found = {c['id']: c for c in api_map.places(Rf(), {'ActorMsg/PouchContent.msbt': b''}, ground=lambda x, z: 300)}
+        self.assertEqual(set(found), {'MainField/TBox/11', 'MainField/TBox/12', 'MainField/TBox/14', 'MinusField/TBox/15',
+                                      'MainField/TBox/17', 'MainField/TBox/18', 'MainField/Boss/20', 'MainField/Lynel/22',
+                                      'MainField/Sign/23', 'MainField/Korok/30'})
         self.assertEqual((found['MainField/TBox/11']['name'], found['MainField/TBox/11']['layer']), ('Great Eagle Bow', 'S'))
         self.assertEqual((found['MainField/TBox/12']['name'], found['MainField/TBox/12']['layer']), ('Treasure chest', 'G'))
         self.assertEqual(found['MainField/TBox/14']['layer'], 'S')
         self.assertEqual(found['MinusField/TBox/15']['layer'], 'U')
+        self.assertEqual([found[k]['cat'] for k in ('MainField/TBox/17', 'MainField/TBox/18', 'MainField/Boss/20')],
+                         ['Armor', "Sage's Will", 'Hinox'])
+        self.assertEqual(found['MainField/TBox/17']['track'], ['armor', '17', 'IsGet.Armor_001_Head'])
+        self.assertEqual(found['MainField/Korok/30']['sub'], 'Race to the goal')
+        self.assertEqual(found['MainField/Korok/30']['path'], [[100.0, 100.0], [9.0, 5.0]])
+        self.assertEqual(found['MainField/Korok/30']['track'], ['nz', 'IsAppearKorok.30'])
 
-    def test_chest_cache_follows_map(self):
+    def test_save_states(self):
+        """A save's verdict on each track rule; the actor list behind bool64key ends at its first 0."""
+        mm, places = api_map.saves.murmur3, api_map.map_places
+        values = {mm('IsAppearKorok.1'): 1, mm('DungeonState.A'): places.ENTER, mm('DungeonState.B'): places.CLEAR,
+                  mm('ArrivalPointState.C'): places.OPEN, mm('KorokCarryProgress.2'): 7, mm('IsGet.Armor_001_Head'): 0}
+        progress = SimpleNamespace(get=lambda key: values.get(mm(key)), data=b'\0' * 8 + struct.pack('<3Q', 5, 9, 0),
+                                   data_offset=8, index={places.GUID_LIST: ('bool64key', 0)})
+        progress.data = struct.pack('<II', 0, 8) + progress.data[8:]
+        used = places.guids(progress)
+        self.assertEqual(used, {5, 9})
+        cases = [(['nz', 'IsAppearKorok.1'], 'done'), (['nz', 'IsAppearKorok.3'], None), (['shrine', 'DungeonState.A'], 'found'),
+                 (['shrine', 'DungeonState.B'], 'done'), (['open', 'ArrivalPointState.C'], 'done'),
+                 (['clear', 'KorokCarryProgress.2'], 'open'), (['guid', '9'], 'done'), (['guid', '4'], 'open'),
+                 (['armor', '4', 'IsGet.Armor_001_Head'], 'open'), (['armor', '5', 'IsGet.Armor_001_Head'], 'done')]
+        for track, want in cases:
+            self.assertEqual(places.state(progress, used, track), want, track)
+        self.assertIsNone(places.state(progress, None, ['guid', '9']))
+        progress.data = progress.data[:16]   # no terminating 0
+        self.assertIsNone(places.guids(progress))
+
+    def test_place_cache_follows_map(self):
         app = self.isolated()
-        atlas = unittest.mock.Mock(view={'fingerprint': 'f'}, chest_key='k1', chests=None, folder=self.folder,
+        atlas = unittest.mock.Mock(view={'fingerprint': 'f'}, places_key='k1', places=None, folder=self.folder,
                                    messages_path='m', zgw=None)
         app.data['atlas'] = atlas
-        self.assertEqual(api_map.chest_list(app, {}, {'v': 'old'})[0], 409)
+        (self.state / 'map-cache').mkdir(parents=True)
+        (self.state / 'map-cache' / 'chests-old.json').write_text('{}', encoding='utf-8')   # an older companion's
+        self.assertEqual(api_map.place_list(app, {}, {'v': 'old'})[0], 409)
         with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), \
-                patch.object(api_map, 'chests', return_value=[{'id': 'a'}]) as built:
-            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'}), (200, {'chests': [{'id': 'a'}]}))
-            atlas.chests = None
-            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'})[1]['chests'], [{'id': 'a'}])
+                patch.object(api_map, 'places', return_value=[{'id': 'a'}]) as built:
+            self.assertEqual(api_map.place_list(app, {}, {'v': 'f'}), (200, {'places': [{'id': 'a'}]}))
+            atlas.places = None
+            self.assertEqual(api_map.place_list(app, {}, {'v': 'f'})[1]['places'], [{'id': 'a'}])
             self.assertEqual(built.call_count, 1)   # the second open used the cache file
-            atlas.chests, atlas.chest_key = None, 'k2'
-            api_map.chest_list(app, {}, {'v': 'f'})
+            atlas.places, atlas.places_key = None, 'k2'
+            api_map.place_list(app, {}, {'v': 'f'})
             self.assertEqual(built.call_count, 2)
-        self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['chests-k2.json'])
+        self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['places-k2.json'])
 
     def tiny_romfs(self, files):
         folder = self.root / 'tiny'
@@ -358,16 +409,16 @@ class MapTest(unittest.TestCase):
         self.assertEqual({m['id'] for m in mod['markers']}, set(names))          # places keep their IDs
         renamed = [m for m in mod['markers'] if m['name'] != names[m['id']]]
         self.assertTrue(renamed)
-        modded = api_map.chest_list(app, {}, {'v': mod['fingerprint']})[1]['chests']
+        modded = api_map.place_list(app, {}, {'v': mod['fingerprint']})[1]['places']
         only = [c for c in modded if c['id'].startswith('ZGW/')]
         self.assertTrue(only and all(c['source'] == 'ZGW' for c in only))
         status, back = api_map.open_map(app, {}, {'source': 'vanilla'})
-        plain = api_map.chest_list(app, {}, {'v': back['fingerprint']})[1]['chests']
+        plain = api_map.place_list(app, {}, {'v': back['fingerprint']})[1]['places']
         self.assertFalse([c for c in plain if c['id'].startswith('ZGW/')])
         self.assertEqual(len(plain), len(modded) - len(only))
         status, again = api_map.open_map(app, {}, {'source': 'zgw'})
         self.assertEqual(again['fingerprint'], mod['fingerprint'])
-        self.assertEqual(len(api_map.chest_list(app, {}, {'v': again['fingerprint']})[1]['chests']), len(modded))
+        self.assertEqual(len(api_map.place_list(app, {}, {'v': again['fingerprint']})[1]['places']), len(modded))
 
     def test_rapid_switches_keep_the_newest_or_the_working_map(self):
         app = self.isolated()
@@ -436,7 +487,7 @@ replies = [api_map.open_map(app, {}, {})[0], api_map.prefs(app, {}, None)[0], ap
 if romfs:
     status, view = api_map.open_map(app, {}, {'folder': romfs})
     replies.append(status)
-    replies.append(api_map.chest_list(app, {}, {'v': view.get('fingerprint')})[0])
+    replies.append(api_map.place_list(app, {}, {'v': view.get('fingerprint')})[0])
 print(json.dumps({'replies': replies, 'seen': seen}))
 """
         r = subprocess.run([sys.executable, '-c', script, str(ROOT), str(self.state), romfs], capture_output=True,
@@ -492,7 +543,7 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         chest = 'ZGW/MainField/TBox/' + str(int('000e5b2ba5123e00', 16))
         place = lambda i, loc: dict(id=f'MainField/Village/{i}', location=loc, name=loc, layer='G')
         app.data['atlas'] = SimpleNamespace(view={'markers': [place(1, 'Ganos'), place(2, 'Twin'), place(3, 'Twin')]},
-                                            chests=[{'id': 'MainField/TBox/5'}])
+                                            places=[{'id': 'MainField/TBox/5', 'kind': 'Chest'}])
         old = {'manual': {'zgw:000e5b2ba5123e00': True, 'rom:loc:Ganos': True, 'rom:loc:Twin': False,
                           'zd:s:123': True, 'bad': 'yes'},
                'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto',
@@ -519,7 +570,7 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual((self.state / 'map-marks.json').read_bytes(), before)
 
         # The ZGW chest appears once ZGW data is open; the player's newer mark on it stays.
-        app.data['atlas'].chests.append({'id': chest})
+        app.data['atlas'].places.append({'id': chest, 'kind': 'Chest'})
         self.assertEqual(api_map.marks(app, {}, None)[1]['pending'], 2)
         self.assertIs(api_map.marks(app, {}, None)[1]['marks'][chest], False)
         api_map.marks(app, {}, {'id': chest, 'done': None})
