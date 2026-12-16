@@ -19,6 +19,7 @@
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_pass.h"
+#include "vk_beams.h"
 #include "vk_mblur.h"
 #include "vk_shafts.h"
 
@@ -41,6 +42,8 @@ static struct {
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
     uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was rendered in, and its image's
     uint32_t sky_levels;               // level count
+    VkExecTarget shadow;               // the shadow cascades' depth array, and the frame it was last rendered in
+    uint64_t shadow_frame;
     VkSceneCam cam;
     uint64_t c4;
     int pending;
@@ -319,7 +322,10 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.depth = ex->color[0];
             return 0;
         }
-        is_shadow_cascade(ex);
+        if (is_shadow_cascade(ex)) {   // four passes a frame, a layer of one image each
+            S.shadow = ex->depth;
+            S.shadow_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+        }
         if (is_lighting(ex)) {
             S.sun = ex->color[0];
             return 0;
@@ -328,7 +334,8 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // Motion blur needs the camera the plan below keeps, so it asks for that plan too
             S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
                          (vk_scene_any_fx_active() || vk_mblur_wanted()));
-            S.late_c4 = S.depth.image != VK_NULL_HANDLE && (vk_shafts_wanted() || vk_mblur_wanted()) ? S.c4 : 0;
+            S.late_c4 = S.depth.image != VK_NULL_HANDLE &&
+                        (vk_shafts_wanted() || vk_mblur_wanted() || vk_beams_wanted()) ? S.c4 : 0;
             return 0;
         }
         // The sun shafts and the motion blur wait for the sky, the clouds and the transparents the game draws after
@@ -347,6 +354,15 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             j->scene = S.scene;
             j->depth = S.depth;
             j->obj_id = S.obj_id;
+            // For the light beams: this frame's shadow cascades with their matrices and splits (c4 rows 42..58, as
+            // the game's lighting shader reads them), the environment cube when it is fresh, and the view rows
+            uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+            if (S.shadow.img && S.shadow_frame == fr) {
+                j->shadow = S.shadow;
+                memcpy(j->shadow_m, u + 42 * 4, sizeof j->shadow_m);
+            }
+            if (S.sky_cube.img && fr - S.sky_frame <= 3) j->sky_cube = S.sky_cube;
+            memcpy(j->view, u, sizeof j->view);
             j->pc[0] = u[7 * 4 + 0], j->pc[1] = u[8 * 4 + 1], j->pc[2] = u[14 * 4 + 1];
             j->pc[4] = lx / ll, j->pc[5] = ly / ll, j->pc[6] = lz / ll;
             // The motion blur's line: this scene's reprojection, when the scene before it was seen from nearby
@@ -535,6 +551,7 @@ static int vk_scene_any_fx_active(void) {
 void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
     if (j && j->kind == VK_JOB_SCENE_LATE) {
         vk_exec_barrier(ex);
+        vk_beams_exec(ex, j);   // first: light in the air, which the shafts and the blur then work on
         vk_shafts_exec(ex, j);
         vk_mblur_exec(ex, j);   // after the shafts: their light is blurred with the rest
         vk_exec_draw_new_cb(ex);
@@ -616,6 +633,7 @@ void vk_scene_release(void) {
     vk_gtao_release();
     vk_shafts_release();
     vk_mblur_release();
+    vk_beams_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;

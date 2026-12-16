@@ -9,17 +9,17 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | Volume | [`volume`](../settings.md#scheduling-and-host) | slider | 100 | Master volume (0 to 200 percent), applied live. |
-| Music volume | [`volume_music`](../../totk.ini.example#L686) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
-| SFX volume | [`volume_sfx`](../../totk.ini.example#L687) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
-| Voice volume | [`volume_voice`](../../totk.ini.example#L688) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
-| Mute in the background | [`bg_mute`](../../totk.ini.example#L691) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
-| Mute pickup chime | [`mute_pickup_chime`](../../totk.ini.example#L695) | on/off | 0 | Mute the item pickup chime (1 = muted): weapons, items and small keys. |
-| Mute talk cue | [`mute_talk_cue`](../../totk.ini.example#L697) | on/off | 0 | Mute the cue when you press A to talk to someone (1 = muted). |
-| Mute action cue | [`mute_action_cue`](../../totk.ini.example#L700) | on/off | 0 | Mute the cue of every other A-button action (1 = muted): open, examine, take, sit, pray and the rest. |
-| Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L703) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
-| Mute dialogue clicks | [`mute_dialogue_cue`](../../totk.ini.example#L705) | on/off | 0 | Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply. |
-| Speakers | [`audio_channels`](../../totk.ini.example#L708) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
-| Audio Device | [`audio_device`](../../totk.ini.example#L712) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
+| Music volume | [`volume_music`](../../totk.ini.example#L691) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| SFX volume | [`volume_sfx`](../../totk.ini.example#L692) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| Voice volume | [`volume_voice`](../../totk.ini.example#L693) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| Mute in the background | [`bg_mute`](../../totk.ini.example#L696) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
+| Mute pickup chime | [`mute_pickup_chime`](../../totk.ini.example#L700) | on/off | 0 | Mute the item pickup chime (1 = muted): weapons, items and small keys. |
+| Mute talk cue | [`mute_talk_cue`](../../totk.ini.example#L702) | on/off | 0 | Mute the cue when you press A to talk to someone (1 = muted). |
+| Mute action cue | [`mute_action_cue`](../../totk.ini.example#L705) | on/off | 0 | Mute the cue of every other A-button action (1 = muted): open, examine, take, sit, pray and the rest. |
+| Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L708) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
+| Mute dialogue clicks | [`mute_dialogue_cue`](../../totk.ini.example#L710) | on/off | 0 | Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply. |
+| Speakers | [`audio_channels`](../../totk.ini.example#L713) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
+| Audio Device | [`audio_device`](../../totk.ini.example#L717) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
 
 ---
 

@@ -93,6 +93,10 @@ typedef struct VkExecJob {
     VkExecTarget sky_cube;               // scene_fx: the game's environment cube of this frame (vk_scene.c
                                          // vk_scene_plan; no img: none)
     float view[12];                      // scene_fx: the scene's world to view rows (c4 rows 0..2)
+    VkExecTarget shadow;                 // scene_late: the game's shadow cascades of this frame, a D16 array of four
+                                         // layers (vk_scene.c vk_scene_plan; no img: none)
+    float shadow_m[68];                  // scene_late: c4 rows 42..58: a matrix of four rows for each cascade (view
+                                         // space to the map's uv, depth and w), then the three split depths
     VkExecTarget encl;                   // contact: the game's enclosure cube (vk_pass.c vk_pass_is_enclosure; no img: none)
     float pc[16];                        // the march's push constants
     float reproj[16];                    // scene_fx: this frame's view space to the previous scene's clip space, row
