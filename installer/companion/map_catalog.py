@@ -96,29 +96,8 @@ def quests(rf, messages, layer):
 
     def requires(flag):
         h = murmur3(flag)
-        if h in exps:
-            need, todo, seen = set(), [h], set()
-            while todo:
-                cur = todo.pop()
-                if cur in seen or cur not in exps:
-                    continue
-                seen.add(cur)
-                logic['exprs'][str(cur)] = exps[cur]
-                for op in exps[cur]:
-                    arg = op[1] if len(op) > 1 else None
-                    if op[0] == 0 and arg in bools:
-                        logic['bools'][str(arg)] = bools[arg]
-                    elif op[0] in (1, 12) and arg in enums:
-                        logic['enums'][str(arg)] = enums[arg]
-                        if arg in step_quest:
-                            need.add(step_quest[arg])
-                    elif op[0] == 10 and arg is not None:
-                        todo.append(arg)
-            return {'kind': 'exp', 'hash': h, 'quests': sorted(need)}
-        if h in bools:
-            logic['bools'][str(h)] = bools[h]
-            return {'kind': 'bool', 'hash': h, 'quests': []}
-        return {'kind': 'unknown', 'hash': h, 'quests': []}
+        kind, used = _include(h, exps, bools, enums, logic)
+        return {'kind': kind, 'hash': h, 'quests': sorted(step_quest[e] for e in used if e in step_quest)}
 
     def points(node, out):
         if isinstance(node, dict):
@@ -178,6 +157,57 @@ def quests(rf, messages, layer):
             if b['sort'] - a['sort'] == 1:
                 b['after'] = a['id']
     return {'quests': out, 'logic': logic}
+
+
+def _include(h, exps, bools, enums, logic):
+    """Add flag h, a BoolExp with every sub-expression, bool and enum it reads, or a plain bool, to logic.
+    Returns (kind 'exp', 'bool' or 'unknown', the enum hashes it compares)."""
+    if h in exps:
+        used, todo, seen = set(), [h], set()
+        while todo:
+            cur = todo.pop()
+            if cur in seen or cur not in exps:
+                continue
+            seen.add(cur)
+            logic['exprs'][str(cur)] = exps[cur]
+            for op in exps[cur]:
+                arg = op[1] if len(op) > 1 else None
+                if op[0] == 0 and arg in bools:
+                    logic['bools'][str(arg)] = bools[arg]
+                elif op[0] in (1, 12) and arg in enums:
+                    logic['enums'][str(arg)] = enums[arg]
+                    used.add(arg)
+                elif op[0] == 10 and arg is not None:
+                    todo.append(arg)
+        return 'exp', used
+    if h in bools:
+        logic['bools'][str(h)] = bools[h]
+        return 'bool', set()
+    return 'unknown', set()
+
+
+def flag_logic(rf, names):
+    """{'exprs', 'bools', 'enums'} for the GameDataList flags names (Bools or BoolExps), for flag_value."""
+    gd = (_table(rf, 'GameData/GameDataList.Product.') or {}).get('Data') or {}
+    bools = {r['Hash']: int(bool(r.get('DefaultValue', 0))) for r in gd.get('Bool') or []}
+    enums = {r['Hash']: {'order': list(r.get('Values') or []), 'default': r.get('DefaultValue')} for r in gd.get('Enum') or []}
+    exps = {r['Hash']: [list(op) for op in r['Values']] for r in gd.get('BoolExp') or []}
+    logic = {'exprs': {}, 'bools': {}, 'enums': {}}
+    for name in names:
+        _include(murmur3(name), exps, bools, enums, logic)
+    return logic
+
+
+def flag_value(progress, logic, name):
+    """True or False for the flag name in this save, None when neither the save nor the game data says."""
+    h = murmur3(name)
+    if str(h) in logic['exprs']:
+        return _bool_exp(h, progress, logic, {})
+    v = _value(progress, h)
+    if v is None:
+        d = logic['bools'].get(str(h))
+        return None if d is None else bool(d)
+    return v != 0
 
 
 def _value(progress, h):
