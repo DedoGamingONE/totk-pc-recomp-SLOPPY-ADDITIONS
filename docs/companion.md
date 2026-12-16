@@ -113,9 +113,14 @@ current step, which also appears on the map as a Quest Objective) or can be star
 needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,
 the chests that hold it (click to show the chest) and the materials of the next upgrade, counted against your
 pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
-placed: turn entries on to draw them as coloured dots. **Hero Path** draws
-the chosen slot's recorded route on the current layer, with a dot at the newest point. A place the slot has
-no flag for says so.
+placed: turn entries on to draw them as coloured dots. **Hero's Path** draws
+the chosen slot's recorded route on the current layer, with a dot at the newest point and red crosses where Link
+died. Its playback replays the journey: drag the timeline or play it forwards or backwards at 1× (a minute of
+play a second) to 200×; the map follows the head and changes layer with it, **Last hour** draws only the hour
+before the head, and the list of deaths jumps to each one. **Show where this slot was saved** (under Save) puts a
+pin where the slot was saved. **Live** can also keep or clear the trail behind Link and stop following his layer.
+**Settings** holds the display choices (place names, Korok paths, marker size) and **Clear all my marks**. A
+place the slot has no flag for says so.
 
 Click a place or chest to **Mark as done** or **Mark as not done**; your mark wins over the save, and
 **Hide done places** hides them. Players of the old ZGW map edition can bring its progress and settings over

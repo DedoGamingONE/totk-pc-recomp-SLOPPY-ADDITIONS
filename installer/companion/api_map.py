@@ -422,7 +422,8 @@ PREFS = 'map-prefs.json'
 # preferences can fill in the rest without overwriting a newer choice.
 # cats: the shown categories (None: the page's defaults); collapsed: the filter groups folded shut.
 PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False, 'labels': True, 'cats': None,
-                 'collapsed': []}
+                 'collapsed': [], 'paths': True, 'size': 'normal', 'deaths': True}
+SIZES = ('small', 'normal', 'large')
 LIST_PREFS = {'cats', 'collapsed'}
 
 
@@ -430,6 +431,8 @@ def valid_pref(key, value):
     if key in LIST_PREFS:
         return (isinstance(value, list) and len(value) <= 200 and len(set(value)) == len(value)
                 and all(isinstance(v, str) and 0 < len(v) <= 60 for v in value))
+    if key == 'size':
+        return value in SIZES
     return value in STORIES if key == 'story' else type(value) is bool
 
 
@@ -560,6 +563,17 @@ def slot_file(app, body, name, tmp):
     return root / (slot or slots[0]) / name, slots
 
 
+def saved_at(atlas, where):
+    """[x, y, z, layer] of a save position, the layer by the place rule; None without one."""
+    if not where:
+        return None
+    x, y, z = where
+    if y < DEPTHS_BELOW:
+        return [x, y, z, 'U']
+    with formats.Romfs(atlas.folder) as rf:   # the height maps are vanilla files in either source
+        return [x, y, z, layer_of('MainField', 'Save', x, y, z, Ground(rf).highest)]
+
+
 @route('POST', '/api/map/progress')
 def progress(app, query, body):
     """What the chosen save says of every place: done (true or false) and the shrines found but not cleared. A place
@@ -586,7 +600,7 @@ def progress(app, query, body):
                     if state == 'found':
                         seen.append(m['id'])
         reply = {'flags': flags, 'found': seen, 'slots': slots, 'places': atlas.places is not None,
-                 'position': map_catalog.save_position(data)}
+                 'position': saved_at(atlas, map_catalog.save_position(data))}
         if atlas.book:
             reply['quests'] = map_catalog.quest_states(data, atlas.book['quests'])
             reply['outfits'] = map_catalog.outfit_state(data, atlas.book['outfits'])
@@ -742,9 +756,13 @@ def resolve_legacy(state, atlas):
 @route('POST', '/api/map/marks')
 def marks(app, query, body):
     """GET: the marks, after resolving imported ones against the open map. POST {id, done: true|false|null} sets or
-    clears one mark."""
+    clears one mark; POST {clear: 'all'} removes every mark the player set (imported ones still waiting stay)."""
     with app.lock:
-        if body is not None:
+        if isinstance(body, dict) and body.get('clear') == 'all':
+            data = read_marks(app.state)
+            data['marks'] = {}
+            paths.write_json(app.state / MARKS, data)
+        elif body is not None:
             if not isinstance(body, dict) or not isinstance(body.get('id'), str) or not 0 < len(body['id']) <= 200 \
                     or 'done' not in body or body['done'] is not None and type(body['done']) is not bool:
                 return 400, {'error': 'Invalid mark.'}
