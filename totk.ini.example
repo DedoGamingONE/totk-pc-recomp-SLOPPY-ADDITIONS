@@ -396,6 +396,9 @@
 # color_clarity = 0                  # 0 to 100 %
 # color_clarity_radius = 2.0         # 1.0 to 8.0 px
 # color_clarity_thresh = 5           # 0 to 20 %
+# color_vignette = 0                 # 0 to 100 %: darker corners, as through a lens (SDR only)
+# color_grain = 0                    # 0 to 100 %: moving film grain (SDR only)
+# color_chromatic = 0                # 0 to 100 %: colour fringes toward the corners (SDR only)
 # color_hdr_exposure = 0             # HDR profile parity (-2.0 to 2.0 EV)
 # color_hdr_temp = 0                 # -50 to 50
 # color_hdr_tint = 0                 # -50 to 50
@@ -541,7 +544,7 @@
 # ssr_strength = 65                  # 0 to 100 %
 # ssgi_quality = off                 # off, low, medium, high
 # ssgi_bounce = 100                  # 0 to 200 %
-# ssrt_debug = 0                     # 0=composite, 1=SSR only, 2=SSGI only, 3=both
+# ssrt_debug = 0                     # 0=composite, 1=SSR only, 2=SSGI only, 3=both, 4=the game's environment cube alone
 # Sun shafts, strength in percent (0 = off): beams of light and shade in the air where trees, cliffs and clouds stand
 # in front of the sun. The light is the game's own sky as it is drawn, so the beams have the colour of the
 # hour, fade under an even overcast and are absent indoors and underground. Worked out at a quarter of the scene's
@@ -880,6 +883,10 @@
 # no other button. Both change while the game runs; the Keybinds tab sets them.
 # hud_toggle_key = f12
 # hud_toggle_pad = none
+# Lock the depth of field focus on the centre of the frame (Manual focus, the distance measured): a key and a gamepad
+# combo, as for the HUD toggle above. Live.
+# dof_measure_key = f5
+# dof_measure_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
 # no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1
@@ -1142,8 +1149,8 @@
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1
 
-# Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor, with shots aimed
-# at his bones (weapon: right hand, bow and shield: left hand, armour: upper body). The camera moves when you press L3
+# Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
+# weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
 # (Left Ctrl), or after the item has been under the cursor for inv_cam_hover_delay seconds; L3 again goes back to the
 # whole of Link. Applies immediately. Default: 0.
 # inv_cam = 0

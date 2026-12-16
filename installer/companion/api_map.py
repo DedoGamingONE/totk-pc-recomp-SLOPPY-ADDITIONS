@@ -1,6 +1,7 @@
 """Vanilla map. Open only an install's RomFS or a folder the player chose explicitly."""
 import functools
 import hashlib
+import json
 import math
 import os
 import re
@@ -8,6 +9,7 @@ import struct
 import sys
 import tempfile
 import shutil
+import threading
 import time
 from pathlib import Path
 
@@ -15,11 +17,64 @@ from . import manager, map_formats as formats, map_tiles, paths, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
-TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_02(?:_T+)?(?:_A)*\.bntx\.zs')
+# Level 02 tiles: 300 pixels per 1000-unit cell, 12 columns (x + 6000) by 10 rows (z + 5000). The T/F letters say
+# whether each Skyview tower region crossing the cell is revealed; only fully revealed (all T, or none) files match.
+# Trailing _A/_B letters are story states of the cell: B shows the region before its quest (the Zora sludge in
+# G_08-04, the Rito blizzard in S_02-01, no Lightning Temple in G_01-08), A after it. Two Sky cells also hold
+# transparent single-letter overlays next to the full two-letter images, so the deepest set of letters is the base.
+TILE = re.compile(r'UI/Map/MainField/([GSU])_(\d\d)-(\d\d)_02(?:_T+)?((?:_[AB])*)\.bntx\.zs')
 LAYERS = {'G': 'Surface', 'S': 'Sky', 'U': 'Depths'}
+STORIES = {'after': 'A', 'before': 'B'}
+# Places at least this far above the highest ground within REACH units sit on a sky island. On the 1.2.1 and 1.4.3
+# data the highest surface place is 151 above it (Tabantha Great Bridge) and the lowest sky place 280 (Ukoojisi Shrine).
+SKY_ABOVE, REACH = 200, 80
 
 
-def locations(rf, messages):
+class Ground:
+    """UI/Map/HeightMap/G_<col>-<row>.bhtmp: four u32 (100, 100, 0, 0), then 100 x 100 rows of (height, valid) floats,
+    one sample every 10 units of the cell. Chasms and holes have valid = 0."""
+
+    def __init__(self, rf):
+        self.rf, self.cells = rf, {}
+
+    def cell(self, col, row):
+        if (col, row) not in self.cells:
+            path = f'UI/Map/HeightMap/G_{col:02}-{row:02}.bhtmp.zs'
+            values = None
+            if path in self.rf.files:
+                data = self.rf.read(path)
+                if struct.unpack_from('<2I', data) != (100, 100) or len(data) != 16 + 100 * 100 * 8:
+                    raise ValueError('Unexpected map height data.')
+                values = struct.unpack_from('<20000f', data, 16)
+            self.cells[col, row] = values
+        return self.cells[col, row]
+
+    def highest(self, x, z):
+        """Highest valid ground within REACH of (x, z), or None without height data there."""
+        ci, cj, step = int((x + 6000) // 10), int((z + 5000) // 10), REACH // 10
+        best = None
+        for j in range(cj - step, cj + step + 1):
+            for i in range(ci - step, ci + step + 1):
+                values = 0 <= i < 1200 and 0 <= j < 1000 and self.cell(i // 100, j // 100)
+                if values:
+                    k = (j % 100 * 100 + i % 100) * 2
+                    if values[k + 1] and (best is None or values[k] > best):
+                        best = values[k]
+        return best
+
+
+def layer_of(field, category, x, y, z, ground):
+    if field == 'MinusField':
+        return 'U'
+    if category == 'SkyArchipelago':
+        return 'S'
+    floor = ground(x, z)
+    # Without height data fall back to the height every sky island clears.
+    return 'S' if (y - floor >= SKY_ABOVE if floor is not None else y >= 800) else 'G'
+
+
+def locations(rf, messages, ground=None):
+    ground = ground or Ground(rf).highest
     labels = {}
     for name in ('Location', 'Dungeon'):
         labels.update(formats.msbt(messages[f'LocationMsg/{name}.msbt']))
@@ -34,7 +89,7 @@ def locations(rf, messages):
                 for uid, (x, y, z) in zip(e['InstanceID'], e['Trans'], strict=True):
                     if not all(math.isfinite(v) for v in (x, y, z)):
                         raise ValueError('Invalid map coordinates.')
-                    layer = 'U' if field == 'MinusField' else 'S' if category == 'SkyArchipelago' or y >= 800 else 'G'
+                    layer = layer_of(field, category, x, y, z, ground)
                     key = f'{field}/{category}/{uid}'
                     found[key] = dict(id=key, name=labels[name], kind=category, layer=layer, location=name,
                                       x=round(x, 2), y=round(y, 2), z=round(z, 2))
@@ -43,68 +98,284 @@ def locations(rf, messages):
     return sorted(found.values(), key=lambda p: (p['name'], p['id']))
 
 
+CHEST_UNITS = re.compile(r'Banc/(MainField|MinusField)/(?:[A-J]-\d_(?:Static|Dynamic)|(Sky|Cave|DeepHole|LargeDungeon|Castle)/.*)'
+                         r'\.bcett\.byml\.zs')
+
+
+# The optional ZGW source: the player's own ZGW romfs folder laid over the vanilla RomFS. Measured on ZGW's 1.2.1
+# files it is an overlay: it replaces 218 map units, the English messages and GameDataList, and adds 159 chests,
+# renames the contents of 41 and one place (Link's House); no place or chest moves or disappears, and LocationArea
+# is untouched. Shared records keep their vanilla IDs; chests only ZGW places carry a ZGW/ prefix.
+OVERLAY = ('Mals/', 'Banc/')
+
+
+class Layered(formats.Romfs):
+    """The vanilla RomFS with a mod's loose Mals and Banc files over it; only these two folders are looked at."""
+
+    def __init__(self, folder, mod):
+        super().__init__(folder)
+        self.mod = Path(mod)
+        self.base = dict(self.files)
+        self.modded = {}
+        for top in OVERLAY:
+            base = self.mod / top
+            if base.is_dir():
+                for path in sorted(base.rglob('*')):
+                    if path.is_file():
+                        rel = path.relative_to(self.mod).as_posix()
+                        st = path.stat()
+                        self.modded[rel] = path
+                        self.files[rel] = ('mod', st.st_size, st.st_mtime_ns)
+        if not any(p.startswith('Mals/USen.Product.') for p in self.modded):
+            raise ValueError('This folder has no English ZGW messages (Mals/USen.Product.*.sarc.zs). '
+                             'Choose the romfs folder inside the ZGW mod.')
+
+    def read(self, path):
+        mod = self.modded.get(path)
+        if mod is None:
+            return super().read(path)
+        raw = mod.read_bytes()
+        return self.decompress_bytes(raw, path) if path.endswith('.zs') else raw
+
+    def raw(self, path):
+        offset, length = self.base[path]
+        self._fp.seek(offset)
+        return self._fp.read(length)
+
+    def read_vanilla(self, path):
+        return super().read(path) if path in self.base else None
+
+
+def chests(rf, messages, ground=None):
+    """Treasure chests (TBox_* actors) from the map units, one per actor hash, named by their contents."""
+    ground = ground or Ground(rf).highest
+    names = formats.msbt(messages['ActorMsg/PouchContent.msbt'])
+
+    def label(actor):
+        tokens = actor.split('_')
+        while tokens:
+            hit = names.get('_'.join(tokens) + '_Name')
+            if hit:
+                return hit
+            tokens.pop()
+        return ''
+
+    found = {}
+    modded = getattr(rf, 'modded', {})
+    for path in rf.find('Banc/'):
+        m = CHEST_UNITS.fullmatch(path)
+        if not m:
+            continue
+        # A chest the mod adds to a unit it replaces is mod-only; one it keeps keeps the vanilla ID.
+        vanilla = None
+        if path in modded:
+            original = rf.read_vanilla(path)
+            vanilla = {a.get('Hash') for a in ((formats.byml(original) or {}).get('Actors') or [])} if original else set()
+        for actor in (formats.byml(rf.read(path)) or {}).get('Actors') or []:
+            gyaml, uid, trans = actor.get('Gyaml') or '', actor.get('Hash'), actor.get('Translate')
+            if not gyaml.startswith('TBox_') or not uid or not trans or str(uid) in found:
+                continue
+            x, y, z = (float(v) for v in trans)
+            if not all(math.isfinite(v) for v in (x, y, z)):
+                continue
+            field = m.group(1)
+            layer = 'S' if m.group(2) == 'Sky' else layer_of(field, 'TBox', x, y, z, ground)
+            drop = str((actor.get('Dynamic') or {}).get('Drop__DropActor') or '')
+            only_mod = vanilla is not None and uid not in vanilla
+            found[str(uid)] = dict(id=('ZGW/' if only_mod else '') + f'{field}/TBox/{uid}',
+                                   name=label(drop) or 'Treasure chest', kind='Chest', layer=layer,
+                                   source='ZGW' if only_mod else 'vanilla', x=round(x, 2), y=round(y, 2), z=round(z, 2))
+    return sorted(found.values(), key=lambda p: (p['name'], p['id']))
+
+
+# footprint.sav, the Hero Path: the progress.sav layout (saves.Progress) with an int write head (HERO_HEAD), a uint[]
+# of 153600 points (HERO_POINTS), oldest first. Each point: bit 31-20 |z|, 19 z < 0, 18-6 |x|, 5 x < 0, 4-3 layer
+# (0 Sky, 1 Surface, 2 Depths), 2 warp (the last point before fast travel: all 67 jumps over 600 units in a
+# 1.2.1 save follow one), 1 death, in whole world units. The layer codes were matched on 1.2.1 and
+# 1.4.3 saves: every Sky run begins within a few units of a Skyview Tower and every Depths run at a chasm.
+HERO_HEAD, HERO_POINTS = 149471811, 636271612
+HERO_LAYERS = {0: 'S', 1: 'G', 2: 'U'}
+
+
+def hero_path(data):
+    """[[x, z, layer, warp, death], ...] oldest first; None when the file holds no readable path."""
+    fp = saves.Progress(data)
+    head = fp.get(HERO_HEAD)
+    where = fp.index.get(HERO_POINTS)
+    if not fp.known or head is None or not where or where[0] != 'uint[]':
+        return None
+    at = struct.unpack_from('<I', fp.data, where[1] + 4)[0]
+    count = struct.unpack_from('<I', fp.data, at)[0]
+    if count > 1 << 20 or at + 4 + count * 4 > len(fp.data) or not 0 <= head < count:
+        raise ValueError('Damaged Hero Path.')
+    words = struct.unpack_from(f'<{count}I', fp.data, at + 4)
+    # A full buffer keeps writing at head: the points after it are older (inferred; no wrapped save was seen).
+    order = list(range(head + 1, count)) + list(range(head + 1)) if any(words[head + 1:]) else range(head + 1)
+    out = []
+    for i in order:
+        w = words[i]
+        if not w or (w >> 3) & 3 not in HERO_LAYERS:
+            continue
+        out.append([-(w >> 6 & 0x1fff) if w >> 5 & 1 else w >> 6 & 0x1fff,
+                    -(w >> 20) if w >> 19 & 1 else w >> 20, HERO_LAYERS[(w >> 3) & 3], w >> 2 & 1, w >> 1 & 1])
+    return out
+
+
+def pick_tiles(paths):
+    """{story: {layer/col/row: path}} with one fully revealed image per cell and story."""
+    cells = {}
+    for path in paths:
+        m = TILE.fullmatch(path)
+        if m:
+            layer, x, y, letters = m.groups()
+            cells.setdefault(f'{layer}/{int(x)}/{int(y)}', {})[letters.replace('_', '')] = path
+    chosen = {story: {} for story in STORIES}
+    for key, files in cells.items():
+        depth = max(map(len, files))
+        for story, letter in STORIES.items():
+            path = files.get(letter * depth)
+            if path is None:
+                raise ValueError(f'The map tile set lacks a story state for {key}.')
+            chosen[story][key] = path
+    return chosen
+
+
 class Atlas:
-    def __init__(self, folder):
-        self.folder = folder
-        self.tiles = {}
-        with formats.Romfs(folder) as rf:
-            versions = rf.find('Mals/USen.Product.', '.sarc.zs')
+    def __init__(self, folder, zgw=None):
+        self.folder, self.zgw = folder, zgw
+        self.tiles = {story: {} for story in STORIES}
+        with (Layered(folder, zgw) if zgw else formats.Romfs(folder)) as rf:
+            versions = [p for p in rf.find('Mals/USen.Product.', '.sarc.zs') if not zgw or p in rf.base]
             if not versions:
                 raise ValueError('The English location messages are missing.')
             # Language packs can retain an earlier revision than the installed game.
             version = versions[-1].split('.')[2]
+            self.messages_path = versions[-1]
+            source = ('vanilla',)
+            if zgw:
+                # The mod's messages must be the same pack revision as the game's, or names and flags mismatch.
+                theirs = sorted(p for p in rf.modded if p.startswith('Mals/USen.Product.') and p.endswith('.sarc.zs'))
+                if theirs[-1] != self.messages_path:
+                    raise Mismatch(f'This ZGW folder has English pack {theirs[-1].split(".")[2]} and the game '
+                                   f'RomFS has {version}. Use the ZGW release for this game version.')
+                content = hashlib.sha256()
+                for rel in sorted(rf.modded):
+                    content.update(rel.encode() + b'\0' + rf.modded[rel].read_bytes())
+                source = ('ZGW', content.hexdigest())
             markers = locations(rf, formats.sarc(rf.read(versions[-1])))
-            digest = hashlib.sha256(repr(('vanilla', version, markers)).encode())
+            # The chest list is built on request (seconds); its cache follows the map units' index entries.
+            units = sorted((p, rf.files[p]) for p in rf.files if CHEST_UNITS.fullmatch(p))
+            digest = hashlib.sha256(repr((source, version, markers)).encode())
             # Freeze every chosen tile in memory before publishing a new map. A replacement
             # with the same game version cannot reuse the previous map's images.
-            for path in rf.find('UI/Map/MainField/'):
-                m = TILE.fullmatch(path)
-                if m:
-                    layer, x, y = m.groups()
-                    key = f'{layer}/{int(x)}/{int(y)}'
-                    if key not in self.tiles:
-                        blocks = map_tiles.texture(rf.read(path))
+            blocks = {}
+            for story, chosen in pick_tiles(rf.find('UI/Map/MainField/')).items():
+                for key, path in sorted(chosen.items()):
+                    if path not in blocks:
+                        blocks[path] = map_tiles.texture(rf.read(path))
                         digest.update(path.encode())
-                        digest.update(blocks)
-                        self.tiles[key] = blocks
-        if set(self.tiles) != {f'{layer}/{x}/{y}' for layer in LAYERS for x in range(12) for y in range(10)}:
+                        digest.update(blocks[path])
+                    self.tiles[story][key] = blocks[path]
+        if set(self.tiles['after']) != {f'{layer}/{x}/{y}' for layer in LAYERS for x in range(12) for y in range(10)}:
             raise ValueError('The map needs all three MainField tile sets.')
         map_tiles.decoder()
-        self.image = functools.lru_cache(maxsize=96)(lambda key: map_tiles.png(self.tiles[key]))
-        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS)
+        self.image = functools.lru_cache(maxsize=96)(lambda story, key: map_tiles.png(self.tiles[story][key]))
+        before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
+        self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, layers=LAYERS,
+                         stories=before, source=source[0])
+        self.chest_key = hashlib.sha256(repr((self.view['fingerprint'], units)).encode()).hexdigest()[:32]
+        self.chests = None
+
+
+class Mismatch(ValueError):
+    pass
 
 
 @route('POST', '/api/map/open')
 def open_map(app, query, body):
+    """Open the vanilla map, or vanilla with ZGW over it. ZGW is only ever read from a folder the player chose:
+    body.zgw (a new choice), body.source 'zgw' (the folder chosen before) or a stored, earlier successful choice.
+    body.source 'vanilla' opens vanilla; with remember false it leaves the stored choice alone. A failure keeps the
+    previous map and the stored choice."""
+    body = body or {}
     with app.lock:
         request = app.data['map_request'] = object()
     config = app.state / 'map-source.json'
-    chosen = (body or {}).get('folder')
-    folder = chosen or (paths.read_json(config) or {}).get('folder')
+    stored = paths.read_json(config) or {}
+    chosen = body.get('folder')
+    folder = chosen or stored.get('folder')
     if not folder and app.install:
         folder = app.install / 'romfs'
+    source = body.get('source')
+    zgw = body.get('zgw') or (stored.get('zgw_folder') if source == 'zgw' else
+                              None if source == 'vanilla' else stored.get('zgw'))
+    if source == 'zgw' and not zgw:
+        return 422, {'error': 'Choose the ZGW romfs folder first.'}
     if not folder or not (Path(folder) / 'index.json').is_file() or not (Path(folder) / 'romfs.bin').is_file():
         return 422, {'error': 'Choose the vanilla romfs folder containing index.json and romfs.bin.'}
+    if zgw and not Path(zgw).is_dir():
+        return 422, {'error': 'The ZGW folder is missing. Choose it again or open the vanilla map.', 'vanilla': True}
     try:
-        candidate = Atlas(Path(folder))
+        candidate = Atlas(Path(folder), Path(zgw) if zgw else None)
+    except Mismatch as e:
+        return 422, {'error': str(e), 'vanilla': True}
     except (OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError, struct.error, OverflowError, AttributeError) as e:
+        if zgw:
+            return 422, {'error': f'Cannot load ZGW from this folder. {e}', 'vanilla': True}
         return 422, {'error': f'Cannot load this vanilla RomFS. {e}'}
     with app.lock:
         if request is not app.data['map_request']:
             return 409, {'error': 'A newer map was requested.'}
-        if chosen:
-            paths.write_json(config, {'folder': str(candidate.folder.resolve())})
+        if chosen or body.get('zgw') or (source in ('vanilla', 'zgw') and body.get('remember', True)):
+            used = str(Path(zgw).resolve()) if zgw else None
+            stored = {'folder': str(candidate.folder.resolve()), 'zgw': used,
+                      'zgw_folder': used or stored.get('zgw_folder')}
+            paths.write_json(config, stored)
         app.data['atlas'] = candidate
-    return 200, candidate.view
+    return 200, dict(candidate.view, zgw_folder=stored.get('zgw_folder'))
 
 
 @route('GET', '/api/map/tile')
 def tile(app, query, body):
     atlas = app.data.get('atlas')
     key = query.get('cell', [''])[0]
-    if not atlas or query.get('v', [''])[0] != atlas.view['fingerprint'] or key not in atlas.tiles:
+    story = query.get('story', ['after'])[0]
+    if not atlas or query.get('v', [''])[0] != atlas.view['fingerprint'] or story not in STORIES \
+            or key not in atlas.tiles[story]:
         return 404, {'error': 'Map tile unavailable.'}
-    return Raw(data=atlas.image(key), ctype='image/png')
+    return Raw(data=atlas.image(story, key), ctype='image/png')
+
+
+PREFS = 'map-prefs.json'
+# Display choices and their defaults. The file holds only what the player chose, so an import of the old map's
+# preferences can fill in the rest without overwriting a newer choice.
+PREF_DEFAULTS = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+
+
+def valid_pref(key, value):
+    return value in STORIES if key == 'story' else type(value) is bool
+
+
+def chosen_prefs(state):
+    data = paths.read_json(state / PREFS) or {}
+    return {k: v for k, v in data.items() if k in PREF_DEFAULTS and valid_pref(k, v)}
+
+
+def read_prefs(state):
+    return dict(PREF_DEFAULTS, **chosen_prefs(state))
+
+
+@route('GET', '/api/map/prefs')
+@route('POST', '/api/map/prefs')
+def prefs(app, query, body):
+    """Map display choices kept in the companion state folder, never in the game profile."""
+    with app.lock:
+        if body is not None:
+            if not isinstance(body, dict) or not body or any(k not in PREF_DEFAULTS or not valid_pref(k, v)
+                                                             for k, v in body.items()):
+                return 400, {'error': 'Invalid map preference.'}
+            paths.write_json(app.state / PREFS, dict(chosen_prefs(app.state), **body))
+        return 200, read_prefs(app.state)
 
 
 def live_position(path, now):
@@ -190,32 +461,41 @@ def live(app, query, body):
         return 503, {'error': f'Cannot request a live position. {e}'}
 
 
+def slot_file(app, body, name, tmp):
+    """(path of <name> in the chosen slot, slots) from the current save or a backup; (status, reply) on refusal."""
+    profile = current_profile(app)[0]
+    user, backup, slot = body.get('user'), body.get('backup'), body.get('slot')
+    if not profile or (slot is not None and not re.fullmatch(r'slot_[0-9]{2}', slot)):
+        return 422, {'error': 'Choose a save slot.'}
+    if backup:
+        if not saves.parse_backup_name(backup):
+            return 422, {'error': 'Invalid backup.'}
+        root = profile / 'save-backup' / backup
+        manager.check_backup(root)
+    elif re.fullmatch('[a-f0-9]{32}', user or ''):
+        root = saves.snapshot(profile, user, tmp / 'copy', only=lambda p: p.endswith(('/progress.sav', '/' + name)))
+    else:
+        return 422, {'error': 'Choose a user.'}
+    slots = sorted(p.parent.name for p in root.glob('slot_*/progress.sav')
+                   if re.fullmatch(r'slot_[0-9]{2}', p.parent.name))
+    if not slots:
+        return 422, {'error': 'This save has no slots.'}
+    return root / (slot or slots[0]) / name, slots
+
+
 @route('POST', '/api/map/progress')
 def progress(app, query, body):
     """Report only explicit visit booleans. A missing flag says nothing about a place."""
     atlas = app.data.get('atlas')
     if not atlas or body.get('v') != atlas.view['fingerprint']:
         return 409, {'error': 'Reopen the map.'}
-    profile = current_profile(app)[0]
-    user, backup, slot = body.get('user'), body.get('backup'), body.get('slot')
-    if not profile or (slot is not None and not re.fullmatch(r'slot_[0-9]{2}', slot)):
-        return 422, {'error': 'Choose a save slot.'}
     tmp = saves.temp_dir(app.state)
     try:
-        if backup:
-            if not saves.parse_backup_name(backup):
-                return 422, {'error': 'Invalid backup.'}
-            root = profile / 'save-backup' / backup
-            manager.check_backup(root)
-        elif re.fullmatch('[a-f0-9]{32}', user or ''):
-            root = saves.snapshot(profile, user, tmp / 'copy', only=lambda p: p.endswith('/progress.sav'))
-        else:
-            return 422, {'error': 'Choose a user.'}
-        slots = sorted(p.parent.name for p in root.glob('slot_*/progress.sav')
-                       if re.fullmatch(r'slot_[0-9]{2}', p.parent.name))
-        if not slots:
-            return 422, {'error': 'This save has no slots.'}
-        data = saves.read_progress(root / (slot or slots[0]) / 'progress.sav')
+        found = slot_file(app, body, 'progress.sav', tmp)
+        if isinstance(found[0], int):
+            return found
+        path, slots = found
+        data = saves.read_progress(path)
         if not data.known:
             return 422, {'error': 'Unknown save layout.'}
         flags = {}
@@ -228,3 +508,194 @@ def progress(app, query, body):
         return 422, {'error': 'Progress unavailable for this slot.'}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@route('POST', '/api/map/hero')
+def hero(app, query, body):
+    """The slot's Hero Path. A slot without footprint.sav, or with an unknown layout, has none to show."""
+    tmp = saves.temp_dir(app.state)
+    try:
+        found = slot_file(app, body, 'footprint.sav', tmp)
+        if isinstance(found[0], int):
+            return found
+        path, slots = found
+        if not path.is_file():
+            return 200, {'points': None, 'slots': slots}
+        return 200, {'points': hero_path(path.read_bytes()), 'slots': slots}
+    except (OSError, ValueError, struct.error, saves.Unavailable, manager.Refused):
+        return 422, {'error': 'The Hero Path of this slot is unavailable.'}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@route('POST', '/api/map/chests')
+def chest_list(app, query, body):
+    """Chest positions from the open map's RomFS, cached per map and map units. Opened state is not read."""
+    atlas = app.data.get('atlas')
+    if not atlas or (body or {}).get('v') != atlas.view['fingerprint']:
+        return 409, {'error': 'Reopen the map.'}
+    with app.data.setdefault('chest_lock', threading.Lock()):
+        if atlas.chests is None:
+            cache = app.state / 'map-cache' / f'chests-{atlas.chest_key}.json'
+            atlas.chests = (paths.read_json(cache) or {}).get('chests')
+            if not isinstance(atlas.chests, list):
+                try:
+                    with (Layered(atlas.folder, atlas.zgw) if atlas.zgw else formats.Romfs(atlas.folder)) as rf:
+                        atlas.chests = chests(rf, formats.sarc(rf.read(atlas.messages_path)))
+                except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
+                    return 422, {'error': f'Cannot read the chests. {e}'}
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                for old in cache.parent.glob('chests-*.json'):
+                    old.unlink(missing_ok=True)
+                paths.write_json(cache, {'chests': atlas.chests})
+    return 200, {'chests': atlas.chests}
+
+
+# The player's own marks: place or chest ID -> done (True) or not done (False). A mark overrides what the save says.
+MARKS = 'map-marks.json'
+# The old ZGW-based map (tools/compendium-patcher) keeps its state in map-progress.json beside its app settings, the
+# same object it stores in localStorage under this key. An export of that storage holds the object as a string.
+LEGACY_KEY = 'zgw-complete-map:state:v1'
+LEGACY_MAX = 4 * 1024 * 1024
+
+
+def read_marks(state):
+    data = paths.read_json(state / MARKS) or {}
+    clean = lambda d: {k: v for k, v in d.items() if isinstance(k, str) and type(v) is bool} \
+        if isinstance(d, dict) else {}
+    legacy = data.get('legacy') if isinstance(data.get('legacy'), dict) else {}
+    imports = legacy.get('imports') if isinstance(legacy.get('imports'), list) else []
+    done = legacy.get('resolved') if isinstance(legacy.get('resolved'), dict) else {}
+    return {'marks': clean(data.get('marks')),
+            'legacy': {'pending': clean(legacy.get('pending')), 'imports': [i for i in imports if isinstance(i, dict)],
+                       'resolved': {k: v for k, v in done.items() if isinstance(k, str) and isinstance(v, str)}}}
+
+
+def legacy_target(old, places, chests):
+    """Our ID for an old map's marker ID, or None while it does not resolve on the open map.
+
+    ZGW chests (zgw:<actor hash in hex>) match a chest by its actor hash. Discovered locations
+    (rom:loc:<location name>) match only when one place carries that location name: the old map numbered repeats
+    (_2, _3) in its own order, which says nothing about ours, so those stay unresolved. Every other old marker came
+    from Zelda Dungeon's data or the old map's quest lists and has no counterpart here."""
+    m = re.fullmatch(r'zgw:([0-9a-f]{16})', old)
+    if m:
+        uid = str(int(m.group(1), 16))
+        hits = [c['id'] for c in chests or () if c['id'].rsplit('/', 1)[-1] == uid]
+        return hits[0] if len(hits) == 1 else None
+    m = re.fullmatch(r'rom:loc:([A-Za-z0-9_]+)', old)
+    if m:
+        hits = [p['id'] for p in places if p.get('location') == m.group(1)]
+        return hits[0] if len(hits) == 1 else None
+    return None
+
+
+def resolve_legacy(state, atlas):
+    """Move imported old marks whose places are on the open map into the player's marks. A mark the player set
+    here is newer and wins. Returns the marks as stored."""
+    data = read_marks(state)
+    pending = data['legacy']['pending']
+    if not atlas or not pending:
+        return data
+    changed = False
+    for old, done in list(pending.items()):
+        new = legacy_target(old, atlas.view['markers'], atlas.chests)
+        if new:
+            data['marks'].setdefault(new, done)
+            data['legacy']['resolved'][old] = new
+            del pending[old]
+            changed = True
+    if changed:
+        paths.write_json(state / MARKS, data)
+    return data
+
+
+@route('GET', '/api/map/marks')
+@route('POST', '/api/map/marks')
+def marks(app, query, body):
+    """GET: the marks, after resolving imported ones against the open map. POST {id, done: true|false|null} sets or
+    clears one mark."""
+    with app.lock:
+        if body is not None:
+            if not isinstance(body, dict) or not isinstance(body.get('id'), str) or not 0 < len(body['id']) <= 200 \
+                    or 'done' not in body or body['done'] is not None and type(body['done']) is not bool:
+                return 400, {'error': 'Invalid mark.'}
+            data = read_marks(app.state)
+            if body['done'] is None:
+                data['marks'].pop(body['id'], None)
+            else:
+                data['marks'][body['id']] = body['done']
+            paths.write_json(app.state / MARKS, data)
+        data = resolve_legacy(app.state, app.data.get('atlas'))
+        return 200, {'marks': data['marks'], 'pending': len(data['legacy']['pending'])}
+
+
+def legacy_state(raw):
+    """The old map's state object from map-progress.json or from an export of its browser storage."""
+    data = json.loads(raw.decode('utf-8-sig'))
+    if isinstance(data, dict) and isinstance(data.get(LEGACY_KEY), str):
+        data = json.loads(data[LEGACY_KEY])
+    if not isinstance(data, dict) or not isinstance(data.get('manual', {}), dict) or \
+            not any(k in data for k in ('manual', 'enabledCats', 'hideCompleted')):
+        raise ValueError('This file holds no state of the old map.')
+    return data
+
+
+def legacy_prefs(old):
+    """Our display choices that the old map's state expresses. Everything else stays in the kept copy."""
+    out = {}
+    if type(old.get('hideCompleted')) is bool:
+        out['hide_done'] = old['hideCompleted']
+    if isinstance(old.get('enabledCats'), list):
+        out['chests'] = any(c in ('ZGW Custom Chest', 'Treasure Chest') for c in old['enabledCats'])
+    if type(old.get('heroKeepVisible')) is bool:
+        out['hero'] = old['heroKeepVisible']
+    return out
+
+
+@route('POST', '/api/map/legacy')
+def import_legacy(app, query, body):
+    """Import the old map's progress and preferences from a file the player chose; never searched for.
+
+    The original file is kept as it was in the companion's state folder. Marks for places this map lacks stay
+    pending and resolve when they appear (for example once ZGW map data is added). Importing the same file again
+    changes nothing; another file adds only marks and preferences the player has not set. The import counts only
+    after the written file reads back the same."""
+    path = Path((body or {}).get('path') or '')
+    if not path.name or not path.is_file():
+        return 422, {'error': 'Choose the old map\'s map-progress.json.'}
+    try:
+        if path.stat().st_size > LEGACY_MAX:
+            raise ValueError('This file is too large for the old map\'s state.')
+        raw = path.read_bytes()
+        old = legacy_state(raw)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return 422, {'error': f'Cannot import this file. {e}'}
+    digest = hashlib.sha256(raw).hexdigest()
+    with app.lock:
+        data = read_marks(app.state)
+        legacy = data['legacy']
+        if any(i.get('sha256') == digest for i in legacy['imports']):
+            return 200, {'already': True, 'marks': 0, 'prefs': 0, 'pending': len(legacy['pending'])}
+        kept = app.state / 'map-legacy' / f'{digest}.json'
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(raw)
+        added = 0
+        for old_id, done in old.get('manual', {}).items():
+            if isinstance(old_id, str) and type(done) is bool and old_id not in legacy['pending'] \
+                    and old_id not in legacy['resolved']:
+                legacy['pending'][old_id] = done
+                added += 1
+        chosen = chosen_prefs(app.state)
+        new_prefs = {k: v for k, v in legacy_prefs(old).items() if k not in chosen}
+        paths.write_json(app.state / MARKS, data)
+        if new_prefs:
+            paths.write_json(app.state / PREFS, dict(chosen, **new_prefs))
+        if read_marks(app.state) != data or any(read_prefs(app.state)[k] != v for k, v in new_prefs.items()):
+            return 500, {'error': 'The imported state did not read back the same. Nothing was marked as imported.'}
+        legacy['imports'].append({'sha256': digest, 'file': path.name, 'marks': added, 'prefs': sorted(new_prefs),
+                                  'at': time.strftime('%Y-%m-%dT%H:%M:%S')})
+        paths.write_json(app.state / MARKS, data)
+        data = resolve_legacy(app.state, app.data.get('atlas'))
+        return 200, {'already': False, 'marks': added, 'prefs': len(new_prefs),
+                     'pending': len(data['legacy']['pending'])}

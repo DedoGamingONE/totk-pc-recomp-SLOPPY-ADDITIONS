@@ -65,7 +65,7 @@ plus `gtao_strength`, `gtao_radius` (metres) and `gtao_debug`.
   Hi-Z depth pyramid.
 - Ray budgets scale with quality: SSGI 2/4/6 rays at 10/14/18 steps, SSR 24/40/64 steps.
 - **A-Trous wavelet denoise** (3×3, step 1/2/4) with depth weighting, and a bilateral apply.
-- `ssrt_debug` shows SSR only, SSGI only or both.
+- `ssrt_debug` shows SSR only, SSGI only or both; 4 shows the game's environment cube alone.
 
 ### Hardware ray tracing (M6, experimental)
 

@@ -1,11 +1,17 @@
 """Vanilla startup, missing input, isolated recovery and map state. Optional COMPANION_TEST_ROMFS uses real data."""
+import hashlib
+import json
 import os
+import re
+import subprocess
 import struct
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +55,8 @@ class MapTest(unittest.TestCase):
         raw = [b'first']
 
         class Fixture:
+            files = {}
+
             def __init__(self, path):
                 self.read = lambda key: raw[0]
 
@@ -87,17 +95,438 @@ class MapTest(unittest.TestCase):
         status, view = api_map.open_map(app, {}, {'folder': os.environ['COMPANION_TEST_ROMFS']})
         self.assertEqual(status, 200, view.get('error'))
         self.assertTrue(any(p['name'] == 'Lookout Landing' and p['layer'] == 'G' for p in view['markers']))
-        self.assertEqual(len(app.data['atlas'].tiles), 360)
-        self.assertTrue(app.data['atlas'].image('G/5/4').startswith(b'\x89PNG'))
+        atlas = app.data['atlas']
+        self.assertEqual(len(atlas.tiles['after']), 360)
+        self.assertEqual(len(atlas.tiles['before']), 360)
+        self.assertTrue(atlas.image('after', 'G/5/4').startswith(b'\x89PNG'))
+        # Zora sludge, the Rito blizzard and the Lightning Temple change with their quests.
+        self.assertTrue({'G/8/4', 'S/2/1', 'G/1/8'} <= set(view['stories']))
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['before']}, None)
+                         .ctype, 'image/png')
+        self.assertEqual(api_map.tile(app, {'cell': ['S/2/1'], 'v': [view['fingerprint']], 'story': ['x']}, None)[0], 404)
+        layer = {m['name']: m['layer'] for m in view['markers'] if m['kind'] == 'Shrine'}
+        # Sky shrines below 800 and a surface shrine on Death Mountain above it (checked on the Sky tiles).
+        for name in ('Taunhiy Shrine', 'Ukoojisi Shrine', 'Joku-u Shrine', 'Ganos Shrine'):
+            self.assertEqual(layer[name], 'S', name)
+        self.assertEqual(layer['Sitsum Shrine'], 'G')
+        status, reply = api_map.chest_list(app, {}, {'v': view['fingerprint']})
+        self.assertEqual(status, 200, reply)
+        self.assertGreater(len(reply['chests']), 1300)
+        self.assertEqual(len({c['id'] for c in reply['chests']}), len(reply['chests']))
+        self.assertTrue({'S', 'G', 'U'} <= {c['layer'] for c in reply['chests']})
         self.assertFalse(self.probes)
+        # Widely separated, non-collinear landmarks per layer land on their structure: tan island art on Sky,
+        # brown mine or coliseum art on Depths. With z flipped every one of them lands on cloud or bare floor.
+        import ctypes
+        checks = [('S', 'Ganos Shrine'), ('S', 'Gikaku Shrine'), ('S', 'Joku-usin Shrine'),
+                  ('U', 'Corvash Canyon Mine'), ('U', 'Gerudo Canyon Mine'), ('U', 'Daval Canyon Mine'),
+                  ('U', 'Lone Island Coliseum')]
+        for lay, name in checks:
+            m = next(p for p in view['markers'] if p['name'] == name and p['layer'] == lay)
+            col, row = int((m['x'] + 6000) // 1000), int((m['z'] + 5000) // 1000)
+            px, py = int((m['x'] + 6000) % 1000 * 0.3), int((m['z'] + 5000) % 1000 * 0.3)
+            rgba = ctypes.create_string_buffer(300 * 300 * 4)
+            api_map.map_tiles.decoder()(atlas.tiles['after'][f'{lay}/{col}/{row}'], 300, 300, 8, 8, True, rgba)
+            near = [rgba.raw[((py + dy) * 300 + px + dx) * 4:][:3] for dy in range(-2, 3) for dx in range(-2, 3)
+                    if 0 <= px + dx < 300 and 0 <= py + dy < 300]
+            self.assertTrue(any(r - b > 20 for r, g, b in near), (name, near))
 
     def test_same_label_keeps_two_ids(self):
         data = {'City': [{'InstanceID': ['12', '13'], 'Trans': [[1, 2, 3], [4, 5, 6]], 'LocationName': 'place'}]}
         with patch.object(api_map.formats, 'msbt', return_value={'place': 'Town'}), \
                 patch.object(api_map.formats, 'byml', side_effect=[data, {}]):
-            pts = api_map.locations(unittest.mock.Mock(), {'LocationMsg/Location.msbt': b'', 'LocationMsg/Dungeon.msbt': b''})
+            pts = api_map.locations(unittest.mock.Mock(), {'LocationMsg/Location.msbt': b'', 'LocationMsg/Dungeon.msbt': b''},
+                                    ground=lambda x, z: None)
         self.assertEqual(len(pts), 2)
         self.assertNotEqual(pts[0]['id'], pts[1]['id'])
+
+    def test_tile_variants(self):
+        base = 'UI/Map/MainField/'
+        names = ['G_00-00_02_F', 'G_00-00_02_T', 'S_01-02_02_FT_A', 'S_01-02_02_TT_A', 'S_01-02_02_TT_B',
+                 'S_05-06_02_T_A', 'S_05-06_02_T_B', 'S_05-06_02_T_A_A', 'S_05-06_02_T_B_B', 'S_05-06_02_T_A_B',
+                 'U_03-04_02', 'U_03-04_00', 'Grid_00']
+        chosen = api_map.pick_tiles([f'{base}{n}.bntx.zs' for n in names])
+        short = {story: {k: v[len(base):-8] for k, v in c.items()} for story, c in chosen.items()}
+        self.assertEqual(short['after'], {'G/0/0': 'G_00-00_02_T', 'S/1/2': 'S_01-02_02_TT_A',
+                                          'S/5/6': 'S_05-06_02_T_A_A', 'U/3/4': 'U_03-04_02'})
+        self.assertEqual(short['before']['S/1/2'], 'S_01-02_02_TT_B')
+        self.assertEqual(short['before']['S/5/6'], 'S_05-06_02_T_B_B')
+        self.assertEqual(short['before']['U/3/4'], 'U_03-04_02')
+        with self.assertRaises(ValueError):
+            api_map.pick_tiles([base + 'S_01-02_02_TT_A.bntx.zs'])
+
+    def test_sky_by_height_above_ground(self):
+        def ground(x, z):
+            return 500 if x > 0 else None
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', 1, 720, 0, ground), 'S')
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', 1, 690, 0, ground), 'G')
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', -1, 799, 0, ground), 'G')
+        self.assertEqual(api_map.layer_of('MainField', 'Shrine', -1, 800, 0, ground), 'S')
+        self.assertEqual(api_map.layer_of('MainField', 'SkyArchipelago', 1, 0, 0, ground), 'S')
+        self.assertEqual(api_map.layer_of('MinusField', 'CheckPoint', 1, 2000, 0, ground), 'U')
+
+        class Heights:
+            files = {'UI/Map/HeightMap/G_06-05.bhtmp.zs'}
+
+            def read(self, path):
+                values = [0.0] * 20000
+                values[(10 * 100 + 10) * 2:(10 * 100 + 10) * 2 + 2] = [300.0, 1.0]   # 100 units from the cell corner
+                values[(12 * 100 + 12) * 2:(12 * 100 + 12) * 2 + 2] = [900.0, 0.0]   # a hole is ignored
+                return struct.pack('<4I', 100, 100, 0, 0) + struct.pack('<20000f', *values)
+
+        g = api_map.Ground(Heights())
+        self.assertEqual(g.highest(100, 100), 300)
+        self.assertIsNone(g.highest(190, 100))
+        self.assertIsNone(g.highest(-3000, 0))
+        with self.assertRaises(ValueError):
+            api_map.Ground(type('Bad', (), {'files': Heights.files, 'read': lambda self, p: b'\0' * 16})()).highest(100, 100)
+
+    @staticmethod
+    def footprint(words, head):
+        """A footprint.sav in the progress.sav layout: the write head in the int section, the points in uint[]."""
+        from installer.companion import saves
+        table = []
+        for i, name in enumerate(saves.SECTIONS):
+            table.append((0, i))
+            if name == 'int':
+                table.append((api_map.HERO_HEAD, head))
+            if name == 'uint[]':
+                table.append((api_map.HERO_POINTS, None))
+        start = 0x20 + 8 * len(table)
+        body = b''.join(struct.pack('<II', h, start if v is None else v) for h, v in table)
+        return (struct.pack('<III', saves.MAGIC, 0x47e0f4, start) + bytes(20) + body
+                + struct.pack(f'<I{len(words)}I', len(words), *words))
+
+    @staticmethod
+    def point(x, z, layer, warp=0, death=0):
+        return (abs(z) << 20 | (z < 0) << 19 | abs(x) << 6 | (x < 0) << 5 | layer << 3 | warp << 2 | death << 1)
+
+    def test_hero_path(self):
+        pt = self.point
+        words = [pt(337, 1752, 0), pt(-4529, -3621, 1, warp=1), pt(10, 20, 2, death=1), 0, 0]
+        self.assertEqual(api_map.hero_path(self.footprint(words, 2)),
+                         [[337, 1752, 'S', 0, 0], [-4529, -3621, 'G', 1, 0], [10, 20, 'U', 0, 1]])
+        # A full buffer: entries after the head are older.
+        words = [pt(1, 1, 1), pt(2, 2, 1), pt(3, 3, 1), pt(4, 4, 1)]
+        self.assertEqual([p[0] for p in api_map.hero_path(self.footprint(words, 1))], [3, 4, 1, 2])
+        self.assertEqual(api_map.hero_path(self.footprint([pt(1, 1, 3)], 0)), [])
+        with self.assertRaises(ValueError):
+            api_map.hero_path(self.footprint([pt(1, 1, 1)], 5))
+        no_head = self.footprint([pt(1, 1, 1)], 0).replace(struct.pack('<I', api_map.HERO_HEAD), struct.pack('<I', 7))
+        self.assertIsNone(api_map.hero_path(no_head))
+
+    @unittest.skipUnless(os.environ.get('COMPANION_TEST_FOOTPRINT'), 'no private footprint.sav specified')
+    def test_real_hero_path(self):
+        points = api_map.hero_path(Path(os.environ['COMPANION_TEST_FOOTPRINT']).read_bytes())
+        self.assertGreater(len(points), 1000)
+        self.assertEqual(points[0][2], 'S')   # every game starts on Great Sky Island
+        self.assertEqual({p[2] for p in points}, {'S', 'G', 'U'})
+        self.assertTrue(all(abs(p[0]) <= 6000 and abs(p[1]) <= 5000 for p in points))
+
+    def test_chests(self):
+        units = {'Banc/MainField/A-1_Static.bcett.byml.zs': [
+                     dict(Gyaml='TBox_Field_Stone', Hash=11, Translate=[1, 900, 2], Dynamic={'Drop__DropActor': 'Weapon_Bow_017'}),
+                     dict(Gyaml='TBox_Field_Stone', Hash=12, Translate=[1, 100, 2], Dynamic={'Drop__DropActor': 'Obj_Gem_Ruby'}),
+                     dict(Gyaml='Enemy_Bokoblin', Hash=13, Translate=[0, 0, 0])],
+                 'Banc/MainField/Sky/X.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=14, Translate=[5, 50, 5])],
+                 'Banc/MinusField/B-2_Dynamic.bcett.byml.zs': [dict(Gyaml='TBox_Dungeon', Hash=11, Translate=[9, 9, 9]),
+                                                                dict(Gyaml='TBox_Dungeon', Hash=15, Translate=[9, -500, 9])],
+                 'Banc/MainField/Other/Y.bcett.byml.zs': [dict(Gyaml='TBox_Field_Wood', Hash=16, Translate=[0, 0, 0])]}
+
+        class Rf:
+            def find(self, prefix):
+                return sorted(units)
+
+            def read(self, path):
+                return path
+
+        with patch.object(api_map.formats, 'byml', side_effect=lambda path: {'Actors': units[path]}), \
+                patch.object(api_map.formats, 'msbt', return_value={'Weapon_Bow_017_Name': 'Great Eagle Bow'}):
+            found = {c['id']: c for c in api_map.chests(Rf(), {'ActorMsg/PouchContent.msbt': b''}, ground=lambda x, z: 300)}
+        self.assertEqual(set(found), {'MainField/TBox/11', 'MainField/TBox/12', 'MainField/TBox/14', 'MinusField/TBox/15'})
+        self.assertEqual((found['MainField/TBox/11']['name'], found['MainField/TBox/11']['layer']), ('Great Eagle Bow', 'S'))
+        self.assertEqual((found['MainField/TBox/12']['name'], found['MainField/TBox/12']['layer']), ('Treasure chest', 'G'))
+        self.assertEqual(found['MainField/TBox/14']['layer'], 'S')
+        self.assertEqual(found['MinusField/TBox/15']['layer'], 'U')
+
+    def test_chest_cache_follows_map(self):
+        app = self.isolated()
+        atlas = unittest.mock.Mock(view={'fingerprint': 'f'}, chest_key='k1', chests=None, folder=self.folder,
+                                   messages_path='m', zgw=None)
+        app.data['atlas'] = atlas
+        self.assertEqual(api_map.chest_list(app, {}, {'v': 'old'})[0], 409)
+        with patch.object(api_map.formats, 'Romfs'), patch.object(api_map.formats, 'sarc'), \
+                patch.object(api_map, 'chests', return_value=[{'id': 'a'}]) as built:
+            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'}), (200, {'chests': [{'id': 'a'}]}))
+            atlas.chests = None
+            self.assertEqual(api_map.chest_list(app, {}, {'v': 'f'})[1]['chests'], [{'id': 'a'}])
+            self.assertEqual(built.call_count, 1)   # the second open used the cache file
+            atlas.chests, atlas.chest_key = None, 'k2'
+            api_map.chest_list(app, {}, {'v': 'f'})
+            self.assertEqual(built.call_count, 2)
+        self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['chests-k2.json'])
+
+    def tiny_romfs(self, files):
+        folder = self.root / 'tiny'
+        folder.mkdir()
+        blob, index = b'', []
+        for path, data in files.items():
+            index.append({'path': path, 'offset': len(blob), 'size': len(data)})
+            blob += data
+        (folder / 'romfs.bin').write_bytes(blob)
+        (folder / 'index.json').write_text(__import__('json').dumps({'files': index}))
+        return folder
+
+    def test_layered_reads_only_mod_mals_and_banc(self):
+        base = self.tiny_romfs({'Mals/USen.Product.121.sarc': b'v-mals', 'Banc/a.byml': b'v-a', 'UI/x': b'v-x'})
+        mod = self.root / 'mod'
+        for rel, data in {'Mals/USen.Product.121.sarc': b'm-mals', 'Banc/b.byml': b'm-b', 'UI/x': b'm-x'}.items():
+            (mod / rel).parent.mkdir(parents=True, exist_ok=True)
+            (mod / rel).write_bytes(data)
+        with api_map.Layered(base, mod) as rf:
+            self.assertEqual(rf.read('Mals/USen.Product.121.sarc'), b'm-mals')
+            self.assertEqual(rf.read('Banc/a.byml'), b'v-a')
+            self.assertEqual(rf.read('Banc/b.byml'), b'm-b')
+            self.assertEqual(rf.read('UI/x'), b'v-x')   # outside Mals and Banc the mod is not read
+            self.assertEqual(rf.read_vanilla('Mals/USen.Product.121.sarc'), b'v-mals')
+            self.assertIsNone(rf.read_vanilla('Banc/b.byml'))
+        (mod / 'Mals/USen.Product.121.sarc').unlink()
+        with self.assertRaises(ValueError):
+            api_map.Layered(base, mod)
+
+    def test_source_choice_is_explicit_and_failures_keep_the_map(self):
+        app = self.isolated()
+        zgw = self.root / 'chosen-mod'
+        zgw.mkdir()
+        built = []
+
+        class Fake:
+            def __init__(self, folder, mod=None):
+                if mod and 'bad' in str(mod):
+                    raise api_map.Mismatch('This ZGW folder has English pack 121 and the game RomFS has 142.')
+                built.append(mod)
+                self.folder, self.zgw = folder, mod
+                self.view = {'source': 'ZGW' if mod else 'vanilla'}
+
+        config = self.state / 'map-source.json'
+        with patch.object(api_map, 'Atlas', Fake):
+            self.assertEqual(api_map.open_map(app, {}, {'folder': str(self.folder)})[1]['source'], 'vanilla')
+            self.assertEqual(built, [None])                       # a fresh profile constructs vanilla only
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'zgw'})[0], 422)   # nothing chosen yet
+            self.assertEqual(api_map.open_map(app, {}, {'zgw': str(zgw)})[1]['source'], 'ZGW')
+            self.assertEqual(paths.read_json(config)['zgw'], str(zgw.resolve()))
+            self.assertEqual(api_map.open_map(app, {}, {})[1]['source'], 'ZGW')     # the stored choice is honoured
+            working = app.data['atlas']
+            bad = self.root / 'bad-mod'
+            bad.mkdir()
+            status, reply = api_map.open_map(app, {}, {'zgw': str(bad)})
+            self.assertEqual((status, reply['vanilla']), (422, True))
+            self.assertIs(app.data['atlas'], working)                                # the working map stays
+            self.assertEqual(paths.read_json(config)['zgw'], str(zgw.resolve()))    # and so does the choice
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'vanilla', 'remember': False})[1]['source'], 'vanilla')
+            self.assertEqual(paths.read_json(config)['zgw'], str(zgw.resolve()))
+            reply = api_map.open_map(app, {}, {'source': 'vanilla'})[1]
+            self.assertEqual((reply['source'], reply['zgw_folder']), ('vanilla', str(zgw.resolve())))
+            self.assertIsNone(paths.read_json(config)['zgw'])
+            self.assertEqual(api_map.open_map(app, {}, {})[1]['source'], 'vanilla')
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'zgw'})[1]['source'], 'ZGW')
+            zgw.rmdir()
+            self.assertEqual(api_map.open_map(app, {}, {})[1]['vanilla'], True)     # a vanished folder: no search
+
+    @unittest.skipUnless(os.environ.get('COMPANION_TEST_ROMFS') and os.environ.get('COMPANION_TEST_ZGW'),
+                         'no private RomFS and ZGW romfs specified')
+    def test_real_zgw_overlay_round_trip(self):
+        app = server.App(self.state, install=None)
+        romfs, zgw = os.environ['COMPANION_TEST_ROMFS'], os.environ['COMPANION_TEST_ZGW']
+        status, vanilla = api_map.open_map(app, {}, {'folder': romfs})
+        self.assertEqual(status, 200, vanilla.get('error'))
+        names = {m['id']: m['name'] for m in vanilla['markers']}
+        status, mod = api_map.open_map(app, {}, {'zgw': zgw})
+        if status == 422 and mod.get('vanilla'):
+            self.skipTest(mod['error'])   # a ZGW release for another game version: the mismatch is the result
+        self.assertEqual(status, 200, mod.get('error'))
+        self.assertNotEqual(mod['fingerprint'], vanilla['fingerprint'])
+        self.assertEqual({m['id'] for m in mod['markers']}, set(names))          # places keep their IDs
+        renamed = [m for m in mod['markers'] if m['name'] != names[m['id']]]
+        self.assertTrue(renamed)
+        modded = api_map.chest_list(app, {}, {'v': mod['fingerprint']})[1]['chests']
+        only = [c for c in modded if c['id'].startswith('ZGW/')]
+        self.assertTrue(only and all(c['source'] == 'ZGW' for c in only))
+        status, back = api_map.open_map(app, {}, {'source': 'vanilla'})
+        plain = api_map.chest_list(app, {}, {'v': back['fingerprint']})[1]['chests']
+        self.assertFalse([c for c in plain if c['id'].startswith('ZGW/')])
+        self.assertEqual(len(plain), len(modded) - len(only))
+        status, again = api_map.open_map(app, {}, {'source': 'zgw'})
+        self.assertEqual(again['fingerprint'], mod['fingerprint'])
+        self.assertEqual(len(api_map.chest_list(app, {}, {'v': again['fingerprint']})[1]['chests']), len(modded))
+
+    def test_rapid_switches_keep_the_newest_or_the_working_map(self):
+        app = self.isolated()
+        zgw = self.root / 'chosen-mod'
+        zgw.mkdir()
+        gate, entered = threading.Event(), threading.Event()
+
+        class Fake:
+            def __init__(self, folder, mod=None):
+                if mod and 'slow' in str(mod):
+                    entered.set()
+                    gate.wait(10)
+                if mod and 'bad' in str(mod):
+                    raise ValueError('broken')
+                self.folder, self.zgw = folder, mod
+                self.view = {'source': 'ZGW' if mod else 'vanilla'}
+
+        def late(target):
+            replies = []
+            thread = threading.Thread(target=lambda: replies.append(api_map.open_map(app, {}, {'zgw': str(target)})))
+            thread.start()
+            self.assertTrue(entered.wait(10))
+            return thread, replies
+
+        slow = self.root / 'slow-mod'
+        slow.mkdir()
+        with patch.object(api_map, 'Atlas', Fake):
+            api_map.open_map(app, {}, {'folder': str(self.folder)})
+            # A slow ZGW load answered after a newer vanilla choice is dropped; vanilla stays shown and stored.
+            thread, replies = late(slow)
+            self.assertEqual(api_map.open_map(app, {}, {'source': 'vanilla'})[1]['source'], 'vanilla')
+            gate.set()
+            thread.join()
+            self.assertEqual(replies[0][0], 409)
+            self.assertEqual(app.data['atlas'].view['source'], 'vanilla')
+            self.assertIsNone(paths.read_json(self.state / 'map-source.json')['zgw'])
+            # A newer choice that fails also drops the older one in flight: the map shown before both stays.
+            working = app.data['atlas']
+            gate.clear(), entered.clear()
+            bad = self.root / 'bad-mod'
+            bad.mkdir()
+            thread, replies = late(slow)
+            self.assertEqual(api_map.open_map(app, {}, {'zgw': str(bad)})[0], 422)
+            gate.set()
+            thread.join()
+            self.assertEqual(replies[0][0], 409)
+            self.assertIs(app.data['atlas'], working)
+
+    def test_clean_start_touches_no_mod_files(self):
+        """A file-access trace (Python audit hooks) of a fresh companion: start, the map page's calls, and with
+        COMPANION_TEST_ROMFS a real vanilla map. Every path opened or listed stays in the state folder, the input
+        or the Python installation, and nothing names ZGW, the old map or Zelda Dungeon."""
+        romfs = os.environ.get('COMPANION_TEST_ROMFS', '')
+        script = r"""
+import json, os, sys
+seen = []
+sys.addaudithook(lambda event, args: seen.append((event, str(args[0]))) if event in (
+    'open', 'os.listdir', 'os.scandir', 'glob.glob', 'os.mkdir', 'os.rename', 'os.remove', 'shutil.copyfile') and args
+    and isinstance(args[0], (str, bytes, os.PathLike)) else None)
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from installer.companion import api_map, server
+state, romfs = Path(sys.argv[2]), sys.argv[3]
+app = server.App(state, install=state / 'no-install')
+replies = [api_map.open_map(app, {}, {})[0], api_map.prefs(app, {}, None)[0], api_map.marks(app, {}, None)[0]]
+if romfs:
+    status, view = api_map.open_map(app, {}, {'folder': romfs})
+    replies.append(status)
+    replies.append(api_map.chest_list(app, {}, {'v': view.get('fingerprint')})[0])
+print(json.dumps({'replies': replies, 'seen': seen}))
+"""
+        r = subprocess.run([sys.executable, '-c', script, str(ROOT), str(self.state), romfs], capture_output=True,
+                           text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(out['replies'], [422, 200, 200] + ([200, 200] if romfs else []))
+        # In a release ROOT is the install's build-kit, the setup's own files; the install's mods folder is beside it.
+        allowed = [str(self.state), str(ROOT), sys.base_prefix, sys.prefix, tempfile.gettempdir()] + ([romfs] if romfs else [])
+        norm = lambda p: os.path.normcase(os.path.abspath(p))
+        for event, path in out['seen']:
+            if path.isdigit():
+                continue   # a file descriptor
+            self.assertFalse(re.search(r'zgw|app\.asar|compendium|zelda.?dungeon|map-progress', path, re.I),
+                             f'{event} {path}')
+            self.assertTrue(any(norm(path).startswith(norm(a)) for a in allowed), f'{event} {path}')
+        if os.environ.get('COMPANION_TEST_TRACE'):
+            areas = sorted({os.path.relpath(p, ROOT).split(os.sep)[0] if norm(p).startswith(norm(ROOT)) else
+                            'state' if norm(p).startswith(norm(self.state)) else 'temp' if norm(p).startswith(norm(tempfile.gettempdir())) else 'romfs' if romfs and
+                            norm(p).startswith(norm(romfs)) else 'python' for _, p in out['seen'] if not p.isdigit()})
+            print('trace:', len(out['seen']), 'events in', areas, file=sys.stderr)
+
+    def test_package_has_no_developer_paths_or_data(self):
+        """The release copies installer/ without __pycache__ (tools/make_release.py build_sources): the companion
+        ships only its code, page files and the Leaflet licence, with no absolute paths, data files or fixtures."""
+        shipped = [p for p in (ROOT / 'installer' / 'companion').rglob('*') if p.is_file() and '__pycache__' not in p.parts]
+        self.assertTrue(shipped)
+        for p in shipped:
+            self.assertIn(p.suffix, {'.py', '.js', '.css', '.html', '.svg', '.txt'}, p)
+            self.assertLess(p.stat().st_size, 300_000, p)
+            text = p.read_text(encoding='utf-8')
+            self.assertFalse(re.search(r'\b[A-Za-z]:[\\/]+(?:Users|totk|TOTK|Switch)|/home/\w|F:/totk', text), p)
+
+    def test_story_preference(self):
+        app = self.isolated()
+        defaults = {'story': 'after', 'hide_done': False, 'chests': False, 'hero': False}
+        self.assertEqual(api_map.prefs(app, {}, None), (200, defaults))
+        for bad in ([], {}, {'story': 'later'}, {'other': 1}, {'chests': 1}):
+            self.assertEqual(api_map.prefs(app, {}, bad)[0], 400)
+        self.assertEqual(api_map.prefs(app, {}, {'story': 'before'}), (200, dict(defaults, story='before')))
+        self.assertEqual(api_map.prefs(app, {}, {'chests': True})[1], dict(defaults, story='before', chests=True))
+        # Only the player's choices are stored, so an import can tell them from defaults.
+        self.assertEqual(paths.read_json(self.state / 'map-prefs.json'), {'story': 'before', 'chests': True})
+        paths.write_json(self.state / 'map-prefs.json', {'story': 'nonsense'})
+        self.assertEqual(api_map.prefs(app, {}, None)[1]['story'], 'after')
+
+    def test_old_map_import(self):
+        app = self.isolated()
+        chest = 'ZGW/MainField/TBox/' + str(int('000e5b2ba5123e00', 16))
+        place = lambda i, loc: dict(id=f'MainField/Village/{i}', location=loc, name=loc, layer='G')
+        app.data['atlas'] = SimpleNamespace(view={'markers': [place(1, 'Ganos'), place(2, 'Twin'), place(3, 'Twin')]},
+                                            chests=[{'id': 'MainField/TBox/5'}])
+        old = {'manual': {'zgw:000e5b2ba5123e00': True, 'rom:loc:Ganos': True, 'rom:loc:Twin': False,
+                          'zd:s:123': True, 'bad': 'yes'},
+               'hideCompleted': True, 'enabledCats': ['ZGW Custom Chest'], 'heroKeepVisible': False, 'liveMode': 'auto'}
+        legacy = self.root / 'map-progress.json'
+        legacy.write_text(json.dumps(old), encoding='utf-8')
+        api_map.prefs(app, {}, {'hide_done': False})                 # a newer choice than the import
+        api_map.marks(app, {}, {'id': chest, 'done': False})
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'none.json')})[0], 422)
+        (self.root / 'other.json').write_text('{"a": 1}', encoding='utf-8')
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(self.root / 'other.json')})[0], 422)
+
+        status, r = api_map.import_legacy(app, {}, {'path': str(legacy)})
+        self.assertEqual((status, r), (200, {'already': False, 'marks': 4, 'prefs': 2, 'pending': 3}))
+        self.assertEqual(api_map.prefs(app, {}, None)[1], {'story': 'after', 'hide_done': False, 'chests': True,
+                                                          'hero': False})
+        self.assertEqual(api_map.marks(app, {}, None)[1], {'marks': {chest: False, 'MainField/Village/1': True},
+                                                           'pending': 3})
+        kept = self.state / 'map-legacy' / (hashlib.sha256(legacy.read_bytes()).hexdigest() + '.json')
+        self.assertEqual(kept.read_bytes(), legacy.read_bytes())       # the original stays as it was
+        before = (self.state / 'map-marks.json').read_bytes()
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(legacy)})[1]['already'], True)
+        self.assertEqual((self.state / 'map-marks.json').read_bytes(), before)
+
+        # The ZGW chest appears once ZGW data is open; the player's newer mark on it stays.
+        app.data['atlas'].chests.append({'id': chest})
+        self.assertEqual(api_map.marks(app, {}, None)[1]['pending'], 2)
+        self.assertIs(api_map.marks(app, {}, None)[1]['marks'][chest], False)
+        api_map.marks(app, {}, {'id': chest, 'done': None})
+        self.assertNotIn(chest, api_map.marks(app, {}, None)[1]['marks'])
+
+        # An export of the old map's browser storage; repeated IDs are not added twice.
+        export = self.root / 'export.json'
+        export.write_text(json.dumps({api_map.LEGACY_KEY: json.dumps({'manual': {'rom:loc:Twin': True,
+                                                                                    'zd:d:9': False}})}),
+                          encoding='utf-8')
+        status, r = api_map.import_legacy(app, {}, {'path': str(export)})
+        self.assertEqual((r['marks'], r['prefs'], r['pending']), (1, 0, 3))
+        stored = paths.read_json(self.state / 'map-marks.json')
+        self.assertEqual(len(stored['legacy']['imports']), 2)
+        self.assertEqual(stored['legacy']['pending']['rom:loc:Twin'], False)
+        for bad in ({'id': 'x'}, {'id': '', 'done': True}, {'id': 'x', 'done': 1}):
+            self.assertEqual(api_map.marks(app, {}, bad)[0], 400)
+        # A restart (a new companion on the same state folder) keeps the marks, the choices and the import record.
+        again = server.App(self.state, install=self.root / 'empty')
+        self.assertEqual(api_map.marks(again, {}, None)[1], api_map.marks(app, {}, None)[1])
+        self.assertEqual(api_map.prefs(again, {}, None)[1]['chests'], True)
+        self.assertEqual(api_map.import_legacy(again, {}, {'path': str(legacy)})[1]['already'], True)
 
     def test_old_missing_and_stale_feed(self):
         feed = self.root / 'position.json'

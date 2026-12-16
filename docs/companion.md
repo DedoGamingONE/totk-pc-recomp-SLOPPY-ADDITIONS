@@ -42,6 +42,18 @@ game's own snapshots at each in-game save and at each start, and your own).
 - **Unknown saves:** a save layout the companion does not know (a newer game update) is shown read-only, with its
   layout number.
 
+## Edit rupees
+
+Close the game, open **Saves**, and choose **Edit** beside a slot's rupee count. Enter a whole number
+from 0 to 999999 and choose **Back up and save**. The companion locks the profile, checks that the
+slot still matches the preview, and verifies a complete backup of that user's save. The backup appears
+under **Before an edit** and can be restored from the same page. Restoring it also restores the other
+slots for that user.
+
+Only the four-byte rupee field in the selected progress file can change. Keeping the same amount
+leaves the save and backup history untouched. Unknown layouts, ambiguous fields and slots with an
+outstanding game commit stay read-only. If a save changed since opening the page, reload before editing.
+
 ## Save manager
 
 The buttons on the Saves page change saves only with the game closed: each one takes the game's profile lock first,
@@ -49,7 +61,7 @@ and while the game runs they say so and change nothing. Every change makes a bac
 in the same format the game uses, so the game and the companion read each other's backups.
 
 - **Take a snapshot** puts a whole copy of your save into the store, with a name you choose. Your own backups and the
-  ones the companion makes before a change (*pre-restore*, *pre-import*) are kept until you delete them; the game's
+  ones the companion makes before a change (*pre-restore*, *pre-import*, *pre-edit*) are kept until you delete them; the game's
   own snapshots are kept and removed by the game, so the companion does not delete them.
 - **Restore** puts a backup back as your save after checking it against its manifest (a damaged backup is refused).
   Your current save becomes a *pre-restore* backup first. The swap survives a crash or power cut: the next start of
@@ -68,9 +80,26 @@ Open **Compendium** with the game closed or on another monitor while playing. If
 available map, choose the vanilla `romfs` folder containing `index.json` and `romfs.bin`. The companion
 remembers a successful choice. Cancelling leaves the previous map intact. No additional app is required.
 
-Search the selected layer, filter by category and click a place to see its coordinates. Surface uses the
-revealed map. Sky and Depths are previews. A save or backup supplies visit flags for the chosen slot.
+Search the selected layer, filter by category and click a place to see its coordinates. Surface, Sky and
+Depths show the fully revealed map. Some regions look different before their regional quest: the Zora
+sludge, the Rito blizzard and the buried Lightning Temple. Choose **Map after the regional quests** or
+**Map before the regional quests**; the companion remembers the choice. A save or backup supplies visit
+flags for the chosen slot.
+
+**Map data** starts as **Vanilla map data**. To add ZGW's chests and names, choose **Add ZGW from its romfs
+folder…** and pick the `romfs` folder inside the ZGW mod. The companion never looks for ZGW by itself.
+ZGW's chests say **Added by ZGW**, and a link to one tells you to switch to **Vanilla + ZGW** when vanilla
+is shown. A ZGW release for another game version is refused; **Open vanilla map** keeps you browsing.
+
+**Treasure chests** adds every chest from your RomFS, named by its contents; the first time takes a few
+seconds. Whether a chest is opened is not read from the save yet. **Hero Path** draws the chosen slot's
+recorded route on the current layer, with a dot at the newest point.
 An unknown visit means the slot did not supply a verified flag.
+
+Click a place or chest to **Mark as done** or **Mark as not done**; your mark wins over the save, and
+**Hide done places** hides them. Players of the old ZGW map edition can bring its progress and settings over
+with **Import old map progress…** and its `map-progress.json` (in `%APPDATA%`, in the old app's folder).
+Importing twice adds nothing, and marks for places this map does not show wait until they appear.
 
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
@@ -132,7 +161,8 @@ know are left out, since a mod's or tool's entry can hold a path.
 
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
-(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `tmp\` (copies
+(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` and
+`map-legacy\` (map choices, your marks and kept copies of imported old-map files), `tmp\` (copies
 while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 
 ## For developers

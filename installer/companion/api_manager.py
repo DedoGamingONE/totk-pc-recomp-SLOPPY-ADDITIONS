@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import manager, report, saves
+from . import editor, manager, report, saves
 from .api_saves import current_profile
 from .server import route
 
@@ -19,6 +19,11 @@ if kind == 'folder':
     p = filedialog.askdirectory(title='Pick the save folder (Ryujinx, yuzu, Eden, JKSV or Checkpoint)')
 elif kind == 'romfs':
     p = filedialog.askdirectory(title='Choose the vanilla romfs folder with index.json and romfs.bin')
+elif kind == 'zgw':
+    p = filedialog.askdirectory(title='Choose the romfs folder inside the ZGW mod')
+elif kind == 'mapstate':
+    p = filedialog.askopenfilename(title="Choose the old map's map-progress.json",
+                                   filetypes=[('Old map state', '*.json'), ('All files', '*.*')])
 elif kind == 'mod':
     p = filedialog.askopenfilename(title='Pick a mod archive', filetypes=[('Mod archive', '*.zip *.7z *.rar *.tkcl'),
                                                                           ('All files', '*.*')])
@@ -53,7 +58,7 @@ def _guard(fn):
 
 @route('POST', '/api/pick')
 def _pick(app, query, body):
-    kind = (body or {}).get('kind') if (body or {}).get('kind') in ('folder', 'mod', 'romfs') else 'zip'
+    kind = (body or {}).get('kind') if (body or {}).get('kind') in ('folder', 'mod', 'romfs', 'zgw', 'mapstate') else 'zip'
     py = Path(sys.executable)
     if py.name.lower() == 'pythonw.exe':
         py = py.with_name('python.exe') if py.with_name('python.exe').is_file() else py
@@ -119,3 +124,17 @@ def _export(app, query, body):
     out = manager.export_zip(profile, user, report.destination() or app.state, saves.temp_dir(app.state))
     report.reveal(out)
     return 200, {'path': str(out)}
+
+
+@route('POST', '/api/saves/rupees')
+@_guard
+def save_rupees(app, query, body):
+    if not isinstance(body, dict):
+        return 400, {'error': 'Choose a save slot.'}
+    profile, user = _profile_user(app, body)
+    if body.get('profile') != str(profile) or body.get('user') != user:
+        raise manager.Refused('The profile changed. Reload the Saves page.')
+    try:
+        return 200, editor.edit(profile, user, body.get('slot'), body.get('digest'), body.get('amount'))
+    except (OSError, ValueError) as e:
+        raise manager.Refused(f'Could not edit this slot. {e}') from None

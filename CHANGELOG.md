@@ -62,6 +62,37 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Fog, light, bloom and clouds (new):** Lighting → *Fog, light and bloom* and *Clouds*. Fourteen sliders scale the
+  game's own environment tables at start: distance fog, the fog seen from the sky islands, cave and indoor fog, bloom,
+  day, night and cave light, the Radiant set's glow, and the clouds' density, opacity, size, speed and height. 100 %
+  keeps the game's look (or your palette mod's); restart to apply. No GPU cost.
+
+## 1.5.0 — 2026-12-16
+
+**TotK Companion** brings saves, mods, the map and problem reports together in one window.
+This release also adds manual camera focus lock and new lighting options.
+
+**Game versions.** Use game update 1.2.1 or 1.4.3. The port's version is 1.5.0. Game update 1.5.0 remains unsupported.
+Some new controls still use English labels.
+
+- **Problem capture.** Ctrl+F8 saves a local report with a screenshot, log and settings. Enable the optional
+  recorder to include the last 20 seconds of video. Review the files for personal information before sharing.
+
+- **Film look (new, off by default):** Color → Film look → Vignette, Film grain and Chromatic aberration
+  (`color_vignette`, `color_grain`, `color_chromatic`, each 0 to 100 %). Darker corners, fine moving grain and colour
+  fringes toward the corners, as through a camera lens. They are applied before the HUD is drawn, so hearts, map and
+  menus stay clean. SDR only for now.
+- **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
+  1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
+  part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.
+- **Inventory camera aims at the item itself:** the weapon, bow and shield shots look at the middle of the item the
+  inventory's Link holds or carries and frame it by its size, instead of at his hand, so a long weapon is seen whole.
+  Armour now goes to the hovered piece's place: a hat or helmet to his head, a tunic to his upper body, trousers or
+  boots to his legs (before, every piece got the upper-body shot).
+- **Focus lock** in Free camera → Depth of field lets you press **F5** or select *Measure focus distance* to
+  lock the distance to the centre of the frame. The distance stays fixed as you move the camera. You can also
+  type a distance or choose *Reset focus distance* to return to 8 m. Change the key or assign a controller
+  combo on the Keybinds tab.
 - **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
   in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
   game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
@@ -71,6 +102,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Smoother screen-space GI:** SSGI casts its rays around the shading normal, changes its ray pattern every frame and
   accumulates the result over about ten frames in a history that follows the camera, so the dots and blotches of a
   single frame average out.
+- **Reflections that settle and do not stop at a line:** screen-space reflections (Lighting → Screen-space
+  reflections) now blend each frame into a history that follows the reflected picture, so they stop shimmering: on
+  the Lightning Temple's polished floor the frame-to-frame flicker fell from about 6 % of the reflection's brightness
+  to about 1 %. Where a reflected thing is off screen, the reflection continues in the game's own environment probe
+  (a coarse picture of the surroundings the game renders around Link) instead of ending at an edge, so a glossy floor
+  is covered whole. Water is left to the game's own reflections. Measured cost at High on an RTX 4090 at 1600×900:
+  0.1 ms a frame.
 - **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
   the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
 - **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a
@@ -83,6 +121,8 @@ The latest setup includes the features below. Each dated entry records what chan
   while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
   never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
   one you play.
+- **Companion › Saves** can edit rupees while the game is closed. It verifies a full backup first and
+  preserves other slots and unknown mod data.
 - **Companion › Saves, save manager:** back up your save under a name, restore any backup (your save is backed up
   first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
   folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
@@ -91,9 +131,10 @@ The latest setup includes the features below. Each dated entry records what chan
   deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
   open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
   untested, and UltraCam and WiiXLaunch are refused.
-- **Companion › Compendium** opens a searchable second-screen map from your own vanilla game files.
-  Choose a save or backup for visit flags. Sky and Depths are previews. Follow live position requests
-  coordinates temporarily without changing the game's own feed setting.
+- **Companion › Compendium** opens a searchable map built from your own files. Browse the Surface, Sky and Depths,
+  see story variants, chest locations and Hero Path, and choose a ZGW folder for extra data. Mark places done,
+  hide completed places or import your old map progress. Follow live position requests coordinates temporarily
+  without changing the game's own feed setting.
 - **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
   last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
   It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
@@ -148,6 +189,8 @@ In short: the HUD hide works at the game's own resolution, an inventory camera t
   weighting, plus installer updates that keep the automatic game language and restore the build kit when an update is
   cancelled. This fork's own updater and installer window stay as they are. Thanks to Valiantsin Dzerakh,
   ShannoonRuaaa, TromptZ, dx09271, Jaxx497, itaskaev2 and byronlai99.
+- **Horse spur chime fixed on 1.2.1 too:** a recovered spur now chimes once at any frame rate on 1.2.1, as it
+  already did on 1.4.3, instead of several times (four at 120 fps). Same switch, `horse_spur_chime_fix`.
 
 ## 1.4.8 — 2026-12-14
 

@@ -141,6 +141,8 @@ def _snapshot_locked(profile, user, reason, label=''):
         shutil.rmtree(staging)
         _copy_save(src, staging)
         digest, files, size = saves.tree_hash(staging)
+        if reason == 'pre-edit' and (digest, files, size) != saves.tree_hash(src):
+            raise Refused('The backup differs from the original. No edit was made.')
         name, created = _next_name(store, reason)
         layout = _layout_of(staging)
         manifest = {'format': 1, 'reason': reason, 'created_utc': created, 'user': user,

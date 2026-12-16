@@ -31,6 +31,7 @@ void menu_prof_pin_baseline(void);        // Ctrl+F10: pin or clear delta baseli
 void menu_prof_export_csv(void);          // Alt+F10: export current pipeline breakdown to CSV
 void menu_bench_toggle(void);             // Ctrl+F11: start or cancel the 60-second community benchmark
 void menu_problem_report(void);           // Ctrl+F8: save a problem report (problem_report.c); the menu closes first
+void menu_toast_value(int text, double value, int ms);   // the same, text a format taking one double ("%.1f m")
 void menu_toast(int text, int ms);         // a short line (a UiTextId) at the top of the picture for ms, any thread
 
 // ---- events from the window adapter, used only while the menu is open. key: an ImGuiKey; coordinates in pixels of the

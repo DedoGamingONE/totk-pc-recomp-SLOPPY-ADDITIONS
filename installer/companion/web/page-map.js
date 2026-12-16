@@ -7,25 +7,36 @@ Companion.page('map', {
     const choose = h('button', { onclick: async () => {
       try {
         const { path } = await post('/api/pick', { kind: 'romfs' });
-        if (path && !stale()) open(path);
+        if (path && !stale()) open({ folder: path });
       } catch (e) { status.textContent = e.message; }
     } }, 'Choose RomFS…');
-    let seq = 0, dispose = () => {};
-    async function open(folder) {
+    // Offered after a failed ZGW load: opens vanilla for this session and keeps the stored choice.
+    const vanillaButton = h('button', { hidden: true, onclick: () => open({ source: 'vanilla', remember: false }) },
+      'Open vanilla map');
+    let seq = 0, dispose = () => {}, keepId = null;
+    async function open(request) {
       const current = ++seq;
-      status.textContent = 'Reading vanilla map…';
+      status.textContent = request.zgw || request.source === 'zgw' ? 'Reading vanilla and ZGW map data…' : 'Reading vanilla map…';
       choose.disabled = true;
+      vanillaButton.hidden = true;
       try {
-        const data = await post('/api/map/open', { folder });
-        if (stale() || current !== seq) return;
+        const data = await post('/api/map/open', request);
+        const prefs = await get('/api/map/prefs').catch(() => ({ story: 'after' }));
+        const marks = (await get('/api/map/marks').catch(() => ({ marks: {} }))).marks;
+        if (stale() || current !== seq) return;   // a late answer for an older choice is dropped
         dispose();
-        status.textContent = 'Vanilla · English pack ' + data.version + ' · ' + data.markers.length + ' places';
-        dispose = show(data);
+        status.textContent = (data.source === 'ZGW' ? 'Vanilla + ZGW' : 'Vanilla') + ' · English pack ' + data.version +
+          ' · ' + data.markers.length + ' places';
+        dispose = show(data, prefs, marks);
       } catch (e) {
-        if (current === seq) status.textContent = e.message;
+        if (current === seq) {
+          // The working map stays; only the message changes.
+          status.textContent = e.message;
+          vanillaButton.hidden = !/ZGW/.test(e.message);
+        }
       } finally { choose.disabled = false; }
     }
-    function show(data) {
+    function show(data, prefs, marks) {
       const args = new URLSearchParams(location.hash.split('?')[1] || '');
       const panel = h('div', { class: 'atlas-map', 'aria-label': 'World map' });
       const results = h('div', { class: 'atlas-results' });
@@ -36,13 +47,55 @@ Companion.page('map', {
         [...new Set(data.markers.map(m => m.kind))].sort().map(k => h('option', { value: k }, k.replace(/([a-z])([A-Z])/g, '$1 $2'))));
       const layer = h('select', { 'aria-label': 'Layer', onchange: switchLayer },
         Object.entries(data.layers).map(([v, name]) => h('option', { value: v }, name)));
+      // Regions whose map art changes with a regional quest. The game picks per save; the player picks here.
+      const source = h('select', { 'aria-label': 'Map data', onchange: async () => {
+        const value = source.value;
+        source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';   // the shown map stays until the new one loads
+        keepId = selected ? selected.id : null;
+        if (value === 'pick') {
+          try {
+            const { path } = await post('/api/pick', { kind: 'zgw' });
+            if (path && !stale()) open({ zgw: path });
+          } catch (e) { status.textContent = e.message; }
+        } else open({ source: value });
+      } }, h('option', { value: 'vanilla' }, 'Vanilla map data'),
+        data.zgw_folder ? h('option', { value: 'zgw' }, 'Vanilla + ZGW') : null,
+        h('option', { value: 'pick' }, 'Add ZGW from its romfs folder…'));
+      source.value = data.source === 'ZGW' ? 'zgw' : 'vanilla';
+      const story = h('select', { 'aria-label': 'Story state', hidden: !data.stories.length, onchange: () => {
+        post('/api/map/prefs', { story: story.value }).catch(() => {});
+        drawTiles();
+      } }, h('option', { value: 'after' }, 'Map after the regional quests'),
+        h('option', { value: 'before' }, 'Map before the regional quests'));
+      story.value = prefs.story;
       const progress = h('select', { 'aria-label': 'Save or backup', onchange: () => { slot.replaceChildren(); loadFlags(); } }, h('option', { value: '' }, 'No save selected'));
-      const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: loadFlags });
+      const slot = h('select', { 'aria-label': 'Save slot', hidden: true, onchange: () => { loadFlags(); } });
       const saveNote = h('small', { class: 'dim' });
       const liveNote = h('small', { class: 'dim' });
       const live = h('input', { type: 'checkbox', onchange: track });
-      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, layer, search, kind, progress, slot, saveNote,
-        h('label', null, live, ' Follow live position'), liveNote, detail, results));
+      const keep = (key, box) => post('/api/map/prefs', { [key]: box.checked }).catch(() => {});
+      const chestBox = h('input', { type: 'checkbox', checked: prefs.chests, onchange: () => { keep('chests', chestBox); loadChests(); } });
+      const heroBox = h('input', { type: 'checkbox', checked: prefs.hero, onchange: () => { keep('hero', heroBox); loadHero(); } });
+      const hideDone = h('input', { type: 'checkbox', checked: prefs.hide_done, onchange: () => { keep('hide_done', hideDone); filter(); } });
+      const importNote = h('small', { class: 'dim', role: 'status' });
+      // The old ZGW-based map's progress and preferences come in only from a file the player picks.
+      const importButton = h('button', { onclick: async () => {
+        try {
+          const { path } = await post('/api/pick', { kind: 'mapstate' });
+          if (!path || stale()) return;
+          const r = await post('/api/map/legacy', { path });
+          if (stale()) return;
+          if (r.already) importNote.textContent = 'This file was already imported.';
+          else importNote.textContent = 'Imported ' + r.marks + ' marks and ' + r.prefs + ' settings from the old map.' +
+            (r.pending ? ' ' + r.pending + ' marks wait for places this map does not show yet.' : '');
+          if (!r.already) open({ source: data.source === 'ZGW' ? 'zgw' : 'vanilla', remember: false });
+        } catch (e) { importNote.textContent = e.message; }
+      } }, 'Import old map progress…');
+      const heroNote = h('small', { class: 'dim' });
+      main.replaceChildren(panel, h('div', { class: 'atlas-sidebar' }, source, layer, story, search, kind, progress, slot, saveNote,
+        h('label', null, chestBox, ' Treasure chests'), h('label', null, hideDone, ' Hide done places'),
+        h('label', null, heroBox, ' Hero Path'), heroNote,
+        h('label', null, live, ' Follow live position'), liveNote, importButton, importNote, detail, results));
       // Same world axes and origin as complete-map.js STOCK_CRS. At zoom 2 a 1000-unit cell is 250 CSS pixels.
       const crs = L.Util.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1/16, 375, -1/16, 312.5) });
       const bounds = [[-5000, -6000], [5000, 6000]];
@@ -50,40 +103,119 @@ Companion.page('map', {
       const observer = new ResizeObserver(() => map.invalidateSize());
       observer.observe(panel);
       const points = L.layerGroup().addTo(map);
-      let tiles, selected, focus, player, liveTimer, generation = 0, flags = {};
+      const trail = L.layerGroup().addTo(map);
+      let tiles, selected, focus, player, liveTimer, generation = 0, flags = {}, chestList = null, heroPoints = null, heroSeq = 0;
+      const all = () => chestBox.checked && chestList ? data.markers.concat(chestList) : data.markers;
       const at = p => [-p.z, p.x];
-      const visit = m => flags[m.id] === true ? 'Visited' : flags[m.id] === false ? 'Not visited' : 'Visit unknown';
+      // The player's own mark wins over the save. Opened chests are not read from the save yet, so without a mark
+      // a chest never claims a state.
+      const marked = m => Object.prototype.hasOwnProperty.call(marks, m.id);
+      const done = m => marked(m) ? marks[m.id] : flags[m.id] === true;
+      const visit = m => marked(m) ? (marks[m.id] ? 'Marked done' : 'Marked not done') :
+        m.kind === 'Chest' ? 'Opened state unknown' :
+        flags[m.id] === true ? 'Visited' : flags[m.id] === false ? 'Not visited' : 'Visit unknown';
+      async function mark(m, value) {
+        try {
+          marks = (await post('/api/map/marks', { id: m.id, done: value })).marks;
+        } catch (e) { detail.append(h('div', null, e.message)); return; }
+        if (stale()) return;
+        filter();
+        if (m.layer === layer.value) select(m, false);
+      }
       function select(m, center = true) {
         selected = m;
         if (center) map.setView(at(m), 3);
         if (focus) focus.remove();
         focus = L.circleMarker(at(m), { radius: 10, color: '#fff', weight: 3, interactive: false }).addTo(map);
         detail.replaceChildren(h('strong', null, m.name), h('div', null, m.kind, ' · ', visit(m)),
+          m.source === 'ZGW' ? h('div', { class: 'dim' }, 'Added by ZGW') : '',
           h('div', { class: 'mono' }, [m.x, -m.z, m.y].map(Math.round).join(', ')),
+          h('div', { class: 'row' }, h('button', { onclick: () => mark(m, true) }, 'Mark as done'),
+            h('button', { onclick: () => mark(m, false) }, 'Mark as not done'),
+            marked(m) ? h('button', { onclick: () => mark(m, null) }, 'Clear my mark') : null),
           h('a', { href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place'));
       }
       function filter() {
         const q = search.value.toLowerCase().trim();
-        const matches = data.markers.filter(m => m.layer === layer.value && (!kind.value || kind.value === m.kind) &&
-          m.name.toLowerCase().includes(q));
+        const matches = all().filter(m => m.layer === layer.value && (!kind.value || kind.value === m.kind) &&
+          m.name.toLowerCase().includes(q) && !(hideDone.checked && done(m)));
         points.clearLayers();
         if (focus) focus.remove();
+        // A selected place on the shown layer stays selected, even when the filter now hides it.
+        const keep = selected && selected.layer === layer.value && all().includes(selected) ? selected : null;
         selected = null;
         detail.textContent = matches.length + ' places';
         results.replaceChildren(...matches.map(m => {
           L.circleMarker(at(m), { radius: 4, weight: 1.5, color: '#12201e', fillOpacity: 1,
-            fillColor: flags[m.id] ? '#8be9bb' : '#ffda82' }).bindTooltip(h('span', null, m.name))
+            fillColor: done(m) ? '#8be9bb' : '#ffda82' }).bindTooltip(h('span', null, m.name))
             .on('click', () => select(m, false)).addTo(points);
           return h('button', { onclick: () => select(m) }, m.name,
             h('small', null, m.kind + ' · ' + Math.round(m.x) + ', ' + Math.round(-m.z)));
         }));
+        if (keep) select(keep, false);
       }
-      function switchLayer() {
+      function drawTiles() {
         if (tiles) tiles.remove();
         const key = layer.value;
-        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&cell=' + key + '/{x}/{y}'),
+        tiles = L.tileLayer(withToken('/api/map/tile?v=' + data.fingerprint + '&story=' + story.value + '&cell=' + key + '/{x}/{y}'),
           { tileSize: 250, bounds, noWrap: true, minNativeZoom: 2, maxNativeZoom: 2, maxZoom: 5 }).addTo(map);
+      }
+      function switchLayer() { drawTiles(); filter(); drawHero(); }
+      let chestsLoading = null;
+      async function loadChests(then) {
+        if (chestBox.checked && !chestList && chestsLoading) { await chestsLoading; if (stale()) return; }
+        if (chestBox.checked && !chestList) {
+          let finish;
+          chestsLoading = new Promise(r => { finish = r; });
+          try { await fetchChests(); } finally { chestsLoading = null; finish(); }
+          if (stale() || !chestList) return;
+        }
         filter();
+        if (then) then();
+      }
+      async function fetchChests() {
+        detail.textContent = 'Reading chests…';
+        try {
+          chestList = (await post('/api/map/chests', { v: data.fingerprint })).chests;
+          if (!kind.querySelector('option[value="Chest"]')) kind.append(h('option', { value: 'Chest' }, 'Chest'));
+          // Imported marks for chests resolve once the chests are known.
+          marks = (await get('/api/map/marks').catch(() => ({ marks }))).marks;
+        } catch (e) { if (!stale()) detail.textContent = e.message; }
+      }
+      function drawHero() {
+        trail.clearLayers();
+        if (!heroBox.checked || !heroPoints) return;
+        // Break the line after every warp point (the game marks the last point before fast travel) and at every
+        // change of layer; show only the selected layer's parts.
+        let run = [], warped = false;
+        const flush = () => { if (run.length > 1) L.polyline(run, { color: '#ff8a3d', weight: 2, opacity: 0.85, interactive: false }).addTo(trail); run = []; };
+        for (const [x, z, lay, warp] of heroPoints) {
+          if (lay !== layer.value || warped) flush();
+          if (lay === layer.value) run.push(at({ x, z }));
+          warped = !!warp;
+        }
+        flush();
+        const last = heroPoints[heroPoints.length - 1];
+        if (last && last[2] === layer.value)
+          L.circleMarker(at({ x: last[0], z: last[1] }), { radius: 5, color: '#ff8a3d', fillOpacity: 1, interactive: false }).addTo(trail);
+      }
+      async function loadHero() {
+        const request = ++heroSeq;
+        heroPoints = null;
+        drawHero();
+        heroNote.textContent = '';
+        const id = progress.value;
+        if (!heroBox.checked) return;
+        if (!id) { heroNote.textContent = 'Choose a save to show its Hero Path.'; return; }
+        heroNote.textContent = 'Reading the Hero Path…';
+        try {
+          const r = await post('/api/map/hero', { slot: slot.value || null,
+            user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
+          if (request !== heroSeq || stale()) return;
+          heroPoints = r.points;
+          heroNote.textContent = heroPoints && heroPoints.length ? heroPoints.length + ' points. The dot is the newest.' : 'This slot has no Hero Path.';
+          drawHero();
+        } catch (e) { if (request === heroSeq) heroNote.textContent = e.message; }
       }
       async function loadFlags() {
         const request = ++generation;
@@ -94,14 +226,15 @@ Companion.page('map', {
         saveNote.textContent = id ? 'Reading progress…' : '';
         function update() { filter(); if (keep && keep.layer === layer.value) select(keep, false); }
         update();
-        if (!id) return;
+        if (!id) { loadHero(); return; }
         try {
           const result = await post('/api/map/progress', { v: data.fingerprint, slot: slot.value || null,
             user: id === 'current' ? progress.dataset.user : null, backup: id === 'current' ? null : id });
           if (request !== generation || stale()) return;
           if (!slot.value) slot.replaceChildren(...result.slots.map(s => h('option', null, s)));
+          loadHero();
           flags = result.flags;
-          saveNote.textContent = 'Green marks visited places. Gold includes unknown visits.';
+          saveNote.textContent = 'Green marks visited or done places. Gold includes unknown visits.';
           const active = selected;
           filter();
           if (active) select(active, false);
@@ -146,11 +279,55 @@ Companion.page('map', {
         }
         liveTimer = setTimeout(track, 500);
       }
-      const linked = data.markers.find(m => m.id === args.get('id'));
+      // Links of the old ZGW-based map: ?chest=<actor hash>, ?marker=<its ID>, ?layer=surface|sky|depths and a view
+      // from x (north-south), y (east-west) and zoom z. Its marker IDs resolve as api_map.legacy_target says.
+      let want = keepId || args.get('id') || '';
+      const oldId = !want && (args.get('chest') ? 'zgw:' + args.get('chest').toLowerCase() : args.get('marker') || '');
+      const oldLayer = { surface: 'G', sky: 'S', depths: 'U' }[args.get('layer')];
+      if (oldLayer && data.layers[oldLayer]) layer.value = oldLayer;
+      let oldChest = null;
+      if (oldId) {
+        const place = /^rom:loc:(\w+)$/.exec(oldId);
+        const found = place ? data.markers.filter(m => m.location === place[1]) : [];
+        const hash = /^zgw:([0-9a-f]{16})$/.exec(oldId);
+        if (found.length === 1) want = found[0].id;
+        else if (hash) oldChest = BigInt('0x' + hash[1]).toString();
+        else want = oldId;
+      }
+      const kept = !!keepId;
+      keepId = null;
+      const linked = data.markers.find(m => m.id === want);
       if (linked) layer.value = linked.layer;
       switchLayer();
+      if (!want && !oldChest && args.get('x') && args.get('y')) {
+        const view = [Number(args.get('x')), Number(args.get('y'))], zoom = Number(args.get('z') || 2);
+        if (view.every(Number.isFinite)) map.setView(view, Number.isFinite(zoom) ? zoom : 2);
+      }
       if (linked) select(linked);
-      else if (args.has('id')) detail.textContent = 'This place is unavailable on this map.';
+      else if (oldChest) {
+        chestBox.checked = true;
+        loadChests(() => {
+          const chest = (chestList || []).filter(m => m.id.endsWith('/TBox/' + oldChest));
+          if (chest.length !== 1) {
+            detail.textContent = data.source === 'ZGW' ? 'This place is unavailable on this map.' :
+              'This place comes from ZGW. Choose Vanilla + ZGW under map data to see it.';
+            return;
+          }
+          layer.value = chest[0].layer; drawTiles(); filter(); drawHero(); select(chest[0]);
+        });
+      } else if (/^ZGW\//.test(want) && data.source !== 'ZGW') {
+        // A saved link to mod-only content never loads ZGW by itself.
+        detail.textContent = 'This place comes from ZGW. Choose Vanilla + ZGW under map data to see it.';
+      } else if (/^(ZGW\/)?(MainField|MinusField)\/TBox\/\d+$/.test(want)) {
+        chestBox.checked = true;
+        loadChests(() => {
+          const chest = (chestList || []).find(m => m.id === want);
+          if (!chest) { detail.textContent = 'This place is unavailable on this map.'; return; }
+          layer.value = chest.layer; drawTiles(); filter(); drawHero(); select(chest);
+        });
+      } else if (want) detail.textContent = kept ? 'The selected place is not on this map.' : 'This place is unavailable on this map.';
+      if (chestBox.checked && !chestList && !chestsLoading) loadChests();
+      if (heroBox.checked) loadHero();
       const remove = () => {
         if (live.checked) stopLive();
         live.checked = false;
@@ -161,7 +338,7 @@ Companion.page('map', {
       window.addEventListener('hashchange', remove);
       return remove;
     }
-    open();
-    return h('div', { class: 'atlas-page' }, h('div', { class: 'row' }, h('h1', null, 'Compendium'), status, choose), main);
+    open({});
+    return h('div', { class: 'atlas-page' }, h('div', { class: 'row' }, h('h1', null, 'Compendium'), status, vanillaButton, choose), main);
   }
 });

@@ -29,7 +29,8 @@ version without touching the game files.
 
 Free-fly camera with orbit, Dutch roll (±180°), live FOV, and exponential smoothing/inertia; **Hide HUD**; **safe
 slow-mo** at 15-200 % time scale; and **photo-mode bokeh DoF** with f-stop, focus distance/auto-focus, max blur and
-bokeh gain.
+bokeh gain. *Measure focus distance* locks the manual focus onto what is in the centre of the frame; *Reset focus
+distance* returns it to 8 m.
 
 - **On:** the **Free camera** tab; the keys are `freecam_*` and `dof_*`.
 - **Cost:** no separate figure is measured.
@@ -49,9 +50,13 @@ Runs **before the HUD**, so the interface keeps its own colours while the 3D sce
   eased into what the screen can show instead of being clipped there, which would move the hue.
 - **10-bit SDR output** with ordered (Bayer 4×4) or triangular-PDF dither, **`.cube` 3D LUTs** (33³ or 65³,
   tetrahedral or trilinear), **clarity**, and HDR output graded the same way.
+- **Film look:** `color_vignette` darkens the picture toward its corners with a lens's falloff, applied to the light
+  itself (at 100 % the corners keep a quarter of it); `color_grain` adds grey grain that changes every frame and is
+  strongest in the midtones; `color_chromatic` reads red and blue a little further out and further in than green, the
+  shift growing with the square of the distance from the centre. All three run in the grade's pass before the HUD.
 - **On:** the **Color** tab; the keys start `color_`, with `color_sdr_*` and `color_hdr_*` for the two grades.
 - **Cost:** SMAA, colour and present share 0.56 ms, 4 % of the custom cost.
-- **Caveats:** the LUT and clarity rows are SDR only; `color_bypass` restores stock output exactly; captures are
+- **Caveats:** the LUT, clarity and film look rows are SDR only; `color_bypass` restores stock output exactly; captures are
   8-bit (see [Known issues](#known-issues)).
 
 ### Ambient occlusion
@@ -87,15 +92,26 @@ Hi-Z depth pyramid, with an **A-Trous wavelet denoise** and a bilateral apply.
   history wherever the surface it showed is no longer the one on screen. The blotches and dots of a single frame
   average out.
 
+- SSR keeps a history too: each frame is blended into the frames before it (about eight), read where the reflected
+  picture stood in the previous frame (behind the surface, at the reflected thing's distance) and held within the
+  range of the current frame's neighbourhood, so a moving reflection leaves no trail. On the Lightning Temple's
+  polished floor the frame-to-frame flicker of the reflection fell from about 6 % of its brightness to about 1 %.
+- A reflection ray that finds nothing on screen ends in the **game's environment cube**: a 64×64 probe of the
+  surroundings (terrain, walls, sky) that the game renders around Link and filters every frame. The screen hit fades
+  into it toward the picture's border, so reflections no longer stop where the reflected thing leaves the screen.
+  Water takes no cube, because the game draws its own reflections over it; `ssrt_debug = 4` shows the cube alone,
+  laid over the scene.
 - SSR reads material smoothness from the full-resolution G-buffer after upsampling. This keeps reflections off matte
   pixels even when they share a depth with glossy neighbours. If the matching normal and smoothness texture is
   unavailable, the renderer skips the extra reflections for that pass. SSGI can still run.
 - Ray budgets scale with quality: SSGI 2/4/6 rays at 10/14/18 steps, SSR 24/40/64 steps.
 - **On:** the **Lighting** tab (Screen-space reflections, Screen-space GI); keys `ssr_quality`, `ssr_strength`,
   `ssgi_quality`, `ssgi_bounce` and `ssrt_debug`.
-- **Cost:** 3.68 ms, 24 % of the custom cost.
-- **Caveats:** the contribution is unproven in dim scenes, and SSR has no temporal accumulation (see
-  [Known issues](#known-issues)).
+- **Cost:** 3.68 ms, 24 % of the custom cost (build `aa9d71a`). SSR alone at High, with its history and the cube,
+  measured 0.1 ms a frame on an RTX 4090 at a 1600×900 scene (Lightning Temple).
+- **Caveats:** the contribution is unproven in dim scenes (see [Known issues](#known-issues)). The environment cube
+  is coarse and centred on Link, so what it shows in a reflection is blurred and a little out of place next to a
+  screen hit. Reflections reach surfaces the game marks as smooth; outdoors on dry ground that is very little.
 
 ### Sun rays
 
@@ -108,11 +124,13 @@ Beams of light and shade in the air where trees, cliffs and clouds stand in fron
   each pixel. The beams therefore have the colour of the hour, keep their weight whatever the game's exposure is, fade
   under an even overcast and are absent indoors and underground.
 - The sun's place comes from the direction of the game's first shadow cascade. The shafts fade out as the sun leaves
-  the picture and stop when it is behind the camera. Checked by day; sunset and moonlight are not checked yet.
+  the picture and stop when it is behind the camera. Checked from mid-afternoon into the night on the Lurelin beach:
+  the shafts take the sunset's colours and are gone once the sky is even after dusk. At night the direction is the
+  moon's; with the moon behind a cliff nothing is added, and a moon in open sky has not been looked at.
 - **On:** *Sun rays* on the **Lighting** tab (Atmosphere), key `sun_shafts` 0 to 100; `shafts_debug` shows the shafts alone (1) or the
   sky light they are made from (2).
-- **Cost:** three compute passes, two of them at a quarter of the scene's size; the pipeline profiler lists them as
-  *Sun rays*.
+- **Cost:** three compute passes, two of them at a quarter of the scene's size: 0.05 ms a frame on an RTX 4090 at a
+  1600x900 scene (the pipeline profiler's *Sun rays* row).
 - **Caveats:** a screen-space effect: only what is on screen can cast a shaft. The game's own bloom is made before the
   shafts, so they do not bloom.
 
@@ -172,6 +190,8 @@ True Vulkan MSAA 2x/4x/8x through a 3-layer hybrid design:
   chooses the tables.
 - Hotkeys: `F10` cycles the overlay, `Shift+F10` switches the view, `Ctrl+F10` pins/clears the baseline, `Alt+F10`
   exports a CSV to `logs/`. The pin and export actions are also on the **Screen** tab.
+- A scripted run reads the same figures from the log: with `perf_overlay = pipeline` the `vk_prof: at exit` lines
+  list every active scope's average GPU time when the game closes.
 - **Cost:** no separate figure is measured.
 
 ### Custom setup packaging
@@ -209,7 +229,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Cel shading | `cel_shading` |
 | Colour, SDR | `color_sdr_exposure` `_contrast` `_saturation` `_vibrance` `_chroma` `_hue` `_temp` `_tint` `_scene_temp` `_scene_tint` `_gain_r/g/b` `_brightness` `_black` `_white` `_pivot` `_gamma` `_scurve` `_shadows` `_highlights` `_mono` |
 | Colour, HDR | `color_hdr_exposure` `_contrast` `_saturation` `_hue` `_temp` `_tint` `_gain_r/g/b` `_pivot` `_gamma` `_vibrance` `_chroma` `_mono` |
-| Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` |
+| Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` `color_vignette` `color_grain` `color_chromatic` |
 | Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_loop` |
 | Photo DoF | `dof_enable` `dof_focus_dist` `dof_focus_mode` `dof_aperture` `dof_max_blur` `dof_bokeh_gain` `dof_near_blur` |
 | AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` |
@@ -267,8 +287,8 @@ These observations come from build `aa9d71a` and have not all been retested on t
 - **8× MSAA + supersample shading stipples** hair and other alpha-tested surfaces; 4× standard is clean.
 - **SSR/SSGI contribution is unproven in dim scenes** — both debug buffers are nearly black in the cave test scene; needs
   a daylight water/metal A/B.
-- **SSR's denoise is spatial only.** SSGI accumulates over frames; SSR does not yet, so its single-frame noise
-  cannot converge on rough surfaces.
+- **SSR adds nothing to water.** The game shades water after the stage SSR runs in and draws its own reflections
+  there.
 - **Screen-space effects are half resolution** (SSR/SSGI) while XeGTAO and SMAA are full resolution.
 - **Captures are 8-bit.** `save_capture()` re-quantises a 10-bit dithered frame to 8-bit PNG, so screenshots show more
   banding than the display does.

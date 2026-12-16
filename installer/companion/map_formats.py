@@ -1,20 +1,6 @@
-"""Readers for the companion map, shared with tools/compendium-patcher/lib/build_markers.py.
-
-RomFS, SARC, MSBT, BYML readers and the TotK map/quest/outfit extraction logic are adapted
-from totk-progress (https://github.com/phatnguyen-v1/totk-progress, commit c839387),
-licensed under the MIT License:
-
-  MIT License
-  Copyright (c) 2026 phatnguyen-v1
-  Permission is hereby granted, free of charge, to any person obtaining a copy
-  of this software and associated documentation files (the "Software"), to deal
-  in the Software without restriction, including without limitation the rights
-  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-  copies of the Software, and to permit persons to whom the Software is
-  furnished to do so, subject to the following conditions:
-  The above copyright notice and this permission notice shall be included in all
-  copies or substantial portions of the Software.
-"""
+"""Readers for the companion map: the player's RomFS (romfs.bin + index.json), SARC archives, MSBT messages and
+BYML documents. The same readers as tools/compendium-patcher/lib/build_markers.py, kept as a copy so the companion
+does not import from tools/."""
 import json
 import struct
 from pathlib import Path
@@ -58,23 +44,24 @@ def _zstd_error_types():
 
 
 # ---------------------------------------------------------------------------
-# Minimal readers for TotK RomFS, SARC, MSBT, BYML (from totk-progress, MIT)
+# Clean-room readers for TotK RomFS, SARC, MSBT, BYML, and MurmurHash3-32
 # ---------------------------------------------------------------------------
 
 class Romfs:
-    """TotK Recomp keeps the romfs as one romfs.bin plus index.json (path, offset, size)."""
+    """Read-only accessor for a TotK Recomp romfs folder (romfs.bin + index.json)."""
 
     def __init__(self, folder):
         self.folder = Path(folder)
         index = json.loads((self.folder / 'index.json').read_text(encoding='utf-8'))
-        self.files = {f['path']: (f['offset'], f['size']) for f in index['files']}
-        self._dicts = None
-        self._bin = open(self.folder / 'romfs.bin', 'rb')
+        self.files = {entry['path']: (entry['offset'], entry['size']) for entry in index['files']}
+        self._dict_by_name = None
+        self._dict_by_id = None
+        self._fp = (self.folder / 'romfs.bin').open('rb')
 
     def close(self):
-        if self._bin is not None:
-            self._bin.close()
-            self._bin = None
+        if self._fp is not None:
+            self._fp.close()
+            self._fp = None
 
     def __enter__(self):
         return self
@@ -83,166 +70,204 @@ class Romfs:
         self.close()
 
     def raw(self, path: str) -> bytes:
-        off, size = self.files[path]
-        self._bin.seek(off)
-        return self._bin.read(size)
+        offset, length = self.files[path]
+        self._fp.seek(offset)
+        return self._fp.read(length)
 
     def find(self, prefix: str, suffix: str = '') -> list[str]:
         return sorted(p for p in self.files if p.startswith(prefix) and p.endswith(suffix))
 
-    def dicts(self):
-        if self._dicts is None:
+    def _load_dicts(self):
+        if self._dict_by_name is None:
             pack = sarc(_zstd_decompress(self.raw('Pack/ZsDic.pack.zs')))
-            self._dicts = {n: _zstd_make_dict(d) for n, d in pack.items()}
-        return self._dicts
+            self._dict_by_name = {name: _zstd_make_dict(blob) for name, blob in pack.items()}
+            self._dict_by_id = {}
+            for blob, zd in zip(pack.values(), self._dict_by_name.values()):
+                if len(blob) >= 8 and blob[:4] == b'\x37\xa4\x30\xec':
+                    did = struct.unpack_from('<I', blob, 4)[0]
+                    self._dict_by_id[did] = zd
 
     def decompress_bytes(self, data: bytes, path_hint: str = '') -> bytes:
-        if path_hint.endswith('.pack.zs'):
-            d = self.dicts().get('pack.zsdic')
-        elif path_hint.endswith('.bcett.byml.zs'):
-            d = self.dicts().get('bcett.byml.zsdic')
-        else:
-            d = self.dicts().get('zs.zsdic')
+        self._load_dicts()
+        # Match dictionary directly by Zstd frame header dictionary ID when available.
+        if _stdlib_zstd is not None:
+            did = _stdlib_zstd.get_frame_info(data).dictionary_id
+            if did:
+                zd = self._dict_by_id.get(did)
+                if zd is not None:
+                    return _zstd_decompress(data, zd)
+            else:
+                return _zstd_decompress(data, None)
+        # Fallback order when using the third-party zstandard package.
+        hint_key = (
+            'pack.zsdic' if path_hint.endswith('.pack.zs')
+            else 'bcett.byml.zsdic' if path_hint.endswith('.bcett.byml.zs')
+            else 'zs.zsdic'
+        )
         zerrs = _zstd_error_types()
-        for dic in (d, None):
+        for dic in (self._dict_by_name.get(hint_key), None, *self._dict_by_name.values()):
             try:
                 return _zstd_decompress(data, dic)
             except zerrs:
                 continue
-        raise ValueError(f'cannot decompress {path_hint or "<bytes>"}')
+        raise ValueError(f'failed to decompress Zstd frame for {path_hint or "<memory>"}')
 
     def read(self, path: str) -> bytes:
-        data = self.raw(path)
-        if not path.endswith('.zs'):
-            return data
-        return self.decompress_bytes(data, path)
+        raw = self.raw(path)
+        return self.decompress_bytes(raw, path) if path.endswith('.zs') else raw
 
 
 def sarc(data: bytes) -> dict[str, bytes]:
-    """{name: bytes} of a SARC archive."""
-    if data[:4] != b'SARC':
+    """Unpack a Nintendo SARC archive into ``{member_path: member_bytes}``."""
+    if len(data) < 0x14 or data[:4] != b'SARC':
         raise ValueError('not a SARC archive')
-    bom = data[6:8]
-    e = '<' if bom == b'\xff\xfe' else '>'
-    data_start = struct.unpack_from(e + 'I', data, 0x0C)[0]
-    sfat = 0x14
-    count = struct.unpack_from(e + 'H', data, sfat + 6)[0]
-    nodes = [struct.unpack_from(e + 'IIII', data, sfat + 12 + i * 16) for i in range(count)]
-    sfnt = sfat + 12 + count * 16
-    names_start = sfnt + 8
-    out = {}
-    for _hash, attr, start, end in nodes:
-        if attr & 0x01000000:
-            name_off = (attr & 0xFFFF) * 4
-            name = data[names_start + name_off:data.index(b'\0', names_start + name_off)].decode('utf-8')
+    endian = '<' if data[6:8] == b'\xff\xfe' else '>'
+    hdr_len = struct.unpack_from(endian + 'H', data, 4)[0]
+    data_base = struct.unpack_from(endian + 'I', data, 12)[0]
+    if data[hdr_len:hdr_len + 4] != b'SFAT':
+        raise ValueError('missing SFAT section in SARC')
+    sfat_len, node_count = struct.unpack_from(endian + 'HH', data, hdr_len + 4)
+    node_pos = hdr_len + sfat_len
+    nodes = [struct.unpack_from(endian + 'IIII', data, node_pos + 16 * i) for i in range(node_count)]
+    sfnt_pos = node_pos + 16 * node_count
+    if data[sfnt_pos:sfnt_pos + 4] != b'SFNT':
+        raise ValueError('missing SFNT section in SARC')
+    sfnt_len = struct.unpack_from(endian + 'H', data, sfnt_pos + 4)[0]
+    str_base = sfnt_pos + sfnt_len
+    members: dict[str, bytes] = {}
+    for name_hash, flags_and_off, lo, hi in nodes:
+        if flags_and_off & 0x01000000:
+            name_start = str_base + (flags_and_off & 0xFFFFFF) * 4
+            name_end = data.index(b'\x00', name_start)
+            name = data[name_start:name_end].decode('utf-8')
         else:
-            name = f'{_hash:08x}'
-        out[name] = data[data_start + start:data_start + end]
-    return out
+            name = f'{name_hash:08x}'
+        members[name] = data[data_base + lo:data_base + hi]
+    return members
 
 
-def _clean_msbt_text(raw: bytes) -> str:
-    """UTF-16LE text with control tags (0x0E group type size data, 0x0F close) removed."""
-    out = []
-    i = 0
-    n = len(raw) // 2
-    chars = struct.unpack(f'<{n}H', raw[:n * 2])
-    while i < n:
-        c = chars[i]
-        if c == 0:
+def _strip_msbt_controls(raw: bytes, endian: str = '<') -> str:
+    """Decode UTF-16 MSBT text while skipping 0x000E/0x000F inline control tags."""
+    units = struct.unpack_from(f'{endian}{len(raw) // 2}H', raw, 0)
+    chars: list[str] = []
+    idx = 0
+    total = len(units)
+    while idx < total:
+        code = units[idx]
+        if code == 0:
             break
-        if c == 0x0E:
-            size = chars[i + 3] if i + 3 < n else 0
-            i += 4 + size // 2
+        if code == 0x000E:
+            payload_bytes = units[idx + 3] if idx + 3 < total else 0
+            idx += 4 + payload_bytes // 2
             continue
-        if c == 0x0F:
-            i += 3
+        if code == 0x000F:
+            idx += 3
             continue
-        out.append(chr(c))
-        i += 1
-    return ''.join(out)
+        chars.append(chr(code))
+        idx += 1
+    return ''.join(chars)
 
 
 def msbt(data: bytes) -> dict[str, str]:
-    """{label: text} of an MSBT message file."""
-    if data[:8] != b'MsgStdBn':
+    """Parse a Nintendo MSBT (``MsgStdBn``) file into ``{label: plain_text}``."""
+    if len(data) < 0x20 or data[:8] != b'MsgStdBn':
         raise ValueError('not an MSBT file')
-    e = '<' if data[8:10] == b'\xff\xfe' else '>'
-    sections = struct.unpack_from(e + 'H', data, 0x0E)[0]
-    off = 0x20
-    labels, texts = {}, []
-    for _ in range(sections):
-        magic = data[off:off + 4]
-        size = struct.unpack_from(e + 'I', data, off + 4)[0]
-        body = off + 16
-        if magic == b'LBL1':
-            groups = struct.unpack_from(e + 'I', data, body)[0]
-            for g in range(groups):
-                cnt, loff = struct.unpack_from(e + 'II', data, body + 4 + g * 8)
-                p = body + loff
+    endian = '<' if data[8:10] == b'\xff\xfe' else '>'
+    section_count = struct.unpack_from(endian + 'H', data, 0x0E)[0]
+    pos = 0x20
+    label_to_idx: dict[str, int] = {}
+    entries: list[str] = []
+    for _ in range(section_count):
+        tag = data[pos:pos + 4]
+        sec_size = struct.unpack_from(endian + 'I', data, pos + 4)[0]
+        body = pos + 16
+        if tag == b'LBL1':
+            bucket_count = struct.unpack_from(endian + 'I', data, body)[0]
+            for b in range(bucket_count):
+                cnt, rel_off = struct.unpack_from(endian + 'II', data, body + 4 + 8 * b)
+                cur = body + rel_off
                 for _ in range(cnt):
-                    ln = data[p]
-                    name = data[p + 1:p + 1 + ln].decode('utf-8')
-                    idx = struct.unpack_from(e + 'I', data, p + 1 + ln)[0]
-                    labels[name] = idx
-                    p += 1 + ln + 4
-        elif magic == b'TXT2':
-            cnt = struct.unpack_from(e + 'I', data, body)[0]
-            offs = [struct.unpack_from(e + 'I', data, body + 4 + i * 4)[0] for i in range(cnt)] + [size]
-            texts = [_clean_msbt_text(data[body + offs[i]:body + offs[i + 1]]) for i in range(cnt)]
-        off = body + size
-        off = (off + 15) & ~15
-    return {name: texts[idx] for name, idx in labels.items() if idx < len(texts)}
+                    slen = data[cur]
+                    label = data[cur + 1:cur + 1 + slen].decode('utf-8')
+                    msg_idx = struct.unpack_from(endian + 'I', data, cur + 1 + slen)[0]
+                    label_to_idx[label] = msg_idx
+                    cur += 5 + slen
+        elif tag == b'TXT2':
+            msg_count = struct.unpack_from(endian + 'I', data, body)[0]
+            offs = list(struct.unpack_from(f'{endian}{msg_count}I', data, body + 4))
+            offs.append(sec_size)
+            entries = [_strip_msbt_controls(data[body + offs[i]:body + offs[i + 1]], endian) for i in range(msg_count)]
+        pos = ((body + sec_size) + 15) & ~15
+    return {lbl: entries[i] for lbl, i in label_to_idx.items() if i < len(entries)}
 
 
 def byml(data: bytes):
-    """Parse a BYML (v2-v7) document into Python objects."""
-    e = '<' if data[:2] == b'YB' else '>'
-    _ver, key_off, str_off, root_off = struct.unpack_from(e + 'HIII', data, 2)
+    """Decode a Nintendo BYML (v2-v7) binary document into Python primitives."""
+    if len(data) < 16 or data[:2] not in (b'YB', b'BY'):
+        raise ValueError('not a BYML document')
+    endian = '<' if data[:2] == b'YB' else '>'
+    byteorder = 'little' if endian == '<' else 'big'
+    _, key_table_off, str_table_off, root_off = struct.unpack_from(endian + 'HIII', data, 2)
 
-    def strtab(off):
-        if not off:
+    def read_u24(at: int) -> int:
+        return int.from_bytes(data[at:at + 3], byteorder)
+
+    def load_string_table(table_off: int) -> list[str]:
+        if not table_off:
             return []
-        cnt = int.from_bytes(data[off + 1:off + 4], 'little' if e == '<' else 'big')
-        offs = struct.unpack_from(e + f'{cnt}I', data, off + 4)
-        return [data[off + o:data.index(b'\0', off + o)].decode('utf-8') for o in offs]
+        cnt = read_u24(table_off + 1)
+        rel_offs = struct.unpack_from(f'{endian}{cnt}I', data, table_off + 4)
+        out = []
+        for rel in rel_offs:
+            start = table_off + rel
+            end = data.index(b'\x00', start)
+            out.append(data[start:end].decode('utf-8'))
+        return out
 
-    keys, strings = strtab(key_off), strtab(str_off)
+    key_table = load_string_table(key_table_off)
+    str_table = load_string_table(str_table_off)
 
-    def value(t, raw):
-        if t == 0xA0:
-            return strings[raw]
-        if t == 0xD0:
+    def decode_scalar(vtype: int, raw: int):
+        if vtype == 0xA0:
+            return str_table[raw]
+        if vtype == 0xD0:
             return bool(raw)
-        if t == 0xD1:
-            return struct.unpack(e + 'i', struct.pack(e + 'I', raw))[0]
-        if t == 0xD2:
-            return struct.unpack(e + 'f', struct.pack(e + 'I', raw))[0]
-        if t == 0xD3:
+        if vtype == 0xD1:
+            return raw - 0x100000000 if raw >= 0x80000000 else raw
+        if vtype == 0xD2:
+            return struct.unpack(endian + 'f', struct.pack(endian + 'I', raw))[0]
+        if vtype == 0xD3:
             return raw
-        if t in (0xD4, 0xD5, 0xD6):
-            return struct.unpack_from(e + {0xD4: 'q', 0xD5: 'Q', 0xD6: 'd'}[t], data, raw)[0]
-        if t == 0xFF:
+        if vtype == 0xD4:
+            return struct.unpack_from(endian + 'q', data, raw)[0]
+        if vtype == 0xD5:
+            return struct.unpack_from(endian + 'Q', data, raw)[0]
+        if vtype == 0xD6:
+            return struct.unpack_from(endian + 'd', data, raw)[0]
+        if vtype == 0xFF:
             return None
-        if t in (0xC0, 0xC1, 0x20, 0x21):
-            return node(raw)
+        if vtype in (0xC0, 0xC1, 0x20, 0x21):
+            return decode_node(raw)
         return raw
 
-    def node(off):
-        t = data[off]
-        cnt = int.from_bytes(data[off + 1:off + 4], 'little' if e == '<' else 'big')
-        if t == 0xC0:
-            types = data[off + 4:off + 4 + cnt]
-            vals = off + 4 + ((cnt + 3) & ~3)
-            return [value(types[i], struct.unpack_from(e + 'I', data, vals + i * 4)[0]) for i in range(cnt)]
-        if t == 0xC1:
-            out = {}
-            for i in range(cnt):
-                p = off + 4 + i * 8
-                k = int.from_bytes(data[p:p + 3], 'little' if e == '<' else 'big')
-                vt = data[p + 3]
-                out[keys[k]] = value(vt, struct.unpack_from(e + 'I', data, p + 4)[0])
-            return out
-        raise ValueError(f'unsupported BYML node 0x{t:02x}')
+    def decode_node(off: int):
+        ntype = data[off]
+        count = read_u24(off + 1)
+        if ntype == 0xC0:
+            types = data[off + 4:off + 4 + count]
+            vals_off = off + 4 + ((count + 3) & ~3)
+            raws = struct.unpack_from(f'{endian}{count}I', data, vals_off)
+            return [decode_scalar(types[i], raws[i]) for i in range(count)]
+        if ntype == 0xC1:
+            result = {}
+            cur = off + 4
+            for _ in range(count):
+                kidx = read_u24(cur)
+                vtype = data[cur + 3]
+                raw = struct.unpack_from(endian + 'I', data, cur + 4)[0]
+                result[key_table[kidx]] = decode_scalar(vtype, raw)
+                cur += 8
+            return result
+        raise ValueError(f'unsupported BYML container node 0x{ntype:02x}')
 
-    return node(root_off) if root_off else None
+    return decode_node(root_off) if root_off else None

@@ -150,6 +150,7 @@ int         vk_prof_export_csv(char *out_path, size_t cap);
 const char *vk_prof_scope_name(VkProfScope s);
 const char *vk_prof_group_name(VkProfGroup g);
 VkProfGroup vk_prof_scope_group(VkProfScope s);
+void        vk_prof_exit_log(void);   // vk_backend.c: the active scopes' averages to the log, once
 void        vk_prof_release(void);
 
 #ifdef __cplusplus
