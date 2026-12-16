@@ -83,7 +83,8 @@ void main() {
     float sun_scale = c13.m[2].w;
     vec3 L_raw = c9.m[4].xyz;
     vec3 L_scaled = L_raw * sun_scale;
-    float NdotL = clamp(dot(N, -L_scaled), 0.0, 1.0);
+    float NdotL_raw = dot(N, -L_scaled);
+    float NdotL = clamp(NdotL_raw, 0.0, 1.0);
     float NdotV = clamp(dot(N, -V), 0.0, 1.0);
 
     vec3 H_raw = V + L_raw;
@@ -122,10 +123,28 @@ void main() {
     float amb_ao = mix(0.65, 1.0, char_ao) * mix(0.75, 1.0, clamp(pre28.x, 0.0, 1.0));
     vec3 amb_diff = amb * mix(0.68, 1.32, hemi) * amb_ao;
 
-    // Smooth direct Lambertian diffuse (with subtle sunlit subsurface wrap on skin/cloth)
+    // Skin: the game marks no character skin as subsurface (a frame dump of Zelda: skin albedo.a is 4 or 5), so skin is
+    // found by colour among the unmarked pixels: linear albedo with green/red below about 0.6 and blue/red below about
+    // 0.55 (skin measures 0.47 and 0.24; blonde hair 0.75, eyebrows 0.83 stay out). Full smoothness (eyes) stays out.
+    float plain = (m_val == 0.0 && is_sss == 0.0 && (nw_bits & 252) != 252) ? 1.0 : 0.0;
+    float g_r = galb.g / max(galb.r, 1e-4);
+    float b_r = galb.b / max(galb.r, 1e-4);
+    float skin = plain * (1.0 - smoothstep(0.56, 0.66, g_r)) * (1.0 - smoothstep(0.50, 0.60, b_r)) *
+                 smoothstep(0.02, 0.05, galb.r);
+
+    // Smooth direct Lambertian diffuse (with subtle sunlit subsurface wrap on skin/cloth). On skin the sun wraps
+    // past the terminator (light scattered under the surface, wrap 0.4) and the wrapped part is tinted red, as the
+    // scattered light of skin is.
     float sss_wrap = sss * 0.18;
-    float diff_term = sun_vis * NdotL * mix(0.40, 1.0, char_ao);
+    const float SKIN_WRAP = 0.4;
+    float wrap_l = clamp((NdotL_raw + SKIN_WRAP) / (1.0 + SKIN_WRAP), 0.0, 1.0);
+    float n_l = mix(NdotL, wrap_l, skin);
+    float ao_d = mix(0.40, 1.0, char_ao);
+    float diff_term = sun_vis * n_l * ao_d;
     float diff_sun = diff_term + (1.0 - diff_term) * sss_wrap * sun_vis;
+    // the scattered band, wrap minus plain Lambert, shifted toward red: green and blue lose part of it
+    float band = skin * sun_vis * ao_d * max(wrap_l - NdotL, 0.0);
+    vec3 diff_sun_rgb = vec3(diff_sun) - band * vec3(0.0, 0.55, 0.70);
 
     // Smooth GGX direct specular with Schlick Fresnel
     float one_m_lh = 1.0 - LdotH;
@@ -149,7 +168,7 @@ void main() {
     vec3 F_env = F0 + (max(vec3(1.0 - rough), F0) - F0) * fv5;
     vec3 env_spec = F_env * amb * mix(0.55, 1.50, refl_hemi) * (1.0 - rough * 0.50) * amb_ao;
 
-    vec3 diff_light = (amb_diff + diff_sun * sun_col + pre_diff) * one_minus_m;
+    vec3 diff_light = (amb_diff + diff_sun_rgb * sun_col + pre_diff) * one_minus_m;
     vec3 spec_light = (0.25 * ggx) * F * sun_col + env_spec;
     vec3 lit = (galb.rgb * diff_light + spec_light) * fog_t + fog_in;
 
