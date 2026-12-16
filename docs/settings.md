@@ -147,6 +147,9 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `test_pad_stall` | `<ms>,<s>` makes one update of the `test_pad` gamepad take ms milliseconds every s seconds, as SDL's device detection does when a controller connects or drops. | Only with `test_pad`; checks that no frame waits for a slow SDL gamepad call. | Caution |
 | `test_prepare_shaders` | `1` translates every recorded shader on all usable CPUs during start. | Start takes longer and fills the shader cache folder; the CPU is fully used while it runs. | Caution |
 | `durability_numbers` (default `0`) | `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). [More](#durability_numbers) | Off: the stock strip and the game's own loads. | Safe |
+| `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
+| `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
+| `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
 
 #### `durability_numbers`
@@ -154,6 +157,14 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). It switches the `durability_numbers` patch set: the durability read hook (main+0x835F58 on 1.2.1, main+0x2829F4 on 1.4.3) keeps the equipped item's live count and pouch handle, and hovered offsets are read from GameData on the game thread (`runtime/m1_wear.c`). Game versions 1.2.1 and 1.4.3; on 1.1.0 it does nothing. Nothing is drawn while `cheat_durability` is on (the cheat owns the same sites).
 
 **Effect of changing it.** Off: the stock strip and the game's own loads.
+
+#### `map_travel`
+
+`1`: on the map, hold the left stick click (Left Ctrl on the keyboard) and press A on a stamp or pin to fast-travel there, with the warp the map uses for shrines and towers. A alone keeps the game's stamp menu (edit, delete). It switches the `map_travel` patch set: the map's A-press dispatch (main+0xEC29A0 on 1.2.1) calls `runtime/map_travel.c`, which reads the icon's position from GameData and starts the game's warp, the same calls Bivouac (MIT) makes for its camps.
+
+A stamp has only x and z, so the warp lands at a height by the stamp's map layer (Sky 1500, Surface 350, Depths -500; `map_travel_height` overrides it). Once Link is there, a column of raycasts finds the ground and Link is set on it: the top face for a sky stamp, the top of the lowest ground for a surface stamp, the lowest floor for a Depths stamp, and for a pin the face nearest its height. Game version 1.2.1; 1.4.3's raycast and matrix calls are not mapped yet, so there the row is hidden and the key does nothing. `map_travel_debug = 1` logs each A on the map with the hovered icon's type.
+
+**Effect of changing it.** Off: A on a stamp opens the stamp menu only; the patch set is off.
 
 #### `descend`
 

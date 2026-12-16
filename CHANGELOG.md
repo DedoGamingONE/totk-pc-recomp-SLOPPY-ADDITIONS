@@ -66,6 +66,14 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
+  map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
+  him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by
+  default; not on game 1.4.3 yet.
+- **Inventory camera keeps the shield in view:** with no weapon, bow or shield equipped, the item shots keep the whole
+  of Link instead of dropping to his empty hand at hip height. Item shots stand further back and put the piece above
+  the item's panel and clear of the screen's edge, so a shield held at the hip is no longer cut off. A newly equipped
+  shield no longer sometimes sends the camera to a spot below Link's feet.
 - **Settings menu reorganised** into 16 pages in four groups: Graphics (Display, Performance, Image quality, Lighting,
   Color & HDR), Play (Gameplay & saves, Camera & photo, Controls, Keybinds), Content (Mods, Texture packs, Cheats,
   Amiibo) and System (Sound, General, Advanced). The frame-rate rows moved to Performance, HDR output leads Color & HDR,
