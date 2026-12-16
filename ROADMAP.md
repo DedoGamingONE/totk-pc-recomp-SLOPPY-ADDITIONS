@@ -25,7 +25,7 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 | Feature | What it does | Status |
 |---|---|---|
 | **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
-| **Teleport** | Move Link to a chosen point. | Planned |
+| **Teleport** | Move Link to a chosen point. | Partly done: travel to a map stamp or pin (1.2.1), the `map_travel` row |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
 | **Time control** | Speed up, slow down or stop the day clock. | Partly done: time stop and 2/3/4x day length are native cheats |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
@@ -43,6 +43,7 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 
 | Feature | What it does | Status |
 |---|---|---|
+| [Temple and castle floors](docs/companion.md#temple-and-castle-floors) | Find chests and locks by floor and see the world as it appears in the selected save. | Shipped in 1.5.2 |
 | [Companion map upgrades](docs/companion.md#compendium) | Track collectibles from a save, check quests and outfits, and replay Hero's Path. | Shipped in 1.5.1 |
 | **True pause** | Freeze the game on one frame, for screenshots and for checking a picture. | Planned |
 | **Benchmark suite** | Fixed scenes that report their frame times as a file, so cards and settings can be compared. | Partly done: the 60-second [community benchmark](README.md#community-performance) (`Ctrl+F11`) |
@@ -62,6 +63,7 @@ Several of these port changes that moistman7 proposed to the upstream project (p
 | **Any frame rate limit** | The frame rate limit becomes a 30–240 slider, with the monitor's rate at one end (#1660). | Done: shipped in 1.3.5 |
 | **Contact shadows while cooking** | Contact shadows could darken rooms and caves around the cooking pot. The fix (from upstream) shipped in 1.3.4; it is being checked while cooking indoors and in a cave. | Testing |
 | **Grass reach on 1.4.3** | The grass range setting acts on 1.4.3 as fully as it does on 1.2.1 (#1697). | Planned |
+| [Placed lights](docs/settings-gallery.md#placed-lights) | Set up to four persistent lights above Link or at the free camera with F3. | Shipped in 1.5.2 |
 | [Fog, lighting and clouds](docs/settings-gallery.md#lighting) | Adjust fog live or change light, bloom and clouds on restart. | Shipped in 1.5.1 |
 | [Light beams and motion blur](README.md#lighting-and-colour) | Show sunlight through gaps in shadows and blur scenery as the camera moves. | Shipped in 1.5.1 |
 | **Fog and sky grading** | Colour grading that can treat fog and sky separately from the scene. | Planned |

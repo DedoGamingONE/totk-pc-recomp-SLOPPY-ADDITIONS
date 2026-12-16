@@ -31,10 +31,10 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 - **Lights you place yourself.** Press F3 to set down up to four lights in the world, each with its own colour,
   brightness, reach and shadows. [Lighting and colour](#lighting-and-colour)
-- **Temple and castle floors on the companion map,** and the map follows your save's story: the Zora sludge, the Rito
-  blizzard and the sky islands look as they do in your game. [TotK Companion](docs/companion.md)
-- **DLSS stops shaking** with dynamic resolution on, and ZGW keeps its text with the imported Brazilian Portuguese on
-  game 1.2.1.
+- **[Temple and castle floors](docs/companion.md#temple-and-castle-floors)** show chests and locks by floor.
+  The world map follows your save’s story, including the Zora sludge, Rito blizzard and sky islands.
+- **[DLSS](#graphics-suite)** keeps the picture steady with dynamic resolution on.
+- **[ZGW text](#zgw-mod-support)** now appears alongside imported Brazilian Portuguese on game 1.2.1.
 
 **New in 1.5.1**
 
@@ -269,8 +269,9 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [TotK Companion](#totk-companion) | General → Companion or applications menu | both | open on demand |
 | [Backup, restore, import, export and edit rupees](docs/companion.md#saves) | Companion → Saves | both | close game to edit |
 | [Install and reorder mods](docs/companion.md#mods) | Companion → Mods | both | changes at next start |
-| [Map, save progress and Hero's Path](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
+| [Map, temple floors, save progress and Hero's Path](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
 | [Lock focus at the centre of the frame](#free-camera-and-photo-mode) | Free camera → Depth of field, `F5` | both | autofocus, blur off |
+| [Place up to four lights](docs/settings-gallery.md#placed-lights) | Lighting → Placed lights · `F3` | both | enabled, no lights placed |
 | [Sun rays, light beams and motion blur](#lighting-and-colour) | Lighting → Atmosphere | both | 0% |
 | [Live fog](docs/settings-gallery.md#lighting) | Lighting → Fog, light and bloom → Fog | both | 100% |
 | [Scenery lighting, bloom and clouds](docs/settings-menu/lighting.md) | Lighting → Fog, light and bloom / Clouds | both | game or palette mod defaults, restart to apply |
@@ -294,7 +295,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | Save backups: commit and start-up snapshots | General | both | 3 and 10 kept |
 | Mute and frame cap in the background | Sound, General | both | mute on, cap off |
 | Hide the red quest icon in speech bubbles | Quality of life | both | off |
-| Brazilian Portuguese game text, imported from your 1.4.3 files | General › Language | 1.2.1 | — |
+| [Brazilian Portuguese game text](docs/mods.md#archive-load-order), imported from your 1.4.3 files | General › Language | 1.2.1 | — |
 | [Import ZIP, 7z or RAR texture packs](#texture-packs) | Texture packs | both | no pack installed |
 | [Menu background, fit, darkening and blur](#menu-themes-and-backgrounds) | General | both | off |
 | [Master volume up to 200%](docs/settings-gallery.md#master-volume) | Sound | both | 100% |
@@ -339,8 +340,9 @@ the Windows Start menu or Linux applications menu with the game closed. [See the
   backup, restore one, import a folder or ZIP, export a ZIP or [edit rupees](docs/companion.md#edit-rupees).
 - **[Mods](docs/companion.md#mods)** accepts ZIP, 7z, RAR and TKMM `.tkcl` files. Browse GameBanana or open Nexus Mods
   for manual downloads. Save the order and switches before restarting. **Put back** recovers a removed mod.
-- **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Switch between Sky,
-  Surface and Depths. Pick a save and turn on **Hide done** to find remaining chests and Koroks. Replay
+- **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Pick a save to see regional
+  changes and turn on **Hide done** to find remaining chests and Koroks. Choose **Temples** for
+  [temple and Hyrule Castle floors](docs/companion.md#temple-and-castle-floors). Replay
   **Hero's Path** at 1× to 200×, check quests or look up outfits. Live tracking requests coordinates temporarily
   and leaves your feed setting unchanged.
 - **[Report a problem](#reporting-a-problem)** lets you inspect the files before creating a ZIP.
@@ -369,6 +371,10 @@ Choose **Off** to see the game behind the menu again. [See the controls](docs/se
 
 ### Lighting and colour
 
+**Place a light with F3.** Stand where you want the light or move the free camera there for a floating
+light. Press **F3** again at that spot to remove it. Lights stay in place after a restart. Choose the next
+light’s colour, brightness, reach and shadows under [Lighting → Placed lights](docs/settings-gallery.md#placed-lights).
+
 Open **F1 → Lighting → Atmosphere**. Try **Sun rays** looking toward the sun through trees, or **Light beams**
 to see shafts of light even with the sun outside the frame. **Motion blur** softens the passing scenery when
 you turn the camera while keeping characters sharp. All three start at 0%.
@@ -388,11 +394,14 @@ The separate **Flowing garments** option still requires game 1.4.3.
 
 ### Graphics suite
 
+While DLSS, FSR 3.1 or FSR 4 upscales the scene, the game holds dynamic resolution at 100% of the
+selected input size. You can leave **Dynamic resolution** on without the picture shaking in DLSS. [Screen settings](docs/menu.md#screen)
+
 <details>
 <summary>Graphics options and costs</summary>
 
 The fork's passes sit at the scene stage, before the HUD is drawn, so the interface keeps its own colour and only the
-game's picture changes. All of it is off by default; the [Performance](#performance) section lists what it costs.
+game's picture changes. [Performance](#performance) lists the costs.
 
 - **Colour grading:** Game / Filmic / AgX curves, 10-bit SDR output with dither, `.cube` 3D LUTs and clarity.
 - **Ambient occlusion:** full-resolution XeGTAO with a depth-aware denoise.
@@ -575,6 +584,9 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
 
 Put `ZGW-1.0.8.tkcl` in `mods\` and start the game. Use a merge for your game update.
 [Install ZGW, convert a TKMM export or set up the live map](docs/zgw.md#player-guide).
+
+With [Brazilian Portuguese imported on game 1.2.1](docs/mods.md#archive-load-order), let the game merge
+messages on the next start. ZGW’s menus and edited dialogue appear in English. Unchanged lines stay in Portuguese.
 
 ### From upstream
 

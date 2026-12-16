@@ -1484,6 +1484,10 @@ set durability_numbers TOTK_DURABILITY_NUMBERS 0
 site durability_numbers main 2829f4 b9400901 94e1754f   # ldr w1, [x8, #8] -> bl page+0xf30
 site durability_numbers main 282e58 b9400901 94e17432   # the same -> bl page+0xf20
 
+# Map travel (the QOL row, TOTK_MAP_TRAVEL): the same dispatch as on 1.2.1 (screen in x19, type in w8).
+set map_travel TOTK_MAP_TRAVEL 0
+site map_travel main 2154c64 51000908 94662b87   # sub w8, w8, #2 -> bl page+0xa80
+
 # ---- Native cheats, third tranche (1.4.3 verified sites matched against 1.4.3 main 277178B7DBA1B6D4).
 set native_horse_stamina TOTK_CHEAT_HORSE_STAMINA 0
 site native_horse_stamina main 233765c 71000508 71000108   # subtract zero to keep the spurs and update NZCV

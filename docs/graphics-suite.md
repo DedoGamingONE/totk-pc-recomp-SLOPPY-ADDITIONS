@@ -155,6 +155,11 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
 
 ### Placed lights
 
+[See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
+
+To hide the lights temporarily, turn off **Lighting → Placed lights**. This also disables the placement
+shortcut. Turn it back on to restore the saved lights.
+
 Up to four point lights the player sets down in the world (`runtime/vk_wlight.c`, `runtime/shaders/wlight.comp`).
 They are anchored to the world: a light keeps its position while the player and the camera move, and the list is
 written to `world-lights.txt` beside `totk.exe`, so the lights are there again after a restart.

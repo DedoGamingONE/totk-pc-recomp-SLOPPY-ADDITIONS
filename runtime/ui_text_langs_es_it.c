@@ -1744,6 +1744,8 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_PAD_DESC] = "Botón o combinación de botones del mando que permite activar o desactivar una fuente de luz que se ha colocado previamente, de la misma manera que lo hace la tecla mencionada anteriormente; los botones se combinan según su posición mediante el signo +. Por defecto, no hay ninguna combinación. Los cambios se aplican mientras el juego está en funcionamiento.",
     [UI_MENU_WLIGHT_PLACED] = "Luz colocada (%.0f de 4)",
     [UI_MENU_WLIGHT_REMOVED] = "Luz quitada (quedan %.0f)",
+    [UI_MENU_MAP_TRAVEL] = "Viajar a sellos del mapa",
+    [UI_MENU_MAP_TRAVEL_DESC] = "En el mapa, mantén pulsado el stick izquierdo (Left Ctrl) y pulsa A sobre un sello o una marca para viajar allí como a un santuario. Link queda sobre el suelo de debajo: la cima de una isla celeste, la superficie o el suelo del Subsuelo, según la capa del mapa. Solo A sigue abriendo el menú del sello. Versión del juego 1.2.1.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3485,4 +3487,6 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_PAD_DESC] = "Pulsante o combinazione di pulsanti sul controller che permette di attivare o disattivare una fonte luminosa posizionata, come fa il tasto indicato sopra; i pulsanti vengono associati in base alla loro posizione tramite il simbolo «+». Per impostazione predefinita, non è associato alcun pulsante. Le modifiche vengono applicate durante l’esecuzione del gioco.",
     [UI_MENU_WLIGHT_PLACED] = "Luce posizionata (%.0f su 4)",
     [UI_MENU_WLIGHT_REMOVED] = "Luce rimossa (ne restano %.0f)",
+    [UI_MENU_MAP_TRAVEL] = "Viaggio verso i timbri della mappa",
+    [UI_MENU_MAP_TRAVEL_DESC] = "Sulla mappa, tieni premuto lo stick sinistro (Left Ctrl) e premi A su un timbro o un segnaposto per viaggiare lì come verso un sacrario. Link viene posato sul terreno sottostante: la cima di un'isola celeste, la superficie o il fondo del Sottosuolo, secondo il livello della mappa. Il solo A apre ancora il menu del timbro. Versione del gioco 1.2.1.",
 };
