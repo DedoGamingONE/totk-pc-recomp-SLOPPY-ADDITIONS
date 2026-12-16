@@ -1,0 +1,295 @@
+"""Clean and upgrade ZGW's skin textures for Zelda from the player's own ZGW files.
+
+ZGW paints anatomy strokes (neck tendons, collarbones, chest and rib curves, hip lines, flank lines, shoulder-blade
+arcs, elbow and knee marks) into the colour of Zelda's skin, ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the
+port's lighting they read as dark pen lines (docs/agents/symptoms.md). This tool reads the player's ZGW files and
+writes a small mod that loads above ZGW:
+
+- colour: the chosen stroke groups are filled from the skin around them (a normalised Gaussian fill with a feathered
+  edge, which also takes the light rim beside each stroke), the same mask in every variant;
+- normal map: ZGW's 512 map is scaled to the colour's size and smoothed, and the removed strokes come back as soft
+  surface shape (grooves and ridges) that the lighting shows only when light grazes them;
+- ambient occlusion and specular: scaled to the colour's size and smoothed;
+- every texture gets a full mip chain (ZGW ships one level), as the game's own textures have.
+
+No ZGW pixels are stored here: the strokes are found in the player's file by the detector below, inside the group
+boxes, which are coordinates on ZGW's 2048 UV layout. The mod is written to --out as <out>/romfs/TexToGo/, a folder
+any loader takes (the port's mods folder, TKMM, an emulator) placed above ZGW.
+
+    python tools/zgw_skin.py --zgw "<mods>/ZGW" --out "<mods>/ZGW Clean Skin" [--size 4096] [--groups 1,2,...]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import imgops  # noqa: E402
+import txtg  # noqa: E402
+
+SKIN = "ZeldaV3_RaulSkin"
+# The ZGW files the boxes were measured on (sha256 of ZeldaV3_RaulSkin_Alb.0.txtg). Another file still runs, with a
+# warning, and each group must then find its strokes on both halves or it is left out.
+KNOWN_ALB0 = {"29b39a7f913c97792352efaf87c1ae94094ba84c9014294b689714207292e8c3": "ZGW 2025 (measured)"}
+
+# Stroke groups on the 2048 layout: boxes (x0, y0, x1, y1) a stroke's centroid must fall in, the smallest bounding
+# side a stroke has (to leave nipples, navel and fingers out), the fill radius, and the shape the normal map gets
+# back (+1 ridge, -1 groove, 0 none).
+GROUPS = {
+    1: ("neck tendons", [(975, 100, 1075, 192)], 40, 11, +1),
+    2: ("collarbones", [(930, 195, 1115, 262)], 30, 15, +1),
+    3: ("under-breast curves", [(840, 360, 1210, 485)], 80, 11, -1),
+    4: ("ribs below the chest", [(880, 490, 1170, 532)], 30, 11, -1),
+    5: ("hip lines beside the navel", [(825, 625, 1222, 672)], 30, 11, -1),
+    6: ("long flank lines", [(465, 255, 660, 635), (1390, 255, 1585, 635)], 100, 11, -1),
+    7: ("shoulder-blade arcs", [(545, 300, 632, 345), (1415, 300, 1502, 345)], 40, 11, +1),
+    8: ("elbow and inner-arm marks", [(480, 600, 632, 712), (1418, 600, 1572, 712)], 12, 9, 0),
+    9: ("knee marks", [(200, 1535, 500, 1645), (830, 1600, 1215, 1645), (1540, 1535, 1840, 1645)], 18, 9, 0),
+}
+
+
+def find_strokes(rgb: np.ndarray, groups: list[int]) -> dict[int, tuple[np.ndarray, int]]:
+    """Per group, (uint8 mask of its strokes on rgb, stroke count): dark thin lines against a 25-pixel median of the
+    skin, away from the edges of the UV islands, whose centroid lies in one of the group's boxes. Works on a crop
+    around each box (the median is too costly for the whole texture)."""
+    lum = rgb[..., :3].astype(np.float32).mean(2)
+    H, W = lum.shape
+    out = {}
+    for g in groups:
+        _, boxes, min_side, _, _ = GROUPS[g]
+        m = np.zeros((H, W), np.uint8)
+        hits = 0
+        for x0, y0, x1, y1 in boxes:
+            # crop: the box, 48 px for strokes reaching out of it, 16 more for the filters' reach
+            cx0, cy0, cx1, cy1 = max(0, x0 - 64), max(0, y0 - 64), min(W, x1 + 65), min(H, y1 + 65)
+            L = lum[cy0:cy1, cx0:cx1]
+            inner = imgops.erode_box(L > 20, 9)
+            bg = imgops.median(L.astype(np.uint8), 25).astype(np.float32)
+            cand = ((bg - L) > 3) & (inner > 0)
+            ix0, iy0 = max(0, x0 - 48 - cx0), max(0, y0 - 48 - cy0)
+            ix1, iy1 = min(cand.shape[1], x1 + 49 - cx0), min(cand.shape[0], y1 + 49 - cy0)
+            sub = cand[iy0:iy1, ix0:ix1]
+            lab, n = imgops.label(sub)
+            for i in range(1, n + 1):
+                ys, xs = np.nonzero(lab == i)
+                w, h = np.ptp(xs) + 1, np.ptp(ys) + 1
+                if len(xs) < 20 or max(w, h) < max(14, min_side):
+                    continue
+                gx, gy = xs.mean() + ix0 + cx0, ys.mean() + iy0 + cy0
+                if x0 <= gx <= x1 and y0 <= gy <= y1:
+                    m[ys + iy0 + cy0, xs + ix0 + cx0] = 1
+                    hits += 1
+        out[g] = (m, hits)
+    return out
+
+
+def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14) -> np.ndarray:
+    """img with area (float, 1 inside) replaced by the Gaussian-weighted mean of the pixels around it (wider
+    kernels where the first finds too few), blended in over a feathered edge."""
+    keep = 1 - area
+    src = img * keep[..., None]
+    num = imgops.gaussian(src, sigma)
+    den = imgops.gaussian(keep, sigma)[..., None]
+    for s in (sigma * 2, sigma * 4):
+        thin = den < 0.05
+        if not thin.any():
+            break
+        num = np.where(thin, imgops.gaussian(src, s), num)
+        den = np.where(thin, imgops.gaussian(keep, s)[..., None], den)
+    soft = np.clip(imgops.gaussian(area, 3)[..., None] * 1.6, 0, 1)
+    return img * (1 - soft) + num / np.maximum(den, 1e-4) * soft
+
+
+# ---- mips and colour space -------------------------------------------------------------------------------------
+
+def _srgb_to_linear(c):
+    c = c / 255.0
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def _linear_to_srgb(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055) * 255.0
+
+
+_half = imgops.half
+
+
+def mips_rgba(img: np.ndarray) -> list[np.ndarray]:
+    """sRGB colour halved in linear light, alpha halved as it is, down to 1x1."""
+    lin = np.concatenate([_srgb_to_linear(img[..., :3].astype(np.float32)), img[..., 3:4].astype(np.float32)], 2)
+    out = [img]
+    while lin.shape[0] > 1 or lin.shape[1] > 1:
+        lin = _half(lin)
+        if lin.ndim == 2:
+            lin = lin[..., None]
+        rgb = _linear_to_srgb(lin[..., :3])
+        out.append(np.clip(np.concatenate([rgb, lin[..., 3:4]], 2) + 0.5, 0, 255).astype(np.uint8))
+    return out
+
+
+def mips_plain(img: np.ndarray) -> list[np.ndarray]:
+    a = img.astype(np.float32)
+    out = [img]
+    while a.shape[0] > 1 or a.shape[1] > 1:
+        a = _half(a)
+        out.append(np.clip(a + 0.5, 0, 255).astype(np.uint8))
+    return out
+
+
+def mips_normal(xy: np.ndarray) -> list[np.ndarray]:
+    """Two-channel normals halved as vectors and made unit length again."""
+    v = xy.astype(np.float32) / 127.5 - 1
+    z = np.sqrt(np.clip(1 - (v ** 2).sum(2), 0, 1))
+    n = np.dstack([v, z])
+    out = [xy]
+    while n.shape[0] > 1 or n.shape[1] > 1:
+        n = _half(n)
+        n = n.reshape(max(1, n.shape[0]), max(1, n.shape[1]), 3)
+        n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
+        out.append(np.clip((n[..., :2] + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8))
+    return out
+
+
+# ---- textures ----------------------------------------------------------------------------------------------------
+
+def write(t: txtg.Txtg, levels: list[np.ndarray], path: Path, quality: str) -> None:
+    kind = t.kind[0]
+    if kind in ("bc1", "bc3", "bc7"):
+        t.set_astc_4x4()   # astcenc writes ASTC; BC7 and ASTC 4x4 share block size and layout
+    h, w = levels[0].shape[:2]
+    data = [txtg.encode(t, lv, quality=quality) for lv in levels] if t.kind[0] == "astc" else \
+        [txtg.encode(t, lv) for lv in levels]
+    t.replace(data, w, h)
+    path.write_bytes(t.serialize())
+
+
+def upscale(a: np.ndarray, size: int, smooth: float) -> np.ndarray:
+    return imgops.gaussian(imgops.resize_up(a, size, size), smooth)
+
+
+def normal_map(t: txtg.Txtg, size: int, shapes: list[tuple[np.ndarray, int]], strength: float) -> np.ndarray:
+    """ZGW's normals at size, smoothed, with the stroke shapes added: each stroke a soft groove or ridge of height
+    strength, turned into slopes and combined with the base by adding the slopes (whiteout blend). The game's
+    normal maps are green-up: x = -dh/dcolumn, y = +dh/drow (measured on vanilla maps)."""
+    base = txtg.decode(t).astype(np.float32) / 127.5 - 1
+    s = size / base.shape[1]
+    v = np.dstack([upscale(base[..., 0], size, 0.6 * s), upscale(base[..., 1], size, 0.6 * s)])
+    z = np.sqrt(np.clip(1 - (v ** 2).sum(2), 1e-4, 1))
+    height = np.zeros((size, size), np.float32)
+    for mask, sign in shapes:
+        if not sign:
+            continue
+        m = imgops.resize_up(mask.astype(np.float32), size, size) if size != mask.shape[0] else mask.astype(np.float32)
+        height += sign * imgops.gaussian(m, 5 * size / 2048)
+    height = imgops.gaussian(height, 2 * size / 2048) * strength * (2048 / size)
+    gy, gx = np.gradient(height)
+    nx, ny = v[..., 0] / z - gx, v[..., 1] / z + gy
+    n = np.dstack([nx, ny, np.ones_like(nx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    return np.clip((n[..., :2] + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
+    ap.add_argument("--out", required=True, help="the mod folder to write")
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9", help="stroke groups to remove (default: all)")
+    ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
+    ap.add_argument("--shape", type=float, default=6.0, help="height of the rebuilt shapes; 0 leaves them out")
+    ap.add_argument("--quality", default="-thorough", help="astcenc quality preset (default -thorough)")
+    ap.add_argument("--astcenc", help="astcenc executable")
+    ap.add_argument("--jobs", type=int, default=4)
+    a = ap.parse_args(argv)
+    if a.astcenc:
+        os.environ["ASTCENC"] = a.astcenc
+    txtg.find_astcenc()
+    src = Path(a.zgw) / "romfs" / "TexToGo"
+    alb0 = src / f"{SKIN}_Alb.0.txtg"
+    if not alb0.is_file():
+        print(f"no {alb0.name} in {src}: is --zgw the ZGW mod folder?")
+        return 2
+    digest = hashlib.sha256(alb0.read_bytes()).hexdigest()
+    known = digest in KNOWN_ALB0
+    print(f"ZGW skin: {KNOWN_ALB0.get(digest, 'a version this tool was not measured on; checking every group')}")
+
+    groups = [int(g) for g in a.groups.split(",") if g.strip()]
+    ref = txtg.decode(txtg.Txtg.parse(alb0.read_bytes()))
+    if ref.shape[:2] != (2048, 2048):
+        print(f"{alb0.name} is {ref.shape[1]}x{ref.shape[0]}, the boxes are for 2048x2048; nothing written")
+        return 2
+    found = find_strokes(ref, groups)
+    masks = {}
+    for g in groups:
+        m, hits = found[g]
+        need = len(GROUPS[g][1]) if len(GROUPS[g][1]) > 1 else 2
+        ok = hits >= need or (known and hits)
+        print(f"  {g} {GROUPS[g][0]}: {hits} strokes{'' if ok else ', too few: left in'}")
+        if ok:
+            masks[g] = m
+
+    # one fill area for all groups: each group's strokes grown by its radius
+    area = None
+    for g, m in masks.items():
+        d = imgops.dilate_disk(m, GROUPS[g][3])
+        area = d if area is None else np.maximum(area, d)
+    area = None if area is None else area.astype(np.float32)
+
+    out = Path(a.out) / "romfs" / "TexToGo"
+    out.mkdir(parents=True, exist_ok=True)
+
+    def albedo(path: Path) -> str:
+        t = txtg.Txtg.parse(path.read_bytes())
+        img = txtg.decode(t)
+        if img.shape[:2] != (2048, 2048):
+            return f"{path.name}: {img.shape[1]}x{img.shape[0]}, left as ZGW has it"
+        rgb = img[..., :3].astype(np.float32)
+        if area is not None:
+            rgb = fill(rgb, area)
+        new = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
+        if a.size != 2048:
+            new = np.clip(imgops.resize_up(new, a.size, a.size, "lanczos") + 0.5, 0, 255).astype(np.uint8)
+        write(t, mips_rgba(new), out / path.name, a.quality)
+        return path.name
+
+    albs = sorted(src.glob(f"{SKIN}_Alb.*.txtg")) + sorted(src.glob(f"{SKIN}_Red_Alb.txtg"))
+    with ThreadPoolExecutor(a.jobs) as ex:
+        for r in ex.map(albedo, albs):
+            print("  " + (r if ":" in r else "wrote " + r))
+
+    nrm = src / f"{SKIN}_Nrm.txtg"
+    if nrm.is_file():
+        t = txtg.Txtg.parse(nrm.read_bytes())
+        shapes = [(masks[g], GROUPS[g][4]) for g in masks] if a.shape > 0 else []
+        xy = normal_map(t, a.size, shapes, a.shape)
+        write(t, mips_normal(xy), out / nrm.name, a.quality)
+        print("  wrote", nrm.name)
+    for name in (f"{SKIN}_AO.txtg", f"{SKIN}_Spm.txtg"):
+        p = src / name
+        if not p.is_file():
+            continue
+        t = txtg.Txtg.parse(p.read_bytes())
+        if t.kind[0] != "bc4":
+            print(f"  {name}: {t.kind[0]}, left as ZGW has it")
+            continue
+        img = txtg.decode(t)
+        s = a.size / img.shape[1]
+        up = np.clip(upscale(img, a.size, 0.6 * s) + 0.5, 0, 255).astype(np.uint8)
+        write(t, mips_plain(up), out / name, a.quality)
+        print("  wrote", name)
+    (Path(a.out) / "README.txt").write_text(
+        "ZGW Clean Skin: Zelda's ZGW skin without the painted anatomy lines, with smoother normal, ambient\n"
+        "occlusion and specular maps and mipmaps. Made on this machine from your own ZGW files by\n"
+        "tools/zgw_skin.py (TotK Recomp). It needs ZGW and must load above it.\n", encoding="utf-8")
+    print(f"done: {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
