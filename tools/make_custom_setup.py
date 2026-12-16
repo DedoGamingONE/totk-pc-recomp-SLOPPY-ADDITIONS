@@ -80,14 +80,27 @@ def dir_size(p):
     return sum(f.stat().st_size for f in Path(p).rglob('*') if f.is_file())
 
 
+def git(*args):
+    r = subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ''
+
+
 def custom_version():
-    """Format '<VERSION>-custom+<short_sha>' so custom installs stay distinct from upstream."""
-    r = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--short', 'HEAD'],
-                       capture_output=True, text=True)
-    if r.returncode or not r.stdout.strip():
+    """'<VERSION>-custom+<short_sha>' for a release (built on main, or at the tag v<VERSION>), and
+    '<VERSION>-<branch>+<short_sha>' for a test build from any other branch, so players and testers can tell them apart:
+    tools/build_game.py display_version shows '1.5.0' for the first and '1.5.0 (<branch>)' for the second."""
+    sha = git('rev-parse', '--short', 'HEAD')
+    if not sha:
         sys.exit('custom_version: git rev-parse failed')
     base_ver = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
-    return f'{base_ver}-custom+{r.stdout.strip()}'
+    branch = git('rev-parse', '--abbrev-ref', 'HEAD')
+    if branch == 'main' or git('tag', '--points-at', 'HEAD').split().count(f'v{base_ver}'):
+        return f'{base_ver}-custom+{sha}'
+    # a detached HEAD off any tag is named by its commit; a branch name is reduced to semver's [0-9A-Za-z-]
+    name = ''.join(c if c.isascii() and (c.isalnum() or c == '-') else '-' for c in branch)
+    if branch in ('', 'HEAD') or name.strip('-') == 'custom':
+        name = f'test-{sha}'
+    return f'{base_ver}-{name}+{sha}'
 
 
 # ---- assembly steps --------------------------------------------------------------------------------------------------

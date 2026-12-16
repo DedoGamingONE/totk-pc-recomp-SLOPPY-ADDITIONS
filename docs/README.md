@@ -8,6 +8,9 @@ and how to install it.
 | Document | What it covers |
 |---|---|
 | [Features at a glance](../README.md#features-at-a-glance) | Every feature the fork adds: where it is in the menu, the game updates it works on, its default |
+| [TotK Companion](companion.md) | Manage saves and mods, edit rupees, explore the map and preview diagnostic reports |
+| [Photo controls](../README.md#free-camera-and-photo-mode) | Measure and lock focus with F5 or a controller |
+| [Lighting and colour](../README.md#lighting-and-colour) | Sun rays, SDR film effects and smoother reflections |
 | [Settings gallery](settings-gallery.md) | All 16 F1 tabs, including first person, menu themes, DualSense, texture packs and Descend conflicts |
 | [What's in 1.5.0](../README.md#whats-in-150) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |

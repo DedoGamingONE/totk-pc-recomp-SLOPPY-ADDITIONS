@@ -43,7 +43,7 @@ int cfg_bool(const char *name) { (void)name; return 0; }
 const char *cfg_get(const char *name) { (void)name; return NULL; }
 _Noreturn void plat_exit(int code) { exit(code); }
 const int rt_game_version = 143;
-const char rt_port_version[] = "test";
+const char rt_port_label[] = "test";
 const char *ov_language(void) { return "en"; }
 unsigned cfg_version(void) { return 1; }
 const char *cfg_value(const char *name) { (void)name; return NULL; }
