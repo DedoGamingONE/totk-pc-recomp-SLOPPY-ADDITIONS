@@ -64,6 +64,14 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Placed lights (new):** press F3 (Keybinds → Place light key, or a gamepad combo) to set a light down above the
+  character; it stays there while you walk away and after a restart. Up to four, each with its own color, brightness,
+  reach and shadows (Lighting → Placed lights). Press the key again at a light to take it away. With the free camera
+  on, the light goes where the camera is, so it can hang anywhere. Characters are lit as the material they are: skin,
+  metal, cloth and hair each respond differently, and with cel shading on they keep the game's two-tone look.
+
 ## 1.5.1 — 2026-12-16
 
 In short: far mountains stop flickering, the companion map catches up with the old ZGW Complete Map (sharper pictures, every collectible with save progress, quests, outfits, Hero's Path playback), a live Fog slider, light beams, camera motion blur, scenery settings for light, bloom and clouds, every new menu text translated, and players see a plain version number.
