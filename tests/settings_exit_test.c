@@ -70,8 +70,12 @@ __attribute__((noreturn)) void rt_fatal(const char *fmt, ...) {
 
 static uint64_t now = 1000000000ull;
 uint64_t plat_now_ns(void) { return now; }
+// option_rows.cpp keeps the debounce state in its g_ui struct; the fixture supplies just those fields.
+static struct { uint64_t save_deadline_ns; bool save_warned; } g_ui;
 void opt_save_soon(void);
+int opt_save_tick(int force);
 #include "settings_rows_body.h"
+#define apply write_cfg_value
 
 static volatile int32_t g_restart;
 static int flushes, pipelines, playtimes, profiles, restarts, cleared_reexec;
@@ -82,6 +86,7 @@ void vk_pipeline_save(void) { pipelines++; }
 void playtime_save(void) { playtimes++; }
 void prof_write(void) { profiles++; }
 void input_record_save(void) {}
+int update_on_exit(void) { return 0; }   // no staged update: keep the restart branch
 int plat_setenv(const char *name, const char *value) {
     check(!strcmp(name, "TOTK_REEXEC") && !value, "restart clears reexec setting");
     cleared_reexec++;
@@ -105,7 +110,7 @@ _Noreturn void plat_exit(int code) {
     check(restarts == !!g_restart && cleared_reexec == !!g_restart, "restart branch retained");
     check(writes == expect_writes, "only dirty configuration writes at shutdown");
     check(cfg_last_save_ok() == !expect_failure, "configuration write status retained");
-    check((g_save_at != 0) == expect_pending, "shutdown leaves UI scheduler state owned by UI");
+    check((g_ui.save_deadline_ns != 0) == expect_pending, "shutdown leaves UI scheduler state owned by UI");
     printf("child: %d checks, %d failures\n", checks, failures);
     fflush(stdout);
     _Exit(code || failures ? 1 : 0);

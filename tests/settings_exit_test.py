@@ -28,8 +28,8 @@ def main():
     end = gfx.index("\nvoid gfx_window_request_restart", start)
     (out / "settings_close_body.h").write_text(gfx[start:end], encoding="utf-8")
     rows = (source / "runtime/ui/option_rows.cpp").read_text(encoding="utf-8")
-    start = rows.index("static uint64_t g_save_at;")
-    end = rows.index("// ---- rows", start)
+    start = rows.index("void opt_save_soon(void) {")
+    end = rows.index("// ---- Layout and focus configuration", start)
     (out / "settings_rows_body.h").write_text(rows[start:end], encoding="utf-8")
     exe = out / "settings_exit_test.exe"
     subprocess.run([
