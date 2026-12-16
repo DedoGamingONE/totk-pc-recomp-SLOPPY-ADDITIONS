@@ -208,9 +208,9 @@ void vk_beams_exec(VkExec *ex, const VkExecJob *j) {
         !(sh->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !j->scene.img || !j->depth.img || j->scene.samples != 1 ||
         !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT))
         return;
-    float px = j->pc[0], py = j->pc[1], zfar = j->pc[2];
-    const float *sv = &j->pc[4];
-    if (!(px > 0) || !(py > 0) || !(zfar > 1) || !(sv[0] * sv[0] + sv[1] * sv[1] + sv[2] * sv[2] > 0.5f)) return;
+    float px = j->fr.px, py = j->fr.py, zfar = j->fr.zfar;
+    const float *sv = j->fr.sun_view;
+    if (!j->fr.ok || !j->fr.sun_ok) return;
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&G.lock);
     if (!G.tried) init(c);
@@ -238,13 +238,9 @@ void vk_beams_exec(VkExec *ex, const VkExecJob *j) {
                   .proj = {px, py, zfar, (float)__atomic_load_n(&P.strength, __ATOMIC_RELAXED) / 100.0f * BEAMS_GAIN},
                   .cfg = {BEAMS_REACH, BEAMS_STEPS, (float)debug, BEAMS_BIAS},
                   .sun = {sv[0], sv[1], sv[2], 0}};
-    // The cube takes the world direction with z negated (vk_ssrt.c); world = the view rows' transpose times view
-    const float *v = j->view;
-    u.sun_cube[0] = v[0] * sv[0] + v[4] * sv[1] + v[8] * sv[2];
-    u.sun_cube[1] = v[1] * sv[0] + v[5] * sv[1] + v[9] * sv[2];
-    u.sun_cube[2] = -(v[2] * sv[0] + v[6] * sv[1] + v[10] * sv[2]);
-    memcpy(u.m, j->shadow_m, sizeof u.m);
-    memcpy(u.splits, &j->shadow_m[64], 3 * sizeof(float));
+    memcpy(u.sun_cube, j->fr.sun_cube, sizeof j->fr.sun_cube);
+    memcpy(u.m, j->fr.shadow_m, sizeof u.m);
+    memcpy(u.splits, j->fr.shadow_split, sizeof j->fr.shadow_split);
     u.splits[3] = BEAMS_FALL;
     memcpy(G.ubo_ptr + slot * UBO_STRIDE, &u, sizeof u);
     vmaFlushAllocation(c->vma, G.ubo_alloc, slot * UBO_STRIDE, sizeof u);

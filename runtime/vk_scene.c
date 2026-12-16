@@ -18,6 +18,7 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
+#include "vk_frame.h"
 #include "vk_pass.h"
 #include "vk_beams.h"
 #include "vk_mblur.h"
@@ -45,7 +46,7 @@ static struct {
     VkExecTarget shadow;               // the shadow cascades' depth array, and the frame it was last rendered in
     uint64_t shadow_frame;
     VkSceneCam cam;
-    uint64_t c4;
+    uint64_t c4, c9;   // the camera and light blocks of the scene's lighting passes (vk_frame.h), guest addresses
     int pending;
     uint64_t late_c4;   // sun shafts or motion blur are due at this frame's bloom start: the scene's c4
                         // (vk_scene_plan); 0: not due
@@ -69,6 +70,7 @@ int vk_scene_needs_storage(void) {
 }
 
 static int vk_scene_any_fx_active(void);   // any row of stages (below) on
+static int vk_scene_any_late_active(void); // any row of late (below) on
 
 void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h) {
     S.tm_w = w;
@@ -283,7 +285,9 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         VkPassGbuf g;
         const p_bind_buf *b = &ex->ubo[1][1];
         if (!b->addr || b->size != 0x940) b = &ex->ubo[0][1];
-        if (b->addr && b->size == 0x940) S.c4 = b->addr;
+        if (b->addr && b->size == VK_C4_BYTES) S.c4 = b->addr;
+        const p_bind_buf *l = &ex->ubo[1][6];
+        if (l->addr && l->size == VK_C9_BYTES) S.c9 = l->addr;
         if (vk_pass_is_sky_cube(ex)) {
             // The environment cube: each frame the game filters two faces of a 64x64 cube with a mip chain from its
             // probe of the surroundings (terrain, walls and sky around the camera; all six faces are new every three
@@ -334,8 +338,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // Motion blur needs the camera the plan below keeps, so it asks for that plan too
             S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
                          (vk_scene_any_fx_active() || vk_mblur_wanted()));
-            S.late_c4 = S.depth.image != VK_NULL_HANDLE &&
-                        (vk_shafts_wanted() || vk_mblur_wanted() || vk_beams_wanted()) ? S.c4 : 0;
+            S.late_c4 = S.depth.image != VK_NULL_HANDLE && vk_scene_any_late_active() ? S.c4 : 0;
             return 0;
         }
         // The sun shafts and the motion blur wait for the sky, the clouds and the transparents the game draws after
@@ -344,27 +347,19 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         if (S.late_c4 && !S.pending && vk_pass_is_bloom_start(ex, S.scene.width)) {
             uint64_t c4 = S.late_c4;
             S.late_c4 = 0;
-            const float *u = (const float *)(uintptr_t)c4;
-            if (!mem_guest_readable(c4, 0x940)) return 0;
-            float lx = -u[44 * 4 + 0], ly = -u[44 * 4 + 1], lz = -u[44 * 4 + 2];
-            float ll = sqrtf(lx * lx + ly * ly + lz * lz);
-            if (!(ll > 1e-6f)) lx = ly = lz = 0, ll = 1;   // no light direction: the shafts skip the frame
+            VkFrame fr;
+            if (!vk_frame_read(c4, S.c9, &fr)) return 0;
             memset(j, 0, sizeof *j);
             j->kind = VK_JOB_SCENE_LATE;
+            j->fr = fr;
             j->scene = S.scene;
             j->depth = S.depth;
             j->obj_id = S.obj_id;
-            // For the light beams: this frame's shadow cascades with their matrices and splits (c4 rows 42..58, as
-            // the game's lighting shader reads them), the environment cube when it is fresh, and the view rows
-            uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
-            if (S.shadow.img && S.shadow_frame == fr) {
-                j->shadow = S.shadow;
-                memcpy(j->shadow_m, u + 42 * 4, sizeof j->shadow_m);
-            }
-            if (S.sky_cube.img && fr - S.sky_frame <= 3) j->sky_cube = S.sky_cube;
-            memcpy(j->view, u, sizeof j->view);
-            j->pc[0] = u[7 * 4 + 0], j->pc[1] = u[8 * 4 + 1], j->pc[2] = u[14 * 4 + 1];
-            j->pc[4] = lx / ll, j->pc[5] = ly / ll, j->pc[6] = lz / ll;
+            // This frame's shadow cascades and the environment cube when it is fresh (a cube last rendered more than
+            // a few frames ago may be freed by now)
+            uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+            if (S.shadow.img && S.shadow_frame == now) j->shadow = S.shadow;
+            if (S.sky_cube.img && now - S.sky_frame <= 3) j->sky_cube = S.sky_cube;
             // The motion blur's line: this scene's reprojection, when the scene before it was seen from nearby
             if (S.reproj_near && S.reproj_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) {
                 memcpy(j->reproj, S.reproj, sizeof j->reproj);
@@ -375,44 +370,25 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     }
     if (!S.pending) return 0;
     S.pending = 0;
-    const float *u = (const float *)(uintptr_t)S.c4;
-    if (!u || !mem_guest_readable(S.c4, 0x940)) return 0;
-    float lx = -u[44 * 4 + 0], ly = -u[44 * 4 + 1], lz = -u[44 * 4 + 2];
-    float ll = sqrtf(lx * lx + ly * ly + lz * lz);
-    float px = u[7 * 4 + 0], py = u[8 * 4 + 1], znear = u[14 * 4 + 0], zfar = u[14 * 4 + 1];
-    if (!(px > 0) || !(py > 0) || !(zfar > 1)) return 0;
-    if (!(ll > 1e-6f)) lx = 0, ly = 1, lz = 0, ll = 1;
-    float sv[3] = {lx / ll, ly / ll, lz / ll};
+    VkFrame fr;
+    if (!vk_frame_read(S.c4, S.c9, &fr)) return 0;
+    const float *sv = fr.sun_view;
+    float px = fr.px, py = fr.py, zfar = fr.zfar;
 
-    // Update world-space camera snapshot (c4 rows 0..2 = View 3x4, rows 3..6 = VP 4x4, rows 7..10 = Proj 4x4)
-    // For later light work: fragment uniform slot N of the composite's draws is the translated shaders' c(N+3)
-    // (measured on 1.2.1: slot 1 is c4; slot 6, 0x11c0 bytes, is c9, whose row 4 is the sun's world direction, pointing
-    // away from the sun, and row 5 its colour; slot 10, 0x3a0 bytes, is c13).
+    // The camera snapshot the ray tracing and the history effects read (vk_scene_camera)
     if (S.cam.valid) {
         memcpy(S.cam.prev_vp, S.cam.vp, sizeof S.cam.prev_vp);
         memcpy(S.cam.prev_cam_world, S.cam.cam_world, sizeof S.cam.prev_cam_world);
         S.cam.prev_valid = 1;
     }
-    memcpy(S.cam.view, u + 0, 12 * sizeof(float));
-    memcpy(S.cam.vp,   u + 12, 16 * sizeof(float));
-    memcpy(S.cam.proj, u + 28, 16 * sizeof(float));
-    // Exact camera world position: cam_world = -R^T * t
-    S.cam.cam_world[0] = -(u[0] * u[3] + u[4] * u[7] + u[8]  * u[11]);
-    S.cam.cam_world[1] = -(u[1] * u[3] + u[5] * u[7] + u[9]  * u[11]);
-    S.cam.cam_world[2] = -(u[2] * u[3] + u[6] * u[7] + u[10] * u[11]);
-    // World forward = R^T * (0, 0, -1) = -row2(R)
-    S.cam.cam_fwd[0] = -u[8];
-    S.cam.cam_fwd[1] = -u[9];
-    S.cam.cam_fwd[2] = -u[10];
-    // World-space sun direction = R^T * sun_view
-    S.cam.sun_view[0] = sv[0]; S.cam.sun_view[1] = sv[1]; S.cam.sun_view[2] = sv[2];
-    float swx = u[0] * sv[0] + u[4] * sv[1] + u[8]  * sv[2];
-    float swy = u[1] * sv[0] + u[5] * sv[1] + u[9]  * sv[2];
-    float swz = u[2] * sv[0] + u[6] * sv[1] + u[10] * sv[2];
-    float swl = sqrtf(swx * swx + swy * swy + swz * swz);
-    if (swl > 1e-6f) swx /= swl, swy /= swl, swz /= swl;
-    S.cam.sun_world[0] = swx; S.cam.sun_world[1] = swy; S.cam.sun_world[2] = swz;
-    S.cam.px = px; S.cam.py = py; S.cam.znear = znear > 0.001f ? znear : 0.1f; S.cam.zfar = zfar;
+    memcpy(S.cam.view, fr.view, sizeof S.cam.view);
+    memcpy(S.cam.vp, fr.view_proj, sizeof S.cam.vp);
+    memcpy(S.cam.proj, fr.proj, sizeof S.cam.proj);
+    memcpy(S.cam.cam_world, fr.cam_world, sizeof S.cam.cam_world);
+    memcpy(S.cam.cam_fwd, fr.cam_fwd, sizeof S.cam.cam_fwd);
+    memcpy(S.cam.sun_view, fr.sun_view, sizeof S.cam.sun_view);
+    memcpy(S.cam.sun_world, fr.sun_world, sizeof S.cam.sun_world);
+    S.cam.px = px; S.cam.py = py; S.cam.znear = fr.znear; S.cam.zfar = zfar;
     S.cam.valid = 1;
     if (!S.logged_cam && fabsf(S.cam.cam_world[0]) + fabsf(S.cam.cam_world[2]) > 1.0f) {
         S.logged_cam = 1;
@@ -420,11 +396,17 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
                S.cam.cam_world[0], S.cam.cam_world[1], S.cam.cam_world[2],
                S.cam.cam_fwd[0], S.cam.cam_fwd[1], S.cam.cam_fwd[2],
                S.cam.sun_world[0], S.cam.sun_world[1], S.cam.sun_world[2]);
+        if (fr.light_ok)
+            rt_log("vk_scene: the light block gives the sun's light as %.2f %.2f %.2f", fr.sun_color[0],
+                   fr.sun_color[1], fr.sun_color[2]);
+        else
+            rt_log("vk_scene: no light block bound at the lighting passes (fragment slot 6, %#x bytes)", VK_C9_BYTES);
     }
 
     float w = (float)S.scene.width, h = (float)S.scene.height;
     memset(j, 0, sizeof *j);
     j->kind = VK_JOB_SCENE_FX;
+    j->fr = fr;
     j->scene = S.scene;
     j->depth = S.depth;
     j->hw_depth = S.hw_depth;
@@ -542,6 +524,24 @@ static const struct {
     {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
 };
 
+// The late effects, recorded in this order where the game's bloom chain starts: the scene colour then holds the sky,
+// the water and the transparents too. Light in the air comes first, so that the motion blur smears it with the rest.
+static const struct {
+    const char *name;
+    void (*exec)(VkExec *ex, const VkExecJob *j);
+    int (*wanted)(void);
+} late[] = {
+    {"light beams", vk_beams_exec, vk_beams_wanted},     // sunlit air from the shadow maps
+    {"sun rays", vk_shafts_exec, vk_shafts_wanted},      // shafts from the sky on screen
+    {"motion blur", vk_mblur_exec, vk_mblur_wanted},     // camera motion blur
+};
+
+static int vk_scene_any_late_active(void) {
+    for (size_t i = 0; i < sizeof late / sizeof late[0]; i++)
+        if (late[i].wanted()) return 1;
+    return 0;
+}
+
 static int vk_scene_any_fx_active(void) {
     for (size_t i = 0; i < sizeof stages / sizeof stages[0]; i++)
         if (stages[i].wanted()) return 1;
@@ -551,9 +551,7 @@ static int vk_scene_any_fx_active(void) {
 void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
     if (j && j->kind == VK_JOB_SCENE_LATE) {
         vk_exec_barrier(ex);
-        vk_beams_exec(ex, j);   // first: light in the air, which the shafts and the blur then work on
-        vk_shafts_exec(ex, j);
-        vk_mblur_exec(ex, j);   // after the shafts: their light is blurred with the rest
+        for (size_t i = 0; i < sizeof late / sizeof late[0]; i++) late[i].exec(ex, j);
         vk_exec_draw_new_cb(ex);
         return;
     }

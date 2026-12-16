@@ -175,8 +175,8 @@ void vk_mblur_exec(VkExec *ex, const VkExecJob *j) {
     if (!j->reproj_ok || !j->scene.img || !j->depth.img || j->scene.samples != 1 ||
         !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT))
         return;
-    float px = j->pc[0], py = j->pc[1], zfar = j->pc[2];
-    if (!(px > 0) || !(py > 0) || !(zfar > 1)) return;
+    float px = j->fr.px, py = j->fr.py, zfar = j->fr.zfar;
+    if (!j->fr.ok) return;
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&G.lock);
     if (!G.tried) init(c);
