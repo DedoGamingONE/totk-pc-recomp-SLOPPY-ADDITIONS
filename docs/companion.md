@@ -8,10 +8,10 @@ companion is a separate program, and nothing it does changes a frame of the game
 
 - **With the game closed:** Start menu › **TotK Companion** (made by the setup next to the game's own entry; on Linux
   the applications menu entry of the same name).
-- **From the game:** F1 › General › Companion › **Open the Companion**. Later pages add their own rows (Report a
-  problem opens that page directly).
+- **From the game:** F1 › General › Companion › **Open the Companion**. Choose **Report a problem** to go
+  straight to the diagnostic preview. [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
-  `TotK-Setup-x86_64.AppImage --companion` on Linux.
+  `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
 
 Opening it again while it runs shows the page you asked for in the window you already have; there is never a second
 window. Closing the window ends the companion about half a minute later.
@@ -146,6 +146,9 @@ which are Switch plugins the port replaces with its own settings, folders with n
 paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
 
 ## Report a problem
+
+If you want a screenshot or video, use [Ctrl+F8 in the game](tester-guide.md#save-a-problem-report).
+The Companion report is for diagnostics you can review even after the game closes.
 
 The **Report a problem** page (also F1 › General › Companion › Report a problem) packs one zip for a bug report onto
 your Desktop: the game's last two logs (the end of each, at most 4 MB), the mod, patch, plugin and cheat reports from

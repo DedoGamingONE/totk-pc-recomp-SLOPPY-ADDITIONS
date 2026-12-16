@@ -421,7 +421,7 @@ class App:
         self.title = self.label(top, 'ui.title', style='Title.TLabel')
         self.title.pack(side='left')
         version = ttk.Label(top, style='Version.TLabel')
-        self.bind_text(version, 'text', 'ui.version', version=layout.release)
+        self.bind_text(version, 'text', 'ui.version', version=updatecheck.display_version(layout.release))
         version.pack(side='left', padx=(dpi.px(10), 0), pady=(dpi.px(6), 0))
         sw = ttk.Frame(top)
         sw.pack(side='right')
@@ -1220,7 +1220,7 @@ class App:
 
     def show_update(self, info):
         for widget in (self.update_line, self.finish_update):
-            self.bind_text(widget, 'text', 'ui.update_available', version=info['version'])
+            self.bind_text(widget, 'text', 'ui.update_available', version=updatecheck.version_number(info['version']))
         self.update_line.pack(anchor='w', after=self.form_intro, pady=(dpi.px(2), 0))
         self.finish_update.pack(anchor='w', after=self.finish_text, pady=(0, dpi.px(8)))
         self.fit()

@@ -66,6 +66,9 @@ the scene upscaler, DLSS model, character trails, fixed exposure, particles afte
 
 ## Lighting
 
+Under **Atmosphere**, raise **Sun rays** from 0% to see sunlight filtered by clouds, trees and cliffs outdoors.
+[Lighting and colour](../README.md#lighting-and-colour) explains the changes to reflections, GI and shadows.
+
 Everything that decides how light, shadow and reflection are worked out. Sections: **Shadows** (shadow map size,
 shadow resolution, shadow cascade range, soft shadows, contact shadows), **Ambient occlusion** (XeGTAO with strength and
 world radius), **Screen-space reflections**, **Screen-space GI**, **Hardware ray tracing** (mode, strength, shadow
@@ -85,6 +88,9 @@ with supersampled shading took the same scene from 52.3 to 33.6 fps. Sections: *
 hardware MSAA and its shading mode) and **Supersampling** (the downscale filter).
 
 ## Color
+
+**Film look** adds three SDR controls. Vignette darkens corners, Film grain adds moving texture and
+Chromatic aberration separates colours near the edges. Each starts at 0% and goes up to 100%.
 
 The scene-stage colour grading and the output stage, in eight sections. The grade rows follow the output: with HDR
 off the tab shows the SDR grade, with HDR on (`hdr = 1`) the HDR grade, so a label such as "Contrast" or "Gamma"
@@ -109,7 +115,8 @@ aim, the Purah Pad scope, dialogue, menus, cutscenes and the free camera. Its sl
 default), the eye height and how far forward the eye sits. The last row says where the free camera went and opens
 that tab. [Screenshot](settings-gallery.md#first-person-camera)
 
-**Inventory camera** (game 1.2.1 and 1.4.3, off by default) frames the inventory's Link by the item under the cursor.
+**Inventory camera** (game 1.2.1 and 1.4.3, off by default) centres equipment and frames it by size.
+Armour selection moves the view to the head, torso or legs.
 **L3** (Left Ctrl) switches between the item's shot and the whole of Link; *Camera glide time*, *Show item after* and
 *Show items at once* set how it moves. [Screenshot](settings-gallery.md#inventory-camera)
 
@@ -137,7 +144,9 @@ automatically so Havok physics stay stable at low time scales.
 (Catmull-Rom, at least two keys), duration, loop, ease in / out, save to `freecam-paths/`, and load a saved `.path`.
 
 **Photo-mode depth of field.** Enable, focus mode, focus distance, aperture (f-stop), max blur radius, near-field blur,
-bokeh highlight gain.
+bokeh highlight gain. Press **F5** or choose **Measure focus distance** to switch to Manual and hold the distance
+to the centre of the frame. **Reset focus distance** restores 8 m. Change the shortcut or assign a controller
+combination on [Keybinds](#keybinds).
 
 ## Controls
 
@@ -171,6 +180,9 @@ individually after a restart. **Mute in the background** (on by default) fades t
 in front. Choose stereo or surround and the output device here too. [Screenshot](settings-gallery.md#sound)
 
 ## General
+
+**Companion** opens [TotK Companion](companion.md) for saves, mods and the map. **Report a problem** opens
+its diagnostic preview directly. To capture the current frame instead, use **Ctrl+F8** or **Advanced → Save problem report**.
 
 How the game runs and which language it runs in. **Running:** Frame rate limit, Frame generation, Frame queue, Console
 mode (docked / handheld), Keep running out of focus, Play time, Link coordinates (live player position overlay, made
