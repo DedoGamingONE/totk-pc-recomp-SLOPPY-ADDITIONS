@@ -229,6 +229,6 @@ import changed nothing.
 
 ## Open
 
-Opened chests, dungeon floors, Linux desktop, packaged upgrade and frame-time measurements remain open. The
-map reads visit flags only, separately from quest or shrine completion. The release checks and what they did not cover are in
+Opened chests, dungeon floors and the Linux desktop remain open. The map reads visit flags only, separately
+from quest or shrine completion. The release checks and what they did not cover are in
 [map-release-checks.md](map-release-checks.md).

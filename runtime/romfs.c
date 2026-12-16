@@ -47,6 +47,7 @@
 #include "platform/platform.h"
 #include "restbl.h"
 #include "dialogue_hint.h"
+#include "scenery.h"
 #include "sha256.h"
 
 #include <zstd.h>
@@ -1221,6 +1222,18 @@ static void packed_overlay(const char *const *names, size_t nnames,
     if (ok) serve_generated(rel, base, out, out_n, sub, what, keeps);
 }
 
+// Scenery (scenery.c): the fog, bloom, light and cloud settings change four environment packs at start. Each is served
+// only when a setting touches it; a mod's copy is the base (packed_overlay).
+static void scenery_overlay(void) {
+    static const char *const env[] = {"Pack/EnvPalette.pack.zs"}, *const cave[] = {"Pack/CavePalette.pack.zs"},
+                             *const boot[] = {"Pack/Bootup.Nin_NX_NVN.pack.zs"}, *const player[] = {"Pack/Actor/Player.pack.zs"};
+    static const char keeps[] = "the game keeps its own scenery";
+    packed_overlay(env, 1, scenery_env_build, "scenery", "scenery: open-world palettes", keeps);
+    packed_overlay(cave, 1, scenery_cave_build, "scenery", "scenery: cave palettes", keeps);
+    packed_overlay(boot, 1, scenery_bootup_build, "scenery", "scenery: clouds, sky fog, indoor", keeps);
+    packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
+}
+
 static void slink_overlay(void) {
     static const char *const names[] = {"SLink2/slink2.Product.110.bslnk.zs", "SLink2/slink2.Product.140.bslnk.zs",
                                         "SLink2/slink2.Product.100.bslnk.zs"};
@@ -1599,6 +1612,7 @@ static void overlay_init(void) {
     dialogue_hint_overlay();
     static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
     packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
+    scenery_overlay();
     draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
