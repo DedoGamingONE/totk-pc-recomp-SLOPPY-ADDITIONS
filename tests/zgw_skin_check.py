@@ -195,13 +195,35 @@ class InstallerStep(unittest.TestCase):
         self.ini('[mods]\nmods_disabled = ZGW\n')
         self.assertIsNone(self.steps.zgw_skin_source(self.dest))
 
-    def test_order_puts_the_skin_right_above_zgw(self):
-        o = self.steps.zgw_skin_order
-        mod = self.steps.ZGW_SKIN_MOD
-        self.assertEqual(o([], 'ZGW'), [mod])
-        self.assertEqual(o(['A', 'ZGW', 'B'], 'ZGW'), ['A', mod, 'ZGW', 'B'])
-        self.assertEqual(o(['A', mod, 'B', 'ZGW'], 'ZGW'), ['A', 'B', mod, 'ZGW'])
-        self.assertEqual(o(['A'], 'ZGW'), ['A', mod])
+    def test_patch_text_lists_the_files_it_replaces(self):
+        import hashlib
+        src, made = self.dest / 'mods' / 'ZGW', self.dest / 'made'
+        (src / 'romfs' / 'TexToGo').mkdir(parents=True)
+        (made / 'romfs' / 'TexToGo').mkdir(parents=True)
+        (src / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'abc')
+        (made / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'new')
+        (made / 'romfs' / 'TexToGo' / 'b.txtg').write_bytes(b'added')
+        text = self.steps.mod_patch_text('ZGW', 'ZGW clean skin', made, src)
+        lines = [ln for ln in text.splitlines() if not ln.startswith('#')]
+        self.assertEqual(lines, ['target=ZGW', 'label=ZGW clean skin',
+                                 'source=TexToGo/a.txtg\t3\t' + hashlib.sha256(b'abc').hexdigest()])
+
+    def test_remove_output_takes_only_what_the_setup_wrote(self):
+        old = self.dest / 'mods' / self.steps.ZGW_SKIN_MOD
+        old.mkdir(parents=True)
+        (old / self.steps.ZGW_SKIN_STAMP).write_text('k')
+        patch = self.dest / 'mod-patches' / self.steps.ZGW_SKIN_PATCH
+        patch.mkdir(parents=True)
+        self.ini(f'[mods]\nmods_order = {self.steps.ZGW_SKIN_MOD}|ZGW\n')
+        ctx = type('Ctx', (), {'dest': self.dest})()
+        self.steps.ZgwSkin().remove_output(ctx)
+        from installer import merge
+        self.assertFalse(old.exists())
+        self.assertEqual(merge.read_ini_mods(self.dest)[0], ['ZGW'])
+        self.assertTrue(patch.exists())   # no stamp: the player's folder
+        (patch / self.steps.ZGW_SKIN_STAMP).write_text('k')
+        self.steps.ZgwSkin().remove_output(ctx)
+        self.assertFalse(patch.exists())
 
     def test_order_is_written_in_the_mods_section(self):
         self.ini('[graphics]\ncel_shading = 0\n')

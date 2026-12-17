@@ -95,6 +95,33 @@ included. A separate RESTBL mod is not needed. The table tells the game how much
 outgrew its entry crashes the game when it loads, which can be long after the start, when the game first needs it. The
 log line `RomFS: resource size table: ...` says how many entries were raised and names the first files inside packs.
 
+## Mod patches
+
+A mod patch is a fix the setup makes from your own copy of a mod. Nothing from the mod is shipped: the setup runs a
+recipe on your files and keeps the result next to `totk.exe` in `mod-patches/<name>/`, outside the mods folder. The game
+loads a patch directly above its mod, whatever the load order, so reordering mods, a TKMM re-merge or adding mods cannot
+put it below the mod. The Mods tab shows its switch under the mod (`mod_patches_off` in `totk.ini` lists the patches
+switched off).
+
+A patch records the size and SHA-256 of every file of the mod it was made from (`patch.txt`). When the mod updates and
+one of those files changes, the game leaves the patch out, logs which file changed, and greys out its switch; the next
+setup run makes it again from the new files.
+
+### ZGW clean skin
+
+Zelda's skin from ZGW without the painted anatomy lines (ribs, hips and the other line groups), with the highlights
+painted into the colour map removed, the blush stripes on the cheeks smoothed and mipmaps added to the ZGW maps that
+lack them. Set `zgw_clean_skin = 1` (2048x2048 textures) or `zgw_clean_skin = 4096` in `totk.ini` and run the setup; it
+makes `mod-patches/zgw-clean-skin` from your ZGW folder mod. Set it to 0 and run the setup to remove the patch.
+
+The same tool writes a standalone mod folder for use without this port (an emulator, or a console with ZGW):
+
+```
+python tools/zgw_skin.py --zgw <your ZGW mod folder> --out <new folder> [--size 4096]
+```
+
+Put that folder above ZGW in your mod manager.
+
 ## TKMM archives (.tkcl)
 
 A mod packaged as a TKMM `.tkcl` archive goes into `mods` as the file itself:

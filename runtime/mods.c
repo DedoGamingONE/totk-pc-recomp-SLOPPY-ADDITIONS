@@ -34,6 +34,15 @@
 // build-cache/plugins.stale (mods_plugin_off) and waits for it too. A replaced exefs/main is another game code the port
 // cannot load. A code module the port cannot run (ModInfo.code names them) keeps its mod off unless it is used without
 // its code, which also leaves out the ExeFS patch files the port cannot apply.
+//
+// Mod patches: a fix the setup makes from the player's own copy of a mod (installer/steps.py; the first is ZgwSkin,
+// ZGW's skin without its painted lines) lives beside totk.exe in mod-patches/<id>/, never in the mods folder, so no
+// reorder, re-merge or mod update moves it below its mod. <id>/patch.txt names the target mod's folder (target=), the
+// menu text (label=) and every file of the target it was made from (source=<RomFS path> TAB <size> TAB <SHA-256>);
+// <id>/romfs holds the files. romfs.c serves them directly above the target while the target is used, the id is not in
+// TOTK_MOD_PATCHES_OFF and every source file still has its size and SHA-256. A target whose files changed (a mod
+// update) keeps its own files until the setup makes the patch again: a patch made for other files is no fix for these.
+// One patch per mod; the menu shows its switch under the mod.
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,6 +52,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods.h"
+#include "sha256.h"
 #include "texpacks.h"
 #include "platform/platform.h"
 
@@ -57,7 +67,7 @@ static int merged_owner_idx = -1;
 static int merged_pending_count;
 static uint32_t merged_pending_key;
 static char start_order[MAX_MODS][256];   // names in the scan's order and their switches, for mods_changed
-static int start_enabled[MAX_MODS], start_no_code[MAX_MODS];
+static int start_enabled[MAX_MODS], start_no_code[MAX_MODS], start_patch[MAX_MODS];
 #define MAX_CONFLICTS 1024
 static ModConflict conflicts[MAX_CONFLICTS];
 static int nconflicts;
@@ -892,6 +902,102 @@ void mods_peek_romfs(void (*cb)(const char *name, const char *romfs, void *ctx),
         cb("mods-merged", mromfs, ctx);
 }
 
+// ---- mod patches (the comment at the top)
+
+// 1 when the source line "<path>\t<size>\t<sha256>" names a file of romfs with that size and SHA-256.
+static int patch_source_same(const char *romfs, const char *line, size_t len) {
+    char rel[1024], hex[65];
+    unsigned long long size;
+    const char *t1 = memchr(line, '\t', len);
+    if (!t1 || (size_t)(t1 - line) >= sizeof rel) return 0;
+    snprintf(rel, sizeof rel, "%.*s", (int)(t1 - line), line);
+    if (sscanf(t1 + 1, "%llu\t%64[0-9a-f]", &size, hex) != 2 || strlen(hex) != 64 || strstr(rel, "..")) return 0;
+    char path[3200];
+    if (snprintf(path, sizeof path, "%s/%s", romfs, rel) >= (int)sizeof path) return 0;
+    uint64_t n = 0;
+    uint8_t *data = plat_file_read(path, &n);
+    if (!data) return 0;
+    int same = 0;
+    if (n == size) {
+        uint8_t d[32];
+        char got[65];
+        sha256(data, (size_t)n, d);
+        for (int i = 0; i < 32; i++) snprintf(got + 2 * i, 3, "%02x", d[i]);
+        same = !strcmp(got, hex);
+    }
+    free(data);
+    return same;
+}
+
+typedef struct { const char *base; } PatchScan;
+
+// One folder of mod-patches/: its patch.txt and romfs/, given to the mod it targets.
+static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    const PatchScan *ps = ctx;
+    if (kind != PLAT_FS_DIR || strlen(name) >= sizeof mods[0].patch_id) return 1;
+    char path[2400], romfs[2400];
+    if (snprintf(path, sizeof path, "%s/%s/patch.txt", ps->base, name) >= (int)sizeof path ||
+        snprintf(romfs, sizeof romfs, "%s/%s/romfs", ps->base, name) >= (int)sizeof romfs || !plat_dir_exists(romfs))
+        return 1;
+    uint64_t n = 0;
+    char *txt = (char *)plat_file_read(path, &n);
+    if (!txt) return 1;
+    ModInfo *m = NULL;
+    char label[128] = "";
+    for (const char *line = txt; *line && !m;) {   // target= first, then the rest of the file
+        const char *end = strchr(line, '\n');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        if (len && line[len - 1] == '\r') len--;
+        if (len > 7 && !memcmp(line, "target=", 7))
+            for (int i = 0; i < nmods; i++)
+                if (strlen(mods[i].name) == len - 7 && !memcmp(mods[i].name, line + 7, len - 7)) m = &mods[i];
+        line = end ? end + 1 : line + strlen(line);
+    }
+    if (!m || m->patch[0] || !m->romfs[0]) {
+        if (!m) rt_log("mods: patch %s: its mod is not in the mods folder; not used", name);
+        free(txt);
+        return 1;
+    }
+    int sources = 0, same = 1;
+    for (const char *line = txt; *line;) {
+        const char *end = strchr(line, '\n');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        if (len && line[len - 1] == '\r') len--;
+        if (len > 6 && !memcmp(line, "label=", 6)) snprintf(label, sizeof label, "%.*s", (int)(len - 6), line + 6);
+        if (len > 7 && !memcmp(line, "source=", 7)) {
+            sources++;
+            if (same && !patch_source_same(m->romfs, line + 7, len - 7)) {
+                same = 0;
+                rt_log("mods: patch %s: %.*s of %s is not the file it was made from", name, (int)strcspn(line + 7, "\t"),
+                       line + 7, m->name);
+            }
+        }
+        line = end ? end + 1 : line + strlen(line);
+    }
+    free(txt);
+    snprintf(m->patch, sizeof m->patch, "%s", romfs);
+    snprintf(m->patch_id, sizeof m->patch_id, "%s", name);
+    snprintf(m->patch_label, sizeof m->patch_label, "%s", label[0] ? label : name);
+    m->patch_state = !sources || !same                            ? MOD_PATCH_STALE
+                   : listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name) ? MOD_PATCH_OFF
+                                                                  : MOD_PATCH_ON;
+    rt_log("mods: patch %s for %s: %s (%d source files)", name, m->name,
+           m->patch_state == MOD_PATCH_ON ? "on" : m->patch_state == MOD_PATCH_OFF ? "switched off"
+                                                                                 : "made from other files; not used",
+           sources);
+    return 1;
+}
+
+static void mod_patches_scan(void) {
+    char base[2100];
+    if (!exe_folder(base, sizeof base) || strlen(base) + 13 >= sizeof base) return;
+    strcat(base, "/mod-patches");
+    if (!plat_dir_exists(base)) return;
+    PatchScan ps = {base};
+    plat_fs_list(base, patch_scan_cb, &ps);
+}
+
 static int scanned;
 
 void mods_scan(void) {
@@ -911,12 +1017,14 @@ void mods_scan(void) {
     initial_options = cfg_get("TOTK_MODS_OPTIONS");
     if (!initial_options) initial_options = "";
     resolve_merged_archives();
+    mod_patches_scan();
     for (int i = 0; i < nmods; i++) {
         if (mods[i].romfs[0])
             mods[i].texture_grow_kib = texpacks_inspect(mods[i].romfs, &mods[i].hdpack_4k);
         snprintf(start_order[i], sizeof start_order[i], "%s", mods[i].name);
         start_enabled[i] = mods[i].enabled;
         start_no_code[i] = mods[i].no_code;
+        start_patch[i] = mods[i].patch_state;
         const ModInfo *m = &mods[i];
         rt_log("mods: %s: %s,%s%s%s%s%s, %s%s%s", m->name, m->enabled ? "on" : "off", m->kind & MOD_ROMFS ? " romfs" : "",
                m->kind & MOD_EXEFS ? " exefs" : "", m->kind & MOD_SUBSDK ? " subsdk" : "",
@@ -1453,8 +1561,8 @@ ModInfo *mods_at(int i) { return i >= 0 && i < nmods ? &mods[i] : NULL; }
 // unusable anyway).
 static void write_keys(void) {
     size_t cap = (size_t)nmods * 257 + 1;
-    char *order = calloc(cap, 1), *off = calloc(cap, 1), *no_code = calloc(cap, 1);
-    if (order && off && no_code) {
+    char *order = calloc(cap, 1), *off = calloc(cap, 1), *no_code = calloc(cap, 1), *patches_off = calloc(cap, 1);
+    if (order && off && no_code && patches_off) {
         for (int i = 0; i < nmods; i++) {
             if (mods[i].problem == MOD_BAD_NAME) continue;
             if (*order) strcat(order, "|");
@@ -1467,14 +1575,20 @@ static void write_keys(void) {
                 if (*no_code) strcat(no_code, "|");
                 strcat(no_code, mods[i].name);
             }
+            if (mods[i].patch_state == MOD_PATCH_OFF) {
+                if (*patches_off) strcat(patches_off, "|");
+                strcat(patches_off, mods[i].patch_id);
+            }
         }
         cfg_set("TOTK_MODS_ORDER", order);
         cfg_set("TOTK_MODS_DISABLED", off);
         cfg_set("TOTK_MODS_NO_CODE", no_code);
+        cfg_set("TOTK_MOD_PATCHES_OFF", patches_off);
     }
     free(order);
     free(off);
     free(no_code);
+    free(patches_off);
 }
 
 void mods_set_enabled(int i, int on) {
@@ -1486,6 +1600,12 @@ void mods_set_enabled(int i, int on) {
 void mods_set_no_code(int i, int on) {
     if (i < 0 || i >= nmods) return;
     mods[i].no_code = on != 0;
+    write_keys();
+}
+
+void mods_set_patch(int i, int on) {
+    if (i < 0 || i >= nmods || !mods[i].patch[0] || mods[i].patch_state == MOD_PATCH_STALE) return;
+    mods[i].patch_state = on ? MOD_PATCH_ON : MOD_PATCH_OFF;
     write_keys();
 }
 
@@ -1503,7 +1623,7 @@ int mods_changed(void) {
     if (initial_options && strcmp(initial_options, options ? options : "")) return 1;
     for (int i = 0; i < nmods; i++)
         if (strcmp(mods[i].name, start_order[i]) || mods[i].enabled != start_enabled[i] ||
-            mods[i].no_code != start_no_code[i])
+            mods[i].no_code != start_no_code[i] || mods[i].patch_state != start_patch[i])
             return 1;
     return 0;
 }

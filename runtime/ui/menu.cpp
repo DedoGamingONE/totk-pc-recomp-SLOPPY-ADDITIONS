@@ -3318,6 +3318,19 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
+        // under a mod the setup made a patch for (mods.c, mod patches): the patch's switch
+        if (m->patch[0]) {
+            char pid[32], label[320];
+            snprintf(pid, sizeof pid, "##modpatch%d", i);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
+            bool stale = m->patch_state == MOD_PATCH_STALE;
+            if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
+            if (opt_toggle_text(pid, label, menu_text(UI_MENU_MODS_PATCH_DESC), m->patch_state == MOD_PATCH_ON) &&
+                !stale) {
+                mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
+                opt_save_soon();
+            }
+        }
     }
     bool rebuild =
         cheats_rebuild_pending() && opt_button("##restart", UI_MENU_CHEATS_REBUILD, UI_MENU_CHEATS_REBUILD_DESC);

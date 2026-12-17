@@ -1419,9 +1419,11 @@ class Extract(Step):
 # ---- 3b. merge_mods (native .tkcl merger via totk_tkmerge)
 
 
-# ---- 3b. ZGW clean skin (opt-in, no menu entry)
+# ---- 3b. ZGW clean skin (opt-in, a mod patch)
 
-ZGW_SKIN_MOD = 'ZGW Clean Skin'
+ZGW_SKIN_PATCH = 'zgw-clean-skin'   # its folder under mod-patches/ and its id in mod_patches_off
+ZGW_SKIN_LABEL = 'ZGW clean skin'
+ZGW_SKIN_MOD = 'ZGW Clean Skin'     # where setups before the mod patches wrote it; removed when it holds the stamp
 ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
 ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
 ZGW_SKIN_TOOLS = ('zgw_skin.py', 'txtg.py', 'imgops.py')
@@ -1458,17 +1460,6 @@ def zgw_skin_source(dest):
     return None
 
 
-def zgw_skin_order(order, source):
-    """mods_order with the clean skin right above source: before it when the list names it, else at the end of the
-    named ones (which all load above the unnamed). The other mods keep their places."""
-    order = [n for n in order if n != ZGW_SKIN_MOD]
-    if source in order:
-        order.insert(order.index(source), ZGW_SKIN_MOD)
-    else:
-        order.append(ZGW_SKIN_MOD)
-    return order
-
-
 def zgw_skin_set_order(dest, order):
     path = dest / 'totk.ini'
     try:
@@ -1480,11 +1471,28 @@ def zgw_skin_set_order(dest, order):
         path.write_text(new, encoding='utf-8', newline='\n')
 
 
+def mod_patch_text(target, label, made, source):
+    """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text and one
+    source line per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256.
+    The game uses the patch only while every source file is unchanged."""
+    lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
+             f'target={target}', f'label={label}']
+    root = made / 'romfs'
+    for f in sorted(p for p in root.rglob('*') if p.is_file()):
+        rel = f.relative_to(root).as_posix()
+        src = source / 'romfs' / rel
+        if src.is_file():
+            lines.append(f'source={rel}\t{src.stat().st_size}\t{file_sha256(src)}')
+    return '\n'.join(lines) + '\n'
+
+
 class ZgwSkin(Step):
     """ZGW's skin for Zelda without its painted anatomy lines, made from the player's own ZGW files by
-    tools/zgw_skin.py into mods/ZGW Clean Skin, which loads above ZGW. Off unless totk.ini has zgw_clean_skin = 1
-    (or 4096 for 4096 textures); the setup lists no switch for it. Without an enabled ZGW folder mod, or with the key
-    off, the step removes the folder it wrote (only one holding its stamp) and its place in mods_order. Optional:
+    tools/zgw_skin.py into the mod patch mod-patches/zgw-clean-skin, which the game loads directly above ZGW (the Mods
+    tab has its switch). Off unless totk.ini has zgw_clean_skin = 1 (or 4096 for 4096 textures); the setup lists no
+    switch for it. Without an enabled ZGW folder mod, or with the key off, the step removes the patch (only one holding
+    its stamp). It also removes mods/ZGW Clean Skin, where earlier setups wrote it, when that folder holds the stamp.
+    The same tool still writes a standalone mod folder for use outside this game (tools/zgw_skin.py --out). Optional:
     a failure warns and leaves the game as it was."""
 
     id = 'zgw_skin'
@@ -1494,23 +1502,28 @@ class ZgwSkin(Step):
         if not size or not source:
             return 'off'
         tex = source / 'romfs' / 'TexToGo'
-        files = sorted(tex.glob('ZeldaV3_RaulSkin_*.txtg'))
-        return fingerprint('zgw-skin-1', size, source.name, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
+        files = sorted(tex.glob('ZeldaV3_*.txtg'))
+        return fingerprint('zgw-skin-2', size, source.name, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
                            *(f'{f.name}:{f.stat().st_size}' for f in files), file_sha256(tex / ZGW_SKIN_FILE))
 
     def current(self, ctx, record):
-        out = ctx.dest / 'mods' / ZGW_SKIN_MOD
+        out = ctx.dest / 'mod-patches' / ZGW_SKIN_PATCH
+        if (ctx.dest / 'mods' / ZGW_SKIN_MOD / ZGW_SKIN_STAMP).is_file():
+            return False
         if ctx.keys.get(self.id) == 'off':
             return not (out / ZGW_SKIN_STAMP).is_file()
-        return (out / ZGW_SKIN_STAMP).is_file() and (out / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file()
+        return (out / ZGW_SKIN_STAMP).is_file() and (out / 'patch.txt').is_file()
 
     def remove_output(self, ctx):
-        out = ctx.dest / 'mods' / ZGW_SKIN_MOD
-        if (out / ZGW_SKIN_STAMP).is_file():
-            remove(out)
+        old = ctx.dest / 'mods' / ZGW_SKIN_MOD
+        if (old / ZGW_SKIN_STAMP).is_file():
+            remove(old)
             order, _, _ = merge.read_ini_mods(ctx.dest)
             if ZGW_SKIN_MOD in order:
                 zgw_skin_set_order(ctx.dest, [n for n in order if n != ZGW_SKIN_MOD])
+        out = ctx.dest / 'mod-patches' / ZGW_SKIN_PATCH
+        if (out / ZGW_SKIN_STAMP).is_file():
+            remove(out)
 
     def run(self, ctx):
         dest = ctx.dest
@@ -1518,7 +1531,7 @@ class ZgwSkin(Step):
         if not size or not source:
             self.remove_output(ctx)
             return {}
-        out = dest / 'mods' / ZGW_SKIN_MOD
+        out = dest / 'mod-patches' / ZGW_SKIN_PATCH
         if out.exists() and not (out / ZGW_SKIN_STAMP).is_file():
             ctx.reporter.warning('warn.zgw_skin_failed', code='-', log=f'{out} is a folder of yours; left as it is')
             return {}
@@ -1530,11 +1543,12 @@ class ZgwSkin(Step):
             remove(work)
             ctx.reporter.warning('warn.zgw_skin_failed', code=code, log=str(log))
             return {}
+        (work / 'patch.txt').write_text(mod_patch_text(source.name, ZGW_SKIN_LABEL, work, source), encoding='utf-8',
+                                        newline='\n')
         (work / ZGW_SKIN_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
-        remove(out)
+        self.remove_output(ctx)   # the patch it replaces, and the mod folder earlier setups wrote
+        out.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(work), str(out))
-        order, _, _ = merge.read_ini_mods(dest)
-        zgw_skin_set_order(dest, zgw_skin_order(order, source.name))
         return {}
 
 
