@@ -195,6 +195,33 @@ def synthetic_eye(slit=False):
     return np.dstack([np.clip(img + 0.5, 0, 255).astype(np.uint8), np.full((128, 128), 255, np.uint8)])
 
 
+class Teeth(unittest.TestCase):
+    def head(self, skin, tooth):
+        img = np.zeros((512, 512, 4), np.uint8)
+        img[..., :3] = skin
+        img[..., 3] = 255
+        img[290:330, 0:92, :3] = (96, 40, 24)          # mouth
+        img[300:320, 0:80, :3] = tooth                 # teeth
+        img[300:305, 0:80, :3] = int(tooth * 0.86)     # darker upper strip
+        return img
+
+    def test_teeth_are_found_and_painted_white(self):
+        import zgw_skin
+        h0 = self.head((156, 121, 93), 112)
+        alpha, shade = zgw_skin.teeth_mask(h0)
+        self.assertGreater(alpha[310, 40], 0.99)
+        self.assertEqual(alpha[295, 40], 0)
+        self.assertAlmostEqual(float(shade[310, 40]), 1.0, places=2)
+        self.assertLess(float(shade[302, 40]), 0.9)
+        white = np.array([166, 166, 166], np.float32)
+        dark = self.head((95, 61, 25), 24)             # a dark tone: ZGW tints the teeth with it
+        out = zgw_skin.paint_teeth(dark, alpha, shade, white)
+        self.assertTrue((out[310, 40, :3] == 166).all())
+        self.assertTrue((out[295, 40] == dark[295, 40]).all())
+        shadow = self.head((31, 33, 29), 24)          # near-black skins are left alone
+        self.assertTrue((zgw_skin.paint_teeth(shadow, alpha, shade, white) == shadow).all())
+
+
 class Eyes(unittest.TestCase):
     def edge_at(self, row, c0, c1):
         """The column where row crosses half-way between its values at c0 and c1 (sub-pixel), and the columns the

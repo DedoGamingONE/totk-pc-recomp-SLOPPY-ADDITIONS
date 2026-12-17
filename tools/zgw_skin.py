@@ -18,6 +18,8 @@ writes a small mod that loads above ZGW:
 - face: the face colour (ZeldaV3_Head_Alb.0..17, 512) is enlarged to 2048, the blush mask to 1024 and the face
   occlusion (Head_AO, 256) to 1024, with the hard edges of brows, lashes, lips and markings kept one pixel wide and the
   soft shading left soft (imgops.upscale_crisp); group 15;
+- teeth: ZGW tints the whole face map for each skin tone, teeth included, so they are grey or near black; group 16
+  paints them in ZGW's own eye white in every variant but the near-black shadow skins;
 - eyes: each eye colour (ZeldaV3_Eyeball_L/R_Alb.0..20, 128x128) is redrawn at 512x512 with clean circles, ellipse
   and shape edges and ZGW's own iris colours inside them (tools/zgw_eyes.py); group 14;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
@@ -118,6 +120,66 @@ EYES = (14, "eyes redrawn at 4x")
 # edges of brows, lashes, lips and markings kept crisp (imgops.upscale_crisp); the soft painted shading stays soft.
 FACE = (15, "face colour at 4x, blush mask at 2x, occlusion at 4x, crisp edges", 512, 4, 2)
 FACE_AO = ("ZeldaV3_Head_AO.txtg", 256, 4)   # hard shapes (lips, brows, ear swirls, island edges): 256 -> 1024
+
+
+# Group 16: the teeth. ZGW makes its skin tones by tinting the whole face map, teeth included, so they are mid grey on
+# the default tone (112 where the eye whites are 160) and near black on dark tones. The teeth shape is found in
+# Head_Alb.0 inside TEETH's box (512 layout) as the neutral grey pixels, and painted in the eye white of the player's
+# Eyeball_L_Alb.0 in every variant whose skin is not near black (those read as deliberate shadow skins), keeping the
+# two shades of ZGW's drawing.
+TEETH = (16, "teeth in the eye white on every skin tone", (0, 284, 100, 336))
+
+
+def teeth_mask(head0: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(alpha, shade) at head0's size (512 or an enlargement of it): alpha 0..1 over the teeth, shade the teeth's
+    brightness relative to their main tone (1 for the main tone, below for the darker upper strip). Read from the
+    enlarged map when the face is enlarged: its edges are smooth, ZGW's 512 texels carry compression noise."""
+    k = head0.shape[0] // 512
+    x0, y0, x1, y1 = (v * k for v in TEETH[2])
+    rgb = head0[..., :3].astype(np.float32)
+    lum = rgb.mean(2)
+    chroma = rgb.max(2) - rgb.min(2)
+    m = np.zeros(lum.shape, bool)
+    m[y0:y1, x0:x1] = (chroma[y0:y1, x0:x1] < 14) & (lum[y0:y1, x0:x1] > 60)
+    if m.sum() < 200 * k * k:
+        return np.zeros(lum.shape, np.float32), np.ones(lum.shape, np.float32)
+    vals, counts = np.unique(np.round(lum[m]), return_counts=True)
+    main = float(vals[np.argmax(counts)])
+    # coverage from ZGW's own anti-aliasing: the teeth are grey (no chroma) and what surrounds them is coloured, so an
+    # edge texel's chroma against the surroundings' says how much of it is tooth
+    ring = imgops.dilate_disk(m, 2 * k).astype(bool) & ~m
+    ring[:y0] = ring[y1:] = False
+    bg = float(np.median(chroma[ring])) if ring.any() else 40.0
+    near = imgops.dilate_disk(m, k).astype(bool)
+    alpha = np.where(near, np.clip(1 - chroma / max(bg, 8.0), 0, 1), 0).astype(np.float32)
+    # shade: the brightness of the nearest whole tooth texels, so edge texels keep their tone without the dark mix
+    w = imgops.gaussian(m.astype(np.float32), k)
+    shade = imgops.gaussian(np.where(m, lum, 0).astype(np.float32), k) / np.maximum(w, 1e-3) / main
+    shade = np.where(m, lum / main, shade)
+    return alpha, np.clip(shade, 0.5, 1.0).astype(np.float32)
+
+
+def eye_white(src: Path) -> np.ndarray:
+    """The most common bright neutral colour of Eyeball_L_Alb.0 (ZGW's eye white), or a light grey without one."""
+    p = src / "ZeldaV3_Eyeball_L_Alb.0.txtg"
+    if p.is_file():
+        rgb = txtg.decode(txtg.Txtg.parse(p.read_bytes()))[..., :3].reshape(-1, 3).astype(np.int32)
+        ok = (rgb.max(1) - rgb.min(1) < 14) & (rgb.mean(1) > 110)
+        if ok.sum() > 50:
+            vals, counts = np.unique(rgb[ok] // 4 * 4, axis=0, return_counts=True)
+            return vals[np.argmax(counts)].astype(np.float32) + 2
+    return np.array([160, 160, 160], np.float32)
+
+
+def paint_teeth(img: np.ndarray, alpha: np.ndarray, shade: np.ndarray, white: np.ndarray) -> np.ndarray:
+    k = img.shape[0] // 512
+    skin = img[200 * k:320 * k, 160 * k:352 * k, :3].reshape(-1, 3).astype(np.float32).mean(0)
+    if skin.mean() < 45:
+        return img
+    rgb = img[..., :3].astype(np.float32)
+    teeth = white[None, None, :] * shade[..., None]
+    rgb = rgb + alpha[..., None] * (teeth - rgb)
+    return np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3:]])
 
 
 def face_up(img: np.ndarray, scale: int) -> np.ndarray:
@@ -284,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15",
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16",
                     help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
                          "at 4x (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
@@ -405,7 +467,18 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"  {red.name}: {img.shape[1]}x{img.shape[0]}, not the measured layout; left as ZGW has it")
 
-    if FACE[0] in groups:
+    teeth = None
+    head0 = src / "ZeldaV3_Head_Alb.0.txtg"
+    if TEETH[0] in groups and head0.is_file():
+        h0 = txtg.decode(txtg.Txtg.parse(head0.read_bytes()))
+        if h0.ndim == 3 and h0.shape[:2] == (512, 512):
+            alpha, shade = teeth_mask(face_up(h0, FACE[3]) if FACE[0] in groups else h0)
+            white = eye_white(src)
+            print(f"  {TEETH[0]} {TEETH[1]}: {int((alpha > 0.5).sum())} texels, white {white.astype(int).tolist()}")
+            if alpha.max() > 0:
+                teeth = (alpha, shade, white)
+
+    if FACE[0] in groups or teeth is not None:
         def face(path: Path) -> str:
             t = txtg.Txtg.parse(path.read_bytes())
             img = face_red if path == red and face_red is not None else txtg.decode(t)
@@ -417,11 +490,19 @@ def main(argv: list[str] | None = None) -> int:
                 return f"{path.name} at {up.shape[1]}"
             if img.ndim != 3 or img.shape[:2] != (FACE[2], FACE[2]):
                 return f"{path.name}: {img.shape[1]}x{img.shape[0]}, not the measured size; left to the mip pass"
+            if FACE[0] not in groups:
+                write(t, mips_rgba(paint_teeth(img, *teeth)), out / path.name, a.quality)
+                return f"{path.name}: teeth"
             k = FACE[4] if path == red else FACE[3]
-            write(t, mips_rgba(face_up(img, k)), out / path.name, a.quality)
+            up = face_up(img, k)
+            if teeth is not None and path != red:
+                up = paint_teeth(up, *teeth)
+            write(t, mips_rgba(up), out / path.name, a.quality)
             return f"{path.name} at {img.shape[1] * k}"
 
-        heads = sorted(src.glob("ZeldaV3_Head_Alb.*.txtg")) + [p for p in (red, src / FACE_AO[0]) if p.is_file()]
+        heads = sorted(src.glob("ZeldaV3_Head_Alb.*.txtg"))
+        if FACE[0] in groups:
+            heads += [p for p in (red, src / FACE_AO[0]) if p.is_file()]
         print(f"  {FACE[0]} {FACE[1]}: {len(heads)} maps")
         with ThreadPoolExecutor(a.jobs) as ex:
             for r in ex.map(face, heads):
