@@ -14,7 +14,8 @@ layout(binding = 5) uniform sampler2D u_mv;                     // Phase 10C: fu
 layout(push_constant) uniform HwrtDenoisePC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
     vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 3=both), y: strength (0..1.5), z: zfar, w: debug (0..3)
-    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres, w: 0
+    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres,
+                 // w: the sun shadows are in the game's sunlight term already (0/1)
 } pc;
 
 // The view distance of a linear depth value, 0 at the near plane and 1 at the far plane (hwrt_trace.comp lin_z)
@@ -179,8 +180,10 @@ void main() {
     vec3 scene = imageLoad(u_scene, px).rgb;
     vec3 out_col = scene;
 
-    // 1. Hardware RT Sun Shadows (modulate only direct sunlit surfaces using TotK's lighting sun mask)
-    if ((mode & 2) != 0) {
+    // 1. Hardware RT Sun Shadows (modulate only direct sunlit surfaces using TotK's lighting sun mask). Skipped when
+    //    they went into the game's sunlight term before the composite (vk_hwrt.c sunlight_apply): this is the fallback,
+    //    and it darkens the ambient light with the sunlight.
+    if ((mode & 2) != 0 && pc.flags.w < 0.5) {
         vec2 uv = (vec2(px) + 0.5) / pc.size.xy;
         float sun_mask = pc.flags.x > 0.5 ? textureLod(u_sun, uv, 0.0).a : 1.0;
         float sh_k = 1.0 - clamp((1.0 - sun_vis) * strength * 0.58 * sun_mask, 0.0, 0.78);

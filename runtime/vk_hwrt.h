@@ -22,5 +22,8 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
 void vk_hwrt_draw_end(VkExec *ex);                // right after vkCmdDraw* (never active during BindPipeline!)
 void vk_hwrt_pass_end(VkExec *ex);                // before vkCmdEndRendering: clears pass capture flag
 void vk_hwrt_frame_reset(void);                   // marks next G-buffer pass as start of a new frame
+int  vk_hwrt_sunlight_wanted(void);               // 1 when the sun shadows go into the game's sunlight term (hwrt_sunlight)
+void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j);   // before the lighting composite: traces, then min-blends the
+                                                  // ray-traced sun visibility into the lighting target's alpha
 void vk_hwrt_exec(VkExec *ex, const VkExecJob *j);// compacts XFB -> builds BLAS/TLAS -> rayQueryEXT -> denoise & apply
 void vk_hwrt_release(void);
