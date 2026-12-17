@@ -90,6 +90,10 @@ typedef struct VkExecJob {
                                          // frame generation: the picture to copy; scene_fx: scene colour & linear depth
     VkExecTarget sun;                    // contact: the half-resolution lighting target whose alpha is sun visibility
                                          // (no img: none in this frame); scene_fx: the same target
+    VkExecTarget amb, lamps;             // scene_fx: the lighting pass's third target, layer 0 (the game's ambient
+                                         // light plus its own lights' diffuse light), and the quarter-size image
+                                         // those lights were rendered into (vk_pass.c vk_pass_is_lamp_light); no
+                                         // img: none in this frame
     VkExecTarget albedo, normal;         // scene_fx: G-buffer albedo (slot 1) & packed normal/smoothness (slot 3)
     VkExecTarget obj_id, hw_depth;       // scene_fx: G-buffer object class IDs (slot 0) & hardware D32F depth
     VkExecTarget sky_cube;               // scene_fx: the game's environment cube of this frame (vk_scene.c

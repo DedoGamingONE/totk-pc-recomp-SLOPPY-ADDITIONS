@@ -42,11 +42,13 @@ static struct {
 
     // Tracked frame targets (updated in replay / scan order)
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
+    VkExecTarget amb, lamps;           // VkExecJob.amb and .lamps of this frame
     uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was last rendered in
     VkExecTarget shadow;               // the shadow cascades' depth array, and the frame it was last rendered in
     uint64_t shadow_frame;
     VkSceneCam cam;
     uint64_t c4, c9;   // the camera and light blocks of the scene's lighting passes (vk_frame.h), guest addresses
+    uint64_t c13;      // the environment block of the same passes
     int pending;
     int cam_done;       // this frame's camera snapshot is taken (take_camera): a frame's second job keeps prev_*
     uint64_t late_c4;   // sun shafts or motion blur are due at this frame's bloom start: the scene's c4
@@ -291,6 +293,8 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         if (b->addr && b->size == VK_C4_BYTES) S.c4 = b->addr;
         const p_bind_buf *l = &ex->ubo[1][6];
         if (l->addr && l->size == VK_C9_BYTES) S.c9 = l->addr;
+        const p_bind_buf *e = &ex->ubo[1][10];
+        if (e->addr && e->size == VK_C13_BYTES) S.c13 = e->addr;
         if (vk_pass_is_sky_cube(ex)) {
             // The environment cube: each frame the game filters two faces of a 64x64 cube with a mip chain from its
             // probe of the surroundings (terrain, walls and sky around the camera; all six faces are new every three
@@ -317,7 +321,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // An eight-slot G-buffer pass can omit slot 3. Never reuse another pass's material.
             S.normal = g.normal ? *g.normal : (VkExecTarget){0};
             if (g.obj_id) S.obj_id = *g.obj_id;
-            S.sun = (VkExecTarget){0};
+            S.sun = S.amb = S.lamps = (VkExecTarget){0};
             S.cam_done = 0;
             return 0;
         }
@@ -330,8 +334,16 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.shadow = ex->depth;
             S.shadow_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
         }
+        if (vk_pass_is_lamp_light(ex, &S.scene)) {
+            S.lamps = ex->color[1];
+            return 0;
+        }
         if (is_lighting(ex)) {
             S.sun = ex->color[0];
+            // Layer 0 of the third target: the ambient light and the game's own lights (hwrt_skylight.frag)
+            const VkExecTarget *a = &ex->color[2];
+            S.amb = a->image && a->img && !a->level && a->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 ? *a
+                                                                                                    : (VkExecTarget){0};
             return 0;
         }
         if (is_composite(ex)) {
@@ -339,9 +351,9 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
                          (vk_scene_any_fx_active() || vk_mblur_wanted()));
             S.late_c4 = S.depth.image != VK_NULL_HANDLE && vk_scene_any_late_active() ? S.c4 : 0;
-            // Ray-traced sun shadows in the sunlight term (vk_hwrt.c vk_hwrt_sunlight): traced now, between the
-            // half-size lighting pass and this composite, which reads the sun visibility that pass wrote. The
-            // effects after the composite still run from the pending job.
+            // Ray-traced sun shadows in the sunlight term and sky visibility in the ambient light (vk_hwrt.c
+            // vk_hwrt_sunlight): traced now, between the half-size lighting pass and this composite, which reads
+            // what that pass wrote. The effects after the composite still run from the pending job.
             if (S.pending && S.sun.image && vk_hwrt_sunlight_wanted() && fill_job(j)) {
                 j->kind = VK_JOB_SCENE_SUN;
                 return 1;
@@ -419,6 +431,7 @@ static void take_camera(const VkFrame *fr) {
 static int fill_job(VkExecJob *j) {
     VkFrame fr;
     if (!vk_frame_read(S.c4, S.c9, &fr)) return 0;
+    vk_frame_read_env(S.c13, &fr);
     const float *sv = fr.sun_view;
     float px = fr.px, py = fr.py, zfar = fr.zfar;
     if (!S.cam_done) S.cam_done = 1, take_camera(&fr);
@@ -431,6 +444,8 @@ static int fill_job(VkExecJob *j) {
     j->depth = S.depth;
     j->hw_depth = S.hw_depth;
     j->sun = S.sun;
+    j->amb = S.amb;
+    j->lamps = S.lamps;
     j->albedo = S.albedo;
     j->normal = S.normal;
     j->obj_id = S.obj_id;

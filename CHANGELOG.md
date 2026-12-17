@@ -84,6 +84,10 @@ The latest setup includes the features below. Each dated entry records what chan
   used to be short ones behind what the screen shows. With hardware ray tracing on, characters, pillars and walls
   now shade a placed light as far as it reaches, whether or not they are in the picture. `hwrt_lights = 0` turns
   it off.
+- **Ray-traced sky visibility (experimental, off by default):** the game gives a wall under a roof's eaves, the
+  ground under a bridge and a cave seen from outside the same ambient light as open ground. With hardware ray
+  tracing on, surfaces that see less of the sky than you do now lose that share of their ambient light, while
+  sunlight, lamps and reflections stay as they are. `hwrt_sky` sets how much (0 to 100, default 60; 0 is off).
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows

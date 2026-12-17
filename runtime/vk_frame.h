@@ -36,6 +36,9 @@ enum {
     VK_C9_FOG_SKY = 26,    // rows 26, 27: the sky haze; [26].x its slope over distance, [27].z its opacity
     VK_C9_FOG_HEIGHT = 30, // rgb and opacity of the height fog; its ramp is row 29, its fade-in over distance row 28
     VK_C9_FOG_LOW = 68,    // rgb and opacity of a second height layer; its ramp is row 69
+    // The environment block (fragment slot 10, c13 in the shader dumps), 0x3a0 bytes
+    VK_C13_BYTES = 0x3a0,
+    VK_C13_OCC_CURVE = 49, // the curve the lighting shaders put a surface's baked occlusion through (occ_curve)
 };
 
 typedef struct VkFrame {
@@ -54,6 +57,8 @@ typedef struct VkFrame {
     float sun_world[3];    // the same in the world
     float sun_cube[3];     // the same as the game's environment cube takes a direction: the world's with z negated
     float sun_color[3];    // the sun's light (light_ok)
+    float occ_curve[4];    // VK_C13_OCC_CURVE (vk_frame_read_env): occlusion o of 0..1 becomes
+                           // mix(o^z, clamp(o * y + w), x); a village by day's values without the block
     float shadow_m[64];    // VK_C4_SHADOW, row-major, 16 floats a cascade
     float shadow_split[3]; // VK_C4_SHADOW_SPLIT
 } VkFrame;
@@ -61,6 +66,8 @@ typedef struct VkFrame {
 // Reads the blocks at the guest addresses c4 and c9 (c9 0: none bound). 0, with f->ok 0, when the camera block is not
 // readable or holds no projection.
 int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f);
+// The values a frame takes from the environment block (c13, 0 for none): f->occ_curve.
+void vk_frame_read_env(uint64_t c13, VkFrame *f);
 // The near plane a shader adds when it turns the linear depth target into metres: view depth = d * (zfar - near) +
 // near (each effect shader's lin_z). znear is the camera block's (VkFrame.znear, 0 when the block was not read: the
 // depth then reads as d * zfar, as every effect read it before). depth_near = 0 gives 0 always and depth_near = ab

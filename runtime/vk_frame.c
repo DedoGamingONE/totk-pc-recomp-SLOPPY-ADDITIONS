@@ -63,6 +63,14 @@ int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f) {
     return f->ok = 1;
 }
 
+void vk_frame_read_env(uint64_t c13, VkFrame *f) {
+    // Read in a village by day (2026-12-17); the Lightning Temple has 0.86 for the first
+    static const float day[4] = {0.05f, 1.75f, 2.0f, 0.0f};
+    memcpy(f->occ_curve, day, sizeof day);
+    if (c13 && mem_guest_readable(c13, VK_C13_BYTES))
+        memcpy(f->occ_curve, (const float *)(uintptr_t)c13 + VK_C13_OCC_CURVE * 4, sizeof f->occ_curve);
+}
+
 // ---- Live edits of the light block
 //
 // A setting that changes what the game's own shaders compute changes the numbers they read. The replay binds uniform

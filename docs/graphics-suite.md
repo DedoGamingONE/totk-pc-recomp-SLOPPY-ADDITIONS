@@ -264,7 +264,8 @@ is too coarse for.
 - `hwrt = rtao | shadows | both`; the mode needs a restart. The strength, softness and shadow reach are live.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
   `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
-  default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default **1**, live) and `hwrt_gi`.
+  default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default **1**, live), `hwrt_sky` (0..100,
+  default **60**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
   2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
   (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and
@@ -300,6 +301,26 @@ is too coarse for.
   both kinds of frame, and `hwrt_debug = 22` writes 0 into the alpha everywhere: the picture without direct
   sunlight shows that the pass reaches the game's sunlight. **Cost:** the same trace at an earlier point in the
   frame plus one half-size full-screen pass.
+- **Sky visibility inside the game's ambient light** (`hwrt_sky`, 0 to 100, default 60, live; `hwrt_skylight.frag`,
+  `skylight_apply` in `runtime/vk_hwrt.c`). The game's ambient light near the camera is what its probe of the
+  surroundings measured around Link, applied to every surface alike: the wall under an eave and a cave seen from
+  outside get the light of the open ground. The trace shoots four rays a pixel over the hemisphere of the surface, up
+  to 40 m. A ray that leaves upwards counts as sky when it meets nothing; a ray that leaves downwards counts when the
+  ground it lands on sees the sky (one more ray from there), so the underside of a boulder in a field keeps its
+  light and a cave's ceiling does not. The share that counts is divided by the camera's own share of the sky
+  (64 rays a frame from the camera, smoothed over a quarter of a second): indoors and in a cave the game's probe is
+  dim already, and a surface that sees as little sky as the camera does keeps its light. Nothing gets brighter. The
+  result goes into the game's own lighting, in the same job as the sun shadows: the half-size lighting pass writes
+  ambient light plus the diffuse light of the game's own lamps, times the surface's baked occlusion, into layer 0 of
+  its third target, and one full-screen pass blends over it as `old * v + lamps * (1 - v)`. The lamp light is
+  rebuilt from the quarter-size image the game renders its lights into (`vk_pass_is_lamp_light`) and the baked
+  occlusion from the G-buffer, so lamps, the sun, reflections and fog keep their light. Characters are left out: the
+  game lights them through another path. `hwrt_debug = 23` shows the sky visibility alone and 24 the picture
+  without ambient light. Limits: the rays only meet what the game has drawn in view, so a ceiling never looked at
+  blocks nothing (the camera's own share has the same gap, which cancels most of it); the signal shares its
+  channel with the `hwrt_gi` probe and is off while that is on. **Cost:** about 0.5 ms of GPU time
+  a frame at any strength above 0 (RTX 4090, village and palm grove by day: the trace goes from 0.37 to 0.86 ms and
+  from 0.30 to 0.79 ms, the pass itself is about 0.01 ms); nothing at 0.
 - **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for up to four
   [placed lights](#placed-lights) that cast shadows, whether each light reaches a surface point: one ray a light for
   the pixels within its reach and turned toward it. The lights' own pass reads the answer.
