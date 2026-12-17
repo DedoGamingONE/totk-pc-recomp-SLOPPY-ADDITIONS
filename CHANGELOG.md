@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Ray tracing flickers no more than the game without it (experimental, off by default):** the pass that steadies
+  ray-traced shadows and occlusion over time was switched off because it darkened the picture whenever the camera
+  turned. It is rewritten and on by default with ray tracing. In a slow camera turn, ray tracing used to flicker 18
+  to 25 % more than no ray tracing; it now flickers no more. `hwrt_temporal = 0` shows the old behaviour for
+  comparison. Ray tracing is still marked as broken in the menu until the remaining checks are done.
 - **Light beams: fix for menus opening over a picture flooded with one colour:** with Light beams on, some menus
   opened over a scene flooded bright red, green or yellow (reported on an RX 7800 XT, about one menu in seven).
   On the frame a menu opens, the beams took their colour from the wrong one of the game's small light cubes. They

@@ -181,6 +181,11 @@ use the NVN state shows it instead of silently relying on the shader scan.
 
 ### Temporal accumulation (Phase 10C, running)
 
+*2026-12-17: this pass was rewritten. What follows is the record of the first version, which filtered the sun
+visibility only, wrote its variance where the denoise pass reads the occlusion and so darkened the picture. The
+motion buffer it describes is our own camera estimate (`vk_rt_mv.c`), not object motion, and the pass no longer
+reads it. The current design is in [graphics-suite.md](graphics-suite.md), "Hardware ray tracing".*
+
 The trace pass fires a handful of rays per pixel, so the sun-visibility and AO signals it produces are camera-locked noise.
 A spatial filter can only smear that. `shaders/hwrt_temporal.comp` removes it by blending with the previous frame's
 already-filtered result, reprojected to where that surface was, and `hwrt_denoise.comp` then composites the accumulated
