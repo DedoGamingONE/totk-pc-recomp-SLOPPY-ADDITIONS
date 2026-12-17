@@ -114,7 +114,8 @@ painted into the colour map removed, the blush stripes on the cheeks smoothed an
 lack them. The eyes are redrawn at 512x512 with clean circle and shape edges, and the face colour is enlarged from 512
 to 2048 (its blush mask to 1024) with brows, lashes and lips kept crisp and the painted shading left soft; neither
 uses an AI upscaler, and the colours stay ZGW's own. The face occlusion is enlarged the same way, and the teeth,
-which ZGW tints along with each skin tone, are painted in ZGW's own eye white. Set `zgw_clean_skin = 1` (2048x2048 textures) or `zgw_clean_skin = 4096` in `totk.ini` and run the setup; it
+which ZGW tints along with each skin tone, are painted in ZGW's own eye white. The deep grooves in the nails' normal maps keep a
+third of their depth, faint lengthwise ridges as on a healthy nail. Set `zgw_clean_skin = 1` (2048x2048 textures) or `zgw_clean_skin = 4096` in `totk.ini` and run the setup; it
 makes `mod-patches/zgw-clean-skin` from your ZGW folder mod. Set it to 0 and run the setup to remove the patch.
 
 The same tool writes a standalone mod folder for use without this port (an emulator, or a console with ZGW):

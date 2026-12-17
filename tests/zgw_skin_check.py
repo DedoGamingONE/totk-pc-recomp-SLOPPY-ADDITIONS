@@ -222,6 +222,20 @@ class Teeth(unittest.TestCase):
         self.assertTrue((zgw_skin.paint_teeth(shadow, alpha, shade, white) == shadow).all())
 
 
+class Nails(unittest.TestCase):
+    def test_grooves_keep_a_third_and_the_flat_stays(self):
+        import zgw_skin
+        xy = np.full((64, 64, 2), 128, np.uint8)
+        x = np.arange(64)
+        xy[16:48, 16:48, 0] = (128 + 70 * np.sin(x[16:48] * 2 * np.pi / 5)).astype(np.uint8)[None, :]
+        out = zgw_skin.soften_nails(xy).astype(np.float32)
+        self.assertLessEqual(np.abs(out[2:10, 2:10] - 128).max(), 1)
+        before = np.ptp(xy[30, 20:44, 0].astype(np.float32))
+        after = np.ptp(out[30, 20:44, 0])
+        self.assertLess(after, before * 0.45)
+        self.assertGreater(after, before * 0.15)
+
+
 class Eyes(unittest.TestCase):
     def edge_at(self, row, c0, c1):
         """The column where row crosses half-way between its values at c0 and c1 (sub-pixel), and the columns the

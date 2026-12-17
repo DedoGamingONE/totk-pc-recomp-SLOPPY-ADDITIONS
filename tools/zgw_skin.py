@@ -22,6 +22,8 @@ writes a small mod that loads above ZGW:
   paints them in ZGW's own eye white in every variant but the near-black shadow skins;
 - eyes: each eye colour (ZeldaV3_Eyeball_L/R_Alb.0..20, 128x128) is redrawn at 512x512 with clean circles, ellipse
   and shape edges and ZGW's own iris colours inside them (tools/zgw_eyes.py); group 14;
+- nails: the normal maps' deep grooves keep 30 % of their depth, faint lengthwise ridges as on a healthy nail;
+  group 17;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
   with one level (the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
@@ -180,6 +182,20 @@ def paint_teeth(img: np.ndarray, alpha: np.ndarray, shade: np.ndarray, white: np
     teeth = white[None, None, :] * shade[..., None]
     rgb = rgb + alpha[..., None] * (teeth - rgb)
     return np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3:]])
+
+
+# Group 17: the nails' normal maps (ZeldaV3_RaulSkinNailUpper/Lower_Nrm, 256) cover every nail in deep, evenly spaced
+# grooves, which read as damaged nails. A healthy nail is mostly smooth with faint lengthwise ridges, and game nails
+# carry them as a weak detail layer: the grooves (detail finer than a Gaussian of NAILS[2] texels) keep NAILS[3] of
+# their depth; the nail's curve and rim, the coarse part, stay.
+NAILS = (17, "nail grooves softened to faint ridges", 3.0, 0.3)
+
+
+def soften_nails(xy: np.ndarray) -> np.ndarray:
+    v = xy.astype(np.float32) / 127.5 - 1
+    low = imgops.gaussian(v, NAILS[2])
+    v = low + NAILS[3] * (v - low)
+    return np.clip((v + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8)
 
 
 def face_up(img: np.ndarray, scale: int) -> np.ndarray:
@@ -346,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16",
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
                     help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
                          "at 4x (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
@@ -523,6 +539,18 @@ def main(argv: list[str] | None = None) -> int:
         with ThreadPoolExecutor(a.jobs) as ex:
             for r in ex.map(eye, eyes):
                 print("    " + r)
+
+    if NAILS[0] in groups:
+        for part in ("Upper", "Lower"):
+            p = src / f"ZeldaV3_RaulSkinNail{part}_Nrm.txtg"
+            if not p.is_file():
+                continue
+            t = txtg.Txtg.parse(p.read_bytes())
+            if t.kind[0] != "bc5":
+                print(f"  {p.name}: {t.kind[0]}, left as ZGW has it")
+                continue
+            write(t, mips_normal(soften_nails(txtg.decode(t))), out / p.name, a.quality)
+            print(f"  {NAILS[0]} {NAILS[1]}: {p.name}")
 
     # Zelda's other single-level maps: the same pixels, with a mip chain
     def add_mips(path: Path) -> str:
