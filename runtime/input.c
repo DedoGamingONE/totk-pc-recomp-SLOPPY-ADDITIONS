@@ -1036,6 +1036,36 @@ static int freecam_key(void) {
     return key;
 }
 
+// TOTK_FREECAM_WARP_PAD (live): the combo that teleports Link to the flying free camera (freecam.c
+// freecam_warp_request), "zl+zr+south" by default: hold both triggers, press the bottom face button. The triggers also
+// fly the camera up and down, which cancel while both are held. None for no combo. Under lock.
+static uint32_t freecam_warp_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_WARP_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_FREECAM_WARP_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_FREECAM_WARP_KEY (live): the key that does the same, "t" by default (Y in play; the flying camera keeps every
+// key from the game). None for no key. Under lock.
+static int freecam_warp_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_WARP_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_FREECAM_WARP_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_SCREENSHOT_PAD (live): the combo that takes a screenshot, buttons by position joined with '+' as the free
 // camera's combo is (guide/home counts), "guide" by default; none, no combo. Under lock.
 static uint32_t screenshot_pad_mask(void) {
@@ -1187,20 +1217,26 @@ static float trigger_unit(int16_t v) {   // 0..1 past a 5 % dead zone
 // input_direct_mouse_sample then keeps from the game's camera. ZL, ZR, L and R are the merged Switch buttons, so the
 // keys bound to them count. Locked, the game gets the input as it is (freecam.c: the game steers Link by the camera it
 // draws). Off for other updates and with the freecam patch set off. Under lock.
-static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
-    static int held, key_held, available = -1, shoulder[2];
-    if (available < 0) available = freecam_available();
-    uint32_t mask = available ? freecam_pad_mask() : 0, raw = 0;
-    int layout = pad_layout_get();
+// The positions of a gamepad combo's mask that are down. A position counts as down on the gamepad or when the input
+// script presses the Switch buttons it stands for, as a gamepad would; the keys bound to those buttons do not (the
+// free camera's keys are theirs). Home has no Switch button: gamepad only. Under lock.
+static uint32_t pad_combo_down(uint32_t mask, int layout) {
+    uint32_t raw = 0;
     for (int p = PAD_SOUTH; p <= PAD_GUIDE; p++) {
         if (!(mask >> p & 1)) continue;
-        // A position counts as down on the gamepad or when the input script presses the Switch buttons it stands for,
-        // as a gamepad would; the keys bound to those buttons do not (the free camera key is theirs). Home has no
-        // Switch button: gamepad only.
         uint8_t one[PAD_COUNT] = {0};
         if (p < PAD_COUNT) one[p] = 1;
         if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
     }
+    return raw;
+}
+
+static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
+    static int held, key_held, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute;
+    if (available < 0) available = freecam_available();
+    uint32_t mask = available ? freecam_pad_mask() : 0;
+    int layout = pad_layout_get();
+    uint32_t raw = pad_combo_down(mask, layout);
     if (!mask) held = 0;
     else if (held) held = raw != 0;
     else if (raw == mask) {
@@ -1217,6 +1253,26 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         if (available && freecam_state() == FREECAM_MOVE) freecam_pad(&(FreecamPad){0});
         shoulder[0] = shoulder[1] = 1;
         return;
+    }
+    // The teleport combo and key, each on its fresh press while the camera flies (a combo held when the flight
+    // starts waits for its release). The request switches the camera off, so the flight's steering below is skipped.
+    {
+        uint32_t wmask = available ? freecam_warp_pad_mask() : 0;
+        int wkey = available ? freecam_warp_key() : KEY_NONE;
+        uint32_t wraw = pad_combo_down(wmask, layout);
+        int wkey_down = wkey != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(wkey);
+        int combo = wmask && wraw == wmask, fresh = (combo && !warp_held) || (wkey_down && !warp_key_held);
+        warp_held = combo || (warp_held && wraw != 0);
+        warp_key_held = wkey_down;
+        if (fresh && freecam_state() == FREECAM_MOVE && freecam_warp_request()) warp_mute = 1;
+        // Until the combo and the key are let go, the game gets no buttons: they would act on Link (ZL, ZR and A of
+        // the combo; Y for the default key) as soon as the camera is back on him.
+        if (warp_mute && !warp_held && !wkey_down) warp_mute = 0;
+        if (warp_mute) {
+            *b = 0;
+            sl[0] = sl[1] = sr[0] = sr[1] = 0;
+            return;
+        }
     }
     if (available && freecam_state() == FREECAM_MOVE) {
         float lt = trigger_unit(trigger_seen[0]), rt = trigger_unit(trigger_seen[1]);

@@ -23,6 +23,12 @@ typedef struct {
 // either stage and yields an all-off result.
 void vk_rt_shader_info(const GfxShader *vs, const GfxShader *fs, VkRtPipeInfo *out);
 
+// The id of the vertex module's Output variable at Location uv_loc that the transform-feedback patch streams beside
+// Position: a float vector of 2 to 4 components. 0 when the module has none (the Location is an input only, another
+// type, or absent) or already streams; the record is then Position alone, 16 bytes. vk_rt_shader_info (what the draw
+// assumes) and spirv_xfb_uv in vk_pipeline.c (what the pipeline writes) both ask here, so the two cannot disagree.
+uint32_t vk_rt_shader_vs_uv_output(const uint32_t *w, uint64_t words, int uv_loc);
+
 // The same scan on a raw module: no caching, no vertex stage. For tests and probes.
 void vk_rt_shader_fs_scan(const uint32_t *w, uint64_t words, VkRtPipeInfo *out);
 

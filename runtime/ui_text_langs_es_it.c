@@ -511,6 +511,14 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                  "/ 1.4.3 del juego. Las teclas asignadas a la cruceta izquierda y derecha (1 y 3) "
                                  "inclinan la vista; las de la cruceta arriba y abajo (2 y 4) y la rueda del ratón "
                                  "hacen zoom.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Combinación para teletransportarse a la cámara",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Mientras la cámara libre vuela, botones del mando pulsados a la vez que llevan a Link adonde "
+        "está la cámara y le devuelven el control. Conserva la altura de la cámara y cae desde allí; "
+        "un lugar lejano puede seguir cargando cuando llegue. Por defecto: los dos gatillos mantenidos "
+        "y el botón frontal inferior pulsado.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Tecla para teletransportarse a la cámara",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Una tecla que hace lo mismo mientras la cámara libre vuela: Link va adonde está la cámara "
+        "y la cámara libre se apaga. T por defecto.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Jugabilidad",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Ajustes de jugabilidad",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Controles con la rueda del ratón para el giro y la distancia de la "
@@ -2265,6 +2273,14 @@ const char *const text_it[UI_TEXT_COUNT] = {
                                  "tasti assegnati a L e R (Q e R) dimezzano o raddoppiano la velocità. Versione del "
                                  "gioco 1.2.1 / 1.4.3. I tasti assegnati alla croce sinistra e destra (1 e 3) "
                                  "inclinano la visuale; quelli della croce su e giù (2 e 4) e la rotella zoomano.",
+    [UI_MENU_FREECAM_WARP_PAD] = "Combinazione per teletrasportarsi alla telecamera",
+    [UI_MENU_FREECAM_WARP_PAD_DESC] = "Mentre la telecamera libera vola, tasti del controller premuti insieme che portano Link dove "
+        "si trova la telecamera e gli restituiscono i comandi. Mantiene l'altezza della telecamera "
+        "e cade da lì; un luogo lontano potrebbe essere ancora in caricamento al suo arrivo. Predefinito: "
+        "entrambi i grilletti tenuti premuti e il tasto frontale in basso premuto.",
+    [UI_MENU_FREECAM_WARP_KEY] = "Tasto per teletrasportarsi alla telecamera",
+    [UI_MENU_FREECAM_WARP_KEY_DESC] = "Un tasto che fa lo stesso mentre la telecamera libera vola: Link va dove si trova la telecamera "
+        "e la telecamera libera si spegne. T come predefinito.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Ritocchi di gioco",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Ritocchi di gioco",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Comandi con la rotellina del mouse per rotazione e distanza "

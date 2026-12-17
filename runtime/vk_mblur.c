@@ -198,7 +198,7 @@ void vk_mblur_exec(VkExec *ex, const VkExecJob *j) {
     int debug = __atomic_load_n(&P.debug, __ATOMIC_RELAXED);
     float pc[PC_BYTES / 4] = {(float)w, (float)h, 1.0f / (float)w, 1.0f / (float)h,
                               px, py, zfar, (float)__atomic_load_n(&P.strength, __ATOMIC_RELAXED) / 100.0f,
-                              0.04f, class_v ? 1.0f : 0.0f, debug ? 1.0f : 0.0f, 0.0f};
+                              0.04f, class_v ? 1.0f : 0.0f, debug ? 1.0f : 0.0f, vk_depth_near(j->fr.znear)};
     memcpy(&pc[12], j->reproj, 16 * sizeof(float));
 
     VkCommandBuffer cb = ex->cb;

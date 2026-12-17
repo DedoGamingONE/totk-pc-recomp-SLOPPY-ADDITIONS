@@ -136,11 +136,13 @@ Windows is the supported platform. Each release also has an experimental, untest
 > Leave **hardware ray tracing off**. The geometry fix in 1.4 addresses missing objects.
 > The Lighting tab marks the feature as broken because [shadows still flicker](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37).
 
-| [Menu themes](docs/settings-gallery.md#menu-themes) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
-|---|---|---|
-| [![The six built-in menu themes](docs/images/focus/themes.png)](docs/settings-gallery.md#menu-themes) | [![The Camera & photo page](docs/images/tabs/camera--photo.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
+**Menu preview** · These screenshots show the redesigned settings on `main`. The 1.5.2 download still uses the previous layout.
 
-**[All 16 tabs in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
+| [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
+|---|---|---|
+| [![Find a setting with Ctrl+F](docs/images/focus/find-setting.png)](docs/settings-gallery.md#find-a-setting) | [![The Camera & photo page](docs/images/tabs/camera--photo.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
+
+**[All 16 pages in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
 [Controls](#controls-and-hotkeys) · [Mods and ZGW](#zgw-mod-support) · [Limitations](#known-limitations) ·
 [Docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Suggest a feature](#suggesting-a-feature) · [Report a problem](#reporting-a-problem) · [Discord](https://discord.gg/SwQAXwrNHd)
 
@@ -337,7 +339,7 @@ Open **F1 → General → Companion → Open the Companion** while playing, or l
 the Windows Start menu or Linux applications menu with the game closed. [See the menu](docs/settings-gallery.md#totk-companion).
 
 - **[Saves](docs/companion.md#save-manager)** shows slots and backups while you play. Close the game to create a named
-  backup, restore one, import a folder or ZIP, export a ZIP or [edit rupees](docs/companion.md#edit-rupees).
+  backup, restore one, import a folder or ZIP, export a ZIP or [edit a save](docs/companion.md#edit-a-save) (rupees, hearts, stamina, items, durability, horse names).
 - **[Mods](docs/companion.md#mods)** accepts ZIP, 7z, RAR and TKMM `.tkcl` files. Browse GameBanana or open Nexus Mods
   for manual downloads. Save the order and switches before restarting. **Put back** recovers a removed mod.
 - **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Pick a save to see regional

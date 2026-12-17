@@ -1,10 +1,13 @@
 # Settings gallery
 
-Press **F1** and change pages with **Q / E** or **L / R**, or press **Ctrl+F** and type what you are looking for: "fps", "photo mode" or a misspelt "frmae rate" all find their rows, and Enter opens the first result. On a page of three sections or more, **Jump to section** at the top goes straight to one. Select a picture to open it at full resolution. The page screenshots show the 16-page menu on Windows with game **1.2.1**; the fog and placed light examples show **1.5.2**. Installed files and hardware can change the rows you see.
+**Menu preview** · These 16 pages show the redesigned menu on `main`, captured on Windows with game
+**1.2.1** and ZGW. The published **1.5.2** release still uses the previous layout. The theme comparison,
+Descend conflict and What's new examples show earlier versions.
 
-The Companion, clouds, Film look and focus measurement examples are also from 1.5.1. Most other examples show 1.4.9 with ZGW. The theme, DualSense and mouse capture examples show 1.4.8. The background, What's new and Descend conflict examples show 1.4.3, before the default theme changed colour.
+Press **F1** to open settings. Move between pages with **Q / E** or **L / R**. Select any picture to open
+it at full resolution. Hardware and installed files can change which rows appear.
 
-**New in 1.5.2** · [Place a light](#placed-lights) · [Change the shortcut](#place-light-shortcut) · [Temple and castle floors](companion.md#temple-and-castle-floors)
+[Find a setting](#find-a-setting) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -16,11 +19,20 @@ The Companion, clouds, Film look and focus measurement examples are also from 1.
 
 **System** · [Sound](#sound) · [General](#general) · [Advanced](#advanced)
 
+## Find a setting
+
+[![Search results for fps in the settings menu](images/focus/find-setting.png)](images/focus/find-setting.png)
+
+Press **Ctrl+F**, type `fps` and press **Enter** to open the first match. Press **Esc** to return to the
+results. You can also search by a shortcut or a phrase like `photo mode`. On longer pages, use
+**Jump to section** to skip directly to a group of settings.
+
 ## TotK Companion
 
 [![General showing Open the Companion and Report a problem](images/focus/companion.png)](images/focus/companion.png)
 
-Choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
+The Companion shortcuts are greyed out in this development build. In a setup installation,
+choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
 Pick a save and select **Hide done** to see which chests and Koroks remain. Use **Settings** to resize markers,
 show place names or display Korok paths. **Hero's Path** replays your route at 1× to 200× and marks deaths.
 
@@ -69,7 +81,7 @@ Under **Atmosphere**, try **Sun rays** looking toward the sun through trees. Cho
 see sunlight between shadows even when the sun is out of frame. Turn the camera with **Motion blur**
 at 50% to soften the moving scenery while characters stay sharp. All three default to 0%.
 
-[![Lighting with Fog selected under Fog, light and bloom](images/focus/fog.png)](images/focus/fog.png)
+[![Fog at 100% under Fog, light and bloom](images/focus/fog.png)](images/focus/fog.png)
 
 **Fog** changes the view immediately, including in caves and under water. Lower it to 0% to clear the haze,
 return to 100% for the usual view or raise it up to 400% for thicker fog. Restart to apply the other rows in
@@ -101,7 +113,7 @@ or choose **Remove all placed lights** to clear them. [Change the shortcut](#pla
 
 [![Color & HDR page](images/tabs/color--hdr.png)](images/tabs/color--hdr.png)
 
-[![Film look with Chromatic aberration selected](images/focus/film-look.png)](images/focus/film-look.png)
+[![Film look with Vignette and Film grain](images/focus/film-look.png)](images/focus/film-look.png)
 
 Under **Film look** in SDR, try Vignette, Film grain and Chromatic aberration independently. Each starts at 0% and leaves the HUD clean.
 
@@ -118,6 +130,9 @@ Choose **Save user preset** to store both SDR and HDR settings under the next av
 [![Gameplay & saves page](images/tabs/gameplay--saves.png)](images/tabs/gameplay--saves.png)
 
 Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). Under **Saves**, Quick save and load (game 1.4.3) and the save backups sit together. [Rows and defaults](settings-menu/gameplay--saves.md)
+
+**Travel to map stamps** is available on game 1.2.1 in the preview. Turn it on, then hold the left stick
+click or **Left Ctrl** and press **A** on a map stamp or pin. Press **A** alone to open the stamp menu.
 
 ### Descend conflicts
 
@@ -174,7 +189,7 @@ Choose a controller layout, button prompts and gyro calibration. Use Keybinds fo
 
 ### Button layout
 
-[![Button layout set to Western at the top of the Keybinds buttons](images/focus/button-layout.png)](images/focus/button-layout.png)
+[![Button layout set to Western on Controls](images/focus/button-layout.png)](images/focus/button-layout.png)
 
 **Button layout** sets which physical button is the Switch's A. **Nintendo** keeps the Switch positions, **Xbox** puts
 A on the bottom and B on the right, and **Western** does the same for A and B but keeps attack on the left button (X on
@@ -200,7 +215,7 @@ the charge, or *Not connected* as here. Other controllers ignore these rows.
 
 ### Mouse capture
 
-[![Mouse capture focused on Controls](images/focus/mouse-capture.png)](images/focus/mouse-capture.png)
+[![Mouse capture set to On under Mouse and pointer](images/focus/mouse-capture.png)](images/focus/mouse-capture.png)
 
 **On** (the default) keeps the cursor in the window and turns the camera with the mouse. **Off** never captures the
 cursor, so it stays free for a companion app. **Automatic** frees it while you play with a gamepad and captures it again
@@ -210,7 +225,7 @@ when you use the keyboard or click in the window.
 
 [![Keybinds page](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
-Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. The *Button layout* row heads the buttons, and face buttons remapped here follow the layout when you change it later. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. Change **Button layout** on Controls. Remapped face buttons follow the new layout. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
 
 ### Place light shortcut
 
@@ -221,11 +236,11 @@ here to [place or remove lights](#placed-lights) without a keyboard.
 
 ### Hide the HUD
 
-[![The same moment in game with the HUD shown and hidden](images/focus/hide-hud.jpg)](images/focus/hide-hud.jpg)
+[![Hide and show HUD shortcut on Keybinds](images/focus/hide-hud.png)](images/focus/hide-hud.png)
 
 Press **F12**, set a controller button or combo on this page, or set *Hide game HUD* on Camera & photo. Hearts, the map,
 the icons, text and the prompts near objects disappear, at the game's own resolution as well as a raised one. The
-inventory and map menus stay whole while the HUD is hidden. Taken on 1.4.9, game 1.2.1, with ZGW.
+inventory and map menus stay whole while the HUD is hidden.
 
 ## Mods
 
@@ -259,7 +274,7 @@ Master volume ranges from 0 to 200% and starts at 100%. Keep music and voices wh
 
 ### Master volume
 
-[![Master volume at 200% with the three individual sliders at 100%](images/focus/volume.png)](images/focus/volume.png)
+[![Master volume set to 200% on Sound](images/focus/volume.png)](images/focus/volume.png)
 
 The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds can distort above 100%.
 

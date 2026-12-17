@@ -6,7 +6,7 @@ layout(binding = 0) uniform sampler2DMS u_norm_ms;   // G-buffer [0] RGBA8_UNORM
 layout(binding = 1) uniform sampler2DMS u_alb_ms;    // G-buffer [1] RGBA8_SRGB albedo (hardware sRGB->linear on fetch)
 layout(binding = 2) uniform sampler2DMS u_mat_ms;    // G-buffer [3] RGBA8_UNORM material/spec
 layout(binding = 3) uniform sampler2DMS u_scene_ms;  // G-buffer [5] B10G11R11 emissive/scene
-layout(binding = 4) uniform sampler2DMS u_lin_ms;    // G-buffer [7] R32F linear depth (view_z / zfar)
+layout(binding = 4) uniform sampler2DMS u_lin_ms;    // G-buffer [7] R32F linear depth (0 at the near plane, 1 at the far plane)
 layout(binding = 5) uniform sampler2DMS u_d32_ms;    // Hardware D32_SFLOAT reversed-Z depth (1.0 near, 0.0 far/sky)
 
 layout(location = 0) out vec4  out_norm;   // [0] RGBA8_UNORM

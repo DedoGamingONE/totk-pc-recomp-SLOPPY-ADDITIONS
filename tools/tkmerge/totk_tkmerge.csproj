@@ -24,6 +24,7 @@
     <ProjectReference Include="$(TkSharpDir)\TkSharp.Merging\TkSharp.Merging.csproj" />
     <ProjectReference Include="$(TkSharpDir)\TkSharp.Data.Embedded\TkSharp.Data.Embedded.csproj" />
     <ProjectReference Include="$(TkSharpDir)\TkSharp\TkSharp.csproj" />
+    <ProjectReference Include="$(TkSharpDir)\TkSharp.Packaging\TkSharp.Packaging.csproj" />
   </ItemGroup>
 
 </Project>

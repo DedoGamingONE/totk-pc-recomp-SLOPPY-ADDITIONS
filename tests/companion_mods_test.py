@@ -137,7 +137,10 @@ class RecogniseTest(Base):
         self.assertEqual(self.verdict('Wrap', 'romfs/a', 'readme/WiiXLaunch.txt')[0], 'refused')
         self.assertEqual(self.verdict('Docs', 'readme.txt')[0], 'refused')
         put(self.mods / 'A.tkcl')
-        self.assertEqual(mods.recognise(self.mods / 'A.tkcl', self.inst, '1.2.1')[0], 'untested')
+        self.assertEqual(mods.recognise(self.mods / 'A.tkcl', self.inst, '1.2.1')[0], 'ok')
+        put(self.mods / 'Proj' / '.tkproj', '{}')
+        put(self.mods / 'Proj' / 'romfs' / 'a')
+        self.assertEqual(mods.recognise(self.mods / 'Proj', self.inst, '1.2.1')[0], 'ok')
 
 
 class InstallTest(Base):
@@ -207,6 +210,101 @@ class InstallTest(Base):
         self.assertEqual([(c['name'], c['verdict']) for c in st['candidates']], [('Seven', 'ok')])
         mods.install_staged(self.inst, st['stage'], 0)
         self.assertEqual((self.mods / 'Seven' / 'romfs' / 'Pack' / 'a.pack.zs').read_bytes(), b'7z!')
+
+
+GROUPS = [
+    {'name': 'Speed', 'description': '', 'type': 'SingleRequired', 'options': [
+        {'id': 'fast', 'name': 'Fast', 'description': '', 'default_selected': True},
+        {'id': 'slow', 'name': 'Slow', 'description': '', 'default_selected': False}]},
+    {'name': 'Extras', 'description': '', 'type': 'Multi', 'options': [
+        {'id': 'hat', 'name': 'Hat', 'description': '', 'default_selected': False},
+        {'id': 'cape', 'name': 'Cape', 'description': '', 'default_selected': True}]},
+]
+
+
+class OptionsTest(Base):
+    """Options of TKMM archives and packing TKMM projects, with the merge helper replaced by a fake: inspect returns
+    GROUPS, pack writes the archive. The real helper is checked by tools/tkmerge's own runs."""
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+
+        def fake(args, timeout):
+            self.calls.append(args[0])
+            if args[0] == 'inspect':
+                return {'mods': [{'name': 'Demo', 'version': '2.0', 'option_groups': GROUPS}]}
+            out = Path(args[args.index('--out') + 1])
+            src = Path(args[args.index('--project') + 1])
+            out.write_bytes(b'TKCL' + (src / '.tkproj').read_bytes())
+            return {'type': 'pack'}
+        self._real = mods._run_helper
+        mods._run_helper = fake
+        self.addCleanup(setattr, mods, '_run_helper', self._real)
+
+    def project(self, base):
+        put(base / '.tkproj', '{"Mod":{"Name":"Demo"}}')
+        put(base / 'options' / 'Speed' / 'info.json', '{}')
+        put(base / 'options' / 'Speed' / 'Slow' / 'romfs' / 'speed.txt', 'slow')
+
+    def test_effective_follows_the_game(self):
+        g = [{**x, 'options': [{**o, 'default': o['default_selected']} for o in x['options']]} for x in GROUPS]
+        self.assertEqual(mods.effective(g, None), ['fast', 'cape'])
+        self.assertEqual(mods.effective(g, ['slow', 'hat']), ['slow', 'hat'])
+        self.assertEqual(mods.effective(g, []), ['fast'])                   # a required group falls back to its default
+        self.assertEqual(mods.effective(g, ['fast', 'slow']), ['fast'])     # a single-choice group keeps one
+
+    def test_choose_store_and_reset(self):
+        put(self.mods / 'Demo.tkcl')
+        put(self.mods / 'Other.tkcl')
+        o = mods.options(self.inst, 'Demo.tkcl')
+        self.assertEqual((o['custom'], o['chosen'], o['title']), (False, ['fast', 'cape'], 'Demo'))
+        for bad in (['nope'], ['fast', 'slow'], ['hat'], 'fast'):
+            with self.assertRaises(mods.Refused):
+                mods.set_options(self.inst, 'Demo.tkcl', bad)
+        o = mods.set_options(self.inst, 'Demo.tkcl', ['slow'])
+        self.assertEqual((o['custom'], o['chosen']), (True, ['slow']))
+        mods.set_options(self.inst, 'Other.tkcl', ['fast', 'hat'])
+        self.assertEqual(merge.read_ini_mod_options(self.inst), {'Demo.tkcl': 'slow', 'Other.tkcl': 'fast,hat'})
+        mods.set_options(self.inst, 'Demo.tkcl', None)
+        self.assertEqual(merge.read_ini_mod_options(self.inst), {'Other.tkcl': 'fast,hat'})
+        self.assertEqual(mods.options(self.inst, 'Demo.tkcl')['chosen'], ['fast', 'cape'])
+        self.assertIn('fullscreen = 0', (self.inst / 'totk.ini').read_text(encoding='utf-8'))
+        with self.assertRaises(mods.Refused):
+            mods.options(self.inst, 'Missing.tkcl')
+
+    def test_pack_installed_keeps_place_and_switch(self):
+        self.mod('Top')
+        self.project(self.mods / 'Proj')
+        self.mod('Low')
+        mods.set_state(self.inst, ['Top', 'Proj', 'Low'], ['Proj'])
+        self.assertTrue(next(m for m in mods.listing(self.inst)['mods'] if m['name'] == 'Proj')['project'])
+        r = mods.pack_installed(self.inst, 'Proj')
+        self.assertEqual(r['name'], 'Proj.tkcl')
+        order, disabled = mods.order_and_disabled(self.inst)
+        self.assertEqual((order[:3], set(disabled)), (['Top', 'Proj.tkcl', 'Low'], {'Proj.tkcl'}))
+        self.assertTrue((self.mods / 'Proj.tkcl').read_bytes().startswith(b'TKCL'))
+        self.assertFalse((self.mods / 'Proj').exists())
+        self.assertTrue(next(m for m in mods.listing(self.inst)['mods'] if m['name'] == 'Proj.tkcl')['archive'])
+        with self.assertRaises(mods.Refused):
+            mods.pack_installed(self.inst, 'Top')
+
+    def test_variants_and_projects_from_one_package(self):
+        src = self.t / 'src'
+        put(src / 'Pkg' / 'Option A' / 'romfs' / 'a')
+        put(src / 'Pkg' / 'Option B' / 'romfs' / 'b')
+        self.project(src / 'Pkg' / 'Project')
+        st = mods.stage(self.inst, zip_of(src, self.t / 'Pkg.zip'), '1.2.1')
+        names = [c['name'] for c in st['candidates']]
+        self.assertEqual(sorted(names), ['Option A', 'Option B', 'Project'])
+        ix = {n: i for i, n in enumerate(names)}
+        self.assertTrue(mods.staged_is_project(self.inst, st['stage'], ix['Project']))
+        self.assertFalse(mods.staged_is_project(self.inst, st['stage'], ix['Option A']))
+        mods.install_staged(self.inst, st['stage'], ix['Option A'], keep=True)
+        mods.install_staged(self.inst, st['stage'], ix['Project'], keep=True)
+        mods.install_staged(self.inst, st['stage'], ix['Option B'])
+        self.assertEqual(sorted(m['name'] for m in mods.listing(self.inst)['mods']), ['Option A', 'Option B', 'Project.tkcl'])
+        self.assertEqual(self.calls, ['pack'])
+        self.assertFalse((self.inst / mods.STAGING).exists(), 'the last install cleans the stage')
 
 
 class LockTest(Base):

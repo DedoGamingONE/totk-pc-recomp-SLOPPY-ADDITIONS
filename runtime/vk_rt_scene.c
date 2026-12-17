@@ -1,4 +1,15 @@
-// Phase 10A Hardware Ray Tracing — World-Space Static Spatial-Cell BLAS Cache & Multi-Instance World TLAS.
+// Hardware ray tracing: the static cell cache and the world TLAS.
+//
+// The game draws only what the camera sees, so the BLAS built from one frame's draws has nothing behind the camera and
+// a tree there casts no shadow. The cache keeps what the camera has seen: RT_STATIC_CELLS world cells of RT_CELL_SIZE
+// metres, each a triangle buffer and a BLAS, filled from the frame's unskinned triangles by rt_cell_bake.comp (which
+// documents the keep and add passes) and put into the TLAS beside the live BLAS.
+//
+// Two rules keep a cell from contradicting the picture. Inside the view the frame's own geometry is the truth: a bake
+// replaces a cell's in-view part with what the game draws now, and the trace shader ignores a cell triangle it hits
+// inside the view (hwrt_trace.comp, keeps_hit). Outside the view a cell keeps what it last saw. What the cache cannot
+// know is scenery the camera never looked at and anything that moved while out of sight: an unskinned object that
+// moves (a platform, a windmill) leaves its triangles where the camera last saw them until it is in view again.
 #include "vk_rt_scene.h"
 
 #include <math.h>
@@ -8,9 +19,12 @@
 #include "rt_cell_bake_spv.h"
 #include "vk_prof.h"
 #include "vk_rec.h"
+#include "vk_rt_mat.h"
 #include "vk_scene.h"
 
 #define RT_RING_SLOTS 4u
+// A cell's BLAS is rebuilt every few frames while the camera moves, so the build has to be the quick one.
+#define RT_CELL_BLAS_FLAGS VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
 
 typedef struct {
     uint32_t tri_start;
@@ -31,14 +45,33 @@ typedef struct {
     int populated;
     int32_t cx, cz;
     float origin[3];
-    float last_bake_fwd[3];
+    float bake_fwd[3], bake_pos[3];   // the camera at the cell's last bake
+    float min_area;                   // the smallest triangle the cell stores (m^2); 0 while everything fits
     uint64_t last_used_frame;
     uint64_t last_baked_frame;
-    VkBuffer vert_buf, cnt_buf, blas_buf;
-    VmaAllocation vert_alloc, cnt_alloc, blas_alloc;
+    VkBuffer vert_buf, blas_buf;
+    VmaAllocation vert_alloc, blas_alloc;
     VkAccelerationStructureKHR blas;
     uint64_t vert_bda, blas_bda;
 } RtStaticCell;
+
+// A cell is baked again when the camera has moved or turned since its last bake, and at a slow beat at rest so that
+// scenery which changed in view (a felled tree) leaves the cell even when the camera never moves.
+#define RT_CELL_REFRESH_MOVING 6ull     // frames between two bakes of one cell while the camera moves
+#define RT_CELL_REFRESH_RESTING 60ull   // and while it rests
+// A bake reads every triangle of the frame and builds a BLAS, 0.3 to 0.6 ms of GPU time, so refreshes are spaced out:
+// at most one every RT_CELL_BAKE_GAP frames. A column that has no cell yet does not wait.
+#define RT_CELL_BAKE_GAP 4ull
+#define RT_CELL_MOVED_M 1.0f            // the camera counts as moved after this distance ...
+#define RT_CELL_TURNED_COS 0.9962f      // ... or this turn (5 degrees)
+// Cells are found by their column (x, z) alone and cover RT_CELL_HALF_Y metres above and below the height they were
+// first baked at. A camera that leaves that band (a dive from a sky island) gets the column's cell emptied and placed
+// at its new height.
+#define RT_CELL_HALF_Y 180.0f
+#define RT_CELL_REPLACE_Y 120.0f
+// Counter block of one cell in cnt_buf (rt_cell_bake.comp, CellCounter): 16 bytes at a stride that satisfies any
+// minStorageBufferOffsetAlignment.
+#define RT_CNT_STRIDE 256u
 
 static struct {
     int ok;
@@ -71,7 +104,19 @@ static struct {
     VkDescriptorPool tlas_pool;
     VkDescriptorSet tlas_set;
 
+    // The buffer a bake writes a cell's next triangles into. The cell then takes it and hands its old buffer back, so
+    // no copy is needed.
+    VkBuffer next_buf;
+    VmaAllocation next_alloc;
+    uint64_t next_bda;
+    // The cells' counter blocks, host-mapped: read back a few frames after a bake to size the next BLAS build and for
+    // the log.
+    VkBuffer cnt_buf;
+    VmaAllocation cnt_alloc;
+    const uint32_t *cnt_ptr;
+
     VkDeviceSize min_scratch;
+    uint64_t last_bake_frame;   // of any cell
     RtStaticCell cells[RT_STATIC_CELLS];
 } RS;
 
@@ -152,7 +197,7 @@ int vk_rt_scene_init(VkCtx *c) {
     VkAccelerationStructureGeometryKHR cell_g = {
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
         .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
-        .flags = VK_GEOMETRY_OPAQUE_BIT_KHR,
+        .flags = 0,
         .geometry.triangles = {
             .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
             .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
@@ -162,7 +207,7 @@ int vk_rt_scene_init(VkCtx *c) {
     VkAccelerationStructureBuildGeometryInfoKHR cell_bgi = {
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
         .type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
-        .flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR,
+        .flags = RT_CELL_BLAS_FLAGS,
         .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
         .geometryCount = 1, .pGeometries = &cell_g};
     uint32_t max_cell_prim = RT_CELL_MAX_TRIS;
@@ -217,15 +262,26 @@ int vk_rt_scene_init(VkCtx *c) {
 
     // 4. Allocate pool of RT_STATIC_CELLS persistent world-space BLAS slots
     const VkDeviceSize cell_vert_bytes = (VkDeviceSize)RT_CELL_MAX_TRIS * 36ull;
+    const VkBufferUsageFlags vert_usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+                                          VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
+                                          VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+    void *cp = NULL;
+    if (!rs_make_buf(c, cell_vert_bytes, vert_usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0,
+                     &RS.next_buf, &RS.next_alloc, NULL) ||
+        !rs_make_buf(c, (VkDeviceSize)RT_STATIC_CELLS * RT_CNT_STRIDE,
+                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VMA_MEMORY_USAGE_AUTO,
+                     VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+                     &RS.cnt_buf, &RS.cnt_alloc, &cp)) {
+        vk_rt_scene_release(c);
+        return 0;
+    }
+    RS.next_bda = rs_bda(c, RS.next_buf);
+    memset(cp, 0, (size_t)RT_STATIC_CELLS * RT_CNT_STRIDE);
+    RS.cnt_ptr = (const uint32_t *)cp;
     for (uint32_t k = 0; k < RT_STATIC_CELLS; k++) {
         RtStaticCell *cl = &RS.cells[k];
-        if (!rs_make_buf(c, cell_vert_bytes,
-                         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                         VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
-                         VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-                         VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0, &cl->vert_buf, &cl->vert_alloc, NULL) ||
-            !rs_make_buf(c, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                         VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0, &cl->cnt_buf, &cl->cnt_alloc, NULL) ||
+        if (!rs_make_buf(c, cell_vert_bytes, vert_usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0,
+                         &cl->vert_buf, &cl->vert_alloc, NULL) ||
             !rs_make_buf(c, cell_sz.accelerationStructureSize,
                          VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                          VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0, &cl->blas_buf, &cl->blas_alloc, NULL)) {
@@ -248,23 +304,28 @@ int vk_rt_scene_init(VkCtx *c) {
     }
 
     // 5. Build rt_cell_bake.comp compute pipeline
-    VkDescriptorSetLayoutBinding b_bake[4] = {
+    VkDescriptorSetLayoutBinding b_bake[6] = {
         {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
-        {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}};
+        {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
+        {4, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
+        {5, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}};
     VkDescriptorSetLayoutCreateInfo d_bake = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                               .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                              .bindingCount = 4, .pBindings = b_bake};
-    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
+                                              .bindingCount = 6, .pBindings = b_bake};
+    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 96};
+    // Set 1 is the material heap (vk_rt_mat_init runs before this): the bake reads a draw's texture to tell a cutout
+    // from a solid triangle.
+    VkDescriptorSetLayout bake_sets[2] = {VK_NULL_HANDLE, vk_rt_mat_dsl()};
     VkPipelineLayoutCreateInfo pl = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-                                     .setLayoutCount = 1, .pSetLayouts = &RS.dsl_bake,
+                                     .setLayoutCount = 2, .pSetLayouts = bake_sets,
                                      .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
     VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
                                    .codeSize = sizeof rt_cell_bake_spv, .pCode = rt_cell_bake_spv};
     VkShaderModule m = VK_NULL_HANDLE;
     if (vkCreateDescriptorSetLayout(c->device, &d_bake, NULL, &RS.dsl_bake) != VK_SUCCESS ||
-        vkCreatePipelineLayout(c->device, &pl, NULL, &RS.l_bake) != VK_SUCCESS ||
+        (bake_sets[0] = RS.dsl_bake, vkCreatePipelineLayout(c->device, &pl, NULL, &RS.l_bake)) != VK_SUCCESS ||
         vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) {
         vk_rt_scene_release(c);
         return 0;
@@ -280,8 +341,9 @@ int vk_rt_scene_init(VkCtx *c) {
         return 0;
     }
 
-    double tot_mb = (double)RT_STATIC_CELLS * (double)(cell_vert_bytes + cell_sz.accelerationStructureSize) / 1048576.0;
-    rt_log("vk_rt_scene: world-space static BLAS cache ready (%u x %.0fm cells, %u tris/cell, %.1f MiB VRAM, %u max TLAS instances)",
+    double tot_mb = ((double)RT_STATIC_CELLS * (double)(cell_vert_bytes + cell_sz.accelerationStructureSize) +
+                     (double)cell_vert_bytes) / 1048576.0;
+    rt_log("vk_rt_scene: static cell cache ready (%u cells of %.0f m, %u triangles each, %.1f MiB VRAM, %u TLAS instances)",
            RT_STATIC_CELLS, RT_CELL_SIZE, RT_CELL_MAX_TRIS, tot_mb, RT_TLAS_MAX_INST);
     return RS.ok = 1;
 }
@@ -301,9 +363,10 @@ void vk_rt_scene_release(VkCtx *c) {
         RtStaticCell *cl = &RS.cells[k];
         if (cl->blas && c->vkDestroyAccelerationStructureKHR) c->vkDestroyAccelerationStructureKHR(c->device, cl->blas, NULL);
         if (cl->blas_buf) vmaDestroyBuffer(c->vma, cl->blas_buf, cl->blas_alloc);
-        if (cl->cnt_buf) vmaDestroyBuffer(c->vma, cl->cnt_buf, cl->cnt_alloc);
         if (cl->vert_buf) vmaDestroyBuffer(c->vma, cl->vert_buf, cl->vert_alloc);
     }
+    if (RS.next_buf) vmaDestroyBuffer(c->vma, RS.next_buf, RS.next_alloc);
+    if (RS.cnt_buf) vmaDestroyBuffer(c->vma, RS.cnt_buf, RS.cnt_alloc);
     memset(&RS, 0, sizeof RS);
 }
 
@@ -369,24 +432,43 @@ static int find_cell_slot(int32_t cx, int32_t cz) {
     return -1;
 }
 
-static int claim_cell_slot(int32_t pcx, int32_t pcz, uint64_t frame) {
+// A slot for a new column: a free one, else the cell farthest from the camera's column (the longest unbaked of
+// several), which is emptied. Cells of the nine columns around the camera are never taken, so -1 is possible only if
+// RT_STATIC_CELLS were below nine.
+static int claim_cell_slot(int32_t pcx, int32_t pcz) {
     for (uint32_t k = 0; k < RT_STATIC_CELLS; k++)
         if (!RS.cells[k].assigned) return (int)k;
-    // Evict farthest LRU cell that wasn't referenced in the last 4 frames
     int best = -1;
-    double best_score = -1.0;
+    int32_t best_dist = 1;
     for (uint32_t k = 0; k < RT_STATIC_CELLS; k++) {
         const RtStaticCell *cl = &RS.cells[k];
-        if (frame >= cl->last_used_frame && (frame - cl->last_used_frame) < 4ull) continue;
-        double dx = (double)(cl->cx - pcx), dz = (double)(cl->cz - pcz);
-        double dist2 = dx * dx + dz * dz;
-        double age = (double)(frame - cl->last_used_frame);
-        double sc = dist2 * 100.0 + age;
-        if (sc > best_score) best_score = sc, best = (int)k;
+        int32_t dx = cl->cx > pcx ? cl->cx - pcx : pcx - cl->cx, dz = cl->cz > pcz ? cl->cz - pcz : pcz - cl->cz;
+        int32_t dist = dx > dz ? dx : dz;
+        if (dist > best_dist || (dist == best_dist && best >= 0 &&
+                                 cl->last_baked_frame < RS.cells[best].last_baked_frame))
+            best_dist = dist, best = (int)k;
     }
     return best;
 }
 
+// The counter block the GPU wrote at cell k's last bake. Only meaningful once that bake has run, which the caller
+// knows from the cell's age.
+static const uint32_t *cell_counters(uint32_t k) { return RS.cnt_ptr + (size_t)k * (RT_CNT_STRIDE / 4u); }
+
+// Sets the smallest triangle cell cl stores from what its last bake asked for: twice as large when the triangles did
+// not fit, smaller again once the cell is half empty. Starts at 5 cm^2, the size of a leaf or a pebble's facet.
+static void cell_fit(RtStaticCell *cl, uint32_t asked) {
+    if (asked > RT_CELL_MAX_TRIS - RT_CELL_MAX_TRIS / 16u) {
+        cl->min_area = cl->min_area > 0.0f ? cl->min_area * 2.0f : 0.0005f;
+    } else if (asked < RT_CELL_MAX_TRIS / 2u && cl->min_area > 0.0f) {
+        cl->min_area *= 0.75f;
+        if (cl->min_area < 0.0004f) cl->min_area = 0.0f;
+    }
+}
+
+// Which cell to bake this frame, if any: one of the nine columns around the camera that the camera faces (the bake
+// only changes what is in view) and that is due. A column without a cell comes first, then the one waiting longest.
+// *need_clear: the cell starts empty (a new column, or its height band no longer holds the camera).
 static int pick_cell_to_bake(const VkSceneCam *cam, uint64_t frame, int32_t *out_cx, int32_t *out_cz, int *need_clear) {
     int32_t pcx = (int32_t)floorf(cam->cam_world[0] / RT_CELL_SIZE);
     int32_t pcz = (int32_t)floorf(cam->cam_world[2] / RT_CELL_SIZE);
@@ -394,11 +476,12 @@ static int pick_cell_to_bake(const VkSceneCam *cam, uint64_t frame, int32_t *out
     float fl = sqrtf(fx * fx + fz * fz);
     if (fl > 1e-4f) fx /= fl, fz /= fl;
     else fx = 0.0f, fz = -1.0f;
+    vmaInvalidateAllocation(vk_ctx()->vma, RS.cnt_alloc, 0, VK_WHOLE_SIZE);
 
     int best_slot = -1;
     int32_t best_cx = 0, best_cz = 0;
     int best_clr = 0;
-    int best_prio = 0;
+    int64_t best_prio = 0;
 
     for (int32_t dz = -1; dz <= 1; dz++) {
         for (int32_t dx = -1; dx <= 1; dx++) {
@@ -412,34 +495,36 @@ static int pick_cell_to_bake(const VkSceneCam *cam, uint64_t frame, int32_t *out
             if (!inside && facing < 0.15f) continue;
 
             int slot = find_cell_slot(cx, cz);
+            int clr = 0;
+            int64_t prio;
+            if (slot >= 0 && fabsf(cam->cam_world[1] - RS.cells[slot].origin[1]) > RT_CELL_REPLACE_Y) clr = 1;
             if (slot < 0) {
-                int prio = inside ? 2000 : (int)(1000.0f + facing * 500.0f);
-                if (prio > best_prio) {
-                    int free_slot = claim_cell_slot(pcx, pcz, frame);
-                    if (free_slot >= 0) {
-                        best_prio = prio;
-                        best_slot = free_slot;
-                        best_cx = cx; best_cz = cz;
-                        best_clr = 1;
-                    }
-                }
+                prio = 1000000 + (inside ? 1000 : (int64_t)(facing * 500.0f));
+                if (prio <= best_prio) continue;
+                slot = claim_cell_slot(pcx, pcz);
+                if (slot < 0) continue;
+                clr = 1;
+            } else if (clr || !RS.cells[slot].populated) {
+                prio = 1000000 + (inside ? 1000 : (int64_t)(facing * 500.0f));
             } else {
                 const RtStaticCell *cl = &RS.cells[slot];
                 uint64_t since = frame - cl->last_baked_frame;
-                float fdot = cl->last_bake_fwd[0] * cam->cam_fwd[0] +
-                             cl->last_bake_fwd[1] * cam->cam_fwd[1] +
-                             cl->last_bake_fwd[2] * cam->cam_fwd[2];
-                // Refresh cell when camera rotates > ~20 deg or periodically when in view (progressive 360 fill)
-                int want_ref = (!cl->populated) || (since >= 12ull && fdot < 0.94f) || (since >= 120ull);
-                if (want_ref) {
-                    int prio = (!cl->populated ? 1500 : (inside ? 500 : 250)) + (int)(facing * 100.0f);
-                    if (prio > best_prio) {
-                        best_prio = prio;
-                        best_slot = slot;
-                        best_cx = cx; best_cz = cz;
-                        best_clr = 0;
-                    }
-                }
+                float fdot = cl->bake_fwd[0] * cam->cam_fwd[0] + cl->bake_fwd[1] * cam->cam_fwd[1] +
+                             cl->bake_fwd[2] * cam->cam_fwd[2];
+                float mx = cam->cam_world[0] - cl->bake_pos[0], my = cam->cam_world[1] - cl->bake_pos[1],
+                      mz = cam->cam_world[2] - cl->bake_pos[2];
+                // A cell that is still finding the triangle size it has room for (cell_fit) counts as moving
+                int moved = fdot < RT_CELL_TURNED_COS || mx * mx + my * my + mz * mz > RT_CELL_MOVED_M * RT_CELL_MOVED_M ||
+                            cell_counters((uint32_t)slot)[3] != 0;
+                if (frame - RS.last_bake_frame < RT_CELL_BAKE_GAP) continue;
+                if (since < (moved ? RT_CELL_REFRESH_MOVING : RT_CELL_REFRESH_RESTING)) continue;
+                prio = (int64_t)since + (inside ? 2 : 0);
+            }
+            if (prio > best_prio) {
+                best_prio = prio;
+                best_slot = slot;
+                best_cx = cx; best_cz = cz;
+                best_clr = clr;
             }
         }
     }
@@ -449,8 +534,7 @@ static int pick_cell_to_bake(const VkSceneCam *cam, uint64_t frame, int32_t *out
     return best_slot;
 }
 
-void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam,
-                                  VkBuffer dyn_vert_buf, VkBuffer tri_meta_buf, uint32_t dyn_tris,
+void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam, const RtLiveTris *live,
                                   uint64_t dyn_blas_bda, uint64_t scratch_bda,
                                   int static_cache_on, uint32_t *active_cells_out, uint32_t *baked_cells_out) {
     VkCtx *c = vk_ctx();
@@ -459,58 +543,91 @@ void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam,
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
     const VkPipelineStageFlags2 ASB = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
 
-    // 1. Amortized static world-space cell bake (at most 1 cell/frame, only when camera sees unbaked/rotated cell)
-    if (static_cache_on && cam->valid && dyn_tris > 0 && dyn_vert_buf && tri_meta_buf) {
+    // 1. Bake one cell of the static cache, when one is due
+    if (static_cache_on && cam->valid && live && live->tris > 0 && live->verts && live->meta && live->uv) {
+        const uint32_t dyn_tris = live->tris;
         int32_t cx = 0, cz = 0;
         int need_clear = 0;
         int slot = pick_cell_to_bake(cam, RS.frame, &cx, &cz, &need_clear);
         if (slot >= 0) {
             RtStaticCell *cl = &RS.cells[slot];
+            // How many triangles the BLAS build has to read. The bake's own count is not known while the frame is
+            // being recorded, so the cell's last count stands in, a quarter larger and padded; a refresh comes at least
+            // RT_CELL_REFRESH_MOVING frames after the last bake, by when the GPU has written that count. If a cell
+            // grows faster than that, the triangles past the estimate wait for the next refresh.
+            uint32_t prims = RT_CELL_MAX_TRIS;
+            if (!need_clear && cl->populated) {
+                uint32_t asked = cell_counters((uint32_t)slot)[0];
+                uint64_t est = (uint64_t)asked + asked / 4u + 8192ull;
+                if (est < prims) prims = (uint32_t)est;
+                cell_fit(cl, asked);
+            }
             if (need_clear) {
                 cl->assigned = 1;
                 cl->populated = 0;
+                cl->min_area = 0.0f;
                 cl->cx = cx;
                 cl->cz = cz;
                 cl->origin[0] = ((float)cx + 0.5f) * RT_CELL_SIZE;
                 cl->origin[1] = floorf(cam->cam_world[1] / 32.0f) * 32.0f;
                 cl->origin[2] = ((float)cz + 0.5f) * RT_CELL_SIZE;
             }
-            // Wait for any previous frame's TLAS reads before updating this cell's vertices & BLAS
-            rs_barrier(cb, CS | ASB, VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_SHADER_READ_BIT,
+            VkProfSpan p_bake = vk_prof_begin(cb, PROF_RT_CELL_BAKE);
+            const VkPipelineStageFlags2 XF = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+            const VkDeviceSize cell_bytes = (VkDeviceSize)RT_CELL_MAX_TRIS * 36ull;
+            const VkDeviceSize cnt_off = (VkDeviceSize)slot * RT_CNT_STRIDE;
+            // The last frame's rays and builds are done with the buffers before the fills write them
+            rs_barrier(cb, CS | ASB, VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_SHADER_READ_BIT |
+                                     VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                       XF, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+            // Every float of a free slot is NaN, which is what makes its triangle inactive in the BLAS
+            vkCmdFillBuffer(cb, RS.next_buf, 0, cell_bytes, 0x7fc00000u);
+            vkCmdFillBuffer(cb, RS.cnt_buf, cnt_off, 16, 0);
+            rs_barrier(cb, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                        CS, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
 
             vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, RS.p_bake);
-            VkDescriptorBufferInfo bi[4] = {
-                {dyn_vert_buf, 0, (VkDeviceSize)dyn_tris * 36ull},
-                {tri_meta_buf, 0, (VkDeviceSize)dyn_tris * 4ull},
-                {cl->cnt_buf, 0, 16},
-                {cl->vert_buf, 0, (VkDeviceSize)RT_CELL_MAX_TRIS * 36ull}};
-            VkWriteDescriptorSet w[4];
-            for (int i = 0; i < 4; i++)
+            VkDescriptorBufferInfo bi[6] = {
+                {live->verts, 0, (VkDeviceSize)dyn_tris * 36ull},
+                {live->meta, 0, (VkDeviceSize)dyn_tris * 4ull},
+                {RS.cnt_buf, cnt_off, 16},
+                {cl->vert_buf, 0, cell_bytes},
+                {RS.next_buf, 0, cell_bytes},
+                {live->uv, 0, (VkDeviceSize)dyn_tris * 48ull}};
+            VkWriteDescriptorSet w[6];
+            for (int i = 0; i < 6; i++)
                 w[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                                               .dstBinding = (uint32_t)i, .descriptorCount = 1,
                                               .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                                               .pBufferInfo = &bi[i]};
-            rec_push(RS.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, RS.l_bake, 0, 4, w);
+            rec_push(RS.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, RS.l_bake, 0, 6, w);
+            VkDescriptorSet mat_set = vk_rt_mat_set();
+            vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, RS.l_bake, 1, 1, &mat_set, 0, NULL);
 
-            float pc[8] = {
+            float pc[24] = {
                 cam->cam_world[0] - cl->origin[0],
                 cam->cam_world[1] - cl->origin[1],
                 cam->cam_world[2] - cl->origin[2],
                 (float)dyn_tris,
-                RT_CELL_SIZE * 0.5f,
-                (float)RT_CELL_MAX_TRIS,
-                1.0f,
-                180.0f};
-            if (need_clear) {
+                RT_CELL_SIZE * 0.5f, (float)RT_CELL_MAX_TRIS, 0.0f, RT_CELL_HALF_Y,
+                cam->view[0], cam->view[1], cam->view[2],  cam->view[3],
+                cam->view[4], cam->view[5], cam->view[6],  cam->view[7],
+                cam->view[8], cam->view[9], cam->view[10], cam->view[11],
+                cam->px, cam->py, (float)live->mat_base, 4.0f * cl->min_area * cl->min_area};
+            // The two passes need no barrier between them: they read different buffers and share only the counter,
+            // which they advance atomically. A cell that starts empty has nothing to keep.
+            if (!need_clear) {
                 vkCmdPushConstants(cb, RS.l_bake, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
                 vkCmdDispatch(cb, (RT_CELL_MAX_TRIS + 127u) / 128u, 1, 1);
-                rs_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
-                           CS, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
             }
-            pc[6] = 0.0f;
+            pc[6] = 1.0f;
             vkCmdPushConstants(cb, RS.l_bake, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
             vkCmdDispatch(cb, (dyn_tris + 127u) / 128u, 1, 1);
+
+            // The cell takes the buffer just written; its old one is the next bake's target
+            VkBuffer tb = cl->vert_buf; cl->vert_buf = RS.next_buf; RS.next_buf = tb;
+            VmaAllocation ta = cl->vert_alloc; cl->vert_alloc = RS.next_alloc; RS.next_alloc = ta;
+            uint64_t td = cl->vert_bda; cl->vert_bda = RS.next_bda; RS.next_bda = td;
 
             rs_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                        ASB, VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
@@ -520,30 +637,34 @@ void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam,
             VkAccelerationStructureGeometryKHR g = {
                 .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
                 .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
-                .flags = VK_GEOMETRY_OPAQUE_BIT_KHR,
+                // Not opaque: the trace shader decides per hit whether a cell triangle counts (keeps_hit)
+                .flags = 0,
                 .geometry.triangles = {
                     .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
                     .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
                     .vertexData.deviceAddress = cl->vert_bda,
                     .vertexStride = 12,
-                    .maxVertex = RT_CELL_MAX_TRIS * 3u - 1u,
+                    .maxVertex = prims * 3u - 1u,
                     .indexType = VK_INDEX_TYPE_NONE_KHR}};
             VkAccelerationStructureBuildGeometryInfoKHR bgi = {
                 .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
                 .type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
-                .flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR,
+                .flags = RT_CELL_BLAS_FLAGS,
                 .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
                 .dstAccelerationStructure = cl->blas,
                 .geometryCount = 1, .pGeometries = &g,
                 .scratchData.deviceAddress = scratch_bda};
-            VkAccelerationStructureBuildRangeInfoKHR rng = {.primitiveCount = RT_CELL_MAX_TRIS};
+            VkAccelerationStructureBuildRangeInfoKHR rng = {.primitiveCount = prims};
             const VkAccelerationStructureBuildRangeInfoKHR *prng = &rng;
             c->vkCmdBuildAccelerationStructuresKHR(cb, 1, &bgi, &prng);
+            vk_prof_end(cb, &p_bake, prims);
 
             cl->populated = 1;
             cl->last_baked_frame = RS.frame;
             cl->last_used_frame = RS.frame;
-            memcpy(cl->last_bake_fwd, cam->cam_fwd, sizeof cl->last_bake_fwd);
+            RS.last_bake_frame = RS.frame;
+            memcpy(cl->bake_fwd, cam->cam_fwd, sizeof cl->bake_fwd);
+            memcpy(cl->bake_pos, cam->cam_world, sizeof cl->bake_pos);
             RS.baked_total++;
         }
     }
@@ -554,18 +675,18 @@ void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam,
     VkAccelerationStructureInstanceKHR *insts = (VkAccelerationStructureInstanceKHR *)(RS.inst_ptr + inst_off);
     uint32_t n_inst = 0;
 
-    VkAccelerationStructureInstanceKHR live;
-    memset(&live, 0, sizeof live);
-    live.transform.matrix[0][0] = 1.0f;
-    live.transform.matrix[1][1] = 1.0f;
-    live.transform.matrix[2][2] = 1.0f;
-    live.instanceCustomIndex = 0;
-    live.mask = 0x01;
-    // Phase 10B: no FORCE_OPAQUE on the live instance: its BLAS geometry is not opaque either, so the trace shader sees
-    // candidates and applies the alpha cutout. The static-cell instances below keep both bits and stay opaque.
-    live.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
-    live.accelerationStructureReference = dyn_blas_bda;
-    insts[n_inst++] = live;
+    VkAccelerationStructureInstanceKHR frame_inst;
+    memset(&frame_inst, 0, sizeof frame_inst);
+    frame_inst.transform.matrix[0][0] = 1.0f;
+    frame_inst.transform.matrix[1][1] = 1.0f;
+    frame_inst.transform.matrix[2][2] = 1.0f;
+    frame_inst.instanceCustomIndex = 0;
+    frame_inst.mask = 0x01;
+    // No FORCE_OPAQUE on any instance: the BLAS geometry is not opaque either, so the trace shader sees every hit as a
+    // candidate and decides (the alpha cutout for the live frame, the in-view rule for the cells).
+    frame_inst.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
+    frame_inst.accelerationStructureReference = dyn_blas_bda;
+    insts[n_inst++] = frame_inst;
 
     uint32_t active_cells = 0;
     if (static_cache_on && cam->valid) {
@@ -584,7 +705,7 @@ void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam,
             ci.transform.matrix[2][2] = 1.0f; ci.transform.matrix[2][3] = dz;
             ci.instanceCustomIndex = 1u + k;
             ci.mask = 0x02;
-            ci.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR | VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR;
+            ci.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
             ci.accelerationStructureReference = cl->blas_bda;
             insts[n_inst++] = ci;
             cl->last_used_frame = RS.frame;
@@ -622,6 +743,27 @@ void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam,
 
     if (active_cells_out) *active_cells_out = active_cells;
     if (baked_cells_out) *baked_cells_out = RS.baked_total;
+}
+
+void vk_rt_scene_cache_stats(uint32_t *cells, uint32_t *tris, uint32_t *fullest, uint32_t *dropped) {
+    uint32_t n = 0, sum = 0, top = 0, drop = 0;
+    VkCtx *c = vk_ctx();
+    if (c && RS.ok && RS.cnt_ptr) {
+        vmaInvalidateAllocation(c->vma, RS.cnt_alloc, 0, VK_WHOLE_SIZE);
+        for (uint32_t k = 0; k < RT_STATIC_CELLS; k++) {
+            if (!RS.cells[k].populated || RS.cells[k].last_used_frame != RS.frame) continue;
+            const uint32_t *cn = cell_counters(k);
+            uint32_t held = cn[0] < RT_CELL_MAX_TRIS ? cn[0] : RT_CELL_MAX_TRIS;
+            n++;
+            sum += held;
+            if (cn[0] > top) top = cn[0];
+            drop += cn[3];
+        }
+    }
+    if (cells) *cells = n;
+    if (tris) *tris = sum;
+    if (fullest) *fullest = top;
+    if (dropped) *dropped = drop;
 }
 
 VkDescriptorSet vk_rt_scene_tlas_set(void) { return RS.tlas_set; }

@@ -331,6 +331,7 @@ void vk_wlight_exec(VkExec *ex, const VkExecJob *j) {
     int debug = __atomic_load_n(&P.debug, __ATOMIC_RELAXED);
     u.proj[0] = j->fr.px, u.proj[1] = j->fr.py, u.proj[2] = j->fr.zfar, u.proj[3] = (float)n;
     u.cfg[0] = vk_cel_enabled() ? 1.0f : 0.0f, u.cfg[1] = debug == 1 ? 1.0f : 0.0f, u.cfg[2] = cls_v ? 1.0f : 0.0f;
+    u.cfg[3] = vk_depth_near(j->fr.znear);
     uint32_t slot = G.ubo_slot++ % UBO_SLOTS;
     memcpy(G.ubo_ptr + slot * UBO_STRIDE, &u, sizeof u);
     vmaFlushAllocation(c->vma, G.ubo_alloc, slot * UBO_STRIDE, sizeof u);
