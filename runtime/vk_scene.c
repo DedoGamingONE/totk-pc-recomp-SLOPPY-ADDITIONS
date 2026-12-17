@@ -42,8 +42,7 @@ static struct {
 
     // Tracked frame targets (updated in replay / scan order)
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
-    uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was rendered in, and its image's
-    uint32_t sky_levels;               // level count
+    uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was last rendered in
     VkExecTarget shadow;               // the shadow cascades' depth array, and the frame it was last rendered in
     uint64_t shadow_frame;
     VkSceneCam cam;
@@ -292,17 +291,13 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         if (vk_pass_is_sky_cube(ex)) {
             // The environment cube: each frame the game filters two faces of a 64x64 cube with a mip chain from its
             // probe of the surroundings (terrain, walls and sky around the camera; all six faces are new every three
-            // frames). Some frames also convolve cubes of one level in scratch memory, which match the recogniser
-            // too: within a frame the cube with mips wins, whichever comes first.
-            uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
-            uint32_t levels = ex->color[0].img->levels;
-            if (S.sky_frame != fr || levels >= S.sky_levels) {
-                S.sky_cube = ex->color[0], S.sky_frame = fr, S.sky_levels = levels;
-                if (!S.logged_sky) {
-                    S.logged_sky = 1;
-                    rt_log("vk_scene: the game's environment cube found (%ux%ux6, %u levels, fmt=%d)",
-                           S.sky_cube.width, S.sky_cube.height, levels, (int)S.sky_cube.format);
-                }
+            // frames). The other cubes it renders are not this one (vk_pass.c vk_pass_is_sky_cube).
+            S.sky_cube = ex->color[0];
+            S.sky_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+            if (!S.logged_sky) {
+                S.logged_sky = 1;
+                rt_log("vk_scene: the game's environment cube found (%ux%ux6, %u levels, fmt=%d)", S.sky_cube.width,
+                       S.sky_cube.height, S.sky_cube.img->levels, (int)S.sky_cube.format);
             }
             return 0;
         }
