@@ -144,17 +144,32 @@ def _neighbours(a: np.ndarray) -> list[np.ndarray]:
     return [p[1 + dy:1 + dy + h, 1 + dx:1 + dx + w] for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
 
 
-def upscale_crisp(img: np.ndarray, scale: int, edge: float = 18.0) -> np.ndarray:
-    """Enlarge a painted image by an integer scale, keeping hard colour edges about one output pixel wide.
+_LUMA = np.array([0.299, 0.587, 0.114], np.float32)
+
+
+def _extreme(lum: np.ndarray, col: np.ndarray, n: int, pick) -> tuple[np.ndarray, np.ndarray]:
+    """n passes of a 3x3 minimum (pick=np.argmin) or maximum of lum, carrying the colour of the pixel that holds it,
+    so the result is a colour that exists in the image rather than a mix of per-channel extremes."""
+    for _ in range(n):
+        L = np.stack(_neighbours(lum), 0)
+        C = np.stack(_neighbours(col), 0)
+        i = pick(L, 0)
+        lum = np.take_along_axis(L, i[None], 0)[0]
+        col = np.take_along_axis(C, i[None, ..., None], 0)[0]
+    return lum, col
+
+
+def upscale_crisp(img: np.ndarray, scale: int, edge: float = 24.0) -> np.ndarray:
+    """Enlarge a painted RGB(A) image by an integer scale, keeping hard colour edges about one output pixel wide.
 
     Lanczos alone draws every edge of the source as a ramp `scale` pixels wide, so a flat shape's outline looks blurred
-    at the new size. Near the source's hard edges (neighbours more than `edge` levels apart) each output pixel is
-    instead put back between the two colours the edge separates: the darkest and brightest Lanczos values within one
-    source texel, smoothed. Its position between them is steepened by about the scale and eased with a smoothstep, so
-    the edge keeps its place and its shape but loses the ramp. Soft shading (gradients, airbrushed lines) has no such
-    edge and stays plain Lanczos. Every output pixel stays inside the range of its source texel's 3x3 neighbourhood, so there is no
-    ringing or halo.
-    Returns float32 of shape (h*scale, w*scale, c)."""
+    at the new size. Near the source's hard edges (neighbouring texels more than `edge` levels apart; ZGW's soft
+    shading changes by under 20 per texel, its outlines by 25 to 60) each output pixel is put back between the darkest
+    and the lightest colour within about one source texel. Where it falls between them is read from a Gaussian-smoothed
+    luminance, so the edge follows a smooth curve instead of the source's texel staircase, then steepened and eased
+    with a smoothstep. Both colours are colours of the image (taken whole, not per channel), so no new hue appears at
+    a corner where three colours meet. Every output pixel stays inside its source texel's 3x3 range: no ringing or
+    halo. Returns float32 of shape (h*scale, w*scale, c)."""
     src = np.asarray(img, np.float32)
     if src.ndim == 2:
         src = src[..., None]
@@ -163,21 +178,21 @@ def upscale_crisp(img: np.ndarray, scale: int, edge: float = 18.0) -> np.ndarray
     up = resize_up(src, W, H, "lanczos")
     gx = np.abs(np.diff(src, axis=1, append=src[:, -1:])).max(-1)
     gy = np.abs(np.diff(src, axis=0, append=src[-1:])).max(-1)
-    near = np.clip(resize_up(dilate_disk(np.maximum(gx, gy) > edge, 1).astype(np.float32), W, H, "cubic"), 0, 1)
-    lo, hi = up, up
-    for _ in range(scale):
-        lo = np.min(_neighbours(lo), 0)
-        hi = np.max(_neighbours(hi), 0)
-    lo, hi = gaussian(lo, scale * 0.5), gaussian(hi, scale * 0.5)
-    rng = hi - lo
-    t = np.clip((up - lo) / np.maximum(rng, 1e-3), 0, 1)
-    t = np.clip((t - 0.5) * (scale * 0.9) + 0.5, 0, 1)
+    near = np.clip(resize_up((np.maximum(gx, gy) > edge).astype(np.float32), W, H, "cubic"), 0, 1)
+    lum = up[..., :3] @ _LUMA if up.shape[2] >= 3 else up[..., 0]
+    soft = gaussian(lum, 0.8 * scale)
+    l_lo, c_lo = _extreme(lum, up, scale + 1, np.argmin)
+    l_hi, c_hi = _extreme(lum, up, scale + 1, np.argmax)
+    s = 0.5 * scale
+    l_lo, l_hi, c_lo, c_hi = gaussian(l_lo, s), gaussian(l_hi, s), gaussian(c_lo, s), gaussian(c_hi, s)
+    rng = l_hi - l_lo
+    t = np.clip((soft - l_lo) / np.maximum(rng, 1e-3), 0, 1)
+    t = np.clip((t - 0.5) * (2.0 * scale) + 0.5, 0, 1)
     t = t * t * (3 - 2 * t)
-    sharp = lo + t * rng
+    sharp = c_lo + t[..., None] * (c_hi - c_lo)
     # weight: near a hard source edge, and only where the local range is itself an edge rather than noise
-    wgt = near[..., None] * np.clip((rng.max(-1, keepdims=True) - edge) / edge, 0, 1)
+    wgt = (near * np.clip((rng - edge) / edge, 0, 1))[..., None]
     out = up * (1 - wgt) + sharp * wgt
-    # Lanczos rings beside hard edges: keep every output pixel inside its source texel's 3x3 range
     nb = _neighbours(src)
     smin = np.repeat(np.repeat(np.min(nb, 0), scale, 0), scale, 1)
     smax = np.repeat(np.repeat(np.max(nb, 0), scale, 0), scale, 1)
