@@ -187,14 +187,43 @@ def paint_teeth(img: np.ndarray, alpha: np.ndarray, shade: np.ndarray, white: np
 # Group 17: the nails' normal maps (ZeldaV3_RaulSkinNailUpper/Lower_Nrm, 256) cover every nail in deep, evenly spaced
 # grooves, which read as damaged nails. A healthy nail is mostly smooth with faint lengthwise ridges, and game nails
 # carry them as a weak detail layer: the grooves (detail finer than a Gaussian of NAILS[2] texels) keep NAILS[3] of
-# their depth; the nail's curve and rim, the coarse part, stay.
-NAILS = (17, "nail grooves softened to faint ridges", 3.0, 0.3)
+# their depth. Each nail stays contained: the flat map around the nails is left exactly as ZGW has it, the blur only
+# averages texels of the same nail, and within NAILS[4] texels of a nail's outline the rim's slope across the outline
+# is kept whole, so the outline stays as sharp as ZGW drew it while the groove ends there soften too.
+NAILS = (17, "nail grooves softened to faint ridges, outlines kept", 3.0, 0.3, 2.0)
+
+
+def nail_islands(xy: np.ndarray) -> np.ndarray:
+    """The nails on a nail normal map: texels away from the map's flat value, with the gaps between groove ends
+    closed and the holes filled (1 = nail)."""
+    v = xy.astype(np.float32)
+    flat = np.median(v.reshape(-1, 2), 0)
+    on = (np.abs(v - flat).max(-1) > 6).astype(np.uint8)
+    on = imgops.erode_box(imgops.dilate_disk(on, 2), 5) | on
+    lab, _ = imgops.label(1 - on)
+    outside = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]).tolist()) - {0}
+    return (~np.isin(lab, list(outside))).astype(np.uint8)
 
 
 def soften_nails(xy: np.ndarray) -> np.ndarray:
+    m = nail_islands(xy)
+    mf = m.astype(np.float32)[..., None]
     v = xy.astype(np.float32) / 127.5 - 1
-    low = imgops.gaussian(v, NAILS[2])
-    v = low + NAILS[3] * (v - low)
+    # the blur weighted by the nail mask: no flat map is averaged into a nail's edge
+    low = imgops.gaussian(v * mf, NAILS[2]) / np.maximum(imgops.gaussian(mf, NAILS[2]), 1e-3)
+    soft = low + NAILS[3] * (v - low)
+    # texels from the outline inward (1 on the outline), and the outline's direction
+    depth = np.zeros(m.shape, np.float32)
+    cur = m
+    while cur.any():
+        depth += cur
+        cur = imgops.erode_box(cur, 3) & cur
+    inner = np.clip((depth - NAILS[4]) / 2, 0, 1)[..., None]
+    gm = imgops.gaussian(mf[..., 0], 1.5)
+    g = np.dstack([np.gradient(gm, axis=1), np.gradient(gm, axis=0)])
+    across = g / np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-6)
+    rim = ((v - soft) * across).sum(-1, keepdims=True) * across
+    v = np.where(mf > 0, soft + (1 - inner) * rim, v)
     return np.clip((v + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8)
 
 

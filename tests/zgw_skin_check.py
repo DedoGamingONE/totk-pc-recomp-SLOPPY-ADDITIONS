@@ -223,17 +223,31 @@ class Teeth(unittest.TestCase):
 
 
 class Nails(unittest.TestCase):
-    def test_grooves_keep_a_third_and_the_flat_stays(self):
-        import zgw_skin
+    def nail(self):
+        """A 32-texel nail on a flat map: a sharp rim step on its left edge, then lengthwise grooves."""
         xy = np.full((64, 64, 2), 128, np.uint8)
         x = np.arange(64)
         xy[16:48, 16:48, 0] = (128 + 70 * np.sin(x[16:48] * 2 * np.pi / 5)).astype(np.uint8)[None, :]
+        xy[16:48, 16:18, 0] = 200
+        return xy
+
+    def test_grooves_keep_a_third(self):
+        import zgw_skin
+        xy = self.nail()
         out = zgw_skin.soften_nails(xy).astype(np.float32)
-        self.assertLessEqual(np.abs(out[2:10, 2:10] - 128).max(), 1)
-        before = np.ptp(xy[30, 20:44, 0].astype(np.float32))
-        after = np.ptp(out[30, 20:44, 0])
+        before = np.ptp(xy[30, 22:42, 0].astype(np.float32))
+        after = np.ptp(out[30, 22:42, 0])
         self.assertLess(after, before * 0.45)
         self.assertGreater(after, before * 0.15)
+
+    def test_the_flat_and_the_outline_stay(self):
+        import zgw_skin
+        xy = self.nail()
+        out = zgw_skin.soften_nails(xy)
+        outside = zgw_skin.nail_islands(xy) == 0
+        self.assertTrue(outside[:, :15].all() and outside[:15].all())
+        self.assertTrue((out[outside] == xy[outside]).all())       # nothing leaks past the nail
+        self.assertTrue((np.abs(out[20:44, 16, 0].astype(int) - 200) <= 1).all())  # the rim step on the straight outline stays
 
 
 class Eyes(unittest.TestCase):
