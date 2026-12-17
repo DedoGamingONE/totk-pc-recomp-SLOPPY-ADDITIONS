@@ -9,8 +9,8 @@ and its 0.5.3 preview (v1.3.6.2 on).
 
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
-- **TotK Companion** opens from General or the applications menu. Manage saves and mods, edit rupees with
-  the game closed, explore the Compendium map and review diagnostics before saving a report.
+- **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
 - **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
 - **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
@@ -71,6 +71,50 @@ The latest setup includes the features below. Each dated entry records what chan
   its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
   texture heap is above 0 and its limit also cut the pack's own request, or game 1.2.1's 4 GiB texture memory limit.
   The log has the same numbers.
+- **Teleport to the free camera (game 1.2.1 and 1.4.3, new):** while the free camera flies, hold ZL+ZR and press the
+  bottom face button (LT+RT+A on an Xbox pad), or press T, and Link appears where the camera is, with the free camera
+  switched off. Any distance; from high up he falls. Both are rebindable on the Keybinds tab.
+- **Mods keep their text in every game language:** a folder mod that ships its text in one language only, such as
+  `mods\ZGW` from the ZGW converter (US English), used to lose all of its text in any other game language: the game
+  reads the archive for the chosen language, so ZGW's own menus, such as the Hateno dye shop's Advanced
+  Customisation with its skin tone options, had no text or did not open in Spanish, French, British English and the
+  rest. The setup now merges the mod's added and changed lines onto the game's text for the chosen language, as it
+  did for imported Brazilian Portuguese in 1.5.2: the game's lines stay in your language, and the mod's lines appear
+  as the mod wrote them where it has no translation. The game asks for the merge at its next start after you change
+  the language or a mod.
+- **Scene effects measure distance correctly:** ambient occlusion, reflections, bounce light, contact shadows, light
+  beams, sun rays, motion blur, photo depth of field and placed lights placed everything one metre too close to the
+  camera, because the game's depth starts at its near plane and not at the camera. Near the camera that made occlusion
+  wider and contact shadows longer than set, and ambient occlusion drew the flat facets of distant rock faces. The
+  facets are gone; the rest changes only slightly.
+- **Hardware ray tracing no longer slows the frame rate on a fast graphics card (experimental feature):** turning it
+  on used to switch off the renderer's recorder thread, which cost 6 to 10 % of the frame rate whatever the ray tracing
+  itself did. The thread now stays on. Ray tracing is still marked as broken (flickering shadows) and stays off by
+  default.
+- **Hardware ray tracing traces the real scene (experimental feature):** three faults made its picture of the world
+  mostly wrong. Textured objects were read with the wrong record size and became scrambled triangles (the black blotch
+  on rocks), every object kept only a third of its triangles, and every ray started one metre in front of its surface,
+  which left the ray-traced ambient occlusion blank and made contact shadows impossible. With them fixed, Link, palm
+  fronds and rocks cast sharp shadows and the occlusion shades where things touch. Two parts are now off by default:
+  the static world cache, which can cast shadows from outdated geometry, and the shadow-map casters, which the game's
+  own shadow map already covers (`rt_static_cache`, `hwrt_casters`). New test views `hwrt_debug = 7` and `11` show the
+  traced scene and whether it lies on the visible surfaces. Ray tracing stays off by default.
+- **Ray tracing's memory of the scenery behind the camera works (experimental feature, off by default):** the static
+  world cache (`rt_static_cache`, "RT world static cache" on the Lighting page) cast wedge-shaped shadows from
+  nothing: a full cell let two triangles write the same slot and mixed their corners. It is rebuilt. A cell now
+  replaces what is in view with what the game draws and keeps the rest, rays use it only outside the picture, leaf
+  cards stay out (they would shade as solid sheets), and a full cell drops its smallest triangles first. Walls,
+  trunks and rocks behind the camera cast ray-traced shadows again once the camera has looked at them. It costs
+  up to 0.2 ms of GPU time (RTX 4090) and 140 MB of VRAM. New test view `hwrt_debug = 21` shows what the
+  rays find behind the camera. The ray-traced GI probe (`hwrt_gi`, a test feature) now sees this frame's geometry:
+  its rays passed through everything but the cache before, so it read open sky everywhere.
+- **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
+  material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
+  durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from
+  your own game files. Every edit writes only the changed values after a verified backup.
+- **Mod options in the companion:** choose a TKMM `.tkcl` archive's options on the Mods page before the game starts,
+  so the setup merges it with them the first time. TKMM project folders are packed into a `.tkcl` on install (or with
+  **Pack with options**), and a package with several variants installs each one you pick as a mod of its own.
 - **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
   map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
   him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by
@@ -92,6 +136,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Fixed: Presentation's Immediate and Adaptive were swapped; choosing a colour profile from the list skipped its
   values and Custom was stored as Vivid; Reset all no longer resets Dream Home, which could put an expanded
   home at risk; Quit and Reset now focus Continue first and close with `Esc` or `B`; quick save is greyed out off game 1.4.3.
+- Fixed: with another ExeFS plugin loaded before ZGW (TotK House Limit, for one), a 4K texture pack crashed the game at
+  start or set off a Blood Moon over and over. The port no longer lost track of ZGW, so its texture memory limits apply again.
 
 ## 1.5.2 — 2026-12-16
 

@@ -172,7 +172,7 @@ int vk_rt_mv_run(VkExec *ex, VkImageView depth_view, uint32_t w, uint32_t h) {
     float pc[48];
     memset(pc, 0, sizeof pc);
     pc[0] = (float)w, pc[1] = (float)h, pc[2] = cam->zfar, pc[3] = cam->prev_valid ? 1.0f : 0.0f;
-    pc[4] = cam->px, pc[5] = cam->py;
+    pc[4] = cam->px, pc[5] = cam->py, pc[6] = cam->znear;
     memcpy(&pc[8], cam->vp, 16 * sizeof(float));
     memcpy(&pc[24], cam->prev_vp, 16 * sizeof(float));
     pc[40] = cam->cam_world[0], pc[41] = cam->cam_world[1], pc[42] = cam->cam_world[2];

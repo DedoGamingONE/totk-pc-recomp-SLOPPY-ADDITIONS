@@ -1,6 +1,5 @@
-// Phase 10A Hardware Ray Tracing — World-Space Static Spatial-Cell BLAS Cache & Multi-Instance World TLAS.
-// Manages persistent 64m x 64m world-space static cell BLASes (surviving TotK frustum culling behind the camera),
-// per-frame DrawSlice SSBO classification (static vs dynamic/skinned draws), and multi-instance world TLAS builds.
+// Hardware ray tracing: the static cell cache (scenery the camera has seen stays traceable behind it), the table of
+// captured draws the compactor reads, and the world TLAS. vk_rt_scene.c describes the cache.
 #pragma once
 #include <stdint.h>
 #include "vk.h"
@@ -12,9 +11,10 @@ extern "C" {
 typedef struct VkSceneCam VkSceneCam;
 
 #define RT_MAX_DRAW_SLICES 16384u
-#define RT_STATIC_CELLS    16u
+// Nine cells surround the camera; the rest keep the columns just left, for a camera that turns back.
+#define RT_STATIC_CELLS    12u
 #define RT_CELL_SIZE       64.0f
-#define RT_CELL_MAX_TRIS   65536u
+#define RT_CELL_MAX_TRIS   131072u
 #define RT_TLAS_MAX_INST   (1u + RT_STATIC_CELLS)
 
 #define RT_DRAW_STATIC     1u
@@ -36,10 +36,23 @@ int vk_rt_scene_record_draw(uint32_t tri_start, uint32_t tri_end, uint32_t byte_
                             uint32_t stride, uint32_t uv_off, const double *clip_to_world);
 void vk_rt_scene_upload_slices(VkCtx *c, const VkSceneCam *cam, VkBuffer *buf_out, VkDeviceSize *off_out,
                                VkDeviceSize *size_out, uint32_t *count_out);
-void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam,
-                                  VkBuffer dyn_vert_buf, VkBuffer tri_meta_buf, uint32_t dyn_tris,
+// This frame's triangles as the compactor wrote them (hwrt_compact.comp), for the static cell bake.
+typedef struct {
+    VkBuffer verts;      // 9 floats per triangle, camera-relative world space
+    VkBuffer meta;       // one uint per triangle
+    VkBuffer uv;         // one vec4 per vertex, xy = UV0
+    uint32_t tris;
+    uint32_t mat_base;   // the first of this frame's RtDrawMeta records (vk_rt_mat.h); the caller has flushed them
+} RtLiveTris;
+
+// Bakes one static cell when one is due and static_cache_on, then builds the TLAS of the live BLAS and the cells in
+// range.
+void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam, const RtLiveTris *live,
                                   uint64_t dyn_blas_bda, uint64_t scratch_bda,
                                   int static_cache_on, uint32_t *active_cells_out, uint32_t *baked_cells_out);
+// For the log, of the cells in this frame's TLAS: their number, the triangles they hold, the most one of them asked
+// for at its last bake (above RT_CELL_MAX_TRIS it lost some) and how many triangles those bakes dropped for want of room.
+void vk_rt_scene_cache_stats(uint32_t *cells, uint32_t *tris, uint32_t *fullest, uint32_t *dropped);
 VkDescriptorSet vk_rt_scene_tlas_set(void);
 VkDescriptorSetLayout vk_rt_scene_tlas_dsl(void);
 VkDeviceSize vk_rt_scene_min_scratch(void);

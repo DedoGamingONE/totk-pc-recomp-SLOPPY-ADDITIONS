@@ -709,17 +709,30 @@ static void check_writes(int plugin, int first_alias, char *why, size_t cap) {
 // cap_pool and resolution.c heap_budget_kib keep their old limits only for a build with a plugin not listed here
 // (plugins_heap_known).
 #if RT_PLUGIN_COUNT
-static const struct { const char *sha256; uint64_t limit_off; const char *name; } zgw_heap_tab[] = {
-    // The same plugin installs different hooks on each game update. These are the post-init text hashes
-    // recorded by tools/exefs_plugins.py plugin_lines, in game version order (1.2.1, 1.4.3).
-    {"2910c0c6b180d9e477e6a939993362a8a5025a43e9d62a988f1182755022c8e0", 0xc505c, "ZGW 1.0.8"},
-    {"deed9c76b2458ae3d7d37d195c128ddb4629a8c6cfdddfefb543026e40ba37b9", 0xc505c, "ZGW 1.0.8"},
+// A ZGW build is known by the SHA-256 of its plugin file (recomp/layout.py plugin_files, rt_layout[].sha256). The hash
+// of its text after the init (plugin_tab) cannot name it: the init writes absolute addresses into its own text (the
+// hook trampolines hold pointers into the plugin), so the hash depends on where the plugin loads. A second plugin
+// listed before ZGW (TotK House Limit in a player's report, Discord 2026-12-16) moves ZGW up by its size, the hash
+// changes, and ZGW counted as unknown: its heap mode was left alone and the texture heap growth of a 4K texture pack
+// went past the 32-bit pool limit (resolution.c tex_heap_extra_kib), so the game crashed at start or ran out of
+// texture heap. One file serves every game update, so one entry covers 1.2.1 and 1.4.3.
+static const struct { const char *file_sha256; uint64_t limit_off; const char *name; } zgw_heap_tab[] = {
+    {"6eeb3835655b1bd7f7add44d6f465553d3b9ef8663051c7e996b00cc3f57f4d8", 0xc505c, "ZGW 1.0.8"},
 };
 #define NZGW ((int)(sizeof zgw_heap_tab / sizeof *zgw_heap_tab))
 
+// The SHA-256 of the file the build read plugin module `module` from (its layout entry); NULL for none.
+static const char *plugin_file_sha256(const char *module) {
+    for (int k = 0; k < rt_layout_count; k++)
+        if (rt_layout[k].file && rt_layout[k].sha256 && !strcmp(rt_layout[k].name, module)) return rt_layout[k].sha256;
+    return NULL;
+}
+
 static int zgw_entry(int plugin) {
+    const char *sha = plugin_file_sha256(plugin_tab[plugin].module);
+    if (!sha) return -1;
     for (int k = 0; k < NZGW; k++)
-        if (!strcmp(plugin_tab[plugin].sha256, zgw_heap_tab[k].sha256)) return k;
+        if (!strcmp(sha, zgw_heap_tab[k].file_sha256)) return k;
     return -1;
 }
 

@@ -8,7 +8,7 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(binding = 0) uniform sampler2D u_cur;                 // this frame's SSGI: rgb = bounce light
-layout(binding = 1) uniform sampler2D u_depth;               // full-res R32F linear depth (view distance / far)
+layout(binding = 1) uniform sampler2D u_depth;               // full-res R32F linear depth (0 at the near plane, 1 at the far plane (lin_z))
 layout(binding = 2) uniform sampler2D u_hist;                // the previous frame's output of this pass (bilinear)
 layout(binding = 3, rgba16f) uniform writeonly image2D u_out;// rgb = the blend, a = view distance in metres
 
@@ -16,7 +16,12 @@ layout(push_constant) uniform TemporalPC {
     vec4 proj;      // x: px, y: py, z: zfar, w: 1 with a usable history
     vec4 size;      // x: half_w, y: half_h, z: full_w, w: full_h
     vec4 reproj[4]; // rows: this frame's view space -> the previous frame's clip space
+    vec4 depth;  // x: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.depth.x) + pc.depth.x; }
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
@@ -27,7 +32,7 @@ void main() {
         imageStore(u_out, p, vec4(0.0));
         return;
     }
-    float z = d0 * pc.proj.z;
+    float z = lin_z(d0);
     vec3 cur = max(texelFetch(u_cur, p, 0).rgb, vec3(0.0));
     vec3 acc = cur;
     if (pc.proj.w > 0.5) {

@@ -162,9 +162,10 @@ static int init_ssrt(VkCtx *c) {
     VkDescriptorSetLayoutCreateInfo dd = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 3, .pBindings = bd};
     VkDescriptorSetLayoutCreateInfo da = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 6, .pBindings = ba};
 
-    VkPushConstantRange pr48 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 96};   // the temporal passes: two vec4 and a 4x4; the SSR
-                                                                       // trace: three vec4 and the view's three rows
-    VkPushConstantRange pr32 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
+    VkPushConstantRange pr48 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 112};  // the temporal passes: two vec4, a 4x4 and the
+                                                                       // depth vec4; the SSR trace: three vec4 and the
+                                                                       // view's three rows
+    VkPushConstantRange pr32 = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};   // two vec4 and the depth vec4
     VkPipelineLayoutCreateInfo lt = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &R.dsl_trace, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr48};
     VkPipelineLayoutCreateInfo ld = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &R.dsl_den, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr32};
     VkPipelineLayoutCreateInfo la = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &R.dsl_apply, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr32};
@@ -307,13 +308,14 @@ static int ensure_imgs(VkCtx *c, uint32_t fw, uint32_t fh) {
 
 static void run_atrous(VkCommandBuffer cb, VkImage src_img, VkImageView src_v,
                        VkImage dst_img, VkImageView dst_v, VkImageView depth_v,
-                       float step_sz, float zfar, float is_ssr) {
+                       float step_sz, float zfar, float znear, float is_ssr) {
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
     img_barrier(cb, src_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     img_barrier(cb, dst_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
-    float pc[8] = {(float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh, step_sz, zfar, is_ssr > 0.5f ? 0.025f : 0.04f, is_ssr};
+    float pc[12] = {(float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh, step_sz, zfar, is_ssr > 0.5f ? 0.025f : 0.04f, is_ssr,
+                    znear};
     VkDescriptorImageInfo d0 = {R.near_samp, src_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo d1 = {R.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo d2 = {VK_NULL_HANDLE, dst_v, VK_IMAGE_LAYOUT_GENERAL};
@@ -333,6 +335,7 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     if (!j->scene.img || !j->depth.img || !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT)) return;
     float px = j->pc[0], py = j->pc[1], zfar = j->pc[2];
     if (!(px > 0.0f) || !(py > 0.0f) || !(zfar > 1.0f)) return;
+    float znear = vk_depth_near(j->fr.znear);
 
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&R.lock);
@@ -408,7 +411,7 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
                         ssr_steps[s.ssr_q], (float)R.fw, (float)R.fh, (float)(fr & 63),
                         j->view[0], j->view[1], j->view[2], env_v ? 1.0f : 0.0f,
                         j->view[4], j->view[5], j->view[6], s.debug == 4 && env_v ? 1.0f : 0.0f,
-                        j->view[8], j->view[9], j->view[10], 0};
+                        j->view[8], j->view[9], j->view[10], znear};
         VkDescriptorImageInfo d0 = {R.lin_samp, R.sc_view, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo d1 = {R.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo d2 = {R.near_samp, hiz_v ? hiz_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
@@ -447,8 +450,9 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
                     ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
         img_barrier(cb, R.ssr_h[dst], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                     ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
-        float pt[24] = {px, py, zfar, hist_ok ? 1.0f : 0.0f, (float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh};
+        float pt[28] = {px, py, zfar, hist_ok ? 1.0f : 0.0f, (float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh};
         memcpy(pt + 8, j->reproj, 16 * sizeof(float));
+        pt[24] = znear;
         VkDescriptorImageInfo t0 = {R.near_samp, R.ssr_a_view, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo t2 = {R.lin_samp, R.ssr_h_view[R.shist], VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo t3 = {VK_NULL_HANDLE, R.ssr_h_view[dst], VK_IMAGE_LAYOUT_GENERAL};
@@ -466,8 +470,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         vkCmdDispatch(cb, hgx, hgy, 1);
         R.shist = dst, R.shist_frame = now;
 
-        run_atrous(cb, R.ssr_h[dst], R.ssr_h_view[dst], R.ssr_b, R.ssr_b_view, depth_v, 1.0f, zfar, 1.0f);
-        run_atrous(cb, R.ssr_b, R.ssr_b_view, R.ssr_a, R.ssr_a_view, depth_v, 2.0f, zfar, 1.0f);
+        run_atrous(cb, R.ssr_h[dst], R.ssr_h_view[dst], R.ssr_b, R.ssr_b_view, depth_v, 1.0f, zfar, znear, 1.0f);
+        run_atrous(cb, R.ssr_b, R.ssr_b_view, R.ssr_a, R.ssr_a_view, depth_v, 2.0f, zfar, znear, 1.0f);
         vk_prof_end(cb, &p_sd, 3);
         img_barrier(cb, R.ssr_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                     CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
@@ -485,7 +489,7 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         float pc[16] = {px, py, zfar, s.ssgi_bounce,
                         (float)R.hw, (float)R.hh, 1.0f / (float)R.hw, 1.0f / (float)R.hh,
                         gi_rays[s.ssgi_q], gi_steps[s.ssgi_q], (float)R.fw, (float)R.fh,
-                        (float)(fr & 63), normal_v ? 1.0f : 0.0f, 0, 0};
+                        (float)(fr & 63), normal_v ? 1.0f : 0.0f, znear, 0};
         VkDescriptorImageInfo d0 = {R.lin_samp, R.sc_view, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo d1 = {R.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo d2 = {R.near_samp, hiz_v ? hiz_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
@@ -516,8 +520,9 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
                     ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
         img_barrier(cb, R.gi_h[dst], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                     ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
-        float pt[24] = {px, py, zfar, hist_ok ? 1.0f : 0.0f, (float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh};
+        float pt[28] = {px, py, zfar, hist_ok ? 1.0f : 0.0f, (float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh};
         memcpy(pt + 8, j->reproj, 16 * sizeof(float));
+        pt[24] = znear;
         VkDescriptorImageInfo t0 = {R.near_samp, R.gi_a_view, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo t2 = {R.lin_samp, R.gi_h_view[R.hist], VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorImageInfo t3 = {VK_NULL_HANDLE, R.gi_h_view[dst], VK_IMAGE_LAYOUT_GENERAL};
@@ -533,9 +538,9 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         vkCmdDispatch(cb, hgx, hgy, 1);
         R.hist = dst, R.hist_frame = now;
 
-        run_atrous(cb, R.gi_h[dst], R.gi_h_view[dst], R.gi_b, R.gi_b_view, depth_v, 1.0f, zfar, 0.0f);
-        run_atrous(cb, R.gi_b, R.gi_b_view, R.gi_a, R.gi_a_view, depth_v, 2.0f, zfar, 0.0f);
-        run_atrous(cb, R.gi_a, R.gi_a_view, R.gi_b, R.gi_b_view, depth_v, 4.0f, zfar, 0.0f);
+        run_atrous(cb, R.gi_h[dst], R.gi_h_view[dst], R.gi_b, R.gi_b_view, depth_v, 1.0f, zfar, znear, 0.0f);
+        run_atrous(cb, R.gi_b, R.gi_b_view, R.gi_a, R.gi_a_view, depth_v, 2.0f, zfar, znear, 0.0f);
+        run_atrous(cb, R.gi_a, R.gi_a_view, R.gi_b, R.gi_b_view, depth_v, 4.0f, zfar, znear, 0.0f);
         vk_prof_end(cb, &p_gd, 4);
         img_barrier(cb, R.gi_b, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                     CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
@@ -546,8 +551,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     VkProfSpan p_ap = vk_prof_begin(cb, PROF_SSRT_APPLY);
-    float pc_a[8] = {(float)R.fw, (float)R.fh, (float)R.hw, (float)R.hh,
-                     do_ssr ? 1.0f : 0.0f, do_gi ? s.ssgi_bounce : 0.0f, zfar, (float)s.debug};
+    float pc_a[12] = {(float)R.fw, (float)R.fh, (float)R.hw, (float)R.hh,
+                      do_ssr ? 1.0f : 0.0f, do_gi ? s.ssgi_bounce : 0.0f, zfar, (float)s.debug, znear};
     VkDescriptorImageInfo a0 = {R.near_samp, R.ssr_a_view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo a1 = {R.near_samp, gi_final_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo a2 = {R.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};

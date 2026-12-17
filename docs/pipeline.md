@@ -38,7 +38,7 @@ world's tonemap from those.
 | G-buffer slot 1 | RGBA8 sRGB | albedo |
 | G-buffer slot 3 | RGBA8 | the packed shading normal and the smoothness (missing in some eight-slot passes) |
 | Scene colour | B10G11R11 float | linear HDR light; the lighting composites into it and everything up to the bloom draws on it |
-| Linear depth | R32F | view distance / far plane; the sky is 1.0 |
+| Linear depth | R32F | (view depth − near plane) / (far plane − near plane): 0 at the near plane (1 m in the open world), 1.0 at the far plane (25000 m) and for the sky. The view depth is `d * (zfar - znear) + znear` |
 | Hardware depth | D32F | the G-buffer's depth |
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
 | Lighting target 0 | RGBA8, half size | alpha is the sun's visibility |

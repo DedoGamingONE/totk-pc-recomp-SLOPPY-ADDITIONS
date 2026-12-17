@@ -2504,6 +2504,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
     static const struct { const char *setting; UiTextId label; } kHotkeys[] = {
         {"TOTK_SCREENSHOT_KEY", UI_MENU_SCREENSHOT_KEY},
         {"TOTK_FREECAM_KEY", UI_MENU_FREECAM_KEY},
+        {"TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
@@ -2528,6 +2529,24 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
     if (a < 0 || !input_action_name(a)) return nullptr;
     snprintf(note, size, menu_text(UI_MENU_WALK_KEY_TAKEN), input_action_name(a));
     return note;
+}
+
+// 1 when another port hotkey of key_taken's list names the same key as setting (a Switch binding does not count).
+static int port_key_taken(const char *setting) {
+    static const char *const kHotkeys[] = {
+        "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
+        "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
+        "TOTK_WORLD_LIGHT_KEY",
+    };
+    const char *cur = cfg_value(setting);
+    int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
+    if (key == KEY_NONE) return 0;
+    for (const char *other : kHotkeys) {
+        if (!strcmp(other, setting)) continue;
+        const char *v = cfg_value(other);
+        if ((!*v || !strcasecmp(v, "none") ? KEY_NONE : input_key_id(v)) == key) return 1;
+    }
+    return 0;
 }
 
 // Parse a gamepad combo string without logging (for conflict detection and summary formatting).
@@ -2560,6 +2579,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
     static const struct { const char *setting; UiTextId label; } kPadHotkeys[] = {
         {"TOTK_SCREENSHOT_PAD", UI_MENU_SCREENSHOT_PAD},
         {"TOTK_FREECAM_PAD", UI_MENU_FREECAM_PAD},
+        {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
@@ -2667,6 +2687,21 @@ static void row_freecam_key(void) {
     binds_key_row("TOTK_FREECAM_KEY", UI_MENU_FREECAM_KEY, UI_MENU_FREECAM_KEY_DESC,
                   freecam_available() ? key_taken("TOTK_FREECAM_KEY", note, sizeof note)
                                       : menu_text(why));
+}
+
+// The teleport key acts only while the free camera flies, where the game gets no keys: its Switch binding (T is Y in
+// play) is no clash, so only another port hotkey on the same key is noted.
+static void row_freecam_warp_key(void) {
+    int supported = rt_game_version == 121 || rt_game_version == 143;
+    UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+    static char note[64];
+    const char *taken = nullptr;
+    if (freecam_available()) {
+        taken = key_taken("TOTK_FREECAM_WARP_KEY", note, sizeof note);
+        if (taken && !port_key_taken("TOTK_FREECAM_WARP_KEY")) taken = nullptr;
+    }
+    binds_key_row("TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY, UI_MENU_FREECAM_WARP_KEY_DESC,
+                  freecam_available() ? taken : menu_text(why));
 }
 
 static void row_color_bypass_key(void) {
@@ -2956,6 +2991,25 @@ static void tab_keybinds(float scale) {
     }
     row_freecam_key();
     {
+        int supported = rt_game_version == 121 || rt_game_version == 143;
+        UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+        static const char *const combos[] = {"zl+zr+south", "zl+zr+east", "l+r+south", "none"};
+        static const int pads[][3] = {{PAD_ZL, PAD_ZR, PAD_SOUTH}, {PAD_ZL, PAD_ZR, PAD_EAST}, {PAD_L, PAD_R, PAD_SOUTH}};
+        enum { N = sizeof combos / sizeof *combos };
+        static char shown[N - 1][128], note[64];
+        const char *names[N];
+        for (int i = 0; i < N - 1; i++) {
+            snprintf(shown[i], sizeof shown[i], "%s + %s + %s", binds_pad_label(pads[i][0]), binds_pad_label(pads[i][1]),
+                     binds_pad_label(pads[i][2]));
+            names[i] = shown[i];
+        }
+        names[N - 1] = menu_text(UI_MENU_OFF);
+        if (!freecam_available()) opt_disable_next(why);
+        opt_choice_list("TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD, combos, names, N, UI_MENU_FREECAM_WARP_PAD_DESC,
+                        -1, freecam_available() ? pad_taken("TOTK_FREECAM_WARP_PAD", note, sizeof note) : nullptr);
+    }
+    row_freecam_warp_key();
+    {
         static const char *const combos[] = {"none", "guide", "capture", "l+r"};
         static char lr[128], note[64];
         snprintf(lr, sizeof lr, "%s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R));
@@ -3006,7 +3060,8 @@ static void tab_keybinds(float scale) {
     row_walk_key();
     if (opt_button("##hotkeys_reset", UI_MENU_HOTKEYS_RESET, UI_MENU_HOTKEYS_RESET_DESC)) {
         static const char *const kReset[] = {
-            "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "COLOR_BYPASS_PAD",
+            "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "FREECAM_WARP_PAD", "FREECAM_WARP_KEY",
+            "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD",

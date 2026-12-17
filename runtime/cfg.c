@@ -210,6 +210,7 @@ static const char *const known[] = {
     "CRIT_OUT",
     "CURSOR_KEY",
     "DEMOTE",
+    "DEPTH_NEAR",
     "DESCEND",
     "DESC_TEMPLATE",
     "DESWIZZLE",
@@ -309,6 +310,8 @@ static const char *const known[] = {
     "FREECAM_TIME_SCALE",
     "FREECAM_TIME_SCOPE",
     "FREECAM_TURN_SPEED",
+    "FREECAM_WARP_KEY",
+    "FREECAM_WARP_PAD",
     "FREEZE_IDLE",
     "FREE_CORES",
     "FSR3_DEBUG",
@@ -365,6 +368,7 @@ static const char *const known[] = {
     "HUD_TOGGLE_PAD",
     "HUD_WIDTH",
     "HWRT",
+    "HWRT_AB",
     "HWRT_CASCADES",
     "HWRT_CASTERS",
     "HWRT_DEBUG",
@@ -834,6 +838,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATCH", "input"},
     {"FREECAM_PAD", "input"},
     {"FREECAM_KEY", "input"},
+    {"FREECAM_WARP_PAD", "input"},
+    {"FREECAM_WARP_KEY", "input"},
     {"HUD_TOGGLE_AUTO", "input"},
     {"HUD_TOGGLE_KEY", "input"},
     {"HUD_TOGGLE_PAD", "input"},
@@ -1095,6 +1101,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATH_LOOP", "input"},
     {"FREECAM_PATH_EASE", "input"},
     {"DOF_ENABLE", "display"},
+    {"DEPTH_NEAR", "display"},
     {"DOF_FOCUS_MODE", "display"},
     {"DOF_FOCUS_DIST", "display"},
     {"DOF_APERTURE", "display"},
@@ -1256,6 +1263,9 @@ static const CfgMeta metas[] = {
     {"FREECAM_PATCH", "0", "0|1", RESTART},
     {"FREECAM_PAD", "capture", NULL, LIVE},
     {"FREECAM_KEY", "none", NULL, LIVE},
+    // freecam.c freecam_warp_request: the combo and key that teleport Link to the flying free camera
+    {"FREECAM_WARP_PAD", "zl+zr+south", NULL, LIVE},
+    {"FREECAM_WARP_KEY", "t", NULL, LIVE},
     // input.c / freecam.c: the manual HUD hide — the key and gamepad combo that hide or show the game HUD for
     // screenshots, and the auto-follow that hides it while the free camera is on (on by default)
     {"HUD_TOGGLE_AUTO", "1", "0|1", LIVE},
@@ -1306,6 +1316,7 @@ static const CfgMeta metas[] = {
     // vk_exec.c: 1 keeps a submission with fewer than 10 draws per inline uniform update in one stream; ab is on in
     // the B blocks of TOTK_AB.
     {"SKIP_DENSE_UB_CHUNKS", "1", "0|1|ab", RESTART},
+    {"DEPTH_NEAR", "1", "0|1|ab", RESTART},   // vk_frame.c vk_depth_near: the near plane in the effects' depth
     // With REPLAY_ASYNC: 0 drains the replay queue at nvnMemoryPoolFinalize / nvnTextureWriteTexels as before
     // (vk_backend.c vk_be_pool_fini, vk_be_write_texels) instead of queueing the teardown or the image write.
     {"REPLAY_QUEUE_POOL_FINI", "1", "0|1", RESTART},
@@ -1491,13 +1502,13 @@ static const CfgMeta metas[] = {
     {"HWRT", "off", "off|rtao|shadows|both", RESTART},
     {"HWRT_STRENGTH", "100", "0..150", LIVE},
     {"HWRT_SOFTNESS", "35", "0..100", LIVE},
-    {"HWRT_DEBUG", "0", "0..20", LIVE},
+    {"HWRT_DEBUG", "0", "0..21", LIVE},
     {"HWRT_TEMPORAL", "0", "0|1", LIVE},
     {"HWRT_GI", "0", "0|1", LIVE},
     {"HWRT_SHADOW_DIST", "60", "20..150", LIVE},
-    {"HWRT_CASTERS", "1", "0|1", LIVE},
+    {"HWRT_CASTERS", "0", "0|1", LIVE},
     {"HWRT_CASCADES", "15", "0..15", LIVE},
-    {"RT_STATIC_CACHE", "1", "0|1", LIVE},
+    {"RT_STATIC_CACHE", "0", "0|1", LIVE},
     {"RT_ALPHA_TEST", "1", "0|1", LIVE},
     {"RT_ALPHA_CUT", "50", "0..100", LIVE},
     {"RT_MV", "1", "0|1", LIVE},
