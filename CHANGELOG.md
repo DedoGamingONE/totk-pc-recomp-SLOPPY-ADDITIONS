@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Texture packs tab shows when a pack is short of memory:** under Memory, a line says how much texture memory
+  this start asked for and how much the game got. When it got less, the line turns red, warns that the game may start
+  its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
+  texture heap is above 0 and its limit also cut the pack's own request, or game 1.2.1's 4 GiB texture memory limit.
+  The log has the same numbers.
 - **Ultrawide and tall maps show every name on 1.2.1 too:** on a screen that isn't 16:9, the full map now draws
   place names, caves, dungeons, Koroks and Zonai reliefs out to its edges on game 1.2.1, as it already did on 1.4.3.
   The resolution code switches it on by itself (`map_view_patch`).

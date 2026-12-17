@@ -338,6 +338,11 @@ memory pool by up to twice the applied increase. It serves the game's own heap t
 `resolution: mod <name> ships a HeapDef with TextureHeap ...`). Nothing needs to be set. For a pack without such a file
 that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 4096 MiB).
 
+The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
+A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
+resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
+(set it back to 0), or game 1.2.1's 4 GiB limit. The log says it as `resolution: the texture heap gets ... KiB short`.
+
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of
 textures in memory (4.5 GB of game memory pools against 1.2 GB without it). Other packs are not tested and come with no

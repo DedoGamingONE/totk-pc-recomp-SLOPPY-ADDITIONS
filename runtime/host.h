@@ -342,6 +342,11 @@ uint64_t res_heap_extra_bytes(void);                       // added to the appli
 uint64_t res_heap_extra_kib(void);                         // added to the HeapDef texture heap and its parent; 0 = none
 uint64_t res_tex_heap_extra_bytes(void);                   // TOTK_TEX_HEAP_EXTRA_MB: added to the application pool and
                                                            // the heap cap (mem_init), 2 MiB steps; 0 = none
+// Why the texture heap got less than it asked for (res_tex_heap_status): the setting held to the heap budget left by
+// the resolution, shadow map and grass range; that cap cutting an enabled pack's own larger request too; the 4 GiB
+// pool of game 1.1.0 and 1.2.1's texture loader.
+enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32 };
+int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib);   // RES_TEX_*; KiB this start asked and got
 int res_heapdef_tex_grown(const void *in, size_t n);       // the HeapDef table (.byml.zs) grows TextureHeap over the
                                                            // shipped size (an HD texture pack's)
 int res_heapdef_plain(const void *in, size_t n);           // a readable HeapDef table whose TextureHeap is not
