@@ -281,10 +281,14 @@ def find_paint(rgb: np.ndarray, g: int) -> tuple[np.ndarray, int]:
     return (imgops.dilate_disk(m, grow) if m.any() else m).astype(np.float32), hits
 
 
-def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14) -> np.ndarray:
+def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14, skin: np.ndarray | None = None) -> np.ndarray:
     """img with area (float, 1 inside) replaced by the Gaussian-weighted mean of the pixels around it (wider
-    kernels where the first finds too few), blended in over a feathered edge."""
+    kernels where the first finds too few), blended in over a feathered edge. With skin (float, 1 on the UV islands),
+    the mean takes only island texels away from the island edges and nothing outside the islands changes, so the
+    background around the islands is never averaged into a stroke near an edge."""
     keep = 1 - area
+    if skin is not None:
+        keep = keep * imgops.erode_box((skin > 0.5).astype(np.uint8), 5)
     src = img * keep[..., None]
     num = imgops.gaussian(src, sigma)
     den = imgops.gaussian(keep, sigma)[..., None]
@@ -295,6 +299,8 @@ def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14) -> np.ndarray:
         num = np.where(thin, imgops.gaussian(src, s), num)
         den = np.where(thin, imgops.gaussian(keep, s)[..., None], den)
     soft = np.clip(imgops.gaussian(area, 3)[..., None] * 1.6, 0, 1)
+    if skin is not None:
+        soft = soft * skin[..., None]
     return img * (1 - soft) + num / np.maximum(den, 1e-4) * soft
 
 
@@ -418,6 +424,9 @@ def main(argv: list[str] | None = None) -> int:
     if ref.shape[:2] != (2048, 2048):
         print(f"{alb0.name} is {ref.shape[1]}x{ref.shape[0]}, the boxes are for 2048x2048; nothing written")
         return 2
+    # the UV islands: ZGW's background around them is black (find_strokes takes the same cut); every skin tone
+    # shares this layout, so the lightest one decides
+    skin = (ref[..., :3].astype(np.float32).mean(2) > 20).astype(np.float32)
     found = find_strokes(ref, [g for g in groups if g in GROUPS])
     masks = {}
     for g in [g for g in groups if g in GROUPS]:
@@ -439,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
     paint = []
     clean_ref = ref[..., :3].astype(np.float32)
     if area is not None:
-        clean_ref = fill(clean_ref, area)
+        clean_ref = fill(clean_ref, area, skin=skin)
     for g in [g for g in groups if g in PAINT]:
         m, hits = find_paint(clean_ref, g)
         need = len(PAINT[g][1]) if known else 1
@@ -458,9 +467,9 @@ def main(argv: list[str] | None = None) -> int:
             return f"{path.name}: {img.shape[1]}x{img.shape[0]}, left as ZGW has it"
         rgb = img[..., :3].astype(np.float32)
         if area is not None:
-            rgb = fill(rgb, area)
+            rgb = fill(rgb, area, skin=skin)
         for m, share in paint:
-            rgb = rgb + share * (fill(rgb, m) - rgb)
+            rgb = rgb + share * (fill(rgb, m, skin=skin) - rgb)
         new = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
         if a.size != 2048:
             new = np.clip(imgops.resize_up(new, a.size, a.size, "lanczos") + 0.5, 0, 255).astype(np.uint8)

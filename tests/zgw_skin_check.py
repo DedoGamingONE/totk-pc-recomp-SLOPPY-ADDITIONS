@@ -158,6 +158,18 @@ class Strokes(unittest.TestCase):
         out = zgw_skin.fill(skin, m)
         self.assertLess(np.abs(out[280:345, 880:1170] - (160, 120, 95)).max(), 3)
 
+    def test_fill_stays_on_the_island(self):
+        import zgw_skin
+        img = np.zeros((128, 128, 3), np.float32)
+        img[:, 40:] = (160, 120, 95)                   # an island on ZGW's black background
+        skin = (img.mean(2) > 20).astype(np.float32)
+        img[50:70, 42:60] = (120, 90, 70)               # a stroke right at the island's edge
+        area = np.zeros((128, 128), np.float32)
+        area[46:74, 38:64] = 1                          # its fill area reaches past the edge
+        out = zgw_skin.fill(img, area, sigma=6, skin=skin)
+        self.assertTrue((out[:, :40] == 0).all())                               # the background stays black
+        self.assertLess(np.abs(out[50:70, 40:60] - (160, 120, 95)).max(), 3)    # no black pulled into the skin
+
     def test_finds_the_blush_hatching(self):
         import zgw_skin
         face = np.full((512, 512, 4), 255, np.uint8)
