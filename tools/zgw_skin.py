@@ -1,9 +1,9 @@
 """Clean and upgrade ZGW's skin textures for Zelda from the player's own ZGW files.
 
-ZGW paints anatomy strokes (neck tendons, collarbones, chest and rib curves, hip lines, flank lines, shoulder-blade
-arcs, elbow and knee marks) into the colour of Zelda's skin, ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the
-port's lighting they read as dark pen lines (docs/agents/symptoms.md). This tool reads the player's ZGW files and
-writes a small mod that loads above ZGW:
+ZGW paints anatomy strokes (neck tendons, collarbones, curves under the breasts, ribs, waist lines, the spine, marks
+beside it and at the top of the buttock cleft, knee and elbow marks) into the colour of Zelda's skin,
+ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as dark pen lines
+(docs/agents/symptoms.md). This tool reads the player's ZGW files and writes a small mod that loads above ZGW:
 
 - colour: the chosen stroke groups are filled from the skin around them (a normalised Gaussian fill with a feathered
   edge, which also takes the light rim beside each stroke), the same mask in every variant; then the painted light
@@ -57,17 +57,20 @@ KNOWN_ALB0 = {"29b39a7f913c97792352efaf87c1ae94094ba84c9014294b689714207292e8c3"
 
 # Stroke groups on the 2048 layout: boxes (x0, y0, x1, y1) a stroke's centroid must fall in, the smallest bounding
 # side a stroke has (to leave nipples, navel and fingers out), the fill radius, and the shape the normal map gets
-# back (+1 ridge, -1 groove, 0 none).
+# back (+1 ridge, -1 groove, 0 none). The names say where each group's strokes lie on the body: the layout was mapped
+# to the body mesh (bind pose) with ZGW's own UVs. The back is split at the spine, one half beside each side of the
+# chest; the arms lie at the bottom centre and the legs along the left and right edges.
 GROUPS = {
     1: ("neck tendons", [(975, 100, 1075, 192)], 40, 11, +1),
     2: ("collarbones", [(930, 195, 1115, 262)], 30, 15, +1),
-    3: ("under-breast curves", [(840, 360, 1210, 485)], 80, 11, -1),
+    3: ("curves under the breasts", [(840, 360, 1210, 485)], 80, 11, -1),
     4: ("ribs below the chest", [(880, 490, 1170, 532)], 30, 11, -1),
-    5: ("hip lines beside the navel", [(825, 625, 1222, 672)], 30, 11, -1),
-    6: ("long flank lines", [(465, 255, 660, 635), (1390, 255, 1585, 635)], 100, 11, -1),
-    7: ("shoulder-blade arcs", [(545, 300, 632, 345), (1415, 300, 1502, 345)], 40, 11, +1),
-    8: ("elbow and inner-arm marks", [(480, 600, 632, 712), (1418, 600, 1572, 712)], 12, 9, 0),
-    9: ("knee marks", [(200, 1535, 500, 1645), (830, 1600, 1215, 1645), (1540, 1535, 1840, 1645)], 18, 9, 0),
+    5: ("waist lines beside the belly", [(825, 625, 1222, 672)], 30, 11, -1),
+    6: ("the line down the spine", [(465, 255, 660, 635), (1390, 255, 1585, 635)], 100, 11, -1),
+    7: ("arcs beside the top of the spine", [(545, 300, 632, 345), (1415, 300, 1502, 345)], 40, 11, +1),
+    8: ("marks at the top of the buttock cleft", [(480, 600, 632, 712), (1418, 600, 1572, 712)], 12, 9, 0),
+    9: ("marks on the knees and behind the elbows",
+        [(200, 1535, 500, 1645), (830, 1600, 1215, 1645), (1540, 1535, 1840, 1645)], 18, 9, 0),
 }
 
 # Painted light on the 2048 layout, found after the strokes are filled: boxes, what is taken (light: brighter than
