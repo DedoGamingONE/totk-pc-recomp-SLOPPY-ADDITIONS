@@ -240,6 +240,9 @@ static struct {
     // depends on the second: declaring GENERAL for an image that was never initialized is what produced the layout
     // validation error when this was first attempted.
     int hist_valid;
+    // 1 when the image at hist_parity was written by the frame before this one: a frame on which the pass did not run
+    // (a debug view, the setting off) leaves a history that belongs to an older camera and must not be read.
+    int hist_valid_frame;
     VkBuffer cam_buf;                 // the temporal pass's camera block: basis, position, previous rows
     VmaAllocation cam_alloc;
     void *cam_ptr;
@@ -346,7 +349,9 @@ static int ensure_raw_img(VkCtx *c, uint32_t w, uint32_t h) {
         }
     }
     // The temporal pass needs the camera: this frame's rigid inverse to unproject, and last frame's rows to reproject.
+    // New images hold nothing yet: their first use starts from an undefined layout and reads no history.
     H.have_prev_cam = 0;
+    H.hist_valid = 0, H.hist_valid_frame = 0;
     if (!H.cam_buf) {
         VkBufferCreateInfo bci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 128,
                                   .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT};
@@ -924,9 +929,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
             double u = 100.0 * (double)prev_stats[12] / n;
             double h = 100.0 * (double)prev_stats[13] / n;
             double d = 100.0 * (double)prev_stats[14] / n;
-            double ni = 100.0 * (double)prev_stats[15] / n;
             double mean_px = prev_stats[12] ? ((double)prev_stats[11] / 16.0) / (double)prev_stats[12] : 0.0;
-            double rough_ratio = prev_stats[17] ? (double)prev_stats[16] / (double)prev_stats[17] : 0.0;
             double rows_diff = 0.0;
             if (cam) for (int k = 0; k < 12; k++) {
                 double dv = fabs((double)H.prev_rows[k] - (double)cam->view[k]);
@@ -945,7 +948,8 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
             }
             rt_log("vk_hwrt: 10C cam: max |prev_rows - view| = %.6f, prev px/py %.4f/%.4f, cur %.4f/%.4f",
                    rows_diff, (double)H.prev_px, (double)H.prev_py, (double)j->pc[0], (double)j->pc[1]);
-            rt_log("vk_hwrt: 10C temporal: reprojectable %.1f%%, had history %.1f%%, passed depth %.1f%%, mean disp %.2f px, roughness history/raw %.3f of %u px", u, h, d, mean_px, rough_ratio, (unsigned)(H.hw * H.hh));
+            rt_log("vk_hwrt: temporal: history position on screen %.1f%%, had history %.1f%%, accepted %.1f%%, mean move %.2f px of %u px",
+                   u, h, d, mean_px, (unsigned)(H.hw * H.hh));
         }
     }
 
@@ -1181,29 +1185,34 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
         }
     }
 
-    if (temporal_on && H.p_temporal && H.hist_ready && H.cam_ptr && cam) {
+    // The other debug views are written by the trace pass in place of the signal, and blending those over frames would
+    // show something else than what they measure: the pass runs for the picture and for its own views (12..14) only.
+    const int temporal_run = temporal_on && H.p_temporal && H.hist_ready && H.cam_ptr && cam &&
+                             (s.debug == 0 || (s.debug >= 12 && s.debug <= 14));
+    if (!temporal_run) H.have_prev_cam = 0, H.hist_valid_frame = 0;
+    if (temporal_run) {
         const int rd = H.hist_parity & 1, wr = rd ^ 1;
-        RtCamInv ci;
-        rt_cam_inv_from_rows(&ci, cam->view);
+        // One rigid transform from this frame's view space straight into the previous frame's: rows of Rp * R^T with
+        // the translation Rp * pos + tp, where pos = -R^T * t is this camera's position. Worked out in double here,
+        // because the positions are thousands of metres from the origin and the difference between two frames is
+        // what matters; the shader then never handles a world position. (An earlier version uploaded the rows of R
+        // where the shader expected R^T, which threw every history sample off the screen or onto another surface.)
         float *cbuf = (float *)H.cam_ptr;
+        const float *cv = cam->view, *pv = H.have_prev_cam ? H.prev_rows : cam->view;
+        double pos[3];
+        for (int r = 0; r < 3; r++)
+            pos[r] = -((double)cv[0 * 4 + r] * cv[3] + (double)cv[1 * 4 + r] * cv[7] + (double)cv[2 * 4 + r] * cv[11]);
         for (int r = 0; r < 3; r++) {
-            cbuf[r * 4 + 0] = ci.basis[0 * 3 + r];
-            cbuf[r * 4 + 1] = ci.basis[1 * 3 + r];
-            cbuf[r * 4 + 2] = ci.basis[2 * 3 + r];
-            cbuf[r * 4 + 3] = 0.0f;
+            for (int k = 0; k < 3; k++)
+                cbuf[r * 4 + k] = (float)((double)pv[r * 4 + 0] * cv[k * 4 + 0] + (double)pv[r * 4 + 1] * cv[k * 4 + 1] +
+                                          (double)pv[r * 4 + 2] * cv[k * 4 + 2]);
+            cbuf[r * 4 + 3] = (float)((double)pv[r * 4 + 0] * pos[0] + (double)pv[r * 4 + 1] * pos[1] +
+                                      (double)pv[r * 4 + 2] * pos[2] + (double)pv[r * 4 + 3]);
         }
-        cbuf[12] = ci.pos[0], cbuf[13] = ci.pos[1], cbuf[14] = ci.pos[2], cbuf[15] = 0.0f;
-        // DEBUG=5 is the negative control for the ghosting question: feeding this frame's own rows as "previous" makes
-        // reprojection identity, so a moving camera must misalign the history. If the raw-vs-filtered difference does not
-        // grow under that, the metric cannot see misalignment and no ghosting claim may rest on it.
-        const int identity_reproj = (s.debug == 5);
-        for (int i = 0; i < 12; i++)
-            cbuf[16 + i] = identity_reproj ? cam->view[i]
-                        : H.have_prev_cam ? H.prev_rows[i] : cam->view[i];
-        cbuf[28] = identity_reproj ? j->pc[0] : H.have_prev_cam ? H.prev_px : j->pc[0];
-        cbuf[29] = identity_reproj ? j->pc[1] : H.have_prev_cam ? H.prev_py : j->pc[1];
-        cbuf[30] = j->pc[0];
-        cbuf[31] = j->pc[1];
+        cbuf[12] = H.have_prev_cam ? H.prev_px : j->pc[0];
+        cbuf[13] = H.have_prev_cam ? H.prev_py : j->pc[1];
+        cbuf[14] = j->pc[0];
+        cbuf[15] = j->pc[1];
         vmaFlushAllocation(c->vma, H.cam_alloc, 0, 128);
 
         // The history must SURVIVE between frames. Transitioning from UNDEFINED declares the previous contents
@@ -1247,12 +1256,13 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 7, .descriptorCount = 1,
              .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &bi_tstats}};
         rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_temporal, 0, 8, w_t);
-        float tmp_pc[12] = {(float)H.hw, (float)H.hh, H.have_prev_cam ? 1.0f : 0.0f, (float)s.debug,
-                            0.02f, 0.5f, 200.0f, 1.5f,
-                            // Albedo demodulation is implemented in the shader but OFF: with it on, the sky control
-                            // (which carries no ray-traced signal) moved from 1.003 to 0.637, so it is still touching
-                            // pixels it must not. Flip this to alb_view ? 1.0f : 0.0f once the control holds.
-                            0.0f, 0.0f, 0.0f, 0.0f};   // alpha floor/max, variance scale, sigma multiplier
+        // hwrt_temporal.comp PC: the half size, whether last frame's history may be read, the debug view; the weight
+        // of the new sample, the clamp width in standard deviations, the near and far planes (as the trace pass gets
+        // them); the relative distance difference that rejects a history tap.
+        float tmp_pc[12] = {(float)H.hw, (float)H.hh, (H.have_prev_cam && H.hist_valid_frame) ? 1.0f : 0.0f,
+                            (float)s.debug,
+                            0.15f, 1.5f, j->fr.znear, j->pc[2],
+                            0.10f, 0.0f, 0.0f, 0.0f};
         vkCmdPushConstants(cb, H.l_temporal, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tmp_pc, tmp_pc);
         vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);
         vk_prof_end(cb, &p_tmp, 1);
@@ -1263,6 +1273,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
         H.have_prev_cam = 1;
         H.hist_parity = wr;
         H.hist_valid = 1;   // from now on the contents are the accumulation
+        H.hist_valid_frame = 1;
         ex->recorded += 8;
         // The denoise pass samples what was just written, so the two must be ordered.
         img_barrier(cb, H.hist_img[wr], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
@@ -1271,7 +1282,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
 
     // The stats copy above happens before the temporal pass, so anything that pass adds is wiped by the next frame's
     // fill before the host ever sees it. A second copy after it keeps the acceptance counter.
-    if (temporal_on && H.p_temporal && H.hist_ready && H.cam_ptr) {
+    if (temporal_run) {
         mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                     VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
         VkBufferCopy bc_t2 = {0, 0, 80};
@@ -1288,8 +1299,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
         // Sample the accumulated signal when the temporal pass ran this frame, the raw one otherwise. This is the binding
         // that makes the temporal pass visible at all: while it pointed at the raw image, the pass could smooth perfectly and
         // the composite would never see it.
-        {H.near_samp, (temporal_on && H.p_temporal && H.have_prev_cam && H.hist_ready) ? H.hist_view[H.hist_parity]
-                                                                                     : H.raw_view, VK_IMAGE_LAYOUT_GENERAL},
+        {H.near_samp, temporal_run ? H.hist_view[H.hist_parity] : H.raw_view, VK_IMAGE_LAYOUT_GENERAL},
         {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
         {H.lin_samp, sun_view ? sun_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
         {H.near_samp, alb_view ? alb_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},

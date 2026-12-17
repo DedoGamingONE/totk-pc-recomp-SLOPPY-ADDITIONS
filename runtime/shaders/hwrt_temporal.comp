@@ -1,197 +1,145 @@
-// Phase 10C: temporal accumulation for the hardware RT signal (SVGF's core idea).
+// Temporal accumulation for the hardware ray tracing signal.
 //
-// The trace pass gives a handful of rays per pixel, so everything downstream is camera-locked noise. A spatial filter can
-// only smear that; blending with the previous frame's already-filtered result removes it.
+// The trace pass (hwrt_trace.comp) gives a few rays a pixel, so its three values - sun visibility in r, occlusion
+// visibility in g, the GI probe in b - are noisy and the noise changes every frame. The spatial filter after this pass
+// (hwrt_denoise.comp) can only smear that. Blending each pixel with what the same surface point had last frame removes it.
 //
-// Reprojection has two halves. The camera half is computed here from this frame's depth and the PREVIOUS frame's view rows -
-// the motion-vector buffer cannot supply it (measured: a camera pan leaves that buffer black, an animated object lights it
-// up). The object half comes from that buffer, added on top.
+// Per pixel:
+//   1. Rebuild the surface point from the game's linear depth, with the trace pass's own formulas (lin_z, view_pos), so
+//      both passes agree on where the surface is.
+//   2. Carry it into the previous frame's picture with the camera's movement between the two frames. Nothing tells
+//      this pass how an animated object moved; its pixels are handled by steps 3 and 4. The image on binding 2
+//      (vk_rt_mv.c) is not read: it is a second estimate of the same camera movement, and adding it measured a
+//      history position 170 pixels off with the camera at rest.
+//   3. Read the history there with four taps. A tap counts only when the view distance stored with it agrees with the
+//      distance this surface point had from the previous camera. That is the test for a surface that was hidden last
+//      frame, and it compares against last frame's depth, which is why the history carries it in alpha.
+//   4. Keep the history inside the range this frame's 3x3 neighbourhood allows, then blend.
 //
-// Convention, pinned by hwrt_trace.comp and proven by the CPU test in runtime/rt_matrix.h:
-//   view = (ndc.x * d / px, ndc.y * d / py, -d),  clip = (px * view.x, py * view.y, ?, -view.z)
-// The view matrix is rigid, so world comes from its transposed basis plus the camera position - never from inverting the
-// projection, which is singular.
+// History layout: rgb the filtered signal, a the view distance in metres of the surface it belongs to (0 = no entry).
+// The denoise pass reads rgb only.
 //
-// DEBUG: 1 reprojection offset, 2 history validity, 3 accumulated frames. Without one of those an artefact could not be
-// blamed on reprojection or on the filter.
+// Debug views (hwrt_debug; hwrt_denoise.comp shows them as written): 12 the reprojection offset (grey = none),
+// 13 history accepted (white) / rejected by distance (red) / nothing to read (black), 14 the accepted tap weight.
+// A debug view replaces the signal in the history's rgb, so it shows single frames and not an accumulation.
 
 #version 460
 #extension GL_EXT_scalar_block_layout : enable
 
-// DEBUG values start at 12 on purpose: hwrt_denoise.comp answers 1, 2 and 3 with its own views (sun, AO,
-// product), so a temporal view numbered there is shadowed and never displayed - which silently cost this feature
-// three rounds. 12 reprojection offset, 13 history validity, 14 accumulated frames, 15 the per-pixel A/B,
-// 16 the identity-reprojection control.
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(set = 0, binding = 0) uniform sampler2D u_raw;       // this frame's noisy term in r
-layout(set = 0, binding = 1) uniform sampler2D u_depth;     // linear depth in r, as the trace pass writes it
-layout(set = 0, binding = 2) uniform sampler2D u_mv;        // per-object motion in pixels (rg)
-layout(set = 0, binding = 3) uniform sampler2D u_history;   // previous filtered value: rgb signal, a frames
+layout(set = 0, binding = 0) uniform sampler2D u_raw;       // half size: this frame's r sun, g occlusion, b GI probe
+layout(set = 0, binding = 1) uniform sampler2D u_depth;     // full size: the game's linear depth, 0 near plane, 1 far plane
+layout(set = 0, binding = 3) uniform sampler2D u_history;   // half size: last frame's output of this pass
 layout(set = 0, binding = 4, rgba16f) writeonly uniform image2D u_out;
-layout(set = 0, binding = 6) uniform sampler2D u_albedo;   // scene albedo, for demodulation
-// The RtStats record the other RT passes share. Slot 11 (`pad2`) was spare; it now counts the pixels whose history
-// was accepted this frame, which is the number the ghosting question needs and the log can actually print.
+// The record the ray tracing passes share (hwrt_compact.comp). 11: sum of the reprojection distance in 1/16 pixel,
+// 12: pixels whose history position is on screen, 13: of those, with a history entry, 14: of those, accepted.
 layout(set = 0, binding = 7, std430) buffer RtStats { uint s[20]; } u_tstats;
 
 layout(set = 0, binding = 5, scalar) uniform Cam {
-    vec4 cur_basis[3];   // rows: world.x = dot(cur_basis[0].xyz, view) + cur_pos.x, and so on
-    vec4 cur_pos;        // camera position, w unused
-    vec4 prev_rows[3];   // previous view rows, row-major 3x4 (m00,m01,m02,tx)
+    vec4 to_prev[3];     // rows of the rigid transform from this frame's view space to the previous frame's (xyz, w = offset)
     vec4 proj;           // x, y: previous px, py; z, w: current px, py
 } cam;
 
 layout(push_constant, scalar) uniform PC {
-    vec4 viewport;       // x, y: size in pixels; z: history valid; w: debug mode
-    vec4 tuning;         // x: alpha min, y: alpha max, z: variance scale, w: sigma multiplier
-    vec4 flags;          // x: albedo demodulation on, rest unused
+    vec4 viewport;       // x, y: half size in pixels; z: 1 when a previous frame exists; w: debug view
+    vec4 tuning;         // x: weight of the new sample, y: clamp width in standard deviations,
+                         // z: the camera's near plane in metres, w: its far plane
+    vec4 flags;          // x: relative distance difference that rejects a history tap, rest unused
 } pc;
+
+// The view distance of a linear depth value (hwrt_trace.comp lin_z)
+float lin_z(float d) { return d * (pc.tuning.w - pc.tuning.z) + pc.tuning.z; }
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 isz = ivec2(pc.viewport.xy);
+    if (p.x >= isz.x || p.y >= isz.y) return;
     vec2 size = pc.viewport.xy;
-    if (float(p.x) >= size.x || float(p.y) >= size.y) return;
 
-    vec2 uv = (vec2(p) + 0.5) / size;
-    float depth = textureLod(u_depth, uv, 0.0).r;
-    float source = textureLod(u_raw, uv, 0.0).r;
+    vec3 src = texelFetch(u_raw, p, 0).rgb;
 
-    // Albedo demodulation: filter the SHADING, not the colour. A surface with a dark texture and a bright one beside it
-    // would otherwise pull the history toward an average of two different materials, which shows as smearing across
-    // texture boundaries. Dividing by the albedo luminance puts both on the same footing; the multiply at the end puts the
-    // colour back. When the albedo is unavailable the factor is 1 and the pass behaves exactly as before.
-    float alb = 1.0;
-    // Only where a surface exists: the sky has no albedo, and clamping its near-zero value would amplify the sky signal
-    // hugely and let the filter smooth it - which is what the control caught.
-    if (pc.flags.x > 0.5 && depth > 0.0 && depth < 0.999) {
-        vec3 a = textureLod(u_albedo, uv, 0.0).rgb;
-        alb = max(dot(a, vec3(0.2126, 0.7152, 0.0722)), 0.05);
-    }
-    float source_colour = source;   // for the debug view: the comparison must be in one space, not two
-    source /= alb;
+    // The full-size pixel the trace pass used for this half-size one (hwrt_trace.comp main)
+    ivec2 full = textureSize(u_depth, 0);
+    ivec2 fpx = min(p * 2, full - 1);
+    vec2 uv = (vec2(fpx) + 0.5) / vec2(full);
+    float z = max(lin_z(texelFetch(u_depth, fpx, 0).r), 0.05);
 
-    // ---- camera half: depth sample back to a world point, then into the previous frame's pixel
+    // ---- camera half: the surface point in this frame's view space (hwrt_trace.comp view_pos), then in the previous
+    // frame's view space and picture (hwrt_trace.comp world_to_uv with the previous projection)
     vec2 ndc = uv * 2.0 - 1.0;
-    vec3 view = vec3(ndc.x * depth / cam.proj.z, ndc.y * depth / cam.proj.w, -depth);
-    vec3 world = vec3(dot(cam.cur_basis[0].xyz, view) + cam.cur_pos.x,
-                      dot(cam.cur_basis[1].xyz, view) + cam.cur_pos.y,
-                      dot(cam.cur_basis[2].xyz, view) + cam.cur_pos.z);
-    vec3 prev_view = vec3(dot(cam.prev_rows[0].xyz, world) + cam.prev_rows[0].w,
-                          dot(cam.prev_rows[1].xyz, world) + cam.prev_rows[1].w,
-                          dot(cam.prev_rows[2].xyz, world) + cam.prev_rows[2].w);
-    bool in_front = prev_view.z < -1e-4;
-    float w_clip = -prev_view.z;
-    // Measured: sampling the same pixel instead of reprojecting passes the depth test 43.6 % of the time
-    // instead of 3.3 %, so the camera reconstruction displaces the sample. Removing the motion term as
-    // well passes almost all of it, so that term displaces it too - two faults, and they are additive.
-    vec2 prev_ndc = in_front ? vec2(cam.proj.x * prev_view.x / w_clip, cam.proj.y * prev_view.y / w_clip) : vec2(0.0);
+    vec3 view = vec3(ndc.x * z / cam.proj.z, -ndc.y * z / cam.proj.w, -z);
+    vec3 pv = vec3(dot(cam.to_prev[0].xyz, view) + cam.to_prev[0].w,
+                   dot(cam.to_prev[1].xyz, view) + cam.to_prev[1].w,
+                   dot(cam.to_prev[2].xyz, view) + cam.to_prev[2].w);
+    float zp = -pv.z;                       // the distance this point had from the previous camera
+    bool in_front = zp > 0.05;
+    vec2 prev_uv = in_front ? vec2(pv.x * cam.proj.x / zp, -pv.y * cam.proj.y / zp) * 0.5 + 0.5 : uv;
 
-    // ---- object half: the motion buffer carries kinematics only
-    // The motion buffer is full-resolution render pixels; this pass works in half-resolution coordinates, so the term
-    // has to be halved or it displaces the sample by twice the motion.
-    vec2 obj_mv = textureLod(u_mv, uv, 0.0).rg * 0.5;
-    vec2 reproj = (prev_ndc * 0.5 + 0.5) * size + obj_mv;
-    vec2 reproj_uv = reproj / size;
-    vec2 dpx = (reproj_uv - uv) * size;   // distance from this pixel to its history sample, in pixels
+    // The history position is this pixel's centre moved by how far the surface point moved. Taking the position of the
+    // surface point itself would be a quarter pixel off the centre (the trace pass samples the top left full-size pixel
+    // of each 2x2), and the picture would creep by that much every frame.
+    vec2 move = (prev_uv - uv) * size;
+    vec2 hp = vec2(p) + 0.5 + move;
+    bool usable = pc.viewport.z > 0.5 && in_front && hp.x > 0.0 && hp.y > 0.0 && hp.x < size.x && hp.y < size.y;
 
-    bool usable = pc.viewport.z > 0.5 && depth > 0.0 && in_front &&
-                  reproj_uv.x > 0.0 && reproj_uv.x < 1.0 && reproj_uv.y > 0.0 && reproj_uv.y < 1.0;
-
-    vec4 hist = usable ? textureLod(u_history, reproj_uv, 0.0) : vec4(0.0);
-
-    // Roughness on the same pixels, same frame: how much the accumulated signal varies between neighbours against how much
-    // the raw signal does. A filter that works makes the first smaller than the second. Scaled by 256 to stay in an integer.
-
-    bool accepted = usable && hist.a > 0.0;
-    // Which gate stopped this pixel. Three counters, not one, because "it was rejected" does not say where.
-    if (usable) atomicAdd(u_tstats.s[12], 1u);
-    if (accepted) atomicAdd(u_tstats.s[13], 1u);
-
-    // Disocclusion by depth agreement after reprojection.
-    if (accepted) {
-        float hist_depth = textureLod(u_depth, reproj_uv, 0.0).r;
-        // A relative test alone becomes absurdly strict where depth is small: with depth near 1e-3, 10 % is an absolute
-        // 1e-4, and a reprojection accurate to 0.01 px (measured) still "disagrees". Reject only when the difference is
-        // both relatively and absolutely large, which is what a disocclusion actually looks like.
-        float dz = abs(hist_depth - depth);
-        if (dz > 0.05 && dz / max(depth, 1e-3) > 0.10) accepted = false;
-        else atomicAdd(u_tstats.s[14], 1u);
+    // ---- history: four taps, each checked against the distance the surface had last frame
+    vec3 acc = vec3(0.0);
+    float wsum = 0.0;
+    bool had = false;
+    if (usable) {
+        vec2 f = hp - 0.5;
+        ivec2 b = ivec2(floor(f));
+        vec2 fr = f - vec2(b);
+        float tol = pc.flags.x * zp;
+        for (int i = 0; i < 4; i++) {
+            ivec2 o = ivec2(i & 1, i >> 1);
+            ivec2 q = b + o;
+            if (q.x < 0 || q.y < 0 || q.x >= isz.x || q.y >= isz.y) continue;
+            float w = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y);
+            vec4 h = texelFetch(u_history, q, 0);
+            if (h.a <= 0.0) continue;
+            had = true;
+            if (abs(h.a - zp) > tol) continue;
+            acc += h.rgb * w;
+            wsum += w;
+        }
     }
-    if (usable && length(dpx) < 1.0) atomicAdd(u_tstats.s[15], 1u);   // count of sub-pixel displacements
+    bool accepted = wsum > 1e-3;
 
-    // ---- spatial statistics of this frame's signal: the mean and the variance of the 3x3 neighbourhood.
-    // SVGF's weight comes from how noisy the pixel actually is, not from a fixed running average: a pixel whose
-    // neighbourhood disagrees wildly needs the history more, one in a clean flat area needs it less.
-    float m1 = 0.0, m2 = 0.0;
+    // ---- this frame's 3x3 neighbourhood: the range the history may keep
+    vec3 m1 = vec3(0.0), m2 = vec3(0.0);
     for (int dy = -1; dy <= 1; dy++)
         for (int dx = -1; dx <= 1; dx++) {
-            ivec2 q = clamp(p + ivec2(dx, dy), ivec2(0), ivec2(size) - 1);
-            float s = textureLod(u_raw, (vec2(q) + 0.5) / size, 0.0).r;
+            vec3 s = texelFetch(u_raw, clamp(p + ivec2(dx, dy), ivec2(0), isz - 1), 0).rgb;
             m1 += s;
             m2 += s * s;
         }
     m1 /= 9.0;
     m2 /= 9.0;
-    float var_cur = max(m2 - m1 * m1, 0.0);
+    vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0.0)));
 
-    // The history carries its own variance in g, so the estimate of "how noisy is this surface" is itself accumulated
-    // and does not jump frame to frame.
-    float var_hist = accepted ? hist.g : var_cur;
-    float var = 0.5 * var_hist + 0.5 * var_cur;
+    vec3 outv = src;
+    if (accepted) {
+        vec3 hist = acc / wsum;
+        // A history value outside what the neighbourhood shows now belongs to something that moved or changed. Where
+        // the signal is noisy the range is wide and the history passes; where it is flat the range closes on the new value.
+        hist = clamp(hist, m1 - pc.tuning.y * sd, m1 + pc.tuning.y * sd);
+        outv = mix(hist, src, pc.tuning.x);
+    }
 
-    // More variance -> smaller alpha -> more history. tuning.z scales variance into the weight.
-    float alpha = accepted ? clamp(1.0 / (1.0 + var * pc.tuning.z), pc.tuning.x, pc.tuning.y) : 1.0;
-    float filtered = accepted ? mix(hist.r, source, alpha) : source;
-    float frames = accepted ? min(hist.a + 1.0, 64.0) : 1.0;
-
-    // Keep the estimate within the neighbourhood's plausible range: mean +/- span, where span grows with the noise.
-    float span = pc.tuning.w * sqrt(max(var, 1e-8));
-    filtered = clamp(filtered, m1 - span, m1 + span);
-    filtered *= alb;    // back to colour space
+    if (usable) {
+        atomicAdd(u_tstats.s[12], 1u);
+        atomicAdd(u_tstats.s[11], uint(min(length(move), 255.0) * 16.0));
+    }
+    if (had) atomicAdd(u_tstats.s[13], 1u);
+    if (accepted) atomicAdd(u_tstats.s[14], 1u);
 
     int dbg = int(pc.viewport.w + 0.5);
-    vec3 colour;
-    if (dbg == 17) {
-        // 10D: the probe has its own channel in the four-channel signal now.
-        colour = vec3(textureLod(u_raw, uv, 0.0).b);
-    } else if (dbg == 12) {
-        vec2 off = (reproj - vec2(p)) / size;
-        colour = vec3(off.x * 8.0 + 0.5, off.y * 8.0 + 0.5, 0.5);
-    } else if (dbg == 13) {
-        colour = accepted ? vec3(1.0) : (usable ? vec3(1.0, 0.1, 0.1) : vec3(0.0));
-    } else if (dbg == 14) {
-        colour = vec3(frames / 64.0);
-    } else if (dbg == 15 || dbg == 16) {
-        // One pixel, both signals: R = this frame's raw value, G = the accumulated one, B = four times their difference.
-        // dbg 5 is the negative control: the C side feeds it identity reprojection, so the history is deliberately
-        // misaligned during motion and this same metric must get worse.
-        // Comparing two halves of the picture or two runs measures content or weather, not noise; this compares the same
-        // surface at the same instant.
-        colour = vec3(source_colour, filtered, clamp(abs(source_colour - filtered) * 4.0, 0.0, 1.0));
-    } else {
-        // g carries the variance into next frame's history, b carries the GI probe so the denoise can consume it.
-        colour = vec3(filtered, var, textureLod(u_raw, uv, 0.0).b);
-    }
+    if (dbg == 12) outv = vec3(move.x / size.x * 8.0 + 0.5, move.y / size.y * 8.0 + 0.5, 0.5);
+    else if (dbg == 13) outv = accepted ? vec3(1.0) : (had ? vec3(1.0, 0.1, 0.1) : vec3(0.0));
+    else if (dbg == 14) outv = vec3(wsum);
 
-    if (accepted) atomicAdd(u_tstats.s[11], 1u);
-    // frames is 1.0 on a rejected pixel, never 0: acceptance requires hist.a > 0, so storing 0 made rejection
-    // permanent - the history could never be primed and this pass was spatial-only from the day it first ran.
-    // Roughness on the same pixels in the same frame, but only where there is something to measure: the pixel must have
-    // been accepted, and its neighbour must have a live history entry too. Without both, the zeroed samples dominate the
-    // sum and the reading says nothing - which is exactly what a first attempt at this produced.
-    if (accepted && p.x + 1 < int(size.x)) {
-        vec4 hist_n = textureLod(u_history, uv + vec2(1.0 / size.x, 0.0), 0.0);
-        if (hist_n.a > 0.0) {
-            float s_r = textureLod(u_raw, uv + vec2(1.0 / size.x, 0.0), 0.0).r;
-            // Compare like with like: both samples from the accumulated image AT THEIR OWN PIXEL. hist.r is the history at
-            // the reprojected position, which is a different place on screen - comparing it against a neighbour here measures
-            // the scene, not the filter. That mistake is what made two earlier readings meaningless.
-            float hist_here = textureLod(u_history, uv, 0.0).r;
-            atomicAdd(u_tstats.s[16], uint(clamp(abs(hist_here - hist_n.r), 0.0, 8.0) * 256.0));
-            atomicAdd(u_tstats.s[17], uint(clamp(abs(source - s_r), 0.0, 8.0) * 256.0));
-            atomicAdd(u_tstats.s[18], 1u);   // sample count, so the C side can report per-pixel means
-        }
-    }
-
-    imageStore(u_out, p, vec4(colour, frames));
+    // The distance is stored as a 16-bit float: keep it finite
+    imageStore(u_out, p, vec4(outv, min(z, 60000.0)));
 }
