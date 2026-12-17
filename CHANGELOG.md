@@ -71,6 +71,9 @@ The latest setup includes the features below. Each dated entry records what chan
   its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
   texture heap is above 0 and its limit also cut the pack's own request, or game 1.2.1's 4 GiB texture memory limit.
   The log has the same numbers.
+- **Ultrawide and tall maps show every name on 1.2.1 too:** on a screen that isn't 16:9, the full map now draws
+  place names, caves, dungeons, Koroks and Zonai reliefs out to its edges on game 1.2.1, as it already did on 1.4.3.
+  The resolution code switches it on by itself (`map_view_patch`).
 - **Teleport to the free camera (game 1.2.1 and 1.4.3, new):** while the free camera flies, hold ZL+ZR and press the
   bottom face button (LT+RT+A on an Xbox pad), or press T, and Link appears where the camera is, with the free camera
   switched off. Any distance; from high up he falls. Both are rebindable on the Keybinds tab.
