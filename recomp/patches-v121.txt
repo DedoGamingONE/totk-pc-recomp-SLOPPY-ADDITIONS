@@ -1467,3 +1467,31 @@ site zstd   main c24c8c 97ee6109 94ec1cd9   # bl ZSTD_decompressMultiFrame -> pa
 site zstd   main 21cd664 9797be93 94957a63  # bl ZSTD_decompressMultiFrame -> page+0xff0
 site zstd   main a68e64 97f55093 94f30c63   # bl ZSTD_decompressMultiFrame -> page+0xff0
 site zstd   main 2681e04 9784eca7 9482a877  # bl ZSTD_decompress_usingDDict -> page+0xfe0
+
+# The full map's icon groups (place and location names, caves, dungeons, Koroks, Zonai reliefs), as in
+# patches-v143.txt (set mapview, #1560). The same seven view tests, called from the map's per-frame update
+# (main+0xd1ef30 and main+0xebd818, as 1.4.3 main+0x731220 and main+0x91ae10), draw a record only within the 1920x1080
+# layout's half size of the map's centre. In 1.2.1 they read it from one rectangle at main+0x46cc1e0 (left, top, right,
+# bottom: -960, -540, 960, 540, written by main+0x285d3b0) instead of immediates. runtime/resolution.c res_init writes
+# the screen's half size to page +152..+167 (-w, w, -h, h: a different order) and switches the set on for an output of
+# another shape than 16:9. Each site loads the same bound or pair from the page into the same register(s), then puts
+# the rectangle's address back in the base register (adrp/add, as the test built it), so the code after it is unchanged.
+# Tests: icon records main+0xd23924, caves 0xd23f60, location names 0xd253e0, Koroks 0xd255ac, place names 0xd25780,
+# dungeons 0xec206c, Zonai reliefs 0x1aac648.
+set mapview TOTK_MAP_VIEW_PATCH 0
+site mapview main d23a18 bd4001a3 @page:x13 bd4099a3 b001cd4d 910781ad            # ldr s3, [x13] (left) -> page +152
+site mapview main d23a28 bd4009a3 @page:x13 bd409da3 b001cd4d 910781ad            # ldr s3, [x13, #8] (right) -> +156
+site mapview main d23a44 bd4005a3 @page:x13 bd40a1a3 b001cd4d 910781ad            # ldr s3, [x13, #4] (top) -> +160
+site mapview main d23a54 bd400da0 @page:x13 bd40a5a0 b001cd4d 910781ad            # ldr s0, [x13, #12] (bottom) -> +164
+site mapview main d23fc0 2d411504 @page:x8 bd409d04 bd40a505 b001cd48 91078108    # ldp s4, s5, [x8, #8] (right, bottom)
+site mapview main d23fcc 2d400d02 @page:x8 bd409902 bd40a103 b001cd48 91078108    # ldp s2, s3, [x8] (left, top)
+site mapview main d25434 2d411504 @page:x8 bd409d04 bd40a505 f001cd28 91078108    # ldp s4, s5, [x8, #8]
+site mapview main d25444 2d400d02 @page:x8 bd409902 bd40a103 f001cd28 91078108    # ldp s2, s3, [x8]
+site mapview main d2564c 2d411504 @page:x8 bd409d04 bd40a505 f001cd28 91078108    # ldp s4, s5, [x8, #8]
+site mapview main d25658 2d400d02 @page:x8 bd409902 bd40a103 f001cd28 91078108    # ldp s2, s3, [x8]
+site mapview main d257d4 2d411504 @page:x8 bd409d04 bd40a505 f001cd28 91078108    # ldp s4, s5, [x8, #8]
+site mapview main d257e4 2d400d02 @page:x8 bd409902 bd40a103 f001cd28 91078108    # ldp s2, s3, [x8]
+site mapview main ec20d0 2d411504 @page:x8 bd409d04 bd40a505 d001c048 91078108    # ldp s4, s5, [x8, #8]
+site mapview main ec20dc 2d400d02 @page:x8 bd409902 bd40a103 d001c048 91078108    # ldp s2, s3, [x8]
+site mapview main 1aac6e8 2d411504 @page:x8 bd409d04 bd40a505 90016108 91078108   # ldp s4, s5, [x8, #8]
+site mapview main 1aac6f4 2d400d02 @page:x8 bd409902 bd40a103 90016108 91078108   # ldp s2, s3, [x8]
