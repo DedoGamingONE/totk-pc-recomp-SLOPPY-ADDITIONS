@@ -15,13 +15,13 @@ writes a small mod that loads above ZGW:
   and ridges (off by default);
 - face: the blush mask (ZeldaV3_Head_Red_Alb) has five dark hatching strokes across its cheek band, which the game
   draws as striped blush; group 13 fills them from the band around them, so the blush stays and the stripes go;
-- face: the face colour (ZeldaV3_Head_Alb.0..17, 512) is enlarged to 2048 and the blush mask to 1024, with the hard
-  edges of brows, lashes, lips and markings kept one pixel wide and the soft shading left soft
-  (imgops.upscale_crisp); group 15;
+- face: the face colour (ZeldaV3_Head_Alb.0..17, 512) is enlarged to 2048, the blush mask to 1024 and the face
+  occlusion (Head_AO, 256) to 1024, with the hard edges of brows, lashes, lips and markings kept one pixel wide and the
+  soft shading left soft (imgops.upscale_crisp); group 15;
 - eyes: each eye colour (ZeldaV3_Eyeball_L/R_Alb.0..20, 128x128) is redrawn at 512x512 with clean circles, ellipse
   and shape edges and ZGW's own iris colours inside them (tools/zgw_eyes.py); group 14;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
-  with one level (face occlusion, the red masks, the arm pattern, the nails) are written again unchanged
+  with one level (the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
 
 No ZGW pixels are stored here: the strokes are found in the player's file by the detector below, inside the group
@@ -116,7 +116,8 @@ BLUSH = (13, "blush hatching on the cheeks", "ZeldaV3_Head_Red_Alb.txtg", (55, 3
 EYES = (14, "eyes redrawn at 4x")
 # Group 15: the face colour (ZeldaV3_Head_Alb.*, 512) enlarged 4x and its blush mask (Head_Red_Alb) 2x, with the hard
 # edges of brows, lashes, lips and markings kept crisp (imgops.upscale_crisp); the soft painted shading stays soft.
-FACE = (15, "face colour at 4x, blush mask at 2x, crisp edges", 512, 4, 2)
+FACE = (15, "face colour at 4x, blush mask at 2x, occlusion at 4x, crisp edges", 512, 4, 2)
+FACE_AO = ("ZeldaV3_Head_AO.txtg", 256, 4)   # hard shapes (lips, brows, ear swirls, island edges): 256 -> 1024
 
 
 def face_up(img: np.ndarray, scale: int) -> np.ndarray:
@@ -408,13 +409,19 @@ def main(argv: list[str] | None = None) -> int:
         def face(path: Path) -> str:
             t = txtg.Txtg.parse(path.read_bytes())
             img = face_red if path == red and face_red is not None else txtg.decode(t)
+            if path.name == FACE_AO[0]:
+                if img.ndim != 2 or img.shape != (FACE_AO[1], FACE_AO[1]):
+                    return f"{path.name}: not the measured size; left to the mip pass"
+                up = face_up(img, FACE_AO[2])[..., 0]
+                write(t, mips_plain(up), out / path.name, a.quality)
+                return f"{path.name} at {up.shape[1]}"
             if img.ndim != 3 or img.shape[:2] != (FACE[2], FACE[2]):
                 return f"{path.name}: {img.shape[1]}x{img.shape[0]}, not the measured size; left to the mip pass"
             k = FACE[4] if path == red else FACE[3]
             write(t, mips_rgba(face_up(img, k)), out / path.name, a.quality)
             return f"{path.name} at {img.shape[1] * k}"
 
-        heads = sorted(src.glob("ZeldaV3_Head_Alb.*.txtg")) + ([red] if red.is_file() else [])
+        heads = sorted(src.glob("ZeldaV3_Head_Alb.*.txtg")) + [p for p in (red, src / FACE_AO[0]) if p.is_file()]
         print(f"  {FACE[0]} {FACE[1]}: {len(heads)} maps")
         with ThreadPoolExecutor(a.jobs) as ex:
             for r in ex.map(face, heads):
