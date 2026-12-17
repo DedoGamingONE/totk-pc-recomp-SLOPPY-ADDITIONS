@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Ray tracing flickers no more than the game without it (experimental, off by default):** the pass that steadies
+  ray-traced shadows and occlusion over time was switched off because it darkened the picture whenever the camera
+  turned. It is rewritten and on by default with ray tracing. In a slow camera turn, ray tracing used to flicker 18
+  to 25 % more than no ray tracing; it now flickers no more. `hwrt_temporal = 0` shows the old behaviour for
+  comparison. Ray tracing is still marked as broken in the menu until the remaining checks are done.
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows

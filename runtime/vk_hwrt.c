@@ -1164,13 +1164,13 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
         if (H.p_temporal) rt_log("vk_hwrt: temporal pass ready (10C)");
         else rt_log("vk_hwrt: temporal pipeline creation failed; 10C stays off");
     }
-    // The setting is read once and logged once: the pipeline is created either way, so "ready" says nothing about whether
-    // the pass runs, and a previous version of this file read TOTK_HWRT_TEMPORAL nowhere at all while documenting it.
-    static int temporal_on = -1, temporal_logged = 0;
-    if (temporal_on < 0) temporal_on = cfg_bool("TOTK_HWRT_TEMPORAL") ? 1 : 0;
-    if (!temporal_logged) {
-        rt_log("vk_hwrt: 10C temporal accumulation %s", temporal_on ? "on" : "off (hwrt_temporal = 0)");
-        temporal_logged = 1;
+    // hwrt_temporal is live: read every frame, logged when it changes. The pipeline exists either way, so "ready"
+    // above says nothing about whether the pass runs; this line does.
+    static int temporal_logged = -1;
+    const int temporal_on = cfg_bool("TOTK_HWRT_TEMPORAL") ? 1 : 0;
+    if (temporal_logged != temporal_on) {
+        rt_log("vk_hwrt: temporal accumulation %s", temporal_on ? "on" : "off (hwrt_temporal = 0)");
+        temporal_logged = temporal_on;
     }
     {
         static int dbg_logged = 0;

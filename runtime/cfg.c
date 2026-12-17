@@ -1503,7 +1503,7 @@ static const CfgMeta metas[] = {
     {"HWRT_STRENGTH", "100", "0..150", LIVE},
     {"HWRT_SOFTNESS", "35", "0..100", LIVE},
     {"HWRT_DEBUG", "0", "0..21", LIVE},
-    {"HWRT_TEMPORAL", "0", "0|1", LIVE},
+    {"HWRT_TEMPORAL", "1", "0|1", LIVE},
     {"HWRT_GI", "0", "0|1", LIVE},
     {"HWRT_SHADOW_DIST", "60", "20..150", LIVE},
     {"HWRT_CASTERS", "0", "0|1", LIVE},

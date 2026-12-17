@@ -256,7 +256,7 @@ is too coarse for.
 - `hwrt = rtao | shadows | both`; the mode needs a restart. The strength, softness and shadow reach are live.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
   `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
-  default **60**) and `hwrt_temporal` / `hwrt_gi`.
+  default **60**), `hwrt_temporal` (default **1**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
   2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
   (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and
@@ -284,6 +284,19 @@ is too coarse for.
   position reads no object's own blocks), and of those the compactor marks the small narrow triangles (under
   0.15 m2 and under 0.2 m across) as ground cover: the rays pass through them and the static cells leave them out.
   Grass still receives shadows, and the game's own shadow map still shades it; the result is the darker of the two.
+- **Temporal pass** (`hwrt_temporal`, on by default, live; `hwrt_temporal.comp`). The trace gives a few rays a
+  pixel, so its sun visibility, occlusion and GI probe change from frame to frame. The pass blends each pixel with
+  what the same surface point had one frame earlier. It rebuilds the point from the linear depth as the trace does,
+  carries it into the previous frame with one camera transform between the two frames (worked out in double in
+  `vk_hwrt.c`), and reads the history there with four taps. A tap counts only when the view distance stored with
+  it (the history's alpha) is within 10 % of the distance the point had from the previous camera, which rejects
+  what was hidden a frame ago. The history is then kept inside the range of this frame's 3x3 neighbourhood (mean
+  plus or minus 1.5 standard deviations) and blended, 15 % new sample. Nothing tells the pass how an animated
+  object moved: its pixels rely on the distance test and the range. The "vk_hwrt: temporal" log line gives the
+  share of pixels whose history was accepted (100 % at rest, 98 % in a fast turn in the village) and the mean
+  movement in pixels. Views 12 to 14 of `hwrt_debug` show the offset, the accepted pixels and the tap weight; the
+  pass is skipped for every other test view. **Cost:** about 0.025 ms of GPU time a frame (RTX 4090, village and
+  palm grove; the profiler counts it in the "Denoise & Composite" row, 0.04 ms without it and 0.065 ms with it).
 - **Test views** (`hwrt_debug`, live): 1 the sun's visibility, 2 the occlusion, 7 the scene as the rays see it (one ray
   a pixel from the camera: green is this frame's geometry, yellow the part of it marked as ground cover, blue the
   static cells, brighter is nearer), 11 the traced
@@ -294,13 +307,16 @@ is too coarse for.
   the effects trace: what the rays find where the game draws nothing. `hwrt_ab = off | nocache | nocasters |
   noalpha | grass` with `ab = <seconds>` switches that part off in the B blocks of one run (`grass`: ground cover
   casts again) ([settings.md](settings.md)).
-- **Known issue.** Release 1.4 fixed missing objects, but shadows still flickered, most of all on grass while the
-  camera moved. The ground cover rule above removes most of that: in a slow turn, the share of pixels that step
-  back and forth from one frame to the next was 18 % (village) and 38 % (palm grove) higher with ray tracing on
-  than off, and is 4 % and 14 % higher now. What is left is the noise of half-resolution shadows without a working
-  temporal pass (`hwrt_temporal = 1` darkens the picture while the camera turns; it stays off). The
-  [Lighting tab](settings-gallery.md#lighting) still marks hardware ray tracing as broken. Leave it off for normal
-  play.
+- **Flicker, measured.** Release 1.4 fixed missing objects, but shadows still flickered, most of all on grass
+  while the camera moved. The ground cover rule and the temporal pass are the two answers. In a slow turn
+  (2.4 pixels a frame, 25 consecutive frames, three runs each on an RTX 4090), the share of pixels that step back
+  and forth from one frame to the next was 18 % (village) and 25 % (palm grove) higher with ray tracing on and the
+  temporal pass off than with ray tracing off, and 9 % and 8 % lower with the pass on. Single runs of the same
+  setting differ by about 10 % with the weather, so the result with the pass reads as "no more flicker than without
+  ray tracing". No trail shows behind a walking character.
+- **Still open.** Measured in two scenes on one graphics card. Whether characters are captured with their
+  current pose is not checked. The [Lighting tab](settings-gallery.md#lighting) still marks hardware ray tracing
+  as broken until that is done.
 
 ### Hardware MSAA
 
