@@ -132,7 +132,7 @@ light added at the late stage does not.
 
 A job carries what its stage may read (`VkExecJob` in `runtime/vk_exec.h`): the scene colour, the linear and hardware
 depth, albedo, normal, object classes, the lighting target, the environment cube when it is fresh, the shadow cascades
-(late stage), the reprojection into the previous scene, and the `VkFrame`.
+(late stage, and the stage before the composite when the game drew them this frame), the reprojection into the previous scene, and the `VkFrame`.
 
 ## Adding an effect
 

@@ -99,7 +99,8 @@ typedef struct VkExecJob {
     VkExecTarget sky_cube;               // scene_fx: the game's environment cube of this frame (vk_scene.c
                                          // vk_scene_plan; no img: none)
     float view[12];                      // scene_fx: the scene's world to view rows (c4 rows 0..2)
-    VkExecTarget shadow;                 // scene_late: the game's shadow cascades of this frame, a D16 array of four
+    VkExecTarget shadow;                 // scene_late, and scene_fx when drawn this frame (vk_scene.c fill_job): the
+                                         // game's shadow cascades of this frame, a D16 array of four
                                          // layers (vk_scene.c vk_scene_plan; no img: none); matrices in fr
     VkFrame fr;                          // scene_fx, scene_late: the game's camera and light blocks of the scene under
                                          // names (vk_frame.h): projection, sun, shadow cascade matrices

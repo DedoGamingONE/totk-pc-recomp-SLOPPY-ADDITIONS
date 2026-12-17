@@ -446,6 +446,8 @@ static int fill_job(VkExecJob *j) {
     j->sun = S.sun;
     j->amb = S.amb;
     j->lamps = S.lamps;
+    // This frame's shadow cascades, for the probes' rays (vk_hwrt.c probes_frame)
+    if (S.shadow.img && S.shadow_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) j->shadow = S.shadow;
     j->albedo = S.albedo;
     j->normal = S.normal;
     j->obj_id = S.obj_id;

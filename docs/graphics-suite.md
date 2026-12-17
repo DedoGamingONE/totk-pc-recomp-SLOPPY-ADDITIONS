@@ -265,7 +265,7 @@ is too coarse for.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
   `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
   default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default **1**, live), `hwrt_sky` (0..100,
-  default **60**, live) and `hwrt_gi`.
+  default **60**, live), `rtgi` (0..300, default **0**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
   2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
   (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and
@@ -321,6 +321,39 @@ is too coarse for.
   channel with the `hwrt_gi` probe and is off while that is on. **Cost:** about 0.5 ms of GPU time
   a frame at any strength above 0 (RTX 4090, village and palm grove by day: the trace goes from 0.37 to 0.86 ms and
   from 0.30 to 0.79 ms, the pass itself is about 0.01 ms); nothing at 0.
+- **Bounce light from world light probes** (`rtgi`, 0 to 300, default 0 = off, live; `runtime/vk_rt_probes.c`,
+  `hwrt_probe.glsl`, `hwrt_probe_trace.comp`, `hwrt_probe_blend.comp`, `hwrt_probe_albedo.comp`). Sunlight that
+  lands on a surface lights what stands next to it; the game has no such light. Two grids of 24 x 12 x 24 probes
+  move with the camera, 2 m apart (24 m each way, 12 m up and down) and 8 m apart (96 m and 48 m), anchored to the
+  world so a probe keeps its place while the camera moves and only the row that enters the grid starts empty. Every
+  frame each probe shoots 32 rays into the scene the trace built, up to 200 m, in directions that turn at random
+  from frame to frame. A ray that meets a surface brings back that surface's colour times the light on it: the
+  sun's (the light block's colour, the game's shadow cascades and one ray toward the sun deciding whether it gets
+  there) plus what the probes around it held the frame before, which is the second and later bounces. A ray that
+  meets nothing brings back nothing: the sky's light is the game's ambient light already. A ray that meets the back
+  of a solid surface says the probe is inside something (under the terrain, in a rock); a probe with three in ten
+  such rays is left out. Leaf cards and ground cover count from both sides; a draw that can discard without a
+  cutout texture, as the terrain's does, is solid. The rays' results are blended into each probe over about 0.6 s
+  as an 8 x 8 octahedral map of light by direction and a 16 x 16 one of distance and distance squared, which is what
+  tells a point behind a wall from one in front of it when a pixel reads the eight probes around it.
+  The surface colour comes from a colour cache: voxels over the same volume, a quarter of a probe spacing wide,
+  that take the G-buffer's albedo of every pixel as the camera sees it (one pixel in sixteen a frame) and keep it
+  while the place is inside the grid. Nine in ten of the hits the camera can see have a colour there; a hit on a
+  surface the picture has never shown (the far side of a rock, the ground behind a hill) takes the mean of the
+  known colours. The result goes into the same pass as the sky visibility: the pixel's position and its G-buffer
+  normal read the probes, and the light times the baked occlusion and the setting's strength is added to the
+  ambient target, so the composite multiplies it by the surface colour like the ambient light. 100 is the amount
+  the rays measured. It is subtle in the open (a wall beside sunlit sand gets about a fourteenth of the sun's
+  light, next to the game's strong ambient light) and shows most in shade beside a sunlit surface; up to 300
+  exaggerates it. `hwrt_debug = 25` puts the bounce light in the ambient light's place, 26 does the same without
+  direct sunlight, 27 shows the world normals the probes are read with and 28 the colour cache (grey where a
+  colour is held, magenta where none is). Limits: the rays only meet what the game has drawn in view, so after a
+  turn the newly seen side takes about half a second to gather its light; the game's own lamps and placed lights
+  do not bounce; characters are lit through another path and take up only a little of it (it reaches them where
+  the game adds its lamps' light to them). Uses 27 MiB of GPU memory. **Cost:** about
+  0.3 ms of GPU time a frame at any strength above 0 (RTX 4090, village and palm grove by day: the probes' rays
+  and blends take 0.29 and 0.33 ms; the frame's GPU time went from 4.61 to 4.70 ms and from 4.20 to 4.62 ms);
+  nothing at 0.
 - **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for up to four
   [placed lights](#placed-lights) that cast shadows, whether each light reaches a surface point: one ray a light for
   the pixels within its reach and turned toward it. The lights' own pass reads the answer.

@@ -622,7 +622,11 @@
 #                                    # the game draws nothing, 22=the picture without direct sunlight: the check that
 #                                    # hwrt_sunlight reaches the game's sunlight term, 23=the sky visibility alone
 #                                    # (hwrt_sky), 24=the picture without ambient light: the check that hwrt_sky
-#                                    # reaches the game's ambient light and keeps its lamps (0..24 live)
+#                                    # reaches the game's ambient light and keeps its lamps, 25=the bounce light
+#                                    # (rtgi) in the ambient light's place, 26=the same without direct sunlight: the
+#                                    # bounce light alone, 27=each surface's world normal as its light (x red, y
+#                                    # green, z blue), 28=the bounce light's colour cache: grey where it holds a
+#                                    # surface's colour, magenta where it does not (0..28 live)
 # Hardware RT sun shadows inside the game's sunlight: 1 (default) writes the ray-traced sun shadow into the game's
 # own sun visibility before the game adds up its lighting, so a ray-traced shadow removes direct sunlight only and
 # sky light, lamps and glowing surfaces stay as they are. 0 darkens the finished picture instead, which also dims
@@ -638,6 +642,14 @@
 # outside. Sunlight, the game's lamps and reflections are not touched, and nothing gets brighter. The value is how
 # much ambient light a surface with no sky at all loses, in percent; 0 turns it off. Needs hwrt on, any mode. Live.
 # hwrt_sky = 60
+# Hardware RT bounce light (ray-traced global illumination): sunlight that lands on the ground, a wall or a rock
+# lights what stands next to it, in the colour of the surface it came from. The game has no such light; its ambient
+# light is the same for every surface near you. A grid of light probes around you measures it with rays (two grids
+# of 24 x 12 x 24 probes, 2 m apart out to 24 m and 8 m apart out to 96 m, 32 rays a probe a frame), and the result
+# is added to the game's ambient light, so it is shaded and coloured like the rest of the picture. The value is the
+# strength in percent: 100 is the amount the rays measured, which is subtle in the open because the game's ambient
+# light is strong; up to 300 exaggerates it. 0 (default) turns it off. Needs hwrt on, any mode. Live.
+# rtgi = 0
 # Hardware RT temporal accumulation: blends each pixel's ray-traced shadow and occlusion with what the same
 # surface point had in the frame before, which removes the frame-to-frame noise of a few rays a pixel. On by
 # default; 0 shows each frame's own signal, for comparing. In a slow camera turn ray tracing flickered 18 to 25 %
