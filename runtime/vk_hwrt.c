@@ -47,6 +47,7 @@ typedef struct {
     int static_cache; // 0|1 persistent world-space static BLAS cache (live)
     int debug;        // 0..9 (live)
     int alpha_test;   // 0|1 alpha cutout live toggle (TOTK_RT_ALPHA_TEST, default on)
+    int cover_casts;  // 1 only in the B blocks of hwrt_ab = grass: ground cover casts like any other triangle
     float alpha_cut;  // 0..1 cutoff (TOTK_RT_ALPHA_CUT percent, default 50)
     float shadow_dist; // metres along the sun direction a primary shadow ray looks for a caster (default 60)
     int casters;      // 0|1 capture the sun's shadow cascade passes too (live)
@@ -55,15 +56,15 @@ typedef struct {
 
 // TOTK_HWRT_AB names one change the B blocks of an A/B run (TOTK_AB, perf.c rt_ab) make to the settings, so that one
 // start of the game measures or shows both sides in the same weather: "off" idles ray tracing (no capture, no trace),
-// "nocache" drops the static cells, "nocasters" the cascade capture, "noalpha" the cutout test. Read once; without
-// TOTK_AB every frame is an A frame.
-enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA };
+// "nocache" drops the static cells, "nocasters" the cascade capture, "noalpha" the cutout test, "grass" lets ground
+// cover cast again (RT_DRAW_GROUND). Read once; without TOTK_AB every frame is an A frame.
+enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA, HWRT_AB_GRASS };
 
 static int hwrt_test(void) {
     static int mode = -1;
     int m = __atomic_load_n(&mode, __ATOMIC_ACQUIRE);
     if (m >= 0) return m;
-    static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha"};
+    static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha", "grass"};
     const char *v = cfg_get("TOTK_HWRT_AB");
     int want = HWRT_AB_NONE;
     for (int i = 1; v && i < (int)(sizeof names / sizeof *names); i++)
@@ -165,6 +166,7 @@ static HwrtSnap read_snap(void) {
         else if (test == HWRT_AB_NOCACHE) s.static_cache = 0;
         else if (test == HWRT_AB_NOCASTERS) s.casters = 0;
         else if (test == HWRT_AB_NOALPHA) s.alpha_test = 0;
+        else if (test == HWRT_AB_GRASS) s.cover_casts = 1;
     }
     return s;
 }
@@ -812,6 +814,7 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
     int alpha = (rt && rt->alpha) || alpha_state;
     uint32_t flags = is_skinned ? RT_DRAW_CHAR : RT_DRAW_STATIC;
     if (alpha) flags |= RT_DRAW_ALPHA;
+    if (!(vs_ubo_mask & (1u << 5 | 1u << 6 | 1u << 7))) flags |= RT_DRAW_GROUND;
     H.draws_seen++;
     if (alpha_state) H.draws_alpha_state++;
     if (rt && rt->alpha) H.draws_scan_kill++;
@@ -1133,7 +1136,7 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
         // albedo bit is what makes the probe fall back to the primary pixel instead of sampling a depth view as colour.
         (float)(((cfg_double("TOTK_HWRT_GI") > 0.5) ? 1 : 0) | (alb_view ? 2 : 0)),
         (float)((H.frame_idx & 3u) * RT_MAT_META_MAX),
-        j->fr.znear, active_cells ? 1.0f : 0.0f, 0.0f, 0.0f};
+        j->fr.znear, active_cells ? 1.0f : 0.0f, s.cover_casts ? 1.0f : 0.0f, 0.0f};
     H.frame_idx++;
     vkCmdPushConstants(cb, H.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tr_pc, tr_pc);
     vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);

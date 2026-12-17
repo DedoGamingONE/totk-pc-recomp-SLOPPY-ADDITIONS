@@ -74,6 +74,7 @@ layout(push_constant) uniform CellBakePC {
 #define META_ALPHA      8u    // RT_DRAW_ALPHA << 1
 #define RT_MAT_META_MAX 16384u
 #define META_OWN_XFORM  16u   // RT_DRAW_OWN_XFORM << 1: a shadow cascade's copy, which the camera's passes hold too
+#define META_COVER      32u   // ground cover (hwrt_compact.comp): grass and flowers, which cast nothing
 
 // Is a camera-relative world point inside the picture? The same rule as world_to_uv in hwrt_trace.comp.
 bool in_view(vec3 p) {
@@ -147,7 +148,7 @@ void main() {
 
     if (tid >= uint(pc.cam_rel.w + 0.5)) return;
     uint meta = tri_meta.m[tid];
-    if ((meta & (META_VALID | META_STATIC | META_OWN_XFORM)) != (META_VALID | META_STATIC)) return;
+    if ((meta & (META_VALID | META_STATIC | META_OWN_XFORM | META_COVER)) != (META_VALID | META_STATIC)) return;
 
     vec3 p0 = vec3(live.v[sb + 0u], live.v[sb + 1u], live.v[sb + 2u]);
     vec3 p1 = vec3(live.v[sb + 3u], live.v[sb + 4u], live.v[sb + 5u]);

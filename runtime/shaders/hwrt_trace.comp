@@ -7,6 +7,9 @@
 // and keeps_hit decides whether it counts:
 //   - a triangle of the live frame (instance 0) whose metadata carries RT_DRAW_ALPHA is tested against the draw's
 //     material texture at the barycentric UV0 the compactor captured; a transparent texel lets the ray continue;
+//   - a triangle of the live frame marked as ground cover (grass blades, flowers: hwrt_compact.comp) never counts.
+//     Blades shading each other streaked the grass dark, and as they sway the streaks flickered; the game's own
+//     shadow map still shades grass, and the result is the darker of the two;
 //   - a triangle of a static cell (instance 1 and up) counts only where the hit lies outside the picture. Inside it the
 //     frame's own geometry is complete and current, while the cell may hold another level of detail or scenery that has
 //     since changed (vk_rt_scene.c).
@@ -49,7 +52,8 @@ layout(push_constant) uniform HwrtTracePC {
     vec4 vrow1;  // c4 View row 1: (R10, R11, R12, ty)
     vec4 vrow2;  // c4 View row 2: (R20, R21, R22, tz)
     vec4 alpha;  // x: alpha cutoff (0..1), y: cutout enabled, z: GI flags (bit0 probe, bit1 hit albedo), w: record base
-    vec4 depth;  // x: the camera's near plane in metres, y: 1 when the TLAS holds static cells this frame
+    vec4 depth;  // x: the camera's near plane in metres, y: 1 when the TLAS holds static cells this frame,
+                 // z: 1 when ground cover casts like any other triangle (the B blocks of hwrt_ab = grass)
 } pc;
 
 // The view distance of a linear depth value. The game's linear depth is 0 at the near plane and 1 at the far plane,
@@ -60,6 +64,7 @@ float lin_z(float d) { return d * (pc.proj.z - pc.depth.x) + pc.depth.x; }
 
 #define RT_MAT_META_MAX 16384u
 #define RT_DRAW_ALPHA_BIT 8u
+#define RT_TRI_COVER_BIT 32u
 
 vec3 view_to_world_rel(vec3 v) {
     return vec3(
@@ -124,9 +129,10 @@ bool world_to_uv(vec3 P, out vec2 uv) {
 // The alpha cutout for a triangle of the live frame: true to confirm the candidate (opaque), false to ignore it and let
 // the ray continue.
 bool alpha_keeps(uint tri, vec2 bc, bool cutout, bool collect) {
-    if (!cutout) return true;
     uint meta = u_meta.m[tri];
     if ((meta & 1u) == 0u) return true;                       // a free NaN slot: leave the old behaviour
+    if ((meta & RT_TRI_COVER_BIT) != 0u && pc.depth.z < 0.5) return false;   // ground cover casts nothing
+    if (!cutout) return true;
     if ((meta & RT_DRAW_ALPHA_BIT) == 0u) return true;        // the draw cannot discard
     if (collect) atomicAdd(u_stats.alpha_meta, 1u);
     uint mat = (meta >> 8) & 0xFFFFu;
@@ -351,14 +357,18 @@ void main() {
     if (int(pc.opt.w + 0.5) == 7) {
         vec3 eye_dir = normalize(view_to_world_rel(view_pos(uv, 1.0)));
         vec2 t = vec2(0.0);
+        float cover = 0.0;
         for (int k = 0; k < 2; k++) {
             rayQueryEXT rq;
             rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsOpaqueEXT, k == 0 ? 0x01u : 0x02u, vec3(0.0), 0.05, eye_dir, 2000.0);
             while (rayQueryProceedEXT(rq)) {}
             if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT)
                 t[k] = rayQueryGetIntersectionTEXT(rq, true);
+            if (k == 0 && t[0] > 0.0 &&
+                (u_meta.m[rayQueryGetIntersectionPrimitiveIndexEXT(rq, true)] & RT_TRI_COVER_BIT) != 0u)
+                cover = 1.0;
         }
-        imageStore(u_out, hpx, vec4(t, 0.0, 1.0));
+        imageStore(u_out, hpx, vec4(t, cover, 1.0));
         return;
     }
 

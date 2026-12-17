@@ -23,6 +23,11 @@ typedef struct VkSceneCam VkSceneCam;
 // The slice carries its own clip-to-world transform (a shadow cascade draw); without it the compactor unprojects with
 // the main camera, which is only right for draws of the camera's own passes.
 #define RT_DRAW_OWN_XFORM  8u
+// The draw's position reads none of the per-object blocks (bones c5, c6, place c7): terrain, or the grass and flowers
+// that grow on it. The compactor marks the small thin triangles of such a draw as ground cover (TriMeta bit 5), which
+// casts no ray-traced shadow and no occlusion: blades shading each other streaked the grass dark and, since they sway,
+// made it flicker.
+#define RT_DRAW_GROUND     16u
 
 int  vk_rt_scene_init(VkCtx *c);
 void vk_rt_scene_release(VkCtx *c);

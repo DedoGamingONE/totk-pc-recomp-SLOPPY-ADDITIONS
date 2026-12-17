@@ -279,16 +279,28 @@ is too coarse for.
   (0.19 to 0.32 ms in the village and temple scenes); a bake costs 0.3 to 0.6 ms of GPU time and runs at most every
   fourth frame while the camera moves, about every tenth at rest, so 0.03 to 0.16 ms a frame on average; 140 MiB
   of VRAM. The "vk_hwrt: static cells" log line gives the cells' fill.
+- **Grass and flowers cast nothing.** Blades shading each other streaked the grass dark, and because they sway the
+  streaks flickered whenever the camera moved. The capture knows which draws are the ground or grow on it (their
+  position reads no object's own blocks), and of those the compactor marks the small narrow triangles (under
+  0.15 m2 and under 0.2 m across) as ground cover: the rays pass through them and the static cells leave them out.
+  Grass still receives shadows, and the game's own shadow map still shades it; the result is the darker of the two.
 - **Test views** (`hwrt_debug`, live): 1 the sun's visibility, 2 the occlusion, 7 the scene as the rays see it (one ray
-  a pixel from the camera: green is this frame's geometry, blue the static cells, brighter is nearer), 11 the traced
+  a pixel from the camera: green is this frame's geometry, yellow the part of it marked as ground cover, blue the
+  static cells, brighter is nearer), 11 the traced
   scene against the depth buffer (green or blue where the first hit lies on the visible surface within 3 %, red where
   something is in front of it, black where no geometry is). View 11 is the check that the capture is complete and in
   the right place: cutout cards read red, everything else should be green. Views 7 and 11 show a cell's raw
   content, in view too, where the rays ignore it; 21 is view 7 turned to look behind the camera and traced the way
   the effects trace: what the rays find where the game draws nothing. `hwrt_ab = off | nocache | nocasters |
-  noalpha` with `ab = <seconds>` switches that part off in the B blocks of one run ([settings.md](settings.md)).
-- **Known issue.** Release 1.4 fixed missing objects, but shadows still flicker. The [Lighting tab](settings-gallery.md#lighting)
-  marks hardware ray tracing as broken. Leave it off.
+  noalpha | grass` with `ab = <seconds>` switches that part off in the B blocks of one run (`grass`: ground cover
+  casts again) ([settings.md](settings.md)).
+- **Known issue.** Release 1.4 fixed missing objects, but shadows still flickered, most of all on grass while the
+  camera moved. The ground cover rule above removes most of that: in a slow turn, the share of pixels that step
+  back and forth from one frame to the next was 18 % (village) and 38 % (palm grove) higher with ray tracing on
+  than off, and is 4 % and 14 % higher now. What is left is the noise of half-resolution shadows without a working
+  temporal pass (`hwrt_temporal = 1` darkens the picture while the camera turns; it stays off). The
+  [Lighting tab](settings-gallery.md#lighting) still marks hardware ray tracing as broken. Leave it off for normal
+  play.
 
 ### Hardware MSAA
 

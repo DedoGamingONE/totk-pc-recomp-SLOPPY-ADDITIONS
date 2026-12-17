@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
+  on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
+  moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows
+  on grass are unchanged. Test view `hwrt_debug = 7` shows the marked grass in yellow. Ray tracing is still marked
+  as broken in the menu.
 - **Texture packs tab shows when a pack is short of memory:** under Memory, a line says how much texture memory
   this start asked for and how much the game got. When it got less, the line turns red, warns that the game may start
   its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
