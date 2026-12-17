@@ -131,6 +131,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Fixed: Presentation's Immediate and Adaptive were swapped; choosing a colour profile from the list skipped its
   values and Custom was stored as Vivid; Reset all no longer resets Dream Home, which could put an expanded
   home at risk; Quit and Reset now focus Continue first and close with `Esc` or `B`; quick save is greyed out off game 1.4.3.
+- Fixed: with another ExeFS plugin loaded before ZGW (TotK House Limit, for one), a 4K texture pack crashed the game at
+  start or set off a Blood Moon over and over. The port no longer lost track of ZGW, so its texture memory limits apply again.
 
 ## 1.5.2 — 2026-12-16
 
