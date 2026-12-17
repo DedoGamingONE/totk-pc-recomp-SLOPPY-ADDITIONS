@@ -94,7 +94,7 @@ return to 100% for the usual view or raise it up to 400% for thicker fog. Restar
 Change cloud cover, opacity, size or speed, then restart. Set **Cloud speed** to 0% to stop the clouds,
 or enable **Clouds among the sky islands** to move the layer higher.
 
-Leave **Hardware ray tracing (broken)** off while shadows still flicker. [Rows and defaults](settings-menu/lighting.md)
+**Hardware ray tracing (experimental)** is off by default; it adds ray-traced sun shadows and ambient occlusion. [Rows and defaults](settings-menu/lighting.md)
 
 ### Placed lights
 

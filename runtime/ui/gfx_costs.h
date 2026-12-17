@@ -114,7 +114,7 @@ static const char kGfxCostSsgiQuality[] =
 static const char kGfxCostSsgiParam[] =
     "GPU cost: none (tunes the active SSGI pass) — adjust bounce intensity once SSGI is enabled.";
 static const char kGfxCostHwrt[] =
-    "GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play.";
+    "GPU cost: ~1.4 ms at 1080p (RTX 4090) — experimental, Off by default; restart to apply.";
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
 static const char kGfxCostRtStaticCache[] =

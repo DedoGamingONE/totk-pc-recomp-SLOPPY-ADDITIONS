@@ -209,8 +209,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                             "Applies at once.",
     [UI_MENU_SSGI_BOUNCE] = "SSGI bounce intensity",
     [UI_MENU_SSGI_BOUNCE_DESC] = "How much bounced, colored light brightens shaded rock, walls and characters.",
-    [UI_MENU_HWRT] = "Hardware ray tracing (broken)",
-    [UI_MENU_HWRT_DESC] = "Broken for now, leave it off: the shadows flicker all the time. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
+    [UI_MENU_HWRT] = "Hardware ray tracing (experimental)",
+    [UI_MENU_HWRT_DESC] = "Experimental, off by default. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
                           "unlike the screen-space effects these also see objects off screen, and the shadows get "
                           "soft edges. Needs a GPU with Vulkan ray queries.",
     [UI_MENU_HWRT_UNAVAIL] = "Not available on this GPU: it needs Vulkan ray queries (VK_KHR_ray_query), acceleration "

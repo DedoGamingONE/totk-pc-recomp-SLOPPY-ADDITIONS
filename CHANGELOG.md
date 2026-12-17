@@ -66,11 +66,16 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Hardware ray tracing is marked experimental instead of broken:** the row on the Lighting tab now reads
+  *Hardware ray tracing (experimental)* in every menu language, and its description and cost note no longer say to
+  leave it off. The shadow flicker and the dark picture in a camera turn are fixed (next two entries). It stays off
+  by default: it adds sun shadows and ambient occlusion only, it was measured in two scenes on one graphics card,
+  and it costs about 1.4 ms of GPU time a frame at 1080p on an RTX 4090.
 - **Ray tracing flickers no more than the game without it (experimental, off by default):** the pass that steadies
   ray-traced shadows and occlusion over time was switched off because it darkened the picture whenever the camera
   turned. It is rewritten and on by default with ray tracing. In a slow camera turn, ray tracing used to flicker 18
   to 25 % more than no ray tracing; it now flickers no more. `hwrt_temporal = 0` shows the old behaviour for
-  comparison. Ray tracing is still marked as broken in the menu until the remaining checks are done.
+  comparison.
 - **Light beams: fix for menus opening over a picture flooded with one colour:** with Light beams on, some menus
   opened over a scene flooded bright red, green or yellow (reported on an RX 7800 XT, about one menu in seven).
   On the frame a menu opens, the beams took their colour from the wrong one of the game's small light cubes. They
@@ -79,8 +84,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows
-  on grass are unchanged. Test view `hwrt_debug = 7` shows the marked grass in yellow. Ray tracing is still marked
-  as broken in the menu.
+  on grass are unchanged. Test view `hwrt_debug = 7` shows the marked grass in yellow.
 - **Texture packs tab shows when a pack is short of memory:** under Memory, a line says how much texture memory
   this start asked for and how much the game got. When it got less, the line turns red, warns that the game may start
   its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
@@ -107,8 +111,7 @@ The latest setup includes the features below. Each dated entry records what chan
   facets are gone; the rest changes only slightly.
 - **Hardware ray tracing no longer slows the frame rate on a fast graphics card (experimental feature):** turning it
   on used to switch off the renderer's recorder thread, which cost 6 to 10 % of the frame rate whatever the ray tracing
-  itself did. The thread now stays on. Ray tracing is still marked as broken (flickering shadows) and stays off by
-  default.
+  itself did. The thread now stays on. Ray tracing stays off by default.
 - **Hardware ray tracing traces the real scene (experimental feature):** three faults made its picture of the world
   mostly wrong. Textured objects were read with the wrong record size and became scrambled triangles (the black blotch
   on rocks), every object kept only a third of its triangles, and every ray started one metre in front of its surface,

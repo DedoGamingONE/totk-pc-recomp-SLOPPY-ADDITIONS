@@ -108,8 +108,8 @@ and cel shading. [All Lighting rows and defaults](settings-menu/lighting.md)
 - **Clouds** changes cover, opacity, size, speed and height after restart. Set **Cloud speed** to 0%
   to stop the clouds, or turn on **Clouds among the sky islands** to raise the cloud layer.
 
-Leave **Hardware ray tracing (broken)** off. Shadows still flicker with it enabled.
-[See the warning in Lighting](settings-gallery.md#lighting).
+**Hardware ray tracing (experimental)** is off by default. It adds ray-traced sun shadows and ambient occlusion on a
+graphics card with ray tracing and applies after restart. [What it does and what is still open](graphics-suite.md#hardware-ray-tracing-experimental).
 
 A fixed shadow map and the grass range share one heap budget — see
 [graphics-suite.md](graphics-suite.md#settings) for the ceiling and what happens when a pair does not fit.
