@@ -76,6 +76,9 @@ void vk_queue_lock(void);
 void vk_queue_unlock(void);
 int vk_exec_replay_workers(void);
 int vk_hwrt_supported(void);
+int vk_hwrt_xfb_enabled(void);
+int vk_hwrt_preset_apply(const char *name);
+const char *vk_hwrt_preset_current(void);
 int vk_msaa_max_samples(void);
 int vk_msaa_upscaler_blocked(void);
 void res_sizes(unsigned out[2], unsigned scene[2]);
@@ -790,7 +793,9 @@ extern "C" void menu_vk_release(void) {
 // goes to it, so the page scrolls to it and the description pane shows its text.
 // TOTK_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (TOTK_ prefix
 // optional) at that presented frame; changes live settings with no input, menu open or not. totk.ini is written only by
-// the pseudo-key SAVE=1 (cfg_save, as a row change does; a failed write shows the menu's save note).
+// the pseudo-key SAVE=1 (cfg_save, as a row change does; a failed write shows the menu's save note). PICK_<key>=<value>
+// sets a choice row's key as a pick from its list does, so the row's change handler runs on its next draw (a level row
+// that writes other settings); the menu has to be open on the row's page then.
 // The pages in rail order, four groups (layout_menu kRailGroups): Graphics, Play, Content, System. A page owns the
 // settings a player looks for under its name; where a setting matters on two pages the other one links to it.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_COLOR,
@@ -852,6 +857,11 @@ static void test_apply_sets(uint64_t frame) {
         const TestSet &t = g_test.sets[g_test.next_set];
         rt_log("menu: test hook: frame %llu: %s=%s", (unsigned long long)frame, t.key, t.value);
         if (!strcmp(t.key, "TOTK_SAVE")) rt_log("menu: test hook: cfg_save %s", cfg_save() ? "wrote" : "failed");
+        else if (!strncmp(t.key, "TOTK_PICK_", 10)) {
+            char key[64];
+            snprintf(key, sizeof key, "TOTK_%s", t.key + 10);
+            opt_test_pick(key, t.value);
+        }
         else if (!strcmp(t.key, "TOTK_PROF_PIN")) menu_prof_pin_baseline();
         else if (!strcmp(t.key, "TOTK_PROF_CSV")) menu_prof_export_csv();
         else if (!strcmp(t.key, "TOTK_PROF_SHOT")) {
@@ -1647,21 +1657,37 @@ static void tab_lighting(float scale) {
                "%.0f %%");
     opt_toggle("TOTK_SCENERY_CLOUD_HIGH", UI_MENU_SCENERY_CLOUD_HIGH, UI_MENU_SCENERY_CLOUD_HIGH_DESC);
 
-    opt_group(UI_MENU_GRP_HWRT);
+    // Ray tracing: one row of levels over the rows that make them up. The group is left out on a GPU without ray
+    // queries (the Steam Deck among them), where none of it can run.
     if (vk_hwrt_supported()) {
-        static const UiTextId hwrt_m[] = {UI_MENU_HWRT_OFF, UI_MENU_HWRT_RTAO, UI_MENU_HWRT_SHADOWS, UI_MENU_HWRT_BOTH};
-        opt_choice("TOTK_HWRT", UI_MENU_HWRT, hwrt_m, 4, UI_MENU_HWRT_DESC);
+        opt_group(UI_MENU_GRP_HWRT);
+        // rt_preset is the menu's own record: the game reads the settings below it. Picking a level writes them
+        // (vk_hwrt.c vk_hwrt_preset_apply), and after the rows the record is set to the level they add up to, so a
+        // row moved here or a totk.ini written by hand shows as what it is. Custom is offered only while it holds.
+        const char *lvl_v[] = {"off", "low", "medium", "high", "custom"};
+        const char *lvl_n[] = {menu_text(UI_MENU_HWRT_OFF), menu_text(UI_MENU_GTAO_LOW), menu_text(UI_MENU_GTAO_MED),
+                               menu_text(UI_MENU_GTAO_HIGH), menu_text(UI_MENU_COLOR_CUSTOM)};
+        const bool rt_on = strcmp(cfg_value("TOTK_HWRT"), "off") != 0;
+        // Ray tracing is set up when the game starts: turned on from off it waits for a restart, and the row says so
+        const char *rt_wait = rt_on && !vk_hwrt_xfb_enabled() ? menu_text(UI_MENU_RESTART_NEEDED) : nullptr;
+        if (opt_choice_list("TOTK_RT_PRESET", UI_MENU_HWRT, lvl_v, lvl_n,
+                            strcmp(cfg_value("TOTK_RT_PRESET"), "custom") ? 4 : 5, UI_MENU_RT_PRESET_DESC, -1, rt_wait)) {
+            vk_hwrt_preset_apply(cfg_value("TOTK_RT_PRESET"));
+            cfg_save();
+        }
         if (strcmp(cfg_value("TOTK_HWRT"), "off")) {
+            static const UiTextId hwrt_m[] = {UI_MENU_HWRT_OFF, UI_MENU_HWRT_RTAO, UI_MENU_HWRT_SHADOWS, UI_MENU_HWRT_BOTH};
+            opt_choice("TOTK_HWRT", UI_MENU_RT_PARTS, hwrt_m, 4, UI_MENU_HWRT_DESC);
             opt_slider("TOTK_HWRT_STRENGTH", UI_MENU_HWRT_STR, 0, 150, UI_MENU_HWRT_STR_DESC, 5, "%.0f %%");
             if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
                 opt_slider("TOTK_HWRT_SOFTNESS", UI_MENU_HWRT_SOFT, 0, 100, UI_MENU_HWRT_SOFT_DESC, 5, "%.0f %%");
+            opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
+            opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
+            opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
-    } else {
-        ImGui::BeginDisabled();
-        static const UiTextId hwrt_off[] = {UI_MENU_HWRT_OFF};
-        opt_choice("TOTK_HWRT", UI_MENU_HWRT, hwrt_off, 1, UI_MENU_HWRT_UNAVAIL);
-        ImGui::EndDisabled();
+        const char *lvl = vk_hwrt_preset_current();
+        if (strcmp(cfg_value("TOTK_RT_PRESET"), lvl)) cfg_set("TOTK_RT_PRESET", lvl);
     }
 
     opt_group(UI_MENU_GRP_STYLE);

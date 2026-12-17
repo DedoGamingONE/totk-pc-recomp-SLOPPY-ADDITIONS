@@ -108,8 +108,11 @@ and cel shading. [All Lighting rows and defaults](settings-menu/lighting.md)
 - **Clouds** changes cover, opacity, size, speed and height after restart. Set **Cloud speed** to 0%
   to stop the clouds, or turn on **Clouds among the sky islands** to raise the cloud layer.
 
-**Hardware ray tracing (experimental)** is off by default. It adds ray-traced sun shadows and ambient occlusion on a
-graphics card with ray tracing and applies after restart. [What it does and what is still open](graphics-suite.md#hardware-ray-tracing-experimental).
+**Hardware ray tracing (experimental)** is off by default and shown only on a graphics card with ray tracing. Its
+row picks a level: **Low** gives sun shadows contact detail and placed lights real shadows, **Medium** adds ambient
+occlusion and dims places the sky does not reach, **High** adds light that bounces off sunlit surfaces. Turning it
+on needs a restart; after that the levels switch at once. The rows under it change the parts one by one.
+[What it does and what is still open](graphics-suite.md#hardware-ray-tracing-experimental).
 
 A fixed shadow map and the grass range share one heap budget — see
 [graphics-suite.md](graphics-suite.md#settings) for the ceiling and what happens when a pair does not fit.

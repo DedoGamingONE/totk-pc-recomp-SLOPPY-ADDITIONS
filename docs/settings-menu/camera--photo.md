@@ -12,44 +12,44 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Field of view | [`fov`](../../totk.ini.example#L344) | slider | 100 | Field of view, in percent of the game's own: 70 to 140, 100 (the default) leaves the camera as it is. |
 | Keep the 16:9 width | [`vert_plus`](../../totk.ini.example#L349) | on/off | 0 | Vert+ at a game resolution narrower than 16:9 (16:10, 3:2, 4:3): 1 widens the camera's vertical view so the picture shows as much of the world at the sides as 16:9 does, and more above and below. |
 | **First person** | | | | |
-| First-person camera | [`first_person`](../../totk.ini.example#L1220) | on/off | 0 | First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding, climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes. |
-| First-person FOV | [`first_person_fov`](../../totk.ini.example#L1222) | slider | 75 | First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). |
-| Eye height offset | [`first_person_height`](../../totk.ini.example#L1224) | slider | 8 | First-person eye height offset from Link's Head bone in cm (-40..40). |
-| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1227) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
-| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1229) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
+| First-person camera | [`first_person`](../../totk.ini.example#L1230) | on/off | 0 | First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding, climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes. |
+| First-person FOV | [`first_person_fov`](../../totk.ini.example#L1232) | slider | 75 | First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). |
+| Eye height offset | [`first_person_height`](../../totk.ini.example#L1234) | slider | 8 | First-person eye height offset from Link's Head bone in cm (-40..40). |
+| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1237) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
+| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1239) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
 | **Inventory camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1235) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
-| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1237) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
-| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1241) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
-| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1239) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
+| Inventory camera | [`inv_cam`](../../totk.ini.example#L1245) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
+| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1247) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
+| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1251) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
+| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1249) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
 | **Free camera** | | | | |
 | Free camera | [`freecam_patch`](../settings.md#freecam_patch) | on/off | 0 | Free camera (game 1.2.1 and 1.4.3): 1 puts its hook in the game's camera update; 0, the default, runs the game's camera code as shipped and the combo and key below do nothing. |
 | **Lens and framing** | | | | |
-| Roll / Dutch angle | [`freecam_roll`](../../totk.ini.example#L973) | slider | 0 | -180 to 180 deg Dutch angle (D-pad L/R live, keys 1/3) |
-| Live FOV override | [`freecam_fov`](../../totk.ini.example#L974) | slider | 0 | 0 = game default, 15 to 120 deg vertical FOV (Mouse Wheel or D-pad U/D live) |
-| Hide game HUD | [`freecam_hide_hud`](../../totk.ini.example#L980) | choice | off | off, freecam, always (F1 menu stays visible) |
-| Hide HUD with free camera | [`hud_toggle_auto`](../../totk.ini.example#L971) | on/off | 1 | Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs no key at all. |
+| Roll / Dutch angle | [`freecam_roll`](../../totk.ini.example#L983) | slider | 0 | -180 to 180 deg Dutch angle (D-pad L/R live, keys 1/3) |
+| Live FOV override | [`freecam_fov`](../../totk.ini.example#L984) | slider | 0 | 0 = game default, 15 to 120 deg vertical FOV (Mouse Wheel or D-pad U/D live) |
+| Hide game HUD | [`freecam_hide_hud`](../../totk.ini.example#L990) | choice | off | off, freecam, always (F1 menu stays visible) |
+| Hide HUD with free camera | [`hud_toggle_auto`](../../totk.ini.example#L981) | on/off | 1 | Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs no key at all. |
 | **Flight** | | | | |
-| Orbit mode | [`freecam_orbit`](../../totk.ini.example#L979) | on/off | 0 | 0 or 1 (orbit around Link / anchor) |
-| Smoothing / inertia | [`freecam_smooth`](../../totk.ini.example#L975) | slider | 35 | 0 to 95 % exponential smoothing / inertia |
-| Move speed scale | [`freecam_move_speed`](../../totk.ini.example#L976) | slider | 100 | 10 to 500 % flight speed multiplier |
-| Turn speed scale | [`freecam_turn_speed`](../../totk.ini.example#L977) | slider | 100 | 10 to 300 % rotation speed multiplier |
-| Invert pitch | [`freecam_invert_y`](../../totk.ini.example#L978) | on/off | 0 | 0 or 1 |
+| Orbit mode | [`freecam_orbit`](../../totk.ini.example#L989) | on/off | 0 | 0 or 1 (orbit around Link / anchor) |
+| Smoothing / inertia | [`freecam_smooth`](../../totk.ini.example#L985) | slider | 35 | 0 to 95 % exponential smoothing / inertia |
+| Move speed scale | [`freecam_move_speed`](../../totk.ini.example#L986) | slider | 100 | 10 to 500 % flight speed multiplier |
+| Turn speed scale | [`freecam_turn_speed`](../../totk.ini.example#L987) | slider | 100 | 10 to 300 % rotation speed multiplier |
+| Invert pitch | [`freecam_invert_y`](../../totk.ini.example#L988) | on/off | 0 | 0 or 1 |
 | **Time scale** | | | | |
-| Slow-motion speed | [`freecam_time_scale`](../../totk.ini.example#L981) | slider | 100 | 15 to 200 % safe slow-mo (clamped >= 1/240 s for Havok safety) |
-| Slow-motion scope | [`freecam_time_scope`](../../totk.ini.example#L982) | choice | freecam | freecam, always |
+| Slow-motion speed | [`freecam_time_scale`](../../totk.ini.example#L991) | slider | 100 | 15 to 200 % safe slow-mo (clamped >= 1/240 s for Havok safety) |
+| Slow-motion scope | [`freecam_time_scope`](../../totk.ini.example#L992) | choice | freecam | freecam, always |
 | **Camera paths** | | | | |
-| Spline duration | [`freecam_path_duration`](../../totk.ini.example#L983) | slider | 10 | 2 to 120 s Catmull-Rom spline duration (freecam-paths/*.path) |
-| Loop spline path | [`freecam_path_loop`](../../totk.ini.example#L984) | on/off | 0 | 0 or 1 |
-| Ease in / out | [`freecam_path_ease`](../../totk.ini.example#L985) | on/off | 1 | 0 or 1 |
+| Spline duration | [`freecam_path_duration`](../../totk.ini.example#L993) | slider | 10 | 2 to 120 s Catmull-Rom spline duration (freecam-paths/*.path) |
+| Loop spline path | [`freecam_path_loop`](../../totk.ini.example#L994) | on/off | 0 | 0 or 1 |
+| Ease in / out | [`freecam_path_ease`](../../totk.ini.example#L995) | on/off | 1 | 0 or 1 |
 | **Depth of field** | | | | |
-| Photo-Mode Depth of Field | [`dof_enable`](../../totk.ini.example#L986) | choice | off | off, freecam, always (pre-tonemap HDR Bokeh Depth of Field) |
-| Focus mode | [`dof_focus_mode`](../../totk.ini.example#L987) | choice | auto | auto (center auto-focus), manual |
-| Focus distance | [`dof_focus_dist`](../../totk.ini.example#L988) | slider | 8 | 0.5 to 200 m |
-| Aperture (f-stop) | [`dof_aperture`](../../totk.ini.example#L989) | slider | 2.8 | 1.4 to 16.0 (f-stop) |
-| Max blur radius | [`dof_max_blur`](../../totk.ini.example#L990) | slider | 16 | 4 to 32 px |
-| Near-field blur | [`dof_near_blur`](../../totk.ini.example#L991) | slider | 100 | 0 to 100 % |
-| Bokeh highlight gain | [`dof_bokeh_gain`](../../totk.ini.example#L992) | slider | 35 | 0 to 100 % |
+| Photo-Mode Depth of Field | [`dof_enable`](../../totk.ini.example#L996) | choice | off | off, freecam, always (pre-tonemap HDR Bokeh Depth of Field) |
+| Focus mode | [`dof_focus_mode`](../../totk.ini.example#L997) | choice | auto | auto (center auto-focus), manual |
+| Focus distance | [`dof_focus_dist`](../../totk.ini.example#L998) | slider | 8 | 0.5 to 200 m |
+| Aperture (f-stop) | [`dof_aperture`](../../totk.ini.example#L999) | slider | 2.8 | 1.4 to 16.0 (f-stop) |
+| Max blur radius | [`dof_max_blur`](../../totk.ini.example#L1000) | slider | 16 | 4 to 32 px |
+| Near-field blur | [`dof_near_blur`](../../totk.ini.example#L1001) | slider | 100 | 0 to 100 % |
+| Bokeh highlight gain | [`dof_bokeh_gain`](../../totk.ini.example#L1002) | slider | 35 | 0 to 100 % |
 
 ---
 

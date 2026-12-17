@@ -261,11 +261,28 @@ outside the view, and the **static cell cache** (`rt_static_cache`), which remem
 has looked at. The game's own shadow map shades what the camera cannot see; the rays add the contact detail that map
 is too coarse for.
 
-- `hwrt = rtao | shadows | both`; the mode needs a restart. The strength, softness and shadow reach are live.
-- **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
-  `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
-  default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default **1**, live), `hwrt_sky` (0..100,
-  default **60**, live), `rtgi` (0..300, default **0**, live) and `hwrt_gi`.
+- **Levels:** the **Hardware ray tracing** row on the **Lighting** tab picks one of three combinations of the
+  settings below. The group is left out of the menu on a graphics card without ray queries (the Steam Deck among
+  them).
+
+  | Level | Settings | What it adds | GPU cost over Off |
+  | --- | --- | --- | --- |
+  | Low | `hwrt = shadows`, `hwrt_sky = 0`, `rtgi = 0` | sun shadows with contact detail, shadows for placed lights | 1.2 ms |
+  | Medium | `hwrt = both`, `hwrt_sky = 60`, `rtgi = 0` | ambient occlusion, sky visibility in the ambient light | 2.1 to 2.5 ms |
+  | High | `hwrt = both`, `hwrt_sky = 60`, `rtgi = 100` | bounce light from the world light probes | 2.2 to 2.5 ms |
+
+  Measured 2026-12-17 on an RTX 4090 at a 1600x900 scene, village and palm grove, one run each; the frame without
+  ray tracing took 2.2 ms there. The rows under the level change the parts one by one, and a combination that is none
+  of the three shows as **Custom**. `rt_preset` in `totk.ini` is the menu's record of the level: the game reads the
+  settings themselves (`vk_hwrt_preset_apply` and `vk_hwrt_preset_current` in `runtime/vk_hwrt.c`).
+- `hwrt = rtao | shadows | both`. Ray tracing is set up when the game starts, so turning it on from off needs a
+  restart; started with it on, the four values of `hwrt` and every level switch at once, and `off` idles it. The
+  strength, softness and shadow reach are live.
+- **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
+  `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_lights` (default **1**,
+  live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
+  `hwrt_shadow_dist` (20..150 m, default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default
+  **1**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
   2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
   (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and

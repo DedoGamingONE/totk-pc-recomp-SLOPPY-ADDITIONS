@@ -66,6 +66,13 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Ray tracing in three levels (experimental, off by default):** the *Hardware ray tracing* row on the Lighting tab
+  now offers Low, Medium and High instead of a list of techniques. Low gives sun shadows contact detail and placed
+  lights real shadows, Medium adds ray-traced ambient occlusion and dims places the sky does not reach, High adds
+  light that bounces off sunlit surfaces. They cost about 1.2, 2.3 and 2.5 ms of GPU time a frame on an RTX 4090.
+  The rows under it (parts, strength, softness, sky light shadowing, bounce light, placed light shadows) fine-tune
+  a level. Turning ray tracing on still needs a restart, but with it on the levels and parts now switch at once.
+  The group is no longer shown on graphics cards that cannot run it.
 - **Hardware ray tracing is marked experimental instead of broken:** the row on the Lighting tab now reads
   *Hardware ray tracing (experimental)* in every menu language, and its description and cost note no longer say to
   leave it off. The shadow flicker and the dark picture in a camera turn are fixed (next two entries). It stays off

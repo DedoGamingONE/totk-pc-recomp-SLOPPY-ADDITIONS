@@ -596,8 +596,18 @@
 # scenery_cloud_speed = 100          # 0 to 400: 0 stops the clouds
 # scenery_cloud_high = 0             # 1 raises the cloud layer so clouds drift past the sky islands
 
-# Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in, restart required):
-# hwrt = off                         # off, rtao, shadows, both (requires restart; zero overhead when off)
+# Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in).
+
+# The level the menu's "Hardware ray tracing" row shows. The menu writes it and the game does not read it: a level is
+# a combination of the three settings below, and the menu names the one they add up to (custom when none). To pick
+# a level by hand, write its settings:
+#   low     hwrt = shadows, hwrt_sky = 0,  rtgi = 0     sun shadows with contact detail, shadows for placed lights
+#   medium  hwrt = both,    hwrt_sky = 60, rtgi = 0     adds ambient occlusion and the sky visibility
+#   high    hwrt = both,    hwrt_sky = 60, rtgi = 100   adds the bounce light
+# rt_preset = off                    # off, low, medium, high, custom
+# hwrt = off                         # off, rtao, shadows, both. Ray tracing is set up when the game starts: turning it
+#                                    # on from off needs a restart, after which the four values switch live (off idles
+#                                    # it). Zero overhead when off at start
 # hwrt_strength = 100                # 0 to 150 % (live)
 # hwrt_softness = 35                 # 0 to 100 % sun penumbra softness (live)
 # hwrt_shadow_dist = 60              # how far, in metres along the sun direction, a shadow ray looks for a caster

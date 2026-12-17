@@ -71,6 +71,9 @@ bool opt_choice(const char *key, UiTextId label, const UiTextId *names, int n, U
 // unset. cur: the index in effect, -1 to find cfg_value(key) in values (no match: the value shown as it is).
 bool opt_choice_list(const char *key, UiTextId label, const char *const *values, const char *const *names, int n,
                      UiTextId desc, int cur = -1, const char *note = nullptr);
+// Test hook (TOTK_MENU_TEST_SET, PICK_<key>): value becomes the setting's value as a pick from the row's list makes
+// it, so the row reports the change on its next draw and its caller's change handler runs.
+void opt_test_pick(const char *key, const char *value);
 // The same choice with plain-text label and description, for rows whose text is not in the catalog (the Cheats tab's
 // native switches). A choice of more than two values opens a list when A / a click is pressed; left and right still step.
 bool opt_choice_text(const char *id, const char *label, const char *const *values, const char *const *names, int n,
