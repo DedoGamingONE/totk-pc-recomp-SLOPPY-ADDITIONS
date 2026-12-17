@@ -1595,7 +1595,7 @@ static const CfgMeta metas[] = {
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
     {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
-    {"TEX_HEAP_EXTRA_MB", "0", "0..4096", RESTART},
+    {"TEX_HEAP_EXTRA_MB", "0", "0..6400", RESTART},
 };
 
 static int is_known(const char *key) {

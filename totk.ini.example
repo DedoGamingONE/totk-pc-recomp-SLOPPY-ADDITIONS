@@ -1018,11 +1018,11 @@
 # with the same size and write time is not seen: set 0 while editing mod files that way. 0 merges the table at every
 # start (about 3 s with ZGW). Read at start. Default: 1.
 # restbl_cache = 1
-# Extra room in MiB (0 to 4096) for the heap the world's textures stream into, for HD texture packs. Packs made for
+# Extra room in MiB (0 to 6400) for the heap the world's textures stream into, for HD texture packs. Packs made for
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
-# leave this at 0 for HDPacks. The largest request wins. The 32-bit texture offsets on 1.1.0 and 1.2.1 limit growth
-# to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture heap. For a pack without
-# a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The PC may commit up to twice the
+# leave this at 0 for HDPacks. The largest request wins. 1.1.0, and 1.2.1 with TOTK_POOL64_PATCH=0, store texture offsets
+# in 32 bits and limit growth to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture
+# heap. For a pack without a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The PC may commit up to twice the
 # applied increase in extra memory.
 # Read at start. Default: 0. Such a pack also needs much more video memory: astc_bc = 1 ([performance]) keeps its
 # textures at a quarter of it.

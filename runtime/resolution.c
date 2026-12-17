@@ -172,8 +172,10 @@ static int grass_allowed = 400;
 // shadow map 4096 and grass range 400 % (growth 1394170 KiB + grass 139770 KiB, heap 3478 MiB) with ZGW and without,
 // and texture heap extras up to the size below (each MB counted twice, as memory.c tex_pool_bytes grows the pool).
 // So a 1.2.1 build without a plugin the port does not hold (plugins_heap_known) takes this budget: 4K at the largest
-// shadow map and grass range plus the largest TOTK_TEX_HEAP_EXTRA_MB.
-#define HEAP_GROWTH_MAX_KIB_HELD 9922560u
+// shadow map and grass range plus the largest TOTK_TEX_HEAP_EXTRA_MB. Measured to 9922560 KiB (texture extra 4096
+// MB); the 64-bit pool offsets (set pool64) let the texture extra go to 6400 MB (TEX_HEAP_EXTRA_MAX_MB), so the
+// budget holds that too (9922560 - 2 * 4096 MiB + 2 * 6400 MiB).
+#define HEAP_GROWTH_MAX_KIB_HELD 14641152u
 
 
 // TOTK_HEAP_BUDGET=<KiB> replaces the measured ceiling, so the wall can be probed without a rebuild (a value below
@@ -435,23 +437,34 @@ uint64_t res_grass_heap_extra_kib(void) {
 }
 uint64_t res_grass_heap_extra_bytes(void) { return ((res_grass_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
 
-// TOTK_TEX_HEAP_EXTRA_MB (0 to 4096): more room in "TextureHeap" and its parent "ゲームグラフィックス", the heap the
+// TOTK_TEX_HEAP_EXTRA_MB (0 to TEX_HEAP_EXTRA_MAX_MB): more room in "TextureHeap" and its parent "ゲームグラフィックス", the heap the
 // world's textures stream into. HD texture packs made for emulators with 8 GB of DRAM grow it by about 3.3 GiB in their
 // own HeapDef; without the room the game runs out and starts its panic Blood Moon over and over. The pool and the heap
 // cap grow by the same amount (memory.c mem_init).
 static uint64_t mod_tex_heap_kib(void);
+#define TEX_HEAP_EXTRA_MAX_MB 6400    // runtime/cfg.c and the Texture packs tab's slider (ui/menu.cpp) use the same
+#define TEX_HEAP_POOL64_MAX_MB 6400   // 1.2.1 with pool64: (558 + 6400) MiB x 1.13 = 7.7 GiB, below the 8 GiB link reach
 
 static uint64_t cfg_tex_heap_kib(void) {
     const char *v = cfg_get("TOTK_TEX_HEAP_EXTRA_MB");
     if (!v || !*v) return 0;
     char *end;
     long mb = strtol(v, &end, 10);
-    if (end == v || *end || mb < 0 || mb > 4096) {
+    if (end == v || *end || mb < 0 || mb > TEX_HEAP_EXTRA_MAX_MB) {
         static int logged;
-        if (!logged++) rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%s is not 0..4096; 0", v);
+        if (!logged++) rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%s is not 0..%d; 0", v, TEX_HEAP_EXTRA_MAX_MB);
         return 0;
     }
     return (uint64_t)mb << 10;
+}
+
+// Whether 1.2.1's graphics pools take 64-bit offsets (set pool64 in recomp/patches-v121.txt). mem_init sizes the pool
+// before rt_patches_init reads the patch switches, so this reads the set's switch the same way: on unless
+// TOTK_POOL64_PATCH is 0. A build generated without the set keeps the 32-bit limit.
+static int pool64_on(void) {
+    if (rt_game_version != 121 || rt_patch_set("pool64") < 0) return 0;
+    const char *e = cfg_get("TOTK_POOL64_PATCH");
+    return !e || !*e || strcmp(e, "0") != 0;
 }
 
 // What this start asked of the texture heap and what it got (res_tex_heap_status), kept by tex_heap_extra_kib.
@@ -471,7 +484,8 @@ static uint64_t tex_heap_extra_kib(void) {
     // Keep the entire pool below 4 GiB. The shipped 495 MiB plus 3584 MiB leaves room for pool overhead.
     // ZGW scales the resulting heap by 1.13 even in layout mode 0. With 3072 MiB extra that leaves about
     // 65 MiB before the boundary. Size for that scale even before the enabled patch sets are known.
-    if (!RT_V143 && kib > 3072u * 1024) {
+    // On 1.2.1 the pool64 set widens every one of those offsets to 64 bits, as 1.4.3 has them (pool64_on).
+    if (!RT_V143 && !pool64_on() && kib > 3072u * 1024) {
         uint64_t limit = (plugins_has_zgw_heap() ? 3072u : 3584u) * 1024;
         if (kib > limit) {
             static int logged;
@@ -480,6 +494,16 @@ static uint64_t tex_heap_extra_kib(void) {
             kib = limit;
             why = RES_TEX_POOL32;
         }
+    } else if (!RT_V143 && kib > TEX_HEAP_POOL64_MAX_MB * 1024ull) {
+        // With pool64 the GPU heap's allocator still links its free blocks by 32-bit offsets in 4-byte units
+        // (main+0x816708 and 0x816978), which reach 8 GiB: the parent heap, 558 MiB shipped plus this growth and
+        // scaled by ZGW's 1.13, stays below that with room to spare.
+        uint64_t limit = TEX_HEAP_POOL64_MAX_MB * 1024ull;
+        static int logged;
+        if (!logged++) rt_log("resolution: texture heap growth limited from %llu to %llu KiB: the GPU heap's free-block "
+                              "links reach 8 GiB", (unsigned long long)kib, (unsigned long long)limit);
+        kib = limit;
+        why = RES_TEX_POOL32;
     }
     TS.given = kib;
     TS.why = why;

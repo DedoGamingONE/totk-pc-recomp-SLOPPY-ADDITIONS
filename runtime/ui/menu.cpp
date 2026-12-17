@@ -3731,7 +3731,7 @@ static void tab_texpacks(float scale) {
             opt_text(reason[why >= 0 && why < 4 ? why : RES_TEX_BUDGET]);
         }
     }
-    opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 4096, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
+    opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 6400, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
     static const UiTextId astc_bc[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
     opt_choice("TOTK_ASTC_BC", UI_MENU_ASTC_BC, astc_bc, 3, UI_MENU_ASTC_BC_DESC);
     opt_end();

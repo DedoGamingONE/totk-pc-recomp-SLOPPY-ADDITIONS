@@ -107,6 +107,14 @@ NVN_API(nvnTextureBuilderSetStorage) {
     tex_builder_t *b = TB(c);
     b->pool = arg_p(c, 1);
     b->off = (int64_t)arg_x(c, 2);
+    // One line each time a texture lands in a pool past a further GiB: shows that a run placed textures past 4 GiB,
+    // which 1.2.1 can address only with the 64-bit pool offsets (set pool64 in recomp/patches-v121.txt).
+    static int64_t gib_seen;
+    int64_t gib = b->off >> 30;
+    if (gib > __atomic_load_n(&gib_seen, __ATOMIC_RELAXED)) {
+        __atomic_store_n(&gib_seen, gib, __ATOMIC_RELAXED);
+        rt_log("nvn: texture storage at pool offset %#llx (past %lld GiB)", (unsigned long long)b->off, (long long)gib);
+    }
 }
 // void nvnTextureBuilderSetPackagedTextureLayout(NVNtextureBuilder *b, const NVNpackagedTextureLayout *l)
 NVN_API(nvnTextureBuilderSetPackagedTextureLayout) {

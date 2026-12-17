@@ -650,8 +650,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "and restart.",
     [UI_MENU_TP_SHORT_SLIDER] = "Extra texture heap is above 0, and its limit also cut the pack's own request. "
                                 "Set it to 0 and restart.",
-    [UI_MENU_TP_SHORT_POOL32] = "Game 1.2.1 keeps all texture memory under 4 GiB, so this is the most it can give "
-                                "(3072 MiB with ZGW, 3584 MiB without). Game 1.4.3 has no such limit.",
+    [UI_MENU_TP_SHORT_POOL32] = "This is the most game 1.2.1 can give: 6400 MiB, as the game's texture memory "
+                                "allocator reaches 8 GiB. With TOTK_POOL64_PATCH=0 it keeps all texture memory under "
+                                "4 GiB (3072 MiB with ZGW, 3584 MiB without).",
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",
