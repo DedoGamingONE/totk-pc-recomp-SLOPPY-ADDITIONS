@@ -28,13 +28,18 @@ layout(binding = 4, std140) uniform U {
     vec4 cfg;      // x: 1 with cel shading on, y: debug view (1: the lights alone), z: 1 with the object classes bound,
                    // w: the camera's near plane (m), see lin_z
     vec4 pos[4];   // xyz: the light in view space, w: its reach (m)
-    vec4 col[4];   // rgb: its colour times its strength, w: 1 when it casts contact shadows
+    vec4 col[4];   // rgb: its colour times its strength, w: 0 no shadows, 1 contact shadows, 2 + c contact shadows
+                   // and the ray-traced visibility in channel c of u_lvis
+    vec4 rt;       // xy: the last pixel of u_lvis, z: 1 when u_lvis is bound
 } u;
 
 // The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
 // in the open world); read as value * far, every surface lies one near plane too close to the camera.
 float lin_z(float d) { return d * (u.proj.z - u.cfg.w) + u.cfg.w; }
 layout(binding = 5) uniform sampler2D u_class;                   // G-buffer slot 0: object classes (cfg.z)
+// Hardware ray tracing's answer for the lights (hwrt_trace.comp u_lvis), half the scene's size: channel c is how much
+// of the light traced as c reaches the surface, 1 where it was not asked. Its pixel q belongs to scene pixel 2q.
+layout(binding = 6) uniform sampler2D u_lvis;
 
 const float PI = 3.14159265;
 // Within this distance of a light its strength is nearly even; beyond it the inverse square takes over (m)
@@ -92,6 +97,30 @@ float contact(vec3 p, vec3 l, float dist, vec2 px) {
     return 1.0 - min(hidden / SH_FULL, 1.0);
 }
 
+// The ray-traced visibility of all four channels at scene pixel px, whose view depth is z: the half-size signal over
+// 5x5 of its pixels, weighted by distance and by how close each one's surface is to this one's in depth (the weights
+// of hwrt_denoise.comp). That turns the one ray a light gets into a soft edge and keeps a shadow from leaking
+// across a depth step.
+vec4 light_vis(ivec2 px, float z) {
+    ivec2 hlim = ivec2(u.rt.xy), flim = ivec2(u.size.xy) - 1;
+    ivec2 hc = min(px / 2, hlim);
+    float inv_dz = 1.0 / (z * 0.022 + 0.035);
+    const float gw[3] = float[3](1.0, 0.6065, 0.1353);
+    vec4 acc = vec4(0.0);
+    float wsum = 0.0;
+    for (int dy = -2; dy <= 2; dy++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
+            float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
+            float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z) * inv_dz : 12.0;
+            float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
+            acc += texelFetch(u_lvis, q, 0) * w;
+            wsum += w;
+        }
+    }
+    return wsum > 1e-4 ? acc / wsum : vec4(1.0);
+}
+
 void main() {
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
     if (px.x >= int(u.size.x) || px.y >= int(u.size.y)) return;
@@ -130,6 +159,8 @@ void main() {
         float a = rough * rough, a2 = a * a, k = (rough + 1.0) * (rough + 1.0) * 0.125;
         float ndv = max(dot(N, V), 1e-3);
         vec3 f0 = mix(vec3(0.04), albedo, metallic);
+        vec4 rt_vis = vec4(1.0);
+        bool rt_read = false;
 
         for (int i = 0; i < n; i++) {
             vec3 to_l = u.pos[i].xyz - P;
@@ -151,6 +182,12 @@ void main() {
             if (toon) lit = smoothstep(0.02, 0.10, lit) * 0.9, tint = vec3(1.0);
             if (lit <= 0.0) continue;
             float sh = u.col[i].w > 0.5 ? contact(P + N * (0.02 + 0.004 * z), L, dist, vec2(px)) : 1.0;
+            // the ray-traced shadow as well: the darker of the two, since each sees what the other cannot (the march
+            // the grass and the pixel-fine detail near the surface, the rays everything from there to the light)
+            if (u.col[i].w > 1.5 && u.rt.z > 0.5) {
+                if (!rt_read) rt_vis = light_vis(px, z), rt_read = true;
+                sh = min(sh, rt_vis[int(u.col[i].w - 1.5)]);
+            }
             vec3 diff = albedo * (1.0 - metallic) * occ * (lit * tint - band * SKIN_BAND_LOSS) * (1.0 / PI);
             vec3 spec = vec3(0.0);
             if (ndl > 0.0 && !(toon && metallic == 0.0)) {

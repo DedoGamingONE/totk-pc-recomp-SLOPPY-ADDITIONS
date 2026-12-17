@@ -14,6 +14,11 @@
 // light to the lit scene colour, shaded by the G-buffer's albedo, normal and material bits, with contact shadows
 // marched through the depth on screen. What it cannot do: light the water's surface and other things the game draws
 // after the scene stage, and stop at a wall the screen does not show (the reach is the only limit there).
+//
+// With hardware ray tracing on (vk_hwrt.c, TOTK_HWRT_LIGHTS) a light that casts shadows gets real ones as well: the
+// trace sends rays from each surface point to the light and leaves what arrives in a half-size image, a channel a
+// light, which the pass filters and multiplies in. Those shadows reach as far as the light does and come from the
+// geometry the rays hold, in the picture or not.
 #include "vk_wlight.h"
 
 #include <math.h>
@@ -27,6 +32,8 @@
 #include "ui_text.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "vk_frame.h"
+#include "vk_hwrt.h"
 #include "vk_prof.h"
 #include "vk_scene.h"
 #include "wlight_spv.h"
@@ -217,8 +224,31 @@ void vk_wlight_hotkey(void) {
 
 // wlight.comp's uniform block (std140)
 typedef struct {
-    float size[4], proj[4], cfg[4], pos[MAX_LIGHTS][4], col[MAX_LIGHTS][4];
+    float size[4], proj[4], cfg[4], pos[MAX_LIGHTS][4], col[MAX_LIGHTS][4], rt[4];
 } WlightUBO;
+
+// A light in the view space of fr. 0 when the pass leaves it out: behind the camera beyond its reach, or far away.
+static int view_light(const VkFrame *fr, const WLight *w, float v[3]) {
+    for (int r = 0; r < 3; r++)
+        v[r] = fr->view[r * 4] * w->pos[0] + fr->view[r * 4 + 1] * w->pos[1] + fr->view[r * 4 + 2] * w->pos[2] +
+               fr->view[r * 4 + 3];
+    return !(v[2] > w->reach || v[0] * v[0] + v[1] * v[1] + v[2] * v[2] > SEE_RANGE * SEE_RANGE);
+}
+
+int vk_wlight_shadow_list(const VkFrame *fr, float pos[4][4], uint32_t serial[4]) {
+    if (!vk_wlight_wanted() || !fr->ok) return 0;
+    int n = 0;
+    plat_mutex_lock(&L.lock);
+    for (int i = 0; i < MAX_LIGHTS; i++) {
+        const WLight *w = &L.l[i];
+        float v[3];
+        if (!w->used || !w->shadows || !view_light(fr, w, v)) continue;
+        memcpy(pos[n], v, sizeof v), pos[n][3] = w->reach;
+        serial[n++] = w->serial;
+    }
+    plat_mutex_unlock(&L.lock);
+    return n;
+}
 
 static struct {
     PlatMutex lock;
@@ -234,12 +264,13 @@ static struct {
     uint32_t ubo_slot;
 } G = {.lock = PLAT_MUTEX_INIT};
 
-// Six bindings: depth, albedo, the scene colour (storage), normal, the uniform block, the object classes.
+// Seven bindings: depth, albedo, the scene colour (storage), normal, the uniform block, the object classes, the
+// ray-traced visibility of the lights.
 static int init(VkCtx *c) {
     G.tried = 1;
     G.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding b[6];
-    for (uint32_t i = 0; i < 6; i++)
+    VkDescriptorSetLayoutBinding b[7];
+    for (uint32_t i = 0; i < 7; i++)
         b[i] = (VkDescriptorSetLayoutBinding){.binding = i, .descriptorCount = 1,
                                               .descriptorType = i == 2 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
                                                               : i == 4 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
@@ -247,7 +278,7 @@ static int init(VkCtx *c) {
                                               .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT};
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 6, .pBindings = b};
+                                           .bindingCount = 7, .pBindings = b};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
                                      .pSetLayouts = &G.dsl};
     VkSamplerCreateInfo ni = {.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_NEAREST,
@@ -293,24 +324,30 @@ void vk_wlight_exec(VkExec *ex, const VkExecJob *j) {
     uint32_t fw = j->scene.width, fh = j->scene.height;
     WlightUBO u = {.size = {(float)fw, (float)fh, 1.0f / (float)fw, 1.0f / (float)fh}};
     // the lights into view space; the ones behind the camera beyond their reach and the far ones are left out
-    int n = 0;
+    int n = 0, n_rt = 0;
+    VkImageView rt_v = VK_NULL_HANDLE;
+    uint32_t rt_w = 0, rt_h = 0;
     plat_mutex_lock(&L.lock);
     for (int i = 0; i < MAX_LIGHTS; i++) {
         const WLight *w = &L.l[i];
-        if (!w->used) continue;
         float v[3];
-        for (int r = 0; r < 3; r++)
-            v[r] = j->fr.view[r * 4] * w->pos[0] + j->fr.view[r * 4 + 1] * w->pos[1] + j->fr.view[r * 4 + 2] * w->pos[2] +
-                   j->fr.view[r * 4 + 3];
-        if (v[2] > w->reach || v[0] * v[0] + v[1] * v[1] + v[2] * v[2] > SEE_RANGE * SEE_RANGE) continue;
+        if (!w->used || !view_light(&j->fr, w, v)) continue;
         float k = WL_GAIN * w->bright / 100.0f;
         memcpy(u.pos[n], v, sizeof v), u.pos[n][3] = w->reach;
         for (int c = 0; c < 3; c++) u.col[n][c] = colors[w->color].rgb[c] * k;
-        u.col[n][3] = w->shadows ? 1.0f : 0.0f;
+        // 0: no shadows, 1: contact shadows from the depth on screen, 2 + c: those and the ray-traced visibility in
+        // channel c of this frame's trace
+        u.col[n][3] = 0.0f;
+        if (w->shadows) {
+            int ch = vk_hwrt_light_vis(w->serial, &rt_v, &rt_w, &rt_h);
+            u.col[n][3] = ch >= 0 ? 2.0f + (float)ch : 1.0f;
+            n_rt += ch >= 0;
+        }
         n++;
     }
     plat_mutex_unlock(&L.lock);
     if (!n) return;
+    if (n_rt) u.rt[0] = (float)rt_w - 1.0f, u.rt[1] = (float)rt_h - 1.0f, u.rt[2] = 1.0f;
 
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&G.lock);
@@ -336,22 +373,24 @@ void vk_wlight_exec(VkExec *ex, const VkExecJob *j) {
     memcpy(G.ubo_ptr + slot * UBO_STRIDE, &u, sizeof u);
     vmaFlushAllocation(c->vma, G.ubo_alloc, slot * UBO_STRIDE, sizeof u);
 
-    VkDescriptorImageInfo d[5] = {{G.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL},
+    VkDescriptorImageInfo d[6] = {{G.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL},
                                   {G.near_samp, alb_v, VK_IMAGE_LAYOUT_GENERAL},
                                   {VK_NULL_HANDLE, scene_v, VK_IMAGE_LAYOUT_GENERAL},
                                   {G.near_samp, normal_v, VK_IMAGE_LAYOUT_GENERAL},
                                   // without the object classes the depth: cfg.z tells the shader not to read it
-                                  {G.near_samp, cls_v ? cls_v : depth_v, VK_IMAGE_LAYOUT_GENERAL}};
+                                  {G.near_samp, cls_v ? cls_v : depth_v, VK_IMAGE_LAYOUT_GENERAL},
+                                  // without ray-traced visibility the depth: rt.z tells the shader not to read it
+                                  {G.near_samp, n_rt ? rt_v : depth_v, VK_IMAGE_LAYOUT_GENERAL}};
     VkDescriptorBufferInfo bi = {G.ubo_buf, slot * UBO_STRIDE, sizeof(WlightUBO)};
-    VkWriteDescriptorSet wr[6];
-    for (uint32_t i = 0; i < 6; i++) {
+    VkWriteDescriptorSet wr[7];
+    for (uint32_t i = 0; i < 7; i++) {
         wr[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = i,
                                        .descriptorCount = 1,
                                        .descriptorType = i == 2 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
                                                        : i == 4 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
                                                                 : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER};
         if (i == 4) wr[i].pBufferInfo = &bi;
-        else wr[i].pImageInfo = &d[i < 4 ? i : 4];
+        else wr[i].pImageInfo = &d[i < 4 ? i : i - 1];
     }
     VkCommandBuffer cb = ex->cb;
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -368,7 +407,7 @@ void vk_wlight_exec(VkExec *ex, const VkExecJob *j) {
                            .pImageMemoryBarriers = &mb};
     VkProfSpan span = vk_prof_begin(cb, PROF_WLIGHT);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.pipe);
-    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout, 0, 6, wr);
+    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout, 0, 7, wr);
     vkCmdDispatch(cb, (fw + 7) / 8, (fh + 7) / 8, 1);
     vk_prof_end(cb, &span, 1);
     vk_texture_storage_written(j->scene.img);   // a write-back snapshot of the scene colour made before is stale
@@ -376,7 +415,7 @@ void vk_wlight_exec(VkExec *ex, const VkExecJob *j) {
     ex->recorded += 5;
     if (!G.logged) {
         G.logged = 1;
-        rt_log("vk: placed lights on a %ux%u scene: %d in view%s%s", fw, fh, n,
+        rt_log("vk: placed lights on a %ux%u scene: %d in view, %d with ray-traced shadows%s%s", fw, fh, n, n_rt,
                cls_v ? "" : ", no object classes (characters shade as other surfaces)", debug == 1 ? " (debug view)" : "");
     }
     plat_mutex_unlock(&G.lock);

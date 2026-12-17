@@ -42,6 +42,7 @@ layout(set = 2, binding = 1) readonly buffer RtDrawMeta {
     uvec4 d[];                                                            // tex_slot, flags, alpha_cut (as uint), pad
 } u_draw;
 layout(set = 0, binding = 5) uniform sampler2D u_albedo;                  // full-res G-buffer albedo: the hit surface's colour
+layout(set = 0, binding = 6, rgba8) uniform writeonly image2D u_lvis;     // half-res: channel i = how much of placed light i reaches the pixel
 
 layout(push_constant) uniform HwrtTracePC {
     vec4 proj;   // x: px, y: py, z: zfar, w: mode_bits (1=RTAO, 2=RT Shadows, 3=both)
@@ -53,7 +54,9 @@ layout(push_constant) uniform HwrtTracePC {
     vec4 vrow2;  // c4 View row 2: (R20, R21, R22, tz)
     vec4 alpha;  // x: alpha cutoff (0..1), y: cutout enabled, z: GI flags (bit0 probe, bit1 hit albedo), w: record base
     vec4 depth;  // x: the camera's near plane in metres, y: 1 when the TLAS holds static cells this frame,
-                 // z: 1 when ground cover casts like any other triangle (the B blocks of hwrt_ab = grass)
+                 // z: 1 when ground cover casts like any other triangle (the B blocks of hwrt_ab = grass),
+                 // w: the number of placed lights whose shadows are traced (0..4)
+    vec4 lpos[4];   // a placed light (vk_wlight.c): xyz its position in view space, w its reach in metres
 } pc;
 
 // The view distance of a linear depth value. The game's linear depth is 0 at the near plane and 1 at the far plane,
@@ -346,6 +349,10 @@ void main() {
     ivec2 hpx = ivec2(gl_GlobalInvocationID.xy);
     int HW = int(pc.size.x), HH = int(pc.size.y);
     if (hpx.x >= HW || hpx.y >= HH) return;
+    // Every placed light reaches the pixel until its rays say otherwise: the sky, the far field and the test views
+    // below leave it at that.
+    int n_lights = int(pc.depth.w + 0.5);
+    if (n_lights > 0) imageStore(u_lvis, hpx, vec4(1.0));
 
     ivec2 full_lim = ivec2(int(pc.size.z) - 1, int(pc.size.w) - 1);
     vec2 inv_full = vec2(1.0 / pc.size.z, 1.0 / pc.size.w);
@@ -508,6 +515,23 @@ void main() {
         }
         imageStore(u_out, hpx, vec4(cut_v, solid_v, clamp((solid_v - cut_v) * 4.0, 0.0, 1.0), 1.0));
         return;
+    }
+
+    // Placed lights (vk_wlight.c, wlight.comp): whether each light reaches this surface point, for the pass that adds
+    // their light. One ray to the light's centre: a hard edge, which wlight.comp's filter softens over a few pixels.
+    // Rays to several points of a small sphere gave a penumbra too wide for two rays a pixel to fill without blotches
+    // (no temporal pass stands behind this signal). Out of the light's reach, or turned away from it, nothing is lit
+    // and nothing is traced; the ray stops LIGHT_CLEAR short of the light, which sits in the open.
+    if (n_lights > 0) {
+        const float LIGHT_CLEAR = 0.05;
+        vec4 lv = vec4(1.0);
+        for (int i = 0; i < n_lights; i++) {
+            vec3 to_l = view_to_world_rel(pc.lpos[i].xyz) - orig;
+            float dist = length(to_l);
+            if (dist >= pc.lpos[i].w || dist < 2.0 * LIGHT_CLEAR || dot(N, to_l) <= 0.0) continue;
+            lv[i] = sun_ray(orig, to_l / dist, tmin, max(dist - LIGHT_CLEAR, tmin), cut, false);
+        }
+        imageStore(u_lvis, hpx, lv);
     }
 
     float sun_vis = 1.0;

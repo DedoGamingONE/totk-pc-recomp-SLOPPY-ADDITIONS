@@ -188,6 +188,14 @@ written to `world-lights.txt` beside `totk.exe`, so the lights are there again a
   highlight.
 - **Shadows:** with `world_light_shadows` on, each lit pixel walks 24 steps (up to 2.5 m) toward the light through
   the depth on screen. What is in the picture casts a short shadow; what is outside it casts none.
+- **Ray-traced shadows:** with [hardware ray tracing](#hardware-ray-tracing-experimental) on (`hwrt`, any mode) and
+  `hwrt_lights = 1` (the default, live), a light that casts shadows gets real ones too. The trace sends one ray
+  from each surface point within the light's reach to the light, through the same scene the sun's rays use, and
+  leaves the answer in a half-size image, a channel a light (`hwrt_trace.comp` `u_lvis`). The pass filters it over
+  5x5 of those pixels with a depth weight and takes the darker of it and the march above. These shadows reach as
+  far as the light does, and a character or a pillar casts one whether or not the caster is in the picture, as
+  long as the rays hold it (see the limits of the captured scene there). The edge is hard, softened by the filter
+  over a few pixels. A light placed in the same frame as the trace gets its ray-traced shadows a frame later.
 - **On:** *Placed lights* on the **Lighting** tab, key `world_lights` (on by default; nothing runs until a light is
   placed). `world_lights_debug = 1` shows the lights alone.
 - **Cost:** one compute pass at the scene's size: about 0.05 ms a frame with one light and up to 0.16 ms with four
@@ -292,6 +300,9 @@ is too coarse for.
   both kinds of frame, and `hwrt_debug = 22` writes 0 into the alpha everywhere: the picture without direct
   sunlight shows that the pass reaches the game's sunlight. **Cost:** the same trace at an earlier point in the
   frame plus one half-size full-screen pass.
+- **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for up to four
+  [placed lights](#placed-lights) that cast shadows, whether each light reaches a surface point: one ray a light for
+  the pixels within its reach and turned toward it. The lights' own pass reads the answer.
 - **Grass and flowers cast nothing.** Blades shading each other streaked the grass dark, and because they sway the
   streaks flickered whenever the camera moved. The capture knows which draws are the ground or grow on it (their
   position reads no object's own blocks), and of those the compactor marks the small narrow triangles (under

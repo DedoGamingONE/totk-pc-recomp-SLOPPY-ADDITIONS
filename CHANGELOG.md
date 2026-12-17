@@ -80,6 +80,10 @@ The latest setup includes the features below. Each dated entry records what chan
   to darken the finished picture, which also dimmed sky light, lamps and glowing surfaces inside it. The shadow
   now goes into the game's own sunlight before the game adds up its lighting, so it removes direct sunlight and
   nothing else, as the game's own shadows do. `hwrt_sunlight = 0` shows the old behaviour for comparison.
+- **Placed lights cast real shadows with ray tracing on (experimental, off by default):** a placed light's shadows
+  used to be short ones behind what the screen shows. With hardware ray tracing on, characters, pillars and walls
+  now shade a placed light as far as it reaches, whether or not they are in the picture. `hwrt_lights = 0` turns
+  it off.
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows
