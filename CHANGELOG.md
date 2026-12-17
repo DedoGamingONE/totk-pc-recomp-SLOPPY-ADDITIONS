@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Big texture packs on game 1.2.1 (the 4K pack with ZGW):** game 1.2.1 kept all texture memory under 4 GiB, and
+  with ZGW and the 4K pack it could stop on the title screen when its texture allocator met a free block of 4 GiB
+  or more. The port now widens 1.2.1's texture offsets to 64 bits, as 1.4.3 has them, and fixes that allocator, so
+  **Extra texture heap** (`tex_heap_extra_mb`) goes up to 6400 MiB on 1.2.1. `TOTK_POOL64_PATCH=0` keeps the old
+  limit.
 - **Ray tracing flickers no more than the game without it (experimental, off by default):** the pass that steadies
   ray-traced shadows and occlusion over time was switched off because it darkened the picture whenever the camera
   turned. It is rewritten and on by default with ray tracing. In a slow camera turn, ray tracing used to flicker 18
