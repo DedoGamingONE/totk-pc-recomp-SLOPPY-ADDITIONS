@@ -71,6 +71,11 @@ The latest setup includes the features below. Each dated entry records what chan
   turned. It is rewritten and on by default with ray tracing. In a slow camera turn, ray tracing used to flicker 18
   to 25 % more than no ray tracing; it now flickers no more. `hwrt_temporal = 0` shows the old behaviour for
   comparison. Ray tracing is still marked as broken in the menu until the remaining checks are done.
+- **Light beams: fix for menus opening over a picture flooded with one colour:** with Light beams on, some menus
+  opened over a scene flooded bright red, green or yellow (reported on an RX 7800 XT, about one menu in seven).
+  On the frame a menu opens, the beams took their colour from the wrong one of the game's small light cubes. They
+  now read only the right one. The flood did not appear on our test GPUs, so if you still see it, please say so on
+  issue #193.
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows

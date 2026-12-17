@@ -204,10 +204,13 @@ void vk_beams_exec(VkExec *ex, const VkExecJob *j) {
     if (!vk_beams_wanted()) return;
     const VkTexImage *env = j->sky_cube.img, *sh = j->shadow.img;
     if (!env || env->view_type != VK_IMAGE_VIEW_TYPE_CUBE || env->layers != 6 || env->samples != 1 ||
-        !(env->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !sh || sh->layers < 4 || sh->samples != 1 ||
-        !(sh->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !j->scene.img || !j->depth.img || j->scene.samples != 1 ||
-        !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT))
+        env->levels <= ENV_LEVEL || !(env->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !sh || sh->layers < 4 ||
+        sh->samples != 1 || !(sh->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !j->scene.img || !j->depth.img ||
+        j->scene.samples != 1 || !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT))
         return;
+    // The depth must be this scene's. As the inventory opens the game renders the character's picture as a scene of
+    // its own, at another size and with no linear depth, and the depth kept here is still the world's.
+    if (j->depth.width != j->scene.width || j->depth.height != j->scene.height) return;
     float px = j->fr.px, py = j->fr.py, zfar = j->fr.zfar, znear = vk_depth_near(j->fr.znear);
     const float *sv = j->fr.sun_view;
     if (!j->fr.ok || !j->fr.sun_ok) return;
@@ -223,9 +226,8 @@ void vk_beams_exec(VkExec *ex, const VkExecJob *j) {
                                               VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0);
     VkImageView scene_v = vk_exec_target_view(j->scene.img, VK_FORMAT_B10G11R11_UFLOAT_PACK32, VK_IMAGE_VIEW_TYPE_2D,
                                               VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0);
-    uint32_t lvl = env->levels > ENV_LEVEL ? ENV_LEVEL : env->levels ? env->levels - 1 : 0;
     VkImageView env_v = vk_exec_target_view(env, env->format, VK_IMAGE_VIEW_TYPE_CUBE, VK_IMAGE_ASPECT_COLOR_BIT,
-                                            lvl, 0, 6, 0);
+                                            ENV_LEVEL, 0, 6, 0);
     VkImageView shadow_v = vk_exec_target_view(sh, sh->format, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_IMAGE_ASPECT_DEPTH_BIT,
                                                0, 0, 4, 0);
     if (!depth_v || !scene_v || !env_v || !shadow_v) {

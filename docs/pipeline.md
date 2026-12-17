@@ -15,7 +15,7 @@ profiler row is the name under *Base game* in the pipeline profiler (`perf_overl
 
 | # | Pass | Targets | Recogniser | Profiler row |
 |---|---|---|---|---|
-| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube with mips | `vk_pass_is_sky_cube` | Pre-Pass / Cubemaps |
+| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube whose mip chain ends at 4x4 (5 levels). The game's other small cubes are not it: the probe it is filtered from (4 levels), the filter's scratch cubes (1 level), the inventory's cube (7 levels) | `vk_pass_is_sky_cube` | Pre-Pass / Cubemaps |
 | 2 | Enclosure cube | a 16x16 R16F face of a six-layer image | `vk_pass_is_enclosure` | Pre-Pass / Cubemaps |
 | 3 | G-buffer | six or eight colour targets at the scene's size and a D32F depth | `vk_pass_gbuffer` | G-Buffer Opaque |
 | 4 | Linear depth | a full-size R32F target without depth (after a six-slot G-buffer) | `vk_pass_is_linear_depth` | Depth Linearize / Downsample |
