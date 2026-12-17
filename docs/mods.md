@@ -111,7 +111,9 @@ setup run makes it again from the new files.
 
 Zelda's skin from ZGW without the painted anatomy lines (ribs, hips and the other line groups), with the highlights
 painted into the colour map removed, the blush stripes on the cheeks smoothed and mipmaps added to the ZGW maps that
-lack them. Set `zgw_clean_skin = 1` (2048x2048 textures) or `zgw_clean_skin = 4096` in `totk.ini` and run the setup; it
+lack them. The eyes are redrawn at 512x512 with clean circle and shape edges, and the face colour is enlarged from 512
+to 2048 (its blush mask to 1024) with brows, lashes and lips kept crisp and the painted shading left soft; neither
+uses an AI upscaler, and the colours stay ZGW's own. Set `zgw_clean_skin = 1` (2048x2048 textures) or `zgw_clean_skin = 4096` in `totk.ini` and run the setup; it
 makes `mod-patches/zgw-clean-skin` from your ZGW folder mod. Set it to 0 and run the setup to remove the patch.
 
 The same tool writes a standalone mod folder for use without this port (an emulator, or a console with ZGW):

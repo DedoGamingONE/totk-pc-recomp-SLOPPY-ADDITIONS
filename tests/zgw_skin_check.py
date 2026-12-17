@@ -115,6 +115,20 @@ class ImageOps(unittest.TestCase):
         self.assertTrue(np.allclose(imgops.resize_up(a, 32, 32, 'lanczos'), 7.0, atol=1e-4))
         self.assertEqual(imgops.half(np.ones((1, 4))).shape, (1, 2))
 
+    def test_upscale_crisp_sharpens_hard_edges_and_leaves_soft_ones(self):
+        a = np.full((32, 32, 3), 200, np.uint8)
+        a[:, 16:] = 60                               # a hard edge
+        a[20:, :, :] = np.linspace(60, 200, 32)[None, :, None].astype(np.uint8)   # a soft ramp below it
+        lan = imgops.resize_up(a.astype(np.float32), 128, 128, 'lanczos')
+        out = imgops.upscale_crisp(a, 4)
+        self.assertEqual(out.shape, (128, 128, 3))
+        width = lambda row: int(((row[:, 0] > 70) & (row[:, 0] < 190)).sum())
+        self.assertLessEqual(width(out[20, 40:88]), 2)
+        self.assertGreater(width(lan[20, 40:88]), width(out[20, 40:88]))
+        self.assertTrue(np.allclose(out[100:, 8:120], lan[100:, 8:120], atol=1.0))   # the ramp stays Lanczos
+        self.assertGreaterEqual(out.min(), 60 - 0.5)                                 # no ringing past the range
+        self.assertLessEqual(out.max(), 200 + 0.5)
+
 
 class Strokes(unittest.TestCase):
     def test_finds_and_fills_a_painted_rib_line(self):

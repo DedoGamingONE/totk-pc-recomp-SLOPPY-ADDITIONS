@@ -135,3 +135,50 @@ def half(a: np.ndarray) -> np.ndarray:
     if a.shape[1] > 1:
         a = 0.5 * (a[:, 0::2][:, : a.shape[1] // 2] + a[:, 1::2][:, : a.shape[1] // 2])
     return a
+
+
+def _neighbours(a: np.ndarray) -> list[np.ndarray]:
+    """The 3x3 neighbourhood of every pixel as nine shifted copies, edges replicated."""
+    p = np.pad(a, ((1, 1), (1, 1)) + ((0, 0),) * (a.ndim - 2), mode="edge")
+    h, w = a.shape[:2]
+    return [p[1 + dy:1 + dy + h, 1 + dx:1 + dx + w] for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+
+
+def upscale_crisp(img: np.ndarray, scale: int, edge: float = 18.0) -> np.ndarray:
+    """Enlarge a painted image by an integer scale, keeping hard colour edges about one output pixel wide.
+
+    Lanczos alone draws every edge of the source as a ramp `scale` pixels wide, so a flat shape's outline looks blurred
+    at the new size. Near the source's hard edges (neighbours more than `edge` levels apart) each output pixel is
+    instead put back between the two colours the edge separates: the darkest and brightest Lanczos values within one
+    source texel, smoothed. Its position between them is steepened by about the scale and eased with a smoothstep, so
+    the edge keeps its place and its shape but loses the ramp. Soft shading (gradients, airbrushed lines) has no such
+    edge and stays plain Lanczos. Every output pixel stays inside the range of its source texel's 3x3 neighbourhood, so there is no
+    ringing or halo.
+    Returns float32 of shape (h*scale, w*scale, c)."""
+    src = np.asarray(img, np.float32)
+    if src.ndim == 2:
+        src = src[..., None]
+    h, w = src.shape[:2]
+    H, W = h * scale, w * scale
+    up = resize_up(src, W, H, "lanczos")
+    gx = np.abs(np.diff(src, axis=1, append=src[:, -1:])).max(-1)
+    gy = np.abs(np.diff(src, axis=0, append=src[-1:])).max(-1)
+    near = np.clip(resize_up(dilate_disk(np.maximum(gx, gy) > edge, 1).astype(np.float32), W, H, "cubic"), 0, 1)
+    lo, hi = up, up
+    for _ in range(scale):
+        lo = np.min(_neighbours(lo), 0)
+        hi = np.max(_neighbours(hi), 0)
+    lo, hi = gaussian(lo, scale * 0.5), gaussian(hi, scale * 0.5)
+    rng = hi - lo
+    t = np.clip((up - lo) / np.maximum(rng, 1e-3), 0, 1)
+    t = np.clip((t - 0.5) * (scale * 0.9) + 0.5, 0, 1)
+    t = t * t * (3 - 2 * t)
+    sharp = lo + t * rng
+    # weight: near a hard source edge, and only where the local range is itself an edge rather than noise
+    wgt = near[..., None] * np.clip((rng.max(-1, keepdims=True) - edge) / edge, 0, 1)
+    out = up * (1 - wgt) + sharp * wgt
+    # Lanczos rings beside hard edges: keep every output pixel inside its source texel's 3x3 range
+    nb = _neighbours(src)
+    smin = np.repeat(np.repeat(np.min(nb, 0), scale, 0), scale, 1)
+    smax = np.repeat(np.repeat(np.max(nb, 0), scale, 0), scale, 1)
+    return np.clip(out, smin, smax)
