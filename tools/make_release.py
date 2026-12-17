@@ -142,7 +142,7 @@ TOOLS_FILES = ['build_game.py', 'build_shaders.py', 'button_icons.py', 'check_co
                'hostmem.py', 'import_ptbr.py', 'make_romfs_patches.py', 'ncz.py', 'pack_shader_cache.py', 'prepare_shaders.py',
                'release_manifest.py', 'romfs_index.py', 'runtime_abi.py', 'shader_census.py', 'shader_list.py',
                'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py', 'imgops.py',
-               'zgw_skin.py']
+               'zgw_skin.py', 'zgw_eyes.py']
 TOOLS_DIRS = ['vendor/macnativegames', 'data']   # data/: expected hashes
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}   # .ico: the installer window icon
 

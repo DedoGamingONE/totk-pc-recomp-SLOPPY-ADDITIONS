@@ -15,6 +15,8 @@ writes a small mod that loads above ZGW:
   and ridges (off by default);
 - face: the blush mask (ZeldaV3_Head_Red_Alb) has five dark hatching strokes across its cheek band, which the game
   draws as striped blush; group 13 fills them from the band around them, so the blush stays and the stripes go;
+- eyes: each eye colour (ZeldaV3_Eyeball_L/R_Alb.0..20, 128x128) is redrawn at 512x512 with clean circles, ellipse
+  and shape edges and ZGW's own iris colours inside them (tools/zgw_eyes.py); group 14;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
   with one level (face colour and occlusion, the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
@@ -39,6 +41,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import imgops  # noqa: E402
 import txtg  # noqa: E402
+import zgw_eyes  # noqa: E402
 
 SKIN = "ZeldaV3_RaulSkin"
 # The ZGW files the boxes were measured on (sha256 of ZeldaV3_RaulSkin_Alb.0.txtg). Another file still runs, with a
@@ -107,6 +110,7 @@ def find_strokes(rgb: np.ndarray, groups: list[int]) -> dict[int, tuple[np.ndarr
 
 # Group 13: hatching in the face's blush mask, on its 512 layout (x0, y0, x1, y1).
 BLUSH = (13, "blush hatching on the cheeks", "ZeldaV3_Head_Red_Alb.txtg", (55, 362, 182, 402))
+EYES = (14, "eyes redrawn at 4x")
 
 
 def find_blush(img: np.ndarray) -> tuple[np.ndarray, int]:
@@ -269,8 +273,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13",
-                    help="groups to remove: 1-9 strokes, 10-12 painted light, 13 blush hatching (default: all)")
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14",
+                    help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
+                         "at 4x (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
     ap.add_argument("--shape", type=float, default=0.0, help="draw the removed strokes into the normal map as grooves "
                     "and ridges of this height (default 0: left out; 6 is a soft shape)")
@@ -385,6 +390,22 @@ def main(argv: list[str] | None = None) -> int:
                 write(t, mips_rgba(new), out / red.name, a.quality)
         else:
             print(f"  {red.name}: {img.shape[1]}x{img.shape[0]}, not the measured layout; left as ZGW has it")
+
+    if EYES[0] in groups:
+        def eye(path: Path) -> str:
+            t = txtg.Txtg.parse(path.read_bytes())
+            img = txtg.decode(t)
+            if img.ndim != 3 or img.shape[:2] != (128, 128):
+                return f"{path.name}: {img.shape[1]}x{img.shape[0]}, not the measured size; left to the mip pass"
+            new, did = zgw_eyes.redraw(img)
+            write(t, mips_rgba(new), out / path.name, a.quality)
+            return f"redrew {path.name} ({did})"
+
+        eyes = sorted(p for side in "LR" for p in src.glob(f"ZeldaV3_Eyeball_{side}_Alb.*.txtg"))
+        print(f"  {EYES[0]} {EYES[1]}: {len(eyes)} maps")
+        with ThreadPoolExecutor(a.jobs) as ex:
+            for r in ex.map(eye, eyes):
+                print("    " + r)
 
     # Zelda's other single-level maps: the same pixels, with a mip chain
     def add_mips(path: Path) -> str:

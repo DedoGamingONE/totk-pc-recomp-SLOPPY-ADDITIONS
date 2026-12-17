@@ -1426,7 +1426,7 @@ ZGW_SKIN_LABEL = 'ZGW clean skin'
 ZGW_SKIN_MOD = 'ZGW Clean Skin'     # where setups before the mod patches wrote it; removed when it holds the stamp
 ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
 ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
-ZGW_SKIN_TOOLS = ('zgw_skin.py', 'txtg.py', 'imgops.py')
+ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'txtg.py', 'imgops.py')
 
 
 def zgw_skin_setting(dest):

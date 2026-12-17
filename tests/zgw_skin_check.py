@@ -164,6 +164,57 @@ class Strokes(unittest.TestCase):
         self.assertTrue(all(np.abs(lv.astype(int) - 128).max() <= 1 for lv in levels))
 
 
+def synthetic_eye(slit=False):
+    """A 128x128 eye map as ZGW draws them: grey background, an iris disk with a radial gradient, a dark pupil (a circle
+    or an upright ellipse), every edge anti-aliased over one texel by 8x8 supersampling."""
+    n = 8
+    ys, xs = np.mgrid[0:128 * n, 0:128 * n]
+    x, y = (xs + 0.5) / n - 0.5, (ys + 0.5) / n - 0.5
+    r = np.hypot(x - 64.3, y - 63.6)
+    img = np.empty(x.shape + (3,), np.float32)
+    img[:] = (168, 168, 168)
+    iris = r < 33.4
+    img[iris] = np.stack([20 + r * 2, 90 + r * 3, 120 + r * 2], -1)[iris]
+    pupil = ((x - 64.3) / 6.5) ** 2 + ((y - 63.6) / 17) ** 2 < 1 if slit else r < 17.9
+    img[pupil] = (5, 12, 12)
+    img = img.reshape(128, n, 128, n, 3).mean((1, 3))
+    return np.dstack([np.clip(img + 0.5, 0, 255).astype(np.uint8), np.full((128, 128), 255, np.uint8)])
+
+
+class Eyes(unittest.TestCase):
+    def edge_at(self, row, c0, c1):
+        """The column where row crosses half-way between its values at c0 and c1 (sub-pixel), and the columns the
+        10%..90% transition takes."""
+        v = row[c0:c1].astype(np.float32)
+        lo, hi = v[0], v[-1]
+        t = (v - lo) / (hi - lo)
+        k = int(np.argmax(t > 0.5))
+        mid = c0 + k - 1 + (0.5 - t[k - 1]) / (t[k] - t[k - 1])
+        width = int(np.argmax(t > 0.9)) - int(np.argmax(t > 0.1))
+        return mid, width
+
+    def test_circles_are_redrawn_where_they_are_and_sharp(self):
+        import zgw_eyes
+        out, did = zgw_eyes.redraw(synthetic_eye())
+        self.assertEqual(out.shape, (512, 512, 4))
+        self.assertIn('iris r=33.4', did)
+        self.assertIn('pupil r=17.9', did)
+        g = out[int(round((63.6 + 0.5) * 4 - 0.5)), :, 1]   # the green channel along the centre row
+        # pupil edge on the right: from dark (pupil) to the iris, at 64.3 + 17.9 texels
+        mid, width = self.edge_at(g, int((64.3 + 15) * 4), int((64.3 + 20) * 4))
+        self.assertAlmostEqual((mid + 0.5) / 4 - 0.5, 64.3 + 17.9, delta=0.15)
+        self.assertLessEqual(width, 2)   # a one-pixel edge at 512, where an upscale smears it over about 4
+
+    def test_a_slit_pupil_becomes_an_ellipse(self):
+        import zgw_eyes
+        out, did = zgw_eyes.redraw(synthetic_eye(slit=True))
+        self.assertIn('pupil ellipse', did)
+        col = out[:, int(round((64.3 + 0.5) * 4 - 0.5)), 1]   # down the centre column: the slit's top end
+        mid, width = self.edge_at(col[::-1], 512 - int((63.6 - 14) * 4), 512 - int((63.6 - 20) * 4))
+        top = 511 - mid
+        self.assertAlmostEqual((top + 0.5) / 4 - 0.5, 63.6 - 17, delta=0.3)
+
+
 class InstallerStep(unittest.TestCase):
     def setUp(self):
         from installer import steps
