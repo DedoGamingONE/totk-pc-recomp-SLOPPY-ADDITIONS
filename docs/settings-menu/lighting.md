@@ -51,11 +51,11 @@ This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 | Cloud speed | [`scenery_cloud_speed`](../../totk.ini.example#L596) | slider | 100 | 0 to 400: 0 stops the clouds | GPU cost: none to tiny (heavier fog or more clouds draw what the game would draw anyway) — restart to apply. |
 | Clouds among the sky islands | [`scenery_cloud_high`](../../totk.ini.example#L597) | on/off | 0 | 1 raises the cloud layer so clouds drift past the sky islands | GPU cost: none to tiny (heavier fog or more clouds draw what the game would draw anyway) — restart to apply. |
 | **Hardware ray tracing** | | | | | |
-| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L600) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play. |
+| Hardware ray tracing (experimental) | [`hwrt`](../../totk.ini.example#L600) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.4 ms at 1080p (RTX 4090) — experimental, Off by default; restart to apply. |
 | Hardware RT strength | [`hwrt_strength`](../../totk.ini.example#L601) | slider | 100 | 0 to 150 % (live) | GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled. |
 | RT shadow softness | [`hwrt_softness`](../../totk.ini.example#L602) | slider | 35 | 0 to 100 % sun penumbra softness (live) | GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled. |
 | RT world static cache | [`rt_static_cache`](../../totk.ini.example#L667) | on/off | 0 | 1=ray tracing remembers the solid scenery the camera has looked at (twelve 64 m | GPU cost: light (up to 0.2 ms on RTX 4090) plus 140 MB of VRAM — Off by default; adds shadows from solid scenery behind the camera. |
-| Hardware ray tracing (broken) | [`hwrt`](../../totk.ini.example#L600) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play. |
+| Hardware ray tracing (experimental) | [`hwrt`](../../totk.ini.example#L600) | choice | off | off, rtao, shadows, both (requires restart; zero overhead when off) | GPU cost: ~1.4 ms at 1080p (RTX 4090) — experimental, Off by default; restart to apply. |
 | **Style** | | | | | |
 | Cel shading | [`cel_shading`](../../totk.ini.example#L530) | on/off | 1 | Cel shading (1 = on, the game's stylized toon shading; 0 = off, smooth PBR lighting). | GPU cost: none — artistic toggle only; turn Off only if you want smooth non-toon shading. |
 

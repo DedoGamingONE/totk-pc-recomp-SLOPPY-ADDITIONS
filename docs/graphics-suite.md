@@ -392,9 +392,16 @@ is too coarse for.
   temporal pass off than with ray tracing off, and 9 % and 8 % lower with the pass on. Single runs of the same
   setting differ by about 10 % with the weather, so the result with the pass reads as "no more flicker than without
   ray tracing". No trail shows behind a walking character.
-- **Still open.** Measured in two scenes on one graphics card. Whether characters are captured with their
-  current pose is not checked. The [Lighting tab](settings-gallery.md#lighting) still marks hardware ray tracing
-  as broken until that is done.
+- **Captured scene, checked.** Characters are captured as moving characters: in the village 83 draws with about
+  114,000 triangles a frame are skinned, and their pose is the frame's own because the capture takes the positions
+  after skinning. The game draws its terrain a second time in a later pass, and that copy is captured too: 2 to 3 %
+  of the triangles the rays use (13,800 of 407,000 in the village), worth 0.06 ms at most, left as it is.
+- **Cost.** About 1.4 ms of GPU time a frame with `hwrt = both` at 1080p on an RTX 4090 (1.46 ms village, 1.31 ms
+  palm grove; building the acceleration structure is 0.78 ms of it, the trace 0.29 to 0.36 ms).
+- **Still open.** Measured in two scenes on one graphics card. It adds sun shadows and ambient occlusion only: no
+  reflections and no global illumination. Animated objects have no motion input for the temporal pass. The
+  [Lighting tab](settings-gallery.md#lighting) marks hardware ray tracing as experimental, and it stays off by
+  default.
 
 ### Hardware MSAA
 
@@ -505,8 +512,8 @@ MSAA and the half-resolution GI denoise accounted for most of the additional GPU
 
 ## Known issues
 
-- **Hardware ray tracing** still causes flickering shadows. Release 1.4 restored missing static geometry,
-  but the [Lighting tab](settings-gallery.md#lighting) marks the feature as broken in 1.4.3.
+- **Hardware ray tracing** is experimental and off by default. Its flicker is fixed (see
+  [Hardware ray tracing](#hardware-ray-tracing-experimental), "Flicker, measured" and "Still open").
 - **Shadow maps and grass range** share a memory budget with textures. The old recommendation to stay at or
   below 1536 came from a boot crash on an earlier build. Check the [current limits](#settings) for your game
   update. Leave **Extra texture heap** at **0** for [HDPacks](mods.md#hd-texture-packs).
