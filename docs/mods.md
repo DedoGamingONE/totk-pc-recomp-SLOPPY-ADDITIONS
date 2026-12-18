@@ -353,6 +353,17 @@ Rename mod folders before you set them up in the menu, not after.
    Other packs have their own switches below it. To disable one, turn it off and restart. To remove an imported
    pack, close the game and move its folder out of the mods folder. Keep the original archive.
 
+**1440p copy.** For a 1440p or smaller screen, or a GPU short of video memory, choose **Make a 1440p copy** under
+the 4K pack. It writes `<pack folder> (1440p)` into the mods folder on a thread of its own while you play: each of the
+1,920 textures over 1440 pixels is halved, the others stay as they are. No texture is encoded again. A TexToGo
+file keeps every mip level in a frame of its own, so the copy drops the largest level and the next one becomes the
+full size, byte for byte the 4K pack's own. A texture whose remaining levels the GPU would lay out differently with
+a smaller top level would stay at full size and is named in the log; HDPacks v1.0 has none. Every unchanged file is a
+hard link to the 4K pack's, so the copy needs about 0.8 GiB of free space (6.5 GB of files if the drive cannot link).
+The pack's textures shrink from 6.6 GB to 3.7 GB. When the copy is done the tab switches the 4K pack off; restart to
+load the copy, and switch between the two under **Installed texture packs**, keeping one on. The 4K pack itself is
+not changed. To make the copy again, delete the `(1440p)` folder first. The copy keeps the 4K pack's heap table.
+
 **Conflicts.** Other mods take priority over packs, even if a pack appears higher in Mods. When another mod supplies
 any part of a texture, the pack yields the whole texture. Among packs, the higher one wins. The tab reports files
 overridden at startup. See Mods for the other mod's name. Leave **Extra texture heap** at **0** for HDPacks.

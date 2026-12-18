@@ -12,6 +12,7 @@
 #include "mods.h"
 #include "platform/platform.h"
 #include "texpacks.h"
+#include "texpack_scale.h"
 #include "folder_pick.h"
 
 #define STAGING ".texpack-import-"
@@ -260,4 +261,228 @@ void texpacks_import_file(const char *path) {
 
 void texpacks_import_start(const char *type_name) {
     if (begin_import()) file_pick("", type_name, "zip;7z;rar", picked, NULL);
+}
+
+// ---- the 1440p copy (texpacks_scale_start)
+static PlatMutex scale_lock = PLAT_MUTEX_INIT;
+static TexPacksState scale_state = TEXPACKS_IDLE;
+static char scale_text[1024];
+static volatile uint64_t scale_done, scale_total;
+
+static void scale_set(TexPacksState s, const char *t) {
+    plat_mutex_lock(&scale_lock);
+    scale_state = s;
+    snprintf(scale_text, sizeof scale_text, "%s", t);
+    plat_mutex_unlock(&scale_lock);
+}
+
+TexPacksState texpacks_scale_state(char *out, size_t cap, uint64_t *done, uint64_t *total) {
+    plat_mutex_lock(&scale_lock);
+    TexPacksState s = scale_state;
+    if (out && cap) snprintf(out, cap, "%s", scale_text);
+    if (done) *done = scale_done;
+    if (total) *total = scale_total;
+    plat_mutex_unlock(&scale_lock);
+    return s;
+}
+
+void texpacks_copy_name(const char *name, char *out, size_t cap) { snprintf(out, cap, "%s (1440p)", name); }
+
+static int is_txtg(const char *name) {
+    size_t n = strlen(name);
+    return n > 5 && !strcasecmp(name + n - 5, ".txtg");
+}
+
+// The longest side of a .txtg file's top mip from its header; 0 when unreadable or no texture.
+static unsigned file_longest_side(const char *path) {
+    uint8_t head[16];
+    PlatFile *f = plat_file_open(path);
+    if (!f) return 0;
+    int64_t got = plat_file_pread(f, head, sizeof head, 0);
+    plat_file_close(f);
+    return got == (int64_t)sizeof head ? txtg_longest_side(head, sizeof head) : 0;
+}
+
+// One walk serves both passes: plan (counts the files and the bytes the copy may need) and the copy itself.
+typedef struct {
+    int copy, linked;           // copy: write the files; linked: hard links work on this drive
+    uint64_t files, bytes, over_bytes;   // plan: every file, their bytes, the bytes of the textures to shrink
+    uint64_t scaled, linked_files, copied;
+    char first[4096];           // plan: a file to try a hard link with
+    char err[512];
+} Walk;
+
+static void walk_dir(Walk *w, const char *src, const char *dst, int in_textogo);
+typedef struct { Walk *w; const char *src, *dst; int in_textogo; } WalkCtx;
+
+static int write_copy(const char *from, const char *to) {
+    uint64_t n = 0;
+    uint8_t *b = plat_file_read(from, &n);
+    if (!b) return plat_file_size(from) == 0 && plat_file_write(to, "", 0);
+    int ok = plat_file_write(to, b, (size_t)n);
+    free(b);
+    return ok;
+}
+
+static int walk_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    WalkCtx *c = ctx;
+    Walk *w = c->w;
+    char from[4096], to[4096];
+    if (snprintf(from, sizeof from, "%s/%s", c->src, name) >= (int)sizeof from ||
+        (c->dst && snprintf(to, sizeof to, "%s/%s", c->dst, name) >= (int)sizeof to)) {
+        snprintf(w->err, sizeof w->err, "a path in the pack is too long");
+        return 0;
+    }
+    if (kind == PLAT_FS_DIR) {
+        if (w->copy && plat_fs_mkdir(to) != PLAT_FS_OK) {
+            snprintf(w->err, sizeof w->err, "cannot create a folder in the copy");
+            return 0;
+        }
+        walk_dir(w, from, w->copy ? to : NULL, c->in_textogo || !strcasecmp(name, "TexToGo"));
+        return !w->err[0];
+    }
+    if (kind != PLAT_FS_FILE) return 1;   // the import never installs links; leave any other entry out
+    int texture = c->in_textogo && is_txtg(name);
+    if (!w->copy) {
+        w->files++;
+        w->bytes += size;
+        if (texture && file_longest_side(from) > TEXPACK_LIMIT_1440P) w->over_bytes += size;
+        if (!w->first[0]) snprintf(w->first, sizeof w->first, "%s", from);
+        return 1;
+    }
+    if (texture && file_longest_side(from) > TEXPACK_LIMIT_1440P) {
+        uint64_t n = 0;
+        uint8_t *in = plat_file_read(from, &n), *out = NULL;
+        size_t out_n = 0;
+        TxtgScaleResult r = in ? txtg_scale(in, (size_t)n, TEXPACK_LIMIT_1440P, &out, &out_n) : TXTG_MALFORMED;
+        if (r != TXTG_SCALED) rt_log("texpacks: %s kept at full size (%s)", from, r == TXTG_UNSAFE ? "mip layout" : "not understood");
+        int ok = r == TXTG_SCALED && plat_file_write(to, out, out_n);
+        free(in);
+        free(out);
+        if (r == TXTG_SCALED) {
+            if (!ok) {
+                snprintf(w->err, sizeof w->err, "cannot write a texture into the copy. Check the free space.");
+                return 0;
+            }
+            w->scaled++;
+            plat_mutex_lock(&scale_lock);
+            scale_done++;
+            plat_mutex_unlock(&scale_lock);
+            return 1;
+        }
+    }
+    if (w->linked && plat_fs_link(from, to) == PLAT_FS_OK) w->linked_files++;
+    else if (write_copy(from, to)) w->copied++;
+    else {
+        snprintf(w->err, sizeof w->err, "cannot copy a file into the copy. Check the free space.");
+        return 0;
+    }
+    plat_mutex_lock(&scale_lock);
+    scale_done++;
+    plat_mutex_unlock(&scale_lock);
+    return 1;
+}
+
+static void walk_dir(Walk *w, const char *src, const char *dst, int in_textogo) {
+    WalkCtx c = {w, src, dst, in_textogo};
+    if (plat_fs_list(src, walk_cb, &c) != PLAT_FS_OK && !w->err[0])
+        snprintf(w->err, sizeof w->err, "cannot read the pack's folder %s", src);
+}
+
+typedef struct { char romfs[2048], name[256]; } ScaleJob;
+
+static void scale_main(void *arg) {
+    ScaleJob *job = arg;
+    const char *mods = mods_dir();
+    char copy_name[300], dest[2400], tmp[2304], ready[2400], romfs[2450], probe[2450];
+    Walk *w = calloc(1, sizeof *w);
+    int created = 0;
+    if (!w) {
+        scale_set(TEXPACKS_FAILED, "out of memory");
+        free(job);
+        return;
+    }
+    texpacks_copy_name(job->name, copy_name, sizeof copy_name);
+    if (!*mods || snprintf(dest, sizeof dest, "%s/%s", mods, copy_name) >= (int)sizeof dest ||
+        strlen(dest) + sizeof "/romfs" > sizeof ((ModInfo *)0)->romfs) {
+        snprintf(w->err, sizeof w->err, "the mod path is too long. Shorten the pack's folder name.");
+        goto fail;
+    }
+    if (plat_fs_kind(dest) != PLAT_FS_MISSING) {
+        snprintf(w->err, sizeof w->err, "\"%s\" is already in the mods folder. Delete it to make a new one.", copy_name);
+        goto fail;
+    }
+    walk_dir(w, job->romfs, NULL, 0);
+    if (w->err[0]) goto fail;
+    if (!w->over_bytes) {
+        snprintf(w->err, sizeof w->err, "no texture in this pack is larger than 1440 pixels");
+        goto fail;
+    }
+    plat_mutex_lock(&scale_lock);
+    scale_total = w->files;
+    plat_mutex_unlock(&scale_lock);
+
+    snprintf(tmp, sizeof tmp, "%s/" STAGING "%u-%llu", mods, plat_process_id(), (unsigned long long)plat_now_ns());
+    snprintf(ready, sizeof ready, "%s/ready", tmp);
+    snprintf(romfs, sizeof romfs, "%s/romfs", ready);
+    snprintf(probe, sizeof probe, "%s/link-probe", tmp);
+    created = plat_fs_mkdir(tmp) == PLAT_FS_OK;
+    if (!created || plat_fs_mkdir(ready) != PLAT_FS_OK || plat_fs_mkdir(romfs) != PLAT_FS_OK) {
+        snprintf(w->err, sizeof w->err, "cannot create a temporary folder in the mods folder");
+        goto fail;
+    }
+    // Hard links cost no room; without them (another drive, FAT) every file is copied.
+    w->linked = plat_fs_link(w->first, probe) == PLAT_FS_OK;
+    if (w->linked) plat_fs_unlink(probe);
+    // A shrunk texture keeps at most a third of its bytes: its top mip alone is three quarters of them.
+    uint64_t need = w->over_bytes / 3 + (w->linked ? 0 : w->bytes - w->over_bytes) + (64ull << 20);
+    uint64_t free_bytes = 0, total = 0;
+    if (plat_fs_space(mods, &free_bytes, &total) && free_bytes < need) {
+        snprintf(w->err, sizeof w->err, "%llu MB free in the mods folder's drive, about %llu MB needed",
+                 (unsigned long long)(free_bytes >> 20), (unsigned long long)(need >> 20));
+        goto fail;
+    }
+    rt_log("texpacks: making a 1440p copy of %s (%llu files, %llu MB to shrink, %s)", job->romfs,
+           (unsigned long long)w->files, (unsigned long long)(w->over_bytes >> 20), w->linked ? "hard links" : "copies");
+    w->copy = 1;
+    walk_dir(w, job->romfs, romfs, 0);
+    if (w->err[0]) goto fail;
+    if (plat_fs_rename(ready, dest, 1) != PLAT_FS_OK) {
+        snprintf(w->err, sizeof w->err, "cannot move the copy into place. Check write access to the mods folder.");
+        goto fail;
+    }
+    remove_tree(tmp);
+    rt_log("texpacks: 1440p copy done as %s: %llu textures shrunk, %llu files linked, %llu copied; it loads at the "
+           "next start", dest, (unsigned long long)w->scaled, (unsigned long long)w->linked_files,
+           (unsigned long long)w->copied);
+    scale_set(TEXPACKS_DONE, copy_name);
+    free(w);
+    free(job);
+    return;
+fail:
+    if (created) remove_tree(tmp);
+    rt_log("texpacks: the 1440p copy of %s failed: %s", job->romfs, w->err);
+    scale_set(TEXPACKS_FAILED, w->err);
+    free(w);
+    free(job);
+}
+
+int texpacks_scale_start(const char *romfs, const char *name) {
+    plat_mutex_lock(&scale_lock);
+    int busy = scale_state == TEXPACKS_UNPACKING;
+    if (!busy) {
+        scale_state = TEXPACKS_UNPACKING;
+        scale_text[0] = 0;
+        scale_done = scale_total = 0;
+    }
+    plat_mutex_unlock(&scale_lock);
+    if (busy) return 0;
+    ScaleJob *job = calloc(1, sizeof *job);
+    if (!job || snprintf(job->romfs, sizeof job->romfs, "%s", romfs) >= (int)sizeof job->romfs ||
+        snprintf(job->name, sizeof job->name, "%s", name) >= (int)sizeof job->name ||
+        !plat_thread_spawn(scale_main, job, "texpack 1440p", 0)) {
+        free(job);
+        scale_set(TEXPACKS_FAILED, "cannot start the copy");
+    }
+    return 1;
 }

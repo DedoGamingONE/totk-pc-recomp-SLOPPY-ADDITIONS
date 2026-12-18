@@ -3846,6 +3846,40 @@ static void rows_texpacks_installed(char *line, char *desc) {
     if (mods_changed()) opt_text(UI_MENU_AFTER_RESTART);
 }
 
+// The 4K pack's 1440p copy (texpacks.c texpacks_scale_start): the button that makes it, its progress, and once it is
+// made, which folder it is. The copy is a new mod, read at the next start; menu_texpacks_frame switches the 4K pack
+// off when it is done. hd: the 4K pack; line: the caller's buffer of cap bytes.
+static void texpacks_scale_rows(const ModInfo *hd, char *line, size_t cap) {
+    char copy[300], state[1024];
+    texpacks_copy_name(hd->name, copy, sizeof copy);
+    uint64_t done = 0, total = 0;
+    TexPacksState st = texpacks_scale_state(state, sizeof state, &done, &total);
+    const ModInfo *have = nullptr;
+    for (int i = 0; i < mods_count() && !have; i++)
+        if (!strcmp(mods_at(i)->name, copy)) have = mods_at(i);
+    if (have && st == TEXPACKS_IDLE) {
+        snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_HAVE), have->name);
+        opt_text_str(line);
+        return;
+    }
+    char value[48] = "";
+    if (st == TEXPACKS_UNPACKING && total) snprintf(value, sizeof value, "%llu%%", (unsigned long long)(done * 100 / total));
+    else if (st == TEXPACKS_UNPACKING) snprintf(value, sizeof value, "...");
+    // Test hook: TOTK_TEXPACK_SCALE=1 presses the button once, the first time this row is drawn (TOTK_MENU_TEST).
+    static bool test_scale;
+    bool press = !test_scale && getenv("TOTK_TEXPACK_SCALE") && *getenv("TOTK_TEXPACK_SCALE") == '1';
+    test_scale = true;
+    if ((opt_button("##tp_scale", UI_MENU_TP_SCALE, UI_MENU_TP_SCALE_DESC, value) || press) &&
+        st != TEXPACKS_UNPACKING && st != TEXPACKS_DONE)
+        texpacks_scale_start(hd->romfs, hd->name);
+    line[0] = 0;
+    if (st == TEXPACKS_UNPACKING)
+        snprintf(line, cap, menu_text(UI_MENU_TP_SCALING), (unsigned long long)done, (unsigned long long)total);
+    if (st == TEXPACKS_DONE) snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_DONE), state);
+    if (st == TEXPACKS_FAILED) snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_FAILED), state);
+    if (line[0]) opt_text_str(line, st == TEXPACKS_FAILED);
+}
+
 // ---- Texture packs: the HD texture packs among the mods (texpacks.c), where to get the 4K pack and the import of its
 // downloaded archive into the mods folder, and the memory settings a pack leans on. Switches apply at the next start.
 static void tab_texpacks(float scale) {
@@ -3875,6 +3909,7 @@ static void tab_texpacks(float scale) {
         snprintf(line, sizeof line, menu_text(hd->enabled ? UI_MENU_TP_HD_ON : UI_MENU_TP_HD_OFF), hd->name,
                  (unsigned long long)(hd->texture_grow_kib >> 10));
         opt_text_str(line);
+        texpacks_scale_rows(hd, line, sizeof line);
     }
     if (opt_button("##tp_get", UI_MENU_TP_GET, UI_MENU_TP_GET_DESC)) plat_open_url(TEXPACKS_HD_URL);
     uint64_t secs = 0;
@@ -4252,6 +4287,25 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
 
 // a changed setting still waits for its write to totk.ini (opt_save_tick) or for its folders to start (folders_tick)
 static int g_save_pending;
+
+// When a 1440p copy of the 4K pack is done (texpacks.c scale_main), the 4K pack is switched off once and totk.ini
+// written, so the two do not both load at the next start (with both on, the 4K pack's files win). Runs on every
+// frame, open menu or not: the copy takes a while, and the player may have left the Texture packs tab or closed the
+// menu before it ends.
+static void menu_texpacks_frame(void) {
+    static bool switched;
+    if (switched || texpacks_scale_state(nullptr, 0, nullptr, nullptr) != TEXPACKS_DONE) return;
+    switched = true;
+    for (int i = 0; i < mods_count(); i++) {
+        const ModInfo *m = mods_at(i);
+        if (m->hdpack_4k && m->enabled) {
+            mods_set_enabled(i, 0);
+            rt_log("texpacks: %s switched off; its 1440p copy loads at the next start", m->name);
+        }
+    }
+    opt_save_soon();
+    g_save_pending = 1;   // closed menu: written on the next frame; open: by opt_save_tick
+}
 
 // ---- the performance overlay (TOTK_PERF_OVERLAY), in the top right corner. "fps": the frame rate over the presents of
 // the last half second. "full": a panel of perfmon.c's numbers: the machine's load and temperatures, the frame rate and
@@ -5215,6 +5269,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     update_tick();   // the toast when a background update download is ready
     cheats_frame(frame);   // the data cheats and the buttons of the cheats that need them held
     native_cheats_frame();   // the port's own switches: a setting changed outside the menu, followed
+    menu_texpacks_frame();
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
     if (g_perf_save.exchange(0)) cfg_save();
