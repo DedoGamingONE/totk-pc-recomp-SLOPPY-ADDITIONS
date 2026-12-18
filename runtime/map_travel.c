@@ -264,14 +264,71 @@ static void arrive_locked(Cpu *c) {
     rt_log("map travel: Link set on the face at %.1f (was at %.1f)", y, p[1]);
 }
 
+static void travel_test(Cpu *c);
+
 // Once per game pad read (ov_input.c npad_states), with the reading thread's Cpu.
 void map_travel_guest(Cpu *c) {
+    travel_test(c);
     if (!__atomic_load_n(&arrive_armed, __ATOMIC_ACQUIRE) || !plat_mutex_trylock(&arrive_lock)) return;
     if (arrive_armed) arrive_locked(c);
     plat_mutex_unlock(&arrive_lock);
 }
 
 // The warp manager (scene component 32), or 0.
+static uint64_t warp_manager(Cpu *c, const struct Game *g);
+
+// Test hook: TOTK_MAP_TRAVEL_TEST=<x>,<z>[,<y>] travels once to that place as a ground stamp does (y 350 when not
+// given; the landing puts Link on the ground), ten seconds after Link first stands in the world, so a scripted run can
+// reach any place of the surface (temperature, weather or lighting tests). Coordinates as the game's placement data
+// gives them (Banc LocationArea Trans). Game 1.2.1 only, like the landing.
+#define TRAVEL_TEST_WAIT_NS 10000000000ull
+static void travel_test(Cpu *c) {
+    static int stage;   // 0 setting not read, 1 waiting for Link, 2 done or off (this thread only: the pad read)
+    static float to[3];
+    static uint64_t seen;
+    if (stage == 2) return;
+    if (!stage) {
+        const char *e = cfg_get("TOTK_MAP_TRAVEL_TEST");
+        int n = e && *e ? sscanf(e, "%f,%f,%f", &to[0], &to[2], &to[1]) : 0;
+        if (n < 2) {
+            stage = 2;
+            return;
+        }
+        if (n == 2) to[1] = stamp_height(LAYER_GROUND);
+        stage = 1;
+    }
+    float p[3];
+    // the title screen reports Link at 0 0 0 before a save is loaded
+    if (!frame_player_actor() || !frame_step_player_pos(p) || fabsf(p[0]) + fabsf(p[1]) + fabsf(p[2]) < 1.f) {
+        seen = 0;
+        return;
+    }
+    uint64_t now = plat_now_ns();
+    if (!seen) seen = now;
+    if (now - seen < TRAVEL_TEST_WAIT_NS) return;
+    stage = 2;
+    const struct Game *g = game();
+    uint64_t mgr = g && land() ? warp_manager(c, g) : 0;
+    if (!mgr) {
+        rt_log("map travel test: no warp on this game version or no warp manager");
+        return;
+    }
+    Cpu keep = *c;
+    uint64_t sp = (c->sp - 0x400) & ~15ull, pos = sp + 0x140, rot = sp + 0x150;
+    c->sp = sp;
+    memcpy((void *)(uintptr_t)pos, to, sizeof to);
+    memset((void *)(uintptr_t)rot, 0, 12);
+    ST32(mgr + WARP_TARGET_INDEX, 0xffffffffu);
+    rt_call(c, MOD_MAIN_BASE + g->warp, 3, mgr, pos, rot);
+    *c = keep;
+    plat_mutex_lock(&arrive_lock);
+    arrive_x = to[0], arrive_z = to[2], arrive_layer = LAYER_GROUND, arrive_hint = to[1], arrive_t0 = plat_now_ns(),
+    arrive_seen = 0;
+    __atomic_store_n(&arrive_armed, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&arrive_lock);
+    rt_log("map travel test: warp to %.1f %.1f %.1f (Link at %.1f %.1f %.1f)", to[0], to[1], to[2], p[0], p[1], p[2]);
+}
+
 static uint64_t warp_manager(Cpu *c, const struct Game *g) {
     uint64_t holder = LD64(MOD_MAIN_BASE + g->scene_slot);
     uint64_t scene = valid(holder) ? LD64(holder) : 0;

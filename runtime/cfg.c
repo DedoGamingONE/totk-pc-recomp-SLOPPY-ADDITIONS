@@ -416,6 +416,7 @@ static const char *const known[] = {
     "MAP_TRAVEL",
     "MAP_TRAVEL_DEBUG",
     "MAP_TRAVEL_HEIGHT",
+    "MAP_TRAVEL_TEST",
     "MAP_VIEW_PATCH",
     "MEMORY",
     "MEMX",
