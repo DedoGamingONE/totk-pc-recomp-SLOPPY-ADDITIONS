@@ -304,7 +304,7 @@ Restart to load the smaller textures. Keep only one version enabled under **Inst
 
 [![Cheats page](images/tabs/cheats.png)](images/tabs/cheats.png)
 
-Native switches start off: 37 on game 1.2.1, 36 on 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
+Native switches start off: 37 on game 1.2.1 and 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
 
 ### Time and weather
 
