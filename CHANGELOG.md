@@ -70,6 +70,26 @@ The latest setup includes the features below. Each dated entry records what chan
 - **ZGW wiki in the companion:** choose your ZGW app (its portable or setup `.exe`) on the companion's Home page and
   its wiki opens in a **ZGW wiki** tab: guides, troubleshooting and the armour catalogue, with search. The pages are
   copied from your copy of the app; nothing is downloaded. A chest's **Map** link opens the Compendium at that chest.
+- **The port's own Descend (experimental, off by default, game 1.2.1):** `descend_own = 1` in `totk.ini` replaces the
+  built-in Descend with one written for the port: while aiming Ascend, a click of the left stick aims down, and A
+  takes Link to the open space below. It sets Link down on the floor under a roof, where the built-in one sometimes
+  left him sunk into the Hateno porch after a short stall, and Ascend goes up through village roofs with it on.
+  It doesn't reach as far as the built-in one yet. On 1.4.3 it stays off.
+- **Loading screens are timed:** each in-game loading screen (a save load, fast travel, a shrine or the Depths)
+  writes one line to `totk.log` and to `loading-screens.txt` in the profile folder: how long it took, and how much it
+  read and unpacked. It gives later loading-time work numbers to compare.
+- **The game starts sooner:** it no longer waits at start for the shaders and pipelines known from earlier runs. They
+  are built while the game boots, at a lower priority than the game itself. The game window opens about 0.8 s sooner
+  (median of four starts each, 1.2.1 with ZGW, 16,000 recorded pipelines), with no more pipeline waits in the
+  first frames. `prewarm_wait = 1` in `totk.ini` brings back the wait.
+- **Faster start with many mod files:** the game no longer opens every mod file at start just to note its size and
+  date; it reads them from the folder listing. With ZGW and the 4K texture pack (about 48,000 files) that step went
+  from about 2.6 s to under 0.1 s. Should a listing ever disagree with a file (a hard-linked texture pack copy whose
+  4K file was rewritten), the game stops once with "restart the game" when it first reads that file, and every
+  start after that opens each mod file as before.
+- **Faster first start after an update or a mod change:** the mods' resource size table is built again whenever the
+  port or a mod changes, and building it now takes about 0.55 s instead of about 3 s with ZGW (also with the 4K pack
+  and Master Cycle Zero). The table it writes is the same, byte for byte.
 - **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
   the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
   never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
@@ -82,6 +102,8 @@ The latest setup includes the features below. Each dated entry records what chan
   moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
   The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
   in `totk.ini` restores the old behaviour (`1`) or turns the fix off (`0`).
+- **First-person camera hotkey (Keybinds tab):** a key or gamepad combo of your choice now turns the first-person
+  camera on or off in play, with a short note at the top of the picture. Both are unset by default.
 - **Map travel to pins:** travelling to a coloured pin on the map put Link in the same spot in Hyrule Field every
   time, sometimes under water, because the pin's position was read as 0 0 0. Pins are now read the way the map reads
   them, and travel refuses a 0 0 0 position.
@@ -91,6 +113,9 @@ The latest setup includes the features below. Each dated entry records what chan
   without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
   for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
   Takes effect at the next start. Game 1.2.1 and 1.4.3. The idea comes from Catzy123's Faster Quick Menu mod.
+- **Zero shield-surf friction (Cheats tab, off by default):** shield surfing loses no speed to friction, with every
+  shield, modded ones too. Slopes, collisions and other forces still act on you. Switches live, game 1.2.1 and 1.4.3.
+  The idea comes from vtheabyss's Zero Shield Friction Plus mod.
 
 - **First person, View direction (Camera tab):** a new *View direction* choice sets where the first-person view points.
   *Camera*, the default, works as before. *Link's facing* turns the view toward the way Link runs while he moves, and

@@ -37,6 +37,7 @@
 #include "cfg.h"
 #include "fs.h"
 #include "host.h"
+#include "loadtime.h"
 #include "input_map.h"
 #include "loadwin.h"
 #include "mods.h"
@@ -63,7 +64,8 @@ _Static_assert(sizeof(Entry) == 24, "index entry layout");
 typedef struct { uint32_t volume, pad; uint64_t file_id, size, write_time, create_time; } Identity;   // no padding
 // prio: which overlay serves a path two of them give (the higher); romfs-patches 0, the TOTK_ROMFS_MODS manifest 1, a
 // player mod MOD_PRIO. mod: its index in mods_at + 1, 0 for any other overlay.
-typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod; } Overlay;
+// listed: id came from the folder listing (plat_fs_list_ids), not from the opened file.
+typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed; } Overlay;
 // A player mod's prio: a multiple of 4 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
 // is the files two enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every
 // archive's own copy and lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never
@@ -419,10 +421,32 @@ static void restbl_collect(void) {
 typedef struct { int k, prio; const char *dir, *rel; } ModWalk;
 
 static void mod_walk(int k, int prio, const char *dir, const char *rel);
+static void index_folder(char *dir, size_t cap);
+
+// build-cache/mod-scan-opens: a mod file's listing identity once proved wrong (romfs_open), so the mod scan opens
+// every file again. NTFS refreshes a hard link's folder entry only when the file is written through that name: a
+// texture pack copy hard-linked to the 4K pack (texpacks.c) keeps the old size and times after the 4K file is
+// rewritten in place, and without this every start would index the old size and stop at the file's first read.
+static void scan_opens_path(char *out, size_t cap) {
+    char dir[2048];
+    index_folder(dir, sizeof dir);
+    snprintf(out, cap, "%s/build-cache/mod-scan-opens", dir);
+}
+
+static int scan_opens(void) {
+    static int known, opens;
+    if (!known) {
+        char path[2200];
+        scan_opens_path(path, sizeof path);
+        opens = plat_file_exists(path);
+        if (opens) rt_log("mods: %s is there: every mod file is opened for its identity", path);
+        known = 1;
+    }
+    return opens;
+}
 
 // One entry of a mod's RomFS folder (mod_walk).
-static int mod_walk_cb(const char *leaf, int kind, uint64_t size, void *ctx) {
-    (void)size;
+static int mod_walk_cb(const char *leaf, int kind, const PlatFileId *lid, void *ctx) {
     const ModWalk *w = ctx;
     ModInfo *m = mods_at(w->k);
     char file[4200], path[4200];
@@ -455,23 +479,30 @@ static int mod_walk_cb(const char *leaf, int kind, uint64_t size, void *ctx) {
         // unversioned file only. A sound mod that ships its pack under all those names stayed silent while this file
         // was left out.
     }
-    PlatFile *f = open_read(file);
-    if (!f) {
-        rt_log("mods: %s: cannot open %s; left out", m->name, file);
-        return 1;
+    // The listing's identity where it vouches for it (plat_fs_list_ids): a texture pack is thousands of files, and
+    // opening each one took most of the start's file stage. Else the file is opened for it, as before.
+    Identity id;
+    if (lid && !scan_opens()) {
+        id = (Identity){(uint32_t)lid->volume, 0, lid->file_id, lid->size, lid->write_time, lid->create_time};
+    } else {
+        PlatFile *f = open_read(file);
+        if (!f) {
+            rt_log("mods: %s: cannot open %s; left out", m->name, file);
+            return 1;
+        }
+        id = identity_of(f);
+        plat_file_close(f);
     }
-    Identity id = identity_of(f);
-    plat_file_close(f);
     char *copy = strdup(file), *rp = strdup(i == UINT64_MAX ? path : entry_name(entry(i)));
     need(copy && rp, "overlay path copy");
-    overlay_push((Overlay){i == UINT64_MAX ? ADDED : i, id.size, copy, rp, id, w->prio, w->k + 1});
+    overlay_push((Overlay){i == UINT64_MAX ? ADDED : i, id.size, copy, rp, id, w->prio, w->k + 1, lid && !scan_opens()});
     return 1;
 }
 
 // The files under dir (a mod's RomFS root; rel: the RomFS path of dir, "" at the root) as overlays of mod k.
 static void mod_walk(int k, int prio, const char *dir, const char *rel) {
     ModWalk w = {k, prio, dir, rel};
-    plat_fs_list(dir, mod_walk_cb, &w);
+    plat_fs_list_ids(dir, mod_walk_cb, &w);
 }
 
 // What overlays compete on: the RomFS index, an added file's path; the higher prio first.
@@ -903,33 +934,111 @@ static void pack_note(const char *key, uint32_t was, uint32_t now, void *ctx) {
 static volatile size_t restbl_done;
 static uint64_t restbl_progress(void *ctx) { return (void)ctx, (uint64_t)restbl_done; }
 
+// ---- restbl_overlay's reading on several threads: each worker takes the next item until none are left. The items only
+// read (files, the image, the game's table); the table is changed afterwards on one thread, in the order of the items,
+// so the merged table and its log lines are the same as with one thread.
+typedef struct { void (*item)(size_t k, void *ctx); void *ctx; size_t n, next; } Spread;
+
+static void spread_worker(void *arg) {
+    Spread *sp = arg;
+    for (size_t k; (k = __atomic_fetch_add(&sp->next, 1, __ATOMIC_RELAXED)) < sp->n;) sp->item(k, sp->ctx);
+}
+
+// item(k, ctx) for k in [0, n), on up to 8 threads including this one.
+static void spread(size_t n, void (*item)(size_t k, void *ctx), void *ctx, const char *name) {
+    Spread sp = {item, ctx, n, 0};
+    uint32_t cpus = plat_cpu_usable();
+    size_t extra = cpus > 8 ? 7 : cpus > 1 ? cpus - 1 : 0;
+    if (extra > n / 64) extra = n / 64;   // a few items are not worth a thread
+    PlatThread *t[7];
+    size_t started = 0;
+    for (size_t i = 0; i < extra; i++)
+        if ((t[started] = plat_thread_new(spread_worker, &sp, name))) started++;
+    spread_worker(&sp);
+    for (size_t i = 0; i < started; i++) plat_thread_join(t[i]);
+}
+
+// The sizes restbl_overlay's file pass compares, per overlay: now the mod file's as the game unpacks it, was the game's
+// copy's (left 0 for an added file, a mesh codec file and a file the game's table lacks, which restbl_overlay skips).
+typedef struct { const Restbl *base; uint64_t gi, *now, *was; } FileSizes;
+
+static void file_sizes(size_t k, void *ctx) {
+    FileSizes *fs = ctx;
+    const Overlay *o = &overlays[k];
+    __atomic_fetch_add(&restbl_done, 1, __ATOMIC_RELAXED);
+    if ((!o->mod && o->prio != 1) || o->index == fs->gi) return;
+    fs->now[k] = o->size;
+    if (ends_with(o->name, ".zs")) {
+        PlatFile *f = open_read(o->path);
+        fs->now[k] = content_size(f, 0, o->size, o->name);
+        if (f) plat_file_close(f);
+    }
+    char key[4200];
+    uint32_t entry_size;
+    if (o->index == ADDED || ends_with(o->name, ".mc") || !restbl_get(fs->base, restbl_key(o->name, key, sizeof key),
+                                                                       &entry_size))
+        return;
+    Entry e = entry(o->index);
+    fs->was[k] = content_size(image, e.offset, e.size, o->name);
+}
+
+// A pack's member entries as restbl_pack_wants lists them; status -1 when it is no pack this build reads, 1 when its
+// entries are listed, 0 for an overlay that is not a mod's pack.
+typedef struct { RestblWants w; int status; } PackWants;
+typedef struct { const Restbl *base; const Packs *ps; PackWants *pw; } PackPass;
+
+static int is_mod_pack(const Overlay *o) { return (o->mod || o->prio == 1) && ends_with(o->name, ".pack.zs"); }
+
+static void pack_wants(size_t k, void *ctx) {
+    PackPass *pp = ctx;
+    const Overlay *o = &overlays[k];
+    __atomic_fetch_add(&restbl_done, 1, __ATOMIC_RELAXED);
+    if (!is_mod_pack(o)) return;
+    Packs ps = *pp->ps;   // the dictionaries are shared (read only); each thread unpacks with a context of its own
+    ps.dctx = ZSTD_createDCtx();
+    // A pack whose game copy cannot be read counts as new: each member gets an estimate, which only raises entries.
+    size_t n = 0, orig_n = 0;
+    uint8_t *orig, *mod = pack_pair(&ps, o, &n, &orig, &orig_n);
+    pp->pw[k].status = mod && restbl_pack_wants(pp->base, mod, n, orig, orig_n, &pp->pw[k].w) == 0 ? 1 : -1;
+    free(mod);
+    free(orig);
+    ZSTD_freeDCtx(ps.dctx);
+}
+
 // The entries of the members of every pack a mod serves, raised in out against the game's table base; the number
 // raised, *packs the number of packs with one.
 static int restbl_packs(Restbl *out, const Restbl *base, int *packs, int *lines) {
     Packs ps = {0};
-    int raised = 0, opened = 0, bad = 0;
+    int raised = 0, bad = 0;
+    size_t any = 0;
     *packs = 0;
+    for (size_t k = 0; k < noverlay && !any; k++) any = is_mod_pack(&overlays[k]);
+    if (!any) {
+        restbl_done = 2 * noverlay;
+        return 0;
+    }
+    if (!packs_open(&ps)) {
+        rt_log("RomFS: no zstd dictionary in Pack/ZsDic.pack.zs; the members of mods' packs keep their entries");
+        packs_close(&ps);
+        return 0;
+    }
+    PackPass pp = {base, &ps, calloc(noverlay ? noverlay : 1, sizeof *pp.pw)};
+    need(pp.pw != NULL, "pack entries");
+    spread(noverlay, pack_wants, &pp, "restbl packs");
     for (size_t k = 0; k < noverlay; k++) {
         const Overlay *o = &overlays[k];
-        restbl_done = noverlay + k + 1;
-        if ((!o->mod && o->prio != 1) || !ends_with(o->name, ".pack.zs")) continue;
-        if (!opened++ && !packs_open(&ps)) {
-            rt_log("RomFS: no zstd dictionary in Pack/ZsDic.pack.zs; the members of mods' packs keep their entries");
-            break;
-        }
-        // A pack whose game copy cannot be read counts as new: each member gets an estimate, which only raises entries.
-        size_t n = 0, orig_n = 0;
-        uint8_t *orig, *mod = pack_pair(&ps, o, &n, &orig, &orig_n);
+        PackWants *w = &pp.pw[k];
+        if (!w->status) continue;
         PackNote pn = {o->name, owner_name(o), *lines};
-        int r = mod ? restbl_pack_raise(out, base, mod, n, orig, orig_n, pack_note, &pn) : -1;
+        int r = w->status > 0 ? restbl_wants_apply(out, &w->w, pack_note, &pn) : -1;
         if (r < 0 && bad++ < 4) rt_log("RomFS: %s (%s) is not a pack this build reads; its members keep their entries",
                                        o->name, owner_name(o));
         *lines = pn.lines;
         raised += r > 0 ? r : 0;
         *packs += r > 0;
-        free(mod);
-        free(orig);
+        restbl_wants_free(&w->w);
     }
+    free(pp.pw);
     packs_close(&ps);
     return raised;
 }
@@ -1112,26 +1221,25 @@ static void restbl_overlay(void) {
         restbl_free(t);
     }
     Overlay *served = NULL;
+    restbl_done = 0;
     lw_count(LW_FILES, 2 * (uint64_t)noverlay, restbl_progress, NULL);
+    FileSizes fs = {base, gi, calloc(noverlay ? noverlay : 1, sizeof *fs.now), calloc(noverlay ? noverlay : 1,
+                                                                                    sizeof *fs.was)};
+    need(fs.now && fs.was, "mod file sizes");
+    spread(noverlay, file_sizes, &fs, "restbl files");
     for (size_t k = 0; k < noverlay; k++) {
         Overlay *o = &overlays[k];
-        restbl_done = k + 1;
         if (o->index == gi) served = o;
         if ((!o->mod && o->prio != 1) || o->index == gi) continue;
         char key[4200];
         restbl_key(o->name, key, sizeof key);
         int mc = ends_with(o->name, ".mc");
-        uint64_t now = o->size;
-        if (ends_with(o->name, ".zs")) {
-            PlatFile *f = open_read(o->path);
-            now = content_size(f, 0, o->size, o->name);
-            if (f) plat_file_close(f);
-        }
+        uint64_t now = fs.now[k];
         uint32_t entry_size, want;
         if (o->index != ADDED) {
             if (!restbl_get(base, key, &entry_size)) continue;   // the game sizes it without the table (streamed)
             Entry e = entry(o->index);
-            uint64_t was = mc ? e.size : content_size(image, e.offset, e.size, o->name);
+            uint64_t was = mc ? e.size : fs.was[k];
             want = restbl_grow(key, entry_size, was, now, mc);
         } else {
             want = restbl_estimate(key, mc ? now * 8 : now);   // a mesh codec file unpacks to several times its size
@@ -1139,6 +1247,8 @@ static void restbl_overlay(void) {
         }
         raised += want && restbl_raise(out, key, want);
     }
+    free(fs.now);
+    free(fs.was);
     int packs = 0, lines = 0, members = restbl_packs(out, base, &packs, &lines);
     if (lines > 16) rt_log("RomFS: resource size table: %d more entries of pack members raised", lines - 16);
     restbl_free(base);
@@ -2340,6 +2450,13 @@ const char *romfs_handle_name(uint64_t h) {
     return i < file_count ? entry_name(entry(i)) : i - file_count < nadded ? added[i - file_count] : NULL;
 }
 
+// Files opened and bytes read since the start, for the loading screens' lines (loadtime.c).
+static uint64_t g_opened, g_read_bytes;
+void romfs_read_totals(uint64_t *files, uint64_t *bytes) {
+    *files = __atomic_load_n(&g_opened, __ATOMIC_RELAXED);
+    *bytes = __atomic_load_n(&g_read_bytes, __ATOMIC_RELAXED);
+}
+
 uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
     fs_trace("rom", path);
     if (!out || mode != FS_OPEN_READ) return FS_R_UNSUPPORTED_OPEN;
@@ -2354,6 +2471,13 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
         f = open_read(o->path);
         Identity id;
         if (f) id = identity_of(f);
+        if (f && o->listed && memcmp(&id, &o->id, sizeof id)) {   // the listing was wrong, not the file: see scan_opens
+            char path[2200];
+            scan_opens_path(path, sizeof path);
+            plat_file_write(path, "1", 1);
+            rt_log("mods: the folder listing gave %s another size or time than the file has; the next start opens "
+                   "every mod file (%s)", o->path, path);
+        }
         if (!f || memcmp(&id, &o->id, sizeof id))
             rt_fatal("RomFS overlay %s is missing or changed since the start check (restart the game)", o->path);
     }
@@ -2374,6 +2498,7 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
             handle_audio_cat[j] = (uint8_t)cat;
             *out = ROMFS_HANDLE_BASE + j;
             plat_mutex_unlock(&lock);
+            __atomic_add_fetch(&g_opened, 1, __ATOMIC_RELAXED);
             open_note(p, ov);
             return 0;
         }
@@ -2422,6 +2547,7 @@ uint32_t romfs_read(uint64_t *out, uint64_t h, int64_t offset, void *buffer, uin
         done += (uint64_t)r;
     }
     *out = done;
+    __atomic_add_fetch(&g_read_bytes, done, __ATOMIC_RELAXED);
     uint64_t j = h - ROMFS_HANDLE_BASE;
     if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done && audio_cat_active()) {
         if (offset == 0) audio_cat_scan_bwav(buffer, done, handle_audio_cat[j]);
