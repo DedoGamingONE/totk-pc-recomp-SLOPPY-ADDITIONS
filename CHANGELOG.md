@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Faster start with many mod files:** the game no longer opens every mod file at start just to note its size and
+  date; it reads them from the folder listing. With ZGW and the 4K texture pack (about 48,000 files) that step went
+  from about 2.6 s to under 0.1 s. Should a listing ever disagree with a file (a hard-linked texture pack copy whose
+  4K file was rewritten), the game says so once and the next start opens every file again.
 - **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
   the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
   never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
