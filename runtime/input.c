@@ -2214,9 +2214,13 @@ static void pad_bias_select(SDL_Gamepad *src) {
 
 // Under sdl_lock: the gamepad the sensors are read from, NULL without one. The open pad when it has a gyro and an
 // accelerometer, or when Steam hid nothing. Otherwise (Steam's virtual pad, which has neither) the first controller
-// Steam hid that has both, looked for once a RESCAN_MS; one without them is not opened again until it reconnects.
+// Steam hid that has both, looked for once a RESCAN_MS. One without them is opened again at the next scans, up to
+// REJECT_TRIES times in all, since a controller that just reconnected may not have its sensors registered yet; after
+// that it waits until it reconnects (each open of a Switch controller runs its handshake under SDL's joystick lock).
+enum { REJECT_TRIES = 5 };
 static SDL_Gamepad *motion_source(void) {
     static SDL_JoystickID rejected[8];
+    static int rejected_tries[8];
     if (motion_extra && !SDL_GamepadConnected(motion_extra)) {
         rt_log("input: \"%s\" (motion only) disconnected", SDL_GetGamepadName(motion_extra));
         SDL_CloseGamepad(motion_extra);
@@ -2235,9 +2239,11 @@ static SDL_Gamepad *motion_source(void) {
         int n = 0;
         SDL_JoystickID *ids = SDL_GetGamepads(&n), skip = pad_on ? SDL_GetGamepadID(pad) : 0;
         for (int i = 0; ids && i < n && !motion_extra; i++) {
-            int seen = 0;
-            for (int r = 0; r < 8; r++) seen |= rejected[r] == ids[i];
-            if (ids[i] == skip || seen || !steam_hidden_id(ids[i])) continue;
+            int seen = -1;
+            for (int r = 0; r < 8 && seen < 0; r++)
+                if (rejected[r] == ids[i]) seen = r;
+            if (ids[i] == skip || (seen >= 0 && rejected_tries[seen] >= REJECT_TRIES) || !steam_hidden_id(ids[i]))
+                continue;
             SDL_Gamepad *g = SDL_OpenGamepad(ids[i]);
             if (!g) continue;   // an open failure says nothing about sensors; retry at the next bounded scan
             if (has_motion(g)) {
@@ -2246,8 +2252,13 @@ static SDL_Gamepad *motion_source(void) {
                        SDL_GetGamepadName(g), SDL_GetGamepadVendor(g), SDL_GetGamepadProduct(g));
             } else {
                 SDL_CloseGamepad(g);
-                memmove(rejected + 1, rejected, sizeof rejected - sizeof rejected[0]);
-                rejected[0] = ids[i];
+                if (seen >= 0) rejected_tries[seen]++;
+                else {
+                    memmove(rejected + 1, rejected, sizeof rejected - sizeof rejected[0]);
+                    memmove(rejected_tries + 1, rejected_tries, sizeof rejected_tries - sizeof rejected_tries[0]);
+                    rejected[0] = ids[i];
+                    rejected_tries[0] = 1;
+                }
             }
         }
         SDL_free(ids);
@@ -2255,27 +2266,39 @@ static SDL_Gamepad *motion_source(void) {
     return motion_extra ? motion_extra : pad_on ? pad : NULL;
 }
 
-// Under sdl_lock: (re)enable the sensors when the motion source changed; 1 if it has both and they are on.
+// Under sdl_lock: (re)enable the sensors when the motion source changed; 1 if it has both and they are on. A source
+// whose sensors are missing or would not turn on is tried again once a RESCAN_MS for as long as it stays the source: a
+// controller that reconnects can be opened before SDL's driver has registered or can enable its sensors (the HIDAPI
+// drivers add them once the controller's handshake or its full reports arrive), and a failure kept for the handle's
+// whole life left the gyro dead until the game restarted.
 static int sensors_ready(SDL_Gamepad *src) {
+    static uint64_t retry_ms;
     SDL_JoystickID id = SDL_GetGamepadID(src);
-    if (id == sensor_pad) return sensor_ok;
+    uint64_t now_ms = plat_now_ns() / 1000000u;
+    if (id == sensor_pad && (sensor_ok || now_ms < retry_ms)) return sensor_ok;
+    int first = id != sensor_pad;
     sensor_pad = id;
-    pad_bias_select(src);
-    // Nothing drains the SDL event queue: no event per sample (the data still updates, SDL_SendJoystickSensor)
-    SDL_SetEventEnabled(SDL_EVENT_GAMEPAD_SENSOR_UPDATE, false);
-    sensor_ok = has_motion(src) &&
-                SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, true) &&
+    retry_ms = now_ms + RESCAN_MS;
+    if (first) {
+        pad_bias_select(src);
+        // Nothing drains the SDL event queue: no event per sample (the data still updates, SDL_SendJoystickSensor)
+        SDL_SetEventEnabled(SDL_EVENT_GAMEPAD_SENSOR_UPDATE, false);
+    }
+    int has = has_motion(src);
+    sensor_ok = has && SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, true) &&
                 SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_ACCEL, true);
     if (sensor_ok) {
-        rt_log("input: motion sensors on (gyro %.0f Hz, accelerometer %.0f Hz)",
+        rt_log("input: motion sensors on (gyro %.0f Hz, accelerometer %.0f Hz)%s",
                (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_GYRO),
-               (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_ACCEL));
+               (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_ACCEL), first ? "" : " after a retry");
         motion_restart(motion_global());   // another controller: its own orientation, from its first reading
-    } else if (has_motion(src))   // after PR #1024: the SDL error, not "no sensors", when enabling them failed
-        rt_log("input: \"%s\" has a gyro and an accelerometer but SDL could not turn them on (%s): the six-axis sensor "
-               "reads a controller at rest", SDL_GetGamepadName(src), SDL_GetError());
-    else rt_log("input: \"%s\" has no gyro and accelerometer: the six-axis sensor reads a controller at rest",
-                SDL_GetGamepadName(src));
+    } else if (first) {   // the retries stay quiet; a later success logs above
+        if (has)   // after PR #1024: the SDL error, not "no sensors", when enabling them failed
+            rt_log("input: \"%s\" has a gyro and an accelerometer but SDL could not turn them on (%s): the six-axis "
+                   "sensor reads a controller at rest until they do", SDL_GetGamepadName(src), SDL_GetError());
+        else rt_log("input: \"%s\" has no gyro and accelerometer (yet): the six-axis sensor reads a controller at rest",
+                    SDL_GetGamepadName(src));
+    }
     return sensor_ok;
 }
 
