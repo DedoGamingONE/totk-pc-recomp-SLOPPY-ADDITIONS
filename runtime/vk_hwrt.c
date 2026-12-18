@@ -302,6 +302,7 @@ static struct {
     VkFormat sky_fmt;
     int sky_failed, sky_traced, sky_in;
     uint32_t sky_applied, sky_missed;
+    uint32_t sky_masked;   // frames of sky_applied that had the game's interior mask (skylight_apply)
     float cam_sky;      // the share of the sky the camera itself sees, smoothed (trace_frame); cam_sky_ok: measured
     int cam_sky_ok;
     // The bounce light (rtgi): what the last trace_frame left for the probes' rays (the frame's triangle count, whether
@@ -1500,9 +1501,10 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     }
     if ((H.frame_idx % 600u) == 31u && sky_trace) {
         rt_log("vk_hwrt: sky light: %u frames with the sky visibility in the game's ambient light, %u without it; "
-               "the camera sees %.0f %% of the sky", H.sky_applied, H.sky_missed,
-               H.cam_sky_ok ? 100.0 * H.cam_sky : 100.0);
-        H.sky_applied = H.sky_missed = 0;
+               "the camera sees %.0f %% of the sky; %u frames with the game's interior mask, where the ambient light "
+               "stays as the game has it", H.sky_applied, H.sky_missed, H.cam_sky_ok ? 100.0 * H.cam_sky : 100.0,
+               H.sky_masked);
+        H.sky_applied = H.sky_missed = H.sky_masked = 0;
     }
     if ((H.frame_idx % 600u) == 32u && H.gi_applied) {
         char what[256];
@@ -1638,7 +1640,7 @@ static int make_sky_pipe(VkCtx *c, VkFormat fmt) {
         if (vkCreateImageView(c->device, &vi, NULL, &H.none_vox_view) != VK_SUCCESS) return 0;
         H.none_vox_fresh = 1;
     }
-    if (!make_light_pipe(c, fmt, hwrt_skylight_spv, sizeof hwrt_skylight_spv, 10, 5, 80, &cba, &H.dsl_sky, &H.l_sky,
+    if (!make_light_pipe(c, fmt, hwrt_skylight_spv, sizeof hwrt_skylight_spv, 11, 5, 80, &cba, &H.dsl_sky, &H.l_sky,
                          &H.p_sky))
         return 0;
     H.sky_fmt = fmt;
@@ -1746,6 +1748,13 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int
     // Full-size RGBA8 targets of one sample, or none (vk_scene_normal_view checks)
     VkImageView norm_view = vk_scene_normal_view(&j->normal, &j->scene);
     VkImageView class_view = vk_scene_normal_view(&j->obj_id, &j->scene);
+    // The game's mask of the places it lights as an interior: without it every place counts as the open
+    const VkExecTarget *m = &j->interior;
+    VkImageView mask_view = VK_NULL_HANDLE;
+    if (m->img && m->samples == 1 && !m->is3d && !m->blocks && (m->img->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+        mask_view = vk_exec_target_view(m->img, m->format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, m->level,
+                                        m->base_layer, 1, 0);
+    if (sky && mask_view) H.sky_masked++;
     VkCommandBuffer cb = ex->cb;
     const VkPipelineStageFlags2 CA = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     if (H.none_vox_fresh) {
@@ -1775,7 +1784,7 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int
     VkRect2D sc = {{0, 0}, {t->width, t->height}};
     vkCmdSetViewportWithCount(cb, 1, &vp);
     vkCmdSetScissorWithCount(cb, 1, &sc);
-    VkDescriptorImageInfo ii[10] = {{H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
+    VkDescriptorImageInfo ii[11] = {{H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.lin_samp, lamp_view ? lamp_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, norm_view ? norm_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
@@ -1784,25 +1793,27 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int
                                    {H.lin_samp, pr ? pr->irr : depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.lin_samp, pr ? pr->dist : depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, pr ? pr->state : depth_view, VK_IMAGE_LAYOUT_GENERAL},
-                                   {H.near_samp, pr ? pr->vox : H.none_vox_view, VK_IMAGE_LAYOUT_GENERAL}};
+                                   {H.near_samp, pr ? pr->vox : H.none_vox_view, VK_IMAGE_LAYOUT_GENERAL},
+                                   {H.lin_samp, mask_view ? mask_view : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
     VkDescriptorBufferInfo ub = {pr ? pr->ubo : H.none_ubo, pr ? pr->ubo_off : 0, pr ? pr->ubo_bytes : 1024};
-    VkWriteDescriptorSet w[10];
-    for (uint32_t i = 0; i < 10; i++)
+    VkWriteDescriptorSet w[11];
+    for (uint32_t i = 0; i < 11; i++)
         w[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = i,
                                       .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                                       .pImageInfo = &ii[i]};
     w[5].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, w[5].pImageInfo = NULL, w[5].pBufferInfo = &ub;
-    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sky, 0, 10, w);
+    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sky, 0, 11, w);
     // hwrt_skylight.frag PC: strength, debug view, the last pixel of the signal; far plane, the last pixel of the depth,
     // near plane; which of the optional inputs are bound, the camera's share of the sky; the game's occlusion curve;
-    // the bounce light's strength.
+    // the bounce light's strength, 1 with the interior mask bound.
     float pc[20] = {sky ? s->sky : 0.0f, (float)s->debug, (float)H.hw - 1.0f, (float)H.hh - 1.0f,
                     j->pc[2], (float)j->depth.width - 1.0f, (float)j->depth.height - 1.0f, j->fr.znear,
                     lamp_view ? 1.0f : 0.0f, norm_view ? 1.0f : 0.0f, class_view ? 1.0f : 0.0f,
                     H.cam_sky_ok ? H.cam_sky : 1.0f,
                     j->fr.occ_curve[0], j->fr.occ_curve[1], j->fr.occ_curve[2], j->fr.occ_curve[3],
                     // View 25 shows the bounce light at full strength whatever the setting
-                    pr ? (s->debug >= 25 && s->rtgi <= 0.0f ? 1.0f : s->rtgi) : 0.0f, 0.0f, 0.0f, 0.0f};
+                    pr ? (s->debug >= 25 && s->rtgi <= 0.0f ? 1.0f : s->rtgi) : 0.0f, mask_view ? 1.0f : 0.0f, 0.0f,
+                    0.0f};
     vkCmdPushConstants(cb, H.l_sky, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cb, 3, 1, 0, 0);
     vkCmdEndRendering(cb);
