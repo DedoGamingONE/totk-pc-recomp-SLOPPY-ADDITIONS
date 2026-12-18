@@ -1004,6 +1004,26 @@ static void exit_check(Cpu *c) {
 #define SEARCH_TARGET 0x175D0B4ull
 #define PRECHECK_REASONS 0x54b8u   // the CLIPPER_REASONS bits the precheck sets when it refuses
 #define NO_ASCEND_SURFACE 0x80u    // one of them: the ceiling hit is marked as not to be Ascended through
+// The game's own ceiling column over the spot its search looked at (filled by the search, from the game's coarse
+// ceiling data, which also knows ceilings whose collision is not loaded yet, such as a sky island a kilometre up):
+// +4 x, +8 z, +0xc the ceiling's underside, +0x10 its top, +0x14 the next ceiling's underside (NaN: none). Through
+// such a ceiling the face walk (top_at) finds no top; the column's top is the target when the column is over Link,
+// the ceiling is over his head and within reach, and Link fits between its top and the next ceiling. The rise looks
+// for the way out itself as it nears it, so the coarse height is enough.
+#define SEARCH_COLUMN 0x2508ull
+#define COLUMN_NEAR 1.f       // the column's centre at most this far from Link, either way
+static int column_top(uint64_t search, V3 feet, V3 *spot) {
+    if (!search || !mem_guest_readable(search + SEARCH_COLUMN, 0x18)) return 0;
+    float x = load_f(search + SEARCH_COLUMN + 4), z = load_f(search + SEARCH_COLUMN + 8);
+    float under = load_f(search + SEARCH_COLUMN + 0xc), top = load_f(search + SEARCH_COLUMN + 0x10);
+    float next = load_f(search + SEARCH_COLUMN + 0x14);
+    if (!(fabsf(x - feet.x) <= COLUMN_NEAR && fabsf(z - feet.z) <= COLUMN_NEAR)) return 0;
+    if (!(under > feet.y + FLOOR_ABOVE && top > under && top - feet.y <= FAR_REACH)) return 0;
+    if (isfinite(next) && next - top < UP_HEADROOM) return 0;
+    *spot = v3(feet.x, top, feet.z);
+    return 1;
+}
+
 static void search_precheck(Cpu *c) {
     if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
         // Going up: the game's precheck, except that a ceiling the game marks as not to be Ascended through (a
@@ -1026,8 +1046,9 @@ static void search_precheck(Cpu *c) {
 static void search_target(Cpu *c) {
     if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
         // Going up: the game's search, and through a no-Ascend ceiling (search_precheck let it pass) our own spot on
-        // top of it where the game's search finds none (it wants level ground; village roofs slope).
-        uint64_t out = c->x[3], actor = c->x[21];
+        // top of it where the game's search finds none (it wants level ground; village roofs slope): the face walk's
+        // top (top_at), or the game's ceiling column (column_top) when the ceiling's collision is not loaded.
+        uint64_t out = c->x[3], actor = c->x[21], search = c->x[1];
         CALL_ON(c, SEARCH_TARGET);
         if ((c->x[0] & 1) || !g_through || !actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return;
         V3 feet = load_v3(actor + ACTOR_POSITION);
@@ -1035,12 +1056,12 @@ static void search_target(Cpu *c) {
             g_top_ok = probe_up(c, actor, &g_top);
             g_top_at = feet;
             g_top_ns = plat_now_ns();
-            if (g_debug)
-                rt_log("descend: debug up through a no-Ascend ceiling: %s %.2f", g_top_ok ? "top at" : "no top within",
-                       g_top_ok ? g_top.y : feet.y + UP_REACH);
+            if (g_debug) rt_log("descend: debug up through a no-Ascend ceiling: %s %.2f", g_top_ok ? "top at" : "no top within",
+                                g_top_ok ? g_top.y : feet.y + UP_REACH);
         }
-        if (!g_top_ok) return;
-        store_v3(out, g_top);
+        V3 spot = g_top;
+        if (!g_top_ok && !column_top(search, feet, &spot)) return;
+        store_v3(out, spot);
         c->x[0] = 1;
         return;
     }
