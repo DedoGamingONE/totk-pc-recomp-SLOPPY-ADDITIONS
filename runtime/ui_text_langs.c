@@ -267,6 +267,10 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Читов: %d. Они включаются на вкладке «Читы».",
     [UI_MENU_MODS_CHEATS_FILE] = "Читы для этой версии игры читаются при запуске из cheats\\%s в этом моде.",
     [UI_MENU_MODS_BAD_NAME] = "В имени папки есть символ |, которым список модов разделяет имена. Переименуйте папку.",
+    [UI_MENU_MODS_PACKED] = "Это упакованный архив (.zip, .7z или .rar), игра не может его прочитать. Распакуйте "
+                            "его в отдельную папку в папке mods так, чтобы romfs лежала прямо в этой папке "
+                            "(mods\\ИмяМода\\romfs), затем уберите архив из папки mods и перезапустите игру. "
+                            "Исключение — файл TKMM .tkcl: он кладётся в mods как есть.",
     [UI_MENU_MODS_MERGE_LATER] = "Этот архив мода .tkcl ещё не объединён, или изменился список модов. Игра объединит "
                                  "его при следующем запуске (с пересборкой на несколько минут); до тех пор он "
                                  "выключен.",
@@ -1253,6 +1257,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_DESC] = "Во время использования навыка «Ascend» нажмите на левый стик, чтобы направить взгляд вниз: под крышей, на полу или на земле появится зелёный маркер, указывающий, где появится Линк, и он переместится в это место («Глубины» вместо обычного маршрута вниз к «Глубинам»). Версии игры 1.2.1 и 1.4.3. «Выкл.» означает использование стандартной версии «Ascend». Основано на модификации «Ultimate Ascend» (MIT).",
     [UI_MENU_QOL_DESCEND_NO_DATA] = "Отключено: встроенная функция Descend не может сохранять свои данные в коде игры при запуске (причина указана в файле totk.log), поэтому она остаётся отключенной.",
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Недоступно: встроенная функция Descend предназначена только для игровых версий 1.2.1 и 1.4.3.",
+    [UI_DESCEND_PROMPT] = "Спуститься",
     [UI_MENU_QUIT_CONFIRM] = "Закрыть игру? Все изменения, внесенные после последнего сохранения, будут потеряны.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Точный масштаб 3D-рендера",
     [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Любой масштаб 3D-рендеринга от 25 до 400 %: укажите его с помощью клавиатуры или измените, используя клавиши влево и вправо. Изменения вступают в силу после перезапуска.",
@@ -1721,6 +1726,11 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheats: %d. Ligue-os na aba Cheats.",
     [UI_MENU_MODS_CHEATS_FILE] = "Os cheats desta versão do jogo são lidos ao iniciar de cheats\\%s neste mod.",
     [UI_MENU_MODS_BAD_NAME] = "O nome da pasta contém |, que a lista de mods usa entre os nomes. Renomeie a pasta.",
+    [UI_MENU_MODS_PACKED] = "Este é um arquivo compactado (.zip, .7z ou .rar), que o jogo não consegue ler. "
+                            "Extraia-o em uma pasta própria dentro da pasta mods, de modo que romfs fique "
+                            "diretamente nessa pasta (mods\\NomeDoMod\\romfs), depois tire o arquivo compactado "
+                            "da pasta mods e reinicie o jogo. A exceção é um arquivo .tkcl do TKMM: ele vai para "
+                            "mods como está.",
     [UI_MENU_MODS_MERGE_LATER] = "Este arquivo de mod .tkcl ainda não foi mesclado, ou a lista de mods mudou. O jogo "
                                  "o mescla na próxima vez que iniciar (com uma recompilação de alguns minutos); até "
                                  "lá ele fica desligado.",
@@ -2966,6 +2976,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_DESC] = "Ao ativar o modo Ascend, clique no analógico esquerdo para mirar para baixo: sob um telhado, um piso ou o chão. Um marcador verde indica onde Link irá aparecer, e o botão A o levará até lá (nas profundezas, seguindo um caminho que desce até as profundezas). Versões do jogo 1.2.1 e 1.4.3. A opção \"Desligado\" corresponde ao modo Ascend original. Baseado no Ultimate Ascend (MIT).",
     [UI_MENU_QOL_DESCEND_NO_DATA] = "Desativado: a função Descend integrada não conseguiu armazenar seus dados no código do jogo no início (o arquivo totk.log explica o motivo), portanto, permanece desativada.",
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Não disponível: a função integrada Descend foi desenvolvida apenas para as versões 1.2.1 e 1.4.3 do jogo.",
+    [UI_DESCEND_PROMPT] = "Descer",
     [UI_MENU_QUIT_CONFIRM] = "Fechar o jogo? O progresso desde o último salvamento será perdido.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Escala exata da renderização 3D",
     [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Qualquer escala de renderização 3D de 25% a 400%: digite o valor usando o teclado ou ajuste-o com as teclas de seta esquerda e direita. A alteração será aplicada após a reinicialização.",
@@ -3690,6 +3701,11 @@ const char *const text_de[UI_TEXT_COUNT] = {
                                  "gelesen.",
     [UI_MENU_MODS_BAD_NAME] = "Der Ordnername enthält |, das die Mod-Liste als Trennzeichen verwendet. Benenne den "
                               "Ordner um.",
+    [UI_MENU_MODS_PACKED] = "Das ist ein gepacktes Archiv (.zip, .7z oder .rar), das das Spiel nicht lesen kann. "
+                            "Entpacke es in einen eigenen Ordner im mods-Ordner, sodass romfs direkt in diesem "
+                            "Ordner liegt (mods\\ModName\\romfs), nimm dann das Archiv aus dem mods-Ordner und "
+                            "starte das Spiel neu. Ausnahme ist eine TKMM-.tkcl-Datei: Sie kommt so, wie sie ist,"
+                            " in mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Dieses .tkcl-Mod-Archiv ist noch nicht zusammengeführt, oder die Mod-Liste hat sich "
                                  "geändert. Das Spiel führt es beim nächsten Start zusammen (mit einem Neubau von "
                                  "einigen Minuten); bis dahin bleibt es aus.",
@@ -4763,6 +4779,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_DESC] = "Während Sie auf „Ascend“ abzielen, klicken Sie auf den linken Stick, um stattdessen nach unten zu zielen: Unter einem Dach, einem Boden oder dem Erdboden zeigt ein grüner Marker, wo Link auftaucht, und A führt ihn dorthin (Abstieg über einen Pfad zu den Tiefen). Spielversionen 1.2.1 und 1.4.3. „Aus“ entspricht der Standardversion von „Ascend“. Basierend auf „Ultimate Ascend“ (MIT).",
     [UI_MENU_QOL_DESCEND_NO_DATA] = "Aus: Die integrierte Funktion „Descend“ konnte ihre Daten beim Start nicht im Spielcode speichern (der Grund dafür steht in der Datei „totk.log“), daher bleibt sie deaktiviert.",
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Nicht verfügbar: Die integrierte Funktion „Descend“ ist nur für die Spielversionen 1.2.1 und 1.4.3 konzipiert.",
+    [UI_DESCEND_PROMPT] = "Hinabsteigen",
     [UI_MENU_QUIT_CONFIRM] = "Spiel beenden? Alle Fortschritte seit dem letzten Speichern gehen verloren.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Exakte 3D-Renderskalierung",
     [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Jede 3D-Darstellung kann in der Größe von 25 bis 400 % skaliert werden: Geben Sie den Wert über die Tastatur ein oder passen Sie ihn mit den Pfeiltasten an. Die Änderung wird nach einem Neustart wirksam.",
@@ -5574,6 +5591,11 @@ const char *const text_fr[UI_TEXT_COUNT] = {
                                  "dans ce mod.",
     [UI_MENU_MODS_BAD_NAME] = "Le nom du dossier contient |, que la liste des mods utilise entre les noms. Renommez "
                               "le dossier.",
+    [UI_MENU_MODS_PACKED] = "Ceci est une archive compressée (.zip, .7z ou .rar), que le jeu ne peut pas lire. "
+                            "Décompressez-la dans un dossier à elle dans le dossier mods, de sorte que romfs se "
+                            "trouve directement dans ce dossier (mods\\NomDuMod\\romfs), puis sortez l'archive du"
+                            " dossier mods et relancez le jeu. Un fichier .tkcl de TKMM fait exception : il va "
+                            "tel quel dans mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Cette archive de mod .tkcl n'est pas encore fusionnée, ou la liste des mods a "
                                  "changé. Le jeu la fusionne à son prochain démarrage (avec une reconstruction de "
                                  "quelques minutes) ; d'ici là, elle reste désactivée.",
@@ -6674,6 +6696,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_DESC] = "Lorsque vous visez en montant, appuyez sur le stick gauche pour viser vers le bas : sous un toit, un plancher ou le sol, un marqueur vert indique l’endroit où Link apparaît, et en appuyant sur le bouton A, il s’y téléporte (il descend vers les profondeurs en suivant un chemin menant aux profondeurs). Versions du jeu : 1.2.1 et 1.4.3. « Off » correspond à la version originale d’Ascend. Basé sur « Ultimate Ascend » (MIT).",
     [UI_MENU_QOL_DESCEND_NO_DATA] = "Désactivé : la fonction Descend intégrée n’a pas pu enregistrer ses données dans le code du jeu au démarrage (le fichier totk.log explique pourquoi), elle reste donc désactivée.",
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Non disponible : la fonction intégrée « Descend » est conçue uniquement pour les versions du jeu 1.2.1 et 1.4.3.",
+    [UI_DESCEND_PROMPT] = "Descendre",
     [UI_MENU_QUIT_CONFIRM] = "Fermer le jeu ? Les progrès réalisés depuis la dernière sauvegarde seront perdus.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Échelle exacte du rendu 3D",
     [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Vous pouvez modifier l’échelle de rendu 3D de 25 % à 400 % : entrez la valeur souhaitée à l’aide du clavier ou utilisez les touches gauche et droite pour l’ajuster. La modification prendra effet après un redémarrage.",
@@ -7177,4 +7200,6 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "Dans le froid",
     [UI_MENU_ARMOR_AUTO_HOT] = "Dans la chaleur",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "La nuit",
+    [UI_DESCEND_PROMPT] = "Descender",
+    [UI_DESCEND_PROMPT] = "Scendere",
 };

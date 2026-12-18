@@ -155,6 +155,26 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
+| `descend_own` (default `0`) | The port's own Descend, in development on game version 1.2.1 (`runtime/descend.c`): while aiming Ascend, a click of the left stick switches the aim down and the A prompt reads Descend. Ascend itself still goes up. While it is on, the built-in Descend (`descend`) stays off. | Takes effect at the next start. `0` leaves `descend` in charge. | Caution |
+| `fast_quick_menu` (default `0`) | `1`: faster quick menus (QOL tab). The weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go. Idea from the GameBanana mod Faster Quick Menu by Catzy123; the port makes its own edits. [More](#fast_quick_menu) | Off: the game's menu timing. Read at start; needs overlays from the current installer or `tools/make_romfs_patches.py`. | Safe |
+
+#### `fast_quick_menu`
+
+`1` serves ten of the game's own quick-menu Sequence modules (`Sequence/*Shortcut*.module.ainb`) with three edits,
+made on the player's machine by `tools/fast_quick_menu.py` when the RomFS overlay is generated. Game versions 1.2.1 and
+1.4.3 carry identical copies of these files.
+
+- Opening: the weapon, bow, shield and material menus open their screen `Direct` instead of `FromCurrent`, which skips
+  the opening animation.
+- Starting: the menu's own module starts in the same step that pauses the game and captures the background, not in
+  the step after it.
+- Closing: on d-pad release, the menu and the ability wheel stop waiting for the equip (`WaitEquip.module`) and run
+  the decide wait beside the close step, so control comes back at once.
+
+The idea and the behaviour come from the GameBanana mod "Faster Quick Menu" by Catzy123 (gamebanana.com/mods/732618).
+None of its files are used. The overlay rows carry the `fast_quick_menu` tag, and `runtime/romfs.c` skips them when
+the setting is off, so changing it needs a restart but no new overlay. A player mod that ships its own copies of these
+files keeps them.
 
 #### `durability_numbers`
 
@@ -180,7 +200,7 @@ The keys (default F4 and F2; `none` for no key) and gamepad combos (default `non
 
 `1`: on the map, hold the left stick click (Left Ctrl on the keyboard) and press A on a stamp or pin to fast-travel there, with the warp the map uses for shrines and towers. A alone keeps the game's stamp menu (edit, delete). It switches the `map_travel` patch set: the map's A-press dispatch (main+0xEC29A0 on 1.2.1) calls `runtime/map_travel.c`, which reads the icon's position from GameData and starts the game's warp, the same calls Bivouac (MIT) makes for its camps.
 
-A stamp has only x and z, so the warp lands at a height by the stamp's map layer (Sky 1500, Surface 350, Depths -500; `map_travel_height` overrides it). Once Link is there, a column of raycasts finds the ground and Link is set on it: the top face for a sky stamp, the top of the lowest ground for a surface stamp, the lowest floor for a Depths stamp, and for a pin the face nearest its height. Game version 1.2.1; 1.4.3's raycast and matrix calls are not mapped yet, so there the row is hidden and the key does nothing. `map_travel_debug = 1` logs each A on the map with the hovered icon's type.
+A stamp has only x and z, so the warp lands at a height by the stamp's map layer (Sky 1500, Surface 350, Depths -500; `map_travel_height` overrides it). Once Link is there, a column of raycasts finds the ground and Link is set on it: the top face for a sky stamp, the top of the lowest ground for a surface stamp, the lowest floor for a Depths stamp, and for a pin the face nearest its height. Game versions 1.2.1 and 1.4.3. `map_travel_debug = 1` logs each A on the map with the hovered icon's type.
 
 **Effect of changing it.** Off: A on a stamp opens the stamp menu only; the patch set is off.
 
@@ -287,6 +307,7 @@ When a player mod replaces the UI layout archive (`UI/LayoutArchive/Common.Produ
 | `feedback` | `0` samples a target that an earlier draw of the same pass wrote with no barrier; `restart` ends and restarts the pass behind a full barrier; otherwise the feedback-loop layout is used when the GPU supports it. | `0` brings back the old behaviour that the barrier fixed, so the picture can break in passes that read a target they draw into; `restart` costs extra passes. | Risky |
 | `feedback_r32_copy` (default `1`) | `1` copies an eligible linearly written R32F attachment before a material samples it, reusing a snapshot while the frame and attachments match; `2` copies before every eligible draw; `0` disables the snapshots. | The default fixes the tested shrine-floor artifact. `0` can bring the artifact back; `2` costs a render-pass restart and copy for each eligible draw. See `docs/shrine-feedback.md`. | Caution |
 | `feedback_snap_writes` (default `1`) | `1` drops the reused depth snapshot of `feedback_r32_copy = 1` when a draw that does not read it, or a clear, writes its source, so the next eligible draw copies the current depth; `0` keeps it for the rest of the frame. | `0` brings back geoglyphs that vanish for single frames or seconds while the camera moves. `1` adds a copy each time an eligible material follows other draws into the same depth target, a handful per frame in Hyrule Field. | Caution |
+| `feedback_split` (default `auto`) | Hyrule Castle's floor decals and other G-buffer decals whose pieces overlap in one draw are drawn as runs with a barrier inside the pass between them. `auto` does that for every such draw, except on AMD, where it stops at 256 barriers a frame and draws the frame's later decals whole; `1` splits every one on any GPU; `0` none. | On AMD each barrier waits for the GPU to drain: thousands a frame by mossy Zonai walls (Great Sky Island, the Lightning Temple) cost an RX 6600 up to 30 ms a frame at 2496x1404. `0` or the AMD limit can bring back floor tiles and dirt swapping in 16x16 squares where more decals overlap. | Caution |
 | `feedback_debug` (default `0`) | `1` logs the shader and attachment masks of distinct feedback draws whose snapshots were considered, plus periodic copy counters. | Adds log output and counter work; it does not change rendering. | Caution |
 | `flush_span` (default `0`) | `1` copies one span from the lowest to the highest flushed address of a pool, as an older version did. | Copies far more data to the GPU in crowded towns: an estimated 30-50 ms of GPU time per large copy over PCIe 3.0 x8. | Caution |
 | `fragskip` (default `1`) | A graphics draw whose fragment stage reads the same inputs as the draw before in the command buffer (the same fragment bindings and set layout, slots, generations, support and c0 inputs, uniform overlays) keeps the fragment descriptor set of that draw instead of building it again; the vertex set is still built. [More](#fragskip) | Less render-thread work per draw. | Caution |
@@ -732,6 +753,7 @@ offsets below are the ones that version's patch table patches.
 | `cheat_show_koroks` (default `0`) | Patch set `native_show_koroks`, 1.2.1 main+0xD25670: always takes Korok display branch. | `1` shows all Korok seeds when zoomed in; `0` shows only found Koroks. | Safe |
 | `cheat_zonai_limit` (default `0`) | Patch set `native_zonai_limit`, 1.2.1 main+0xC6A3CC: spawn-limit check becomes 1. | `1` removes the 21-device world spawn cap; `0` restores the cap. | Caution |
 | `cheat_blood_moon` (default `0`) | Patch set `native_blood_moon`, 1.2.1 main+0x280A5D8: blood moon timer becomes -1.0. | `1` triggers a Blood Moon on the next check; turn back to `0` afterwards. | Caution |
+| `cheat_shield_surf` (default `0`) | Patch set `native_shield_surf`, 1.2.1 main+0x1D81A68 (1.4.3 main+0x240CBF8): the shield-surf friction multiplier is stored as 0.0. | `1` lets shield surfing keep its speed on any shield; `0` restores normal friction. | Safe |
 | `cheat_attack_speed` (default `0`) | Patch sets `native_attack_speed_1_5` and `native_attack_speed_2`, 1.2.1 main+0x62E868 (1.4.3 main+0x41CA28). | `1.5` or `2` multiplies melee attack speed; `0` restores normal speed. | Safe |
 | `cheat_day_length` (default `0`) | Patch sets `native_day_length_2`, `_3` and `_4`, 1.2.1 main+0xB3920C (1.4.3 main+0x68C15C). | `2`/`3`/`4` slows the world clock; `0` restores normal day length. | Caution |
 | `world_time` (default `game`) | runtime/world_env.c: the world manager's setTime (1.2.1 main+0x1B576E4, 1.4.3 main+0x21CD794), the setter of the game's ExecuteWmSetTime node, once per change or new world; patch set `world_time_hold` (the clock step's load at 1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C, becomes `fmov s8/s9, wzr`) while the value is not `game`. | `0`-`23` sets that hour and holds it; `hold` stops the clock where it is; `game` lets it run. | Safe |

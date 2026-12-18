@@ -60,6 +60,7 @@ static PlatMutex fw_lock = PLAT_MUTEX_INIT;   // the recording threads of a chun
 
 uint64_t vk_exec_recording_fence(void) { return x_cur ? x_cur->fence : 0; }
 uint32_t vk_exec_replay_pos(void) { return x_cur && x_cur->chunked ? x_cur->pos : UINT32_MAX; }
+int vk_exec_part_mark(void) { return x_cur && !x_cur->chunked ? x_cur->part_start : 0; }
 static _Thread_local int chunk_k = -1;   // the chunk this thread records (chunk_record), -1 none
 
 

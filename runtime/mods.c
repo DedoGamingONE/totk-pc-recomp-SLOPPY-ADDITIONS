@@ -187,6 +187,7 @@ static const char *problem_name(ModProblem p) {
     case MOD_EXEFS_OTHER: return "its ExeFS patches are for another game version";
     case MOD_BAD_NAME: return "its folder name holds '|', which the order list uses; rename the folder";
     case MOD_MERGE_LATER: return "archive waits for a mod merge; the whole mod stays off until merged";
+    case MOD_PACKED: return "a packed archive; unpack it into its own folder in the mods folder";
     default: return "ok";
     }
 }
@@ -436,11 +437,15 @@ static int exefs_check(ModInfo *m, const char *path) {
     return w.unsupported || at.unsupported;
 }
 
-// One mod folder or .tkcl archive of the scan.
+// One mod folder, .tkcl archive or packed archive of the scan. A .zip, .7z or .rar dropped into mods is not read
+// (the port has no unpacker); it gets a row of its own (MOD_PACKED, nothing in it used) so the Mods tab can say to
+// unpack it, where it would otherwise be left out without a word.
 static int scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     const char *disabled = ctx;
     int is_tkcl = (kind == PLAT_FS_FILE && ends_with_ci(name, ".tkcl"));
-    if (kind != PLAT_FS_DIR && !is_tkcl) return 1;
+    int is_packed = (kind == PLAT_FS_FILE &&
+                     (ends_with_ci(name, ".zip") || ends_with_ci(name, ".7z") || ends_with_ci(name, ".rar")));
+    if (kind != PLAT_FS_DIR && !is_tkcl && !is_packed) return 1;
     if (texpacks_staging(name)) return 1;
     if (nmods == MAX_MODS) {
         rt_log("mods: more than %d entries in %s; the rest are left out", MAX_MODS, dir);
@@ -462,6 +467,11 @@ static int scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         m->kind = MOD_ARCHIVE;
         m->archive_size = size;
         m->problem = strchr(m->name, '|') ? MOD_BAD_NAME : MOD_MERGE_LATER;
+        nmods++;
+        return 1;
+    }
+    if (is_packed) {   // kind 0, no roots: romfs.c, cheats.c and the ExeFS code use only MOD_OK mods
+        m->problem = MOD_PACKED;
         nmods++;
         return 1;
     }

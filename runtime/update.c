@@ -23,15 +23,22 @@
 // not, so a kit whose old selfupdate.py wrote no notes gets them now and the file says "current" again; a toast a few
 // seconds into the start says where to read them.
 //
+// Failures: logs/update-fail.log in the install folder (beside totk.log) keeps why each update failed, with the time,
+// where selfupdate.py writes its own (log_failure: the reason and any traceback). This file adds the failures only the
+// game sees (update_fail_log): a command that did not start, one that died without writing its end, and an install
+// that the setup window never finished. The Updates row's note names the file.
+//
 // A source build or the Linux AppImage has no build kit: selfupdate.py answers "unsupported" and the rows say so.
 //
 // Under RecompLauncher (RECOMPLAUNCHER=1, which it sets for the game and its setup step) none of this runs: the launcher
 // installs every release itself and tracks the version it installed, so an update from the game would replace files
 // under it. update_supported answers 0, update_boot does nothing and the rows say the launcher keeps the game current.
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "cfg.h"
 #include "host.h"
@@ -45,6 +52,8 @@
 // absolute) on sys.path and runs the module with the rest, which needs no ._pth entry for the package.
 #define BOOT "import os, runpy, sys; sys.path.insert(0, os.path.abspath(sys.argv.pop(1))); " \
              "runpy.run_module('installer.selfupdate', run_name='__main__', alter_sys=True)"
+#define FAIL_LOG "logs/update-fail.log"   // installer/selfupdate.py FAIL_LOG
+#define FAIL_LOG_MAX (256 * 1024)          // selfupdate.py FAIL_LOG_MAX: past it the oldest half goes
 #define STALE_SECONDS 60   // a command that has not written its status this long has died (killed, power off)
 
 static PlatMutex g_lock = PLAT_MUTEX_INIT;
@@ -55,6 +64,7 @@ static int g_watch;              // a "prepare" this process started: update_tic
 static uint64_t g_watch_next_ms, g_watch_since;
 static int g_updated;            // update_boot: this is the first start after an in-game update; update_tick toasts
 static uint64_t g_updated_at_ms;
+static uint64_t g_logged_written;   // read_status: the status.json (by its time) whose silent end is already logged
 
 // The install folder, with a trailing separator.
 static int install_dir(char *out, size_t cap) {
@@ -93,6 +103,79 @@ static int kit_tools(const char *dir, char *python, size_t pcap, char *root, siz
     const char *at = plat_path_absolute(root) ? "" : dir;
     snprintf(path, sizeof path, "%s%s/installer/selfupdate.py", at, root);
     return plat_file_exists(path);
+}
+
+// ---- the failure log
+
+// One entry in logs/update-fail.log, as selfupdate.py log_failure writes them: "== <time>  <step> failed  (installed
+// <local>, latest <latest>)" and the reason indented below. The file is read and written whole (it is small and
+// capped): the platform layer appends only to files it truncates first. Also goes to totk.log.
+static void update_fail_log(const char *step, const char *local, const char *latest, const char *fmt, ...) {
+    static PlatMutex lock = PLAT_MUTEX_INIT;
+    char reason[512], entry[768], dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX + 64];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(reason, sizeof reason, fmt, ap);
+    va_end(ap);
+    rt_log("update: %s failed: %s", step, reason);
+    struct tm t;
+    plat_local_time(&t);
+    int n = snprintf(entry, sizeof entry, "== %04d-%02d-%02d %02d:%02d:%02d  %s failed", t.tm_year + 1900, t.tm_mon + 1,
+                     t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec, step);
+    if ((local && local[0]) || (latest && latest[0]))
+        n += snprintf(entry + n, sizeof entry - (size_t)n, "  (installed %s, latest %s)",
+                      local && local[0] ? local : "?", latest && latest[0] ? latest : "?");
+    if (n < (int)sizeof entry) snprintf(entry + n, sizeof entry - (size_t)n, "\n   %s\n", reason);
+    if (!install_dir(dir, sizeof dir)) return;
+    snprintf(path, sizeof path, "%slogs", dir);
+    plat_mutex_lock(&lock);
+    plat_file_mkdir_p(path);
+    snprintf(path, sizeof path, "%s" FAIL_LOG, dir);
+    uint64_t old_n = 0;
+    char *old = (char *)plat_file_read(path, &old_n);
+    size_t add = strlen(entry), keep_from = 0;
+    if (old && old_n + add > FAIL_LOG_MAX) {   // drop the oldest half, whole entries only
+        keep_from = (size_t)old_n;
+        for (size_t i = (size_t)old_n / 2; i + 3 < old_n; i++)
+            if (old[i] == '\n' && !memcmp(old + i + 1, "== ", 3)) {
+                keep_from = i + 1;
+                break;
+            }
+    }
+    size_t kept = old ? (size_t)old_n - keep_from : 0;
+    char *all = (char *)malloc(kept + add);
+    if (all) {
+        if (kept) memcpy(all, old + keep_from, kept);
+        memcpy(all + kept, entry, add);
+        plat_file_write(path, all, kept + add);
+        free(all);
+    }
+    free(old);
+    plat_mutex_unlock(&lock);
+}
+
+// Whether the silent end of the status.json written at `written` is logged already, by this start or an earlier
+// one (build-cache/update/fail-logged holds its time): the file stays as it is until the next command, and each start
+// would log the same failure again. Marks it logged when not.
+static int logged_once(uint64_t written) {
+    if (g_logged_written == written) return 1;
+    g_logged_written = written;
+    char dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX + 64], text[24];
+    if (!install_dir(dir, sizeof dir)) return 0;
+    snprintf(path, sizeof path, "%s" UPDATE_DIR "/fail-logged", dir);
+    uint64_t n = 0;
+    char *old = (char *)plat_file_read(path, &n);
+    int same = 0;
+    if (old && n < sizeof text) {
+        memcpy(text, old, (size_t)n);
+        text[n] = 0;
+        same = strtoull(text, NULL, 10) == written;
+    }
+    free(old);
+    if (same) return 1;
+    snprintf(text, sizeof text, "%llu", (unsigned long long)written);
+    plat_file_write(path, text, strlen(text));
+    return 0;
 }
 
 int update_launcher_managed(void) {
@@ -213,6 +296,14 @@ static void read_status(UpdateStatus *st) {
         int busy = st->state == UPDATE_CHECKING || st->state == UPDATE_DOWNLOADING || st->state == UPDATE_STAGING;
         st->running = busy && written + STALE_SECONDS >= now;
         if (busy && !st->running) {   // the command died: the rows offer the check again
+            if (!logged_once(written)) {
+                update_fail_log(st->state == UPDATE_CHECKING ? "check" : "download", st->local, st->latest,
+                                "the updater stopped while %s (%llu of %llu bytes) and wrote nothing since: it was "
+                                "closed, crashed or lost power before it could say why",
+                                st->state == UPDATE_CHECKING ? "checking" : st->state == UPDATE_STAGING
+                                    ? "staging the setup" : "downloading",
+                                (unsigned long long)st->done, (unsigned long long)st->size);
+            }
             st->state = UPDATE_ERROR;
             snprintf(st->error, sizeof st->error, "the last check or download stopped before it finished");
         }
@@ -228,6 +319,12 @@ static void read_status(UpdateStatus *st) {
             st->full_only = 0;
             st->error[0] = 0;
         } else if (st->state == UPDATE_INSTALLING) {
+            if (!logged_once(written)) {   // the setup window logs its own failures; this catches the rest
+                update_fail_log("install", rt_port_version, st->latest,
+                                "the setup window started to install %s, but this game is still %s: the install "
+                                "failed, was cancelled or was closed (its reason, when it had one, is the entry above)",
+                                st->latest, rt_port_version);
+            }
             st->state = UPDATE_READY;
         }
         free(text);
@@ -250,19 +347,32 @@ void update_status(UpdateStatus *out) {
 
 static int spawn_command(const char *command, int pid) {
     char dir[PLAT_PATH_MAX], python[PLAT_PATH_MAX + 64], root[PLAT_PATH_MAX], pid_text[16];
-    if (!install_dir(dir, sizeof dir)) return 0;
+    const char *step = pid ? "install" : !strcmp(command, "check") ? "check" : "download";
+    if (!install_dir(dir, sizeof dir)) {
+        update_fail_log(step, rt_port_version, NULL, "the game could not find its own folder to run the updater in");
+        return 0;
+    }
     if (pid) {   // apply runs from the staged setup: the kit step replaces the kit's folder, Python and all
         snprintf(root, sizeof root, "%s", STAGE);
         snprintf(python, sizeof python, "%s" STAGE "/python/pythonw.exe", dir);
         if (!plat_file_exists(python)) snprintf(python, sizeof python, "%s" STAGE "/python/python.exe", dir);
-        if (!plat_file_exists(python)) return 0;
+        if (!plat_file_exists(python)) {
+            update_fail_log(step, rt_port_version, NULL, "the staged update in " STAGE " has no python/python.exe: "
+                            "it was removed or never finished staging; Check for updates downloads it again");
+            return 0;
+        }
     } else if (!kit_tools(dir, python, sizeof python, root, sizeof root)) {
+        update_fail_log(step, rt_port_version, NULL, "build-cache/rebuild.txt does not name a Python and a setup "
+                        "folder with installer/selfupdate.py that exist; running the setup on this folder again "
+                        "repairs it");
         return 0;
     }
     snprintf(pid_text, sizeof pid_text, "%d", pid);
     const char *argv[] = {python, "-c", BOOT, root, command, "--dest", ".", pid ? "--pid" : NULL, pid_text, NULL};
     int ok = plat_spawn(argv, dir);
-    rt_log("update: %s %s", command, ok ? "started" : "did not start");
+    if (ok) rt_log("update: %s started", command);
+    else update_fail_log(step, rt_port_version, NULL, "Windows refused to start %s for \"%s\" (antivirus, or the "
+                         "file is blocked or in use)", python, command);
     if (ok) {
         plat_mutex_lock(&g_lock);
         g_next_read_ms = 0;   // the rows show the command's first status at once

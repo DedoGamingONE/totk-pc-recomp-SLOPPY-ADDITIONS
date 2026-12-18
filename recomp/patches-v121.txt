@@ -1501,6 +1501,30 @@ site native_day_length_3 main b3920c bd403e68 1e2c1008     # clock scale -> 0.5 
 set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
 site native_day_length_4 main b3920c bd403e68 1e2a1008     # clock scale -> 0.25 (4x longer days)
 
+# The port's own Descend (runtime/descend.c, setting DESCEND_OWN, in development): the A prompt's two message checks
+# call page+0xc00 / page+0xc10 after the lookup, which put "Descend" in place of Ascend's text while Ascend aims down
+# and run the load they displace; the Ascend marker's cast calls page+0xc20, which aims it at the floor under Link while
+# Ascend aims down and then makes the displaced call; the Ascend event's selector, floor snap, travel animation and
+# cancel start call page+0xc30..0xc60 so the event can go down (descend.c, "the descent"). The built-in Descend (set `descend`) patches the same words;
+# descend_init keeps it off while this set is on.
+set descend_own TOTK_DESCEND_OWN 0
+site descend_own main 1aeee28 f940fe69 94b0f376   # UIDoCommandScreen::setupCommandArg: ldr x9, [x19, #0x1f8] -> bl page+0xc00
+site descend_own main 1aef1c8 f94013e8 94b0f292   # UIDoCommandScreen::updateImpl_: ldr x8, [sp, #0x20] -> bl page+0xc10
+site descend_own main e50480 97f09a16 94e36de8   # marker postCalc: bl 0xa76cd8 (its cast) -> bl page+0xc20
+site descend_own main 215ab3c 94000061 9497443d   # selector: bl updatePosition -> bl page+0xc30 (skips the ceiling search)
+site descend_own main 215ac5c 94000019 949743f5   # selector: bl updatePosition -> bl page+0xc30
+site descend_own main 1c56244 97eb49fb 94ab567f   # travel: bl snap-to-floor -> bl page+0xc40 (our goal stays)
+site descend_own main 1c56b58 97eb47b6 94ab543a   # travel: bl snap-to-floor -> bl page+0xc40
+site descend_own main 1c648c8 97eb105a 94ab1cde   # rise: bl snap-to-floor -> bl page+0xc40
+site descend_own main 1c565e8 940001d9 94ab559a   # travel: bl its animation -> bl page+0xc50 (falling pose)
+site descend_own main 1c573ec aa1503e0 94ab521d   # cancel start: mov x0, x21 -> bl page+0xc60 (fall, not swirl)
+site descend_own main deb138 97fb2434 94e502ce   # bl render camera update 0xcb4208 -> bl page+0xc70 (preview camera)
+site descend_own main cb3fec 14000087 14e9df21   # its tail call: b 0xcb4208 -> b page+0xc70
+site descend_own main 1c56b00 97eb46e8 94ab5460   # preview: bl can-exit-here 0x17286a0 -> bl page+0xc80 (A exits ours)
+site descend_own main 175c260 940001cf 94bf3e8c   # clipper update: bl precheck 0x175c99c -> bl page+0xc90
+site descend_own main 175c2b8 9400037f 94bf3e7a   # clipper update: bl search 0x175d0b4 -> bl page+0xca0 (our target)
+site descend_own main 1bd22d4 b90ca509 94ad6677   # camera ceiling test: str w9, [x8, #0xca4] (sets the cover) -> bl page+0xcb0 (a drop stores it without the bit)
+
 # Inventory camera (runtime/inv_cam.c). The inventory Link's step (main+0xcdb724)
 # rewrites the ModelViewer scene's camera and projection from constants every frame. S1 is the vtable load before the
 # camera's matrix update (x19 = camera, page +0xd00 sets eye and at); S2 the projection's screen-offset store (x19 =
@@ -1585,3 +1609,11 @@ site armor_sets main b777bc b90a2688 94eed1b1   # str w8, [x20, #0xa24] -> bl pa
 # from Rank 2 (star1) or always (any). Host function on the patch page +0xe70.
 set full_set_bonus TOTK_FULL_SET_BONUS 0
 site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0xe70
+
+# Zero shield-surf friction (docs/cheats-native.md, "Zero shield-surf friction"). The shield-surf action
+# (ExecutePlayerShieldSurf) asks one function for the friction multiplier of the shield in hand (main+0x15D8838: 1.0
+# without a shield, else the shield's ShieldParam ShieldSurfingFriction, or a fixed value for one special shield kind)
+# and stores it in the state it hands to the physics step. Its only caller stores 0.0 instead, so every shield,
+# modded ones too, surfs without that friction term. Appended last so every set above keeps its number.
+set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
+site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]

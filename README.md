@@ -23,19 +23,9 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.7.0
+## What's in 1.6.0
 
-**Highlights from 1.4 through 1.7.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
-
-**New in 1.7.0**
-
-- **Armour sets.** Save outfits as named sets and swap with one key or a controller combo, with no game menu. A set
-  can also go on by itself in the Depths or at night, and the outfit before comes back afterwards.
-- **Time of day, weather and a Blood Moon sky** from the Cheats tab, and 18 more native cheats on game 1.4.3.
-- **A 1440p copy of the 4K texture pack** for graphics cards with less memory. [Texture packs](docs/mods.md#hd-texture-packs)
-- **First person: View direction.** Point the view where the camera looks, where Link runs, or lock it to his head.
-- **Every menu text translated** in all 12 languages, ZGW in your Discord status, and Ultrahand fixed on AMD driver
-  26.12.1.
+**Highlights from 1.4 through 1.6.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
 **New in 1.6.0**
 
@@ -234,7 +224,9 @@ The following steps apply to Windows.
 from your install's own copy of the setup tools (`build-kit`): usually a few tens of MB, not the whole download. The
 game closes, the setup window installs the update and starts the game again. Turn on *Automatic updates* to have every
 start check and download in the background; the start after a download installs it. *What's new* under *Updates*
-lists the changes of every release since yours, newest first, and the first start after an update points to it.
+lists the changes of every release since yours, newest first, and the first start after an update points to it. When an
+update fails, `logs/update-fail.log` in the game folder says why; attach it (or a Ctrl+F8 problem report, which
+includes it) when you ask for help.
 
 <img src="docs/images/tabs/general.png" width="560" alt="The General page: language, menu background, Companion and Updates">
 
@@ -281,7 +273,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.7.0](#whats-in-170) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.6.0](#whats-in-160) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
@@ -354,7 +346,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Teleport Link to the free camera](docs/settings-gallery.md#teleport-to-the-camera) | Keybinds → Teleport to camera key | both | `T` while flying |
 | [Free camera and photo mode](#free-camera-and-photo-mode) | Camera & photo; Capture button | both | off |
 | [Pipeline profiler](#pipeline-profiler) | `F10` (4th mode) | both | off |
-| [37 native cheats](#native-cheats) | Cheats | 1.2.1 (36 on 1.4.3) | off |
+| [37 native cheats](#native-cheats) | Cheats | both | off |
 | [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | on |
 | [High-frame-rate fixes](#quality-of-life-and-the-ports-fixes) | `totk.ini` | both | on |
 | [ZGW mod support](#zgw-mod-support), converter and Compendium Patcher | Mods | both | — |
@@ -543,15 +535,13 @@ in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. Th
 37 switches built into the port rather than read from a cheat file. Each one replaces game instructions while it is
 on, takes effect at once, and is undone by switching it off or restarting.
 
-**On game 1.2.1 and 1.4.3 (36):** infinite health, stamina, durability, arrows, Zonai devices, food, free shopping,
+**On game 1.2.1 and 1.4.3 (all 37):** infinite health, stamina, durability, arrows, Zonai devices, food, free shopping,
 battery and horse stamina, time stop, no fall damage, stealth, faster weapon charge, comfortable temperature, ignore
 gloom, instant Sage abilities, faster bow charge, quickfire bow, the Master Sword beam at full power, no slipping while
 climbing, faster climbing and swimming, dive boost, higher jumps, always run, endless Zonai device time and food
 effects, all shrines and caves on the map, all Korok seeds on the map, no 21-device Zonai limit, an instant Blood Moon,
-and the **damage multiplier** (2/4/10/30x), **glider speed** (1.5/2/3x), **item pickup multiplier** (2/4/8x),
-**attack speed** (1.5/2x) and **day length** (2/3/4x) selectors.
-
-**On game 1.2.1 only (1 more):** free armour and horse upgrades.
+free armour and horse upgrades, and the **damage multiplier** (2/4/10/30x), **glider speed** (1.5/2/3x), **item
+pickup multiplier** (2/4/8x), **attack speed** (1.5/2x) and **day length** (2/3/4x) selectors.
 
 All are off by default. A mod cheat that does the same thing as a live native switch is hidden on the Cheats tab, so one
 effect has one row. Details: [docs/cheats-native.md](docs/cheats-native.md); mod cheat files: [docs/cheats.md](docs/cheats.md).
@@ -715,7 +705,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 - **The game's memory is a hard limit.** A high `output_res` with high `shadow_res`/`shadow_scale` and a large
   `grass_range` can exhaust the memory the game boots with. The fork clamps those combinations so they degrade instead
   of crashing, but the limit is real.
-- **Native cheats:** all 37 work on 1.2.1 and 36 on 1.4.3. Game 1.1.0 lacks the required patches.
+- **Native cheats:** all 37 work on 1.2.1 and 1.4.3. Game 1.1.0 lacks the required patches.
 - **ZGW is per game update.** A merge made for one update will not load on another; `tools/zgw` detects and warns.
 - **ZGW's mimics work on game 1.4.3 since v1.3.5.6** (the ambush crash, and before that the closed chests, are fixed;
   1.2.1 unchanged).
