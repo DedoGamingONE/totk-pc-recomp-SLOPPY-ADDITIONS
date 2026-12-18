@@ -1984,6 +1984,13 @@ static void tab_camera(float scale) {
         opt_slider("TOTK_FIRST_PERSON_HEIGHT", UI_MENU_FIRST_PERSON_HEIGHT, -40, 40, UI_MENU_FIRST_PERSON_HEIGHT_DESC, 1, "%.0f cm");
         opt_slider("TOTK_FIRST_PERSON_FORWARD", UI_MENU_FIRST_PERSON_FORWARD, -25, 40, UI_MENU_FIRST_PERSON_FORWARD_DESC, 1, "%.0f cm");
         opt_toggle("TOTK_FIRST_PERSON_HIDE_PLAYER", UI_MENU_FIRST_PERSON_HIDE, UI_MENU_FIRST_PERSON_HIDE_DESC);
+        static const UiTextId fp_views[] = {UI_MENU_FIRST_PERSON_VIEW_CAMERA, UI_MENU_FIRST_PERSON_VIEW_FACING,
+                                            UI_MENU_FIRST_PERSON_VIEW_HEAD};
+        opt_choice("TOTK_FIRST_PERSON_VIEW", UI_MENU_FIRST_PERSON_VIEW, fp_views, 3, UI_MENU_FIRST_PERSON_VIEW_DESC);
+        // The smoothing only acts on the "Link's facing" view.
+        if (!strcmp(cfg_value("TOTK_FIRST_PERSON_VIEW"), "facing"))
+            opt_slider("TOTK_FIRST_PERSON_FOLLOW_MS", UI_MENU_FIRST_PERSON_FOLLOW_MS, 100, 3000,
+                       UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC, 50, "%.0f ms");
     }
 
     if (inv_cam_available()) {
