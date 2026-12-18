@@ -32,6 +32,16 @@ results without flooding its context. Setting names and file formats live in [se
   slow boot eats presses and a run left on a title dialog shows nothing. Its timed line stops those presses when the
   world clock starts; a script without a timed line would carry them into the world. `TOTK_INPUT_RECORD` turns a person's play into
   a script; ask the user to record the repro rather than guessing the button sequence.
+- Stick lines take raw axis values from -32767 to 32767 (`runtime/input.c`, script parser): `LSTICK 0 1` is a
+  deflection too small to move. Positive y on the left stick walks forward, away from the camera. To see the player
+  character from the front, walk toward the camera for a moment: `@4500 LSTICK 0 -32767 200` turns the character to face the
+  camera with one step, and 400 ms brings it close to the lens. Without input the camera shows its back.
+  To orbit the camera instead, hold the right stick: at full deflection it turns about 90 degrees per 600 ms, so
+  `@4500 RSTICK 32767 0 1000` swings it 180 degrees to the character's front without moving the character (1500 ms is
+  about 270). Measured in the Gerudo desert save of the cel-shading tests; the rate is the game's default camera speed.
+- Timed lines (`@<ms>`) run on the world clock, which stops while a menu is open: in the inventory a timed `RSTICK`
+  line does not rotate the character view. Turn the character in the world before opening the menu (`@4500 PLUS 100`
+  opens the inventory).
 - `--env TOTK_TEST_AMIIBO=<dump.bin>` taps that amiibo when the game searches for one and the reader is empty, at most
   `TOTK_TEST_AMIIBO_TAPS` times (default 1); auto-remove (on by default) takes it off again after 2.5 s. Set the count
   to the scans the script makes: after a refused scan the game searches again on its own, and an unlimited tap would

@@ -1330,6 +1330,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                        "expect the missing code; switch it off again if the game misbehaves. Applies "
                                        "at the next start.",
     [UI_MENU_MODS_WITHOUT_CODE_ALL] = "On for every mod: mods_without_code = 1 in totk.ini.",
+    [UI_MENU_MODS_PATCH] = "Patch: %s",
+    [UI_MENU_MODS_PATCH_DESC] = "A fix the setup made from your own copy of the mod above. It loads directly above that "
+                                "mod, whatever the order. Applies at the next start.",
+    [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
+                                 "make it for the new files.",
     [UI_MENU_MODS_EXEFS_SKIPPED] = "%u of its code patch files (exefs) cannot be applied and are left out: the rest of "
                                    "the mod is used. %s",
     [UI_MENU_MODS_OVERRIDES_FILES] = "%u of its files replace those of %s, which is lower in the list.",

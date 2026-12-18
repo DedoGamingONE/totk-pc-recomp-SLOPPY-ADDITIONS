@@ -84,10 +84,17 @@ enum {
     SPV_OP_NAME = 5,
     SPV_OP_EXT_INST_IMPORT = 11,
     SPV_OP_EXT_INST = 12,
+    SPV_OP_TYPE_BOOL = 20,
+    SPV_OP_TYPE_INT = 21,
     SPV_OP_TYPE_FLOAT = 22,
     SPV_OP_CONSTANT = 43,
+    SPV_OP_CONVERT_S_TO_F = 111,
+    SPV_OP_CONVERT_U_TO_F = 112,
     SPV_OP_FADD = 129,
     SPV_OP_FMUL = 133,
+    SPV_OP_SELECT = 169,
+    SPV_OP_IEQUAL = 170,
+    SPV_OP_BITWISE_AND = 199,
     GLSL_FMA = 50,
 };
 
@@ -140,14 +147,16 @@ static uint32_t f32_bits(float v) {
     return u;
 }
 
-// Clones the SPIR-V and neutralizes TotK's hard cel-shading ramp instructions in-place (constant word count,
-// SSA-preserving). Returns a new owned GfxShader, or NULL if no cel-shading ramp pattern is present.
+// Clones the SPIR-V and neutralizes TotK's hard cel-shading ramp instructions in-place (SSA-preserving). The ramp
+// edits keep the word count; the smoothness edit adds two instructions per decode (and an OpTypeBool if the module
+// has none). Returns a new owned GfxShader, or NULL if no cel-shading ramp pattern is present.
 static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, uint64_t n, const char *res_json) {
     if (n < 5 || !res_json) return NULL;
     uint32_t bound = w[3];
     if (!bound || bound > (1u << 20)) return NULL;
 
-    uint32_t glsl = 0, f32 = 0;
+    uint32_t glsl = 0, f32 = 0, i32[2] = {0, 0}, id_252[2] = {0, 0}, id_inv252 = 0, bool_t = 0;
+    uint64_t f32_end = 0; // word after the OpTypeFloat 32, where a missing OpTypeBool is declared
     uint32_t id_0 = 0, id_1 = 0, id_7_5 = 0, id_75 = 0, id_70 = 0, id_40 = 0, id_16 = 0;
     uint32_t id_n04 = 0, id_n014 = 0, id_n05 = 0, id_n075 = 0;
     const uint32_t b_0 = 0x00000000u, b_1 = 0x3f800000u;
@@ -155,6 +164,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
     const uint32_t b_40 = f32_bits(40.0f), b_16 = f32_bits(16.0f);
     const uint32_t b_n04 = f32_bits(-0.4f), b_n014 = f32_bits(-0.14f);
     const uint32_t b_n05 = f32_bits(-0.5f), b_n075 = f32_bits(-0.75f);
+    const uint32_t b_inv252 = f32_bits(0.0039682541973888874f);
 
     int has_fma75 = 0;
     for (uint64_t i = 5; i < n;) {
@@ -162,7 +172,12 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
         if (!len || i + len > n) return NULL;
         const uint32_t *a = w + i + 1;
         if (op == SPV_OP_EXT_INST_IMPORT && len >= 3 && name_is(a, len, "GLSL.std.450")) glsl = a[0];
-        else if (op == SPV_OP_TYPE_FLOAT && len == 3 && a[1] == 32) f32 = a[0];
+        else if (op == SPV_OP_TYPE_FLOAT && len == 3 && a[1] == 32) f32 = a[0], f32_end = i + len;
+        else if (op == SPV_OP_TYPE_BOOL && len == 2) bool_t = a[0];
+        // Both 32-bit int types (signed and unsigned): the decode may use either, and OpIEqual takes any signedness.
+        else if (op == SPV_OP_TYPE_INT && len == 4 && a[1] == 32) i32[a[2] != 0] = a[0];
+        else if (op == SPV_OP_CONSTANT && len == 4 && a[2] == 252 && (a[0] == i32[0] || a[0] == i32[1]) && a[0])
+            id_252[a[0] == i32[1]] = a[1];
         else if (op == SPV_OP_CONSTANT && len == 4 && f32 && a[0] == f32) {
             uint32_t v = a[2], id = a[1];
             if (v == b_0) id_0 = id;
@@ -176,6 +191,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
             else if (v == b_n014) id_n014 = id;
             else if (v == b_n05) id_n05 = id;
             else if (v == b_n075) id_n075 = id;
+            else if (v == b_inv252) id_inv252 = id;
         } else if (op == SPV_OP_EXT_INST && len == 8 && glsl && a[2] == glsl && a[3] == GLSL_FMA &&
                    id_7_5 && id_75 && a[5] == id_7_5 && a[6] == id_75) {
             has_fma75 = 1;
@@ -189,10 +205,17 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
     uint64_t *add_pos = calloc(bound, sizeof *add_pos);
     uint8_t *add_kind = calloc(bound, 1); // 1: -0.4, 2: -0.14, 3: -0.5, 4: -0.75
     uint8_t *is_fma75 = calloc(bound, 1);
-    if (!out || !add_pos || !add_kind || !is_fma75) {
-        free(out), free(add_pos), free(add_kind), free(is_fma75);
+    uint8_t *smooth_bits = calloc(bound, 1); // 1: int(x) & 252, 2: float(int(x) & 252)
+    uint32_t *conv_src = calloc(bound, sizeof *conv_src); // float(int(x) & 252) -> its int(x) & 252
+    if (!out || !add_pos || !add_kind || !is_fma75 || !smooth_bits || !conv_src) {
+        free(out), free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits), free(conv_src);
         return NULL;
     }
+    // Smoothness decodes to rewrite with an eye test: the FMUL's position, its int and float operands, new ids.
+    enum { MAX_EYE = 16 };
+    struct { uint64_t pos; uint32_t bits, conv, eq, sel; } eye[MAX_EYE];
+    int n_eye = 0, n_smooth = 0;
+    uint32_t next_id = bound, new_bool = 0;
     memcpy(out, w, n * sizeof *out);
 
     int edits = 0;
@@ -212,6 +235,35 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
             else if (id_n05 && (a[2] == id_n05 || a[3] == id_n05)) k = 3;
             else if (id_n075 && (a[2] == id_n075 || a[3] == id_n075)) k = 4;
             if (k) add_pos[a[1]] = i, add_kind[a[1]] = k;
+        } else if (op == SPV_OP_BITWISE_AND && len == 5 && a[1] < bound &&
+                   ((id_252[0] && (a[2] == id_252[0] || a[3] == id_252[0])) ||
+                    (id_252[1] && (a[2] == id_252[1] || a[3] == id_252[1])))) {
+            smooth_bits[a[1]] = 1;
+        } else if ((op == SPV_OP_CONVERT_S_TO_F || op == SPV_OP_CONVERT_U_TO_F) && len == 4 && a[0] == f32 && a[1] < bound && a[2] < bound &&
+                   smooth_bits[a[2]] == 1) {
+            smooth_bits[a[1]] = 2;
+            conv_src[a[1]] = a[2];
+        } else if (op == SPV_OP_FMUL && len == 5 && a[0] == f32 && id_inv252 &&
+                   ((a[2] < bound && smooth_bits[a[2]] == 2 && a[3] == id_inv252) ||
+                    (a[3] < bound && smooth_bits[a[3]] == 2 && a[2] == id_inv252))) {
+            // Smoothness decode float(int(gbuf_normal.w * 255) & 252) / 252 -> 75 / 252 = 0.30. The character
+            // smoothness channel carries painted highlight strokes that these shaders square and boost into white
+            // hatching (Pause-Menu inventory preview); a constant satin value removes the strokes. 75.0 is the
+            // cel-step constant every softened shader has (has_fma75). Eyes are written at exactly 252 and the
+            // strokes never reach it, so 252 keeps its full smoothness, as cel_off.frag does: the operand becomes
+            // select(bits == 252, float(bits), 75.0), inserted before the FMUL after this pass.
+            int side = a[2] == id_inv252 ? 3 : 2;
+            uint32_t conv = a[side];
+            n_smooth++;
+            if (n_eye < MAX_EYE && conv_src[conv]) {
+                if (!bool_t && !new_bool) new_bool = next_id++;
+                eye[n_eye].pos = i, eye[n_eye].bits = conv_src[conv], eye[n_eye].conv = conv;
+                eye[n_eye].eq = next_id++, eye[n_eye].sel = next_id++;
+                a[side] = eye[n_eye++].sel;
+            } else {
+                a[side] = id_75;
+            }
+            edits++;
         } else if (op == SPV_OP_FMUL && len == 5 && a[0] == f32) {
             // Check each operand pair (x, slope)
             for (int side = 0; side < 2; side++) {
@@ -249,17 +301,50 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
         i += len;
     }
 
-    free(add_pos), free(add_kind), free(is_fma75);
+    free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits), free(conv_src);
     if (!edits) {
         free(out);
         return NULL;
     }
-    const GfxShader *res = gfx_shader_own(out, n, res_json);
+    uint64_t n_out = n;
+    if (n_eye) {
+        uint32_t b_t = bool_t ? bool_t : new_bool;
+        uint64_t m = n + (uint64_t)n_eye * 11 + (new_bool ? 2 : 0);
+        uint32_t *grown = malloc(m * sizeof *grown);
+        if (!grown || (new_bool && !f32_end)) {
+            free(grown), free(out);
+            return NULL;
+        }
+        uint64_t k = 0, from = 0;
+        int need_bool = new_bool != 0;
+        for (int e = 0; e <= n_eye; e++) {
+            uint64_t at = e < n_eye ? eye[e].pos : n;
+            if (need_bool && f32_end <= at) { // types come before code, so this is the first gap
+                need_bool = 0;
+                memcpy(grown + k, out + from, (f32_end - from) * sizeof *out);
+                k += f32_end - from, from = f32_end;
+                grown[k++] = 2u << 16 | SPV_OP_TYPE_BOOL, grown[k++] = new_bool;
+            }
+            memcpy(grown + k, out + from, (at - from) * sizeof *out);
+            k += at - from, from = at;
+            if (e == n_eye) break;
+            uint32_t ins[11] = {5u << 16 | SPV_OP_IEQUAL, b_t, eye[e].eq, eye[e].bits, id_252[0] ? id_252[0] : id_252[1],
+                                6u << 16 | SPV_OP_SELECT, f32, eye[e].sel, eye[e].eq, eye[e].conv, id_75};
+            memcpy(grown + k, ins, sizeof ins);
+            k += 11;
+        }
+        grown[3] = next_id;
+        free(out);
+        out = grown, n_out = k;
+    }
+    const GfxShader *res = gfx_shader_own(out, n_out, res_json);
     free(out);
     if (res) {
         static volatile int32_t n_soft;
         int32_t c = plat_inc32(&n_soft);
-        if (c <= 8) rt_log("vk_cel: prepared smooth variant #%d (%d cel-ramp edits)", c, edits);
+        // A variant with no smoothness decode keeps the game's stroke hatching: the count shows which ones.
+        if (c <= 8) rt_log("vk_cel: prepared smooth variant #%d (%d cel-ramp edits, %d smoothness decodes, %d eye tests)",
+                           c, edits, n_smooth, n_eye);
     }
     return res;
 }

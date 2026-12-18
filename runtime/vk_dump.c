@@ -6,6 +6,7 @@
 //   pass_<seq>_t<i>_<w>x<h>_<vkformat>_<name>.png   colour target i (td: depth; img<slot>: storage image; lut<id>: 3D;
 //                                                    a BC target drawn through a block view: its blocks as that view)
 //   ..._tm.png                                       float formats: x/(1+x) of the same image (the plain one clamps)
+//   ..._a.png                                        8-bit 4-channel targets whose alpha varies: that alpha as grey
 //   passes.txt   per pass or dispatch: targets, draws, each distinct pipeline + texture set with its shaders' SPIR-V
 //                hashes (sh_<hash>.spv written once) and the bound textures with their samplers
 //   images.txt   per image: channel min/max, distinct texel values over the image and over its top quarter
@@ -14,7 +15,7 @@
 // swizzle. Copies and texture clears are logged as "copy/clear after pass N". TOTK_DUMP_LOG=<from> also logs the
 // frames from..frame-1 to passes.txt, with PNGs only of targets up to 64K texels. TOTK_DUMP_BUF=<addr>:<size>[:...]
 // snapshots one GPU buffer range after every logged pass (buf_<pass>.bin and bufs.txt, see buf_snap).
-// PNGs are opaque (alpha dropped). Integer formats are scaled by the image maximum, depth by its min..max range, SNORM
+// PNGs are opaque (alpha in the _a.png). Integer formats are scaled by the image maximum, depth by its min..max range, SNORM
 // as x/2+1/2, UNORM and sRGB bytes written as stored. Caps: MAX_PASSES passes copied, PNG_CAP bytes of PNGs.
 // TOTK_DUMP_TEX=<id>|<w>x<h>[,...]: those texture slots, or 2D textures of that size, are copied where first sampled,
 // whatever their format.
@@ -258,6 +259,18 @@ static void write_images(const Job *j) {
         }
         char path[600];
         snprintf(path, sizeof path, "%s/%s%s.png", dir, j->name, pass ? "_tm" : "");
+        rt_write_png(path, out, pw, ph);
+    }
+    // The alpha of a 4-channel 8-bit target, when it varies, as a grey <name>_a.png: the G-buffer keeps material
+    // flags there (albedo alpha: metallic and SSS bits; normal alpha: smoothness), which the opaque PNG drops.
+    if (j->f->nc == 4 && mode != M_FLOAT && mode != M_DEPTH && mn[3] != mx[3]) {
+        for (uint64_t i = 0; i < n; i++) {
+            uint8_t v = u8(px[4 * i + 3]);
+            out[4 * i] = out[4 * i + 1] = out[4 * i + 2] = v;
+            out[4 * i + 3] = 255;
+        }
+        char path[600];
+        snprintf(path, sizeof path, "%s/%s_a.png", dir, j->name);
         rt_write_png(path, out, pw, ph);
     }
     uint64_t all = distinct(j, 0, j->h), top = distinct(j, 0, j->h / 4 ? j->h / 4 : 1);

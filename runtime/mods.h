@@ -12,6 +12,8 @@
 #include <stdint.h>
 
 enum { MOD_ROMFS = 1, MOD_EXEFS = 2, MOD_SUBSDK = 4, MOD_CHEATS = 8, MOD_ARCHIVE = 16 };   // ModInfo.kind bits
+// ModInfo.patch_state (mods.c, mod patches): no patch, served above the mod, switched off, made from other files
+enum { MOD_PATCH_NONE, MOD_PATCH_ON, MOD_PATCH_OFF, MOD_PATCH_STALE };
 typedef enum {
     MOD_OK,
     MOD_EMPTY,          // no RomFS file, no ExeFS patch, no cheat file
@@ -75,6 +77,11 @@ typedef struct {
     char plugin_note[256];                  // why the build refused a plugin ("" none)
     char plugin_off[256];                   // why its plugin stays off this run: its start differed from the build
     uint64_t archive_size;                  // MOD_ARCHIVE (.tkcl): file size in bytes, for merge.stamp key check
+    // Its mod patch (mods.c, mod patches): a fix the setup made from this mod's own files, served right above it
+    char patch[2048];                       // UTF-8 path of the patch's RomFS root; "" none
+    char patch_id[64], patch_label[128];    // its folder name under mod-patches/ and its menu text
+    int patch_state;                        // MOD_PATCH_*
+    uint32_t patched;                       // romfs.c: this mod's files its patch serves in their place
 } ModInfo;
 
 // What two mods both change, the higher one winning: files (romfs.c), bytes of main's data and code sites
@@ -102,6 +109,7 @@ ModInfo *mods_at(int i);           // 0 = top of the order; NULL out of range
 // cfg_set; romfs.c used the start state, so they apply at the next start.
 void mods_set_enabled(int i, int on);
 void mods_set_no_code(int i, int on);   // "use without its code" (TOTK_MODS_NO_CODE)
+void mods_set_patch(int i, int on);     // its mod patch's switch (TOTK_MOD_PATCHES_OFF); a stale patch stays off
 void mods_move(int i, int delta);  // -1 up, +1 down; nothing at the ends
 int mods_select_option(int mod, int option);   // -1 restores the archive defaults
 int mods_changed(void);            // 1 when the order or a switch differs from the start

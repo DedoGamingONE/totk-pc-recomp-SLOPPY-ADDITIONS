@@ -40,7 +40,8 @@ TOOLS_FILES = [
     'build_game.py', 'build_shaders.py', 'button_icons.py', 'check_content.py', 'check_isa.py',
     'extract.py', 'hostmem.py', 'import_ptbr.py', 'make_romfs_patches.py', 'ncz.py', 'pack_shader_cache.py',
     'prepare_shaders.py', 'release_manifest.py', 'romfs_index.py', 'runtime_abi.py', 'shader_census.py',
-    'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py',
+    'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py',
+    'imgops.py', 'zgw_skin.py', 'zgw_eyes.py',
 ]
 TOOLS_DIRS = ['vendor/macnativegames', 'data']
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}
@@ -125,6 +126,25 @@ def clone_base(base, out):
         if not src.is_file():
             sys.exit(f'missing file in --base: {src}')
         shutil.copy2(src, out / f)
+
+
+def add_skin_tools(out):
+    """What tools/zgw_skin.py needs beyond the base: astcenc in tools/astcenc/ and Pillow in the bundled Python when
+    the base's predates it (both pinned in tools/make_release.py PINS, and its licence text)."""
+    import tarfile
+    import make_release
+    dst = out / 'tools' / 'astcenc'
+    dst.mkdir(parents=True, exist_ok=True)
+    for exe in ('astcenc-avx2.exe', 'astcenc-sse2.exe'):
+        shutil.copy2(make_release.unpack('astcenc') / 'bin' / exe, dst / exe)
+    lic = out / 'licenses' / 'astcenc-LICENSE.txt'
+    if not lic.is_file():
+        with tarfile.open(make_release.fetch('astcenc-src')) as t:
+            lic.write_bytes(t.extractfile('astc-encoder-5.7.1/LICENSE.txt').read())
+    site = out / 'python' / 'Lib' / 'site-packages'
+    if not (site / 'PIL').is_dir():
+        with zipfile.ZipFile(make_release.fetch('pillow-win')) as z:
+            z.extractall(site)
 
 
 def check_pgo_headers(out):
@@ -364,6 +384,7 @@ def main():
         clone_base(args.base, out)
         check_pgo_headers(out)
         sync_sources(out)
+        add_skin_tools(out)
         build_launcher(out)
         write_recomplauncher(out)
         build_runtime(out, args.gen.resolve(), work, args.version_tag)

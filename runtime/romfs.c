@@ -64,10 +64,12 @@ typedef struct { uint32_t volume, pad; uint64_t file_id, size, write_time, creat
 // prio: which overlay serves a path two of them give (the higher); romfs-patches 0, the TOTK_ROMFS_MODS manifest 1, a
 // player mod MOD_PRIO. mod: its index in mods_at + 1, 0 for any other overlay.
 typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod; } Overlay;
-// A player mod's prio: even, higher up the order higher. The odd prio just above a .tkcl archive's is the files two
-// enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every archive's own copy and
-// lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never a player mod's.
-#define MOD_PRIO(n, k) (2 + 2 * ((n) - (k)))
+// A player mod's prio: a multiple of 4 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
+// is the files two enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every
+// archive's own copy and lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never
+// a player mod's. Two above a mod's is its mod patch (mods.c): it beats the mod's own files and the merged ones and
+// loses to the next mod up.
+#define MOD_PRIO(n, k) (2 + 4 * ((n) - (k)))
 #define SHARED_PRIO(prio) ((prio) > 1 && ((prio) & 1))
 
 static uint8_t *index_bytes;
@@ -493,6 +495,8 @@ static void overlay_contest(void) {
         if (w && w->index == o->index && (o->index != ADDED || !strcmp(w->name, o->name))) {
             if (o->mod && SHARED_PRIO(w->prio)) {
                 mods_at(o->mod - 1)->merged++;   // served merged with the other archives that write it: no conflict
+            } else if (o->mod && w->mod == o->mod && w->prio == o->prio + 2) {
+                mods_at(o->mod - 1)->patched++;   // its mod patch serves this file in its place
             } else if (o->mod) {
                 ModInfo *m = mods_at(o->mod - 1);
                 m->overridden++;
@@ -525,7 +529,7 @@ static void overlay_contest(void) {
 static int is_texpack(int k) { return mods_at(k)->texture_grow_kib != 0; }
 
 // A player mod's prio (MOD_PRIO), every other mod above every texture pack.
-static int mod_prio(int n, int k) { return MOD_PRIO(n, k) + (is_texpack(k) ? 0 : 2 * n); }
+static int mod_prio(int n, int k) { return MOD_PRIO(n, k) + (is_texpack(k) ? 0 : 4 * n); }
 
 // The texture name of a TexToGo file into out (its path without ".txtg" and a ".<n>" part number); 0 when rel is
 // no TexToGo texture.
@@ -623,6 +627,9 @@ static void mods_overlay_init(void) {
         // The files two enabled archives write differently, merged from all of them (build-cache/mods-merged/romfs),
         // walked under the topmost archive so layout_overlay, overlay_clash and the counts keep a ModInfo owner.
         if (k == owner && merged[0]) mod_walk(k, mod_prio(n, k) + 1, merged, "");
+        // Its mod patch, served as the mod's own files one step above them (the mod's counts and conflicts take it).
+        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && m->patch_state == MOD_PATCH_ON)
+            mod_walk(k, mod_prio(n, k) + 2, m->patch, "");
     }
     texpack_yield(first);
 }
@@ -634,6 +641,8 @@ static void mods_overlay_log(void) {
         rt_log("mods: %s: %u files served (%u replaced, %u added), %u merged with other archives, %u overridden, %u for "
                "another game version", m->name, m->replaced + m->added, m->replaced, m->added, m->merged, m->overridden,
                m->other_version);
+        if (m->patch_state == MOD_PATCH_ON)
+            rt_log("mods: %s: its patch %s serves %u of its files", m->name, m->patch_id, m->patched);
     }
     mods_conflicts_log(MOD_PART_FILES);
 }
