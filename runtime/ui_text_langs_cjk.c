@@ -1683,6 +1683,12 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "骨制武器攻击力提升",
     [UI_MENU_ARMOR_FX_DISGUISE] = "伪装",
     [UI_MENU_ARMOR_FX_SAGE] = "贤者之力提升",
+    [UI_MENU_TP_SCALE] = "制作 1440p 副本",
+    [UI_MENU_TP_SCALE_DESC] = "适用于 1440p 及更小的屏幕：在 mods 文件夹中写入纹理包的第二份副本，其中每张超过 1440 像素的纹理宽高各减半。较小的层级直接使用 4K 纹理包自己的，因此不会被模糊两次。纹理占用的显存约减少 45%。未改变的文件是指向 4K 纹理包文件的硬链接，因此副本只需约 0.8 GiB 可用空间。完成后 4K 纹理包会被关闭，副本在下次启动时加载；4K 纹理包本身不会被修改。",
+    [UI_MENU_TP_SCALING] = "正在制作 1440p 副本… %llu / %llu 个文件",
+    [UI_MENU_TP_SCALE_DONE] = "已制作“%s”并关闭 4K 纹理包。请重启游戏",
+    [UI_MENU_TP_SCALE_FAILED] = "1440p 副本制作失败：%s",
+    [UI_MENU_TP_SCALE_HAVE] = "1440p 副本已安装为“%s”。可在“已安装的纹理包”中在它与 4K 纹理包之间切换；请保持其中一个开启。",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -3173,6 +3179,12 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "骨製武器攻擊力提升",
     [UI_MENU_ARMOR_FX_DISGUISE] = "偽裝",
     [UI_MENU_ARMOR_FX_SAGE] = "賢者之力提升",
+    [UI_MENU_TP_SCALE] = "製作 1440p 副本",
+    [UI_MENU_TP_SCALE_DESC] = "適用於 1440p 及更小的螢幕：在 mods 資料夾中寫入材質包的第二份副本，其中每張超過 1440 像素的材質寬高各減半。較小的層級直接使用 4K 材質包自己的，因此不會被模糊兩次。材質佔用的顯示記憶體約減少 45%。未改變的檔案是指向 4K 材質包檔案的硬連結，因此副本只需約 0.8 GiB 可用空間。完成後 4K 材質包會被關閉，副本在下次啟動時載入；4K 材質包本身不會被修改。",
+    [UI_MENU_TP_SCALING] = "正在製作 1440p 副本……%llu / %llu 個檔案",
+    [UI_MENU_TP_SCALE_DONE] = "已製作「%s」並關閉 4K 材質包：重新啟動遊戲以載入",
+    [UI_MENU_TP_SCALE_FAILED] = "1440p 副本製作失敗：%s",
+    [UI_MENU_TP_SCALE_HAVE] = "1440p 副本已安裝為「%s」。可在「已安裝材質包」中在它與 4K 材質包之間切換；請保持其中一個開啟。",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -4880,6 +4892,12 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "骨武器攻撃力アップ",
     [UI_MENU_ARMOR_FX_DISGUISE] = "変装",
     [UI_MENU_ARMOR_FX_SAGE] = "賢者の力アップ",
+    [UI_MENU_TP_SCALE] = "1440p用のコピーを作成",
+    [UI_MENU_TP_SCALE_DESC] = "1440p以下の画面向け：1440ピクセルを超えるテクスチャをすべて幅・高さ半分にしたパックの2つ目のコピーをmodsフォルダーに書き出します。小さい段階は4Kパック自身のものを使うので、二重にぼやけることはありません。テクスチャのビデオメモリ使用量は約45%減ります。変わらないファイルは4Kパックのファイルへのハードリンクなので、コピーに必要な空き容量は約0.8GiBです。完了すると4Kパックはオフになり、コピーは次回の起動時に読み込まれます。4Kパック自体は変更されません。",
+    [UI_MENU_TP_SCALING] = "1440p用のコピーを作成中... %llu / %llu ファイル",
+    [UI_MENU_TP_SCALE_DONE] = "「%s」を作成し、4Kパックをオフにしました。ゲームを再起動して読み込んでください",
+    [UI_MENU_TP_SCALE_FAILED] = "1440p用のコピーに失敗しました：%s",
+    [UI_MENU_TP_SCALE_HAVE] = "1440p用のコピーを「%s」としてインストールしました。「インストール済みのテクスチャパック」でこれと4Kパックを切り替えられます。どちらか一方はオンにしてください。",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -6585,6 +6603,12 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "뼈 무기 공격력 업",
     [UI_MENU_ARMOR_FX_DISGUISE] = "변장",
     [UI_MENU_ARMOR_FX_SAGE] = "현자의 힘 업",
+    [UI_MENU_TP_SCALE] = "1440p용 사본 만들기",
+    [UI_MENU_TP_SCALE_DESC] = "1440p 이하 화면용: 1440픽셀이 넘는 모든 텍스처의 너비와 높이를 절반으로 줄인 팩의 두 번째 사본을 mods 폴더에 씁니다. 더 작은 단계는 4K 팩 자체의 것을 쓰므로 두 번 흐려지지 않습니다. 텍스처가 비디오 메모리를 약 45% 덜 사용합니다. 바뀌지 않는 파일은 4K 팩 파일에 대한 하드 링크이므로 사본에 필요한 여유 공간은 약 0.8GiB입니다. 완료되면 4K 팩이 꺼지고 다음 시작 때 사본이 로드됩니다. 4K 팩 자체는 바뀌지 않습니다.",
+    [UI_MENU_TP_SCALING] = "1440p용 사본을 만드는 중... %llu/%llu개 파일",
+    [UI_MENU_TP_SCALE_DONE] = "\"%s\"을(를) 만들고 4K 팩을 껐습니다. 게임을 다시 시작하여 적용하세요",
+    [UI_MENU_TP_SCALE_FAILED] = "1440p용 사본을 만들지 못했습니다: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "1440p용 사본이 \"%s\"(으)로 설치되었습니다. 설치된 텍스처 팩에서 이 사본과 4K 팩을 전환하세요. 둘 중 하나는 켜 두세요.",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -8205,4 +8229,10 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Tấn công vũ khí xương +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Cải trang",
     [UI_MENU_ARMOR_FX_SAGE] = "Sức mạnh hiền giả +",
+    [UI_MENU_TP_SCALE] = "Tạo bản sao 1440p",
+    [UI_MENU_TP_SCALE_DESC] = "Cho màn hình 1440p trở xuống: ghi bản sao thứ hai của gói vào thư mục mod, trong đó mỗi kết cấu lớn hơn 1440 điểm ảnh có chiều rộng và chiều cao bằng một nửa. Các mức nhỏ hơn lấy từ chính gói 4K nên không có gì bị làm mờ hai lần. Kết cấu dùng ít hơn khoảng 45% bộ nhớ video. Tệp không thay đổi là liên kết cứng đến tệp của gói 4K, nên bản sao chỉ cần khoảng 0,8 GiB dung lượng trống. Khi xong, gói 4K được tắt và bản sao được tải ở lần khởi động sau; bản thân gói 4K không bị thay đổi.",
+    [UI_MENU_TP_SCALING] = "Đang tạo bản sao 1440p… %llu / %llu tệp",
+    [UI_MENU_TP_SCALE_DONE] = "Đã tạo “%s” và tắt gói 4K. Hãy khởi động lại trò chơi.",
+    [UI_MENU_TP_SCALE_FAILED] = "Tạo bản sao 1440p thất bại: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "Đã cài bản sao 1440p là “%s”. Chuyển giữa nó và gói 4K ở mục Gói đã cài; giữ một trong hai được bật.",
 };

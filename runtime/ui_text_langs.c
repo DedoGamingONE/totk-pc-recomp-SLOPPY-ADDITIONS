@@ -1668,6 +1668,12 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Атака костяным оружием +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Маскировка",
     [UI_MENU_ARMOR_FX_SAGE] = "Сила мудрецов +",
+    [UI_MENU_TP_SCALE] = "Сделать копию для 1440p",
+    [UI_MENU_TP_SCALE_DESC] = "Для экранов 1440p и меньше: записывает в папку модов вторую копию пакета, в которой каждая текстура больше 1440 пикселей вдвое уже и ниже. Её меньшие уровни взяты из самого пакета 4K, поэтому ничего не размывается дважды. Текстуры занимают примерно на 45 % меньше видеопамяти. Неизменные файлы — жёсткие ссылки на файлы пакета 4K, поэтому копии нужно лишь около 0,8 ГиБ свободного места. После этого пакет 4K выключается, а копия загружается при следующем запуске; сам пакет 4K не меняется.",
+    [UI_MENU_TP_SCALING] = "Создание копии для 1440p… %llu из %llu файлов",
+    [UI_MENU_TP_SCALE_DONE] = "Создан «%s», пакет 4K выключен. Перезапустите игру",
+    [UI_MENU_TP_SCALE_FAILED] = "Не удалось создать копию для 1440p: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "Копия для 1440p установлена как «%s». Переключайтесь между ней и пакетом 4K в разделе «Установленные пакеты»; оставьте один из них включённым.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3363,6 +3369,12 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Ataque com armas de osso +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Disfarce",
     [UI_MENU_ARMOR_FX_SAGE] = "Poder dos sábios +",
+    [UI_MENU_TP_SCALE] = "Criar uma cópia 1440p",
+    [UI_MENU_TP_SCALE_DESC] = "Para telas 1440p ou menores: grava na pasta de mods uma segunda cópia do pacote, em que cada textura acima de 1440 pixels tem metade da largura e da altura. Os níveis menores são os do próprio pacote 4K, então nada fica borrado duas vezes. As texturas ocupam cerca de 45% menos memória de vídeo. Arquivos que não mudam são links físicos para os do pacote 4K, então a cópia precisa de só cerca de 0,8 GiB livres. Ao terminar, o pacote 4K é desativado e a cópia carrega na próxima inicialização; o pacote 4K em si não é alterado.",
+    [UI_MENU_TP_SCALING] = "Criando a cópia 1440p… %llu de %llu arquivos",
+    [UI_MENU_TP_SCALE_DONE] = "“%s” foi criado e o pacote 4K desativado. Reinicie o jogo.",
+    [UI_MENU_TP_SCALE_FAILED] = "A cópia 1440p falhou: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "Cópia 1440p instalada como “%s”. Alterne entre ela e o pacote 4K em Pacotes de texturas instalados; deixe um dos dois ativo.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -5218,6 +5230,12 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Knochenwaffen-Angriff +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Verkleidung",
     [UI_MENU_ARMOR_FX_SAGE] = "Weisenkraft +",
+    [UI_MENU_TP_SCALE] = "1440p-Kopie erstellen",
+    [UI_MENU_TP_SCALE_DESC] = "Für 1440p und kleinere Bildschirme: Schreibt eine zweite Kopie des Pakets in den Mods-Ordner, in der jede Textur über 1440 Pixel halb so breit und hoch ist. Ihre kleineren Stufen sind die des 4K-Pakets selbst, daher wird nichts zweimal weichgezeichnet. Texturen brauchen etwa 45 % weniger Grafikspeicher. Unveränderte Dateien sind feste Verknüpfungen (Hardlinks) auf die des 4K-Pakets, daher braucht die Kopie nur etwa 0,8 GiB freien Speicherplatz. Danach wird das 4K-Paket deaktiviert und die Kopie beim nächsten Start geladen; das 4K-Paket selbst bleibt unverändert.",
+    [UI_MENU_TP_SCALING] = "1440p-Kopie wird erstellt... %llu von %llu Dateien",
+    [UI_MENU_TP_SCALE_DONE] = "„%s“ erstellt und das 4K-Paket deaktiviert: Starten Sie das Spiel neu, um es zu laden",
+    [UI_MENU_TP_SCALE_FAILED] = "Die 1440p-Kopie ist fehlgeschlagen: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "1440p-Kopie installiert als „%s“. Wechseln Sie unter „Installierte Texturpakete“ zwischen ihr und dem 4K-Paket; lassen Sie eines von beiden aktiviert.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -7113,4 +7131,10 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Attaque armes en os +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Déguisement",
     [UI_MENU_ARMOR_FX_SAGE] = "Pouvoir des sages +",
+    [UI_MENU_TP_SCALE] = "Créer une copie 1440p",
+    [UI_MENU_TP_SCALE_DESC] = "Pour les écrans 1440p et plus petits : écrit une seconde copie du pack dans le dossier des mods, où chaque texture de plus de 1440 pixels est deux fois moins large et haute. Ses niveaux plus petits sont ceux du pack 4K lui-même, donc rien n'est flouté deux fois. Les textures prennent environ 45 % de mémoire vidéo en moins. Les fichiers inchangés sont des liens physiques vers ceux du pack 4K, la copie ne demande donc qu'environ 0,8 Gio d'espace libre. Une fois terminé, le pack 4K est désactivé et la copie se charge au prochain lancement ; le pack 4K lui-même n'est pas modifié.",
+    [UI_MENU_TP_SCALING] = "Création de la copie 1440p... %llu fichiers sur %llu",
+    [UI_MENU_TP_SCALE_DONE] = "« %s » créé et pack 4K désactivé : redémarrez le jeu pour le charger",
+    [UI_MENU_TP_SCALE_FAILED] = "La copie 1440p a échoué : %s",
+    [UI_MENU_TP_SCALE_HAVE] = "Copie 1440p installée sous le nom « %s ». Passez d'elle au pack 4K dans « Packs de textures installés » ; gardez-en un activé.",
 };

@@ -1878,6 +1878,12 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Ataque armas de hueso +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Disfraz",
     [UI_MENU_ARMOR_FX_SAGE] = "Poder de los sabios +",
+    [UI_MENU_TP_SCALE] = "Crear una copia 1440p",
+    [UI_MENU_TP_SCALE_DESC] = "Para pantallas de 1440p o menores: escribe una segunda copia del paquete en la carpeta de mods en la que cada textura de más de 1440 píxeles tiene la mitad de ancho y de alto. Sus niveles más pequeños son los del propio paquete 4K, así que nada se difumina dos veces. Las texturas ocupan cerca de un 45 % menos de memoria de vídeo. Los archivos que no cambian son enlaces duros a los del paquete 4K, por lo que la copia solo necesita unos 0,8 GiB libres. Al terminar, el paquete 4K se desactiva y la copia se carga en el siguiente inicio; el paquete 4K en sí no se modifica.",
+    [UI_MENU_TP_SCALING] = "Creando la copia 1440p... %llu de %llu archivos",
+    [UI_MENU_TP_SCALE_DONE] = "Se creó \"%s\" y se desactivó el paquete 4K: reinicie el juego para cargarlo",
+    [UI_MENU_TP_SCALE_FAILED] = "La copia 1440p falló: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "Copia 1440p instalada como \"%s\". Cambie entre ella y el paquete 4K en Paquetes de texturas instalados; deje uno de los dos activado.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3754,6 +3760,12 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Attacco armi d'osso +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Travestimento",
     [UI_MENU_ARMOR_FX_SAGE] = "Potere dei saggi +",
+    [UI_MENU_TP_SCALE] = "Crea una copia 1440p",
+    [UI_MENU_TP_SCALE_DESC] = "Per schermi 1440p e più piccoli: scrive una seconda copia del pacchetto nella cartella delle mod, in cui ogni texture oltre i 1440 pixel è larga e alta la metà. I suoi livelli più piccoli sono quelli del pacchetto 4K stesso, quindi nulla viene sfocato due volte. Le texture occupano circa il 45% di memoria video in meno. I file che restano uguali sono collegamenti fisici a quelli del pacchetto 4K, quindi la copia richiede solo circa 0,8 GiB di spazio libero. Al termine il pacchetto 4K viene disattivato e la copia si carica al prossimo avvio; il pacchetto 4K in sé non viene modificato.",
+    [UI_MENU_TP_SCALING] = "Creazione della copia 1440p... %llu di %llu file",
+    [UI_MENU_TP_SCALE_DONE] = "Creato \"%s\" e disattivato il pacchetto 4K: riavviare il gioco per caricarlo",
+    [UI_MENU_TP_SCALE_FAILED] = "Copia 1440p non riuscita: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "Copia 1440p installata come \"%s\". Passa da essa al pacchetto 4K in Pacchetti di texture installati; tienine attivo uno.",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -5626,4 +5638,10 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Aanval+ botwapens",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Vermomming",
     [UI_MENU_ARMOR_FX_SAGE] = "Wijzenkracht+",
+    [UI_MENU_TP_SCALE] = "Een 1440p-kopie maken",
+    [UI_MENU_TP_SCALE_DESC] = "Voor 1440p en kleinere schermen: schrijft een tweede kopie van het pakket in de modsmap, waarin elke texture boven 1440 pixels half zo breed en hoog is. De kleinere niveaus zijn die van het 4K-pakket zelf, dus niets wordt twee keer vervaagd. Texturen nemen ongeveer 45% minder videogeheugen in. Bestanden die gelijk blijven zijn harde koppelingen naar die van het 4K-pakket, dus de kopie heeft maar ongeveer 0,8 GiB vrije ruimte nodig. Daarna wordt het 4K-pakket uitgeschakeld en laadt de kopie bij de volgende start; het 4K-pakket zelf verandert niet.",
+    [UI_MENU_TP_SCALING] = "1440p-kopie wordt gemaakt... %llu van %llu bestanden",
+    [UI_MENU_TP_SCALE_DONE] = "\"%s\" gemaakt en het 4K-pakket uitgeschakeld: start het spel opnieuw om het te laden",
+    [UI_MENU_TP_SCALE_FAILED] = "De 1440p-kopie is mislukt: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "1440p-kopie geïnstalleerd als \"%s\". Wissel tussen de kopie en het 4K-pakket onder Geïnstalleerde texturenpakketten; laat er één van beide aan.",
 };
