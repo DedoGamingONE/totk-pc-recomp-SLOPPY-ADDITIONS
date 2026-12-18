@@ -97,6 +97,8 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 #define ROCK_VOTES 5          // this many of the 9 lines starting inside rock: the space below is rock
 #define FIT_REACH 0.4f        // the body-fit lines' length
 #define MAX_CROSSINGS 32
+#define UP_REACH 19.5f        // going up through a no-Ascend ceiling: as far as the game's own Ascend reaches ...
+#define UP_HEADROOM 1.8f      // ... to a top face with this much free height over it (Link's height)
 #define DROP_BELOW 2.8f      // a drop goes to this far under the underside before the fall takes over
 #define VIEW_OUT 4.f          // the preview camera stands this far out from under Link ...
 #define VIEW_NEAR 2.5f        // ... or this far when nothing is clear at VIEW_OUT ...
@@ -334,6 +336,45 @@ static Plan probe(Cpu *c, uint64_t actor) {
     return p;
 }
 
+// Straight up from the feet: the top of the first ceiling Link fits on. The line enters the ceiling, and the first face
+// it leaves through with UP_HEADROOM of free space over it (no face of either kind, on either layer) is the top.
+static int top_at(Caster *k, V3 feet, float *top) {
+    V3 at = v3(feet.x, feet.y + FLOOR_ABOVE, feet.z);
+    float limit = feet.y + UP_REACH;
+    int entered = 0;
+    for (int n = 0; n < MAX_CROSSINGS; n++) {
+        Hit h = first(k, at, v3(at.x, limit, at.z), LAYER_TERRAIN);
+        if (!h.hit) break;
+        if (!h.exit) entered = 1;
+        else if (entered) {
+            V3 over = v3(at.x, h.pos.y + 0.02f, at.z), up = v3(at.x, h.pos.y + UP_HEADROOM, at.z);
+            if (!cast(k, over, up, 0, LAYER_TERRAIN).hit && !cast(k, over, up, 0, LAYER_SOLID).hit) {
+                *top = h.pos.y;
+                return 1;
+            }
+        }
+        at.y = h.pos.y + 0.01f;
+    }
+    return 0;
+}
+
+// The spot on top of the ceiling over the actor (top_at), on a scratch frame with every register put back after it.
+static int probe_up(Cpu *c, uint64_t actor, V3 *spot) {
+    if (!LD64(g_base + RAY_QUERY_VTABLE) || !LD64(g_base + RAY_FILTER_VTABLE)) return 0;
+    V3 feet = load_v3(actor + ACTOR_POSITION);
+    Cpu keep = *c;
+    Caster k = {c, (c->sp - 0x800) & ~15ull, 0};
+    c->sp = k.frame;
+    c->x[8] = k.frame + 0x220;
+    rt_call(c, g_base + GROUP_OF, 1, actor);
+    k.group = LD64(k.frame + 0x220);
+    float top;
+    int ok = top_at(&k, feet, &top);
+    *c = keep;
+    if (ok) *spot = v3(feet.x, top, feet.z);
+    return ok;
+}
+
 // ---- the descent: the game's own Ascend event, carried downward
 //
 // A press of A on a green marker commits the clipper's pending target (the probe's) and starts the game's Ascend event:
@@ -482,6 +523,10 @@ static int resolve(uint64_t actor, uint64_t selector) {
 // with the probe's plan, so the game writes our answer itself, at the moment it writes its own: the commit on A,
 // elsewhere, never sees a half-written answer. The observer around the update notes the aiming and logs.
 static Plan g_plan;                  // the plan the search answered with last (game thread)
+static int g_through;                // the precheck let Ascend up through a no-Ascend ceiling this frame
+static int g_top_ok;                 // the spot on top of that ceiling (probe_up), for the feet it was probed at
+static V3 g_top, g_top_at;
+static uint64_t g_top_ns;
 static V3 g_plan_at;
 static uint64_t g_plan_ns;
 #define PROBE_AGE 250000000ull       // a plan this old is probed again; so is one from another spot or aim
@@ -495,6 +540,7 @@ static void clipper_update(Cpu *c) {
     if (!was || now - was >= AIM_FRESH_NS) {
         rt_log("descend: Ascend aiming");
         g_up_logged = -1;   // each new aim logs its first answer up
+        g_top_ns = 0;       // and probes the top of a no-Ascend ceiling afresh
         __atomic_store_n(&g_aim_start_ns, now, __ATOMIC_RELEASE);
     }
     plat_mutex_lock(&g_lock);
@@ -891,9 +937,22 @@ static void exit_check(Cpu *c) {
 // at the precheck, so the target stays unusable with reason 0x40; a usable one is the search's target.
 #define SEARCH_PRECHECK 0x175C99Cull
 #define SEARCH_TARGET 0x175D0B4ull
+#define PRECHECK_REASONS 0x54b8u   // the CLIPPER_REASONS bits the precheck sets when it refuses
+#define NO_ASCEND_SURFACE 0x80u    // one of them: the ceiling hit is marked as not to be Ascended through
 static void search_precheck(Cpu *c) {
     if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
+        // Going up: the game's precheck, except that a ceiling the game marks as not to be Ascended through (a
+        // village roof seen from its porch; the precheck's only refusal then is reason NO_ASCEND_SURFACE) is
+        // allowed, and the search decides whether Link fits above it, as for any other ceiling.
+        uint64_t clipper = c->x[0];
+        g_through = 0;
         CALL_ON(c, SEARCH_PRECHECK);
+        uint16_t why = LD16(clipper + CLIPPER_REASONS);
+        if (!(c->x[0] & 1) && (why & PRECHECK_REASONS) == NO_ASCEND_SURFACE) {
+            ST16(clipper + CLIPPER_REASONS, (uint16_t)(why & ~NO_ASCEND_SURFACE));
+            c->x[0] = 1;
+            g_through = 1;
+        }
         return;
     }
     Plan *p = plan_now(c);
@@ -901,7 +960,23 @@ static void search_precheck(Cpu *c) {
 }
 static void search_target(Cpu *c) {
     if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
+        // Going up: the game's search, and through a no-Ascend ceiling (search_precheck let it pass) our own spot on
+        // top of it where the game's search finds none (it wants level ground; village roofs slope).
+        uint64_t out = c->x[3], actor = c->x[21];
         CALL_ON(c, SEARCH_TARGET);
+        if ((c->x[0] & 1) || !g_through || !actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return;
+        V3 feet = load_v3(actor + ACTOR_POSITION);
+        if (!g_top_ns || !same(feet, g_top_at)) {
+            g_top_ok = probe_up(c, actor, &g_top);
+            g_top_at = feet;
+            g_top_ns = plat_now_ns();
+            if (g_debug)
+                rt_log("descend: debug up through a no-Ascend ceiling: %s %.2f", g_top_ok ? "top at" : "no top within",
+                       g_top_ok ? g_top.y : feet.y + UP_REACH);
+        }
+        if (!g_top_ok) return;
+        store_v3(out, g_top);
+        c->x[0] = 1;
         return;
     }
     Plan *p = plan_now(c);
