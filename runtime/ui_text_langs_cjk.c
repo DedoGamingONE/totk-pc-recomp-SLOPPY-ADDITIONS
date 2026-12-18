@@ -3217,7 +3217,6 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "寒冷時",
     [UI_MENU_ARMOR_AUTO_HOT] = "炎熱時",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "夜間",
-    [UI_DESCEND_PROMPT] = "Afdalen",
     [UI_MENU_FAST_QUICK_MENU] = "更快的快捷選單",
     [UI_MENU_FAST_QUICK_MENU_DESC] = "武器、弓、盾牌和素材的十字鍵選單開啟時不再播放開啟動畫。放開十字鍵後，這些選單和能力輪盤會立即關閉。重新啟動後生效。",
     [UI_MENU_FIRST_PERSON_KEY] = "第一人稱視角鏡頭按鍵",
