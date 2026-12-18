@@ -66,6 +66,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Loading screens are timed:** each in-game loading screen (a save load, fast travel, a shrine or the Depths)
+  writes one line to `totk.log` and to `loading-screens.txt` in the profile folder: how long it took, and how much it
+  read and unpacked. It gives later loading-time work numbers to compare.
 - **The game starts sooner:** it no longer waits at start for the shaders and pipelines known from earlier runs. They
   are built while the game boots, at a lower priority than the game itself. The game window opens about 0.8 s sooner
   (median of four starts each, 1.2.1 with ZGW, 16,000 recorded pipelines), with no more pipeline waits in the

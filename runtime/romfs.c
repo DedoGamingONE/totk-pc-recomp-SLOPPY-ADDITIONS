@@ -37,6 +37,7 @@
 #include "cfg.h"
 #include "fs.h"
 #include "host.h"
+#include "loadtime.h"
 #include "input_map.h"
 #include "loadwin.h"
 #include "mods.h"
@@ -2370,6 +2371,13 @@ const char *romfs_handle_name(uint64_t h) {
     return i < file_count ? entry_name(entry(i)) : i - file_count < nadded ? added[i - file_count] : NULL;
 }
 
+// Files opened and bytes read since the start, for the loading screens' lines (loadtime.c).
+static uint64_t g_opened, g_read_bytes;
+void romfs_read_totals(uint64_t *files, uint64_t *bytes) {
+    *files = __atomic_load_n(&g_opened, __ATOMIC_RELAXED);
+    *bytes = __atomic_load_n(&g_read_bytes, __ATOMIC_RELAXED);
+}
+
 uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
     fs_trace("rom", path);
     if (!out || mode != FS_OPEN_READ) return FS_R_UNSUPPORTED_OPEN;
@@ -2411,6 +2419,7 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
             handle_audio_cat[j] = (uint8_t)cat;
             *out = ROMFS_HANDLE_BASE + j;
             plat_mutex_unlock(&lock);
+            __atomic_add_fetch(&g_opened, 1, __ATOMIC_RELAXED);
             open_note(p, ov);
             return 0;
         }
@@ -2459,6 +2468,7 @@ uint32_t romfs_read(uint64_t *out, uint64_t h, int64_t offset, void *buffer, uin
         done += (uint64_t)r;
     }
     *out = done;
+    __atomic_add_fetch(&g_read_bytes, done, __ATOMIC_RELAXED);
     uint64_t j = h - ROMFS_HANDLE_BASE;
     if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done && audio_cat_active()) {
         if (offset == 0) audio_cat_scan_bwav(buffer, done, handle_audio_cat[j]);
