@@ -566,7 +566,8 @@
 # world_light_color = warm           # warm, white, cool, red, green, blue or purple
 # world_light_brightness = 100       # percent, 10 to 400; at 100 the ground under the light is about sunlit
 # world_light_radius = 10            # how far it shines, in metres, 2 to 30
-# world_light_shadows = 1            # short shadows behind what is on screen
+# world_light_shadows = 1            # short shadows behind what is on screen; with hardware ray tracing on (hwrt),
+#                                    # real shadows as far as the light reaches too (hwrt_lights)
 # world_lights_debug = 0             # 1 = the lights alone
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
@@ -625,6 +626,10 @@
 # sky light, lamps and glowing surfaces stay as they are. 0 darkens the finished picture instead, which also dims
 # those; it is the fallback when the lighting pass is not found. Live.
 # hwrt_sunlight = 1
+# Hardware RT shadows for placed lights (world_lights above): 1 (default) sends one ray from each surface point to
+# every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
+# in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
+# hwrt_lights = 1
 # Hardware RT temporal accumulation: blends each pixel's ray-traced shadow and occlusion with what the same
 # surface point had in the frame before, which removes the frame-to-frame noise of a few rays a pixel. On by
 # default; 0 shows each frame's own signal, for comparing. In a slow camera turn ray tracing flickered 18 to 25 %

@@ -27,6 +27,7 @@
 #include "vk_rt_mv.h"
 #include "vk_rt_scene.h"
 #include "vk_scene.h"
+#include "vk_wlight.h"
 
 // Phase 10B: a vertex record is clip_pos (16 B) plus the UV0 vec4 (16 B) when the draw's fragment stage samples a
 // material texture with an interpolated varying; draws without one keep the 16-byte position-only record. The buffer
@@ -55,6 +56,7 @@ typedef struct {
     int casters;      // 0|1 capture the sun's shadow cascade passes too (live)
     unsigned cascades; // bit n: capture cascade layer n (live, default all four)
     int sunlight;     // 0|1 the sun shadows go into the game's sunlight term before the composite (live, default 1)
+    int lights;       // 0|1 placed lights get ray-traced shadows (live, default 1)
 } HwrtSnap;
 
 // TOTK_HWRT_AB names one change the B blocks of an A/B run (TOTK_AB, perf.c rt_ab) make to the settings, so that one
@@ -162,6 +164,10 @@ static HwrtSnap read_snap(void) {
             // shadow maps do (vk_hwrt_sunlight).
             const char *sv = cfg_value("TOTK_HWRT_SUNLIGHT");
             s->sunlight = sv && *sv ? (atoi(sv) != 0) : 1;
+            // A placed light's own shadows are marched through the depth on screen (wlight.comp contact), which
+            // reaches 2.5 m and knows nothing the picture does not show; the rays go all the way to the light.
+            const char *pv = cfg_value("TOTK_HWRT_LIGHTS");
+            s->lights = pv && *pv ? (atoi(pv) != 0) : 1;
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
         }
@@ -234,6 +240,7 @@ static struct {
     VkPipeline p_sun;
     VkFormat sun_fmt;
     int sun_failed, traced, in_light;
+    int lvis_logged;
     VkImageView res_view;
     uint32_t sun_applied, sun_missed;   // since the last log line: frames in the sunlight term, frames that fell back
 
@@ -250,6 +257,15 @@ static struct {
 
     // Half-res raw RT output image (RG16F: r = sun_vis, g = rtao_vis)
     VkImage raw_img;
+    // Placed lights: the half-size RGBA8 image the trace writes each traced light's visibility into, a channel a light
+    // (hwrt_trace.comp u_lvis), the serials of the lights of this frame's trace by channel, and how many (0: none traced
+    // this frame, vk_hwrt_light_vis gives nothing).
+    VkImage lvis_img;
+    VmaAllocation lvis_alloc;
+    VkImageView lvis_view;
+    uint32_t lvis_serial[4];
+    int lvis_n;
+    uint64_t lvis_frame;   // the frame (gfx_counters.frames) that trace belongs to: an older answer is not given out
     // Phase 10C: ping-pong history for the temporal pass. rgba16f so the accumulated signal and the frame
     // count survive; the temporal shader reads one and writes the other, then they swap.
     VkImage hist_img[2];
@@ -312,6 +328,9 @@ static VkPipeline make_cs(VkCtx *c, VkPipelineLayout lay, const uint32_t *code, 
 
 static void free_raw_img(VkCtx *c) {
     if (H.raw_view) vkDestroyImageView(c->device, H.raw_view, NULL);
+    if (H.lvis_view) vkDestroyImageView(c->device, H.lvis_view, NULL), H.lvis_view = VK_NULL_HANDLE;
+    if (H.lvis_img) vmaDestroyImage(c->vma, H.lvis_img, H.lvis_alloc), H.lvis_img = VK_NULL_HANDLE;
+    H.lvis_n = 0;
     for (int i = 0; i < 2; i++) {
         if (H.hist_view[i]) vkDestroyImageView(c->device, H.hist_view[i], NULL), H.hist_view[i] = VK_NULL_HANDLE;
         if (H.hist_img[i]) vmaDestroyImage(c->vma, H.hist_img[i], H.hist_alloc[i]), H.hist_img[i] = VK_NULL_HANDLE;
@@ -342,6 +361,22 @@ static int ensure_raw_img(VkCtx *c, uint32_t w, uint32_t h) {
                                 .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = VK_FORMAT_R16G16B16A16_SFLOAT,
                                 .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
     if (vkCreateImageView(c->device, &vi, NULL, &H.raw_view) != VK_SUCCESS) {
+        free_raw_img(c);
+        return 0;
+    }
+    // The placed lights' visibility, a channel a light. The trace binds it whether or not a light is placed.
+    VkImageCreateInfo li = ii;
+    li.format = VK_FORMAT_R8G8B8A8_UNORM;
+    VkImageViewCreateInfo lv = vi;
+    lv.format = VK_FORMAT_R8G8B8A8_UNORM;
+    if (vmaCreateImage(c->vma, &li, &ai, &H.lvis_img, &H.lvis_alloc, NULL) != VK_SUCCESS) {
+        H.lvis_img = VK_NULL_HANDLE;
+        free_raw_img(c);
+        return 0;
+    }
+    lv.image = H.lvis_img;
+    if (vkCreateImageView(c->device, &lv, NULL, &H.lvis_view) != VK_SUCCESS) {
+        H.lvis_view = VK_NULL_HANDLE;
         free_raw_img(c);
         return 0;
     }
@@ -402,6 +437,15 @@ static int init_hwrt(VkCtx *c) {
     H.cmd_end_xfb = (PFN_vkCmdEndTransformFeedbackEXT)vkGetDeviceProcAddr(c->device, "vkCmdEndTransformFeedbackEXT");
     if (!H.push || !H.cmd_bind_xfb || !H.cmd_begin_xfb || !H.cmd_end_xfb) {
         rt_log("vk_hwrt: missing XFB or push descriptor entry points");
+        return 0;
+    }
+    // The trace's push constant block is 208 bytes (hwrt_trace.comp HwrtTracePC); Vulkan guarantees 128, and the
+    // graphics cards with ray queries give 256 or more.
+    VkPhysicalDeviceProperties pp;
+    vkGetPhysicalDeviceProperties(c->phys, &pp);
+    if (pp.limits.maxPushConstantsSize < 208) {
+        rt_log("vk_hwrt: off: the device takes %u bytes of push constants, the trace needs 208",
+               pp.limits.maxPushConstantsSize);
         return 0;
     }
 
@@ -514,7 +558,8 @@ static int init_hwrt(VkCtx *c) {
         {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {4, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {5, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}};
-    VkDescriptorSetLayoutBinding b_tr0[6] = {
+    VkDescriptorSetLayoutBinding b_tr0[7] = {
+        {6, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
@@ -535,7 +580,7 @@ static int init_hwrt(VkCtx *c) {
                                               .bindingCount = 6, .pBindings = b_comp};
     VkDescriptorSetLayoutCreateInfo d_tr0 = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                              .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                             .bindingCount = 6, .pBindings = b_tr0};
+                                             .bindingCount = 7, .pBindings = b_tr0};
     VkDescriptorSetLayoutCreateInfo d_den = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                              .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                              .bindingCount = 6, .pBindings = b_den};
@@ -559,7 +604,7 @@ static int init_hwrt(VkCtx *c) {
     }
 
     VkPushConstantRange pr_comp = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 80};
-    VkPushConstantRange pr_tr   = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 144};
+    VkPushConstantRange pr_tr   = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 208};   // hwrt_trace.comp HwrtTracePC
     VkPushConstantRange pr_den  = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkDescriptorSetLayout tr_sets[3] = {H.dsl_trace0, vk_rt_scene_tlas_dsl(), vk_rt_mat_dsl()};
     VkPipelineLayoutCreateInfo lc = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
@@ -787,6 +832,7 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
         H.frame_capped = 0;
         H.frame_started = 1;
         H.traced = H.in_light = 0;
+        H.lvis_n = 0;
         memset(H.cas_draws, 0, sizeof H.cas_draws);
         memset(H.cas_tris, 0, sizeof H.cas_tris);
         H.cas_refused = H.cas_full = 0;
@@ -1125,22 +1171,32 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
                 CS, VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
     img_barrier(cb, H.raw_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
                 VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    img_barrier(cb, H.lvis_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    // The placed lights whose shadows this trace takes over (vk_wlight.c): view-space position and reach, and the
+    // serial that tells the lights' own pass which channel is whose.
+    float lpos[4][4] = {{0}};
+    uint32_t lserial[4] = {0};
+    int n_lights = s.lights ? vk_wlight_shadow_list(&j->fr, lpos, lserial) : 0;
 
     VkProfSpan p_tr = vk_prof_begin(cb, PROF_RT_SHADOW_AO);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_trace);
     VkDescriptorSet tr_sets2[2] = {vk_rt_scene_tlas_set(), vk_rt_mat_set()};
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 1, 2, tr_sets2, 0, NULL);
-    VkDescriptorImageInfo ii_tr[3] = {
+    VkDescriptorImageInfo ii_tr[4] = {
         {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
         {VK_NULL_HANDLE, H.raw_view, VK_IMAGE_LAYOUT_GENERAL},
         // 10D: the hit albedo. Bound to the depth view when the G-buffer has no albedo target; alpha.z's bit 1 is 0
         // then and the shader never samples it.
-        {H.near_samp, alb_view ? alb_view : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
+        {H.near_samp, alb_view ? alb_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
+        {VK_NULL_HANDLE, H.lvis_view, VK_IMAGE_LAYOUT_GENERAL}};
     VkDescriptorBufferInfo bi_tr[3] = {
         {H.rt_uv_buf, 0, (VkDeviceSize)build_tris * 48ull},
         {H.tri_meta_buf, 0, (VkDeviceSize)build_tris * 4ull},
         {H.stats_buf, 0, 80}};
-    VkWriteDescriptorSet w_tr[6] = {
+    VkWriteDescriptorSet w_tr[7] = {
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 6, .descriptorCount = 1,
+         .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &ii_tr[3]},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_tr[0]},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1,
@@ -1153,9 +1209,9 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
          .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &bi_tr[2]},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_tr[2]}};
-    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 0, 6, w_tr);
+    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 0, 7, w_tr);
     float cone_tan = 0.006f + s.softness * 0.052f;
-    float tr_pc[36] = {
+    float tr_pc[52] = {
         j->pc[0], j->pc[1], j->pc[2], (float)s.mode,
         cam->sun_world[0], cam->sun_world[1], cam->sun_world[2], cone_tan,
         (float)H.hw, (float)H.hh, (float)W, (float)Hh,
@@ -1170,11 +1226,23 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         // albedo bit is what makes the probe fall back to the primary pixel instead of sampling a depth view as colour.
         (float)(((cfg_double("TOTK_HWRT_GI") > 0.5) ? 1 : 0) | (alb_view ? 2 : 0)),
         (float)((H.frame_idx & 3u) * RT_MAT_META_MAX),
-        j->fr.znear, active_cells ? 1.0f : 0.0f, s.cover_casts ? 1.0f : 0.0f, 0.0f};
+        j->fr.znear, active_cells ? 1.0f : 0.0f, s.cover_casts ? 1.0f : 0.0f, (float)n_lights};
+    memcpy(tr_pc + 36, lpos, sizeof lpos);
     H.frame_idx++;
     vkCmdPushConstants(cb, H.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tr_pc, tr_pc);
     vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);
     vk_prof_end(cb, &p_tr, 1);
+    // The lights' pass samples the visibility later in the frame (wlight.comp)
+    memcpy(H.lvis_serial, lserial, sizeof H.lvis_serial);
+    H.lvis_n = n_lights;
+    H.lvis_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+    if (n_lights) {
+        mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        if (!H.lvis_logged) {
+            H.lvis_logged = 1;
+            rt_log("vk_hwrt: placed lights: ray-traced shadows for %d light(s) (hwrt_lights)", n_lights);
+        }
+    }
     {
         // After the dispatch, so the next frame reads this frame's candidates/cutout counters: the G-buffer fill of the
         // next frame would otherwise wipe them before the copy could see them.
@@ -1540,6 +1608,21 @@ static void denoise_composite(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp
 // else than a sun visibility into the sunlight term, so the shadows go there for the picture, the checkerboard and
 // view 22 only; every other view overwrites the scene anyway.
 static int sunlight_view(const HwrtSnap *s) { return s->debug == 0 || s->debug == 20 || s->debug == 22; }
+
+// The placed lights' pass asks for a light's ray-traced visibility: the channel of the light with this serial in
+// this frame's trace (0..3), -1 when the trace did not take it (ray tracing off or idle, hwrt_lights = 0, a light
+// placed since). *view and the size of the half-size image come with it.
+int vk_hwrt_light_vis(uint32_t serial, VkImageView *view, uint32_t *hw, uint32_t *hh) {
+    // Ray tracing can idle from one frame to the next (strength 0, nothing captured): the image then holds an old
+    // frame's shadows. One frame of difference is the game presenting while this frame is still being replayed.
+    if (__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) - H.lvis_frame > 1) return -1;
+    for (int i = 0; i < H.lvis_n; i++)
+        if (H.lvis_serial[i] == serial && H.lvis_view) {
+            *view = H.lvis_view, *hw = H.hw, *hh = H.hh;
+            return i;
+        }
+    return -1;
+}
 
 int vk_hwrt_sunlight_wanted(void) {
     if (!vk_hwrt_xfb_enabled() || H.sun_failed) return 0;
