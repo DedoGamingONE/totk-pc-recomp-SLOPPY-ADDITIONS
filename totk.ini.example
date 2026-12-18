@@ -1296,8 +1296,8 @@
 # Armor sets: what Link wears (head, body, legs) is saved as one of nine sets in the menu (Gameplay > Armor sets) and
 # put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
-# by itself in the Depths, the cold, the heat or at night. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3. Off by
-# default; changes while the game runs take effect at once.
+# by itself in the Depths or at night. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.
+# Off by default; changes while the game runs take effect at once.
 # armor_sets = 0
 # For tests: the height below which armor_sets counts Link as in the Depths (default -250).
 # armor_depths_y = -250
@@ -1306,6 +1306,12 @@
 # Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game version 1.2.1. Off by default. Changes
 # while the game runs take effect at once.
 # map_travel = 0
+# For tests: travel to places in turn, as a ground stamp does: x,z or x,z,y in the game's coordinates (the placement
+# data's, e.g. the Gerudo Desert -3763,2534 or a Hebra snowfield -2830,-2416), several separated by ";". The first
+# trip starts ten seconds after a save is loaded, each next one two minutes after the one before. On game 1.2.1 Link
+# is set down on the ground; on 1.4.3 a trip runs only with y given and Link arrives at that height.
+# Works only once the game allows fast travel (not in the opening under the castle). Off unless set; for example:
+# map_travel_test = -3763,2534
 # Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under
 # Link to the open space below it (Depths over a route down to the Depths). Game versions 1.2.1 and 1.4.3. On by
 # default; off is vanilla Ascend. Based on Ultimate Ascend (MIT; recomp/descend). Changes while the game runs take effect at once. With Ultimate Ascend installed as a

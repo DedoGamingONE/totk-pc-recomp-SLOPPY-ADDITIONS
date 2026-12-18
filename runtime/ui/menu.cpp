@@ -3512,14 +3512,22 @@ static void rows_armor_sets(void) {
     // letters (Shift for capitals), digits, the space bar and a few marks (option_rows.cpp poll_typed_char)
     if (opt_typed_row("##armor_name", UI_MENU_ARMOR_NAME, UI_MENU_ARMOR_NAME_DESC, shown, " .-'", typed, sizeof typed))
         armor_sets_name(pick, typed);
-    const char *when[ARMOR_AUTO_COUNT] = {menu_text(UI_MENU_ARMOR_AUTO_NEVER), menu_text(UI_MENU_ARMOR_AUTO_DEPTHS),
-                                          menu_text(UI_MENU_ARMOR_AUTO_COLD), menu_text(UI_MENU_ARMOR_AUTO_HOT),
-                                          menu_text(UI_MENU_ARMOR_AUTO_NIGHT)};
-    int automatic = ss->set.automatic;
-    if (opt_pick_text("##armor_auto", menu_text(UI_MENU_ARMOR_AUTO), when, ARMOR_AUTO_COUNT, &automatic,
+    // Only the situations offered (armor_auto_offered); a set saved with one left out shows Never and keeps its
+    // word until the player picks another.
+    const UiTextId words[ARMOR_AUTO_COUNT] = {UI_MENU_ARMOR_AUTO_NEVER, UI_MENU_ARMOR_AUTO_DEPTHS, UI_MENU_ARMOR_AUTO_COLD,
+                                           UI_MENU_ARMOR_AUTO_HOT, UI_MENU_ARMOR_AUTO_NIGHT};
+    const char *when[ARMOR_AUTO_COUNT];
+    int which[ARMOR_AUTO_COUNT], shown_n = 0, cur = 0;
+    for (int w = 0; w < ARMOR_AUTO_COUNT; w++) {
+        if (!armor_auto_offered(w)) continue;
+        if (w == ss->set.automatic) cur = shown_n;
+        which[shown_n] = w, when[shown_n++] = menu_text(words[w]);
+    }
+    int was = cur;
+    if (opt_pick_text("##armor_auto", menu_text(UI_MENU_ARMOR_AUTO), when, shown_n, &cur,
                       menu_text(UI_MENU_ARMOR_AUTO_DESC)) ||
-        automatic != ss->set.automatic)
-        armor_sets_auto(pick, automatic);
+        cur != was)
+        armor_sets_auto(pick, which[cur]);
     if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
 }
 

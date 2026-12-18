@@ -60,7 +60,7 @@ static const uint32_t part_hash[ARMOR_PARTS] = {0x05777012, 0xedb97ebf, 0xeecbbe
 static const struct ArmorGame {
     uint64_t pouch_mgr, gmd_slot, get_struct, get_int, element, get_string, set_int, eu_reread;
     uint64_t world_slot;   // the world manager pointer (runtime/world_env.c): +0x98 its time manager
-    int temp_base, temp_value, heat_off, cold_off;   // the temperature site's registers and fields (host_temperature)
+    int temp_base, temp_value, cold_off, heat_off;   // the temperature site's registers and fields (host_temperature)
 } g143 = {
     0x3a81678,   // pouch_mgr: the pouch manager pointer
     0x395dff0,   // gmd_slot: the GameData manager pointer
@@ -432,24 +432,25 @@ static int next_set(void) {
 // Temperature: the player's update works out, every frame, the lowest heat and cold resistance level at which Link
 // would not suffer where he stands (1.2.1 main+0xb74c94: a loop over the levels with the game's too-hot and too-cold
 // checks main+0xb7d174 / 0xb7d0b0, which compare the temperature at Link with each level's limit), and stores them:
-// heat at +heat_off, cold at +cold_off of the object in temp_base (1.2.1 main+0xb77780 / 0xb777bc, x20 + 0xa20 /
+// cold at +cold_off, heat at +heat_off of the object in temp_base (1.2.1 main+0xb77780 / 0xb777bc, x20 + 0xa20 /
 // 0xa24; 1.4.3 main+0x7244d0 / 0x724514, x26 + 0xa68 / 0xa6c). They depend on the place, the weather and the hour,
-// not on what Link wears, so a set put on for the cold does not end the cold. The cold store comes second: the patch
-// set armor_sets turns it into a call to host_temperature (page+0xe80), which stores and keeps both values. Heat 0 is
-// comfortable (also where no level helps, a case of fire, not of heat); cold counts its levels from 1, so 1 is
-// comfortable and 0 means no level helps.
+// not on what Link wears, so a set put on for the cold does not end the cold. The heat store comes second: the patch
+// set armor_sets turns it into a call to host_temperature (page+0xe80), which stores and keeps both values. Measured
+// on 1.2.1 by travelling there (TOTK_MAP_TRAVEL_TEST): cold is 0 where it is comfortable and 1 on Hebra's snowfields;
+// heat counts its levels from 1, so 1 is comfortable and 2 is the Gerudo Desert at noon. (Death Mountain's burning is
+// fire, a separate resistance, not heat.)
 static _Atomic int temp_heat = -1, temp_cold = -1;
 static _Atomic uint64_t temp_ns;   // when the values were last stored (they stop while the game is paused)
 
 static void host_temperature(Cpu *c) {
     if (!game) return;
     uint64_t base = c->x[game->temp_base];
-    uint32_t cold = (uint32_t)c->x[game->temp_value];
-    *(volatile uint32_t *)(uintptr_t)(base + game->cold_off) = cold;   // the replaced instruction
-    int heat = *(volatile int32_t *)(uintptr_t)(base + game->heat_off);
-    int was_heat = atomic_exchange(&temp_heat, heat), was_cold = atomic_exchange(&temp_cold, (int)cold);
+    uint32_t heat = (uint32_t)c->x[game->temp_value];
+    *(volatile uint32_t *)(uintptr_t)(base + game->heat_off) = heat;   // the replaced instruction
+    int cold = *(volatile int32_t *)(uintptr_t)(base + game->cold_off);
+    int was_heat = atomic_exchange(&temp_heat, (int)heat), was_cold = atomic_exchange(&temp_cold, cold);
     atomic_store(&temp_ns, plat_now_ns());
-    if (was_heat != heat || was_cold != (int)cold) rt_log("armor sets: Link would need heat level %d, cold level %d", heat, (int)cold);
+    if (was_heat != (int)heat || was_cold != cold) rt_log("armor sets: temperature: cold %d, heat %d", cold, (int)heat);
 }
 
 // The hour: the time manager (world +0x98) keeps the time of day at +0x28, in seconds since midnight; it moves a game
@@ -476,7 +477,7 @@ static int auto_set(int when) {
     int d = -1;
     plat_mutex_lock(&lock);
     for (int k = 0; k < ARMOR_SETS && d < 0; k++)
-        if (state.sets[k].used && state.sets[k].set.automatic == when) d = k;
+        if (state.sets[k].used && state.sets[k].set.automatic == when && armor_auto_offered(when)) d = k;
     plat_mutex_unlock(&lock);
     return d;
 }
@@ -499,7 +500,7 @@ static int holds(int when) {
     case ARMOR_AUTO_COLD:
     case ARMOR_AUTO_HOT: {
         if (plat_now_ns() - atomic_load(&temp_ns) > 1000000000ull) return -1;   // not stored for a second
-        return when == ARMOR_AUTO_COLD ? atomic_load(&temp_cold) >= 2 : atomic_load(&temp_heat) >= 1;
+        return when == ARMOR_AUTO_COLD ? atomic_load(&temp_cold) >= 1 : atomic_load(&temp_heat) >= 2;
     }
     case ARMOR_AUTO_NIGHT: {
         int s = day_seconds();
