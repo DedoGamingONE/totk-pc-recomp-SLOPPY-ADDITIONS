@@ -37,6 +37,9 @@ void lw_end(LwStage s);
 // calls done(ctx) a few times a second until lw_count_end(s) returns, so ctx stays valid until then.
 void lw_count(LwStage s, uint64_t total, uint64_t (*done)(void *ctx), void *ctx);
 void lw_count_end(LwStage s);
+// boot.c rt_boot: the guest starts without waiting for LW_SHADERS and LW_PIPELINES (prewarm_wait = 0), so the time to
+// the game window leaves them out.
+void lw_prewarm_overlap(int on);
 // Log text for the Details view (rt_log_raw).
 void lw_log(const char *p, size_t n);
 // gfx_window_win.c: the game window is on the screen. The panel closes and the start's length is kept for the next.

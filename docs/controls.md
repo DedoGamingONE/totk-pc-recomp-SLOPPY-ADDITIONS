@@ -165,6 +165,11 @@ rebindable toggle hides or shows it at any time, for a clean screenshot with the
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
 
+`first_person_key` (none by default) or `first_person_pad` (`none`, `l+r+lstick` or `zl+zr+lstick`) turns the
+first-person camera on or off in play on game 1.2.1 and 1.4.3, the same as the *First-person camera* row on Camera &
+photo, and the change is saved. Both are on the Keybinds tab and live. The game's own first-person view (right stick
+click, C) is a separate thing and keeps its binding.
+
 With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
 and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus

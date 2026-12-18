@@ -45,6 +45,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_BYPASS_KEY] = "Bypass grade key", [UI_MENU_CG_BYPASS_KEY_DESC] = "Press this key or mouse button in play or free camera to toggle Bypass grade (A/B) without opening the menu. Delete clears it.",
     [UI_MENU_CG_BYPASS_PAD] = "Bypass grade button", [UI_MENU_CG_BYPASS_PAD_DESC] = "Gamepad button or combo that toggles Bypass grade (A/B) live without opening the menu. totk.ini accepts any combo (color_bypass_pad).",
     [UI_CG_BYPASS_ON] = "Color grade: bypassed (vanilla)", [UI_CG_BYPASS_OFF] = "Color grade: active",
+    [UI_FIRST_PERSON_ON] = "First-person camera: on", [UI_FIRST_PERSON_OFF] = "First-person camera: off",
     [UI_MENU_CG_RESET] = "Reset profile to game default", [UI_MENU_CG_RESET_DESC] = "Resets the active SDR or HDR color grading controls back to vanilla defaults.",
     [UI_MENU_CG_COPY_HDR] = "Copy SDR grading to HDR", [UI_MENU_CG_COPY_HDR_DESC] = "Copies compatible tone and color settings from the SDR profile into the HDR profile.",
     [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
@@ -618,6 +619,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_NO_DATA] = "Off: the built-in Descend could not store its data in the game's code at start "
                                     "(totk.log says why), so it stays off.",
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Not available: the built-in Descend is built for game versions 1.2.1 and 1.4.3 only.",
+    [UI_DESCEND_PROMPT] = "Descend",
 
     [UI_MENU_COORDS] = "Link coordinates",
     [UI_MENU_COORDS_DESC] = "The live player position (x, y, z) in the top left corner, refreshed five times a second; made for live view support in the updated ZGW companion app map editions. Off hides it.",
@@ -1023,6 +1025,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_TOGGLE_PAD_DESC] = "Gamepad button or combo that hides or shows the game HUD, as the key above "
         "does; buttons by position joined with +, Home (guide) included. none by default, so only the key toggles. "
         "Changes while the game runs.",
+    [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
+        "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "First-person camera button",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Gamepad combo that turns the first-person camera on or off, as the key above "
+        "does. The game does not see the combo's buttons while they are held together. Off by default.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Gameplay tweaks",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Gameplay tweaks",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Mouse wheel controls for Ultrahand rotation and distance, item and weapon switching, and smooth map zoom.",

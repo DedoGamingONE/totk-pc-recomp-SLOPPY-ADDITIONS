@@ -149,6 +149,10 @@
 # pipe_prebuild = 1
 # Threads that translate known shaders at start (1 to 64; default: half the CPU threads, at most 16).
 # prewarm_xlate = 8
+# 1: the game starts only once the shaders and pipelines known from earlier runs are ready, as it used to; 0 (the
+# default): it starts while they are still being built, and a draw whose pipeline is not ready yet waits for it or is
+# skipped for that frame, as with any new pipeline. Read at start.
+# prewarm_wait = 0
 # Vulkan graphics pipeline library, 0 or 1. Default: on.
 # gpl = 1
 
@@ -1278,6 +1282,12 @@
 # With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000;
 # lower turns faster). Default: 600.
 # first_person_follow_ms = 600
+# Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is
+# saved, with a short note at the top of the picture). The key is a key name of the bind_ lines; none by default.
+# The combo is none, l+r+lstick or zl+zr+lstick; the game does not see its buttons while they are held together.
+# Both change while the game runs; the Keybinds tab sets them.
+# first_person_key = none
+# first_person_pad = none
 
 # Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
 # weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
@@ -1331,6 +1341,10 @@
 # default; off is vanilla Ascend. Based on Ultimate Ascend (MIT; recomp/descend). Changes while the game runs take effect at once. With Ultimate Ascend installed as a
 # mod, the mod's copy runs and this switch does nothing.
 # descend = 1
+# The port's own Descend, in development (milestone 1 of a rewrite that will replace the built-in Descend): a click of
+# the left stick while aiming Ascend switches the aim down and the A prompt reads Descend; Ascend itself still goes up.
+# Game version 1.2.1 only. While it is on, the built-in Descend stays off. Takes effect at the next start.
+# descend_own = 0
 # Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.

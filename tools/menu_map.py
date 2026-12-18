@@ -47,10 +47,12 @@ ROWS_CALL = re.compile(r'\b(rows_[a-z0-9_]+)\s*\([^;]*\);')
 CONTROL = {
     'opt_toggle': 'on/off', 'opt_choice': 'choice', 'opt_choice_list': 'choice', 'opt_combo': 'choice',
     'opt_slider': 'slider', 'opt_text_row': 'action', 'opt_input': 'text', 'opt_color': 'colour',
+    'binds_key_row': 'key',
 }
 INI_ENTRY = re.compile(r'^\s*#?\s*([a-z][a-z0-9_]*)\s*=\s*(.*)$')
 INI_CONTINUATION = re.compile(r'^\s*#\s+#')  # the wrapped second half of an inline comment under its key line
-ROWS = r'(opt_[a-z_]+)\s*\(\s*"(TOTK_[A-Z0-9_]+)"\s*,\s*(UI_MENU_[A-Z0-9_]+)'
+# binds_key_row is the Keybinds tab's key row (a key captured from the keyboard or mouse), drawn like an opt_* row
+ROWS = r'(opt_[a-z_]+|binds_key_row)\s*\(\s*"(TOTK_[A-Z0-9_]+)"\s*,\s*(UI_MENU_[A-Z0-9_]+)'
 GROUP = r'opt_group\(\s*(UI_MENU_[A-Z0-9_]+)\s*\)'
 HELPER_CALL = r'\b(row_[a-z0-9_]+)\(\)'
 HELPER_DEF = r'static (?:void|const char \*)\s*(row_[a-z0-9_]+)\s*\('
@@ -203,6 +205,11 @@ def helpers(src):
                     k = cand
         ctl = 'slider' if 'opt_slider' in b else 'choice' if ('opt_choice' in b) else 'row'
         name = named.get(m.group(1)) or m.group(1).replace('row_', '').replace('_', ' ').capitalize()
+        # A helper that draws its key through one opt_* or binds_key_row call with literal arguments (row_cursor_key)
+        # takes that call's label id and control, so the page shows the menu's own English label
+        lit = next((r for r in re.finditer(ROWS, b) if r.group(2) == k), None)
+        if lit and m.group(1) not in named:
+            name, ctl = lit.group(3), CONTROL.get(lit.group(1), 'row')
         if k:
             out[m.group(1)] = (k, name, ctl)
     return out

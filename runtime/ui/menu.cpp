@@ -2568,6 +2568,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
         {"TOTK_WALK_KEY", UI_MENU_WALK_KEY},
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
+        {"TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
@@ -2595,7 +2596,7 @@ static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
-        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY",
+        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -2641,6 +2642,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
+        {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
@@ -2789,20 +2791,39 @@ static void rows_armor_keys(void) {
     static char note[2][64], lr[2][128], zlzr[2][128], pad_note[2][64];
     static const char *const next_combos[] = {"none", "l+r+dpad_right", "zl+zr+dpad_right"};
     static const char *const back_combos[] = {"none", "l+r+rstick", "zl+zr+rstick"};
+    const char *names[2][3];
     for (int k = 0; k < 2; k++) {
-        const char *pad_key = k ? "TOTK_ARMOR_BACK_PAD" : "TOTK_ARMOR_NEXT_PAD";
         const int last = k ? PAD_RSTICK : PAD_DPAD_RIGHT;
         snprintf(lr[k], sizeof lr[k], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(last));
         snprintf(zlzr[k], sizeof zlzr[k], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
                  binds_pad_label(last));
-        const char *names[3] = {menu_text(UI_MENU_OFF), lr[k], zlzr[k]};
-        opt_choice_list(pad_key, k ? UI_MENU_ARMOR_BACK_PAD : UI_MENU_ARMOR_NEXT_PAD, k ? back_combos : next_combos,
-                        names, 3, k ? UI_MENU_ARMOR_BACK_PAD_DESC : UI_MENU_ARMOR_NEXT_PAD_DESC, -1,
-                        pad_taken(pad_key, pad_note[k], sizeof pad_note[k]));
-        const char *key = k ? "TOTK_ARMOR_BACK_KEY" : "TOTK_ARMOR_NEXT_KEY";
-        binds_key_row(key, k ? UI_MENU_ARMOR_BACK_KEY : UI_MENU_ARMOR_NEXT_KEY,
-                      k ? UI_MENU_ARMOR_BACK_KEY_DESC : UI_MENU_ARMOR_NEXT_KEY_DESC, key_taken(key, note[k], sizeof note[k]));
+        names[k][0] = menu_text(UI_MENU_OFF), names[k][1] = lr[k], names[k][2] = zlzr[k];
     }
+    // The rows are written out with their keys and labels in the call, not in the loop above, so tools/menu_map.py
+    // finds them for docs/settings-menu
+    opt_choice_list("TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD, next_combos, names[0], 3, UI_MENU_ARMOR_NEXT_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_NEXT_PAD", pad_note[0], sizeof pad_note[0]));
+    binds_key_row("TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY, UI_MENU_ARMOR_NEXT_KEY_DESC,
+                  key_taken("TOTK_ARMOR_NEXT_KEY", note[0], sizeof note[0]));
+    opt_choice_list("TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD, back_combos, names[1], 3, UI_MENU_ARMOR_BACK_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_BACK_PAD", pad_note[1], sizeof pad_note[1]));
+    binds_key_row("TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY, UI_MENU_ARMOR_BACK_KEY_DESC,
+                  key_taken("TOTK_ARMOR_BACK_KEY", note[1], sizeof note[1]));
+}
+
+// The first-person camera's key and combo (first_person.c first_person_toggle), shown while this build has it
+static void rows_first_person_keys(void) {
+    if (!first_person_available()) return;
+    static const char *const combos[] = {"none", "l+r+lstick", "zl+zr+lstick"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_LSTICK));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+             binds_pad_label(PAD_LSTICK));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD, combos, names, 3, UI_MENU_FIRST_PERSON_PAD_DESC,
+                    -1, pad_taken("TOTK_FIRST_PERSON_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY, UI_MENU_FIRST_PERSON_KEY_DESC,
+                  key_taken("TOTK_FIRST_PERSON_KEY", note, sizeof note));
 }
 
 static void row_hud_toggle_key(void) {
@@ -3126,6 +3147,7 @@ static void tab_keybinds(float scale) {
     }
     row_world_light_key();
     rows_armor_keys();
+    rows_first_person_keys();
     {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
@@ -3149,6 +3171,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
@@ -3396,6 +3419,7 @@ extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
+extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
 // own their switches. The QOL rows own theirs, so this applies them, every frame the settings changed (cfg_version), so a
@@ -3417,8 +3441,9 @@ static void qol_apply(void) {
     static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
-        // (mods.c descend_apply); otherwise its set stays off whatever the row says
-        const bool usable = strcmp(owned[i].set, "descend") || mods_descend_usable();
+        // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
+        // set stays off whatever the row says
+        const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
         const int set = rt_patch_set(owned[i].set), want = usable && cfg_bool(owned[i].key) ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);
