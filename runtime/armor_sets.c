@@ -469,6 +469,7 @@ static struct {
     int seen;                             // the situation last read, waiting to hold AUTO_HOLD_NS
     uint64_t since;                       // when `seen` was first read
     char before[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the first set put on
+    char after[ARMOR_PARTS][ARMOR_ACTOR];    // what the set left on: its pieces Link has, the other parts as they were
 } place = {.in = ARMOR_AUTO_NEVER, .set = -1, .seen = ARMOR_AUTO_NEVER};
 
 static int auto_set(int when) {
@@ -538,9 +539,16 @@ static void place_step(Cpu *c, const Ctx *x) {
     if (now == place.in || t - place.since < AUTO_HOLD_NS) return;
     int was = place.in;
     place.in = now;
-    plat_mutex_lock(&lock);
-    int changed = place.set >= 0 && place.set != state.current;   // the player changed clothes since
-    plat_mutex_unlock(&lock);
+    // The player changed clothes since the set went on when Link no longer wears what it left on. That outfit, not
+    // the set itself, is the measure: a set piece Link does not have stays as it was (wear), so a set worn only in
+    // part is still the set the situation put on.
+    int changed = 0;
+    if (place.set >= 0) {
+        look(c, x, 1);
+        plat_mutex_lock(&lock);
+        changed = memcmp(state.worn, place.after, sizeof place.after) != 0;
+        plat_mutex_unlock(&lock);
+    }
     if (now != ARMOR_AUTO_NEVER) {
         int d = auto_set(now);
         if (place.set < 0 || changed) {   // the outfit as it is now, to come back to
@@ -550,7 +558,16 @@ static void place_step(Cpu *c, const Ctx *x) {
             plat_mutex_unlock(&lock);
         }
         rt_log("armor sets: %s begins%s", situation_name(now), was != ARMOR_AUTO_NEVER ? " (after another)" : "");
-        if (d >= 0 && d != place.set) wear_set(c, x, d);
+        if (d >= 0 && d != place.set) {
+            look(c, x, 1);
+            plat_mutex_lock(&lock);
+            for (int p = 0; p < ARMOR_PARTS; p++) {
+                const char *piece = state.sets[d].set.actor[p];
+                snprintf(place.after[p], ARMOR_ACTOR, "%s", piece[0] && list_find(piece) >= 0 ? piece : state.worn[p]);
+            }
+            plat_mutex_unlock(&lock);
+            wear_set(c, x, d);
+        }
         place.set = d;
     } else if (place.set >= 0) {
         // back to the outfit before, unless the player changed clothes since
