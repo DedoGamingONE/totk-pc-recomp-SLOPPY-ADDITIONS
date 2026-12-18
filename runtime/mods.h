@@ -29,6 +29,8 @@ typedef enum {
     MOD_BAD_NAME,       // its folder name holds '|', the separator of the order keys
     MOD_MERGE_LATER,    // .tkcl archive not prepared yet, or the merge of the enabled archives (build-cache/mods-merged)
                         // is missing or for another mod list or order
+    MOD_PACKED,         // a .zip, .7z or .rar file: the port reads only unpacked folders and .tkcl files, so it is
+                        // listed only to tell the player to unpack it
 } ModProblem;
 
 // The prepared archive owns the option metadata. The menu edits the selection for the next start.
