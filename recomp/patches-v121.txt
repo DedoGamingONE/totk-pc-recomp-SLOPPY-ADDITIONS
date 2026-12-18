@@ -1574,6 +1574,9 @@ site world_time_hold main b3920c bd403e68 1e2703e8   # ldr s8, [x19, #0x3c] -> f
 # was read from the 1.2.1 main. Host function on the patch page +0xe60.
 set armor_sets TOTK_ARMOR_SETS 0
 site armor_sets main 2a27f44 aa1303e0 94740fc7   # mov x0, x19 (main loop) -> page+0xe60
+# The cold and heat resistance levels Link would need where he stands (runtime/armor_sets.c host_temperature): the
+# player update stores heat at x20 + 0xa20 (main+0xb77780) and then cold at x20 + 0xa24, which goes through the host.
+site armor_sets main b777bc b90a2688 94eed1b1   # str w8, [x20, #0xa24] -> bl page+0xe80
 
 # Set bonus needs (the QOL row TOTK_FULL_SET_BONUS: 0, star1, any; runtime/armor_sets.c host_set_bonus): the game
 # grants a series' set bonus when all three worn pieces carry ArmorParam's ActivateSetBonus (this+0x16c), which the

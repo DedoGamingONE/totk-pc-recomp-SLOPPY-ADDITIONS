@@ -561,10 +561,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME_DESC] = "A name of your own for the set: type it and press Enter; an empty name goes back to the "
                                 "one the pieces give (the body piece's name when all three are of one series).",
     [UI_MENU_ARMOR_AUTO] = "Wear automatically",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Puts the set on by itself while Link is in that place, and the outfit he wore before "
-                                "back on when he leaves, unless you changed clothes in between.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Puts the set on by itself while that lasts (in the Depths, where it is too cold or too "
+                                "hot for Link without protection, or at night from 21:00 to 5:00), and the outfit he "
+                                "wore before back on when it ends, unless you changed clothes in between. When several "
+                                "apply, the Depths come first, then cold, heat and night.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Never",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "In the Depths",
+    [UI_MENU_ARMOR_AUTO_COLD] = "In the cold",
+    [UI_MENU_ARMOR_AUTO_HOT] = "In the heat",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "At night",
     [UI_MENU_ARMOR_CLEAR] = "Clear this set",
     [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
     [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",

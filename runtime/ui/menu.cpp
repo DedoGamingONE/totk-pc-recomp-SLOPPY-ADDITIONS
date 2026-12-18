@@ -864,8 +864,8 @@ static void test_apply_sets(uint64_t frame) {
             opt_test_pick(key, t.value);
         }
         else if (!strcmp(t.key, "TOTK_ARMOR_TEST")) {
-            // the armor sets' menu rows without the menu: save:N, wear:N, clear:N, auto:N:never|depths,
-            // name:N:<text> (N 1..9; a value cannot hold a comma or a semicolon), next, back
+            // the armor sets' menu rows without the menu: save:N, wear:N, clear:N, name:N:<text>,
+            // auto:N:<never, depths, cold, hot or night> (N 1..9; a value cannot hold a comma or a semicolon), next, back
             int n = 0, used = 0;
             char what[16] = "";
             sscanf(t.value, "%15[a-z]%n", what, &used);
@@ -875,7 +875,13 @@ static void test_apply_sets(uint64_t frame) {
             else if (!strcmp(what, "wear")) armor_sets_wear(n);
             else if (!strcmp(what, "clear")) armor_sets_clear(n);
             else if (!strcmp(what, "name")) armor_sets_name(n, rest ? rest + 1 : "");
-            else if (!strcmp(what, "auto")) armor_sets_auto(n, rest && !strcmp(rest + 1, "depths") ? ARMOR_AUTO_DEPTHS : ARMOR_AUTO_NEVER);
+            else if (!strcmp(what, "auto")) {
+                static const char *const words[ARMOR_AUTO_COUNT] = {"never", "depths", "cold", "hot", "night"};
+                int when = ARMOR_AUTO_NEVER;
+                for (int w = 0; rest && w < ARMOR_AUTO_COUNT; w++)
+                    if (!strcmp(rest + 1, words[w])) when = w;
+                armor_sets_auto(n, when);
+            }
             else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
         }
         else if (!strcmp(t.key, "TOTK_PROF_PIN")) menu_prof_pin_baseline();
@@ -3506,7 +3512,9 @@ static void rows_armor_sets(void) {
     // letters (Shift for capitals), digits, the space bar and a few marks (option_rows.cpp poll_typed_char)
     if (opt_typed_row("##armor_name", UI_MENU_ARMOR_NAME, UI_MENU_ARMOR_NAME_DESC, shown, " .-'", typed, sizeof typed))
         armor_sets_name(pick, typed);
-    const char *when[ARMOR_AUTO_COUNT] = {menu_text(UI_MENU_ARMOR_AUTO_NEVER), menu_text(UI_MENU_ARMOR_AUTO_DEPTHS)};
+    const char *when[ARMOR_AUTO_COUNT] = {menu_text(UI_MENU_ARMOR_AUTO_NEVER), menu_text(UI_MENU_ARMOR_AUTO_DEPTHS),
+                                          menu_text(UI_MENU_ARMOR_AUTO_COLD), menu_text(UI_MENU_ARMOR_AUTO_HOT),
+                                          menu_text(UI_MENU_ARMOR_AUTO_NIGHT)};
     int automatic = ss->set.automatic;
     if (opt_pick_text("##armor_auto", menu_text(UI_MENU_ARMOR_AUTO), when, ARMOR_AUTO_COUNT, &automatic,
                       menu_text(UI_MENU_ARMOR_AUTO_DESC)) ||

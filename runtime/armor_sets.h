@@ -17,7 +17,8 @@ enum { ARMOR_HEAD, ARMOR_UPPER, ARMOR_LOWER, ARMOR_PARTS };
 
 // When a set goes on by itself (TOTK_ARMOR_SETS on): never, or while Link is in the Depths. Stored by word in
 // armor-sets.txt (armor_auto_word).
-enum { ARMOR_AUTO_NEVER, ARMOR_AUTO_DEPTHS, ARMOR_AUTO_COUNT };
+// when a set goes on by itself; a lower number wins when several apply (the Depths before cold, heat and night)
+enum { ARMOR_AUTO_NEVER, ARMOR_AUTO_DEPTHS, ARMOR_AUTO_COLD, ARMOR_AUTO_HOT, ARMOR_AUTO_NIGHT, ARMOR_AUTO_COUNT };
 
 // One piece as the game's files describe it (armor_data.c). The name is the game's own, in the game's language; the
 // actor name when the files do not have the piece (a mod's new armour). defense -1: unknown.

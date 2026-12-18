@@ -1293,7 +1293,7 @@
 # Armor sets: what Link wears (head, body, legs) is saved as one of nine sets in the menu (Gameplay > Armor sets) and
 # put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
-# by itself in the Depths. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3. Off by
+# by itself in the Depths, the cold, the heat or at night. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3. Off by
 # default; changes while the game runs take effect at once.
 # armor_sets = 0
 # For tests: the height below which armor_sets counts Link as in the Depths (default -250).
