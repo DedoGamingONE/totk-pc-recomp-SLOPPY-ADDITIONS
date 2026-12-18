@@ -70,6 +70,10 @@ The latest setup includes the features below. Each dated entry records what chan
   the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
   never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
   Ctrl+F8 problem report includes it.
+- **Gyro after a controller reconnects:** a controller that reconnected while the game ran could come back without
+  its gyro until the game restarted, because the game asked once whether it had motion sensors before the controller
+  had finished connecting. The game now asks again every few seconds until the sensors turn on; `totk.log` says
+  "motion sensors on ... after a retry" when that happened.
 - **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
   moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
   The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
