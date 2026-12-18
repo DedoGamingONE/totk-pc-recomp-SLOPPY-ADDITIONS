@@ -124,6 +124,8 @@ void freecam_wheel(int notches);        // mouse wheel zooms live FOV while in F
 void freecam_reset_pose(void);          // reset roll/FOV and snap back to game camera on next frame
 void freecam_reset_roll(void);          // zero Dutch roll angle
 int  freecam_warp_request(void);         // while flying: teleport Link to the camera and switch it off; 1 when asked
+int  freecam_teleport(const double pos[3]);   // an input script's TELEPORT: Link to pos at the next pad read
+int  freecam_place(const double eye[3], const double target[3]);   // an input script's CAMERA: the free camera there, on
 int  freecam_hide_hud_active(void);     // 1 when game HUD draws after tonemap should be suppressed
 void vk_dof_measure_hotkey(void);       // vk_dof.c: lock the DoF focus on the frame's centre (TOTK_DOF_MEASURE_KEY / _PAD)
 void vk_wlight_hotkey(void);            // vk_wlight.c: set down or take away a placed light (TOTK_WORLD_LIGHT_KEY / _PAD)
