@@ -22,6 +22,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "input.h"
+#include "armor_sets.h"
 #include "input_map.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
@@ -1204,6 +1205,36 @@ static int world_light_key(void) {
     return key;
 }
 
+// TOTK_ARMOR_NEXT_PAD / TOTK_ARMOR_BACK_PAD (live): the gamepad combos of the armor sets (armor_sets.c), none by
+// default. back: 0 the next set, 1 the outfit before. Under lock.
+static uint32_t armor_pad_mask(int back) {
+    static unsigned seen[2];
+    static int read[2];
+    static uint32_t mask[2];
+    const char *name = back ? "TOTK_ARMOR_BACK_PAD" : "TOTK_ARMOR_NEXT_PAD";
+    unsigned v = cfg_version();
+    if (read[back] && v == seen[back]) return mask[back];
+    read[back] = 1, seen[back] = v;
+    const char *s = cfg_value(name);
+    mask[back] = *s && strcasecmp(s, "none") ? input_pad_combo(name, s) : 0;
+    return mask[back];
+}
+
+// TOTK_ARMOR_NEXT_KEY (f4) / TOTK_ARMOR_BACK_KEY (f2) (live): the armor sets' keys; none for no key. Under lock.
+static int armor_key(int back) {
+    static unsigned seen[2];
+    static int read[2], key[2];
+    const char *name = back ? "TOTK_ARMOR_BACK_KEY" : "TOTK_ARMOR_NEXT_KEY";
+    unsigned v = cfg_version();
+    if (read[back] && v == seen[back]) return key[back];
+    read[back] = 1, seen[back] = v;
+    const char *s = cfg_value(name);
+    key[back] = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key[back] == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: %s=%s is not a key name (docs/controls.md)", name, s);
+    return key[back];
+}
+
 static float trigger_unit(int16_t v) {   // 0..1 past a 5 % dead zone
     float t = v / 32767.0f;
     return t < 0.05f ? 0 : (t - 0.05f) / 0.95f;
@@ -1419,6 +1450,33 @@ static int input_world_light_gate(int key_down, int act) {
     return fire;
 }
 
+// The armor sets' key or combo (armor_sets_hotkey): a fresh press, in play and not while the menu or a text entry is
+// open. From the moment the whole combo is held until its last button is let go, none of its buttons reaches the game
+// (TotK would otherwise take L or R alone). Under lock; the caller acts after unlocking.
+static int input_armor_gate(int back, int key_down, int act, uint64_t *b) {
+    static int key_held[2], combo_held[2], latched[2];
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held[back]) fire = 1;
+    key_held[back] = key_down;
+    uint32_t mask = armor_pad_mask(back), raw = 0;
+    int layout = pad_layout_get();
+    uint8_t all[PAD_COUNT] = {0};
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = all[p] = 1;
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held[back]) fire = 1;
+    combo_held[back] = combo;
+    latched[back] = combo || (latched[back] && raw);
+    if (latched[back]) *b &= ~input_map_pad_buttons(all, layout);
+    return fire;
+}
+
 int input_pad_stick_percent(double pct[2]) {
     int ok = 0;
     pct[0] = pct[1] = 0;
@@ -1440,6 +1498,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
     int color_bypass = 0;
     int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
+    int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     plat_mutex_lock(&lock);
     if (!state) start();
     // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
@@ -1536,6 +1595,11 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The placed lights' key reaches no binding while it is set; checked with its combo below
             int wl_key = world_light_key();
             if (wl_key != KEY_NONE) { wl_key_down = down[wl_key]; down[wl_key] = 0; }
+            // The armor sets' keys reach no binding while they are set; checked with their combos below
+            for (int k = 0; k < 2; k++) {
+                int ak = armor_key(k);
+                if (ak != KEY_NONE) { armor_down[k] = down[ak]; down[ak] = 0; }
+            }
             // Gamepad only (TOTK_GAMEPAD_ONLY) with a pad connected: past the screenshot, colour bypass and HUD keys
             // above, no key or mouse button reaches the game, quick save and the walk key included
             if (only) {
@@ -1634,6 +1698,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
     world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
+    for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
     plat_mutex_unlock(&lock);
     if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
@@ -1642,6 +1707,11 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (hud_toggle) freecam_hud_toggle();
     if (dof_measure) vk_dof_measure_hotkey();
     if (world_light) vk_wlight_hotkey();
+    // the setting moves the armor sets' patch set (armor_sets_live), so it is looked at every poll
+    if (armor_sets_live()) {
+        if (armor_fire[0]) armor_sets_hotkey(0);
+        if (armor_fire[1]) armor_sets_hotkey(1);
+    }
     stick_bits(&b, sl[0], sl[1], B_SL_LEFT);
     stick_bits(&b, sr[0], sr[1], B_SR_LEFT);
     __atomic_store_n(&g_buttons_last, b, __ATOMIC_RELAXED);

@@ -50,6 +50,12 @@ static const char *const known[] = {
     "ANV_VS_BARRIER",
     "APP_POOL",
     "AP_FIRST_US",
+    "ARMOR_BACK_KEY",
+    "ARMOR_BACK_PAD",
+    "ARMOR_DEPTHS_Y",
+    "ARMOR_NEXT_KEY",
+    "ARMOR_NEXT_PAD",
+    "ARMOR_SETS",
     "ASPECT",
     "ASPECT_PATCH",
     "ASSUME_FOCUS",
@@ -860,6 +866,10 @@ static const struct { const char *key, *section; } sections[] = {
     {"DOF_MEASURE_PAD", "input"},
     {"WORLD_LIGHT_KEY", "input"},
     {"WORLD_LIGHT_PAD", "input"},
+    {"ARMOR_NEXT_KEY", "input"},
+    {"ARMOR_BACK_KEY", "input"},
+    {"ARMOR_NEXT_PAD", "input"},
+    {"ARMOR_BACK_PAD", "input"},
     {"INPUT_RECORD", "input"},
     {"BIND_A", "input"},
     {"BIND_B", "input"},
@@ -1093,7 +1103,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"ARMOR_SETS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
     {"INV_CAM", "input"},
@@ -1294,6 +1304,10 @@ static const CfgMeta metas[] = {
     // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light
     {"WORLD_LIGHT_KEY", "f3", NULL, LIVE},
     {"WORLD_LIGHT_PAD", "none", NULL, LIVE},
+    {"ARMOR_NEXT_KEY", "f4", NULL, LIVE},
+    {"ARMOR_BACK_KEY", "f2", NULL, LIVE},
+    {"ARMOR_NEXT_PAD", "none", NULL, LIVE},
+    {"ARMOR_BACK_PAD", "none", NULL, LIVE},
     // Gameplay Tweaks
     {"GAMEPLAY_TWEAKS_ENABLED", "0", "0|1", LIVE},
     {"GAMEPLAY_ULTRAHAND_ROTATE", "1", "0|1", LIVE},
@@ -1571,6 +1585,7 @@ static const CfgMeta metas[] = {
     {"DREAM_HOME", "0", "0|1", RESTART},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
+    {"ARMOR_SETS", "0", "0|1", LIVE},
     {"MAP_TRAVEL", "0", "0|1", LIVE},   // map_travel.c: left stick click + A on a map stamp or pin travels there
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"DESCEND", "1", "0|1", LIVE},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods.c descend_apply)

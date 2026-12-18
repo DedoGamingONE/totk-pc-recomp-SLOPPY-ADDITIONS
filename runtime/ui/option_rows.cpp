@@ -761,6 +761,15 @@ static int draw_catalog_row(const char *key, UiTextId label, UiTextId desc, cons
 // ---- Inline keyboard entry ----
 
 static char poll_typed_char(const char *allowed_extra) {
+    // A row that takes words (the armor sets' names: an accept list with a space): the letters, Shift for capitals,
+    // and the space bar, ahead of the hex digits and the 'x' below.
+    if (strchr(allowed_extra, ' ')) {
+        for (int k = 0; k < 26; k++)
+            if (ImGui::IsKeyPressed((ImGuiKey)(ImGuiKey_A + k)))
+                return (char)((ImGui::GetIO().KeyShift ? 'A' : 'a') + k);
+        if (ImGui::IsKeyPressed(ImGuiKey_Space)) return ' ';
+        if (ImGui::IsKeyPressed(ImGuiKey_Apostrophe)) return '\'';
+    }
     for (int d = 0; d < 10; d++) {
         if (ImGui::IsKeyPressed((ImGuiKey)(ImGuiKey_0 + d)) || ImGui::IsKeyPressed((ImGuiKey)(ImGuiKey_Keypad0 + d)))
             return (char)('0' + d);

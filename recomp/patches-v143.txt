@@ -1568,3 +1568,9 @@ site inv_cam main 89e980 f80b4268 94c904e4   # stur x8, [x19, #0xb4] -> bl page+
 # (earlier in the file, so they would win the site) off and back afterwards.
 set world_time_hold TOTK_WORLD_TIME_HOLD 0
 site world_time_hold main 68c15c bd403e69 1e2703e9   # ldr s9, [x19, #0x3c] -> fmov s9, wzr: the clock steps by zero
+
+# Armor sets (runtime/armor_sets.c; menu Gameplay > Armor sets, off by default and switched while the game runs):
+# once a frame, between frames on the game's main thread, the host function on the patch page +0xe60 saves and puts on
+# outfits through GameData, as the inventory does.
+set armor_sets TOTK_ARMOR_SETS 0
+site armor_sets main b9e5fc aa1303e0 94bd0619   # mov x0, x19 (the sead main loop at 0xb9e5e8) -> page+0xe60

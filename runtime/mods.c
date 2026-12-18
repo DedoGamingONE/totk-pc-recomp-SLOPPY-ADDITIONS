@@ -631,6 +631,8 @@ static const char *game_mals_locale(void) {
     return "USen";
 }
 
+const char *mods_mals_locale(void) { return game_mals_locale(); }
+
 // 1 when rel names a message archive (Mals/<locale>.Product.<n>.sarc.zs, installer/merge.py mals_locale); its locale's
 // four letters at rel + 5.
 static int is_mals_path(const char *rel) {

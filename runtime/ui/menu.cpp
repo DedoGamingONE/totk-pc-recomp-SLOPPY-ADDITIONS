@@ -48,6 +48,7 @@ static int g_font_bad;
 
 extern "C" {
 #include "amiibo.h"
+#include "armor_sets.h"
 #include "bench.h"
 #include "cheats.h"
 #include "update.h"
@@ -2539,6 +2540,8 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
+        {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
+        {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
     };
     for (const auto &hk : kHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -2562,7 +2565,7 @@ static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
-        "TOTK_WORLD_LIGHT_KEY",
+        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -2610,6 +2613,8 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
+        {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
+        {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -2746,6 +2751,28 @@ static void row_world_light_key(void) {
     static char note[64];
     binds_key_row("TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY, UI_MENU_WLIGHT_KEY_DESC,
                   key_taken("TOTK_WORLD_LIGHT_KEY", note, sizeof note));
+}
+
+// The armor sets' keys and combos (armor_sets.c), shown while the feature can run on this build
+static void rows_armor_keys(void) {
+    if (rt_patch_set("armor_sets") < 0) return;
+    static char note[2][64], lr[2][128], zlzr[2][128], pad_note[2][64];
+    static const char *const next_combos[] = {"none", "l+r+dpad_right", "zl+zr+dpad_right"};
+    static const char *const back_combos[] = {"none", "l+r+rstick", "zl+zr+rstick"};
+    for (int k = 0; k < 2; k++) {
+        const char *pad_key = k ? "TOTK_ARMOR_BACK_PAD" : "TOTK_ARMOR_NEXT_PAD";
+        const int last = k ? PAD_RSTICK : PAD_DPAD_RIGHT;
+        snprintf(lr[k], sizeof lr[k], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(last));
+        snprintf(zlzr[k], sizeof zlzr[k], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(last));
+        const char *names[3] = {menu_text(UI_MENU_OFF), lr[k], zlzr[k]};
+        opt_choice_list(pad_key, k ? UI_MENU_ARMOR_BACK_PAD : UI_MENU_ARMOR_NEXT_PAD, k ? back_combos : next_combos,
+                        names, 3, k ? UI_MENU_ARMOR_BACK_PAD_DESC : UI_MENU_ARMOR_NEXT_PAD_DESC, -1,
+                        pad_taken(pad_key, pad_note[k], sizeof pad_note[k]));
+        const char *key = k ? "TOTK_ARMOR_BACK_KEY" : "TOTK_ARMOR_NEXT_KEY";
+        binds_key_row(key, k ? UI_MENU_ARMOR_BACK_KEY : UI_MENU_ARMOR_NEXT_KEY,
+                      k ? UI_MENU_ARMOR_BACK_KEY_DESC : UI_MENU_ARMOR_NEXT_KEY_DESC, key_taken(key, note[k], sizeof note[k]));
+    }
 }
 
 static void row_hud_toggle_key(void) {
@@ -3068,6 +3095,7 @@ static void tab_keybinds(float scale) {
                         -1, pad_taken("TOTK_WORLD_LIGHT_PAD", note, sizeof note));
     }
     row_world_light_key();
+    rows_armor_keys();
     {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
@@ -3090,7 +3118,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
-            "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD",
+            "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
@@ -3368,6 +3396,106 @@ static void qol_apply(void) {
     }
 }
 
+// ---- Armor sets (armor_sets.c): the switch, then one set at a time: picked by number, its pieces with their defense
+// and effects, and the rows that save, wear, name, wear automatically and clear it.
+
+// The line under a set's name: defense, effects (each once) and the set bonus when the three pieces earn it.
+static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
+    ArmorPiece pc[ARMOR_PARTS];
+    int defense = 0, n = 0, same = 1, ranked = 1;
+    const char *seen[ARMOR_PARTS * ARMOR_FX];
+    char fx_buf[ARMOR_PARTS * ARMOR_FX][48];
+    std::string line;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (!ss->set.actor[p][0]) {
+            same = 0;
+            continue;
+        }
+        armor_piece(ss->set.actor[p], &pc[p]);
+        if (pc[p].defense > 0) defense += pc[p].defense;
+        if (!pc[p].series[0] || (p && (!ss->set.actor[0][0] || strcmp(pc[p].series, pc[0].series)))) same = 0;
+        if (pc[p].rank < 3) ranked = 0;
+        for (int f = 0; f < pc[p].nfx; f++) {
+            bool dup = false;
+            for (int k = 0; k < n; k++) dup = dup || !strcmp(seen[k], pc[p].fx[f]);
+            if (dup) continue;
+            seen[n] = pc[p].fx[f];
+            if (!line.empty()) line += ", ";
+            line += armor_fx_text(pc[p].fx[f], fx_buf[n], sizeof fx_buf[n]);
+            n++;
+        }
+    }
+    char head[64];
+    snprintf(head, sizeof head, menu_text(UI_MENU_ARMOR_DEFENSE), defense);
+    std::string all = head;
+    if (!line.empty()) all += " · " + line;
+    char bonus[ARMOR_FX][48], buf[48];
+    int nb = same && ranked ? armor_series_bonus(pc[0].series, bonus) : 0;
+    for (int b = 0; b < nb; b++) {
+        all += b ? ", " : std::string(" · ") + menu_text(UI_MENU_ARMOR_BONUS) + ": ";
+        all += armor_fx_text(bonus[b], buf, sizeof buf);
+    }
+    snprintf(out, cap, "%s", all.c_str());
+}
+
+static void rows_armor_sets(void) {
+    opt_toggle("TOTK_ARMOR_SETS", UI_MENU_ARMOR_SETS, UI_MENU_ARMOR_SETS_DESC);
+    if (!armor_sets_live()) return;
+    static int pick;
+    static uint64_t looked;
+    // the inventory is read again when the rows come back into view after a while (pieces sold or found meanwhile)
+    uint64_t now = plat_now_ns();
+    if (now - looked > 2000000000ull) armor_sets_refresh();
+    looked = now;
+    ArmorState st;
+    armor_sets_state(&st);
+    static char titles[ARMOR_SETS][ARMOR_TEXT + 48];
+    const char *names[ARMOR_SETS];
+    for (int i = 0; i < ARMOR_SETS; i++) {
+        char t[ARMOR_TEXT];
+        armor_sets_title(&st, i, t, sizeof t);
+        if (st.sets[i].used) snprintf(titles[i], sizeof titles[i], "%d · %s%s", i + 1, t, st.sets[i].worn ? "  •" : "");
+        else snprintf(titles[i], sizeof titles[i], "%d · %s", i + 1, menu_text(UI_MENU_ARMOR_EMPTY));
+        names[i] = titles[i];
+    }
+    opt_pick_text("##armor_pick", menu_text(UI_MENU_ARMOR_PICK), names, ARMOR_SETS, &pick,
+                  menu_text(UI_MENU_ARMOR_PICK_DESC));
+    pick = pick < 0 ? 0 : pick >= ARMOR_SETS ? ARMOR_SETS - 1 : pick;
+    const ArmorSetState *ss = &st.sets[pick];
+    if (ss->used) {
+        static char lines[ARMOR_PARTS + 1][ARMOR_TEXT * 2];
+        for (int p = 0; p < ARMOR_PARTS; p++) {
+            if (!ss->set.actor[p][0]) continue;
+            ArmorPiece pc;
+            armor_piece(ss->set.actor[p], &pc);
+            // the upgrade stars as the inventory shows them, in the menu font's letters (it has no star)
+            char stars[8] = "";
+            for (int r = 1; r < pc.rank && r < 6; r++) strcat(stars, "*");
+            snprintf(lines[p], sizeof lines[p], "%s %s%s", pc.name, stars,
+                     st.known && !ss->owned[p] ? (std::string("  (") + menu_text(UI_MENU_ARMOR_MISSING) + ")").c_str()
+                                               : "");
+            opt_text_str(lines[p], st.known && !ss->owned[p]);
+        }
+        armor_summary(ss, lines[ARMOR_PARTS], sizeof lines[ARMOR_PARTS]);
+        opt_text_str(lines[ARMOR_PARTS]);
+    }
+    if (opt_button("##armor_save", UI_MENU_ARMOR_SAVE, UI_MENU_ARMOR_SAVE_DESC)) armor_sets_save(pick);
+    if (!ss->used) return;
+    if (opt_button("##armor_wear", UI_MENU_ARMOR_WEAR, UI_MENU_ARMOR_WEAR_DESC)) armor_sets_wear(pick);
+    char typed[ARMOR_TEXT], shown[ARMOR_TEXT];
+    armor_sets_title(&st, pick, shown, sizeof shown);
+    // letters (Shift for capitals), digits, the space bar and a few marks (option_rows.cpp poll_typed_char)
+    if (opt_typed_row("##armor_name", UI_MENU_ARMOR_NAME, UI_MENU_ARMOR_NAME_DESC, shown, " .-'", typed, sizeof typed))
+        armor_sets_name(pick, typed);
+    const char *when[ARMOR_AUTO_COUNT] = {menu_text(UI_MENU_ARMOR_AUTO_NEVER), menu_text(UI_MENU_ARMOR_AUTO_DEPTHS)};
+    int automatic = ss->set.automatic;
+    if (opt_pick_text("##armor_auto", menu_text(UI_MENU_ARMOR_AUTO), when, ARMOR_AUTO_COUNT, &automatic,
+                      menu_text(UI_MENU_ARMOR_AUTO_DESC)) ||
+        automatic != ss->set.automatic)
+        armor_sets_auto(pick, automatic);
+    if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
+}
+
 // Gameplay & saves: the game's own behaviour (the quality-of-life patch sets, the tweaks), then saving: quick save and
 // how many backups are kept.
 static void tab_gameplay(float scale) {
@@ -3378,6 +3506,7 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("dream_home") >= 0)
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
+    if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
     // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
     // not mapped yet, so the row shows on 1.2.1 only
     if (rt_game_version == 121 && rt_patch_set("map_travel") >= 0)
@@ -4837,6 +4966,74 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 240), text);
 }
 
+// ---- the armor sets' list (armor_sets.c): for ARMOR_SHOW_NS after a set goes on, at the right edge of the picture,
+// every saved set with its defense, effects and set bonus; the one Link wears now is lit, and pieces no longer in the
+// inventory are named in the warning colour.
+#define ARMOR_SHOW_NS 3500000000ull
+
+static bool armor_overlay_live(void) {
+    uint64_t at = armor_sets_shown_ns();
+    return at && plat_now_ns() - at < ARMOR_SHOW_NS && armor_sets_live();
+}
+
+static void armor_overlay_draw(const MenuTarget *t, float scale) {
+    if (!armor_overlay_live()) return;
+    float age = (float)((plat_now_ns() - armor_sets_shown_ns()) / 1e9), a = age > 3.0f ? (3.5f - age) / 0.5f : 1.0f;
+    ArmorState st;
+    armor_sets_state(&st);
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImFont *font = ImGui::GetFont();
+    float size = ImGui::GetFontSize(), small = size * 0.8f, pad = 8 * scale, gap = 4 * scale;
+    struct Row { char title[ARMOR_TEXT + 16], detail[512], missing[ARMOR_TEXT * 2]; bool worn; };
+    static Row rows[ARMOR_SETS];
+    int n = 0;
+    float w = 0;
+    for (int i = 0; i < ARMOR_SETS; i++) {
+        const ArmorSetState *ss = &st.sets[i];
+        if (!ss->used) continue;
+        Row &r = rows[n++];
+        char name[ARMOR_TEXT];
+        armor_sets_title(&st, i, name, sizeof name);
+        snprintf(r.title, sizeof r.title, "%d  %s", i + 1, name);
+        armor_summary(ss, r.detail, sizeof r.detail);
+        r.missing[0] = 0;
+        for (int p = 0; p < ARMOR_PARTS; p++) {
+            if (!ss->set.actor[p][0] || !st.known || ss->owned[p]) continue;
+            ArmorPiece pc;
+            armor_piece(ss->set.actor[p], &pc);
+            size_t len = strlen(r.missing);
+            snprintf(r.missing + len, sizeof r.missing - len, "%s%s", len ? ", " : "", pc.name);
+        }
+        if (r.missing[0]) {
+            size_t len = strlen(r.missing);
+            snprintf(r.missing + len, sizeof r.missing - len, ": %s", menu_text(UI_MENU_ARMOR_MISSING));
+        }
+        r.worn = ss->worn;
+        w = std::max(w, font->CalcTextSizeA(size, FLT_MAX, 0, r.title).x);
+        w = std::max(w, font->CalcTextSizeA(small, FLT_MAX, 0, r.detail).x);
+        w = std::max(w, font->CalcTextSizeA(small, FLT_MAX, 0, r.missing).x);
+    }
+    if (!n) return;
+    float h = 0;
+    for (int i = 0; i < n; i++) h += size + small + (rows[i].missing[0] ? small : 0) + gap;
+    float x = t->width - w - 2 * pad - 24 * scale, y = (t->height - h) / 2;
+    dl->AddRectFilled(ImVec2(x - pad, y - pad), ImVec2(x + w + pad, y + h + pad), IM_COL32(0, 0, 0, (int)(170 * a)),
+                      6 * scale);
+    for (int i = 0; i < n; i++) {
+        const Row &r = rows[i];
+        ImU32 title = r.worn ? IM_COL32(255, 214, 90, (int)(255 * a)) : IM_COL32(255, 255, 255, (int)(235 * a));
+        dl->AddText(font, size, ImVec2(x, y), title, r.title);
+        y += size;
+        dl->AddText(font, small, ImVec2(x, y), IM_COL32(200, 200, 200, (int)(220 * a)), r.detail);
+        y += small;
+        if (r.missing[0]) {
+            dl->AddText(font, small, ImVec2(x, y), IM_COL32(255, 120, 100, (int)(235 * a)), r.missing);
+            y += small;
+        }
+        y += gap;
+    }
+}
+
 // ---- Link coordinates (TOTK_COORDS): the live player position in the top left, refreshed five times a second
 extern "C" int frame_step_player_pos(float xyz[3]);
 
@@ -5010,7 +5207,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames()) {
+        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live()) {
             return 0;
         }
     }
@@ -5083,6 +5280,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     perf_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
+    armor_overlay_draw(t, scale);
     coords_draw(scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0) | folders_wait;

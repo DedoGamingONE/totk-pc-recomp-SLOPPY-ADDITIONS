@@ -1568,3 +1568,9 @@ site mapview main 1aac6f4 2d400d02 @page:x8 bd409902 bd40a103 90016108 91078108 
 # (earlier in the file, so they would win the site) off and back afterwards.
 set world_time_hold TOTK_WORLD_TIME_HOLD 0
 site world_time_hold main b3920c bd403e68 1e2703e8   # ldr s8, [x19, #0x3c] -> fmov s8, wzr: the clock steps by zero
+
+# Armor sets (runtime/armor_sets.c; menu Gameplay > Armor sets, off by default and switched while the game runs):
+# 1.4.3's main-loop site at its 1.2.1 address, found by its code (the same instructions around it); the original word
+# was read from the 1.2.1 main. Host function on the patch page +0xe60.
+set armor_sets TOTK_ARMOR_SETS 0
+site armor_sets main 2a27f44 aa1303e0 94740fc7   # mov x0, x19 (main loop) -> page+0xe60

@@ -149,6 +149,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `test_pad_stall` | `<ms>,<s>` makes one update of the `test_pad` gamepad take ms milliseconds every s seconds, as SDL's device detection does when a controller connects or drops. | Only with `test_pad`; checks that no frame waits for a slow SDL gamepad call. | Caution |
 | `test_prepare_shaders` | `1` translates every recorded shader on all usable CPUs during start. | Start takes longer and fills the shader cache folder; the CPU is fully used while it runs. | Caution |
 | `durability_numbers` (default `0`) | `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). [More](#durability_numbers) | Off: the stock strip and the game's own loads. | Safe |
+| `armor_sets` (default `0`) | `1` saves outfits as nine sets put on again with one key, with a list of their defense, effects and set bonus, and a set that can go on by itself in the Depths. [More](#armor_sets) | Off: no keys, list or automatic wearing; saved sets stay. | Safe |
 | `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
@@ -159,6 +160,16 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). It switches the `durability_numbers` patch set: the durability read hook (main+0x835F58 on 1.2.1, main+0x2829F4 on 1.4.3) keeps the equipped item's live count and pouch handle, and hovered offsets are read from GameData on the game thread (`runtime/m1_wear.c`). Game versions 1.2.1 and 1.4.3; on 1.1.0 it does nothing. Nothing is drawn while `cheat_durability` is on (the cheat owns the same sites).
 
 **Effect of changing it.** Off: the stock strip and the game's own loads.
+
+#### `armor_sets`
+
+`1` keeps nine armour sets: the menu (Gameplay > Armor sets) saves what Link wears (head, body and legs) as a set, names it, puts it on and clears it; `armor_next_key` (F4) or `armor_next_pad` puts the next saved set on during play, and `armor_back_key` (F2) or `armor_back_pad` puts back the outfit worn before the last change, so a second press swaps back. For a moment after a change a list at the right of the picture shows every set: its name (the one typed, else the body piece's name when all three pieces are of one series), its defense, its effects and its set bonus (all three pieces of one series at two stars or more), and the pieces no longer in the inventory. A set can be worn automatically in the Depths (below y -250): it goes on two seconds after Link arrives, and the outfit before comes back when he leaves unless it was changed meanwhile. The sets are stored by actor name in `<profile>/armor-sets.txt`; the stats and names come from the game's files as served, mods included (`runtime/armor_data.c`). It switches the `armor_sets` patch set, one site in the sead main loop (main+0xb9e5fc on 1.4.3, main+0x2a27f44 on 1.2.1) from which the outfit is changed through GameData on the game's main thread (`runtime/armor_sets.c`). Game versions 1.2.1 and 1.4.3. The idea comes from TakeyaSaito's Armor Sets mod.
+
+**Effect of changing it.** Off: no keys, list or automatic wearing; saved sets stay in the file.
+
+#### `armor_next_key`, `armor_back_key`, `armor_next_pad`, `armor_back_pad`
+
+The keys (default F4 and F2; `none` for no key) and gamepad combos (default `none`; `l+r+dpad_right` or `zl+zr+dpad_right` for the next set, `l+r+rstick` or `zl+zr+rstick` for the outfit before) of `armor_sets`. They act in play only, not while the menu or a text entry is open, and the game does not see a combo's buttons from the moment all are held until the last is let go. Live.
 
 #### `map_travel`
 

@@ -98,6 +98,7 @@ const ModConflict *mods_conflict_at(int i);
 void mods_conflicts_log(ModPart part);   // one line each way per entry of that part
 const ModInfo *mods_by_id(int id);
 
+const char *mods_mals_locale(void);   // the game's message archive locale for TOTK_LANG (USen, EUde, ...)
 void mods_scan(void);              // once; later calls return at once
 // Every switched-on mod folder's RomFS root, without the rest of the scan (no ExeFS checks, no order): for mem_init,
 // which runs before the paths mods_scan needs are set (resolution.c mod_tex_heap_kib). cb gets the name and root.
