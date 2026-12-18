@@ -4,8 +4,8 @@ This fork of TotK Recomp (game **1.2.1** or **1.4.3**) adds a custom rendering s
 port: scene-stage colour grading, a free camera with photo tools, screen-space AO/GI/reflections, hardware ray tracing,
 hardware MSAA, a GPU/CPU pipeline profiler, and a packaging tool for a self-contained custom setup.
 
-The graphics suite is experimental. Enable one option at a time and leave hardware ray tracing off.
-The timings below were recorded on the earlier 0.5.1 base with game 1.2.1.
+The graphics suite is experimental. Enable one option at a time and check frame times after each change.
+Unless a section specifies a newer test, timings were recorded on the earlier 0.5.1 base with game 1.2.1.
 
 How each feature was built: [graphics-suite-devlog.md](graphics-suite-devlog.md).
 
@@ -415,10 +415,9 @@ is too coarse for.
   of the triangles the rays use (13,800 of 407,000 in the village), worth 0.06 ms at most, left as it is.
 - **Cost.** About 1.4 ms of GPU time a frame with `hwrt = both` at 1080p on an RTX 4090 (1.46 ms village, 1.31 ms
   palm grove; building the acceleration structure is 0.78 ms of it, the trace 0.29 to 0.36 ms).
-- **Still open.** Measured in two scenes on one graphics card. It adds sun shadows and ambient occlusion only: no
-  reflections and no global illumination. Animated objects have no motion input for the temporal pass. The
-  [Lighting tab](settings-gallery.md#lighting) marks hardware ray tracing as experimental, and it stays off by
-  default.
+- **Still open.** The measurements cover two scenes on one graphics card. Animated objects have no motion
+  input for the temporal pass. Reflections remain screen-space. [Hardware ray tracing](settings-gallery.md#hardware-ray-tracing)
+  is experimental and off by default.
 
 ### Hardware MSAA
 
