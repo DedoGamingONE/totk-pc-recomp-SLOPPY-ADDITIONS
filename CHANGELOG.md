@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Big texture packs on game 1.2.1 (the 4K pack with ZGW):** game 1.2.1 kept all texture memory under 4 GiB, and
+  with ZGW and the 4K pack it could stop on the title screen when its texture allocator met a free block of 4 GiB
+  or more. The port now widens 1.2.1's texture offsets to 64 bits, as 1.4.3 has them, and fixes that allocator, so
+  **Extra texture heap** (`tex_heap_extra_mb`) goes up to 6400 MiB on 1.2.1. `TOTK_POOL64_PATCH=0` keeps the old
+  limit.
 - **Ray tracing in three levels (experimental, off by default):** the *Hardware ray tracing* row on the Lighting tab
   now offers Low, Medium and High instead of a list of techniques. Low gives sun shadows contact detail and placed
   lights real shadows, Medium adds ray-traced ambient occlusion and dims places the sky does not reach, High adds

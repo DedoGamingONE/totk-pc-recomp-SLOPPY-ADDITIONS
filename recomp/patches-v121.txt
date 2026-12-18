@@ -154,6 +154,71 @@ set fov      TOTK_FOV_PATCH      0
 site fov    main cb4ad8 bd413e60 f81f0fea @page:x10 bd413e60 bd403d48 1e280800 f84107ea   # ldr s0, [x19, #0x13c] (camera update)
 site fov    main 1252194 bd413e60 f81f0fea @page:x10 bd413e60 bd403d48 1e280800 f84107ea  # ldr s0, [x19, #0x13c] (camera setup)
 
+# Texture pool offsets past 4 GiB. 1.2.1 keeps a resource's place in its graphics memory pool as a 32-bit word (the
+# field at +0x30 of the resource record) and computes it, and the copy and flush range into the pool, in 32-bit
+# registers; 1.4.3 has the same record with that field widened to 64 bits and every computation in 64 bits (its
+# loaders main+0x583c34, main+0x583ecc, main+0x27ed214, main+0x27ed3a8 store x registers). This set does the same to
+# 1.2.1: the field becomes 8 bytes (+0x34 is padding in 1.2.1: 1.4.3 widened the field without moving +0x38 and up),
+# and the record writers (main+0xad4298, main+0xad4568, main+0x867660, main+0xfa2af8), its reader
+# (main+0x867ae4), the packaged texture loader's SetStorage offset and data source (main+0xad43f0, main+0xad440c) and
+# the two copy-and-flush helpers (main+0xad40f0, main+0x867974) all use 64-bit offsets, the delta of a pool inside its
+# parent pool included (+0x128 and the parent's +0x18, read as words before). The flush range masks keep all 64 bits
+# (the 32- and 34-bit masks dropped the high part). It lifts the 4 GiB pool limit (resolution.c tex_heap_extra_kib).
+# With it off, pooloff below keeps the unsigned 32-bit offsets. Every original word was checked against the 1.2.1 main
+# and every replacement disassembled.
+set pool64   TOTK_POOL64_PATCH   1
+site pool64 main ad411c b9428268 f9414268   # ldr w8, [x19, #0x280] -> ldr x8 (pool base)
+site pool64 main ad4124 4b080037 cb080037   # sub w23, w1, w8 -> sub x23, x1, x8 (offset)
+site pool64 main ad4134 b9412a69 f9409669   # ldr w9, [x19, #0x128] -> ldr x9 (the pool's offset in its parent)
+site pool64 main ad4138 b9401908 f9400d08   # ldr w8, [x8, #0x18] -> ldr x8 (the parent's own offset)
+site pool64 main ad413c 4b080128 cb080128   # sub w8, w9, w8 -> sub x8, x9, x8 (the parent's delta)
+site pool64 main ad4144 0b170117 8b0802f7   # add w23, w8, w23 -> add x23, x23, x8 (plus the parent's delta)
+site pool64 main ad4148 8b37412a 8b17012a   # add x10, x9, w23, uxtw -> add x10, x9, x23
+site pool64 main ad41a4 2a1703e8 aa1703e8   # mov w8, w23 -> mov x8, x23
+site pool64 main ad41ac 927a6501 927ae501   # and x1, x8, #0xffffffc0 -> and x1, x8, #~0x3f (flush start)
+site pool64 main ad41b0 8b3742c8 8b1702c8   # add x8, x22, w23, uxtw -> add x8, x22, x23
+site pool64 main ad41b8 927a6d08 927ae508   # and x8, x8, #0x3ffffffc0 -> and x8, x8, #~0x3f (flush end)
+site pool64 main ad41e4 8b374100 8b170100   # add x0, x8, w23, uxtw -> add x0, x8, x23 (copy destination)
+site pool64 main ad4298 b9003119 f9001919   # str w25, [x8, #0x30] -> str x25 (texture record)
+site pool64 main ad43f0 93407f22 aa1903e2   # sxtw x2, w25 -> mov x2, x25 (SetStorage offset)
+site pool64 main ad440c 8b39c101 8b190101   # add x1, x8, w25, sxtw -> add x1, x8, x25 (packaged data source)
+site pool64 main ad455c b942828a f941428a   # ldr w10, [x20, #0x280] -> ldr x10 (pool base)
+site pool64 main ad4560 b9400129 f9400129   # ldr w9, [x9] -> ldr x9, [x9] (data address)
+site pool64 main ad4564 4b0a0129 cb0a0129   # sub w9, w9, w10 -> sub x9, x9, x10
+site pool64 main ad4568 b9003109 f9001909   # str w9, [x8, #0x30] -> str x9 (resource record)
+site pool64 main 867654 b942d2aa f9416aaa   # ldr w10, [x21, #0x2d0] -> ldr x10 (pool base)
+site pool64 main 867658 b9400129 f9400129   # ldr w9, [x9] -> ldr x9, [x9]
+site pool64 main 86765c 4b0a0129 cb0a0129   # sub w9, w9, w10 -> sub x9, x9, x10
+site pool64 main 867660 b9003109 f9001909   # str w9, [x8, #0x30] -> str x9 (resource record)
+site pool64 main fa2aec b942d2aa f9416aaa   # ldr w10, [x21, #0x2d0] -> ldr x10 (pool base)
+site pool64 main fa2af0 b9400129 f9400129   # ldr w9, [x9] -> ldr x9, [x9]
+site pool64 main fa2af4 4b0a0129 cb0a0129   # sub w9, w9, w10 -> sub x9, x9, x10
+site pool64 main fa2af8 b9003109 f9001909   # str w9, [x8, #0x30] -> str x9 (resource record)
+site pool64 main 8679e4 b9428028 f9414028   # ldr w8, [x1, #0x280] -> ldr x8 (pool base)
+site pool64 main 8679e8 4b0802e8 cb0802e8   # sub w8, w23, w8 -> sub x8, x23, x8 (offset)
+site pool64 main 8679f8 b9412b0a f940970a   # ldr w10, [x24, #0x128] -> ldr x10 (the pool's offset in its parent)
+site pool64 main 8679fc b9401929 f9400d29   # ldr w9, [x9, #0x18] -> ldr x9 (the parent's own offset)
+site pool64 main 867a00 4b090149 cb090149   # sub w9, w10, w9 -> sub x9, x10, x9 (the parent's delta)
+site pool64 main 867a10 0b080139 8b090119   # add w25, w9, w8 -> add x25, x8, x9 (plus the parent's delta)
+site pool64 main 867a28 8b394109 8b190109   # add x9, x8, w25, uxtw -> add x9, x8, x25
+site pool64 main 867a58 2a1903e8 aa1903e8   # mov w8, w25 -> mov x8, x25
+site pool64 main 867a60 927a6501 927ae501   # and x1, x8, #0xffffffc0 -> and x1, x8, #~0x3f (flush start)
+site pool64 main 867a64 8b3942c8 8b1902c8   # add x8, x22, w25, uxtw -> add x8, x22, x25
+site pool64 main 867a6c 927a6d08 927ae508   # and x8, x8, #0x3ffffffc0 -> and x8, x8, #~0x3f (flush end)
+site pool64 main 867ae4 b940310b f940190b   # ldr w11, [x8, #0x30] -> ldr x11 (record reader)
+# The texture heap's TLSF allocator (main+0x815e6c allocates, main+0x816708 files a free block, main+0x816978 takes one
+# out) finds a free block's size class with a 32-bit clz of its 64-bit size; 1.4.3 uses a 64-bit clz. The class table
+# has 27 first-level rows, for sizes below 4 GiB. A free block of 4 GiB or more is classed by its low 32 bits, and when
+# those are below 0x20 the first-level index goes negative and the list head lands outside the table: the free lists
+# break, and model loads fail (the title screen's wall paintings, then an abort) or read a null block. Filing and
+# taking out set the size's low 32 bits when a high bit is set, before the class is found, so every such block sits in
+# the top class; the search still compares the real 64-bit size. Blocks below 4 GiB keep their class. The sequence
+# sets no flags (the lifter takes one flag-setting word per site) and its mask register is one the class code writes
+# next. Free blocks link to each other by 32-bit offsets in 4-byte units, which reach 8 GiB, so resolution.c keeps the
+# heap below that (TEX_HEAP_POOL64_MAX_MB).
+site pool64 main 81671c f9401029 f9401029 d360fd2a cb0a03ea 937ffd4a aa0a0129   # ldr x9 (size); + mask from x9 >> 32 in x10; orr x9
+site pool64 main 8169ac f940102a f940102a d360fd4c cb0c03ec 937ffd8c aa0c014a   # ldr x10 (size); + mask in x12; orr x10
+
 # Texture pool offsets past 2 GiB (MacNativeGames ca311e2d). The texture loader keeps a texture's place in its pool as a
 # 32-bit offset (main+0xad4294: sub x25, x9, x10, stored as the word w25) and widens it as a signed number for
 # nvnTextureBuilderSetStorage's offset and for SetPackagedTextureData's source (the pool's CPU address + offset). The
