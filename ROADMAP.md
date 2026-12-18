@@ -25,7 +25,7 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 | Feature | What it does | Status |
 |---|---|---|
 | **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
-| **Teleport** | Move Link to a chosen point. | Partly done: travel to a map stamp or pin (1.2.1), the `map_travel` row |
+| **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) on 1.2.1 or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
 | **Time control** | Speed up, slow down or stop the day clock. | Partly done: time stop and 2/3/4x day length are native cheats |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
@@ -50,7 +50,7 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 | **Camera smoothing** | A smoother mode for the game's own camera, if the existing one isn't enough. | Planned |
 | **High frame rate notes** | Document the frame rate the game's physics can take (240 fps is measured). | Planned |
 | **Cinematic sequencer** | Keyframes that hold the free camera, the time of day and the weather, played back as one shot, saved and loaded as files, with a jump to a keyframe's spot. | Later: after time and weather control |
-| **Menu search** | A search box over all settings, so a row can be found without knowing its tab. | Planned |
+| [Menu search](docs/settings-gallery.md#find-a-setting) | Press Ctrl+F to find a setting across all 16 pages. | Done |
 | **Clearer menu rows** | Switches that look like switches, a mark on changed values instead of on defaults, sliders for number ranges and lists for long choices. | Planned |
 | **VRR check** | Prove that variable refresh engages in borderless fullscreen, and add an explicit setting for it if it does not. | Planned |
 
@@ -73,12 +73,14 @@ Several of these port changes that moistman7 proposed to the upstream project (p
 
 ## Ray tracing
 
-Version 1.4 fixed missing geometry. Release 1.4.3 marks hardware ray tracing as broken in the Lighting tab.
-[Leave it off for everyday play](README.md#known-limitations).
+Hardware ray tracing is **experimental** and off by default. [Lighting](docs/settings-gallery.md#hardware-ray-tracing)
+offers Low, Medium and High on supported GPUs. The levels build from sun and placed-light shadows to ambient
+occlusion, sky visibility and bounced sunlight.
 
-1. **Check shadow stability.** Retest the [flickering report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37) on the current renderer.
-2. **Finish the started work:** the motion vectors and the denoiser that the merge stopped half-way.
-3. **Decide what comes next** once 1 and 2 are done.
+The renderer now filters shadows across frames and handles grass separately. Slow camera turns in the two
+test scenes showed no extra flicker compared with ray tracing off. The remaining checks are to repeat those
+tests on other GPUs and in more locations, and to check moving characters. The filter tracks camera movement
+but has no motion data for animated objects. [Measurements and limitations](docs/graphics-suite.md#hardware-ray-tracing-experimental)
 
 ## Fixes waiting
 
