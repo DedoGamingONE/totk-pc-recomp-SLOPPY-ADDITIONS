@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
+  moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
+  The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
+  in `totk.ini` restores the old behaviour (`1`) or turns the fix off (`0`).
 - **Map travel to pins:** travelling to a coloured pin on the map put Link in the same spot in Hyrule Field every
   time, sometimes under water, because the pin's position was read as 0 0 0. Pins are now read the way the map reads
   them, and travel refuses a 0 0 0 position.

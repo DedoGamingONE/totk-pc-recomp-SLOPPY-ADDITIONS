@@ -273,6 +273,7 @@ static const char *const known[] = {
     "FEEDBACK_DEBUG",
     "FEEDBACK_R32_COPY",
     "FEEDBACK_SNAP_WRITES",
+    "FEEDBACK_SPLIT",
     "FG_DEBUG",
     "FG_OBJECTS",
     "FG_SHOT",
@@ -1420,6 +1421,7 @@ static const CfgMeta metas[] = {
     {"DESC_TEMPLATE", "1", "0|1", RESTART},
     {"FEEDBACK_R32_COPY", "1", "0|1|2", RESTART},
     {"FEEDBACK_SNAP_WRITES", "1", "0|1", RESTART},
+    {"FEEDBACK_SPLIT", "auto", "auto|0|1", RESTART},   // vk_exec_draw.c feedback_split_budget
     {"FEEDBACK_DEBUG", "0", "0|1", RESTART},
     {"PUSH_SKIP", "1", "0|1", RESTART},
     {"SPLIT_DRAWS", "64", "0..1000", RESTART},
