@@ -72,7 +72,7 @@ The latest setup includes the features below. Each dated entry records what chan
   Ctrl+F8 problem report includes it.
 - **Gyro after a controller reconnects:** a controller that reconnected while the game ran could come back without
   its gyro until the game restarted, because the game asked once whether it had motion sensors before the controller
-  had finished connecting. The game now asks again every few seconds until the sensors turn on; `totk.log` says
+  had finished connecting. The game now asks again every second until the sensors turn on; `totk.log` says
   "motion sensors on ... after a retry" when that happened.
 - **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
   moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
