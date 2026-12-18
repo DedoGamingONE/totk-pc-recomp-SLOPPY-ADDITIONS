@@ -1620,7 +1620,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Название",
     [UI_MENU_ARMOR_NAME_DESC] = "Своё название комплекта: введите его и нажмите Enter; пустое название возвращает то, что дают части (название торса, если все три из одной серии).",
     [UI_MENU_ARMOR_AUTO] = "Надевать автоматически",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Надевает комплект сам, пока Линк находится в этом месте, и возвращает прежнюю одежду, когда он уходит, если вы не переоделись в промежутке.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Надевает комплект сам, пока это длится (в Кавернах, там, где Линку без защиты слишком холодно или жарко, или ночью с 21:00 до 5:00), и возвращает прежнюю одежду, когда это заканчивается, если вы не переоделись в промежутке. Если подходит несколько случаев, сначала идут Каверны, затем холод, жара и ночь.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Никогда",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "В Кавернах",
     [UI_MENU_ARMOR_CLEAR] = "Очистить комплект",
@@ -1668,6 +1668,9 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Атака костяным оружием +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Маскировка",
     [UI_MENU_ARMOR_FX_SAGE] = "Сила мудрецов +",
+    [UI_MENU_ARMOR_AUTO_COLD] = "В холод",
+    [UI_MENU_ARMOR_AUTO_HOT] = "В жару",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "Ночью",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3315,7 +3318,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nome",
     [UI_MENU_ARMOR_NAME_DESC] = "Um nome seu para o conjunto: digite e pressione Enter; um nome vazio volta ao que as peças dão (o nome do tronco quando as três são da mesma série).",
     [UI_MENU_ARMOR_AUTO] = "Vestir automaticamente",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Veste o conjunto sozinho enquanto Link está naquele lugar, e a roupa que ele usava antes ao sair, a menos que você tenha trocado de roupa nesse meio-tempo.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Veste o conjunto sozinho enquanto isso durar (nas Profundezas, onde está frio ou quente demais para Link sem proteção, ou à noite das 21:00 às 5:00), e a roupa que ele usava antes quando acabar, a menos que você tenha trocado de roupa nesse meio-tempo. Se mais de um caso valer, as Profundezas vêm primeiro, depois frio, calor e noite.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nunca",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Nas Profundezas",
     [UI_MENU_ARMOR_CLEAR] = "Esvaziar conjunto",
@@ -3363,6 +3366,9 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Ataque com armas de osso +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Disfarce",
     [UI_MENU_ARMOR_FX_SAGE] = "Poder dos sábios +",
+    [UI_MENU_ARMOR_AUTO_COLD] = "No frio",
+    [UI_MENU_ARMOR_AUTO_HOT] = "No calor",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "À noite",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -5170,7 +5176,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Name",
     [UI_MENU_ARMOR_NAME_DESC] = "Ein eigener Name für das Set: eintippen und Enter drücken; ein leerer Name kehrt zu dem Namen zurück, den die Teile ergeben (der Name des Körperteils, wenn alle drei zu einer Serie gehören).",
     [UI_MENU_ARMOR_AUTO] = "Automatisch anlegen",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Legt das Set von selbst an, solange Link an diesem Ort ist, und die Kleidung, die er vorher trug, wieder an, wenn er ihn verlässt, außer Sie haben sich zwischendurch umgezogen.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Legt das Set von selbst an, solange das gilt (im Untergrund, wo es für Link ohne Schutz zu kalt oder zu heiß ist, oder nachts von 21:00 bis 5:00 Uhr), und die Kleidung, die er vorher trug, wieder an, wenn es endet, außer Sie haben sich zwischendurch umgezogen. Trifft mehreres zu, kommt der Untergrund zuerst, dann Kälte, Hitze und Nacht.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nie",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Im Untergrund",
     [UI_MENU_ARMOR_CLEAR] = "Set leeren",
@@ -5218,6 +5224,9 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Knochenwaffen-Angriff +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Verkleidung",
     [UI_MENU_ARMOR_FX_SAGE] = "Weisenkraft +",
+    [UI_MENU_ARMOR_AUTO_COLD] = "In der Kälte",
+    [UI_MENU_ARMOR_AUTO_HOT] = "In der Hitze",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "Nachts",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -7065,7 +7074,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nom",
     [UI_MENU_ARMOR_NAME_DESC] = "Un nom à vous pour la tenue : tapez-le et appuyez sur Entrée ; un nom vide revient à celui donné par les pièces (le nom du torse si les trois sont de la même série).",
     [UI_MENU_ARMOR_AUTO] = "Porter automatiquement",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Équipe la tenue d'elle-même tant que Link est à cet endroit, et remet la tenue qu'il portait avant quand il en sort, sauf si vous vous êtes changé entre-temps.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Équipe la tenue d'elle-même tant que cela dure (dans les Profondeurs, là où il fait trop froid ou trop chaud pour Link sans protection, ou la nuit de 21:00 à 5:00), et remet la tenue qu'il portait avant quand cela prend fin, sauf si vous vous êtes changé entre-temps. Si plusieurs cas s'appliquent, les Profondeurs passent en premier, puis le froid, la chaleur et la nuit.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Jamais",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Dans les Profondeurs",
     [UI_MENU_ARMOR_CLEAR] = "Vider cette tenue",
@@ -7113,4 +7122,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Attaque armes en os +",
     [UI_MENU_ARMOR_FX_DISGUISE] = "Déguisement",
     [UI_MENU_ARMOR_FX_SAGE] = "Pouvoir des sages +",
+    [UI_MENU_ARMOR_AUTO_COLD] = "Dans le froid",
+    [UI_MENU_ARMOR_AUTO_HOT] = "Dans la chaleur",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "La nuit",
 };
