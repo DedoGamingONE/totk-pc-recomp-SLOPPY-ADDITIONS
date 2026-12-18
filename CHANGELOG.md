@@ -83,6 +83,9 @@ The latest setup includes the features below. Each dated entry records what chan
   from about 2.6 s to under 0.1 s. Should a listing ever disagree with a file (a hard-linked texture pack copy whose
   4K file was rewritten), the game stops once with "restart the game" when it first reads that file, and every
   start after that opens each mod file as before.
+- **Faster first start after an update or a mod change:** the mods' resource size table is built again whenever the
+  port or a mod changes, and building it now takes about 0.55 s instead of about 3 s with ZGW (also with the 4K pack
+  and Master Cycle Zero). The table it writes is the same, byte for byte.
 - **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
   the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
   never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the

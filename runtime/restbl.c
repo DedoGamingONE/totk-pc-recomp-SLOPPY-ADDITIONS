@@ -14,10 +14,15 @@
 
 typedef struct { uint32_t hash, size; } Hashed;
 
+// The hashed entries stay in the order they came (the file's, then each new one at the end) and are found through an
+// open-addressing index; restbl_write sorts them by hash. A mod set adds tens of thousands of entries, and keeping the
+// array sorted on every insert moved most of it each time (ZGW: about a second of the merge).
 struct Restbl {
     uint32_t version, name_len;
     Hashed *hashed;
     size_t nhashed, hashed_cap;
+    uint32_t *slot;            // index + 1 of the hashed entry in each slot, 0 for an empty one; slot_cap a power of 2
+    size_t slot_cap;
     uint8_t *named;            // named entries as in the file: key (name_len bytes, NUL padded) then u32 size
     size_t nnamed;
 };
@@ -36,6 +41,42 @@ static uint32_t crc32_of(const char *s) {
     return ~c;
 }
 
+static size_t slot_of(uint32_t hash, size_t cap) { return (size_t)(hash * 0x9E3779B1u) & (cap - 1); }
+
+// Puts entry i in the index; 0 when the index cannot grow. The index stays at most half full.
+static int index_add(Restbl *t, size_t i) {
+    if ((t->nhashed + 1) * 2 > t->slot_cap) {
+        size_t cap = t->slot_cap ? t->slot_cap * 2 : 1024;
+        while (cap < (t->nhashed + 1) * 2) cap *= 2;
+        uint32_t *grown = calloc(cap, sizeof *grown);
+        if (!grown) return 0;
+        for (size_t k = 0; k < t->slot_cap; k++) {
+            uint32_t v = t->slot[k];
+            if (!v) continue;
+            size_t at = slot_of(t->hashed[v - 1].hash, cap);
+            while (grown[at]) at = (at + 1) & (cap - 1);
+            grown[at] = v;
+        }
+        free(t->slot);
+        t->slot = grown, t->slot_cap = cap;
+    }
+    size_t at = slot_of(t->hashed[i].hash, t->slot_cap);
+    while (t->slot[at]) {
+        if (t->hashed[t->slot[at] - 1].hash == t->hashed[i].hash) return 1;   // a repeated hash: the first one is found
+        at = (at + 1) & (t->slot_cap - 1);
+    }
+    t->slot[at] = (uint32_t)i + 1;
+    return 1;
+}
+
+// The hashed entry of hash, or NULL.
+static Hashed *hashed_of(const Restbl *t, uint32_t hash) {
+    if (!t->slot_cap) return NULL;
+    for (size_t at = slot_of(hash, t->slot_cap); t->slot[at]; at = (at + 1) & (t->slot_cap - 1))
+        if (t->hashed[t->slot[at] - 1].hash == hash) return &t->hashed[t->slot[at] - 1];
+    return NULL;
+}
+
 Restbl *restbl_parse(const uint8_t *data, size_t n) {
     if (n < 22 || memcmp(data, "RESTBL", 6)) return NULL;
     uint32_t version = rd32(data + 6), name_len = rd32(data + 10), nh = rd32(data + 14), nn = rd32(data + 18);
@@ -50,8 +91,15 @@ Restbl *restbl_parse(const uint8_t *data, size_t n) {
         return NULL;
     }
     for (uint32_t i = 0; i < nh; i++) t->hashed[i] = (Hashed){rd32(data + 22 + i * 8), rd32(data + 26 + i * 8)};
-    t->nhashed = t->hashed_cap = nh;
-    if (!t->hashed_cap) t->hashed_cap = 1;
+    t->hashed_cap = nh ? nh : 1;
+    for (uint32_t i = 0; i < nh; i++) {
+        t->nhashed = i;
+        if (!index_add(t, i)) {
+            restbl_free(t);
+            return NULL;
+        }
+    }
+    t->nhashed = nh;
     memcpy(t->named, data + 22 + (size_t)nh * 8, (size_t)nn * (name_len + 4));
     t->nnamed = nn;
     return t;
@@ -60,6 +108,7 @@ Restbl *restbl_parse(const uint8_t *data, size_t n) {
 void restbl_free(Restbl *t) {
     if (!t) return;
     free(t->hashed);
+    free(t->slot);
     free(t->named);
     free(t);
 }
@@ -84,38 +133,23 @@ static uint8_t *named_of(const Restbl *t, const char *key) {
     return NULL;
 }
 
-// The position of hash in the hashed entries, or where it would go.
-static size_t hashed_at(const Restbl *t, uint32_t hash) {
-    size_t lo = 0, hi = t->nhashed;
-    while (lo < hi) {
-        size_t m = lo + (hi - lo) / 2;
-        if (t->hashed[m].hash < hash) lo = m + 1;
-        else hi = m;
-    }
-    return lo;
-}
-
 int restbl_get(const Restbl *t, const char *key, uint32_t *size) {
     const uint8_t *e = named_of(t, key);
     if (e) {
         *size = rd32(e + t->name_len);
         return 1;
     }
-    uint32_t h = crc32_of(key);
-    size_t i = hashed_at(t, h);
-    if (i < t->nhashed && t->hashed[i].hash == h) {
-        *size = t->hashed[i].size;
-        return 1;
-    }
-    return 0;
+    const Hashed *h = hashed_of(t, crc32_of(key));
+    if (h) *size = h->size;
+    return h != NULL;
 }
 
 // The hashed entry of hash raised to size (added when missing); 1 when the table changed.
 static int raise_hash(Restbl *t, uint32_t h, uint32_t size) {
-    size_t i = hashed_at(t, h);
-    if (i < t->nhashed && t->hashed[i].hash == h) {
-        if (t->hashed[i].size >= size) return 0;
-        t->hashed[i].size = size;
+    Hashed *e = hashed_of(t, h);
+    if (e) {
+        if (e->size >= size) return 0;
+        e->size = size;
         return 1;
     }
     if (t->nhashed == t->hashed_cap) {
@@ -124,8 +158,8 @@ static int raise_hash(Restbl *t, uint32_t h, uint32_t size) {
         if (!grown) return 0;
         t->hashed = grown, t->hashed_cap = cap;
     }
-    memmove(t->hashed + i + 1, t->hashed + i, (t->nhashed - i) * sizeof *t->hashed);
-    t->hashed[i] = (Hashed){h, size};
+    t->hashed[t->nhashed] = (Hashed){h, size};
+    if (!index_add(t, t->nhashed)) return 0;
     t->nhashed++;
     return 1;
 }
@@ -142,8 +176,8 @@ int restbl_merge(Restbl *t, const Restbl *base, const Restbl *shipped) {
     int raised = 0;
     for (size_t i = 0; i < shipped->nhashed; i++) {
         Hashed s = shipped->hashed[i];
-        size_t k = hashed_at(base, s.hash);
-        if (k < base->nhashed && base->hashed[k].hash == s.hash && base->hashed[k].size >= s.size) continue;
+        const Hashed *b = hashed_of(base, s.hash);
+        if (b && b->size >= s.size) continue;
         raised += raise_hash(t, s.hash, s.size);
     }
     if (shipped->name_len != t->name_len) return raised;
@@ -178,19 +212,32 @@ int restbl_take(Restbl *t, const Restbl *from, const char *const *keys, size_t n
     return raised;
 }
 
+static int by_hash(const void *a, const void *b) {
+    uint32_t x = ((const Hashed *)a)->hash, y = ((const Hashed *)b)->hash;
+    return (x > y) - (x < y);
+}
+
 uint8_t *restbl_write(const Restbl *t, size_t *n) {
     size_t size = 22 + t->nhashed * 8 + t->nnamed * (t->name_len + 4);
     uint8_t *out = malloc(size);
-    if (!out) return NULL;
+    Hashed *sorted = malloc((t->nhashed + 1) * sizeof *sorted);
+    if (!out || !sorted) {
+        free(out);
+        free(sorted);
+        return NULL;
+    }
+    memcpy(sorted, t->hashed, t->nhashed * sizeof *sorted);
+    qsort(sorted, t->nhashed, sizeof *sorted, by_hash);   // the order the game's binary search needs
     memcpy(out, "RESTBL", 6);
     wr32(out + 6, t->version);
     wr32(out + 10, t->name_len);
     wr32(out + 14, (uint32_t)t->nhashed);
     wr32(out + 18, (uint32_t)t->nnamed);
     for (size_t i = 0; i < t->nhashed; i++) {
-        wr32(out + 22 + i * 8, t->hashed[i].hash);
-        wr32(out + 26 + i * 8, t->hashed[i].size);
+        wr32(out + 22 + i * 8, sorted[i].hash);
+        wr32(out + 26 + i * 8, sorted[i].size);
     }
+    free(sorted);
     memcpy(out + 22 + t->nhashed * 8, t->named, t->nnamed * (t->name_len + 4));
     *n = size;
     return out;
@@ -301,18 +348,50 @@ static int by_name(const void *a, const void *b) {
     return strcmp(((const Member *)a)->name, ((const Member *)b)->name);
 }
 
-int restbl_pack_raise(Restbl *t, const Restbl *base, const uint8_t *mod, size_t mod_n, const uint8_t *orig,
-                      size_t orig_n, RestblNote *note, void *ctx) {
+// Adds key with entry want to w; 0 when out of memory.
+static int wants_add(RestblWants *w, const char *key, uint32_t want) {
+    size_t len = strlen(key) + 1;
+    if (w->n == w->cap) {
+        size_t cap = w->cap ? w->cap * 2 : 64;
+        uint32_t *at = realloc(w->at, cap * sizeof *at), *want_ = at ? realloc(w->want, cap * sizeof *want_) : NULL;
+        if (at) w->at = at;
+        if (!want_) return 0;
+        w->want = want_, w->cap = cap;
+    }
+    if (w->keys_n + len > w->keys_cap) {
+        size_t cap = w->keys_cap ? w->keys_cap * 2 : 4096;
+        while (cap < w->keys_n + len) cap *= 2;
+        char *keys = realloc(w->keys, cap);
+        if (!keys) return 0;
+        w->keys = keys, w->keys_cap = cap;
+    }
+    memcpy(w->keys + w->keys_n, key, len);
+    w->at[w->n] = (uint32_t)w->keys_n;
+    w->want[w->n++] = want;
+    w->keys_n += len;
+    return 1;
+}
+
+void restbl_wants_free(RestblWants *w) {
+    free(w->keys);
+    free(w->at);
+    free(w->want);
+    memset(w, 0, sizeof *w);
+}
+
+int restbl_pack_wants(const Restbl *base, const uint8_t *mod, size_t mod_n, const uint8_t *orig, size_t orig_n,
+                      RestblWants *w) {
     Members m = {0}, o = {0};
-    int raised = -1;
+    int ok = -1;
+    memset(w, 0, sizeof *w);
     if (!restbl_sarc_each(mod, mod_n, member_add, &m) || m.full ||
         (orig && (!restbl_sarc_each(orig, orig_n, member_add, &o) || o.full)))
         goto done;
     if (o.n) qsort(o.m, o.n, sizeof *o.m, by_name);
-    raised = 0;
+    ok = 0;
     for (size_t i = 0; i < m.n; i++) {
         char key[1024];
-        uint32_t entry, before = 0, want;
+        uint32_t entry, want;
         restbl_key(m.m[i].name, key, sizeof key);
         int mc = ends_with(m.m[i].name, ".mc");
         const Member *was = o.n ? bsearch(&m.m[i], o.m, o.n, sizeof *o.m, by_name) : NULL;
@@ -322,14 +401,37 @@ int restbl_pack_raise(Restbl *t, const Restbl *base, const uint8_t *mod, size_t 
         } else {   // new to this pack: no copy of the game's to grow from
             want = restbl_estimate(key, mc ? m.m[i].size * 8 : m.m[i].size);
         }
-        restbl_get(t, key, &before);
-        if (want && restbl_raise(t, key, want)) {
-            raised++;
-            if (note) note(key, before, want, ctx);
+        if (want && !wants_add(w, key, want)) {
+            ok = -1;
+            break;
         }
     }
 done:
     free(m.m);
     free(o.m);
+    if (ok < 0) restbl_wants_free(w);
+    return ok;
+}
+
+int restbl_wants_apply(Restbl *t, const RestblWants *w, RestblNote *note, void *ctx) {
+    int raised = 0;
+    for (size_t i = 0; i < w->n; i++) {
+        const char *key = w->keys + w->at[i];
+        uint32_t before = 0;
+        restbl_get(t, key, &before);
+        if (restbl_raise(t, key, w->want[i])) {
+            raised++;
+            if (note) note(key, before, w->want[i], ctx);
+        }
+    }
+    return raised;
+}
+
+int restbl_pack_raise(Restbl *t, const Restbl *base, const uint8_t *mod, size_t mod_n, const uint8_t *orig,
+                      size_t orig_n, RestblNote *note, void *ctx) {
+    RestblWants w;
+    if (restbl_pack_wants(base, mod, mod_n, orig, orig_n, &w) < 0) return -1;
+    int raised = restbl_wants_apply(t, &w, note, ctx);
+    restbl_wants_free(&w);
     return raised;
 }
