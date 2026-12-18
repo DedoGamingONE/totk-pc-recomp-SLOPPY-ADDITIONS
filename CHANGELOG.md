@@ -64,6 +64,15 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Ray tracing's scenery cache is measured and stays off by default (experimental feature):** at the High level
+  the static world cache (`rt_static_cache`) lets the bounce light meet scenery with 33 to 56 % of its rays
+  instead of 17 to 45 %, yet outdoors the picture changes by less than 1 %. It costs 0.1 to 0.5 ms of GPU time at
+  rest, up to 0.9 ms while walking (RTX 4090), and 140 MB of VRAM; the menu's cost note says so now. The 1.6.0
+  entry below said the cache's old view test was several metres off the camera; it was kilometres off, and the
+  entry is corrected.
+
 ## 1.6.0 — 2026-12-18
 
 In short: the F1 settings menu is rebuilt into 16 pages with Find a setting (Ctrl+F); the companion gets a save editor and options for TKMM mods; travel to a map stamp and teleport to the free camera; game 1.2.1 can use more than 4 GiB of texture memory, so the 4K pack with ZGW no longer stops on the title screen; ZGW keeps its text in every game language; experimental hardware ray tracing becomes Low, Medium or High with shadows, sky light and bounce light; and light beams no longer flood menus with one colour.
@@ -164,9 +173,7 @@ In short: the F1 settings menu is rebuilt into 16 pages with Find a setting (Ctr
   The cache also judged what is in view from the wrong place, kilometres from the camera: everything counted as
   in view while the camera faced the world's origin and nothing otherwise, so it stored scenery only now and then
   and used it along the wrong stretch of a ray. It now tests the real view and holds about twice as much of the
-  scenery after a camera turn, at the same GPU cost. Measured again at the High level, the cache stays off by
-  default: outdoors it changes the picture by less than 1 % and costs 0.1 to 0.5 ms of GPU time at rest, up to
-  0.9 ms while walking (RTX 4090).
+  scenery after a camera turn, at the same GPU cost.
 - **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
   material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
   durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from
