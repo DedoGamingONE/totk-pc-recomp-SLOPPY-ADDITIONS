@@ -1575,10 +1575,10 @@ site world_time_hold main b3920c bd403e68 1e2703e8   # ldr s8, [x19, #0x3c] -> f
 set armor_sets TOTK_ARMOR_SETS 0
 site armor_sets main 2a27f44 aa1303e0 94740fc7   # mov x0, x19 (main loop) -> page+0xe60
 
-# Full set bonus (the QOL row TOTK_FULL_SET_BONUS, runtime/armor_sets.c host_set_bonus): the game grants a series' set
-# bonus when all three worn pieces carry ArmorParam's ActivateSetBonus, which the data sets from two stars on. The
-# ArmorParam reader (main+0x14ec684, the param's visit method; the field is this+0x16c) ends every path at `mov w0,
-# w21` with x20 = the param; the host function does that move and sets the flag, so every armour loaded while the set
-# is on earns its series' bonus. Host function on the patch page +0xe70.
+# Set bonus needs (the QOL row TOTK_FULL_SET_BONUS: 0, star1, any; runtime/armor_sets.c host_set_bonus): the game
+# grants a series' set bonus when all three worn pieces carry ArmorParam's ActivateSetBonus (this+0x16c), which the
+# data sets from two stars on (Rank 3; Rank is this+0x13c). The ArmorParam reader (main+0x14ec684, the param's visit
+# method) ends every path at `mov w0, w21` with x20 = the param; the host function does that move and sets the flag
+# from Rank 2 (star1) or always (any). Host function on the patch page +0xe70.
 set full_set_bonus TOTK_FULL_SET_BONUS 0
 site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0xe70

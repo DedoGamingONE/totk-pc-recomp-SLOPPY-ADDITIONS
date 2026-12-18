@@ -3418,8 +3418,10 @@ static void qol_apply(void) {
 // The line under a set's name: defense, effects (each once) and the set bonus when the three pieces earn it.
 static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
     ArmorPiece pc[ARMOR_PARTS];
-    // with the full set bonus row on, every piece counts (armor_sets.c host_set_bonus)
-    int defense = 0, n = 0, same = 1, ranked = 1, any_rank = cfg_bool("TOTK_FULL_SET_BONUS");
+    // the set bonus row lowers the stars a piece needs (armor_sets.c host_set_bonus): one star (rank 2) or none
+    const char *rule = cfg_value("TOTK_FULL_SET_BONUS");
+    const int need = !strcmp(rule, "any") ? 1 : !strcmp(rule, "star1") ? 2 : 99;
+    int defense = 0, n = 0, same = 1, ranked = 1;
     const char *seen[ARMOR_PARTS * ARMOR_FX];
     char fx_buf[ARMOR_PARTS * ARMOR_FX][48];
     std::string line;
@@ -3431,7 +3433,7 @@ static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
         armor_piece(ss->set.actor[p], &pc[p]);
         if (pc[p].defense > 0) defense += pc[p].defense;
         if (!pc[p].series[0] || (p && (!ss->set.actor[0][0] || strcmp(pc[p].series, pc[0].series)))) same = 0;
-        if (!pc[p].bonus && !any_rank) ranked = 0;
+        if (!pc[p].bonus && pc[p].rank < need) ranked = 0;
         for (int f = 0; f < pc[p].nfx; f++) {
             bool dup = false;
             for (int k = 0; k < n; k++) dup = dup || !strcmp(seen[k], pc[p].fx[f]);
@@ -3523,8 +3525,12 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("dream_home") >= 0)
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
-    if (rt_patch_set("full_set_bonus") >= 0)
-        opt_toggle("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, UI_MENU_FULL_SET_BONUS_DESC);
+    if (rt_patch_set("full_set_bonus") >= 0) {
+        static const char *const vals[] = {"0", "star1", "any"};
+        const char *names[3] = {menu_text(UI_MENU_FULL_SET_BONUS_GAME), menu_text(UI_MENU_FULL_SET_BONUS_STAR1),
+                                menu_text(UI_MENU_FULL_SET_BONUS_ANY)};
+        opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
+    }
     if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
     // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
     // not mapped yet, so the row shows on 1.2.1 only

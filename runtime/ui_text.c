@@ -537,9 +537,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "versions 1.2.1 and 1.4.3; nothing shows with infinite durability on. Off "
                                         "leaves the strip as it is.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
-    [UI_MENU_FULL_SET_BONUS] = "Set bonus without upgrades",
-    [UI_MENU_FULL_SET_BONUS_DESC] = "Wearing all three pieces of a set gives its set bonus at any upgrade level, not only "
-                                    "from two stars on. Takes effect when the game starts again.",
+    [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
+    [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
+                                    "game asks two stars on every piece; one star or no upgrade make it easier. Takes "
+                                    "effect when the game starts again.",
+    [UI_MENU_FULL_SET_BONUS_GAME] = "2 stars (game)",
+    [UI_MENU_FULL_SET_BONUS_STAR1] = "1 star",
+    [UI_MENU_FULL_SET_BONUS_ANY] = "No upgrade",
     [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of nine sets and puts a set on again with one key "
                                 "(Key bindings: Next armor set, Previous outfit), with no menu. The sets list shows "
                                 "each set's defense, its effects and set bonus, and pieces no longer in the inventory. "

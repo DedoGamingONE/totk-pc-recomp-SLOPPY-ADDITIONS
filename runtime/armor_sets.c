@@ -530,12 +530,19 @@ static void host_frame(Cpu *c) {
 // The full set bonus (patch set full_set_bonus, the QOL row TOTK_FULL_SET_BONUS): the end of the game's ArmorParam
 // reader (1.2.1 main+0x14ed0c8, 1.4.3 main+0x9fc9a8), `mov w0, w21` with x20 = the param being read. The game grants
 // a series' set bonus when all three worn pieces have ActivateSetBonus (param+0x16c), which the armour data sets from
-// two stars on; this sets it for every piece read while the set is on. A piece of no series still earns nothing, since
-// the set bonus list names series only.
+// two stars on (Rank, param+0x13c, 3). The setting lowers that: `star1` sets the flag from one star on (Rank 2), `any`
+// on every piece. The flag is only ever set, never cleared, so a piece the data (or a mod) already grants keeps it. The
+// reader runs once per table of the $parent chain; the last run sees the piece's own Rank. A piece of no series still
+// earns nothing, since the set bonus list names series only.
 #define ARMOR_PARAM_SET_BONUS 0x16c
+#define ARMOR_PARAM_RANK 0x13c
 static void host_set_bonus(Cpu *c) {
     c->x[0] = (uint32_t)c->x[21];   // the replaced instruction
-    if (c->x[20]) *(volatile uint8_t *)(uintptr_t)(c->x[20] + ARMOR_PARAM_SET_BONUS) = 1;
+    uint64_t p = c->x[20];
+    if (!p) return;
+    int any = !strcmp(cfg_value("TOTK_FULL_SET_BONUS"), "any");
+    if (any || *(volatile int32_t *)(uintptr_t)(p + ARMOR_PARAM_RANK) >= 2)
+        *(volatile uint8_t *)(uintptr_t)(p + ARMOR_PARAM_SET_BONUS) = 1;
 }
 
 __attribute__((constructor)) static void armor_sets_register(void) {

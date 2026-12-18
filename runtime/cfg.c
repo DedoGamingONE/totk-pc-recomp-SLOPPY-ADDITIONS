@@ -1587,7 +1587,7 @@ static const CfgMeta metas[] = {
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
     {"ARMOR_SETS", "0", "0|1", LIVE},
-    {"FULL_SET_BONUS", "0", "0|1", RESTART},
+    {"FULL_SET_BONUS", "0", "0|star1|any", RESTART},
     {"MAP_TRAVEL", "0", "0|1", LIVE},   // map_travel.c: left stick click + A on a map stamp or pin travels there
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"DESCEND", "1", "0|1", LIVE},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods.c descend_apply)
