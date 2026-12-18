@@ -10,7 +10,8 @@
 //     main+0x1E0D604, 1.4.3 main+0x21D0798); OneShotWmResetWeatherForFlowchart (1.2.1 main+0x1F517B0) calls
 //     resetWeather(world, immediate) (1.2.1 main+0x1E0D714, 1.4.3 main+0x21D0814). The type goes into the world
 //     manager's request buffer (+0x1618 of the buffer in use) and stays there until a reset writes -1 back, so a forced
-//     weather holds without the game's forecast replacing it. The types follow the game's enum string (1.2.1
+//     weather holds without the game's forecast replacing it; only fast travel's landing brings the area's own weather
+//     back for a while, which apply answers with immediate asks. The types follow the game's enum string (1.2.1
 //     main+0x4302F91): Bluesky 0, Cloudy 1, Rain 2, HeavyRain 3, Snow 4, HeavySnow 5, ThunderStorm 6, ThunderRain 7,
 //     BlueskyRain 8 (CaveRain and SuperHeavySnow follow and are not offered).
 //   - ExecuteWmSetBloodyMoonTransitionForTimeline (1.2.1 main+0x1E08810, 1.4.3 main+0x248D670), the cutscene node that
@@ -28,6 +29,7 @@
 // too, but the save's load sets its own time and weather. A forced weather and the sky are asked again every
 // REAPPLY_READS reads, in case an event of the game reset them; the hour is set again only when the setting changes or
 // a new world loads, since a set restarts the time manager's transition.
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -40,8 +42,10 @@
 #include "world_env.h"
 
 #define REAPPLY_READS 60   // about a second at the game's pad read rate
-#define PLAYER_READS 30
-#define TIME_SETTLE_US 2000000   // two seconds of play after a new world before its hour is set    // frame_player_actor walks the scene's actor list: not on every read
+#define PLAYER_READS 30      // frame_player_actor walks the scene's actor list: not on every read
+#define TIME_SETTLE_US 2000000   // two seconds of play after a new world before its hour is set
+#define WARP_DIST 150.0f     // Link moved this far between two looks (PLAYER_READS apart): fast travel or a warp
+#define WARP_ASK_US 25000000 // after a warp, the periodic weather asks are immediate for this much world time
 
 static const struct Game {
     uint64_t world_slot, set_time, set_weather, reset_weather, set_blood, reset_blood;
@@ -91,9 +95,12 @@ static struct {
     int time_due;      // a new world: the hour waits until the world has run TIME_SETTLE_US
     int64_t fresh_us;  // frame_step_world_us when the new world was seen (-1: before the first world clock)
     float blood;       // 0: nothing asked
+    float pos[3];      // Link's position at the last look
+    int has_pos;
+    int64_t warp_us;   // frame_step_world_us when the last warp was seen (-1: none)
     int hold;          // world_time_hold switched on by us
     unsigned version;  // cfg_version when the hold was last switched
-} st = {0, 0, 0, TIME_GAME, WEATHER_GAME, 0, -1, 0.f, 0, ~0u};
+} st = {0, 0, 0, TIME_GAME, WEATHER_GAME, 0, -1, 0.f, {0, 0, 0}, 0, -1, 0, ~0u};
 
 // setTime and setBloodyMoonRate take their value in s0: rt_call passes x registers only, so it goes into v0 first. The
 // whole Cpu is put back afterwards, as the reading thread's guest code expects its registers as it left them.
@@ -127,10 +134,14 @@ static void apply(Cpu *c, const struct Game *g, uint64_t world, int fresh) {
     }
 
     if (weather != WEATHER_GAME && (fresh || reapply || weather != st.weather)) {
-        // immediate on a change, so the menu's pick shows at once; the periodic asks fade as the game's own would
+        // immediate on a change, so the menu's pick shows at once; the periodic asks fade as the game's own would.
+        // Fast travel's landing puts the area's own forecast back in, which a fading ask takes about 20 s to replace,
+        // so for WARP_ASK_US after a warp the asks are immediate: the window is world time, as the pad is read through
+        // the load too, and covers a load of any length plus the landing.
         int now = weather != st.weather;
-        rt_call(c, MOD_MAIN_BASE + g->set_weather, 3, world, (uint64_t)weather, (uint64_t)now);
-        if (now) rt_log("world: weather forced to %s", WEATHERS[weather]);
+        if (reapply && st.warp_us >= 0 && frame_step_world_us() - st.warp_us < WARP_ASK_US) now |= 2;
+        rt_call(c, MOD_MAIN_BASE + g->set_weather, 3, world, (uint64_t)weather, (uint64_t)(now != 0));
+        if (now & 1) rt_log("world: weather forced to %s", WEATHERS[weather]);
     } else if (weather == WEATHER_GAME && st.weather != WEATHER_GAME) {
         rt_call(c, MOD_MAIN_BASE + g->reset_weather, 2, world, (uint64_t)1);
         rt_log("world: weather back to the game's forecast");
@@ -173,7 +184,20 @@ void world_env_guest(Cpu *c) {
         st.hold = hold;
     }
     st.version = version;
-    if (st.reads++ % PLAYER_READS == 0) st.seen = frame_player_actor();
+    if (st.reads++ % PLAYER_READS == 0) {
+        st.seen = frame_player_actor();
+        float p[3];
+        if (st.seen && frame_step_player_pos(p)) {
+            float dx = p[0] - st.pos[0], dy = p[1] - st.pos[1], dz = p[2] - st.pos[2];
+            if (st.has_pos && dx * dx + dy * dy + dz * dz > WARP_DIST * WARP_DIST) {
+                st.warp_us = frame_step_world_us();
+                rt_log("world: Link moved %.0f m at once (fast travel or a warp): the weather is asked again",
+                       sqrtf(dx * dx + dy * dy + dz * dz));
+            }
+            memcpy(st.pos, p, sizeof p);
+            st.has_pos = 1;
+        } else st.has_pos = 0;
+    }
     uint64_t world = LD64(MOD_MAIN_BASE + g->world_slot);   // the singleton's storage holds the manager itself
     if (!valid(world) || !st.seen) {
         st.player = 0;   // title screen or a load: everything is asked again for the next world

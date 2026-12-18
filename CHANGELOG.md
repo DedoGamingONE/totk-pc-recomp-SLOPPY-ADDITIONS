@@ -74,9 +74,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Set bonus needs (Gameplay tab):** the set bonus for wearing all three pieces of a series can ask one star on each
   piece, or no upgrade, instead of the game's two stars. Takes effect at the next start. Game 1.2.1 and 1.4.3.
 - **Time of day, weather and a Blood Moon sky (Cheats tab, World):** *Time of day* sets an hour and holds it there
-  (or holds the clock where it is), *Weather* keeps one weather everywhere (clear, cloudy, rain, heavy rain, snow,
-  heavy snow, thunderstorm, thunder and rain, sunshower) until set back to the game's, and *Blood Moon sky* tints the
-  sky the Blood Moon's red, as on the night before one rises, without starting a Blood Moon. Game 1.2.1 and 1.4.3.
+  (or holds the clock where it is), *Weather* keeps one weather everywhere, fast travel included (clear, cloudy, rain,
+  heavy rain, snow, heavy snow, thunderstorm, thunder and rain, sunshower) until set back to the game's, and *Blood
+  Moon sky* tints the sky the Blood Moon's red, as on the night before one rises, without starting a Blood Moon. Game
+  1.2.1 and 1.4.3.
 - **Ray tracing's scenery cache is measured and stays off by default (experimental feature):** at the High level
   the static world cache (`rt_static_cache`) lets the bounce light meet scenery with 33 to 56 % of its rays
   instead of 17 to 45 %, yet outdoors the picture changes by less than 1 %. It costs 0.1 to 0.5 ms of GPU time at
