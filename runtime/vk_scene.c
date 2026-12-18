@@ -48,6 +48,7 @@ static struct {
     VkSceneCam cam;
     uint64_t c4, c9;   // the camera and light blocks of the scene's lighting passes (vk_frame.h), guest addresses
     int pending;
+    int cam_done;       // this frame's camera snapshot is taken (take_camera): a frame's second job keeps prev_*
     uint64_t late_c4;   // sun shafts or motion blur are due at this frame's bloom start: the scene's c4
                         // (vk_scene_plan); 0: not due
     float reproj[16];   // VkExecJob.reproj as the scene effects' plan worked it out, kept for the late job
@@ -280,6 +281,8 @@ VkScenePassKind vk_scene_classify_pass(const VkExec *ex) {
     return SCENE_PASS_OTHER;
 }
 
+static int fill_job(VkExecJob *j);
+
 int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (pass) {
         VkPassGbuf g;
@@ -315,6 +318,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.normal = g.normal ? *g.normal : (VkExecTarget){0};
             if (g.obj_id) S.obj_id = *g.obj_id;
             S.sun = (VkExecTarget){0};
+            S.cam_done = 0;
             return 0;
         }
         // The standalone full-size R32F linearise pass right after a six-slot G-buffer pass
@@ -335,6 +339,13 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
                          (vk_scene_any_fx_active() || vk_mblur_wanted()));
             S.late_c4 = S.depth.image != VK_NULL_HANDLE && vk_scene_any_late_active() ? S.c4 : 0;
+            // Ray-traced sun shadows in the sunlight term (vk_hwrt.c vk_hwrt_sunlight): traced now, between the
+            // half-size lighting pass and this composite, which reads the sun visibility that pass wrote. The
+            // effects after the composite still run from the pending job.
+            if (S.pending && S.sun.image && vk_hwrt_sunlight_wanted() && fill_job(j)) {
+                j->kind = VK_JOB_SCENE_SUN;
+                return 1;
+            }
             return 0;
         }
         // The sun shafts and the motion blur wait for the sky, the clouds and the transparents the game draws after
@@ -366,25 +377,28 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     }
     if (!S.pending) return 0;
     S.pending = 0;
-    VkFrame fr;
-    if (!vk_frame_read(S.c4, S.c9, &fr)) return 0;
-    const float *sv = fr.sun_view;
-    float px = fr.px, py = fr.py, zfar = fr.zfar;
+    int ok = fill_job(j);
+    S.cam_done = 0;   // the frame's last job: the next one takes a new camera even without a G-buffer pass
+    return ok && vk_scene_any_fx_active();   // asked for by the motion blur alone: the camera is kept, no job is due
+}
 
+// The frame's camera, taken once a frame at its first job, so that the copy of the frame before stays that frame's
+// when a frame has two jobs (the sunlight job before the composite and the effects after it).
+static void take_camera(const VkFrame *fr) {
     // The camera snapshot the ray tracing and the history effects read (vk_scene_camera)
     if (S.cam.valid) {
         memcpy(S.cam.prev_vp, S.cam.vp, sizeof S.cam.prev_vp);
         memcpy(S.cam.prev_cam_world, S.cam.cam_world, sizeof S.cam.prev_cam_world);
         S.cam.prev_valid = 1;
     }
-    memcpy(S.cam.view, fr.view, sizeof S.cam.view);
-    memcpy(S.cam.vp, fr.view_proj, sizeof S.cam.vp);
-    memcpy(S.cam.proj, fr.proj, sizeof S.cam.proj);
-    memcpy(S.cam.cam_world, fr.cam_world, sizeof S.cam.cam_world);
-    memcpy(S.cam.cam_fwd, fr.cam_fwd, sizeof S.cam.cam_fwd);
-    memcpy(S.cam.sun_view, fr.sun_view, sizeof S.cam.sun_view);
-    memcpy(S.cam.sun_world, fr.sun_world, sizeof S.cam.sun_world);
-    S.cam.px = px; S.cam.py = py; S.cam.znear = fr.znear; S.cam.zfar = zfar;
+    memcpy(S.cam.view, fr->view, sizeof S.cam.view);
+    memcpy(S.cam.vp, fr->view_proj, sizeof S.cam.vp);
+    memcpy(S.cam.proj, fr->proj, sizeof S.cam.proj);
+    memcpy(S.cam.cam_world, fr->cam_world, sizeof S.cam.cam_world);
+    memcpy(S.cam.cam_fwd, fr->cam_fwd, sizeof S.cam.cam_fwd);
+    memcpy(S.cam.sun_view, fr->sun_view, sizeof S.cam.sun_view);
+    memcpy(S.cam.sun_world, fr->sun_world, sizeof S.cam.sun_world);
+    S.cam.px = fr->px; S.cam.py = fr->py; S.cam.znear = fr->znear; S.cam.zfar = fr->zfar;
     S.cam.valid = 1;
     if (!S.logged_cam && fabsf(S.cam.cam_world[0]) + fabsf(S.cam.cam_world[2]) > 1.0f) {
         S.logged_cam = 1;
@@ -392,12 +406,22 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
                S.cam.cam_world[0], S.cam.cam_world[1], S.cam.cam_world[2],
                S.cam.cam_fwd[0], S.cam.cam_fwd[1], S.cam.cam_fwd[2],
                S.cam.sun_world[0], S.cam.sun_world[1], S.cam.sun_world[2]);
-        if (fr.light_ok)
-            rt_log("vk_scene: the light block gives the sun's light as %.2f %.2f %.2f", fr.sun_color[0],
-                   fr.sun_color[1], fr.sun_color[2]);
+        if (fr->light_ok)
+            rt_log("vk_scene: the light block gives the sun's light as %.2f %.2f %.2f", fr->sun_color[0],
+                   fr->sun_color[1], fr->sun_color[2]);
         else
             rt_log("vk_scene: no light block bound at the lighting passes (fragment slot 6, %#x bytes)", VK_C9_BYTES);
     }
+}
+
+// A scene-effects job from the camera block of the frame (S.c4) and the targets seen so far. 0 when the block
+// cannot be read.
+static int fill_job(VkExecJob *j) {
+    VkFrame fr;
+    if (!vk_frame_read(S.c4, S.c9, &fr)) return 0;
+    const float *sv = fr.sun_view;
+    float px = fr.px, py = fr.py, zfar = fr.zfar;
+    if (!S.cam_done) S.cam_done = 1, take_camera(&fr);
 
     float w = (float)S.scene.width, h = (float)S.scene.height;
     memset(j, 0, sizeof *j);
@@ -442,7 +466,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         S.reproj_near = fw > 0.05f && fabsf(fx) < 0.5f * fw && fabsf(fy) < 0.5f * fw &&
                         dx * dx + dy * dy + dz * dz < 16.0f;
     }
-    return vk_scene_any_fx_active();   // asked for by the motion blur alone: the camera is kept, no job is due
+    return 1;
 }
 
 VkImageView vk_scene_normal_view(const VkExecTarget *n, const VkExecTarget *scene) {
@@ -549,6 +573,12 @@ void vk_scene_exec(VkExec *ex, const VkExecJob *j) {
     if (j && j->kind == VK_JOB_SCENE_LATE) {
         vk_exec_barrier(ex);
         for (size_t i = 0; i < sizeof late / sizeof late[0]; i++) late[i].exec(ex, j);
+        vk_exec_draw_new_cb(ex);
+        return;
+    }
+    if (j && j->kind == VK_JOB_SCENE_SUN) {   // before the lighting composite: the trace and the sunlight term only
+        vk_exec_barrier(ex);
+        vk_hwrt_sunlight(ex, j);
         vk_exec_draw_new_cb(ex);
         return;
     }

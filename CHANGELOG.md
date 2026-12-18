@@ -76,6 +76,10 @@ The latest setup includes the features below. Each dated entry records what chan
   On the frame a menu opens, the beams took their colour from the wrong one of the game's small light cubes. They
   now read only the right one. The flood did not appear on our test GPUs, so if you still see it, please say so on
   issue #193.
+- **Ray-traced sun shadows take away sunlight only (experimental, off by default):** a ray-traced sun shadow used
+  to darken the finished picture, which also dimmed sky light, lamps and glowing surfaces inside it. The shadow
+  now goes into the game's own sunlight before the game adds up its lighting, so it removes direct sunlight and
+  nothing else, as the game's own shadows do. `hwrt_sunlight = 0` shows the old behaviour for comparison.
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows

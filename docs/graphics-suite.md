@@ -256,7 +256,7 @@ is too coarse for.
 - `hwrt = rtao | shadows | both`; the mode needs a restart. The strength, softness and shadow reach are live.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
   `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
-  default **60**), `hwrt_temporal` (default **1**, live) and `hwrt_gi`.
+  default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default **1**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
   2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
   (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and
@@ -279,6 +279,19 @@ is too coarse for.
   (0.19 to 0.32 ms in the village and temple scenes); a bake costs 0.3 to 0.6 ms of GPU time and runs at most every
   fourth frame while the camera moves, about every tenth at rest, so 0.03 to 0.16 ms a frame on average; 140 MiB
   of VRAM. The "vk_hwrt: static cells" log line gives the cells' fill.
+- **Sun shadows inside the game's sunlight** (`hwrt_sunlight`, on by default, live; `hwrt_sunlight.frag`,
+  `vk_hwrt_sunlight` in `runtime/vk_hwrt.c`). The game's half-size lighting pass leaves the sun's visibility in the
+  alpha of its first target, and its lighting composite multiplies only direct sunlight by it. Ray tracing therefore
+  runs when that composite pass begins (job `VK_JOB_SCENE_SUN`, planned in `runtime/vk_scene.c`), and one
+  full-screen pass writes the ray-traced visibility, filtered over 5x5 half-size pixels with a depth weight, into
+  that alpha with a minimum blend: the result is the darker of the game's shadow map and the rays, and a ray-traced
+  shadow takes away direct sunlight only. Sky light, the game's lamps and glowing surfaces keep their
+  brightness. The pass after the composite then adds only the ambient occlusion. `hwrt_sunlight = 0` gives the
+  older behaviour, which multiplied the lit colour by as little as 0.42 (at the default strength) and so dimmed those
+  too; a frame whose composite pass is not recognised falls back to it. The "vk_hwrt: sunlight" log line counts
+  both kinds of frame, and `hwrt_debug = 22` writes 0 into the alpha everywhere: the picture without direct
+  sunlight shows that the pass reaches the game's sunlight. **Cost:** the same trace at an earlier point in the
+  frame plus one half-size full-screen pass.
 - **Grass and flowers cast nothing.** Blades shading each other streaked the grass dark, and because they sway the
   streaks flickered whenever the camera moved. The capture knows which draws are the ground or grow on it (their
   position reads no object's own blocks), and of those the compactor marks the small narrow triangles (under
