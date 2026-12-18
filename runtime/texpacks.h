@@ -29,6 +29,17 @@ void texpacks_import_start(const char *type_name);
 void texpacks_import_file(const char *path);
 TexPacksState texpacks_import_state(char *text, size_t cap, uint64_t *seconds);
 
+// "Make a 1440p copy": writes the pack whose RomFS is romfs (mod folder name) into the mods folder as the mod
+// texpacks_copy_name gives, on a thread of its own. Textures over 1440 pixels lose their largest mip levels
+// (texpack_scale.c); every other file is a hard link to the pack's own, or a copy where the drive cannot link. The
+// pack itself is not changed. 0 when a copy is already running.
+int texpacks_scale_start(const char *romfs, const char *name);
+// The copy's state (TEXPACKS_UNPACKING while it runs); text (may be NULL) gets the folder made (DONE) or why it
+// failed (FAILED); done and total (may be NULL) the files written so far and the pack's file count.
+TexPacksState texpacks_scale_state(char *text, size_t cap, uint64_t *done, uint64_t *total);
+// The copy's folder name for a pack folder named name: "<name> (1440p)".
+void texpacks_copy_name(const char *name, char *out, size_t cap);
+
 #ifdef __cplusplus
 }
 #endif

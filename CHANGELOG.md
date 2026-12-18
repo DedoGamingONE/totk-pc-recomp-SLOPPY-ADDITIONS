@@ -64,6 +64,12 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **1440p texture pack.** **Make a 1440p copy** on the Texture packs tab writes a copy of the HDPacks 4K pack whose
+  textures are at most 1440 pixels: 3.7 GB of textures instead of 6.6 GB, about 0.8 GiB of new disk space, and the
+  4K pack stays as it is. [Texture packs](docs/mods.md#hd-texture-packs)
+
 ## 1.6.0 — 2026-12-18
 
 In short: the F1 settings menu is rebuilt into 16 pages with Find a setting (Ctrl+F); the companion gets a save editor and options for TKMM mods; travel to a map stamp and teleport to the free camera; game 1.2.1 can use more than 4 GiB of texture memory, so the 4K pack with ZGW no longer stops on the title screen; ZGW keeps its text in every game language; experimental hardware ray tracing becomes Low, Medium or High with shadows, sky light and bounce light; and light beams no longer flood menus with one colour.

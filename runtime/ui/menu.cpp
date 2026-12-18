@@ -3692,6 +3692,49 @@ static void rows_texpacks_installed(char *line, char *desc) {
     if (mods_changed()) opt_text(UI_MENU_AFTER_RESTART);
 }
 
+// The 4K pack's 1440p copy (texpacks.c texpacks_scale_start): the button that makes it, its progress, and once it is
+// made, which folder it is. The copy is a new mod, read at the next start; when it is done the 4K pack is switched off
+// here, once, so the two do not both load. hd: the 4K pack; line: the caller's buffer of cap bytes.
+static void texpacks_scale_rows(const ModInfo *hd, char *line, size_t cap) {
+    char copy[300], state[1024];
+    texpacks_copy_name(hd->name, copy, sizeof copy);
+    uint64_t done = 0, total = 0;
+    TexPacksState st = texpacks_scale_state(state, sizeof state, &done, &total);
+    static bool switched;   // the 4K pack was switched off after this run's copy
+    if (st == TEXPACKS_DONE && !switched) {
+        switched = true;
+        for (int i = 0; i < mods_count(); i++)
+            if (mods_at(i) == hd && hd->enabled) {
+                mods_set_enabled(i, 0);
+                opt_save_soon();
+            }
+    }
+    const ModInfo *have = nullptr;
+    for (int i = 0; i < mods_count() && !have; i++)
+        if (!strcmp(mods_at(i)->name, copy)) have = mods_at(i);
+    if (have && st == TEXPACKS_IDLE) {
+        snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_HAVE), have->name);
+        opt_text_str(line);
+        return;
+    }
+    char value[48] = "";
+    if (st == TEXPACKS_UNPACKING && total) snprintf(value, sizeof value, "%llu%%", (unsigned long long)(done * 100 / total));
+    else if (st == TEXPACKS_UNPACKING) snprintf(value, sizeof value, "...");
+    // Test hook: TOTK_TEXPACK_SCALE=1 presses the button once, the first time this row is drawn (TOTK_MENU_TEST).
+    static bool test_scale;
+    bool press = !test_scale && getenv("TOTK_TEXPACK_SCALE") && *getenv("TOTK_TEXPACK_SCALE") == '1';
+    test_scale = true;
+    if ((opt_button("##tp_scale", UI_MENU_TP_SCALE, UI_MENU_TP_SCALE_DESC, value) || press) &&
+        st != TEXPACKS_UNPACKING && st != TEXPACKS_DONE)
+        texpacks_scale_start(hd->romfs, hd->name);
+    line[0] = 0;
+    if (st == TEXPACKS_UNPACKING)
+        snprintf(line, cap, menu_text(UI_MENU_TP_SCALING), (unsigned long long)done, (unsigned long long)total);
+    if (st == TEXPACKS_DONE) snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_DONE), state);
+    if (st == TEXPACKS_FAILED) snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_FAILED), state);
+    if (line[0]) opt_text_str(line, st == TEXPACKS_FAILED);
+}
+
 // ---- Texture packs: the HD texture packs among the mods (texpacks.c), where to get the 4K pack and the import of its
 // downloaded archive into the mods folder, and the memory settings a pack leans on. Switches apply at the next start.
 static void tab_texpacks(float scale) {
@@ -3721,6 +3764,7 @@ static void tab_texpacks(float scale) {
         snprintf(line, sizeof line, menu_text(hd->enabled ? UI_MENU_TP_HD_ON : UI_MENU_TP_HD_OFF), hd->name,
                  (unsigned long long)(hd->texture_grow_kib >> 10));
         opt_text_str(line);
+        texpacks_scale_rows(hd, line, sizeof line);
     }
     if (opt_button("##tp_get", UI_MENU_TP_GET, UI_MENU_TP_GET_DESC)) plat_open_url(TEXPACKS_HD_URL);
     uint64_t secs = 0;
