@@ -1635,7 +1635,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "名称",
     [UI_MENU_ARMOR_NAME_DESC] = "自定义套装名称：输入后按Enter；名称留空则恢复为防具决定的名称（三件同一系列时为身体防具的名称）。",
     [UI_MENU_ARMOR_AUTO] = "自动穿上",
-    [UI_MENU_ARMOR_AUTO_DESC] = "林克在该地点时自动穿上套装，离开时换回之前的装扮；若期间换过衣服则不换回。",
+    [UI_MENU_ARMOR_AUTO_DESC] = "在此期间自动穿上套装（在地底时、在没有防护林克会太冷或太热的地方时，或在 21:00 至 5:00 的夜间），结束时换回之前的装扮；若期间换过衣服则不换回。多种情况同时成立时，依次以地底、寒冷、炎热、夜间为先。",
     [UI_MENU_ARMOR_AUTO_NEVER] = "从不",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "在地底时",
     [UI_MENU_ARMOR_CLEAR] = "清空此套装",
@@ -1689,6 +1689,9 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "已制作“%s”并关闭 4K 纹理包。请重启游戏",
     [UI_MENU_TP_SCALE_FAILED] = "1440p 副本制作失败：%s",
     [UI_MENU_TP_SCALE_HAVE] = "1440p 副本已安装为“%s”。可在“已安装的纹理包”中在它与 4K 纹理包之间切换；请保持其中一个开启。",
+    [UI_MENU_ARMOR_AUTO_COLD] = "寒冷时",
+    [UI_MENU_ARMOR_AUTO_HOT] = "炎热时",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "夜间",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -3131,7 +3134,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "名稱",
     [UI_MENU_ARMOR_NAME_DESC] = "自訂套裝名稱：輸入後按Enter；名稱留空則恢復為防具決定的名稱（三件同一系列時為身體防具的名稱）。",
     [UI_MENU_ARMOR_AUTO] = "自動穿上",
-    [UI_MENU_ARMOR_AUTO_DESC] = "林克在該地點時自動穿上套裝，離開時換回之前的裝扮；若期間換過衣服則不換回。",
+    [UI_MENU_ARMOR_AUTO_DESC] = "在此期間自動穿上套裝（在地底時、在沒有防護林克會太冷或太熱的地方時，或在 21:00 至 5:00 的夜間），結束時換回之前的裝扮；若期間換過衣服則不換回。多種情況同時成立時，依次以地底、寒冷、炎熱、夜間為先。",
     [UI_MENU_ARMOR_AUTO_NEVER] = "永不",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "在地底時",
     [UI_MENU_ARMOR_CLEAR] = "清空此套裝",
@@ -3185,6 +3188,9 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "已製作「%s」並關閉 4K 材質包：重新啟動遊戲以載入",
     [UI_MENU_TP_SCALE_FAILED] = "1440p 副本製作失敗：%s",
     [UI_MENU_TP_SCALE_HAVE] = "1440p 副本已安裝為「%s」。可在「已安裝材質包」中在它與 4K 材質包之間切換；請保持其中一個開啟。",
+    [UI_MENU_ARMOR_AUTO_COLD] = "寒冷時",
+    [UI_MENU_ARMOR_AUTO_HOT] = "炎熱時",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "夜間",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -4844,7 +4850,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "名前",
     [UI_MENU_ARMOR_NAME_DESC] = "セットの好きな名前：入力してEnterを押します。空にすると防具から決まる名前に戻ります（3つが同じシリーズなら体の防具の名前）。",
     [UI_MENU_ARMOR_AUTO] = "自動で着る",
-    [UI_MENU_ARMOR_AUTO_DESC] = "リンクがその場所にいる間はセットを自動で着て、出ると前の服装に戻します。途中で着替えた場合は戻しません。",
+    [UI_MENU_ARMOR_AUTO_DESC] = "その間はセットを自動で着て（地底にいるとき、防具なしではリンクに寒すぎる・暑すぎる場所にいるとき、または21:00から5:00の夜）、終わると前の服装に戻します。途中で着替えた場合は戻しません。複数当てはまるときは、地底、寒さ、暑さ、夜の順に優先されます。",
     [UI_MENU_ARMOR_AUTO_NEVER] = "しない",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "地底にいるとき",
     [UI_MENU_ARMOR_CLEAR] = "このセットを消去",
@@ -4898,6 +4904,9 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "「%s」を作成し、4Kパックをオフにしました。ゲームを再起動して読み込んでください",
     [UI_MENU_TP_SCALE_FAILED] = "1440p用のコピーに失敗しました：%s",
     [UI_MENU_TP_SCALE_HAVE] = "1440p用のコピーを「%s」としてインストールしました。「インストール済みのテクスチャパック」でこれと4Kパックを切り替えられます。どちらか一方はオンにしてください。",
+    [UI_MENU_ARMOR_AUTO_COLD] = "寒いとき",
+    [UI_MENU_ARMOR_AUTO_HOT] = "暑いとき",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "夜",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -6555,7 +6564,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "이름",
     [UI_MENU_ARMOR_NAME_DESC] = "세트에 붙일 이름: 입력하고 Enter를 누르세요. 비워 두면 방어구에서 정해지는 이름으로 돌아갑니다(세 개가 같은 시리즈면 몸 방어구의 이름).",
     [UI_MENU_ARMOR_AUTO] = "자동으로 입기",
-    [UI_MENU_ARMOR_AUTO_DESC] = "링크가 그 장소에 있는 동안 세트를 자동으로 입고, 떠나면 전에 입던 옷으로 돌아갑니다. 그 사이에 옷을 갈아입었다면 돌아가지 않습니다.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "그 동안 세트를 자동으로 입고(지저에 있을 때, 보호 없이는 링크에게 너무 춥거나 더운 곳에 있을 때, 또는 21:00부터 5:00까지의 밤), 끝나면 전에 입던 옷으로 돌아갑니다. 그 사이에 옷을 갈아입었다면 돌아가지 않습니다. 여러 경우가 겹치면 지저가 먼저이고, 그다음은 추위, 더위, 밤 순입니다.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "안 함",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "지저에서",
     [UI_MENU_ARMOR_CLEAR] = "이 세트 지우기",
@@ -6609,6 +6618,9 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "\"%s\"을(를) 만들고 4K 팩을 껐습니다. 게임을 다시 시작하여 적용하세요",
     [UI_MENU_TP_SCALE_FAILED] = "1440p용 사본을 만들지 못했습니다: %s",
     [UI_MENU_TP_SCALE_HAVE] = "1440p용 사본이 \"%s\"(으)로 설치되었습니다. 설치된 텍스처 팩에서 이 사본과 4K 팩을 전환하세요. 둘 중 하나는 켜 두세요.",
+    [UI_MENU_ARMOR_AUTO_COLD] = "추울 때",
+    [UI_MENU_ARMOR_AUTO_HOT] = "더울 때",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "밤에",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -8181,7 +8193,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Tên",
     [UI_MENU_ARMOR_NAME_DESC] = "Tên riêng cho bộ: gõ tên và nhấn Enter; tên trống sẽ trở về tên do các món tạo ra (tên của áo khi cả ba cùng một dòng).",
     [UI_MENU_ARMOR_AUTO] = "Tự động mặc",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Tự mặc bộ khi Link ở nơi đó, và mặc lại trang phục trước đó khi rời đi, trừ khi bạn đã thay đồ trong lúc đó.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Tự mặc bộ trong khi điều đó còn đúng (ở Lòng Đất, nơi quá lạnh hoặc quá nóng với Link nếu không có đồ bảo vệ, hoặc ban đêm từ 21:00 đến 5:00), và mặc lại trang phục trước đó khi nó kết thúc, trừ khi bạn đã thay đồ trong lúc đó. Khi nhiều trường hợp cùng đúng, Lòng Đất được ưu tiên trước, rồi đến lạnh, nóng và ban đêm.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Không bao giờ",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Ở Lòng Đất",
     [UI_MENU_ARMOR_CLEAR] = "Xóa bộ này",
@@ -8235,4 +8247,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "Đã tạo “%s” và tắt gói 4K. Hãy khởi động lại trò chơi.",
     [UI_MENU_TP_SCALE_FAILED] = "Tạo bản sao 1440p thất bại: %s",
     [UI_MENU_TP_SCALE_HAVE] = "Đã cài bản sao 1440p là “%s”. Chuyển giữa nó và gói 4K ở mục Gói đã cài; giữ một trong hai được bật.",
+    [UI_MENU_ARMOR_AUTO_COLD] = "Khi lạnh",
+    [UI_MENU_ARMOR_AUTO_HOT] = "Khi nóng",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "Ban đêm",
 };

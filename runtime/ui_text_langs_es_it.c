@@ -1830,7 +1830,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nombre",
     [UI_MENU_ARMOR_NAME_DESC] = "Un nombre propio para el conjunto: escríbelo y pulsa Intro; un nombre vacío vuelve al que dan las piezas (el del torso si las tres son de la misma serie).",
     [UI_MENU_ARMOR_AUTO] = "Ponerse automáticamente",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Pone el conjunto por sí solo mientras Link está en ese lugar, y la ropa que llevaba antes al salir, salvo que te hayas cambiado entretanto.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Pone el conjunto por sí solo mientras dure (en el Subsuelo, donde hace demasiado frío o calor para Link sin protección, o de noche de 21:00 a 5:00), y la ropa que llevaba antes al terminar, salvo que te hayas cambiado entretanto. Si se dan varios casos, primero va el Subsuelo, luego el frío, el calor y la noche.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nunca",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "En el Subsuelo",
     [UI_MENU_ARMOR_CLEAR] = "Vaciar conjunto",
@@ -1884,6 +1884,9 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "Se creó \"%s\" y se desactivó el paquete 4K: reinicie el juego para cargarlo",
     [UI_MENU_TP_SCALE_FAILED] = "La copia 1440p falló: %s",
     [UI_MENU_TP_SCALE_HAVE] = "Copia 1440p instalada como \"%s\". Cambie entre ella y el paquete 4K en Paquetes de texturas instalados; deje uno de los dos activado.",
+    [UI_MENU_ARMOR_AUTO_COLD] = "Con frío",
+    [UI_MENU_ARMOR_AUTO_HOT] = "Con calor",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "De noche",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3712,7 +3715,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nome",
     [UI_MENU_ARMOR_NAME_DESC] = "Un nome a scelta per il set: scrivilo e premi Invio; un nome vuoto torna a quello dato dai pezzi (il nome del busto se tutti e tre sono della stessa serie).",
     [UI_MENU_ARMOR_AUTO] = "Indossa automaticamente",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Indossa il set da solo finché Link è in quel luogo, e rimette gli abiti di prima quando ne esce, a meno che tu non ti sia cambiato nel frattempo.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Indossa il set da solo finché dura (nel Sottosuolo, dove fa troppo freddo o troppo caldo per Link senza protezione, o di notte dalle 21:00 alle 5:00), e rimette gli abiti di prima quando finisce, a meno che tu non ti sia cambiato nel frattempo. Se valgono più casi, prima viene il Sottosuolo, poi freddo, caldo e notte.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Mai",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Nel Sottosuolo",
     [UI_MENU_ARMOR_CLEAR] = "Svuota questo set",
@@ -3766,6 +3769,9 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "Creato \"%s\" e disattivato il pacchetto 4K: riavviare il gioco per caricarlo",
     [UI_MENU_TP_SCALE_FAILED] = "Copia 1440p non riuscita: %s",
     [UI_MENU_TP_SCALE_HAVE] = "Copia 1440p installata come \"%s\". Passa da essa al pacchetto 4K in Pacchetti di texture installati; tienine attivo uno.",
+    [UI_MENU_ARMOR_AUTO_COLD] = "Al freddo",
+    [UI_MENU_ARMOR_AUTO_HOT] = "Al caldo",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "Di notte",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -5590,7 +5596,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Naam",
     [UI_MENU_ARMOR_NAME_DESC] = "Een eigen naam voor de set: typ hem en druk op Enter; een lege naam gaat terug naar de naam die de delen geven (de naam van het lichaamsdeel als alle drie tot één serie horen).",
     [UI_MENU_ARMOR_AUTO] = "Automatisch aantrekken",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Trekt de set vanzelf aan zolang Link op die plek is, en de kleding die hij eerst droeg weer aan als hij vertrekt, tenzij je tussendoor andere kleding hebt aangetrokken.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Trekt de set vanzelf aan zolang dat duurt (in het Nederrijk, waar het te koud of te heet is voor Link zonder bescherming, of 's nachts van 21:00 tot 5:00), en de kleding die hij eerst droeg weer aan als het voorbij is, tenzij je tussendoor andere kleding hebt aangetrokken. Geldt er meer dan één, dan gaat het Nederrijk voor, daarna kou, hitte en nacht.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nooit",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "In het Nederrijk",
     [UI_MENU_ARMOR_CLEAR] = "Set leegmaken",
@@ -5644,4 +5650,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SCALE_DONE] = "\"%s\" gemaakt en het 4K-pakket uitgeschakeld: start het spel opnieuw om het te laden",
     [UI_MENU_TP_SCALE_FAILED] = "De 1440p-kopie is mislukt: %s",
     [UI_MENU_TP_SCALE_HAVE] = "1440p-kopie geïnstalleerd als \"%s\". Wissel tussen de kopie en het 4K-pakket onder Geïnstalleerde texturenpakketten; laat er één van beide aan.",
+    [UI_MENU_ARMOR_AUTO_COLD] = "In de kou",
+    [UI_MENU_ARMOR_AUTO_HOT] = "In de hitte",
+    [UI_MENU_ARMOR_AUTO_NIGHT] = "'s Nachts",
 };
