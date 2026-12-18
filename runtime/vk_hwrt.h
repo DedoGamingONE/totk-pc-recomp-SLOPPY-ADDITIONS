@@ -1,4 +1,4 @@
-// Tier 2 Experimental Hardware Ray Tracing (Milestone 6 — opt-in, restart required).
+// Tier 2 Experimental Hardware Ray Tracing (Milestone 6 — opt-in; set up at start, so turning it on needs a restart).
 // Captures TotK's G-buffer clip-space triangles via per-draw disjoint VK_EXT_transform_feedback slices,
 // compacts them into exact view-space triangles, builds a dynamic per-frame BLAS + TLAS
 // (VK_KHR_acceleration_structure), and traces hardware-accelerated RT Sun Shadows + Hardware RTAO via VK_KHR_ray_query.
@@ -13,7 +13,11 @@ typedef struct VkExec VkExec;
 typedef struct VkExecJob VkExecJob;
 
 int  vk_hwrt_supported(void);                     // 1 if GPU has ray_query + accel_struct + xfb + buffer_device_address
-int  vk_hwrt_xfb_enabled(void);                   // startup-constant: 1 when TOTK_HWRT != off and GPU supports it
+int  vk_hwrt_xfb_enabled(void);                   // startup-constant: 1 when TOTK_HWRT was not off at start and the GPU supports it
+// The menu's ray tracing levels (rt_preset). apply: writes the settings the level "off", "low", "medium" or "high"
+// stands for (cfg_set, not saved); 0 for any other name. current: the level the settings add up to, "custom" when none.
+int  vk_hwrt_preset_apply(const char *name);
+const char *vk_hwrt_preset_current(void);
 int  vk_hwrt_wanted(void);                        // 1 when HWRT is enabled and strength > 0 or debug > 0
 int  vk_hwrt_pass_prepare(VkExec *ex);            // before vkCmdBeginRendering: clears XFB ring on frame start, arms pass
 void vk_hwrt_alpha_stats(uint64_t *draws, uint64_t *alpha_state, uint64_t *scan_kill, uint64_t *flagged);

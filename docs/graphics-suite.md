@@ -261,11 +261,28 @@ outside the view, and the **static cell cache** (`rt_static_cache`), which remem
 has looked at. The game's own shadow map shades what the camera cannot see; the rays add the contact detail that map
 is too coarse for.
 
-- `hwrt = rtao | shadows | both`; the mode needs a restart. The strength, softness and shadow reach are live.
-- **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
-  `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
-  default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default **1**, live), `hwrt_sky` (0..100,
-  default **60**, live), `rtgi` (0..300, default **0**, live) and `hwrt_gi`.
+- **Levels:** the **Hardware ray tracing** row on the **Lighting** tab picks one of three combinations of the
+  settings below. The group is left out of the menu on a graphics card without ray queries (the Steam Deck among
+  them).
+
+  | Level | Settings | What it adds | GPU cost over Off |
+  | --- | --- | --- | --- |
+  | Low | `hwrt = shadows`, `hwrt_sky = 0`, `rtgi = 0` | sun shadows with contact detail, shadows for placed lights | 1.2 ms |
+  | Medium | `hwrt = both`, `hwrt_sky = 60`, `rtgi = 0` | ambient occlusion, sky visibility in the ambient light | 2.1 to 2.5 ms |
+  | High | `hwrt = both`, `hwrt_sky = 60`, `rtgi = 100` | bounce light from the world light probes | 2.2 to 2.5 ms |
+
+  Measured 2026-12-17 on an RTX 4090 at a 1600x900 scene, village and palm grove, one run each; the frame without
+  ray tracing took 2.2 ms there. The rows under the level change the parts one by one, and a combination that is none
+  of the three shows as **Custom**. `rt_preset` in `totk.ini` is the menu's record of the level: the game reads the
+  settings themselves (`vk_hwrt_preset_apply` and `vk_hwrt_preset_current` in `runtime/vk_hwrt.c`).
+- `hwrt = rtao | shadows | both`. Ray tracing is set up when the game starts, so turning it on from off needs a
+  restart; started with it on, the four values of `hwrt` and every level switch at once, and `off` idles it. The
+  strength, softness and shadow reach are live.
+- **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
+  `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_lights` (default **1**,
+  live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
+  `hwrt_shadow_dist` (20..150 m, default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default
+  **1**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
   2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
   (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and
@@ -392,9 +409,16 @@ is too coarse for.
   temporal pass off than with ray tracing off, and 9 % and 8 % lower with the pass on. Single runs of the same
   setting differ by about 10 % with the weather, so the result with the pass reads as "no more flicker than without
   ray tracing". No trail shows behind a walking character.
-- **Still open.** Measured in two scenes on one graphics card. Whether characters are captured with their
-  current pose is not checked. The [Lighting tab](settings-gallery.md#lighting) still marks hardware ray tracing
-  as broken until that is done.
+- **Captured scene, checked.** Characters are captured as moving characters: in the village 83 draws with about
+  114,000 triangles a frame are skinned, and their pose is the frame's own because the capture takes the positions
+  after skinning. The game draws its terrain a second time in a later pass, and that copy is captured too: 2 to 3 %
+  of the triangles the rays use (13,800 of 407,000 in the village), worth 0.06 ms at most, left as it is.
+- **Cost.** About 1.4 ms of GPU time a frame with `hwrt = both` at 1080p on an RTX 4090 (1.46 ms village, 1.31 ms
+  palm grove; building the acceleration structure is 0.78 ms of it, the trace 0.29 to 0.36 ms).
+- **Still open.** Measured in two scenes on one graphics card. It adds sun shadows and ambient occlusion only: no
+  reflections and no global illumination. Animated objects have no motion input for the temporal pass. The
+  [Lighting tab](settings-gallery.md#lighting) marks hardware ray tracing as experimental, and it stays off by
+  default.
 
 ### Hardware MSAA
 
@@ -505,8 +529,8 @@ MSAA and the half-resolution GI denoise accounted for most of the additional GPU
 
 ## Known issues
 
-- **Hardware ray tracing** still causes flickering shadows. Release 1.4 restored missing static geometry,
-  but the [Lighting tab](settings-gallery.md#lighting) marks the feature as broken in 1.4.3.
+- **Hardware ray tracing** is experimental and off by default. Its flicker is fixed (see
+  [Hardware ray tracing](#hardware-ray-tracing-experimental), "Flicker, measured" and "Still open").
 - **Shadow maps and grass range** share a memory budget with textures. The old recommendation to stay at or
   below 1536 came from a boot crash on an earlier build. Check the [current limits](#settings) for your game
   update. Leave **Extra texture heap** at **0** for [HDPacks](mods.md#hd-texture-packs).

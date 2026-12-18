@@ -107,6 +107,40 @@ static int parse_mode(const char *v) {
     return 0;
 }
 
+// The levels of the menu's ray tracing row (rt_preset): the mode, the sky visibility's strength and the bounce light's
+// each stands for. Off turns the mode off and leaves the other two as they are.
+static const struct { const char *name, *mode; int sky, gi; } RT_LEVELS[] = {
+    {"low", "shadows", 0, 0}, {"medium", "both", 60, 0}, {"high", "both", 60, 100}};
+
+int vk_hwrt_preset_apply(const char *name) {
+    if (!name) return 0;
+    if (!strcmp(name, "off")) {
+        cfg_set("TOTK_HWRT", "off");
+        return 1;
+    }
+    for (size_t i = 0; i < sizeof RT_LEVELS / sizeof RT_LEVELS[0]; i++) {
+        if (strcmp(name, RT_LEVELS[i].name)) continue;
+        char v[16];
+        cfg_set("TOTK_HWRT", RT_LEVELS[i].mode);
+        snprintf(v, sizeof v, "%d", RT_LEVELS[i].sky);
+        cfg_set("TOTK_HWRT_SKY", v);
+        snprintf(v, sizeof v, "%d", RT_LEVELS[i].gi);
+        cfg_set("TOTK_RTGI", v);
+        return 1;
+    }
+    return 0;
+}
+
+const char *vk_hwrt_preset_current(void) {
+    const char *m = cfg_value("TOTK_HWRT");
+    if (!parse_mode(m)) return "off";
+    const char *kv = cfg_value("TOTK_HWRT_SKY");
+    int sky = kv && *kv ? (int)(atof(kv) + 0.5) : 60, gi = (int)(cfg_double("TOTK_RTGI") + 0.5);
+    for (size_t i = 0; i < sizeof RT_LEVELS / sizeof RT_LEVELS[0]; i++)
+        if (!strcmp(m, RT_LEVELS[i].mode) && sky == RT_LEVELS[i].sky && gi == RT_LEVELS[i].gi) return RT_LEVELS[i].name;
+    return "custom";
+}
+
 int vk_hwrt_supported(void) {
     VkCtx *c = vk_ctx();
     return c && c->has_ray_query && c->has_accel_struct && c->has_transform_feedback && c->has_buffer_device_address;
@@ -144,7 +178,9 @@ static HwrtSnap read_snap(void) {
         plat_mutex_lock(&P.lock);
         if (P.seen != v) {
             HwrtSnap *s = &P.snap[!P.cur];
-            s->mode = mode;
+            // Armed at start, the parts follow the setting: shadows, occlusion, both, or none (the capture idles).
+            // Not armed, nothing was set up to capture the scene and the setting waits for a restart.
+            s->mode = mode ? parse_mode(cfg_value("TOTK_HWRT")) : 0;
             s->strength = clampf((float)cfg_double("TOTK_HWRT_STRENGTH"), 0.0f, 150.0f) / 100.0f;
             s->softness = clampf((float)cfg_double("TOTK_HWRT_SOFTNESS"), 0.0f, 100.0f) / 100.0f;
             s->static_cache = cfg_bool("TOTK_RT_STATIC_CACHE");

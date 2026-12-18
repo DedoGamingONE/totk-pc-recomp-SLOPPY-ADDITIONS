@@ -566,6 +566,7 @@ static const char *const known[] = {
     "RT_ALPHA_CUT",
     "RT_ALPHA_TEST",
     "RT_MV",
+    "RT_PRESET",
     "RT_STATIC_CACHE",
     "RUMBLE",
     "RUMBLE_CURVE",
@@ -1073,6 +1074,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"RT_ALPHA_CUT", "display"},
     {"RT_ALPHA_TEST", "display"},
     {"RT_MV", "display"},
+    {"RT_PRESET", "display"},
     {"RT_STATIC_CACHE", "display"},
     // The port's own switches are the [cheats] section totk.ini.example documents for them; without a row here cfg_save
     // writes them under whatever section it happens to be in (they landed in [diagnostics] before this).
@@ -1507,7 +1509,10 @@ static const CfgMeta metas[] = {
     {"WORLD_LIGHT_COLOR", "warm", "warm|white|cool|red|green|blue|purple", LIVE},
     {"WORLD_LIGHT_RADIUS", "10", "2..30", LIVE},
     {"WORLD_LIGHT_SHADOWS", "1", "0|1", LIVE},
-    {"HWRT", "off", "off|rtao|shadows|both", RESTART},
+    // Both live: ray tracing set up at start changes its parts at once; turning it on from off waits for a restart,
+    // which the menu says on the row (ui/menu.cpp tab_lighting)
+    {"RT_PRESET", "off", "off|low|medium|high|custom", LIVE},
+    {"HWRT", "off", "off|rtao|shadows|both", LIVE},
     {"HWRT_STRENGTH", "100", "0..150", LIVE},
     {"HWRT_SOFTNESS", "35", "0..100", LIVE},
     {"HWRT_DEBUG", "0", "0..28", LIVE},
