@@ -435,8 +435,11 @@ Grep-level look on 2026-10-22, statuses updated 2026-10-26; "saw" is what the gr
     write at least two non-R32F colour targets, or blend into another written target. It reuses the first eligible draw's depth
     snapshot while the frame, attachment-image signature and snapshot generation match, avoiding a copy per mesh.
     The player reported clean floors without the per-draw slowdown; this update has no matched GPU timing result.
-    This reuse is an approximation: earlier writes or clears of unchanged attachments are not included, so
-    overlapping materials or repeated uses of the same targets need validation. Mode 2 preserves the per-draw,
+    This reuse is an approximation: writes by the draws that read the snapshot are not included. A write to the
+    snapshot's source by any other draw, or a clear of it, drops the snapshot (`TOTK_FEEDBACK_SNAP_WRITES`, default
+    1): before that, the frame's snapshot could come from an eligible draw before the terrain was drawn, and the
+    Hyrule Field geoglyphs, which rebuild their position from linear depth and discard outside their box,
+    vanished for single frames or seconds at a time (game 1.2.1, near geoglyph 04). Mode 2 preserves the per-draw,
     all-material copy path for comparison; mode 0 disables snapshots. `TOTK_FEEDBACK_DEBUG=1` logs decisions and
     copy counters. Other GPUs/scenes still need coverage. See [shrine feedback snapshots](shrine-feedback.md) for
     the reuse heuristic, validation history and limitations.

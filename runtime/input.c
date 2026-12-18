@@ -23,6 +23,7 @@
 #include "descend.h"
 #include "host.h"
 #include "input.h"
+#include "armor_sets.h"
 #include "input_map.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
@@ -30,6 +31,7 @@
 #include "vk.h"
 #include "platform/platform.h"
 #include "gameplay_tweaks.h"
+#include "problem_report.h"
 #include "screenshot.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
@@ -48,8 +50,13 @@ static volatile int32_t g_block, g_menu;   // text entry / host menu: 0 off, 1 o
 // within one poll (a slow deliberate move does; a desk bump does not), the keyboard with any key or mouse button.
 enum { PAD_USED = 16384, MOUSE_USED = 6 };
 static volatile int32_t g_kbm_last = 1;
+static int pad_only;
+static int gamepad_only(void) { return __atomic_load_n(&pad_only, __ATOMIC_RELAXED); }
 int input_kbm_last(void) { return __atomic_load_n(&g_kbm_last, __ATOMIC_RELAXED); }
-int input_gameplay_active(void) { return !g_menu && !g_block && ikb_foreground() && ikb_captured(); }
+enum { MCAM_ON, MCAM_OFF, MCAM_AUTO };   // TOTK_MOUSE_CAMERA (mouse_camera_mode)
+static int mouse_camera_mode(void);
+static volatile int32_t g_auto_free;   // mouse_camera = auto and the gamepad was used last: the cursor is free
+int input_gameplay_active(void) { return !gamepad_only() && !g_menu && !g_block && ikb_foreground() && ikb_captured(); }
 static SDL_Gamepad *pad;
 static uint64_t next_scan;
 static volatile int32_t rumble_ready;   // the open gamepad has rumble motors (what input_rumble returns)
@@ -74,8 +81,7 @@ static volatile int32_t pad_layout_shown = -1;   // pad_layout for the menu (any
 // Controller, a Steam Deck or a DualSense under Steam Input gives no gyro. steam_reveal keeps the list here and clears
 // the hint: the buttons and sticks still come from the virtual pad (scan_pads skips the listed devices, so Steam's
 // remapping holds and nothing is read twice), and only the sensors come from the real controller (motion_source).
-enum { STEAM_HIDDEN_MAX = 64 };
-static uint16_t steam_hidden[STEAM_HIDDEN_MAX][2];   // vendor, product
+static uint16_t (*steam_hidden)[2];   // vendor, product
 static int steam_hidden_n;
 static SDL_Gamepad *motion_extra;    // the hidden controller opened for its sensors only, NULL none
 static int pad_hidden;               // the open gamepad is a controller Steam hid (scan_pads' fallback)
@@ -465,7 +471,7 @@ static void mouse_camera(int32_t out[2], int selector) {
         if (fr != frame) {
             double dt = age < 0.004 ? 0.004 : age > 0.1 ? 0.1 : age;
             ikb_mouse_take(&dx, &dy);
-            if (!ikb_captured()) dx = dy = 0;
+            if (gamepad_only() || !ikb_captured()) dx = dy = 0;
             dx += script_mouse[0], dy += script_mouse[1];
             script_mouse[0] = script_mouse[1] = 0;
             input_mouse_stick(dx, dy, dt, mouse_sens_get(), held);
@@ -504,7 +510,15 @@ static void stick(SDL_GamepadAxis ax, SDL_GamepadAxis ay, float dead, int32_t ou
 static void steam_reveal(void) {
     const char *e = getenv("SDL_GAMECONTROLLER_IGNORE_DEVICES");
     if (!e || !*e || !cfg_bool("TOTK_MOTION")) return;
-    for (const char *s = e; *s && steam_hidden_n < STEAM_HIDDEN_MAX;) {
+    // Clearing SDL's hint exposes the whole list. Keep every pair for the lifetime of the gamepad thread,
+    // or leave the hint intact so Steam still owns the buttons if allocation fails.
+    if (steam_hidden) return;
+    size_t count = 1;
+    for (const char *s = e; *s; s++)
+        if (*s == ',') count++;
+    steam_hidden = calloc(count, sizeof *steam_hidden);
+    if (!steam_hidden) return;
+    for (const char *s = e; *s;) {
         unsigned v, p;
         int used = 0;
         if (sscanf(s, " %x/%x%n", &v, &p, &used) == 2 && used > 0) {
@@ -517,7 +531,11 @@ static void steam_reveal(void) {
         if (!c) break;
         s = c + 1;
     }
-    if (!steam_hidden_n) return;
+    if (!steam_hidden_n) {
+        free(steam_hidden);
+        steam_hidden = NULL;
+        return;
+    }
     // The environment outranks a hint of normal priority, so this one overrides it
     SDL_SetHintWithPriority(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES, "", SDL_HINT_OVERRIDE);
     rt_log("input: Steam Input hides %d controller type(s); buttons stay on Steam's virtual gamepad, motion is read "
@@ -646,7 +664,8 @@ static int pad_layout_get(void) {
     const char *set = cfg_value("TOTK_PAD_LAYOUT");
     pad_layout = input_pad_layout_pick(set, pad_east_a);
     if (pad_layout != was)
-        rt_log("input: gamepad layout %s (pad_layout = %s)", pad_layout == PAD_LAYOUT_XBOX ? "xbox" : "nintendo", set);
+        rt_log("input: gamepad layout %s (pad_layout = %s)",
+               pad_layout == PAD_LAYOUT_XBOX ? "xbox" : pad_layout == PAD_LAYOUT_WESTERN ? "western" : "nintendo", set);
     plat_xchg32(&pad_layout_shown, pad_layout);
     return pad_layout;
 }
@@ -850,6 +869,13 @@ static int32_t wheel_stick(int32_t notches, int where) {
     static int place;
     static uint64_t until, none_since;   // until: the end of the pulse (dir != 0) or of the neutral after it
     uint64_t now = plat_now_ns();
+    static int previous_only;
+    int only = gamepad_only();
+    if (only != previous_only) {
+        queued = dir = place = 0;
+        until = none_since = 0;
+        previous_only = only;
+    }
     if (where == WHEEL_NONE) {
         if (!none_since) none_since = now;
         if (now - none_since > WHEEL_GAP_NS) queued = 0, place = WHEEL_NONE;
@@ -879,7 +905,9 @@ static int32_t wheel_stick(int32_t notches, int where) {
 // scripted strip takes scripted notches). Under lock.
 static void wheel_route(uint64_t *bp, int32_t sl[2], int32_t sr[2]) {
     uint64_t b = *bp;
-    int32_t real = state > 0 ? ikb_wheel_take() : 0, notches = real + script_wheel;   // the script's under TOTK_INPUT=none too
+    int32_t real = state > 0 ? ikb_wheel_take() : 0;
+    if (gamepad_only()) real = 0;
+    int32_t notches = real + script_wheel;
     script_wheel = 0;
     if (menu_is_open()) notches = 0;
     if (notches && freecam_state() == FREECAM_MOVE) {
@@ -1010,6 +1038,36 @@ static int freecam_key(void) {
     return key;
 }
 
+// TOTK_FREECAM_WARP_PAD (live): the combo that teleports Link to the flying free camera (freecam.c
+// freecam_warp_request), "zl+zr+south" by default: hold both triggers, press the bottom face button. The triggers also
+// fly the camera up and down, which cancel while both are held. None for no combo. Under lock.
+static uint32_t freecam_warp_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_WARP_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_FREECAM_WARP_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_FREECAM_WARP_KEY (live): the key that does the same, "t" by default (Y in play; the flying camera keeps every
+// key from the game). None for no key. Under lock.
+static int freecam_warp_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_WARP_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_FREECAM_WARP_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_SCREENSHOT_PAD (live): the combo that takes a screenshot, buttons by position joined with '+' as the free
 // camera's combo is (guide/home counts), "guide" by default; none, no combo. Under lock.
 static uint32_t screenshot_pad_mask(void) {
@@ -1092,6 +1150,92 @@ static int hud_toggle_key(void) {
     return key;
 }
 
+// TOTK_DOF_MEASURE_PAD (live): gamepad combo that locks the depth of field focus on the centre of the frame, none by
+// default. Under lock.
+static uint32_t dof_measure_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_DOF_MEASURE_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_DOF_MEASURE_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_DOF_MEASURE_KEY (live): key that locks the depth of field focus, f5 by default; none for no key. Under lock.
+static int dof_measure_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_DOF_MEASURE_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_DOF_MEASURE_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
+// TOTK_WORLD_LIGHT_PAD (live): gamepad combo that sets down or takes away a placed light, none by default. Under lock.
+static uint32_t world_light_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_WORLD_LIGHT_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_WORLD_LIGHT_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_WORLD_LIGHT_KEY (live): key that sets down or takes away a placed light, f3 by default; none for no key. Under
+// lock.
+static int world_light_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_WORLD_LIGHT_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_WORLD_LIGHT_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
+// TOTK_ARMOR_NEXT_PAD / TOTK_ARMOR_BACK_PAD (live): the gamepad combos of the armor sets (armor_sets.c), none by
+// default. back: 0 the next set, 1 the outfit before. Under lock.
+static uint32_t armor_pad_mask(int back) {
+    static unsigned seen[2];
+    static int read[2];
+    static uint32_t mask[2];
+    const char *name = back ? "TOTK_ARMOR_BACK_PAD" : "TOTK_ARMOR_NEXT_PAD";
+    unsigned v = cfg_version();
+    if (read[back] && v == seen[back]) return mask[back];
+    read[back] = 1, seen[back] = v;
+    const char *s = cfg_value(name);
+    mask[back] = *s && strcasecmp(s, "none") ? input_pad_combo(name, s) : 0;
+    return mask[back];
+}
+
+// TOTK_ARMOR_NEXT_KEY (f4) / TOTK_ARMOR_BACK_KEY (f2) (live): the armor sets' keys; none for no key. Under lock.
+static int armor_key(int back) {
+    static unsigned seen[2];
+    static int read[2], key[2];
+    const char *name = back ? "TOTK_ARMOR_BACK_KEY" : "TOTK_ARMOR_NEXT_KEY";
+    unsigned v = cfg_version();
+    if (read[back] && v == seen[back]) return key[back];
+    read[back] = 1, seen[back] = v;
+    const char *s = cfg_value(name);
+    key[back] = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key[back] == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: %s=%s is not a key name (docs/controls.md)", name, s);
+    return key[back];
+}
+
 static float trigger_unit(int16_t v) {   // 0..1 past a 5 % dead zone
     float t = v / 32767.0f;
     return t < 0.05f ? 0 : (t - 0.05f) / 0.95f;
@@ -1105,30 +1249,63 @@ static float trigger_unit(int16_t v) {   // 0..1 past a 5 % dead zone
 // input_direct_mouse_sample then keeps from the game's camera. ZL, ZR, L and R are the merged Switch buttons, so the
 // keys bound to them count. Locked, the game gets the input as it is (freecam.c: the game steers Link by the camera it
 // draws). Off for other updates and with the freecam patch set off. Under lock.
-static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
-    static int held, key_held, available = -1, shoulder[2];
-    if (available < 0) available = freecam_available();
-    uint32_t mask = available ? freecam_pad_mask() : 0, raw = 0;
-    int layout = pad_layout_get();
+// The positions of a gamepad combo's mask that are down. A position counts as down on the gamepad or when the input
+// script presses the Switch buttons it stands for, as a gamepad would; the keys bound to those buttons do not (the
+// free camera's keys are theirs). Home has no Switch button: gamepad only. Under lock.
+static uint32_t pad_combo_down(uint32_t mask, int layout) {
+    uint32_t raw = 0;
     for (int p = PAD_SOUTH; p <= PAD_GUIDE; p++) {
         if (!(mask >> p & 1)) continue;
-        // A position counts as down on the gamepad or when the input script presses the Switch buttons it stands for,
-        // as a gamepad would; the keys bound to those buttons do not (the free camera key is theirs). Home has no
-        // Switch button: gamepad only.
         uint8_t one[PAD_COUNT] = {0};
         if (p < PAD_COUNT) one[p] = 1;
         if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
     }
+    return raw;
+}
+
+static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
+    static int held, key_held, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute;
+    if (available < 0) available = freecam_available();
+    uint32_t mask = available ? freecam_pad_mask() : 0;
+    int layout = pad_layout_get();
+    uint32_t raw = pad_combo_down(mask, layout);
     if (!mask) held = 0;
     else if (held) held = raw != 0;
     else if (raw == mask) {
         held = 1;
-        freecam_cycle();
+        if (!blocked) freecam_cycle();
     }
     int key = available ? freecam_key() : KEY_NONE;
-    int key_down = key != KEY_NONE && ikb_foreground() && ikb_down(key);
-    if (key_down && !key_held) freecam_cycle();
+    int key_down = key != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(key);
+    if (!blocked && key_down && !key_held) freecam_cycle();
     key_held = key_down;
+    // Track shortcut edges through the menu and text entry, including their release wait. Leave their inputs
+    // intact and stop the last flight command until play resumes.
+    if (blocked) {
+        if (available && freecam_state() == FREECAM_MOVE) freecam_pad(&(FreecamPad){0});
+        shoulder[0] = shoulder[1] = 1;
+        return;
+    }
+    // The teleport combo and key, each on its fresh press while the camera flies (a combo held when the flight
+    // starts waits for its release). The request switches the camera off, so the flight's steering below is skipped.
+    {
+        uint32_t wmask = available ? freecam_warp_pad_mask() : 0;
+        int wkey = available ? freecam_warp_key() : KEY_NONE;
+        uint32_t wraw = pad_combo_down(wmask, layout);
+        int wkey_down = wkey != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(wkey);
+        int combo = wmask && wraw == wmask, fresh = (combo && !warp_held) || (wkey_down && !warp_key_held);
+        warp_held = combo || (warp_held && wraw != 0);
+        warp_key_held = wkey_down;
+        if (fresh && freecam_state() == FREECAM_MOVE && freecam_warp_request()) warp_mute = 1;
+        // Until the combo and the key are let go, the game gets no buttons: they would act on Link (ZL, ZR and A of
+        // the combo; Y for the default key) as soon as the camera is back on him.
+        if (warp_mute && !warp_held && !wkey_down) warp_mute = 0;
+        if (warp_mute) {
+            *b = 0;
+            sl[0] = sl[1] = sr[0] = sr[1] = 0;
+            return;
+        }
+    }
     if (available && freecam_state() == FREECAM_MOVE) {
         float lt = trigger_unit(trigger_seen[0]), rt = trigger_unit(trigger_seen[1]);
         if (*b >> B_ZL & 1) lt = 1;
@@ -1226,6 +1403,81 @@ static int input_hud_toggle_gate(int key_down, int act) {
     return fire;
 }
 
+// The depth of field focus lock (vk_dof.c vk_dof_measure_hotkey): a fresh press of TOTK_DOF_MEASURE_KEY or
+// TOTK_DOF_MEASURE_PAD, in play and in the free camera, not while the menu or a text entry is open (the menu has its
+// own Measure row). Under lock; the caller acts after unlocking.
+static int input_dof_measure_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = dof_measure_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1;
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    return fire;
+}
+
+// The placed lights' key (vk_wlight.c vk_wlight_hotkey): a fresh press of TOTK_WORLD_LIGHT_KEY or
+// TOTK_WORLD_LIGHT_PAD, in play and in the free camera, not while the menu or a text entry is open. Under lock; the
+// caller acts after unlocking.
+static int input_world_light_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = world_light_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1;
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    return fire;
+}
+
+// The armor sets' key or combo (armor_sets_hotkey): a fresh press, in play and not while the menu or a text entry is
+// open. From the moment the whole combo is held until its last button is let go, none of its buttons reaches the game
+// (TotK would otherwise take L or R alone). Under lock; the caller acts after unlocking.
+static int input_armor_gate(int back, int key_down, int act, uint64_t *b) {
+    static int key_held[2], combo_held[2], latched[2];
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held[back]) fire = 1;
+    key_held[back] = key_down;
+    uint32_t mask = armor_pad_mask(back), raw = 0;
+    int layout = pad_layout_get();
+    uint8_t all[PAD_COUNT] = {0};
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = all[p] = 1;
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held[back]) fire = 1;
+    combo_held[back] = combo;
+    latched[back] = combo || (latched[back] && raw);
+    if (latched[back]) *b &= ~input_map_pad_buttons(all, layout);
+    return fire;
+}
+
 int input_pad_stick_percent(double pct[2]) {
     int ok = 0;
     pct[0] = pct[1] = 0;
@@ -1242,17 +1494,36 @@ int input_pad_stick_percent(double pct[2]) {
 static uint64_t g_buttons_last;   // the merged buttons of the last poll (input_buttons_last)
 
 static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
+    int keyboard_items = 0;
     uint64_t b = 0;
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
     int color_bypass = 0;
-    int hud_toggle = 0;
+    int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
+    int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     plat_mutex_lock(&lock);
     if (!state) start();
+    // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
+    static unsigned seen;
+    static int requested = -1;
+    unsigned version = cfg_version();
+    if (requested < 0 || version != seen) {
+        requested = cfg_bool("TOTK_GAMEPAD_ONLY");
+        seen = version;
+    }
+    int only = requested && state == 1 && pad_now_on;
+    int changed = only != gamepad_only();
+    if (changed) {
+        __atomic_store_n(&pad_only, only, __ATOMIC_RELAXED);
+        __atomic_store_n(&mouse_selector, 0, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_kbm_last, !only, __ATOMIC_RELAXED);
+        gameplay_tweaks_reset();
+    }
     if (state > 0) {
         binds_refresh();
         if (state == 1) pad_read(&b, sl, sr);
         int pad_used = b || abs(sl[0]) > PAD_USED || abs(sl[1]) > PAD_USED || abs(sr[0]) > PAD_USED ||
-                       abs(sr[1]) > PAD_USED, kbm_used = 0, shot_key_down = 0, bypass_key_down = 0, hud_key_down = 0;
+                       abs(sr[1]) > PAD_USED, kbm_used = 0, kbm_press = 0, shot_key_down = 0, bypass_key_down = 0,
+            hud_key_down = 0;
         if (ikb_foreground()) {
             uint8_t down[KEY_COUNT] = {0};
             // Mouse buttons count only while the cursor is captured, and a button already held when the capture began
@@ -1269,6 +1540,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             for (int k = 1; k < KEY_COUNT; k++) {
                 down[k] = ikb_down(k);
                 kbm_used |= down[k];
+                static uint8_t was_down[KEY_COUNT];   // kbm_press: a key or mouse button that went down this poll
+                if (down[k] && !was_down[k]) kbm_press = 1;
+                was_down[k] = down[k];
                 if (k < KEY_MOUSE_L || k > KEY_MOUSE_X2) continue;
                 if (cap && capture != capture_seen) mouse_ignore[k] = down[k];
                 if (!down[k]) mouse_ignore[k] = 0;
@@ -1307,9 +1581,6 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // cursor cannot also press its button.
             int cursor_key = input_cursor_key();
             if (cursor_key) down[cursor_key] = 0;
-            // The quick save and quick load keys are quicksave's while it is on (quicksave.c): they reach no binding
-            // then, and do nothing while the settings menu or a text entry is open
-            if (quicksave_on()) quicksave_keys(down, !g_menu && !g_block);
             // The screenshot key reaches no binding while it is set; checked with the gamepad combo below
             int shot_key = screenshot_key();
             if (shot_key != KEY_NONE) { shot_key_down = down[shot_key]; down[shot_key] = 0; }
@@ -1319,7 +1590,29 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The HUD toggle key reaches no binding while it is set; checked with the gamepad combo below
             int hud_key = hud_toggle_key();
             if (hud_key != KEY_NONE) { hud_key_down = down[hud_key]; down[hud_key] = 0; }
-            if (cap && !g_menu && !g_block) gameplay_tweaks_prepare_keys(down, b);
+            // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
+            int dof_key = dof_measure_key();
+            if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
+            // The placed lights' key reaches no binding while it is set; checked with its combo below
+            int wl_key = world_light_key();
+            if (wl_key != KEY_NONE) { wl_key_down = down[wl_key]; down[wl_key] = 0; }
+            // The armor sets' keys reach no binding while they are set; checked with their combos below
+            for (int k = 0; k < 2; k++) {
+                int ak = armor_key(k);
+                if (ak != KEY_NONE) { armor_down[k] = down[ak]; down[ak] = 0; }
+            }
+            // Gamepad only (TOTK_GAMEPAD_ONLY) with a pad connected: past the screenshot, colour bypass and HUD keys
+            // above, no key or mouse button reaches the game, quick save and the walk key included
+            if (only) {
+                memset(down, 0, sizeof down);
+                kbm_used = kbm_press = 0;
+            }
+            // The quick save and quick load keys are quicksave's while it is on (quicksave.c): they reach no binding
+            // then, and do nothing while the settings menu or a text entry is open
+            if (quicksave_on()) quicksave_keys(down, !g_menu && !g_block);
+            // With the camera and wheel controls off, A/D item selection still works without grabbing the mouse.
+            keyboard_items = !cap && !g_menu && !g_block && mouse_sens_get() == 0 && !gameplay_tweaks_capture_needed();
+            if (keyboard_items || (cap && !g_menu && !g_block)) gameplay_tweaks_prepare_keys(down, b);
             else gameplay_tweaks_reset();
             b |= input_map_buttons(down);
             int32_t k[2];
@@ -1348,7 +1641,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             else if (input_direct_mouse_shake()) sr[0] = input_direct_mouse_shake() * STICK_MAX, sr[1] = 0;
             static uint32_t travel_seen;
             uint32_t travel = ikb_mouse_travel();
-            if (travel - travel_seen >= MOUSE_USED) kbm_used = 1;
+            if (!only && travel - travel_seen >= MOUSE_USED) kbm_used = 1;
             travel_seen = travel;
         }
         // The screenshot key and combo: a press of either saves the next presented frame (screenshot.c). In play and
@@ -1361,10 +1654,25 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
         // A press or a full-way stick on the pad wins over keys held in the same poll: the player picked it up
         if (pad_used) __atomic_store_n(&g_kbm_last, 0, __ATOMIC_RELAXED);
         else if (kbm_used) __atomic_store_n(&g_kbm_last, 1, __ATOMIC_RELAXED);
+        // TOTK_MOUSE_CAMERA=auto: the gamepad frees the cursor, a key or mouse button pressed in the window captures it
+        // again (the click itself never reaches the game: a button held when the capture begins is ignored above).
+        // Mouse motion alone does not capture, so the pointer can travel across the window to another program.
+        int auto_free = __atomic_load_n(&g_auto_free, __ATOMIC_RELAXED);
+        if (mouse_camera_mode() == MCAM_AUTO) {
+            if (!auto_free && pad_used) {
+                __atomic_store_n(&g_auto_free, 1, __ATOMIC_RELAXED);
+                rt_log("input: mouse_camera = auto: the gamepad is in use, the cursor is free");
+                ikb_cursor_update();
+            } else if (auto_free && kbm_press && !pad_used) {
+                __atomic_store_n(&g_auto_free, 0, __ATOMIC_RELAXED);
+                rt_log("input: mouse_camera = auto: a key or mouse button, the mouse camera has the cursor again");
+                ikb_cursor_update();
+            }
+        } else if (auto_free) __atomic_store_n(&g_auto_free, 0, __ATOMIC_RELAXED), ikb_cursor_update();
     }
     // Without the keyboard and mouse poll above (TOTK_INPUT=none in scripted runs, or the window in the background), a
     // script's MOUSE lines still move the right stick wherever the mouse would (mouse_camera)
-    if (!(state > 0 && ikb_foreground()) && input_script_mouse_recent() && !input_direct_mouse_active()) {
+    if ((only || !(state > 0 && ikb_foreground())) && input_script_mouse_recent() && !input_direct_mouse_active()) {
         int32_t k[2];
         mouse_camera(k, 0);
         pick(&sr[0], &sr[1], k[0], k[1]);
@@ -1373,21 +1681,38 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     script_apply(&script_seen, sl, sr);
     b |= script_seen;
     wheel_route(&b, sl, sr);
-    gameplay_tweaks_apply(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), input_gameplay_active(), &b, &sl[0], &sl[1], &sr[0], &sr[1]);
+    gameplay_tweaks_apply(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), keyboard_items || input_gameplay_active(),
+                          &b, &sl[0], &sl[1], &sr[0], &sr[1]);
     rec_apply(b, sl, sr);
+    problem_report_input(b, sl, sr);   // what a problem report lists as the last seconds' input
+    // Track L3+R3 before the menu clears the buttons. A hold through menu close is not a new press.
+    static int overlay_held;
+    int overlay = input_overlay_gate(&overlay_held, &b);
     // Minus and Plus held together (gamepad or keys) open or close the menu and never reach the game
     static int combo_held;
     int32_t st[4] = {sl[0], sl[1], sr[0], sr[1]};
     int toggle = input_menu_gate(&combo_held, menu_is_open(), &b, st);
-    static int overlay_held;   // L3+R3 step the performance overlay (F10)
-    int overlay = input_overlay_gate(&overlay_held, &b);
+    if (toggle || g_menu || g_block) overlay = 0;
     sl[0] = st[0], sl[1] = st[1], sr[0] = st[2], sr[1] = st[3];
-    freecam_gate(&b, sl, sr);   // TOTK_FREECAM_PAD steps the free camera, which takes the pad while moving (freecam.c)
+    freecam_gate(&b, sl, sr, toggle || g_menu || g_block);   // TOTK_FREECAM_PAD steps the free camera, which takes the pad while moving (freecam.c)
+    // The depth of field focus lock, beside the free camera's gate so the input script reaches its combo with the
+    // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
+    dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
+    world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
+    for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
     plat_mutex_unlock(&lock);
+    if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
     if (overlay) menu_perf_cycle();
     if (color_bypass) vk_color_bypass_toggle();
     if (hud_toggle) freecam_hud_toggle();
+    if (dof_measure) vk_dof_measure_hotkey();
+    if (world_light) vk_wlight_hotkey();
+    // the setting moves the armor sets' patch set (armor_sets_live), so it is looked at every poll
+    if (armor_sets_live()) {
+        if (armor_fire[0]) armor_sets_hotkey(0);
+        if (armor_fire[1]) armor_sets_hotkey(1);
+    }
     stick_bits(&b, sl[0], sl[1], B_SL_LEFT);
     stick_bits(&b, sr[0], sr[1], B_SR_LEFT);
     __atomic_store_n(&g_buttons_last, b, __ATOMIC_RELAXED);
@@ -1406,9 +1731,28 @@ uint64_t input_buttons_last(void) { return __atomic_load_n(&g_buttons_last, __AT
 static volatile uint64_t g_block_closed, g_menu_closed;
 #define RELEASE_WAIT_NS 1000000000ull
 
+// TOTK_MOUSE_CAMERA (live): on (the default) captures the cursor for the mouse camera while mouse_sens is above 0;
+// off never captures it, whatever mouse_sens and the gameplay tweaks ask (a controller player's cursor stays free for
+// other programs); auto captures it while keyboard and mouse are in use and frees it once the gamepad is
+// (g_auto_free, set in the poll).
+static int mouse_camera_mode(void) {
+    static unsigned seen = ~0u;
+    static int mode;
+    unsigned v = cfg_version();
+    if (__atomic_load_n(&seen, __ATOMIC_ACQUIRE) != v) {
+        const char *e = cfg_value("TOTK_MOUSE_CAMERA");
+        int m = e && !strcasecmp(e, "off") ? MCAM_OFF : e && !strcasecmp(e, "auto") ? MCAM_AUTO : MCAM_ON;
+        __atomic_store_n(&mode, m, __ATOMIC_RELAXED);
+        __atomic_store_n(&seen, v, __ATOMIC_RELEASE);
+    }
+    return __atomic_load_n(&mode, __ATOMIC_RELAXED);
+}
+
 int input_cursor_allowed(void) {
     const char *in = cfg_get("TOTK_INPUT");
-    return g_block != 1 && g_menu != 1 && (gameplay_tweaks_capture_needed() || mouse_sens_get() > 0) &&
+    int mode = mouse_camera_mode();
+    if (mode == MCAM_OFF || (mode == MCAM_AUTO && __atomic_load_n(&g_auto_free, __ATOMIC_RELAXED))) return 0;
+    return !gamepad_only() && g_block != 1 && g_menu != 1 && (gameplay_tweaks_capture_needed() || mouse_sens_get() > 0) &&
            !(in && !strcmp(in, "none")) && !menu_cursor_pointer();
 }
 
@@ -1466,7 +1810,7 @@ static int blocked(volatile int32_t *flag, volatile uint64_t *closed, const char
 void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     poll_merged(buttons, lx, ly, rx, ry);
     // While quick load drives the game's load menu the pointer leaves it alone and the game gets only its presses
-    if (!g_block && !g_menu && !quicksave_busy()) menu_cursor_poll(buttons);
+    if (!gamepad_only() && !g_block && !g_menu && !quicksave_busy()) menu_cursor_poll(buttons);
     if (!g_block && !g_menu) descend_input(buttons);   // a left-stick click while Ascend aims switches it up / down
     // A quick load under way goes on while the settings menu or a text entry opens: the held picture ends with it
     if ((quicksave_busy() || (!g_block && !g_menu)) && quicksave_poll(buttons, lx, ly, rx, ry)) return;

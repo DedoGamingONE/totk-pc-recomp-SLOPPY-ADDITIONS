@@ -9,6 +9,10 @@ and its 0.5.3 preview (v1.3.6.2 on).
 
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
+- **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
+- **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
+- **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
   (1280×720 to 7680×4320) or render scale (25–400%).
 - **Saved presets and camera paths** let you revisit a colour grade or replay a camera move.
@@ -24,6 +28,10 @@ The latest setup includes the features below. Each dated entry records what chan
   under *F1 › General › Language* and merge `.tkcl` mods such as ZGW across every shipped game locale.
 - **Community performance reports:** press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) for a 60-second run
   exported as a privacy-safe `totk-bench-<date>.txt` beside `totk.exe`.
+- **Problem reports:** press **Ctrl+F8** (or *F1 › Advanced › Save problem report*) to save one zip with the last 20
+  seconds as a video, a screenshot, the frame times and inputs of those seconds, the log, your settings and mods, sized
+  to attach on Discord. The video needs *Problem recorder* on (Advanced tab, off by default); the Windows user and
+  computer names are taken out.
 - **Presets matched to your device:** the setup detects a Steam Deck, ROG Ally, Legion Go / Go S, MSI Claw or desktop
   GPU tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
 - **Save backup store:** commit and boot snapshots of your saves live in `save-backup` with a manifest and a
@@ -58,6 +66,389 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **18 more native cheats on game 1.4.3:** comfortable temperature, ignore gloom, instant Sage abilities, faster bow
+  charge, quickfire bow, the Master Sword beam, no slipping while climbing, faster climbing and swimming, dive boost,
+  higher jumps, always run, endless Zonai device time and food effects, shrines, caves and Korok seeds on the map, no
+  Zonai device limit and an instant Blood Moon. 36 of the 37 now work on both versions; free upgrades stays 1.2.1 only.
+- **Discord status shows ZGW:** with Rich Presence on and ZGW switched on, the status shows the ZGW logo
+  (`discord_zgw_image`) and says ZGW.
+- **Setup no longer shows up as another game in Discord:** setup's copy of Ninja is now `bin\totk_ninja.exe`.
+  Discord recognised the old `ninja.exe` as Mark of the Ninja and showed that in your status while setup compiled.
+- **Recursive spin lock on 1.4.3:** waits on the game's recursive spin lock (ten inlined copies, for example
+  main+0xabe808) now pass the spin gate, as the same lock already does on 1.2.1. The 1.4.3 build clears its exclusive
+  reservation (`clrex`) on the retry path, which kept `tools/spin_waits.py` from listing these loops.
+- **Armor sets (Gameplay tab, off by default):** save what Link wears as one of nine named sets and put the next one
+  on with one key (F4) or a controller combo, with no game menu; another key (F2) puts back the outfit worn before, so
+  a second press swaps back. For a moment after a change a list at the right shows every set with its defense, effects
+  and set bonus, and marks pieces no longer in the inventory. A set can also go on by itself in the Depths, where it
+  is too cold or too hot for Link, or at night (21:00 to 5:00), and the outfit before comes back when that ends,
+  unless the player changed clothes meanwhile. The idea comes from TakeyaSaito's Armor Sets mod. Game 1.2.1 and 1.4.3.
+- **Set bonus needs (Gameplay tab):** the set bonus for wearing all three pieces of a series can ask one star on each
+  piece, or no upgrade, instead of the game's two stars. Takes effect at the next start. Game 1.2.1 and 1.4.3.
+- **Time of day, weather and a Blood Moon sky (Cheats tab, World):** *Time of day* sets an hour and holds it there
+  (or holds the clock where it is), *Weather* keeps one weather everywhere, fast travel included (clear, cloudy, rain,
+  heavy rain, snow, heavy snow, thunderstorm, thunder and rain, sunshower) until set back to the game's, and *Blood
+  Moon sky* tints the sky the Blood Moon's red, as on the night before one rises, without starting a Blood Moon. Game
+  1.2.1 and 1.4.3.
+- **Ray tracing's scenery cache is measured and stays off by default (experimental feature):** at the High level
+  the static world cache (`rt_static_cache`) lets the bounce light meet scenery with 33 to 56 % of its rays
+  instead of 17 to 45 %, yet outdoors the picture changes by less than 1 %. It costs 0.1 to 0.5 ms of GPU time at
+  rest, up to 0.9 ms while walking (RTX 4090), and 140 MB of VRAM; the menu's cost note says so now. The 1.6.0
+  entry below said the cache's old view test was several metres off the camera; it was kilometres off, and the
+  entry is corrected.
+- **Ray tracing no longer darkens rooms (experimental, off by default):** at the Medium and High levels a closed
+  room came out darker than the game lights it, a house in Hateno by about a fifth at Medium. The game does not draw
+  the roof behind the camera, so the sky light took the room for a shaded place in the open. It now leaves alone
+  what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors, caves and
+  the Depths are unchanged.
+- **Ray tracing's scenery cache no longer darkens caves (experimental, off by default):** with `rt_static_cache`
+  on, the rays meet a cave's own walls, the camera sees no sky at all, and the sky light then took the game's cave
+  light away a second time: an ice cave east of Hateno came out 15 % darker than with ray tracing off. The sky
+  light now fades out where the camera sees less than 15 % of the sky. With the cache off, and outdoors, nothing
+  changes.
+- **1440p texture pack.** **Make a 1440p copy** on the Texture packs tab writes a copy of the HDPacks 4K pack whose
+  textures are at most 1440 pixels: 3.7 GB of textures instead of 6.6 GB, about 0.8 GiB of new disk space, and the
+  4K pack stays as it is. [Texture packs](docs/mods.md#hd-texture-packs)
+
+## 1.6.0 — 2026-12-18
+
+In short: the F1 settings menu is rebuilt into 16 pages with Find a setting (Ctrl+F); the companion gets a save editor and options for TKMM mods; travel to a map stamp and teleport to the free camera; game 1.2.1 can use more than 4 GiB of texture memory, so the 4K pack with ZGW no longer stops on the title screen; ZGW keeps its text in every game language; experimental hardware ray tracing becomes Low, Medium or High with shadows, sky light and bounce light; and light beams no longer flood menus with one colour.
+
+- **Translations:** some menu text new in this version is still in English in the other menu languages; a full translation pass follows in the next update.
+- **Big texture packs on game 1.2.1 (the 4K pack with ZGW):** game 1.2.1 kept all texture memory under 4 GiB, and
+  with ZGW and the 4K pack it could stop on the title screen when its texture allocator met a free block of 4 GiB
+  or more. The port now widens 1.2.1's texture offsets to 64 bits, as 1.4.3 has them, and fixes that allocator, so
+  **Extra texture heap** (`tex_heap_extra_mb`) goes up to 6400 MiB on 1.2.1. `TOTK_POOL64_PATCH=0` keeps the old
+  limit.
+- **Ray tracing in three levels (experimental, off by default):** the *Hardware ray tracing* row on the Lighting tab
+  now offers Low, Medium and High instead of a list of techniques. Low gives sun shadows contact detail and placed
+  lights real shadows, Medium adds ray-traced ambient occlusion and dims places the sky does not reach, High adds
+  light that bounces off sunlit surfaces. They cost about 1.2, 2.3 and 2.5 ms of GPU time a frame on an RTX 4090.
+  The rows under it (parts, strength, softness, sky light shadowing, bounce light, placed light shadows) fine-tune
+  a level. Turning ray tracing on still needs a restart, but with it on the levels and parts now switch at once.
+  The group is no longer shown on graphics cards that cannot run it.
+- **Hardware ray tracing is marked experimental instead of broken:** the row on the Lighting tab now reads
+  *Hardware ray tracing (experimental)* in every menu language, and its description and cost note no longer say to
+  leave it off. The shadow flicker and the dark picture in a camera turn are fixed (next two entries). It stays off
+  by default: it adds sun shadows and ambient occlusion only, it was measured in two scenes on one graphics card,
+  and it costs about 1.4 ms of GPU time a frame at 1080p on an RTX 4090.
+- **Ray tracing flickers no more than the game without it (experimental, off by default):** the pass that steadies
+  ray-traced shadows and occlusion over time was switched off because it darkened the picture whenever the camera
+  turned. It is rewritten and on by default with ray tracing. In a slow camera turn, ray tracing used to flicker 18
+  to 25 % more than no ray tracing; it now flickers no more. `hwrt_temporal = 0` shows the old behaviour for
+  comparison.
+- **Light beams: fix for menus opening over a picture flooded with one colour:** with Light beams on, some menus
+  opened over a scene flooded bright red, green or yellow (reported on an RX 7800 XT, about one menu in seven).
+  On the frame a menu opens, the beams took their colour from the wrong one of the game's small light cubes. They
+  now read only the right one. The flood did not appear on our test GPUs, so if you still see it, please say so on
+  issue #193.
+- **Ray-traced sun shadows take away sunlight only (experimental, off by default):** a ray-traced sun shadow used
+  to darken the finished picture, which also dimmed sky light, lamps and glowing surfaces inside it. The shadow
+  now goes into the game's own sunlight before the game adds up its lighting, so it removes direct sunlight and
+  nothing else, as the game's own shadows do. `hwrt_sunlight = 0` shows the old behaviour for comparison.
+- **Placed lights cast real shadows with ray tracing on (experimental, off by default):** a placed light's shadows
+  used to be short ones behind what the screen shows. With hardware ray tracing on, characters, pillars and walls
+  now shade a placed light as far as it reaches, whether or not they are in the picture. `hwrt_lights = 0` turns
+  it off.
+- **Ray-traced sky visibility (experimental, off by default):** the game gives a wall under a roof's eaves, the
+  ground under a bridge and a cave seen from outside the same ambient light as open ground. With hardware ray
+  tracing on, surfaces that see less of the sky than you do now lose that share of their ambient light, while
+  sunlight, lamps and reflections stay as they are. `hwrt_sky` sets how much (0 to 100, default 60; 0 is off).
+- **Ray-traced bounce light (experimental, off by default):** with hardware ray tracing on and `rtgi` above 0,
+  sunlight that lands on the ground, a wall or a rock now lights what stands next to it, in the colour of that
+  surface: the shaded side of a trunk over sunlit sand, the wall beside a lit floor. Light probes around you measure
+  it with rays and it is added to the game's ambient light. `rtgi` is the strength in percent (0 to 300; 100 is what
+  the rays measured, which is subtle in the open). Characters take up only a little of it.
+- **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
+  on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
+  moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows
+  on grass are unchanged. Test view `hwrt_debug = 7` shows the marked grass in yellow.
+- **Texture packs tab shows when a pack is short of memory:** under Memory, a line says how much texture memory
+  this start asked for and how much the game got. When it got less, the line turns red, warns that the game may start
+  its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
+  texture heap is above 0 and its limit also cut the pack's own request, or game 1.2.1's 4 GiB texture memory limit.
+  The log has the same numbers.
+- **Ultrawide and tall maps show every name on 1.2.1 too:** on a screen that isn't 16:9, the full map now draws
+  place names, caves, dungeons, Koroks and Zonai reliefs out to its edges on game 1.2.1, as it already did on 1.4.3.
+  The resolution code switches it on by itself (`map_view_patch`).
+- **Teleport to the free camera (game 1.2.1 and 1.4.3, new):** while the free camera flies, hold ZL+ZR and press the
+  bottom face button (LT+RT+A on an Xbox pad), or press T, and Link appears where the camera is, with the free camera
+  switched off. Any distance; from high up he falls. Both are rebindable on the Keybinds tab.
+- **Mods keep their text in every game language:** a folder mod that ships its text in one language only, such as
+  `mods\ZGW` from the ZGW converter (US English), used to lose all of its text in any other game language: the game
+  reads the archive for the chosen language, so ZGW's own menus, such as the Hateno dye shop's Advanced
+  Customisation with its skin tone options, had no text or did not open in Spanish, French, British English and the
+  rest. The setup now merges the mod's added and changed lines onto the game's text for the chosen language, as it
+  did for imported Brazilian Portuguese in 1.5.2: the game's lines stay in your language, and the mod's lines appear
+  as the mod wrote them where it has no translation. The game asks for the merge at its next start after you change
+  the language or a mod.
+- **Scene effects measure distance correctly:** ambient occlusion, reflections, bounce light, contact shadows, light
+  beams, sun rays, motion blur, photo depth of field and placed lights placed everything one metre too close to the
+  camera, because the game's depth starts at its near plane and not at the camera. Near the camera that made occlusion
+  wider and contact shadows longer than set, and ambient occlusion drew the flat facets of distant rock faces. The
+  facets are gone; the rest changes only slightly.
+- **Hardware ray tracing no longer slows the frame rate on a fast graphics card (experimental feature):** turning it
+  on used to switch off the renderer's recorder thread, which cost 6 to 10 % of the frame rate whatever the ray tracing
+  itself did. The thread now stays on. Ray tracing stays off by default.
+- **Hardware ray tracing traces the real scene (experimental feature):** three faults made its picture of the world
+  mostly wrong. Textured objects were read with the wrong record size and became scrambled triangles (the black blotch
+  on rocks), every object kept only a third of its triangles, and every ray started one metre in front of its surface,
+  which left the ray-traced ambient occlusion blank and made contact shadows impossible. With them fixed, Link, palm
+  fronds and rocks cast sharp shadows and the occlusion shades where things touch. Two parts are now off by default:
+  the static world cache, which can cast shadows from outdated geometry, and the shadow-map casters, which the game's
+  own shadow map already covers (`rt_static_cache`, `hwrt_casters`). New test views `hwrt_debug = 7` and `11` show the
+  traced scene and whether it lies on the visible surfaces. Ray tracing stays off by default.
+- **Ray tracing's memory of the scenery behind the camera works (experimental feature, off by default):** the static
+  world cache (`rt_static_cache`, "RT world static cache" on the Lighting page) cast wedge-shaped shadows from
+  nothing: a full cell let two triangles write the same slot and mixed their corners. It is rebuilt. A cell now
+  replaces what is in view with what the game draws and keeps the rest, rays use it only outside the picture, leaf
+  cards stay out (they would shade as solid sheets), and a full cell drops its smallest triangles first. Walls,
+  trunks and rocks behind the camera cast ray-traced shadows again once the camera has looked at them. It costs
+  up to 0.2 ms of GPU time (RTX 4090) and 140 MB of VRAM. New test view `hwrt_debug = 21` shows what the
+  rays find behind the camera. The ray-traced GI probe (`hwrt_gi`, a test feature) now sees this frame's geometry:
+  its rays passed through everything but the cache before, so it read open sky everywhere.
+  The cache also judged what is in view from the wrong place, kilometres from the camera: everything counted as
+  in view while the camera faced the world's origin and nothing otherwise, so it stored scenery only now and then
+  and used it along the wrong stretch of a ray. It now tests the real view and holds about twice as much of the
+  scenery after a camera turn, at the same GPU cost.
+- **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
+  material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
+  durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from
+  your own game files. Every edit writes only the changed values after a verified backup.
+- **Mod options in the companion:** choose a TKMM `.tkcl` archive's options on the Mods page before the game starts,
+  so the setup merges it with them the first time. TKMM project folders are packed into a `.tkcl` on install (or with
+  **Pack with options**), and a package with several variants installs each one you pick as a mod of its own.
+- **Travel to a map stamp (game 1.2.1, new):** turn on *Travel to map stamps* on the Gameplay & saves page, then on the
+  map hold the left stick click (Left Ctrl) and press A on a stamp or pin. The game's own warp takes Link there and sets
+  him on the ground below, on the Surface, in the Depths or on a sky island. Plain A still opens the stamp menu. Off by
+  default; not on game 1.4.3 yet.
+- **Inventory camera keeps the shield in view:** with no weapon, bow or shield equipped, the item shots keep the whole
+  of Link instead of dropping to his empty hand at hip height. Item shots stand further back and put the piece above
+  the item's panel and clear of the screen's edge, so a shield held at the hip is no longer cut off. A newly equipped
+  shield no longer sometimes sends the camera to a spot below Link's feet.
+- **Settings menu reorganised** into 16 pages in four groups: Graphics (Display, Performance, Image quality, Lighting,
+  Color & HDR), Play (Gameplay & saves, Camera & photo, Controls, Keybinds), Content (Mods, Texture packs, Cheats,
+  Amiibo) and System (Sound, General, Advanced). The frame-rate rows moved to Performance, HDR output leads Color & HDR,
+  and the camera and free camera share one page.
+- **Find a setting** (`Ctrl+F`) searches every page, takes typos and common names (`fps`, `photo mode`, `F6`, `zgw`)
+  and opens the row; `Esc` goes back to the results.
+- **Jump to section** on long pages, rows that show a setting owned by another page and open it, Back over those
+  jumps, and each page remembers the row it was left on.
+- Rows away from their default say *changed*; *restart needed* appears only once a value differs from the one the
+  game started with. Recommended for this PC lists what it would set before applying it.
+- Fixed: Presentation's Immediate and Adaptive were swapped; choosing a colour profile from the list skipped its
+  values and Custom was stored as Vivid; Reset all no longer resets Dream Home, which could put an expanded
+  home at risk; Quit and Reset now focus Continue first and close with `Esc` or `B`; quick save is greyed out off game 1.4.3.
+- Fixed: with another ExeFS plugin loaded before ZGW (TotK House Limit, for one), a 4K texture pack crashed the game at
+  start or set off a Blood Moon over and over. The port no longer lost track of ZGW, so its texture memory limits apply again.
+
+## 1.5.2 — 2026-12-16
+
+In short: place up to four lights of your own in the world, the companion map adds temple and Hyrule Castle floors and follows your save's story, DLSS stops shaking with dynamic resolution on, ZGW keeps its text with the imported Brazilian Portuguese on game 1.2.1, and the new menu text is translated.
+
+- **Placed lights (new):** press F3 (Keybinds → Place light key, or a gamepad combo) to set a light down above the
+  character; it stays there while you walk away and after a restart. Up to four, each with its own color, brightness,
+  reach and shadows (Lighting → Placed lights). Press the key again at a light to take it away. With the free camera
+  on, the light goes where the camera is, so it can hang anywhere. Characters are lit as the material they are: metal
+  and eyes gleam, skin, cloth and hair stay matte, and with cel shading on they keep the game's two-tone look.
+- **Companion map, temples and search:** the map names Hyrule's regions. One search box finds places, quests, armor
+  and Compendium entries. Temple bosses and their rematches are ticked off from your save. A new Temples layer shows
+  each temple's floor maps with their chests and locks. When Link is inside a temple or Hyrule Castle, Live and
+  "Show where this slot was saved" open the right floor. The map draws the Zora sludge, the Rito blizzard, the
+  Lightning Temple and the sky islands as the chosen save has them, as the game does. Each chasm also shows on the
+  Depths where the fall lands; the Mini Stables, Forge Constructs and Crystal Refineries sit with the stables and
+  shops; and towns, stables and temples show once. The companion shows the plain version number too.
+- **Mods keep their text in Brazilian Portuguese on game 1.2.1:** the imported Portuguese text is now a base layer under
+  every mod, as texture packs are. A folder mod such as `mods\ZGW`, which ships English text only, used to lose all of
+  its text to the Portuguese archive: characters said "Link" where ZGW says "Zelda", and ZGW's own menus such as the
+  dye shop's Advanced Customisation had no text. The setup now merges each mod's message changes onto the Portuguese
+  text; lines a mod leaves alone stay Portuguese. Players of British English with the import present no longer get
+  the Portuguese text through a `.tkcl` mod's merged messages.
+- **DLSS no longer shakes the picture with dynamic resolution on:** the game's dynamic resolution now stays at 100 %
+  while DLSS upscales the scene, as it already did for FSR 3.1 and FSR 4. Before, a wide game resolution such as
+  3840x2160 kept changing the scene's size, and DLSS shook the whole picture.
+- **Translations:** every new menu text of this release is translated into all 11 menu languages.
+
+## 1.5.1 — 2026-12-16
+
+In short: far mountains stop flickering, the companion map catches up with the old ZGW Complete Map (sharper pictures, every collectible with save progress, quests, outfits, Hero's Path playback), a live Fog slider, light beams, camera motion blur, scenery settings for light, bloom and clouds, every new menu text translated, and players see a plain version number.
+
+- **Companion map, now as complete as the old ZGW Complete Map:** pictures up to ten times sharper as you zoom,
+  place names, a layout with filters, search and our own icons; every chest, Korok, boss and collectible read from
+  your own RomFS and ticked off from the save you pick; the quest log, an outfit guide and compendium spawn points;
+  Goddess Statues, Gloom Spawn, Koltin, Zonaite deposits and more; Hero's Path playback at 1 to 200x with deaths,
+  a pin where each save slot was made, and a Settings tab for marker size, Korok paths and place names.
+- **Plain version number:** Setup, the game and the companion show `1.5.1` instead of `1.5.1-custom+<commit>`. Test
+  builds from a branch show the branch too, so they can't be mistaken for a release.
+- **Translations:** every new menu text of this release is translated into all 11 menu languages.
+
+- **Far mountains stop flickering:** snow on distant peaks no longer switches to rock for single frames while the
+  camera stands still or turns slowly. A cached texture binding gave the far terrain a depth snapshot that belonged to
+  an earlier draw. The workaround `bind_fast = 0` in totk.ini is no longer needed.
+- **Light beams (new, off by default):** Lighting → Atmosphere → Light beams (`light_beams`, 0 to 100 %). Sunlit air
+  shows between the shadows of trees, roofs and cliffs, read from the game's own shadow maps, also with the sun
+  outside the picture.
+- **Camera motion blur (new, off by default):** Lighting → Atmosphere → Motion blur (`motion_blur`, 0 to 100 %). The world blurs
+  along the camera's movement when you turn or run, as through a film camera; Link and other characters stay sharp.
+  50 % is a film camera's look.
+- **Fog (new):** Lighting → *Fog, light and bloom* → Fog (`fog`, 0 to 400 %) scales the game's own fog live: the haze
+  over the land, cave fog and the murk under water. 0 removes it and you see to the horizon. No GPU cost.
+- **Light, bloom and clouds (new):** Lighting → *Fog, light and bloom* and *Clouds*. Thirteen settings scale the game's
+  own environment tables at start: the fog seen from the sky islands, cave and indoor fog, bloom, day, night and cave
+  light, the Radiant set's glow, and the clouds' density, opacity, size, speed and height. 100 % keeps the game's look
+  (or your palette mod's); restart to apply. No GPU cost.
+
+## 1.5.0 — 2026-12-16
+
+**TotK Companion** brings saves, mods, the map and problem reports together in one window.
+This release also adds manual camera focus lock and new lighting options.
+
+**Game versions.** Use game update 1.2.1 or 1.4.3. The port's version is 1.5.0. Game update 1.5.0 remains unsupported.
+Some new controls still use English labels.
+
+- **Problem capture.** Ctrl+F8 saves a local report with a screenshot, log and settings. Enable the optional
+  recorder to include the last 20 seconds of video. Review the files for personal information before sharing.
+
+- **Film look (new, off by default):** Color → Film look → Vignette, Film grain and Chromatic aberration
+  (`color_vignette`, `color_grain`, `color_chromatic`, each 0 to 100 %). Darker corners, fine moving grain and colour
+  fringes toward the corners, as through a camera lens. They are applied before the HUD is drawn, so hearts, map and
+  menus stay clean. SDR only for now.
+- **Cloth constraints match the frame rate on 1.2.1 too:** above 30 FPS, capes, tunics and other cloth panels on
+  1.2.1 get the same constraint-strength fix as 1.4.3, so they no longer turn stiff as the frame rate rises. It is
+  part of the existing cloth fix (`TOTK_CLOTH_REALTIME`). Flowing garments (`garment_motion`) stay on 1.4.3 only.
+- **Inventory camera aims at the item itself:** the weapon, bow and shield shots look at the middle of the item the
+  inventory's Link holds or carries and frame it by its size, instead of at his hand, so a long weapon is seen whole.
+  Armour now goes to the hovered piece's place: a hat or helmet to his head, a tunic to his upper body, trousers or
+  boots to his legs (before, every piece got the upper-body shot).
+- **Focus lock** in Free camera → Depth of field lets you press **F5** or select *Measure focus distance* to
+  lock the distance to the centre of the frame. The distance stays fixed as you move the camera. You can also
+  type a distance or choose *Reset focus distance* to return to 8 m. Change the key or assign a controller
+  combo on the Keybinds tab.
+- **Sun rays (new, off by default):** Lighting → Atmosphere → Sun rays (`sun_shafts`, 0 to 100 %). Rays of sunlight
+  in the air around the sun, with darker streaks behind trees, cliffs and clouds. They are made from the
+  game's own sky as it is drawn, so they have the colour of the hour, fade under cloud and are absent indoors.
+- **Ambient occlusion follows the game's shading normals:** XeGTAO measured its horizons around a normal rebuilt from
+  depth, which drew the edges of large flat polygons as hard dark lines on cliffs. It now reads the game's own normal
+  where the frame has one: the lines are gone and normal-mapped rock gets a light shading of its relief.
+- **Smoother screen-space GI:** SSGI casts its rays around the shading normal, changes its ray pattern every frame and
+  accumulates the result over about ten frames in a history that follows the camera, so the dots and blotches of a
+  single frame average out.
+- **Reflections that settle and do not stop at a line:** screen-space reflections (Lighting → Screen-space
+  reflections) now blend each frame into a history that follows the reflected picture, so they stop shimmering: on
+  the Lightning Temple's polished floor the frame-to-frame flicker fell from about 6 % of the reflection's brightness
+  to about 1 %. Where a reflected thing is off screen, the reflection continues in the game's own environment probe
+  (a coarse picture of the surroundings the game renders around Link) instead of ending at an edge, so a glossy floor
+  is covered whole. Water is left to the game's own reflections. Measured cost at High on an RTX 4090 at 1600×900:
+  0.1 ms a frame.
+- **Contact shadows follow the shading normals:** how strongly a pixel takes a contact shadow now follows the normal
+  the game lit it with, so low-polygon ground no longer shows its triangles as steps in the shadow's strength.
+- **TotK Companion (first part: the window):** a window beside the game for the tools that follow (saves, Report a
+  problem, mods, the map, the save editor). Open it from the Start menu entry *TotK Companion* with the game closed,
+  or from *F1 › General › Open the Companion*. It is an app window of Edge (or Chrome, Brave, Chromium) served by the
+  setup's own Python on this PC only; it remembers its place and size, also on a second monitor, and comes back on the
+  main monitor when that place is gone. Opening it again shows the page in the window you have. See
+  [docs/companion.md](docs/companion.md).
+- **Companion › Saves:** your save slots (when saved, rupees, hearts) and every backup in the save backup store, also
+  while you play: the companion reads a copy that is one whole in-game save and takes the game's own profile lock, so it
+  never reads a half-written save and never writes while the game runs. With two installs that hold saves it asks which
+  one you play.
+- **Companion › Saves** can edit rupees while the game is closed. It verifies a full backup first and
+  preserves other slots and unknown mod data.
+- **Companion › Saves, save manager:** back up your save under a name, restore any backup (your save is backed up
+  first and the backup is checked before it is used), import a save from Ryujinx, yuzu, Eden, JKSV or Checkpoint (a
+  folder or a .zip, shown before anything changes) and export your save as a .zip. It changes saves only with the
+  game closed.
+- **Companion › Mods:** your mods in the game's order, to move, switch on or off and remove (moved aside, never
+  deleted); install a mod from a .zip, .7z, .rar or TKMM .tkcl; browse and search GameBanana and install from there;
+  open Nexus Mods to download by hand. Only mods the companion recognises are installed; the rest are labelled
+  untested, and UltraCam and WiiXLaunch are refused.
+- **Companion › Compendium** opens a searchable map built from your own files. Browse the Surface, Sky and Depths,
+  see story variants, chest locations and Hero Path, and choose a ZGW folder for extra data. Mark places done,
+  hide completed places or import your old map progress. Follow live position requests coordinates temporarily
+  without changing the game's own feed setting.
+- **Companion › Report a problem** (also *F1 › General › Report a problem*): one zip on your Desktop with the game's
+  last logs, the mod and patch reports, your settings and a system line, shown file by file before it is written.
+  It holds no saves, game files or keys; your user name, folders above the game folder and key-length hex values are
+  replaced.
+
+## 1.4.9 — 2026-12-15
+
+In short: the HUD hide works at the game's own resolution, an inventory camera that frames the item under the cursor, a Western button layout, Xbox and PlayStation prompts with ZGW, draw distance presets, no more geoglyph flicker, a Gamepad only switch, Start menu and desktop shortcuts, and the rest of upstream TotK Recomp 0.5.3.
+
+- **Inventory camera (1.2.1 & 1.4.3, off by default):** Camera → Inventory camera frames the inventory's Link by the item under the cursor, aimed at his skeleton's bones: a weapon in his right hand, a bow or shield in his left, armour on his upper body (one shot for every piece for now). L3 (Left Ctrl) shows the item's shot or goes back to the whole of Link; the camera also moves by itself once an item has stayed under the cursor for *Show item after* seconds (10 by default, 0 for L3 only), or at once with *Show items at once*. Shots glide with a critically damped spring whose time is adjustable (350 ms by default, 0 cuts), and the near clip drops to 5 cm so close shots show Link instead of cutting him open.
+- **Hide HUD works at the game's own resolution:** the HUD hide key (F12), its controller combo, *Hide game HUD*
+  and the free camera's auto-hide left the HUD and the button prompts on screen unless the game resolution was
+  raised. The game draws its HUD after scaling the picture up to the output size, and the hide looked only at the
+  smaller scene size. It now covers the output size too, so hearts, the map, the icons, text and the prompts near
+  objects all disappear. The game's own menus (the inventory, the map) and their blurred backdrop stay whole while
+  the HUD is hidden, and the hide works the same with `replay_workers` and every scene upscaler.
+- **Gamepad only:** Controls → Gamepad only (`gamepad_only`, off by default). While a controller is connected the
+  keyboard and mouse no longer reach the game and the pointer stays free, so a stray click or key press does nothing;
+  unplug the controller and they work again. Thanks to ShannoonRuaaa (upstream #1861).
+- **Western button layout:** Controls → Button layout gains Western (A bottom, attack left). A and B sit as on an
+  Xbox pad (confirm and interact on the bottom button, cancel on the right), while attack and jump keep their Switch
+  places: attack on the left button (X on Xbox, □ on PlayStation) and jump on the top one. With Xbox or PlayStation
+  prompts the game names those buttons (attack shows X or □) after a restart.
+- **Xbox and PlayStation prompts with ZGW:** a RomFS mod that ships its own UI layout archive or message archive
+  (ZGW ships both) no longer turns the Xbox, PlayStation and keyboard prompts off. The game puts the prompts on the
+  mod's own copies in the background, and from the next start they show with the mod. Before, every ZGW player kept
+  the Switch prompts whatever Button prompts said.
+- **Geoglyphs no longer flicker or show through solid objects:** the geoglyph decals could drop out for a few frames or
+  show through terrain and rocks, because the depth they read had been copied before the terrain drew. The copy is now
+  refreshed when the terrain writes that depth (`feedback_snap_writes`, on by default).
+- **Button layout on the Keybinds tab, with remaps on top:** the *Button layout* row (Nintendo, Xbox or Western
+  face-button positions) now also heads the Keybinds tab's buttons. On a PlayStation controller, Nintendo puts attack
+  on square and jump on triangle, as on a Switch. A face button remapped on the tab now follows the layout, so
+  switching layouts later still swaps all four face buttons, the remapped ones included. Before, the first remap
+  pinned them. `bind_` lines gain `pad:face_a` to `pad:face_y` for this. Other names stay physical buttons. The game's
+  prompts follow the layout from the next start with Button prompts set to Xbox or PlayStation. A remapped button
+  still shows the prompt of its Switch button.
+- **Draw distance presets:** Screen → Draw distance (`draw_distance`) keeps scenery such as rocks, trees and ruins
+  drawn 1.20×, 1.35× or 1.50× further out and widens the middle level of detail. It grows the actor heaps by 32 or
+  64 MiB, counted in the same memory budget as the shadow map, grass range and texture heap. Off by default. Restart to
+  apply.
+- **Exit to Desktop in the game's own menus (game 1.4.3):** Controls → *Exit to Desktop in the game's menus*
+  (`exit_buttons`) adds the button above *To Title Screen* on the pause menu's System tab and at the bottom of the
+  title menu. It asks first. Off by default.
+- **Start menu and desktop shortcuts:** an install or update from the setup window ends with a Start menu entry,
+  *TotK Recomp SLOPPY ADDITIONS*, and a desktop shortcut; untick *Create a desktop shortcut* under Options & details
+  to skip the desktop one. Rebuilds for mods and self-updates leave your shortcuts as they are. On Linux the AppImage
+  adds an applications menu entry instead.
+- **72 and 80 FPS** in the frame rate list (72 divides 144 Hz evenly, 80 divides 240 Hz).
+- **Upstream TotK Recomp 0.5.3:** the rest of the release is merged. It brings swapchain and device-loss hardening,
+  shader and pipeline cache recovery, the previous grass cut map kept for a late fence (`wb_grass_lag`) and GPU sample
+  weighting, plus installer updates that keep the automatic game language and restore the build kit when an update is
+  cancelled. This fork's own updater and installer window stay as they are. Thanks to Valiantsin Dzerakh,
+  ShannoonRuaaa, TromptZ, dx09271, Jaxx497, itaskaev2 and byronlai99.
+- **Horse spur chime fixed on 1.2.1 too:** a recovered spur now chimes once at any frame rate on 1.2.1, as it
+  already did on 1.4.3, instead of several times (four at 120 fps). Same switch, `horse_spur_chime_fix`.
+
+## 1.4.8 — 2026-12-14
+
+In short: no boot crash with many native cheats on, no Ascend flash on NVIDIA, menu themes with your own colours and font, a simpler installer, separate mods that merge on their own, a Mouse capture setting and 24 upstream stability and pacing fixes.
+
+- **No purple and white flash when Ascend starts or the ability wheel closes:** on NVIDIA GPUs the scene could flash
+  for a frame or two, because a new render target was prepared while earlier GPU work still used its memory. New
+  targets now wait for that work.
+- **Mouse capture setting:** Controls → Mouse capture (`mouse_camera`). Off keeps the cursor free for other programs, such as a
+  companion app, with no mouse camera. Automatic frees the cursor while you play with a gamepad and gives it back on a
+  key press or a click in the window. The mouse sensitivity slider now reads Off at 0.
+- **No crash at boot with many native cheats on:** with about 15 or more native cheats switched on, 1.4.7 closed at
+  start. The list of cheats it writes to `totk.log` ran past its buffer. The list now has room for every switch and
+  is cut short safely if it ever runs out.
+- **Faster file loading on 1.2.1:** the game's zstd decoder now runs on the host's libzstd on 1.2.1 too, as it
+  already did on 1.4.3 (`TOTK_ZSTD_NATIVE`, on by default). In a test load of a ZGW save the host decoded 16,385
+  frames (268 MiB in, 764 MiB out) in 808 ms where the game's own decoder took 1,485 ms, with no differences in
+  `TOTK_ZSTD_CHECK=1` mode.
+- **Separate mods that change the same files merge on their own:** two mods kept apart in `mods` (a ZGW folder
+  and the DotK archive, or two folders) that both change a pack, map unit or data table are now merged at the next
+  start, as a TKMM merge does. Before, the game asked for this merge only when the set of `.tkcl` archives changed,
+  so the higher mod's whole file hid the other's changes (DotK and ZGW apart: invisible trees and objects in the
+  Depths). `totk.log` names the mods and the number of shared files.
+- **Upstream stability and pacing fixes (TotK Recomp v0.5.3):** frame pacing with a limit above 30 fps is even again (`present_ready` now defaults to off), integer limits pace right on 59.94 / 119.88 Hz monitors, the shader and pipeline caches survive an interrupted write, the swapchain and present retry after transient failures, frame generation no longer draws Link, his horse or vehicles twice, texture write-backs are faster when the camera turns (`wb_fast`), and fixes for Steam-hidden controllers, the overlay reopening on a held stick click, keyboard-only item selection, typing leaking into the free camera, save transactions, screenshots, GPU selection and totk.ini line endings. Thanks to Valiantsin Dzerakh, ShannoonRuaaa, Aidem12 and Trompt.
+- **Installer and ZGW converter are simpler and warn less:** both follow the Windows light or dark theme, open in a compact view with the optional settings under Options & details, and show the rebuild as a stage track with a percentage and time left. The converter no longer warns about build-kit files that match the verified release set, and another mod's refused plugin no longer makes ZGW look broken. Error messages name the fix and keep their codes and log paths.
+- **Menu colours, palettes and fonts:** General → Menu theme gains Ryan Keijzer (the channel logo's outline black and hair brown with its teal) and Custom. Custom lets you pick each of the ten menu colours, save and load palettes (`menu-presets\`) and choose the menu font. The default theme is now the black pyramid: charcoal stone on royal blue with gold accents. The colour rows show the current theme's colours after you leave Custom.
+- **Option rows and performance overlay rewritten:** both were rebuilt clean-room in our own code, so the SavageWindRecomp notice is gone.
 - **First-person camera no longer looks out from inside Link:** looking down used to sink the eye into the neck and
   show the inside of the body. The forward offset now follows the horizontal view direction, the eye moves up to
   15 cm further forward as the view tilts down, a negative eye height rises back towards the head while looking down,

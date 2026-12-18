@@ -5,15 +5,21 @@
 // thin-occluder thickness falloff to prevent dark halos around foliage and characters.
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(binding = 0) uniform sampler2D u_depth;             // full-res R32F linear depth (view_z / zfar)
+layout(binding = 0) uniform sampler2D u_depth;             // full-res R32F linear depth (0 at the near plane, 1 at the far plane: lin_z)
 layout(binding = 1) uniform sampler2D u_hiz;               // 5-level Hi-Z depth pyramid (half-res mip 0..4)
 layout(binding = 2, rg16f) uniform writeonly image2D u_ao; // x = raw visibility [0..1], y = normalized depth
+layout(binding = 3) uniform sampler2D u_normal;            // G-buffer slot 3: the shading normal (read with cfg.w = 1)
 
 layout(push_constant) uniform GtaoParams {
     vec4 proj;   // x: px, y: py, z: zfar, w: radius_m (world metres, 0.2..3.0)
     vec4 size;   // x: width, y: height, z: inv_w, w: inv_h
-    vec4 cfg;    // x: slices (2..4), y: steps_per_side (2..5), z: falloff_mul, w: frame_jitter
+    vec4 cfg;    // x: slices (2..4), y: steps_per_side (2..5), z: falloff_mul, w: 1 with u_normal bound
+    vec4 depth;  // x: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.depth.x) + pc.depth.x; }
 
 const float PI = 3.14159265359;
 const float HALF_PI = 1.57079632679;
@@ -30,7 +36,7 @@ vec3 view_pos(vec2 uv, float z) {
 vec3 pos_at(ivec2 q) {
     q = clamp(q, ivec2(0), ivec2(pc.size.xy) - 1);
     float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * pc.size.zw, max(d * pc.proj.z, 0.05));
+    return view_pos((vec2(q) + 0.5) * pc.size.zw, max(lin_z(d), 0.05));
 }
 
 // Edge-aware geometric normal from linear depth (identical convention to contact_shadow.comp)
@@ -47,6 +53,16 @@ vec3 normal_at(ivec2 px, vec3 p) {
     if (nl < 1e-6) return vec3(0.0, 0.0, 1.0);
     n /= nl;
     return dot(n, p) > 0.0 ? -n : n;
+}
+
+// The G-buffer's shading normal in view space (slot 3, as cel_off.frag decodes it): x and y hold the normal's x and y
+// under an equal-area mapping, the low two bits of z their signs. It carries the normal maps' detail and stays smooth
+// across the triangles of low-polygon terrain, where a normal taken from the depth shows every facet.
+vec3 gbuf_normal(vec4 g) {
+    int bits = int(g.z * 255.0 + 0.5);
+    float q = dot(g.xy, g.xy), root = sqrt(max(0.0, 1.0 - q));
+    return normalize(vec3(g.x * root * ((bits & 2) != 0 ? 2.0 : -2.0), g.y * root * ((bits & 1) != 0 ? 2.0 : -2.0),
+                          1.0 - 2.0 * q));
 }
 
 float fast_acos(float x) {
@@ -71,7 +87,7 @@ void main() {
         return;
     }
 
-    float z = d0 * pc.proj.z;
+    float z = lin_z(d0);
     // Smooth distance fade so far mountains & atmospheric fog are never darkened
     float dist_fade = 1.0 - smoothstep(55.0, 95.0, z);
     if (dist_fade <= 0.001) {
@@ -83,6 +99,15 @@ void main() {
     vec3 P = view_pos(uv, z);
     vec3 V = normalize(-P);
     vec3 N = normal_at(px, P);
+    // The shading normal where the G-buffer has one that faces the camera: the horizons are then measured against the
+    // surface the lighting used, which is smooth across the edges of large polygons, where the depth's normal jumps and
+    // drew hard dark lines. Turned at most 60 degrees from the geometric normal: past that the tangent plane cuts into
+    // the depth buffer's own surface and flat ground darkens.
+    bool shading_n = false;
+    if (pc.cfg.w > 0.5) {
+        vec3 g = gbuf_normal(texelFetch(u_normal, px, 0));
+        if (dot(g, V) > 0.0 && dot(g, N) > 0.5) N = g, shading_n = true;
+    }
 
     // Project world-space effect radius to pixels (clamped to keep cache fast up close and visible at mid-range)
     float radius = pc.proj.w;
@@ -145,7 +170,7 @@ void main() {
                 float sd = lod < 0.0 ? textureLod(u_depth, suv, 0.0).x : textureLod(u_hiz, suv, lod).x;
                 if (sd <= 0.0 || sd >= 0.999) continue;
 
-                vec3 S = view_pos(suv, sd * pc.proj.z);
+                vec3 S = view_pos(suv, lin_z(sd));
                 vec3 H = S - P;
                 float dist = length(H);
                 if (dist < 1e-4) continue;
@@ -162,6 +187,29 @@ void main() {
 
         float h1 = -fast_acos(c1);
         float h2 =  fast_acos(c2);
+        // A shading normal leans away from the triangle it is drawn on (a smooth normal across a low-polygon cave
+        // wall, a normal map's bump), so the triangle itself rises above the normal's tangent plane on one side and
+        // counts as an occluder: (1 + cos^2 tilt) / 2 of the light is left, 12 % gone at 30 degrees, and every
+        // triangle of a smooth wall shows as a gradient. The surface 1.5 pixels to either side says how far the
+        // triangle rises above the tangent plane in this slice, and each horizon is raised back by TILT_REMOVED of
+        // that: an occluder is then measured from the surface it stands on, and a quarter of the tilt's own
+        // darkening stays (half the angle), which is the relief a normal map shows.
+        if (shading_n) {
+            const float TILT_REMOVED = 0.5;
+            vec2 luv = omega * 1.5 * pc.size.zw;
+            for (int side = 0; side < 2; side++) {
+                vec2 suv = uv + (side == 0 ? luv : -luv);
+                float sd = textureLod(u_depth, suv, 0.0).x;
+                if (sd <= 0.0 || sd >= 0.999) continue;
+                vec3 Hl = view_pos(suv, lin_z(sd)) - P;
+                float dl = length(Hl);
+                if (dl < 1e-5 || dl > falloff_start) continue;   // another surface, far in front or behind
+                float hl = fast_acos(dot(Hl, V) / dl);
+                // the rise above the tangent plane, at most 45 degrees: more is an occluder's edge, not this surface
+                if (side == 0) h2 += TILT_REMOVED * clamp(n_ang + HALF_PI - hl, 0.0, 0.785);
+                else           h1 -= TILT_REMOVED * clamp(-hl - (n_ang - HALF_PI), 0.0, 0.785);
+            }
+        }
         h1 = n_ang + max(h1 - n_ang, -HALF_PI);
         h2 = n_ang + min(h2 - n_ang,  HALF_PI);
 

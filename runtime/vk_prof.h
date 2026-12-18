@@ -50,6 +50,7 @@ typedef enum {
     PROF_RT_XFB_CLEAR,
     PROF_RT_COMPACT,
     PROF_RT_BLAS,
+    PROF_RT_CELL_BAKE,
     PROF_RT_TLAS,
     PROF_RT_SHARC,
     PROF_RT_SHADOW_AO,
@@ -62,6 +63,10 @@ typedef enum {
     // XeGTAO (Milestone 3)
     PROF_GTAO_TRACE,
     PROF_GTAO_DENOISE,
+    PROF_SHAFTS,   // sun shafts (vk_shafts.c): the sky, the march and the apply
+    PROF_MBLUR,    // camera motion blur (vk_mblur.c): the blur and the copy back
+    PROF_BEAMS,    // light beams (vk_beams.c): the march through the shadow maps and the apply
+    PROF_WLIGHT,   // placed lights (vk_wlight.c): the shading of every light in one pass
     // Tier 1 SSRT (Milestone 5)
     PROF_SSRT_SSR,
     PROF_SSRT_SSGI,
@@ -149,6 +154,7 @@ int         vk_prof_export_csv(char *out_path, size_t cap);
 const char *vk_prof_scope_name(VkProfScope s);
 const char *vk_prof_group_name(VkProfGroup g);
 VkProfGroup vk_prof_scope_group(VkProfScope s);
+void        vk_prof_exit_log(void);   // vk_backend.c: the active scopes' averages to the log, once
 void        vk_prof_release(void);
 
 #ifdef __cplusplus

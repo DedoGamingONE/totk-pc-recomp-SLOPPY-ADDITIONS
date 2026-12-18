@@ -1,0 +1,46 @@
+#version 450
+// Light beams, pass 2 (runtime/vk_beams.c): the quarter-size light (beams_march.comp) is added to the scene colour.
+// Each scene pixel takes the 3x3 quarter-size pixels around it, weighted as a tent and by how close their ray's end
+// lies to its own distance: the tent removes the walk's start offsets, and the distance weight keeps the long ray of a
+// far background from glowing over the edge of something near.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_beams;                  // quarter size: rgb the light, a the ray's end (m)
+layout(binding = 1) uniform sampler2D u_depth;                  // the game's linear depth: 0 at the near plane, 1 at the far plane (lin_z)
+layout(binding = 2, r11f_g11f_b10f) uniform image2D u_scene;    // the scene colour, brightened in place
+
+layout(push_constant) uniform ApplyPC {
+    vec4 size;   // full width, height, quarter width, quarter height
+    vec4 proj;   // x: px, y: py, z: zfar, w: debug view
+    vec4 depth;  // x: the camera's near plane (m), see lin_z
+} pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.depth.x) + pc.depth.x; }
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (px.x >= int(pc.size.x) || px.y >= int(pc.size.y)) return;
+    float d = texelFetch(u_depth, px, 0).x;
+    float z = lin_z(d <= 0.0 || d >= 0.999 ? 1.0 : d);
+    vec2 ndc = (vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0;
+    float dist = z * length(vec3(ndc.x / pc.proj.x, ndc.y / pc.proj.y, 1.0));
+    ivec2 q = px / 4, qlim = ivec2(pc.size.zw) - 1;
+    vec3 acc = vec3(0.0);
+    float wsum = 0.0;
+    for (int j = -1; j <= 1; j++)
+        for (int i = -1; i <= 1; i++) {
+            vec4 b = texelFetch(u_beams, clamp(q + ivec2(i, j), ivec2(0), qlim), 0);
+            float w = (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0) * exp(-abs(b.a - dist) / (0.1 * dist + 0.5));
+            acc += b.rgb * w, wsum += w;
+        }
+    vec3 add = wsum > 1e-4 ? acc / wsum : texelFetch(u_beams, clamp(q, ivec2(0), qlim), 0).rgb;
+    if (pc.proj.w > 0.5) {
+        imageStore(u_scene, px, vec4(add, 1.0));
+        return;
+    }
+    if (dot(add, vec3(1.0)) < 1e-4) return;
+    vec4 c = imageLoad(u_scene, px);
+    imageStore(u_scene, px, vec4(c.rgb + add, c.a));
+}

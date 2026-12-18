@@ -43,6 +43,7 @@
 // MacNativeGames games/totk/third_party/d2r_gfx/gfx/nvn/nvn_mtl.m pso_key_fill / pso_desc / msl_varyings and its vfmt
 // table @ b75be8cf (MIT, Copyright (c) 2026 jhaizhou); the binding conventions are those of Ryujinx's shader translator
 // (MIT, tools/vendor/ryujinx).
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1102,8 +1103,6 @@ static uint32_t *spirv_xfb_uv(const uint32_t *w, uint64_t n, uint64_t *out_n, in
             pos_struct = a[0], pos_mem = a[1];
         } else if (op == SPV_OP_DECORATE && l >= 4 && a[1] == SPV_DEC_BUILTIN && a[2] == 0) {
             direct_pos_var = a[0];
-        } else if (op == SPV_OP_DECORATE && l >= 4 && a[1] == SPV_DEC_LOCATION && (int)a[2] == uv_loc) {
-            uv_target = a[0];
         } else if (op == SPV_OP_VARIABLE && l >= 4 && a[1] < bound) {
             var_sc[a[1]] = a[2], var_type[a[1]] = a[0];
         } else if (op == SPV_OP_TYPE_POINTER && l >= 4 && a[0] < bound) {
@@ -1130,13 +1129,12 @@ static uint32_t *spirv_xfb_uv(const uint32_t *w, uint64_t n, uint64_t *out_n, in
     } else {
         pos_var = direct_pos_var;
     }
-    // The UV output: an Output variable at that Location whose type is a float vector of 2 to 4 components.
-    int have_uv = 0;
-    if (is_vs && uv_loc >= 0 && uv_target && uv_target < bound && uv_target != pos_var &&
-        var_sc[uv_target] == SC_OUTPUT2 && type_op[type_a2[uv_target]] == OP_TYPE_VECTOR2) {
-        uint32_t vt = type_a2[uv_target];
-        if (type_op[type_a1[vt]] == OP_TYPE_FLOAT2 && type_a2[vt] >= 2 && type_a2[vt] <= 4) have_uv = 1;
-    }
+    // The UV output: an Output variable at that Location whose type is a float vector of 2 to 4 components. The draw
+    // side takes the record size from the same function (vk_rt_shader.c vk_rt_shader_info). Until 2026-12-16 the type
+    // was looked up by the variable's id instead of its type's, so no module ever streamed a UV while the draws of
+    // every textured material were read as 32-byte records: their triangles were made of every other vertex.
+    uv_target = is_vs ? vk_rt_shader_vs_uv_output(w, n, uv_loc) : 0;
+    int have_uv = uv_target && uv_target < bound && uv_target != pos_var;
     if (!is_vs || has_xfb || !entry_id || (!pos_struct && !direct_pos_var)) {
         free(type_op), free(type_a1), free(type_a2), free(var_sc), free(var_type);
         return NULL;
@@ -2274,6 +2272,7 @@ typedef struct {
 } KeyRec;
 static struct {
     char path[PLAT_PATH_MAX * 2];
+    int stopped;                       // under P.lock: no more writes until the next boot checks the tail
     int header_ok;                     // the file exists with our header: append
     uint64_t *seen;                    // open addressing set of record hashes (0 empty)
     uint32_t seen_cap, seen_n;
@@ -2331,7 +2330,7 @@ static void rec_fill(KeyRec *r, const VkPipeState *s) {
 
 // A pipeline was built for a draw: queue its record for the file. Caller holds P.lock.
 static void keys_note(const VkPipeState *s) {
-    if (!A.on || !K.path[0]) return;
+    if (!A.on || !K.path[0] || K.stopped) return;
     static const uint8_t none[32];
     if (s->fs && !memcmp(gfx_shader_input_id(s->fs), none, 32)) return;   // the runtime's own shader (gfx_shader_own)
     KeyRec r;
@@ -2352,7 +2351,7 @@ static void keys_flush(void) {
     plat_mutex_lock(&K.io);
     plat_mutex_lock(&P.lock);
     KeyRec *r = K.pend;
-    uint32_t n = K.pend_n;
+    uint32_t n = K.stopped ? 0 : K.pend_n;
     K.pend = NULL, K.pend_n = K.pend_cap = 0;
     plat_mutex_unlock(&P.lock);
     if (n) {
@@ -2366,7 +2365,13 @@ static void keys_flush(void) {
         if (ok) ok = plat_file_sync(f);   // appended records on the disk before the next append
         if (f) ok = !fclose(f) && ok;
         if (ok) K.header_ok = 1;
-        else rt_log("vk_pipeline: cannot write %s", K.path);
+        else {
+            // Later appends would turn a partial tail into a misaligned record in the middle of the file.
+            plat_mutex_lock(&P.lock);
+            K.stopped = 1;
+            plat_mutex_unlock(&P.lock);
+            rt_log("vk_pipeline: cannot write %s; key recording stopped for this run", K.path);
+        }
     }
     free(r);
     plat_mutex_unlock(&K.io);
@@ -2381,28 +2386,45 @@ static void keys_open(void) {
     snprintf(slash ? slash + 1 : K.path, sizeof K.path - (size_t)(slash ? slash + 1 - K.path : 0), "pipeline-keys.bin");
     gfx_shader_record_at(K.path);   // shader-answers.bin next to it (gfx_shader.c)
     FILE *f = fopen(K.path, "rb");
-    if (!f) return;
+    if (!f && errno == ENOENT) return;
     KeysHeader h;
-    fseek(f, 0, SEEK_END);
-    long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (len >= (long)sizeof h && fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "TOTKPKEY", 8) &&
-        h.version == KEYS_VERSION && h.rec_size == sizeof(KeyRec)) {
-        K.header_ok = 1;
-        size_t n = ((size_t)len - sizeof h) / sizeof(KeyRec);
-        if (n && (K.file = malloc(n * sizeof(KeyRec))) && fread(K.file, sizeof(KeyRec), n, f) == n) K.file_n = n;
-        else free(K.file), K.file = NULL;
-        for (size_t i = 0; i < K.file_n; i++) seen_add(rec_hash((const KeyRec *)K.file + i));
-        if (len != (long)(sizeof h + n * sizeof(KeyRec)))   // a torn append: rewrite the file from what was read
-            K.header_ok = 0;
-    } else {
+    long len;
+    if (!f || fseek(f, 0, SEEK_END) || (len = ftell(f)) < 0 || fseek(f, 0, SEEK_SET)) goto failed;
+    if (len >= (long)sizeof h && fread(&h, sizeof h, 1, f) != 1) goto failed;
+    if (len < (long)sizeof h || memcmp(h.magic, "TOTKPKEY", 8) ||
+        h.version != KEYS_VERSION || h.rec_size != sizeof(KeyRec)) {
+        fclose(f);
         rt_log("vk_pipeline: %s has another format or version; it is rewritten", K.path);
+        return;
+    }
+    size_t n = ((size_t)len - sizeof h) / sizeof(KeyRec);
+    if (n) {
+        K.file = malloc(n * sizeof(KeyRec));
+        if (!K.file || fread(K.file, sizeof(KeyRec), n, f) != n) goto failed;
     }
     fclose(f);
-    if (!K.header_ok && K.file_n) {   // keep the whole records of a torn file
-        KeyRec *t = malloc(K.file_n * sizeof *t);
-        if (t) memcpy(t, K.file, K.file_n * sizeof *t), K.pend = t, K.pend_n = K.pend_cap = (uint32_t)K.file_n;
+    K.file_n = n;
+    K.header_ok = 1;
+    for (size_t i = 0; i < n; i++) seen_add(rec_hash((const KeyRec *)K.file + i));
+
+    // Keep the complete prefix in place. Rewriting it with "wb" could lose it on a second interrupted write.
+    size_t whole = sizeof h + n * sizeof(KeyRec);
+    if (whole != (size_t)len) {
+        if (plat_file_truncate(K.path, whole))
+            rt_log("vk_pipeline: trimmed incomplete tail of %s to %zu bytes", K.path, whole);
+        else {
+            K.stopped = 1;
+            rt_log("vk_pipeline: cannot trim %s; key recording stopped for this run", K.path);
+        }
     }
+    return;
+
+failed:
+    if (f) fclose(f);
+    free(K.file);
+    K.file = NULL;
+    K.stopped = 1;
+    rt_log("vk_pipeline: cannot read %s; key recording stopped for this run", K.path);
 }
 
 static double now_ms(void) { return (double)plat_now_ns() / 1e6; }
@@ -4213,12 +4235,14 @@ int vk_pipeline_selftest(void) {
     VkPipeStats st;
     vk_pipeline_stats(&st);
     long errors = vk_validation_errors_total() - err0;
+    char validation[64];
+    vk_validation_summary(validation, errors);
     printf("vk_pipeline selftest: graphics %d/%d census pairs (%d needed vertex outputs added), compute %d/%d, "
            "%d shaders failed to translate; layouts %llu (%llu push); cache hits %llu; dynamic state recorded %d; "
-           "validation errors %ld\n",
+           "%s\n",
            built, tried, varying_fix, cbuilt, ctried, shader_fail, (unsigned long long)(st.layouts - st0.layouts),
            (unsigned long long)(st.push_layouts - st0.push_layouts), (unsigned long long)(st.hits - st0.hits), recorded,
-           errors);
+           validation);
     free(pairs), free(cs), free(e), free(jobs);
     int ok = built > 0 && cbuilt > 0 && cached && recorded && errors == 0;
     printf("vk_pipeline selftest: %s\n", ok ? "passed" : "FAILED");

@@ -4,12 +4,14 @@
 #include "vk_dof.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "cfg.h"
 #include "host.h"
 #include "input.h"
 #include "photo_dof_spv.h"
+#include "ui_text.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_prof.h"
@@ -72,8 +74,11 @@ static struct {
     VkPipelineLayout layout;
     VkPipeline pipe;
     VkSampler lin_samp, near_samp;
-    VkBuffer focus_buf;            // photo_dof.comp u_focus: the auto-focus distance carried from frame to frame
-    VmaAllocation focus_alloc;
+    VkBuffer focus_buf;            // photo_dof.comp u_focus: the auto-focus distance carried from frame to frame, and the
+    VmaAllocation focus_alloc;     // raw centre distance of the run (focus[2])
+    VkBuffer read_buf;             // focus[2] copied out after each run, mapped for vk_dof_center_dist
+    VmaAllocation read_alloc;
+    float *read_map;
     uint64_t last_ns;              // when the pass last ran: after a pause the focus starts over instead of easing
     int last_auto;
     VkImage tmp_img;
@@ -109,7 +114,7 @@ static int init_dof(VkCtx *c) {
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                            .bindingCount = 4, .pBindings = b};
-    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
+    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 64};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
                                      .setLayoutCount = 1, .pSetLayouts = &D.dsl,
                                      .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
@@ -124,10 +129,19 @@ static int init_dof(VkCtx *c) {
     VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
                                    .codeSize = sizeof photo_dof_spv, .pCode = photo_dof_spv};
     VkShaderModule m = VK_NULL_HANDLE;
-    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 2 * sizeof(float),
-                             .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
+    // focus_buf stays in device memory: every invocation reads it. The centre distance (focus[2]) is copied into the
+    // small host-visible read_buf after each run, for the menu's Measure button.
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 3 * sizeof(float),
+                             .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT};
     VmaAllocationCreateInfo bai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
-    if (!D.push || vmaCreateBuffer(c->vma, &bi, &bai, &D.focus_buf, &D.focus_alloc, NULL) != VK_SUCCESS || vkCreateDescriptorSetLayout(c->device, &dci, NULL, &D.dsl) != VK_SUCCESS ||
+    VkBufferCreateInfo ri = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = sizeof(float),
+                             .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    VmaAllocationCreateInfo rai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
+                                   .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+    VmaAllocationInfo rinfo = {0};
+    if (!D.push || vmaCreateBuffer(c->vma, &bi, &bai, &D.focus_buf, &D.focus_alloc, NULL) != VK_SUCCESS ||
+        vmaCreateBuffer(c->vma, &ri, &rai, &D.read_buf, &D.read_alloc, &rinfo) != VK_SUCCESS ||
+        !(D.read_map = rinfo.pMappedData) || vkCreateDescriptorSetLayout(c->device, &dci, NULL, &D.dsl) != VK_SUCCESS ||
         vkCreatePipelineLayout(c->device, &li, NULL, &D.layout) != VK_SUCCESS ||
         vkCreateSampler(c->device, &si, NULL, &D.lin_samp) != VK_SUCCESS ||
         vkCreateSampler(c->device, &ni, NULL, &D.near_samp) != VK_SUCCESS ||
@@ -135,6 +149,7 @@ static int init_dof(VkCtx *c) {
         rt_log("vk_dof: init failed");
         return 0;
     }
+    D.read_map[0] = 0.0f;
     VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
                                       .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
                                                 .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
@@ -225,11 +240,12 @@ void vk_dof_exec(VkExec *ex, const VkExecJob *j) {
     D.last_auto = s.auto_focus;
     uint32_t slot = D.frame++ & 1;
     float scale_1080 = (float)j->scene.height / 1080.0f;
-    float pcv[12] = {
+    float pcv[16] = {
         zfar, s.focus_dist, s.aperture, s.max_blur * scale_1080,
         s.near_blur, s.bokeh_gain, (float)j->scene.width, (float)j->scene.height,
         1.0f / (float)j->scene.width, 1.0f / (float)j->scene.height,
-        (float)slot, (float)((s.auto_focus ? 1 : 0) | (reset ? 2 : 0))
+        (float)slot, (float)((s.auto_focus ? 1 : 0) | (reset ? 2 : 0)),
+        vk_depth_near(j->fr.znear), 0.0f, 0.0f, 0.0f
     };
     VkDescriptorImageInfo si = {D.lin_samp, D.tmp_view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo di = {D.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
@@ -246,12 +262,22 @@ void vk_dof_exec(VkExec *ex, const VkExecJob *j) {
     vkCmdPushConstants(cb, D.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pcv, pcv);
     vkCmdDispatch(cb, (j->scene.width + 7) / 8, (j->scene.height + 7) / 8, 1);
     vk_texture_storage_written(j->scene.img);
-    // the focus written this run is read by the next one
+    // the focus written this run is read by the next one, and focus[2] by the copy below
     VkMemoryBarrier2 fb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = CS,
-                           .srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, .dstStageMask = CS,
-                           .dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
+                           .srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, .dstStageMask = CS | XF,
+                           .dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |
+                                            VK_ACCESS_2_TRANSFER_READ_BIT};
     VkDependencyInfo fdi = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &fb};
     vkCmdPipelineBarrier2(cb, &fdi);
+    // the centre distance out to read_buf for vk_dof_center_dist; the next run's shader write waits for this read
+    VkBufferCopy rc = {.srcOffset = 2 * sizeof(float), .dstOffset = 0, .size = sizeof(float)};
+    vkCmdCopyBuffer(cb, D.focus_buf, D.read_buf, 1, &rc);
+    VkMemoryBarrier2 rb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = XF,
+                           .srcAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                           .dstStageMask = CS | VK_PIPELINE_STAGE_2_HOST_BIT,
+                           .dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_HOST_READ_BIT};
+    VkDependencyInfo rdi = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &rb};
+    vkCmdPipelineBarrier2(cb, &rdi);
     img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     vk_prof_end(cb, &p_dof, 1);
@@ -264,12 +290,52 @@ void vk_dof_exec(VkExec *ex, const VkExecJob *j) {
     plat_mutex_unlock(&D.lock);
 }
 
+float vk_dof_center_dist(void) {
+    VkCtx *c = vk_ctx();
+    float d = 0.0f;
+    if (!c || !vk_dof_wanted()) return 0.0f;
+    plat_mutex_lock(&D.lock);
+    // The pass has to have run lately: the value is the frame on screen then. While the game is paused under the menu
+    // no new frame comes, but the last one is still the one shown, so a second's gap is allowed.
+    if (D.ok && D.read_map && D.last_ns && plat_now_ns() - D.last_ns < 1000000000ull) {
+        vmaInvalidateAllocation(c->vma, D.read_alloc, 0, VK_WHOLE_SIZE);
+        d = ((volatile float *)D.read_map)[0];
+    }
+    plat_mutex_unlock(&D.lock);
+    return d > 0.0f ? clampf(d, 0.5f, 200.0f) : 0.0f;
+}
+
+float vk_dof_measure_lock(void) {
+    float d = vk_dof_center_dist();
+    if (d <= 0.0f) return 0.0f;
+    char v[16];
+    snprintf(v, sizeof v, "%.1f", d);
+    cfg_set("TOTK_DOF_FOCUS_DIST", v);
+    cfg_set("TOTK_DOF_FOCUS_MODE", "manual");
+    return d;
+}
+
+void vk_dof_measure_hotkey(void) {
+    float d = vk_dof_measure_lock();
+    if (d > 0.0f) {
+        cfg_save();   // no menu open to write totk.ini a moment later
+        rt_log("vk_dof: focus locked at %.1f m (manual)", d);
+        menu_toast_value(UI_MENU_DOF_MEASURE_DONE, d, 2500);
+    } else {
+        rt_log("vk_dof: focus lock pressed, nothing measured (DoF %s, last pass %s)", vk_dof_wanted() ? "on" : "off",
+               D.last_ns ? "seen" : "never");
+        menu_toast(UI_MENU_DOF_MEASURE_OFF, 2500);
+    }
+}
+
 void vk_dof_release(void) {
     VkCtx *c = vk_ctx();
     if (!c || !D.tried) return;
     plat_mutex_lock(&D.lock);
     free_tmp(c);
     if (D.focus_buf) vmaDestroyBuffer(c->vma, D.focus_buf, D.focus_alloc), D.focus_buf = VK_NULL_HANDLE;
+    if (D.read_buf) vmaDestroyBuffer(c->vma, D.read_buf, D.read_alloc), D.read_buf = VK_NULL_HANDLE;
+    D.read_map = NULL;
     D.last_ns = 0;
     if (D.pipe) vkDestroyPipeline(c->device, D.pipe, NULL), D.pipe = VK_NULL_HANDLE;
     if (D.lin_samp) vkDestroySampler(c->device, D.lin_samp, NULL), D.lin_samp = VK_NULL_HANDLE;

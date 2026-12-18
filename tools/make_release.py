@@ -15,7 +15,7 @@ cached in toolchain/release-dl/ and checked against the sha256 in PINS; a mismat
     runtime/   libtotkrt.a and libtotkrt-v2.a (build_game.py --make-runtime-lib with llvm/, x86-64-v3 and v2), the
                runtime headers, the INSTALL_SIDE sources of build_game.py (compiled per install), deps/ (headers and import
                libraries of SDL3, Opus, libvpx, Vulkan and VMA)
-    bin/       totk_xlate.exe (+ .id), hactool.exe, SDL3.dll (upstream), libopus-0.dll, ninja.exe
+    bin/       totk_xlate.exe (+ .id), hactool.exe, SDL3.dll (upstream), libopus-0.dll, totk_ninja.exe (Ninja, renamed: see build_bin)
     recomp/, tools/, data/, installer/, licenses/, THIRD_PARTY_NOTICES.md, totk.ini.example
     data/pgo-<v>.profdata  build/pgo's execution profile of an update (tools/pgo.py) and its .json record: the
                install compiles that update's code and the runtime libraries with it
@@ -112,6 +112,16 @@ PINS = {
             '44c81162337915afecda3185f66fd98268a54454580b2717080c9dfef57fe781'),
     'zstd': (MSYS2 + 'mingw-w64-ucrt-x86_64-zstd-1.5.7-2-any.pkg.tar.zst',   # static libzstd.a (runtime/resolution.c)
              'dbdb8427280046a2b41697780aa4c52983b708082b0da4755951dc3bea96ca89'),
+    # ARM's ASTC encoder: tools/zgw_skin.py writes ASTC textures through it (tools/txtg.py find_astcenc)
+    'astcenc': ('https://github.com/ARM-software/astc-encoder/releases/download/5.7.1/astcenc-5.7.1-windows-x64.zip',
+                '117ed7cc2b0cc4f3d5774eaa1bde3a2ba75695c2f490e84e4a08d1726c963db8'),
+    'astcenc-src': ('https://github.com/ARM-software/astc-encoder/archive/refs/tags/5.7.1.tar.gz',   # LICENSE.txt only
+                    '37ff3928c4c156fb3ac0d1adb5df144ff9c5cdbc8a8e1ffeb20229cc7f35c767'),
+    # the Pillow pin of tools/requirements-installer.txt as a wheel: tools/make_custom_setup.py adds it to a --base whose
+    # Python predates it
+    'pillow-win': ('https://files.pythonhosted.org/packages/50/e2/7ad17747517e4c813dca78257d6bb593466f8231baf1384bc98d92745edb/'
+                   'pillow-13.0.0-cp314-cp314-win_amd64.whl',
+                   'f7cbb7a64e7ec664775195e4f81923bc8a93d9451b963f844e59118f63147a7a'),
 }
 # The component MSI inside the python.org installer that carries Tcl/Tk and tkinter (Burn names its payloads a0..a27).
 TCLTK_PAYLOAD = ('a12', 'ac87609db3f715404dd41a989c2f1706ea1512f3d86217f938d11c63af8eb505')
@@ -131,7 +141,8 @@ LLVM_SKIP_SUFFIXES = {'.idl', '.tlb'}
 TOOLS_FILES = ['build_game.py', 'build_shaders.py', 'button_icons.py', 'check_content.py', 'check_isa.py', 'extract.py',
                'hostmem.py', 'import_ptbr.py', 'make_romfs_patches.py', 'ncz.py', 'pack_shader_cache.py', 'prepare_shaders.py',
                'release_manifest.py', 'romfs_index.py', 'runtime_abi.py', 'shader_census.py', 'shader_list.py',
-               'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py']
+               'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py', 'imgops.py',
+               'zgw_skin.py', 'zgw_eyes.py']
 TOOLS_DIRS = ['vendor/macnativegames', 'data']   # data/: expected hashes
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}   # .ico: the installer window icon
 
@@ -155,6 +166,8 @@ def fetch(name):
         path = DL / f'{name}-9.0.4.tar.gz'   # upstream archives have identical basenames
     if name == 'libvpx-src':
         path = DL / 'libvpx-1.17.0.tar.gz'
+    if name == 'astcenc-src':
+        path = DL / 'astc-encoder-5.7.1.tar.gz'
     if path.is_file():
         if sha256_file(path) == want:
             return path
@@ -344,7 +357,9 @@ def build_bin(out):
         sys.exit(f'{dll}: not the pinned SDL3.dll')
     shutil.copy2(dll, b / 'SDL3.dll')
     shutil.copy2(unpack('opus') / 'ucrt64' / 'bin' / 'libopus-0.dll', b / 'libopus-0.dll')
-    shutil.copy2(unpack('ninja') / 'ninja.exe', b / 'ninja.exe')
+    # Ninja ships as totk_ninja.exe: Discord recognises games by their exe name and shows a running ninja.exe as
+    # another game (Mark of the Ninja) in the player's status while setup compiles.
+    shutil.copy2(unpack('ninja') / 'ninja.exe', b / 'totk_ninja.exe')
 
 
 def build_deps(out):
@@ -389,6 +404,8 @@ def collect_licenses(out):
     with tarfile.open(fetch('libvpx-src')) as t:   # the MSYS2 package carries no licence text; the notice needs both
         for member, name in (('libvpx-1.17.0/LICENSE', 'libvpx-LICENSE.txt'), ('libvpx-1.17.0/PATENTS', 'libvpx-PATENTS.txt')):
             (lic / name).write_bytes(t.extractfile(member).read())
+    with tarfile.open(fetch('astcenc-src')) as t:   # the binary zip carries no licence text
+        (lic / 'astcenc-LICENSE.txt').write_bytes(t.extractfile('astc-encoder-5.7.1/LICENSE.txt').read())
     for name in ('LICENSE.TXT',):
         shutil.copy2(out / 'llvm' / name, lic / 'llvm-mingw-LICENSE.txt')
 
@@ -445,10 +462,12 @@ def runtime_lib(out, llvm, pgo):
     for cpu, name in (('v3', 'libtotkrt.a'), ('v2', 'libtotkrt-v2.a')):
         build = MAIN_ROOT / 'build' / 'release-check' / f'rtlib-{cpu}'
         run([sys.executable, ROOT / 'tools' / 'build_game.py', '--make-runtime-lib', '--toolchain', llvm, '--cpu', cpu,
-             '--version', version, '--deps', out / 'runtime' / 'deps', '--ninja', out / 'bin' / 'ninja.exe',
+             '--version', version, '--deps', out / 'runtime' / 'deps', '--ninja', out / 'bin' / 'totk_ninja.exe',
              '--gen', gen, '--out', build, *(['--pgo', newest[0][1]] if newest else [])],
             env=clean_env(llvm / 'bin', out / 'bin'))
         shutil.copy2(build / 'libtotkrt.a', rt / name)
+    # The companion builds the existing CPU map tile decoder with the kit's Clang.
+    shutil.copy2(ROOT / 'runtime' / 'tex_astc.c', rt / 'tex_astc.c')
     for p in sorted((ROOT / 'runtime').rglob('*')):
         if p.suffix in RUNTIME_SUFFIXES and p.is_file():
             (rt / p.relative_to(ROOT / 'runtime')).parent.mkdir(parents=True, exist_ok=True)
@@ -467,6 +486,10 @@ def build_sources(out, pgo):
         shutil.copy2(ROOT / 'tools' / f, out / 'tools' / f)
     for d in TOOLS_DIRS:
         copy_tree(ROOT / 'tools' / d, out / 'tools' / d, lambda r: '__pycache__' in r or r.endswith('.md'))
+    # astcenc next to tools/txtg.py, which looks in tools/astcenc/: the AVX2 build and the SSE2 one for older CPUs
+    (out / 'tools' / 'astcenc').mkdir(parents=True, exist_ok=True)
+    for exe in ('astcenc-avx2.exe', 'astcenc-sse2.exe'):
+        shutil.copy2(unpack('astcenc') / 'bin' / exe, out / 'tools' / 'astcenc' / exe)
     (out / 'data').mkdir(exist_ok=True)
     text = shader_list.history(MAIN_ROOT / 'refs' / 'MacNativeGames', MNG_COMMIT)
     (out / 'data' / 'shader_list.tsv').write_text(text, encoding='utf-8', newline='\n')
@@ -619,7 +642,7 @@ def write_zip(out, path):
 # The files an update download leaves out because they are hundreds of megabytes and identical between releases: the
 # setup folder it is unpacked over must already hold this release's copies, so update-manifest.json names each of their
 # sizes and SHA-256 and the setup refuses the update when one differs (installer/steps.py update_base_problem).
-UPDATE_EXPECT = ('python/', 'llvm/', 'runtime/deps/', 'bin/hactool.exe', 'bin/ninja.exe', 'bin/SDL3.dll',
+UPDATE_EXPECT = ('python/', 'llvm/', 'runtime/deps/', 'bin/hactool.exe', 'bin/SDL3.dll',
                  'bin/libopus-0.dll')
 
 
@@ -644,8 +667,9 @@ def update_entries(out):
         for p in sorted(base.rglob('*')):
             if p.is_file() and 'deps' not in p.relative_to(base).parts:
                 yield p
+    # bin/totk_ninja.exe rides along (a few hundred KiB): setups before the rename have only bin/ninja.exe
     for rel in ('data/shader_list.tsv', 'bin/totk_xlate.exe', 'bin/totk_xlate.id', 'bin/totk_tkmerge.exe',
-                'bin/totk_tkmerge.id'):
+                'bin/totk_tkmerge.id', 'bin/totk_ninja.exe'):
         if (root / rel).is_file():
             yield root / rel
 
@@ -688,7 +712,7 @@ def prove(out, cpu='v3'):
     run([out / 'python' / 'python.exe', out / 'tools' / 'build_game.py', '--toolchain', out / 'llvm', '--cpu', cpu,
          '--deps', out / 'runtime' / 'deps', '--runtime', out / 'runtime',
          '--runtime-lib', out / 'runtime' / ('libtotkrt-v2.a' if cpu == 'v2' else 'libtotkrt.a'),
-         '--ninja', out / 'bin' / 'ninja.exe', '--version', version, '--gen', gen, '--out', chk, '--exefs', ext / 'exefs',
+         '--ninja', out / 'bin' / 'totk_ninja.exe', '--version', version, '--gen', gen, '--out', chk, '--exefs', ext / 'exefs',
          '--romfs', ext / 'romfs', '--profile', chk / 'profile', *(['--pgo', pgo] if pgo.is_file() else [])],
         env=env)
     print(f'prove: build {time.time() - t0:.0f} s')

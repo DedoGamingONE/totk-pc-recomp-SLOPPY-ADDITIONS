@@ -84,8 +84,20 @@ def fix_tcl_paths():
                 os.environ[var] = str(tcl / lib)
 
 
-def use_sun_valley(root, ui_font):
-    """Switch the window to the light Sun Valley theme; False leaves the platform theme when it does not load.
+def dark_apps():
+    if os.name != 'nt':
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
+            return winreg.QueryValueEx(key, 'AppsUseLightTheme')[0] == 0
+    except OSError:
+        return False
+
+
+def use_sun_valley(root, ui_font, dark=False):
+    """Switch the window to the selected Sun Valley theme; False leaves the platform theme when it does not load.
 
     The theme sizes its fonts in pixels, which Tk does not scale with the display; they are turned into points (96 DPI
     pixels * 0.75) so they grow with tk scaling like the rest of the window. Its Segoe UI Variable families exist on
@@ -99,13 +111,18 @@ def use_sun_valley(root, ui_font):
         root.tk.call('source', str(SUN_VALLEY))
         root.bind_class('Tk', '<<ThemeChanged>>', '')
         style = ttk.Style(root)
-        style.theme_use('sun-valley-light')
-        c = {k: root.tk.call('set', f'ttk::theme::sv_light::colors(-{k})') for k in ('fg', 'bg', 'disfg', 'selfg', 'selbg')}
+        variant = 'dark' if dark else 'light'
+        style.theme_use('sun-valley-' + variant)
+        c = {k: root.tk.call('set', f'ttk::theme::sv_{variant}::colors(-{k})') for k in ('fg', 'bg', 'disfg', 'selfg', 'selbg')}
         style.configure('.', background=c['bg'], foreground=c['fg'], troughcolor=c['bg'], focuscolor=c['selbg'],
                         selectbackground=c['selbg'], selectforeground=c['selfg'], insertwidth=1, insertcolor=c['fg'],
                         fieldbackground=c['bg'], font='SunValleyBodyFont', borderwidth=0, relief='flat')
         style.map('.', foreground=[('disabled', c['disfg'])])
         root.configure(background=c['bg'])
+        for cls in ('Text', 'Listbox'):
+            for option, key in [('background', 'bg'), ('foreground', 'fg'), ('selectBackground', 'selbg'),
+                                ('selectForeground', 'selfg'), ('insertBackground', 'fg')]:
+                root.option_add(f'*{cls}.{option}', c[key])
         for cls in ('TEntry', 'TCombobox'):   # config_entry_font sets this only on fields that exist at the switch
             root.option_add(f'*{cls}.font', 'SunValleyBodyFont')
     except (tk.TclError, OSError):
@@ -191,6 +208,153 @@ class ScrollArea(ttk.Frame):
         return 'break'
 
 
+class ProgressVisual(ttk.Frame):
+    """High-DPI stage milestone track + rounded visual progress bar drawn on Tk canvases."""
+
+    def __init__(self, parent, dark=False):
+        super().__init__(parent)
+        self.dark = dark
+        self.bg = ttk.Style(parent).lookup('TFrame', 'background') or parent.winfo_toplevel().cget('background')
+        if dark:
+            self.palette = {
+                'track': '#343942', 'border': '#474e5a', 'accent': '#4cc2ff', 'pulse': '#99ddff',
+                'halo': '#234a66', 'done': '#72dfa0', 'failed': '#ff9090',
+                'pending_fill': '#2c3038', 'pending_border': '#5a6270',
+            }
+        else:
+            self.palette = {
+                'track': '#dde3ea', 'border': '#c5ced8', 'accent': '#0067c0', 'pulse': '#60a5fa',
+                'halo': '#cce4f7', 'done': '#26a269', 'failed': '#c01c28',
+                'pending_fill': '#f5f7fa', 'pending_border': '#a8b3c0',
+            }
+        self.stages = []          # [(step_id, state), ...]
+        self.fraction = None      # 0..1 overall, or None for indeterminate
+        self.phase_active = False # True while a step is running with indeterminate sub-progress
+        self.state = RUNNING      # RUNNING | DONE | FAILED
+        self._anim_pos = 0.0
+        self._anim_after = None
+
+        self.stage_canvas = tk.Canvas(self, height=dpi.px(24), borderwidth=0, highlightthickness=0, background=self.bg)
+        self.stage_canvas.pack(fill='x', pady=(0, dpi.px(6)))
+        self.bar_canvas = tk.Canvas(self, height=dpi.px(18), borderwidth=0, highlightthickness=0, background=self.bg)
+        self.bar_canvas.pack(fill='x')
+        self.stage_canvas.bind('<Configure>', lambda _e: self._draw_stages())
+        self.bar_canvas.bind('<Configure>', lambda _e: self._draw_bar())
+        self.bind('<Destroy>', lambda _e: self.stop())
+
+    def stop(self):
+        if self._anim_after is not None:
+            try:
+                self.after_cancel(self._anim_after)
+            except tk.TclError:
+                pass
+            self._anim_after = None
+
+    def update_state(self, stages, fraction, state=RUNNING, phase_active=False):
+        self.stages = list(stages)
+        self.fraction = fraction
+        self.state = state
+        self.phase_active = phase_active
+        self._draw_stages()
+        self._draw_bar()
+        need_anim = (state == RUNNING) and (fraction is None or phase_active)
+        if need_anim and self._anim_after is None:
+            self._anim_after = self.after(45, self._tick)
+        elif not need_anim:
+            self.stop()
+
+    def _tick(self):
+        self._anim_after = None
+        if not self.winfo_exists():
+            return
+        self._anim_pos = (self._anim_pos + 0.03) % 1.0
+        self._draw_bar()
+        if self.state == RUNNING and (self.fraction is None or self.phase_active):
+            self._anim_after = self.after(45, self._tick)
+
+    @staticmethod
+    def _pill(canvas, x1, y1, x2, y2, fill, outline=''):
+        if x2 <= x1 or y2 <= y1:
+            return
+        h = y2 - y1
+        r = h / 2.0
+        if x2 - x1 <= h:
+            canvas.create_oval(x1, y1, x2, y2, fill=fill, outline=outline)
+            return
+        if outline:
+            canvas.create_oval(x1, y1, x1 + h, y2, fill=fill, outline=outline)
+            canvas.create_oval(x2 - h, y1, x2, y2, fill=fill, outline=outline)
+            canvas.create_rectangle(x1 + r, y1, x2 - r, y2, fill=fill, outline='')
+            canvas.create_line(x1 + r, y1, x2 - r, y1, fill=outline)
+            canvas.create_line(x1 + r, y2, x2 - r, y2, fill=outline)
+        else:
+            canvas.create_oval(x1, y1, x1 + h, y2, fill=fill, outline='')
+            canvas.create_oval(x2 - h, y1, x2, y2, fill=fill, outline='')
+            canvas.create_rectangle(x1 + r, y1, x2 - r, y2, fill=fill, outline='')
+
+    def _draw_stages(self):
+        c = self.stage_canvas
+        c.delete('all')
+        n = len(self.stages)
+        if n <= 0:
+            return
+        w = max(c.winfo_width(), dpi.px(200))
+        h = max(c.winfo_height(), dpi.px(24))
+        cy = h / 2.0
+        r = max(4, dpi.px(5))
+        pad = r + dpi.px(5)
+        xs = [w / 2.0] if n == 1 else [pad + (w - 2 * pad) * i / (n - 1) for i in range(n)]
+        line_w = max(2, dpi.px(2))
+        for i in range(n - 1):
+            st_left = self.stages[i][1]
+            color = self.palette['done'] if st_left == DONE else self.palette['track']
+            c.create_line(xs[i], cy, xs[i + 1], cy, fill=color, width=line_w)
+        for x, (_, st) in zip(xs, self.stages):
+            if st == RUNNING:
+                hr = r + dpi.px(4)
+                c.create_oval(x - hr, cy - hr, x + hr, cy + hr, fill=self.palette['halo'], outline='')
+                nr = r + dpi.px(1)
+                c.create_oval(x - nr, cy - nr, x + nr, cy + nr, fill=self.palette['accent'], outline='')
+            elif st == DONE:
+                c.create_oval(x - r, cy - r, x + r, cy + r, fill=self.palette['done'], outline='')
+            elif st == FAILED:
+                nr = r + dpi.px(1)
+                c.create_oval(x - nr, cy - nr, x + nr, cy + nr, fill=self.palette['failed'], outline='')
+            else:
+                c.create_oval(x - r, cy - r, x + r, cy + r, fill=self.palette['pending_fill'],
+                              outline=self.palette['pending_border'], width=max(1, dpi.px(1)))
+
+    def _draw_bar(self):
+        c = self.bar_canvas
+        c.delete('all')
+        w = max(c.winfo_width(), dpi.px(200))
+        h = max(c.winfo_height(), dpi.px(18))
+        pad = 1
+        y1, y2 = pad, h - pad
+        self._pill(c, pad, y1, w - pad, y2, fill=self.palette['track'], outline=self.palette['border'])
+        inner_w = max(0, (w - 2 * pad) - 2)
+        if inner_w <= 0:
+            return
+        fill_color = (self.palette['done'] if self.state == DONE else
+                      self.palette['failed'] if self.state == FAILED else self.palette['accent'])
+        if self.fraction is None:
+            seg_w = max(h, inner_w * 0.28)
+            travel = max(1.0, inner_w - seg_w)
+            t = self._anim_pos * 2.0
+            pos = t if t <= 1.0 else (2.0 - t)
+            x1 = pad + 1 + travel * pos
+            self._pill(c, x1, y1 + 1, x1 + seg_w, y2 - 1, fill=fill_color)
+        else:
+            frac = max(0.0, min(1.0, self.fraction))
+            if frac > 0.0:
+                fw = max(h - 2, inner_w * frac)
+                self._pill(c, pad + 1, y1 + 1, pad + 1 + fw, y2 - 1, fill=fill_color)
+                if self.phase_active and self.state == RUNNING and fw > h * 1.5:
+                    shimmer_w = max(h, fw * 0.25)
+                    sx = pad + 1 + (fw - shimmer_w) * self._anim_pos
+                    self._pill(c, sx, y1 + 2, sx + shimmer_w, y2 - 2, fill=self.palette['pulse'])
+
+
 class App:
     def __init__(self, root, ui_lang, layout, run_args=None, rebuild=None, check_updates=False, self_update=False):
         self.root, self.layout = root, layout
@@ -225,20 +389,31 @@ class App:
         root.protocol('WM_DELETE_WINDOW', self.on_close)
         self.ui_font = 'Segoe UI' if os.name == 'nt' else 'DejaVu Sans'
         self.mono_font = 'Consolas' if os.name == 'nt' else 'DejaVu Sans Mono'
-        self.sun_valley = use_sun_valley(root, self.ui_font)
+        dark = dark_apps()
+        self.sun_valley = use_sun_valley(root, self.ui_font, dark)
+        dark = dark and self.sun_valley
+        self.dark = dark
+        self.colors = ({PENDING: '#bcbcbc', RUNNING: '#75caff', DONE: '#72dfa0', SKIPPED: '#bcbcbc',
+                        FAILED: '#ff9090'} if dark else COLOR)
+        self.warning = '#ffce72' if dark else '#9a6700'
+        heading = '#f2f2f2' if dark else HEADING
+        muted = '#bcbcbc' if dark else MUTED
         # A read-only combobox selects its text when a value is picked (ttk::combobox::SelectEntry), which draws the
         # value as highlighted text; the pick clears that selection once ttk has made it
         root.bind_class('TCombobox', '<<ComboboxSelected>>',
                         lambda e: e.widget.after_idle(e.widget.selection_clear), add='+')
         style = ttk.Style(root)
         style.configure('Title.TLabel', font=(self.ui_font, 15, 'bold'))
-        style.configure('Notice.TLabel', background='#fff3cd', foreground='#664d03', padding=dpi.px(8))
-        style.configure('Err.TLabel', foreground='#c01c28')
-        style.configure('Version.TLabel', foreground='#808080')
-        style.configure('Section.TLabel', foreground=HEADING, font=(self.ui_font, 10, 'bold'))
-        style.configure('Muted.TLabel', foreground=MUTED)
-        style.configure('Link.TLabel', foreground=HEADING)
-        style.configure('Status.TLabel', foreground=HEADING)
+        style.configure('StepTitle.TLabel', foreground=heading, font=(self.ui_font, 11, 'bold'))
+        style.configure('Percent.TLabel', foreground=self.colors[RUNNING], font=(self.ui_font, 16, 'bold'))
+        style.configure('Notice.TLabel', background='#493819' if dark else '#fff3cd',
+                        foreground=self.warning if dark else '#664d03', padding=dpi.px(8))
+        style.configure('Err.TLabel', foreground=self.colors[FAILED])
+        style.configure('Version.TLabel', foreground=muted)
+        style.configure('Section.TLabel', foreground=heading, font=(self.ui_font, 10, 'bold'))
+        style.configure('Muted.TLabel', foreground=muted)
+        style.configure('Link.TLabel', foreground=heading)
+        style.configure('Status.TLabel', foreground=heading)
         style.configure('Main.TButton', padding=(dpi.px(16), dpi.px(4)))   # Start: the native button, larger
 
         top = ttk.Frame(root, padding=(PAD, PAD, PAD, 0))
@@ -246,7 +421,7 @@ class App:
         self.title = self.label(top, 'ui.title', style='Title.TLabel')
         self.title.pack(side='left')
         version = ttk.Label(top, style='Version.TLabel')
-        self.bind_text(version, 'text', 'ui.version', version=layout.release)
+        self.bind_text(version, 'text', 'ui.version', version=updatecheck.display_version(layout.release))
         version.pack(side='left', padx=(dpi.px(10), 0), pady=(dpi.px(6), 0))
         sw = ttk.Frame(top)
         sw.pack(side='right')
@@ -347,6 +522,8 @@ class App:
     # ---- screens --------------------------------------------------------------------------------------------------
 
     def show(self, name):
+        if name != 'run' and hasattr(self, 'progress_visual'):
+            self.progress_visual.stop()
         for f in self.frames.values():
             f.pack_forget()
         self.frames[name].pack(fill='both', expand=True)
@@ -446,11 +623,8 @@ class App:
             b.grid(row=i, column=2, padx=(dpi.px(8), 0))
             self.form_rows[name] = lab
         i = len(rows) + 1
-        self.label(grid, 'ui.firmware').grid(row=i, column=0, sticky='w', pady=gap, padx=(0, dpi.px(12)))
-        ttk.Entry(grid, textvariable=self.vars['firmware']).grid(row=i, column=1, sticky='ew', pady=gap)
-        self.button(grid, 'ui.browse', self.pick_firmware).grid(row=i, column=2, padx=(dpi.px(8), 0))
-        self.section(grid, i + 1, 'ui.section_install', dpi.px(12))
-        i += 2
+        self.section(grid, i, 'ui.section_install', dpi.px(12))
+        i += 1
         self.label(grid, 'ui.game_language').grid(row=i, column=0, sticky='w', pady=gap, padx=(0, dpi.px(12)))
         self.lang_box = ttk.Combobox(grid, textvariable=self.vars['lang'], state='readonly', width=30)
         self.lang_box.grid(row=i, column=1, sticky='w', pady=gap)
@@ -460,28 +634,42 @@ class App:
         self.label(grid, 'ui.dest').grid(row=i + 1, column=0, sticky='w', pady=gap, padx=(0, dpi.px(12)))
         ttk.Entry(grid, textvariable=self.vars['dest']).grid(row=i + 1, column=1, sticky='ew', pady=gap)
         self.button(grid, 'ui.browse', self.pick_dest).grid(row=i + 1, column=2, padx=(dpi.px(8), 0))
+        # Optional settings (firmware, DLSS/FSR toggles, device preset) and explanations stay behind Options & details
+        # so the standard view focuses on the five fields most players actually pick; defaults stay auto-detected.
+        self.details_toggle = ttk.Label(content, style='Link.TLabel', cursor='hand2', takefocus=True)
+        self.bind_text(self.details_toggle, 'text', 'ui.options_toggle')
+        for seq in ('<Button-1>', '<Return>', '<space>'):
+            self.details_toggle.bind(seq, lambda _e: self.toggle_details())
+        self.details_toggle.pack(anchor='w', pady=(dpi.px(12), 0))
+        self.details = ttk.Frame(content)   # packed after the link when open; no holder frame, as an emptied Tk frame keeps
+        # the height its last child gave it
+        fw_grid = ttk.Frame(self.details)
+        fw_grid.pack(fill='x', pady=(dpi.px(6), 0))
+        fw_grid.columnconfigure(1, weight=1)
+        self.label(fw_grid, 'ui.firmware').grid(row=0, column=0, sticky='w', pady=gap, padx=(0, dpi.px(12)))
+        ttk.Entry(fw_grid, textvariable=self.vars['firmware']).grid(row=0, column=1, sticky='ew', pady=gap)
+        self.button(fw_grid, 'ui.browse', self.pick_firmware).grid(row=0, column=2, padx=(dpi.px(8), 0))
         # On by default and named with its source and licence: the player sees what is downloaded and can untick it.
-        # The source and licence line is the first one under More details; the one-line GPU cost comes from gfx_costs.h.
+        # The one-line GPU cost comes from gfx_costs.h.
         costs = load_gfx_costs(self.layout.runtime)
         self.dlss_var = tk.BooleanVar(value=True)
-        dlss = ttk.Checkbutton(content, variable=self.dlss_var)
+        dlss = ttk.Checkbutton(self.details, variable=self.dlss_var)
         self.bind_text(dlss, 'text', 'ui.dlss')
-        dlss.pack(anchor='w', pady=(dpi.px(12), 0))
+        dlss.pack(anchor='w', pady=(dpi.px(8), 0))
         if 'TOTK_DLSS' in costs:
-            ttk.Label(content, text=costs['TOTK_DLSS'], style='Muted.TLabel',
-                      wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+            ttk.Label(self.details, text=costs['TOTK_DLSS'], style='Muted.TLabel',
+                      wraplength=WRAP - dpi.px(32), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
         # Ticked by default with an AMD display adapter only (guilogic.fsr_default); the player can tick it on any GPU.
-        # Its source and licence line follows DLSS's under More details.
         self.fsr_var = tk.BooleanVar(value=fsr_default(screens.windows_adapter_names()))
-        fsr = ttk.Checkbutton(content, variable=self.fsr_var)
+        fsr = ttk.Checkbutton(self.details, variable=self.fsr_var)
         self.bind_text(fsr, 'text', 'ui.fsr')
         fsr.pack(anchor='w', pady=(dpi.px(4), 0))
         if 'TOTK_SCENE_UPSCALER' in costs:
-            ttk.Label(content, text=costs['TOTK_SCENE_UPSCALER'], style='Muted.TLabel',
-                      wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+            ttk.Label(self.details, text=costs['TOTK_SCENE_UPSCALER'], style='Muted.TLabel',
+                      wraplength=WRAP - dpi.px(32), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
         # Per-device recommended preset: ticked on fresh installs, with a one-click reset button for existing installs.
         self.detected_preset = presets.detect_current()
-        preset_row = ttk.Frame(content)
+        preset_row = ttk.Frame(self.details)
         preset_row.pack(fill='x', pady=(dpi.px(8), 0))
         self.preset_var = tk.BooleanVar(value=True)
         preset_chk = ttk.Checkbutton(preset_row, variable=self.preset_var)
@@ -489,16 +677,15 @@ class App:
         preset_chk.pack(side='left', anchor='w')
         self.preset_reset_btn = self.button(preset_row, 'ui.preset_reset', self.reset_preset_now)
         self.preset_reset_btn.pack(side='right')
-        ttk.Label(content, text=self.detected_preset.summary, style='Muted.TLabel',
-                  wraplength=WRAP - dpi.px(24), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
-        # The explanations stay out of the way until asked for: a link opens them under it
-        self.details_toggle = ttk.Label(content, style='Link.TLabel', cursor='hand2', takefocus=True)
-        self.bind_text(self.details_toggle, 'text', 'ui.more_details')
-        for seq in ('<Button-1>', '<Return>', '<space>'):
-            self.details_toggle.bind(seq, lambda _e: self.toggle_details())
-        self.details_toggle.pack(anchor='w', pady=(dpi.px(8), 0))
-        self.details = ttk.Frame(content)   # packed after the link when open; no holder frame, as an emptied Tk frame keeps
-        # the height its last child gave it
+        ttk.Label(self.details, text=self.detected_preset.summary, style='Muted.TLabel',
+                  wraplength=WRAP - dpi.px(32), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+        # A Start menu entry is always made after an install that ends ok (App.poll); the desktop one is this tick box.
+        self.desktop_var = tk.BooleanVar(value=True)
+        if os.name == 'nt' or sys.platform == 'linux':
+            desktop = ttk.Checkbutton(self.details, variable=self.desktop_var)
+            self.bind_text(desktop, 'text', 'ui.desktop_shortcut')
+            desktop.pack(anchor='w', pady=(dpi.px(8), 0))
+        ttk.Separator(self.details).pack(fill='x', pady=(dpi.px(10), dpi.px(4)))
         for id in ('ui.dlss_help', 'ui.fsr_help', 'ui.formats_help', 'ui.compressed_help', 'ui.firmware_help',
                    'ui.keys_private'):
             self.label(self.details, id, style='Muted.TLabel', wraplength=WRAP - dpi.px(16),
@@ -513,7 +700,7 @@ class App:
         else:
             self.details.pack_forget()
         self.bound = [b for b in self.bound if b[0] is not self.details_toggle]
-        self.bind_text(self.details_toggle, 'text', 'ui.fewer_details' if self.details_open else 'ui.more_details')
+        self.bind_text(self.details_toggle, 'text', 'ui.options_hide' if self.details_open else 'ui.options_toggle')
         self.fit(shrink=not self.details_open)
 
     def build_run(self):
@@ -522,32 +709,40 @@ class App:
         bar.pack(side='bottom', fill='x', pady=(dpi.px(8), 0))
         self.cancel_button = self.button(bar, 'ui.cancel', self.cancel)
         self.cancel_button.pack(side='right')
+        self.run_details_toggle = self.button(bar, 'ui.show_details', self.toggle_run_details)
+        self.run_details_toggle.pack(side='left')
         self.log_toggle = self.button(bar, 'ui.show_log', self.toggle_log)
-        self.log_toggle.pack(side='left')
+        self.log_toggle.pack(side='left', padx=(dpi.px(8), 0))
         content = self.scroll_content(f, 'run')
-        self.run_header = ttk.Label(content, font=(self.ui_font, 11, 'bold'))
+        self.run_header = ttk.Label(content, wraplength=WRAP, style='Muted.TLabel')
         self.run_header.pack(anchor='w')
+        hero = ttk.Frame(content)
+        hero.pack(fill='x', pady=(dpi.px(10), dpi.px(8)))
+        hero_left = ttk.Frame(hero)
+        hero_left.pack(side='left', fill='x', expand=True)
+        self.step_badge = ttk.Label(hero_left, style='Muted.TLabel')
+        self.step_badge.pack(anchor='w')
+        self.step_title = ttk.Label(hero_left, style='StepTitle.TLabel', wraplength=WRAP - dpi.px(90), justify='left')
+        self.step_title.pack(anchor='w', pady=(dpi.px(2), 0))
+        self.percent_label = ttk.Label(hero, style='Percent.TLabel')
+        self.percent_label.pack(side='right', anchor='s', padx=(dpi.px(12), 0))
+        self.progress_visual = ProgressVisual(content, dark=self.dark)
+        self.progress_visual.pack(fill='x', pady=(0, dpi.px(8)))
+        detail_row = ttk.Frame(content)
+        detail_row.pack(fill='x', pady=(0, dpi.px(4)))
+        self.phase_label = ttk.Label(detail_row, wraplength=WRAP - dpi.px(160), justify='left')
+        self.phase_label.pack(side='left', anchor='w')
+        self.eta_label = ttk.Label(detail_row, style='Muted.TLabel', justify='right')
+        self.eta_label.pack(side='right', anchor='e', padx=(dpi.px(12), 0))
+        self.warn_label = ttk.Label(content, wraplength=WRAP, justify='left', foreground=self.warning)
+        self.warn_label.pack(anchor='w', pady=(dpi.px(4), 0))
+        self.run_details_frame = ttk.Frame(content)
         self.step_rows = {}
-        self.steps_box = ttk.Frame(content)
-        self.steps_box.pack(fill='x', pady=dpi.px(8))
-        self.phase_label = ttk.Label(content, wraplength=WRAP, justify='left')
-        self.phase_label.pack(anchor='w')
-        bar_holder = ttk.Frame(content)
-        bar_holder.pack(fill='x', pady=(dpi.px(4), dpi.px(6)))
-        self.bar = ttk.Progressbar(bar_holder, mode='determinate', maximum=1000)
-        self.bar.pack(fill='both', expand=True)
-        if os.name == 'nt' and ttk.Style(f).theme_use() == 'vista':
-            # The vista theme draws the bar 22 px high at every DPI and has no thickness option: the holder gives it the
-            # height it would have at 100%, scaled with the display. Every other theme draws its own height, and the
-            # holder follows it.
-            bar_holder.pack_propagate(False)
-            bar_holder.configure(height=dpi.px(22))
-        self.eta_label = ttk.Label(content, style='Muted.TLabel', wraplength=WRAP, justify='left')
-        self.eta_label.pack(anchor='w', pady=(0, dpi.px(4)))
-        self.space_label = ttk.Label(content, wraplength=WRAP, justify='left')
+        self.steps_box = ttk.Frame(self.run_details_frame)
+        self.steps_box.pack(fill='x', pady=(dpi.px(6), dpi.px(4)))
+        self.space_label = ttk.Label(self.run_details_frame, style='Muted.TLabel', wraplength=WRAP, justify='left')
         self.space_label.pack(anchor='w')
-        self.warn_label = ttk.Label(content, wraplength=WRAP, justify='left', foreground='#9a6700')
-        self.warn_label.pack(anchor='w')
+        self.run_details_open = False
         self.log_frame = ttk.Frame(content)
         self.log = tk.Text(self.log_frame, height=10, wrap='word', state='disabled', font=(self.mono_font, 9))
         scroll = ttk.Scrollbar(self.log_frame, command=self.log.yview)
@@ -576,7 +771,7 @@ class App:
         self.preview_time.pack(anchor='w', pady=(dpi.px(2), dpi.px(2)))
         self.preview_space = ttk.Label(content, wraplength=WRAP, justify='left')
         self.preview_space.pack(anchor='w', pady=(dpi.px(2), dpi.px(4)))
-        self.preview_warn = ttk.Label(content, wraplength=WRAP, justify='left', foreground='#9a6700')
+        self.preview_warn = ttk.Label(content, wraplength=WRAP, justify='left', foreground=self.warning)
         self.preview_warn.pack(anchor='w', pady=(dpi.px(2), 0))
         return f
 
@@ -640,6 +835,7 @@ class App:
         self.model = Model()
         self.model.dest = self.vars['dest'].get().strip()
         self.model.result = 'cancelled'
+        self.set_finish_details(False)
         self.refresh_finish()
         self.show('finish')
 
@@ -659,16 +855,35 @@ class App:
         self.finish_title.pack(anchor='w')
         self.finish_text = ttk.Label(content, wraplength=WRAP, justify='left')
         self.finish_text.pack(anchor='w', pady=dpi.px(8))
-        self.finish_steps = ttk.Frame(content)
-        self.finish_steps.pack(fill='x', pady=(0, dpi.px(8)))
-        self.finish_notice = self.notice(content)
-        self.finish_notice.pack(fill='x', pady=(dpi.px(8), 0))
         # The same line as the form's, shown after the install too: the check has answered by then on any network.
         self.finish_update = ttk.Label(content, style='Link.TLabel', cursor='hand2', takefocus=True, wraplength=WRAP,
                                        justify='left')
         for seq in ('<Button-1>', '<Return>', '<space>'):
             self.finish_update.bind(seq, self.open_release)
+        self.finish_details_toggle = ttk.Label(content, style='Link.TLabel', cursor='hand2', takefocus=True)
+        self.bind_text(self.finish_details_toggle, 'text', 'ui.more_details')
+        for seq in ('<Button-1>', '<Return>', '<space>'):
+            self.finish_details_toggle.bind(seq, lambda _e: self.toggle_finish_details())
+        self.finish_details_toggle.pack(anchor='w', pady=(0, dpi.px(6)))
+        self.finish_steps = ttk.Frame(content)
+        self.finish_details_open = False
+        self.finish_notice = self.notice(content)
+        self.finish_notice.pack(fill='x', pady=(dpi.px(8), 0))
         return f
+
+    def set_finish_details(self, open_now):
+        self.finish_details_open = bool(open_now)
+        if self.finish_details_open:
+            self.finish_steps.pack(after=self.finish_details_toggle, fill='x', pady=(0, dpi.px(8)))
+        else:
+            self.finish_steps.pack_forget()
+        self.bound = [b for b in self.bound if b[0] is not self.finish_details_toggle]
+        self.bind_text(self.finish_details_toggle, 'text',
+                       'ui.fewer_details' if self.finish_details_open else 'ui.more_details')
+
+    def toggle_finish_details(self):
+        self.set_finish_details(not self.finish_details_open)
+        self.fit(shrink=not self.finish_details_open)
 
     # ---- form -----------------------------------------------------------------------------------------------------
 
@@ -754,6 +969,8 @@ class App:
         form = self.form()
         problems = form.problems()
         if problems:
+            if 'ui.missing_firmware' in problems and not self.details_open:
+                self.toggle_details()
             self.form_error.configure(text=' '.join(self.cat(p) for p in problems))
             self.fit()
             return
@@ -813,10 +1030,26 @@ class App:
             self.start_game()
             return
         self.refresh_run()
+        self.set_finish_details(self.model.result == 'failed')
         self.refresh_finish()
         self.show('finish')
+        if not self.closing and self.model.result == 'ok':
+            self.make_shortcuts()
         if self.closing:
             self.root.destroy()
+
+    def make_shortcuts(self):
+        """After an install from the window that ended ok: the Start menu entry, and the desktop shortcut when ticked.
+        A rebuild or a self-update never gets here (poll starts the game instead), so shortcuts the player deleted stay
+        deleted. A folder that refuses one is a warning: the install itself is done."""
+        dest = self.model.dest or self.vars['dest'].get().strip()   # the CLI's start event names the resolved folder
+        if not dest or not (os.name == 'nt' or sys.platform == 'linux'):
+            return
+        from .shortcuts import create_shortcuts
+        errors = create_shortcuts(Path(dest), start_menu=True, desktop=self.desktop_var.get())
+        if errors:
+            messagebox.showwarning(self.cat('ui.title'), self.cat('ui.shortcut_warning') + '\n\n' + '\n'.join(errors),
+                                   parent=self.root)
 
     def feed(self, line):
         """One stdout line of the CLI: an event updates the model and the log, anything else goes to the log as is."""
@@ -835,38 +1068,56 @@ class App:
 
     def refresh_run(self):
         m = self.model
+        if list(self.step_rows) != list(m.steps):
+            self.build_step_rows(m.steps)
         for s, (glyph, name) in self.step_rows.items():
             state = m.states.get(s, PENDING)
-            glyph.configure(text=GLYPH[state], foreground=COLOR[state])
+            glyph.configure(text=GLYPH[state], foreground=self.colors[state])
             name.configure(text=self.cat('step.' + s) + (f'  ({self.cat("ui.state_" + state)})'
                                                           if state in (SKIPPED, FAILED) else ''),
                            font=(self.ui_font, 10, 'bold') if state == RUNNING else (self.ui_font, 10))
         mode = m.mode or 'install'
-        self.run_header.configure(text=self.cat('ui.running_' + mode if mode in ('install', 'resume', 'update')
-                                                else 'ui.running_install'))
+        header = 'ui.running_' + (mode if mode in ('install', 'resume', 'update') else 'install')
+        self.run_header.configure(text=self.cat('ui.running_rebuild' if self.rebuild else header))
+        cur_idx, total_active = m.active_step_position()
+        self.step_badge.configure(text=self.cat('ui.step_counter', current=cur_idx, total=total_active)
+                                  if cur_idx > 0 and total_active > 0 else '')
+        if m.current:
+            self.step_title.configure(text=self.cat('step.' + m.current))
+        elif m.result in ('ok', 'failed', 'cancelled'):
+            self.step_title.configure(text=self.cat('ui.result_' + m.result))
+        else:
+            self.step_title.configure(text='')
         if m.current and m.phase:
             text = self.cat(f'phase.{m.current}.{m.phase}')
             if m.total:
-                text += '  ' + amount(self.cat, m.done, m.total, m.unit)
+                text += '  ·  ' + amount(self.cat, m.done, m.total, m.unit)
         elif m.current:
-            text = self.cat('step.' + m.current)
+            text = ''
         else:
             text = ''
         self.phase_label.configure(text=text)
         self.eta_label.configure(text=m.eta_text(self.cat))
-        frac = m.fraction()
-        if frac is None:
-            if str(self.bar.cget('mode')) != 'indeterminate':
-                self.bar.configure(mode='indeterminate')
-                self.bar.start(15)
-        else:
-            if str(self.bar.cget('mode')) == 'indeterminate':
-                self.bar.stop()
-                self.bar.configure(mode='determinate')
-            self.bar.configure(value=frac * 1000)
+        overall = m.overall_fraction()
+        self.percent_label.configure(text=f'{round(overall * 100)}%' if overall is not None else '')
+        stages = [(s, m.states.get(s, PENDING)) for s in m.active_steps()]
+        bar_state = DONE if m.result == 'ok' else FAILED if m.result == 'failed' else RUNNING
+        self.progress_visual.update_state(stages, overall, state=bar_state,
+                                          phase_active=(m.current is not None and m.fraction() is None))
         self.space_label.configure(text=m.need_text(self.cat))
         self.warn_label.configure(text='\n'.join(self.cat(i, **p) for i, p in m.warnings))
         self.fit()   # new step rows and warnings make the screen taller
+
+    def toggle_run_details(self):
+        self.run_details_open = not self.run_details_open
+        if self.run_details_open:
+            self.run_details_frame.pack(after=self.warn_label, fill='x', pady=(dpi.px(4), 0))
+        else:
+            self.run_details_frame.pack_forget()
+        self.bound = [b for b in self.bound if b[0] is not self.run_details_toggle]
+        self.bind_text(self.run_details_toggle, 'text',
+                       'ui.hide_details' if self.run_details_open else 'ui.show_details')
+        self.fit(shrink=not self.run_details_open)
 
     def toggle_log(self):
         self.log_open = not self.log_open
@@ -928,7 +1179,7 @@ class App:
             text = self.cat('ui.cancelled_text')
         else:
             err = m.error or ('ui.process_died', {'code': m.exit_code}, None)
-            text = self.cat(err[0], **err[1])
+            text = self.cat(err[0], **err[1]) + f'  [{err[0]}]'
             if m.log_path:
                 text += '\n\n' + self.cat('ui.log_file', path=m.log_path)
         self.finish_text.configure(text=text)
@@ -937,7 +1188,7 @@ class App:
         for s in m.steps:
             state = m.states.get(s, PENDING)
             ttk.Label(self.finish_steps, text=f'{GLYPH[state]}  {self.cat("step." + s)}',
-                      foreground=COLOR[state]).pack(anchor='w')
+                      foreground=self.colors[state]).pack(anchor='w')
         if result == 'ok':
             self.open_button.state(['!disabled'])
         else:
@@ -969,7 +1220,7 @@ class App:
 
     def show_update(self, info):
         for widget in (self.update_line, self.finish_update):
-            self.bind_text(widget, 'text', 'ui.update_available', version=info['version'])
+            self.bind_text(widget, 'text', 'ui.update_available', version=updatecheck.version_number(info['version']))
         self.update_line.pack(anchor='w', after=self.form_intro, pady=(dpi.px(2), 0))
         self.finish_update.pack(anchor='w', after=self.finish_text, pady=(0, dpi.px(8)))
         self.fit()

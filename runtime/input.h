@@ -80,6 +80,8 @@ void quicksave_keys(uint8_t *down, int act);
 void quicksave_request(int load);
 void quicksave_guest(struct Cpu *c);
 void m1_durability_guest(struct Cpu *c);   // m1_wear.c: the durability numbers' GameData lookup
+void map_travel_guest(struct Cpu *c);      // map_travel.c: puts Link on the ground after a map stamp travel
+void freecam_warp_guest(struct Cpu *c);    // freecam.c: moves Link to the free camera when a teleport was asked for
 int quicksave_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 int quicksave_busy(void);
 // The same for host UI (the text entry): never blocked. input_block(1) while a text entry is open: input_poll then
@@ -121,7 +123,10 @@ void freecam_mouse(double right_deg, double down_deg);   // a turn from the mous
 void freecam_wheel(int notches);        // mouse wheel zooms live FOV while in FREECAM_MOVE
 void freecam_reset_pose(void);          // reset roll/FOV and snap back to game camera on next frame
 void freecam_reset_roll(void);          // zero Dutch roll angle
+int  freecam_warp_request(void);         // while flying: teleport Link to the camera and switch it off; 1 when asked
 int  freecam_hide_hud_active(void);     // 1 when game HUD draws after tonemap should be suppressed
+void vk_dof_measure_hotkey(void);       // vk_dof.c: lock the DoF focus on the frame's centre (TOTK_DOF_MEASURE_KEY / _PAD)
+void vk_wlight_hotkey(void);            // vk_wlight.c: set down or take away a placed light (TOTK_WORLD_LIGHT_KEY / _PAD)
 void freecam_hud_toggle(void);          // flip the manual HUD hide (TOTK_HUD_TOGGLE_KEY / TOTK_HUD_TOGGLE_PAD)
 int  freecam_hud_hidden(void);          // the manual HUD hide's state (the menu's status row)
 void freecam_get_telemetry(FreecamTelemetry *out);

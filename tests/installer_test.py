@@ -334,6 +334,15 @@ class UpdateCheckTest(unittest.TestCase):
             return body
         return open_
 
+    def test_update_labels(self):
+        tag = 'v1.3.5.2-custom+3b9a51df'
+        self.assertEqual(updatecheck.version_number(tag), '1.3.5.2')
+        self.assertEqual(updatecheck.display_version(tag), '1.3.5.2')
+        self.assertEqual(updatecheck.display_version('1.5.0-tkmm-native-support+3b9a51df'), '1.5.0 (tkmm-native-support)')
+        self.assertEqual(updatecheck.display_version('1.5.0'), '1.5.0')
+        releases = [{'tag_name': tag, 'body': 'Changes'}]
+        self.assertEqual(updatecheck.notes_since(releases, '1.3.5', tag), [('1.3.5.2', '', 'Changes')])
+
     def test_versions_compare_by_number(self):
         self.assertEqual(updatecheck.version_tuple('v1.3.6'), (1, 3, 6))
         self.assertEqual(updatecheck.version_tuple('1.3.5-custom+b2bd0848'), (1, 3, 5))
@@ -499,7 +508,7 @@ class UpdateZipTest(unittest.TestCase):
                      'recomp/gen.py': '# gen', 'tools/build_game.py': '# build', 'runtime/libtotkrt.a': 'lib',
                      'runtime/deps/include/vulkan/vulkan.h': '# vulkan', 'data/shader_list.tsv': '# shader list',
                      'bin/totk_xlate.exe': 'xlate', 'bin/totk_xlate.id': 'id', 'bin/hactool.exe': 'hactool',
-                     'bin/ninja.exe': 'ninja', 'bin/SDL3.dll': 'sdl', 'bin/libopus-0.dll': 'opus',
+                     'bin/totk_ninja.exe': 'ninja', 'bin/SDL3.dll': 'sdl', 'bin/libopus-0.dll': 'opus',
                      'python/python.exe': 'python', 'llvm/bin/clang.exe': 'clang',
                      'recomplauncher.json': '{}', 'recomplauncher.cmd': '@echo off'}
             for rel, text in files.items():
@@ -513,6 +522,7 @@ class UpdateZipTest(unittest.TestCase):
             self.assertIn('installer/gui.py', names)
             self.assertIn('runtime/libtotkrt.a', names)
             self.assertIn('bin/totk_xlate.exe', names)
+            self.assertIn('bin/totk_ninja.exe', names)   # small, and renamed after older setups shipped bin/ninja.exe
             self.assertIn('data/shader_list.tsv', names)
             self.assertNotIn('python/python.exe', names)
             self.assertNotIn('llvm/bin/clang.exe', names)
@@ -520,7 +530,7 @@ class UpdateZipTest(unittest.TestCase):
             # RecompLauncher took a zip with these for a whole release and ran a setup step without python            self.assertEqual([n for n in names if n.startswith('recomplauncher')], [])
             self.assertEqual(update['version'], '1.1+def')
             self.assertEqual(sorted(update['expect']),
-                             ['bin/SDL3.dll', 'bin/hactool.exe', 'bin/libopus-0.dll', 'bin/ninja.exe',
+                             ['bin/SDL3.dll', 'bin/hactool.exe', 'bin/libopus-0.dll',
                               'llvm/bin/clang.exe', 'python/python.exe',
                               'runtime/deps/include/vulkan/vulkan.h'])
 
@@ -1567,6 +1577,63 @@ class IniTest(unittest.TestCase):
         self.assertEqual(ini.get_language(out), 'zh-Hans')
         self.assertEqual(ini.get_language(ini.set_language(out, 'zh-TW')), 'zh-Hant')
 
+    def test_language_edits_keep_line_endings_and_bom(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'totk.ini'
+            for ending in (b'\n', b'\r\n', b'\r'):
+                with self.subTest(ending=ending):
+                    original = b'\xef\xbb\xbflang = ja' + ending + b'# keep\r\nvolume = 30\n; no newline'
+                    path.write_bytes(original)
+                    ini.write(folder, 'de')
+                    self.assertEqual(path.read_bytes(), original.replace(b'ja', b'de'))
+                    ini.write(folder, 'auto')
+                    self.assertEqual(path.read_bytes(), original.replace(b'lang = ja' + ending, b''))
+
+    def test_language_insertions_and_unterminated_lines(self):
+        self.assertEqual(ini.set_language('[language]\r\n# lang = ja\rvolume = 25', 'de'),
+                         '[language]\r\nlang = de\rvolume = 25')
+        self.assertEqual(ini.set_language('volume = 25\r\n[language]', 'de'),
+                         'volume = 25\r\n[language]\r\nlang = de\r\n')
+        self.assertEqual(ini.set_language('volume = 25\rmotion = 0', 'de'),
+                         'volume = 25\rmotion = 0\r\r[language]\rlang = de\r')
+        self.assertEqual(ini.set_language('lang = ja', 'de'), 'lang = de')
+        self.assertEqual(ini.set_language('lang = ja\r\nTOTK_LANG = de\r# keep', 'auto'), '# keep')
+
+    def test_unchanged_language_does_not_replace_the_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'totk.ini'
+            original = b'\xef\xbb\xbf[language]\r\nTOTK_LANG = "ja"\r\n# keep'
+            path.write_bytes(original)
+            with mock.patch.object(ini.os, 'replace') as replace:
+                ini.write(folder, 'ja')
+                replace.assert_not_called()
+            self.assertEqual(path.read_bytes(), original)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX file permissions')
+    def test_language_write_keeps_existing_permissions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'totk.ini'
+            path.write_bytes(b'lang = ja\n')
+            path.chmod(0o640)
+            ini.write(folder, 'de')
+            self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+
+    def test_language_update_preserves_unrelated_temp_and_cleans_up_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'totk.ini'
+            other = path.with_name('totk.ini.tmp')
+            path.write_bytes(b'lang = ja\n')
+            other.write_bytes(b'other work')
+            with mock.patch.object(ini.os, 'replace', side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    ini.write(folder, 'fr')
+            self.assertEqual(path.read_bytes(), b'lang = ja\n')
+            self.assertEqual(other.read_bytes(), b'other work')
+            self.assertEqual(set(path.parent.iterdir()), {path, other})
+            ini.write(folder, 'fr')
+            self.assertEqual(other.read_bytes(), b'other work')
+            self.assertEqual(path.read_bytes(), b'lang = fr\n')
+
     def test_write_keeps_user_lines(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -1733,6 +1800,61 @@ class CleanupTest(unittest.TestCase):
 
     def test_intact_romfs_passes(self):
         self.assertEqual(self.run_cleanup(), 'ok')
+
+    def test_update_preserves_language_changed_after_install(self):
+        path = self.dest / 'totk.ini'
+        path.write_text('[language]\nlang = en-US\nTOTK_LANG = "de"\n', encoding='utf-8-sig')
+        self.ctx.mode = 'update'
+        self.ctx.options = SimpleNamespace(lang=None)
+        self.ctx.state['lang'] = 'en-US'
+        self.ctx.lang = steps.requested_lang(self.ctx)
+        self.assertEqual(self.run_cleanup(), 'ok')
+        self.assertEqual(ini.get_language(path.read_text(encoding='utf-8-sig')), 'de')
+        self.assertEqual(self.ctx.state['lang'], 'de')
+
+    def test_update_preserves_automatic_language(self):
+        path = self.dest / 'totk.ini'
+        path.write_text('[language]\n# lang = en-US\nlocale = fr-CA\n')
+        self.ctx.mode = 'update'
+        self.ctx.options = SimpleNamespace(lang=None)
+        self.ctx.state['lang'] = 'de'
+        self.ctx.lang = steps.requested_lang(self.ctx)
+        self.assertEqual(self.ctx.lang, 'auto')
+        self.assertEqual(self.run_cleanup(), 'ok')
+        self.assertIsNone(ini.get_language(path.read_text()))
+        self.assertIn('locale = fr-CA', path.read_text())
+        self.assertEqual(self.ctx.state['lang'], 'auto')
+        self.assertEqual(steps.requested_lang(self.ctx), 'auto')
+
+    def test_explicit_automatic_removes_all_language_overrides(self):
+        path = self.dest / 'totk.ini'
+        path.write_text('lang = de\n[language]\nTOTK_LANG = "ja"\nlocale = fr-CA\n')
+        self.ctx.mode = 'update'
+        self.ctx.options = SimpleNamespace(lang='auto')
+        self.ctx.state['lang'] = 'de'
+        self.ctx.lang = steps.requested_lang(self.ctx)
+        self.assertEqual(self.run_cleanup(), 'ok')
+        self.assertIsNone(ini.get_language(path.read_text()))
+        self.assertIn('locale = fr-CA', path.read_text())
+        self.ctx.options.lang = 'ko'
+        self.assertEqual(steps.requested_lang(self.ctx), 'ko')
+
+    def test_update_language_precedence(self):
+        self.ctx.mode = 'resume'
+        self.ctx.state['lang'] = 'fr'
+        self.ctx.options = SimpleNamespace(lang=None)
+        path = self.dest / 'totk.ini'
+        for content in (None, b'lang = unknown', b'\xff'):
+            if content is not None:
+                path.write_bytes(content)
+            self.assertEqual(steps.requested_lang(self.ctx), 'fr')
+        path.write_text('lang = zh-TW')
+        self.assertEqual(steps.requested_lang(self.ctx), 'zh-Hant')
+        self.ctx.options.lang = 'ja'
+        self.assertEqual(steps.requested_lang(self.ctx), 'ja')
+        self.ctx.options.lang = None
+        self.ctx.mode = 'install'
+        self.assertIsNone(steps.requested_lang(self.ctx))
 
     def test_selected_language_overrides_the_last_duplicate(self):
         path = self.dest / 'totk.ini'
@@ -2213,6 +2335,10 @@ class ShapesTest(unittest.TestCase):
                                                              'pad_layout = nintendo\nprompts = playstation',
                                                              'pad_layout = xbox\nprompts = playstation')],
                          ['playstation-xbox', 'playstation-xbox', 'playstation', 'playstation-xbox'])
+        self.assertEqual([screens.prompts_style(t) for t in ('pad_layout = western\nprompts = xbox',
+                                                             'pad_layout = Western\nprompts = playstation',
+                                                             'pad_layout = western')],
+                         ['xbox-western', 'playstation-western', None])
 
     def test_playstation_shapes_replace_every_older_shaped_folder(self):
         screens.displays = lambda: [(2560, 1080)]
@@ -2460,8 +2586,8 @@ class FontsTest(unittest.TestCase):
 
     def test_all_steps_order(self):
         self.assertEqual([s.id for s in steps.all_steps()],
-                         ['check', 'kit', 'fonts', 'extract', 'merge_mods', 'lift', 'compile', 'romfs_patches',
-                          'prepare_shaders', 'pc_prompts', 'shapes', 'dlss', 'fsr', 'cleanup'])
+                         ['check', 'kit', 'fonts', 'extract', 'zgw_skin', 'merge_mods', 'lift', 'compile',
+                          'romfs_patches', 'prepare_shaders', 'pc_prompts', 'shapes', 'dlss', 'fsr', 'cleanup'])
 
     def test_extracts_into_the_install_folder(self):
         self.fake_tool()
@@ -2475,6 +2601,24 @@ class FontsTest(unittest.TestCase):
         self.fake_tool()
         self.assertEqual(steps.Fonts().run(self.ctx), {})
         self.assertFalse((self.dest / 'shared-fonts').exists())
+
+    def test_automatic_extracts_supplied_firmware_fonts(self):
+        self.ctx.lang = self.ctx.options.lang = 'auto'
+        self.fake_tool()
+        step = steps.Fonts()
+        self.assertFalse(step.current(self.ctx, {}))
+        self.assertEqual(step.run(self.ctx), {'files': 6})
+        self.assertTrue(step.current(self.ctx, {}))
+        self.assertTrue(step.verify(self.ctx, {}))
+        (self.dest / steps.SHARED_FONTS / steps.SHARED_FONT_FILES[3]).unlink()
+        self.assertFalse(step.verify(self.ctx, {}))
+
+    def test_automatic_without_firmware_preserves_existing_fonts(self):
+        original = self.old_fonts()
+        self.ctx.lang = self.ctx.options.lang = 'auto'
+        self.ctx.options.firmware = None
+        self.assertEqual(steps.Fonts().run(self.ctx), {})
+        self.assertEqual(self.font_snapshot(), original)
 
     def test_noop_for_other_languages(self):
         self.ctx.lang, self.ctx.options.lang = 'en-US', 'en-US'

@@ -1,0 +1,81 @@
+#version 450
+// Camera motion blur, pass 1 (runtime/vk_mblur.c): each pixel of the finished scene is averaged along the line it
+// moved on the screen since the scene before, as a camera with an open shutter would record it.
+//
+// The line comes from the camera alone: the pixel's place in view space (the game's linear depth) is carried into
+// the previous scene's picture (reproj: this frame's view space to the previous frame's clip space), which is where
+// a thing standing still in the world was one scene ago. The blur is centred on the pixel and covers the share of
+// that way the strength sets (the shutter time), capped at a length, so a fast turn smears and a slow pan stays sharp.
+//
+// A character the camera follows stands still on the screen while the world behind moves, and the camera's motion
+// says nothing about that: pixels of the characters' object classes (G-buffer slot 0, green 125 and 253) are left as
+// they are and are not taken as taps by their surroundings, so Link stays sharp in front of a blurred ground.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_scene;               // the scene colour (bilinear)
+layout(binding = 1) uniform sampler2D u_depth;               // the game's linear depth: 0 at the near plane, 1 at the far plane (lin_z)
+layout(binding = 2, rgba16f) uniform writeonly image2D u_out;// the blurred scene, same size
+layout(binding = 3) uniform sampler2D u_class;               // G-buffer slot 0: object classes
+
+layout(push_constant) uniform BlurPC {
+    vec4 size;      // width, height, 1/width, 1/height
+    vec4 proj;      // x: px, y: py, z: zfar, w: the shutter's share of the way (0..1)
+    vec4 cfg;       // x: the longest blur as a share of the picture's width, y: 1 with a class buffer, z: debug view
+    vec4 reproj[4]; // rows: this frame's view space -> the previous frame's clip space
+} pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.cfg.w) + pc.cfg.w; }
+
+const int TAPS = 11;
+
+float ign(vec2 px) {
+    return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+bool character(ivec2 p) {
+    if (pc.cfg.y < 0.5) return false;
+    int g = int(texelFetch(u_class, p, 0).g * 255.0 + 0.5);
+    return g == 125 || g == 253;
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 lim = ivec2(pc.size.xy) - 1;
+    if (p.x > lim.x || p.y > lim.y) return;
+    vec3 c0 = texelFetch(u_scene, p, 0).rgb;
+    bool ch = character(p);
+    vec2 uv = (vec2(p) + 0.5) * pc.size.zw;
+    // the way this pixel came, in uv
+    float z = lin_z(clamp(texelFetch(u_depth, p, 0).x, 1e-5, 1.0));
+    vec2 ndc = uv * 2.0 - 1.0;
+    vec4 v = vec4(ndc.x * z / pc.proj.x, -ndc.y * z / pc.proj.y, -z, 1.0);
+    vec4 c = vec4(dot(pc.reproj[0], v), dot(pc.reproj[1], v), dot(pc.reproj[2], v), dot(pc.reproj[3], v));
+    vec2 vel = vec2(0.0);
+    if (c.w > 0.05 && !ch) vel = (uv - vec2(0.5 + 0.5 * c.x / c.w, 0.5 - 0.5 * c.y / c.w)) * pc.proj.w;
+    // capped in length; measured with the picture's width so the cap is round on the screen
+    vec2 vpx = vel * pc.size.xy;
+    float len = length(vpx), cap = pc.cfg.x * pc.size.x;
+    if (len > cap) vel *= cap / len, len = cap;
+    if (pc.cfg.z > 0.5) {   // debug: the blur's direction and length as colour, characters white
+        imageStore(u_out, p, ch ? vec4(1.0) : vec4(0.5 + 0.5 * vpx / max(cap, 1.0), len / max(cap, 1.0), 1.0));
+        return;
+    }
+    if (len < 0.75) {   // under a pixel: nothing to blur
+        imageStore(u_out, p, vec4(c0, 1.0));
+        return;
+    }
+    // a start offset per pixel turns the taps' steps into fine noise instead of copies of every edge
+    float j = ign(vec2(p)) - 0.5;
+    vec3 acc = c0;
+    float n = 1.0;
+    for (int i = 0; i < TAPS; i++) {
+        vec2 q = uv + vel * ((float(i) + 0.5 + j) / float(TAPS) - 0.5);
+        if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) continue;
+        if (character(min(ivec2(q * pc.size.xy), lim))) continue;
+        acc += textureLod(u_scene, q, 0.0).rgb;
+        n += 1.0;
+    }
+    imageStore(u_out, p, vec4(acc / n, 1.0));
+}

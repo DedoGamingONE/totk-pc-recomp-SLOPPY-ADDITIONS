@@ -1,19 +1,53 @@
 #version 450
 // Tier 1 Screen-Space Ray Tracing — Pass 1: Hierarchical Hi-Z Screen-Space Reflections (Milestone 5 — runtime/vk_ssrt.c).
-// Runs at half resolution in linear HDR space using TotK's R32F linear depth + 5-level Hi-Z depth pyramid,
-// outputting reflected HDR radiance (.rgb) and Fresnel + flatness + edge-fade blend factor (.a).
+// Runs at half resolution in linear HDR space using TotK's R32F linear depth + 5-level Hi-Z depth pyramid.
+//
+// The output is premultiplied: rgb = reflected HDR radiance times the blend weight, a = the blend weight (Fresnel,
+// flatness, distance fade, strength). The passes after it (ssrt_ssr_temporal.comp, ssrt_denoise.comp) average it as
+// it is, so a pixel without a reflection takes weight away from its neighbours instead of darkening their colour, and
+// ssrt_apply.comp divides the colour out again.
+//
+// A ray that finds nothing on screen (it left the picture, pointed back at the camera or ran out of steps) takes the
+// game's environment cube in its direction: the game's own probe of the surroundings around the camera, with terrain
+// and walls in it, which the game's lighting reflects too. A reflection then ends in the probe's coarser picture of
+// what is there instead of stopping at a line, and the screen hit fades into it toward the picture's border. Without
+// a cube in the frame such a ray gives nothing, as before.
+//
+// Water takes no cube: it is in the G-buffer as a flat, fully smooth surface, and the game draws its own reflections
+// of the surroundings over it afterwards. The cube under them showed through as a second, coarse reflection. In
+// Lurelin's bay the G-buffer's object classes (slot 0) hold green 32 for the water in the rock pools and red 51 for
+// the sea's surface, drawn over whatever lies under it (green keeps that one's class). Red 51 is also on the glowing
+// door of the Lightning Temple, which loses nothing by it.
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(binding = 0) uniform sampler2D u_scene;               // full-res lit HDR scene copy (B10G11R11 / RGBA16F)
-layout(binding = 1) uniform sampler2D u_depth;               // full-res R32F linear depth (view_z / zfar)
+layout(binding = 1) uniform sampler2D u_depth;               // full-res R32F linear depth (0 at the near plane, 1 at the far plane: lin_z)
 layout(binding = 2) uniform sampler2D u_hiz;                 // 5-level min-depth Hi-Z pyramid
-layout(binding = 3, rgba16f) uniform writeonly image2D u_out;// half-res SSR output: rgb = radiance, a = blend weight
+layout(binding = 3, rgba16f) uniform writeonly image2D u_out;// half-res SSR output: rgb = radiance * weight, a = weight
+layout(binding = 4) uniform sampler2D u_class;               // G-buffer slot 0: the object classes in red and green
+layout(binding = 5, r16f) uniform writeonly image2D u_len;   // half-res: the ray's length to what it shows, in metres
+layout(binding = 6) uniform samplerCube u_env;               // the game's environment cube (world axes)
 
 layout(push_constant) uniform SsrPC {
     vec4 proj;   // x: px, y: py, z: zfar, w: strength (0..1)
     vec4 size;   // x: half_w, y: half_h, z: inv_half_w, w: inv_half_h
     vec4 cfg;    // x: max_steps (24/40/64), y: full_w, z: full_h, w: frame_jitter
+    vec4 view[3];// xyz: the rows of the world to view rotation; view[0].w: 1 with an environment cube; view[1].w: 1
+                 // for the debug view of the cube alone (ssrt_debug = 4); view[2].w: the camera's near plane (m),
+                 // see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.view[2].w) + pc.view[2].w; }
+
+// The length written for the environment: far enough that the temporal pass carries it by direction alone
+const float ENV_LEN = 4000.0;
+
+void put(ivec2 p, vec4 c, float len) {
+    imageStore(u_out, p, c);
+    imageStore(u_len, p, vec4(len));
+}
 
 float ign(vec2 p) {
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
@@ -24,6 +58,17 @@ vec3 view_pos(vec2 uv, float z) {
     return vec3(ndc.x * z / pc.proj.x, -ndc.y * z / pc.proj.y, -z);
 }
 
+// The environment cube in a view-space direction. The cube's axes are the world's (the view rotation transposed) with
+// z reversed: read with the world direction as it is, the cube showed the sky to the north of a beach whose cliff
+// stands there, and with z reversed the Lightning Temple's door and the lamps to both sides of it lay over the scene's
+// own (ssrt_debug = 4). The cube is centred on the player, not on the camera.
+vec3 env_at(vec3 d) {
+    vec3 w = vec3(dot(vec3(pc.view[0].x, pc.view[1].x, pc.view[2].x), d),
+                  dot(vec3(pc.view[0].y, pc.view[1].y, pc.view[2].y), d),
+                  -dot(vec3(pc.view[0].z, pc.view[1].z, pc.view[2].z), d));
+    return max(textureLod(u_env, w, 0.0).rgb, vec3(0.0));
+}
+
 vec2 to_uv(vec3 p) {
     float z = max(-p.z, 1e-4);
     return vec2(0.5 + 0.5 * p.x * pc.proj.x / z, 0.5 - 0.5 * p.y * pc.proj.y / z);
@@ -32,7 +77,7 @@ vec2 to_uv(vec3 p) {
 vec3 pos_at(ivec2 q, ivec2 lim, vec2 inv_full) {
     q = clamp(q, ivec2(0), lim);
     float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * inv_full, max(d * pc.proj.z, 0.05));
+    return view_pos((vec2(q) + 0.5) * inv_full, max(lin_z(d), 0.05));
 }
 
 // Reconstruct edge-aware geometric normal and estimate local surface flatness (attenuates SSR on rough grass/foliage)
@@ -71,19 +116,25 @@ void main() {
 
     float d0 = texelFetch(u_depth, fpx, 0).x;
     if (d0 <= 0.0 || d0 >= 0.999) {
-        imageStore(u_out, hpx, vec4(0.0));
+        put(hpx, vec4(0.0), ENV_LEN);
         return;
     }
 
-    float z0 = d0 * pc.proj.z;
+    float z0 = lin_z(d0);
     float dist_fade = 1.0 - smoothstep(45.0, 85.0, z0);
     if (dist_fade <= 0.001) {
-        imageStore(u_out, hpx, vec4(0.0));
+        put(hpx, vec4(0.0), ENV_LEN);
         return;
     }
 
     vec3 P = view_pos(uv, z0);
     vec3 V = normalize(-P);
+    // ssrt_debug = 4: the cube alone, in the direction each pixel is seen in. Its picture of the surroundings then
+    // lies over the scene's own, which shows whether the cube is read the right way round.
+    if (pc.view[1].w > 0.5) {
+        put(hpx, vec4(env_at(-V), 1.0), ENV_LEN);
+        return;
+    }
     float flatness = 0.0;
     vec3 N = normal_and_flatness(fpx, P, full_lim, inv_full, flatness);
 
@@ -92,20 +143,23 @@ void main() {
     float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 4.0);
     float weight_base = fresnel * flatness * dist_fade * pc.proj.w;
     if (weight_base < 0.015) {
-        imageStore(u_out, hpx, vec4(0.0));
+        put(hpx, vec4(0.0), ENV_LEN);
         return;
     }
 
     vec3 R = reflect(-V, N);
-    // Reject rays pointing directly back toward the camera (cannot intersect anything behind the eye)
+    ivec2 cls = ivec2(texelFetch(u_class, fpx, 0).rg * 255.0 + 0.5);
+    bool env_on = pc.view[0].w > 0.5 && cls.g != 32 && cls.r != 51;   // not on water
+    // Rays pointing back toward the camera cannot meet anything on screen: the march is left out for them
     float back_fade = smoothstep(-0.15, 0.35, -R.z);
-    if (back_fade <= 0.001) {
-        imageStore(u_out, hpx, vec4(0.0));
+    if (back_fade <= 0.001 && !env_on) {
+        put(hpx, vec4(0.0), ENV_LEN);
         return;
     }
 
     // Ray march in view space using adaptive Hi-Z acceleration + binary refinement on hit
     int max_steps = int(pc.cfg.x + 0.5);
+    int steps = back_fade > 0.001 ? max_steps : 0;
     float max_dist = clamp(z0 * 1.4, 8.0, 55.0);
     float jitter = ign(vec2(hpx) + pc.cfg.w);
 
@@ -117,7 +171,9 @@ void main() {
     bool hit = false;
     vec2 hit_uv = vec2(0.0);
 
-    for (int i = 0; i < max_steps; i++) {
+    float hit_t = 0.0;
+
+    for (int i = 0; i < steps; i++) {
         vec3 Q = ray_o + R * t;
         float qz = -Q.z;
         if (qz <= 0.1 || qz >= pc.proj.z * 0.995) break;
@@ -129,7 +185,7 @@ void main() {
         float lod = (i > 4 && step_len > 0.35) ? 1.0 : -1.0;
         float sd = lod < 0.0 ? textureLod(u_depth, quv, 0.0).x : textureLod(u_hiz, quv, lod).x;
         if (sd > 0.0 && sd < 0.999) {
-            float sz = sd * pc.proj.z;
+            float sz = lin_z(sd);
             float dz = qz - sz;
             float thick = 0.18 + sz * 0.045 + step_len * 0.85;
             if (dz > 0.0 && dz < thick) {
@@ -140,16 +196,17 @@ void main() {
                     vec3 M = ray_o + R * mid;
                     vec2 muv = to_uv(M);
                     float md = textureLod(u_depth, muv, 0.0).x;
-                    float mz = md * pc.proj.z;
+                    float mz = lin_z(md);
                     if (-M.z > mz) hi = mid;
                     else           lo = mid;
                 }
                 vec3 H = ray_o + R * hi;
                 hit_uv = to_uv(H);
                 float hd = textureLod(u_depth, hit_uv, 0.0).x;
-                float hz = hd * pc.proj.z;
+                float hz = lin_z(hd);
                 if (hd > 0.0 && hd < 0.999 && abs(-H.z - hz) < thick * 0.9) {
                     hit = true;
+                    hit_t = hi;
                     break;
                 }
             }
@@ -161,19 +218,26 @@ void main() {
         if (t > max_dist) break;
     }
 
-    if (!hit) {
-        imageStore(u_out, hpx, vec4(0.0));
-        return;
+    // How far the screen hit counts: nothing without one, and fading out toward the picture's border and for rays
+    // that turn back toward the camera, so reflections never hard-clip at the viewport's edges
+    float screen = 0.0;
+    vec3 refl = vec3(0.0);
+    if (hit) {
+        vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit_uv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - hit_uv);
+        screen = edge.x * edge.y * back_fade;
+        refl = textureLod(u_scene, hit_uv, 0.0).rgb;
     }
-
-    // Soft screen-border fade so reflections never hard-clip at viewport edges
-    vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit_uv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - hit_uv);
-    float conf = clamp(edge.x * edge.y * back_fade * weight_base, 0.0, 0.92);
-
-    vec3 refl = textureLod(u_scene, hit_uv, 0.0).rgb;
+    float conf = weight_base;
+    if (env_on) {
+        refl = mix(env_at(R), refl, screen);   // the rest comes from the environment cube
+    } else {
+        conf *= screen;
+    }
+    conf = clamp(conf, 0.0, 0.92);
     // Soft HDR firefly clamp so single specular pixels don't spark in reflections
+    refl = max(refl, vec3(0.0));
     float lum = dot(refl, vec3(0.2126, 0.7152, 0.0722));
     if (lum > 8.0) refl *= 8.0 / lum;
 
-    imageStore(u_out, hpx, vec4(max(refl, vec3(0.0)), conf));
+    put(hpx, vec4(refl * conf, conf), screen > 0.5 ? hit_t : ENV_LEN);
 }

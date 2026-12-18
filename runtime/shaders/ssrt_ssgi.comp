@@ -8,12 +8,19 @@ layout(binding = 0) uniform sampler2D u_scene;               // full-res lit HDR
 layout(binding = 1) uniform sampler2D u_depth;               // full-res R32F linear depth
 layout(binding = 2) uniform sampler2D u_hiz;                 // 5-level min-depth Hi-Z pyramid
 layout(binding = 3, rgba16f) uniform writeonly image2D u_out;// half-res SSGI irradiance: rgb = bounce, a = hit ratio
+layout(binding = 4) uniform sampler2D u_normal;              // G-buffer slot 3: the shading normal (read with ext.y = 1)
 
 layout(push_constant) uniform SsgiPC {
     vec4 proj;   // x: px, y: py, z: zfar, w: bounce_strength (0..2)
     vec4 size;   // x: half_w, y: half_h, z: inv_half_w, w: inv_half_h
     vec4 cfg;    // x: ray_count (2/4/6), y: steps_per_ray (10/14/18), z: full_w, w: full_h
+    vec4 ext;    // x: frame number mod 64 (0 without the temporal pass: the noise then stays in place), y: 1 with
+                 // u_normal bound, z: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.proj.z - pc.ext.z) + pc.ext.z; }
 
 const float PI = 3.14159265359;
 
@@ -34,7 +41,7 @@ vec2 to_uv(vec3 p) {
 vec3 pos_at(ivec2 q, ivec2 lim, vec2 inv_full) {
     q = clamp(q, ivec2(0), lim);
     float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * inv_full, max(d * pc.proj.z, 0.05));
+    return view_pos((vec2(q) + 0.5) * inv_full, max(lin_z(d), 0.05));
 }
 
 vec3 normal_at(ivec2 fpx, vec3 p, ivec2 lim, vec2 inv_full) {
@@ -51,6 +58,16 @@ vec3 normal_at(ivec2 fpx, vec3 p, ivec2 lim, vec2 inv_full) {
     if (nl < 1e-6) return vec3(0.0, 0.0, 1.0);
     n /= nl;
     return dot(n, p) > 0.0 ? -n : n;
+}
+
+// The G-buffer's shading normal in view space (slot 3, as cel_off.frag decodes it): x and y hold the normal's x and y
+// under an equal-area mapping, the low two bits of z their signs. It carries the normal maps' detail and stays smooth
+// across the triangles of low-polygon terrain, where a normal taken from the depth shows every facet.
+vec3 gbuf_normal(vec4 g) {
+    int bits = int(g.z * 255.0 + 0.5);
+    float q = dot(g.xy, g.xy), root = sqrt(max(0.0, 1.0 - q));
+    return normalize(vec3(g.x * root * ((bits & 2) != 0 ? 2.0 : -2.0), g.y * root * ((bits & 1) != 0 ? 2.0 : -2.0),
+                          1.0 - 2.0 * q));
 }
 
 void build_basis(vec3 n, out vec3 t, out vec3 b) {
@@ -75,7 +92,7 @@ void main() {
         return;
     }
 
-    float z0 = d0 * pc.proj.z;
+    float z0 = lin_z(d0);
     float dist_fade = 1.0 - smoothstep(45.0, 85.0, z0);
     if (dist_fade <= 0.001) {
         imageStore(u_out, hpx, vec4(0.0));
@@ -84,6 +101,13 @@ void main() {
 
     vec3 P = view_pos(uv, z0);
     vec3 N = normal_at(fpx, P, full_lim, inv_full);
+    // The rays leave around the shading normal where the G-buffer has one facing the camera (as gtao_main.comp), so
+    // the light a surface gathers follows its relief; the start offset below stays on the geometric side.
+    vec3 Ng = N;
+    if (pc.ext.y > 0.5) {
+        vec3 g = gbuf_normal(texelFetch(u_normal, fpx, 0));
+        if (dot(g, -P) > 0.0 && dot(g, Ng) > 0.5) N = g;
+    }
     vec3 T, B;
     build_basis(N, T, B);
 
@@ -91,9 +115,12 @@ void main() {
     int steps = int(pc.cfg.y + 0.5);
     float max_dist = clamp(z0 * 0.65, 3.5, 16.0);
 
-    float h0 = ign(vec2(hpx));
-    float h1 = ign(vec2(hpx) + vec2(37.0, 17.0));
-    vec3 ray_o = P + N * (0.05 + z0 * 0.006);
+    // Another noise pattern each frame while the temporal pass averages the frames (ssrt_temporal.comp): the same few
+    // rays every frame leave blotches no spatial filter removes.
+    vec2 seed = vec2(hpx) + 5.588238 * pc.ext.x;
+    float h0 = ign(seed);
+    float h1 = ign(seed + vec2(37.0, 17.0));
+    vec3 ray_o = P + Ng * (0.05 + z0 * 0.006);
 
     vec3 gi_acc = vec3(0.0);
     float hit_cnt = 0.0;
@@ -121,7 +148,7 @@ void main() {
             float lod = s >= 2 ? clamp(log2(float(s)) * 0.85, 0.0, 3.0) : 0.0;
             float sd = textureLod(u_hiz, quv, lod).x;
             if (sd > 0.0 && sd < 0.999) {
-                float sz = sd * pc.proj.z;
+                float sz = lin_z(sd);
                 float dz = qz - sz;
                 float thick = 0.25 + sz * 0.06 + step_len * 0.9;
                 if (dz > 0.0 && dz < thick) {

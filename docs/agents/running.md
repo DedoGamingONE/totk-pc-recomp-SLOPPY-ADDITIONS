@@ -32,6 +32,16 @@ results without flooding its context. Setting names and file formats live in [se
   slow boot eats presses and a run left on a title dialog shows nothing. Its timed line stops those presses when the
   world clock starts; a script without a timed line would carry them into the world. `TOTK_INPUT_RECORD` turns a person's play into
   a script; ask the user to record the repro rather than guessing the button sequence.
+- Stick lines take raw axis values from -32767 to 32767 (`runtime/input.c`, script parser): `LSTICK 0 1` is a
+  deflection too small to move. Positive y on the left stick walks forward, away from the camera. To see the player
+  character from the front, walk toward the camera for a moment: `@4500 LSTICK 0 -32767 200` turns the character to face the
+  camera with one step, and 400 ms brings it close to the lens. Without input the camera shows its back.
+  To orbit the camera instead, hold the right stick: at full deflection it turns about 90 degrees per 600 ms, so
+  `@4500 RSTICK 32767 0 1000` swings it 180 degrees to the character's front without moving the character (1500 ms is
+  about 270). Measured in the Gerudo desert save of the cel-shading tests; the rate is the game's default camera speed.
+- Timed lines (`@<ms>`) run on the world clock, which stops while a menu is open: in the inventory a timed `RSTICK`
+  line does not rotate the character view. Turn the character in the world before opening the menu (`@4500 PLUS 100`
+  opens the inventory).
 - `--env TOTK_TEST_AMIIBO=<dump.bin>` taps that amiibo when the game searches for one and the reader is empty, at most
   `TOTK_TEST_AMIIBO_TAPS` times (default 1); auto-remove (on by default) takes it off again after 2.5 s. Set the count
   to the scans the script makes: after a refused scan the game searches again on its own, and an unlimited tap would
@@ -56,11 +66,12 @@ scene you expected. Title menus on a slow boot eat presses, and runs of one scri
 |---|---|
 | pictures over a time span | `TOTK_SHOTS=w<lo>-<hi>:<step>` (world seconds) and `TOTK_SHOTS_DIR`; 480x270 by default |
 | the frames around a hitch or a one-frame glitch | `TOTK_FLIGHT=1`: keeps the last 600 frames with timings and thumbnails, dumps on F8, on a frame over `TOTK_FLIGHT_SPIKE_MS` or at `TOTK_FLIGHT_AT=<frame>`; `python tools/flight_view.py <dump dir>` lists the worst frames and writes a contact sheet |
-| every render pass of one frame | `TOTK_DUMP=<frame>` and `TOTK_DUMP_DIR`: a PNG per pass target plus `passes.txt` (draws, bound textures with swizzles, storage buffers, copies, clears) and `images.txt`; `TOTK_DUMP_BUF` adds a guest buffer |
+| every render pass of one frame | `TOTK_DUMP=<frame>` (or `w<ms>`: the first frame at that world-clock time, which a scripted run reaches at another frame number each time; `TOTK_DUMP_LOG` takes the same form and then logs each frame's world time) and `TOTK_DUMP_DIR`: a PNG per pass target plus `passes.txt` (draws, bound textures with swizzles, storage buffers, copies, clears) and `images.txt`; `TOTK_DUMP_BUF` adds a guest buffer |
 | Vulkan misuse | `TOTK_VK_VALIDATION=1` (needs the Vulkan SDK), run into the world; compare the message kinds with a run without your change. The layer caps repeats, so counts are not totals |
 | which pass the GPU was in at a device lost | the `vk: pass marks` lines; on by default on AMD, `TOTK_PASS_CRUMBS=1` elsewhere |
 | which object held the address of a GPU memory fault | `TOTK_ADDR_REPORT=1` (off by default: it slows recording, on AMD's Windows driver more and more over a session); the `vk: fault address` lines after the device lost |
 | a crash | the crash report at the end of the log: exception, guest and host addresses, registers |
+| what a player saw, from their machine | their problem report zip (Ctrl+F8, `runtime/problem_report.c`, [tester-guide.md](../tester-guide.md#save-a-problem-report)): `video.avi` (MJPEG, the last 20 s at 15 fps; extract frames with `ffmpeg -i video.avi -vf fps=5 f%03d.png`), `frametimes.tsv` and `inputs.tsv` on the same clock as `video_frames.tsv` (ms before the report), `report.txt` with the player position, mods and settings, and the log |
 | a run on a large card that acts like a small one | `TOTK_VRAM_LIMIT_MIB=<MiB>` |
 
 Frame dumps: a draw's argument lines come before its pass header. Pass numbers shift between runs, so find a pass by
@@ -77,6 +88,7 @@ its draw count or its targets, not by its number. RenderDoc cannot capture this 
 | slow frames | count the `perf: slow frame` lines; each names what the render thread was blocked on (pipeline, translation, texture, fence, pacing) |
 | the frame's critical path, by thread and state | `TOTK_CRIT=w<lo>-<hi>` and `TOTK_CRIT_OUT=<absolute path>` with `sched` tracing, then `python tools\crit_path.py <file>` |
 | where GPU time goes, by render pass and dispatch | `TOTK_PASS_TIMES=w<lo>-<hi>`; the `vk: pass times` lines once the world clock passes `<hi>`, the costliest kinds first |
+| what each of our effects costs on the GPU | `perf_overlay = pipeline` in `totk.ini`; the `vk_prof: at exit` lines list every active scope's average and peak in milliseconds when the run ends |
 | where CPU time goes | `TOTK_PROFILE=<path>` and `TOTK_PROFILE_FRAMES=w<lo>-<hi>`, then `python tools\prof_report.py <profile> <totk.map>`; `TOTK_PROFILE_RENDER=1` samples the render thread with call chains |
 | a switch on a static scene | a setting set to `ab` with `TOTK_AB=<seconds>` alternates the two sides in blocks of game time; `python tools\ab_summary.py <log> --skip <seconds>`. On a moving scene compare whole runs instead |
 

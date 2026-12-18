@@ -26,18 +26,34 @@ void opt_reserve_right(float w);
 float opt_split(void);
 // The height opt_reserve_bottom keeps free, for a tab that lays out its own panes (ui/amiibo_page.cpp).
 float opt_bottom(void);
+// Connect a custom control to the page's description pane and focus requests.
+void opt_custom_item(const char *id, const char *description);
 // The next page's first row takes the controller's cursor (opening the menu, switching tabs).
 void opt_focus_first(void);
 // Reopening the menu: the row that had the cursor takes it again, scrolled into view; the first row if none did.
 void opt_focus_restore(void);
 // The row of key (or button id) takes the cursor, scrolled into view, when it is next drawn.
 void opt_focus_key(const char *key);
+// The key (or id) of the row that last had the cursor, "" none: what Back and a page's memory return to.
+const char *opt_focused_key(void);
+
+// Capture: while fn is set, the pages' rows report themselves to fn and draw nothing (opt_begin and opt_end draw no
+// panes, opt_group names the group the next rows report). The menu runs every page this way to build its search index.
+// key: the setting or the row's id (a binding row: "<key>#0"); value: what the row shows; disabled: the note of a greyed
+// row, else NULL. The strings last for the call only. fn NULL stops it.
+typedef void (*OptCaptureFn)(void *ctx, const char *key, const char *label, const char *desc, const char *group,
+                             const char *value, const char *disabled);
+void opt_capture(OptCaptureFn fn, void *ctx);
+bool opt_capturing(void);
 // The next row is greyed out like one the environment fixes, with note under its label and in its description.
 void opt_disable_next(UiTextId note);
 void opt_disable_next_text(const char *note);   // note must outlive the frame
 // The next row's description pane shows text in place of its desc: a text longer than the pane's own buffer (the
 // release notes of the Updates rows). text must outlive the frame; the mouse wheel scrolls the pane.
 void opt_long_desc_next(const char *text);
+// The description pane shows the first row's text this frame, unless a row is hovered or focused (search results while
+// the cursor is in the search field).
+void opt_desc_follow_first(void);
 
 // Page text that is not a row: a group heading in the accent colour, a wrapped paragraph (warn: the warning colour).
 void opt_group(UiTextId title);
@@ -55,6 +71,9 @@ bool opt_choice(const char *key, UiTextId label, const UiTextId *names, int n, U
 // unset. cur: the index in effect, -1 to find cfg_value(key) in values (no match: the value shown as it is).
 bool opt_choice_list(const char *key, UiTextId label, const char *const *values, const char *const *names, int n,
                      UiTextId desc, int cur = -1, const char *note = nullptr);
+// Test hook (TOTK_MENU_TEST_SET, PICK_<key>): value becomes the setting's value as a pick from the row's list makes
+// it, so the row reports the change on its next draw and its caller's change handler runs.
+void opt_test_pick(const char *key, const char *value);
 // The same choice with plain-text label and description, for rows whose text is not in the catalog (the Cheats tab's
 // native switches). A choice of more than two values opens a list when A / a click is pressed; left and right still step.
 bool opt_choice_text(const char *id, const char *label, const char *const *values, const char *const *names, int n,
@@ -97,6 +116,11 @@ bool opt_number_entry(const char *id, const char *key, UiTextId label, UiTextId 
 // frame the text was set, which is then in out; the caller checks and applies it.
 bool opt_typed_row(const char *id, UiTextId label, UiTextId desc, const char *value, const char *accept, char *out,
                    size_t cap);
+// A colour row (the General tab's menu palette, menu_palette.h): a swatch and #RRGGBB. A / a click or a hex digit
+// typed while the row is focused starts typing (the digits and a-f, '#' via Shift+3); Enter / A sets it, Esc / B
+// cancels. cur: the colour shown, 0xRRGGBB. True on the frame the text was set, which is then in out; the caller
+// validates it with menu_palette_parse_one.
+bool opt_color_row(const char *id, UiTextId label, UiTextId desc, ImU32 cur, char *out, size_t cap);
 // True while an entry is being typed in, or on the frame Esc / B cancelled one: the menu then keeps Esc and B from
 // closing it, and Q / E and the shoulders from switching tabs.
 bool opt_entry_active(void);

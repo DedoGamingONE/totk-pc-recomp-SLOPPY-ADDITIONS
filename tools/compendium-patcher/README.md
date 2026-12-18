@@ -61,7 +61,7 @@ patcher again.
 | The map edition's changes to 13 of the app's files | [`payload/base.json`](payload/base.json): only the changed text, with the SHA256 of each original file and of the result | Yes |
 | The map edition's own code: the map page, live tracker and 3 geometric SVG icons | [`payload/files/`](payload/files) | Yes |
 | [Leaflet](https://leafletjs.com) 1.9.4, the map library | `payload/files/dist/map-app/vendor/` | Yes (BSD-2-Clause, [licence](payload/LICENSE-Leaflet.txt)) |
-| Local marker-data builder script (adapted from MIT-licensed `totk-progress`) | [`lib/build_markers.py`](lib/build_markers.py): code only, reads your files locally | Yes |
+| Local marker-data builder script | [`lib/build_markers.py`](lib/build_markers.py): code only, reads your files locally | Yes |
 | Zelda Dungeon's map pictures, icons, markers and compendium groupings | **you** download them from [github.com/zeldadungeon/maps](https://github.com/zeldadungeon/maps) | **No, never** |
 | Shrines, koroks, quests, outfits, ZGW armor renames and save-flag hashes | built on **your PC** from **your** TotK Recomp `romfs\romfs.bin` (+ `mods\ZGW` if installed) and **your** Zelda Dungeon zip | **No, never** |
 

@@ -11,7 +11,12 @@ layout(binding = 2, rgba16f) uniform writeonly image2D u_out;// half-res filtere
 layout(push_constant) uniform AtrousPC {
     vec4 size;   // x: half_w, y: half_h, z: full_w, w: full_h
     vec4 cfg;    // x: step_size (1, 2, 4), y: zfar, z: depth_sigma (0.03), w: is_ssr (1=preserve sharp edges, 0=wide GI)
+    vec4 depth;  // x: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.cfg.y - pc.depth.x) + pc.depth.x; }
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
@@ -27,7 +32,7 @@ void main() {
         return;
     }
 
-    float z0 = d0 * pc.cfg.y;
+    float z0 = lin_z(d0);
     float inv_dz = 1.0 / (z0 * pc.cfg.z + 0.035);
     int step_sz = int(pc.cfg.x + 0.5);
     bool is_ssr = pc.cfg.w > 0.5;
@@ -42,7 +47,7 @@ void main() {
             ivec2 q = clamp(p + ivec2(dx, dy) * step_sz, ivec2(0), hlim);
             float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
             if (dq <= 0.0 || dq >= 0.999) continue;
-            float dz = abs(dq * pc.cfg.y - z0) * inv_dz;
+            float dz = abs(lin_z(dq) - z0) * inv_dz;
             float w = kw[abs(dx)] * kw[abs(dy)] * exp(-dz * dz * (is_ssr ? 4.5 : 2.2));
             vec4 cq = texelFetch(u_in, q, 0);
             if (is_ssr) w *= (0.15 + 0.85 * step(0.01, cq.a));

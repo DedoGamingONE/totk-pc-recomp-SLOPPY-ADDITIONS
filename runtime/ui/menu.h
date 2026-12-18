@@ -30,6 +30,8 @@ void menu_prof_cycle_view(void);          // Shift+F10: profiler view options, c
 void menu_prof_pin_baseline(void);        // Ctrl+F10: pin or clear delta baseline
 void menu_prof_export_csv(void);          // Alt+F10: export current pipeline breakdown to CSV
 void menu_bench_toggle(void);             // Ctrl+F11: start or cancel the 60-second community benchmark
+void menu_problem_report(void);           // Ctrl+F8: save a problem report (problem_report.c); the menu closes first
+void menu_toast_value(int text, double value, int ms);   // the same, text a format taking one double ("%.1f m")
 void menu_toast(int text, int ms);         // a short line (a UiTextId) at the top of the picture for ms, any thread
 
 // ---- events from the window adapter, used only while the menu is open. key: an ImGuiKey; coordinates in pixels of the
@@ -39,6 +41,10 @@ void menu_event_mouse_pos(float x, float y);
 void menu_event_mouse_button(int button, int down);   // 0 left, 1 right, 2 middle
 void menu_event_wheel(float dx, float dy);
 void menu_event_focus(int focused);
+// A typed character, for the search field: a Unicode code point (SDL's text input), or one UTF-16 unit (WM_CHAR, a
+// surrogate pair as two calls). Control characters are left out by the callers.
+void menu_event_char(unsigned codepoint);
+void menu_event_char16(unsigned unit);
 
 // ---- the overlay, drawn into the swapchain image after the game image (gfx_present.c, present lock held)
 typedef struct {

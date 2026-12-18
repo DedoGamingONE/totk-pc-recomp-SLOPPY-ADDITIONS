@@ -60,6 +60,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_RT_XFB_CLEAR]   = {"RT: XFB Clear",                PROF_GRP_HWRT},
     [PROF_RT_COMPACT]     = {"RT: Compact & World Xform",    PROF_GRP_HWRT},
     [PROF_RT_BLAS]        = {"RT: BLAS Build / Cache",       PROF_GRP_HWRT},
+    [PROF_RT_CELL_BAKE]   = {"RT: Static Cell Bake",         PROF_GRP_HWRT},
     [PROF_RT_TLAS]        = {"RT: TLAS Build",               PROF_GRP_HWRT},
     [PROF_RT_SHARC]       = {"RT: Radiance Cache (SHARC)",   PROF_GRP_HWRT},
     [PROF_RT_SHADOW_AO]   = {"RT: Shadows & RTAO Trace",     PROF_GRP_HWRT},
@@ -72,6 +73,11 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
 
     [PROF_GTAO_TRACE]     = {"XeGTAO: Horizon Trace",        PROF_GRP_GTAO},
     [PROF_GTAO_DENOISE]   = {"XeGTAO: Bilateral Denoise",    PROF_GRP_GTAO},
+
+    [PROF_SHAFTS]         = {"Sun rays: Sky, March, Apply", PROF_GRP_SCENE},
+    [PROF_MBLUR]          = {"Motion blur: Blur, Copy",     PROF_GRP_SCENE},
+    [PROF_BEAMS]          = {"Light beams: March, Apply",   PROF_GRP_SCENE},
+    [PROF_WLIGHT]         = {"Placed lights: Shade",        PROF_GRP_SCENE},
 
     [PROF_SSRT_SSR]       = {"SSRT: Hi-Z SSR Trace",         PROF_GRP_SSRT},
     [PROF_SSRT_SSGI]      = {"SSRT: Multi-Bounce SSGI",      PROF_GRP_SSRT},
@@ -560,6 +566,25 @@ int vk_prof_export_csv(char *out_path, size_t cap) {
     if (out_path && cap) snprintf(out_path, cap, "%s", path);
     rt_log("vk_prof: exported pipeline profile to %s", path);
     return 1;
+}
+
+// At the end of a run with the profiler on (perf_overlay = pipeline; vk_backend.c's exit statistics): the last
+// averages of every active scope go to the log, so a scripted run can read what an effect costs. The overlay is drawn
+// after the picture a screenshot takes, and the CSV export needs a key press.
+void vk_prof_exit_log(void) {
+    static int32_t done;
+    if (!P.tried || plat_xchg32(&done, 1)) return;
+    VkProfSnapshot s;
+    vk_prof_snapshot(&s);
+    if (!s.valid) return;
+    rt_log("vk_prof: at exit: GPU %.3f ms a frame (game %.3f, effects %.3f)", s.total_gpu_ms, s.base_game_ms,
+           s.custom_fx_ms);
+    for (int i = 0; i < PROF_SCOPE_COUNT; i++) {
+        const VkProfScopeStat *st = &s.scopes[i];
+        if (st->active)
+            rt_log("vk_prof: at exit: %s: %.3f ms, peak %.3f ms, %u calls", SCOPE_META[i].name, st->gpu_ms,
+                   st->gpu_peak_ms, st->calls);
+    }
 }
 
 void vk_prof_release(void) {

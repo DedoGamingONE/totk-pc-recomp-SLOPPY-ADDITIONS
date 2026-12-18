@@ -29,6 +29,7 @@
 #include "input.h"
 #include "nvn_api.h"
 #include "vk_exec.h"
+#include "vk_pass.h"
 #include "vk_ffx.h"
 #include "vk_fg.h"
 #include "vk_fsr3.h"
@@ -864,7 +865,7 @@ int vk_dlaa_prev_camera(VkDescriptorBufferInfo *out, float jitter[2]) {
 // surface's behind them, and DLSS carried their old colour along that surface (trails behind sparks, smoke smeared
 // with the camera). DLSS takes a mask of where to trust this frame's colour over the history (NGX
 // "DLSS.Input.Bias.Current.Color.Mask"). It is made from the picture itself, at no cost on the CPU: the light target is
-// copied when the transparents start (the pass that arms DLAA, vk_dlaa_pass) and compared with what DLSS gets
+// copied when the transparents start (the pass that arms DLAA, vk_dlaa_plan) and compared with what DLSS gets
 // (runtime/dlaa_mask_spv.h, tools/make_dlaa_mask.py): the share of a pixel's colour that changed, from MASK_THR on,
 // times MASK_GAIN. Off by default (TOTK_DLSS_REACTIVE=1 turns it on, TOTK_DLAA_MASKDEBUG=1 shows the mask instead of
 // the picture): the pass that arms also draws the sky and blended fog layers over the solid scene, and the mask
@@ -1447,18 +1448,6 @@ static int perf_quality(uint32_t w, uint32_t ow) {
     return k >= 0.66 ? 2 : k >= 0.57 ? 1 : k >= 0.49 ? 0 : 3;
 }
 
-// A target of the scene's shape (resolution.c's scene size, within 5 %; the dynamic resolution tiers keep it). In the
-// inventory the game renders the items' icons as the slots fill in, each through a G-buffer and a light target of its
-// own with a D32F depth, square (432x432 or 426x426 at a 3840x2160 scene) and with no wider G-buffer before it in the
-// frame; DLSS armed on that, scaled it to the output and wrote it over the menu, so a weapon filled the screen on the
-// frames an icon was drawn.
-static int scene_shaped(const VkExecTarget *c) {
-    unsigned o[2], s[2];
-    res_sizes(o, s);
-    uint64_t a = (uint64_t)c->width * s[1], b = (uint64_t)c->height * s[0];
-    return a * 20 >= b * 19 && b * 20 >= a * 19;
-}
-
 // FSR's half of evaluate (FSR 3.1: vk_fsr3.cpp, FSR 4: vk_ffx.c), after the motion vectors and the recorder's drain:
 // the time step, then the dispatch into e->out. Both engines get the same inputs.
 // 0 when it failed (DLAA is then off for the run). cam: the camera evaluate read (FSR wants the near and far planes
@@ -1703,47 +1692,13 @@ engine_done:
                (unsigned long long)D.why[2], (unsigned long long)R.made, (unsigned long long)R.missed);
 }
 
-// More than half the scene size resolution.c set, on each side (the dynamic resolution tiers go down to 80 %). Around
-// the quick weapon menu the only G-buffer before the scene's end is at times the half-size one (1920x1080 at a
-// 3840x2160 scene), and the half-size RGBA16F effects target with its D32F depth armed; DLSS scaled the effects to the
-// output in place of the scene, which showed dark and blurred for that frame.
-static int scene_large(const VkExecTarget *c) {
-    unsigned o[2], s[2];
-    res_sizes(o, s);
-    return c->width * 2 > s[0] && c->height * 2 > s[1];
-}
-
-static int scene_color(VkFormat f) {
-    return f == VK_FORMAT_B10G11R11_UFLOAT_PACK32 || f == VK_FORMAT_R16G16B16A16_SFLOAT;
-}
-
-// The bloom chain's first pass: at most a quarter of the scene's width, into level 0 of a scene colour target. At some
-// views (seen in the yard of Lookout Landing) the game draws a full-screen pass without depth into the light target,
-// then a half-size scene colour target and its mips, and only then the light target with the scene depth. Level 1 of
-// those mips is a quarter of the scene's width; taken for the bloom it ended the scene before anything was armed, DLSS
-// skipped those frames, and the picture flickered between anti-aliased frames and plain ones as the view changed.
-// The pass also has the scene's shape (resolution.c's scene size, within 5 %) and no depth. In rain by a waterfall the
-// game drew two transparents into the light target with the scene depth before its sky lookups (25x25 and 256x256
-// RGBA16F) and its quarter-size particles (960x540 RGBA16F with a depth of their own), which then ended the armed
-// scene: DLSS ran before the mist and most transparents, which were drawn over its picture unprocessed, on runs of
-// frames, and the mist in the distance darkened or brightened for a frame wherever a frame in between came out whole.
-static int bloom_start(const VkExec *ex, uint32_t scene_w) {
-    const VkExecTarget *c = &ex->color[0];
-    if (!ex->pass_w || ex->pass_w * 4 > scene_w || !c->image || !scene_color(c->format) || c->level || ex->depth.image)
-        return 0;
-    unsigned o[2], s[2];
-    res_sizes(o, s);
-    uint64_t a = (uint64_t)ex->pass_w * s[1], b = (uint64_t)ex->pass_h * s[0];
-    return a * 20 >= b * 19 && b * 20 >= a * 19;
-}
-
 // The light target is one of the G-buffer's targets (the emissive surfaces go into it there), the only one of a scene
 // colour format and the depth's size. NULL when that is not so.
 static void gbuf_light(const VkExec *ex) {
     const VkExecTarget *z = &ex->depth, *l = NULL;
     for (uint32_t i = 0; i < ex->pass_ncolor && i < 8; i++) {
         const VkExecTarget *t = &ex->color[i];
-        if (!t->image || !scene_color(t->format) || t->width != z->width || t->height != z->height || t->level ||
+        if (!t->image || !vk_pass_scene_color(t->format) || t->width != z->width || t->height != z->height || t->level ||
             t->samples > 1 || t->is3d)
             continue;
         if (l) return (void)(D.glight = VK_NULL_HANDLE);
@@ -1797,7 +1752,7 @@ static int effects_point(const VkExec *ex) {
     if (z->image == D.light_z) return 0;
     unsigned o[2], s[2];
     res_sizes(o, s);
-    if (c->width < o[0] || !scene_shaped(c) || !scene_large(c)) return 0;
+    if (c->width < o[0] || !vk_pass_scene_shaped(c) || !vk_pass_scene_large(c)) return 0;
     if (!z->image) D.fx_comp = 1;   // asked again at the same pass: the same answer
     if (!D.fx_comp || !z->image) return 0;
     D.fx_seen = D.fx_open = 1;
@@ -1806,13 +1761,13 @@ static int effects_point(const VkExec *ex) {
 
 static void fx_watch(const VkExec *ex) {
     const VkExecTarget *z = &ex->depth;
-    if (bloom_start(ex, D.glight_z.width)) {
+    if (vk_pass_is_bloom_start(ex, D.glight_z.width)) {
         D.fx_open = 0;
         return;
     }
     int light = 0;
     for (uint32_t i = 0; i < ex->pass_ncolor && i < 8; i++) light |= ex->color[i].image == D.glight;
-    int geometry = ex->pass_ncolor >= 3 && z->image && z->format == VK_FORMAT_D32_SFLOAT && z->width >= D.gbuf_w;
+    int geometry = vk_pass_is_geometry(ex, D.gbuf_w);
     if (geometry || (light && z->image && z->image == D.light_z)) D.fx_seen = D.fx_open = 0, D.fx_bad = 1;
 }
 
@@ -1822,12 +1777,12 @@ int vk_dlaa_plan(const VkExec *ex, VkExecJob *j) {
     // frame generation's picture before the HUD comes after the bloom chain (vk_dlaa_hud): with DLAA before the effects
     // the scene ends earlier, and the volumetric fog's composite, a full-screen pass without depth into the light
     // target, would pass for the HUD's first
-    if (D.fg && D.armed && D.ended && !D.bloom && bloom_start(ex, D.color.width)) D.bloom = 1;
+    if (D.fg && D.armed && D.ended && !D.bloom && vk_pass_is_bloom_start(ex, D.color.width)) D.bloom = 1;
     if (!track() || D.done) return 0;
     // The G-buffer: several colour targets with a D32F depth of at least DLAA_SCENE_MIN_W wide. Only the light target drawn after it
     // arms the frame; at night the game draws into the light target alone with the scene depth before the G-buffer too,
     // and DLAA then ran at a small pass ahead of the whole scene, which reached the screen jittered.
-    if (ex->pass_ncolor >= 3 && z->image && z->format == VK_FORMAT_D32_SFLOAT && z->width >= DLAA_SCENE_MIN_W) {
+    if (vk_pass_is_geometry(ex, DLAA_SCENE_MIN_W)) {
         D.gbuf_w = D.gbuf && D.gbuf_w > z->width ? D.gbuf_w : z->width;
         D.gbuf = 1, D.armed = 0;
         // target 0 is the object-class buffer (RGBA8, the scene size): the characters' bias mask reads its green. A
@@ -1858,10 +1813,10 @@ int vk_dlaa_plan(const VkExec *ex, VkExecJob *j) {
     // again with the scene depth.
     // The G-buffer's width is the widest of the frame: the game also draws a half-size G-buffer, after which a
     // half-size pass without depth ended the scene at some camera angles.
-    if (D.gbuf && !D.armed && !D.ended && !z->image && ex->pass_ncolor == 1 && c->image && scene_color(c->format) &&
+    if (D.gbuf && !D.armed && !D.ended && !z->image && ex->pass_ncolor == 1 && c->image && vk_pass_scene_color(c->format) &&
         c->width >= D.gbuf_w && !c->level)
         D.nodepth = c->image;
-    if (D.nodepth && !D.armed && !D.ended && bloom_start(ex, D.gbuf_w)) {
+    if (D.nodepth && !D.armed && !D.ended && vk_pass_is_bloom_start(ex, D.gbuf_w)) {
         D.end_fence = ex->fence, D.end_pos = ex->pos;
         __atomic_store_n(&D.ended, 1, __ATOMIC_RELEASE);
     }
@@ -1873,10 +1828,10 @@ int vk_dlaa_plan(const VkExec *ex, VkExecJob *j) {
     // with the scope open, where the light target is drawn with a D16 depth and never arms, that effects pass was the
     // first pair to arm; DLSS then scaled the effects into the light target, which filled the lens with garbage in the
     // DLAA mode.
-    if (D.gbuf && !D.ended && ex->pass_ncolor == 1 && c->image && scene_color(c->format) && z->image && z->format == VK_FORMAT_D32_SFLOAT &&
-        c->width == z->width && c->height == z->height && c->width >= DLAA_SCENE_MIN_W && c->width >= D.gbuf_w && scene_shaped(c) &&
+    if (D.gbuf && !D.ended && ex->pass_ncolor == 1 && c->image && vk_pass_scene_color(c->format) && z->image && z->format == VK_FORMAT_D32_SFLOAT &&
+        c->width == z->width && c->height == z->height && c->width >= DLAA_SCENE_MIN_W && c->width >= D.gbuf_w && vk_pass_scene_shaped(c) &&
         (!D.armed || (c->width >= D.color.width && c->height >= D.color.height)) &&
-        c->samples <= 1 && !c->is3d && scene_large(c)) {
+        c->samples <= 1 && !c->is3d && vk_pass_scene_large(c)) {
         int first = !D.armed;
         D.color = D.lit = *c, D.depth = *z, D.armed = 1, D.nodepth = VK_NULL_HANDLE;
         if (!first) return 0;   // with frame generation alone too, for the motion depth
@@ -1885,11 +1840,11 @@ int vk_dlaa_plan(const VkExec *ex, VkExecJob *j) {
     }
     if (!D.armed) return 0;
     if (!D.ended) {
-        // The bloom chain's first pass ends the scene (bloom_start). With the camera rune or the scope open the game
+        // The bloom chain's first pass ends the scene (vk_pass_is_bloom_start). With the camera rune or the scope open the game
         // draws a 160-wide depth-only pass and 160x90 RG16F and RGBA8 passes right after the lighting, then more
         // geometry and the transparents; DLSS ended the scene at those, the next G-buffer pass disarmed it and the
         // scaling pass found nothing to evaluate.
-        if (!bloom_start(ex, D.color.width)) return 0;
+        if (!vk_pass_is_bloom_start(ex, D.color.width)) return 0;
         D.end_fence = ex->fence, D.end_pos = ex->pos;
         __atomic_store_n(&D.ended, 1, __ATOMIC_RELEASE);
         D.bloom = 1;
@@ -1903,7 +1858,7 @@ int vk_dlaa_plan(const VkExec *ex, VkExecJob *j) {
     // the game's scaling pass: one colour target of the output size, no depth
     unsigned o[2], s[2];
     res_sizes(o, s);
-    if (ex->pass_ncolor == 1 && c->image && !z->image && scene_color(c->format) && c->width > D.color.width &&
+    if (ex->pass_ncolor == 1 && c->image && !z->image && vk_pass_scene_color(c->format) && c->width > D.color.width &&
         c->width == o[0] && c->height == o[1] && c->samples <= 1 && !c->is3d) {
         D.done = 1;
         *j = (VkExecJob){.kind = VK_JOB_DLSS, .scene = *c};
@@ -2016,7 +1971,7 @@ static int hud_rule(const VkExec *ex, int prepared, const VkExecTarget *lit, VkE
     // "smaller" alone a larger scene never had its picture taken and frame generation made no frame (#1657)
     int scaled = lit->width != o[0];
     const VkExecTarget *p = scaled ? &D.hud_t : lit;
-    if (scene_color(c->format)) {
+    if (vk_pass_scene_color(c->format)) {
         if (scaled && !D.hud_wait) {   // the scaling draw
             D.hud_t = *c, D.hud_wait = 1;
             return 0;
@@ -2114,10 +2069,8 @@ void vk_dlaa_exec(VkExec *ex, const VkExecJob *j) {
     evaluate(ex, &t);
 }
 
-void vk_dlaa_pass(VkExec *ex) {
+void vk_dlaa_pass_prep(VkExec *ex) {
     cam_unjitter(ex);
-    VkExecJob j;
-    if (!ex->chunked && vk_dlaa_plan(ex, &j)) vk_dlaa_exec(ex, &j);
 }
 
 // TOTK_DLSS, read at each present (the menu switches it live): the scene size of the mode (resolution.c) and the

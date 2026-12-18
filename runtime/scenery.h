@@ -1,0 +1,36 @@
+// Scenery settings (scenery.c): fog, bloom, light and cloud percents applied to the environment tables romfs.c serves.
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+enum {
+    SCENERY_SKY_FOG,        // fog seen from the sky islands, percent
+    SCENERY_CAVE_FOG,       // cave fog, percent
+    SCENERY_INDOOR_FOG,     // 1 on (the game's), 0 off
+    SCENERY_BLOOM,          // bloom strength, percent; 0 off
+    SCENERY_DAY_LIGHT,      // sun and sky light by day, percent
+    SCENERY_NIGHT_LIGHT,    // moon and sky light at night, percent
+    SCENERY_CAVE_LIGHT,     // cave light, percent
+    SCENERY_GLOW,           // lights of Link's gear, percent
+    SCENERY_CLOUD_DENSITY,  // percent
+    SCENERY_CLOUD_OPACITY,  // percent; 0 no clouds
+    SCENERY_CLOUD_SIZE,     // percent; above 100 bigger clouds
+    SCENERY_CLOUD_SPEED,    // percent; 0 still clouds
+    SCENERY_CLOUD_HIGH,     // 1 raises the cloud layer to the sky islands
+    SCENERY_COUNT
+};
+
+const char *scenery_setting_name(int s);          // "TOTK_SCENERY_SKY_FOG", ...
+float scenery_clamp(int s, float percent);        // the setting's range
+void scenery_factors_default(float f[SCENERY_COUNT]);
+// One BYML member of a pack, `member` its path with a leading '/': the factors applied in place. The number of values
+// changed, -1 when it is not a BYML table with a dict at the root. *shared counts values left because BYML shares them.
+int scenery_patch_byml(uint8_t *p, size_t n, const char *member, const float f[SCENERY_COUNT], int *shared);
+
+float scenery_factor(int s);   // the factor the settings ask for: percent / 100, or the switch
+// romfs.c: the packs with the settings applied (malloc'd); 0 = nothing to change or cannot (logged). in == NULL asks
+// only whether the pack is needed.
+int scenery_env_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
+int scenery_cave_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
+int scenery_bootup_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
+int scenery_player_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);

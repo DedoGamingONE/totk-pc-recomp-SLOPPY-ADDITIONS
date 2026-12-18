@@ -6,7 +6,8 @@ grading) with ray tracing off.
 
 > [!NOTE]
 > The ray tracing figures below come from the earlier 0.5.1 measurement. The 1.59 ms cost belongs to that
-> profiled frame. Leave hardware ray tracing off in 1.4.3 because [shadows still flicker](../ROADMAP.md#ray-tracing).
+> profiled frame. Hardware ray tracing is experimental and off by default; a measurement of December 2026 is in the
+> [graphics suite](graphics-suite.md#hardware-ray-tracing-experimental).
 > For the more recent ZGW measurements see the [release comparison](../README.md#performance).
 
 The costs are the in-game profiler's breakdown of **one frame** of the cave test scene on an RTX 4090 at native 3840×2160.
@@ -95,7 +96,7 @@ The whole-frame captures, for completeness — four separate runs in different s
 
 ## Use your own card's number
 
-1. Turn on the **pipeline profiler**: `TOTK_PERF_OVERLAY=pipeline`, or the *Performance overlay* row on the Screen tab.
+1. Turn on the **pipeline profiler**: `TOTK_PERF_OVERLAY=pipeline`, or the *Performance overlay* row on the Performance page.
 2. Read its total GPU ms at a resolution you care about, at 4K where the reference is: `card_factor = 20.70 / your_gpu_ms`.
 3. `python tools/perf_estimate.py --factor <that>`.
 

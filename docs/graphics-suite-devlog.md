@@ -65,7 +65,7 @@ plus `gtao_strength`, `gtao_radius` (metres) and `gtao_debug`.
   Hi-Z depth pyramid.
 - Ray budgets scale with quality: SSGI 2/4/6 rays at 10/14/18 steps, SSR 24/40/64 steps.
 - **A-Trous wavelet denoise** (3×3, step 1/2/4) with depth weighting, and a bilateral apply.
-- `ssrt_debug` shows SSR only, SSGI only or both.
+- `ssrt_debug` shows SSR only, SSGI only or both; 4 shows the game's environment cube alone.
 
 ### Hardware ray tracing (M6, experimental)
 
@@ -180,6 +180,11 @@ registered material slots, captured alpha triangles and the trace's candidates/t
 use the NVN state shows it instead of silently relying on the shader scan.
 
 ### Temporal accumulation (Phase 10C, running)
+
+*2026-12-17: this pass was rewritten. What follows is the record of the first version, which filtered the sun
+visibility only, wrote its variance where the denoise pass reads the occlusion and so darkened the picture. The
+motion buffer it describes is our own camera estimate (`vk_rt_mv.c`), not object motion, and the pass no longer
+reads it. The current design is in [graphics-suite.md](graphics-suite.md), "Hardware ray tracing".*
 
 The trace pass fires a handful of rays per pixel, so the sun-visibility and AO signals it produces are camera-locked noise.
 A spatial filter can only smear that. `shaders/hwrt_temporal.comp` removes it by blending with the previous frame's

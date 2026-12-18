@@ -40,7 +40,8 @@ TOOLS_FILES = [
     'build_game.py', 'build_shaders.py', 'button_icons.py', 'check_content.py', 'check_isa.py',
     'extract.py', 'hostmem.py', 'import_ptbr.py', 'make_romfs_patches.py', 'ncz.py', 'pack_shader_cache.py',
     'prepare_shaders.py', 'release_manifest.py', 'romfs_index.py', 'runtime_abi.py', 'shader_census.py',
-    'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py',
+    'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py',
+    'imgops.py', 'zgw_skin.py', 'zgw_eyes.py',
 ]
 TOOLS_DIRS = ['vendor/macnativegames', 'data']
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}
@@ -80,14 +81,27 @@ def dir_size(p):
     return sum(f.stat().st_size for f in Path(p).rglob('*') if f.is_file())
 
 
+def git(*args):
+    r = subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ''
+
+
 def custom_version():
-    """Format '<VERSION>-custom+<short_sha>' so custom installs stay distinct from upstream."""
-    r = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--short', 'HEAD'],
-                       capture_output=True, text=True)
-    if r.returncode or not r.stdout.strip():
+    """'<VERSION>-custom+<short_sha>' for a release (built on main, or at the tag v<VERSION>), and
+    '<VERSION>-<branch>+<short_sha>' for a test build from any other branch, so players and testers can tell them apart:
+    tools/build_game.py display_version shows '1.5.0' for the first and '1.5.0 (<branch>)' for the second."""
+    sha = git('rev-parse', '--short', 'HEAD')
+    if not sha:
         sys.exit('custom_version: git rev-parse failed')
     base_ver = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
-    return f'{base_ver}-custom+{r.stdout.strip()}'
+    branch = git('rev-parse', '--abbrev-ref', 'HEAD')
+    if branch == 'main' or git('tag', '--points-at', 'HEAD').split().count(f'v{base_ver}'):
+        return f'{base_ver}-custom+{sha}'
+    # a detached HEAD off any tag is named by its commit; a branch name is reduced to semver's [0-9A-Za-z-]
+    name = ''.join(c if c.isascii() and (c.isalnum() or c == '-') else '-' for c in branch)
+    if branch in ('', 'HEAD') or name.strip('-') == 'custom':
+        name = f'test-{sha}'
+    return f'{base_ver}-{name}+{sha}'
 
 
 # ---- assembly steps --------------------------------------------------------------------------------------------------
@@ -114,6 +128,25 @@ def clone_base(base, out):
         shutil.copy2(src, out / f)
 
 
+def add_skin_tools(out):
+    """What tools/zgw_skin.py needs beyond the base: astcenc in tools/astcenc/ and Pillow in the bundled Python when
+    the base's predates it (both pinned in tools/make_release.py PINS, and its licence text)."""
+    import tarfile
+    import make_release
+    dst = out / 'tools' / 'astcenc'
+    dst.mkdir(parents=True, exist_ok=True)
+    for exe in ('astcenc-avx2.exe', 'astcenc-sse2.exe'):
+        shutil.copy2(make_release.unpack('astcenc') / 'bin' / exe, dst / exe)
+    lic = out / 'licenses' / 'astcenc-LICENSE.txt'
+    if not lic.is_file():
+        with tarfile.open(make_release.fetch('astcenc-src')) as t:
+            lic.write_bytes(t.extractfile('astc-encoder-5.7.1/LICENSE.txt').read())
+    site = out / 'python' / 'Lib' / 'site-packages'
+    if not (site / 'PIL').is_dir():
+        with zipfile.ZipFile(make_release.fetch('pillow-win')) as z:
+            z.extractall(site)
+
+
 def check_pgo_headers(out):
     """Verify the bundled PGO profiles' recorded runtime header digests match this repo."""
     for rec_path in sorted((out / 'data').glob('pgo-*.json')):
@@ -130,7 +163,7 @@ def build_runtime(out, gen, work_dir, version_tag='v121'):
     rt = out / 'runtime'
     llvm = out / 'llvm'
     py = out / 'python' / 'python.exe'
-    ninja = out / 'bin' / 'ninja.exe'
+    ninja = out / 'bin' / 'totk_ninja.exe'
     deps = rt / 'deps'
     pgo_files = sorted((out / 'data').glob('pgo-*.profdata'))
     pgo_arg = ['--pgo', pgo_files[-1]] if pgo_files else []
@@ -145,6 +178,8 @@ def build_runtime(out, gen, work_dir, version_tag='v121'):
             env=env)
         shutil.copy2(bdir / 'libtotkrt.a', rt / lib_name)
 
+    # The companion builds the existing CPU map tile decoder with the kit's Clang.
+    shutil.copy2(ROOT / 'runtime' / 'tex_astc.c', rt / 'tex_astc.c')
     for p in sorted((ROOT / 'runtime').rglob('*')):
         if p.is_file() and p.suffix in RUNTIME_SUFFIXES:
             rel = p.relative_to(ROOT / 'runtime')
@@ -278,7 +313,7 @@ def prove(out, gen, exefs, romfs, work_dir, cpu='v3', version_tag='v121'):
     run([out / 'python' / 'python.exe', '-B', out / 'tools' / 'build_game.py',
          '--toolchain', out / 'llvm', '--cpu', cpu,
          '--deps', out / 'runtime' / 'deps', '--runtime', out / 'runtime',
-         '--runtime-lib', rt_lib, '--ninja', out / 'bin' / 'ninja.exe',
+         '--runtime-lib', rt_lib, '--ninja', out / 'bin' / 'totk_ninja.exe',
          '--version', version_tag, '--gen', gen, '--out', chk,
          '--exefs', exefs, '--romfs', romfs, '--profile', chk / 'profile',
          *(['--pgo', pgo_file] if pgo_file.is_file() else [])],
@@ -349,6 +384,7 @@ def main():
         clone_base(args.base, out)
         check_pgo_headers(out)
         sync_sources(out)
+        add_skin_tools(out)
         build_launcher(out)
         write_recomplauncher(out)
         build_runtime(out, args.gen.resolve(), work, args.version_tag)

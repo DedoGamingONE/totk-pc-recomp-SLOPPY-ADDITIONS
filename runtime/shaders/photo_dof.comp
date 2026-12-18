@@ -5,16 +5,23 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(binding = 0) uniform sampler2D u_scene;                // copy of HDR lit scene colour (RGBA16F)
-layout(binding = 1) uniform sampler2D u_depth;                // linear depth (view_z / zfar)
+layout(binding = 1) uniform sampler2D u_depth;                // linear depth (0 at the near plane, 1 at the far plane: lin_z)
 layout(binding = 2, r11f_g11f_b10f) uniform image2D u_dst;    // in-place lit scene output
 // Auto-focus distance carried between frames (vk_dof.c focus_buf): slot p2.z is last frame's, the other one this frame's.
-layout(binding = 3, std430) buffer FocusBuf { float focus[2]; } u_focus;
+// focus[2]: this frame's centre distance before easing, written in every focus mode; the menu's Measure button reads it
+// (vk_dof.c vk_dof_center_dist).
+layout(binding = 3, std430) buffer FocusBuf { float focus[3]; } u_focus;
 
 layout(push_constant) uniform DofParams {
     vec4 p0;   // x: zfar, y: manual_focus_m, z: aperture (f-stop 1.4..16), w: max_blur_px
     vec4 p1;   // x: near_blur (0..1), y: bokeh_gain (0..1), z: width, w: height
     vec4 p2;   // x: inv_w, y: inv_h, z: focus slot read (0 / 1), w: flags (bit 0 = auto-focus, bit 1 = reset)
+    vec4 depth;  // x: the camera's near plane (m), see lin_z
 } pc;
+
+// The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
+// in the open world); read as value * far, every surface lies one near plane too close to the camera.
+float lin_z(float d) { return d * (pc.p0.x - pc.depth.x) + pc.depth.x; }
 
 const float GOLDEN_ANGLE = 2.39996323;
 const int MIN_TAPS = 24;
@@ -27,7 +34,7 @@ float ign(vec2 px) {
 
 float read_z(vec2 uv) {
     float d = textureLod(u_depth, uv, 0.0).x;
-    return (d <= 0.0 || d >= 0.999) ? pc.p0.x : max(d * pc.p0.x, 0.05);
+    return (d <= 0.0 || d >= 0.999) ? pc.p0.x : max(lin_z(d), 0.05);
 }
 
 // Compute signed Circle of Confusion in pixels: negative = near field (in front of focus), positive = far field.
@@ -40,6 +47,21 @@ float calc_coc(float z, float focus_z) {
     float coc = rel * f_scale * focus_gain * pc.p0.w;
     if (coc < 0.0) coc *= pc.p1.x; // near-blur control
     return clamp(coc, -pc.p0.w, pc.p0.w);
+}
+
+// The distance at the centre of the frame: the middle three of a 5-tap cross, so a thin grass blade or a particle
+// across the centre does not pull it to 0.5 m. The sky counts as the far end, clamped to 180 m.
+float center_target() {
+    vec2 off = pc.p2.xy * 12.0;
+    float z0 = read_z(vec2(0.5, 0.5));
+    float z1 = read_z(vec2(0.5, 0.5) + vec2(off.x, 0.0));
+    float z2 = read_z(vec2(0.5, 0.5) - vec2(off.x, 0.0));
+    float z3 = read_z(vec2(0.5, 0.5) + vec2(0.0, off.y));
+    float z4 = read_z(vec2(0.5, 0.5) - vec2(0.0, off.y));
+    float zmin = min(z0, min(min(z1, z2), min(z3, z4)));
+    float zmax = max(z0, max(max(z1, z2), max(z3, z4)));
+    float zavg = (z0 + z1 + z2 + z3 + z4 - zmin - zmax) / 3.0;
+    return clamp(zavg, 0.5, min(pc.p0.x * 0.5, 180.0));
 }
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -56,17 +78,7 @@ void main() {
     float focus_z = max(pc.p0.y, 0.4);
     int flags = int(pc.p2.w + 0.5);
     if ((flags & 1) != 0) {
-        vec2 off = inv_sz * 12.0;
-        float z0 = read_z(vec2(0.5, 0.5));
-        float z1 = read_z(vec2(0.5, 0.5) + vec2(off.x, 0.0));
-        float z2 = read_z(vec2(0.5, 0.5) - vec2(off.x, 0.0));
-        float z3 = read_z(vec2(0.5, 0.5) + vec2(0.0, off.y));
-        float z4 = read_z(vec2(0.5, 0.5) - vec2(0.0, off.y));
-        // Robust median-biased center focus so thin grass blades don't jerk focus to 0.5 m
-        float zmin = min(z0, min(min(z1, z2), min(z3, z4)));
-        float zmax = max(z0, max(max(z1, z2), max(z3, z4)));
-        float zavg = (z0 + z1 + z2 + z3 + z4 - zmin - zmax) / 3.0;
-        float target = clamp(zavg, 0.5, min(pc.p0.x * 0.5, 180.0));
+        float target = center_target();
         // Ease towards the new distance instead of jumping to it: the raw centre depth changes every time grass, a
         // character's arm or a particle crosses the centre, and a per-frame focus made the whole picture pump. The
         // blend runs in inverse depth so near and far changes take the same time. Every invocation computes the same
@@ -76,6 +88,9 @@ void main() {
         focus_z = ((flags & 2) != 0 || !(prev > 0.0)) ? target
                 : 1.0 / mix(1.0 / prev, 1.0 / target, FOCUS_FOLLOW);
         if (px == ivec2(0)) u_focus.focus[1 - rd] = focus_z;
+        if (px == ivec2(0)) u_focus.focus[2] = target;
+    } else if (px == ivec2(0)) {
+        u_focus.focus[2] = center_target();   // manual focus: measured for the menu only, one invocation per frame
     }
 
     vec3 center_col = textureLod(u_scene, uv, 0.0).rgb;

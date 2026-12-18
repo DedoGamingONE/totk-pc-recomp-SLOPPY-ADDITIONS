@@ -13,9 +13,14 @@ layout(binding = 5) uniform sampler2D u_mv;                     // Phase 10C: fu
 
 layout(push_constant) uniform HwrtDenoisePC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
-    vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 3=both), y: strength (0..1.5), z: zfar, w: debug (0..3)
-    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: 0, w: 0
+    vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 4=the blue channel is the sky visibility, not the GI probe),
+                 // y: strength (0..1.5), z: zfar, w: debug view
+    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres,
+                 // w: the sun shadows are in the game's sunlight term already (0/1)
 } pc;
+
+// The view distance of a linear depth value, 0 at the near plane and 1 at the far plane (hwrt_trace.comp lin_z)
+float lin_z(float d) { return d * (pc.opt.z - pc.flags.z) + pc.flags.z; }
 
 // Jimenez multi-bounce AO approximation so hardware RTAO keeps rich coloured bounce in crevices
 vec3 multi_bounce_ao(float vis, vec3 albedo) {
@@ -46,13 +51,23 @@ void main() {
     if (px.x >= W || px.y >= H) return;
 
     int dbg = int(pc.opt.w + 0.5);
+    if (dbg == 7 || dbg == 21) {
+        // The traced scene alone (hwrt_trace.comp), sky pixels included: brightness falls with the distance of the
+        // first hit, green for the per-frame geometry, blue for the static cells, black where a ray meets nothing.
+        // 7 looks where the camera looks, 21 behind it. In 7, per-frame geometry marked as ground cover (grass and
+        // flowers, which cast nothing) is yellow instead of green.
+        vec3 t = texelFetch(u_raw, clamp(px / 2, ivec2(0), ivec2(int(pc.size.z) - 1, int(pc.size.w) - 1)), 0).rgb;
+        vec2 v = vec2(t.x > 0.0 ? 1.0 / (1.0 + t.x * 0.05) : 0.0, t.y > 0.0 ? 1.0 / (1.0 + t.y * 0.05) : 0.0);
+        imageStore(u_scene, px, vec4(t.z > 0.5 ? v.x : 0.0, v.x, v.y, 1.0));
+        return;
+    }
     float d0 = texelFetch(u_depth, px, 0).x;
     if (d0 <= 0.0 || d0 >= 0.999) {
         if (dbg > 0) imageStore(u_scene, px, vec4(dbg_linear(1.0), dbg_linear(1.0), dbg_linear(1.0), 1.0));
         return;
     }
 
-    float z0 = d0 * pc.opt.z;
+    float z0 = lin_z(d0);
     ivec2 hlim = ivec2(int(pc.size.z) - 1, int(pc.size.w) - 1);
     ivec2 flim = ivec2(W - 1, H - 1);
     ivec2 hc = clamp(px / 2, ivec2(0), hlim);
@@ -71,7 +86,7 @@ void main() {
     }
 
     float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
-    vec2 acc = vec2(0.0);
+    vec3 acc = vec3(0.0);
     float wsum = 0.0;
 
     // 5x5 depth-aware Gaussian bilateral filter over half-res RT results
@@ -80,13 +95,13 @@ void main() {
         for (int dx = -2; dx <= 2; dx++) {
             ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
             float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
-            float dz = (dq > 0.0 && dq < 0.999) ? abs(dq * pc.opt.z - z0) * inv_dz : 12.0;
+            float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
             float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
-            acc += texelFetch(u_raw, q, 0).rg * w;
+            acc += texelFetch(u_raw, q, 0).rgb * w;
             wsum += w;
         }
     }
-    vec2 rt = wsum > 1e-4 ? (acc / wsum) : vec2(1.0);
+    vec3 rt = wsum > 1e-4 ? (acc / wsum) : vec3(1.0);
     float sun_vis = clamp(rt.x, 0.0, 1.0);
     float rtao_vis = clamp(rt.y, 0.0, 1.0);
 
@@ -109,6 +124,16 @@ void main() {
         float solid_v = clamp(raw.g, 0.0, 1.0);
         float diff = clamp((solid_v - cut_v) * 4.0, 0.0, 1.0);
         imageStore(u_scene, px, vec4(dbg_linear(cut_v), dbg_linear(solid_v), dbg_linear(diff), 1.0));
+        return;
+    }
+    if (dbg == 11) {
+        // Scene match (hwrt_trace.comp): green where the per-frame geometry lies on the pictured surface, blue where a
+        // static cell does (cyan: both), red where either has something in front of it, black where neither has it.
+        vec2 q = texelFetch(u_raw, hc, 0).rg;
+        bvec2 on = bvec2(abs(q.x - 1.0) <= 0.03, abs(q.y - 1.0) <= 0.03);
+        bool front = (q.x > 0.0 && q.x < 0.97) || (q.y > 0.0 && q.y < 0.97);
+        vec3 col = vec3(front ? 0.9 : 0.0, on.x ? 0.8 : 0.0, on.y ? 0.8 : 0.0);
+        imageStore(u_scene, px, vec4(col, 1.0));
         return;
     }
     if (dbg == 8) {
@@ -151,13 +176,21 @@ void main() {
         float g = dbg_linear(sun_vis * rtao_vis);
         imageStore(u_scene, px, vec4(g, g, g, 1.0));
         return;
+    } else if (dbg == 23) {
+        // The sky visibility alone, filtered as the pass that applies it filters it (hwrt_skylight.frag); white
+        // without it
+        float g = dbg_linear((mode & 4) != 0 ? clamp(rt.z, 0.0, 1.0) : 1.0);
+        imageStore(u_scene, px, vec4(g, g, g, 1.0));
+        return;
     }
 
     vec3 scene = imageLoad(u_scene, px).rgb;
     vec3 out_col = scene;
 
-    // 1. Hardware RT Sun Shadows (modulate only direct sunlit surfaces using TotK's lighting sun mask)
-    if ((mode & 2) != 0) {
+    // 1. Hardware RT Sun Shadows (modulate only direct sunlit surfaces using TotK's lighting sun mask). Skipped when
+    //    they went into the game's sunlight term before the composite (vk_hwrt.c sunlight_apply): this is the fallback,
+    //    and it darkens the ambient light with the sunlight.
+    if ((mode & 2) != 0 && pc.flags.w < 0.5) {
         vec2 uv = (vec2(px) + 0.5) / pc.size.xy;
         float sun_mask = pc.flags.x > 0.5 ? textureLod(u_sun, uv, 0.0).a : 1.0;
         float sh_k = 1.0 - clamp((1.0 - sun_vis) * strength * 0.58 * sun_mask, 0.0, 0.78);
@@ -175,7 +208,7 @@ void main() {
     //    its own - no probe, no contribution. It is sky-coloured fill weighted by how much sky the surface can see and by its
     //    own albedo, which is what one-bounce diffuse lighting from a sun-only scene reduces to.
     vec3 gi_col = vec3(0.0);
-    {
+    if ((mode & 4) == 0) {   // with sky visibility on, the channel holds that instead
         float gi = texelFetch(u_raw, hc, 0).b;   // the probe, sampled where this pixel maps
         if (gi > 0.001) {
             vec3 alb_gi = pc.flags.y > 0.5 ? clamp(texelFetch(u_albedo, px, 0).rgb, vec3(0.05), vec3(0.95)) : vec3(0.5);

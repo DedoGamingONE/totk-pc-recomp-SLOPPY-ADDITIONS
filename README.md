@@ -15,7 +15,7 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
 > **1.2.1** is the most tested. **1.4.3** also works. Setup accepts **1.1.0**, which is untested here.
-> **1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
+> The port and game have separate version numbers. **Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
 > The program built on your machine contains game data. Keep it private. We don't provide dumping instructions.
 
 Windows is the supported platform. Each release also has an experimental, untested Linux AppImage: see
@@ -23,47 +23,114 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.4.7
+## What's in 1.6.0
 
-**Highlights from 1.4 through 1.4.7** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.6.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **Head-bone first-person camera (1.2.1 & 1.4.3).** Mount the camera on Link's live Head/Neck bone under
-  *F1 › Camera › First person* with zero-drift stick/mouse look, native player hiding, and automatic yielding for
-  bow aim, Purah Pad scope, dialogue, menus, cutscenes, and Free Camera.
-- **High-FPS cloth physics & flowing garments (1.4.3).** Garment constraint strength now matches the frame step
-  above 30 FPS automatically, and *F1 › Mods › Built-in › Flowing garments* adds softer drape, native contacts, wind,
-  rain, and wet-fabric response.
-- **Material-aware SSR.** Full-resolution screen-space reflections read G-buffer material smoothness so dry matte
-  terrain no longer turns mirror-like while glossy surfaces keep crisp reflections.
+**New in 1.6.0**
 
-- **More menu and controller options.** Choose one of five F1 themes, use Traditional Chinese, or adjust
-  DualSense triggers and lightbar colour. The Controls tab also shows the controller battery level.
-- **More gameplay options.** Game 1.2.1 gains 23 native cheats. Four also work on 1.4.3, which now supports
-  the higher Ultrahand part limit.
-- **Mod compatibility and graphics.** Select TKMM options in the Mods tab and merge loose folders with
-  `.tkcl` mods. Lightroot reveals no longer show stripes on affected AMD drivers.
-- **Brazilian Portuguese on game 1.2.1 & multi-locale `.tkcl` merging.** Import `Mals/USpt` from your own 1.4.3 files
-  under *F1 › General › Language*, and merge ZGW and other `.tkcl` mods onto every shipped game language.
-- **Record 60-second community benchmarks.** Press **Ctrl+F11** (or *F1 › Screen › Community benchmark*) to save a
-  privacy-safe `totk-bench-<date>.txt` beside `totk.exe`, and share it for the [Community performance](#community-performance) table.
-- **Smooth coordinates feed & multi-plugin texture heaps.** Live map tracking no longer stalls the present thread, and
-  running a second code plugin alongside ZGW keeps full 4K texture-pack heap growth on 1.2.1.
-- **First start matches your device.** The setup detects a Steam Deck, ROG Ally, Legion Go, MSI Claw or desktop GPU
-  tier and pre-fills a tested preset; *Recommended for this PC* resets to it with one click.
-- **Your saves get a backup store.** Commit and boot snapshots land in `save-backup` with a manifest, and the
-  [General tab](docs/settings-gallery.md#general) controls how many stay.
-- **Quiet while you're away.** Sound fades out when the window is in the background or minimised, and an optional
-  frame cap saves power while you are.
+- **A new settings menu.** F1 opens 16 pages in four groups, and **Find a setting** (Ctrl+F) takes you straight to
+  any row. [Settings gallery](docs/settings-gallery.md)
+- **Save editor and mod options in the companion.** Edit hearts, stamina, battery, item counts, durability and horse
+  names after a backup, and pick a TKMM mod's options before the game merges it. [TotK Companion](docs/companion.md)
+- **Get around faster.** Travel to any stamp on the map (game 1.2.1), or teleport Link to the free camera.
+- **Big texture packs on game 1.2.1.** The 4K pack with ZGW no longer stops on the title screen, and the extra texture
+  heap reaches 6400 MiB. [Texture packs](docs/mods.md#hd-texture-packs)
+- **ZGW text in every game language,** and experimental hardware ray tracing you pick as Low, Medium or High.
+
+**New in 1.5.2**
+
+- **Lights you place yourself.** Press F3 to set down up to four lights in the world, each with its own colour,
+  brightness, reach and shadows. [Lighting and colour](#lighting-and-colour)
+- **[Temple and castle floors](docs/companion.md#temple-and-castle-floors)** show chests and locks by floor.
+  The world map follows your save’s story, including the Zora sludge, Rito blizzard and sky islands.
+- **[DLSS](#graphics-suite)** keeps the picture steady with dynamic resolution on.
+- **[ZGW text](#zgw-mod-support)** now appears alongside imported Brazilian Portuguese on game 1.2.1.
+
+**New in 1.5.1**
+
+- **Far mountains stop flickering.** Snow on distant peaks no longer flips to rock for single frames.
+  If you added `bind_fast = 0` to `totk.ini` for this issue, you can remove that line.
+- **A complete companion map.** Sharper pictures, every collectible ticked off from your save, quests, outfits and
+  Hero's Path playback. [TotK Companion](docs/companion.md)
+- **A live Fog slider, light beams and camera motion blur,** plus settings for the game's own light, bloom and
+  clouds. [Lighting and colour](#lighting-and-colour)
+- **All 11 menu languages** include the new settings. Setup, the game and Companion now show the
+  release number as `1.5.1`. Test builds also show the branch name.
+
+**New in 1.5.0**
+
+- **[TotK Companion](docs/companion.md)** brings together save backups, mod management, problem reports and
+  a searchable map. Open it from the Start menu or *F1 › General › Open the Companion*.
+- **Explore the map** with Hero's Path, chest locations, marks and optional ZGW data. Import progress from your old map.
+- **Lock focus with F5.** Centre your subject, measure once and reframe without autofocus shifting to the background.
+  [Photo controls](#free-camera-and-photo-mode)
+- **Try sun rays and SDR film effects.** Reflections shimmer less, indirect lighting looks smoother and contact shadows
+  follow the surface more closely. [Lighting and colour](#lighting-and-colour)
+- **Inspect equipment.** The [inventory camera](#inventory-camera) fits long items in frame and follows the selected armour piece.
+- **Capture a problem with Ctrl+F8** or preview a diagnostics ZIP in Companion. [Choose a report](#reporting-a-problem)
+- **Game compatibility** remains unchanged. This is the port's version number. Game update 1.5.0 is unsupported.
+
+**New in 1.4.9**
+
+- **Hide the HUD at any resolution.** F12, the controller combo and the free camera's auto-hide now clear hearts, the
+  map and the button prompts at the game's own resolution too, while the inventory and map menus stay whole.
+- **An inventory camera and a Western button layout.** *F1 › Camera › Inventory camera* frames the item under the
+  cursor on Link (off by default). *Controls › Button layout* adds Western: A on the bottom, attack on the left.
+- **Xbox and PlayStation prompts with ZGW, and more.** Prompts follow *Button prompts* with ZGW installed, geoglyphs
+  no longer flicker, *Image quality › Draw distance* draws scenery further out, and the setup adds Start menu and desktop
+  shortcuts.
+
+**New in 1.4.8**
+
+- **Menu themes, colours and fonts.** The black pyramid is the new default theme; *F1 › General › Menu theme* adds a
+  dark Ryan Keijzer theme and Custom, where you pick every menu colour, save palettes and choose the menu font.
+- **Mouse capture and smoother pacing.** *Controls › Mouse capture* frees the cursor while you play with a gamepad,
+  and 24 upstream v0.5.3 fixes even out frame pacing and harden the caches, swapchain and saves.
+- **Fewer surprises.** No boot crash with many native cheats on, no purple flash when Ascend starts on NVIDIA, and
+  separate mods that change the same files merge on their own.
+
+**New in 1.4.7**
+
+- **See the world through Link's eyes.** *F1 › Camera › First person* mounts the camera on Link's head (game 1.2.1
+  and 1.4.3). The game's camera returns for bow aim, the Purah Pad scope, dialogue, menus, cutscenes and the free
+  camera. [Settings](docs/settings-gallery.md#first-person-camera)
+- **Cloth that keeps up with high frame rates (game 1.4.3).** Capes and clothes move at the right speed above 30 fps.
+  *F1 › Mods › Built-in › Flowing garments* adds softer drape, wind, rain and wet fabric (off by default).
+- **Reflections that respect the material.** Screen-space reflections no longer turn dry, matte ground into a mirror.
+
+**New in 1.4.4 to 1.4.6**
+
+- **Menu in your language.** Menu text in all 11 game
+  languages (Traditional Chinese included), and Brazilian Portuguese game text on 1.2.1 imported from your own 1.4.3 files.
+- **DualSense support.** Adaptive trigger resistance, lightbar colour and the battery level on the
+  [Controls tab](docs/settings-gallery.md#controls). Other controllers are unaffected.
+- **37 native cheats on game 1.2.1.** 23 new ones, from horse stamina and gloom to Korok seeds and day length;
+  [18 work on 1.4.3](#native-cheats). The Ultrahand part limit of 128 now works on 1.4.3 too.
+- **More mods work together.** Pick a `.tkcl` mod's options on the Mods tab and merge loose-folder TKMM mods next to
+  `.tkcl` archives. Mods now merge onto every game language.
+- **Share your frame rate.** **Ctrl+F11** records a 60-second [community benchmark](#community-performance) without
+  usernames, paths or serial numbers.
+- **First start matches your device.** The setup recognises a Steam Deck, ROG Ally, Legion Go, MSI Claw or a desktop
+  GPU class and starts from a tested preset. *Recommended for this PC* returns to it.
+- **Saves get backups.** Automatic commit and start-up snapshots in `save-backup`; Gameplay & saves sets how many stay.
+- **Quiet in the background.** Sound fades out when the window loses focus, and an optional frame cap saves power.
+- **Fixes:** Lightroot reveals without stripes on affected AMD drivers, a smooth companion-map feed, and full texture
+  heap growth with a second code plugin next to ZGW.
+
+<details>
+<summary><b>Earlier in 1.4</b>: texture packs, menu backgrounds, 200% volume, faster setup and more</summary>
+
 - **Add texture packs from the menu.** [Import a ZIP, 7z or RAR](#texture-packs) and run HDPacks alongside ZGW with **Extra texture heap** at 0.
-- **Put your own picture behind the menu.** Choose an image on [General](#menu-backgrounds), then fit, darken or blur it.
+- **Put your own picture behind the menu.** Choose an image on [General](#menu-themes-and-backgrounds), then fit, darken or blur it.
 - **Play faster on game 1.2.1.** With ZGW, [measured frame times](#performance) fell by 6–14%. Descend setup at launch took 15 ms, down from 1.6 seconds.
 - **Beat Colgera at 60 fps on game 1.2.1.** The boss turns at the right rate and starts its second phase.
   The update also fixes shrine floors, Hyrule Castle's floor and the monks' glow.
 - **Adjust master volume up to 200%.** The [Sound tab](docs/settings-gallery.md#sound) keeps separate controls for music, effects and voices.
 - **Find out why Descend is unavailable.** A [greyed-out row](docs/settings-gallery.md#descend-conflicts) names the mod that blocks it.
 - **Try the experimental Linux AppImage.** Untested on real Linux so far; see [Linux (experimental)](#linux-experimental).
-- **Enter exact values.** Click a slider, type a number and press Enter. The Screen tab accepts custom game
-  resolutions from 1280×720 to 7680×4320 and render scales from 25% to 400%.
+- **Enter exact values.** Click a slider, type a number and press Enter. Display accepts custom game
+  resolutions from 1280×720 to 7680×4320, and Image quality render scales from 25% to 400%.
 - **Fine-tune colour.** Adjust SDR and HDR Chroma separately while keeping hue and brightness steady.
   Save colour presets and pick them from a list.
 - **Shoot smoother camera moves.** Record and save keyframe paths. Photo mode now keeps blur steady on still
@@ -74,15 +141,24 @@ Windows is the supported platform. Each release also has an experimental, untest
 - **Fit larger texture packs on game 1.2.1.** More memory is available for textures, distant grass and shadows,
   with or without ZGW.
 
-> [!WARNING]
-> Leave **hardware ray tracing off**. The geometry fix in 1.4 addresses missing objects.
-> The Lighting tab marks the feature as broken because [shadows still flicker](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37).
+</details>
 
-| [Texture packs](#texture-packs) | [Menu backgrounds](#menu-backgrounds) | [Photo mode](docs/settings-gallery.md#free-camera) |
+> [!TIP]
+> **Hardware ray tracing** is experimental and off by default. On supported GPUs, open
+> **F1 → Lighting → Hardware ray tracing**, choose **Low** and restart. Then switch levels while playing.
+> [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
+
+**Settings gallery** · [Released 1.6.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.6.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+
+Press **Ctrl+F** to search across all 16 pages. The screenshots below follow `main`. Preview [armor sets](docs/settings-gallery.md#armor-sets),
+[time and weather](docs/settings-gallery.md#time-and-weather) and [1440p texture copies](docs/settings-gallery.md#make-a-1440p-copy).
+These features are not included in 1.6.0.
+
+| [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
-| [![Import a pack](docs/images/tabs/texture-packs.png)](docs/settings-gallery.md#texture-packs) | [![Background controls](docs/images/focus/background.png)](docs/settings-gallery.md#menu-backgrounds) | [![Depth of field](docs/images/focus/depth.png)](docs/settings-gallery.md#free-camera) |
+| [![Find a setting with Ctrl+F](docs/images/focus/find-setting.png)](docs/settings-gallery.md#find-a-setting) | [![The Camera & photo page](docs/images/tabs/camera--photo.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
 
-**[All 16 tabs in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
+**[All 16 pages in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
 [Controls](#controls-and-hotkeys) · [Mods and ZGW](#zgw-mod-support) · [Limitations](#known-limitations) ·
 [Docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Suggest a feature](#suggesting-a-feature) · [Report a problem](#reporting-a-problem) · [Discord](https://discord.gg/SwQAXwrNHd)
 
@@ -104,10 +180,11 @@ about 36 GiB free during setup (20 GiB after). For Linux see [Linux (experimenta
 
 ### Linux (experimental)
 
-> [!WARNING]
-> **The Linux download is untested.** It is built from the same code as the Windows release, but nobody on this fork
-> has played it yet. Report what breaks in [issue #17](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/17)
-> with `logs/totk.log` from the install folder.
+> [!NOTE]
+> **The Linux download is experimental.** It is built from the same code as the Windows release and players run it,
+> but it is tested less than Windows. Report what breaks in a
+> [bug report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new/choose) with `logs/totk.log`
+> from the install folder.
 
 **Requirements:** x86-64 Linux 6.7 or later (SteamOS 3.8 qualifies), glibc 2.34 or later, a Vulkan 1.3 driver (Mesa
 RADV or NVIDIA) and the same disk space as on Windows.
@@ -149,7 +226,7 @@ game closes, the setup window installs the update and starts the game again. Tur
 start check and download in the background; the start after a download installs it. *What's new* under *Updates*
 lists the changes of every release since yours, newest first, and the first start after an update points to it.
 
-<img src="docs/images/tabs/general.png" width="560" alt="The General tab's Updates group: Automatic updates focused, with its description">
+<img src="docs/images/tabs/general.png" width="560" alt="The General page: language, menu background, Companion and Updates">
 
 **With the download:** unpack `SLOPPY-ADDITIONS-<version>-windows.zip` into a new folder, start its
 `TotK-Setup.exe` and pick your existing install folder. Unpacking it over the folder of an earlier download works too.
@@ -194,10 +271,10 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.4.7](#whats-in-147) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.6.0](#whats-in-160) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
-| **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
-| **On by default** | The port's fixes, Descend and the higher Ultrahand part limit. Durability numbers, ray tracing and cheats start off. |
+| **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
+| **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
 
 ## What this fork adds
 
@@ -207,40 +284,91 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 | Feature | Where | Game update | Default |
 |---|---|---|---|
+| [TotK Companion](#totk-companion) | General → Companion or applications menu | both | open on demand |
+| [Back up, restore, import and export saves](docs/companion.md#saves) | Companion → Saves | both | close game to edit |
+| [Edit hearts, stamina, battery, item counts, durability and horse names](docs/companion.md#edit-a-save) | Companion → Saves → Edit… | both | backup before writing |
+| [Install and reorder mods](docs/companion.md#mods) | Companion → Mods | both | changes at next start |
+| [Map, temple floors, save progress and Hero's Path](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
+| [Lock focus at the centre of the frame](#free-camera-and-photo-mode) | Camera & photo → Depth of field, `F5` | both | autofocus, blur off |
+| [Place up to four lights](docs/settings-gallery.md#placed-lights) | Lighting → Placed lights · `F3` | both | enabled, no lights placed |
+| [Sun rays, light beams and motion blur](#lighting-and-colour) | Lighting → Atmosphere | both | 0% |
+| [Live fog](docs/settings-gallery.md#lighting) | Lighting → Fog, light and bloom → Fog | both | 100% |
+| [Scenery lighting, bloom and clouds](docs/settings-menu/lighting.md) | Lighting → Fog, light and bloom / Clouds | both | game or palette mod defaults, restart to apply |
+| [Vignette, film grain and chromatic aberration](#lighting-and-colour) | Color & HDR → Film look | both | 0%, SDR only |
+| [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Camera & photo | both | off |
+| [Western button layout](docs/settings-gallery.md#button-layout) (A on the bottom, attack on the left), also on Keybinds | Controls, Keybinds | both | auto |
+| Xbox and PlayStation button prompts, now with ZGW too | Controls › Button prompts | both | Nintendo |
+| [Gamepad only](docs/settings-gallery.md#gamepad-only): keyboard and mouse ignored while a controller is connected | Controls | both | off |
+| [Draw distance](docs/settings-gallery.md#draw-distance): scenery drawn 1.20×, 1.35× or 1.50× further out | Image quality | both | off |
+| Exit to Desktop in the game's own pause and title menus | Controls | 1.4.3 | off |
+| Start menu and desktop shortcuts | Setup | — | both on |
+| [First-person camera](docs/settings-gallery.md#first-person-camera): field of view, eye position, hide Link | Camera & photo | both | off |
+| [Flowing garments](docs/settings-gallery.md#mods) (cloth speed above 30 fps is always fixed) | Mods › Built-in | 1.4.3 | off |
+| [Menu themes, custom colours, palettes and font](docs/settings-gallery.md#menu-themes), menu language | General | both | black pyramid, game language |
+| Mouse capture: free the cursor while playing with a gamepad | Controls | both | on (captured) |
+| [DualSense adaptive triggers, lightbar colour, battery level](docs/settings-gallery.md#controls) | Controls | both | off |
+| [TKMM mod options](docs/companion.md#mod-options) and [loose-folder mods](docs/mods.md) | Mods or Companion → Mods | both | the mod's defaults |
+| [Community benchmark](#community-performance) | Performance; `Ctrl+F11` | both | — |
+| [Problem reports](docs/tester-guide.md#save-a-problem-report): screenshot, log and settings with optional 20-second video | Advanced; `Ctrl+F8` | both | recorder off |
+| Device-matched first-start preset, *Recommended for this PC* | Setup or Display | both | detected |
+| Save backups: commit and start-up snapshots | Gameplay & saves | both | 3 and 10 kept |
+| Mute and frame cap in the background | Sound, General | both | mute on, cap off |
+| Hide the red quest icon in speech bubbles | Gameplay & saves | both | off |
+| [Brazilian Portuguese game text](docs/mods.md#archive-load-order), imported from your 1.4.3 files | General › Language | 1.2.1 | — |
 | [Import ZIP, 7z or RAR texture packs](#texture-packs) | Texture packs | both | no pack installed |
-| [Menu background, fit, darkening and blur](#menu-backgrounds) | General | both | off |
+| [Menu background, fit, darkening and blur](#menu-themes-and-backgrounds) | General | both | off |
 | [Master volume up to 200%](docs/settings-gallery.md#master-volume) | Sound | both | 100% |
-| [Custom resolution and exact render scale](docs/settings-gallery.md#screen) | Screen | both | 1920×1080, game scale |
-| [SDR and HDR Chroma](docs/settings-gallery.md#color) | Color | both | 100% |
-| [Camera paths and depth of field](docs/settings-gallery.md#free-camera) | Free camera | both | blur off |
-| [Descend](#quality-of-life-and-the-ports-fixes): aim downward or see which mod blocks it | Quality of life | both | on |
+| [Custom resolution and exact render scale](docs/settings-gallery.md#display) | Display, Image quality | both | 1920×1080, game scale |
+| [SDR and HDR Chroma](docs/settings-gallery.md#color--hdr) | Color & HDR | both | 100% |
+| [Camera paths and depth of field](docs/settings-gallery.md#camera--photo) | Camera & photo | both | blur off |
+| [Descend](#quality-of-life-and-the-ports-fixes): aim downward or see which mod blocks it | Gameplay & saves | both | on |
 | [Update from inside the game](#updating), automatic updates | General › Updates (Windows) | both | manual |
 | [Changed-files-only updates](#updating), *What's new* list, seconds-long relink | General › Updates (Windows) | both | — |
 | [Mod archives (`.tkcl`) merged by the setup](docs/mods.md#tkmm-archives-tkcl) | `mods\` folder | both | on |
 | [Keybinds tab](#controls-and-hotkeys): remapping, screenshot key, colour bypass key, Capture button | Keybinds | both | — |
-| [Hide / show the HUD](#controls-and-hotkeys), hides with the free camera | Keybinds, Free camera | both | on (F12) |
-| Frame rate limit: the usual rates, the monitor's rate or an exact typed rate (30–240 fps) | General | both | 60 |
+| [Hide / show the HUD](#controls-and-hotkeys) at any resolution, hides with the free camera | Keybinds, Camera & photo | both | on (F12) |
+| Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–240 fps) | Performance | both | 60 |
 | [Coordinates feed](#zgw-mod-support) for the companion map | General | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Amiibo, Cheats | both | off |
-| [Durability numbers](#quality-of-life-and-the-ports-fixes) | Quality of life | both | off |
+| [Durability numbers](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
 | [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks | Sound | both | off |
-| [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Quality of life | both | off |
-| [DLSS models M and L](#graphics-suite) | Screen | both | — |
-| [Colour grading](#graphics-suite): curves, 10-bit SDR, `.cube` LUTs | Color | both | off |
+| [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
+| [DLSS models M and L](#graphics-suite) | Image quality | both | — |
+| [Colour grading](#graphics-suite): curves, 10-bit SDR, `.cube` LUTs | Color & HDR | both | off |
 | [Ambient occlusion, reflections and GI](#graphics-suite) | Lighting | both | off |
-| [SMAA, SSAA, MSAA 2x/4x/8x](#graphics-suite) | Anti-aliasing | both | off |
+| [SMAA, SSAA, MSAA 2x/4x/8x](#graphics-suite) | Image quality | both | off |
 | [Cel shading toggle](#graphics-suite) | Lighting | both | on (the game's look) |
-| [Resolution, shadow and grass range options](#graphics-suite), memory-guarded | Screen, Lighting | both | the game's own |
-| [Free camera and photo mode](#free-camera-and-photo-mode) | Free camera; Capture button | both | off |
+| [Resolution, shadow and grass range options](#graphics-suite), memory-guarded | Display, Image quality, Lighting | both | the game's own |
+| [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) | Gameplay & saves → Travel to map stamps | 1.2.1 | off |
+| [Teleport Link to the free camera](docs/settings-gallery.md#teleport-to-the-camera) | Keybinds → Teleport to camera key | both | `T` while flying |
+| [Free camera and photo mode](#free-camera-and-photo-mode) | Camera & photo; Capture button | both | off |
 | [Pipeline profiler](#pipeline-profiler) | `F10` (4th mode) | both | off |
-| [14 native cheats](#native-cheats) | Cheats | both | off |
-| [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Quality of life | both | on |
+| [37 native cheats](#native-cheats) | Cheats | 1.2.1 (36 on 1.4.3) | off |
+| [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | on |
 | [High-frame-rate fixes](#quality-of-life-and-the-ports-fixes) | `totk.ini` | both | on |
 | [ZGW mod support](#zgw-mod-support), converter and Compendium Patcher | Mods | both | — |
-| Ray tracing (experimental, partly broken) | Lighting | both | off, leave off |
+| [Hardware ray tracing (experimental)](docs/settings-gallery.md#hardware-ray-tracing) | Lighting → Hardware ray tracing | both, supported GPUs | off · Low / Medium / High |
 
 [Browse every tab with screenshots](docs/settings-gallery.md) · [Look up a setting by name](docs/settings-menu.md)
+
+### TotK Companion
+
+Open **F1 → General → Companion → Open the Companion** while playing, or launch **TotK Companion** from
+the Windows Start menu or Linux applications menu with the game closed. [See the menu](docs/settings-gallery.md#totk-companion).
+
+- **[Saves](docs/companion.md#save-manager)** shows slots and backups while you play. Close the game to create a named
+  backup, restore one, import a folder or ZIP, export a ZIP or [edit a save](docs/companion.md#edit-a-save).
+  Choose **Back up and save** to save changes. Restoring that backup restores all slots for that user.
+- **[Mods](docs/companion.md#mods)** accepts ZIP, 7z, RAR and TKMM `.tkcl` files. Browse GameBanana or open Nexus Mods
+  for manual downloads. For a TKMM archive with [mod options](docs/companion.md#mod-options), choose **Options…**
+  and **Save options**. Setup merges your choices at the next start. **Put back** recovers a removed mod.
+- **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Pick a save to see regional
+  changes and turn on **Hide done** to find remaining chests and Koroks. Choose **Temples** for
+  [temple and Hyrule Castle floors](docs/companion.md#temple-and-castle-floors). Replay
+  **Hero's Path** at 1× to 200×, check quests or look up outfits. Live tracking requests coordinates temporarily
+  and leaves your feed setting unchanged.
+- **[Report a problem](#reporting-a-problem)** lets you inspect the files before creating a ZIP.
 
 ### Texture packs
 
@@ -252,19 +380,51 @@ Other mods win texture conflicts. Check the overridden file count on **Texture p
 To play without a pack, switch it off and restart. [Screenshot](docs/settings-gallery.md#texture-packs) ·
 [Installation and troubleshooting](docs/mods.md#hd-texture-packs)
 
-### Menu backgrounds
+### Menu themes and backgrounds
+
+Pick a colour theme under **F1 → General → Menu theme**: Default (the black pyramid: charcoal stone on royal blue
+with gold), Zonai, Sheikah, Blood Moon, Light, Ryan Keijzer or Custom. It changes at once and stays after a restart.
+**Custom** lets you pick each of the ten menu colours, save and load palettes (`menu-presets\`) and choose a menu font
+from the `fonts` folder. [See them side by side](docs/settings-gallery.md#menu-themes)
+
 
 Put a PNG, JPG, BMP or TGA in `backgrounds` beside `totk.exe`. Open **F1 → General**, select **Reload list**,
 then choose **Background image**. Adjust **Fit**, **Darken** and **Blur** while the menu is open.
 Choose **Off** to see the game behind the menu again. [See the controls](docs/settings-gallery.md#menu-backgrounds)
 
+### Lighting and colour
+
+**Place a light with F3.** Stand where you want the light or move the free camera there for a floating
+light. Press **F3** again at that spot to remove it. Lights stay in place after a restart. Choose the next
+light’s colour, brightness, reach and shadows under [Lighting → Placed lights](docs/settings-gallery.md#placed-lights).
+
+Open **F1 → Lighting → Atmosphere**. Try **Sun rays** looking toward the sun through trees, or **Light beams**
+to see shafts of light even with the sun outside the frame. **Motion blur** softens the passing scenery when
+you turn the camera while keeping characters sharp. All three start at 0%.
+
+For a clearer view, lower **Fog** under **Fog, light and bloom**. The change is immediate. Other settings in
+that section and **Clouds** take effect after a restart. [See the Lighting controls](docs/settings-gallery.md#lighting).
+
+Under **Color & HDR → Film look**, add a vignette for darker corners, moving film grain or chromatic aberration for
+colour fringes. These SDR effects range from 0% (off) to 100% and leave the HUD and menus clean.
+
+Existing lighting options also benefit. XeGTAO and contact shadows follow the game's surface shading. Screen-space
+GI blends several frames to reduce speckling. Reflections use the surrounding scene when an object leaves the
+screen. Water keeps the game's own reflections. [Graphics guide](docs/graphics-suite.md)
+
+On game 1.2.1, the cloth fix now keeps capes and tunics flexible above 30 fps as it does on 1.4.3.
+The separate **Flowing garments** option still requires game 1.4.3.
+
 ### Graphics suite
+
+While DLSS, FSR 3.1 or FSR 4 upscales the scene, the game holds dynamic resolution at 100% of the
+selected input size. You can leave **Dynamic resolution** on without the picture shaking in DLSS. [Image quality settings](docs/menu.md#image-quality)
 
 <details>
 <summary>Graphics options and costs</summary>
 
 The fork's passes sit at the scene stage, before the HUD is drawn, so the interface keeps its own colour and only the
-game's picture changes. All of it is off by default; the [Performance](#performance) section lists what it costs.
+game's picture changes. [Performance](#performance) lists the costs.
 
 - **Colour grading:** Game / Filmic / AgX curves, 10-bit SDR output with dither, `.cube` 3D LUTs and clarity.
 - **Ambient occlusion:** full-resolution XeGTAO with a depth-aware denoise.
@@ -275,24 +435,50 @@ game's picture changes. All of it is off by default; the [Performance](#performa
 - **Resolution and shadows:** output resolution, render scale, dynamic resolution, shadow map size and reach, grass
   range, each guarded so a combination that would exhaust the game's memory is clamped instead of crashing.
 - **HDR and 10-bit output,** with the menu and HUD kept at their own brightness.
-- **Experimental ray tracing** can cause flickering shadows. Leave it off. [Roadmap](ROADMAP.md#ray-tracing)
+- **Experimental ray tracing** adds contact detail to sun shadows and lets objects cast shadows from placed lights.
+  Medium adds ambient occlusion and sky visibility. High adds bounced sunlight. [Settings and GPU costs](docs/graphics-suite.md#hardware-ray-tracing-experimental)
 
 Every option, its cost and its caveats: [docs/graphics-suite.md](docs/graphics-suite.md).
 
 <p>
-<img src="docs/images/tabs/lighting.png" width="420" alt="Lighting with the hardware ray tracing warning selected and ray tracing off">
-<img src="docs/images/tabs/anti-aliasing.png" width="420" alt="The Anti-aliasing tab: FXAA, SMAA, hardware MSAA and the SSAA downscale filter, with MSAA's measured cost">
+<img src="docs/images/tabs/lighting.png" width="420" alt="The Lighting page: shadows, ambient occlusion and screen-space reflections">
+<img src="docs/images/tabs/image-quality.png" width="420" alt="The Image quality page: the 3D scene upscaler, render scale and anti-aliasing, with MSAA's measured cost">
 </p>
 
 </details>
 
+### First-person camera
+
+Turn on **F1 → Camera & photo → First person** on game 1.2.1 or 1.4.3. The camera sits at Link's eyes while you walk, ride,
+climb, swim, glide or lock on, and Link's body is hidden. The normal camera comes back for bow aim, the Purah Pad
+scope, dialogue, menus, cutscenes and the free camera. Field of view (75° by default) and eye height and distance are
+sliders on the same tab. [Screenshot](docs/settings-gallery.md#first-person-camera)
+
+### Inventory camera
+
+Turn on **F1 → Camera & photo → Inventory camera** (game 1.2.1 or 1.4.3, off by default) to frame the highlighted equipment.
+The camera centres weapons, bows and shields and adjusts the framing to their size. Armour moves the view to the
+head, torso or legs according to the selected piece. **L3**
+(Left Ctrl) switches between the item's shot and the whole of Link. The camera also moves on its own after *Show item
+after* seconds (10 by default), and *Camera glide time* sets how smoothly it moves.
+[Settings](docs/settings-gallery.md#inventory-camera)
+
 ### Free camera and photo mode
+
+**[Teleport to the camera](docs/settings-gallery.md#teleport-to-the-camera).** Fly close to the ground
+and press **T** or hold **ZL + ZR** and press the bottom face button. Link appears at the camera's height
+and the free camera switches off. Teleporting from high up can cause fall damage.
+
+**Focus lock.** Enable depth of field, centre your subject and press **F5** or choose **Measure focus distance**.
+Focus switches to Manual and holds that distance while you move. Measure again for a new subject, type a distance,
+or select **Reset focus distance** for 8 m. Choose Auto to resume autofocus. Rebind F5 or assign a controller
+combination on **Keybinds**.
 
 Orbit, Dutch roll, live field of view, hide-HUD, slow motion that keeps the game's physics sane, a keyframe path
 recorder and bokeh depth of field. The game keeps running while you use it. Controls:
 [docs/controls.md](docs/controls.md#free-camera).
 
-<img src="docs/images/tabs/free-camera.png" width="640" alt="The Free camera tab: camera state, the Capture button hotkey, roll, live field of view and the HUD rows">
+<img src="docs/images/tabs/camera--photo.png" width="640" alt="The Camera & photo page: field of view, the first-person camera and, further down, the free camera">
 
 ### Pipeline profiler
 
@@ -304,27 +490,35 @@ baseline and CSV export, so you can measure the options on your own card.
 <details>
 <summary>Menu navigation and row labels</summary>
 
-`F1` opens the menu over the game or the loading screen; the game keeps running behind it. Click a slider value, type a number and press Enter to keep it. The window has three columns:
+Press **F1** during play or on the loading screen. The game keeps running while the menu is open.
+Press **Ctrl+F** and type a setting, a shortcut or a phrase like `photo mode`. **Enter** opens the
+first match. [See the search results](docs/settings-gallery.md#find-a-setting).
 
-1. **The tab rail** (left): **16 tabs** in four groups. *Graphics* (Screen, Lighting, Anti-aliasing, Color), *Camera*
-   (Camera, Free camera), *System* (Controls, Keybinds, Sound, General, Advanced) and *Extras* (Amiibo, Mods, Texture packs, Cheats,
-   Quality of life). `L`/`R` or `Q`/`E` change tab; a click works too.
-2. **The rows** (middle): the tab's settings under yellow section headers. The focused row has the gold frame. The
-   arrows and the stick move between rows; left and right step the value, and holding them speeds up.
-3. **The description** (right): what the focused row does, what it costs and when it takes effect.
+Use **Q / E** or **L / R** to move between the 16 pages. Each page remembers the last row you selected.
 
-Small notes under a row's name and value:
+| Group | Pages |
+|---|---|
+| Graphics | Display, Performance, Image quality, Lighting, Color & HDR |
+| Play | Gameplay & saves, Camera & photo, Controls, Keybinds |
+| Content | Mods, Texture packs, Cheats, Amiibo |
+| System | Sound, General, Advanced |
+
+On longer pages, choose **Jump to section** to skip ahead. The right pane explains the selected setting
+and its cost. Click a slider value, type a number and press **Enter** to keep it. A row ending in **›**
+opens the page that controls that setting. **Esc** or **B** takes you back.
+
+The notes under a row explain its current state.
 
 | Note | Meaning |
 |---|---|
-| `default` | the row still has its default value |
+| `changed` | the value differs from its default. Default values have no mark |
+| `restart needed` | choose **Restart now** to apply the new value |
 | `after restart` | read once at start; the change applies the next time the game starts |
 | `set by environment variable` | a `TOTK_*` variable overrides `totk.ini`, so the row is greyed out |
 | `not in this build` | the switch has no site on this game update (for example, native cheats on 1.1.0) |
 
-A row with more than two values is a **selector**: `A`/Enter or a click opens the full list in the right-hand pane, the
-D-pad or arrow keys move, `A` picks. `Continue` (or `Esc`/`F1`) closes the menu, and changes are saved to `totk.ini`
-when it closes.
+For a row with more than two choices, press **A** or **Enter** to open the list. Move with the D-pad
+or arrow keys and press **A** to select a value. **Continue** closes the menu and saves changes to `totk.ini`.
 
 More: what each tab is for in [docs/menu.md](docs/menu.md); every row with the ini key it writes, one page per tab,
 in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. The screenshots show the menu over black or an abstract background, without a game frame.
@@ -336,12 +530,18 @@ in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. Th
 <details>
 <summary>Cheat effects and game compatibility</summary>
 
-Fourteen switches built into the port rather than read from a cheat file. Each one replaces one game instruction while
-it is on, takes effect at once, and is undone by switching it off or restarting.
+37 switches built into the port rather than read from a cheat file. Each one replaces game instructions while it is
+on, takes effect at once, and is undone by switching it off or restarting.
 
-All of them on game 1.2.1 and 1.4.3: infinite health, stamina, durability, arrows, Zonai devices, food, free shopping
-and battery, time stop, no fall damage, stealth, and the **damage multiplier** (2/4/10/30x), **glider speed**
-(1.5/2/3x) and **item pickup multiplier** (2/4/8x) selectors.
+**On game 1.2.1 and 1.4.3 (36):** infinite health, stamina, durability, arrows, Zonai devices, food, free shopping,
+battery and horse stamina, time stop, no fall damage, stealth, faster weapon charge, comfortable temperature, ignore
+gloom, instant Sage abilities, faster bow charge, quickfire bow, the Master Sword beam at full power, no slipping while
+climbing, faster climbing and swimming, dive boost, higher jumps, always run, endless Zonai device time and food
+effects, all shrines and caves on the map, all Korok seeds on the map, no 21-device Zonai limit, an instant Blood Moon,
+and the **damage multiplier** (2/4/10/30x), **glider speed** (1.5/2/3x), **item pickup multiplier** (2/4/8x),
+**attack speed** (1.5/2x) and **day length** (2/3/4x) selectors.
+
+**On game 1.2.1 only (1 more):** free armour and horse upgrades.
 
 All are off by default. A mod cheat that does the same thing as a live native switch is hidden on the Cheats tab, so one
 effect has one row. Details: [docs/cheats-native.md](docs/cheats-native.md); mod cheat files: [docs/cheats.md](docs/cheats.md).
@@ -357,19 +557,27 @@ warns about conflicts, resets to defaults and lists the fixed shortcuts.
 
 - **Screenshot key:** saves the next frame as a PNG in `screenshots` next to `totk.exe`.
 - **Hide / show HUD key (F12):** hides or shows hearts, the minimap, icons and text for a clean screenshot, with or
-  without the free camera; a gamepad button or combo can do the same, Home included. The HUD also hides on its own
-  while the free camera is on (on by default).
+  without the free camera, at any game resolution; a gamepad button or combo can do the same, Home included. The
+  inventory and map menus stay whole while the HUD is hidden. The HUD also hides on its own while the free camera is
+  on (on by default). [Before and after](docs/settings-gallery.md#hide-the-hud)
 - **Colour grade bypass key:** switches the colour grade off and on while playing, to compare.
+- **Button layout:** Nintendo, Xbox or Western face-button positions, on Controls and at the top of the Keybinds
+  buttons. Western puts A on the bottom and attack on the left (X on Xbox, □ on PlayStation); remapped face buttons
+  follow the layout. [Picture](docs/settings-gallery.md#button-layout)
+- **Gamepad only:** while a controller is connected, the keyboard and mouse no longer reach the game (off by default).
 - **Capture button:** the Pro Controller's Capture button (Share on an Xbox Series pad, mute on a DualSense) toggles
   the free camera by default.
 - **Cursor key (F9):** frees the mouse cursor without opening the menu, so the mouse can go to another window.
+- **DualSense (PS5):** adaptive trigger resistance (off by default; the bow's draw on ZR, lighter shield resistance on
+  ZL) with a strength slider, the lightbar colour, and the battery level on the Controls tab. Other controllers are
+  unaffected.
 - **Restart now:** a button on every tab's bottom row, for settings marked *after restart*.
-- **Frame rate limit:** a list on the General tab with the usual rates and the monitor's rate, and an *Exact frame
-  rate* box under it that takes any rate from 30 to 240 fps.
+- **Frame rate limit:** a list on the Performance page with the usual rates (72 and 80 fps included) and the monitor's
+  rate, and an *Exact frame rate* box under it that takes any rate from 30 to 240 fps.
 
 Every binding: [docs/controls.md](docs/controls.md).
 
-<img src="docs/images/tabs/keybinds.png" width="640" alt="The Keybinds tab: screenshot button and key, free camera combo, the F12 hide / show HUD key, bypass grade and quick save keys">
+<img src="docs/images/tabs/keybinds.png" width="640" alt="The Keybinds page: screenshot button and key, free camera combo, teleport to camera and F12 hide / show HUD shortcuts">
 
 ### Amiibo
 
@@ -379,35 +587,43 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
 - **Rare drops:** *Normal* keeps the game's roll, *Guaranteed* gives the rare drop every time, *Fabrics only* gives the
   amiibo's paraglider fabric until you own it.
 
-<img src="docs/images/tabs/amiibo.png" width="640" alt="The Amiibo tab: the amiibo folder, the NFC reader with Tap and Lift, auto-lift time and Unlimited amiibo">
+<img src="docs/images/tabs/amiibo.png" width="640" alt="The Amiibo page: the amiibo folder, the NFC reader with Tap and Lift, auto-lift time and Unlimited amiibo">
 
 ### Quality of life and the port's fixes
 
 - **Descend,** built in and on by default (game 1.2.1 and 1.4.3): while aiming Ascend, press [Left stick click](docs/controls.md#descend-with-remapped-controls) to aim
   down. A green marker shows where Link comes out under the roof, floor or ground he stands on, and A takes him there
-  through Ascend's own preview, or down to the Depths where a route leads there. The Quality of life tab switches it.
+  through Ascend's own preview, or down to the Depths where a route leads there. The Gameplay & saves page switches it.
   A greyed-out Descend row names the conflicting mod. [See an example](docs/settings-gallery.md#descend-conflicts).
   Based on [Ultimate Ascend](https://gamebanana.com/mods/734679) (MIT).
-- **Quality-of-life tab:** the Ultrahand part limit raised from 21 to 128 (on by default), and **Durability numbers** (off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
+- **Gameplay & saves page:** the Ultrahand part limit raised from 21 to 128 (on by default), and **Durability numbers** (off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
 - **Sound mutes** (Sound tab, five switches, each off by default and applied at the next start): the item pickup
   chime; the cue when you press A to talk; the cue of the other A-button actions (open, examine, take, sit, ...); the
   refusal when a pouch is full, weapons, bows and shields included; and the dialogue clicks (the next line, choosing a
   reply). Only the named cue goes: Link putting an item away and a door's own sound stay.
-- **Hide item sparkle** (Quality of life tab, off by default, applied at the next start): the glint on items lying on
+- **Hide quest hint in speech bubbles** (Gameplay & saves page, off by default): removes the red quest icon from NPC
+  speech bubbles.
+- **Flowing garments** (game 1.4.3, Mods › Built-in, off by default): softer cloth with wind, rain and wet fabric.
+  Cloth speed above 30 fps is fixed either way.
+- **Hide item sparkle** (Gameplay & saves page, off by default, applied at the next start): the glint on items lying on
   the ground goes; the items stay and can be picked up.
 - **The port's high-frame-rate fixes,** on by default and each one switchable: climbing, the two Shrine launchers'
   timing, lightning chances per frame, the audio drain, the physics bounce, the real-time clock and the cloth clock,
   plus stutter-free frame pacing.
 
 <p>
-<img src="docs/images/tabs/quality-of-life.png" width="420" alt="The Quality of life tab: Ultrahand part unlimited, Durability numbers, Descend (focused, with its description) and Hide item sparkle">
-<img src="docs/images/tabs/sound.png" width="420" alt="Master volume and individual sound controls on the Sound tab">
+<img src="docs/images/tabs/gameplay--saves.png" width="420" alt="The Gameplay & saves page: Ultrahand part unlimited, Durability numbers, Descend and Hide item sparkle">
+<img src="docs/images/tabs/sound.png" width="420" alt="Master volume and individual sound controls on the Sound page">
 </p>
 
 ### ZGW mod support
 
 Put `ZGW-1.0.8.tkcl` in `mods\` and start the game. Use a merge for your game update.
 [Install ZGW, convert a TKMM export or set up the live map](docs/zgw.md#player-guide).
+
+ZGW’s menus and edited dialogue appear in English in every game language. Unchanged lines stay in your
+selected language, including [Brazilian Portuguese imported on game 1.2.1](docs/mods.md#archive-load-order).
+Let setup merge the messages at the next start.
 
 ### From upstream
 
@@ -419,8 +635,11 @@ Upscaling options include FSR 1, FSR 3.1, FSR 4 and DLSS, with DLAA for native r
 
 ## Performance
 
-With ZGW on game 1.2.1, the new speed profile reduced frame times by 6–14% in repeated tests.
-Lower numbers mean faster frames. Game 1.4.3 kept its earlier profile.
+Players' own measurements on real hardware are in [Community performance](#community-performance) below; add yours
+with **Ctrl+F11**.
+
+**ZGW speed profile.** With ZGW on game 1.2.1, frame times fell by 6–14% in repeated tests. Lower
+numbers mean faster frames. Game 1.4.3 kept its earlier profile.
 
 | Scene | Release 1.4.2 | Release 1.4.3 |
 |---|---:|---:|
@@ -455,7 +674,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 
 1. Fast-travel to **Lookout Landing** and stand on the central stone plaza facing **north toward Hyrule Castle** (Skyview Tower behind you, main gate ahead).
 2. Wait **30 seconds** after loading so shaders finish warming up.
-3. Press **Ctrl+F11** (or **F1 → Screen → Community benchmark**) and stay still for **60 seconds**.
+3. Press **Ctrl+F11** (or **F1 → Performance → Community benchmark**) and stay still for **60 seconds**.
 4. Open `totk-bench-<date>.txt` beside `totk.exe` (excludes usernames, paths and hardware serials) and paste or attach it in a **[Performance report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=6-performance-report.yml)** issue.
 
 <!-- BENCH_TABLE_START -->
@@ -479,12 +698,14 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 
 ## Known limitations
 
-- **Hardware ray tracing** can produce unstable shadows and light leaks. Leave it off. [Roadmap](ROADMAP.md#ray-tracing)
+- **Hardware ray tracing is experimental.** The controls appear only on GPUs that support ray queries.
+  The published timing tests cover two scenes on one GPU. Start with Low and check frame times on your own system.
+  [What still needs testing](ROADMAP.md#ray-tracing)
 - **The graphics suite costs frame time.** Turn on what you use, one option at a time.
 - **The game's memory is a hard limit.** A high `output_res` with high `shadow_res`/`shadow_scale` and a large
   `grass_range` can exhaust the memory the game boots with. The fork clamps those combinations so they degrade instead
   of crashing, but the limit is real.
-- **Native cheats** work on 1.2.1 and 1.4.3. Game 1.1.0 lacks the required patches.
+- **Native cheats:** all 37 work on 1.2.1 and 36 on 1.4.3. Game 1.1.0 lacks the required patches.
 - **ZGW is per game update.** A merge made for one update will not load on another; `tools/zgw` detects and warns.
 - **ZGW's mimics work on game 1.4.3 since v1.3.5.6** (the ambush crash, and before that the closed chests, are fixed;
   1.2.1 unchanged).
@@ -501,6 +722,13 @@ You can also post ideas in the `#feature-suggestions` forum on the [Discord serv
 commit is announced too.
 
 ## Reporting a problem
+
+| What you need | How to save it |
+|---|---|
+| A screenshot of something that just happened | Press **Ctrl+F8** or use **Advanced → Save problem report**. The [capture ZIP](docs/tester-guide.md#save-a-problem-report) includes logs and settings. Enable **Problem recorder** beforehand for the last 20 seconds of video. |
+| Diagnostics you can preview, including after a crash | Open **General → Companion → Report a problem** or launch [Companion](docs/companion.md#report-a-problem) with the game closed. Review the files and save the ZIP to your Desktop. It excludes screenshots and saves. |
+
+Review either archive for personal information before sharing it.
 
 Open an [issue](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues) with:
 

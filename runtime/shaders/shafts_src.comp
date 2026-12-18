@@ -1,0 +1,35 @@
+#version 450
+// Sun shafts, pass 1 (runtime/vk_shafts.c): the sky. At a quarter of the scene's size, the finished scene's colour
+// where the sky shows and black where anything was drawn in front of it, with the share of sky in alpha. The march
+// (shafts_march.comp) decides which of it shines and smears that away from the sun.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_scene;               // the scene colour before the bloom (bilinear)
+layout(binding = 1) uniform sampler2D u_depth;               // the game's linear depth: 0 at the near plane, 1 at the far plane
+layout(binding = 2, rgba16f) uniform writeonly image2D u_out;// quarter size: rgb = sky colour times a, a = share of sky
+
+layout(push_constant) uniform SrcPC {
+    vec4 size;   // quarter width, height, 1/full width, 1/full height
+    vec4 cfg;    // x: the luminance a sky pixel is capped at
+} pc;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(pc.size.x) || p.y >= int(pc.size.y)) return;
+    // The quarter pixel covers 4x4 scene pixels: four bilinear taps at the centres of its 2x2 quads read them all, and
+    // a depth gather at each tap says how many of the four are sky.
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+        vec2 uv = vec2(p * 4 + ivec2(1 + 2 * (i & 1), 1 + (i & 2))) * pc.size.zw;
+        vec4 d = textureGather(u_depth, uv, 0);
+        float sky = dot(vec4(greaterThanEqual(d, vec4(0.999))), vec4(0.25));
+        if (sky <= 0.0) continue;
+        vec3 c = max(textureLod(u_scene, uv, 0.0).rgb, vec3(0.0));
+        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        if (!(lum < 1e30)) continue;   // NaN or infinity in the scene never reaches the shafts
+        // a sun disc many times brighter than the sky around it is capped, or it alone decides the shafts' strength
+        c *= min(1.0, pc.cfg.x / max(lum, 1e-4));
+        acc += vec4(c, 1.0) * sky;
+    }
+    imageStore(u_out, p, acc * 0.25);
+}

@@ -1,8 +1,8 @@
 # Cheats tab
 
-This tab sits in the **Extras** group of the left rail; **F1** opens the menu.
+This tab sits in the **Content** group of the left rail; **F1** opens the menu.
 
-[← previous tab](texture-packs.md) · [All tabs](../settings-menu.md) · [next tab →](quality-of-life.md)
+[← previous tab](texture-packs.md) · [All tabs](../settings-menu.md) · [next tab →](amiibo.md)
 
 ![Cheats tab](../images/tabs/cheats.png)
 

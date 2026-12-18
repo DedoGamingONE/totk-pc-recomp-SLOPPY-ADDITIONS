@@ -3,19 +3,27 @@
 #extension GL_EXT_nonuniform_qualifier : require
 // Phase 10B Hardware Ray Tracing — Pass 2: VK_KHR_ray_query sun shadows, hardware RTAO and the alpha cutout.
 //
-// The live-frame BLAS is built without VK_GEOMETRY_OPAQUE_BIT_KHR, so every candidate triangle reaches this shader. A
-// candidate whose per-triangle metadata carries RT_DRAW_ALPHA is tested against the draw's material texture at the
-// barycentric UV0 the compactor captured; a transparent texel is ignored (the ray continues, no shadow), an opaque one
-// is confirmed. Everything else is confirmed at once, which is what the old gl_RayFlagsOpaqueEXT path did implicitly.
-// The persistent static-cell instances keep VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR, so they never produce candidates.
+// No BLAS is built with VK_GEOMETRY_OPAQUE_BIT_KHR, so every triangle a ray crosses reaches this shader as a candidate
+// and keeps_hit decides whether it counts:
+//   - a triangle of the live frame (instance 0) whose metadata carries RT_DRAW_ALPHA is tested against the draw's
+//     material texture at the barycentric UV0 the compactor captured; a transparent texel lets the ray continue;
+//   - a triangle of the live frame marked as ground cover (grass blades, flowers: hwrt_compact.comp) never counts.
+//     Blades shading each other streaked the grass dark, and as they sway the streaks flickered; the game's own
+//     shadow map still shades grass, and the result is the darker of the two;
+//   - a triangle of a static cell (instance 1 and up) counts only where the hit lies outside the picture. Inside it the
+//     frame's own geometry is complete and current, while the cell may hold another level of detail or scenery that has
+//     since changed (vk_rt_scene.c).
+// A sun ray applies the second rule without candidates: it asks the cells only about the stretch of the ray that lies
+// outside the picture (view_span, cells_hit), which also spares it the walk through every cell triangle in view.
+// Views that trace with gl_RayFlagsOpaqueEXT (7, 8, 11) skip both rules and show the raw content.
 //
 // DEBUG=9 draws one frame that contains both terms: R = sun visibility with alpha cutout, G = the same rays with every
 // candidate confirmed (the old solid behaviour), B = 4*(solid - cutout). One capture, one light, one frame: no
 // cross-run comparison is involved, so a difference between R and G can only be the cutout itself.
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-res R32F linear depth (z / zfar)
-layout(set = 0, binding = 1, rg16f) uniform writeonly image2D u_out;      // half-res raw RT: r = sun_vis, g = rtao_vis
+layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-res R32F linear depth (see lin_z)
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D u_out;    // half-res raw RT: r = sun_vis, g = rtao_vis, b = sky_vis or GI
 layout(set = 0, binding = 2) readonly buffer RtUv {
     vec4 u[];                                                             // per vertex: xy = UV0, zw = octahedral normal
 } u_uv;
@@ -25,8 +33,9 @@ layout(set = 0, binding = 3) readonly buffer TriMeta {
 layout(set = 0, binding = 4) buffer RtStats {
     uint valid_tris, static_tris, dynamic_tris, alpha_tris;
     uint candidates, alpha_tested, alpha_cut, confirmed;
-    uint alpha_meta, alpha_slot, alpha_noslot, pad2;
-    uint t_usable, t_hista, t_depthok, t_rejected;   // Phase 10C, written by hwrt_temporal.comp
+    uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
+    uint t_usable, t_hista, t_depthok, t_rejected;   // Phase 10C, written by hwrt_temporal.comp (t_motion too)
+    uint cam_sky;   // 1 + how many of the camera's own 64 sky rays met nothing (main); 0: not shot in this frame
 } u_stats;
 layout(set = 1, binding = 0) uniform accelerationStructureEXT u_tlas;
 layout(set = 2, binding = 0) uniform sampler2D u_tex[4096];               // the bindless material heap (vk_rt_mat.c)
@@ -34,6 +43,7 @@ layout(set = 2, binding = 1) readonly buffer RtDrawMeta {
     uvec4 d[];                                                            // tex_slot, flags, alpha_cut (as uint), pad
 } u_draw;
 layout(set = 0, binding = 5) uniform sampler2D u_albedo;                  // full-res G-buffer albedo: the hit surface's colour
+layout(set = 0, binding = 6, rgba8) uniform writeonly image2D u_lvis;     // half-res: channel i = how much of placed light i reaches the pixel
 
 layout(push_constant) uniform HwrtTracePC {
     vec4 proj;   // x: px, y: py, z: zfar, w: mode_bits (1=RTAO, 2=RT Shadows, 3=both)
@@ -43,11 +53,29 @@ layout(push_constant) uniform HwrtTracePC {
     vec4 vrow0;  // c4 View row 0: (R00, R01, R02, tx)
     vec4 vrow1;  // c4 View row 1: (R10, R11, R12, ty)
     vec4 vrow2;  // c4 View row 2: (R20, R21, R22, tz)
-    vec4 alpha;  // x: alpha cutoff (0..1), y: cutout enabled, z: GI flags (bit0 probe, bit1 hit albedo), w: record base
+    vec4 alpha;  // x: alpha cutoff (0..1), y: cutout enabled, z: bit 0 GI probe, bit 1 hit albedo, bit 2 sky visibility,
+                 // and from bit 3 up the reach of the sky rays in metres, w: record base
+    vec4 depth;  // x: the camera's near plane in metres, y: 1 when the TLAS holds static cells this frame,
+                 // z: 1 when ground cover casts like any other triangle (the B blocks of hwrt_ab = grass),
+                 // w: the number of placed lights whose shadows are traced (0..4)
+    vec4 lpos[4];   // a placed light (vk_wlight.c): xyz its position in view space, w its reach in metres
 } pc;
 
-#define RT_MAT_META_MAX 16384u
-#define RT_DRAW_ALPHA_BIT 8u
+// The view distance of a linear depth value. The game's linear depth is 0 at the near plane and 1 at the far plane,
+// (distance - near) / (far - near); read as distance / far it puts every surface one near plane (1 m) too close to the
+// camera, which left the rays starting in the air in front of the surface they belong to. Measured against the captured
+// triangles: 4 mm apart at 7 m, 12 mm at 47 m.
+float lin_z(float d) { return d * (pc.proj.z - pc.depth.x) + pc.depth.x; }
+
+#define RT_VROW0 pc.vrow0
+#define RT_VROW1 pc.vrow1
+#define RT_VROW2 pc.vrow2
+#define RT_PX pc.proj.x
+#define RT_PY pc.proj.y
+#define RT_COVER_CASTS (pc.depth.z > 0.5)
+#define RT_HAS_CELLS (pc.depth.y > 0.5)
+#define RT_REC_BASE uint(pc.alpha.w + 0.5)
+#include "hwrt_rays.glsl"
 
 vec3 view_to_world_rel(vec3 v) {
     return vec3(
@@ -56,8 +84,6 @@ vec3 view_to_world_rel(vec3 v) {
         pc.vrow0.z * v.x + pc.vrow1.z * v.y + pc.vrow2.z * v.z
     );
 }
-
-const float PI = 3.14159265359;
 
 float ign(vec2 p) {
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
@@ -71,7 +97,7 @@ vec3 view_pos(vec2 uv, float z) {
 vec3 pos_at(ivec2 q, ivec2 lim, vec2 inv_full) {
     q = clamp(q, ivec2(0), lim);
     float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * inv_full, max(d * pc.proj.z, 0.05));
+    return view_pos((vec2(q) + 0.5) * inv_full, max(lin_z(d), 0.05));
 }
 
 vec3 normal_at(ivec2 fpx, vec3 p, ivec2 lim, vec2 inv_full) {
@@ -90,127 +116,68 @@ vec3 normal_at(ivec2 fpx, vec3 p, ivec2 lim, vec2 inv_full) {
     return dot(n, p) > 0.0 ? -n : n;
 }
 
-void build_basis(vec3 n, out vec3 t, out vec3 b) {
-    vec3 up = abs(n.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-    t = normalize(cross(up, n));
-    b = cross(n, t);
-}
-
-// The alpha cutout: 1 to confirm the candidate (opaque), 0 to ignore it and let the ray continue. Candidates from any
-// instance but the live frame (the opaque static cells) are opaque by construction. rayQueryEXT cannot be passed to a
-// function (it is not an l-value), so the candidate's identity arrives as values read at the call site.
-bool alpha_keeps(uint inst, uint tri, vec2 bc, bool cutout, bool collect) {
-    if (!cutout) return true;
-    if (inst != 0u) return true;
-    uint meta = u_meta.m[tri];
-    if ((meta & 1u) == 0u) return true;                       // a free NaN slot: leave the old behaviour
-    if ((meta & RT_DRAW_ALPHA_BIT) == 0u) return true;        // the draw cannot discard
-    if (collect) atomicAdd(u_stats.alpha_meta, 1u);
-    uint mat = (meta >> 8) & 0xFFFFu;
-    uint base = uint(pc.alpha.w + 0.5);
-    uvec4 dm = u_draw.d[base + (mat & (RT_MAT_META_MAX - 1u))];
-    if ((dm.y & 1u) == 0u || dm.x >= 4096u) {
-        if (collect) atomicAdd(u_stats.alpha_noslot, 1u);
-        return true;                                          // no cutout for this draw
-    }
-    if (collect) atomicAdd(u_stats.alpha_slot, 1u);
-    vec4 a0 = u_uv.u[tri * 3u + 0u];
-    vec4 a1 = u_uv.u[tri * 3u + 1u];
-    vec4 a2 = u_uv.u[tri * 3u + 2u];
-    vec2 uv = a0.xy * (1.0 - bc.x - bc.y) + a1.xy * bc.x + a2.xy * bc.y;
-    float a = texture(u_tex[nonuniformEXT(dm.x)], uv).a;
-    if (collect) atomicAdd(u_stats.alpha_tested, 1u);
-    if (a < uintBitsToFloat(dm.z)) {
-        if (collect) atomicAdd(u_stats.alpha_cut, 1u);
-        return false;
-    }
-    if (collect) atomicAdd(u_stats.confirmed, 1u);
-    return true;
-}
-
-// Sun visibility for one ray, with or without the alpha cutout.
-float sun_ray(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, bool collect) {
-    rayQueryEXT rq;
-    rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsNoneEXT, 0xFF, orig, tmin, dir, max_t);
-    while (rayQueryProceedEXT(rq)) {
-        if (rayQueryGetIntersectionTypeEXT(rq, false) != gl_RayQueryCandidateIntersectionTriangleEXT) continue;
-        if (collect) atomicAdd(u_stats.candidates, 1u);
-        uint inst = rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false);
-        uint tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
-        vec2 bc = rayQueryGetIntersectionBarycentricsEXT(rq, false);
-        if (alpha_keeps(inst, tri, bc, cutout, collect)) rayQueryConfirmIntersectionEXT(rq);
-    }
-    return rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT ? 1.0 : 0.0;
-}
-
 // RTAO: the occlusion one ray contributes. 0 when it reaches nothing, and fading with the hit's distance so a far wall
 // occludes less than a near one. This is the convention the caller assumes - `occ += h * h` - and the one the loop had
 // before Phase 10B rewrote it inline; the rewrite left the sense inverted (open read as occluded) and dropped the
 // distance falloff, which is what turned every open surface black while its far field, behind the distance fade,
 // stayed lit.
 float ao_ray(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout) {
-    rayQueryEXT rq;
-    rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsNoneEXT, 0xFF, orig, tmin, dir, max_t);
-    while (rayQueryProceedEXT(rq)) {
-        if (rayQueryGetIntersectionTypeEXT(rq, false) != gl_RayQueryCandidateIntersectionTriangleEXT) continue;
-        uint inst = rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false);
-        uint tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
-        vec2 bc = rayQueryGetIntersectionBarycentricsEXT(rq, false);
-        if (alpha_keeps(inst, tri, bc, cutout, false)) rayQueryConfirmIntersectionEXT(rq);
-    }
-    if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT) return 0.0;
-    float hit_t = rayQueryGetIntersectionTEXT(rq, true);
+    float hit_t;
+    uint inst, tri;
+    vec2 bc;
+    // The live frame alone: an occlusion ray is a couple of metres long, and what the cells add within that reach of a
+    // visible surface is next to nothing for the second structure every ray would have to walk.
+    if (!first_hit(orig, dir, tmin, max_t, cutout, MASK_LIVE, hit_t, inst, tri, bc)) return 0.0;
     return 1.0 - smoothstep(0.0, max_t, hit_t);
-}
-
-// Phase 10D: cosine-weighted direction around n, the sampling rule a diffuse bounce needs.
-vec3 cosine_dir(vec3 n, float u1, float u2) {
-    float r = sqrt(u1);
-    float phi = 2.0 * PI * u2;
-    vec3 t, b;
-    build_basis(n, t, b);
-    return normalize(t * (r * cos(phi)) + b * (r * sin(phi)) + n * sqrt(max(1.0 - u1, 0.0)));
 }
 
 // Fraction of N_GI cosine rays that reach open sky: 1 = unobstructed, 0 = boxed in. This is the inbound light a one-bounce
 // GI term can gather from the sun-only scene this port can see.
-float gi_escape(vec3 orig, vec3 n, float max_t, float h0, float h1) {
+float gi_escape(vec3 orig, vec3 n, float max_t, float h0, float h1, bool cut) {
     const int N_GI = 4;
     float esc = 0.0;
     for (int i = 0; i < N_GI; i++) {
         vec3 d = cosine_dir(n, fract(h0 + float(i) * 0.6180339887), fract(h1 + float(i) * 0.4142135624));
-        rayQueryEXT rq;
-        rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsNoneEXT, 0xFF, orig, 0.05, d, max_t);
-        while (rayQueryProceedEXT(rq)) { }
-        if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT) esc += 1.0;
+        esc += sun_ray(orig, d, 0.05, max_t, cut, false);
     }
     return esc / float(N_GI);
 }
 
-// The compactor packs a face normal into two 0..1 components; this is the inverse, matching its formulas exactly.
-vec3 oct_decode(vec2 e) {
-    vec2 f = e * 2.0 - 1.0;
-    vec3 n = vec3(f, 1.0 - abs(f.x) - abs(f.y));
-    if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * sign(n.xy + vec2(1e-6));
-    return normalize(n);
+// Sky visibility: the share of the sky's light that reaches a surface point, 1 in the open and 0 where nothing of the
+// sky is left (under an overhang, in a cave, indoors). The pass before the lighting composite scales the game's ambient
+// light with it (hwrt_skylight.frag). The game's ambient light assumes an open landscape, sky above and lit ground
+// below, so that is what a ray is held against:
+// - a ray that leaves upwards counts when it meets nothing within reach;
+// - a ray that leaves downwards stands for the light the ground sends back up. It counts when it meets nothing, and
+//   when the ground it lands on sees the sky itself, asked with one ray up from there. The underside of a boulder in a
+//   field keeps its light that way, and a cave's ceiling loses it with the floor below it.
+// Any hit settles a ray (sun_ray: the frame's geometry, then the static cells outside the picture).
+float sky_visibility(vec3 orig, vec3 n, float tmin, float reach, float h0, float h1, bool cut) {
+    const int N_SKY = 4;
+    float vis = 0.0;
+    for (int i = 0; i < N_SKY; i++) {
+        vec3 d = cosine_dir(n, fract(h0 + (float(i) + 0.5) / float(N_SKY)), fract(h1 + float(i) * 0.6180339887));
+        if (d.y >= 0.0) {
+            vis += sun_ray(orig, d, tmin, reach, cut, false);
+            continue;
+        }
+        float t;
+        uint inst, tri;
+        vec2 bc;
+        if (!first_hit(orig, d, tmin, reach, cut, MASK_ALL, t, inst, tri, bc)) {
+            vis += 1.0;
+            continue;
+        }
+        // From just short of the ground that was hit, a ray into the sky above it
+        vec3 up = cosine_dir(vec3(0.0, 1.0, 0.0), fract(h1 + float(i) * 0.4142135624), fract(h0 + float(i) * 0.7548776662));
+        vis += sun_ray(orig + d * max(t - 0.06, 0.0), up, 0.05, reach, cut, false);
+    }
+    return vis / float(N_SKY);
 }
 
 // 10D: one-bounce sun GI. Cosine-weighted rays leave the visible surface; a ray that reaches the sky returns full ambient, a ray
 // that lands on geometry returns that surface lit by the sun. Hit albedo and shadowing at the hit are not modelled, which makes
 // this a lower bound rather than a converged estimate - but the geometry, the normals and the sun are all real.
-// A camera-relative world point back to full-res texture coordinates: the exact inverse of view_pos() above, through this
-// frame's view rows. Returns false when no screen position exists (behind the eye plane or outside the frame).
-bool world_to_uv(vec3 P, out vec2 uv) {
-    vec3 v = vec3(dot(pc.vrow0.xyz, P) + pc.vrow0.w,
-                  dot(pc.vrow1.xyz, P) + pc.vrow1.w,
-                  dot(pc.vrow2.xyz, P) + pc.vrow2.w);
-    if (v.z > -0.2) return false;
-    float z = -v.z;
-    vec2 ndc = vec2(v.x * pc.proj.x / z, -v.y * pc.proj.y / z);
-    uv = ndc * 0.5 + 0.5;
-    return all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)));
-}
-
 // 10D: what one bounce brings back from where it landed. The scene this port can see has one light, so the light at the hit
 // is its own sun lighting - scaled by the hit surface's albedo, and zero when the hit surface is itself in shadow. A hit
 // outside the frame falls back to the primary pixel's albedo, because the G-buffer holds no colour for a surface the camera
@@ -235,20 +202,21 @@ float gi_indirect(vec3 orig, vec3 n, float max_t, vec3 sun_dir, float h0, float 
     float acc = 0.0;
     for (int i = 0; i < N_GI; i++) {
         vec3 d = cosine_dir(n, fract(h0 + float(i) * 0.6180339887), fract(h1 + float(i) * 0.4142135624));
-        rayQueryEXT rq;
-        rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsNoneEXT, 0xFF, orig, 0.05, d, max_t);
-        while (rayQueryProceedEXT(rq)) { }
-        if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT) {
+        float t;
+        uint inst, tri;
+        vec2 bc;
+        if (!first_hit(orig, d, 0.05, max_t, cut, MASK_ALL, t, inst, tri, bc)) {
             acc += 1.0;   // open sky
         } else {
-            uint tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
-            vec2 bc = rayQueryGetIntersectionBarycentricsEXT(rq, true);
-            vec4 a0 = u_uv.u[tri * 3u + 0u];
-            vec4 a1 = u_uv.u[tri * 3u + 1u];
-            vec4 a2 = u_uv.u[tri * 3u + 2u];
-            vec2 o = a0.zw * (1.0 - bc.x - bc.y) + a1.zw * bc.x + a2.zw * bc.y;
-            vec3 hn = oct_decode(o);
-            float t = rayQueryGetIntersectionTEXT(rq, true);
+            // The live frame carries a face normal per triangle. A static cell holds positions only, so its surface
+            // is taken to face the ray.
+            vec3 hn = -d;
+            if (inst == 0u) {
+                vec4 a0 = u_uv.u[tri * 3u + 0u];
+                vec4 a1 = u_uv.u[tri * 3u + 1u];
+                vec4 a2 = u_uv.u[tri * 3u + 2u];
+                hn = oct_decode(a0.zw * (1.0 - bc.x - bc.y) + a1.zw * bc.x + a2.zw * bc.y);
+            }
             acc += gi_hit_light(orig + d * t, hn, sun_dir, alb_on, primary_alb, cut);
         }
     }
@@ -259,21 +227,86 @@ void main() {
     ivec2 hpx = ivec2(gl_GlobalInvocationID.xy);
     int HW = int(pc.size.x), HH = int(pc.size.y);
     if (hpx.x >= HW || hpx.y >= HH) return;
+    // Every placed light reaches the pixel until its rays say otherwise: the sky, the far field and the test views
+    // below leave it at that.
+    int n_lights = int(pc.depth.w + 0.5);
+    if (n_lights > 0) imageStore(u_lvis, hpx, vec4(1.0));
 
     ivec2 full_lim = ivec2(int(pc.size.z) - 1, int(pc.size.w) - 1);
     vec2 inv_full = vec2(1.0 / pc.size.z, 1.0 / pc.size.w);
     ivec2 fpx = min(hpx * 2, full_lim);
     vec2 uv = (vec2(fpx) + 0.5) * inv_full;
 
-    float d0 = texelFetch(u_depth, fpx, 0).x;
-    if (d0 <= 0.0 || d0 >= 0.999) {
-        imageStore(u_out, hpx, vec4(1.0, 1.0, 0.0, 1.0));
+    // DEBUG=7: the traced scene as the camera would see it, whatever the depth buffer holds: the distance of the first
+    // hit of the per-frame geometry (r) and of the static cells (g) along the pixel's ray, 0 for a miss.
+    if (int(pc.opt.w + 0.5) == 7) {
+        vec3 eye_dir = normalize(view_to_world_rel(view_pos(uv, 1.0)));
+        vec2 t = vec2(0.0);
+        float cover = 0.0;
+        for (int k = 0; k < 2; k++) {
+            rayQueryEXT rq;
+            rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsOpaqueEXT, k == 0 ? 0x01u : 0x02u, vec3(0.0), 0.05, eye_dir, 2000.0);
+            while (rayQueryProceedEXT(rq)) {}
+            if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT)
+                t[k] = rayQueryGetIntersectionTEXT(rq, true);
+            if (k == 0 && t[0] > 0.0 &&
+                (u_meta.m[rayQueryGetIntersectionPrimitiveIndexEXT(rq, true)] & RT_TRI_COVER_BIT) != 0u)
+                cover = 1.0;
+        }
+        imageStore(u_out, hpx, vec4(t, cover, 1.0));
         return;
     }
 
-    float z0 = d0 * pc.proj.z;
+    // DEBUG=21: the rear view. The same output as view 7, but for the pixel's ray mirrored to point behind the camera
+    // and traced the way the effects trace (keeps_hit): what the rays find where the game draws nothing. With the
+    // static cell cache on this is the scenery the camera has looked at; with shadow casters on, the cascades' copies.
+    if (int(pc.opt.w + 0.5) == 21) {
+        vec3 eye_dir = normalize(view_to_world_rel(view_pos(uv, 1.0) * vec3(-1.0, 1.0, -1.0)));
+        float t;
+        uint inst, tri;
+        vec2 bc;
+        vec2 o = vec2(0.0);
+        if (first_hit(vec3(0.0), eye_dir, 0.05, 2000.0, pc.alpha.y > 0.5, MASK_ALL, t, inst, tri, bc))
+            o[inst == 0u ? 0 : 1] = t;
+        imageStore(u_out, hpx, vec4(o, 0.0, 1.0));
+        return;
+    }
+
+    // alpha.z packs the switches: bit 0 = the GI probe, bit 1 = the hit albedo image is available this frame, bit 2 =
+    // sky visibility, which takes the blue channel when the probe is off; the bits above are its rays' reach in metres.
+    int alpha_bits = int(pc.alpha.z + 0.5);
+    bool gi_on = (alpha_bits & 1) != 0;
+    bool alb_on = (alpha_bits & 2) != 0;
+    bool sky_on = (alpha_bits & 4) != 0 && !gi_on;
+    float sky_reach = float(alpha_bits >> 3);
+
+    // How much of the sky the camera itself sees, from 64 rays into the sky above it, shot by one pixel's invocation
+    // and read back by the host (vk_hwrt.c trace_frame). The game lights everything near the camera with ambient
+    // light measured around the camera, so a surface's sky visibility counts against this one (hwrt_skylight.frag).
+    if (sky_on && hpx == ivec2(0)) {
+        const uint N_CAM = 64u;
+        uint open = 0u;
+        float j0 = fract(pc.opt.z * 0.6180339887), j1 = fract(pc.opt.z * 0.7548776662);
+        for (uint i = 0u; i < N_CAM; i++) {
+            vec3 d = cosine_dir(vec3(0.0, 1.0, 0.0), fract(j0 + (float(i) + 0.5) / float(N_CAM)),
+                                fract(j1 + float(i) * 0.6180339887));
+            if (sun_ray(vec3(0.0), d, 0.3, sky_reach, pc.alpha.y > 0.5, false) > 0.5) open++;
+        }
+        u_stats.cam_sky = 1u + open;
+    }
+
+    // Where nothing is traced the result is "unshadowed, unoccluded, all of the sky"; the scene-match view (11) shows
+    // a miss there.
+    vec4 untraced = int(pc.opt.w + 0.5) == 11 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(1.0, 1.0, sky_on ? 1.0 : 0.0, 1.0);
+    float d0 = texelFetch(u_depth, fpx, 0).x;
+    if (d0 <= 0.0 || d0 >= 0.999) {
+        imageStore(u_out, hpx, untraced);
+        return;
+    }
+
+    float z0 = lin_z(d0);
     if (z0 > 145.0) {
-        imageStore(u_out, hpx, vec4(1.0, 1.0, 0.0, 1.0));
+        imageStore(u_out, hpx, untraced);
         return;
     }
 
@@ -329,6 +362,26 @@ void main() {
         return;
     }
 
+    // DEBUG=11: does the traced scene match the picture? One ray from the camera through the pixel, against the
+    // per-frame geometry (r) and against the static cells (g): the distance of the first hit over the distance of the
+    // surface in the depth buffer, 0 for a miss. 1 is a match, less is something in front that the picture does not
+    // show, more is a hole where the surface should be.
+    if (dbg == 11) {
+        float dist_p = length(P);
+        vec3 eye_dir = P / dist_p;
+        vec2 ratio = vec2(0.0);
+        for (int k = 0; k < 2; k++) {
+            rayQueryEXT rq;
+            rayQueryInitializeEXT(rq, u_tlas, gl_RayFlagsOpaqueEXT, k == 0 ? 0x01u : 0x02u, vec3(0.0), 0.05, eye_dir,
+                                  dist_p * 1.5 + 1.0);
+            while (rayQueryProceedEXT(rq)) {}
+            if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT)
+                ratio[k] = rayQueryGetIntersectionTEXT(rq, true) / dist_p;
+        }
+        imageStore(u_out, hpx, vec4(ratio, 0.0, 1.0));
+        return;
+    }
+
     // Adaptive normal offset & t_min to cleanly eliminate triangle self-intersection across distances
     float bias = 0.045 + z0 * 0.0075;
     vec3 orig = P + N * bias;
@@ -364,6 +417,23 @@ void main() {
         }
         imageStore(u_out, hpx, vec4(cut_v, solid_v, clamp((solid_v - cut_v) * 4.0, 0.0, 1.0), 1.0));
         return;
+    }
+
+    // Placed lights (vk_wlight.c, wlight.comp): whether each light reaches this surface point, for the pass that adds
+    // their light. One ray to the light's centre: a hard edge, which wlight.comp's filter softens over a few pixels.
+    // Rays to several points of a small sphere gave a penumbra too wide for two rays a pixel to fill without blotches
+    // (no temporal pass stands behind this signal). Out of the light's reach, or turned away from it, nothing is lit
+    // and nothing is traced; the ray stops LIGHT_CLEAR short of the light, which sits in the open.
+    if (n_lights > 0) {
+        const float LIGHT_CLEAR = 0.05;
+        vec4 lv = vec4(1.0);
+        for (int i = 0; i < n_lights; i++) {
+            vec3 to_l = view_to_world_rel(pc.lpos[i].xyz) - orig;
+            float dist = length(to_l);
+            if (dist >= pc.lpos[i].w || dist < 2.0 * LIGHT_CLEAR || dot(N, to_l) <= 0.0) continue;
+            lv[i] = sun_ray(orig, to_l / dist, tmin, max(dist - LIGHT_CLEAR, tmin), cut, false);
+        }
+        imageStore(u_lvis, hpx, lv);
     }
 
     float sun_vis = 1.0;
@@ -412,16 +482,16 @@ void main() {
         rtao_vis = mix(1.0, clamp(1.0 - (occ / float(N_AO)) * 1.45, 0.0, 1.0), dist_fade);
     }
 
-    // Four channels now: r the shadow term, g RTAO, b the GI escape probe. The probe used to borrow g at the cost of
-    // clobbering RTAO in that build; with its own channel it can coexist, which is what 10D needs to consume it.
-    // alpha.z packs two switches: bit 0 = the GI probe, bit 1 = the hit albedo image is available this frame.
-    int alpha_bits = int(pc.alpha.z + 0.5);
-    bool gi_on = (alpha_bits & 1) != 0;
-    bool alb_on = (alpha_bits & 2) != 0;
+    // Three signals: r the shadow term, g RTAO, b the sky visibility, or the GI escape probe while that is on (the
+    // probe used to borrow g at the cost of clobbering RTAO in that build).
     float gi = 0.0;
     if (dbg == 17 || gi_on) {
         vec3 primary_alb = alb_on ? texture(u_albedo, uv).rgb : vec3(0.5);
         gi = gi_indirect(orig, N, 12.0, normalize(pc.sun.xyz), h0, h1, alb_on, primary_alb, cut);
+    } else if (sky_on) {
+        // Fades out with the distance like the other signals, where the captured scene thins out
+        float dist_fade = 1.0 - smoothstep(95.0, 140.0, z0);
+        gi = mix(1.0, sky_visibility(orig, N, tmin, sky_reach, h0, h1, cut), dist_fade);
     }
     imageStore(u_out, hpx, vec4(sun_vis, rtao_vis, gi, 1.0));
 }

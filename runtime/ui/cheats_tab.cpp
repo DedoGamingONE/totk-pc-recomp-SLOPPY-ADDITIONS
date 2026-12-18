@@ -2,6 +2,7 @@
 // code patch set it switches live, then the cheats of the mods' cheat files (cheats.c): a heading per mod in the Mods
 // tab's order, a row per cheat in file order and a line per group label of the file; a cheat that cannot be switched
 // here is greyed out with the reason. While code cheats wait for a rebuild, a row on top restarts the game into it.
+// Above the switches, the World group (world_env.c): time of day, weather and the Blood Moon's sky.
 #include <stdio.h>
 #include <string.h>
 
@@ -12,6 +13,7 @@ extern "C" {
 #include "cheats.h"
 #include "native_cheats.h"
 #include "ui_text.h"
+#include "world_env.h"
 }
 
 // The texts of the native switches, in native_cheats.h's order: one line per switch, and the same order the patch sets
@@ -69,9 +71,37 @@ static void native_choice_texts(int i, UiTextId *label, UiTextId *desc) {
     }
 }
 
+// The World group: three settings world_env.c applies on the game thread. The hours are named as a clock shows them.
+static void world_rows(void) {
+    opt_group(UI_MENU_WORLD_GROUP);
+    static char hours[24][8];
+    static const char *values[26], *names[26];
+    values[0] = "game", names[0] = menu_text(UI_MENU_WORLD_TIME_GAME);
+    values[1] = "hold", names[1] = menu_text(UI_MENU_WORLD_TIME_HOLD);
+    for (int h = 0; h < 24; h++) {
+        static char nums[24][4];
+        snprintf(nums[h], sizeof nums[h], "%d", h);
+        snprintf(hours[h], sizeof hours[h], "%02d:00", h);
+        values[2 + h] = nums[h], names[2 + h] = hours[h];
+    }
+    bool ok = world_env_supported();
+    if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+    opt_choice_list("TOTK_WORLD_TIME", UI_MENU_WORLD_TIME, values, names, 26, UI_MENU_WORLD_TIME_DESC);
+    static const UiTextId weathers[] = {UI_MENU_WORLD_WEATHER_GAME, UI_MENU_WORLD_WEATHER_CLEAR,
+                                        UI_MENU_WORLD_WEATHER_CLOUDY, UI_MENU_WORLD_WEATHER_RAIN,
+                                        UI_MENU_WORLD_WEATHER_HEAVY_RAIN, UI_MENU_WORLD_WEATHER_SNOW,
+                                        UI_MENU_WORLD_WEATHER_HEAVY_SNOW, UI_MENU_WORLD_WEATHER_THUNDERSTORM,
+                                        UI_MENU_WORLD_WEATHER_THUNDER_RAIN, UI_MENU_WORLD_WEATHER_SUNSHOWER};
+    if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+    opt_choice("TOTK_WORLD_WEATHER", UI_MENU_WORLD_WEATHER, weathers, 10, UI_MENU_WORLD_WEATHER_DESC);
+    if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+    opt_slider("TOTK_WORLD_BLOOD_SKY", UI_MENU_WORLD_BLOOD_SKY, 0, 100, UI_MENU_WORLD_BLOOD_SKY_DESC, 10, "%.0f %%");
+}
+
 // Returns true when "Rebuild the game now" was chosen: the menu then asks to restart (ui/menu.cpp restart_confirm).
 extern "C" bool tab_cheats(float scale) {
     opt_begin("##cheats", scale);
+    world_rows();
     static char line[512], desc[768], buttons[192];
     int n = cheats_count(), nn = native_cheats_count();
     if (!n && !nn) {

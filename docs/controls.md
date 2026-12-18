@@ -2,13 +2,20 @@
 
 Input comes from the first SDL3 gamepad, the keyboard and the mouse, merged into one Switch controller (`runtime/input_win.c`). Buttons are ORed; each stick takes the source with the larger deflection. Keys and mouse buttons count only while the game window is in the foreground. `TOTK_INPUT=none` disables both (automated runs). `TOTK_*` settings can also be set in `totk.ini` next to `totk.exe` (`input = none`, `motion = 0`, `rumble = 0`); the environment overrides the file. `TOTK_RUMBLE_STRENGTH` is the rumble strength in percent (0 to 300, default 130; 0 is the same as `rumble = 0`). `TOTK_RUMBLE_CURVE` is the exponent applied to the amplitude before the strength (0.2 to 1.5, default 0.6; lower makes weak pulses stronger, 1 is linear). `TOTK_RUMBLE_TRIGGERS=1` also drives the impulse triggers of an Xbox pad.
 
-`TOTK_PAD_LAYOUT` (`pad_layout`, the *Button layout* row on the Controls tab, live) picks which face button is Switch A:
+**Gamepad only** in F1 → Controls (`gamepad_only = 1` under `[input]`, or `TOTK_GAMEPAD_ONLY=1`) keeps the mouse
+free and ignores physical keys, clicks, movement and scrolling during gameplay and in the game's menus while a
+controller is connected. The default is off. Disconnect the controller to use the keyboard and mouse again.
+While connected, the controller also disables the quick save and load keys (F6 and F7 by default), the walk key and the free camera key in this mode.
+The setting stays on for the next connection. F1, F10, the settings menu, text entry, input scripts and the screenshot, colour grade bypass and HUD toggle keys still work.
 
-- `nintendo`: by position, as on a Switch (the table below).
-- `xbox`: south A, east B, west X, north Y, as an Xbox pad labels them; on a PlayStation pad cross is A, circle B, square X, triangle Y.
+`TOTK_PAD_LAYOUT` (`pad_layout`, the *Button layout* row on the Controls tab and at the top of the Keybinds tab's buttons, live) picks which face button is Switch A, and with it moves the four face buttons as a whole:
+
+- `nintendo`: by position, as on a Switch (the table below). Each action sits where it does on a Switch: on a PlayStation pad attack (Y) is square, jump (X) triangle, A circle and B cross.
+- `xbox`: south A, east B, west X, north Y, as an Xbox pad labels them; on a PlayStation pad cross is A, circle B, square X, triangle Y, so attack is on triangle.
+- `western`: A and B as with `xbox` (south A, east B), X and Y where a Switch has them (west Y, north X). Confirm and interact are the bottom button, and attack stays on the left one (labelled X on an Xbox pad, square on a PlayStation pad) with jump on the top one.
 - `auto` (default): `nintendo` for a pad whose east button SDL reports labelled A (Switch Pro Controller, Nintendo-layout pads), `xbox` for the others.
 
-The log names the layout in effect (`input: gamepad layout ...`); the menu shows it under *Automatic*. Which controller's buttons the game's prompts show is `TOTK_PROMPTS` (see Button prompts below). 0.1.9's `pad_layout = xbox_prompts` is read as `pad_layout = nintendo` with `prompts = xbox`, and the menu writes it that way.
+A remapped button sits on top of the layout (Remapping, below): changing the layout later still swaps the face buttons, remapped ones included. The log names the layout in effect (`input: gamepad layout ...`); the menu shows it under *Automatic*. Which controller's buttons the game's prompts show is `TOTK_PROMPTS` (see Button prompts below). 0.1.9's `pad_layout = xbox_prompts` is read as `pad_layout = nintendo` with `prompts = xbox`, and the menu writes it that way.
 
 | Switch | Gamepad (by position, Nintendo layout) | Keyboard and mouse | Action in the world |
 |---|---|---|---|
@@ -36,29 +43,29 @@ Esc is unbound in the game; it opens the settings menu and releases the mouse cu
 `TOTK_PROMPTS` (`prompts`, the *Button prompts* row on the Controls tab, read at start) picks the controller whose buttons the game's prompts show: `nintendo` (default) keeps the game's own, `xbox` shows an Xbox controller's, `playstation` a PlayStation controller's, `pc` the keyboard and mouse (PC button prompts, below).
 
 - L, R, ZL, ZR, Plus and Minus become LB, RB, LT, RT, Menu and View, and the d-pad prompts a cross with an arrow for each direction meant. The letters on the keys are cut out in the game's own text font.
-- A, B, X and Y name the label of the button the pad layout presses, so each prompt names the button to press. `pad_layout = nintendo` plays an Xbox pad by position: the right button, labelled B, does Switch A (interact, confirm), and the bottom one, labelled A, does Switch B (run, cancel), so the prompts swap A with B and X with Y. `xbox` and `auto` put Switch A on the button labelled A, and the letters stay.
+- A, B, X and Y name the label of the button the pad layout presses, so each prompt names the button to press. `pad_layout = nintendo` plays an Xbox pad by position: the right button, labelled B, does Switch A (interact, confirm), and the bottom one, labelled A, does Switch B (run, cancel), so the prompts swap A with B and X with Y. `xbox` and `auto` put Switch A on the button labelled A, and the letters stay. `western` puts A and B on the buttons labelled so and X and Y where a Switch has them, so the prompts swap X with Y only: attack (Switch Y) shows X.
 
-| Switch | `nintendo` layout | `xbox` or `auto` layout |
-|---|---|---|
-| A, B, X, Y | B, A, Y, X | A, B, X, Y |
-| L, R | LB, RB | LB, RB |
-| ZL, ZR | LT, RT | LT, RT |
-| Plus, Minus | Menu, View | Menu, View |
-| D-pad | cross | cross |
+| Switch | `nintendo` layout | `xbox` or `auto` layout | `western` layout |
+|---|---|---|---|
+| A, B, X, Y | B, A, Y, X | A, B, X, Y | A, B, Y, X |
+| L, R | LB, RB | LB, RB | LB, RB |
+| ZL, ZR | LT, RT | LT, RT | LT, RT |
+| Plus, Minus | Menu, View | Menu, View | Menu, View |
+| D-pad | cross | cross | cross |
 
-The action prompt (`DoCommand_00`) shows its button in a diamond whose shape gives the face buttons' positions as on a Switch, with the other three letters around it. With `nintendo` its letters are swapped with the rest and every one names the button in that place. With `xbox` and `auto` the letters stay and the diamond is laid out as an Xbox pad: A at the bottom, B on the right, X on the left and Y at the top, the button the prompt names lit in its place, its bar reaching left from X and right from the others (`tools/make_romfs_patches.py`, `bflyt_xbox_diamond`: the panes of `blyt/DoCommand_00.bflyt` take their partner's place, A's of B and X's of Y). The sticks keep the Switch icons, and so do prompts drawn as fixed images (some tutorial animations).
+The action prompt (`DoCommand_00`) shows its button in a diamond whose shape gives the face buttons' positions as on a Switch, with the other three letters around it. With `nintendo` its letters are swapped with the rest and every one names the button in that place. With `xbox` and `auto` the letters stay and the diamond is laid out as an Xbox pad: A at the bottom, B on the right, X on the left and Y at the top, the button the prompt names lit in its place, its bar reaching left from X and right from the others (`tools/make_romfs_patches.py`, `bflyt_xbox_diamond`: the panes of `blyt/DoCommand_00.bflyt` take their partner's place, A's of B and X's of Y). With `western` only A and B trade places (A at the bottom, B on the right) and X and Y keep theirs, with their letters swapped so the top one reads Y and the left one X. The sticks keep the Switch icons, and so do prompts drawn as fixed images (some tutorial animations).
 
 ### PlayStation
 
 `prompts = playstation` shows a PlayStation pad's buttons: the face buttons as ○ (circle), × (cross), △ (triangle) and □ (square), L1, R1, L2 and R2 on the shoulders and triggers, Options and Share on Plus and Minus, and the d-pad as a cross. Each prompt names the button to press, so the shapes follow `pad_layout`:
 
-| Switch | `nintendo` layout | `xbox` or `auto` layout |
-|---|---|---|
-| A, B, X, Y | ○, ×, △, □ | ×, ○, □, △ |
-| L, R | L1, R1 | L1, R1 |
-| ZL, ZR | L2, R2 | L2, R2 |
-| Plus, Minus | Options, Share | Options, Share |
-| D-pad | cross | cross |
+| Switch | `nintendo` layout | `xbox` or `auto` layout | `western` layout |
+|---|---|---|---|
+| A, B, X, Y | ○, ×, △, □ | ×, ○, □, △ | ×, ○, △, □ |
+| L, R | L1, R1 | L1, R1 | L1, R1 |
+| ZL, ZR | L2, R2 | L2, R2 | L2, R2 |
+| Plus, Minus | Options, Share | Options, Share | Options, Share |
+| D-pad | cross | cross | cross |
 
 The game's text fonts already have the four shapes (U+25CB, U+00D7, U+25B3 and U+25A1), so the action prompt's diamond uses them as text; the action prompt's button image and the button guide's images are drawn with the same shapes. The game loads `romfs-patches-playstation` (`pad_layout = nintendo`) or `romfs-patches-playstation-xbox` (`xbox`, `auto`) in place of `romfs-patches`; the setup writes both with `tools/make_romfs_patches.py --prompts playstation` and `--prompts playstation-xbox` (`tools/button_icons.py`, `playstation_icons`). With `xbox` and `auto` the diamond is laid out as for the Xbox prompts: × at the bottom, ○ on the right, □ on the left and △ at the top. At a game resolution of another shape the prompts follow the shape's UI layout as the Xbox ones do (below).
 
@@ -69,13 +76,15 @@ The game reads its UI archive and fonts once at boot, so the prompts change at t
 - every prompt but the button guide in play is text in the button font, `scft/External.bfotf` in each `Font/Font*.Nin_NX_NVN.bfarc.zs`: glyphs U+E040 to U+E043 (A B X Y), U+E044 to U+E047 (L R ZL ZR), U+E04B and U+E04C (Plus, Minus), U+E049 and U+E060 to U+E065 (the d-pad). fontTools writes the font again, so the archives grow and the folder also carries the resource size table (`System/Resource/ResourceSizeTable.Product.<n>...rsizetable.zs`) with their entries raised by as much; without that the game stops at start.
 - the button guide in play draws L and ZL from the images `Nt_KeyTexL_00` and `Nt_KeyTexZL_00` of the Common archive's `timg/__Combined.bntx`, painted with the same icons. The action prompt draws its button from `Nt_KeyTexA/B/X/Y_00`, whose image data is swapped for `nintendo`, and the diamond's letters are text the game takes from `LayoutMsg/DoCommand_00.msbt` of each language's `Mals` archive (and the layout's own text panes behind it), swapped the same way.
 
-With `prompts = playstation` the game loads `romfs-patches-playstation` (`pad_layout = nintendo`) or `romfs-patches-playstation-xbox` (`xbox`, `auto`) the same way, written by `tools/make_romfs_patches.py --prompts playstation` and `--prompts playstation-xbox`: the same 60 fps patches, with the face buttons' images and the diamond's letters drawn as ○ × △ □, the shoulders and triggers as L1 R1 L2 R2, Options and Share, and the button guide's L and ZL images. The game's text fonts already have the four shapes, so the diamond's panes and messages hold those characters instead of the letters.
+`pad_layout = western` loads `romfs-patches-xbox-western` (`--prompts xbox-western`): the images, glyphs and letters of X and Y alone are swapped.
 
-The Switch prompts stay, with a note under *Button prompts* and a `RomFS overlay: ...` line in the log, when the folder is missing (an install made by an older setup, or one where the setup could not prepare it and showed a warning; running the setup again on the install folder writes it; an install whose setup's tools sit next to the game makes it itself, see below), when it fails its check, with a game resolution of another shape than 16:9 that has no folder of its own (below), and when the `romfs_mods` folder replaces one of its files: `romfs-patches` then loads in its place, where two overlays replacing one file would stop the game. In a source build, `.venv-py314\Scripts\python tools\make_romfs_patches.py --version <ver> --prompts xbox` (and `--prompts xbox-label`) writes `build\<ver>\romfs-patches-xbox` (`-label`); `--prompts playstation` and `--prompts playstation-xbox` write `build\<ver>\romfs-patches-playstation` and `-playstation-xbox` the same way. It needs fontTools from `tools/requirements-py314.txt`. `--xbox-prompts` is the older name of `--prompts xbox`.
+With `prompts = playstation` the game loads `romfs-patches-playstation` (`pad_layout = nintendo`), `romfs-patches-playstation-western` (`western`) or `romfs-patches-playstation-xbox` (`xbox`, `auto`) the same way, written by `tools/make_romfs_patches.py --prompts playstation`, `--prompts playstation-western` and `--prompts playstation-xbox`: the same 60 fps patches, with the face buttons' images and the diamond's letters drawn as ○ × △ □, the shoulders and triggers as L1 R1 L2 R2, Options and Share, and the button guide's L and ZL images. The game's text fonts already have the four shapes, so the diamond's panes and messages hold those characters instead of the letters.
+
+The Switch prompts stay, with a note under *Button prompts* and a `RomFS overlay: ...` line in the log, when the folder is missing (an install made by an older setup, or one where the setup could not prepare it and showed a warning; running the setup again on the install folder writes it; an install whose setup's tools sit next to the game makes it itself, see below), when it fails its check, with a game resolution of another shape than 16:9 that has no folder of its own (below), and when a RomFS mod (a player mod or the `romfs_mods` folder) replaces one of its fonts: `romfs-patches` then loads in its place, where two overlays replacing one file would stop the game. A mod that replaces the UI layout archive (`UI/LayoutArchive/Common...`) or a message archive (`Mals/...`), as ZGW does, gets the prompts on its own copies instead: on the first start with that mod the Switch prompts stay (*fitted to your mods: on after a restart*) while the game runs `make_romfs_patches.py --prompts <style> --archive <mod's archive> --mals <mod's messages>` in the background. It writes `<profile>\prompts-mods\<folder>\<hash of the mod files>\`, and from the next start the mod's files are served with the prompts' edits (log: `RomFS overlay: <mod>: its <file> with the button prompts`). A changed mod file makes a new folder. This needs the setup's tools next to the game, as the missing folders above do. In a source build, `.venv-py314\Scripts\python tools\make_romfs_patches.py --version <ver> --prompts xbox` (and `--prompts xbox-label`) writes `build\<ver>\romfs-patches-xbox` (`-label`); `--prompts playstation` and `--prompts playstation-xbox` write `build\<ver>\romfs-patches-playstation` and `-playstation-xbox` the same way. It needs fontTools from `tools/requirements-py314.txt`. `--xbox-prompts` is the older name of `--prompts xbox`.
 
 A missing prompts folder, at 16:9 or of a game resolution's shape, is made by the game itself on an install whose setup left its tools next to the game (`build-cache/rebuild.txt`): choosing those prompts or a pad layout that needs it, or starting the game with them selected, starts `make_romfs_patches.py --background` for it (`runtime/romfs.c`, `romfs_folders_prepare`; `runtime/ui/menu.cpp`, `folders_tick`, once the choice has stayed for 1.5 seconds). The note says *prompt files being made in the background; used at the next start*; when the tools did not start it says so and *Try again* starts them again. A source build has no `rebuild.txt` and keeps the notes above.
 
-At a game resolution of another shape than 16:9 the game loads `romfs-patches-<style>-<w>x<h>` (`romfs-patches-xbox-<w>x<h>`, `-xbox-label-`, `-playstation-` or `-playstation-xbox-`) in place of `romfs-patches-<w>x<h>`: the same prompts with that shape's UI layout, `make_romfs_patches.py --prompts <style> --aspect <w>x<h> --reuse <install>\romfs-patches-<style> --out <install>\romfs-patches-<style>-<w>x<h>`. The setup writes it for the shapes of the connected displays and `output_res`, for the selected prompts only (installer Shapes step), as for the PC prompts below. At another size, without that folder, the Switch prompts stay (*off at this game resolution*) until the game has made it in the background (above).
+At a game resolution of another shape than 16:9 the game loads `romfs-patches-<style>-<w>x<h>` (`romfs-patches-xbox-<w>x<h>`, `-xbox-label-`, `-xbox-western-`, `-playstation-`, `-playstation-xbox-` or `-playstation-western-`) in place of `romfs-patches-<w>x<h>`: the same prompts with that shape's UI layout, `make_romfs_patches.py --prompts <style> --aspect <w>x<h> --reuse <install>\romfs-patches-<style> --out <install>\romfs-patches-<style>-<w>x<h>`. The setup writes it for the shapes of the connected displays and `output_res`, for the selected prompts only (installer Shapes step), as for the PC prompts below. At another size, without that folder, the Switch prompts stay (*off at this game resolution*) until the game has made it in the background (above).
 
 ## PC button prompts
 
@@ -103,7 +112,7 @@ At a game resolution of another shape than 16:9 the game loads `romfs-patches-<s
 | F1 or Esc | Minus and Plus together | open or close the settings menu; the game gets no input while it is open |
 | F10 | L3 + R3 (both stick clicks) | performance overlay: off, frame rate, full panel |
 | F11 | | borderless fullscreen on or off, saved to `totk.ini` |
-| F9 (`cursor_key`) | | with `mouse_sens` above 0: release the cursor from the mouse camera, or capture it again, without the settings menu |
+| F9 (`cursor_key`) | | with `mouse_sens` above 0 and `mouse_camera` not `off`: release the cursor from the mouse camera, or capture it again, without the settings menu (`mouse_camera = off` keeps it free for good) |
 | F6, F7 | | with `quicksave = 1`: quick save and quick load, as in Half-Life, with no menu; `quicksave_key` and `quickload_key` choose other keys ([Quick save](#quick-save)) |
 | `screenshot_key` (`none` by default) | Home / Guide (`screenshot_pad`) | save the next presented frame as a PNG in `screenshots/` ([Screenshots](#screenshots)) |
 | `color_bypass_key` (`none` by default) | `color_bypass_pad` (`none` by default) | toggle **Bypass grade (A/B)** live without opening the menu (configured on the **Keybinds** tab) |
@@ -112,16 +121,17 @@ The Minus+Plus combo never reaches the game. In the menu the arrow keys, the D-p
 
 ## Remapping
 
-The *Keybinds* tab of the settings menu lists all port hotkeys at the top, followed by every Switch button, the eight stick directions the keys drive (movement and camera) and the shake key, each with two key cells and a controller cell. Select a cell, press A or Enter, then press the new key, mouse button or controller button; Esc or five seconds without a press cancel, and a controller button cancels a key cell. Delete, Backspace or X clears the selected cell. A key another action has moves to the new one (the description names the action it left); a controller button swaps with the one it replaces. A remapped controller button is physical: from then on the face buttons (A B X Y) stay where they are in both layouts, until the buttons are put back as the layout in use has them or *Reset all buttons* is chosen. F1, F8, F10, F11 and Esc cannot be bound (the menu, the flight recorder and the window keep them). Punctuation keys are named by their place on a US keyboard; the menu shows the character the keyboard layout in use puts there.
+The *Keybinds* tab of the settings menu lists all port hotkeys at the top, followed by every Switch button, the eight stick directions the keys drive (movement and camera) and the shake key, each with two key cells and a controller cell. Select a cell, press A or Enter, then press the new key, mouse button or controller button; Esc or five seconds without a press cancel, and a controller button cancels a key cell. Delete, Backspace or X clears the selected cell. A key another action has moves to the new one (the description names the action it left); a controller button swaps with the one it replaces. The *Button layout* row heads the buttons, and the remaps sit on top of it: a face button (south, east, west, north) chosen in a controller cell follows the layout, so switching between Nintendo and Xbox later moves it with the other face buttons, while any other button (a shoulder, the d-pad, a back paddle) is physical and stays where it is in both layouts. Putting every button back as the layout in use has it, or *Reset all buttons*, returns to the defaults. F1, F8, F10, F11 and Esc cannot be bound (the menu, the flight recorder and the window keep them). Punctuation keys are named by their place on a US keyboard; the menu shows the character the keyboard layout in use puts there.
 
 The tab writes `totk.ini` lines, one per Switch button or stick direction: `bind_<button> = <entry>, <entry>, ...`. The button is `A B X Y L R ZL ZR PLUS MINUS LEFT UP RIGHT DOWN LCLICK RCLICK`, or a stick direction `LSTICK_LEFT LSTICK_UP LSTICK_RIGHT LSTICK_DOWN` (movement, W A S D by default) and `RSTICK_...` (camera, the arrow keys), or `SHAKE` (keys only, G by default). An entry is `pad:<name>` or `key:<name>`:
 
 - pad names: `south east west north l r zl zr start back lstick rstick dpad_left dpad_up dpad_right dpad_down lpaddle1 rpaddle1 lpaddle2 rpaddle2 touchpad capture` (`zl`, `zr` are the triggers; the paddles are the back buttons of an Xbox Elite, DualSense Edge or Steam Controller, upper pair 1, lower pair 2; `touchpad` is the touchpad click of a DualSense or DualShock 4; `capture` is SDL's `MISC1` button — the Capture button of a Switch Pro Controller, Share on an Xbox Series pad, or the mute button of a DualSense; no Switch button has the paddles, touchpad or capture by default)
 - key names: `a` to `z`, `0` to `9`, `f2` to `f7`, `f9`, `f12`, `num0` to `num9`, `space tab enter backspace lshift rshift lctrl rctrl lalt capslock insert delete home end pageup pagedown up down left right`, `num_add num_sub num_mul num_div num_decimal`, `minus equals lbracket rbracket semicolon apostrophe comma period slash backslash grave`, `mouse_l mouse_r mouse_m mouse_x1 mouse_x2`
+- `pad:face_a`, `pad:face_b`, `pad:face_x` and `pad:face_y`: the face button the layout gives Switch A, B, X or Y (east, south, north and west in `nintendo`; south, east, west and north in `xbox`; south, east, north and west in `western`), so the entry moves with `pad_layout`. The Keybinds tab writes these for the face buttons.
 - `key:default` and `pad:default` keep that part's defaults (`pad:default` is each layout's own button).
 - `none` leaves the button unbound.
 
-A line replaces every default of that button, pad and keyboard, so list the keys you still want or use `key:default`. Pad names are physical positions, so a line means the same in both layouts and replaces the layout's own button for that Switch button. Stick directions take keys only: the controller's sticks and the mouse camera always work. Buttons without a line keep the table above, less any key a line binds: with `bind_X = key:t`, T presses X only, not also Y. Names are case-insensitive. An invalid entry logs one `input: bind ...` line and is skipped; a line without a valid entry changes nothing. The `TOTK_BIND_<button>` environment variables work like any other setting. A changed line applies at once (`runtime/input_win.c` builds the tables again at its next poll).
+A line replaces every default of that button, pad and keyboard, so list the keys you still want or use `key:default`. Pad names are physical positions, so a line means the same in both layouts and replaces the layout's own button for that Switch button; the `face_` names follow the layout instead. Stick directions take keys only: the controller's sticks and the mouse camera always work. Buttons without a line keep the table above, less any key a line binds: with `bind_X = key:t`, T presses X only, not also Y. Names are case-insensitive. An invalid entry logs one `input: bind ...` line and is skipped; a line without a valid entry changes nothing. The `TOTK_BIND_<button>` environment variables work like any other setting. A changed line applies at once (`runtime/input_win.c` builds the tables again at its next poll).
 
 A pad that reports its face buttons swapped (A/B and X/Y, as some GuliKit models do) is fixed with:
 
@@ -135,7 +145,7 @@ bind_Y = pad:north, key:mouse_l
 ## Free camera
 
 On game 1.4.3, a chosen gamepad combo or a key steps the free camera through three stages: move, lock, and off again.
-It is off by default: turn on *Free camera* on the Free camera tab (`freecam_patch = 1`) and restart. `freecam_pad`
+It is off by default: turn on *Free camera* on Camera & photo (`freecam_patch = 1`) and restart. `freecam_pad`
 defaults to `capture` (a Switch Pro Controller's Capture button, Share on an Xbox Series pad, or the DualSense's mute
 button — unbound in the game, so toggling the camera never triggers a Switch action), and `freecam_key` defaults to
 `none`. Both can be changed in `totk.ini` or on the Keybinds tab (for example ZL+ZR+L3, LT+RT+L3 on an Xbox pad, the
@@ -143,11 +153,27 @@ Home button, and F2; `none` turns one off). An input script can press the combo 
 gamepad would; the keys bound to its buttons do not. While the free camera moves, the world goes on but the game gets
 no input, so Link stands where he was.
 
+While the free camera flies, `freecam_warp_pad` (ZL+ZR and the bottom face button by default: LT+RT+A on an Xbox pad)
+or `freecam_warp_key` (T by default) teleports Link to where the camera is and switches the free camera off, so he is
+yours again at once. There is no distance limit. Link keeps the camera's height, so from high up he falls (and can
+take fall damage), and a far place can still be loading when he arrives. The buttons of the combo reach the game only
+once they are let go. Both are on the Keybinds tab and change live; `none` turns one off.
+
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
-leaves (`hud_toggle_auto = 1`, the default; the Free camera tab's *Hide HUD with free camera* row). A separate
+leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
+
+With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
+measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
+and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus
+distance* row does the same from the menu, and *Reset focus distance* returns the distance to 8 m.
+
+Press **F3** to place a light above Link or at the free camera. Press it again there to remove the light.
+Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **Place light button**
+(`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
+D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
 
 Locked, the view stays where the flight left it and the game gets its input back. Link walks where the left stick
 points on screen, as the game steers him by the camera it draws. The right stick and the mouse turn the game camera,
@@ -269,7 +295,7 @@ On 1.1.0 and 1.2.1 `mouse_aim_scale` has no effect (the bow-in-hand state is not
 
 In stick-emulation mode, mouse motion (raw input) becomes right-stick deflection. Each presented frame takes the counts moved since the last frame, divides by the frame time and sets the deflection to `counts per second * TOTK_MOUSE_SENS / 3000` of full, held for that frame, so the turn rate does not depend on the frame rate. This is not mouselook: the game's stick curve and dead zone still apply, so very slow movements do nothing and a fast flick saturates. The mouse deflection competes with the gamepad and arrow keys by the larger-deflection rule.
 
-`TOTK_MOUSE_SENS` (0 to 10, default 1; higher turns faster, 0 turns the mouse camera and the cursor capture off). While the window is the foreground window the cursor is hidden and confined to the client area. It is released on focus loss, minimise, while F11 changes the window, during a size or move loop and while a text entry is open. Esc releases it by hand: the cursor shows, the mouse camera and mouse buttons stop, and the window can be moved, minimised or closed. A mouse click inside the client area captures it again; that click does not reach the game. `cursor_key` (`TOTK_CURSOR_KEY`, a key name of the bindings, F9 by default, `none` for no key; the *Cursor key* row of the Keybinds tab sets it by pressing the key) frees it the same way without opening the menu, and its next press captures it again; the keyboard and the gamepad keep playing meanwhile, and while the key is set it presses no binding. Activating the window by a click on its title bar or border does not capture, so it can be dragged or closed right away; Alt+Tab or a click in the client area captures as before. `TOTK_INPUT=none` disables the capture too.
+`TOTK_MOUSE_CAMERA` (`mouse_camera`, the *Mouse capture* row of the Controls tab: `on`, `off` or `auto`, default `on`) decides whether the cursor is captured at all. `off`: no mouse camera and no capture, whatever `mouse_sens` and the gameplay tweaks ask, so a controller player's pointer stays free for another program beside the game (such as the ZGW companion's Compendium). `auto`: the cursor is captured while keyboard and mouse are the device used last and freed as soon as the gamepad is used; a key press or a mouse click in the window captures it again (the click does not reach the game), while moving the mouse alone does not, so the pointer can travel across the window to another program. `on` behaves as before. `TOTK_MOUSE_SENS` (0 to 10, default 1; higher turns faster, 0 turns the mouse camera and the cursor capture off). While the window is the foreground window the cursor is hidden and confined to the client area. It is released on focus loss, minimise, while F11 changes the window, during a size or move loop and while a text entry is open. Esc releases it by hand: the cursor shows, the mouse camera and mouse buttons stop, and the window can be moved, minimised or closed. A mouse click inside the client area captures it again; that click does not reach the game. `cursor_key` (`TOTK_CURSOR_KEY`, a key name of the bindings, F9 by default, `none` for no key; the *Cursor key* row of the Keybinds tab sets it by pressing the key) frees it the same way without opening the menu, and its next press captures it again; the keyboard and the gamepad keep playing meanwhile, and while the key is set it presses no binding. Activating the window by a click on its title bar or border does not capture, so it can be dragged or closed right away; Alt+Tab or a click in the client area captures as before. `TOTK_INPUT=none` disables the capture too.
 
 `TOTK_STICK_DEADZONE` (0 to 50, default 8) is the gamepad stick dead zone in percent of full deflection, the same for both sticks. It is round: a stick inside the circle reads centred, and the rest of its travel is scaled to start at 0 at the edge, so full deflection still reaches full. Raise it for a stick that drifts. The game's own dead zone applies after it. `TOTK_LSTICK_DEADZONE` and `TOTK_RSTICK_DEADZONE` (the *Left/Right stick dead zone* rows under *Analog sticks* on the Controls tab) set one stick each and fall back to `TOTK_STICK_DEADZONE` while unset, so a worn stick can get a larger zone than the other. With a gamepad connected each row shows its stick's deflection now, before the dead zone (*stick now*): let go of the stick and set the row a few percent above the value it rests at.
 
@@ -329,6 +355,10 @@ With `gameplay_tweaks_enabled = 1` (`TOTK_GAMEPLAY_TWEAKS_ENABLED=1`, live; off 
 - **Smooth map zoom**: the mouse wheel performs continuous inertial zooming on the Purah Pad map (`gameplay_map_zoom = 1`, sensitivity `gameplay_map_zoom_sensitivity = 1`). It works with `menu_cursor = 0` too: the map is still found then, and the mouse moves the map's cursor there as with the menu cursor on, while the game's other menus stay without the pointer.
 
 All sub-toggles default to 1 and sensitivities to 1 (range 0.25 to 4.0), so enabling `gameplay_tweaks_enabled` activates the full suite immediately while allowing individual features to be toggled or tuned.
+
+For keyboard-only item selection with a free pointer, set `mouse_sens = 0` under `[input]`. Enable gameplay tweaks
+and leave `gameplay_item_ad = 1`. Set `gameplay_ultrahand_rotate`, `gameplay_ultrahand_distance`, `gameplay_item_wheel`,
+`gameplay_weapon_wheel` and `gameplay_map_zoom` to 0. Each of those wheel controls requires mouse capture.
 
 ## Nintendo Switch 2 controllers
 
@@ -418,7 +448,7 @@ seconds, to check that no frame waits for it.
 
 ## Descend with remapped controls
 
-Check **F1 → Quality of life → Descend** first. If the row is greyed out, read the explanation on the right.
+Check **F1 → Gameplay & saves → Descend** first. If the row is greyed out, read the explanation on the right.
 When it names a mod, disable that mod in **F1 → Mods** and restart to use built-in Descend.
 [See the conflict message](settings-gallery.md#descend-conflicts).
 

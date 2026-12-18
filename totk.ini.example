@@ -4,17 +4,19 @@
 # '#' and ';' start a comment; [sections] only group lines.
 
 [frame rate]
-# Frame rate limit: 30, 40, 45, 60, 90, 120, 144, any whole rate from 30 to 240, or display (the refresh rate of the
+# Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, any integer from 30 to 240, or display (the refresh rate of the
 # window's monitor, at most 240). A higher rate gives 240: above it the game's physics runs out of memory. Above 60
 # is experimental and needs realtime = 1. Changes while the game runs take effect at once.
 # With mailbox or fifo presentation (vk_present, the default) a frame reaches the screen at a vertical blank, so a limit
 # that does not divide the monitor's refresh rate keeps each frame on screen for a different number of refreshes. On a
 # 320 Hz monitor 80, 64, 40 and 32 divide it and 90 does not: 90 fps alternates 3 and 4 refreshes per frame, which reads
-# as judder while the frame counter still shows 90. Likewise on 240 Hz 60, 48 and 40 divide it and on 144 Hz 72, 48 and
+# as judder while the frame counter still shows 90. Likewise on 240 Hz 80, 60, 48 and 40 divide it and on 144 Hz 72, 48 and
 # 36 do, while 60 does not. vk_present = immediate shows a frame as soon as it is presented, without this quantisation,
 # at the cost of tearing. A monitor running with variable refresh (FreeSync, G-Sync) follows the frames instead, so
 # there any limit inside its range is even.
 # fps_limit = 60
+# Experimental: in Immediate mode, wait for the GPU blit before queuing the present. Read at start.
+# present_ready = 0
 # Older key, read only while fps_limit is unset: fps60 = 0 means a limit of 30.
 # fps60 = 1
 # Frame limit while another window is in front or the game is minimised: 0 (off, the default) keeps fps_limit, or 10,
@@ -242,10 +244,10 @@
 # block_views_2d = 1
 # Pin the shader subgroup size to 32 when the GPU allows it.
 # vk_subgroup_pin = 1
-# 1 gives empty colour slots of a render pass a dummy image instead of none. Default: 0. A workaround to try if the
-# game crashes right after the Nintendo logo on an Intel HD or UHD graphics chip (6th to 10th generation, such as
-# HD 520 or UHD 620) with Intel's older driver (101.21xx); it costs a few MB of video memory.
-# null_attach = 0
+# 1 gives empty colour slots of a render pass a dummy image (a few MB of video memory). Default: auto, on for AMD Radeon
+# drivers that need it (without it Ultrahand grabs nothing on Adrenalin 26.12.1). Also a workaround if the game crashes
+# after the Nintendo logo on an Intel HD or UHD chip (6th to 10th generation) with Intel's older driver (101.21xx).
+# null_attach = auto
 
 [display]
 # Device profile: auto (detects Steam Deck, ROG Ally, Legion Go or MSI Claw from DMI), desktop, deck, ally,
@@ -321,7 +323,8 @@
 # Dynamic resolution: 1 lets the game lower the scene to 90 or 80 % of that size, 0 keeps it at 100 %. The game decides
 # by a cost estimate made for the Switch, which grows with the scene's width and ignores how fast your GPU is: a
 # scene wider than about 3000 pixels can drop to 80 % on any GPU. 1 is the default. 1.1.0, 1.2.1 and 1.4.3. Changes in
-# the menu take effect at once. While FSR upscales the scene (scene_upscaler = fsr3 or fsr4) it stays at 100 %.
+# the menu take effect at once. While DLSS or FSR upscales the scene (scene_upscaler = dlss, fsr3 or fsr4) it stays at
+# 100 %.
 # dynamic_res = 1
 # Scaling to the window when it is larger than the game resolution: fsr (AMD FSR 1) or bilinear, and FSR's sharpening
 # from 0 (off) to 100. Changes while the game runs take effect at once.
@@ -394,6 +397,9 @@
 # color_clarity = 0                  # 0 to 100 %
 # color_clarity_radius = 2.0         # 1.0 to 8.0 px
 # color_clarity_thresh = 5           # 0 to 20 %
+# color_vignette = 0                 # 0 to 100 %: darker corners, as through a lens (SDR only)
+# color_grain = 0                    # 0 to 100 %: moving film grain (SDR only)
+# color_chromatic = 0                # 0 to 100 %: colour fringes toward the corners (SDR only)
 # color_hdr_exposure = 0             # HDR profile parity (-2.0 to 2.0 EV)
 # color_hdr_temp = 0                 # -50 to 50
 # color_hdr_tint = 0                 # -50 to 50
@@ -441,6 +447,12 @@
 # heap to grow with it, so a percentage that does not fit beside the shadow map is lowered and logged rather than left to
 # fail at start.
 # grass_range = 100
+# Draw distance for static scenery (terrain props, trees, rocks, ruins, caves): scales the display and load radii
+# (1.20x, 1.35x, 1.50x) and widens the LOD middle band (50 -> 60, 70, 80 m). Display radius capped at 1000 m;
+# load radius at least 20 m beyond display and capped at 1050 m. To avoid Panic Blood Moons with high grass range
+# the actor heap grows by 32 MiB (subtle/balanced) or 64 MiB (extended). Game versions 1.1.0, 1.2.1 and 1.4.3.
+# Read at start.
+# draw_distance = off
 # Steady detail under load: 1 skips the game's setup for lowering model and texture detail when the frame rate drops,
 # as the emulator mod "Disable LOD Quality Reduction" does (set steady); 0 (the default) leaves it. Leave it off on weak
 # PCs, where that drop keeps the frame rate up. Game versions 1.1.0, 1.2.1 and 1.4.3. Read at start.
@@ -533,30 +545,126 @@
 # ssr_strength = 65                  # 0 to 100 %
 # ssgi_quality = off                 # off, low, medium, high
 # ssgi_bounce = 100                  # 0 to 200 %
-# ssrt_debug = 0                     # 0=composite, 1=SSR only, 2=SSGI only, 3=both
+# ssrt_debug = 0                     # 0=composite, 1=SSR only, 2=SSGI only, 3=both, 4=the game's environment cube alone
+# Sun shafts, strength in percent (0 = off): beams of light and shade in the air where trees, cliffs and clouds stand
+# in front of the sun. The light is the game's own sky as it is drawn, so the beams have the colour of the
+# hour, fade under an even overcast and are absent indoors and underground. Worked out at a quarter of the scene's
+# size before DLSS or FSR. Changes while the game runs take effect at once.
+# sun_shafts = 0
+# shafts_debug = 0                   # 1 = the shafts alone, 2 = the sky light they are made from
+# Light beams, strength in percent (0 = off): sunlight made visible in the air where trees, cliffs and roofs shade
+# part of it, worked out from the game's own shadow maps at a quarter of the scene's size. They show whichever way the
+# camera looks, strongest toward the sun. Outdoors only: where the game draws no sun shadows there are none.
+# light_beams = 0
+# light_beams_debug = 0              # 1 = the beams alone, 2 = the shadow maps' answer at each surface
+# Placed lights: up to four lights set down in the world with world_light_key (F3) or world_light_pad, each above the
+# character at the moment of the press (at the free camera while that is on). A press while standing at a light
+# takes it away; a fifth replaces the oldest.
+# They stay where they were placed and are kept in world-lights.txt beside totk.exe. 0 hides them and turns the key
+# off. The four keys below are those of the next light placed; a light keeps what it was placed with.
+# world_lights = 1
+# world_light_color = warm           # warm, white, cool, red, green, blue or purple
+# world_light_brightness = 100       # percent, 10 to 400; at 100 the ground under the light is about sunlit
+# world_light_radius = 10            # how far it shines, in metres, 2 to 30
+# world_light_shadows = 1            # short shadows behind what is on screen; with hardware ray tracing on (hwrt),
+#                                    # real shadows as far as the light reaches too (hwrt_lights)
+# world_lights_debug = 0             # 1 = the lights alone
+# Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
+# half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
+# the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
+# motion_blur = 0
+# motion_blur_debug = 0              # 1 = the blur's direction and length as colours, characters white
 
-# Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in, restart required):
-# hwrt = off                         # off, rtao, shadows, both (requires restart; zero overhead when off)
+# Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
+# the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.
+# fog = 100
+
+# Scenery (Lighting tab, "Fog, light and bloom" and "Clouds"): the game's own environment tables (fog, bloom, light,
+# clouds) changed when the game starts, the way palette mods change them. Percent of the game's own value; 100 leaves
+# it. A mod's palettes stay and these apply on top. Read at start: restart to apply.
+# scenery_sky_fog = 100              # 25 to 400: fog hiding the surface seen from the sky islands
+# scenery_cave_fog = 100             # 0 to 300: cave fog; 0 removes it
+# scenery_indoor_fog = 1             # 0 clears the haze inside houses and rooms
+# scenery_bloom = 100                # 0 to 300: glow around bright light; 0 off
+# scenery_day_light = 100            # 50 to 200: sun and sky light from sunrise to sunset
+# scenery_night_light = 100          # 10 to 200: moon and sky light at night; the night fog darkens with it
+# scenery_cave_light = 100           # 10 to 200: cave light; the cave fog darkens with it
+# scenery_glow = 100                 # 25 to 300: the Radiant set's glow
+# scenery_cloud_density = 100        # 25 to 400: how much of the sky the clouds cover
+# scenery_cloud_opacity = 100        # 0 to 350: how solid clouds look; 0 no clouds
+# scenery_cloud_size = 100           # 25 to 400: above 100 bigger clouds
+# scenery_cloud_speed = 100          # 0 to 400: 0 stops the clouds
+# scenery_cloud_high = 0             # 1 raises the cloud layer so clouds drift past the sky islands
+
+# Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in).
+
+# The level the menu's "Hardware ray tracing" row shows. The menu writes it and the game does not read it: a level is
+# a combination of the three settings below, and the menu names the one they add up to (custom when none). To pick
+# a level by hand, write its settings:
+#   low     hwrt = shadows, hwrt_sky = 0,  rtgi = 0     sun shadows with contact detail, shadows for placed lights
+#   medium  hwrt = both,    hwrt_sky = 60, rtgi = 0     adds ambient occlusion and the sky visibility
+#   high    hwrt = both,    hwrt_sky = 60, rtgi = 100   adds the bounce light
+# rt_preset = off                    # off, low, medium, high, custom
+# hwrt = off                         # off, rtao, shadows, both. Ray tracing is set up when the game starts: turning it
+#                                    # on from off needs a restart, after which the four values switch live (off idles
+#                                    # it). Zero overhead when off at start
 # hwrt_strength = 100                # 0 to 150 % (live)
 # hwrt_softness = 35                 # 0 to 100 % sun penumbra softness (live)
 # hwrt_shadow_dist = 60              # how far, in metres along the sun direction, a shadow ray looks for a caster
 #                                    # (20..150, live). Lower keeps the shadows of what is near and stops thin geometry far
 #                                    # away - masts, fences, banner poles - from ruling long bars across the field at a low
 #                                    # sun, which the game's own shadow map never shades. 120 was the fixed figure before.
-# hwrt_casters = 1                   # 1=also take the ray-traced scene from the sun's shadow-map passes, which draw every
+# hwrt_casters = 0                   # 1=also take the ray-traced scene from the sun's shadow-map passes, which draw every
 #                                    # caster the game shades with, including those behind or above the camera that the
-#                                    # camera's own passes leave out; 0=camera passes only, for an A/B (live)
+#                                    # camera's own passes leave out; 0=camera passes only: the game's own shadow map
+#                                    # shades what is out of view and the rays add the contact detail (live). 1 adds
+#                                    # 300,000 to 500,000 triangles a frame and can fill the capture buffer outdoors
 # hwrt_cascades = 15                 # which shadow-map cascades hwrt_casters takes, bit n = cascade n (0..15, live); the
 #                                    # cascades overlap, so a nearer one adds detail and a farther one reach
-# hwrt_debug = 0                     # 0=composite, 1=sun, 2=AO, 3=both, 8=BLAS heatmap, 9=cutout vs solid, 10=motion
-#                                    # vectors, 12=reprojection offset, 13=history validity, 14=frame count, 15=A/B,
-#                                    # 16=A/B with broken reprojection, 17=GI probe, 18=flat grey, 19=GI term alone,
-#                                    # 20=checkerboard A/B (0..20 live)
-# Hardware RT temporal accumulation (10C): carries the ray-traced signal across frames instead of filtering
-# each frame on its own. OFF by default. It removes 40-98 % of the signal noise in the measured regions, but
-# ghosting under camera motion is not verified yet, so it is opt-in: compare it against the raw signal before
-# leaving it on. Live.
-# hwrt_temporal = 0
+# hwrt_debug = 0                     # 0=composite, 1=sun, 2=AO, 3=both, 7=the traced scene as the rays see it (green
+#                                    # this frame's geometry, yellow its grass and flowers, which cast nothing, blue the
+#                                    # static cells), 8=BLAS heatmap, 9=cutout vs solid,
+#                                    # 10=motion vectors, 11=traced scene against the depth buffer (green or blue = the
+#                                    # first hit lies on the visible surface, red = something in front of it, black =
+#                                    # no geometry there), 12=temporal reprojection offset, 13=history accepted (white) or
+#                                    # rejected (red), 14=history weight, 17=raw signal (blue: GI probe), 18=flat grey, 19=GI term alone,
+#                                    # 20=checkerboard A/B, 21=view 7 looking behind the camera: what the rays find where
+#                                    # the game draws nothing, 22=the picture without direct sunlight: the check that
+#                                    # hwrt_sunlight reaches the game's sunlight term, 23=the sky visibility alone
+#                                    # (hwrt_sky), 24=the picture without ambient light: the check that hwrt_sky
+#                                    # reaches the game's ambient light and keeps its lamps, 25=the bounce light
+#                                    # (rtgi) in the ambient light's place, 26=the same without direct sunlight: the
+#                                    # bounce light alone, 27=each surface's world normal as its light (x red, y
+#                                    # green, z blue), 28=the bounce light's colour cache: grey where it holds a
+#                                    # surface's colour, magenta where it does not (0..28 live)
+# Hardware RT sun shadows inside the game's sunlight: 1 (default) writes the ray-traced sun shadow into the game's
+# own sun visibility before the game adds up its lighting, so a ray-traced shadow removes direct sunlight only and
+# sky light, lamps and glowing surfaces stay as they are. 0 darkens the finished picture instead, which also dims
+# those; it is the fallback when the lighting pass is not found. Live.
+# hwrt_sunlight = 1
+# Hardware RT shadows for placed lights (world_lights above): 1 (default) sends one ray from each surface point to
+# every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
+# in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
+# hwrt_lights = 1
+# Hardware RT sky visibility: the game lights every surface near you with the same ambient light, whatever stands
+# over it. With this on, rays ask how much of the sky each surface sees, and a surface that sees less of it than you
+# do loses that share of its ambient light: walls under a roof's eaves, the ground under a bridge, a cave seen from
+# outside. Sunlight, the game's lamps and reflections are not touched, and nothing gets brighter. The value is how
+# much ambient light a surface with no sky at all loses, in percent; 0 turns it off. Needs hwrt on, any mode. Live.
+# hwrt_sky = 60
+# Hardware RT bounce light (ray-traced global illumination): sunlight that lands on the ground, a wall or a rock
+# lights what stands next to it, in the colour of the surface it came from. The game has no such light; its ambient
+# light is the same for every surface near you. A grid of light probes around you measures it with rays (two grids
+# of 24 x 12 x 24 probes, 2 m apart out to 24 m and 8 m apart out to 96 m, 32 rays a probe a frame), and the result
+# is added to the game's ambient light, so it is shaded and coloured like the rest of the picture. The value is the
+# strength in percent: 100 is the amount the rays measured, which is subtle in the open because the game's ambient
+# light is strong; up to 300 exaggerates it. 0 (default) turns it off. Needs hwrt on, any mode. Live.
+# rtgi = 0
+# Hardware RT temporal accumulation: blends each pixel's ray-traced shadow and occlusion with what the same
+# surface point had in the frame before, which removes the frame-to-frame noise of a few rays a pixel. On by
+# default; 0 shows each frame's own signal, for comparing. In a slow camera turn ray tracing flickered 18 to 25 %
+# more than no ray tracing without it, and no more than no ray tracing with it. Live.
+# hwrt_temporal = 1
 # Hardware RT ground-truth probe for 10D: traces four cosine-weighted hemisphere rays per pixel and
 # records how much of the sky each surface can see. Costs four rays per pixel; off by default, and
 # nothing consumes it yet - hwrt_debug = 17 shows it.
@@ -566,7 +674,11 @@
 # rt_alpha_cut = 50                  # alpha percent below which a hit is transparent (0..100; 50 matches the game's cutout) (live)
 # rt_mv = 1                          # 1=full-resolution camera motion vectors for RT (SVGF denoise, reflections), generated even
 #                                    # when no upscaler is armed; 0=skip the pass (live)
-# rt_static_cache = 1                # 1=persistent 64 m world-space static BLAS cell cache for behind-camera RT geometry (live)
+# rt_static_cache = 0                # 1=ray tracing remembers the solid scenery the camera has looked at (twelve 64 m
+#                                    # cells around it), so a wall or a trunk behind the camera still casts a ray-traced
+#                                    # shadow; 0=rays see only what the game draws this frame (live). Leaf cards are
+#                                    # left out, and an object that moves while out of sight keeps its old place until
+#                                    # the camera sees it again
 
 # HDR output: hdr = 1 sends the picture as HDR10 (needs HDR on in Windows, "Use HDR", or a Wayland compositor with
 # colour management; without it the picture stays SDR). The game's tonemap keeps highlights up to hdr_peak_nits (your
@@ -589,10 +701,20 @@
 # menu_bg_fit = cover
 # menu_bg_dim = 40
 # menu_bg_blur = 0
-# Settings menu colour palette: default (dark charcoal and gold), zonai (deep slate with emerald and gold), sheikah
-# (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), or light (warm parchment with
-# dark ink). Applies at once.
+# Settings menu colour palette: default (black pyramid: charcoal stone on royal blue with gold accents), zonai (deep
+# slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm
+# ivory), light (warm parchment with dark ink), rk (the Ryan Keijzer channel logo: outline black and hair brown
+# with the logo's teal), or custom (your own colours from menu_colors). Applies at once.
 # menu_theme = default
+# The custom palette: ten #RRGGBB colours comma separated, in this order: background, panel, panel hover, panel active,
+# header, text, muted text, accent, separator, warning. The General tab's colour rows edit it and switch menu_theme to
+# custom; the menu-presets folder next to totk.exe saves and loads whole palettes. Empty keeps the chosen theme's own
+# colours. Applies at once.
+# menu_colors = 0e1116,1a2129,232d38,2c3a47,3d4e5f,e8eaf0,9aa3b2,c9a86a,39424e,f2a361
+# The font that draws the menu: a .ttf or .otf file from the fonts folder next to totk.exe, by file name (or pick it on
+# the General tab). A file the game cannot read falls back to the built-in font. Empty is the built-in Roboto. Applies
+# at once.
+# menu_font =
 
 [language]
 # Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). Default: the Windows locale.
@@ -606,15 +728,18 @@
 
 [discord]
 # Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the
-# local IPC of a running Discord client. 1 = on; the Menu tab of the settings menu (F1) switches it too, and the
+# local IPC of a running Discord client. 1 = on; the Game tab of the settings menu (F1) switches it too, and the
 # change reaches the presence thread at once.
 # discord_rpc = 0
 # The application whose name and artwork the status shows. The default is the project's own application,
 # registered as "TotK Recomp" with the port's green ring icon as its art. Register your own at
 # discord.com/developers (name and art are yours to choose) and put its id here.
-# discord_app_id = 1567232599846293504
+# discord_app_id = 1582617832770904104
 # The key of the application's uploaded art asset shown as the status's large image.
 # discord_image = totk_512x512
+# The art key shown instead while you play with ZGW (its folder switched on at start); the status then also says
+# ZGW. An application without that asset shows no image for it.
+# discord_zgw_image = zgw_logo
 
 [updates]
 # 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the
@@ -662,6 +787,9 @@
 # audio_device = default
 
 [input]
+# Ignore physical keyboard and mouse gameplay input while a gamepad is connected. F1 and F10 still work.
+# Disconnecting the gamepad restores keyboard and mouse controls. Changes while the game runs.
+# gamepad_only = 0
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
@@ -707,8 +835,10 @@
 # blue, gold or crimson sets the lightbar colour. Changes take effect at once.
 # dualsense_led = default
 # Which gamepad button is Switch A: nintendo (by position: east A, south B, west Y, north X), xbox (south A, east B,
-# west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad) or auto (nintendo for a pad with Nintendo
-# labels, xbox for the others). The bind_ lines below apply on top. Changes while the game runs take effect at once.
+# west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad), western (south A, east B as with xbox,
+# west Y, north X as on a Switch: attack on the left button, X on Xbox and square on PlayStation) or auto (nintendo for
+# a pad with Nintendo labels, xbox for the others). It moves the face buttons as a whole; the bind_ lines below apply
+# on top (a face_ entry moves with it). Changes while the game runs take effect at once.
 # 0.1.9's xbox_prompts is read as nintendo with prompts = xbox.
 # pad_layout = auto
 # The gamepad while the game window has no focus (Linux; on Windows it always plays): 1 keeps it playing behind other
@@ -716,8 +846,9 @@
 # (the Quick Access menu in SteamOS's Game Mode) get the gamepad while they are open. Read at start.
 # pad_background = auto
 # The buttons the game's prompts show: nintendo (the game's own), xbox (LB RB LT RT, Menu, View and a d-pad cross,
-# and A B X Y as labelled on the button pad_layout presses: with nintendo, A shows as B and X as Y), playstation
-# (○ × △ □, L1 R1 L2 R2, Options and Share, on the button pad_layout presses: with nintendo, A shows as ○), or pc
+# and A B X Y as labelled on the button pad_layout presses: with nintendo, A shows as B and X as Y; with western, X
+# shows as Y), playstation (○ × △ □, L1 R1 L2 R2, Options and Share, on the button pad_layout presses: with nintendo,
+# A shows as ○; with western, Y shows as □), or pc
 # (the key or mouse button the keyboard defaults press each button with: E, Shift, Space, left click, Q, R, right
 # click, F, Tab, M, 1 to 4, W A S D, Ctrl, C, and the mouse for the right stick, whatever pad_layout). Read at start
 # (docs/controls.md, "Xbox and PlayStation button prompts", "PC button prompts").
@@ -785,6 +916,17 @@
 # A key or mouse button that takes the same picture: a key name of the bind_ lines below, or none; while it is set it
 # presses no button. The Keybinds tab sets it by pressing the key. Changes while the game runs.
 # screenshot_key = none
+# Mouse camera: on (the default) turns the camera with the mouse and keeps the cursor inside the window while it is
+# in front; off never captures the cursor and has no mouse camera, whatever mouse_sens and the gameplay tweaks ask,
+# so the pointer stays free for other programs (a companion app beside the game); auto frees the cursor while the
+# gamepad is in use and captures it again on a key press or a click in the window (that click does not reach the
+# game; moving the mouse alone does not capture it). Changes while the game runs.
+# mouse_camera = on
+# Exit to Desktop in the game's own menus, 1.4.3 only. 1: the System tab of the pause menu shows Exit to Desktop above
+# To Title Screen, and the title menu shows it at the bottom (where a Switch 2 without the upgrade pack shows Nintendo
+# Switch 2 Edition). It asks first, then closes the game as Quit game in this menu does: progress since the last save
+# is lost. 0 (the default) leaves both menus as the game ships them. Read at start.
+# exit_buttons = 0
 # Mouse camera sensitivity (0 to 10; 0 = no mouse camera and no cursor capture). With mouse_mode = direct, 1 turns the
 # camera 0.08 degrees per count, the same in every camera mode (about 14.3 cm a turn at 800 DPI).
 # mouse_sens = 1
@@ -814,6 +956,14 @@
 # the keys of ZR and ZL go up and down, those of R and L change the speed, and the mouse turns. none turns it off.
 # Default: none (for example f2).
 # freecam_key = none
+# Teleport Link to the free camera: while the view flies, a press of this combo or key puts Link where the camera is
+# and gives him back the controls (the free camera switches off). He keeps the camera's height, so he falls from there,
+# and a far place may still be loading when he arrives. The combo is buttons by position joined with +, as freecam_pad;
+# none turns it off. Default: zl+zr+south, both triggers held and the bottom face button pressed (A on an Xbox pad).
+# The key is a key name of the bind_ lines, t by default (the game's Y in play; the flying camera keeps it from the
+# game); none turns it off. Both change while the game runs; the Keybinds tab sets them.
+# freecam_warp_pad = zl+zr+south
+# freecam_warp_key = t
 # Hide / show the game HUD (hearts, minimap, icons, text) for clean screenshots: a press of the key or the gamepad
 # combo below flips it, in play and in the free camera, with or without the free camera itself. The F1 menu stays
 # visible. The key is a key name of the bind_ lines (f2-f7 f9 f12, letters, mouse buttons, ...); f12 by default. The
@@ -821,8 +971,24 @@
 # no other button. Both change while the game runs; the Keybinds tab sets them.
 # hud_toggle_key = f12
 # hud_toggle_pad = none
+# Lock the depth of field focus on the centre of the frame (Manual focus, the distance measured): a key and a gamepad
+# combo, as for the HUD toggle above. Live.
+# dof_measure_key = f5
+# dof_measure_pad = none
+# Set down a placed light above the character, or take away the one the character stands at (world_lights above): a
+# key and a gamepad combo, as for the HUD toggle above. Live.
+# world_light_key = f3
+# world_light_pad = none
+# Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change
+# (pressed again, it swaps back). Keys none for no key; the gamepad combos none, l+r+dpad_right or zl+zr+dpad_right
+# for the next set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's
+# buttons while they are held together. Live.
+# armor_next_key = f4
+# armor_back_key = f2
+# armor_next_pad = none
+# armor_back_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
-# no key at all. On by default. hud_hide_hud below overrides it when it is not off. Changes while the game runs.
+# no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1
 # UltraCam-style Free Camera & Photo-Mode Bokeh DoF (Camera tab in F1 menu, live):
 # freecam_roll = 0                  # -180 to 180 deg Dutch angle (D-pad L/R live, keys 1/3)
@@ -856,7 +1022,8 @@
 #   pad names: south east west north l r zl zr start back lstick rstick dpad_left dpad_up dpad_right dpad_down
 #   lpaddle1 rpaddle1 lpaddle2 rpaddle2 (the back buttons of an Xbox Elite, DualSense Edge or Steam Controller)
 #   touchpad (the touchpad click of a DualSense or DualShock 4) capture (Switch Pro Capture, Xbox Series Share,
-#   DualSense mute; SDL MISC1)
+#   DualSense mute; SDL MISC1); face_a face_b face_x face_y: the face button pad_layout gives Switch A, B, X or Y,
+#   which moves with pad_layout (the Keybinds tab writes these for the face buttons; the names above stay put)
 #   key names: a-z 0-9 f2-f7 f9 f12 num0-num9 space tab enter backspace lshift rshift lctrl rctrl lalt capslock insert
 #   delete home end pageup pagedown up down left right num_add num_sub num_mul num_div num_decimal minus equals
 #   lbracket rbracket semicolon apostrophe comma period slash backslash grave mouse_l mouse_r mouse_m mouse_x1 mouse_x2
@@ -897,17 +1064,25 @@
 # cheats and the other patch files load. Its files may expect the missing code. 0: only the mods mods_no_code names.
 # Read at start. Default: 0.
 # mods_without_code = 0
+# Mod patches switched off, their folder names under mod-patches/ (next to totk.exe) separated by |: the Mods tab's
+# switch under the mod a patch is for. A mod patch is a fix the setup made from your own copy of that mod; it loads
+# directly above that mod while the mod is on and its files are still the ones the patch was made from. Read at start.
+# mod_patches_off = zgw-clean-skin
+# The setup makes the ZGW clean skin, Zelda's skin from your own ZGW files without its painted lines, as the mod patch
+# mod-patches/zgw-clean-skin: 1 (or 2048) for 2048x2048 textures, 4096 for 4096x4096 ones, 0 or unset for none (the
+# setup then removes the patch). Read by the setup; switch the patch off and on in the Mods tab.
+# zgw_clean_skin = 0
 # 1: the resource size table merged from the mods' files at start is kept in <profile>/mods/ and served again at the
 # next start when no mod file, shipped table, the mod list or order, the game files or totk.exe changed (a file counts
 # as changed when its size, write time or file id did). It saves the merge at start. A tool that rewrites a mod file
 # with the same size and write time is not seen: set 0 while editing mod files that way. 0 merges the table at every
 # start (about 3 s with ZGW). Read at start. Default: 1.
 # restbl_cache = 1
-# Extra room in MiB (0 to 4096) for the heap the world's textures stream into, for HD texture packs. Packs made for
+# Extra room in MiB (0 to 6400) for the heap the world's textures stream into, for HD texture packs. Packs made for
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
-# leave this at 0 for HDPacks. The largest request wins. The 32-bit texture offsets on 1.1.0 and 1.2.1 limit growth
-# to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture heap. For a pack without
-# a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The PC may commit up to twice the
+# leave this at 0 for HDPacks. The largest request wins. 1.1.0, and 1.2.1 with TOTK_POOL64_PATCH=0, store texture offsets
+# in 32 bits and limit growth to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture
+# heap. For a pack without a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The PC may commit up to twice the
 # applied increase in extra memory.
 # Read at start. Default: 0. Such a pack also needs much more video memory: astc_bc = 1 ([performance]) keeps its
 # textures at a quarter of it.
@@ -1032,6 +1207,14 @@
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
 # cheat_day_length = 0
 #
+# World (the top of the Cheats tab; runtime/world_env.c). Time of day: game (the clock runs), hold (the clock stops
+# where it is) or an hour 0-23, set once and held. Weather: game (the game's forecast) or clear, cloudy, rain,
+# heavy_rain, snow, heavy_snow, thunderstorm, thunder_rain, sunshower, held until set back to game. Blood Moon sky:
+# 0-100 % of the Blood Moon's red sky palette; only the look, the Blood Moon itself does not start. 1.2.1 and 1.4.3.
+# world_time = game
+# world_weather = game
+# world_blood_sky = 0
+#
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
 # the menu writes them. cheat_<hash> = 1 switches a cheat on, the hash being FNV-1a 32 of "<mod folder>/<cheat name>".
 # cheat_0123abcd = 1
@@ -1048,6 +1231,10 @@
 # takes longer than flight_spike_ms (0 to 60000).
 # flight = 0
 # flight_spike_ms = 100
+# Problem recorder: keeps the last 20 seconds of the picture (854x480, 15 frames a second) in memory, so a problem
+# report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. Costs about 3 ms of one
+# CPU core 15 times a second and about 20 MB of memory. Reports go to the reports folder beside totk.exe. Default: 0.
+# problem_rec = 0
 # GPU pass marks: after a GPU crash (device lost) the log names the render pass or dispatch the GPU had started and the
 # last one it finished. Unset: on AMD GPUs (VK_AMD_buffer_marker). 1: also on NVIDIA GPUs
 # (VK_NV_device_diagnostic_checkpoints), which NVIDIA says costs a little. 0: off.
@@ -1078,6 +1265,18 @@
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1
 
+# Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
+# weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
+# (Left Ctrl), or after the item has been under the cursor for inv_cam_hover_delay seconds; L3 again goes back to the
+# whole of Link. Applies immediately. Default: 0.
+# inv_cam = 0
+# Time a change of shot takes, in milliseconds (0 cuts at once). Default: 350.
+# inv_cam_transition_ms = 350
+# Show the item's shot as soon as the cursor reaches it, without L3 or the delay. Default: 0.
+# inv_cam_auto = 0
+# Seconds an item stays under the cursor before the camera shows it (0: only on L3). Default: 10.
+# inv_cam_hover_delay = 10
+
 # Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). Restart required.
 # Back up saves before using 128 rooms. Keep enabled when loading an expanded home.
 # dream_home = 0
@@ -1090,6 +1289,23 @@
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
 # game runs take effect at once.
 # durability_numbers = 0
+# Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
+# rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
+# and 1.4.3.
+# full_set_bonus = 0
+# Armor sets: what Link wears (head, body, legs) is saved as one of nine sets in the menu (Gameplay > Armor sets) and
+# put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
+# sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
+# by itself in the Depths, the cold, the heat or at night. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3. Off by
+# default; changes while the game runs take effect at once.
+# armor_sets = 0
+# For tests: the height below which armor_sets counts Link as in the Depths (default -250).
+# armor_depths_y = -250
+# Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel
+# there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the
+# Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game version 1.2.1. Off by default. Changes
+# while the game runs take effect at once.
+# map_travel = 0
 # Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under
 # Link to the open space below it (Depths over a route down to the Depths). Game versions 1.2.1 and 1.4.3. On by
 # default; off is vanilla Ascend. Based on Ultimate Ascend (MIT; recomp/descend). Changes while the game runs take effect at once. With Ultimate Ascend installed as a

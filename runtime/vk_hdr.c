@@ -18,8 +18,8 @@
 // 3. vk_hdr_encode: on the present, the crop rectangle goes to PQ code values in an RGBA16F image (shaders/hdr_encode.comp)
 //    that FSR 1 or the blit scale into the swapchain. vk_hdr_ui_*: the in-game menu draws into an RGBA8 image and
 //    shaders/hdr_ui.frag blends it onto the swapchain at the HUD's white.
-// The tonemap's colour reconstruction is adapted from RenoDX's TotK mod by souperman9 and Musa on ShortFuse's RenoDX
-// (github.com/clshortfuse/renodx, src/games/totk, MIT; THIRD_PARTY_NOTICES.md); the rest of this file is ours.
+// The tonemap shader (shaders/hdr_tonemap.frag) extends TotK's 1 - e^-x curve above mid-grey, matches highlight hue
+// and chroma in OkLab, and rolls highlights off smoothly in linear Rec. 2020.
 #include "vk.h"
 
 #include <math.h>
@@ -669,6 +669,37 @@ void vk_hdr_to_srgb8(const uint8_t *in, uint8_t *out, size_t px, int a2r) {
             float l = fminf(fmaxf(m[3 * k] * c[0] + m[3 * k + 1] * c[1] + m[3 * k + 2] * c[2], 0.0f), 1.0f);
             float s = l <= 0.0031308f ? 12.92f * l : 1.055f * powf(l, 1.0f / 2.4f) - 0.055f;
             out[4 * i + k] = (uint8_t)(s * 255.0f + 0.5f);
+        }
+        out[4 * i + 3] = 255;
+    }
+}
+
+// The same conversion through tables, for the problem recorder's frames (15 a second; vk_hdr_to_srgb8 costs about
+// 4 million powf per 854x480 frame): the PQ code to a fraction of the HUD's white per 10-bit value, and linear light to
+// the sRGB byte over 16384 steps (under a third of a byte off at the darkest step). In place (in == out) is allowed.
+void vk_hdr_to_srgb8_fast(const uint8_t *in, uint8_t *out, size_t px, int a2r) {
+    enum { LIN = 16384 };
+    static uint8_t srgb[LIN + 1];
+    static volatile int srgb_ok;
+    if (!__atomic_load_n(&srgb_ok, __ATOMIC_ACQUIRE)) {   // any thread: each writes the same bytes
+        for (int i = 0; i <= LIN; i++) {
+            float l = (float)i / LIN;
+            float s = l <= 0.0031308f ? 12.92f * l : 1.055f * powf(l, 1.0f / 2.4f) - 0.055f;
+            srgb[i] = (uint8_t)(s * 255.0f + 0.5f);
+        }
+        __atomic_store_n(&srgb_ok, 1, __ATOMIC_RELEASE);
+    }
+    float ui = nits().ui, lin[1024];
+    for (int c = 0; c < 1024; c++) lin[c] = pq_nits((float)c / 1023.0f) / ui;
+    static const float m[9] = {1.6605f, -0.5876f, -0.0728f, -0.1246f, 1.1329f, -0.0083f, -0.0182f, -0.1006f, 1.1187f};
+    for (size_t i = 0; i < px; i++) {
+        uint32_t v;
+        memcpy(&v, in + 4 * i, 4);
+        float c[3] = {lin[v & 1023], lin[v >> 10 & 1023], lin[v >> 20 & 1023]};
+        if (a2r) { float t = c[0]; c[0] = c[2]; c[2] = t; }
+        for (int k = 0; k < 3; k++) {
+            float l = fminf(fmaxf(m[3 * k] * c[0] + m[3 * k + 1] * c[1] + m[3 * k + 2] * c[2], 0.0f), 1.0f);
+            out[4 * i + k] = srgb[(int)(l * LIN + 0.5f)];
         }
         out[4 * i + 3] = 255;
     }

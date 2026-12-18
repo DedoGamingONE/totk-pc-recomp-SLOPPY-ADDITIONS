@@ -7,16 +7,24 @@
 // da35b83a9611d046a9a681aae668d7085954d37f, MIT, Copyright (c) 2026 Peiikai): dynamic rendering into the swapchain
 // image, an internal descriptor pool, vertex buffers rotated over more frames than are in flight.
 //
-// The look (colours, rounding, the tab bar with L / R and Q / E, the window over a dimmed game) follows
-// SavageWindRecomp's runtime/ui/menu.mm (https://github.com/Revivedx/SavageWindRecomp @
-// 575ad88e02f9a89a9a885d90039d48af33c982f4, MIT, Copyright (c) 2026 Revivedx and the Savage Wind Recomp contributors,
-// Copyright (c) 2026 Peiikai); the pages are rows of option_rows.cpp.
+// The look (the colour themes, the rounding and spacing, the tab rail with L / R and Q / E, the window over a dimmed
+// game) is ours; the pages are rows of option_rows.cpp.
 #include <atomic>
+#include <algorithm>
+#include <string>
+#include <vector>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>   // the fonts folder listing (menu_font_list)
+#else
+#include <dirent.h>
+#include <strings.h>
+#endif
 
 #include "imgui.h"
 #include "imgui_internal.h"   // SetFocusID, NavCursorVisible
@@ -31,18 +39,23 @@ static int g_font_bad;
 #pragma clang diagnostic ignored "-Wunused-function"
 #include "imstb_truetype.h"
 #pragma clang diagnostic pop
+#include "menu_palette.h"   // the menu's custom colour palette (a C header, its own guards)
 #include "ui/amiibo_page.h"
 #include "ui/binds_page.h"
 #include "ui/menu_bg.h"
+#include "ui/menu_search.h"
 #include "ui/option_rows.h"
 
 extern "C" {
 #include "amiibo.h"
+#include "armor_sets.h"
 #include "bench.h"
 #include "cheats.h"
 #include "update.h"
+#include "companion.h"
 #include "cfg.h"
 #include "first_person.h"
+#include "inv_cam.h"
 #include "fs.h"
 #include "input.h"
 #include "ov.h"
@@ -53,6 +66,7 @@ extern "C" {
 #include "native_cheats.h"
 #include "perfmon.h"
 #include "platform/platform.h"
+#include "problem_report.h"
 #include "sysinfo.h"
 #include "ui/menu.h"
 #include "ui_text.h"
@@ -63,6 +77,9 @@ void vk_queue_lock(void);
 void vk_queue_unlock(void);
 int vk_exec_replay_workers(void);
 int vk_hwrt_supported(void);
+int vk_hwrt_xfb_enabled(void);
+int vk_hwrt_preset_apply(const char *name);
+const char *vk_hwrt_preset_current(void);
 int vk_msaa_max_samples(void);
 int vk_msaa_upscaler_blocked(void);
 void res_sizes(unsigned out[2], unsigned scene[2]);
@@ -70,7 +87,7 @@ double frame_step_limit_hz(void);
 uint64_t gfx_presents_shown(void);   // gfx_present.c
 int gfx_frame_gen_live(void);        // vk_backend.c
 extern const int rt_game_version;
-extern const char rt_port_version[];
+extern const char rt_port_label[];
 void cheats_frame(uint64_t frame);   // cheats.c
 bool tab_cheats(float scale);        // ui/cheats_tab.cpp; true: restart into the rebuild
 // audren.h pulls in cpu.h through host.h: the one call the Sound tab needs from it, as declared there.
@@ -93,6 +110,10 @@ void vk_color_copy_sdr_to_hdr(void);
 void vk_color_reset_defaults(int hdr_profile);
 void vk_color_apply_builtin_preset(const char *name, int hdr_profile);
 int playtime_get(uint64_t *total_s, uint64_t *session_s);   // playtime.c
+void vk_wlight_hotkey(void);       // vk_wlight.c: set down a light above the player or take away the one at hand
+void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
+int vk_wlight_count(void);         // vk_wlight.c: how many are placed
+float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
 }
 
@@ -135,7 +156,7 @@ extern "C" void menu_toggle(void) {
 }
 
 // ---- events from the window adapter, queued while the menu is open; the present path hands them to ImGui
-enum { EV_KEY, EV_POS, EV_BUTTON, EV_WHEEL, EV_FOCUS, EV_MAX = 256 };
+enum { EV_KEY, EV_POS, EV_BUTTON, EV_WHEEL, EV_FOCUS, EV_CHAR, EV_CHAR16, EV_MAX = 256 };
 struct Ev { int type, a, b; float x, y; };
 static PlatMutex ev_lock = PLAT_MUTEX_INIT;
 static Ev ev_q[EV_MAX];
@@ -154,6 +175,8 @@ extern "C" void menu_event_mouse_pos(float x, float y) { push({EV_POS, 0, 0, x, 
 extern "C" void menu_event_mouse_button(int button, int down) { push({EV_BUTTON, button, down, 0, 0}); }
 extern "C" void menu_event_wheel(float dx, float dy) { push({EV_WHEEL, 0, 0, dx, dy}); }
 extern "C" void menu_event_focus(int focused) { push({EV_FOCUS, focused, 0, 0, 0}); }
+extern "C" void menu_event_char(unsigned c) { push({EV_CHAR, (int)c, 0, 0, 0}); }
+extern "C" void menu_event_char16(unsigned u) { push({EV_CHAR16, (int)u, 0, 0, 0}); }
 
 static void drain_events(ImGuiIO &io) {
     Ev q[EV_MAX];
@@ -165,7 +188,14 @@ static void drain_events(ImGuiIO &io) {
     for (int i = 0; i < n; i++) {
         const Ev &e = q[i];
         switch (e.type) {
-        case EV_KEY: io.AddKeyEvent((ImGuiKey)e.a, e.b != 0); break;
+        case EV_KEY:
+            io.AddKeyEvent((ImGuiKey)e.a, e.b != 0);
+            // the modifier state ImGui reads (io.KeyCtrl, Ctrl+F, Ctrl+Up on a mod row) comes from its own keys
+            if (e.a == ImGuiKey_LeftCtrl) io.AddKeyEvent(ImGuiMod_Ctrl, e.b != 0);
+            if (e.a == ImGuiKey_LeftShift) io.AddKeyEvent(ImGuiMod_Shift, e.b != 0);
+            break;
+        case EV_CHAR: io.AddInputCharacter((unsigned)e.a); break;
+        case EV_CHAR16: io.AddInputCharacterUTF16((ImWchar16)e.a); break;
         case EV_POS: io.AddMousePosEvent(e.x, e.y); break;
         case EV_BUTTON: io.AddMouseButtonEvent(e.a, e.b != 0); break;
         case EV_WHEEL: io.AddMouseWheelEvent(e.x, e.y); break;
@@ -222,8 +252,10 @@ static int g_vk_ok;               // back end initialised for g_vk_fmt
 static VkFormat g_vk_fmt;
 static float g_font_scale;        // the scale of the uploaded font atlas; 0 when none is uploaded
 static char g_font_lang[16];      // the menu language whose system font the atlas merged first (menu_text_lang)
+static char g_font_file[128];     // the TOTK_MENU_FONT the atlas was last built for ("" the built-in Roboto)
 static float g_style_scale;       // the scale the style was last sized for
 static int g_style_theme = -1;    // the palette index g_base_style holds
+static unsigned g_style_cfg_ver;  // the cfg_version the style was (re)built at; a colour edit bumps it
 static ImGuiStyle g_base_style;   // the menu's style at 1080 lines
 static uint64_t g_last_ns;
 static uint64_t g_cost_ns, g_cost_frames;   // CPU time of layout and recording while open, logged per 600 frames
@@ -242,6 +274,8 @@ enum MenuTheme {
     MENU_THEME_SHEIKAH,
     MENU_THEME_BLOOD_MOON,
     MENU_THEME_LIGHT,
+    MENU_THEME_RK,       // Ryan Keijzer: the channel logo's colours, its black outline and hair brown with its teal
+    MENU_THEME_CUSTOM,   // the player's own palette, TOTK_MENU_COLORS (menu_palette.h)
 };
 
 static int menu_theme_current(void) {
@@ -251,6 +285,8 @@ static int menu_theme_current(void) {
     if (!strcmp(v, "sheikah")) return MENU_THEME_SHEIKAH;
     if (!strcmp(v, "blood_moon")) return MENU_THEME_BLOOD_MOON;
     if (!strcmp(v, "light")) return MENU_THEME_LIGHT;
+    if (!strcmp(v, "rk")) return MENU_THEME_RK;
+    if (!strcmp(v, "custom")) return MENU_THEME_CUSTOM;
     return MENU_THEME_DEFAULT;
 }
 
@@ -259,13 +295,26 @@ static bool style_is_light(const ImGuiStyle &s) {
     return (bg.x + bg.y + bg.z) > 1.5f;
 }
 
-// Menu colour palettes (TOTK_MENU_THEME). Default preserves the original dark charcoal/green-slate and gold look.
+// A palette slot (0xRRGGBB, menu_palette.h) as an ImGui float colour, and back.
+static ImVec4 pal_col(uint32_t rgb) {
+    return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, 1.0f);
+}
+
+static uint32_t pal_rgb(const ImVec4 &c) {
+    auto q = [](float x) {
+        int v = (int)(x * 255.0f + 0.5f);
+        return (uint32_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+    };
+    return q(c.x) << 16 | q(c.y) << 8 | q(c.z);
+}
+
+// Menu colour palettes (TOTK_MENU_THEME). Default is the black pyramid: charcoal stone on royal blue with gold veins.
 static void style_init(ImGuiStyle &s, int theme) {
     if (theme == MENU_THEME_LIGHT) ImGui::StyleColorsLight(&s);
     else ImGui::StyleColorsDark(&s);
-    s.WindowRounding = 14; s.FrameRounding = 8; s.GrabRounding = 8; s.TabRounding = 8; s.ChildRounding = 10;
-    s.WindowPadding = ImVec2(28, 22); s.FramePadding = ImVec2(14, 8); s.ItemSpacing = ImVec2(14, 12);
-    s.WindowBorderSize = 0; s.ScrollbarSize = 18;
+    s.WindowRounding = 12; s.FrameRounding = 7; s.GrabRounding = 7; s.TabRounding = 7; s.ChildRounding = 9;
+    s.WindowPadding = ImVec2(26, 20); s.FramePadding = ImVec2(13, 7); s.ItemSpacing = ImVec2(13, 11);
+    s.WindowBorderSize = 0; s.ScrollbarSize = 16;
     ImVec4 *c = s.Colors;
     c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
     switch (theme) {
@@ -356,6 +405,44 @@ static void style_init(ImGuiStyle &s, int theme) {
         c[ImGuiCol_ScrollbarGrabActive] = scarlet;
         break;
     }
+    case MENU_THEME_RK: {
+        // Ryan Keijzer: only the channel logo's colours (the pixel-art avatar) and lighter or darker shades of them. A
+        // dark theme on the logo's black outline: hair-brown panels, the letters' shadow teal for what is selected,
+        // the smile's white for text, the skin for muted text and the logo teal #3AD4B8 as the accent (cursor, title,
+        // selected-tab line, group headings, cost notes, checks and grabs). The rows' values, notes and the Restart /
+        // Quit buttons follow it too (option_rows.cpp query_row_theme and row_warn_col, layout_menu's danger colours).
+        ImVec4 teal = pal_col(0x3AD4B8), shadow = pal_col(0x2C8B7A), hair = pal_col(0x55311C);
+        ImVec4 hair_lit = pal_col(0x6E4429), hair_dark = pal_col(0x2F1B0F), bg = pal_col(0x0C0D0B);
+        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.10f, 0.10f, 0.09f, 0.98f);   // the outline lightened, #1A1B18
+        c[ImGuiCol_Text] = pal_col(0xFFFFFF);
+        c[ImGuiCol_TextDisabled] = pal_col(0xCD8962);
+        c[ImGuiCol_FrameBg] = hair;
+        c[ImGuiCol_FrameBgHovered] = hair_lit;
+        c[ImGuiCol_FrameBgActive] = shadow;
+        c[ImGuiCol_Button] = hair;
+        c[ImGuiCol_ButtonHovered] = hair_lit;
+        c[ImGuiCol_ButtonActive] = shadow;
+        c[ImGuiCol_Header] = ImVec4(shadow.x, shadow.y, shadow.z, 0.85f);
+        c[ImGuiCol_HeaderHovered] = pal_col(0x47C5B4);
+        c[ImGuiCol_HeaderActive] = teal;
+        c[ImGuiCol_Tab] = hair_dark;
+        c[ImGuiCol_TabHovered] = hair;
+        c[ImGuiCol_TabSelected] = shadow;
+        c[ImGuiCol_TabSelectedOverline] = teal;
+        c[ImGuiCol_NavCursor] = teal;
+        c[ImGuiCol_Separator] = hair;
+        c[ImGuiCol_Border] = ImVec4(hair.x, hair.y, hair.z, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(bg.x, bg.y, bg.z, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = hair;
+        c[ImGuiCol_ScrollbarGrabHovered] = hair_lit;
+        c[ImGuiCol_ScrollbarGrabActive] = teal;
+        c[ImGuiCol_CheckMark] = teal;
+        c[ImGuiCol_SliderGrab] = teal;
+        c[ImGuiCol_SliderGrabActive] = pal_col(0x75E1CD);   // the logo teal lightened
+        c[ImGuiCol_TextSelectedBg] = ImVec4(shadow.x, shadow.y, shadow.z, 0.60f);
+        break;
+    }
     case MENU_THEME_LIGHT: {
         // Warm parchment panels with dark ink text and deep bronze-amber highlights.
         ImVec4 bronze(0.58f, 0.34f, 0.08f, 1), ochre_hov(0.80f, 0.74f, 0.61f, 1);
@@ -385,25 +472,106 @@ static void style_init(ImGuiStyle &s, int theme) {
         c[ImGuiCol_ScrollbarGrabActive] = bronze;
         break;
     }
+    case MENU_THEME_CUSTOM: {
+        // The player's own palette (TOTK_MENU_COLORS, menu_palette.h): ten slots onto the style's controls.
+        // A missing or malformed string leaves the dark base style.
+        uint32_t pal[MENU_PALETTE_SLOTS];
+        const char *v = cfg_value("TOTK_MENU_COLORS");
+        if (!v || menu_palette_parse(v, pal) != MENU_PALETTE_SLOTS) break;
+        ImVec4 bg = pal_col(pal[0]), panel = pal_col(pal[1]), hov = pal_col(pal[2]), act = pal_col(pal[3]);
+        ImVec4 head = pal_col(pal[4]), text = pal_col(pal[5]), muted = pal_col(pal[6]);
+        ImVec4 acc = pal_col(pal[7]), sep = pal_col(pal[8]);
+        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(bg.x, bg.y, bg.z, 0.98f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(bg.x * 0.8f, bg.y * 0.8f, bg.z * 0.8f, 0.70f);
+        c[ImGuiCol_FrameBg] = panel;
+        c[ImGuiCol_FrameBgHovered] = hov;
+        c[ImGuiCol_FrameBgActive] = act;
+        c[ImGuiCol_Button] = panel;
+        c[ImGuiCol_ButtonHovered] = hov;
+        c[ImGuiCol_ButtonActive] = act;
+        c[ImGuiCol_Header] = ImVec4(head.x, head.y, head.z, 0.85f);
+        c[ImGuiCol_HeaderHovered] = head;
+        c[ImGuiCol_HeaderActive] = head;
+        c[ImGuiCol_Tab] = panel;
+        c[ImGuiCol_TabHovered] = hov;
+        c[ImGuiCol_TabSelected] = act;
+        c[ImGuiCol_TabSelectedOverline] = acc;
+        c[ImGuiCol_NavCursor] = acc;
+        c[ImGuiCol_Separator] = sep;
+        c[ImGuiCol_Border] = ImVec4(sep.x, sep.y, sep.z, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = panel;
+        c[ImGuiCol_ScrollbarGrabHovered] = hov;
+        c[ImGuiCol_ScrollbarGrabActive] = acc;
+        c[ImGuiCol_Text] = text;
+        c[ImGuiCol_TextDisabled] = muted;
+        break;
+    }
     case MENU_THEME_DEFAULT:
     default: {
-        // SavageWindRecomp's colours: dark green panels, gold accents.
-        ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
-        c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
-        c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
-        c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
-        c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
-        c[ImGuiCol_ButtonHovered] = green;
-        c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
-        c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
-        c[ImGuiCol_TabHovered] = green;
-        c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
+        // Our default, the black pyramid: charcoal stone panels on a deep navy ground, royal-blue controls and
+        // cursor, and the gold of the stone's veins on the title and the selected tab's line.
+        ImVec4 blue = pal_col(0x497BD2), royal = pal_col(0x2C55A5), stone = pal_col(0x302F31);
+        ImVec4 stone_hi = pal_col(0x3C3C3E), gold = pal_col(0xD4B678), navy = pal_col(0x293368), bg = pal_col(0x1A2048);
+        c[ImGuiCol_WindowBg] = ImVec4(bg.x, bg.y, bg.z, 0.95f);
+        c[ImGuiCol_PopupBg] = ImVec4(0.12f, 0.14f, 0.30f, 0.98f);
+        c[ImGuiCol_Text] = pal_col(0xEEF0F4);
+        c[ImGuiCol_TextDisabled] = pal_col(0x9A9899);
+        c[ImGuiCol_FrameBg] = stone;
+        c[ImGuiCol_FrameBgHovered] = stone_hi;
+        c[ImGuiCol_FrameBgActive] = royal;
+        c[ImGuiCol_Button] = stone;
+        c[ImGuiCol_ButtonHovered] = stone_hi;
+        c[ImGuiCol_ButtonActive] = royal;
+        c[ImGuiCol_Header] = ImVec4(navy.x, navy.y, navy.z, 0.85f);
+        c[ImGuiCol_HeaderHovered] = pal_col(0x34428A);
+        c[ImGuiCol_HeaderActive] = royal;
+        c[ImGuiCol_Tab] = pal_col(0x262528);
+        c[ImGuiCol_TabHovered] = stone_hi;
+        c[ImGuiCol_TabSelected] = royal;
         c[ImGuiCol_TabSelectedOverline] = gold;
-        c[ImGuiCol_NavCursor] = gold;
-        c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+        c[ImGuiCol_NavCursor] = blue;
+        c[ImGuiCol_Separator] = pal_col(0x3B393A);
+        c[ImGuiCol_Border] = ImVec4(0.35f, 0.33f, 0.33f, 0.70f);
+        c[ImGuiCol_ScrollbarBg] = ImVec4(0.07f, 0.09f, 0.20f, 0.70f);
+        c[ImGuiCol_ScrollbarGrab] = stone_hi;
+        c[ImGuiCol_ScrollbarGrabHovered] = pal_col(0x585453);
+        c[ImGuiCol_ScrollbarGrabActive] = blue;
         break;
     }
     }
+}
+
+// The palette the menu draws from right now: with the custom theme, TOTK_MENU_COLORS when it holds all ten slots;
+// otherwise the applied theme's own colours, read back off the unscaled base style. A custom palette left in totk.ini
+// after switching back to a built-in theme is not shown, so an edit starts from the theme on screen. The General tab's
+// colour rows show it; editing one writes it back with the theme on custom (menu_colors_apply).
+static void menu_palette_effective(uint32_t pal[MENU_PALETTE_SLOTS]) {
+    const char *v = cfg_value("TOTK_MENU_COLORS");
+    if (menu_theme_current() == MENU_THEME_CUSTOM && v && menu_palette_parse(v, pal) == MENU_PALETTE_SLOTS) return;
+    const ImGuiStyle &s = g_base_style;
+    pal[0] = pal_rgb(s.Colors[ImGuiCol_WindowBg]);
+    pal[1] = pal_rgb(s.Colors[ImGuiCol_Button]);
+    pal[2] = pal_rgb(s.Colors[ImGuiCol_ButtonHovered]);
+    pal[3] = pal_rgb(s.Colors[ImGuiCol_ButtonActive]);
+    pal[4] = pal_rgb(s.Colors[ImGuiCol_Header]);
+    pal[5] = pal_rgb(s.Colors[ImGuiCol_Text]);
+    pal[6] = pal_rgb(s.Colors[ImGuiCol_TextDisabled]);
+    pal[7] = pal_rgb(s.Colors[ImGuiCol_NavCursor]);
+    pal[8] = pal_rgb(s.Colors[ImGuiCol_Separator]);
+    pal[9] = menu_theme_current() == MENU_THEME_RK ? 0xE4BEA9u   // the rows' warning colours (option_rows.cpp)
+             : style_is_light(s)                     ? 0xB33B17u
+                                                     : 0xF2A361u;
+}
+
+// Writes a palette as the custom one: the ten colours to TOTK_MENU_COLORS, the theme to custom, and
+// the save scheduled. The style follows on the next frame (g_style_cfg_ver).
+static void menu_colors_apply(const uint32_t pal[MENU_PALETTE_SLOTS]) {
+    char buf[96];
+    if (!menu_palette_format(buf, sizeof buf, pal)) return;
+    cfg_set("TOTK_MENU_COLORS", buf);
+    cfg_set("TOTK_MENU_THEME", "custom");
+    opt_save_soon();
 }
 
 static void make_context(void) {
@@ -416,6 +584,7 @@ static void make_context(void) {
     g_style_theme = menu_theme_current();
     style_init(g_base_style, g_style_theme);
     ImGui::GetStyle() = g_base_style;
+    g_style_cfg_ver = cfg_version();
     g_ctx_ok = 1;
 }
 
@@ -463,7 +632,7 @@ static int vk_up(const MenuTarget *t) {
 // Simplified Chinese), so every string of the row goes into the builder: the merged font must cover the whole menu
 // of that language, not only its name. Made again when the window height changes; the old texture goes after the
 // queue is idle (CreateFontsTexture).
-static const ImWchar kRanges[] = {0x0020, 0x01B0, 0x0300, 0x0323, 0x0400, 0x052F, 0x1EA0, 0x1EF9, 0x2010, 0x2027, 0};
+static const ImWchar kRanges[] = {0x0020, 0x01B0, 0x0300, 0x0323, 0x0400, 0x052F, 0x1EA0, 0x1EF9, 0x2010, 0x2027, 0x2039, 0x203A, 0};   // 2039/203A: the ‹ › of link rows and search results
 static const struct { const char *lang; UiTextId name; } kCjk[] = {
     {"ja", UI_MENU_LANGNAME_JA}, {"ko", UI_MENU_LANGNAME_KO}, {"zh-Hans", UI_MENU_LANGNAME_ZH_HANS},
     {"zh-Hant", UI_MENU_LANGNAME_ZH_HANT},
@@ -523,7 +692,32 @@ static int fonts_up(float scale) {
     const float px = floorf(26.0f * scale + 0.5f);
     ImFontConfig fc;
     fc.FontDataOwnedByAtlas = false;
-    fa->AddFontFromMemoryTTF((void *)roboto_ttf, (int)sizeof roboto_ttf, px, &fc, kRanges);
+    // The player's font (TOTK_MENU_FONT, a .ttf or .otf in the fonts folder) draws the menu when the font parser
+    // reads it; the built-in Roboto otherwise. The CJK system fonts merge over it below, as over Roboto. The buffer
+    // stays alive until the atlas texture is built, like the system font data.
+    const char *font_file = cfg_value("TOTK_MENU_FONT");
+    if (!font_file) font_file = "";
+    uint8_t *user_data = NULL;
+    uint64_t user_size = 0;
+    const void *base = roboto_ttf;
+    int base_size = (int)sizeof roboto_ttf;
+    const char *base_name = "built-in Roboto";
+    if (*font_file) {
+        char path[512];
+        snprintf(path, sizeof path, "fonts/%s", font_file);
+        user_data = plat_file_read(path, &user_size);
+        if (!user_data || !font_usable(user_data, user_size)) {
+            rt_log("menu: menu font %s left out: the font parser cannot read it (%llu bytes); using the built-in font",
+                   path, (unsigned long long)(user_data ? user_size : 0));
+            free(user_data);
+            user_data = NULL;
+        } else {
+            base = user_data;
+            base_size = (int)user_size;
+            base_name = font_file;
+        }
+    }
+    fa->AddFontFromMemoryTTF((void *)base, base_size, px, &fc, kRanges);
     uint8_t *data[N] = {};
     ImVector<ImWchar> ranges[N];
     // The menu's own language first: Dear ImGui keeps the glyph that reached the atlas first ("Don't overwrite existing
@@ -575,10 +769,15 @@ static int fonts_up(float scale) {
     fa->ClearInputData();   // the glyphs are in the texture: the font files and the pixels are not needed again
     fa->ClearTexData();
     for (uint8_t *d : data) free(d);
-    rt_log("menu: font atlas at %.1f px (26 x %.3f), texture %dx%d, menu language %s first, language names from %d of "
-           "%d system fonts", px, scale, tex_w, tex_h, lang, merged, (int)N);
+    free(user_data);
+    rt_log("menu: font atlas at %.1f px (26 x %.3f), texture %dx%d, base font %s, menu language %s first, language "
+           "names from %d of %d system fonts",
+           px, scale, tex_w, tex_h, base_name, lang, merged, (int)N);
     g_font_scale = ok ? scale : 0;
     snprintf(g_font_lang, sizeof g_font_lang, "%s", lang);   // a catalog code, "zh-Hans" the longest
+    // The file the atlas was built for, the one TOTK_MENU_FONT asked for even when the parser refused it: the
+    // reapply hook rebuilds only when the setting itself changes, not every frame after a bad file.
+    snprintf(g_font_file, sizeof g_font_file, "%s", font_file);
     return ok;
 }
 
@@ -590,15 +789,20 @@ extern "C" void menu_vk_release(void) {
 // TOTK_MENU_TEST=<frame>[:<frames per page>]: at that presented frame the menu opens on its first tab; each tab stays
 // <frames per page> frames (default 30) and its last frame's swapchain image goes to TOTK_MENU_TEST_DIR (default: the
 // working directory) as menu-test-<frame>-<page>.png; after the last tab the menu closes.
+// TOTK_MENU_TEST_QUERY=<words>[|<words>...]: after the last page, one more shot per query, of the search results.
 // TOTK_MENU_TEST_FOCUS=<row id> (such as ##update_notes or TOTK_AUTO_UPDATE): on each tab that has that row, the cursor
 // goes to it, so the page scrolls to it and the description pane shows its text.
 // TOTK_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (TOTK_ prefix
 // optional) at that presented frame; changes live settings with no input, menu open or not. totk.ini is written only by
-// the pseudo-key SAVE=1 (cfg_save, as a row change does; a failed write shows the menu's save note).
-// The tab bar scrolls when the tabs do not fit, so the settings tabs come before the content ones: with thirteen tabs a
-// 1920 wide window already scrolls, and Advanced is the one that must not be hidden behind the arrow.
-enum { TAB_SCREEN, TAB_LIGHTING, TAB_AA, TAB_COLOR, TAB_CAMERA, TAB_FREECAM, TAB_CONTROLS, TAB_KEYBINDS, TAB_SOUND,
-       TAB_GENERAL, TAB_ADVANCED, TAB_AMIIBO, TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_QOL, TAB_COUNT };
+// the pseudo-key SAVE=1 (cfg_save, as a row change does; a failed write shows the menu's save note). PICK_<key>=<value>
+// sets a choice row's key as a pick from its list does, so the row's change handler runs on its next draw (a level row
+// that writes other settings); the menu has to be open on the row's page then.
+// The pages in rail order, four groups (layout_menu kRailGroups): Graphics, Play, Content, System. A page owns the
+// settings a player looks for under its name; where a setting matters on two pages the other one links to it.
+enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_COLOR,
+       TAB_GAMEPLAY, TAB_CAMERA, TAB_CONTROLS, TAB_KEYBINDS,
+       TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_AMIIBO,
+       TAB_SOUND, TAB_GENERAL, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -654,6 +858,32 @@ static void test_apply_sets(uint64_t frame) {
         const TestSet &t = g_test.sets[g_test.next_set];
         rt_log("menu: test hook: frame %llu: %s=%s", (unsigned long long)frame, t.key, t.value);
         if (!strcmp(t.key, "TOTK_SAVE")) rt_log("menu: test hook: cfg_save %s", cfg_save() ? "wrote" : "failed");
+        else if (!strncmp(t.key, "TOTK_PICK_", 10)) {
+            char key[64];
+            snprintf(key, sizeof key, "TOTK_%s", t.key + 10);
+            opt_test_pick(key, t.value);
+        }
+        else if (!strcmp(t.key, "TOTK_ARMOR_TEST")) {
+            // the armor sets' menu rows without the menu: save:N, wear:N, clear:N, name:N:<text>,
+            // auto:N:<never, depths, cold, hot or night> (N 1..9; a value cannot hold a comma or a semicolon), next, back
+            int n = 0, used = 0;
+            char what[16] = "";
+            sscanf(t.value, "%15[a-z]%n", what, &used);
+            const char *rest = t.value + used;
+            if (*rest == ':') n = atoi(rest + 1) - 1, rest = strchr(rest + 1, ':');
+            if (!strcmp(what, "save")) armor_sets_save(n);
+            else if (!strcmp(what, "wear")) armor_sets_wear(n);
+            else if (!strcmp(what, "clear")) armor_sets_clear(n);
+            else if (!strcmp(what, "name")) armor_sets_name(n, rest ? rest + 1 : "");
+            else if (!strcmp(what, "auto")) {
+                static const char *const words[ARMOR_AUTO_COUNT] = {"never", "depths", "cold", "hot", "night"};
+                int when = ARMOR_AUTO_NEVER;
+                for (int w = 0; rest && w < ARMOR_AUTO_COUNT; w++)
+                    if (!strcmp(rest + 1, words[w])) when = w;
+                armor_sets_auto(n, when);
+            }
+            else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
+        }
         else if (!strcmp(t.key, "TOTK_PROF_PIN")) menu_prof_pin_baseline();
         else if (!strcmp(t.key, "TOTK_PROF_CSV")) menu_prof_export_csv();
         else if (!strcmp(t.key, "TOTK_PROF_SHOT")) {
@@ -1025,6 +1255,15 @@ static void row_grass_range(void) {
     opt_choice_list("TOTK_GRASS_RANGE", UI_MENU_GRASS_RANGE, vals, names, 6, UI_MENU_GRASS_RANGE_DESC);
 }
 
+// TOTK_DRAW_DISTANCE (draw_distance.c): the static actors' draw radii and the LOD middle band, with the actor heaps
+// grown to hold the extra actors (resolution.c res_heapdef_build)
+static void row_draw_distance(void) {
+    static const char *const vals[] = {"off", "subtle", "balanced", "extended"};
+    const char *names[4] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_DRAW_DISTANCE_SUBTLE),
+                            menu_text(UI_MENU_DRAW_DISTANCE_BALANCED), menu_text(UI_MENU_DRAW_DISTANCE_EXTENDED)};
+    opt_choice_list("TOTK_DRAW_DISTANCE", UI_MENU_DRAW_DISTANCE, vals, names, 4, UI_MENU_DRAW_DISTANCE_DESC);
+}
+
 static void row_gpu(void) {
     const char *vals[MAX_GPUS + 1], *names[MAX_GPUS + 1];
     char idx[MAX_GPUS][4];
@@ -1097,9 +1336,11 @@ static void row_pt_br_import(void) {
 // "display"), and under it the exact rate typed in, 30 to 240. A typed rate that is not in the list shows in the
 // selector as "Custom (75 FPS)". Unset, the older fps60 = 0 still means 30.
 static void row_fps_limit() {
-    static const char *const rates[] = {"30", "40", "45", "60", "90", "120", "144"};
-    static const UiTextId rate_names[] = {UI_MENU_FPS_30, UI_MENU_FPS_40, UI_MENU_FPS_45, UI_MENU_FPS_60,
-                                          UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144};
+    // 72 divides 144 Hz evenly and 80 divides 240 Hz
+    static const char *const rates[] = {"30", "40", "45", "60", "72", "80", "90", "120", "144"};
+    static const UiTextId rate_names[] = {UI_MENU_FPS_30, UI_MENU_FPS_40, UI_MENU_FPS_45, UI_MENU_FPS_60, UI_MENU_FPS_72,
+                                          UI_MENU_FPS_80, UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144};
+    enum { RATES = sizeof rates / sizeof *rates };
     static char top[64], custom[48], custom_val[8];
     double hz = gfx_window_refresh_hz();
     if (hz > 0) snprintf(top, sizeof top, menu_text(UI_MENU_FPS_DISPLAY_HZ), hz);
@@ -1114,9 +1355,9 @@ static void row_fps_limit() {
         if (now > 240) now = 240;
         if (now < 30) now = 60;
     }
-    const char *vals[9], *names[9];
+    const char *vals[RATES + 2], *names[RATES + 2];
     int n = 0, cur = -1;
-    for (int i = 0; i < 7; i++, n++) {
+    for (int i = 0; i < RATES; i++, n++) {
         vals[n] = rates[i], names[n] = menu_text(rate_names[i]);
         if (now == atoi(rates[i])) cur = n;
     }
@@ -1139,6 +1380,7 @@ static void row_fps_limit() {
 static const char *present_name(const char *mode) {
     static const struct { const char *mode; UiTextId name; } names[] = {
         {"mailbox", UI_MENU_PRESENT_MAILBOX}, {"fifo", UI_MENU_PRESENT_VSYNC}, {"immediate", UI_MENU_PRESENT_IMMEDIATE},
+        {"adaptive", UI_MENU_PRESENT_ADAPTIVE},
     };
     for (const auto &n : names)
         if (!strcmp(n.mode, mode)) return menu_text(n.name);
@@ -1189,19 +1431,107 @@ static void __attribute__((unused)) rows_color(void) {
 static void go_to(int tab, const char *key);
 static void hotkey_summary(const char *pad_setting, const char *key_setting, char *out, size_t cap);
 
-static void tab_screen(float scale) {
+// A row that opens another page on one of its rows, with the value it has there: the setting has one editor and the
+// pages it matters on show it (Display shows the frame rate limit that Performance owns).
+static void link_row(const char *id, UiTextId label, UiTextId desc, const char *value, int tab, const char *key) {
+    if (opt_capturing()) return;   // left out of the search index: the row it opens is listed itself
+    char v[96];
+    snprintf(v, sizeof v, "%s \xE2\x80\xBA", value);   // U+203A: the row goes somewhere
+    if (opt_text_row(id, menu_text(label), v, nullptr, menu_text(desc), false) == 2) go_to(tab, key);
+}
+
+static void fps_limit_text(char *out, size_t cap) {
+    const char *lim = cfg_value("TOTK_FPS_LIMIT");
+    if (!strcmp(lim, "display")) snprintf(out, cap, "%s", menu_text(UI_MENU_FPS_DISPLAY));
+    else snprintf(out, cap, "%s FPS", lim);
+}
+
+// Recommended for this PC (cfg.c cfg_recommended_preset): the row names the profile, its description lists the
+// values it would change before anything is applied, and applying it says whether totk.ini took them.
+static void row_device_preset(void) {
+    int mw = 0, mh = 0;
+    gfx_window_monitor_size(&mw, &mh);
+    const char *gpu = g_gpu_n > 0 ? g_gpu_names[0] : "";
+    const char *gi = cfg_get("TOTK_GPU_INDEX");
+    if (gi && *gi) {
+        int idx = atoi(gi);
+        if (idx >= 0 && idx < g_gpu_n) gpu = g_gpu_names[idx];
+    }
+    char preset_lbl[96], changes[1024], desc[1536];
+    cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 0);
+    cfg_recommended_preview(gpu, mw, mh, changes, sizeof changes);
+    snprintf(desc, sizeof desc, "%s\n\n%s\n%s", menu_text(UI_MENU_DEVICE_PRESET_DESC),
+             menu_text(changes[0] ? UI_MENU_DEVICE_PRESET_PREVIEW : UI_MENU_DEVICE_PRESET_SAME), changes);
+    if (opt_text_row("##device_preset", menu_text(UI_MENU_DEVICE_PRESET), preset_lbl, nullptr, desc, false) == 2) {
+        bool ok = cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 1) != 0;
+        menu_toast(ok ? UI_MENU_DEVICE_PRESET_APPLIED : UI_MENU_SAVE_FAILED, 3500);
+    }
+}
+
+// Display: the window, the output picture and how the game image is fitted to it. What renders the 3D scene is on
+// Image quality, the frame rate on Performance; both are linked here because players look for them here first.
+static void tab_display(float scale) {
     opt_begin("##screen", scale);
+    row_device_preset();
+
+    opt_group(UI_MENU_GRP_WINDOW);
     opt_toggle("TOTK_FULLSCREEN", UI_MENU_FULLSCREEN, UI_MENU_FULLSCREEN_DESC);
     row_window_size();
-    static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_ADAPTIVE,
-                                       UI_MENU_PRESENT_IMMEDIATE};
+    // in cfg.c's value order (mailbox|fifo|immediate|adaptive): opt_choice pairs names and values by position
+    static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_IMMEDIATE,
+                                       UI_MENU_PRESENT_ADAPTIVE};
     opt_choice("TOTK_VK_PRESENT", UI_MENU_PRESENT, present, 4, UI_MENU_PRESENT_DESC, present_note());
     row_gpu();
+
+    opt_group(UI_MENU_GRP_OUTPUT);
+    row_output_res();
+    row_hud_width();
+    static const UiTextId up[] = {UI_MENU_UPSCALER_FSR, UI_MENU_UPSCALER_BILINEAR};
+    opt_choice("TOTK_UPSCALER", UI_MENU_UPSCALER, up, 2, UI_MENU_UPSCALER_DESC);
+    opt_slider("TOTK_SHARPNESS", UI_MENU_SHARPNESS, 0, 100, UI_MENU_SHARPNESS_DESC, 5, "%.0f %%");
+    static const UiTextId aspect[] = {UI_MENU_ASPECT_FIT, UI_MENU_ASPECT_STRETCH};
+    opt_choice("TOTK_ASPECT", UI_MENU_ASPECT, aspect, 2, UI_MENU_ASPECT_DESC);
+    static const UiTextId movie_aspect[] = {UI_MENU_MOVIE_ASPECT_KEEP, UI_MENU_MOVIE_ASPECT_STRETCH};
+    opt_choice("TOTK_MOVIE_ASPECT", UI_MENU_MOVIE_ASPECT, movie_aspect, 2, UI_MENU_MOVIE_ASPECT_DESC);
+
+    opt_group(UI_MENU_GRP_RELATED);
+    char v[64];
+    fps_limit_text(v, sizeof v);
+    link_row("##go_fps", UI_MENU_LINK_FPS, UI_MENU_LINK_FPS_DESC, v, TAB_PERFORMANCE, "TOTK_FPS_LIMIT");
+    link_row("##go_hdr", UI_MENU_LINK_HDR, UI_MENU_LINK_HDR_DESC, menu_text(cfg_bool("TOTK_HDR") ? UI_MENU_ON : UI_MENU_OFF),
+             TAB_COLOR, "TOTK_HDR");
+    snprintf(v, sizeof v, "%s", cfg_scene_upscaler());
+    for (char *p = v; *p; p++) *p = (char)(*p >= 'a' && *p <= 'z' ? *p - 32 : *p);
+    link_row("##go_upscaling", UI_MENU_LINK_UPSCALING, UI_MENU_LINK_UPSCALING_DESC,
+             strcmp(cfg_scene_upscaler(), "off") ? v : menu_text(UI_MENU_OFF), TAB_IMAGE, "TOTK_SCENE_UPSCALER");
+    opt_end();
+}
+
+// Performance: how fast and how evenly frames come, and the tools that measure it. The profiler's own rows show only
+// in the overlay's Pipeline view, the one they act on.
+static void tab_performance(float scale) {
+    opt_begin("##performance", scale);
+    opt_group(UI_MENU_GRP_FRAMERATE);
+    row_fps_limit();
+    static const UiTextId frame_gen[] = {UI_MENU_FRAME_GEN_OFF, UI_MENU_FRAME_GEN_FSR3};
+    opt_choice("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, frame_gen, 2, UI_MENU_FRAME_GEN_DESC);
+    opt_toggle("TOTK_FRAME_QUEUE", UI_MENU_FRAME_QUEUE, UI_MENU_FRAME_QUEUE_DESC);
+    static const UiTextId reflex[] = {UI_MENU_REFLEX_OFF, UI_MENU_REFLEX_AUTO, UI_MENU_REFLEX_ON, UI_MENU_REFLEX_BOOST};
+    opt_choice("TOTK_REFLEX", UI_MENU_REFLEX, reflex, 4, UI_MENU_REFLEX_DESC);
+    {   // TOTK_BG_FPS: the frame limit while the window is not in front (frame_rate.c frame_bg_period_ns)
+        static const char *const vals[] = {"0", "10", "15", "20", "30"};
+        const char *names[] = {menu_text(UI_MENU_BG_FPS_OFF), "10 FPS", "15 FPS", "20 FPS", menu_text(UI_MENU_FPS_30)};
+        opt_choice_list("TOTK_BG_FPS", UI_MENU_BG_FPS, vals, names, 5, UI_MENU_BG_FPS_DESC);
+    }
+    static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
+    opt_choice("TOTK_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
+
+    opt_group(UI_MENU_GRP_OVERLAY);
     static const UiTextId perf[] = {UI_MENU_PERF_OFF, UI_MENU_PERF_FPS, UI_MENU_PERF_FULL, UI_MENU_PERF_PIPELINE};
     opt_choice("TOTK_PERF_OVERLAY", UI_MENU_PERF_OVERLAY, perf, 4, UI_MENU_PERF_OVERLAY_DESC);
-    static const UiTextId pview[] = {UI_MENU_PROF_OPTIONS, UI_MENU_PROF_CALLS, UI_MENU_PROF_BOTH};
-    opt_choice("TOTK_PROFILER_VIEW", UI_MENU_PROFILER_VIEW, pview, 3, UI_MENU_PROFILER_VIEW_DESC);
     if (!strcmp(cfg_value("TOTK_PERF_OVERLAY"), "pipeline")) {
+        static const UiTextId pview[] = {UI_MENU_PROF_OPTIONS, UI_MENU_PROF_CALLS, UI_MENU_PROF_BOTH};
+        opt_choice("TOTK_PROFILER_VIEW", UI_MENU_PROFILER_VIEW, pview, 3, UI_MENU_PROFILER_VIEW_DESC);
         if (opt_text_row("##prof_pin", menu_text(UI_MENU_PROF_PIN),
                          menu_text(vk_prof_has_baseline() ? UI_MENU_PROF_PINNED : UI_MENU_PROF_NOT_PINNED), "Ctrl+F10",
                          menu_text(UI_MENU_PROF_PIN_DESC), false) == 2) {
@@ -1225,43 +1555,12 @@ static void tab_screen(float scale) {
             menu_bench_toggle();
         }
     }
-    opt_group(UI_MENU_GRAPHICS);
-    {
-        int mw = 0, mh = 0;
-        gfx_window_monitor_size(&mw, &mh);
-        const char *gpu = g_gpu_n > 0 ? g_gpu_names[0] : "";
-        const char *gi = cfg_get("TOTK_GPU_INDEX");
-        if (gi && *gi) {
-            int idx = atoi(gi);
-            if (idx >= 0 && idx < g_gpu_n) gpu = g_gpu_names[idx];
-        }
-        char preset_lbl[96];
-        cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 0);
-        if (opt_button("##device_preset", UI_MENU_DEVICE_PRESET, UI_MENU_DEVICE_PRESET_DESC, preset_lbl)) {
-            cfg_recommended_preset(gpu, mw, mh, preset_lbl, sizeof preset_lbl, 1);
-            menu_toast(UI_MENU_DEVICE_PRESET_APPLIED, 3500);
-        }
-    }
-    row_output_res();
-    row_hud_width();
-    row_render_scale();
-    opt_toggle("TOTK_DYNAMIC_RES", UI_MENU_DYNAMIC_RES, UI_MENU_DYNAMIC_RES_DESC);
-    static const UiTextId up[] = {UI_MENU_UPSCALER_FSR, UI_MENU_UPSCALER_BILINEAR};
-    opt_choice("TOTK_UPSCALER", UI_MENU_UPSCALER, up, 2, UI_MENU_UPSCALER_DESC);
-    opt_slider("TOTK_SHARPNESS", UI_MENU_SHARPNESS, 0, 100, UI_MENU_SHARPNESS_DESC, 5, "%.0f %%");
-    static const UiTextId aspect[] = {UI_MENU_ASPECT_FIT, UI_MENU_ASPECT_STRETCH};
-    opt_choice("TOTK_ASPECT", UI_MENU_ASPECT, aspect, 2, UI_MENU_ASPECT_DESC);
-    static const UiTextId movie_aspect[] = {UI_MENU_MOVIE_ASPECT_KEEP, UI_MENU_MOVIE_ASPECT_STRETCH};
-    opt_choice("TOTK_MOVIE_ASPECT", UI_MENU_MOVIE_ASPECT, movie_aspect, 2, UI_MENU_MOVIE_ASPECT_DESC);
-    static const char *const aniso[] = {"game", "2", "4", "8", "16"};
-    const char *aniso_names[] = {menu_text(UI_MENU_ANISO_GAME), "2x", "4x", "8x", "16x"};
-    opt_choice_list("TOTK_ANISO", UI_MENU_ANISO, aniso, aniso_names, 5, UI_MENU_ANISO_DESC);
-    row_grass_range();
-    static const char *const lodv[] = {"-1", "-0.75", "-0.5", "-0.25", "0", "0.25", "0.5", "0.75", "1"};
-    static const char *const lodn[] = {"-1.00 (sharpest)", "-0.75", "-0.50", "-0.25", "0.00 (game's own)",
-                                     "+0.25", "+0.50", "+0.75", "+1.00 (softest)"};
-    opt_choice_list("TOTK_LOD_BIAS", UI_MENU_LOD_BIAS, lodv, lodn, 9, UI_MENU_LOD_BIAS_DESC);
-    opt_toggle("TOTK_LOD_STEADY", UI_MENU_LOD_STEADY, UI_MENU_LOD_STEADY_DESC);
+    opt_end();
+}
+
+// The 3D scene's upscaler and render scale (Image quality's first group): the scale shown is the one in effect.
+static void rows_upscaling(void) {
+    opt_group(UI_MENU_GRP_UPSCALING);
     const char *engine = row_scene_upscaler();
     if (strcmp(engine, "off")) {   // the mode serves both engines
         static const UiTextId dlss[] = {UI_MENU_DLSS_DLAA, UI_MENU_DLSS_QUALITY, UI_MENU_DLSS_BALANCED,
@@ -1280,11 +1579,23 @@ static void tab_screen(float scale) {
         opt_toggle("TOTK_DLSS_FIXED_EXPOSURE", UI_MENU_DLSS_FIXED_EXPOSURE, UI_MENU_DLSS_FIXED_EXPOSURE_DESC);
         opt_toggle("TOTK_DLAA_EFFECTS_AFTER", UI_MENU_DLAA_EFFECTS_AFTER, UI_MENU_DLAA_EFFECTS_AFTER_DESC);
     }
-    static const UiTextId reflex[] = {UI_MENU_REFLEX_OFF, UI_MENU_REFLEX_AUTO, UI_MENU_REFLEX_ON, UI_MENU_REFLEX_BOOST};
-    opt_choice("TOTK_REFLEX", UI_MENU_REFLEX, reflex, 4, UI_MENU_REFLEX_DESC);
-    if (opt_button("##go_color", UI_MENU_GO_COLOR, UI_MENU_GO_COLOR_DESC))
-        go_to(TAB_COLOR, "TOTK_COLOR_PRESET");
-    opt_end();
+    row_render_scale();
+    opt_toggle("TOTK_DYNAMIC_RES", UI_MENU_DYNAMIC_RES, UI_MENU_DYNAMIC_RES_DESC);
+}
+
+// Textures and distance (Image quality's last group): filtering, detail levels and how far things are drawn.
+static void rows_textures(void) {
+    opt_group(UI_MENU_GRP_TEXTURES);
+    static const char *const aniso[] = {"game", "2", "4", "8", "16"};
+    const char *aniso_names[] = {menu_text(UI_MENU_ANISO_GAME), "2x", "4x", "8x", "16x"};
+    opt_choice_list("TOTK_ANISO", UI_MENU_ANISO, aniso, aniso_names, 5, UI_MENU_ANISO_DESC);
+    static const char *const lodv[] = {"-1", "-0.75", "-0.5", "-0.25", "0", "0.25", "0.5", "0.75", "1"};
+    static const char *const lodn[] = {"-1.00 (sharpest)", "-0.75", "-0.50", "-0.25", "0.00 (game's own)",
+                                     "+0.25", "+0.50", "+0.75", "+1.00 (softest)"};
+    opt_choice_list("TOTK_LOD_BIAS", UI_MENU_LOD_BIAS, lodv, lodn, 9, UI_MENU_LOD_BIAS_DESC);
+    row_draw_distance();
+    row_grass_range();
+    opt_toggle("TOTK_LOD_STEADY", UI_MENU_LOD_STEADY, UI_MENU_LOD_STEADY_DESC);
 }
 
 // Lighting: what decides how shadows, ambient light, reflections and rays are worked out. These rows used to end the
@@ -1318,21 +1629,87 @@ static void tab_lighting(float scale) {
     if (strcmp(cfg_value("TOTK_SSGI_QUALITY"), "off"))
         opt_slider("TOTK_SSGI_BOUNCE", UI_MENU_SSGI_BOUNCE, 0, 200, UI_MENU_SSGI_BOUNCE_DESC, 10, "%.0f %%");
 
-    opt_group(UI_MENU_GRP_HWRT);
+    opt_group(UI_MENU_GRP_ATMOS);
+    opt_slider("TOTK_SUN_SHAFTS", UI_MENU_SUN_SHAFTS, 0, 100, UI_MENU_SUN_SHAFTS_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_LIGHT_BEAMS", UI_MENU_LIGHT_BEAMS, 0, 100, UI_MENU_LIGHT_BEAMS_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
+
+    // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
+    opt_group(UI_MENU_GRP_WLIGHT);
+    opt_toggle("TOTK_WORLD_LIGHTS", UI_MENU_WLIGHT, UI_MENU_WLIGHT_DESC);
+    if (strcmp(cfg_value("TOTK_WORLD_LIGHTS"), "0")) {
+        static const UiTextId wl_col[] = {UI_MENU_WLIGHT_WARM, UI_MENU_WLIGHT_WHITE, UI_MENU_WLIGHT_COOL,
+                                          UI_MENU_WLIGHT_RED, UI_MENU_WLIGHT_GREEN, UI_MENU_WLIGHT_BLUE,
+                                          UI_MENU_WLIGHT_PURPLE};
+        opt_choice("TOTK_WORLD_LIGHT_COLOR", UI_MENU_WLIGHT_COLOR, wl_col, 7, UI_MENU_WLIGHT_COLOR_DESC);
+        opt_slider("TOTK_WORLD_LIGHT_BRIGHTNESS", UI_MENU_WLIGHT_BRIGHT, 10, 400, UI_MENU_WLIGHT_BRIGHT_DESC, 10,
+                   "%.0f %%");
+        opt_slider("TOTK_WORLD_LIGHT_RADIUS", UI_MENU_WLIGHT_RADIUS, 2, 30, UI_MENU_WLIGHT_RADIUS_DESC, 1, "%.0f m");
+        opt_toggle("TOTK_WORLD_LIGHT_SHADOWS", UI_MENU_WLIGHT_SHADOWS, UI_MENU_WLIGHT_SHADOWS_DESC);
+        static char wl_count[48];
+        snprintf(wl_count, sizeof wl_count, menu_text(UI_MENU_WLIGHT_COUNT), vk_wlight_count());
+        if (opt_button("##wlight_place", UI_MENU_WLIGHT_PLACE, UI_MENU_WLIGHT_PLACE_DESC, wl_count)) vk_wlight_hotkey();
+        if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
+    }
+
+    // scenery.c: the game's own fog, light and cloud tables, changed when romfs.c serves them at start
+    opt_group(UI_MENU_GRP_SCENERY);
+    // vk_frame.c: the fog rows of the game's light block, scaled as each frame's uniforms are taken; live
+    opt_slider("TOTK_FOG", UI_MENU_SCENERY_FOG, 0, 400, UI_MENU_SCENERY_FOG_DESC, 5, "%.0f %%");
+    opt_text(UI_MENU_SCENERY_NOTE);
+    opt_slider("TOTK_SCENERY_SKY_FOG", UI_MENU_SCENERY_SKY_FOG, 25, 400, UI_MENU_SCENERY_SKY_FOG_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SCENERY_CAVE_FOG", UI_MENU_SCENERY_CAVE_FOG, 0, 300, UI_MENU_SCENERY_CAVE_FOG_DESC, 5, "%.0f %%");
+    opt_toggle("TOTK_SCENERY_INDOOR_FOG", UI_MENU_SCENERY_INDOOR_FOG, UI_MENU_SCENERY_INDOOR_FOG_DESC);
+    opt_slider("TOTK_SCENERY_BLOOM", UI_MENU_SCENERY_BLOOM, 0, 300, UI_MENU_SCENERY_BLOOM_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SCENERY_DAY_LIGHT", UI_MENU_SCENERY_DAY_LIGHT, 50, 200, UI_MENU_SCENERY_DAY_LIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SCENERY_NIGHT_LIGHT", UI_MENU_SCENERY_NIGHT_LIGHT, 10, 200, UI_MENU_SCENERY_NIGHT_LIGHT_DESC, 5,
+               "%.0f %%");
+    opt_slider("TOTK_SCENERY_CAVE_LIGHT", UI_MENU_SCENERY_CAVE_LIGHT, 10, 200, UI_MENU_SCENERY_CAVE_LIGHT_DESC, 5,
+               "%.0f %%");
+    opt_slider("TOTK_SCENERY_GLOW", UI_MENU_SCENERY_GLOW, 25, 300, UI_MENU_SCENERY_GLOW_DESC, 5, "%.0f %%");
+
+    opt_group(UI_MENU_GRP_CLOUDS);
+    opt_slider("TOTK_SCENERY_CLOUD_DENSITY", UI_MENU_SCENERY_CLOUD_DENSITY, 25, 400, UI_MENU_SCENERY_CLOUD_DENSITY_DESC, 5,
+               "%.0f %%");
+    opt_slider("TOTK_SCENERY_CLOUD_OPACITY", UI_MENU_SCENERY_CLOUD_OPACITY, 0, 350, UI_MENU_SCENERY_CLOUD_OPACITY_DESC, 5,
+               "%.0f %%");
+    opt_slider("TOTK_SCENERY_CLOUD_SIZE", UI_MENU_SCENERY_CLOUD_SIZE, 25, 400, UI_MENU_SCENERY_CLOUD_SIZE_DESC, 5,
+               "%.0f %%");
+    opt_slider("TOTK_SCENERY_CLOUD_SPEED", UI_MENU_SCENERY_CLOUD_SPEED, 0, 400, UI_MENU_SCENERY_CLOUD_SPEED_DESC, 5,
+               "%.0f %%");
+    opt_toggle("TOTK_SCENERY_CLOUD_HIGH", UI_MENU_SCENERY_CLOUD_HIGH, UI_MENU_SCENERY_CLOUD_HIGH_DESC);
+
+    // Ray tracing: one row of levels over the rows that make them up. The group is left out on a GPU without ray
+    // queries (the Steam Deck among them), where none of it can run.
     if (vk_hwrt_supported()) {
-        static const UiTextId hwrt_m[] = {UI_MENU_HWRT_OFF, UI_MENU_HWRT_RTAO, UI_MENU_HWRT_SHADOWS, UI_MENU_HWRT_BOTH};
-        opt_choice("TOTK_HWRT", UI_MENU_HWRT, hwrt_m, 4, UI_MENU_HWRT_DESC);
+        opt_group(UI_MENU_GRP_HWRT);
+        // rt_preset is the menu's own record: the game reads the settings below it. Picking a level writes them
+        // (vk_hwrt.c vk_hwrt_preset_apply), and after the rows the record is set to the level they add up to, so a
+        // row moved here or a totk.ini written by hand shows as what it is. Custom is offered only while it holds.
+        const char *lvl_v[] = {"off", "low", "medium", "high", "custom"};
+        const char *lvl_n[] = {menu_text(UI_MENU_HWRT_OFF), menu_text(UI_MENU_GTAO_LOW), menu_text(UI_MENU_GTAO_MED),
+                               menu_text(UI_MENU_GTAO_HIGH), menu_text(UI_MENU_COLOR_CUSTOM)};
+        const bool rt_on = strcmp(cfg_value("TOTK_HWRT"), "off") != 0;
+        // Ray tracing is set up when the game starts: turned on from off it waits for a restart, and the row says so
+        const char *rt_wait = rt_on && !vk_hwrt_xfb_enabled() ? menu_text(UI_MENU_RESTART_NEEDED) : nullptr;
+        if (opt_choice_list("TOTK_RT_PRESET", UI_MENU_HWRT, lvl_v, lvl_n,
+                            strcmp(cfg_value("TOTK_RT_PRESET"), "custom") ? 4 : 5, UI_MENU_RT_PRESET_DESC, -1, rt_wait)) {
+            vk_hwrt_preset_apply(cfg_value("TOTK_RT_PRESET"));
+            cfg_save();
+        }
         if (strcmp(cfg_value("TOTK_HWRT"), "off")) {
+            static const UiTextId hwrt_m[] = {UI_MENU_HWRT_OFF, UI_MENU_HWRT_RTAO, UI_MENU_HWRT_SHADOWS, UI_MENU_HWRT_BOTH};
+            opt_choice("TOTK_HWRT", UI_MENU_RT_PARTS, hwrt_m, 4, UI_MENU_HWRT_DESC);
             opt_slider("TOTK_HWRT_STRENGTH", UI_MENU_HWRT_STR, 0, 150, UI_MENU_HWRT_STR_DESC, 5, "%.0f %%");
             if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
                 opt_slider("TOTK_HWRT_SOFTNESS", UI_MENU_HWRT_SOFT, 0, 100, UI_MENU_HWRT_SOFT_DESC, 5, "%.0f %%");
+            opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
+            opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
+            opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
-    } else {
-        ImGui::BeginDisabled();
-        static const UiTextId hwrt_off[] = {UI_MENU_HWRT_OFF};
-        opt_choice("TOTK_HWRT", UI_MENU_HWRT, hwrt_off, 1, UI_MENU_HWRT_UNAVAIL);
-        ImGui::EndDisabled();
+        const char *lvl = vk_hwrt_preset_current();
+        if (strcmp(cfg_value("TOTK_RT_PRESET"), lvl)) cfg_set("TOTK_RT_PRESET", lvl);
     }
 
     opt_group(UI_MENU_GRP_STYLE);
@@ -1341,15 +1718,16 @@ static void tab_lighting(float scale) {
     opt_end();
 }
 
-// Anti-aliasing: the edge solving switches and the supersampling filter, with what each costs. MSAA is the one that
+// Image quality: what the 3D scene is rendered at and with, then the edge solving switches and the supersampling
+// filter, with what each costs, then textures and distance. MSAA is the one that
 // costs real frames, so it says so on the row itself rather than only in its description.
-static void tab_aa(float scale) {
+static void tab_image(float scale) {
     opt_begin("##aa", scale);
-
-    opt_text_row("##aa_cost", menu_text(UI_MENU_AA_COST), menu_text(UI_MENU_AA_COST_VALUE), "RTX 4090, 3840 × 2160",
-                 menu_text(UI_MENU_AA_COST_DESC), false);
+    rows_upscaling();
 
     opt_group(UI_MENU_GRP_AA);
+    opt_text_row("##aa_cost", menu_text(UI_MENU_AA_COST), menu_text(UI_MENU_AA_COST_VALUE), "RTX 4090, 3840 × 2160",
+                 menu_text(UI_MENU_AA_COST_DESC), false);
     opt_toggle("TOTK_FXAA", UI_MENU_FXAA, UI_MENU_FXAA_DESC);
     static const UiTextId smaa_q[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH, UI_MENU_GTAO_ULTRA};
     opt_choice("TOTK_SMAA", UI_MENU_SMAA, smaa_q, 5, UI_MENU_SMAA_DESC);
@@ -1372,6 +1750,7 @@ static void tab_aa(float scale) {
     static const UiTextId down[] = {UI_MENU_DOWN_BILINEAR, UI_MENU_DOWN_CATMULL, UI_MENU_DOWN_LANCZOS};
     opt_choice("TOTK_DOWNSCALER", UI_MENU_DOWNSCALER, down, 3, UI_MENU_DOWNSCALER_DESC);
 
+    rows_textures();
     opt_end();
 }
 
@@ -1393,6 +1772,16 @@ static void tab_color(float scale) {
     bool hdr = vk_hdr_wanted() != 0;
     bool hdr_live = vk_hdr_active() != 0;
     bool tm_ok = vk_color_tonemap_matched() != 0;
+
+    // HDR output first: the switch and the brightness it needs, then the status rows and the grading
+    opt_group(UI_MENU_GRP_HDR);
+    opt_toggle("TOTK_HDR", UI_MENU_HDR, UI_MENU_HDR_DESC);
+    if (hdr || hdr_live) {   // the nits only act on an HDR picture
+        opt_slider("TOTK_HDR_PEAK_NITS", UI_MENU_HDR_PEAK, 400, 10000, UI_MENU_HDR_PEAK_DESC, 50, "%.0f");
+        opt_slider("TOTK_HDR_GAME_NITS", UI_MENU_HDR_GAME, 80, 500, UI_MENU_HDR_GAME_DESC, 5, "%.0f");
+        opt_slider("TOTK_HDR_UI_NITS", UI_MENU_HDR_UI, 80, 500, UI_MENU_HDR_UI_DESC, 5, "%.0f");
+        opt_slider("TOTK_HDR_HUE", UI_MENU_HDR_HUE, 0, 100, UI_MENU_HDR_HUE_DESC, 5, "%.0f %%");
+    }
 
     // 8.1 Header / Status
     opt_group(UI_MENU_GRP_CG_STATUS);
@@ -1419,9 +1808,13 @@ static void tab_color(float scale) {
 
     // 8.8 Presets (built-in + user color-presets/)
     opt_group(UI_MENU_GRP_CG_PRESETS);
-    static const UiTextId pnames[] = {UI_MENU_CG_PRESET_DEFAULT, UI_MENU_CG_PRESET_NEUTRAL,
-                                      UI_MENU_CG_PRESET_PUNCHY, UI_MENU_CG_PRESET_FILMIC, UI_MENU_CG_PRESET_CUSTOM};
-    if (opt_choice("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pnames, 5, UI_MENU_COLOR_PRESET_DESC)) {
+    // Values named one by one: cfg.c's list also has vivid and clarity, which vk_color_apply_builtin_preset does not
+    // fill, so pairing names with that list by position stored "vivid" for Custom. Custom keeps the sliders as they are.
+    static const char *const pvals[] = {"default", "neutral", "punchy", "filmic", "custom"};
+    const char *pnames[] = {menu_text(UI_MENU_CG_PRESET_DEFAULT), menu_text(UI_MENU_CG_PRESET_NEUTRAL),
+                            menu_text(UI_MENU_CG_PRESET_PUNCHY), menu_text(UI_MENU_CG_PRESET_FILMIC),
+                            menu_text(UI_MENU_CG_PRESET_CUSTOM)};
+    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, 5, UI_MENU_COLOR_PRESET_DESC)) {
         const char *pv = cfg_value("TOTK_COLOR_PRESET");
         if (strcmp(pv, "custom") != 0) vk_color_apply_builtin_preset(pv, hdr ? 1 : 0);
     }
@@ -1552,6 +1945,16 @@ static void tab_color(float scale) {
         opt_text(UI_MENU_CG_CLARITY_SDR_ONLY);
     }
 
+    // Film look (SDR only in v1): vignette, grain and colour fringes in the grade's pass, before the HUD
+    opt_group(UI_MENU_GRP_CG_FILM);
+    if (!hdr) {
+        any_changed |= opt_slider("TOTK_COLOR_VIGNETTE", UI_MENU_CG_VIGNETTE, 0, 100, UI_MENU_CG_VIGNETTE_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_GRAIN", UI_MENU_CG_GRAIN, 0, 100, UI_MENU_CG_GRAIN_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_CHROMATIC", UI_MENU_CG_CHROMATIC, 0, 100, UI_MENU_CG_CHROMATIC_DESC, 5, "%.0f %%");
+    } else {
+        opt_text(UI_MENU_CG_FILM_SDR_ONLY);
+    }
+
     if (any_changed) cfg_set("TOTK_COLOR_PRESET", "custom");
 
     // 8.7 Output & HDR
@@ -1560,25 +1963,19 @@ static void tab_color(float scale) {
     opt_choice("TOTK_COLOR_OUTPUT_DEPTH", UI_MENU_CG_DEPTH, depths, 3, UI_MENU_CG_DEPTH_DESC);
     static const UiTextId dithers[] = {UI_MENU_CG_DITHER_OFF, UI_MENU_CG_DITHER_ORD, UI_MENU_CG_DITHER_TRI};
     opt_choice("TOTK_COLOR_DITHER", UI_MENU_CG_DITHER, dithers, 3, UI_MENU_CG_DITHER_DESC);
-    opt_toggle("TOTK_HDR", UI_MENU_HDR, UI_MENU_HDR_DESC);
-    opt_slider("TOTK_HDR_PEAK_NITS", UI_MENU_HDR_PEAK, 400, 10000, UI_MENU_HDR_PEAK_DESC, 50, "%.0f");
-    opt_slider("TOTK_HDR_GAME_NITS", UI_MENU_HDR_GAME, 80, 500, UI_MENU_HDR_GAME_DESC, 5, "%.0f");
-    opt_slider("TOTK_HDR_UI_NITS", UI_MENU_HDR_UI, 80, 500, UI_MENU_HDR_UI_DESC, 5, "%.0f");
-    opt_slider("TOTK_HDR_HUE", UI_MENU_HDR_HUE, 0, 100, UI_MENU_HDR_HUE_DESC, 5, "%.0f %%");
     opt_end();
 }
 
-// Camera: the game's own camera. The free camera has its own tab, because none of its switches matter until it is
-// switched on and mixing the two made it hard to tell which row moved what.
+// Camera & photo: the game's own camera first (field of view, first person, the inventory camera), then the free
+// camera and its photo tools under their own headings, so a row's heading says which camera it moves. The game's field
+// of view and the free camera's lens are separate settings.
+static void rows_freecam(void);
 static void tab_camera(float scale) {
     opt_begin("##camera", scale);
 
     opt_group(UI_MENU_GRP_GAME_CAMERA);
     opt_slider("TOTK_FOV", UI_MENU_FOV, 70, 140, UI_MENU_FOV_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_VERT_PLUS", UI_MENU_VERT_PLUS, UI_MENU_VERT_PLUS_DESC);
-    if (opt_text_row("##go_freecam", menu_text(UI_MENU_TAB_FREECAM), menu_text(UI_MENU_GO_FREECAM_VALUE), nullptr,
-                     menu_text(UI_MENU_GO_FREECAM_DESC), false) == 2)
-        go_to(TAB_FREECAM, "TOTK_FREECAM_PATCH");
 
     if (first_person_available()) {
         opt_group(UI_MENU_GRP_FIRST_PERSON);
@@ -1589,12 +1986,19 @@ static void tab_camera(float scale) {
         opt_toggle("TOTK_FIRST_PERSON_HIDE_PLAYER", UI_MENU_FIRST_PERSON_HIDE, UI_MENU_FIRST_PERSON_HIDE_DESC);
     }
 
+    if (inv_cam_available()) {
+        opt_group(UI_MENU_GRP_INV_CAM);
+        opt_toggle("TOTK_INV_CAM", UI_MENU_INV_CAM, UI_MENU_INV_CAM_DESC);
+        opt_slider("TOTK_INV_CAM_TRANSITION_MS", UI_MENU_INV_CAM_TRANSITION, 0, 2000, UI_MENU_INV_CAM_TRANSITION_DESC, 50, "%.0f ms");
+        opt_slider("TOTK_INV_CAM_HOVER_DELAY", UI_MENU_INV_CAM_HOVER_DELAY, 0, 60, UI_MENU_INV_CAM_HOVER_DELAY_DESC, 1, "%.0f s");
+        opt_toggle("TOTK_INV_CAM_AUTO", UI_MENU_INV_CAM_AUTO, UI_MENU_INV_CAM_AUTO_DESC);
+    }
+
+    rows_freecam();
     opt_end();
 }
 
-static void tab_freecam(float scale) {
-    opt_begin("##camera", scale);
-
+static void rows_freecam(void) {
     // 1. Live Status & Controls
     opt_group(UI_MENU_GRP_FC_STATUS);
     FreecamTelemetry tm = {};
@@ -1636,6 +2040,12 @@ static void tab_freecam(float scale) {
     static const UiTextId scopes[] = {UI_MENU_CAM_SCOPE_OFF, UI_MENU_CAM_SCOPE_FC, UI_MENU_CAM_SCOPE_ALWAYS};
     opt_choice("TOTK_FREECAM_HIDE_HUD", UI_MENU_CAM_HIDE_HUD, scopes, 3, UI_MENU_CAM_HIDE_HUD_DESC);
     opt_toggle("TOTK_HUD_TOGGLE_AUTO", UI_MENU_HUD_TOGGLE_AUTO, UI_MENU_HUD_TOGGLE_AUTO_DESC);
+    // the manual HUD key works whatever the two rows above say; it is set on Keybinds
+    char hud_hk[64];
+    hotkey_summary(nullptr, "TOTK_HUD_TOGGLE_KEY", hud_hk, sizeof hud_hk);
+    if (opt_text_row("##go_hud_key", menu_text(UI_MENU_HUD_KEY_LINK), hud_hk, menu_text(UI_MENU_KEYBINDS_NOTE),
+                     menu_text(UI_MENU_HUD_KEY_LINK_DESC), false) == 2)
+        go_to(TAB_KEYBINDS, "HUD_TOGGLE_KEY#0");
 
     // 3. Flight & Feel
     opt_group(UI_MENU_GRP_FC_FLIGHT);
@@ -1695,12 +2105,35 @@ static void tab_freecam(float scale) {
     static const UiTextId dof_modes[] = {UI_MENU_DOF_AUTO, UI_MENU_DOF_MANUAL};
     opt_choice("TOTK_DOF_FOCUS_MODE", UI_MENU_DOF_MODE, dof_modes, 2, UI_MENU_DOF_MODE_DESC);
     opt_slider("TOTK_DOF_FOCUS_DIST", UI_MENU_DOF_DIST, 0.5f, 200.0f, UI_MENU_DOF_DIST_DESC, 0.5f, "%.1f m");
+    // Measure: the distance at the centre of the frame (what the auto-focus would pick, without its easing) becomes the
+    // manual focus distance, and the focus mode switches to manual so it stays there while the camera moves. The value
+    // column says what was set, or why nothing was, for a few seconds.
+    static uint64_t measure_until;
+    static char measure_note[64];
+    if (plat_now_ns() > measure_until) measure_note[0] = 0;
+    if (opt_button("##dof_measure", UI_MENU_DOF_MEASURE, UI_MENU_DOF_MEASURE_DESC, measure_note)) {
+        float d = vk_dof_measure_lock();
+        if (d > 0.0f) {
+            opt_save_soon();
+            snprintf(measure_note, sizeof measure_note, menu_text(UI_MENU_DOF_MEASURE_DONE), d);
+        } else {
+            snprintf(measure_note, sizeof measure_note, "%s", menu_text(UI_MENU_DOF_MEASURE_OFF));
+        }
+        measure_until = plat_now_ns() + 4000000000ull;
+    }
+    // Reset: the focus distance back to its default (the key leaves totk.ini); the focus mode stays as it is.
+    const CfgMeta *dist_meta = cfg_meta("TOTK_DOF_FOCUS_DIST");
+    char def_note[24] = "";
+    if (dist_meta && dist_meta->def[0]) snprintf(def_note, sizeof def_note, "%.1f m", strtod(dist_meta->def, nullptr));
+    if (opt_button("##dof_reset_dist", UI_MENU_DOF_RESET_DIST, UI_MENU_DOF_RESET_DIST_DESC, def_note)) {
+        const char *k = "TOTK_DOF_FOCUS_DIST";
+        cfg_reset(&k, 1);
+        opt_save_soon();
+    }
     opt_slider("TOTK_DOF_APERTURE", UI_MENU_DOF_APERTURE, 1.4f, 16.0f, UI_MENU_DOF_APERTURE_DESC, 0.2f, "f/%.1f");
     opt_slider("TOTK_DOF_MAX_BLUR", UI_MENU_DOF_BLUR, 4, 32, UI_MENU_DOF_BLUR_DESC, 1, "%.0f px");
     opt_slider("TOTK_DOF_NEAR_BLUR", UI_MENU_DOF_NEAR, 0, 100, UI_MENU_DOF_NEAR_DESC, 5, "%.0f %%");
     opt_slider("TOTK_DOF_BOKEH_GAIN", UI_MENU_DOF_BOKEH, 0, 100, UI_MENU_DOF_BOKEH_DESC, 5, "%.0f %%");
-
-    opt_end();
 }
 
 // Play time across runs (playtime.c), read only. Hidden while it is not counted (no profile directory).
@@ -1735,7 +2168,9 @@ static bool rows_updates(bool switched_on) {
     update_status(&st);
     if (switched_on && !st.running && st.state != UPDATE_READY)
         update_run("prepare");   // Automatic updates switched on: the first download need not wait for the next start
-    const char *version = st.latest[0] ? st.latest : st.local;
+    char version[sizeof st.latest];
+    const char *release = st.latest[0] ? st.latest : st.local;
+    snprintf(version, sizeof version, "%.*s", (int)strspn(release, "0123456789."), release);
     char value[128] = "", note[352] = "";
     switch (st.state) {
     case UPDATE_NONE: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_NEVER)); break;
@@ -1786,29 +2221,165 @@ static bool rows_updates(bool switched_on) {
     return ask;
 }
 
+// The General tab's menu colour rows: the ten palette slots (menu_palette.h) as swatch + #RRGGBB entries. The palette
+// shown is TOTK_MENU_COLORS when it holds all ten slots, the current theme's own colours otherwise (menu_palette_
+// effective); setting one writes the whole palette back and switches the theme to custom (menu_colors_apply), so the
+// rows always show and edit what the menu draws.
+static const UiTextId k_col_labels[MENU_PALETTE_SLOTS] = {
+    UI_MENU_COL_BACKGROUND,   UI_MENU_COL_PANEL,       UI_MENU_COL_PANEL_HOVER, UI_MENU_COL_PANEL_ACTIVE,
+    UI_MENU_COL_HEADER,       UI_MENU_COL_TEXT,        UI_MENU_COL_TEXT_MUTED,  UI_MENU_COL_ACCENT,
+    UI_MENU_COL_SEPARATOR,    UI_MENU_COL_WARN,
+};
+static const UiTextId k_col_descs[MENU_PALETTE_SLOTS] = {
+    UI_MENU_COL_BACKGROUND_DESC,   UI_MENU_COL_PANEL_DESC,       UI_MENU_COL_PANEL_HOVER_DESC,
+    UI_MENU_COL_PANEL_ACTIVE_DESC, UI_MENU_COL_HEADER_DESC,      UI_MENU_COL_TEXT_DESC,
+    UI_MENU_COL_TEXT_MUTED_DESC,   UI_MENU_COL_ACCENT_DESC,      UI_MENU_COL_SEPARATOR_DESC,
+    UI_MENU_COL_WARN_DESC,
+};
+static const char *const k_col_ids[MENU_PALETTE_SLOTS] = {"##menu_col_background", "##menu_col_panel",
+                                                          "##menu_col_panel_hover", "##menu_col_panel_active",
+                                                          "##menu_col_header", "##menu_col_text",
+                                                          "##menu_col_text_muted", "##menu_col_accent",
+                                                          "##menu_col_separator", "##menu_col_warn"};
+
+static void row_menu_colours(void) {
+    opt_group(UI_MENU_GRP_MENU_COLORS);
+    opt_text(UI_MENU_COL_NOTE);
+    uint32_t pal[MENU_PALETTE_SLOTS];
+    menu_palette_effective(pal);
+    for (int i = 0; i < MENU_PALETTE_SLOTS; i++) {
+        char hex[16];
+        if (opt_color_row(k_col_ids[i], k_col_labels[i], k_col_descs[i], pal[i], hex, sizeof hex)) {
+            uint32_t v;
+            if (menu_palette_parse_one(hex, &v)) {
+                pal[i] = v;
+                menu_colors_apply(pal);
+            }
+        }
+    }
+}
+
+// The General tab's saved palettes: menu-presets/*.ini (menu_palette.c). Save writes the ten colours the rows show
+// under a free palette_NN.ini name; the picker loads one (the theme switches to custom); Delete removes the selected
+// file. The folder is read when the tab first shows and after a save or a delete.
+enum { MAX_MENU_PRESETS = 64 };
+static char g_menu_presets[MAX_MENU_PRESETS][128];
+static int g_menu_preset_count = -1, g_menu_preset_sel = 0;
+
+static void row_menu_presets(void) {
+    if (g_menu_preset_count < 0) g_menu_preset_count = menu_preset_list(g_menu_presets, MAX_MENU_PRESETS);
+    if (g_menu_preset_sel >= g_menu_preset_count) g_menu_preset_sel = 0;
+    char colors[96];
+    uint32_t pal[MENU_PALETTE_SLOTS];
+    menu_palette_effective(pal);
+    menu_palette_format(colors, sizeof colors, pal);
+    if (g_menu_preset_count > 0) {
+        const char *pn[MAX_MENU_PRESETS];
+        for (int i = 0; i < g_menu_preset_count; i++) pn[i] = g_menu_presets[i];
+        if (opt_pick_text("##menu_preset_pick", menu_text(UI_MENU_MENU_PRESET_LOAD), pn, g_menu_preset_count,
+                          &g_menu_preset_sel, menu_text(UI_MENU_MENU_PRESET_LOAD_DESC))) {
+            if (menu_preset_load_colors(g_menu_presets[g_menu_preset_sel], pal))
+                menu_colors_apply(pal);
+            else
+                menu_toast(UI_MENU_MENU_PRESET_BAD, 2500);
+        }
+    } else {
+        opt_text(UI_MENU_MENU_PRESET_NONE);
+    }
+    char save_name[64];
+    next_free_name("palette_%02d.ini", g_menu_presets[0], sizeof g_menu_presets[0], g_menu_preset_count, save_name,
+                   sizeof save_name);
+    if (save_name[0] &&
+        opt_button("##menu_preset_save", UI_MENU_MENU_PRESET_SAVE, UI_MENU_MENU_PRESET_SAVE_DESC, save_name) &&
+        menu_preset_save(save_name, colors)) {
+        g_menu_preset_count = menu_preset_list(g_menu_presets, MAX_MENU_PRESETS);
+        for (int i = 0; i < g_menu_preset_count; i++)
+            if (!strcasecmp(g_menu_presets[i], save_name)) g_menu_preset_sel = i;   // the picker shows the file just saved
+    }
+    if (g_menu_preset_count > 0 &&
+        opt_button("##menu_preset_delete", UI_MENU_MENU_PRESET_DELETE, UI_MENU_MENU_PRESET_DELETE_DESC,
+                   g_menu_presets[g_menu_preset_sel]) &&
+        menu_preset_delete(g_menu_presets[g_menu_preset_sel])) {
+        g_menu_preset_count = menu_preset_list(g_menu_presets, MAX_MENU_PRESETS);
+        if (g_menu_preset_sel >= g_menu_preset_count) g_menu_preset_sel = 0;
+    }
+}
+
+// The General tab's font row: a .ttf or .otf from the fonts folder next to totk.exe, or the built-in Roboto when
+// TOTK_MENU_FONT is empty. The folder is read once a second while the tab shows, so a file copied in while the menu is
+// open appears without reopening it. A chosen file that is gone keeps its name as the value with a note; a file the
+// font parser cannot read falls back to the built-in font with a log line (fonts_up).
+enum { MAX_MENU_FONTS = 64 };
+
+static int menu_font_list(char names[][128], int max) {
+    int n = 0;
+#ifdef _WIN32
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA("fonts\\*", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            size_t l = strlen(fd.cFileName);
+            int ttf = l > 4 && !strcasecmp(fd.cFileName + l - 4, ".ttf");
+            int otf = l > 4 && !strcasecmp(fd.cFileName + l - 4, ".otf");
+            if ((ttf || otf) && n < max) snprintf(names[n++], 128, "%s", fd.cFileName);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+#else
+    DIR *d = opendir("fonts");
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d)) && n < max) {
+            size_t l = strlen(e->d_name);
+            if (l > 4 && (!strcasecmp(e->d_name + l - 4, ".ttf") || !strcasecmp(e->d_name + l - 4, ".otf")))
+                snprintf(names[n++], 128, "%s", e->d_name);
+        }
+        closedir(d);
+    }
+#endif
+    qsort(names, (size_t)n, sizeof names[0], [](const void *a, const void *b) {
+        return strcmp((const char *)a, (const char *)b);   // inline char[128] names, not pointers
+    });
+    return n;
+}
+
+static void row_menu_font(void) {
+    opt_group(UI_MENU_GRP_MENU_FONT);
+    static char files[MAX_MENU_FONTS][128];
+    static int count = -1, last_frame = -2;
+    static double next_list;
+    int frame = ImGui::GetFrameCount();
+    double now = ImGui::GetTime();
+    if (frame != last_frame + 1 || now >= next_list) {
+        count = menu_font_list(files, MAX_MENU_FONTS);
+        next_list = now + 1.0;
+    }
+    last_frame = frame;
+    const char *vals[MAX_MENU_FONTS + 1], *names[MAX_MENU_FONTS + 1];
+    vals[0] = "", names[0] = menu_text(UI_MENU_FONT_BUILTIN);
+    for (int i = 0; i < count; i++) vals[i + 1] = names[i + 1] = files[i];
+    // A chosen file that is no longer in the folder keeps its name as the value (the row shows it as it is) with a
+    // note saying where it should be; an empty folder notes itself instead.
+    const char *note = nullptr;
+    if (count == 0) {
+        note = menu_text(UI_MENU_FONT_EMPTY);
+    } else {
+        const char *cur = cfg_value("TOTK_MENU_FONT");
+        if (cur && *cur) {
+            int found = 0;
+            for (int i = 0; i < count; i++)
+                if (!strcmp(files[i], cur)) found = 1;
+            if (!found) note = menu_text(UI_MENU_FONT_MISSING);
+        }
+    }
+    opt_choice_list("TOTK_MENU_FONT", UI_MENU_MENU_FONT, vals, names, count + 1, UI_MENU_MENU_FONT_DESC, -1, note);
+}
+
 // General: how the game runs, the game's own language and the menu language. The Game and Menu tabs were two and six
 // rows and each held half of "the things that are neither picture nor input".
 static void tab_general(float scale) {
     opt_begin("##general", scale);
-
-    opt_group(UI_MENU_GRP_RUNNING);
-    row_fps_limit();
-    static const UiTextId frame_gen[] = {UI_MENU_FRAME_GEN_OFF, UI_MENU_FRAME_GEN_FSR3};
-    opt_choice("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, frame_gen, 2, UI_MENU_FRAME_GEN_DESC);
-    opt_toggle("TOTK_FRAME_QUEUE", UI_MENU_FRAME_QUEUE, UI_MENU_FRAME_QUEUE_DESC);
-    static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
-    opt_choice("TOTK_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
-    opt_toggle("TOTK_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
-    {   // TOTK_BG_FPS: the frame limit while the window is not in front (frame_rate.c frame_bg_period_ns)
-        static const char *const vals[] = {"0", "10", "15", "20", "30"};
-        const char *names[] = {menu_text(UI_MENU_BG_FPS_OFF), "10 FPS", "15 FPS", "20 FPS", menu_text(UI_MENU_FPS_30)};
-        opt_choice_list("TOTK_BG_FPS", UI_MENU_BG_FPS, vals, names, 5, UI_MENU_BG_FPS_DESC);
-    }
-    row_play_time();
-    opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
-    opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
-    opt_toggle("TOTK_COORDS", UI_MENU_COORDS, UI_MENU_COORDS_DESC);
-    opt_toggle("TOTK_COORDS_FEED", UI_MENU_COORDS_FEED, UI_MENU_COORDS_FEED_DESC);
 
     opt_group(UI_MENU_GRP_LANGUAGE);
     row_game_lang();
@@ -1820,16 +2391,14 @@ static void tab_general(float scale) {
                                      UI_MENU_LANGNAME_VI};
     opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
 
-    opt_group(UI_MENU_GRP_PRESENCE);
-    opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
-
-    // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour palette. The folder is read
+    // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour theme. The folder is read
     // when the tab first shows and on Reload list, not every frame.
     opt_group(UI_MENU_GRP_MENU_BG);
     {
         static const UiTextId themes[] = {UI_MENU_THEME_DEFAULT, UI_MENU_THEME_ZONAI, UI_MENU_THEME_SHEIKAH,
-                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT};
-        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 5, UI_MENU_THEME_DESC);
+                                          UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT, UI_MENU_THEME_RK,
+                                          UI_MENU_THEME_CUSTOM};
+        opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 7, UI_MENU_THEME_DESC);
     }
     {
         static char files[MENU_BG_MAX_FILES][128];
@@ -1849,6 +2418,32 @@ static void tab_general(float scale) {
             count = menu_bg_list(files, MENU_BG_MAX_FILES);
     }
 
+    // The menu's own colours (the Custom theme's ten slots, menu_palette.h), the palettes saved from them, and the
+    // font that draws the menu. The folders are read when the tab first shows and on the buttons, not every frame.
+    row_menu_colours();
+    row_menu_presets();
+    row_menu_font();
+
+    // Running in the background and the play time
+    opt_group(UI_MENU_GRP_RUNNING);
+    opt_toggle("TOTK_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
+    row_play_time();
+
+    // What the game shares outside itself: the coordinates on screen and for the ZGW map, Discord
+    opt_group(UI_MENU_GRP_INTEGRATIONS);
+    opt_toggle("TOTK_COORDS", UI_MENU_COORDS, UI_MENU_COORDS_DESC);
+    opt_toggle("TOTK_COORDS_FEED", UI_MENU_COORDS_FEED, UI_MENU_COORDS_FEED_DESC);
+    opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
+
+    // The companion window (companion.c): the game only starts it, with the page the row names.
+    opt_group(UI_MENU_GROUP_COMPANION);
+    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+    if (opt_button("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC) && companion_supported())
+        companion_open("home");
+    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+    if (opt_button("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC) && companion_supported())
+        companion_open("report");
+
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
     else if (!update_supported()) opt_disable_next(UI_MENU_UPDATE_NO_KIT);
@@ -1861,7 +2456,7 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_BUILD);
     char game[16], version[96];
     snprintf(game, sizeof game, "%d.%d.%d", rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10);
-    snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_version, game);
+    snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_label, game);
     opt_text_row("##version", menu_text(UI_MENU_VERSION_LABEL), version, menu_text(UI_MENU_VERSION_NOTE),
                  menu_text(UI_MENU_VERSION_DESC), false);
 
@@ -1901,23 +2496,27 @@ static void row_audio_device(void) {
 
 static void tab_sound(float scale) {
     opt_begin("##sound", scale);
+    opt_group(UI_MENU_GRP_SOUND_OUT);
     opt_slider("TOTK_VOLUME", UI_MENU_VOLUME, 0, 200, UI_MENU_VOLUME_DESC, 5, "%.0f %%");
+    row_audio_device();
+    static const UiTextId channels[] = {UI_MENU_CHANNELS_AUTO, UI_MENU_CHANNELS_STEREO, UI_MENU_CHANNELS_51};
+    opt_choice("TOTK_AUDIO_CHANNELS", UI_MENU_AUDIO_CHANNELS, channels, 3, UI_MENU_AUDIO_CHANNELS_DESC);
+    opt_toggle("TOTK_BG_MUTE", UI_MENU_BG_MUTE, UI_MENU_BG_MUTE_DESC);
+    opt_group(UI_MENU_GRP_MIX);
     opt_slider("TOTK_VOLUME_MUSIC", UI_MENU_VOLUME_MUSIC, 0, 100, UI_MENU_VOLUME_MUSIC_DESC, 5, "%.0f %%");
     opt_slider("TOTK_VOLUME_SFX", UI_MENU_VOLUME_SFX, 0, 100, UI_MENU_VOLUME_SFX_DESC, 5, "%.0f %%");
     opt_slider("TOTK_VOLUME_VOICE", UI_MENU_VOLUME_VOICE, 0, 100, UI_MENU_VOLUME_VOICE_DESC, 5, "%.0f %%");
-    opt_toggle("TOTK_BG_MUTE", UI_MENU_BG_MUTE, UI_MENU_BG_MUTE_DESC);
+    opt_group(UI_MENU_GRP_CUES);
     opt_toggle("TOTK_MUTE_PICKUP_CHIME", UI_MENU_MUTE_PICKUP_CHIME, UI_MENU_MUTE_PICKUP_CHIME_DESC);
     opt_toggle("TOTK_MUTE_TALK_CUE", UI_MENU_MUTE_TALK_CUE, UI_MENU_MUTE_TALK_CUE_DESC);
     opt_toggle("TOTK_MUTE_ACTION_CUE", UI_MENU_MUTE_ACTION_CUE, UI_MENU_MUTE_ACTION_CUE_DESC);
     opt_toggle("TOTK_MUTE_POUCH_FULL_CUE", UI_MENU_MUTE_POUCH_FULL_CUE, UI_MENU_MUTE_POUCH_FULL_CUE_DESC);
     opt_toggle("TOTK_MUTE_DIALOGUE_CUE", UI_MENU_MUTE_DIALOGUE_CUE, UI_MENU_MUTE_DIALOGUE_CUE_DESC);
-    static const UiTextId channels[] = {UI_MENU_CHANNELS_AUTO, UI_MENU_CHANNELS_STEREO, UI_MENU_CHANNELS_51};
-    opt_choice("TOTK_AUDIO_CHANNELS", UI_MENU_AUDIO_CHANNELS, channels, 3, UI_MENU_AUDIO_CHANNELS_DESC);
-    row_audio_device();
     opt_end();
 }
 
-// A confirmation is open (Controls: restart, Advanced: reset): B and Esc close it, not the menu; L / R stay on the page.
+// A confirmation is open (restart, reset, quit, a binding capture): B and Esc close it, not the menu; L / R stay on the
+// page. layout_menu takes it from ImGui's popup stack at the start of each frame, so every popup counts alike.
 static bool g_modal;
 
 // The note under the layout: Automatic with a gamepad connected, the layout it picked ("in use: Xbox"). NULL otherwise.
@@ -1953,11 +2552,17 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
     static const struct { const char *setting; UiTextId label; } kHotkeys[] = {
         {"TOTK_SCREENSHOT_KEY", UI_MENU_SCREENSHOT_KEY},
         {"TOTK_FREECAM_KEY", UI_MENU_FREECAM_KEY},
+        {"TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
         {"TOTK_WALK_KEY", UI_MENU_WALK_KEY},
+        {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
+        {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
+        {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
+        {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
+        {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
     };
     for (const auto &hk : kHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -1974,6 +2579,24 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
     if (a < 0 || !input_action_name(a)) return nullptr;
     snprintf(note, size, menu_text(UI_MENU_WALK_KEY_TAKEN), input_action_name(a));
     return note;
+}
+
+// 1 when another port hotkey of key_taken's list names the same key as setting (a Switch binding does not count).
+static int port_key_taken(const char *setting) {
+    static const char *const kHotkeys[] = {
+        "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
+        "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
+        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY",
+    };
+    const char *cur = cfg_value(setting);
+    int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
+    if (key == KEY_NONE) return 0;
+    for (const char *other : kHotkeys) {
+        if (!strcmp(other, setting)) continue;
+        const char *v = cfg_value(other);
+        if ((!*v || !strcasecmp(v, "none") ? KEY_NONE : input_key_id(v)) == key) return 1;
+    }
+    return 0;
 }
 
 // Parse a gamepad combo string without logging (for conflict detection and summary formatting).
@@ -2006,8 +2629,13 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
     static const struct { const char *setting; UiTextId label; } kPadHotkeys[] = {
         {"TOTK_SCREENSHOT_PAD", UI_MENU_SCREENSHOT_PAD},
         {"TOTK_FREECAM_PAD", UI_MENU_FREECAM_PAD},
+        {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
+        {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
+        {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
+        {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
+        {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -2113,10 +2741,59 @@ static void row_freecam_key(void) {
                                       : menu_text(why));
 }
 
+// The teleport key acts only while the free camera flies, where the game gets no keys: its Switch binding (T is Y in
+// play) is no clash, so only another port hotkey on the same key is noted.
+static void row_freecam_warp_key(void) {
+    int supported = rt_game_version == 121 || rt_game_version == 143;
+    UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+    static char note[64];
+    const char *taken = nullptr;
+    if (freecam_available()) {
+        taken = key_taken("TOTK_FREECAM_WARP_KEY", note, sizeof note);
+        if (taken && !port_key_taken("TOTK_FREECAM_WARP_KEY")) taken = nullptr;
+    }
+    binds_key_row("TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY, UI_MENU_FREECAM_WARP_KEY_DESC,
+                  freecam_available() ? taken : menu_text(why));
+}
+
 static void row_color_bypass_key(void) {
     static char note[64];
     binds_key_row("TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY, UI_MENU_CG_BYPASS_KEY_DESC,
                   key_taken("TOTK_COLOR_BYPASS_KEY", note, sizeof note));
+}
+
+static void row_dof_measure_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY, UI_MENU_DOF_MEASURE_KEY_DESC,
+                  key_taken("TOTK_DOF_MEASURE_KEY", note, sizeof note));
+}
+
+static void row_world_light_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY, UI_MENU_WLIGHT_KEY_DESC,
+                  key_taken("TOTK_WORLD_LIGHT_KEY", note, sizeof note));
+}
+
+// The armor sets' keys and combos (armor_sets.c), shown while the feature can run on this build
+static void rows_armor_keys(void) {
+    if (rt_patch_set("armor_sets") < 0) return;
+    static char note[2][64], lr[2][128], zlzr[2][128], pad_note[2][64];
+    static const char *const next_combos[] = {"none", "l+r+dpad_right", "zl+zr+dpad_right"};
+    static const char *const back_combos[] = {"none", "l+r+rstick", "zl+zr+rstick"};
+    for (int k = 0; k < 2; k++) {
+        const char *pad_key = k ? "TOTK_ARMOR_BACK_PAD" : "TOTK_ARMOR_NEXT_PAD";
+        const int last = k ? PAD_RSTICK : PAD_DPAD_RIGHT;
+        snprintf(lr[k], sizeof lr[k], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(last));
+        snprintf(zlzr[k], sizeof zlzr[k], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(last));
+        const char *names[3] = {menu_text(UI_MENU_OFF), lr[k], zlzr[k]};
+        opt_choice_list(pad_key, k ? UI_MENU_ARMOR_BACK_PAD : UI_MENU_ARMOR_NEXT_PAD, k ? back_combos : next_combos,
+                        names, 3, k ? UI_MENU_ARMOR_BACK_PAD_DESC : UI_MENU_ARMOR_NEXT_PAD_DESC, -1,
+                        pad_taken(pad_key, pad_note[k], sizeof pad_note[k]));
+        const char *key = k ? "TOTK_ARMOR_BACK_KEY" : "TOTK_ARMOR_NEXT_KEY";
+        binds_key_row(key, k ? UI_MENU_ARMOR_BACK_KEY : UI_MENU_ARMOR_NEXT_KEY,
+                      k ? UI_MENU_ARMOR_BACK_KEY_DESC : UI_MENU_ARMOR_NEXT_KEY_DESC, key_taken(key, note[k], sizeof note[k]));
+    }
 }
 
 static void row_hud_toggle_key(void) {
@@ -2130,7 +2807,7 @@ static void row_hud_toggle_key(void) {
 // reads its fonts and UI archive once at start (romfs.c overlay_init). While the folder in use differs: when the
 // install lacks the one asked for (folders_tick looked), that it is being made in the background, or that it is
 // missing (no setup's tools) or could not be made; else why it was left out at start (damaged, a RomFS mod with the
-// same files, TOTK_ROMFS_PATCHES), else "prompts change after restart", and only then *restart is set: a restart would
+// same files, which they are being put on for the next start or cannot be, TOTK_ROMFS_PATCHES), else "prompts change after restart", and only then *restart is set: a restart would
 // bring the prompts asked for. NULL when they match.
 static const char *prompts_note(bool *restart) {
     *restart = false;
@@ -2149,6 +2826,7 @@ static const char *prompts_note(bool *restart) {
     switch (romfs_prompts_off(want)) {
     case ROMFS_PROMPTS_FAILED: return menu_text(UI_MENU_PROMPTS_FAILED);
     case ROMFS_PROMPTS_MODS: return menu_text(UI_MENU_PROMPTS_OFF_MODS);
+    case ROMFS_PROMPTS_MODS_MAKING: *restart = true; return menu_text(UI_MENU_PROMPTS_MODS_MAKING);
     case ROMFS_PROMPTS_PATCHES: return menu_text(UI_MENU_PROMPTS_OFF_PATCHES);
     default: *restart = true; return menu_text(UI_MENU_PROMPTS_RESTART);
     }
@@ -2162,12 +2840,10 @@ static const char *prompts_note(bool *restart) {
 // also lets the next start rebuild for cheats whose last rebuild failed (cheats_rebuild_allow).
 static bool restart_rebuild;
 static void restart_confirm(void) {
-    g_modal = false;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal("##restart_confirm", nullptr,
                                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize))
         return;
-    g_modal = true;
     ImGui::TextUnformatted(menu_text(restart_update ? UI_MENU_UPDATE_CONFIRM : UI_MENU_RESTART_CONFIRM));
     bool saving = fs_save_busy() != 0;
     if (saving || !cfg_last_save_ok())
@@ -2202,6 +2878,19 @@ static void restart_confirm(void) {
     ImGui::EndPopup();
 }
 
+// Quick save (quicksave.c, 1.4.3 only) and the keys it listens to, which are set on Keybinds: the row says where.
+static void rows_quicksave(void) {
+    if (rt_game_version != 143) opt_disable_next(UI_MENU_QUICKSAVE_V143);
+    opt_toggle("TOTK_QUICKSAVE", UI_MENU_QUICKSAVE, UI_MENU_QUICKSAVE_DESC);
+    char keys[160], save_key[64], load_key[64];
+    hotkey_summary(nullptr, "TOTK_QUICKSAVE_KEY", save_key, sizeof save_key);
+    hotkey_summary(nullptr, "TOTK_QUICKLOAD_KEY", load_key, sizeof load_key);
+    snprintf(keys, sizeof keys, "%s / %s", save_key, load_key);
+    if (opt_text_row("##go_quicksave_keys", menu_text(UI_MENU_QUICKSAVE_KEYS), keys, menu_text(UI_MENU_KEYBINDS_NOTE),
+                     menu_text(UI_MENU_QUICKSAVE_KEYS_DESC), false) == 2)
+        go_to(TAB_KEYBINDS, "QUICKSAVE_KEY#0");   // binds_key_row's first cell
+}
+
 static void rows_gameplay_tweaks(void) {
     opt_group(UI_MENU_GROUP_GAMEPLAY_TWEAKS);
     opt_toggle("TOTK_GAMEPLAY_TWEAKS_ENABLED", UI_MENU_GAMEPLAY_TWEAKS_ENABLED, UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC);
@@ -2228,10 +2917,32 @@ static void rows_gameplay_tweaks(void) {
                UI_MENU_GAMEPLAY_MAP_ZOOM_SENSITIVITY_DESC, 0.05f, "%.2fx");
 }
 
+// Analog sticks: one dead zone row per stick, falling back to TOTK_STICK_DEADZONE (both sticks) while unset. With a
+// gamepad connected each row shows its stick's deflection now, before the dead zone: a drifting stick's resting value,
+// to set it above.
+static void rows_sticks(void) {
+    opt_group(UI_MENU_GROUP_STICKS);
+    double now[2];
+    bool pad = input_pad_stick_percent(now) != 0;
+    char stick_note[2][64];
+    for (int s = 0; s < 2; s++)
+        snprintf(stick_note[s], sizeof stick_note[s], menu_text(UI_MENU_STICK_DEADZONE_NOW), now[s]);
+    opt_slider("TOTK_LSTICK_DEADZONE", UI_MENU_LSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
+               pad ? stick_note[0] : nullptr, "TOTK_STICK_DEADZONE");
+    opt_slider("TOTK_RSTICK_DEADZONE", UI_MENU_RSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
+               pad ? stick_note[1] : nullptr, "TOTK_STICK_DEADZONE");
+    opt_slider("TOTK_STICK_SENS", UI_MENU_STICK_SENS, 0.1f, 3, UI_MENU_STICK_SENS_DESC, 0.05f, "%.2f");
+}
+
+// Controls: how the devices behave, the controller first (layout, prompts, sticks, motion, rumble), then the mouse.
+// The assignments themselves are on Keybinds.
 static void tab_controls(float scale) {
     opt_begin("##controls", scale);
-    static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX};
-    opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 3, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
+    opt_group(UI_MENU_GRP_CONTROLLER);
+    static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
+                                      UI_MENU_PAD_LAYOUT_WESTERN};
+    opt_toggle("TOTK_GAMEPAD_ONLY", UI_MENU_GAMEPAD_ONLY, UI_MENU_GAMEPAD_ONLY_DESC);
+    opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 4, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
     static const UiTextId prompts[] = {UI_MENU_PROMPTS_NINTENDO, UI_MENU_PROMPTS_XBOX, UI_MENU_PROMPTS_PLAYSTATION,
                                        UI_MENU_PROMPTS_PC};
     bool restart;
@@ -2239,6 +2950,8 @@ static void tab_controls(float scale) {
     opt_choice("TOTK_PROMPTS", UI_MENU_PROMPTS, prompts, 4, UI_MENU_PROMPTS_DESC, note);
     folders_retry("##prompts_prepare", ROMFS_NEED_PROMPTS | ROMFS_NEED_SHAPED_PROMPTS);
     bool ask = restart && opt_button("##restart", UI_MENU_RESTART, UI_MENU_RESTART_DESC);
+    rows_sticks();
+    opt_group(UI_MENU_GRP_MOTION);
     opt_toggle("TOTK_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
     opt_toggle("TOTK_GYRO_CALIBRATION", UI_MENU_GYRO_CALIBRATION, UI_MENU_GYRO_CALIBRATION_DESC);
     if (input_gyro_calibration_enabled()) {
@@ -2263,34 +2976,26 @@ static void tab_controls(float scale) {
     opt_slider("TOTK_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
     opt_slider("TOTK_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
     opt_toggle("TOTK_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
+    opt_group(UI_MENU_GRP_MOUSE);
     static const UiTextId mouse_modes[] = {UI_MENU_MOUSE_STICK, UI_MENU_MOUSE_DIRECT};
     opt_choice("TOTK_MOUSE_MODE", UI_MENU_MOUSE_MODE, mouse_modes, 2, UI_MENU_MOUSE_MODE_DESC);
-    opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f, "%.1f");
+    {   // the mouse camera and the cursor capture (input.c mouse_camera_mode); 0 on the slider reads "Off"
+        static const UiTextId mouse_camera[] = {UI_MENU_ON, UI_MENU_OFF, UI_MENU_AUTO};
+        opt_choice("TOTK_MOUSE_CAMERA", UI_MENU_MOUSE_CAMERA, mouse_camera, 3, UI_MENU_MOUSE_CAMERA_DESC);
+        char off_fmt[64], *o = off_fmt;   // the word as a printf format: any '%' in a translation doubled
+        for (const char *p = menu_text(UI_MENU_OFF); *p && o < off_fmt + sizeof off_fmt - 2; p++) {
+            if (*p == '%') *o++ = '%';
+            *o++ = *p;
+        }
+        *o = 0;
+        opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f,
+                   cfg_double("TOTK_MOUSE_SENS") <= 0 ? off_fmt : "%.1f");
+    }
     opt_toggle("TOTK_MENU_CURSOR", UI_MENU_MENU_CURSOR, UI_MENU_MENU_CURSOR_DESC);
     opt_toggle("TOTK_MAP_CLICK", UI_MENU_MAP_CLICK, UI_MENU_MAP_CLICK_DESC);
     opt_toggle("TOTK_DIALOGUE_CLICK", UI_MENU_DIALOGUE_CLICK, UI_MENU_DIALOGUE_CLICK_DESC);
     opt_toggle("TOTK_POINTER_IMAGE", UI_MENU_POINTER_IMAGE, UI_MENU_POINTER_IMAGE_DESC);
-    opt_toggle("TOTK_QUICKSAVE", UI_MENU_QUICKSAVE, UI_MENU_QUICKSAVE_DESC);
-    opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
-    if (opt_button("##go_keybinds", UI_MENU_GO_KEYBINDS, UI_MENU_GO_KEYBINDS_DESC))
-        go_to(TAB_KEYBINDS, "TOTK_SCREENSHOT_PAD");
-    if (opt_button("##go_camera", UI_MENU_GO_CAMERA, UI_MENU_GO_CAMERA_DESC))
-        go_to(TAB_FREECAM, "TOTK_FREECAM_PATCH");
-    rows_gameplay_tweaks();
-    // Analog sticks: one dead zone row per stick, falling back to TOTK_STICK_DEADZONE (both sticks) while unset. With
-    // a gamepad connected each row shows its stick's deflection now, before the dead zone: a drifting stick's resting
-    // value, to set it above.
-    opt_group(UI_MENU_GROUP_STICKS);
-    double now[2];
-    bool pad = input_pad_stick_percent(now) != 0;
-    char stick_note[2][64];
-    for (int s = 0; s < 2; s++)
-        snprintf(stick_note[s], sizeof stick_note[s], menu_text(UI_MENU_STICK_DEADZONE_NOW), now[s]);
-    opt_slider("TOTK_LSTICK_DEADZONE", UI_MENU_LSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
-               pad ? stick_note[0] : nullptr, "TOTK_STICK_DEADZONE");
-    opt_slider("TOTK_RSTICK_DEADZONE", UI_MENU_RSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
-               pad ? stick_note[1] : nullptr, "TOTK_STICK_DEADZONE");
-    opt_slider("TOTK_STICK_SENS", UI_MENU_STICK_SENS, 0.1f, 3, UI_MENU_STICK_SENS_DESC, 0.05f, "%.2f");
+    link_row("##go_keybinds", UI_MENU_GO_KEYBINDS, UI_MENU_GO_KEYBINDS_DESC, "", TAB_KEYBINDS, "TOTK_SCREENSHOT_PAD");
     // PlayStation 5 DualSense: battery readout, opt-in adaptive triggers and lightbar LED.
     opt_group(UI_MENU_GROUP_DUALSENSE);
     {
@@ -2360,6 +3065,25 @@ static void tab_keybinds(float scale) {
     }
     row_freecam_key();
     {
+        int supported = rt_game_version == 121 || rt_game_version == 143;
+        UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+        static const char *const combos[] = {"zl+zr+south", "zl+zr+east", "l+r+south", "none"};
+        static const int pads[][3] = {{PAD_ZL, PAD_ZR, PAD_SOUTH}, {PAD_ZL, PAD_ZR, PAD_EAST}, {PAD_L, PAD_R, PAD_SOUTH}};
+        enum { N = sizeof combos / sizeof *combos };
+        static char shown[N - 1][128], note[64];
+        const char *names[N];
+        for (int i = 0; i < N - 1; i++) {
+            snprintf(shown[i], sizeof shown[i], "%s + %s + %s", binds_pad_label(pads[i][0]), binds_pad_label(pads[i][1]),
+                     binds_pad_label(pads[i][2]));
+            names[i] = shown[i];
+        }
+        names[N - 1] = menu_text(UI_MENU_OFF);
+        if (!freecam_available()) opt_disable_next(why);
+        opt_choice_list("TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD, combos, names, N, UI_MENU_FREECAM_WARP_PAD_DESC,
+                        -1, freecam_available() ? pad_taken("TOTK_FREECAM_WARP_PAD", note, sizeof note) : nullptr);
+    }
+    row_freecam_warp_key();
+    {
         static const char *const combos[] = {"none", "guide", "capture", "l+r"};
         static char lr[128], note[64];
         snprintf(lr, sizeof lr, "%s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R));
@@ -2368,6 +3092,31 @@ static void tab_keybinds(float scale) {
                         -1, pad_taken("TOTK_HUD_TOGGLE_PAD", note, sizeof note));
     }
     row_hud_toggle_key();
+    {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_up", "zl+zr+dpad_up"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_UP));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_UP));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD, combos, names, 4, UI_MENU_DOF_MEASURE_PAD_DESC,
+                        -1, pad_taken("TOTK_DOF_MEASURE_PAD", note, sizeof note));
+    }
+    row_dof_measure_key();
+    {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_left", "zl+zr+dpad_left"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_LEFT));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_LEFT));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD, combos, names, 4, UI_MENU_WLIGHT_PAD_DESC,
+                        -1, pad_taken("TOTK_WORLD_LIGHT_PAD", note, sizeof note));
+    }
+    row_world_light_key();
+    rows_armor_keys();
     {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
@@ -2386,9 +3135,11 @@ static void tab_keybinds(float scale) {
     row_walk_key();
     if (opt_button("##hotkeys_reset", UI_MENU_HOTKEYS_RESET, UI_MENU_HOTKEYS_RESET_DESC)) {
         static const char *const kReset[] = {
-            "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "COLOR_BYPASS_PAD",
+            "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "FREECAM_WARP_PAD", "FREECAM_WARP_KEY",
+            "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
-            "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD",
+            "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
+            "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
@@ -2405,9 +3156,14 @@ static void tab_keybinds(float scale) {
                      menu_text(UI_MENU_FIXED_FULLSCREEN_DESC), false);
         opt_text_row("##fixed_flight", menu_text(UI_MENU_FLIGHT), "F8", nullptr, menu_text(UI_MENU_FIXED_FLIGHT_DESC),
                      false);
+        opt_text_row("##fixed_report", menu_text(UI_MENU_PROBLEM_REPORT), "Ctrl+F8", nullptr,
+                     menu_text(UI_MENU_FIXED_REPORT_DESC), false);
     }
 
-    binds_rows(scale);
+    // The prompts note when the layout change needs a restart for the game's prompts to follow, else the layout in use.
+    bool prompts_restart;
+    const char *prompts = prompts_note(&prompts_restart);
+    binds_rows(scale, prompts_restart ? prompts : pad_layout_note());
     opt_end();
     binds_after_page();
 }
@@ -2465,17 +3221,29 @@ static bool validation_layer_present(void) {
 }
 
 // Every setting the menu shows back to its default (the environment's keys stay), written to totk.ini.
+// C on purpose: tests/menu_reset_bindings_test.py compiles this body as C against cfg.c.
 static void reset_all(void) {
-    enum { MAX_RESET_METAS = 512 };
-    const char *keys[MAX_RESET_METAS + ACTION_COUNT];   // room for cfg.c metas and the Controls tab's bindings
+    // Left alone: Dream Home sizes the house save arrays at start, and turning it off with more rooms than the game's
+    // own limit can cost the save (its description says so). Its own row still turns it off.
+    static const char *const keep[] = {"DREAM_HOME"};
+    int metas = 0;
+    while (cfg_meta_at(metas)) metas++;
+    // cfg.c's whole table, however long, then the Controls tab's bindings
+    const char **keys = (const char **)malloc(sizeof *keys * (size_t)(metas + ACTION_COUNT));
+    if (!keys) return;
+    int n = 0;
+    for (int i = 0; i < metas; i++) {
+        const char *k = cfg_meta_at(i)->key;
+        int kept = 0;
+        for (size_t j = 0; j < sizeof keep / sizeof *keep; j++) kept |= !strcmp(keep[j], k);
+        if (!kept) keys[n++] = k;
+    }
     char bindings[ACTION_COUNT][BINDS_KEY_LEN];
     const char *bind_keys[ACTION_COUNT];
-    int n = 0;
-    for (const CfgMeta *m; n < MAX_RESET_METAS && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
-    if (cfg_meta_at(n)) rt_log("menu: reset covers the first %d settings only; raise keys[] in reset_all", n);
     binds_setting_keys(bindings, bind_keys);
     for (int a = 0; a < ACTION_COUNT; a++) keys[n++] = bind_keys[a];
     int done = cfg_reset(keys, n);
+    free(keys);
     opt_save_soon();
     rt_log("menu: reset %d settings to their defaults", done);
 }
@@ -2491,8 +3259,22 @@ static const char *action_value(const ActionNote &a, UiTextId done_text) {
 static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
 
 static void tab_advanced(float scale) {
-    static ActionNote copy_note, log_note;
+    static ActionNote copy_note, log_note, reports_note;
     opt_begin("##advanced", scale);
+    // Problem reports first: the rows every player may be asked for, above the warning that covers the tuning below
+    opt_group(UI_MENU_GROUP_REPORT);
+    opt_toggle("TOTK_PROBLEM_REC", UI_MENU_PROBLEM_REC, UI_MENU_PROBLEM_REC_DESC);
+    const char *rval = menu_text(problem_report_busy() ? UI_MENU_PROBLEM_REPORT_SAVING : UI_MENU_PROBLEM_REPORT_SAVE);
+    if (opt_text_row("##problem_report", menu_text(UI_MENU_PROBLEM_REPORT), rval, "Ctrl+F8",
+                     menu_text(UI_MENU_PROBLEM_REPORT_DESC), false) == 2)
+        menu_problem_report();
+    if (opt_button("##open_reports", UI_MENU_OPEN_REPORTS, UI_MENU_OPEN_REPORTS_DESC,
+                   action_value(reports_note, UI_MENU_OPEN_REPORTS))) {
+        char dir[PLAT_PATH_MAX];
+        problem_report_folder(dir, sizeof dir);
+        plat_file_mkdir_p(dir);
+        if (!plat_open_folder(dir)) action_done(reports_note, false);   // success shows as the opened folder
+    }
     opt_text(UI_MENU_ADV_WARNING, true);
 
     opt_group(UI_MENU_GROUP_SCHED);
@@ -2572,11 +3354,9 @@ static void tab_advanced(float scale) {
     if (ask) ImGui::OpenPopup("##reset_confirm");   // at the level BeginPopupModal looks it up
 
     // the confirmation, over the menu; Cancel has the cursor first
-    g_modal = false;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (ImGui::BeginPopupModal("##reset_confirm", nullptr,
                                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
-        g_modal = true;
         ImGui::TextUnformatted(menu_text(UI_MENU_RESET_CONFIRM));
         ImGui::Spacing();
         const char *yes = menu_text(UI_MENU_RESET_YES), *no = menu_text(UI_MENU_RESET_NO);
@@ -2623,8 +3403,10 @@ static void qol_apply(void) {
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
+        {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
+        {"map_travel", "TOTK_MAP_TRAVEL"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
@@ -2638,15 +3420,132 @@ static void qol_apply(void) {
     }
 }
 
-static void tab_qol(float scale) {
-    // opt_begin / opt_end make the rows column and the description pane beside it, as on every other tab: without them
-    // the first row sat next to the tab list and the second wrapped under it, across the tab names
+// ---- Armor sets (armor_sets.c): the switch, then one set at a time: picked by number, its pieces with their defense
+// and effects, and the rows that save, wear, name, wear automatically and clear it.
+
+// The line under a set's name: defense, effects (each once) and the set bonus when the three pieces earn it.
+static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
+    ArmorPiece pc[ARMOR_PARTS];
+    // the set bonus row lowers the stars a piece needs (armor_sets.c host_set_bonus): one star (rank 2) or none
+    const char *rule = cfg_value("TOTK_FULL_SET_BONUS");
+    const int need = !strcmp(rule, "any") ? 1 : !strcmp(rule, "star1") ? 2 : 99;
+    int defense = 0, n = 0, same = 1, ranked = 1;
+    const char *seen[ARMOR_PARTS * ARMOR_FX];
+    char fx_buf[ARMOR_PARTS * ARMOR_FX][48];
+    std::string line;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (!ss->set.actor[p][0]) {
+            same = 0;
+            continue;
+        }
+        armor_piece(ss->set.actor[p], &pc[p]);
+        if (pc[p].defense > 0) defense += pc[p].defense;
+        if (!pc[p].series[0] || (p && (!ss->set.actor[0][0] || strcmp(pc[p].series, pc[0].series)))) same = 0;
+        if (!pc[p].bonus && pc[p].rank < need) ranked = 0;
+        for (int f = 0; f < pc[p].nfx; f++) {
+            bool dup = false;
+            for (int k = 0; k < n; k++) dup = dup || !strcmp(seen[k], pc[p].fx[f]);
+            if (dup) continue;
+            seen[n] = pc[p].fx[f];
+            if (!line.empty()) line += ", ";
+            line += armor_fx_text(pc[p].fx[f], fx_buf[n], sizeof fx_buf[n]);
+            n++;
+        }
+    }
+    char head[64];
+    snprintf(head, sizeof head, menu_text(UI_MENU_ARMOR_DEFENSE), defense);
+    std::string all = head;
+    if (!line.empty()) all += " · " + line;
+    char bonus[ARMOR_FX][48], buf[48];
+    int nb = same && ranked ? armor_series_bonus(pc[0].series, bonus) : 0;
+    for (int b = 0; b < nb; b++) {
+        all += b ? ", " : std::string(" · ") + menu_text(UI_MENU_ARMOR_BONUS) + ": ";
+        all += armor_fx_text(bonus[b], buf, sizeof buf);
+    }
+    snprintf(out, cap, "%s", all.c_str());
+}
+
+static void rows_armor_sets(void) {
+    opt_toggle("TOTK_ARMOR_SETS", UI_MENU_ARMOR_SETS, UI_MENU_ARMOR_SETS_DESC);
+    if (!armor_sets_live()) return;
+    static int pick;
+    static uint64_t looked;
+    // the inventory is read again when the rows come back into view after a while (pieces sold or found meanwhile)
+    uint64_t now = plat_now_ns();
+    if (now - looked > 2000000000ull) armor_sets_refresh();
+    looked = now;
+    ArmorState st;
+    armor_sets_state(&st);
+    static char titles[ARMOR_SETS][ARMOR_TEXT + 48];
+    const char *names[ARMOR_SETS];
+    for (int i = 0; i < ARMOR_SETS; i++) {
+        char t[ARMOR_TEXT];
+        armor_sets_title(&st, i, t, sizeof t);
+        if (st.sets[i].used) snprintf(titles[i], sizeof titles[i], "%d · %s%s", i + 1, t, st.sets[i].worn ? "  •" : "");
+        else snprintf(titles[i], sizeof titles[i], "%d · %s", i + 1, menu_text(UI_MENU_ARMOR_EMPTY));
+        names[i] = titles[i];
+    }
+    opt_pick_text("##armor_pick", menu_text(UI_MENU_ARMOR_PICK), names, ARMOR_SETS, &pick,
+                  menu_text(UI_MENU_ARMOR_PICK_DESC));
+    pick = pick < 0 ? 0 : pick >= ARMOR_SETS ? ARMOR_SETS - 1 : pick;
+    const ArmorSetState *ss = &st.sets[pick];
+    if (ss->used) {
+        static char lines[ARMOR_PARTS + 1][ARMOR_TEXT * 2];
+        for (int p = 0; p < ARMOR_PARTS; p++) {
+            if (!ss->set.actor[p][0]) continue;
+            ArmorPiece pc;
+            armor_piece(ss->set.actor[p], &pc);
+            // the upgrade stars as the inventory shows them, in the menu font's letters (it has no star)
+            char stars[8] = "";
+            for (int r = 1; r < pc.rank && r < 6; r++) strcat(stars, "*");
+            snprintf(lines[p], sizeof lines[p], "%s %s%s", pc.name, stars,
+                     st.known && !ss->owned[p] ? (std::string("  (") + menu_text(UI_MENU_ARMOR_MISSING) + ")").c_str()
+                                               : "");
+            opt_text_str(lines[p], st.known && !ss->owned[p]);
+        }
+        armor_summary(ss, lines[ARMOR_PARTS], sizeof lines[ARMOR_PARTS]);
+        opt_text_str(lines[ARMOR_PARTS]);
+    }
+    if (opt_button("##armor_save", UI_MENU_ARMOR_SAVE, UI_MENU_ARMOR_SAVE_DESC)) armor_sets_save(pick);
+    if (!ss->used) return;
+    if (opt_button("##armor_wear", UI_MENU_ARMOR_WEAR, UI_MENU_ARMOR_WEAR_DESC)) armor_sets_wear(pick);
+    char typed[ARMOR_TEXT], shown[ARMOR_TEXT];
+    armor_sets_title(&st, pick, shown, sizeof shown);
+    // letters (Shift for capitals), digits, the space bar and a few marks (option_rows.cpp poll_typed_char)
+    if (opt_typed_row("##armor_name", UI_MENU_ARMOR_NAME, UI_MENU_ARMOR_NAME_DESC, shown, " .-'", typed, sizeof typed))
+        armor_sets_name(pick, typed);
+    const char *when[ARMOR_AUTO_COUNT] = {menu_text(UI_MENU_ARMOR_AUTO_NEVER), menu_text(UI_MENU_ARMOR_AUTO_DEPTHS),
+                                          menu_text(UI_MENU_ARMOR_AUTO_COLD), menu_text(UI_MENU_ARMOR_AUTO_HOT),
+                                          menu_text(UI_MENU_ARMOR_AUTO_NIGHT)};
+    int automatic = ss->set.automatic;
+    if (opt_pick_text("##armor_auto", menu_text(UI_MENU_ARMOR_AUTO), when, ARMOR_AUTO_COUNT, &automatic,
+                      menu_text(UI_MENU_ARMOR_AUTO_DESC)) ||
+        automatic != ss->set.automatic)
+        armor_sets_auto(pick, automatic);
+    if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
+}
+
+// Gameplay & saves: the game's own behaviour (the quality-of-life patch sets, the tweaks), then saving: quick save and
+// how many backups are kept.
+static void tab_gameplay(float scale) {
     opt_begin("##qol", scale);
+    opt_group(UI_MENU_GRP_GAMEPLAY);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
     // House save arrays are sized at startup. Never switch these hooks in a running world.
     if (rt_patch_set("dream_home") >= 0)
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
+    if (rt_patch_set("full_set_bonus") >= 0) {
+        static const char *const vals[] = {"0", "star1", "any"};
+        const char *names[3] = {menu_text(UI_MENU_FULL_SET_BONUS_GAME), menu_text(UI_MENU_FULL_SET_BONUS_STAR1),
+                                menu_text(UI_MENU_FULL_SET_BONUS_ANY)};
+        opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
+    }
+    if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
+    // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
+    // not mapped yet, so the row shows on 1.2.1 only
+    if (rt_game_version == 121 && rt_patch_set("map_travel") >= 0)
+        opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
     const char *by = "";
@@ -2664,23 +3563,76 @@ static void tab_qol(float scale) {
     }
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
+    // how Link walks and how the game is left: gameplay, not a device
+    if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
+    opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
+    opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
+    rows_gameplay_tweaks();
+    opt_group(UI_MENU_GRP_SAVES);
+    rows_quicksave();
+    opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
+    opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
     opt_end();
 }
 
 static const UiTextId kTabNames[TAB_COUNT] = {
-    UI_MENU_TAB_SCREEN,   UI_MENU_TAB_LIGHTING, UI_MENU_TAB_AA,       UI_MENU_TAB_COLOR,   UI_MENU_TAB_CAMERA,
-    UI_MENU_TAB_FREECAM,  UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS, UI_MENU_TAB_SOUND,   UI_MENU_TAB_GENERAL,
-    UI_MENU_TAB_ADVANCED, UI_MENU_TAB_AMIIBO,   UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS, UI_MENU_TAB_CHEATS,
-    UI_MENU_TAB_QOL};
+    UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,    UI_MENU_TAB_LIGHTING, UI_MENU_TAB_COLOR_HDR,
+    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_CAMERA_PHOTO, UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS,
+    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,     UI_MENU_TAB_CHEATS,   UI_MENU_TAB_AMIIBO,
+    UI_MENU_TAB_SOUND,    UI_MENU_TAB_GENERAL,      UI_MENU_TAB_ADVANCED};
+// The pages' former names, which search still takes ("screen" finds Display): the guides and players' habits name them.
+static const UiTextId kTabOldNames[TAB_COUNT] = {
+    UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
+    UI_MENU_TAB_QOL,    UI_MENU_TAB_FREECAM, UI_TEXT_COUNT, UI_TEXT_COUNT,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT, UI_TEXT_COUNT,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
 static int g_focus_page = -1;   // this tab's first row takes the cursor once it is shown; -1 none
 
+// ---- Where the player is, and where Back (Esc, B) goes. A jump (a link row, a search result) remembers where it
+// came from; the rail and stepping pages with Q / E or the shoulders do not, so Back undoes jumps only, and closes the
+// menu once there is nothing left to undo. Each page remembers the row it was left on, so stepping back to it lands
+// there instead of at its top.
+struct NavPlace { int tab; char key[64]; char query[96]; };
+enum { NAV_DEPTH = 16 };
+static NavPlace g_back[NAV_DEPTH];
+static int g_back_n;
+static bool g_jump;                      // the pending g_tab_request is a jump or a Back: its row is already asked for
+static char g_page_key[TAB_COUNT][64];   // the row each page had the cursor on when it was left
+static char g_query[96];                 // the search field; its results replace the page while it holds text
+static bool g_searching;                 // the results were shown last frame
+static bool g_search_focus;              // the field takes the keyboard at the next layout
+static bool g_typing;                    // the field had the keyboard last frame: Q / E type into it, Esc clears it
 
-// A row of another tab: that tab opens with the row under the cursor.
+static void nav_push(void) {
+    if (g_back_n == NAV_DEPTH) {
+        memmove(g_back, g_back + 1, sizeof g_back - sizeof *g_back);
+        g_back_n--;
+    }
+    NavPlace &p = g_back[g_back_n++];
+    p.tab = g_tab;
+    snprintf(p.key, sizeof p.key, "%s", opt_focused_key());
+    snprintf(p.query, sizeof p.query, "%s", g_searching ? g_query : "");
+}
+
+// A row of another page: that page opens with the row under the cursor, and Back returns here.
 static void go_to(int tab, const char *key) {
+    nav_push();
+    g_query[0] = 0;
     g_tab_request = tab;
+    g_jump = true;
     opt_focus_key(key);
+}
+
+static bool nav_back(void) {
+    if (!g_back_n) return false;
+    const NavPlace &p = g_back[--g_back_n];
+    snprintf(g_query, sizeof g_query, "%s", p.query);   // a jump from the results returns to them
+    g_tab_request = p.tab;
+    g_jump = true;
+    if (p.key[0]) opt_focus_key(p.key);
+    return true;
 }
 
 // ---- Mods: the mods folder (mods.c) with switches and the load order, then the port's own patches. The folder was
@@ -2688,14 +3640,12 @@ static void go_to(int tab, const char *key) {
 static void mods_builtin_rows(void) {
     opt_group(UI_MENU_MODS_BUILTIN);
     char fps[64], res[64];
-    const char *lim = cfg_value("TOTK_FPS_LIMIT");
-    if (!strcmp(lim, "display")) snprintf(fps, sizeof fps, "%s", menu_text(UI_MENU_FPS_DISPLAY));
-    else snprintf(fps, sizeof fps, "%s FPS", lim);
-    if (opt_button("##mods_fps60", UI_MENU_MODS_FPS60, UI_MENU_MODS_FPS60_DESC, fps)) go_to(TAB_GENERAL, "TOTK_FPS_LIMIT");
+    fps_limit_text(fps, sizeof fps);
+    link_row("##mods_fps60", UI_MENU_LINK_FPS, UI_MENU_MODS_FPS60_DESC, fps, TAB_PERFORMANCE, "TOTK_FPS_LIMIT");
     int w = 0, h = 0;
     sscanf(cfg_value("TOTK_OUTPUT_RES"), "%dx%d", &w, &h);
     snprintf(res, sizeof res, "%d × %d", w, h);   // U+00D7, as row_output_res shows it
-    if (opt_button("##mods_res", UI_MENU_MODS_RES, UI_MENU_MODS_RES_DESC, res)) go_to(TAB_SCREEN, "TOTK_OUTPUT_RES");
+    link_row("##mods_res", UI_MENU_MODS_RES, UI_MENU_MODS_RES_DESC, res, TAB_DISPLAY, "TOTK_OUTPUT_RES");
     opt_toggle("TOTK_REALTIME", UI_MENU_REALTIME, UI_MENU_REALTIME_DESC);
     if (rt_game_version == 143) opt_toggle("TOTK_GARMENT_MOTION", UI_MENU_GARMENT_MOTION, UI_MENU_GARMENT_MOTION_DESC);
     opt_toggle("TOTK_HIGHFPS_FIX", UI_MENU_HIGHFPS_FIX, UI_MENU_HIGHFPS_FIX_DESC);
@@ -2707,6 +3657,14 @@ static void mods_builtin_rows(void) {
 static void tab_mods(float scale) {
     opt_begin("##mods", scale);
     opt_group(UI_MENU_MODS_INSTALLED);
+    static uint64_t open_failed;   // plat_now_ns until which the button says it failed
+    if (opt_button("##mods_open", UI_MENU_MODS_OPEN, UI_MENU_MODS_OPEN_DESC,
+                   plat_now_ns() < open_failed ? menu_text(UI_MENU_ACTION_FAILED) : "")) {
+        bool ok = mods_dir()[0] != 0;
+        if (ok) plat_file_mkdir_p(mods_dir());
+        if (!ok || !plat_open_folder(mods_dir())) open_failed = plat_now_ns() + 3000000000ull;
+    }
+    static std::vector<int> expanded;   // the mods (by id) whose options are listed
     int n = mods_count();
     if (!n) opt_text(UI_MENU_MODS_NONE);
     const char *after = mods_changed() ? menu_text(UI_MENU_AFTER_RESTART) : nullptr;
@@ -2795,21 +3753,39 @@ static void tab_mods(float scale) {
             opt_save_soon();
             continue;   // m is the moved mod's neighbour now; its switch row comes next frame
         }
-        for (int j = 0; j < m->option_count; j++) {
+        // A mod's TKMM options fold under one "Configure" row, so a long option list does not push the other mods
+        // down; a choice of one in a group says so, the others are switches.
+        bool open = std::find(expanded.begin(), expanded.end(), m->id) != expanded.end();
+        if (m->option_count) {
+            char cid[48], label[160], count[48];
+            snprintf(cid, sizeof cid, "##tkconf%d", m->id);
+            snprintf(label, sizeof label, "    %s", menu_text(UI_MENU_MODS_CONFIGURE));
+            snprintf(count, sizeof count, menu_text(UI_MENU_MODS_OPTION_COUNT), m->option_count);
+            int s = opt_text_row(cid, label, count, m->custom_options ? menu_text(UI_MENU_MODS_CUSTOMISED) : nullptr,
+                                 menu_text(UI_MENU_MODS_CONFIGURE_DESC), false);
+            if (s == 2 || (s == 1 && !open) || (s == -1 && open)) {
+                if (open) expanded.erase(std::find(expanded.begin(), expanded.end(), m->id));
+                else expanded.push_back(m->id);
+                open = !open;
+            }
+        }
+        for (int j = 0; open && j < m->option_count; j++) {
             const ModOption &o = m->options[j];
             char oid[48], label[768];
             snprintf(oid, sizeof oid, "##tkopt%d_%d", m->id, j);
-            snprintf(label, sizeof label, "    %s / %s", o.group, o.name);
-            if (opt_toggle_text(oid, label, *o.description ? o.description : o.group, o.selected) &&
+            snprintf(label, sizeof label, "        %s / %s", o.group, o.name);
+            const char *value = o.single ? menu_text(o.selected ? UI_MENU_MODS_CHOSEN : UI_MENU_MODS_NOT_CHOSEN) : nullptr;
+            if (opt_toggle_text(oid, label, *o.description ? o.description : o.group, o.selected, value) &&
                 mods_select_option(i, j))
                 opt_save_soon();
         }
-        if (m->custom_options) {
+        if (open && m->custom_options) {
             char reset[48], label[384];
             snprintf(reset, sizeof reset, "##tkdefaults%d", m->id);
-            snprintf(label, sizeof label, "    %s", m->name);
-            if (opt_text_row(reset, label, menu_text(UI_MENU_DEFAULT_MARK), "", menu_text(UI_MENU_AFTER_RESTART),
-                             false) && mods_select_option(i, -1))
+            snprintf(label, sizeof label, "        %s", menu_text(UI_MENU_MODS_RESTORE_DEFAULTS));
+            // A or a click only: left and right step other rows, and a stray press must not undo a set of choices
+            if (opt_text_row(reset, label, "", nullptr, menu_text(UI_MENU_MODS_RESTORE_DEFAULTS_DESC), false) == 2 &&
+                mods_select_option(i, -1))
                 opt_save_soon();
         }
         // under a mod with code the port cannot run (a code module, an ExeFS patch file it cannot apply): its switch
@@ -2825,22 +3801,93 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
+        // under a mod the setup made a patch for (mods.c, mod patches): the patch's switch
+        if (m->patch[0]) {
+            char pid[32], label[320];
+            snprintf(pid, sizeof pid, "##modpatch%d", i);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
+            bool stale = m->patch_state == MOD_PATCH_STALE;
+            if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
+            if (opt_toggle_text(pid, label, menu_text(UI_MENU_MODS_PATCH_DESC), m->patch_state == MOD_PATCH_ON) &&
+                !stale) {
+                mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
+                opt_save_soon();
+            }
+        }
     }
     bool rebuild =
         cheats_rebuild_pending() && opt_button("##restart", UI_MENU_CHEATS_REBUILD, UI_MENU_CHEATS_REBUILD_DESC);
-    static uint64_t open_failed;   // plat_now_ns until which the button says it failed
-    if (opt_button("##mods_open", UI_MENU_MODS_OPEN, UI_MENU_MODS_OPEN_DESC,
-                   plat_now_ns() < open_failed ? menu_text(UI_MENU_ACTION_FAILED) : "")) {
-        bool ok = mods_dir()[0] != 0;
-        if (ok) plat_file_mkdir_p(mods_dir());
-        if (!ok || !plat_open_folder(mods_dir())) open_failed = plat_now_ns() + 3000000000ull;
-    }
     mods_builtin_rows();
     opt_end();
     if (rebuild) {
         restart_rebuild = true;
         ImGui::OpenPopup("##restart_confirm");
     }
+}
+
+// The installed packs, each with its switch; a pack that lost files to an ordinary mod says how many and opens that
+// mod's row on Mods (the conflict table names the winner there). line and desc: the caller's buffers.
+static void rows_texpacks_installed(char *line, char *desc) {
+    enum { CAP = 1024 };
+    opt_group(UI_MENU_TP_INSTALLED_GROUP);
+    int n = 0;
+    for (int i = 0; i < mods_count(); i++) {
+        const ModInfo *m = mods_at(i);
+        if (!m->texture_grow_kib) continue;
+        n++;
+        char id[32];
+        snprintf(id, sizeof id, "##tp%d", m->id);
+        snprintf(desc, CAP, menu_text(UI_MENU_TP_PACK_DESC), (unsigned long long)(m->texture_grow_kib >> 10));
+        if (opt_toggle_text(id, m->name, desc, m->enabled)) {
+            mods_set_enabled(i, !m->enabled);
+            opt_save_soon();
+        }
+        if (m->overridden) {
+            char cid[32], count[32], mod_row[32];
+            snprintf(cid, sizeof cid, "##tpc%d", m->id);
+            snprintf(count, sizeof count, "%u \xE2\x80\xBA", m->overridden);
+            snprintf(line, CAP, menu_text(UI_MENU_TP_OVERRIDDEN), m->overridden);
+            snprintf(mod_row, sizeof mod_row, "##mod%d", i);
+            if (opt_text_row(cid, menu_text(UI_MENU_TP_VIEW_CONFLICT), count, nullptr, line, false) == 2)
+                go_to(TAB_MODS, mod_row);
+        }
+    }
+    if (!n) opt_text(UI_MENU_TP_NONE);
+    if (mods_changed()) opt_text(UI_MENU_AFTER_RESTART);
+}
+
+// The 4K pack's 1440p copy (texpacks.c texpacks_scale_start): the button that makes it, its progress, and once it is
+// made, which folder it is. The copy is a new mod, read at the next start; menu_texpacks_frame switches the 4K pack
+// off when it is done. hd: the 4K pack; line: the caller's buffer of cap bytes.
+static void texpacks_scale_rows(const ModInfo *hd, char *line, size_t cap) {
+    char copy[300], state[1024];
+    texpacks_copy_name(hd->name, copy, sizeof copy);
+    uint64_t done = 0, total = 0;
+    TexPacksState st = texpacks_scale_state(state, sizeof state, &done, &total);
+    const ModInfo *have = nullptr;
+    for (int i = 0; i < mods_count() && !have; i++)
+        if (!strcmp(mods_at(i)->name, copy)) have = mods_at(i);
+    if (have && st == TEXPACKS_IDLE) {
+        snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_HAVE), have->name);
+        opt_text_str(line);
+        return;
+    }
+    char value[48] = "";
+    if (st == TEXPACKS_UNPACKING && total) snprintf(value, sizeof value, "%llu%%", (unsigned long long)(done * 100 / total));
+    else if (st == TEXPACKS_UNPACKING) snprintf(value, sizeof value, "...");
+    // Test hook: TOTK_TEXPACK_SCALE=1 presses the button once, the first time this row is drawn (TOTK_MENU_TEST).
+    static bool test_scale;
+    bool press = !test_scale && getenv("TOTK_TEXPACK_SCALE") && *getenv("TOTK_TEXPACK_SCALE") == '1';
+    test_scale = true;
+    if ((opt_button("##tp_scale", UI_MENU_TP_SCALE, UI_MENU_TP_SCALE_DESC, value) || press) &&
+        st != TEXPACKS_UNPACKING && st != TEXPACKS_DONE)
+        texpacks_scale_start(hd->romfs, hd->name);
+    line[0] = 0;
+    if (st == TEXPACKS_UNPACKING)
+        snprintf(line, cap, menu_text(UI_MENU_TP_SCALING), (unsigned long long)done, (unsigned long long)total);
+    if (st == TEXPACKS_DONE) snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_DONE), state);
+    if (st == TEXPACKS_FAILED) snprintf(line, cap, menu_text(UI_MENU_TP_SCALE_FAILED), state);
+    if (line[0]) opt_text_str(line, st == TEXPACKS_FAILED);
 }
 
 // ---- Texture packs: the HD texture packs among the mods (texpacks.c), where to get the 4K pack and the import of its
@@ -2864,6 +3911,7 @@ static void tab_texpacks(float scale) {
         n++;
         if (m->hdpack_4k && (!hd || m->enabled)) hd = m;
     }
+    if (n) rows_texpacks_installed(line, desc);
     opt_group(UI_MENU_TP_HD_GROUP);
     if (!hd) {
         opt_text(UI_MENU_TP_HD_MISSING);
@@ -2871,6 +3919,7 @@ static void tab_texpacks(float scale) {
         snprintf(line, sizeof line, menu_text(hd->enabled ? UI_MENU_TP_HD_ON : UI_MENU_TP_HD_OFF), hd->name,
                  (unsigned long long)(hd->texture_grow_kib >> 10));
         opt_text_str(line);
+        texpacks_scale_rows(hd, line, sizeof line);
     }
     if (opt_button("##tp_get", UI_MENU_TP_GET, UI_MENU_TP_GET_DESC)) plat_open_url(TEXPACKS_HD_URL);
     uint64_t secs = 0;
@@ -2892,25 +3941,7 @@ static void tab_texpacks(float scale) {
     if (opt_button("##tp_import", UI_MENU_TP_IMPORT, UI_MENU_TP_IMPORT_DESC, value))
         texpacks_import_start(menu_text(UI_MENU_TP_TYPE));
     if (line[0]) opt_text_str(line, st == TEXPACKS_FAILED);
-
-    opt_group(UI_MENU_TP_INSTALLED_GROUP);
-    if (!n) opt_text(UI_MENU_TP_NONE);
-    for (int i = 0; i < mods_count(); i++) {
-        const ModInfo *m = mods_at(i);
-        if (!m->texture_grow_kib) continue;
-        char id[32];
-        snprintf(id, sizeof id, "##tp%d", m->id);
-        snprintf(desc, sizeof desc, menu_text(UI_MENU_TP_PACK_DESC), (unsigned long long)(m->texture_grow_kib >> 10));
-        if (opt_toggle_text(id, m->name, desc, m->enabled)) {
-            mods_set_enabled(i, !m->enabled);
-            opt_save_soon();
-        }
-        if (m->overridden) {
-            snprintf(line, sizeof line, menu_text(UI_MENU_TP_OVERRIDDEN), m->overridden);
-            opt_text_str(line, true);
-        }
-    }
-    if (mods_changed()) opt_text(UI_MENU_AFTER_RESTART);
+    if (!n) rows_texpacks_installed(line, desc);
     static uint64_t open_failed;   // plat_now_ns until which the button says it failed
     if (opt_button("##tp_open", UI_MENU_MODS_OPEN, UI_MENU_MODS_OPEN_DESC,
                    plat_now_ns() < open_failed ? menu_text(UI_MENU_ACTION_FAILED) : "")) {
@@ -2921,9 +3952,143 @@ static void tab_texpacks(float scale) {
 
     opt_group(UI_MENU_TP_MEMORY_GROUP);
     opt_text(UI_MENU_TP_MEMORY_NOTE);
-    opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 4096, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
+    // What this start asked of the texture heap against what it got (resolution.c res_tex_heap_status): a pack that
+    // gets less than it asks for runs out of room in play, and the game answers with its Blood Moon over and over.
+    {
+        uint64_t asked = 0, given = 0;
+        int why = res_tex_heap_status(&asked, &given);
+        if (asked && given >= asked) {
+            snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_OK), (unsigned long long)(asked >> 10));
+            opt_text_str(line);
+        } else if (asked) {
+            static const UiTextId reason[] = {UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_SLIDER,
+                                              UI_MENU_TP_SHORT_POOL32};
+            snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_SHORT), (unsigned long long)(given >> 10),
+                     (unsigned long long)(asked >> 10), (unsigned long long)((asked - given) >> 10));
+            opt_text_str(line, true);
+            opt_text(reason[why >= 0 && why < 4 ? why : RES_TEX_BUDGET]);
+        }
+    }
+    opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 6400, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
     static const UiTextId astc_bc[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
     opt_choice("TOTK_ASTC_BC", UI_MENU_ASTC_BC, astc_bc, 3, UI_MENU_ASTC_BC_DESC);
+    opt_end();
+}
+
+// One page's rows. The layout draws the page shown; the search index draws them all while opt_capture collects rows.
+static void draw_page(int tab, float scale) {
+    switch (tab) {
+    case TAB_DISPLAY: tab_display(scale); break;
+    case TAB_PERFORMANCE: tab_performance(scale); break;
+    case TAB_IMAGE: tab_image(scale); break;
+    case TAB_LIGHTING: tab_lighting(scale); break;
+    case TAB_COLOR: tab_color(scale); break;
+    case TAB_GAMEPLAY: tab_gameplay(scale); break;
+    case TAB_CAMERA: tab_camera(scale); break;
+    case TAB_CONTROLS: tab_controls(scale); break;
+    case TAB_KEYBINDS: tab_keybinds(scale); break;
+    case TAB_MODS: tab_mods(scale); break;
+    case TAB_TEXPACKS: tab_texpacks(scale); break;
+    case TAB_CHEATS:
+        if (tab_cheats(scale)) {
+            restart_rebuild = true;
+            ImGui::OpenPopup("##restart_confirm");
+        }
+        break;
+    case TAB_AMIIBO: tab_amiibo(scale); break;
+    case TAB_SOUND: tab_sound(scale); break;
+    case TAB_GENERAL: tab_general(scale); break;
+    case TAB_ADVANCED: tab_advanced(scale); break;
+    }
+}
+
+// ---- Find a setting: every page's rows as they would be drawn now (opt_capture), scored against the typed words
+// (ui/menu_search.cpp). A row a setting hides until another is set (the DLSS rows behind the upscaler, the HDR
+// brightness behind HDR) is found when it shows. The index is rebuilt while the field holds text, twice a second, so
+// the values shown stay current.
+struct SearchEntry { int tab; std::string key, label, group, desc, value, note; };
+static std::vector<SearchEntry> g_index;
+static int g_index_tab;
+static double g_index_time = -1;
+static char g_index_query[96];
+
+static void index_row(void *, const char *key, const char *label, const char *desc, const char *group,
+                      const char *value, const char *disabled) {
+    if (!label || !*label || !strcmp(key, "##sections")) return;
+    while (*label == ' ') label++;   // the indent of option rows under their mod
+    g_index.push_back({g_index_tab, key, label, group ? group : "", desc ? desc : "", value ? value : "",
+                       disabled ? disabled : ""});
+}
+
+static void search_index(float scale) {
+    g_index.clear();
+    // drawn far outside the screen, with no input and no background: the pages' own ImGui calls need a window
+    ImGui::SetNextWindowPos(ImVec2(-100000.0f, -100000.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(1200.0f, 800.0f), ImGuiCond_Always);
+    ImGui::Begin("##search_index", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground);
+    opt_capture(index_row, nullptr);
+    for (int t = 0; t < TAB_COUNT; t++) {
+        // the page itself, under its name and its former one, opens at its top
+        std::string old = kTabOldNames[t] < UI_TEXT_COUNT ? menu_text(kTabOldNames[t]) : "";
+        g_index.push_back({t, "", menu_text(kTabNames[t]), "", menu_text(UI_MENU_SEARCH_PAGE_DESC), "", old});
+        if (t == TAB_AMIIBO) continue;   // its own panes (ui/amiibo_page.cpp), not option rows
+        g_index_tab = t;
+        draw_page(t, scale);
+    }
+    opt_capture(nullptr, nullptr);
+    ImGui::End();
+}
+
+struct SearchHit { int score; int index; };
+
+static std::vector<SearchHit> search_hits(void) {
+    std::vector<SearchHit> hits;
+    for (int i = 0; i < (int)g_index.size(); i++) {
+        const SearchEntry &e = g_index[i];
+        std::string aliases = search_aliases(e.key.c_str());
+        if (e.key.empty() && !e.note.empty()) aliases += " " + e.note;   // a page's former name
+        int s = search_score(g_query, e.label.c_str(), aliases.c_str(), e.key.c_str(), e.group.c_str(),
+                             menu_text(kTabNames[e.tab]), e.desc.c_str());
+        if (e.key.empty() && s) s += 40;   // a page ahead of rows that only mention it
+        if (s) hits.push_back({s, i});
+    }
+    std::stable_sort(hits.begin(), hits.end(), [](const SearchHit &a, const SearchHit &b) { return a.score > b.score; });
+    if (hits.size() > 60) hits.resize(60);
+    return hits;
+}
+
+static void search_open(int index) {
+    const SearchEntry &e = g_index[index];
+    go_to(e.tab, e.key.c_str());
+    if (e.key.empty()) g_focus_page = e.tab;   // a page: its first row
+}
+
+// The results in place of the page: each row names its page and section under the value and opens that row; Back
+// from there returns to these results.
+static void draw_results(float scale, bool enter) {
+    opt_begin("##search", scale);
+    // while typing, and on new words, the description is the top result's
+    static char shown_for[sizeof g_query];
+    if (g_typing || strcmp(shown_for, g_query)) opt_desc_follow_first();
+    snprintf(shown_for, sizeof shown_for, "%s", g_query);
+    std::vector<SearchHit> hits = search_hits();
+    if (hits.empty()) opt_text(UI_MENU_SEARCH_NONE);
+    if (enter && !hits.empty()) search_open(hits[0].index);
+    static char desc[2048], where[256];
+    for (size_t r = 0; r < hits.size(); r++) {
+        const SearchEntry &e = g_index[hits[r].index];
+        char id[24];
+        snprintf(id, sizeof id, "##sr%u", (unsigned)r);
+        if (e.group.empty()) snprintf(where, sizeof where, "%s", menu_text(kTabNames[e.tab]));
+        else snprintf(where, sizeof where, "%s \xE2\x80\xBA %s", menu_text(kTabNames[e.tab]), e.group.c_str());
+        int k = snprintf(desc, sizeof desc, "%s\n\n%s", e.desc.c_str(), where);
+        if (!e.note.empty() && !e.key.empty() && k > 0 && k < (int)sizeof desc)
+            snprintf(desc + k, sizeof desc - k, "\n\n%s", e.note.c_str());   // why the row is greyed out
+        if (opt_text_row(id, e.label.c_str(), e.value.c_str(), where, desc, false) == 2) search_open(hits[r].index);
+    }
     opt_end();
 }
 
@@ -2933,6 +4098,12 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // the game behind the menu, darkened; a background picture brings its own darkening (menu_bg_dim) instead
     if (!menu_bg_shown())
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 120));
+    // the search index, in a window of its own, from the text the field held at the end of the last frame
+    if (g_query[0] && (strcmp(g_index_query, g_query) || ImGui::GetTime() - g_index_time > 0.5)) {
+        search_index(scale);
+        snprintf(g_index_query, sizeof g_index_query, "%s", g_query);
+        g_index_time = ImGui::GetTime();
+    }
     float ww = fminf(w * 0.88f, 1400 * scale), wh = fminf(h * 0.86f, 820 * scale);
     ImGui::SetNextWindowPos(ImVec2(w * 0.5f, h * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
@@ -2940,21 +4111,48 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
                                         ImGuiWindowFlags_NoSavedSettings);
     const ImGuiStyle &st = ImGui::GetStyle();
     const bool light_ui = style_is_light(st);
+    const bool rk_ui = g_style_theme == MENU_THEME_RK;   // the logo theme's own warning and button colours
+    g_modal = GImGui->OpenPopupStack.Size > 0;
     ImGui::TextColored(st.Colors[ImGuiCol_TabSelectedOverline], "%s", menu_text(UI_MENU_TITLE));
-    // The port and game version used to sit right-aligned on this line. It moved to a General row: the tab strip needs
-    // the whole width to keep thirteen tabs on two rows, and a version is something you look up, not something you read
-    // every time the menu opens.
+    // The title line: the menu's name, how to move about, and the search field on the right. The version is a General
+    // row: something you look up, not something you read every time the menu opens.
+    bool search_enter = false;
+    {
+        const float field_w = fminf(360 * scale, ImGui::GetContentRegionAvail().x * 0.4f);
+        ImGui::SameLine(0, st.ItemSpacing.x * 4);
+        ImGui::TextDisabled("%s", menu_text(UI_MENU_NAV_HINT));
+        ImGui::SameLine(ImGui::GetWindowWidth() - st.WindowPadding.x - field_w);
+        ImGui::SetNextItemWidth(field_w);
+        const bool ctrl_f = ImGui::IsKeyDown(ImGuiKey_LeftCtrl) && ImGui::IsKeyPressed(ImGuiKey_F, false);
+        if ((ctrl_f || g_search_focus) && !g_modal) ImGui::SetKeyboardFocusHere();
+        g_search_focus = false;
+        // never the cursor's place when the menu opens: that is the page's first row (Enter there would start typing)
+        ImGui::PushItemFlag(ImGuiItemFlags_NoNavDefaultFocus, true);
+        search_enter = ImGui::InputTextWithHint("##find", menu_text(UI_MENU_SEARCH_HINT), g_query, sizeof g_query,
+                                                ImGuiInputTextFlags_EnterReturnsTrue |
+                                                    ImGuiInputTextFlags_EscapeClearsAll);
+        ImGui::PopItemFlag();
+        g_typing = ImGui::IsItemActive();
+    }
 
-    int step = g_modal || binds_modal() || opt_entry_active() || opt_list_open()                         ? 0
+    int step = g_modal || g_typing || binds_modal() || opt_entry_active() || opt_list_open()             ? 0
              : ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) || ImGui::IsKeyPressed(ImGuiKey_E, false) ? 1
              : ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) || ImGui::IsKeyPressed(ImGuiKey_Q, false) ? -1
                                                                                                          : 0;
-    if (step) g_tab_request = (g_tab + step + TAB_COUNT) % TAB_COUNT;
-    if (g_tab_request >= 0) {                    // an L/R step, a jump from another tab, or the screenshot hook
+    if (step) {
+        g_tab_request = (g_tab + step + TAB_COUNT) % TAB_COUNT;
+        g_query[0] = 0;   // stepping pages leaves the results
+    }
+    if (g_tab_request >= 0) {                    // an L/R step, the rail, a jump or Back, or the screenshot hook
+        if (!g_searching && g_tab_request != g_tab)
+            snprintf(g_page_key[g_tab], sizeof g_page_key[g_tab], "%s", opt_focused_key());
         g_tab = g_tab_request;
-        g_focus_page = g_tab_request;            // the new page's first row takes the cursor
+        g_focus_page = g_tab_request;            // the new page's first row takes the cursor, unless one is asked for
+        if (!g_jump && g_page_key[g_tab][0]) opt_focus_key(g_page_key[g_tab]);   // the row it was left on
+        g_jump = false;
         g_tab_request = -1;
     }
+    const bool searching = g_query[0] != 0;
 
     float bottom = ImGui::GetFrameHeight() + st.ItemSpacing.y * 2;
     // The tabs are a rail down the left edge, stacked, so every tab stays visible whatever the window
@@ -2972,8 +4170,8 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // Four groups, so the rail is not one flat list: a label sits above the first tab of each. The buttons
     // are sized from what is left above Continue and Quit, so the rail can never grow into them.
     static const struct { int tab; UiTextId label; } kRailGroups[] = {
-        {TAB_SCREEN, UI_MENU_GROUP_GRAPHICS}, {TAB_CAMERA, UI_MENU_GROUP_CAMERA},
-        {TAB_CONTROLS, UI_MENU_GROUP_SYSTEM}, {TAB_AMIIBO, UI_MENU_GROUP_EXTRAS}};
+        {TAB_DISPLAY, UI_MENU_GROUP_GRAPHICS}, {TAB_GAMEPLAY, UI_MENU_GROUP_PLAY},
+        {TAB_MODS, UI_MENU_GROUP_CONTENT}, {TAB_SOUND, UI_MENU_GROUP_SYSTEM}};
     enum { RAIL_GROUPS = sizeof kRailGroups / sizeof *kRailGroups };
     const float rail_space = ImGui::GetContentRegionAvail().y - bottom - RAIL_GROUPS * ImGui::GetTextLineHeight() -
                              (TAB_COUNT - 1) * 2 * scale;
@@ -2988,14 +4186,14 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
             gi++;
         }
         ImGui::SetCursorPosX(page_at.x);   // each button starts the rail column anew, on its own line
-        const bool active = (k == g_tab);
+        const bool active = (k == g_tab) && !searching;
         ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[active ? ImGuiCol_TabSelected : ImGuiCol_Tab]);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, st.Colors[ImGuiCol_TabHovered]);
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, st.Colors[ImGuiCol_TabSelected]);
         ImGui::PushID(1000 + k);
         if (ImGui::Button(menu_text(kTabNames[k]), ImVec2(rail_w, rail_btn_h))) {
-            g_tab = k;
-            g_focus_page = k;
+            g_tab_request = k;   // taken at the next layout, with the page's remembered row
+            g_query[0] = 0;
         }
         ImGui::PopID();
         ImGui::PopStyleColor(3);
@@ -3012,29 +4210,16 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         // only, so behind a second child level the rows scrolled out above the tabs won D-pad moves from the
         // buttons and the tabs (up from "Continue" went to the tabs, down from the tabs to "Continue")
         opt_reserve_bottom(bottom);
-        switch (g_tab) {
-        case TAB_SCREEN: tab_screen(scale); break;
-        case TAB_LIGHTING: tab_lighting(scale); break;
-        case TAB_AA: tab_aa(scale); break;
-        case TAB_COLOR: tab_color(scale); break;
-        case TAB_CAMERA: tab_camera(scale); break;
-        case TAB_FREECAM: tab_freecam(scale); break;
-        case TAB_MODS: tab_mods(scale); break;
-        case TAB_TEXPACKS: tab_texpacks(scale); break;
-        case TAB_SOUND: tab_sound(scale); break;
-        case TAB_CONTROLS: tab_controls(scale); break;
-        case TAB_KEYBINDS: tab_keybinds(scale); break;
-        case TAB_AMIIBO: tab_amiibo(scale); break;
-        case TAB_GENERAL: tab_general(scale); break;
-        case TAB_CHEATS:
-            if (tab_cheats(scale)) {
-                restart_rebuild = true;
-                ImGui::OpenPopup("##restart_confirm");
-            }
-            break;
-        case TAB_ADVANCED: tab_advanced(scale); break;
-        case TAB_QOL: tab_qol(scale); break;
+        if (searching && strcmp(g_index_query, g_query)) {   // typed this frame
+            ImVec2 at = ImGui::GetCursorPos();
+            search_index(scale);
+            ImGui::SetCursorPos(at);
+            snprintf(g_index_query, sizeof g_index_query, "%s", g_query);
+            g_index_time = ImGui::GetTime();
         }
+        if (searching) draw_results(scale, search_enter);
+        else draw_page(g_tab, scale);
+        g_searching = searching;
     }
     opt_reserve_right(0.0f);   // the rail is this window's, not the page's; nothing else keeps that column free
 
@@ -3043,17 +4228,17 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     float y = ImGui::GetCursorPosY();
     if (!cfg_last_save_ok()) {   // stays until a save succeeds; the settings hold for the session
         ImGui::SetCursorPosY(y + st.FramePadding.y);
-        ImGui::TextColored(light_ui ? ImVec4(0.72f, 0.14f, 0.10f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s",
+        ImGui::TextColored(rk_ui ? pal_col(0xE4BEA9) : light_ui ? ImVec4(0.72f, 0.14f, 0.10f, 1) : ImVec4(0.95f, 0.45f, 0.35f, 1), "%s",
                            menu_text(UI_MENU_SAVE_FAILED));
     }
     const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT), *restart = menu_text(UI_MENU_RESTART);
     float bw = fmaxf(ImGui::CalcTextSize(cont).x, ImGui::CalcTextSize(quit).x);
     bw = fmaxf(bw, ImGui::CalcTextSize(restart).x) + st.FramePadding.x * 4;
     float right = ImGui::GetWindowWidth() - st.WindowPadding.x;
-    const ImVec4 danger_bg = light_ui ? ImVec4(0.86f, 0.76f, 0.74f, 1) : ImVec4(0.15f, 0.10f, 0.10f, 1);
-    const ImVec4 danger_hov = light_ui ? ImVec4(0.80f, 0.64f, 0.61f, 1) : ImVec4(0.32f, 0.15f, 0.13f, 1);
-    const ImVec4 danger_act = light_ui ? ImVec4(0.73f, 0.54f, 0.50f, 1) : ImVec4(0.40f, 0.18f, 0.15f, 1);
-    const ImVec4 danger_txt = light_ui ? ImVec4(0.48f, 0.12f, 0.10f, 1) : ImVec4(0.88f, 0.62f, 0.56f, 1);
+    const ImVec4 danger_bg = rk_ui ? pal_col(0x2F1B0F) : light_ui ? ImVec4(0.86f, 0.76f, 0.74f, 1) : ImVec4(0.15f, 0.10f, 0.10f, 1);
+    const ImVec4 danger_hov = rk_ui ? pal_col(0x55311C) : light_ui ? ImVec4(0.80f, 0.64f, 0.61f, 1) : ImVec4(0.32f, 0.15f, 0.13f, 1);
+    const ImVec4 danger_act = rk_ui ? pal_col(0xBE815D) : light_ui ? ImVec4(0.73f, 0.54f, 0.50f, 1) : ImVec4(0.40f, 0.18f, 0.15f, 1);
+    const ImVec4 danger_txt = rk_ui ? pal_col(0xFFFFFF) : light_ui ? ImVec4(0.48f, 0.12f, 0.10f, 1) : ImVec4(0.88f, 0.62f, 0.56f, 1);
     // Continue is the action people mean and sits on the edge; Quit and Restart are muted, ask first, and sit a gap
     // away. Side by side in the same style, a mistimed press closed the game. Restart is the button a setting's
     // "after restart" note leads to, so it is here on every tab.
@@ -3079,35 +4264,62 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // The bottom row's Restart now and the tabs' own (the prompts note, the cheats rebuild) open one popup; it is
     // drawn here for every tab, so the button works wherever the player is.
     restart_confirm();
-    if (ImGui::BeginPopupModal("##quit_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    // Like the other confirmations: the safe choice first with the cursor on it, Esc / B cancel.
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("##quit_confirm", nullptr,
+                               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted(menu_text(UI_MENU_QUIT_CONFIRM));
         ImGui::Spacing();
+        bool close = ImGui::Button(cont, ImVec2(150 * scale, 0));
+        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
         ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
         if (ImGui::Button(quit, ImVec2(150 * scale, 0))) {
-            ImGui::CloseCurrentPopup();
+            close = true;
             gfx_window_request_close();
         }
         ImGui::PopStyleColor(2);
-        ImGui::SameLine();
-        if (ImGui::Button(cont, ImVec2(150 * scale, 0))) ImGui::CloseCurrentPopup();
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+            close = true;
+        if (close) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
-    // Esc / B cancels a typed entry or closes an open list first
-    bool was_modal = g_modal || binds_modal() || opt_entry_active() || opt_list_open();
-    if (g_tab != TAB_ADVANCED && g_tab != TAB_CONTROLS && !ImGui::IsPopupOpen("##restart_confirm")) g_modal = false;
-    if (!was_modal && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
-        set_open(0);
+    // Esc / B: a typed entry, an open list, a confirmation or the search field take it first (the field clears itself);
+    // then the results close, then Back undoes the last jump, and only then the menu closes
+    bool was_modal = g_modal || g_typing || binds_modal() || opt_entry_active() || opt_list_open();
+    if (!was_modal && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
+        if (g_query[0]) g_query[0] = 0;
+        else if (!nav_back()) set_open(0);
+    }
     ImGui::End();
 }
 
 // a changed setting still waits for its write to totk.ini (opt_save_tick) or for its folders to start (folders_tick)
 static int g_save_pending;
 
+// When a 1440p copy of the 4K pack is done (texpacks.c scale_main), the 4K pack is switched off once and totk.ini
+// written, so the two do not both load at the next start (with both on, the 4K pack's files win). Runs on every
+// frame, open menu or not: the copy takes a while, and the player may have left the Texture packs tab or closed the
+// menu before it ends.
+static void menu_texpacks_frame(void) {
+    static bool switched;
+    if (switched || texpacks_scale_state(nullptr, 0, nullptr, nullptr) != TEXPACKS_DONE) return;
+    switched = true;
+    for (int i = 0; i < mods_count(); i++) {
+        const ModInfo *m = mods_at(i);
+        if (m->hdpack_4k && m->enabled) {
+            mods_set_enabled(i, 0);
+            rt_log("texpacks: %s switched off; its 1440p copy loads at the next start", m->name);
+        }
+    }
+    opt_save_soon();
+    g_save_pending = 1;   // closed menu: written on the next frame; open: by opt_save_tick
+}
+
 // ---- the performance overlay (TOTK_PERF_OVERLAY), in the top right corner. "fps": the frame rate over the presents of
-// the last half second. "full": a panel of perfmon.c's numbers, in the style of SavageWindRecomp's perf_overlay_draw
-// (menu.mm): the machine's load and temperatures, the frame rate and frame times with a graph, the render thread's waits.
-// Off, it costs a cfg_version load per present.
+// the last half second. "full": a panel of perfmon.c's numbers: the machine's load and temperatures, the frame rate and
+// frame times with a graph, the render thread's waits and the picture chain. Off, it costs a cfg_version load per present.
 static unsigned g_perf_ver = ~0u;
 static int g_perf_mode;                  // 0 off, 1 fps, 2 full
 static std::atomic<int> g_perf_save;     // F10 changed the mode: totk.ini is written on the present thread
@@ -3169,6 +4381,13 @@ extern "C" void menu_prof_export_csv(void) {
 
 extern "C" void menu_bench_toggle(void) {
     bench_toggle();
+}
+
+// Ctrl+F8 and the Advanced tab's button: the menu closes first, so the report's screenshot shows the game.
+extern "C" void menu_problem_report(void) {
+    int was_open = menu_is_open();
+    if (was_open) set_open(0);
+    problem_report_request(was_open);
 }
 
 // The device the game renders on, for perfmon's GPU counters (by LUID), NVML (by name) and ADL (by PCI bus, else
@@ -3340,16 +4559,16 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
     PerfStats s;
     perfmon_snapshot(&s);
     ImGui::SetNextWindowPos(ImVec2(w - 12 * scale, 12 * scale), ImGuiCond_Always, ImVec2(1, 0));
-    ImGui::SetNextWindowBgAlpha(0.6f);
+    ImGui::SetNextWindowBgAlpha(0.55f);
     ImGui::Begin("##perf", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                                         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
                                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
     // under the menu while it is open (the settings stay readable), else over everything
     if (g_open.load(std::memory_order_relaxed)) ImGui::BringWindowToDisplayBack(ImGui::GetCurrentWindow());
     else ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    ImGui::SetWindowFontScale(0.72f);
-    const ImVec4 gpu_c(0.55f, 0.83f, 0.31f, 1), cpu_c(0.18f, 0.59f, 0.80f, 1), ram_c(0.80f, 0.45f, 0.70f, 1),
-        fps_c(0.95f, 0.95f, 0.95f, 1), wait_c(0.93f, 0.76f, 0.33f, 1), pic_c(0.62f, 0.70f, 0.95f, 1);
+    ImGui::SetWindowFontScale(0.75f);
+    const ImVec4 gpu_c(0.45f, 0.80f, 0.55f, 1), cpu_c(0.40f, 0.65f, 0.95f, 1), ram_c(0.85f, 0.55f, 0.80f, 1),
+        fps_c(0.92f, 0.93f, 0.95f, 1), wait_c(0.87f, 0.58f, 0.30f, 1), pic_c(0.58f, 0.68f, 0.92f, 1);
     // the port version and the game update first, so a screenshot in a bug report carries both; formatted once per
     // menu language
     static char ver[96];
@@ -3358,7 +4577,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         ver_fmt = menu_text(UI_MENU_VERSION);
         char game[16];
         snprintf(game, sizeof game, "%d.%d.%d", rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10);
-        snprintf(ver, sizeof ver, ver_fmt, rt_port_version, game);
+        snprintf(ver, sizeof ver, ver_fmt, rt_port_label, game);
     }
     ImGui::TextDisabled("%s", ver);
     if (ImGui::BeginTable("##perft", 4, ImGuiTableFlags_SizingFixedFit)) {
@@ -3402,11 +4621,11 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         ImGui::TableNextColumn();
         ImGui::EndTable();
     }
-    float top = s.frame_ms_max > 50 ? s.frame_ms_max : 50;
+    float top = s.frame_ms_max > 40 ? s.frame_ms_max : 40;
     // as wide as the panel the tables size; the plot does not count toward that width, so the panel can still shrink
     ImGuiWindow *win = ImGui::GetCurrentWindow();
     float max_x = win->DC.CursorMaxPos.x;
-    ImGui::PlotLines("##ft", s.frame_ms, PERF_HISTORY, 0, nullptr, 0, top, ImVec2(-FLT_MIN, 48 * scale));
+    ImGui::PlotLines("##ft", s.frame_ms, PERF_HISTORY, 0, nullptr, 0, top, ImVec2(-FLT_MIN, 44 * scale));
     win->DC.CursorMaxPos.x = max_x;
     // per frame, averaged over the last half second; the labels' column stretches, so the numbers end at the panel's
     // right edge, and the table still asks for no more than its widest label and number
@@ -3553,7 +4772,7 @@ static void perf_pipeline_draw(const MenuTarget *t, float scale) {
     res_sizes(out, scene);
     ImGui::TextColored(ImVec4(0.98f, 0.85f, 0.42f, 1.0f), "PIPELINE PROFILER");
     ImGui::SameLine();
-    ImGui::TextDisabled("v%s · %d.%d.%d · %ux%u (scene %ux%u)", rt_port_version,
+    ImGui::TextDisabled("v%s · %d.%d.%d · %ux%u (scene %ux%u)", rt_port_label,
                         rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10,
                         out[0], out[1], scene[0], scene[1]);
 
@@ -3709,8 +4928,17 @@ static void perf_draw(const MenuTarget *t, float scale) {
 // out in its last half second (quick save's "Game saved", quicksave.c). Any thread sets it; the overlay draws it.
 static std::atomic<int> g_toast_text{-1};
 static std::atomic<uint64_t> g_toast_until{0};
+static std::atomic<bool> g_toast_has_value{false};
+static std::atomic<double> g_toast_value{0.0};   // formatted into the text when g_toast_has_value (menu_toast_value)
 extern "C" void menu_toast(int text, int ms) {
     g_toast_until.store(plat_now_ns() + (uint64_t)(ms > 0 ? ms : 1) * 1000000ull, std::memory_order_relaxed);
+    g_toast_has_value.store(false, std::memory_order_relaxed);
+    g_toast_text.store(text, std::memory_order_release);
+}
+extern "C" void menu_toast_value(int text, double value, int ms) {
+    g_toast_until.store(plat_now_ns() + (uint64_t)(ms > 0 ? ms : 1) * 1000000ull, std::memory_order_relaxed);
+    g_toast_value.store(value, std::memory_order_relaxed);
+    g_toast_has_value.store(true, std::memory_order_relaxed);
     g_toast_text.store(text, std::memory_order_release);
 }
 
@@ -3726,6 +4954,11 @@ static void toast_draw(const MenuTarget *t, float scale) {
     double left_ms = (until - now) / 1e6;
     float a = left_ms < 500 ? (float)(left_ms / 500) : 1.0f;
     const char *text = ui_text((UiTextId)id);
+    char formatted[128];
+    if (g_toast_has_value.load(std::memory_order_relaxed)) {
+        snprintf(formatted, sizeof formatted, text, g_toast_value.load(std::memory_order_relaxed));
+        text = formatted;
+    }
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     ImFont *font = ImGui::GetFont();
     float size = ImGui::GetFontSize() * 1.25f, pad = 10 * scale;
@@ -3822,6 +5055,74 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 240), text);
 }
 
+// ---- the armor sets' list (armor_sets.c): for ARMOR_SHOW_NS after a set goes on, at the right edge of the picture,
+// every saved set with its defense, effects and set bonus; the one Link wears now is lit, and pieces no longer in the
+// inventory are named in the warning colour.
+#define ARMOR_SHOW_NS 3500000000ull
+
+static bool armor_overlay_live(void) {
+    uint64_t at = armor_sets_shown_ns();
+    return at && plat_now_ns() - at < ARMOR_SHOW_NS && armor_sets_live();
+}
+
+static void armor_overlay_draw(const MenuTarget *t, float scale) {
+    if (!armor_overlay_live()) return;
+    float age = (float)((plat_now_ns() - armor_sets_shown_ns()) / 1e9), a = age > 3.0f ? (3.5f - age) / 0.5f : 1.0f;
+    ArmorState st;
+    armor_sets_state(&st);
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImFont *font = ImGui::GetFont();
+    float size = ImGui::GetFontSize(), small = size * 0.8f, pad = 8 * scale, gap = 4 * scale;
+    struct Row { char title[ARMOR_TEXT + 16], detail[512], missing[ARMOR_TEXT * 2]; bool worn; };
+    static Row rows[ARMOR_SETS];
+    int n = 0;
+    float w = 0;
+    for (int i = 0; i < ARMOR_SETS; i++) {
+        const ArmorSetState *ss = &st.sets[i];
+        if (!ss->used) continue;
+        Row &r = rows[n++];
+        char name[ARMOR_TEXT];
+        armor_sets_title(&st, i, name, sizeof name);
+        snprintf(r.title, sizeof r.title, "%d  %s", i + 1, name);
+        armor_summary(ss, r.detail, sizeof r.detail);
+        r.missing[0] = 0;
+        for (int p = 0; p < ARMOR_PARTS; p++) {
+            if (!ss->set.actor[p][0] || !st.known || ss->owned[p]) continue;
+            ArmorPiece pc;
+            armor_piece(ss->set.actor[p], &pc);
+            size_t len = strlen(r.missing);
+            snprintf(r.missing + len, sizeof r.missing - len, "%s%s", len ? ", " : "", pc.name);
+        }
+        if (r.missing[0]) {
+            size_t len = strlen(r.missing);
+            snprintf(r.missing + len, sizeof r.missing - len, ": %s", menu_text(UI_MENU_ARMOR_MISSING));
+        }
+        r.worn = ss->worn;
+        w = std::max(w, font->CalcTextSizeA(size, FLT_MAX, 0, r.title).x);
+        w = std::max(w, font->CalcTextSizeA(small, FLT_MAX, 0, r.detail).x);
+        w = std::max(w, font->CalcTextSizeA(small, FLT_MAX, 0, r.missing).x);
+    }
+    if (!n) return;
+    float h = 0;
+    for (int i = 0; i < n; i++) h += size + small + (rows[i].missing[0] ? small : 0) + gap;
+    float x = t->width - w - 2 * pad - 24 * scale, y = (t->height - h) / 2;
+    dl->AddRectFilled(ImVec2(x - pad, y - pad), ImVec2(x + w + pad, y + h + pad), IM_COL32(0, 0, 0, (int)(170 * a)),
+                      6 * scale);
+    for (int i = 0; i < n; i++) {
+        const Row &r = rows[i];
+        ImU32 title = r.worn ? IM_COL32(255, 214, 90, (int)(255 * a)) : IM_COL32(255, 255, 255, (int)(235 * a));
+        dl->AddText(font, size, ImVec2(x, y), title, r.title);
+        y += size;
+        dl->AddText(font, small, ImVec2(x, y), IM_COL32(200, 200, 200, (int)(220 * a)), r.detail);
+        y += small;
+        if (r.missing[0]) {
+            dl->AddText(font, small, ImVec2(x, y), IM_COL32(255, 120, 100, (int)(235 * a)), r.missing);
+            y += small;
+        }
+        y += gap;
+    }
+}
+
 // ---- Link coordinates (TOTK_COORDS): the live player position in the top left, refreshed five times a second
 extern "C" int frame_step_player_pos(float xyz[3]);
 
@@ -3830,68 +5131,98 @@ static bool coords_live(void) {
     return v && strcmp(v, "0");
 }
 
-// ---- the live position feed (TOTK_COORDS_FEED): the same position, written for the ZGW companion app's Live tab
-// five times a second, so the picture can stay clean with Link coordinates off. The app reads the file and needs no
-// screen capture. JSON, one line, replaced atomically on a dedicated background worker (never on the present thread, and
-// without fsync/write-through, so it never stalls presentation or hammers the disk); t is the port's monotonic clock.
-static const char *coords_feed_path(void) {
-    static char path[1024];
-    static int built;
-    if (built) return path;
-    char base[768];   // plat_getenv gives 0 for an unset, empty or too long variable
-#ifdef _WIN32
-    if (!plat_getenv("LOCALAPPDATA", base, sizeof base)) snprintf(base, sizeof base, ".");
-    snprintf(path, sizeof path, "%s\\TotK Recomp\\live-position.json", base);
-#else
-    if (!plat_getenv("XDG_RUNTIME_DIR", base, sizeof base)) snprintf(base, sizeof base, "/tmp");
-    snprintf(path, sizeof path, "%s/totk-recomp-live-position.json", base);
-#endif
-    built = 1;
-    return path;
-}
+// The map can request the same feed as TOTK_COORDS_FEED without changing that setting. Only the worker touches
+// files. The present thread samples the position and publishes it to the worker without waiting.
+static std::atomic<bool> g_coords_attached{false};
 
 static struct {
     PlatMutex lock;
     PlatCond wake;
-    bool started;
     bool pending;
+    bool permanent;
     char text[192];
     size_t len;
 } g_coords_feed = {PLAT_MUTEX_INIT, PLAT_COND_INIT, false, false, "", 0};
 
+// installer/companion/api_map.py renew_live writes a fixed version tag and a little-endian Unix millisecond
+// timestamp. The game sets the lifetime itself. Stale, future, malformed or missing requests grant no access.
+static bool coords_requested(const char *request) {
+    if (!request[0] || plat_fs_kind(request) != PLAT_FS_FILE) return false;
+    PlatFile *file = plat_file_open_shared(request);
+    if (!file) return false;
+    uint8_t bytes[17];
+    int64_t n = plat_file_pread(file, bytes, sizeof bytes, 0);
+    plat_file_close(file);
+    if (n != 16 || memcmp(bytes, "TOTKLIV1", 8)) return false;
+    uint64_t sent;
+    memcpy(&sent, bytes + 8, sizeof sent);
+    uint64_t now = plat_unix_time_ns() / 1000000;
+    return sent <= now && now - sent < 5000;
+}
+
 static void coords_feed_worker(void *) {
-    const char *path = coords_feed_path();
-    int dir_made = 0, told = 0;
+    char base[768], feed[1024], local[1024] = {}, request[1100] = {};
+#ifdef _WIN32
+    bool user_dir = plat_getenv("LOCALAPPDATA", base, sizeof base) != 0;
+    snprintf(feed, sizeof feed, "%s\\TotK Recomp\\live-position.json", user_dir ? base : ".");
+    if (user_dir) snprintf(local, sizeof local, "%s", feed);
+#else
+    bool user_dir = plat_getenv("XDG_RUNTIME_DIR", base, sizeof base) != 0;
+    snprintf(feed, sizeof feed, "%s/totk-recomp-live-position.json", user_dir ? base : "/tmp");
+    // Keep /tmp for older consumers of the manually enabled feed. Another user must not be able to attach
+    // through a predictable shared path when the desktop has no XDG runtime directory.
+    if (user_dir) snprintf(local, sizeof local, "%s", feed);
+    else if (plat_getenv("HOME", base, sizeof base))
+        snprintf(local, sizeof local, "%s/.local/state/totk-recomp/live-position.json", base);
+#endif
+    if (local[0]) snprintf(request, sizeof request, "%s.request", local);
+    bool told = false, attached = false;
+    const char *last_path = nullptr;
+    uint64_t next_check = 0;
     for (;;) {
+        uint64_t now = plat_now_ms();
+        if (now >= next_check) {
+            attached = coords_requested(request);
+            g_coords_attached.store(attached, std::memory_order_relaxed);
+            next_check = now + 500;
+        }
         char buf[192];
-        size_t len = 0;
         plat_mutex_lock(&g_coords_feed.lock);
-        while (!g_coords_feed.pending) plat_cond_wait(&g_coords_feed.wake, &g_coords_feed.lock);
-        len = g_coords_feed.len;
+        if (!g_coords_feed.pending) {
+            plat_cond_wait_ms(&g_coords_feed.wake, &g_coords_feed.lock, (uint32_t)(next_check - now));
+            plat_mutex_unlock(&g_coords_feed.lock);
+            continue;
+        }
+        size_t len = g_coords_feed.len;
+        bool permanent = g_coords_feed.permanent;
         memcpy(buf, g_coords_feed.text, len);
         g_coords_feed.pending = false;
         plat_mutex_unlock(&g_coords_feed.lock);
 
-        if (!dir_made) {
+        if (!permanent && !attached) continue;
+        const char *path = permanent ? feed : local;
+        if (path != last_path) {
             char dir[1024];
             snprintf(dir, sizeof dir, "%s", path);
-            char *cut = strrchr(dir, '/');
-#ifdef _WIN32
-            char *bs = strrchr(dir, '\\');
-            if (!cut || (bs && bs > cut)) cut = bs;
-#endif
+            char *cut = plat_last_sep(dir);
             if (cut) *cut = 0, plat_file_mkdir_p(dir);
-            dir_made = 1;
+            last_path = path;
         }
         if (!plat_file_write_volatile(path, buf, len) && !told) {
-            told = 1;
+            told = true;
             rt_log("coords: cannot write the live position feed %s", path);
         }
     }
 }
 
 static void coords_feed_tick(void) {
-    if (!cfg_bool("TOTK_COORDS_FEED")) return;
+    static bool started;
+    if (!started) {
+        started = plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0);
+        if (!started) return;
+    }
+    bool permanent = cfg_bool("TOTK_COORDS_FEED");
+    if (!permanent && !g_coords_attached.load(std::memory_order_relaxed)) return;
     static uint64_t last_sample, last_push;
     static float last_xyz[3];
     static int have_last;
@@ -3911,13 +5242,7 @@ static void coords_feed_tick(void) {
                      (unsigned long long)plat_now_ms(), xyz[0], xyz[1], xyz[2]);
     if (n <= 0 || n >= (int)sizeof text) return;
     if (!plat_mutex_trylock(&g_coords_feed.lock)) return;   // never block the present thread
-    if (!g_coords_feed.started) {
-        if (!plat_thread_spawn(coords_feed_worker, nullptr, "coords-feed", 0)) {
-            plat_mutex_unlock(&g_coords_feed.lock);
-            return;
-        }
-        g_coords_feed.started = true;
-    }
+    g_coords_feed.permanent = permanent;
     memcpy(g_coords_feed.text, text, (size_t)n);
     g_coords_feed.len = (size_t)n;
     g_coords_feed.pending = true;
@@ -3954,6 +5279,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     update_tick();   // the toast when a background update download is ready
     cheats_frame(frame);   // the data cheats and the buttons of the cheats that need them held
     native_cheats_frame();   // the port's own switches: a setting changed outside the menu, followed
+    menu_texpacks_frame();
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
     if (g_perf_save.exchange(0)) cfg_save();
@@ -3971,7 +5297,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames()) {
+        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live()) {
             return 0;
         }
     }
@@ -3985,8 +5311,13 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     // Check if amiibo page requested font rebuild (e.g., after refreshing directory with new files)
     bool amiibo_rebuild = amiibo_check_font_rebuild();
     // The atlas also follows the menu language: fonts_up merges that language's system font first, so its glyphs win
-    // on the code points two fonts share. A string compare per menu frame; the game's frame path never gets here.
-    bool font_stale = g_font_scale != scale || strcmp(g_font_lang, menu_text_lang()) != 0;
+    // on the code points two fonts share; and the base font follows TOTK_MENU_FONT (g_font_file records the file the
+    // atlas was built for, a refused one included, so a bad file does not rebuild every frame). A string compare per
+    // menu frame; the game's frame path never gets here.
+    const char *font_cfg = cfg_value("TOTK_MENU_FONT");
+    if (!font_cfg) font_cfg = "";
+    bool font_stale = g_font_scale != scale || strcmp(g_font_lang, menu_text_lang()) != 0 ||
+                      strcmp(g_font_file, font_cfg) != 0;
     if (!vk_up(t) || ((font_stale || amiibo_rebuild) && !fonts_up(scale))) {
         rt_log("menu: Dear ImGui Vulkan back end set-up failed; the menu stays closed");
         g_failed.store(1);
@@ -3994,12 +5325,17 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         return 0;
     }
     int theme = menu_theme_current();
-    if (g_style_scale != scale || g_style_theme != theme) {
+    // The custom theme draws from TOTK_MENU_COLORS, which the colour rows edit in place: rebuild the style whenever
+    // the cfg changed under it (cfg_version bumps on every cfg_set), not only on a theme or scale change.
+    unsigned cfg_ver = cfg_version();
+    if (g_style_scale != scale || g_style_theme != theme ||
+        (theme == MENU_THEME_CUSTOM && g_style_cfg_ver != cfg_ver)) {
         style_init(g_base_style, theme);
         ImGui::GetStyle() = g_base_style;
         ImGui::GetStyle().ScaleAllSizes(scale);
         g_style_scale = scale;
         g_style_theme = theme;
+        g_style_cfg_ver = cfg_ver;
     }
     list_gpus(t->instance);
     ImGuiIO &io = ImGui::GetIO();
@@ -4034,6 +5370,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     perf_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
+    armor_overlay_draw(t, scale);
     coords_draw(scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0) | folders_wait;
@@ -4047,12 +5384,21 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         const char *dir = cfg_get("TOTK_MENU_TEST_DIR");
         snprintf(path, sizeof path, "%s/menu-test-%llu-%d.png", dir ? dir : ".", (unsigned long long)frame, g_test.page);
         *shot = path;
-        if (++g_test.page == TAB_COUNT) {
+        // TOTK_MENU_TEST_QUERY=<words>[|<words>...]: after the pages, one more shot per query, of its search results
+        const char *queries = cfg_get("TOTK_MENU_TEST_QUERY");
+        int nq = 0;
+        for (const char *q = queries; q && *q; nq++) q = strchr(q, '|') ? strchr(q, '|') + 1 : q + strlen(q);
+        if (++g_test.page == TAB_COUNT + nq) {
             g_test.page = -1;
+            g_query[0] = 0;
             set_open(0);   // the next frame lays out nothing
-        } else {
+        } else if (g_test.page < TAB_COUNT) {
             g_tab_request = g_test.page;
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
+        } else {
+            const char *q = queries;
+            for (int i = TAB_COUNT; i < g_test.page; i++) q = strchr(q, '|') + 1;
+            snprintf(g_query, sizeof g_query, "%.*s", (int)strcspn(q, "|"), q);
         }
     }
     return ImGui::GetDrawData()->TotalVtxCount > 0;

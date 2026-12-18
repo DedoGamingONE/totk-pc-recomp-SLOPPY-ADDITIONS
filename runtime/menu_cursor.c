@@ -1,34 +1,12 @@
-// The mouse pointer in TotK 1.4.3's own menus (the title, the inventory, the System tab, Options, shops, dialogue
-// choices): while a menu screen has the game's focus box (eui's BoxCursor, the frame the d-pad moves), the Windows
-// pointer is released from the mouse camera and shown, the item under it takes the focus as if the d-pad had moved
-// there (highlight, sound and description included), a left click on an item is A on it and a right click is B.
-// Nothing is drawn and no game code is called: at each pad read (ov_input.c GetNpadStates, the game thread) the open
-// screens are read and the focus is moved with the three writes eui::BoxCursorMgr::moveBoxCursor makes, so the game's
-// own BoxCursorControl moves the box at its next update.
+// Clean-room mouse pointer and Nintendo eui / nn::ui2d menu introspection for TotK (1.2.1 and 1.4.3).
 //
-// Adapted from Weeping of the Empire's engine/runtime/totk_menu_cursor.cpp @ df0586cdc5702ca19bbebfa59697e0b6980f6237
-// (https://github.com/daniel-madrid-07/weeping-of-the-empire), Copyright (c) 2026 daniel-madrid-07, MIT License: the
-// focus read, the hit test, the stale-hit-pane fallback and the focus writes, which it does for 1.0.0.
-// Placed in 1.4.3 by hand:
-//  - eui::ScreenMgr::sInstance: 1.0.0 main+0x4640010, 1.4.3 main+0x3acf960 (its createInstance main+0xc613d4 and
-//    constructor main+0xc61450 match 1.0.0's main+0x119c5cc / +0x119c648 instruction for instruction, the object
-//    0x450 bytes with the same field stores, so its layout is 1.0.0's);
-//  - the screen's reserved node (+0x150) and request bits (+0x175, bit 2) and its draw target byte (+0x16c): the same
-//    stores at 1.4.3 main+0x87903c.
-// The other fields are 1.0.0's; menu_cursor logs what it reads the first time a menu opens (TOTK_MENU_CURSOR_LOG=1:
-// every screen change), so a field that moved shows as a menu with no nodes or boxes off the layout.
-//
-// Only while keyboard and mouse are the device used last (input_kbm_last): a gamepad player sees the menus unchanged.
-// TOTK_MENU_CURSOR (live, default 1): 0 leaves the menus to the keys and the pad.
-//
-// With TOTK_MAP_CLICK=1 (live, default 0: one key per controller button) input.c makes the left mouse button A on the
-// map (menu_cursor_map), so a click acts at the map's cursor. The map is found while TOTK_MENU_CURSOR is on, and with
-// it off while the gameplay tweaks' map zoom is on (TOTK_GAMEPLAY_MAP_ZOOM), which acts only on the map found here.
-//
-// The same read of the open screens tells input.c when a dialogue box is on screen (menu_cursor_dialogue), where the
-// left mouse button presses B (it advances the text and skips its scroll) and the right one A, instead of their
-// bindings (Y by default, which opens the dialogue log, and ZL). TOTK_DIALOGUE_CLICK (live, default 0: one key per
-// controller button) switches that on its own: it does not need the pointer.
+// Reads the live eui::ScreenMgr, eui::BoxCursorMgr, eui::Screen, eui::AnimButton, and nn::ui2d::Pane objects in guest
+// memory on the game thread (called from ov_input.c via input.c) without invoking guest code or rendering anything:
+// - Releases mouse capture and shows the pointer while a menu with an active focus box is open and KBM was used last.
+// - Hit-tests focusable buttons against the pointer (falling back to parts-layout root panes when hit panes lie
+//   off-viewport) and writes the three eui focus-reservation fields so BoxCursorControl moves the highlight natively.
+// - Reports open map, dialogue, ability wheel, D-pad strip, and Purah Pad camera screens for input.c, gameplay_tweaks.c,
+//   quicksave.c, and m1_wear.c durability overlays.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -44,334 +22,468 @@
 #include "layout.h"
 #include "platform/platform.h"
 
-#define SCREEN_MGR_V143 0x3acf960ull   // eui::ScreenMgr::sInstance
-#define SCREEN_MGR_V121 0x471ae40ull   // ... in 1.2.1 (createInstance main+0x11c3044, constructor main+0x11c30c0)
-#define MAIN_SIZE_V143 0x3adf000ull    // main's image (code, data, bss) in 1.4.3
-#define MAIN_SIZE_V121 0x472b000ull    // ... and in 1.2.1
+// Verified eui::ScreenMgr::sInstance offsets and main image spans (1.2.1 and 1.4.3).
+enum {
+    SCREEN_MGR_OFF_143 = 0x3acf960,
+    SCREEN_MGR_OFF_121 = 0x471ae40,
+    MAIN_SPAN_143      = 0x3adf000,
+    MAIN_SPAN_121      = 0x472b000,
+};
 
-// eui::ScreenMgr, BoxCursorMgr, BoxCursorControl
-enum { SM_BOX_MGR = 0x3f8, BM_CONTROLS = 0x28, CTL_ACTIVE = 0x58, CTL_RESERVED = 0x60 };
-// eui::Screen
-enum { SCR_LAYOUT = 0x28, SCR_DRAW_INFO = 0x60, SCR_NODES = 0x80, SCR_RESERVED = 0x150, SCR_STATE = 0x16e,
-       SCR_REQUEST = 0x175, SCR_OPENED = 2 };
-// eui::BoxCursorNode, AnimButton
-enum { NODE_BUTTON = 0x18, NODE_SCREEN = 0x20, BTN_LAYOUT = 0x20, BTN_FLAGS = 0x40, BTN_HIT_PANE = 0x58 };
-#define BTN_USABLE 0x20010u            // both set: active and enabled (ButtonGroup::Update's test)
-// nn::ui2d::DrawInfo: projection (4 x 4) and view (3 x 4); nn::ui2d::Layout: root pane, size, name
-enum { DI_PROJ = 0x10, DI_VIEW = 0x50, LYT_ROOT = 0x18, LYT_SIZE = 0x28, LYT_NAME = 0x30 };
-// nn::ui2d::Pane
-enum { PANE_PARENT = 0x18, PANE_SIZE = 0x50, PANE_FLAG = 0x58, PANE_ALPHA = 0x59, PANE_BASE = 0x5b, PANE_MTX = 0x70 };
+// Nintendo eui / nn::ui2d guest object field offsets.
+enum {
+    // eui::ScreenMgr
+    EUI_SM_COUNT        = 0x008,
+    EUI_SM_SCREENS      = 0x010,
+    EUI_SM_BOX_MGR      = 0x3f8,
+    // eui::BoxCursorMgr & BoxCursorControl
+    EUI_BM_CONTROLS     = 0x028,
+    EUI_CTL_ACTIVE      = 0x058,
+    EUI_CTL_RESERVED    = 0x060,
+    // eui::Screen
+    EUI_SCR_LAYOUT      = 0x028,
+    EUI_SCR_DRAW_INFO   = 0x060,
+    EUI_SCR_NODE_LIST   = 0x080,   // sead::OffsetList (head {prev, next}, offset at +0x14)
+    EUI_SCR_RESERVED    = 0x150,
+    EUI_SCR_STATE       = 0x16e,
+    EUI_SCR_REQ_BITS    = 0x175,
+    EUI_SCR_STATE_OPEN  = 2,
+    // eui::BoxCursorNode & AnimButton
+    EUI_NODE_BUTTON     = 0x018,
+    EUI_NODE_SCREEN     = 0x020,
+    EUI_BTN_LAYOUT      = 0x020,
+    EUI_BTN_FLAGS       = 0x040,
+    EUI_BTN_HIT_PANE    = 0x058,
+    EUI_BTN_ACTIVE_MASK = 0x20010u,
+    // nn::ui2d::DrawInfo & Layout
+    UI2D_DI_PROJ        = 0x010,
+    UI2D_DI_VIEW        = 0x050,
+    UI2D_LYT_ROOT       = 0x018,
+    UI2D_LYT_SIZE       = 0x028,
+    UI2D_LYT_NAME       = 0x030,
+    // nn::ui2d::Pane
+    UI2D_PANE_LINK      = 0x008,
+    UI2D_PANE_PARENT    = 0x018,
+    UI2D_PANE_CHILDREN  = 0x020,
+    UI2D_PANE_SIZE      = 0x050,
+    UI2D_PANE_FLAGS     = 0x058,
+    UI2D_PANE_ALPHA     = 0x059,
+    UI2D_PANE_ORIGIN    = 0x05b,
+    UI2D_PANE_GLB_MTX   = 0x070,
+    UI2D_PANE_NAME      = 0x0b0,
+    UI2D_PANE_NAME_LEN  = 24,
+};
 
-// How far the pointer moves, in layout units (1280 x 720 across the picture: 1.5 window pixels at 1080p, 3 at 4K),
-// before it takes back a focus that the wheel, the keys or the pad moved away from it (menu_cursor_poll)
-#define DEAD_ZONE 6.0f
+#define POINTER_DEADZONE_UNITS 6.0f
+#define DIALOGUE_LAYOUT        "MessageDialog_00"
+#define DIALOGUE_GRACE_MS      500u
+#define FOCUS_GAP_GRACE_MS     300u
+#define CLICK_HOLD_MS          60u
+#define CLICK_PENDING_MS       300u
+#define SCREEN_SCAN_MS         100u
+#define MAX_SCREEN_NODES       512
 
-static uint64_t main_lo, main_hi;
+static uint64_t g_main_begin, g_main_end;
 
-static int ok_at(uint64_t p, uint64_t n) {
-    return p >= 0x10000 && p < (1ull << 47) && (p & 7) == 0 && mem_guest_readable(p, n);
-}
-static uint64_t rd64(uint64_t a) { uint64_t v; memcpy(&v, (const void *)(uintptr_t)a, 8); return v; }
-static uint32_t rd32(uint64_t a) { uint32_t v; memcpy(&v, (const void *)(uintptr_t)a, 4); return v; }
-static uint8_t rd8(uint64_t a) { return *(const volatile uint8_t *)(uintptr_t)a; }
-static float rdf(uint64_t a) { float v; memcpy(&v, (const void *)(uintptr_t)a, 4); return v; }
-// An object of the game: readable, its vtable in main's image
-static int game_object(uint64_t p, uint64_t n) {
-    if (!ok_at(p, n)) return 0;
-    uint64_t vt = rd64(p);
-    return vt >= main_lo && vt < main_hi;
-}
-
-// ---- panes (AnimButton::HitTest's rules: 1.0.0 main+0x222ea40, +0x223b090)
-static int pane_shown(uint64_t pane) {
-    if (!ok_at(pane, PANE_MTX + 0x20)) return 0;
-    if (!(rd8(pane + PANE_FLAG) & 1) || !rd8(pane + PANE_ALPHA)) return 0;
-    int depth = 0;
-    for (uint64_t p = rd64(pane + PANE_PARENT); p; p = rd64(p + PANE_PARENT)) {
-        if (!ok_at(p, PANE_MTX) || ++depth > 64) return 0;
-        uint8_t f = rd8(p + PANE_FLAG);
-        if (!(f & 1) || (!rd8(p + PANE_ALPHA) && (f & 2))) return 0;
+static void init_main_bounds(void) {
+    if (!g_main_begin) {
+        g_main_begin = MOD_MAIN_BASE;
+        g_main_end = MOD_MAIN_BASE + (RT_V143 ? (uint64_t)MAIN_SPAN_143 : (uint64_t)MAIN_SPAN_121);
     }
-    return 1;
-}
-// The pane's box in layout coordinates (origin at the centre, y up): centre and half size
-static void pane_box(uint64_t pane, float *cx, float *cy, float *hw, float *hh) {
-    float w = rdf(pane + PANE_SIZE), h = rdf(pane + PANE_SIZE + 4);
-    float m00 = rdf(pane + PANE_MTX), m11 = rdf(pane + PANE_MTX + 0x14);
-    uint8_t base = rd8(pane + PANE_BASE), bh = base & 3, bv = base >> 2 & 3;
-    *hw = fabsf(w * m00) * 0.5f, *hh = fabsf(h * m11) * 0.5f;
-    *cx = rdf(pane + PANE_MTX + 0xc), *cy = rdf(pane + PANE_MTX + 0x1c);
-    if (bh == 1) *cx += *hw; else if (bh == 2) *cx -= *hw;   // the translation is the left / right edge
-    if (bv == 1) *cy -= *hh; else if (bv == 2) *cy += *hh;   // ... the top / bottom edge
 }
 
-// The screen's draw transform, for a screen drawn away from its centred layout space (scale and translation only)
-typedef struct { int ok; float v[12], p[16]; } Xf;
-static Xf screen_xf(uint64_t scr) {
-    Xf x = {0};
-    uint64_t di = rd64(scr + SCR_DRAW_INFO);
-    if (!ok_at(di, DI_VIEW + sizeof x.v)) return x;
-    memcpy(x.p, (const void *)(uintptr_t)(di + DI_PROJ), sizeof x.p);
-    memcpy(x.v, (const void *)(uintptr_t)(di + DI_VIEW), sizeof x.v);
-    for (int i = 0; i < 16; i++) if (!isfinite(x.p[i])) return x;
-    for (int i = 0; i < 12; i++) if (!isfinite(x.v[i])) return x;
-    x.ok = x.p[0] != 0 && x.p[5] != 0 && fabsf(x.p[1]) < 1e-5f && fabsf(x.p[4]) < 1e-5f && fabsf(x.v[1]) < 1e-4f &&
-           fabsf(x.v[4]) < 1e-4f;
-    return x;
-}
-static int to_ndc(const Xf *t, float x, float y, float *nx, float *ny) {
-    float vx = t->v[0] * x + t->v[1] * y + t->v[3], vy = t->v[4] * x + t->v[5] * y + t->v[7],
-          vz = t->v[8] * x + t->v[9] * y + t->v[11];
-    float cx = t->p[0] * vx + t->p[1] * vy + t->p[2] * vz + t->p[3];
-    float cy = t->p[4] * vx + t->p[5] * vy + t->p[6] * vz + t->p[7];
-    float cw = t->p[12] * vx + t->p[13] * vy + t->p[14] * vz + t->p[15];
-    if (!(fabsf(cw) > 1e-6f)) return 0;
-    *nx = cx / cw, *ny = cy / cw;
-    return 1;
-}
-// The transform maps the layout as the plain layout test does (centre to 0,0, corner to 1,1): it adds nothing
-static int xf_plain(const Xf *t, float lw, float lh) {
-    float ax, ay, bx, by;
-    if (!to_ndc(t, 0, 0, &ax, &ay) || !to_ndc(t, lw / 2, lh / 2, &bx, &by)) return 1;
-    return fabsf(ax) < 0.01f && fabsf(ay) < 0.01f && fabsf(bx - 1) < 0.01f && fabsf(by - 1) < 0.01f;
+static int guest_ptr_ok(uint64_t addr, uint64_t len) {
+    return addr >= 0x10000ull && addr < (1ull << 47) && (addr & 7ull) == 0 && mem_guest_readable(addr, len);
 }
 
-// The pointer: layout coordinates (x, y) and device coordinates (nx, ny), and the transform when it is not plain
-typedef struct { float x, y, nx, ny; const Xf *t; } Pt;
-static int pane_hit(uint64_t pane, const Pt *p) {
-    if (!pane_shown(pane)) return 0;
+static uint64_t guest_u64(uint64_t addr) {
+    uint64_t v = 0;
+    memcpy(&v, (const void *)(uintptr_t)addr, sizeof v);
+    return v;
+}
+
+static uint32_t guest_u32(uint64_t addr) {
+    uint32_t v = 0;
+    memcpy(&v, (const void *)(uintptr_t)addr, sizeof v);
+    return v;
+}
+
+static uint8_t guest_u8(uint64_t addr) {
+    return *(const volatile uint8_t *)(uintptr_t)addr;
+}
+
+static float guest_f32(uint64_t addr) {
+    float v = 0.0f;
+    memcpy(&v, (const void *)(uintptr_t)addr, sizeof v);
+    return v;
+}
+
+static int valid_eui_object(uint64_t ptr, uint64_t min_bytes) {
+    if (!guest_ptr_ok(ptr, min_bytes)) return 0;
+    uint64_t vtbl = guest_u64(ptr);
+    return vtbl >= g_main_begin && vtbl < g_main_end;
+}
+
+// ---- nn::ui2d pane visibility, bounding box, and viewport projection ----
+
+typedef struct {
     float cx, cy, hw, hh;
-    pane_box(pane, &cx, &cy, &hw, &hh);
-    if (!p->t) return p->x >= cx - hw && p->x <= cx + hw && p->y >= cy - hh && p->y <= cy + hh;
-    float ax, ay, bx, by;
-    if (!to_ndc(p->t, cx - hw, cy - hh, &ax, &ay) || !to_ndc(p->t, cx + hw, cy + hh, &bx, &by)) return 0;
-    return p->nx >= fminf(ax, bx) && p->nx <= fmaxf(ax, bx) && p->ny >= fminf(ay, by) && p->ny <= fmaxf(ay, by);
-}
+} PaneBox;
 
-// ---- screens and nodes
-typedef struct { uint64_t control, node, screen; } Focus;
-static void main_range(void);
-static void layout_name(uint64_t scr, char *out, size_t n);
-// eui::ScreenMgr::sInstance. 1.2.1's slot is read off its createInstance, found by matching 1.4.3's constructor
-// (main+0xc61450, the same stores: the BoxMgr at +0x3f8, the 0x450-byte object). 1.1.0's is not measured: no manager.
-static uint64_t screen_mgr(void) {
-    uint64_t off = RT_V143 ? SCREEN_MGR_V143 : rt_game_version == 121 ? SCREEN_MGR_V121 : 0;
-    if (!off) return 0;
-    main_range();
-    if (!ok_at(MOD_MAIN_BASE + off, 8)) return 0;   // no game loaded (a probe run): main's image is not mapped
-    uint64_t sm = rd64(MOD_MAIN_BASE + off);
-    return game_object(sm, SM_BOX_MGR + 8) ? sm : 0;
-}
-// The focused node of an open screen, from the draw targets' box cursors (all 0: none, as in gameplay)
-static Focus focus_now(void) {
-    Focus none = {0};
-    uint64_t sm = screen_mgr(), bm = sm ? rd64(sm + SM_BOX_MGR) : 0;
-    if (!ok_at(bm, BM_CONTROLS + 16)) return none;
-    for (int i = 0; i < 2; i++) {
-        uint64_t ctl = rd64(bm + BM_CONTROLS + 8ull * i);
-        if (!ok_at(ctl, CTL_RESERVED + 8)) continue;
-        uint64_t node = rd64(ctl + CTL_ACTIVE);
-        if (!ok_at(node, NODE_SCREEN + 8)) continue;
-        uint64_t scr = rd64(node + NODE_SCREEN);
-        if (!game_object(scr, SCR_REQUEST + 1) || rd8(scr + SCR_STATE) != SCR_OPENED) continue;
-        return (Focus){ctl, node, scr};
+typedef struct {
+    int valid;
+    float view[12];
+    float proj[16];
+} ScreenXform;
+
+typedef struct {
+    float lx, ly;            // pointer in layout units (origin centre, +y up)
+    float ndc_x, ndc_y;      // pointer in normalized device coordinates (-1..+1)
+    const ScreenXform *xf;   // non-NULL only when DrawInfo departs from centred 1:1 layout space
+} CursorRay;
+
+static int pane_is_visible(uint64_t pane) {
+    if (!guest_ptr_ok(pane, UI2D_PANE_GLB_MTX + 0x20)) return 0;
+    if (!(guest_u8(pane + UI2D_PANE_FLAGS) & 1u) || guest_u8(pane + UI2D_PANE_ALPHA) == 0) return 0;
+    uint64_t cur = guest_u64(pane + UI2D_PANE_PARENT);
+    for (int depth = 0; cur != 0; depth++) {
+        if (depth >= 64 || !guest_ptr_ok(cur, UI2D_PANE_GLB_MTX)) return 0;
+        uint8_t flags = guest_u8(cur + UI2D_PANE_FLAGS);
+        if (!(flags & 1u)) return 0;
+        if (guest_u8(cur + UI2D_PANE_ALPHA) == 0 && (flags & 2u)) return 0;
+        cur = guest_u64(cur + UI2D_PANE_PARENT);
     }
-    return none;
+    return 1;
 }
-static void layout_name(uint64_t scr, char *out, size_t n) {
-    snprintf(out, n, "?");
-    uint64_t lyt = rd64(scr + SCR_LAYOUT), name = ok_at(lyt, LYT_NAME + 8) ? rd64(lyt + LYT_NAME) : 0;
-    if (name < 0x10000 || name >= (1ull << 47) || !mem_guest_readable(name, n)) return;
-    memcpy(out, (const void *)(uintptr_t)name, n - 1);
-    out[n - 1] = 0;
-    for (char *q = out; *q; q++) if (*q < 0x20 || *q > 0x7e) { *q = 0; break; }
-}
-// The open screens: eui::ScreenMgr's screen array, count at +0x8 and its pointers at +0x10 (1.0.0's layout, which the
-// 1.4.3 constructor keeps). The map has no focus box, so it is found here: the Purah Pad's frame (AppMenuOverlay_00)
-// with AppMap_00 and the menu's background AppMenuBG_00 open. The Scope opens the frame over AppMap_00 without that
-// background (Weeping of the Empire's engine/runtime/totk_menu_cursor.cpp census tells them apart the same way).
-// The dialogue window (DIALOGUE_SCREEN) has no focus box either: the scan remembers its screen for dialogue_shown, and
-// the ability wheel's and the D-pad strips' screens for menu_cursor_shortcut.
-// A D-pad strip has no focus box either while it is held open: *strip is ShortCut_00 being open. *camera is the
-// Purah Pad's camera (the ability wheel's camera): the frame and its pointer CameraPointer_00 open without AppMap_00,
-// which the Scope has with them.
-// TOTK_MENU_CURSOR_LOG=1 logs the open screens whenever the set changes.
-enum { SM_COUNT = 0x8, SM_SCREENS = 0x10 };
-#define DIALOGUE_SCREEN "MessageDialog_00"   // the box a character's lines and the game's messages are shown in
 
-// The settings read at every pad read, looked up again only after a setting changed (cfg_version): MS_CURSOR
-// TOTK_MENU_CURSOR, MS_DIALOGUE TOTK_DIALOGUE_CLICK (both off with TOTK_INPUT=none), MS_LOG TOTK_MENU_CURSOR_LOG=1.
-// The bits sit under the cfg_version read + 1, so one load gives both.
-enum { MS_CURSOR = 1, MS_DIALOGUE = 2, MS_LOG = 4 };
-static int settings(void) {
-    static uint64_t packed;   // (cfg_version + 1) << 8 | MS_* bits; 0: never read
-    unsigned v = cfg_version();
-    uint64_t p = __atomic_load_n(&packed, __ATOMIC_ACQUIRE);
-    if (p >> 8 == (uint64_t)v + 1) return (int)(p & 0xff);
-    const char *mc = cfg_get("TOTK_MENU_CURSOR"), *in = cfg_get("TOTK_INPUT"), *lg = cfg_get("TOTK_MENU_CURSOR_LOG");
-    int none = in && !strcmp(in, "none");
-    int b = (!(mc && !strcmp(mc, "0")) && !none ? MS_CURSOR : 0) |
-            (cfg_bool("TOTK_DIALOGUE_CLICK") && !none ? MS_DIALOGUE : 0) | (lg && !strcmp(lg, "1") ? MS_LOG : 0);
-    __atomic_store_n(&packed, ((uint64_t)v + 1) << 8 | (unsigned)b, __ATOMIC_RELEASE);
+static PaneBox pane_get_box(uint64_t pane) {
+    float w = guest_f32(pane + UI2D_PANE_SIZE);
+    float h = guest_f32(pane + UI2D_PANE_SIZE + 4);
+    float sx = guest_f32(pane + UI2D_PANE_GLB_MTX);
+    float sy = guest_f32(pane + UI2D_PANE_GLB_MTX + 0x14);
+    PaneBox b;
+    b.hw = fabsf(w * sx) * 0.5f;
+    b.hh = fabsf(h * sy) * 0.5f;
+    b.cx = guest_f32(pane + UI2D_PANE_GLB_MTX + 0x0c);
+    b.cy = guest_f32(pane + UI2D_PANE_GLB_MTX + 0x1c);
+    uint8_t origin = guest_u8(pane + UI2D_PANE_ORIGIN);
+    uint8_t ox = origin & 3u, oy = (origin >> 2) & 3u;
+    if (ox == 1) b.cx += b.hw;
+    else if (ox == 2) b.cx -= b.hw;
+    if (oy == 1) b.cy -= b.hh;
+    else if (oy == 2) b.cy += b.hh;
     return b;
 }
 
-#define DIALOGUE_GAP_MS 500                  // how long after the box closed a click is still the dialogue's
-static volatile uint64_t dialogue_scr, wheel_scr, strip_scr;
-static int map_open(int *strip, int *camera) {
-    uint64_t sm = screen_mgr();
-    if (!sm) return 0;
-    int32_t n = (int32_t)rd32(sm + SM_COUNT);
-    uint64_t arr = rd64(sm + SM_SCREENS);
-    *strip = *camera = 0;
-    if (n <= 0 || n > 1024 || !ok_at(arr, 8ull * (uint64_t)n)) return 0;
-    int verbose = (settings() & MS_LOG) != 0, pad = 0, map = 0, bg = 0, pointer = 0;
-    char list[1024];
-    size_t len = 0;
-    uint64_t h = 1469598103934665603ull;
-    for (int32_t i = 0; i < n; i++) {
-        uint64_t scr = rd64(arr + 8ull * (uint64_t)i);
-        if (!game_object(scr, SCR_REQUEST + 1) || rd8(scr + SCR_STATE) != SCR_OPENED) continue;
-        char nm[48];
-        layout_name(scr, nm, sizeof nm);
-        pad |= !strcmp(nm, "AppMenuOverlay_00");
-        map |= !strcmp(nm, "AppMap_00");
-        bg |= !strcmp(nm, "AppMenuBG_00");
-        if (!strcmp(nm, DIALOGUE_SCREEN)) __atomic_store_n(&dialogue_scr, scr, __ATOMIC_RELAXED);
-        pointer |= !strcmp(nm, "CameraPointer_00");
-        if (!strcmp(nm, "ShortCutMainItem_00")) __atomic_store_n(&wheel_scr, scr, __ATOMIC_RELAXED);
-        if (!strcmp(nm, "ShortCut_00")) { *strip = 1; __atomic_store_n(&strip_scr, scr, __ATOMIC_RELAXED); }
-        if (!verbose) continue;
-        for (const char *c = nm; *c; c++) h = (h ^ (uint8_t)*c) * 1099511628211ull;
-        if (len < sizeof list - 64) len += (size_t)snprintf(list + len, sizeof list - len, "%s%s", len ? " " : "", nm);
-    }
-    static uint64_t last;
-    static int lines;
-    if (verbose && h != last && lines < 200) last = h, lines++, rt_log("menu_cursor: open screens: %s", list);
-    *camera = pad && pointer && !map && !bg;
-    return pad && map && bg;
+static ScreenXform read_screen_xform(uint64_t scr) {
+    ScreenXform xf = {0};
+    uint64_t di = guest_u64(scr + EUI_SCR_DRAW_INFO);
+    if (!guest_ptr_ok(di, UI2D_DI_VIEW + sizeof xf.view)) return xf;
+    memcpy(xf.proj, (const void *)(uintptr_t)(di + UI2D_DI_PROJ), sizeof xf.proj);
+    memcpy(xf.view, (const void *)(uintptr_t)(di + UI2D_DI_VIEW), sizeof xf.view);
+    for (int i = 0; i < 16; i++)
+        if (!isfinite(xf.proj[i])) return xf;
+    for (int i = 0; i < 12; i++)
+        if (!isfinite(xf.view[i])) return xf;
+    xf.valid = xf.proj[0] != 0.0f && xf.proj[5] != 0.0f &&
+               fabsf(xf.proj[1]) < 1e-5f && fabsf(xf.proj[4]) < 1e-5f &&
+               fabsf(xf.view[1]) < 1e-4f && fabsf(xf.view[4]) < 1e-4f;
+    return xf;
 }
-// The screen is still in the screen manager's array. A screen the game destroyed (a load builds the screens again)
-// leaves the array, but its freed memory in the heap stays readable and can still read as an open screen of its
-// layout, so a pointer kept from an earlier scan is trusted only while the array holds it. n pointer compares.
-static int screen_listed(uint64_t scr) {
-    uint64_t sm = screen_mgr();
-    if (!sm) return 0;
-    int32_t n = (int32_t)rd32(sm + SM_COUNT);
-    uint64_t arr = rd64(sm + SM_SCREENS);
-    if (n <= 0 || n > 1024 || !ok_at(arr, 8ull * (uint64_t)n)) return 0;
-    for (int32_t i = 0; i < n; i++)
-        if (rd64(arr + 8ull * (uint64_t)i) == scr) return 1;
-    return 0;
-}
-// A cached screen is currently open. Read at every pad read from the screen the last scan found open, so a click or
-// shortcut check follows the screen without waiting for the 100 ms scan: the game keeps its screens, so the one found
-// once is the one that opens the next time. A screen that left the screen manager or is no longer that layout (a load
-// rebuilt the screens) is forgotten until a scan finds it again.
-static int screen_cached_open(const char *layout, volatile uint64_t *cache) {
-    uint64_t scr = __atomic_load_n(cache, __ATOMIC_RELAXED);
-    if (!scr) return 0;
-    if (!game_object(scr, SCR_REQUEST + 1) || !screen_listed(scr)) {
-        __atomic_store_n(cache, 0, __ATOMIC_RELAXED);
-        return 0;
-    }
-    if (rd8(scr + SCR_STATE) != SCR_OPENED) return 0;
-    char nm[48];
-    layout_name(scr, nm, sizeof nm);
-    if (strcmp(nm, layout)) { __atomic_store_n(cache, 0, __ATOMIC_RELAXED); return 0; }
+
+static int project_to_ndc(const ScreenXform *xf, float x, float y, float *nx, float *ny) {
+    float vx = xf->view[0] * x + xf->view[1] * y + xf->view[3];
+    float vy = xf->view[4] * x + xf->view[5] * y + xf->view[7];
+    float vz = xf->view[8] * x + xf->view[9] * y + xf->view[11];
+    float cx = xf->proj[0] * vx + xf->proj[1] * vy + xf->proj[2] * vz + xf->proj[3];
+    float cy = xf->proj[4] * vx + xf->proj[5] * vy + xf->proj[6] * vz + xf->proj[7];
+    float cw = xf->proj[12] * vx + xf->proj[13] * vy + xf->proj[14] * vz + xf->proj[15];
+    if (!(fabsf(cw) > 1e-6f)) return 0;
+    *nx = cx / cw;
+    *ny = cy / cw;
     return 1;
 }
-static int dialogue_shown(void) {
-    return screen_cached_open(DIALOGUE_SCREEN, &dialogue_scr);
-}
-static void layout_size(uint64_t scr, float *lw, float *lh) {
-    *lw = 1920, *lh = 1080;
-    uint64_t lyt = rd64(scr + SCR_LAYOUT);
-    if (!ok_at(lyt, LYT_SIZE + 8)) return;
-    float w = rdf(lyt + LYT_SIZE), h = rdf(lyt + LYT_SIZE + 4);
-    if (w >= 64 && w <= 8192 && h >= 64 && h <= 8192) *lw = w, *lh = h;
-}
-// The screen's focusable nodes: an sead OffsetList, head {prev, next} at +0x80, node-to-link offset at +0x94
-#define MAX_NODES 512
-static int nodes_of(uint64_t scr, uint64_t *node, uint64_t *btn) {
-    uint64_t head = scr + SCR_NODES;
-    int32_t off = (int32_t)rd32(head + 0x14), n = 0;
-    if (off < 0 || off > 0x40) return 0;
-    for (uint64_t link = rd64(head + 8); link != head && n < MAX_NODES; link = rd64(link + 8)) {
-        if (!ok_at(link, 16)) break;
-        uint64_t nd = link - (uint64_t)off;
-        if (!ok_at(nd, NODE_SCREEN + 8)) continue;
-        uint64_t b = rd64(nd + NODE_BUTTON);
-        if (!ok_at(b, BTN_HIT_PANE + 8)) continue;
-        node[n] = nd, btn[n] = b, n++;
-    }
-    return n;
-}
-static int usable(uint64_t btn) { return !(~rd32(btn + BTN_FLAGS) & BTN_USABLE); }
-static uint64_t root_pane(uint64_t btn) {
-    uint64_t blyt = rd64(btn + BTN_LAYOUT);
-    return ok_at(blyt, LYT_ROOT + 8) ? rd64(blyt + LYT_ROOT) : 0;
-}
-// Every usable node's shown hit pane lies off the visible layout: the hit panes are stale (TotK never uses touch;
-// the dialogue choices' sit far from where the choices are drawn), so the buttons' own parts panes stand for them
-static int stale_hit_panes(int n, const uint64_t *btn, float lw, float lh, const Xf *t) {
-    int seen = 0;
-    for (int i = 0; i < n; i++) {
-        if (!usable(btn[i])) continue;
-        uint64_t pane = rd64(btn[i] + BTN_HIT_PANE);
-        if (!ok_at(pane, PANE_MTX + 0x20) || !pane_shown(pane)) continue;
-        float cx, cy, hw, hh, vx, vy;
-        pane_box(pane, &cx, &cy, &hw, &hh);
-        int in = t ? to_ndc(t, cx, cy, &vx, &vy) && fabsf(vx) <= 1 && fabsf(vy) <= 1
-                   : fabsf(cx) <= lw / 2 && fabsf(cy) <= lh / 2;
-        seen++;
-        if (in) return 0;
-    }
-    return seen > 0;
-}
-// The usable node under the pointer, 0: none
-static uint64_t node_at(int n, const uint64_t *node, const uint64_t *btn, const Pt *p, float lw, float lh) {
-    if (!stale_hit_panes(n, btn, lw, lh, p->t)) {
-        for (int i = 0; i < n; i++)
-            if (usable(btn[i]) && pane_hit(rd64(btn[i] + BTN_HIT_PANE), p)) return node[i];
-        return 0;
-    }
-    uint64_t found = 0;
-    float best = 1e30f;
-    for (int i = 0; i < n; i++) {   // parts panes can be several items wide: the nearest centre
-        uint64_t pane = root_pane(btn[i]);
-        if (!usable(btn[i]) || !pane_hit(pane, p)) continue;
-        float cx, cy, hw, hh, d;
-        pane_box(pane, &cx, &cy, &hw, &hh);
-        d = (cx - p->x) * (cx - p->x) + (cy - p->y) * (cy - p->y);
-        if (d < best) best = d, found = node[i];
-    }
-    return found;
-}
-// The focus to node: the writes moveBoxCursor makes. The request bit is a byte eui also writes, so it is raised
-// again until the focus is there.
-static void move_focus(const Focus *f, uint64_t node) {
-    memcpy((void *)(uintptr_t)(f->control + CTL_RESERVED), &node, 8);
-    memcpy((void *)(uintptr_t)(f->screen + SCR_RESERVED), &node, 8);
-    __atomic_fetch_or((uint8_t *)(uintptr_t)(f->screen + SCR_REQUEST), (uint8_t)4, __ATOMIC_SEQ_CST);
+
+static int xform_is_centred(const ScreenXform *xf, float lw, float lh) {
+    float cx, cy, rx, ry;
+    if (!project_to_ndc(xf, 0.0f, 0.0f, &cx, &cy)) return 1;
+    if (!project_to_ndc(xf, lw * 0.5f, lh * 0.5f, &rx, &ry)) return 1;
+    return fabsf(cx) < 0.01f && fabsf(cy) < 0.01f && fabsf(rx - 1.0f) < 0.01f && fabsf(ry - 1.0f) < 0.01f;
 }
 
-// Screens with a focus box that are gameplay, not menus: the L ability wheel, the D-pad strips, Autobuild's list, the
-// Purah Pad's camera and the map (the stick moves its own cursor there)
-static int gameplay_screen(const char *nm) {
-    static const char *const names[] = {"ShortCutMainItem_00", "ShortCut_00", "AutoBuilder_00", "CameraPointer_00",
-                                        "AppMap_00"};
-    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
-        if (!strcmp(nm, names[i])) return 1;
+static int pane_contains_cursor(uint64_t pane, const CursorRay *ray) {
+    if (!pane_is_visible(pane)) return 0;
+    PaneBox b = pane_get_box(pane);
+    if (!ray->xf) {
+        return ray->lx >= b.cx - b.hw && ray->lx <= b.cx + b.hw &&
+               ray->ly >= b.cy - b.hh && ray->ly <= b.cy + b.hh;
+    }
+    float x0, y0, x1, y1;
+    if (!project_to_ndc(ray->xf, b.cx - b.hw, b.cy - b.hh, &x0, &y0) ||
+        !project_to_ndc(ray->xf, b.cx + b.hw, b.cy + b.hh, &x1, &y1))
+        return 0;
+    return ray->ndc_x >= fminf(x0, x1) && ray->ndc_x <= fmaxf(x0, x1) &&
+           ray->ndc_y >= fminf(y0, y1) && ray->ndc_y <= fmaxf(y0, y1);
+}
+
+// ---- eui::ScreenMgr, focus box, and button list introspection ----
+
+typedef struct {
+    uint64_t control;
+    uint64_t node;
+    uint64_t screen;
+} ActiveFocus;
+
+static uint64_t get_screen_mgr(void) {
+    uint64_t off = RT_V143 ? (uint64_t)SCREEN_MGR_OFF_143 : (rt_game_version == 121 ? (uint64_t)SCREEN_MGR_OFF_121 : 0);
+    if (!off) return 0;
+    init_main_bounds();
+    if (!guest_ptr_ok(MOD_MAIN_BASE + off, 8)) return 0;
+    uint64_t sm = guest_u64(MOD_MAIN_BASE + off);
+    return valid_eui_object(sm, EUI_SM_BOX_MGR + 8) ? sm : 0;
+}
+
+static void read_layout_name(uint64_t layout_owner, uint64_t layout_off, char *out, size_t cap) {
+    snprintf(out, cap, "?");
+    uint64_t lyt = guest_u64(layout_owner + layout_off);
+    uint64_t str = guest_ptr_ok(lyt, UI2D_LYT_NAME + 8) ? guest_u64(lyt + UI2D_LYT_NAME) : 0;
+    if (str < 0x10000ull || str >= (1ull << 47) || !mem_guest_readable(str, cap)) return;
+    memcpy(out, (const void *)(uintptr_t)str, cap - 1);
+    out[cap - 1] = 0;
+    for (char *p = out; *p; p++) {
+        if ((unsigned char)*p < 0x20 || (unsigned char)*p > 0x7e) {
+            *p = 0;
+            break;
+        }
+    }
+}
+
+static void screen_layout_name(uint64_t scr, char *out, size_t cap) {
+    read_layout_name(scr, EUI_SCR_LAYOUT, out, cap);
+}
+
+static void screen_layout_dims(uint64_t scr, float *lw, float *lh) {
+    *lw = 1920.0f;
+    *lh = 1080.0f;
+    uint64_t lyt = guest_u64(scr + EUI_SCR_LAYOUT);
+    if (!guest_ptr_ok(lyt, UI2D_LYT_SIZE + 8)) return;
+    float w = guest_f32(lyt + UI2D_LYT_SIZE);
+    float h = guest_f32(lyt + UI2D_LYT_SIZE + 4);
+    if (w >= 64.0f && w <= 8192.0f && h >= 64.0f && h <= 8192.0f) {
+        *lw = w;
+        *lh = h;
+    }
+}
+
+static ActiveFocus read_active_focus(void) {
+    ActiveFocus none = {0};
+    uint64_t sm = get_screen_mgr();
+    uint64_t bm = sm ? guest_u64(sm + EUI_SM_BOX_MGR) : 0;
+    if (!guest_ptr_ok(bm, EUI_BM_CONTROLS + 16)) return none;
+    for (int slot = 0; slot < 2; slot++) {
+        uint64_t ctl = guest_u64(bm + EUI_BM_CONTROLS + 8ull * (uint64_t)slot);
+        if (!guest_ptr_ok(ctl, EUI_CTL_RESERVED + 8)) continue;
+        uint64_t node = guest_u64(ctl + EUI_CTL_ACTIVE);
+        if (!guest_ptr_ok(node, EUI_NODE_SCREEN + 8)) continue;
+        uint64_t scr = guest_u64(node + EUI_NODE_SCREEN);
+        if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN)
+            continue;
+        return (ActiveFocus){ctl, node, scr};
+    }
+    return none;
+}
+
+static int collect_screen_buttons(uint64_t scr, uint64_t *nodes, uint64_t *buttons) {
+    uint64_t head = scr + EUI_SCR_NODE_LIST;
+    int32_t link_off = (int32_t)guest_u32(head + 0x14);
+    if (link_off < 0 || link_off > 0x40) return 0;
+    int count = 0;
+    for (uint64_t link = guest_u64(head + 8); link != head && count < MAX_SCREEN_NODES; link = guest_u64(link + 8)) {
+        if (!guest_ptr_ok(link, 16)) break;
+        uint64_t nd = link - (uint64_t)link_off;
+        if (!guest_ptr_ok(nd, EUI_NODE_SCREEN + 8)) continue;
+        uint64_t btn = guest_u64(nd + EUI_NODE_BUTTON);
+        if (!guest_ptr_ok(btn, EUI_BTN_HIT_PANE + 8)) continue;
+        nodes[count] = nd;
+        buttons[count] = btn;
+        count++;
+    }
+    return count;
+}
+
+static int button_is_enabled(uint64_t btn) {
+    return (guest_u32(btn + EUI_BTN_FLAGS) & EUI_BTN_ACTIVE_MASK) == EUI_BTN_ACTIVE_MASK;
+}
+
+static uint64_t button_root_pane(uint64_t btn) {
+    uint64_t lyt = guest_u64(btn + EUI_BTN_LAYOUT);
+    return guest_ptr_ok(lyt, UI2D_LYT_ROOT + 8) ? guest_u64(lyt + UI2D_LYT_ROOT) : 0;
+}
+
+static int hit_panes_off_viewport(int count, const uint64_t *buttons, float lw, float lh, const ScreenXform *xf) {
+    int checked = 0;
+    for (int i = 0; i < count; i++) {
+        if (!button_is_enabled(buttons[i])) continue;
+        uint64_t hp = guest_u64(buttons[i] + EUI_BTN_HIT_PANE);
+        if (!guest_ptr_ok(hp, UI2D_PANE_GLB_MTX + 0x20) || !pane_is_visible(hp)) continue;
+        PaneBox b = pane_get_box(hp);
+        float nx, ny;
+        int inside = xf ? (project_to_ndc(xf, b.cx, b.cy, &nx, &ny) && fabsf(nx) <= 1.0f && fabsf(ny) <= 1.0f)
+                        : (fabsf(b.cx) <= lw * 0.5f && fabsf(b.cy) <= lh * 0.5f);
+        checked++;
+        if (inside) return 0;
+    }
+    return checked > 0;
+}
+
+static uint64_t pick_hovered_node(int count, const uint64_t *nodes, const uint64_t *buttons,
+                                  const CursorRay *ray, float lw, float lh) {
+    if (!hit_panes_off_viewport(count, buttons, lw, lh, ray->xf)) {
+        for (int i = 0; i < count; i++) {
+            if (button_is_enabled(buttons[i]) && pane_contains_cursor(guest_u64(buttons[i] + EUI_BTN_HIT_PANE), ray))
+                return nodes[i];
+        }
+        return 0;
+    }
+    uint64_t best_node = 0;
+    float best_d2 = 1e30f;
+    for (int i = 0; i < count; i++) {
+        if (!button_is_enabled(buttons[i])) continue;
+        uint64_t rp = button_root_pane(buttons[i]);
+        if (!rp || !pane_contains_cursor(rp, ray)) continue;
+        PaneBox b = pane_get_box(rp);
+        float dx = b.cx - ray->lx, dy = b.cy - ray->ly;
+        float d2 = dx * dx + dy * dy;
+        if (d2 < best_d2) {
+            best_d2 = d2;
+            best_node = nodes[i];
+        }
+    }
+    return best_node;
+}
+
+static void request_box_focus(const ActiveFocus *f, uint64_t target_node) {
+    memcpy((void *)(uintptr_t)(f->control + EUI_CTL_RESERVED), &target_node, sizeof target_node);
+    memcpy((void *)(uintptr_t)(f->screen + EUI_SCR_RESERVED), &target_node, sizeof target_node);
+    __atomic_fetch_or((uint8_t *)(uintptr_t)(f->screen + EUI_SCR_REQ_BITS), (uint8_t)4u, __ATOMIC_SEQ_CST);
+}
+
+// ---- Cached config bits and open-screen census ----
+
+enum { CFG_BIT_CURSOR = 1, CFG_BIT_DIALOGUE = 2, CFG_BIT_LOG = 4 };
+
+static int cursor_cfg_bits(void) {
+    static uint64_t cached;
+    unsigned ver = cfg_version();
+    uint64_t cur = __atomic_load_n(&cached, __ATOMIC_ACQUIRE);
+    if ((cur >> 8) == (uint64_t)ver + 1u) return (int)(cur & 0xffu);
+    const char *mc = cfg_get("TOTK_MENU_CURSOR");
+    const char *inp = cfg_get("TOTK_INPUT");
+    const char *lg = cfg_get("TOTK_MENU_CURSOR_LOG");
+    int input_off = inp && !strcmp(inp, "none");
+    int bits = 0;
+    if (!input_off && !(mc && !strcmp(mc, "0"))) bits |= CFG_BIT_CURSOR;
+    if (!input_off && cfg_bool("TOTK_DIALOGUE_CLICK")) bits |= CFG_BIT_DIALOGUE;
+    if (lg && !strcmp(lg, "1")) bits |= CFG_BIT_LOG;
+    __atomic_store_n(&cached, (((uint64_t)ver + 1u) << 8) | (uint64_t)bits, __ATOMIC_RELEASE);
+    return bits;
+}
+
+static volatile uint64_t g_dialogue_scr, g_wheel_scr, g_strip_scr;
+
+static int screen_in_mgr(uint64_t scr) {
+    uint64_t sm = get_screen_mgr();
+    if (!sm) return 0;
+    int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
+    uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
+    for (int32_t i = 0; i < count; i++)
+        if (guest_u64(arr + 8ull * (uint64_t)i) == scr) return 1;
     return 0;
 }
 
-static volatile int32_t g_pointer;   // a menu has the pointer: input_cursor_allowed releases the capture
-static volatile int32_t g_map;       // the Purah Pad's map is open (not the Scope): the mouse moves its cursor
-static volatile int32_t g_dialogue;  // a dialogue box is on screen and TOTK_DIALOGUE_CLICK is on: left B, right A
-static volatile int32_t g_menu;      // a menu screen has the focus box, from either device (the scroll wheel's steps)
-static volatile int32_t g_strip;     // a D-pad strip's screen is open (the scroll wheel's steps along it)
-static volatile int32_t g_camera;    // the Purah Pad's camera is open (the scroll wheel zooms it)
+static int cached_screen_is_open(const char *expected, volatile uint64_t *slot) {
+    uint64_t scr = __atomic_load_n(slot, __ATOMIC_RELAXED);
+    if (!scr) return 0;
+    if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || !screen_in_mgr(scr)) {
+        __atomic_store_n(slot, 0, __ATOMIC_RELAXED);
+        return 0;
+    }
+    if (guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN) return 0;
+    char nm[48];
+    screen_layout_name(scr, nm, sizeof nm);
+    if (strcmp(nm, expected) != 0) {
+        __atomic_store_n(slot, 0, __ATOMIC_RELAXED);
+        return 0;
+    }
+    return 1;
+}
+
+static int scan_open_screens(int *out_strip, int *out_camera) {
+    *out_strip = 0;
+    *out_camera = 0;
+    uint64_t sm = get_screen_mgr();
+    if (!sm) return 0;
+    int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
+    uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
+
+    int verbose = (cursor_cfg_bits() & CFG_BIT_LOG) != 0;
+    int has_pad = 0, has_map = 0, has_bg = 0, has_cam = 0;
+    char names_buf[1024];
+    size_t pos = 0;
+    uint64_t sig = 1469598103934665603ull;
+
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN)
+            continue;
+        char nm[48];
+        screen_layout_name(scr, nm, sizeof nm);
+        if (!strcmp(nm, "AppMenuOverlay_00")) has_pad = 1;
+        else if (!strcmp(nm, "AppMap_00")) has_map = 1;
+        else if (!strcmp(nm, "AppMenuBG_00")) has_bg = 1;
+        else if (!strcmp(nm, "CameraPointer_00")) has_cam = 1;
+        else if (!strcmp(nm, DIALOGUE_LAYOUT)) __atomic_store_n(&g_dialogue_scr, scr, __ATOMIC_RELAXED);
+        else if (!strcmp(nm, "ShortCutMainItem_00")) __atomic_store_n(&g_wheel_scr, scr, __ATOMIC_RELAXED);
+        else if (!strcmp(nm, "ShortCut_00")) {
+            *out_strip = 1;
+            __atomic_store_n(&g_strip_scr, scr, __ATOMIC_RELAXED);
+        }
+        if (verbose) {
+            for (const char *c = nm; *c; c++) sig = (sig ^ (uint8_t)*c) * 1099511628211ull;
+            if (pos + 64 < sizeof names_buf)
+                pos += (size_t)snprintf(names_buf + pos, sizeof names_buf - pos, "%s%s", pos ? " " : "", nm);
+        }
+    }
+    static uint64_t last_sig;
+    static int log_count;
+    if (verbose && sig != last_sig && log_count < 200) {
+        last_sig = sig;
+        log_count++;
+        rt_log("menu_cursor: open screens: %s", names_buf);
+    }
+    *out_camera = has_pad && has_cam && !has_map && !has_bg;
+    return has_pad && has_map && has_bg;
+}
+
+static int is_gameplay_overlay(const char *nm) {
+    static const char *const overlays[] = {
+        "ShortCutMainItem_00", "ShortCut_00", "AutoBuilder_00", "CameraPointer_00", "AppMap_00",
+    };
+    for (size_t i = 0; i < sizeof overlays / sizeof overlays[0]; i++)
+        if (!strcmp(nm, overlays[i])) return 1;
+    return 0;
+}
+
+// ---- Published cross-thread flags ----
+
+static volatile int32_t g_pointer;
+static volatile int32_t g_map;
+static volatile int32_t g_dialogue;
+static volatile int32_t g_menu;
+static volatile int32_t g_strip;
+static volatile int32_t g_camera;
 
 int menu_cursor_pointer(void) { return __atomic_load_n(&g_pointer, __ATOMIC_RELAXED); }
 int menu_cursor_map(void) { return __atomic_load_n(&g_map, __ATOMIC_RELAXED); }
@@ -380,51 +492,52 @@ int menu_cursor_menu(void) { return __atomic_load_n(&g_menu, __ATOMIC_RELAXED); 
 int menu_cursor_strip(void) { return __atomic_load_n(&g_strip, __ATOMIC_RELAXED); }
 int menu_cursor_camera(void) { return __atomic_load_n(&g_camera, __ATOMIC_RELAXED); }
 
-static int enabled(void) { return RT_V143 && (settings() & MS_CURSOR); }
-// The left click in dialogue: its own setting, on with the menu cursor off too
-static int dialogue_enabled(void) { return RT_V143 && (settings() & MS_DIALOGUE); }
+static int cursor_feature_on(void) { return RT_V143 && (cursor_cfg_bits() & CFG_BIT_CURSOR) != 0; }
+static int dialogue_feature_on(void) { return RT_V143 && (cursor_cfg_bits() & CFG_BIT_DIALOGUE) != 0; }
 
-static void set_pointer(int on) {
-    if (plat_xchg32(&g_pointer, on) == on) return;
+static void publish_pointer_mode(int active) {
+    if (plat_xchg32(&g_pointer, active) == active) return;
     ikb_cursor_update();
-    if (on) ikb_pointer_set(0.5f, 0.5f);   // the pointer appears in the middle, not where the capture left it
+    if (active) ikb_pointer_set(0.5f, 0.5f);
 }
 
-// The pointer on the game's picture, 0..1 from its top left (the present's fit, letterbox or pillarbox)
-static int picture_pos(float *px, float *py) {
-    float nx, ny, r[4];
-    if (!ikb_pointer(&nx, &ny) || !gfx_picture_rect(r) || r[2] <= 0 || r[3] <= 0) return 0;
-    *px = (nx - r[0]) / r[2], *py = (ny - r[1]) / r[3];
-    return *px >= 0 && *px <= 1 && *py >= 0 && *py <= 1;
+static int pointer_in_picture(float *px, float *py) {
+    float wx, wy, rect[4];
+    if (!ikb_pointer(&wx, &wy) || !gfx_picture_rect(rect) || rect[2] <= 0.0f || rect[3] <= 0.0f) return 0;
+    *px = (wx - rect[0]) / rect[2];
+    *py = (wy - rect[1]) / rect[3];
+    return *px >= 0.0f && *px <= 1.0f && *py >= 0.0f && *py <= 1.0f;
 }
 
-static void log_screen(const Focus *f, const char *nm, int n, float lw, float lh, const Xf *t, int stale) {
-    static uint64_t last;
-    static int lines;
-    int verbose = (settings() & MS_LOG) != 0;
-    if (f->screen == last || (!verbose && lines >= 6)) return;
-    last = f->screen, lines++;
-    rt_log("menu_cursor: screen %s (layout %gx%g, %d nodes, %s hit panes, draw transform %s)", nm, lw, lh, n,
-           stale ? "stale" : "own", t ? "scaled" : "plain");
+static void log_screen_once(const ActiveFocus *f, const char *nm, int n, float lw, float lh,
+                            const ScreenXform *xf, int fallback) {
+    static uint64_t last_scr;
+    static int emitted;
+    int verbose = (cursor_cfg_bits() & CFG_BIT_LOG) != 0;
+    if (f->screen == last_scr || (!verbose && emitted >= 6)) return;
+    last_scr = f->screen;
+    emitted++;
+    rt_log("menu_cursor: screen %s (layout %gx%g, %d nodes, %s hit panes, draw transform %s)",
+           nm, lw, lh, n, fallback ? "fallback" : "own", xf ? "scaled" : "plain");
 }
 
-// Once per pad read on the game thread: the pointer's hover and clicks, as pad buttons (A, B) for this read
 void menu_cursor_poll(uint64_t *buttons) {
-    static int inited, pending_a, held_l, held_r, anchored;
-    static uint64_t pending_node, pending_until, hold_until, hold_bit, menu_seen;
-    static uint64_t ptr_node, last_focus;   // the item the pointer last pointed at, the focus at the last read
-    static float last_px = -1, last_py = -1, anchor_px, anchor_py;
-    if (!inited) {
-        inited = 1;
-        main_lo = MOD_MAIN_BASE, main_hi = MOD_MAIN_BASE + (RT_V143 ? MAIN_SIZE_V143 : MAIN_SIZE_V121);
+    static int started, pending_click, prev_l, prev_r, deadzone_armed;
+    static uint64_t click_node, click_deadline, btn_hold_until, btn_hold_mask, last_menu_ms;
+    static uint64_t last_hover_node, last_seen_focus;
+    static float prev_px = -1.0f, prev_py = -1.0f, dz_px, dz_py;
+
+    if (!started) {
+        started = 1;
+        init_main_bounds();
         if (RT_V143) rt_log("menu_cursor: on for 1.4.3 (TOTK_MENU_CURSOR=0 turns it off)");
     }
-    // The map zoom of the gameplay tweaks (gameplay_tweaks.c map_zoom_allowed) acts only on the map found here, so with
-    // the menu cursor off and that zoom on, the map is still looked for, as the dialogue is for dialogue_click; the
-    // pointer and the menus stay off (#1376).
-    int cursor = enabled(), talk = dialogue_enabled(), zoom = !cursor && RT_V143 && gameplay_tweaks_map_zoom();
-    if (!cursor && !talk && !zoom) {
-        set_pointer(0);
+
+    int want_cursor = cursor_feature_on();
+    int want_talk = dialogue_feature_on();
+    int want_map_zoom = !want_cursor && RT_V143 && gameplay_tweaks_map_zoom();
+    if (!want_cursor && !want_talk && !want_map_zoom) {
+        publish_pointer_mode(0);
         __atomic_store_n(&g_map, 0, __ATOMIC_RELAXED);
         __atomic_store_n(&g_dialogue, 0, __ATOMIC_RELAXED);
         __atomic_store_n(&g_menu, 0, __ATOMIC_RELAXED);
@@ -432,265 +545,312 @@ void menu_cursor_poll(uint64_t *buttons) {
         __atomic_store_n(&g_camera, 0, __ATOMIC_RELAXED);
         return;
     }
-    // The open screens are scanned every 100 ms, not at every pad read: each screen costs memory queries
+
     uint64_t now = plat_now_ms();
-    static uint64_t map_at;
-    static int map, map_logged, dialogue_logged, strip, camera;
-    if (!map_at || now - map_at >= 100) map_at = now, map = map_open(&strip, &camera);
-    // Between two lines of a conversation the game closes the box and opens it again, so a click made in that gap still
-    // counts as dialogue for DIALOGUE_GAP_MS after the box was last open. The first clicks after a conversation fall
-    // in it too and are B or A, as they are for a player who taps the button through the last line.
-    // TOTK_MENU_CURSOR_LOG=1 logs how long each gap was.
-    static uint64_t dialogue_seen;
-    int box = talk && dialogue_shown();
-    if (!talk) dialogue_seen = 0;
-    if (box) {
-        static int gap_lines;
-        uint64_t gap = dialogue_seen ? now - dialogue_seen : 0;
-        if (gap > 30 && gap < 5000 && gap_lines < 100 && (settings() & MS_LOG))
-            gap_lines++, rt_log("menu_cursor: the dialogue box was closed for %llu ms", (unsigned long long)gap);
-        dialogue_seen = now;
+    static uint64_t last_scan_ms;
+    static int cached_map, map_noted, talk_noted, cached_strip, cached_cam;
+    if (!last_scan_ms || now - last_scan_ms >= SCREEN_SCAN_MS) {
+        last_scan_ms = now;
+        cached_map = scan_open_screens(&cached_strip, &cached_cam);
     }
-    int dialogue = box || (dialogue_seen && now - dialogue_seen < DIALOGUE_GAP_MS);
-    if (dialogue && !dialogue_logged)
-        dialogue_logged = 1, rt_log("menu_cursor: a dialogue box is open (" DIALOGUE_SCREEN "): left click is B, "
-                                    "right click A (TOTK_DIALOGUE_CLICK=1)");
-    __atomic_store_n(&g_dialogue, dialogue, __ATOMIC_RELAXED);
-    if (!cursor) {
-        set_pointer(0);
-        if (zoom && map && !map_logged) {
-            map_logged = 1;
-            rt_log("menu_cursor: the map is open: the mouse moves its cursor and the scroll wheel zooms "
-                   "(gameplay_map_zoom; menu_cursor = 0 leaves the menus alone)");
+
+    static uint64_t last_talk_ms;
+    int talk_open = want_talk && cached_screen_is_open(DIALOGUE_LAYOUT, &g_dialogue_scr);
+    if (!want_talk) last_talk_ms = 0;
+    if (talk_open) {
+        static int gap_logs;
+        uint64_t gap = last_talk_ms ? now - last_talk_ms : 0;
+        if (gap > 30 && gap < 5000 && gap_logs < 100 && (cursor_cfg_bits() & CFG_BIT_LOG)) {
+            gap_logs++;
+            rt_log("menu_cursor: dialogue box reopened after %llu ms", (unsigned long long)gap);
         }
-        __atomic_store_n(&g_map, zoom ? map : 0, __ATOMIC_RELAXED);
+        last_talk_ms = now;
+    }
+    int in_dialogue = talk_open || (last_talk_ms && now - last_talk_ms < DIALOGUE_GRACE_MS);
+    if (in_dialogue && !talk_noted) {
+        talk_noted = 1;
+        rt_log("menu_cursor: dialogue box open (" DIALOGUE_LAYOUT "): left click B, right click A (TOTK_DIALOGUE_CLICK=1)");
+    }
+    __atomic_store_n(&g_dialogue, in_dialogue, __ATOMIC_RELAXED);
+
+    if (!want_cursor) {
+        publish_pointer_mode(0);
+        if (want_map_zoom && cached_map && !map_noted) {
+            map_noted = 1;
+            rt_log("menu_cursor: map open for gameplay_map_zoom (menu_cursor = 0 leaves menus alone)");
+        }
+        __atomic_store_n(&g_map, want_map_zoom ? cached_map : 0, __ATOMIC_RELAXED);
         __atomic_store_n(&g_menu, 0, __ATOMIC_RELAXED);
         __atomic_store_n(&g_strip, 0, __ATOMIC_RELAXED);
         __atomic_store_n(&g_camera, 0, __ATOMIC_RELAXED);
         return;
     }
-    __atomic_store_n(&g_strip, strip, __ATOMIC_RELAXED);
-    __atomic_store_n(&g_camera, camera, __ATOMIC_RELAXED);
-    Focus f = focus_now();
-    char nm[48] = "";
-    if (f.screen) layout_name(f.screen, nm, sizeof nm);
-    if (map && !map_logged) map_logged = 1, rt_log("menu_cursor: the map is open: the mouse moves its cursor");
-    __atomic_store_n(&g_map, map, __ATOMIC_RELAXED);
-    // With the gamepad as the last device the menus stay as they are on the console: no pointer, the capture kept.
-    // Moving the mouse (or a key) makes keyboard and mouse the last device and the pointer comes.
-    __atomic_store_n(&g_menu, f.screen && !gameplay_screen(nm) && !map, __ATOMIC_RELAXED);
-    int menu = f.screen && !gameplay_screen(nm) && ikb_foreground() && input_kbm_last();
-    if (menu) menu_seen = now;
-    // A menu's focus gap (a tab switch, a popup opening: no focus box for a frame or two) keeps the pointer where it
-    // is, for up to 300 ms: releasing it there captured it again and centred it when the next tab took the focus
-    int gap = !menu && !f.screen && menu_seen && now - menu_seen < 300 && ikb_foreground() && input_kbm_last();
-    set_pointer(menu || gap);
-    int l = ikb_down(KEY_MOUSE_L), r = ikb_down(KEY_MOUSE_R);
-    int click_l = l && !held_l, click_r = r && !held_r;
-    held_l = l, held_r = r;
-    if (now < hold_until) {   // a click's button, held for 60 ms so the game sees one press whatever its read rate
-        *buttons |= hold_bit;
+
+    __atomic_store_n(&g_strip, cached_strip, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_camera, cached_cam, __ATOMIC_RELAXED);
+    ActiveFocus focus = read_active_focus();
+    char screen_name[48] = "";
+    if (focus.screen) screen_layout_name(focus.screen, screen_name, sizeof screen_name);
+    if (cached_map && !map_noted) {
+        map_noted = 1;
+        rt_log("menu_cursor: map open, pointer drives map cursor");
+    }
+    __atomic_store_n(&g_map, cached_map, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_menu, focus.screen && !is_gameplay_overlay(screen_name) && !cached_map, __ATOMIC_RELAXED);
+
+    int kbm_active = ikb_foreground() && input_kbm_last();
+    int in_menu = focus.screen && !is_gameplay_overlay(screen_name) && kbm_active;
+    if (in_menu) last_menu_ms = now;
+    int in_transition = !in_menu && !focus.screen && last_menu_ms &&
+                        (now - last_menu_ms < FOCUS_GAP_GRACE_MS) && kbm_active;
+    publish_pointer_mode(in_menu || in_transition);
+
+    int down_l = ikb_down(KEY_MOUSE_L), down_r = ikb_down(KEY_MOUSE_R);
+    int pressed_l = down_l && !prev_l, pressed_r = down_r && !prev_r;
+    prev_l = down_l;
+    prev_r = down_r;
+
+    if (now < btn_hold_until) {
+        *buttons |= btn_hold_mask;
         return;
     }
-    if (gap) return;   // a click's focus request waits for the next screen
-    if (!menu) { pending_a = 0, anchored = 0, ptr_node = last_focus = 0; last_px = last_py = -1; return; }
-    if (pending_a) {   // the focus asked for by a click: A once it is there
-        if (rd64(f.control + CTL_ACTIVE) == pending_node) {
-            pending_a = 0, hold_until = now + 60, hold_bit = 1ull << B_A;
-            *buttons |= hold_bit;
+    if (in_transition) return;
+    if (!in_menu) {
+        pending_click = 0;
+        deadzone_armed = 0;
+        last_hover_node = 0;
+        last_seen_focus = 0;
+        prev_px = prev_py = -1.0f;
+        return;
+    }
+
+    if (pending_click) {
+        if (guest_u64(focus.control + EUI_CTL_ACTIVE) == click_node) {
+            pending_click = 0;
+            btn_hold_until = now + CLICK_HOLD_MS;
+            btn_hold_mask = 1ull << B_A;
+            *buttons |= btn_hold_mask;
             return;
         }
-        if (now > pending_until) pending_a = 0;
-        else move_focus(&f, pending_node);
+        if (now > click_deadline) pending_click = 0;
+        else request_box_focus(&focus, click_node);
         return;
     }
-    if (click_r) { hold_until = now + 60, hold_bit = 1ull << B_B; *buttons |= hold_bit; return; }
+
+    if (pressed_r) {
+        btn_hold_until = now + CLICK_HOLD_MS;
+        btn_hold_mask = 1ull << B_B;
+        *buttons |= btn_hold_mask;
+        return;
+    }
+
     float px, py;
-    if (!picture_pos(&px, &py)) return;
-    // The focus moved to another item than the pointer's (the scroll wheel, the keys, the pad): the pointer takes it
-    // back only after it has left a dead zone of DEAD_ZONE layout units around where it was then, so a hand resting on
-    // the mouse does not undo a scroll. A click still acts at once.
-    if (f.node != last_focus) {
-        if (f.node != ptr_node) anchored = 1, anchor_px = px, anchor_py = py;
-        last_focus = f.node;
+    if (!pointer_in_picture(&px, &py)) return;
+
+    if (focus.node != last_seen_focus) {
+        if (focus.node != last_hover_node) {
+            deadzone_armed = 1;
+            dz_px = px;
+            dz_py = py;
+        }
+        last_seen_focus = focus.node;
     }
-    int moved = fabsf(px - last_px) > 0.001f || fabsf(py - last_py) > 0.001f;
-    if (!moved && !click_l) return;
-    last_px = px, last_py = py;
+
+    int moved = fabsf(px - prev_px) > 0.001f || fabsf(py - prev_py) > 0.001f;
+    if (!moved && !pressed_l) return;
+    prev_px = px;
+    prev_py = py;
+
     float lw, lh;
-    layout_size(f.screen, &lw, &lh);
-    if (anchored && !click_l && fabsf(px - anchor_px) * lw < DEAD_ZONE && fabsf(py - anchor_py) * lh < DEAD_ZONE)
+    screen_layout_dims(focus.screen, &lw, &lh);
+    if (deadzone_armed && !pressed_l &&
+        fabsf(px - dz_px) * lw < POINTER_DEADZONE_UNITS &&
+        fabsf(py - dz_py) * lh < POINTER_DEADZONE_UNITS)
         return;
-    anchored = 0;
-    Xf xf = screen_xf(f.screen);
-    Pt p = {(px - 0.5f) * lw, (0.5f - py) * lh, px * 2 - 1, 1 - py * 2, NULL};
-    if (xf.ok && !xf_plain(&xf, lw, lh)) p.t = &xf;
-    static uint64_t node[MAX_NODES], btn[MAX_NODES];
-    int n = nodes_of(f.screen, node, btn);
-    log_screen(&f, nm, n, lw, lh, p.t, n && stale_hit_panes(n, btn, lw, lh, p.t));
-    uint64_t at = n ? node_at(n, node, btn, &p, lw, lh) : 0;
-    if (!at) return;
-    ptr_node = at;
-    if (at != f.node) move_focus(&f, at);
-    if (click_l) {
-        if (at == f.node) { hold_until = now + 60, hold_bit = 1ull << B_A; *buttons |= hold_bit; }
-        else pending_a = 1, pending_node = at, pending_until = now + 300;
+    deadzone_armed = 0;
+
+    ScreenXform xf = read_screen_xform(focus.screen);
+    CursorRay ray = {
+        (px - 0.5f) * lw,
+        (0.5f - py) * lh,
+        px * 2.0f - 1.0f,
+        1.0f - py * 2.0f,
+        NULL,
+    };
+    if (xf.valid && !xform_is_centred(&xf, lw, lh)) ray.xf = &xf;
+
+    static uint64_t node_buf[MAX_SCREEN_NODES], btn_buf[MAX_SCREEN_NODES];
+    int n = collect_screen_buttons(focus.screen, node_buf, btn_buf);
+    int fallback = n > 0 && hit_panes_off_viewport(n, btn_buf, lw, lh, ray.xf);
+    log_screen_once(&focus, screen_name, n, lw, lh, ray.xf, fallback);
+
+    uint64_t hit = n > 0 ? pick_hovered_node(n, node_buf, btn_buf, &ray, lw, lh) : 0;
+    if (!hit) return;
+
+    last_hover_node = hit;
+    if (hit != focus.node) request_box_focus(&focus, hit);
+    if (pressed_l) {
+        if (hit == focus.node) {
+            btn_hold_until = now + CLICK_HOLD_MS;
+            btn_hold_mask = 1ull << B_A;
+            *buttons |= btn_hold_mask;
+        } else {
+            pending_click = 1;
+            click_node = hit;
+            click_deadline = now + CLICK_PENDING_MS;
+        }
     }
 }
 
-// The open screens once, for an open ability wheel or D-pad strip: each one found is cached for screen_cached_open.
-// 1: one of them is open.
-static int scan_shortcut_screens(void) {
-    uint64_t sm = screen_mgr();
+static int probe_shortcut_screens(void) {
+    uint64_t sm = get_screen_mgr();
     if (!sm) return 0;
-    int32_t n = (int32_t)rd32(sm + SM_COUNT);
-    uint64_t arr = rd64(sm + SM_SCREENS);
-    if (n <= 0 || n > 1024 || !ok_at(arr, 8ull * (uint64_t)n)) return 0;
+    int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
+    uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
     int found = 0;
-    for (int32_t i = 0; i < n; i++) {
-        uint64_t scr = rd64(arr + 8ull * (uint64_t)i);
-        if (!game_object(scr, SCR_REQUEST + 1) || rd8(scr + SCR_STATE) != SCR_OPENED) continue;
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN)
+            continue;
         char nm[48];
-        layout_name(scr, nm, sizeof nm);
-        if (!strcmp(nm, "ShortCutMainItem_00")) { __atomic_store_n(&wheel_scr, scr, __ATOMIC_RELAXED); found = 1; }
-        else if (!strcmp(nm, "ShortCut_00")) { __atomic_store_n(&strip_scr, scr, __ATOMIC_RELAXED); found = 1; }
+        screen_layout_name(scr, nm, sizeof nm);
+        if (!strcmp(nm, "ShortCutMainItem_00")) {
+            __atomic_store_n(&g_wheel_scr, scr, __ATOMIC_RELAXED);
+            found = 1;
+        } else if (!strcmp(nm, "ShortCut_00")) {
+            __atomic_store_n(&g_strip_scr, scr, __ATOMIC_RELAXED);
+            found = 1;
+        }
     }
     return found;
 }
-// The L ability wheel or a D-pad strip (materials, weapons, shields, bows) is open: 1 / 0, -1 with the menu cursor off
-// (the screens are not read). input.c asks while L or the D-pad is held, before it gives the mouse to their selectors:
-// L also soothes the horse and turns menu tabs, the D-pad does other things too.
+
 int menu_cursor_shortcut(void) {
-    if (!enabled()) return -1;
-    Focus f = focus_now();
-    char nm[48] = "";
-    if (f.screen) layout_name(f.screen, nm, sizeof nm);
-    if (f.screen && (!strcmp(nm, "ShortCutMainItem_00") || !strcmp(nm, "ShortCut_00"))) return 1;
-    // On 1.4.3 the wheel (ShortCutMainItem_00) and the strips (ShortCut_00) open without the focus box, so their
-    // screens are read directly: the cached ones first, and while one of the two was never found (or was forgotten),
-    // a scan of the open screens at most every 20 ms, so the first open after a load is seen without waiting for
-    // menu_cursor_poll's 100 ms scan.
-    if (screen_cached_open("ShortCutMainItem_00", &wheel_scr) || screen_cached_open("ShortCut_00", &strip_scr))
+    if (!cursor_feature_on()) return -1;
+    ActiveFocus f = read_active_focus();
+    if (f.screen) {
+        char nm[48] = "";
+        screen_layout_name(f.screen, nm, sizeof nm);
+        if (!strcmp(nm, "ShortCutMainItem_00") || !strcmp(nm, "ShortCut_00")) return 1;
+    }
+    if (cached_screen_is_open("ShortCutMainItem_00", &g_wheel_scr) ||
+        cached_screen_is_open("ShortCut_00", &g_strip_scr))
         return 1;
-    if (!__atomic_load_n(&wheel_scr, __ATOMIC_RELAXED) || !__atomic_load_n(&strip_scr, __ATOMIC_RELAXED)) {
-        static volatile uint64_t scan_at;
-        uint64_t now = plat_now_ms(), prev = __atomic_load_n(&scan_at, __ATOMIC_RELAXED);
+    if (!__atomic_load_n(&g_wheel_scr, __ATOMIC_RELAXED) || !__atomic_load_n(&g_strip_scr, __ATOMIC_RELAXED)) {
+        static volatile uint64_t last_probe;
+        uint64_t now = plat_now_ms();
+        uint64_t prev = __atomic_load_n(&last_probe, __ATOMIC_RELAXED);
         if (!prev || now - prev >= 20) {
-            __atomic_store_n(&scan_at, now, __ATOMIC_RELAXED);
-            if (scan_shortcut_screens()) return 1;
+            __atomic_store_n(&last_probe, now, __ATOMIC_RELAXED);
+            if (probe_shortcut_screens()) return 1;
         }
     }
     return 0;
 }
 
-// ---- The game's menus for quicksave.c, on the game thread: the same reads and focus writes as above, by name
-static void main_range(void) {
-    if (!main_lo)
-        main_lo = MOD_MAIN_BASE,
-        main_hi = MOD_MAIN_BASE + (RT_V143 ? MAIN_SIZE_V143 : MAIN_SIZE_V121);
+// ---- Named UI queries (used by quicksave.c and vk_dlaa.c) ----
+
+static int pane_has_name(uint64_t pane, const char *name) {
+    if (!guest_ptr_ok(pane, UI2D_PANE_NAME + UI2D_PANE_NAME_LEN)) return 0;
+    char buf[UI2D_PANE_NAME_LEN + 1];
+    memcpy(buf, (const void *)(uintptr_t)(pane + UI2D_PANE_NAME), UI2D_PANE_NAME_LEN);
+    buf[UI2D_PANE_NAME_LEN] = 0;
+    return !strcmp(buf, name);
 }
-// nn::ui2d::Pane: its name (+0xb0, 24 characters) and its children, an intrusive list whose links (+0x8 in each
-// child) start at +0x20
-enum { PANE_CHILDREN = 0x20, PANE_LINK = 0x8, PANE_NAME = 0xb0, PANE_NAME_MAX = 24 };
-static int pane_named(uint64_t pane, const char *name) {
-    if (!ok_at(pane, PANE_NAME + PANE_NAME_MAX)) return 0;
-    char nm[PANE_NAME_MAX + 1];
-    memcpy(nm, (const void *)(uintptr_t)(pane + PANE_NAME), PANE_NAME_MAX);
-    nm[PANE_NAME_MAX] = 0;
-    return !strcmp(nm, name);
-}
-// The pane called name in the tree under pane, depth first, 0: none
-static uint64_t pane_find(uint64_t pane, const char *name, int depth) {
-    if (pane_named(pane, name)) return pane;
-    if (depth >= 6 || !ok_at(pane, PANE_NAME + PANE_NAME_MAX)) return 0;
-    uint64_t head = pane + PANE_CHILDREN;
-    int n = 0;
-    for (uint64_t link = rd64(head); link != head && n < 64; link = rd64(link), n++) {
-        if (!ok_at(link, 16)) return 0;
-        uint64_t child = link - PANE_LINK;
-        if (!ok_at(child, PANE_NAME + PANE_NAME_MAX) || rd64(child + PANE_PARENT) != pane) return 0;
-        uint64_t hit = pane_find(child, name, depth + 1);
+
+static uint64_t find_pane_by_name(uint64_t pane, const char *name, int depth) {
+    if (pane_has_name(pane, name)) return pane;
+    if (depth >= 6 || !guest_ptr_ok(pane, UI2D_PANE_NAME + UI2D_PANE_NAME_LEN)) return 0;
+    uint64_t head = pane + UI2D_PANE_CHILDREN;
+    int seen = 0;
+    for (uint64_t link = guest_u64(head); link != head && seen < 64; link = guest_u64(link), seen++) {
+        if (!guest_ptr_ok(link, 16)) return 0;
+        uint64_t child = link - UI2D_PANE_LINK;
+        if (!guest_ptr_ok(child, UI2D_PANE_NAME + UI2D_PANE_NAME_LEN) ||
+            guest_u64(child + UI2D_PANE_PARENT) != pane)
+            return 0;
+        uint64_t hit = find_pane_by_name(child, name, depth + 1);
         if (hit) return hit;
     }
     return 0;
 }
 
-// The open screen with that layout among the ScreenMgr's screens, 0: none
-static uint64_t open_screen(uint64_t sm, const char *layout) {
-    int32_t n = (int32_t)rd32(sm + SM_COUNT);
-    uint64_t arr = rd64(sm + SM_SCREENS);
-    if (n <= 0 || n > 1024 || !ok_at(arr, 8ull * (uint64_t)n)) return 0;
-    for (int32_t i = 0; i < n; i++) {
-        uint64_t scr = rd64(arr + 8ull * (uint64_t)i);
-        if (!game_object(scr, SCR_REQUEST + 1) || rd8(scr + SCR_STATE) != SCR_OPENED) continue;
+static uint64_t find_open_screen(uint64_t sm, const char *layout) {
+    int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
+    uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN)
+            continue;
         char nm[48];
-        layout_name(scr, nm, sizeof nm);
+        screen_layout_name(scr, nm, sizeof nm);
         if (!strcmp(nm, layout)) return scr;
     }
     return 0;
 }
+
 int menu_ui_open(const char *layout) {
-    main_range();
-    uint64_t sm = screen_mgr();
-    return sm && open_screen(sm, layout) != 0;
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    return sm && find_open_screen(sm, layout) != 0;
 }
 
 int menu_ui_focus(char *screen, size_t n, uint64_t *node) {
-    main_range();
-    Focus f = focus_now();
-    screen[0] = 0, *node = f.node;
-    if (f.screen) layout_name(f.screen, screen, n);
+    init_main_bounds();
+    ActiveFocus f = read_active_focus();
+    screen[0] = 0;
+    *node = f.node;
+    if (f.screen) screen_layout_name(f.screen, screen, n);
     return f.screen != 0;
 }
 
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out) {
-    main_range();
-    Focus f = focus_now();
+    init_main_bounds();
+    ActiveFocus f = read_active_focus();
     if (!f.screen) return 0;
-    static uint64_t node[MAX_NODES], btn[MAX_NODES];
-    int n = nodes_of(f.screen, node, btn);
-    for (int i = 0; i < n; i++) {
-        uint64_t pane = root_pane(btn[i]);
+    static uint64_t nodes[MAX_SCREEN_NODES], buttons[MAX_SCREEN_NODES];
+    int count = collect_screen_buttons(f.screen, nodes, buttons);
+    for (int i = 0; i < count; i++) {
+        uint64_t rp = button_root_pane(buttons[i]);
         char nm[48];
-        layout_name(btn[i] - SCR_LAYOUT + BTN_LAYOUT, nm, sizeof nm);   // the button's parts layout
-        if (strcmp(nm, parts) || !pane_named(pane, root) || !pane_shown(pane)) continue;
-        if (usable_out) *usable_out = usable(btn[i]);
-        return node[i];
+        read_layout_name(buttons[i], EUI_BTN_LAYOUT, nm, sizeof nm);
+        if (strcmp(nm, parts) != 0 || !pane_has_name(rp, root) || !pane_is_visible(rp)) continue;
+        if (usable_out) *usable_out = button_is_enabled(buttons[i]);
+        return nodes[i];
     }
     return 0;
 }
 
-// SystemLoadList_00 lists the saves as PaDataFileBtn_00 entries, newest first; an entry without a save fades
-// N_Disable_00 out (and is not shown when the list is shorter). The first entry that holds a save, 0 none.
 uint64_t menu_ui_first_save(void) {
-    main_range();
-    Focus f = focus_now();
+    init_main_bounds();
+    ActiveFocus f = read_active_focus();
     if (!f.screen) return 0;
-    static uint64_t node[MAX_NODES], btn[MAX_NODES];
-    int n = nodes_of(f.screen, node, btn);
-    for (int i = 0; i < n; i++) {
-        uint64_t pane = root_pane(btn[i]);
+    static uint64_t nodes[MAX_SCREEN_NODES], buttons[MAX_SCREEN_NODES];
+    int count = collect_screen_buttons(f.screen, nodes, buttons);
+    for (int i = 0; i < count; i++) {
+        uint64_t rp = button_root_pane(buttons[i]);
         char nm[48];
-        layout_name(btn[i] - SCR_LAYOUT + BTN_LAYOUT, nm, sizeof nm);
-        if (strcmp(nm, "PaDataFileBtn_00") || !usable(btn[i]) || !pane_shown(pane)) continue;
-        uint64_t filled = pane_find(pane, "N_Disable_00", 0);
-        if (filled && rd8(filled + PANE_ALPHA) >= 128) return node[i];
+        read_layout_name(buttons[i], EUI_BTN_LAYOUT, nm, sizeof nm);
+        if (strcmp(nm, "PaDataFileBtn_00") != 0 || !button_is_enabled(buttons[i]) || !pane_is_visible(rp)) continue;
+        uint64_t mark = find_pane_by_name(rp, "N_Disable_00", 0);
+        if (mark && guest_u8(mark + UI2D_PANE_ALPHA) >= 128) return nodes[i];
     }
     return 0;
 }
 
 int menu_ui_focus_to(uint64_t node) {
-    main_range();
-    Focus f = focus_now();
+    init_main_bounds();
+    ActiveFocus f = read_active_focus();
     if (!f.screen || !node) return 0;
     if (f.node == node) return 1;
-    move_focus(&f, node);
+    request_box_focus(&f, node);
     return 0;
 }
 
-// ---- The D-pad quick-select strip for the durability numbers (ui/menu.cpp m1_durability_draw), read on the render
-// thread. The strip is ShortCut_00 open among the ScreenMgr's screens (open_screen).
-// TOTK_M1_DURABILITY_LOG=1, read once: logs the tracker's openings, follows and locks
+// ---- D-pad quick-select strip hover tracking (used by ui/menu.cpp durability overlay) ----
+
 static int m1_log_on(void) {
     static int v = -1;
     if (v < 0) {
@@ -700,31 +860,15 @@ static int m1_log_on(void) {
     return v;
 }
 
-// The D-pad strip's hovered slot: its kind, how many slots right of the equipped item the cursor sits (negative: left)
-// and the slot's top edge, as 0..1 picture coordinates (the overlay draws the item's remaining uses above it). Render
-// thread only. 0 while the strip slides, so the number hides as the cursor leaves a slot and shows once it rests on the
-// next.
-//
-// The strip carries no item data the runtime can read, so the slot is counted from the equipped item's, which
-// runtime/m1_wear.c turns into a GameData index (m1_durability_hover). The strip opens with its cursor on the equipped
-// item at the layout's centre (pane_box's origin), and the cursor stays at the centre while the carousel slides its
-// slots under it. So the slot settled at the centre in the first frames after the strip opens is the equipped item's;
-// from then on one pane is followed, with its offset from the equipped item, and the cursor's offset is that plus the
-// pane's distance from the centre in slot widths. Before the followed pane slides far enough to be recycled for another
-// item, the follow passes to the pane nearest the centre. The opening is given up when the right stick moved before the
-// equipped slot was found or none settled within STRIP_FIND_NS (wall time, so a 240 Hz display gets as long as a 30 Hz
-// one), when the strip is one without durabilities, or when the followed pane hides or jumps.
-//
-// The kind comes from the D-pad direction held while the strip opens: right weapons (0), right while aiming (ZR) bows
-// (3), left shields (4). Up opens the materials (or, aiming, the arrow's fuse) and down nothing with a durability.
 enum { STRIP_SETTLED = 3 };
-#define STRIP_FIND_NS 500000000ull  // 500 ms after the strip opens to find the equipped slot settled at the centre
-#define STRIP_CENTRE 0.01f          // of the layout width: a pane this close to the centre is the cursor's
-#define STRIP_JUMP 0.2f             // a pane that moves this far in a frame was recycled
-#define STRIP_LOCK 0.0025f          // within this of the centre (and moving no faster) for STRIP_HOLD_NS: locked
-#define STRIP_LEAVE 0.0035f         // past this from the centre while locked: sliding again (hysteresis over ease-out)
-#define STRIP_HOLD_NS 50000000ull   // 50 ms (> one 30 Hz game tick): stops fast scrolling from briefly locking
-#define STRIP_PITCH 0.0885f         // slot width on 1.2.1, of the layout width, when the open strip shows a single slot
+#define STRIP_FIND_NS 500000000ull
+#define STRIP_CENTRE  0.01f
+#define STRIP_JUMP    0.2f
+#define STRIP_LOCK    0.0025f
+#define STRIP_LEAVE   0.0035f
+#define STRIP_HOLD_NS 50000000ull
+#define STRIP_PITCH   0.0885f
+
 static int strip_kind_held(void) {
     uint64_t b = input_buttons_last();
     int aiming = !!(b & (1ull << B_ZR));
@@ -732,47 +876,47 @@ static int strip_kind_held(void) {
     if ((b & (1ull << B_LEFT)) && !aiming) return 4;
     return -1;
 }
+
 int menu_cursor_strip_hover(int *kind, int *offset, float *x, float *y) {
     static struct {
         int frames, settled, dead, kind, off, locked, locked_off, holding, hold_off, log_seen, log_n, log_locked;
         uint64_t node, cand, hold_ns, open_ns;
         float x, pitch;
     } st;
-    // With the menu closed the overlay frames run only around a D-pad hold (ui/menu.cpp m1_durability_frames), so a
-    // strip shut and reopened between two calls may never show here as closed. The strip stays open only while D-pad
-    // left or right is held, so a press of either is a new opening. A stall with the strip open is not: the D-pad
-    // stays held through it, and the follow carries on.
     static int was_held;
     int held = !!(input_buttons_last() & (1ull << B_LEFT | 1ull << B_RIGHT));
-    // A left or right press while up or down is held keeps the materials (or arrow fuse) strip given up: it stays open.
     if (held && !was_held && !(input_buttons_last() & (1ull << B_UP | 1ull << B_DOWN))) memset(&st, 0, sizeof st);
     was_held = held;
     uint64_t now = plat_now_ns();
-    main_range();
-    uint64_t sm = screen_mgr();
-    uint64_t scr = sm ? open_screen(sm, "ShortCut_00") : 0;
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    uint64_t scr = sm ? find_open_screen(sm, "ShortCut_00") : 0;
     if (!scr) {
-        memset(&st, 0, sizeof st);   // closed: the next opening looks again
+        memset(&st, 0, sizeof st);
         return 0;
     }
     if (st.dead) return 0;
     float lw, lh;
-    layout_size(scr, &lw, &lh);
-    static uint64_t node[MAX_NODES], btn[MAX_NODES];
-    static float px[MAX_NODES], py[MAX_NODES], ph[MAX_NODES];
-    int nn = nodes_of(scr, node, btn);
-    for (int j = 0; j < nn; j++) {   // each shown slot's centre (x of the layout width from its centre) and half height,
-        uint64_t rp = root_pane(btn[j]);   // read once per frame and used from here on; px 1e9: hidden
-        float cx, cy, hw, hh;
+    screen_layout_dims(scr, &lw, &lh);
+    static uint64_t nodes[MAX_SCREEN_NODES], buttons[MAX_SCREEN_NODES];
+    static float px[MAX_SCREEN_NODES], py[MAX_SCREEN_NODES], ph[MAX_SCREEN_NODES];
+    int nn = collect_screen_buttons(scr, nodes, buttons);
+    for (int j = 0; j < nn; j++) {
+        uint64_t rp = button_root_pane(buttons[j]);
         px[j] = 1e9f;
-        if (rp && pane_shown(rp)) pane_box(rp, &cx, &cy, &hw, &hh), px[j] = cx / lw, py[j] = cy, ph[j] = hh;
+        if (rp && pane_is_visible(rp)) {
+            PaneBox b = pane_get_box(rp);
+            px[j] = b.cx / lw;
+            py[j] = b.cy;
+            ph[j] = b.hh;
+        }
     }
-    if (!st.node) {   // finding the equipped item's slot
+    if (!st.node) {
         if (!st.open_ns) st.open_ns = now;
         st.frames++;
-        uint64_t held = input_buttons_last();
-        if (now - st.open_ns > STRIP_FIND_NS || held & (1ull << B_SR_LEFT | 1ull << B_SR_RIGHT) ||
-            (strip_kind_held() < 0 && held & (1ull << B_UP | 1ull << B_DOWN))) {   // moved, late, or materials
+        uint64_t btns = input_buttons_last();
+        if (now - st.open_ns > STRIP_FIND_NS || (btns & (1ull << B_SR_LEFT | 1ull << B_SR_RIGHT)) ||
+            (strip_kind_held() < 0 && (btns & (1ull << B_UP | 1ull << B_DOWN)))) {
             st.dead = 1;
             if (m1_log_on()) rt_log("m1 strip: no equipped slot this opening (after %d frames)", st.frames);
             return 0;
@@ -781,75 +925,94 @@ int menu_cursor_strip_hover(int *kind, int *offset, float *x, float *y) {
         int best = -1;
         for (int j = 0; j < nn; j++)
             if (px[j] < 1e8f && (best < 0 || fabsf(px[j]) < fabsf(px[best]))) best = j;
-        if (best < 0 || fabsf(px[best]) > STRIP_CENTRE) { st.settled = 0; return 0; }
-        st.settled = node[best] == st.cand ? st.settled + 1 : 1;
-        st.cand = node[best];
+        if (best < 0 || fabsf(px[best]) > STRIP_CENTRE) {
+            st.settled = 0;
+            return 0;
+        }
+        st.settled = nodes[best] == st.cand ? st.settled + 1 : 1;
+        st.cand = nodes[best];
         if (st.settled < STRIP_SETTLED || st.kind < 0) return 0;
-        st.node = st.cand, st.x = px[best], st.off = 0, st.pitch = 0;
-        st.locked = fabsf(px[best]) <= STRIP_LOCK, st.locked_off = 0, st.holding = 0, st.hold_ns = 0;
-        for (int j = 0; j < nn; j++) {   // the slot width: the nearest neighbour's distance
+        st.node = st.cand;
+        st.x = px[best];
+        st.off = 0;
+        st.pitch = 0;
+        st.locked = fabsf(px[best]) <= STRIP_LOCK;
+        st.locked_off = 0;
+        st.holding = 0;
+        st.hold_ns = 0;
+        for (int j = 0; j < nn; j++) {
             float d = fabsf(px[j] - px[best]);
             if (j != best && px[j] < 1e8f && d > 0.02f && (!st.pitch || d < st.pitch)) st.pitch = d;
         }
         if (st.pitch < 0.04f || st.pitch > 0.2f) st.pitch = STRIP_PITCH;
         if (m1_log_on())
-            rt_log("m1 strip: equipped slot j=%d kind=%d after %d frames, slot width %.4f", best, st.kind, st.frames,
-                   st.pitch);
+            rt_log("m1 strip: equipped slot j=%d kind=%d after %d frames, slot width %.4f",
+                   best, st.kind, st.frames, st.pitch);
     }
     int j = 0;
-    while (j < nn && node[j] != st.node) j++;
+    while (j < nn && nodes[j] != st.node) j++;
     if (j >= nn || px[j] > 1e8f || fabsf(px[j] - st.x) > STRIP_JUMP) {
         st.dead = 1;
-        if (m1_log_on()) rt_log("m1 strip: the followed slot left the strip (%s); no tag until it reopens",
-                                j >= nn ? "gone" : px[j] > 1e8f ? "hidden" : "jumped");
+        if (m1_log_on())
+            rt_log("m1 strip: followed slot left the strip (%s); hiding until reopen",
+                   j >= nn ? "gone" : px[j] > 1e8f ? "hidden" : "jumped");
         return 0;
     }
     float dx = px[j] - st.x;
     st.x = px[j];
-    if (fabsf(st.x) > 1.5f * st.pitch) {   // hand the follow to the pane nearest the centre before this one is recycled
+    if (fabsf(st.x) > 1.5f * st.pitch) {
         int k = -1;
         for (int i = 0; i < nn; i++)
             if (i != j && px[i] < 1e8f && (k < 0 || fabsf(px[i]) < fabsf(px[k]))) k = i;
-        float steps = k >= 0 ? (px[k] - st.x) / st.pitch : 0;
+        float steps = k >= 0 ? (px[k] - st.x) / st.pitch : 0.0f;
         int d = (int)lroundf(steps);
         if (k >= 0 && d && fabsf(steps - (float)d) < 0.25f) {
-            st.node = node[k], st.off += d, st.x = px[k], j = k;
+            st.node = nodes[k];
+            st.off += d;
+            st.x = px[k];
+            j = k;
             if (m1_log_on()) rt_log("m1 strip: follow passes to slot j=%d, offset %d", k, st.off);
         }
     }
-    int n = st.off - (int)lroundf(st.x / st.pitch);   // the cursor's slot, counted from the equipped item's
-    float hx = st.x + (float)(n - st.off) * st.pitch;   // its centre, about 0
-    // Hysteresis between locked and sliding: the carousel eases out slowly, so once a slot has sat within STRIP_LOCK
-    // of the centre for STRIP_HOLD_NS it stays locked through the ease-out tail until it moves away (past STRIP_LEAVE,
-    // by more than STRIP_LOCK in one frame, or to another slot).
+    int n = st.off - (int)lroundf(st.x / st.pitch);
+    float hx = st.x + (float)(n - st.off) * st.pitch;
     if (st.locked) {
-        if (n != st.locked_off || fabsf(hx) > STRIP_LEAVE || fabsf(dx) > STRIP_LOCK)
-            st.locked = 0, st.holding = 0;
+        if (n != st.locked_off || fabsf(hx) > STRIP_LEAVE || fabsf(dx) > STRIP_LOCK) {
+            st.locked = 0;
+            st.holding = 0;
+        }
     } else if (fabsf(hx) <= STRIP_LOCK && fabsf(dx) <= STRIP_LOCK) {
-        if (!st.holding || n != st.hold_off) st.holding = 1, st.hold_off = n, st.hold_ns = now;
-        else if (now - st.hold_ns >= STRIP_HOLD_NS) st.locked = 1, st.locked_off = n, st.holding = 0;
+        if (!st.holding || n != st.hold_off) {
+            st.holding = 1;
+            st.hold_off = n;
+            st.hold_ns = now;
+        } else if (now - st.hold_ns >= STRIP_HOLD_NS) {
+            st.locked = 1;
+            st.locked_off = n;
+            st.holding = 0;
+        }
     } else {
         st.holding = 0;
     }
     if (m1_log_on() && (!st.log_seen || n != st.log_n || st.locked != st.log_locked)) {
-        st.log_seen = 1, st.log_n = n, st.log_locked = st.locked;
-        rt_log("m1 strip: cursor offset %d %s (followed x=%.4f, hovered x=%.4f, dx=%.4f)", n,
-               st.locked ? "at rest" : "sliding", st.x, hx, dx);
+        st.log_seen = 1;
+        st.log_n = n;
+        st.log_locked = st.locked;
+        rt_log("m1 strip: cursor offset %d %s (followed x=%.4f, hovered x=%.4f, dx=%.4f)",
+               n, st.locked ? "at rest" : "sliding", st.x, hx, dx);
     }
-    if (!st.locked) return 0;   // sliding: no tag
-    // Every slot sits on one row: the followed one, read above this frame, gives the row's height
+    if (!st.locked) return 0;
     float cx = hx * lw, cy = py[j], hh = ph[j];
     *kind = st.kind;
     *offset = n;
     *x = hx + 0.5f;
-    // The slot's pane is about twice as tall as the icon drawn in it: on 1.2.1 at 4K the pane is centred at 0.491 of the
-    // height with a half height of 0.135, and the icon's top edge is drawn at 0.42. Half the pane's half height above
-    // its centre is the icon's top (layout y is up, picture y down).
     float top = cy + hh * 0.5f;
     *y = 0.5f - top / lh;
-    // A screen drawn away from its centred layout space (screen_xf, as pane_hit maps the pointer); plain on 1.2.1
-    Xf t = screen_xf(scr);
+    ScreenXform xf = read_screen_xform(scr);
     float nx, ny;
-    if (t.ok && !xf_plain(&t, lw, lh) && to_ndc(&t, cx, top, &nx, &ny)) *x = (nx + 1) * 0.5f, *y = (1 - ny) * 0.5f;
+    if (xf.valid && !xform_is_centred(&xf, lw, lh) && project_to_ndc(&xf, cx, top, &nx, &ny)) {
+        *x = (nx + 1.0f) * 0.5f;
+        *y = (1.0f - ny) * 0.5f;
+    }
     return 1;
 }

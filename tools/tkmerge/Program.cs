@@ -25,6 +25,7 @@ public static class Program
             Console.Error.WriteLine("        [--base-mals <locale>=<file>]  substitute <file> as the vanilla Mals archive for <locale>");
             Console.Error.WriteLine("        [--options <name>=<id,...>]    selected option ULIDs for a .tkcl mod");
             Console.Error.WriteLine("        [--options-out <file>]         write option groups manifest (TSV) for the first .tkcl mod");
+            Console.Error.WriteLine("  totk_tkmerge pack --romfs <install_or_romfs_dir> --project <TKMM project folder> --out <file.tkcl> [--cache <dir>]");
             Console.Error.WriteLine("  totk_tkmerge bench --work <dir>");
             return 1;
         }
@@ -40,6 +41,7 @@ public static class Program
                 "inspect" => RunInspect(args[1..]),
                 "merge" => await RunMergeAsync(args[1..], cts.Token),
                 "bench" => RunBench(args[1..]),
+                "pack" => await RunPackAsync(args[1..], cts.Token),
                 _ => throw new ArgumentException($"Unknown subcommand '{args[0]}'.")
             };
         }
@@ -101,6 +103,61 @@ public static class Program
             w.WriteNumber("cpu_count", Environment.ProcessorCount);
             w.WriteNumber("zstd_mb_per_s", Math.Round(zstdMbPerS, 2));
             w.WriteNumber("write_mb_per_s", Math.Round(writeMbPerS, 2));
+            w.WriteEndObject();
+        }
+        Console.WriteLine(Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
+        return 0;
+    }
+
+    /// <summary>
+    /// Packs a TKMM project folder into a .tkcl (ProjectPacker), written beside --out and renamed into place when done,
+    /// and prints {"type":"pack","name","option_group_count","bytes"}.
+    /// </summary>
+    private static async Task<int> RunPackAsync(string[] args, CancellationToken ct)
+    {
+        string? romfsDir = null, projectDir = null, outFile = null, cacheDir = null;
+        for (int i = 0; i < args.Length; i++) {
+            if (args[i] == "--romfs" && i + 1 < args.Length) romfsDir = args[++i];
+            else if (args[i] == "--cache" && i + 1 < args.Length) cacheDir = args[++i];
+            else if (args[i] == "--project" && i + 1 < args.Length) projectDir = args[++i];
+            else if (args[i] == "--out" && i + 1 < args.Length) outFile = args[++i];
+        }
+        if (romfsDir is null || projectDir is null || outFile is null) {
+            throw new ArgumentException("pack needs --romfs, --project and --out.");
+        }
+        if (!ProjectPacker.IsProject(projectDir)) {
+            throw new ArgumentException($"'{projectDir}' is not a TKMM project folder (no .tkproj and no options folder).");
+        }
+
+        using var checksumsStream = TkEmbeddedDataSource.GetChecksumsBin();
+        var checksums = TkChecksums.FromStream(checksumsStream);
+        using var pkStream = TkEmbeddedDataSource.GetPackFileLookup();
+        using var lookup = new TkPackFileLookup(pkStream);
+        using var rom = new RecompTkRom(romfsDir, checksums, lookup);
+
+        // The changelog builder needs the vanilla ROM and a folder for its game data cache (as FolderModAdapter).
+        cacheDir ??= Path.Combine(Path.GetTempPath(), "totk_tkmerge-pack-cache");
+        Directory.CreateDirectory(cacheDir);
+        TkChangelogBuilder.Init(new FixedRomProvider(rom), cacheDir);
+        var project = ProjectPacker.Load(projectDir);
+        string tmp = outFile + ".part";
+        try {
+            await using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) {
+                await project.Package(fs, rom, ct);
+            }
+            File.Move(tmp, outFile, overwrite: true);
+        }
+        finally {
+            if (File.Exists(tmp)) File.Delete(tmp);
+        }
+
+        using var ms = new MemoryStream(256);
+        using (var w = new Utf8JsonWriter(ms)) {
+            w.WriteStartObject();
+            w.WriteString("type", "pack");
+            w.WriteString("name", project.Mod.Name);
+            w.WriteNumber("option_group_count", project.Mod.OptionGroups.Count);
+            w.WriteNumber("bytes", new FileInfo(outFile).Length);
             w.WriteEndObject();
         }
         Console.WriteLine(Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
@@ -315,22 +372,13 @@ public static class Program
         using var lookup = new TkPackFileLookup(pkStream);
         using var rom = new RecompTkRom(romfsDir, checksums, lookup);
 
-        // Pre-1.4.0 installs (1.2.1) can carry an imported 1.4.3 Brazilian Portuguese archive at
-        // <install>/romfs-pt-br/Mals/EUen.Product.121.sarc.zs. Register it as the vanilla base for EUen unless
-        // an explicit --base-mals EUen=... override was given, so mods' English text diffs merge onto Portuguese.
-        if (rom.GameVersion < 140 && !baseMalsSpecs.ContainsKey("EUen")) {
-            string? autoPtBr = FindInstalledPtBr(romfsDir);
-            if (autoPtBr is not null) {
-                baseMalsSpecs["EUen"] = autoPtBr;
-            }
-        }
+        // --base-mals <locale>=<file>: the setup passes the imported 1.4.3 Brazilian Portuguese archive as EUen when the
+        // player reads Portuguese on 1.2.1 (installer/merge.py ptbr_base), so the mods' message changes land on the
+        // Portuguese text. It is registered after the mods' changelogs are built (below): a folder mod's messages are
+        // compared with the game's own text, or every entry of a folder mod's EUen archive would count as changed.
         foreach (var (loc, hostPath) in baseMalsSpecs) {
             if (!File.Exists(hostPath)) {
                 throw new FileNotFoundException($"--base-mals file for '{loc}' not found: '{hostPath}'.", hostPath);
-            }
-            string? malsRel = rom.FindMalsPath(loc);
-            if (malsRel is not null) {
-                rom.AddBaseOverride(malsRel, hostPath);
             }
         }
 
@@ -389,6 +437,10 @@ public static class Program
             else {
                 totalItems = openPackages.Sum(p => p.Changelogs.Sum(c => c.ChangelogFiles.Count))
                     + (openPackages.Any(p => p.Changelogs.Any(c => c.MalsFiles.Count > 0)) ? locales.Length : 0);
+            }
+
+            foreach (var (loc, hostPath) in baseMalsSpecs) {
+                if (rom.FindMalsPath(loc) is { } malsRel) rom.AddBaseOverride(malsRel, hostPath);
             }
 
             // TOTK_MODS_ORDER is highest-priority FIRST; TkMerger applies LAST-wins, so reverse!
@@ -603,18 +655,6 @@ public static class Program
         return copy;
     }
 
-    private static string? FindInstalledPtBr(string installOrRomfsDir)
-    {
-        const string rel = "romfs-pt-br/Mals/EUen.Product.121.sarc.zs";
-        string direct = Path.Combine(installOrRomfsDir, rel);
-        if (File.Exists(direct)) return direct;
-        string? parent = Path.GetDirectoryName(Path.GetFullPath(installOrRomfsDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        if (parent is not null) {
-            string up = Path.Combine(parent, rel);
-            if (File.Exists(up)) return up;
-        }
-        return null;
-    }
 
     /// <summary>
     /// The prepare index: one line per RomFS file the merge wrote, "path\tsize\thash" (path relative to romfs/, forward

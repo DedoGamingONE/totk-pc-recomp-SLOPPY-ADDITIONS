@@ -47,7 +47,7 @@ Compile jobs share a memory budget (compile_budget: the smaller of MEM_BUDGET = 
 chunks, nor a small one already running a browser and the setup. Each phase reports its wall time and the peak memory
 of its processes (Windows job object accounting: committed private bytes).
 
---ninja PATH names the Ninja to run; without MSYS2 the bin/ninja.exe of the release folder (tools/make_release.py) is used.
+--ninja PATH names the Ninja to run; without MSYS2 the bin/totk_ninja.exe of the release folder (tools/make_release.py) is used.
 --portable (the setup's builds, installer/steps.py build_args) writes every path on the tools' drive relative to the
 folder above tools/, through '..' where needed, so the install folder that holds the build kit, the generated C and the
 build folder can move and the next build stays incremental (PORTABLE).
@@ -228,12 +228,13 @@ LLVM_LINK_LIBS = ['-lpsapi', '-lbcrypt', '-luser32', '-lgdi32', '-ldwmapi', '-li
 DEFAULT_DEPS = ROOT / 'toolchain' / 'deps-mingw'
 # Runtime sources compiled per install, not in the library: romfs.c includes romfs_config.h, patches.c and ov_zstd.c
 # the patches.h of the player's game version (its patch page is the page after that version's main; ov_zstd.c's host
-# functions sit on it). mouse_direct.c, ov_ability.c, freecam.c, frame_rate.c, garments.c, m1_wear.c and descend.c also
-# register host callbacks relative to that version's patch page. plugin_init.c reads the install's own plugin records from
+# functions sit on it). mouse_direct.c, ov_ability.c, freecam.c, frame_rate.c, garments.c, inv_cam.c, m1_wear.c,
+# exit_buttons.c, map_travel.c, armor_sets.c and descend.c also register host callbacks relative to that version's patch page. plugin_init.c reads the install's own plugin records from
 # patches.h (RT_PLUGINS, RT_PLUGIN_WRITES): a mod plugin the rebuild built in. A library source that includes one of
 # PER_VERSION_HEADERS stops the library build (library_sources).
 INSTALL_SIDE = {'romfs.c', 'patches.c', 'ov_zstd.c', 'mouse_direct.c', 'ov_ability.c', 'plugin_init.c', 'freecam.c',
-                'm1_wear.c', 'frame_rate.c', 'garments.c', 'descend.c'}
+                'm1_wear.c', 'frame_rate.c', 'garments.c', 'inv_cam.c', 'exit_buttons.c', 'map_travel.c',
+                'armor_sets.c', 'descend.c'}
 PER_VERSION_HEADERS = ('"patches.h"', '"romfs_config.h"')
 LIB_NAME = 'libtotkrt.a'
 AR = UCRT / 'llvm-ar.exe' if WIN else on_path('llvm-ar')
@@ -495,7 +496,10 @@ def module_glue(layout, linked, hashes, paths, version, plugins=None, plt=()):
     for name in ('exefs', 'romfs', 'profile'):
         out.append(f'const char rt_default_{name}[] = {c_string(paths[name].as_posix())};')
     number = int(DISPLAY_VERSIONS[version].replace('.', '')) if version in DISPLAY_VERSIONS else 0   # 1.4.3 -> 143
-    out += [f'const int rt_game_version = {number};', f'const char rt_port_version[] = {c_string(port_version())};', '']
+    release = port_version()
+    out += [f'const int rt_game_version = {number};',
+            f'const char rt_port_version[] = {c_string(release)};',
+            f'const char rt_port_label[] = {c_string(display_version(release))};', '']
     return '\n'.join(out)
 
 
@@ -506,17 +510,29 @@ def port_version():
     return path.read_text(encoding='utf-8').strip() if path.is_file() else 'unknown'
 
 
+def display_version(release):
+    """The version players see. A release shows its number only ('1.5.0-custom+3b9a51df' -> '1.5.0'); a test build
+    shows the release it was made on and its branch ('1.5.0-tkmm-native-support+3b9a51df' -> '1.5.0
+    (tkmm-native-support)'), the names tools/make_custom_setup.py custom_version stamps. Logs and the update check
+    keep the full release string."""
+    m = re.match(r'v?(\d+(?:\.\d+)*)(?:-([^+]*))?', release)
+    if not m:
+        return release
+    tag = m.group(2)
+    return m.group(1) if tag in (None, '', 'custom') else f'{m.group(1)} ({tag})'
+
+
 VERSION_HEADER = 'totk_version.h'
 
 
 def version_header(version):
     """totk_version.h, read by runtime/versioninfo.inc (the VERSIONINFO of totk.exe and TotK-Setup.exe): the leading
-    dotted numbers of version as the four numbers of FILEVERSION (missing ones 0) and version as text. Antivirus
+    dotted numbers of version as the four numbers of FILEVERSION (missing ones 0) and the display version as text. Antivirus
     heuristics count an exe without version information against it, and every player's totk.exe is a new unsigned file."""
     m = re.match(r'\d+(?:\.\d+){0,3}', version)
     numbers = [int(n) & 0xFFFF for n in m.group().split('.')] if m else []
     numbers += [0] * (4 - len(numbers))
-    text = ''.join(c if ' ' <= c <= '~' and c not in '"\\' else '_' for c in version)
+    text = ''.join(c if ' ' <= c <= '~' and c not in '"\\' else '_' for c in display_version(version))
     return ('/* Written by tools/build_game.py version_header; included by runtime/versioninfo.inc. */\n'
             f'#define TOTK_VERSION_NUMBERS {",".join(map(str, numbers))}\n'
             f'#define TOTK_VERSION_TEXT "{text}"\n')
@@ -1237,7 +1253,7 @@ def main():
     ap.add_argument('--toolchain', type=Path, help='llvm-mingw directory (with bin/clang.exe) to build with instead of '
                                                    'MSYS2 UCRT64 clang; on Linux an LLVM directory (bin/clang, '
                                                    'bin/llvm-ar) instead of the clang on PATH')
-    ap.add_argument('--ninja', type=Path, help='ninja.exe to build with (default: MSYS2 UCRT64, else bin/ninja.exe of the '
+    ap.add_argument('--ninja', type=Path, help='ninja.exe to build with (default: MSYS2 UCRT64, else bin/totk_ninja.exe of the '
                                                'release folder)')
     ap.add_argument('--sysroot', type=Path, help='Linux: the glibc headers and libraries to compile and link against '
                                                  'instead of the host\'s (the release\'s llvm/sysroot)')
@@ -1298,8 +1314,8 @@ def main():
     global CLANG, AR, WINDRES, NINJA, TOOLCHAIN_BIN, DEPS
     if args.ninja:
         NINJA = args.ninja.resolve()
-    elif not NINJA.is_file() and (ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))).is_file():
-        NINJA = ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))   # the release folder (tools/make_release.py)
+    elif not NINJA.is_file() and (ROOT / 'bin' / ('totk_ninja.exe' if WIN else 'ninja')).is_file():
+        NINJA = ROOT / 'bin' / ('totk_ninja.exe' if WIN else 'ninja')   # the release folder (tools/make_release.py)
     dlls = SDL3_DLLS
     suffix = '.exe' if WIN else ''
     if args.toolchain:

@@ -10,7 +10,7 @@ Release (docs/installer.md "Release layout"), root = the unpacked folder:
     runtime/                libtotkrt.a and libtotkrt-v2.a (x86-64-v3 / v2), the headers, install-side sources (romfs.c,
                             patches.c, ov_zstd.c) and totk.ico; runtime/deps/ holds
                             include/ + lib/ of Vulkan, SDL3, Opus, libvpx and VMA (build_game.py --deps)
-    bin/                    totk_xlate.exe (+ totk_xlate.id), hactool.exe, ninja.exe, SDL3.dll, libopus-0.dll
+    bin/                    totk_xlate.exe (+ totk_xlate.id), hactool.exe, totk_ninja.exe, SDL3.dll, libopus-0.dll
     data/shader_list.tsv    the MacNativeGames shader list
     data/pgo-<v>.profdata   the execution profile the update's code is compiled with (tools/pgo.py);
                             without one the game is built at -O1
@@ -46,6 +46,9 @@ from pathlib import Path
 
 WIN = os.name == 'nt'
 EXE = '.exe' if WIN else ''
+# Ninja ships renamed on Windows: Discord recognises games by exe name and shows a running ninja.exe as another
+# game (Mark of the Ninja) in the player's status while setup compiles.
+NINJA_NAME = 'totk_ninja.exe' if WIN else 'ninja'
 UCRT = Path(r'C:\msys64\ucrt64\bin')
 SUPPORTED = ('1.2.1', '1.4.3', '1.1.0')   # updates the installer builds; the check identifies the player's by hash
 KIT = 'build-kit'   # the build kit's folder in the install folder
@@ -151,7 +154,7 @@ def release_layout(root):
         llvm=root / 'llvm', deps=root / 'runtime' / 'deps', runtime=root / 'runtime',
         runtime_lib=root / 'runtime' / 'libtotkrt.a',
         runtime_lib_v2=root / 'runtime' / 'libtotkrt-v2.a',
-        ninja=root / 'bin' / ('ninja' + EXE), hactool=root / 'bin' / ('hactool' + EXE),
+        ninja=root / 'bin' / NINJA_NAME, hactool=root / 'bin' / ('hactool' + EXE),
         xlate=root / 'bin' / ('totk_xlate' + EXE),
         tkmerge=root / 'bin' / ('totk_tkmerge' + EXE),
         dlls=(root / 'bin' / 'SDL3.dll', root / 'bin' / 'libopus-0.dll') if WIN else (root / 'bin' / 'libSDL3.so.0',),

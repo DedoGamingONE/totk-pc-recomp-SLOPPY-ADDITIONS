@@ -1,11 +1,12 @@
-// TOTK_DUMP=<frame>: a frame dump for the Vulkan back end, which RenderDoc cannot capture (it hides
-// VK_EXT_external_memory_host). Between presents frame-1 and frame, the replay's command buffers also copy, after each
+// TOTK_DUMP=<frame> (or w<ms> of world time): a frame dump for the Vulkan back end, which RenderDoc cannot capture
+// (it hides VK_EXT_external_memory_host). Between presents frame-1 and frame, the replay's command buffers also copy, after each
 // render pass, its colour and depth targets and, after each dispatch, the storage images it writes into host buffers;
 // the completion thread turns them into 8-bit PNGs once the submission is done. 3D textures (LUTs, volumes) sampled or
 // written in the frame are copied once each, slices side by side. Files in TOTK_DUMP_DIR (default "dump"):
 //   pass_<seq>_t<i>_<w>x<h>_<vkformat>_<name>.png   colour target i (td: depth; img<slot>: storage image; lut<id>: 3D;
 //                                                    a BC target drawn through a block view: its blocks as that view)
 //   ..._tm.png                                       float formats: x/(1+x) of the same image (the plain one clamps)
+//   ..._a.png                                        8-bit 4-channel targets whose alpha varies: that alpha as grey
 //   passes.txt   per pass or dispatch: targets, draws, each distinct pipeline + texture set with its shaders' SPIR-V
 //                hashes (sh_<hash>.spv written once) and the bound textures with their samplers
 //   images.txt   per image: channel min/max, distinct texel values over the image and over its top quarter
@@ -14,7 +15,7 @@
 // swizzle. Copies and texture clears are logged as "copy/clear after pass N". TOTK_DUMP_LOG=<from> also logs the
 // frames from..frame-1 to passes.txt, with PNGs only of targets up to 64K texels. TOTK_DUMP_BUF=<addr>:<size>[:...]
 // snapshots one GPU buffer range after every logged pass (buf_<pass>.bin and bufs.txt, see buf_snap).
-// PNGs are opaque (alpha dropped). Integer formats are scaled by the image maximum, depth by its min..max range, SNORM
+// PNGs are opaque (alpha in the _a.png). Integer formats are scaled by the image maximum, depth by its min..max range, SNORM
 // as x/2+1/2, UNORM and sRGB bytes written as stored. Caps: MAX_PASSES passes copied, PNG_CAP bytes of PNGs.
 // TOTK_DUMP_TEX=<id>|<w>x<h>[,...]: those texture slots, or 2D textures of that size, are copied where first sampled,
 // whatever their format.
@@ -45,6 +46,9 @@
 
 int vk_dump_armed;
 static uint64_t dump_frame, log_from;   // log_from: TOTK_DUMP_LOG, first frame logged to passes.txt without images
+// TOTK_DUMP=w<ms> and TOTK_DUMP_LOG=w<ms>: the same, by the world clock (frame_step_world_us); the frame becomes known at
+// the first present at or after that time. A scripted run reaches one game moment at another present number each time.
+static int64_t dump_world_us = -1, log_world_us = -1;
 static char dir[400];
 static FILE *passes_f, *images_f;
 static int seq, finished, copied;      // copied: passes and dispatches of the dump frame whose images were copied
@@ -255,6 +259,18 @@ static void write_images(const Job *j) {
         }
         char path[600];
         snprintf(path, sizeof path, "%s/%s%s.png", dir, j->name, pass ? "_tm" : "");
+        rt_write_png(path, out, pw, ph);
+    }
+    // The alpha of a 4-channel 8-bit target, when it varies, as a grey <name>_a.png: the G-buffer keeps material
+    // flags there (albedo alpha: metallic and SSS bits; normal alpha: smoothness), which the opaque PNG drops.
+    if (j->f->nc == 4 && mode != M_FLOAT && mode != M_DEPTH && mn[3] != mx[3]) {
+        for (uint64_t i = 0; i < n; i++) {
+            uint8_t v = u8(px[4 * i + 3]);
+            out[4 * i] = out[4 * i + 1] = out[4 * i + 2] = v;
+            out[4 * i + 3] = 255;
+        }
+        char path[600];
+        snprintf(path, sizeof path, "%s/%s_a.png", dir, j->name);
         rt_write_png(path, out, pw, ph);
     }
     uint64_t all = distinct(j, 0, j->h), top = distinct(j, 0, j->h / 4 ? j->h / 4 : 1);
@@ -864,9 +880,11 @@ static void make_dirs(char *path) { plat_file_mkdir_p(path); }
 
 void vk_dump_init(void) {
     const char *e = cfg_get("TOTK_DUMP");
-    if (!e || !*e || !(dump_frame = strtoull(e, NULL, 10))) return;
+    if (e && *e == 'w') dump_world_us = (int64_t)(strtod(e + 1, NULL) * 1000.0), dump_frame = UINT64_MAX;
+    else if (!e || !*e || !(dump_frame = strtoull(e, NULL, 10))) return;
     const char *lf = cfg_get("TOTK_DUMP_LOG");
-    if (lf && *lf) log_from = strtoull(lf, NULL, 10);
+    if (lf && *lf == 'w') log_world_us = (int64_t)(strtod(lf + 1, NULL) * 1000.0);
+    else if (lf && *lf) log_from = strtoull(lf, NULL, 10);
     const char *sr = cfg_get("TOTK_DUMP_SKIP_RUNS");
     skip_runs = sr && *sr && *sr != '0';
     const char *du = cfg_get("TOTK_DUMP_UBO");
@@ -907,6 +925,20 @@ void vk_dump_init(void) {
 }
 
 void vk_dump_present(uint64_t frame) {
+    if (dump_world_us >= 0 || log_world_us >= 0) {   // world-clock forms: fix the frame numbers at the first present past them
+        int64_t w = frame_step_world_us();
+        if (log_world_us >= 0 && !log_from && w >= log_world_us) {
+            __atomic_store_n(&log_from, frame + 1, __ATOMIC_RELAXED);
+            rt_log("vk_dump: world %.3f s: frames from %llu logged", w / 1e6, (unsigned long long)(frame + 1));
+        }
+        if (dump_world_us >= 0 && dump_frame == UINT64_MAX && w >= dump_world_us) {
+            __atomic_store_n(&dump_frame, frame + 1, __ATOMIC_RELAXED);
+            rt_log("vk_dump: world %.3f s: frame %llu dumped", w / 1e6, (unsigned long long)(frame + 1));
+        }
+        uint64_t lf = __atomic_load_n(&log_from, __ATOMIC_RELAXED);
+        if (lf && frame + 1 >= lf && frame + 1 <= dump_frame)   // to aim a later run's TOTK_DUMP=w<ms> at a logged frame
+            rt_log("vk_dump: frame %llu starts at world %.3f s", (unsigned long long)(frame + 1), w / 1e6);
+    }
     if (frame != dump_frame) return;
     plat_mutex_lock(&rec_lock);
     finished = 1;

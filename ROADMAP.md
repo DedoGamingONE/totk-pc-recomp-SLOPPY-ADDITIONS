@@ -5,7 +5,7 @@ change shape or be dropped once the game's code has been studied. The [feature t
 are welcome — [open a feature request](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml)
 if something you want is not listed below.
 
-**Status:** **Done**: merged into `main`, ships with the next release. **Testing**: built, being checked in the game. **In progress**: research or code under way.
+**Status:** **Done** means merged into `main`. A listed release number tells you when it shipped. **Testing**: built, being checked in the game. **In progress**: research or code under way.
 **Planned**: designed, not started. **Later**: wanted, but waits on something else.
 
 ## Next up
@@ -20,20 +20,21 @@ Shield surfing is in progress. Descend and repeat amiibo scans are available now
 
 ## Gameplay and the world
 
-The rows go on the Quality-of-life tab; a separate World tab comes once there are three of these.
+On `main`, character settings are under **Gameplay & saves** and world controls are under **Cheats → World**.
 
 | Feature | What it does | Status |
 |---|---|---|
-| **Third cheat tranche** | Eight more native switches, among them horse stamina, gloom, companions, faster weapon and bow charge, quick-fire and the Master Sword beam. | Planned |
-| **Teleport** | Move Link to a chosen point. | Planned |
+| **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
+| **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) on 1.2.1 or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
-| **Time control** | Speed up, slow down or stop the day clock. | Planned |
+| [Armor sets](docs/settings-gallery.md#armor-sets) | Save nine outfits and switch between them with a shortcut. | On `main`, unreleased |
+| [Time control](docs/settings-gallery.md#time-and-weather) | The native cheats can stop time or extend the day by 2×, 3× or 4×. | Choosing an hour is on `main`, unreleased |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
 | **Free Autobuild** | Autobuild without spending zonaite. | Later |
-| **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Later |
-| **Weather control** | Choose the weather. | Later: after time control |
-| **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done |
-| **Better inventory** | In the inventory screen: turn Link with the right stick, zoom to the head, torso or legs for an armour piece, preview armour on Link before equipping it, and cycle camera poses. Rotation and zoom come first; preview and poses after them. Our own code, so it works beside ZGW. | Later |
+| **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Done on 1.2.1: the *Remove 21 Zonai spawn limit* cheat (1.4.6) |
+| [Weather control](docs/settings-gallery.md#time-and-weather) | Choose the weather or tint the sky without triggering a Blood Moon. | On `main`, unreleased |
+| **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done: shipped |
+| **Better inventory** | In the inventory screen: turn Link with the right stick, zoom to the head, torso or legs for an armour piece, preview armour on Link before equipping it, and cycle camera poses. | Partly done. [Inventory camera](docs/settings-gallery.md#inventory-camera) frames the selected item or armour slot. Manual rotation, previews and poses are still planned. |
 | **Ascend upgrades** | The other half of the Ultimate Ascend mod: a larger Ascend search range and ascending through the Depths ceiling. | Later: after Descend |
 | **More rooms in a house** | [Dream Home Limit++](docs/mods.md#dream-home-limit-on-121-and-143) allows 128 rooms on both builds. | Needs a save and reload test above 15 rooms |
 | **Custom map pins** | More map pins, with a colour per label. | Later: needs the same save test |
@@ -43,12 +44,14 @@ The rows go on the Quality-of-life tab; a separate World tab comes once there ar
 
 | Feature | What it does | Status |
 |---|---|---|
+| [Temple and castle floors](docs/companion.md#temple-and-castle-floors) | Find chests and locks by floor and see the world as it appears in the selected save. | Shipped in 1.5.2 |
+| [Companion map upgrades](docs/companion.md#compendium) | Track collectibles from a save, check quests and outfits, and replay Hero's Path. | Shipped in 1.5.1 |
 | **True pause** | Freeze the game on one frame, for screenshots and for checking a picture. | Planned |
-| **Benchmark suite** | Fixed scenes that report their frame times as a file, so cards and settings can be compared. | Planned |
+| **Benchmark suite** | Fixed scenes that report their frame times as a file, so cards and settings can be compared. | Partly done: the 60-second [community benchmark](README.md#community-performance) (`Ctrl+F11`) |
 | **Camera smoothing** | A smoother mode for the game's own camera, if the existing one isn't enough. | Planned |
 | **High frame rate notes** | Document the frame rate the game's physics can take (240 fps is measured). | Planned |
 | **Cinematic sequencer** | Keyframes that hold the free camera, the time of day and the weather, played back as one shot, saved and loaded as files, with a jump to a keyframe's spot. | Later: after time and weather control |
-| **Menu search** | A search box over all settings, so a row can be found without knowing its tab. | Planned |
+| [Menu search](docs/settings-gallery.md#find-a-setting) | Press Ctrl+F to find a setting across all 16 pages. | Done |
 | **Clearer menu rows** | Switches that look like switches, a mark on changed values instead of on defaults, sliders for number ranges and lists for long choices. | Planned |
 | **VRR check** | Prove that variable refresh engages in borderless fullscreen, and add an explicit setting for it if it does not. | Planned |
 
@@ -61,6 +64,9 @@ Several of these port changes that moistman7 proposed to the upstream project (p
 | **Any frame rate limit** | The frame rate limit becomes a 30–240 slider, with the monitor's rate at one end (#1660). | Done: shipped in 1.3.5 |
 | **Contact shadows while cooking** | Contact shadows could darken rooms and caves around the cooking pot. The fix (from upstream) shipped in 1.3.4; it is being checked while cooking indoors and in a cave. | Testing |
 | **Grass reach on 1.4.3** | The grass range setting acts on 1.4.3 as fully as it does on 1.2.1 (#1697). | Planned |
+| [Placed lights](docs/settings-gallery.md#placed-lights) | Set up to four persistent lights above Link or at the free camera with F3. | Shipped in 1.5.2 |
+| [Fog, lighting and clouds](docs/settings-gallery.md#lighting) | Adjust fog live or change light, bloom and clouds on restart. | Shipped in 1.5.1 |
+| [Light beams and motion blur](README.md#lighting-and-colour) | Show sunlight through gaps in shadows and blur scenery as the camera moves. | Shipped in 1.5.1 |
 | **Fog and sky grading** | Colour grading that can treat fog and sky separately from the scene. | Planned |
 | **Better HDR** | A cleaner SDR fallback, dithering and more precise skies in HDR (#1642). | Planned |
 | **HDR in linear light** | Blend the picture and the menu in linear light, with a calibration screen and HDR capture (#1654, #1695). | Later: after Better HDR |
@@ -68,12 +74,14 @@ Several of these port changes that moistman7 proposed to the upstream project (p
 
 ## Ray tracing
 
-Version 1.4 fixed missing geometry. Release 1.4.3 marks hardware ray tracing as broken in the Lighting tab.
-[Leave it off for everyday play](README.md#known-limitations).
+Hardware ray tracing is **experimental** and off by default. [Lighting](docs/settings-gallery.md#hardware-ray-tracing)
+offers Low, Medium and High on supported GPUs. The levels build from sun and placed-light shadows to ambient
+occlusion, sky visibility and bounced sunlight.
 
-1. **Check shadow stability.** Retest the [flickering report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37) on the current renderer.
-2. **Finish the started work:** the motion vectors and the denoiser that the merge stopped half-way.
-3. **Decide what comes next** once 1 and 2 are done.
+The renderer now filters shadows across frames and handles grass separately. Slow camera turns in the two
+test scenes showed no extra flicker compared with ray tracing off. The remaining checks are to repeat those
+tests on other GPUs and in more locations, and to check moving characters. The filter tracks camera movement
+but has no motion data for animated objects. [Measurements and limitations](docs/graphics-suite.md#hardware-ray-tracing-experimental)
 
 ## Fixes waiting
 
@@ -89,8 +97,9 @@ Version 1.4 fixed missing geometry. Release 1.4.3 marks hardware ray tracing as 
 The Windows setup supports game updates 1.2.1 and 1.4.3 and accepts untested 1.1.0 dumps.
 [Game 1.5.0](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52) is unsupported.
 
-An [experimental Linux AppImage](README.md#linux-experimental) is available. Steam Deck play remains unverified.
-Use Desktop Mode to run setup and report results in [issue #17](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/17).
+An [experimental Linux AppImage](README.md#linux-experimental) is available and players run it, Steam Deck included
+(run setup in Desktop Mode). Report problems in a
+[bug report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new/choose).
 [Linux build instructions](docs/building.md#linux-in-progress) are available for source builds.
 
 ## Releases

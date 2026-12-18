@@ -43,6 +43,23 @@ def version_tuple(text):
     return tuple(int(part) for part in match.group(0).split('.')) if match else ()
 
 
+def version_number(text):
+    """Show only the dotted number in update notices and release headings."""
+    match = VERSION.search(text)
+    return match.group() if match else text
+
+
+def display_version(release):
+    """The setup window's version: a release's number only, a test build's number and branch ('1.5.0-custom+3b9a51df'
+    -> '1.5.0', '1.5.0-tkmm-native-support+3b9a51df' -> '1.5.0 (tkmm-native-support)'). The same rule as
+    tools/build_game.py display_version, which labels the game."""
+    match = re.match(r'v?(\d+(?:\.\d+)*)(?:-([^+]*))?', release)
+    if not match:
+        return release
+    tag = match.group(2)
+    return match.group(1) if tag in (None, '', 'custom') else f'{match.group(1)} ({tag})'
+
+
 def newer(local, remote):
     """Whether remote names a later version than local. An unreadable version is never 'newer'."""
     local, remote = version_tuple(local), version_tuple(remote)
@@ -127,7 +144,7 @@ def notes_since(releases, local, latest):
             continue
         text = release_changes(r.get('body'))
         if text:
-            found[number] = (version, str(r.get('published_at') or '')[:10], text)
+            found[number] = (version_number(version), str(r.get('published_at') or '')[:10], text)
     return [found[k] for k in sorted(found, reverse=True)]
 
 

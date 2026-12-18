@@ -402,6 +402,143 @@ static void probe_without_code(const char *root) {
     remove_tree(root);
 }
 
+// Two folder mods that ship the same pack or data file ask for the setup's merge (mods.c folder_merge_conflicts), as a
+// new .tkcl archive does; a shared file the merge leaves alone (audio), a texture or a mod switched off does not. Skipped
+// when a merge stamp sits next to totk.exe: one that lists folders already covers them.
+static void probe_folder_merge(const char *root) {
+    char stamp[1100];
+    if (!plat_exe_path(stamp, sizeof stamp)) return;
+    char *cut = strrchr(stamp, '/'), *back = strrchr(stamp, '\\');
+    if (back > cut) cut = back;
+    if (!cut) return;
+    strcpy(cut + 1, "build-cache/mods-merged/merge.stamp");
+    if (plat_file_exists(stamp)) {
+        printf("mods: folder merge check skipped: %s exists\n", stamp);
+        return;
+    }
+    remove_tree(root);
+    plat_file_mkdir_p(root);
+    static const char *const files[] = {
+        "A/romfs/Sound/Resource/x.bwav", "B/romfs/Sound/Resource/x.bwav",         // shared, never merged
+        "A/romfs/TexToGo/x.byml.zs", "B/romfs/TexToGo/x.byml.zs",                 // textures are left out
+        "A/romfs/System/Resource/ResourceSizeTable.Product.121.rsizetable.zs",
+        "B/romfs/System/Resource/ResourceSizeTable.Product.121.rsizetable.zs",   // the game merges the tables
+    };
+    for (size_t i = 0; i < sizeof files / sizeof *files; i++) put(root, files[i]);
+    cfg_set("TOTK_MODS_DIR", root);
+    cfg_set("TOTK_MODS_ORDER", "A|B|C");
+    cfg_set("TOTK_MODS_DISABLED", "");
+    cfg_set("TOTK_MODS_MERGE", "auto");
+    mods_rescan();
+    mods_scan();
+    uint32_t key = 0;
+    CHECK(mods_merge_pending(&key) == 0, "folder mods sharing only audio, textures and the size table: no merge");
+    put(root, "A/romfs/RSDB/ActorInfo.Product.121.rstbl.byml.zs");
+    put(root, "C/romfs/RSDB/ActorInfo.Product.121.rstbl.byml.zs");
+    mods_rescan();
+    mods_scan();
+    uint32_t k1 = 0;
+    CHECK(mods_merge_pending(&k1) == 2, "two folder mods sharing a data table ask for the merge");
+    cfg_set("TOTK_MODS_ORDER", "C|A|B");
+    mods_rescan();
+    mods_scan();
+    uint32_t k2 = 0;
+    CHECK(mods_merge_pending(&k2) == 2 && k2 != k1, "another order asks for another merge");
+    cfg_set("TOTK_MODS_DISABLED", "C");
+    mods_rescan();
+    mods_scan();
+    key = 0;
+    CHECK(mods_merge_pending(&key) == 0, "the other mod switched off: no merge");
+    // The game's text is a layer under the mods (mods.c folder_needs_text_base): one folder mod whose messages miss the
+    // game's language (English only here, as the ZGW converter's mods\ZGW) asks for the merge that puts them on the
+    // game's archive for that language; one that ships the language's own archive replaces it whole and does not.
+    {
+        cfg_set("TOTK_MODS_DISABLED", "B|C");
+        put(root, "A/romfs/Mals/USen.Product.121.sarc.zs");
+        const char *lang = cfg_get("TOTK_LANG");
+        char was[32];
+        snprintf(was, sizeof was, "%s", lang ? lang : "");
+        static const struct { const char *lang; int want; const char *what; } cases[] = {
+            {"en-US", 0, "English-only messages in US English: no merge"},
+            {"", 0, "English-only messages with no language set (US English): no merge"},
+            {"es", 1, "English-only messages in Spanish ask for the merge onto EUes"},
+            {"es-419", 1, "English-only messages in Latin American Spanish ask for the merge onto USes"},
+            {"en-GB", 1, "English-only messages in British English ask for the merge onto EUen"},
+            {"ja", 1, "English-only messages in Japanese ask for the merge onto JPja"},
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+            cfg_set("TOTK_LANG", cases[i].lang);
+            mods_rescan();
+            mods_scan();
+            key = 0;
+            CHECK(mods_merge_pending(&key) == cases[i].want, cases[i].what);
+        }
+        uint32_t k_es = 0, k_ja = 0;
+        cfg_set("TOTK_LANG", "es");
+        mods_rescan();
+        mods_scan();
+        mods_merge_pending(&k_es);
+        cfg_set("TOTK_LANG", "ja");
+        mods_rescan();
+        mods_scan();
+        mods_merge_pending(&k_ja);
+        CHECK(k_es != k_ja, "another language asks for another merge");
+        cfg_set("TOTK_LANG", "es");
+        put(root, "A/romfs/Mals/EUes.Product.121.sarc.zs");
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 0, "a folder mod with its own Spanish archive in Spanish: no merge");
+        char p[2048];
+        snprintf(p, sizeof p, "%s/A/romfs/Mals/EUes.Product.121.sarc.zs", root);
+        plat_fs_unlink(p);
+        snprintf(p, sizeof p, "%s/A/romfs/Mals/USen.Product.121.sarc.zs", root);
+        plat_fs_unlink(p);
+        cfg_set("TOTK_LANG", was);
+        cfg_set("TOTK_MODS_DISABLED", "C");
+    }
+    // The imported Portuguese text is a layer under the mods (mods.c folder_merge_conflicts): with Portuguese chosen on
+    // a build before 1.4.3, one folder mod with messages of its own (English only here) asks for the merge that puts
+    // them on the Portuguese text; in another language it does not. Skipped when the folder has an import of its own.
+    strcpy(cut + 1, "romfs-pt-br/Mals/EUen.Product.121.sarc.zs");
+    if (!RT_V143 && !plat_file_exists(stamp)) {
+        cfg_set("TOTK_MODS_DISABLED", "B|C");
+        put(root, "A/romfs/Mals/USen.Product.121.sarc.zs");
+        const char *lang = cfg_get("TOTK_LANG");
+        char was[32];
+        snprintf(was, sizeof was, "%s", lang ? lang : "");
+        cfg_set("TOTK_LANG", "en-US");
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 0, "one folder mod with messages, no Portuguese import: no merge");
+        char dir[1100];
+        snprintf(dir, sizeof dir, "%s", stamp);
+        *strrchr(dir, '/') = 0;
+        plat_file_mkdir_p(dir);
+        plat_file_write(stamp, "probe", 5);
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 0, "the Portuguese import in English: no merge");
+        cfg_set("TOTK_LANG", "pt-BR");
+        mods_rescan();
+        mods_scan();
+        key = 0;
+        CHECK(mods_merge_pending(&key) == 1, "one folder mod's messages on the Portuguese import ask for the merge");
+        cfg_set("TOTK_LANG", was);
+        plat_fs_unlink(stamp);
+        plat_fs_rmdir(dir);
+        *strrchr(dir, '/') = 0;
+        plat_fs_rmdir(dir);
+    }
+    cfg_set("TOTK_MODS_DISABLED", "");
+    cfg_set("TOTK_MODS_ORDER", "");
+    cfg_set("TOTK_MODS_MERGE", "");
+    mods_rescan();
+    remove_tree(root);
+}
+
 // s ends in tail, either path separator matching either.
 static int ends_with(const char *s, const char *tail) {
     size_t n = strlen(s), t = strlen(tail);
@@ -517,6 +654,7 @@ int probe_mods(void) {
     probe_without_code(root);
     probe_code(root);
     probe_plugins(root);
+    probe_folder_merge(root);
     probe_plugin_heap();
     mods_probe_plugins(NULL, NULL);
     printf("mods: %s\n", fails ? "FAIL" : "ok");

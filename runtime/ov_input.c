@@ -17,6 +17,7 @@
 #include "input.h"
 #include "ov.h"
 #include "platform/platform.h"
+#include "world_env.h"
 
 typedef struct { int64_t sampling; uint64_t buttons; int32_t lx, ly, rx, ry; uint32_t attributes, pad; } NpadState;
 typedef struct { int64_t sampling; int32_t x, y, dx, dy, wx, wy; uint32_t buttons, attributes; } MouseState;
@@ -96,6 +97,9 @@ static void npad_states(Cpu *c, uint32_t want) {
         input_poll(&s.buttons, &s.lx, &s.ly, &s.rx, &s.ry);
         quicksave_guest(c);   // quick save and load call into the game here, between two of its own calls
         m1_durability_guest(c);   // so does the durability numbers' lookup of the hovered item
+        map_travel_guest(c);      // and the map travel's landing after a stamp warp
+        freecam_warp_guest(c);    // and the free camera's teleport of Link
+        world_env_guest(c);       // and the World group's time, weather and sky (world_env.c)
         vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
     }
     *out = s;

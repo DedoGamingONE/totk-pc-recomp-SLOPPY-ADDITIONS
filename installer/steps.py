@@ -506,14 +506,18 @@ def size_of(paths):
 # The Switch system shared fonts (runtime/ov_system.c): TotK falls back to them for Chinese, Korean and Traditional
 # Chinese text. tools/vendor/macnativegames/extract_shared_fonts.py writes these names.
 SHARED_FONTS = 'shared-fonts'
+FONT_LANGUAGES = (*ini.NEED_SHARED_FONTS, 'auto')   # Automatic can resolve to Chinese or Korean.
 SHARED_FONT_FILES = ('0-standard.bfttf', '1-chinese-simplified.bfttf', '2-chinese-simplified-extension.bfttf',
                      '3-chinese-traditional.bfttf', '4-korean.bfttf', '5-nintendo-extension.bfttf')
 FONTS_NEED = 32 << 20     # the six BFTTF files and their manifest
 
 
 def requested_lang(ctx):
-    """The language this run uses: --lang, else the one recorded for the install (Check canonicalizes it)."""
-    return ini.canonical_language(getattr(ctx.options, 'lang', None) or ctx.state.get('lang'))
+    """An explicit choice wins. On resume/update the player may have changed the game language."""
+    lang = getattr(ctx.options, 'lang', None)
+    if lang or ctx.mode == 'install':
+        return ini.canonical_language(lang)
+    return ini.installed_language(ctx.dest, ctx.state)
 
 
 def firmware_dir(value):
@@ -663,17 +667,18 @@ class Check(Step):
         lang = requested_lang(ctx)
         if not lang:
             raise InstallError('check.lang_missing')
-        if lang not in ini.LANGUAGES:
-            raise InstallError('check.lang_unknown', lang=lang, known=', '.join(ini.LANGUAGES))
+        if lang not in ini.LANGUAGE_CHOICES:
+            raise InstallError('check.lang_unknown', lang=lang, known=', '.join(ini.LANGUAGE_CHOICES))
         firmware = firmware_dir(getattr(ctx.options, 'firmware', None))
         if firmware is not None:
             if not firmware.is_dir():
                 raise InstallError('check.firmware_missing', path=str(firmware))
             if not firmware_has_ncas(firmware):
                 raise InstallError('check.firmware_empty', path=str(firmware))
-        if lang in ini.NEED_SHARED_FONTS:
+        if lang in FONT_LANGUAGES:
             if firmware is None:
-                rep.warning('warn.lang_needs_fonts', lang=lang)
+                if lang in ini.NEED_SHARED_FONTS:
+                    rep.warning('warn.lang_needs_fonts', lang=lang)
             elif not shared_fonts_ready(dest):
                 keys = getattr(ctx.options, 'keys', None)
                 if not keys or not Path(keys).is_file():
@@ -1190,7 +1195,7 @@ class Fonts(Step):
 
     def key(self, ctx):
         lang = requested_lang(ctx)
-        if lang not in ini.NEED_SHARED_FONTS:
+        if lang not in FONT_LANGUAGES:
             return fingerprint('fonts-1', 'not-needed')
         firmware = firmware_dir(getattr(ctx.options, 'firmware', None))
         if firmware is None:
@@ -1201,13 +1206,15 @@ class Fonts(Step):
         target = ctx.dest / SHARED_FONTS
         if not target.exists() and target.with_name(SHARED_FONTS + '.old').exists():
             return False
-        if requested_lang(ctx) not in ini.NEED_SHARED_FONTS or not getattr(ctx.options, 'firmware', None):
+        if requested_lang(ctx) not in FONT_LANGUAGES or not getattr(ctx.options, 'firmware', None):
             return True
         return shared_fonts_ready(ctx.dest)
 
     def verify(self, ctx, record):
         # An update run may omit --firmware; the installed set still has to be there for these languages.
-        if requested_lang(ctx) in ini.NEED_SHARED_FONTS:
+        if requested_lang(ctx) in FONT_LANGUAGES:
+            if requested_lang(ctx) == 'auto' and not getattr(ctx.options, 'firmware', None):
+                return True
             return shared_fonts_ready(ctx.dest)
         return True
 
@@ -1221,7 +1228,7 @@ class Fonts(Step):
         except OSError as e:
             raise InstallError('fonts.copy_failed', path=str(target), detail=str(e)) from None
         lang = getattr(ctx, 'lang', None) or requested_lang(ctx)
-        if lang not in ini.NEED_SHARED_FONTS:
+        if lang not in FONT_LANGUAGES:
             return {}
         firmware = firmware_dir(getattr(ctx.options, 'firmware', None))
         if firmware is None:
@@ -1412,6 +1419,139 @@ class Extract(Step):
 # ---- 3b. merge_mods (native .tkcl merger via totk_tkmerge)
 
 
+# ---- 3b. ZGW clean skin (opt-in, a mod patch)
+
+ZGW_SKIN_PATCH = 'zgw-clean-skin'   # its folder under mod-patches/ and its id in mod_patches_off
+ZGW_SKIN_LABEL = 'ZGW clean skin'
+ZGW_SKIN_MOD = 'ZGW Clean Skin'     # where setups before the mod patches wrote it; removed when it holds the stamp
+ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
+ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
+ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'txtg.py', 'imgops.py')
+
+
+def zgw_skin_setting(dest):
+    """The texture size totk.ini's zgw_clean_skin asks for: 2048 for 1/on/yes/true/2048, 4096 for 4096, else None
+    (also when the key is missing). The key is read in any section, as the game reads totk.ini."""
+    try:
+        text = (dest / 'totk.ini').read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    value = None
+    for line in text.splitlines():
+        m = re.match(r'^\s*(?:totk_)?zgw_clean_skin\s*=\s*(\S*)', line, re.IGNORECASE)
+        if m:
+            value = m.group(1).lower()
+    if value in ('1', 'on', 'yes', 'true', '2048'):
+        return 2048
+    return 4096 if value == '4096' else None
+
+
+def zgw_skin_source(dest):
+    """The enabled folder mod of <dest>/mods that ships ZGW's skin (romfs/TexToGo/<ZGW_SKIN_FILE>), or None."""
+    mods = dest / 'mods'
+    _, disabled, _ = merge.read_ini_mods(dest)
+    try:
+        names = sorted(p.name for p in mods.iterdir() if p.is_dir())
+    except OSError:
+        return None
+    for name in names:
+        if name != ZGW_SKIN_MOD and name not in disabled and (mods / name / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file():
+            return mods / name
+    return None
+
+
+def zgw_skin_set_order(dest, order):
+    path = dest / 'totk.ini'
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        text = ''
+    new = ini.set_key(text, 'mods_order', '|'.join(order), section='mods')
+    if new != text:
+        path.write_text(new, encoding='utf-8', newline='\n')
+
+
+def mod_patch_text(target, label, made, source):
+    """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text and one
+    source line per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256.
+    The game uses the patch only while every source file is unchanged."""
+    lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
+             f'target={target}', f'label={label}']
+    root = made / 'romfs'
+    for f in sorted(p for p in root.rglob('*') if p.is_file()):
+        rel = f.relative_to(root).as_posix()
+        src = source / 'romfs' / rel
+        if src.is_file():
+            lines.append(f'source={rel}\t{src.stat().st_size}\t{file_sha256(src)}')
+    return '\n'.join(lines) + '\n'
+
+
+class ZgwSkin(Step):
+    """ZGW's skin for Zelda without its painted anatomy lines, made from the player's own ZGW files by
+    tools/zgw_skin.py into the mod patch mod-patches/zgw-clean-skin, which the game loads directly above ZGW (the Mods
+    tab has its switch). Off unless totk.ini has zgw_clean_skin = 1 (or 4096 for 4096 textures); the setup lists no
+    switch for it. Without an enabled ZGW folder mod, or with the key off, the step removes the patch (only one holding
+    its stamp). It also removes mods/ZGW Clean Skin, where earlier setups wrote it, when that folder holds the stamp.
+    The same tool still writes a standalone mod folder for use outside this game (tools/zgw_skin.py --out). Optional:
+    a failure warns and leaves the game as it was."""
+
+    id = 'zgw_skin'
+
+    def key(self, ctx):
+        size, source = zgw_skin_setting(ctx.dest), zgw_skin_source(ctx.dest)
+        if not size or not source:
+            return 'off'
+        tex = source / 'romfs' / 'TexToGo'
+        files = sorted(tex.glob('ZeldaV3_*.txtg'))
+        return fingerprint('zgw-skin-2', size, source.name, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
+                           *(f'{f.name}:{f.stat().st_size}' for f in files), file_sha256(tex / ZGW_SKIN_FILE))
+
+    def current(self, ctx, record):
+        out = ctx.dest / 'mod-patches' / ZGW_SKIN_PATCH
+        if (ctx.dest / 'mods' / ZGW_SKIN_MOD / ZGW_SKIN_STAMP).is_file():
+            return False
+        if ctx.keys.get(self.id) == 'off':
+            return not (out / ZGW_SKIN_STAMP).is_file()
+        return (out / ZGW_SKIN_STAMP).is_file() and (out / 'patch.txt').is_file()
+
+    def remove_output(self, ctx):
+        old = ctx.dest / 'mods' / ZGW_SKIN_MOD
+        if (old / ZGW_SKIN_STAMP).is_file():
+            remove(old)
+            order, _, _ = merge.read_ini_mods(ctx.dest)
+            if ZGW_SKIN_MOD in order:
+                zgw_skin_set_order(ctx.dest, [n for n in order if n != ZGW_SKIN_MOD])
+        out = ctx.dest / 'mod-patches' / ZGW_SKIN_PATCH
+        if (out / ZGW_SKIN_STAMP).is_file():
+            remove(out)
+
+    def run(self, ctx):
+        dest = ctx.dest
+        size, source = zgw_skin_setting(dest), zgw_skin_source(dest)
+        if not size or not source:
+            self.remove_output(ctx)
+            return {}
+        out = dest / 'mod-patches' / ZGW_SKIN_PATCH
+        if out.exists() and not (out / ZGW_SKIN_STAMP).is_file():
+            ctx.reporter.warning('warn.zgw_skin_failed', code='-', log=f'{out} is a folder of yours; left as it is')
+            return {}
+        work = ctx.temp / 'zgw-skin'
+        remove(work)
+        code, log = run_tool(ctx, 'zgw_skin', ctx.layout.tools / 'zgw_skin.py',
+                             ['--zgw', source, '--out', work, '--size', size])
+        if code:
+            remove(work)
+            ctx.reporter.warning('warn.zgw_skin_failed', code=code, log=str(log))
+            return {}
+        (work / 'patch.txt').write_text(mod_patch_text(source.name, ZGW_SKIN_LABEL, work, source), encoding='utf-8',
+                                        newline='\n')
+        (work / ZGW_SKIN_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
+        self.remove_output(ctx)   # the patch it replaces, and the mod folder earlier setups wrote
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(work), str(out))
+        return {}
+
+
 class MergeMods(Step):
     """The .tkcl archives and conflicting loose folder mods of <dest>/mods (installer/merge.py has the layout). Each
     .tkcl archive present, switched on or off, is prepared once: merged alone onto the game into
@@ -1430,7 +1570,9 @@ class MergeMods(Step):
         # The key must be identical before and after the first prepare. current() checks the conflicting files
         # against the completed indexes, which do not exist yet on the first pass.
         folders = merge.discover_folder_mods(ctx.dest)
-        if not all_inputs and len(folders) < 2:
+        # One folder mod needs the merge too when the game's text is its base: its messages miss the game's language,
+        # or the imported Portuguese text is served (merge.text_base_needed, merge.folder_conflicts).
+        if not all_inputs and len(folders) < 2 and not merge.text_base_needed(ctx.dest, folders):
             return 'none'
         return fingerprint('merge-mods-3', ctx.keys['extract'], helper_id, locale,
                            merge.game_key(ctx.dest),
@@ -1462,8 +1604,9 @@ class MergeMods(Step):
 
         if not helper or not helper.is_file():
             raise InstallError('merge.helper_missing', path=str(helper or 'totk_tkmerge'))
-        ptbr_pack = merge.ptbr_pack_path(dest)
-        base_mals_args = ['--base-mals', f'EUen={ptbr_pack}'] if ptbr_pack.is_file() else []
+        # The imported Portuguese text, when the game serves it, is the base the mods' messages merge onto (EUen).
+        ptbr_pack = merge.ptbr_base(dest)
+        base_mals_args = ['--base-mals', f'EUen={ptbr_pack}'] if ptbr_pack else []
 
         # 1. prepare the archives that have no prepared folder yet: one full merge of each, alone
         todo = [m for m in all_inputs if not merge.is_prepared(dest, ids[m.name])]
@@ -2038,11 +2181,11 @@ ROMFS_PATCH_TOOLS = ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_ico
 
 class RomfsPatches(Step):
     """The game data patches the game runs with: romfs-patches for the Nintendo prompts, and romfs-patches-xbox /
-    -xbox-label / -playstation / -playstation-xbox for the other prompt layouts (tools/make_romfs_patches.py
-    --prompts; runtime/input_map.c input_prompts_folder picks one). All are written on every install, so the menu
-    choices work without another run of the setup. Optional folders: when one fails, the game keeps the Switch prompts
-    with that layout and the menu says the files are missing, so the setup warns once and goes on. The keyboard and
-    mouse prompts are the PcPrompts step's.
+    -xbox-label / -xbox-western / -playstation / -playstation-xbox / -playstation-western for the other prompt
+    layouts (tools/make_romfs_patches.py --prompts; runtime/input_map.c input_prompts_folder picks one). All are
+    written on every install, so the menu choices work without another run of the setup. Optional folders: when one
+    fails, the game keeps the Switch prompts with that layout and the menu says the files are missing, so the setup
+    warns once and goes on. The keyboard and mouse prompts are the PcPrompts step's.
 
     Its own step, keyed by the extraction and the generator only: the prepared shaders do not depend on these folders,
     and a runtime change that leaves the generator alone keeps them (they are 147 s of the 158 s `prepare` used to
@@ -2061,7 +2204,7 @@ class RomfsPatches(Step):
     def run(self, ctx):
         layout, rep, dest = ctx.layout, ctx.reporter, ctx.dest
         rep.progress('romfs_patches', 'write', force=True)
-        # The five folders are independent and each run is mostly level 19 compression, so they run side by side:
+        # The seven folders are independent and each run is mostly level 19 compression, so they run side by side:
         # about the time of the slowest (47 s) instead of the sum (147 s).
         common = ['--version', version_tag(game_version(ctx)), '--romfs', dest / 'romfs']
         jobs = [('romfs_patches', layout.tools / 'make_romfs_patches.py', common + ['--out', dest / 'romfs-patches'])]
@@ -2627,5 +2770,5 @@ def romfs_problem(romfs, expected):
 
 
 def all_steps():
-    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
+    return [Check(), Kit(), Fonts(), Extract(), ZgwSkin(), MergeMods(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), Dlss(), Fsr(), Cleanup()]

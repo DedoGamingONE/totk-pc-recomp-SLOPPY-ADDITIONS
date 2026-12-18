@@ -42,6 +42,7 @@ static ImGuiKey key_of(WPARAM vk) {
     case VK_OEM_MINUS: return ImGuiKey_Minus;
     case VK_SUBTRACT: return ImGuiKey_KeypadSubtract;
     case 'X': return ImGuiKey_X;
+    case 'F': return ImGuiKey_F;   // Ctrl+F: the search field
     case VK_MULTIPLY: return ImGuiKey_KeypadMultiply;
     default: break;
     }
@@ -78,12 +79,22 @@ extern "C" int menu_window_msg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res)
             *res = 0;
             return 1;
         }
+        if (w == VK_F8 && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_SHIFT) >= 0) {
+            if (!(l & (1 << 30))) menu_problem_report();
+            *res = 0;
+            return 1;
+        }
         [[fallthrough]];
     case WM_KEYUP:
     case WM_SYSKEYUP:
         if (!menu_is_open()) return 0;
         if (ImGuiKey k = key_of(w)) menu_event_key(k, m == WM_KEYDOWN || m == WM_SYSKEYDOWN);
         return 0;   // F11 and the system keys keep working
+    case WM_CHAR:   // TranslateMessage's characters, for the search field; Ctrl and Esc combinations are below 0x20
+        if (!menu_is_open() || w < 0x20 || w == 0x7f) return 0;
+        menu_event_char16((unsigned)w);
+        *res = 0;
+        return 1;
     case WM_MOUSEMOVE:
         if (menu_is_open()) menu_event_mouse_pos((float)GET_X_LPARAM(l), (float)GET_Y_LPARAM(l));
         return 0;

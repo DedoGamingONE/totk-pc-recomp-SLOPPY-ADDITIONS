@@ -26,6 +26,7 @@ This repository is public. Game data lives outside it and every derived file sta
 - Generated C is never edited by hand: change the generator (`recomp/`).
 - Every lifter change passes the differential tests against Unicorn ([docs/building.md](docs/building.md), "Checks"). After changing `recomp/jumptables.py`, `tests\jumptables_check.py` reports 0 disagreements on 1.2.1 and 1.4.3.
 - `recomp/layout.py` alone decides module bases.
+- Graphics effects: [docs/pipeline.md](docs/pipeline.md) maps the game's frame (passes, targets, uniform rows) and where our effects plug in. Read it before adding one, and add what you measure.
 - Graphics bugs: [docs/maxwell.md](docs/maxwell.md) lists the Maxwell behaviour the Vulkan path must match and the TotK bugs other ports fixed.
 - Comments say what the code does and why, in words that stand on their own. Cite our code by file plus function (a line number may follow as a hint) and upstream code by project, file and function: `refs/` moves, so its line numbers rot. Commit hashes belong to the attribution of copied code.
 
@@ -43,3 +44,4 @@ Preparing a pull request: target `main` (this fork has no `dev` branch; releases
 Code, comments, docs and commit messages are in English. Commit messages are plain sentences without type prefixes.
 
 - ZGW is the mod's only name. Write ZGW in prose, code, comments, file names, release assets and release notes; the long form never appears. An upstream file is named by ZGW and its version (`ZGW-1.0.8-portable-x64.exe`) or described, not quoted under that name.
+- Players see the bare version number, `1.5.0`. A release title, the setup window, the game's menu, the loading window, Discord and update notices never show `-custom` or `+<commit>`; a test build adds its branch, `1.5.0 (tkmm-native-support)`. Show versions through `display_version` (`tools/build_game.py`, `installer/updatecheck.py`) and the game's `rt_port_label`; the full string (`VERSION`, `rt_port_version`) is for logs, reports and the update check. Title a release `<version>` (`gh release create v<version> --title <version>`) and build its package on `main` or at the tag, or it is labelled as a test build.

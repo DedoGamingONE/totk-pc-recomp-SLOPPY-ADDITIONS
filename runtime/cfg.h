@@ -41,6 +41,9 @@ const char *cfg_device_profile(void);
 // Writes a concise device/tier label to label_out (when non-NULL); when apply != 0, applies the preset keys via
 // cfg_set() and saves totk.ini. Returns 1 when applied (or label filled), 0 on error.
 int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *label_out, size_t label_cap, int apply);
+// What cfg_recommended_preset would change, without changing it: one "key = value (current)" line per setting whose
+// value differs, keys as totk.ini writes them; "" when none does. Returns 1, 0 on error.
+int cfg_recommended_preview(const char *gpu_name, int mon_w, int mon_h, char *out, size_t cap);
 // Writes the keys cfg_set changed since the last save into totk.ini next to totk.exe (cfg_save_to: the file at path).
 // Only those lines change: the last line of a changed key gets the new value, a missing key goes under its section
 // (after the commented example line of the key when the section has one; the section is added at the end of the file

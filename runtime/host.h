@@ -248,6 +248,7 @@ extern const RtFileHash rt_exefs_sha256[];                 // tools/data/expecte
 extern const int rt_exefs_sha256_count;
 extern const char rt_default_exefs[], rt_default_romfs[], rt_default_profile[];
 extern const int rt_game_version;                          // the game build: 110 (1.1.0), 121 (1.2.1) or 143 (1.4.3)
+extern const char rt_port_label[];                         // the version players see: 1.5.0, no -custom or +commit
 extern const char rt_port_version[];                       // VERSION at the build's root: 0.1.0, 0.1.0+973c626 in a release
 #define RT_V110 (rt_game_version == 110)                    // 1.1.0: its own boot constants and data slots
 #define RT_V143 (rt_game_version >= 143)
@@ -328,17 +329,31 @@ int item_sparkle_build(const void *in, size_t n, const void *zsdic, size_t zsdic
 uint64_t res_grass_heap_extra_kib(void);                   // TOTK_GRASS_RANGE: added to the HeapDef grass heap; 0 = none
 uint64_t res_grass_heap_extra_bytes(void);                 // the same, added to the application pool, 2 MiB steps
 uint32_t res_grass_cut_px(void);                          // TOTK_GRASS_RANGE: grown grass cut map side; 0 = 128
+// ---- draw distance (draw_distance.c): TOTK_DRAW_DISTANCE
+uint64_t draw_distance_actor_heap_extra_kib(void);         // added to ActorInstanceHeap and Actor; 0 = off
+uint64_t draw_distance_actor_heap_extra_bytes(void);       // the same, added to the application pool, 2 MiB steps
+int draw_distance_pack_build(const char *rel, int is_actor, const void *in, size_t n,
+                             const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
+                                                            // builds the patched pack (actor or LOD), malloc'd
+int draw_distance_patch_actor_table(void *data, size_t n, int preset); // --probe-draw-distance
+int draw_distance_patch_lod_pack(void *data, size_t n, int preset);   // --probe-draw-distance
+int probe_draw_distance(void);                             // --probe-draw-distance
 uint64_t res_heap_extra_bytes(void);                       // added to the application pool (mem_init), 2 MiB steps
 uint64_t res_heap_extra_kib(void);                         // added to the HeapDef texture heap and its parent; 0 = none
 uint64_t res_tex_heap_extra_bytes(void);                   // TOTK_TEX_HEAP_EXTRA_MB: added to the application pool and
                                                            // the heap cap (mem_init), 2 MiB steps; 0 = none
+// Why the texture heap got less than it asked for (res_tex_heap_status): the setting held to the heap budget left by
+// the resolution, shadow map and grass range; that cap cutting an enabled pack's own larger request too; the 4 GiB
+// pool of game 1.1.0 and 1.2.1's texture loader.
+enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32 };
+int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib);   // RES_TEX_*; KiB this start asked and got
 int res_heapdef_tex_grown(const void *in, size_t n);       // the HeapDef table (.byml.zs) grows TextureHeap over the
                                                            // shipped size (an HD texture pack's)
 int res_heapdef_plain(const void *in, size_t n);           // a readable HeapDef table whose TextureHeap is not
                                                            // grown (a content mod's)
 uint64_t res_heapdef_file_tex_grow_kib(const char *romfs);   // the HeapDef under the RomFS root romfs grows
                                                            // TextureHeap by this (KiB); 0 = none (a texture pack's grows)
-int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n);   // the HeapDef table (.byml.zs) with
+int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown);   // the HeapDef table (.byml.zs) with
                                                            // the grown heaps, malloc'd; 0 = cannot (logged)
 void res_heapdef_served(void);                             // romfs.c serves the grown table
 void res_init(void);                                       // after rt_patches_init: the patch page and the sets
@@ -390,7 +405,6 @@ const char *rt_patch_name(int set);                        // NULL out of range
 void rt_patch_probe_table(const char *const *names, int n, const RtPatchPick *picks, int npicks);
 void frame_step_init(void);                                // after rt_patches_init: the real-time step's first value
 int frame_step_realtime(void);                             // the real-time step is on: presents ignore the interval
-uint64_t frame_step_cap_last_ns(void);                     // its last answer, without reading the setting (any thread)
 uint64_t frame_step_cap_ns(void);                          // with the real-time step: the shortest frame in ns
 double frame_step_limit_hz(void);                         // the frame rate the limit gives (overlay); 0 unknown
 uint64_t frame_bg_period_ns(void);                         // TOTK_BG_FPS while unfocused: the shortest present period, 0 none
@@ -399,6 +413,7 @@ int64_t frame_step_world_us(void);                         // game time since th
 double frame_step_now_s(void);                             // the step the game reads now (s): the one the frame being presented ran with
 uint64_t frame_step_ticks(void);                           // game time since the first present in 60 Hz ticks (input scripts)
 int frame_step_player_pos(float xyz[3]);
+void menu_toast_value(int text, double value, int ms);           // the same with a printf format taking value (menu.cpp)
 void menu_toast(int text, int ms);                             // a short ui_text line at the top of the picture (menu.cpp)                   // live Player actor position (1.1.0 / 1.2.1 / 1.4.3)
 // In-launch A/B measurement: TOTK_AB=<seconds> splits the world clock (frame_step_world_us) into blocks of that much
 // game time in the order A B B A (repeated), or B A A B with TOTK_AB_ORDER=baab; rt_ab() is 1 in the B blocks, 0 in A

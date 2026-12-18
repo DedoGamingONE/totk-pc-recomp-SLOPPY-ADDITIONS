@@ -172,8 +172,10 @@ static int grass_allowed = 400;
 // shadow map 4096 and grass range 400 % (growth 1394170 KiB + grass 139770 KiB, heap 3478 MiB) with ZGW and without,
 // and texture heap extras up to the size below (each MB counted twice, as memory.c tex_pool_bytes grows the pool).
 // So a 1.2.1 build without a plugin the port does not hold (plugins_heap_known) takes this budget: 4K at the largest
-// shadow map and grass range plus the largest TOTK_TEX_HEAP_EXTRA_MB.
-#define HEAP_GROWTH_MAX_KIB_HELD 9922560u
+// shadow map and grass range plus the largest TOTK_TEX_HEAP_EXTRA_MB. Measured to 9922560 KiB (texture extra 4096
+// MB); the 64-bit pool offsets (set pool64) let the texture extra go to 6400 MB (TEX_HEAP_EXTRA_MAX_MB), so the
+// budget holds that too (9922560 - 2 * 4096 MiB + 2 * 6400 MiB).
+#define HEAP_GROWTH_MAX_KIB_HELD 14641152u
 
 
 // TOTK_HEAP_BUDGET=<KiB> replaces the measured ceiling, so the wall can be probed without a rebuild (a value below
@@ -343,7 +345,9 @@ static void decide(void) {
     }
     {
         int asked_pct = cfg_int("TOTK_GRASS_RANGE");
-        uint64_t base = res_heap_extra_kib();           // the shadow map as fitted above
+        // the shadow map as fitted above, and the draw distance's actor heaps (draw_distance.c), which take a fixed
+        // amount out of the same rest of the game heap
+        uint64_t base = res_heap_extra_kib() + draw_distance_actor_heap_extra_kib();
         uint64_t asked_grass = asked_pct > 100
             ? (uint64_t)GRASS_HEAP_KIB * (uint64_t)(asked_pct * asked_pct - 10000) / 10000 : 0;
         uint64_t room = heap_budget_kib() > base ? heap_budget_kib() - base : 0;
@@ -360,7 +364,7 @@ static void decide(void) {
     // and 16 MB does not (523264 / 587776). Held under the same budget as the rest, at two megabytes per megabyte.
     {
         unsigned asked_mb = (unsigned)cfg_int("TOTK_TEX_HEAP_EXTRA_MB");
-        uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib();
+        uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib() + draw_distance_actor_heap_extra_kib();
         // The known 1.4.3 ZGW layout also gets twice the texture growth in memory.c tex_pool_bytes.
         // Leave the separate shadow and grass limits alone.
         uint64_t budget = heap_budget_kib();
@@ -433,44 +437,94 @@ uint64_t res_grass_heap_extra_kib(void) {
 }
 uint64_t res_grass_heap_extra_bytes(void) { return ((res_grass_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
 
-// TOTK_TEX_HEAP_EXTRA_MB (0 to 4096): more room in "TextureHeap" and its parent "ゲームグラフィックス", the heap the
+// TOTK_TEX_HEAP_EXTRA_MB (0 to TEX_HEAP_EXTRA_MAX_MB): more room in "TextureHeap" and its parent "ゲームグラフィックス", the heap the
 // world's textures stream into. HD texture packs made for emulators with 8 GB of DRAM grow it by about 3.3 GiB in their
 // own HeapDef; without the room the game runs out and starts its panic Blood Moon over and over. The pool and the heap
 // cap grow by the same amount (memory.c mem_init).
 static uint64_t mod_tex_heap_kib(void);
+#define TEX_HEAP_EXTRA_MAX_MB 6400    // runtime/cfg.c and the Texture packs tab's slider (ui/menu.cpp) use the same
+#define TEX_HEAP_POOL64_MAX_MB 6400   // 1.2.1 with pool64: (558 + 6400) MiB x 1.13 = 7.7 GiB, below the 8 GiB link reach
 
 static uint64_t cfg_tex_heap_kib(void) {
     const char *v = cfg_get("TOTK_TEX_HEAP_EXTRA_MB");
     if (!v || !*v) return 0;
     char *end;
     long mb = strtol(v, &end, 10);
-    if (end == v || *end || mb < 0 || mb > 4096) {
+    if (end == v || *end || mb < 0 || mb > TEX_HEAP_EXTRA_MAX_MB) {
         static int logged;
-        if (!logged++) rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%s is not 0..4096; 0", v);
+        if (!logged++) rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%s is not 0..%d; 0", v, TEX_HEAP_EXTRA_MAX_MB);
         return 0;
     }
     return (uint64_t)mb << 10;
 }
 
+// Whether 1.2.1's graphics pools take 64-bit offsets (set pool64 in recomp/patches-v121.txt). mem_init sizes the pool
+// before rt_patches_init reads the patch switches, so this reads the set's switch the same way: on unless
+// TOTK_POOL64_PATCH is 0. A build generated without the set keeps the 32-bit limit.
+static int pool64_on(void) {
+    if (rt_game_version != 121 || rt_patch_set("pool64") < 0) return 0;
+    const char *e = cfg_get("TOTK_POOL64_PATCH");
+    return !e || !*e || strcmp(e, "0") != 0;
+}
+
+// What this start asked of the texture heap and what it got (res_tex_heap_status), kept by tex_heap_extra_kib.
+static struct { uint64_t asked, given; int why; } TS;
+
 // The larger of TOTK_TEX_HEAP_EXTRA_MB and what an enabled mod's own HeapDef adds to the texture heap (mod_tex_heap_kib).
 static uint64_t tex_heap_extra_kib(void) {
     uint64_t c = cfg_tex_heap_kib(), m = mod_tex_heap_kib();
     uint64_t kib = c > m ? c : m;
-    if (tex_cap_kib && kib > tex_cap_kib) kib = tex_cap_kib;   // see decide()
+    int why = RES_TEX_FULL;
+    TS.asked = kib;
+    if (tex_cap_kib && kib > tex_cap_kib) {   // see decide()
+        kib = tex_cap_kib;
+        why = m > c ? RES_TEX_SLIDER : RES_TEX_BUDGET;
+    }
     // On 1.1.0 and 1.2.1 the texture loader stores byte offsets in a word (pooloff in recomp/patches-v121.txt).
     // Keep the entire pool below 4 GiB. The shipped 495 MiB plus 3584 MiB leaves room for pool overhead.
     // ZGW scales the resulting heap by 1.13 even in layout mode 0. With 3072 MiB extra that leaves about
     // 65 MiB before the boundary. Size for that scale even before the enabled patch sets are known.
-    if (!RT_V143 && kib > 3072u * 1024) {
+    // On 1.2.1 the pool64 set widens every one of those offsets to 64 bits, as 1.4.3 has them (pool64_on).
+    if (!RT_V143 && !pool64_on() && kib > 3072u * 1024) {
         uint64_t limit = (plugins_has_zgw_heap() ? 3072u : 3584u) * 1024;
         if (kib > limit) {
             static int logged;
             if (!logged++) rt_log("resolution: texture heap growth limited from %llu to %llu KiB for 32-bit pool offsets",
                                   (unsigned long long)kib, (unsigned long long)limit);
             kib = limit;
+            why = RES_TEX_POOL32;
         }
+    } else if (!RT_V143 && kib > TEX_HEAP_POOL64_MAX_MB * 1024ull) {
+        // With pool64 the GPU heap's allocator still links its free blocks by 32-bit offsets in 4-byte units
+        // (main+0x816708 and 0x816978), which reach 8 GiB: the parent heap, 558 MiB shipped plus this growth and
+        // scaled by ZGW's 1.13, stays below that with room to spare.
+        uint64_t limit = TEX_HEAP_POOL64_MAX_MB * 1024ull;
+        static int logged;
+        if (!logged++) rt_log("resolution: texture heap growth limited from %llu to %llu KiB: the GPU heap's free-block "
+                              "links reach 8 GiB", (unsigned long long)kib, (unsigned long long)limit);
+        kib = limit;
+        why = RES_TEX_POOL32;
+    }
+    TS.given = kib;
+    TS.why = why;
+    if (kib < TS.asked) {
+        static int logged;
+        if (!logged++)
+            rt_log("resolution: the texture heap gets %llu of the %llu KiB asked (%llu KiB short, reason %d); textures "
+                   "that do not fit make the game start its panic Blood Moon over and over",
+                   (unsigned long long)kib, (unsigned long long)TS.asked, (unsigned long long)(TS.asked - kib), why);
     }
     return kib;
+}
+
+// For the menu's Texture packs tab: the texture heap growth this start asked for (the larger of the setting and an
+// enabled pack's HeapDef) and what it got, in KiB, and why it got less (RES_TEX_*, host.h). The values are the ones
+// the game started with: a switch or setting changed since applies at the next start.
+int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib) {
+    tex_heap_extra_kib();
+    if (asked_kib) *asked_kib = TS.asked;
+    if (given_kib) *given_kib = TS.given;
+    return TS.why;
 }
 
 uint64_t res_tex_heap_extra_bytes(void) { return ((tex_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
@@ -617,10 +671,12 @@ int res_heapdef_plain(const void *in, size_t n) {
     return th > 0 && th <= (int32_t)TEX_HEAP_KIB;
 }
 
-int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n) {
+int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown) {
+    *actor_grown = 0;
     uint64_t extra = res_heap_extra_kib(), tex = tex_heap_extra_kib(), grass = res_grass_heap_extra_kib();
+    uint64_t actor_extra = draw_distance_actor_heap_extra_kib();
     *out = NULL;
-    if (!extra && !tex && !grass) return 0;
+    if (!extra && !tex && !grass && !actor_extra) return 0;
     Byml b;
     uint32_t heaps = 0;
     size_t dta_at = 0, gfx_at = 0;
@@ -670,6 +726,25 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n) {
             rt_log("resolution: HeapDef grass heap %d -> %d KiB (TOTK_GRASS_RANGE)", g, g2);
         } else
             rt_log("resolution: the HeapDef table has no grass heap; grass_range may run out of grass memory");
+    }
+    if (actor_extra) {
+        // ActorInstanceHeap and its parent Actor
+        size_t ai_at = heap_size_field(&b, heaps, "ActorInstanceHeap");
+        size_t a_at = heap_size_field(&b, heaps, "Actor");
+        int32_t ai = 0, a = 0;
+        if (ai_at && a_at) {
+            memcpy(&ai, b.p + ai_at, 4);
+            memcpy(&a, b.p + a_at, 4);
+        }
+        if (ai > 0 && a >= ai && a <= INT32_MAX - (int32_t)actor_extra) {
+            int32_t ai2 = ai + (int32_t)actor_extra, a2 = a + (int32_t)actor_extra;
+            memcpy(b.p + ai_at, &ai2, 4);
+            memcpy(b.p + a_at, &a2, 4);
+            *actor_grown = 1;
+            rt_log("resolution: HeapDef ActorInstanceHeap %d -> %d KiB, Actor %d -> %d KiB (TOTK_DRAW_DISTANCE)",
+                   ai, ai2, a, a2);
+        } else
+            rt_log("resolution: cannot grow ActorInstanceHeap and Actor for draw_distance");
     }
     {   // What the game is handed and what this process has committed: the pair that decides whether the boot survives
         // (HEAP_GROWTH_MAX_KIB above). One line, so a working run and a failing one can be compared directly.
@@ -904,6 +979,9 @@ void res_fov_live(void) {
     pct = pct < FOV_MIN ? FOV_MIN : pct > FOV_MAX ? FOV_MAX : pct;
     int vp = vert_plus_k != 1 && cfg_bool("TOTK_VERT_PLUS");
     if (pct == shown && vp == shown_vp) return;
+    // Graphics probes can present without loading the game. Leave the change pending until the patch page exists.
+    uint8_t *page = rt_patch_page();
+    if (set >= 0 && !page) return;
     shown = pct, shown_vp = vp;
     if (set < 0) {
         if (pct != 100 || vp)
@@ -911,7 +989,7 @@ void res_fov_live(void) {
         return;
     }
     float k = pct / 100.0f * (vp ? vert_plus_k : 1);
-    memcpy((uint8_t *)rt_patch_page() + 60, &k, sizeof k);   // before the switch: a site that sees it on reads k
+    memcpy(page + 60, &k, sizeof k);   // before the switch: a site that sees it on reads k
     rt_patch_switch(set, k != 1);
     if (vp)
         rt_log("resolution: field of view %d%% of the game's, times %.4f for Vert+ (the 16:9 width at this narrower "
@@ -928,19 +1006,20 @@ void res_fov_live(void) {
 // 2867-wide scene stays at 100 %, one wider than about 2970 does not, and a 4267-wide one (5120x1440 at render_scale
 // 83) fits no tier and falls back to 80 % every frame, whatever the GPU's load. 1 (the default) leaves the game's own
 // stepping and the set off. Runs on a settings change (gfx_present.c window_settings_live), like res_fov_live.
-// FSR 3.1 or FSR 4 as the scene upscaler holds it at 100 % whatever dynamic_res says, as codexx-dev's pull request
-// #1245 does for its FSR: each tier is a scene of another size, so every step starts FSR's history again, and below 100 % the
-// game ends its frame another way (a frame log on 1.4.3: its copy shader scales the scene straight into the
-// output-sized target instead of the scaling FXAA draw), which #1245 measured as a picture that went soft and sharp in
-// turns at a 2560x1440 scene. A 1280x720 scene (1080p, quality) stayed at 100 % through a 70 s town run, so it gains
-// nothing there; the hold matters for the wide scenes the cost model steps down.
+// Any scene upscaler (DLSS, FSR 3.1 or FSR 4) holds it at 100 % whatever dynamic_res says, as codexx-dev's pull request
+// #1245 does for its FSR: each tier is a scene of another size, so every step starts the upscaler's history again, and
+// below 100 % the game ends its frame another way (a frame log on 1.4.3: its copy shader scales the scene straight into
+// the output-sized target instead of the scaling FXAA draw), which #1245 measured as a picture that went soft and sharp
+// in turns at a 2560x1440 scene. DLSS lacked the hold until a player reported the whole picture shaking with a
+// 3840x2160 scene at DLSS Native and dynamic resolution on, a scene too wide for the 100 % tier, that stopped with the
+// upscaler off. A 1280x720 scene (1080p, quality) stayed at 100 % through a 70 s town run, so it gains nothing there;
+// the hold matters for the wide scenes the cost model steps down.
 void res_dynres_live(void) {
     static int set = -2, shown = -1;
     if (set == -2) set = rt_patch_set("fixres");
-    int e = vk_upscaler_engine();
-    int fsr = vk_upscaler_on() && (e == UPSCALER_FSR3 || e == UPSCALER_FSR4);
-    int dyn = cfg_bool("TOTK_DYNAMIC_RES") && !fsr;
-    int state = dyn | fsr << 1;
+    int up = vk_upscaler_on();
+    int dyn = cfg_bool("TOTK_DYNAMIC_RES") && !up;
+    int state = dyn | up << 1;
     if (state == shown) return;
     shown = state;
     if (set < 0) {
@@ -950,7 +1029,7 @@ void res_dynres_live(void) {
     rt_patch_switch(set, !dyn);
     rt_log("resolution: dynamic resolution %s",
            dyn   ? "on: the game's own 100, 90 or 80 %"
-           : fsr ? "off while FSR upscales the scene: the scene stays at 100 %"
+           : up  ? "off while an upscaler (DLSS or FSR) upscales the scene: the scene stays at 100 %"
                  : "off: the scene stays at 100 %");
 }
 

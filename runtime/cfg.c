@@ -50,6 +50,12 @@ static const char *const known[] = {
     "ANV_VS_BARRIER",
     "APP_POOL",
     "AP_FIRST_US",
+    "ARMOR_BACK_KEY",
+    "ARMOR_BACK_PAD",
+    "ARMOR_DEPTHS_Y",
+    "ARMOR_NEXT_KEY",
+    "ARMOR_NEXT_PAD",
+    "ARMOR_SETS",
     "ASPECT",
     "ASPECT_PATCH",
     "ASSUME_FOCUS",
@@ -147,6 +153,7 @@ static const char *const known[] = {
     "COLOR_BYPASS",
     "COLOR_BYPASS_KEY",
     "COLOR_BYPASS_PAD",
+    "COLOR_CHROMATIC",
     "COLOR_CLARITY",
     "COLOR_CLARITY_RADIUS",
     "COLOR_CLARITY_THRESH",
@@ -155,6 +162,7 @@ static const char *const known[] = {
     "COLOR_DITHER",
     "COLOR_GAME_GRADE",
     "COLOR_GAMMA",
+    "COLOR_GRAIN",
     "COLOR_HDR_CHROMA",
     "COLOR_HDR_CONTRAST",
     "COLOR_HDR_EXPOSURE",
@@ -197,6 +205,7 @@ static const char *const known[] = {
     "COLOR_SDR_TINT",
     "COLOR_SDR_VIBRANCE",
     "COLOR_SDR_WHITE",
+    "COLOR_VIGNETTE",
     "CONSOLE",
     "CONTACT_DEBUG",
     "CONTACT_SHADOWS",
@@ -207,6 +216,7 @@ static const char *const known[] = {
     "CRIT_OUT",
     "CURSOR_KEY",
     "DEMOTE",
+    "DEPTH_NEAR",
     "DESCEND",
     "DESCEND_OWN",
     "DESC_TEMPLATE",
@@ -216,6 +226,7 @@ static const char *const known[] = {
     "DISCORD_APP_ID",
     "DISCORD_IMAGE",
     "DISCORD_RPC",
+    "DISCORD_ZGW_IMAGE",
     "DLAA",
     "DLAA_CAM_JITTER",
     "DLAA_EFFECTS_AFTER",
@@ -237,10 +248,13 @@ static const char *const known[] = {
     "DOF_FOCUS_DIST",
     "DOF_FOCUS_MODE",
     "DOF_MAX_BLUR",
+    "DOF_MEASURE_KEY",
+    "DOF_MEASURE_PAD",
     "DOF_NEAR_BLUR",
     "DOWNSCALER",
     "DRAWCUT",
     "DRAWPLAN_CHECK",
+    "DRAW_DISTANCE",
     "DRAW_MEMO",
     "DREAM_HOME",
     "DUALSENSE_LED",
@@ -254,9 +268,11 @@ static const char *const known[] = {
     "DYNAMIC_RES",
     "DYN_DELTA",
     "EXEFS",
+    "EXIT_BUTTONS",
     "FEEDBACK",
     "FEEDBACK_DEBUG",
     "FEEDBACK_R32_COPY",
+    "FEEDBACK_SNAP_WRITES",
     "FG_DEBUG",
     "FG_OBJECTS",
     "FG_SHOT",
@@ -278,6 +294,7 @@ static const char *const known[] = {
     "FLIGHT_SPIKE_MS",
     "FLIGHT_THUMBS",
     "FLUSH_SPAN",
+    "FOG",
     "FOV",
     "FOV_PATCH",
     "FPS60",
@@ -301,6 +318,8 @@ static const char *const known[] = {
     "FREECAM_TIME_SCALE",
     "FREECAM_TIME_SCOPE",
     "FREECAM_TURN_SPEED",
+    "FREECAM_WARP_KEY",
+    "FREECAM_WARP_PAD",
     "FREEZE_IDLE",
     "FREE_CORES",
     "FSR3_DEBUG",
@@ -308,7 +327,9 @@ static const char *const known[] = {
     "FSR4_DEBUG",
     "FSR_SHARPNESS",
     "FULLSCREEN",
+    "FULL_SET_BONUS",
     "FXAA",
+    "GAMEPAD_ONLY",
     "GAMEPLAY_DISTANCE_SENSITIVITY",
     "GAMEPLAY_ITEM_AD",
     "GAMEPLAY_ITEM_SENSITIVITY",
@@ -356,13 +377,17 @@ static const char *const known[] = {
     "HUD_TOGGLE_PAD",
     "HUD_WIDTH",
     "HWRT",
+    "HWRT_AB",
     "HWRT_CASCADES",
     "HWRT_CASTERS",
     "HWRT_DEBUG",
     "HWRT_GI",
+    "HWRT_LIGHTS",
     "HWRT_SHADOW_DIST",
+    "HWRT_SKY",
     "HWRT_SOFTNESS",
     "HWRT_STRENGTH",
+    "HWRT_SUNLIGHT",
     "HWRT_TEMPORAL",
     "INJECT_US",
     "INJ_GUEST",
@@ -370,6 +395,11 @@ static const char *const known[] = {
     "INPUT",
     "INPUT_RECORD",
     "INPUT_SCRIPT",
+    "INV_CAM",
+    "INV_CAM_AUTO",
+    "INV_CAM_DEMO",
+    "INV_CAM_HOVER_DELAY",
+    "INV_CAM_TRANSITION_MS",
     "KSPIN_US",
     "KWORK",
     "LANG",
@@ -377,12 +407,17 @@ static const char *const known[] = {
     "LIB_PREBUILD_KEEP",
     "LIB_PREBUILD_THREADS",
     "LIGHTNING_FIX",
+    "LIGHT_BEAMS",
+    "LIGHT_BEAMS_DEBUG",
     "LOCALE",
     "LOD_BIAS",
     "LOD_GUARD",
     "LOD_STEADY",
     "LSTICK_DEADZONE",
     "MAP_CLICK",
+    "MAP_TRAVEL",
+    "MAP_TRAVEL_DEBUG",
+    "MAP_TRAVEL_HEIGHT",
     "MAP_VIEW_PATCH",
     "MEMORY",
     "MEMX",
@@ -393,8 +428,10 @@ static const char *const known[] = {
     "MENU_BG_BLUR",
     "MENU_BG_DIM",
     "MENU_BG_FIT",
+    "MENU_COLORS",
     "MENU_CURSOR",
     "MENU_CURSOR_LOG",
+    "MENU_FONT",
     "MENU_FONT_FONTCONFIG",
     "MENU_LANG",
     "MENU_SPLIT",
@@ -415,8 +452,12 @@ static const char *const known[] = {
     "MODS_REBUILD",
     "MODS_WITHOUT_CODE",
     "MOD_LAYOUT",
+    "MOD_PATCHES_OFF",
     "MOTION",
+    "MOTION_BLUR",
+    "MOTION_BLUR_DEBUG",
     "MOUSE_AIM_SCALE",
+    "MOUSE_CAMERA",
     "MOUSE_DIRECT_PATCH",
     "MOUSE_MODE",
     "MOUSE_SENS",
@@ -442,6 +483,7 @@ static const char *const known[] = {
     "MVOBJ_TIMES",
     "MVPREV_CHECK",
     "MVPREV_GROW",
+    "MVPREV_RELAX",
     "MVPREV_SKIP",
     "MVPREV_TRUST",
     "MV_CHECK",
@@ -481,6 +523,8 @@ static const char *const known[] = {
     "PROBE_MOVIE",
     "PROBE_MOVIE_BENCH",
     "PROBE_MOVIE_SHOT",
+    "PROBLEM_REC",
+    "PROBLEM_REPORT_AT",
     "PROFILE",
     "PROFILER_VIEW",
     "PROFILE_CHAINS",
@@ -528,9 +572,11 @@ static const char *const known[] = {
     "ROMFS_PROOF_DIR",
     "ROMFS_VERIFY",
     "RSTICK_DEADZONE",
+    "RTGI",
     "RT_ALPHA_CUT",
     "RT_ALPHA_TEST",
     "RT_MV",
+    "RT_PRESET",
     "RT_STATIC_CACHE",
     "RUMBLE",
     "RUMBLE_CURVE",
@@ -538,6 +584,19 @@ static const char *const known[] = {
     "RUMBLE_TRIGGERS",
     "SAVE_BACKUPS",
     "SAVE_BOOT_BACKUPS",
+    "SCENERY_BLOOM",
+    "SCENERY_CAVE_FOG",
+    "SCENERY_CAVE_LIGHT",
+    "SCENERY_CLOUD_DENSITY",
+    "SCENERY_CLOUD_HIGH",
+    "SCENERY_CLOUD_OPACITY",
+    "SCENERY_CLOUD_SIZE",
+    "SCENERY_CLOUD_SPEED",
+    "SCENERY_DAY_LIGHT",
+    "SCENERY_GLOW",
+    "SCENERY_INDOOR_FOG",
+    "SCENERY_NIGHT_LIGHT",
+    "SCENERY_SKY_FOG",
     "SCENE_UPSCALER",
     "SCREENSHOT_KEY",
     "SCREENSHOT_PAD",
@@ -549,6 +608,7 @@ static const char *const known[] = {
     "SHADOW_RES",
     "SHADOW_SCALE",
     "SHADOW_SNAP",
+    "SHAFTS_DEBUG",
     "SHARED_FONTS",
     "SHARPNESS",
     "SHOTS",
@@ -556,6 +616,7 @@ static const char *const known[] = {
     "SHOTS_FULL",
     "SHUTTER_FIX",
     "SKIP_CS",
+    "SKIP_DENSE_UB_CHUNKS",
     "SKIP_FS",
     "SKIP_VS",
     "SMAA",
@@ -574,6 +635,7 @@ static const char *const known[] = {
     "SSR_STRENGTH",
     "STICK_DEADZONE",
     "STICK_SENS",
+    "SUN_SHAFTS",
     "SWKBD_ANSWER",
     "SWKBD_TEST",
     "SYNC_AHEAD",
@@ -628,13 +690,28 @@ static const char *const known[] = {
     "WALK_SCALE",
     "WB_EAGER",
     "WB_EXACT",
+    "WB_FAST",
     "WB_FENCE_LIMIT",
+    "WB_GRASS_LAG",
     "WB_MERGE",
     "WINDOW_SIZE",
+    "WORLD_BLOOD_SKY",
+    "WORLD_LIGHTS",
+    "WORLD_LIGHTS_DEBUG",
+    "WORLD_LIGHT_BRIGHTNESS",
+    "WORLD_LIGHT_COLOR",
+    "WORLD_LIGHT_KEY",
+    "WORLD_LIGHT_PAD",
+    "WORLD_LIGHT_RADIUS",
+    "WORLD_LIGHT_SHADOWS",
+    "WORLD_TIME",
+    "WORLD_TIME_HOLD",
+    "WORLD_WEATHER",
     "XLATE",
     "XLATE_ID",
     "XLATE_KEEP",
     "XLATE_PROCS",
+    "ZGW_CLEAN_SKIN",
     "ZSTD_CHECK",
     "ZSTD_NATIVE",
 };
@@ -665,9 +742,11 @@ static const struct { const char *key, *section; } sections[] = {
     {"UPSCALER", "display"},
     {"HUD_WIDTH", "display"},
     {"SHARPNESS", "display"},
+    {"DRAW_DISTANCE", "display"},
     {"DYNAMIC_RES", "display"},
     {"ASPECT", "display"},
     {"MOVIE_ASPECT", "display"},
+    {"FOG", "display"},
     {"FOV", "display"},
     {"VERT_PLUS", "display"},
     {"ANISO", "display"},
@@ -699,6 +778,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"AUTO_UPDATE", "updates"},
     {"DISCORD_APP_ID", "discord"},
     {"DISCORD_IMAGE", "discord"},
+    {"DISCORD_ZGW_IMAGE", "discord"},
     {"CONSOLE", "diagnostics"},
     {"SHADOW_SCALE", "display"},
     {"SHADOW_RANGE", "display"},
@@ -713,6 +793,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"MODS_NO_CODE", "mods"},
     {"MODS_REBUILD", "mods"},
     {"MODS_WITHOUT_CODE", "mods"},
+    {"MOD_PATCHES_OFF", "mods"},
+    {"ZGW_CLEAN_SKIN", "mods"},
     {"TEX_HEAP_EXTRA_MB", "mods"},
     {"MENU_LANG", "language"},
     {"MENU_BG", "display"},
@@ -720,6 +802,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"MENU_BG_DIM", "display"},
     {"MENU_BG_BLUR", "display"},
     {"MENU_THEME", "display"},
+    {"MENU_COLORS", "display"},
+    {"MENU_FONT", "display"},
     {"MENU_FONT_FONTCONFIG", "language"},
     {"LANG", "language"},
     {"OPERATION_MODE", "language"},
@@ -752,6 +836,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"GYRO_BIAS_Z", "input"},
     {"GYRO_BIAS_PAD", "input"},
     {"PAD_BACKGROUND", "input"},
+    {"GAMEPAD_ONLY", "input"},
     {"PAD_LAYOUT", "input"},
     {"PROMPTS", "input"},
     {"STICK_DEADZONE", "input"},
@@ -766,7 +851,9 @@ static const struct { const char *key, *section; } sections[] = {
     {"QUICKSAVE", "input"},
     {"QUICKSAVE_KEY", "input"},
     {"QUICKLOAD_KEY", "input"},
+    {"EXIT_BUTTONS", "input"},
     {"MOUSE_MODE", "input"},
+    {"MOUSE_CAMERA", "input"},
     {"MOUSE_SENS", "input"},
     {"MOUSE_AIM_SCALE", "input"},
     {"WALK_KEY", "input"},
@@ -774,9 +861,19 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATCH", "input"},
     {"FREECAM_PAD", "input"},
     {"FREECAM_KEY", "input"},
+    {"FREECAM_WARP_PAD", "input"},
+    {"FREECAM_WARP_KEY", "input"},
     {"HUD_TOGGLE_AUTO", "input"},
     {"HUD_TOGGLE_KEY", "input"},
     {"HUD_TOGGLE_PAD", "input"},
+    {"DOF_MEASURE_KEY", "input"},
+    {"DOF_MEASURE_PAD", "input"},
+    {"WORLD_LIGHT_KEY", "input"},
+    {"WORLD_LIGHT_PAD", "input"},
+    {"ARMOR_NEXT_KEY", "input"},
+    {"ARMOR_BACK_KEY", "input"},
+    {"ARMOR_NEXT_PAD", "input"},
+    {"ARMOR_BACK_PAD", "input"},
     {"INPUT_RECORD", "input"},
     {"BIND_A", "input"},
     {"BIND_B", "input"},
@@ -807,6 +904,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"HOST_CHECKPOINT", "performance"},
     {"REPLAY_ASYNC", "performance"},
     {"REPLAY_WORKERS", "performance"},
+    {"SKIP_DENSE_UB_CHUNKS", "performance"},
     {"FREE_CORES", "performance"},
     {"TIMER_1MS", "performance"},
     {"PIPE_WAIT", "performance"},
@@ -862,6 +960,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"AUTOBUILD_GUARD", "performance"},
     {"TRACE", "diagnostics"},
     {"FLIGHT", "diagnostics"},
+    {"PROBLEM_REC", "diagnostics"},
     {"PASS_CRUMBS", "diagnostics"},
     {"PASS_TIMES", "diagnostics"},
     {"ADDR_REPORT", "diagnostics"},
@@ -870,6 +969,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"WB_MERGE", "diagnostics"},
     {"WB_EXACT", "diagnostics"},
     {"WB_EAGER", "diagnostics"},
+    {"WB_FAST", "diagnostics"},
+    {"WB_GRASS_LAG", "diagnostics"},
     {"MV_SURVEY", "diagnostics"},
     {"PLUGIN_TRACE", "diagnostics"},
     {"GAMEPLAY_TWEAKS_ENABLED", "gameplay tweaks"},
@@ -900,6 +1001,9 @@ static const struct { const char *key, *section; } sections[] = {
     {"COLOR_CLARITY", "display"},
     {"COLOR_CLARITY_RADIUS", "display"},
     {"COLOR_CLARITY_THRESH", "display"},
+    {"COLOR_VIGNETTE", "display"},
+    {"COLOR_GRAIN", "display"},
+    {"COLOR_CHROMATIC", "display"},
     {"COLOR_SDR_EXPOSURE", "display"},
     {"COLOR_SDR_SCENE_TEMP", "display"},
     {"COLOR_SDR_SCENE_TINT", "display"},
@@ -950,19 +1054,49 @@ static const struct { const char *key, *section; } sections[] = {
     {"SSGI_QUALITY", "display"},
     {"SSGI_BOUNCE", "display"},
     {"SSRT_DEBUG", "display"},
+    {"SUN_SHAFTS", "display"},
+    {"SCENERY_BLOOM", "display"},
+    {"SCENERY_CAVE_FOG", "display"},
+    {"SCENERY_CAVE_LIGHT", "display"},
+    {"SCENERY_CLOUD_DENSITY", "display"},
+    {"SCENERY_CLOUD_HIGH", "display"},
+    {"SCENERY_CLOUD_OPACITY", "display"},
+    {"SCENERY_CLOUD_SIZE", "display"},
+    {"SCENERY_CLOUD_SPEED", "display"},
+    {"SCENERY_DAY_LIGHT", "display"},
+    {"SCENERY_GLOW", "display"},
+    {"SCENERY_INDOOR_FOG", "display"},
+    {"SCENERY_NIGHT_LIGHT", "display"},
+    {"SCENERY_SKY_FOG", "display"},
+    {"SHAFTS_DEBUG", "display"},
+    {"MOTION_BLUR", "display"},
+    {"MOTION_BLUR_DEBUG", "display"},
+    {"LIGHT_BEAMS", "display"},
+    {"LIGHT_BEAMS_DEBUG", "display"},
+    {"WORLD_LIGHTS", "display"},
+    {"WORLD_LIGHTS_DEBUG", "display"},
+    {"WORLD_LIGHT_BRIGHTNESS", "display"},
+    {"WORLD_LIGHT_COLOR", "display"},
+    {"WORLD_LIGHT_RADIUS", "display"},
+    {"WORLD_LIGHT_SHADOWS", "display"},
     {"HUD_WIDTH", "display"}, {"INPUT", "display"},
     {"HWRT", "display"},
     {"HWRT_CASCADES", "display"},
     {"HWRT_CASTERS", "display"},
     {"HWRT_DEBUG", "display"},
     {"HWRT_GI", "display"},
+    {"HWRT_LIGHTS", "display"},
     {"HWRT_SHADOW_DIST", "display"},
+    {"HWRT_SKY", "display"},
     {"HWRT_SOFTNESS", "display"},
     {"HWRT_STRENGTH", "display"},
+    {"HWRT_SUNLIGHT", "display"},
     {"HWRT_TEMPORAL", "display"},
+    {"RTGI", "display"},
     {"RT_ALPHA_CUT", "display"},
     {"RT_ALPHA_TEST", "display"},
     {"RT_MV", "display"},
+    {"RT_PRESET", "display"},
     {"RT_STATIC_CACHE", "display"},
     // The port's own switches are the [cheats] section totk.ini.example documents for them; without a row here cfg_save
     // writes them under whatever section it happens to be in (they landed in [diagnostics] before this).
@@ -973,9 +1107,13 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
+    {"INV_CAM", "input"},
+    {"INV_CAM_TRANSITION_MS", "input"},
+    {"INV_CAM_AUTO", "input"},
+    {"INV_CAM_HOVER_DELAY", "input"},
     {"FIRST_PERSON", "input"},
     {"FIRST_PERSON_FOV", "input"},
     {"FIRST_PERSON_HEIGHT", "input"},
@@ -995,6 +1133,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATH_LOOP", "input"},
     {"FREECAM_PATH_EASE", "input"},
     {"DOF_ENABLE", "display"},
+    {"DEPTH_NEAR", "display"},
     {"DOF_FOCUS_MODE", "display"},
     {"DOF_FOCUS_DIST", "display"},
     {"DOF_APERTURE", "display"},
@@ -1018,6 +1157,7 @@ static const CfgMeta metas[] = {
     {"OUTPUT_RES", "1920x1080", NULL, RESTART},
     {"RENDER_SCALE", "game", "game|50|67|75|100|125|150|200", RESTART},
     {"HUD_WIDTH", "full", "full|21:9|16:9", RESTART},
+    {"DRAW_DISTANCE", "off", "off|subtle|balanced|extended", RESTART},
     {"DYNAMIC_RES", "1", "0|1", LIVE},   // resolution.c res_dynres_live
     {"UPSCALER", "fsr", "fsr|bilinear", LIVE},
     {"SHARPNESS", "80", "0..100", LIVE},
@@ -1034,6 +1174,8 @@ static const CfgMeta metas[] = {
     {"LOD_STEADY", "0", "0|1", RESTART},   // sets steady
     {"ASPECT", "fit", "fit|stretch", LIVE},
     {"MOVIE_ASPECT", "keep", "keep|stretch", LIVE},
+    // vk_frame.c: the game's fog scaled in its light block, percent of the game's own (100: untouched)
+    {"FOG", "100", "0..400", LIVE},
     {"FOV", "100", "70..140", LIVE},
     {"VERT_PLUS", "0", "0|1", LIVE},   // resolution.c res_fov_live
     {"ANISO", "game", "game|2|4|8|16", RESTART},   // vk_texture.c sampler_features
@@ -1057,7 +1199,7 @@ static const CfgMeta metas[] = {
     {"CONTACT_SHADOWS", "0", "0..100", RESTART},
     {"PCSS", "0", "0..200", RESTART},
     // Game
-    {"FPS_LIMIT", "60", "30|40|45|60|90|120|144|display", LIVE},
+    {"FPS_LIMIT", "60", "30|40|45|60|72|80|90|120|144|display", LIVE},
     {"FPS60", "1", "0|1", LIVE},
     {"FRAME_QUEUE", "0", "0|1", LIVE},
     {"FRAME_GEN", "off", "off|fsr3", LIVE},   // the generator; vk_fg.cpp vk_fg_engine maps it
@@ -1103,10 +1245,11 @@ static const CfgMeta metas[] = {
     {"GYRO_BIAS_Z", "", NULL, RESTART},
     {"GYRO_BIAS_PAD", "", NULL, RESTART},
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE},
+    {"GAMEPAD_ONLY", "0", "0|1", LIVE},
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE},
     {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE},
-    {"PAD_LAYOUT", "auto", "auto|nintendo|xbox", LIVE},
+    {"PAD_LAYOUT", "auto", "auto|nintendo|xbox|western", LIVE},
     {"PAD_BACKGROUND", "auto", "auto|0|1", RESTART},   // input.c start: SDL's background joystick events (#971, #1462)
     {"PROMPTS", "nintendo", "nintendo|xbox|playstation|pc", RESTART},
     {"STICK_DEADZONE", "8", "0..50", LIVE},
@@ -1114,6 +1257,7 @@ static const CfgMeta metas[] = {
     {"LSTICK_DEADZONE", "", "0..50", LIVE},
     {"RSTICK_DEADZONE", "", "0..50", LIVE},
     {"MOUSE_MODE", "direct", "stick|direct", LIVE},
+    {"MOUSE_CAMERA", "on", "on|off|auto", LIVE},   // input.c mouse_camera_mode
     {"MOUSE_SENS", "1", "0..10", LIVE},
     {"MOUSE_AIM_SCALE", "1", "0.1..3", LIVE},
     {"MENU_CURSOR", "1", "0|1", LIVE},
@@ -1121,7 +1265,16 @@ static const CfgMeta metas[] = {
     {"MENU_BG_FIT", "cover", "cover|contain|stretch", LIVE},
     {"MENU_BG_DIM", "40", "0..90", LIVE},
     {"MENU_BG_BLUR", "0", "0..40", LIVE},
-    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light", LIVE},
+    {"MENU_THEME", "default", "default|zonai|sheikah|blood_moon|light|rk|custom", LIVE},
+    // The custom palette (TOTK_MENU_THEME=custom): ten #RRGGBB colours comma separated, in the order
+    // menu_palette.h names them (background, panel, panel hover, panel active, header, text, muted
+    // text, accent, separator, warning). The General tab's colour rows edit it; empty keeps the
+    // chosen theme's own colours.
+    {"MENU_COLORS", "", NULL, LIVE},
+    // A font file from the fonts folder next to totk.exe (.ttf or .otf) that draws the menu; empty is
+    // the built-in Roboto. The General tab lists the folder; a file the font parser cannot read
+    // falls back to the built-in one (ui/menu.cpp fonts_up).
+    {"MENU_FONT", "", NULL, LIVE},
     {"MAP_CLICK", "0", "0|1", LIVE},   // input.c: the left mouse button is A on the Purah Pad's map
     {"DIALOGUE_CLICK", "0", "0|1", LIVE},   // menu_cursor.c: in a dialogue box left click is B, right click A
     {"POINTER_IMAGE", "0", "0|1", LIVE},    // input_win.c / input_sdl.c: the game window's own pointer (cursor_art.c)
@@ -1135,17 +1288,30 @@ static const CfgMeta metas[] = {
     // are the bind_ pad names plus guide: "capture" is a Switch Pro Controller's Capture button)
     {"SCREENSHOT_KEY", "none", NULL, LIVE},
     {"SCREENSHOT_PAD", "guide", NULL, LIVE},
+    {"EXIT_BUTTONS", "0", "0|1", RESTART},   // exit_buttons.c: Exit to Desktop on the System tab (patch set, 1.4.3)
     {"WALK_KEY", "none", NULL, LIVE},
     {"WALK_SCALE", "0.51", "0.2..0.9", LIVE},
     // freecam.c: the patch set of its hook (off: the game's camera code as shipped), then the combo and key that step it
     {"FREECAM_PATCH", "0", "0|1", RESTART},
     {"FREECAM_PAD", "capture", NULL, LIVE},
     {"FREECAM_KEY", "none", NULL, LIVE},
+    // freecam.c freecam_warp_request: the combo and key that teleport Link to the flying free camera
+    {"FREECAM_WARP_PAD", "zl+zr+south", NULL, LIVE},
+    {"FREECAM_WARP_KEY", "t", NULL, LIVE},
     // input.c / freecam.c: the manual HUD hide — the key and gamepad combo that hide or show the game HUD for
     // screenshots, and the auto-follow that hides it while the free camera is on (on by default)
     {"HUD_TOGGLE_AUTO", "1", "0|1", LIVE},
     {"HUD_TOGGLE_KEY", "f12", NULL, LIVE},
     {"HUD_TOGGLE_PAD", "none", NULL, LIVE},
+    {"DOF_MEASURE_KEY", "f5", NULL, LIVE},
+    {"DOF_MEASURE_PAD", "none", NULL, LIVE},
+    // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light
+    {"WORLD_LIGHT_KEY", "f3", NULL, LIVE},
+    {"WORLD_LIGHT_PAD", "none", NULL, LIVE},
+    {"ARMOR_NEXT_KEY", "f4", NULL, LIVE},
+    {"ARMOR_BACK_KEY", "f2", NULL, LIVE},
+    {"ARMOR_NEXT_PAD", "none", NULL, LIVE},
+    {"ARMOR_BACK_PAD", "none", NULL, LIVE},
     // Gameplay Tweaks
     {"GAMEPLAY_TWEAKS_ENABLED", "0", "0|1", LIVE},
     {"GAMEPLAY_ULTRAHAND_ROTATE", "1", "0|1", LIVE},
@@ -1165,10 +1331,12 @@ static const CfgMeta metas[] = {
     // paths. A rebuild of the atlas reads it, so a change shows on the next window size or language switch.
     {"MENU_FONT_FONTCONFIG", "1", "0|1", LIVE},
     {"AMIIBO_DIR", "", NULL, LIVE},
-    // Discord Rich Presence (discord_rpc.c): off by default, the Menu tab of the settings menu switches it.
+    // Discord Rich Presence (discord_rpc.c): off by default, the Game tab of the settings menu switches it.
     {"DISCORD_RPC", "0", "0|1", LIVE},
-    {"DISCORD_APP_ID", "1567232599846293504", NULL, LIVE},
+    {"DISCORD_APP_ID", "1582617832770904104", NULL, LIVE},
     {"DISCORD_IMAGE", "totk_512x512", NULL, LIVE},
+    // the art key shown instead while the run plays with ZGW (discord_rpc.c)
+    {"DISCORD_ZGW_IMAGE", "zgw_logo", NULL, LIVE},
     // In-game updates (update.c): off by default, as it downloads from GitHub and rebuilds the game; a start reads it.
     // The General tab switches it, and switching it on starts a download at once.
     {"AUTO_UPDATE", "0", "0|1", LIVE},
@@ -1183,6 +1351,10 @@ static const CfgMeta metas[] = {
     {"REPLAY_CHUNK_DRAWS", "128", "1..100000", RESTART},
     {"REPLAY_STATE_CHECK", "0", "0|1", RESTART},
     {"REPLAY_SKEW_US", "0", "0..100000", RESTART},
+    // vk_exec.c: 1 keeps a submission with fewer than 10 draws per inline uniform update in one stream; ab is on in
+    // the B blocks of TOTK_AB.
+    {"SKIP_DENSE_UB_CHUNKS", "1", "0|1|ab", RESTART},
+    {"DEPTH_NEAR", "1", "0|1|ab", RESTART},   // vk_frame.c vk_depth_near: the near plane in the effects' depth
     // With REPLAY_ASYNC: 0 drains the replay queue at nvnMemoryPoolFinalize / nvnTextureWriteTexels as before
     // (vk_backend.c vk_be_pool_fini, vk_be_write_texels) instead of queueing the teardown or the image write.
     {"REPLAY_QUEUE_POOL_FINI", "1", "0|1", RESTART},
@@ -1242,6 +1414,7 @@ static const CfgMeta metas[] = {
     {"VB_USED", "1", "0|1", RESTART},
     {"DESC_TEMPLATE", "1", "0|1", RESTART},
     {"FEEDBACK_R32_COPY", "1", "0|1|2", RESTART},
+    {"FEEDBACK_SNAP_WRITES", "1", "0|1", RESTART},
     {"FEEDBACK_DEBUG", "0", "0|1", RESTART},
     {"PUSH_SKIP", "1", "0|1", RESTART},
     {"SPLIT_DRAWS", "64", "0..1000", RESTART},
@@ -1254,10 +1427,14 @@ static const CfgMeta metas[] = {
     // diagnostics
     {"TRACE", "", NULL, RESTART},
     {"FLIGHT", "0", "0|1", RESTART},
+    // problem_report.c: the last 20 s of video for a problem report (Ctrl+F8); the present picks a change up at once
+    {"PROBLEM_REC", "0", "0|1", LIVE},
     {"FLIGHT_SPIKE_MS", "100", "0..60000", RESTART},
     {"WB_FENCE_LIMIT", "65536", "0..1073741824", RESTART},
     {"WB_MERGE", "1", "0|1", RESTART},
     {"WB_EXACT", "1", "0|1", RESTART},
+    {"WB_FAST", "1", "0|1", RESTART},
+    {"WB_GRASS_LAG", "1", "0|1", RESTART},   // vk_texture.c: previous grass cut map; 0 keeps only the newest copy
     {"WB_EAGER", "1", "0|1|check", RESTART},   // vk_texture.c: part of sync_ahead; 0 and check for comparing
     {"PASS_CRUMBS", "", "0|1", RESTART},   // vk_crumbs.c pass marks; unset: AMD GPUs only
     {"PASS_TIMES", "", NULL, RESTART},   // vk_pass_times.c: w<lo>-<hi>, GPU time per pass over those world seconds
@@ -1307,6 +1484,9 @@ static const CfgMeta metas[] = {
     {"COLOR_CLARITY", "0", "0..100", LIVE},
     {"COLOR_CLARITY_RADIUS", "3", "1..8", LIVE},
     {"COLOR_CLARITY_THRESH", "5", "0..20", LIVE},
+    {"COLOR_VIGNETTE", "0", "0..100", LIVE},
+    {"COLOR_GRAIN", "0", "0..100", LIVE},
+    {"COLOR_CHROMATIC", "0", "0..100", LIVE},
     {"COLOR_HDR_EXPOSURE", "0", "-2..2", LIVE},
     {"COLOR_HDR_TEMP", "0", "-50..50", LIVE},
     {"COLOR_HDR_TINT", "0", "-50..50", LIVE},
@@ -1329,20 +1509,59 @@ static const CfgMeta metas[] = {
     {"SSR_STRENGTH", "65", "0..100", LIVE},
     {"SSGI_QUALITY", "off", "off|low|medium|high", LIVE},
     {"SSGI_BOUNCE", "100", "0..200", LIVE},
-    {"SSRT_DEBUG", "0", "0..3", LIVE},
-    {"HWRT", "off", "off|rtao|shadows|both", RESTART},
+    {"SSRT_DEBUG", "0", "0..4", LIVE},
+    {"SUN_SHAFTS", "0", "0..100", LIVE},
+    // scenery.c: the environment packs romfs.c serves at start (fog, bloom, light, clouds); 100 / 1 / 0 = the game's own
+    {"SCENERY_SKY_FOG", "100", "25..400", RESTART},
+    {"SCENERY_CAVE_FOG", "100", "0..300", RESTART},
+    {"SCENERY_INDOOR_FOG", "1", "0|1", RESTART},
+    {"SCENERY_BLOOM", "100", "0..300", RESTART},
+    {"SCENERY_DAY_LIGHT", "100", "50..200", RESTART},
+    {"SCENERY_NIGHT_LIGHT", "100", "10..200", RESTART},
+    {"SCENERY_CAVE_LIGHT", "100", "10..200", RESTART},
+    {"SCENERY_GLOW", "100", "25..300", RESTART},
+    {"SCENERY_CLOUD_DENSITY", "100", "25..400", RESTART},
+    {"SCENERY_CLOUD_OPACITY", "100", "0..350", RESTART},
+    {"SCENERY_CLOUD_SIZE", "100", "25..400", RESTART},
+    {"SCENERY_CLOUD_SPEED", "100", "0..400", RESTART},
+    {"SCENERY_CLOUD_HIGH", "0", "0|1", RESTART},
+    {"SHAFTS_DEBUG", "0", "0..2", LIVE},
+    {"MOTION_BLUR", "0", "0..100", LIVE},
+    {"MOTION_BLUR_DEBUG", "0", "0..1", LIVE},
+    {"LIGHT_BEAMS", "0", "0..100", LIVE},
+    {"LIGHT_BEAMS_DEBUG", "0", "0..2", LIVE},
+    // vk_wlight.c: the placed lights. The colour, brightness, reach and shadows are those of the next light placed
+    {"WORLD_LIGHTS", "1", "0|1", LIVE},
+    {"WORLD_LIGHTS_DEBUG", "0", "0..1", LIVE},
+    {"WORLD_LIGHT_BRIGHTNESS", "100", "10..400", LIVE},
+    {"WORLD_LIGHT_COLOR", "warm", "warm|white|cool|red|green|blue|purple", LIVE},
+    {"WORLD_LIGHT_RADIUS", "10", "2..30", LIVE},
+    {"WORLD_LIGHT_SHADOWS", "1", "0|1", LIVE},
+    // Both live: ray tracing set up at start changes its parts at once; turning it on from off waits for a restart,
+    // which the menu says on the row (ui/menu.cpp tab_lighting)
+    {"RT_PRESET", "off", "off|low|medium|high|custom", LIVE},
+    {"HWRT", "off", "off|rtao|shadows|both", LIVE},
     {"HWRT_STRENGTH", "100", "0..150", LIVE},
     {"HWRT_SOFTNESS", "35", "0..100", LIVE},
-    {"HWRT_DEBUG", "0", "0..20", LIVE},
-    {"HWRT_TEMPORAL", "0", "0|1", LIVE},
+    {"HWRT_DEBUG", "0", "0..28", LIVE},
+    {"HWRT_TEMPORAL", "1", "0|1", LIVE},
+    {"HWRT_SUNLIGHT", "1", "0|1", LIVE},
+    {"HWRT_LIGHTS", "1", "0|1", LIVE},
+    {"HWRT_SKY", "60", "0..100", LIVE},
     {"HWRT_GI", "0", "0|1", LIVE},
     {"HWRT_SHADOW_DIST", "60", "20..150", LIVE},
-    {"HWRT_CASTERS", "1", "0|1", LIVE},
+    {"HWRT_CASTERS", "0", "0|1", LIVE},
     {"HWRT_CASCADES", "15", "0..15", LIVE},
-    {"RT_STATIC_CACHE", "1", "0|1", LIVE},
+    {"RTGI", "0", "0..300", LIVE},
+    {"RT_STATIC_CACHE", "0", "0|1", LIVE},
     {"RT_ALPHA_TEST", "1", "0|1", LIVE},
     {"RT_ALPHA_CUT", "50", "0..100", LIVE},
     {"RT_MV", "1", "0|1", LIVE},
+    {"INV_CAM", "0", "0|1", LIVE},
+    {"INV_CAM_TRANSITION_MS", "350", "0..2000", LIVE},
+    {"INV_CAM_AUTO", "0", "0|1", LIVE},
+    {"INV_CAM_HOVER_DELAY", "10", "0..60", LIVE},
+    {"INV_CAM_DEMO", "0", "0..60000", LIVE},
     {"FIRST_PERSON", "0", "0|1", LIVE},
     {"FIRST_PERSON_FOV", "75", "0..115", LIVE},
     {"FIRST_PERSON_HEIGHT", "8", "-40..40", LIVE},
@@ -1372,6 +1591,10 @@ static const CfgMeta metas[] = {
     {"DREAM_HOME", "0", "0|1", RESTART},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
+    {"ARMOR_SETS", "0", "0|1", LIVE},
+    {"FULL_SET_BONUS", "0", "0|star1|any", RESTART},
+    {"MAP_TRAVEL", "0", "0|1", LIVE},   // map_travel.c: left stick click + A on a map stamp or pin travels there
+    {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"DESCEND", "1", "0|1", LIVE},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART},   // the port's own Descend, in development (descend.c descend_init)
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART},
@@ -1419,8 +1642,13 @@ static const CfgMeta metas[] = {
     {"CHEAT_BLOOD_MOON", "0", "0|1", LIVE},
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
     {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
+    // world_env.c, the Cheats tab's World group: an hour held (or the clock held where it is), a forced weather, the
+    // Blood Moon's sky palette in percent (only its look; the event is not started)
+    {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE},
+    {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LIVE},
+    {"WORLD_BLOOD_SKY", "0", "0..100", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
-    {"TEX_HEAP_EXTRA_MB", "0", "0..4096", RESTART},
+    {"TEX_HEAP_EXTRA_MB", "0", "0..6400", RESTART},
 };
 
 static int is_known(const char *key) {
@@ -1482,6 +1710,16 @@ static void migrate(void) {
            prompts ? prompts->value : "xbox");
 }
 
+// The setup accepts CR, LF and CRLF. Use the same boundaries when reading settings and editing the file.
+static size_t line_size(const char *s, size_t n, size_t *body) {
+    size_t i = 0;
+    while (i < n && s[i] != '\r' && s[i] != '\n') i++;
+    *body = i;
+    if (i < n && s[i] == '\r') i++;
+    if (i < n && s[i] == '\n') i++;
+    return i;
+}
+
 int cfg_load(const char *path) {
     clear();
     uint64_t size = 0;
@@ -1489,9 +1727,10 @@ int cfg_load(const char *path) {
     if (!data) return 0;
     char *p = (char *)data;
     if (size >= 3 && !memcmp(p, "\xEF\xBB\xBF", 3)) p += 3;   // editors add a BOM
-    for (int line = 1; *p; line++) {
-        char *eol = strchr(p, '\n');
-        if (eol) *eol = 0;
+    const char *end = (char *)data + size;
+    for (int line = 1; p < end && *p; line++) {
+        size_t body, span = line_size(p, (size_t)(end - p), &body);
+        p[body] = 0;
         char *s = trim(p);
         char *eq = strchr(s, '=');
         if (*s && *s != '#' && *s != ';' && *s != '[') {
@@ -1501,8 +1740,7 @@ int cfg_load(const char *path) {
                 add(trim(s), trim(eq + 1), line);
             }
         }
-        if (!eol) break;
-        p = eol + 1;
+        p += span;
     }
     free(data);
     migrate();
@@ -1675,6 +1913,36 @@ static int classify_desktop_gpu(const char *gpu, int *has_rtx, int *has_rdna4) {
     return 0;
 }
 
+// While cfg_recommended_preview runs: the "key = value (now)" lines of what the preset would change, in place of
+// setting it.
+static char *g_preview;
+static size_t g_preview_cap;
+
+static void preset_set(const char *key, const char *value) {
+    if (!g_preview) {
+        cfg_set(key, value);
+        return;
+    }
+    const char *now = cfg_value(key);
+    if (now && !strcmp(now, value)) return;
+    size_t at = strlen(g_preview);
+    char name[64];
+    snprintf(name, sizeof name, "%s", key + strlen(PREFIX));
+    for (char *p = name; *p; p++) *p = (char)(*p >= 'A' && *p <= 'Z' ? *p - 'A' + 'a' : *p);
+    if (at < g_preview_cap)
+        snprintf(g_preview + at, g_preview_cap - at, "%s%s = %s (%s)", at ? "\n" : "", name, value,
+                 now && *now ? now : "-");
+}
+
+int cfg_recommended_preview(const char *gpu_name, int mon_w, int mon_h, char *out, size_t cap) {
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    g_preview = out, g_preview_cap = cap;
+    int ok = cfg_recommended_preset(gpu_name, mon_w, mon_h, NULL, 0, 1);
+    g_preview = NULL, g_preview_cap = 0;
+    return ok;
+}
+
 int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *label_out, size_t label_cap, int apply) {
     int hh = detect_handheld_dmi();
     if (hh != DEV_DESKTOP) {
@@ -1682,13 +1950,13 @@ int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *lab
         if (!apply) return 1;
         size_t n = 0;
         const DeviceDefault *t = profile_table(hh, &n);
-        cfg_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
+        preset_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
         for (size_t i = 0; i < n; i++) {
             char key[64];
             snprintf(key, sizeof key, PREFIX "%s", t[i].key);
-            cfg_set(key, t[i].value);
+            preset_set(key, t[i].value);
         }
-        return cfg_save();
+        return g_preview ? 1 : cfg_save();
     }
     int has_rtx = 0, has_rdna4 = 0;
     int tier = classify_desktop_gpu(gpu_name, &has_rtx, &has_rdna4);
@@ -1701,33 +1969,33 @@ int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *lab
     const char *res = (target_h >= 2160 && (!dw || dw >= 3840)) ? "3840x2160"
                     : (target_h >= 1440 && (!dw || dw >= 2560)) ? "2560x1440"
                                                                 : "1920x1080";
-    cfg_set(PREFIX "DEVICE_PROFILE", "desktop");
-    cfg_set(PREFIX "OUTPUT_RES", res);
-    cfg_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
-    cfg_set(PREFIX "FPS_LIMIT", "60");
-    cfg_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
+    preset_set(PREFIX "DEVICE_PROFILE", "desktop");
+    preset_set(PREFIX "OUTPUT_RES", res);
+    preset_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
+    preset_set(PREFIX "FPS_LIMIT", "60");
+    preset_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
     if (tier == 2) {
 #ifdef _WIN32
         const char *up = has_rtx ? "dlss" : has_rdna4 ? "fsr4" : "fsr3";
 #else
         const char *up = has_rtx ? "dlss" : "fsr3";
 #endif
-        cfg_set(PREFIX "SHADOW_RES", "1024");
-        cfg_set(PREFIX "SHADOW_SCALE", "2");
-        cfg_set(PREFIX "SCENE_UPSCALER", up);
-        cfg_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
+        preset_set(PREFIX "SHADOW_RES", "1024");
+        preset_set(PREFIX "SHADOW_SCALE", "2");
+        preset_set(PREFIX "SCENE_UPSCALER", up);
+        preset_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
     } else if (tier == 1) {
-        cfg_set(PREFIX "SHADOW_RES", "1024");
-        cfg_set(PREFIX "SHADOW_SCALE", "1");
-        cfg_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
-        cfg_set(PREFIX "DLSS", "quality");
+        preset_set(PREFIX "SHADOW_RES", "1024");
+        preset_set(PREFIX "SHADOW_SCALE", "1");
+        preset_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
+        preset_set(PREFIX "DLSS", "quality");
     } else {
-        cfg_set(PREFIX "SHADOW_RES", "game");
-        cfg_set(PREFIX "SHADOW_SCALE", "1");
-        cfg_set(PREFIX "SCENE_UPSCALER", "fsr3");
-        cfg_set(PREFIX "DLSS", "quality");
+        preset_set(PREFIX "SHADOW_RES", "game");
+        preset_set(PREFIX "SHADOW_SCALE", "1");
+        preset_set(PREFIX "SCENE_UPSCALER", "fsr3");
+        preset_set(PREFIX "DLSS", "quality");
     }
-    return cfg_save();
+    return g_preview ? 1 : cfg_save();
 }
 
 // Performance switches that only make sense together are set as one group switch (docs/settings.md). The runtime
@@ -1832,17 +2100,18 @@ int cfg_shape_size(unsigned w, unsigned h, unsigned out[2]) {
 static char screen_res[16];   // set once by cfg_init, "" for none
 // Which pad and keyboard prompts' folders have a manifest at screen_res's shape (<folder>-<screen_res>; set once by
 // cfg_init): the folders input_map.c input_prompts_folder names
-static const char *const screen_folders[5] = {"romfs-patches-xbox", "romfs-patches-xbox-label",
-                                              "romfs-patches-playstation", "romfs-patches-playstation-xbox",
-                                              "romfs-patches-pc"};
-static int screen_prompts[5];
+#define SCREEN_FOLDERS 7
+static const char *const screen_folders[SCREEN_FOLDERS] = {
+    "romfs-patches-xbox", "romfs-patches-xbox-label", "romfs-patches-xbox-western", "romfs-patches-playstation",
+    "romfs-patches-playstation-xbox", "romfs-patches-playstation-western", "romfs-patches-pc"};
+static int screen_prompts[SCREEN_FOLDERS];
 
 // Whether the prompts in effect have their folder at screen_res: the folder input_map.c input_prompts_pick and
 // input_prompts_folder pick at start. The game's own prompts need none.
 static int shape_keeps_prompts(void) {
     const char *layout = raw_get(PREFIX "PAD_LAYOUT");
     const char *want = input_prompts_folder(input_prompts_pick(raw_get(PREFIX "PROMPTS"), layout), layout);
-    for (int i = 0; want && i < 5; i++)
+    for (int i = 0; want && i < SCREEN_FOLDERS; i++)
         if (!strcmp(screen_folders[i], want)) return screen_prompts[i];
     return 1;
 }
@@ -1862,7 +2131,7 @@ static void screen_default(void) {
     if (best < 0) best = fit;
     if (best < 0) return;
     snprintf(screen_res, sizeof screen_res, "%ux%u", SHAPED[best][0], SHAPED[best][1]);
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < SCREEN_FOLDERS; i++)
         screen_prompts[i] = romfs_shaped_prompts_ready(screen_folders[i], SHAPED[best][0], SHAPED[best][1]);
     if (!raw_get(PREFIX "OUTPUT_RES") && shape_keeps_prompts())
         rt_log("cfg: the display is %dx%d: output_res defaults to %s, its shape (totk.ini output_res sets another)", sw,
@@ -2011,20 +2280,19 @@ int cfg_int(const char *name) {
 int cfg_bool(const char *name) { return strcmp(cfg_value(name), "0") != 0; }
 
 // ---- cfg_save: the file as lines, each with its line ending
-typedef struct { const char *s; size_t n; } Line;   // n includes the '\n' (and '\r') when present
+typedef struct { const char *s; size_t n, body; } Line;   // n includes the line ending, body excludes it
 
 static int line_count(const char *p, size_t size) {
     int n = 0;
-    for (size_t i = 0; i < size; i++) n += p[i] == '\n';
-    return n + 1;
+    for (size_t at = 0, body; at < size; n++) at += line_size(p + at, size - at, &body);
+    return n;
 }
 
 // The line's text without its ending, BOM and surrounding blanks, into out.
 static void line_text(const Line *l, int first, char *out, size_t cap) {
-    size_t n = l->n;
+    size_t n = l->body;
     const char *s = l->s;
     if (first && n >= 3 && !memcmp(s, "\xEF\xBB\xBF", 3)) s += 3, n -= 3;
-    while (n && (s[n - 1] == '\n' || s[n - 1] == '\r')) n--;
     if (n >= cap) n = cap - 1;
     memcpy(out, s, n);
     out[n] = 0;
@@ -2125,15 +2393,15 @@ int cfg_save_to(const char *path) {
     int *replace = malloc(sizeof(int) * ((size_t)nl + 1)), *after_key = malloc(sizeof(int) * (size_t)(n + 1));
     char *drop = calloc((size_t)nl + 1, 1);   // lines of a reset key
     if (!lines || !replace || !after_key || !drop) rt_fatal("cfg: out of memory writing totk.ini");
-    for (int i = 0, at = 0; i < nl; i++) {
-        size_t start = (size_t)at;
-        while ((uint64_t)at < size && text[at] != '\n') at++;
-        if ((uint64_t)at < size) at++;
-        lines[i] = (Line){text + start, (size_t)at - start};
+    size_t at = 0;
+    const char *eol = "\n";   // new lines follow the first ending; existing lines retain their own
+    for (int i = 0; i < nl; i++) {
+        size_t body, span = line_size(text + at, size - at, &body);
+        lines[i] = (Line){text + at, span, body};
+        if (i == 0 && span > body) eol = span - body == 2 ? "\r\n" : text[body] == '\r' ? "\r" : "\n";
+        at += span;
         replace[i] = -1;
     }
-    if (nl && !lines[nl - 1].n) nl--;   // the text ended with a newline: no last empty line
-    const char *eol = data && strstr(text, "\r\n") ? "\r\n" : "\n";
     char t[1024], k[128], sec[128];
     for (int e = 0; e < n; e++) {
         after_key[e] = -2;   // -2 clean, -1 append in a new section at the end, >= 0 insert after that line
@@ -2170,7 +2438,8 @@ int cfg_save_to(const char *path) {
     Out o = {0};
     for (int i = 0; i < nl; i++) {
         if (drop[i]) {
-            // the line leaves the file; keys inserted after it still need a line ending before them
+            // A reset removes the key, not the file's UTF-8 marker.
+            if (i == 0 && size >= 3 && !memcmp(text, "\xEF\xBB\xBF", 3)) put(&o, text, 3);
         } else if (replace[i] >= 0) {
             // keep the line's indentation and key spelling, put the new value after " = "
             const char *s = lines[i].s;
@@ -2182,14 +2451,13 @@ int cfg_save_to(const char *path) {
             put(&o, s, kn);
             puts_(&o, " = ");
             puts_(&o, entries[replace[i]].value);
-            int had_eol = len && s[len - 1] == '\n';
-            if (had_eol) puts_(&o, eol);
+            put(&o, lines[i].s + lines[i].body, lines[i].n - lines[i].body);
         } else {
             put(&o, lines[i].s, lines[i].n);
         }
         for (int e = 0; e < n; e++)
             if (after_key[e] == i) {
-                if (o.n && o.buf[o.n - 1] != '\n') puts_(&o, eol);
+                if (o.n && o.buf[o.n - 1] != '\n' && o.buf[o.n - 1] != '\r') puts_(&o, eol);
                 put_entry(&o, &entries[e], eol);
             }
     }
@@ -2197,7 +2465,7 @@ int cfg_save_to(const char *path) {
     for (int e = 0; e < n; e++) {
         if (after_key[e] != -1) continue;
         const char *want = section_of(entries[e].key);
-        if (o.n && o.buf[o.n - 1] != '\n') puts_(&o, eol);
+        if (o.n && o.buf[o.n - 1] != '\n' && o.buf[o.n - 1] != '\r') puts_(&o, eol);
         if (want) {
             if (o.n) puts_(&o, eol);
             puts_(&o, "[");

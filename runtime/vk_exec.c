@@ -31,6 +31,7 @@
 #include "vk_exec.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
+#include "vk_pass.h"
 #include "vk_prof.h"
 #include "vk_scene.h"
 
@@ -707,17 +708,20 @@ static void barrier_to(VkExec *ex, const VkImage *want, const VkImageAspectFlags
 
 void vk_exec_barrier(VkExec *ex) { barrier_to(ex, NULL, NULL, 0); }
 
-// TOTK_NULL_ATTACH=1 (null_attach, default 0; vk_caps.null_attach): colour slots of a pass that hold no target get a
-// view of a dummy image instead of VK_NULL_HANDLE. Leaving a slot's imageView null is valid Vulkan, but Intel's legacy
-// Windows driver for 6th-10th generation graphics (HD 520, UHD 620; driver 101.21xx, Vulkan 1.3.215) faulted inside
-// vkCmdBeginRendering reading an attachment entry of the pass, at the first scene passes after the logo (issue #1343);
-// whether the empty slots are the cause is untested on that driver. The pipelines then name NULL_ATTACH_FMT for those
-// slots, with their writes masked off (vk_pipeline.c gkey_fill, target_wmask), so the views match the pipelines'
-// formats. Only slots below the last one with a target get a dummy: the pipelines' colorAttachmentCount ends there
-// (vk_pipeline.c target_count), and a pass without colour targets keeps none. All empty slots of a pass share one
-// view; an image serves every pass it covers (size, layers) with its sample count, so TotK makes one or two per scene
-// resolution. Each is moved to GENERAL in the upload batch and kept until the device goes (vk_exec_null_attach_release);
-// loads and stores are DONT_CARE, so the slots cost no bandwidth.
+// TOTK_NULL_ATTACH=auto/0/1 (null_attach, default auto; vk_caps.null_attach): colour slots of a pass that hold no
+// target get a view of a dummy image instead of VK_NULL_HANDLE. Leaving a slot's imageView null is valid Vulkan, but
+// two drivers misbehave with it: Intel's legacy Windows driver for 6th-10th generation graphics (HD 520, UHD 620;
+// driver 101.21xx, Vulkan 1.3.215) faulted inside vkCmdBeginRendering reading an attachment entry at the first scene
+// passes after the logo (issue #1343; whether empty slots are the cause is untested on that driver), and AMD's LLPC
+// drivers drop fragment shader location-1 exports to s_endpgm in monolithic/LTO pipelines when slot 0 has
+// VK_FORMAT_UNDEFINED and EDS3 dynamic colour blend enable or equation is active, breaking the Ultrahand/Fuse/Ascend
+// object-ID pass (issue #1971; enabled automatically by auto). The pipelines then name NULL_ATTACH_FMT for those slots,
+// with their writes masked off (vk_pipeline.c gkey_fill, target_wmask), so the views match the pipelines' formats. Only
+// slots below the last one with a target get a dummy: the pipelines' colorAttachmentCount ends there (vk_pipeline.c
+// target_count), and a pass without colour targets keeps none. All empty slots of a pass share one view; an image
+// serves every pass it covers (size, layers) with its sample count, so TotK makes one or two per scene resolution. Each
+// is moved to GENERAL in the upload batch and kept until the device goes (vk_exec_null_attach_release); loads and
+// stores are DONT_CARE, so the slots cost no bandwidth.
 #define NULL_ATTACH_MAX 24
 typedef struct { uint32_t w, h, layers, samples; VkImage img; VmaAllocation alloc; VkImageView view; } NullAttach;
 static NullAttach null_att[NULL_ATTACH_MAX];
@@ -745,9 +749,11 @@ static VkImageView null_attach_view(uint32_t w, uint32_t h, uint32_t layers, uin
             return v;
         }
     }
-    static int warned;
+    static int warned_max, warned_img, warned_view;
     if (nnull_att == NULL_ATTACH_MAX) {
-        if (!warned++) rt_log("vk_exec: more than %d dummy attachment shapes: further empty slots stay empty", NULL_ATTACH_MAX);
+        if (!warned_max++)
+            rt_log("vk_exec: more than %d dummy attachment shapes: further empty slots stay empty (may break location-1 outputs on AMD LLPC)",
+                   NULL_ATTACH_MAX);
         plat_mutex_unlock(&null_att_lock);
         return VK_NULL_HANDLE;
     }
@@ -760,7 +766,9 @@ static VkImageView null_attach_view(uint32_t w, uint32_t h, uint32_t layers, uin
     VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
     VmaAllocationInfo info = {0};
     if (vmaCreateImage(c->vma, &ci, &ai, &a.img, &a.alloc, &info) != VK_SUCCESS) {
-        if (!warned++) rt_log("vk_exec: a %ux%u x %u dummy attachment could not be created: the slot stays empty", w, h, layers);
+        if (!warned_img++)
+            rt_log("vk_exec: a %ux%u x %u dummy attachment could not be created: the slot stays empty (may break location-1 outputs on AMD LLPC)",
+                   w, h, layers);
         plat_mutex_unlock(&null_att_lock);
         return VK_NULL_HANDLE;
     }
@@ -770,7 +778,8 @@ static VkImageView null_attach_view(uint32_t w, uint32_t h, uint32_t layers, uin
                                 .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layers}};
     if (vkCreateImageView(c->device, &vi, NULL, &a.view) != VK_SUCCESS) {
         vmaDestroyImage(c->vma, a.img, a.alloc);
-        if (!warned++) rt_log("vk_exec: a dummy attachment view could not be created: the slot stays empty");
+        if (!warned_view++)
+            rt_log("vk_exec: a dummy attachment view could not be created: the slot stays empty (may break location-1 outputs on AMD LLPC)");
         plat_mutex_unlock(&null_att_lock);
         return VK_NULL_HANDLE;
     }
@@ -822,9 +831,7 @@ void vk_exec_pass_begin(VkExec *ex) {
     if (ex->in_pass) return;
     resolve_rt(ex);
     vk_msaa_pre_pass(ex);   // resolves dirty MSAA companions this pass cannot attach (vk_msaa.c)
-    vk_contact_pass_begin(ex);
-    vk_scene_pass_begin(ex);   // the scene effects planned at this pass: AO, SSRT, DoF (vk_scene.c)
-    vk_dlaa_pass(ex);   // DLAA runs before the bloom chain's first pass (vk_dlaa.c)
+    vk_fx_pass_begin(ex);   // contact shadows, the scene effects (AO, SSRT, DoF), DLAA: the hooks of vk_pass.c
     // Learned targets (VkTexImage.fb_learned) are attached in the feedback layout (skipped when MSAA companions attach instead)
     int msaa_on = vk_msaa_will_attach(ex);
     VkImage want[9];
@@ -933,10 +940,7 @@ void vk_exec_pass_end(VkExec *ex) {
     for (int i = 0; i < 8; i++)
         if (ex->color[i].image) vk_texture_gpu_written(ex->color[i].tex), tfr_note(&ex->color[i], stamp);
     if (ex->depth.image) vk_texture_gpu_written(ex->depth.tex), tfr_note(&ex->depth, stamp);
-    if (ex->color_grade_pending) {   // the pre-HUD colour grade runs once the scene's last pass ends (vk_exec_draw.c)
-        ex->color_grade_pending = 0;
-        vk_color_grade_exec(ex);
-    }
+    vk_fx_pass_end(ex);   // the hooks a draw of this pass asked for: the pre-HUD colour grade (vk_pass.c)
 }
 
 VkCommandBuffer vk_exec_inline_begin(int *reopen) {
@@ -1005,6 +1009,7 @@ static void clear_attachment(VkExec *ex, const VkClearAttachment *a) {
     vkCmdClearAttachments(ex->cb, 1, a, 1, &cr);
     ex->recorded++;
     ex->fb_dirty |= a->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT ? 1u << a->colorAttachment : 0x100u;
+    if (a->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT) vk_exec_feedback_cleared(ex, a->colorAttachment);
 }
 
 static void clear_color(VkExec *ex, const p_clear_color *c) {
@@ -1259,33 +1264,10 @@ static void run_job(VkExec *ex) {
     if (j.kind == VK_JOB_DLSS) chunks_wait(j.chunk);
     while (__atomic_load_n(&job_turn, __ATOMIC_ACQUIRE) != turn) plat_yield();
     vk_exec_pass_end(ex);
-    if (j.kind == VK_JOB_SCENE_FX) {   // the scene effects (vk_scene.c): their targets resolved as for contact shadows
-        const VkTexImage *si = vk_texture_get(j.scene.tex), *di = vk_texture_get(j.depth.tex);
-        const VkTexImage *ui = j.sun.img ? vk_texture_get(j.sun.tex) : NULL;
-        const VkTexImage *ai = j.albedo.img ? vk_texture_get(j.albedo.tex) : NULL;
-        const VkTexImage *ni = j.normal.img ? vk_texture_get(j.normal.tex) : NULL;
-        j.sun.img = ui, j.sun.image = ui ? ui->image : VK_NULL_HANDLE;
-        j.albedo.img = ai, j.albedo.image = ai ? ai->image : VK_NULL_HANDLE;
-        j.normal.img = ni, j.normal.image = ni ? ni->image : VK_NULL_HANDLE;
-        if (si && di) {
-            j.scene.img = si, j.scene.image = si->image, j.depth.img = di, j.depth.image = di->image;
-            vk_scene_exec(ex, &j);
-        }
-    } else if (j.kind != VK_JOB_CONTACT) {
-        vk_dlaa_exec(ex, &j);
-    } else {
-        // The scan resolved the scene, its depth and the lighting target without creating entries (vk_texture_revive):
-        // their images now. A lighting target without one leaves the frame without the march (vk_contact_exec).
-        const VkTexImage *si = vk_texture_get(j.scene.tex), *di = vk_texture_get(j.depth.tex);
-        const VkTexImage *ui = j.sun.img ? vk_texture_get(j.sun.tex) : NULL;
-        j.sun.img = ui, j.sun.image = ui ? ui->image : VK_NULL_HANDLE;
-        const VkTexImage *ei = j.encl.img ? vk_texture_get(j.encl.tex) : NULL;   // the enclosure cube likewise
-        j.encl.img = ei, j.encl.image = ei ? ei->image : VK_NULL_HANDLE;
-        if (si && di) {
-            j.scene.img = si, j.scene.image = si->image, j.depth.img = di, j.depth.image = di->image;
-            vk_contact_exec(ex, &j);
-        }
-    }
+    // The hook that planned it records it; with revive, once its targets are resolved from their texture records (a
+    // lighting target without an image leaves the frame without the contact shadows' march, vk_contact_exec).
+    const VkFxHook *k = &vk_fx_hooks[j.hook];
+    if (!k->revive || vk_fx_revive(&j)) k->exec(ex, &j);
     __atomic_store_n(&job_turn, turn + 1, __ATOMIC_RELEASE);
     ex->dirty = VK_EXEC_DIRTY_ALL;
     vk_exec_draw_new_cb(ex);
@@ -1425,6 +1407,7 @@ typedef struct { uint64_t addr, size; uint32_t at; } ScanDrop;
 
 static struct {
     int workers, chunks, min_draws, check;
+    int skip_dense;                      // TOTK_SKIP_DENSE_UB_CHUNKS: 0 chunks always, 1 skips dense updates, 2 ab
     int skew_us;                         // TOTK_REPLAY_SKEW_US (chunk_record)
     VkExec s;                            // the scan's state
     Chunk *ch;                           // chunks + 1 entries, never moved while threads record
@@ -1804,8 +1787,9 @@ void vk_exec_chunk_settle(void) {
 
 // A record planned before op h, which the scan counted already (s->pos is past it): run_job takes it where the chunk's
 // walk reaches the same position.
-static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h) {
+static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h, int hook) {
     static int full;
+    j->hook = (uint8_t)hook;
     j->chunk = SC.nch - 1;
     j->op = h;
     j->pos = s->pos - 1;
@@ -1814,20 +1798,15 @@ static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h) {
     if (j->kind == VK_JOB_DLSS) scan_hold(HOLD_DLSS);   // the chunks after it read DLSS's output (vk_dlaa_swap_img)
 }
 
-// What vk_contact_pass_begin (pass) and vk_contact_flush do in the sequential replay, in replay order. A pass of the
-// replay may start at any draw or clear here: the plan only looks at the targets, so asking again changes nothing.
-static void scan_contact(const VkExec *s, int pass, const op_hdr *h) {
-    VkExecJob j;
-    if (vk_contact_plan(s, pass, &j)) scan_job(s, &j, h);
-    if (vk_scene_plan(s, pass, &j)) scan_job(s, &j, h);   // vk_scene_pass_begin's effects, in the same order
-}
-
-// What vk_exec_pass_begin asks of contact shadows and DLSS. DLSS's plan, too, gives the same answer for a pass asked
-// again: it moves on only at the passes that arm, end or scale the scene.
-static void scan_pass(const VkExec *s, const op_hdr *h) {
-    scan_contact(s, 1, h);
-    VkExecJob j;
-    if (vk_dlaa_plan(s, &j)) scan_job(s, &j, h);
+// What vk_fx_pass_begin (pass) and vk_fx_flush do in the sequential replay, in replay order: the plans of the hooks
+// of vk_pass.c. A pass of the replay may start at any draw or clear here: the plans only look at the targets and move
+// on only at the passes that arm, end or scale the scene, so asking again changes nothing.
+static void scan_fx(const VkExec *s, int pass, const op_hdr *h) {
+    for (int i = 0; i < vk_fx_nhooks; i++) {
+        VkExecJob j;
+        const VkFxHook *k = &vk_fx_hooks[i];   // rows without a plan act at draws only (vk_fx_draw)
+        if (k->plan && (pass || k->at_flush) && k->plan(s, pass, &j)) scan_job(s, &j, h, i);
+    }
 }
 
 // A draw as prepare_draw sees it: its pass begins, and with it a contact shadow march or a DLSS record may be due.
@@ -1842,10 +1821,10 @@ static void scan_draw(VkExec *s, uint32_t op, const void *a, const op_hdr *h) {
         return;
     if (s->pass_noatt) s->rt_resolved = 0;   // sized by this draw's viewport
     resolve_rt_as(s, 1);
-    scan_pass(s, h);
+    scan_fx(s, 1, h);
     VkExecJob j;
-    if (vk_dlaa_fg_on && vk_dlaa_hud_plan(s, &j)) scan_job(s, &j, h);
-    vk_dlaa_scan_draw(s);
+    if (vk_dlaa_fg_on && vk_dlaa_hud_plan(s, &j)) scan_job(s, &j, h, VK_FX_HOOK_DLSS);
+    vk_fx_scan_draw(s, vk_exec_draw_scan_fs(s));   // DLSS's camera, the HUD hide's tonemap mark: in op order
 }
 
 static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
@@ -1862,7 +1841,7 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
         switch (h->op) {   // the ops vk_exec_op_xfer and op_dispatch flush the contact shadows at
         case OP_DISPATCH: case OP_DISPATCH_IND: case OP_COPY_B2B: case OP_COPY_B2T: case OP_COPY_T2B: case OP_COPY_T2T:
         case OP_CLEAR_TEX: case OP_REPORT_COUNTER: case OP_RESET_COUNTER: case OP_RENDER_COND: case OP_CLEAR_BUF:
-            scan_contact(s, 0, h);
+            scan_fx(s, 0, h);
             break;
         default: break;
         }
@@ -1881,7 +1860,7 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
             break;
         case OP_CLEAR_COLOR: case OP_CLEAR_DS:
             SC.open |= !s->render_disabled;
-            if (!s->render_disabled) resolve_rt_as(s, 1), scan_pass(s, h);
+            if (!s->render_disabled) resolve_rt_as(s, 1), scan_fx(s, 1, h);
             break;
         case OP_DRAW: case OP_DRAW_IDX: case OP_DRAW_IDX_IND:
             SC.in_chunk++, SC.open = 1;
@@ -2011,12 +1990,16 @@ static int chunked_on(void) {
         if (SC.chunks <= 0) SC.chunks = 2 * SC.workers;
         SC.min_draws = cfg_int("TOTK_REPLAY_CHUNK_DRAWS");
         SC.check = cfg_bool("TOTK_REPLAY_STATE_CHECK");
+        SC.skip_dense = rt_knob("SKIP_DENSE_UB_CHUNKS", "1");
         SC.skew_us = cfg_int("TOTK_REPLAY_SKEW_US");
         if (SC.workers && SC.skew_us > 0)
             rt_log("vk: TOTK_REPLAY_SKEW_US: the even chunks wait %d us before they record", SC.skew_us);
         if (SC.workers)
-            rt_log("vk: replay in up to %d chunks per submission of at least %d draws each, %d recording thread%s%s",
-                   SC.chunks, SC.min_draws, SC.workers, SC.workers > 1 ? "s" : "", SC.check ? ", state checked" : "");
+            rt_log("vk: replay in up to %d chunks per submission of at least %d draws each, %d recording thread%s%s%s",
+                   SC.chunks, SC.min_draws, SC.workers, SC.workers > 1 ? "s" : "", SC.check ? ", state checked" : "",
+                   SC.skip_dense == 2 ? ", dense updates keep one stream in the B blocks"
+                   : SC.skip_dense    ? ", dense updates keep one stream"
+                                      : ", dense updates keep chunks");
     }
     // Hardware ray tracing's capture, MSAA and the GPU profiler keep per-pass state across draws: sequential replay
     return SC.workers > 0 && SC.chunks > 1 && !vk_dump_armed && !vk_hwrt_xfb_enabled() && !vk_msaa_wanted() && !vk_prof_active();
@@ -2060,7 +2043,9 @@ int vk_exec_record(VkCommandBuffer cb, const uint64_t *handles, int n, uint64_t 
     SC.subs += n != 0;
     // Chunked replay turns the uniform overlay off (vk_exec_draw.c op_update_ub), so an inline update inside a pass
     // restarts the pass. When updates are dense next to draws, one stream records fewer passes than chunks would.
-    if (cnt.draws && cnt.draws >= 2 * (uint32_t)SC.min_draws && cnt.draws >= 10u * cnt.upd) {
+    // TOTK_SKIP_DENSE_UB_CHUNKS=0 keeps every submission on chunks; ab applies the rule in the B blocks.
+    if (cnt.draws && cnt.draws >= 2 * (uint32_t)SC.min_draws &&
+        (!RT_KNOB_ON(SC.skip_dense) || cnt.draws >= 10u * cnt.upd)) {
         SC.per = (int)((cnt.draws * 4 + 4u * SC.chunks - 4) / (4u * SC.chunks - 3));   // the first chunk a quarter
         if (SC.per < SC.min_draws) SC.per = SC.min_draws;
         record_chunks(ex, handles, n, &cnt);
