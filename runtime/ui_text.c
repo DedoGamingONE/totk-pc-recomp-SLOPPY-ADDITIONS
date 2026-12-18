@@ -652,6 +652,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheats: %d. Switch them on the Cheats tab.",
     [UI_MENU_MODS_CHEATS_FILE] = "Cheats for this game version are read at start from cheats\\%s in this mod.",
     [UI_MENU_MODS_BAD_NAME] = "The folder name contains |, which the mod list uses between names. Rename the folder.",
+    [UI_MENU_MODS_PACKED] = "This is a packed archive (.zip, .7z or .rar), which the game cannot read. Unpack it into "
+                            "a folder of its own in the mods folder, so that romfs sits directly in that folder "
+                            "(mods\\ModName\\romfs), then move the archive out of the mods folder and restart the game. A TKMM .tkcl file "
+                            "is the exception: it goes into mods as it is.",
     [UI_MENU_MODS_MERGE_LATER] = "This .tkcl mod archive is not merged yet, or the mod list changed. The game merges "
                                  "it when it starts next (with a rebuild of a few minutes); until then it stays off.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u of its files carry another game version in their names. The game reads them only "
