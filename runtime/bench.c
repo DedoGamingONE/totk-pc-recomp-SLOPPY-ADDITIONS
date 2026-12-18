@@ -166,14 +166,12 @@ static void format_utc_now(char *iso, size_t iso_cap, char *stamp, size_t stamp_
 }
 
 static int has_zgw_active(int *active_mods) {
-    int zgw = plugins_has_zgw_heap() ? 1 : 0;
+    int zgw = mods_zgw_on();
     int enabled = 0;
     int n = mods_count();
     for (int i = 0; i < n; i++) {
         const ModInfo *m = mods_at(i);
-        if (!m || !m->enabled) continue;
-        enabled++;
-        if (!strcmp(m->name, "ZGW") || !strcmp(m->name, "zgw")) zgw = 1;
+        if (m && m->enabled) enabled++;
     }
     if (active_mods) *active_mods = enabled;
     return zgw;

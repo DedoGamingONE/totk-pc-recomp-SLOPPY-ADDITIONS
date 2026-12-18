@@ -508,7 +508,7 @@ class UpdateZipTest(unittest.TestCase):
                      'recomp/gen.py': '# gen', 'tools/build_game.py': '# build', 'runtime/libtotkrt.a': 'lib',
                      'runtime/deps/include/vulkan/vulkan.h': '# vulkan', 'data/shader_list.tsv': '# shader list',
                      'bin/totk_xlate.exe': 'xlate', 'bin/totk_xlate.id': 'id', 'bin/hactool.exe': 'hactool',
-                     'bin/ninja.exe': 'ninja', 'bin/SDL3.dll': 'sdl', 'bin/libopus-0.dll': 'opus',
+                     'bin/totk_ninja.exe': 'ninja', 'bin/SDL3.dll': 'sdl', 'bin/libopus-0.dll': 'opus',
                      'python/python.exe': 'python', 'llvm/bin/clang.exe': 'clang',
                      'recomplauncher.json': '{}', 'recomplauncher.cmd': '@echo off'}
             for rel, text in files.items():
@@ -522,6 +522,7 @@ class UpdateZipTest(unittest.TestCase):
             self.assertIn('installer/gui.py', names)
             self.assertIn('runtime/libtotkrt.a', names)
             self.assertIn('bin/totk_xlate.exe', names)
+            self.assertIn('bin/totk_ninja.exe', names)   # small, and renamed after older setups shipped bin/ninja.exe
             self.assertIn('data/shader_list.tsv', names)
             self.assertNotIn('python/python.exe', names)
             self.assertNotIn('llvm/bin/clang.exe', names)
@@ -529,7 +530,7 @@ class UpdateZipTest(unittest.TestCase):
             # RecompLauncher took a zip with these for a whole release and ran a setup step without python            self.assertEqual([n for n in names if n.startswith('recomplauncher')], [])
             self.assertEqual(update['version'], '1.1+def')
             self.assertEqual(sorted(update['expect']),
-                             ['bin/SDL3.dll', 'bin/hactool.exe', 'bin/libopus-0.dll', 'bin/ninja.exe',
+                             ['bin/SDL3.dll', 'bin/hactool.exe', 'bin/libopus-0.dll',
                               'llvm/bin/clang.exe', 'python/python.exe',
                               'runtime/deps/include/vulkan/vulkan.h'])
 

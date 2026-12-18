@@ -26,7 +26,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Discord Rich Presence | [`discord_rpc`](../../totk.ini.example#L733) | on/off | 0 | Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the local IPC of a running Discord client. |
 | **Companion** | | | | |
 | **Updates** | | | | |
-| Automatic updates | [`auto_update`](../../totk.ini.example#L746) | on/off | 0 | 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the start after that installs it (the setup window rebuilds the game, then starts it again). |
+| Automatic updates | [`auto_update`](../../totk.ini.example#L749) | on/off | 0 | 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the start after that installs it (the setup window rebuilds the game, then starts it again). |
 | **Build** | | | | |
 
 ---

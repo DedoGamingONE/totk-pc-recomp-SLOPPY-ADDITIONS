@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Discord status shows ZGW:** with Rich Presence on and ZGW switched on, the status shows the ZGW logo
+  (`discord_zgw_image`) and says ZGW.
+- **Setup no longer shows up as another game in Discord:** setup's copy of Ninja is now `bin\totk_ninja.exe`.
+  Discord recognised the old `ninja.exe` as Mark of the Ninja and showed that in your status while setup compiled.
 - **Recursive spin lock on 1.4.3:** waits on the game's recursive spin lock (ten inlined copies, for example
   main+0xabe808) now pass the spin gate, as the same lock already does on 1.2.1. The 1.4.3 build clears its exclusive
   reservation (`clrex`) on the retry path, which kept `tools/spin_waits.py` from listing these loops.
