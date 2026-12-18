@@ -48,6 +48,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "金手指：%d 个。在“金手指”标签页中开关。",
     [UI_MENU_MODS_CHEATS_FILE] = "此游戏版本的金手指在启动时从此模组的 cheats\\%s 读取。",
     [UI_MENU_MODS_BAD_NAME] = "文件夹名称含有 |，模组列表用它分隔名称。请重命名该文件夹。",
+    [UI_MENU_MODS_PACKED] = "这是一个压缩包（.zip、.7z 或 .rar），游戏无法读取。请把它解压到 mods 文件夹中的一个单独文件夹里，使 romfs 直接位于该文件夹中（mods\\模组名\\romfs），然后把压缩包移出 mods 文件夹并重新启动游戏。TKMM 的 .tkcl 文件是例外：它直接原样放入 mods。",
     [UI_MENU_MODS_MERGE_LATER] = "此 .tkcl 模组压缩包尚未合并，或模组列表已更改。游戏会在下次启动时合并它（需要几分钟的重新构建）；在此之前它保持关闭。",
     [UI_MENU_MODS_OTHER_VERSION] = "它有 %u 个文件的文件名带有其他游戏版本号。只有在有内容请求这些文件名时，游戏才会读取它们。"
                                    "如果模组不起作用，请寻找适用于你的游戏版本的此模组。",
@@ -2314,6 +2315,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_MODE_DOCKED] = "TV 模式",
     [UI_MENU_MODE_HANDHELD] = "掌機模式",
     [UI_MENU_MODS_BAD_NAME] = "資料夾名稱包含「|」符號，模組清單會將此符號用於名稱之間。請重新命名該資料夾。",
+    [UI_MENU_MODS_PACKED] = "這是一個壓縮檔（.zip、.7z 或 .rar），遊戲無法讀取。請將它解壓縮到 mods 資料夾中的一個獨立資料夾，讓 romfs 直接位於該資料夾內（mods\\模組名稱\\romfs），然後將壓縮檔移出 mods 資料夾並重新啟動遊戲。TKMM 的 .tkcl 檔案是例外：它直接原樣放入 mods。",
     [UI_MENU_MODS_BUILTIN] = "移植版內建",
     [UI_MENU_MODS_CHEATS] = "作弊碼：%d。請在「作弊」選項卡中啟用。",
     [UI_MENU_MODS_CHEATS_FILE] = "本遊戲版本的作弊碼會在啟動時從此模組的「cheats\\%s」檔案中讀取。",
@@ -3463,6 +3465,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "チート: %d 個。「チート」タブで切り替えます。",
     [UI_MENU_MODS_CHEATS_FILE] = "このゲームバージョン用のチートは、起動時にこの Mod の cheats\\%s から読み込まれます。",
     [UI_MENU_MODS_BAD_NAME] = "フォルダー名に | が含まれています。Mod リストは名前の区切りに | を使います。フォルダー名を変えてください。",
+    [UI_MENU_MODS_PACKED] = "これは圧縮アーカイブ (.zip、.7z、.rar) で、ゲームは読み込めません。mods フォルダー内の専用フォルダーに展開し、romfs がそのフォルダーの直下に来るようにしてください (mods\\Mod名\\romfs)。その後アーカイブを mods フォルダーの外に移し、ゲームを再起動してください。TKMM の .tkcl ファイルは例外で、そのまま mods に入れます。",
     [UI_MENU_MODS_MERGE_LATER] = "この .tkcl Mod アーカイブはまだマージされていないか、Mod リストが変わりました。次回の起動時にマージします (数分の再ビルド)。それまではオフのままです。",
     [UI_MENU_MODS_OTHER_VERSION] = "%u 個のファイルは別のゲームバージョン用のため除外されます。お使いのゲームバージョン用のこの Mod を探してください。",
     [UI_MENU_MODS_UNUSED] = "未使用",
@@ -5188,6 +5191,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "치트: %d개. '치트' 탭에서 전환합니다.",
     [UI_MENU_MODS_CHEATS_FILE] = "이 게임 버전용 치트는 시작 시 이 모드의 cheats\\%s에서 읽습니다.",
     [UI_MENU_MODS_BAD_NAME] = "폴더 이름에 |가 있습니다. 모드 목록은 이름 구분에 |를 사용합니다. 폴더 이름을 바꾸세요.",
+    [UI_MENU_MODS_PACKED] = "압축 아카이브(.zip, .7z, .rar)이며 게임이 읽을 수 없습니다. mods 폴더 안의 별도 폴더에 압축을 풀어 romfs가 그 폴더 바로 아래에 오게 하세요(mods\\모드이름\\romfs). 그런 다음 아카이브를 mods 폴더 밖으로 옮기고 게임을 다시 시작하세요. TKMM .tkcl 파일은 예외로, 그대로 mods에 넣습니다.",
     [UI_MENU_MODS_MERGE_LATER] = "이 .tkcl 모드 아카이브는 아직 병합되지 않았거나 모드 목록이 바뀌었습니다. 다음 실행 시 병합합니다(몇 분간 재빌드). 그때까지 꺼진 상태로 유지됩니다.",
     [UI_MENU_MODS_OTHER_VERSION] = "파일 %u개는 다른 게임 버전용이라 제외됩니다. 사용 중인 게임 버전용 이 모드를 찾으세요.",
     [UI_MENU_MODS_UNUSED] = "사용 안 함",
@@ -6908,6 +6912,10 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheat: %d. Bật chúng ở tab Cheat.",
     [UI_MENU_MODS_CHEATS_FILE] = "Cheat cho phiên bản game này được đọc khi khởi động từ cheats\\%s trong mod này.",
     [UI_MENU_MODS_BAD_NAME] = "Tên thư mục chứa ký tự |, mà danh sách mod dùng để ngăn cách các tên. Hãy đổi tên thư mục.",
+    [UI_MENU_MODS_PACKED] = "Đây là tệp nén (.zip, .7z hoặc .rar) mà game không đọc được. Hãy giải nén nó vào một"
+                            " thư mục riêng trong thư mục mods, sao cho romfs nằm ngay trong thư mục đó "
+                            "(mods\\TenMod\\romfs), rồi chuyển tệp nén ra khỏi thư mục mods và khởi động lại "
+                            "game. Tệp .tkcl của TKMM là ngoại lệ: nó được đặt nguyên vào mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Kho mod .tkcl này chưa được gộp, hoặc danh sách mod đã thay đổi. Game sẽ gộp nó khi "
                                  "khởi động lần sau (dựng lại vài phút); đến lúc đó nó vẫn tắt.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u tệp của nó mang phiên bản game khác trong tên. Game chỉ đọc chúng khi có gì đó yêu cầu "

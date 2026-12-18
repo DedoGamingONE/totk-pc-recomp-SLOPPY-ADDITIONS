@@ -25,7 +25,7 @@ On `main`, character settings are under **Gameplay & saves** and world controls 
 | Feature | What it does | Status |
 |---|---|---|
 | **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
-| **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) on 1.2.1 or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
+| **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
 | [Armor sets](docs/settings-gallery.md#armor-sets) | Save nine outfits and switch between them with a shortcut. | On `main`, unreleased |
 | [Time control](docs/settings-gallery.md#time-and-weather) | The native cheats can stop time or extend the day by 2×, 3× or 4×. | Choosing an hour is on `main`, unreleased |

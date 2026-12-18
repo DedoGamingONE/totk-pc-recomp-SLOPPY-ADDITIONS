@@ -3555,9 +3555,8 @@ static void tab_gameplay(float scale) {
         opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
     }
     if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
-    // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
-    // not mapped yet, so the row shows on 1.2.1 only
-    if (rt_game_version == 121 && rt_patch_set("map_travel") >= 0)
+    // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
+    if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
@@ -3576,6 +3575,7 @@ static void tab_gameplay(float scale) {
     }
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
+    opt_toggle("TOTK_FAST_QUICK_MENU", UI_MENU_FAST_QUICK_MENU, UI_MENU_FAST_QUICK_MENU_DESC);
     // how Link walks and how the game is left: gameplay, not a device
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
@@ -3746,6 +3746,7 @@ static void tab_mods(float scale) {
         case MOD_EXEFS_OTHER: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_EXEFS_OTHER)); break;
         case MOD_BAD_NAME: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_BAD_NAME)); break;
         case MOD_MERGE_LATER: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_MERGE_LATER)); break;
+        case MOD_PACKED: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_PACKED)); break;
         default: break;
         }
         int k = snprintf(desc, sizeof desc, menu_text(UI_MENU_MODS_ROW_DESC), m->replaced, m->added);

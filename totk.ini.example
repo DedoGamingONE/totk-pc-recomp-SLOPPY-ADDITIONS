@@ -1314,13 +1314,13 @@
 # armor_depths_y = -250
 # Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel
 # there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the
-# Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game version 1.2.1. Off by default. Changes
+# Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game versions 1.2.1 and 1.4.3. Off by default. Changes
 # while the game runs take effect at once.
 # map_travel = 0
 # For tests: travel to places in turn, as a ground stamp does: x,z or x,z,y in the game's coordinates (the placement
 # data's, e.g. the Gerudo Desert -3763,2534 or a Hebra snowfield -2830,-2416), several separated by ";". The first
-# trip starts ten seconds after a save is loaded, each next one two minutes after the one before. On game 1.2.1 Link
-# is set down on the ground; on 1.4.3 a trip runs only with y given and Link arrives at that height.
+# trip starts ten seconds after a save is loaded, each next one two minutes after the one before. Link is set down on
+# the ground.
 # Works only once the game allows fast travel (not in the opening under the castle). Off unless set; for example:
 # map_travel_test = -3763,2534
 # Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under
@@ -1332,6 +1332,12 @@
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.
 # hide_item_sparkle = 0
+# Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the
+# ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the
+# Wild's speed. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port serves the game's quick-menu
+# Sequence modules with those steps rearranged (tools/fast_quick_menu.py). Needs RomFS overlays made by the current
+# installer or tools/make_romfs_patches.py. A mod that ships its own copy of those files keeps it.
+# fast_quick_menu = 0
 # Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
 # Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
 # hide_dialogue_hint = 0

@@ -37,7 +37,7 @@ IMMUTABLE_FILES = ('THIRD_PARTY_NOTICES.md',)
 
 # Repo scripts/data matching tools/make_release.py (all installer steps & runtime helpers).
 TOOLS_FILES = [
-    'build_game.py', 'build_shaders.py', 'button_icons.py', 'check_content.py', 'check_isa.py',
+    'build_game.py', 'build_shaders.py', 'button_icons.py', 'fast_quick_menu.py', 'check_content.py', 'check_isa.py',
     'extract.py', 'hostmem.py', 'import_ptbr.py', 'make_romfs_patches.py', 'ncz.py', 'pack_shader_cache.py',
     'prepare_shaders.py', 'release_manifest.py', 'romfs_index.py', 'runtime_abi.py', 'shader_census.py',
     'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py',
@@ -126,6 +126,16 @@ def clone_base(base, out):
         if not src.is_file():
             sys.exit(f'missing file in --base: {src}')
         shutil.copy2(src, out / f)
+    # Setup ships Ninja as bin/totk_ninja.exe (installer/layout.py NINJA_NAME: Discord took a running ninja.exe for
+    # Mark of the Ninja). Base kits from before that rename have bin/ninja.exe only, so the copy takes the new name.
+    old_ninja, ninja = out / 'bin' / 'ninja.exe', out / 'bin' / 'totk_ninja.exe'
+    if old_ninja.is_file():
+        if ninja.is_file():
+            old_ninja.unlink()
+        else:
+            old_ninja.rename(ninja)
+    if not ninja.is_file():
+        sys.exit(f'missing Ninja in --base: neither bin/totk_ninja.exe nor bin/ninja.exe in {base}')
 
 
 def add_skin_tools(out):

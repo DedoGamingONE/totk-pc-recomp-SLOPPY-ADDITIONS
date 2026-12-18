@@ -2176,7 +2176,7 @@ class Compile(Step):
 
 # ---- 6a. RomFS patches
 
-ROMFS_PATCH_TOOLS = ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_icons.py')
+ROMFS_PATCH_TOOLS = ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_icons.py', 'fast_quick_menu.py')
 
 
 class RomfsPatches(Step):
@@ -2352,7 +2352,7 @@ class PcPrompts(Step):
 
     def key(self, ctx):
         layout = ctx.layout
-        tools = [layout.tools / n for n in ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_icons.py')]
+        tools = [layout.tools / n for n in ROMFS_PATCH_TOOLS]
         return fingerprint('pc-prompts-1', ctx.keys['extract'], *tools, bind_lines(ctx.dest))
 
     def current(self, ctx, record):

@@ -246,6 +246,7 @@ typedef enum {
     UI_MENU_MODS_OVERRIDDEN,     // printf: files a higher mod serves instead, that mod's name (the conflict table)
     UI_MENU_MODS_MOVE_HINT,
     UI_MENU_MODS_EMPTY, UI_MENU_MODS_SUBSDK, UI_MENU_MODS_EXEFS_LATER, UI_MENU_MODS_BAD_NAME, UI_MENU_MODS_MERGE_LATER,
+    UI_MENU_MODS_PACKED,             // a .zip, .7z or .rar file in mods: unpack it into a folder
     UI_MENU_MODS_EXEFS_UNSUPPORTED,  // printf: the file and why
     UI_MENU_MODS_EXEFS_OTHER,
     UI_MENU_MODS_EXEFS_ON,           // printf: its ExeFS patch files in use
@@ -287,6 +288,7 @@ typedef enum {
     UI_MENU_MUTE_DIALOGUE_CUE, UI_MENU_MUTE_DIALOGUE_CUE_DESC,
     UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC,
     UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC,
+    UI_MENU_FAST_QUICK_MENU, UI_MENU_FAST_QUICK_MENU_DESC,
     // Texture packs tab (texpacks.c)
     UI_MENU_TAB_TEXPACKS, UI_MENU_TP_HD_GROUP, UI_MENU_TP_HD_ON, UI_MENU_TP_HD_OFF, UI_MENU_TP_HD_MISSING,
     UI_MENU_TP_GET, UI_MENU_TP_GET_DESC, UI_MENU_TP_IMPORT, UI_MENU_TP_IMPORT_DESC, UI_MENU_TP_TYPE,
