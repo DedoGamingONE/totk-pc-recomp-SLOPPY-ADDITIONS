@@ -1202,6 +1202,9 @@
 # cheat_zonai_limit = 0
 # Instant Blood Moon: fires at the next check (1.2.1 main+0x280A5D8).
 # cheat_blood_moon = 0
+# Zero shield-surf friction: shield surfing loses no speed to friction, with any shield (1.2.1 main+0x1D81A68,
+# 1.4.3 main+0x240CBF8).
+# cheat_shield_surf = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).

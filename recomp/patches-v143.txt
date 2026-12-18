@@ -1651,3 +1651,8 @@ site native_free_upgrades main d63684 6b09011f 6b09013f    # material count: cmp
 site native_free_upgrades main 2095330 54fff80b d503201f   # b.lt -> nop
 site native_free_upgrades main 272c348 360000e0 d503201f   # tbz w0 after the material check -> nop
 site native_free_upgrades main 260cb7c 36000440 d503201f   # tbz w0 after the material check -> nop
+
+# Zero shield-surf friction on 1.4.3: the same store after the same call (the getter is main+0x1B7BBF8 here, its caller
+# main+0x240CBF0). Appended last so every set above keeps its number.
+set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
+site native_shield_surf main 240cbf8 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
