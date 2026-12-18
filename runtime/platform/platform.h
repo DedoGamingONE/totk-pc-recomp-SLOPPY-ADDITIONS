@@ -377,6 +377,11 @@ void plat_fs_busy_reason(const char *dir, char *out, size_t cap);
 // cb(name, kind, size, ctx) for each entry of dir but "." and ".."; cb returns 0 to stop successfully.
 // Returns the listing's error; entries already delivered before a failure are only a partial listing.
 int plat_fs_list(const char *dir, int (*cb)(const char *name, int kind, uint64_t size, void *ctx), void *ctx);
+// The same with each file's identity as plat_file_id gives it once the file is opened, taken from the listing, so a
+// folder of thousands of files costs no open per file. id is NULL when the listing cannot vouch for it (not a file, a
+// file system whose listing gives other ids than an open handle, a listing without ids): the caller opens the file.
+// On Windows the first file of each folder is opened once and its listing id compared, to tell such a file system.
+int plat_fs_list_ids(const char *dir, int (*cb)(const char *name, int kind, const PlatFileId *id, void *ctx), void *ctx);
 // The free bytes this process may use and the total bytes of the volume holding path. 0 on failure.
 int plat_fs_space(const char *path, uint64_t *free_bytes, uint64_t *total_bytes);
 // The last write time of the file or directory at path in seconds since 1970-01-01 UTC. 0 on failure.

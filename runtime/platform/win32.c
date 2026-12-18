@@ -1512,6 +1512,106 @@ int plat_fs_list(const char *dir, int (*cb)(const char *name, int kind, uint64_t
     return result;
 }
 
+// plat_fs_list_ids on a listing without ids: the entries with id NULL.
+typedef struct {
+    int (*cb)(const char *name, int kind, const PlatFileId *id, void *ctx);
+    void *ctx;
+} ListNoIds;
+
+static int list_no_ids(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    const ListNoIds *l = ctx;
+    return l->cb(name, kind, NULL, l->ctx);
+}
+
+// 1 when the file dir\name, opened, has the identity want the listing gave it.
+static int list_id_holds(const wchar_t *dir, const WCHAR *name, DWORD name_bytes, const PlatFileId *want) {
+    wchar_t p[WPATH];
+    size_t dn = wcslen(dir), nn = name_bytes / sizeof(WCHAR);
+    if (dn + 1 + nn + 1 > WPATH) return 0;
+    memcpy(p, dir, dn * sizeof *p);
+    p[dn] = L'\\';
+    memcpy(p + dn + 1, name, nn * sizeof *p);
+    p[dn + 1 + nn] = 0;
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    PlatFileId got;
+    int same = plat_file_id((PlatFile *)f, &got) && !memcmp(&got, want, sizeof got);
+    CloseHandle(f);
+    return same;
+}
+
+// The listing comes from GetFileInformationByHandleEx(FileIdBothDirectoryInfo): each entry carries the file id, size
+// and times GetFileInformationByHandle gives the opened file on NTFS, and the folder's volume serial is the files'.
+// Measured on a 47704-file mods folder (NTFS, Defender on): 0.10 s to list with ids against 2.6 s to open each file.
+int plat_fs_list_ids(const char *dir, int (*cb)(const char *name, int kind, const PlatFileId *id, void *ctx), void *ctx) {
+    wchar_t wd[WPATH];
+    if (!widen(dir, wd, WPATH)) return PLAT_FS_ERROR;
+    HANDLE h = CreateFileW(wd, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) return fs_err(GetLastError());
+    DWORD serial = 0;
+    int trusted = GetVolumeInformationByHandleW(h, NULL, 0, &serial, NULL, NULL, NULL, 0), probed = 0;
+    enum { BUF = 64 << 10 };
+    void *buf = malloc(BUF);   // 8-byte aligned, as the entries need
+    if (!buf) {
+        CloseHandle(h);
+        return PLAT_FS_ERROR;
+    }
+    FILE_INFO_BY_HANDLE_CLASS cls = FileIdBothDirectoryRestartInfo;
+    int result = PLAT_FS_OK, stop = 0;
+    while (!stop) {
+        if (!GetFileInformationByHandleEx(h, cls, buf, BUF)) {
+            DWORD e = GetLastError();
+            if (e == ERROR_NO_MORE_FILES) break;
+            if (cls == FileIdBothDirectoryRestartInfo) {   // a file system without this listing: the plain one
+                free(buf);
+                CloseHandle(h);
+                ListNoIds l = {cb, ctx};
+                return plat_fs_list(dir, list_no_ids, &l);
+            }
+            result = fs_err(e);
+            break;
+        }
+        cls = FileIdBothDirectoryInfo;
+        for (const FILE_ID_BOTH_DIR_INFO *e = buf;; e = (const void *)((const char *)e + e->NextEntryOffset)) {
+            int nn = (int)(e->FileNameLength / sizeof(WCHAR));
+            int dot = (nn == 1 && e->FileName[0] == L'.') || (nn == 2 && e->FileName[0] == L'.' && e->FileName[1] == L'.');
+            if (!dot) {
+                char name[1024];
+                int k = WideCharToMultiByte(CP_UTF8, 0, e->FileName, nn, name, sizeof name - 1, NULL, NULL);
+                if (!k) {
+                    result = PLAT_FS_ERROR, stop = 1;
+                    break;
+                }
+                name[k] = 0;
+                // As fs_kind_of: for a reparse point EaSize holds its tag.
+                DWORD a = e->FileAttributes;
+                int kind = a & FILE_ATTRIBUTE_REPARSE_POINT &&
+                                   (e->EaSize == IO_REPARSE_TAG_SYMLINK || e->EaSize == IO_REPARSE_TAG_MOUNT_POINT)
+                               ? PLAT_FS_LINK
+                           : a & FILE_ATTRIBUTE_DIRECTORY ? PLAT_FS_DIR
+                                                          : PLAT_FS_FILE;
+                PlatFileId id = {serial, (uint64_t)e->FileId.QuadPart, (uint64_t)e->EndOfFile.QuadPart,
+                                 (uint64_t)e->LastWriteTime.QuadPart, (uint64_t)e->CreationTime.QuadPart};
+                if (kind == PLAT_FS_FILE && trusted && !probed) {
+                    probed = 1;
+                    trusted = list_id_holds(wd, e->FileName, e->FileNameLength, &id);
+                }
+                if (!cb(name, kind, kind == PLAT_FS_FILE && trusted ? &id : NULL, ctx)) {
+                    stop = 1;
+                    break;
+                }
+            }
+            if (!e->NextEntryOffset) break;
+        }
+    }
+    free(buf);
+    CloseHandle(h);
+    return result;
+}
+
 static PlatFile *fs_open(const char *path, DWORD access, DWORD share, DWORD how, int *err) {
     wchar_t w[WPATH];
     if (!widen(path, w, WPATH)) {
