@@ -67,6 +67,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mod rebuild progress:** turning on a mod with code plugins (ZGW) no longer leaves the rebuild window on "Writing
+  C code N/N" while the game compiles and starts the plugins. That part now shows its own compile count and steps. It
+  takes several minutes, longer on a Steam Deck, and players took the frozen count for a hang (#127).
 - **ZGW wiki in the companion:** choose your ZGW app (its portable or setup `.exe`) on the companion's Home page and
   its wiki opens in a **ZGW wiki** tab: guides, troubleshooting and the armour catalogue, with search. The pages are
   copied from your copy of the app; nothing is downloaded. A chest's **Map** link opens the Compendium at that chest.
