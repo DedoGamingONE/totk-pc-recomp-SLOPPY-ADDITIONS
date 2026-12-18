@@ -344,7 +344,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Teleport Link to the free camera](docs/settings-gallery.md#teleport-to-the-camera) | Keybinds → Teleport to camera key | both | `T` while flying |
 | [Free camera and photo mode](#free-camera-and-photo-mode) | Camera & photo; Capture button | both | off |
 | [Pipeline profiler](#pipeline-profiler) | `F10` (4th mode) | both | off |
-| [37 native cheats](#native-cheats) | Cheats | 1.2.1 (18 on 1.4.3) | off |
+| [37 native cheats](#native-cheats) | Cheats | 1.2.1 (36 on 1.4.3) | off |
 | [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | on |
 | [High-frame-rate fixes](#quality-of-life-and-the-ports-fixes) | `totk.ini` | both | on |
 | [ZGW mod support](#zgw-mod-support), converter and Compendium Patcher | Mods | both | — |
@@ -533,15 +533,15 @@ in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. Th
 37 switches built into the port rather than read from a cheat file. Each one replaces game instructions while it is
 on, takes effect at once, and is undone by switching it off or restarting.
 
-**On game 1.2.1 and 1.4.3 (18):** infinite health, stamina, durability, arrows, Zonai devices, food, free shopping,
-battery and horse stamina, time stop, no fall damage, stealth, faster weapon charge, and the **damage multiplier**
-(2/4/10/30x), **glider speed** (1.5/2/3x), **item pickup multiplier** (2/4/8x), **attack speed** (1.5/2x) and **day
-length** (2/3/4x) selectors.
+**On game 1.2.1 and 1.4.3 (36):** infinite health, stamina, durability, arrows, Zonai devices, food, free shopping,
+battery and horse stamina, time stop, no fall damage, stealth, faster weapon charge, comfortable temperature, ignore
+gloom, instant Sage abilities, faster bow charge, quickfire bow, the Master Sword beam at full power, no slipping while
+climbing, faster climbing and swimming, dive boost, higher jumps, always run, endless Zonai device time and food
+effects, all shrines and caves on the map, all Korok seeds on the map, no 21-device Zonai limit, an instant Blood Moon,
+and the **damage multiplier** (2/4/10/30x), **glider speed** (1.5/2/3x), **item pickup multiplier** (2/4/8x),
+**attack speed** (1.5/2x) and **day length** (2/3/4x) selectors.
 
-**On game 1.2.1 only (19 more):** comfortable temperature, ignore gloom, instant Sage abilities, faster bow charge,
-quickfire bow, the Master Sword beam at full power, no slipping while climbing, faster climbing and swimming, dive
-boost, higher jumps, always run, endless Zonai device time and food effects, free armour and horse upgrades, all
-shrines and caves on the map, all Korok seeds on the map, no 21-device Zonai limit and an instant Blood Moon.
+**On game 1.2.1 only (1 more):** free armour and horse upgrades.
 
 All are off by default. A mod cheat that does the same thing as a live native switch is hidden on the Cheats tab, so one
 effect has one row. Details: [docs/cheats-native.md](docs/cheats-native.md); mod cheat files: [docs/cheats.md](docs/cheats.md).
@@ -705,7 +705,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 - **The game's memory is a hard limit.** A high `output_res` with high `shadow_res`/`shadow_scale` and a large
   `grass_range` can exhaust the memory the game boots with. The fork clamps those combinations so they degrade instead
   of crashing, but the limit is real.
-- **Native cheats:** all 37 work on 1.2.1 and 18 on 1.4.3. Game 1.1.0 lacks the required patches.
+- **Native cheats:** all 37 work on 1.2.1 and 36 on 1.4.3. Game 1.1.0 lacks the required patches.
 - **ZGW is per game update.** A merge made for one update will not load on another; `tools/zgw` detects and warns.
 - **ZGW's mimics work on game 1.4.3 since v1.3.5.6** (the ambush crash, and before that the closed chests, are fixed;
   1.2.1 unchanged).

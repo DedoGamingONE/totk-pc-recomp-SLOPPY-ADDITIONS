@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **18 more native cheats on game 1.4.3:** comfortable temperature, ignore gloom, instant Sage abilities, faster bow
+  charge, quickfire bow, the Master Sword beam, no slipping while climbing, faster climbing and swimming, dive boost,
+  higher jumps, always run, endless Zonai device time and food effects, shrines, caves and Korok seeds on the map, no
+  Zonai device limit and an instant Blood Moon. 36 of the 37 now work on both versions; free upgrades stays 1.2.1 only.
 - **Discord status shows ZGW:** with Rich Presence on and ZGW switched on, the status shows the ZGW logo
   (`discord_zgw_image`) and says ZGW.
 - **Setup no longer shows up as another game in Discord:** setup's copy of Ninja is now `bin\totk_ninja.exe`.

@@ -15,7 +15,8 @@ section rather than hidden on a row that does nothing.
 
 **Game versions: 1.2.1 and 1.4.3.** The sites in the tables below are main offsets in 1.2.1, classified from
 `9B4E43650501A4D4.txt`. Every switch also carries 1.4.3 sites in `recomp/patches-v143.txt`, listed under
-[The 1.4.3 sites](#the-143-sites) and [The second tranche on 1.4.3](#the-second-tranche-on-143); 1.1.0 still has no `native_*` sets, so every native switch is greyed out there with
+[The 1.4.3 sites](#the-143-sites), [The second tranche on 1.4.3](#the-second-tranche-on-143) and
+[The third tranche on 1.4.3](#the-third-tranche-on-143), except free upgrades, which stays 1.2.1 only; 1.1.0 still has no `native_*` sets, so every native switch is greyed out there with
 "not in this build".
 
 ## The file: 84 bracket lines
@@ -334,6 +335,51 @@ their code:
 
 On 1.4.3 the fall check tests the old state with `b.ne` and the new one with `cbz` into the damage block, where 1.2.1
 branches into a `cbnz` that skips it; the `cbz` becomes a `nop`, the same effect.
+
+### The third tranche on 1.4.3
+
+18 of the 19 sets that were 1.2.1 only, at the end of `recomp/patches-v143.txt` (2026-12-18), so every earlier set
+keeps its number. Each original word was read from the 1.4.3 main (`277178B7DBA1B6D4`) and matches. Where the 1.4.3
+cheat file has the cheat, its site is the one used, after a side-by-side read against the 1.2.1 site; the others were
+found by the same instructions around the 1.2.1 site (`xver_match.py`, then by hand).
+
+| setting | 1.4.3 sites | found by |
+|---|---|---|
+| `cheat_temperature` | main+0x72AE28 (`cset w0, mi`) and 0x72B12C (`cset w0, gt`) → `mov w0, wzr` | the same two checks; the cheat file patches the hot check's load instead |
+| `cheat_gloom` | main+0x441520 (`mov w21, #4` → `wzr`) and 0x4414FC (`csel w21, w8, w9, gt` → `csel w21, w9, w9, gt`) | cheat 8 |
+| `cheat_sage_cd` | main+0x1B5B2C (`fccmp s0, s8, #0, eq` → `fcmp s8, s8`), 0x6343D0 and 0x1AE99C (`fcmp s0, s1` → `fcmp s1, s1`) | cheat 9; 1.4.3 has a third check |
+| `cheat_bow_charge` | main+0x23BBE00, `fmov s0, s8` → `fmov s0, #2.5` | cheat 11 |
+| `cheat_quickfire` | main+0x23BCD2C, `2d1f8260` → `291fa268` | cheat 12 |
+| `cheat_sword_beam` | main+0x24B9C0C, `ldr s0, [x0]` → `fmov s0, #2.0` | the same twelve instructions after the beam's level lookup |
+| `cheat_no_slip` | main+0x23E23B4, `b 0x23e2420` → `b 0x23e23d0` | the climb state 4 path; see below |
+| `cheat_climb_speed` | main+0x47F7DC, `fcsel s8, s9, s0, eq` → `fmov s8, #2.5` | the `+0x1830` bit 5 test after the CharacterExternalPlayerClimb lookup |
+| `cheat_swim_speed` | main+0x47F63C (`fmul s8, s8, s0` → `fmov s8, #3.0`) and 0x1CFCFDC (`fcsel` → `fmov s8, #4.0`) | the `+0xe51` bit 2 block of the same function; the dash step's eight instructions are identical |
+| `cheat_dive_boost` | main+0x23F0864, `bl` → `fmov s0, #3.0` | cheat 25 |
+| `cheat_jump_higher` | main+0xBD3788, `fcsel s1, s2, s1, ne` → `fmov s1, #2.5` | cheat 26 |
+| `cheat_always_run` | main+0x23F6448, `ldrb w8, [x20, #0xad8]` → `mov w8, #1` | cheat 27 |
+| `cheat_zonai_duration` | main+0x1CCC718, `fcsel s2, s2, s0, ne` → `fmov s2, wzr` | cheat 34 |
+| `cheat_buff_timer` | main+0x3067F4, `ldr s0, [x20, #0x15c]` → `ldr s0, [x20, #0x160]; str s0, [x20, #0x15c]` | cheat 36's cave, inlined as on 1.2.1 |
+| `cheat_show_shrines` | main+0x20F6F10 and 0x7362D0 → `mov w0, #1; ret` | cheat 38 |
+| `cheat_show_koroks` | main+0x20FC7A4, `ldrb w8, [x20, #0x1d]` → `b 0x20fc85c` | cheat 39 |
+| `cheat_zonai_limit` | main+0x1C0BA70, `ldr w8, [x19, #0x10]` → `mov w8, #1` | cheat 53 |
+| `cheat_blood_moon` | main+0x1FD39CC, `fmov s1, #1.0` → `fmov s1, #-1.0` | cheat 72 |
+
+No slip: on 1.2.1 the state 4 path (climbing, slip flag set) loads `w20 = 1`, which after the shared check stores
+state 2 (fall) at `+0x94`; the patch makes it 0, so the stamina test of state 0 decides. 1.4.3 folds `w20` away: the
+state 4 path ends in `b 0x23e2420`, the fall store. The patch sends it to 0x23E23D0, the same stamina test, the same
+effect.
+
+Swim speed: the `fmul` at main+0x47F63C is also the end of the `+0xad8` bit 19 path, as main+0x65B1E8 is on 1.2.1, so
+both versions change the same two cases.
+
+Free upgrades stays 1.2.1 only. Six of its seven sites have clear 1.4.3 counterparts: main+0x2095330 (`b.lt`),
+0x272C348 and 0x260CB7C (`tbz w0` after the material check), the material count's `cmp w8, w9` at 0xD63684 (in the
+check itself, main+0xD62B58), 0x2165B68, where 1.2.1's `mvn w8, w0` before `and w1, w8, #1` became
+`bic w1, w8, w0` (the second of two near-identical callers, told apart by the `add x1, sp, #0x20` before the call),
+and 0x2679080, the `and w1, w20, #1` before the store to `x19 + 0x30` (1.2.1 main+0x204BFC8). The seventh,
+1.2.1 main+0x2050788 (`tbnz w25` → `b`), is in a function that 1.4.3 inlined into main+0x2678F48 and folded into its
+loop over the materials, so no single branch there matches it yet. A set that patches six of seven places could ask
+for some upgrades' materials and not others, so it is left out until that one is placed.
 
 
 
