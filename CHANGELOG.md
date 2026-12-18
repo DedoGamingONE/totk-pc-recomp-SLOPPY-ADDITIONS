@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **18 more native cheats on game 1.4.3:** comfortable temperature, ignore gloom, instant Sage abilities, faster bow
+  charge, quickfire bow, the Master Sword beam, no slipping while climbing, faster climbing and swimming, dive boost,
+  higher jumps, always run, endless Zonai device time and food effects, shrines, caves and Korok seeds on the map, no
+  Zonai device limit and an instant Blood Moon. 36 of the 37 now work on both versions; free upgrades stays 1.2.1 only.
 - **Armor sets (Gameplay tab, off by default):** save what Link wears as one of nine named sets and put the next one
   on with one key (F4) or a controller combo, with no game menu; another key (F2) puts back the outfit worn before, so
   a second press swaps back. For a moment after a change a list at the right shows every set with its defense, effects

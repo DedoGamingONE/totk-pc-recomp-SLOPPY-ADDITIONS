@@ -1582,3 +1582,50 @@ site armor_sets main 724514 b90a6f58 94ceee5b   # str w24, [x26, #0xa6c] -> bl p
 # field name; the same field offsets, this+0x16c), and every path ends at the same `mov w0, w21` with x20 = the param.
 set full_set_bonus TOTK_FULL_SET_BONUS 0
 site full_set_bonus main 9fc9a8 2a1503e0 94c38d32   # mov w0, w21 -> bl page+0xe70
+
+# ---- Native cheats, the 1.2.1 third tranche on 1.4.3 (docs/cheats-native.md, "The third tranche on 1.4.3"). Each
+# site is the 1.2.1 site's counterpart in 1.4.3 main (277178B7DBA1B6D4), found by the 1.4.3 cheat file's own address
+# or by the same instructions around it; every original word was read from 1.4.3 main. Appended after every other set,
+# so the sets above keep their numbers. native_free_upgrades is not here: one of its seven sites is in a loop 1.4.3 inlined and restructured.
+set native_temperature TOTK_CHEAT_TEMPERATURE 0
+site native_temperature main 72ae28 1a9f57e0 2a1f03e0      # too-cold check (cset w0, mi) -> mov w0, wzr
+site native_temperature main 72b12c 1a9fd7e0 2a1f03e0      # too-hot check (cset w0, gt) -> mov w0, wzr
+set native_gloom TOTK_CHEAT_GLOOM 0
+site native_gloom main 441520 52800095 2a1f03f5            # gloom damage term (mov w21, #4) -> 0
+site native_gloom main 4414fc 1a89c115 1a89c135            # gloom comparison keeps the previous value
+set native_sage_cd TOTK_CHEAT_SAGE_CD 0
+site native_sage_cd main 1b5b2c 1e280400 1e282100          # fccmp s0, s8, #0, eq -> fcmp s8, s8: skill always ready
+site native_sage_cd main 6343d0 1e212000 1e212020          # fcmp s0, s1 -> fcmp s1, s1: the second cooldown check
+site native_sage_cd main 1ae99c 1e212000 1e212020          # the same, a third check 1.4.3 adds (the cheat file's)
+set native_bow_charge TOTK_CHEAT_BOW_CHARGE 0
+site native_bow_charge main 23bbe00 1e204100 1e209000      # bow charge step (fmov s0, s8) -> 2.5
+set native_quickfire TOTK_CHEAT_QUICKFIRE 0
+site native_quickfire main 23bcd2c 2d1f8260 291fa268       # bow cooldown pair stored from w8, as on 1.2.1
+set native_sword_beam TOTK_CHEAT_SWORD_BEAM 0
+site native_sword_beam main 24b9c0c bd400000 1e201000      # Master Sword beam damage (ldr s0, [x0]) -> 2.0
+set native_no_slip TOTK_CHEAT_NO_SLIP 0
+site native_no_slip main 23e23b4 1400001b 14000007         # the slip path's b to the fall store -> the normal path
+set native_climb_speed TOTK_CHEAT_CLIMB_SPEED 0
+site native_climb_speed main 47f7dc 1e200d28 1e209008      # climbing speed factor -> 2.5
+set native_swim_speed TOTK_CHEAT_SWIM_SPEED 0
+site native_swim_speed main 47f63c 1e200908 1e211008       # swimming speed factor -> 3.0
+site native_swim_speed main 1cfcfdc 1e281c08 1e221008      # swim dash step -> 4.0
+set native_dive_boost TOTK_CHEAT_DIVE_BOOST 0
+site native_dive_boost main 23f0864 97dd371f 1e211000      # skydive velocity step (bl) -> 3.0
+set native_jump_higher TOTK_CHEAT_JUMP_HIGHER 0
+site native_jump_higher main bd3788 1e211c41 1e209001      # jump velocity -> 2.5
+set native_always_run TOTK_CHEAT_ALWAYS_RUN 0
+site native_always_run main 23f6448 396b6288 52800028      # default gait flag -> 1 (running)
+set native_zonai_duration TOTK_CHEAT_ZONAI_DURATION 0
+site native_zonai_duration main 1ccc718 1e201c42 1e2703e2  # Zonai device life timer delta -> 0.0
+set native_buff_timer TOTK_CHEAT_BUFF_TIMER 0
+site native_buff_timer main 3067f4 bd415e80 bd416280 bd015e80   # reload food buff timer from its max each pass
+set native_show_shrines TOTK_CHEAT_SHOW_SHRINES 0
+site native_show_shrines main 20f6f10 d10183ff 52800020 d65f03c0   # shrine/cave discovered check -> mov w0, #1; ret
+site native_show_shrines main 7362d0 d101c3ff 52800020 d65f03c0    # second map discovery check -> mov w0, #1; ret
+set native_show_koroks TOTK_CHEAT_SHOW_KOROKS 0
+site native_show_koroks main 20fc7a4 39407688 1400002e     # always take the branch that shows Korok seeds on the map
+set native_zonai_limit TOTK_CHEAT_ZONAI_LIMIT 0
+site native_zonai_limit main 1c0ba70 b9401268 52800028     # remove the 21 Zonai device spawn limit
+set native_blood_moon TOTK_CHEAT_BLOOD_MOON 0
+site native_blood_moon main 1fd39cc 1e2e1001 1e3e1001      # Blood Moon timer -> -1.0 (fires at the next check)
