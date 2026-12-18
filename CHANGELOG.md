@@ -64,6 +64,13 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+## Unreleased
+
+- **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
+  moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
+  The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
+  in `totk.ini` restores the old behaviour (`1`) or turns the fix off (`0`).
+
 ## 1.7.0 — 2026-12-18
 
 In short: armour sets you swap with one key, which can also go on by themselves in the Depths or at night; time of day, weather and a Blood Moon sky to set from the menu; a 1440p copy of the 4K texture pack for smaller graphics cards; 18 more native cheats on game 1.4.3; a View direction choice for first person; ZGW in your Discord status; every menu text translated in all 12 languages; Ultrahand fixed on AMD driver 26.12.1; and ray tracing (experimental) no longer darkens rooms or caves.

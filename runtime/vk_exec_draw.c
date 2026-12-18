@@ -3201,13 +3201,52 @@ static uint32_t batch_runs(uint32_t nruns, uint32_t *end, const uint32_t *comp, 
     return nbatch;
 }
 
+// TOTK_FEEDBACK_SPLIT (feedback_split = auto|0|1): how many barriers a frame the split may add. 0 splits nothing, 1
+// splits every eligible draw. auto splits every eligible draw except on AMD, where it stops at FB_SPLIT_AMD_BUDGET
+// barriers a frame and records the frame's later decal draws whole. On AMD an in-pass barrier waits for the whole GPU
+// to drain: the Lightning Temple entrance (game 1.2.1, scene 2496x1404) records 3,844 barriers a frame, and its
+// G-buffer pass took 44.1 ms with them and 30.3 ms without on the Radeon iGPU of a Ryzen 7000 (Vulkan 1.4.315); an
+// RTX 4090 spends 0.12 ms on 650 of them outside Nachoyah Shrine. On a Radeon RX 6600 at
+// 2496x1404 a frame with the same draws took 14 ms of GPU time on 1.4.1, before the split, and 40-48 ms with it (issue
+// #195, the Zonai walls by Nachoyah Shrine). Hyrule Castle's dining hall, the scene the split was made for, records
+// 282 barriers a frame on average.
+enum { FB_SPLIT_AMD_BUDGET = 256 };
+
+static uint32_t feedback_split_cap(void) {   // barriers a frame; UINT32_MAX without a limit, 0 off
+    static int64_t cap = -1;
+    if (cap < 0) {
+        const char *e = cfg_get("TOTK_FEEDBACK_SPLIT");
+        cap = e && !strcmp(e, "0") ? 0
+              : (e && !strcmp(e, "1")) || !vk_caps.amd ? UINT32_MAX : FB_SPLIT_AMD_BUDGET;
+        rt_log("vk_exec: decal draws split for feedback: %s (feedback_split = %s)",
+               !cap ? "off" : cap == UINT32_MAX ? "every one" : "up to 256 barriers a frame (AMD)", e && *e ? e : "auto");
+    }
+    return (uint32_t)cap;
+}
+
+// Takes need barriers of the frame's budget; 0 when they do not fit, and the draw is recorded whole. The contexts of a
+// chunked replay record on several threads, so the count is atomic; the frame is gfx_counters.frames.
+static int feedback_split_budget(uint32_t need) {
+    static uint64_t frame;
+    static uint32_t used;
+    uint32_t cap = feedback_split_cap();
+    if (cap == UINT32_MAX) return 1;
+    if (need > cap) return 0;
+    uint64_t f = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), was = __atomic_load_n(&frame, __ATOMIC_RELAXED);
+    if (was != f && __atomic_compare_exchange_n(&frame, &was, f, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+        __atomic_store_n(&used, 0, __ATOMIC_RELAXED);
+    if (__atomic_add_fetch(&used, need, __ATOMIC_RELAXED) <= cap) return 1;
+    __atomic_sub_fetch(&used, need, __ATOMIC_RELAXED);
+    return 0;
+}
+
 // The indexed draw being recorded (op_draw_idx), its indices bound: when its fragment shader samples a colour target
 // it writes (D->fb_self), depth writes are off (decal draws), and it is a list of triangles whose indices the CPU can
 // read, records it as runs of pieces with a feedback_barrier between them, as the comment above says. Returns 0 when
 // it does not, and the caller records the draw whole.
 static int feedback_split(VkExec *ex, const p_draw_idx *d, int host_readable) {
     VkExecDraw *D = ex->draw;
-    if (!D->fb_self || (D->B.st.ds.dt && D->B.st.ds.dw) || d->prim != NVN_DRAW_PRIMITIVE_TRIANGLES ||
+    if (!D->fb_self || !feedback_split_cap() || (D->B.st.ds.dt && D->B.st.ds.dw) || d->prim != NVN_DRAW_PRIMITIVE_TRIANGLES ||
         d->instances > 1 || !host_readable || d->count < 6 || (uint32_t)d->count / 3 > FB_SPLIT_TRIS)
         return 0;
     if (!D->FBS && !(D->FBS = calloc(1, sizeof *D->FBS))) return 0;
@@ -3293,7 +3332,7 @@ static int feedback_split(VkExec *ex, const p_draw_idx *d, int host_readable) {
             ends = tmp_end;
         }
     }
-    if (nbatch < 2 || nbatch > FB_SPLIT_MAX || !ends) return free(tmp_end), 0;
+    if (nbatch < 2 || nbatch > FB_SPLIT_MAX || !ends || !feedback_split_budget(nbatch - 1)) return free(tmp_end), 0;
     for (uint32_t r = 0, start = 0; r < nbatch; start = ends[r++]) {
         if (r) feedback_barrier(ex, D->fb_self);
         vkCmdDrawIndexed(ex->cb, 3 * (ends[r] - start), 1, 3 * start, d->base_vertex, (uint32_t)d->base_instance);
