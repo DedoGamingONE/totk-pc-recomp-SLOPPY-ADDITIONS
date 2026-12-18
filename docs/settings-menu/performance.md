@@ -9,7 +9,7 @@ This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 | Row | ini key | Control | Default | What it does | GPU cost |
 |---|---|---|---|---|---|
 | **Frame rate** | | | | | |
-| Fps Limit | [`fps_limit`](../../totk.ini.example#L17) | choice | 60 | Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, any integer from 30 to 240, or display (the refresh rate of the window's monitor, at most 240). | GPU cost: scales with the rate (each frame costs the same GPU time, so 120 FPS needs twice the GPU time of 60) — lower it to save power. |
+| Frame rate limit | [`fps_limit`](../../totk.ini.example#L17) | choice | 60 | Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, any integer from 30 to 240, or display (the refresh rate of the window's monitor, at most 240). | GPU cost: scales with the rate (each frame costs the same GPU time, so 120 FPS needs twice the GPU time of 60) — lower it to save power. |
 | Frame generation | [`frame_gen`](../settings.md#frame_gen) | choice | off | Frame generation: off, or fsr3 (AMD FSR 3 frame interpolation). | GPU cost: low (one generated picture per drawn pair; the game runs at half the limit) — for 120 Hz displays with headroom. |
 | Frame queue | [`frame_queue`](../../totk.ini.example#L28) | on/off | 0 | Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long still makes its turn. | GPU cost: none (overlaps CPU and GPU work; up to one frame more input delay) — on when frames drop at the limit. |
 | Low Latency | [`reflex`](../settings.md#reflex) | choice | off | Low latency: off, auto, on or boost. | GPU cost: near-zero (Boost raises GPU clocks slightly) — use Auto/On to cut input lag when GPU-bound. |

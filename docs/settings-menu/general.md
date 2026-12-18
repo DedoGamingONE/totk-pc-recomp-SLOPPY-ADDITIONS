@@ -9,7 +9,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Language** | | | | |
-| Game Lang | [`lang`](../../totk.ini.example#L722) | choice | en-US | Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). |
+| Game language | [`lang`](../../totk.ini.example#L722) | choice | en-US | Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). |
 | Menu language | [`menu_lang`](../../totk.ini.example#L727) | choice | en | Language of the settings menu and the overlay: en, ru, pt-BR, zh-Hans, de, fr, es, it, nl, ja, ko or vi. |
 | **Menu background** | | | | |
 | Menu theme | [`menu_theme`](../../totk.ini.example#L708) | choice | default | Settings menu colour palette: default (black pyramid: charcoal stone on royal blue with gold accents), zonai (deep slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), light (warm parchment with dark ink), rk (the Ryan Keijzer channel logo: outline black and hair brown with the logo's teal), or custom (your own colours from menu_colors). |
@@ -17,7 +17,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Fit | [`menu_bg_fit`](../../totk.ini.example#L701) | choice | cover | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
 | Darken | [`menu_bg_dim`](../../totk.ini.example#L702) | slider | 40 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
 | Blur | [`menu_bg_blur`](../../totk.ini.example#L703) | slider | 0 | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
-| Menu Font | [`menu_font`](../settings.md#paths-and-files) | choice |  | The font that draws the menu: a .ttf or .otf file from the fonts folder next to totk.exe, by file name (or pick it on the General tab). |
+| Menu font | [`menu_font`](../settings.md#paths-and-files) | choice |  | The font that draws the menu: a .ttf or .otf file from the fonts folder next to totk.exe, by file name (or pick it on the General tab). |
 | **Running** | | | | |
 | Keep running out of focus | [`assume_focus`](../../totk.ini.example#L274) | on/off | 1 | 1, the default: the game keeps running while you are in another window; the keyboard stays quiet until the window is in front again. |
 | **Integrations** | | | | |

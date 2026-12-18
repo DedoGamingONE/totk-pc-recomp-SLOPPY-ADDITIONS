@@ -10,7 +10,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 |---|---|---|---|---|
 | **Output** | | | | |
 | Volume | [`volume`](../settings.md#scheduling-and-host) | slider | 100 | Master volume (0 to 200 percent), applied live. |
-| Audio Device | [`audio_device`](../../totk.ini.example#L787) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
+| Output device | [`audio_device`](../../totk.ini.example#L787) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
 | Speakers | [`audio_channels`](../../totk.ini.example#L783) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
 | Mute in the background | [`bg_mute`](../../totk.ini.example#L766) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
 | **Mix** | | | | |

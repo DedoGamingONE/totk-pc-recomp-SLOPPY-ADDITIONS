@@ -2791,20 +2791,24 @@ static void rows_armor_keys(void) {
     static char note[2][64], lr[2][128], zlzr[2][128], pad_note[2][64];
     static const char *const next_combos[] = {"none", "l+r+dpad_right", "zl+zr+dpad_right"};
     static const char *const back_combos[] = {"none", "l+r+rstick", "zl+zr+rstick"};
+    const char *names[2][3];
     for (int k = 0; k < 2; k++) {
-        const char *pad_key = k ? "TOTK_ARMOR_BACK_PAD" : "TOTK_ARMOR_NEXT_PAD";
         const int last = k ? PAD_RSTICK : PAD_DPAD_RIGHT;
         snprintf(lr[k], sizeof lr[k], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(last));
         snprintf(zlzr[k], sizeof zlzr[k], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
                  binds_pad_label(last));
-        const char *names[3] = {menu_text(UI_MENU_OFF), lr[k], zlzr[k]};
-        opt_choice_list(pad_key, k ? UI_MENU_ARMOR_BACK_PAD : UI_MENU_ARMOR_NEXT_PAD, k ? back_combos : next_combos,
-                        names, 3, k ? UI_MENU_ARMOR_BACK_PAD_DESC : UI_MENU_ARMOR_NEXT_PAD_DESC, -1,
-                        pad_taken(pad_key, pad_note[k], sizeof pad_note[k]));
-        const char *key = k ? "TOTK_ARMOR_BACK_KEY" : "TOTK_ARMOR_NEXT_KEY";
-        binds_key_row(key, k ? UI_MENU_ARMOR_BACK_KEY : UI_MENU_ARMOR_NEXT_KEY,
-                      k ? UI_MENU_ARMOR_BACK_KEY_DESC : UI_MENU_ARMOR_NEXT_KEY_DESC, key_taken(key, note[k], sizeof note[k]));
+        names[k][0] = menu_text(UI_MENU_OFF), names[k][1] = lr[k], names[k][2] = zlzr[k];
     }
+    // The rows are written out with their keys and labels in the call, not in the loop above, so tools/menu_map.py
+    // finds them for docs/settings-menu
+    opt_choice_list("TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD, next_combos, names[0], 3, UI_MENU_ARMOR_NEXT_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_NEXT_PAD", pad_note[0], sizeof pad_note[0]));
+    binds_key_row("TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY, UI_MENU_ARMOR_NEXT_KEY_DESC,
+                  key_taken("TOTK_ARMOR_NEXT_KEY", note[0], sizeof note[0]));
+    opt_choice_list("TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD, back_combos, names[1], 3, UI_MENU_ARMOR_BACK_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_BACK_PAD", pad_note[1], sizeof pad_note[1]));
+    binds_key_row("TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY, UI_MENU_ARMOR_BACK_KEY_DESC,
+                  key_taken("TOTK_ARMOR_BACK_KEY", note[1], sizeof note[1]));
 }
 
 // The first-person camera's key and combo (first_person.c first_person_toggle), shown while this build has it
