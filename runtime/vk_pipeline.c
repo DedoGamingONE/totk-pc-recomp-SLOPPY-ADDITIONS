@@ -2284,6 +2284,7 @@ static struct {
     // prebuild progress (under P.lock)
     int loading;                       // the prewarm still queues records
     int warm;                          // vk_pipeline_prewarm owns the file (prebuild_start leaves it)
+    int guest;                         // vk_pipeline_prewarm_guest: the guest runs beside the prewarm (atomic)
     uint32_t left;                     // prebuild jobs queued or running
     uint32_t built, failed, promoted;
     double t0;                         // now_ms() when the prebuild started
@@ -2811,8 +2812,13 @@ static int id_cmp(const void *x, const void *y) { return memcmp(x, y, 32); }
 // Builds queued prebuild jobs until the low queue is empty, beside the pipe_worker pool (same bookkeeping).
 static void warm_builder(void *arg) {
     (void)arg;
+    int lowered = 0;
     plat_mutex_lock(&P.lock);
     while (A.low) {
+        if (!lowered && __atomic_load_n(&K.guest, __ATOMIC_RELAXED)) {   // the guest runs: its threads come first
+            plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
+            lowered = 1;
+        }
         Job *j = A.low;
         if ((A.low = j->next)) A.low->prev = NULL;
         else A.low_tail = NULL;
@@ -2911,6 +2917,10 @@ void vk_pipeline_prewarm(void) {
     K.t0 = t1;
     K.loading = 1;
     for (size_t i = 0; i < n; i++) {
+        if (i && !(i & 255)) {   // the guest's draws may run meanwhile: they get the lock between batches
+            plat_mutex_unlock(&P.lock);
+            plat_mutex_lock(&P.lock);
+        }
         const uint8_t (*v)[32] = bsearch(r[i].vs, ids, u, 32, id_cmp);
         const uint8_t (*f)[32] = r[i].has_fs ? bsearch(r[i].fs, ids, u, 32, id_cmp) : NULL;
         const GfxShader *vs = v ? sh[v - ids] : NULL, *fs = f ? sh[f - ids] : NULL;
@@ -2954,6 +2964,10 @@ void vk_pipeline_prewarm(void) {
     lw_count_end(LW_PIPELINES);
     lw_end(LW_PIPELINES);
     lb_start(pr_hist, fs_hist);
+}
+
+void vk_pipeline_prewarm_guest(void) {
+    __atomic_store_n(&K.guest, 1, __ATOMIC_RELAXED);
 }
 
 // ensure_init's hook: without a prewarm (TOTK_PIPE_PREBUILD=0, or the device came up first elsewhere) the records

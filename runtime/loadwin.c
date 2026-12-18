@@ -52,6 +52,7 @@ static struct {
     double view_t;                  // when lw_view last ran
     double shown_s;                 // this start's, set when the game window opened
     double overall;                 // the last share of the start shown (lw_view)
+    int overlap;                    // lw_prewarm_overlap: the guest does not wait for LW_SHADERS and LW_PIPELINES
     char time_path[PLAT_PATH_MAX * 3];
 } L = {.lock = PLAT_MUTEX_INIT};
 
@@ -176,6 +177,15 @@ void lw_end(LwStage s) {
     plat_mutex_unlock(&L.lock);
 }
 
+void lw_prewarm_overlap(int on) {
+    plat_mutex_lock(&L.lock);
+    L.overlap = on;
+    plat_mutex_unlock(&L.lock);
+}
+
+// Whether the guest start (LW_GAME) waits for stage s to end.
+static int gates_game(int s) { return !(L.overlap && (s == LW_SHADERS || s == LW_PIPELINES)); }
+
 void lw_count(LwStage s, uint64_t total, uint64_t (*done)(void *ctx), void *ctx) {
     if (!L.open) return;
     plat_mutex_lock(&L.lock);
@@ -252,7 +262,8 @@ static double to_go(double plan, double ran) {
 }
 
 // Seconds to the game window from the recent starts' timeline (expect_s > 0). The guest starts (LW_GAME) once every
-// stage before it has ended (boot.c rt_boot joins the prewarm thread), so the window comes the kept gap and LW_GAME's
+// stage before it that gates it has ended (gates_game: all of them with prewarm_wait = 1, when boot.c rt_boot joins
+// the prewarm thread; else the shader and pipeline prewarm run on beside the guest), so the window comes the kept gap and LW_GAME's
 // length after the latest end of those stages: an ended stage's own end, a running one's from to_go (or its counted
 // work's time left once past its length), one not begun yet its length from its kept begin or from now, whichever is
 // later. Taking the latest end, not the stages' distances to the window, keeps a stage that had time to spare from
@@ -278,6 +289,7 @@ static double time_left(double now) {
     if (L.st[LW_GAME].state) return to_go(game, now - L.st[LW_GAME].begun);
     double ready = now, was_ready = 0;
     for (int s = 0; s < LW_GAME; s++) {
+        if (!gates_game(s)) continue;
         const Stage *u = &L.st[s];
         double plan = L.was_e[s] - L.was_b[s], end;
         if (L.was_e[s] > was_ready) was_ready = L.was_e[s];
@@ -329,7 +341,7 @@ void lw_view(LwView *v) {
         double left = time_left(now);
         v->game_left_s = left;
         // The guest waits for the prewarm: its own time left, when longer, is what the player waits for
-        if ((v->stage == LW_SHADERS || v->stage == LW_PIPELINES) && v->task_left_s > v->game_left_s)
+        if (!L.overlap && (v->stage == LW_SHADERS || v->stage == LW_PIPELINES) && v->task_left_s > v->game_left_s)
             v->game_left_s = v->task_left_s;
         p = now / (now + left + 0.05);
     } else {

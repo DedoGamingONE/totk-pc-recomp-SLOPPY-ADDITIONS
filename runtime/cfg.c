@@ -525,6 +525,7 @@ static const char *const known[] = {
     "POINTER_IMAGE",
     "POOL_FINI_MARKER",
     "PRESENT_READY",
+    "PREWARM_WAIT",
     "PREWARM_XLATE",
     "PROBE_MOVIE",
     "PROBE_MOVIE_BENCH",
@@ -921,6 +922,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"LIB_PREBUILD", "performance"},
     {"LIB_PREBUILD_THREADS", "performance"},
     {"PIPE_PREBUILD", "performance"},
+    {"PREWARM_WAIT", "performance"},
     {"PREWARM_XLATE", "performance"},
     {"GPL", "performance"},
     {"ASTC", "performance"},
@@ -1384,6 +1386,7 @@ static const CfgMeta metas[] = {
     {"LIB_PREBUILD", "1", "0|1", RESTART},
     {"LIB_PREBUILD_THREADS", "", "1..64", RESTART},
     {"PIPE_PREBUILD", "1", "0|1", RESTART},
+    {"PREWARM_WAIT", "0", "0|1", RESTART},
     {"PREWARM_XLATE", "", "1..64", RESTART},
     {"GPL", "1", "0|1", RESTART},
     // textures and memory
