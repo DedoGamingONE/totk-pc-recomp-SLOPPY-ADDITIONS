@@ -56,12 +56,22 @@ jobs:
                   archive.writestr(f"{prefix}/VERSION", tag + "\n")
           PY
 
+      - name: Build the Linux converter AppImage
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends python3-pil >/dev/null
+          python3 tools/make_zgw_appimage.py --out dist/ZGW-Converter-x86_64.AppImage --version "$TAG"
+          python3 tests/zgw_converter_check.py
+
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name || inputs.tag }}
           files: |
             dist/ZGW-Converter.zip
+            dist/ZGW-Converter-x86_64.AppImage
             dist/ZGW-Compendium-Patcher.zip
           fail_on_unmatched_files: true
           overwrite_files: true

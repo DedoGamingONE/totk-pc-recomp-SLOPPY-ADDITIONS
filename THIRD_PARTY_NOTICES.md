@@ -96,6 +96,17 @@ These tools run on the developer's or player's machine during the build. They ar
 | `totk_tkmerge.exe` (NativeAOT `.tkcl` mod merger and project packer built from `TKMM-Team/TkSharp` (including `TkSharp.Packaging`) @ `7e90148826d293cd79d92bdcc8decb7beb078cb7`, Copyright (c) 2024 TKMM-Team and Contributors, and its MIT NuGet dependencies: `Tkmm.BymlLibrary`, `SarcLibrary`, `Revrs`, `MessageStudio`, `RstbLibrary`, `BfresLibrary`, `ZstdSharp.Port`, `SharpCompress`, `LanguageExt.Core`, `CommunityToolkit.Mvvm`, `BsDiff`, `Ulid`) | https://github.com/TKMM-Team/TkSharp, built by `tools/build_tkmerge.py` | MIT | `bin/totk_tkmerge.exe` |
 | MacNativeGames shader variant list | https://github.com/ly05010419/MacNativeGames @ `b75be8cfa704df3701e86130c8ced268e79d6b11` (`games/totk/assets/shader_list.tsv`), Copyright (c) 2026 MacNativeGames contributors | MIT | `data/shader_list.tsv` |
 
+## Distributed in the Linux ZGW converter (AppImage)
+
+`tools/make_zgw_appimage.py` packs `tools/zgw/linux/zgw_converter.py` as `ZGW-Converter-x86_64.AppImage` with the
+components below (pinned with their sha256 in that script). Licence texts are in its `licenses/` folder and the Python
+folder.
+
+| Component | Source | License | Where in the release |
+|---|---|---|---|
+| CPython 3.14.10, python-build-standalone 20261026 `install_only_stripped` build, with `tkinter` and the libraries it bundles (Tcl/Tk, OpenSSL, libffi, SQLite, zlib and others; their licences ship in the folder); tests, IDLE and pip removed | https://github.com/astral-sh/python-build-standalone/releases/tag/20261026 | PSF-2.0; bundled libraries under their own licences | `python/` |
+| AppImage type-2 runtime (static; includes libfuse and squashfuse), the AppImage's first part; appimagetool packs the folder and is not distributed | https://github.com/AppImage/type2-runtime | MIT; libfuse LGPL-2.1; squashfuse BSD-2-Clause | the AppImage header |
+
 ## Distributed in the Linux release (AppImage)
 
 `tools/make_release_linux.py` assembles these into the folder of `docs/installer.md` ("Linux release") and packs it as
