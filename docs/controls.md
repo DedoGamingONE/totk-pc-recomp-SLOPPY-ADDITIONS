@@ -420,7 +420,19 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> WHEEL <notches>
 <frame> QUICKSAVE|QUICKLOAD                # quicksave = 1's save or load key, once
 @<ms> QUICKSAVE|QUICKLOAD
+<frame> TELEPORT <x> <y> <z>               # Link to these world coordinates, once
+@<ms> TELEPORT <x> <y> <z>
+<frame> CAMERA <x> <y> <z> <tx> <ty> <tz>  # the free camera at x y z, looking at tx ty tz, once
+@<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
 ```
+
+`TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's
+teleport does (game 1.2.1 and 1.4.3): he falls if the point is above the ground, and a place far away may not be
+loaded when he arrives, so give it a few seconds before the next step. `CAMERA` needs `freecam_patch = 1`; it
+switches the free camera on when it is off and leaves it where the line says until a stick moves it. Coordinates
+are the game's (x east, y up, z south), as the log's `freecam:` lines print them. Prefer these lines to a flown
+route: the free camera flies on real time while a script's lines run on game time, so a flight ends metres off
+when the game runs slow for a moment.
 
 `<frame>` counts 60 Hz ticks of game time since the first frame (presented frames at 60 fps), so the title menus get the presses at the same game time at any frame limit. `@<ms>` counts milliseconds of the world clock: game time stepped since the end of the first save load (the player leaves the title screen's origin), so a timed event lands at the same game time at any frame rate and load length. A later load, such as fast travel, still shifts what follows. In a script with timed lines the untimed ones stop when the world clock starts, as the load ends at another tick in each run. Each event logs once (`input: script frame N tick T: A`). `tools/input/load_save.txt` loads the first save from the title screen.
 

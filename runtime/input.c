@@ -112,7 +112,10 @@ static PadState pad_now;
 static int pad_now_on;               // a gamepad is open and connected; under lock
 
 // TOTK_INPUT_SCRIPT=<file>: lines "<frame> <button> [hold]", "<frame> LSTICK|RSTICK <x> <y> [hold]", "<frame> MOUSE
-// <dx> <dy>" or "<frame> WHEEL <notches>" (+ away from the player), ORed into the real input.
+// <dx> <dy>" or "<frame> WHEEL <notches>" (+ away from the player), ORed into the real input. Two lines place things
+// by world coordinates, for a test that needs one exact view: "<frame> TELEPORT <x> <y> <z>" puts Link there and
+// "<frame> CAMERA <x> <y> <z> <tx> <ty> <tz>" puts the free camera at x y z looking at tx ty tz, switching it on
+// (freecam.c freecam_teleport, freecam_place).
 // <frame> and its hold are 60 Hz ticks of game time since the first present (frame_step_ticks: presents at 60 fps), so
 // the title menus get the presses at the same game time at any frame limit. A line "@<ms> ..." is timed instead: <ms>
 // and its hold are milliseconds of the world clock (frame_step_world_us, game time since the loaded save's first
@@ -120,7 +123,9 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // applied once. In a script with timed lines (a recording) the untimed ones belong before the world clock: they stop
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
-typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; char text[48]; } ScriptEv;
+// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA
+// (v: the position, then the camera's target).
+typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[80]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
     {"ZL", B_ZL}, {"ZR", B_ZR}, {"PLUS", B_PLUS}, {"MINUS", B_MINUS}, {"LEFT", B_LEFT}, {"UP", B_UP}, {"RIGHT", B_RIGHT}, {"DOWN", B_DOWN},
@@ -157,6 +162,15 @@ static void script_load(void) {
         if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
+        } else if (!strcmp(name, "TELEPORT") || !strcmp(name, "CAMERA")) {
+            int want = name[0] == 'T' ? 3 : 6;
+            if (sscanf(line + off, "%lf %lf %lf %lf %lf %lf", &e.v[0], &e.v[1], &e.v[2], &e.v[3], &e.v[4], &e.v[5]) != want) {
+                rt_log("input: script line %d: %s needs %s", ln, name, want == 3 ? "x y z" : "x y z and the target's x y z");
+                continue;
+            }
+            e.stick = want == 3 ? 7 : 8, e.hold = 1;   // once
+            if (want == 3) snprintf(e.text, sizeof e.text, "%s %.1f %.1f %.1f", name, e.v[0], e.v[1], e.v[2]);
+            else snprintf(e.text, sizeof e.text, "%s %.1f %.1f %.1f to %.1f %.1f %.1f", name, e.v[0], e.v[1], e.v[2], e.v[3], e.v[4], e.v[5]);
         } else if (!strcmp(name, "WHEEL")) {
             if (sscanf(line + off, "%ld", &a) != 1) { rt_log("input: script line %d: WHEEL needs notches", ln); continue; }
             e.stick = 4, e.x = (int32_t)a, e.hold = 1;   // one turn, never held
@@ -209,7 +223,9 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
             if (e->timed) rt_log("input: script frame %llu at %.1f ms: %s", (unsigned long long)fr, w / 1000.0, e->text);
             else rt_log("input: script frame %llu tick %llu: %s", (unsigned long long)fr, (unsigned long long)tick, e->text);
         }
-        if (e->stick >= 5) quicksave_request(e->stick == 6);
+        if (e->stick == 7) freecam_teleport(e->v);
+        else if (e->stick == 8) freecam_place(e->v, e->v + 3);
+        else if (e->stick >= 5) quicksave_request(e->stick == 6);
         else if (e->stick == 4) script_wheel += e->x;
         else if (e->stick == 3) {
             int64_t x = (int64_t)script_mouse[0] + e->x, y = (int64_t)script_mouse[1] + e->y;
