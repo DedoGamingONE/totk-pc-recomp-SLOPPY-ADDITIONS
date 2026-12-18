@@ -10,7 +10,8 @@ and its 0.5.3 preview (v1.3.6.2 on).
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
 - **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
-  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map, read the ZGW wiki from your
+  own ZGW app and review diagnostics before saving a report.
 - **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
 - **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
@@ -66,6 +67,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **ZGW wiki in the companion:** choose your ZGW app (its portable or setup `.exe`) on the companion's Home page and
+  its wiki opens in a **ZGW wiki** tab: guides, troubleshooting and the armour catalogue, with search. The pages are
+  copied from your copy of the app; nothing is downloaded. A chest's **Map** link opens the Compendium at that chest.
 - **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
   the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
   never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
