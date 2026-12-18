@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Tenbez Shrine launchers on 1.2.1:** `shutter_fix` now also works on game 1.2.1. Above about 45 fps the two
+  launchers threw the stone ball too slowly, so it stuck on the other launcher's rim or fell into the pit. The RomFS
+  overlay marks the two launchers in the shrine's map, and the game code scales only that marked speed by the frame
+  rate, as on 1.4.3. Rebuild the overlays (run setup again) to get the map change.
+
 - **ZGW converter for Linux:** every release now has `ZGW-Converter-x86_64.AppImage` beside the Linux game AppImage.
   It installs a TKMM merge of ZGW as `mods/ZGW` with the same window, checks and command line as the Windows converter,
   which needs Windows PowerShell. Steam Deck included.

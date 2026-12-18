@@ -262,6 +262,7 @@ static int overlay_load(const char *dir, int optional, int prio) {
         need(romfs_path_valid_relative(name), "overlay path");
         // Only the port's own patch rows carry settings. Player overlays keep their normal precedence.
         if (prio == 0 && !strcmp(setting, "ai_turn_fix") && !cfg_bool("TOTK_AI_TURN_FIX")) continue;
+        if (prio == 0 && !strcmp(setting, "shutter_fix") && !cfg_bool("TOTK_SHUTTER_FIX")) continue;
         uint64_t i = lower(name);
         int known = i < file_count && !strcmp(entry_name(entry(i)), name), add = !strcmp(orig, "-");
         if (!known && !add)

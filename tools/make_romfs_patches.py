@@ -20,6 +20,15 @@ that multiply; the same input is rewired here as 1.4.3 has it, in each pack that
   circles twice as wide and in phase 2 never came close enough to start its tornado attack.
 The manifest tags these rows with ai_turn_fix, so runtime/romfs.c overlay_load can omit them when
 ai_turn_fix = 0 without rebuilding the other overlays. --ai-turn-fix 0 omits them at generation too.
+
+1.2.1 only, the Tenbez Shrine launchers (MAP_FIXES, issue #1215; the code half is the shutter set of
+recomp/patches-v121.txt): Banc/SmallDungeon/Dungeon034_Static.bcett.byml.zs gives the two DgnObj_BoxShutter_4x4x4
+with MoveDis 3 a Speed of 1.0000001 (0x3f800001, one step above their default 1.0), the mark the shutter site looks for
+to scale their speed by the frame rate. 1.4.3 marks them with shouldUseOunceSpeed instead. The file keeps its size, so
+the resource size table holds: the actor Rotate array at 0x13f4 is the same three floats as the one at 0x136c, so its
+reference points there and the new Dynamic map {MoveDis: 3.0, Speed} takes its 20 bytes; both launchers point at it. The
+manifest tags the row with shutter_fix, which runtime/romfs.c omits when shutter_fix = 0. --shutter-fix 0 omits it at
+generation too.
 A member whose contents differ from the 1.2.1 one stops the run, as a missing quick-menu member does.
 
 --aspect <w>x<h> (a game resolution of another shape than 16:9, such as 3440x1440 or 1280x800) also lays the UI out
@@ -128,6 +137,8 @@ ap.add_argument('--binds', type=Path, help='--prompts pc: a totk.ini whose bind_
 ap.add_argument('--xbox-prompts', dest='prompts', action='store_const', const='xbox', help='the same as --prompts xbox')
 ap.add_argument('--ai-turn-fix', choices=('0', '1'), default='1',
                 help='1 (default): include the 1.2.1 Colgera turn-rate fix; 0: omit it')
+ap.add_argument('--shutter-fix', choices=('0', '1'), default='1',
+                help='1 (default): include the 1.2.1 Tenbez Shrine launcher mark; 0: omit it')
 ap.add_argument('--reuse', type=Path,
                 help='an overlay folder made before: its files with the same contents are linked, not compressed again')
 ap.add_argument('--background', action='store_true',
@@ -488,6 +499,17 @@ AI_FIXES = {'v121': [
      '2066ed41d4d64970122a453daa8bd80481ab5b7084c028ca2e22a7d7634fd81a',
      [(0x62a4, '4d00000000000000', 'ffff000001000080')]),   # node 2 RotateAngularSpeed: node 77 -> CurRotSpeed
 ]}.get(args.version, []) if not args.archive and args.ai_turn_fix == '1' else []   # --archive makes the Common archive alone
+# (path, SHA-256 of the decompressed file, [(offset, old bytes, new bytes)]); see the top of this file. BYML dictionary
+# entries are key index (u24), type (u8), value: 0x0f MoveDis, 0x1d Speed, 0xd2 a float, 0xc0/0xc1 an array/map offset.
+MAP_FIXES = {'v121': [
+    ('Banc/SmallDungeon/Dungeon034_Static.bcett.byml.zs',
+     '338bd7e48f079c18685d4714d513cd5381758bc0e05ad3bc1703a55fe001fd35',
+     [(0x13bc, 'f4130000', '6c130000'),     # Actors[4] Rotate -> the same values at 0x136c
+      (0x13f4, 'c0030000d2d2d200da0f494000000080da0f4940',
+               'c10200000f0000d2000040401d0000d20100803f'),   # {MoveDis: 3.0, Speed: 0x3f800001}
+      (0x1c64, '981c0000', 'f4130000'),     # Actors[19] Dynamic, launcher
+      (0x1f0c, '401f0000', 'f4130000')]),   # Actors[24] Dynamic, launcher
+]}.get(args.version, []) if not args.archive and args.shutter_fix == '1' else []
 # The Xbox face buttons' prompts swapped to name the labels: A with B and X with Y for pad_layout = nintendo, X with Y
 # alone for western (its A and B are on the buttons labelled so, its X and Y where a Switch has them)
 xbox_swaps = {'xbox': 'ABXY', 'xbox-western': 'XY'}.get(args.prompts, '')
@@ -525,7 +547,8 @@ with (args.romfs / 'romfs.bin').open('rb') as image:
         dictionaries[d.dict_id] = d
     prompt_files = (FONTS + (MALS if letter_panes else []) + [RESTBL]) if args.prompts else []
     ai_packs = [pack for packs, *_ in AI_FIXES for pack in packs]
-    originals = {path: read(path) for path in [ARCHIVE] + prompt_files + ai_packs}
+    map_files = [path for path, *_ in MAP_FIXES]
+    originals = {path: read(path) for path in [ARCHIVE] + prompt_files + ai_packs + map_files}
 unknown = sorted(set(MOD_MALS) - set(MALS if letter_panes else []))
 if unknown: raise SystemExit(f'--mals: {", ".join(unknown)} is not a message archive these prompts change')
 for path, mod in MOD_MALS.items():   # the letters go into the mod's copy (runtime/romfs.c prompts_mod_files)
@@ -660,6 +683,20 @@ for packs, member, sha, edits in AI_FIXES:
         outputs[path] = sarc_replace(pack, {member: bytes(body)})
         assert len(outputs[path]) == len(pack), path   # same size: the resource size table holds
         ai_fixed[path] = member
+map_fixed = []   # MAP_FIXES
+for path, sha, edits in MAP_FIXES:
+    raw = originals[path]
+    body = bytearray(zstd.decompress(raw, zstd_dict=dictionaries[zstd.get_frame_info(raw).dictionary_id]))
+    if hashlib.sha256(body).hexdigest() != sha:
+        raise SystemExit(f'{path} is not the 1.2.1 one (SHA-256 {hashlib.sha256(body).hexdigest()})')
+    size = len(body)
+    for at, old, new in edits:
+        old, new = bytes.fromhex(old), bytes.fromhex(new)
+        assert body[at:at + len(old)] == old and len(old) == len(new), (path, hex(at))
+        body[at:at + len(new)] = new
+    assert len(body) == size, path   # same size: the resource size table holds
+    outputs[path] = bytes(body)
+    map_fixed.append(path)
 
 def reusable(path, contents, dictionary):
     """The --reuse folder's copy of path when it holds these contents under the same dictionary, else None. The level 19
@@ -752,6 +789,7 @@ try:
             sizes[path] = len(data)
             fields = [path, str(len(data)), hashlib.sha256(data).hexdigest(), hashlib.sha256(originals[path]).hexdigest()]
             if path in ai_fixed: fields.append('ai_turn_fix')
+            if path in map_fixed: fields.append('shutter_fix')
             lines.append('\t'.join(fields))
     (part / 'manifest.tsv').write_text('# path\tsize\tsha256\toriginal_sha256[\tsetting] (tools/make_romfs_patches.py)\n'
                                        + ''.join(line + '\n' for line in lines))
@@ -761,5 +799,5 @@ except BaseException:
     raise
 print(json.dumps(dict(status='pass', path=ARCHIVE, members=patched, changed_bytes=len(diff),
                       ultrawide_layout=dict(aspect=args.aspect, hud=args.hud, members=len(layout)) if args.aspect else None,
-                      prompts=prompts, ai_fixes=ai_fixed, reused=reused, **({} if published else {'kept': str(args.out)}),
+                      prompts=prompts, ai_fixes=ai_fixed, map_fixes=map_fixed, reused=reused, **({} if published else {'kept': str(args.out)}),
                       **({'archive': str(args.archive), 'skipped': skipped} if args.archive else {}))))
