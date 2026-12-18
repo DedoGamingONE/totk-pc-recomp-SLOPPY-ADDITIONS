@@ -246,7 +246,7 @@ def main():
             args += ['--shot', str(a.shot.resolve())]
         try:
             with open(log, 'w', encoding='utf-8', errors='replace') as f:
-                f.write(f'run_game: others running before: totk.exe {count("totk.exe")}, ninja.exe {count("ninja.exe")}\n')
+                f.write(f'run_game: others running before: totk.exe {count("totk.exe")}, ninja.exe {count("ninja.exe") + count("totk_ninja.exe")}\n')
                 f.flush()
                 start = time.time()
                 proc = subprocess.Popen(args, cwd=exe_dir, env=env, stdout=f, stderr=subprocess.STDOUT)
@@ -276,7 +276,7 @@ def main():
                     print(f'run_game: {log.name}: stuck before the world clock, stopped after {a.load_timeout:.0f} s',
                           flush=True)
                 f.write(f'run_game: rc={rc} wall={time.time() - start:.0f}s; others running after: '
-                        f'totk.exe {count("totk.exe")}, ninja.exe {count("ninja.exe")}\n')
+                        f'totk.exe {count("totk.exe")}, ninja.exe {count("ninja.exe") + count("totk_ninja.exe")}\n')
         finally:
             shutil.rmtree(prof, ignore_errors=True)
     finally:
