@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Time of day, weather and a Blood Moon sky (Cheats tab, World):** *Time of day* sets an hour and holds it there
+  (or holds the clock where it is), *Weather* keeps one weather everywhere (clear, cloudy, rain, heavy rain, snow,
+  heavy snow, thunderstorm, thunder and rain, sunshower) until set back to the game's, and *Blood Moon sky* tints the
+  sky the Blood Moon's red, as on the night before one rises, without starting a Blood Moon. Game 1.2.1 and 1.4.3.
 - **Big texture packs on game 1.2.1 (the 4K pack with ZGW):** game 1.2.1 kept all texture memory under 4 GiB, and
   with ZGW and the 4K pack it could stop on the title screen when its texture allocator met a free block of 4 GiB
   or more. The port now widens 1.2.1's texture offsets to 64 bits, as 1.4.3 has them, and fixes that allocator, so
