@@ -10,7 +10,8 @@ and its 0.5.3 preview (v1.3.6.2 on).
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
 - **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
-  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map, read the ZGW wiki from your
+  own ZGW app and review diagnostics before saving a report.
 - **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
 - **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
@@ -66,6 +67,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **ZGW wiki in the companion:** choose your ZGW app (its portable or setup `.exe`) on the companion's Home page and
+  its wiki opens in a **ZGW wiki** tab: guides, troubleshooting and the armour catalogue, with search. The pages are
+  copied from your copy of the app; nothing is downloaded. A chest's **Map** link opens the Compendium at that chest.
 - **The port's own Descend (experimental, off by default, game 1.2.1):** `descend_own = 1` in `totk.ini` replaces the
   built-in Descend with one written for the port: while aiming Ascend, a click of the left stick aims down, and A
   takes Link to the open space below. It sets Link down on the floor under a roof, where the built-in one sometimes
