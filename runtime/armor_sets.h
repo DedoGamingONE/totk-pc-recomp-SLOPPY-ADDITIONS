@@ -23,7 +23,8 @@ enum { ARMOR_AUTO_NEVER, ARMOR_AUTO_DEPTHS, ARMOR_AUTO_COLD, ARMOR_AUTO_HOT, ARM
 // Cold and heat are not offered yet: the game's temperature levels already count the armour Link wears, so a set put
 // on for the heat ends its own situation. They come back with a reading that leaves the armour out
 // (notes\ROADMAP-QUEUE.md). Set to 1 to offer them again. While 0, the menu leaves them out and a set saved with
-// either never goes on by itself; armor-sets.txt keeps the word.
+// either never goes on by itself; armor-sets.txt keeps the word. UI_MENU_ARMOR_AUTO_DESC leaves them out too: its
+// wording with cold and heat, in every language, is kept with the follow-up's notes for when this goes back to 1.
 #define ARMOR_AUTO_TEMPERATURE 0
 static inline int armor_auto_offered(int when) {
     return ARMOR_AUTO_TEMPERATURE || (when != ARMOR_AUTO_COLD && when != ARMOR_AUTO_HOT);
