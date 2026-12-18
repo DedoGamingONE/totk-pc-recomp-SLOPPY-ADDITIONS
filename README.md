@@ -78,7 +78,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 - **An inventory camera and a Western button layout.** *F1 › Camera › Inventory camera* frames the item under the
   cursor on Link (off by default). *Controls › Button layout* adds Western: A on the bottom, attack on the left.
 - **Xbox and PlayStation prompts with ZGW, and more.** Prompts follow *Button prompts* with ZGW installed, geoglyphs
-  no longer flicker, *Screen › Draw distance* draws scenery further out, and the setup adds Start menu and desktop
+  no longer flicker, *Image quality › Draw distance* draws scenery further out, and the setup adds Start menu and desktop
   shortcuts.
 
 **New in 1.4.8**
@@ -113,7 +113,7 @@ Windows is the supported platform. Each release also has an experimental, untest
   usernames, paths or serial numbers.
 - **First start matches your device.** The setup recognises a Steam Deck, ROG Ally, Legion Go, MSI Claw or a desktop
   GPU class and starts from a tested preset. *Recommended for this PC* returns to it.
-- **Saves get backups.** Automatic commit and start-up snapshots in `save-backup`; the General tab sets how many stay.
+- **Saves get backups.** Automatic commit and start-up snapshots in `save-backup`; Gameplay & saves sets how many stay.
 - **Quiet in the background.** Sound fades out when the window loses focus, and an optional frame cap saves power.
 - **Fixes:** Lightroot reveals without stripes on affected AMD drivers, a smooth companion-map feed, and full texture
   heap growth with a second code plugin next to ZGW.
@@ -281,7 +281,8 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | Feature | Where | Game update | Default |
 |---|---|---|---|
 | [TotK Companion](#totk-companion) | General → Companion or applications menu | both | open on demand |
-| [Backup, restore, import, export and edit rupees](docs/companion.md#saves) | Companion → Saves | both | close game to edit |
+| [Back up, restore, import and export saves](docs/companion.md#saves) | Companion → Saves | both | close game to edit |
+| [Edit hearts, stamina, battery, item counts, durability and horse names](docs/companion.md#edit-a-save) | Companion → Saves → Edit… | both | backup before writing |
 | [Install and reorder mods](docs/companion.md#mods) | Companion → Mods | both | changes at next start |
 | [Map, temple floors, save progress and Hero's Path](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
 | [Lock focus at the centre of the frame](#free-camera-and-photo-mode) | Camera & photo → Depth of field, `F5` | both | autofocus, blur off |
@@ -302,10 +303,10 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Menu themes, custom colours, palettes and font](docs/settings-gallery.md#menu-themes), menu language | General | both | black pyramid, game language |
 | Mouse capture: free the cursor while playing with a gamepad | Controls | both | on (captured) |
 | [DualSense adaptive triggers, lightbar colour, battery level](docs/settings-gallery.md#controls) | Controls | both | off |
-| [TKMM mod options and loose-folder mods](docs/mods.md) | Mods | both | the mod's defaults |
+| [TKMM mod options](docs/companion.md#mod-options) and [loose-folder mods](docs/mods.md) | Mods or Companion → Mods | both | the mod's defaults |
 | [Community benchmark](#community-performance) | Performance; `Ctrl+F11` | both | — |
 | [Problem reports](docs/tester-guide.md#save-a-problem-report): screenshot, log and settings with optional 20-second video | Advanced; `Ctrl+F8` | both | recorder off |
-| Device-matched first-start preset, *Recommended for this PC* | Setup; Screen | both | detected |
+| Device-matched first-start preset, *Recommended for this PC* | Setup or Display | both | detected |
 | Save backups: commit and start-up snapshots | Gameplay & saves | both | 3 and 10 kept |
 | Mute and frame cap in the background | Sound, General | both | mute on, cap off |
 | Hide the red quest icon in speech bubbles | Gameplay & saves | both | off |
@@ -321,7 +322,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Changed-files-only updates](#updating), *What's new* list, seconds-long relink | General › Updates (Windows) | both | — |
 | [Mod archives (`.tkcl`) merged by the setup](docs/mods.md#tkmm-archives-tkcl) | `mods\` folder | both | on |
 | [Keybinds tab](#controls-and-hotkeys): remapping, screenshot key, colour bypass key, Capture button | Keybinds | both | — |
-| [Hide / show the HUD](#controls-and-hotkeys) at any resolution, hides with the free camera | Keybinds, Free camera | both | on (F12) |
+| [Hide / show the HUD](#controls-and-hotkeys) at any resolution, hides with the free camera | Keybinds, Camera & photo | both | on (F12) |
 | Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–240 fps) | Performance | both | 60 |
 | [Coordinates feed](#zgw-mod-support) for the companion map | General | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Keybinds, bottom row | both | on |
@@ -335,6 +336,8 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [SMAA, SSAA, MSAA 2x/4x/8x](#graphics-suite) | Image quality | both | off |
 | [Cel shading toggle](#graphics-suite) | Lighting | both | on (the game's look) |
 | [Resolution, shadow and grass range options](#graphics-suite), memory-guarded | Display, Image quality, Lighting | both | the game's own |
+| [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) | Gameplay & saves → Travel to map stamps | 1.2.1 | off |
+| [Teleport Link to the free camera](docs/settings-gallery.md#teleport-to-the-camera) | Keybinds → Teleport to camera key | both | `T` while flying |
 | [Free camera and photo mode](#free-camera-and-photo-mode) | Camera & photo; Capture button | both | off |
 | [Pipeline profiler](#pipeline-profiler) | `F10` (4th mode) | both | off |
 | [37 native cheats](#native-cheats) | Cheats | 1.2.1 (18 on 1.4.3) | off |
@@ -351,9 +354,11 @@ Open **F1 → General → Companion → Open the Companion** while playing, or l
 the Windows Start menu or Linux applications menu with the game closed. [See the menu](docs/settings-gallery.md#totk-companion).
 
 - **[Saves](docs/companion.md#save-manager)** shows slots and backups while you play. Close the game to create a named
-  backup, restore one, import a folder or ZIP, export a ZIP or [edit a save](docs/companion.md#edit-a-save) (rupees, hearts, stamina, items, durability, horse names).
+  backup, restore one, import a folder or ZIP, export a ZIP or [edit a save](docs/companion.md#edit-a-save).
+  Choose **Back up and save** to save changes. Restoring that backup restores all slots for that user.
 - **[Mods](docs/companion.md#mods)** accepts ZIP, 7z, RAR and TKMM `.tkcl` files. Browse GameBanana or open Nexus Mods
-  for manual downloads. Save the order and switches before restarting. **Put back** recovers a removed mod.
+  for manual downloads. For a TKMM archive with [mod options](docs/companion.md#mod-options), choose **Options…**
+  and **Save options**. Setup merges your choices at the next start. **Put back** recovers a removed mod.
 - **[Compendium](docs/companion.md#compendium)** builds a searchable map from your own files. Pick a save to see regional
   changes and turn on **Hide done** to find remaining chests and Koroks. Choose **Temples** for
   [temple and Hyrule Castle floors](docs/companion.md#temple-and-castle-floors). Replay
@@ -456,6 +461,10 @@ after* seconds (10 by default), and *Camera glide time* sets how smoothly it mov
 
 ### Free camera and photo mode
 
+**[Teleport to the camera](docs/settings-gallery.md#teleport-to-the-camera).** Fly close to the ground
+and press **T** or hold **ZL + ZR** and press the bottom face button. Link appears at the camera's height
+and the free camera switches off. Teleporting from high up can cause fall damage.
+
 **Focus lock.** Enable depth of field, centre your subject and press **F5** or choose **Measure focus distance**.
 Focus switches to Manual and holds that distance while you move. Measure again for a new subject, type a distance,
 or select **Reset focus distance** for 8 m. Choose Auto to resume autofocus. Rebind F5 or assign a controller
@@ -477,27 +486,35 @@ baseline and CSV export, so you can measure the options on your own card.
 <details>
 <summary>Menu navigation and row labels</summary>
 
-`F1` opens the menu over the game or the loading screen; the game keeps running behind it. Click a slider value, type a number and press Enter to keep it. The window has three columns:
+Press **F1** during play or on the loading screen. The game keeps running while the menu is open.
+Press **Ctrl+F** and type a setting, a shortcut or a phrase like `photo mode`. **Enter** opens the
+first match. [See the search results](docs/settings-gallery.md#find-a-setting).
 
-1. **The tab rail** (left): **16 tabs** in four groups. *Graphics* (Screen, Lighting, Anti-aliasing, Color), *Camera*
-   (Camera, Free camera), *System* (Controls, Keybinds, Sound, General, Advanced) and *Extras* (Amiibo, Mods, Texture packs, Cheats,
-   Quality of life). `L`/`R` or `Q`/`E` change tab; a click works too.
-2. **The rows** (middle): the tab's settings under yellow section headers. The focused row has the gold frame. The
-   arrows and the stick move between rows; left and right step the value, and holding them speeds up.
-3. **The description** (right): what the focused row does, what it costs and when it takes effect.
+Use **Q / E** or **L / R** to move between the 16 pages. Each page remembers the last row you selected.
 
-Small notes under a row's name and value:
+| Group | Pages |
+|---|---|
+| Graphics | Display, Performance, Image quality, Lighting, Color & HDR |
+| Play | Gameplay & saves, Camera & photo, Controls, Keybinds |
+| Content | Mods, Texture packs, Cheats, Amiibo |
+| System | Sound, General, Advanced |
+
+On longer pages, choose **Jump to section** to skip ahead. The right pane explains the selected setting
+and its cost. Click a slider value, type a number and press **Enter** to keep it. A row ending in **›**
+opens the page that controls that setting. **Esc** or **B** takes you back.
+
+The notes under a row explain its current state.
 
 | Note | Meaning |
 |---|---|
-| `default` | the row still has its default value |
+| `changed` | the value differs from its default. Default values have no mark |
+| `restart needed` | choose **Restart now** to apply the new value |
 | `after restart` | read once at start; the change applies the next time the game starts |
 | `set by environment variable` | a `TOTK_*` variable overrides `totk.ini`, so the row is greyed out |
 | `not in this build` | the switch has no site on this game update (for example, native cheats on 1.1.0) |
 
-A row with more than two values is a **selector**: `A`/Enter or a click opens the full list in the right-hand pane, the
-D-pad or arrow keys move, `A` picks. `Continue` (or `Esc`/`F1`) closes the menu, and changes are saved to `totk.ini`
-when it closes.
+For a row with more than two choices, press **A** or **Enter** to open the list. Move with the D-pad
+or arrow keys and press **A** to select a value. **Continue** closes the menu and saves changes to `totk.ini`.
 
 More: what each tab is for in [docs/menu.md](docs/menu.md); every row with the ini key it writes, one page per tab,
 in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. The screenshots show the menu over black or an abstract background, without a game frame.
@@ -551,12 +568,12 @@ warns about conflicts, resets to defaults and lists the fixed shortcuts.
   ZL) with a strength slider, the lightbar colour, and the battery level on the Controls tab. Other controllers are
   unaffected.
 - **Restart now:** a button on every tab's bottom row, for settings marked *after restart*.
-- **Frame rate limit:** a list on the General tab with the usual rates (72 and 80 fps included) and the monitor's
+- **Frame rate limit:** a list on the Performance page with the usual rates (72 and 80 fps included) and the monitor's
   rate, and an *Exact frame rate* box under it that takes any rate from 30 to 240 fps.
 
 Every binding: [docs/controls.md](docs/controls.md).
 
-<img src="docs/images/tabs/keybinds.png" width="640" alt="The Keybinds page: screenshot button and key, free camera combo, the F12 hide / show HUD key, bypass grade and quick save keys">
+<img src="docs/images/tabs/keybinds.png" width="640" alt="The Keybinds page: screenshot button and key, free camera combo, teleport to camera and F12 hide / show HUD shortcuts">
 
 ### Amiibo
 
@@ -600,8 +617,9 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
 Put `ZGW-1.0.8.tkcl` in `mods\` and start the game. Use a merge for your game update.
 [Install ZGW, convert a TKMM export or set up the live map](docs/zgw.md#player-guide).
 
-With [Brazilian Portuguese imported on game 1.2.1](docs/mods.md#archive-load-order), let the game merge
-messages on the next start. ZGW’s menus and edited dialogue appear in English. Unchanged lines stay in Portuguese.
+ZGW’s menus and edited dialogue appear in English in every game language. Unchanged lines stay in your
+selected language, including [Brazilian Portuguese imported on game 1.2.1](docs/mods.md#archive-load-order).
+Let setup merge the messages at the next start.
 
 ### From upstream
 

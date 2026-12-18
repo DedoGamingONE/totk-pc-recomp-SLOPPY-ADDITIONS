@@ -1,6 +1,6 @@
 # Settings gallery
 
-These 16 pages show the menu from the 1.6.0 development build on Windows with game **1.2.1** and ZGW. The theme comparison,
+These 16 pages show the **1.6.0** menu, captured during release preparation on Windows with game **1.2.1** and ZGW. The theme comparison,
 Descend conflict and What's new examples show earlier versions.
 
 Press **F1** to open settings. Move between pages with **Q / E** or **L / R**. Select any picture to open
@@ -30,7 +30,7 @@ results. You can also search by a shortcut or a phrase like `photo mode`. On lon
 
 [![General showing Open the Companion and Report a problem](images/focus/companion.png)](images/focus/companion.png)
 
-The Companion shortcuts are greyed out in this development build. In a setup installation,
+The Companion shortcuts are greyed out in this screenshot because the build was run without Setup. In a setup installation,
 choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
 Pick a save and select **Hide done** to see which chests and Koroks remain. Use **Settings** to resize markers,
 show place names or display Korok paths. **Hero's Path** replays your route at 1× to 200× and marks deaths.

@@ -8,8 +8,8 @@ and how to install it.
 | Document | What it covers |
 |---|---|
 | [Features at a glance](../README.md#features-at-a-glance) | Every feature the fork adds: where it is in the menu, the game updates it works on, its default |
-| [TotK Companion](companion.md) | Manage saves and mods, explore temple floors, replay Hero’s Path and preview reports |
-| [Photo controls](../README.md#free-camera-and-photo-mode) | Measure and lock focus with F5 or a controller |
+| [TotK Companion](companion.md) | [Edit saves](companion.md#edit-a-save), [configure mods](companion.md#mod-options), explore temple floors and preview reports |
+| [Photo controls](../README.md#free-camera-and-photo-mode) | Lock focus with F5 or [teleport to the free camera](settings-gallery.md#teleport-to-the-camera) with T |
 | [Lighting and colour](../README.md#lighting-and-colour) | [Placed lights](settings-gallery.md#placed-lights), fog, light beams, motion blur, clouds and SDR film effects |
 | [Settings gallery](settings-gallery.md) | All 16 F1 pages, including first person, menu themes, DualSense, texture packs and Descend conflicts |
 | [What's in 1.6.0](../README.md#whats-in-160) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
