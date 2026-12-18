@@ -47,7 +47,7 @@ Compile jobs share a memory budget (compile_budget: the smaller of MEM_BUDGET = 
 chunks, nor a small one already running a browser and the setup. Each phase reports its wall time and the peak memory
 of its processes (Windows job object accounting: committed private bytes).
 
---ninja PATH names the Ninja to run; without MSYS2 the bin/ninja.exe of the release folder (tools/make_release.py) is used.
+--ninja PATH names the Ninja to run; without MSYS2 the bin/totk_ninja.exe of the release folder (tools/make_release.py) is used.
 --portable (the setup's builds, installer/steps.py build_args) writes every path on the tools' drive relative to the
 folder above tools/, through '..' where needed, so the install folder that holds the build kit, the generated C and the
 build folder can move and the next build stays incremental (PORTABLE).
@@ -1253,7 +1253,7 @@ def main():
     ap.add_argument('--toolchain', type=Path, help='llvm-mingw directory (with bin/clang.exe) to build with instead of '
                                                    'MSYS2 UCRT64 clang; on Linux an LLVM directory (bin/clang, '
                                                    'bin/llvm-ar) instead of the clang on PATH')
-    ap.add_argument('--ninja', type=Path, help='ninja.exe to build with (default: MSYS2 UCRT64, else bin/ninja.exe of the '
+    ap.add_argument('--ninja', type=Path, help='ninja.exe to build with (default: MSYS2 UCRT64, else bin/totk_ninja.exe of the '
                                                'release folder)')
     ap.add_argument('--sysroot', type=Path, help='Linux: the glibc headers and libraries to compile and link against '
                                                  'instead of the host\'s (the release\'s llvm/sysroot)')
@@ -1314,8 +1314,8 @@ def main():
     global CLANG, AR, WINDRES, NINJA, TOOLCHAIN_BIN, DEPS
     if args.ninja:
         NINJA = args.ninja.resolve()
-    elif not NINJA.is_file() and (ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))).is_file():
-        NINJA = ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))   # the release folder (tools/make_release.py)
+    elif not NINJA.is_file() and (ROOT / 'bin' / ('totk_ninja.exe' if WIN else 'ninja')).is_file():
+        NINJA = ROOT / 'bin' / ('totk_ninja.exe' if WIN else 'ninja')   # the release folder (tools/make_release.py)
     dlls = SDL3_DLLS
     suffix = '.exe' if WIN else ''
     if args.toolchain:

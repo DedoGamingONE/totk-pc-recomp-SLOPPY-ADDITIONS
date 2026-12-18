@@ -272,7 +272,9 @@ is too coarse for.
   | High | `hwrt = both`, `hwrt_sky = 60`, `rtgi = 100` | bounce light from the world light probes | 2.2 to 2.5 ms |
 
   Measured 2026-12-17 on an RTX 4090 at a 1600x900 scene, village and palm grove, one run each; the frame without
-  ray tracing took 2.2 ms there. The rows under the level change the parts one by one, and a combination that is none
+  ray tracing took 2.2 ms there. Underground there is less to trace: beside a lightroot in the Depths the levels
+  cost 0.6, 0.7 and 1.0 ms over a frame of 2.4 ms (2026-12-18, same card and size, the level against Off in
+  alternating blocks of one run). The rows under the level change the parts one by one, and a combination that is none
   of the three shows as **Custom**. `rt_preset` in `totk.ini` is the menu's record of the level: the game reads the
   settings themselves (`vk_hwrt_preset_apply` and `vk_hwrt_preset_current` in `runtime/vk_hwrt.c`).
 - `hwrt = rtao | shadows | both`. Ray tracing is set up when the game starts, so turning it on from off needs a
@@ -331,8 +333,13 @@ is too coarse for.
   ground it lands on sees the sky (one more ray from there), so the underside of a boulder in a field keeps its
   light and a cave's ceiling does not. The share that counts is divided by the camera's own share of the sky
   (64 rays a frame from the camera, smoothed over a quarter of a second): indoors and in a cave the game's probe is
-  dim already, and a surface that sees as little sky as the camera does keeps its light. Nothing gets brighter. The
-  result goes into the game's own lighting, in the same job as the sun shadows: the half-size lighting pass writes
+  dim already, and a surface that sees as little sky as the camera does keeps its light. Nothing gets brighter.
+  Under a camera share of 15 % the term fades out, and at 0 it is off: deep in a cave whose walls the trace holds
+  (`rt_static_cache`) the camera and every surface see no sky at all, and nothing there is darker than the
+  camera's own place (measured at High in an ice cave east of Hateno: with the cache on the picture was 15 % darker
+  than with ray tracing off before the fade and 8 % with it, and with the fade it is as bright with the cache on as
+  with it off). The result goes into the game's own lighting, in the same job as the sun shadows: the half-size
+  lighting pass writes
   ambient light plus the diffuse light of the game's own lamps, times the surface's baked occlusion, into layer 0 of
   its third target, and one full-screen pass blends over it as `old * v + lamps * (1 - v)`. The lamp light is
   rebuilt from the quarter-size image the game renders its lights into (`vk_pass_is_lamp_light`) and the baked

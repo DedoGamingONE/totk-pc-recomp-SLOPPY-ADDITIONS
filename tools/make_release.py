@@ -15,7 +15,7 @@ cached in toolchain/release-dl/ and checked against the sha256 in PINS; a mismat
     runtime/   libtotkrt.a and libtotkrt-v2.a (build_game.py --make-runtime-lib with llvm/, x86-64-v3 and v2), the
                runtime headers, the INSTALL_SIDE sources of build_game.py (compiled per install), deps/ (headers and import
                libraries of SDL3, Opus, libvpx, Vulkan and VMA)
-    bin/       totk_xlate.exe (+ .id), hactool.exe, SDL3.dll (upstream), libopus-0.dll, ninja.exe
+    bin/       totk_xlate.exe (+ .id), hactool.exe, SDL3.dll (upstream), libopus-0.dll, totk_ninja.exe (Ninja, renamed: see build_bin)
     recomp/, tools/, data/, installer/, licenses/, THIRD_PARTY_NOTICES.md, totk.ini.example
     data/pgo-<v>.profdata  build/pgo's execution profile of an update (tools/pgo.py) and its .json record: the
                install compiles that update's code and the runtime libraries with it
@@ -357,7 +357,9 @@ def build_bin(out):
         sys.exit(f'{dll}: not the pinned SDL3.dll')
     shutil.copy2(dll, b / 'SDL3.dll')
     shutil.copy2(unpack('opus') / 'ucrt64' / 'bin' / 'libopus-0.dll', b / 'libopus-0.dll')
-    shutil.copy2(unpack('ninja') / 'ninja.exe', b / 'ninja.exe')
+    # Ninja ships as totk_ninja.exe: Discord recognises games by their exe name and shows a running ninja.exe as
+    # another game (Mark of the Ninja) in the player's status while setup compiles.
+    shutil.copy2(unpack('ninja') / 'ninja.exe', b / 'totk_ninja.exe')
 
 
 def build_deps(out):
@@ -460,7 +462,7 @@ def runtime_lib(out, llvm, pgo):
     for cpu, name in (('v3', 'libtotkrt.a'), ('v2', 'libtotkrt-v2.a')):
         build = MAIN_ROOT / 'build' / 'release-check' / f'rtlib-{cpu}'
         run([sys.executable, ROOT / 'tools' / 'build_game.py', '--make-runtime-lib', '--toolchain', llvm, '--cpu', cpu,
-             '--version', version, '--deps', out / 'runtime' / 'deps', '--ninja', out / 'bin' / 'ninja.exe',
+             '--version', version, '--deps', out / 'runtime' / 'deps', '--ninja', out / 'bin' / 'totk_ninja.exe',
              '--gen', gen, '--out', build, *(['--pgo', newest[0][1]] if newest else [])],
             env=clean_env(llvm / 'bin', out / 'bin'))
         shutil.copy2(build / 'libtotkrt.a', rt / name)
@@ -640,7 +642,7 @@ def write_zip(out, path):
 # The files an update download leaves out because they are hundreds of megabytes and identical between releases: the
 # setup folder it is unpacked over must already hold this release's copies, so update-manifest.json names each of their
 # sizes and SHA-256 and the setup refuses the update when one differs (installer/steps.py update_base_problem).
-UPDATE_EXPECT = ('python/', 'llvm/', 'runtime/deps/', 'bin/hactool.exe', 'bin/ninja.exe', 'bin/SDL3.dll',
+UPDATE_EXPECT = ('python/', 'llvm/', 'runtime/deps/', 'bin/hactool.exe', 'bin/SDL3.dll',
                  'bin/libopus-0.dll')
 
 
@@ -665,8 +667,9 @@ def update_entries(out):
         for p in sorted(base.rglob('*')):
             if p.is_file() and 'deps' not in p.relative_to(base).parts:
                 yield p
+    # bin/totk_ninja.exe rides along (a few hundred KiB): setups before the rename have only bin/ninja.exe
     for rel in ('data/shader_list.tsv', 'bin/totk_xlate.exe', 'bin/totk_xlate.id', 'bin/totk_tkmerge.exe',
-                'bin/totk_tkmerge.id'):
+                'bin/totk_tkmerge.id', 'bin/totk_ninja.exe'):
         if (root / rel).is_file():
             yield root / rel
 
@@ -709,7 +712,7 @@ def prove(out, cpu='v3'):
     run([out / 'python' / 'python.exe', out / 'tools' / 'build_game.py', '--toolchain', out / 'llvm', '--cpu', cpu,
          '--deps', out / 'runtime' / 'deps', '--runtime', out / 'runtime',
          '--runtime-lib', out / 'runtime' / ('libtotkrt-v2.a' if cpu == 'v2' else 'libtotkrt.a'),
-         '--ninja', out / 'bin' / 'ninja.exe', '--version', version, '--gen', gen, '--out', chk, '--exefs', ext / 'exefs',
+         '--ninja', out / 'bin' / 'totk_ninja.exe', '--version', version, '--gen', gen, '--out', chk, '--exefs', ext / 'exefs',
          '--romfs', ext / 'romfs', '--profile', chk / 'profile', *(['--pgo', pgo] if pgo.is_file() else [])],
         env=env)
     print(f'prove: build {time.time() - t0:.0f} s')

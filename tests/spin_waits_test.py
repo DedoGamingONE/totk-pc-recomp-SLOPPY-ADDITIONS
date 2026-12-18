@@ -75,6 +75,27 @@ class SpinWaits(unittest.TestCase):
     def test_counted_loop(self):   # ldr w8, [x0]; subs w1, w1, #1; b.ne back: a counter, it leaves by itself
         self.assertIsNone(region([0xb9400008, 0x71000421, 0x54ffffc1], 0, [8]))
 
+    def test_recursive_lock_wait(self):   # wait while another thread owns the lock; the attempt's fail path has a clrex
+        g = region(RECURSIVE, 0, [0x28])
+        self.assertIsNotNone(g)
+        self.assertEqual(g['valid'], {0x28})
+        self.assertIn('try', g['kinds'])
+
+    def test_recursive_lock_other_shape(self):   # mov w9, #2 instead of #1: no try_lock, and a lone clrex keeps it out
+        w = list(RECURSIVE)
+        w[4] = 0x52800049
+        self.assertIsNone(region(w, 0, [0x28]))
+
+
+# A recursive spin lock (Tears of the Kingdom 1.4.3 main+0xabe808; 1.2.1 builds it without the clrex, main+0xfb8ea4):
+#   0x00 T:  ldaxr x8, [x24]           0x14     b J                     0x24     cmp x8, x0      (owner: this thread?)
+#   0x04     cbnz x8, F                0x18 F:  mov w9, wzr             0x28     b.ne T
+#   0x08     stxr w9, x0, [x24]        0x1c     clrex                   0x2c X:  ret
+#   0x0c     cbnz w9, T                0x20 J:  cbnz w9, X  (taken)
+#   0x10     mov w9, #1
+RECURSIVE = [0xc85fff08, 0xb50000a8, 0xc8097f00, 0x35ffffa9, 0x52800029, 0x14000003, 0x2a1f03e9, 0xd5033f5f,
+             0x35000069, 0xeb00011f, 0x54fffec1, 0xd65f03c0]
+
 
 if __name__ == '__main__':
     unittest.main()

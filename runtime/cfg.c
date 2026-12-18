@@ -225,6 +225,7 @@ static const char *const known[] = {
     "DISCORD_APP_ID",
     "DISCORD_IMAGE",
     "DISCORD_RPC",
+    "DISCORD_ZGW_IMAGE",
     "DLAA",
     "DLAA_CAM_JITTER",
     "DLAA_EFFECTS_AFTER",
@@ -777,6 +778,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"AUTO_UPDATE", "updates"},
     {"DISCORD_APP_ID", "discord"},
     {"DISCORD_IMAGE", "discord"},
+    {"DISCORD_ZGW_IMAGE", "discord"},
     {"CONSOLE", "diagnostics"},
     {"SHADOW_SCALE", "display"},
     {"SHADOW_RANGE", "display"},
@@ -1331,8 +1333,10 @@ static const CfgMeta metas[] = {
     {"AMIIBO_DIR", "", NULL, LIVE},
     // Discord Rich Presence (discord_rpc.c): off by default, the Game tab of the settings menu switches it.
     {"DISCORD_RPC", "0", "0|1", LIVE},
-    {"DISCORD_APP_ID", "1567232599846293504", NULL, LIVE},
+    {"DISCORD_APP_ID", "1582617832770904104", NULL, LIVE},
     {"DISCORD_IMAGE", "totk_512x512", NULL, LIVE},
+    // the art key shown instead while the run plays with ZGW (discord_rpc.c)
+    {"DISCORD_ZGW_IMAGE", "zgw_logo", NULL, LIVE},
     // In-game updates (update.c): off by default, as it downloads from GitHub and rebuilds the game; a start reads it.
     // The General tab switches it, and switching it on starts a download at once.
     {"AUTO_UPDATE", "0", "0|1", LIVE},

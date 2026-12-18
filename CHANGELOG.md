@@ -66,11 +66,23 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **18 more native cheats on game 1.4.3:** comfortable temperature, ignore gloom, instant Sage abilities, faster bow
+  charge, quickfire bow, the Master Sword beam, no slipping while climbing, faster climbing and swimming, dive boost,
+  higher jumps, always run, endless Zonai device time and food effects, shrines, caves and Korok seeds on the map, no
+  Zonai device limit and an instant Blood Moon. 36 of the 37 now work on both versions; free upgrades stays 1.2.1 only.
+- **Discord status shows ZGW:** with Rich Presence on and ZGW switched on, the status shows the ZGW logo
+  (`discord_zgw_image`) and says ZGW.
+- **Setup no longer shows up as another game in Discord:** setup's copy of Ninja is now `bin\totk_ninja.exe`.
+  Discord recognised the old `ninja.exe` as Mark of the Ninja and showed that in your status while setup compiled.
+- **Recursive spin lock on 1.4.3:** waits on the game's recursive spin lock (ten inlined copies, for example
+  main+0xabe808) now pass the spin gate, as the same lock already does on 1.2.1. The 1.4.3 build clears its exclusive
+  reservation (`clrex`) on the retry path, which kept `tools/spin_waits.py` from listing these loops.
 - **Armor sets (Gameplay tab, off by default):** save what Link wears as one of nine named sets and put the next one
   on with one key (F4) or a controller combo, with no game menu; another key (F2) puts back the outfit worn before, so
   a second press swaps back. For a moment after a change a list at the right shows every set with its defense, effects
   and set bonus, and marks pieces no longer in the inventory. A set can also go on by itself in the Depths or at night
-  (21:00 to 5:00), and the outfit before comes back when that ends, unless the player changed clothes meanwhile. The idea comes from TakeyaSaito's Armor Sets mod. Game 1.2.1 and 1.4.3.
+  (21:00 to 5:00), and the outfit before comes back when that ends, unless the player changed clothes meanwhile. The
+  idea comes from TakeyaSaito's Armor Sets mod. Game 1.2.1 and 1.4.3.
 - **Set bonus needs (Gameplay tab):** the set bonus for wearing all three pieces of a series can ask one star on each
   piece, or no upgrade, instead of the game's two stars. Takes effect at the next start. Game 1.2.1 and 1.4.3.
 - **Time of day, weather and a Blood Moon sky (Cheats tab, World):** *Time of day* sets an hour and holds it there
@@ -89,6 +101,11 @@ The latest setup includes the features below. Each dated entry records what chan
   the roof behind the camera, so the sky light took the room for a shaded place in the open. It now leaves alone
   what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors, caves and
   the Depths are unchanged.
+- **Ray tracing's scenery cache no longer darkens caves (experimental, off by default):** with `rt_static_cache`
+  on, the rays meet a cave's own walls, the camera sees no sky at all, and the sky light then took the game's cave
+  light away a second time: an ice cave east of Hateno came out 15 % darker than with ray tracing off. The sky
+  light now fades out where the camera sees less than 15 % of the sky. With the cache off, and outdoors, nothing
+  changes.
 - **1440p texture pack.** **Make a 1440p copy** on the Texture packs tab writes a copy of the HDPacks 4K pack whose
   textures are at most 1440 pixels: 3.7 GB of textures instead of 6.6 GB, about 0.8 GiB of new disk space, and the
   4K pack stays as it is. [Texture packs](docs/mods.md#hd-texture-packs)

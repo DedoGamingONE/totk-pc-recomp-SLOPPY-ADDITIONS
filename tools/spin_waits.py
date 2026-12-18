@@ -16,7 +16,8 @@ A loop counts only when it provably cannot leave by itself. From its head T ever
 within SPIN_WIN bytes after T) runs loads, register and flag arithmetic, direct branches and barriers; no call, SVC,
 system register or event wait; nothing live at T is written in R. Allowed besides: an exclusive add of a constant
 that every path back to T undoes on the same address, a spin lock taken and released on the same address on every
-path, a test loop on a word inside R, and at most SPIN_STORES stores of registers R never writes (fixed values to
+path, a failed attempt on a lock the current thread may hold (Search.try_lock, whose clrex is allowed), a test
+loop on a word inside R, and at most SPIN_STORES stores of registers R never writes (fixed values to
 fixed addresses, so the passes repeat after a few). Sites of the patch table are kept out of regions.
 
 Runs on the development machine (capstone); the table it prints is checked in, so the installer's generator needs
@@ -179,6 +180,9 @@ class Search:
         r = lambda x, i: x.reg_name(x.operands[i].reg)
         plain = lambda x, i: x.operands[i].type == ARM64_OP_MEM and not x.operands[i].mem.index and not x.operands[i].mem.disp
         m0 = l[0].mnemonic
+        t = self.try_lock(a)
+        if t:
+            return t
         if m0 in ('ldxr', 'ldaxr') and None not in l and r(l[0], 0).startswith('w') and plain(l[0], 1):
             base = l[0].operands[1].mem.base
             bn = norm(l[0].reg_name(base))
@@ -204,6 +208,34 @@ class Search:
             bn = norm(l[0].reg_name(l[0].operands[1].mem.base))
             return 'tst', bn, l[:3], 0, 3, {bn}, {norm(r(l[0], 0)), 'nzcv'}
         return None
+
+    def try_lock(self, a):
+        """A failed attempt on a lock that may be held by the current thread (1.4.3's recursive spin lock, main+0xabe808;
+        1.2.1 builds the same lock without the clrex, main+0xfb8ea4), entered at a:
+          ld(a)xr xA,[xN]; cbnz xA,+20; st(l)xr wS,xK,[xN]; cbnz wS,<the load>; mov wF,#1; b +12; mov wF,wzr; clrex
+        -> ('try', ...) as for lock(), standing for the path where the lock is held: the load, wF = 0 and the clrex,
+        which only drops this core's exclusive reservation. The path that takes the lock stores and is no part of the
+        region; the caller tests wF and, when the owner is another thread, goes back to the load."""
+        l = [self.ins(a + 4 * i) for i in range(8)]
+        if None in l or l[0].mnemonic not in ('ldxr', 'ldaxr'):
+            return None
+        r = lambda x, i: x.reg_name(x.operands[i].reg)
+        plain = lambda x, i: x.operands[i].type == ARM64_OP_MEM and not x.operands[i].mem.index and not x.operands[i].mem.disp
+        if not plain(l[0], 1):
+            return None
+        base = l[0].operands[1].mem.base
+        bn = norm(l[0].reg_name(base))
+        imm = lambda x, i: x.operands[i].type == ARM64_OP_IMM and x.operands[i].imm
+        if not (l[1].mnemonic == 'cbnz' and r(l[1], 0) == r(l[0], 0) and l[1].operands[1].imm == a + 24
+                and l[2].mnemonic in ('stxr', 'stlxr') and plain(l[2], 2) and l[2].operands[2].mem.base == base
+                and r(l[2], 1) not in ('wzr', 'xzr') and l[2].operands[1].reg != l[0].operands[0].reg
+                and l[3].mnemonic == 'cbnz' and r(l[3], 0) == r(l[2], 0) and l[3].operands[1].imm == a
+                and l[4].mnemonic == 'mov' and imm(l[4], 1) == 1 and r(l[4], 0).startswith('w')
+                and l[5].mnemonic == 'b' and l[5].operands[0].imm == a + 32
+                and l[6].mnemonic == 'mov' and r(l[6], 0) == r(l[4], 0) and r(l[6], 1) == 'wzr'
+                and l[7].mnemonic == 'clrex'):
+            return None
+        return 'try', bn, l, 0, 8, {bn}, {norm(r(l[0], 0)), norm(r(l[2], 0)), norm(r(l[4], 0))}
 
     @staticmethod
     def store(ins):
@@ -282,7 +314,7 @@ class Search:
                 n = {'kind': 'rmw', 'base': rmw[0], 'k': rmw[1], 'ins': rmw[3], 'uses': {rmw[0]}, 'defs': rmw[2],
                      'succ': [a + 16]}
             elif lk:
-                n = {'kind': lk[0], 'base': lk[1], 'k': {'acq': 1, 'rel': -1, 'tst': 0}[lk[0]], 'ins': lk[2],
+                n = {'kind': lk[0], 'base': lk[1], 'k': {'acq': 1, 'rel': -1, 'tst': 0, 'try': 0}[lk[0]], 'ins': lk[2],
                      'pre': lk[3], 'uses': lk[5], 'defs': lk[6], 'succ': [a + 4 * lk[4]]}
             elif stores and self.store(self.ins(a)):
                 x = self.ins(a)
@@ -308,7 +340,7 @@ class Search:
             nodes[a] = n
             if n['kind'] == 'rmw':
                 inner |= {a + 4, a + 8, a + 12}
-            if n['kind'] in ('acq', 'rel', 'tst'):
+            if n['kind'] in ('acq', 'rel', 'tst', 'try'):
                 inner |= {a + 4 * (i - pre) for i in range(len(n['ins']))} - {a}
             for s in n['succ']:
                 if s == T:
@@ -387,7 +419,7 @@ class Search:
                     more = True
         defs = set().union(*(nodes[a]['defs'] for a in R))
         if any(nodes[a]['kind'] == 'stc' for a in R) and not any(
-                nodes[a]['kind'] in ('rmw', 'acq', 'rel', 'tst') or nodes[a]['ins'][0].mnemonic.startswith('ld')
+                nodes[a]['kind'] in ('rmw', 'acq', 'rel', 'tst', 'try') or nodes[a]['ins'][0].mnemonic.startswith('ld')
                 for a in R):
             return None   # stores and nothing polled
         vary = {a for a in R if nodes[a]['kind'] == 'stc' and nodes[a]['uses'] & defs}
@@ -397,7 +429,7 @@ class Search:
             return None
         if live[T] & defs:
             return None
-        kinds = sorted({nodes[a]['kind'] for a in R} & {'rmw', 'acq', 'rel', 'tst', 'stc'})
+        kinds = sorted({nodes[a]['kind'] for a in R} & {'rmw', 'acq', 'rel', 'tst', 'try', 'stc'})
         return {'T': T, 'R': sorted(R), 'valid': valid, 'size': sum(len(nodes[a]['ins']) for a in R), 'kinds': kinds}
 
     def all(self):
