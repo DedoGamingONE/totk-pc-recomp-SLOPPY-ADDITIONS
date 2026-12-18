@@ -28,7 +28,7 @@ and how to install it.
 | [frame-times.md](frame-times.md) | What the fork's options cost in milliseconds per frame, and how to estimate it for your card |
 
 For defaults see the [tab reference](settings-menu.md) and [example configuration](../totk.ini.example).
-Those pages follow the source branch. The [settings gallery](settings-gallery.md) previews the redesigned menu on `main`.
+Those pages follow the source branch. The [settings gallery](settings-gallery.md) shows all 16 pages and the [ray tracing levels](settings-gallery.md#hardware-ray-tracing).
 
 What is coming next: [ROADMAP.md](../ROADMAP.md). What has shipped: [CHANGELOG.md](../CHANGELOG.md).
 

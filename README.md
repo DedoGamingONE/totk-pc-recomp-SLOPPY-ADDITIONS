@@ -132,11 +132,12 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 </details>
 
-> [!WARNING]
-> Leave **hardware ray tracing off**. The geometry fix in 1.4 addresses missing objects.
-> The Lighting tab marks the feature as broken because [shadows still flicker](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/37).
+> [!TIP]
+> **Hardware ray tracing** is experimental and off by default. On supported GPUs, open
+> **F1 → Lighting → Hardware ray tracing**, choose **Low** and restart. Then switch levels while playing.
+> [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Menu preview** · These screenshots show the redesigned settings on `main`. The 1.5.2 download still uses the previous layout.
+**Settings gallery** · Press **Ctrl+F** to search across all 16 pages.
 
 | [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
@@ -257,7 +258,7 @@ your antivirus on.
 |---|---|
 | **Current release** | [What's in 1.5.2](#whats-in-152) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
-| **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. Leave hardware ray tracing off. |
+| **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
 
 ## What this fork adds
@@ -329,7 +330,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | on |
 | [High-frame-rate fixes](#quality-of-life-and-the-ports-fixes) | `totk.ini` | both | on |
 | [ZGW mod support](#zgw-mod-support), converter and Compendium Patcher | Mods | both | — |
-| Ray tracing (experimental, partly broken) | Lighting | both | off, leave off |
+| [Hardware ray tracing (experimental)](docs/settings-gallery.md#hardware-ray-tracing) | Lighting → Hardware ray tracing | both, supported GPUs | off · Low / Medium / High |
 
 [Browse every tab with screenshots](docs/settings-gallery.md) · [Look up a setting by name](docs/settings-menu.md)
 
@@ -414,7 +415,8 @@ game's picture changes. [Performance](#performance) lists the costs.
 - **Resolution and shadows:** output resolution, render scale, dynamic resolution, shadow map size and reach, grass
   range, each guarded so a combination that would exhaust the game's memory is clamped instead of crashing.
 - **HDR and 10-bit output,** with the menu and HUD kept at their own brightness.
-- **Experimental ray tracing** can cause flickering shadows. Leave it off. [Roadmap](ROADMAP.md#ray-tracing)
+- **Experimental ray tracing** adds contact detail to sun shadows and lets objects cast shadows from placed lights.
+  Medium adds ambient occlusion and sky visibility. High adds bounced sunlight. [Settings and GPU costs](docs/graphics-suite.md#hardware-ray-tracing-experimental)
 
 Every option, its cost and its caveats: [docs/graphics-suite.md](docs/graphics-suite.md).
 
@@ -663,7 +665,9 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 
 ## Known limitations
 
-- **Hardware ray tracing** can produce unstable shadows and light leaks. Leave it off. [Roadmap](ROADMAP.md#ray-tracing)
+- **Hardware ray tracing is experimental.** The controls appear only on GPUs that support ray queries.
+  The published timing tests cover two scenes on one GPU. Start with Low and check frame times on your own system.
+  [What still needs testing](ROADMAP.md#ray-tracing)
 - **The graphics suite costs frame time.** Turn on what you use, one option at a time.
 - **The game's memory is a hard limit.** A high `output_res` with high `shadow_res`/`shadow_scale` and a large
   `grass_range` can exhaust the memory the game boots with. The fork clamps those combinations so they degrade instead

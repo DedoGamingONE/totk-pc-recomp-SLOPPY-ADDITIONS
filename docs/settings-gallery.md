@@ -1,13 +1,12 @@
 # Settings gallery
 
-**Menu preview** · These 16 pages show the redesigned menu on `main`, captured on Windows with game
-**1.2.1** and ZGW. The published **1.5.2** release still uses the previous layout. The theme comparison,
+These 16 pages show the menu from the 1.6.0 development build on Windows with game **1.2.1** and ZGW. The theme comparison,
 Descend conflict and What's new examples show earlier versions.
 
 Press **F1** to open settings. Move between pages with **Q / E** or **L / R**. Select any picture to open
 it at full resolution. Hardware and installed files can change which rows appear.
 
-[Find a setting](#find-a-setting) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
+[Find a setting](#find-a-setting) · [Ray tracing](#hardware-ray-tracing) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -94,7 +93,21 @@ return to 100% for the usual view or raise it up to 400% for thicker fog. Restar
 Change cloud cover, opacity, size or speed, then restart. Set **Cloud speed** to 0% to stop the clouds,
 or enable **Clouds among the sky islands** to move the layer higher.
 
-**Hardware ray tracing (experimental)** is off by default; it adds ray-traced sun shadows and ambient occlusion. [Rows and defaults](settings-menu/lighting.md)
+### Hardware ray tracing
+
+[![Lighting with experimental hardware ray tracing set to High](images/focus/ray-tracing.png)](images/focus/ray-tracing.png)
+
+**Hardware ray tracing (experimental)** is off by default. The section appears only on graphics cards that support
+ray queries. Select a level and restart once to enable it. After that you can change levels while playing.
+
+| Level | What to look for |
+|---|---|
+| **Low** | Sun shadows meet objects more closely. Walls and characters cast shadows from placed lights that have shadows enabled. |
+| **Medium** | Adds ambient occlusion around nearby surfaces. Areas sheltered from the sky, such as under roof eaves, receive less sky light. |
+| **High** | Adds bounce light. A sunlit floor can brighten a nearby wall and tint it with the floor’s colour. |
+
+Use the rows below the level to fine-tune the effects. If the combination no longer matches a preset,
+the level reads **Custom**. [Lighting defaults](settings-menu/lighting.md) · [GPU costs and limitations](graphics-suite.md#hardware-ray-tracing-experimental)
 
 ### Placed lights
 
@@ -131,7 +144,7 @@ Choose **Save user preset** to store both SDR and HDR settings under the next av
 
 Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). Under **Saves**, Quick save and load (game 1.4.3) and the save backups sit together. [Rows and defaults](settings-menu/gameplay--saves.md)
 
-**Travel to map stamps** is available on game 1.2.1 in the preview. Turn it on, then hold the left stick
+**Travel to map stamps** is available on game 1.2.1. Turn it on, then hold the left stick
 click or **Left Ctrl** and press **A** on a map stamp or pin. Press **A** alone to open the stamp menu.
 
 ### Descend conflicts
@@ -226,6 +239,14 @@ when you use the keyboard or click in the window.
 [![Keybinds page](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
 Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. Change **Button layout** on Controls. Remapped face buttons follow the new layout. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+
+### Teleport to the camera
+
+[![Keybinds showing the teleport shortcut and controller combo](images/focus/camera-teleport.png)](images/focus/camera-teleport.png)
+
+Enable **Free camera** under **Camera & photo** and restart. While flying, press **T** or hold **ZL + ZR** and press the bottom face button.
+Link moves to the camera's position and the free camera switches off. Fly close to the ground first
+to avoid fall damage. [Camera controls](controls.md)
 
 ### Place light shortcut
 
