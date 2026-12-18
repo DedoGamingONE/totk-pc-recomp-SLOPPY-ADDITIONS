@@ -286,6 +286,8 @@ static const char *const known[] = {
     "FIRST_PERSON_FOV",
     "FIRST_PERSON_HEIGHT",
     "FIRST_PERSON_HIDE_PLAYER",
+    "FIRST_PERSON_KEY",
+    "FIRST_PERSON_PAD",
     "FIRST_PERSON_VIEW",
     "FIXED_RES_PATCH",
     "FIX_C0",
@@ -870,6 +872,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"HUD_TOGGLE_AUTO", "input"},
     {"HUD_TOGGLE_KEY", "input"},
     {"HUD_TOGGLE_PAD", "input"},
+    {"FIRST_PERSON_KEY", "input"},
+    {"FIRST_PERSON_PAD", "input"},
     {"DOF_MEASURE_KEY", "input"},
     {"DOF_MEASURE_PAD", "input"},
     {"WORLD_LIGHT_KEY", "input"},
@@ -1309,6 +1313,10 @@ static const CfgMeta metas[] = {
     {"HUD_TOGGLE_AUTO", "1", "0|1", LIVE},
     {"HUD_TOGGLE_KEY", "f12", NULL, LIVE},
     {"HUD_TOGGLE_PAD", "none", NULL, LIVE},
+    // input.c / first_person.c first_person_toggle: the key and gamepad combo that turn the first-person camera on
+    // or off (first_person); none by default
+    {"FIRST_PERSON_KEY", "none", NULL, LIVE},
+    {"FIRST_PERSON_PAD", "none", NULL, LIVE},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE},
     // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light

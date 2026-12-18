@@ -2568,6 +2568,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
         {"TOTK_WALK_KEY", UI_MENU_WALK_KEY},
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
+        {"TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
@@ -2595,7 +2596,7 @@ static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
-        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY",
+        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -2641,6 +2642,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
+        {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
@@ -2803,6 +2805,21 @@ static void rows_armor_keys(void) {
         binds_key_row(key, k ? UI_MENU_ARMOR_BACK_KEY : UI_MENU_ARMOR_NEXT_KEY,
                       k ? UI_MENU_ARMOR_BACK_KEY_DESC : UI_MENU_ARMOR_NEXT_KEY_DESC, key_taken(key, note[k], sizeof note[k]));
     }
+}
+
+// The first-person camera's key and combo (first_person.c first_person_toggle), shown while this build has it
+static void rows_first_person_keys(void) {
+    if (!first_person_available()) return;
+    static const char *const combos[] = {"none", "l+r+lstick", "zl+zr+lstick"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_LSTICK));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+             binds_pad_label(PAD_LSTICK));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD, combos, names, 3, UI_MENU_FIRST_PERSON_PAD_DESC,
+                    -1, pad_taken("TOTK_FIRST_PERSON_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY, UI_MENU_FIRST_PERSON_KEY_DESC,
+                  key_taken("TOTK_FIRST_PERSON_KEY", note, sizeof note));
 }
 
 static void row_hud_toggle_key(void) {
@@ -3126,6 +3143,7 @@ static void tab_keybinds(float scale) {
     }
     row_world_light_key();
     rows_armor_keys();
+    rows_first_person_keys();
     {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
@@ -3149,6 +3167,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
