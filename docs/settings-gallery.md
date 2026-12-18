@@ -1,12 +1,14 @@
 # Settings gallery
 
-These 16 pages show the **1.6.0** menu, captured during release preparation on Windows with game **1.2.1** and ZGW. The theme comparison,
-Descend conflict and What's new examples show earlier versions.
+**Playing 1.6.0?** [Open the gallery for your release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.6.0/docs/settings-gallery.md).
+
+The pictures below show the current `main` branch on Windows with game **1.2.1** and ZGW.
+Armor sets, world controls and the 1440p texture copy are **unreleased**.
 
 Press **F1** to open settings. Move between pages with **Q / E** or **L / R**. Select any picture to open
 it at full resolution. Hardware and installed files can change which rows appear.
 
-[Find a setting](#find-a-setting) · [Ray tracing](#hardware-ray-tracing) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
+[Find a setting](#find-a-setting) · [Armor sets](#armor-sets) · [Time and weather](#time-and-weather) · [1440p copy](#make-a-1440p-copy) · [Ray tracing](#hardware-ray-tracing) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -30,8 +32,7 @@ results. You can also search by a shortcut or a phrase like `photo mode`. On lon
 
 [![General showing Open the Companion and Report a problem](images/focus/companion.png)](images/focus/companion.png)
 
-The Companion shortcuts are greyed out in this screenshot because the build was run without Setup. In a setup installation,
-choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
+Choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
 Pick a save and select **Hide done** to see which chests and Koroks remain. Use **Settings** to resize markers,
 show place names or display Korok paths. **Hero's Path** replays your route at 1× to 200× and marks deaths.
 
@@ -147,11 +148,20 @@ Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest 
 **Travel to map stamps** is available on game 1.2.1. Turn it on, then hold the left stick
 click or **Left Ctrl** and press **A** on a map stamp or pin. Press **A** alone to open the stamp menu.
 
+### Armor sets
+
+[![Gameplay and saves with Armor sets on and the first slot empty](images/focus/armor-sets.png)](images/focus/armor-sets.png)
+
+Turn on **Armor sets**, choose one of nine slots under **Set** and select **Save current outfit**.
+Choose a saved outfit to wear it or assign it to the Depths. [Change outfits with F4 and F2](#armor-shortcuts).
+
+**Set bonus needs** is a separate setting. Keep the usual two stars per piece, require one star or
+allow a full matching set with no upgrades. Restart to apply the change.
+
 ### Descend conflicts
 
-[![Descend disabled by the installed Ultimate Ascend mod](images/focus/descend-conflict.png)](images/focus/descend-conflict.png)
-
-A mod that changes the same code takes priority. Here the separate Ultimate Ascend mod replaces built-in Descend.
+If **Descend** is greyed out, select it to see which mod takes priority. For example, Ultimate Ascend
+can replace built-in Descend.
 To use the built-in version, disable the named mod in **Mods** and restart. [Check bindings and logs](controls.md#descend-with-remapped-controls).
 
 ## Camera & photo
@@ -248,6 +258,13 @@ Enable **Free camera** under **Camera & photo** and restart. While flying, press
 Link moves to the camera's position and the free camera switches off. Fly close to the ground first
 to avoid fall damage. [Camera controls](controls.md)
 
+### Armor shortcuts
+
+[![Next armor set on F4 and Previous outfit on F2](images/focus/armor-keys.png)](images/focus/armor-keys.png)
+
+With [Armor sets](#armor-sets) enabled, press **F4** to wear the next saved set. **F2** restores the previous
+outfit. Press it again to swap back. Both controller shortcuts start off.
+
 ### Place light shortcut
 
 [![Keybinds showing the controller and keyboard shortcuts for placing lights](images/focus/place-light-key.png)](images/focus/place-light-key.png)
@@ -275,11 +292,27 @@ Enable or disable a mod, then restart. Higher entries win when two mods replace 
 
 Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the page counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
 
+### Make a 1440p copy
+
+[![Texture packs showing Make a 1440p copy for the installed 4K pack](images/focus/texture-copy.png)](images/focus/texture-copy.png)
+
+Install the HDPacks 4K pack to see **Make a 1440p copy**. When the copy finishes, the 4K pack switches off.
+Restart to load the smaller textures. Keep only one version enabled under **Installed texture packs**.
+[Space requirements and pack switching](mods.md#hd-texture-packs)
+
 ## Cheats
 
 [![Cheats page](images/tabs/cheats.png)](images/tabs/cheats.png)
 
 Native switches start off: 37 on game 1.2.1, 18 on 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
+
+### Time and weather
+
+[![World controls for time of day, weather and the Blood Moon sky](images/focus/weather.png)](images/focus/weather.png)
+
+Under **World**, hold the current time or pick an hour. **Weather** keeps your chosen conditions until
+you switch back to the game's weather. **Blood Moon sky** changes the sky's colour without triggering
+a Blood Moon.
 
 ## Amiibo
 
@@ -307,7 +340,11 @@ On Windows, automatic updates are optional. [Linux updates](../README.md#updatin
 
 ### Menu themes
 
-[![A settings page in the six built-in themes](images/focus/themes.png)](images/focus/themes.png)
+| Default | Zonai | Sheikah |
+|---|---|---|
+| [![Default theme](images/tabs/display.png)](images/tabs/display.png) | [![Zonai theme](images/focus/theme-zonai.png)](images/focus/theme-zonai.png) | [![Sheikah theme](images/focus/theme-sheikah.png)](images/focus/theme-sheikah.png) |
+| **Blood Moon** | **Light** | **Ryan Keijzer** |
+| [![Blood Moon theme](images/focus/theme-blood-moon.png)](images/focus/theme-blood-moon.png) | [![Light theme](images/focus/theme-light.png)](images/focus/theme-light.png) | [![Ryan Keijzer theme](images/focus/theme-rk.png)](images/focus/theme-rk.png) |
 
 Choose **Menu theme** under *Menu background*: Default (black pyramid), Zonai, Sheikah, Blood Moon, Light or Ryan
 Keijzer. The change is immediate and **Reset** returns to Default. **Custom** shows ten colour rows below the theme row;
@@ -327,7 +364,7 @@ Choose **Off** to return to the game view.
 
 [![Read What’s new](images/focus/notes.png)](images/focus/notes.png)
 
-After an update check, select **What's new** to see changes since the installed release. This example uses the 1.4.3 release notes.
+After an update check, select **What's new** to see changes since the installed release. This example shows the 1.6.0 release notes.
 
 ## Advanced
 

@@ -148,7 +148,11 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Lighting → Hardware ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · Press **Ctrl+F** to search across all 16 pages.
+**Settings gallery** · [Released 1.6.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.6.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+
+Press **Ctrl+F** to search across all 16 pages. The screenshots below follow `main`. Preview [armor sets](docs/settings-gallery.md#armor-sets),
+[time and weather](docs/settings-gallery.md#time-and-weather) and [1440p texture copies](docs/settings-gallery.md#make-a-1440p-copy).
+These features are not included in 1.6.0.
 
 | [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
