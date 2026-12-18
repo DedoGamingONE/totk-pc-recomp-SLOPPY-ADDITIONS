@@ -66,6 +66,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **ZGW converter for Linux:** every release now has `ZGW-Converter-x86_64.AppImage` beside the Linux game AppImage.
+  It installs a TKMM merge of ZGW as `mods/ZGW` with the same window, checks and command line as the Windows converter,
+  which needs Windows PowerShell. Steam Deck included.
 - **18 more native cheats on game 1.4.3:** comfortable temperature, ignore gloom, instant Sage abilities, faster bow
   charge, quickfire bow, the Master Sword beam, no slipping while climbing, faster climbing and swimming, dive boost,
   higher jumps, always run, endless Zonai device time and food effects, shrines, caves and Korok seeds on the map, no

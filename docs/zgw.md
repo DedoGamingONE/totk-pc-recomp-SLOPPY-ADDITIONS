@@ -18,7 +18,9 @@ path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, p
   2.7 GB) and starts the game again; see [mods.md#tkmm-archives-tkcl](mods.md#tkmm-archives-tkcl).
 - **Install (no manual copying):** merge your mods in TKMM as usual, unzip the [converter zip][converter-zip],
   double-click `ZGW-GUI.cmd`, pick your TKMM merge folder and your TotK Recomp folder, and press *Install ZGW*. Simple
-  4-step guide with pictures: [tools/zgw/README.md](../tools/zgw/README.md).
+  4-step guide with pictures: [tools/zgw/README.md](../tools/zgw/README.md). On Linux, start the
+  [converter AppImage][converter-appimage] instead
+  ([Linux steps](../tools/zgw/README.md#on-linux-the-appimage)).
 - **A merge is made for one game update:** a 1.2.1 merge will not load on 1.4.3. The converter tells you which update a
   merge is for and warns when it doesn't match the install.
 - **Brazilian Portuguese:** on game **1.4.3**, the setup's `.tkcl` merger merges all 15 shipped languages including
@@ -39,6 +41,7 @@ path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, p
 - Which port builds it works on, and what the build-file patch changes: [supported builds](#which-builds-work).
 
 [converter-zip]: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Converter.zip
+[converter-appimage]: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Converter-x86_64.AppImage
 [patcher-zip]: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Compendium-Patcher.zip
 
 ## It is one mod among several
