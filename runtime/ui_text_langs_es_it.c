@@ -306,6 +306,11 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                  "mod.",
     [UI_MENU_MODS_BAD_NAME] = "El nombre de la carpeta contiene |, que la lista de mods usa entre nombres. Cambia el "
                               "nombre de la carpeta.",
+    [UI_MENU_MODS_PACKED] = "Esto es un archivo comprimido (.zip, .7z o .rar), que el juego no puede leer. "
+                            "Descomprímelo en una carpeta propia dentro de la carpeta mods, de modo que romfs "
+                            "quede directamente en esa carpeta (mods\\NombreDelMod\\romfs); luego saca el archivo"
+                            " comprimido de la carpeta mods y reinicia el juego. Un archivo .tkcl de TKMM es la "
+                            "excepción: va en mods tal cual.",
     [UI_MENU_MODS_MERGE_LATER] = "Este archivo de mod .tkcl aún no está combinado, o la lista de mods cambió. El "
                                  "juego lo combina en el próximo inicio (con una reconstrucción de unos minutos); "
                                  "hasta entonces queda desactivado.",
@@ -2196,6 +2201,11 @@ const char *const text_it[UI_TEXT_COUNT] = {
                                  "questa mod.",
     [UI_MENU_MODS_BAD_NAME] = "Il nome della cartella contiene |, che l'elenco delle mod usa tra i nomi. Rinomina la "
                               "cartella.",
+    [UI_MENU_MODS_PACKED] = "Questo è un archivio compresso (.zip, .7z o .rar), che il gioco non riesce a "
+                            "leggere. Estrailo in una cartella a sé nella cartella mods, in modo che romfs si "
+                            "trovi direttamente in quella cartella (mods\\NomeMod\\romfs), poi sposta l'archivio "
+                            "fuori dalla cartella mods e riavvia il gioco. Un file .tkcl di TKMM fa eccezione: va"
+                            " in mods così com'è.",
     [UI_MENU_MODS_MERGE_LATER] = "Questo archivio mod .tkcl non è ancora unito, oppure l'elenco delle mod è cambiato. "
                                  "Il gioco lo unisce al prossimo avvio (con una ricostruzione di qualche minuto); "
                                  "fino ad allora resta disattivato.",
@@ -4099,6 +4109,10 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheats: %d. Zet ze aan op het tabblad Cheats.",
     [UI_MENU_MODS_CHEATS_FILE] = "Cheats voor deze spelversie worden bij de start gelezen uit cheats\\%s in deze mod.",
     [UI_MENU_MODS_BAD_NAME] = "De mapnaam bevat |, dat de modlijst tussen namen gebruikt. Hernoem de map.",
+    [UI_MENU_MODS_PACKED] = "Dit is een ingepakt archief (.zip, .7z of .rar), dat de game niet kan lezen. Pak het"
+                            " uit in een eigen map in de map mods, zodat romfs direct in die map staat "
+                            "(mods\\ModNaam\\romfs), haal daarna het archief uit de map mods en start de game "
+                            "opnieuw. Een TKMM-.tkcl-bestand is de uitzondering: dat gaat zoals het is in mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Dit .tkcl-modarchief is nog niet samengevoegd, of de modlijst is gewijzigd. Het "
                                  "spel voegt het samen bij de volgende start (met een herbouw van enkele minuten); "
                                  "tot dan blijft het uit.",

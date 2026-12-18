@@ -596,6 +596,7 @@ int probe_mods(void) {
     char ips[160];
     snprintf(ips, sizeof ips, "M/atmosphere/exefs_patches/x/%s.ips", *mods_main_build_id() ? mods_main_build_id() : "0");
     put(root, ".texpack-import-123/romfs/TexToGo/pending.txtg");
+    put(root, "N.zip");   // a packed archive: listed with MOD_PACKED, nothing in it used
     put(root, ips);
 
     cfg_set("TOTK_MODS_DIR", root);
@@ -604,16 +605,16 @@ int probe_mods(void) {
     mods_scan();
 
     static const char *const order[] = {"B", "A", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
-                                        "Ultra \xD0\x96"};
+                                        "N.zip", "Ultra \xD0\x96"};
     enum { N = sizeof order / sizeof *order };
-    CHECK(mods_count() == N, "fourteen mod folders");
+    CHECK(mods_count() == N, "fourteen mod folders and a packed archive");
     int in_order = mods_count() == N;
     for (int i = 0; in_order && i < N; i++) in_order = EQ(mods_at(i)->name, order[i]);
     CHECK(in_order, "order: mods_order first, the rest by name");
     if (mods_count() == N && in_order) {
         ModInfo *a = mods_at(1), *b = mods_at(0), *c = mods_at(2), *d = mods_at(3), *e = mods_at(4), *f = mods_at(5),
                 *g = mods_at(6), *hm = mods_at(7), *im = mods_at(8), *jm = mods_at(9), *km = mods_at(10),
-                *lm = mods_at(11), *mm = mods_at(12), *u = mods_at(13);
+                *lm = mods_at(11), *mm = mods_at(12), *zm = mods_at(13), *u = mods_at(14);
         CHECK(hm->kind == (MOD_ROMFS | MOD_SUBSDK) && hm->problem == MOD_PLUGIN, "RomFS + subsdk plugin: unusable");
         CHECK(im->kind == (MOD_ROMFS | MOD_SUBSDK) && im->problem == MOD_PLUGIN, "RomFS + replaced exefs/main");
         CHECK(ends_with(b->romfs, "B/atmosphere/contents/0100F2C0115B6000/romfs"), "Atmosphere RomFS root");
@@ -632,12 +633,13 @@ int probe_mods(void) {
               "cheats-only mod");
         CHECK(km->kind == MOD_ROMFS && km->problem == MOD_OK && ends_with(km->romfs, "K/romfslite"), "TKMM romfslite");
         CHECK(lm->kind == (MOD_ROMFS | MOD_CHEATS) && lm->problem == MOD_OK, "RomFS + cheats, main.npdm is no code");
+        CHECK(zm->kind == 0 && zm->problem == MOD_PACKED && !zm->romfs[0], "a .zip is listed as packed, not read");
         CHECK(u->kind == MOD_ROMFS && ends_with(u->romfs, "Ultra \xD0\x96/romfs"), "Unicode folder name");
         CHECK(!mods_changed(), "nothing changed after the scan");
 
         mods_move(1, -1);
         CHECK(EQ(mods_at(0)->name, "A") && EQ(mods_at(1)->name, "B"), "move up");
-        CHECK(EQ(cfg_get("TOTK_MODS_ORDER"), "A|B|C|D|E|F|G|H|I|J|K|L|M|Ultra \xD0\x96"),
+        CHECK(EQ(cfg_get("TOTK_MODS_ORDER"), "A|B|C|D|E|F|G|H|I|J|K|L|M|N.zip|Ultra \xD0\x96"),
               "order written without the gone name");
         mods_move(0, -1);
         CHECK(EQ(mods_at(0)->name, "A"), "move up at the top does nothing");
