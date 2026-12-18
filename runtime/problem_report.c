@@ -328,6 +328,27 @@ static void read_log(Str *out) {
     free(buf);
 }
 
+// logs/update-fail.log (update.c, installer/selfupdate.py log_failure), beside the log: why in-game updates failed.
+// Capped at 256 KiB by its writers; the last UPD_MAX bytes are taken, from a line start. 0 when there is none.
+static int read_update_log(Str *out) {
+    enum { UPD_MAX = 256 << 10 };
+    const char *log = rt_log_path();
+    char path[PLAT_PATH_MAX + 32];
+    const char *cut = log ? strrchr(log, '/') : NULL;
+    const char *cut2 = log ? strrchr(log, '\\') : NULL;
+    if (cut2 > cut) cut = cut2;
+    if (!cut || (size_t)(cut - log) + sizeof "/update-fail.log" > sizeof path) return 0;
+    snprintf(path, sizeof path, "%.*s/update-fail.log", (int)(cut - log), log);
+    uint64_t n = 0;
+    char *text = (char *)plat_file_read(path, &n);
+    if (!text) return 0;
+    size_t from = n > UPD_MAX ? (size_t)n - UPD_MAX : 0;
+    while (from && from < n && text[from - 1] != '\n') from++;
+    redact(out, text + from, (size_t)n - from);
+    free(text);
+    return 1;
+}
+
 // ---------------------------------------------------------------- the report
 static volatile int32_t g_busy;
 static volatile int g_from_menu;
@@ -373,7 +394,8 @@ static const char g_readme[] =
     "screenshot.jpg    the picture at full size when the report was saved\n"
     "frametimes.tsv    every frame of the last seconds: how long it took and how long it waited for shaders\n"
     "inputs.tsv        the controller input of the last seconds, one line per change\n"
-    "log.txt           the log of this run (start and end when it is long)\n\n"
+    "log.txt           the log of this run (start and end when it is long)\n"
+    "update-fail.log   why in-game updates failed, when one ever did (logs/update-fail.log)\n\n"
     "Privacy: the Windows user name and the computer name are replaced by <user> and <computer> in the text files.\n"
     "The report holds no keys, saves or game files. The video and the screenshot show the game as you saw it.\n";
 
@@ -474,6 +496,8 @@ static void report_main(void *arg) {
                  in[i].sl[1], in[i].sr[0], in[i].sr[1]);
     }
     read_log(&log);
+    Str upd = {0};
+    int has_upd = read_update_log(&upd);
 
     // the screenshot, then as much of the video, newest last, as the size limit leaves
     uint8_t *jpg = NULL;
@@ -486,7 +510,7 @@ static void report_main(void *arg) {
         }
         free(shot);
     }
-    size_t fixed = 4096 + rep.n / 3 + fts.n / 3 + ins.n / 3 + log.n / 3 + jpg_n;   // text deflates to about a fifth
+    size_t fixed = 4096 + rep.n / 3 + fts.n / 3 + ins.n / 3 + log.n / 3 + upd.n / 3 + jpg_n;   // text deflates to about a fifth
     size_t room = ZIP_LIMIT > fixed + 65536 ? ZIP_LIMIT - fixed - 65536 : 0;
     int first = nvid;
     size_t vbytes = 0;
@@ -514,7 +538,7 @@ static void report_main(void *arg) {
     if (avi) s_printf(&rep, "\n## Video\nframes: %d\nseconds: %.1f\nsize: %dx%d\ndropped_for_size: %d\n", nb, vid_s, vw, vh, first);
     else s_printf(&rep, "\n## Video\nnone\n");
 
-    PackEntry e[9];
+    PackEntry e[10];
     int ne = 0;
     e[ne++] = (PackEntry){"README.txt", g_readme, sizeof g_readme - 1, 1};
     e[ne++] = (PackEntry){"report.txt", rep.p ? rep.p : "", rep.n, 1};
@@ -524,6 +548,7 @@ static void report_main(void *arg) {
     e[ne++] = (PackEntry){"frametimes.tsv", fts.p ? fts.p : "", fts.n, 1};
     e[ne++] = (PackEntry){"inputs.tsv", ins.p ? ins.p : "", ins.n, 1};
     e[ne++] = (PackEntry){"log.txt", log.p ? log.p : "", log.n, 1};
+    if (has_upd) e[ne++] = (PackEntry){"update-fail.log", upd.p ? upd.p : "", upd.n, 1};
     size_t zip_n = 0;
     uint8_t *zip = pack_zip(e, ne, &now, &zip_n);
 
@@ -549,7 +574,7 @@ static void report_main(void *arg) {
     }
     for (int i = 0; i < nvid; i++) free(vid[i].jpg);
     free(vid), free(blobs), free(avi), free(jpg), free(zip), free(ft), free(in);
-    free(rep.p), free(sys.p), free(fts.p), free(ins.p), free(vfs.p), free(log.p);
+    free(rep.p), free(sys.p), free(fts.p), free(ins.p), free(vfs.p), free(log.p), free(upd.p);
     plat_xchg32(&g_busy, 0);
 }
 

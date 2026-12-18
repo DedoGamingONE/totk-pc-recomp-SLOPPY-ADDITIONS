@@ -224,7 +224,9 @@ The following steps apply to Windows.
 from your install's own copy of the setup tools (`build-kit`): usually a few tens of MB, not the whole download. The
 game closes, the setup window installs the update and starts the game again. Turn on *Automatic updates* to have every
 start check and download in the background; the start after a download installs it. *What's new* under *Updates*
-lists the changes of every release since yours, newest first, and the first start after an update points to it.
+lists the changes of every release since yours, newest first, and the first start after an update points to it. When an
+update fails, `logs/update-fail.log` in the game folder says why; attach it (or a Ctrl+F8 problem report, which
+includes it) when you ask for help.
 
 <img src="docs/images/tabs/general.png" width="560" alt="The General page: language, menu background, Companion and Updates">
 

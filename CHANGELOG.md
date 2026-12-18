@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
+  the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
+  never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
+  Ctrl+F8 problem report includes it.
 - **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
   moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
   The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
