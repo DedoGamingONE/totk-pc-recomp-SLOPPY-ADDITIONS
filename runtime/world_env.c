@@ -40,7 +40,8 @@
 #include "world_env.h"
 
 #define REAPPLY_READS 60   // about a second at the game's pad read rate
-#define PLAYER_READS 30    // frame_player_actor walks the scene's actor list: not on every read
+#define PLAYER_READS 30
+#define TIME_SETTLE_US 2000000   // two seconds of play after a new world before its hour is set    // frame_player_actor walks the scene's actor list: not on every read
 
 static const struct Game {
     uint64_t world_slot, set_time, set_weather, reset_weather, set_blood, reset_blood;
@@ -87,10 +88,12 @@ static struct {
     uint64_t seen;     // frame_player_actor at the last look (every PLAYER_READS reads)
     uint64_t player;   // the Link the settings were applied for: another one means a new world
     int time, weather; // what was asked last (TIME_GAME / WEATHER_GAME: nothing)
+    int time_due;      // a new world: the hour waits until the world has run TIME_SETTLE_US
+    int64_t fresh_us;  // frame_step_world_us when the new world was seen (-1: before the first world clock)
     float blood;       // 0: nothing asked
     int hold;          // world_time_hold switched on by us
     unsigned version;  // cfg_version when the hold was last switched
-} st = {0, 0, 0, TIME_GAME, WEATHER_GAME, 0.f, 0, ~0u};
+} st = {0, 0, 0, TIME_GAME, WEATHER_GAME, 0, -1, 0.f, 0, ~0u};
 
 // setTime and setBloodyMoonRate take their value in s0: rt_call passes x registers only, so it goes into v0 first. The
 // whole Cpu is put back afterwards, as the reading thread's guest code expects its registers as it left them.
@@ -106,11 +109,22 @@ static void apply(Cpu *c, const struct Game *g, uint64_t world, int fresh) {
     float blood = want_blood();
     int reapply = st.reads % REAPPLY_READS == 0;
 
-    if (time >= 0 && (fresh || time != st.time)) {
-        call_float(c, g->set_time, world, (float)time * 3600.f);
-        rt_log("world: time set to %02d:00 and held", time);
+    // A new world sets its own time from the save as it starts running, after Link is already there: the hour is
+    // asked once TIME_SETTLE_US of world time has passed since then (frame_step_world_us counts only running play).
+    int64_t now = frame_step_world_us();
+    if (fresh) st.time_due = 1, st.fresh_us = now;
+    if (st.time_due && st.fresh_us < 0) st.fresh_us = now;   // the first world: counted from its clock's start
+    if (st.time_due && st.fresh_us >= 0 && now - st.fresh_us >= TIME_SETTLE_US) {
+        st.time_due = 0;
+        st.time = TIME_GAME;   // so the hour below counts as a change and is asked
     }
-    st.time = time;
+    if (!st.time_due) {
+        if (time >= 0 && time != st.time) {
+            call_float(c, g->set_time, world, (float)time * 3600.f);
+            rt_log("world: time set to %02d:00 and held", time);
+        }
+        st.time = time;
+    }
 
     if (weather != WEATHER_GAME && (fresh || reapply || weather != st.weather)) {
         // immediate on a change, so the menu's pick shows at once; the periodic asks fade as the game's own would
