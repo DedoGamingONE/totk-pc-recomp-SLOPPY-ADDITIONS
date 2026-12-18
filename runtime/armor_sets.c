@@ -477,7 +477,7 @@ static int auto_set(int when) {
     int d = -1;
     plat_mutex_lock(&lock);
     for (int k = 0; k < ARMOR_SETS && d < 0; k++)
-        if (state.sets[k].used && state.sets[k].set.automatic == when) d = k;
+        if (state.sets[k].used && state.sets[k].set.automatic == when && armor_auto_offered(when)) d = k;
     plat_mutex_unlock(&lock);
     return d;
 }
