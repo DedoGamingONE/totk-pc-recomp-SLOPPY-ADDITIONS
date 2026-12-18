@@ -25,6 +25,7 @@ typedef struct {
     char name[ARMOR_TEXT];
     char series[32];        // the game's series word (Rito, Climb): pieces of one series make a set
     int defense, rank;      // rank 1 is not upgraded, 2..5 are one to four stars
+    int bonus;              // ActivateSetBonus: counts toward its series' set bonus (from two stars on in the game's data)
     int nfx;
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
 } ArmorPiece;

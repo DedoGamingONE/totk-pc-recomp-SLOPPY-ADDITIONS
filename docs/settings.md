@@ -149,6 +149,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `test_pad_stall` | `<ms>,<s>` makes one update of the `test_pad` gamepad take ms milliseconds every s seconds, as SDL's device detection does when a controller connects or drops. | Only with `test_pad`; checks that no frame waits for a slow SDL gamepad call. | Caution |
 | `test_prepare_shaders` | `1` translates every recorded shader on all usable CPUs during start. | Start takes longer and fills the shader cache folder; the CPU is fully used while it runs. | Caution |
 | `durability_numbers` (default `0`) | `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). [More](#durability_numbers) | Off: the stock strip and the game's own loads. | Safe |
+| `full_set_bonus` (default `0`) | `1` gives a series' set bonus for all three pieces worn at any upgrade level, not only from two stars on (QOL tab). [More](#full_set_bonus) | Off: the game's rule, two stars or more on each piece. | Safe |
 | `armor_sets` (default `0`) | `1` saves outfits as nine sets put on again with one key, with a list of their defense, effects and set bonus, and a set that can go on by itself in the Depths. [More](#armor_sets) | Off: no keys, list or automatic wearing; saved sets stay. | Safe |
 | `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
@@ -160,6 +161,10 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). It switches the `durability_numbers` patch set: the durability read hook (main+0x835F58 on 1.2.1, main+0x2829F4 on 1.4.3) keeps the equipped item's live count and pouch handle, and hovered offsets are read from GameData on the game thread (`runtime/m1_wear.c`). Game versions 1.2.1 and 1.4.3; on 1.1.0 it does nothing. Nothing is drawn while `cheat_durability` is on (the cheat owns the same sites).
 
 **Effect of changing it.** Off: the stock strip and the game's own loads.
+
+#### `full_set_bonus`
+
+`1` gives a series' set bonus (the Rito set's cold immunity, the Climbing set's cheaper wall jumps) when Link wears all three pieces of that series, whatever their upgrade level. The game grants it only when every piece has ArmorParam's `ActivateSetBonus`, which the armour data sets from two stars on. It switches the `full_set_bonus` patch set: one site at the end of the game's ArmorParam reader (main+0x14ed0c8 on 1.2.1, main+0x9fc9a8 on 1.4.3) sets that flag on every piece read while the set is on (`runtime/armor_sets.c` host_set_bonus). The game reads the armour it has when it starts and keeps it, so a change takes effect at the next start (a switch while the game runs reaches only armour read later). Game versions 1.2.1 and 1.4.3. The armor sets list counts the bonus the same way.
 
 #### `armor_sets`
 

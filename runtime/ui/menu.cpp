@@ -863,6 +863,21 @@ static void test_apply_sets(uint64_t frame) {
             snprintf(key, sizeof key, "TOTK_%s", t.key + 10);
             opt_test_pick(key, t.value);
         }
+        else if (!strcmp(t.key, "TOTK_ARMOR_TEST")) {
+            // the armor sets' menu rows without the menu: save:N, wear:N, clear:N, auto:N:never|depths,
+            // name:N:<text> (N 1..9; a value cannot hold a comma or a semicolon), next, back
+            int n = 0, used = 0;
+            char what[16] = "";
+            sscanf(t.value, "%15[a-z]%n", what, &used);
+            const char *rest = t.value + used;
+            if (*rest == ':') n = atoi(rest + 1) - 1, rest = strchr(rest + 1, ':');
+            if (!strcmp(what, "save")) armor_sets_save(n);
+            else if (!strcmp(what, "wear")) armor_sets_wear(n);
+            else if (!strcmp(what, "clear")) armor_sets_clear(n);
+            else if (!strcmp(what, "name")) armor_sets_name(n, rest ? rest + 1 : "");
+            else if (!strcmp(what, "auto")) armor_sets_auto(n, rest && !strcmp(rest + 1, "depths") ? ARMOR_AUTO_DEPTHS : ARMOR_AUTO_NEVER);
+            else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
+        }
         else if (!strcmp(t.key, "TOTK_PROF_PIN")) menu_prof_pin_baseline();
         else if (!strcmp(t.key, "TOTK_PROF_CSV")) menu_prof_export_csv();
         else if (!strcmp(t.key, "TOTK_PROF_SHOT")) {
@@ -3381,9 +3396,10 @@ static void qol_apply(void) {
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
+        {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods.c descend_apply); otherwise its set stays off whatever the row says
@@ -3402,7 +3418,8 @@ static void qol_apply(void) {
 // The line under a set's name: defense, effects (each once) and the set bonus when the three pieces earn it.
 static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
     ArmorPiece pc[ARMOR_PARTS];
-    int defense = 0, n = 0, same = 1, ranked = 1;
+    // with the full set bonus row on, every piece counts (armor_sets.c host_set_bonus)
+    int defense = 0, n = 0, same = 1, ranked = 1, any_rank = cfg_bool("TOTK_FULL_SET_BONUS");
     const char *seen[ARMOR_PARTS * ARMOR_FX];
     char fx_buf[ARMOR_PARTS * ARMOR_FX][48];
     std::string line;
@@ -3414,7 +3431,7 @@ static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
         armor_piece(ss->set.actor[p], &pc[p]);
         if (pc[p].defense > 0) defense += pc[p].defense;
         if (!pc[p].series[0] || (p && (!ss->set.actor[0][0] || strcmp(pc[p].series, pc[0].series)))) same = 0;
-        if (pc[p].rank < 3) ranked = 0;
+        if (!pc[p].bonus && !any_rank) ranked = 0;
         for (int f = 0; f < pc[p].nfx; f++) {
             bool dup = false;
             for (int k = 0; k < n; k++) dup = dup || !strcmp(seen[k], pc[p].fx[f]);
@@ -3506,6 +3523,8 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("dream_home") >= 0)
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
+    if (rt_patch_set("full_set_bonus") >= 0)
+        opt_toggle("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, UI_MENU_FULL_SET_BONUS_DESC);
     if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
     // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
     // not mapped yet, so the row shows on 1.2.1 only

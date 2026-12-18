@@ -1574,3 +1574,8 @@ site world_time_hold main 68c15c bd403e69 1e2703e9   # ldr s9, [x19, #0x3c] -> f
 # outfits through GameData, as the inventory does.
 set armor_sets TOTK_ARMOR_SETS 0
 site armor_sets main b9e5fc aa1303e0 94bd0619   # mov x0, x19 (the sead main loop at 0xb9e5e8) -> page+0xe60
+
+# Full set bonus (patches-v121.txt): the 1.4.3 ArmorParam reader is main+0x9fc004 (found by its "ActivateSetBonus"
+# field name; the same field offsets, this+0x16c), and every path ends at the same `mov w0, w21` with x20 = the param.
+set full_set_bonus TOTK_FULL_SET_BONUS 0
+site full_set_bonus main 9fc9a8 2a1503e0 94c38d32   # mov w0, w21 -> bl page+0xe70

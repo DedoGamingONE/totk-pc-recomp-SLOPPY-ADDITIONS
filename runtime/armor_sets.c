@@ -527,10 +527,22 @@ static void host_frame(Cpu *c) {
     c->x[0] = c->x[19];
 }
 
+// The full set bonus (patch set full_set_bonus, the QOL row TOTK_FULL_SET_BONUS): the end of the game's ArmorParam
+// reader (1.2.1 main+0x14ed0c8, 1.4.3 main+0x9fc9a8), `mov w0, w21` with x20 = the param being read. The game grants
+// a series' set bonus when all three worn pieces have ActivateSetBonus (param+0x16c), which the armour data sets from
+// two stars on; this sets it for every piece read while the set is on. A piece of no series still earns nothing, since
+// the set bonus list names series only.
+#define ARMOR_PARAM_SET_BONUS 0x16c
+static void host_set_bonus(Cpu *c) {
+    c->x[0] = (uint32_t)c->x[21];   // the replaced instruction
+    if (c->x[20]) *(volatile uint8_t *)(uintptr_t)(c->x[20] + ARMOR_PARAM_SET_BONUS) = 1;
+}
+
 __attribute__((constructor)) static void armor_sets_register(void) {
     game = rt_game_version == 143 ? &g143 : rt_game_version == 121 ? &g121 : 0;
     if (!game) return;
     rt_register_host(RT_PATCH_PAGE + 0xe60, host_frame);
+    rt_register_host(RT_PATCH_PAGE + 0xe70, host_set_bonus);
 }
 
 #else

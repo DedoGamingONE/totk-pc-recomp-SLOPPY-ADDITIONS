@@ -8,8 +8,8 @@
 //   own whose table names the one it upgrades as $parent (Work/Component/ArmorParam/<parent>.game__component__
 //   ArmorParam.gyml) and holds only what differs; Default is the root every chain ends at.
 // - GameParameter/SeriesArmorEffectParamList/Default.game__equipment__SeriesArmorEffectParamList.bgyml: each series'
-//   set bonus (SeriesArmorEffectList: {SeriesName, ArmorEffect}). The game grants it with all three pieces of a series
-//   at two stars or more (rank 3).
+//   set bonus (SeriesArmorEffectList: {SeriesName, ArmorEffect}). The game grants it when all three pieces are of one
+//   series and each has ActivateSetBonus (a bool the data sets from two stars on, rank 3; inherited through $parent).
 // - Mals/<locale>.Product.<n>.sarc.zs member ActorMsg/PouchContent.msbt: <actor>_Name, the name the inventory shows.
 #include <stdint.h>
 #include <stdio.h>
@@ -27,7 +27,7 @@
 int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // camera_speed.c
 
 // ---- BYML v7 (little endian), only what these tables use: dictionaries, arrays, strings and integers
-enum { BY_STR = 0xa0, BY_ARRAY = 0xc0, BY_DICT = 0xc1, BY_TABLE = 0xc2, BY_INT = 0xd1, BY_UINT = 0xd3 };
+enum { BY_STR = 0xa0, BY_ARRAY = 0xc0, BY_DICT = 0xc1, BY_TABLE = 0xc2, BY_BOOL = 0xd0, BY_INT = 0xd1, BY_UINT = 0xd3 };
 
 typedef struct {
     const uint8_t *p;
@@ -207,7 +207,7 @@ static const char *name_of(const char *actor) {
 static int piece_read(const char *actor, ArmorPiece *pc) {
     char cur[ARMOR_ACTOR];
     snprintf(cur, sizeof cur, "%s", actor);
-    int have_def = 0, have_rank = 0, have_series = 0, have_fx = 0, found = 0;
+    int have_def = 0, have_rank = 0, have_series = 0, have_fx = 0, have_bonus = 0, found = 0;
     for (int depth = 0; depth < 8 && cur[0] && strcmp(cur, "Default"); depth++) {
         char rel[160], member[200];
         snprintf(rel, sizeof rel, "Pack/Actor/%s.pack.zs", cur);
@@ -226,6 +226,8 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
             pc->defense = (int)v, have_def = 1;
         if (!have_rank && byml_get(&b, b.root, "Rank", &t, &v) && (t == BY_INT || t == BY_UINT))
             pc->rank = (int)v, have_rank = 1;
+        if (!have_bonus && byml_get(&b, b.root, "ActivateSetBonus", &t, &v) && t == BY_BOOL)
+            pc->bonus = v != 0, have_bonus = 1;
         const char *s = byml_str(&b, b.root, "SeriesName");
         if (!have_series && s) snprintf(pc->series, sizeof pc->series, "%s", s), have_series = 1;
         if (!have_fx) {
@@ -242,7 +244,7 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
             cur[dot - slash - 1] = 0;
         }
         free(pack);
-        if (have_def && have_rank && have_series && have_fx) break;
+        if (have_def && have_rank && have_series && have_fx && have_bonus) break;
     }
     if (!have_rank) pc->rank = 1;
     if (!have_def) pc->defense = found ? 0 : -1;

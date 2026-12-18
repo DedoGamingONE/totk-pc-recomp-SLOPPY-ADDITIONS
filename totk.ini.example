@@ -1286,6 +1286,9 @@
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
 # game runs take effect at once.
 # durability_numbers = 0
+# Set bonus without upgrades: wearing all three pieces of a series gives its set bonus at any upgrade level, not only
+# from two stars on. Takes effect at the next start. Game versions 1.2.1 and 1.4.3.
+# full_set_bonus = 0
 # Armor sets: what Link wears (head, body, legs) is saved as one of nine sets in the menu (Gameplay > Armor sets) and
 # put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
