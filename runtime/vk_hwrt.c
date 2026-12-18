@@ -26,6 +26,7 @@
 #include "vk_rec.h"
 #include "vk_rt_mat.h"
 #include "vk_rt_mv.h"
+#include "vk_rt_probes.h"
 #include "vk_rt_scene.h"
 #include "vk_scene.h"
 #include "vk_wlight.h"
@@ -45,6 +46,9 @@
 #define HWRT_TRI_META_BYTES ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 4ull)  // per-tri flags + mat_id
 // How far a sky ray looks for something between a surface and the sky, in metres (hwrt_trace.comp sky_visibility)
 #define HWRT_SKY_REACH_M    40
+// The counters the compute passes write and the next frame reads back: the trace's 20 values (hwrt_trace.comp
+// RtStats) and the probes' eight after them (vk_rt_probes.h)
+#define HWRT_STATS_BYTES    (RT_PROBE_STATS_OFF + RT_PROBE_STATS_BYTES)
 
 typedef struct {
     int mode;         // startup-constant: 0=off, 1=rtao, 2=shadows, 3=both
@@ -62,6 +66,7 @@ typedef struct {
     int lights;       // 0|1 placed lights get ray-traced shadows (live, default 1)
     float sky;        // 0..1 how much of its ambient light a place with no sky loses (live, hwrt_sky percent)
     int gi;           // 0|1 the GI probe (hwrt_gi), which takes the sky visibility's channel while it is on
+    float rtgi;       // the bounce light of the world probes as a factor (live, rtgi percent; 0: off)
 } HwrtSnap;
 
 // TOTK_HWRT_AB names one change the B blocks of an A/B run (TOTK_AB, perf.c rt_ab) make to the settings, so that one
@@ -146,7 +151,7 @@ static HwrtSnap read_snap(void) {
             int dbg = (int)cfg_double("TOTK_HWRT_DEBUG");
             // 20, not 10: the temporal and GI diagnostics are numbered 12..17, and this clamp silently turned every one of them
     // into view 10 - which is why six attempts to look at a diagnostic showed a plausible picture of something else.
-    s->debug = dbg < 0 ? 0 : dbg > 24 ? 24 : dbg;
+    s->debug = dbg < 0 ? 0 : dbg > 28 ? 28 : dbg;
             const char *av = cfg_value("TOTK_RT_ALPHA_TEST");
             s->alpha_test = av && *av ? (atoi(av) != 0) : 1;
             s->alpha_cut = clampf((float)cfg_double("TOTK_RT_ALPHA_CUT"), 0.0f, 100.0f) / 100.0f;
@@ -178,6 +183,8 @@ static HwrtSnap read_snap(void) {
             const char *kv = cfg_value("TOTK_HWRT_SKY");
             s->sky = kv && *kv ? clampf((float)atof(kv), 0.0f, 100.0f) / 100.0f : 0.6f;
             s->gi = cfg_double("TOTK_HWRT_GI") > 0.5;
+            // Light the sun puts on one surface and that surface passes on: the world light probes (vk_rt_probes.c)
+            s->rtgi = clampf((float)cfg_double("TOTK_RTGI"), 0.0f, 300.0f) / 100.0f;
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
         }
@@ -261,6 +268,21 @@ static struct {
     uint32_t sky_applied, sky_missed;
     float cam_sky;      // the share of the sky the camera itself sees, smoothed (trace_frame); cam_sky_ok: measured
     int cam_sky_ok;
+    // The bounce light (rtgi): what the last trace_frame left for the probes' rays (the frame's triangle count, whether
+    // static cells are traced, its depth and albedo views, where its material records start), the probes' counters
+    // read back, and a block bound in the probes' place while they are off.
+    uint32_t tr_tris;
+    int tr_cells;
+    VkImageView tr_depth, tr_alb;
+    float tr_rec_base;
+    uint32_t probe_stats[RT_PROBE_STATS_BYTES / 4];
+    uint32_t gi_applied;
+    VkBuffer none_ubo;
+    VmaAllocation none_alloc;
+    VkImage none_vox;          // one voxel that stands in for the probes' colour cache
+    VmaAllocation none_vox_alloc;
+    VkImageView none_vox_view;
+    int none_vox_fresh;        // its layout is still undefined
     int lvis_logged;
     VkImageView res_view;
     uint32_t sun_applied, sun_missed;   // since the last log line: frames in the sunlight term, frames that fell back
@@ -475,10 +497,10 @@ static int init_hwrt(VkCtx *c) {
                   VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                   VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                   VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0, &H.xfb_buf, &H.xfb_alloc, NULL) ||
-        !make_buf(c, 80,
+        !make_buf(c, HWRT_STATS_BYTES,
                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                   VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0, &H.stats_buf, &H.stats_alloc, NULL) ||
-        !make_buf(c, 80,
+        !make_buf(c, HWRT_STATS_BYTES,
                   VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                   VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
                   VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
@@ -496,7 +518,7 @@ static int init_hwrt(VkCtx *c) {
         rt_log("vk_hwrt: failed to allocate XFB/RT vertex buffers");
         return 0;
     }
-    if (H.readback_ptr) memset(H.readback_ptr, 0, 80);
+    if (H.readback_ptr) memset(H.readback_ptr, 0, HWRT_STATS_BYTES);
     H.rt_vert_addr = buf_bda(c, H.rt_vert_buf);
 
     // Phase 10B: the bindless material heap must exist before the trace layout is created; without it the cutout has no
@@ -835,7 +857,7 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
         VkDeviceSize dirty = H.xfb_cleared_once ? H.xfb_cursor : HWRT_XFB_BYTES;
         H.xfb_cleared_once = 1;
         if (dirty) vkCmdFillBuffer(ex->cb, H.xfb_buf, 0, dirty, 0);
-        vkCmdFillBuffer(ex->cb, H.stats_buf, 0, 80, 0);
+        vkCmdFillBuffer(ex->cb, H.stats_buf, 0, HWRT_STATS_BYTES, 0);
         mem_barrier(ex->cb,
                     VK_PIPELINE_STAGE_2_TRANSFER_BIT,
                     VK_ACCESS_2_TRANSFER_WRITE_BIT,
@@ -986,8 +1008,11 @@ static int hwrt_begin(const VkExecJob *j, HwrtSnap *out) {
 }
 
 // The views the sky visibility is applied in: the picture, the checkerboard, and the two views of the terms the
-// passes before the composite write (22 no direct sun, 24 no ambient light). Every other view overwrites the scene.
-static int sky_view(const HwrtSnap *s) { return s->debug == 0 || s->debug == 20 || s->debug == 22 || s->debug == 24; }
+// passes before the composite write (22 no direct sun, 24 no ambient light, 25 the bounce light in the ambient
+// light's place). Every other view overwrites the scene.
+static int sky_view(const HwrtSnap *s) {
+    return s->debug == 0 || s->debug == 20 || s->debug == 22 || s->debug >= 24;
+}
 
 // Does this frame's trace shoot the sky rays? For the pass that applies them and for the view of the signal (23).
 // Not while the GI probe is on: the two share the signal's blue channel.
@@ -1025,10 +1050,11 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     const VkSceneCam *cam = vk_scene_camera();
     if (!cam || !cam->valid) return 0;
 
-    uint32_t prev_stats[20] = {0};
+    uint32_t prev_stats[HWRT_STATS_BYTES / 4] = {0};
     if (H.readback_ptr) {
-        vmaInvalidateAllocation(c->vma, H.readback_alloc, 0, 80);
-        memcpy(prev_stats, H.readback_ptr, 80);
+        vmaInvalidateAllocation(c->vma, H.readback_alloc, 0, HWRT_STATS_BYTES);
+        memcpy(prev_stats, H.readback_ptr, HWRT_STATS_BYTES);
+        memcpy(H.probe_stats, prev_stats + RT_PROBE_STATS_OFF / 4, sizeof H.probe_stats);
         // The camera's own share of the sky (hwrt_trace.comp main: slot 16 is 1 + the open rays of 64), smoothed
         // over about a quarter of a second: 64 rays a frame are a coarse count, and the ambient light must not
         // flicker with it. The count is a frame or two old, which a walking pace does not show.
@@ -1088,7 +1114,7 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_comp);
     VkDescriptorBufferInfo bi_comp[6] = {
         {H.xfb_buf, 0, HWRT_XFB_BYTES},
-        {H.stats_buf, 0, 80},
+        {H.stats_buf, 0, HWRT_STATS_BYTES},
         {H.rt_vert_buf, 0, (VkDeviceSize)build_tris * 36ull},
         {sl_buf, sl_off, sl_sz},
         {H.tri_meta_buf, 0, (VkDeviceSize)build_tris * 4ull},
@@ -1232,7 +1258,7 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     VkDescriptorBufferInfo bi_tr[3] = {
         {H.rt_uv_buf, 0, (VkDeviceSize)build_tris * 48ull},
         {H.tri_meta_buf, 0, (VkDeviceSize)build_tris * 4ull},
-        {H.stats_buf, 0, 80}};
+        {H.stats_buf, 0, HWRT_STATS_BYTES}};
     VkWriteDescriptorSet w_tr[7] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 6, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &ii_tr[3]},
@@ -1270,6 +1296,8 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         (float)((H.frame_idx & 3u) * RT_MAT_META_MAX),
         j->fr.znear, active_cells ? 1.0f : 0.0f, s.cover_casts ? 1.0f : 0.0f, (float)n_lights};
     memcpy(tr_pc + 36, lpos, sizeof lpos);
+    H.tr_tris = build_tris, H.tr_cells = active_cells != 0, H.tr_depth = depth_view, H.tr_alb = alb_view;
+    H.tr_rec_base = (float)((H.frame_idx & 3u) * RT_MAT_META_MAX);
     H.frame_idx++;
     vkCmdPushConstants(cb, H.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tr_pc, tr_pc);
     vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);
@@ -1290,7 +1318,7 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         // next frame would otherwise wipe them before the copy could see them.
         mem_barrier(cb, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                     VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-        VkBufferCopy bc_tr = {0, 0, 80};
+        VkBufferCopy bc_tr = {0, 0, RT_PROBE_STATS_OFF};
         vkCmdCopyBuffer(cb, H.stats_buf, H.readback_buf, 1, &bc_tr);
     }
 
@@ -1376,7 +1404,7 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
             {H.near_samp, H.hist_view[rd], VK_IMAGE_LAYOUT_GENERAL},
             {VK_NULL_HANDLE, H.hist_view[wr], VK_IMAGE_LAYOUT_GENERAL}};
         VkDescriptorImageInfo ii_alb = {H.near_samp, alb_view ? alb_view : depth_view, VK_IMAGE_LAYOUT_GENERAL};
-        VkDescriptorBufferInfo bi_tstats = {H.stats_buf, 0, 80};
+        VkDescriptorBufferInfo bi_tstats = {H.stats_buf, 0, HWRT_STATS_BYTES};
         VkDescriptorBufferInfo bi_cam = {H.cam_buf, 0, 128};
         VkWriteDescriptorSet w_t[8] = {
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
@@ -1425,7 +1453,7 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     if (temporal_run) {
         mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                     VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-        VkBufferCopy bc_t2 = {0, 0, 80};
+        VkBufferCopy bc_t2 = {0, 0, RT_PROBE_STATS_OFF};
         vkCmdCopyBuffer(cb, H.stats_buf, H.readback_buf, 1, &bc_t2);
     }
 
@@ -1440,6 +1468,13 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
                H.cam_sky_ok ? 100.0 * H.cam_sky : 100.0);
         H.sky_applied = H.sky_missed = 0;
     }
+    if ((H.frame_idx % 600u) == 32u && H.gi_applied) {
+        char what[256];
+        vk_rt_probes_describe(what, sizeof what);
+        rt_log("vk_hwrt: bounce light: %u frames with the probes' light in the game's ambient light; %s",
+               H.gi_applied, what);
+        H.gi_applied = 0;
+    }
     H.res_view = temporal_run ? H.hist_view[H.hist_parity] : H.raw_view;
     H.traced = 1;
     ex->recorded += 14;
@@ -1447,16 +1482,18 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
 }
 
 // A full-screen pipeline that blends a fragment shader's output over one target of the game's lighting pass, of
-// format fmt: nbind sampled images in push descriptors and pc_bytes of fragment push constants. The layouts are made
-// once, the pipeline again when the format changes. 0 when it could not be made.
-static int make_light_pipe(VkCtx *c, VkFormat fmt, const uint32_t *fs, size_t fs_bytes, uint32_t nbind,
+// format fmt: nbind push descriptors, sampled images but for a uniform block at binding ubo_at (-1: none), and
+// pc_bytes of fragment push constants. The layouts are made once, the pipeline again when the format changes. 0 when
+// it could not be made.
+static int make_light_pipe(VkCtx *c, VkFormat fmt, const uint32_t *fs, size_t fs_bytes, uint32_t nbind, int ubo_at,
                            uint32_t pc_bytes, const VkPipelineColorBlendAttachmentState *cba,
                            VkDescriptorSetLayout *dsl, VkPipelineLayout *layout, VkPipeline *pipe) {
     if (!*layout) {
-        VkDescriptorSetLayoutBinding b[8];
+        VkDescriptorSetLayoutBinding b[12];
         for (uint32_t i = 0; i < nbind; i++)
-            b[i] = (VkDescriptorSetLayoutBinding){i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
-                                                  VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
+            b[i] = (VkDescriptorSetLayoutBinding){i, (int)i == ubo_at ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
+                                                                      : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                                                  1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
         VkDescriptorSetLayoutCreateInfo dl = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                               .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                               .bindingCount = nbind, .pBindings = b};
@@ -1523,7 +1560,7 @@ static int make_sun_pipe(VkCtx *c, VkFormat fmt) {
         .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE, .dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
         .alphaBlendOp = VK_BLEND_OP_MIN,
         .colorWriteMask = VK_COLOR_COMPONENT_A_BIT};
-    if (!make_light_pipe(c, fmt, hwrt_sunlight_spv, sizeof hwrt_sunlight_spv, 2, 32, &cba, &H.dsl_sun, &H.l_sun,
+    if (!make_light_pipe(c, fmt, hwrt_sunlight_spv, sizeof hwrt_sunlight_spv, 2, -1, 32, &cba, &H.dsl_sun, &H.l_sun,
                          &H.p_sun))
         return 0;
     H.sun_fmt = fmt;
@@ -1542,7 +1579,30 @@ static int make_sky_pipe(VkCtx *c, VkFormat fmt) {
         .srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO, .dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
         .alphaBlendOp = VK_BLEND_OP_ADD,
         .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT};
-    if (!make_light_pipe(c, fmt, hwrt_skylight_spv, sizeof hwrt_skylight_spv, 5, 64, &cba, &H.dsl_sky, &H.l_sky,
+    // Bindings 5..9 are the world light probes' block and images (vk_rt_probes.c). The shader names them whether or
+    // not the bounce light is on, so a frame without it binds a block of zeros, the depth and one voxel in their
+    // place.
+    if (!H.none_ubo && !make_buf(c, 1024, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO,
+                                 VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, &H.none_ubo, &H.none_alloc,
+                                 NULL))
+        return 0;
+    if (!H.none_vox) {
+        VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_3D,
+                                .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {1, 1, 1}, .mipLevels = 1,
+                                .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                                .usage = VK_IMAGE_USAGE_SAMPLED_BIT};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+        if (vmaCreateImage(c->vma, &ii, &ai, &H.none_vox, &H.none_vox_alloc, NULL) != VK_SUCCESS) {
+            H.none_vox = VK_NULL_HANDLE;
+            return 0;
+        }
+        VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = H.none_vox,
+                                    .viewType = VK_IMAGE_VIEW_TYPE_3D, .format = VK_FORMAT_R8G8B8A8_UNORM,
+                                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (vkCreateImageView(c->device, &vi, NULL, &H.none_vox_view) != VK_SUCCESS) return 0;
+        H.none_vox_fresh = 1;
+    }
+    if (!make_light_pipe(c, fmt, hwrt_skylight_spv, sizeof hwrt_skylight_spv, 10, 5, 80, &cba, &H.dsl_sky, &H.l_sky,
                          &H.p_sky))
         return 0;
     H.sky_fmt = fmt;
@@ -1602,7 +1662,9 @@ static int sunlight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s) {
     rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sun, 0, 2, w);
     // hwrt_sunlight.frag PC: strength, debug view, the last pixel of the signal; far plane, the last pixel of the depth,
     // near plane.
-    float pc[8] = {s->strength > 1.0f ? 1.0f : s->strength, (float)s->debug, (float)H.hw - 1.0f, (float)H.hh - 1.0f,
+    // Views 26 to 28 show the ambient target's light alone: the sun goes as in view 22
+    float pc[8] = {s->strength > 1.0f ? 1.0f : s->strength, (float)(s->debug >= 26 ? 22 : s->debug),
+                   (float)H.hw - 1.0f, (float)H.hh - 1.0f,
                    j->pc[2], (float)j->depth.width - 1.0f, (float)j->depth.height - 1.0f, j->fr.znear};
     vkCmdPushConstants(cb, H.l_sun, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cb, 3, 1, 0, 0);
@@ -1616,12 +1678,14 @@ static int sunlight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s) {
     return 1;
 }
 
-// Scales the game's ambient light by the ray-traced sky visibility, in layer 0 of the lighting pass's third target,
-// before the composite reads it (hwrt_skylight.frag). 0 when it could not.
-static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s) {
+// Scales the game's ambient light by the ray-traced sky visibility (sky) and adds the bounce light of the world light
+// probes (pr, NULL for none), in layer 0 of the lighting pass's third target, before the composite reads it
+// (hwrt_skylight.frag). 0 when it could not.
+static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int sky, const VkRtProbeOut *pr) {
     const VkExecTarget *t = &j->amb;
     VkCtx *c = vk_ctx();
-    if (!c || !t->img || !t->image || t->samples != 1 || !H.res_view || !H.sky_traced || H.sky_failed) return 0;
+    sky = sky && H.sky_traced;
+    if (!c || !t->img || !t->image || t->samples != 1 || !H.res_view || (!sky && !pr) || H.sky_failed) return 0;
     // The same half-size grid as the signal, as in sunlight_apply
     if (t->width + 1 < H.hw || t->width > H.hw + 1 || t->height + 1 < H.hh || t->height > H.hh + 1) return 0;
     VkImageView depth_view = vk_exec_target_view(j->depth.img, VK_FORMAT_R32_SFLOAT, VK_IMAGE_VIEW_TYPE_2D,
@@ -1648,6 +1712,13 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s) {
     VkImageView class_view = vk_scene_normal_view(&j->obj_id, &j->scene);
     VkCommandBuffer cb = ex->cb;
     const VkPipelineStageFlags2 CA = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    if (H.none_vox_fresh) {
+        // Never read (the shader asks the cache only while the probes are bound); the binding wants a layout all the
+        // same
+        img_barrier(cb, H.none_vox, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        H.none_vox_fresh = 0;
+    }
     mem_barrier(cb, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                 VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     // Memory barriers, not image barriers: the targets stay in GENERAL. The lamp image and the G-buffer were rendered
@@ -1668,24 +1739,34 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s) {
     VkRect2D sc = {{0, 0}, {t->width, t->height}};
     vkCmdSetViewportWithCount(cb, 1, &vp);
     vkCmdSetScissorWithCount(cb, 1, &sc);
-    VkDescriptorImageInfo ii[5] = {{H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
+    VkDescriptorImageInfo ii[10] = {{H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.lin_samp, lamp_view ? lamp_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, norm_view ? norm_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
-                                   {H.near_samp, class_view ? class_view : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
-    VkWriteDescriptorSet w[5];
-    for (uint32_t i = 0; i < 5; i++)
+                                   {H.near_samp, class_view ? class_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
+                                   {0},
+                                   {H.lin_samp, pr ? pr->irr : depth_view, VK_IMAGE_LAYOUT_GENERAL},
+                                   {H.lin_samp, pr ? pr->dist : depth_view, VK_IMAGE_LAYOUT_GENERAL},
+                                   {H.near_samp, pr ? pr->state : depth_view, VK_IMAGE_LAYOUT_GENERAL},
+                                   {H.near_samp, pr ? pr->vox : H.none_vox_view, VK_IMAGE_LAYOUT_GENERAL}};
+    VkDescriptorBufferInfo ub = {pr ? pr->ubo : H.none_ubo, pr ? pr->ubo_off : 0, pr ? pr->ubo_bytes : 1024};
+    VkWriteDescriptorSet w[10];
+    for (uint32_t i = 0; i < 10; i++)
         w[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = i,
                                       .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                                       .pImageInfo = &ii[i]};
-    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sky, 0, 5, w);
+    w[5].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, w[5].pImageInfo = NULL, w[5].pBufferInfo = &ub;
+    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sky, 0, 10, w);
     // hwrt_skylight.frag PC: strength, debug view, the last pixel of the signal; far plane, the last pixel of the depth,
-    // near plane; which of the optional inputs are bound, the camera's share of the sky; the game's occlusion curve.
-    float pc[16] = {s->sky, (float)s->debug, (float)H.hw - 1.0f, (float)H.hh - 1.0f,
+    // near plane; which of the optional inputs are bound, the camera's share of the sky; the game's occlusion curve;
+    // the bounce light's strength.
+    float pc[20] = {sky ? s->sky : 0.0f, (float)s->debug, (float)H.hw - 1.0f, (float)H.hh - 1.0f,
                     j->pc[2], (float)j->depth.width - 1.0f, (float)j->depth.height - 1.0f, j->fr.znear,
                     lamp_view ? 1.0f : 0.0f, norm_view ? 1.0f : 0.0f, class_view ? 1.0f : 0.0f,
                     H.cam_sky_ok ? H.cam_sky : 1.0f,
-                    j->fr.occ_curve[0], j->fr.occ_curve[1], j->fr.occ_curve[2], j->fr.occ_curve[3]};
+                    j->fr.occ_curve[0], j->fr.occ_curve[1], j->fr.occ_curve[2], j->fr.occ_curve[3],
+                    // View 25 shows the bounce light at full strength whatever the setting
+                    pr ? (s->debug >= 25 && s->rtgi <= 0.0f ? 1.0f : s->rtgi) : 0.0f, 0.0f, 0.0f, 0.0f};
     vkCmdPushConstants(cb, H.l_sky, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cb, 3, 1, 0, 0);
     vkCmdEndRendering(cb);
@@ -1706,7 +1787,7 @@ static void denoise_composite(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp
     uint32_t W = j->scene.width, Hh = j->scene.height;
     // With the shadows in the sunlight term and no occlusion, GI probe or test view left to add, this pass would
     // rewrite the scene unchanged.
-    if (in_light && !(s.mode & 1) && (s.debug == 0 || s.debug == 22 || s.debug == 24) && !s.gi) return;
+    if (in_light && !(s.mode & 1) && (s.debug == 0 || s.debug == 22 || s.debug >= 24) && !s.gi) return;
     VkImageView scene_view = vk_exec_target_view(j->scene.img, j->scene.format, VK_IMAGE_VIEW_TYPE_2D,
                                                  VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0);
     VkImageView depth_view = vk_exec_target_view(j->depth.img, VK_FORMAT_R32_SFLOAT, VK_IMAGE_VIEW_TYPE_2D,
@@ -1756,7 +1837,7 @@ static void denoise_composite(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp
         // Mode bit 4: the signal's blue channel is the sky visibility, not the GI probe. 22 and 24 are the views of
         // the passes before the composite.
         (float)(s.mode | (H.sky_traced ? 4 : 0)), s.strength, j->pc[2],
-        (float)(s.debug == 22 || s.debug == 24 ? 0 : s.debug),
+        (float)(s.debug == 22 || s.debug >= 24 ? 0 : s.debug),
         sun_view ? 1.0f : 0.0f, alb_view ? 1.0f : 0.0f, j->fr.znear, in_light ? 1.0f : 0.0f};
     vkCmdPushConstants(cb, H.l_den, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof den_pc, den_pc);
     vkCmdDispatch(cb, (W + 7u) / 8u, (Hh + 7u) / 8u, 1);
@@ -1791,12 +1872,53 @@ int vk_hwrt_light_vis(uint32_t serial, VkImageView *view, uint32_t *hw, uint32_t
 
 // The sky visibility goes into the ambient light in this frame: asked for, and in a view that shows the picture
 static int sky_applied_for(const HwrtSnap *s) { return !H.sky_failed && sky_view(s) && sky_traced_for(s); }
+// The bounce light is added in this frame: asked for, or shown by view 25, in a view that shows the picture
+static int gi_applied_for(const HwrtSnap *s) {
+    return !H.sky_failed && sky_view(s) && (s->rtgi > 0.0f || s->debug >= 25);
+}
 
 int vk_hwrt_sunlight_wanted(void) {
     if (!vk_hwrt_xfb_enabled()) return 0;
     HwrtSnap s = read_snap();
     if (!s.mode || (s.strength <= 0.0f && s.debug == 0)) return 0;
-    return (!H.sun_failed && (s.mode & 2) && s.sunlight && sunlight_view(&s)) || sky_applied_for(&s);
+    return (!H.sun_failed && (s.mode & 2) && s.sunlight && sunlight_view(&s)) || sky_applied_for(&s) ||
+           gi_applied_for(&s);
+}
+
+// The frame's update of the world light probes (vk_rt_probes.c), after trace_frame has built the scene their rays
+// cross. 0 when the probes hold nothing to add.
+static int probes_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, VkRtProbeOut *out) {
+    VkCtx *c = vk_ctx();
+    if (!c || !H.tr_tris || !H.tr_depth) return 0;
+    // The game's shadow cascades of this frame, as the light beams read them (vk_beams.c)
+    const VkTexImage *sh = j->shadow.img;
+    VkImageView shadow = VK_NULL_HANDLE;
+    if (sh && sh->layers >= 4 && sh->samples == 1 && (sh->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+        shadow = vk_exec_target_view(sh, sh->format, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 4, 0);
+    VkRtProbeIn in = {.push = H.push, .lin = H.lin_samp, .nearest = H.near_samp,
+                      .uv_buf = H.rt_uv_buf, .meta_buf = H.tri_meta_buf, .stats_buf = H.stats_buf,
+                      .uv_bytes = (VkDeviceSize)H.tr_tris * 48ull, .meta_bytes = (VkDeviceSize)H.tr_tris * 4ull,
+                      .stats_bytes = HWRT_STATS_BYTES, .depth = H.tr_depth, .albedo = H.tr_alb,
+                      .classes = vk_scene_normal_view(&j->obj_id, &j->scene), .full_w = j->depth.width,
+                      .full_h = j->depth.height, .shadow = shadow,
+                      .rec_base = H.tr_rec_base, .cover_casts = s->cover_casts, .has_cells = H.tr_cells,
+                      .cutout = s->alpha_test, .prev_stats = H.probe_stats};
+    VkCommandBuffer cb = ex->cb;
+    const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    // The trace's counters were copied out; the probes' rays count into the same buffer
+    mem_barrier(cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, CS,
+                VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    int ok = vk_rt_probes_update(c, cb, &j->fr, &in, out);
+    if (ok) {
+        mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                    VK_ACCESS_2_TRANSFER_READ_BIT);
+        VkBufferCopy bc = {RT_PROBE_STATS_OFF, RT_PROBE_STATS_OFF, RT_PROBE_STATS_BYTES};
+        vkCmdCopyBuffer(cb, H.stats_buf, H.readback_buf, 1, &bc);
+    }
+    ex->recorded += 24;
+    ex->dirty = VK_EXEC_DIRTY_ALL;
+    return ok;
 }
 
 void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j) {
@@ -1804,9 +1926,15 @@ void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j) {
     if (!j || !hwrt_begin(j, &s)) return;
     int sun = j->sun.img && (s.mode & 2) && s.sunlight && sunlight_view(&s);
     int sky = j->amb.img && sky_applied_for(&s);
-    if ((!sun && !sky) || !trace_frame(ex, j, &s)) return;
+    int gi = j->amb.img && gi_applied_for(&s);
+    if ((!sun && !sky && !gi) || !trace_frame(ex, j, &s)) return;
     if (sun && sunlight_apply(ex, j, &s)) H.in_light = 1, H.sun_applied++;
-    if (sky && skylight_apply(ex, j, &s)) H.sky_in = 1, H.sky_applied++;
+    VkRtProbeOut pr;
+    gi = gi && probes_frame(ex, j, &s, &pr);
+    if ((sky || gi) && skylight_apply(ex, j, &s, sky, gi ? &pr : NULL)) {
+        if (sky) H.sky_in = 1, H.sky_applied++;
+        if (gi) H.gi_applied++;
+    }
 }
 
 void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
@@ -1842,6 +1970,10 @@ void vk_hwrt_release(void) {
     if (H.p_sky) vkDestroyPipeline(c->device, H.p_sky, NULL);
     if (H.l_sky) vkDestroyPipelineLayout(c->device, H.l_sky, NULL);
     if (H.dsl_sky) vkDestroyDescriptorSetLayout(c->device, H.dsl_sky, NULL);
+    if (H.none_ubo) vmaDestroyBuffer(c->vma, H.none_ubo, H.none_alloc);
+    if (H.none_vox_view) vkDestroyImageView(c->device, H.none_vox_view, NULL);
+    if (H.none_vox) vmaDestroyImage(c->vma, H.none_vox, H.none_vox_alloc);
+    vk_rt_probes_release(c);
     if (H.l_comp) vkDestroyPipelineLayout(c->device, H.l_comp, NULL);
     if (H.l_trace) vkDestroyPipelineLayout(c->device, H.l_trace, NULL);
     if (H.l_den) vkDestroyPipelineLayout(c->device, H.l_den, NULL);

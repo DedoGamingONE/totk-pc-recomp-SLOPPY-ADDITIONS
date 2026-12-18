@@ -88,6 +88,11 @@ The latest setup includes the features below. Each dated entry records what chan
   ground under a bridge and a cave seen from outside the same ambient light as open ground. With hardware ray
   tracing on, surfaces that see less of the sky than you do now lose that share of their ambient light, while
   sunlight, lamps and reflections stay as they are. `hwrt_sky` sets how much (0 to 100, default 60; 0 is off).
+- **Ray-traced bounce light (experimental, off by default):** with hardware ray tracing on and `rtgi` above 0,
+  sunlight that lands on the ground, a wall or a rock now lights what stands next to it, in the colour of that
+  surface: the shaded side of a trunk over sunlit sand, the wall beside a lit floor. Light probes around you measure
+  it with rays and it is added to the game's ambient light. `rtgi` is the strength in percent (0 to 300; 100 is what
+  the rays measured, which is subtle in the open). Characters take up only a little of it.
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows
