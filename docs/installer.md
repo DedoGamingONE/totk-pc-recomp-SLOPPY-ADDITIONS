@@ -130,6 +130,16 @@ reads what it writes to `build-cache/update/status.json`; it never waits for it.
   starts the game again when the run succeeds. The kit cannot run the update itself, as the kit step replaces the
   folder its Python runs from.
 
+**Why an update failed:** every failure is appended to `logs/update-fail.log` in the install folder, beside
+`totk.log`, with the time, the step (check, download, staging, install), the installed and the latest release, the
+reason and, for an exception, its traceback (`selfupdate.log_failure`, called from `Status.set` whenever a new error
+is written; `main` turns an exception nothing expected into an error instead of dying without a word). The game adds
+what only it sees (`runtime/update.c update_fail_log`): a command that did not start and why, a command that stopped
+writing its status (killed, crashed), and an install that left the game on the old release, each logged once
+(`build-cache/update/fail-logged`). The setup window adds the reason a self-update's install failed or was cancelled
+and the path of its full install log (`installer/gui.py note_update_failure`). The Updates row's note names the file,
+the file keeps its newest 256 KiB, and the problem report (Ctrl+F8) carries it as `update-fail.log`.
+
 `auto_update = 1` (off by default) runs `prepare` in the background at every start that is not a scripted run, and
 the start after a download installs it before the window opens, as the rebuild for mods does.
 `build-cache/update/apply.skip` holds the version a start tried to install, so a failed or cancelled install is not

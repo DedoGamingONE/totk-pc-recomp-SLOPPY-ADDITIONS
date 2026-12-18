@@ -40,6 +40,13 @@ Everything lives in <install>/build-cache/update/:
     lock            held while a command runs, so the menu's button and the start's automatic check never overlap
     *.zip.part      a download in progress
 
+Every failure is also appended to <install>/logs/update-fail.log (log_failure), next to the game's totk.log: the time,
+the step that failed, the releases involved, the reason the menu shows and, for an exception, its traceback. The
+status line keeps only the last answer; the log keeps the history, so a player can send why an update keeps failing.
+The game (runtime/update.c update_fail_log) adds the failures only it sees: a command that never started or died
+without a word, and an install that never finished; the setup window adds a self-update install that failed
+(installer/gui.py note_update_failure).
+
 A newer release is one whose number is higher than the kit's VERSION (updatecheck.newer). A whole download is checked
 against the size and the SHA-256 GitHub lists for it (the asset's digest) before anything is unpacked. Fetched in
 ranges, each member is checked against its CRC and, for the files release-files.json lists, against their SHA-256.
@@ -55,6 +62,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.request
 import zipfile
@@ -80,6 +88,8 @@ RANGE_BLOCK = 8 << 20            # the most one range request asks for: few requ
 DOWNLOAD_TIMEOUT = 30.0
 CHUNK = 1 << 20
 PROGRESS_SECONDS = 0.5
+FAIL_LOG = Path('logs', 'update-fail.log')   # in the install folder, beside totk.log (runtime/main.c log_open)
+FAIL_LOG_MAX = 256 << 10         # past this the oldest half of the log goes
 WAIT_SECONDS = 120.0             # how long apply waits for the game to exit
 
 
@@ -91,19 +101,68 @@ def folder(dest):
     return Path(dest) / FOLDER
 
 
+# ---- failure log ------------------------------------------------------------------------------------------------
+
+# The step a failure happened in, from the state status.json had just before it.
+STEP_OF_STATE = {'checking': 'check', 'available': 'download', 'downloading': 'download', 'staging': 'staging',
+                 'ready': 'install', 'installing': 'install'}
+
+
+def log_failure(dest, step, reason, local='', latest='', detail=''):
+    """Append one entry to <dest>/logs/update-fail.log. detail (a traceback) follows the reason, indented. The log
+    is a courtesy: a folder that refuses it changes nothing about the update."""
+    head = time.strftime('%Y-%m-%d %H:%M:%S') + f'  {step} failed'
+    if local or latest:
+        head += f'  (installed {local or "?"}, latest {latest or "?"})'
+    text = f'== {head}\n   {reason.strip() or "no reason given"}\n'
+    if detail:
+        text += ''.join(f'   | {line}\n' for line in detail.rstrip().splitlines())
+    path = Path(dest) / FAIL_LOG
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            old = path.read_text(encoding='utf-8', errors='replace')
+        except FileNotFoundError:
+            old = ''
+        if len(old.encode('utf-8')) + len(text.encode('utf-8')) > FAIL_LOG_MAX:
+            cut = old.find('\n== ', len(old) // 2)   # whole entries only
+            old = old[cut + 1:] if cut >= 0 else ''
+            path.write_text(old + text, encoding='utf-8', newline='\n')
+        else:
+            with open(path, 'a', encoding='utf-8', newline='\n') as f:
+                f.write(text)
+    except OSError:
+        pass
+
+
+def exception_detail():
+    """The traceback of the exception being handled, '' outside an except block."""
+    return traceback.format_exc() if sys.exc_info()[0] is not None else ''
+
+
 # ---- status -----------------------------------------------------------------------------------------------------
 
 class Status:
     """status.json, written whole each time (os.replace), so the game never reads half a file."""
 
     def __init__(self, dest, local=''):
+        self.dest = Path(dest)
         self.path = folder(dest) / STATUS
         self.fields = {'format': FORMAT, 'state': 'checking', 'local': local, 'latest': '', 'url': '', 'done': 0,
                        'size': 0, 'full_only': 0, 'error': '', 'time': 0}
         self.last = 0.0
 
     def set(self, force=True, **fields):
+        before_state, before_error = self.fields['state'], self.fields['error']
         self.fields.update(fields)
+        # A new error (state error, or a release this kit cannot take: full_only with a reason) goes to the failure
+        # log, with the traceback when it is set from an except block. "unsupported" is no failure: the menu says why.
+        error = str(self.fields['error'] or '')
+        state = self.fields['state']
+        if error and state != 'unsupported' and \
+                (error != before_error or (state == 'error' and before_state != 'error')):
+            step = STEP_OF_STATE.get(before_state, before_state or 'update')
+            log_failure(self.dest, step, error, self.fields['local'], self.fields['latest'], exception_detail())
         now = time.monotonic()
         if not force and now - self.last < PROGRESS_SECONDS:
             return
@@ -761,6 +820,11 @@ def main(argv=None):
         else:
             prepare(layout.root, dest)
         return 0
+    except Exception as e:   # a bug or a case nothing above expects: say so instead of dying silently
+        status = Status(dest, local_release(layout.root))
+        status.fields.update({k: v for k, v in read_status(dest).items() if k in status.fields and k != 'local'})
+        status.set(state='error', error=f'{args.command} stopped: {type(e).__name__}: {e}'[:300])
+        return 1
     finally:
         lock.close()
 

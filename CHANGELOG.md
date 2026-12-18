@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
+  the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
+  never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
+  Ctrl+F8 problem report includes it.
 - **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
   moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
   The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
@@ -116,19 +120,26 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Ray tracing's scenery cache is measured and stays off by default (experimental feature):** at the High level
   the static world cache (`rt_static_cache`) lets the bounce light meet scenery with 33 to 56 % of its rays
   instead of 17 to 45 %, yet outdoors the picture changes by less than 1 %. It costs 0.1 to 0.5 ms of GPU time at
-  rest, up to 0.9 ms while walking (RTX 4090), and 140 MB of VRAM; the menu's cost note says so now. The 1.6.0
-  entry below said the cache's old view test was several metres off the camera; it was kilometres off, and the
-  entry is corrected.
+  rest, up to 0.9 ms while walking (RTX 4090), and 140 MB of VRAM; the menu's cost note says so now. In a cave it
+  does more, without changing much: three views of an ice cave east of Hateno came out 6 % darker to 3 % brighter
+  with it, the rock taking a little of its own colour from the bounce light, for 0.4 ms. The 1.6.0 notes said the
+  cache's old view test was several metres off the camera; it was kilometres off, and the entry below is corrected.
 - **Ray tracing no longer darkens rooms (experimental, off by default):** at the Medium and High levels a closed
   room came out darker than the game lights it, a house in Hateno by about a fifth at Medium. The game does not draw
   the roof behind the camera, so the sky light took the room for a shaded place in the open. It now leaves alone
-  what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors, caves and
-  the Depths are unchanged.
-- **Ray tracing's scenery cache no longer darkens caves (experimental, off by default):** with `rt_static_cache`
-  on, the rays meet a cave's own walls, the camera sees no sky at all, and the sky light then took the game's cave
-  light away a second time: an ice cave east of Hateno came out 15 % darker than with ray tracing off. The sky
-  light now fades out where the camera sees less than 15 % of the sky. With the cache off, and outdoors, nothing
-  changes.
+  what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors and the
+  Depths are unchanged, and caves keep their darker look (next entry).
+- **Caves are darker with ray tracing, on purpose (experimental, off by default):** ray-traced ambient occlusion
+  darkens the creases of the rock, the ground under plants and the walls around a cave's mouth, so a cave gains
+  depth and its opening reads brighter. Measured in an ice cave east of Hateno against ray tracing off: Low 2 to
+  5 % darker, Medium 13 to 18 %, High 15 to 22 %, the most when looking out of the mouth. The view outside and
+  glowing ore and plants do not change. One fault is fixed for the scenery cache (`rt_static_cache`, off by
+  default): with it on, the camera sees no sky deep inside a cave, and the sky light then took all of the game's
+  cave light it could, 15 % of the picture in a view where it is 8 % now. The sky light fades out where the camera
+  sees less than 15 % of the sky.
+- **Ray tracing costs less underground (experimental, off by default):** beside a lightroot in the Depths the
+  levels cost 0.6, 0.7 and 1.0 ms of GPU time a frame (RTX 4090, 1600x900), under half of what they cost on the
+  surface.
 - **1440p texture pack.** **Make a 1440p copy** on the Texture packs tab writes a copy of the HDPacks 4K pack whose
   textures are at most 1440 pixels: 3.7 GB of textures instead of 6.6 GB, about 0.8 GiB of new disk space, and the
   4K pack stays as it is. [Texture packs](docs/mods.md#hd-texture-packs)

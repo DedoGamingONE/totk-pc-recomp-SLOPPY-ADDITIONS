@@ -2197,8 +2197,10 @@ static bool rows_updates(bool switched_on) {
     case UPDATE_ERROR:
     case UPDATE_UNSUPPORTED: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_FAILED)); break;
     }
-    if (st.state == UPDATE_ERROR || st.state == UPDATE_UNSUPPORTED || (st.full_only && st.error[0]))
+    if (st.state == UPDATE_UNSUPPORTED)
         snprintf(note, sizeof note, "%s", st.error);
+    else if (st.state == UPDATE_ERROR || (st.full_only && st.error[0]))   // update.c: the history of failures
+        snprintf(note, sizeof note, "%.300s (logs/update-fail.log)", st.error);
     opt_text_row("##update_status", menu_text(UI_MENU_UPDATE_STATUS), value, note[0] ? note : nullptr,
                  menu_text(UI_MENU_UPDATE_STATUS_DESC), false);
     // What's new: the changes of every release since the installed one (update.c update_notes), shown whole in the
