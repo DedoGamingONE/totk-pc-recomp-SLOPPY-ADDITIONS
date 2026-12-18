@@ -126,6 +126,16 @@ def clone_base(base, out):
         if not src.is_file():
             sys.exit(f'missing file in --base: {src}')
         shutil.copy2(src, out / f)
+    # Setup ships Ninja as bin/totk_ninja.exe (installer/layout.py NINJA_NAME: Discord took a running ninja.exe for
+    # Mark of the Ninja). Base kits from before that rename have bin/ninja.exe only, so the copy takes the new name.
+    old_ninja, ninja = out / 'bin' / 'ninja.exe', out / 'bin' / 'totk_ninja.exe'
+    if old_ninja.is_file():
+        if ninja.is_file():
+            old_ninja.unlink()
+        else:
+            old_ninja.rename(ninja)
+    if not ninja.is_file():
+        sys.exit(f'missing Ninja in --base: neither bin/totk_ninja.exe nor bin/ninja.exe in {base}')
 
 
 def add_skin_tools(out):
