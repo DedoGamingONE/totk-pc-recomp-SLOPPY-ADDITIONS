@@ -138,9 +138,12 @@ SDR only. **Film look:** vignette, film grain, chromatic aberration; SDR only. *
 
 ## Gameplay & saves
 
+On `main`, use [Armor sets](settings-gallery.md#armor-sets) to save up to nine outfits. **Set bonus needs**
+changes the upgrade requirement after a restart. Both features are unreleased.
+
 Descend and the higher Ultrahand limit are on by default (the limit works on 1.2.1 and 1.4.3). Durability numbers, Hide
 item sparkle and Hide quest hint start off. Builds with [Dream Home Limit++](mods.md#dream-home-limit-on-121-and-143)
-also show a sixth row. Back up your save before enabling it. *Exit to Desktop in the game's menus* (1.4.3) and *Walk
+also show a row for it. Back up your save before enabling it. *Exit to Desktop in the game's menus* (1.4.3) and *Walk
 scale* follow, then the **Gameplay tweaks** (Ultrahand rotation and distance, the weapon and quick-menu wheels, map
 zoom). **Saves:** Quick save and load (game 1.4.3, with its `F6` / `F7` keys shown in a row that opens Keybinds), and
 *Save commit backups* and *Save boot snapshots*, how many automatic save backups stay in `save-backup` (3 and 10).
@@ -224,8 +227,11 @@ off by default) is listed with the port's own patches. **Texture packs** lists t
 are any; a pack that another mod overrides has a row that opens that mod in the list. It also shows
 whether the HDPacks 4K texture pack is installed, opens its Nexus Mods download page, imports the downloaded archive
 into the mods folder, lists every texture pack with its switch and memory cost, and repeats the texture compression
-choice ([mods.md](mods.md#hd-texture-packs)). **Cheats** opens with the
-port's own switches — one code patch set each, greyed out when this game version's build has no sites for it
+choice ([mods.md](mods.md#hd-texture-packs)). The unreleased [1440p copy](settings-gallery.md#make-a-1440p-copy)
+option appears when the 4K pack is installed.
+
+On `main`, **Cheats** opens with [World](settings-gallery.md#time-and-weather) for time, weather and sky colour.
+The 1.6.0 release starts directly with the port's own switches — one code patch set each, greyed out when this game version's build has no sites for it
 ([cheats-native.md](cheats-native.md)) — then lists the cheats in enabled mods with a rebuild prompt when a code cheat
 needs the game re-lifted ([cheats.md](cheats.md)).
 

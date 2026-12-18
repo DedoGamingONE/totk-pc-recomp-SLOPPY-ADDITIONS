@@ -20,18 +20,19 @@ Shield surfing is in progress. Descend and repeat amiibo scans are available now
 
 ## Gameplay and the world
 
-The rows go on the Quality-of-life tab; a separate World tab comes once there are three of these.
+On `main`, character settings are under **Gameplay & saves** and world controls are under **Cheats → World**.
 
 | Feature | What it does | Status |
 |---|---|---|
 | **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
 | **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) on 1.2.1 or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
-| **Time control** | Speed up, slow down or stop the day clock. | Partly done: time stop and 2/3/4x day length are native cheats |
+| [Armor sets](docs/settings-gallery.md#armor-sets) | Save nine outfits and switch between them with a shortcut. | On `main`, unreleased |
+| [Time control](docs/settings-gallery.md#time-and-weather) | The native cheats can stop time or extend the day by 2×, 3× or 4×. | Choosing an hour is on `main`, unreleased |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
 | **Free Autobuild** | Autobuild without spending zonaite. | Later |
 | **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Done on 1.2.1: the *Remove 21 Zonai spawn limit* cheat (1.4.6) |
-| **Weather control** | Choose the weather. | Later: after time control |
+| [Weather control](docs/settings-gallery.md#time-and-weather) | Choose the weather or tint the sky without triggering a Blood Moon. | On `main`, unreleased |
 | **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done: shipped |
 | **Better inventory** | In the inventory screen: turn Link with the right stick, zoom to the head, torso or legs for an armour piece, preview armour on Link before equipping it, and cycle camera poses. | Partly done. [Inventory camera](docs/settings-gallery.md#inventory-camera) frames the selected item or armour slot. Manual rotation, previews and poses are still planned. |
 | **Ascend upgrades** | The other half of the Ultimate Ascend mod: a larger Ascend search range and ascending through the Depths ceiling. | Later: after Descend |
