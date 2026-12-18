@@ -572,6 +572,38 @@ static void apply_focus_if_targeted(const char *id_key) {
     if (exact) g_ui.target_focus_key[0] = 0;
 }
 
+// A row label left of its value, from x to max_x. Translations run longer than the English, and a label cut at the
+// value's edge loses its last letters with no sign that anything is missing. A label that does not fit is drawn
+// smaller, down to 80 % of the row's font size, centred on the same line; one still too wide is shortened at a
+// character boundary and ends in an ellipsis.
+static void draw_fitted_label(ImDrawList *dl, ImFont *font, float fs, float x, float y, float max_x, ImU32 col,
+                              const char *label) {
+    const float room = max_x - x;
+    if (room <= 0.0f) return;
+    const float w = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label).x;
+    if (w <= room) {
+        dl->AddText(font, fs, ImVec2(x, y), col, label);
+        return;
+    }
+    const float lfs = fmaxf(fs * 0.8f, fs * room / w);
+    const float ly = y + (fs - lfs) * 0.5f;
+    if (font->CalcTextSizeA(lfs, FLT_MAX, 0.0f, label).x <= room) {
+        dl->AddText(font, lfs, ImVec2(x, ly), col, label);
+        return;
+    }
+    const char *dots = font->FindGlyphNoFallback(0x2026) ? "\xE2\x80\xA6" : "...";
+    const float dots_w = font->CalcTextSizeA(lfs, FLT_MAX, 0.0f, dots).x;
+    size_t n = strlen(label);
+    while (n > 0) {
+        do n--; while (n > 0 && (label[n] & 0xC0) == 0x80);   // back to the start of a UTF-8 character
+        while (n > 0 && label[n - 1] == ' ') n--;
+        if (font->CalcTextSizeA(lfs, FLT_MAX, 0.0f, label, label + n).x + dots_w <= room) break;
+    }
+    dl->AddText(font, lfs, ImVec2(x, ly), col, label, label + n);
+    float tw = font->CalcTextSizeA(lfs, FLT_MAX, 0.0f, label, label + n).x;
+    dl->AddText(font, lfs, ImVec2(x + tw, ly), col, dots);
+}
+
 static int draw_option_row(const char *key, const char *label, const char *desc, const RowDisplay &disp, bool movable) {
     const CfgMeta *meta = cfg_meta(key);
     const char *disabled = g_ui.disable_pending ? g_ui.disable_reason : nullptr;
@@ -718,9 +750,8 @@ static int draw_option_row(const char *key, const char *label, const char *desc,
     // Under the value: the row's own note, else "changed" on a setting away from its default. Defaults carry no mark,
     // so the changed rows are the ones that stand out.
 
-    ImVec4 label_clip(pos.x, pos.y, value_left - fs * 0.6f, br.y);
-    dl->AddText(font, fs, ImVec2(pos.x + pad_x, line_top), locked ? theme.disabled_fg : theme.label_fg, label, nullptr,
-                0.0f, &label_clip);
+    draw_fitted_label(dl, font, fs, pos.x + pad_x, line_top, value_left - fs * 0.6f,
+                      locked ? theme.disabled_fg : theme.label_fg, label);
 
     // A setting read at start says so; once its value differs from the one the game started with, it says a restart
     // applies it, in the badge colour.
