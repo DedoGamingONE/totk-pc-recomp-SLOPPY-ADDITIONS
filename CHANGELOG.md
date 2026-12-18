@@ -64,8 +64,11 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.6.0 — 2026-12-18
 
+In short: the F1 settings menu is rebuilt into 16 pages with Find a setting (Ctrl+F); the companion gets a save editor and options for TKMM mods; travel to a map stamp and teleport to the free camera; game 1.2.1 can use more than 4 GiB of texture memory, so the 4K pack with ZGW no longer stops on the title screen; ZGW keeps its text in every game language; experimental hardware ray tracing becomes Low, Medium or High with shadows, sky light and bounce light; and light beams no longer flood menus with one colour.
+
+- **Translations:** some menu text new in this version is still in English in the other menu languages; a full translation pass follows in the next update.
 - **Big texture packs on game 1.2.1 (the 4K pack with ZGW):** game 1.2.1 kept all texture memory under 4 GiB, and
   with ZGW and the 4K pack it could stop on the title screen when its texture allocator met a free block of 4 GiB
   or more. The port now widens 1.2.1's texture offsets to 64 bits, as 1.4.3 has them, and fixes that allocator, so
