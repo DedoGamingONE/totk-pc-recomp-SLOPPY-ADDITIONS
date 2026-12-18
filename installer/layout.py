@@ -123,6 +123,7 @@ class Layout:
                 self.tools / 'prepare_shaders.py',
                 self.tools / 'pack_shader_cache.py', self.tools / 'make_romfs_patches.py', self.tools / 'ultrawide_layout.py',
                 self.tools / 'button_icons.py',
+                self.tools / 'fast_quick_menu.py',
                 self.tools / 'vendor' / 'macnativegames' / 'extract_shared_fonts.py',
                 self.recomp / 'gen.py',
                 self.clang,

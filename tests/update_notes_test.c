@@ -1,7 +1,8 @@
-// runtime/update.c's What's new: update_notes reads build-cache/update/notes.txt and hides notes older than the
+// runtime/update.c's What's new, and the failures only the game sees in logs/update-fail.log: update_notes reads build-cache/update/notes.txt and hides notes older than the
 // build, and the first start after an in-game update (status.json still naming the release it staged) runs one check,
 // auto_update or not, then toasts a few seconds later. update.c is compiled as it is; the platform, the settings and
 // the menu are replaced by the fixtures below. tests/update_notes_test.py builds and runs it.
+#include <direct.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +18,7 @@ const char rt_port_version[] = "1.3.8-custom+abc";
 
 static char g_dir[1024];
 static uint64_t g_now_ns = 1000000000ull;
-static int g_auto, g_toast = -1, g_spawns;
+static int g_auto, g_toast = -1, g_spawns, g_spawn_fails;
 static char g_spawned[64];
 static int g_failed;
 
@@ -72,7 +73,13 @@ int plat_spawn(const char *const *argv, const char *dir) {
     (void)dir;
     snprintf(g_spawned, sizeof g_spawned, "%s", argv[4]);   // python -c BOOT root <command> ...
     g_spawns++;
-    return 1;
+    return !g_spawn_fails;
+}
+
+void plat_file_mkdir_p(const char *path) { _mkdir(path); }   // one level is all the test needs (logs/)
+void plat_local_time(struct tm *out) {
+    memset(out, 0, sizeof *out);
+    out->tm_year = 126, out->tm_mon = 11, out->tm_mday = 18, out->tm_hour = 12;
 }
 
 void rt_log(const char *fmt, ...) { (void)fmt; }
@@ -93,6 +100,21 @@ static void put(const char *rel, const char *text) {
     char path[1200];
     snprintf(path, sizeof path, "%s%s", g_dir, rel);
     CHECK(plat_file_write(path, text, strlen(text)), "cannot write %s", path);
+}
+
+static char *fail_log(void) {
+    char path[1200];
+    snprintf(path, sizeof path, "%slogs/update-fail.log", g_dir);
+    uint64_t n = 0;
+    char *text = (char *)plat_file_read(path, &n);
+    if (text) text[n] = 0;   // plat_file_read leaves room for it
+    return text;
+}
+
+static int count(const char *text, const char *what) {
+    int n = 0;
+    for (const char *p = text; p && (p = strstr(p, what)); p++) n++;
+    return n;
 }
 
 static void tick_for(uint64_t ms) {
@@ -160,6 +182,41 @@ int main(int argc, char **argv) {
     CHECK(!st.installed, "a current status is no update");
     update_boot();
     CHECK(g_spawns == 0, "an ordinary start with auto_update off runs nothing: %d", g_spawns);
+
+    // logs/update-fail.log: a command that died without a word is logged once, however often the rows read the file
+    CHECK(fail_log() == NULL, "no failure log before a failure");
+    put("build-cache/update/status.json", "{\"format\": 1, \"state\": \"downloading\", \"local\": \"1.3.8\", "
+                                          "\"latest\": \"1.3.9\", \"done\": 10, \"size\": 99, "
+                                          "\"time\": 1799990000}\n");
+    for (int i = 0; i < 3; i++) {
+        g_now_ns += 1000ull * 1000000ull;
+        update_status(&st);
+    }
+    CHECK(st.state == UPDATE_ERROR, "a stale download is an error: %d", (int)st.state);
+    char *log = fail_log();
+    CHECK(log && count(log, "== 2026-12-18 12:00:00  download failed  (installed 1.3.8, latest 1.3.9)\n") == 1,
+          "one entry for the dead download: %s", log ? log : "(none)");
+    CHECK(log && strstr(log, "stopped while downloading (10 of 99 bytes)"), "its reason: %s", log ? log : "(none)");
+    free(log);
+
+    // an install the setup window started that left this build older: the install failed or was cancelled
+    put("build-cache/update/status.json", "{\"format\": 1, \"state\": \"installing\", \"local\": \"1.3.8\", "
+                                          "\"latest\": \"1.3.9\", \"time\": 1799999000}\n");
+    g_now_ns += 1000ull * 1000000ull;
+    update_status(&st);
+    CHECK(st.state == UPDATE_READY, "an unfinished install is ready to try again: %d", (int)st.state);
+    log = fail_log();
+    CHECK(log && count(log, "  install failed  (") == 1 && strstr(log, "this game is still 1.3.8-custom+abc"),
+          "the unfinished install: %s", log ? log : "(none)");
+    free(log);
+
+    // a command that did not start says why
+    g_spawn_fails = 1;
+    CHECK(!update_run("check"), "a refused spawn is no start");
+    log = fail_log();
+    CHECK(log && count(log, "  check failed  (") == 1 && strstr(log, "refused to start"), "the refused start: %s",
+          log ? log : "(none)");
+    free(log);
 
     printf(g_failed ? "update_notes_test: FAILED\n" : "update_notes_test: OK\n");
     return g_failed;

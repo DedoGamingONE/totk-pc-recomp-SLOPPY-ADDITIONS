@@ -359,6 +359,7 @@ class App:
     def __init__(self, root, ui_lang, layout, run_args=None, rebuild=None, check_updates=False, self_update=False):
         self.root, self.layout = root, layout
         self.rebuild = rebuild           # the install folder of --rebuild, or None
+        self.self_update = bool(rebuild and self_update)   # the rebuild installs a release the game downloaded
         self.check_updates = check_updates   # the real window asks GitHub once; --selftest and the tests do not
         self.cat = Catalog(ui_lang)
         self.model = Model()
@@ -835,6 +836,7 @@ class App:
         self.model = Model()
         self.model.dest = self.vars['dest'].get().strip()
         self.model.result = 'cancelled'
+        self.note_update_failure()
         self.set_finish_details(False)
         self.refresh_finish()
         self.show('finish')
@@ -1026,6 +1028,7 @@ class App:
             return
         self.model.finish(code)
         self.process = None
+        self.note_update_failure()
         if self.rebuild and self.model.result == 'ok' and not self.closing:
             self.start_game()
             return
@@ -1037,6 +1040,29 @@ class App:
             self.make_shortcuts()
         if self.closing:
             self.root.destroy()
+
+    def note_update_failure(self):
+        """A self-update's install that did not end ok: its reason, in English, and the install log's path into the
+        install folder's logs/update-fail.log (selfupdate.py log_failure), where the game's own update failures go."""
+        m = self.model
+        if not self.self_update or m.result in (None, 'ok'):
+            return
+        from .selfupdate import log_failure, read_status
+        if m.result == 'cancelled':
+            reason = 'the install was cancelled or its window closed; the game keeps the release it had'
+        else:
+            err = m.error or ('ui.process_died', {'code': m.exit_code}, None)
+            try:
+                reason = Catalog('en')(err[0], **err[1]) + f'  [{err[0]}]'
+            except Exception:
+                reason = str(err[0])
+            if err[2]:
+                reason = f'step {err[2]}: {reason}'
+        if m.log_path:
+            reason += f'\nfull install log: {m.log_path}'
+        # the release the game ran when it staged this one: the kit's VERSION may already be the new one's
+        installed = str(read_status(self.rebuild).get('local') or '')
+        log_failure(self.rebuild, 'install', reason.replace('\n', '\n   '), installed, self.layout.release)
 
     def make_shortcuts(self):
         """After an install from the window that ended ok: the Start menu entry, and the desktop shortcut when ticked.

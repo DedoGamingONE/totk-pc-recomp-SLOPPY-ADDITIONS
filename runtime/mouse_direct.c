@@ -586,6 +586,26 @@ static void orbit_angles(Cpu *c) {
     const MouseLayout *ml = mouse_layout();
     const uint64_t pitch_at = c->sp + ml->orbit_pitch, yaw_at = c->sp + ml->orbit_yaw;
     uint64_t object = c->x[20];
+    // First-person follow (first_person.c first_person_follow_yaw): the player turned the camera this step when the
+    // last input step had right-stick x or mouse motion (a stick-mode mouse arrives as the stick); the game steers the
+    // camera itself during a recenter or an aiming override, as orbit_begin reads them.
+    int player_turned = 0, game_drives = 0;
+    {
+        MouseSample m = sample_read();
+        player_turned = m.pad[0] != 0 || m.angle[0] != 0;
+        uint64_t input = guest_pointer(object + 0x20);
+        if (readable(input, 0x160)) {
+            uint64_t held = guest_pointer(input + 0x148);
+            uint8_t override;
+            memcpy(&override, (void *)(uintptr_t)(input + 0x15c), 1);
+            game_drives = (held & 0x20) || (override & 0x40);
+        }
+    }
+    float follow = first_person_follow_yaw(player_turned, game_drives);
+    if (follow != 0) {
+        guest_float_store(yaw_at, wrap_degrees(guest_float(yaw_at) + follow));
+        guest_float_store(object + 0x120, wrap_degrees(guest_float(object + 0x120) + follow));
+    }
     if (orbit.object == object) {
         float yaw_delta = orbit.mouse.angle[0], pitch_delta = orbit.mouse.angle[1];
         int fresh = plat_now_ns() - orbit.mouse.when < 150000000ull &&

@@ -20,6 +20,16 @@ enum { ARMOR_HEAD, ARMOR_UPPER, ARMOR_LOWER, ARMOR_PARTS };
 // when a set goes on by itself; a lower number wins when several apply (the Depths before cold, heat and night)
 enum { ARMOR_AUTO_NEVER, ARMOR_AUTO_DEPTHS, ARMOR_AUTO_COLD, ARMOR_AUTO_HOT, ARMOR_AUTO_NIGHT, ARMOR_AUTO_COUNT };
 
+// Cold and heat are not offered yet: the game's temperature levels already count the armour Link wears, so a set put
+// on for the heat ends its own situation. They come back with a reading that leaves the armour out
+// (notes\ROADMAP-QUEUE.md). Set to 1 to offer them again. While 0, the menu leaves them out and a set saved with
+// either never goes on by itself; armor-sets.txt keeps the word. UI_MENU_ARMOR_AUTO_DESC leaves them out too: its
+// wording with cold and heat, in every language, is kept with the follow-up's notes for when this goes back to 1.
+#define ARMOR_AUTO_TEMPERATURE 0
+static inline int armor_auto_offered(int when) {
+    return ARMOR_AUTO_TEMPERATURE || (when != ARMOR_AUTO_COLD && when != ARMOR_AUTO_HOT);
+}
+
 // One piece as the game's files describe it (armor_data.c). The name is the game's own, in the game's language; the
 // actor name when the files do not have the piece (a mod's new armour). defense -1: unknown.
 typedef struct {

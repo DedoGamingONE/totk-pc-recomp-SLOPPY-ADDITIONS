@@ -1,7 +1,8 @@
 # ZGW on TotK Recomp
 
-Run **ZGW** (and the rest of your TKMM mod list) on **TotK Recomp** on Windows. You do **not** need to copy or paste
-files by hand — the converter window does everything for you.
+Run **ZGW** (and the rest of your TKMM mod list) on **TotK Recomp** on Windows or Linux. You do **not** need to copy
+or paste files by hand — the converter window does everything for you. On Linux (Steam Deck included) use the
+[Linux AppImage](#on-linux-the-appimage) instead of the `.cmd` file.
 
 Using **SLOPPY ADDITIONS** with the original `.tkcl` archive? You can also put it in `mods` and start the game.
 Use the converter below if you already have a TKMM merge. Choose one installation method to avoid duplicate copies.
@@ -50,6 +51,33 @@ unchanged.
 
 ---
 
+## On Linux: the AppImage
+
+`ZGW-GUI.cmd` needs Windows PowerShell, so Linux has its own converter with the same window and the same checks:
+
+1. Merge your mods in TKMM as usual, for the game update your TotK Recomp was set up with.
+2. Download [ZGW-Converter-x86_64.AppImage](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Converter-x86_64.AppImage),
+   make it executable (`chmod +x`, or *Properties › Allow executing*) and start it. On a Steam Deck, use Desktop Mode.
+3. Pick the folder TKMM merged into and your TotK Recomp folder (the one with `totk` in it; **Find game folder** looks
+   in your home folder and on SD cards), then press **Install ZGW**. Start `totk`: it rebuilds for the plugin and starts again.
+
+It builds `mods/ZGW` exactly as the Windows converter does (the `RomfsLiteEX` parts merged, UltraCam and WiiXLaunch
+left out, the rebuild cache cleared only when the mod's code changed). It never patches build files: the Linux release
+has ZGW support built in and rebuilds the game from its AppImage. **Check this install** and **Remove ZGW** work as on
+Windows. The two folders are remembered in `~/.config/ZGW-TotK-Recomp/settings.json`.
+
+The same program runs from a terminal without the window:
+
+```sh
+./ZGW-Converter-x86_64.AppImage --source ~/ZGW-export --game ~/Games/TotK   # install
+./ZGW-Converter-x86_64.AppImage --check ~/Games/TotK                        # the check report; exit 0 = ready
+./ZGW-Converter-x86_64.AppImage --remove ~/Games/TotK
+./ZGW-Converter-x86_64.AppImage --source ~/ZGW-export --detect-only         # which game update a merge is for
+```
+
+Without the AppImage, `python3 linux/zgw_converter.py` from the converter zip does the same with your system Python
+(3.8 or newer; the window needs tkinter, `python3-tk` on Debian and Ubuntu).
+
 ## Which builds work
 
 Tested on game updates **1.2.1** and **1.4.3**, on stock TotK Recomp **0.5.1** and on the **SLOPPY ADDITIONS** fork
@@ -86,6 +114,7 @@ and upscaling options instead. WiiXLaunch is left out too: it is a Switch-only l
 | `patch\runtime\plugin_init.c`, `patch\tools\exefs_plugins.py` | The patched build files the scripts install |
 | `zgw-port.diff` | The same changes as a diff, to review them or apply them to a newer TotK Recomp by hand |
 | `tests\Test-ZgwCore.ps1` | Tests for the install, patch and check logic, run on fake folders |
+| `linux\zgw_converter.py` | The Linux converter (window and command line), packed as `ZGW-Converter-x86_64.AppImage` by `tools/make_zgw_appimage.py`; tested by `tests/zgw_converter_check.py` |
 
 ## You need
 
@@ -270,8 +299,9 @@ the game without the plugin. **Remove ZGW** in the window does both in one step.
   mount, which never runs in the port, so it uses its built-in heap sizes.
 - **Not every feature has been played through.** If one breaks or crashes, `logs\totk.log` from that run names the code
   involved. Back up `profile\save` before long sessions.
-- **Windows only.** The scripts are PowerShell, and TotK Recomp only puts a `build-kit` in the game folder on
-  Windows. On Linux the same two files would have to be patched wherever the setup rebuilds from (untested).
+- **The build-file patch is Windows only.** It is for old Windows releases (0.5.1 and the 1.0 to 1.3 line), whose
+  `build-kit` lacks ZGW support. Every Linux release has the support built in, so the
+  [Linux converter](#on-linux-the-appimage) only builds the mod folder.
 - **Don't share the built game.** This folder contains only TotK Recomp's own source files and scripts, no game files.
   The game you build from your own dump stays yours.
 

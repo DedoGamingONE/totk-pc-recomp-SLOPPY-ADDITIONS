@@ -96,6 +96,17 @@ These tools run on the developer's or player's machine during the build. They ar
 | `totk_tkmerge.exe` (NativeAOT `.tkcl` mod merger and project packer built from `TKMM-Team/TkSharp` (including `TkSharp.Packaging`) @ `7e90148826d293cd79d92bdcc8decb7beb078cb7`, Copyright (c) 2024 TKMM-Team and Contributors, and its MIT NuGet dependencies: `Tkmm.BymlLibrary`, `SarcLibrary`, `Revrs`, `MessageStudio`, `RstbLibrary`, `BfresLibrary`, `ZstdSharp.Port`, `SharpCompress`, `LanguageExt.Core`, `CommunityToolkit.Mvvm`, `BsDiff`, `Ulid`) | https://github.com/TKMM-Team/TkSharp, built by `tools/build_tkmerge.py` | MIT | `bin/totk_tkmerge.exe` |
 | MacNativeGames shader variant list | https://github.com/ly05010419/MacNativeGames @ `b75be8cfa704df3701e86130c8ced268e79d6b11` (`games/totk/assets/shader_list.tsv`), Copyright (c) 2026 MacNativeGames contributors | MIT | `data/shader_list.tsv` |
 
+## Distributed in the Linux ZGW converter (AppImage)
+
+`tools/make_zgw_appimage.py` packs `tools/zgw/linux/zgw_converter.py` as `ZGW-Converter-x86_64.AppImage` with the
+components below (pinned with their sha256 in that script). Licence texts are in its `licenses/` folder and the Python
+folder.
+
+| Component | Source | License | Where in the release |
+|---|---|---|---|
+| CPython 3.14.10, python-build-standalone 20261026 `install_only_stripped` build, with `tkinter` and the libraries it bundles (Tcl/Tk, OpenSSL, libffi, SQLite, zlib and others; their licences ship in the folder); tests, IDLE and pip removed | https://github.com/astral-sh/python-build-standalone/releases/tag/20261026 | PSF-2.0; bundled libraries under their own licences | `python/` |
+| AppImage type-2 runtime (static; includes libfuse and squashfuse), the AppImage's first part; appimagetool packs the folder and is not distributed | https://github.com/AppImage/type2-runtime | MIT; libfuse LGPL-2.1; squashfuse BSD-2-Clause | the AppImage header |
+
 ## Distributed in the Linux release (AppImage)
 
 `tools/make_release_linux.py` assembles these into the folder of `docs/installer.md` ("Linux release") and packs it as
@@ -118,3 +129,4 @@ folder's `licenses/` and in each component's own folder.
 | MacNativeGames shader variant list | as in the installer release row above | MIT | `data/shader_list.tsv` |
 | Ultimate Ascend 0.16.0 (Descend), emulator release, standard variant: its IPSwitch patch files for game versions 1.2.1 and 1.4.3, which include Ascend Through Depth Ceiling free v1.0.5 by LordCameron (MIT; its licence and notice ship beside them), with one word changed in each (the Depths prompt's message id, `recomp/descend/README.md`) | https://gamebanana.com/mods/734679 (release tag `mod/ultimate-ascend/v0.16.0`, commit `0131e57d39de5cff8cf0c2f60cc9286ffee743f2`; source https://github.com/afiaka87/totk-mods), Copyright (c) 2026 Clay Mullis | MIT | `recomp/descend/` (`121.pchtxt`, `143.pchtxt`, `LICENSE.txt`, `NOTICE.txt`, `ASCEND-LICENSE.txt`, `ASCEND-NOTICE.txt`), turned into the patch set `descend` by `tools/exefs_patches.py` |
 | Bivouac's stamp warp: the order of the calls that send Link to a map stamp (warp manager as scene component 32, target index -1, warpToMarker, the map's close-for-warp GameData bool, the screen's warp-pending byte) and the stamp array's GameData hashes, from `bivouac/src/program/engine/MapStampService.cpp` (`warpToSelectedStamp`); no code copied, the 1.4.3 places found again here | https://github.com/afiaka87/totk-mods @ `d7355883863c6655ffefea8cc2f4573483892739` (`bivouac/`), Copyright (c) 2026 HanSoloBlaster, afiaka87 | MIT | `runtime/map_travel.c` |
+| Faster Quick Menu 1.0 (the `fast_quick_menu` setting): which steps of the quick menus' Sequence modules it changes (the open option of `ShortCut_00`, where the menu's body starts in `ShortCutPauseOn`, the equip wait on d-pad release), learned by comparing its files with the game's; no file of the mod is copied or shipped, the port makes its own edits on the player's files | https://gamebanana.com/mods/732618, by Catzy123 | CC BY-NC-ND 4.0 (the mod's files; none are used) | `tools/fast_quick_menu.py` |

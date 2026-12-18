@@ -267,6 +267,10 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Читов: %d. Они включаются на вкладке «Читы».",
     [UI_MENU_MODS_CHEATS_FILE] = "Читы для этой версии игры читаются при запуске из cheats\\%s в этом моде.",
     [UI_MENU_MODS_BAD_NAME] = "В имени папки есть символ |, которым список модов разделяет имена. Переименуйте папку.",
+    [UI_MENU_MODS_PACKED] = "Это упакованный архив (.zip, .7z или .rar), игра не может его прочитать. Распакуйте "
+                            "его в отдельную папку в папке mods так, чтобы romfs лежала прямо в этой папке "
+                            "(mods\\ИмяМода\\romfs), затем уберите архив из папки mods и перезапустите игру. "
+                            "Исключение — файл TKMM .tkcl: он кладётся в mods как есть.",
     [UI_MENU_MODS_MERGE_LATER] = "Этот архив мода .tkcl ещё не объединён, или изменился список модов. Игра объединит "
                                  "его при следующем запуске (с пересборкой на несколько минут); до тех пор он "
                                  "выключен.",
@@ -1370,6 +1374,13 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Горизонтальное смещение изображения в сантиметрах вдоль направления обзора (от -25 до +40 см; по умолчанию 10 см). При взгляде вниз положение изображения смещается на дополнительные 15 см вперёд, что позволяет лучше видеть область груди.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Скрывать Линка от первого лица",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Использует функцию скрытия объектов, находящихся слишком близко к камере, чтобы голова, волосы и экипировка персонажа Линк не отображались частично или не проникали в поле зрения.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "Направление взгляда",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Куда смотрит вид от первого лица. Камера: вы направляете её мышью или правым стиком. Взгляд Линка: то же, но пока Линк движется, вид поворачивается туда, куда он смотрит. Голова: вид привязан к голове Линка и поворачивается, кивает и наклоняется вместе с ней; мышь и стик тогда только управляют Линком.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Камера",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Взгляд Линка",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Голова",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Плавность следования",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "Насколько мягко вид догоняет, в миллисекундах. Меньше — быстрее.",
     [UI_MENU_MOUSE_CAMERA] = "Захват мыши",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Включено (по умолчанию): мышью можно управлять камерой, при этом курсор остаётся в пределах окна игры. Выключено: управление камерой мышью отключено, и курсор всегда свободен для использования в других программах, например, в дополнительном приложении, работающем параллельно с игрой. Автоматически: курсор свободен, пока вы играете с помощью геймпада; нажатие клавиши или щелчок в окне возвращает управление камерой к мыши (щелчок не влияет на игру).",
     [UI_MENU_BENCH_RUN_DESC] = "Записывает данные о времени отрисовки каждого кадра в течение 60 секунд, минимальные значения (1%/0,1%), пиковые значения и максимальный объём используемой видеопамяти, а затем сохраняет их в файл totk-bench-<дата>.txt рядом с файлом totk.exe (Ctrl+F11). Исключает из записи имена пользователей и пути к файлам.",
@@ -1621,7 +1632,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Название",
     [UI_MENU_ARMOR_NAME_DESC] = "Своё название комплекта: введите его и нажмите Enter; пустое название возвращает то, что дают части (название торса, если все три из одной серии).",
     [UI_MENU_ARMOR_AUTO] = "Надевать автоматически",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Надевает комплект сам, пока это длится (в Кавернах, там, где Линку без защиты слишком холодно или жарко, или ночью с 21:00 до 5:00), и возвращает прежнюю одежду, когда это заканчивается, если вы не переоделись в промежутке. Если подходит несколько случаев, сначала идут Каверны, затем холод, жара и ночь.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Надевает комплект сам, пока это длится (в Кавернах или ночью с 21:00 до 5:00), и возвращает прежнюю одежду, когда это заканчивается, если вы не переоделись в промежутке. Если подходят оба случая, сначала идут Каверны.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Никогда",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "В Кавернах",
     [UI_MENU_ARMOR_CLEAR] = "Очистить комплект",
@@ -1715,6 +1726,11 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheats: %d. Ligue-os na aba Cheats.",
     [UI_MENU_MODS_CHEATS_FILE] = "Os cheats desta versão do jogo são lidos ao iniciar de cheats\\%s neste mod.",
     [UI_MENU_MODS_BAD_NAME] = "O nome da pasta contém |, que a lista de mods usa entre os nomes. Renomeie a pasta.",
+    [UI_MENU_MODS_PACKED] = "Este é um arquivo compactado (.zip, .7z ou .rar), que o jogo não consegue ler. "
+                            "Extraia-o em uma pasta própria dentro da pasta mods, de modo que romfs fique "
+                            "diretamente nessa pasta (mods\\NomeDoMod\\romfs), depois tire o arquivo compactado "
+                            "da pasta mods e reinicie o jogo. A exceção é um arquivo .tkcl do TKMM: ele vai para "
+                            "mods como está.",
     [UI_MENU_MODS_MERGE_LATER] = "Este arquivo de mod .tkcl ainda não foi mesclado, ou a lista de mods mudou. O jogo "
                                  "o mescla na próxima vez que iniciar (com uma recompilação de alguns minutos); até "
                                  "lá ele fica desligado.",
@@ -3074,6 +3090,13 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Deslocamento horizontal em centímetros, ao longo da direção da visão horizontal (-25 a +40 cm; padrão: 10 cm). Ao olhar para baixo, o ponto de vista se move 15 cm mais para frente, de modo que a imagem não seja obstruída pelo peito.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Ocultar Link em primeira pessoa",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Utiliza o recurso de ocultação por proximidade da câmera do motor para que a cabeça, o cabelo e os equipamentos de Link não apareçam sobrepostos à imagem.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "Direção da visão",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Para onde a visão em primeira pessoa aponta. Câmera: você a controla com o mouse ou o analógico direito. Direção do Link: o mesmo, mas enquanto o Link se move a visão gira para onde ele está virado. Cabeça: presa à cabeça do Link, girando, acenando e inclinando com ela; o mouse e o analógico então só guiam o Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Câmera",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Direção do Link",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Cabeça",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Suavização do acompanhamento",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "Quão suavemente a visão acompanha, em milissegundos. Menor gira mais rápido.",
     [UI_MENU_MOUSE_CAMERA] = "Captura de mouse",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Em (configuração padrão): o mouse controla a câmera e o jogo mantém o cursor dentro da janela. Desativado: não há controle de câmera pelo mouse, e o cursor permanece livre para outros programas, como um aplicativo complementar que pode ser usado ao lado do jogo. Automático: o cursor fica livre enquanto você joga com um controle; pressionar uma tecla ou clicar na janela faz com que o controle de câmera pelo mouse seja reativado (o clique não afeta o jogo).",
     [UI_MENU_BENCH_RUN_DESC] = "Registra 60 segundos de tempos de renderização de quadros, os valores mínimos de 1%/0,1%, picos e o uso máximo de VRAM, e salva os dados no arquivo totk-bench-<data>.txt, ao lado do arquivo totk.exe (Ctrl+F11). Exclui nomes de usuário e caminhos de arquivo.",
@@ -3326,7 +3349,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nome",
     [UI_MENU_ARMOR_NAME_DESC] = "Um nome seu para o conjunto: digite e pressione Enter; um nome vazio volta ao que as peças dão (o nome do tronco quando as três são da mesma série).",
     [UI_MENU_ARMOR_AUTO] = "Vestir automaticamente",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Veste o conjunto sozinho enquanto isso durar (nas Profundezas, onde está frio ou quente demais para Link sem proteção, ou à noite das 21:00 às 5:00), e a roupa que ele usava antes quando acabar, a menos que você tenha trocado de roupa nesse meio-tempo. Se mais de um caso valer, as Profundezas vêm primeiro, depois frio, calor e noite.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Veste o conjunto sozinho enquanto isso durar (nas Profundezas ou à noite das 21:00 às 5:00), e a roupa que ele usava antes quando acabar, a menos que você tenha trocado de roupa nesse meio-tempo. Se os dois casos valerem, as Profundezas vêm primeiro.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nunca",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Nas Profundezas",
     [UI_MENU_ARMOR_CLEAR] = "Esvaziar conjunto",
@@ -3678,6 +3701,11 @@ const char *const text_de[UI_TEXT_COUNT] = {
                                  "gelesen.",
     [UI_MENU_MODS_BAD_NAME] = "Der Ordnername enthält |, das die Mod-Liste als Trennzeichen verwendet. Benenne den "
                               "Ordner um.",
+    [UI_MENU_MODS_PACKED] = "Das ist ein gepacktes Archiv (.zip, .7z oder .rar), das das Spiel nicht lesen kann. "
+                            "Entpacke es in einen eigenen Ordner im mods-Ordner, sodass romfs direkt in diesem "
+                            "Ordner liegt (mods\\ModName\\romfs), nimm dann das Archiv aus dem mods-Ordner und "
+                            "starte das Spiel neu. Ausnahme ist eine TKMM-.tkcl-Datei: Sie kommt so, wie sie ist,"
+                            " in mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Dieses .tkcl-Mod-Archiv ist noch nicht zusammengeführt, oder die Mod-Liste hat sich "
                                  "geändert. Das Spiel führt es beim nächsten Start zusammen (mit einem Neubau von "
                                  "einigen Minuten); bis dahin bleibt es aus.",
@@ -4940,6 +4968,13 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Horizontale Verschiebung in Zentimetern entlang der Blickrichtung (-25 bis +40 cm; Standardwert: 10 cm). Wenn man nach unten schaut, wird das Bild um bis zu 15 cm weiter nach vorne verschoben, sodass der Blick nicht durch die Brust verdeckt wird.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Link im Ich-Perspektiv-Modus ausblenden",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Nutzt die Funktion, die die Sicht auf das Objekt im Spiel reduziert, wenn es sich in der Nähe der Kamera befindet, damit Links Kopf, seine Haare und seine Ausrüstung nicht in das Bild hineinragen.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "Blickrichtung",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Wohin die Ich-Perspektive zeigt. Kamera: Sie steuern sie mit Maus oder rechtem Stick. Links Blickrichtung: ebenso, aber während Link sich bewegt, dreht sich die Sicht in seine Richtung. Kopf: an Links Kopf gebunden, dreht, nickt und neigt sich mit ihm; Maus und Stick lenken dann nur Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Kamera",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Links Blickrichtung",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Kopf",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Glättung der Nachführung",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "Wie sanft die Sicht nachzieht, in Millisekunden. Kleiner dreht schneller.",
     [UI_MENU_MOUSE_CAMERA] = "Maus einfangen",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Ein (Standardeinstellung): Die Maus steuert die Kamera, und das Spiel hält den Cursor innerhalb seines Fensters. Aus: Keine Kamerasteuerung per Maus, und der Cursor bleibt immer frei für andere Programme, z. B. eine Begleit-App neben dem Spiel. Automatisch: Der Cursor ist frei, während Sie mit einem Gamepad spielen; eine Tasteneingabe oder ein Klick im Fenster aktiviert die Kamerasteuerung per Maus wieder (der Klick wird jedoch nicht an das Spiel weitergeleitet).",
     [UI_MENU_BENCH_RUN_DESC] = "Erfasst 60 Sekunden lang die Bildraten, die niedrigsten Werte von 1 % bzw. 0,1 %, Spitzenwerte und den maximalen VRAM-Verbrauch und speichert die Daten in der Datei totk-bench-<Datum>.txt neben der Datei totk.exe (Strg+F11). Benutzernamen und Pfade werden nicht erfasst.",
@@ -5191,7 +5226,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Name",
     [UI_MENU_ARMOR_NAME_DESC] = "Ein eigener Name für das Set: eintippen und Enter drücken; ein leerer Name kehrt zu dem Namen zurück, den die Teile ergeben (der Name des Körperteils, wenn alle drei zu einer Serie gehören).",
     [UI_MENU_ARMOR_AUTO] = "Automatisch anlegen",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Legt das Set von selbst an, solange das gilt (im Untergrund, wo es für Link ohne Schutz zu kalt oder zu heiß ist, oder nachts von 21:00 bis 5:00 Uhr), und die Kleidung, die er vorher trug, wieder an, wenn es endet, außer Sie haben sich zwischendurch umgezogen. Trifft mehreres zu, kommt der Untergrund zuerst, dann Kälte, Hitze und Nacht.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Legt das Set von selbst an, solange das gilt (im Untergrund oder nachts von 21:00 bis 5:00 Uhr), und die Kleidung, die er vorher trug, wieder an, wenn es endet, außer Sie haben sich zwischendurch umgezogen. Trifft beides zu, kommt der Untergrund zuerst.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nie",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Im Untergrund",
     [UI_MENU_ARMOR_CLEAR] = "Set leeren",
@@ -5556,6 +5591,11 @@ const char *const text_fr[UI_TEXT_COUNT] = {
                                  "dans ce mod.",
     [UI_MENU_MODS_BAD_NAME] = "Le nom du dossier contient |, que la liste des mods utilise entre les noms. Renommez "
                               "le dossier.",
+    [UI_MENU_MODS_PACKED] = "Ceci est une archive compressée (.zip, .7z ou .rar), que le jeu ne peut pas lire. "
+                            "Décompressez-la dans un dossier à elle dans le dossier mods, de sorte que romfs se "
+                            "trouve directement dans ce dossier (mods\\NomDuMod\\romfs), puis sortez l'archive du"
+                            " dossier mods et relancez le jeu. Un fichier .tkcl de TKMM fait exception : il va "
+                            "tel quel dans mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Cette archive de mod .tkcl n'est pas encore fusionnée, ou la liste des mods a "
                                  "changé. Le jeu la fusionne à son prochain démarrage (avec une reconstruction de "
                                  "quelques minutes) ; d'ici là, elle reste désactivée.",
@@ -6845,6 +6885,13 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Décalage avant, en centimètres, le long de la direction horizontale de la vue (-25 à +40 cm ; valeur par défaut : 10 cm). En regardant vers le bas, l’œil se déplace de 15 cm supplémentaires vers l’avant, ce qui permet d’avoir une vue dégagée sur la poitrine.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Masquer Link en vue subjective",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Utilise la fonction de masquage basée sur la proximité de la caméra du moteur afin que la tête, les cheveux et l’équipement de Link ne se superposent pas à l’image.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "Direction de la vue",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Où pointe la vue à la première personne. Caméra : vous la dirigez avec la souris ou le stick droit. Orientation de Link : pareil, mais quand Link se déplace la vue tourne vers là où il fait face. Tête : liée à la tête de Link, elle tourne, hoche et s'incline avec elle ; la souris et le stick ne font alors que diriger Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Caméra",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Orientation de Link",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Tête",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Lissage du suivi",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "Douceur du rattrapage de la vue, en millisecondes. Plus bas tourne plus vite.",
     [UI_MENU_MOUSE_CAMERA] = "Capture de souris",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Activé (par défaut) : la souris permet de faire pivoter la caméra, et le jeu maintient le curseur à l’intérieur de sa fenêtre. Désactivé : pas de contrôle de la caméra par la souris, et le curseur reste libre pour être utilisé avec d’autres programmes, comme une application complémentaire qui s’exécute en parallèle du jeu. Automatique : le curseur est libre lorsque vous jouez avec une manette ; appuyer sur une touche ou cliquer dans la fenêtre permet de réactiver le contrôle de la caméra par la souris (le clic n’affecte pas le jeu).",
     [UI_MENU_BENCH_RUN_DESC] = "Enregistre pendant 60 secondes les temps d’affichage de chaque image, les valeurs minimales de 1 % et 0,1 %, les pics et la quantité maximale de VRAM, et crée un fichier nommé totk-bench-<date>.txt à côté du fichier totk.exe (Ctrl+F11). Exclut les noms d’utilisateur et les chemins d’accès.",
@@ -7096,7 +7143,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nom",
     [UI_MENU_ARMOR_NAME_DESC] = "Un nom à vous pour la tenue : tapez-le et appuyez sur Entrée ; un nom vide revient à celui donné par les pièces (le nom du torse si les trois sont de la même série).",
     [UI_MENU_ARMOR_AUTO] = "Porter automatiquement",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Équipe la tenue d'elle-même tant que cela dure (dans les Profondeurs, là où il fait trop froid ou trop chaud pour Link sans protection, ou la nuit de 21:00 à 5:00), et remet la tenue qu'il portait avant quand cela prend fin, sauf si vous vous êtes changé entre-temps. Si plusieurs cas s'appliquent, les Profondeurs passent en premier, puis le froid, la chaleur et la nuit.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Équipe la tenue d'elle-même tant que cela dure (dans les Profondeurs ou la nuit de 21:00 à 5:00), et remet la tenue qu'il portait avant quand cela prend fin, sauf si vous vous êtes changé entre-temps. Si les deux cas s'appliquent, les Profondeurs passent en premier.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Jamais",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Dans les Profondeurs",
     [UI_MENU_ARMOR_CLEAR] = "Vider cette tenue",

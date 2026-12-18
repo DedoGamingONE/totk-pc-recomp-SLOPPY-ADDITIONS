@@ -328,6 +328,10 @@ extern VkExecFrame vk_exec_frame;
 void vk_exec_frame_written(const tex_t *t);                    // vk_texture_gpu_written: t rendered or copied into
 uint64_t vk_exec_recording_fence(void);                        // fence of the submission this thread records, else 0
 uint32_t vk_exec_replay_pos(void);                             // the op this thread records in a chunk, else UINT32_MAX
+// The part this thread records of a one-stream replay (maybe_split), as the commands recorded before it: 0 for the
+// first part and outside a replay, growing with each part. Above 0 the upload batch runs after the parts already on
+// the queue, not ahead of the whole submission; a write noted with a smaller mark is in one of them.
+int vk_exec_part_mark(void);
 // A chunk that is about to make a texture entry whose content depends on the textures at its storage (vk_texture.c
 // entry_of): whether a chunk before it is still being recorded, and the wait until none is. The caller holds no lock
 // but the texture lock, which it releases for the wait.

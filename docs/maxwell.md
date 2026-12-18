@@ -451,6 +451,10 @@ Grep-level look on 2026-10-22, statuses updated 2026-10-26; "saw" is what the gr
     by-region barrier before each run whose bounds meet an earlier piece's. **Fixed with the feedback-loop layout.**
     Without it (`TOTK_FEEDBACK` restarts the pass instead) nothing is split, and the pieces of one draw stay
     unordered: **open** on such GPUs. With `hwrt` on the draw is not split either (the scene capture keeps transform feedback active around it).
+    On AMD every barrier inside a pass waits for the GPU to drain, so `feedback_split = auto` stops splitting at
+    256 barriers a frame there (`vk_exec_draw.c` `feedback_split_budget`): by mossy Zonai walls a frame records 3,000
+    to 4,000, which cost a Radeon RX 6600 about 30 ms a frame at 2496x1404 (issue #195). Decals past the limit stay
+    unordered on AMD.
 11. **Border colours.** `vk_texture.c` `make_sampler`: custom colour only with `customBorderColorWithoutFormat`, else transparent
     black; integer formats use the float path. Confirm the RX 9070 reports the feature (grass map needs 0.5).
     **OK if supported.**

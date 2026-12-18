@@ -1247,6 +1247,36 @@ int plat_fs_list(const char *dir, int (*cb)(const char *name, int kind, uint64_t
     return result;
 }
 
+// fstatat of an entry gives the fields fstat gives the opened file (plat_file_id): every file's id is the listing's.
+int plat_fs_list_ids(const char *dir, int (*cb)(const char *name, int kind, const PlatFileId *id, void *ctx), void *ctx) {
+    DIR *d = opendir(dir);
+    if (!d) return fs_err(errno);
+    int result = PLAT_FS_OK;
+    for (;;) {
+        errno = 0;
+        struct dirent *e = readdir(d);
+        if (!e) {
+            if (errno) result = fs_err(errno);
+            break;
+        }
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        struct stat st;
+        if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW)) {
+            result = fs_err(errno);
+            break;
+        }
+        int kind = S_ISLNK(st.st_mode) ? PLAT_FS_LINK : S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
+        PlatFileId id = {(uint64_t)st.st_dev, (uint64_t)st.st_ino, (uint64_t)st.st_size,
+                         (uint64_t)st.st_mtim.tv_sec * 1000000000u + (uint64_t)st.st_mtim.tv_nsec,
+                         (uint64_t)st.st_ctim.tv_sec * 1000000000u + (uint64_t)st.st_ctim.tv_nsec};
+        // An unreadable file gets no id: the caller's open finds that out and says so.
+        int vouch = kind == PLAT_FS_FILE && S_ISREG(st.st_mode) && !faccessat(dirfd(d), e->d_name, R_OK, 0);
+        if (!cb(e->d_name, kind, vouch ? &id : NULL, ctx)) break;
+    }
+    closedir(d);
+    return result;
+}
+
 PlatFile *plat_fs_open(const char *path, int write, int *err) {
     struct stat st;
     int fd = open(path, (write ? O_RDWR : O_RDONLY) | O_CLOEXEC);

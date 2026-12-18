@@ -165,6 +165,11 @@ rebindable toggle hides or shows it at any time, for a clean screenshot with the
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
 
+`first_person_key` (none by default) or `first_person_pad` (`none`, `l+r+lstick` or `zl+zr+lstick`) turns the
+first-person camera on or off in play on game 1.2.1 and 1.4.3, the same as the *First-person camera* row on Camera &
+photo, and the change is saved. Both are on the Keybinds tab and live. The game's own first-person view (right stick
+click, C) is a separate thing and keeps its binding.
+
 With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
 and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus
@@ -420,7 +425,19 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> WHEEL <notches>
 <frame> QUICKSAVE|QUICKLOAD                # quicksave = 1's save or load key, once
 @<ms> QUICKSAVE|QUICKLOAD
+<frame> TELEPORT <x> <y> <z>               # Link to these world coordinates, once
+@<ms> TELEPORT <x> <y> <z>
+<frame> CAMERA <x> <y> <z> <tx> <ty> <tz>  # the free camera at x y z, looking at tx ty tz, once
+@<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
 ```
+
+`TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's
+teleport does (game 1.2.1 and 1.4.3): he falls if the point is above the ground, and a place far away may not be
+loaded when he arrives, so give it a few seconds before the next step. `CAMERA` needs `freecam_patch = 1`; it
+switches the free camera on when it is off and leaves it where the line says until a stick moves it. Coordinates
+are the game's (x east, y up, z south), as the log's `freecam:` lines print them. Prefer these lines to a flown
+route: the free camera flies on real time while a script's lines run on game time, so a flight ends metres off
+when the game runs slow for a moment.
 
 `<frame>` counts 60 Hz ticks of game time since the first frame (presented frames at 60 fps), so the title menus get the presses at the same game time at any frame limit. `@<ms>` counts milliseconds of the world clock: game time stepped since the end of the first save load (the player leaves the title screen's origin), so a timed event lands at the same game time at any frame rate and load length. A later load, such as fast travel, still shifts what follows. In a script with timed lines the untimed ones stop when the world clock starts, as the load ends at another tick in each run. Each event logs once (`input: script frame N tick T: A`). `tools/input/load_save.txt` loads the first save from the title screen.
 

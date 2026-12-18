@@ -306,6 +306,11 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                  "mod.",
     [UI_MENU_MODS_BAD_NAME] = "El nombre de la carpeta contiene |, que la lista de mods usa entre nombres. Cambia el "
                               "nombre de la carpeta.",
+    [UI_MENU_MODS_PACKED] = "Esto es un archivo comprimido (.zip, .7z o .rar), que el juego no puede leer. "
+                            "Descomprímelo en una carpeta propia dentro de la carpeta mods, de modo que romfs "
+                            "quede directamente en esa carpeta (mods\\NombreDelMod\\romfs); luego saca el archivo"
+                            " comprimido de la carpeta mods y reinicia el juego. Un archivo .tkcl de TKMM es la "
+                            "excepción: va en mods tal cual.",
     [UI_MENU_MODS_MERGE_LATER] = "Este archivo de mod .tkcl aún no está combinado, o la lista de mods cambió. El "
                                  "juego lo combina en el próximo inicio (con una reconstrucción de unos minutos); "
                                  "hasta entonces queda desactivado.",
@@ -1578,6 +1583,13 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Desplazamiento hacia adelante en centímetros a lo largo de la dirección horizontal de la vista (-25 a +40 cm; valor predeterminado: 10 cm). Al dirigir la vista hacia abajo, el punto de observación se desplaza hasta 15 cm más hacia adelante, lo que permite que la vista no quede obstruida por el pecho.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Ocultar a Link en primera persona",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Utiliza la función de ocultación automática que activa el motor cuando la cámara se acerca para evitar que la cabeza, el pelo o el equipo de Link se superpongan a la imagen.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "Dirección de la vista",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Hacia dónde apunta la vista en primera persona. Cámara: la diriges con el ratón o el stick derecho. Orientación de Link: igual, pero mientras Link se mueve la vista gira hacia donde mira. Cabeza: unida a la cabeza de Link, gira, asiente y se inclina con ella; el ratón y el stick solo dirigen a Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Cámara",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Orientación de Link",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Cabeza",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Suavizado del seguimiento",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "Suavidad con que la vista lo alcanza, en milisegundos. Menos gira más rápido.",
     [UI_MENU_MOUSE_CAMERA] = "Captura del ratón",
     [UI_MENU_MOUSE_CAMERA_DESC] = "En la configuración predeterminada: el ratón controla la cámara y el juego mantiene el cursor dentro de su ventana. Desactivado: no hay control de cámara con el ratón y el cursor siempre está disponible para otros programas, como una aplicación complementaria que se ejecuta junto al juego. Automático: el cursor está libre mientras juegas con un mando; al presionar una tecla o hacer clic en la ventana, se vuelve a activar el control de cámara con el ratón (el clic no afecta al juego).",
     [UI_MENU_BENCH_RUN_DESC] = "Registra 60 segundos de los tiempos de fotogramas, los valores mínimos del 1 % y del 0,1 %, los picos y el valor máximo de VRAM, y guarda los datos en el archivo totk-bench-<fecha>.txt junto al archivo totk.exe (Ctrl+F11). Excluye los nombres de usuario y las rutas.",
@@ -1830,7 +1842,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nombre",
     [UI_MENU_ARMOR_NAME_DESC] = "Un nombre propio para el conjunto: escríbelo y pulsa Intro; un nombre vacío vuelve al que dan las piezas (el del torso si las tres son de la misma serie).",
     [UI_MENU_ARMOR_AUTO] = "Ponerse automáticamente",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Pone el conjunto por sí solo mientras dure (en el Subsuelo, donde hace demasiado frío o calor para Link sin protección, o de noche de 21:00 a 5:00), y la ropa que llevaba antes al terminar, salvo que te hayas cambiado entretanto. Si se dan varios casos, primero va el Subsuelo, luego el frío, el calor y la noche.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Pone el conjunto por sí solo mientras dure (en el Subsuelo o de noche de 21:00 a 5:00), y la ropa que llevaba antes al terminar, salvo que te hayas cambiado entretanto. Si se dan los dos casos, primero va el Subsuelo.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nunca",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "En el Subsuelo",
     [UI_MENU_ARMOR_CLEAR] = "Vaciar conjunto",
@@ -2189,6 +2201,11 @@ const char *const text_it[UI_TEXT_COUNT] = {
                                  "questa mod.",
     [UI_MENU_MODS_BAD_NAME] = "Il nome della cartella contiene |, che l'elenco delle mod usa tra i nomi. Rinomina la "
                               "cartella.",
+    [UI_MENU_MODS_PACKED] = "Questo è un archivio compresso (.zip, .7z o .rar), che il gioco non riesce a "
+                            "leggere. Estrailo in una cartella a sé nella cartella mods, in modo che romfs si "
+                            "trovi direttamente in quella cartella (mods\\NomeMod\\romfs), poi sposta l'archivio "
+                            "fuori dalla cartella mods e riavvia il gioco. Un file .tkcl di TKMM fa eccezione: va"
+                            " in mods così com'è.",
     [UI_MENU_MODS_MERGE_LATER] = "Questo archivio mod .tkcl non è ancora unito, oppure l'elenco delle mod è cambiato. "
                                  "Il gioco lo unisce al prossimo avvio (con una ricostruzione di qualche minuto); "
                                  "fino ad allora resta disattivato.",
@@ -3464,6 +3481,13 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Spostamento in avanti, espresso in centimetri, lungo la direzione orizzontale della visuale (-25 fino a +40 cm; valore predefinito: 10 cm). Guardando verso il basso, l’occhio si sposta di altri 15 cm in avanti, in modo che la visuale non sia più ostruita dal torace.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Nascondi Link in prima persona",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Utilizza la funzione di occultamento basata sulla distanza dalla telecamera del motore di gioco, in modo che la testa, i capelli e l’equipaggiamento di Link non si sovrappongano all’inquadratura.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "Direzione della visuale",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Dove punta la visuale in prima persona. Telecamera: la orienti con il mouse o la levetta destra. Direzione di Link: lo stesso, ma mentre Link si muove la visuale ruota verso dove è rivolto. Testa: legata alla testa di Link, ruota, annuisce e si inclina con essa; mouse e levetta guidano allora solo Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Telecamera",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Direzione di Link",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Testa",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Morbidezza dell'inseguimento",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "Quanto dolcemente la visuale lo segue, in millisecondi. Più basso ruota più in fretta.",
     [UI_MENU_MOUSE_CAMERA] = "Cattura del mouse",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Impostazione predefinita: il mouse controlla la telecamera e il gioco mantiene il cursore all’interno della finestra. Disattivata: la telecamera non è controllata dal mouse e il cursore rimane sempre libero per altre applicazioni, come un’app complementare che viene eseguita insieme al gioco. Automatica: il cursore è libero quando si gioca con un controller; premendo un tasto o facendo clic all’interno della finestra, si riattiva il controllo della telecamera tramite il mouse (il clic non influisce sul gioco).",
     [UI_MENU_BENCH_RUN_DESC] = "Registra 60 secondi di dati relativi ai tempi di rendering dei fotogrammi, ai valori minimi dell’1%/0,1%, ai picchi e al consumo massimo di VRAM, e salva i risultati nel file totk-bench-<data>.txt, accanto al file totk.exe (Ctrl+F11). Esclude i nomi utente e i percorsi.",
@@ -3715,7 +3739,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Nome",
     [UI_MENU_ARMOR_NAME_DESC] = "Un nome a scelta per il set: scrivilo e premi Invio; un nome vuoto torna a quello dato dai pezzi (il nome del busto se tutti e tre sono della stessa serie).",
     [UI_MENU_ARMOR_AUTO] = "Indossa automaticamente",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Indossa il set da solo finché dura (nel Sottosuolo, dove fa troppo freddo o troppo caldo per Link senza protezione, o di notte dalle 21:00 alle 5:00), e rimette gli abiti di prima quando finisce, a meno che tu non ti sia cambiato nel frattempo. Se valgono più casi, prima viene il Sottosuolo, poi freddo, caldo e notte.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Indossa il set da solo finché dura (nel Sottosuolo o di notte dalle 21:00 alle 5:00), e rimette gli abiti di prima quando finisce, a meno che tu non ti sia cambiato nel frattempo. Se valgono entrambi i casi, prima viene il Sottosuolo.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Mai",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "Nel Sottosuolo",
     [UI_MENU_ARMOR_CLEAR] = "Svuota questo set",
@@ -4085,6 +4109,10 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheats: %d. Zet ze aan op het tabblad Cheats.",
     [UI_MENU_MODS_CHEATS_FILE] = "Cheats voor deze spelversie worden bij de start gelezen uit cheats\\%s in deze mod.",
     [UI_MENU_MODS_BAD_NAME] = "De mapnaam bevat |, dat de modlijst tussen namen gebruikt. Hernoem de map.",
+    [UI_MENU_MODS_PACKED] = "Dit is een ingepakt archief (.zip, .7z of .rar), dat de game niet kan lezen. Pak het"
+                            " uit in een eigen map in de map mods, zodat romfs direct in die map staat "
+                            "(mods\\ModNaam\\romfs), haal daarna het archief uit de map mods en start de game "
+                            "opnieuw. Een TKMM-.tkcl-bestand is de uitzondering: dat gaat zoals het is in mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Dit .tkcl-modarchief is nog niet samengevoegd, of de modlijst is gewijzigd. Het "
                                  "spel voegt het samen bij de volgende start (met een herbouw van enkele minuten); "
                                  "tot dan blijft het uit.",
@@ -5361,6 +5389,13 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_FORWARD_DESC] = "Horizontale verschuiving in centimeters, gemeten in de richting van het gezichtsveld (-25 tot +40 cm; standaardwaarde 10 cm). Als u naar beneden kijkt, verschuift het beeld tot 15 cm verder naar voren, waardoor het gezichtsveld niet meer door de borst wordt geblokkeerd.",
     [UI_MENU_FIRST_PERSON_HIDE] = "Link verbergen in de eerste persoon",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Maakt gebruik van de functie waarmee objecten die te dicht bij de camera van de motor zijn, uit het beeld worden verborgen, zodat het hoofd, het haar en de uitrusting van Link niet in het beeld verschijnen.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "Kijkrichting",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Waar het beeld in de eerste persoon naartoe wijst. Camera: je richt het met de muis of de rechterstick. Links kijkrichting: hetzelfde, maar terwijl Link beweegt draait het beeld naar zijn kijkrichting. Hoofd: vast aan Links hoofd, draait, knikt en kantelt mee; muis en stick sturen dan alleen Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Camera",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Links kijkrichting",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Hoofd",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Volgen afvlakken",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "Hoe zacht het beeld bijdraait, in milliseconden. Lager draait sneller.",
     [UI_MENU_MOUSE_CAMERA] = "Muis vastleggen",
     [UI_MENU_MOUSE_CAMERA_DESC] = "Aan (standaardinstelling): de muis bedient de camera en het spel zorgt ervoor dat de cursor binnen het venster blijft. Uit: geen muisbediening van de camera, en de cursor is altijd vrij voor andere programma's, zoals een bijbehorende app naast het spel. Automatisch: de cursor is vrij tijdens het spelen met een gamepad; een toetsaanslag of een klik in het venster activeert de muisbediening van de camera (de klik heeft geen effect op het spel).",
     [UI_MENU_BENCH_RUN_DESC] = "Registreert 60 seconden aan frametijden, de laagste waarden (1%/0,1%), pieken en de maximale hoeveelheid VRAM, en schrijft deze gegevens naar het bestand totk-bench-<datum>.txt, naast het bestand totk.exe. (Ctrl+F11). Gebruikersnamen en bestandspaden worden niet opgenomen.",
@@ -5596,7 +5631,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME] = "Naam",
     [UI_MENU_ARMOR_NAME_DESC] = "Een eigen naam voor de set: typ hem en druk op Enter; een lege naam gaat terug naar de naam die de delen geven (de naam van het lichaamsdeel als alle drie tot één serie horen).",
     [UI_MENU_ARMOR_AUTO] = "Automatisch aantrekken",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Trekt de set vanzelf aan zolang dat duurt (in het Nederrijk, waar het te koud of te heet is voor Link zonder bescherming, of 's nachts van 21:00 tot 5:00), en de kleding die hij eerst droeg weer aan als het voorbij is, tenzij je tussendoor andere kleding hebt aangetrokken. Geldt er meer dan één, dan gaat het Nederrijk voor, daarna kou, hitte en nacht.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Trekt de set vanzelf aan zolang dat duurt (in het Nederrijk of 's nachts van 21:00 tot 5:00), en de kleding die hij eerst droeg weer aan als het voorbij is, tenzij je tussendoor andere kleding hebt aangetrokken. Gelden ze allebei, dan gaat het Nederrijk voor.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Nooit",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "In het Nederrijk",
     [UI_MENU_ARMOR_CLEAR] = "Set leegmaken",

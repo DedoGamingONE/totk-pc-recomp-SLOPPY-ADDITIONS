@@ -21,8 +21,10 @@
 // Positions: the map root struct (hash 0xA642EDDC) holds the icon data struct (0x4895B920); its stamp array
 // (0xB5A89823) and pin array (0x306068B1) hold one struct per icon, indexed by the hovered icon's slot at screen +0x30C.
 // The position field (0x90DCD485) is a Vector2 (x, z) for stamps, read as the stamp icon widget reads it (1.2.1
-// main+0xF914BC, 1.4.3 main+0x2AA72E4), and a Vector3 for pins (1.2.1 main+0x9F2534, 1.4.3 main+0x881150), as the
-// travel confirm reads a location marker's. A stamp has no height: see the arrival section.
+// main+0xF914BC, 1.4.3 main+0x2AA72E4), and a Vector3 for pins, read as the map's pin code reads it (1.2.1
+// main+0xBDF940, 1.4.3 main+0x5462C0: the call after getByIndex(pins) with the position hash). main+0x9F2534, which
+// the travel confirm calls for a location marker, returns true for a pin but leaves the buffer alone: reading pins
+// with it sent every pin's travel to 0 0 0 in Hyrule Field. A stamp has no height: see the arrival section.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -67,10 +69,10 @@ static const struct Game {
     uint64_t scene_slot, component, type_record, warp;
     uint32_t pending_byte;
     uint64_t get_enum;   // 0: not mapped (the stamp's layer stays unknown)
-} g121 = {0x462E3D8, 0xDDBB04, 0x80E6C4, 0x942FE8, 0xF914BC, 0x9F2534, 0x7AB63C,
+} g121 = {0x462E3D8, 0xDDBB04, 0x80E6C4, 0x942FE8, 0xF914BC, 0xBDF940, 0x7AB63C,
           0x462E180, 0x1203C3C, 0, 0x198CA5C, 0xC1E, 0xBAD788},
-  g143 = {0x395DFF0, 0x3CFFE8, 0x16FAC0, 0x282ED8, 0x2AA72E4, 0x881150, 0x923D20,
-          0x395DC70, 0x89F9B0, 0xC1E574, 0x1FD1470, 0xCAE, 0};
+  g143 = {0x395DFF0, 0x3CFFE8, 0x16FAC0, 0x282ED8, 0x2AA72E4, 0x5462C0, 0x923D20,
+          0x395DC70, 0x89F9B0, 0xC1E574, 0x1FD1470, 0xCAE, 0x735698};
 
 static const struct Game *game(void) {
     return rt_game_version == 121 ? &g121 : rt_game_version == 143 ? &g143 : 0;
@@ -104,8 +106,10 @@ static float stamp_height(uint32_t layer) {
 // The raycast is Descend's caster (the cleanroom-descend branch, runtime/descend.c cast): bool raycast(from *, to *,
 // query *, group *, layer, 0) at 1.2.1 main+0x858590 on the solid layer with the player's collision group
 // (main+0x161E990, through x8); Link is moved with the actor's forceSetMatrix (1.2.1 main+0x6BA86C, actor, 3x4 rows,
-// 0), as Bivouac's arrival lift does (ActorRuntime.cpp forceSetMatrix, MapStampService.cpp movePlayer). 1.4.3's
-// raycast query has another layout and is not mapped yet: there the warp alone runs.
+// 0), as Bivouac's arrival lift does (ActorRuntime.cpp forceSetMatrix, MapStampService.cpp movePlayer). 1.4.3: the
+// raycast main+0x2B6900, forceSetMatrix main+0x45CE70 (freecam.c force_set_matrix), the rest in land143's note. The
+// stamp's layer is read with the GameData enum getter (1.2.1 main+0xBAD788, 1.4.3 main+0x735698: the call after the
+// stamp and pin type hash 0x746585E5 and the layer hash in both versions).
 #define ARRIVAL_SETTLE_NS 400000000ull    // collision of the arrival area: wait this long after Link appears
 #define ARRIVAL_TIMEOUT_NS 60000000000ull // give up when Link has not reached the stamp in this time
 #define ARRIVAL_NEAR 4.f                  // metres from the stamp's x and z that count as arrived
@@ -121,11 +125,25 @@ static float stamp_height(uint32_t layer) {
 #define Q_EXIT 2
 #define Q_FILTER 0x128
 
+// 1.2.1 loads the query's two vtables from pointer slots and takes the group from the actor (main+0x161E990). 1.4.3
+// builds the same query with its vtables' addresses in the code (adrp+add), and inlines the walk from the actor to the
+// body the group comes from: actor +0x228, +0x50, +0x20, +0x10, +8, +0x18 (the walk 1.2.1's main+0x161E990 does
+// before its own call), then calls main+0xB694D0(body) with the group returned through x8. Both are what the player's
+// own ground cast does before the raycast (1.2.1 main+0x161E030, 1.4.3 main+0x1D00420): the same query fields at the
+// same offsets, the same layer and the same call shape.
 static const struct Land {
     uint64_t raycast, group_of, query_vt, filter_vt, set_matrix;
-} land121 = {0x858590, 0x161E990, 0x462E150, 0x462DF20, 0x6BA86C};
+    int direct;   // 1: query_vt / filter_vt are the vtables themselves and group_of takes the body, not the actor
+} land121 = {0x858590, 0x161E990, 0x462E150, 0x462DF20, 0x6BA86C, 0},
+  land143 = {0x2B6900, 0xB694D0, 0x361DA10, 0x3929490, 0x45CE70, 1};
 
-static const struct Land *land(void) { return rt_game_version == 121 ? &land121 : 0; }
+static const struct Land *land(void) {
+    return rt_game_version == 121 ? &land121 : rt_game_version == 143 ? &land143 : 0;
+}
+
+static uint64_t vtable(const struct Land *l, uint64_t at) {
+    return (l->direct ? MOD_MAIN_BASE + at : LD64(MOD_MAIN_BASE + at)) + 0x10;
+}
 
 typedef struct { float x, y, z; } V3;
 typedef struct { float y; int exit; } Face;
@@ -143,13 +161,13 @@ static uint32_t fbits(float f) { uint32_t u; memcpy(&u, &f, sizeof u); return u;
 static int cast(Cpu *c, const struct Land *l, uint64_t q, uint64_t group, V3 from, V3 to, uint32_t faces, float *y) {
     uint64_t a = q + 0x200, b = q + 0x210, g = q + 0x220;
     memset((void *)(uintptr_t)q, 0, Q_SIZE);
-    ST64(q, LD64(MOD_MAIN_BASE + l->query_vt) + 0x10);
+    ST64(q, vtable(l, l->query_vt));
     ST32(q + 0x3c, fbits(-1.f));
     ST64(q + 0x60, q + Q_FILTER);
     ST32(q + Q_FACES, faces);
     ST32(q + 0x90, 1);
     ST32(q + 0x114, 1);
-    ST64(q + Q_FILTER, LD64(MOD_MAIN_BASE + l->filter_vt) + 0x10);
+    ST64(q + Q_FILTER, vtable(l, l->filter_vt));
     ST64(q + 0x130, 0x11);
     ST64(q + 0x138, 0xffffffffull);
     ST64(q + 0x140, ~0ull);
@@ -236,7 +254,18 @@ static void arrive_locked(Cpu *c) {
     uint64_t q = (c->sp - 0x800) & ~15ull;
     c->sp = q;
     c->x[8] = q + 0x220;   // the group comes back through x8
-    rt_call(c, MOD_MAIN_BASE + l->group_of, 1, actor);
+    uint64_t from = actor;
+    if (l->direct) {   // the walk to the body (land143's note)
+        static const uint32_t walk[] = {0x228, 0x50, 0x20, 0x10, 0x8, 0x18};
+        for (unsigned i = 0; i < sizeof walk / sizeof *walk && from; i++) from = valid(from) ? LD64(from + walk[i]) : 0;
+    }
+    if (!valid(from)) {
+        *c = keep;
+        rt_log("map travel: no collision group for Link; he stays where the warp put him");
+        return;
+    }
+    ST64(q + 0x220, 0);
+    rt_call(c, MOD_MAIN_BASE + l->group_of, 1, from);
     uint64_t group = LD64(q + 0x220);
     Face f[COLUMN_MAX];
     int n = column(c, l, q, group, arrive_x, arrive_z, f);
@@ -264,14 +293,84 @@ static void arrive_locked(Cpu *c) {
     rt_log("map travel: Link set on the face at %.1f (was at %.1f)", y, p[1]);
 }
 
+static void travel_test(Cpu *c);
+
 // Once per game pad read (ov_input.c npad_states), with the reading thread's Cpu.
 void map_travel_guest(Cpu *c) {
+    travel_test(c);
     if (!__atomic_load_n(&arrive_armed, __ATOMIC_ACQUIRE) || !plat_mutex_trylock(&arrive_lock)) return;
     if (arrive_armed) arrive_locked(c);
     plat_mutex_unlock(&arrive_lock);
 }
 
 // The warp manager (scene component 32), or 0.
+static uint64_t warp_manager(Cpu *c, const struct Game *g);
+
+// Test hook: TOTK_MAP_TRAVEL_TEST=<x>,<z>[,<y>][;<x>,<z>[,<y>]...] travels to each place in turn as a ground stamp does
+// (y 350 when not given; the landing puts Link on the ground): the first ten seconds after Link first stands in the
+// world, each next one TRAVEL_TEST_GAP_NS after the one before, so a scripted run can reach any place of the surface
+// and come back (temperature, weather or lighting tests). Coordinates as the game's placement data gives them (Banc
+// LocationArea Trans). Link is put on the ground there; on a game version without the landing a stop runs only when
+// its y is given, and Link arrives at that height.
+#define TRAVEL_TEST_WAIT_NS 10000000000ull
+#define TRAVEL_TEST_GAP_NS 120000000000ull
+#define TRAVEL_TEST_STOPS 8
+static void travel_test(Cpu *c) {
+    // this thread only (the pad read): the stops, the next one, when it is due
+    static int stage, n_stops, next;   // stage 0 setting not read, 1 running, 2 done or off
+    static float to[TRAVEL_TEST_STOPS][3];
+    static int given_y[TRAVEL_TEST_STOPS];
+    static uint64_t due;
+    if (stage == 2) return;
+    if (!stage) {
+        const char *e = cfg_get("TOTK_MAP_TRAVEL_TEST");
+        for (const char *q = e && *e ? e : 0; q && n_stops < TRAVEL_TEST_STOPS; q = strchr(q, ';') ? strchr(q, ';') + 1 : 0) {
+            float *t = to[n_stops];
+            int n = sscanf(q, "%f,%f,%f", &t[0], &t[2], &t[1]);
+            if (n < 2) break;
+            if (n == 2) t[1] = stamp_height(LAYER_GROUND);
+            given_y[n_stops++] = n == 3;
+        }
+        stage = n_stops ? 1 : 2;
+        if (!n_stops) return;
+    }
+    float p[3];
+    // the title screen reports Link at 0 0 0 before a save is loaded
+    if (!frame_player_actor() || !frame_step_player_pos(p) || fabsf(p[0]) + fabsf(p[1]) + fabsf(p[2]) < 1.f) {
+        if (!next) due = 0;
+        return;
+    }
+    uint64_t now = plat_now_ns();
+    if (!due) due = now + TRAVEL_TEST_WAIT_NS;
+    if (now < due) return;
+    const float *t = to[next];
+    int y_given = given_y[next];
+    due = now + TRAVEL_TEST_GAP_NS;
+    if (++next >= n_stops) stage = 2;
+    const struct Game *g = game();
+    uint64_t mgr = g && (land() || y_given) ? warp_manager(c, g) : 0;
+    if (!mgr) {
+        rt_log("map travel test: no warp on this game version or no warp manager");
+        return;
+    }
+    Cpu keep = *c;
+    uint64_t sp = (c->sp - 0x400) & ~15ull, pos = sp + 0x140, rot = sp + 0x150;
+    c->sp = sp;
+    memcpy((void *)(uintptr_t)pos, t, 12);
+    memset((void *)(uintptr_t)rot, 0, 12);
+    ST32(mgr + WARP_TARGET_INDEX, 0xffffffffu);
+    rt_call(c, MOD_MAIN_BASE + g->warp, 3, mgr, pos, rot);
+    *c = keep;
+    rt_log("map travel test: warp to %.1f %.1f %.1f (Link at %.1f %.1f %.1f)%s", t[0], t[1], t[2], p[0], p[1], p[2],
+           land() ? "" : " (no landing on this version)");
+    if (!land()) return;
+    plat_mutex_lock(&arrive_lock);
+    arrive_x = t[0], arrive_z = t[2], arrive_layer = LAYER_GROUND, arrive_hint = t[1], arrive_t0 = plat_now_ns(),
+    arrive_seen = 0;
+    __atomic_store_n(&arrive_armed, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&arrive_lock);
+}
+
 static uint64_t warp_manager(Cpu *c, const struct Game *g) {
     uint64_t holder = LD64(MOD_MAIN_BASE + g->scene_slot);
     uint64_t scene = valid(holder) ? LD64(holder) : 0;
@@ -333,7 +432,8 @@ static int travel(Cpu *c, const struct Game *g, uint32_t type, uint64_t screen) 
         }
         memcpy(p, (const void *)(uintptr_t)pos, sizeof p);
     }
-    if (!isfinite(p[0]) || !isfinite(p[1]) || !isfinite(p[2])) {
+    // 0 0 0 is what an unread or empty slot gives: never a place to travel to (the middle of Hyrule Field)
+    if (!isfinite(p[0]) || !isfinite(p[1]) || !isfinite(p[2]) || fabsf(p[0]) + fabsf(p[2]) < 1.f) {
         rt_log("map travel: %s %u at an unusable position", type == HOVER_STAMP ? "stamp" : "pin", slot);
         return 0;
     }

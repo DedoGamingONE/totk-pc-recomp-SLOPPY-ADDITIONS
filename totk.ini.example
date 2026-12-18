@@ -149,6 +149,10 @@
 # pipe_prebuild = 1
 # Threads that translate known shaders at start (1 to 64; default: half the CPU threads, at most 16).
 # prewarm_xlate = 8
+# 1: the game starts only once the shaders and pipelines known from earlier runs are ready, as it used to; 0 (the
+# default): it starts while they are still being built, and a draw whose pipeline is not ready yet waits for it or is
+# skipped for that frame, as with any new pipeline. Read at start.
+# prewarm_wait = 0
 # Vulkan graphics pipeline library, 0 or 1. Default: on.
 # gpl = 1
 
@@ -1264,6 +1268,23 @@
 # first_person_forward = 10
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1
+# Where the first-person view points: camera, facing or head. Default: camera.
+#   camera: the game's camera, aimed with the mouse or right stick.
+#   facing: the same, and while Link moves the view turns toward the way he faces, so running in a direction points
+#           the camera there. The follow waits a second after the camera is turned, rests while Link stands still,
+#           and leaves running back toward the camera alone.
+#   head:   locked to Link's head bone, turning, nodding and tilting with it (he leans about 8 degrees into sharp
+#           turns). The mouse and right stick then only choose which way Link walks.
+# first_person_view = camera
+# With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000;
+# lower turns faster). Default: 600.
+# first_person_follow_ms = 600
+# Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is
+# saved, with a short note at the top of the picture). The key is a key name of the bind_ lines; none by default.
+# The combo is none, l+r+lstick or zl+zr+lstick; the game does not see its buttons while they are held together.
+# Both change while the game runs; the Keybinds tab sets them.
+# first_person_key = none
+# first_person_pad = none
 
 # Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
 # weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
@@ -1296,16 +1317,22 @@
 # Armor sets: what Link wears (head, body, legs) is saved as one of nine sets in the menu (Gameplay > Armor sets) and
 # put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
-# by itself in the Depths, the cold, the heat or at night. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3. Off by
-# default; changes while the game runs take effect at once.
+# by itself in the Depths or at night. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.
+# Off by default; changes while the game runs take effect at once.
 # armor_sets = 0
 # For tests: the height below which armor_sets counts Link as in the Depths (default -250).
 # armor_depths_y = -250
 # Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel
 # there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the
-# Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game version 1.2.1. Off by default. Changes
+# Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game versions 1.2.1 and 1.4.3. Off by default. Changes
 # while the game runs take effect at once.
 # map_travel = 0
+# For tests: travel to places in turn, as a ground stamp does: x,z or x,z,y in the game's coordinates (the placement
+# data's, e.g. the Gerudo Desert -3763,2534 or a Hebra snowfield -2830,-2416), several separated by ";". The first
+# trip starts ten seconds after a save is loaded, each next one two minutes after the one before. Link is set down on
+# the ground.
+# Works only once the game allows fast travel (not in the opening under the castle). Off unless set; for example:
+# map_travel_test = -3763,2534
 # Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under
 # Link to the open space below it (Depths over a route down to the Depths). Game versions 1.2.1 and 1.4.3. On by
 # default; off is vanilla Ascend. Based on Ultimate Ascend (MIT; recomp/descend). Changes while the game runs take effect at once. With Ultimate Ascend installed as a
@@ -1319,6 +1346,12 @@
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.
 # hide_item_sparkle = 0
+# Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the
+# ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the
+# Wild's speed. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port serves the game's quick-menu
+# Sequence modules with those steps rearranged (tools/fast_quick_menu.py). Needs RomFS overlays made by the current
+# installer or tools/make_romfs_patches.py. A mod that ships its own copy of those files keeps it.
+# fast_quick_menu = 0
 # Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
 # Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
 # hide_dialogue_hint = 0

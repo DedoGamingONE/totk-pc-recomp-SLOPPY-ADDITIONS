@@ -63,7 +63,8 @@ _Static_assert(sizeof(Entry) == 24, "index entry layout");
 typedef struct { uint32_t volume, pad; uint64_t file_id, size, write_time, create_time; } Identity;   // no padding
 // prio: which overlay serves a path two of them give (the higher); romfs-patches 0, the TOTK_ROMFS_MODS manifest 1, a
 // player mod MOD_PRIO. mod: its index in mods_at + 1, 0 for any other overlay.
-typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod; } Overlay;
+// listed: id came from the folder listing (plat_fs_list_ids), not from the opened file.
+typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed; } Overlay;
 // A player mod's prio: a multiple of 4 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
 // is the files two enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every
 // archive's own copy and lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never
@@ -262,6 +263,8 @@ static int overlay_load(const char *dir, int optional, int prio) {
         need(romfs_path_valid_relative(name), "overlay path");
         // Only the port's own patch rows carry settings. Player overlays keep their normal precedence.
         if (prio == 0 && !strcmp(setting, "ai_turn_fix") && !cfg_bool("TOTK_AI_TURN_FIX")) continue;
+        // The quick menus' Sequence modules (tools/fast_quick_menu.py), read at start like the rest of the overlay.
+        if (prio == 0 && !strcmp(setting, "fast_quick_menu") && !cfg_bool("TOTK_FAST_QUICK_MENU")) continue;
         uint64_t i = lower(name);
         int known = i < file_count && !strcmp(entry_name(entry(i)), name), add = !strcmp(orig, "-");
         if (!known && !add)
@@ -417,10 +420,32 @@ static void restbl_collect(void) {
 typedef struct { int k, prio; const char *dir, *rel; } ModWalk;
 
 static void mod_walk(int k, int prio, const char *dir, const char *rel);
+static void index_folder(char *dir, size_t cap);
+
+// build-cache/mod-scan-opens: a mod file's listing identity once proved wrong (romfs_open), so the mod scan opens
+// every file again. NTFS refreshes a hard link's folder entry only when the file is written through that name: a
+// texture pack copy hard-linked to the 4K pack (texpacks.c) keeps the old size and times after the 4K file is
+// rewritten in place, and without this every start would index the old size and stop at the file's first read.
+static void scan_opens_path(char *out, size_t cap) {
+    char dir[2048];
+    index_folder(dir, sizeof dir);
+    snprintf(out, cap, "%s/build-cache/mod-scan-opens", dir);
+}
+
+static int scan_opens(void) {
+    static int known, opens;
+    if (!known) {
+        char path[2200];
+        scan_opens_path(path, sizeof path);
+        opens = plat_file_exists(path);
+        if (opens) rt_log("mods: %s is there: every mod file is opened for its identity", path);
+        known = 1;
+    }
+    return opens;
+}
 
 // One entry of a mod's RomFS folder (mod_walk).
-static int mod_walk_cb(const char *leaf, int kind, uint64_t size, void *ctx) {
-    (void)size;
+static int mod_walk_cb(const char *leaf, int kind, const PlatFileId *lid, void *ctx) {
     const ModWalk *w = ctx;
     ModInfo *m = mods_at(w->k);
     char file[4200], path[4200];
@@ -453,23 +478,30 @@ static int mod_walk_cb(const char *leaf, int kind, uint64_t size, void *ctx) {
         // unversioned file only. A sound mod that ships its pack under all those names stayed silent while this file
         // was left out.
     }
-    PlatFile *f = open_read(file);
-    if (!f) {
-        rt_log("mods: %s: cannot open %s; left out", m->name, file);
-        return 1;
+    // The listing's identity where it vouches for it (plat_fs_list_ids): a texture pack is thousands of files, and
+    // opening each one took most of the start's file stage. Else the file is opened for it, as before.
+    Identity id;
+    if (lid && !scan_opens()) {
+        id = (Identity){(uint32_t)lid->volume, 0, lid->file_id, lid->size, lid->write_time, lid->create_time};
+    } else {
+        PlatFile *f = open_read(file);
+        if (!f) {
+            rt_log("mods: %s: cannot open %s; left out", m->name, file);
+            return 1;
+        }
+        id = identity_of(f);
+        plat_file_close(f);
     }
-    Identity id = identity_of(f);
-    plat_file_close(f);
     char *copy = strdup(file), *rp = strdup(i == UINT64_MAX ? path : entry_name(entry(i)));
     need(copy && rp, "overlay path copy");
-    overlay_push((Overlay){i == UINT64_MAX ? ADDED : i, id.size, copy, rp, id, w->prio, w->k + 1});
+    overlay_push((Overlay){i == UINT64_MAX ? ADDED : i, id.size, copy, rp, id, w->prio, w->k + 1, lid && !scan_opens()});
     return 1;
 }
 
 // The files under dir (a mod's RomFS root; rel: the RomFS path of dir, "" at the root) as overlays of mod k.
 static void mod_walk(int k, int prio, const char *dir, const char *rel) {
     ModWalk w = {k, prio, dir, rel};
-    plat_fs_list(dir, mod_walk_cb, &w);
+    plat_fs_list_ids(dir, mod_walk_cb, &w);
 }
 
 // What overlays compete on: the RomFS index, an added file's path; the higher prio first.
@@ -2352,6 +2384,13 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
         f = open_read(o->path);
         Identity id;
         if (f) id = identity_of(f);
+        if (f && o->listed && memcmp(&id, &o->id, sizeof id)) {   // the listing was wrong, not the file: see scan_opens
+            char path[2200];
+            scan_opens_path(path, sizeof path);
+            plat_file_write(path, "1", 1);
+            rt_log("mods: the folder listing gave %s another size or time than the file has; the next start opens "
+                   "every mod file (%s)", o->path, path);
+        }
         if (!f || memcmp(&id, &o->id, sizeof id))
             rt_fatal("RomFS overlay %s is missing or changed since the start check (restart the game)", o->path);
     }
