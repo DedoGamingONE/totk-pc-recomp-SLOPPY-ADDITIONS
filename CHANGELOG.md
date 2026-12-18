@@ -161,7 +161,9 @@ The latest setup includes the features below. Each dated entry records what chan
   The cache also judged what is in view from the wrong place, kilometres from the camera: everything counted as
   in view while the camera faced the world's origin and nothing otherwise, so it stored scenery only now and then
   and used it along the wrong stretch of a ray. It now tests the real view and holds about twice as much of the
-  scenery after a camera turn, at the same GPU cost.
+  scenery after a camera turn, at the same GPU cost. Measured again at the High level, the cache stays off by
+  default: outdoors it changes the picture by less than 1 % and costs 0.1 to 0.5 ms of GPU time at rest, up to
+  0.9 ms while walking (RTX 4090).
 - **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
   material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
   durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from

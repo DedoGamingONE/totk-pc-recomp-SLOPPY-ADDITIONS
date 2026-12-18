@@ -304,7 +304,12 @@ is too coarse for.
   would overflow leaves out its smallest triangles first. **Cost:** the trace costs the same with the cache on
   (0.19 to 0.32 ms in the village and temple scenes); a bake costs 0.3 to 0.6 ms of GPU time and runs at most every
   fourth frame while the camera moves, about every tenth at rest, so 0.03 to 0.16 ms a frame on average; 140 MiB
-  of VRAM. The "vk_hwrt: static cells" log line gives the cells' fill.
+  of VRAM. The "vk_hwrt: static cells" log line gives the cells' fill. **Measured at the High level** (RTX 4090,
+  1600x900, five scenes, the cache switched on and off inside one run): the bounce light's probes meet scenery with
+  33 to 56 % of their rays instead of 17 to 45 %, but the picture changes by less than 1 % of its brightness and
+  the bounce light alone by about 1 %, which is inside what clouds and wind change. The whole frame costs 0.1 to
+  0.5 ms more GPU time at rest and up to 0.9 ms while walking. That is why it stays off at every level; where it
+  should matter is a room or a cave mouth lit from behind the camera, which is not measured yet.
 - **Sun shadows inside the game's sunlight** (`hwrt_sunlight`, on by default, live; `hwrt_sunlight.frag`,
   `vk_hwrt_sunlight` in `runtime/vk_hwrt.c`). The game's half-size lighting pass leaves the sun's visibility in the
   alpha of its first target, and its lighting composite multiplies only direct sunlight by it. Ray tracing therefore

@@ -126,7 +126,7 @@ static const char kGfxCostRtLights[] =
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
 static const char kGfxCostRtStaticCache[] =
-    "GPU cost: light (up to 0.2 ms on RTX 4090) plus 140 MB of VRAM — Off by default; adds shadows from solid scenery behind the camera.";
+    "GPU cost: light (0.1 to 0.5 ms on RTX 4090, up to 0.9 ms while moving) plus 140 MB of VRAM — Off by default; outdoors the difference is too small to see.";
 static const char kGfxCostCelShading[] =
     "GPU cost: none — artistic toggle only; turn Off only if you want smooth non-toon shading.";
 static const char kGfxCostAaSummary[] =
