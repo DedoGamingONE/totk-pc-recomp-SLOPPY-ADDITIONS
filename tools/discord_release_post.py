@@ -44,9 +44,12 @@ def fit(paras: list[str], budget: int) -> list[str]:
         # Shorten the longest bullet that can still be shortened.
         order = sorted(range(len(paras)), key=lambda i: -len(paras[i]))
         for i in order:
+            # A bullet with no sentence end comes back cut at 200 characters; adding " …" can make it no shorter, and
+            # a bullet cut once must not be cut again, or this loop never ends.
             s = first_sentence(paras[i])
-            if s != paras[i]:
-                paras[i] = s.rstrip(".;:") + " …"
+            short = s.rstrip(".;:") + " …"
+            if s != paras[i] and len(short) < len(paras[i]) and not paras[i].endswith(" …"):
+                paras[i] = short
                 break
         else:
             # Nothing left to shorten: drop from the end.
