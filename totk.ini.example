@@ -244,10 +244,9 @@
 # block_views_2d = 1
 # Pin the shader subgroup size to 32 when the GPU allows it.
 # vk_subgroup_pin = 1
-# 1 gives empty colour slots of a render pass a dummy image instead of none; it costs a few MB of video memory.
-# Default: auto, which turns it on for AMD Radeon drivers that need it (without it Ultrahand cannot grab anything on
-# Adrenalin 26.12.1). Also a workaround to try if the game crashes right after the Nintendo logo on an Intel HD or UHD
-# graphics chip (6th to 10th generation, such as HD 520 or UHD 620) with Intel's older driver (101.21xx).
+# 1 gives empty colour slots of a render pass a dummy image (a few MB of video memory). Default: auto, on for AMD Radeon
+# drivers that need it (without it Ultrahand grabs nothing on Adrenalin 26.12.1). Also a workaround if the game crashes
+# after the Nintendo logo on an Intel HD or UHD chip (6th to 10th generation) with Intel's older driver (101.21xx).
 # null_attach = auto
 
 [display]
