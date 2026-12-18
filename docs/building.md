@@ -259,6 +259,9 @@ pre-port layout generator; all game-derived temporary data stays under `build/`.
 to check canonical aliases, capped/full fallback, prompt arguments, the missing 16:9 prompts and generation
 deduplication without game files. `tests/romfs_prompts_test.py` checks that two `--background` runs for one folder
 publish it once and that a folder with a manifest is kept.
+`python tests/texpack_scale_test.py --cc <clang> --out build/texpack_scale_test` checks the TexToGo shrinking behind
+**Make a 1440p copy** (`runtime/texpack_scale.c`) on made-up files; `--pack <pack>/RomFS/TexToGo` also runs it over a
+real pack in memory and compares every copy with its source frame by frame.
 A change to the loading window (`runtime/loadwin.c`, `runtime/loadwin_win.c`) passes
 `python tests\loadwin_pace.py`, which runs its estimate and its hearts through every pair of emulated starts (warm, cold
 file cache, pipelines compiled anew, a slow guest start, a slow machine) and fails when the hearts go back, stand still

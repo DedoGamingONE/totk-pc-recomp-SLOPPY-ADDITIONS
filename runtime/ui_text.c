@@ -645,6 +645,18 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_UNPACKING] = "Unpacking %s... %llu s",
     [UI_MENU_TP_DONE] = "Imported as \"%s\": restart the game to load it",
     [UI_MENU_TP_FAILED] = "Import failed: %s",
+    [UI_MENU_TP_SCALE] = "Make a 1440p copy",
+    [UI_MENU_TP_SCALE_DESC] = "For 1440p and smaller screens: writes a second copy of the pack into the mods folder in "
+                              "which every texture over 1440 pixels is half as wide and high. Its smaller levels are "
+                              "the 4K pack's own, so nothing is blurred twice. Textures take about 45% less video "
+                              "memory. Files that stay the same are hard links to the 4K pack's, so the copy needs "
+                              "about 0.8 GiB of free space. When it is done the 4K pack is switched off and the copy "
+                              "loads at the next start; the 4K pack itself is not changed.",
+    [UI_MENU_TP_SCALING] = "Making the 1440p copy... %llu of %llu files",
+    [UI_MENU_TP_SCALE_DONE] = "Made \"%s\" and switched the 4K pack off: restart the game to load it",
+    [UI_MENU_TP_SCALE_FAILED] = "The 1440p copy failed: %s",
+    [UI_MENU_TP_SCALE_HAVE] = "1440p copy installed as \"%s\". Switch between it and the 4K pack under Installed "
+                              "texture packs; keep one of them on.",
     [UI_MENU_TP_INSTALLED_GROUP] = "Installed texture packs",
     [UI_MENU_TP_NONE] = "No pack found. A texture pack contains TexToGo textures and a heap table that "
                         "grows the texture heap, as packs made for the emulators' 8 GB memory option have.",
