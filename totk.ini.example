@@ -1196,6 +1196,14 @@
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
 # cheat_day_length = 0
 #
+# World (the top of the Cheats tab; runtime/world_env.c). Time of day: game (the clock runs), hold (the clock stops
+# where it is) or an hour 0-23, set once and held. Weather: game (the game's forecast) or clear, cloudy, rain,
+# heavy_rain, snow, heavy_snow, thunderstorm, thunder_rain, sunshower, held until set back to game. Blood Moon sky:
+# 0-100 % of the Blood Moon's red sky palette; only the look, the Blood Moon itself does not start. 1.2.1 and 1.4.3.
+# world_time = game
+# world_weather = game
+# world_blood_sky = 0
+#
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
 # the menu writes them. cheat_<hash> = 1 switches a cheat on, the hash being FNV-1a 32 of "<mod folder>/<cheat name>".
 # cheat_0123abcd = 1
