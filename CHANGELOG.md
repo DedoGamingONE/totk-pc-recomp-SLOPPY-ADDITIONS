@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **The game starts sooner:** it no longer waits at start for the shaders and pipelines known from earlier runs. They
+  are built while the game boots, at a lower priority than the game itself. The game window opens about 0.8 s sooner
+  (median of four starts each, 1.2.1 with ZGW, 16,000 recorded pipelines), with no more pipeline waits in the
+  first frames. `prewarm_wait = 1` in `totk.ini` brings back the wait.
 - **Faster start with many mod files:** the game no longer opens every mod file at start just to note its size and
   date; it reads them from the folder listing. With ZGW and the 4K texture pack (about 48,000 files) that step went
   from about 2.6 s to under 0.1 s. Should a listing ever disagree with a file (a hard-linked texture pack copy whose

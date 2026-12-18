@@ -149,6 +149,10 @@
 # pipe_prebuild = 1
 # Threads that translate known shaders at start (1 to 64; default: half the CPU threads, at most 16).
 # prewarm_xlate = 8
+# 1: the game starts only once the shaders and pipelines known from earlier runs are ready, as it used to; 0 (the
+# default): it starts while they are still being built, and a draw whose pipeline is not ready yet waits for it or is
+# skipped for that frame, as with any new pipeline. Read at start.
+# prewarm_wait = 0
 # Vulkan graphics pipeline library, 0 or 1. Default: on.
 # gpl = 1
 
