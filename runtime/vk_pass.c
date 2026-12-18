@@ -31,6 +31,14 @@ int vk_pass_is_lighting(const VkExec *ex, const VkExecTarget *scene) {
            t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w * 2 == scene->width && ex->pass_h * 2 == scene->height;
 }
 
+int vk_pass_is_lamp_light(const VkExec *ex, const VkExecTarget *scene) {
+    const VkExecTarget *t = &ex->color[1];
+    // A quarter of the scene, each halving rounded down
+    return scene->image && ex->pass_ncolor >= 3 && t->image && t->img && !t->level && !t->base_layer &&
+           t->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 && ex->color[0].format == VK_FORMAT_R8G8B8A8_UNORM &&
+           ex->pass_w == scene->width / 2 / 2 && ex->pass_h == scene->height / 2 / 2;
+}
+
 int vk_pass_is_composite(const VkExec *ex, const VkExecTarget *scene) {
     return scene->image && ex->pass_ncolor >= 1 && ex->color[0].image == scene->image && !ex->color[0].level &&
            ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_w == scene->width && ex->pass_h == scene->height;
@@ -47,11 +55,18 @@ int vk_pass_is_shadow_cascade(const VkExec *ex) {
            ex->pass_w >= 256 && ex->pass_w == ex->pass_h;
 }
 
+// The game renders several small HDR cubes, told apart by their mip chains (64x64 in the open world):
+//  - the probe of the surroundings it captures, a face a frame: 4 levels, two images that take turns;
+//  - the environment cube its lighting reads, filtered from the probe two faces a frame: 5 levels, down to 4x4;
+//  - scratch cubes of one level (64, 32 and 16 wide) for the filtering;
+//  - the inventory's own cube, rendered as that menu opens: 7 levels, down to 1x1.
+// Only the second is the environment of the scene, and only it is rendered in full on every frame of play: on the
+// frame a menu opens the game renders the probe or a scratch cube and stops there.
 int vk_pass_is_sky_cube(const VkExec *ex) {
     if (ex->pass_noatt || ex->pass_ncolor != 1) return 0;
     const VkExecTarget *t = &ex->color[0];
     if (!t->image || !t->img || t->level || t->width < 16 || t->width > 128 || t->width != t->height) return 0;
-    if (t->img->layers != 6) return 0;
+    if (t->img->layers != 6 || t->img->levels < 2 || t->width >> (t->img->levels - 1) != 4) return 0;
     return t->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 || t->format == VK_FORMAT_R16G16B16A16_SFLOAT;
 }
 
@@ -199,6 +214,8 @@ static void revive_opt(VkExecTarget *t) {
 
 int vk_fx_revive(VkExecJob *j) {
     revive_opt(&j->sun);
+    revive_opt(&j->amb);
+    revive_opt(&j->lamps);
     revive_opt(&j->albedo);
     revive_opt(&j->normal);
     revive_opt(&j->encl);

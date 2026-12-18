@@ -108,8 +108,8 @@ static int init_gtao(VkCtx *c) {
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                            .bindingCount = 4, .pBindings = b};
-    VkPushConstantRange pr_main = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
-    VkPushConstantRange pr_den  = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
+    VkPushConstantRange pr_main = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 64};
+    VkPushConstantRange pr_den  = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkPipelineLayoutCreateInfo l_main = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &G.dsl,
                                          .pushConstantRangeCount = 1, .pPushConstantRanges = &pr_main};
     VkPipelineLayoutCreateInfo l_den  = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &G.dsl,
@@ -203,10 +203,12 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
     VkProfSpan p_gt = vk_prof_begin(cb, PROF_GTAO_TRACE);
     img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
-    float pc_main[12] = {
+    float znear = vk_depth_near(j->fr.znear);
+    float pc_main[16] = {
         px, py, zfar, s.radius,
         (float)j->scene.width, (float)j->scene.height, 1.0f / (float)j->scene.width, 1.0f / (float)j->scene.height,
-        q_slices[s.quality], q_steps[s.quality], 1.50f, normal_v ? 1.0f : 0.0f
+        q_slices[s.quality], q_steps[s.quality], 1.50f, normal_v ? 1.0f : 0.0f,
+        znear, 0.0f, 0.0f, 0.0f
     };
     VkDescriptorImageInfo d0 = {G.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo d1 = {G.near_samp, hiz_v ? hiz_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
@@ -228,9 +230,10 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
     img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     VkProfSpan p_gd = vk_prof_begin(cb, PROF_GTAO_DENOISE);
-    float pc_den[8] = {
+    float pc_den[12] = {
         (float)j->scene.width, (float)j->scene.height, 1.0f / (float)j->scene.width, 1.0f / (float)j->scene.height,
-        s.strength, zfar, sun_v ? 1.0f : 0.0f, s.debug ? 1.0f : 0.0f
+        s.strength, zfar, sun_v ? 1.0f : 0.0f, s.debug ? 1.0f : 0.0f,
+        znear, 0.0f, 0.0f, 0.0f
     };
     VkDescriptorImageInfo e0 = {G.near_samp, G.ao_view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo e1 = {G.lin_samp, sun_v ? sun_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};

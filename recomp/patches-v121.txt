@@ -154,6 +154,71 @@ set fov      TOTK_FOV_PATCH      0
 site fov    main cb4ad8 bd413e60 f81f0fea @page:x10 bd413e60 bd403d48 1e280800 f84107ea   # ldr s0, [x19, #0x13c] (camera update)
 site fov    main 1252194 bd413e60 f81f0fea @page:x10 bd413e60 bd403d48 1e280800 f84107ea  # ldr s0, [x19, #0x13c] (camera setup)
 
+# Texture pool offsets past 4 GiB. 1.2.1 keeps a resource's place in its graphics memory pool as a 32-bit word (the
+# field at +0x30 of the resource record) and computes it, and the copy and flush range into the pool, in 32-bit
+# registers; 1.4.3 has the same record with that field widened to 64 bits and every computation in 64 bits (its
+# loaders main+0x583c34, main+0x583ecc, main+0x27ed214, main+0x27ed3a8 store x registers). This set does the same to
+# 1.2.1: the field becomes 8 bytes (+0x34 is padding in 1.2.1: 1.4.3 widened the field without moving +0x38 and up),
+# and the record writers (main+0xad4298, main+0xad4568, main+0x867660, main+0xfa2af8), its reader
+# (main+0x867ae4), the packaged texture loader's SetStorage offset and data source (main+0xad43f0, main+0xad440c) and
+# the two copy-and-flush helpers (main+0xad40f0, main+0x867974) all use 64-bit offsets, the delta of a pool inside its
+# parent pool included (+0x128 and the parent's +0x18, read as words before). The flush range masks keep all 64 bits
+# (the 32- and 34-bit masks dropped the high part). It lifts the 4 GiB pool limit (resolution.c tex_heap_extra_kib).
+# With it off, pooloff below keeps the unsigned 32-bit offsets. Every original word was checked against the 1.2.1 main
+# and every replacement disassembled.
+set pool64   TOTK_POOL64_PATCH   1
+site pool64 main ad411c b9428268 f9414268   # ldr w8, [x19, #0x280] -> ldr x8 (pool base)
+site pool64 main ad4124 4b080037 cb080037   # sub w23, w1, w8 -> sub x23, x1, x8 (offset)
+site pool64 main ad4134 b9412a69 f9409669   # ldr w9, [x19, #0x128] -> ldr x9 (the pool's offset in its parent)
+site pool64 main ad4138 b9401908 f9400d08   # ldr w8, [x8, #0x18] -> ldr x8 (the parent's own offset)
+site pool64 main ad413c 4b080128 cb080128   # sub w8, w9, w8 -> sub x8, x9, x8 (the parent's delta)
+site pool64 main ad4144 0b170117 8b0802f7   # add w23, w8, w23 -> add x23, x23, x8 (plus the parent's delta)
+site pool64 main ad4148 8b37412a 8b17012a   # add x10, x9, w23, uxtw -> add x10, x9, x23
+site pool64 main ad41a4 2a1703e8 aa1703e8   # mov w8, w23 -> mov x8, x23
+site pool64 main ad41ac 927a6501 927ae501   # and x1, x8, #0xffffffc0 -> and x1, x8, #~0x3f (flush start)
+site pool64 main ad41b0 8b3742c8 8b1702c8   # add x8, x22, w23, uxtw -> add x8, x22, x23
+site pool64 main ad41b8 927a6d08 927ae508   # and x8, x8, #0x3ffffffc0 -> and x8, x8, #~0x3f (flush end)
+site pool64 main ad41e4 8b374100 8b170100   # add x0, x8, w23, uxtw -> add x0, x8, x23 (copy destination)
+site pool64 main ad4298 b9003119 f9001919   # str w25, [x8, #0x30] -> str x25 (texture record)
+site pool64 main ad43f0 93407f22 aa1903e2   # sxtw x2, w25 -> mov x2, x25 (SetStorage offset)
+site pool64 main ad440c 8b39c101 8b190101   # add x1, x8, w25, sxtw -> add x1, x8, x25 (packaged data source)
+site pool64 main ad455c b942828a f941428a   # ldr w10, [x20, #0x280] -> ldr x10 (pool base)
+site pool64 main ad4560 b9400129 f9400129   # ldr w9, [x9] -> ldr x9, [x9] (data address)
+site pool64 main ad4564 4b0a0129 cb0a0129   # sub w9, w9, w10 -> sub x9, x9, x10
+site pool64 main ad4568 b9003109 f9001909   # str w9, [x8, #0x30] -> str x9 (resource record)
+site pool64 main 867654 b942d2aa f9416aaa   # ldr w10, [x21, #0x2d0] -> ldr x10 (pool base)
+site pool64 main 867658 b9400129 f9400129   # ldr w9, [x9] -> ldr x9, [x9]
+site pool64 main 86765c 4b0a0129 cb0a0129   # sub w9, w9, w10 -> sub x9, x9, x10
+site pool64 main 867660 b9003109 f9001909   # str w9, [x8, #0x30] -> str x9 (resource record)
+site pool64 main fa2aec b942d2aa f9416aaa   # ldr w10, [x21, #0x2d0] -> ldr x10 (pool base)
+site pool64 main fa2af0 b9400129 f9400129   # ldr w9, [x9] -> ldr x9, [x9]
+site pool64 main fa2af4 4b0a0129 cb0a0129   # sub w9, w9, w10 -> sub x9, x9, x10
+site pool64 main fa2af8 b9003109 f9001909   # str w9, [x8, #0x30] -> str x9 (resource record)
+site pool64 main 8679e4 b9428028 f9414028   # ldr w8, [x1, #0x280] -> ldr x8 (pool base)
+site pool64 main 8679e8 4b0802e8 cb0802e8   # sub w8, w23, w8 -> sub x8, x23, x8 (offset)
+site pool64 main 8679f8 b9412b0a f940970a   # ldr w10, [x24, #0x128] -> ldr x10 (the pool's offset in its parent)
+site pool64 main 8679fc b9401929 f9400d29   # ldr w9, [x9, #0x18] -> ldr x9 (the parent's own offset)
+site pool64 main 867a00 4b090149 cb090149   # sub w9, w10, w9 -> sub x9, x10, x9 (the parent's delta)
+site pool64 main 867a10 0b080139 8b090119   # add w25, w9, w8 -> add x25, x8, x9 (plus the parent's delta)
+site pool64 main 867a28 8b394109 8b190109   # add x9, x8, w25, uxtw -> add x9, x8, x25
+site pool64 main 867a58 2a1903e8 aa1903e8   # mov w8, w25 -> mov x8, x25
+site pool64 main 867a60 927a6501 927ae501   # and x1, x8, #0xffffffc0 -> and x1, x8, #~0x3f (flush start)
+site pool64 main 867a64 8b3942c8 8b1902c8   # add x8, x22, w25, uxtw -> add x8, x22, x25
+site pool64 main 867a6c 927a6d08 927ae508   # and x8, x8, #0x3ffffffc0 -> and x8, x8, #~0x3f (flush end)
+site pool64 main 867ae4 b940310b f940190b   # ldr w11, [x8, #0x30] -> ldr x11 (record reader)
+# The texture heap's TLSF allocator (main+0x815e6c allocates, main+0x816708 files a free block, main+0x816978 takes one
+# out) finds a free block's size class with a 32-bit clz of its 64-bit size; 1.4.3 uses a 64-bit clz. The class table
+# has 27 first-level rows, for sizes below 4 GiB. A free block of 4 GiB or more is classed by its low 32 bits, and when
+# those are below 0x20 the first-level index goes negative and the list head lands outside the table: the free lists
+# break, and model loads fail (the title screen's wall paintings, then an abort) or read a null block. Filing and
+# taking out set the size's low 32 bits when a high bit is set, before the class is found, so every such block sits in
+# the top class; the search still compares the real 64-bit size. Blocks below 4 GiB keep their class. The sequence
+# sets no flags (the lifter takes one flag-setting word per site) and its mask register is one the class code writes
+# next. Free blocks link to each other by 32-bit offsets in 4-byte units, which reach 8 GiB, so resolution.c keeps the
+# heap below that (TEX_HEAP_POOL64_MAX_MB).
+site pool64 main 81671c f9401029 f9401029 d360fd2a cb0a03ea 937ffd4a aa0a0129   # ldr x9 (size); + mask from x9 >> 32 in x10; orr x9
+site pool64 main 8169ac f940102a f940102a d360fd4c cb0c03ec 937ffd8c aa0c014a   # ldr x10 (size); + mask in x12; orr x10
+
 # Texture pool offsets past 2 GiB (MacNativeGames ca311e2d). The texture loader keeps a texture's place in its pool as a
 # 32-bit offset (main+0xad4294: sub x25, x9, x10, stored as the word w25) and widens it as a signed number for
 # nvnTextureBuilderSetStorage's offset and for SetPackagedTextureData's source (the pool's CPU address + offset). The
@@ -1268,6 +1333,11 @@ site m1_wear main 836440 b9400901 94fbd6b8   # the same -> bl page+0xf20
 set durability_numbers TOTK_DURABILITY_NUMBERS 0
 site durability_numbers main 835f58 b9400901 94fbd7f6   # ldr w1, [x8, #8] -> bl page+0xf30
 site durability_numbers main 836440 b9400901 94fbd6b8   # the same -> bl page+0xf20
+
+# Map travel (the QOL row, TOTK_MAP_TRAVEL): the map's A-press dispatch on the hovered icon type calls
+# runtime/map_travel.c at page +0xa80, which warps to a hovered stamp or pin and runs the sub.
+set map_travel TOTK_MAP_TRAVEL 0
+site map_travel main ec29a0 51000908 94e1a438   # sub w8, w8, #2 -> bl page+0xa80
 set native_arrows TOTK_CHEAT_ARROWS 0
 site native_arrows main 15d66c0 12800001 2a1f03e1   # mov w1, #-1 -> mov w1, wzr: an arrow use asks to take 0 arrows
 set native_zonai TOTK_CHEAT_ZONAI 0
@@ -1462,3 +1532,31 @@ site zstd   main c24c8c 97ee6109 94ec1cd9   # bl ZSTD_decompressMultiFrame -> pa
 site zstd   main 21cd664 9797be93 94957a63  # bl ZSTD_decompressMultiFrame -> page+0xff0
 site zstd   main a68e64 97f55093 94f30c63   # bl ZSTD_decompressMultiFrame -> page+0xff0
 site zstd   main 2681e04 9784eca7 9482a877  # bl ZSTD_decompress_usingDDict -> page+0xfe0
+
+# The full map's icon groups (place and location names, caves, dungeons, Koroks, Zonai reliefs), as in
+# patches-v143.txt (set mapview, #1560). The same seven view tests, called from the map's per-frame update
+# (main+0xd1ef30 and main+0xebd818, as 1.4.3 main+0x731220 and main+0x91ae10), draw a record only within the 1920x1080
+# layout's half size of the map's centre. In 1.2.1 they read it from one rectangle at main+0x46cc1e0 (left, top, right,
+# bottom: -960, -540, 960, 540, written by main+0x285d3b0) instead of immediates. runtime/resolution.c res_init writes
+# the screen's half size to page +152..+167 (-w, w, -h, h: a different order) and switches the set on for an output of
+# another shape than 16:9. Each site loads the same bound or pair from the page into the same register(s), then puts
+# the rectangle's address back in the base register (adrp/add, as the test built it), so the code after it is unchanged.
+# Tests: icon records main+0xd23924, caves 0xd23f60, location names 0xd253e0, Koroks 0xd255ac, place names 0xd25780,
+# dungeons 0xec206c, Zonai reliefs 0x1aac648.
+set mapview TOTK_MAP_VIEW_PATCH 0
+site mapview main d23a18 bd4001a3 @page:x13 bd4099a3 b001cd4d 910781ad            # ldr s3, [x13] (left) -> page +152
+site mapview main d23a28 bd4009a3 @page:x13 bd409da3 b001cd4d 910781ad            # ldr s3, [x13, #8] (right) -> +156
+site mapview main d23a44 bd4005a3 @page:x13 bd40a1a3 b001cd4d 910781ad            # ldr s3, [x13, #4] (top) -> +160
+site mapview main d23a54 bd400da0 @page:x13 bd40a5a0 b001cd4d 910781ad            # ldr s0, [x13, #12] (bottom) -> +164
+site mapview main d23fc0 2d411504 @page:x8 bd409d04 bd40a505 b001cd48 91078108    # ldp s4, s5, [x8, #8] (right, bottom)
+site mapview main d23fcc 2d400d02 @page:x8 bd409902 bd40a103 b001cd48 91078108    # ldp s2, s3, [x8] (left, top)
+site mapview main d25434 2d411504 @page:x8 bd409d04 bd40a505 f001cd28 91078108    # ldp s4, s5, [x8, #8]
+site mapview main d25444 2d400d02 @page:x8 bd409902 bd40a103 f001cd28 91078108    # ldp s2, s3, [x8]
+site mapview main d2564c 2d411504 @page:x8 bd409d04 bd40a505 f001cd28 91078108    # ldp s4, s5, [x8, #8]
+site mapview main d25658 2d400d02 @page:x8 bd409902 bd40a103 f001cd28 91078108    # ldp s2, s3, [x8]
+site mapview main d257d4 2d411504 @page:x8 bd409d04 bd40a505 f001cd28 91078108    # ldp s4, s5, [x8, #8]
+site mapview main d257e4 2d400d02 @page:x8 bd409902 bd40a103 f001cd28 91078108    # ldp s2, s3, [x8]
+site mapview main ec20d0 2d411504 @page:x8 bd409d04 bd40a505 d001c048 91078108    # ldp s4, s5, [x8, #8]
+site mapview main ec20dc 2d400d02 @page:x8 bd409902 bd40a103 d001c048 91078108    # ldp s2, s3, [x8]
+site mapview main 1aac6e8 2d411504 @page:x8 bd409d04 bd40a505 90016108 91078108   # ldp s4, s5, [x8, #8]
+site mapview main 1aac6f4 2d400d02 @page:x8 bd409902 bd40a103 90016108 91078108   # ldp s2, s3, [x8]

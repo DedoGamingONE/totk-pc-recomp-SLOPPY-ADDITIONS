@@ -127,6 +127,189 @@ class MergeDiscoveryTest(unittest.TestCase):
             self.assertAlmostEqual(bench['mb_per_s'], 14.0, places=1)
 
 
+class PortugueseBaseLayerTest(unittest.TestCase):
+    """The imported Portuguese text sits under the mods: with Portuguese chosen on 1.2.1 the merge targets EUen, starts
+    from the imported archive and takes a folder mod's message archive (any locale) in."""
+
+    def make(self, td, lang, *, pack=True, version=None):
+        dest = Path(td)
+        romfs = dest / 'mods/ZGW/romfs'
+        (romfs / 'Mals').mkdir(parents=True)
+        (romfs / 'Mals/USen.Product.121.sarc.zs').write_bytes(b'zgw text')
+        (romfs / 'Event').mkdir()
+        (romfs / 'Event/Dye.bfevfl.zs').write_bytes(b'flow')
+        (dest / 'romfs').mkdir()
+        (dest / 'romfs/romfs.bin').write_bytes(b'game')
+        if pack:
+            merge.ptbr_pack_path(dest).parent.mkdir(parents=True)
+            merge.ptbr_pack_path(dest).write_bytes(b'portugues')
+        (dest / 'totk.ini').write_text(f'[language]\nlang = {lang}\n', encoding='utf-8')
+        if version:
+            (dest / 'totk-install.json').write_text(f'{{"format": 1, "version": "{version}", "steps": {{}}}}', encoding='utf-8')
+        return dest
+
+    def test_locale_and_base(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'pt-BR')
+            self.assertEqual(merge.game_locale(dest), 'EUen')
+            self.assertEqual(merge.ptbr_base(dest), merge.ptbr_pack_path(dest))
+            (dest / 'totk.ini').write_text('[language]\nlang = pt\n', encoding='utf-8')
+            self.assertEqual(merge.game_locale(dest), 'EUen')
+            self.assertIsNotNone(merge.ptbr_base(dest))
+        with tempfile.TemporaryDirectory() as td:
+            # English (EUen) with the import present: the mods' text stays on the game's English
+            dest = self.make(td, 'en-GB')
+            self.assertEqual(merge.game_locale(dest), 'EUen')
+            self.assertIsNone(merge.ptbr_base(dest))
+        with tempfile.TemporaryDirectory() as td:
+            # 1.4.3 ships Brazilian Portuguese (USpt) itself
+            dest = self.make(td, 'pt-BR', version='1.4.3')
+            self.assertEqual(merge.game_locale(dest), 'USpt')
+            self.assertIsNone(merge.ptbr_base(dest))
+
+    def test_one_folder_mod_merges_onto_portuguese(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'pt-BR')
+            shared, involved, items = merge.folder_conflicts(dest)
+            self.assertEqual(shared, [merge.PTBR_TARGET])
+            self.assertEqual([f.name for f in involved], ['ZGW'])
+            self.assertEqual([rel for rel, _ in items[0][1]], ['Mals/USen.Product.121.sarc.zs'])
+        with tempfile.TemporaryDirectory() as td:
+            # without the import the game reads its British English (EUen): the mod's US English text merges onto it
+            # (TextBaseLayerTest); in US English, which the mod ships, one folder mod merges nothing
+            self.assertEqual(merge.folder_conflicts(self.make(td, 'pt-BR', pack=False))[0], [merge.PTBR_TARGET])
+            self.assertIsNone(merge.ptbr_base(Path(td)))
+        with tempfile.TemporaryDirectory() as td:
+            self.assertFalse(merge.folder_conflicts(self.make(td, 'en-US'))[0])
+
+    def test_archive_and_folder_share_the_text(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'pt-BR')
+            indexes = {'A.tkcl': {merge.PTBR_TARGET: '9:1', 'Pack/X.pack.zs': '3:2'}}
+            self.assertEqual(merge.folder_conflicts(dest, indexes)[0], [merge.PTBR_TARGET])
+
+    def test_keys_follow_the_layer(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'pt-BR')
+            _, _, items = merge.folder_conflicts(dest)
+            game, key = merge.game_key(dest), merge.mods_key([], 'EUen', None, items, dest=dest)
+            self.assertIn('|ptbr=', game)
+            (dest / 'totk.ini').write_text('[language]\nlang = en-GB\n', encoding='utf-8')
+            self.assertNotIn('|ptbr=', merge.game_key(dest))
+            self.assertNotEqual(key, merge.mods_key([], 'EUen', None, items, dest=dest))
+            (dest / 'totk.ini').write_text('[language]\nlang = pt-BR\n', encoding='utf-8')
+            merge.ptbr_pack_path(dest).write_bytes(b'portugues, outra vez')
+            self.assertNotEqual(game, merge.game_key(dest))
+            self.assertNotEqual(key, merge.mods_key([], 'EUen', None, items, dest=dest))
+            merge.ptbr_pack_path(dest).unlink()
+            # without the import the game reads its British English, and the mod's text merges onto that instead
+            self.assertNotIn('|ptbr=', merge.game_key(dest))
+            self.assertNotEqual(key, merge.mods_key([], 'EUen', None, merge.folder_conflicts(dest)[2], dest=dest))
+
+
+class TextBaseLayerTest(unittest.TestCase):
+    """The game's text for its language sits under the mods: a folder mod that ships message archives for other
+    languages only (the ZGW converter's mods\\ZGW has Mals/USen alone) is merged onto the archive the game reads, so its
+    added menus such as the dye shop's Advanced Customisation reach every language."""
+
+    def make(self, td, lang, *, mals=('USen',), version=None, index=None):
+        dest = Path(td)
+        romfs = dest / 'mods/ZGW/romfs'
+        (romfs / 'Mals').mkdir(parents=True)
+        for loc in mals:
+            (romfs / f'Mals/{loc}.Product.121.sarc.zs').write_bytes(b'zgw text ' + loc.encode())
+        (romfs / 'Pack').mkdir()
+        (romfs / 'Pack/Zgw.pack.zs').write_bytes(b'pack')
+        (dest / 'romfs').mkdir()
+        (dest / 'romfs/romfs.bin').write_bytes(b'game')
+        if index is not None:
+            files = ',\n'.join(f'{{"path": "{p}", "offset": 0, "size": 1}}' for p in index)
+            (dest / 'romfs/index.json').write_text(f'{{"status": "pass", "files": [\n{files}\n]}}', encoding='utf-8')
+        if lang is not None:
+            (dest / 'totk.ini').write_text(f'[language]\nlang = {lang}\n', encoding='utf-8')
+        if version:
+            (dest / 'totk-install.json').write_text(f'{{"format": 1, "version": "{version}", "steps": {{}}}}',
+                                                     encoding='utf-8')
+        return dest
+
+    def test_each_language_reads_its_archive(self):
+        for lang, target in (('es', 'Mals/EUes.Product.121.sarc.zs'), ('es-419', 'Mals/USes.Product.121.sarc.zs'),
+                             ('en-GB', 'Mals/EUen.Product.121.sarc.zs'), ('fr-CA', 'Mals/USfr.Product.121.sarc.zs'),
+                             ('ja', 'Mals/JPja.Product.121.sarc.zs'), ('zh-Hant', 'Mals/TWzh.Product.121.sarc.zs')):
+            with self.subTest(lang=lang), tempfile.TemporaryDirectory() as td:
+                dest = self.make(td, lang)
+                self.assertEqual(merge.text_target(dest), target)
+                self.assertTrue(merge.text_base_needed(dest))
+                shared, involved, items = merge.folder_conflicts(dest)
+                self.assertEqual(shared, [target])
+                self.assertEqual([f.name for f in involved], ['ZGW'])
+                # only the messages take part: the mod's other files are served as they are
+                self.assertEqual([rel for rel, _ in items[0][1]], ['Mals/USen.Product.121.sarc.zs'])
+
+    def test_mod_language_needs_no_merge(self):
+        for lang in ('en-US', None):   # no language set: the setup and the game's merge check take US English
+            with self.subTest(lang=lang), tempfile.TemporaryDirectory() as td:
+                dest = self.make(td, lang)
+                self.assertFalse(merge.text_base_needed(dest))
+                self.assertEqual(merge.folder_conflicts(dest), ([], [], []))
+        with tempfile.TemporaryDirectory() as td:
+            # a mod that ships the language's own archive replaces it whole, as before
+            dest = self.make(td, 'es', mals=('USen', 'EUes'))
+            self.assertFalse(merge.text_base_needed(dest))
+            self.assertEqual(merge.folder_conflicts(dest), ([], [], []))
+        with tempfile.TemporaryDirectory() as td:
+            # a folder mod without messages, or switched off, leaves the game's text alone
+            dest = self.make(td, 'es', mals=())
+            self.assertFalse(merge.text_base_needed(dest))
+            dest = Path(td)
+            (dest / 'mods/ZGW/romfs/Mals/USen.Product.121.sarc.zs').write_bytes(b'zgw')
+            self.assertTrue(merge.text_base_needed(dest))
+            (dest / 'totk.ini').write_text('[language]\nlang = es\n[mods]\nmods_disabled = ZGW\n', encoding='utf-8')
+            self.assertFalse(merge.text_base_needed(dest))
+            self.assertEqual(merge.folder_conflicts(dest), ([], [], []))
+
+    def test_target_follows_the_game_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            # 1.4.3 names its archives Product.142; the extraction's index names them, whatever the version
+            dest = self.make(td, 'es', version='1.4.3', index=['Mals/EUes.Product.142.sarc.zs',
+                                                                'Mals/USen.Product.142.sarc.zs', 'Pack/A.pack.zs'])
+            self.assertEqual(merge.text_target(dest), 'Mals/EUes.Product.142.sarc.zs')
+            self.assertEqual(merge.folder_conflicts(dest)[0], ['Mals/EUes.Product.142.sarc.zs'])
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'pt-BR', version='1.4.3')   # no index: 1.4.x names are Product.142
+            self.assertEqual(merge.text_target(dest), 'Mals/USpt.Product.142.sarc.zs')
+
+    def test_archive_and_folder_share_the_text(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'es')
+            # a .tkcl prepared for Spanish writes EUes; the folder's English joins it there
+            indexes = {'A.tkcl': {'Mals/EUes.Product.121.sarc.zs': '9:1', 'Pack/X.pack.zs': '3:2'}}
+            self.assertEqual(merge.folder_conflicts(dest, indexes)[0], ['Mals/EUes.Product.121.sarc.zs'])
+
+    def test_switching_language_merges_again(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'es')
+            _, _, items = merge.folder_conflicts(dest)
+            es = (merge.mods_key([], merge.game_locale(dest), None, items, dest=dest), merge.runtime_key(dest, [], True))
+            (dest / 'totk.ini').write_text('[language]\nlang = ja\n', encoding='utf-8')
+            _, _, items = merge.folder_conflicts(dest)
+            ja = (merge.mods_key([], merge.game_locale(dest), None, items, dest=dest), merge.runtime_key(dest, [], True))
+            self.assertNotEqual(es[0], ja[0])
+            self.assertNotEqual(es[1], ja[1])
+            # back to the mod's own language: nothing to merge, so a stamp left from Spanish is not current
+            (dest / 'totk.ini').write_text('[language]\nlang = en-US\n', encoding='utf-8')
+            self.assertEqual(merge.folder_conflicts(dest)[0], [])
+
+    def test_runtime_key_matches_c_with_language(self):
+        # runtime/mods.c merge_runtime_key hashes TOTK_LANG first; a language switch changes the key the stamp holds
+        with tempfile.TemporaryDirectory() as td:
+            dest = self.make(td, 'es')
+            h = 0x811C9DC5
+            for b in b'es\0\0ZGW\0folder\0':
+                h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+            self.assertEqual(merge.runtime_key(dest, [], True), f'{h:08X}')
+
+
 class LiveEtaTest(unittest.TestCase):
     def test_byte_weighted_eta_progression(self):
         cat = Catalog('en')

@@ -53,6 +53,7 @@
 #include "host.h"
 #include "mods.h"
 #include "sha256.h"
+#include "ov.h"
 #include "texpacks.h"
 #include "platform/platform.h"
 
@@ -610,10 +611,61 @@ typedef struct {
     size_t n, cap;
     int mod, failed;
     char dir[4200], rel[2048];
+    char text[16];   // "Mals/<locale>": the message archive the game reads, which every mod's message archive counts as
 } MergeScan;
+
+// The locale of the message archive the game reads (Mals/<locale>.Product.<n>.sarc.zs) for TOTK_LANG, as
+// installer/merge.py game_locale and LANG_TO_MALS have it: unset or unknown is USen, and Portuguese on a build before
+// 1.4.3 reads EUen (ov_system.c ov_language), which the imported Portuguese text replaces when it is there.
+static const char *game_mals_locale(void) {
+    static const char *const map[][2] = {
+        {"en-US", "USen"}, {"en-GB", "EUen"}, {"ja", "JPja"}, {"fr", "EUfr"}, {"fr-CA", "USfr"}, {"de", "EUde"},
+        {"it", "EUit"}, {"es", "EUes"}, {"es-419", "USes"}, {"pt-BR", "USpt"}, {"pt", "USpt"}, {"nl", "EUnl"},
+        {"ru", "EUru"}, {"ko", "KRko"}, {"zh-Hans", "CNzh"}, {"zh-CN", "CNzh"}, {"zh-Hant", "TWzh"}, {"zh-TW", "TWzh"},
+    };
+    const char *lang = cfg_get("TOTK_LANG");
+    if (!lang || !*lang) return "USen";
+    if (!RT_V143 && (!strcmp(lang, "pt-BR") || !strcmp(lang, "pt"))) return "EUen";
+    for (size_t i = 0; i < sizeof map / sizeof *map; i++)
+        if (!strcmp(lang, map[i][0])) return map[i][1];
+    return "USen";
+}
+
+// 1 when rel names a message archive (Mals/<locale>.Product.<n>.sarc.zs, installer/merge.py mals_locale); its locale's
+// four letters at rel + 5.
+static int is_mals_path(const char *rel) {
+    return !strncmp(rel, "Mals/", 5) && !strchr(rel + 5, '/') && strstr(rel + 5, ".Product.") == rel + 9;
+}
+
+typedef struct { const char *locale; int any, own; } MalsSeen;
+
+static int mals_seen_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    MalsSeen *m = ctx;
+    char rel[300];
+    if (kind == PLAT_FS_FILE && snprintf(rel, sizeof rel, "Mals/%s", name) < (int)sizeof rel && is_mals_path(rel)) {
+        m->any = 1;
+        m->own |= !strncmp(rel + 5, m->locale, 4);
+    }
+    return 1;
+}
+
+// installer/merge.py folder_needs_text_base: a folder mod that ships message archives, none of them for the game's
+// language. Served as it is the game never reads its messages (the ZGW converter's mods\ZGW has Mals/USen alone, so a
+// Spanish game showed none of ZGW's menus), so the setup merges them onto the game's archive for the language.
+static int folder_needs_text_base(const char *romfs, const char *locale) {
+    char mals[2100];
+    if (snprintf(mals, sizeof mals, "%s/Mals", romfs) >= (int)sizeof mals || !plat_dir_exists(mals)) return 0;
+    MalsSeen m = {locale, 0, 0};
+    plat_fs_list(mals, mals_seen_cb, &m);
+    return m.any && !m.own;
+}
 
 static void merge_scan_add(MergeScan *s, const char *rel) {
     if (!mergeable_path(rel)) return;
+    // installer/merge.py text_layer_path: every message archive a mod ships, whatever its locale, is merged into the one
+    // the game reads
+    if (is_mals_path(rel)) rel = s->text;
     if (s->n == s->cap) {
         size_t cap = s->cap ? 2 * s->cap : 4096;
         MergePath *v = realloc(s->v, cap * sizeof *v);
@@ -653,19 +705,31 @@ static int merge_path_order(const void *a, const void *b) {
 // The enabled folder mods that share a mergeable file with another enabled mod (a folder, or an archive whose prepared
 // index.tsv the stamp names) into in[] (1 each), and the number of such files; 0 when there is none, as for
 // installer/merge.py folder_conflicts. Archives count only where a folder takes part, since the setup merges the
-// files two archives share already.
+// files two archives share already. The game's text is a writer of the message archive the game reads, under the mods,
+// when a folder mod's messages miss the game's language (folder_needs_text_base) or the imported Portuguese text is
+// served (ov_pt_br_pack_active): the folder mod shares that archive with it, so the setup puts the mod's messages on the
+// game's text for the language.
 static int folder_merge_conflicts(const char *stamp, const char *base, char *in) {
-    int folders = 0, archives = 0;
+    int folders = 0, archives = 0, text_base = ov_pt_br_pack_active();
+    const char *locale = game_mals_locale();
     for (int i = 0; i < nmods; i++) {
         const ModInfo *m = &mods[i];
         if (!m->enabled || m->problem == MOD_BAD_NAME) continue;
         if (m->kind & MOD_ARCHIVE) archives++;
-        else if (m->romfs[0]) folders++;
+        else if (m->romfs[0]) folders++, text_base = text_base || folder_needs_text_base(m->romfs, locale);
     }
-    if (!folders || (folders < 2 && !(stamp && archives))) return 0;
+    if (!folders || (folders < 2 && !(stamp && archives) && !text_base)) return 0;
     MergeScan *s = calloc(1, sizeof *s);
     if (!s) return 0;
-    char *archive = calloc(nmods, 1);
+    snprintf(s->text, sizeof s->text, "Mals/%s", locale);
+    // archive[nmods]: the game's text, counted as a writer that is not a folder (merge_scan_add files any message
+    // archive name under s->text)
+    char *archive = calloc(nmods + 1, 1);
+    if (archive && text_base) {
+        archive[nmods] = 1;
+        s->mod = nmods;
+        merge_scan_add(s, "Mals/base.Product.0.sarc.zs");
+    }
     for (int i = 0; archive && i < nmods; i++) {
         const ModInfo *m = &mods[i];
         if (!m->enabled || m->problem == MOD_BAD_NAME) continue;
@@ -782,9 +846,10 @@ static void resolve_merged_archives(void) {
             size_t k = strlen(names);
             snprintf(names + k, sizeof names - k, "%s%s", k ? ", " : "", mods[i].name);
         }
-        rt_log("mods: %s: %d pack or data files that another enabled mod changes too; the setup merges them at this "
-               "start, as a TKMM merge would (served apart, the higher mod's whole file hides the other's changes)",
-               names, shared);
+        rt_log("mods: %s: %d pack, data or message files that another enabled mod or the game's text in %s changes "
+               "too; the setup merges them at this start, as a TKMM merge would (served apart, the higher mod's whole "
+               "file hides the other's changes, and messages in another language than the game's are never read)",
+               names, shared, game_mals_locale());
     }
     free(in);
     if (stamp) {

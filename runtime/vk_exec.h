@@ -73,10 +73,11 @@ typedef struct {
     // (vk_dlaa.c: vk_dlaa_plan, vk_dlaa_exec), frame generation's copy of the picture before the HUD (vk_dlaa.c:
     // vk_dlaa_hud_plan, vk_dlaa_exec), or this fork's scene effects (vk_scene_fx.c: G-buffer albedo/normal, object ids,
     // hardware depth, the sky cubemap) and colour grade, or the effects that wait for the finished scene
-    // (VK_JOB_SCENE_LATE, vk_scene.c: the sun shafts at the bloom chain's first pass). The chunk that holds the op
-    // records it.
+    // (VK_JOB_SCENE_LATE, vk_scene.c: the sun shafts at the bloom chain's first pass), or the ray-traced sun shadows
+    // that go into the sunlight term before the lighting composite (VK_JOB_SCENE_SUN, vk_scene.c). The chunk that
+    // holds the op records it.
     enum { VK_JOB_CONTACT, VK_JOB_DLSS_MASK, VK_JOB_DLSS, VK_JOB_FG_HUD, VK_JOB_SCENE_FX, VK_JOB_COLOR_GRADE,
-           VK_JOB_SCENE_LATE };
+           VK_JOB_SCENE_LATE, VK_JOB_SCENE_SUN };
 typedef struct VkExecJob {
     const void *op;                      // vk_exec.c: the op it precedes in a scanned submission
     uint32_t pos;                        // vk_exec.c: that op's position (VkExec.pos before it), what run_job matches:
@@ -89,12 +90,17 @@ typedef struct VkExecJob {
                                          // frame generation: the picture to copy; scene_fx: scene colour & linear depth
     VkExecTarget sun;                    // contact: the half-resolution lighting target whose alpha is sun visibility
                                          // (no img: none in this frame); scene_fx: the same target
+    VkExecTarget amb, lamps;             // scene_fx: the lighting pass's third target, layer 0 (the game's ambient
+                                         // light plus its own lights' diffuse light), and the quarter-size image
+                                         // those lights were rendered into (vk_pass.c vk_pass_is_lamp_light); no
+                                         // img: none in this frame
     VkExecTarget albedo, normal;         // scene_fx: G-buffer albedo (slot 1) & packed normal/smoothness (slot 3)
     VkExecTarget obj_id, hw_depth;       // scene_fx: G-buffer object class IDs (slot 0) & hardware D32F depth
     VkExecTarget sky_cube;               // scene_fx: the game's environment cube of this frame (vk_scene.c
                                          // vk_scene_plan; no img: none)
     float view[12];                      // scene_fx: the scene's world to view rows (c4 rows 0..2)
-    VkExecTarget shadow;                 // scene_late: the game's shadow cascades of this frame, a D16 array of four
+    VkExecTarget shadow;                 // scene_late, and scene_fx when drawn this frame (vk_scene.c fill_job): the
+                                         // game's shadow cascades of this frame, a D16 array of four
                                          // layers (vk_scene.c vk_scene_plan; no img: none); matrices in fr
     VkFrame fr;                          // scene_fx, scene_late: the game's camera and light blocks of the scene under
                                          // names (vk_frame.h): projection, sun, shadow cascade matrices

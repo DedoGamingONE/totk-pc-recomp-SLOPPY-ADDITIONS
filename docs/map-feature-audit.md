@@ -27,7 +27,7 @@ The companion uses vector circles. The patcher remains separate for existing use
 | Live | Shared. handleLivePosMessage receives a parent message. The port writes live-position.json in runtime/ui/menu.cpp. | Opt in separately. Missing and stale data must leave browsing usable. |
 | Hero Path | Shared. The slot's footprint.sav, read by api_map.hero_path. | Drawn per layer, broken after warps. See Hero Path below. |
 | Chests and other places | Shared. The player's map units and tables, map_places.scan. | See Places and save tracks below. |
-| Interiors | Unresolved. LargeDungeon data gives floors but no world transform. | Not shown. See Dungeon floors below. |
+| Interiors | Shared. The temple scenes and floor pictures, map_temples. | Their own layer, one floor at a time. See Dungeon floors below. |
 | Optional source | Shared. api_map.Layered over the player's chosen ZGW romfs folder. | An overlay; see Optional ZGW data below. |
 
 ## Vanilla tile inventory
@@ -53,10 +53,15 @@ for them: about 1 MB a cell at level 00. Their RomFS index entries are part of t
 whose files changed since the map opened serves no more of them (Atlas._pixels). The first tile of a level 00
 cell takes about 0.3 s to decode on the test machine; the other 63 come from the same decode.
 
-Place names come from the same LocationArea places, tiered by kind (labelZoom in page-map.js). Region and area
-names (Hebra, Eldin Canyon) are in the messages (MapRegion_*, MapArea_*) but have no position in
-LocationArea or RSDB/Location; Ecosystem/FieldMapArea/*.beco holds an area grid whose numbers are not yet tied
-to names, so region names are not drawn yet.
+Place names come from the same LocationArea places, tiered by kind (labelZoom in page-map.js). Region names
+(MapRegion_*, MapArea_* in the messages) have no position of their own. RSDB/Location gives every row a
+DependenceLocationHash, which the MapRegion/MapArea rows share with the named places of their region (roughly a
+Skyview tower region). api_map.regions groups the LocationArea places by that hash, per layer, and puts the
+region's name at the median of its places: the MapRegion name when the group has one, else its single MapArea
+name (on the Depths the `_Underground` one). A surface group with two area names is split in two: a
+SpotSmallWater area (Necluda Sea) takes the southern half, otherwise each place goes to the name sharing more
+words with it. Groups under 15 places are skipped. 1.2.1 and 1.4.3 each give 17 surface and 8 Depths names.
+Ecosystem/FieldMapArea/*.beco holds an area grid whose numbers are not tied to names and is not used.
 
 ## First vanilla checkpoint
 
@@ -131,10 +136,25 @@ The companion always uses the fully revealed files.
 The A/B letters mark a story state. B is the region before its quest and A after it: G_08-04 B has the
 Zora sludge in the river, S_02-01 B the Rito blizzard, G_01-08 B no Lightning Temple. 26 cells have both
 (the same 26 on 1.2.1 and 1.4.3). S_05-06 and S_09-04 also hold single-letter files that are transparent
-overlays beside full two-letter images; the companion uses the deepest set of letters and applies the
-player's choice to every letter. **Map after the regional quests** (A) is the default. The choice is
-stored in `map-prefs.json` in the companion state folder, not in the game profile. The game chooses per
-save, from flags not yet verified, so the map does not follow the save's story state.
+overlays beside full two-letter images; the companion uses the deepest set of letters.
+
+The game picks the letters per save. `UI/RelatedLocationListArray2` in the Bootup pack lists, for each column
+and row, the Skyview towers that reveal the cell and the flags it depends on (`DependFlag` with
+`DependTargetLayer` Ground or Sky). A Ground flag gives the Surface and the Sky image a letter, a Sky flag only
+the Sky image, the Ground flags' letters first; a set flag gives A (1.2.1 `f_7000b63474` appends the letters,
+`f_7000f60cf0` builds the name). The table names 7 flags for 8 Surface and 18 Sky cells, exactly the lettered
+files: SageOfWind_CumulonimbusDel (the Rito blizzard), SageOfZora_IsAfter_TouchSecretStone_Exp (the sludge),
+SageOfGerudo_IsAfter_DungeonFind_Exp (the Lightning Temple), RitoBridgeRepair_FinishRepair,
+Connect_FirstIsland_DrawWater, FirstSkyIslandReturns_OnDisplayHiddenIsland and
+GotoFironeZonauRemains_ZonauRemains_AppearsSkyIsland. Three are BoolExps, evaluated like the quests'
+prerequisites (map_catalog.flag_value). The table was confirmed against the game's own cell list read from a
+running 1.2.1 build. On copies of a 1.2.1 save the Zora flag is set and the Rito blizzard is not; the slot saved
+inside the Lightning Temple has that temple found.
+
+**Map as the chosen save shows it** is the default: the page asks for tiles with one letter per flag from the
+chosen save (`story=save:` + letters), and the after-map while no save is chosen. **Map after the regional
+quests** and **Map before** apply one letter to every cell. The choice is stored in `map-prefs.json` in the
+companion state folder, not in the game profile.
 
 ## Hero Path
 
@@ -180,13 +200,19 @@ Goddess statue, the temple for its boss):
 | Goddess Statue | TwnObj_GoddesStatue_A_02 in towns, the three spring statues, TwnObj_SuperGoddesStatue_A_01 | 15 |
 | Gloom Spawn | MiasmaSwarm | 47 |
 | Koltin Balloon | Npc_NushiShop | 8 |
-| Dungeon Boss | Enemy_DungeonBoss_<tribe> once per temple, and the _Underground Depths rematches | 5 + 12 |
+| Dungeon Boss | Enemy_DungeonBoss_<tribe> once per temple, and the _Underground Depths rematches | 5 + 12 (tracked) |
 | Other Travel Gate | DgnObj_WarpPoint_Zonau_A_02/03/05/06, FieldObj_WarpPoint_A_01, Obj_ZonauContainer_WarpPoint | 13 |
 | Zonai Elevator | Obj_Zonau_DeepElevator_* | 8 |
 | Minigame | Npc_MiniGame_*, Npc_*_Minigame and the mine carts (*_MiniGame) | 7 |
-| Unique Weapon | a chest weapon in no other chest of the map units, not placed loose nor carried by an enemy | 10 |
+| Unique Weapon | a chest weapon in no other chest of the map units, not placed loose nor carried by an enemy | 11 |
 | Zonaite Deposit | Obj_Mineral_D_01 grouped into 300-unit cells | 743 cells of 5437 |
 | Tech Lab, Bargainer Statue | LocationArea HatenoLabo, AncientLabo, SmallDemonStatue, DemonStatue_NN | 2, 7 |
+
+The named places come from LocationArea, one marker per spot of each place, except that a town, stable or
+temple marks only its first spot (Gerudo Town has three spots, the Lightning Temple nine). The two Mini Stables
+(HorseStableBranchOffice_*) count as stables. The Forge and Smithing Constructs (SmeltShopGolem_*, ForgeShopGolem)
+and the Crystal Refineries (BatteryExchangeShop_*) count among Other Shops. Each of the 36 chasms has a second
+marker on the Depths straight below it, at the Depths ground height (UI/Map/HeightMap/U_*), where the fall lands.
 
 The old map's Ascend Point and Large Zonaite Deposit came from Zelda Dungeon's lists; the game has no such
 actors, so the companion shows Zonai elevators and every deposit instead. The final battle's _Uncleared boss
@@ -209,10 +235,14 @@ progress.sav:
 | Bosses, bubbulfrogs | IsDefeatBossEnemy.<hash>, IsGetCaveMasterMedal.<cave> | not 0 |
 | Old maps, schematics, schema stones | IsFindTreasureMap.<target>, ReadyMadeAutoBuilderDraft.<draft>.IsOwned | not 0 |
 | Dragon's Tears, Great Fairies, tablets, dispensers | Complete_<tear>, IsAppear_<fairy>, <tablet>_Generation, RecycleBoxData.<id>.IsVisit | not 0 |
+| Temple bosses | Step_<quest> of the temple's main quest (SageOfWind, SageOfFire, SageOfZora, SageOfGerudo, SageOfSoul) | Complete |
+| Depths boss rematches | IsDefeatBossEnemy.<hash> | not 0 |
 
 The bool64key entry 0xa3db7114 holds the offset of a list of u64 actor hashes that ends at the first 0: on a
 1.2.1 test save 503 entries, of which 74 match the save's opened chests and fixed signs. Lynels, cooking pots,
-cherry trees and the landmarks of the table above have no flag and are only marked by hand.
+cherry trees and the other landmarks of the table above have no flag and are only marked by hand: candidate
+names (IsMeetNushiShop and the like) hashed against GameDataList matched nothing for Koltin, statues, Gloom
+spawns, gates, elevators or minigames.
 
 ## Quests, outfits and objects
 
@@ -235,14 +265,59 @@ seconds. All three are built with the places and kept in the same cache file.
 
 ## Dungeon floors
 
-`UI/Map/LargeDungeon/*_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened textures) and
-an outline. The 3000 by 3000 textures carry no world position or scale, and no other file read so far
-supplies one. Floors are not shown; placing them needs a verified transform per temple.
+`UI/Map/LargeDungeon/LargeDungeon<name>_data.byml` lists each temple's floors (FloorNumber, Hidden and Opened
+textures) and an outline (Type 1). The temple interiors are scenes of their own, `Banc/LargeDungeon/LargeDungeon<scene>_
+{Static,Dynamic}`, in their own coordinates: none of their actors is in the MainField units, so their chests were
+missing from the world map. The UI's Electric is the scene Thunder; the Spirit Temple has a table but no pictures.
+
+The floor pictures are 3000-pixel ASTC 4x4 squares (format 0x2d06, `map_tiles.picture`) centred on the scene's origin
+at 6 pixels a unit, 500 units across. Measured: the Wind Temple's hatch at (9, 9) with its six gears falls on the
+drawn hatch, the Fire Temple's boss on the centre of its arena, and the chests of the Water and Lightning Temples in
+their rooms. The `_L` pictures are the same drawings at 2100 pixels.
+
+The scene's `LargeDungeonFloorArea` boxes say which floor a place is on, as the game uses them to pick the floor it
+shows: centre, yaw, half extents in Scale and FloorNumber (0 when absent). Half extents with the yaw as written
+hold the most actors (913 of 1099 in the Wind Temple, against 580 with the yaw reversed and 259 as full sizes).
+`map_temples.floor_of` takes the smallest box holding a place and the nearest box when none does.
+
+From these scenes the scan takes the chests (with contents and save tracking, as on the world map) and the locks the
+sages open (`DgnObj_<tribe>SwitchBlock_A_01`: five in the Wind and Fire Temples, four in the Water and Lightning
+Temples), as layer T with their temple and floor; the bosses and travel gates are on the world map already. The
+Hyrule Castle scene repeats 4 of its 21 chests in MainField at one shared offset; those copies are dropped. A castle
+chest adds the Royal Guard's Sword to the unique weapons (11). **Temples** beside the layer switch shows one floor
+over the faint outline, with a temple picker and floor buttons that count what is not done on each floor; a temple's
+place on the world map has **Floor map**. The world's categories do not filter a floor: it shows all of its places.
+
+In the game a temple's scene is loaded into the world around its exterior (`Banc/{MainField,MinusField}/LargeDungeon/`,
+whose `GameDataForLoadLargeDungeon` actor sets InLargeDungeon<temple>), turned and moved, and the player's position stays
+in world coordinates. `map_temples.placement` finds the turn and move: the scene's LocationArea and the world's both list
+the temple's markers under LargeDungeon<scene>, and its travel gate (`DgnObj_WarpPoint_*` named LargeDungeon<scene>)
+stands in both with its rotation. Every pair of markers matched to an equally distant world pair, and the gate, proposes
+a placement; the one that puts the most markers on a world marker (within 2 units) wins, the gate on a tie. A scene
+with no such placement but at least three chests repeated in MainField at one offset (Hyrule Castle) is placed
+unturned at that offset (map_places.place_temples).
+
+| Temple | Turn | Move | Markers that agree |
+| --- | --- | --- | --- |
+| Wind | 45° | (-2859.5, 1485.4, -3005.5) | 3, all on one vertical line: the gate fixes the turn; the ship then runs north-south as on the Sky map |
+| Fire | 45° | (1348.8, -618.0, -2822.8) | 2, and the gate gives the same |
+| Water | 160° | (3382.4, 1827.4, -732.2) | 3; the gate's position agrees, its model is turned 180° |
+| Lightning | 90° | (-4538.6, 28.7, 3611.6) | 8 of 9; the seven GerudoPyramidDungeon spots agree too |
+| Hyrule Castle | 0° | (-214.0, 214.8, -1021.4) | its one marker does not match its world copy; the move is the shared offset of the 4 chests MainField repeats, and the castle chests fall inside its floor boxes |
+
+The same on 1.2.1 and 1.4.3. A save on the Lightning Temple's entrance floor (world -4523.4, 134.49, 3615.49) maps to
+its 1F and onto the drawn entrance room; another slot's save maps onto the drawn 5F walkway.
+
+/api/map/places returns each temple's placement and floor boxes with the places (`temples`), and the page maps a world
+position into a temple and floor with them (page-map.js `templeAt`). The live position and the save position show on
+the floor that holds them, and following the layer follows Link onto the temple's floor map and out again. Hero's Path
+points carry no height, so they cannot be given a floor and stay on the world map.
 
 ## Entry links
 
 Every place has a stable ID: `<field>/<category>/<instance>` for named places, `<field>/TBox/<actor
-hash>` for chests and `<field>/<kind>/<actor hash or table key>` for the other scanned places, the same on
+hash>` for chests (`LargeDungeon/TBox/<hash>` inside a temple) and `<field>/<kind>/<actor hash or table key>` for the
+other scanned places, the same on
 1.2.1 and 1.4.3. **Link to this place** gives `#/map?id=<ID>`. Opening it
 selects that entry and its layer; a link to a scanned place waits for the scan. A link to a mod-only chest
 (`ZGW/...`) on the vanilla map says the place comes from ZGW and loads nothing. A link that resolves to
@@ -307,7 +382,28 @@ Checked with test_old_map_import and on a copy of a real 1.0.8 map edition's `ma
 marks added: the ZGW chest and Kakariko resolved, the Zelda Dungeon marker stayed pending, a second
 import changed nothing.
 
+## Side by side with the old map
+
+The old map's category counts (its 1.0.8 map edition, vanilla, read from its own category list) set against the
+companion's on the 1.2.1 romfs, layer by layer, Hyrule Castle's interior left out. 33 of its 53 categories match.
+The others:
+
+| Category | Old | Companion | Why |
+| --- | --- | --- | --- |
+| ZGW Custom Chest | 159 | with **Vanilla + ZGW** | read from the player's ZGW folder |
+| Main Quest, Side Adventure, Shrine Quest, Side Quest | 252 | Quests panel | quests are listed, not placed |
+| Large Zonaite Deposit, Ascend Point | 98, 16 | Zonaite Deposit 743, Zonai Elevator 8 | Zelda Dungeon lists; the game's actors instead |
+| Village | 18 | 10 | the game's towns (City); Kara Kara Bazaar, Yiga Clan Hideout, YunoboCo HQ and five more are Discovered Locations |
+| General Store | 29 | 18 | the same 18 shopkeepers; the old map also filed the Forge Constructs here |
+| Other Shops | 20 | 16 | Dye and Jewelry shops, Forge and Smithing Constructs, Crystal Refineries; the old map added Zelda Dungeon's restaurants, rentals and races |
+| Discovered Location | 354 | 887 | every named LocationArea spot; the old map took Zelda Dungeon's list |
+| Treasure Chest, Unique Weapon | 1161, 6 | 1167, 10 | a weapon found in one chest only counts as unique |
+| Goddess Statue, Gloom Spawn, Minigame, Other Travel Gate, Dungeon Boss, Tech Lab | 18, 49, 16, 2, 12, 1 | 15, 47, 7, 13, 17, 2 | the actors in the table under Places and save tracks |
+
+Checked with `test_real_vanilla` on 1.2.1 and 1.4.3.
+
 ## Open
 
-Dungeon floors and the Linux desktop remain open. The release checks and what they did not cover are in
-[map-release-checks.md](map-release-checks.md).
+The release checks and what they did not cover are in [map-release-checks.md](map-release-checks.md). The
+map's tests pass on Linux with the 1.5.1 Linux release's Python, and the page served from that copy draws
+the Surface and a temple floor; the Linux desktop app itself was not opened.

@@ -1,4 +1,5 @@
-// One-line GPU cost and tuning notes for every row on the four Graphics tabs (Screen, Lighting, Anti-aliasing, Color).
+// One-line GPU cost and tuning notes for every row on the five Graphics pages (Display, Performance, Image quality,
+// Lighting, Color & HDR).
 // Single source of truth: runtime/ui/option_rows.cpp shows these under each row's description, installer/gui.py reads
 // the DLSS/FSR lines from this file, tools/menu_map.py renders them into docs/settings-menu/*.md, and
 // tests/settings_doc_check.py checks that every Graphics-tab row is listed once with no duplicate note strings.
@@ -10,6 +11,16 @@
 // Shared cost notes (one string literal per distinct note so nothing is duplicated).
 static const char kGfxCostAction[] =
     "GPU cost: none — menu action or status readout only.";
+static const char kGfxCostFpsLimit[] =
+    "GPU cost: scales with the rate (each frame costs the same GPU time, so 120 FPS needs twice the GPU time of 60) — lower it to save power.";
+static const char kGfxCostFrameGen[] =
+    "GPU cost: low (one generated picture per drawn pair; the game runs at half the limit) — for 120 Hz displays with headroom.";
+static const char kGfxCostFrameQueue[] =
+    "GPU cost: none (overlaps CPU and GPU work; up to one frame more input delay) — on when frames drop at the limit.";
+static const char kGfxCostBgFps[] =
+    "GPU cost: lower while the window is in the background — cap it to save power when you switch away.";
+static const char kGfxCostOperationMode[] =
+    "GPU cost: none from the port — the game chooses its own docked or handheld detail from this setting.";
 static const char kGfxCostFullscreen[] =
     "GPU cost: none (fullscreen avoids desktop compositor overhead) — change to switch between fullscreen and windowed.";
 static const char kGfxCostWindowSize[] =
@@ -86,6 +97,12 @@ static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
+static const char kGfxCostWorldLights[] =
+    "GPU cost: none until a light is placed, then tiny — one pass at the game's resolution.";
+static const char kGfxCostWorldLightParam[] =
+    "GPU cost: none (sets up the next light you place).";
+static const char kGfxCostWorldLightShadows[] =
+    "GPU cost: tiny — a light with shadows walks 24 steps through the depth on screen for each pixel it reaches.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostFog[] =
@@ -97,11 +114,19 @@ static const char kGfxCostSsgiQuality[] =
 static const char kGfxCostSsgiParam[] =
     "GPU cost: none (tunes the active SSGI pass) — adjust bounce intensity once SSGI is enabled.";
 static const char kGfxCostHwrt[] =
-    "GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play.";
+    "GPU cost: Low ~1.2 ms, Medium ~2.3 ms, High ~2.5 ms at 1080p (RTX 4090) — experimental, Off by default; turning it on needs a restart.";
+static const char kGfxCostHwrtParts[] =
+    "GPU cost: ~1 ms to capture the scene for either part, plus ~0.3 ms each for the shadows and the occlusion (RTX 4090, 1080p).";
+static const char kGfxCostRtSky[] =
+    "GPU cost: ~0.5 to 0.9 ms while above 0 % (RTX 4090, 1080p) — the strength itself costs nothing.";
+static const char kGfxCostRtGi[] =
+    "GPU cost: ~0.3 ms and 27 MB of VRAM while above 0 % (RTX 4090) — the strength itself costs nothing.";
+static const char kGfxCostRtLights[] =
+    "GPU cost: none until a light is placed, then light (one ray per pixel for each placed light).";
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
 static const char kGfxCostRtStaticCache[] =
-    "GPU cost: saves CPU/BLAS build cost (uses extra VRAM) — keep On whenever Hardware ray tracing is enabled.";
+    "GPU cost: light (up to 0.2 ms on RTX 4090) plus 140 MB of VRAM — Off by default; adds shadows from solid scenery behind the camera.";
 static const char kGfxCostCelShading[] =
     "GPU cost: none — artistic toggle only; turn Off only if you want smooth non-toon shading.";
 static const char kGfxCostAaSummary[] =
@@ -171,7 +196,14 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_DLSS_FIXED_EXPOSURE", kGfxCostDlssFixedExposure},
     {"TOTK_DLAA_EFFECTS_AFTER", kGfxCostDlaaEffectsAfter},
     {"TOTK_REFLEX", kGfxCostReflex},
-    {"##go_color", kGfxCostAction},
+
+    // Performance page
+    {"TOTK_FPS_LIMIT", kGfxCostFpsLimit},
+    {"##fps_limit_exact", kGfxCostFpsLimit},
+    {"TOTK_FRAME_GEN", kGfxCostFrameGen},
+    {"TOTK_FRAME_QUEUE", kGfxCostFrameQueue},
+    {"TOTK_BG_FPS", kGfxCostBgFps},
+    {"TOTK_OPERATION_MODE", kGfxCostOperationMode},
 
     // Lighting tab
     {"TOTK_SHADOW_RES", kGfxCostShadowRes},
@@ -189,6 +221,13 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
+    {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
+    {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_BRIGHTNESS", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_RADIUS", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_SHADOWS", kGfxCostWorldLightShadows},
+    {"##wlight_place", kGfxCostAction},
+    {"##wlight_clear", kGfxCostAction},
     {"TOTK_FOG", kGfxCostFog},
     {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_CAVE_FOG", kGfxCostScenery},
@@ -203,9 +242,13 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SCENERY_CLOUD_SIZE", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_SPEED", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_HIGH", kGfxCostScenery},
-    {"TOTK_HWRT", kGfxCostHwrt},
+    {"TOTK_RT_PRESET", kGfxCostHwrt},
+    {"TOTK_HWRT", kGfxCostHwrtParts},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},
+    {"TOTK_HWRT_SKY", kGfxCostRtSky},
+    {"TOTK_RTGI", kGfxCostRtGi},
+    {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
     {"TOTK_CEL_SHADING", kGfxCostCelShading},
 

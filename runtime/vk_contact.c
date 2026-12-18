@@ -1,5 +1,6 @@
 // Screen-space contact shadows (TOTK_CONTACT_SHADOWS, percent strength, 0 = off). TotK fills a full-resolution
-// G-buffer whose targets include a B10G11R11 scene colour, an R32F linear depth (view distance / far) and a D32F depth
+// G-buffer whose targets include a B10G11R11 scene colour, an R32F linear depth (0 at the near plane, 1 at the far
+// plane) and a D32F depth
 // (vk_pass.c vk_pass_gbuffer), lights it in half resolution, and then composites the lighting into that scene colour in one pass
 // whose only target is the scene colour, with a D16 depth that sorts pixels into material classes (vk_pass_is_composite).
 // When the pass after the composite begins, or a dispatch or copy comes first, runtime/shaders/contact_shadow.comp
@@ -62,6 +63,7 @@ static struct {
     uint64_t encl_frame;
     int pending;                       // the composite into scene ran; the march waits for the next pass
     uint64_t c4;
+    float znear;   // the near plane of the camera block the pending job was made from
 } C;
 
 int vk_contact_strength(void) {
@@ -95,7 +97,7 @@ static int init(VkCtx *c) {
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                            .bindingCount = 5, .pBindings = b};
-    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 64};
+    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 80};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
                                      .pSetLayouts = &C.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
     VkSamplerCreateInfo si = {.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_NEAREST,
@@ -201,6 +203,7 @@ int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
     float lx = -u[44 * 4 + 0], ly = -u[44 * 4 + 1], lz = -u[44 * 4 + 2], ll = sqrtf(lx * lx + ly * ly + lz * lz);
     float px = u[7 * 4 + 0], py = u[8 * 4 + 1], zfar = u[14 * 4 + 1];
     if (!(ll > 1e-6f) || !(px > 0) || !(py > 0) || !(zfar > 1)) return 0;
+    C.znear = u[14 * 4 + 0];   // the camera block's near plane, beside its far plane
     float w = (float)C.scene.width, h = (float)C.scene.height;
     uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
     *j = (VkExecJob){.scene = C.scene, .depth = C.depth, .sun = sun, .normal = C.normal,
@@ -249,8 +252,9 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
     // binds them in GENERAL. A memory barrier alone left them in ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT.
     vk_exec_barrier(ex);
     VkCommandBuffer cb = ex->cb;
-    float pcv[16];
-    memcpy(pcv, j->pc, sizeof pcv);
+    float pcv[20] = {0};
+    memcpy(pcv, j->pc, sizeof j->pc);
+    pcv[16] = vk_depth_near(C.znear);
     pcv[12] = (float)C.debug;
     pcv[13] = 1.0f;   // a sun visibility view (the shader scales the darkening by it)
     pcv[14] = up ? 1.0f : 0.0f;

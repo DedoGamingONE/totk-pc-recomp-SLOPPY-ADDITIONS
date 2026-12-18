@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -45,8 +46,18 @@ STAMP_FORMAT = '3'
 # The game's resource size table: every prepared archive writes one, and the game merges all the tables it is given
 # (runtime/romfs.c restbl_overlay), so it is never a shared file.
 RESTBL_PREFIX = 'System/Resource/ResourceSizeTable.'
-# Optional imported 1.4.3 Brazilian Portuguese text archive on a 1.2.1 install (tools/import_ptbr.py).
+# The game reads one message archive, Mals/<locale>.Product.<n>.sarc.zs for the chosen language (game_locale,
+# text_target). That archive is the base layer of the mods' text: a folder mod that ships message archives for other
+# languages only (the ZGW converter's mods\ZGW has Mals/USen alone) shares it with the game, and the merge puts the mod's
+# message changes on it, so its added menus and lines reach every language, in the mod's closest language where it
+# has no translation (text_base_needed, folder_conflicts).
+# Optional imported 1.4.3 Brazilian Portuguese text archive on a 1.2.1 install (tools/import_ptbr.py). With Portuguese
+# chosen, 1.2.1 reads Mals/EUen (runtime/ov_system.c ov_language) and the game serves this file in its place
+# (runtime/romfs.c pt_br_overlay_init), under every mod: it is then the text base, and every folder mod's messages are
+# merged onto it (ptbr_base), as texture packs sit under the mods.
 PTBR_REL = Path('romfs-pt-br') / 'Mals' / 'EUen.Product.121.sarc.zs'
+PTBR_TARGET = 'Mals/EUen.Product.121.sarc.zs'
+PTBR_LANGS = ('pt-BR', 'pt')
 
 
 def ptbr_pack_path(dest: Path) -> Path:
@@ -75,8 +86,8 @@ def lang_to_mals_locale(lang: str | None) -> str:
     return LANG_TO_MALS.get(lang.strip(), 'USen')
 
 
-def game_locale(dest: Path) -> str:
-    """Active Mals locale for <dest>: totk.ini lang, else totk-install.json lang, else USen."""
+def game_language(dest: Path) -> str | None:
+    """The game language of <dest> as a Switch code: totk.ini lang, else totk-install.json lang, else None."""
     ini_path = dest / 'totk.ini'
     lang = None
     if ini_path.is_file():
@@ -90,7 +101,107 @@ def game_locale(dest: Path) -> str:
             lang = (st or {}).get('lang')
         except Exception:
             pass
+    return lang
+
+
+def game_before_140(dest: Path) -> bool:
+    """True when <dest> is built from an update before 1.4.0 (an install that records no version is 1.2.1,
+    installer/steps.py game_version). Those have no Portuguese text of their own."""
+    try:
+        version = (statefile.load(dest) or {}).get('version') or '1.2.1'
+        return tuple(int(x) for x in str(version).split('.')[:2]) < (1, 4)
+    except Exception:
+        return True
+
+
+def game_locale(dest: Path) -> str:
+    """The Mals locale the game reads for <dest>'s language (game_language, default USen). Portuguese on a build before
+    1.4.0 reads EUen (runtime/ov_system.c ov_language), which the imported Portuguese archive replaces when present."""
+    lang = game_language(dest)
+    if lang and lang.strip() in PTBR_LANGS and game_before_140(dest):
+        return 'EUen'
     return lang_to_mals_locale(lang)
+
+
+def ptbr_base(dest: Path) -> Path | None:
+    """The imported Portuguese archive when the game serves it (runtime/ov_system.c ov_pt_br_pack_active): present, a
+    build before 1.4.0, and Portuguese chosen. The mods' text merges onto it then; else None. A player of another
+    language keeps the mods' text on the game's own archive, even with the import present."""
+    pack = ptbr_pack_path(dest)
+    lang = game_language(dest)
+    try:
+        present = pack.is_file()
+    except OSError:
+        present = False
+    if present and lang and lang.strip() in PTBR_LANGS and game_before_140(dest):
+        return pack
+    return None
+
+
+def mals_locale(rel_posix: str) -> str | None:
+    """The locale of a message archive path (Mals/USen.Product.121.sarc.zs -> USen), else None. Four letters, as
+    runtime/mods.c is_mals_path reads them."""
+    if not rel_posix.startswith('Mals/'):
+        return None
+    name = rel_posix[5:]
+    return name[:4] if name.find('.Product.') == 4 and '/' not in name else None
+
+
+_mals_names: dict[tuple[str, int, int], list[str]] = {}
+
+
+def text_target(dest: Path) -> str:
+    """The message archive the game reads for <dest>'s language: Mals/<game_locale>.Product.<n>.sarc.zs, <n> as the
+    game's RomFS names it (romfs/index.json, written by the extraction), else 121 on a build before 1.4.0 and 142 after.
+    The setup passes it to the merge (--only), so it must be the game's exact path."""
+    locale = game_locale(dest)
+    index = dest / 'romfs' / 'index.json'
+    try:
+        st = index.stat()
+        sig = (str(index), st.st_size, st.st_mtime_ns)
+        names = _mals_names.get(sig)
+        if names is None:
+            text = index.read_bytes()
+            names = sorted({m.decode() for m in re.findall(rb'"(Mals/[A-Za-z]{4}\.Product\.\d+\.sarc\.zs)"', text)})
+            _mals_names.clear()
+            _mals_names[sig] = names
+        for name in names:
+            if mals_locale(name) == locale:
+                return name
+    except OSError:
+        pass
+    return f'Mals/{locale}.Product.{"121" if game_before_140(dest) else "142"}.sarc.zs'
+
+
+def folder_needs_text_base(romfs: Path, locale: str) -> bool:
+    """True when a folder mod ships message archives (romfs/Mals) but none for <locale>: served as it is, the game never
+    reads its messages, so they are merged onto the game's archive for <locale> (runtime/mods.c folder_needs_text_base).
+    A mod that ships its own archive for the language replaces it whole, as before."""
+    try:
+        names = [n for n in os.listdir(romfs / 'Mals') if mals_locale(f'Mals/{n}')]
+    except OSError:
+        return False
+    return bool(names) and not any(mals_locale(f'Mals/{n}') == locale for n in names)
+
+
+def text_base_needed(dest: Path, folders: list[FolderModInput] | None = None) -> bool:
+    """True when the game's text is a layer of its own under the folder mods (folder_conflicts): the imported Portuguese
+    text is served (ptbr_base), or an enabled folder mod's messages miss the game's language (folder_needs_text_base)."""
+    if folders is None:
+        folders = discover_folder_mods(dest)
+    if not folders:
+        return False
+    if ptbr_base(dest) is not None:
+        return True
+    locale = game_locale(dest)
+    return any(folder_needs_text_base(f.romfs, locale) for f in folders)
+
+
+def text_layer_path(rel_posix: str, target: str) -> str:
+    """The path a mod's file counts under when shared files are found: every message archive a mod ships, whatever its
+    locale, is merged into the one the game reads, <target> (text_target). The merge takes the mod's closest locale for
+    it (tools/tkmerge/FolderModAdapter.cs, TkSharp MalsMerger GetBestMals)."""
+    return target if mals_locale(rel_posix) else rel_posix
 
 
 def is_mergeable_path(rel_posix: str) -> bool:
@@ -352,21 +463,25 @@ def folder_conflicts(
     folders = discover_folder_mods(dest)
     if not folders:
         return [], [], []
-    if len(folders) < 2 and not prepared_indexes:
+    # The game's text is a layer of its own under the mods (text_base_needed): the archive the game reads for its
+    # language (or the imported Portuguese text that replaces it) counts as a writer, so a folder mod's messages in
+    # another language are merged onto it.
+    base = text_base_needed(dest, folders)
+    if len(folders) < 2 and not prepared_indexes and not base:
         return [], [], []
 
+    target = text_target(dest)
     folder_maps: list[tuple[FolderModInput, dict[str, str]]] = [(f, scan_folder_mergeable(f.romfs)) for f in folders]
-    counts: dict[str, int] = {}
+    counts: dict[str, int] = {target: 1} if base else {}
     has_folder: set[str] = set()
     for _, fmap in folder_maps:
-        for rel in fmap:
+        for rel in {text_layer_path(r, target) for r in fmap}:
             counts[rel] = counts.get(rel, 0) + 1
             has_folder.add(rel)
     if prepared_indexes:
         for idx in prepared_indexes.values():
-            for rel in idx:
-                if is_mergeable_path(rel):
-                    counts[rel] = counts.get(rel, 0) + 1
+            for rel in {text_layer_path(r, target) for r in idx if is_mergeable_path(r)}:
+                counts[rel] = counts.get(rel, 0) + 1
 
     shared = sorted(rel for rel, cnt in counts.items() if cnt >= 2 and rel in has_folder)
     if not shared:
@@ -375,7 +490,7 @@ def folder_conflicts(
     involved: list[FolderModInput] = []
     key_items: list[tuple[str, list[tuple[str, str]]]] = []
     for f, fmap in folder_maps:
-        mine = sorted((rel, fmap[rel]) for rel in fmap if rel in shared_set)
+        mine = sorted((rel, fmap[rel]) for rel in fmap if text_layer_path(rel, target) in shared_set)
         if mine:
             involved.append(f)
             key_items.append((f.name, mine))
@@ -390,7 +505,8 @@ def mods_key(
     dest: Path | None = None,
 ) -> str:
     """Installer cache key over locale, ordered enabled .tkcl (name, size, options),
-    conflicting mergeable files in enabled folder mods, and imported 1.4.3 PT-BR base Mals."""
+    conflicting mergeable files in enabled folder mods, and the imported 1.4.3 PT-BR base Mals when the game serves it
+    (ptbr_base)."""
     if isinstance(locale, Path):
         dest, locale = locale, 'USen'
     h = 0x811C9DC5
@@ -410,11 +526,10 @@ def mods_key(
             feed(f'folder={fname}\0')
             for rel, sz in items:
                 feed(f'{rel}\0{sz}\0')
-    if dest is not None:
-        pt = ptbr_pack_path(dest)
+    pt = ptbr_base(dest) if dest is not None else None
+    if pt is not None:
         try:
-            if pt.is_file():
-                feed(f'ptbr\0{pt.stat().st_size}\0')
+            feed(f'ptbr\0{pt.stat().st_size}\0')
         except OSError:
             pass
     return f'{h:08X}'
@@ -459,16 +574,16 @@ def read_stamp(dest: Path) -> dict[str, str] | None:
 
 def game_key(dest: Path) -> str:
     """The game RomFS a prepared archive was merged onto: size and write time of <dest>/romfs/romfs.bin (plus the
-    imported 1.4.3 PT-BR base Mals when present, so adding or removing it re-prepares archives onto the right base).
-    '' when romfs.bin is missing."""
+    imported 1.4.3 PT-BR base Mals when the game serves it, ptbr_base, so adding or removing it, or choosing Portuguese
+    or another language, re-prepares archives onto the right base). '' when romfs.bin is missing."""
     try:
         st = (dest / 'romfs' / 'romfs.bin').stat()
     except OSError:
         return ''
     key = f'{st.st_size}:{st.st_mtime_ns}'
-    pt = ptbr_pack_path(dest)
+    pt = ptbr_base(dest)
     try:
-        if pt.is_file():
+        if pt is not None:
             pst = pt.stat()
             key += f'|ptbr={pst.st_size}:{pst.st_mtime_ns}'
     except OSError:

@@ -5,7 +5,7 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(binding = 0) uniform sampler2D u_scene;               // the scene colour before the bloom (bilinear)
-layout(binding = 1) uniform sampler2D u_depth;               // the game's linear depth: view distance / far
+layout(binding = 1) uniform sampler2D u_depth;               // the game's linear depth: 0 at the near plane, 1 at the far plane
 layout(binding = 2, rgba16f) uniform writeonly image2D u_out;// quarter size: rgb = sky colour times a, a = share of sky
 
 layout(push_constant) uniform SrcPC {

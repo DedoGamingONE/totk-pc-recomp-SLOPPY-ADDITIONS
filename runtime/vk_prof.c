@@ -60,6 +60,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_RT_XFB_CLEAR]   = {"RT: XFB Clear",                PROF_GRP_HWRT},
     [PROF_RT_COMPACT]     = {"RT: Compact & World Xform",    PROF_GRP_HWRT},
     [PROF_RT_BLAS]        = {"RT: BLAS Build / Cache",       PROF_GRP_HWRT},
+    [PROF_RT_CELL_BAKE]   = {"RT: Static Cell Bake",         PROF_GRP_HWRT},
     [PROF_RT_TLAS]        = {"RT: TLAS Build",               PROF_GRP_HWRT},
     [PROF_RT_SHARC]       = {"RT: Radiance Cache (SHARC)",   PROF_GRP_HWRT},
     [PROF_RT_SHADOW_AO]   = {"RT: Shadows & RTAO Trace",     PROF_GRP_HWRT},
@@ -76,6 +77,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_SHAFTS]         = {"Sun rays: Sky, March, Apply", PROF_GRP_SCENE},
     [PROF_MBLUR]          = {"Motion blur: Blur, Copy",     PROF_GRP_SCENE},
     [PROF_BEAMS]          = {"Light beams: March, Apply",   PROF_GRP_SCENE},
+    [PROF_WLIGHT]         = {"Placed lights: Shade",        PROF_GRP_SCENE},
 
     [PROF_SSRT_SSR]       = {"SSRT: Hi-Z SSR Trace",         PROF_GRP_SSRT},
     [PROF_SSRT_SSGI]      = {"SSRT: Multi-Bounce SSGI",      PROF_GRP_SSRT},

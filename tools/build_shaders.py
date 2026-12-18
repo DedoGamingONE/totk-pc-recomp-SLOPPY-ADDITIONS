@@ -11,6 +11,7 @@ shader. Needs glslc and spirv-val from MSYS2 UCRT64 (package mingw-w64-ucrt-x86_
 import argparse
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -23,8 +24,24 @@ TARGET = 'vulkan1.1'
 STAGES = {'.comp': 'compute', '.vert': 'vertex', '.frag': 'fragment'}
 
 
+INCLUDE = re.compile(rb'^[ \t]*#include[ \t]+"([^"]+\.glsl)"', re.M)
+
+
+def source_bytes(src, seen=None):
+    """A shader's text and, after it, the text of the .glsl files of ours it includes (theirs too): what its SPIR-V
+    is made from. The ffx headers are a fixed upstream copy and stay out of it."""
+    seen = set() if seen is None else seen
+    data = src.read_bytes().replace(b'\r\n', b'\n')   # the same on a CRLF checkout
+    for name in INCLUDE.findall(data):
+        inc = src.parent / name.decode()
+        if inc not in seen:
+            seen.add(inc)
+            data += source_bytes(inc, seen)
+    return data
+
+
 def source_hash(src):
-    return hashlib.sha256(src.read_bytes().replace(b'\r\n', b'\n')).hexdigest()   # the same on a CRLF checkout
+    return hashlib.sha256(source_bytes(src)).hexdigest()
 
 
 def header_of(src, words):

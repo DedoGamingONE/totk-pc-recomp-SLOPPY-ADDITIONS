@@ -210,6 +210,7 @@ static const char *const known[] = {
     "CRIT_OUT",
     "CURSOR_KEY",
     "DEMOTE",
+    "DEPTH_NEAR",
     "DESCEND",
     "DESC_TEMPLATE",
     "DESWIZZLE",
@@ -309,6 +310,8 @@ static const char *const known[] = {
     "FREECAM_TIME_SCALE",
     "FREECAM_TIME_SCOPE",
     "FREECAM_TURN_SPEED",
+    "FREECAM_WARP_KEY",
+    "FREECAM_WARP_PAD",
     "FREEZE_IDLE",
     "FREE_CORES",
     "FSR3_DEBUG",
@@ -365,13 +368,17 @@ static const char *const known[] = {
     "HUD_TOGGLE_PAD",
     "HUD_WIDTH",
     "HWRT",
+    "HWRT_AB",
     "HWRT_CASCADES",
     "HWRT_CASTERS",
     "HWRT_DEBUG",
     "HWRT_GI",
+    "HWRT_LIGHTS",
     "HWRT_SHADOW_DIST",
+    "HWRT_SKY",
     "HWRT_SOFTNESS",
     "HWRT_STRENGTH",
+    "HWRT_SUNLIGHT",
     "HWRT_TEMPORAL",
     "INJECT_US",
     "INJ_GUEST",
@@ -399,6 +406,9 @@ static const char *const known[] = {
     "LOD_STEADY",
     "LSTICK_DEADZONE",
     "MAP_CLICK",
+    "MAP_TRAVEL",
+    "MAP_TRAVEL_DEBUG",
+    "MAP_TRAVEL_HEIGHT",
     "MAP_VIEW_PATCH",
     "MEMORY",
     "MEMX",
@@ -553,9 +563,11 @@ static const char *const known[] = {
     "ROMFS_PROOF_DIR",
     "ROMFS_VERIFY",
     "RSTICK_DEADZONE",
+    "RTGI",
     "RT_ALPHA_CUT",
     "RT_ALPHA_TEST",
     "RT_MV",
+    "RT_PRESET",
     "RT_STATIC_CACHE",
     "RUMBLE",
     "RUMBLE_CURVE",
@@ -674,6 +686,14 @@ static const char *const known[] = {
     "WB_GRASS_LAG",
     "WB_MERGE",
     "WINDOW_SIZE",
+    "WORLD_LIGHTS",
+    "WORLD_LIGHTS_DEBUG",
+    "WORLD_LIGHT_BRIGHTNESS",
+    "WORLD_LIGHT_COLOR",
+    "WORLD_LIGHT_KEY",
+    "WORLD_LIGHT_PAD",
+    "WORLD_LIGHT_RADIUS",
+    "WORLD_LIGHT_SHADOWS",
     "XLATE",
     "XLATE_ID",
     "XLATE_KEEP",
@@ -827,11 +847,15 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATCH", "input"},
     {"FREECAM_PAD", "input"},
     {"FREECAM_KEY", "input"},
+    {"FREECAM_WARP_PAD", "input"},
+    {"FREECAM_WARP_KEY", "input"},
     {"HUD_TOGGLE_AUTO", "input"},
     {"HUD_TOGGLE_KEY", "input"},
     {"HUD_TOGGLE_PAD", "input"},
     {"DOF_MEASURE_KEY", "input"},
     {"DOF_MEASURE_PAD", "input"},
+    {"WORLD_LIGHT_KEY", "input"},
+    {"WORLD_LIGHT_PAD", "input"},
     {"INPUT_RECORD", "input"},
     {"BIND_A", "input"},
     {"BIND_B", "input"},
@@ -1031,19 +1055,30 @@ static const struct { const char *key, *section; } sections[] = {
     {"MOTION_BLUR_DEBUG", "display"},
     {"LIGHT_BEAMS", "display"},
     {"LIGHT_BEAMS_DEBUG", "display"},
+    {"WORLD_LIGHTS", "display"},
+    {"WORLD_LIGHTS_DEBUG", "display"},
+    {"WORLD_LIGHT_BRIGHTNESS", "display"},
+    {"WORLD_LIGHT_COLOR", "display"},
+    {"WORLD_LIGHT_RADIUS", "display"},
+    {"WORLD_LIGHT_SHADOWS", "display"},
     {"HUD_WIDTH", "display"}, {"INPUT", "display"},
     {"HWRT", "display"},
     {"HWRT_CASCADES", "display"},
     {"HWRT_CASTERS", "display"},
     {"HWRT_DEBUG", "display"},
     {"HWRT_GI", "display"},
+    {"HWRT_LIGHTS", "display"},
     {"HWRT_SHADOW_DIST", "display"},
+    {"HWRT_SKY", "display"},
     {"HWRT_SOFTNESS", "display"},
     {"HWRT_STRENGTH", "display"},
+    {"HWRT_SUNLIGHT", "display"},
     {"HWRT_TEMPORAL", "display"},
+    {"RTGI", "display"},
     {"RT_ALPHA_CUT", "display"},
     {"RT_ALPHA_TEST", "display"},
     {"RT_MV", "display"},
+    {"RT_PRESET", "display"},
     {"RT_STATIC_CACHE", "display"},
     // The port's own switches are the [cheats] section totk.ini.example documents for them; without a row here cfg_save
     // writes them under whatever section it happens to be in (they landed in [diagnostics] before this).
@@ -1054,7 +1089,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
     {"INV_CAM", "input"},
@@ -1080,6 +1115,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATH_LOOP", "input"},
     {"FREECAM_PATH_EASE", "input"},
     {"DOF_ENABLE", "display"},
+    {"DEPTH_NEAR", "display"},
     {"DOF_FOCUS_MODE", "display"},
     {"DOF_FOCUS_DIST", "display"},
     {"DOF_APERTURE", "display"},
@@ -1241,6 +1277,9 @@ static const CfgMeta metas[] = {
     {"FREECAM_PATCH", "0", "0|1", RESTART},
     {"FREECAM_PAD", "capture", NULL, LIVE},
     {"FREECAM_KEY", "none", NULL, LIVE},
+    // freecam.c freecam_warp_request: the combo and key that teleport Link to the flying free camera
+    {"FREECAM_WARP_PAD", "zl+zr+south", NULL, LIVE},
+    {"FREECAM_WARP_KEY", "t", NULL, LIVE},
     // input.c / freecam.c: the manual HUD hide — the key and gamepad combo that hide or show the game HUD for
     // screenshots, and the auto-follow that hides it while the free camera is on (on by default)
     {"HUD_TOGGLE_AUTO", "1", "0|1", LIVE},
@@ -1248,6 +1287,9 @@ static const CfgMeta metas[] = {
     {"HUD_TOGGLE_PAD", "none", NULL, LIVE},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE},
+    // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light
+    {"WORLD_LIGHT_KEY", "f3", NULL, LIVE},
+    {"WORLD_LIGHT_PAD", "none", NULL, LIVE},
     // Gameplay Tweaks
     {"GAMEPLAY_TWEAKS_ENABLED", "0", "0|1", LIVE},
     {"GAMEPLAY_ULTRAHAND_ROTATE", "1", "0|1", LIVE},
@@ -1288,6 +1330,7 @@ static const CfgMeta metas[] = {
     // vk_exec.c: 1 keeps a submission with fewer than 10 draws per inline uniform update in one stream; ab is on in
     // the B blocks of TOTK_AB.
     {"SKIP_DENSE_UB_CHUNKS", "1", "0|1|ab", RESTART},
+    {"DEPTH_NEAR", "1", "0|1|ab", RESTART},   // vk_frame.c vk_depth_near: the near plane in the effects' depth
     // With REPLAY_ASYNC: 0 drains the replay queue at nvnMemoryPoolFinalize / nvnTextureWriteTexels as before
     // (vk_backend.c vk_be_pool_fini, vk_be_write_texels) instead of queueing the teardown or the image write.
     {"REPLAY_QUEUE_POOL_FINI", "1", "0|1", RESTART},
@@ -1463,16 +1506,30 @@ static const CfgMeta metas[] = {
     {"MOTION_BLUR_DEBUG", "0", "0..1", LIVE},
     {"LIGHT_BEAMS", "0", "0..100", LIVE},
     {"LIGHT_BEAMS_DEBUG", "0", "0..2", LIVE},
-    {"HWRT", "off", "off|rtao|shadows|both", RESTART},
+    // vk_wlight.c: the placed lights. The colour, brightness, reach and shadows are those of the next light placed
+    {"WORLD_LIGHTS", "1", "0|1", LIVE},
+    {"WORLD_LIGHTS_DEBUG", "0", "0..1", LIVE},
+    {"WORLD_LIGHT_BRIGHTNESS", "100", "10..400", LIVE},
+    {"WORLD_LIGHT_COLOR", "warm", "warm|white|cool|red|green|blue|purple", LIVE},
+    {"WORLD_LIGHT_RADIUS", "10", "2..30", LIVE},
+    {"WORLD_LIGHT_SHADOWS", "1", "0|1", LIVE},
+    // Both live: ray tracing set up at start changes its parts at once; turning it on from off waits for a restart,
+    // which the menu says on the row (ui/menu.cpp tab_lighting)
+    {"RT_PRESET", "off", "off|low|medium|high|custom", LIVE},
+    {"HWRT", "off", "off|rtao|shadows|both", LIVE},
     {"HWRT_STRENGTH", "100", "0..150", LIVE},
     {"HWRT_SOFTNESS", "35", "0..100", LIVE},
-    {"HWRT_DEBUG", "0", "0..20", LIVE},
-    {"HWRT_TEMPORAL", "0", "0|1", LIVE},
+    {"HWRT_DEBUG", "0", "0..28", LIVE},
+    {"HWRT_TEMPORAL", "1", "0|1", LIVE},
+    {"HWRT_SUNLIGHT", "1", "0|1", LIVE},
+    {"HWRT_LIGHTS", "1", "0|1", LIVE},
+    {"HWRT_SKY", "60", "0..100", LIVE},
     {"HWRT_GI", "0", "0|1", LIVE},
     {"HWRT_SHADOW_DIST", "60", "20..150", LIVE},
-    {"HWRT_CASTERS", "1", "0|1", LIVE},
+    {"HWRT_CASTERS", "0", "0|1", LIVE},
     {"HWRT_CASCADES", "15", "0..15", LIVE},
-    {"RT_STATIC_CACHE", "1", "0|1", LIVE},
+    {"RTGI", "0", "0..300", LIVE},
+    {"RT_STATIC_CACHE", "0", "0|1", LIVE},
     {"RT_ALPHA_TEST", "1", "0|1", LIVE},
     {"RT_ALPHA_CUT", "50", "0..100", LIVE},
     {"RT_MV", "1", "0|1", LIVE},
@@ -1510,6 +1567,8 @@ static const CfgMeta metas[] = {
     {"DREAM_HOME", "0", "0|1", RESTART},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
+    {"MAP_TRAVEL", "0", "0|1", LIVE},   // map_travel.c: left stick click + A on a map stamp or pin travels there
+    {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"DESCEND", "1", "0|1", LIVE},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods.c descend_apply)
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART},
     {"HIDE_ITEM_SPARKLE", "0", "0|1", RESTART},   // sound_mutes.c item_sparkle_build: the effect-link table romfs.c serves
@@ -1557,7 +1616,7 @@ static const CfgMeta metas[] = {
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
     {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
-    {"TEX_HEAP_EXTRA_MB", "0", "0..4096", RESTART},
+    {"TEX_HEAP_EXTRA_MB", "0", "0..6400", RESTART},
 };
 
 static int is_known(const char *key) {
@@ -1822,6 +1881,36 @@ static int classify_desktop_gpu(const char *gpu, int *has_rtx, int *has_rdna4) {
     return 0;
 }
 
+// While cfg_recommended_preview runs: the "key = value (now)" lines of what the preset would change, in place of
+// setting it.
+static char *g_preview;
+static size_t g_preview_cap;
+
+static void preset_set(const char *key, const char *value) {
+    if (!g_preview) {
+        cfg_set(key, value);
+        return;
+    }
+    const char *now = cfg_value(key);
+    if (now && !strcmp(now, value)) return;
+    size_t at = strlen(g_preview);
+    char name[64];
+    snprintf(name, sizeof name, "%s", key + strlen(PREFIX));
+    for (char *p = name; *p; p++) *p = (char)(*p >= 'A' && *p <= 'Z' ? *p - 'A' + 'a' : *p);
+    if (at < g_preview_cap)
+        snprintf(g_preview + at, g_preview_cap - at, "%s%s = %s (%s)", at ? "\n" : "", name, value,
+                 now && *now ? now : "-");
+}
+
+int cfg_recommended_preview(const char *gpu_name, int mon_w, int mon_h, char *out, size_t cap) {
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    g_preview = out, g_preview_cap = cap;
+    int ok = cfg_recommended_preset(gpu_name, mon_w, mon_h, NULL, 0, 1);
+    g_preview = NULL, g_preview_cap = 0;
+    return ok;
+}
+
 int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *label_out, size_t label_cap, int apply) {
     int hh = detect_handheld_dmi();
     if (hh != DEV_DESKTOP) {
@@ -1829,13 +1918,13 @@ int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *lab
         if (!apply) return 1;
         size_t n = 0;
         const DeviceDefault *t = profile_table(hh, &n);
-        cfg_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
+        preset_set(PREFIX "DEVICE_PROFILE", profile_name(hh));
         for (size_t i = 0; i < n; i++) {
             char key[64];
             snprintf(key, sizeof key, PREFIX "%s", t[i].key);
-            cfg_set(key, t[i].value);
+            preset_set(key, t[i].value);
         }
-        return cfg_save();
+        return g_preview ? 1 : cfg_save();
     }
     int has_rtx = 0, has_rdna4 = 0;
     int tier = classify_desktop_gpu(gpu_name, &has_rtx, &has_rdna4);
@@ -1848,33 +1937,33 @@ int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *lab
     const char *res = (target_h >= 2160 && (!dw || dw >= 3840)) ? "3840x2160"
                     : (target_h >= 1440 && (!dw || dw >= 2560)) ? "2560x1440"
                                                                 : "1920x1080";
-    cfg_set(PREFIX "DEVICE_PROFILE", "desktop");
-    cfg_set(PREFIX "OUTPUT_RES", res);
-    cfg_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
-    cfg_set(PREFIX "FPS_LIMIT", "60");
-    cfg_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
+    preset_set(PREFIX "DEVICE_PROFILE", "desktop");
+    preset_set(PREFIX "OUTPUT_RES", res);
+    preset_set(PREFIX "RENDER_SCALE", tier >= 1 ? "100" : "game");
+    preset_set(PREFIX "FPS_LIMIT", "60");
+    preset_set(PREFIX "ANISO", tier >= 1 ? "16" : "8");
     if (tier == 2) {
 #ifdef _WIN32
         const char *up = has_rtx ? "dlss" : has_rdna4 ? "fsr4" : "fsr3";
 #else
         const char *up = has_rtx ? "dlss" : "fsr3";
 #endif
-        cfg_set(PREFIX "SHADOW_RES", "1024");
-        cfg_set(PREFIX "SHADOW_SCALE", "2");
-        cfg_set(PREFIX "SCENE_UPSCALER", up);
-        cfg_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
+        preset_set(PREFIX "SHADOW_RES", "1024");
+        preset_set(PREFIX "SHADOW_SCALE", "2");
+        preset_set(PREFIX "SCENE_UPSCALER", up);
+        preset_set(PREFIX "DLSS", target_h <= 1440 ? "dlaa" : "quality");
     } else if (tier == 1) {
-        cfg_set(PREFIX "SHADOW_RES", "1024");
-        cfg_set(PREFIX "SHADOW_SCALE", "1");
-        cfg_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
-        cfg_set(PREFIX "DLSS", "quality");
+        preset_set(PREFIX "SHADOW_RES", "1024");
+        preset_set(PREFIX "SHADOW_SCALE", "1");
+        preset_set(PREFIX "SCENE_UPSCALER", has_rtx ? "dlss" : "fsr3");
+        preset_set(PREFIX "DLSS", "quality");
     } else {
-        cfg_set(PREFIX "SHADOW_RES", "game");
-        cfg_set(PREFIX "SHADOW_SCALE", "1");
-        cfg_set(PREFIX "SCENE_UPSCALER", "fsr3");
-        cfg_set(PREFIX "DLSS", "quality");
+        preset_set(PREFIX "SHADOW_RES", "game");
+        preset_set(PREFIX "SHADOW_SCALE", "1");
+        preset_set(PREFIX "SCENE_UPSCALER", "fsr3");
+        preset_set(PREFIX "DLSS", "quality");
     }
-    return cfg_save();
+    return g_preview ? 1 : cfg_save();
 }
 
 // Performance switches that only make sense together are set as one group switch (docs/settings.md). The runtime

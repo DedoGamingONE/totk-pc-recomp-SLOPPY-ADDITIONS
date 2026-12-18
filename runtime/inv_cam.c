@@ -64,12 +64,15 @@ enum { TAB_ARMOR, TAB_BOWS, TAB_SHIELDS, TAB_WEAPONS, TAB_MATERIALS, TAB_FOOD, T
 // What the doll holds or carries: the equipment actors the inventory puts on the PouchPlayer (equip_find).
 enum { EQ_WEAPON, EQ_BOW, EQ_SHIELD, N_EQ };
 
-// The shots. item: the equipment piece whose middle the shot looks at (EQ_*, -1 none), framed by its size, wherever
-// the doll holds or carries it in the open tab; without it (nothing equipped there, or its model not readable) the
-// bones: up to two (midpoint), none = the game's look-at point. The armour shots stay on bones, which sit in the middle
-// of each piece: the armour models' rigid shapes name bones of their own skeleton that are not posed like the doll's. dist in metres at the game's 30-degree field of view (a shot shows 0.54 * dist metres of height), the bone
-// shot's distance and the item shot's longest; yaw/pitch are added to the game's own direction. Negative yaw swings the
-// camera to Link's right (screen left): the shield on his left side blocks close shots taken from that side.
+// The shots. item: the equipment piece whose middle the shot looks at (EQ_*, -1 none), framed by its size, wherever the
+// doll holds or carries it in the open tab. The doll shows only what is equipped, so with nothing equipped there (or
+// its model not readable yet) an item shot keeps the overview: the empty hand hangs at the hip. bone_a, bone_b: the
+// bones of the other shots, up to two (midpoint), none = the game's look-at point. The armour shots stay on bones,
+// which sit in the middle of each piece: the armour models' rigid shapes name bones of their own skeleton that are not
+// posed like the doll's. dist in metres at the game's 30-degree field of view (a shot shows 0.54 * dist metres of
+// height), the bone shot's distance and the item shot's longest; yaw/pitch are added to the game's own direction.
+// Negative yaw swings the camera to Link's right (screen left): the shield on his left side blocks close shots taken
+// from that side.
 typedef struct {
     const char *name;
     int item;
@@ -81,10 +84,10 @@ static const Shot SHOTS[] = {
     {"head", -1, "Head", NULL, 0.04, 1.7, -14, 4},
     {"upper body", -1, "Spine_2", NULL, 0.0, 2.6, -12, 3},
     {"legs", -1, "Leg_2_L", "Leg_2_R", 0.05, 3.0, -6, 2},
-    {"right hand", EQ_WEAPON, "Weapon_R", NULL, 0.0, 3.0, -32, 5},
+    {"right hand", EQ_WEAPON, NULL, NULL, 0.0, 3.0, -32, 5},
     {"back", -1, "Pod_A", NULL, 0.0, 3.0, -160, 6},
-    {"bow", EQ_BOW, "Weapon_L", NULL, 0.0, 2.6, 18, 4},          // the Bows tab puts the bow in Link's left hand
-    {"shield", EQ_SHIELD, "Weapon_L", NULL, 0.0, 3.3, 22, 3},    // the Shields tab shows the shield on his left arm
+    {"bow", EQ_BOW, NULL, NULL, 0.0, 2.6, 18, 4},          // the Bows tab puts the bow in Link's left hand
+    {"shield", EQ_SHIELD, NULL, NULL, 0.0, 3.3, 22, 3},    // the Shields tab shows the shield on his left arm
 };
 enum { SHOT_OVERVIEW, SHOT_HEAD, SHOT_UPPER, SHOT_LEGS, SHOT_RIGHT_HAND, SHOT_BACK, SHOT_BOW, SHOT_SHIELD };
 #define N_SHOTS ((int)(sizeof SHOTS / sizeof SHOTS[0]))
@@ -225,12 +228,14 @@ static uint64_t pouch_actor(uint64_t p) {
 #define EQ_SLOT_STRIDE 0x60
 #define EQ_SLOTS 3
 #define EQ_MAX_SHAPES 48
+#define EQ_OFF_FRAMES 60        // about a second
 
 typedef struct { int comp; uint32_t off; int slot; } EquipPath;
 
 static struct {
     uint64_t doll;              // the doll these paths are for
     EquipPath path[N_EQ];       // comp -1: not found
+    int off_frames[N_EQ];       // shots in a row that found the path's piece off the doll (shot_target)
     int next_comp;              // the search's next component, EQ_COMPONENTS when done
     uint64_t done_ns;           // when the last search ended: a piece equipped later is looked for again
     uint32_t fmdl_o1, fmdl_o2;  // the model unit's path to its FMDL resource, learnt once (equip_fmdl)
@@ -303,6 +308,8 @@ static uint64_t equip_slot_actor(uint64_t doll, const EquipPath *p) {
     return is_ptr(arr) ? read_ptr(arr + EQ_SLOT0 + (uint64_t)EQ_SLOT_STRIDE * (uint32_t)p->slot) : 0;
 }
 
+static int equip_on_doll(uint64_t actor, double centre[3], double half[3]);
+
 // One step of the search: the next two components of the doll. A new doll starts it again; a finished search with a
 // piece missing starts again after 2 s (the player may equip one while the inventory is open).
 static void equip_find(uint64_t doll, uint64_t now) {
@@ -329,7 +336,8 @@ static void equip_find(uint64_t doll, uint64_t now) {
                 uint64_t a = slots[(EQ_SLOT0 + EQ_SLOT_STRIDE * k) / 8];
                 if (!is_ptr(a) || a == doll) continue;
                 int r = equip_role(a);
-                if (r < 0 || E.path[r].comp >= 0) continue;
+                double c[3], h[3];
+                if (r < 0 || E.path[r].comp >= 0 || !equip_on_doll(a, c, h)) continue;
                 E.path[r] = (EquipPath){E.next_comp, i * 8, k};
                 rt_log("inv_cam: equipment %d at component %d +%#x slot %d", r, E.next_comp, i * 8, k);
             }
@@ -378,9 +386,23 @@ static int equip_box(uint64_t actor, double centre[3], double half[3]) {
     return half[0] < 3 && half[1] < 3 && half[2] < 3;
 }
 
+// The box of a piece the doll holds or carries. The doll stands at the scene's origin, about 1.7 m tall: a piece whose
+// middle is below his ankles, above his head or more than an arm's length to the side is not on him. The inventory
+// keeps copies of the same equipment elsewhere (on 1.2.1 one was found in component 14 with its middle under the
+// floor, while the doll's own shield was in component 26), so the search and every shot check this.
+static int equip_on_doll(uint64_t actor, double centre[3], double half[3]) {
+    return equip_box(actor, centre, half) && centre[1] > 0.15 && centre[1] < 2.0 && hypot(centre[0], centre[2]) < 1.0;
+}
+
 static int enabled(void) { return cfg_bool("TOTK_INV_CAM") != 0; }
 
-#define ITEM_FRAME 6.2       // distance per metre of the piece's half size: 2r = 60% of 0.54 * dist
+#define ITEM_FRAME 9.5       // distance per metre of the piece's half size: r = 20% of the shot's height (0.54 * dist)
+// The inventory draws its look-at point at about 80% of the screen's width and 45% of its height, with the item's
+// panel from 66% of the height down on the right and the screen's edge 20% of the width away: a piece centred there
+// is cut by both. Item shots move the look-at point right of and below the piece's middle by these fractions of the
+// distance, which puts the piece at about 70% of the width and 38% of the height (16:9).
+#define ITEM_SHIFT_X 0.096   // 10% of the width: 0.54 * dist * 16/9 * 0.10
+#define ITEM_SHIFT_Y 0.038   // 7% of the height: 0.54 * dist * 0.07
 #define ITEM_MIN_DIST 1.2    // no closer, for small pieces (a hat, a dagger)
 
 // The look-at target and orbit of the current shot. 0 when its bones are not readable (the game's shot is used).
@@ -389,14 +411,28 @@ static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist
     *yaw = VANILLA_YAW + s->yaw_deg * M_PI / 180.0;
     *pitch = VANILLA_PITCH + s->pitch_deg * M_PI / 180.0;
     memcpy(at, VANILLA_AT, sizeof VANILLA_AT);
-    if (s->item >= 0 && actor && E.doll == actor && E.path[s->item].comp >= 0) {
+    if (s->item >= 0) {
         double half[3];
-        if (equip_box(equip_slot_actor(actor, &E.path[s->item]), at, half)) {
-            // Frame the piece: its height, or most of its width, fills about 60% of the shot's height.
-            double r = fmax(half[1], 0.7 * fmax(half[0], half[2]));
-            *dist = fmin(s->dist, fmax(ITEM_MIN_DIST, ITEM_FRAME * r));
-            return 1;
+        EquipPath *p = &E.path[s->item];
+        if (!actor || E.doll != actor || p->comp < 0 || !equip_on_doll(equip_slot_actor(actor, p), at, half)) {
+            // A path that stays off the doll for EQ_OFF_FRAMES is dropped and looked for again (equip_find); a short
+            // miss is a tab change making new actors.
+            if (actor && E.doll == actor && p->comp >= 0 && ++E.off_frames[s->item] > EQ_OFF_FRAMES) {
+                rt_log("inv_cam: equipment %d at component %d is not on the doll, searching again", s->item, p->comp);
+                p->comp = -1;
+                E.off_frames[s->item] = 0;
+            }
+            return shot_target(&SHOTS[SHOT_OVERVIEW], 0, at, dist, yaw, pitch);   // not on the doll
         }
+        E.off_frames[s->item] = 0;
+        // Frame the piece by its height, or most of its width.
+        double r = fmax(half[1], 0.7 * fmax(half[0], half[2]));
+        *dist = fmin(s->dist, fmax(ITEM_MIN_DIST, ITEM_FRAME * r));
+        // The camera's right is (cos yaw, 0, -sin yaw): it looks along -(sin yaw, 0, cos yaw) (camera_step).
+        at[0] += ITEM_SHIFT_X * *dist * cos(*yaw);
+        at[2] -= ITEM_SHIFT_X * *dist * sin(*yaw);
+        at[1] -= ITEM_SHIFT_Y * *dist;
+        return 1;
     }
     if (!s->bone_a) return 1;
     float pos[N_BONES][3];

@@ -181,6 +181,10 @@ class ImportPtBrTests(unittest.TestCase):
             pt = merge.ptbr_pack_path(dest)
             pt.parent.mkdir(parents=True, exist_ok=True)
             pt.write_bytes(b'0123456789')
+            # the pack is the mods' base only while the player reads Portuguese (merge.ptbr_base)
+            self.assertEqual(merge.mods_key(inp, dest), key_no_ptbr)
+            self.assertEqual(merge.game_key(dest), gkey_no_ptbr)
+            (dest / 'totk.ini').write_text('[language]\nlang = pt-BR\n', encoding='utf-8')
 
             key_with_ptbr = merge.mods_key(inp, dest)
             gkey_with_ptbr = merge.game_key(dest)

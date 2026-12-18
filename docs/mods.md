@@ -7,7 +7,7 @@ packs, gameplay and text changes from GameBanana and similar sites, TKMM's merge
 ## Dream Home Limit++ on 1.2.1 and 1.4.3
 
 **Back up your save before enabling this option.** In a build with the module included, choose
-**F1 → Quality of life → Dream Home Limit++** and restart. The setting is `dream_home = 0` by default
+**F1 → Gameplay & saves → Dream Home Limit++** and restart. The setting is `dream_home = 0` by default
 under `[cheats]`. Keep it enabled for saves with expanded houses. Restore a backup before returning to the
 original limit. Loading an expanded home with the option off may lose rooms.
 
@@ -141,6 +141,10 @@ the background and shows the progress and an estimate; the game starts after it.
 large archive (ZGW: about 45 s for 2.7 GB) and uses at most a few GB of memory and disk. The result is kept in
 `build-cache\mods-merged\` and reused, so later starts do not merge again.
 
+The TotK Companion's Mods page shows an archive's options before the first start too (**Options…**, see
+[the companion's Mod options](companion.md#mod-options)), and packs a TKMM project folder (`.tkproj` or an `options`
+folder of option groups) into a `.tkcl` so its options can be chosen; the game reads such a folder only as plain files.
+
 Open **F1 → Mods** after setup prepares an archive. Its choices appear under the archive name, grouped by the
 author's labels. Selecting a different item in a single-choice group clears the previous choice. Required groups
 keep at least one choice. Use the **default** row below the choices to restore the author's selections.
@@ -199,13 +203,27 @@ Notes:
 - All game languages shipped in the installed update are merged (14 on game 1.2.1; 15 on 1.4.3, including Brazilian
   Portuguese). When an archive ships only English text (such as ZGW), untouched game dialogue stays in the chosen
   language and only the archive's added or edited lines appear in English.
+- **A folder mod's text in every language:** the game reads one text archive, the one for its language
+  (`Mals/<locale>.Product.<n>.sarc.zs`). A folder mod that ships text archives, none of them for that language (the ZGW
+  converter's `mods\ZGW` has `Mals/USen` only), would never be read, so its own menus, such as the dye shop's Advanced
+  Customisation, had no text. The setup merges such a folder's message changes onto the game's archive for the
+  language, as for a `.tkcl` archive: the game's lines stay in the chosen language, and the mod's added or changed
+  lines appear in its closest language. A folder that ships the language's archive itself is served as it is. The game
+  asks for the merge at its next start after you change the language (`lang` in `totk.ini`, or the menu) or the mod;
+  with no language set the game follows Windows' language, but the setup and that check take US English, so pick
+  the language in the menu to get the mod's text in it.
 - **Brazilian Portuguese on game 1.2.1:** game 1.2.1 has no `USpt` text of its own, but you can import `Mals/USpt` from
   your own 1.4.3 files either in-game under **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** (pick
   `USpt.Product.*.sarc.zs`, a 1.4.3 `romfs.bin`, or a 1.4.3 update `.nsp`/`.xci`) or from the command line with
   `python tools/import_ptbr.py --dest "<1.2.1 folder>" --source "<1.4.3 install, USpt.Product.142.sarc.zs, or 1.4.3
   update NSP>"` (add `--keys "<prod.keys>"` for an NSP/XCI; `--remove` undoes it). The port then offers **Português
-  (Brasil)** in **F1 → General → Game language** on 1.2.1, keeps Celsius and English default voices, and merges `.tkcl`
-  mods such as ZGW on top of that Portuguese base so ZGW's edits overlay in English.
+  (Brasil)** in **F1 → General → Game language** on 1.2.1 and keeps Celsius and English default voices. The imported
+  text is a base layer under every mod, as texture packs are: with Portuguese chosen, the setup merges each mod's
+  message changes (a `.tkcl` archive or a folder such as `mods\ZGW`, whichever languages it ships) onto the Portuguese
+  text. Lines a mod leaves alone stay Portuguese; lines it adds or changes appear as the mod wrote them, in English
+  for ZGW (its names, its new menus such as the dye shop's Advanced Customisation, and its rewritten dialogue). The
+  game asks for that merge at its next start after you pick Portuguese, add the import or change a mod; in another
+  language the mods' text merges onto the game's own text for that language instead (see above).
 - The setup's merger (`bin\totk_tkmerge.exe`) is built from
   [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`).
 
@@ -338,9 +356,12 @@ Rename mod folders before you set them up in the menu, not after.
 **Conflicts.** Other mods take priority over packs, even if a pack appears higher in Mods. When another mod supplies
 any part of a texture, the pack yields the whole texture. Among packs, the higher one wins. The tab reports files
 overridden at startup. See Mods for the other mod's name. Leave **Extra texture heap** at **0** for HDPacks.
-On 1.1.0 and 1.2.1, the game stores texture offsets in 32 bits. To keep the pool below 4 GiB, the port limits the
-increase to 3584 MiB, or 3072 MiB in a build with a recognised ZGW heap policy. ZGW scales the heap by another 13%.
-The limit applies to both the pack and the manual setting, even with ZGW switched off in that build. If the game
+On 1.1.0, the game stores texture offsets in 32 bits. To keep the pool below 4 GiB, the port limits the increase to
+3584 MiB, or 3072 MiB in a build with a recognised ZGW heap policy. ZGW scales the heap by another 13%. On 1.2.1 the
+`pool64` patch set (on by default; the environment variable `TOTK_POOL64_PATCH=0` turns it off) widens those offsets to 64 bits as 1.4.3 has them, and fixes the
+texture memory allocator's size classes for blocks of 4 GiB and more. The increase can then reach 6400 MiB: the
+allocator links its free blocks within 8 GiB. With it off, 1.2.1 keeps the 1.1.0 limit. The limit applies
+to both the pack and the manual setting, even with ZGW switched off in that build. If the game
 stalls or textures appear magenta, disable the pack and restart. If the menu is unavailable, close the game and
 move the pack folder out of mods.
 
@@ -349,7 +370,12 @@ stream into must grow. Such a pack grows it in its own `System/HeapSize/Product.
 the emulators' 8 GB memory option. The port reads that file at startup, applies the limits above and grows the game's
 memory pool by up to twice the applied increase. It serves the game's own heap table with the new sizes (the log says
 `resolution: mod <name> ships a HeapDef with TextureHeap ...`). Nothing needs to be set. For a pack without such a file
-that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 4096 MiB).
+that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 6400 MiB).
+
+The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
+A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
+resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
+(set it back to 0), or game 1.2.1's limit (6400 MiB, or 4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of

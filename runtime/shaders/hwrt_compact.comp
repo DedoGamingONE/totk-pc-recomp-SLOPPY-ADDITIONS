@@ -7,7 +7,7 @@
 //
 //   XFB record (per vertex, stride from the slice): clip_pos vec4 @0, optional UV0 vec4 @uv_off
 //   RtVerts   (per triangle): 3 x float3 world-space camera-relative positions (the BLAS input)
-//   TriMeta   (per triangle): bits 0 valid (NaN marks a free slot), 1-3 flags, 8-23 material id
+//   TriMeta   (per triangle): bits 0 valid (NaN marks a free slot), 1-4 flags, 5 ground cover, 8-23 material id
 //   RtUv      (per vertex):   xy = UV0 interpolated by the trace shader, zw = octahedral geometric normal
 //
 // The normal is the face normal of the unprojected triangle, packed as two 0..1 octahedral components. TotK's G-buffer
@@ -15,10 +15,13 @@
 // reliably; the face normal is exact for the geometry the BLAS holds and is what the cutout test needs.
 layout(local_size_x = 128, local_size_y = 1, local_size_z = 1) in;
 
+#define COVER_AREA  0.15
+#define COVER_WIDTH 0.2
+
 struct DrawSlice {
     uint tri_start;
     uint tri_end;
-    uint flags;   // bit 0: STATIC, bit 1: CHAR, bit 2: ALPHA_TEST
+    uint flags;   // bit 0: STATIC, bit 1: CHAR, bit 2: ALPHA_TEST, bit 4: GROUND (terrain or what grows on it)
     uint mat_id;  // the draw's RtDrawMeta record
     uint stride;  // bytes per XFB vertex record
     uint uv_off;  // byte offset of the UV0 vec4 in the record, 0xffffffff when the stream has none
@@ -241,7 +244,13 @@ void main() {
     rtu.u[tid * 3u + 0u] = vec4(uv0, oct);
     rtu.u[tid * 3u + 1u] = vec4(uv1, oct);
     rtu.u[tid * 3u + 2u] = vec4(uv2, oct);
-    tri_meta.m[tid] = 1u | ((flags & 7u) << 1u) | ((mat_id & 0xFFFFu) << 8u);
+    // Bit 4 is RT_DRAW_OWN_XFORM: a shadow cascade's triangle, which the static cell bake leaves out.
+    // Ground cover: a draw without an object's blocks (RT_DRAW_GROUND) is terrain, grass or flowers, and of those only
+    // the blades and petals are this small and this narrow: under COVER_AREA m2 and under COVER_WIDTH m across (twice
+    // the area over the longest edge). The trace and the cell bake leave such triangles out as casters.
+    float long_e = sqrt(max(l0, max(l1, l2)));
+    uint cover = (flags & 16u) != 0u && area2 < 2.0 * COVER_AREA && area2 < COVER_WIDTH * long_e ? 32u : 0u;
+    tri_meta.m[tid] = 1u | ((flags & 15u) << 1u) | cover | ((mat_id & 0xFFFFu) << 8u);
     atomicAdd(stats.valid_tris, 1u);
     if ((flags & 1u) != 0u) atomicAdd(stats.static_tris, 1u);
     else atomicAdd(stats.dynamic_tris, 1u);

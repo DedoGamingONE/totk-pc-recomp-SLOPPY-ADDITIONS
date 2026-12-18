@@ -7,6 +7,7 @@
 //   - Orbit mode around live Player actor (frame_step_player_pos) or anchor with distance/pan controls
 //   - Keyframe Catmull-Rom spline recorder & player (up to 64 keys, ease-in/out, loop, freecam-paths/*.path)
 //   - Hide HUD (Off / In Free Camera / Always; F1 settings menu stays visible)
+//   - Teleport Link to the camera (TOTK_FREECAM_WARP_PAD / _KEY while flying; freecam_warp_request)
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -23,8 +24,10 @@
 
 #include "cfg.h"
 #include "first_person.h"
+#include "garments.h"
 #include "host.h"
 #include "input.h"
+#include "layout.h"
 #include "platform/platform.h"
 
 #if __has_include("patches.h")
@@ -409,6 +412,38 @@ void freecam_get_telemetry(FreecamTelemetry *out) {
     out->path_keys = P.count;
     out->path_playing = P.playing;
     plat_mutex_unlock(&P.lock);
+}
+
+// ---- Teleport Link to the camera
+//
+// While the camera flies, TOTK_FREECAM_WARP_PAD or TOTK_FREECAM_WARP_KEY (input.c freecam_gate) asks for Link to be put
+// where the camera is. The input thread only records the camera's position (the telemetry drive() publishes each step)
+// and switches the free camera off, so control goes back to Link at once; the move itself runs on a game thread at the
+// next pad read (freecam_warp_guest), as the map travel's landing does. There is no distance cap: a place far away may
+// not have its area loaded yet when Link arrives (MacNativeGames world_survey.c found the player frozen there in Breath
+// of the Wild until it loads), and the camera's height is kept, so Link falls from where the camera was.
+static PlatMutex warp_lock = PLAT_MUTEX_INIT;
+static int warp_armed;     // a teleport waits for the next pad read
+static float warp_to[3];   // the camera's position when it was asked for
+
+int freecam_warp_request(void) {
+    if (freecam_state() != FREECAM_MOVE) return 0;
+    double pos[3];
+    plat_mutex_lock(&P.lock);
+    int ok = P.telem.started;
+    memcpy(pos, P.telem.pos, sizeof pos);
+    plat_mutex_unlock(&P.lock);
+    if (!ok || !isfinite(pos[0]) || !isfinite(pos[1]) || !isfinite(pos[2])) {
+        rt_log("freecam: teleport: the free camera has no position yet");
+        return 0;
+    }
+    plat_mutex_lock(&warp_lock);
+    for (int k = 0; k < 3; k++) warp_to[k] = (float)pos[k];
+    __atomic_store_n(&warp_armed, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&warp_lock);
+    rt_log("freecam: teleport Link to the camera at %.1f %.1f %.1f", pos[0], pos[1], pos[2]);
+    freecam_set_state(FREECAM_OFF);
+    return 1;
 }
 
 #ifdef RT_PATCH_PAGE
@@ -798,11 +833,61 @@ static void freecam_hook(Cpu *c) {
     drive(cam, i);
 }
 
+// The teleport's move, on the game thread that reads the pad (ov_input.c npad_states), with its Cpu. Link is moved with
+// the actor's forceSetMatrix(actor, 3x4 rows, 0), which moves the physics body as well: writing the position at actor
+// +0x2B4 alone leaves the physics' own copies behind. That is how the map travel's landing moves him (map_travel.c
+// arrive_locked) and how MacNativeGames' world survey does (world_survey.c force_at). The rotation is Link's own (actor
+// +0x2C0, 3x3 rows) and is checked first, as world_survey.c does. forceSetMatrix is at 1.2.1 main+0x6BA86C (map_travel.c
+// land121) and 1.4.3 main+0x45CE70 (MacNativeGames game_version.h); both start with the instructions MacNativeGames
+// checks (stp x29, x30 then the saves), checked against the reference ExeFS of each version.
+static uint64_t force_set_matrix(void) {
+    return rt_game_version == 121 ? 0x6BA86C : rt_game_version == 143 ? 0x45CE70 : 0;
+}
+
+static void warp_locked(Cpu *c) {
+    warp_armed = 0;
+    uint64_t fn = force_set_matrix(), actor = frame_player_actor();
+    if (!fn || !actor) {
+        rt_log("freecam: teleport: %s; Link stays where he is", fn ? "Link is not in the world now" : "not on this game version");
+        return;
+    }
+    float r[9], m[12], was[3] = {0};
+    memcpy(r, (const void *)(uintptr_t)(actor + 0x2C0), sizeof r);
+    for (int i = 0; i < 9; i++)
+        if (!isfinite(r[i]) || fabsf(r[i]) > 2.f) {
+            rt_log("freecam: teleport: Link's rotation does not read back sane; Link stays where he is");
+            return;
+        }
+    int have = frame_step_player_pos(was);
+    for (int i = 0; i < 3; i++) m[i * 4] = r[i * 3], m[i * 4 + 1] = r[i * 3 + 1], m[i * 4 + 2] = r[i * 3 + 2];
+    m[3] = warp_to[0], m[7] = warp_to[1], m[11] = warp_to[2];
+    Cpu keep = *c;
+    uint64_t mm = (c->sp - 0x100) & ~15ull;   // the matrix, on a frame below the guest's stack
+    memcpy((void *)(uintptr_t)mm, m, sizeof m);
+    c->sp = mm;
+    rt_call(c, MOD_MAIN_BASE + fn, 3, actor, mm, (uint64_t)0);
+    *c = keep;
+    if (have)
+        rt_log("freecam: teleported Link from %.1f %.1f %.1f to %.1f %.1f %.1f (%.0f m)", was[0], was[1], was[2], warp_to[0],
+               warp_to[1], warp_to[2],
+               sqrt((double)(warp_to[0] - was[0]) * (warp_to[0] - was[0]) + (double)(warp_to[1] - was[1]) * (warp_to[1] - was[1]) +
+                    (double)(warp_to[2] - was[2]) * (warp_to[2] - was[2])));
+    else
+        rt_log("freecam: teleported Link to %.1f %.1f %.1f", warp_to[0], warp_to[1], warp_to[2]);
+}
+
+void freecam_warp_guest(Cpu *c) {
+    if (!__atomic_load_n(&warp_armed, __ATOMIC_ACQUIRE) || !plat_mutex_trylock(&warp_lock)) return;
+    if (warp_armed) warp_locked(c);
+    plat_mutex_unlock(&warp_lock);
+}
+
 __attribute__((constructor)) static void freecam_register(void) {
     if (rt_game_version == 121 || rt_game_version == 143) rt_register_host(HOST_FREECAM, freecam_hook);
 }
 #else
 int freecam_available(void) { return 0; }
+void freecam_warp_guest(Cpu *c) { (void)c; }
 void freecam_cycle(void) {}
 void freecam_set_state(int state) { (void)state; }
 #endif

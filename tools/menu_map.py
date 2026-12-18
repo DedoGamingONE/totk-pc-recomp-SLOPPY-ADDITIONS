@@ -34,11 +34,15 @@ from check_links import slugs as markdown_anchors  # the anchor rule the link ch
 
 # The rail's own grouping; a tab in no group is listed under "Other".
 RAIL = [
-    ('Graphics', ['SCREEN', 'LIGHTING', 'AA', 'COLOR']),
-    ('Camera', ['CAMERA', 'FREECAM']),
-    ('System', ['CONTROLS', 'KEYBINDS', 'SOUND', 'GENERAL', 'ADVANCED']),
-    ('Extras', ['AMIIBO', 'MODS', 'TEXPACKS', 'CHEATS', 'QOL']),
+    ('Graphics', ['DISPLAY', 'PERFORMANCE', 'IMAGE', 'LIGHTING', 'COLOR_HDR']),
+    ('Play', ['GAMEPLAY', 'CAMERA_PHOTO', 'CONTROLS', 'KEYBINDS']),
+    ('Content', ['MODS', 'TEXPACKS', 'CHEATS', 'AMIIBO']),
+    ('System', ['SOUND', 'GENERAL', 'ADVANCED']),
 ]
+# A page whose function is not named after its label id (UI_MENU_TAB_COLOR_HDR is drawn by tab_color).
+TAB_FUNC = {'color_hdr': 'tab_color', 'camera_photo': 'tab_camera'}
+# A block of rows a page draws through a function of its own (rows_upscaling); its rows count as the page's.
+ROWS_CALL = re.compile(r'\b(rows_[a-z0-9_]+)\s*\([^;]*\);')
 
 CONTROL = {
     'opt_toggle': 'on/off', 'opt_choice': 'choice', 'opt_choice_list': 'choice', 'opt_combo': 'choice',
@@ -203,6 +207,14 @@ def helpers(src):
             out[m.group(1)] = (k, name, ctl)
     return out
 
+def expand_rows(src, b, depth=0):
+    """A page's body with each rows_* call replaced by that function's body, where the call stands."""
+    def one(m):
+        d = re.search(r'static void ' + m.group(1) + r'\s*\([^)]*\)\s*\{', src)
+        return expand_rows(src, body(src, d.start()), depth + 1) if d and depth < 4 else ''
+    return ROWS_CALL.sub(one, b)
+
+
 def tabs(src):
     """[(tab label id, items)] in source order; an item is ('group', label id) or ('row', key, label id, control)."""
     m = re.search(r'kTabNames\[TAB_COUNT\]\s*=\s*\{(.*?)\};', src, re.S)
@@ -211,10 +223,10 @@ def tabs(src):
     out = []
     for tab_id in order:
         short = tab_id.replace('UI_MENU_TAB_', '').lower()
-        decl = re.search(r'static void tab_' + short + r'\s*\(', src)
+        decl = re.search(r'static void ' + TAB_FUNC.get(short, 'tab_' + short) + r'\s*\(', src)
         items = []
         if decl:
-            b = body(src, decl.end())
+            b = expand_rows(src, body(src, decl.end()))
             found = []
             for r in re.finditer(ROWS, b):
                 found.append((r.start(), ('row', r.group(2), r.group(3), CONTROL.get(r.group(1), 'row'))))

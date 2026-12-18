@@ -15,7 +15,7 @@ profiler row is the name under *Base game* in the pipeline profiler (`perf_overl
 
 | # | Pass | Targets | Recogniser | Profiler row |
 |---|---|---|---|---|
-| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube with mips | `vk_pass_is_sky_cube` | Pre-Pass / Cubemaps |
+| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube whose mip chain ends at 4x4 (5 levels). The game's other small cubes are not it: the probe it is filtered from (4 levels), the filter's scratch cubes (1 level), the inventory's cube (7 levels) | `vk_pass_is_sky_cube` | Pre-Pass / Cubemaps |
 | 2 | Enclosure cube | a 16x16 R16F face of a six-layer image | `vk_pass_is_enclosure` | Pre-Pass / Cubemaps |
 | 3 | G-buffer | six or eight colour targets at the scene's size and a D32F depth | `vk_pass_gbuffer` | G-Buffer Opaque |
 | 4 | Linear depth | a full-size R32F target without depth (after a six-slot G-buffer) | `vk_pass_is_linear_depth` | Depth Linearize / Downsample |
@@ -38,10 +38,12 @@ world's tonemap from those.
 | G-buffer slot 1 | RGBA8 sRGB | albedo; alpha (not sRGB-encoded) holds material bits: `& 248` the metallic or SSS amount, `& 2` the SSS (skin) flag |
 | G-buffer slot 3 | RGBA8 | the packed shading normal and the smoothness, alpha `& 252` (missing in some eight-slot passes). On characters the smoothness carries strokes painted into the texture (ZGW's skin, some of the game's own skins and cloth): read raw they draw white hatching in a specular or reflection term; see "Adding an effect" |
 | Scene colour | B10G11R11 float | linear HDR light; the lighting composites into it and everything up to the bloom draws on it |
-| Linear depth | R32F | view distance / far plane; the sky is 1.0 |
+| Linear depth | R32F | (view depth − near plane) / (far plane − near plane): 0 at the near plane (1 m in the open world), 1.0 at the far plane (25000 m) and for the sky. The view depth is `d * (zfar - znear) + znear` |
 | Hardware depth | D32F | the G-buffer's depth |
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
 | Lighting target 0 | RGBA8, half size | alpha is the sun's visibility |
+| Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here |
+| Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
@@ -118,7 +120,7 @@ chunked replay's scan and the job runner.
 | Point | When | Scene colour holds | What runs there |
 |---|---|---|---|
 | Contact shadows | after the lighting, before the composite | nothing yet | `vk_contact.c` |
-| Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, screen-space reflections and GI, depth of field |
+| Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, depth of field |
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: light beams, sun rays, motion blur |
 | Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
@@ -130,7 +132,7 @@ light added at the late stage does not.
 
 A job carries what its stage may read (`VkExecJob` in `runtime/vk_exec.h`): the scene colour, the linear and hardware
 depth, albedo, normal, object classes, the lighting target, the environment cube when it is fresh, the shadow cascades
-(late stage), the reprojection into the previous scene, and the `VkFrame`.
+(late stage, and the stage before the composite when the game drew them this frame), the reprojection into the previous scene, and the `VkFrame`.
 
 ## Adding an effect
 

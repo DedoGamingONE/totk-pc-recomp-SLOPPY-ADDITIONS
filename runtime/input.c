@@ -1036,6 +1036,36 @@ static int freecam_key(void) {
     return key;
 }
 
+// TOTK_FREECAM_WARP_PAD (live): the combo that teleports Link to the flying free camera (freecam.c
+// freecam_warp_request), "zl+zr+south" by default: hold both triggers, press the bottom face button. The triggers also
+// fly the camera up and down, which cancel while both are held. None for no combo. Under lock.
+static uint32_t freecam_warp_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_WARP_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_FREECAM_WARP_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_FREECAM_WARP_KEY (live): the key that does the same, "t" by default (Y in play; the flying camera keeps every
+// key from the game). None for no key. Under lock.
+static int freecam_warp_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_WARP_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_FREECAM_WARP_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_SCREENSHOT_PAD (live): the combo that takes a screenshot, buttons by position joined with '+' as the free
 // camera's combo is (guide/home counts), "guide" by default; none, no combo. Under lock.
 static uint32_t screenshot_pad_mask(void) {
@@ -1146,6 +1176,34 @@ static int dof_measure_key(void) {
     return key;
 }
 
+// TOTK_WORLD_LIGHT_PAD (live): gamepad combo that sets down or takes away a placed light, none by default. Under lock.
+static uint32_t world_light_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_WORLD_LIGHT_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_WORLD_LIGHT_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_WORLD_LIGHT_KEY (live): key that sets down or takes away a placed light, f3 by default; none for no key. Under
+// lock.
+static int world_light_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_WORLD_LIGHT_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_WORLD_LIGHT_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 static float trigger_unit(int16_t v) {   // 0..1 past a 5 % dead zone
     float t = v / 32767.0f;
     return t < 0.05f ? 0 : (t - 0.05f) / 0.95f;
@@ -1159,20 +1217,26 @@ static float trigger_unit(int16_t v) {   // 0..1 past a 5 % dead zone
 // input_direct_mouse_sample then keeps from the game's camera. ZL, ZR, L and R are the merged Switch buttons, so the
 // keys bound to them count. Locked, the game gets the input as it is (freecam.c: the game steers Link by the camera it
 // draws). Off for other updates and with the freecam patch set off. Under lock.
-static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
-    static int held, key_held, available = -1, shoulder[2];
-    if (available < 0) available = freecam_available();
-    uint32_t mask = available ? freecam_pad_mask() : 0, raw = 0;
-    int layout = pad_layout_get();
+// The positions of a gamepad combo's mask that are down. A position counts as down on the gamepad or when the input
+// script presses the Switch buttons it stands for, as a gamepad would; the keys bound to those buttons do not (the
+// free camera's keys are theirs). Home has no Switch button: gamepad only. Under lock.
+static uint32_t pad_combo_down(uint32_t mask, int layout) {
+    uint32_t raw = 0;
     for (int p = PAD_SOUTH; p <= PAD_GUIDE; p++) {
         if (!(mask >> p & 1)) continue;
-        // A position counts as down on the gamepad or when the input script presses the Switch buttons it stands for,
-        // as a gamepad would; the keys bound to those buttons do not (the free camera key is theirs). Home has no
-        // Switch button: gamepad only.
         uint8_t one[PAD_COUNT] = {0};
         if (p < PAD_COUNT) one[p] = 1;
         if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
     }
+    return raw;
+}
+
+static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
+    static int held, key_held, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute;
+    if (available < 0) available = freecam_available();
+    uint32_t mask = available ? freecam_pad_mask() : 0;
+    int layout = pad_layout_get();
+    uint32_t raw = pad_combo_down(mask, layout);
     if (!mask) held = 0;
     else if (held) held = raw != 0;
     else if (raw == mask) {
@@ -1189,6 +1253,26 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         if (available && freecam_state() == FREECAM_MOVE) freecam_pad(&(FreecamPad){0});
         shoulder[0] = shoulder[1] = 1;
         return;
+    }
+    // The teleport combo and key, each on its fresh press while the camera flies (a combo held when the flight
+    // starts waits for its release). The request switches the camera off, so the flight's steering below is skipped.
+    {
+        uint32_t wmask = available ? freecam_warp_pad_mask() : 0;
+        int wkey = available ? freecam_warp_key() : KEY_NONE;
+        uint32_t wraw = pad_combo_down(wmask, layout);
+        int wkey_down = wkey != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(wkey);
+        int combo = wmask && wraw == wmask, fresh = (combo && !warp_held) || (wkey_down && !warp_key_held);
+        warp_held = combo || (warp_held && wraw != 0);
+        warp_key_held = wkey_down;
+        if (fresh && freecam_state() == FREECAM_MOVE && freecam_warp_request()) warp_mute = 1;
+        // Until the combo and the key are let go, the game gets no buttons: they would act on Link (ZL, ZR and A of
+        // the combo; Y for the default key) as soon as the camera is back on him.
+        if (warp_mute && !warp_held && !wkey_down) warp_mute = 0;
+        if (warp_mute) {
+            *b = 0;
+            sl[0] = sl[1] = sr[0] = sr[1] = 0;
+            return;
+        }
     }
     if (available && freecam_state() == FREECAM_MOVE) {
         float lt = trigger_unit(trigger_seen[0]), rt = trigger_unit(trigger_seen[1]);
@@ -1311,6 +1395,30 @@ static int input_dof_measure_gate(int key_down, int act) {
     return fire;
 }
 
+// The placed lights' key (vk_wlight.c vk_wlight_hotkey): a fresh press of TOTK_WORLD_LIGHT_KEY or
+// TOTK_WORLD_LIGHT_PAD, in play and in the free camera, not while the menu or a text entry is open. Under lock; the
+// caller acts after unlocking.
+static int input_world_light_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = world_light_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1;
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    return fire;
+}
+
 int input_pad_stick_percent(double pct[2]) {
     int ok = 0;
     pct[0] = pct[1] = 0;
@@ -1331,7 +1439,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     uint64_t b = 0;
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
     int color_bypass = 0;
-    int hud_toggle = 0, dof_measure = 0, dof_key_down = 0;
+    int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
     plat_mutex_lock(&lock);
     if (!state) start();
     // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
@@ -1425,6 +1533,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
             int dof_key = dof_measure_key();
             if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
+            // The placed lights' key reaches no binding while it is set; checked with its combo below
+            int wl_key = world_light_key();
+            if (wl_key != KEY_NONE) { wl_key_down = down[wl_key]; down[wl_key] = 0; }
             // Gamepad only (TOTK_GAMEPAD_ONLY) with a pad connected: past the screenshot, colour bypass and HUD keys
             // above, no key or mouse button reaches the game, quick save and the walk key included
             if (only) {
@@ -1522,6 +1633,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     // The depth of field focus lock, beside the free camera's gate so the input script reaches its combo with the
     // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
+    world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
     plat_mutex_unlock(&lock);
     if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
@@ -1529,6 +1641,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (color_bypass) vk_color_bypass_toggle();
     if (hud_toggle) freecam_hud_toggle();
     if (dof_measure) vk_dof_measure_hotkey();
+    if (world_light) vk_wlight_hotkey();
     stick_bits(&b, sl[0], sl[1], B_SL_LEFT);
     stick_bits(&b, sr[0], sr[1], B_SR_LEFT);
     __atomic_store_n(&g_buttons_last, b, __ATOMIC_RELAXED);

@@ -1,0 +1,86 @@
+#version 460
+
+// Ray-traced bounce light, step 2 of 2: folds the rays the probes shot this frame (hwrt_probe_trace.comp) into what
+// each probe keeps (hwrt_probe.glsl). One dispatch a kind of image, a texel an invocation, a probe's tile a group or
+// four: pc.mode 0 writes the irradiance tiles and the probes' state, 1 the distance tiles. The distance tiles go
+// first: they take a probe's age from its irradiance tile, which mode 0 then advances.
+//
+// A texel stands for a direction. Its light is the mean of the rays' light weighed by the cosine between ray and
+// direction, which for rays spread evenly over the sphere is the irradiance of a surface facing that way over pi:
+// the number the game's composite multiplies an albedo with. Its distance is the mean over the rays in a narrower
+// lobe. Both move toward the new value by the share pf.sun_col.w a frame; a probe that has just come into the grid
+// takes the first frame whole and then the running mean, so it is usable at once and settles quickly.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+#define PROBE_UBO_SET 0
+#define PROBE_UBO_BINDING 0
+layout(set = 0, binding = 1) uniform sampler2D u_rays;
+layout(set = 0, binding = 2, rgba16f) uniform image2D u_irr;
+layout(set = 0, binding = 3, rg16f) uniform image2D u_dist;
+layout(set = 0, binding = 4, r16f) uniform image2D u_state;
+layout(push_constant) uniform ProbeBlendPC {
+    int mode;
+} pc;
+
+#include "hwrt_probe.glsl"
+
+// How sharply the distance lobe falls off around a texel's direction. With PROBE_RAYS rays a frame a ray stands for
+// a cone of about 20 degrees; a much narrower lobe would find no ray in most frames.
+const float DIST_POWER = 20.0;
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    int size = pc.mode == 0 ? PROBE_IRR : PROBE_DIST;
+    ivec2 tile = px / size, t = px % size;
+    if (tile.x >= PROBE_NX * PROBE_NY || tile.y >= PROBE_NZ * PROBE_CASCADES) return;
+    int c;
+    ivec3 cell = tile_cell(tile, c);
+    int row = c * PROBE_COUNT + tile.x + PROBE_NX * PROBE_NY * (tile.y % PROBE_NZ);
+    bool kept = probe_kept(c, cell);
+    vec3 dir = texel_dir(t, size);
+    // The probe's age in frames. Every texel of its irradiance tile carries it; mode 0 reads its own texel, the one
+    // it is about to write, and mode 1 any of them (that image is not written in its dispatch).
+    float age = kept ? imageLoad(u_irr, pc.mode == 0 ? px : tile * PROBE_IRR).a : 0.0;
+    float share = max(1.0 / (age + 1.0), pf.sun_col.w);
+
+    if (pc.mode == 1) {
+        // A back face is marked by a negative distance. It counts as a near wall, a fifth of the way there, so a
+        // probe inside something reads as hidden from every point outside it.
+        float far = pf.origin[c].w * 2.6;
+        vec2 sum = vec2(0.0);
+        float wsum = 0.0;
+        for (int i = 0; i < PROBE_RAYS; i++) {
+            float d = texelFetch(u_rays, ivec2(i, row), 0).a;
+            d = min(d < 0.0 ? -0.2 * d : d, far);
+            float w = pow(max(dot(dir, probe_ray_dir(i)), 0.0), DIST_POWER);
+            sum += vec2(d, d * d) * w;
+            wsum += w;
+        }
+        vec2 old = kept ? imageLoad(u_dist, px).rg : vec2(far, far * far);
+        if (wsum > 1e-3) old = mix(old, sum / wsum, share);
+        imageStore(u_dist, px, vec4(old, 0.0, 0.0));
+        return;
+    }
+
+    vec3 sum = vec3(0.0);
+    float wsum = 0.0, back = 0.0;
+    for (int i = 0; i < PROBE_RAYS; i++) {
+        vec4 r = texelFetch(u_rays, ivec2(i, row), 0);
+        if (r.a < 0.0) {
+            back += 1.0;
+            continue;
+        }
+        float w = max(dot(dir, probe_ray_dir(i)), 0.0);
+        sum += r.rgb * w;
+        wsum += w;
+    }
+    vec3 old = imageLoad(u_irr, px).rgb;
+    vec3 now = wsum > 1e-3 ? sum / wsum : (kept ? old : vec3(0.0));
+    imageStore(u_irr, px, vec4(kept ? mix(old, now, share) : now, min(age + 1.0, 1024.0)));
+    if (t == ivec2(0)) {
+        float b = back / float(PROBE_RAYS);
+        float olds = imageLoad(u_state, tile).r;
+        imageStore(u_state, tile, vec4(kept ? mix(olds, b, max(share, 0.25)) : b));
+    }
+}

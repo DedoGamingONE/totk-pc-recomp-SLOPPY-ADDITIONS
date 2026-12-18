@@ -153,6 +153,60 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Placed lights
+
+[See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
+
+To hide the lights temporarily, turn off **Lighting → Placed lights**. This also disables the placement
+shortcut. Turn it back on to restore the saved lights.
+
+Up to four point lights the player sets down in the world (`runtime/vk_wlight.c`, `runtime/shaders/wlight.comp`).
+They are anchored to the world: a light keeps its position while the player and the camera move, and the list is
+written to `world-lights.txt` beside `totk.exe`, so the lights are there again after a restart.
+
+- **Placing:** the *Place light key* (`world_light_key`, F3 by default) or its gamepad combo (`world_light_pad`,
+  `none` by default) sets a light 2.5 m above the character's feet. A press within 2.5 m of a light's foot point
+  takes that one away instead; with four placed, a new one replaces the oldest. While the free camera is on, the
+  camera stands in for the character: the light goes where the camera is, and a press with the camera within 2.5 m
+  of a light takes that one away. The menu's *Place or remove a light here* row does the same as the key, and
+  *Remove all placed lights* empties the list.
+- **Each light keeps its own** colour (`world_light_color`: warm, white, cool, red, green, blue, purple), brightness
+  (`world_light_brightness`, 10 to 400 %), reach (`world_light_radius`, 2 to 30 m) and shadow choice
+  (`world_light_shadows`), taken from the settings at the moment it is placed.
+- **Shading:** one compute pass in the scene stage, after the ambient occlusion and before the reflections. Each
+  pixel's light falls off with the square of the distance and reaches zero at the light's reach. The surface comes
+  from the G-buffer: albedo, the shading normal, and the material bits the game's own lighting reads. A light shows
+  as a small glowing orb where nothing stands in front of it.
+- **Characters get the material they are made of**, by the rule the cel-shading-off composite uses
+  (`cel_off.frag` `main`): metal reflects the light in its own colour, and a painted surface without a metal or
+  subsurface amount (skin, cloth, hair) counts as rough (0.78), because its smoothness channel carries brush strokes
+  and not a material; eyes and nails, at full smoothness, keep their gloss. A surface the game flags as subsurface
+  takes wrapped light with a red edge and a dimmed highlight; on the ZGW player model that is the lashes only, not
+  the skin. Skin carries no flag, so with cel shading off it is told by its colour among the painted surfaces: the
+  light wraps past the terminator on it and the wrapped part comes out red. The baked character occlusion darkens
+  creases. With cel shading on, a character's light is cut into two bands like the game's own and only metal keeps a
+  highlight.
+- **Shadows:** with `world_light_shadows` on, each lit pixel walks 24 steps (up to 2.5 m) toward the light through
+  the depth on screen. What is in the picture casts a short shadow; what is outside it casts none.
+- **Ray-traced shadows:** with [hardware ray tracing](#hardware-ray-tracing-experimental) on (`hwrt`, any mode) and
+  `hwrt_lights = 1` (the default, live), a light that casts shadows gets real ones too. The trace sends one ray
+  from each surface point within the light's reach to the light, through the same scene the sun's rays use, and
+  leaves the answer in a half-size image, a channel a light (`hwrt_trace.comp` `u_lvis`). The pass filters it over
+  5x5 of those pixels with a depth weight and takes the darker of it and the march above. These shadows reach as
+  far as the light does, and a character or a pillar casts one whether or not the caster is in the picture, as
+  long as the rays hold it (see the limits of the captured scene there). The edge is hard, softened by the filter
+  over a few pixels. A light placed in the same frame as the trace gets its ray-traced shadows a frame later.
+- **On:** *Placed lights* on the **Lighting** tab, key `world_lights` (on by default; nothing runs until a light is
+  placed). `world_lights_debug = 1` shows the lights alone.
+- **Cost:** one compute pass at the scene's size: about 0.05 ms a frame with one light and up to 0.16 ms with four
+  on an RTX 4090 at a 1600x900 scene (the pipeline profiler's *Placed lights* row). Nothing runs while no light is
+  placed.
+- **Caveats:** the pass runs before the game draws its water surface, particles and other transparents, so those
+  are not lit. A light is not stopped by a wall the depth on screen does not show: its reach is the only limit
+  there. The game's own bloom is made from the scene with the lights in it, so a bright light blooms. On sunlit
+  sand or snow a light only tints the ground, which is near white already. Looked at on the Lurelin beach by day
+  and at night on game 1.2.1 and by day on 1.4.3; caves, interiors, rain and the Depths are not checked.
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -201,16 +255,170 @@ The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605
 ### Hardware ray tracing (experimental)
 
 Tier 2 path on `VK_KHR_ray_query` and `VK_KHR_acceleration_structure`: **RTAO** and **RT sun shadows** from a
-per-frame **BLAS + TLAS**, a world-space **64 m static spatial-cell BLAS cache** for geometry behind the camera,
-alpha-tested cutouts, and temporal accumulation.
+per-frame **BLAS + TLAS** of what the camera's own passes draw, alpha-tested cutouts, and temporal accumulation. Two
+further sources of geometry are off by default: the sun's shadow-map passes (`hwrt_casters`), which add the casters
+outside the view, and the **static cell cache** (`rt_static_cache`), which remembers the solid scenery the camera
+has looked at. The game's own shadow map shades what the camera cannot see; the rays add the contact detail that map
+is too coarse for.
 
-- `hwrt = rtao | shadows | both`; the mode needs a restart. The strength, softness and shadow reach are live.
-- **On:** the **Lighting** tab (Hardware ray tracing); keys `hwrt`, `hwrt_strength`, `hwrt_softness`, `hwrt_debug`,
-  `rt_static_cache`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`, plus the ini-only `hwrt_shadow_dist` (20..150 m,
-  default **60**) and `hwrt_temporal` / `hwrt_gi`.
-- **Cost:** 1.59 ms, 10 % of the custom cost: the cheapest custom module per frame.
-- **Known issue.** Release 1.4 fixed missing objects, but shadows still flicker. The [Lighting tab](settings-gallery.md#lighting)
-  marks hardware ray tracing as broken. Leave it off. The cost above comes from an earlier build.
+- **Levels:** the **Hardware ray tracing** row on the **Lighting** tab picks one of three combinations of the
+  settings below. The group is left out of the menu on a graphics card without ray queries (the Steam Deck among
+  them).
+
+  | Level | Settings | What it adds | GPU cost over Off |
+  | --- | --- | --- | --- |
+  | Low | `hwrt = shadows`, `hwrt_sky = 0`, `rtgi = 0` | sun shadows with contact detail, shadows for placed lights | 1.2 ms |
+  | Medium | `hwrt = both`, `hwrt_sky = 60`, `rtgi = 0` | ambient occlusion, sky visibility in the ambient light | 2.1 to 2.5 ms |
+  | High | `hwrt = both`, `hwrt_sky = 60`, `rtgi = 100` | bounce light from the world light probes | 2.2 to 2.5 ms |
+
+  Measured 2026-12-17 on an RTX 4090 at a 1600x900 scene, village and palm grove, one run each; the frame without
+  ray tracing took 2.2 ms there. The rows under the level change the parts one by one, and a combination that is none
+  of the three shows as **Custom**. `rt_preset` in `totk.ini` is the menu's record of the level: the game reads the
+  settings themselves (`vk_hwrt_preset_apply` and `vk_hwrt_preset_current` in `runtime/vk_hwrt.c`).
+- `hwrt = rtao | shadows | both`. Ray tracing is set up when the game starts, so turning it on from off needs a
+  restart; started with it on, the four values of `hwrt` and every level switch at once, and `off` idles it. The
+  strength, softness and shadow reach are live.
+- **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
+  `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_lights` (default **1**,
+  live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
+  `hwrt_shadow_dist` (20..150 m, default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default
+  **1**, live) and `hwrt_gi`.
+- **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
+  2026-12-16): 0.7 to 1.2 ms is the per-frame BLAS build of 670,000 to 1,110,000 captured triangles, then the trace
+  (0.14 to 0.36 ms) and the compaction. `hwrt_casters = 1` adds 520,000 to 860,000 triangles and 0.7 to 1.1 ms, and
+  the capture buffer (1,572,864 triangles) overflowed in one of the five scenes with it. The "vk_hwrt: casters" log
+  line gives a frame's counts: what each pass asked for and what was captured. The replay's recorder thread (`vk_rec.c`)
+  stays on with ray tracing: the capture's transform feedback calls are recorder packets (`rec_xfb_begin`,
+  `rec_xfb_end`), and only the acceleration structure builds, a few a frame, wait for the recorder. Before that
+  change ray tracing switched the recorder off, which cost 6 to 10 % of the frame rate in those scenes.
+- **Static cell cache** (`rt_static_cache`, live; `runtime/vk_rt_scene.c`, `rt_cell_bake.comp`). The game draws
+  only what the camera sees, so a wall behind the camera casts no ray-traced shadow. With the cache on, twelve world
+  cells of 64 m (the nine columns around the camera and three it just left) each keep up to 131,072 triangles of
+  what the camera's passes drew there, with a BLAS of their own in the TLAS. Two rules keep a cell from
+  contradicting the picture: a bake replaces the part of a cell that is in view with what the game draws now and
+  keeps the rest, and rays use a cell only outside the picture (a sun ray asks the cells about the stretch of the
+  ray that has left the view; occlusion rays do not ask them at all). What a cell cannot hold: leaf cards and other
+  cutouts (it stores positions, not textures, so a triangle of an alpha-tested draw goes in only when its texture is
+  opaque where the bake samples it), skinned characters, and anything the camera never looked at. An unskinned
+  object that moves while out of sight keeps its old place in the cell until the camera sees it again. A cell that
+  would overflow leaves out its smallest triangles first. **Cost:** the trace costs the same with the cache on
+  (0.19 to 0.32 ms in the village and temple scenes); a bake costs 0.3 to 0.6 ms of GPU time and runs at most every
+  fourth frame while the camera moves, about every tenth at rest, so 0.03 to 0.16 ms a frame on average; 140 MiB
+  of VRAM. The "vk_hwrt: static cells" log line gives the cells' fill.
+- **Sun shadows inside the game's sunlight** (`hwrt_sunlight`, on by default, live; `hwrt_sunlight.frag`,
+  `vk_hwrt_sunlight` in `runtime/vk_hwrt.c`). The game's half-size lighting pass leaves the sun's visibility in the
+  alpha of its first target, and its lighting composite multiplies only direct sunlight by it. Ray tracing therefore
+  runs when that composite pass begins (job `VK_JOB_SCENE_SUN`, planned in `runtime/vk_scene.c`), and one
+  full-screen pass writes the ray-traced visibility, filtered over 5x5 half-size pixels with a depth weight, into
+  that alpha with a minimum blend: the result is the darker of the game's shadow map and the rays, and a ray-traced
+  shadow takes away direct sunlight only. Sky light, the game's lamps and glowing surfaces keep their
+  brightness. The pass after the composite then adds only the ambient occlusion. `hwrt_sunlight = 0` gives the
+  older behaviour, which multiplied the lit colour by as little as 0.42 (at the default strength) and so dimmed those
+  too; a frame whose composite pass is not recognised falls back to it. The "vk_hwrt: sunlight" log line counts
+  both kinds of frame, and `hwrt_debug = 22` writes 0 into the alpha everywhere: the picture without direct
+  sunlight shows that the pass reaches the game's sunlight. **Cost:** the same trace at an earlier point in the
+  frame plus one half-size full-screen pass.
+- **Sky visibility inside the game's ambient light** (`hwrt_sky`, 0 to 100, default 60, live; `hwrt_skylight.frag`,
+  `skylight_apply` in `runtime/vk_hwrt.c`). The game's ambient light near the camera is what its probe of the
+  surroundings measured around Link, applied to every surface alike: the wall under an eave and a cave seen from
+  outside get the light of the open ground. The trace shoots four rays a pixel over the hemisphere of the surface, up
+  to 40 m. A ray that leaves upwards counts as sky when it meets nothing; a ray that leaves downwards counts when the
+  ground it lands on sees the sky (one more ray from there), so the underside of a boulder in a field keeps its
+  light and a cave's ceiling does not. The share that counts is divided by the camera's own share of the sky
+  (64 rays a frame from the camera, smoothed over a quarter of a second): indoors and in a cave the game's probe is
+  dim already, and a surface that sees as little sky as the camera does keeps its light. Nothing gets brighter. The
+  result goes into the game's own lighting, in the same job as the sun shadows: the half-size lighting pass writes
+  ambient light plus the diffuse light of the game's own lamps, times the surface's baked occlusion, into layer 0 of
+  its third target, and one full-screen pass blends over it as `old * v + lamps * (1 - v)`. The lamp light is
+  rebuilt from the quarter-size image the game renders its lights into (`vk_pass_is_lamp_light`) and the baked
+  occlusion from the G-buffer, so lamps, the sun, reflections and fog keep their light. Characters are left out: the
+  game lights them through another path. `hwrt_debug = 23` shows the sky visibility alone and 24 the picture
+  without ambient light. Limits: the rays only meet what the game has drawn in view, so a ceiling never looked at
+  blocks nothing (the camera's own share has the same gap, which cancels most of it); the signal shares its
+  channel with the `hwrt_gi` probe and is off while that is on. **Cost:** about 0.5 ms of GPU time
+  a frame at any strength above 0 (RTX 4090, village and palm grove by day: the trace goes from 0.37 to 0.86 ms and
+  from 0.30 to 0.79 ms, the pass itself is about 0.01 ms); nothing at 0.
+- **Bounce light from world light probes** (`rtgi`, 0 to 300, default 0 = off, live; `runtime/vk_rt_probes.c`,
+  `hwrt_probe.glsl`, `hwrt_probe_trace.comp`, `hwrt_probe_blend.comp`, `hwrt_probe_albedo.comp`). Sunlight that
+  lands on a surface lights what stands next to it; the game has no such light. Two grids of 24 x 12 x 24 probes
+  move with the camera, 2 m apart (24 m each way, 12 m up and down) and 8 m apart (96 m and 48 m), anchored to the
+  world so a probe keeps its place while the camera moves and only the row that enters the grid starts empty. Every
+  frame each probe shoots 32 rays into the scene the trace built, up to 200 m, in directions that turn at random
+  from frame to frame. A ray that meets a surface brings back that surface's colour times the light on it: the
+  sun's (the light block's colour, the game's shadow cascades and one ray toward the sun deciding whether it gets
+  there) plus what the probes around it held the frame before, which is the second and later bounces. A ray that
+  meets nothing brings back nothing: the sky's light is the game's ambient light already. A ray that meets the back
+  of a solid surface says the probe is inside something (under the terrain, in a rock); a probe with three in ten
+  such rays is left out. Leaf cards and ground cover count from both sides; a draw that can discard without a
+  cutout texture, as the terrain's does, is solid. The rays' results are blended into each probe over about 0.6 s
+  as an 8 x 8 octahedral map of light by direction and a 16 x 16 one of distance and distance squared, which is what
+  tells a point behind a wall from one in front of it when a pixel reads the eight probes around it.
+  The surface colour comes from a colour cache: voxels over the same volume, a quarter of a probe spacing wide,
+  that take the G-buffer's albedo of every pixel as the camera sees it (one pixel in sixteen a frame) and keep it
+  while the place is inside the grid. Nine in ten of the hits the camera can see have a colour there; a hit on a
+  surface the picture has never shown (the far side of a rock, the ground behind a hill) takes the mean of the
+  known colours. The result goes into the same pass as the sky visibility: the pixel's position and its G-buffer
+  normal read the probes, and the light times the baked occlusion and the setting's strength is added to the
+  ambient target, so the composite multiplies it by the surface colour like the ambient light. 100 is the amount
+  the rays measured. It is subtle in the open (a wall beside sunlit sand gets about a fourteenth of the sun's
+  light, next to the game's strong ambient light) and shows most in shade beside a sunlit surface; up to 300
+  exaggerates it. `hwrt_debug = 25` puts the bounce light in the ambient light's place, 26 does the same without
+  direct sunlight, 27 shows the world normals the probes are read with and 28 the colour cache (grey where a
+  colour is held, magenta where none is). Limits: the rays only meet what the game has drawn in view, so after a
+  turn the newly seen side takes about half a second to gather its light; the game's own lamps and placed lights
+  do not bounce; characters are lit through another path and take up only a little of it (it reaches them where
+  the game adds its lamps' light to them). Uses 27 MiB of GPU memory. **Cost:** about
+  0.3 ms of GPU time a frame at any strength above 0 (RTX 4090, village and palm grove by day: the probes' rays
+  and blends take 0.29 and 0.33 ms; the frame's GPU time went from 4.61 to 4.70 ms and from 4.20 to 4.62 ms);
+  nothing at 0.
+- **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for up to four
+  [placed lights](#placed-lights) that cast shadows, whether each light reaches a surface point: one ray a light for
+  the pixels within its reach and turned toward it. The lights' own pass reads the answer.
+- **Grass and flowers cast nothing.** Blades shading each other streaked the grass dark, and because they sway the
+  streaks flickered whenever the camera moved. The capture knows which draws are the ground or grow on it (their
+  position reads no object's own blocks), and of those the compactor marks the small narrow triangles (under
+  0.15 m2 and under 0.2 m across) as ground cover: the rays pass through them and the static cells leave them out.
+  Grass still receives shadows, and the game's own shadow map still shades it; the result is the darker of the two.
+- **Temporal pass** (`hwrt_temporal`, on by default, live; `hwrt_temporal.comp`). The trace gives a few rays a
+  pixel, so its sun visibility, occlusion and GI probe change from frame to frame. The pass blends each pixel with
+  what the same surface point had one frame earlier. It rebuilds the point from the linear depth as the trace does,
+  carries it into the previous frame with one camera transform between the two frames (worked out in double in
+  `vk_hwrt.c`), and reads the history there with four taps. A tap counts only when the view distance stored with
+  it (the history's alpha) is within 10 % of the distance the point had from the previous camera, which rejects
+  what was hidden a frame ago. The history is then kept inside the range of this frame's 3x3 neighbourhood (mean
+  plus or minus 1.5 standard deviations) and blended, 15 % new sample. Nothing tells the pass how an animated
+  object moved: its pixels rely on the distance test and the range. The "vk_hwrt: temporal" log line gives the
+  share of pixels whose history was accepted (100 % at rest, 98 % in a fast turn in the village) and the mean
+  movement in pixels. Views 12 to 14 of `hwrt_debug` show the offset, the accepted pixels and the tap weight; the
+  pass is skipped for every other test view. **Cost:** about 0.025 ms of GPU time a frame (RTX 4090, village and
+  palm grove; the profiler counts it in the "Denoise & Composite" row, 0.04 ms without it and 0.065 ms with it).
+- **Test views** (`hwrt_debug`, live): 1 the sun's visibility, 2 the occlusion, 7 the scene as the rays see it (one ray
+  a pixel from the camera: green is this frame's geometry, yellow the part of it marked as ground cover, blue the
+  static cells, brighter is nearer), 11 the traced
+  scene against the depth buffer (green or blue where the first hit lies on the visible surface within 3 %, red where
+  something is in front of it, black where no geometry is). View 11 is the check that the capture is complete and in
+  the right place: cutout cards read red, everything else should be green. Views 7 and 11 show a cell's raw
+  content, in view too, where the rays ignore it; 21 is view 7 turned to look behind the camera and traced the way
+  the effects trace: what the rays find where the game draws nothing. `hwrt_ab = off | nocache | nocasters |
+  noalpha | grass` with `ab = <seconds>` switches that part off in the B blocks of one run (`grass`: ground cover
+  casts again) ([settings.md](settings.md)).
+- **Flicker, measured.** Release 1.4 fixed missing objects, but shadows still flickered, most of all on grass
+  while the camera moved. The ground cover rule and the temporal pass are the two answers. In a slow turn
+  (2.4 pixels a frame, 25 consecutive frames, three runs each on an RTX 4090), the share of pixels that step back
+  and forth from one frame to the next was 18 % (village) and 25 % (palm grove) higher with ray tracing on and the
+  temporal pass off than with ray tracing off, and 9 % and 8 % lower with the pass on. Single runs of the same
+  setting differ by about 10 % with the weather, so the result with the pass reads as "no more flicker than without
+  ray tracing". No trail shows behind a walking character.
+- **Captured scene, checked.** Characters are captured as moving characters: in the village 83 draws with about
+  114,000 triangles a frame are skinned, and their pose is the frame's own because the capture takes the positions
+  after skinning. The game draws its terrain a second time in a later pass, and that copy is captured too: 2 to 3 %
+  of the triangles the rays use (13,800 of 407,000 in the village), worth 0.06 ms at most, left as it is.
+- **Cost.** About 1.4 ms of GPU time a frame with `hwrt = both` at 1080p on an RTX 4090 (1.46 ms village, 1.31 ms
+  palm grove; building the acceleration structure is 0.78 ms of it, the trace 0.29 to 0.36 ms).
+- **Still open.** Measured in two scenes on one graphics card. It adds sun shadows and ambient occlusion only: no
+  reflections and no global illumination. Animated objects have no motion input for the temporal pass. The
+  [Lighting tab](settings-gallery.md#lighting) marks hardware ray tracing as experimental, and it stays off by
+  default.
 
 ### Hardware MSAA
 
@@ -255,7 +463,7 @@ them on the **Screen** tab and the **Lighting**, **Anti-aliasing**, **Color**, *
 [menu.md](menu.md) lists what every tab holds, row by row. Grouped summary of what this fork adds:
 
 A fixed `shadow_res`, `grass_range` and texture heap extra are paid for out of one heap budget. On game 1.2.1 it is
-**9922560 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 4096 MiB
+**14641152 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 6400 MiB
 all fit, and the game's heap grows with them (11670 MiB at that size). The texture heap extra counts twice, as the
 memory pool grows by twice its size. The memory the heap takes is committed on the PC, about 1 GB per GB of heap. The
 older, smaller limits stay where a plugin other than a ZGW build the port knows is built in: the heap is then held at
@@ -281,6 +489,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
@@ -320,8 +529,8 @@ MSAA and the half-resolution GI denoise accounted for most of the additional GPU
 
 ## Known issues
 
-- **Hardware ray tracing** still causes flickering shadows. Release 1.4 restored missing static geometry,
-  but the [Lighting tab](settings-gallery.md#lighting) marks the feature as broken in 1.4.3.
+- **Hardware ray tracing** is experimental and off by default. Its flicker is fixed (see
+  [Hardware ray tracing](#hardware-ray-tracing-experimental), "Flicker, measured" and "Still open").
 - **Shadow maps and grass range** share a memory budget with textures. The old recommendation to stay at or
   below 1536 came from a boot crash on an earlier build. Check the [current limits](#settings) for your game
   update. Leave **Extra texture heap** at **0** for [HDPacks](mods.md#hd-texture-packs).

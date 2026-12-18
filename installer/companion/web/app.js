@@ -78,10 +78,11 @@ const Companion = (() => {
     try {
       const info = await get('/api/info');
       const bar = document.getElementById('status');
-      bar.replaceChildren(
+      // replaceChildren would show a null argument as the text "null": leave the profile out when there is none.
+      bar.replaceChildren(...[
         h('span', null, 'Install: ', h('b', null, info.install || 'none found')),
-        info.profile ? h('span', null, 'Profile: ', h('b', null, info.profile)) : null);
-      document.getElementById('nav-foot').textContent = info.version ? 'Version ' + info.version : '';
+        info.profile && h('span', null, 'Profile: ', h('b', null, info.profile))].filter(Boolean));
+      document.getElementById('nav-foot').textContent = info.label ? 'Version ' + info.label : '';
     } catch (e) { /* the page shows its own error */ }
   }
 

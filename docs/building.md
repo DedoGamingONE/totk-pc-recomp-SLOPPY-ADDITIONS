@@ -145,7 +145,7 @@ omfs`): no build step reads it, and
    (`21:9`) in `totk.ini` ([totk.ini.example](../totk.ini.example)).
    Setup's Shapes step builds only the currently selected cap for the canonical shapes needed by connected displays
    and `output_res`, together with the selected prompts. `full` generates no capped folders. After changing the HUD
-   width, use the Screen tab's layout preparation action or rerun setup before restarting the game. Lookup prefers
+   width, use the layout preparation action on Display or rerun setup before restarting the game. Lookup prefers
    the selected cap at the exact or canonical size before falling back to a full-width layout.
 
    A build from source has no layouts for other shapes than 16:9. At an `output_res` such as 5120x1440 the game then
