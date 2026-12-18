@@ -1560,3 +1560,11 @@ site mapview main ec20d0 2d411504 @page:x8 bd409d04 bd40a505 d001c048 91078108  
 site mapview main ec20dc 2d400d02 @page:x8 bd409902 bd40a103 d001c048 91078108    # ldp s2, s3, [x8]
 site mapview main 1aac6e8 2d411504 @page:x8 bd409d04 bd40a505 90016108 91078108   # ldp s4, s5, [x8, #8]
 site mapview main 1aac6f4 2d400d02 @page:x8 bd409902 bd40a103 90016108 91078108   # ldp s2, s3, [x8]
+
+# World time hold (runtime/world_env.c, the Cheats tab's World group "Time of day"): the clock step's load at the Time
+# stop cheat's site becomes `fmov s8, wzr`, so the world clock advances by exactly zero while an hour is held. The
+# cheat's `nop` leaves s8 as the caller had it. The runtime switches the set; it is off by default and sits at the end
+# of the table, so the sets before it keep their numbers. While it is on, world_env.c switches the Day length sets
+# (earlier in the file, so they would win the site) off and back afterwards.
+set world_time_hold TOTK_WORLD_TIME_HOLD 0
+site world_time_hold main b3920c bd403e68 1e2703e8   # ldr s8, [x19, #0x3c] -> fmov s8, wzr: the clock steps by zero

@@ -30,8 +30,8 @@ void build_basis(vec3 n, out vec3 t, out vec3 b) {
 // A camera-relative world point back to full-res texture coordinates: the exact inverse of view_pos() above, through this
 // frame's view rows. Returns false when no screen position exists (behind the eye plane or outside the frame).
 // The rows' translation is left out: it is minus the camera's own position turned into view space, and P already has
-// that position taken off. Adding it tested a view that stood where the camera would be if P were a world point,
-// off by the camera's distance from the game's render origin (several metres in the open world).
+// that position taken off. Adding it tested P as if it were a world point, which lies near the world's origin and so
+// kilometres from the camera: everything counted as in view while the camera faced the origin, nothing otherwise.
 bool world_to_uv(vec3 P, out vec2 uv) {
     vec3 v = vec3(dot(RT_VROW0.xyz, P), dot(RT_VROW1.xyz, P), dot(RT_VROW2.xyz, P));
     if (v.z > -0.2) return false;

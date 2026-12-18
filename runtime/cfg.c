@@ -686,6 +686,7 @@ static const char *const known[] = {
     "WB_GRASS_LAG",
     "WB_MERGE",
     "WINDOW_SIZE",
+    "WORLD_BLOOD_SKY",
     "WORLD_LIGHTS",
     "WORLD_LIGHTS_DEBUG",
     "WORLD_LIGHT_BRIGHTNESS",
@@ -694,6 +695,9 @@ static const char *const known[] = {
     "WORLD_LIGHT_PAD",
     "WORLD_LIGHT_RADIUS",
     "WORLD_LIGHT_SHADOWS",
+    "WORLD_TIME",
+    "WORLD_TIME_HOLD",
+    "WORLD_WEATHER",
     "XLATE",
     "XLATE_ID",
     "XLATE_KEEP",
@@ -1089,7 +1093,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
     {"INV_CAM", "input"},
@@ -1615,6 +1619,11 @@ static const CfgMeta metas[] = {
     {"CHEAT_BLOOD_MOON", "0", "0|1", LIVE},
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
     {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
+    // world_env.c, the Cheats tab's World group: an hour held (or the clock held where it is), a forced weather, the
+    // Blood Moon's sky palette in percent (only its look; the event is not started)
+    {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE},
+    {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LIVE},
+    {"WORLD_BLOOD_SKY", "0", "0..100", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
     {"TEX_HEAP_EXTRA_MB", "0", "0..6400", RESTART},
 };
