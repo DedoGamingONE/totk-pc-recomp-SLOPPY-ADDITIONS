@@ -3419,6 +3419,7 @@ extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
+extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
 // own their switches. The QOL rows own theirs, so this applies them, every frame the settings changed (cfg_version), so a
@@ -3440,8 +3441,9 @@ static void qol_apply(void) {
     static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
-        // (mods.c descend_apply); otherwise its set stays off whatever the row says
-        const bool usable = strcmp(owned[i].set, "descend") || mods_descend_usable();
+        // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
+        // set stays off whatever the row says
+        const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
         const int set = rt_patch_set(owned[i].set), want = usable && cfg_bool(owned[i].key) ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);

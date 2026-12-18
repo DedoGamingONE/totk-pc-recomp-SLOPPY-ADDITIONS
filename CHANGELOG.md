@@ -66,6 +66,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **The port's own Descend (experimental, off by default, game 1.2.1):** `descend_own = 1` in `totk.ini` replaces the
+  built-in Descend with one written for the port: while aiming Ascend, a click of the left stick aims down, and A
+  takes Link to the open space below. It sets Link down on the floor under a roof, where the built-in one sometimes
+  left him sunk into the Hateno porch after a short stall, and Ascend goes up through village roofs with it on.
+  It doesn't reach as far as the built-in one yet. On 1.4.3 it stays off.
 - **Loading screens are timed:** each in-game loading screen (a save load, fast travel, a shrine or the Depths)
   writes one line to `totk.log` and to `loading-screens.txt` in the profile folder: how long it took, and how much it
   read and unpacked. It gives later loading-time work numbers to compare.

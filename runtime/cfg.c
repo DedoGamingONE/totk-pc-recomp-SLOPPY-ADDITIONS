@@ -218,6 +218,7 @@ static const char *const known[] = {
     "DEMOTE",
     "DEPTH_NEAR",
     "DESCEND",
+    "DESCEND_OWN",
     "DESC_TEMPLATE",
     "DESWIZZLE",
     "DEVICE_PROFILE",
@@ -1117,7 +1118,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
     {"INV_CAM", "input"},
@@ -1616,6 +1617,7 @@ static const CfgMeta metas[] = {
     {"MAP_TRAVEL", "0", "0|1", LIVE},   // map_travel.c: left stick click + A on a map stamp or pin travels there
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"DESCEND", "1", "0|1", LIVE},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods.c descend_apply)
+    {"DESCEND_OWN", "0", "0|1", RESTART},   // the port's own Descend, in development (descend.c descend_init)
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART},
     {"FAST_QUICK_MENU", "0", "0|1", RESTART},   // romfs.c: the quick menus' Sequence modules (tools/fast_quick_menu.py)
     {"HIDE_ITEM_SPARKLE", "0", "0|1", RESTART},   // sound_mutes.c item_sparkle_build: the effect-link table romfs.c serves
