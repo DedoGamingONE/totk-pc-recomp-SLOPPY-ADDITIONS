@@ -66,6 +66,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Faster quick menus (Gameplay tab, off by default):** the d-pad menus for weapons, bows, shields and materials open
+  without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
+  for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
+  Takes effect at the next start. Game 1.2.1 and 1.4.3. The idea comes from Catzy123's Faster Quick Menu mod.
 - **ZGW converter for Linux:** every release now has `ZGW-Converter-x86_64.AppImage` beside the Linux game AppImage.
   It installs a TKMM merge of ZGW as `mods/ZGW` with the same window, checks and command line as the Windows converter,
   which needs Windows PowerShell. Steam Deck included.

@@ -1321,6 +1321,12 @@
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.
 # hide_item_sparkle = 0
+# Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the
+# ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the
+# Wild's speed. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port serves the game's quick-menu
+# Sequence modules with those steps rearranged (tools/fast_quick_menu.py). Needs RomFS overlays made by the current
+# installer or tools/make_romfs_patches.py. A mod that ships its own copy of those files keeps it.
+# fast_quick_menu = 0
 # Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
 # Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
 # hide_dialogue_hint = 0

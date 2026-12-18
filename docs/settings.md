@@ -155,6 +155,25 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
+| `fast_quick_menu` (default `0`) | `1`: faster quick menus (QOL tab). The weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go. Idea from the GameBanana mod Faster Quick Menu by Catzy123; the port makes its own edits. [More](#fast_quick_menu) | Off: the game's menu timing. Read at start; needs overlays from the current installer or `tools/make_romfs_patches.py`. | Safe |
+
+#### `fast_quick_menu`
+
+`1` serves ten of the game's own quick-menu Sequence modules (`Sequence/*Shortcut*.module.ainb`) with three edits,
+made on the player's machine by `tools/fast_quick_menu.py` when the RomFS overlay is generated. Game versions 1.2.1 and
+1.4.3 carry identical copies of these files.
+
+- Opening: the weapon, bow, shield and material menus open their screen `Direct` instead of `FromCurrent`, which skips
+  the opening animation.
+- Starting: the menu's own module starts in the same step that pauses the game and captures the background, not in
+  the step after it.
+- Closing: on d-pad release, the menu and the ability wheel stop waiting for the equip (`WaitEquip.module`) and run
+  the decide wait beside the close step, so control comes back at once.
+
+The idea and the behaviour come from the GameBanana mod "Faster Quick Menu" by Catzy123 (gamebanana.com/mods/732618).
+None of its files are used. The overlay rows carry the `fast_quick_menu` tag, and `runtime/romfs.c` skips them when
+the setting is off, so changing it needs a restart but no new overlay. A player mod that ships its own copies of these
+files keeps them.
 
 #### `durability_numbers`
 
