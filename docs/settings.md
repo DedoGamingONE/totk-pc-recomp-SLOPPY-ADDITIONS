@@ -180,7 +180,7 @@ The keys (default F4 and F2; `none` for no key) and gamepad combos (default `non
 
 `1`: on the map, hold the left stick click (Left Ctrl on the keyboard) and press A on a stamp or pin to fast-travel there, with the warp the map uses for shrines and towers. A alone keeps the game's stamp menu (edit, delete). It switches the `map_travel` patch set: the map's A-press dispatch (main+0xEC29A0 on 1.2.1) calls `runtime/map_travel.c`, which reads the icon's position from GameData and starts the game's warp, the same calls Bivouac (MIT) makes for its camps.
 
-A stamp has only x and z, so the warp lands at a height by the stamp's map layer (Sky 1500, Surface 350, Depths -500; `map_travel_height` overrides it). Once Link is there, a column of raycasts finds the ground and Link is set on it: the top face for a sky stamp, the top of the lowest ground for a surface stamp, the lowest floor for a Depths stamp, and for a pin the face nearest its height. Game version 1.2.1; 1.4.3's raycast and matrix calls are not mapped yet, so there the row is hidden and the key does nothing. `map_travel_debug = 1` logs each A on the map with the hovered icon's type.
+A stamp has only x and z, so the warp lands at a height by the stamp's map layer (Sky 1500, Surface 350, Depths -500; `map_travel_height` overrides it). Once Link is there, a column of raycasts finds the ground and Link is set on it: the top face for a sky stamp, the top of the lowest ground for a surface stamp, the lowest floor for a Depths stamp, and for a pin the face nearest its height. Game versions 1.2.1 and 1.4.3. `map_travel_debug = 1` logs each A on the map with the hovered icon's type.
 
 **Effect of changing it.** Off: A on a stamp opens the stamp menu only; the patch set is off.
 
