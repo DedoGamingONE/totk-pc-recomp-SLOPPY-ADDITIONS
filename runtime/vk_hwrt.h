@@ -22,9 +22,12 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
 void vk_hwrt_draw_end(VkExec *ex);                // right after vkCmdDraw* (never active during BindPipeline!)
 void vk_hwrt_pass_end(VkExec *ex);                // before vkCmdEndRendering: clears pass capture flag
 void vk_hwrt_frame_reset(void);                   // marks next G-buffer pass as start of a new frame
-int  vk_hwrt_sunlight_wanted(void);               // 1 when the sun shadows go into the game's sunlight term (hwrt_sunlight)
-void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j);   // before the lighting composite: traces, then min-blends the
-                                                  // ray-traced sun visibility into the lighting target's alpha
+// 1 when a job before the lighting composite is due: the sun shadows go into the game's sunlight term
+// (hwrt_sunlight) or the sky visibility into its ambient light (hwrt_sky)
+int  vk_hwrt_sunlight_wanted(void);
+// Before the lighting composite: traces, then min-blends the ray-traced sun visibility into the lighting target's
+// alpha and scales the ambient target (VkExecJob.amb) by the sky visibility
+void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j);
 // For the placed lights' pass (vk_wlight.c): the channel (0..3) that holds the ray-traced visibility of the light with
 // this serial in this frame's trace, with the half-size RGBA8 image and its size; -1 when the trace did not take it.
 int  vk_hwrt_light_vis(uint32_t serial, VkImageView *view, uint32_t *hw, uint32_t *hh);

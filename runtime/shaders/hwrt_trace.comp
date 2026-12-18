@@ -23,7 +23,7 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-res R32F linear depth (see lin_z)
-layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D u_out;    // half-res raw RT: r = sun_vis, g = rtao_vis, b = GI
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D u_out;    // half-res raw RT: r = sun_vis, g = rtao_vis, b = sky_vis or GI
 layout(set = 0, binding = 2) readonly buffer RtUv {
     vec4 u[];                                                             // per vertex: xy = UV0, zw = octahedral normal
 } u_uv;
@@ -33,8 +33,9 @@ layout(set = 0, binding = 3) readonly buffer TriMeta {
 layout(set = 0, binding = 4) buffer RtStats {
     uint valid_tris, static_tris, dynamic_tris, alpha_tris;
     uint candidates, alpha_tested, alpha_cut, confirmed;
-    uint alpha_meta, alpha_slot, alpha_noslot, pad2;
-    uint t_usable, t_hista, t_depthok, t_rejected;   // Phase 10C, written by hwrt_temporal.comp
+    uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
+    uint t_usable, t_hista, t_depthok, t_rejected;   // Phase 10C, written by hwrt_temporal.comp (t_motion too)
+    uint cam_sky;   // 1 + how many of the camera's own 64 sky rays met nothing (main); 0: not shot in this frame
 } u_stats;
 layout(set = 1, binding = 0) uniform accelerationStructureEXT u_tlas;
 layout(set = 2, binding = 0) uniform sampler2D u_tex[4096];               // the bindless material heap (vk_rt_mat.c)
@@ -52,7 +53,8 @@ layout(push_constant) uniform HwrtTracePC {
     vec4 vrow0;  // c4 View row 0: (R00, R01, R02, tx)
     vec4 vrow1;  // c4 View row 1: (R10, R11, R12, ty)
     vec4 vrow2;  // c4 View row 2: (R20, R21, R22, tz)
-    vec4 alpha;  // x: alpha cutoff (0..1), y: cutout enabled, z: GI flags (bit0 probe, bit1 hit albedo), w: record base
+    vec4 alpha;  // x: alpha cutoff (0..1), y: cutout enabled, z: bit 0 GI probe, bit 1 hit albedo, bit 2 sky visibility,
+                 // and from bit 3 up the reach of the sky rays in metres, w: record base
     vec4 depth;  // x: the camera's near plane in metres, y: 1 when the TLAS holds static cells this frame,
                  // z: 1 when ground cover casts like any other triangle (the B blocks of hwrt_ab = grass),
                  // w: the number of placed lights whose shadows are traced (0..4)
@@ -289,6 +291,38 @@ float gi_escape(vec3 orig, vec3 n, float max_t, float h0, float h1, bool cut) {
     return esc / float(N_GI);
 }
 
+// Sky visibility: the share of the sky's light that reaches a surface point, 1 in the open and 0 where nothing of the
+// sky is left (under an overhang, in a cave, indoors). The pass before the lighting composite scales the game's ambient
+// light with it (hwrt_skylight.frag). The game's ambient light assumes an open landscape, sky above and lit ground
+// below, so that is what a ray is held against:
+// - a ray that leaves upwards counts when it meets nothing within reach;
+// - a ray that leaves downwards stands for the light the ground sends back up. It counts when it meets nothing, and
+//   when the ground it lands on sees the sky itself, asked with one ray up from there. The underside of a boulder in a
+//   field keeps its light that way, and a cave's ceiling loses it with the floor below it.
+// Any hit settles a ray (sun_ray: the frame's geometry, then the static cells outside the picture).
+float sky_visibility(vec3 orig, vec3 n, float tmin, float reach, float h0, float h1, bool cut) {
+    const int N_SKY = 4;
+    float vis = 0.0;
+    for (int i = 0; i < N_SKY; i++) {
+        vec3 d = cosine_dir(n, fract(h0 + (float(i) + 0.5) / float(N_SKY)), fract(h1 + float(i) * 0.6180339887));
+        if (d.y >= 0.0) {
+            vis += sun_ray(orig, d, tmin, reach, cut, false);
+            continue;
+        }
+        float t;
+        uint inst, tri;
+        vec2 bc;
+        if (!first_hit(orig, d, tmin, reach, cut, MASK_ALL, t, inst, tri, bc)) {
+            vis += 1.0;
+            continue;
+        }
+        // From just short of the ground that was hit, a ray into the sky above it
+        vec3 up = cosine_dir(vec3(0.0, 1.0, 0.0), fract(h1 + float(i) * 0.4142135624), fract(h0 + float(i) * 0.7548776662));
+        vis += sun_ray(orig + d * max(t - 0.06, 0.0), up, 0.05, reach, cut, false);
+    }
+    return vis / float(N_SKY);
+}
+
 // The compactor packs a face normal into two 0..1 components; this is the inverse, matching its formulas exactly.
 vec3 oct_decode(vec2 e) {
     vec2 f = e * 2.0 - 1.0;
@@ -394,8 +428,32 @@ void main() {
         return;
     }
 
-    // Where nothing is traced the result is "unshadowed, unoccluded"; the scene-match view (11) shows a miss there.
-    vec4 untraced = int(pc.opt.w + 0.5) == 11 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(1.0, 1.0, 0.0, 1.0);
+    // alpha.z packs the switches: bit 0 = the GI probe, bit 1 = the hit albedo image is available this frame, bit 2 =
+    // sky visibility, which takes the blue channel when the probe is off; the bits above are its rays' reach in metres.
+    int alpha_bits = int(pc.alpha.z + 0.5);
+    bool gi_on = (alpha_bits & 1) != 0;
+    bool alb_on = (alpha_bits & 2) != 0;
+    bool sky_on = (alpha_bits & 4) != 0 && !gi_on;
+    float sky_reach = float(alpha_bits >> 3);
+
+    // How much of the sky the camera itself sees, from 64 rays into the sky above it, shot by one pixel's invocation
+    // and read back by the host (vk_hwrt.c trace_frame). The game lights everything near the camera with ambient
+    // light measured around the camera, so a surface's sky visibility counts against this one (hwrt_skylight.frag).
+    if (sky_on && hpx == ivec2(0)) {
+        const uint N_CAM = 64u;
+        uint open = 0u;
+        float j0 = fract(pc.opt.z * 0.6180339887), j1 = fract(pc.opt.z * 0.7548776662);
+        for (uint i = 0u; i < N_CAM; i++) {
+            vec3 d = cosine_dir(vec3(0.0, 1.0, 0.0), fract(j0 + (float(i) + 0.5) / float(N_CAM)),
+                                fract(j1 + float(i) * 0.6180339887));
+            if (sun_ray(vec3(0.0), d, 0.3, sky_reach, pc.alpha.y > 0.5, false) > 0.5) open++;
+        }
+        u_stats.cam_sky = 1u + open;
+    }
+
+    // Where nothing is traced the result is "unshadowed, unoccluded, all of the sky"; the scene-match view (11) shows
+    // a miss there.
+    vec4 untraced = int(pc.opt.w + 0.5) == 11 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(1.0, 1.0, sky_on ? 1.0 : 0.0, 1.0);
     float d0 = texelFetch(u_depth, fpx, 0).x;
     if (d0 <= 0.0 || d0 >= 0.999) {
         imageStore(u_out, hpx, untraced);
@@ -580,16 +638,16 @@ void main() {
         rtao_vis = mix(1.0, clamp(1.0 - (occ / float(N_AO)) * 1.45, 0.0, 1.0), dist_fade);
     }
 
-    // Four channels now: r the shadow term, g RTAO, b the GI escape probe. The probe used to borrow g at the cost of
-    // clobbering RTAO in that build; with its own channel it can coexist, which is what 10D needs to consume it.
-    // alpha.z packs two switches: bit 0 = the GI probe, bit 1 = the hit albedo image is available this frame.
-    int alpha_bits = int(pc.alpha.z + 0.5);
-    bool gi_on = (alpha_bits & 1) != 0;
-    bool alb_on = (alpha_bits & 2) != 0;
+    // Three signals: r the shadow term, g RTAO, b the sky visibility, or the GI escape probe while that is on (the
+    // probe used to borrow g at the cost of clobbering RTAO in that build).
     float gi = 0.0;
     if (dbg == 17 || gi_on) {
         vec3 primary_alb = alb_on ? texture(u_albedo, uv).rgb : vec3(0.5);
         gi = gi_indirect(orig, N, 12.0, normalize(pc.sun.xyz), h0, h1, alb_on, primary_alb, cut);
+    } else if (sky_on) {
+        // Fades out with the distance like the other signals, where the captured scene thins out
+        float dist_fade = 1.0 - smoothstep(95.0, 140.0, z0);
+        gi = mix(1.0, sky_visibility(orig, N, tmin, sky_reach, h0, h1, cut), dist_fade);
     }
     imageStore(u_out, hpx, vec4(sun_vis, rtao_vis, gi, 1.0));
 }

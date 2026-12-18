@@ -42,6 +42,8 @@ world's tonemap from those.
 | Hardware depth | D32F | the G-buffer's depth |
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
 | Lighting target 0 | RGBA8, half size | alpha is the sun's visibility |
+| Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here |
+| Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
