@@ -21,8 +21,10 @@
 // Positions: the map root struct (hash 0xA642EDDC) holds the icon data struct (0x4895B920); its stamp array
 // (0xB5A89823) and pin array (0x306068B1) hold one struct per icon, indexed by the hovered icon's slot at screen +0x30C.
 // The position field (0x90DCD485) is a Vector2 (x, z) for stamps, read as the stamp icon widget reads it (1.2.1
-// main+0xF914BC, 1.4.3 main+0x2AA72E4), and a Vector3 for pins (1.2.1 main+0x9F2534, 1.4.3 main+0x881150), as the
-// travel confirm reads a location marker's. A stamp has no height: see the arrival section.
+// main+0xF914BC, 1.4.3 main+0x2AA72E4), and a Vector3 for pins, read as the map's pin code reads it (1.2.1
+// main+0xBDF940, 1.4.3 main+0x5462C0: the call after getByIndex(pins) with the position hash). main+0x9F2534, which
+// the travel confirm calls for a location marker, returns true for a pin but leaves the buffer alone: reading pins
+// with it sent every pin's travel to 0 0 0 in Hyrule Field. A stamp has no height: see the arrival section.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -67,9 +69,9 @@ static const struct Game {
     uint64_t scene_slot, component, type_record, warp;
     uint32_t pending_byte;
     uint64_t get_enum;   // 0: not mapped (the stamp's layer stays unknown)
-} g121 = {0x462E3D8, 0xDDBB04, 0x80E6C4, 0x942FE8, 0xF914BC, 0x9F2534, 0x7AB63C,
+} g121 = {0x462E3D8, 0xDDBB04, 0x80E6C4, 0x942FE8, 0xF914BC, 0xBDF940, 0x7AB63C,
           0x462E180, 0x1203C3C, 0, 0x198CA5C, 0xC1E, 0xBAD788},
-  g143 = {0x395DFF0, 0x3CFFE8, 0x16FAC0, 0x282ED8, 0x2AA72E4, 0x881150, 0x923D20,
+  g143 = {0x395DFF0, 0x3CFFE8, 0x16FAC0, 0x282ED8, 0x2AA72E4, 0x5462C0, 0x923D20,
           0x395DC70, 0x89F9B0, 0xC1E574, 0x1FD1470, 0xCAE, 0};
 
 static const struct Game *game(void) {
@@ -404,7 +406,8 @@ static int travel(Cpu *c, const struct Game *g, uint32_t type, uint64_t screen) 
         }
         memcpy(p, (const void *)(uintptr_t)pos, sizeof p);
     }
-    if (!isfinite(p[0]) || !isfinite(p[1]) || !isfinite(p[2])) {
+    // 0 0 0 is what an unread or empty slot gives: never a place to travel to (the middle of Hyrule Field)
+    if (!isfinite(p[0]) || !isfinite(p[1]) || !isfinite(p[2]) || fabsf(p[0]) + fabsf(p[2]) < 1.f) {
         rt_log("map travel: %s %u at an unusable position", type == HOVER_STAMP ? "stamp" : "pin", slot);
         return 0;
     }
