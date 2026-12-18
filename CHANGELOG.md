@@ -69,8 +69,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Armor sets (Gameplay tab, off by default):** save what Link wears as one of nine named sets and put the next one
   on with one key (F4) or a controller combo, with no game menu; another key (F2) puts back the outfit worn before, so
   a second press swaps back. For a moment after a change a list at the right shows every set with its defense, effects
-  and set bonus, and marks pieces no longer in the inventory. A set can also go on by itself in the Depths and come off
-  when Link leaves. The idea comes from TakeyaSaito's Armor Sets mod. Game 1.2.1 and 1.4.3.
+  and set bonus, and marks pieces no longer in the inventory. A set can also go on by itself in the Depths, where it
+  is too cold or too hot for Link, or at night (21:00 to 5:00), and the outfit before comes back when that ends,
+  unless the player changed clothes meanwhile. The idea comes from TakeyaSaito's Armor Sets mod. Game 1.2.1 and 1.4.3.
 - **Set bonus needs (Gameplay tab):** the set bonus for wearing all three pieces of a series can ask one star on each
   piece, or no upgrade, instead of the game's two stars. Takes effect at the next start. Game 1.2.1 and 1.4.3.
 - **Time of day, weather and a Blood Moon sky (Cheats tab, World):** *Time of day* sets an hour and holds it there
