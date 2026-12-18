@@ -172,6 +172,8 @@ static struct {
     int playing;
     double elapsed;
     int reset_pose_req;
+    int place_req;                         // freecam_place: the pose below waits for the game thread's next step
+    double place_eye[3], place_target[3];
     int reset_roll_req;
     FreecamTelemetry telem;
 } P = {.lock = PLAT_MUTEX_INIT};
@@ -426,6 +428,13 @@ static PlatMutex warp_lock = PLAT_MUTEX_INIT;
 static int warp_armed;     // a teleport waits for the next pad read
 static float warp_to[3];   // the camera's position when it was asked for
 
+static void warp_arm(const double pos[3]) {
+    plat_mutex_lock(&warp_lock);
+    for (int k = 0; k < 3; k++) warp_to[k] = (float)pos[k];
+    __atomic_store_n(&warp_armed, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&warp_lock);
+}
+
 int freecam_warp_request(void) {
     if (freecam_state() != FREECAM_MOVE) return 0;
     double pos[3];
@@ -437,12 +446,42 @@ int freecam_warp_request(void) {
         rt_log("freecam: teleport: the free camera has no position yet");
         return 0;
     }
-    plat_mutex_lock(&warp_lock);
-    for (int k = 0; k < 3; k++) warp_to[k] = (float)pos[k];
-    __atomic_store_n(&warp_armed, 1, __ATOMIC_RELEASE);
-    plat_mutex_unlock(&warp_lock);
+    warp_arm(pos);
     rt_log("freecam: teleport Link to the camera at %.1f %.1f %.1f", pos[0], pos[1], pos[2]);
     freecam_set_state(FREECAM_OFF);
+    return 1;
+}
+
+// The two placements an input script asks for by coordinates (input.c script_load, lines CAMERA and TELEPORT). A
+// scripted flight is no way to reach a test view: the camera flies on real time and the script's lines run on the
+// world clock, so a game that runs slow for a moment (a second game on the machine, a long load) ends metres off.
+//
+// freecam_teleport puts Link at pos at the next pad read, as the camera's own teleport does, and leaves the free
+// camera as it is. The same limits hold: the place may not be loaded yet, and Link falls if pos is above the ground.
+int freecam_teleport(const double pos[3]) {
+    if (!isfinite(pos[0]) || !isfinite(pos[1]) || !isfinite(pos[2])) return 0;
+    warp_arm(pos);
+    rt_log("freecam: teleport Link to %.1f %.1f %.1f", pos[0], pos[1], pos[2]);
+    return 1;
+}
+
+// freecam_place puts the free camera at eye, looking at target, at its next step (step), and switches it on when it
+// is off. It is meant for the free-flying camera: with freecam_orbit on, the next step pulls the camera back onto its
+// orbit around Link.
+int freecam_place(const double eye[3], const double target[3]) {
+    for (int k = 0; k < 3; k++)
+        if (!isfinite(eye[k]) || !isfinite(target[k])) return 0;
+    if (!freecam_available()) {
+        rt_log("freecam: place: the free camera is not available (freecam_patch)");
+        return 0;
+    }
+    plat_mutex_lock(&P.lock);
+    memcpy(P.place_eye, eye, sizeof P.place_eye);
+    memcpy(P.place_target, target, sizeof P.place_target);
+    P.place_req = 1;
+    P.playing = 0;
+    plat_mutex_unlock(&P.lock);
+    if (freecam_state() == FREECAM_OFF) freecam_set_state(FREECAM_MOVE);
     return 1;
 }
 
@@ -603,10 +642,15 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
     sync_cfg_sliders(&cfg);
 
     // Handle UI pose/roll reset requests
-    int do_reset_pose = 0, do_reset_roll = 0, playing = 0;
-    double path_u = 0.0;
+    int do_reset_pose = 0, do_reset_roll = 0, do_place = 0, playing = 0;
+    double path_u = 0.0, place_eye[3], place_target[3];
     plat_mutex_lock(&P.lock);
     if (P.reset_pose_req) do_reset_pose = 1, P.reset_pose_req = 0;
+    if (P.place_req) {
+        do_place = 1, P.place_req = 0;
+        memcpy(place_eye, P.place_eye, sizeof place_eye);
+        memcpy(place_target, P.place_target, sizeof place_target);
+    }
     if (P.reset_roll_req) do_reset_roll = 1, P.reset_roll_req = 0;
     if (P.playing && P.count >= 2) {
         P.elapsed += dt;
@@ -634,6 +678,21 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
         return;
     }
     if (do_reset_roll) fc.roll = fc.t_roll = 0.0;
+    if (do_place) {
+        // freecam_place: the pose and its target at once, so no smoothing travels there
+        double d[3] = {place_target[0] - place_eye[0], place_target[1] - place_eye[1], place_target[2] - place_eye[2]};
+        double len = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), limit = PITCH_MAX_DEG * M_PI / 180.0;
+        memcpy(fc.pos, place_eye, sizeof fc.pos);
+        memcpy(fc.t_pos, place_eye, sizeof fc.t_pos);
+        if (len > 1e-6) {
+            fc.yaw = fc.t_yaw = atan2(d[0], d[2]);
+            fc.pitch = fc.t_pitch = clampd(asin(fmax(-1.0, fmin(1.0, d[1] / len))), -limit, limit);
+        }
+        fc.orbit_active = 0;
+        rt_log("freecam: placed at (%.1f %.1f %.1f) looking at (%.1f %.1f %.1f)", place_eye[0], place_eye[1], place_eye[2],
+               place_target[0], place_target[1], place_target[2]);
+        return;
+    }
     if (playing) return;
 
     // Input only modifies target pose during FREECAM_MOVE

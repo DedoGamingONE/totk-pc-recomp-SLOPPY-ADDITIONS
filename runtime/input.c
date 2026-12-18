@@ -24,6 +24,7 @@
 #include "host.h"
 #include "input.h"
 #include "armor_sets.h"
+#include "first_person.h"
 #include "input_map.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
@@ -113,7 +114,10 @@ static PadState pad_now;
 static int pad_now_on;               // a gamepad is open and connected; under lock
 
 // TOTK_INPUT_SCRIPT=<file>: lines "<frame> <button> [hold]", "<frame> LSTICK|RSTICK <x> <y> [hold]", "<frame> MOUSE
-// <dx> <dy>" or "<frame> WHEEL <notches>" (+ away from the player), ORed into the real input.
+// <dx> <dy>" or "<frame> WHEEL <notches>" (+ away from the player), ORed into the real input. Two lines place things
+// by world coordinates, for a test that needs one exact view: "<frame> TELEPORT <x> <y> <z>" puts Link there and
+// "<frame> CAMERA <x> <y> <z> <tx> <ty> <tz>" puts the free camera at x y z looking at tx ty tz, switching it on
+// (freecam.c freecam_teleport, freecam_place).
 // <frame> and its hold are 60 Hz ticks of game time since the first present (frame_step_ticks: presents at 60 fps), so
 // the title menus get the presses at the same game time at any frame limit. A line "@<ms> ..." is timed instead: <ms>
 // and its hold are milliseconds of the world clock (frame_step_world_us, game time since the loaded save's first
@@ -121,7 +125,9 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // applied once. In a script with timed lines (a recording) the untimed ones belong before the world clock: they stop
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
-typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; char text[48]; } ScriptEv;
+// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA
+// (v: the position, then the camera's target).
+typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[80]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
     {"ZL", B_ZL}, {"ZR", B_ZR}, {"PLUS", B_PLUS}, {"MINUS", B_MINUS}, {"LEFT", B_LEFT}, {"UP", B_UP}, {"RIGHT", B_RIGHT}, {"DOWN", B_DOWN},
@@ -158,6 +164,15 @@ static void script_load(void) {
         if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
+        } else if (!strcmp(name, "TELEPORT") || !strcmp(name, "CAMERA")) {
+            int want = name[0] == 'T' ? 3 : 6;
+            if (sscanf(line + off, "%lf %lf %lf %lf %lf %lf", &e.v[0], &e.v[1], &e.v[2], &e.v[3], &e.v[4], &e.v[5]) != want) {
+                rt_log("input: script line %d: %s needs %s", ln, name, want == 3 ? "x y z" : "x y z and the target's x y z");
+                continue;
+            }
+            e.stick = want == 3 ? 7 : 8, e.hold = 1;   // once
+            if (want == 3) snprintf(e.text, sizeof e.text, "%s %.1f %.1f %.1f", name, e.v[0], e.v[1], e.v[2]);
+            else snprintf(e.text, sizeof e.text, "%s %.1f %.1f %.1f to %.1f %.1f %.1f", name, e.v[0], e.v[1], e.v[2], e.v[3], e.v[4], e.v[5]);
         } else if (!strcmp(name, "WHEEL")) {
             if (sscanf(line + off, "%ld", &a) != 1) { rt_log("input: script line %d: WHEEL needs notches", ln); continue; }
             e.stick = 4, e.x = (int32_t)a, e.hold = 1;   // one turn, never held
@@ -210,7 +225,9 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
             if (e->timed) rt_log("input: script frame %llu at %.1f ms: %s", (unsigned long long)fr, w / 1000.0, e->text);
             else rt_log("input: script frame %llu tick %llu: %s", (unsigned long long)fr, (unsigned long long)tick, e->text);
         }
-        if (e->stick >= 5) quicksave_request(e->stick == 6);
+        if (e->stick == 7) freecam_teleport(e->v);
+        else if (e->stick == 8) freecam_place(e->v, e->v + 3);
+        else if (e->stick >= 5) quicksave_request(e->stick == 6);
         else if (e->stick == 4) script_wheel += e->x;
         else if (e->stick == 3) {
             int64_t x = (int64_t)script_mouse[0] + e->x, y = (int64_t)script_mouse[1] + e->y;
@@ -1150,6 +1167,34 @@ static int hud_toggle_key(void) {
     return key;
 }
 
+// TOTK_FIRST_PERSON_PAD (live): gamepad combo that turns the first-person camera on or off, none by default. Under
+// lock.
+static uint32_t first_person_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FIRST_PERSON_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_FIRST_PERSON_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_FIRST_PERSON_KEY (live): key that turns the first-person camera on or off, none by default. Under lock.
+static int first_person_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FIRST_PERSON_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_FIRST_PERSON_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_DOF_MEASURE_PAD (live): gamepad combo that locks the depth of field focus on the centre of the frame, none by
 // default. Under lock.
 static uint32_t dof_measure_pad_mask(void) {
@@ -1403,6 +1448,35 @@ static int input_hud_toggle_gate(int key_down, int act) {
     return fire;
 }
 
+// The first-person toggle (first_person.c first_person_toggle): a fresh press of TOTK_FIRST_PERSON_KEY or
+// TOTK_FIRST_PERSON_PAD, in play, not while the menu or a text entry is open. From the moment the whole combo is
+// held until its last button is let go, none of its buttons reaches the game, as input_armor_gate. Under lock; the
+// caller acts after unlocking.
+static int input_first_person_gate(int key_down, int act, uint64_t *b) {
+    static int key_held, combo_held, latched;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = first_person_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    uint64_t mask_buttons = 0;
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1, mask_buttons |= input_map_pad_buttons(one, layout);
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    if (combo) latched = 1;
+    else if (!raw) latched = 0;
+    if (latched) *b &= ~mask_buttons;
+    return fire;
+}
+
 // The depth of field focus lock (vk_dof.c vk_dof_measure_hotkey): a fresh press of TOTK_DOF_MEASURE_KEY or
 // TOTK_DOF_MEASURE_PAD, in play and in the free camera, not while the menu or a text entry is open (the menu has its
 // own Measure row). Under lock; the caller acts after unlocking.
@@ -1500,6 +1574,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int color_bypass = 0;
     int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
+    int fp_toggle = 0, fp_key_down = 0;
     plat_mutex_lock(&lock);
     if (!state) start();
     // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
@@ -1590,6 +1665,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The HUD toggle key reaches no binding while it is set; checked with the gamepad combo below
             int hud_key = hud_toggle_key();
             if (hud_key != KEY_NONE) { hud_key_down = down[hud_key]; down[hud_key] = 0; }
+            // The first-person key reaches no binding while it is set; checked with its combo below
+            int fp_key = first_person_key();
+            if (fp_key != KEY_NONE) { fp_key_down = down[fp_key]; down[fp_key] = 0; }
             // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
             int dof_key = dof_measure_key();
             if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
@@ -1700,6 +1778,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
     world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
+    fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
     plat_mutex_unlock(&lock);
     if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
@@ -1708,6 +1787,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (hud_toggle) freecam_hud_toggle();
     if (dof_measure) vk_dof_measure_hotkey();
     if (world_light) vk_wlight_hotkey();
+    if (fp_toggle) first_person_toggle();
     // the setting moves the armor sets' patch set (armor_sets_live), so it is looked at every poll
     if (armor_sets_live()) {
         if (armor_fire[0]) armor_sets_hotkey(0);
@@ -2200,9 +2280,13 @@ static void pad_bias_select(SDL_Gamepad *src) {
 
 // Under sdl_lock: the gamepad the sensors are read from, NULL without one. The open pad when it has a gyro and an
 // accelerometer, or when Steam hid nothing. Otherwise (Steam's virtual pad, which has neither) the first controller
-// Steam hid that has both, looked for once a RESCAN_MS; one without them is not opened again until it reconnects.
+// Steam hid that has both, looked for once a RESCAN_MS. One without them is opened again at the next scans, up to
+// REJECT_TRIES times in all, since a controller that just reconnected may not have its sensors registered yet; after
+// that it waits until it reconnects (each open of a Switch controller runs its handshake under SDL's joystick lock).
+enum { REJECT_TRIES = 5 };
 static SDL_Gamepad *motion_source(void) {
     static SDL_JoystickID rejected[8];
+    static int rejected_tries[8];
     if (motion_extra && !SDL_GamepadConnected(motion_extra)) {
         rt_log("input: \"%s\" (motion only) disconnected", SDL_GetGamepadName(motion_extra));
         SDL_CloseGamepad(motion_extra);
@@ -2221,9 +2305,11 @@ static SDL_Gamepad *motion_source(void) {
         int n = 0;
         SDL_JoystickID *ids = SDL_GetGamepads(&n), skip = pad_on ? SDL_GetGamepadID(pad) : 0;
         for (int i = 0; ids && i < n && !motion_extra; i++) {
-            int seen = 0;
-            for (int r = 0; r < 8; r++) seen |= rejected[r] == ids[i];
-            if (ids[i] == skip || seen || !steam_hidden_id(ids[i])) continue;
+            int seen = -1;
+            for (int r = 0; r < 8 && seen < 0; r++)
+                if (rejected[r] == ids[i]) seen = r;
+            if (ids[i] == skip || (seen >= 0 && rejected_tries[seen] >= REJECT_TRIES) || !steam_hidden_id(ids[i]))
+                continue;
             SDL_Gamepad *g = SDL_OpenGamepad(ids[i]);
             if (!g) continue;   // an open failure says nothing about sensors; retry at the next bounded scan
             if (has_motion(g)) {
@@ -2232,8 +2318,13 @@ static SDL_Gamepad *motion_source(void) {
                        SDL_GetGamepadName(g), SDL_GetGamepadVendor(g), SDL_GetGamepadProduct(g));
             } else {
                 SDL_CloseGamepad(g);
-                memmove(rejected + 1, rejected, sizeof rejected - sizeof rejected[0]);
-                rejected[0] = ids[i];
+                if (seen >= 0) rejected_tries[seen]++;
+                else {
+                    memmove(rejected + 1, rejected, sizeof rejected - sizeof rejected[0]);
+                    memmove(rejected_tries + 1, rejected_tries, sizeof rejected_tries - sizeof rejected_tries[0]);
+                    rejected[0] = ids[i];
+                    rejected_tries[0] = 1;
+                }
             }
         }
         SDL_free(ids);
@@ -2241,27 +2332,39 @@ static SDL_Gamepad *motion_source(void) {
     return motion_extra ? motion_extra : pad_on ? pad : NULL;
 }
 
-// Under sdl_lock: (re)enable the sensors when the motion source changed; 1 if it has both and they are on.
+// Under sdl_lock: (re)enable the sensors when the motion source changed; 1 if it has both and they are on. A source
+// whose sensors are missing or would not turn on is tried again once a RESCAN_MS for as long as it stays the source: a
+// controller that reconnects can be opened before SDL's driver has registered or can enable its sensors (the HIDAPI
+// drivers add them once the controller's handshake or its full reports arrive), and a failure kept for the handle's
+// whole life left the gyro dead until the game restarted.
 static int sensors_ready(SDL_Gamepad *src) {
+    static uint64_t retry_ms;
     SDL_JoystickID id = SDL_GetGamepadID(src);
-    if (id == sensor_pad) return sensor_ok;
+    uint64_t now_ms = plat_now_ns() / 1000000u;
+    if (id == sensor_pad && (sensor_ok || now_ms < retry_ms)) return sensor_ok;
+    int first = id != sensor_pad;
     sensor_pad = id;
-    pad_bias_select(src);
-    // Nothing drains the SDL event queue: no event per sample (the data still updates, SDL_SendJoystickSensor)
-    SDL_SetEventEnabled(SDL_EVENT_GAMEPAD_SENSOR_UPDATE, false);
-    sensor_ok = has_motion(src) &&
-                SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, true) &&
+    retry_ms = now_ms + RESCAN_MS;
+    if (first) {
+        pad_bias_select(src);
+        // Nothing drains the SDL event queue: no event per sample (the data still updates, SDL_SendJoystickSensor)
+        SDL_SetEventEnabled(SDL_EVENT_GAMEPAD_SENSOR_UPDATE, false);
+    }
+    int has = has_motion(src);
+    sensor_ok = has && SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, true) &&
                 SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_ACCEL, true);
     if (sensor_ok) {
-        rt_log("input: motion sensors on (gyro %.0f Hz, accelerometer %.0f Hz)",
+        rt_log("input: motion sensors on (gyro %.0f Hz, accelerometer %.0f Hz)%s",
                (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_GYRO),
-               (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_ACCEL));
+               (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_ACCEL), first ? "" : " after a retry");
         motion_restart(motion_global());   // another controller: its own orientation, from its first reading
-    } else if (has_motion(src))   // after PR #1024: the SDL error, not "no sensors", when enabling them failed
-        rt_log("input: \"%s\" has a gyro and an accelerometer but SDL could not turn them on (%s): the six-axis sensor "
-               "reads a controller at rest", SDL_GetGamepadName(src), SDL_GetError());
-    else rt_log("input: \"%s\" has no gyro and accelerometer: the six-axis sensor reads a controller at rest",
-                SDL_GetGamepadName(src));
+    } else if (first) {   // the retries stay quiet; a later success logs above
+        if (has)   // after PR #1024: the SDL error, not "no sensors", when enabling them failed
+            rt_log("input: \"%s\" has a gyro and an accelerometer but SDL could not turn them on (%s): the six-axis "
+                   "sensor reads a controller at rest until they do", SDL_GetGamepadName(src), SDL_GetError());
+        else rt_log("input: \"%s\" has no gyro and accelerometer (yet): the six-axis sensor reads a controller at rest",
+                    SDL_GetGamepadName(src));
+    }
     return sensor_ok;
 }
 

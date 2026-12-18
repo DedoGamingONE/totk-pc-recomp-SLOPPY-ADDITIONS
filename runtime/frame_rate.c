@@ -52,6 +52,7 @@
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
+#include "loadtime.h"
 #include "input.h"
 #include "layout.h"
 #include "garments.h"
@@ -380,6 +381,7 @@ static void world_clock(double dt, double step) {
 
 void frame_step_present(uint64_t display_ns, int interval) {
     frame_limit_live();
+    loadtime_frame();   // loadtime.c: the loading screens' times
     // Account for the step the presented frame ran with, before publishing the next one. A reset keeps
     // the previous step on the patch page, so timed and untimed input must both count it. Without the real-time
     // step the game stepped whole vsyncs.

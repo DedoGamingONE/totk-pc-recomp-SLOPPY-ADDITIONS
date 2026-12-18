@@ -399,6 +399,7 @@ keeps its textures at a quarter of the size.
 | On the Mods tab | Why | What to do |
 |---|---|---|
 | This folder has no romfs, exefs or cheats files. | The archive was unpacked one level too deep (`mods\Mod\Mod\romfs`), or it holds no game files. | Move the folders up so `romfs` sits directly in the mod's folder. |
+| This is a packed archive (.zip, .7z or .rar), which the game cannot read. | A mod's download was put into `mods` without unpacking it. The game reads only unpacked folders and TKMM `.tkcl` files. | Unpack it into its own folder in `mods` (`mods\ModName\romfs`), then move the archive out of `mods`. |
 | ... files carry another game version in their names. | The files are named for another update (`.Product.<number>.`) and the game's own files have no such name. They are still served under those names, as on a console, because the game sometimes asks for one; another update's resource size table is the exception and only lends its entries. | Nothing if the mod works. If it does nothing, download its release for your game update. |
 | Its code patches (exefs) are made for another game version. | The patch files name another update's build id. | Same: get the release for your update. |
 | This mod brings its own game code (a subsdk plugin or a replaced main). | The mod replaces the game's main code, which the port cannot load. | The whole mod stays off. **Use <mod> without its code** under its row uses the rest of it, which may expect the missing code (see Mods with code the port cannot run). |

@@ -45,6 +45,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_BYPASS_KEY] = "Bypass grade key", [UI_MENU_CG_BYPASS_KEY_DESC] = "Press this key or mouse button in play or free camera to toggle Bypass grade (A/B) without opening the menu. Delete clears it.",
     [UI_MENU_CG_BYPASS_PAD] = "Bypass grade button", [UI_MENU_CG_BYPASS_PAD_DESC] = "Gamepad button or combo that toggles Bypass grade (A/B) live without opening the menu. totk.ini accepts any combo (color_bypass_pad).",
     [UI_CG_BYPASS_ON] = "Color grade: bypassed (vanilla)", [UI_CG_BYPASS_OFF] = "Color grade: active",
+    [UI_FIRST_PERSON_ON] = "First-person camera: on", [UI_FIRST_PERSON_OFF] = "First-person camera: off",
     [UI_MENU_CG_RESET] = "Reset profile to game default", [UI_MENU_CG_RESET_DESC] = "Resets the active SDR or HDR color grading controls back to vanilla defaults.",
     [UI_MENU_CG_COPY_HDR] = "Copy SDR grading to HDR", [UI_MENU_CG_COPY_HDR_DESC] = "Copies compatible tone and color settings from the SDR profile into the HDR profile.",
     [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
@@ -561,10 +562,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_NAME_DESC] = "A name of your own for the set: type it and press Enter; an empty name goes back to the "
                                 "one the pieces give (the body piece's name when all three are of one series).",
     [UI_MENU_ARMOR_AUTO] = "Wear automatically",
-    [UI_MENU_ARMOR_AUTO_DESC] = "Puts the set on by itself while that lasts (in the Depths, where it is too cold or too "
-                                "hot for Link without protection, or at night from 21:00 to 5:00), and the outfit he "
-                                "wore before back on when it ends, unless you changed clothes in between. When several "
-                                "apply, the Depths come first, then cold, heat and night.",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Puts the set on by itself while that lasts (in the Depths or at night from 21:00 to "
+                                "5:00), and the outfit he wore before back on when it ends, unless you changed clothes "
+                                "in between. When both apply, the Depths come first.",
     [UI_MENU_ARMOR_AUTO_NEVER] = "Never",
     [UI_MENU_ARMOR_AUTO_DEPTHS] = "In the Depths",
     [UI_MENU_ARMOR_AUTO_COLD] = "In the cold",
@@ -654,6 +654,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheats: %d. Switch them on the Cheats tab.",
     [UI_MENU_MODS_CHEATS_FILE] = "Cheats for this game version are read at start from cheats\\%s in this mod.",
     [UI_MENU_MODS_BAD_NAME] = "The folder name contains |, which the mod list uses between names. Rename the folder.",
+    [UI_MENU_MODS_PACKED] = "This is a packed archive (.zip, .7z or .rar), which the game cannot read. Unpack it into "
+                            "a folder of its own in the mods folder, so that romfs sits directly in that folder "
+                            "(mods\\ModName\\romfs), then move the archive out of the mods folder and restart the game. A TKMM .tkcl file "
+                            "is the exception: it goes into mods as it is.",
     [UI_MENU_MODS_MERGE_LATER] = "This .tkcl mod archive is not merged yet, or the mod list changed. The game merges "
                                  "it when it starts next (with a rebuild of a few minutes); until then it stays off.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u of its files carry another game version in their names. The game reads them only "
@@ -695,6 +699,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HIDE_ITEM_SPARKLE] = "Hide item sparkle",
     [UI_MENU_HIDE_ITEM_SPARKLE_DESC] = "Removes the sparkle on items lying on the ground. The items stay where they are "
                                        "and can still be picked up. Applies after a restart.",
+    [UI_MENU_FAST_QUICK_MENU] = "Faster quick menus",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "The d-pad menus for weapons, bows, shields and materials open without their "
+                                     "opening animation. They and the ability wheel close as soon as you let go of the "
+                                     "d-pad. Applies after a restart.",
     [UI_MENU_TAB_TEXPACKS] = "Texture packs",
     [UI_MENU_TP_HD_GROUP] = "4K Texture Pack (HDPacks)",
     [UI_MENU_TP_HD_ON] = "Installed as \"%s\" and on. Requests %llu MiB for textures.",
@@ -1017,6 +1025,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_TOGGLE_PAD_DESC] = "Gamepad button or combo that hides or shows the game HUD, as the key above "
         "does; buttons by position joined with +, Home (guide) included. none by default, so only the key toggles. "
         "Changes while the game runs.",
+    [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
+        "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "First-person camera button",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Gamepad combo that turns the first-person camera on or off, as the key above "
+        "does. The game does not see the combo's buttons while they are held together. Off by default.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Gameplay tweaks",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Gameplay tweaks",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Mouse wheel controls for Ultrahand rotation and distance, item and weapon switching, and smooth map zoom.",
@@ -1786,6 +1800,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_HIDE] = "Hide Link in first person",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Uses the engine's camera-proximity hide so Link's head, hair and gear do not clip "
                                        "into the view.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "View direction",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Where the first-person view points. Camera: you aim it with the mouse or right stick. "
+                                       "Link's facing: the same, but while Link moves the view turns toward the way he "
+                                       "faces. Head: locked to Link's head, turning, nodding and tilting with it; the mouse "
+                                       "and stick then only steer Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Camera",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Link's facing",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Head",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Follow smoothing",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "How gently the view catches up, in milliseconds. Lower turns faster.",
     [UI_MENU_GRP_INV_CAM] = "Inventory camera",
     [UI_MENU_INV_CAM] = "Inventory camera",
     [UI_MENU_INV_CAM_DESC] = "Frames Link in the inventory by the item under the cursor: a weapon in his right hand, a "

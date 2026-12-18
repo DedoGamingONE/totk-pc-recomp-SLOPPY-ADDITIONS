@@ -407,7 +407,12 @@ void rt_boot_plugin_init(void) {
 void rt_boot(void) {
     check_npdm();
     if (!rt_config()->shot) vk_pipeline_async_enable();   // a --shot image must not depend on build timing
-    // Shaders and pipelines recorded in earlier runs are made ready while the modules load; the guest waits for them.
+    // Shaders and pipelines recorded in earlier runs are made ready while the modules load, and go on while the guest
+    // starts (prewarm_wait = 0, the default): a draw whose pipeline a prewarm job still owns moves that job to the draw
+    // queue (vk_pipeline.c promote) and skips or waits as for any pipeline that is building, so none is built twice.
+    // prewarm_wait = 1 holds the guest until the prewarm ends, as before. A --shot run has no prewarm (async off).
+    int overlap = !cfg_bool("TOTK_PREWARM_WAIT");
+    lw_prewarm_overlap(overlap);
     PlatThread *warm = plat_thread_new(prewarm_main, NULL, "prewarm");
     plugins_setup();   // a mod plugin's environment (plugin_init.c), before its imports bind
     ldr_load(rt_config()->exefs);
@@ -426,8 +431,9 @@ void rt_boot(void) {
     hostfn_seal();
     lw_end(LW_START);
     uint64_t held = plat_now_ms();
-    if (warm) plat_thread_join(warm);
-    else vk_pipeline_prewarm();
+    if (!warm) vk_pipeline_prewarm();
+    else if (!overlap) plat_thread_join(warm);
+    else vk_pipeline_prewarm_guest();   // the prewarm thread ends on its own; its builders yield to the guest
     held = plat_now_ms() - held;
     lw_begin(LW_GAME);   // to the game window (gfx_window_win.c window_main, lw_game_window)
     rt_log("boot: guest starts %llu ms after process start (%llu ms of it waiting for the prewarm)",

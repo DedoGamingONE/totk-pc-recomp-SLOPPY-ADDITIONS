@@ -66,10 +66,55 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
-- **18 more native cheats on game 1.4.3:** comfortable temperature, ignore gloom, instant Sage abilities, faster bow
+- **Loading screens are timed:** each in-game loading screen (a save load, fast travel, a shrine or the Depths)
+  writes one line to `totk.log` and to `loading-screens.txt` in the profile folder: how long it took, and how much it
+  read and unpacked. It gives later loading-time work numbers to compare.
+- **The game starts sooner:** it no longer waits at start for the shaders and pipelines known from earlier runs. They
+  are built while the game boots, at a lower priority than the game itself. The game window opens about 0.8 s sooner
+  (median of four starts each, 1.2.1 with ZGW, 16,000 recorded pipelines), with no more pipeline waits in the
+  first frames. `prewarm_wait = 1` in `totk.ini` brings back the wait.
+- **Faster start with many mod files:** the game no longer opens every mod file at start just to note its size and
+  date; it reads them from the folder listing. With ZGW and the 4K texture pack (about 48,000 files) that step went
+  from about 2.6 s to under 0.1 s. Should a listing ever disagree with a file (a hard-linked texture pack copy whose
+  4K file was rewritten), the game stops once with "restart the game" when it first reads that file, and every
+  start after that opens each mod file as before.
+- **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
+  the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
+  never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
+  Ctrl+F8 problem report includes it.
+- **Gyro after a controller reconnects:** a controller that reconnected while the game ran could come back without
+  its gyro until the game restarted, because the game asked once whether it had motion sensors before the controller
+  had finished connecting. The game now asks again every second until the sensors turn on; `totk.log` says
+  "motion sensors on ... after a retry" when that happened.
+- **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
+  moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
+  The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
+  in `totk.ini` restores the old behaviour (`1`) or turns the fix off (`0`).
+- **First-person camera hotkey (Keybinds tab):** a key or gamepad combo of your choice now turns the first-person
+  camera on or off in play, with a short note at the top of the picture. Both are unset by default.
+- **Map travel to pins:** travelling to a coloured pin on the map put Link in the same spot in Hyrule Field every
+  time, sometimes under water, because the pin's position was read as 0 0 0. Pins are now read the way the map reads
+  them, and travel refuses a 0 0 0 position.
+- **Map travel on game 1.4.3:** travel to a map stamp or pin (left stick click, then A) now sets Link on the ground on
+  1.4.3 too, and its row shows on the Gameplay tab for both versions.
+- **Faster quick menus (Gameplay tab, off by default):** the d-pad menus for weapons, bows, shields and materials open
+  without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
+  for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
+  Takes effect at the next start. Game 1.2.1 and 1.4.3. The idea comes from Catzy123's Faster Quick Menu mod.
+
+- **First person, View direction (Camera tab):** a new *View direction* choice sets where the first-person view points.
+  *Camera*, the default, works as before. *Link's facing* turns the view toward the way Link runs while he moves, and
+  a *Follow smoothing* slider sets how fast. *Head* locks the view to Link's head.
+- **Ultrahand grabs things again on AMD Adrenalin 26.12.1:** with that driver, Ultrahand could grab nothing. Fixed.
+- **Translations:** every menu text, including the text new in 1.6.0, is now translated in all 12 menu languages,
+  wrong translations found in game are fixed, and long labels fit their rows.
+- **ZGW converter for Linux:** every release now has `ZGW-Converter-x86_64.AppImage` beside the Linux game AppImage.
+  It installs a TKMM merge of ZGW as `mods/ZGW` with the same window, checks and command line as the Windows converter,
+  which needs Windows PowerShell. Steam Deck included.
+- **19 more native cheats on game 1.4.3:** comfortable temperature, ignore gloom, instant Sage abilities, faster bow
   charge, quickfire bow, the Master Sword beam, no slipping while climbing, faster climbing and swimming, dive boost,
   higher jumps, always run, endless Zonai device time and food effects, shrines, caves and Korok seeds on the map, no
-  Zonai device limit and an instant Blood Moon. 36 of the 37 now work on both versions; free upgrades stays 1.2.1 only.
+  Zonai device limit, an instant Blood Moon and free armour and horse upgrades. All 37 now work on both versions.
 - **Discord status shows ZGW:** with Rich Presence on and ZGW switched on, the status shows the ZGW logo
   (`discord_zgw_image`) and says ZGW.
 - **Setup no longer shows up as another game in Discord:** setup's copy of Ninja is now `bin\totk_ninja.exe`.
@@ -80,9 +125,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Armor sets (Gameplay tab, off by default):** save what Link wears as one of nine named sets and put the next one
   on with one key (F4) or a controller combo, with no game menu; another key (F2) puts back the outfit worn before, so
   a second press swaps back. For a moment after a change a list at the right shows every set with its defense, effects
-  and set bonus, and marks pieces no longer in the inventory. A set can also go on by itself in the Depths, where it
-  is too cold or too hot for Link, or at night (21:00 to 5:00), and the outfit before comes back when that ends,
-  unless the player changed clothes meanwhile. The idea comes from TakeyaSaito's Armor Sets mod. Game 1.2.1 and 1.4.3.
+  and set bonus, and marks pieces no longer in the inventory. A set can also go on by itself in the Depths or at night
+  (21:00 to 5:00), and the outfit before comes back when that ends, unless the player changed clothes meanwhile. The
+  idea comes from TakeyaSaito's Armor Sets mod. Game 1.2.1 and 1.4.3.
 - **Set bonus needs (Gameplay tab):** the set bonus for wearing all three pieces of a series can ask one star on each
   piece, or no upgrade, instead of the game's two stars. Takes effect at the next start. Game 1.2.1 and 1.4.3.
 - **Time of day, weather and a Blood Moon sky (Cheats tab, World):** *Time of day* sets an hour and holds it there
@@ -93,19 +138,26 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Ray tracing's scenery cache is measured and stays off by default (experimental feature):** at the High level
   the static world cache (`rt_static_cache`) lets the bounce light meet scenery with 33 to 56 % of its rays
   instead of 17 to 45 %, yet outdoors the picture changes by less than 1 %. It costs 0.1 to 0.5 ms of GPU time at
-  rest, up to 0.9 ms while walking (RTX 4090), and 140 MB of VRAM; the menu's cost note says so now. The 1.6.0
-  entry below said the cache's old view test was several metres off the camera; it was kilometres off, and the
-  entry is corrected.
+  rest, up to 0.9 ms while walking (RTX 4090), and 140 MB of VRAM; the menu's cost note says so now. In a cave it
+  does more, without changing much: three views of an ice cave east of Hateno came out 6 % darker to 3 % brighter
+  with it, the rock taking a little of its own colour from the bounce light, for 0.4 ms. The 1.6.0 notes said the
+  cache's old view test was several metres off the camera; it was kilometres off, and the entry below is corrected.
 - **Ray tracing no longer darkens rooms (experimental, off by default):** at the Medium and High levels a closed
   room came out darker than the game lights it, a house in Hateno by about a fifth at Medium. The game does not draw
   the roof behind the camera, so the sky light took the room for a shaded place in the open. It now leaves alone
-  what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors, caves and
-  the Depths are unchanged.
-- **Ray tracing's scenery cache no longer darkens caves (experimental, off by default):** with `rt_static_cache`
-  on, the rays meet a cave's own walls, the camera sees no sky at all, and the sky light then took the game's cave
-  light away a second time: an ice cave east of Hateno came out 15 % darker than with ray tracing off. The sky
-  light now fades out where the camera sees less than 15 % of the sky. With the cache off, and outdoors, nothing
-  changes.
+  what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors and the
+  Depths are unchanged, and caves keep their darker look (next entry).
+- **Caves are darker with ray tracing, on purpose (experimental, off by default):** ray-traced ambient occlusion
+  darkens the creases of the rock, the ground under plants and the walls around a cave's mouth, so a cave gains
+  depth and its opening reads brighter. Measured in an ice cave east of Hateno against ray tracing off: Low 2 to
+  5 % darker, Medium 13 to 18 %, High 15 to 22 %, the most when looking out of the mouth. The view outside and
+  glowing ore and plants do not change. One fault is fixed for the scenery cache (`rt_static_cache`, off by
+  default): with it on, the camera sees no sky deep inside a cave, and the sky light then took all of the game's
+  cave light it could, 15 % of the picture in a view where it is 8 % now. The sky light fades out where the camera
+  sees less than 15 % of the sky.
+- **Ray tracing costs less underground (experimental, off by default):** beside a lightroot in the Depths the
+  levels cost 0.6, 0.7 and 1.0 ms of GPU time a frame (RTX 4090, 1600x900), under half of what they cost on the
+  surface.
 - **1440p texture pack.** **Make a 1440p copy** on the Texture packs tab writes a copy of the HDPacks 4K pack whose
   textures are at most 1440 pixels: 3.7 GB of textures instead of 6.6 GB, about 0.8 GiB of new disk space, and the
   4K pack stays as it is. [Texture packs](docs/mods.md#hd-texture-packs)

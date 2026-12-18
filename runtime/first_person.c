@@ -23,6 +23,7 @@
 #include "host.h"
 #include "input.h"
 #include "platform/platform.h"
+#include "ui_text.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -37,7 +38,9 @@ enum {
     FP_OFF_FOV = 0x13c,
     FP_OFF_EYE_OVERRIDE = 0x180,
     FP_OFF_TARGET_OVERRIDE = 0x198,
-    FP_CAM_SPAN = FP_OFF_TARGET_OVERRIDE + 24 - FP_OFF_EYE,
+    FP_OFF_UP = 0x128,
+    FP_OFF_UP_OFFSET = 0x200,
+    FP_CAM_SPAN = FP_OFF_UP_OFFSET + 12 - FP_OFF_EYE,
     // sead::LookAtCamera offsets written by CameraComponent::update (1.2.1 0xcb4390..0xcb43fc, 1.4.3 identical)
     FP_LOOKAT_EYE_F = 0x38,
     FP_LOOKAT_AT_F = 0x44,
@@ -65,10 +68,19 @@ static uint64_t read_ptr(uint64_t a) {
 typedef struct {
     int enabled;
     int hide_player;
+    int view;            // first_person_view: FP_VIEW_CAMERA, FP_VIEW_FACING or FP_VIEW_HEAD
     double fov_deg;      // 0 = keep game FOV, else 50..110 deg
     double height_m;     // cm -> m vertical offset from Head bone
     double forward_m;    // cm -> m forward offset along view direction
+    double follow_s;     // FP_VIEW_FACING: the follow's time constant in seconds
 } FpCfg;
+
+// first_person_view: where the first-person view points.
+enum {
+    FP_VIEW_CAMERA,   // camera: the game's orbit, turned by the mouse and stick (the default)
+    FP_VIEW_FACING,   // facing: the same, eased toward the way Link faces while he moves (first_person_follow_yaw)
+    FP_VIEW_HEAD,     // head: locked to the Head bone's forward and up (lock_to_head); mouse and stick only steer Link
+};
 
 static FpCfg read_fp_cfg(void) {
     static _Atomic unsigned seen = ~0u;
@@ -77,6 +89,9 @@ static FpCfg read_fp_cfg(void) {
     if (atomic_load_explicit(&seen, memory_order_relaxed) != v) {
         FpCfg c;
         c.enabled = cfg_bool("TOTK_FIRST_PERSON") != 0;
+        const char *view = cfg_value("TOTK_FIRST_PERSON_VIEW");
+        c.view = !view ? FP_VIEW_CAMERA : !strcmp(view, "facing") ? FP_VIEW_FACING : !strcmp(view, "head") ? FP_VIEW_HEAD
+                                                                                                          : FP_VIEW_CAMERA;
         c.hide_player = cfg_bool("TOTK_FIRST_PERSON_HIDE_PLAYER") != 0;
         double fov = cfg_double("TOTK_FIRST_PERSON_FOV");
         c.fov_deg = (fov >= 45.0 && fov <= 115.0) ? fov : 0.0;
@@ -88,6 +103,10 @@ static FpCfg read_fp_cfg(void) {
         if (f < -25.0) f = -25.0;
         if (f > 40.0) f = 40.0;
         c.forward_m = f * 0.01;
+        double ms = cfg_double("TOTK_FIRST_PERSON_FOLLOW_MS");
+        if (!(ms >= 100.0)) ms = 100.0;   // also catches NaN
+        if (ms > 3000.0) ms = 3000.0;
+        c.follow_s = ms * 0.001;
         cached = c;
         atomic_store_explicit(&seen, v, memory_order_release);
     }
@@ -96,7 +115,7 @@ static FpCfg read_fp_cfg(void) {
 
 // Walk Player -> ModelComponent -> skeleton dictionary to find the world-space position of "Head" (or "Neck").
 // Mirrors runtime/garments.c cloth_bones / garment_legs, caching only the bone indices per dictionary pointer.
-static int fp_head_bone_pos(double out[3], int *used_bone) {
+static int fp_head_bone_pos(double out[3], int *used_bone, float pose[16]) {
     static _Thread_local struct {
         uint64_t dict;
         uint32_t count;
@@ -153,9 +172,9 @@ static int fp_head_bone_pos(double out[3], int *used_bone) {
             int32_t idx = cache.head_idx >= 0 ? cache.head_idx : cache.neck_idx;
             if (idx < 0 || (uint32_t)idx >= bcount || (uint32_t)cache.root_idx >= bcount) continue;
             uint64_t matrices = read_ptr(skel + 0x20);
-            float hcol[4], rcol[4];
+            float *hcol = pose + 12, rcol[4];
             if (matrices < 0x100000000ull ||
-                !read_guest(matrices + 64ull * (uint64_t)idx + 48ull, hcol, 16) ||
+                !read_guest(matrices + 64ull * (uint64_t)idx, pose, 16 * sizeof(float)) ||
                 !read_guest(matrices + 64ull * (uint64_t)cache.root_idx + 48ull, rcol, 16))
                 continue;
             if (!isfinite(hcol[0]) || !isfinite(hcol[1]) || !isfinite(hcol[2]) ||
@@ -208,6 +227,7 @@ static int fp_context_allows(int ctx) {
 static struct {
     int active;
     int logged_bone;
+    int logged_lock;
     uint64_t cam;
     uint64_t lookat;
     double saved_eye[3];
@@ -220,6 +240,8 @@ static struct {
     uint64_t hidden_pcam;
     double heading[2];   // last horizontal view direction (x, z), for a straight-up or straight-down look
     int has_heading;
+    float saved_up_offset[3];
+    int has_up_offset;
 } fp;
 
 static _Atomic int fp_active_flag;
@@ -228,6 +250,15 @@ int first_person_available(void) {
     return (rt_game_version == 121 || rt_game_version == 143) && rt_patch_set("freecam") >= 0;
 }
 int first_person_active(void) { return atomic_load_explicit(&fp_active_flag, memory_order_relaxed); }
+
+void first_person_toggle(void) {
+    if (!first_person_available()) return;
+    int next = !cfg_bool("TOTK_FIRST_PERSON");
+    cfg_set("TOTK_FIRST_PERSON", next ? "1" : "0");
+    cfg_save();   // the same setting as the Camera tab's row, so the choice outlives the session
+    rt_log("first_person: %s by the hotkey", next ? "on" : "off");
+    menu_toast(next ? UI_FIRST_PERSON_ON : UI_FIRST_PERSON_OFF, 1500);
+}
 
 static void ensure_camera_hook(int enabled) {
     if (!enabled) return;
@@ -260,8 +291,45 @@ static void restore_player_alpha(void) {
     fp.hidden_pcam = 0;
 }
 
+static void restore_up_offset(uint64_t cam) {
+    if (!fp.has_up_offset) return;
+    memcpy((void *)(uintptr_t)(cam + FP_OFF_UP_OFFSET), fp.saved_up_offset, sizeof fp.saved_up_offset);
+    fp.has_up_offset = 0;
+}
+
+// The player skeleton's local +Y points through the face and +X points up. Remove bone scale
+// and reject degenerate poses before changing either the view direction or the camera's up vector.
+static int lock_to_head(uint64_t cam, const float pose[16], double dir[3]) {
+    double f[3] = {pose[4], pose[5], pose[6]};
+    double u[3] = {pose[0], pose[1], pose[2]};
+    double len = sqrt(f[0]*f[0] + f[1]*f[1] + f[2]*f[2]);
+    if (!isfinite(len) || len < 1e-5) return 0;
+    for (int i = 0; i < 3; i++) f[i] /= len;
+    double dot = f[0]*u[0] + f[1]*u[1] + f[2]*u[2];
+    for (int i = 0; i < 3; i++) u[i] -= dot * f[i];
+    len = sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]);
+    if (!isfinite(len) || len < 1e-5) return 0;
+
+    // CameraComponent adds this offset to its own up vector, as in runtime/freecam.c drive.
+    float up[3], offset[3];
+    memcpy(up, (const void *)(uintptr_t)(cam + FP_OFF_UP), sizeof up);
+    for (int i = 0; i < 3; i++) {
+        if (!isfinite(up[i])) return 0;
+        offset[i] = (float)(u[i] / len) - up[i];
+    }
+    if (!fp.has_up_offset) {
+        memcpy(fp.saved_up_offset, (const void *)(uintptr_t)(cam + FP_OFF_UP_OFFSET), sizeof fp.saved_up_offset);
+        fp.has_up_offset = 1;
+    }
+    if (offset[0] == 0 && offset[1] == 0 && offset[2] == 0) offset[1] = 1e-6f;
+    memcpy((void *)(uintptr_t)(cam + FP_OFF_UP_OFFSET), offset, sizeof offset);
+    memcpy(dir, f, sizeof f);
+    return 1;
+}
+
 static void restore_cam(uint64_t cam) {
     if (cam && fp.cam == cam && mem_guest_readable(cam + FP_OFF_EYE, FP_CAM_SPAN)) {
+        restore_up_offset(cam);
         double zeros[3] = {0.0, 0.0, 0.0};
         memcpy((void *)(uintptr_t)(cam + FP_OFF_EYE_OVERRIDE), zeros, sizeof zeros);
         memcpy((void *)(uintptr_t)(cam + FP_OFF_TARGET_OVERRIDE), zeros, sizeof zeros);
@@ -275,6 +343,7 @@ static void restore_cam(uint64_t cam) {
     fp.has_fov = 0;
     fp.has_znear = 0;
     fp.has_heading = 0;
+    fp.has_up_offset = 0;
     atomic_store_explicit(&fp_active_flag, 0, memory_order_relaxed);
 }
 
@@ -301,7 +370,7 @@ void first_person_on_orbit(uint64_t player_cam) {
 
 void first_person_yield(uint64_t cam) {
     if (fp.active || fp.cam || fp.lookat_dirty || fp.hidden_pcam) {
-        restore_cam(cam ? cam : fp.cam);
+        restore_cam(fp.cam ? fp.cam : cam);
     }
 }
 
@@ -309,7 +378,7 @@ void first_person_camera_hook(uint64_t cam) {
     FpCfg cfg = read_fp_cfg();
     int ctx = input_camera_context();
     if (!cfg.enabled || !fp_context_allows(ctx)) {
-        if (fp.active || fp.cam || fp.lookat_dirty || fp.hidden_pcam) restore_cam(cam);
+        first_person_yield(cam);
         return;
     }
     if (!mem_guest_readable(cam + FP_OFF_EYE, FP_CAM_SPAN)) return;
@@ -323,8 +392,9 @@ void first_person_camera_hook(uint64_t cam) {
         return;
 
     double head[3];
+    float pose[16];
     int used_bone = 0;
-    if (!fp_head_bone_pos(head, &used_bone)) {
+    if (!fp_head_bone_pos(head, &used_bone, pose)) {
         if (fp.active) restore_cam(cam);
         return;
     }
@@ -353,6 +423,16 @@ void first_person_camera_hook(uint64_t cam) {
         fp.has_znear = (znear > 0.001f && znear < 10.0f);
         fp.active = 1;
         atomic_store_explicit(&fp_active_flag, 1, memory_order_relaxed);
+    }
+
+    int locked = cfg.view == FP_VIEW_HEAD && used_bone && lock_to_head(cam, pose, dir);
+    if (locked) {
+        if (!fp.logged_lock) {
+            fp.logged_lock = 1;
+            rt_log("first_person: view locked to the head (forward %.2f %.2f %.2f)", dir[0], dir[1], dir[2]);
+        }
+    } else {
+        restore_up_offset(cam);
     }
 
     if (!fp.logged_bone && used_bone) {
@@ -420,10 +500,115 @@ void first_person_camera_hook(uint64_t cam) {
     }
 
     if (fp.has_znear) {
-        float zn = cfg.hide_player ? 0.08f : 0.25f;
+        // The hide leaves Link's hair locks, which hang in front of the face and swing on turns; a view locked to the
+        // face looks straight along them, so the lock clips the near 16 cm.
+        float zn = cfg.hide_player ? (locked ? 0.16f : 0.08f) : 0.25f;
         // Without the hide the larger near clip keeps Link's own face out of view; looking down the face is behind
         // the eye, so blend towards a small near clip that does not cut into the chest.
         zn += (FP_DOWN_ZNEAR - zn) * (float)down;
         memcpy((void *)(uintptr_t)(cam + FP_OFF_ZNEAR), &zn, sizeof zn);
     }
+}
+
+// Follow Link's facing (first_person_view = facing).
+//
+// The view is not taken over: the follow adds a small yaw to the game's own orbit each step (mouse_direct.c
+// orbit_angles), the same place the direct mouse turns it, so mouse and stick look, camera collision and the
+// drift-free first-person mount all keep working. The pull is an exponential ease toward Link's facing:
+//   - it scales with Link's horizontal speed (none while he stands, full from FOLLOW_FULL_MPS), so a player standing
+//     still can look around freely;
+//   - it waits FOLLOW_HOLD_S after the player turns the camera, so looking around while running is not fought;
+//   - it leaves a facing more than FOLLOW_MAX_DEG away alone: running back toward the camera would otherwise turn the
+//     view, which turns "back" with it, and the view would spin;
+//   - running sideways turns the view steadily toward that side, which is what steering by facing means here.
+// Link's facing is the actor's world rotation (Matrix33f, actor + 0x2c0, docs: notes first-person-anchors.md
+// section E), local +Z in world space; only its horizontal part is used.
+#define FOLLOW_MIN_MPS 0.4
+#define FOLLOW_FULL_MPS 2.0
+#define FOLLOW_HOLD_S 1.0
+#define FOLLOW_MAX_DEG 120.0
+#define FP_ACTOR_POS 0x2b4
+#define FP_ACTOR_ROT 0x2c0
+
+static struct {
+    uint64_t last_ns;
+    uint64_t hold_until_ns;
+    float last_pos[3];
+    int has_pos;
+    double speed;          // smoothed horizontal speed, m/s
+    int checked;           // the facing has been compared against the motion once (log)
+} follow;
+
+// Link's horizontal facing (unit x, z). 0 when the actor or its rotation is not readable.
+static int link_facing(uint64_t actor, double out[2]) {
+    float m[9];
+    if (!actor || !read_guest(actor + FP_ACTOR_ROT, m, sizeof m)) return 0;
+    // sead::Matrix33f is row-major: the local +Z axis in world space is column 2 (checked in game on 1.2.1: it agrees
+    // with Link's running direction at 1.00, row 2 at -0.93).
+    double fx = m[2], fz = m[8];
+    double len = sqrt(fx * fx + fz * fz);
+    if (!isfinite(len) || len < 0.2) return 0;   // facing straight up or down (or not a rotation)
+    out[0] = fx / len;
+    out[1] = fz / len;
+    return 1;
+}
+
+float first_person_follow_yaw(int player_turned, int game_drives) {
+    FpCfg cfg = read_fp_cfg();
+    uint64_t now = plat_now_ns();
+    double dt = follow.last_ns ? (double)(now - follow.last_ns) * 1e-9 : 0.0;
+    follow.last_ns = now;
+    if (!cfg.enabled || cfg.view != FP_VIEW_FACING || !fp.active || !fp.has_heading || !fp_context_allows(input_camera_context())) {
+        follow.has_pos = 0;
+        follow.speed = 0.0;
+        return 0.0f;
+    }
+    if (player_turned) follow.hold_until_ns = now + (uint64_t)(FOLLOW_HOLD_S * 1e9);
+
+    uint64_t actor = frame_player_actor();
+    float pos[3];
+    if (!actor || !read_guest(actor + FP_ACTOR_POS, pos, sizeof pos) || !isfinite(pos[0]) || !isfinite(pos[2])) {
+        follow.has_pos = 0;
+        return 0.0f;
+    }
+    // A step longer than 0.25 s (a pause, a load) or a jump over 5 m (a teleport) restarts the speed estimate.
+    if (follow.has_pos && dt > 1e-4 && dt < 0.25) {
+        double vx = pos[0] - follow.last_pos[0], vz = pos[2] - follow.last_pos[2];
+        double d = sqrt(vx * vx + vz * vz);
+        if (d < 5.0) {
+            double v = d / dt;
+            double a = 1.0 - exp(-dt / 0.15);   // speed smoothing, 150 ms
+            follow.speed += (v - follow.speed) * a;
+            double face[2];
+            if (!follow.checked && v > 2.5 && link_facing(actor, face)) {
+                // Once per session: how well the facing read agrees with the way Link runs (about 1 expected).
+                follow.checked = 1;
+                rt_log("first_person: follow reads Link's facing from his rotation; agreement with his motion %.2f",
+                       (face[0] * vx + face[1] * vz) / d);
+            }
+        } else {
+            follow.speed = 0.0;
+        }
+    } else {
+        follow.speed = 0.0;
+    }
+    memcpy(follow.last_pos, pos, sizeof pos);
+    follow.has_pos = 1;
+
+    if (game_drives || now < follow.hold_until_ns || dt <= 0.0 || dt > 0.25) return 0.0f;
+    double w = (follow.speed - FOLLOW_MIN_MPS) / (FOLLOW_FULL_MPS - FOLLOW_MIN_MPS);
+    if (w <= 0.0) return 0.0f;
+    if (w > 1.0) w = 1.0;
+    double face[2];
+    if (!link_facing(actor, face)) return 0.0f;
+    // Signed angle from the view's heading to Link's facing, positive when the facing is to the view's left. The left
+    // of a horizontal heading (x, z) with Y up is (z, -x); a positive orbit yaw turns the view left (the direct mouse
+    // turns right with a negative yaw: mouse_direct.c camera_input, angle[0] = -dx * ...).
+    double cx = fp.heading[0], cz = fp.heading[1];
+    double ahead = face[0] * cx + face[1] * cz;
+    double left = face[0] * cz - face[1] * cx;
+    double deg = atan2(left, ahead) * 180.0 / M_PI;
+    if (fabs(deg) > FOLLOW_MAX_DEG) return 0.0f;
+    double step = deg * w * (1.0 - exp(-dt / cfg.follow_s));
+    return isfinite(step) ? (float)step : 0.0f;
 }
