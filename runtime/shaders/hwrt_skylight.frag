@@ -148,8 +148,12 @@ void main() {
         // a cave it is dim already, and a surface that sees as little sky as the camera, a few metres from Link,
         // keeps it. What loses light is a place that sees less sky than the camera: the cave seen from outside, the
         // ground under an overhang. Nothing gains light. The floor keeps a camera in the dark from dividing by
-        // nothing.
+        // nothing, and under the floor the term fades out: a camera that sees no sky at all (deep in a cave whose
+        // walls the trace holds, rt_static_cache) stands where every surface sees as little, and without the fade
+        // 0 over the floor would take the game's cave light away a second time (measured in an ice cave near
+        // Hateno, 2026-12-18: the picture about 15 % darker).
         vis = clamp(vis / max(pc.r.w, 0.15), 0.0, 1.0);
+        vis = mix(1.0, vis, clamp(pc.r.w / 0.15, 0.0, 1.0));
         vis = mix(1.0, vis, clamp(pc.p.x, 0.0, 1.0));
         // An interior keeps the game's own light (the header has the reason)
         if (pc.g.y > 0.5)
