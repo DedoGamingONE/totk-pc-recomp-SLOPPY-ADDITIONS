@@ -158,9 +158,10 @@ The latest setup includes the features below. Each dated entry records what chan
   up to 0.2 ms of GPU time (RTX 4090) and 140 MB of VRAM. New test view `hwrt_debug = 21` shows what the
   rays find behind the camera. The ray-traced GI probe (`hwrt_gi`, a test feature) now sees this frame's geometry:
   its rays passed through everything but the cache before, so it read open sky everywhere.
-  The cache also judged what is in view from a point several metres away from the camera, so it kept too little
-  and skipped the wrong stretch of a ray near the picture's edges; it now tests the real view and holds about twice
-  as much of the scenery after a camera turn, at the same GPU cost.
+  The cache also judged what is in view from the wrong place, kilometres from the camera: everything counted as
+  in view while the camera faced the world's origin and nothing otherwise, so it stored scenery only now and then
+  and used it along the wrong stretch of a ray. It now tests the real view and holds about twice as much of the
+  scenery after a camera turn, at the same GPU cost.
 - **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
   material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
   durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from
