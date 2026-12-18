@@ -58,6 +58,7 @@ typedef struct Tex {
     uint64_t gpu_fence;           // fence of the submission that made that write (0: not recorded in one)
     uint64_t run_frame;           // mirrored: the frame of the newest GPU write
     uint8_t run;                  // frames in a row up to run_frame with a GPU write, counted up to WB_RUN
+    int wr_part;                  // vk_exec_part_mark of the first write of submission wr_fence (keep_shared)
     uint64_t wr_fence;            // any entry: newest submission recorded to write its image (render, copy, clear,
                                   // storage binding); ReadTexels waits for it instead of draining the replay queue
     uint64_t wr_seq;              // order of the newest GPU write into its image among all entries (gpu_written_seq),
@@ -368,6 +369,86 @@ static void init_image(Tex *e, VkCommandBuffer cb) {
     }
 }
 
+// A one-stream replay split into parts (vk_exec.c maybe_split) submits the upload batch ahead of the part being
+// recorded, but after the parts of the same submission already on the queue. A new image's first transition there
+// lands after what those parts rendered, not ahead of the whole submission as without parts: a new depth image is
+// cleared to zero there (init_image), and some drivers initialise compression metadata in the transition itself (AMD's
+// Windows driver zeroed 97% of a live RGBA16F 800x448 image that way). Both wipe the images sharing the new image's
+// pool memory. On a GTX 1080 Ti a half-resolution RGBA16F target rendered in one part and read in the next came back
+// with black blocks (issue #168); with no parts, or with that target in its own memory, it never did. At New Serenne
+// Stable with a part every 8 draws, an RTX 4090 saw 130 of 400 such images changed, the bytes zeroed.
+// So the transition keeps the content of the colour images at the same pool memory that the submission wrote: they
+// are copied out before it and back after it, in the same batch, which leaves them as the submission without parts
+// had them (its transition came before those writes). Images only earlier submissions wrote lose their content in
+// both cases, as before.
+enum { KEEP_MAX = 8 };
+typedef struct { Tex *t; VkBuffer buf; VkBufferImageCopy *rg; uint32_t n; } Kept;
+static uint64_t n_kept_imgs, n_kept_imgs_bytes;
+static volatile int32_t n_kept_logged;
+static int img_block(const Tex *e, int *bw, int *bh);
+
+static int keep_shared(Tex *e, VkCommandBuffer cb, Kept *kept) {
+    uint64_t fence = vk_exec_recording_fence();
+    int part = vk_exec_part_mark();
+    if (!e->bound_to || !fence || !part) return 0;
+    VkDevice dev = vk_ctx()->device;
+    VkMemoryRequirements rq;
+    vkGetImageMemoryRequirements(dev, e->pub.image, &rq);
+    uint64_t lo = e->pub.addr, hi = lo + rq.size, bytes = 0;
+    int n = 0;
+    for (uint32_t i = 0; i < by_key.cap && n < KEEP_MAX; i++) {
+        Tex *a = by_key.vals[i];
+        // first written in a part already on the queue: one first written in this part has that write after the
+        // batch, and may not have had its first transition yet when it was made in this part (alias_copy records it
+        // inline)
+        if (!a || a == e || a->bound_to != e->bound_to || a->wr_fence != fence || a->wr_part >= part || a->f.depth ||
+            a->f.stencil || a->pub.samples > 1)
+            continue;
+        VkMemoryRequirements ar;
+        vkGetImageMemoryRequirements(dev, a->pub.image, &ar);
+        if (a->pub.addr >= hi || a->pub.addr + ar.size <= lo) continue;
+        int bw, bh, bpb = img_block(a, &bw, &bh);
+        if (!bpb) continue;
+        uint32_t levels = a->pub.levels, layers = a->pub.layers ? a->pub.layers : 1, m = levels * layers, k = 0;
+        VkBufferImageCopy *rg = calloc(m, sizeof *rg);
+        if (!rg) rt_fatal("vk: out of memory for a kept image");
+        VkDeviceSize total = 0;
+        for (uint32_t lv = 0; lv < levels; lv++)
+            for (uint32_t ly = 0; ly < layers; ly++, k++) {
+                uint32_t w = mip(a->pub.width, lv), h = mip(a->pub.height, lv), z = mip(a->pub.depth, lv);
+                rg[k] = (VkBufferImageCopy){.bufferOffset = total, .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, lv, ly, 1},
+                                            .imageExtent = {w, h, z}};
+                total += ((VkDeviceSize)(w + bw - 1) / bw * ((h + bh - 1) / bh) * z * bpb + 15) & ~15ull;
+            }
+        VkBuffer buf = vk_exec_inline_buffer(total);   // freed when the submission is done
+        if (!buf) {
+            free(rg);
+            continue;
+        }
+        if (!n) barrier(cb, ALL_RW, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+        vkCmdCopyImageToBuffer(cb, a->pub.image, VK_IMAGE_LAYOUT_GENERAL, buf, m, rg);
+        kept[n++] = (Kept){a, buf, rg, m};
+        bytes += total;
+    }
+    if (n) {
+        n_kept_imgs += (uint64_t)n, n_kept_imgs_bytes += bytes;
+        const Tex *a = kept[0].t;
+        log_limited(&n_kept_logged, "texture %#llx (%ux%u fmt %#x) made after a part of its submission was submitted: "
+                    "kept %d images at its memory (%.2f MiB), the first %#llx (%ux%u fmt %#x)", (unsigned long long)e->pub.addr,
+                    e->pub.width, e->pub.height, e->t.d.format, n, bytes / 1048576.0, (unsigned long long)a->pub.addr,
+                    a->pub.width, a->pub.height, a->t.d.format);
+    }
+    return n;
+}
+
+static void keep_restore(VkCommandBuffer cb, Kept *kept, int n) {
+    if (!n) return;
+    barrier(cb, ALL_RW, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    for (int i = 0; i < n; i++)
+        vkCmdCopyBufferToImage(cb, kept[i].buf, kept[i].t->pub.image, VK_IMAGE_LAYOUT_GENERAL, kept[i].n, kept[i].rg);
+    barrier(cb, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, ALL_RW);
+}
+
 // The first transition of a new image, in the upload batch, which runs ahead of the submission being recorded. A chunk
 // of a chunked replay records it into its own command buffer at its op instead when the image is bound into pool
 // memory: the chunks before it may be on the GPU already, and a clear of the new image (its depth) there would land on
@@ -382,7 +463,12 @@ static void init_new(Tex *e) {
         vk_exec_inline_end(reopen);
         return;
     }
-    init_image(e, vk_upload_begin());
+    cb = vk_upload_begin();
+    Kept kept[KEEP_MAX];
+    int n = keep_shared(e, cb, kept);
+    init_image(e, cb);   // its first barrier waits for the copies out
+    keep_restore(cb, kept, n);
+    for (int i = 0; i < n; i++) free(kept[i].rg);
     vk_upload_end();
 }
 
@@ -1769,7 +1855,7 @@ void vk_texture_gpu_written(const tex_t *t) {
         e->pub.gpu_owned = 1;
         e->wr_seq = ++gpu_written_seq;
         uint64_t f = vk_exec_recording_fence();
-        if (f > e->wr_fence) e->wr_fence = f;
+        if (f > e->wr_fence) e->wr_fence = f, e->wr_part = vk_exec_part_mark();
         if (e->pub.mirrored) {
             e->gpu_dirty = 1;
             storage_rewritten(e, 0, &e->gpu_gen);   // CPU writes up to here are older than this render
@@ -2051,10 +2137,11 @@ void vk_texture_new_submit(void) {
     uint64_t f = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) / 60;
     if ((rt_trace & RT_TRACE_PERF) && f != log_at && tex_alias > 0) {
         log_at = f;
-        rt_log("perf: frame %llu: texture aliases: content copied %llu, filled from storage %llu, left uninitialised %llu",
+        rt_log("perf: frame %llu: texture aliases: content copied %llu, filled from storage %llu, left uninitialised %llu; "
+               "images kept over a new image's first transition after a part %llu (%.2f MiB)",
                (unsigned long long)f * 60, (unsigned long long)n_alias_copied, (unsigned long long)n_alias_upload,
-               (unsigned long long)n_alias_uninit);
-        n_alias_copied = n_alias_upload = n_alias_uninit = 0;
+               (unsigned long long)n_alias_uninit, (unsigned long long)n_kept_imgs, n_kept_imgs_bytes / 1048576.0);
+        n_alias_copied = n_alias_upload = n_alias_uninit = n_kept_imgs = n_kept_imgs_bytes = 0;
         rt_log("perf: frame %llu: texture re-uploads %llu (%.1f MiB, %.2f ms), after WriteTexels %llu (%.1f MiB, %.2f ms)",
                (unsigned long long)f * 60, (unsigned long long)ru_n, ru_bytes / 1048576.0, ru_ns / 1e6,
                (unsigned long long)ru_wt_n, ru_wt_bytes / 1048576.0, ru_wt_ns / 1e6);
@@ -2755,7 +2842,7 @@ void vk_texture_storage_bound_locked(const VkTexImage *img) {
     uint64_t f = vk_exec_recording_fence();
     // A storage write between renders would make the saved render stale even after the next draw advances wr_fence.
     if (e->eager && e->eager->value < f) e->eager->gen = 0;
-    if (f > e->wr_fence) e->wr_fence = f;
+    if (f > e->wr_fence) e->wr_fence = f, e->wr_part = vk_exec_part_mark();
 }
 
 // The same for a caller that does not hold the texture lock (vk_contact.c vk_contact_exec: a compute pass writes the
