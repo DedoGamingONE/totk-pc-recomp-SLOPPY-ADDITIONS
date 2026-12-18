@@ -1545,6 +1545,11 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Свет, который освещённые солнцем земля и стены передают тому, что рядом; его собирают световые зонды вокруг камеры. 100 % — физически верное количество, на открытом воздухе оно едва заметно; более высокие значения его усиливают. 0 % отключает эффект. Применяется сразу.",
     [UI_MENU_RT_LIGHTS] = "Тени от размещённых источников",
     [UI_MENU_RT_LIGHTS_DESC] = "Размещённые источники света отбрасывают тени с трассировкой лучей, которые доходят до самого источника, вместо коротких контактных теней, рассчитанных по изображению. Применяется сразу.",
+    [UI_MENU_TP_HEAP_OK] = "При этом запуске память для текстур получила все запрошенные %llu МиБ.",
+    [UI_MENU_TP_HEAP_SHORT] = "При этом запуске память для текстур получила %llu из запрошенных %llu МиБ: не хватает %llu МиБ. Из-за текстур, которые не помещаются, игра снова и снова запускает Кровавую Луну.",
+    [UI_MENU_TP_SHORT_BUDGET] = "Разрешение, карта теней и дальность травы не оставляют больше места. Уменьшите один из этих параметров и перезапустите игру.",
+    [UI_MENU_TP_SHORT_SLIDER] = "«Дополнительная память для текстур» больше 0, и её предел урезал и собственный запрос пакета. Установите 0 и перезапустите игру.",
+    [UI_MENU_TP_SHORT_POOL32] = "Это максимум для версии игры 1.2.1: 6400 МиБ, так как распределитель памяти текстур в игре достаёт только до 8 ГиБ. С TOTK_POOL64_PATCH=0 вся память текстур остаётся ниже 4 ГиБ (3072 МиБ с ZGW, 3584 МиБ без него).",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3116,6 +3121,11 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Luz que o chão e as paredes iluminados pelo sol passam para o que está perto, coletada por sondas de luz ao redor da câmera. 100 % é a quantidade física, que é sutil ao ar livre; valores maiores a exageram. 0 % desativa. Aplica na hora.",
     [UI_MENU_RT_LIGHTS] = "Sombras das luzes posicionadas",
     [UI_MENU_RT_LIGHTS_DESC] = "As luzes posicionadas projetam sombras com traçado de raios que chegam até a própria luz, em vez das sombras de contato curtas calculadas a partir da imagem. Aplica na hora.",
+    [UI_MENU_TP_HEAP_OK] = "Nesta inicialização, a memória de texturas recebeu todos os %llu MiB solicitados.",
+    [UI_MENU_TP_HEAP_SHORT] = "Nesta inicialização, a memória de texturas recebeu %llu dos %llu MiB solicitados: faltam %llu MiB. Texturas que não cabem fazem o jogo iniciar a Lua de Sangue repetidas vezes.",
+    [UI_MENU_TP_SHORT_BUDGET] = "A resolução, o mapa de sombras e o alcance da grama não deixam mais espaço. Reduza um deles e reinicie.",
+    [UI_MENU_TP_SHORT_SLIDER] = "“Memória extra para texturas” está acima de 0, e o limite dela também cortou a solicitação do próprio pacote. Defina-a como 0 e reinicie.",
+    [UI_MENU_TP_SHORT_POOL32] = "Este é o máximo que o jogo 1.2.1 consegue dar: 6400 MiB, pois o alocador de memória de texturas do jogo só alcança 8 GiB. Com TOTK_POOL64_PATCH=0, toda a memória de texturas fica abaixo de 4 GiB (3072 MiB com ZGW, 3584 MiB sem).",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -4560,12 +4570,12 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "Die vollständige Version 1.0 wurde nicht gefunden. Laden Sie sie auf Nexus Mods herunter, nachdem Sie sich kostenlos registriert haben, und importieren Sie dann die hier heruntergeladene Datei.",
     [UI_MENU_TP_HD_OFF] = "Installiert als „%s“, deaktiviert. Aktivieren Sie es unten.",
     [UI_MENU_TP_HD_ON] = "Installiert als „%s“ und aktiviert. Fordert %llu MiB Speicherplatz für Texturen an.",
-    [UI_MENU_TP_HEAP] = "Zusätzlicher Texturhaufen",
+    [UI_MENU_TP_HEAP] = "Zusätzlicher Texturspeicher",
     [UI_MENU_TP_HEAP_DESC] = "0 verwendet die höchste von einem aktivierten Paket angeforderte Speichererhöhung. Setzen Sie einen höheren Wert, um mehr Speicherplatz für Texturen zu reservieren. Das Spiel kann bis zu doppelt so viel zusätzlichen Speicher belegen. Stellen Sie den Wert wieder auf 0, wenn Sie dies nicht mehr benötigen.",
     [UI_MENU_TP_IMPORT] = "Ein heruntergeladenes Paket importieren.",
     [UI_MENU_TP_IMPORT_DESC] = "Wählen Sie das Archiv des Pakets aus (.zip, .7z oder .rar). Es wird in den Ordner „mods“ entpackt und als eigenständiges Mod installiert. Stellen Sie etwa 8,1 GiB freien Speicherplatz für das vollständige 4K-Paket bereit. Ihre anderen Mods bleiben unverändert. Das Paket wird beim nächsten Start geladen.",
     [UI_MENU_TP_INSTALLED_GROUP] = "Installierte Texturpakete",
-    [UI_MENU_TP_MEMORY_GROUP] = "Gedächtnis",
+    [UI_MENU_TP_MEMORY_GROUP] = "Speicher",
     [UI_MENU_TP_MEMORY_NOTE] = "Ein 4K-Paket benötigt etwa 7 GB mehr Arbeitsspeicher und deutlich mehr Videospeicher. Durch die Texturkomprimierung werden die Texturen auf ein Viertel des Videospeichers reduziert.",
     [UI_MENU_TP_NONE] = "Kein Paket gefunden. Ein Texturpaket enthält TexToGo-Texturen und eine Heap-Tabelle, die den Textur-Heap erweitert, ähnlich wie die Pakete, die für die 8-GB-Speicheroption der Emulatoren erstellt wurden.",
     [UI_MENU_TP_OVERRIDDEN] = "Andere Mods wurden beim Start des Programms vor den Dateien vom Typ %u geladen. Weitere Informationen finden Sie unter „Mods“.",
@@ -4878,6 +4888,11 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Licht, das sonnenbeschienener Boden und Wände an ihre Umgebung weitergeben, gesammelt von Lichtsonden rund um die Kamera. 100 % ist die physikalische Menge, die im Freien dezent ausfällt; höhere Werte übertreiben sie. 0 % schaltet es aus. Wirkt sofort.",
     [UI_MENU_RT_LIGHTS] = "Schatten platzierter Lichter",
     [UI_MENU_RT_LIGHTS_DESC] = "Platzierte Lichter werfen Raytracing-Schatten, die bis zum Licht selbst reichen, statt der kurzen Kontaktschatten, die aus dem Bild berechnet werden. Wirkt sofort.",
+    [UI_MENU_TP_HEAP_OK] = "Bei diesem Start hat der Texturspeicher alle angeforderten %llu MiB erhalten.",
+    [UI_MENU_TP_HEAP_SHORT] = "Bei diesem Start hat der Texturspeicher %llu der angeforderten %llu MiB erhalten: %llu MiB fehlen. Texturen, die nicht hineinpassen, lassen das Spiel seinen Blutmond immer wieder auslösen.",
+    [UI_MENU_TP_SHORT_BUDGET] = "Auflösung, Schattenkarte und Grasreichweite lassen keinen Platz mehr. Verringern Sie eine davon und starten Sie neu.",
+    [UI_MENU_TP_SHORT_SLIDER] = "„Zusätzlicher Texturspeicher“ steht über 0, und seine Grenze hat auch die eigene Anforderung des Pakets gekürzt. Stellen Sie ihn auf 0 und starten Sie neu.",
+    [UI_MENU_TP_SHORT_POOL32] = "Mehr kann Spielversion 1.2.1 nicht geben: 6400 MiB, da die Texturspeicherverwaltung des Spiels nur bis 8 GiB reicht. Mit TOTK_POOL64_PATCH=0 bleibt der gesamte Texturspeicher unter 4 GiB (3072 MiB mit ZGW, 3584 MiB ohne).",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -6348,7 +6363,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "Le fichier complet de la version 1.0 n’a pas été détecté. Téléchargez-le sur Nexus Mods en créant un compte gratuit, puis importez le fichier que vous avez téléchargé.",
     [UI_MENU_TP_HD_OFF] = "Installé sous le nom \"%s\", désactivé. Activez-le en cliquant sur le bouton ci-dessous.",
     [UI_MENU_TP_HD_ON] = "Installé sous le nom \"%s\" et activé. Demande %llu Mio pour les textures.",
-    [UI_MENU_TP_HEAP] = "Grande quantité de matière texturée.",
+    [UI_MENU_TP_HEAP] = "Mémoire de textures supplémentaire",
     [UI_MENU_TP_HEAP_DESC] = "0 correspond à l’augmentation maximale demandée par un ensemble de textures activé. Définissez une valeur plus élevée pour réserver plus d’espace pour les textures. Le jeu peut allouer jusqu’à deux fois cette quantité de mémoire supplémentaire. Revenez à 0 lorsque vous n’en avez plus besoin.",
     [UI_MENU_TP_IMPORT] = "Importer un ensemble de fichiers téléchargé.",
     [UI_MENU_TP_IMPORT_DESC] = "Sélectionnez l’archive du pack (.zip, .7z ou .rar). Elle sera décompressée dans le dossier des mods et installée comme un mod distinct. Prévoyez environ 8,1 Go d’espace libre pour installer le pack 4K complet. Vos autres mods resteront tels quels. Le pack sera chargé au prochain démarrage du jeu.",
@@ -6666,4 +6681,9 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Lumière que le sol et les murs éclairés par le soleil renvoient vers ce qui les entoure, recueillie par des sondes de lumière autour de la caméra. 100 % est la quantité physique, discrète en extérieur ; des valeurs plus élevées l’exagèrent. 0 % la désactive. S’applique immédiatement.",
     [UI_MENU_RT_LIGHTS] = "Ombres des lumières placées",
     [UI_MENU_RT_LIGHTS_DESC] = "Les lumières placées projettent des ombres en ray tracing qui vont jusqu’à la lumière elle-même, au lieu des courtes ombres de contact calculées à partir de l’image. S’applique immédiatement.",
+    [UI_MENU_TP_HEAP_OK] = "À ce démarrage, la mémoire de textures a obtenu la totalité des %llu Mio demandés.",
+    [UI_MENU_TP_HEAP_SHORT] = "À ce démarrage, la mémoire de textures a obtenu %llu des %llu Mio demandés : il manque %llu Mio. Les textures qui n’y tiennent pas font relancer la Lune de sang au jeu encore et encore.",
+    [UI_MENU_TP_SHORT_BUDGET] = "La résolution, la carte d’ombres et la portée de l’herbe ne laissent plus de place. Baissez l’un de ces réglages et redémarrez.",
+    [UI_MENU_TP_SHORT_SLIDER] = "« Mémoire de textures supplémentaire » est au-dessus de 0, et sa limite a aussi réduit la demande propre de l’ensemble de textures. Réglez-la sur 0 et redémarrez.",
+    [UI_MENU_TP_SHORT_POOL32] = "C’est le maximum que la version 1.2.1 du jeu peut offrir : 6400 Mio, car l’allocateur de mémoire de textures du jeu ne va que jusqu’à 8 Gio. Avec TOTK_POOL64_PATCH=0, toute la mémoire de textures reste sous 4 Gio (3072 Mio avec ZGW, 3584 Mio sans).",
 };
