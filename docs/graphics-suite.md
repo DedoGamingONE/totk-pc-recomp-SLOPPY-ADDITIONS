@@ -349,7 +349,13 @@ is too coarse for.
   little, and a closed room in Hateno came out about a fifth darker than the game lights it. The game marks the places
   it lights as an interior in a small mask its lighting pass reads (`vk_pass_is_interior_mask`: one RGBA8 pass at an
   eighth of the size, green 1 inside and 0 at the view out of a window), and the pass leaves the ambient light of
-  those pixels as the game has it. The mask is 0 in the open, in a cave and in the Depths, where nothing changes.
+  those pixels as the game has it. The mask's green is 0 in the open, in a cave and in the Depths, where nothing
+  changes. Caves have their own mark in the same mask, blue (1 inside, 0 at the view out of the mouth with a soft
+  edge), and it is not used on purpose: a cave keeps the darker look ray tracing gives it (the user's decision,
+  2026-12-18). In an ice cave east of Hateno the picture is 2 to 5 % darker at Low, 13 to 18 % at Medium and 15 to
+  22 % at High than with ray tracing off, the most looking out of the mouth (cache off; runs differ by 3 to 5 %);
+  with `hwrt_sky = 0` Medium is still 12 % darker looking in, so most of it is the ray-traced ambient occlusion,
+  and holding the sky light back by the blue mark changed nothing measurable there.
   It is looked for at an eighth of the size, as the open world draws it; the Lightning Temple's lighting reads one
   of a sixteenth, all 0 in the hall checked, which is not looked for. The mask and the lamp image are drawn once a
   frame and are kept when the game draws more of its G-buffer after the lighting pass and lights a second time
