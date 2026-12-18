@@ -1574,6 +1574,9 @@ site world_time_hold main 68c15c bd403e69 1e2703e9   # ldr s9, [x19, #0x3c] -> f
 # outfits through GameData, as the inventory does.
 set armor_sets TOTK_ARMOR_SETS 0
 site armor_sets main b9e5fc aa1303e0 94bd0619   # mov x0, x19 (the sead main loop at 0xb9e5e8) -> page+0xe60
+# The needed resistance levels (patches-v121.txt): found by the too-hot check's shape (fmov s1, #20.0 ... cset w0, gt,
+# main+0x72b054), whose caller's level loops store heat at x26 + 0xa68 (main+0x7244d0) and cold at x26 + 0xa6c.
+site armor_sets main 724514 b90a6f58 94ceee5b   # str w24, [x26, #0xa6c] -> bl page+0xe80
 
 # Full set bonus (patches-v121.txt): the 1.4.3 ArmorParam reader is main+0x9fc004 (found by its "ActivateSetBonus"
 # field name; the same field offsets, this+0x16c), and every path ends at the same `mov w0, w21` with x20 = the param.

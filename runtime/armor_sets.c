@@ -3,13 +3,14 @@
 //
 // What Link wears (head, body, legs) is saved as one of nine sets and put on again with one key or controller combo
 // (TOTK_ARMOR_NEXT_KEY / _PAD, input.c), which steps to the next saved set; TOTK_ARMOR_BACK_KEY / _PAD puts back the
-// outfit worn before the last change, so pressing it twice swaps between two outfits. A set can go on by itself while
-// Link is in the Depths (below DEPTHS_Y) and the outfit before it comes back when he leaves, unless the player changed
-// clothes in between. The menu (ui/menu.cpp) saves, names, wears and clears sets; the overlay lists them with their
+// outfit worn before the last change, so pressing it twice swaps between two outfits. A set can go on by itself in a
+// situation: in the Depths (below DEPTHS_Y), where it is too cold or too hot for Link without protection, or at night
+// (NIGHT_FROM to NIGHT_TO); the outfit before comes back when the situation ends, unless the player changed clothes
+// in between. The menu (ui/menu.cpp) saves, names, wears and clears sets; the overlay lists them with their
 // defense, effects and set bonus (armor_data.c) and marks pieces no longer in the inventory.
 //
 // Sets are stored by actor name in <profile>/armor-sets.txt, one line a set:
-//   <n> <head> <upper> <lower> <auto> <name...>          ("." an empty part or no name; auto: never or depths)
+//   <n> <head> <upper> <lower> <auto> <name...>   ("." an empty part or no name; auto: never, depths, cold, hot, night)
 // The profile is the player's: TotK keeps one playthrough per user, its save slots being snapshots of it, so the sets
 // go with the profile rather than a slot.
 //
@@ -48,7 +49,9 @@
 #define WAIT_FRAMES 60      // a queued write that has not landed by then is given up
 #define DEPTHS_Y -250.f     // below this height Link is in the Depths (their ground lies between y -1898 and -296;
                             // the surface's lowest placements sit near y 44: runtime/map_travel.c stamp_height)
-#define AUTO_HOLD_NS 2000000000ull   // a place counts after Link has been in it, or out of it, this long
+#define AUTO_HOLD_NS 2000000000ull   // a situation counts after it has held, or ended, this long
+#define NIGHT_FROM (21 * 3600)       // night, in the game's seconds since midnight: 21:00 to 5:00
+#define NIGHT_TO (5 * 3600)
 
 static const uint32_t part_hash[ARMOR_PARTS] = {0x05777012, 0xedb97ebf, 0xeecbbe92};
 
@@ -56,6 +59,8 @@ static const uint32_t part_hash[ARMOR_PARTS] = {0x05777012, 0xedb97ebf, 0xeecbbe
 // of runtime/map_travel.c, m1_wear.c and inv_cam.c, whose addresses these share where they overlap).
 static const struct ArmorGame {
     uint64_t pouch_mgr, gmd_slot, get_struct, get_int, element, get_string, set_int, eu_reread;
+    uint64_t world_slot;   // the world manager pointer (runtime/world_env.c): +0x98 its time manager
+    int temp_base, temp_value, heat_off, cold_off;   // the temperature site's registers and fields (host_temperature)
 } g143 = {
     0x3a81678,   // pouch_mgr: the pouch manager pointer
     0x395dff0,   // gmd_slot: the GameData manager pointer
@@ -65,8 +70,11 @@ static const struct ArmorGame {
     0x06e8e88,   // get_string(mgr, out, handle, hash)
     0x016fdcc,   // set_int(mgr, value, handle, hash): queued
     0x0c4a5f4,   // eu_reread(EquipmentUser, slot): put on what GameData says for that slot
+    0x3a83968,   // world_slot
+    26, 24, 0xa68, 0xa6c,
 }, g121 = {
     0x46cbc98, 0x462e3d8, 0x080e6c4, 0x0882864, 0x0942fe8, 0x0d44600, 0x080eb0c, 0x117e3dc,
+    0x46cdf78, 20, 8, 0xa20, 0xa24,
 };
 static const struct ArmorGame *game;
 #define G(a) (MOD_MAIN_BASE + (a))
@@ -82,7 +90,7 @@ static _Atomic int want_next, want_back, want_refresh = 1;
 static _Atomic int want_wear = -1, want_save = -1;
 static _Atomic uint64_t shown_ns;
 
-static const char *const auto_word[ARMOR_AUTO_COUNT] = {"never", "depths"};
+static const char *const auto_word[ARMOR_AUTO_COUNT] = {"never", "depths", "cold", "hot", "night"};
 
 static void derive_locked(void);
 
@@ -419,12 +427,50 @@ static int next_set(void) {
     return pick;
 }
 
-// ---- wearing by place: one place so far, the Depths
+// ---- wearing by situation: the Depths, cold, heat, night
+//
+// Temperature: the player's update works out, every frame, the lowest heat and cold resistance level at which Link
+// would not suffer where he stands (1.2.1 main+0xb74c94: a loop over the levels with the game's too-hot and too-cold
+// checks main+0xb7d174 / 0xb7d0b0, which compare the temperature at Link with each level's limit), and stores them:
+// heat at +heat_off, cold at +cold_off of the object in temp_base (1.2.1 main+0xb77780 / 0xb777bc, x20 + 0xa20 /
+// 0xa24; 1.4.3 main+0x7244d0 / 0x724514, x26 + 0xa68 / 0xa6c). They depend on the place, the weather and the hour,
+// not on what Link wears, so a set put on for the cold does not end the cold. The cold store comes second: the patch
+// set armor_sets turns it into a call to host_temperature (page+0xe80), which stores and keeps both values. Heat 0 is
+// comfortable (also where no level helps, a case of fire, not of heat); cold counts its levels from 1, so 1 is
+// comfortable and 0 means no level helps.
+static _Atomic int temp_heat = -1, temp_cold = -1;
+static _Atomic uint64_t temp_ns;   // when the values were last stored (they stop while the game is paused)
+
+static void host_temperature(Cpu *c) {
+    if (!game) return;
+    uint64_t base = c->x[game->temp_base];
+    uint32_t cold = (uint32_t)c->x[game->temp_value];
+    *(volatile uint32_t *)(uintptr_t)(base + game->cold_off) = cold;   // the replaced instruction
+    int heat = *(volatile int32_t *)(uintptr_t)(base + game->heat_off);
+    int was_heat = atomic_exchange(&temp_heat, heat), was_cold = atomic_exchange(&temp_cold, (int)cold);
+    atomic_store(&temp_ns, plat_now_ns());
+    if (was_heat != heat || was_cold != (int)cold) rt_log("armor sets: Link would need heat level %d, cold level %d", heat, (int)cold);
+}
+
+// The hour: the time manager (world +0x98) keeps the time of day at +0x28, in seconds since midnight; it moves a game
+// minute a second. -1 when there is no world.
+static int day_seconds(void) {
+    uint64_t w = LD64(G(game->world_slot));
+    if (w < 0x1000000 || !mem_guest_readable(w + 0x98, 8)) return -1;
+    uint64_t tm = LD64(w + 0x98);
+    if (tm < 0x1000000 || !mem_guest_readable(tm + 0x28, 4)) return -1;
+    float s;
+    memcpy(&s, (void *)(uintptr_t)(tm + 0x28), 4);
+    return s >= 0 && s < 86400.f ? (int)s : -1;
+}
+
 static struct {
-    int in, set;                          // Link is in the place (settled), the set put on for it (-1 none)
-    uint64_t since;                       // the reading last differed from `in`
-    char before[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the set
-} place = {.set = -1};
+    int in, set;                          // the situation in force (settled; ARMOR_AUTO_NEVER none), the set put on for it
+    int seen;                             // the situation last read, waiting to hold AUTO_HOLD_NS
+    uint64_t since;                       // when `seen` was first read
+    char before[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the first set put on
+    char after[ARMOR_PARTS][ARMOR_ACTOR];    // what the set left on: its pieces Link has, the other parts as they were
+} place = {.in = ARMOR_AUTO_NEVER, .set = -1, .seen = ARMOR_AUTO_NEVER};
 
 static int auto_set(int when) {
     int d = -1;
@@ -435,44 +481,98 @@ static int auto_set(int when) {
     return d;
 }
 
-// Link's place, from his height; -1 unknown (no save loaded, a menu or a loading screen)
-static int in_depths(void) {
-    float xyz[3];
+static int any_auto(void) {
+    for (int w = ARMOR_AUTO_DEPTHS; w < ARMOR_AUTO_COUNT; w++)
+        if (auto_set(w) >= 0) return 1;
+    return 0;
+}
+
+// Whether a situation holds now; -1 unknown
+static int holds(int when) {
+    switch (when) {
+    case ARMOR_AUTO_DEPTHS: {
+        float xyz[3];
+        if (!frame_step_player_pos(xyz)) return -1;
+        const char *test = cfg_get("TOTK_ARMOR_DEPTHS_Y");   // for tests: another height (totk.ini.example)
+        return xyz[1] < (test && *test ? strtof(test, NULL) : DEPTHS_Y);
+    }
+    case ARMOR_AUTO_COLD:
+    case ARMOR_AUTO_HOT: {
+        if (plat_now_ns() - atomic_load(&temp_ns) > 1000000000ull) return -1;   // not stored for a second
+        return when == ARMOR_AUTO_COLD ? atomic_load(&temp_cold) >= 2 : atomic_load(&temp_heat) >= 1;
+    }
+    case ARMOR_AUTO_NIGHT: {
+        int s = day_seconds();
+        return s < 0 ? -1 : s >= NIGHT_FROM || s < NIGHT_TO;
+    }
+    }
+    return 0;
+}
+
+// The situation that wins now among those a set waits for (ARMOR_AUTO_NEVER: none); -1 unknown (no save loaded, a
+// menu or a loading screen)
+static int situation(void) {
     char scr[48];
     uint64_t node;
     if (frame_step_world_us() < 0 || menu_ui_focus(scr, sizeof scr, &node) || menu_ui_open("LoadingFade_00") ||
-        menu_ui_open("EventFade_00") || !menu_ui_open("PlayerStatus_00") || !frame_step_player_pos(xyz))
+        menu_ui_open("EventFade_00") || !menu_ui_open("PlayerStatus_00"))
         return -1;
-    const char *test = cfg_get("TOTK_ARMOR_DEPTHS_Y");   // for tests: another height (totk.ini.example)
-    return xyz[1] < (test && *test ? strtof(test, NULL) : DEPTHS_Y);
+    for (int w = ARMOR_AUTO_DEPTHS; w < ARMOR_AUTO_COUNT; w++) {
+        if (auto_set(w) < 0) continue;
+        int h = holds(w);
+        if (h < 0) return -1;
+        if (h) return w;
+    }
+    return ARMOR_AUTO_NEVER;
+}
+
+static const char *situation_name(int when) {
+    static const char *const words[ARMOR_AUTO_COUNT] = {"no situation", "the Depths", "the cold", "the heat", "the night"};
+    return when >= 0 && when < ARMOR_AUTO_COUNT ? words[when] : "?";
 }
 
 static void place_step(Cpu *c, const Ctx *x) {
-    int now = in_depths();
+    int now = situation();
     uint64_t t = plat_now_ns();
-    if (now < 0 || now == place.in) {
-        place.since = t;
-        return;
-    }
-    if (t - place.since < AUTO_HOLD_NS) return;
-    place.in = now, place.since = t;
-    if (now) {
-        int d = auto_set(ARMOR_AUTO_DEPTHS);
-        if (d < 0) return;
-        look(c, x, 1);   // the outfit as it is now, to come back to
+    if (now < 0) return;   // unknown: nothing changes, and the time held so far stands
+    if (now != place.seen) place.seen = now, place.since = t;
+    if (now == place.in || t - place.since < AUTO_HOLD_NS) return;
+    int was = place.in;
+    place.in = now;
+    // The player changed clothes since the set went on when Link no longer wears what it left on. That outfit, not
+    // the set itself, is the measure: a set piece Link does not have stays as it was (wear), so a set worn only in
+    // part is still the set the situation put on.
+    int changed = 0;
+    if (place.set >= 0) {
+        look(c, x, 1);
         plat_mutex_lock(&lock);
-        memcpy(place.before, state.worn, sizeof place.before);
+        changed = memcmp(state.worn, place.after, sizeof place.after) != 0;
         plat_mutex_unlock(&lock);
-        rt_log("armor sets: Link is in the Depths");
-        wear_set(c, x, d);
+    }
+    if (now != ARMOR_AUTO_NEVER) {
+        int d = auto_set(now);
+        if (place.set < 0 || changed) {   // the outfit as it is now, to come back to
+            look(c, x, 1);
+            plat_mutex_lock(&lock);
+            memcpy(place.before, state.worn, sizeof place.before);
+            plat_mutex_unlock(&lock);
+        }
+        rt_log("armor sets: %s begins%s", situation_name(now), was != ARMOR_AUTO_NEVER ? " (after another)" : "");
+        if (d >= 0 && d != place.set) {
+            look(c, x, 1);
+            plat_mutex_lock(&lock);
+            for (int p = 0; p < ARMOR_PARTS; p++) {
+                const char *piece = state.sets[d].set.actor[p];
+                snprintf(place.after[p], ARMOR_ACTOR, "%s", piece[0] && list_find(piece) >= 0 ? piece : state.worn[p]);
+            }
+            plat_mutex_unlock(&lock);
+            wear_set(c, x, d);
+        }
         place.set = d;
     } else if (place.set >= 0) {
         // back to the outfit before, unless the player changed clothes since
-        plat_mutex_lock(&lock);
-        int still = place.set == state.current;
-        plat_mutex_unlock(&lock);
-        rt_log("armor sets: Link left the Depths%s", still ? "" : "; the outfit was changed meanwhile and stays");
-        if (still) wear(c, x, place.before, "the outfit before the Depths");
+        rt_log("armor sets: %s ended%s", situation_name(was), changed ? "; the outfit was changed meanwhile and stays" : "");
+        if (!changed) wear(c, x, place.before, "the outfit before");
         place.set = -1;
     }
 }
@@ -488,7 +588,7 @@ static void host_frame(Cpu *c) {
         next = atomic_exchange(&want_next, 0), go_back = atomic_exchange(&want_back, 0);
         wear_d = atomic_exchange(&want_wear, -1), save_d = atomic_exchange(&want_save, -1);
         refresh = atomic_exchange(&want_refresh, 0);
-        places = !(frame % 15) && (place.set >= 0 || auto_set(ARMOR_AUTO_DEPTHS) >= 0);
+        places = !(frame % 15) && (place.set >= 0 || any_auto());
         if (!next && !go_back && wear_d < 0 && save_d < 0 && !refresh && !places) return;
     }
     uint64_t keep[19];   // the loop's next instructions still use x8 and the others
@@ -550,6 +650,7 @@ __attribute__((constructor)) static void armor_sets_register(void) {
     if (!game) return;
     rt_register_host(RT_PATCH_PAGE + 0xe60, host_frame);
     rt_register_host(RT_PATCH_PAGE + 0xe70, host_set_bonus);
+    rt_register_host(RT_PATCH_PAGE + 0xe80, host_temperature);
 }
 
 #else
