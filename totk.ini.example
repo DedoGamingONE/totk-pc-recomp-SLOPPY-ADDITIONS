@@ -566,7 +566,8 @@
 # world_light_color = warm           # warm, white, cool, red, green, blue or purple
 # world_light_brightness = 100       # percent, 10 to 400; at 100 the ground under the light is about sunlit
 # world_light_radius = 10            # how far it shines, in metres, 2 to 30
-# world_light_shadows = 1            # short shadows behind what is on screen
+# world_light_shadows = 1            # short shadows behind what is on screen; with hardware ray tracing on (hwrt),
+#                                    # real shadows as far as the light reaches too (hwrt_lights)
 # world_lights_debug = 0             # 1 = the lights alone
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
@@ -595,8 +596,18 @@
 # scenery_cloud_speed = 100          # 0 to 400: 0 stops the clouds
 # scenery_cloud_high = 0             # 1 raises the cloud layer so clouds drift past the sky islands
 
-# Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in, restart required):
-# hwrt = off                         # off, rtao, shadows, both (requires restart; zero overhead when off)
+# Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in).
+
+# The level the menu's "Hardware ray tracing" row shows. The menu writes it and the game does not read it: a level is
+# a combination of the three settings below, and the menu names the one they add up to (custom when none). To pick
+# a level by hand, write its settings:
+#   low     hwrt = shadows, hwrt_sky = 0,  rtgi = 0     sun shadows with contact detail, shadows for placed lights
+#   medium  hwrt = both,    hwrt_sky = 60, rtgi = 0     adds ambient occlusion and the sky visibility
+#   high    hwrt = both,    hwrt_sky = 60, rtgi = 100   adds the bounce light
+# rt_preset = off                    # off, low, medium, high, custom
+# hwrt = off                         # off, rtao, shadows, both. Ray tracing is set up when the game starts: turning it
+#                                    # on from off needs a restart, after which the four values switch live (off idles
+#                                    # it). Zero overhead when off at start
 # hwrt_strength = 100                # 0 to 150 % (live)
 # hwrt_softness = 35                 # 0 to 100 % sun penumbra softness (live)
 # hwrt_shadow_dist = 60              # how far, in metres along the sun direction, a shadow ray looks for a caster
@@ -618,7 +629,37 @@
 #                                    # no geometry there), 12=temporal reprojection offset, 13=history accepted (white) or
 #                                    # rejected (red), 14=history weight, 17=raw signal (blue: GI probe), 18=flat grey, 19=GI term alone,
 #                                    # 20=checkerboard A/B, 21=view 7 looking behind the camera: what the rays find where
-#                                    # the game draws nothing (0..21 live)
+#                                    # the game draws nothing, 22=the picture without direct sunlight: the check that
+#                                    # hwrt_sunlight reaches the game's sunlight term, 23=the sky visibility alone
+#                                    # (hwrt_sky), 24=the picture without ambient light: the check that hwrt_sky
+#                                    # reaches the game's ambient light and keeps its lamps, 25=the bounce light
+#                                    # (rtgi) in the ambient light's place, 26=the same without direct sunlight: the
+#                                    # bounce light alone, 27=each surface's world normal as its light (x red, y
+#                                    # green, z blue), 28=the bounce light's colour cache: grey where it holds a
+#                                    # surface's colour, magenta where it does not (0..28 live)
+# Hardware RT sun shadows inside the game's sunlight: 1 (default) writes the ray-traced sun shadow into the game's
+# own sun visibility before the game adds up its lighting, so a ray-traced shadow removes direct sunlight only and
+# sky light, lamps and glowing surfaces stay as they are. 0 darkens the finished picture instead, which also dims
+# those; it is the fallback when the lighting pass is not found. Live.
+# hwrt_sunlight = 1
+# Hardware RT shadows for placed lights (world_lights above): 1 (default) sends one ray from each surface point to
+# every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
+# in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
+# hwrt_lights = 1
+# Hardware RT sky visibility: the game lights every surface near you with the same ambient light, whatever stands
+# over it. With this on, rays ask how much of the sky each surface sees, and a surface that sees less of it than you
+# do loses that share of its ambient light: walls under a roof's eaves, the ground under a bridge, a cave seen from
+# outside. Sunlight, the game's lamps and reflections are not touched, and nothing gets brighter. The value is how
+# much ambient light a surface with no sky at all loses, in percent; 0 turns it off. Needs hwrt on, any mode. Live.
+# hwrt_sky = 60
+# Hardware RT bounce light (ray-traced global illumination): sunlight that lands on the ground, a wall or a rock
+# lights what stands next to it, in the colour of the surface it came from. The game has no such light; its ambient
+# light is the same for every surface near you. A grid of light probes around you measures it with rays (two grids
+# of 24 x 12 x 24 probes, 2 m apart out to 24 m and 8 m apart out to 96 m, 32 rays a probe a frame), and the result
+# is added to the game's ambient light, so it is shaded and coloured like the rest of the picture. The value is the
+# strength in percent: 100 is the amount the rays measured, which is subtle in the open because the game's ambient
+# light is strong; up to 300 exaggerates it. 0 (default) turns it off. Needs hwrt on, any mode. Live.
+# rtgi = 0
 # Hardware RT temporal accumulation: blends each pixel's ray-traced shadow and occlusion with what the same
 # surface point had in the frame before, which removes the frame-to-frame noise of a few rays a pixel. On by
 # default; 0 shows each frame's own signal, for comparing. In a slow camera turn ray tracing flickered 18 to 25 %

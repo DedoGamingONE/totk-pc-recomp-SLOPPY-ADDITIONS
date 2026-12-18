@@ -114,7 +114,15 @@ static const char kGfxCostSsgiQuality[] =
 static const char kGfxCostSsgiParam[] =
     "GPU cost: none (tunes the active SSGI pass) — adjust bounce intensity once SSGI is enabled.";
 static const char kGfxCostHwrt[] =
-    "GPU cost: ~1.6 ms at 4K (RTX 4090), but shadows still flicker in 1.4.3 — leave Off for normal play.";
+    "GPU cost: Low ~1.2 ms, Medium ~2.3 ms, High ~2.5 ms at 1080p (RTX 4090) — experimental, Off by default; turning it on needs a restart.";
+static const char kGfxCostHwrtParts[] =
+    "GPU cost: ~1 ms to capture the scene for either part, plus ~0.3 ms each for the shadows and the occlusion (RTX 4090, 1080p).";
+static const char kGfxCostRtSky[] =
+    "GPU cost: ~0.5 to 0.9 ms while above 0 % (RTX 4090, 1080p) — the strength itself costs nothing.";
+static const char kGfxCostRtGi[] =
+    "GPU cost: ~0.3 ms and 27 MB of VRAM while above 0 % (RTX 4090) — the strength itself costs nothing.";
+static const char kGfxCostRtLights[] =
+    "GPU cost: none until a light is placed, then light (one ray per pixel for each placed light).";
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
 static const char kGfxCostRtStaticCache[] =
@@ -234,9 +242,13 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SCENERY_CLOUD_SIZE", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_SPEED", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_HIGH", kGfxCostScenery},
-    {"TOTK_HWRT", kGfxCostHwrt},
+    {"TOTK_RT_PRESET", kGfxCostHwrt},
+    {"TOTK_HWRT", kGfxCostHwrtParts},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},
+    {"TOTK_HWRT_SKY", kGfxCostRtSky},
+    {"TOTK_RTGI", kGfxCostRtGi},
+    {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
     {"TOTK_CEL_SHADING", kGfxCostCelShading},
 

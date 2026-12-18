@@ -71,21 +71,49 @@ The latest setup includes the features below. Each dated entry records what chan
   or more. The port now widens 1.2.1's texture offsets to 64 bits, as 1.4.3 has them, and fixes that allocator, so
   **Extra texture heap** (`tex_heap_extra_mb`) goes up to 6400 MiB on 1.2.1. `TOTK_POOL64_PATCH=0` keeps the old
   limit.
+- **Ray tracing in three levels (experimental, off by default):** the *Hardware ray tracing* row on the Lighting tab
+  now offers Low, Medium and High instead of a list of techniques. Low gives sun shadows contact detail and placed
+  lights real shadows, Medium adds ray-traced ambient occlusion and dims places the sky does not reach, High adds
+  light that bounces off sunlit surfaces. They cost about 1.2, 2.3 and 2.5 ms of GPU time a frame on an RTX 4090.
+  The rows under it (parts, strength, softness, sky light shadowing, bounce light, placed light shadows) fine-tune
+  a level. Turning ray tracing on still needs a restart, but with it on the levels and parts now switch at once.
+  The group is no longer shown on graphics cards that cannot run it.
+- **Hardware ray tracing is marked experimental instead of broken:** the row on the Lighting tab now reads
+  *Hardware ray tracing (experimental)* in every menu language, and its description and cost note no longer say to
+  leave it off. The shadow flicker and the dark picture in a camera turn are fixed (next two entries). It stays off
+  by default: it adds sun shadows and ambient occlusion only, it was measured in two scenes on one graphics card,
+  and it costs about 1.4 ms of GPU time a frame at 1080p on an RTX 4090.
 - **Ray tracing flickers no more than the game without it (experimental, off by default):** the pass that steadies
   ray-traced shadows and occlusion over time was switched off because it darkened the picture whenever the camera
   turned. It is rewritten and on by default with ray tracing. In a slow camera turn, ray tracing used to flicker 18
   to 25 % more than no ray tracing; it now flickers no more. `hwrt_temporal = 0` shows the old behaviour for
-  comparison. Ray tracing is still marked as broken in the menu until the remaining checks are done.
+  comparison.
 - **Light beams: fix for menus opening over a picture flooded with one colour:** with Light beams on, some menus
   opened over a scene flooded bright red, green or yellow (reported on an RX 7800 XT, about one menu in seven).
   On the frame a menu opens, the beams took their colour from the wrong one of the game's small light cubes. They
   now read only the right one. The flood did not appear on our test GPUs, so if you still see it, please say so on
   issue #193.
+- **Ray-traced sun shadows take away sunlight only (experimental, off by default):** a ray-traced sun shadow used
+  to darken the finished picture, which also dimmed sky light, lamps and glowing surfaces inside it. The shadow
+  now goes into the game's own sunlight before the game adds up its lighting, so it removes direct sunlight and
+  nothing else, as the game's own shadows do. `hwrt_sunlight = 0` shows the old behaviour for comparison.
+- **Placed lights cast real shadows with ray tracing on (experimental, off by default):** a placed light's shadows
+  used to be short ones behind what the screen shows. With hardware ray tracing on, characters, pillars and walls
+  now shade a placed light as far as it reaches, whether or not they are in the picture. `hwrt_lights = 0` turns
+  it off.
+- **Ray-traced sky visibility (experimental, off by default):** the game gives a wall under a roof's eaves, the
+  ground under a bridge and a cave seen from outside the same ambient light as open ground. With hardware ray
+  tracing on, surfaces that see less of the sky than you do now lose that share of their ambient light, while
+  sunlight, lamps and reflections stay as they are. `hwrt_sky` sets how much (0 to 100, default 60; 0 is off).
+- **Ray-traced bounce light (experimental, off by default):** with hardware ray tracing on and `rtgi` above 0,
+  sunlight that lands on the ground, a wall or a rock now lights what stands next to it, in the colour of that
+  surface: the shaded side of a trunk over sunlit sand, the wall beside a lit floor. Light probes around you measure
+  it with rays and it is added to the game's ambient light. `rtgi` is the strength in percent (0 to 300; 100 is what
+  the rays measured, which is subtle in the open). Characters take up only a little of it.
 - **Ray tracing no longer streaks and flickers grass (experimental, off by default):** with hardware ray tracing
   on, grass blades and flowers shaded each other, which streaked the grass dark and made it flicker when the camera
   moved. They now cast no ray-traced shadow or occlusion; grass still receives shadows, and the game's own shadows
-  on grass are unchanged. Test view `hwrt_debug = 7` shows the marked grass in yellow. Ray tracing is still marked
-  as broken in the menu.
+  on grass are unchanged. Test view `hwrt_debug = 7` shows the marked grass in yellow.
 - **Texture packs tab shows when a pack is short of memory:** under Memory, a line says how much texture memory
   this start asked for and how much the game got. When it got less, the line turns red, warns that the game may start
   its Blood Moon again and again, and says why: the resolution, shadow map and grass range leave no more room, Extra
@@ -112,8 +140,7 @@ The latest setup includes the features below. Each dated entry records what chan
   facets are gone; the rest changes only slightly.
 - **Hardware ray tracing no longer slows the frame rate on a fast graphics card (experimental feature):** turning it
   on used to switch off the renderer's recorder thread, which cost 6 to 10 % of the frame rate whatever the ray tracing
-  itself did. The thread now stays on. Ray tracing is still marked as broken (flickering shadows) and stays off by
-  default.
+  itself did. The thread now stays on. Ray tracing stays off by default.
 - **Hardware ray tracing traces the real scene (experimental feature):** three faults made its picture of the world
   mostly wrong. Textured objects were read with the wrong record size and became scrambled triangles (the black blotch
   on rocks), every object kept only a third of its triangles, and every ray started one metre in front of its surface,
@@ -131,6 +158,9 @@ The latest setup includes the features below. Each dated entry records what chan
   up to 0.2 ms of GPU time (RTX 4090) and 140 MB of VRAM. New test view `hwrt_debug = 21` shows what the
   rays find behind the camera. The ray-traced GI probe (`hwrt_gi`, a test feature) now sees this frame's geometry:
   its rays passed through everything but the cache before, so it read open sky everywhere.
+  The cache also judged what is in view from a point several metres away from the camera, so it kept too little
+  and skipped the wrong stretch of a ray near the picture's edges; it now tests the real view and holds about twice
+  as much of the scenery after a camera turn, at the same GPU cost.
 - **Save editor (TotK Companion):** besides rupees, edit a slot's hearts, stamina and battery, the count of every
   material, arrow, Zonai device and key item you carry (Korok seeds, Poes, Lights of Blessing, Bubbul gems), the
   durability of your weapons, bows and shields, and your horses' names, on game 1.2.1 and 1.4.x. Items are named from

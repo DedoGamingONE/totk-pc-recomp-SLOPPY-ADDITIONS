@@ -209,12 +209,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                             "Applies at once.",
     [UI_MENU_SSGI_BOUNCE] = "SSGI bounce intensity",
     [UI_MENU_SSGI_BOUNCE_DESC] = "How much bounced, colored light brightens shaded rock, walls and characters.",
-    [UI_MENU_HWRT] = "Hardware ray tracing (broken)",
-    [UI_MENU_HWRT_DESC] = "Broken for now, leave it off: the shadows flicker all the time. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
+    [UI_MENU_HWRT] = "Hardware ray tracing (experimental)",
+    [UI_MENU_HWRT_DESC] = "Experimental, off by default. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
                           "unlike the screen-space effects these also see objects off screen, and the shadows get "
                           "soft edges. Needs a GPU with Vulkan ray queries.",
-    [UI_MENU_HWRT_UNAVAIL] = "Not available on this GPU: it needs Vulkan ray queries (VK_KHR_ray_query), acceleration "
-                             "structures and transform feedback.",
     [UI_MENU_HWRT_OFF] = "Off", [UI_MENU_HWRT_RTAO] = "RTAO", [UI_MENU_HWRT_SHADOWS] = "RT Shadows", [UI_MENU_HWRT_BOTH] = "RTAO + Shadows",
     [UI_MENU_HWRT_STR] = "Hardware RT strength",
     [UI_MENU_HWRT_STR_DESC] = "How strong the ray-traced shadows and ambient occlusion are. Applies at once.",
@@ -224,6 +222,24 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_CACHE] = "RT world static cache",
     [UI_MENU_RT_CACHE_DESC] = "Keeps the still terrain and buildings around the camera (in 64 m cells) ready for ray "
                               "tracing, so cliffs and walls behind the camera still cast ray-traced shadows.",
+    [UI_MENU_RT_PRESET_DESC] = "Light worked out with the GPU's ray tracing, which also "
+                               "sees what is off screen. Low: sun shadows with contact detail, and real shadows for "
+                               "placed lights. Medium adds ray-traced ambient occlusion and dims places the sky does "
+                               "not reach. High adds light that bounces off sunlit surfaces. Turning it on needs a "
+                               "restart; after that the levels switch at once. The rows below fine-tune it; a "
+                               "combination that is none of the levels shows as Custom.",
+    [UI_MENU_RT_PARTS] = "Shadows and occlusion",
+    [UI_MENU_RT_SKY] = "Sky light shadowing",
+    [UI_MENU_RT_SKY_DESC] = "How much of its ambient light a place loses when the sky cannot reach it: a cave seen from "
+                            "outside, the ground under an overhang. 0 % leaves the ambient light as the game has it. "
+                            "Applies at once.",
+    [UI_MENU_RT_GI] = "Bounce light",
+    [UI_MENU_RT_GI_DESC] = "Light that sunlit ground and walls pass on to what is near them, gathered by light probes "
+                           "around the camera. 100 % is the physical amount, which is subtle outdoors; higher values "
+                           "exaggerate it. 0 % turns it off. Applies at once.",
+    [UI_MENU_RT_LIGHTS] = "Placed light shadows",
+    [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
+                               "the short contact shadows worked out from the picture. Applies at once.",
     [UI_MENU_CONTINUE] = "Continue", [UI_MENU_QUIT] = "Quit game",
     [UI_MENU_ON] = "On", [UI_MENU_OFF] = "Off", [UI_MENU_AUTO] = "Automatic", [UI_MENU_DEFAULT_MARK] = "default",
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",

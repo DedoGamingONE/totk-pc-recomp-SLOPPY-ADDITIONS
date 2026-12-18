@@ -35,6 +35,10 @@ typedef struct VkPassGbuf {
 int vk_pass_gbuffer(const VkExec *ex, VkPassGbuf *g);
 // The half-resolution lighting pass after the G-buffer: eight targets at half scene's size, the first RGBA8.
 int vk_pass_is_lighting(const VkExec *ex, const VkExecTarget *scene);
+// A quarter-size pass of the game's own lights (lamps, torches, glowing things) before the lighting pass: three or
+// more targets at a quarter of scene's size, the first RGBA8 and the second, B10G11R11 on layer 0, their diffuse light.
+// Several a frame, all into the same image.
+int vk_pass_is_lamp_light(const VkExec *ex, const VkExecTarget *scene);
 // The lighting composite: scene as the first target, with a D16 depth of its size.
 int vk_pass_is_composite(const VkExec *ex, const VkExecTarget *scene);
 // A full-size R32F pass with no depth into a target of scene's size: the linearised depth after a six-slot G-buffer.

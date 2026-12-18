@@ -13,8 +13,10 @@ layout(binding = 5) uniform sampler2D u_mv;                     // Phase 10C: fu
 
 layout(push_constant) uniform HwrtDenoisePC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
-    vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 3=both), y: strength (0..1.5), z: zfar, w: debug (0..3)
-    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres, w: 0
+    vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 4=the blue channel is the sky visibility, not the GI probe),
+                 // y: strength (0..1.5), z: zfar, w: debug view
+    vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres,
+                 // w: the sun shadows are in the game's sunlight term already (0/1)
 } pc;
 
 // The view distance of a linear depth value, 0 at the near plane and 1 at the far plane (hwrt_trace.comp lin_z)
@@ -84,7 +86,7 @@ void main() {
     }
 
     float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
-    vec2 acc = vec2(0.0);
+    vec3 acc = vec3(0.0);
     float wsum = 0.0;
 
     // 5x5 depth-aware Gaussian bilateral filter over half-res RT results
@@ -95,11 +97,11 @@ void main() {
             float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
             float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
             float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
-            acc += texelFetch(u_raw, q, 0).rg * w;
+            acc += texelFetch(u_raw, q, 0).rgb * w;
             wsum += w;
         }
     }
-    vec2 rt = wsum > 1e-4 ? (acc / wsum) : vec2(1.0);
+    vec3 rt = wsum > 1e-4 ? (acc / wsum) : vec3(1.0);
     float sun_vis = clamp(rt.x, 0.0, 1.0);
     float rtao_vis = clamp(rt.y, 0.0, 1.0);
 
@@ -174,13 +176,21 @@ void main() {
         float g = dbg_linear(sun_vis * rtao_vis);
         imageStore(u_scene, px, vec4(g, g, g, 1.0));
         return;
+    } else if (dbg == 23) {
+        // The sky visibility alone, filtered as the pass that applies it filters it (hwrt_skylight.frag); white
+        // without it
+        float g = dbg_linear((mode & 4) != 0 ? clamp(rt.z, 0.0, 1.0) : 1.0);
+        imageStore(u_scene, px, vec4(g, g, g, 1.0));
+        return;
     }
 
     vec3 scene = imageLoad(u_scene, px).rgb;
     vec3 out_col = scene;
 
-    // 1. Hardware RT Sun Shadows (modulate only direct sunlit surfaces using TotK's lighting sun mask)
-    if ((mode & 2) != 0) {
+    // 1. Hardware RT Sun Shadows (modulate only direct sunlit surfaces using TotK's lighting sun mask). Skipped when
+    //    they went into the game's sunlight term before the composite (vk_hwrt.c sunlight_apply): this is the fallback,
+    //    and it darkens the ambient light with the sunlight.
+    if ((mode & 2) != 0 && pc.flags.w < 0.5) {
         vec2 uv = (vec2(px) + 0.5) / pc.size.xy;
         float sun_mask = pc.flags.x > 0.5 ? textureLod(u_sun, uv, 0.0).a : 1.0;
         float sh_k = 1.0 - clamp((1.0 - sun_vis) * strength * 0.58 * sun_mask, 0.0, 0.78);
@@ -198,7 +208,7 @@ void main() {
     //    its own - no probe, no contribution. It is sky-coloured fill weighted by how much sky the surface can see and by its
     //    own albedo, which is what one-bounce diffuse lighting from a sun-only scene reduces to.
     vec3 gi_col = vec3(0.0);
-    {
+    if ((mode & 4) == 0) {   // with sky visibility on, the channel holds that instead
         float gi = texelFetch(u_raw, hc, 0).b;   // the probe, sampled where this pixel maps
         if (gi > 0.001) {
             vec3 alb_gi = pc.flags.y > 0.5 ? clamp(texelFetch(u_albedo, px, 0).rgb, vec3(0.05), vec3(0.95)) : vec3(0.5);

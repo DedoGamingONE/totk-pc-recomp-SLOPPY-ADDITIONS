@@ -339,6 +339,11 @@ void opt_capture(OptCaptureFn fn, void *ctx) {
 
 bool opt_capturing(void) { return g_cap.fn != nullptr; }
 
+void opt_test_pick(const char *key, const char *value) {
+    write_cfg_value(key, value);
+    snprintf(g_ui.drawer.changed_key, sizeof g_ui.drawer.changed_key, "%s", key);
+}
+
 void opt_focus_key(const char *key) {
     snprintf(g_ui.target_focus_key, sizeof g_ui.target_focus_key, "%s", key ? key : "");
 }

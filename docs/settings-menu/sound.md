@@ -10,19 +10,19 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 |---|---|---|---|---|
 | **Output** | | | | |
 | Volume | [`volume`](../settings.md#scheduling-and-host) | slider | 100 | Master volume (0 to 200 percent), applied live. |
-| Audio Device | [`audio_device`](../../totk.ini.example#L743) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
-| Speakers | [`audio_channels`](../../totk.ini.example#L739) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
-| Mute in the background | [`bg_mute`](../../totk.ini.example#L722) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
+| Audio Device | [`audio_device`](../../totk.ini.example#L784) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
+| Speakers | [`audio_channels`](../../totk.ini.example#L780) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
+| Mute in the background | [`bg_mute`](../../totk.ini.example#L763) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
 | **Mix** | | | | |
-| Music volume | [`volume_music`](../../totk.ini.example#L717) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
-| SFX volume | [`volume_sfx`](../../totk.ini.example#L718) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
-| Voice volume | [`volume_voice`](../../totk.ini.example#L719) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| Music volume | [`volume_music`](../../totk.ini.example#L758) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| SFX volume | [`volume_sfx`](../../totk.ini.example#L759) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| Voice volume | [`volume_voice`](../../totk.ini.example#L760) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
 | **Interface cues** | | | | |
-| Mute pickup chime | [`mute_pickup_chime`](../../totk.ini.example#L726) | on/off | 0 | Mute the item pickup chime (1 = muted): weapons, items and small keys. |
-| Mute talk cue | [`mute_talk_cue`](../../totk.ini.example#L728) | on/off | 0 | Mute the cue when you press A to talk to someone (1 = muted). |
-| Mute action cue | [`mute_action_cue`](../../totk.ini.example#L731) | on/off | 0 | Mute the cue of every other A-button action (1 = muted): open, examine, take, sit, pray and the rest. |
-| Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L734) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
-| Mute dialogue clicks | [`mute_dialogue_cue`](../../totk.ini.example#L736) | on/off | 0 | Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply. |
+| Mute pickup chime | [`mute_pickup_chime`](../../totk.ini.example#L767) | on/off | 0 | Mute the item pickup chime (1 = muted): weapons, items and small keys. |
+| Mute talk cue | [`mute_talk_cue`](../../totk.ini.example#L769) | on/off | 0 | Mute the cue when you press A to talk to someone (1 = muted). |
+| Mute action cue | [`mute_action_cue`](../../totk.ini.example#L772) | on/off | 0 | Mute the cue of every other A-button action (1 = muted): open, examine, take, sit, pray and the rest. |
+| Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L775) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
+| Mute dialogue clicks | [`mute_dialogue_cue`](../../totk.ini.example#L777) | on/off | 0 | Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply. |
 
 ---
 
