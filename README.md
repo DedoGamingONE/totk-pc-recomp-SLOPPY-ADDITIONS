@@ -23,9 +23,19 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.6.0
+## What's in 1.7.0
 
-**Highlights from 1.4 through 1.6.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.7.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+**New in 1.7.0**
+
+- **Armour sets.** Save outfits as named sets and swap with one key or a controller combo, with no game menu. A set
+  can also go on by itself in the Depths or at night, and the outfit before comes back afterwards.
+- **Time of day, weather and a Blood Moon sky** from the Cheats tab, and 18 more native cheats on game 1.4.3.
+- **A 1440p copy of the 4K texture pack** for graphics cards with less memory. [Texture packs](docs/mods.md#hd-texture-packs)
+- **First person: View direction.** Point the view where the camera looks, where Link runs, or lock it to his head.
+- **Every menu text translated** in all 12 languages, ZGW in your Discord status, and Ultrahand fixed on AMD driver
+  26.12.1.
 
 **New in 1.6.0**
 
@@ -271,7 +281,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.6.0](#whats-in-160) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.7.0](#whats-in-170) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
