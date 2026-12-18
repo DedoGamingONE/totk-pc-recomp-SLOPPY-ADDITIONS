@@ -7,7 +7,9 @@
 //   u_meta (TriMeta: uint m[] per triangle, valid | flags << 1 | material id << 8), u_stats (RtStats, the counters
 //   of the collect paths), u_tex[4096] with u_draw (the material heap and its per-draw records, vk_rt_mat.c)
 // and defines, before the #include, how to reach the frame's values:
-//   RT_VROW0, RT_VROW1, RT_VROW2  vec4: the camera block's view rows (world to view; the scene is camera-relative)
+//   RT_VROW0, RT_VROW1, RT_VROW2  vec4: the camera block's view rows (world to view). Only their xyz, the rotation,
+//                                 is used: the scene has the camera at its origin, so a point of it goes to view
+//                                 space without the rows' translation
 //   RT_PX, RT_PY                  float: the projection's scales
 //   RT_COVER_CASTS                bool: ground cover casts like any other triangle
 //   RT_HAS_CELLS                  bool: the TLAS holds static cells this frame
@@ -27,10 +29,11 @@ void build_basis(vec3 n, out vec3 t, out vec3 b) {
 
 // A camera-relative world point back to full-res texture coordinates: the exact inverse of view_pos() above, through this
 // frame's view rows. Returns false when no screen position exists (behind the eye plane or outside the frame).
+// The rows' translation is left out: it is minus the camera's own position turned into view space, and P already has
+// that position taken off. Adding it tested a view that stood where the camera would be if P were a world point,
+// off by the camera's distance from the game's render origin (several metres in the open world).
 bool world_to_uv(vec3 P, out vec2 uv) {
-    vec3 v = vec3(dot(RT_VROW0.xyz, P) + RT_VROW0.w,
-                  dot(RT_VROW1.xyz, P) + RT_VROW1.w,
-                  dot(RT_VROW2.xyz, P) + RT_VROW2.w);
+    vec3 v = vec3(dot(RT_VROW0.xyz, P), dot(RT_VROW1.xyz, P), dot(RT_VROW2.xyz, P));
     if (v.z > -0.2) return false;
     float z = -v.z;
     vec2 ndc = vec2(v.x * RT_PX / z, -v.y * RT_PY / z);
@@ -121,8 +124,7 @@ bool first_hit(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, uint m
 // The stretch of a ray that lies inside the picture, t_in to t_out along dir; t_out <= t_in when none does. "Inside" is
 // world_to_uv's test: within the four sides of the view and at least 0.2 m in front of the eye.
 void view_span(vec3 orig, vec3 dir, out float t_in, out float t_out) {
-    vec3 o = vec3(dot(RT_VROW0.xyz, orig) + RT_VROW0.w, dot(RT_VROW1.xyz, orig) + RT_VROW1.w,
-                  dot(RT_VROW2.xyz, orig) + RT_VROW2.w);
+    vec3 o = vec3(dot(RT_VROW0.xyz, orig), dot(RT_VROW1.xyz, orig), dot(RT_VROW2.xyz, orig));
     vec3 d = vec3(dot(RT_VROW0.xyz, dir), dot(RT_VROW1.xyz, dir), dot(RT_VROW2.xyz, dir));
     // Five planes, each negative on the inside, as value at the origin (a) and change per metre along the ray (b)
     float a[5] = float[5](RT_PX * o.x + o.z, -RT_PX * o.x + o.z, RT_PY * o.y + o.z,

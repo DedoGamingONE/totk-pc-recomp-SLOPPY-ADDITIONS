@@ -62,7 +62,7 @@ layout(set = 1, binding = 1) readonly buffer RtDrawMeta {
 layout(push_constant) uniform CellBakePC {
     vec4 cam_rel;   // xyz: camera position minus cell origin, w: triangles in the live buffer
     vec4 cell_box;  // x: half the cell's width (m), y: triangle slots per cell, z: mode (0 keep, 1 add), w: half height
-    vec4 vrow0;     // rows of the view matrix for camera-relative world points
+    vec4 vrow0;     // rows of the view matrix; xyz, the rotation, takes a camera-relative world point to view space
     vec4 vrow1;
     vec4 vrow2;
     vec4 proj;      // x: px, y: py (the projection's scale terms), z: first RtDrawMeta record of this frame,
@@ -76,11 +76,10 @@ layout(push_constant) uniform CellBakePC {
 #define META_OWN_XFORM  16u   // RT_DRAW_OWN_XFORM << 1: a shadow cascade's copy, which the camera's passes hold too
 #define META_COVER      32u   // ground cover (hwrt_compact.comp): grass and flowers, which cast nothing
 
-// Is a camera-relative world point inside the picture? The same rule as world_to_uv in hwrt_trace.comp.
+// Is a camera-relative world point inside the picture? The same rule as world_to_uv in hwrt_rays.glsl, and like it
+// without the rows' translation, which belongs to world points.
 bool in_view(vec3 p) {
-    vec3 v = vec3(dot(pc.vrow0.xyz, p) + pc.vrow0.w,
-                  dot(pc.vrow1.xyz, p) + pc.vrow1.w,
-                  dot(pc.vrow2.xyz, p) + pc.vrow2.w);
+    vec3 v = vec3(dot(pc.vrow0.xyz, p), dot(pc.vrow1.xyz, p), dot(pc.vrow2.xyz, p));
     if (v.z > -0.2) return false;
     vec2 ndc = vec2(v.x * pc.proj.x, v.y * pc.proj.y) / -v.z;
     return all(lessThan(abs(ndc), vec2(1.0)));
