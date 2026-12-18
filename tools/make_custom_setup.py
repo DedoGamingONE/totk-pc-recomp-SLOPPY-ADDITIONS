@@ -163,7 +163,7 @@ def build_runtime(out, gen, work_dir, version_tag='v121'):
     rt = out / 'runtime'
     llvm = out / 'llvm'
     py = out / 'python' / 'python.exe'
-    ninja = out / 'bin' / 'ninja.exe'
+    ninja = out / 'bin' / 'totk_ninja.exe'
     deps = rt / 'deps'
     pgo_files = sorted((out / 'data').glob('pgo-*.profdata'))
     pgo_arg = ['--pgo', pgo_files[-1]] if pgo_files else []
@@ -313,7 +313,7 @@ def prove(out, gen, exefs, romfs, work_dir, cpu='v3', version_tag='v121'):
     run([out / 'python' / 'python.exe', '-B', out / 'tools' / 'build_game.py',
          '--toolchain', out / 'llvm', '--cpu', cpu,
          '--deps', out / 'runtime' / 'deps', '--runtime', out / 'runtime',
-         '--runtime-lib', rt_lib, '--ninja', out / 'bin' / 'ninja.exe',
+         '--runtime-lib', rt_lib, '--ninja', out / 'bin' / 'totk_ninja.exe',
          '--version', version_tag, '--gen', gen, '--out', chk,
          '--exefs', exefs, '--romfs', romfs, '--profile', chk / 'profile',
          *(['--pgo', pgo_file] if pgo_file.is_file() else [])],

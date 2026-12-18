@@ -70,6 +70,13 @@ The latest setup includes the features below. Each dated entry records what chan
   charge, quickfire bow, the Master Sword beam, no slipping while climbing, faster climbing and swimming, dive boost,
   higher jumps, always run, endless Zonai device time and food effects, shrines, caves and Korok seeds on the map, no
   Zonai device limit and an instant Blood Moon. 36 of the 37 now work on both versions; free upgrades stays 1.2.1 only.
+- **Discord status shows ZGW:** with Rich Presence on and ZGW switched on, the status shows the ZGW logo
+  (`discord_zgw_image`) and says ZGW.
+- **Setup no longer shows up as another game in Discord:** setup's copy of Ninja is now `bin\totk_ninja.exe`.
+  Discord recognised the old `ninja.exe` as Mark of the Ninja and showed that in your status while setup compiled.
+- **Recursive spin lock on 1.4.3:** waits on the game's recursive spin lock (ten inlined copies, for example
+  main+0xabe808) now pass the spin gate, as the same lock already does on 1.2.1. The 1.4.3 build clears its exclusive
+  reservation (`clrex`) on the retry path, which kept `tools/spin_waits.py` from listing these loops.
 - **Armor sets (Gameplay tab, off by default):** save what Link wears as one of nine named sets and put the next one
   on with one key (F4) or a controller combo, with no game menu; another key (F2) puts back the outfit worn before, so
   a second press swaps back. For a moment after a change a list at the right shows every set with its defense, effects

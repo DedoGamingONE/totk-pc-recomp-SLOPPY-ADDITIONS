@@ -4,7 +4,8 @@
 // player's session). TOTK_DISCORD_APP_ID names the application whose name and artwork Discord shows — the default
 // is the project's own application, registered as "TotK Recomp"; a player who wants their own name or
 // art registers an application at discord.com/developers and puts its id in totk.ini — and TOTK_DISCORD_IMAGE the
-// key of its uploaded art asset.
+// key of its uploaded art asset. A run that plays with ZGW (mods.c mods_zgw_on) shows TOTK_DISCORD_ZGW_IMAGE instead, the
+// key of the ZGW logo uploaded to the same application, and "ZGW" as the status's second line.
 //
 // One host thread owns the connection and never holds a virtual core (kernel.c: host work runs without one). It
 // re-reads the settings when cfg_version changes (a menu change reaches it within half a second), connects to the
@@ -26,6 +27,7 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "mods.h"
 #include "platform/platform.h"
 
 enum { OP_HANDSHAKE = 0, OP_FRAME = 1, OP_CLOSE = 2, OP_PING = 3, OP_PONG = 4 };
@@ -170,16 +172,18 @@ static uint32_t next_nonce(void) {
 // as a JSON escape), the process's start as the timestamp Discord counts the elapsed time from, and the application's
 // art asset. 1 when the client answered or no answer bytes arrived before the 2 s deadline (the next drain can take
 // a later whole frame), 0 when the connection broke or a partial answer timed out and lost its frame boundary.
-static int send_activity(PlatIpc *p, const char *image) {
+// zgw adds "ZGW" as the state line and in the art's hover text; the caller passes the ZGW art as image then.
+static int send_activity(PlatIpc *p, const char *image, int zgw) {
     char json[512];
     int v = rt_game_version;
     uint64_t start = (plat_unix_time_ns() - plat_process_uptime_ns()) / 1000000000ull;
     snprintf(json, sizeof json,
              "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"%u\",\"args\":{\"pid\":%lu,\"activity\":{\"details\":\"Game "
-             "%d.%d.%d \\u00b7 Recomp %s\",\"timestamps\":{\"start\":%llu},\"assets\":{\"large_image\":\"%s\","
-             "\"large_text\":\"TotK Recomp %s\"}}}}",
+             "%d.%d.%d \\u00b7 Recomp %s\",%s\"timestamps\":{\"start\":%llu},\"assets\":{\"large_image\":\"%s\","
+             "\"large_text\":\"%sTotK Recomp %s\"}}}}",
              next_nonce(), (unsigned long)plat_process_id(), v / 100, v / 10 % 10, v % 10, rt_port_label,
-             (unsigned long long)start, image, rt_port_label);
+             zgw ? "\"state\":\"ZGW\"," : "", (unsigned long long)start, image, zgw ? "ZGW \\u00b7 " : "",
+             rt_port_label);
     if (!write_frame(p, OP_FRAME, json)) return 0;
     uint32_t op = 0;
     char answer[ANSWER_CAP];
@@ -191,9 +195,11 @@ static int send_activity(PlatIpc *p, const char *image) {
 static void discord_main(void *arg) {
     (void)arg;
     unsigned seen = 0;
-    char app_id[APP_ID_CAP], image[IMAGE_KEY_CAP];
+    char app_id[APP_ID_CAP], image[IMAGE_KEY_CAP], zgw_image[IMAGE_KEY_CAP];
     read_setting("TOTK_DISCORD_APP_ID", app_id, sizeof app_id, valid_app_id);
     read_setting("TOTK_DISCORD_IMAGE", image, sizeof image, valid_image_key);
+    read_setting("TOTK_DISCORD_ZGW_IMAGE", zgw_image, sizeof zgw_image, valid_image_key);
+    int zgw = mods_zgw_on();   // 0 until mods_scan has run, if this thread starts first: the loop sends again then
     PlatIpc *ipc = NULL;
     uint64_t retry_at = 0, send_at = 0;
     int said_no_client = 0;
@@ -203,6 +209,7 @@ static void discord_main(void *arg) {
             seen = v;
             read_setting("TOTK_DISCORD_APP_ID", app_id, sizeof app_id, valid_app_id);
             read_setting("TOTK_DISCORD_IMAGE", image, sizeof image, valid_image_key);
+            read_setting("TOTK_DISCORD_ZGW_IMAGE", zgw_image, sizeof zgw_image, valid_image_key);
             if (ipc) plat_ipc_close(ipc), ipc = NULL;   // the new app id needs a new handshake; the image is resent
             said_no_client = 0;
         }
@@ -224,8 +231,9 @@ static void discord_main(void *arg) {
                 said_no_client = 0;
             }
         }
+        if (mods_zgw_on() != zgw) zgw = mods_zgw_on(), send_at = 0;   // the mod scan finished after the first send
         if (ipc && plat_now_ms() >= send_at) {
-            if (send_activity(ipc, image)) {
+            if (send_activity(ipc, zgw ? zgw_image : image, zgw)) {
                 send_at = plat_now_ms() + 60000;
             } else {
                 rt_log("discord: the connection broke; reconnecting");
@@ -247,16 +255,20 @@ void discord_init(void) {
 int probe_discord(void) {
     static int fails;
 #define CHECK(c, what) do { if (!(c)) { fails++; fprintf(stderr, "FAIL discord: %s\n", what); } } while (0)
-    char app_id[APP_ID_CAP], image[IMAGE_KEY_CAP];
+    char app_id[APP_ID_CAP], image[IMAGE_KEY_CAP], zgw_image[IMAGE_KEY_CAP];
     read_setting("TOTK_DISCORD_APP_ID", app_id, sizeof app_id, valid_app_id);
     read_setting("TOTK_DISCORD_IMAGE", image, sizeof image, valid_image_key);
+    read_setting("TOTK_DISCORD_ZGW_IMAGE", zgw_image, sizeof zgw_image, valid_image_key);
+    // TOTK_DISCORD_PROBE_ZGW=1 shows the ZGW status: the probe runs without the mod scan
+    const char *pz = getenv("TOTK_DISCORD_PROBE_ZGW");
+    int zgw = pz && *pz == '1';
     PlatIpc *p = connect_client(app_id);
     if (!p) {
         fprintf(stderr, "discord: probe skipped: no client on discord-ipc-0..9\n");
         return 0;
     }
     fprintf(stderr, "discord: connected (app %s)\n", app_id);
-    CHECK(send_activity(p, image), "SET_ACTIVITY written and answered");
+    CHECK(send_activity(p, zgw ? zgw_image : image, zgw), "SET_ACTIVITY written and answered");
     fprintf(stderr, "discord: activity set; the status shows it for ten seconds, then the connection closes\n");
     plat_sleep_ms(10000);
     plat_ipc_close(p);
