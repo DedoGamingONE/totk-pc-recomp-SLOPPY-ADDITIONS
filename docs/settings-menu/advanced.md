@@ -15,7 +15,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Quick core hand-over | [`host_checkpoint`](../../totk.ini.example#L75) | on/off | 1 | With async_preempt on, a thread asked to give its virtual core to a better one gives it up as soon as it returns from a port function (graphics, memory, files) to game code, instead of at its next system call or interrupt; an interrupt that lands inside a port function is refused. |
 | One frame ahead of the GPU | [`sync_ahead`](../../totk.ini.example#L118) | on/off | 1 | One frame ahead of the GPU. |
 | GPU frame prep on its own thread | [`replay_async`](../../totk.ini.example#L83) | on/off | 0 | Replay NVN submissions on their own thread, at most one frame behind the game, 0 or 1. |
-| Replay Workers | [`replay_workers`](../../totk.ini.example#L95) | choice | 0 | Record each large submission in chunks on this many threads (0 to 16; 0 = one thread, the default). |
+| GPU frame prep threads | [`replay_workers`](../../totk.ini.example#L95) | choice | 0 | Record each large submission in chunks on this many threads (0 to 16; 0 = one thread, the default). |
 | 1 ms Windows timer | [`timer_1ms`](../../totk.ini.example#L106) | on/off | 1 | Windows timer resolution of 1 ms for steadier frame pacing (0 = the Windows default). |
 | **Shaders and pipelines** | | | | |
 | Waiting draw handling | [`pipe_wait`](../../totk.ini.example#L130) | choice | default | Shaders and pipelines. |
