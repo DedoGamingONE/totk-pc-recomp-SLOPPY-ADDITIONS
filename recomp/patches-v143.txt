@@ -432,6 +432,8 @@ spin main 500960 500974   # 6 instructions; loads
 spin main 50437c 504390   # 6 instructions; loads
 spin main 504608 50461c   # 6 instructions; loads
 spin main 511b60 511b74   # 6 instructions; loads
+spin main 5300fc 530124   # 11 instructions; try
+spin main 532534 53255c   # 11 instructions; try
 spin main 587f98 587fac   # 6 instructions; loads
 spin main 5a9c04 5a9c18   # 6 instructions; loads
 spin main 5b15a8 5b15bc   # 6 instructions; loads
@@ -700,6 +702,7 @@ spin main a1eff4 a1f008   # 6 instructions; loads
 spin main a1f25c a1f270   # 6 instructions; loads
 spin main a20084 a20098   # 6 instructions; loads
 spin main a200bc a200d0   # 6 instructions; loads
+spin main a26dc0 a26de8   # 11 instructions; try
 spin main a3aea0 a3aeb4   # 6 instructions; loads
 spin main a3b1a8 a3b1bc   # 6 instructions; loads
 spin main a3b450 a3b464   # 6 instructions; loads
@@ -774,6 +777,8 @@ spin main a61eb0 a61ec4   # 6 instructions; loads
 spin main a666fc a66710   # 6 instructions; loads
 spin main a6b0f4 a6b108   # 6 instructions; loads
 spin main a6d59c a6d5b0   # 6 instructions; loads
+spin main a6fd3c a6fd64   # 11 instructions; try
+spin main a6ffe4 a7000c   # 11 instructions; try
 spin main a86458 a8646c   # 6 instructions; loads
 spin main a865dc a865f0   # 6 instructions; loads
 spin main a9a618 a9a62c   # 6 instructions; loads
@@ -792,6 +797,8 @@ spin main ab1ab4 ab1ac8   # 6 instructions; loads
 spin main ab1ae8 ab1afc   # 6 instructions; loads
 spin main ab20d0 ab20e4   # 6 instructions; loads
 spin main abb028 abb03c   # 6 instructions; loads
+spin main abe808 abe830   # 11 instructions; try
+spin main abed10 abed38   # 11 instructions; try
 spin main abf730 abf744   # 6 instructions; loads
 spin main abfbdc abfbf0   # 6 instructions; loads
 spin main ac5d0c ac5d20   # 6 instructions; loads
@@ -1047,6 +1054,8 @@ spin main 224cdbc 224cdd0   # 6 instructions; loads
 spin main 224ce44 224ce58   # 6 instructions; loads
 spin main 2437524 2437570   # 20 instructions; loads
 spin main 24799dc 24799e8   # 4 instructions; loads
+spin main 27ea7a0 27ea7c8   # 11 instructions; try
+spin main 27ed040 27ed068   # 11 instructions; try
 spin main 281d710 281d718   # 3 instructions; loads
 spin main 281d720 281d724   # 2 instructions; loads
 spin main 281d758 281d760   # 3 instructions; loads
@@ -1067,6 +1076,7 @@ spin main 29094cc 2909514   # 3 instructions; loads
 spin main 290e8a0 290e8c0   # 4 instructions; loads
 spin main 290e980 290e9a0   # 4 instructions; loads
 spin main 2917ccc 2917ccc 2917cd4   # 3 instructions; loads
+spin main 29c050c 29c0534   # 11 instructions; try
 spin main 2a88d64 2a88d6c   # 3 instructions; loads
 spin main 2a88d74 2a88d78   # 2 instructions; loads
 spin main 2a88de4 2a88dec   # 3 instructions; loads
