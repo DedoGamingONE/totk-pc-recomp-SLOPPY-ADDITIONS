@@ -101,6 +101,11 @@ The latest setup includes the features below. Each dated entry records what chan
   the roof behind the camera, so the sky light took the room for a shaded place in the open. It now leaves alone
   what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors, caves and
   the Depths are unchanged.
+- **Ray tracing's scenery cache no longer darkens caves (experimental, off by default):** with `rt_static_cache`
+  on, the rays meet a cave's own walls, the camera sees no sky at all, and the sky light then took the game's cave
+  light away a second time: an ice cave east of Hateno came out 15 % darker than with ray tracing off. The sky
+  light now fades out where the camera sees less than 15 % of the sky. With the cache off, and outdoors, nothing
+  changes.
 - **1440p texture pack.** **Make a 1440p copy** on the Texture packs tab writes a copy of the HDPacks 4K pack whose
   textures are at most 1440 pixels: 3.7 GB of textures instead of 6.6 GB, about 0.8 GiB of new disk space, and the
   4K pack stays as it is. [Texture packs](docs/mods.md#hd-texture-packs)
