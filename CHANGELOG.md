@@ -70,6 +70,17 @@ The latest setup includes the features below. Each dated entry records what chan
   without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
   for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
   Takes effect at the next start. Game 1.2.1 and 1.4.3. The idea comes from Catzy123's Faster Quick Menu mod.
+
+## 1.7.0 — 2026-12-18
+
+In short: armour sets you swap with one key, which can also go on by themselves in the Depths or at night; time of day, weather and a Blood Moon sky to set from the menu; a 1440p copy of the 4K texture pack for smaller graphics cards; 18 more native cheats on game 1.4.3; a View direction choice for first person; ZGW in your Discord status; every menu text translated in all 12 languages; Ultrahand fixed on AMD driver 26.12.1; and ray tracing (experimental) no longer darkens rooms or caves.
+
+- **First person, View direction (Camera tab):** a new *View direction* choice sets where the first-person view points.
+  *Camera*, the default, works as before. *Link's facing* turns the view toward the way Link runs while he moves, and
+  a *Follow smoothing* slider sets how fast. *Head* locks the view to Link's head.
+- **Ultrahand grabs things again on AMD Adrenalin 26.12.1:** with that driver, Ultrahand could grab nothing. Fixed.
+- **Translations:** every menu text, including the text new in 1.6.0, is now translated in all 12 menu languages,
+  wrong translations found in game are fixed, and long labels fit their rows.
 - **ZGW converter for Linux:** every release now has `ZGW-Converter-x86_64.AppImage` beside the Linux game AppImage.
   It installs a TKMM merge of ZGW as `mods/ZGW` with the same window, checks and command line as the Windows converter,
   which needs Windows PowerShell. Steam Deck included.

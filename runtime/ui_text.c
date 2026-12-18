@@ -1788,6 +1788,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_HIDE] = "Hide Link in first person",
     [UI_MENU_FIRST_PERSON_HIDE_DESC] = "Uses the engine's camera-proximity hide so Link's head, hair and gear do not clip "
                                        "into the view.",
+    [UI_MENU_FIRST_PERSON_VIEW] = "View direction",
+    [UI_MENU_FIRST_PERSON_VIEW_DESC] = "Where the first-person view points. Camera: you aim it with the mouse or right stick. "
+                                       "Link's facing: the same, but while Link moves the view turns toward the way he "
+                                       "faces. Head: locked to Link's head, turning, nodding and tilting with it; the mouse "
+                                       "and stick then only steer Link.",
+    [UI_MENU_FIRST_PERSON_VIEW_CAMERA] = "Camera",
+    [UI_MENU_FIRST_PERSON_VIEW_FACING] = "Link's facing",
+    [UI_MENU_FIRST_PERSON_VIEW_HEAD] = "Head",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS] = "Follow smoothing",
+    [UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC] = "How gently the view catches up, in milliseconds. Lower turns faster.",
     [UI_MENU_GRP_INV_CAM] = "Inventory camera",
     [UI_MENU_INV_CAM] = "Inventory camera",
     [UI_MENU_INV_CAM_DESC] = "Frames Link in the inventory by the item under the cursor: a weapon in his right hand, a "

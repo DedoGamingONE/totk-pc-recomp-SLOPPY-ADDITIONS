@@ -20,6 +20,12 @@ void first_person_before_camera_step(void);
 // the engine's native first-person hide counter (+0x5cf) and alpha override (+0x5a0).
 void first_person_on_orbit(uint64_t player_cam);
 
+// Called from mouse_direct.c orbit_angles once per FreeOrbit step: the degrees to add to the orbit's final yaw this
+// step so the first-person view turns toward the way Link faces while he moves (setting first_person_follow).
+// player_turned: the player turned the camera this step (mouse or right stick); the follow then waits a moment.
+// game_drives: the game steers the camera itself this step (recenter, aiming override). Returns 0 when off.
+float first_person_follow_yaw(int player_turned, int game_drives);
+
 // Called from freecam.c freecam_hook (CameraComponent::update) when Free Camera is off.
 void first_person_camera_hook(uint64_t cam);
 // Called from freecam.c when Free Camera takes over, restoring saved FOV/zNear/LookAtCamera/alpha cleanly.

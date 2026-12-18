@@ -1264,6 +1264,17 @@
 # first_person_forward = 10
 # Hide Link via the engine's camera-proximity hide while first person is active. Default: 1.
 # first_person_hide_player = 1
+# Where the first-person view points: camera, facing or head. Default: camera.
+#   camera: the game's camera, aimed with the mouse or right stick.
+#   facing: the same, and while Link moves the view turns toward the way he faces, so running in a direction points
+#           the camera there. The follow waits a second after the camera is turned, rests while Link stands still,
+#           and leaves running back toward the camera alone.
+#   head:   locked to Link's head bone, turning, nodding and tilting with it (he leans about 8 degrees into sharp
+#           turns). The mouse and right stick then only choose which way Link walks.
+# first_person_view = camera
+# With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000;
+# lower turns faster). Default: 600.
+# first_person_follow_ms = 600
 
 # Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
 # weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
