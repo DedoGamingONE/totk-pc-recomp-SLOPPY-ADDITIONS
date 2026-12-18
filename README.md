@@ -23,9 +23,20 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.5.2
+## What's in 1.6.0
 
-**Highlights from 1.4 through 1.5.2** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+**Highlights from 1.4 through 1.6.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+
+**New in 1.6.0**
+
+- **A new settings menu.** F1 opens 16 pages in four groups, and **Find a setting** (Ctrl+F) takes you straight to
+  any row. [Settings gallery](docs/settings-gallery.md)
+- **Save editor and mod options in the companion.** Edit hearts, stamina, battery, item counts, durability and horse
+  names after a backup, and pick a TKMM mod's options before the game merges it. [TotK Companion](docs/companion.md)
+- **Get around faster.** Travel to any stamp on the map (game 1.2.1), or teleport Link to the free camera.
+- **Big texture packs on game 1.2.1.** The 4K pack with ZGW no longer stops on the title screen, and the extra texture
+  heap reaches 6400 MiB. [Texture packs](docs/mods.md#hd-texture-packs)
+- **ZGW text in every game language,** and experimental hardware ray tracing you pick as Low, Medium or High.
 
 **New in 1.5.2**
 
@@ -256,7 +267,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.5.2](#whats-in-152) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.6.0](#whats-in-160) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
