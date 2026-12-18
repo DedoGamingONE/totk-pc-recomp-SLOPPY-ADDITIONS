@@ -72,7 +72,7 @@ static const struct Game {
 } g121 = {0x462E3D8, 0xDDBB04, 0x80E6C4, 0x942FE8, 0xF914BC, 0xBDF940, 0x7AB63C,
           0x462E180, 0x1203C3C, 0, 0x198CA5C, 0xC1E, 0xBAD788},
   g143 = {0x395DFF0, 0x3CFFE8, 0x16FAC0, 0x282ED8, 0x2AA72E4, 0x5462C0, 0x923D20,
-          0x395DC70, 0x89F9B0, 0xC1E574, 0x1FD1470, 0xCAE, 0};
+          0x395DC70, 0x89F9B0, 0xC1E574, 0x1FD1470, 0xCAE, 0x735698};
 
 static const struct Game *game(void) {
     return rt_game_version == 121 ? &g121 : rt_game_version == 143 ? &g143 : 0;
@@ -106,8 +106,10 @@ static float stamp_height(uint32_t layer) {
 // The raycast is Descend's caster (the cleanroom-descend branch, runtime/descend.c cast): bool raycast(from *, to *,
 // query *, group *, layer, 0) at 1.2.1 main+0x858590 on the solid layer with the player's collision group
 // (main+0x161E990, through x8); Link is moved with the actor's forceSetMatrix (1.2.1 main+0x6BA86C, actor, 3x4 rows,
-// 0), as Bivouac's arrival lift does (ActorRuntime.cpp forceSetMatrix, MapStampService.cpp movePlayer). 1.4.3's
-// raycast query has another layout and is not mapped yet: there the warp alone runs.
+// 0), as Bivouac's arrival lift does (ActorRuntime.cpp forceSetMatrix, MapStampService.cpp movePlayer). 1.4.3: the
+// raycast main+0x2B6900, forceSetMatrix main+0x45CE70 (freecam.c force_set_matrix), the rest in land143's note. The
+// stamp's layer is read with the GameData enum getter (1.2.1 main+0xBAD788, 1.4.3 main+0x735698: the call after the
+// stamp and pin type hash 0x746585E5 and the layer hash in both versions).
 #define ARRIVAL_SETTLE_NS 400000000ull    // collision of the arrival area: wait this long after Link appears
 #define ARRIVAL_TIMEOUT_NS 60000000000ull // give up when Link has not reached the stamp in this time
 #define ARRIVAL_NEAR 4.f                  // metres from the stamp's x and z that count as arrived
@@ -123,11 +125,25 @@ static float stamp_height(uint32_t layer) {
 #define Q_EXIT 2
 #define Q_FILTER 0x128
 
+// 1.2.1 loads the query's two vtables from pointer slots and takes the group from the actor (main+0x161E990). 1.4.3
+// builds the same query with its vtables' addresses in the code (adrp+add), and inlines the walk from the actor to the
+// body the group comes from: actor +0x228, +0x50, +0x20, +0x10, +8, +0x18 (the walk 1.2.1's main+0x161E990 does
+// before its own call), then calls main+0xB694D0(body) with the group returned through x8. Both are what the player's
+// own ground cast does before the raycast (1.2.1 main+0x161E030, 1.4.3 main+0x1D00420): the same query fields at the
+// same offsets, the same layer and the same call shape.
 static const struct Land {
     uint64_t raycast, group_of, query_vt, filter_vt, set_matrix;
-} land121 = {0x858590, 0x161E990, 0x462E150, 0x462DF20, 0x6BA86C};
+    int direct;   // 1: query_vt / filter_vt are the vtables themselves and group_of takes the body, not the actor
+} land121 = {0x858590, 0x161E990, 0x462E150, 0x462DF20, 0x6BA86C, 0},
+  land143 = {0x2B6900, 0xB694D0, 0x361DA10, 0x3929490, 0x45CE70, 1};
 
-static const struct Land *land(void) { return rt_game_version == 121 ? &land121 : 0; }
+static const struct Land *land(void) {
+    return rt_game_version == 121 ? &land121 : rt_game_version == 143 ? &land143 : 0;
+}
+
+static uint64_t vtable(const struct Land *l, uint64_t at) {
+    return (l->direct ? MOD_MAIN_BASE + at : LD64(MOD_MAIN_BASE + at)) + 0x10;
+}
 
 typedef struct { float x, y, z; } V3;
 typedef struct { float y; int exit; } Face;
@@ -145,13 +161,13 @@ static uint32_t fbits(float f) { uint32_t u; memcpy(&u, &f, sizeof u); return u;
 static int cast(Cpu *c, const struct Land *l, uint64_t q, uint64_t group, V3 from, V3 to, uint32_t faces, float *y) {
     uint64_t a = q + 0x200, b = q + 0x210, g = q + 0x220;
     memset((void *)(uintptr_t)q, 0, Q_SIZE);
-    ST64(q, LD64(MOD_MAIN_BASE + l->query_vt) + 0x10);
+    ST64(q, vtable(l, l->query_vt));
     ST32(q + 0x3c, fbits(-1.f));
     ST64(q + 0x60, q + Q_FILTER);
     ST32(q + Q_FACES, faces);
     ST32(q + 0x90, 1);
     ST32(q + 0x114, 1);
-    ST64(q + Q_FILTER, LD64(MOD_MAIN_BASE + l->filter_vt) + 0x10);
+    ST64(q + Q_FILTER, vtable(l, l->filter_vt));
     ST64(q + 0x130, 0x11);
     ST64(q + 0x138, 0xffffffffull);
     ST64(q + 0x140, ~0ull);
@@ -238,7 +254,18 @@ static void arrive_locked(Cpu *c) {
     uint64_t q = (c->sp - 0x800) & ~15ull;
     c->sp = q;
     c->x[8] = q + 0x220;   // the group comes back through x8
-    rt_call(c, MOD_MAIN_BASE + l->group_of, 1, actor);
+    uint64_t from = actor;
+    if (l->direct) {   // the walk to the body (land143's note)
+        static const uint32_t walk[] = {0x228, 0x50, 0x20, 0x10, 0x8, 0x18};
+        for (unsigned i = 0; i < sizeof walk / sizeof *walk && from; i++) from = valid(from) ? LD64(from + walk[i]) : 0;
+    }
+    if (!valid(from)) {
+        *c = keep;
+        rt_log("map travel: no collision group for Link; he stays where the warp put him");
+        return;
+    }
+    ST64(q + 0x220, 0);
+    rt_call(c, MOD_MAIN_BASE + l->group_of, 1, from);
     uint64_t group = LD64(q + 0x220);
     Face f[COLUMN_MAX];
     int n = column(c, l, q, group, arrive_x, arrive_z, f);
@@ -283,9 +310,8 @@ static uint64_t warp_manager(Cpu *c, const struct Game *g);
 // (y 350 when not given; the landing puts Link on the ground): the first ten seconds after Link first stands in the
 // world, each next one TRAVEL_TEST_GAP_NS after the one before, so a scripted run can reach any place of the surface
 // and come back (temperature, weather or lighting tests). Coordinates as the game's placement data gives them (Banc
-// LocationArea Trans). Game 1.2.1 puts Link on the ground there; on a version without the landing (1.4.3) a stop runs
-// only when its y is given, and Link arrives at that height, so give the ground's (the 1.2.1 log's "Link set on the
-// face at").
+// LocationArea Trans). Link is put on the ground there; on a game version without the landing a stop runs only when
+// its y is given, and Link arrives at that height.
 #define TRAVEL_TEST_WAIT_NS 10000000000ull
 #define TRAVEL_TEST_GAP_NS 120000000000ull
 #define TRAVEL_TEST_STOPS 8

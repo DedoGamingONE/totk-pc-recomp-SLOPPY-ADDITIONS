@@ -3555,9 +3555,8 @@ static void tab_gameplay(float scale) {
         opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
     }
     if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
-    // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
-    // not mapped yet, so the row shows on 1.2.1 only
-    if (rt_game_version == 121 && rt_patch_set("map_travel") >= 0)
+    // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
+    if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing

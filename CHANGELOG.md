@@ -68,7 +68,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 - **Map travel to pins:** travelling to a coloured pin on the map put Link in the same spot in Hyrule Field every
   time, sometimes under water, because the pin's position was read as 0 0 0. Pins are now read the way the map reads
-  them, and travel refuses a 0 0 0 position. Game 1.2.1.
+  them, and travel refuses a 0 0 0 position.
+- **Map travel on game 1.4.3:** travel to a map stamp or pin (left stick click, then A) now sets Link on the ground on
+  1.4.3 too, and its row shows on the Gameplay tab for both versions.
 - **Faster quick menus (Gameplay tab, off by default):** the d-pad menus for weapons, bows, shields and materials open
   without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
   for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
