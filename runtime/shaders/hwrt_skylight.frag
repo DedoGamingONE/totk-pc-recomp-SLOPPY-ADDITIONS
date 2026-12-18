@@ -19,6 +19,13 @@
 // that term), the reflections and the fog. The lamps and k are rebuilt here from the same inputs and differ a little
 // from the game's own at depth edges, which shows only where a lamp lights a place with no sky.
 //
+// Interiors keep their ambient light too. Inside a house the game does not draw the roof over and behind the camera,
+// so the trace does not hold it: the camera's own rays find sky while the walls and the floor in the picture find
+// little, and the room would count as darker than its surroundings (measured in a Hateno house, 2026-12-18: the
+// picture about a fifth darker at a strength of 60). The game marks the places it lights as an interior in a small
+// mask its lighting pass reads (vk_pass.c vk_pass_is_interior_mask), green 1 inside with soft edges and 0 at the
+// view out of a window; v goes to 1 with it, which leaves those pixels to the game's own interior light.
+//
 // Characters keep their ambient light: the game lights them through another path (their ambient light comes with
 // their own draws in the composite), and this target holds only lamp light at their pixels.
 //
@@ -39,6 +46,7 @@ layout(binding = 6) uniform sampler2D u_pirr;
 layout(binding = 7) uniform sampler2D u_pdist;
 layout(binding = 8) uniform sampler2D u_pstate;
 layout(binding = 9) uniform sampler3D u_vox;      // the probes' colour cache, for test view 28
+layout(binding = 10) uniform sampler2D u_interior; // an eighth of the size: g = 1 where the game lights an interior (pc.g.y)
 #include "hwrt_probe.glsl"
 
 layout(push_constant) uniform HwrtSkylightPC {
@@ -48,7 +56,7 @@ layout(push_constant) uniform HwrtSkylightPC {
     vec4 r;   // x: 1 with the lamp image bound, y: 1 with the normal target bound, z: 1 with the object classes bound,
               // w: the share of the sky the camera itself sees (0..1)
     vec4 c;   // the game's curve for the baked occlusion (its block c13, row 49): x blend, y scale, z power, w offset
-    vec4 g;   // x: the bounce light's strength (0: none, the probes are not bound)
+    vec4 g;   // x: the bounce light's strength (0: none, the probes are not bound), y: 1 with the interior mask bound
 } pc;
 
 layout(location = 0) out vec4 o_col;
@@ -143,6 +151,9 @@ void main() {
         // nothing.
         vis = clamp(vis / max(pc.r.w, 0.15), 0.0, 1.0);
         vis = mix(1.0, vis, clamp(pc.p.x, 0.0, 1.0));
+        // An interior keeps the game's own light (the header has the reason)
+        if (pc.g.y > 0.5)
+            vis = mix(vis, 1.0, clamp(textureLod(u_interior, (vec2(hc) + 0.5) / vec2(hlim + 1), 0.0).g, 0.0, 1.0));
     }
     // Test views. 24 takes the ambient light away everywhere, the check that this target is the term the composite
     // lights with and that the lamps are rebuilt right: the picture keeps the sun, the lamps, the reflections and the

@@ -337,7 +337,17 @@ is too coarse for.
   its third target, and one full-screen pass blends over it as `old * v + lamps * (1 - v)`. The lamp light is
   rebuilt from the quarter-size image the game renders its lights into (`vk_pass_is_lamp_light`) and the baked
   occlusion from the G-buffer, so lamps, the sun, reflections and fog keep their light. Characters are left out: the
-  game lights them through another path. `hwrt_debug = 23` shows the sky visibility alone and 24 the picture
+  game lights them through another path. Interiors are left out as well: inside a house the game does not draw the
+  roof over and behind the camera, so the camera's rays find sky where the walls and the floor in the picture find
+  little, and a closed room in Hateno came out about a fifth darker than the game lights it. The game marks the places
+  it lights as an interior in a small mask its lighting pass reads (`vk_pass_is_interior_mask`: one RGBA8 pass at an
+  eighth of the size, green 1 inside and 0 at the view out of a window), and the pass leaves the ambient light of
+  those pixels as the game has it. The mask is 0 in the open, in a cave and in the Depths, where nothing changes.
+  It is looked for at an eighth of the size, as the open world draws it; the Lightning Temple's lighting reads one
+  of a sixteenth, all 0 in the hall checked, which is not looked for. The mask and the lamp image are drawn once a
+  frame and are kept when the game draws more of its G-buffer after the lighting pass and lights a second time
+  (`vk_scene_plan`), as it does with the free camera inside a house.
+  `hwrt_debug = 23` shows the sky visibility alone and 24 the picture
   without ambient light. Limits: the rays only meet what the game has drawn in view, so a ceiling never looked at
   blocks nothing (the camera's own share has the same gap, which cancels most of it); the signal shares its
   channel with the `hwrt_gi` probe and is off while that is on. **Cost:** about 0.5 ms of GPU time

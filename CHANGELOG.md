@@ -85,6 +85,11 @@ The latest setup includes the features below. Each dated entry records what chan
   rest, up to 0.9 ms while walking (RTX 4090), and 140 MB of VRAM; the menu's cost note says so now. The 1.6.0
   entry below said the cache's old view test was several metres off the camera; it was kilometres off, and the
   entry is corrected.
+- **Ray tracing no longer darkens rooms (experimental, off by default):** at the Medium and High levels a closed
+  room came out darker than the game lights it, a house in Hateno by about a fifth at Medium. The game does not draw
+  the roof behind the camera, so the sky light took the room for a shaded place in the open. It now leaves alone
+  what the game itself marks as an interior, and the room looks as it does with ray tracing off. Outdoors, caves and
+  the Depths are unchanged.
 - **1440p texture pack.** **Make a 1440p copy** on the Texture packs tab writes a copy of the HDPacks 4K pack whose
   textures are at most 1440 pixels: 3.7 GB of textures instead of 6.6 GB, about 0.8 GiB of new disk space, and the
   4K pack stays as it is. [Texture packs](docs/mods.md#hd-texture-packs)

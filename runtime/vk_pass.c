@@ -39,6 +39,14 @@ int vk_pass_is_lamp_light(const VkExec *ex, const VkExecTarget *scene) {
            ex->pass_w == scene->width / 2 / 2 && ex->pass_h == scene->height / 2 / 2;
 }
 
+int vk_pass_is_interior_mask(const VkExec *ex, const VkExecTarget *scene) {
+    const VkExecTarget *t = &ex->color[0];
+    // An eighth of the scene, each halving rounded down
+    return scene->image && ex->pass_ncolor == 1 && !ex->depth.image && t->image && t->img && !t->level &&
+           !t->base_layer && t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w == scene->width / 2 / 2 / 2 &&
+           ex->pass_h == scene->height / 2 / 2 / 2;
+}
+
 int vk_pass_is_composite(const VkExec *ex, const VkExecTarget *scene) {
     return scene->image && ex->pass_ncolor >= 1 && ex->color[0].image == scene->image && !ex->color[0].level &&
            ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_w == scene->width && ex->pass_h == scene->height;
@@ -216,6 +224,7 @@ int vk_fx_revive(VkExecJob *j) {
     revive_opt(&j->sun);
     revive_opt(&j->amb);
     revive_opt(&j->lamps);
+    revive_opt(&j->interior);
     revive_opt(&j->albedo);
     revive_opt(&j->normal);
     revive_opt(&j->encl);
