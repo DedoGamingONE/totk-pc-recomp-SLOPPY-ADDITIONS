@@ -976,6 +976,14 @@
 # key and a gamepad combo, as for the HUD toggle above. Live.
 # world_light_key = f3
 # world_light_pad = none
+# Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change
+# (pressed again, it swaps back). Keys none for no key; the gamepad combos none, l+r+dpad_right or zl+zr+dpad_right
+# for the next set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's
+# buttons while they are held together. Live.
+# armor_next_key = f4
+# armor_back_key = f2
+# armor_next_pad = none
+# armor_back_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
 # no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1
@@ -1278,6 +1286,18 @@
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
 # game runs take effect at once.
 # durability_numbers = 0
+# Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
+# rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
+# and 1.4.3.
+# full_set_bonus = 0
+# Armor sets: what Link wears (head, body, legs) is saved as one of nine sets in the menu (Gameplay > Armor sets) and
+# put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
+# sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
+# by itself in the Depths. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3. Off by
+# default; changes while the game runs take effect at once.
+# armor_sets = 0
+# For tests: the height below which armor_sets counts Link as in the Depths (default -250).
+# armor_depths_y = -250
 # Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel
 # there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the
 # Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game version 1.2.1. Off by default. Changes

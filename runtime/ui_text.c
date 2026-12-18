@@ -536,6 +536,69 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "remaining uses above the selection frame, hidden while the strip slides. Game "
                                         "versions 1.2.1 and 1.4.3; nothing shows with infinite durability on. Off "
                                         "leaves the strip as it is.",
+    [UI_MENU_ARMOR_SETS] = "Armor sets",
+    [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
+    [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
+                                    "game asks two stars on every piece; one star or no upgrade make it easier. Takes "
+                                    "effect when the game starts again.",
+    [UI_MENU_FULL_SET_BONUS_GAME] = "2 stars (game)",
+    [UI_MENU_FULL_SET_BONUS_STAR1] = "1 star",
+    [UI_MENU_FULL_SET_BONUS_ANY] = "No upgrade",
+    [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of nine sets and puts a set on again with one key "
+                                "(Key bindings: Next armor set, Previous outfit), with no menu. The sets list shows "
+                                "each set's defense, its effects and set bonus, and pieces no longer in the inventory. "
+                                "A set can go on by itself in the Depths and come off again when Link leaves. Kept "
+                                "in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_PICK] = "Set",
+    [UI_MENU_ARMOR_PICK_DESC] = "The set the rows below change. Left and right step through the nine sets.",
+    [UI_MENU_ARMOR_SET_FMT] = "Set %d",
+    [UI_MENU_ARMOR_EMPTY] = "empty",
+    [UI_MENU_ARMOR_SAVE] = "Save current outfit",
+    [UI_MENU_ARMOR_SAVE_DESC] = "Stores the head, body and legs Link wears now in this set, replacing what it held.",
+    [UI_MENU_ARMOR_WEAR] = "Wear this set",
+    [UI_MENU_ARMOR_WEAR_DESC] = "Puts the set on when the menu closes. A piece no longer in the inventory is left as it is.",
+    [UI_MENU_ARMOR_NAME] = "Name",
+    [UI_MENU_ARMOR_NAME_DESC] = "A name of your own for the set: type it and press Enter; an empty name goes back to the "
+                                "one the pieces give (the body piece's name when all three are of one series).",
+    [UI_MENU_ARMOR_AUTO] = "Wear automatically",
+    [UI_MENU_ARMOR_AUTO_DESC] = "Puts the set on by itself while Link is in that place, and the outfit he wore before "
+                                "back on when he leaves, unless you changed clothes in between.",
+    [UI_MENU_ARMOR_AUTO_NEVER] = "Never",
+    [UI_MENU_ARMOR_AUTO_DEPTHS] = "In the Depths",
+    [UI_MENU_ARMOR_CLEAR] = "Clear this set",
+    [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
+    [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",
+    [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Gameplay: Armor sets).",
+    [UI_MENU_ARMOR_BACK_KEY] = "Previous outfit",
+    [UI_MENU_ARMOR_BACK_KEY_DESC] = "Puts back the outfit Link wore before the last armor set change; pressed again, "
+                                    "swaps back.",
+    [UI_MENU_ARMOR_NEXT_PAD] = "Next armor set (controller)",
+    [UI_MENU_ARMOR_NEXT_PAD_DESC] = "The button combination that puts the next saved armor set on. The game does not "
+                                    "see the buttons while they are held together.",
+    [UI_MENU_ARMOR_BACK_PAD] = "Previous outfit (controller)",
+    [UI_MENU_ARMOR_BACK_PAD_DESC] = "The button combination that puts back the outfit worn before the last armor set "
+                                    "change.",
+    [UI_MENU_ARMOR_DEFENSE] = "Defense %d",
+    [UI_MENU_ARMOR_MISSING] = "not in the inventory",
+    [UI_MENU_ARMOR_BONUS] = "Set bonus",
+    [UI_MENU_ARMOR_SAVED] = "Outfit saved to set %.0f",
+    [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Gameplay: Armor sets)",
+    [UI_MENU_ARMOR_BACK_NONE] = "No earlier outfit to go back to",
+    [UI_MENU_ARMOR_FX_COLD] = "Cold resistance", [UI_MENU_ARMOR_FX_HEAT] = "Heat resistance",
+    [UI_MENU_ARMOR_FX_FLAME] = "Flame guard", [UI_MENU_ARMOR_FX_SHOCK] = "Shock resistance",
+    [UI_MENU_ARMOR_FX_FREEZE] = "Unfreezable", [UI_MENU_ARMOR_FX_STEALTH] = "Stealth up",
+    [UI_MENU_ARMOR_FX_ATTACK] = "Attack up", [UI_MENU_ARMOR_FX_ATTACK_HOT] = "Attack up in the heat",
+    [UI_MENU_ARMOR_FX_ATTACK_COLD] = "Attack up in the cold", [UI_MENU_ARMOR_FX_ATTACK_STORM] = "Attack up in storms",
+    [UI_MENU_ARMOR_FX_ATTACK_BONE] = "Bone weapon attack up", [UI_MENU_ARMOR_FX_SWIM] = "Swim speed up",
+    [UI_MENU_ARMOR_FX_SWIM_DASH] = "Swim dash stamina up", [UI_MENU_ARMOR_FX_CLIMB] = "Climb speed up",
+    [UI_MENU_ARMOR_FX_CLIMB_JUMP] = "Climb jump stamina up", [UI_MENU_ARMOR_FX_GLOOM] = "Gloom resistance",
+    [UI_MENU_ARMOR_FX_NIGHT_SPEED] = "Night speed up", [UI_MENU_ARMOR_FX_GLOW] = "Glow",
+    [UI_MENU_ARMOR_FX_DISGUISE] = "Disguise", [UI_MENU_ARMOR_FX_SLIP] = "Slip resistance",
+    [UI_MENU_ARMOR_FX_SAND] = "Sand speed up", [UI_MENU_ARMOR_FX_SNOW] = "Snow speed up",
+    [UI_MENU_ARMOR_FX_FALL] = "No fall damage", [UI_MENU_ARMOR_FX_BEAM] = "Master Sword beam up",
+    [UI_MENU_ARMOR_FX_CHARGE] = "Charge attack stamina up", [UI_MENU_ARMOR_FX_BATTERY] = "Zonai charge up",
+    [UI_MENU_ARMOR_FX_DIVE] = "Diving up", [UI_MENU_ARMOR_FX_SAGE] = "Sage's power up",
+    [UI_MENU_ARMOR_FX_RUPEE] = "Rupee padding",
     [UI_MENU_MAP_TRAVEL] = "Travel to map stamps",
     [UI_MENU_MAP_TRAVEL_DESC] = "On the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to "
                                 "fast-travel there, as to a shrine. Link is set down on the ground below it: the top of "

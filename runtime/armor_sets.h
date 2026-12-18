@@ -1,0 +1,76 @@
+// Armor sets (armor_sets.c, armor_data.c): outfits saved under a number and put on again with one key, the in-game list
+// the menu and the overlay draw (ui/menu.cpp), and the armour data they show (armor_data.c).
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ARMOR_SETS 9      // sets 1..9
+#define ARMOR_ACTOR 64    // an armour piece's actor name, Armor_009_Head
+#define ARMOR_TEXT 96     // a name shown to the player, UTF-8
+#define ARMOR_FX 4        // effects shown per piece and per set bonus
+
+enum { ARMOR_HEAD, ARMOR_UPPER, ARMOR_LOWER, ARMOR_PARTS };
+
+// When a set goes on by itself (TOTK_ARMOR_SETS on): never, or while Link is in the Depths. Stored by word in
+// armor-sets.txt (armor_auto_word).
+enum { ARMOR_AUTO_NEVER, ARMOR_AUTO_DEPTHS, ARMOR_AUTO_COUNT };
+
+// One piece as the game's files describe it (armor_data.c). The name is the game's own, in the game's language; the
+// actor name when the files do not have the piece (a mod's new armour). defense -1: unknown.
+typedef struct {
+    char name[ARMOR_TEXT];
+    char series[32];        // the game's series word (Rito, Climb): pieces of one series make a set
+    int defense, rank;      // rank 1 is not upgraded, 2..5 are one to four stars
+    int bonus;              // ActivateSetBonus: counts toward its series' set bonus (from two stars on in the game's data)
+    int nfx;
+    char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
+} ArmorPiece;
+
+int armor_piece(const char *actor, ArmorPiece *out);                     // 1 found in the game's files
+int armor_series_bonus(const char *series, char fx[ARMOR_FX][48]);      // the set bonus's effects; their count
+void armor_data_forget(void);                                            // the game language changed: names again
+const char *armor_fx_text(const char *word, char *buf, size_t cap);      // an effect in the menu language
+
+// One set as the menu and the overlay show it.
+typedef struct {
+    char actor[ARMOR_PARTS][ARMOR_ACTOR];   // "" leaves that part as it is
+    char name[ARMOR_TEXT];                  // the name the player typed, "" none
+    int automatic;                          // ARMOR_AUTO_*
+} ArmorSet;
+
+typedef struct {
+    ArmorSet set;
+    int used;                       // at least one part
+    int owned[ARMOR_PARTS];         // the piece is in the inventory (the last look)
+    int worn;                       // every part of the set is what Link wears
+} ArmorSetState;
+
+typedef struct {
+    ArmorSetState sets[ARMOR_SETS];
+    char worn[ARMOR_PARTS][ARMOR_ACTOR];   // what Link wears ("" nothing, or not known yet)
+    int current;                           // the set Link wears, -1 none
+    int last;                              // the set put on last, -1 none
+    int known;                             // the inventory was read at least once
+} ArmorState;
+
+int armor_sets_live(void);                       // the feature is on and the build has its patch set
+void armor_sets_state(ArmorState *out);          // a copy, from any thread
+void armor_sets_refresh(void);                   // read the inventory again on the next game frame
+void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
+void armor_sets_wear(int set);                   // the menu: put set 0..8 on
+void armor_sets_save(int set);                   // the menu: what Link wears becomes set 0..8
+void armor_sets_clear(int set);
+void armor_sets_name(int set, const char *utf8); // "" back to the name the pieces give
+void armor_sets_auto(int set, int when);         // ARMOR_AUTO_*
+// The title of set i: the typed name, else the body piece's name when all three are of one series (Climbing Gear),
+// else "Set N".
+void armor_sets_title(const ArmorState *st, int i, char *out, size_t cap);
+uint64_t armor_sets_shown_ns(void);              // plat_now_ns of the last swap (the overlay shows for a while)
+
+#ifdef __cplusplus
+}
+#endif

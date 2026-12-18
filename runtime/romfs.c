@@ -837,6 +837,41 @@ static void packs_close(Packs *ps) {
     ZSTD_freeDCtx(ps->dctx);
 }
 
+// RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
+// in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
+// readers outside the file system (armor_data.c): the dictionaries are loaded once, one caller at a time uses them.
+void *romfs_read_plain(const char *rel, size_t *n) {
+    static PlatMutex lock = PLAT_MUTEX_INIT;
+    static Packs ps;
+    static int opened;
+    Overlay *base;
+    size_t zn = 0;
+    void *z = NULL;
+    // a file a mod adds (ZGW's own armour packs) has no place in the image: its overlay is numbered file_count + k
+    size_t k = added_lower(rel);
+    if (k < nadded && !strcmp(added[k], rel)) {
+        for (size_t o = 0; o < noverlay && !z; o++)
+            if (overlays[o].index == file_count + k) {
+                uint64_t got = 0;
+                z = plat_file_read(overlays[o].path, &got);
+                zn = (size_t)got;
+            }
+    } else {
+        z = read_served(rel, &base, &zn, "its reader goes without");
+    }
+    size_t len = strlen(rel);
+    if (!z || len < 3 || strcmp(rel + len - 3, ".zs")) {
+        *n = zn;
+        return z;
+    }
+    plat_mutex_lock(&lock);
+    if (!opened) opened = packs_open(&ps) ? 1 : -1;
+    uint8_t *raw = opened > 0 ? pack_unpack(&ps, z, zn, n) : NULL;
+    plat_mutex_unlock(&lock);
+    free(z);
+    return raw;
+}
+
 // Overlay o (a pack) and the game's copy of it, decompressed; NULL when o cannot be read or unpacked. *orig stays NULL
 // for a pack the game lacks or whose copy cannot be read.
 static uint8_t *pack_pair(Packs *ps, const Overlay *o, size_t *n, uint8_t **orig, size_t *orig_n) {
