@@ -23,6 +23,7 @@
 #include "host.h"
 #include "input.h"
 #include "platform/platform.h"
+#include "ui_text.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -249,6 +250,15 @@ int first_person_available(void) {
     return (rt_game_version == 121 || rt_game_version == 143) && rt_patch_set("freecam") >= 0;
 }
 int first_person_active(void) { return atomic_load_explicit(&fp_active_flag, memory_order_relaxed); }
+
+void first_person_toggle(void) {
+    if (!first_person_available()) return;
+    int next = !cfg_bool("TOTK_FIRST_PERSON");
+    cfg_set("TOTK_FIRST_PERSON", next ? "1" : "0");
+    cfg_save();   // the same setting as the Camera tab's row, so the choice outlives the session
+    rt_log("first_person: %s by the hotkey", next ? "on" : "off");
+    menu_toast(next ? UI_FIRST_PERSON_ON : UI_FIRST_PERSON_OFF, 1500);
+}
 
 static void ensure_camera_hook(int enabled) {
     if (!enabled) return;

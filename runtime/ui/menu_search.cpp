@@ -184,6 +184,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_CEL_SHADING", "cel shading toon outlines"},
         {"TOTK_FOV", "field of view fov zoom"},
         {"TOTK_FIRST_PERSON", "first person fpv pov"},
+        {"FIRST_PERSON_KEY#0", "first person fpv pov key hotkey toggle"},
         {"TOTK_FREECAM_PATCH", "photo mode free camera freecam screenshot drone"},
         {"TOTK_FREECAM_HIDE_HUD", "hide hud photo mode clean screenshot"},
         {"TOTK_DOF_ENABLE", "depth of field dof bokeh blur photo"},
