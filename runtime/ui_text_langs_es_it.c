@@ -1899,6 +1899,14 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "Con frío",
     [UI_MENU_ARMOR_AUTO_HOT] = "Con calor",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "De noche",
+    [UI_MENU_FAST_QUICK_MENU] = "Menús rápidos más rápidos",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Los menús de la cruceta para armas, arcos, escudos y materiales se abren sin su animación de apertura. Ellos y la rueda de habilidades se cierran en cuanto sueltas la cruceta. Se aplica tras reiniciar.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Tecla de cámara en primera persona",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Una tecla o botón del ratón que activa o desactiva la cámara en primera persona (Cámara y foto) durante el juego. Ninguna por defecto; mientras esté asignada no pulsa ningún otro botón. Juego 1.2.1 y 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Botón de cámara en primera persona",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinación de botones del mando que activa o desactiva la cámara en primera persona, como la tecla de arriba. El juego no ve los botones de la combinación mientras se mantienen pulsados juntos. Desactivado por defecto.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Surf con escudo sin fricción",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "El surf con escudo no pierde velocidad por la fricción, con cualquier escudo, incluidos los de mods. Las pendientes, los choques y otras fuerzas siguen actuando sobre ti.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3796,6 +3804,14 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "Al freddo",
     [UI_MENU_ARMOR_AUTO_HOT] = "Al caldo",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "Di notte",
+    [UI_MENU_FAST_QUICK_MENU] = "Menu rapidi più veloci",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "I menu della croce direzionale per armi, archi, scudi e materiali si aprono senza l'animazione di apertura. Questi e la ruota delle abilità si chiudono appena rilasci la croce direzionale. Si applica dopo un riavvio.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Tasto della visuale in prima persona",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Un tasto o pulsante del mouse che attiva o disattiva la visuale in prima persona (Telecamera e foto) durante il gioco. Nessuno per impostazione predefinita; finché è impostato non preme altri pulsanti. Gioco 1.2.1 e 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Pulsante della visuale in prima persona",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinazione di pulsanti del controller che attiva o disattiva la visuale in prima persona, come il tasto sopra. Il gioco non vede i pulsanti della combinazione finché sono tenuti premuti insieme. Disattivato per impostazione predefinita.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Surf sullo scudo senza attrito",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Il surf sullo scudo non perde velocità per attrito, con ogni scudo, compresi quelli delle mod. Pendii, urti e altre forze agiscono ancora su di te.",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -5688,4 +5704,12 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "In de kou",
     [UI_MENU_ARMOR_AUTO_HOT] = "In de hitte",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "'s Nachts",
+    [UI_MENU_FAST_QUICK_MENU] = "Snellere snelmenu's",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "De menu's van de pijltjestoetsen voor wapens, bogen, schilden en materialen openen zonder hun openingsanimatie. Zij en het vaardighedenwiel sluiten zodra je de pijltjestoetsen loslaat. Geldt na een herstart.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Toets voor de eerstepersoonscamera",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Een toets of muisknop die de eerstepersoonscamera (Camera en foto) in het spel aan- of uitzet. Standaard geen; zolang hij is ingesteld drukt hij geen andere knop in. Spel 1.2.1 en 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Knop voor de eerstepersoonscamera",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Controllercombinatie die de eerstepersoonscamera aan- of uitzet, zoals de toets hierboven. Het spel ziet de knoppen van de combinatie niet zolang ze samen worden ingehouden. Standaard uit.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Schildsurfen zonder wrijving",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Schildsurfen verliest geen snelheid door wrijving, met elk schild, ook schilden uit mods. Hellingen, botsingen en andere krachten werken nog steeds op je.",
 };

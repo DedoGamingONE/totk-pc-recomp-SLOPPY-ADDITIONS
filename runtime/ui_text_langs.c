@@ -1689,6 +1689,14 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "В холод",
     [UI_MENU_ARMOR_AUTO_HOT] = "В жару",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "Ночью",
+    [UI_MENU_FAST_QUICK_MENU] = "Быстрые меню быстрее",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Меню крестовины для оружия, луков, щитов и материалов открываются без анимации открытия. Они и колесо способностей закрываются, как только вы отпускаете крестовину. Применяется после перезапуска.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Клавиша камеры от первого лица",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Клавиша или кнопка мыши, которая включает или выключает камеру от первого лица (Камера и фото) в игре. По умолчанию не задана; пока она задана, она не нажимает другие кнопки. Игра 1.2.1 и 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Кнопка камеры от первого лица",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Сочетание кнопок геймпада, которое включает или выключает камеру от первого лица, как клавиша выше. Игра не видит кнопки сочетания, пока они удерживаются вместе. По умолчанию выключено.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Сёрфинг на щите без трения",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Сёрфинг на щите не теряет скорость из-за трения, с любым щитом, включая щиты из модов. Склоны, столкновения и другие силы по-прежнему действуют на вас.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3406,6 +3414,14 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "No frio",
     [UI_MENU_ARMOR_AUTO_HOT] = "No calor",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "À noite",
+    [UI_MENU_FAST_QUICK_MENU] = "Menus rápidos mais rápidos",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Os menus do direcional para armas, arcos, escudos e materiais abrem sem a animação de abertura. Eles e a roda de habilidades fecham assim que você solta o direcional. Vale após reiniciar.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Tecla da câmera em primeira pessoa",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Uma tecla ou botão do mouse que liga ou desliga a câmera em primeira pessoa (Câmera e foto) durante o jogo. Nenhuma por padrão; enquanto estiver definida, não aciona nenhum outro botão. Jogo 1.2.1 e 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Botão da câmera em primeira pessoa",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinação de botões do controle que liga ou desliga a câmera em primeira pessoa, como a tecla acima. O jogo não vê os botões da combinação enquanto eles são segurados juntos. Desligado por padrão.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Surfe com escudo sem atrito",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "O surfe com escudo não perde velocidade por atrito, com qualquer escudo, inclusive os de mods. Ladeiras, colisões e outras forças ainda agem sobre você.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -5283,6 +5299,14 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "In der Kälte",
     [UI_MENU_ARMOR_AUTO_HOT] = "In der Hitze",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "Nachts",
+    [UI_MENU_FAST_QUICK_MENU] = "Schnellere Schnellmenüs",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Die Steuerkreuz-Menüs für Waffen, Bögen, Schilde und Materialien öffnen sich ohne ihre Öffnungsanimation. Sie und das Fähigkeitenrad schließen sich, sobald Sie das Steuerkreuz loslassen. Gilt nach einem Neustart.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Taste für die Egoperspektive",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Eine Taste oder Maustaste, die die Kamera in der Egoperspektive (Kamera & Foto) im Spiel ein- oder ausschaltet. Standardmäßig keine; solange sie belegt ist, löst sie keine andere Taste aus. Spielversion 1.2.1 und 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Controller-Taste für die Egoperspektive",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Controller-Tastenkombination, die die Kamera in der Egoperspektive ein- oder ausschaltet, wie die Taste darüber. Das Spiel sieht die Tasten der Kombination nicht, solange sie zusammen gehalten werden. Standardmäßig aus.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Schildsurfen ohne Reibung",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Beim Schildsurfen geht keine Geschwindigkeit durch Reibung verloren, mit jedem Schild, auch mit Schilden aus Mods. Hänge, Zusammenstöße und andere Kräfte wirken weiter auf Sie.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -7202,4 +7226,12 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_NIGHT] = "La nuit",
     [UI_DESCEND_PROMPT] = "Descender",
     [UI_DESCEND_PROMPT] = "Scendere",
+    [UI_MENU_FAST_QUICK_MENU] = "Menus rapides plus rapides",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Les menus de la croix directionnelle pour les armes, les arcs, les boucliers et les matériaux s'ouvrent sans leur animation d'ouverture. Eux et la roue des pouvoirs se ferment dès que vous relâchez la croix. S'applique après un redémarrage.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Touche de la vue à la première personne",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Une touche ou un bouton de souris qui active ou désactive la vue à la première personne (Caméra et photo) en jeu. Aucune par défaut ; tant qu'elle est définie, elle n'appuie sur aucun autre bouton. Jeu 1.2.1 et 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Bouton de la vue à la première personne",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinaison de boutons de manette qui active ou désactive la vue à la première personne, comme la touche ci-dessus. Le jeu ne voit pas les boutons de la combinaison tant qu'ils sont maintenus ensemble. Désactivé par défaut.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Surf sur bouclier sans friction",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Le surf sur bouclier ne perd aucune vitesse à cause de la friction, avec tous les boucliers, y compris ceux des mods. Les pentes, les collisions et les autres forces agissent toujours sur vous.",
 };

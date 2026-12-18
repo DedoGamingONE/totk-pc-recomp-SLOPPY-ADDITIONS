@@ -65,7 +65,9 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
-## Unreleased
+## 1.7.0 — 2026-12-19
+
+In short: armour sets you swap with one key, which can also go on by themselves in the Depths or at night; time of day, weather and a Blood Moon sky to set from the menu; a 1440p copy of the 4K texture pack for smaller graphics cards; 19 more native cheats on game 1.4.3 and zero shield-surf friction; a first-person hotkey and View direction; faster starts, with the first start after an update or a mod change about 2.5 s sooner; the ZGW wiki in the companion; ZGW in your Discord status; every menu text translated in all 12 languages; and Ultrahand fixed on AMD driver 26.12.1.
 
 - **Mod rebuild progress:** turning on a mod with code plugins (ZGW) no longer leaves the rebuild window on "Writing
   C code N/N" while the game compiles and starts the plugins. That part now shows its own compile count and steps. It
