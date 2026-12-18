@@ -22,6 +22,12 @@ The manifest tags these rows with ai_turn_fix, so runtime/romfs.c overlay_load c
 ai_turn_fix = 0 without rebuilding the other overlays. --ai-turn-fix 0 omits them at generation too.
 A member whose contents differ from the 1.2.1 one stops the run, as a missing quick-menu member does.
 
+1.2.1 and 1.4.3, faster quick menus (tools/fast_quick_menu.py): the weapon, bow, shield and material menus open
+without their opening animation, and they and the ability wheel close when the d-pad is let go, without waiting for the
+equip to finish. Ten Sequence/*.module.ainb files are edited in place (loose files, stored without compression). The
+manifest tags their rows with fast_quick_menu, which runtime/romfs.c overlay_load leaves out unless fast_quick_menu = 1.
+--fast-quick-menu 0 omits them at generation too.
+
 --aspect <w>x<h> (a game resolution of another shape than 16:9, such as 3440x1440 or 1280x800) also lays the UI out
 for that shape (tools/ultrawide_layout.py): menus keep their 16:9 proportions in the middle, full-screen backgrounds
 cover the screen and the HUD moves to the screen's corners (wider) or its top and bottom edges (narrower). totk.exe
@@ -128,6 +134,8 @@ ap.add_argument('--binds', type=Path, help='--prompts pc: a totk.ini whose bind_
 ap.add_argument('--xbox-prompts', dest='prompts', action='store_const', const='xbox', help='the same as --prompts xbox')
 ap.add_argument('--ai-turn-fix', choices=('0', '1'), default='1',
                 help='1 (default): include the 1.2.1 Colgera turn-rate fix; 0: omit it')
+ap.add_argument('--fast-quick-menu', choices=('0', '1'), default='1',
+                help='1 (default): include the faster quick menu edits (1.2.1 and 1.4.3); 0: omit them')
 ap.add_argument('--reuse', type=Path,
                 help='an overlay folder made before: its files with the same contents are linked, not compressed again')
 ap.add_argument('--background', action='store_true',
@@ -488,6 +496,13 @@ AI_FIXES = {'v121': [
      '2066ed41d4d64970122a453daa8bd80481ab5b7084c028ca2e22a7d7634fd81a',
      [(0x62a4, '4d00000000000000', 'ffff000001000080')]),   # node 2 RotateAngularSpeed: node 77 -> CurRotSpeed
 ]}.get(args.version, []) if not args.archive and args.ai_turn_fix == '1' else []   # --archive makes the Common archive alone
+if args.version in ('v121', 'v143') and not args.archive and args.fast_quick_menu == '1':
+    spec = importlib.util.spec_from_file_location('fast_quick_menu', Path(__file__).with_name('fast_quick_menu.py'))
+    quick_menu = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(quick_menu)
+    QUICK_MENU = list(quick_menu.EDITS)
+else:
+    QUICK_MENU = []
 # The Xbox face buttons' prompts swapped to name the labels: A with B and X with Y for pad_layout = nintendo, X with Y
 # alone for western (its A and B are on the buttons labelled so, its X and Y where a Switch has them)
 xbox_swaps = {'xbox': 'ABXY', 'xbox-western': 'XY'}.get(args.prompts, '')
@@ -525,7 +540,7 @@ with (args.romfs / 'romfs.bin').open('rb') as image:
         dictionaries[d.dict_id] = d
     prompt_files = (FONTS + (MALS if letter_panes else []) + [RESTBL]) if args.prompts else []
     ai_packs = [pack for packs, *_ in AI_FIXES for pack in packs]
-    originals = {path: read(path) for path in [ARCHIVE] + prompt_files + ai_packs}
+    originals = {path: read(path) for path in [ARCHIVE] + prompt_files + ai_packs + QUICK_MENU}
 unknown = sorted(set(MOD_MALS) - set(MALS if letter_panes else []))
 if unknown: raise SystemExit(f'--mals: {", ".join(unknown)} is not a message archive these prompts change')
 for path, mod in MOD_MALS.items():   # the letters go into the mod's copy (runtime/romfs.c prompts_mod_files)
@@ -661,6 +676,10 @@ for packs, member, sha, edits in AI_FIXES:
         assert len(outputs[path]) == len(pack), path   # same size: the resource size table holds
         ai_fixed[path] = member
 
+for path in QUICK_MENU:   # same size: the resource size table holds
+    outputs[path] = quick_menu.edit(path, originals[path])
+
+
 def reusable(path, contents, dictionary):
     """The --reuse folder's copy of path when it holds these contents under the same dictionary, else None. The level 19
     compression is most of a run (about 80 s for the four fonts of 1.4.3), and romfs-patches-<style>-<w>x<h> differs
@@ -669,6 +688,8 @@ def reusable(path, contents, dictionary):
     if not args.reuse or not (args.reuse / path).is_file():
         return None
     data = (args.reuse / path).read_bytes()
+    if not path.endswith('.zs'):   # a file the RomFS stores uncompressed (QUICK_MENU)
+        return data if data == contents else None
     try:
         same = (zstd.get_frame_info(data).dictionary_id == zstd.get_frame_info(originals[path]).dictionary_id
                 and zstd.decompress(data, zstd_dict=dictionary) == contents)
@@ -718,7 +739,8 @@ def write_output(path, contents):
     """Write one overlay file into part: linked from --reuse when it matches, else compressed at level 19 and checked.
     Returns (data, whether it was reused)."""
     raw = originals[path]
-    dictionary = dictionaries.get(zstd.get_frame_info(raw).dictionary_id)
+    stored = path.endswith('.zs')   # else the RomFS stores the file uncompressed (QUICK_MENU), and so does the overlay
+    dictionary = dictionaries.get(zstd.get_frame_info(raw).dictionary_id) if stored else None
     target = part / path
     target.parent.mkdir(parents=True, exist_ok=True)
     data = reusable(path, contents, dictionary)
@@ -728,6 +750,9 @@ def write_output(path, contents):
         except OSError:
             target.write_bytes(data)
         return data, True
+    if not stored:
+        target.write_bytes(contents)
+        return contents, False
     data = zstd.compress(contents, level=19, zstd_dict=dictionary)
     assert zstd.decompress(data, zstd_dict=dictionary) == contents
     assert zstd.get_frame_info(data).dictionary_id == zstd.get_frame_info(raw).dictionary_id
@@ -752,6 +777,7 @@ try:
             sizes[path] = len(data)
             fields = [path, str(len(data)), hashlib.sha256(data).hexdigest(), hashlib.sha256(originals[path]).hexdigest()]
             if path in ai_fixed: fields.append('ai_turn_fix')
+            if path in QUICK_MENU: fields.append('fast_quick_menu')
             lines.append('\t'.join(fields))
     (part / 'manifest.tsv').write_text('# path\tsize\tsha256\toriginal_sha256[\tsetting] (tools/make_romfs_patches.py)\n'
                                        + ''.join(line + '\n' for line in lines))
@@ -761,5 +787,5 @@ except BaseException:
     raise
 print(json.dumps(dict(status='pass', path=ARCHIVE, members=patched, changed_bytes=len(diff),
                       ultrawide_layout=dict(aspect=args.aspect, hud=args.hud, members=len(layout)) if args.aspect else None,
-                      prompts=prompts, ai_fixes=ai_fixed, reused=reused, **({} if published else {'kept': str(args.out)}),
+                      prompts=prompts, ai_fixes=ai_fixed, fast_quick_menu=len(QUICK_MENU), reused=reused, **({} if published else {'kept': str(args.out)}),
                       **({'archive': str(args.archive), 'skipped': skipped} if args.archive else {}))))

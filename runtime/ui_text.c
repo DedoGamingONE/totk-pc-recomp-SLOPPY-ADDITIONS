@@ -693,6 +693,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HIDE_ITEM_SPARKLE] = "Hide item sparkle",
     [UI_MENU_HIDE_ITEM_SPARKLE_DESC] = "Removes the sparkle on items lying on the ground. The items stay where they are "
                                        "and can still be picked up. Applies after a restart.",
+    [UI_MENU_FAST_QUICK_MENU] = "Faster quick menus",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "The d-pad menus for weapons, bows, shields and materials open without their "
+                                     "opening animation. They and the ability wheel close as soon as you let go of the "
+                                     "d-pad. Applies after a restart.",
     [UI_MENU_TAB_TEXPACKS] = "Texture packs",
     [UI_MENU_TP_HD_GROUP] = "4K Texture Pack (HDPacks)",
     [UI_MENU_TP_HD_ON] = "Installed as \"%s\" and on. Requests %llu MiB for textures.",
