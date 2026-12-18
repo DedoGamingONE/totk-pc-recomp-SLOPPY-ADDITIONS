@@ -392,6 +392,27 @@ frame. The port already decides the render size itself and better: `output_res` 
 display path. Two systems writing the same size is how a menu row starts lying, so these eight are dropped from the
 native list; a player who wants the old behaviour still has the mod's cheats on the same tab.
 
+## Zero shield-surf friction
+
+`cheat_shield_surf` is not from the cheat file. It does what vtheabyss's Zero Shield Friction Plus mod does, rebuilt
+from the game's own code (the mod's files are not used or shipped): it sets the shared shield-surf friction to zero for
+every shield, instead of editing each shield's `ShieldSurfingFriction`.
+
+The shield-surf action (`ExecutePlayerShieldSurf`) asks one function for the friction multiplier of the shield in hand:
+1.2.1 main+0x15D8838, 1.4.3 main+0x1B7BBF8. It returns 1.0 without a shield, the shield's `ShieldParam`
+`ShieldSurfingFriction` (read through the getter at 1.2.1 main+0x154BEA8, which follows the `$parent` chain), or a fixed
+value for one special shield kind. The function has one caller, and that caller stores the result in the state the
+action hands to the physics step. The patch replaces that store:
+
+| version | site | word |
+|---|---|---|
+| 1.2.1 | main+0x1D81A68 | `stur s0, [x29, #-0x18]` (`bc1e83a0`) → `stur wzr, [x29, #-0x18]` (`b81e83bf`) |
+| 1.4.3 | main+0x240CBF8 | the same words after the same call (main+0x240CBF0) |
+
+Patching the store instead of the getter keeps it to one site: on 1.4.3 the special shield's path is a separate
+function. Only the friction term is removed. Slopes, collisions, gravity and the physics material table
+(`Phive/Config/PhiveConfig.byml`, whose `Surfing` row stays as it is) still act on the surf.
+
 ## Verifying a switch in one run
 
 The switch row can be clicked, and a scripted run can do the same without input through the menu's test hook

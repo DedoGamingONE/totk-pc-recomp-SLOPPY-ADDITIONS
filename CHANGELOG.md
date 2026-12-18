@@ -109,6 +109,9 @@ The latest setup includes the features below. Each dated entry records what chan
   without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
   for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
   Takes effect at the next start. Game 1.2.1 and 1.4.3. The idea comes from Catzy123's Faster Quick Menu mod.
+- **Zero shield-surf friction (Cheats tab, off by default):** shield surfing loses no speed to friction, with every
+  shield, modded ones too. Slopes, collisions and other forces still act on you. Switches live, game 1.2.1 and 1.4.3.
+  The idea comes from vtheabyss's Zero Shield Friction Plus mod.
 
 - **First person, View direction (Camera tab):** a new *View direction* choice sets where the first-person view points.
   *Camera*, the default, works as before. *Link's facing* turns the view toward the way Link runs while he moves, and

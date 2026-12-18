@@ -1609,3 +1609,11 @@ site armor_sets main b777bc b90a2688 94eed1b1   # str w8, [x20, #0xa24] -> bl pa
 # from Rank 2 (star1) or always (any). Host function on the patch page +0xe70.
 set full_set_bonus TOTK_FULL_SET_BONUS 0
 site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0xe70
+
+# Zero shield-surf friction (docs/cheats-native.md, "Zero shield-surf friction"). The shield-surf action
+# (ExecutePlayerShieldSurf) asks one function for the friction multiplier of the shield in hand (main+0x15D8838: 1.0
+# without a shield, else the shield's ShieldParam ShieldSurfingFriction, or a fixed value for one special shield kind)
+# and stores it in the state it hands to the physics step. Its only caller stores 0.0 instead, so every shield,
+# modded ones too, surfs without that friction term. Appended last so every set above keeps its number.
+set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
+site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
