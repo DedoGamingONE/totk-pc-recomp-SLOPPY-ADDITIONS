@@ -94,6 +94,8 @@ typedef struct VkExecJob {
                                          // light plus its own lights' diffuse light), and the quarter-size image
                                          // those lights were rendered into (vk_pass.c vk_pass_is_lamp_light); no
                                          // img: none in this frame
+    VkExecTarget interior;               // scene_fx: the game's mask of the places it lights as an interior, green 1
+                                         // inside (vk_pass.c vk_pass_is_interior_mask); no img: none in this frame
     VkExecTarget albedo, normal;         // scene_fx: G-buffer albedo (slot 1) & packed normal/smoothness (slot 3)
     VkExecTarget obj_id, hw_depth;       // scene_fx: G-buffer object class IDs (slot 0) & hardware D32F depth
     VkExecTarget sky_cube;               // scene_fx: the game's environment cube of this frame (vk_scene.c

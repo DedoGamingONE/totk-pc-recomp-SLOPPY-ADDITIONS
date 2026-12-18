@@ -43,6 +43,8 @@ static struct {
     // Tracked frame targets (updated in replay / scan order)
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
     VkExecTarget amb, lamps;           // VkExecJob.amb and .lamps of this frame
+    VkExecTarget interior;             // VkExecJob.interior of this frame
+    int lit;                           // a lighting pass ran and its composite has not started yet
     uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was last rendered in
     VkExecTarget shadow;               // the shadow cascades' depth array, and the frame it was last rendered in
     uint64_t shadow_frame;
@@ -321,7 +323,11 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // An eight-slot G-buffer pass can omit slot 3. Never reuse another pass's material.
             S.normal = g.normal ? *g.normal : (VkExecTarget){0};
             if (g.obj_id) S.obj_id = *g.obj_id;
-            S.sun = S.amb = S.lamps = (VkExecTarget){0};
+            S.sun = S.amb = (VkExecTarget){0};
+            // The game can draw more of the G-buffer after its lighting pass and then light again (two lighting
+            // passes in a frame; seen with the free camera inside a house). The lamp image and the interior mask
+            // are drawn once, before the first lighting pass, and stay those of the frame.
+            if (!S.lit) S.lamps = S.interior = (VkExecTarget){0};
             S.cam_done = 0;
             return 0;
         }
@@ -338,7 +344,13 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.lamps = ex->color[1];
             return 0;
         }
+        // Before the lighting pass only: other passes of this shape follow it
+        if (!S.lit && vk_pass_is_interior_mask(ex, &S.scene)) {
+            S.interior = ex->color[0];
+            return 0;
+        }
         if (is_lighting(ex)) {
+            S.lit = 1;
             S.sun = ex->color[0];
             // Layer 0 of the third target: the ambient light and the game's own lights (hwrt_skylight.frag)
             const VkExecTarget *a = &ex->color[2];
@@ -347,6 +359,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             return 0;
         }
         if (is_composite(ex)) {
+            S.lit = 0;
             // Motion blur needs the camera the plan below keeps, so it asks for that plan too
             S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
                          (vk_scene_any_fx_active() || vk_mblur_wanted()));
@@ -446,6 +459,7 @@ static int fill_job(VkExecJob *j) {
     j->sun = S.sun;
     j->amb = S.amb;
     j->lamps = S.lamps;
+    j->interior = S.interior;
     // This frame's shadow cascades, for the probes' rays (vk_hwrt.c probes_frame)
     if (S.shadow.img && S.shadow_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) j->shadow = S.shadow;
     j->albedo = S.albedo;
