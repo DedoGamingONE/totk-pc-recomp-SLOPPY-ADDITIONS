@@ -1552,6 +1552,11 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "被阳光照亮的地面和墙壁传给附近物体的光，由相机周围的光照探针收集。100 % 是物理上的量，在室外比较微弱；更高的数值会夸大它。0 % 为关闭。立即生效。",
     [UI_MENU_RT_LIGHTS] = "放置灯光的阴影",
     [UI_MENU_RT_LIGHTS_DESC] = "放置的灯光会投射一直延伸到灯光处的光线追踪阴影，取代根据画面计算的短接触阴影。立即生效。",
+    [UI_MENU_TP_HEAP_OK] = "本次启动时，纹理堆获得了所申请的全部 %llu MiB。",
+    [UI_MENU_TP_HEAP_SHORT] = "本次启动时，纹理堆获得了 %llu MiB（申请了 %llu MiB），还差 %llu MiB。放不下的纹理会让游戏一次又一次地触发血月。",
+    [UI_MENU_TP_SHORT_BUDGET] = "分辨率、阴影贴图和草地距离已经没有更多空间。请降低其中一项并重新启动。",
+    [UI_MENU_TP_SHORT_SLIDER] = "“额外纹理堆空间”大于 0，其上限也削减了纹理包自身的申请。请设为 0 并重新启动。",
+    [UI_MENU_TP_SHORT_POOL32] = "这是游戏 1.2.1 能提供的上限：6400 MiB，因为游戏的纹理内存分配器最多只能覆盖 8 GiB。设置 TOTK_POOL64_PATCH=0 时，所有纹理内存都保持在 4 GiB 以下（使用 ZGW 时为 3072 MiB，不使用时为 3584 MiB）。",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -2542,12 +2547,12 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "未偵測到完整 v1.0 版本。請在 Nexus Mods 網站上註冊免費帳號，然後下載並導入您在此處下載的檔案。",
     [UI_MENU_TP_HD_OFF] = "已安裝為「%s」，目前已關閉。請在下方開啟。",
     [UI_MENU_TP_HD_ON] = "已安裝為「%s」，並已啟用。要求配置 %llu MiB 的紋理記憶體。",
-    [UI_MENU_TP_HEAP] = "額外的紋理堆疊",
+    [UI_MENU_TP_HEAP] = "額外紋理記憶體",
     [UI_MENU_TP_HEAP_DESC] = "0 代表啟用模組時所要求的最大增量。設定較高的數值，以保留更多空間供貼圖使用。遊戲最多可分配額外記憶體，其容量為此數值的兩倍。當您不再需要時，請將數值恢復為 0。",
     [UI_MENU_TP_IMPORT] = "匯入已下載的套件。",
     [UI_MENU_TP_IMPORT_DESC] = "選擇模組壓縮包（.zip、.7z 或 .rar）。解壓縮後，它會被放置在「mods」資料夾中，成為一個獨立的模組。為完整的 4K 模組預留約 8.1 GB 的可用空間。您的其他模組將保持不變。下次啟動遊戲時，系統會載入此模組。",
     [UI_MENU_TP_INSTALLED_GROUP] = "已安裝材質包。",
-    [UI_MENU_TP_MEMORY_GROUP] = "記憶",
+    [UI_MENU_TP_MEMORY_GROUP] = "記憶體",
     [UI_MENU_TP_MEMORY_NOTE] = "一個 4K 素材包會佔用大約 7GB 更多的電腦記憶體，以及更多的視訊記憶體。透過紋理壓縮，可以將紋理所需的記憶體減少到視訊記憶體的四分之一。",
     [UI_MENU_TP_NONE] = "未找到資源包。一個資源包包含 TexToGo 紋理，以及一個用於擴充紋理記憶體的堆疊表，就像為模擬器提供的 8GB 記憶體選項所設計的資源包一樣。",
     [UI_MENU_TP_OVERRIDDEN] = "在啟動時，其他模組會優先於 %u 檔案載入。詳情請參閱「模組」部分。",
@@ -2905,6 +2910,11 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "被陽光照亮的地面和牆壁傳給附近物體的光，由攝影機周圍的光照探針收集。100 % 是物理上的量，在室外比較微弱；更高的數值會誇大它。0 % 為關閉。立即生效。",
     [UI_MENU_RT_LIGHTS] = "放置燈光的陰影",
     [UI_MENU_RT_LIGHTS_DESC] = "放置的燈光會投射一路延伸到燈光處的光線追蹤陰影，取代根據畫面計算的短接觸陰影。立即生效。",
+    [UI_MENU_TP_HEAP_OK] = "本次啟動時，紋理記憶體取得了所要求的全部 %llu MiB。",
+    [UI_MENU_TP_HEAP_SHORT] = "本次啟動時，紋理記憶體取得了 %llu MiB（要求 %llu MiB），不足 %llu MiB。放不下的紋理會讓遊戲一再觸發血月。",
+    [UI_MENU_TP_SHORT_BUDGET] = "解析度、陰影貼圖與草地距離已沒有更多空間。請降低其中一項並重新啟動。",
+    [UI_MENU_TP_SHORT_SLIDER] = "「額外紋理記憶體」大於 0，其上限也削減了材質包本身的要求。請設為 0 並重新啟動。",
+    [UI_MENU_TP_SHORT_POOL32] = "這是遊戲 1.2.1 能提供的上限：6400 MiB，因為遊戲的紋理記憶體配置器最多只能涵蓋 8 GiB。設定 TOTK_POOL64_PATCH=0 時，所有紋理記憶體都會維持在 4 GiB 以下（使用 ZGW 時為 3072 MiB，不使用時為 3584 MiB）。",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -4353,7 +4363,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "De volledige versie 1.0 is niet gedetecteerd. Download deze op Nexus Mods met een gratis account en importeer vervolgens het bestand dat je hier hebt gedownload.",
     [UI_MENU_TP_HD_OFF] = "Geïnstalleerd als \"%s\", uitgeschakeld. Schakel het hieronder in.",
     [UI_MENU_TP_HD_ON] = "Geïnstalleerd als \"%s\" en actief. Vraagt %llu MiB aan geheugen aan voor texturen.",
-    [UI_MENU_TP_HEAP] = "Extra textuurlaag",
+    [UI_MENU_TP_HEAP] = "Extra textuurgeheugen",
     [UI_MENU_TP_HEAP_DESC] = "0 gebruikt de grootste toename die door een geactiveerd pakket wordt aangevraagd. Stel een hogere waarde in om meer ruimte te reserveren voor texturen. Het spel kan tot het dubbele van dit aantal aan extra geheugen gebruiken. Stel de waarde terug op 0 als je het niet meer nodig hebt.",
     [UI_MENU_TP_IMPORT] = "Importeer een gedownload pakket.",
     [UI_MENU_TP_IMPORT_DESC] = "Select het archiefbestand van de modpakket (.zip, .7z of .rar). Het wordt uitgepakt in de map met mods en fungeert als een zelfstandige mod. Zorg ervoor dat er ongeveer 8,1 GB vrije ruimte beschikbaar is voor het volledige 4K-pakket. Je andere mods blijven ongewijzigd. Het pakket wordt bij de volgende keer dat je het spel start, geladen.",
@@ -4658,6 +4668,11 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Licht dat door de zon beschenen grond en muren doorgeven aan wat er dichtbij is, verzameld door lichtsondes rond de camera. 100 % is de fysieke hoeveelheid, die buiten subtiel is; hogere waarden overdrijven het. 0 % zet het uit. Werkt direct.",
     [UI_MENU_RT_LIGHTS] = "Schaduwen van geplaatste lampen",
     [UI_MENU_RT_LIGHTS_DESC] = "Geplaatste lampen werpen ray-traced schaduwen die helemaal tot aan de lamp reiken, in plaats van de korte contactschaduwen die uit het beeld worden berekend. Werkt direct.",
+    [UI_MENU_TP_HEAP_OK] = "Bij deze start kreeg het textuurgeheugen alle gevraagde %llu MiB.",
+    [UI_MENU_TP_HEAP_SHORT] = "Bij deze start kreeg het textuurgeheugen %llu van de gevraagde %llu MiB: %llu MiB te weinig. Texturen die niet passen, laten het spel steeds opnieuw de Bloedmaan starten.",
+    [UI_MENU_TP_SHORT_BUDGET] = "De resolutie, schaduwkaart en grasafstand laten geen ruimte meer over. Verlaag er één en start opnieuw.",
+    [UI_MENU_TP_SHORT_SLIDER] = "Extra textuurgeheugen staat boven 0, en de grens daarvan heeft ook de eigen aanvraag van het pakket ingekort. Zet het op 0 en start opnieuw.",
+    [UI_MENU_TP_SHORT_POOL32] = "Dit is het maximum dat spelversie 1.2.1 kan geven: 6400 MiB, omdat de textuurgeheugentoewijzer van het spel maar tot 8 GiB reikt. Met TOTK_POOL64_PATCH=0 blijft al het textuurgeheugen onder 4 GiB (3072 MiB met ZGW, 3584 MiB zonder).",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -5935,12 +5950,12 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "完全版v1.0パッケージが見つかりませんでした。Nexus Modsで無料アカウントを作成し、パッケージをダウンロードしてから、ダウンロードしたファイルをここにインポートしてください。",
     [UI_MENU_TP_HD_OFF] = "「%s」としてインストールされました。現在はオフになっています。以下のボタンでオンに切り替えてください。",
     [UI_MENU_TP_HD_ON] = "「%s」としてインストールされ、有効になっています。テクスチャ用に%lluMiBのメモリを要求します。",
-    [UI_MENU_TP_HEAP] = "より豊かな食感",
+    [UI_MENU_TP_HEAP] = "追加テクスチャメモリ",
     [UI_MENU_TP_HEAP_DESC] = "0は、有効になっているパックで最も大きな増加量を指定するために使用します。より大きな値を設定すると、テクスチャ用にさらに多くのメモリを確保できます。ゲームは、この値の2倍までの追加メモリを使用できます。不要になった場合は、0に戻してください。",
     [UI_MENU_TP_IMPORT] = "ダウンロードしたパックをインポートする",
     [UI_MENU_TP_IMPORT_DESC] = "パックのアーカイブファイル（.zip、.7z、または.rar）を選択してください。選択したファイルは、個別のMODとして「mods」フォルダに展開されます。4Kパック全体をインストールするには、約8.1GBの空き容量が必要です。他のMODはそのまま使用できます。インストール後、ゲームを再起動すると、パックが適用されます。",
     [UI_MENU_TP_INSTALLED_GROUP] = "インストール済みのテクスチャパック",
-    [UI_MENU_TP_MEMORY_GROUP] = "記憶",
+    [UI_MENU_TP_MEMORY_GROUP] = "メモリ",
     [UI_MENU_TP_MEMORY_NOTE] = "4Kパックを使用すると、PCのメモリが約7GB、ビデオメモリがさらに大幅に多く必要になります。テクスチャ圧縮を使用することで、テクスチャに必要なビデオメモリを4分の1に抑えることができます。",
     [UI_MENU_TP_NONE] = "テクスチャパックが見つかりませんでした。テクスチャパックには、TexToGoのテクスチャと、エミュレーターの8GBメモリオプション用に作成されたパックと同様に、テクスチャのメモリ領域を拡張するヒープテーブルが含まれています。",
     [UI_MENU_TP_OVERRIDDEN] = "起動時に、他のMODが%uファイルよりも優先的に読み込まれます。詳細は「MOD」の項目をご覧ください。",
@@ -6236,6 +6251,11 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "太陽に照らされた地面や壁が近くのものに伝える光です。カメラの周囲に置かれたライトプローブが集めます。100 %が物理的に正しい量で、屋外では控えめです。値を上げると強調されます。0 %でオフになります。すぐに反映されます。",
     [UI_MENU_RT_LIGHTS] = "設置したライトの影",
     [UI_MENU_RT_LIGHTS_DESC] = "設置したライトが、ライト本体まで届くレイトレーシングの影を落とします。画面から計算する短いコンタクトシャドウの代わりです。すぐに反映されます。",
+    [UI_MENU_TP_HEAP_OK] = "今回の起動では、テクスチャメモリは要求した %llu MiB をすべて確保しました。",
+    [UI_MENU_TP_HEAP_SHORT] = "今回の起動では、テクスチャメモリは %llu MiB を確保しました（要求は %llu MiB）。%llu MiB 不足しています。収まらないテクスチャがあると、ゲームはブラッドムーンを何度も繰り返します。",
+    [UI_MENU_TP_SHORT_BUDGET] = "解像度、影マップ、草の描画範囲で、これ以上の余裕がありません。いずれかを下げて再起動してください。",
+    [UI_MENU_TP_SHORT_SLIDER] = "「追加テクスチャメモリ」が 0 より大きく、その上限がパック自身の要求も削りました。0 に設定して再起動してください。",
+    [UI_MENU_TP_SHORT_POOL32] = "これがゲーム 1.2.1 で確保できる最大値の 6400 MiB です。ゲームのテクスチャメモリ割り当て機能が 8 GiB までしか届かないためです。TOTK_POOL64_PATCH=0 にすると、テクスチャメモリはすべて 4 GiB 未満に収まります（ZGW ありで 3072 MiB、なしで 3584 MiB）。",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -7509,12 +7529,12 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "전체 v1.0 패키지를 찾을 수 없습니다. 넥서스 모드 사이트에서 무료 계정을 만들고 패키지를 다운로드한 후, 다운로드한 파일을 이곳에 가져오세요.",
     [UI_MENU_TP_HD_OFF] = "\"%s\"로 설치되었으며, 현재 꺼져 있습니다. 아래에서 켜십시오.",
     [UI_MENU_TP_HD_ON] = "\"%s\"로 설치되었으며 활성화되었습니다. 텍스처에 필요한 메모리는 %lluMiB입니다.",
-    [UI_MENU_TP_HEAP] = "더욱 풍성한 질감",
+    [UI_MENU_TP_HEAP] = "추가 텍스처 메모리",
     [UI_MENU_TP_HEAP_DESC] = "0은 활성화된 팩에서 요청하는 가장 큰 증가량을 사용합니다. 텍스처에 더 많은 공간을 할당하려면 더 높은 값을 설정하세요. 게임은 이 값의 최대 두 배에 해당하는 추가 메모리를 사용할 수 있습니다. 더 이상 필요하지 않을 때는 0으로 되돌립니다.",
     [UI_MENU_TP_IMPORT] = "다운로드한 패키지를 가져오기",
     [UI_MENU_TP_IMPORT_DESC] = "패키지 아카이브 파일(.zip, .7z 또는 .rar)을 선택하세요. 선택한 파일은 자체 모드 형태로 ‘mods’ 폴더에 압축 해제됩니다. 전체 4K 패키지를 설치하려면 약 8.1GiB의 여유 공간이 필요합니다. 다른 모드는 그대로 유지됩니다. 패키지는 다음에 게임을 시작할 때 적용됩니다.",
     [UI_MENU_TP_INSTALLED_GROUP] = "설치된 텍스처 팩",
-    [UI_MENU_TP_MEMORY_GROUP] = "기억",
+    [UI_MENU_TP_MEMORY_GROUP] = "메모리",
     [UI_MENU_TP_MEMORY_NOTE] = "4K 패키지는 일반 패키지보다 약 7GB 더 많은 PC 메모리와 훨씬 더 많은 비디오 메모리를 필요로 합니다. 텍스처 압축을 사용하면 텍스처가 비디오 메모리의 1/4 크기로 유지됩니다.",
     [UI_MENU_TP_NONE] = "해당 팩을 찾을 수 없습니다. 텍스처 팩에는 TexToGo 텍스처와 텍스처 힙을 확장하는 힙 테이블이 포함되어 있습니다. 이는 에뮬레이터의 8GB 메모리 옵션에 맞게 제작된 팩과 동일합니다.",
     [UI_MENU_TP_OVERRIDDEN] = "다른 모드가 프로그램 시작 시 %u 파일보다 우선적으로 적용됩니다. 자세한 내용은 모드 설명서를 참조하십시오.",
@@ -7812,6 +7832,11 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "햇빛을 받은 땅과 벽이 가까운 곳에 전달하는 빛으로, 카메라 주변의 라이트 프로브가 모읍니다. 100 %가 물리적으로 맞는 양이며 야외에서는 은은합니다. 값을 높이면 과장됩니다. 0 %는 끕니다. 바로 적용됩니다.",
     [UI_MENU_RT_LIGHTS] = "배치한 조명의 그림자",
     [UI_MENU_RT_LIGHTS_DESC] = "배치한 조명이 조명 자체까지 이어지는 레이 트레이싱 그림자를 드리웁니다. 화면에서 계산한 짧은 접촉 그림자를 대신합니다. 바로 적용됩니다.",
+    [UI_MENU_TP_HEAP_OK] = "이번 시작에서 텍스처 메모리가 요청한 %llu MiB를 모두 받았습니다.",
+    [UI_MENU_TP_HEAP_SHORT] = "이번 시작에서 텍스처 메모리가 %llu MiB를 받았습니다(요청 %llu MiB). %llu MiB가 부족합니다. 들어가지 못한 텍스처 때문에 게임이 붉은 달을 계속 반복합니다.",
+    [UI_MENU_TP_SHORT_BUDGET] = "해상도, 그림자 맵, 풀 표시 거리 때문에 더 이상 여유가 없습니다. 이 중 하나를 낮추고 다시 시작하세요.",
+    [UI_MENU_TP_SHORT_SLIDER] = "'추가 텍스처 메모리'가 0보다 크고, 그 한도가 팩 자체의 요청도 줄였습니다. 0으로 설정하고 다시 시작하세요.",
+    [UI_MENU_TP_SHORT_POOL32] = "게임 1.2.1이 줄 수 있는 최대치인 6400 MiB입니다. 게임의 텍스처 메모리 할당기가 8 GiB까지만 닿기 때문입니다. TOTK_POOL64_PATCH=0이면 모든 텍스처 메모리를 4 GiB 미만으로 유지합니다(ZGW 사용 시 3072 MiB, 미사용 시 3584 MiB).",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -8731,4 +8756,9 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_DRAW_DISTANCE_EXTENDED] = "Mở rộng (1,50x)",
     [UI_MENU_MAP_TRAVEL] = "Dịch chuyển đến tem bản đồ",
     [UI_MENU_MAP_TRAVEL_DESC] = "Trên bản đồ, giữ nhấn cần trái (Left Ctrl) và nhấn A trên một tem hoặc ghim để dịch chuyển đến đó như đến một đền thờ. Link được đặt xuống mặt đất bên dưới: đỉnh một hòn đảo trên trời, mặt đất hoặc đáy Vực sâu, theo lớp bản đồ. Chỉ nhấn A vẫn mở menu tem. Phiên bản game 1.2.1.",
+    [UI_MENU_TP_HEAP_OK] = "Ở lần khởi động này, bộ nhớ kết cấu đã nhận đủ %llu MiB yêu cầu.",
+    [UI_MENU_TP_HEAP_SHORT] = "Ở lần khởi động này, bộ nhớ kết cấu nhận được %llu trên %llu MiB yêu cầu: thiếu %llu MiB. Kết cấu không vừa khiến trò chơi bắt đầu Trăng Máu hết lần này đến lần khác.",
+    [UI_MENU_TP_SHORT_BUDGET] = "Độ phân giải, bản đồ bóng và tầm cỏ không còn chỗ. Hãy giảm một trong số đó rồi khởi động lại.",
+    [UI_MENU_TP_SHORT_SLIDER] = "Bộ nhớ kết cấu bổ sung đang lớn hơn 0, và giới hạn của nó cũng cắt bớt yêu cầu của chính gói. Hãy đặt về 0 rồi khởi động lại.",
+    [UI_MENU_TP_SHORT_POOL32] = "Đây là mức tối đa trò chơi 1.2.1 có thể cấp: 6400 MiB, vì bộ cấp phát bộ nhớ kết cấu của trò chơi chỉ với tới 8 GiB. Với TOTK_POOL64_PATCH=0, toàn bộ bộ nhớ kết cấu được giữ dưới 4 GiB (3072 MiB khi có ZGW, 3584 MiB khi không có).",
 };

@@ -1452,7 +1452,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "No se detectó el paquete completo v1.0. Descárgalo en Nexus Mods creando una cuenta gratuita y, a continuación, importa el archivo que hayas descargado.",
     [UI_MENU_TP_HD_OFF] = "Instalado como \"%s\", desactivado. Actívelo a continuación.",
     [UI_MENU_TP_HD_ON] = "Instalado como \"%s\" y activado. Solicita %llu MiB para las texturas.",
-    [UI_MENU_TP_HEAP] = "Montón de textura adicional.",
+    [UI_MENU_TP_HEAP] = "Memoria de texturas adicional",
     [UI_MENU_TP_HEAP_DESC] = "0 utiliza el aumento máximo solicitado por un paquete habilitado. Establezca un valor más alto para reservar más espacio para las texturas. El juego puede utilizar hasta el doble de esta cantidad en memoria adicional. Vuelva a establecer el valor en 0 cuando ya no lo necesite.",
     [UI_MENU_TP_IMPORT] = "Importar un paquete descargado.",
     [UI_MENU_TP_IMPORT_DESC] = "Seleccione el archivo comprimido del paquete (.zip, .7z o .rar). Se extraerá en la carpeta de mods y se instalará como un mod independiente. Asegúrese de tener aproximadamente 8,1 GB de espacio libre para instalar el paquete completo en 4K. Sus otros mods permanecerán intactos. El paquete se cargará la próxima vez que inicie el juego.",
@@ -1771,6 +1771,11 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Luz que el suelo y las paredes iluminados por el sol transmiten a lo que tienen cerca, recogida por sondas de luz alrededor de la cámara. 100 % es la cantidad física, que al aire libre es sutil; los valores más altos la exageran. 0 % la desactiva. Se aplica al instante.",
     [UI_MENU_RT_LIGHTS] = "Sombras de luces colocadas",
     [UI_MENU_RT_LIGHTS_DESC] = "Las luces colocadas proyectan sombras con trazado de rayos que llegan hasta la propia luz, en lugar de las sombras de contacto cortas calculadas a partir de la imagen. Se aplica al instante.",
+    [UI_MENU_TP_HEAP_OK] = "En este inicio, la memoria de texturas obtuvo todos los %llu MiB solicitados.",
+    [UI_MENU_TP_HEAP_SHORT] = "En este inicio, la memoria de texturas obtuvo %llu de los %llu MiB solicitados: faltan %llu MiB. Las texturas que no caben hacen que el juego inicie su Luna de sangre una y otra vez.",
+    [UI_MENU_TP_SHORT_BUDGET] = "La resolución, el mapa de sombras y el alcance de la hierba no dejan más espacio. Reduzca uno de ellos y reinicie.",
+    [UI_MENU_TP_SHORT_SLIDER] = "«Memoria de texturas adicional» está por encima de 0 y su límite también recortó la solicitud propia del paquete. Póngala en 0 y reinicie.",
+    [UI_MENU_TP_SHORT_POOL32] = "Esto es lo máximo que puede dar la versión 1.2.1 del juego: 6400 MiB, ya que el asignador de memoria de texturas del juego solo llega hasta 8 GiB. Con TOTK_POOL64_PATCH=0 mantiene toda la memoria de texturas por debajo de 4 GiB (3072 MiB con ZGW, 3584 MiB sin él).",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3221,7 +3226,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HD_MISSING] = "Non è stato rilevato il pacchetto completo v1.0. Scaricalo da Nexus Mods creando un account gratuito, quindi importa il file che hai scaricato.",
     [UI_MENU_TP_HD_OFF] = "Installato come \"%s\", ora è spento. Per riattivarlo, utilizzare il pulsante qui sotto.",
     [UI_MENU_TP_HD_ON] = "Installato come \"%s\" e attivo. Richiede %llu MiB di memoria per le texture.",
-    [UI_MENU_TP_HEAP] = "Aggiungi una porzione extra di condimento.",
+    [UI_MENU_TP_HEAP] = "Memoria texture aggiuntiva",
     [UI_MENU_TP_HEAP_DESC] = "0 indica l’aumento massimo richiesto da un pacchetto attivo. Impostare un valore più alto per riservare più spazio per le texture. Il gioco può utilizzare fino al doppio di questa quantità di memoria aggiuntiva. Riportare il valore a 0 quando non è più necessario.",
     [UI_MENU_TP_IMPORT] = "Importa un pacchetto scaricato.",
     [UI_MENU_TP_IMPORT_DESC] = "Seleziona l’archivio del pacchetto (.zip, .7z o .rar). Questo verrà estratto nella cartella dei mod e verrà trattato come un mod a sé stante. Assicurati di avere a disposizione circa 8,1 GB di spazio libero per installare l’intero pacchetto 4K. Gli altri mod rimarranno invariati. Il pacchetto verrà caricato al prossimo avvio del gioco.",
@@ -3539,4 +3544,9 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Luce che il terreno e le pareti illuminati dal sole trasmettono a ciò che hanno vicino, raccolta da sonde di luce intorno alla telecamera. 100 % è la quantità fisica, che all’aperto è lieve; valori più alti la esagerano. 0 % la disattiva. Si applica subito.",
     [UI_MENU_RT_LIGHTS] = "Ombre delle luci posizionate",
     [UI_MENU_RT_LIGHTS_DESC] = "Le luci posizionate proiettano ombre in ray tracing che arrivano fino alla luce stessa, invece delle brevi ombre di contatto calcolate dall’immagine. Si applica subito.",
+    [UI_MENU_TP_HEAP_OK] = "A questo avvio la memoria texture ha ottenuto tutti i %llu MiB richiesti.",
+    [UI_MENU_TP_HEAP_SHORT] = "A questo avvio la memoria texture ha ottenuto %llu dei %llu MiB richiesti: mancano %llu MiB. Le texture che non ci stanno fanno avviare al gioco la Luna di sangue più e più volte.",
+    [UI_MENU_TP_SHORT_BUDGET] = "Risoluzione, mappa delle ombre e distanza dell’erba non lasciano altro spazio. Ridurre uno di questi valori e riavviare.",
+    [UI_MENU_TP_SHORT_SLIDER] = "«Memoria texture aggiuntiva» è sopra 0 e il suo limite ha ridotto anche la richiesta del pacchetto stesso. Impostarla a 0 e riavviare.",
+    [UI_MENU_TP_SHORT_POOL32] = "Questo è il massimo che la versione 1.2.1 del gioco può dare: 6400 MiB, perché l’allocatore della memoria texture del gioco arriva solo a 8 GiB. Con TOTK_POOL64_PATCH=0 tutta la memoria texture resta sotto i 4 GiB (3072 MiB con ZGW, 3584 MiB senza).",
 };
