@@ -1907,6 +1907,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinación de botones del mando que activa o desactiva la cámara en primera persona, como la tecla de arriba. El juego no ve los botones de la combinación mientras se mantienen pulsados juntos. Desactivado por defecto.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Surf con escudo sin fricción",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "El surf con escudo no pierde velocidad por la fricción, con cualquier escudo, incluidos los de mods. Las pendientes, los choques y otras fuerzas siguen actuando sobre ti.",
+    [UI_DESCEND_PROMPT] = "Descender",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3812,6 +3813,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinazione di pulsanti del controller che attiva o disattiva la visuale in prima persona, come il tasto sopra. Il gioco non vede i pulsanti della combinazione finché sono tenuti premuti insieme. Disattivato per impostazione predefinita.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Surf sullo scudo senza attrito",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Il surf sullo scudo non perde velocità per attrito, con ogni scudo, compresi quelli delle mod. Pendii, urti e altre forze agiscono ancora su di te.",
+    [UI_DESCEND_PROMPT] = "Scendere",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -5712,4 +5714,5 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Controllercombinatie die de eerstepersoonscamera aan- of uitzet, zoals de toets hierboven. Het spel ziet de knoppen van de combinatie niet zolang ze samen worden ingehouden. Standaard uit.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Schildsurfen zonder wrijving",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Schildsurfen verliest geen snelheid door wrijving, met elk schild, ook schilden uit mods. Hellingen, botsingen en andere krachten werken nog steeds op je.",
+    [UI_DESCEND_PROMPT] = "Afdalen",
 };
