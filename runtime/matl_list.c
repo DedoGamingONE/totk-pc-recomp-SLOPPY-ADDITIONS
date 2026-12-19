@@ -177,11 +177,67 @@ static int collect_map(const char *name, void *ctx) {
     return 1;
 }
 
+typedef struct {
+    const char *dir;
+    void (*add_map)(uint64_t id, const char *path);
+} MapLists;
+
+// One <dir>/<name>.maps: "<16-digit hex id> <file.tga>" per line, # starts a comment.
+static int read_map_list(const char *name, void *ctx) {
+    MapLists *ml = ctx;
+    char path[PLAT_PATH_MAX];
+    if (snprintf(path, sizeof path, "%s/%s", ml->dir, name) >= (int)sizeof path) return 1;
+    uint64_t size;
+    char *text = (char *)plat_file_read(path, &size), *cursor = text, *s;
+    int line = 0;
+    while ((s = next_line(&cursor, &line))) {
+        if (!*s) continue;
+        char *file = s + strcspn(s, " \t");
+        if (*file) *file++ = 0;
+        file += strspn(file, " \t");
+        file[strcspn(file, " \t")] = 0;
+        size_t len = strlen(file);
+        uint64_t id = is_id(s) ? strtoull(s, NULL, 16) : 0;
+        if (!id || len < 5 || strcasecmp(file + len - 4, ".tga") || strpbrk(file, "/\\")) {
+            rt_log("%s line %d: expected a 16-digit hex id and a .tga in the same folder", path, line);
+            continue;
+        }
+        char map[PLAT_PATH_MAX];
+        if (snprintf(map, sizeof map, "%s/%s", ml->dir, file) < (int)sizeof map) ml->add_map(id, map);
+    }
+    free(text);
+    return 1;
+}
+
+static void map_lists(const char *dir, void (*add_map)(uint64_t id, const char *path)) {
+    MapLists ml = {dir, add_map};
+    plat_file_list(dir, ".maps", read_map_list, &ml);
+}
+
+typedef struct {
+    char *base;   // <exe folder>/mod-patches, with room to append
+    void (*add_map)(uint64_t id, const char *path);
+} PatchMaps;
+
+static int patch_maps(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    PatchMaps *pm = ctx;
+    if (kind != PLAT_FS_DIR) return 1;
+    char dir[PLAT_PATH_MAX];
+    if (snprintf(dir, sizeof dir, "%s/%s/material-maps", pm->base, name) < (int)sizeof dir && plat_dir_exists(dir))
+        map_lists(dir, pm->add_map);
+    return 1;
+}
+
 void matl_list_maps(void (*add_map)(uint64_t id, const char *path)) {
     char dir[PLAT_PATH_MAX];
     char *cut = plat_exe_path(dir, sizeof dir) ? plat_last_sep(dir) : NULL;
     if (!cut || (size_t)(cut + 1 - dir) + 64 >= sizeof dir) return;
+    strcpy(cut + 1, "mod-patches");
+    PatchMaps pm = {dir, add_map};
+    if (plat_dir_exists(dir)) plat_fs_list(dir, patch_maps, &pm);
     strcpy(cut + 1, "material-maps");
+    map_lists(dir, add_map);
     MapFiles m = {0};
     plat_file_list(dir, ".tga", collect_map, &m);
     int names = 0;

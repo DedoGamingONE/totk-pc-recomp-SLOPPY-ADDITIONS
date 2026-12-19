@@ -1426,7 +1426,8 @@ ZGW_SKIN_LABEL = "Recomp no-cel-shading changes for ZGW's Zelda"   # the Mods ta
 ZGW_SKIN_MOD = 'ZGW Clean Skin'     # where setups before the mod patches wrote it; removed when it holds the stamp
 ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
 ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
-ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'txtg.py', 'imgops.py')
+ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'matl_index.py', 'txtg.py',
+                  'imgops.py')
 
 
 def zgw_skin_setting(dest, choice=None):
@@ -1524,7 +1525,8 @@ def mod_patch_text(target, label, made, source, when=None):
 
 class ZgwSkin(Step):
     """The recomp no-cel-shading changes for ZGW's Zelda: her ZGW skin, face, eyes and nails fitted to the port's
-    lighting with cel shading off (tools/zgw_skin.py), and her face models' shading (tools/zgw_face.py), made from the player's own ZGW files into the mod patch
+    lighting with cel shading off (tools/zgw_skin.py), her face models' shading (tools/zgw_face.py) and her skin's
+    material maps (tools/zgw_matmaps.py: the patch's material-maps/, which runtime/matl_list.c reads), made from the player's own ZGW files into the mod patch
     mod-patches/zgw-clean-skin, which the game loads directly above ZGW when it starts with cel shading off (patch.txt
     when=cel_off; the Mods tab has its switch). The model and textures it starts from are the ZGW team's work. On whenever an enabled ZGW folder mod is found, unless the setup's
     tick box (--zgw-skin off) or totk.ini's zgw_clean_skin = 0 turns it off; zgw_clean_skin = 4096 makes 4096x4096
@@ -1543,7 +1545,7 @@ class ZgwSkin(Step):
         tex = source / 'romfs' / 'TexToGo'
         files = sorted(tex.glob('ZeldaV3_*.txtg'))
         models = sorted((source / 'romfs' / 'Model').glob('*.bfres.mc'))   # the face models (tools/zgw_face.py)
-        return fingerprint('zgw-skin-4', size, target, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
+        return fingerprint('zgw-skin-5', size, target, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
                            *(f'{f.name}:{f.stat().st_size}' for f in files + models), file_sha256(tex / ZGW_SKIN_FILE))
 
     def current(self, ctx, record):

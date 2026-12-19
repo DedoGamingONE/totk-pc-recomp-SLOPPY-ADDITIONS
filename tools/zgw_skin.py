@@ -29,6 +29,9 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
 - face shape (models): ZGW bends the face mesh's normals toward the viewer for cel shading, so without it the face
   looks flat; tools/zgw_face.py turns them part of the way (--face-share) toward the mesh's own shape in every model
   that carries Zelda's face, and mends the occlusion layout above her left eye, where the crease bent; group 18;
+- material maps: how glossy each part of her skin is and which parts are thin (ears, nose wings, hands), for the
+  renderer's material layer, written to <out>/material-maps with a list naming every skin tone's texture
+  (tools/zgw_matmaps.py); group 19;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
   with one level (the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
@@ -56,6 +59,7 @@ import imgops  # noqa: E402
 import txtg  # noqa: E402
 import zgw_eyes  # noqa: E402
 import zgw_face  # noqa: E402
+import zgw_matmaps  # noqa: E402
 
 SKIN = "ZeldaV3_RaulSkin"
 # The ZGW files the boxes were measured on (sha256 of ZeldaV3_RaulSkin_Alb.0.txtg). Another file still runs, with a
@@ -218,6 +222,7 @@ def paint_teeth(img: np.ndarray, alpha: np.ndarray, shade: np.ndarray, white: np
 # averages texels of the same nail, and within NAILS[4] texels of a nail's outline the rim's slope across the outline
 # is kept whole, so the outline stays as sharp as ZGW drew it while the groove ends there soften too.
 FACE_SHAPE = (18, "face shading from the mesh's shape, crease above the left eye mended")
+MATERIAL_MAPS = (19, "material maps: gloss per skin region, thin ears, nose wings and hands")
 NAILS = (17, "nail grooves softened to faint ridges, outlines kept", 3.0, 0.3, 2.0)
 
 
@@ -517,9 +522,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18",
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
                     help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
-                         "at 4x, 18 the face models' shading (default: all)")
+                         "at 4x, 18 the face models' shading, 19 the material maps (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
     ap.add_argument("--shape", type=float, default=0.0, help="draw the removed strokes into the normal map as grooves "
                     "and ridges of this height (default 0: left out; 6 is a soft shape)")
@@ -742,6 +747,10 @@ def main(argv: list[str] | None = None) -> int:
         n = zgw_face.write_faces(Path(a.zgw) / "romfs" / "Model", Path(a.out) / "romfs" / "Model", a.face_share,
                                  log=lambda line: print("  " + line))
         print(f"  {FACE_SHAPE[0]} {FACE_SHAPE[1]}: {n} models, share {a.face_share:g}")
+    if MATERIAL_MAPS[0] in groups:
+        # for the textures as the game loads them: this patch's, else ZGW's own (runtime/matl_list.c, map lists)
+        n = zgw_matmaps.make([out, src], Path(a.out) / "material-maps")
+        print(f"  {MATERIAL_MAPS[0]} {MATERIAL_MAPS[1]}: {n} textures")
     (Path(a.out) / "README.txt").write_text(
         "Recomp no-cel-shading changes for ZGW's Zelda: Zelda's ZGW skin without the painted anatomy lines and\n"
         "highlights, a sharper face, eyes and nails, her face's models shaded by their real shape, and normal, ambient occlusion and specular maps at the colour's\n"

@@ -8,5 +8,9 @@
 void matl_list_load(void (*add)(uint64_t id, uint8_t mark));
 
 // Every material-maps/<name>.tga beside totk.ini: add_map(id, path) once per file whose name is a texture name in
-// matl-index.tsv or a 16-digit hex id. path is the file's full path, valid during the call.
+// matl-index.tsv or a 16-digit hex id. Then the map lists, material-maps/*.maps beside totk.ini and in every folder of
+// mod-patches/ (the setup writes one with the ZGW patch): each line a 16-digit hex id and a .tga in the list's
+// folder, so one map serves several textures (ZGW's skin tones share one layout). A list in a patch that is off does
+// no harm: the ids are those of the patch's own textures, which are then not loaded. path is the file's full path,
+// valid during the call; the same path can come several times.
 void matl_list_maps(void (*add_map)(uint64_t id, const char *path));
