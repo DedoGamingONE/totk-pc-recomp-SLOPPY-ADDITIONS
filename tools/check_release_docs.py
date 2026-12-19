@@ -31,11 +31,22 @@ def main():
 
     body = subprocess.check_output(
         [sys.executable, "tools/release_notes.py", version], cwd=ROOT, encoding="utf-8")
-    changes = release_notes.section(changelog, version)
-    if not changes or changes not in body or f"SLOPPY-ADDITIONS-{version}-windows.zip" not in body:
-        errors.append("Release notes must include the exact release entry and installer name.")
-    if not re.search(r"^## Everything this release includes\n\n- ", body, re.M):
-        errors.append("The release body is missing the current feature list.")
+    changes = release_notes.section(changelog, version) or ""
+    summary = release_notes.in_short(changes)
+    if not summary:
+        errors.append(f"The {version} changelog entry needs an In short: line.")
+    elif f"**In short:** {summary}" not in body:
+        errors.append("The release body must carry the entry's In short: line.")
+    if f"SLOPPY-ADDITIONS-{version}-windows.zip" not in body:
+        errors.append("The release body must name the installer.")
+    items = re.findall(r"^- ", body.split("## Install or update")[0], re.M)
+    if not re.search(r"^## Highlights\n\n- ", body, re.M) or not 1 <= len(items) <= release_notes.MAX_HIGHLIGHTS:
+        errors.append(f"The release body needs 1 to {release_notes.MAX_HIGHLIGHTS} highlights.")
+    if f"CHANGELOG.md#{release_notes.anchor(changelog, version)})" not in body:
+        errors.append("The release body must link to the full changelog entry.")
+    # installer/updatecheck.py release_changes cuts the in-game "What's new" text at this heading.
+    if not re.search(r"^## Install or update$", body, re.M):
+        errors.append("The release body lost the Install or update heading the in-game notes cut at.")
 
     gallery = read("docs/settings-gallery.md")
     defaults = menu_map.defaults()
