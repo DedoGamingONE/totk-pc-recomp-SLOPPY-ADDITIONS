@@ -67,6 +67,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Compendium map reads ZGW from TKMM and on Linux:** **Add ZGW from its .tkcl file (TKMM)…** takes a ZGW packed
+  by TKMM, read from the copy TotK Recomp Setup merges, so players without a loose ZGW romfs folder get ZGW's chests
+  and names. Picking the mod folder instead of the romfs folder inside it works too, folder names match in any case,
+  and a failed choice now shows why next to the map data list instead of doing nothing. When no file window can open,
+  the page asks for the path as text, with `~` and Wine paths understood.
 - **Tenbez Shrine launchers on 1.2.1:** `shutter_fix` now also works on game 1.2.1. Above about 45 fps the two
   launchers threw the stone ball too slowly, so it stuck on the other launcher's rim or fell into the pit. The RomFS
   overlay marks the two launchers in the shrine's map, and the game code scales only that marked speed by the frame
