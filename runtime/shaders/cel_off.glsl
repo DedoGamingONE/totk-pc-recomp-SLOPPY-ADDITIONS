@@ -504,12 +504,12 @@ void main() {
     if (kind == 7) {
         vec3 Lt = normalize(-L_raw + N * 0.35);
         float through = clamp(dot(V, Lt), 0.0, 1.0);
-        through *= through;
+        through *= through * through;
         through *= through;
         float shade = thin_sun(uv_half, z_lin);
         // The rim, seen edge-on, is the thinnest: it glows most, the middle of the part less.
         float rim = mix(0.45, 1.0, one_m_nv);
-        diff_light += (0.50 * through * rim * shade * ao_d) * vec3(1.0, 0.36, 0.22) * sun_col;
+        diff_light += (0.24 * through * rim * shade * ao_d) * vec3(1.0, 0.40, 0.26) * sun_col;
     }
     // Fibres catch grazing light. Silk has a narrower, brighter lobe than velvet or fur.
     if (kind == 3 || kind == 5) {
