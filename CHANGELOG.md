@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Hide lens flare (Lighting tab, Atmosphere):** a new switch removes the sun's lens flare, the rings and the green
+  spot that cross the picture when you look toward the sun. It turns on the game's own "no lens flare" request,
+  which cutscenes use, every frame, so it costs nothing and applies at once. The golden haze around the sun is
+  bloom and stays (Scenery Bloom slider). Off by default.
 - **Sky biomes (Lighting tab, Clouds):** a new switch gives each sky island the climate of the land below it, with
   that land's weather and light, as the Hebra and Gerudo skies already have. Off by default; restart to apply. With it
   off, most sky islands share one sky climate.

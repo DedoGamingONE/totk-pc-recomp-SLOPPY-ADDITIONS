@@ -381,6 +381,7 @@ static const char *const known[] = {
     "HEAP_WATCH",
     "HIDE_DIALOGUE_HINT",
     "HIDE_ITEM_SPARKLE",
+    "HIDE_LENS_FLARE",
     "HIGHFPS_FIX",
     "HORSE_SPUR_CHIME_FIX",
     "HOST_CHECKPOINT",
@@ -1086,6 +1087,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"SSGI_BOUNCE", "display"},
     {"SSRT_DEBUG", "display"},
     {"SUN_SHAFTS", "display"},
+    {"HIDE_LENS_FLARE", "display"},
     {"SCENERY_BLOOM", "display"},
     {"SCENERY_CAVE_FOG", "display"},
     {"SCENERY_CAVE_LIGHT", "display"},
@@ -1567,6 +1569,7 @@ static const CfgMeta metas[] = {
     {"SSGI_BOUNCE", "100", "0..200", LIVE},
     {"SSRT_DEBUG", "0", "0..4", LIVE},
     {"SUN_SHAFTS", "0", "0..100", LIVE},
+    {"HIDE_LENS_FLARE", "0", "0|1", LIVE},   // lens_flare.c: the patch set hide_lens_flare, switched live
     // scenery.c: the environment packs romfs.c serves at start (fog, bloom, light, clouds); 100 / 1 / 0 = the game's own
     {"SCENERY_SKY_FOG", "100", "25..400", RESTART},
     {"SCENERY_CAVE_FOG", "100", "0..300", RESTART},
