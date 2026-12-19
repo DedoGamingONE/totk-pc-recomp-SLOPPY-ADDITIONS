@@ -82,6 +82,11 @@ The latest setup includes the features below. Each dated entry records what chan
   line. The game uses them only when it starts with Cel shading off, so the cel-shaded look stays ZGW's own.
   Untick them under the setup's Options & details or switch them off in the Mods tab. Zelda's model and
   textures are the work of the ZGW team.
+- **Zelda's face has shape with Cel shading off:** ZGW bends her face's normals toward the camera so cel shading
+  draws it flat, which left the nose, cheeks and jaw without shading once cel shading was off. The same patch now
+  turns them 60 % of the way toward the face's real shape, in all 112 of ZGW's head and helmet models that carry her
+  face. It also mends the face model's layout above her left eye, where the eyelid crease bent upward in the middle.
+  Only with Cel shading off; the files are made from your own ZGW models.
 
 - **Hair with Cel shading off** no longer looks like moulded plastic: the mirror-like film is gone, the sun and
   the sky leave a soft band across the strands, and light from behind shines through the edge. Skin gets a soft
