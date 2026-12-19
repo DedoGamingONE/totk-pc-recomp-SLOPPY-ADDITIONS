@@ -1427,7 +1427,9 @@ def main():
     write_if_changed(out / VERSION_HEADER, version_header(port_version()))   # runtime/totk.rc reads it
     if not runtime_lib:
         # runtime/ui_text_user.c maps the id names of translation files through it. An install that links the
-        # prebuilt library does not compile that file, and the release does not ship the script.
+        # prebuilt library does not compile that file, and the release does not ship the script. The release's
+        # embedded Python searches only the setup's own tools/, so the script's folder goes on the path here.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from ui_text_ids import id_names, include_text, shipped_text
         write_if_changed(out / 'ui_text_ids.inc', include_text(id_names(RUNTIME / 'ui_text.h')))
         write_if_changed(out / 'ui_text_shipped.inc', shipped_text(ROOT / 'lang'))   # lang/*.txt
