@@ -24,6 +24,11 @@ version without touching the game files.
 - **On:** `cel_shading = 1`, live from the **Lighting** tab (Style).
 - **Cost:** no separate figure is measured.
 - **Caveat:** it changes the game's intended look; switch it off to get the cel shading back.
+- **Hair and skin:** the game draws its character lighting once per material type, so `cel_off.frag` knows hair,
+  skin and eyes apart. Hair gets strand highlights (a band across the strands from the sun and from the sky, and
+  light through its edge from behind) instead of a mirror; skin gets a broad, soft sheen and a warm tint where the
+  model's baked occlusion darkens it. The model has no strand direction to give, so the strands are taken to hang
+  down the head.
 
 ### Eye highlights
 

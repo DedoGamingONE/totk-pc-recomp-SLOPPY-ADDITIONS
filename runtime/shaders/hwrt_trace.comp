@@ -44,9 +44,10 @@ layout(set = 2, binding = 1) readonly buffer RtDrawMeta {
 } u_draw;
 layout(set = 0, binding = 5) uniform sampler2D u_albedo;                  // full-res G-buffer albedo: the hit surface's colour
 layout(set = 0, binding = 6, rgba8) uniform writeonly image2D u_lvis;     // half-res: channel i = how much of placed light i reaches the pixel
+layout(set = 0, binding = 7) uniform sampler2D u_class;                   // full-res G-buffer slot 0: green 125 or 253 a character, red its material type (11 hair); read only with mode bit 4
 
 layout(push_constant) uniform HwrtTracePC {
-    vec4 proj;   // x: px, y: py, z: zfar, w: mode_bits (1=RTAO, 2=RT Shadows, 3=both)
+    vec4 proj;   // x: px, y: py, z: zfar, w: mode_bits (1=RTAO, 2=RT Shadows, 3=both; 4: u_class is the class target)
     vec4 sun;    // xyz: normalized WORLD-space dir toward sun, w: sun_cone_tan
     vec4 size;   // x: half_w, y: half_h, z: full_w, w: full_h
     vec4 opt;    // x: rtao_radius_m, y: shadow_max_dist_m, z: frame_jitter, w: debug_mode (0..9)
@@ -459,8 +460,20 @@ void main() {
         }
     }
 
+    // A character is built from shells a few centimetres apart: layers of hair over each other and over the ear, the
+    // forehead and the neck, a collar over the skin. Occlusion rays between them come back black and, at half size,
+    // print the layers' edges on the character as dark blocks. Hair takes no ray-traced occlusion (strands let the
+    // light through, and the model's baked occlusion shades it), and on the rest of a character a ray starts 30 cm
+    // out, past the hair around the face and the next layers of clothing: what occludes it then is the body's larger
+    // shape (an arm against the chest) and the world around it.
+    int who = 0;   // 0 anything, 1 a character, 2 a character's hair
+    if ((mode & 4) != 0) {
+        ivec2 c = ivec2(texelFetch(u_class, fpx, 0).rg * 255.0 + 0.5);
+        if (c.g == 125 || c.g == 253) who = c.r == 11 ? 2 : 1;
+    }
     float rtao_vis = 1.0;
-    if ((mode & 1) != 0) {
+    if ((mode & 1) != 0 && who != 2) {
+        float ao_tmin = who == 1 ? max(tmin, 0.30) : tmin;
         vec3 T, B;
         build_basis(N, T, B);
         float rad = clamp(pc.opt.x + z0 * 0.03, pc.opt.x, pc.opt.x * 2.2);
@@ -475,7 +488,7 @@ void main() {
             vec3 dir = normalize(T * (cos(phi) * r_disk) + B * (sin(phi) * r_disk) + N * cos_t);
             // ao_ray returns the occlusion this ray contributes (0 = open sky), so this accumulates occlusion, which is
             // what `1 - occ` below then turns back into the visibility the denoise multiplies with.
-            float h = ao_ray(orig, dir, tmin, rad, cut);
+            float h = ao_ray(orig, dir, ao_tmin, rad, cut);
             occ += h * h;
         }
         float dist_fade = 1.0 - smoothstep(65.0, 110.0, z0);
