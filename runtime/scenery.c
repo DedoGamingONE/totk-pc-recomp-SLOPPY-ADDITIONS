@@ -414,10 +414,12 @@ static void dict_add(const char *name, const uint8_t *data, size_t size, void *c
     }
 }
 
-// Unpacks a pack, patches it and packs it again the way it came: with the same dictionary, or none.
+// Unpacks a pack, lets patch(raw, size, ctx) change the SARC archive in place and packs it again the way it came: with
+// the same dictionary, or none. `what` starts every log line ("scenery: cave palettes"). 0 when the pack cannot be
+// unpacked or patch returns 0. Also player_fade.c's (host.h).
 #define MAX_RAW (64u << 20)
-static int repack(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
-                  size_t *out_n, PackCtx *ctx) {
+int pack_zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+                    size_t *out_n, int (*patch)(uint8_t *raw, size_t size, void *ctx), void *ctx) {
     int ok = 0, used = -1;   // the dictionary the frame decompressed with; -1 none
     uint8_t *dics = NULL, *raw = NULL;
     void *z = NULL;
@@ -425,11 +427,11 @@ static int repack(const char *what, const void *in, size_t n, const void *zsdic,
     unsigned long long dn = ZSTD_getFrameContentSize(zsdic, zsdic_n), rn = ZSTD_getFrameContentSize(in, n);
     if (dn == ZSTD_CONTENTSIZE_UNKNOWN || dn == ZSTD_CONTENTSIZE_ERROR || dn > MAX_RAW || !(dics = malloc((size_t)dn)) ||
         ZSTD_decompress(dics, (size_t)dn, zsdic, zsdic_n) != dn || !restbl_sarc_each(dics, (size_t)dn, dict_add, &d)) {
-        rt_log("scenery: %s: cannot read Pack/ZsDic.pack.zs", what);
+        rt_log("%s: cannot read Pack/ZsDic.pack.zs", what);
         goto done;
     }
     if (rn == ZSTD_CONTENTSIZE_UNKNOWN || rn == ZSTD_CONTENTSIZE_ERROR || rn > MAX_RAW || !(raw = malloc((size_t)rn))) {
-        rt_log("scenery: %s: expected a zstd frame with a size", what);
+        rt_log("%s: expected a zstd frame with a size", what);
         goto done;
     }
     unsigned id = ZSTD_getDictID_fromFrame(in, n);
@@ -447,11 +449,11 @@ static int repack(const char *what, const void *in, size_t n, const void *zsdic,
     }
     ZSTD_freeDCtx(dctx);
     if (ZSTD_isError(got) || got != rn) {
-        rt_log("scenery: %s: cannot unpack it (dictionary %u)", what, id);
+        rt_log("%s: cannot unpack it (dictionary %u)", what, id);
         goto done;
     }
-    rt_log("scenery: %s", what);
-    if (!pack_patch(raw, (size_t)rn, ctx)) goto done;
+    rt_log("%s", what);
+    if (!patch(raw, (size_t)rn, ctx)) goto done;
     size_t cap = ZSTD_compressBound((size_t)rn), zn = 0;
     ZSTD_CCtx *cctx = ZSTD_createCCtx();
     if (cctx && (z = malloc(cap)))
@@ -478,7 +480,9 @@ static int build(const char *what, const char *const *dirs, size_t ndirs, const 
     if (!pack_active(f, dirs, ndirs)) return 0;
     if (!in) return 1;   // romfs.c asks whether the pack is needed before reading it
     PackCtx c = {f, dirs, ndirs, 0, 0, 0, 0};
-    return repack(what, in, n, zsdic, zsdic_n, out, out_n, &c);
+    char tag[96];
+    snprintf(tag, sizeof tag, "scenery: %s", what);
+    return pack_zs_rewrite(tag, in, n, zsdic, zsdic_n, out, out_n, pack_patch, &c);
 }
 
 int scenery_env_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {
