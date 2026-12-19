@@ -1,8 +1,9 @@
-// Armor sets for TotK 1.2.1 and 1.4.3 (TOTK_ARMOR_SETS, menu Gameplay > Armor sets; off by default, switched live).
+// Armor sets for TotK 1.2.1 and 1.4.3 (TOTK_ARMOR_SETS, menu Inventory+ > Armor; off by default, switched live).
 // The idea of armour sets in the port comes from TakeyaSaito's Armor Sets mod; this is our own implementation.
 //
-// What Link wears (head, body, legs) is saved as one of nine sets and put on again with one key or controller combo
-// (TOTK_ARMOR_NEXT_KEY / _PAD, input.c), which steps to the next saved set; TOTK_ARMOR_BACK_KEY / _PAD puts back the
+// What Link wears (head, body, legs) is saved as one of ARMOR_SETS sets. The first ARMOR_QUICK are the quick sets, put
+// on again with one key or controller combo (TOTK_ARMOR_NEXT_KEY / _PAD, input.c), which steps to the next saved quick
+// set; the rest are worn from the menu, which also moves sets up and down the list; TOTK_ARMOR_BACK_KEY / _PAD puts back the
 // outfit worn before the last change, so pressing it twice swaps between two outfits. A set can go on by itself in a
 // situation: in the Depths (below DEPTHS_Y), where it is too cold or too hot for Link without protection, or at night
 // (NIGHT_FROM to NIGHT_TO); the outfit before comes back when the situation ends, unless the player changed clothes
@@ -415,13 +416,15 @@ static void save_set(Cpu *c, const Ctx *x, int d) {
     prefetch_start();
 }
 
-// The set after the one worn (or put on last), wrapping; -1 when none is saved.
+// The quick set (1..ARMOR_QUICK) after the one worn (or put on last), wrapping; -1 when none is saved. A set worn from
+// further down the list starts the round at the first quick set.
 static int next_set(void) {
     plat_mutex_lock(&lock);
     int from = state.current >= 0 ? state.current : state.last, pick = -1;
-    for (int k = 1; k <= ARMOR_SETS && pick < 0; k++) {
-        int d = ((from < 0 ? -1 : from) + k + ARMOR_SETS) % ARMOR_SETS;
-        if (state.sets[d].used && (d != state.current || k == ARMOR_SETS)) pick = d;
+    if (from >= ARMOR_QUICK) from = -1;
+    for (int k = 1; k <= ARMOR_QUICK && pick < 0; k++) {
+        int d = ((from < 0 ? -1 : from) + k + ARMOR_QUICK) % ARMOR_QUICK;
+        if (state.sets[d].used && (d != state.current || k == ARMOR_QUICK)) pick = d;
     }
     plat_mutex_unlock(&lock);
     return pick;
@@ -646,6 +649,36 @@ static void host_set_bonus(Cpu *c) {
         *(volatile uint8_t *)(uintptr_t)(p + ARMOR_PARAM_SET_BONUS) = 1;
 }
 
+// The menu's reordering: the two sets trade places, with what refers to them by number (the set put on last, the set
+// a situation put on), so moving a set into 1..ARMOR_QUICK puts it on the next-set key.
+void armor_sets_move(int set, int step) {
+    int to = set + step;
+    if (set < 0 || set >= ARMOR_SETS || to < 0 || to >= ARMOR_SETS) return;
+    plat_mutex_lock(&lock);
+    sets_load_locked();
+    ArmorSetState t = state.sets[set];
+    state.sets[set] = state.sets[to];
+    state.sets[to] = t;
+    if (state.last == set) state.last = to;
+    else if (state.last == to) state.last = set;
+    if (place.set == set) place.set = to;
+    else if (place.set == to) place.set = set;
+    derive_locked();
+    sets_store_locked();
+    plat_mutex_unlock(&lock);
+    rt_log("armor sets: set %d moved to %d", set + 1, to + 1);
+}
+
+int armor_sets_free(void) {
+    plat_mutex_lock(&lock);
+    sets_load_locked();
+    int d = -1;
+    for (int k = 0; k < ARMOR_SETS && d < 0; k++)
+        if (!state.sets[k].used) d = k;
+    plat_mutex_unlock(&lock);
+    return d;
+}
+
 __attribute__((constructor)) static void armor_sets_register(void) {
     game = rt_game_version == 143 ? &g143 : rt_game_version == 121 ? &g121 : 0;
     if (!game) return;
@@ -663,6 +696,8 @@ void armor_sets_hotkey(int back) { (void)back; }
 void armor_sets_wear(int set) { (void)set; }
 void armor_sets_save(int set) { (void)set; }
 void armor_sets_clear(int set) { (void)set; }
+void armor_sets_move(int set, int step) { (void)set, (void)step; }
+int armor_sets_free(void) { return -1; }
 void armor_sets_name(int set, const char *utf8) { (void)set, (void)utf8; }
 void armor_sets_auto(int set, int when) { (void)set, (void)when; }
 void armor_sets_title(const ArmorState *st, int i, char *out, size_t cap) { (void)st, snprintf(out, cap, "%d", i + 1); }

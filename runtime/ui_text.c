@@ -549,13 +549,22 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FULL_SET_BONUS_GAME] = "2 stars (game)",
     [UI_MENU_FULL_SET_BONUS_STAR1] = "1 star",
     [UI_MENU_FULL_SET_BONUS_ANY] = "No upgrade",
-    [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of nine sets and puts a set on again with one key "
-                                "(Key bindings: Next armor set, Previous outfit), with no menu. The sets list shows "
+    [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of up to 50 sets. Sets 1 to 9 are the quick sets: one "
+                                "key puts the next of them on (Key bindings: Next armor set, Previous outfit), with no "
+                                "menu; the others are worn from here. The sets list shows "
                                 "each set's defense, its effects and set bonus, and pieces no longer in the inventory. "
                                 "A set can go on by itself in the Depths and come off again when Link leaves. Kept "
                                 "in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_ARMOR_PICK] = "Set",
-    [UI_MENU_ARMOR_PICK_DESC] = "The set the rows below change. Left and right step through the nine sets.",
+    [UI_MENU_ARMOR_PICK_DESC] = "A: change this set in the rows below. Move it up or down (the top or left face "
+                                "button, Ctrl+Up / Ctrl+Down, the arrows): sets 1 to 9 are the quick sets the "
+                                "next-set key steps through.",
+    [UI_MENU_ARMOR_NEW] = "Save current outfit as a new set",
+    [UI_MENU_ARMOR_NEW_DESC] = "Stores the head, body and legs Link wears now in the first empty set.",
+    [UI_MENU_ARMOR_FULL] = "All 50 sets are used: clear one to save another.",
+    [UI_MENU_ARMOR_QUICK_GROUP] = "Quick sets (next-set key)",
+    [UI_MENU_ARMOR_MORE_GROUP] = "More sets",
+    [UI_MENU_ARMOR_SELECTED] = "Set %d: %s",
     [UI_MENU_ARMOR_SET_FMT] = "Set %d",
     [UI_MENU_ARMOR_EMPTY] = "empty",
     [UI_MENU_ARMOR_SAVE] = "Save current outfit",
@@ -577,7 +586,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_CLEAR] = "Clear this set",
     [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
     [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",
-    [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Gameplay: Armor sets).",
+    [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Inventory+: Armor).",
     [UI_MENU_ARMOR_BACK_KEY] = "Previous outfit",
     [UI_MENU_ARMOR_BACK_KEY_DESC] = "Puts back the outfit Link wore before the last armor set change; pressed again, "
                                     "swaps back.",
@@ -591,7 +600,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_MISSING] = "not in the inventory",
     [UI_MENU_ARMOR_BONUS] = "Set bonus",
     [UI_MENU_ARMOR_SAVED] = "Outfit saved to set %.0f",
-    [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Gameplay: Armor sets)",
+    [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Inventory+: Armor)",
     [UI_MENU_ARMOR_BACK_NONE] = "No earlier outfit to go back to",
     [UI_MENU_ARMOR_FX_COLD] = "Cold resistance", [UI_MENU_ARMOR_FX_HEAT] = "Heat resistance",
     [UI_MENU_ARMOR_FX_FLAME] = "Flame guard", [UI_MENU_ARMOR_FX_SHOCK] = "Shock resistance",
@@ -1857,6 +1866,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                          "(default 10; 0 shows it only when you press L3 or Left Ctrl).",
     [UI_MENU_INV_CAM_AUTO] = "Show items at once",
     [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting or L3.",
+    [UI_MENU_TAB_INVENTORY] = "Inventory+",
+    [UI_MENU_INVENTORY_PLUS] = "Inventory+",
+    [UI_MENU_INVENTORY_PLUS_DESC] = "Every inventory option of the port in one place. Off: all of them are off and the "
+                                    "inventory is the game's own; each option keeps its own setting for when this is "
+                                    "on again. The fast quick menu, the full set bonus and the full-pouch sound follow "
+                                    "at the next start.",
+    [UI_MENU_GRP_QUICK_SELECT] = "Quick-select menus",
+    [UI_MENU_GRP_ARMOR] = "Armor",
     [UI_MENU_MOUSE_CAMERA] = "Mouse capture",
     [UI_MENU_MOUSE_CAMERA_DESC] = "On (the default): the mouse turns the camera and the game keeps the cursor inside its "
         "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "

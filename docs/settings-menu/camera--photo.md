@@ -2,7 +2,7 @@
 
 This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
-[← previous tab](gameplay--saves.md) · [All tabs](../settings-menu.md) · [next tab →](controls.md)
+[← previous tab](inventory.md) · [All tabs](../settings-menu.md) · [next tab →](controls.md)
 
 ![Camera & photo tab](../images/tabs/camera--photo.png)
 
@@ -19,11 +19,6 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1317) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
 | View direction | [`first_person_view`](../../totk.ini.example#L1325) | choice | camera | Where the first-person view points: camera, facing or head. |
 | Follow smoothing | [`first_person_follow_ms`](../../totk.ini.example#L1328) | slider | 600 | With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000; lower turns faster). |
-| **Inventory camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1340) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
-| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1342) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
-| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1346) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
-| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1344) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
 | **Free camera** | | | | |
 | Free camera | [`freecam_patch`](../settings.md#freecam_patch) | on/off | 0 | Free camera (game 1.2.1 and 1.4.3): 1 puts its hook in the game's camera update; 0, the default, runs the game's camera code as shipped and the combo and key below do nothing. |
 | **Lens and framing** | | | | |

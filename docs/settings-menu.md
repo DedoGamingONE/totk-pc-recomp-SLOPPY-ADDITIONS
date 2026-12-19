@@ -52,11 +52,11 @@ speed up, `Esc` or `F1` closes.
 | Group | Tabs |
 |---|---|
 | Graphics | [Display](settings-menu/display.md) · [Performance](settings-menu/performance.md) · [Image quality](settings-menu/image-quality.md) · [Lighting](settings-menu/lighting.md) · [Color & HDR](settings-menu/color--hdr.md) |
-| Play | [Gameplay & saves](settings-menu/gameplay--saves.md) · [Camera & photo](settings-menu/camera--photo.md) · [Controls](settings-menu/controls.md) · [Keybinds](settings-menu/keybinds.md) |
+| Play | [Gameplay & saves](settings-menu/gameplay--saves.md) · [Inventory+](settings-menu/inventory.md) · [Camera & photo](settings-menu/camera--photo.md) · [Controls](settings-menu/controls.md) · [Keybinds](settings-menu/keybinds.md) |
 | Content | [Mods](settings-menu/mods.md) · [Texture packs](settings-menu/texture-packs.md) · [Cheats](settings-menu/cheats.md) · [Amiibo](settings-menu/amiibo.md) |
 | System | [Sound](settings-menu/sound.md) · [General](settings-menu/general.md) · [Advanced](settings-menu/advanced.md) |
 
-16 tabs, 321 setting rows. The Cheats tab shows the cheats of the installed cheat file and the Mods tab the installed
+17 tabs, 322 setting rows. The Cheats tab shows the cheats of the installed cheat file and the Mods tab the installed
 mods, so both depend on what is installed rather than on the source.
 
 Each tab has a page of its own, with its rows in menu order and the first sentence of each key's comment in

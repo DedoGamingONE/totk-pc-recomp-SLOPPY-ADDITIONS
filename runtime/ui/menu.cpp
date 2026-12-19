@@ -800,7 +800,7 @@ extern "C" void menu_vk_release(void) {
 // The pages in rail order, four groups (layout_menu kRailGroups): Graphics, Play, Content, System. A page owns the
 // settings a player looks for under its name; where a setting matters on two pages the other one links to it.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_COLOR,
-       TAB_GAMEPLAY, TAB_CAMERA, TAB_CONTROLS, TAB_KEYBINDS,
+       TAB_GAMEPLAY, TAB_INVENTORY, TAB_CAMERA, TAB_CONTROLS, TAB_KEYBINDS,
        TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_AMIIBO,
        TAB_SOUND, TAB_GENERAL, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
@@ -1996,14 +1996,6 @@ static void tab_camera(float scale) {
                        UI_MENU_FIRST_PERSON_FOLLOW_MS_DESC, 50, "%.0f ms");
     }
 
-    if (inv_cam_available()) {
-        opt_group(UI_MENU_GRP_INV_CAM);
-        opt_toggle("TOTK_INV_CAM", UI_MENU_INV_CAM, UI_MENU_INV_CAM_DESC);
-        opt_slider("TOTK_INV_CAM_TRANSITION_MS", UI_MENU_INV_CAM_TRANSITION, 0, 2000, UI_MENU_INV_CAM_TRANSITION_DESC, 50, "%.0f ms");
-        opt_slider("TOTK_INV_CAM_HOVER_DELAY", UI_MENU_INV_CAM_HOVER_DELAY, 0, 60, UI_MENU_INV_CAM_HOVER_DELAY_DESC, 1, "%.0f s");
-        opt_toggle("TOTK_INV_CAM_AUTO", UI_MENU_INV_CAM_AUTO, UI_MENU_INV_CAM_AUTO_DESC);
-    }
-
     rows_freecam();
     opt_end();
 }
@@ -2522,7 +2514,6 @@ static void tab_sound(float scale) {
     opt_toggle("TOTK_MUTE_PICKUP_CHIME", UI_MENU_MUTE_PICKUP_CHIME, UI_MENU_MUTE_PICKUP_CHIME_DESC);
     opt_toggle("TOTK_MUTE_TALK_CUE", UI_MENU_MUTE_TALK_CUE, UI_MENU_MUTE_TALK_CUE_DESC);
     opt_toggle("TOTK_MUTE_ACTION_CUE", UI_MENU_MUTE_ACTION_CUE, UI_MENU_MUTE_ACTION_CUE_DESC);
-    opt_toggle("TOTK_MUTE_POUCH_FULL_CUE", UI_MENU_MUTE_POUCH_FULL_CUE, UI_MENU_MUTE_POUCH_FULL_CUE_DESC);
     opt_toggle("TOTK_MUTE_DIALOGUE_CUE", UI_MENU_MUTE_DIALOGUE_CUE, UI_MENU_MUTE_DIALOGUE_CUE_DESC);
     opt_end();
 }
@@ -3455,8 +3446,9 @@ static void qol_apply(void) {
     }
 }
 
-// ---- Armor sets (armor_sets.c): the switch, then one set at a time: picked by number, its pieces with their defense
-// and effects, and the rows that save, wear, name, wear automatically and clear it.
+// ---- Armor sets (armor_sets.c): the switch, a row that saves the outfit as a new set, every saved set on its own line
+// (quick sets first), then the set picked from the list: its pieces and the rows that wear, name, wear automatically,
+// overwrite and clear it.
 
 // The line under a set's name: defense, effects (each once) and the set bonus when the three pieces earn it.
 static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
@@ -3503,29 +3495,65 @@ static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
 static void rows_armor_sets(void) {
     opt_toggle("TOTK_ARMOR_SETS", UI_MENU_ARMOR_SETS, UI_MENU_ARMOR_SETS_DESC);
     if (!armor_sets_live()) return;
-    static int pick;
+    static int pick = -1;
     static uint64_t looked;
     // the inventory is read again when the rows come back into view after a while (pieces sold or found meanwhile)
     uint64_t now = plat_now_ns();
     if (now - looked > 2000000000ull) armor_sets_refresh();
     looked = now;
-    ArmorState st;
+    static ArmorState st;   // ARMOR_SETS sets: kept off the stack
     armor_sets_state(&st);
-    static char titles[ARMOR_SETS][ARMOR_TEXT + 48];
-    const char *names[ARMOR_SETS];
+    const int free_set = armor_sets_free();
+    if (free_set >= 0) {
+        if (opt_button("##armor_new", UI_MENU_ARMOR_NEW, UI_MENU_ARMOR_NEW_DESC)) {
+            armor_sets_save(free_set);
+            pick = free_set;
+        }
+    } else {
+        opt_text(UI_MENU_ARMOR_FULL, true);
+    }
+    // Every saved set on a line of its own: number and name, then its defense, effects and set bonus; the worn one is
+    // marked. A picks the set for the rows below, the move buttons reorder (the quick sets are the first ARMOR_QUICK).
+    static char label[ARMOR_SETS][ARMOR_TEXT + 16], value[ARMOR_SETS][512], note[ARMOR_SETS][64];
+    bool more = false;
     for (int i = 0; i < ARMOR_SETS; i++) {
+        const ArmorSetState *ss = &st.sets[i];
+        if (i == 0) opt_group(UI_MENU_ARMOR_QUICK_GROUP);
+        if (!ss->used) continue;
+        if (i >= ARMOR_QUICK && !more) {
+            opt_group(UI_MENU_ARMOR_MORE_GROUP);
+            more = true;
+        }
         char t[ARMOR_TEXT];
         armor_sets_title(&st, i, t, sizeof t);
-        if (st.sets[i].used) snprintf(titles[i], sizeof titles[i], "%d · %s%s", i + 1, t, st.sets[i].worn ? "  •" : "");
-        else snprintf(titles[i], sizeof titles[i], "%d · %s", i + 1, menu_text(UI_MENU_ARMOR_EMPTY));
-        names[i] = titles[i];
+        snprintf(label[i], sizeof label[i], "%s%d · %s%s", i == pick ? "> " : "", i + 1, t, ss->worn ? "  •" : "");
+        armor_summary(ss, value[i], sizeof value[i]);
+        int missing = 0;
+        for (int p = 0; p < ARMOR_PARTS; p++) missing += ss->set.actor[p][0] && st.known && !ss->owned[p];
+        if (missing) snprintf(note[i], sizeof note[i], "%d %s", missing, menu_text(UI_MENU_ARMOR_MISSING));
+        char id[32];
+        snprintf(id, sizeof id, "##armor_set_%d", i);
+        const int r = opt_text_row(id, label[i], value[i], missing ? note[i] : nullptr, menu_text(UI_MENU_ARMOR_PICK_DESC),
+                                   true);
+        if (r == 2) pick = i;
+        if (r == 3 || r == 4) {
+            const int step = r == 3 ? -1 : 1;
+            armor_sets_move(i, step);
+            if (pick == i) pick = i + step;
+            else if (pick == i + step) pick = i;
+        }
     }
-    opt_pick_text("##armor_pick", menu_text(UI_MENU_ARMOR_PICK), names, ARMOR_SETS, &pick,
-                  menu_text(UI_MENU_ARMOR_PICK_DESC));
-    pick = pick < 0 ? 0 : pick >= ARMOR_SETS ? ARMOR_SETS - 1 : pick;
+    if (pick < 0 || pick >= ARMOR_SETS || !st.sets[pick].used) return;
     const ArmorSetState *ss = &st.sets[pick];
-    if (ss->used) {
-        static char lines[ARMOR_PARTS + 1][ARMOR_TEXT * 2];
+    {
+        char t[ARMOR_TEXT];
+        static char head[ARMOR_TEXT + 32];
+        armor_sets_title(&st, pick, t, sizeof t);
+        snprintf(head, sizeof head, menu_text(UI_MENU_ARMOR_SELECTED), pick + 1, t);
+        opt_group_text(head);
+    }
+    {
+        static char lines[ARMOR_PARTS][ARMOR_TEXT * 2];
         for (int p = 0; p < ARMOR_PARTS; p++) {
             if (!ss->set.actor[p][0]) continue;
             ArmorPiece pc;
@@ -3538,11 +3566,7 @@ static void rows_armor_sets(void) {
                                                : "");
             opt_text_str(lines[p], st.known && !ss->owned[p]);
         }
-        armor_summary(ss, lines[ARMOR_PARTS], sizeof lines[ARMOR_PARTS]);
-        opt_text_str(lines[ARMOR_PARTS]);
     }
-    if (opt_button("##armor_save", UI_MENU_ARMOR_SAVE, UI_MENU_ARMOR_SAVE_DESC)) armor_sets_save(pick);
-    if (!ss->used) return;
     if (opt_button("##armor_wear", UI_MENU_ARMOR_WEAR, UI_MENU_ARMOR_WEAR_DESC)) armor_sets_wear(pick);
     char typed[ARMOR_TEXT], shown[ARMOR_TEXT];
     armor_sets_title(&st, pick, shown, sizeof shown);
@@ -3565,6 +3589,7 @@ static void rows_armor_sets(void) {
                       menu_text(UI_MENU_ARMOR_AUTO_DESC)) ||
         cur != was)
         armor_sets_auto(pick, which[cur]);
+    if (opt_button("##armor_save", UI_MENU_ARMOR_SAVE, UI_MENU_ARMOR_SAVE_DESC)) armor_sets_save(pick);
     if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
 }
 
@@ -3577,14 +3602,6 @@ static void tab_gameplay(float scale) {
     // House save arrays are sized at startup. Never switch these hooks in a running world.
     if (rt_patch_set("dream_home") >= 0)
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
-    opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
-    if (rt_patch_set("full_set_bonus") >= 0) {
-        static const char *const vals[] = {"0", "star1", "any"};
-        const char *names[3] = {menu_text(UI_MENU_FULL_SET_BONUS_GAME), menu_text(UI_MENU_FULL_SET_BONUS_STAR1),
-                                menu_text(UI_MENU_FULL_SET_BONUS_ANY)};
-        opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
-    }
-    if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
     // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
     if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
@@ -3605,7 +3622,6 @@ static void tab_gameplay(float scale) {
     }
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
-    opt_toggle("TOTK_FAST_QUICK_MENU", UI_MENU_FAST_QUICK_MENU, UI_MENU_FAST_QUICK_MENU_DESC);
     // how Link walks and how the game is left: gameplay, not a device
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
@@ -3629,15 +3645,46 @@ static void tab_gameplay(float scale) {
     opt_end();
 }
 
+// Inventory+: every inventory option on one page under one switch (TOTK_INVENTORY_PLUS; cfg.c INVENTORY_MEMBERS reads
+// them as off while it is off). The rows keep their own settings, so totk.ini files from before the page still apply.
+static void tab_inventory(float scale) {
+    opt_begin("##inventory", scale);
+    opt_toggle("TOTK_INVENTORY_PLUS", UI_MENU_INVENTORY_PLUS, UI_MENU_INVENTORY_PLUS_DESC);
+    if (!cfg_bool("TOTK_INVENTORY_PLUS")) {
+        opt_end();
+        return;
+    }
+    if (inv_cam_available()) {
+        opt_group(UI_MENU_GRP_INV_CAM);
+        opt_toggle("TOTK_INV_CAM", UI_MENU_INV_CAM, UI_MENU_INV_CAM_DESC);
+        opt_slider("TOTK_INV_CAM_TRANSITION_MS", UI_MENU_INV_CAM_TRANSITION, 0, 2000, UI_MENU_INV_CAM_TRANSITION_DESC, 50, "%.0f ms");
+        opt_slider("TOTK_INV_CAM_HOVER_DELAY", UI_MENU_INV_CAM_HOVER_DELAY, 0, 60, UI_MENU_INV_CAM_HOVER_DELAY_DESC, 1, "%.0f s");
+        opt_toggle("TOTK_INV_CAM_AUTO", UI_MENU_INV_CAM_AUTO, UI_MENU_INV_CAM_AUTO_DESC);
+    }
+    opt_group(UI_MENU_GRP_QUICK_SELECT);
+    opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
+    opt_toggle("TOTK_FAST_QUICK_MENU", UI_MENU_FAST_QUICK_MENU, UI_MENU_FAST_QUICK_MENU_DESC);
+    opt_toggle("TOTK_MUTE_POUCH_FULL_CUE", UI_MENU_MUTE_POUCH_FULL_CUE, UI_MENU_MUTE_POUCH_FULL_CUE_DESC);
+    opt_group(UI_MENU_GRP_ARMOR);
+    if (rt_patch_set("full_set_bonus") >= 0) {
+        static const char *const vals[] = {"0", "star1", "any"};
+        const char *names[3] = {menu_text(UI_MENU_FULL_SET_BONUS_GAME), menu_text(UI_MENU_FULL_SET_BONUS_STAR1),
+                                menu_text(UI_MENU_FULL_SET_BONUS_ANY)};
+        opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
+    }
+    if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
+    opt_end();
+}
+
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,    UI_MENU_TAB_LIGHTING, UI_MENU_TAB_COLOR_HDR,
-    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_CAMERA_PHOTO, UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS,
+    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CAMERA_PHOTO, UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,     UI_MENU_TAB_CHEATS,   UI_MENU_TAB_AMIIBO,
     UI_MENU_TAB_SOUND,    UI_MENU_TAB_GENERAL,      UI_MENU_TAB_ADVANCED};
 // The pages' former names, which search still takes ("screen" finds Display): the guides and players' habits name them.
 static const UiTextId kTabOldNames[TAB_COUNT] = {
     UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
-    UI_MENU_TAB_QOL,    UI_MENU_TAB_FREECAM, UI_TEXT_COUNT, UI_TEXT_COUNT,
+    UI_MENU_TAB_QOL,    UI_TEXT_COUNT,       UI_MENU_TAB_FREECAM, UI_TEXT_COUNT, UI_TEXT_COUNT,
     UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT, UI_TEXT_COUNT,
     UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT};
 static int g_tab;               // the tab shown
@@ -4040,6 +4087,7 @@ static void draw_page(int tab, float scale) {
     case TAB_LIGHTING: tab_lighting(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
+    case TAB_INVENTORY: tab_inventory(scale); break;
     case TAB_CAMERA: tab_camera(scale); break;
     case TAB_CONTROLS: tab_controls(scale); break;
     case TAB_KEYBINDS: tab_keybinds(scale); break;
@@ -5113,7 +5161,7 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
 
 // ---- the armor sets' list (armor_sets.c): for ARMOR_SHOW_NS after a set goes on, at the right edge of the picture,
 // every saved set with its defense, effects and set bonus; the one Link wears now is lit, and pieces no longer in the
-// inventory are named in the warning colour.
+// inventory are named in the warning colour. Only the quick sets (and the worn set): the others are worn from the menu.
 #define ARMOR_SHOW_NS 3500000000ull
 
 static bool armor_overlay_live(void) {
@@ -5124,7 +5172,7 @@ static bool armor_overlay_live(void) {
 static void armor_overlay_draw(const MenuTarget *t, float scale) {
     if (!armor_overlay_live()) return;
     float age = (float)((plat_now_ns() - armor_sets_shown_ns()) / 1e9), a = age > 3.0f ? (3.5f - age) / 0.5f : 1.0f;
-    ArmorState st;
+    static ArmorState st;   // ARMOR_SETS sets: kept off the stack
     armor_sets_state(&st);
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     ImFont *font = ImGui::GetFont();
@@ -5135,7 +5183,8 @@ static void armor_overlay_draw(const MenuTarget *t, float scale) {
     float w = 0;
     for (int i = 0; i < ARMOR_SETS; i++) {
         const ArmorSetState *ss = &st.sets[i];
-        if (!ss->used) continue;
+        // the quick sets the key steps through, and the set Link wears when it is one of the others
+        if (!ss->used || (i >= ARMOR_QUICK && !ss->worn)) continue;
         Row &r = rows[n++];
         char name[ARMOR_TEXT];
         armor_sets_title(&st, i, name, sizeof name);
