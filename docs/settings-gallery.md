@@ -1,6 +1,6 @@
 # Settings gallery
 
-**Playing 1.7.0?** [Open the gallery for your release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.0/docs/settings-gallery.md).
+**Playing 1.7.1?** [Open the gallery for your release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.1/docs/settings-gallery.md).
 
 The pictures below show the current `main` branch on Windows with game **1.2.1** and ZGW.
 

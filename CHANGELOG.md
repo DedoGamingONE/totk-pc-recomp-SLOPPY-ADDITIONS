@@ -65,7 +65,29 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+- **Autobuild share codes:** paste a code someone shared and the build joins your Autobuild history; share your own
+  as a code or a `.cai` file (Autobuild tab).
+- **Translate the menu yourself:** export a template, fill it in and your language appears under *Menu language*,
+  with your name credited (General tab).
+- **Switch controllers:** HD rumble on a Pro Controller or a single Joy-Con, and the gyro restarts itself when it
+  stays silent after a Bluetooth connection (Controls tab).
+- **Hide parts of the HUD** one by one, hide the sun's lens flare, and a list of the mods in use at start.
+
 ## Unreleased
+
+## 1.7.1 — 2026-12-20
+
+In short: Autobuild share codes, Switch controller rumble and gyro fixes, menu translations anyone can write, HUD and lens flare switches, and sky biomes.
+
+Highlights:
+
+- **Autobuild share codes:** paste a code someone posted and the build lands in your Autobuild history; share yours the same way. *F1 › Autobuild*
+- **Switch controllers:** HD rumble on Pro Controllers and Joy-Cons, and a gyro that wakes up on the first Bluetooth connection. *F1 › Controls*
+- **Translate the menu yourself:** export a template, fill it in, and your language shows up with your name credited. *F1 › General*
+- **Hide parts of the HUD:** clock, minimap, hearts and six more, one switch each, plus Hide lens flare. *F1 › Gameplay & saves*, *F1 › Lighting*
+- **Sky biomes:** each sky island takes the weather and light of the land below it. *F1 › Lighting › Clouds*
+- **Softer skin and hair with Cel shading off,** and the recomp's no-cel-shading changes for ZGW's Zelda for everyone with ZGW. *F1 › Lighting*
+- **Mods list at start** shows which mods loaded, and Master Sabers no longer crashes the game at start. *F1 › Mods*
 
 - **Community translations:** anyone can translate the F1 menu into a new language, or correct a built-in one,
   without rebuilding. **General → Community translations** exports a template with every English text beside the
