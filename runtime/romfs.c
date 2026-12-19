@@ -48,6 +48,7 @@
 #include "platform/platform.h"
 #include "restbl.h"
 #include "dialogue_hint.h"
+#include "hud_elements.h"
 #include "scenery.h"
 #include "sha256.h"
 
@@ -1568,23 +1569,35 @@ static int is_layout_archive(const char *name) {
     return !strncmp(name, head, sizeof head - 1) && ends_with(name, ".Nin_NX_NVN.blarc.zs");
 }
 
-typedef struct { size_t off, size; const uint8_t *raw; unsigned count; } BalloonLayout;
+typedef struct { const char *want; size_t off, size; const uint8_t *raw; unsigned count; } LayoutMember;
 
-static void find_balloon(const char *name, const uint8_t *data, size_t size, void *ctx) {
-    if (strcmp(name, "blyt/PaBalloonMessage_00.bflyt")) return;
-    BalloonLayout *b = ctx;
-    b->off = (size_t)(data - b->raw);
-    b->size = size;
-    b->count++;
+static void find_member(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    LayoutMember *m = ctx;
+    if (strcmp(name, m->want)) return;
+    m->off = (size_t)(data - m->raw);
+    m->size = size;
+    m->count++;
 }
 
-// Use the winning Common archive after the mod and aspect-ratio edits. Keep the shared icon texture
-// intact because the quest log and notifications also use it.
-static void dialogue_hint_overlay(void) {
-    if (!cfg_bool("TOTK_HIDE_DIALOGUE_HINT")) return;
+// The member `want` of the unpacked archive raw[0..rn): its bytes in *at, its size in *size. 0 when missing or twice.
+static int layout_member(uint8_t *raw, size_t rn, const char *want, uint8_t **at, size_t *size) {
+    LayoutMember m = {.want = want, .raw = raw};
+    if (!restbl_sarc_each(raw, rn, find_member, &m) || m.count != 1) return 0;
+    *at = raw + m.off, *size = m.size;
+    return 1;
+}
+
+// The edits to the winning Common archive, after the mod and aspect-ratio edits, in one pass: the speech bubbles'
+// quest icon (dialogue_hint.h; the shared icon texture stays, the quest log and notifications use it too) and the
+// single HUD elements the player hid (hud_elements.h). An edit whose layout is not recognised is left out and logged;
+// the others still apply. In place, so the archive keeps its size and the resource size table stays right.
+static void layout_edit_overlay(void) {
+    int hint = cfg_bool("TOTK_HIDE_DIALOGUE_HINT"), hud[HUD_EL_COUNT], any = hint;
+    for (int e = 0; e < HUD_EL_COUNT; e++) any |= hud[e] = cfg_bool(hud_elements[e].key);
+    if (!any) return;
     uint64_t i = lower("UI/LayoutArchive/Common.Product.");
     if (i >= file_count || !is_layout_archive(entry_name(entry(i)))) return;
-    const char *rel = entry_name(entry(i)), *keeps = "the speech bubbles keep their quest icon";
+    const char *rel = entry_name(entry(i)), *keeps = "the speech bubbles and the HUD keep every element";
     Overlay *base;
     size_t n, rn = 0;
     void *in = read_served(rel, &base, &n, keeps);
@@ -1594,10 +1607,32 @@ static void dialogue_hint_overlay(void) {
     uint8_t *raw = pack_unpack(&ps, in, n, &rn);
     packs_close(&ps);
     free(in);
-    BalloonLayout b = {.raw = raw};
-    if (!raw || !restbl_sarc_each(raw, rn, find_balloon, &b) || b.count != 1 ||
-        !hide_balloon_hint(raw + b.off, b.size)) {
-        rt_log("RomFS: unrecognised balloon layout in %s, %s", rel, keeps);
+    if (!raw) {
+        rt_log("RomFS: cannot unpack %s, %s", rel, keeps);
+        return;
+    }
+    char done[512] = "";
+    size_t dn = 0;
+    uint8_t *at;
+    size_t size;
+    if (hint) {
+        if (layout_member(raw, rn, "blyt/PaBalloonMessage_00.bflyt", &at, &size) && hide_balloon_hint(at, size))
+            dn += (size_t)snprintf(done + dn, sizeof done - dn, "%sspeech bubble quest icon", dn ? ", " : "");
+        else
+            rt_log("RomFS: unrecognised balloon layout in %s, the speech bubbles keep their quest icon", rel);
+    }
+    for (int e = 0; e < HUD_EL_COUNT; e++) {
+        if (!hud[e]) continue;
+        const HudElement *el = &hud_elements[e];
+        const char *name = el->key + sizeof "TOTK_HUD_HIDE_" - 1;
+        int ok = e == HUD_EL_MINIMAP
+                     ? layout_member(raw, rn, HUD_MINIMAP_MEMBER, &at, &size) && hud_hide_minimap(at, size)
+                     : layout_member(raw, rn, el->member, &at, &size) && hud_hide_panes(at, size, el);
+        if (ok) dn += (size_t)snprintf(done + dn, sizeof done - dn, "%sHUD %s", dn ? ", " : "", name);
+        else rt_log("RomFS: unrecognised HUD layout for %s in %s, it stays on screen", name, rel);
+        if (dn >= sizeof done) dn = sizeof done - 1;
+    }
+    if (!dn) {
         free(raw);
         return;
     }
@@ -1610,7 +1645,9 @@ static void dialogue_hint_overlay(void) {
         rt_log("RomFS: cannot compress %s, %s", rel, keeps);
         return;
     }
-    serve_generated(rel, base, z, zn, "dialogue", "speech bubble quest icon hidden", keeps);
+    char what[600];
+    snprintf(what, sizeof what, "hidden: %s", done);
+    serve_generated(rel, base, z, zn, "layout", what, keeps);
 }
 
 // 1 when an overlay the port's patches loaded (not a mod's, not TOTK_ROMFS_MODS) replaces the UI layout archive
@@ -1794,7 +1831,7 @@ static void overlay_init(void) {
     camera_overlay();
     slink_overlay();
     elink_overlay();
-    dialogue_hint_overlay();
+    layout_edit_overlay();
     static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
     packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
     scenery_overlay();

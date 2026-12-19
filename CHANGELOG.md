@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **HUD elements (Gameplay tab):** hide single parts of the HUD instead of all or nothing: the clock, the weather
+  icons, the minimap (the full map stays), the noise meter, the sensor, the hearts, the temperature gauge, the d-pad
+  weapon, shield and material icons, and the power icon by the L button. Each takes effect after a restart and works on
+  1.2.1 and 1.4.3, with ZGW too.
 - **Mods that add many entries no longer crash at start:** Master Sabers 1.0.4 crashed the game at every start on
   1.2.1. Its weapon Compendium table gains 50 entries in only about 1 KB, and the size table grown by bytes left that
   file's memory about 9 KB short. Grown tables are now sized by their entry count too. Content mods also get some fixed
