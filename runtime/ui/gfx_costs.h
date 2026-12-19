@@ -245,6 +245,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SCENERY_CLOUD_SIZE", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_SPEED", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_HIGH", kGfxCostScenery},
+    {"TOTK_SCENERY_SKY_BIOMES", kGfxCostScenery},
     {"TOTK_RT_PRESET", kGfxCostHwrt},
     {"TOTK_HWRT", kGfxCostHwrtParts},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},

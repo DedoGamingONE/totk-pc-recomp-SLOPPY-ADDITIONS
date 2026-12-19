@@ -67,6 +67,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Sky biomes (Lighting tab, Clouds):** a new switch gives each sky island the climate of the land below it, with
+  that land's weather and light, as the Hebra and Gerudo skies already have. Off by default; restart to apply. With it
+  off, most sky islands share one sky climate.
 - **HUD elements (Gameplay tab):** hide single parts of the HUD instead of all or nothing: the clock, the weather
   icons, the minimap (the full map stays), the noise meter, the sensor, the hearts, the temperature gauge, the d-pad
   weapon, shield and material icons, and the power icon by the L button. Each takes effect after a restart and works on
