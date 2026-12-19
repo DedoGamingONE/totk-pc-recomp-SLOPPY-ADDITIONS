@@ -163,9 +163,13 @@ pin where the slot was saved. **Live** can also keep or clear the trail behind L
 place the slot has no flag for says so.
 
 Click a place or chest to **Mark as done** or **Mark as not done**; your mark wins over the save, and
-**Hide done places** hides them. Players of the old ZGW map edition can bring its progress and settings over
-with **Import old map progress…** and its `map-progress.json` (in `%APPDATA%`, in the old app's folder).
-Importing twice adds nothing, and marks for places this map does not show wait until they appear.
+**Hide done places** hides them. Players of the old ZGW Complete Map (the Windows-only app the Compendium Patcher
+built) can bring its progress and settings over with **Import old map progress…** and its `map-progress.json` (in
+`%APPDATA%`, in the old app's settings folder, not its install folder). Importing twice adds nothing, and marks for
+places this map does not show wait until they appear. The import does not add ZGW markers: those come from **Add ZGW
+from its romfs folder…** under **Map data**, which takes the ZGW mod's `romfs` folder (usually `mods/ZGW/romfs`).
+**Choose RomFS…** takes only the vanilla game data, the `romfs` folder of a TotK Recomp install with `index.json`
+and `romfs.bin`. Without the old app there is nothing to import, so players on Linux can skip that card.
 
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.

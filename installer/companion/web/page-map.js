@@ -1122,9 +1122,16 @@ Companion.page('map', {
         return [h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Save'), progress, slot, saveNote,
             st.position ? h('button', { class: 'small', onclick: jumpToSave }, 'Show where this slot was saved') : ''),
           h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Map'), source, story, h('small', { class: 'dim' }, status.textContent),
-            h('div', { class: 'row' }, choose, vanillaButton)),
-          h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Old ZGW map'),
-            h('p', { class: 'dim' }, 'Bring your marks and settings over from the old ZGW Complete Map (its map-progress.json).'), importButton, importNote)];
+            // Where each choice points, so ZGW markers are not looked for under the old map's import below.
+            data.source === 'ZGW' ? null : h('p', { class: 'dim' }, 'For ZGW markers, choose Add ZGW from its romfs folder… above and pick ' +
+              'the romfs folder inside the ZGW mod, usually mods/ZGW/romfs in your TotK Recomp folder.'),
+            h('div', { class: 'row' }, choose, vanillaButton),
+            h('small', { class: 'dim' }, 'Choose RomFS… is only for the vanilla game data: the romfs folder of a TotK Recomp install, ' +
+              'which holds index.json and romfs.bin.')),
+          h('div', { class: 'cm-card' }, h('div', { class: 'cm-eyebrow' }, 'Old ZGW Complete Map'),
+            h('p', { class: 'dim' }, 'Only for players of the old ZGW Complete Map, the Windows app the Compendium Patcher built: ' +
+              'bring its marks and settings over from its map-progress.json. It does not add ZGW markers, and without that app ' +
+              'there is nothing to import.'), importButton, importNote)];
       }
 
       const savedAt = () => ({ x: st.position[0], y: st.position[1], z: st.position[2], layer: st.position[3] });
