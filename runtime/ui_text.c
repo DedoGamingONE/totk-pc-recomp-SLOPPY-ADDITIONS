@@ -647,6 +647,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_NONE] = "No mods yet. Unpack a mod into the mods folder, one folder per mod with its romfs folder "
                           "inside, and restart the game. TKMM can export its merged mods into a folder there too.",
     [UI_MENU_MODS_OPEN] = "Open mods folder",
+    [UI_MENU_MODS_OVERLAY] = "Mods list at start",
+    [UI_MENU_MODS_OVERLAY_DESC] = "From the start through the title screen until 10 seconds into the game, the top right "
+                                  "corner lists the mods in use, with the files each one serves, and the switched-on "
+                                  "mods the game could not use. Off hides it.",
+    [UI_MODS_OVERLAY_TITLE] = "Mods in use: %d", [UI_MODS_OVERLAY_NONE] = "No mods in use",
+    [UI_MODS_OVERLAY_OFF] = "%s: not used, see the Mods tab", [UI_MODS_OVERLAY_FILES] = "%u files",
+    [UI_MODS_OVERLAY_MORE] = "+%d more",
     [UI_MENU_MODS_OPEN_DESC] = "Shows the folder the game loads mods from. It is created if it is missing.",
     [UI_MENU_MODS_ROW_DESC] = "Game files it replaces: %u. New files it adds: %u.",
     [UI_MENU_MODS_OVERRIDDEN] = "%u of its files come from %s, which is higher in the list.",

@@ -1108,6 +1108,11 @@
 # cheats and the other patch files load. Its files may expect the missing code. 0: only the mods mods_no_code names.
 # Read at start. Default: 0.
 # mods_without_code = 0
+# 1, the default: from the start through the title screen until 10 seconds into the game, the top right corner lists
+# the switched-on mods in load order with the files each one serves, and in amber the ones the game could not use (the
+# Mods tab says why).
+# 0: no list. Changes while the game runs.
+# mods_overlay = 1
 # Mod patches switched off, their folder names under mod-patches/ (next to totk.exe) separated by |: the Mods tab's
 # switch under the mod a patch is for. A mod patch is a fix the setup made from your own copy of that mod; it loads
 # directly above that mod while the mod is on and its files are still the ones the patch was made from. Read at start.

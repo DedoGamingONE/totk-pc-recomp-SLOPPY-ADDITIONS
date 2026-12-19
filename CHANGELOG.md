@@ -67,6 +67,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mods list at start (Mods tab):** the top right corner lists the mods that are on, such as ZGW with its file
+  count and Cheats, from the first frame until about 10 seconds into the world, so you can see at a glance that
+  your mods loaded; a mod the game could not use shows in amber. On by default; `mods_overlay = 0` hides it.
 - **Autobuild share codes (new Autobuild tab):** share Zonai builds as text. Paste a code someone posted (it starts
   with `AUTOBUILD1:`) or add a `.cai` or `.txt` build file, and the build becomes the newest card in your Autobuild
   History. Copy any History card as a code, or save it as a `.cai` file. Codes with parts this game does not have, or

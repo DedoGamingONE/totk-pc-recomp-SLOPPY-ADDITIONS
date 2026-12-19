@@ -249,6 +249,10 @@ typedef enum {
     UI_MENU_MODS_BUILTIN, UI_MENU_MODS_INSTALLED,
     UI_MENU_MODS_NONE,           // no mod folder yet: where to unpack one
     UI_MENU_MODS_OPEN, UI_MENU_MODS_OPEN_DESC,
+    UI_MENU_MODS_OVERLAY, UI_MENU_MODS_OVERLAY_DESC,
+    // the start overlay (ui/menu.cpp mods_overlay_draw): its title (printf: mods in use), no mod, a mod that is
+    // switched on but not used (printf: its name), its files (printf: files served), the rest (printf: how many)
+    UI_MODS_OVERLAY_TITLE, UI_MODS_OVERLAY_NONE, UI_MODS_OVERLAY_OFF, UI_MODS_OVERLAY_FILES, UI_MODS_OVERLAY_MORE,
     UI_MENU_MODS_ROW_DESC,       // printf: files it replaces, files it adds (as of this start)
     UI_MENU_MODS_OVERRIDDEN,     // printf: files a higher mod serves instead, that mod's name (the conflict table)
     UI_MENU_MODS_MOVE_HINT,
