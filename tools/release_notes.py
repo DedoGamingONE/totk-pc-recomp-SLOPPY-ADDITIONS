@@ -8,9 +8,9 @@ is the text under "## <version> — <date>" up to the next "## " heading. The re
 "In short:" line, a highlights list, a link to the full entry in CHANGELOG.md and the install/update footer. Exits 1
 when CHANGELOG.md has no entry for that version.
 
-Highlights: an entry may start its changes with a "Highlights:" line followed by a list of one-line items (5 to 8 work
-best); those are printed as they are. Without one, the first MAX_HIGHLIGHTS bullets of the entry are used, each cut to
-its bold lead and first sentence.
+Highlights: an entry starts its changes with a "Highlights:" line followed by a list of 5 to 8 one-line items, printed
+as they are (tools/check_release_docs.py requires it for the current release). For older entries without one, the
+first MAX_HIGHLIGHTS bullets are used, each cut to its bold lead and first sentence.
 """
 import re
 import sys
@@ -67,12 +67,12 @@ def shorten(item):
 
 
 def highlights(body):
-    """Return the entry's highlights list as Markdown lines, and how many more changes the entry has."""
+    """Return the entry's highlights list as Markdown lines: its "Highlights:" list, or for older entries without one
+    the first MAX_HIGHLIGHTS bullets shortened. tools/check_release_docs.py requires the list for the current release."""
     m = re.search(r'^\**Highlights:?\**:?\s*\n\s*\n?(.*?)(?=\n\s*\n|\Z)', body, re.M | re.S)
     if m:
-        return [f'- {item}' for item in bullets(m.group(1))], 0
-    items = bullets(body)
-    return [f'- {shorten(item)}' for item in items[:MAX_HIGHLIGHTS]], max(0, len(items) - MAX_HIGHLIGHTS)
+        return [f'- {item}' for item in bullets(m.group(1))]
+    return [f'- {shorten(item)}' for item in bullets(body)[:MAX_HIGHLIGHTS]]
 
 
 def main(argv):
@@ -88,15 +88,14 @@ def main(argv):
         print(f'release_notes: CHANGELOG.md has no "## {version}" section', file=sys.stderr)
         return 1
     link = f'{REPO}/blob/main/CHANGELOG.md#{anchor(text, version)}'
-    items, more = highlights(body)
+    items = highlights(body)
     parts = []
     summary = in_short(body)
     if summary:
         parts.append(f'**In short:** {summary}')
     if items:
         parts.append('## Highlights\n\n' + '\n'.join(items))
-    parts.append(f'Every change, with details: [the full {version} entry in CHANGELOG.md]({link})'
-                 + (f' ({more} more not listed here).' if more else '.'))
+    parts.append(f'Every change, with details: [the full {version} entry in CHANGELOG.md]({link}).')
     body = '\n\n'.join(parts)
     # The footer names the one download and the two ways to update; README.md "Updating" has the same steps in full.
     # installer/updatecheck.py release_changes cuts the in-game notes at this heading, so a new name goes there too.
