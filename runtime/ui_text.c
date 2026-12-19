@@ -14,6 +14,7 @@
 #include "platform/platform.h"
 #include "ui_text.h"
 #include "ui_text_langs.h"
+#include "ui_text_user.h"
 
 typedef struct { const char *lang; const char *const *text; } Row;
 
@@ -29,6 +30,19 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_SWKBD_SDL_PAD_HINT2] = "%s upper/lower  Start OK  %s cancel",
 
     [UI_MENU_TITLE] = "Settings",
+    [UI_MENU_GRP_TRANSLATIONS] = "Community translations",
+    [UI_MENU_TRANSLATIONS_HOWTO] = "Translate this menu into your language, or correct a translation: export a template, rename it to your language code (pl.txt), fill it in and reload. Post the file in #translations on our Discord and it ships with the next version, with your name in the credits.",
+    [UI_MENU_TRANSLATION_BY] = "Translation: %s",
+    [UI_MENU_TRANSLATION_ROW_DESC] = "Translated by %s. File: lang/%s",
+    [UI_MENU_TRANSLATION_COUNT] = "%d of %d texts",
+    [UI_MENU_TRANSLATION_SKIPPED] = "%d lines left out: see the log",
+    [UI_MENU_TRANSLATION_EXPORT] = "Export translation template",
+    [UI_MENU_TRANSLATION_EXPORT_DESC] = "Writes lang/template-<menu language>.txt next to the game: every menu text in English with the current translation beside it, ready to fill in.",
+    [UI_MENU_TRANSLATION_EXPORTED] = "Saved in lang",
+    [UI_MENU_TRANSLATION_RELOAD] = "Reload translation files",
+    [UI_MENU_TRANSLATION_RELOAD_DESC] = "Reads the lang folder again, so your changes show without a restart.",
+    [UI_MENU_TRANSLATION_OPEN] = "Open translation folder",
+    [UI_MENU_TRANSLATION_OPEN_DESC] = "Shows the lang folder next to the game in the file manager.",
     [UI_MENU_TAB_SCREEN] = "Screen", [UI_MENU_TAB_COLOR] = "Color", [UI_MENU_TAB_CAMERA] = "Camera",
     [UI_MENU_GROUP_GRAPHICS] = "Graphics", [UI_MENU_GROUP_CAMERA] = "Camera", [UI_MENU_GROUP_SYSTEM] = "System", [UI_MENU_GROUP_EXTRAS] = "Extras",
     [UI_MENU_TAB_LIGHTING] = "Lighting", [UI_MENU_TAB_AA] = "Anti-aliasing", [UI_MENU_TAB_FREECAM] = "Free camera", [UI_MENU_TAB_GENERAL] = "General",
@@ -1988,14 +2002,40 @@ static const Row *find_row(const char *lang) {
     return NULL;
 }
 
-int ui_text_defined(const char *lang, UiTextId id) {
+int ui_text_builtin(const char *lang, UiTextId id) {
     const Row *r = find_row(lang);
     return (unsigned)id < UI_TEXT_COUNT && r && r->text[id] && *r->text[id];
 }
 
+// A translation file's text (ui_text_user.c) wins over the catalog's, so a player can correct a built-in language.
+// English is the reference every file is checked against and is never replaced.
+static const char *user_text(const char *lang, UiTextId id) {
+    return strcmp(lang, "en") ? ui_text_user_get(lang, id) : NULL;
+}
+
+int ui_text_defined(const char *lang, UiTextId id) {
+    return ui_text_builtin(lang, id) || ((unsigned)id < UI_TEXT_COUNT && user_text(lang, id));
+}
+
 const char *ui_text_in(const char *lang, UiTextId id) {
     if ((unsigned)id >= UI_TEXT_COUNT) return "";
-    return ui_text_defined(lang, id) ? find_row(lang)->text[id] : rows[0].text[id];
+    const char *u = user_text(lang, id);
+    if (u) return u;
+    return ui_text_builtin(lang, id) ? find_row(lang)->text[id] : rows[0].text[id];
+}
+
+const char *menu_lang_name(const char *code) {
+    static const struct { const char *code; UiTextId name; } names[] = {
+        {"en", UI_MENU_LANGNAME_EN}, {"ru", UI_MENU_LANGNAME_RU}, {"pt-BR", UI_MENU_LANGNAME_PT_BR},
+        {"zh-Hans", UI_MENU_LANGNAME_ZH_HANS}, {"zh-Hant", UI_MENU_LANGNAME_ZH_HANT}, {"de", UI_MENU_LANGNAME_DE},
+        {"fr", UI_MENU_LANGNAME_FR}, {"es", UI_MENU_LANGNAME_ES}, {"it", UI_MENU_LANGNAME_IT},
+        {"nl", UI_MENU_LANGNAME_NL}, {"ja", UI_MENU_LANGNAME_JA}, {"ko", UI_MENU_LANGNAME_KO},
+        {"vi", UI_MENU_LANGNAME_VI},
+    };
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+        if (!strcmp(names[i].code, code)) return rows[0].text[names[i].name];
+    const UiUserLang *u = ui_text_user_find(code);
+    return u ? u->name : code;
 }
 
 const char *ui_text(UiTextId id) { return ui_text_in(ui_text_lang(ov_language()), id); }
@@ -2003,6 +2043,7 @@ const char *ui_text(UiTextId id) { return ui_text_in(ui_text_lang(ov_language())
 // A language's own strings, for the font that draws them: the merged system font must cover the whole menu of the
 // language, not only its name (ui/menu.cpp fonts_up).
 void ui_text_visit(const char *lang, void (*visit)(void *ctx, const char *text), void *ctx) {
+    ui_text_user_visit(lang, visit, ctx);
     const Row *r = find_row(lang);
     if (!r) return;
     for (int id = 0; id < (int)UI_TEXT_COUNT; id++)
@@ -2018,12 +2059,16 @@ static const char *resolve_menu_lang(void) {
     const char *v = cfg_value("TOTK_MENU_LANG");
     const char *sys = plat_ui_language();
     const char *lang = v && *v ? ui_text_lang(v) : sys && *sys ? ui_text_lang(sys) : "en";
+    // A language a translation file adds (ui_text_user.c): its code lives as long as the file's table.
+    const UiUserLang *u = ui_text_user_find(lang);
+    if (u) return u->code;
     if (ui_text_defined(lang, UI_MENU_TITLE)) return lang;
     static char base[16];   // menu_text calls this on one thread at a time, on a cfg_version change
     size_t n = strcspn(lang, "-");
     if (n < sizeof base && lang[n]) {
         memcpy(base, lang, n), base[n] = 0;
-        if (ui_text_defined(base, UI_MENU_TITLE)) return find_row(base)->lang;
+        if ((u = ui_text_user_find(base))) return u->code;
+        if (ui_text_builtin(base, UI_MENU_TITLE)) return find_row(base)->lang;
     }
     // Any other unrecognized Chinese tag falls back to Simplified Chinese rather than English.
     if (!strncmp(lang, "zh", 2)) return "zh-Hans";
@@ -2033,7 +2078,7 @@ static const char *resolve_menu_lang(void) {
 const char *menu_text(UiTextId id) {
     static _Atomic(const char *) lang = "en";
     static _Atomic unsigned seen = ~0u;
-    unsigned v = cfg_version();
+    unsigned v = cfg_version() * 2654435761u + ui_text_user_generation();   // a setting or the lang folder changed
     if (v != atomic_load_explicit(&seen, memory_order_relaxed)) {
         atomic_store_explicit(&lang, resolve_menu_lang(), memory_order_relaxed);
         atomic_store_explicit(&seen, v, memory_order_relaxed);
@@ -2046,7 +2091,7 @@ const char *menu_text(UiTextId id) {
 const char *menu_text_lang(void) {
     static _Atomic(const char *) lang = "en";
     static _Atomic unsigned seen = ~0u;
-    unsigned v = cfg_version();
+    unsigned v = cfg_version() * 2654435761u + ui_text_user_generation();   // a setting or the lang folder changed
     if (v != atomic_load_explicit(&seen, memory_order_relaxed)) {
         atomic_store_explicit(&lang, resolve_menu_lang(), memory_order_relaxed);
         atomic_store_explicit(&seen, v, memory_order_relaxed);

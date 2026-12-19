@@ -67,6 +67,13 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Community translations:** anyone can translate the F1 menu into a new language, or correct a built-in one,
+  without rebuilding. **General → Community translations** exports a template with every English text beside the
+  current translation. A `lang/<code>.txt` file next to the game adds its language to **Menu language**, and the menu
+  shows it after **Reload translation files**. Lines whose `%` placeholders differ from the English are left out, so a
+  file cannot break the menu. The menu credits each file's translators. Translations accepted in the Discord's
+  `#translations` forum ship inside the next version. `tools/lang_file.py` writes, checks and updates files without
+  the game. [How to translate](docs/translating.md).
 - **Switch controllers:** a Switch Pro Controller or a single Joy-Con now plays the game's own HD rumble, both bands
   with their frequencies, as on the Switch (`rumble_hd = 0` gives them the two-motor rumble other pads get; a Joy-Con
   pair keeps that one). A Pro Controller or Joy-Con that connects over Bluetooth with its gyro silent, which happened

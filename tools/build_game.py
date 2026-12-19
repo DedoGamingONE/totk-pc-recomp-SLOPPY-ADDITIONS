@@ -1425,6 +1425,12 @@ def main():
     stamp = install_stamp(out, runtime_lib) if runtime_lib else None
     text, objs, exe = ninja_file(gen, out, mods, jobs, skip, pairs or {}, runtime_lib, args.make_runtime_lib, stamp)
     write_if_changed(out / VERSION_HEADER, version_header(port_version()))   # runtime/totk.rc reads it
+    if not runtime_lib:
+        # runtime/ui_text_user.c maps the id names of translation files through it. An install that links the
+        # prebuilt library does not compile that file, and the release does not ship the script.
+        from ui_text_ids import id_names, include_text, shipped_text
+        write_if_changed(out / 'ui_text_ids.inc', include_text(id_names(RUNTIME / 'ui_text.h')))
+        write_if_changed(out / 'ui_text_shipped.inc', shipped_text(ROOT / 'lang'))   # lang/*.txt
     write_if_changed(out / 'build.ninja', text)
 
     env = dict(os.environ)

@@ -667,7 +667,12 @@ typedef enum {
     UI_MENU_OPEN_REPORTS_DESC, UI_MENU_FIXED_REPORT_DESC,
     UI_REPORT_TOAST_SAVING, UI_REPORT_TOAST_SAVED, UI_REPORT_TOAST_SAVED_NO_VIDEO, UI_REPORT_TOAST_FAILED,
     UI_REPORT_TOAST_BUSY,
-    UI_MENU_LAST_ID = UI_REPORT_TOAST_BUSY,
+    // Community translation files (ui_text_user.c): the General tab's group and rows
+    UI_MENU_GRP_TRANSLATIONS, UI_MENU_TRANSLATIONS_HOWTO, UI_MENU_TRANSLATION_BY, UI_MENU_TRANSLATION_ROW_DESC,
+    UI_MENU_TRANSLATION_COUNT, UI_MENU_TRANSLATION_SKIPPED, UI_MENU_TRANSLATION_EXPORT, UI_MENU_TRANSLATION_EXPORT_DESC,
+    UI_MENU_TRANSLATION_EXPORTED, UI_MENU_TRANSLATION_RELOAD, UI_MENU_TRANSLATION_RELOAD_DESC, UI_MENU_TRANSLATION_OPEN,
+    UI_MENU_TRANSLATION_OPEN_DESC,
+    UI_MENU_LAST_ID = UI_MENU_TRANSLATION_OPEN_DESC,
     UI_TEXT_COUNT
 } UiTextId;
 
@@ -684,8 +689,13 @@ const char *ui_text_in(const char *lang, UiTextId id);
 // Calls visit(ctx, text) for every string the row of lang has its own text for (an id that falls back to English is not
 // visited): the font builder covers the glyphs of the text a language shows (ui/menu.cpp).
 void ui_text_visit(const char *lang, void (*visit)(void *ctx, const char *text), void *ctx);
-// 1 when the row of lang has its own text for id (no fallback to English), for the probe.
+// 1 when the row of lang or a translation file for it (ui_text_user.h) has its own text for id (no fallback to
+// English).
 int ui_text_defined(const char *lang, UiTextId id);
+// The same for the built-in catalog alone.
+int ui_text_builtin(const char *lang, UiTextId id);
+// The name a menu language has in its own words ("Deutsch", a translation file's @name); the code when unknown.
+const char *menu_lang_name(const char *code);
 // The catalog language for a Switch language code ("en-GB" -> "en", "zh-CN" -> "zh-Hans", ...).
 const char *ui_text_lang(const char *switch_code);
 
