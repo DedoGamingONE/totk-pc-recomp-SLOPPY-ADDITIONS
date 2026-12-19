@@ -57,9 +57,16 @@ static void add(uint64_t id, uint8_t mark) {
     if (i < TAB) L.mark[i] = mark;
 }
 
+// A map listed for several textures (a map list in material-maps/*.maps) is loaded once: the same path, the same map.
 static void add_map(uint64_t id, const char *path) {
-    uint32_t i = id && M.n < VK_MATL_MAPS ? row_of(id) : TAB;
-    char *copy = i < TAB ? strdup(path) : NULL;
+    uint32_t i = id ? row_of(id) : TAB;
+    if (i >= TAB) return;
+    for (int k = 0; k < M.n; k++)
+        if (!strcmp(M.m[k].path, path)) {
+            L.map[i] = (uint8_t)(k + 1);
+            return;
+        }
+    char *copy = M.n < VK_MATL_MAPS ? strdup(path) : NULL;
     if (!copy) return;
     M.m[M.n] = (MatMap){.path = copy};
     L.map[i] = (uint8_t)++M.n;
