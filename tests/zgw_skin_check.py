@@ -222,6 +222,69 @@ def synthetic_eye(slit=False):
     return np.dstack([np.clip(img + 0.5, 0, 255).astype(np.uint8), np.full((128, 128), 255, np.uint8)])
 
 
+class Creases(unittest.TestCase):
+    """The eyelid creases in Head_AO are redrawn so the game's three-bit reading of the map keeps them one line."""
+
+    @staticmethod
+    def face_ao(notch: bool) -> np.ndarray:
+        """A 1024 Head_AO stand-in: white, with a left crease lighter and thinner toward its outer end, and the right
+        one its mirror, with a notch in its upper edge when `notch`."""
+        img = np.full((1024, 1024), 255.0, np.float32)
+        for x in range(352, 508):
+            u = (x - 352) / 155
+            y = 236 + 18 * (2 * u - 1) ** 2
+            w = 1 + 4 * u
+            grey = 150 - 33 * u
+            ys = np.arange(1024)
+            cov = np.clip(w / 2 + 0.5 - np.abs(ys + 0.5 - y), 0, 1)
+            img[:, x] = np.minimum(img[:, x], 255 - cov * (255 - grey))
+        img[:, 512:] = img[:, :512][:, ::-1]
+        if notch:
+            img[226:232, 560:566] = 117
+        return np.clip(img + 0.5, 0, 255).astype(np.uint8)
+
+    def test_creases_are_one_line_at_one_step_and_mirrored(self):
+        import zgw_skin
+        levels = zgw_skin.face_ao_levels(self.face_ao(notch=True))
+        box, axis, grey = zgw_skin.CREASE
+        for lv in levels[:3]:
+            s = lv.shape[0] / 256
+            x0, y0, x1, y1 = (int(round(v * s)) for v in box)
+            step = np.minimum((lv.astype(int) & 224) / 112, 1)   # char_ao as cel_off.frag decodes it
+            left = step[y0:y1, x0:x1] < 1
+            cols = np.nonzero(left.any(0))[0]
+            self.assertTrue(left[:, cols[0]:cols[-1] + 1].any(0).all(), f'{lv.shape[0]}: a gap along the crease')
+            steps = set(np.unique(step[y0:y1, x0:x1][left]))
+            self.assertLessEqual(len(steps), 1 if s <= 1 else 2, f'{lv.shape[0]}: crease crosses steps {steps}')
+            self.assertTrue(np.array_equal(lv[:, :lv.shape[1] // 2], lv[:, lv.shape[1] // 2:][:, ::-1]),
+                            f'{lv.shape[0]}: right crease is not the left one mirrored (notch kept?)')
+        self.assertEqual(int(levels[0].min()), int(grey))
+
+    def test_only_the_crease_boxes_change(self):
+        import zgw_skin
+        img = self.face_ao(notch=False)
+        img[100:120, 100:140] = 60   # lips, brows and the rest stay as they are
+        out = zgw_skin.face_ao_levels(img)[0]
+        changed = np.nonzero(out != img)
+        self.assertTrue(((changed[0] >= 200) & (changed[0] < 288)).all())
+        self.assertTrue(np.array_equal(out[100:120, 100:140], img[100:120, 100:140]))
+
+    def test_colour_crease_is_filled_and_brows_stay(self):
+        import zgw_skin
+        img = np.zeros((512, 512, 4), np.uint8)
+        img[..., :3] = (156, 121, 93)
+        img[..., 3] = 255
+        img[60:80, 260:420, :3] = (90, 70, 30)          # brow, far darker: stays
+        x0, y0, x1, y1 = zgw_skin.ALB_CREASE
+        img[104:109, 290:380, :3] = (140, 108, 82)      # the crease, a few levels darker than the skin
+        out = zgw_skin.erase_alb_crease(img)
+        self.assertLessEqual(np.abs(out[100:113, 290:380, :3].astype(int) - (156, 121, 93)).max(), 2)
+        self.assertTrue(np.array_equal(out[60:80, 260:420], img[60:80, 260:420]))
+        outside = np.ones((512, 512), bool)
+        outside[y0 - 24:y1 + 24, x0 - 24:x1 + 24] = False
+        self.assertTrue(np.array_equal(out[outside], img[outside]))
+
+
 class Teeth(unittest.TestCase):
     def head(self, skin, tooth):
         img = np.zeros((512, 512, 4), np.uint8)
