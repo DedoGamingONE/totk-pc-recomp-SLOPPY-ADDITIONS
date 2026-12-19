@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "cel_off_spv.h"
+#include "cel_material_spv.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -49,21 +50,26 @@ const GfxShader *vk_cel_select(const GfxShader *fs) {
 }
 
 // Singleton smooth PBR deferred composite shader (runtime/shaders/cel_off.frag).
-static const char CEL_OFF_RES[] =
-    "{\"key\":\"cel_off\",\"stage\":\"ps\",\"notes\":[],"
-    "\"cbufs\":[{\"binding\":10,\"slot\":4},{\"binding\":11,\"slot\":13},{\"binding\":12,\"slot\":9}],"
-    "\"sbufs\":[],"
-    "\"textures\":["
-    "{\"binding\":1,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":10,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":2,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":16,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":3,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":18,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":4,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":44,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":5,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":8,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":6,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":40,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":7,\"type\":259,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":64,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":8,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":42,\"array\":1,\"separate\":false,\"flags\":0},"
-    "{\"binding\":9,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":30,\"array\":1,\"separate\":false,\"flags\":0}],"
+#define CEL_OFF_INPUTS \
+    "{\"key\":\"cel_off\",\"stage\":\"ps\",\"notes\":[]," \
+    "\"cbufs\":[{\"binding\":10,\"slot\":4},{\"binding\":11,\"slot\":13},{\"binding\":12,\"slot\":9}]," \
+    "\"sbufs\":[]," \
+    "\"textures\":[" \
+    "{\"binding\":1,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":10,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":2,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":16,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":3,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":18,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":4,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":44,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":5,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":8,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":6,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":40,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":7,\"type\":259,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":64,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":8,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":42,\"array\":1,\"separate\":false,\"flags\":0}," \
+    "{\"binding\":9,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":30,\"array\":1,\"separate\":false,\"flags\":0}"
+static const char CEL_OFF_RES[] = CEL_OFF_INPUTS "],\"images\":[]}";
+// handle 70 maps to fragment slot 31, supplied for this draw only by vk_matlayer.c bind_marks.
+static const char MATL_RES[] = CEL_OFF_INPUTS
+    ",{\"binding\":13,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":70,\"array\":1,\"separate\":false,\"flags\":0}],"
     "\"images\":[]}";
+#undef CEL_OFF_INPUTS
 
 static PlatOnce pbr_once = PLAT_ONCE_INIT;
 static const GfxShader *pbr_shader;
@@ -77,6 +83,21 @@ static void init_pbr_shader(void *arg) {
 static const GfxShader *get_pbr_shader(void) {
     plat_once(&pbr_once, init_pbr_shader, NULL);
     return pbr_shader;
+}
+
+static const GfxShader *material_shader;
+
+static void init_material_shader(void *arg) {
+    (void)arg;
+    material_shader = gfx_shader_own(cel_material_spv, sizeof cel_material_spv / 4, MATL_RES);
+    if (!material_shader) rt_log("vk_cel: material composite shader failed validation");
+}
+
+const GfxShader *vk_cel_with_marks(const GfxShader *s) {
+    if (!s || s != get_pbr_shader()) return NULL;
+    static PlatOnce once = PLAT_ONCE_INIT;
+    plat_once(&once, init_material_shader, NULL);
+    return material_shader;
 }
 
 // SPIR-V opcodes and GLSL.std.450 instructions for shader classification & in-place ramp softening.

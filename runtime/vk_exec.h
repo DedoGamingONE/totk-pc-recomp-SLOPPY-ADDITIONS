@@ -178,6 +178,9 @@ typedef struct VkExec {
     // same time as the tonemap's stay drawn, and the HUD in a chunk recorded before it is still hidden.
     uint64_t hud_frame;
     uint32_t hud_w, hud_h;
+    // Last G-buffer in op order. Workers recording the composite can run before the draws that write its marks.
+    uint64_t matl_frame;
+    VkImage matl_classes, matl_normal;
 
     // ---- vk_exec_draw.c slots (draws, binds, dispatch): left empty by vk_exec.c
     const prog_t *prog;                  // OP_BIND_PROGRAM
