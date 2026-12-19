@@ -125,7 +125,12 @@ to 2048 (its blush mask to 1024) with brows, lashes and lips kept crisp and the 
 uses an AI upscaler, and the colours stay ZGW's own. The face occlusion is enlarged the same way, and the teeth,
 which ZGW tints along with each skin tone, are painted in ZGW's own eye white. The deep grooves in the nails' normal maps keep a
 third of their depth, faint lengthwise ridges as on a healthy nail. The eyelid creases are drawn by the face
-occlusion map alone, as one solid line on both eyes. The setup writes the patch `mod-patches/zgw-clean-skin` with
+occlusion map alone, as one solid line on both eyes. Her face models change too: ZGW bends the face's normals
+toward the camera so that cel shading draws it flat, and the patch turns them 60 % of the way toward the face's real
+shape (`tools/zgw_face.py --share`), so the nose, cheeks and jaw take light and shade. In the same models the
+layout the occlusion map is read through is mended above her left eye, where it was a few texels off the mirror of
+the right one and bent the crease. Every ZGW model that carries her face gets this; only floats inside the face's
+vertex data change, so each file keeps its size. The setup writes the patch `mod-patches/zgw-clean-skin` with
 2048x2048 textures; `zgw_clean_skin = 4096` in `totk.ini` makes 4096x4096 ones, and 0 removes the patch at the next
 setup run.
 

@@ -70,6 +70,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Sky biomes (Lighting tab, Clouds):** a new switch gives each sky island the climate of the land below it, with
   that land's weather and light, as the Hebra and Gerudo skies already have. Off by default; restart to apply. With it
   off, most sky islands share one sky climate.
+- **HUD elements (Gameplay tab):** hide single parts of the HUD instead of all or nothing: the clock, the weather
+  icons, the minimap (the full map stays), the noise meter, the sensor, the hearts, the temperature gauge, the d-pad
+  weapon, shield and material icons, and the power icon by the L button. Each takes effect after a restart and works on
+  1.2.1 and 1.4.3, with ZGW too.
 - **Mods that add many entries no longer crash at start:** Master Sabers 1.0.4 crashed the game at every start on
   1.2.1. Its weapon Compendium table gains 50 entries in only about 1 KB, and the size table grown by bytes left that
   file's memory about 9 KB short. Grown tables are now sized by their entry count too. Content mods also get some fixed
@@ -81,6 +85,11 @@ The latest setup includes the features below. Each dated entry records what chan
   line. The game uses them only when it starts with Cel shading off, so the cel-shaded look stays ZGW's own.
   Untick them under the setup's Options & details or switch them off in the Mods tab. Zelda's model and
   textures are the work of the ZGW team.
+- **Zelda's face has shape with Cel shading off:** ZGW bends her face's normals toward the camera so cel shading
+  draws it flat, which left the nose, cheeks and jaw without shading once cel shading was off. The same patch now
+  turns them 60 % of the way toward the face's real shape, in all 112 of ZGW's head and helmet models that carry her
+  face. It also mends the face model's layout above her left eye, where the eyelid crease bent upward in the middle.
+  Only with Cel shading off; the files are made from your own ZGW models.
 
 - **Hair with Cel shading off** no longer looks like moulded plastic: the mirror-like film is gone, the sun and
   the sky leave a soft band across the strands, and light from behind shines through the edge. Skin gets a soft
