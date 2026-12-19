@@ -383,6 +383,7 @@ static const char *const known[] = {
     "HEAP_WATCH",
     "HIDE_DIALOGUE_HINT",
     "HIDE_ITEM_SPARKLE",
+    "HIDE_LENS_FLARE",
     "HIGHFPS_FIX",
     "HORSE_SPUR_CHIME_FIX",
     "HOST_CHECKPOINT",
@@ -423,6 +424,7 @@ static const char *const known[] = {
     "INV_CAM_DEMO",
     "INV_CAM_HOVER_DELAY",
     "INV_CAM_TRANSITION_MS",
+    "KEEP_PLAYER_VISIBLE",
     "KSPIN_US",
     "KWORK",
     "LANG",
@@ -624,6 +626,7 @@ static const char *const known[] = {
     "SCENERY_GLOW_REACH",
     "SCENERY_INDOOR_FOG",
     "SCENERY_NIGHT_LIGHT",
+    "SCENERY_SKY_BIOMES",
     "SCENERY_SKY_FOG",
     "SCENE_UPSCALER",
     "SCREENSHOT_KEY",
@@ -779,6 +782,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FOG", "display"},
     {"FOV", "display"},
     {"VERT_PLUS", "display"},
+    {"KEEP_PLAYER_VISIBLE", "display"},
     {"ANISO", "display"},
     {"LOD_STEADY", "display"},
     {"COLOR_PRESET", "display"},
@@ -1089,6 +1093,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"SSGI_BOUNCE", "display"},
     {"SSRT_DEBUG", "display"},
     {"SUN_SHAFTS", "display"},
+    {"HIDE_LENS_FLARE", "display"},
     {"SCENERY_BLOOM", "display"},
     {"SCENERY_CAVE_FOG", "display"},
     {"SCENERY_CAVE_LIGHT", "display"},
@@ -1102,6 +1107,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"SCENERY_GLOW_REACH", "display"},
     {"SCENERY_INDOOR_FOG", "display"},
     {"SCENERY_NIGHT_LIGHT", "display"},
+    {"SCENERY_SKY_BIOMES", "display"},
     {"SCENERY_SKY_FOG", "display"},
     {"SHAFTS_DEBUG", "display"},
     {"MOTION_BLUR", "display"},
@@ -1229,6 +1235,7 @@ static const CfgMeta metas[] = {
     {"FOG", "100", "0..400", LIVE},
     {"FOV", "100", "70..140", LIVE},
     {"VERT_PLUS", "0", "0|1", LIVE},   // resolution.c res_fov_live
+    {"KEEP_PLAYER_VISIBLE", "0", "0|1", RESTART},   // player_fade.c: the player pack romfs.c serves at start
     {"ANISO", "game", "game|2|4|8|16", RESTART},   // vk_texture.c sampler_features
     // colour adjustment (vk_color.c); the preset is the menu's, the four values are what the present uses
     {"COLOR_PRESET", "default", "default|neutral|punchy|filmic|vivid|clarity|custom", LIVE},
@@ -1265,7 +1272,7 @@ static const CfgMeta metas[] = {
     {"HIGHFPS_FIX", "1", "0|1", RESTART},
     {"CLIMB_FIX", "1", "0|1", RESTART},
     {"AUDIO_DRAIN_FIX", "1", "0|1", RESTART},
-    {"SHUTTER_FIX", "1", "0|1", RESTART},
+    {"SHUTTER_FIX", "1", "0|1", RESTART},   // patch set shutter; romfs.c: the 1.2.1 Tenbez map mark
     {"LIGHTNING_FIX", "1", "0|1", RESTART},
     {"HORSE_SPUR_CHIME_FIX", "1", "0|1", RESTART},
     {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART},
@@ -1573,6 +1580,7 @@ static const CfgMeta metas[] = {
     {"SSGI_BOUNCE", "100", "0..200", LIVE},
     {"SSRT_DEBUG", "0", "0..4", LIVE},
     {"SUN_SHAFTS", "0", "0..100", LIVE},
+    {"HIDE_LENS_FLARE", "0", "0|1", LIVE},   // lens_flare.c: the patch set hide_lens_flare, switched live
     // scenery.c: the environment packs romfs.c serves at start (fog, bloom, light, clouds); 100 / 1 / 0 = the game's own
     {"SCENERY_SKY_FOG", "100", "25..400", RESTART},
     {"SCENERY_CAVE_FOG", "100", "0..300", RESTART},
@@ -1588,6 +1596,7 @@ static const CfgMeta metas[] = {
     {"SCENERY_CLOUD_SIZE", "100", "25..400", RESTART},
     {"SCENERY_CLOUD_SPEED", "100", "0..400", RESTART},
     {"SCENERY_CLOUD_HIGH", "0", "0|1", RESTART},
+    {"SCENERY_SKY_BIOMES", "0", "0|1", RESTART},
     {"SHAFTS_DEBUG", "0", "0..2", LIVE},
     {"MOTION_BLUR", "0", "0..100", LIVE},
     {"MOTION_BLUR_DEBUG", "0", "0..1", LIVE},

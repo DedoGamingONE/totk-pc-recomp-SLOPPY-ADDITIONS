@@ -298,6 +298,16 @@ unsigned gfx_window_focus_messages(void) { return (unsigned)g_focus_msgs; }
 // fullscreen; a changed TOTK_VK_PRESENT rebuilds the swapchain at this present.
 static void reflex_apply_locked(void);
 
+// Hide lens flare (TOTK_HIDE_LENS_FLARE, Lighting tab): the patch set hide_lens_flare (recomp/patches-v121.txt) keeps
+// the game's own "lens flare off" request set; rt_patches_init gives it the saved value, this follows the menu.
+static void lens_flare_live(void) {
+    static int set = -2;
+    if (set == -2) set = rt_patch_set("hide_lens_flare");
+    if (set < 0) return;
+    int want = cfg_bool("TOTK_HIDE_LENS_FLARE");
+    if (rt_patch_enabled(set) != want) rt_patch_switch(set, want);
+}
+
 static void window_settings_live(void) {
     static unsigned seen;
     static int started;
@@ -311,6 +321,7 @@ static void window_settings_live(void) {
     seen = v;
     res_fov_live();
     res_dynres_live();
+    lens_flare_live();
     const char *e = cfg_value("TOTK_VK_PRESENT");
     if (!started || strncmp(e, present, sizeof present - 1)) {
         snprintf(present, sizeof present, "%s", e);
