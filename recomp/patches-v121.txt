@@ -1625,6 +1625,26 @@ site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0x
 # modded ones too, surfs without that friction term. Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+# Heap watch (runtime/heap_watch.c): the game's heap allocations leave every out-of-memory path through one
+# instruction. sead::ExpHeap (main+0xb6e8e4, vtable main+0x45b7450 slot +0x30): `mov x19, xzr`, x19 the heap, x23 the
+# size asked for; host call at page +0xec0. sead::FrameHeap (main+0x2a29864, vtable main+0x45b7578 slot +0x30):
+# `mov x23, xzr`, x21 the heap, x22 the size; page +0xed0. The calls record the heap's name for the log and the crash
+# report; the instructions run as before.
+set heapwatch TOTK_HEAP_WATCH 1
+site heapwatch main b6e9bc aa1f03f3 @call:main+472bec0 aa1f03f3   # mov x19, xzr
+site heapwatch main 2a299c0 aa1f03f7 @call:main+472bed0 aa1f03f7   # mov x23, xzr
+
+# Hide lens flare (TOTK_HIDE_LENS_FLARE, Lighting tab; runtime/gfx_present.c lens_flare_live switches it live). The
+# environment manager keeps two copies of its request block (main+0xb36bb8: the index at +0x2380, a copy every 0xd20
+# bytes from +0x940) and at each update copies the current one into the other and makes that one current. Bit 43 of
+# the block's first word asks for no lens flare: the event command ExecuteWmSetDisableLensFlare sets it
+# (main+0x1e0a4f4) and ExecuteWmResetDisableLensFlare clears it (main+0x1e07fd0); cutscenes use the pair. Right after
+# the copy (x23 the new current block, x9 free until written on every path), the set ORs the bit in, so the game
+# itself leaves the flare out whatever a cutscene asked. The copy runs under the manager's lock. Appended last so
+# every set above keeps its number.
+set hide_lens_flare TOTK_HIDE_LENS_FLARE 0
+site hide_lens_flare main b36bf4 aa1703f9 f94002e9 b2550129 f90002e9 aa1703f9   # mov x25, x23 -> ldr x9, [x23]; orr x9, x9, #1<<43; str x9, [x23]; mov x25, x23
+
 # Tenbez Shrine launchers (issue #1215), as the shutter set of patches-v143.txt: the two DgnObj_BoxShutter_4x4x4 that
 # throw the stone ball advance by Speed * frame ratio per frame (AI/ShutterFence.root.ainb: QueryBlackboardGetF32FromActor
 # for Speed, times QueryGenericGetTotalStepRate), so above about 45 fps the ball leaves too slowly and stays on the other

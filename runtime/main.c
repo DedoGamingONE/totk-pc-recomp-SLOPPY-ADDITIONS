@@ -552,6 +552,7 @@ static void crash_handler(const PlatCrash *x) {
     crash_memory(x, c);
     crash_compound_shape(c);
     fs_crash_report();   // a mod's file that did not open or load often comes before the crash it causes
+    heap_watch_crash_report();   // a game heap that ran out: the null it returned is often what faulted
     kern_free_cores_note();
     int others = __atomic_load_n(&crash_others, __ATOMIC_RELAXED);
     if (__atomic_load_n(&crash_other_ready, __ATOMIC_ACQUIRE)) {

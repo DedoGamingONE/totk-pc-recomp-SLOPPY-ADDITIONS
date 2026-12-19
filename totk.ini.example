@@ -319,6 +319,28 @@
 # and output_res, with the selected button prompts. full creates no capped layouts. After changing this setting,
 # prepare a missing layout in the Screen tab or rerun setup, then restart. A missing capped folder keeps the full HUD.
 # hud_width = full
+# Single HUD elements, each 0 (shown, the default) or 1 (hidden); the game's own HUD setting shows all of them or none.
+# The port edits the UI layout archive it serves at start (runtime/hud_elements.h), so a change applies after a restart.
+# A mod whose layout the port does not recognise keeps that element, and the log says which.
+
+# Hide the clock (time of day) in the bottom-right corner.
+# hud_hide_clock = 0
+# Hide the weather forecast icons next to the clock.
+# hud_hide_weather = 0
+# Hide the minimap. The full map, the sensor, the noise meter and the temperature gauge stay.
+# hud_hide_minimap = 0
+# Hide the noise meter, the gauge of how much noise Link makes.
+# hud_hide_noise = 0
+# Hide the Purah Pad sensor icon and its pulse.
+# hud_hide_sensor = 0
+# Hide the heart gauge in the top-left corner. The stamina wheel stays.
+# hud_hide_hearts = 0
+# Hide the temperature gauge.
+# hud_hide_temperature = 0
+# Hide the d-pad weapon, shield and material icons in the top-left corner. The d-pad menus still open.
+# hud_hide_gear = 0
+# Hide the current ability (power) icon by the L button in the top-left corner. The ability wheel still opens.
+# hud_hide_ability = 0
 # 3D render scale: the scene's size relative to the game resolution, game (5/6, the game's own 1600x900 at 1080p) or
 # a percentage (25 to 400); above 100 supersamples the scene (anti-aliasing). The scene stays within 8192 pixels a side
 # and within a texture heap under 2 GiB (8192x2304 at most on a 5120x1440 output); the log says when it is smaller.
@@ -586,6 +608,9 @@
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
 # motion_blur = 0
 # motion_blur_debug = 0              # 1 = the blur's direction and length as colours, characters white
+# Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
+# it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
+# hide_lens_flare = 0
 
 # Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
 # the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.
@@ -608,6 +633,7 @@
 # scenery_cloud_size = 100           # 25 to 400: above 100 bigger clouds
 # scenery_cloud_speed = 100          # 0 to 400: 0 stops the clouds
 # scenery_cloud_high = 0             # 1 raises the cloud layer so clouds drift past the sky islands
+# scenery_sky_biomes = 0             # 1 gives each sky island the climate (weather, light) of the land below it
 
 # Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in).
 
@@ -1094,6 +1120,15 @@
 # with the same size and write time is not seen: set 0 while editing mod files that way. 0 merges the table at every
 # start (about 3 s with ZGW). Read at start. Default: 1.
 # restbl_cache = 1
+# 1: room for content mods. With a switched-on mod that has RomFS files, the game's heaps that such mods fill grow at
+# start, on top of a mod's own HeapDef sizes: RSDB +8 MiB (weapon, armour and actor tables, standalone item packs such
+# as Master Sabers), UI +8 MiB, GameData +4 MiB, Sound +8 MiB, Effect +4 MiB, XLink +1 MiB. Without it such mods can
+# stop the game at start. Costs about 49 MiB of memory, 16 of it kept for the learned room. A heap that still runs out
+# and stops the game is written to <profile>/mods/heap-room.txt by the crash report, and each later start gives that
+# heap more room (8 MiB more per crash for the heaps above, 16 MiB at most for all of them, a larger size-table entry
+# for a mod file's own heap; at most six crashes count). Delete the file to forget it. 0 turns both off. Read at start.
+# Default: 1.
+# mod_heap_room = 1
 # Extra room in MiB (0 to 6400) for the heap the world's textures stream into, for HD texture packs. Packs made for
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
 # leave this at 0 for HDPacks. The largest request wins. 1.1.0, and 1.2.1 with TOTK_POOL64_PATCH=0, store texture offsets

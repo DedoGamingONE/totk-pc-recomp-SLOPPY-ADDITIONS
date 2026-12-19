@@ -338,6 +338,17 @@ int draw_distance_pack_build(const char *rel, int is_actor, const void *in, size
 int draw_distance_patch_actor_table(void *data, size_t n, int preset); // --probe-draw-distance
 int draw_distance_patch_lod_pack(void *data, size_t n, int preset);   // --probe-draw-distance
 int probe_draw_distance(void);                             // --probe-draw-distance
+// ---- heap room for content mods (mod_heaps.c): TOTK_MOD_HEAP_ROOM
+typedef struct { const char *heap; uint32_t kib; } ModHeapRoom;
+const ModHeapRoom *mod_heaps_rooms(int *n);                // the heaps grown and by how much; *n = 0 when off
+uint64_t mod_heaps_extra_kib(void);                        // their sum, added to the HeapDef heaps; 0 = off
+uint64_t mod_heaps_extra_bytes(void);                      // pool share: base rooms + 16 MiB for learned room
+int mod_heaps_learn(const char *name);                     // a crash followed this heap's failure: more room next start
+int mod_heaps_restbl_learned(void (*raise)(const char *key, int count, void *ctx), void *ctx);   // learned resources
+const char *mod_heaps_learned_file(void);                  // <profile>/mods/heap-room.txt; NULL when unknown
+// ---- heap watch (heap_watch.c): the game's heaps that ran out
+void heap_watch_init(void);                                // after rt_patches_init: the out-of-memory site's host call
+void heap_watch_crash_report(void);                        // the crash report's line: which heap ran out, how often
 uint64_t res_heap_extra_bytes(void);                       // added to the application pool (mem_init), 2 MiB steps
 uint64_t res_heap_extra_kib(void);                         // added to the HeapDef texture heap and its parent; 0 = none
 uint64_t res_tex_heap_extra_bytes(void);                   // TOTK_TEX_HEAP_EXTRA_MB: added to the application pool and

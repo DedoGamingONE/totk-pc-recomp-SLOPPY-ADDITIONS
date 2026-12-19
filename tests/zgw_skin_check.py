@@ -374,6 +374,135 @@ class Eyes(unittest.TestCase):
         self.assertAlmostEqual((top + 0.5) / 4 - 0.5, 63.6 - 17, delta=0.3)
 
 
+def face_bfres(name='ZGW_Face_test', bend=True):
+    """A minimal BFRES with one shape: a 9x9 grid on a sphere cap (radius 0.1, mirrored in x) whose stored normals
+    are flattened toward +z as ZGW's are; u1 is a mirrored layout with one vertex on the +x side 0.005 off (mended)
+    and one 0.05 off (another island, left); the vertex at (0, 0) points inward (left). Returns (raw, p, n, u1)."""
+    xs = np.linspace(-0.05, 0.05, 9)
+    p = np.array([(x, y, np.sqrt(0.01 - x * x - y * y)) for y in xs for x in xs])
+    g = p / np.linalg.norm(p, axis=1, keepdims=True)
+    n = g * [0.3, 0.3, 1] if bend else g.copy()
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    n[40] = -n[40]
+    t = np.cross([0, 1, 0], n)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    b = np.cross(n, t)
+    u1 = np.stack([0.5 + p[:, 0] * 4, 0.5 - p[:, 1] * 4], 1)
+    u1[7 * 9 + 6, 1] += 0.005    # x > 0: mended
+    u1[2 * 9 + 8, 1] += 0.05     # x > 0: too far, left
+    tris = []
+    for r in range(8):
+        for c in range(8):
+            i = r * 9 + c
+            tris += [(i, i + 1, i + 10), (i, i + 10, i + 9)]
+    idx = np.array(tris, '<u2').tobytes()
+    vb = np.hstack([p, n, t, b, u1]).astype('<f4').tobytes()
+    pool, vb_off = 0x1000, 0x400
+    raw = bytearray(pool + vb_off + len(vb))
+    raw[0:4] = b'FRES'
+    struct.pack_into('<Q', raw, 0xB0, 0x100)
+    struct.pack_into('<IIQ', raw, 0x100, 0, len(raw) - pool, pool)
+    names = {}
+    at = 0x800
+    for s in [name, '_p0', '_n0', '_t0', '_b0', '_u1']:
+        struct.pack_into('<H', raw, at, len(s))
+        raw[at + 2:at + 2 + len(s)] = s.encode()
+        names[s] = at
+        at += 2 + len(s) + 6
+    raw[0x200:0x204] = b'FSHP'
+    struct.pack_into('<QQQ', raw, 0x208, names[name], 0x400, 0x500)
+    raw[0x400:0x404] = b'FVTX'
+    struct.pack_into('<Q', raw, 0x408, 0x600)
+    struct.pack_into('<Q', raw, 0x438, 0x700)
+    struct.pack_into('<IBBHI', raw, 0x448, vb_off, 5, 1, 0, len(p))
+    struct.pack_into('<I', raw, 0x700, 56)
+    for i, (s, fmt, off) in enumerate([('_p0', 0x1805, 0), ('_n0', 0x1805, 12), ('_t0', 0x1805, 24),
+                                       ('_b0', 0x1805, 36), ('_u1', 0x1705, 48)]):
+        struct.pack_into('<QHHHH', raw, 0x600 + 0x10 * i, names[s], fmt, 0, off, 0)
+    struct.pack_into('<IIIII', raw, 0x520, 0, 3, 1, len(idx) // 2, 0)
+    raw[pool:pool + len(idx)] = idx
+    raw[pool + vb_off:] = vb
+    return bytes(raw), p, n, u1
+
+
+class FaceModels(unittest.TestCase):
+    def setUp(self):
+        import zgw_face
+        self.z = zgw_face
+
+    def refit(self, raw, share):
+        new, notes = self.z.patch_model(self.z.mc_compress(raw), share)
+        self.assertIsNotNone(new, notes)
+        out = self.z.mc_decompress(new)
+        self.assertEqual(len(out), len(raw))
+        face = self.z.Face(self.z.Bfres(out), 0x200)
+        self.assertEqual(out[:face.base], raw[:face.base])   # only the vertex buffer changes
+        return face.v, notes
+
+    def test_mc_container_round_trip(self):
+        raw = bytes(range(256)) * 300
+        mc = self.z.mc_compress(raw)
+        self.assertEqual(mc[:8], b'MCPK\x01\x01\x00\x00')
+        flags = struct.unpack_from('<I', mc, 8)[0]
+        self.assertEqual((flags >> 5) << (flags & 15), 0x13000)   # rounded up to 4 KiB
+        self.assertEqual(self.z.mc_decompress(mc), raw)
+
+    def test_normals_turn_toward_the_mesh_and_keep_their_frame(self):
+        raw, p, n, _ = face_bfres()
+        g = p / np.linalg.norm(p, axis=1, keepdims=True)
+        inner = [r * 9 + c for r in range(2, 7) for c in range(2, 7) if r * 9 + c != 40]
+        ang = lambda a: np.degrees(np.arccos(np.clip((a[inner] * g[inner]).sum(1), -1, 1))).mean()
+        v1, _ = self.refit(raw, 1.0)
+        v5, _ = self.refit(raw, 0.5)
+        self.assertGreater(ang(n), 8)
+        self.assertLess(ang(v1[:, 3:6]), 2)
+        self.assertLess(abs(ang(v5[:, 3:6]) - ang(n) / 2), 2)
+        np.testing.assert_allclose(v1[40, 3:6], n[40], atol=1e-6)   # points inward: left
+        for v in (v1, v5):
+            nn, t, b = v[:, 3:6], v[:, 6:9], v[:, 9:12]
+            self.assertLess(np.abs((nn * t).sum(1)).max(), 1e-5)
+            self.assertTrue(((np.cross(nn, t) * b).sum(1) > 0.99).all())
+
+    def test_left_side_layout_takes_the_mirror(self):
+        raw, p, n, u1 = face_bfres()
+        v, notes = self.refit(raw, 0.0)
+        i, far = 7 * 9 + 6, 2 * 9 + 8
+        np.testing.assert_allclose(v[i, 12:14], [1 - u1[7 * 9 + 2, 0], u1[7 * 9 + 2, 1]], atol=1e-6)
+        self.assertAlmostEqual(v[far, 13], u1[far, 1], places=6)
+        np.testing.assert_allclose(v[:, 3:6], n, atol=1e-6)      # share 0: normals as they were
+        self.assertIn('1 crease UVs mended', notes[0])
+
+    def test_models_without_a_zgw_face_are_not_written(self):
+        raw, _, _, _ = face_bfres(name='Hair_Mt_Hair')
+        new, notes = self.z.patch_model(self.z.mc_compress(raw), 0.65)
+        self.assertIsNone(new)
+        self.assertEqual(notes, [])
+
+
+class MaterialMaps(unittest.TestCase):
+    def test_fill_takes_texel_centres_and_cuts_holes(self):
+        import zgw_matmaps
+        square = [10, 10, 20, 10, 20, 20, 10, 20]
+        m = zgw_matmaps.fill([square], 32)
+        self.assertEqual(int(m.sum()), 100)
+        self.assertTrue(m[10, 10] and m[19, 19] and not m[20, 20] and not m[9, 10])
+        hole = [12, 12, 14, 12, 14, 14, 12, 14]
+        m = zgw_matmaps.fill([square, hole], 32)
+        self.assertEqual(int(m.sum()), 96)
+        self.assertFalse(m[12, 12] or m[13, 13])
+
+    def test_maps_mark_skin_and_thin_skin(self):
+        import zgw_matmaps
+        face, body = zgw_matmaps.face_map(), zgw_matmaps.body_map(None)
+        for px in (face, body):
+            self.assertEqual(px.shape, (1024, 1024, 4))
+            self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 7), 255})
+            gloss = np.rint(px[..., 1].astype(np.float32) * 31 / 255)
+            self.assertGreaterEqual(gloss.min(), 1)
+            self.assertAlmostEqual(float(np.median(gloss)), 12, delta=1)
+        self.assertGreater(int((face[..., 0] == 255).sum()), 1000)   # ears and nose wings
+
+
 class InstallerStep(unittest.TestCase):
     def setUp(self):
         from installer import steps

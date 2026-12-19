@@ -1656,3 +1656,19 @@ site native_free_upgrades main 260cb7c 36000440 d503201f   # tbz w0 after the ma
 # main+0x240CBF0). Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 240cbf8 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+
+# Heap watch (runtime/heap_watch.c): the game's heap allocations and their out-of-memory paths.
+# sead::ExpHeap (main+0x43fe0, vtable main+0x3900d18 slot +0x30) leaves them through `mov x19, xzr`, x19 the heap, x23
+# the size asked for; host call at page +0xec0. sead::FrameHeap (main+0x163538, vtable main+0x3900e40 slot +0x30)
+# reaches them by the two `cbz x10` that test for the out-of-memory callback (front and back allocation), with x0 the
+# heap and x1 the size still in place; page +0xee0. The calls record the heap's name for the log and the crash report;
+# the instructions run as before.
+set heapwatch TOTK_HEAP_WATCH 1
+site heapwatch main 440c8 aa1f03f3 @call:main+3adfec0 aa1f03f3   # mov x19, xzr
+site heapwatch main 163608 b40001aa @call:main+3adfee0 b40001aa   # cbz x10, 0x16363c
+site heapwatch main 1636c4 b4fffbca @call:main+3adfee0 b4fffbca   # cbz x10, 0x16363c
+
+# Hide lens flare on 1.4.3: the same request block and bit (the setter is main+0x21cff9c here); the copy is at
+# main+0x68cb34 and x21 holds the new current block after it. Appended last so every set above keeps its number.
+set hide_lens_flare TOTK_HIDE_LENS_FLARE 0
+site hide_lens_flare main 68cb38 f94016b7 f94002a9 b2550129 f90002a9 f94016b7   # ldr x23, [x21, #0x28] -> ldr x9, [x21]; orr x9, x9, #1<<43; str x9, [x21]; ldr x23, [x21, #0x28]

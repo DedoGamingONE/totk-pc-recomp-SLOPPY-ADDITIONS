@@ -95,6 +95,8 @@ static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
 static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
+static const char kGfxCostLensFlare[] =
+    "GPU cost: none (switches the game's own lens flare off; on saves its few draws).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
 static const char kGfxCostWorldLights[] =
@@ -222,6 +224,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
+    {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
     {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
     {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},
@@ -245,6 +248,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SCENERY_CLOUD_SIZE", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_SPEED", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_HIGH", kGfxCostScenery},
+    {"TOTK_SCENERY_SKY_BIOMES", kGfxCostScenery},
     {"TOTK_RT_PRESET", kGfxCostHwrt},
     {"TOTK_HWRT", kGfxCostHwrtParts},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},

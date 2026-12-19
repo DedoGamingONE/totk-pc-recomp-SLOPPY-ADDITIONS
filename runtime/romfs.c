@@ -48,6 +48,7 @@
 #include "platform/platform.h"
 #include "restbl.h"
 #include "dialogue_hint.h"
+#include "hud_elements.h"
 #include "scenery.h"
 #include "sha256.h"
 
@@ -65,7 +66,9 @@ typedef struct { uint32_t volume, pad; uint64_t file_id, size, write_time, creat
 // prio: which overlay serves a path two of them give (the higher); romfs-patches 0, the TOTK_ROMFS_MODS manifest 1, a
 // player mod MOD_PRIO. mod: its index in mods_at + 1, 0 for any other overlay.
 // listed: id came from the folder listing (plat_fs_list_ids), not from the opened file.
-typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed; } Overlay;
+// sized: a file the port generates that may outgrow the game's resource size entries (sky biomes' Bootup pack):
+// restbl_overlay sizes it, and its pack's members, like a mod's (sized_like_mod).
+typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed, sized; } Overlay;
 // A player mod's prio: a multiple of 4 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
 // is the files two enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every
 // archive's own copy and lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never
@@ -514,6 +517,10 @@ static int contest_order(const void *a, const void *b) {
     return c ? c : y->prio - x->prio;
 }
 
+// A player mod's file, the TOTK_ROMFS_MODS manifest's, or a generated file marked sized: the files restbl_overlay
+// gives entries for.
+static int sized_like_mod(const Overlay *o) { return o->mod || o->prio == 1 || o->sized; }
+
 static const char *owner_name(const Overlay *o) {
     return o->mod ? mods_at(o->mod - 1)->name : o->prio ? "romfs_mods" : "the port's patches";
 }
@@ -763,7 +770,13 @@ static int serve_generated(const char *rel, Overlay *base, void *out, size_t out
     need(snprintf(dir, sizeof dir, "%s/%s", rt_config()->profile, sub) < (int)sizeof dir, "generated overlay path");
     need(snprintf(file, sizeof file, "%s/%s", dir, leaf) < (int)sizeof file, "generated overlay path");
     plat_file_mkdir_p(dir);
-    int ok = plat_file_write(file, out, out_n);
+    // A file with the same bytes from an earlier start is kept, so its identity stays and restbl_overlay's cache key
+    // (restbl_cache_key) still matches when the generated file is among its inputs.
+    uint64_t had_n = 0;
+    void *had = plat_file_read(file, &had_n);
+    int ok = had && had_n == out_n && !memcmp(had, out, out_n);
+    free(had);
+    if (!ok) ok = plat_file_write(file, out, out_n);
     free(out);
     PlatFile *r = ok ? open_read(file) : NULL;
     if (!r) {
@@ -969,7 +982,7 @@ static void file_sizes(size_t k, void *ctx) {
     FileSizes *fs = ctx;
     const Overlay *o = &overlays[k];
     __atomic_fetch_add(&restbl_done, 1, __ATOMIC_RELAXED);
-    if ((!o->mod && o->prio != 1) || o->index == fs->gi) return;
+    if (!sized_like_mod(o) || o->index == fs->gi) return;
     fs->now[k] = o->size;
     if (ends_with(o->name, ".zs")) {
         PlatFile *f = open_read(o->path);
@@ -990,7 +1003,7 @@ static void file_sizes(size_t k, void *ctx) {
 typedef struct { RestblWants w; int status; } PackWants;
 typedef struct { const Restbl *base; const Packs *ps; PackWants *pw; } PackPass;
 
-static int is_mod_pack(const Overlay *o) { return (o->mod || o->prio == 1) && ends_with(o->name, ".pack.zs"); }
+static int is_mod_pack(const Overlay *o) { return sized_like_mod(o) && ends_with(o->name, ".pack.zs"); }
 
 static void pack_wants(size_t k, void *ctx) {
     PackPass *pp = ctx;
@@ -1114,11 +1127,15 @@ static int restbl_cache_key(uint64_t gi, uint8_t out[32]) {
     sha256_update(&h, &n, sizeof n);
     for (size_t k = 0; k < noverlay; k++) {
         const Overlay *o = &overlays[k];
-        int64_t place[3] = {o->index == ADDED ? -1 : (int64_t)o->index, o->prio, o->mod};
+        int64_t place[4] = {o->index == ADDED ? -1 : (int64_t)o->index, o->prio, o->mod, o->sized};
         sha256_update(&h, o->name, strlen(o->name) + 1);
         sha256_update(&h, place, sizeof place);
         hash_identity(&h, o->path, &o->id);
     }
+    int32_t items = restbl_byml_items;
+    sha256_update(&h, &items, sizeof items);
+    const char *learned = mod_heaps_learned_file();   // the heap room learned from crashes (mod_heaps.c)
+    if (learned) hash_file_id(&h, learned);
     sha256_final(&h, out);
     return 1;
 }
@@ -1174,9 +1191,27 @@ static int restbl_cache_use(const uint8_t key[32], Overlay *served, const char *
 // that mod's files, and each served mod file's entry raised to what its size needs (restbl_grow for a file the game
 // has, restbl_estimate for an added one), the members of the packs mods serve too (restbl_packs). Never lowers the
 // game's entries.
+// A resource whose heap ran out just before a crash at an earlier start (mod_heaps.c): its entry raised by half per
+// such crash and 16 KiB more each; one the table lacks gets 64 KiB per crash.
+typedef struct { Restbl *t; int raised; } Learned;
+static void learned_raise(const char *key, int count, void *ctx) {
+    Learned *lr = ctx;
+    uint32_t entry = 0;
+    uint64_t want = restbl_get(lr->t, key, &entry) && entry ? (uint64_t)entry + (uint64_t)entry / 2 * (uint64_t)count +
+                                                                  16384u * (uint64_t)count
+                                                            : 65536u * (uint64_t)count;
+    want = (want + 31) & ~(uint64_t)31;
+    if (want > 0xFFFFFFF0u) want = 0xFFFFFFF0u;
+    if (restbl_raise(lr->t, key, (uint32_t)want)) {
+        lr->raised++;
+        rt_log("RomFS: resource size table: %s: entry %u -> %u, learned from %d earlier crash%s (mods/heap-room.txt)",
+               key, entry, (unsigned)want, count, count == 1 ? "" : "es");
+    }
+}
+
 static void restbl_overlay(void) {
     int player = 0;
-    for (size_t k = 0; k < noverlay; k++) player |= overlays[k].mod || overlays[k].prio == 1;
+    for (size_t k = 0; k < noverlay; k++) player |= sized_like_mod(&overlays[k]);
     if (!player || !restbl_rel[0]) return;
     static const char keeps[] = "mod files that grew may fail to load";
     double t0 = now_s();
@@ -1185,6 +1220,7 @@ static void restbl_overlay(void) {
     Overlay *served_now = NULL;
     for (size_t k = 0; k < noverlay; k++)
         if (overlays[k].index == gi) served_now = &overlays[k];
+    restbl_byml_items = rt_knob("RESTBL_BYML_ITEMS", "1");   // test switch: 0 sizes grown BYML files by bytes alone
     int cached = rt_knob("RESTBL_CACHE", "1") && restbl_cache_key(gi, cache_key);
     if (cached && restbl_cache_use(cache_key, served_now, keeps, t0)) return;
     Entry ge = entry(gi);
@@ -1233,7 +1269,7 @@ static void restbl_overlay(void) {
     for (size_t k = 0; k < noverlay; k++) {
         Overlay *o = &overlays[k];
         if (o->index == gi) served = o;
-        if ((!o->mod && o->prio != 1) || o->index == gi) continue;
+        if (!sized_like_mod(o) || o->index == gi) continue;
         char key[4200];
         restbl_key(o->name, key, sizeof key);
         int mc = ends_with(o->name, ".mc");
@@ -1254,6 +1290,9 @@ static void restbl_overlay(void) {
     free(fs.was);
     int packs = 0, lines = 0, members = restbl_packs(out, base, &packs, &lines);
     if (lines > 16) rt_log("RomFS: resource size table: %d more entries of pack members raised", lines - 16);
+    Learned lr = {out, 0};
+    mod_heaps_restbl_learned(learned_raise, &lr);
+    raised += lr.raised;
     restbl_free(base);
     if (!merged && !raised && !members && !served) {
         restbl_free(out);
@@ -1284,14 +1323,15 @@ static void restbl_overlay(void) {
 }
 
 // The HeapDef table a bigger game resolution or TOTK_TEX_HEAP_EXTRA_MB needs (resolution.c): its texture heaps and
-// their parents grow. The base is an overlay that replaces the table (a mod's heap sizes stay), else the RomFS
-// original; the grown table is written to <profile>/resolution/ and served in the base's place. A served mod table
-// whose own TextureHeap is grown (an HD texture pack's, resolution.c res_heapdef_tex_grown) is not the base: its
-// growth is already in the amount (resolution.c mod_tex_heap_kib). In its place the table of the highest switched-on
-// mod below it that changes other heaps only grows by the amount (plain_mod_heapdef: with the pack above The Second
-// Quest, the default order for HDPacks.com's "4kTextures", the game's own sizes for RSDB and UI were too small for
-// that mod's files and the game crashed loading a save), else the RomFS original; either is served in the pack's
-// place. A mod table that changes other heaps only and is served itself stays the base.
+// their parents grow; so do the heaps content mods fill (mod_heaps.c) and the actor heaps of draw_distance. The base is
+// an overlay that replaces the table (a mod's heap sizes stay), else the RomFS original; the grown table is written to
+// <profile>/resolution/ and served in the base's place. A served mod table whose own TextureHeap is grown (an HD
+// texture pack's, resolution.c res_heapdef_tex_grown) is not the base: its growth is already in the amount
+// (resolution.c mod_tex_heap_kib). In its place the table of the highest switched-on mod below it that changes other
+// heaps only grows by the amount (plain_mod_heapdef: with the pack above The Second Quest, the default order for
+// HDPacks.com's "4kTextures", the game's own sizes for RSDB and UI were too small for that mod's files and the game
+// crashed loading a save), else the RomFS original; either is served in the pack's place. A mod table that changes
+// other heaps only and is served itself stays the base.
 #define HEAPDEF "System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs"
 
 // The HeapDef table of the highest switched-on mod that changes other heaps only (malloc'd, *n, *who its name); NULL
@@ -1317,7 +1357,7 @@ static void *plain_mod_heapdef(size_t *n, const char **who) {
 }
 static int heapdef_overlay(void) {
     if (!res_heap_extra_kib() && !res_tex_heap_extra_bytes() && !res_grass_heap_extra_kib()
-        && !draw_distance_actor_heap_extra_kib()) return 0;
+        && !draw_distance_actor_heap_extra_kib() && !mod_heaps_extra_kib()) return 0;
     static const char keeps[] = "the game keeps its own resolution";
     Overlay *base;
     size_t n;
@@ -1359,8 +1399,8 @@ static void camera_overlay(void) {
 }
 
 // Rebuild the served compressed file once at startup. The first matching name selects the game version.
-// build(NULL, ...) checks whether the setting is active before reading the file or dictionary.
-static void packed_overlay(const char *const *names, size_t nnames,
+// build(NULL, ...) checks whether the setting is active before reading the file or dictionary. 1 when it served one.
+static int packed_overlay(const char *const *names, size_t nnames,
                          int (*build)(const void *, size_t, const void *, size_t, void **, size_t *), const char *sub,
                          const char *what, const char *keeps) {
     const char *rel = NULL;
@@ -1370,7 +1410,7 @@ static void packed_overlay(const char *const *names, size_t nnames,
     }
     void *probe = NULL;
     size_t probe_n = 0;
-    if (!rel || !build(NULL, 0, NULL, 0, &probe, &probe_n)) return;   // switched off: the game's own file
+    if (!rel || !build(NULL, 0, NULL, 0, &probe, &probe_n)) return 0;   // switched off: the game's own file
     Overlay *base, *dic_base;
     size_t n, dn, out_n = 0;
     void *in = read_served(rel, &base, &n, keeps), *out = NULL;
@@ -1378,7 +1418,7 @@ static void packed_overlay(const char *const *names, size_t nnames,
     int ok = in && dic && build(in, n, dic, dn, &out, &out_n);
     free(in);
     free(dic);
-    if (ok) serve_generated(rel, base, out, out_n, sub, what, keeps);
+    return ok && serve_generated(rel, base, out, out_n, sub, what, keeps);
 }
 
 // Scenery (scenery.c): the fog, bloom, light and cloud settings change four environment packs at start. Each is served
@@ -1389,7 +1429,24 @@ static void scenery_overlay(void) {
     static const char keeps[] = "the game keeps its own scenery";
     packed_overlay(env, 1, scenery_env_build, "scenery", "scenery: open-world palettes", keeps);
     packed_overlay(cave, 1, scenery_cave_build, "scenery", "scenery: cave palettes", keeps);
-    packed_overlay(boot, 1, scenery_bootup_build, "scenery", "scenery: clouds, sky fog, indoor", keeps);
+    // Sky biomes rewrites Bootup's Ecosystem/Sky.ecocat.byml from the two area maps; the table grows, so the served
+    // Bootup is sized like a mod's pack (restbl_overlay raises the pack's and the table's entries).
+    Overlay *sb = NULL, *gb = NULL;
+    size_t sn = 0, gn = 0;
+    void *sky = NULL, *ground = NULL;
+    if (scenery_sky_biomes_on()) {
+        sky = read_served("Ecosystem/FieldMapArea/Sky.beco.zs", &sb, &sn, "the sky areas keep their climates");
+        ground = sky ? read_served("Ecosystem/FieldMapArea/Ground.beco.zs", &gb, &gn, "the sky areas keep their climates")
+                     : NULL;
+    }
+    scenery_area_maps(sky, sn, ground, gn);
+    int served = packed_overlay(boot, 1, scenery_bootup_build, "scenery", "scenery: clouds, sky fog, indoor, sky biomes",
+                                keeps);
+    scenery_area_maps(NULL, 0, NULL, 0);
+    free(sky);
+    free(ground);
+    for (size_t k = 0; served && sky && ground && k < noverlay; k++)
+        if (!strcmp(overlays[k].name, boot[0])) overlays[k].sized = 1;
     packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
 }
 
@@ -1542,23 +1599,35 @@ static int is_layout_archive(const char *name) {
     return !strncmp(name, head, sizeof head - 1) && ends_with(name, ".Nin_NX_NVN.blarc.zs");
 }
 
-typedef struct { size_t off, size; const uint8_t *raw; unsigned count; } BalloonLayout;
+typedef struct { const char *want; size_t off, size; const uint8_t *raw; unsigned count; } LayoutMember;
 
-static void find_balloon(const char *name, const uint8_t *data, size_t size, void *ctx) {
-    if (strcmp(name, "blyt/PaBalloonMessage_00.bflyt")) return;
-    BalloonLayout *b = ctx;
-    b->off = (size_t)(data - b->raw);
-    b->size = size;
-    b->count++;
+static void find_member(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    LayoutMember *m = ctx;
+    if (strcmp(name, m->want)) return;
+    m->off = (size_t)(data - m->raw);
+    m->size = size;
+    m->count++;
 }
 
-// Use the winning Common archive after the mod and aspect-ratio edits. Keep the shared icon texture
-// intact because the quest log and notifications also use it.
-static void dialogue_hint_overlay(void) {
-    if (!cfg_bool("TOTK_HIDE_DIALOGUE_HINT")) return;
+// The member `want` of the unpacked archive raw[0..rn): its bytes in *at, its size in *size. 0 when missing or twice.
+static int layout_member(uint8_t *raw, size_t rn, const char *want, uint8_t **at, size_t *size) {
+    LayoutMember m = {.want = want, .raw = raw};
+    if (!restbl_sarc_each(raw, rn, find_member, &m) || m.count != 1) return 0;
+    *at = raw + m.off, *size = m.size;
+    return 1;
+}
+
+// The edits to the winning Common archive, after the mod and aspect-ratio edits, in one pass: the speech bubbles'
+// quest icon (dialogue_hint.h; the shared icon texture stays, the quest log and notifications use it too) and the
+// single HUD elements the player hid (hud_elements.h). An edit whose layout is not recognised is left out and logged;
+// the others still apply. In place, so the archive keeps its size and the resource size table stays right.
+static void layout_edit_overlay(void) {
+    int hint = cfg_bool("TOTK_HIDE_DIALOGUE_HINT"), hud[HUD_EL_COUNT], any = hint;
+    for (int e = 0; e < HUD_EL_COUNT; e++) any |= hud[e] = cfg_bool(hud_elements[e].key);
+    if (!any) return;
     uint64_t i = lower("UI/LayoutArchive/Common.Product.");
     if (i >= file_count || !is_layout_archive(entry_name(entry(i)))) return;
-    const char *rel = entry_name(entry(i)), *keeps = "the speech bubbles keep their quest icon";
+    const char *rel = entry_name(entry(i)), *keeps = "the speech bubbles and the HUD keep every element";
     Overlay *base;
     size_t n, rn = 0;
     void *in = read_served(rel, &base, &n, keeps);
@@ -1568,10 +1637,32 @@ static void dialogue_hint_overlay(void) {
     uint8_t *raw = pack_unpack(&ps, in, n, &rn);
     packs_close(&ps);
     free(in);
-    BalloonLayout b = {.raw = raw};
-    if (!raw || !restbl_sarc_each(raw, rn, find_balloon, &b) || b.count != 1 ||
-        !hide_balloon_hint(raw + b.off, b.size)) {
-        rt_log("RomFS: unrecognised balloon layout in %s, %s", rel, keeps);
+    if (!raw) {
+        rt_log("RomFS: cannot unpack %s, %s", rel, keeps);
+        return;
+    }
+    char done[512] = "";
+    size_t dn = 0;
+    uint8_t *at;
+    size_t size;
+    if (hint) {
+        if (layout_member(raw, rn, "blyt/PaBalloonMessage_00.bflyt", &at, &size) && hide_balloon_hint(at, size))
+            dn += (size_t)snprintf(done + dn, sizeof done - dn, "%sspeech bubble quest icon", dn ? ", " : "");
+        else
+            rt_log("RomFS: unrecognised balloon layout in %s, the speech bubbles keep their quest icon", rel);
+    }
+    for (int e = 0; e < HUD_EL_COUNT; e++) {
+        if (!hud[e]) continue;
+        const HudElement *el = &hud_elements[e];
+        const char *name = el->key + sizeof "TOTK_HUD_HIDE_" - 1;
+        int ok = e == HUD_EL_MINIMAP
+                     ? layout_member(raw, rn, HUD_MINIMAP_MEMBER, &at, &size) && hud_hide_minimap(at, size)
+                     : layout_member(raw, rn, el->member, &at, &size) && hud_hide_panes(at, size, el);
+        if (ok) dn += (size_t)snprintf(done + dn, sizeof done - dn, "%sHUD %s", dn ? ", " : "", name);
+        else rt_log("RomFS: unrecognised HUD layout for %s in %s, it stays on screen", name, rel);
+        if (dn >= sizeof done) dn = sizeof done - 1;
+    }
+    if (!dn) {
         free(raw);
         return;
     }
@@ -1584,7 +1675,9 @@ static void dialogue_hint_overlay(void) {
         rt_log("RomFS: cannot compress %s, %s", rel, keeps);
         return;
     }
-    serve_generated(rel, base, z, zn, "dialogue", "speech bubble quest icon hidden", keeps);
+    char what[600];
+    snprintf(what, sizeof what, "hidden: %s", done);
+    serve_generated(rel, base, z, zn, "layout", what, keeps);
 }
 
 // 1 when an overlay the port's patches loaded (not a mod's, not TOTK_ROMFS_MODS) replaces the UI layout archive
@@ -1762,16 +1855,17 @@ static void overlay_init(void) {
     mods_overlay_log();
     prompts_mod_serve();
     layout_overlay(port_layout, out[0], out[1], wide);
+    // Before restbl_overlay: sky biomes grows Bootup's sky table, and restbl_overlay sizes it (Overlay.sized).
+    scenery_overlay();
     restbl_overlay();
     lw_count_end(LW_FILES);
     int actor_grown = heapdef_overlay();
     camera_overlay();
     slink_overlay();
     elink_overlay();
-    dialogue_hint_overlay();
+    layout_edit_overlay();
     static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
     packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
-    scenery_overlay();
     draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
