@@ -1475,8 +1475,8 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "Как ярко луна и небо освещают землю ночью. Более низкие значения приводят к более темным ночам; вместе с этим туман становится гуще. Требуется перезапуск.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "Свет в пещере",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "Как ярко освещены пещеры. Более низкие значения делают их темнее, а туман — гуще. Требуется перезапуск.",
-    [UI_MENU_SCENERY_GLOW] = "Сияющая броня излучает свет.",
-    [UI_MENU_SCENERY_GLOW_DESC] = "Как ярко сияет «Радиановый набор», освещая пространство вокруг Линка. Требуется перезапуск.",
+    [UI_MENU_SCENERY_GLOW] = "Яркость светящегося комплекта",
+    [UI_MENU_SCENERY_GLOW_DESC] = "Насколько ярко светящийся комплект освещает всё вокруг Линка. Требуется перезапуск.",
     [UI_MENU_GRP_CLOUDS] = "Облака",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Облачность",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Какую часть неба закрывают облака. Требуется перезапуск.",
@@ -1697,6 +1697,8 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Сочетание кнопок геймпада, которое включает или выключает камеру от первого лица, как клавиша выше. Игра не видит кнопки сочетания, пока они удерживаются вместе. По умолчанию выключено.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Сёрфинг на щите без трения",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Сёрфинг на щите не теряет скорость из-за трения, с любым щитом, включая щиты из модов. Склоны, столкновения и другие силы по-прежнему действуют на вас.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Дальность светящегося комплекта",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Как далеко свет светящегося комплекта распространяется вокруг Линка: 200 % освещает вдвое дальше. Требуется перезапуск.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3200,8 +3202,8 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "Que brilho intenso da lua e do céu iluminam a terra durante a noite. Valores mais baixos resultam em noites mais escuras; a névoa também se torna mais densa. É necessário reiniciar.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "Luz da caverna",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "Quão brilhantes são as cavernas. Valores mais baixos as tornam mais escuras, com névoa mais densa. É necessário reiniciar o jogo.",
-    [UI_MENU_SCENERY_GLOW] = "Armadura radiante brilhante",
-    [UI_MENU_SCENERY_GLOW_DESC] = "Quão intensamente o conjunto Radiant ilumina a área ao redor de Link. É necessário reiniciar.",
+    [UI_MENU_SCENERY_GLOW] = "Brilho do traje luminoso",
+    [UI_MENU_SCENERY_GLOW_DESC] = "Com que intensidade o traje luminoso ilumina a área ao redor de Link. Requer reiniciar.",
     [UI_MENU_GRP_CLOUDS] = "Nuvens",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Cobertura de nuvens",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Qual a porcentagem do céu que as nuvens cobrem. É necessário reiniciar o sistema.",
@@ -3422,6 +3424,8 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinação de botões do controle que liga ou desliga a câmera em primeira pessoa, como a tecla acima. O jogo não vê os botões da combinação enquanto eles são segurados juntos. Desligado por padrão.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Surfe com escudo sem atrito",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "O surfe com escudo não perde velocidade por atrito, com qualquer escudo, inclusive os de mods. Ladeiras, colisões e outras forças ainda agem sobre você.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Alcance do traje luminoso",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Até onde chega a luz do traje luminoso ao redor de Link: 200 % ilumina o dobro da distância. Requer reiniciar.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -5085,8 +5089,8 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "Wie hell leuchten Mond und Himmel und erhellen die Landschaft in der Nacht. Niedrigere Werte führen zu dunkleren Nächten; der Nebel verdunkelt sich entsprechend. Ein Neustart ist erforderlich.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "Höhlenlicht",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "Wie hell die Höhlen sind. Niedrigere Werte führen zu dunkleren Höhlen und dichterem Nebel. Ein Neustart ist erforderlich.",
-    [UI_MENU_SCENERY_GLOW] = "Strahlende Rüstung, die leuchtet",
-    [UI_MENU_SCENERY_GLOW_DESC] = "Wie hell leuchtet das „Radiant“-Set und erhellt den Bereich um Link. Ein Neustart ist erforderlich.",
+    [UI_MENU_SCENERY_GLOW] = "Leuchten der Leucht-Rüstung",
+    [UI_MENU_SCENERY_GLOW_DESC] = "Wie hell die Leucht-Rüstung die Umgebung um Link erhellt. Neustart erforderlich.",
     [UI_MENU_GRP_CLOUDS] = "Wolken",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Wolkenbedeckung",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Wie viel vom Himmel die Wolken bedecken. Ein Neustart ist erforderlich.",
@@ -5307,6 +5311,8 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Controller-Tastenkombination, die die Kamera in der Egoperspektive ein- oder ausschaltet, wie die Taste darüber. Das Spiel sieht die Tasten der Kombination nicht, solange sie zusammen gehalten werden. Standardmäßig aus.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Schildsurfen ohne Reibung",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Beim Schildsurfen geht keine Geschwindigkeit durch Reibung verloren, mit jedem Schild, auch mit Schilden aus Mods. Hänge, Zusammenstöße und andere Kräfte wirken weiter auf Sie.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Reichweite der Leucht-Rüstung",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Wie weit das Licht der Leucht-Rüstung um Link reicht: 200 % leuchtet doppelt so weit. Neustart erforderlich.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -7010,8 +7016,8 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "Quelle est la luminosité de la lune et du ciel qui éclairent le paysage la nuit. Des valeurs plus faibles donnent des nuits plus sombres ; le brouillard s’assombrit en même temps. Un redémarrage est nécessaire.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "Lumière de grotte",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "Les grottes peuvent avoir différents niveaux de luminosité. Des valeurs plus faibles les rendent plus sombres, avec un brouillard plus dense. Un redémarrage est nécessaire.",
-    [UI_MENU_SCENERY_GLOW] = "Lueur éblouissante de l’armure",
-    [UI_MENU_SCENERY_GLOW_DESC] = "Quelle lumière intense émane de l’ensemble Radiant, illuminant la zone autour de Link. Un redémarrage est nécessaire.",
+    [UI_MENU_SCENERY_GLOW] = "Éclat de la tenue nox",
+    [UI_MENU_SCENERY_GLOW_DESC] = "L'intensité avec laquelle la tenue nox éclaire les alentours de Link. Redémarrage requis.",
     [UI_MENU_GRP_CLOUDS] = "Nuages",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Couverture nuageuse",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Quelle proportion du ciel est couverte par les nuages. Un redémarrage est nécessaire.",
@@ -7232,4 +7238,6 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinaison de boutons de manette qui active ou désactive la vue à la première personne, comme la touche ci-dessus. Le jeu ne voit pas les boutons de la combinaison tant qu'ils sont maintenus ensemble. Désactivé par défaut.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Surf sur bouclier sans friction",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Le surf sur bouclier ne perd aucune vitesse à cause de la friction, avec tous les boucliers, y compris ceux des mods. Les pentes, les collisions et les autres forces agissent toujours sur vous.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Portée de la tenue nox",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Jusqu'où porte la lumière de la tenue nox autour de Link : 200 % éclaire deux fois plus loin. Redémarrage requis.",
 };

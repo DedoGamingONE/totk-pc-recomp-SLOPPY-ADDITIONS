@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Radiant armor reach (Lighting tab):** a new slider, next to Radiant armor glow, sets how far the Radiant set's
+  light reaches around Link, from 50 % to 400 % (200 % lights twice as far, the third level 24 m instead of 12 m), so it
+  lights more of the Depths. Takes effect after a restart. The glow and reach texts now use each language's own name
+  for the set.
 - **Descend prompt language (the port's own Descend, `descend_own = 1`):** French showed the Italian word and
   Traditional Chinese the Dutch one, while Spanish, Italian and Dutch showed English. Each language now shows its own.
 

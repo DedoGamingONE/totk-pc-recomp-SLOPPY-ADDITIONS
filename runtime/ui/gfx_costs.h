@@ -237,6 +237,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SCENERY_NIGHT_LIGHT", kGfxCostScenery},
     {"TOTK_SCENERY_CAVE_LIGHT", kGfxCostScenery},
     {"TOTK_SCENERY_GLOW", kGfxCostScenery},
+    {"TOTK_SCENERY_GLOW_REACH", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_DENSITY", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_OPACITY", kGfxCostScenery},
     {"TOTK_SCENERY_CLOUD_SIZE", kGfxCostScenery},

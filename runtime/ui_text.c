@@ -1581,6 +1581,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "required.",
     [UI_MENU_SCENERY_GLOW] = "Radiant armor glow",
     [UI_MENU_SCENERY_GLOW_DESC] = "How brightly the Radiant set lights the area around Link. Restart required.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Radiant armor reach",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "How far the Radiant set's light reaches around Link: 200 % lights twice as far. "
+                                        "Restart required.",
     [UI_MENU_GRP_CLOUDS] = "Clouds",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Cloud cover",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "How much of the sky the clouds cover. Restart required.",

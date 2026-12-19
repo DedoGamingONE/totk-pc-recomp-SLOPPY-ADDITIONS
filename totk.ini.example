@@ -594,6 +594,7 @@
 # scenery_night_light = 100          # 10 to 200: moon and sky light at night; the night fog darkens with it
 # scenery_cave_light = 100           # 10 to 200: cave light; the cave fog darkens with it
 # scenery_glow = 100                 # 25 to 300: the Radiant set's glow
+# scenery_glow_reach = 100           # 50 to 400: how far the Radiant set's glow reaches
 # scenery_cloud_density = 100        # 25 to 400: how much of the sky the clouds cover
 # scenery_cloud_opacity = 100        # 0 to 350: how solid clouds look; 0 no clouds
 # scenery_cloud_size = 100           # 25 to 400: above 100 bigger clouds
