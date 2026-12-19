@@ -46,6 +46,10 @@ static ImGuiKey key_of(WPARAM vk) {
     case VK_MULTIPLY: return ImGuiKey_KeypadMultiply;
     default: break;
     }
+    // the letters and the apostrophe, for a row that takes words (the armor sets' names, option_rows.cpp
+    // poll_typed_char); without them only the few letters above reached the menu
+    if (vk == VK_OEM_7) return ImGuiKey_Apostrophe;
+    if (vk >= 'A' && vk <= 'Z') return (ImGuiKey)(ImGuiKey_A + (vk - 'A'));
     // the digits, for a typed entry (option_rows.cpp entry_char)
     if (vk >= '0' && vk <= '9') return (ImGuiKey)(ImGuiKey_0 + (vk - '0'));
     if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return (ImGuiKey)(ImGuiKey_Keypad0 + (vk - VK_NUMPAD0));
