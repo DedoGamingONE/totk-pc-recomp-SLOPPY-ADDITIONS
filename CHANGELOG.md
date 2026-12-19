@@ -72,6 +72,9 @@ The latest setup includes the features below. Each dated entry records what chan
   overlay marks the two launchers in the shrine's map, and the game code scales only that marked speed by the frame
   rate, as on 1.4.3. Rebuild the overlays (run setup again) to get the map change.
 
+- **Keep your character visible near the camera (Camera & photo tab):** the game fades the character out when the
+  camera comes close, against a wall or in a tight space. With this on the character stays drawn; the Purah Pad camera,
+  the scope and first person still hide it. Takes effect after a restart and works on 1.2.1 and 1.4.3, with ZGW too.
 - **Softer skin with cel shading off:** skin gets a broad soft highlight plus a faint tight one in place of one
   plastic-looking shine. Behind this sits a new material layer: `glossy.txt` and material maps can mark surfaces as
   cloth, leather, silk, metal, fur, skin or thin skin with their own gloss; without them the layer stays off.
