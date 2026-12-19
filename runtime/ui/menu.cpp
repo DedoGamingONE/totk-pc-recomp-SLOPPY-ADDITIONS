@@ -61,6 +61,7 @@ extern "C" {
 #include "input.h"
 #include "ov.h"
 #include "ptbr_import.h"
+#include "ui_text_user.h"
 #include "input_map.h"
 #include "mods.h"
 #include "texpacks.h"
@@ -2393,6 +2394,69 @@ static void row_menu_font(void) {
     opt_choice_list("TOTK_MENU_FONT", UI_MENU_MENU_FONT, vals, names, count + 1, UI_MENU_MENU_FONT_DESC, -1, note);
 }
 
+// A button's result shown in its value for a few seconds: 1 done (done_text), -1 failed.
+struct ActionNote { uint64_t until; int result; };
+
+static const char *action_value(const ActionNote &a, UiTextId done_text) {
+    if (!a.result || plat_now_ns() > a.until) return "";
+    return menu_text(a.result > 0 ? done_text : UI_MENU_ACTION_FAILED);
+}
+
+static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
+
+// Menu language: the catalog's languages, then each language a translation file in lang/ adds (ui_text_user.c).
+// The note under the value credits the people who wrote the file the menu shows now.
+static void row_menu_lang() {
+    static const char *const codes[] = {"en", "ru", "pt-BR", "zh-Hans", "zh-Hant", "de", "fr", "es", "it", "nl", "ja",
+                                        "ko", "vi"};
+    enum { N_BUILTIN = sizeof codes / sizeof *codes, MAX = N_BUILTIN + 33 };
+    const char *vals[MAX], *names[MAX];
+    int n = 0;
+    vals[n] = "", names[n++] = menu_text(UI_MENU_MENU_LANG_AUTO);
+    for (int i = 0; i < N_BUILTIN; i++) vals[n] = codes[i], names[n++] = menu_lang_name(codes[i]);
+    for (int i = 0; i < ui_text_user_count() && n < MAX; i++) {
+        const UiUserLang *u = ui_text_user_at(i);
+        if (!u->builtin) vals[n] = u->code, names[n++] = u->name;
+    }
+    static char note[256];
+    const UiUserLang *cur = ui_text_user_find(menu_text_lang());
+    if (cur && *cur->translators) snprintf(note, sizeof note, menu_text(UI_MENU_TRANSLATION_BY), cur->translators);
+    opt_choice_list("TOTK_MENU_LANG", UI_MENU_MENU_LANG, vals, names, n, UI_MENU_MENU_LANG_DESC, -1,
+                    cur && *cur->translators ? note : nullptr);
+}
+
+// Community translations: how to write one, a row per file in lang/ with its coverage and its credits, and the
+// export, reload and folder actions a translator needs while working.
+static void rows_translations() {
+    static ActionNote export_note, open_note;
+    opt_group(UI_MENU_GRP_TRANSLATIONS);
+    opt_text(UI_MENU_TRANSLATIONS_HOWTO);
+    const int total = UI_MENU_LAST_ID - UI_MENU_FIRST + 1;
+    for (int i = 0; i < ui_text_user_count(); i++) {
+        const UiUserLang *u = ui_text_user_at(i);
+        char id[64], value[64], note[96], desc[768];
+        snprintf(id, sizeof id, "##lang_%d", i);
+        snprintf(value, sizeof value, menu_text(UI_MENU_TRANSLATION_COUNT), u->strings, total);
+        snprintf(note, sizeof note, menu_text(UI_MENU_TRANSLATION_SKIPPED), u->skipped);
+        int k = snprintf(desc, sizeof desc, menu_text(UI_MENU_TRANSLATION_ROW_DESC),
+                         *u->translators ? u->translators : "?", u->file);
+        if (*u->discord && k > 0 && k < (int)sizeof desc) snprintf(desc + k, sizeof desc - k, " (Discord: %s)", u->discord);
+        opt_text_row(id, u->name, value, u->skipped ? note : nullptr, desc, false);
+    }
+    char path[PLAT_PATH_MAX];
+    if (opt_button("##lang_export", UI_MENU_TRANSLATION_EXPORT, UI_MENU_TRANSLATION_EXPORT_DESC,
+                   action_value(export_note, UI_MENU_TRANSLATION_EXPORTED)))
+        action_done(export_note, ui_text_user_export(menu_text_lang(), path, sizeof path));
+    if (opt_button("##lang_reload", UI_MENU_TRANSLATION_RELOAD, UI_MENU_TRANSLATION_RELOAD_DESC)) {
+        ui_text_user_reload();   // menu_text resolves the menu language again (ui_text_user_generation)
+    }
+    if (opt_button("##lang_open", UI_MENU_TRANSLATION_OPEN, UI_MENU_TRANSLATION_OPEN_DESC,
+                   action_value(open_note, UI_MENU_TRANSLATION_OPEN)) && ui_text_user_dir(path, sizeof path)) {
+        plat_file_mkdir_p(path);
+        if (!plat_open_folder(path)) action_done(open_note, false);
+    }
+}
+
 // General: how the game runs, the game's own language and the menu language. The Game and Menu tabs were two and six
 // rows and each held half of "the things that are neither picture nor input".
 static void tab_general(float scale) {
@@ -2401,12 +2465,8 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_LANGUAGE);
     row_game_lang();
     row_pt_br_import();
-    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
-                                     UI_MENU_LANGNAME_PT_BR, UI_MENU_LANGNAME_ZH_HANS, UI_MENU_LANGNAME_ZH_HANT,
-                                     UI_MENU_LANGNAME_DE, UI_MENU_LANGNAME_FR, UI_MENU_LANGNAME_ES, UI_MENU_LANGNAME_IT,
-                                     UI_MENU_LANGNAME_NL, UI_MENU_LANGNAME_JA, UI_MENU_LANGNAME_KO,
-                                     UI_MENU_LANGNAME_VI};
-    opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
+    row_menu_lang();
+    rows_translations();
 
     // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour theme. The folder is read
     // when the tab first shows and on Reload list, not every frame.
@@ -3288,16 +3348,6 @@ static void reset_all(void) {
     opt_save_soon();
     rt_log("menu: reset %d settings to their defaults", done);
 }
-
-// A button's result shown in its value for a few seconds: 1 done (done_text), -1 failed.
-struct ActionNote { uint64_t until; int result; };
-
-static const char *action_value(const ActionNote &a, UiTextId done_text) {
-    if (!a.result || plat_now_ns() > a.until) return "";
-    return menu_text(a.result > 0 ? done_text : UI_MENU_ACTION_FAILED);
-}
-
-static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
 
 static void tab_advanced(float scale) {
     static ActionNote copy_note, log_note, reports_note;

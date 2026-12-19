@@ -247,7 +247,9 @@ in front. Choose stereo or surround and the output device here too. [Screenshot]
 **Companion** opens [TotK Companion](companion.md) for saves, mods and the map. **Report a problem** opens
 its diagnostic preview directly. To capture the current frame instead, use **Ctrl+F8** or **Advanced → Save problem report**.
 
-**Language:** Game language, Menu language. **Running:** Keep running out of focus, Play time. **Integrations:** Link
+**Language:** Game language, Menu language (with the credits of a community translation under it). **Community
+translations:** one row per translation file with its coverage and translators, Export translation template, Reload
+translation files and Open translation folder ([how to translate](translating.md)). **Running:** Keep running out of focus, Play time. **Integrations:** Link
 coordinates (live player position overlay, made for live view support in the updated ZGW companion app map editions),
 Coordinates feed (the same position written to a file for the companion app, with nothing drawn) and Discord Rich
 Presence. The frame-rate rows are on Performance, the save backups on Gameplay & saves. **Build** shows the port version and the game update separately. For example, a player can run port
