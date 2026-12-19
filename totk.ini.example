@@ -319,6 +319,28 @@
 # and output_res, with the selected button prompts. full creates no capped layouts. After changing this setting,
 # prepare a missing layout in the Screen tab or rerun setup, then restart. A missing capped folder keeps the full HUD.
 # hud_width = full
+# Single HUD elements, each 0 (shown, the default) or 1 (hidden); the game's own HUD setting shows all of them or none.
+# The port edits the UI layout archive it serves at start (runtime/hud_elements.h), so a change applies after a restart.
+# A mod whose layout the port does not recognise keeps that element, and the log says which.
+
+# Hide the clock (time of day) in the bottom-right corner.
+# hud_hide_clock = 0
+# Hide the weather forecast icons next to the clock.
+# hud_hide_weather = 0
+# Hide the minimap. The full map, the sensor, the noise meter and the temperature gauge stay.
+# hud_hide_minimap = 0
+# Hide the noise meter, the gauge of how much noise Link makes.
+# hud_hide_noise = 0
+# Hide the Purah Pad sensor icon and its pulse.
+# hud_hide_sensor = 0
+# Hide the heart gauge in the top-left corner. The stamina wheel stays.
+# hud_hide_hearts = 0
+# Hide the temperature gauge.
+# hud_hide_temperature = 0
+# Hide the d-pad weapon, shield and material icons in the top-left corner. The d-pad menus still open.
+# hud_hide_gear = 0
+# Hide the current ability (power) icon by the L button in the top-left corner. The ability wheel still opens.
+# hud_hide_ability = 0
 # 3D render scale: the scene's size relative to the game resolution, game (5/6, the game's own 1600x900 at 1080p) or
 # a percentage (25 to 400); above 100 supersamples the scene (anti-aliasing). The scene stays within 8192 pixels a side
 # and within a texture heap under 2 GiB (8192x2304 at most on a 5120x1440 output); the log says when it is smaller.

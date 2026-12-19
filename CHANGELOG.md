@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **HUD elements (Gameplay tab):** hide single parts of the HUD instead of all or nothing: the clock, the weather
+  icons, the minimap (the full map stays), the noise meter, the sensor, the hearts, the temperature gauge, the d-pad
+  weapon, shield and material icons, and the power icon by the L button. Each takes effect after a restart and works on
+  1.2.1 and 1.4.3, with ZGW too.
 - **Hair with Cel shading off** no longer looks like moulded plastic: the mirror-like film is gone, the sun and
   the sky leave a soft band across the strands, and light from behind shines through the edge. Skin gets a soft
   sheen. The grey smudges that lay over sunlit characters are gone too.
