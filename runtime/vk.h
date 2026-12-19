@@ -215,6 +215,7 @@ void vk_contact_release(void);   // before the device goes away
 // vk_cel.c: live cel-shading toggle (TOTK_CEL_SHADING, default 1 = on)
 int vk_cel_enabled(void);
 const GfxShader *vk_cel_select(const GfxShader *fs);
+const GfxShader *vk_cel_with_marks(const GfxShader *s);   // material variant of the smooth composite, NULL otherwise
 void vk_present_flip(void);
 int vk_present_is_immediate(void);   // the swapchain's actual mode after any fallback
 // 1 when a present submission whose blit may still run reads img (its fence not yet waited for and the timeline short
@@ -640,6 +641,9 @@ typedef struct {
     uint8_t scale;                 // 1, or TOTK_SHADOW_SCALE for a shadow map made larger than the game's (vk_texture.c
                                    // shadow_scale_of): width and height above are the larger ones, the game's regions
                                    // are multiplied by it
+    uint64_t content_id;           // what the texture holds, the same in every run (vk_texture.c content_id_of); 0: unknown
+    uint8_t matl_mark;             // the material layer's mark for content_id (vk_matlayer.h), 0 none; set with it
+    uint8_t matl_map;              // 1 + its material map (vk_matlayer.h vk_matlayer_map), 0 none; set with it
     uint8_t gone;                  // the entry was dropped (vk_texture.c destroy_tex, under the texture lock): image and
                                    // record live until the submission being recorded is done, and nothing may be cached
                                    // by its image handle, which the driver can hand out again after that
@@ -668,6 +672,7 @@ const VkTexImage *vk_texture_by_id(int id, view_t *view, int *has_view);
 void vk_texture_lock(void);
 void vk_texture_unlock(void);
 const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view);
+int vk_texture_slot_of_locked(VkImage image);   // the pool slot naming img, -1 none; walks every slot
 // 1 when slot id's entry had its freshness check in this submission, so vk_texture_by_id_locked would only look it up.
 // No lock: a context of a chunked replay asks before taking the texture lock.
 int vk_texture_slot_checked(int id);

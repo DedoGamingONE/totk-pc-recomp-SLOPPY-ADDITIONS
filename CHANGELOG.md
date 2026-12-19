@@ -67,6 +67,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Softer skin with cel shading off:** skin gets a broad soft highlight plus a faint tight one in place of one
+  plastic-looking shine. Behind this sits a new material layer: `glossy.txt` and material maps can mark surfaces as
+  cloth, leather, silk, metal, fur, skin or thin skin with their own gloss; without them the layer stays off.
 - **Hide lens flare (Lighting tab, Atmosphere):** a new switch removes the sun's lens flare, the rings and the green
   spot that cross the picture when you look toward the sun. It turns on the game's own "no lens flare" request,
   which cutscenes use, every frame, so it costs nothing and applies at once. The golden haze around the sun is
