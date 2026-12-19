@@ -65,7 +65,9 @@ typedef struct { uint32_t volume, pad; uint64_t file_id, size, write_time, creat
 // prio: which overlay serves a path two of them give (the higher); romfs-patches 0, the TOTK_ROMFS_MODS manifest 1, a
 // player mod MOD_PRIO. mod: its index in mods_at + 1, 0 for any other overlay.
 // listed: id came from the folder listing (plat_fs_list_ids), not from the opened file.
-typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed; } Overlay;
+// sized: a file the port generates that may outgrow the game's resource size entries (sky biomes' Bootup pack):
+// restbl_overlay sizes it, and its pack's members, like a mod's (sized_like_mod).
+typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed, sized; } Overlay;
 // A player mod's prio: a multiple of 4 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
 // is the files two enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every
 // archive's own copy and lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never
@@ -513,6 +515,10 @@ static int contest_order(const void *a, const void *b) {
     return c ? c : y->prio - x->prio;
 }
 
+// A player mod's file, the TOTK_ROMFS_MODS manifest's, or a generated file marked sized: the files restbl_overlay
+// gives entries for.
+static int sized_like_mod(const Overlay *o) { return o->mod || o->prio == 1 || o->sized; }
+
 static const char *owner_name(const Overlay *o) {
     return o->mod ? mods_at(o->mod - 1)->name : o->prio ? "romfs_mods" : "the port's patches";
 }
@@ -762,7 +768,13 @@ static int serve_generated(const char *rel, Overlay *base, void *out, size_t out
     need(snprintf(dir, sizeof dir, "%s/%s", rt_config()->profile, sub) < (int)sizeof dir, "generated overlay path");
     need(snprintf(file, sizeof file, "%s/%s", dir, leaf) < (int)sizeof file, "generated overlay path");
     plat_file_mkdir_p(dir);
-    int ok = plat_file_write(file, out, out_n);
+    // A file with the same bytes from an earlier start is kept, so its identity stays and restbl_overlay's cache key
+    // (restbl_cache_key) still matches when the generated file is among its inputs.
+    uint64_t had_n = 0;
+    void *had = plat_file_read(file, &had_n);
+    int ok = had && had_n == out_n && !memcmp(had, out, out_n);
+    free(had);
+    if (!ok) ok = plat_file_write(file, out, out_n);
     free(out);
     PlatFile *r = ok ? open_read(file) : NULL;
     if (!r) {
@@ -968,7 +980,7 @@ static void file_sizes(size_t k, void *ctx) {
     FileSizes *fs = ctx;
     const Overlay *o = &overlays[k];
     __atomic_fetch_add(&restbl_done, 1, __ATOMIC_RELAXED);
-    if ((!o->mod && o->prio != 1) || o->index == fs->gi) return;
+    if (!sized_like_mod(o) || o->index == fs->gi) return;
     fs->now[k] = o->size;
     if (ends_with(o->name, ".zs")) {
         PlatFile *f = open_read(o->path);
@@ -989,7 +1001,7 @@ static void file_sizes(size_t k, void *ctx) {
 typedef struct { RestblWants w; int status; } PackWants;
 typedef struct { const Restbl *base; const Packs *ps; PackWants *pw; } PackPass;
 
-static int is_mod_pack(const Overlay *o) { return (o->mod || o->prio == 1) && ends_with(o->name, ".pack.zs"); }
+static int is_mod_pack(const Overlay *o) { return sized_like_mod(o) && ends_with(o->name, ".pack.zs"); }
 
 static void pack_wants(size_t k, void *ctx) {
     PackPass *pp = ctx;
@@ -1113,7 +1125,7 @@ static int restbl_cache_key(uint64_t gi, uint8_t out[32]) {
     sha256_update(&h, &n, sizeof n);
     for (size_t k = 0; k < noverlay; k++) {
         const Overlay *o = &overlays[k];
-        int64_t place[3] = {o->index == ADDED ? -1 : (int64_t)o->index, o->prio, o->mod};
+        int64_t place[4] = {o->index == ADDED ? -1 : (int64_t)o->index, o->prio, o->mod, o->sized};
         sha256_update(&h, o->name, strlen(o->name) + 1);
         sha256_update(&h, place, sizeof place);
         hash_identity(&h, o->path, &o->id);
@@ -1197,7 +1209,7 @@ static void learned_raise(const char *key, int count, void *ctx) {
 
 static void restbl_overlay(void) {
     int player = 0;
-    for (size_t k = 0; k < noverlay; k++) player |= overlays[k].mod || overlays[k].prio == 1;
+    for (size_t k = 0; k < noverlay; k++) player |= sized_like_mod(&overlays[k]);
     if (!player || !restbl_rel[0]) return;
     static const char keeps[] = "mod files that grew may fail to load";
     double t0 = now_s();
@@ -1255,7 +1267,7 @@ static void restbl_overlay(void) {
     for (size_t k = 0; k < noverlay; k++) {
         Overlay *o = &overlays[k];
         if (o->index == gi) served = o;
-        if ((!o->mod && o->prio != 1) || o->index == gi) continue;
+        if (!sized_like_mod(o) || o->index == gi) continue;
         char key[4200];
         restbl_key(o->name, key, sizeof key);
         int mc = ends_with(o->name, ".mc");
@@ -1385,8 +1397,8 @@ static void camera_overlay(void) {
 }
 
 // Rebuild the served compressed file once at startup. The first matching name selects the game version.
-// build(NULL, ...) checks whether the setting is active before reading the file or dictionary.
-static void packed_overlay(const char *const *names, size_t nnames,
+// build(NULL, ...) checks whether the setting is active before reading the file or dictionary. 1 when it served one.
+static int packed_overlay(const char *const *names, size_t nnames,
                          int (*build)(const void *, size_t, const void *, size_t, void **, size_t *), const char *sub,
                          const char *what, const char *keeps) {
     const char *rel = NULL;
@@ -1396,7 +1408,7 @@ static void packed_overlay(const char *const *names, size_t nnames,
     }
     void *probe = NULL;
     size_t probe_n = 0;
-    if (!rel || !build(NULL, 0, NULL, 0, &probe, &probe_n)) return;   // switched off: the game's own file
+    if (!rel || !build(NULL, 0, NULL, 0, &probe, &probe_n)) return 0;   // switched off: the game's own file
     Overlay *base, *dic_base;
     size_t n, dn, out_n = 0;
     void *in = read_served(rel, &base, &n, keeps), *out = NULL;
@@ -1404,7 +1416,7 @@ static void packed_overlay(const char *const *names, size_t nnames,
     int ok = in && dic && build(in, n, dic, dn, &out, &out_n);
     free(in);
     free(dic);
-    if (ok) serve_generated(rel, base, out, out_n, sub, what, keeps);
+    return ok && serve_generated(rel, base, out, out_n, sub, what, keeps);
 }
 
 // Scenery (scenery.c): the fog, bloom, light and cloud settings change four environment packs at start. Each is served
@@ -1415,7 +1427,24 @@ static void scenery_overlay(void) {
     static const char keeps[] = "the game keeps its own scenery";
     packed_overlay(env, 1, scenery_env_build, "scenery", "scenery: open-world palettes", keeps);
     packed_overlay(cave, 1, scenery_cave_build, "scenery", "scenery: cave palettes", keeps);
-    packed_overlay(boot, 1, scenery_bootup_build, "scenery", "scenery: clouds, sky fog, indoor", keeps);
+    // Sky biomes rewrites Bootup's Ecosystem/Sky.ecocat.byml from the two area maps; the table grows, so the served
+    // Bootup is sized like a mod's pack (restbl_overlay raises the pack's and the table's entries).
+    Overlay *sb = NULL, *gb = NULL;
+    size_t sn = 0, gn = 0;
+    void *sky = NULL, *ground = NULL;
+    if (scenery_sky_biomes_on()) {
+        sky = read_served("Ecosystem/FieldMapArea/Sky.beco.zs", &sb, &sn, "the sky areas keep their climates");
+        ground = sky ? read_served("Ecosystem/FieldMapArea/Ground.beco.zs", &gb, &gn, "the sky areas keep their climates")
+                     : NULL;
+    }
+    scenery_area_maps(sky, sn, ground, gn);
+    int served = packed_overlay(boot, 1, scenery_bootup_build, "scenery", "scenery: clouds, sky fog, indoor, sky biomes",
+                                keeps);
+    scenery_area_maps(NULL, 0, NULL, 0);
+    free(sky);
+    free(ground);
+    for (size_t k = 0; served && sky && ground && k < noverlay; k++)
+        if (!strcmp(overlays[k].name, boot[0])) overlays[k].sized = 1;
     packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
 }
 
@@ -1788,6 +1817,8 @@ static void overlay_init(void) {
     mods_overlay_log();
     prompts_mod_serve();
     layout_overlay(port_layout, out[0], out[1], wide);
+    // Before restbl_overlay: sky biomes grows Bootup's sky table, and restbl_overlay sizes it (Overlay.sized).
+    scenery_overlay();
     restbl_overlay();
     lw_count_end(LW_FILES);
     int actor_grown = heapdef_overlay();
@@ -1797,7 +1828,6 @@ static void overlay_init(void) {
     dialogue_hint_overlay();
     static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
     packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
-    scenery_overlay();
     draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);

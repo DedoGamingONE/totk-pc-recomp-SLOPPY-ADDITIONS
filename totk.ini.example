@@ -608,6 +608,7 @@
 # scenery_cloud_size = 100           # 25 to 400: above 100 bigger clouds
 # scenery_cloud_speed = 100          # 0 to 400: 0 stops the clouds
 # scenery_cloud_high = 0             # 1 raises the cloud layer so clouds drift past the sky islands
+# scenery_sky_biomes = 0             # 1 gives each sky island the climate (weather, light) of the land below it
 
 # Tier 2 Experimental Hardware Ray Tracing (VK_KHR_ray_query + dynamic BLAS/TLAS via XFB, opt-in).
 

@@ -285,8 +285,18 @@ The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605
 - **On:** the **Lighting** tab, groups *Fog, light and bloom* and *Clouds*; keys `fog` and `scenery_*` (percent of the
   game's own value, 100 = unchanged). The `scenery_*` keys are read at start: restart to apply.
 - **Cost:** none at run time; a few milliseconds at start to rebuild the packs that a setting touches.
+- **Sky biomes** (`scenery_sky_biomes`, off by default): most sky islands share one climate, the Zonai sky's, so
+  they get the same weather and light wherever they float. With the switch on, each of those sky areas takes the
+  climate of the land under most of it (the climate decides the weather and the palettes the game picks). The land
+  under a sky area is found by laying the game's two area maps over each other (`Ecosystem/FieldMapArea/Sky.beco` and
+  `Ground.beco`; the sky's area numbers are close to the land's but not the same). Great Sky Island and the skies that
+  already follow their region (Hebra, Gerudo, the frost sky) keep their climates. On 1.2.1, 82 of the 107 sky areas
+  change. The sky's table in Bootup (`Ecosystem/Sky.ecocat.byml`) gets a new string table for the land's climate
+  names and grows by about 4 KB, so the resource size table is raised for it and for Bootup (`runtime/romfs.c`,
+  `Overlay.sized`).
 - **Caveats:** night light and cave light below 100 also darken the fog, so that it does not glow grey against a dark
-  landscape. Raised clouds multiply the cloud layers' height; how it looks at every hour is not checked yet.
+  landscape. Raised clouds multiply the cloud layers' height; how it looks at every hour is not checked yet. Sky
+  biomes changes weather, not only looks: a sky island over Faron can rain like Faron does.
 
 ### Hardware ray tracing (experimental)
 
@@ -555,7 +565,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
-| Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` |
+| Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |
 | Profiler | `perf_overlay` `profiler_view` |

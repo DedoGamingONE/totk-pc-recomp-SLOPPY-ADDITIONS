@@ -1679,6 +1679,7 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SCENERY_CLOUD_SPEED", UI_MENU_SCENERY_CLOUD_SPEED, 0, 400, UI_MENU_SCENERY_CLOUD_SPEED_DESC, 5,
                "%.0f %%");
     opt_toggle("TOTK_SCENERY_CLOUD_HIGH", UI_MENU_SCENERY_CLOUD_HIGH, UI_MENU_SCENERY_CLOUD_HIGH_DESC);
+    opt_toggle("TOTK_SCENERY_SKY_BIOMES", UI_MENU_SCENERY_SKY_BIOMES, UI_MENU_SCENERY_SKY_BIOMES_DESC);
 
     // Ray tracing: one row of levels over the rows that make them up. The group is left out on a GPU without ray
     // queries (the Steam Deck among them), where none of it can run.

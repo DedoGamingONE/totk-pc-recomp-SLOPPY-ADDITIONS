@@ -67,6 +67,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Sky biomes (Lighting tab, Clouds):** a new switch gives each sky island the climate of the land below it, with
+  that land's weather and light, as the Hebra and Gerudo skies already have. Off by default; restart to apply. With it
+  off, most sky islands share one sky climate.
 - **Mods that add many entries no longer crash at start:** Master Sabers 1.0.4 crashed the game at every start on
   1.2.1. Its weapon Compendium table gains 50 entries in only about 1 KB, and the size table grown by bytes left that
   file's memory about 9 KB short. Grown tables are now sized by their entry count too. Content mods also get some fixed
