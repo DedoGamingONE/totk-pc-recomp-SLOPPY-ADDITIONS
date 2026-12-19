@@ -456,6 +456,23 @@ void main() {
         ggx *= 1.0 - aniso;
     }
 
+    // Skin reflects in two layers: most of the light in a broad, soft lobe (the surface as a whole), a little in a tight
+    // one (the thin film of oil and moisture on top). One lobe at the skin's roughness gives either a plastic hot spot or
+    // no shine at all. The tight lobe is weighted by how oily the spot is, read from its roughness (the material
+    // layer's skin map makes nose, forehead and lips less rough), so the T-zone and lips get the small sharp shine and
+    // cheeks, arms and legs almost none. Total energy stays close to the single lobe's.
+    if (skin > 0.0 && hair == 0.0) {
+        float rs = max(rough * 0.65, 0.30);
+        float as2 = rs * rs + 0.01;
+        as2 *= as2;
+        float ks = rs * 0.5 + 0.5;
+        ks = ks * ks * 0.5;
+        float dds = fma(NdotH2, as2, -NdotH2) + 1.0;
+        float gvs = fma(NdotV, dds * (1.0 - ks), dds * ks), gls = fma(NdotL, dds * (1.0 - ks), dds * ks);
+        float ggx_s = (NdotL * spec_vis * sun_s4) * as2 / max(gvs * gls, 1e-6);
+        float oil = clamp((0.70 - rough) * 5.0, 0.15, 1.0);
+        ggx = mix(ggx, 0.85 * ggx + 0.05 * oil * ggx_s, skin);
+    }
     vec3 diff_light = (amb_diff + diff_sun_rgb * sun_col + pre_diff) * one_minus_m;
     vec3 spec_light = (0.25 * ggx) * F * sun_col + env_spec + hair_spec;
 #ifdef MATERIAL_LAYER
