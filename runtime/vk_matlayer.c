@@ -1,7 +1,8 @@
 // The material layer's list (vk_matlayer.h): the mark of each listed texture, by content id.
 //
-// For now the list comes from a test switch alone: TOTK_MATL_TEST=<content id, hex>=<mark, decimal>[,...], the ids as
-// TOTK_TEXID_LOG=1 logs them (vk_texture.c upload).
+// The list is glossy.txt beside totk.ini (matl_list.c), then the test switch TOTK_MATL_TEST=<content id, hex>=<mark,
+// decimal>[,...], whose entries win; the ids as TOTK_TEXID_LOG=1 logs them (vk_texture.c upload) or as
+// tools/matl_index.py lists them.
 #include "vk_matlayer.h"
 
 #include <stdlib.h>
@@ -10,6 +11,7 @@
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
+#include "matl_list.h"
 #include "platform/platform.h"
 #include "vk.h"
 #include "vk_exec.h"
@@ -36,6 +38,8 @@ static void add(uint64_t id, uint8_t mark) {
 
 static void init(void *unused) {
     (void)unused;
+    matl_list_load(add);
+    if (L.n) rt_log("vk_matlayer: %d textures on the list (glossy.txt)", L.n);
     const char *e = cfg_get("TOTK_MATL_TEST");
     while (e && *e) {
         char *end;
@@ -45,7 +49,7 @@ static void init(void *unused) {
         if (mark > 0 && mark < 256) add(id, (uint8_t)mark);
         e = *end == ',' ? end + 1 : NULL;
     }
-    if (L.n) rt_log("vk_matlayer: %d textures on the list (TOTK_MATL_TEST)", L.n);
+    if (e && *e) rt_log("vk_matlayer: %d textures on the list with TOTK_MATL_TEST", L.n);
     const char *sv = cfg_get("TOTK_MATL_SURVEY");
     survey_min = sv ? atoi(sv) : 0;
 }

@@ -1,0 +1,8 @@
+// Optional UTF-8 glossy.txt beside totk.ini. Each line is a texture name (without .txtg) or a 16-digit hex id,
+// a material kind from vk_matlayer.h and gloss 0..31 (matte 1, satin 12, polished 24, mirror 31). # starts a comment.
+#pragma once
+#include <stdint.h>
+
+// Call add once per id, in file order. The last line for an id wins, including "keep 0" to clear it.
+// Only names need matl-index.tsv from tools/matl_index.py, in the same folder.
+void matl_list_load(void (*add)(uint64_t id, uint8_t mark));
