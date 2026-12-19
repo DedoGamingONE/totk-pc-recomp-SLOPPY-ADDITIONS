@@ -50,7 +50,7 @@
 # audio = none and after the game's audio stream was paused for 2 s and for 5 s in test runs, not while a device plays.
 # 0 = the game's own code.
 # audio_drain_fix = 1
-# Game 1.4.3: the two launchers in Tenbez Shrine throw the stone ball into the other launcher's seat above 30 fps.
+# Games 1.2.1 and 1.4.3: the two launchers in Tenbez Shrine throw the stone ball into the other launcher's seat above 30 fps.
 # 0 = the game's own speed, tuned for 30 fps.
 # shutter_fix = 1
 # Games 1.2.1 and 1.4.3: above 30 fps a thunderstorm has the lightning of 30 fps, instead of more distant bolts and
@@ -373,6 +373,11 @@
 # vertical view at every shape, so a narrower shape shows less at the sides. No effect at 16:9 or wider. Multiplies
 # with fov. Changes while the game runs take effect at once.
 # vert_plus = 0
+# Keep your character visible near the camera: 0 (the game fades the character out when the camera comes close) or
+# 1 (it stays visible; the camera may show the inside of the model). The port serves the player's actor pack with the
+# fade capsule of its ActiveCameraAlphaParam set to 0 (runtime/player_fade.c), so a change applies after a restart. The
+# Purah Pad camera, the scope and first person hide the character another way and still do.
+# keep_player_visible = 0
 # Anisotropic filtering of surface textures: game (the level the game asks for, as on the Switch) or 2, 4, 8, 16. Keeps
 # ground, roads and walls seen at a shallow angle sharp into the distance. Only filtered, mipmapped textures that tile
 # are raised; shadow maps, data maps and screen-sized buffers keep the game's setting. Read at start.
@@ -608,6 +613,9 @@
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
 # motion_blur = 0
 # motion_blur_debug = 0              # 1 = the blur's direction and length as colours, characters white
+# Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
+# it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
+# hide_lens_flare = 0
 
 # Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
 # the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.

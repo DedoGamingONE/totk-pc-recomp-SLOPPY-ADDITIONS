@@ -1741,6 +1741,8 @@ const uint32_t *gfx_shader_spirv(const GfxShader *s, uint64_t *words) {
     return s->spirv;
 }
 
+const char *gfx_shader_reflection(const GfxShader *s) { return s->reflection; }
+
 const GfxShader *gfx_shader_cel_off(const GfxShader *s) {
     if (!s || s->stage != GFX_STAGE_FS) return NULL;
     GfxShader *m = (GfxShader *)s;

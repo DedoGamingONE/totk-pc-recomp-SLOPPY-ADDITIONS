@@ -72,6 +72,25 @@ The latest setup includes the features below. Each dated entry records what chan
   and names. Picking the mod folder instead of the romfs folder inside it works too, folder names match in any case,
   and a failed choice now shows why next to the map data list instead of doing nothing. When no file window can open,
   the page asks for the path as text, with `~` and Wine paths understood.
+- **Tenbez Shrine launchers on 1.2.1:** `shutter_fix` now also works on game 1.2.1. Above about 45 fps the two
+  launchers threw the stone ball too slowly, so it stuck on the other launcher's rim or fell into the pit. The RomFS
+  overlay marks the two launchers in the shrine's map, and the game code scales only that marked speed by the frame
+  rate, as on 1.4.3. Rebuild the overlays (run setup again) to get the map change.
+
+- **Keep your character visible near the camera (Camera & photo tab):** the game fades the character out when the
+  camera comes close, against a wall or in a tight space. With this on the character stays drawn; the Purah Pad camera,
+  the scope and first person still hide it. Takes effect after a restart and works on 1.2.1 and 1.4.3, with ZGW too.
+- **Softer skin with cel shading off:** skin gets a broad soft highlight plus a faint tight one in place of one
+  plastic-looking shine. Behind this sits a new material layer: `glossy.txt` and material maps can mark surfaces as
+  cloth, leather, silk, metal, fur, skin or thin skin with their own gloss; without them the layer stays off.
+- **Skin maps from ZGW in Setup:** with ZGW installed, Setup now builds the skin material maps from your own ZGW
+  files (gloss per face and body region, light through the ears, nose wings and hands), so the softer skin look
+  works without extra downloads. They sit in the ZGW patch's `material-maps` folder; maps of your own beside
+  `totk.ini` still apply. ZGW's first skin tone gets no maps, because the Zonai arm and eyelashes share its textures.
+- **Hide lens flare (Lighting tab, Atmosphere):** a new switch removes the sun's lens flare, the rings and the green
+  spot that cross the picture when you look toward the sun. It turns on the game's own "no lens flare" request,
+  which cutscenes use, every frame, so it costs nothing and applies at once. The golden haze around the sun is
+  bloom and stays (Scenery Bloom slider). Off by default.
 - **Sky biomes (Lighting tab, Clouds):** a new switch gives each sky island the climate of the land below it, with
   that land's weather and light, as the Hebra and Gerudo skies already have. Off by default; restart to apply. With it
   off, most sky islands share one sky climate.

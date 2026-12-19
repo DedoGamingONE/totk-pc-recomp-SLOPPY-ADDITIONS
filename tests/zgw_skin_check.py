@@ -479,6 +479,30 @@ class FaceModels(unittest.TestCase):
         self.assertEqual(notes, [])
 
 
+class MaterialMaps(unittest.TestCase):
+    def test_fill_takes_texel_centres_and_cuts_holes(self):
+        import zgw_matmaps
+        square = [10, 10, 20, 10, 20, 20, 10, 20]
+        m = zgw_matmaps.fill([square], 32)
+        self.assertEqual(int(m.sum()), 100)
+        self.assertTrue(m[10, 10] and m[19, 19] and not m[20, 20] and not m[9, 10])
+        hole = [12, 12, 14, 12, 14, 14, 12, 14]
+        m = zgw_matmaps.fill([square, hole], 32)
+        self.assertEqual(int(m.sum()), 96)
+        self.assertFalse(m[12, 12] or m[13, 13])
+
+    def test_maps_mark_skin_and_thin_skin(self):
+        import zgw_matmaps
+        face, body = zgw_matmaps.face_map(), zgw_matmaps.body_map(None)
+        for px in (face, body):
+            self.assertEqual(px.shape, (1024, 1024, 4))
+            self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 7), 255})
+            gloss = np.rint(px[..., 1].astype(np.float32) * 31 / 255)
+            self.assertGreaterEqual(gloss.min(), 1)
+            self.assertAlmostEqual(float(np.median(gloss)), 12, delta=1)
+        self.assertGreater(int((face[..., 0] == 255).sum()), 1000)   # ears and nose wings
+
+
 class InstallerStep(unittest.TestCase):
     def setUp(self):
         from installer import steps
