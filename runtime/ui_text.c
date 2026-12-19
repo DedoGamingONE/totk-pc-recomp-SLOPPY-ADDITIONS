@@ -831,6 +831,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "felt; 1 follows the game as it is; above 1 keeps weak vibration faint.",
     [UI_MENU_RUMBLE_TRIGGERS] = "Trigger vibration (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Vibrates the triggers of an Xbox controller too.",
+    [UI_MENU_RUMBLE_HD] = "HD rumble (Switch controllers)",
+    [UI_MENU_RUMBLE_HD_DESC] = "A Switch Pro Controller or Joy-Con plays the game's own vibration, as on the Switch. Off: the same rumble as other controllers.",
     [UI_MENU_GROUP_DUALSENSE] = "DualSense (PS5)",
     [UI_MENU_DUALSENSE_BATTERY] = "DualSense battery",
     [UI_MENU_DUALSENSE_BATTERY_DESC] = "Battery charge reported by a connected PlayStation 5 DualSense controller.",

@@ -868,6 +868,10 @@
 # rumble_strength = 130
 # rumble_curve = 0.6
 # rumble_triggers = 0
+# HD rumble: a Switch Pro Controller or a single Joy-Con plays the game's own vibration (both bands, with their
+# frequencies), as on the Switch; rumble_strength scales it, 130 being the Switch's own strength, and rumble_curve does
+# not apply. 0 gives these controllers the two-motor rumble other pads get. A Joy-Con pair always gets that one.
+# rumble_hd = 1
 # DualSense adaptive triggers (PS5 DualSense only; no effect on Xbox, Switch or other controllers). Opt-in: while on,
 # ZR applies bow-draw resistance with a release snap and ZL applies lighter shield resistance whenever those triggers
 # are pressed (not gated on whether a bow or shield is equipped). Changes take effect at once.
