@@ -97,7 +97,7 @@ uint64_t hostfn_register_observer(const char *name, GuestFn fn, uint64_t origina
 #define ROCK_VOTES 5          // this many of the 9 lines starting inside rock: the space below is rock
 #define FIT_REACH 0.4f        // the body-fit lines' length
 #define MAX_CROSSINGS 32
-#define UP_REACH 19.5f        // going up through a no-Ascend ceiling: as far as the game's own Ascend reaches ...
+#define UP_REACH 9984.f       // going up through a no-Ascend ceiling: as far as Ascend reaches (FAR_REACH) ...
 #define UP_HEADROOM 1.8f      // ... to a top face with this much free height over it (Link's height)
 #define DROP_BELOW 2.8f      // a drop goes to this far under the underside before the fall takes over
 #define VIEW_OUT 4.f          // the preview camera stands this far out from under Link ...
@@ -628,10 +628,69 @@ void descend_input(uint64_t *buttons) {
     *buttons &= ~STICK_L;   // the click belongs to Descend while Ascend aims
 }
 
+// ---- the far reach: Ascend to ceilings far overhead and up through thick ones (the Depths' ceiling)
+//
+// The game's Ascend looks 19.5 m up for a ceiling (two mov sites of set descend_own raise that to 9984 m, 0x461c0000),
+// searches the top at most 3000 m over the ceiling (raised to the same, reach_limit), and its rise gives up once Link
+// has risen 20 m without coming out (rise_give_up). The rise moves Link by its animation, at rate 0.6, looking 3.8 m
+// ahead each frame for the way out. A long rise plays faster (RISE_PLAIN metres take as long as the game's own longest
+// rise; at most RISE_FAST times its speed) and looks as much farther ahead, so it does not pass the way out between
+// frames. Its length is known when it starts: from the start to the target A committed.
+#define FAR_REACH 9984.f       // metres
+#define RISE_PLAIN 20.f        // the game's own longest rise (its give-up distance)
+#define RISE_FAST 40.f         // the most a rise speeds up
+#define RISE_SPARE 20.f        // a rise gives up this far past its target (the game's own margin)
+#define RISE_START 0x24        // rise stage: vec3 where the rise started
+#define RISE_GAP_NS 500000000ull   // a stage not updated for this long has ended: its node may come back as a new rise
+static uint64_t g_rise_node, g_rise_actor, g_rise_ns;   // the rise being tracked (game thread)
+static float g_rise_speed = 1.f, g_rise_give_up = RISE_PLAIN;
+
+static void rise_track(uint64_t node, uint64_t actor) {
+    uint64_t now = plat_now_ns(), last = g_rise_ns;
+    g_rise_ns = now;
+    if (node == g_rise_node && now - last < RISE_GAP_NS) return;
+    g_rise_node = node;
+    g_rise_actor = actor;
+    g_rise_speed = 1.f;
+    g_rise_give_up = RISE_PLAIN;
+    uint64_t clipper = actor ? clipper_of(actor) : 0;
+    if (!clipper || !mem_guest_readable(node + RISE_START, 12)) return;
+    float length = load_v3(clipper + CLIPPER_COMMITTED).y - load_v3(node + RISE_START).y;
+    if (!(length > RISE_PLAIN)) return;
+    g_rise_speed = fminf(length / RISE_PLAIN, RISE_FAST);
+    g_rise_give_up = length + RISE_SPARE;
+    rt_log("descend: a %.0f m rise, %.1f times as fast", length, g_rise_speed);
+}
+
+static void load_raised(Cpu *c, int reg, uint64_t at, float least, float times) {
+    float f = load_f(at);
+    f = fmaxf(f * times, least);
+    c->v[reg] = bits(f);   // a scalar load clears the rest of the vector register
+}
+// main+0x175C3F0 (CeilingClipper::update) and main+0x175D234 (the search): ldr s0 / s1 of the 3000 m search limit.
+static void limit_update(Cpu *c) { load_raised(c, 0, c->x[8] + 0xa0c, FAR_REACH, 1.f); }
+static void limit_search(Cpu *c) { load_raised(c, 1, c->x[10] + 0xa0c, FAR_REACH, 1.f); }
+// main+0x1C64628 (the rise's look ahead, x19 the stage): ldr s0 of the 3.8 m.
+static void rise_ahead(Cpu *c) {
+    load_raised(c, 0, c->x[8] + 0xfe4, 0, c->x[19] == g_rise_node ? g_rise_speed : 1.f);
+}
+// main+0x1C64BA0 (the rise's animation, x22 the actor): ldr s0 of the rate 0.6.
+static void rise_rate(Cpu *c) {
+    load_raised(c, 0, c->x[8] + 0xcd0, 0, g_rise_node && c->x[22] == g_rise_actor ? g_rise_speed : 1.f);
+}
+// main+0x1C64CE4, the getter of the give-up distance (fmov s0, #20; ret): a tail branch here answers in s0; and
+// main+0x1C64740, the same 20 m set inline in s8 (x19 the stage) when the getter is not asked.
+static void rise_give_up(Cpu *c) { c->v[0] = bits(g_rise_node ? g_rise_give_up : RISE_PLAIN); }
+static void rise_give_up_inline(Cpu *c) { c->v[8] = bits(c->x[19] == g_rise_node ? g_rise_give_up : RISE_PLAIN); }
+
 // The rise into the ceiling (update, result: vtable entries): skipped for our event, done at once.
 static void rise_update(Cpu *c) {
-    if (resolve(node_actor(c->x[0]), 0)) c->x[0] = 0;
-    else rt_original(c);
+    uint64_t actor = node_actor(c->x[0]);
+    if (resolve(actor, 0)) c->x[0] = 0;
+    else {
+        rise_track(c->x[0], actor);
+        rt_original(c);
+    }
 }
 static void rise_result(Cpu *c) {
     if (resolve(node_actor(c->x[0]), 0)) c->x[0] = 2;
@@ -811,6 +870,12 @@ static void cancel_leave(Cpu *c) {
 #define HOST_PRECHECK (RT_PATCH_PAGE + 0xc90)
 #define HOST_SEARCH (RT_PATCH_PAGE + 0xca0)
 #define HOST_COVER_STORE (RT_PATCH_PAGE + 0xcb0)
+#define HOST_LIMIT_UPDATE (RT_PATCH_PAGE + 0xcc0)
+#define HOST_LIMIT_SEARCH (RT_PATCH_PAGE + 0xcd0)
+#define HOST_RISE_AHEAD (RT_PATCH_PAGE + 0xce0)
+#define HOST_RISE_RATE (RT_PATCH_PAGE + 0xcf0)
+#define HOST_RISE_GIVE_UP (RT_PATCH_PAGE + 0xd20)
+#define HOST_RISE_GIVE_UP_INLINE (RT_PATCH_PAGE + 0xd30)
 
 // The label is Ascend's ("0028") and Descend aims: the message at msg takes our text (set_text) and id.
 static void prompt_message(uint64_t msg, uint64_t label_slot, int set_text) {
@@ -939,6 +1004,26 @@ static void exit_check(Cpu *c) {
 #define SEARCH_TARGET 0x175D0B4ull
 #define PRECHECK_REASONS 0x54b8u   // the CLIPPER_REASONS bits the precheck sets when it refuses
 #define NO_ASCEND_SURFACE 0x80u    // one of them: the ceiling hit is marked as not to be Ascended through
+// The game's own ceiling column over the spot its search looked at (filled by the search, from the game's coarse
+// ceiling data, which also knows ceilings whose collision is not loaded yet, such as a sky island a kilometre up):
+// +4 x, +8 z, +0xc the ceiling's underside, +0x10 its top, +0x14 the next ceiling's underside (NaN: none). Through
+// such a ceiling the face walk (top_at) finds no top; the column's top is the target when the column is over Link,
+// the ceiling is over his head and within reach, and Link fits between its top and the next ceiling. The rise looks
+// for the way out itself as it nears it, so the coarse height is enough.
+#define SEARCH_COLUMN 0x2508ull
+#define COLUMN_NEAR 1.f       // the column's centre at most this far from Link, either way
+static int column_top(uint64_t search, V3 feet, V3 *spot) {
+    if (!search || !mem_guest_readable(search + SEARCH_COLUMN, 0x18)) return 0;
+    float x = load_f(search + SEARCH_COLUMN + 4), z = load_f(search + SEARCH_COLUMN + 8);
+    float under = load_f(search + SEARCH_COLUMN + 0xc), top = load_f(search + SEARCH_COLUMN + 0x10);
+    float next = load_f(search + SEARCH_COLUMN + 0x14);
+    if (!(fabsf(x - feet.x) <= COLUMN_NEAR && fabsf(z - feet.z) <= COLUMN_NEAR)) return 0;
+    if (!(under > feet.y + FLOOR_ABOVE && top > under && top - feet.y <= FAR_REACH)) return 0;
+    if (isfinite(next) && next - top < UP_HEADROOM) return 0;
+    *spot = v3(feet.x, top, feet.z);
+    return 1;
+}
+
 static void search_precheck(Cpu *c) {
     if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
         // Going up: the game's precheck, except that a ceiling the game marks as not to be Ascended through (a
@@ -961,8 +1046,9 @@ static void search_precheck(Cpu *c) {
 static void search_target(Cpu *c) {
     if (!__atomic_load_n(&g_down, __ATOMIC_ACQUIRE)) {
         // Going up: the game's search, and through a no-Ascend ceiling (search_precheck let it pass) our own spot on
-        // top of it where the game's search finds none (it wants level ground; village roofs slope).
-        uint64_t out = c->x[3], actor = c->x[21];
+        // top of it where the game's search finds none (it wants level ground; village roofs slope): the face walk's
+        // top (top_at), or the game's ceiling column (column_top) when the ceiling's collision is not loaded.
+        uint64_t out = c->x[3], actor = c->x[21], search = c->x[1];
         CALL_ON(c, SEARCH_TARGET);
         if ((c->x[0] & 1) || !g_through || !actor || !mem_guest_readable(actor + ACTOR_POSITION, 12)) return;
         V3 feet = load_v3(actor + ACTOR_POSITION);
@@ -970,12 +1056,12 @@ static void search_target(Cpu *c) {
             g_top_ok = probe_up(c, actor, &g_top);
             g_top_at = feet;
             g_top_ns = plat_now_ns();
-            if (g_debug)
-                rt_log("descend: debug up through a no-Ascend ceiling: %s %.2f", g_top_ok ? "top at" : "no top within",
-                       g_top_ok ? g_top.y : feet.y + UP_REACH);
+            if (g_debug) rt_log("descend: debug up through a no-Ascend ceiling: %s %.2f", g_top_ok ? "top at" : "no top within",
+                                g_top_ok ? g_top.y : feet.y + UP_REACH);
         }
-        if (!g_top_ok) return;
-        store_v3(out, g_top);
+        V3 spot = g_top;
+        if (!g_top_ok && !column_top(search, feet, &spot)) return;
+        store_v3(out, spot);
         c->x[0] = 1;
         return;
     }
@@ -1125,6 +1211,12 @@ __attribute__((constructor)) static void descend_register(void) {
     rt_register_host(HOST_RENDER_CAMERA, render_camera);
     rt_register_host(HOST_EXIT_CHECK, exit_check);
     rt_register_host(HOST_COVER_STORE, cover_store);
+    rt_register_host(HOST_LIMIT_UPDATE, limit_update);
+    rt_register_host(HOST_LIMIT_SEARCH, limit_search);
+    rt_register_host(HOST_RISE_AHEAD, rise_ahead);
+    rt_register_host(HOST_RISE_RATE, rise_rate);
+    rt_register_host(HOST_RISE_GIVE_UP, rise_give_up);
+    rt_register_host(HOST_RISE_GIVE_UP_INLINE, rise_give_up_inline);
     rt_register_host(HOST_PRECHECK, search_precheck);
     rt_register_host(HOST_SEARCH, search_target);
 }
