@@ -41,7 +41,7 @@ TOOLS_FILES = [
     'extract.py', 'hostmem.py', 'import_ptbr.py', 'make_romfs_patches.py', 'ncz.py', 'pack_shader_cache.py',
     'prepare_shaders.py', 'release_manifest.py', 'romfs_index.py', 'runtime_abi.py', 'shader_census.py',
     'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py',
-    'imgops.py', 'zgw_skin.py', 'zgw_eyes.py',
+    'imgops.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py',
 ]
 TOOLS_DIRS = ['vendor/macnativegames', 'data']
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}
