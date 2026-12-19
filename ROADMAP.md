@@ -31,6 +31,7 @@ Character settings are under **Gameplay & saves** and world controls are under *
 | [Time control](docs/settings-gallery.md#time-and-weather) | The native cheats can stop time or extend the day by 2×, 3× or 4×. | Done: choosing an hour shipped in 1.7.0 (PR #222) |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
 | **Free Autobuild** | Autobuild without spending zonaite. | Later |
+| [Autobuild share codes](docs/autobuild-codes.md) | Share Zonai builds as text codes or `.cai` files: add one to your History, copy a card out. Next: a Discord channel that checks posted codes, then a Builds tab in the Companion. | In progress: in-game import and export |
 | **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Done on 1.2.1: the *Remove 21 Zonai spawn limit* cheat (1.4.6) |
 | [Weather control](docs/settings-gallery.md#time-and-weather) | Choose the weather or tint the sky without triggering a Blood Moon. | Done: shipped in 1.7.0 (PR #222, #232) |
 | **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done: shipped |

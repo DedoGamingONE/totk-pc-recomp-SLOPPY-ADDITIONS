@@ -56,7 +56,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 **Settings gallery** · [Released 1.7.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
-Press **Ctrl+F** to search across all 16 pages.
+Press **Ctrl+F** to search across all 17 pages.
 
 | [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
@@ -237,6 +237,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Coordinates feed](#zgw-mod-support) for the companion map | General | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Amiibo, Cheats | both | off |
+| [Autobuild share codes](docs/autobuild-codes.md): paste a code or add a `.cai` file to your History, copy a card as a code | Autobuild | both | — |
 | [Durability numbers](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
 | [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks | Sound | both | off |
 | [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
@@ -400,13 +401,13 @@ Press **F1** during play or on the loading screen. The game keeps running while 
 Press **Ctrl+F** and type a setting, a shortcut or a phrase like `photo mode`. **Enter** opens the
 first match. [See the search results](docs/settings-gallery.md#find-a-setting).
 
-Use **Q / E** or **L / R** to move between the 16 pages. Each page remembers the last row you selected.
+Use **Q / E** or **L / R** to move between the 17 pages. Each page remembers the last row you selected.
 
 | Group | Pages |
 |---|---|
 | Graphics | Display, Performance, Image quality, Lighting, Color & HDR |
 | Play | Gameplay & saves, Camera & photo, Controls, Keybinds |
-| Content | Mods, Texture packs, Cheats, Amiibo |
+| Content | Mods, Texture packs, Cheats, Amiibo, Autobuild |
 | System | Sound, General, Advanced |
 
 On longer pages, choose **Jump to section** to skip ahead. The right pane explains the selected setting

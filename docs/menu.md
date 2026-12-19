@@ -62,6 +62,7 @@ game version is not on the title line; it is a row in General. [Every row and de
 | | **Texture packs** | installed packs first, then the 4K pack's download page and its import |
 | | **Cheats** | the port's own switches, then the cheats from enabled mods |
 | | **Amiibo** | the amiibo browser and scanning |
+| | **Autobuild** | shared Zonai builds: paste a share code or add a `.cai` / `.txt` file, copy or save a History card ([autobuild-codes.md](autobuild-codes.md)) |
 | System | **Sound** | output, mix and the cue mutes |
 | | **General** | languages, menu theme and background, running in the background, integrations, Companion, updates and build |
 | | **Advanced** | scheduling, shaders, textures, render fixes, Vulkan, diagnostics |
@@ -217,9 +218,9 @@ All remappable bindings and port hotkeys in one place (`runtime/ui/binds_page.cp
 - **Switch bindings:** Per-action remapping for all Switch buttons, stick directions and shake (two key cells and one
   controller cell per row), plus *Reset all buttons*.
 
-## Amiibo, Mods, Texture packs, Cheats
+## Amiibo, Autobuild, Mods, Texture packs, Cheats
 
-**Amiibo** is drawn as its own panes rather than option rows (`runtime/ui/amiibo_page.cpp`); its files live in `amiibo/`. **Mods** opens
+**Amiibo** is drawn as its own panes rather than option rows (`runtime/ui/amiibo_page.cpp`); its files live in `amiibo/`. **Autobuild** is drawn the same way (`runtime/ui/autobuild_page.cpp`); its files live in `autobuild/`. **Mods** opens
 with *Open mods folder*, then the installed list with *Rebuild the game now* ([mods.md](mods.md)). A `.tkcl` mod with
 options shows **Configure options** with how many it has and whether any were changed; its single choices say
 *Chosen* or *Choose one*, and *Restore author defaults* puts them back. The built-in **Flowing garments** (game 1.4.3,

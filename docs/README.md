@@ -22,6 +22,7 @@ and how to install it.
 | [settings-menu.md](settings-menu.md) | The F1 menu's window and tab list, one page per tab (generated from the source) |
 | [settings-menu/](settings-menu/) | One page per tab: its rows in order, each ini key linked to its explanation in `settings.md` or its line in `totk.ini.example` (generated) |
 | [mods.md](mods.md) | Installing RomFS, ExeFS and TKMM mods, code plugins and HD texture packs |
+| [autobuild-codes.md](autobuild-codes.md) | Sharing Zonai builds: share codes and `.cai` files in and out of your Autobuild History |
 | [cheats.md](cheats.md) | Atmosphère cheat files, and how they sit beside the port's own switches |
 | [zgw.md](zgw.md) | Running the ZGW mod: which builds work and what the build-file patch changes (the step-by-step guide is [tools/zgw/README.md](../tools/zgw/README.md)) |
 | [graphics-suite.md](graphics-suite.md) | The fork's graphics options: what each does, what it costs, the known issues |

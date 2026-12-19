@@ -36,7 +36,7 @@ from check_links import slugs as markdown_anchors  # the anchor rule the link ch
 RAIL = [
     ('Graphics', ['DISPLAY', 'PERFORMANCE', 'IMAGE', 'LIGHTING', 'COLOR_HDR']),
     ('Play', ['GAMEPLAY', 'CAMERA_PHOTO', 'CONTROLS', 'KEYBINDS']),
-    ('Content', ['MODS', 'TEXPACKS', 'CHEATS', 'AMIIBO']),
+    ('Content', ['MODS', 'TEXPACKS', 'CHEATS', 'AMIIBO', 'AUTOBUILD']),
     ('System', ['SOUND', 'GENERAL', 'ADVANCED']),
 ]
 # A page whose function is not named after its label id (UI_MENU_TAB_COLOR_HDR is drawn by tab_color).

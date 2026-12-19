@@ -2,7 +2,7 @@
 
 This tab sits in the **System** group of the left rail; **F1** opens the menu.
 
-[← previous tab](amiibo.md) · [All tabs](../settings-menu.md) · [next tab →](general.md)
+[← previous tab](autobuild.md) · [All tabs](../settings-menu.md) · [next tab →](general.md)
 
 ![Sound tab](../images/tabs/sound.png)
 

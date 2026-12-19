@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Autobuild share codes (new Autobuild tab):** share Zonai builds as text. Paste a code someone posted (it starts
+  with `AUTOBUILD1:`) or add a `.cai` or `.txt` build file, and the build becomes the newest card in your Autobuild
+  History. Copy any History card as a code, or save it as a `.cai` file. Codes with parts this game does not have, or
+  with characters, are refused. [How it works](docs/autobuild-codes.md).
 - **Compendium map reads ZGW from TKMM and on Linux:** **Add ZGW from its .tkcl file (TKMM)…** takes a ZGW packed
   by TKMM, read from the copy TotK Recomp Setup merges, so players without a loose ZGW romfs folder get ZGW's chests
   and names. Picking the mod folder instead of the romfs folder inside it works too, folder names match in any case,

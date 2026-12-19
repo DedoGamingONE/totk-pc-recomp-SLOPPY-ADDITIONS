@@ -13,18 +13,18 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Keep the 16:9 width | [`vert_plus`](../../totk.ini.example#L375) | on/off | 0 | Vert+ at a game resolution narrower than 16:9 (16:10, 3:2, 4:3): 1 widens the camera's vertical view so the picture shows as much of the world at the sides as 16:9 does, and more above and below. |
 | Keep your character visible near the camera | [`keep_player_visible`](../../totk.ini.example#L380) | on/off | 0 | Keep your character visible near the camera: 0 (the game fades the character out when the camera comes close) or 1 (it stays visible; the camera may show the inside of the model). |
 | **First person** | | | | |
-| First-person camera | [`first_person`](../../totk.ini.example#L1316) | on/off | 0 | First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding, climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes. |
-| First-person FOV | [`first_person_fov`](../../totk.ini.example#L1318) | slider | 75 | First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). |
-| Eye height offset | [`first_person_height`](../../totk.ini.example#L1320) | slider | 8 | First-person eye height offset from Link's Head bone in cm (-40..40). |
-| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1323) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
-| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1325) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
-| View direction | [`first_person_view`](../../totk.ini.example#L1333) | choice | camera | Where the first-person view points: camera, facing or head. |
-| Follow smoothing | [`first_person_follow_ms`](../../totk.ini.example#L1336) | slider | 600 | With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000; lower turns faster). |
+| First-person camera | [`first_person`](../../totk.ini.example#L1323) | on/off | 0 | First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding, climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes. |
+| First-person FOV | [`first_person_fov`](../../totk.ini.example#L1325) | slider | 75 | First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). |
+| Eye height offset | [`first_person_height`](../../totk.ini.example#L1327) | slider | 8 | First-person eye height offset from Link's Head bone in cm (-40..40). |
+| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1330) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
+| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1332) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
+| View direction | [`first_person_view`](../../totk.ini.example#L1340) | choice | camera | Where the first-person view points: camera, facing or head. |
+| Follow smoothing | [`first_person_follow_ms`](../../totk.ini.example#L1343) | slider | 600 | With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000; lower turns faster). |
 | **Inventory camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1348) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
-| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1350) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
-| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1354) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
-| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1352) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
+| Inventory camera | [`inv_cam`](../../totk.ini.example#L1355) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
+| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1357) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
+| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1361) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
+| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1359) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
 | **Free camera** | | | | |
 | Free camera | [`freecam_patch`](../settings.md#freecam_patch) | on/off | 0 | Free camera (game 1.2.1 and 1.4.3): 1 puts its hook in the game's camera update; 0, the default, runs the game's camera code as shipped and the combo and key below do nothing. |
 | **Lens and framing** | | | | |

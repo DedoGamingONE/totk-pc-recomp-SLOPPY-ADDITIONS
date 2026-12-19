@@ -15,7 +15,7 @@ it at full resolution. Hardware and installed files can change which rows appear
 
 **Play** · [Gameplay & saves](#gameplay--saves) · [Camera & photo](#camera--photo) · [Controls](#controls) · [Keybinds](#keybinds)
 
-**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Cheats](#cheats) · [Amiibo](#amiibo)
+**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Cheats](#cheats) · [Amiibo](#amiibo) · [Autobuild](#autobuild)
 
 **System** · [Sound](#sound) · [General](#general) · [Advanced](#advanced)
 
@@ -337,6 +337,12 @@ Slopes, collisions and other forces still act on you.
 [![Amiibo page](images/tabs/amiibo.png)](images/tabs/amiibo.png)
 
 Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/amiibo.md)
+
+## Autobuild
+
+[![Autobuild page](images/tabs/autobuild.png)](images/tabs/autobuild.png)
+
+Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and the build becomes the newest card in Autobuild's History. *Read history* lists your own builds so you can copy one as a share code or save it as a `.cai` file. [Rows and defaults](settings-menu/autobuild.md)
 
 ## Sound
 
