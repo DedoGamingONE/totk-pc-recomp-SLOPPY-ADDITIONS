@@ -262,6 +262,15 @@ The picture smears along the way the camera moved it between two scenes, as film
 - **Cost:** two compute passes at the scene's size: 0.07 ms a frame on an RTX 4090 at a 1600x900 scene (the pipeline
   profiler's *Motion blur* row).
 - **Caveats:** made before DLSS or FSR takes the scene. A frame without the object classes blurs characters too.
+### Sun lens flare
+
+- The game drops its sun lens flare while bit 43 of the environment manager's request word is set; cutscenes set and
+  clear it (ExecuteWmSetDisableLensFlare / ResetDisableLensFlare). The `hide_lens_flare` patch set ORs that bit in
+  right after the manager copies its request block each update (recomp/patches-v121.txt, patches-v143.txt).
+- **On:** *Hide lens flare* on the **Lighting** tab (Atmosphere), key `hide_lens_flare` 0|1, live.
+- **Cost:** none; nothing is drawn.
+- **Caveats:** only the flare goes; the haze around the sun is bloom. 1.4.3 is checked against the binary, not yet in play.
+
 ### Fog, light, bloom and clouds
 
 The game's own environment tables with their numbers scaled, the way palette mods change them, but worked out at
