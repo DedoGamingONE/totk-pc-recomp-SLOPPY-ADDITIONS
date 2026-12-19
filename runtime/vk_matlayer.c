@@ -171,10 +171,10 @@ static const GfxShader *variant(const GfxShader *fs, uint8_t mark) {
     return v;
 }
 
-// The fragment stage's material texture slots: its textures in slots 15 to 23, at most eight (TotK's material shaders
+// The fragment stage's material texture slots: its textures in slots 15 to 23, at most nine (TotK's material shaders
 // put a surface's own maps there, the base colour first; the slots below hold the targets a decal reads, the ones far
 // above the terrain's arrays). A draw is on the list when one of them is; the lowest slot decides.
-typedef struct { const GfxShader *fs; uint8_t n, slot[8]; } Slots;
+typedef struct { const GfxShader *fs; uint8_t n, slot[9]; } Slots;
 static const Slots *slots_of(const GfxShader *fs) {
     static _Thread_local Slots memo[1024];
     Slots *m = &memo[(uint32_t)((uintptr_t)fs * 0x9E3779B97F4A7C15ull >> 54)];
@@ -183,7 +183,7 @@ static const Slots *slots_of(const GfxShader *fs) {
     int n = gfx_shader_resources(fs, GFX_RES_TEX, &r);
     m->fs = fs, m->n = 0;
     for (int s = 15; s < 24; s++)
-        for (int k = 0; k < n && m->n < 8; k++)
+        for (int k = 0; k < n && m->n < 9; k++)
             if (!r[k].separate && r[k].slot == s) {
                 m->slot[m->n++] = (uint8_t)s;
                 break;
@@ -191,14 +191,68 @@ static const Slots *slots_of(const GfxShader *fs) {
     return m;
 }
 
+// A chunk can record the composite before another chunk has recorded the G-buffer. Carry the pair of
+// images through the scan in draw order, including unmarked passes. Image handles are compared only.
+static int gbuffer(VkExec *ex) {
+    VkPassGbuf g;
+    if (ex->pass_ncolor < 4 || !vk_pass_gbuffer(ex, &g) || !g.obj_id || !g.albedo || !g.normal) return 0;
+    ex->matl_classes = g.obj_id->image;
+    ex->matl_normal = g.normal->image;
+    ex->matl_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+    return 1;
+}
+
+void vk_matlayer_scan_draw(VkExec *ex, const GfxShader *fs) {
+    (void)fs;
+    if (vk_matlayer_on()) gbuffer(ex);
+}
+
+static int matches(int slot, VkImage image) {
+    if (slot < 0) return 0;
+    view_t v;
+    int has_view;
+    const VkTexImage *img = vk_texture_by_id_locked(slot, &v, &has_view);
+    return img && img->image == image && !has_view;
+}
+
+// CEL_OFF_RES uses combined handle 10 for the normal and 70 for the extra texture. gfx_shader.c handle_slot
+// converts these to fragment slots 1 and 31. Reuse the normal's sampler. If the scene or texture changed,
+// leave the original smooth composite in place.
+static void bind_marks(VkExec *ex, VkFxDraw *d) {
+    if (survey_min || !ex->matl_classes || ex->matl_frame != __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1)
+        return;
+    const GfxShader *shader = vk_cel_with_marks(d->fs);
+    uint64_t normal = ex->tex[1][1];
+    if (!shader || !normal) return;
+    static _Thread_local int slot = -1;
+    static _Thread_local VkImage last;
+    static _Thread_local uint32_t generation;
+    vk_texture_lock();
+    const VkTexImage *n = vk_texture_by_id_locked((int)(normal & 0xfffff), NULL, NULL);
+    if (n && n->image == ex->matl_normal) {
+        if (last != ex->matl_classes || (slot >= 0 ? !matches(slot, last) : generation != vk_texture_slots_gen())) {
+            last = ex->matl_classes;
+            generation = vk_texture_slots_gen();
+            slot = vk_texture_slot_of_locked(last);
+            if (!matches(slot, last)) slot = -1;
+        }
+        if (slot >= 0) {
+            d->fs = shader;
+            d->texture_slot = 31;
+            d->texture = (normal & ~0xfffffull) | (uint64_t)slot;
+        }
+    }
+    vk_texture_unlock();
+}
+
 int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
-    if (!vk_matlayer_on() || !d->has_fs || !d->fs) return 0;
-    // the G-buffer pass: the object-class target in slot 0, albedo in 1, the normal in 3, a D32F depth
-    const VkExecTarget *c = ex->color;
-    if (ex->pass_noatt || ex->pass_ncolor < 4 || ex->pass_w < 640 || ex->depth.format != VK_FORMAT_D32_SFLOAT || !c[0].image ||
-        c[0].level || c[0].width != ex->pass_w || c[0].format != VK_FORMAT_R8G8B8A8_UNORM ||
-        c[1].format != VK_FORMAT_R8G8B8A8_SRGB || c[3].format != VK_FORMAT_R8G8B8A8_UNORM)
+    if (!vk_matlayer_on()) return 0;
+    int geometry = gbuffer(ex);
+    if (!d->has_fs || !d->fs) return 0;
+    if (!geometry) {
+        if (ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_ncolor == 1) bind_marks(ex, d);
         return 0;
+    }
     const Slots *m = slots_of(d->fs);
     if (!m->n) return 0;
     uint8_t mark = 0;

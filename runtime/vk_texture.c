@@ -1478,8 +1478,8 @@ static void upload(Tex *e) {
         if (idlog < 0) idlog = rt_knob("TEXID_LOG", "0");
         unsigned lv = 0;
         uint32_t nb = 0;
-        e->pub.content_id = content_id_of(e, &lv, &nb);
-        e->pub.matl_mark = vk_matlayer_mark(e->pub.content_id);
+        e->pub.content_id = idlog || vk_matlayer_on() ? content_id_of(e, &lv, &nb) : 0;
+        e->pub.matl_mark = e->pub.content_id ? vk_matlayer_mark(e->pub.content_id) : 0;
         if (idlog && e->pub.content_id) {
             const uint8_t *p = (const uint8_t *)t->mem + nvn_tex_level_offset(d, lv);
             rt_log("texid: %016llx fmt %#x %ux%u levels %u layers %u: level %u, %u bytes, first %02x%02x%02x%02x%02x%02x%02x%02x",
@@ -2079,6 +2079,20 @@ const VkTexImage *vk_texture_by_id(int id, view_t *view, int *has_view) {
     const VkTexImage *r = vk_texture_by_id_locked(id, view, has_view);
     unlock();
     return r;
+}
+
+// Find the pool slot for an attachment being sampled by a replacement shader. Only the image's own view
+// qualifies. A different mip, format or swizzle could turn ordinary target data into spurious material marks.
+// The caller holds the texture lock and caches the result, checking again on reuse.
+int vk_texture_slot_of_locked(VkImage image) {
+    for (int id = 0; id < ntslots; id++) {
+        if (!tslots[id].used || tslots[id].has_view) continue;
+        TexKey k;
+        make_key(&tslots[id].t, &k);
+        Tex *e = nvn_hm_get(&by_key, &k);
+        if (e && e->pub.image == image) return id;
+    }
+    return -1;
 }
 
 const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view) {

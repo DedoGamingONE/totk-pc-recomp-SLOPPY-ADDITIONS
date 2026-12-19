@@ -215,6 +215,7 @@ void vk_contact_release(void);   // before the device goes away
 // vk_cel.c: live cel-shading toggle (TOTK_CEL_SHADING, default 1 = on)
 int vk_cel_enabled(void);
 const GfxShader *vk_cel_select(const GfxShader *fs);
+const GfxShader *vk_cel_with_marks(const GfxShader *s);   // material variant of the smooth composite, NULL otherwise
 void vk_present_flip(void);
 int vk_present_is_immediate(void);   // the swapchain's actual mode after any fallback
 // 1 when a present submission whose blit may still run reads img (its fence not yet waited for and the timeline short
@@ -670,6 +671,7 @@ const VkTexImage *vk_texture_by_id(int id, view_t *view, int *has_view);
 void vk_texture_lock(void);
 void vk_texture_unlock(void);
 const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view);
+int vk_texture_slot_of_locked(VkImage image);   // the pool slot naming img, -1 none; walks every slot
 // 1 when slot id's entry had its freshness check in this submission, so vk_texture_by_id_locked would only look it up.
 // No lock: a context of a chunked replay asks before taking the texture lock.
 int vk_texture_slot_checked(int id);

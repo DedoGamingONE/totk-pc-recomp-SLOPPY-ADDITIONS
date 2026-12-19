@@ -6699,8 +6699,17 @@ static void pk_st_check(const VkExec *ex, const VkPipeState *m, const VkPipeStat
 
 static int draw_skipped(const GfxShader *vs, const GfxShader *fs);   // TOTK_SKIP_VS, TOTK_SKIP_FS: defined beside cs_skipped
 
-// Pass, shaders, pipeline, fixed state and resources for a draw. 0: the draw is skipped.
-static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
+// The replacement shader's texture participates in feedback checks, descriptor reuse and dirt tracking just
+// like a game bind. It is installed only after translation, so the game's shader key never sees an extra input.
+static void draw_texture(VkExec *ex, int slot, uint64_t handle) {
+    p_bind_handles b = {.stage = NVN_STAGE_FS, .first = slot, .n = 1};
+    b.h[0] = handle;
+    if (vk_exec_bind(ex, OP_BIND_TEX, &b)) ex->draw->bind_gen++, ex->draw->fs_gen++;
+}
+
+typedef struct { uint64_t handle; int slot; } SavedTexture;
+
+static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, SavedTexture *saved) {
     VkExecDraw *D = ex->draw;
     if (ex->render_disabled) return 0;
     cb_res(ex);
@@ -6819,6 +6828,11 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     VkFxDraw fd = {.fs = fs, .has_fs = has_fs, .count = count, .scissor = sc};
     if (vk_fx_draw(ex, &fd)) return 0;
     fs = fd.fs;
+    if (fd.texture && fd.texture_slot < 32 && ex->tex[NVN_STAGE_FS][fd.texture_slot] != fd.texture) {
+        saved->slot = fd.texture_slot;
+        saved->handle = ex->tex[NVN_STAGE_FS][saved->slot];
+        draw_texture(ex, saved->slot, fd.texture);
+    }
     if (ex->pass_merged && merge_guard(ex, vs, fs)) {   // barrier_merge: the full barrier the merged Barrier skipped
         vk_exec_pass_end(ex);
         vk_exec_pass_begin(ex);
@@ -7055,6 +7069,14 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     // barrier_merge: noted last, in the pass the draw is recorded in (bind_resources may restart the pass, ub_written)
     if (ex->bmerge && !ex->pass_storage && draw_may_write_storage(D, vs, fs)) ex->pass_storage = 1;
     return 1;
+}
+
+// Restore the guest slot even when a pending pipeline or a missing resource skipped the draw.
+static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
+    SavedTexture saved = {.slot = -1};
+    int ready = prepare_draw_inner(ex, prim, count, restart, &saved);
+    if (saved.slot >= 0) draw_texture(ex, saved.slot, saved.handle);
+    return ready;
 }
 
 // ---- per-object motion
