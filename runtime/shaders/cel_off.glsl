@@ -215,6 +215,25 @@ float soft_sun(vec2 uv, float v0, float z0) {
     return sum / wsum;
 }
 
+// Whether the sun reaches a thin part (an ear) whose camera side faces away from it. Every screen term is dark on such
+// a side, the shadows included (the part shades itself), so the answer is read from what lies just beyond the part on
+// screen: with the sun behind the part, the pixels around it that are farther away show what stands between the part
+// and the sun. Sky and sunlit ground there say the way is open, a wall in its own shadow says it is not. 12 taps on a
+// ring about 18 cm out at the part's distance (taken at a field of view near 50 degrees); taps on nearer or equally
+// near surfaces (the head, the hair) are skipped.
+float thin_sun(vec2 uv, float z0) {
+    vec2 th = 2.0 * c4.m[18].zw;
+    float r = 0.18 / (max(z0, 0.1) * 0.93);
+    float sum = 0.0, n = 0.0;
+    for (int k = 0; k < 12; k++) {
+        float ang = float(k) * (6.2831853 / 12.0);
+        vec2 at = uv + vec2(cos(ang) * th.x / th.y, sin(ang)) * r;
+        float z = fma(textureLod(fp_t_tcb_12, at, 0.0).x, c4.m[16].x, c4.m[14].x);
+        if (z > z0 + 0.25) { sum += sun_tap(at); n += 1.0; }
+    }
+    return n > 0.0 ? sum / n : 0.0;
+}
+
 void main() {
     vec2 uv_full = in_uv.zw;
     vec2 uv_pix  = in_ray.xy;
@@ -339,7 +358,7 @@ void main() {
     if (mark != 0) rough = material_roughness(mark, rough);
     if (kind != 0) {
         metallic = kind == 4 ? 1.0 : 0.0;
-        sss = kind == 6 ? sss : 0.0;
+        sss = kind >= 6 ? sss : 0.0;
     }
 #endif
     float one_minus_m = 1.0 - metallic;
@@ -367,7 +386,7 @@ void main() {
     // With the draw's type known, the type decides: skin of any colour counts, cloth of a skin colour does not.
     skin = mix(skin, skin_type * plain, typed);
 #ifdef MATERIAL_LAYER
-    if (kind != 0) skin = kind == 6 ? 1.0 : 0.0;
+    if (kind != 0) skin = kind >= 6 ? 1.0 : 0.0;
 #endif
 
     // Smooth direct Lambertian diffuse (with subtle sunlit subsurface wrap on skin/cloth). On skin the sun wraps
@@ -476,6 +495,22 @@ void main() {
     vec3 diff_light = (amb_diff + diff_sun_rgb * sun_col + pre_diff) * one_minus_m;
     vec3 spec_light = (0.25 * ggx) * F * sun_col + env_spec + hair_spec;
 #ifdef MATERIAL_LAYER
+    // Thin skin (ears, the wings of the nose, fingers): with the sun behind it, light passes through and leaves on the
+    // camera's side reddened by the blood it crossed. The view is compared with the way to the sun bent a little
+    // toward the surface normal, so the glow sits on the rims and fades as the sun leaves the line of sight (after
+    // Barre-Brisebois and Bouchard, "Approximating translucency for a fast, cheap and convincing subsurface scattering
+    // look", GDC 2011). Whether the sun reaches the part at all comes from thin_sun: every term at the pixel itself is
+    // dark on a side that faces away from the sun.
+    if (kind == 7) {
+        vec3 Lt = normalize(-L_raw + N * 0.35);
+        float through = clamp(dot(V, Lt), 0.0, 1.0);
+        through *= through;
+        through *= through;
+        float shade = thin_sun(uv_half, z_lin);
+        // The rim, seen edge-on, is the thinnest: it glows most, the middle of the part less.
+        float rim = mix(0.45, 1.0, one_m_nv);
+        diff_light += (0.50 * through * rim * shade * ao_d) * vec3(1.0, 0.36, 0.22) * sun_col;
+    }
     // Fibres catch grazing light. Silk has a narrower, brighter lobe than velvet or fur.
     if (kind == 3 || kind == 5) {
         float sheen = kind == 3 ? 0.22 * fv5 : 0.14 * one_m_nv * one_m_nv;

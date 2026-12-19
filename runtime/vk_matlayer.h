@@ -30,7 +30,8 @@ enum {
     VK_MATL_KIND_METAL = 4,
     VK_MATL_KIND_FUR = 5,    // fur and velvet: a soft sheen toward the edges
     VK_MATL_KIND_SKIN = 6,
-    VK_MATL_KIND_GLASS = 7,  // glass, gems, anything wet
+    VK_MATL_KIND_THIN_SKIN = 7, // skin thin enough for light to pass (ears, nose wings, fingers): skin that glows red
+                                // where the sun is behind it
 };
 #define VK_MATL_MARK(kind, gloss) ((uint8_t)((kind) << 5 | ((gloss) & 31)))
 

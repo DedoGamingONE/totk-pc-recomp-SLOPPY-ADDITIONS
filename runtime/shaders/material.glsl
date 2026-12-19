@@ -9,7 +9,7 @@ float material_roughness(int mark, float original) {
         case 4: return 0.30; // metal
         case 5: return 0.92; // fur
         case 6: return 0.60; // skin
-        case 7: return 0.10; // glass
+        case 7: return 0.60; // thin skin
     }
     return original;
 }

@@ -52,9 +52,9 @@ static int kind_of(const char *s) {
         [VK_MATL_KIND_KEEP] = "keep",       [VK_MATL_KIND_CLOTH] = "cloth",
         [VK_MATL_KIND_LEATHER] = "leather", [VK_MATL_KIND_SILK] = "silk",
         [VK_MATL_KIND_METAL] = "metal",     [VK_MATL_KIND_FUR] = "fur",
-        [VK_MATL_KIND_SKIN] = "skin",       [VK_MATL_KIND_GLASS] = "glass",
+        [VK_MATL_KIND_SKIN] = "skin",       [VK_MATL_KIND_THIN_SKIN] = "thin",
     };
-    for (int i = 0; i <= VK_MATL_KIND_GLASS; i++)
+    for (int i = 0; i <= VK_MATL_KIND_THIN_SKIN; i++)
         if (!strcasecmp(s, names[i])) return i;
     return -1;
 }
