@@ -183,11 +183,40 @@ static void probe_hud_minimap(void) {
           "HUD minimap with a clip pane missing leaves the animation alone");
 }
 
+// A BYML table {Rows: [{Name: ""} x rows]}: 1 + 2 * rows items. Into p (at least 40 + 17 * rows bytes); its size.
+static size_t byml_rows(uint8_t *p, int rows) {
+    size_t arr = 28, vals = (arr + 4 + (size_t)rows + 3) & ~(size_t)3, row = vals + 4 * (size_t)rows;
+    memset(p, 0, row + 12 * (size_t)rows);
+    memcpy(p, "YB", 2), wr16(p + 2, 7), wr32(p + 12, 16);
+    wr32(p + 16, 0xC1 | 1u << 8), wr32(p + 20, 0), p[23] = 0xC0, wr32(p + 20 + 4, (uint32_t)arr);
+    wr32(p + arr, 0xC0 | (uint32_t)rows << 8);
+    for (int i = 0; i < rows; i++) {
+        size_t h = row + 12 * (size_t)i;
+        p[arr + 4 + i] = 0xC1;
+        wr32(p + vals + 4 * (size_t)i, (uint32_t)h);
+        wr32(p + h, 0xC1 | 1u << 8), wr32(p + h + 4, 1), p[h + 7] = 0xA0;
+    }
+    return row + 12 * (size_t)rows;
+}
+
+static void probe_byml(void) {
+    uint8_t a[256], b[256];
+    size_t an = byml_rows(a, 3), bn = byml_rows(b, 5);
+    CHECK(restbl_byml_nodes(a, an) == 7 && restbl_byml_nodes(b, bn) == 11, "BYML items: rows and their entries");
+    CHECK(!restbl_byml_nodes((const uint8_t *)"SARC", 4) && !restbl_byml_nodes(a, 20), "not a BYML table, or cut short");
+    CHECK(restbl_grow_byml("Game/T.bgyml", 7000, 7100, a, an, b, bn) == 12000,
+          "a BYML resource that gained rows: its entry grows with its items and a quarter more, 32-byte steps");
+    CHECK(restbl_grow_byml("Game/T.bgyml", 7000, 13000, a, an, b, bn) == 13000, "a larger growth by bytes stays");
+    CHECK(restbl_grow_byml("Game/T.bgyml", 7000, 7100, b, bn, a, an) == 7100, "a table that lost rows: by bytes");
+    CHECK(restbl_grow_byml("AI/T.ainb", 7000, 7100, a, an, b, bn) == 7100, "not a BYML resource: by bytes");
+}
+
 int restbl_probe(void) {
     fails = 0;
     probe_balloon();
     probe_hud_panes();
     probe_hud_minimap();
+    probe_byml();
     static const char *const keys[] = {"AI/Grow.root.ainb", "AI/Same.root.ainb", "AI/Shrink.root.ainb",
                                        "Component/Shared.bgyml", "Model/Mesh.bfres", "AI/Zs.ainb", "AI/Zs2.ainb"};
     static const uint32_t sizes[] = {13512, 5000, 6000, 9000, 30000, 4400, 3500};

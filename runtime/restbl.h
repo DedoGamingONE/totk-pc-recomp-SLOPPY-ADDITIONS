@@ -32,6 +32,17 @@ uint32_t restbl_estimate(const char *key, uint64_t size);
 // grows in proportion.
 uint32_t restbl_grow(const char *key, uint32_t entry, uint64_t old, uint64_t new_size, int scaled);
 
+// The items of the BYML table p[0..n) (array items and hash entries, nested ones included); 0 when p is no BYML table
+// this reads. restbl_grow_byml: the entry `grown` (restbl_grow's) raised to entry times the growth of that count when
+// the key names a BYML resource (.byml, .bgyml) that gained items, whose heap holds one object per item (and a quarter
+// more of that growth).
+uint64_t restbl_byml_nodes(const uint8_t *p, size_t n);
+// restbl_byml_items 0 (TOTK_RESTBL_BYML_ITEMS=0, a test switch) leaves restbl_grow_byml at `grown`: the size from
+// bytes alone, as before item counting, to reproduce a mod's resource heap running out.
+extern int restbl_byml_items;
+uint32_t restbl_grow_byml(const char *key, uint32_t entry, uint32_t grown, const uint8_t *old, size_t old_n,
+                          const uint8_t *now, size_t now_n);
+
 // The members of the SARC archive p[0..n): each(name, data, size, ctx) for every named member, in the archive's order.
 // 0 when p is not a SARC archive or a member lies outside it.
 typedef void RestblMember(const char *name, const uint8_t *data, size_t size, void *ctx);

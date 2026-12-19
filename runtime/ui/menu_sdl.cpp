@@ -45,6 +45,10 @@ static ImGuiKey key_of(SDL_Scancode sc) {
     case SDL_SCANCODE_KP_MULTIPLY: return ImGuiKey_KeypadMultiply;
     default: break;
     }
+    // the letters and the apostrophe, for a row that takes words (the armor sets' names, option_rows.cpp
+    // poll_typed_char); without them only the few letters above reached the menu
+    if (sc == SDL_SCANCODE_APOSTROPHE) return ImGuiKey_Apostrophe;
+    if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return (ImGuiKey)(ImGuiKey_A + (sc - SDL_SCANCODE_A));
     // the digits, for a typed entry (option_rows.cpp entry_char); SDL orders 1..9 before 0
     if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return (ImGuiKey)(ImGuiKey_1 + (sc - SDL_SCANCODE_1));
     if (sc == SDL_SCANCODE_0) return ImGuiKey_0;

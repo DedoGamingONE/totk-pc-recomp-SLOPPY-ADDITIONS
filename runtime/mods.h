@@ -83,6 +83,8 @@ typedef struct {
     char patch[2048];                       // UTF-8 path of the patch's RomFS root; "" none
     char patch_id[64], patch_label[128];    // its folder name under mod-patches/ and its menu text
     int patch_state;                        // MOD_PATCH_*
+    int patch_cel_off;                      // patch.txt when=cel_off: served only when cel shading is off at start
+    int patch_idle;                         // patch_cel_off and cel shading was on at start: not served this run
     uint32_t patched;                       // romfs.c: this mod's files its patch serves in their place
 } ModInfo;
 

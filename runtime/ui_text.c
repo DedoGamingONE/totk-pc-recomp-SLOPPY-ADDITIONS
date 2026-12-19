@@ -1453,6 +1453,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "mod, whatever the order. Applies at the next start.",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "
+                                   "(Screen tab). It is used only when the game starts with Cel shading off, so "
+                                   "switching Cel shading takes it in or out at the next start.",
     [UI_MENU_MODS_EXEFS_SKIPPED] = "%u of its code patch files (exefs) cannot be applied and are left out: the rest of "
                                    "the mod is used. %s",
     [UI_MENU_MODS_OVERRIDES_FILES] = "%u of its files replace those of %s, which is lower in the list.",

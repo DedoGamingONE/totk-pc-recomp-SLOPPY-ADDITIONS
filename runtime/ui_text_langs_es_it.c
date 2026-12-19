@@ -1912,6 +1912,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_DESCEND_PROMPT] = "Descender",
     [UI_MENU_SCENERY_GLOW_REACH] = "Alcance del atuendo luminoso",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Hasta dónde llega la luz del atuendo luminoso alrededor de Link: 200 % ilumina el doble de lejos. Requiere reiniciar.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Creado por el instalador a partir de tu propia copia del mod de arriba, para Cel shading desactivado (pestaña Pantalla). Solo se usa cuando el juego se inicia con Cel shading desactivado, así que cambiar Cel shading lo activa o lo quita en el siguiente inicio.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3822,6 +3823,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_DESCEND_PROMPT] = "Scendere",
     [UI_MENU_SCENERY_GLOW_REACH] = "Portata della tenuta lumisera",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Fin dove arriva la luce della tenuta lumisera intorno a Link: 200 % illumina il doppio più lontano. Richiede il riavvio.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Creato dall’installazione dalla tua copia della mod qui sopra, per Cel shading disattivato (scheda Schermo). Viene usato solo quando il gioco si avvia con Cel shading disattivato, quindi cambiare Cel shading lo aggiunge o lo toglie al prossimo avvio.",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -5727,4 +5729,5 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_DESCEND_PROMPT] = "Afdalen",
     [UI_MENU_SCENERY_GLOW_REACH] = "Bereik van de lichtgevende set",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Hoe ver het licht van de lichtgevende set rond Link reikt: 200 % verlicht twee keer zo ver. Herstart vereist.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Door de installatie gemaakt uit je eigen kopie van de mod hierboven, voor Cel-shading uit (tabblad Scherm). Wordt alleen gebruikt als het spel start met Cel-shading uit, dus Cel-shading omzetten neemt het bij de volgende start mee of laat het weg.",
 };

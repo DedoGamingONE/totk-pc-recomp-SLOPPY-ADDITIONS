@@ -3862,7 +3862,8 @@ static void tab_mods(float scale) {
             snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
             bool stale = m->patch_state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            if (opt_toggle_text(pid, label, menu_text(UI_MENU_MODS_PATCH_DESC), m->patch_state == MOD_PATCH_ON) &&
+            const char *desc = menu_text(m->patch_cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            if (opt_toggle_text(pid, label, desc, m->patch_state == MOD_PATCH_ON) &&
                 !stale) {
                 mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
                 opt_save_soon();

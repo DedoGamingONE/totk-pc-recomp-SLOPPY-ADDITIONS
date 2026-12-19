@@ -1701,6 +1701,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Сёрфинг на щите не теряет скорость из-за трения, с любым щитом, включая щиты из модов. Склоны, столкновения и другие силы по-прежнему действуют на вас.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Дальность светящегося комплекта",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Как далеко свет светящегося комплекта распространяется вокруг Линка: 200 % освещает вдвое дальше. Требуется перезапуск.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Создано установщиком из вашей собственной копии мода выше, для выключенного Cel shading (вкладка «Экран»). Используется, только если игра запускается с выключенным Cel shading, поэтому переключение Cel shading добавляет или убирает его при следующем запуске.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3430,6 +3431,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "O surfe com escudo não perde velocidade por atrito, com qualquer escudo, inclusive os de mods. Ladeiras, colisões e outras forças ainda agem sobre você.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Alcance do traje luminoso",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Até onde chega a luz do traje luminoso ao redor de Link: 200 % ilumina o dobro da distância. Requer reiniciar.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Criado pelo instalador a partir da sua própria cópia do mod acima, para Cel shading desligado (aba Tela). Só é usado quando o jogo inicia com Cel shading desligado, então mudar Cel shading o inclui ou remove na próxima inicialização.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -5319,6 +5321,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Beim Schildsurfen geht keine Geschwindigkeit durch Reibung verloren, mit jedem Schild, auch mit Schilden aus Mods. Hänge, Zusammenstöße und andere Kräfte wirken weiter auf Sie.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Reichweite der Leucht-Rüstung",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Wie weit das Licht der Leucht-Rüstung um Link reicht: 200 % leuchtet doppelt so weit. Neustart erforderlich.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Vom Setup aus Ihrer eigenen Kopie des Mods darüber erstellt, für Cel shading aus (Tab Bild). Wird nur verwendet, wenn das Spiel mit Cel shading aus startet; ein Umschalten von Cel shading nimmt es beim nächsten Start hinzu oder heraus.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -7248,4 +7251,5 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Le surf sur bouclier ne perd aucune vitesse à cause de la friction, avec tous les boucliers, y compris ceux des mods. Les pentes, les collisions et les autres forces agissent toujours sur vous.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Portée de la tenue nox",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Jusqu'où porte la lumière de la tenue nox autour de Link : 200 % éclaire deux fois plus loin. Redémarrage requis.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Créé par l’installateur à partir de votre propre copie du mod ci-dessus, pour Cel shading désactivé (onglet Écran). Utilisé seulement quand le jeu démarre avec Cel shading désactivé : changer Cel shading l’ajoute ou le retire au démarrage suivant.",
 };

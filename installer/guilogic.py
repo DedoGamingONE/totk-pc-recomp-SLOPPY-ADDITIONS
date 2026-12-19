@@ -30,11 +30,11 @@ UI_LANGUAGES = ('en', 'ru', 'pt-BR', 'zh-Hans', 'de', 'fr', 'es', 'it', 'nl', 'j
 UI_LANGUAGE_LABELS = {'en': 'English', 'ru': 'Русский', 'pt-BR': 'Português (Brasil)', 'zh-Hans': '简体中文',
                       'de': 'Deutsch', 'fr': 'Français', 'es': 'Español', 'it': 'Italiano', 'nl': 'Nederlands',
                       'ja': '日本語', 'ko': '한국어', 'vi': 'Tiếng Việt'}
-STEP_ORDER = ('check', 'kit', 'fonts', 'extract', 'merge_mods', 'lift', 'compile', 'romfs_patches', 'prepare_shaders',
-              'pc_prompts', 'shapes', 'dlss', 'fsr', 'cleanup')
+STEP_ORDER = ('check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'lift', 'compile', 'romfs_patches',
+              'prepare_shaders', 'pc_prompts', 'shapes', 'dlss', 'fsr', 'cleanup')
 # Relative time weights for the overall progress bar: heavy stages take most of the run, while checks and cleanup are quick.
 STEP_WEIGHTS = {
-    'check': 2, 'kit': 1, 'fonts': 2, 'extract': 20, 'merge_mods': 15,
+    'check': 2, 'kit': 1, 'fonts': 2, 'extract': 20, 'merge_mods': 15, 'zgw_skin': 5,
     'lift': 20, 'compile': 30, 'romfs_patches': 3, 'prepare_shaders': 15,
     'prepare': 15, 'pc_prompts': 2, 'shapes': 2, 'dlss': 3, 'fsr': 3, 'cleanup': 1,
 }
@@ -196,6 +196,7 @@ class Form:
     fsr: bool = False
     preset: bool = False
     reset_preset: bool = False
+    zgw_skin: bool | None = None   # the Options & details tick box; None passes no --zgw-skin
 
     def installed_state(self):
         """The recorded state of the install folder (totk-install.json), or None. Never raises."""
@@ -254,6 +255,8 @@ class Form:
             cmd.append('--preset')
         if self.reset_preset:
             cmd.append('--reset-preset')
+        if self.zgw_skin is not None:
+            cmd += ['--zgw-skin', 'on' if self.zgw_skin else 'off']
         return cmd
 
 

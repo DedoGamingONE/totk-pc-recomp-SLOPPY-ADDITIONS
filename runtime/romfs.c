@@ -661,8 +661,10 @@ static void mods_overlay_init(void) {
         // The files two enabled archives write differently, merged from all of them (build-cache/mods-merged/romfs),
         // walked under the topmost archive so layout_overlay, overlay_clash and the counts keep a ModInfo owner.
         if (k == owner && merged[0]) mod_walk(k, mod_prio(n, k) + 1, merged, "");
-        // Its mod patch, served as the mod's own files one step above them (the mod's counts and conflicts take it).
-        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && m->patch_state == MOD_PATCH_ON)
+        // Its mod patch, served as the mod's own files one step above them (the mod's counts and conflicts take it);
+        // one made for cel shading off waits while cel shading was on at start (mods.c, patch_idle).
+        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && m->patch_state == MOD_PATCH_ON &&
+            !m->patch_idle)
             mod_walk(k, mod_prio(n, k) + 2, m->patch, "");
     }
     texpack_yield(first);
@@ -675,7 +677,7 @@ static void mods_overlay_log(void) {
         rt_log("mods: %s: %u files served (%u replaced, %u added), %u merged with other archives, %u overridden, %u for "
                "another game version", m->name, m->replaced + m->added, m->replaced, m->added, m->merged, m->overridden,
                m->other_version);
-        if (m->patch_state == MOD_PATCH_ON)
+        if (m->patch_state == MOD_PATCH_ON && !m->patch_idle)
             rt_log("mods: %s: its patch %s serves %u of its files", m->name, m->patch_id, m->patched);
     }
     mods_conflicts_log(MOD_PART_FILES);
@@ -1117,6 +1119,10 @@ static int restbl_cache_key(uint64_t gi, uint8_t out[32]) {
         sha256_update(&h, place, sizeof place);
         hash_identity(&h, o->path, &o->id);
     }
+    int32_t items = restbl_byml_items;
+    sha256_update(&h, &items, sizeof items);
+    const char *learned = mod_heaps_learned_file();   // the heap room learned from crashes (mod_heaps.c)
+    if (learned) hash_file_id(&h, learned);
     sha256_final(&h, out);
     return 1;
 }
@@ -1172,6 +1178,24 @@ static int restbl_cache_use(const uint8_t key[32], Overlay *served, const char *
 // that mod's files, and each served mod file's entry raised to what its size needs (restbl_grow for a file the game
 // has, restbl_estimate for an added one), the members of the packs mods serve too (restbl_packs). Never lowers the
 // game's entries.
+// A resource whose heap ran out just before a crash at an earlier start (mod_heaps.c): its entry raised by half per
+// such crash and 16 KiB more each; one the table lacks gets 64 KiB per crash.
+typedef struct { Restbl *t; int raised; } Learned;
+static void learned_raise(const char *key, int count, void *ctx) {
+    Learned *lr = ctx;
+    uint32_t entry = 0;
+    uint64_t want = restbl_get(lr->t, key, &entry) && entry ? (uint64_t)entry + (uint64_t)entry / 2 * (uint64_t)count +
+                                                                  16384u * (uint64_t)count
+                                                            : 65536u * (uint64_t)count;
+    want = (want + 31) & ~(uint64_t)31;
+    if (want > 0xFFFFFFF0u) want = 0xFFFFFFF0u;
+    if (restbl_raise(lr->t, key, (uint32_t)want)) {
+        lr->raised++;
+        rt_log("RomFS: resource size table: %s: entry %u -> %u, learned from %d earlier crash%s (mods/heap-room.txt)",
+               key, entry, (unsigned)want, count, count == 1 ? "" : "es");
+    }
+}
+
 static void restbl_overlay(void) {
     int player = 0;
     for (size_t k = 0; k < noverlay; k++) player |= overlays[k].mod || overlays[k].prio == 1;
@@ -1183,6 +1207,7 @@ static void restbl_overlay(void) {
     Overlay *served_now = NULL;
     for (size_t k = 0; k < noverlay; k++)
         if (overlays[k].index == gi) served_now = &overlays[k];
+    restbl_byml_items = rt_knob("RESTBL_BYML_ITEMS", "1");   // test switch: 0 sizes grown BYML files by bytes alone
     int cached = rt_knob("RESTBL_CACHE", "1") && restbl_cache_key(gi, cache_key);
     if (cached && restbl_cache_use(cache_key, served_now, keeps, t0)) return;
     Entry ge = entry(gi);
@@ -1252,6 +1277,9 @@ static void restbl_overlay(void) {
     free(fs.was);
     int packs = 0, lines = 0, members = restbl_packs(out, base, &packs, &lines);
     if (lines > 16) rt_log("RomFS: resource size table: %d more entries of pack members raised", lines - 16);
+    Learned lr = {out, 0};
+    mod_heaps_restbl_learned(learned_raise, &lr);
+    raised += lr.raised;
     restbl_free(base);
     if (!merged && !raised && !members && !served) {
         restbl_free(out);
@@ -1282,14 +1310,15 @@ static void restbl_overlay(void) {
 }
 
 // The HeapDef table a bigger game resolution or TOTK_TEX_HEAP_EXTRA_MB needs (resolution.c): its texture heaps and
-// their parents grow. The base is an overlay that replaces the table (a mod's heap sizes stay), else the RomFS
-// original; the grown table is written to <profile>/resolution/ and served in the base's place. A served mod table
-// whose own TextureHeap is grown (an HD texture pack's, resolution.c res_heapdef_tex_grown) is not the base: its
-// growth is already in the amount (resolution.c mod_tex_heap_kib). In its place the table of the highest switched-on
-// mod below it that changes other heaps only grows by the amount (plain_mod_heapdef: with the pack above The Second
-// Quest, the default order for HDPacks.com's "4kTextures", the game's own sizes for RSDB and UI were too small for
-// that mod's files and the game crashed loading a save), else the RomFS original; either is served in the pack's
-// place. A mod table that changes other heaps only and is served itself stays the base.
+// their parents grow; so do the heaps content mods fill (mod_heaps.c) and the actor heaps of draw_distance. The base is
+// an overlay that replaces the table (a mod's heap sizes stay), else the RomFS original; the grown table is written to
+// <profile>/resolution/ and served in the base's place. A served mod table whose own TextureHeap is grown (an HD
+// texture pack's, resolution.c res_heapdef_tex_grown) is not the base: its growth is already in the amount
+// (resolution.c mod_tex_heap_kib). In its place the table of the highest switched-on mod below it that changes other
+// heaps only grows by the amount (plain_mod_heapdef: with the pack above The Second Quest, the default order for
+// HDPacks.com's "4kTextures", the game's own sizes for RSDB and UI were too small for that mod's files and the game
+// crashed loading a save), else the RomFS original; either is served in the pack's place. A mod table that changes
+// other heaps only and is served itself stays the base.
 #define HEAPDEF "System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs"
 
 // The HeapDef table of the highest switched-on mod that changes other heaps only (malloc'd, *n, *who its name); NULL
@@ -1315,7 +1344,7 @@ static void *plain_mod_heapdef(size_t *n, const char **who) {
 }
 static int heapdef_overlay(void) {
     if (!res_heap_extra_kib() && !res_tex_heap_extra_bytes() && !res_grass_heap_extra_kib()
-        && !draw_distance_actor_heap_extra_kib()) return 0;
+        && !draw_distance_actor_heap_extra_kib() && !mod_heaps_extra_kib()) return 0;
     static const char keeps[] = "the game keeps its own resolution";
     Overlay *base;
     size_t n;
