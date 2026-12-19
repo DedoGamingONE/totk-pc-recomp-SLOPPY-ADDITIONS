@@ -17,7 +17,8 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
   draws as striped blush; group 13 fills them from the band around them, so the blush stays and the stripes go;
 - face: the face colour (ZeldaV3_Head_Alb.0..17, 512) is enlarged to 2048, the blush mask to 1024 and the face
   occlusion (Head_AO, 256) to 1024, with the hard edges of brows, lashes, lips and markings kept one pixel wide and the
-  soft shading left soft (imgops.upscale_crisp); group 15;
+  soft shading left soft (imgops.upscale_crisp); group 15. Its eyelid creases are redrawn at one grey, the right one
+  as the left one mirrored, so the game's three-bit reading of the map keeps each one line (CREASE);
 - teeth: ZGW tints the whole face map for each skin tone, teeth included, so they are grey or near black; group 16
   paints them in ZGW's own eye white in every variant but the near-black shadow skins;
 - eyes: each eye colour (ZeldaV3_Eyeball_L/R_Alb.0..20, 128x128) is redrawn at 512x512 with clean circles, ellipse
@@ -125,6 +126,13 @@ EYES = (14, "eyes redrawn at 4x")
 # edges of brows, lashes, lips and markings kept crisp (imgops.upscale_crisp); the soft painted shading stays soft.
 FACE = (15, "face colour at 4x, blush mask at 2x, occlusion at 4x, crisp edges", 512, 4, 2)
 FACE_AO = ("ZeldaV3_Head_AO.txtg", 256, 4)   # hard shapes (lips, brows, ear swirls, island edges): 256 -> 1024
+# The eyelid creases in Head_AO (256 layout): the left crease's box, the face's mirror axis, and the one grey the
+# redrawn creases take. The game keeps only the top three bits of this map (the G-buffer's normal.z; cel_off.frag main
+# reads them as char_ao), so ZGW's creases, painted 117..150 and lighter toward their thin ends, cross a step along
+# their length and show as dashes. Redrawn at one grey inside a step (118: 96..127 read as 255ths, 110..145 as 224ths)
+# they stay one line, thinning by width alone. The right crease is the left one mirrored: ZGW's own right crease has a
+# notch in its upper edge, and the face map is symmetric about x = 128 (measured: mean mirror error 0.8 levels).
+CREASE = ((85, 50, 128, 72), 128.0, 118.0)
 
 
 # Group 16: the teeth. ZGW makes its skin tones by tinting the whole face map, teeth included, so they are mid grey on
@@ -232,6 +240,80 @@ def soften_nails(xy: np.ndarray) -> np.ndarray:
 
 def face_up(img: np.ndarray, scale: int, strokes: bool = False) -> np.ndarray:
     return np.clip(imgops.upscale_crisp(img, scale, strokes=strokes) + 0.5, 0, 255).astype(np.uint8)
+
+
+def crease_edges(img: np.ndarray, box: tuple[int, int, int, int]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The crease in `box` (256 layout) of a Head_AO of any size, as (x, top, bottom) in 256-layout units: per texel
+    column, the rows where the stroke is half its darkest in that column (sub-texel), smoothed along the crease with a
+    Gaussian of 2 units so the edges are even curves. Columns lighter than 30 levels below white hold no stroke."""
+    s = img.shape[0] / 256
+    x0, y0, x1, y1 = (int(round(v * s)) for v in box)
+    r = 255.0 - img[y0:y1, x0:x1].astype(np.float64)
+    xs, tops, bots = [], [], []
+    for i in range(x1 - x0):
+        c = r[:, i]
+        k = int(c.argmax())
+        if c[k] < 30:
+            continue
+        h = c[k] / 2
+        a = b = k
+        while a > 0 and c[a - 1] >= h:
+            a -= 1
+        while b < len(c) - 1 and c[b + 1] >= h:
+            b += 1
+        ta = a - (c[a] - h) / (c[a] - c[a - 1]) if a > 0 else a - 0.5
+        tb = b + (c[b] - h) / (c[b] - c[b + 1]) if b < len(c) - 1 else b + 0.5
+        xs.append((x0 + i + 0.5) / s)
+        tops.append((y0 + ta + 0.5) / s)
+        bots.append((y0 + tb + 0.5) / s)
+    x = np.array(xs)
+    w = np.exp(-((x[:, None] - x[None, :]) ** 2) / (2 * 2.0 ** 2))
+    w /= w.sum(1, keepdims=True)
+    return x, w @ np.array(tops), w @ np.array(bots)
+
+
+def draw_creases(img: np.ndarray, edges: tuple[np.ndarray, np.ndarray, np.ndarray]) -> np.ndarray:
+    """`img` (a Head_AO level, uint8) with both crease boxes cleared to white and the crease drawn at CREASE's grey in
+    the left box and mirrored about CREASE's axis in the right one: coverage from four samples across each texel
+    column and the exact span down it. The last 5 units at each end narrow to a point, but never below 2 texels at
+    this size: some texel of every column is then fully inside and reaches the crease's step (a softer texel, under
+    93% coverage, lands on the next step up and is lost). At 256 and less a texel is either in the crease or not, and
+    1.1 texels is enough."""
+    box, axis, grey = CREASE
+    s = img.shape[0] / 256
+    out = img.astype(np.float32)
+    x0, y0, x1, y1 = (int(round(v * s)) for v in box)
+    out[y0:y1, x0:x1] = 255
+    out[y0:y1, int(round((2 * axis - box[2]) * s)):int(round((2 * axis - box[0]) * s))] = 255
+    x, top, bot = edges
+    ys = np.arange(img.shape[0], dtype=np.float32) + 0.5
+    for mirror in (False, True):
+        cx = 2 * axis - x[::-1] if mirror else x
+        ct, cb = (top[::-1], bot[::-1]) if mirror else (top, bot)
+        for col in range(int(np.floor(cx[0] * s)), int(np.ceil(cx[-1] * s))):
+            cov = np.zeros_like(ys)
+            for f in (0.125, 0.375, 0.625, 0.875):
+                xu = (col + f) / s
+                if xu < cx[0] or xu > cx[-1]:
+                    continue
+                t, b = np.interp(xu, cx, ct) * s, np.interp(xu, cx, cb) * s
+                taper = np.clip(min(xu - cx[0], cx[-1] - xu) / 5.0, 0, 1)
+                mid, half = (t + b) / 2, max((b - t) / 2 * np.sqrt(taper), 0.55 if s <= 1 else 1.0)
+                cov += np.clip(np.minimum(ys - (mid - half) + 0.5, (mid + half) - ys + 0.5), 0, 1) / 4
+            if s <= 1:
+                cov = (cov >= 0.5).astype(np.float32)
+            out[:, col] = np.minimum(out[:, col], 255 - cov * (255 - grey))
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def face_ao_levels(up: np.ndarray) -> list[np.ndarray]:
+    """Head_AO's mip chain with the creases redrawn (draw_creases) on every level of 256 and more; the smaller levels
+    are halved from the 256 one, where the crease is about a texel and its steps no longer show."""
+    edges = crease_edges(up, CREASE[0])
+    levels = [draw_creases(up, edges)]
+    while levels[-1].shape[0] > 256:
+        levels.append(draw_creases(np.clip(_half(levels[-1].astype(np.float32)) + 0.5, 0, 255).astype(np.uint8), edges))
+    return levels[:-1] + mips_plain(levels[-1])
 
 
 def find_blush(img: np.ndarray) -> tuple[np.ndarray, int]:
@@ -544,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
                     return f"{path.name}: not the measured size; left to the mip pass"
                 # the eyelid creases are one- to two-texel strokes: left smooth, not cut into blobs
                 up = face_up(img, FACE_AO[2], strokes=True)[..., 0]
-                write(t, mips_plain(up), out / path.name, a.quality)
+                write(t, face_ao_levels(up), out / path.name, a.quality)
                 return f"{path.name} at {up.shape[1]}"
             if img.ndim != 3 or img.shape[:2] != (FACE[2], FACE[2]):
                 return f"{path.name}: {img.shape[1]}x{img.shape[0]}, not the measured size; left to the mip pass"
