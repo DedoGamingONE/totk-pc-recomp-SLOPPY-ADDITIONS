@@ -25,7 +25,15 @@ def main():
 
     menu = (source / "runtime/ui/menu.cpp").read_text(encoding="utf-8")
     start = menu.index("static void reset_all(void) {")
-    end = menu.index("// A button's result", start)
+    # The function ends at the brace that closes its opening one.
+    depth, end = 0, None
+    for i in range(menu.index("{", start), len(menu)):
+        depth += {"{": 1, "}": -1}.get(menu[i], 0)
+        if depth == 0:
+            end = i + 1
+            break
+    if end is None:
+        raise RuntimeError("could not isolate menu reset_all")
     body = menu[start:end].strip()
     if not body.endswith("}"):
         raise RuntimeError("could not isolate menu reset_all")
