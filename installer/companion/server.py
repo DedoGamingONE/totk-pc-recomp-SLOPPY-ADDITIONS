@@ -80,6 +80,7 @@ class App:
         self.started = time.monotonic()
         self.last_client = None   # monotonic time the last window disconnected; None while one is connected or never
         self.ever_connected = False
+        self.connections = 0      # event streams opened so far: a window that loaded the page opens one
         self.httpd = None
         self.opener = None        # callable(page) that opens a new window; set by __main__
         self.data = {}            # per-page caches and state
@@ -255,6 +256,7 @@ def _handler(app):
             with app.lock:
                 app.clients.append(q)
                 app.ever_connected = True
+                app.connections += 1
                 app.last_client = None
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')

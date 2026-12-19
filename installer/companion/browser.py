@@ -5,7 +5,8 @@ Search order: TOTK_COMPANION_BROWSER (a path; "default" for a tab of the default
 tests and a headless start), then Edge, Chrome, Brave and Chromium. Windows finds them through the App Paths registry
 keys and their standard folders; elsewhere on PATH. Edge is on every Windows 10 20H2 and later and on Windows 11 unless
 the player removed it. Without any of them the page opens in the default browser as a normal tab: everything works
-there, only the window placement is not remembered.
+there, only the window placement is not remembered. When the app window starts but never loads the page (a broken or
+stuck browser), __main__.APP_FALLBACK seconds later the page opens in the default browser as well.
 """
 import os
 import shutil
@@ -72,10 +73,12 @@ def app_args(exe, url, profile_dir, rect):
     return args
 
 
-def open_window(url, profile_dir, rect):
-    """Open url; returns how: 'app', 'tab' or 'none'."""
+def open_window(url, profile_dir, rect, note=lambda msg: None):
+    """Open url; returns how: 'app', 'tab' or 'none'. note(text) hears what was tried (never the url: it holds the
+    token)."""
     exe = find()
     if exe == 'none':
+        note('browser: none (TOTK_COMPANION_BROWSER=none), no window opened')
         return 'none'
     if exe != 'default':
         kw = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
@@ -85,11 +88,23 @@ def open_window(url, profile_dir, rect):
             kw['start_new_session'] = True
         try:
             Path(profile_dir).mkdir(parents=True, exist_ok=True)
-            subprocess.Popen(app_args(exe, url, profile_dir, rect), **kw)
+            proc = subprocess.Popen(app_args(exe, url, profile_dir, rect), **kw)
+            note(f'browser: app window with {exe} (pid {proc.pid}), window {rect[2]}x{rect[3]} at {rect[0]},{rect[1]}')
             return 'app'
-        except OSError:
-            pass
-    return 'tab' if webbrowser.open(url, new=1) else 'none'
+        except OSError as e:
+            note(f'browser: {exe} did not start ({e}); trying the default browser')
+    return open_tab(url, note)
+
+
+def open_tab(url, note=lambda msg: None):
+    """Open url in the default browser; 'tab' or 'none'."""
+    try:
+        ok = webbrowser.open(url, new=1)
+    except Exception as e:   # webbrowser raises what its browser classes raise
+        note(f'browser: the default browser did not open ({type(e).__name__}: {e})')
+        return 'none'
+    note('browser: a tab of the default browser' if ok else 'browser: no default browser opened the page')
+    return 'tab' if ok else 'none'
 
 
 def raise_window(title_prefix):

@@ -21,7 +21,14 @@ window. Closing the window ends the companion about half a minute later.
 The companion opens as an app window of a Chromium-family browser: Microsoft Edge on Windows (part of Windows 10 and
 11), else Chrome, Brave or Chromium. It uses its own browser profile, under the companion's data folder, so it never
 sees your browsing data and your browser never sees it. Without any of those browsers it opens as a tab of your default
-browser: every page works there, only the window position is not remembered.
+browser: every page works there, only the window position is not remembered. When the app window starts but has not
+loaded the page 20 seconds later (a broken or removed Edge, a browser stuck on the companion's profile), the page opens
+in your default browser as well.
+
+If the companion still does not appear, look at `companion.log` in its data folder (below): each start writes the page,
+the browser it picked and how the window opened, and an error with its details. A start that fails shows a message box
+naming that file. To skip the app window, set the user variable `TOTK_COMPANION_BROWSER` to `default` (for example
+`setx TOTK_COMPANION_BROWSER default` in a Command Prompt) and start the companion again.
 
 It remembers where you put the window and how large it was. If that place is gone at the next start (the monitor was
 unplugged, the resolution dropped) the window opens in the middle of the main monitor instead. On Linux the window
@@ -264,7 +271,7 @@ know are left out, since a mod's or tool's entry can hold a path.
 ## Data it keeps
 
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
-(`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
+(`$XDG_STATE_HOME`). `companion.log` (what each start did, without the token), `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
 (the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` and
 `map-legacy\` (map choices, your marks and kept copies of imported old-map files), `zgw-wiki\` (the ZGW wiki
 copied from your ZGW app, only when you chose one), `tmp\` (copies while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.

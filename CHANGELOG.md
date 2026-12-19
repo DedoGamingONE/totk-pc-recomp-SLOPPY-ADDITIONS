@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **The TotK Companion** opens in your default browser when its app window starts but never shows the page,
+  instead of leaving nothing on screen. Each start writes `companion.log` in the companion's data folder, and a
+  start that fails shows a message naming it.
+
 - **Recomp no-cel-shading changes for ZGW's Zelda** are now on for everyone with ZGW, as a folder mod or a `.tkcl`
   archive. The setup makes them on your PC from your own ZGW files. Zelda's skin loses the lines and highlights
   painted for the cel look, and her face, eyes and nails are redrawn sharper. Both eyelid creases are one solid

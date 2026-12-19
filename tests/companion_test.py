@@ -224,6 +224,56 @@ class BrowserTest(unittest.TestCase):
                 self.assertEqual(browser.find(), 'none')
 
 
+class StartTest(unittest.TestCase):
+    """__main__.main as pythonw runs it: what it did lands in companion.log, a browser that starts but never loads the
+    page leads to the default browser, and a failure is logged and reported instead of vanishing."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = Path(self.tmp.name) / 'state'
+        self.env = mock.patch.dict(os.environ, {paths.ENV_HOME: str(self.state)})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def log_text(self):
+        from installer.companion import log
+        return log.path(self.state).read_text(encoding='utf-8')
+
+    def test_app_window_that_never_loads_falls_back_to_a_tab(self):
+        from installer.companion import __main__ as start, browser
+        # A real program that exits at once without loading anything, standing in for a broken browser.
+        opened = []
+        with mock.patch.dict(os.environ, {browser.ENV: sys.executable}), \
+                mock.patch.object(browser, 'app_args', lambda exe, url, d, r: [str(exe), '-c', 'pass']), \
+                mock.patch.object(browser.webbrowser, 'open', lambda url, new=0: opened.append(url) or True), \
+                mock.patch.object(start, 'APP_FALLBACK', 0.3), \
+                mock.patch.object(server.App.__init__, '__defaults__', (None, None, 20, 1.5)):
+            self.assertEqual(start.main(['--new', '--install', self.tmp.name]), 0)
+        self.assertEqual(len(opened), 1)
+        self.assertIn('#/home', opened[0])
+        text = self.log_text()
+        self.assertIn('browser: app window with', text)
+        self.assertIn('did not load the page', text)
+        self.assertIn('browser: a tab of the default browser', text)
+        self.assertIn('stopped: no window ever loaded the page', text)
+        self.assertNotIn('?t=', text, 'the log never holds the token')
+
+    def test_failure_is_logged_and_reported(self):
+        from installer.companion import __main__ as start
+        boom = mock.Mock(side_effect=RuntimeError('no socket today'))
+        with mock.patch.object(server, 'App', boom), mock.patch('sys.stderr') as err:
+            self.assertEqual(start.main(['--new']), 1)
+        said = ''.join(c.args[0] for c in err.write.call_args_list)
+        self.assertIn('could not start', said)
+        self.assertIn('RuntimeError: no socket today', said)
+        text = self.log_text()
+        self.assertIn('the companion stopped', text)
+        self.assertIn('Traceback', text)
+
+
 class ShortcutTest(unittest.TestCase):
     def test_command_needs_the_kit(self):
         from installer import shortcuts
