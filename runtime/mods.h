@@ -29,6 +29,8 @@ typedef enum {
     MOD_BAD_NAME,       // its folder name holds '|', the separator of the order keys
     MOD_MERGE_LATER,    // .tkcl archive not prepared yet, or the merge of the enabled archives (build-cache/mods-merged)
                         // is missing or for another mod list or order
+    MOD_PACKED,         // a .zip, .7z or .rar file: the port reads only unpacked folders and .tkcl files, so it is
+                        // listed only to tell the player to unpack it
 } ModProblem;
 
 // The prepared archive owns the option metadata. The menu edits the selection for the next start.
@@ -81,6 +83,8 @@ typedef struct {
     char patch[2048];                       // UTF-8 path of the patch's RomFS root; "" none
     char patch_id[64], patch_label[128];    // its folder name under mod-patches/ and its menu text
     int patch_state;                        // MOD_PATCH_*
+    int patch_cel_off;                      // patch.txt when=cel_off: served only when cel shading is off at start
+    int patch_idle;                         // patch_cel_off and cel shading was on at start: not served this run
     uint32_t patched;                       // romfs.c: this mod's files its patch serves in their place
 } ModInfo;
 

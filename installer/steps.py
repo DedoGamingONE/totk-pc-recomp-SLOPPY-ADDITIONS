@@ -1419,44 +1419,79 @@ class Extract(Step):
 # ---- 3b. merge_mods (native .tkcl merger via totk_tkmerge)
 
 
-# ---- 3b. ZGW clean skin (opt-in, a mod patch)
+# ---- 3b. Recomp no-cel-shading changes for ZGW's Zelda (on when ZGW is found, a mod patch)
 
 ZGW_SKIN_PATCH = 'zgw-clean-skin'   # its folder under mod-patches/ and its id in mod_patches_off
-ZGW_SKIN_LABEL = 'ZGW clean skin'
+ZGW_SKIN_LABEL = "Recomp no-cel-shading changes for ZGW's Zelda"   # the Mods tab's text (patch.txt label=)
 ZGW_SKIN_MOD = 'ZGW Clean Skin'     # where setups before the mod patches wrote it; removed when it holds the stamp
 ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
 ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
 ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'txtg.py', 'imgops.py')
 
 
-def zgw_skin_setting(dest):
-    """The texture size totk.ini's zgw_clean_skin asks for: 2048 for 1/on/yes/true/2048, 4096 for 4096, else None
-    (also when the key is missing). The key is read in any section, as the game reads totk.ini."""
-    try:
-        text = (dest / 'totk.ini').read_text(encoding='utf-8', errors='replace')
-    except OSError:
+def zgw_skin_setting(dest, choice=None):
+    """The texture size the patch is made at, or None for no patch. On unless totk.ini's zgw_clean_skin is 0 (or
+    off/no/false): 4096 when it is 4096, else 2048, also without the key. choice is the setup's switch (--zgw-skin,
+    the Options & details tick box): 'off' makes none, 'on' makes one even when totk.ini says 0, at 4096 when it says
+    4096; None leaves it to totk.ini."""
+    value = ini.zgw_skin_value(dest)
+    if choice == 'off' or (choice is None and value in ini.ZGW_SKIN_OFF):
         return None
-    value = None
-    for line in text.splitlines():
-        m = re.match(r'^\s*(?:totk_)?zgw_clean_skin\s*=\s*(\S*)', line, re.IGNORECASE)
-        if m:
-            value = m.group(1).lower()
-    if value in ('1', 'on', 'yes', 'true', '2048'):
-        return 2048
-    return 4096 if value == '4096' else None
+    return 4096 if value == '4096' else 2048
+
+
+def zgw_skin_choice(ctx):
+    return getattr(getattr(ctx, 'options', None), 'zgw_skin', None)
+
+
+def zgw_skin_save_choice(dest, choice):
+    """Write the setup's switch into totk.ini ([mods] zgw_clean_skin), so later runs without it (updates, the game's
+    rebuild) keep it: 0 for off; for on, 1 unless the key already asks for 1 or more (4096 stays)."""
+    if choice not in ('on', 'off'):
+        return
+    value = ini.zgw_skin_value(dest)
+    if choice == 'on' and value is not None and value not in ini.ZGW_SKIN_OFF:
+        return
+    path = dest / 'totk.ini'
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return
+    new = ini.set_key(text, 'zgw_clean_skin', '0' if choice == 'off' else '1', section='mods')
+    if new != text:
+        path.write_text(new, encoding='utf-8', newline='\n')
 
 
 def zgw_skin_source(dest):
-    """The enabled folder mod of <dest>/mods that ships ZGW's skin (romfs/TexToGo/<ZGW_SKIN_FILE>), or None."""
+    """(the mod's name in <dest>/mods, a folder holding its romfs/) of the enabled mod that ships ZGW's skin
+    (romfs/TexToGo/<ZGW_SKIN_FILE>), or None: a folder mod first, else an enabled .tkcl archive through its prepared
+    merge (the prepared= line of build-cache/mods-merged/merge.stamp, which runtime/mods.c reads the same way), so ZGW
+    as a .tkcl gets the patch too. The name is patch.txt's target=."""
     mods = dest / 'mods'
     _, disabled, _ = merge.read_ini_mods(dest)
     try:
-        names = sorted(p.name for p in mods.iterdir() if p.is_dir())
+        entries = sorted(mods.iterdir(), key=lambda p: p.name)
     except OSError:
         return None
-    for name in names:
-        if name != ZGW_SKIN_MOD and name not in disabled and (mods / name / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file():
-            return mods / name
+    for p in entries:
+        if (p.is_dir() and p.name != ZGW_SKIN_MOD and p.name not in disabled
+                and (p / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file()):
+            return p.name, p
+    prepared = {}
+    try:
+        for line in merge.stamp_path(dest).read_text(encoding='utf-8', errors='replace').splitlines():
+            if line.startswith('prepared=') and '\t' in line:
+                name, pid = line[len('prepared='):].split('\t', 1)
+                prepared[name] = pid.strip()
+    except OSError:
+        return None
+    for p in entries:
+        pid = prepared.get(p.name)
+        if (p.is_file() and p.name.lower().endswith('.tkcl') and p.name not in disabled and pid
+                and merge.is_prepared(dest, pid)):
+            folder = merge.prepared_dir(dest, pid)
+            if (folder / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file():
+                return p.name, folder
     return None
 
 
@@ -1471,12 +1506,13 @@ def zgw_skin_set_order(dest, order):
         path.write_text(new, encoding='utf-8', newline='\n')
 
 
-def mod_patch_text(target, label, made, source):
-    """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text and one
-    source line per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256.
-    The game uses the patch only while every source file is unchanged."""
+def mod_patch_text(target, label, made, source, when=None):
+    """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text, the
+    condition the game uses it under (when=cel_off: only when the game starts with cel shading off) and one source line
+    per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256. The game uses
+    the patch only while every source file is unchanged."""
     lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
-             f'target={target}', f'label={label}']
+             f'target={target}', f'label={label}'] + ([f'when={when}'] if when else [])
     root = made / 'romfs'
     for f in sorted(p for p in root.rglob('*') if p.is_file()):
         rel = f.relative_to(root).as_posix()
@@ -1487,23 +1523,26 @@ def mod_patch_text(target, label, made, source):
 
 
 class ZgwSkin(Step):
-    """ZGW's skin for Zelda without its painted anatomy lines, made from the player's own ZGW files by
-    tools/zgw_skin.py into the mod patch mod-patches/zgw-clean-skin, which the game loads directly above ZGW (the Mods
-    tab has its switch). Off unless totk.ini has zgw_clean_skin = 1 (or 4096 for 4096 textures); the setup lists no
-    switch for it. Without an enabled ZGW folder mod, or with the key off, the step removes the patch (only one holding
-    its stamp). It also removes mods/ZGW Clean Skin, where earlier setups wrote it, when that folder holds the stamp.
+    """The recomp no-cel-shading changes for ZGW's Zelda: her ZGW skin, face, eyes and nails fitted to the port's
+    lighting with cel shading off (tools/zgw_skin.py), made from the player's own ZGW files into the mod patch
+    mod-patches/zgw-clean-skin, which the game loads directly above ZGW when it starts with cel shading off (patch.txt
+    when=cel_off; the Mods tab has its switch). The model and textures it starts from are the ZGW team's work. On whenever an enabled ZGW folder mod is found, unless the setup's
+    tick box (--zgw-skin off) or totk.ini's zgw_clean_skin = 0 turns it off; zgw_clean_skin = 4096 makes 4096x4096
+    textures (zgw_skin_setting). Without an enabled ZGW folder mod, or switched off, the step removes the patch (only
+    one holding its stamp). It also removes mods/ZGW Clean Skin, where earlier setups wrote it, when that folder holds the stamp.
     The same tool still writes a standalone mod folder for use outside this game (tools/zgw_skin.py --out). Optional:
     a failure warns and leaves the game as it was."""
 
     id = 'zgw_skin'
 
     def key(self, ctx):
-        size, source = zgw_skin_setting(ctx.dest), zgw_skin_source(ctx.dest)
-        if not size or not source:
+        size, found = zgw_skin_setting(ctx.dest, zgw_skin_choice(ctx)), zgw_skin_source(ctx.dest)
+        if not size or not found:
             return 'off'
+        target, source = found
         tex = source / 'romfs' / 'TexToGo'
         files = sorted(tex.glob('ZeldaV3_*.txtg'))
-        return fingerprint('zgw-skin-2', size, source.name, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
+        return fingerprint('zgw-skin-3', size, target, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
                            *(f'{f.name}:{f.stat().st_size}' for f in files), file_sha256(tex / ZGW_SKIN_FILE))
 
     def current(self, ctx, record):
@@ -1527,10 +1566,11 @@ class ZgwSkin(Step):
 
     def run(self, ctx):
         dest = ctx.dest
-        size, source = zgw_skin_setting(dest), zgw_skin_source(dest)
-        if not size or not source:
+        size, found = zgw_skin_setting(dest, zgw_skin_choice(ctx)), zgw_skin_source(dest)
+        if not size or not found:
             self.remove_output(ctx)
             return {}
+        target, source = found
         out = dest / 'mod-patches' / ZGW_SKIN_PATCH
         if out.exists() and not (out / ZGW_SKIN_STAMP).is_file():
             ctx.reporter.warning('warn.zgw_skin_failed', code='-', log=f'{out} is a folder of yours; left as it is')
@@ -1543,7 +1583,7 @@ class ZgwSkin(Step):
             remove(work)
             ctx.reporter.warning('warn.zgw_skin_failed', code=code, log=str(log))
             return {}
-        (work / 'patch.txt').write_text(mod_patch_text(source.name, ZGW_SKIN_LABEL, work, source), encoding='utf-8',
+        (work / 'patch.txt').write_text(mod_patch_text(target, ZGW_SKIN_LABEL, work, source, when='cel_off'), encoding='utf-8',
                                         newline='\n')
         (work / ZGW_SKIN_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
         self.remove_output(ctx)   # the patch it replaces, and the mod folder earlier setups wrote
@@ -1964,6 +2004,19 @@ class Lift(Step):
             if m:
                 rep.progress('lift', 'emit', int(m.group(1)), int(m.group(2)), 'chunks')
 
+        # The plugin round below compiles and links a whole totk.exe and runs it, after the emit has reached its last
+        # chunk. Without phases of their own the window showed "Writing C code N/N" for all of it: minutes on a Steam
+        # Deck, which players took for a hang (#127). The compile reports Ninja's objects as the Compile step does.
+        linked = [False]
+
+        def parse_compile(line):
+            m = NINJA_LINE.match(line)
+            if m and not linked[0]:
+                rep.progress('lift', 'plugins_compile', int(m.group(1)), int(m.group(2)), 'objects')
+            elif line.startswith('compile: '):   # build_game.py's summary: the link comes next
+                linked[0] = True
+                rep.progress('lift', 'plugins_link', force=True)
+
         # The code cheats of the mods' cheat files and the mods' ExeFS patch files become patch sets and data writes
         # (tools/cheats.py, tools/exefs_patches.py); their status files tell the runtime what the build has. Both are
         # the player's downloads, so files the tools refuse cost those cheats or patches, not the install: the game is
@@ -2014,8 +2067,12 @@ class Lift(Step):
                 code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', lift_patches] + listed,
                                      parse)
                 if not code:
-                    code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen))
+                    linked[0] = False
+                    rep.progress('lift', 'plugins_compile', force=True)
+                    code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
+                                         parse_compile)
                 if not code:
+                    rep.progress('lift', 'plugins_run', force=True)
                     # the service run's totk.exe loads its DLLs from its own folder, as the installed one does
                     for dll in layout.dlls:
                         replace_file(dll, ctx.temp / 'build' / dll.name)
@@ -2176,7 +2233,7 @@ class Compile(Step):
 
 # ---- 6a. RomFS patches
 
-ROMFS_PATCH_TOOLS = ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_icons.py')
+ROMFS_PATCH_TOOLS = ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_icons.py', 'fast_quick_menu.py')
 
 
 class RomfsPatches(Step):
@@ -2352,7 +2409,7 @@ class PcPrompts(Step):
 
     def key(self, ctx):
         layout = ctx.layout
-        tools = [layout.tools / n for n in ('make_romfs_patches.py', 'ultrawide_layout.py', 'button_icons.py')]
+        tools = [layout.tools / n for n in ROMFS_PATCH_TOOLS]
         return fingerprint('pc-prompts-1', ctx.keys['extract'], *tools, bind_lines(ctx.dest))
 
     def current(self, ctx, record):
@@ -2693,6 +2750,7 @@ class Cleanup(Step):
             ini.write(dest, ctx.lang, ctx.layout.ini_example, preset=preset_settings, force_preset=force_preset)
         except OSError as e:
             raise InstallError('cleanup.ini_failed', detail=str(e)) from None
+        zgw_skin_save_choice(dest, zgw_skin_choice(ctx))
         ctx.state['lang'] = ctx.lang
         (dest / 'profile').mkdir(exist_ok=True)
         rep.progress('cleanup', 'temp', force=True)
@@ -2770,5 +2828,6 @@ def romfs_problem(romfs, expected):
 
 
 def all_steps():
-    return [Check(), Kit(), Fonts(), Extract(), ZgwSkin(), MergeMods(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
+    # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
+    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), Dlss(), Fsr(), Cleanup()]

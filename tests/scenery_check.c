@@ -34,7 +34,7 @@ static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 
 static const char *const names[SCENERY_COUNT] = {
     "sky_fog", "cave_fog", "indoor_fog", "bloom", "day_light", "night_light", "cave_light", "glow",
-    "cloud_density", "cloud_opacity", "cloud_size", "cloud_speed", "cloud_high",
+    "cloud_density", "cloud_opacity", "cloud_size", "cloud_speed", "cloud_high", "glow_reach",
 };
 
 int main(int argc, char **argv) {

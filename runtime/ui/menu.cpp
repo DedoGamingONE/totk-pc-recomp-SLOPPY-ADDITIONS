@@ -1667,6 +1667,7 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SCENERY_CAVE_LIGHT", UI_MENU_SCENERY_CAVE_LIGHT, 10, 200, UI_MENU_SCENERY_CAVE_LIGHT_DESC, 5,
                "%.0f %%");
     opt_slider("TOTK_SCENERY_GLOW", UI_MENU_SCENERY_GLOW, 25, 300, UI_MENU_SCENERY_GLOW_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SCENERY_GLOW_REACH", UI_MENU_SCENERY_GLOW_REACH, 50, 400, UI_MENU_SCENERY_GLOW_REACH_DESC, 10, "%.0f %%");
 
     opt_group(UI_MENU_GRP_CLOUDS);
     opt_slider("TOTK_SCENERY_CLOUD_DENSITY", UI_MENU_SCENERY_CLOUD_DENSITY, 25, 400, UI_MENU_SCENERY_CLOUD_DENSITY_DESC, 5,
@@ -1714,6 +1715,7 @@ static void tab_lighting(float scale) {
 
     opt_group(UI_MENU_GRP_STYLE);
     opt_toggle("TOTK_CEL_SHADING", UI_MENU_CEL_SHADING, UI_MENU_CEL_SHADING_DESC);
+    opt_slider("TOTK_EYE_LIGHT", UI_MENU_EYE_LIGHT, 0, 200, UI_MENU_EYE_LIGHT_DESC, 10, "%.0f %%");
 
     opt_end();
 }
@@ -2197,8 +2199,10 @@ static bool rows_updates(bool switched_on) {
     case UPDATE_ERROR:
     case UPDATE_UNSUPPORTED: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_FAILED)); break;
     }
-    if (st.state == UPDATE_ERROR || st.state == UPDATE_UNSUPPORTED || (st.full_only && st.error[0]))
+    if (st.state == UPDATE_UNSUPPORTED)
         snprintf(note, sizeof note, "%s", st.error);
+    else if (st.state == UPDATE_ERROR || (st.full_only && st.error[0]))   // update.c: the history of failures
+        snprintf(note, sizeof note, "%.300s (logs/update-fail.log)", st.error);
     opt_text_row("##update_status", menu_text(UI_MENU_UPDATE_STATUS), value, note[0] ? note : nullptr,
                  menu_text(UI_MENU_UPDATE_STATUS_DESC), false);
     // What's new: the changes of every release since the installed one (update.c update_notes), shown whole in the
@@ -2566,6 +2570,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
         {"TOTK_WALK_KEY", UI_MENU_WALK_KEY},
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
+        {"TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
@@ -2593,7 +2598,7 @@ static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
-        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY",
+        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -2639,6 +2644,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
+        {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
@@ -2787,20 +2793,39 @@ static void rows_armor_keys(void) {
     static char note[2][64], lr[2][128], zlzr[2][128], pad_note[2][64];
     static const char *const next_combos[] = {"none", "l+r+dpad_right", "zl+zr+dpad_right"};
     static const char *const back_combos[] = {"none", "l+r+rstick", "zl+zr+rstick"};
+    const char *names[2][3];
     for (int k = 0; k < 2; k++) {
-        const char *pad_key = k ? "TOTK_ARMOR_BACK_PAD" : "TOTK_ARMOR_NEXT_PAD";
         const int last = k ? PAD_RSTICK : PAD_DPAD_RIGHT;
         snprintf(lr[k], sizeof lr[k], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(last));
         snprintf(zlzr[k], sizeof zlzr[k], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
                  binds_pad_label(last));
-        const char *names[3] = {menu_text(UI_MENU_OFF), lr[k], zlzr[k]};
-        opt_choice_list(pad_key, k ? UI_MENU_ARMOR_BACK_PAD : UI_MENU_ARMOR_NEXT_PAD, k ? back_combos : next_combos,
-                        names, 3, k ? UI_MENU_ARMOR_BACK_PAD_DESC : UI_MENU_ARMOR_NEXT_PAD_DESC, -1,
-                        pad_taken(pad_key, pad_note[k], sizeof pad_note[k]));
-        const char *key = k ? "TOTK_ARMOR_BACK_KEY" : "TOTK_ARMOR_NEXT_KEY";
-        binds_key_row(key, k ? UI_MENU_ARMOR_BACK_KEY : UI_MENU_ARMOR_NEXT_KEY,
-                      k ? UI_MENU_ARMOR_BACK_KEY_DESC : UI_MENU_ARMOR_NEXT_KEY_DESC, key_taken(key, note[k], sizeof note[k]));
+        names[k][0] = menu_text(UI_MENU_OFF), names[k][1] = lr[k], names[k][2] = zlzr[k];
     }
+    // The rows are written out with their keys and labels in the call, not in the loop above, so tools/menu_map.py
+    // finds them for docs/settings-menu
+    opt_choice_list("TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD, next_combos, names[0], 3, UI_MENU_ARMOR_NEXT_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_NEXT_PAD", pad_note[0], sizeof pad_note[0]));
+    binds_key_row("TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY, UI_MENU_ARMOR_NEXT_KEY_DESC,
+                  key_taken("TOTK_ARMOR_NEXT_KEY", note[0], sizeof note[0]));
+    opt_choice_list("TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD, back_combos, names[1], 3, UI_MENU_ARMOR_BACK_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_BACK_PAD", pad_note[1], sizeof pad_note[1]));
+    binds_key_row("TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY, UI_MENU_ARMOR_BACK_KEY_DESC,
+                  key_taken("TOTK_ARMOR_BACK_KEY", note[1], sizeof note[1]));
+}
+
+// The first-person camera's key and combo (first_person.c first_person_toggle), shown while this build has it
+static void rows_first_person_keys(void) {
+    if (!first_person_available()) return;
+    static const char *const combos[] = {"none", "l+r+lstick", "zl+zr+lstick"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_LSTICK));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+             binds_pad_label(PAD_LSTICK));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD, combos, names, 3, UI_MENU_FIRST_PERSON_PAD_DESC,
+                    -1, pad_taken("TOTK_FIRST_PERSON_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY, UI_MENU_FIRST_PERSON_KEY_DESC,
+                  key_taken("TOTK_FIRST_PERSON_KEY", note, sizeof note));
 }
 
 static void row_hud_toggle_key(void) {
@@ -3124,6 +3149,7 @@ static void tab_keybinds(float scale) {
     }
     row_world_light_key();
     rows_armor_keys();
+    rows_first_person_keys();
     {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
@@ -3147,6 +3173,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
@@ -3394,6 +3421,7 @@ extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
+extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
 // own their switches. The QOL rows own theirs, so this applies them, every frame the settings changed (cfg_version), so a
@@ -3415,8 +3443,9 @@ static void qol_apply(void) {
     static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
-        // (mods.c descend_apply); otherwise its set stays off whatever the row says
-        const bool usable = strcmp(owned[i].set, "descend") || mods_descend_usable();
+        // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
+        // set stays off whatever the row says
+        const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
         const int set = rt_patch_set(owned[i].set), want = usable && cfg_bool(owned[i].key) ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);
@@ -3555,9 +3584,8 @@ static void tab_gameplay(float scale) {
         opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
     }
     if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
-    // Map travel sets Link down with 1.2.1's raycast and matrix calls (runtime/map_travel.c arrive_locked); 1.4.3's are
-    // not mapped yet, so the row shows on 1.2.1 only
-    if (rt_game_version == 121 && rt_patch_set("map_travel") >= 0)
+    // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
+    if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
@@ -3576,6 +3604,7 @@ static void tab_gameplay(float scale) {
     }
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
     opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
+    opt_toggle("TOTK_FAST_QUICK_MENU", UI_MENU_FAST_QUICK_MENU, UI_MENU_FAST_QUICK_MENU_DESC);
     // how Link walks and how the game is left: gameplay, not a device
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
@@ -3746,6 +3775,7 @@ static void tab_mods(float scale) {
         case MOD_EXEFS_OTHER: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_EXEFS_OTHER)); break;
         case MOD_BAD_NAME: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_BAD_NAME)); break;
         case MOD_MERGE_LATER: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_MERGE_LATER)); break;
+        case MOD_PACKED: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_PACKED)); break;
         default: break;
         }
         int k = snprintf(desc, sizeof desc, menu_text(UI_MENU_MODS_ROW_DESC), m->replaced, m->added);
@@ -3821,7 +3851,8 @@ static void tab_mods(float scale) {
             snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
             bool stale = m->patch_state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            if (opt_toggle_text(pid, label, menu_text(UI_MENU_MODS_PATCH_DESC), m->patch_state == MOD_PATCH_ON) &&
+            const char *desc = menu_text(m->patch_cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            if (opt_toggle_text(pid, label, desc, m->patch_state == MOD_PATCH_ON) &&
                 !stale) {
                 mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
                 opt_save_soon();

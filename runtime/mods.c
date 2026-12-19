@@ -36,11 +36,13 @@
 // its code, which also leaves out the ExeFS patch files the port cannot apply.
 //
 // Mod patches: a fix the setup makes from the player's own copy of a mod (installer/steps.py; the first is ZgwSkin,
-// ZGW's skin without its painted lines) lives beside totk.exe in mod-patches/<id>/, never in the mods folder, so no
+// the recomp no-cel-shading changes for ZGW's Zelda) lives beside totk.exe in mod-patches/<id>/, never in the mods folder, so no
 // reorder, re-merge or mod update moves it below its mod. <id>/patch.txt names the target mod's folder (target=), the
 // menu text (label=) and every file of the target it was made from (source=<RomFS path> TAB <size> TAB <SHA-256>);
 // <id>/romfs holds the files. romfs.c serves them directly above the target while the target is used, the id is not in
-// TOTK_MOD_PATCHES_OFF and every source file still has its size and SHA-256. A target whose files changed (a mod
+// TOTK_MOD_PATCHES_OFF and every source file still has its size and SHA-256. A patch.txt line when=cel_off (ZgwSkin's)
+// limits it further to runs that start with cel shading off (TOTK_CEL_SHADING = 0): the game picks its files once, at
+// start, so a later change of that setting moves the patch in or out at the next start. A target whose files changed (a mod
 // update) keeps its own files until the setup makes the patch again: a patch made for other files is no fix for these.
 // One patch per mod; the menu shows its switch under the mod.
 #include <ctype.h>
@@ -187,6 +189,7 @@ static const char *problem_name(ModProblem p) {
     case MOD_EXEFS_OTHER: return "its ExeFS patches are for another game version";
     case MOD_BAD_NAME: return "its folder name holds '|', which the order list uses; rename the folder";
     case MOD_MERGE_LATER: return "archive waits for a mod merge; the whole mod stays off until merged";
+    case MOD_PACKED: return "a packed archive; unpack it into its own folder in the mods folder";
     default: return "ok";
     }
 }
@@ -436,11 +439,15 @@ static int exefs_check(ModInfo *m, const char *path) {
     return w.unsupported || at.unsupported;
 }
 
-// One mod folder or .tkcl archive of the scan.
+// One mod folder, .tkcl archive or packed archive of the scan. A .zip, .7z or .rar dropped into mods is not read
+// (the port has no unpacker); it gets a row of its own (MOD_PACKED, nothing in it used) so the Mods tab can say to
+// unpack it, where it would otherwise be left out without a word.
 static int scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     const char *disabled = ctx;
     int is_tkcl = (kind == PLAT_FS_FILE && ends_with_ci(name, ".tkcl"));
-    if (kind != PLAT_FS_DIR && !is_tkcl) return 1;
+    int is_packed = (kind == PLAT_FS_FILE &&
+                     (ends_with_ci(name, ".zip") || ends_with_ci(name, ".7z") || ends_with_ci(name, ".rar")));
+    if (kind != PLAT_FS_DIR && !is_tkcl && !is_packed) return 1;
     if (texpacks_staging(name)) return 1;
     if (nmods == MAX_MODS) {
         rt_log("mods: more than %d entries in %s; the rest are left out", MAX_MODS, dir);
@@ -462,6 +469,11 @@ static int scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         m->kind = MOD_ARCHIVE;
         m->archive_size = size;
         m->problem = strchr(m->name, '|') ? MOD_BAD_NAME : MOD_MERGE_LATER;
+        nmods++;
+        return 1;
+    }
+    if (is_packed) {   // kind 0, no roots: romfs.c, cheats.c and the ExeFS code use only MOD_OK mods
+        m->problem = MOD_PACKED;
         nmods++;
         return 1;
     }
@@ -1032,6 +1044,7 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         size_t len = end ? (size_t)(end - line) : strlen(line);
         if (len && line[len - 1] == '\r') len--;
         if (len > 6 && !memcmp(line, "label=", 6)) snprintf(label, sizeof label, "%.*s", (int)(len - 6), line + 6);
+        if (len == 12 && !memcmp(line, "when=cel_off", 12)) m->patch_cel_off = 1;
         if (len > 7 && !memcmp(line, "source=", 7)) {
             sources++;
             if (same && !patch_source_same(m->romfs, line + 7, len - 7)) {
@@ -1049,6 +1062,9 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     m->patch_state = !sources || !same                            ? MOD_PATCH_STALE
                    : listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name) ? MOD_PATCH_OFF
                                                                   : MOD_PATCH_ON;
+    m->patch_idle = m->patch_cel_off && cfg_bool("TOTK_CEL_SHADING");
+    if (m->patch_idle && m->patch_state == MOD_PATCH_ON)
+        rt_log("mods: patch %s: made for cel shading off, which is on at start; not used this run", name);
     rt_log("mods: patch %s for %s: %s (%d source files)", name, m->name,
            m->patch_state == MOD_PATCH_ON ? "on" : m->patch_state == MOD_PATCH_OFF ? "switched off"
                                                                                  : "made from other files; not used",

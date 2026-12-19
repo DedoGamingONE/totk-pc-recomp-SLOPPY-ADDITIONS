@@ -638,7 +638,9 @@ static int init_hwrt(VkCtx *c) {
         {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {4, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {5, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}};
-    VkDescriptorSetLayoutBinding b_tr0[7] = {
+    VkDescriptorSetLayoutBinding b_tr0[8] = {
+        // the G-buffer's class target, by which the occlusion rays know a character and its hair
+        {7, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {6, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
         {1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
@@ -660,7 +662,7 @@ static int init_hwrt(VkCtx *c) {
                                               .bindingCount = 6, .pBindings = b_comp};
     VkDescriptorSetLayoutCreateInfo d_tr0 = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                              .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                             .bindingCount = 7, .pBindings = b_tr0};
+                                             .bindingCount = 8, .pBindings = b_tr0};
     VkDescriptorSetLayoutCreateInfo d_den = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                              .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                              .bindingCount = 6, .pBindings = b_den};
@@ -1285,18 +1287,24 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_trace);
     VkDescriptorSet tr_sets2[2] = {vk_rt_scene_tlas_set(), vk_rt_mat_set()};
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 1, 2, tr_sets2, 0, NULL);
-    VkDescriptorImageInfo ii_tr[4] = {
+    // The class target (hwrt_trace.comp u_class), or the depth view in its place with mode bit 4 clear: under hardware
+    // MSAA or when the G-buffer pass left the slot out (vk_scene_normal_view checks)
+    VkImageView class_view = vk_scene_normal_view(&j->obj_id, &j->scene);
+    VkDescriptorImageInfo ii_tr[5] = {
         {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
         {VK_NULL_HANDLE, H.raw_view, VK_IMAGE_LAYOUT_GENERAL},
         // 10D: the hit albedo. Bound to the depth view when the G-buffer has no albedo target; alpha.z's bit 1 is 0
         // then and the shader never samples it.
         {H.near_samp, alb_view ? alb_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
-        {VK_NULL_HANDLE, H.lvis_view, VK_IMAGE_LAYOUT_GENERAL}};
+        {VK_NULL_HANDLE, H.lvis_view, VK_IMAGE_LAYOUT_GENERAL},
+        {H.near_samp, class_view ? class_view : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
     VkDescriptorBufferInfo bi_tr[3] = {
         {H.rt_uv_buf, 0, (VkDeviceSize)build_tris * 48ull},
         {H.tri_meta_buf, 0, (VkDeviceSize)build_tris * 4ull},
         {H.stats_buf, 0, HWRT_STATS_BYTES}};
-    VkWriteDescriptorSet w_tr[7] = {
+    VkWriteDescriptorSet w_tr[8] = {
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 7, .descriptorCount = 1,
+         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_tr[4]},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 6, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &ii_tr[3]},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
@@ -1311,12 +1319,12 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
          .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &bi_tr[2]},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_tr[2]}};
-    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 0, 7, w_tr);
+    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 0, 8, w_tr);
     float cone_tan = 0.006f + s.softness * 0.052f;
     const int sky_trace = sky_traced_for(&s);
     H.sky_traced = sky_trace;
     float tr_pc[52] = {
-        j->pc[0], j->pc[1], j->pc[2], (float)s.mode,
+        j->pc[0], j->pc[1], j->pc[2], (float)(s.mode | (class_view ? 4 : 0)),
         cam->sun_world[0], cam->sun_world[1], cam->sun_world[2], cone_tan,
         (float)H.hw, (float)H.hh, (float)W, (float)Hh,
         2.2f, s.shadow_dist, (float)(H.frame_idx & 63u), (float)s.debug,

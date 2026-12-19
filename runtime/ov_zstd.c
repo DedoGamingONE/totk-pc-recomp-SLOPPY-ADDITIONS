@@ -21,6 +21,7 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "loadtime.h"
 #include "audio_cat.h"
 
 #if __has_include("patches.h")
@@ -156,6 +157,12 @@ static size_t tracked_decode(Cpu *c, uint64_t dst, uint64_t cap, uint64_t src, u
         if (!n && kern_preempt_pending(c->thread)) kern_host_left(c->thread);
     }
     return r;
+}
+
+void ov_zstd_totals(uint64_t *calls, uint64_t *out, uint64_t *ns) {
+    *calls = __atomic_load_n(&S.calls, __ATOMIC_RELAXED);
+    *out = __atomic_load_n(&S.out, __ATOMIC_RELAXED);
+    *ns = __atomic_load_n(&S.ns, __ATOMIC_RELAXED);
 }
 
 static void count(uint64_t in, uint64_t out, uint64_t ns) {

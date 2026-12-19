@@ -259,6 +259,9 @@ pre-port layout generator; all game-derived temporary data stays under `build/`.
 to check canonical aliases, capped/full fallback, prompt arguments, the missing 16:9 prompts and generation
 deduplication without game files. `tests/romfs_prompts_test.py` checks that two `--background` runs for one folder
 publish it once and that a folder with a manifest is kept.
+A change to the faster quick menus (`tools/fast_quick_menu.py`) passes `python tests\fast_quick_menu_check.py --romfs
+build\extracted\<ver>\romfs --version <ver>` on 1.2.1 and 1.4.3. It edits the ten Sequence modules of your own RomFS
+and reads back what each menu runs; with `--generator` (Python 3.14+) it also checks the overlay's rows.
 `python tests/texpack_scale_test.py --cc <clang> --out build/texpack_scale_test` checks the TexToGo shrinking behind
 **Make a 1440p copy** (`runtime/texpack_scale.c`) on made-up files; `--pack <pack>/RomFS/TexToGo` also runs it over a
 real pack in memory and compares every copy with its source frame by frame.

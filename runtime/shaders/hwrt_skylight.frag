@@ -155,7 +155,8 @@ void main() {
         vis = clamp(vis / max(pc.r.w, 0.15), 0.0, 1.0);
         vis = mix(1.0, vis, clamp(pc.r.w / 0.15, 0.0, 1.0));
         vis = mix(1.0, vis, clamp(pc.p.x, 0.0, 1.0));
-        // An interior keeps the game's own light (the header has the reason)
+        // An interior keeps the game's own light (the header has the reason). Green marks a house's interior; blue
+        // marks a cave's and is left out on purpose, so caves keep the darker look (docs/graphics-suite.md)
         if (pc.g.y > 0.5)
             vis = mix(vis, 1.0, clamp(textureLod(u_interior, (vec2(hc) + 0.5) / vec2(hlim + 1), 0.0).g, 0.0, 1.0));
     }

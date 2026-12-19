@@ -32,6 +32,9 @@ results without flooding its context. Setting names and file formats live in [se
   slow boot eats presses and a run left on a title dialog shows nothing. Its timed line stops those presses when the
   world clock starts; a script without a timed line would carry them into the world. `TOTK_INPUT_RECORD` turns a person's play into
   a script; ask the user to record the repro rather than guessing the button sequence.
+- To look at one exact place, put Link and the free camera there by coordinates with the script lines `TELEPORT` and
+  `CAMERA` (controls.md, "Scripted input") instead of flying or walking there: the result is the same view in every
+  run, also with other games running on the machine.
 - Stick lines take raw axis values from -32767 to 32767 (`runtime/input.c`, script parser): `LSTICK 0 1` is a
   deflection too small to move. Positive y on the left stick walks forward, away from the camera. To see the player
   character from the front, walk toward the camera for a moment: `@4500 LSTICK 0 -32767 200` turns the character to face the
@@ -84,6 +87,7 @@ its draw count or its targets, not by its number. RenderDoc cannot capture this 
 |---|---|
 | Mean FPS, 1% low and stutter counts for each logged 60-second period and exit remainder | Run `python tools/perf_summary.py --frametime before.log after.log` on comparable runs. Each row covers its own period, which can include loading. |
 | fps, worst frame, render-thread waits, GPU busy time, VRAM, `bound: gpu\|cpu\|pace` | `--env TOTK_TRACE=perf,sched`, then `python tools\perf_summary.py <log> <lo> <hi>` |
+| how long each in-game loading screen takes (save load, fast travel, shrine, respawn) | the `load <n>:` lines (`runtime/loadtime.c`): seconds from the loading fade's opening to the HUD's return, frames presented, RomFS files and bytes read and host zstd time in that span; each also goes to `<profile>/loading-screens.txt`. For the same load each run, `--env TOTK_MAP_TRAVEL_TEST=<x>,<z>` travels there 10 s after Link stands in the world (`runtime/map_travel.c` travel_test) |
 | how long each part of the start takes | `--env TOTK_LOG_TIME=1`: every `[host]` line starts with `+<seconds>` since the first log line (the config read); the gaps between lines are the phases. Off by default, because the log parsers in `tools/` expect the plain `[host] ` prefix |
 | slow frames | count the `perf: slow frame` lines; each names what the render thread was blocked on (pipeline, translation, texture, fence, pacing) |
 | the frame's critical path, by thread and state | `TOTK_CRIT=w<lo>-<hi>` and `TOTK_CRIT_OUT=<absolute path>` with `sched` tracing, then `python tools\crit_path.py <file>` |

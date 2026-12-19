@@ -45,6 +45,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_BYPASS_KEY] = "Bypass grade key", [UI_MENU_CG_BYPASS_KEY_DESC] = "Press this key or mouse button in play or free camera to toggle Bypass grade (A/B) without opening the menu. Delete clears it.",
     [UI_MENU_CG_BYPASS_PAD] = "Bypass grade button", [UI_MENU_CG_BYPASS_PAD_DESC] = "Gamepad button or combo that toggles Bypass grade (A/B) live without opening the menu. totk.ini accepts any combo (color_bypass_pad).",
     [UI_CG_BYPASS_ON] = "Color grade: bypassed (vanilla)", [UI_CG_BYPASS_OFF] = "Color grade: active",
+    [UI_FIRST_PERSON_ON] = "First-person camera: on", [UI_FIRST_PERSON_OFF] = "First-person camera: off",
     [UI_MENU_CG_RESET] = "Reset profile to game default", [UI_MENU_CG_RESET_DESC] = "Resets the active SDR or HDR color grading controls back to vanilla defaults.",
     [UI_MENU_CG_COPY_HDR] = "Copy SDR grading to HDR", [UI_MENU_CG_COPY_HDR_DESC] = "Copies compatible tone and color settings from the SDR profile into the HDR profile.",
     [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
@@ -446,6 +447,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "The game's stylized cel/toon shading on characters, armor, weapons and enemies. "
                                  "Off switches to smooth lighting live without breaking emissions or shadows.",
+    [UI_MENU_EYE_LIGHT] = "Eye highlights",
+    [UI_MENU_EYE_LIGHT_DESC] = "Gives the eyes of characters a highlight and keeps them from going dull in shade. "
+                               "The highlight follows the light around the face: bright by day, faint at night. "
+                               "0 turns it off.",
     [UI_MENU_REFLEX] = "Low Latency",
     [UI_MENU_REFLEX_DESC] = "Reduces system latency. On uses NVIDIA Reflex (VK_NV_low_latency2); On + Boost also keeps NVIDIA GPU clocks high in CPU-bound scenes. Auto uses Reflex on NVIDIA and AMD Anti-Lag 2 (VK_AMD_anti_lag) on AMD. Applies after a restart.",
     [UI_MENU_REFLEX_AUTO] = "Auto",
@@ -618,6 +623,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_NO_DATA] = "Off: the built-in Descend could not store its data in the game's code at start "
                                     "(totk.log says why), so it stays off.",
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Not available: the built-in Descend is built for game versions 1.2.1 and 1.4.3 only.",
+    [UI_DESCEND_PROMPT] = "Descend",
 
     [UI_MENU_COORDS] = "Link coordinates",
     [UI_MENU_COORDS_DESC] = "The live player position (x, y, z) in the top left corner, refreshed five times a second; made for live view support in the updated ZGW companion app map editions. Off hides it.",
@@ -652,6 +658,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_CHEATS] = "Cheats: %d. Switch them on the Cheats tab.",
     [UI_MENU_MODS_CHEATS_FILE] = "Cheats for this game version are read at start from cheats\\%s in this mod.",
     [UI_MENU_MODS_BAD_NAME] = "The folder name contains |, which the mod list uses between names. Rename the folder.",
+    [UI_MENU_MODS_PACKED] = "This is a packed archive (.zip, .7z or .rar), which the game cannot read. Unpack it into "
+                            "a folder of its own in the mods folder, so that romfs sits directly in that folder "
+                            "(mods\\ModName\\romfs), then move the archive out of the mods folder and restart the game. A TKMM .tkcl file "
+                            "is the exception: it goes into mods as it is.",
     [UI_MENU_MODS_MERGE_LATER] = "This .tkcl mod archive is not merged yet, or the mod list changed. The game merges "
                                  "it when it starts next (with a rebuild of a few minutes); until then it stays off.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u of its files carry another game version in their names. The game reads them only "
@@ -693,6 +703,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HIDE_ITEM_SPARKLE] = "Hide item sparkle",
     [UI_MENU_HIDE_ITEM_SPARKLE_DESC] = "Removes the sparkle on items lying on the ground. The items stay where they are "
                                        "and can still be picked up. Applies after a restart.",
+    [UI_MENU_FAST_QUICK_MENU] = "Faster quick menus",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "The d-pad menus for weapons, bows, shields and materials open without their "
+                                     "opening animation. They and the ability wheel close as soon as you let go of the "
+                                     "d-pad. Applies after a restart.",
     [UI_MENU_TAB_TEXPACKS] = "Texture packs",
     [UI_MENU_TP_HD_GROUP] = "4K Texture Pack (HDPacks)",
     [UI_MENU_TP_HD_ON] = "Installed as \"%s\" and on. Requests %llu MiB for textures.",
@@ -1015,6 +1029,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_TOGGLE_PAD_DESC] = "Gamepad button or combo that hides or shows the game HUD, as the key above "
         "does; buttons by position joined with +, Home (guide) included. none by default, so only the key toggles. "
         "Changes while the game runs.",
+    [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
+        "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "First-person camera button",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Gamepad combo that turns the first-person camera on or off, as the key above "
+        "does. The game does not see the combo's buttons while they are held together. Off by default.",
     [UI_MENU_GROUP_GAMEPLAY_TWEAKS] = "Gameplay tweaks",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED] = "Gameplay tweaks",
     [UI_MENU_GAMEPLAY_TWEAKS_ENABLED_DESC] = "Mouse wheel controls for Ultrahand rotation and distance, item and weapon switching, and smooth map zoom.",
@@ -1414,6 +1434,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "mod, whatever the order. Applies at the next start.",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "
+                                   "(Screen tab). It is used only when the game starts with Cel shading off, so "
+                                   "switching Cel shading takes it in or out at the next start.",
     [UI_MENU_MODS_EXEFS_SKIPPED] = "%u of its code patch files (exefs) cannot be applied and are left out: the rest of "
                                    "the mod is used. %s",
     [UI_MENU_MODS_OVERRIDES_FILES] = "%u of its files replace those of %s, which is lower in the list.",
@@ -1470,6 +1493,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHOW_KOROKS] = "Show all Korok seeds", [UI_MENU_NATIVE_SHOW_KOROKS_DESC] = "Displays all Korok seed locations when zoomed in on the map.",
     [UI_MENU_NATIVE_ZONAI_LIMIT] = "Remove Zonai spawn limit", [UI_MENU_NATIVE_ZONAI_LIMIT_DESC] = "Removes the 21-device world spawn limit for Zonai devices.",
     [UI_MENU_NATIVE_BLOOD_MOON] = "Instant Blood Moon", [UI_MENU_NATIVE_BLOOD_MOON_DESC] = "Triggers a Blood Moon on the next world check. Turn off again after it fires.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Zero shield-surf friction", [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Shield surfing loses no speed to friction, with every shield, modded ones included. Slopes, collisions and other forces still act on you.",
     [UI_MENU_NATIVE_ATTACK_SPEED] = "Attack speed", [UI_MENU_NATIVE_ATTACK_SPEED_DESC] = "Multiplies melee attack animation speed (1.5x or 2x).",
     [UI_MENU_NATIVE_DAY_LENGTH] = "Day length", [UI_MENU_NATIVE_DAY_LENGTH_DESC] = "Slows the world clock so days last 2x, 3x or 4x longer (ignored while Time stop is on).",
     [UI_MENU_WORLD_GROUP] = "World",
@@ -1564,6 +1588,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "required.",
     [UI_MENU_SCENERY_GLOW] = "Radiant armor glow",
     [UI_MENU_SCENERY_GLOW_DESC] = "How brightly the Radiant set lights the area around Link. Restart required.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Radiant armor reach",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "How far the Radiant set's light reaches around Link: 200 % lights twice as far. "
+                                        "Restart required.",
     [UI_MENU_GRP_CLOUDS] = "Clouds",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Cloud cover",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "How much of the sky the clouds cover. Restart required.",

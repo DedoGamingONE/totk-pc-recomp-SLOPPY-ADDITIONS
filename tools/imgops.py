@@ -159,7 +159,21 @@ def _extreme(lum: np.ndarray, col: np.ndarray, n: int, pick) -> tuple[np.ndarray
     return lum, col
 
 
-def upscale_crisp(img: np.ndarray, scale: int, edge: float = 24.0) -> np.ndarray:
+def thin_lines(src: np.ndarray, edge: float) -> np.ndarray:
+    """Texels on a line at most two texels wide that differs from its surroundings by more than `edge`: the darkness
+    a 3x3 closing removes, or the brightness a 3x3 opening removes, grown by one texel so the whole line is covered.
+    Such a line has no flat inside for a crisp edge to bound; it is a stroke, and sharpening its two sides separately
+    breaks it into blobs and specks. Returns a float32 0/1 mask of the source's size."""
+    lum = src[..., :3] @ _LUMA if src.shape[2] >= 3 else src[..., 0]
+    hi = np.max(np.stack(_neighbours(lum), 0), 0)
+    lo = np.min(np.stack(_neighbours(lum), 0), 0)
+    closing = np.min(np.stack(_neighbours(hi), 0), 0)
+    opening = np.max(np.stack(_neighbours(lo), 0), 0)
+    m = ((closing - lum) > edge) | ((lum - opening) > edge)
+    return np.max(np.stack(_neighbours(m.astype(np.float32)), 0), 0)
+
+
+def upscale_crisp(img: np.ndarray, scale: int, edge: float = 24.0, strokes: bool = False) -> np.ndarray:
     """Enlarge a painted RGB(A) image by an integer scale, keeping hard colour edges about one output pixel wide.
 
     Lanczos alone draws every edge of the source as a ramp `scale` pixels wide, so a flat shape's outline looks blurred
@@ -169,7 +183,8 @@ def upscale_crisp(img: np.ndarray, scale: int, edge: float = 24.0) -> np.ndarray
     luminance, so the edge follows a smooth curve instead of the source's texel staircase, then steepened and eased
     with a smoothstep. Both colours are colours of the image (taken whole, not per channel), so no new hue appears at
     a corner where three colours meet. Every output pixel stays inside its source texel's 3x3 range: no ringing or
-    halo. Returns float32 of shape (h*scale, w*scale, c)."""
+    halo. With strokes=True, lines at most two texels wide (thin_lines) keep the plain Lanczos enlargement, so a thin
+    painted stroke stays one smooth tapering line. Returns float32 of shape (h*scale, w*scale, c)."""
     src = np.asarray(img, np.float32)
     if src.ndim == 2:
         src = src[..., None]
@@ -191,7 +206,10 @@ def upscale_crisp(img: np.ndarray, scale: int, edge: float = 24.0) -> np.ndarray
     t = t * t * (3 - 2 * t)
     sharp = c_lo + t[..., None] * (c_hi - c_lo)
     # weight: near a hard source edge, and only where the local range is itself an edge rather than noise
-    wgt = (near * np.clip((rng - edge) / edge, 0, 1))[..., None]
+    wgt = near * np.clip((rng - edge) / edge, 0, 1)
+    if strokes:
+        wgt = wgt * (1 - np.clip(resize_up(thin_lines(src, edge), W, H, "cubic"), 0, 1))
+    wgt = wgt[..., None]
     out = up * (1 - wgt) + sharp * wgt
     nb = _neighbours(src)
     smin = np.repeat(np.repeat(np.min(nb, 0), scale, 0), scale, 1)

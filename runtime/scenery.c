@@ -48,6 +48,7 @@ static const char *const setting_names[SCENERY_COUNT] = {
     [SCENERY_CLOUD_SIZE] = "TOTK_SCENERY_CLOUD_SIZE",
     [SCENERY_CLOUD_SPEED] = "TOTK_SCENERY_CLOUD_SPEED",
     [SCENERY_CLOUD_HIGH] = "TOTK_SCENERY_CLOUD_HIGH",
+    [SCENERY_GLOW_REACH] = "TOTK_SCENERY_GLOW_REACH",
 };
 
 const char *scenery_setting_name(int s) { return s >= 0 && s < SCENERY_COUNT ? setting_names[s] : NULL; }
@@ -57,13 +58,13 @@ static const float lo[SCENERY_COUNT] = {
     [SCENERY_SKY_FOG] = 25, [SCENERY_CAVE_FOG] = 0, [SCENERY_INDOOR_FOG] = 0,
     [SCENERY_BLOOM] = 0, [SCENERY_DAY_LIGHT] = 50, [SCENERY_NIGHT_LIGHT] = 10, [SCENERY_CAVE_LIGHT] = 10,
     [SCENERY_GLOW] = 25, [SCENERY_CLOUD_DENSITY] = 25, [SCENERY_CLOUD_OPACITY] = 0, [SCENERY_CLOUD_SIZE] = 25,
-    [SCENERY_CLOUD_SPEED] = 0, [SCENERY_CLOUD_HIGH] = 0,
+    [SCENERY_CLOUD_SPEED] = 0, [SCENERY_CLOUD_HIGH] = 0, [SCENERY_GLOW_REACH] = 50,
 };
 static const float hi[SCENERY_COUNT] = {
     [SCENERY_SKY_FOG] = 400, [SCENERY_CAVE_FOG] = 300, [SCENERY_INDOOR_FOG] = 1,
     [SCENERY_BLOOM] = 300, [SCENERY_DAY_LIGHT] = 200, [SCENERY_NIGHT_LIGHT] = 200, [SCENERY_CAVE_LIGHT] = 200,
     [SCENERY_GLOW] = 300, [SCENERY_CLOUD_DENSITY] = 400, [SCENERY_CLOUD_OPACITY] = 350, [SCENERY_CLOUD_SIZE] = 400,
-    [SCENERY_CLOUD_SPEED] = 400, [SCENERY_CLOUD_HIGH] = 1,
+    [SCENERY_CLOUD_SPEED] = 400, [SCENERY_CLOUD_HIGH] = 1, [SCENERY_GLOW_REACH] = 400,
 };
 
 float scenery_clamp(int s, float v) {
@@ -175,6 +176,10 @@ static const Rule rules[] = {
     {SCENERY_CAVE_LIGHT, CAVE, NULL, "FogColor", "RGB", OP_MUL, 1, 0, 64},
     // Glow: the lights Link's gear gives off (the Radiant set's glow).
     {SCENERY_GLOW, LIGHT, NULL, "LightIntensity", NULL, OP_MUL, 1, 0, 1000},
+    // Glow reach: how far those lights reach. EnvMaskRadius is the lit radius (3, 6 and 12 m for the Radiant set's
+    // three levels); CenterDampLength, the falloff from the centre, grows with it so the light keeps its shape.
+    {SCENERY_GLOW_REACH, LIGHT, NULL, "EnvMaskRadius", NULL, OP_MUL, 1, 0, 200},
+    {SCENERY_GLOW_REACH, LIGHT, NULL, "CenterDampLength", NULL, OP_MUL, 1, 0, 200},
     // Clouds. Density and opacity scale the cloud layer's own numbers and their random ranges. The game draws a
     // cloud texture repeated BaseTexScale times, so bigger clouds divide it.
     {SCENERY_CLOUD_DENSITY, CW, NULL, "Density", NULL, OP_MUL, 1, 0, 16},

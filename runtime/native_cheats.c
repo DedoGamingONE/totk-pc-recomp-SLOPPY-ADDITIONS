@@ -72,11 +72,12 @@ static NativeCheat g_cheats[] = {
     {"always run", "TOTK_CHEAT_ALWAYS_RUN", "native_always_run", "main+0x1D6AEF0", "main+0x23F6448", "default movement is running"},
     {"infinite Zonai duration", "TOTK_CHEAT_ZONAI_DURATION", "native_zonai_duration", "main+0x118E5CC", "main+0x1CCC718", "inf. zonai device duration*"},
     {"infinite food buff timer", "TOTK_CHEAT_BUFF_TIMER", "native_buff_timer", "main+0x9E3B7C", "main+0x3067F4", "inf. food buff timer"},
-    {"free upgrades", "TOTK_CHEAT_FREE_UPGRADES", "native_free_upgrades", "7 sites in main", NULL, "ignore material requirements for upgrades*"},
+    {"free upgrades", "TOTK_CHEAT_FREE_UPGRADES", "native_free_upgrades", "7 sites in main", "7 sites in main", "ignore material requirements for upgrades*"},
     {"show all shrines and caves", "TOTK_CHEAT_SHOW_SHRINES", "native_show_shrines", "main+0xEC206C and 0xD23F60", "main+0x20F6F10 and 0x7362D0", "show all shrine and cave locations"},
     {"show all Korok seeds", "TOTK_CHEAT_SHOW_KOROKS", "native_show_koroks", "main+0xD25670", "main+0x20FC7A4", "show all korok seed locations*"},
     {"no Zonai spawn limit", "TOTK_CHEAT_ZONAI_LIMIT", "native_zonai_limit", "main+0xC6A3CC", "main+0x1C0BA70", "remove 21 zonai device spawn limit"},
     {"instant Blood Moon", "TOTK_CHEAT_BLOOD_MOON", "native_blood_moon", "main+0x280A5D8", "main+0x1FD39CC", "instant bloodmoon"},
+    {"zero shield-surf friction", "TOTK_CHEAT_SHIELD_SURF", "native_shield_surf", "main+0x1D81A68", "main+0x240CBF8", NULL},
 };
 enum { NCHEATS = (int)(sizeof g_cheats / sizeof *g_cheats) };
 static unsigned seen;   // cfg_version of the last frame this table was read

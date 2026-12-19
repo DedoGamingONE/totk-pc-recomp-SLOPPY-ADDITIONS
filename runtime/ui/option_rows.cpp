@@ -839,6 +839,7 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
     if (!editing) {
         int act = draw_option_row(id, label, desc, idle_disp, false);
         char ch = (!locked && !g_ui.drawer.open && ImGui::IsItemFocused()) ? poll_typed_char(allowed_extra) : 0;
+        if (ch == ' ') ch = 0;   // Space is also the keyboard's press: it starts typing without a leading space
         bool open_now = ch != 0 || (act == ROW_ACT_PRESS &&
                                     (pad_opens_edit || !ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)));
         if (!open_now) return act;
@@ -871,6 +872,9 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Backspace) && len > 0) g_ui.editor.text[--len] = 0;
 
+    // Space presses the focused row (ImGui's keyboard activate), which would set the text; on a row that takes
+    // words it typed a space instead, so only Enter, A or a click sets it there
+    if (act == ROW_ACT_PRESS && strchr(allowed_extra, ' ') && ImGui::IsKeyDown(ImGuiKey_Space)) act = ROW_ACT_NONE;
     bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
     if (act != ROW_ACT_PRESS && !enter) return ROW_ACT_NONE;
 

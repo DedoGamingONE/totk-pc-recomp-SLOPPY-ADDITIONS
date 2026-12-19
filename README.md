@@ -23,123 +23,29 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.6.0
+## What's in 1.7.0
 
-**Highlights from 1.4 through 1.6.0** · [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
+[Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-**New in 1.6.0**
-
-- **A new settings menu.** F1 opens 16 pages in four groups, and **Find a setting** (Ctrl+F) takes you straight to
-  any row. [Settings gallery](docs/settings-gallery.md)
-- **Save editor and mod options in the companion.** Edit hearts, stamina, battery, item counts, durability and horse
-  names after a backup, and pick a TKMM mod's options before the game merges it. [TotK Companion](docs/companion.md)
-- **Get around faster.** Travel to any stamp on the map (game 1.2.1), or teleport Link to the free camera.
-- **Big texture packs on game 1.2.1.** The 4K pack with ZGW no longer stops on the title screen, and the extra texture
-  heap reaches 6400 MiB. [Texture packs](docs/mods.md#hd-texture-packs)
-- **ZGW text in every game language,** and experimental hardware ray tracing you pick as Low, Medium or High.
-
-**New in 1.5.2**
-
-- **Lights you place yourself.** Press F3 to set down up to four lights in the world, each with its own colour,
-  brightness, reach and shadows. [Lighting and colour](#lighting-and-colour)
-- **[Temple and castle floors](docs/companion.md#temple-and-castle-floors)** show chests and locks by floor.
-  The world map follows your save’s story, including the Zora sludge, Rito blizzard and sky islands.
-- **[DLSS](#graphics-suite)** keeps the picture steady with dynamic resolution on.
-- **[ZGW text](#zgw-mod-support)** now appears alongside imported Brazilian Portuguese on game 1.2.1.
-
-**New in 1.5.1**
-
-- **Far mountains stop flickering.** Snow on distant peaks no longer flips to rock for single frames.
-  If you added `bind_fast = 0` to `totk.ini` for this issue, you can remove that line.
-- **A complete companion map.** Sharper pictures, every collectible ticked off from your save, quests, outfits and
-  Hero's Path playback. [TotK Companion](docs/companion.md)
-- **A live Fog slider, light beams and camera motion blur,** plus settings for the game's own light, bloom and
-  clouds. [Lighting and colour](#lighting-and-colour)
-- **All 11 menu languages** include the new settings. Setup, the game and Companion now show the
-  release number as `1.5.1`. Test builds also show the branch name.
-
-**New in 1.5.0**
-
-- **[TotK Companion](docs/companion.md)** brings together save backups, mod management, problem reports and
-  a searchable map. Open it from the Start menu or *F1 › General › Open the Companion*.
-- **Explore the map** with Hero's Path, chest locations, marks and optional ZGW data. Import progress from your old map.
-- **Lock focus with F5.** Centre your subject, measure once and reframe without autofocus shifting to the background.
-  [Photo controls](#free-camera-and-photo-mode)
-- **Try sun rays and SDR film effects.** Reflections shimmer less, indirect lighting looks smoother and contact shadows
-  follow the surface more closely. [Lighting and colour](#lighting-and-colour)
-- **Inspect equipment.** The [inventory camera](#inventory-camera) fits long items in frame and follows the selected armour piece.
-- **Capture a problem with Ctrl+F8** or preview a diagnostics ZIP in Companion. [Choose a report](#reporting-a-problem)
-- **Game compatibility** remains unchanged. This is the port's version number. Game update 1.5.0 is unsupported.
-
-**New in 1.4.9**
-
-- **Hide the HUD at any resolution.** F12, the controller combo and the free camera's auto-hide now clear hearts, the
-  map and the button prompts at the game's own resolution too, while the inventory and map menus stay whole.
-- **An inventory camera and a Western button layout.** *F1 › Camera › Inventory camera* frames the item under the
-  cursor on Link (off by default). *Controls › Button layout* adds Western: A on the bottom, attack on the left.
-- **Xbox and PlayStation prompts with ZGW, and more.** Prompts follow *Button prompts* with ZGW installed, geoglyphs
-  no longer flicker, *Image quality › Draw distance* draws scenery further out, and the setup adds Start menu and desktop
-  shortcuts.
-
-**New in 1.4.8**
-
-- **Menu themes, colours and fonts.** The black pyramid is the new default theme; *F1 › General › Menu theme* adds a
-  dark Ryan Keijzer theme and Custom, where you pick every menu colour, save palettes and choose the menu font.
-- **Mouse capture and smoother pacing.** *Controls › Mouse capture* frees the cursor while you play with a gamepad,
-  and 24 upstream v0.5.3 fixes even out frame pacing and harden the caches, swapchain and saves.
-- **Fewer surprises.** No boot crash with many native cheats on, no purple flash when Ascend starts on NVIDIA, and
-  separate mods that change the same files merge on their own.
-
-**New in 1.4.7**
-
-- **See the world through Link's eyes.** *F1 › Camera › First person* mounts the camera on Link's head (game 1.2.1
-  and 1.4.3). The game's camera returns for bow aim, the Purah Pad scope, dialogue, menus, cutscenes and the free
-  camera. [Settings](docs/settings-gallery.md#first-person-camera)
-- **Cloth that keeps up with high frame rates (game 1.4.3).** Capes and clothes move at the right speed above 30 fps.
-  *F1 › Mods › Built-in › Flowing garments* adds softer drape, wind, rain and wet fabric (off by default).
-- **Reflections that respect the material.** Screen-space reflections no longer turn dry, matte ground into a mirror.
-
-**New in 1.4.4 to 1.4.6**
-
-- **Menu in your language.** Menu text in all 11 game
-  languages (Traditional Chinese included), and Brazilian Portuguese game text on 1.2.1 imported from your own 1.4.3 files.
-- **DualSense support.** Adaptive trigger resistance, lightbar colour and the battery level on the
-  [Controls tab](docs/settings-gallery.md#controls). Other controllers are unaffected.
-- **37 native cheats on game 1.2.1.** 23 new ones, from horse stamina and gloom to Korok seeds and day length;
-  [18 work on 1.4.3](#native-cheats). The Ultrahand part limit of 128 now works on 1.4.3 too.
-- **More mods work together.** Pick a `.tkcl` mod's options on the Mods tab and merge loose-folder TKMM mods next to
-  `.tkcl` archives. Mods now merge onto every game language.
-- **Share your frame rate.** **Ctrl+F11** records a 60-second [community benchmark](#community-performance) without
-  usernames, paths or serial numbers.
-- **First start matches your device.** The setup recognises a Steam Deck, ROG Ally, Legion Go, MSI Claw or a desktop
-  GPU class and starts from a tested preset. *Recommended for this PC* returns to it.
-- **Saves get backups.** Automatic commit and start-up snapshots in `save-backup`; Gameplay & saves sets how many stay.
-- **Quiet in the background.** Sound fades out when the window loses focus, and an optional frame cap saves power.
-- **Fixes:** Lightroot reveals without stripes on affected AMD drivers, a smooth companion-map feed, and full texture
-  heap growth with a second code plugin next to ZGW.
+- **Armour sets.** Save outfits and swap them with one key or a controller combo; a set can also go on by itself in
+  the Depths or at night. *F1 › Gameplay & saves* · [Gallery](docs/settings-gallery.md#armor-sets)
+- **Time of day, weather and a Blood Moon sky** on *F1 › Cheats › World*, plus zero shield-surf friction, faster quick
+  menus and 19 more native cheats on game 1.4.3. [Gallery](docs/settings-gallery.md#time-and-weather)
+- **A first-person hotkey, a 1440p copy of the 4K texture pack, faster starts** and the ZGW wiki in the companion.
+  [Texture packs](docs/mods.md#hd-texture-packs)
 
 <details>
-<summary><b>Earlier in 1.4</b>: texture packs, menu backgrounds, 200% volume, faster setup and more</summary>
+<summary><b>Earlier releases</b></summary>
 
-- **Add texture packs from the menu.** [Import a ZIP, 7z or RAR](#texture-packs) and run HDPacks alongside ZGW with **Extra texture heap** at 0.
-- **Put your own picture behind the menu.** Choose an image on [General](#menu-themes-and-backgrounds), then fit, darken or blur it.
-- **Play faster on game 1.2.1.** With ZGW, [measured frame times](#performance) fell by 6–14%. Descend setup at launch took 15 ms, down from 1.6 seconds.
-- **Beat Colgera at 60 fps on game 1.2.1.** The boss turns at the right rate and starts its second phase.
-  The update also fixes shrine floors, Hyrule Castle's floor and the monks' glow.
-- **Adjust master volume up to 200%.** The [Sound tab](docs/settings-gallery.md#sound) keeps separate controls for music, effects and voices.
-- **Find out why Descend is unavailable.** A [greyed-out row](docs/settings-gallery.md#descend-conflicts) names the mod that blocks it.
-- **Try the experimental Linux AppImage.** Untested on real Linux so far; see [Linux (experimental)](#linux-experimental).
-- **Enter exact values.** Click a slider, type a number and press Enter. Display accepts custom game
-  resolutions from 1280×720 to 7680×4320, and Image quality render scales from 25% to 400%.
-- **Fine-tune colour.** Adjust SDR and HDR Chroma separately while keeping hue and brightness steady.
-  Save colour presets and pick them from a list.
-- **Shoot smoother camera moves.** Record and save keyframe paths. Photo mode now keeps blur steady on still
-  shots and eases autofocus past objects that briefly cross the centre.
-- **Spend less time waiting.** On game 1.4.3, setup found functions in about 3 seconds, down from 109.
-  Generating controller prompts took about 30 seconds, down from 150.
-  With unchanged ZGW mods the game code started in 4.8 seconds, down from 7.9.
-- **Fit larger texture packs on game 1.2.1.** More memory is available for textures, distant grass and shadows,
-  with or without ZGW.
+- **[1.6.0](CHANGELOG.md#160--2026-12-18)**: a new 16-page settings menu with **Find a setting**, a save editor in the companion, travel to map stamps and experimental ray tracing.
+- **[1.5.2](CHANGELOG.md#152--2026-12-16)**: lights you place yourself (F3) and temple and castle floors on the companion map.
+- **[1.5.1](CHANGELOG.md#151--2026-12-16)**: far mountains stop flickering, a complete companion map and a live Fog slider.
+- **[1.5.0](CHANGELOG.md#150--2026-12-16)**: the TotK Companion, lock focus (F5) and problem reports (Ctrl+F8).
+- **[1.4.9](CHANGELOG.md#149--2026-12-15)**: hide the HUD at any resolution, the inventory camera and a Western button layout.
+- **[1.4.8](CHANGELOG.md#148--2026-12-14)**: menu themes, colours and fonts, and mouse capture.
+- **[1.4.7](CHANGELOG.md#147--2026-12-14)**: the first-person camera and cloth that keeps up with high frame rates (game 1.4.3).
+- **[1.4.4 to 1.4.6](CHANGELOG.md#146--2026-12-13)**: the menu in 11 languages, DualSense support, 37 native cheats and save backups.
+- **[1.4 to 1.4.3](CHANGELOG.md#143--2026-12-13)**: texture packs from the menu, menu backgrounds, 200% volume and a faster setup.
 
 </details>
 
@@ -148,11 +54,9 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Lighting → Hardware ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 1.6.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.6.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 1.7.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
-Press **Ctrl+F** to search across all 16 pages. The screenshots below follow `main`. Preview [armor sets](docs/settings-gallery.md#armor-sets),
-[time and weather](docs/settings-gallery.md#time-and-weather) and [1440p texture copies](docs/settings-gallery.md#make-a-1440p-copy).
-These features are not included in 1.6.0.
+Press **Ctrl+F** to search across all 16 pages.
 
 | [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
@@ -224,7 +128,9 @@ The following steps apply to Windows.
 from your install's own copy of the setup tools (`build-kit`): usually a few tens of MB, not the whole download. The
 game closes, the setup window installs the update and starts the game again. Turn on *Automatic updates* to have every
 start check and download in the background; the start after a download installs it. *What's new* under *Updates*
-lists the changes of every release since yours, newest first, and the first start after an update points to it.
+lists the changes of every release since yours, newest first, and the first start after an update points to it. When an
+update fails, `logs/update-fail.log` in the game folder says why; attach it (or a Ctrl+F8 problem report, which
+includes it) when you ask for help.
 
 <img src="docs/images/tabs/general.png" width="560" alt="The General page: language, menu background, Companion and Updates">
 
@@ -271,7 +177,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.6.0](#whats-in-160) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.7.0](#whats-in-170) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
@@ -344,7 +250,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Teleport Link to the free camera](docs/settings-gallery.md#teleport-to-the-camera) | Keybinds → Teleport to camera key | both | `T` while flying |
 | [Free camera and photo mode](#free-camera-and-photo-mode) | Camera & photo; Capture button | both | off |
 | [Pipeline profiler](#pipeline-profiler) | `F10` (4th mode) | both | off |
-| [37 native cheats](#native-cheats) | Cheats | 1.2.1 (36 on 1.4.3) | off |
+| [37 native cheats](#native-cheats) | Cheats | both | off |
 | [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | on |
 | [High-frame-rate fixes](#quality-of-life-and-the-ports-fixes) | `totk.ini` | both | on |
 | [ZGW mod support](#zgw-mod-support), converter and Compendium Patcher | Mods | both | — |
@@ -533,15 +439,13 @@ in [docs/settings-menu.md](docs/settings-menu.md), generated from the source. Th
 37 switches built into the port rather than read from a cheat file. Each one replaces game instructions while it is
 on, takes effect at once, and is undone by switching it off or restarting.
 
-**On game 1.2.1 and 1.4.3 (36):** infinite health, stamina, durability, arrows, Zonai devices, food, free shopping,
+**On game 1.2.1 and 1.4.3 (all 37):** infinite health, stamina, durability, arrows, Zonai devices, food, free shopping,
 battery and horse stamina, time stop, no fall damage, stealth, faster weapon charge, comfortable temperature, ignore
 gloom, instant Sage abilities, faster bow charge, quickfire bow, the Master Sword beam at full power, no slipping while
 climbing, faster climbing and swimming, dive boost, higher jumps, always run, endless Zonai device time and food
 effects, all shrines and caves on the map, all Korok seeds on the map, no 21-device Zonai limit, an instant Blood Moon,
-and the **damage multiplier** (2/4/10/30x), **glider speed** (1.5/2/3x), **item pickup multiplier** (2/4/8x),
-**attack speed** (1.5/2x) and **day length** (2/3/4x) selectors.
-
-**On game 1.2.1 only (1 more):** free armour and horse upgrades.
+free armour and horse upgrades, and the **damage multiplier** (2/4/10/30x), **glider speed** (1.5/2/3x), **item
+pickup multiplier** (2/4/8x), **attack speed** (1.5/2x) and **day length** (2/3/4x) selectors.
 
 All are off by default. A mod cheat that does the same thing as a live native switch is hidden on the Cheats tab, so one
 effect has one row. Details: [docs/cheats-native.md](docs/cheats-native.md); mod cheat files: [docs/cheats.md](docs/cheats.md).
@@ -692,6 +596,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 |---|---|---|---|---|---|---|---:|---:|---|
 | NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 52.6 / 50.0 | shader warm-up |
 | NVIDIA GeForce RTX 4070 Ti SUPER | 2560x1440 | AMD Ryzen 7 9800X3D 8-Core Processor (16 threads) | 1.4.7-custom+d5a9c59d / 1.2.1 | Mid-range desktop (100) | off | 4 active (includes ZGW) | 119.9 | 85.1 / 74.1 | scene: location unconfirmed |
+| NVIDIA GeForce RTX 5060 Ti | 2560x1440 | Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Mid-range desktop (100) | off | 3 active (includes ZGW) | 58.7 | 47.6 / 41.7 | scene: location unconfirmed |
 
 </details>
 <!-- BENCH_TABLE_END -->
@@ -705,7 +610,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 - **The game's memory is a hard limit.** A high `output_res` with high `shadow_res`/`shadow_scale` and a large
   `grass_range` can exhaust the memory the game boots with. The fork clamps those combinations so they degrade instead
   of crashing, but the limit is real.
-- **Native cheats:** all 37 work on 1.2.1 and 36 on 1.4.3. Game 1.1.0 lacks the required patches.
+- **Native cheats:** all 37 work on 1.2.1 and 1.4.3. Game 1.1.0 lacks the required patches.
 - **ZGW is per game update.** A merge made for one update will not load on another; `tools/zgw` detects and warns.
 - **ZGW's mimics work on game 1.4.3 since v1.3.5.6** (the ambush crash, and before that the closed chests, are fixed;
   1.2.1 unchanged).
