@@ -265,7 +265,7 @@ The picture smears along the way the camera moved it between two scenes, as film
 ### Sun lens flare
 
 - The game drops its sun lens flare while bit 43 of the environment manager's request word is set; cutscenes set and
-  clear it (ExecuteWmSetDisableLensFlare / ResetDisableLensFlare). The `hide_lens_flare` patch set ORs that bit in
+  clear it (the ExecuteWmSet/ResetDisableLensFlare event actions). The `hide_lens_flare` patch set ORs that bit in
   right after the manager copies its request block each update (recomp/patches-v121.txt, patches-v143.txt).
 - **On:** *Hide lens flare* on the **Lighting** tab (Atmosphere), key `hide_lens_flare` 0|1, live.
 - **Cost:** none; nothing is drawn.
