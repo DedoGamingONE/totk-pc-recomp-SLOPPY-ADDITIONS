@@ -269,6 +269,21 @@ class Creases(unittest.TestCase):
         self.assertTrue(((changed[0] >= 200) & (changed[0] < 288)).all())
         self.assertTrue(np.array_equal(out[100:120, 100:140], img[100:120, 100:140]))
 
+    def test_colour_crease_is_filled_and_brows_stay(self):
+        import zgw_skin
+        img = np.zeros((512, 512, 4), np.uint8)
+        img[..., :3] = (156, 121, 93)
+        img[..., 3] = 255
+        img[60:80, 260:420, :3] = (90, 70, 30)          # brow, far darker: stays
+        x0, y0, x1, y1 = zgw_skin.ALB_CREASE
+        img[104:109, 290:380, :3] = (140, 108, 82)      # the crease, a few levels darker than the skin
+        out = zgw_skin.erase_alb_crease(img)
+        self.assertLessEqual(np.abs(out[100:113, 290:380, :3].astype(int) - (156, 121, 93)).max(), 2)
+        self.assertTrue(np.array_equal(out[60:80, 260:420], img[60:80, 260:420]))
+        outside = np.ones((512, 512), bool)
+        outside[y0 - 24:y1 + 24, x0 - 24:x1 + 24] = False
+        self.assertTrue(np.array_equal(out[outside], img[outside]))
+
 
 class Teeth(unittest.TestCase):
     def head(self, skin, tooth):

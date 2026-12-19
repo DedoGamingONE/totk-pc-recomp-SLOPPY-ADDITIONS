@@ -7,9 +7,9 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
 
 - colour: the chosen stroke groups are filled from the skin around them (a normalised Gaussian fill with a feathered
   edge, which also takes the light rim beside each stroke), the same mask in every variant; then the painted light
-  goes the same way (groups 10 to 12): the highlight ovals on the breasts and what the stroke fill leaves at the
-  collarbones and the breast fold are removed, and the shade painted under the breasts is halved, since the port's
-  lighting, ambient occlusion and ray tracing light those shapes from the mesh;
+  goes the same way (groups 10 to 12): the highlight ovals on the breasts, the light spots on the buttocks and what
+  the stroke fill leaves at the collarbones and the breast fold are removed, and the shade painted under the breasts
+  is halved, since the port's lighting, ambient occlusion and ray tracing light those shapes from the mesh;
 - normal map, ambient occlusion and specular: scaled to the colour's size with a Lanczos filter, which keeps their
   edges sharp (no smoothing on top); --shape N also draws the removed strokes into the normal map as soft grooves
   and ridges (off by default);
@@ -18,7 +18,8 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
 - face: the face colour (ZeldaV3_Head_Alb.0..17, 512) is enlarged to 2048, the blush mask to 1024 and the face
   occlusion (Head_AO, 256) to 1024, with the hard edges of brows, lashes, lips and markings kept one pixel wide and the
   soft shading left soft (imgops.upscale_crisp); group 15. Its eyelid creases are redrawn at one grey, the right one
-  as the left one mirrored, so the game's three-bit reading of the map keeps each one line (CREASE);
+  as the left one mirrored, so the game's three-bit reading of the map keeps each one line (CREASE), and the crease
+  painted in the face colour is filled from the skin around it, so the occlusion map alone draws it (ALB_CREASE);
 - teeth: ZGW tints the whole face map for each skin tone, teeth included, so they are grey or near black; group 16
   paints them in ZGW's own eye white in every variant but the near-black shadow skins;
 - eyes: each eye colour (ZeldaV3_Eyeball_L/R_Alb.0..20, 128x128) is redrawn at 512x512 with clean circles, ellipse
@@ -77,7 +78,8 @@ GROUPS = {
 # Painted light on the 2048 layout, found after the strokes are filled: boxes, what is taken (light: brighter than
 # the skin around; any: any colour off it), the share of it removed (1 all, 0.5 half), the mask's growth in pixels.
 PAINT = {
-    10: ("highlights on the breasts", [(880, 278, 942, 347), (1106, 278, 1168, 347)], "light", 1.0, 4),
+    10: ("highlights on the breasts and the buttocks",
+         [(880, 278, 942, 347), (1106, 278, 1168, 347), (612, 734, 668, 790), (1380, 734, 1436, 790)], "light", 1.0, 4),
     11: ("stroke leftovers at the collarbones and the breast fold", [(935, 140, 1115, 240), (990, 446, 1058, 490)],
          "any", 1.0, 4),
     12: ("shade under the breasts", [(852, 404, 1018, 474), (1030, 404, 1196, 474)], "any", 0.5, 6),
@@ -129,10 +131,19 @@ FACE_AO = ("ZeldaV3_Head_AO.txtg", 256, 4)   # hard shapes (lips, brows, ear swi
 # The eyelid creases in Head_AO (256 layout): the left crease's box, the face's mirror axis, and the one grey the
 # redrawn creases take. The game keeps only the top three bits of this map (the G-buffer's normal.z; cel_off.frag main
 # reads them as char_ao), so ZGW's creases, painted 117..150 and lighter toward their thin ends, cross a step along
-# their length and show as dashes. Redrawn at one grey inside a step (118: 96..127 read as 255ths, 110..145 as 224ths)
+# their length and show as dashes. Redrawn at one grey inside a step (80: 64..95 by the top bits, 73..109 as 224ths)
 # they stay one line, thinning by width alone. The right crease is the left one mirrored: ZGW's own right crease has a
 # notch in its upper edge, and the face map is symmetric about x = 128 (measured: mean mirror error 0.8 levels).
-CREASE = ((85, 50, 128, 72), 128.0, 118.0)
+# The grey is 80 (step 2 of the three bits, 64..95), one step darker than ZGW's: the crease painted in the face colour
+# goes (ALB_CREASE), and step 2 darkens about as much as that colour crease and a step-3 occlusion crease together.
+CREASE = ((85, 50, 128, 72), 128.0, 80.0)
+# The eyelid crease painted in the face colour (Head_Alb.*, 512 layout): its box (x0, y0, x1, y1). Both eyes read one
+# half-face colour map, but ZGW's face mesh (ZGW_Face, measured in Armor_001_Head_A) maps a strip near the inner end of
+# one eye's crease to colour texels up to 15 rows off the other eye's (measured by baking the colour map, through the
+# mesh's first UV set, into the occlusion map's layout, its second set: mesh and second set are exactly symmetric).
+# That eye's colour crease shows a bump and a second, wobbling line over the occlusion crease. The colour crease is
+# filled from the skin around it, and Head_AO, which spans the whole face, draws both creases.
+ALB_CREASE = (266, 88, 400, 126)
 
 
 # Group 16: the teeth. ZGW makes its skin tones by tinting the whole face map, teeth included, so they are mid grey on
@@ -304,6 +315,24 @@ def draw_creases(img: np.ndarray, edges: tuple[np.ndarray, np.ndarray, np.ndarra
                 cov = (cov >= 0.5).astype(np.float32)
             out[:, col] = np.minimum(out[:, col], 255 - cov * (255 - grey))
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def erase_alb_crease(img: np.ndarray) -> np.ndarray:
+    """img (a Head_Alb variant, 512, RGBA uint8) with the crease in ALB_CREASE's box filled from the skin around it:
+    the pixels there more than 2.5 levels darker than a 31-pixel median of the luminance (the brows and lashes, far
+    darker, are left), grown by 2 pixels."""
+    x0, y0, x1, y1 = ALB_CREASE
+    pad = 24
+    c = img[y0 - pad:y1 + pad, x0 - pad:x1 + pad, :3].astype(np.float32).mean(2)
+    d = imgops.median(np.clip(c, 0, 255).astype(np.uint8), 31).astype(np.float32) - c
+    found = (d > 2.5) & (d < 60)
+    found[:pad], found[-pad:], found[:, :pad], found[:, -pad:] = False, False, False, False
+    if not found.any():
+        return img
+    m = np.zeros(img.shape[:2], np.uint8)
+    m[y0 - pad:y1 + pad, x0 - pad:x1 + pad] = found
+    rgb = fill(img[..., :3].astype(np.float32), imgops.dilate_disk(m, 2).astype(np.float32), sigma=6)
+    return np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
 
 
 def face_ao_levels(up: np.ndarray) -> list[np.ndarray]:
@@ -634,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
                 write(t, mips_rgba(paint_teeth(img, *teeth)), out / path.name, a.quality)
                 return f"{path.name}: teeth"
             k = FACE[4] if path == red else FACE[3]
-            up = face_up(img, k)
+            up = face_up(img if path == red else erase_alb_crease(img), k)
             if teeth is not None and path != red:
                 up = paint_teeth(up, *teeth)
             write(t, mips_rgba(up), out / path.name, a.quality)
