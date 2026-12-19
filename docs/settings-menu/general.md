@@ -10,7 +10,8 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 |---|---|---|---|---|
 | **Language** | | | | |
 | Game language | [`lang`](../../totk.ini.example#L766) | choice | en-US | Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). |
-| Menu language | [`menu_lang`](../../totk.ini.example#L771) | choice | en | Language of the settings menu and the overlay: en, ru, pt-BR, zh-Hans, de, fr, es, it, nl, ja, ko or vi. |
+| Menu language | [`menu_lang`](../../totk.ini.example#L772) | choice | en | Language of the settings menu and the overlay: en, ru, pt-BR, zh-Hans, de, fr, es, it, nl, ja, ko or vi, or the @language of a translation file in the lang folder (docs/translating.md). |
+| **Community translations** | | | | |
 | **Menu background** | | | | |
 | Menu theme | [`menu_theme`](../../totk.ini.example#L752) | choice | default | Settings menu colour palette: default (black pyramid: charcoal stone on royal blue with gold accents), zonai (deep slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm ivory), light (warm parchment with dark ink), rk (the Ryan Keijzer channel logo: outline black and hair brown with the logo's teal), or custom (your own colours from menu_colors). |
 | Background image | [`menu_bg`](../../totk.ini.example#L744) | choice | off | Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. |
@@ -23,10 +24,10 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | **Integrations** | | | | |
 | Link coordinates | [`coords`](../../totk.ini.example#L288) | on/off | off | Live player position (x, y, z) in the top left corner, refreshed five times a second; made for live view support in the updated ZGW companion app map editions. |
 | Coordinates feed | [`coords_feed`](../../totk.ini.example#L292) | on/off | 0 | Writes the live player position (x, y, z) five times a second to live-position.json in the port's local app data folder (%LOCALAPPDATA%\TotK Recomp on Windows), for the updated ZGW companion app map editions' Live tab; nothing is drawn on screen. |
-| Discord Rich Presence | [`discord_rpc`](../../totk.ini.example#L777) | on/off | 0 | Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the local IPC of a running Discord client. |
+| Discord Rich Presence | [`discord_rpc`](../../totk.ini.example#L778) | on/off | 0 | Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the local IPC of a running Discord client. |
 | **Companion** | | | | |
 | **Updates** | | | | |
-| Automatic updates | [`auto_update`](../../totk.ini.example#L793) | on/off | 0 | 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the start after that installs it (the setup window rebuilds the game, then starts it again). |
+| Automatic updates | [`auto_update`](../../totk.ini.example#L794) | on/off | 0 | 1: each start asks GitHub for a newer release of this port and downloads its small update in the background; the start after that installs it (the setup window rebuilds the game, then starts it again). |
 | **Build** | | | | |
 
 ---
