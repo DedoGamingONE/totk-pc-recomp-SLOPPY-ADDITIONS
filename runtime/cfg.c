@@ -475,6 +475,7 @@ static const char *const known[] = {
     "MODS_NO_CODE",
     "MODS_OPTIONS",
     "MODS_ORDER",
+    "MODS_OVERLAY",
     "MODS_REBUILD",
     "MODS_WITHOUT_CODE",
     "MOD_HEAP_ROOM",
@@ -826,6 +827,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"MODS_MERGE", "mods"},
     {"MODS_NO_CODE", "mods"},
     {"MODS_REBUILD", "mods"},
+    {"MODS_OVERLAY", "mods"},
     {"MODS_WITHOUT_CODE", "mods"},
     {"MOD_PATCHES_OFF", "mods"},
     {"MOD_HEAP_ROOM", "mods"},
@@ -1265,7 +1267,8 @@ static const CfgMeta metas[] = {
     {"GARMENT_MOTION", "0", "0|1", LIVE},
     {"MODS_REBUILD", "auto", "auto|off", RESTART},
     {"MODS_MERGE", "auto", "auto|off", RESTART},   // off: the game ignores build-cache/mods-merged (mods.c)
-    {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},   // 1: a mod is used without the code module it cannot run (mods.c)
+    {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},
+    {"MODS_OVERLAY", "1", "0|1", LIVE},   // ui/menu.cpp mods_overlay_draw: the list of mods in use, at start   // 1: a mod is used without the code module it cannot run (mods.c)
     {"MOD_HEAP_ROOM", "1", "0|1", RESTART},   // 1: room for content mods in the heaps they fill (mod_heaps.c)
     {"HEAP_WATCH", "1", "0|1", RESTART},      // 1: name a game heap that runs out (heap_watch.c, patch set heapwatch)
     {"AI_TURN_FIX", "1", "0|1", RESTART},   // romfs.c: 1.2.1 Colgera turn rate

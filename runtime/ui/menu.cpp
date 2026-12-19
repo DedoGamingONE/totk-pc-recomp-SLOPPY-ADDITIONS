@@ -85,6 +85,7 @@ int vk_msaa_max_samples(void);
 int vk_msaa_upscaler_blocked(void);
 void res_sizes(unsigned out[2], unsigned scene[2]);
 double frame_step_limit_hz(void);
+int64_t frame_step_world_us(void);   // frame_rate.c: world time since the save loaded, -1 before
 uint64_t gfx_presents_shown(void);   // gfx_present.c
 int gfx_frame_gen_live(void);        // vk_backend.c
 extern const int rt_game_version;
@@ -3722,6 +3723,7 @@ static void tab_mods(float scale) {
         if (ok) plat_file_mkdir_p(mods_dir());
         if (!ok || !plat_open_folder(mods_dir())) open_failed = plat_now_ns() + 3000000000ull;
     }
+    opt_toggle("TOTK_MODS_OVERLAY", UI_MENU_MODS_OVERLAY, UI_MENU_MODS_OVERLAY_DESC);
     static std::vector<int> expanded;   // the mods (by id) whose options are listed
     int n = mods_count();
     if (!n) opt_text(UI_MENU_MODS_NONE);
@@ -4388,6 +4390,7 @@ static std::atomic<int> g_perf_save;     // F10 changed the mode: totk.ini is wr
 static uint64_t g_perf_last_ns, g_perf_win_ns, g_perf_max_ns;
 static int g_perf_frames;
 static char g_perf_text[96];
+static float g_perf_bottom;   // where this frame's performance overlay ends (perf_draw), 0 none: the mods list goes under it
 
 // Frame generation shows more pictures than the game draws (vk_backend.c present_pair): the presents a second over the
 // last half second while it runs, else 0. The overlay's frame counts stay the frames the game drew. (PR #1089's
@@ -4710,6 +4713,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
     perf_picture(t, pic_c);
     if (s.gpu_name[0]) ImGui::TextDisabled("%s", s.gpu_name);
     if (s.cpu_name[0]) ImGui::TextDisabled("%s", s.cpu_name);
+    g_perf_bottom = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     ImGui::End();
 }
 
@@ -4968,11 +4972,13 @@ static void perf_pipeline_draw(const MenuTarget *t, float scale) {
     ImGui::Separator();
     ImGui::TextDisabled("F10: Mode  |  Shift+F10: View (%s)  |  Ctrl+F10: %s  |  Alt+F10: CSV",
                         vw ? vw : "both", has_b ? "Clear Pin" : "Pin Delta");
+    g_perf_bottom = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     ImGui::End();
     ImGui::PopStyleVar(3);
 }
 
 static void perf_draw(const MenuTarget *t, float scale) {
+    g_perf_bottom = 0;
     if (g_perf_mode == 3) return perf_pipeline_draw(t, scale);
     if (g_perf_mode == 2) return perf_full_draw(t, scale);
     float w = (float)t->width;
@@ -4984,6 +4990,7 @@ static void perf_draw(const MenuTarget *t, float scale) {
     ImVec2 p(w - 12 * scale - sz.x - pad * 2, 12 * scale);   // the top right corner: the game's HUD leaves it empty
     dl->AddRectFilled(p, ImVec2(p.x + sz.x + pad * 2, p.y + sz.y + pad * 2), IM_COL32(0, 0, 0, 150), 4 * scale);
     dl->AddText(ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 235), g_perf_text);
+    g_perf_bottom = p.y + sz.y + pad * 2;
 }
 
 // ---- a toast: one short line of ui_text at the top centre of the picture, over the game, for a few seconds and fading
@@ -5029,6 +5036,88 @@ static void toast_draw(const MenuTarget *t, float scale) {
     ImVec2 q(p.x + sz.x + 2 * pad, p.y + sz.y + 2 * pad);
     dl->AddRectFilled(p, q, IM_COL32(0, 0, 0, (int)(160 * a)), 6 * scale);
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, (int)(240 * a)), text);
+}
+
+// ---- the mods list at start (TOTK_MODS_OVERLAY): from the first presented frame through the title screen until
+// MODS_OVERLAY_MS of world time after a save loaded (frame_step_world_us), the top right corner lists the switched-on
+// mods in load order, top first, so a player sees at once whether a mod took. Timed by the world clock rather than
+// from the first frame, so a slow boot cannot use up the time before the title shows. A mod in
+// use shows the RomFS files it serves (romfs.c counts, as the Mods tab's rows do); a switched-on mod the scan left off
+// (ModInfo.problem, the reason is on its Mods tab row) is listed in amber. Switched-off mods are not listed. It reads
+// mods_at every frame it shows, which is the state at start until the menu edits it, and the menu hides it while open.
+// Under the performance overlay when that is on, which shares the corner. Fades out in its last second.
+enum { MODS_OVERLAY_MS = 10000, MODS_OVERLAY_ROWS = 16 };
+static bool g_mods_overlay_done;   // the world clock passed MODS_OVERLAY_MS once: not shown again this run
+static bool mods_overlay_live(void) {
+    if (g_mods_overlay_done) return false;
+    if (frame_step_world_us() >= MODS_OVERLAY_MS * 1000ll) g_mods_overlay_done = true;
+    return !g_mods_overlay_done && cfg_bool("TOTK_MODS_OVERLAY");
+}
+
+static void mods_overlay_draw(const MenuTarget *t, float scale) {
+    if (g_open.load(std::memory_order_relaxed) || !mods_overlay_live()) return;
+    int64_t world = frame_step_world_us();
+    double left_ms = world < 0 ? MODS_OVERLAY_MS : MODS_OVERLAY_MS - world / 1e3;
+    float a = left_ms < 1000 ? (float)(left_ms / 1000) : 1.0f;
+    struct Line { char text[320]; char files[32]; bool off; };
+    static Line lines[MODS_OVERLAY_ROWS];
+    int n = 0, on = 0, rest = 0;
+    for (int i = 0; i < mods_count(); i++) {
+        const ModInfo *m = mods_at(i);
+        if (!m || !m->enabled) continue;
+        bool off = m->problem != MOD_OK;
+        on += !off;
+        if (n == MODS_OVERLAY_ROWS) {
+            rest++;
+            continue;
+        }
+        Line &l = lines[n++];
+        l.off = off;
+        l.files[0] = 0;
+        if (off) {
+            snprintf(l.text, sizeof l.text, menu_text(UI_MODS_OVERLAY_OFF), m->name);
+        } else {
+            snprintf(l.text, sizeof l.text, "%s", m->name);
+            if (m->replaced + m->added)
+                snprintf(l.files, sizeof l.files, menu_text(UI_MODS_OVERLAY_FILES), m->replaced + m->added);
+        }
+    }
+    char title[96], more[64] = "";
+    if (on) snprintf(title, sizeof title, menu_text(UI_MODS_OVERLAY_TITLE), on);
+    else snprintf(title, sizeof title, "%s", menu_text(UI_MODS_OVERLAY_NONE));
+    if (rest) snprintf(more, sizeof more, menu_text(UI_MODS_OVERLAY_MORE), rest);
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImFont *font = ImGui::GetFont();
+    float size = ImGui::GetFontSize(), big = size * 1.15f, pad = 8 * scale, gap = 14 * scale, step = size + 3 * scale;
+    // the panel's width: the title, or the widest name plus its file count in a right-aligned column
+    float name_w = 0, files_w = 0;
+    for (int i = 0; i < n; i++) {
+        float w = font->CalcTextSizeA(size, FLT_MAX, 0, lines[i].text).x;
+        name_w = w > name_w ? w : name_w;
+        float f = lines[i].files[0] ? font->CalcTextSizeA(size, FLT_MAX, 0, lines[i].files).x : 0;
+        files_w = f > files_w ? f : files_w;
+    }
+    float w = name_w + (files_w > 0 ? gap + files_w : 0);
+    float tw = font->CalcTextSizeA(big, FLT_MAX, 0, title).x;
+    w = tw > w ? tw : w;
+    float h = big + (n ? 4 * scale + n * step : 0) + (rest ? step : 0);
+    float top = g_perf_bottom > 0 ? g_perf_bottom + 8 * scale : 12 * scale;
+    ImVec2 p((float)t->width - 12 * scale - w - 2 * pad, top);
+    dl->AddRectFilled(p, ImVec2(p.x + w + 2 * pad, p.y + h + 2 * pad), IM_COL32(0, 0, 0, (int)(160 * a)), 6 * scale);
+    float x = p.x + pad, y = p.y + pad;
+    ImU32 white = IM_COL32(255, 255, 255, (int)(240 * a)), dim = IM_COL32(190, 190, 190, (int)(220 * a)),
+          amber = IM_COL32(255, 190, 70, (int)(240 * a)),
+          green = on ? IM_COL32(120, 220, 120, (int)(240 * a)) : IM_COL32(200, 200, 200, (int)(240 * a));
+    dl->AddText(font, big, ImVec2(x, y), green, title);
+    y += big + 4 * scale;
+    for (int i = 0; i < n; i++, y += step) {
+        dl->AddText(font, size, ImVec2(x, y), lines[i].off ? amber : white, lines[i].text);
+        if (lines[i].files[0]) {
+            float f = font->CalcTextSizeA(size, FLT_MAX, 0, lines[i].files).x;
+            dl->AddText(font, size, ImVec2(x + w - f, y), dim, lines[i].files);
+        }
+    }
+    if (rest) dl->AddText(font, size, ImVec2(x, y), dim, more);
 }
 
 // ---- the quick-select durability numbers (TOTK_DURABILITY_NUMBERS): the remaining uses of the weapon, bow or shield
@@ -5360,7 +5449,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live()) {
+        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+                   !mods_overlay_live()) {
             return 0;
         }
     }
@@ -5431,6 +5521,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (open) menu_bg_frame(t);   // the background draw list: under every window
     if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
+    mods_overlay_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
     armor_overlay_draw(t, scale);
