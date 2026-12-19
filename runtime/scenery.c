@@ -49,33 +49,39 @@ static const char *const setting_names[SCENERY_COUNT] = {
     [SCENERY_CLOUD_SPEED] = "TOTK_SCENERY_CLOUD_SPEED",
     [SCENERY_CLOUD_HIGH] = "TOTK_SCENERY_CLOUD_HIGH",
     [SCENERY_GLOW_REACH] = "TOTK_SCENERY_GLOW_REACH",
+    [SCENERY_SKY_BIOMES] = "TOTK_SCENERY_SKY_BIOMES",
 };
 
 const char *scenery_setting_name(int s) { return s >= 0 && s < SCENERY_COUNT ? setting_names[s] : NULL; }
 
-// Each percent's range; the menu and cfg.c use the same bounds. INDOOR_FOG and CLOUD_HIGH are switches (0 or 1).
+// Each percent's range; the menu and cfg.c use the same bounds. INDOOR_FOG, CLOUD_HIGH and SKY_BIOMES are switches
+// (0 or 1).
 static const float lo[SCENERY_COUNT] = {
     [SCENERY_SKY_FOG] = 25, [SCENERY_CAVE_FOG] = 0, [SCENERY_INDOOR_FOG] = 0,
     [SCENERY_BLOOM] = 0, [SCENERY_DAY_LIGHT] = 50, [SCENERY_NIGHT_LIGHT] = 10, [SCENERY_CAVE_LIGHT] = 10,
     [SCENERY_GLOW] = 25, [SCENERY_CLOUD_DENSITY] = 25, [SCENERY_CLOUD_OPACITY] = 0, [SCENERY_CLOUD_SIZE] = 25,
-    [SCENERY_CLOUD_SPEED] = 0, [SCENERY_CLOUD_HIGH] = 0, [SCENERY_GLOW_REACH] = 50,
+    [SCENERY_CLOUD_SPEED] = 0, [SCENERY_CLOUD_HIGH] = 0, [SCENERY_GLOW_REACH] = 50, [SCENERY_SKY_BIOMES] = 0,
 };
 static const float hi[SCENERY_COUNT] = {
     [SCENERY_SKY_FOG] = 400, [SCENERY_CAVE_FOG] = 300, [SCENERY_INDOOR_FOG] = 1,
     [SCENERY_BLOOM] = 300, [SCENERY_DAY_LIGHT] = 200, [SCENERY_NIGHT_LIGHT] = 200, [SCENERY_CAVE_LIGHT] = 200,
     [SCENERY_GLOW] = 300, [SCENERY_CLOUD_DENSITY] = 400, [SCENERY_CLOUD_OPACITY] = 350, [SCENERY_CLOUD_SIZE] = 400,
-    [SCENERY_CLOUD_SPEED] = 400, [SCENERY_CLOUD_HIGH] = 1, [SCENERY_GLOW_REACH] = 400,
+    [SCENERY_CLOUD_SPEED] = 400, [SCENERY_CLOUD_HIGH] = 1, [SCENERY_GLOW_REACH] = 400, [SCENERY_SKY_BIOMES] = 1,
 };
 
+int scenery_is_switch(int s) { return s == SCENERY_INDOOR_FOG || s == SCENERY_CLOUD_HIGH || s == SCENERY_SKY_BIOMES; }
+
+// A switch's value that changes nothing: the indoor fog stays on, the other switches stay off.
+static float switch_default(int s) { return s == SCENERY_INDOOR_FOG ? 1.0f : 0.0f; }
+
 float scenery_clamp(int s, float v) {
-    if (v != v) return s == SCENERY_INDOOR_FOG ? 1.0f : s == SCENERY_CLOUD_HIGH ? 0.0f : 100.0f;
+    if (v != v) return scenery_is_switch(s) ? switch_default(s) : 100.0f;
     return v < lo[s] ? lo[s] : v > hi[s] ? hi[s] : v;
 }
 
-// The factors that change nothing: 1 for each percent, the indoor fog on and the clouds at the game's height.
+// The factors that change nothing: 1 for each percent, each switch at its default.
 void scenery_factors_default(float f[SCENERY_COUNT]) {
-    for (int i = 0; i < SCENERY_COUNT; i++) f[i] = 1.0f;
-    f[SCENERY_CLOUD_HIGH] = 0.0f;
+    for (int i = 0; i < SCENERY_COUNT; i++) f[i] = scenery_is_switch(i) ? switch_default(i) : 1.0f;
 }
 
 // ---- BYML v7
@@ -339,14 +345,306 @@ int scenery_patch_byml(uint8_t *p, size_t n, const char *member, const float f[S
     return r;
 }
 
+// ---- sky biomes
+//
+// Bootup's Ecosystem/Sky.ecocat.byml and Ground.ecocat.byml list the game's areas (an array of dicts, one per area,
+// with AreaNumber and the Climate the area's weather and palettes come from). Ecosystem/FieldMapArea/Sky.beco and
+// Ground.beco map the world from above to those area numbers. The sky's map has areas of its own, numbered close to
+// but not the same as the land's, so the land under a sky area is found by laying the two maps over each other.
+// Most sky areas share ZonaiSkyClimate; with sky biomes each of those takes the climate of the land under most of it.
+// The sky's other climates (Great Sky Island's, and the Hebra, Gerudo and frost skies) already follow the land and
+// stay. The land's climate names are not in the sky table's strings, so the table gets a new string table at its end
+// (the old one stays unused in the file) and every string value in it is renumbered.
+
+#define ZONAI_SKY "ZonaiSkyClimate"
+#define MAX_AREAS 512    // area numbers counted; the game's maps use about 110
+
+// The string at index i of the BYML string table at offset t of p[0..n); NULL when out of range. *count, when given,
+// is set to the table's size (0 when it is not a string table).
+static const char *table_str(const uint8_t *p, size_t n, uint32_t t, size_t i, size_t *count) {
+    if (count) *count = 0;
+    if (t < 16 || t > n - 4 || (t & 3) || p[t] != T_KEYS) return NULL;
+    size_t c = rd24(p + t + 1);
+    if (c > (n - t - 4) / 4) return NULL;
+    if (count) *count = c;
+    if (i >= c) return NULL;
+    uint32_t off = rd32(p + t + 4 + i * 4);
+    if (off < 4 + c * 4 || off >= n - t) return NULL;
+    const char *s = (const char *)p + t + off;
+    return memchr(s, 0, n - t - off) ? s : NULL;
+}
+
+static int byml_head(const uint8_t *p, size_t n) {
+    unsigned v = n >= 16 ? (unsigned)(p[2] | p[3] << 8) : 0;
+    return n >= 16 && !memcmp(p, "YB", 2) && v >= 2 && v <= 7;
+}
+
+// One area of an ecocat table: its number and where its Climate string value sits in the file.
+typedef struct {
+    int area;
+    uint32_t slot;   // offset of the Climate value (a string index)
+} Area;
+
+// The areas of ecocat table p[0..n): their count (at most cap), -1 when it is not an array of dicts.
+static int ecocat_areas(const uint8_t *p, size_t n, Area *out, int cap) {
+    if (!byml_head(p, n)) return -1;
+    uint32_t keys = rd32(p + 4), root = rd32(p + 12);
+    if (root < 16 || root > n - 4 || (root & 3) || p[root] != T_ARRAY) return -1;
+    size_t count = rd24(p + root + 1), vals = root + 4 + ((count + 3) & ~(size_t)3);
+    if (count > (n - root) / 5 || vals + count * 4 > n) return -1;
+    int got = 0;
+    for (size_t i = 0; i < count && got < cap; i++) {
+        uint32_t d = rd32(p + vals + i * 4);
+        if (p[root + 4 + i] != T_DICT || d < 16 || d > n - 4 || (d & 3) || p[d] != T_DICT) return -1;
+        size_t m = rd24(p + d + 1);
+        if (m > (n - d - 4) / 8) return -1;
+        int area = -1;
+        uint32_t slot = 0;
+        for (size_t k = 0; k < m; k++) {
+            const uint8_t *e = p + d + 4 + k * 8;
+            const char *key = table_str(p, n, keys, rd24(e), NULL);
+            if (!key) return -1;
+            if (!strcmp(key, "AreaNumber") && (e[3] == 0xd1 || e[3] == 0xd3)) area = (int)rd32(e + 4);
+            if (!strcmp(key, "Climate") && e[3] == T_STR) slot = (uint32_t)(d + 4 + k * 8 + 4);
+        }
+        if (area >= 0 && area < MAX_AREAS && slot) out[got++] = (Area){area, slot};
+    }
+    return got;
+}
+
+// An area map (.beco): magic 0x00112233, the number of rows, a divisor, padding, then per row the offset of its
+// first segment in 2-byte units from the end of that list; a segment is {u16 area number, u16 length}, left to right.
+typedef struct {
+    const uint8_t *p;
+    size_t n, data;
+    uint32_t rows;
+} Beco;
+
+static int beco_open(Beco *b, const uint8_t *p, size_t n) {
+    if (n < 16 || rd32(p) != 0x00112233) return 0;
+    b->p = p, b->n = n, b->rows = rd32(p + 4);
+    if (!b->rows || b->rows > (n - 16) / 4) return 0;
+    b->data = 16 + (size_t)b->rows * 4;
+    for (uint32_t r = 0; r < b->rows; r++)
+        if (b->data + (size_t)rd32(p + 16 + r * 4) * 2 > n) return 0;
+    return 1;
+}
+
+// Row r's segments: [*at, *end) in steps of 4 bytes.
+static void beco_row(const Beco *b, uint32_t r, size_t *at, size_t *end) {
+    *at = b->data + (size_t)rd32(b->p + 16 + r * 4) * 2;
+    *end = r + 1 < b->rows ? b->data + (size_t)rd32(b->p + 16 + (r + 1) * 4) * 2 : b->n;
+    if (*end < *at) *end = *at;
+}
+
+// cells[s * MAX_AREAS + g]: how much of sky area s lies over land area g.
+static void beco_overlap(const Beco *sky, const Beco *ground, uint32_t *cells) {
+    uint32_t rows = sky->rows < ground->rows ? sky->rows : ground->rows;
+    for (uint32_t r = 0; r < rows; r++) {
+        size_t a, ae, g, ge;
+        beco_row(sky, r, &a, &ae);
+        beco_row(ground, r, &g, &ge);
+        unsigned la = 0, lg = 0, va = 0, vg = 0;
+        for (;;) {
+            if (!la) {
+                if (a + 4 > ae) break;
+                va = sky->p[a] | sky->p[a + 1] << 8, la = sky->p[a + 2] | sky->p[a + 3] << 8, a += 4;
+                continue;
+            }
+            if (!lg) {
+                if (g + 4 > ge) break;
+                vg = ground->p[g] | ground->p[g + 1] << 8, lg = ground->p[g + 2] | ground->p[g + 3] << 8, g += 4;
+                continue;
+            }
+            unsigned m = la < lg ? la : lg;
+            if (va < MAX_AREAS && vg < MAX_AREAS) cells[va * MAX_AREAS + vg] += m;
+            la -= m, lg -= m;
+        }
+    }
+}
+
+static int str_cmp(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+
+// Every string value in the containers reached from off renumbered through map (old index -> new); each container once
+// (seen, one bit per 4 bytes). 0 when a container is not an array or dict of BYML v2..v4 (the later versions' hash
+// tables are not walked).
+static int renumber(uint8_t *p, size_t n, uint32_t off, const uint32_t *map, size_t nmap, uint8_t *seen, int depth) {
+    if (off < 16 || off > n - 4 || (off & 3) || depth > 32) return 0;
+    if (seen[off / 32] & (1u << (off / 4 % 8))) return 1;
+    seen[off / 32] |= (uint8_t)(1u << (off / 4 % 8));
+    size_t count = rd24(p + off + 1);
+    if (p[off] == T_ARRAY) {
+        size_t vals = off + 4 + ((count + 3) & ~(size_t)3);
+        if (count > n || vals + count * 4 > n) return 0;
+        for (size_t i = 0; i < count; i++) {
+            uint8_t t = p[off + 4 + i], *v = p + vals + i * 4;
+            uint32_t x = rd32(v);
+            if (t == T_STR) {
+                if (x >= nmap) return 0;
+                memcpy(v, &map[x], 4);
+            } else if ((t == T_ARRAY || t == T_DICT) && !renumber(p, n, x, map, nmap, seen, depth + 1)) return 0;
+            else if (t >= 0x20 && t < 0x30) return 0;
+        }
+        return 1;
+    }
+    if (p[off] != T_DICT || count > (n - off - 4) / 8) return 0;
+    for (size_t i = 0; i < count; i++) {
+        uint8_t *e = p + off + 4 + i * 8, t = e[3];
+        uint32_t x = rd32(e + 4);
+        if (t == T_STR) {
+            if (x >= nmap) return 0;
+            memcpy(e + 4, &map[x], 4);
+        } else if ((t == T_ARRAY || t == T_DICT) && !renumber(p, n, x, map, nmap, seen, depth + 1)) return 0;
+        else if (t >= 0x20 && t < 0x30) return 0;
+    }
+    return 1;
+}
+
+uint8_t *scenery_sky_biomes(const uint8_t *sky, size_t sky_n, const uint8_t *ground, size_t ground_n,
+                            const uint8_t *sky_map, size_t sky_map_n, const uint8_t *ground_map, size_t ground_map_n,
+                            size_t *out_n, int *changed) {
+    *changed = 0;
+    *out_n = 0;
+    Beco bs, bg;
+    if (!beco_open(&bs, sky_map, sky_map_n) || !beco_open(&bg, ground_map, ground_map_n)) return NULL;
+    Area sa[MAX_AREAS], ga[MAX_AREAS];
+    int ns = ecocat_areas(sky, sky_n, sa, MAX_AREAS), ng = ecocat_areas(ground, ground_n, ga, MAX_AREAS);
+    if (ns <= 0 || ng <= 0) return NULL;
+    uint32_t sky_strs = rd32(sky + 8), ground_strs = rd32(ground + 8);
+    // The land's climate by area number.
+    const char *land[MAX_AREAS] = {0};
+    for (int i = 0; i < ng; i++) land[ga[i].area] = table_str(ground, ground_n, ground_strs, rd32(ground + ga[i].slot), NULL);
+    uint32_t *cells = calloc((size_t)MAX_AREAS * MAX_AREAS, sizeof *cells);
+    if (!cells) return NULL;
+    beco_overlap(&bs, &bg, cells);
+    // The climate each Zonai sky area takes: the land climate under more than half of the area's known land.
+    const char *pick[MAX_AREAS] = {0};
+    int picks = 0;
+    for (int i = 0; i < ns; i++) {
+        const char *now = table_str(sky, sky_n, sky_strs, rd32(sky + sa[i].slot), NULL);
+        if (!now || strcmp(now, ZONAI_SKY)) continue;
+        const uint32_t *row = cells + (size_t)sa[i].area * MAX_AREAS;
+        uint64_t total = 0, best = 0;
+        const char *best_name = NULL;
+        for (int g = 0; g < MAX_AREAS; g++) {
+            if (!row[g] || !land[g]) continue;
+            total += row[g];
+            uint64_t sum = 0;   // this climate's cells over every land area that has it
+            for (int h = 0; h < MAX_AREAS; h++)
+                if (row[h] && land[h] && !strcmp(land[h], land[g])) sum += row[h];
+            if (sum > best) best = sum, best_name = land[g];
+        }
+        if (best_name && best * 2 > total) pick[i] = best_name, picks++;
+    }
+    free(cells);
+    if (!picks) return NULL;
+    // The new string table: the old strings and the picked names, sorted as BYML keeps them.
+    size_t old_count = 0;
+    table_str(sky, sky_n, sky_strs, 0, &old_count);
+    if (!old_count) return NULL;
+    const char **all = malloc((old_count + (size_t)picks) * sizeof *all);
+    uint32_t *map = malloc(old_count * sizeof *map);
+    uint8_t *out = NULL, *seen = NULL;
+    if (!all || !map) goto fail;
+    size_t total = 0;
+    for (size_t i = 0; i < old_count; i++)
+        if (!(all[total++] = table_str(sky, sky_n, sky_strs, i, NULL))) goto fail;
+    for (int i = 0; i < ns; i++)
+        if (pick[i]) all[total++] = pick[i];
+    qsort(all, total, sizeof *all, str_cmp);
+    size_t u = 0;   // duplicates out
+    for (size_t i = 0; i < total; i++)
+        if (!u || strcmp(all[u - 1], all[i])) all[u++] = all[i];
+    total = u;
+    size_t bytes = 0;
+    for (size_t i = 0; i < total; i++) bytes += strlen(all[i]) + 1;
+    size_t at = (sky_n + 3) & ~(size_t)3, head = 4 + (total + 1) * 4, size = (head + bytes + 3) & ~(size_t)3;
+    if (total > 0xffffff || !(out = calloc(1, at + size)) || !(seen = calloc(1, at / 32 + 1))) goto fail;
+    memcpy(out, sky, sky_n);
+    uint8_t *t = out + at;
+    t[0] = T_KEYS, t[1] = (uint8_t)total, t[2] = (uint8_t)(total >> 8), t[3] = (uint8_t)(total >> 16);
+    uint32_t pos = (uint32_t)head;
+    for (size_t i = 0; i <= total; i++) {
+        memcpy(t + 4 + i * 4, &pos, 4);
+        if (i < total) {
+            size_t l = strlen(all[i]) + 1;
+            memcpy(t + pos, all[i], l);
+            pos += (uint32_t)l;
+        }
+    }
+    // Old index -> new; then every string value renumbered and the picked climates written.
+    for (size_t i = 0; i < old_count; i++) {
+        const char *s = table_str(sky, sky_n, sky_strs, i, NULL);
+        const char **hit = bsearch(&s, all, total, sizeof *all, str_cmp);
+        if (!hit) goto fail;
+        map[i] = (uint32_t)(hit - all);
+    }
+    if (!renumber(out, sky_n, rd32(sky + 12), map, old_count, seen, 0)) goto fail;
+    for (int i = 0; i < ns; i++) {
+        if (!pick[i]) continue;
+        const char **hit = bsearch(&pick[i], all, total, sizeof *all, str_cmp);
+        uint32_t x = (uint32_t)(hit - all);
+        memcpy(out + sa[i].slot, &x, 4);
+    }
+    uint32_t table_at = (uint32_t)at;
+    memcpy(out + 8, &table_at, 4);
+    free(all);
+    free(map);
+    free(seen);
+    *out_n = at + size;
+    *changed = picks;
+    return out;
+fail:
+    free(all);
+    free(map);
+    free(seen);
+    free(out);
+    return NULL;
+}
+
+static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+
+// SARC: "SARC", u16 header size, u16 byte order mark 0xfeff, u32 file size, u32 data offset; then SFAT ("SFAT", u16
+// header size, u16 node count, u32 hash key, nodes {u32 name hash, u32 attributes (bit 24: named; low 16 bits: name
+// offset / 4 in SFNT), u32 start, u32 end} with start and end from the data offset), then SFNT ("SFNT", u16 header
+// size, u16 0, then the names).
+uint8_t *scenery_sarc_replace(const uint8_t *p, size_t n, const char *name, const uint8_t *data, size_t dn,
+                              size_t *out_n) {
+    if (n < 0x14 || memcmp(p, "SARC", 4) || rd16(p + 6) != 0xfeff) return NULL;
+    size_t sfat = rd16(p + 4), doff = rd32(p + 12);
+    if (sfat + 12 > n || memcmp(p + sfat, "SFAT", 4) || doff > n) return NULL;
+    size_t count = rd16(p + sfat + 6), nodes = sfat + rd16(p + sfat + 4), sfnt = nodes + count * 16;
+    if (sfnt + 8 > n || memcmp(p + sfnt, "SFNT", 4)) return NULL;
+    size_t names = sfnt + rd16(p + sfnt + 4);
+    for (size_t i = 0; i < count; i++) {
+        const uint8_t *e = p + nodes + i * 16;
+        uint32_t attr = rd32(e + 4);
+        size_t at = names + (size_t)(attr & 0xffff) * 4;
+        if (!(attr & 0x01000000) || at >= n || !memchr(p + at, 0, n - at) || strcmp((const char *)p + at, name)) continue;
+        size_t start = (n + 127) & ~(size_t)127, end = start + dn;   // 128-byte aligned, like the game's own members
+        if (end > 0xffffffffu) return NULL;
+        uint8_t *o = calloc(1, end);
+        if (!o) return NULL;
+        memcpy(o, p, n);
+        memcpy(o + start, data, dn);
+        uint32_t s32 = (uint32_t)(start - doff), e32 = (uint32_t)(end - doff), size32 = (uint32_t)end;
+        memcpy(o + nodes + i * 16 + 8, &s32, 4);
+        memcpy(o + nodes + i * 16 + 12, &e32, 4);
+        memcpy(o + 8, &size32, 4);
+        *out_n = end;
+        return o;
+    }
+    return NULL;
+}
+
 #ifndef SCENERY_NO_RUNTIME
 // ---- the packs
 
 float scenery_factor(int s) {
     const char *v = cfg_value(setting_names[s]);
-    float pct = v && *v ? (float)atof(v) : (s == SCENERY_INDOOR_FOG ? 1.0f : s == SCENERY_CLOUD_HIGH ? 0.0f : 100.0f);
+    float pct = v && *v ? (float)atof(v) : scenery_is_switch(s) ? switch_default(s) : 100.0f;
     pct = scenery_clamp(s, pct);
-    if (s == SCENERY_INDOOR_FOG || s == SCENERY_CLOUD_HIGH) return pct;
+    if (scenery_is_switch(s)) return pct;
     return pct / 100.0f;
 }
 
@@ -370,6 +668,7 @@ typedef struct {
     const char *const *dirs;
     size_t ndirs;
     int members, changed, shared, odd;
+    int sky;   // Bootup: sky biomes applies to its Ecosystem tables
 } PackCtx;
 
 static void member_patch(const char *name, const uint8_t *data, size_t size, void *ctx) {
@@ -393,7 +692,9 @@ static int pack_patch(uint8_t *raw, size_t size, void *ctx) {
         rt_log("scenery: the pack is not a SARC archive; the game keeps its own");
         return 0;
     }
-    rt_log("scenery: %d values changed in %d tables%s", c->changed, c->members, c->odd ? " (some not BYML v7, left)" : "");
+    if (c->changed || !c->sky)
+        rt_log("scenery: %d values changed in %d tables%s", c->changed, c->members,
+               c->odd ? " (some not BYML v7, left)" : "");
     if (c->shared) rt_log("scenery: %d shared values left as they were (one table uses them under two names)", c->shared);
     return c->changed > 0;
 }
@@ -414,51 +715,117 @@ static void dict_add(const char *name, const uint8_t *data, size_t size, void *c
     }
 }
 
-// Unpacks a pack, lets patch(raw, size, ctx) change the SARC archive in place and packs it again the way it came: with
-// the same dictionary, or none. `what` starts every log line ("scenery: cave palettes"). 0 when the pack cannot be
-// unpacked or patch returns 0. Also player_fade.c's (host.h).
 #define MAX_RAW (64u << 20)
-int pack_zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
-                    size_t *out_n, int (*patch)(uint8_t *raw, size_t size, void *ctx), void *ctx) {
+
+// The bytes of zstd frame in[0..n) (malloc'd, *rn), with the dictionary of d its header names, or none; *used which
+// one (-1 none). NULL when it is no such frame with a recorded size of at most MAX_RAW.
+static uint8_t *unpack(const void *in, size_t n, const Dicts *d, size_t *rn, int *used) {
+    unsigned long long size = ZSTD_getFrameContentSize(in, n);
+    uint8_t *raw = size == ZSTD_CONTENTSIZE_UNKNOWN || size == ZSTD_CONTENTSIZE_ERROR || size > MAX_RAW
+                       ? NULL
+                       : malloc(size ? (size_t)size : 1);
+    if (!raw) return NULL;
+    unsigned id = ZSTD_getDictID_fromFrame(in, n);
+    size_t got = 0;
+    ZSTD_DCtx *dctx = ZSTD_createDCtx();
+    for (int i = -1; dctx && i < d->count; i++) {   // -1: no dictionary
+        if (i >= 0 && id && ZSTD_getDictID_fromDict(d->at[i], d->n[i]) != id) continue;
+        if (i < 0 && id) continue;
+        got = i < 0 ? ZSTD_decompressDCtx(dctx, raw, (size_t)size, in, n)
+                    : ZSTD_decompress_usingDict(dctx, raw, (size_t)size, in, n, d->at[i], d->n[i]);
+        if (!ZSTD_isError(got) && got == size) {
+            *used = i;
+            break;
+        }
+    }
+    ZSTD_freeDCtx(dctx);
+    if (ZSTD_isError(got) || got != size) {
+        free(raw);
+        return NULL;
+    }
+    *rn = (size_t)size;
+    return raw;
+}
+
+// The area maps for sky biomes (scenery_area_maps), as served: zstd frames.
+static const void *area_map_z[2];
+static size_t area_map_n[2];
+
+void scenery_area_maps(const void *sky, size_t sky_n, const void *ground, size_t ground_n) {
+    area_map_z[0] = sky, area_map_n[0] = sky_n, area_map_z[1] = ground, area_map_n[1] = ground_n;
+}
+
+typedef struct {
+    const uint8_t *at[2];
+    size_t n[2];
+} Tables;
+
+static void ecocat_find(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    Tables *t = ctx;
+    if (!strcmp(name, "Ecosystem/Sky.ecocat.byml")) t->at[0] = data, t->n[0] = size;
+    if (!strcmp(name, "Ecosystem/Ground.ecocat.byml")) t->at[1] = data, t->n[1] = size;
+}
+
+// Sky biomes on the unpacked Bootup pack *raw: a new pack in its place (the old one freed) when sky areas changed.
+// 1 when it did.
+static int sky_biomes_apply(uint8_t **raw, size_t *rn, const Dicts *d) {
+    Tables t = {0};
+    if (!restbl_sarc_each(*raw, *rn, ecocat_find, &t) || !t.at[0] || !t.at[1]) {
+        rt_log("scenery: sky biomes: Bootup has no Ecosystem/Sky.ecocat.byml and Ground.ecocat.byml; skies stay");
+        return 0;
+    }
+    size_t mn[2] = {0, 0};
+    uint8_t *maps[2] = {NULL, NULL};
+    int used, changed = 0;
+    for (int i = 0; i < 2; i++)
+        maps[i] = area_map_z[i] ? unpack(area_map_z[i], area_map_n[i], d, &mn[i], &used) : NULL;
+    size_t sky_n = 0, pack_n = 0;
+    uint8_t *sky = maps[0] && maps[1] ? scenery_sky_biomes(t.at[0], t.n[0], t.at[1], t.n[1], maps[0], mn[0], maps[1],
+                                                           mn[1], &sky_n, &changed)
+                                      : NULL;
+    uint8_t *pack = sky ? scenery_sarc_replace(*raw, *rn, "Ecosystem/Sky.ecocat.byml", sky, sky_n, &pack_n) : NULL;
+    if (!maps[0] || !maps[1]) rt_log("scenery: sky biomes: cannot read Ecosystem/FieldMapArea/*.beco.zs; skies stay");
+    else if (!sky) rt_log("scenery: sky biomes: no sky area to change (or the tables are not what they should be)");
+    else if (!pack) rt_log("scenery: sky biomes: cannot rebuild Bootup; skies stay");
+    else
+        rt_log("scenery: sky biomes: %d sky areas take the climate of the land below (Sky.ecocat %zu -> %zu bytes)",
+               changed, t.n[0], sky_n);
+    free(maps[0]);
+    free(maps[1]);
+    free(sky);
+    if (!pack) return 0;
+    free(*raw);
+    *raw = pack;
+    *rn = pack_n;
+    return 1;
+}
+
+// Unpacks a pack, patch(&raw, &rn, dictionaries, ctx) changes it (it may put a new buffer in raw) and packs it again
+// the way it came: with the same dictionary, or none. what starts each log line.
+static int repack_with(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+                       size_t *out_n, int (*patch)(uint8_t **raw, size_t *rn, const Dicts *d, void *ctx), void *ctx) {
     int ok = 0, used = -1;   // the dictionary the frame decompressed with; -1 none
     uint8_t *dics = NULL, *raw = NULL;
     void *z = NULL;
     Dicts d = {0};
-    unsigned long long dn = ZSTD_getFrameContentSize(zsdic, zsdic_n), rn = ZSTD_getFrameContentSize(in, n);
+    size_t rn = 0;
+    unsigned long long dn = ZSTD_getFrameContentSize(zsdic, zsdic_n);
     if (dn == ZSTD_CONTENTSIZE_UNKNOWN || dn == ZSTD_CONTENTSIZE_ERROR || dn > MAX_RAW || !(dics = malloc((size_t)dn)) ||
         ZSTD_decompress(dics, (size_t)dn, zsdic, zsdic_n) != dn || !restbl_sarc_each(dics, (size_t)dn, dict_add, &d)) {
         rt_log("%s: cannot read Pack/ZsDic.pack.zs", what);
         goto done;
     }
-    if (rn == ZSTD_CONTENTSIZE_UNKNOWN || rn == ZSTD_CONTENTSIZE_ERROR || rn > MAX_RAW || !(raw = malloc((size_t)rn))) {
-        rt_log("%s: expected a zstd frame with a size", what);
-        goto done;
-    }
-    unsigned id = ZSTD_getDictID_fromFrame(in, n);
-    size_t got = 0;
-    ZSTD_DCtx *dctx = ZSTD_createDCtx();
-    for (int i = -1; dctx && i < d.count; i++) {   // -1: no dictionary
-        if (i >= 0 && id && ZSTD_getDictID_fromDict(d.at[i], d.n[i]) != id) continue;
-        if (i < 0 && id) continue;
-        got = i < 0 ? ZSTD_decompressDCtx(dctx, raw, (size_t)rn, in, n)
-                    : ZSTD_decompress_usingDict(dctx, raw, (size_t)rn, in, n, d.at[i], d.n[i]);
-        if (!ZSTD_isError(got) && got == rn) {
-            used = i;
-            break;
-        }
-    }
-    ZSTD_freeDCtx(dctx);
-    if (ZSTD_isError(got) || got != rn) {
-        rt_log("%s: cannot unpack it (dictionary %u)", what, id);
+    if (!(raw = unpack(in, n, &d, &rn, &used))) {
+        rt_log("%s: cannot unpack it (a zstd frame with a size, dictionary %u)", what, ZSTD_getDictID_fromFrame(in, n));
         goto done;
     }
     rt_log("%s", what);
-    if (!patch(raw, (size_t)rn, ctx)) goto done;
-    size_t cap = ZSTD_compressBound((size_t)rn), zn = 0;
+    if (!patch(&raw, &rn, &d, ctx)) goto done;
+    size_t cap = ZSTD_compressBound(rn), zn = 0;
     ZSTD_CCtx *cctx = ZSTD_createCCtx();
     if (cctx && (z = malloc(cap)))
-        zn = used < 0 ? ZSTD_compressCCtx(cctx, z, cap, raw, (size_t)rn, 9)
-                      : ZSTD_compress_usingDict(cctx, z, cap, raw, (size_t)rn, d.at[used], d.n[used], 9);
+        zn = used < 0 ? ZSTD_compressCCtx(cctx, z, cap, raw, rn, 9)
+                      : ZSTD_compress_usingDict(cctx, z, cap, raw, rn, d.at[used], d.n[used], 9);
     ZSTD_freeCCtx(cctx);
     if (!z || !zn || ZSTD_isError(zn)) goto done;
     *out = z;
@@ -472,36 +839,73 @@ done:
     return ok;
 }
 
-static int build(const char *what, const char *const *dirs, size_t ndirs, const void *in, size_t n, const void *zsdic,
-                 size_t zsdic_n, void **out, size_t *out_n) {
+// The scenery patch of a pack: the PackCtx edits, and sky biomes when it is Bootup.
+static int scenery_patch(uint8_t **raw, size_t *rn, const Dicts *d, void *ctx) {
+    PackCtx *c = ctx;
+    int patched = pack_patch(*raw, *rn, c);
+    if (c->sky && sky_biomes_apply(raw, rn, d)) patched = 1;
+    return patched;
+}
+
+static int repack(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+                  size_t *out_n, PackCtx *ctx) {
+    char tag[160];
+    snprintf(tag, sizeof tag, "scenery: %s", what);
+    return repack_with(tag, in, n, zsdic, zsdic_n, out, out_n, scenery_patch, ctx);
+}
+
+// pack_zs_rewrite's patch: the caller's, on the SARC archive in place.
+typedef struct {
+    int (*patch)(uint8_t *raw, size_t size, void *ctx);
+    void *ctx;
+} Rewrite;
+
+static int rewrite_patch(uint8_t **raw, size_t *rn, const Dicts *d, void *ctx) {
+    (void)d;
+    Rewrite *r = ctx;
+    return r->patch(*raw, *rn, r->ctx);
+}
+
+int pack_zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+                    size_t *out_n, int (*patch)(uint8_t *raw, size_t size, void *ctx), void *ctx) {
+    Rewrite r = {patch, ctx};
+    *out = NULL;
+    return repack_with(what, in, n, zsdic, zsdic_n, out, out_n, rewrite_patch, &r);
+}
+
+// sky: the pack is Bootup, where sky biomes applies too.
+static int build(const char *what, const char *const *dirs, size_t ndirs, int sky, const void *in, size_t n,
+                 const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {
     float f[SCENERY_COUNT];
     factors(f);
     *out = NULL;
-    if (!pack_active(f, dirs, ndirs)) return 0;
+    sky = sky && f[SCENERY_SKY_BIOMES] != 0;
+    if (!pack_active(f, dirs, ndirs) && !sky) return 0;
     if (!in) return 1;   // romfs.c asks whether the pack is needed before reading it
-    PackCtx c = {f, dirs, ndirs, 0, 0, 0, 0};
-    char tag[96];
-    snprintf(tag, sizeof tag, "scenery: %s", what);
-    return pack_zs_rewrite(tag, in, n, zsdic, zsdic_n, out, out_n, pack_patch, &c);
+    PackCtx c = {f, dirs, ndirs, 0, 0, 0, 0, sky};
+    return repack(what, in, n, zsdic, zsdic_n, out, out_n, &c);
 }
 
 int scenery_env_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {
     static const char *const dirs[] = {ENV};
-    return build("open-world palettes", dirs, 1, in, n, zsdic, zsdic_n, out, out_n);
+    return build("open-world palettes", dirs, 1, 0, in, n, zsdic, zsdic_n, out, out_n);
 }
 
 int scenery_cave_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {
     static const char *const dirs[] = {CAVE};
-    return build("cave palettes", dirs, 1, in, n, zsdic, zsdic_n, out, out_n);
+    return build("cave palettes", dirs, 1, 0, in, n, zsdic, zsdic_n, out, out_n);
 }
+
+// 1 when sky biomes is on: romfs.c then reads the area maps and sizes the grown pack's resources (restbl_overlay).
+int scenery_sky_biomes_on(void) { return scenery_factor(SCENERY_SKY_BIOMES) != 0; }
 
 int scenery_bootup_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {
     static const char *const dirs[] = {CW, PR, SKY, INDOOR, STATIC};
-    return build("clouds, sky fog and indoor palettes", dirs, 5, in, n, zsdic, zsdic_n, out, out_n);
+    return build("clouds, sky fog, indoor palettes and sky biomes", dirs, 5, 1, in, n, zsdic, zsdic_n, out, out_n);
 }
 
 int scenery_player_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {
     static const char *const dirs[] = {LIGHT};
-    return build("Link's gear lights", dirs, 1, in, n, zsdic, zsdic_n, out, out_n);
+    return build("Link's gear lights", dirs, 1, 0, in, n, zsdic, zsdic_n, out, out_n);
 }
 #endif

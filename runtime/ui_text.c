@@ -1626,6 +1626,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_HIGH] = "Clouds among the sky islands",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer so clouds also drift past the sky islands, not only "
                                         "over the surface. Restart required.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "Sky biomes",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Gives each sky island the climate of the land below it, with that land's "
+                                        "weather and light, as the Hebra and Gerudo skies already have. Off: most sky "
+                                        "islands share one climate. Restart required.",
     [UI_MENU_GRP_HWRT] = "Hardware ray tracing",
     [UI_MENU_GRP_STYLE] = "Style",
     [UI_MENU_GRP_AA] = "Anti-aliasing",

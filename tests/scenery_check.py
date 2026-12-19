@@ -7,6 +7,9 @@ Each pack is run with every setting that touches it moved off 100; each run must
 the changed values (tests/scenery_check.c). The patched packs are written next to the inputs as <name>.scenery, for
 a decoded diff against the original.
 
+Sky biomes runs too when the decoded area maps lie next to the Bootup pack as Sky.beco and Ground.beco
+(Ecosystem/FieldMapArea/*.beco.zs with the zstd frame removed); the rebuilt pack is written as <name>.sky.
+
 Usage: scenery_check.py PACK [...]
 """
 import os
@@ -53,6 +56,13 @@ def main():
                                text=True)
             last = (r.stdout.strip().splitlines() or [r.stderr.strip()])[-1]
             print(f'{path.name} {spec}: {last}' + ('' if r.returncode == 0 else '  FAILED'))
+            bad += r.returncode != 0
+        maps = [path.parent / 'Sky.beco', path.parent / 'Ground.beco']
+        if path.name.startswith('Bootup') and all(m.exists() for m in maps):
+            r = subprocess.run([str(exe), '--sky-biomes', str(path), *map(str, maps), str(path) + '.sky'], env=env,
+                               capture_output=True, text=True)
+            last = (r.stdout.strip().splitlines() or [r.stderr.strip()])[-1]
+            print(f'{path.name} sky_biomes=1: {last}' + ('' if r.returncode == 0 else '  FAILED'))
             bad += r.returncode != 0
     return 1 if bad else 0
 
