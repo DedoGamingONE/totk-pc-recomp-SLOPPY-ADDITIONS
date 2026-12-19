@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Autobuild share codes (new Autobuild tab):** share Zonai builds as text. Paste a code someone posted (it starts
+  with `AUTOBUILD1:`) or add a `.cai` or `.txt` build file, and the build becomes the newest card in your Autobuild
+  History. Copy any History card as a code, or save it as a `.cai` file. Codes with parts this game does not have, or
+  with characters, are refused. [How it works](docs/autobuild-codes.md).
 - **HUD elements (Gameplay tab):** hide single parts of the HUD instead of all or nothing: the clock, the weather
   icons, the minimap (the full map stays), the noise meter, the sensor, the hearts, the temperature gauge, the d-pad
   weapon, shield and material icons, and the power icon by the L button. Each takes effect after a restart and works on

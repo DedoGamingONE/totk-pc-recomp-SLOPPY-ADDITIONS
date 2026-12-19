@@ -2,7 +2,7 @@
 
 This tab sits in the **Content** group of the left rail; **F1** opens the menu.
 
-[← previous tab](cheats.md) · [All tabs](../settings-menu.md) · [next tab →](sound.md)
+[← previous tab](cheats.md) · [All tabs](../settings-menu.md) · [next tab →](autobuild.md)
 
 ![Amiibo tab](../images/tabs/amiibo.png)
 

@@ -70,6 +70,8 @@ static const char *const known[] = {
     "AUDIO_DRAIN_FIX",
     "AUDIO_OFF",
     "AUDIO_PREFILL_MS",
+    "AUTOBUILD_ANY_PARTS",
+    "AUTOBUILD_DIR",
     "AUTOBUILD_GUARD",
     "AUTO_UPDATE",
     "BACKGROUND_WINDOW",
@@ -667,6 +669,8 @@ static const char *const known[] = {
     "SYNC_AHEAD",
     "TEST_AMIIBO",
     "TEST_AMIIBO_TAPS",
+    "TEST_AUTOBUILD",
+    "TEST_AUTOBUILD_EXPORT",
     "TEST_OOM",
     "TEST_PAD",
     "TEST_PAD_RUMBLE_MS",
@@ -1153,6 +1157,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
+    {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
     {"INV_CAM", "input"},
     {"INV_CAM_TRANSITION_MS", "input"},
@@ -1383,6 +1388,9 @@ static const CfgMeta metas[] = {
     // paths. A rebuild of the atlas reads it, so a change shows on the next window size or language switch.
     {"MENU_FONT_FONTCONFIG", "1", "0|1", LIVE},
     {"AMIIBO_DIR", "", NULL, LIVE},
+    // The Autobuild tab (ui/autobuild_page.cpp): the folder it lists, and whether an import may hold characters.
+    {"AUTOBUILD_DIR", "", NULL, LIVE},
+    {"AUTOBUILD_ANY_PARTS", "0", "0|1", LIVE},
     // Discord Rich Presence (discord_rpc.c): off by default, the Game tab of the settings menu switches it.
     {"DISCORD_RPC", "0", "0|1", LIVE},
     {"DISCORD_APP_ID", "1582617832770904104", NULL, LIVE},

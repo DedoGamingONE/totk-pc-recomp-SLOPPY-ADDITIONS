@@ -41,6 +41,7 @@ static int g_font_bad;
 #pragma clang diagnostic pop
 #include "menu_palette.h"   // the menu's custom colour palette (a C header, its own guards)
 #include "ui/amiibo_page.h"
+#include "ui/autobuild_page.h"
 #include "ui/binds_page.h"
 #include "ui/menu_bg.h"
 #include "ui/menu_search.h"
@@ -115,6 +116,7 @@ void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
 int vk_wlight_count(void);         // vk_wlight.c: how many are placed
 float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
+extern "C" void autobuild_tick(void);   // autobuild.c
 }
 
 // Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt) with Latin, Vietnamese and Cyrillic glyphs.
@@ -801,7 +803,7 @@ extern "C" void menu_vk_release(void) {
 // settings a player looks for under its name; where a setting matters on two pages the other one links to it.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_COLOR,
        TAB_GAMEPLAY, TAB_CAMERA, TAB_CONTROLS, TAB_KEYBINDS,
-       TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_AMIIBO,
+       TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_AMIIBO, TAB_AUTOBUILD,
        TAB_SOUND, TAB_GENERAL, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
@@ -3631,13 +3633,13 @@ static void tab_gameplay(float scale) {
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,    UI_MENU_TAB_LIGHTING, UI_MENU_TAB_COLOR_HDR,
     UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_CAMERA_PHOTO, UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS,
-    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,     UI_MENU_TAB_CHEATS,   UI_MENU_TAB_AMIIBO,
+    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,     UI_MENU_TAB_CHEATS,   UI_MENU_TAB_AMIIBO, UI_MENU_TAB_AUTOBUILD,
     UI_MENU_TAB_SOUND,    UI_MENU_TAB_GENERAL,      UI_MENU_TAB_ADVANCED};
 // The pages' former names, which search still takes ("screen" finds Display): the guides and players' habits name them.
 static const UiTextId kTabOldNames[TAB_COUNT] = {
     UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
     UI_MENU_TAB_QOL,    UI_MENU_TAB_FREECAM, UI_TEXT_COUNT, UI_TEXT_COUNT,
-    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT, UI_TEXT_COUNT,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT, UI_TEXT_COUNT, UI_TEXT_COUNT,
     UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
@@ -4051,6 +4053,7 @@ static void draw_page(int tab, float scale) {
         }
         break;
     case TAB_AMIIBO: tab_amiibo(scale); break;
+    case TAB_AUTOBUILD: tab_autobuild(scale); break;
     case TAB_SOUND: tab_sound(scale); break;
     case TAB_GENERAL: tab_general(scale); break;
     case TAB_ADVANCED: tab_advanced(scale); break;
@@ -4089,7 +4092,8 @@ static void search_index(float scale) {
         // the page itself, under its name and its former one, opens at its top
         std::string old = kTabOldNames[t] < UI_TEXT_COUNT ? menu_text(kTabOldNames[t]) : "";
         g_index.push_back({t, "", menu_text(kTabNames[t]), "", menu_text(UI_MENU_SEARCH_PAGE_DESC), "", old});
-        if (t == TAB_AMIIBO) continue;   // its own panes (ui/amiibo_page.cpp), not option rows
+        // their own panes (ui/amiibo_page.cpp, ui/autobuild_page.cpp), not option rows
+        if (t == TAB_AMIIBO || t == TAB_AUTOBUILD) continue;
         g_index_tab = t;
         draw_page(t, scale);
     }
@@ -5340,6 +5344,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (g_perf_save.exchange(0)) cfg_save();
     perf_tick(plat_now_ns(), t);
     amiibo_tick();
+    autobuild_tick();   // the Autobuild test hooks (TOTK_TEST_AUTOBUILD)
     qol_apply();
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {

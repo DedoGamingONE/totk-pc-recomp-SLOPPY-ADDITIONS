@@ -873,6 +873,12 @@ static void packs_close(Packs *ps) {
     ZSTD_freeDCtx(ps->dctx);
 }
 
+// 1 when the RomFS as served has the file rel (a game file or one a mod adds). For the Autobuild import's part check
+// (autobuild.c): the index is built at start and only read here.
+int romfs_file_exists(const char *rel) {
+    return rel && romfs_path_valid_relative(rel) && file_index(rel) != UINT64_MAX;
+}
+
 // RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
 // in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
 // readers outside the file system (armor_data.c): the dictionaries are loaded once, one caller at a time uses them.

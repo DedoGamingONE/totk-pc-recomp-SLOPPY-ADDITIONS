@@ -1148,6 +1148,13 @@
 # Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). Taken on
 # startup before mounting the save and skipped when the save content matches the newest snapshot. Live.
 # save_boot_backups = 10
+# Folder the Autobuild tab lists blueprints from (.cai, .txt, or a text file with a share code) and saves exports to.
+# Default: autobuild next to totk.exe. Live.
+# autobuild_dir =
+# 1 lets the Autobuild tab import a blueprint holding a character (an enemy, an NPC, an animal, the player). Such
+# blueprints only come from edited files and have crashed the game. Parts missing from the game's files are always
+# refused. Default: 0. Live.
+# autobuild_any_parts = 0
 
 # Gameplay Tweaks: independent live switches.
 [gameplay tweaks]
