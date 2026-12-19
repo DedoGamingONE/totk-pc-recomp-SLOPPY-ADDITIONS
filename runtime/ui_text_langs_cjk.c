@@ -1515,6 +1515,8 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "云朵飘动得多么迅速。没有任何东西能阻止它们。需要重新启动。",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "漂浮在天空中的岛屿上空的云彩",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "抬升云层，使云彩不仅漂浮在天空岛的上方，还会漂过天空岛。需要重新启动。",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "天空生态区",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "让每座天空岛使用其下方地面的气候，包括那里的天气和光照，就像海布拉和格鲁德上空已有的那样。关闭时：大多数天空岛共用同一种气候。需要重新启动。",
     [UI_MENU_LIGHT_BEAMS] = "光束",
     [UI_MENU_LIGHT_BEAMS_DESC] = "树下、悬崖边和缝隙中空气里的阳光光束，由游戏自身的阴影生成。无论朝哪个方向看都能看到，而“阳光”需要太阳在画面中。0 为关闭。",
     [UI_MENU_SCENERY_FOG] = "雾",
@@ -1713,6 +1715,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模组盾牌）进行盾牌冲浪时不会因摩擦而减速。坡道、碰撞和其他力仍会作用于你。",
     [UI_MENU_SCENERY_GLOW_REACH] = "夜光套装照明范围",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光套装的光照亮林克周围的距离：200 % 照亮两倍远。需要重新启动。",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "由安装程序根据你自己的上方模组副本制作，用于关闭 Cel shading（显示标签页）。仅在游戏以关闭 Cel shading 启动时使用，因此切换 Cel shading 会在下次启动时加入或移除它。",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -3035,6 +3038,8 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "雲朵飄動的速度真快。沒有任何東西能阻止它們。需要重新啟動。",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "漂浮在天空中的島嶼之間，雲霧繚繞",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "抬升雲層，使雲朵也能飄過天空中的島嶼，而不僅僅是漂浮在島嶼上方。需要重新啟動。",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "天空生態區",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "讓每座天空島使用其下方地面的氣候，包括那裡的天氣和光照，就像海布拉和格魯德上空已有的那樣。關閉時：大多數天空島共用同一種氣候。需要重新啟動。",
     [UI_MENU_LIGHT_BEAMS] = "光束",
     [UI_MENU_LIGHT_BEAMS_DESC] = "樹下、懸崖邊和縫隙中空氣裡的陽光光束，由遊戲本身的陰影產生。無論朝哪個方向看都看得到，而「陽光」需要太陽在畫面中。0 為關閉。",
     [UI_MENU_SCENERY_FOG] = "霧",
@@ -3233,6 +3238,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模組盾牌）進行盾牌衝浪時不會因摩擦而減速。坡道、碰撞和其他力仍會作用於你。",
     [UI_MENU_SCENERY_GLOW_REACH] = "夜光套裝照明範圍",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光套裝的光照亮林克周圍的距離：200 % 照亮兩倍遠。需要重新啟動。",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "由安裝程式根據你自己的上方模組副本製作，用於關閉賽璐遮蔽法（螢幕分頁）。僅在遊戲以關閉賽璐遮蔽法啟動時使用，因此切換賽璐遮蔽法會在下次啟動時加入或移除它。",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -4772,6 +4778,8 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "雲がどれほど速く流れていくことか。何もそれを止めることはできない。再起動が必要だ。",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "空に浮かぶ島々の間の雲",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "雲の層を高くすることで、雲が空に浮かぶ島の上だけでなく、その上を通り過ぎるようになります。再起動が必要です。",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "空のバイオーム",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "各空島に、その真下の土地の気候（天気と光）を与えます。ヘブラやゲルドの空はすでにそうなっています。オフ：ほとんどの空島が同じ気候になります。再起動が必要です。",
     [UI_MENU_LIGHT_BEAMS] = "光の筋",
     [UI_MENU_LIGHT_BEAMS_DESC] = "木の下や崖のそば、隙間を抜けて空中に差し込む光の筋で、ゲーム自身の影から作られる。「太陽光線」と違って太陽が画面に入っていなくても、どの方向を見ても表示される。0でオフ。",
     [UI_MENU_SCENERY_FOG] = "霧",
@@ -4970,6 +4978,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "どの盾でも（Modの盾を含む）シールドサーフィンが摩擦で減速しなくなります。坂や衝突などの力はこれまでどおり働きます。",
     [UI_MENU_SCENERY_GLOW_REACH] = "夜光シリーズの照らす範囲",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光シリーズの光がリンクの周りに届く距離。200 % で2倍遠くまで照らします。再起動が必要です。",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "セットアップが上のMODのあなた自身のコピーから作成した、Cel shadingオフ用の修正です（画面タブ）。ゲームがCel shadingオフで起動したときだけ使われるため、Cel shadingを切り替えると次回の起動で有効または無効になります。",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -6507,6 +6516,8 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "구름이 얼마나 빠르게 움직이는지. 무엇도 그것을 막을 수 없다. 재시작이 필요하다.",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "하늘 위에 떠 있는 섬들 사이의 구름",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "구름층을 높여 구름이 하늘 위에 떠 있는 섬 위뿐만 아니라 섬 주변을 떠다니도록 합니다. 재시작이 필요합니다.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "하늘 생태 지역",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "각 하늘 섬에 그 아래 땅의 기후(날씨와 빛)를 적용합니다. 헤브라와 겔드 하늘은 이미 그렇게 되어 있습니다. 끄기: 대부분의 하늘 섬이 같은 기후를 씁니다. 재시작이 필요합니다.",
     [UI_MENU_LIGHT_BEAMS] = "빛줄기",
     [UI_MENU_LIGHT_BEAMS_DESC] = "나무 아래, 절벽 옆, 틈새 사이 공기 중에 비치는 햇살 줄기로, 게임 자체의 그림자로 만들어집니다. 태양이 화면에 보여야 하는 \"햇빛\"과 달리 어느 방향을 보든 나타납니다. 0이면 꺼집니다.",
     [UI_MENU_SCENERY_FOG] = "안개",
@@ -6705,6 +6716,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "모든 방패(모드 방패 포함)로 방패 서핑을 할 때 마찰로 속도가 줄지 않습니다. 경사, 충돌 및 다른 힘은 여전히 작용합니다.",
     [UI_MENU_SCENERY_GLOW_REACH] = "야광 세트 범위",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "야광 세트의 빛이 링크 주변으로 닿는 거리입니다. 200 %이면 두 배 멀리 비춥니다. 재시작이 필요합니다.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "설치 프로그램이 위 모드의 사용자 사본으로 만든 Cel shading 끄기용 수정입니다(화면 탭). 게임이 Cel shading 꺼짐으로 시작할 때만 사용되므로, Cel shading을 바꾸면 다음 시작 때 포함되거나 빠집니다.",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -8172,6 +8184,8 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Mức độ bao phủ của mây trên bầu trời. Yêu cầu khởi động lại trò chơi.",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "Mây giữa các đảo trên trời",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Nâng cao lớp mây để mây cũng di chuyển qua các hòn đảo trên bầu trời, chứ không chỉ là trên mặt đất. Yêu cầu khởi động lại.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "Quần xã bầu trời",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Mỗi đảo trên trời nhận khí hậu của vùng đất bên dưới, với thời tiết và ánh sáng của vùng đó, như bầu trời Hebra và Gerudo đã có sẵn. Tắt: phần lớn đảo trên trời dùng chung một khí hậu. Yêu cầu khởi động lại.",
     [UI_MENU_SCENERY_CLOUD_OPACITY] = "Độ đục của mây",
     [UI_MENU_SCENERY_CLOUD_OPACITY_DESC] = "Mây trông đặc đến mức nào. Giá trị 0 sẽ loại bỏ mây. Yêu cầu khởi động lại trò chơi.",
     [UI_MENU_SCENERY_CLOUD_SIZE] = "Kích thước đám mây",
@@ -8358,4 +8372,5 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Lướt khiên không mất tốc độ do ma sát, với mọi loại khiên, kể cả khiên từ mod. Dốc, va chạm và các lực khác vẫn tác động lên bạn.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Tầm chiếu của bộ giáp phát sáng",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Ánh sáng của bộ giáp phát sáng chiếu xa bao nhiêu quanh Link: 200 % chiếu xa gấp đôi. Cần khởi động lại.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Do trình cài đặt tạo từ bản sao mod ở trên của bạn, dành cho Cel shading tắt (thẻ Màn hình). Chỉ được dùng khi trò chơi khởi động với Cel shading tắt, nên bật/tắt Cel shading sẽ thêm hoặc bỏ nó ở lần khởi động sau.",
 };

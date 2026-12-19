@@ -1633,6 +1633,7 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SUN_SHAFTS", UI_MENU_SUN_SHAFTS, 0, 100, UI_MENU_SUN_SHAFTS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_LIGHT_BEAMS", UI_MENU_LIGHT_BEAMS, 0, 100, UI_MENU_LIGHT_BEAMS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
+    opt_toggle("TOTK_HIDE_LENS_FLARE", UI_MENU_HIDE_LENS_FLARE, UI_MENU_HIDE_LENS_FLARE_DESC);
 
     // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
     opt_group(UI_MENU_GRP_WLIGHT);
@@ -1679,6 +1680,7 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SCENERY_CLOUD_SPEED", UI_MENU_SCENERY_CLOUD_SPEED, 0, 400, UI_MENU_SCENERY_CLOUD_SPEED_DESC, 5,
                "%.0f %%");
     opt_toggle("TOTK_SCENERY_CLOUD_HIGH", UI_MENU_SCENERY_CLOUD_HIGH, UI_MENU_SCENERY_CLOUD_HIGH_DESC);
+    opt_toggle("TOTK_SCENERY_SKY_BIOMES", UI_MENU_SCENERY_SKY_BIOMES, UI_MENU_SCENERY_SKY_BIOMES_DESC);
 
     // Ray tracing: one row of levels over the rows that make them up. The group is left out on a GPU without ray
     // queries (the Steam Deck among them), where none of it can run.
@@ -3610,6 +3612,17 @@ static void tab_gameplay(float scale) {
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
     opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
     rows_gameplay_tweaks();
+    // single HUD elements (romfs.c layout_edit_overlay), applied to the UI layout archive at the next start
+    opt_group(UI_MENU_GRP_HUD_ELEMENTS);
+    opt_toggle("TOTK_HUD_HIDE_CLOCK", UI_MENU_HUD_HIDE_CLOCK, UI_MENU_HUD_HIDE_CLOCK_DESC);
+    opt_toggle("TOTK_HUD_HIDE_WEATHER", UI_MENU_HUD_HIDE_WEATHER, UI_MENU_HUD_HIDE_WEATHER_DESC);
+    opt_toggle("TOTK_HUD_HIDE_MINIMAP", UI_MENU_HUD_HIDE_MINIMAP, UI_MENU_HUD_HIDE_MINIMAP_DESC);
+    opt_toggle("TOTK_HUD_HIDE_NOISE", UI_MENU_HUD_HIDE_NOISE, UI_MENU_HUD_HIDE_NOISE_DESC);
+    opt_toggle("TOTK_HUD_HIDE_SENSOR", UI_MENU_HUD_HIDE_SENSOR, UI_MENU_HUD_HIDE_SENSOR_DESC);
+    opt_toggle("TOTK_HUD_HIDE_HEARTS", UI_MENU_HUD_HIDE_HEARTS, UI_MENU_HUD_HIDE_HEARTS_DESC);
+    opt_toggle("TOTK_HUD_HIDE_TEMPERATURE", UI_MENU_HUD_HIDE_TEMPERATURE, UI_MENU_HUD_HIDE_TEMPERATURE_DESC);
+    opt_toggle("TOTK_HUD_HIDE_GEAR", UI_MENU_HUD_HIDE_GEAR, UI_MENU_HUD_HIDE_GEAR_DESC);
+    opt_toggle("TOTK_HUD_HIDE_ABILITY", UI_MENU_HUD_HIDE_ABILITY, UI_MENU_HUD_HIDE_ABILITY_DESC);
     opt_group(UI_MENU_GRP_SAVES);
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
@@ -3851,7 +3864,8 @@ static void tab_mods(float scale) {
             snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
             bool stale = m->patch_state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            if (opt_toggle_text(pid, label, menu_text(UI_MENU_MODS_PATCH_DESC), m->patch_state == MOD_PATCH_ON) &&
+            const char *desc = menu_text(m->patch_cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            if (opt_toggle_text(pid, label, desc, m->patch_state == MOD_PATCH_ON) &&
                 !stale) {
                 mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
                 opt_save_soon();

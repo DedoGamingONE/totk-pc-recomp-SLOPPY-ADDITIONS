@@ -424,6 +424,7 @@ void rt_boot(void) {
     update_boot();   // auto_update: a staged release installs now (the game exits for it), else the next is fetched
     cheats_init();   // after the patch sets: a cheat's set follows its setting
     native_cheats_init();   // the port's own switches: their patch sets, and the log line for each
+    heap_watch_init();   // after the patch sets: the heapwatch set's host call
     descend_init();   // after the patch sets: DESCEND_OWN's set, its Ascend hook, and the built-in Descend kept off
     cb_addr[0] = hostfn_register("<rtld loader_ready>", cb_loader_ready);
     cb_addr[1] = hostfn_register("<rtld module_inits>", cb_module_inits);

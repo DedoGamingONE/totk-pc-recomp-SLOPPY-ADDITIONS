@@ -700,6 +700,25 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HIDE_DIALOGUE_HINT] = "Hide quest hint in speech bubbles",
     [UI_MENU_HIDE_DIALOGUE_HINT_DESC] = "Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers "
                                        "and quest notifications stay visible. Restart to apply.",
+    [UI_MENU_GRP_HUD_ELEMENTS] = "HUD elements",
+    [UI_MENU_HUD_HIDE_CLOCK] = "Hide clock",
+    [UI_MENU_HUD_HIDE_CLOCK_DESC] = "Hide the time of day in the bottom-right corner. Restart to apply.",
+    [UI_MENU_HUD_HIDE_WEATHER] = "Hide weather",
+    [UI_MENU_HUD_HIDE_WEATHER_DESC] = "Hide the weather forecast icons next to the clock. Restart to apply.",
+    [UI_MENU_HUD_HIDE_MINIMAP] = "Hide minimap",
+    [UI_MENU_HUD_HIDE_MINIMAP_DESC] = "Hide the minimap in the bottom-right corner. The full map, the sensor, the noise meter and the temperature gauge stay. Restart to apply.",
+    [UI_MENU_HUD_HIDE_NOISE] = "Hide noise meter",
+    [UI_MENU_HUD_HIDE_NOISE_DESC] = "Hide the sound gauge that shows how much noise Link makes. Restart to apply.",
+    [UI_MENU_HUD_HIDE_SENSOR] = "Hide sensor",
+    [UI_MENU_HUD_HIDE_SENSOR_DESC] = "Hide the Purah Pad sensor icon and its pulse. Restart to apply.",
+    [UI_MENU_HUD_HIDE_HEARTS] = "Hide hearts",
+    [UI_MENU_HUD_HIDE_HEARTS_DESC] = "Hide the heart gauge in the top-left corner. The stamina wheel stays. Restart to apply.",
+    [UI_MENU_HUD_HIDE_TEMPERATURE] = "Hide temperature gauge",
+    [UI_MENU_HUD_HIDE_TEMPERATURE_DESC] = "Hide the temperature gauge. Restart to apply.",
+    [UI_MENU_HUD_HIDE_GEAR] = "Hide weapon, shield and material icons",
+    [UI_MENU_HUD_HIDE_GEAR_DESC] = "Hide the d-pad icons for the weapon, shield and material in the top-left corner. The d-pad menus still open. Restart to apply.",
+    [UI_MENU_HUD_HIDE_ABILITY] = "Hide power icon",
+    [UI_MENU_HUD_HIDE_ABILITY_DESC] = "Hide the current ability (power) icon by the L button in the top-left corner. The ability wheel still opens. Restart to apply.",
     [UI_MENU_HIDE_ITEM_SPARKLE] = "Hide item sparkle",
     [UI_MENU_HIDE_ITEM_SPARKLE_DESC] = "Removes the sparkle on items lying on the ground. The items stay where they are "
                                        "and can still be picked up. Applies after a restart.",
@@ -1434,6 +1453,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "mod, whatever the order. Applies at the next start.",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "
+                                   "(Screen tab). It is used only when the game starts with Cel shading off, so "
+                                   "switching Cel shading takes it in or out at the next start.",
     [UI_MENU_MODS_EXEFS_SKIPPED] = "%u of its code patch files (exefs) cannot be applied and are left out: the rest of "
                                    "the mod is used. %s",
     [UI_MENU_MODS_OVERRIDES_FILES] = "%u of its files replace those of %s, which is lower in the list.",
@@ -1572,6 +1594,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CAVE_FOG_DESC] = "How thick the fog in caves is. 0 removes it. Restart required.",
     [UI_MENU_SCENERY_INDOOR_FOG] = "Indoor fog",
     [UI_MENU_SCENERY_INDOOR_FOG_DESC] = "The haze inside houses and other rooms. Off clears it. Restart required.",
+    [UI_MENU_HIDE_LENS_FLARE] = "Hide lens flare",
+    [UI_MENU_HIDE_LENS_FLARE_DESC] = "Removes the lens flare: the coloured spots, rings and glare the sun draws across the "
+                                     "picture when the camera faces it. The game turns it off the same way in some "
+                                     "cutscenes. Applies at once.",
     [UI_MENU_SCENERY_BLOOM] = "Bloom",
     [UI_MENU_SCENERY_BLOOM_DESC] = "The glow around bright light and sky. 0 turns it off. Restart required.",
     [UI_MENU_SCENERY_DAY_LIGHT] = "Daylight",
@@ -1600,6 +1626,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_HIGH] = "Clouds among the sky islands",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer so clouds also drift past the sky islands, not only "
                                         "over the surface. Restart required.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "Sky biomes",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Gives each sky island the climate of the land below it, with that land's "
+                                        "weather and light, as the Hebra and Gerudo skies already have. Off: most sky "
+                                        "islands share one climate. Restart required.",
     [UI_MENU_GRP_HWRT] = "Hardware ray tracing",
     [UI_MENU_GRP_STYLE] = "Style",
     [UI_MENU_GRP_AA] = "Anti-aliasing",

@@ -26,12 +26,16 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
   and shape edges and ZGW's own iris colours inside them (tools/zgw_eyes.py); group 14;
 - nails: the normal maps' deep grooves keep 30 % of their depth, faint lengthwise ridges as on a healthy nail;
   group 17;
+- face shape (models): ZGW bends the face mesh's normals toward the viewer for cel shading, so without it the face
+  looks flat; tools/zgw_face.py turns them part of the way (--face-share) toward the mesh's own shape in every model
+  that carries Zelda's face, and mends the occlusion layout above her left eye, where the crease bent; group 18;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
   with one level (the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
 
-No ZGW pixels are stored here: the strokes are found in the player's file by the detector below, inside the group
-boxes, which are coordinates on ZGW's 2048 UV layout. The mod is written to --out as <out>/romfs/TexToGo/, a folder
+No ZGW pixels or vertices are stored here: the strokes are found in the player's file by the detector below, inside the group
+boxes, which are coordinates on ZGW's 2048 UV layout. The mod is written to --out as <out>/romfs/TexToGo/ and
+<out>/romfs/Model/, a folder
 any loader takes (the port's mods folder, TKMM, an emulator) placed above ZGW.
 
     python tools/zgw_skin.py --zgw "<mods>/ZGW" --out "<mods>/ZGW Clean Skin" [--size 4096] [--groups 1,2,...]
@@ -51,6 +55,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import imgops  # noqa: E402
 import txtg  # noqa: E402
 import zgw_eyes  # noqa: E402
+import zgw_face  # noqa: E402
 
 SKIN = "ZeldaV3_RaulSkin"
 # The ZGW files the boxes were measured on (sha256 of ZeldaV3_RaulSkin_Alb.0.txtg). Another file still runs, with a
@@ -212,6 +217,7 @@ def paint_teeth(img: np.ndarray, alpha: np.ndarray, shade: np.ndarray, white: np
 # their depth. Each nail stays contained: the flat map around the nails is left exactly as ZGW has it, the blur only
 # averages texels of the same nail, and within NAILS[4] texels of a nail's outline the rim's slope across the outline
 # is kept whole, so the outline stays as sharp as ZGW drew it while the groove ends there soften too.
+FACE_SHAPE = (18, "face shading from the mesh's shape, crease above the left eye mended")
 NAILS = (17, "nail grooves softened to faint ridges, outlines kept", 3.0, 0.3, 2.0)
 
 
@@ -511,12 +517,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18",
                     help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
-                         "at 4x (default: all)")
+                         "at 4x, 18 the face models' shading (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
     ap.add_argument("--shape", type=float, default=0.0, help="draw the removed strokes into the normal map as grooves "
                     "and ridges of this height (default 0: left out; 6 is a soft shape)")
+    ap.add_argument("--face-share", type=float, default=zgw_face.SHARE,
+                    help=f"group 18: how far the face normals turn toward the mesh, 0 to 1 (default {zgw_face.SHARE})")
     ap.add_argument("--quality", default="-thorough", help="astcenc quality preset (default -thorough)")
     ap.add_argument("--astcenc", help="astcenc executable")
     ap.add_argument("--jobs", type=int, default=4)
@@ -730,10 +738,18 @@ def main(argv: list[str] | None = None) -> int:
         for r in ex.map(add_mips, rest):
             if r:
                 print("  " + r)
+    if FACE_SHAPE[0] in groups:
+        n = zgw_face.write_faces(Path(a.zgw) / "romfs" / "Model", Path(a.out) / "romfs" / "Model", a.face_share,
+                                 log=lambda line: print("  " + line))
+        print(f"  {FACE_SHAPE[0]} {FACE_SHAPE[1]}: {n} models, share {a.face_share:g}")
     (Path(a.out) / "README.txt").write_text(
-        "ZGW Clean Skin: Zelda's ZGW skin without the painted anatomy lines, with normal, ambient occlusion\n"
-        "and specular maps at the colour's size and mipmaps. Made on this machine from your own ZGW files by\n"
-        "tools/zgw_skin.py (TotK Recomp). It needs ZGW and must load above it.\n", encoding="utf-8")
+        "Recomp no-cel-shading changes for ZGW's Zelda: Zelda's ZGW skin without the painted anatomy lines and\n"
+        "highlights, a sharper face, eyes and nails, her face's models shaded by their real shape, and normal, ambient occlusion and specular maps at the colour's\n"
+        "size with mipmaps, fitted to TotK Recomp's lighting with cel shading off. Made on this machine from your own\n"
+        "ZGW files by tools/zgw_skin.py (TotK Recomp). It needs ZGW and must load above it.\n"
+        "\n"
+        "Zelda's model and textures are the work of the ZGW team; these changes start from them. Nothing from ZGW is\n"
+        "shipped with TotK Recomp: share this folder only where ZGW's own terms allow it.\n", encoding="utf-8")
     print(f"done: {out}")
     return 0
 

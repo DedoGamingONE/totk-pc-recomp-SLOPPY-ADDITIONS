@@ -1490,6 +1490,8 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "Как быстро плывут облака. Ничто не может их остановить. Требуется перезапуск.",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "Облака среди небесных островов",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Поднимает уровень облаков, благодаря чему облака также проплывают мимо небесных островов, а не только над их поверхностью. Требуется перезапуск.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "Небесные биомы",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Каждый небесный остров получает климат земли под ним, с её погодой и освещением, как уже сделано для неба Хебры и Герудо. Выкл.: у большинства небесных островов один общий климат. Требуется перезапуск.",
     [UI_MENU_LIGHT_BEAMS] = "Лучи света",
     [UI_MENU_LIGHT_BEAMS_DESC] = "Лучи солнечного света в воздухе под деревьями, у скал и в проёмах, созданные из теней самой игры. Видны, куда бы вы ни смотрели, в отличие от «Солнечных лучей», для которых солнце должно быть в кадре. 0 отключает их.",
     [UI_MENU_SCENERY_FOG] = "Туман",
@@ -1701,6 +1703,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Сёрфинг на щите не теряет скорость из-за трения, с любым щитом, включая щиты из модов. Склоны, столкновения и другие силы по-прежнему действуют на вас.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Дальность светящегося комплекта",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Как далеко свет светящегося комплекта распространяется вокруг Линка: 200 % освещает вдвое дальше. Требуется перезапуск.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Создано установщиком из вашей собственной копии мода выше, для выключенного Cel shading (вкладка «Экран»). Используется, только если игра запускается с выключенным Cel shading, поэтому переключение Cel shading добавляет или убирает его при следующем запуске.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -3219,6 +3222,8 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "Quão rápido as nuvens se movem. Nada as impede. É necessário reiniciar.",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "Nuvens entre as ilhas celestes",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Eleva a camada de nuvens, fazendo com que as nuvens também se movam sobre as ilhas flutuantes, e não apenas sobre a superfície. É necessário reiniciar o sistema.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "Biomas do céu",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Cada ilha celeste recebe o clima da terra abaixo dela, com o tempo e a luz dessa região, como já acontece nos céus de Hebra e Gerudo. Desligado: a maioria das ilhas celestes compartilha um só clima. É preciso reiniciar.",
     [UI_MENU_LIGHT_BEAMS] = "Raios de luz",
     [UI_MENU_LIGHT_BEAMS_DESC] = "Feixes de luz do sol no ar sob as árvores, junto a penhascos e através de aberturas, criados a partir das próprias sombras do jogo. Aparecem para onde quer que você olhe, ao contrário de \"Raios de sol\", que precisam do sol à vista. 0 os desativa.",
     [UI_MENU_SCENERY_FOG] = "Névoa",
@@ -3430,6 +3435,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "O surfe com escudo não perde velocidade por atrito, com qualquer escudo, inclusive os de mods. Ladeiras, colisões e outras forças ainda agem sobre você.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Alcance do traje luminoso",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Até onde chega a luz do traje luminoso ao redor de Link: 200 % ilumina o dobro da distância. Requer reiniciar.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Criado pelo instalador a partir da sua própria cópia do mod acima, para Cel shading desligado (aba Tela). Só é usado quando o jogo inicia com Cel shading desligado, então mudar Cel shading o inclui ou remove na próxima inicialização.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -5108,6 +5114,8 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "Wie schnell die Wolken ziehen. Nichts hält sie auf. Ein Neustart ist erforderlich.",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "Wolken zwischen den Himmelsinseln",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Erhöht die Wolkenhöhe, sodass die Wolken auch über die „Himmelsinseln“ hinwegziehen und nicht nur über die Oberfläche. Ein Neustart ist erforderlich.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "Himmelsbiome",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Jede Himmelsinsel bekommt das Klima des Landes unter ihr, mit dessen Wetter und Licht, wie es die Himmel über Hebra und Gerudo schon haben. Aus: Die meisten Himmelsinseln teilen sich ein Klima. Neustart erforderlich.",
     [UI_MENU_LIGHT_BEAMS] = "Lichtstrahlen",
     [UI_MENU_LIGHT_BEAMS_DESC] = "Sonnenlichtbündel in der Luft unter Bäumen, an Felsen vorbei und durch Öffnungen, erzeugt aus den Schatten des Spiels. Sie sind in jeder Blickrichtung sichtbar, anders als „Sonnenstrahlen“, die die Sonne im Bild brauchen. 0 schaltet sie aus.",
     [UI_MENU_SCENERY_FOG] = "Nebel",
@@ -5319,6 +5327,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Beim Schildsurfen geht keine Geschwindigkeit durch Reibung verloren, mit jedem Schild, auch mit Schilden aus Mods. Hänge, Zusammenstöße und andere Kräfte wirken weiter auf Sie.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Reichweite der Leucht-Rüstung",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Wie weit das Licht der Leucht-Rüstung um Link reicht: 200 % leuchtet doppelt so weit. Neustart erforderlich.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Vom Setup aus Ihrer eigenen Kopie des Mods darüber erstellt, für Cel shading aus (Tab Bild). Wird nur verwendet, wenn das Spiel mit Cel shading aus startet; ein Umschalten von Cel shading nimmt es beim nächsten Start hinzu oder heraus.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -7037,6 +7046,8 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "À quelle vitesse les nuages dérivent. Rien ne les arrête. Un redémarrage est nécessaire.",
     [UI_MENU_SCENERY_CLOUD_HIGH] = "Des nuages au milieu des îles célestes",
     [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Augmente l’altitude de la couche nuageuse, de sorte que les nuages dérivent également au-dessus des « îles » dans le ciel, et non seulement au-dessus de la surface. Un redémarrage est nécessaire.",
+    [UI_MENU_SCENERY_SKY_BIOMES] = "Biomes du ciel",
+    [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Chaque île céleste prend le climat de la terre en dessous, avec sa météo et sa lumière, comme le font déjà les cieux d’Hebra et de Gerudo. Désactivé : la plupart des îles célestes partagent un même climat. Redémarrage nécessaire.",
     [UI_MENU_LIGHT_BEAMS] = "Faisceaux de lumière",
     [UI_MENU_LIGHT_BEAMS_DESC] = "Faisceaux de soleil dans l’air sous les arbres, le long des falaises et à travers les ouvertures, créés à partir des ombres du jeu. Ils sont visibles quelle que soit la direction du regard, contrairement à « Rayons du soleil », qui exigent le soleil dans le champ. 0 les désactive.",
     [UI_MENU_SCENERY_FOG] = "Brouillard",
@@ -7248,4 +7259,5 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Le surf sur bouclier ne perd aucune vitesse à cause de la friction, avec tous les boucliers, y compris ceux des mods. Les pentes, les collisions et les autres forces agissent toujours sur vous.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Portée de la tenue nox",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Jusqu'où porte la lumière de la tenue nox autour de Link : 200 % éclaire deux fois plus loin. Redémarrage requis.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Créé par l’installateur à partir de votre propre copie du mod ci-dessus, pour Cel shading désactivé (onglet Écran). Utilisé seulement quand le jeu démarre avec Cel shading désactivé : changer Cel shading l’ajoute ou le retire au démarrage suivant.",
 };
