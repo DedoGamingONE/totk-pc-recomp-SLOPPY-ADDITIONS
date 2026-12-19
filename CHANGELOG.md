@@ -71,12 +71,27 @@ The latest setup includes the features below. Each dated entry records what chan
   light reaches around Link, from 50 % to 400 % (200 % lights twice as far, the third level 24 m instead of 12 m), so it
   lights more of the Depths. Takes effect after a restart. The glow and reach texts now use each language's own name
   for the set.
+- **Eye highlights** (Lighting tab, Style; `eye_light`, off by default): gives the eyes of characters a round
+  highlight and a small second one, and keeps the eyes from going darker than the face around them. In the world
+  the eyes showed no highlight at all, which with cel shading off left them flat and dull. The highlight takes its
+  brightness from the light on the face, so it is bright by day and faint at night. Works with cel shading on and
+  off, on game 1.2.1 and 1.4.3; not with hardware MSAA. Costs 0.04 ms on an RTX 4090.
 - **Descend prompt language (the port's own Descend, `descend_own = 1`):** French showed the Italian word and
   Traditional Chinese the Dutch one, while Spanish, Italian and Dutch showed English. Each language now shows its own.
 
 ## 1.7.0 — 2026-12-19
 
-In short: armour sets you swap with one key, which can also go on by themselves in the Depths or at night; time of day, weather and a Blood Moon sky to set from the menu; a 1440p copy of the 4K texture pack for smaller graphics cards; 19 more native cheats on game 1.4.3 and zero shield-surf friction; a first-person hotkey and View direction; faster starts, with the first start after an update or a mod change about 2.5 s sooner; the ZGW wiki in the companion; ZGW in your Discord status; every menu text translated in all 12 languages; and Ultrahand fixed on AMD driver 26.12.1.
+In short: armour sets you swap with one key, time and weather from the menu, a 1440p texture pack copy, a first-person hotkey and faster starts.
+
+Highlights:
+
+- **Armour sets:** save outfits and swap them with one key or a controller combo; a set can go on by itself in the Depths or at night. *F1 › Gameplay & saves*
+- **Time of day, weather and a Blood Moon sky** to set and hold. *F1 › Cheats › World*
+- **1440p copy of the 4K texture pack** for graphics cards with less memory. *F1 › Texture packs*
+- **First person:** a hotkey or controller combo, and a View direction choice. *F1 › Keybinds*, *F1 › Camera & photo*
+- **Faster starts:** the world loads sooner, and the first start after an update or a mod change is about 2.5 s faster.
+- **More options:** 19 more native cheats on game 1.4.3, zero shield-surf friction, and faster quick menus. *F1 › Cheats*, *F1 › Gameplay & saves*
+- **Companion and fixes:** the ZGW wiki in the companion, every menu text in all 12 languages, and Ultrahand fixed on AMD driver 26.12.1.
 
 - **Black patches with split draws:** with *split_draws* on (the default), some graphics cards showed irregular black
   patches that flickered in one spot, for example near New Serenne Stable (#168). A new texture's first setup could

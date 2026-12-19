@@ -208,6 +208,8 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "El suavizado de bordes FXAA del propio juego. Difumina un poco los detalles finos. Con "
                           "DLSS en modo Nativo no hace falta; con AMD FSR 3.1 o FSR 4 el port lo omite diga lo que "
                           "diga esta opción.",
+    [UI_MENU_EYE_LIGHT] = "Brillo en los ojos",
+    [UI_MENU_EYE_LIGHT_DESC] = "Da a los ojos de los personajes un punto de brillo y evita que se vean apagados a la sombra. El brillo sigue la luz que rodea la cara: intenso de día, tenue de noche. 0 lo desactiva.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "El sombreado cel/toon estilizado del juego en personajes, armaduras, armas y enemigos. Desactivado cambia al instante a una iluminación suave sin romper los brillos ni las sombras.",
     [UI_MENU_REFLEX] = "Baja latencia",
@@ -2115,6 +2117,8 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA] = "Antialiasing del gioco (FXAA)",
     [UI_MENU_FXAA_DESC] = "L'antialiasing FXAA del gioco. Sfoca un po' i dettagli fini. Con DLSS in modalità Nativa "
                           "non serve; con AMD FSR 3.1 o FSR 4 il port lo esclude, qualunque sia questa impostazione.",
+    [UI_MENU_EYE_LIGHT] = "Riflessi negli occhi",
+    [UI_MENU_EYE_LIGHT_DESC] = "Dà agli occhi dei personaggi un riflesso e impedisce che appaiano spenti all'ombra. Il riflesso segue la luce intorno al viso: intenso di giorno, debole di notte. 0 lo disattiva.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "L’ombreggiatura cel/toon stilizzata del gioco su personaggi, armature, armi e nemici. Disattivata passa subito a un’illuminazione morbida senza rovinare le parti luminose né le ombre.",
     [UI_MENU_REFLEX] = "Bassa latenza",
@@ -4037,6 +4041,8 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "De eigen FXAA-randverzachting van het spel. Die maakt fijne details iets waziger. Met DLSS "
                           "in de modus Native is ze niet nodig; met AMD FSR 3.1 of FSR 4 laat de port haar weg, wat "
                           "hier ook staat.",
+    [UI_MENU_EYE_LIGHT] = "Glans in de ogen",
+    [UI_MENU_EYE_LIGHT_DESC] = "Geeft de ogen van personages een lichtpuntje en voorkomt dat ze in de schaduw dof worden. Het lichtpuntje volgt het licht rond het gezicht: fel overdag, zwak 's nachts. 0 zet het uit.",
     [UI_MENU_CEL_SHADING] = "Cel-shading",
     [UI_MENU_CEL_SHADING_DESC] = "De gestileerde cel-/toon-shading van het spel op personages, uitrusting en vijanden. "
                                  "Uit schakelt live over op vloeiende belichting zonder gloed of schaduwen te breken.",

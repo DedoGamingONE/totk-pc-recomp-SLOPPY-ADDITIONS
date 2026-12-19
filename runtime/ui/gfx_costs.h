@@ -129,6 +129,8 @@ static const char kGfxCostRtStaticCache[] =
     "GPU cost: light (0.1 to 0.5 ms on RTX 4090, up to 0.9 ms while moving) plus 140 MB of VRAM — Off by default; outdoors the difference is too small to see.";
 static const char kGfxCostCelShading[] =
     "GPU cost: none — artistic toggle only; turn Off only if you want smooth non-toon shading.";
+static const char kGfxCostEyeLight[] =
+    "GPU cost: none to measure — one small pass that only works on eye pixels.";
 static const char kGfxCostAaSummary[] =
     "GPU cost: summary of measured 4K RTX 4090 AA costs (SMAA <0.6 ms vs MSAA 4x ~8.5 ms) — use this to pick an AA path.";
 static const char kGfxCostFxaa[] =
@@ -252,6 +254,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
     {"TOTK_CEL_SHADING", kGfxCostCelShading},
+    {"TOTK_EYE_LIGHT", kGfxCostEyeLight},
 
     // Anti-aliasing tab
     {"##aa_cost", kGfxCostAaSummary},

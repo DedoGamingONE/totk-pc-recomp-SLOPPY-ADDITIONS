@@ -1715,6 +1715,7 @@ static void tab_lighting(float scale) {
 
     opt_group(UI_MENU_GRP_STYLE);
     opt_toggle("TOTK_CEL_SHADING", UI_MENU_CEL_SHADING, UI_MENU_CEL_SHADING_DESC);
+    opt_slider("TOTK_EYE_LIGHT", UI_MENU_EYE_LIGHT, 0, 200, UI_MENU_EYE_LIGHT_DESC, 10, "%.0f %%");
 
     opt_end();
 }

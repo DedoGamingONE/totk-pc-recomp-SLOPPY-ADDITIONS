@@ -230,8 +230,8 @@ def soften_nails(xy: np.ndarray) -> np.ndarray:
     return np.clip((v + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8)
 
 
-def face_up(img: np.ndarray, scale: int) -> np.ndarray:
-    return np.clip(imgops.upscale_crisp(img, scale) + 0.5, 0, 255).astype(np.uint8)
+def face_up(img: np.ndarray, scale: int, strokes: bool = False) -> np.ndarray:
+    return np.clip(imgops.upscale_crisp(img, scale, strokes=strokes) + 0.5, 0, 255).astype(np.uint8)
 
 
 def find_blush(img: np.ndarray) -> tuple[np.ndarray, int]:
@@ -542,7 +542,8 @@ def main(argv: list[str] | None = None) -> int:
             if path.name == FACE_AO[0]:
                 if img.ndim != 2 or img.shape != (FACE_AO[1], FACE_AO[1]):
                     return f"{path.name}: not the measured size; left to the mip pass"
-                up = face_up(img, FACE_AO[2])[..., 0]
+                # the eyelid creases are one- to two-texel strokes: left smooth, not cut into blobs
+                up = face_up(img, FACE_AO[2], strokes=True)[..., 0]
                 write(t, mips_plain(up), out / path.name, a.quality)
                 return f"{path.name} at {up.shape[1]}"
             if img.ndim != 3 or img.shape[:2] != (FACE[2], FACE[2]):

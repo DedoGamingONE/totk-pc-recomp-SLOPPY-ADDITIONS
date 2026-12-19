@@ -1,0 +1,164 @@
+#version 450
+// Eye light (TOTK_EYE_LIGHT, vk_eyelight.c): a catchlight and a light floor for the eyes of characters, added in
+// place to the lit scene colour.
+//
+// Why a pass of its own: a character's eye is a nearly flat disc (its G-buffer normal varies by a few hundredths
+// across the whole eye), so a specular term from that normal lights the whole eye or none of it, and in the world the
+// only light it could reflect is the sun. The eye then shows no highlight at all and darkens with the socket around
+// it. This pass draws the highlight from the eye's outline on screen instead.
+//
+// How an eye is found: G-buffer slot 0 holds, on a character (green 125 or 253), the material type in red, the number
+// the game's own composite selects its per-type draws by (measured on the ZGW player model: 8 cloth, 9 and 10 metals,
+// 11 hair, 12 skin, 13 the eyes). Hair and nails share the eyes' full smoothness, so the smoothness cannot tell them
+// apart; the type can.
+//
+// For each eye pixel:
+// - the opening's centre and half-sizes come from four marches along the rows and columns through the pixel (left and
+//   right, then up and down from the middle found, twice), each stopping where the eye ends;
+// - the light of the face comes from the skin just outside the opening (below, above and to both sides): the lit
+//   colour over the albedo there;
+// - the floor: the pixel is at least its own albedo under that light, so the socket's occlusion and the lashes' shade
+//   do not dim the iris below the face around it;
+// - the catchlight: a round highlight up and to the left of the centre and a small one down and to the right, in the
+//   face's light times CATCH_GAIN, so it is bright by day and faint at night;
+// - the sky: a soft reflection that grows toward the top of the opening (cfg.z, 0 leaves it out).
+//
+// Only eye pixels are written, and the scene colour is read at the pixel itself and at pixels that are not eyes, so
+// the in-place update does not depend on the order the pixels run in.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_depth;                   // linear depth, R32F: (view depth - near) / (far - near)
+layout(binding = 1) uniform sampler2D u_albedo;                  // G-buffer slot 1: albedo
+layout(binding = 2, r11f_g11f_b10f) uniform image2D u_scene;     // the lit scene colour, changed in place
+layout(binding = 3) uniform sampler2D u_class;                   // G-buffer slot 0: red the material type, green the class
+layout(binding = 4, std140) uniform U {
+    vec4 size;     // xy: the scene's size, zw: one over it
+    vec4 proj;     // x, y: the projection's scales, z: far (m), w: the near plane lin_z adds (m)
+    vec4 cfg;      // x: the catchlight's strength, y: the floor's strength, z: the sky reflection's strength (1 = 100 %),
+                   // w: debug view (1: eyes in magenta, 2: the centre found and the opening's half-sizes)
+} u;
+
+const int EYE_TYPE = 13;
+// The widest half-opening searched (m) and how far in depth a pixel may lie from the eye pixel and still belong to
+// the same face (m)
+const float EYE_REACH = 0.07, EYE_DEPTH = 0.05, FACE_DEPTH = 0.08;
+const int MARCH_STEPS = 48;
+// The catchlight against a white surface in the face's light, and the small one against the large
+const float CATCH_GAIN = 2.6, CATCH_SMALL = 0.65;
+// The half-height of the opening (pixels) below which there is no catchlight; at twice this it is whole
+const float CATCH_MIN_PX = 1.5;
+// The sky reflection at the top of the opening against a white surface in the face's light
+const float SKY_GAIN = 0.30;
+
+float lin_z(float d) { return d * (u.proj.z - u.proj.w) + u.proj.w; }
+
+bool inside(ivec2 p) { return p.x >= 0 && p.y >= 0 && p.x < int(u.size.x) && p.y < int(u.size.y); }
+
+// 0: not a character of this depth, 1: a character's other surface, 2: an eye
+int kind(ivec2 p, float z0, float tol) {
+    if (!inside(p)) return 0;
+    ivec2 c = ivec2(texelFetch(u_class, p, 0).rg * 255.0 + 0.5);
+    if (c.g != 125 && c.g != 253) return 0;
+    if (abs(lin_z(texelFetch(u_depth, p, 0).x) - z0) > tol) return 0;
+    return c.r == EYE_TYPE ? 2 : 1;
+}
+
+// How far (pixels) the eye goes on from `from` along dir, at most maxr: coarse steps, then halving to the edge
+float reach(vec2 from, vec2 dir, float maxr, float stp, float z0) {
+    float t = 0.0;
+    for (int i = 0; i < MARCH_STEPS && t + stp <= maxr; i++) {
+        if (kind(ivec2(floor(from + dir * (t + stp))), z0, EYE_DEPTH) != 2) break;
+        t += stp;
+    }
+    float lo = t, hi = min(t + stp, maxr);
+    for (int i = 0; i < 6 && hi - lo > 0.5; i++) {
+        float m = 0.5 * (lo + hi);
+        if (kind(ivec2(floor(from + dir * m)), z0, EYE_DEPTH) == 2) lo = m;
+        else hi = m;
+    }
+    return lo;
+}
+
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+// The face's light at p: the lit colour over the albedo, where p is a character's surface that is not an eye
+void face_light(vec2 p, float z0, float w, inout vec3 sum, inout float wsum) {
+    ivec2 q = ivec2(floor(p));
+    if (kind(q, z0, FACE_DEPTH) != 1) return;
+    vec3 alb = clamp(texelFetch(u_albedo, q, 0).rgb, vec3(0.0), vec3(1.0));
+    if (luma(alb) < 0.04) return;   // lashes and brows: too dark to divide by
+    sum += w * imageLoad(u_scene, q).rgb / max(alb, vec3(0.04));
+    wsum += w;
+}
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (!inside(px)) return;
+    ivec2 c0 = ivec2(texelFetch(u_class, px, 0).rg * 255.0 + 0.5);
+    if (c0.r != EYE_TYPE || (c0.g != 125 && c0.g != 253)) return;
+    float d = texelFetch(u_depth, px, 0).x;
+    if (d <= 0.0 || d >= 0.999) return;
+    float z = lin_z(d);
+    vec3 base = imageLoad(u_scene, px).rgb;
+    if (u.cfg.w > 0.5 && u.cfg.w < 1.5) {
+        imageStore(u_scene, px, vec4(4.0, 0.0, 4.0, 1.0));
+        return;
+    }
+
+    // pixels a metre spans at this depth, and the search's reach and step in pixels
+    float ppm = 0.5 * u.size.y * u.proj.y / max(z, 0.05);
+    float maxr = clamp(EYE_REACH * ppm, 2.0, 480.0);
+    float stp = max(1.0, maxr / float(MARCH_STEPS));
+
+    vec2 p = vec2(px) + 0.5, c = p;
+    float l = reach(c, vec2(-1.0, 0.0), maxr, stp, z), r = reach(c, vec2(1.0, 0.0), maxr, stp, z);
+    c.x += 0.5 * (r - l);
+    float t = reach(c, vec2(0.0, -1.0), maxr, stp, z), b = reach(c, vec2(0.0, 1.0), maxr, stp, z);
+    c.y += 0.5 * (b - t);
+    l = reach(c, vec2(-1.0, 0.0), maxr, stp, z), r = reach(c, vec2(1.0, 0.0), maxr, stp, z);
+    c.x += 0.5 * (r - l);
+    float rx = 0.5 * (l + r) + 0.5;
+    t = reach(c, vec2(0.0, -1.0), maxr, stp, z), b = reach(c, vec2(0.0, 1.0), maxr, stp, z);
+    c.y += 0.5 * (b - t);
+    float ry = 0.5 * (t + b) + 0.5;
+
+    // the face's light from the skin around the opening; without any, from the pixel itself
+    vec3 esum = vec3(0.0);
+    float ewsum = 0.0;
+    face_light(c + vec2(0.0, ry * 1.7 + 2.0), z, 2.0, esum, ewsum);
+    face_light(c + vec2(0.0, ry * 2.4 + 3.0), z, 2.0, esum, ewsum);
+    face_light(c + vec2(0.0, -(ry * 2.0 + 3.0)), z, 1.0, esum, ewsum);
+    face_light(c + vec2(rx * 1.5 + 3.0, ry * 0.8), z, 1.0, esum, ewsum);
+    face_light(c + vec2(-(rx * 1.5 + 3.0), ry * 0.8), z, 1.0, esum, ewsum);
+    vec3 alb = clamp(texelFetch(u_albedo, px, 0).rgb, vec3(0.0), vec3(1.0));
+    vec3 E = ewsum > 0.0 ? esum / ewsum : base / max(alb, vec3(0.15));
+    vec3 white = mix(vec3(luma(E)), E, 0.5);   // the highlights keep half the light's tint
+
+    if (u.cfg.w > 1.5) {   // debug 2: the centre in green, the opening's size as red and blue
+        float dc = length(p - c);
+        imageStore(u_scene, px, vec4(dc < 1.5 ? vec3(0.0, 6.0, 0.0) : vec3(rx / maxr, 0.0, ry / maxr) * 3.0, 1.0));
+        return;
+    }
+
+    // the floor
+    vec3 col = max(base, alb * E * u.cfg.y);
+
+    // the sky, toward the top of the opening
+    float up = clamp((c.y - p.y) / max(ry, 1.0), 0.0, 1.0);
+    col += white * (SKY_GAIN * u.cfg.z) * up * up;
+
+    // the catchlights: a pixel-wide soft edge, so a small eye gets a glint and not a square
+    float rr = min(ry, rx * 0.9);
+    float r1 = 0.24 * rr, r2 = 0.11 * rr;
+    vec2 c1 = c + vec2(-0.30 * rx, -0.36 * ry), c2 = c + vec2(0.27 * rx, 0.30 * ry);
+    // An opening a few pixels high gets no catchlight: a highlight smaller than a pixel would flicker as the
+    // character moves. The floor still holds there.
+    float big = smoothstep(CATCH_MIN_PX, CATCH_MIN_PX * 2.0, rr);
+    float a1 = clamp(r1 + 0.5 - length(p - c1), 0.0, 1.0) * big;
+    float a2 = clamp(r2 + 0.5 - length(p - c2), 0.0, 1.0) * big * smoothstep(0.3, 0.8, r2) * CATCH_SMALL;
+    vec3 catch_col = white * (CATCH_GAIN * u.cfg.x);
+    col = mix(col, max(col, catch_col), clamp(a1 + a2, 0.0, 1.0));
+
+    imageStore(u_scene, px, vec4(col, 1.0));
+}

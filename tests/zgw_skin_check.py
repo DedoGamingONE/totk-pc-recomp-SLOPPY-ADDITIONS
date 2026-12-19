@@ -129,6 +129,21 @@ class ImageOps(unittest.TestCase):
         self.assertGreaterEqual(out.min(), 60 - 0.5)                                 # no ringing past the range
         self.assertLessEqual(out.max(), 200 + 0.5)
 
+    def test_upscale_crisp_keeps_a_thin_stroke_one_smooth_line(self):
+        a = np.full((40, 64), 255, np.uint8)       # a one-texel crease arc, like the eyelid creases in Head_AO
+        a[16:, 40:] = 0                            # and a hard-edged shape beside it
+        xs = np.arange(4, 36)
+        a[(12 - 0.012 * (xs - 20) ** 2).round().astype(int), xs] = 130
+        out = imgops.upscale_crisp(a, 4, strokes=True)[..., 0]
+        lan = imgops.resize_up(a[..., None].astype(np.float32), 256, 160, 'lanczos')[..., 0]
+        # the stroke: Lanczos (within the source 3x3 range clamp); the crisp pass alone is off by over 100
+        self.assertLess(float(np.abs(out[:, 24:136] - np.clip(lan[:, 24:136], 130, 255)).max()), 8.0)
+        for x in range(24, 136):                   # one unbroken dark run in every column of the stroke
+            dark = out[:, x] < 200
+            self.assertEqual(int(np.count_nonzero(np.diff(dark.astype(np.int8)) == 1)), 1, x)
+        width = lambda row: int(((row > 20) & (row < 235)).sum())
+        self.assertLessEqual(width(out[100, 140:200]), 2)                    # the shape's edge stays crisp
+
 
 class Strokes(unittest.TestCase):
     def test_finds_and_fills_a_painted_rib_line(self):

@@ -168,6 +168,8 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "Собственное сглаживание краёв FXAA из игры. Оно немного размывает мелкие детали. С DLSS в "
                           "режиме «Родное» оно не нужно; с AMD FSR 3.1 или FSR 4 порт отключает его независимо от "
                           "этого переключателя.",
+    [UI_MENU_EYE_LIGHT] = "Блики в глазах",
+    [UI_MENU_EYE_LIGHT_DESC] = "Добавляет блик в глаза персонажей и не даёт им тускнеть в тени. Блик следует за освещением лица: яркий днём, слабый ночью. 0 — выключено.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "Стилизованное cel/toon-затенение игры на персонажах, доспехах, оружии и врагах. «Выкл» сразу переключает на мягкое освещение, не ломая свечение и тени.",
     [UI_MENU_REFLEX] = "Низкая задержка",
@@ -2386,6 +2388,8 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "A suavização de bordas FXAA do próprio jogo. Ela borra um pouco os detalhes finos. Com o "
                           "DLSS no modo Nativo ela não é necessária; com o AMD FSR 3.1 ou FSR 4 o port a deixa de "
                           "fora, seja qual for esta opção.",
+    [UI_MENU_EYE_LIGHT] = "Brilho nos olhos",
+    [UI_MENU_EYE_LIGHT_DESC] = "Dá aos olhos dos personagens um ponto de brilho e evita que fiquem opacos na sombra. O brilho acompanha a luz ao redor do rosto: forte de dia, fraco à noite. 0 desativa.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "O sombreamento cel/toon estilizado do jogo em personagens, armaduras, armas e inimigos. Desligado, troca na hora para iluminação suave sem quebrar brilhos nem sombras.",
     [UI_MENU_REFLEX] = "Baixa latência",
@@ -3627,6 +3631,8 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "Die eigene FXAA-Kantenglättung des Spiels. Sie macht feine Details etwas unscharf. Mit "
                           "DLSS im Modus Nativ ist sie unnötig; mit AMD FSR 3.1 oder FSR 4 lässt der Port sie weg, "
                           "egal was hier steht.",
+    [UI_MENU_EYE_LIGHT] = "Glanzlichter in den Augen",
+    [UI_MENU_EYE_LIGHT_DESC] = "Gibt den Augen der Figuren ein Glanzlicht und verhindert, dass sie im Schatten stumpf wirken. Das Glanzlicht folgt dem Licht um das Gesicht: hell am Tag, schwach bei Nacht. 0 schaltet es aus.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "Das stilisierte Cel-/Toon-Shading des Spiels auf Figuren, Rüstungen, Waffen und Gegnern. Aus schaltet sofort auf weiche Beleuchtung um, ohne Leuchteffekte oder Schatten zu stören.",
     [UI_MENU_REFLEX] = "Niedrige Latenz",
@@ -5524,6 +5530,8 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "Le lissage des contours FXAA du jeu. Il floute un peu les fins détails. Avec DLSS en mode "
                           "Natif, il est inutile ; avec AMD FSR 3.1 ou FSR 4, le portage l'omet quel que soit ce "
                           "réglage.",
+    [UI_MENU_EYE_LIGHT] = "Reflets dans les yeux",
+    [UI_MENU_EYE_LIGHT_DESC] = "Donne aux yeux des personnages un reflet et les empêche de paraître ternes à l'ombre. Le reflet suit la lumière autour du visage : vif le jour, faible la nuit. 0 le désactive.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "L’ombrage cel/toon stylisé du jeu sur les personnages, armures, armes et ennemis. Désactivé, il passe en direct à un éclairage doux sans abîmer les parties lumineuses ni les ombres.",
     [UI_MENU_REFLEX] = "Faible latence",

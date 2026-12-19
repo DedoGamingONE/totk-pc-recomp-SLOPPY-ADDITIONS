@@ -447,6 +447,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "The game's stylized cel/toon shading on characters, armor, weapons and enemies. "
                                  "Off switches to smooth lighting live without breaking emissions or shadows.",
+    [UI_MENU_EYE_LIGHT] = "Eye highlights",
+    [UI_MENU_EYE_LIGHT_DESC] = "Gives the eyes of characters a highlight and keeps them from going dull in shade. "
+                               "The highlight follows the light around the face: bright by day, faint at night. "
+                               "0 turns it off.",
     [UI_MENU_REFLEX] = "Low Latency",
     [UI_MENU_REFLEX_DESC] = "Reduces system latency. On uses NVIDIA Reflex (VK_NV_low_latency2); On + Boost also keeps NVIDIA GPU clocks high in CPU-bound scenes. Auto uses Reflex on NVIDIA and AMD Anti-Lag 2 (VK_AMD_anti_lag) on AMD. Applies after a restart.",
     [UI_MENU_REFLEX_AUTO] = "Auto",
