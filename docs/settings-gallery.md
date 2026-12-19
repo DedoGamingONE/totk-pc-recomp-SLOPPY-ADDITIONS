@@ -1,14 +1,13 @@
 # Settings gallery
 
-**Playing 1.6.0?** [Open the gallery for your release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.6.0/docs/settings-gallery.md).
+**Playing 1.7.0?** [Open the gallery for your release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.0/docs/settings-gallery.md).
 
 The pictures below show the current `main` branch on Windows with game **1.2.1** and ZGW.
-Armor sets, world controls and the 1440p texture copy are **unreleased**.
 
 Press **F1** to open settings. Move between pages with **Q / E** or **L / R**. Select any picture to open
 it at full resolution. Hardware and installed files can change which rows appear.
 
-[Find a setting](#find-a-setting) · [Armor sets](#armor-sets) · [Time and weather](#time-and-weather) · [1440p copy](#make-a-1440p-copy) · [Ray tracing](#hardware-ray-tracing) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
+[Find a setting](#find-a-setting) · [Armor sets](#armor-sets) · [Faster quick menus](#faster-quick-menus) · [First person](#first-person-camera) · [Time and weather](#time-and-weather) · [1440p copy](#make-a-1440p-copy) · [Ray tracing](#hardware-ray-tracing) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -158,6 +157,13 @@ Choose a saved outfit to wear it or assign it to the Depths. [Change outfits wit
 **Set bonus needs** is a separate setting. Keep the usual two stars per piece, require one star or
 allow a full matching set with no upgrades. Restart to apply the change.
 
+### Faster quick menus
+
+[![Find a setting showing Faster quick menus](images/focus/fast-quick-menu.png)](images/focus/fast-quick-menu.png)
+
+Turn on **Faster quick menus** and restart. The d-pad menus for weapons, bows, shields and materials open without
+their opening animation, and they and the ability wheel close as soon as you let go of the d-pad.
+
 ### Descend conflicts
 
 If **Descend** is greyed out, select it to see which mod takes priority. For example, Ultimate Ascend
@@ -176,6 +182,11 @@ Turn on **First-person camera** (game 1.2.1 and 1.4.3). The camera moves to Link
 person** keeps his body out of the view. **First-person FOV** starts at 75°; **Eye height offset** and **Eye forward
 offset** move the eye in centimetres if the view clips. The normal camera returns for bow aim, the Purah Pad scope,
 dialogue, menus, cutscenes and the free camera.
+
+[![Find a setting showing the first-person rows and their key and button](images/focus/first-person.png)](images/focus/first-person.png)
+
+**View direction** points the view where the camera looks, where Link runs, or locks it to his head. To turn first
+person on and off in play, set **First-person camera key** or **First-person camera button** on **Keybinds**.
 
 ### Inventory camera
 
@@ -313,6 +324,13 @@ Native switches start off: 37 on game 1.2.1 and 1.4.3. Mod cheats follow them. A
 Under **World**, hold the current time or pick an hour. **Weather** keeps your chosen conditions until
 you switch back to the game's weather. **Blood Moon sky** changes the sky's colour without triggering
 a Blood Moon.
+
+### Zero shield-surf friction
+
+[![Find a setting showing Zero shield-surf friction under Native cheats](images/focus/shield-surf.png)](images/focus/shield-surf.png)
+
+Under **Native cheats**, **Zero shield-surf friction** keeps your speed while shield surfing, with every shield.
+Slopes, collisions and other forces still act on you.
 
 ## Amiibo
 

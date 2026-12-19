@@ -1964,6 +1964,19 @@ class Lift(Step):
             if m:
                 rep.progress('lift', 'emit', int(m.group(1)), int(m.group(2)), 'chunks')
 
+        # The plugin round below compiles and links a whole totk.exe and runs it, after the emit has reached its last
+        # chunk. Without phases of their own the window showed "Writing C code N/N" for all of it: minutes on a Steam
+        # Deck, which players took for a hang (#127). The compile reports Ninja's objects as the Compile step does.
+        linked = [False]
+
+        def parse_compile(line):
+            m = NINJA_LINE.match(line)
+            if m and not linked[0]:
+                rep.progress('lift', 'plugins_compile', int(m.group(1)), int(m.group(2)), 'objects')
+            elif line.startswith('compile: '):   # build_game.py's summary: the link comes next
+                linked[0] = True
+                rep.progress('lift', 'plugins_link', force=True)
+
         # The code cheats of the mods' cheat files and the mods' ExeFS patch files become patch sets and data writes
         # (tools/cheats.py, tools/exefs_patches.py); their status files tell the runtime what the build has. Both are
         # the player's downloads, so files the tools refuse cost those cheats or patches, not the install: the game is
@@ -2014,8 +2027,12 @@ class Lift(Step):
                 code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', lift_patches] + listed,
                                      parse)
                 if not code:
-                    code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen))
+                    linked[0] = False
+                    rep.progress('lift', 'plugins_compile', force=True)
+                    code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
+                                         parse_compile)
                 if not code:
+                    rep.progress('lift', 'plugins_run', force=True)
                     # the service run's totk.exe loads its DLLs from its own folder, as the installed one does
                     for dll in layout.dlls:
                         replace_file(dll, ctx.temp / 'build' / dll.name)

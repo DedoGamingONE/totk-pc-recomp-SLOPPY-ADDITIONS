@@ -10,29 +10,29 @@ if something you want is not listed below.
 
 ## Next up
 
-Shield surfing is in progress. Descend and repeat amiibo scans are available now.
+Descend, repeat amiibo scans and zero shield-surf friction are available now.
 
 | Feature | What it does | Status |
 |---|---|---|
 | **Infinite amiibo uses** | Scan an amiibo again the same day: a switch that takes over the "Inf. Amiibo Usage" cheat, on the Amiibo and Cheats tabs, with a rare-drop selector beside it. | Done: shipped in 1.3.4 |
-| **Shield surfing without wear or friction** | Surf on a shield without it wearing down, and with less drag. | In progress |
+| **Shield surfing without wear or friction** | Surf on a shield without it wearing down, and with less drag. | Done: *Zero shield-surf friction* (PR #260, v1.7.0); *Infinite durability* stops the wear |
 | **Descend** | The reverse of Ascend: aim down, travel down through the ground, preview the exit, and drop out or go back. [Check for conflicting mods](docs/controls.md#descend-with-remapped-controls). | Done on 1.2.1 and 1.4.3 |
 
 ## Gameplay and the world
 
-On `main`, character settings are under **Gameplay & saves** and world controls are under **Cheats → World**.
+Character settings are under **Gameplay & saves** and world controls are under **Cheats → World**.
 
 | Feature | What it does | Status |
 |---|---|---|
 | **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
 | **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
-| [Armor sets](docs/settings-gallery.md#armor-sets) | Save nine outfits and switch between them with a shortcut. | On `main`, unreleased |
-| [Time control](docs/settings-gallery.md#time-and-weather) | The native cheats can stop time or extend the day by 2×, 3× or 4×. | Choosing an hour is on `main`, unreleased |
+| [Armor sets](docs/settings-gallery.md#armor-sets) | Save nine outfits and switch between them with a shortcut. | Done: shipped in 1.7.0 (PR #224, #227, #229, #231) |
+| [Time control](docs/settings-gallery.md#time-and-weather) | The native cheats can stop time or extend the day by 2×, 3× or 4×. | Done: choosing an hour shipped in 1.7.0 (PR #222) |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
 | **Free Autobuild** | Autobuild without spending zonaite. | Later |
 | **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Done on 1.2.1: the *Remove 21 Zonai spawn limit* cheat (1.4.6) |
-| [Weather control](docs/settings-gallery.md#time-and-weather) | Choose the weather or tint the sky without triggering a Blood Moon. | On `main`, unreleased |
+| [Weather control](docs/settings-gallery.md#time-and-weather) | Choose the weather or tint the sky without triggering a Blood Moon. | Done: shipped in 1.7.0 (PR #222, #232) |
 | **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done: shipped |
 | **Better inventory** | In the inventory screen: turn Link with the right stick, zoom to the head, torso or legs for an armour piece, preview armour on Link before equipping it, and cycle camera poses. | Partly done. [Inventory camera](docs/settings-gallery.md#inventory-camera) frames the selected item or armour slot. Manual rotation, previews and poses are still planned. |
 | **Ascend upgrades** | The other half of the Ultimate Ascend mod: a larger Ascend search range and ascending through the Depths ceiling. | Later: after Descend |

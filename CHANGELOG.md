@@ -10,7 +10,8 @@ and its 0.5.3 preview (v1.3.6.2 on).
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
 - **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
-  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map, read the ZGW wiki from your
+  own ZGW app and review diagnostics before saving a report.
 - **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
 - **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
@@ -66,6 +67,37 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Eye highlights** (Lighting tab, Style; `eye_light`, off by default): gives the eyes of characters a round
+  highlight and a small second one, and keeps the eyes from going darker than the face around them. In the world
+  the eyes showed no highlight at all, which with cel shading off left them flat and dull. The highlight takes its
+  brightness from the light on the face, so it is bright by day and faint at night. Works with cel shading on and
+  off, on game 1.2.1 and 1.4.3; not with hardware MSAA. Costs 0.04 ms on an RTX 4090.
+- **Descend prompt language (the port's own Descend, `descend_own = 1`):** French showed the Italian word and
+  Traditional Chinese the Dutch one, while Spanish, Italian and Dutch showed English. Each language now shows its own.
+
+## 1.7.0 — 2026-12-19
+
+In short: armour sets you swap with one key, time and weather from the menu, a 1440p texture pack copy, a first-person hotkey and faster starts.
+
+Highlights:
+
+- **Armour sets:** save outfits and swap them with one key or a controller combo; a set can go on by itself in the Depths or at night. *F1 › Gameplay & saves*
+- **Time of day, weather and a Blood Moon sky** to set and hold. *F1 › Cheats › World*
+- **1440p copy of the 4K texture pack** for graphics cards with less memory. *F1 › Texture packs*
+- **First person:** a hotkey or controller combo, and a View direction choice. *F1 › Keybinds*, *F1 › Camera & photo*
+- **Faster starts:** the world loads sooner, and the first start after an update or a mod change is about 2.5 s faster.
+- **More options:** 19 more native cheats on game 1.4.3, zero shield-surf friction, and faster quick menus. *F1 › Cheats*, *F1 › Gameplay & saves*
+- **Companion and fixes:** the ZGW wiki in the companion, every menu text in all 12 languages, and Ultrahand fixed on AMD driver 26.12.1.
+
+- **Black patches with split draws:** with *split_draws* on (the default), some graphics cards showed irregular black
+  patches that flickered in one spot, for example near New Serenne Stable (#168). A new texture's first setup could
+  wipe an image an earlier part of the same frame had just drawn; those images are now kept.
+- **Mod rebuild progress:** turning on a mod with code plugins (ZGW) no longer leaves the rebuild window on "Writing
+  C code N/N" while the game compiles and starts the plugins. That part now shows its own compile count and steps. It
+  takes several minutes, longer on a Steam Deck, and players took the frozen count for a hang (#127).
+- **ZGW wiki in the companion:** choose your ZGW app (its portable or setup `.exe`) on the companion's Home page and
+  its wiki opens in a **ZGW wiki** tab: guides, troubleshooting and the armour catalogue, with search. The pages are
+  copied from your copy of the app; nothing is downloaded. A chest's **Map** link opens the Compendium at that chest.
 - **The port's own Descend (experimental, off by default, game 1.2.1):** `descend_own = 1` in `totk.ini` replaces the
   built-in Descend with one written for the port: while aiming Ascend, a click of the left stick aims down, and A
   takes Link to the open space below. It sets Link down on the floor under a roof, where the built-in one sometimes
@@ -83,6 +115,9 @@ The latest setup includes the features below. Each dated entry records what chan
   from about 2.6 s to under 0.1 s. Should a listing ever disagree with a file (a hard-linked texture pack copy whose
   4K file was rewritten), the game stops once with "restart the game" when it first reads that file, and every
   start after that opens each mod file as before.
+- **Faster first start after an update or a mod change:** the mods' resource size table is built again whenever the
+  port or a mod changes, and building it now takes about 0.55 s instead of about 3 s with ZGW (also with the 4K pack
+  and Master Cycle Zero). The table it writes is the same, byte for byte.
 - **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
   the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
   never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
@@ -106,6 +141,9 @@ The latest setup includes the features below. Each dated entry records what chan
   without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
   for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
   Takes effect at the next start. Game 1.2.1 and 1.4.3. The idea comes from Catzy123's Faster Quick Menu mod.
+- **Zero shield-surf friction (Cheats tab, off by default):** shield surfing loses no speed to friction, with every
+  shield, modded ones too. Slopes, collisions and other forces still act on you. Switches live, game 1.2.1 and 1.4.3.
+  The idea comes from vtheabyss's Zero Shield Friction Plus mod.
 
 - **First person, View direction (Camera tab):** a new *View direction* choice sets where the first-person view points.
   *Camera*, the default, works as before. *Link's facing* turns the view toward the way Link runs while he moves, and

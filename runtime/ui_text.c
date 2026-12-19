@@ -447,6 +447,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "The game's stylized cel/toon shading on characters, armor, weapons and enemies. "
                                  "Off switches to smooth lighting live without breaking emissions or shadows.",
+    [UI_MENU_EYE_LIGHT] = "Eye highlights",
+    [UI_MENU_EYE_LIGHT_DESC] = "Gives the eyes of characters a highlight and keeps them from going dull in shade. "
+                               "The highlight follows the light around the face: bright by day, faint at night. "
+                               "0 turns it off.",
     [UI_MENU_REFLEX] = "Low Latency",
     [UI_MENU_REFLEX_DESC] = "Reduces system latency. On uses NVIDIA Reflex (VK_NV_low_latency2); On + Boost also keeps NVIDIA GPU clocks high in CPU-bound scenes. Auto uses Reflex on NVIDIA and AMD Anti-Lag 2 (VK_AMD_anti_lag) on AMD. Applies after a restart.",
     [UI_MENU_REFLEX_AUTO] = "Auto",
@@ -1486,6 +1490,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHOW_KOROKS] = "Show all Korok seeds", [UI_MENU_NATIVE_SHOW_KOROKS_DESC] = "Displays all Korok seed locations when zoomed in on the map.",
     [UI_MENU_NATIVE_ZONAI_LIMIT] = "Remove Zonai spawn limit", [UI_MENU_NATIVE_ZONAI_LIMIT_DESC] = "Removes the 21-device world spawn limit for Zonai devices.",
     [UI_MENU_NATIVE_BLOOD_MOON] = "Instant Blood Moon", [UI_MENU_NATIVE_BLOOD_MOON_DESC] = "Triggers a Blood Moon on the next world check. Turn off again after it fires.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Zero shield-surf friction", [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Shield surfing loses no speed to friction, with every shield, modded ones included. Slopes, collisions and other forces still act on you.",
     [UI_MENU_NATIVE_ATTACK_SPEED] = "Attack speed", [UI_MENU_NATIVE_ATTACK_SPEED_DESC] = "Multiplies melee attack animation speed (1.5x or 2x).",
     [UI_MENU_NATIVE_DAY_LENGTH] = "Day length", [UI_MENU_NATIVE_DAY_LENGTH_DESC] = "Slows the world clock so days last 2x, 3x or 4x longer (ignored while Time stop is on).",
     [UI_MENU_WORLD_GROUP] = "World",

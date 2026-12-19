@@ -227,6 +227,24 @@ another game version. The setup merges TKMM archives at the next start, a minute
 which are Switch plugins the port replaces with its own settings, folders with nothing the game reads, archives with
 paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
 
+## ZGW wiki
+
+The ZGW app carries the mod's wiki: install guides, troubleshooting, gameplay pages and the armour catalogue. The
+companion can show it in a tab of its own. On **Home**, **Choose the ZGW app…** asks for your copy of the app: the
+portable or setup `.exe` (1.0.8 or later), or the `app.asar` in an installed copy's `resources` folder. The companion
+copies the wiki pages, their pictures, scripts and styles (about 10 MB, a few seconds) into its data folder, and the
+**ZGW wiki** tab appears. Nothing is downloaded, and nothing of ZGW comes with the companion: without your copy of the
+app there is no tab.
+
+The pages work as in the app. Search covers the wiki; armour pages and their search results stay hidden until you
+accept the spoiler notice, as in the app. A **Map** link beside a chest opens the **Compendium** tab at that chest
+(with ZGW map data chosen there), and links to other websites open in your browser. The app's own menu (home, map,
+gallery, settings) is hidden. **Copy again from another ZGW app** replaces the copy after a ZGW update; the old copy
+stays until the new one is complete. **Remove the copy** deletes it and hides the tab.
+
+The `.exe` is read with the system's `tar`, like `.7z` mods. The pages run in a sandboxed frame: they cannot reach
+the companion's calls, and their files may load nothing from the internet.
+
 ## Report a problem
 
 If you want a screenshot or video, use [Ctrl+F8 in the game](tester-guide.md#save-a-problem-report).
@@ -247,8 +265,8 @@ know are left out, since a mod's or tool's entry can hold a path.
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
 (the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` and
-`map-legacy\` (map choices, your marks and kept copies of imported old-map files), `tmp\` (copies
-while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
+`map-legacy\` (map choices, your marks and kept copies of imported old-map files), `zgw-wiki\` (the ZGW wiki
+copied from your ZGW app, only when you chose one), `tmp\` (copies while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 
 ## For developers
 

@@ -2,6 +2,7 @@
 #include "vk_scene.h"
 #include "vk_color_grade.h"
 #include "vk_dof.h"
+#include "vk_eyelight.h"
 #include "vk_gtao.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
@@ -572,6 +573,7 @@ static const struct {
     {"hardware ray tracing", vk_hwrt_exec, vk_hwrt_wanted, 0},         // sun shadows and RTAO
     {"ambient occlusion", vk_gtao_exec, vk_gtao_wanted, 1},            // XeGTAO
     {"placed lights", vk_wlight_exec, vk_wlight_wanted, 0},            // the player's point lights
+    {"eye light", vk_eyelight_exec, vk_eyelight_wanted, 0},            // characters' catchlights and iris floor
     {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
     {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
 };
@@ -691,6 +693,7 @@ void vk_scene_release(void) {
     vk_mblur_release();
     vk_beams_release();
     vk_wlight_release();
+    vk_eyelight_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;

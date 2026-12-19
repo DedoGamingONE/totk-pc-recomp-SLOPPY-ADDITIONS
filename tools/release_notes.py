@@ -1,15 +1,16 @@
-"""Print one release's section of CHANGELOG.md, to start its GitHub release notes from.
+"""Print one release's GitHub release notes from its CHANGELOG.md entry.
 
     python tools/release_notes.py 1.3.3 > notes.md
     gh release create v1.3.3 --title 1.3.3 --notes-file notes.md ...      (or: gh release edit v1.3.3 --notes-file notes.md)
 
-The changelog is written first and the release notes come from it, so the two cannot say different things. The section
-is the text under "## <version> — <date>" up to the next "## " heading; the output adds a title line and a link to the
-whole changelog. Exits 1 when CHANGELOG.md has no section for that version.
+The changelog is written first and the release notes come from it, so the two cannot say different things. The entry
+is the text under "## <version> — <date>" up to the next "## " heading. The release page is short: the entry's
+"In short:" line, a highlights list, a link to the full entry in CHANGELOG.md and the install/update footer. Exits 1
+when CHANGELOG.md has no entry for that version.
 
-A release's own section is often a single fix, so a release page alone would hide what the port can do. When
-CHANGELOG.md has a "## Current features" section and the version is 1.3.6 or newer, the notes repeat that
-feature list after the release's own changes.
+Highlights: an entry starts its changes with a "Highlights:" line followed by a list of 5 to 8 one-line items, printed
+as they are (tools/check_release_docs.py requires it for the current release). For older entries without one, the
+first MAX_HIGHLIGHTS bullets are used, each cut to its bold lead and first sentence.
 """
 import re
 import sys
@@ -28,16 +29,50 @@ def version_key(version):
     return tuple(int(part) for part in version.split('.'))
 
 
-def highlights(text, version):
-    """Return (base, body) of the "Current features" section for releases that include the feature list."""
-    base = '1.3.6'
-    m = re.search(r'^## Current features\n(.*?)(?=^## |\Z)', text, re.M | re.S)
-    if not m or version_key(version) < version_key(base):
-        return None
-    # The section's first paragraph explains the section to changelog readers; the release page needs only the list.
-    body = m.group(1).strip()
-    paragraphs = body.split('\n\n', 1)
-    return base, (paragraphs[1] if len(paragraphs) > 1 and not paragraphs[0].startswith('- ') else body)
+MAX_HIGHLIGHTS = 8
+
+
+def anchor(text, version):
+    """GitHub's anchor for the entry's heading: lower case, punctuation other than "-" dropped, spaces to "-"."""
+    m = re.search(rf'^## ({re.escape(version)}(?=\s|$)[^\n]*)', text, re.M)
+    heading = m.group(1).strip().lower() if m else version
+    return re.sub(r'[^\w\- ]', '', heading).replace(' ', '-')
+
+
+def in_short(body):
+    m = re.search(r'^\**In short:?\**:?\s*(.+?)(?=\n\s*\n|\Z)', body, re.M | re.S)
+    return ' '.join(m.group(1).split()) if m else None
+
+
+def bullets(text):
+    """The top-level "- " items of a Markdown list, each with its wrapped lines joined."""
+    items = []
+    for line in text.split('\n'):
+        if line.startswith('- '):
+            items.append(line[2:].strip())
+        elif items and line.startswith('  ') and line.strip() and not line.lstrip().startswith(('- ', '* ')):
+            items[-1] += ' ' + line.strip()
+        elif line.strip() and not line.startswith(' '):
+            if items:
+                break
+    return items
+
+
+def shorten(item):
+    """Keep a bullet's bold lead and its first sentence: "**Name:** what changed." """
+    m = re.match(r'(\*\*.+?\*\*\s*)(.*)', item)
+    lead, rest = (m.group(1), m.group(2)) if m else ('', item)
+    s = re.match(r'(.+?[.!?])(?=\s|$)', rest)
+    return lead + (s.group(1) if s else rest)
+
+
+def highlights(body):
+    """Return the entry's highlights list as Markdown lines: its "Highlights:" list, or for older entries without one
+    the first MAX_HIGHLIGHTS bullets shortened. tools/check_release_docs.py requires the list for the current release."""
+    m = re.search(r'^\**Highlights:?\**:?\s*\n\s*\n?(.*?)(?=\n\s*\n|\Z)', body, re.M | re.S)
+    if m:
+        return [f'- {item}' for item in bullets(m.group(1))]
+    return [f'- {shorten(item)}' for item in bullets(body)[:MAX_HIGHLIGHTS]]
 
 
 def main(argv):
@@ -52,9 +87,16 @@ def main(argv):
     if body is None:
         print(f'release_notes: CHANGELOG.md has no "## {version}" section', file=sys.stderr)
         return 1
-    line = highlights(text, version)
-    if line:
-        body += f'\n\n## Everything this release includes\n\n{line[1]}'
+    link = f'{REPO}/blob/main/CHANGELOG.md#{anchor(text, version)}'
+    items = highlights(body)
+    parts = []
+    summary = in_short(body)
+    if summary:
+        parts.append(f'**In short:** {summary}')
+    if items:
+        parts.append('## Highlights\n\n' + '\n'.join(items))
+    parts.append(f'Every change, with details: [the full {version} entry in CHANGELOG.md]({link}).')
+    body = '\n\n'.join(parts)
     # The footer names the one download and the two ways to update; README.md "Updating" has the same steps in full.
     # installer/updatecheck.py release_changes cuts the in-game notes at this heading, so a new name goes there too.
     print(f'# {version}\n\n{body}\n\n'

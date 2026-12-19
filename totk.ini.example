@@ -532,6 +532,14 @@
 # fxaa = 1
 # Cel shading (1 = on, the game's stylized toon shading; 0 = off, smooth PBR lighting). Changes while the game runs.
 # cel_shading = 1
+# Eye highlights, strength in percent (0 = off): gives the eyes of characters a round highlight and a small second
+# one, and keeps the eyes from going darker than the face around them. The highlight takes its brightness from the
+# light on the face, so it is bright by day and faint at night. Works with cel shading on and off. Not with MSAA.
+# Changes while the game runs take effect at once.
+# eye_light = 0
+# eye_light_floor = 125              # percent: the eye is at least this bright against the face's light on it
+# eye_light_sky = 0                  # percent: a soft reflection toward the top of the eye (looks milky when high)
+# eye_light_debug = 0                # 1 = the eye pixels in magenta, 2 = each eye's centre and size as found
 # Full-resolution XeGTAO Screen-Space Ambient Occlusion (Screen tab, live):
 # gtao_quality = off                 # off, low, medium, high, ultra
 # gtao_strength = 100                # 0 to 200 %
@@ -1206,6 +1214,9 @@
 # cheat_zonai_limit = 0
 # Instant Blood Moon: fires at the next check (1.2.1 main+0x280A5D8).
 # cheat_blood_moon = 0
+# Zero shield-surf friction: shield surfing loses no speed to friction, with any shield (1.2.1 main+0x1D81A68,
+# 1.4.3 main+0x240CBF8).
+# cheat_shield_surf = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).

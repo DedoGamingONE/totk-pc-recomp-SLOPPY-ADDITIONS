@@ -78,6 +78,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_MBLUR]          = {"Motion blur: Blur, Copy",     PROF_GRP_SCENE},
     [PROF_BEAMS]          = {"Light beams: March, Apply",   PROF_GRP_SCENE},
     [PROF_WLIGHT]         = {"Placed lights: Shade",        PROF_GRP_SCENE},
+    [PROF_EYELIGHT]       = {"Eye light: Shade",            PROF_GRP_SCENE},
 
     [PROF_SSRT_SSR]       = {"SSRT: Hi-Z SSR Trace",         PROF_GRP_SSRT},
     [PROF_SSRT_SSGI]      = {"SSRT: Multi-Bounce SSGI",      PROF_GRP_SSRT},

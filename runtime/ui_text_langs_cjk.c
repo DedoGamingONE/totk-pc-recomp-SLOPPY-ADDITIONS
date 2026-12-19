@@ -720,6 +720,8 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_DLSS_CHARS_FULL] = "强",
     [UI_MENU_FXAA] = "游戏抗锯齿（FXAA）",
     [UI_MENU_FXAA_DESC] = "游戏自带的 FXAA 边缘平滑。它会让细节略微变模糊。DLSS 处于原生模式时不需要它；使用 AMD FSR 3.1 或 FSR 4 时，无论此项如何设置，移植版都会跳过它。",
+    [UI_MENU_EYE_LIGHT] = "眼睛高光",
+    [UI_MENU_EYE_LIGHT_DESC] = "为角色的眼睛加上高光，并避免眼睛在阴影中显得暗淡。高光随脸部周围的光线变化：白天明亮，夜晚微弱。0 为关闭。",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "游戏在角色、盔甲、武器和敌人上使用的风格化卡通渲染。关闭后即时切换为平滑光照，不会破坏自发光和阴影。",
     [UI_MENU_REFLEX] = "低延迟",
@@ -1701,6 +1703,14 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "寒冷时",
     [UI_MENU_ARMOR_AUTO_HOT] = "炎热时",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "夜间",
+    [UI_MENU_FAST_QUICK_MENU] = "更快的快捷菜单",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "武器、弓、盾牌和材料的十字键菜单打开时不再播放打开动画。松开十字键后，这些菜单和能力轮盘会立即关闭。重启后生效。",
+    [UI_MENU_FIRST_PERSON_KEY] = "第一人称视角按键",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "在游戏中开启或关闭第一人称视角（相机与照片）的按键或鼠标按钮。默认无；设置后它不会触发其他按钮。游戏 1.2.1 和 1.4.3。",
+    [UI_MENU_FIRST_PERSON_PAD] = "第一人称视角按钮",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "与上方按键一样开启或关闭第一人称视角的手柄组合键。同时按住组合键时，游戏不会识别这些按钮。默认关闭。",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "盾牌冲浪无摩擦",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模组盾牌）进行盾牌冲浪时不会因摩擦而减速。坡道、碰撞和其他力仍会作用于你。",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -1831,6 +1841,8 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_CAM_TIME_SCOPE_DESC] = "僅在啟用「自由視角」時套用慢動作效果，或在正常遊戲過程中始終套用。",
     [UI_MENU_CAM_TURN_SPD] = "轉速刻度",
     [UI_MENU_CAM_TURN_SPD_DESC] = "調整搖桿和滑鼠控制的旋轉速度倍率。",
+    [UI_MENU_EYE_LIGHT] = "眼睛高光",
+    [UI_MENU_EYE_LIGHT_DESC] = "為角色的眼睛加上高光，並避免眼睛在陰影中顯得黯淡。高光會隨臉部周圍的光線變化：白天明亮，夜晚微弱。0 為關閉。",
     [UI_MENU_CEL_SHADING] = "賽璐遮蔽法",
     [UI_MENU_CEL_SHADING_DESC] = "遊戲中的角色、盔甲、武器和敵人的外觀採用了程式化的卡通渲染風格。可以關閉某些功能，以實現更平滑的光照效果，而不會產生不自然的發光或陰影。",
     [UI_MENU_CG_BLACK] = "黑色點",
@@ -3209,7 +3221,14 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "寒冷時",
     [UI_MENU_ARMOR_AUTO_HOT] = "炎熱時",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "夜間",
-    [UI_DESCEND_PROMPT] = "Afdalen",
+    [UI_MENU_FAST_QUICK_MENU] = "更快的快捷選單",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "武器、弓、盾牌和素材的十字鍵選單開啟時不再播放開啟動畫。放開十字鍵後，這些選單和能力輪盤會立即關閉。重新啟動後生效。",
+    [UI_MENU_FIRST_PERSON_KEY] = "第一人稱視角鏡頭按鍵",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "在遊戲中開啟或關閉第一人稱視角鏡頭（相機與照片）的按鍵或滑鼠按鈕。預設無；設定後它不會觸發其他按鈕。遊戲 1.2.1 和 1.4.3。",
+    [UI_MENU_FIRST_PERSON_PAD] = "第一人稱視角鏡頭按鈕",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "與上方按鍵一樣開啟或關閉第一人稱視角鏡頭的手把組合鍵。同時按住組合鍵時，遊戲不會辨識這些按鈕。預設關閉。",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "盾牌衝浪無摩擦",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模組盾牌）進行盾牌衝浪時不會因摩擦而減速。坡道、碰撞和其他力仍會作用於你。",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -3389,6 +3408,8 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA] = "ゲームのアンチエイリアス (FXAA)",
     [UI_MENU_FXAA_DESC] = "ゲーム本来の FXAA によるエッジのなめらか化です。細部が少しぼやけます。DLSS がネイティブモードのときは不要で、AMD FSR 3.1 や FSR 4 "
                           "のときはこの設定に関係なく移植版が省きます。",
+    [UI_MENU_EYE_LIGHT] = "瞳のハイライト",
+    [UI_MENU_EYE_LIGHT_DESC] = "キャラクターの瞳にハイライトを加え、日陰でも瞳が暗く沈まないようにします。ハイライトは顔のまわりの光に合わせて変わり、昼は明るく、夜は控えめになります。0 でオフ。",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "キャラクター、防具、武器、敵に使われるゲーム独自のセル/トゥーンシェーディング。オフにすると、発光や影を崩さずにその場で滑らかなライティングに切り替わります。",
     [UI_MENU_REFLEX] = "低遅延",
@@ -4935,6 +4956,14 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "寒いとき",
     [UI_MENU_ARMOR_AUTO_HOT] = "暑いとき",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "夜",
+    [UI_MENU_FAST_QUICK_MENU] = "クイックメニューを高速化",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "武器・弓・盾・素材の十字ボタンメニューが開くアニメーションなしで開きます。これらとアビリティホイールは十字ボタンを離すとすぐに閉じます。再起動後に反映されます。",
+    [UI_MENU_FIRST_PERSON_KEY] = "一人称視点カメラのキー",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "ゲーム中に一人称視点カメラ（カメラと写真）のオン・オフを切り替えるキーまたはマウスボタン。初期設定はなし。設定中は他のボタンとして働きません。ゲーム 1.2.1 と 1.4.3。",
+    [UI_MENU_FIRST_PERSON_PAD] = "一人称視点カメラのボタン",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "上のキーと同じく、一人称視点カメラのオン・オフを切り替えるコントローラーのボタンの組み合わせ。組み合わせのボタンを同時に押している間、ゲームはそれらのボタンを認識しません。初期設定はオフ。",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "シールドサーフィンの摩擦なし",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "どの盾でも（Modの盾を含む）シールドサーフィンが摩擦で減速しなくなります。坂や衝突などの力はこれまでどおり働きます。",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -5115,6 +5144,8 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA] = "게임 안티에일리어싱 (FXAA)",
     [UI_MENU_FXAA_DESC] = "게임 자체의 FXAA 가장자리 부드럽게 하기입니다. 세부 묘사가 조금 흐려집니다. DLSS가 네이티브 모드일 때는 필요 없고, AMD FSR 3.1이나 FSR "
                           "4에서는 이 설정과 관계없이 포트가 이것을 뺍니다.",
+    [UI_MENU_EYE_LIGHT] = "눈 하이라이트",
+    [UI_MENU_EYE_LIGHT_DESC] = "캐릭터의 눈에 하이라이트를 넣고 그늘에서 눈이 탁해 보이지 않게 합니다. 하이라이트는 얼굴 주변의 빛을 따라 낮에는 밝고 밤에는 약해집니다. 0이면 끕니다.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "캐릭터, 갑옷, 무기, 적에 쓰이는 게임 특유의 셀/툰 셰이딩입니다. 끄면 발광과 그림자를 깨뜨리지 않고 즉시 부드러운 조명으로 바뀝니다.",
     [UI_MENU_REFLEX] = "낮은 지연",
@@ -6658,6 +6689,14 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "추울 때",
     [UI_MENU_ARMOR_AUTO_HOT] = "더울 때",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "밤에",
+    [UI_MENU_FAST_QUICK_MENU] = "더 빠른 퀵 메뉴",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "무기, 활, 방패, 소재의 방향 버튼 메뉴가 열리는 애니메이션 없이 열립니다. 이 메뉴들과 능력 휠은 방향 버튼에서 손을 떼는 즉시 닫힙니다. 재시작 후 적용됩니다.",
+    [UI_MENU_FIRST_PERSON_KEY] = "1인칭 시점 카메라 키",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "게임 중 1인칭 시점 카메라(카메라 및 사진)를 켜거나 끄는 키 또는 마우스 버튼입니다. 기본값은 없음이며, 설정되어 있는 동안 다른 버튼을 누르지 않습니다. 게임 1.2.1 및 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "1인칭 시점 카메라 버튼",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "위의 키처럼 1인칭 시점 카메라를 켜거나 끄는 게임패드 버튼 조합입니다. 조합의 버튼을 함께 누르고 있는 동안 게임은 그 버튼들을 인식하지 않습니다. 기본값은 꺼짐입니다.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "방패 서핑 마찰 없음",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "모든 방패(모드 방패 포함)로 방패 서핑을 할 때 마찰로 속도가 줄지 않습니다. 경사, 충돌 및 다른 힘은 여전히 작용합니다.",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -6827,6 +6866,8 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA] = "Khử răng cưa của game (FXAA)",
     [UI_MENU_FXAA_DESC] = "Làm mượt cạnh FXAA của chính game. Nó làm mờ chi tiết nhỏ một chút. Khi DLSS ở chế độ Gốc "
                           "thì không cần; với AMD FSR 3.1 hoặc FSR 4, bản port luôn bỏ qua nó bất kể mục này.",
+    [UI_MENU_EYE_LIGHT] = "Điểm sáng trong mắt",
+    [UI_MENU_EYE_LIGHT_DESC] = "Thêm điểm sáng vào mắt nhân vật và giữ cho mắt không bị xỉn trong bóng râm. Điểm sáng thay đổi theo ánh sáng quanh khuôn mặt: sáng vào ban ngày, mờ vào ban đêm. 0 là tắt.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "Phong cách đồ họa cel-shading/toon shading đặc trưng của trò chơi được áp dụng cho nhân vật, áo giáp, vũ khí và kẻ thù. Khi tắt, hiệu ứng sẽ chuyển sang kiểu ánh sáng mượt mà hơn, đồng thời vẫn giữ nguyên các hiệu ứng phát sáng và bóng đổ.",
     [UI_MENU_REFLEX] = "Độ trễ thấp",
@@ -8299,4 +8340,12 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_HOT] = "Khi nóng",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "Ban đêm",
     [UI_DESCEND_PROMPT] = "Đi xuống",
+    [UI_MENU_FAST_QUICK_MENU] = "Menu nhanh nhanh hơn",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Các menu phím mũi tên cho vũ khí, cung, khiên và nguyên liệu mở ra mà không có hoạt ảnh mở. Chúng và vòng kỹ năng đóng lại ngay khi bạn thả phím mũi tên. Áp dụng sau khi khởi động lại.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Phím camera góc nhìn thứ nhất",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Một phím hoặc nút chuột bật hoặc tắt camera góc nhìn thứ nhất (Camera và ảnh) khi chơi. Mặc định không có; khi đã đặt, nó không nhấn nút nào khác. Game 1.2.1 và 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Nút camera góc nhìn thứ nhất",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Tổ hợp nút tay cầm bật hoặc tắt camera góc nhìn thứ nhất, giống phím ở trên. Game không nhận các nút của tổ hợp khi chúng được giữ cùng lúc. Mặc định tắt.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Lướt khiên không ma sát",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Lướt khiên không mất tốc độ do ma sát, với mọi loại khiên, kể cả khiên từ mod. Dốc, va chạm và các lực khác vẫn tác động lên bạn.",
 };

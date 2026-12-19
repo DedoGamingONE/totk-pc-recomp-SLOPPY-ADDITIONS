@@ -168,6 +168,8 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "Собственное сглаживание краёв FXAA из игры. Оно немного размывает мелкие детали. С DLSS в "
                           "режиме «Родное» оно не нужно; с AMD FSR 3.1 или FSR 4 порт отключает его независимо от "
                           "этого переключателя.",
+    [UI_MENU_EYE_LIGHT] = "Блики в глазах",
+    [UI_MENU_EYE_LIGHT_DESC] = "Добавляет блик в глаза персонажей и не даёт им тускнеть в тени. Блик следует за освещением лица: яркий днём, слабый ночью. 0 — выключено.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "Стилизованное cel/toon-затенение игры на персонажах, доспехах, оружии и врагах. «Выкл» сразу переключает на мягкое освещение, не ломая свечение и тени.",
     [UI_MENU_REFLEX] = "Низкая задержка",
@@ -1689,6 +1691,14 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "В холод",
     [UI_MENU_ARMOR_AUTO_HOT] = "В жару",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "Ночью",
+    [UI_MENU_FAST_QUICK_MENU] = "Быстрые меню быстрее",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Меню крестовины для оружия, луков, щитов и материалов открываются без анимации открытия. Они и колесо способностей закрываются, как только вы отпускаете крестовину. Применяется после перезапуска.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Клавиша камеры от первого лица",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Клавиша или кнопка мыши, которая включает или выключает камеру от первого лица (Камера и фото) в игре. По умолчанию не задана; пока она задана, она не нажимает другие кнопки. Игра 1.2.1 и 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Кнопка камеры от первого лица",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Сочетание кнопок геймпада, которое включает или выключает камеру от первого лица, как клавиша выше. Игра не видит кнопки сочетания, пока они удерживаются вместе. По умолчанию выключено.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Сёрфинг на щите без трения",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Сёрфинг на щите не теряет скорость из-за трения, с любым щитом, включая щиты из модов. Склоны, столкновения и другие силы по-прежнему действуют на вас.",
 };
 
 const char *const text_pt_br[UI_TEXT_COUNT] = {
@@ -2376,6 +2386,8 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "A suavização de bordas FXAA do próprio jogo. Ela borra um pouco os detalhes finos. Com o "
                           "DLSS no modo Nativo ela não é necessária; com o AMD FSR 3.1 ou FSR 4 o port a deixa de "
                           "fora, seja qual for esta opção.",
+    [UI_MENU_EYE_LIGHT] = "Brilho nos olhos",
+    [UI_MENU_EYE_LIGHT_DESC] = "Dá aos olhos dos personagens um ponto de brilho e evita que fiquem opacos na sombra. O brilho acompanha a luz ao redor do rosto: forte de dia, fraco à noite. 0 desativa.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "O sombreamento cel/toon estilizado do jogo em personagens, armaduras, armas e inimigos. Desligado, troca na hora para iluminação suave sem quebrar brilhos nem sombras.",
     [UI_MENU_REFLEX] = "Baixa latência",
@@ -3406,6 +3418,14 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "No frio",
     [UI_MENU_ARMOR_AUTO_HOT] = "No calor",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "À noite",
+    [UI_MENU_FAST_QUICK_MENU] = "Menus rápidos mais rápidos",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Os menus do direcional para armas, arcos, escudos e materiais abrem sem a animação de abertura. Eles e a roda de habilidades fecham assim que você solta o direcional. Vale após reiniciar.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Tecla da câmera em primeira pessoa",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Uma tecla ou botão do mouse que liga ou desliga a câmera em primeira pessoa (Câmera e foto) durante o jogo. Nenhuma por padrão; enquanto estiver definida, não aciona nenhum outro botão. Jogo 1.2.1 e 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Botão da câmera em primeira pessoa",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinação de botões do controle que liga ou desliga a câmera em primeira pessoa, como a tecla acima. O jogo não vê os botões da combinação enquanto eles são segurados juntos. Desligado por padrão.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Surfe com escudo sem atrito",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "O surfe com escudo não perde velocidade por atrito, com qualquer escudo, inclusive os de mods. Ladeiras, colisões e outras forças ainda agem sobre você.",
 };
 
 const char *const text_de[UI_TEXT_COUNT] = {
@@ -3607,6 +3627,8 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "Die eigene FXAA-Kantenglättung des Spiels. Sie macht feine Details etwas unscharf. Mit "
                           "DLSS im Modus Nativ ist sie unnötig; mit AMD FSR 3.1 oder FSR 4 lässt der Port sie weg, "
                           "egal was hier steht.",
+    [UI_MENU_EYE_LIGHT] = "Glanzlichter in den Augen",
+    [UI_MENU_EYE_LIGHT_DESC] = "Gibt den Augen der Figuren ein Glanzlicht und verhindert, dass sie im Schatten stumpf wirken. Das Glanzlicht folgt dem Licht um das Gesicht: hell am Tag, schwach bei Nacht. 0 schaltet es aus.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "Das stilisierte Cel-/Toon-Shading des Spiels auf Figuren, Rüstungen, Waffen und Gegnern. Aus schaltet sofort auf weiche Beleuchtung um, ohne Leuchteffekte oder Schatten zu stören.",
     [UI_MENU_REFLEX] = "Niedrige Latenz",
@@ -5283,6 +5305,14 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "In der Kälte",
     [UI_MENU_ARMOR_AUTO_HOT] = "In der Hitze",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "Nachts",
+    [UI_MENU_FAST_QUICK_MENU] = "Schnellere Schnellmenüs",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Die Steuerkreuz-Menüs für Waffen, Bögen, Schilde und Materialien öffnen sich ohne ihre Öffnungsanimation. Sie und das Fähigkeitenrad schließen sich, sobald Sie das Steuerkreuz loslassen. Gilt nach einem Neustart.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Taste für die Egoperspektive",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Eine Taste oder Maustaste, die die Kamera in der Egoperspektive (Kamera & Foto) im Spiel ein- oder ausschaltet. Standardmäßig keine; solange sie belegt ist, löst sie keine andere Taste aus. Spielversion 1.2.1 und 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Controller-Taste für die Egoperspektive",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Controller-Tastenkombination, die die Kamera in der Egoperspektive ein- oder ausschaltet, wie die Taste darüber. Das Spiel sieht die Tasten der Kombination nicht, solange sie zusammen gehalten werden. Standardmäßig aus.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Schildsurfen ohne Reibung",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Beim Schildsurfen geht keine Geschwindigkeit durch Reibung verloren, mit jedem Schild, auch mit Schilden aus Mods. Hänge, Zusammenstöße und andere Kräfte wirken weiter auf Sie.",
 };
 
 const char *const text_fr[UI_TEXT_COUNT] = {
@@ -5494,6 +5524,8 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_FXAA_DESC] = "Le lissage des contours FXAA du jeu. Il floute un peu les fins détails. Avec DLSS en mode "
                           "Natif, il est inutile ; avec AMD FSR 3.1 ou FSR 4, le portage l'omet quel que soit ce "
                           "réglage.",
+    [UI_MENU_EYE_LIGHT] = "Reflets dans les yeux",
+    [UI_MENU_EYE_LIGHT_DESC] = "Donne aux yeux des personnages un reflet et les empêche de paraître ternes à l'ombre. Le reflet suit la lumière autour du visage : vif le jour, faible la nuit. 0 le désactive.",
     [UI_MENU_CEL_SHADING] = "Cel shading",
     [UI_MENU_CEL_SHADING_DESC] = "L’ombrage cel/toon stylisé du jeu sur les personnages, armures, armes et ennemis. Désactivé, il passe en direct à un éclairage doux sans abîmer les parties lumineuses ni les ombres.",
     [UI_MENU_REFLEX] = "Faible latence",
@@ -7200,6 +7232,12 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_AUTO_COLD] = "Dans le froid",
     [UI_MENU_ARMOR_AUTO_HOT] = "Dans la chaleur",
     [UI_MENU_ARMOR_AUTO_NIGHT] = "La nuit",
-    [UI_DESCEND_PROMPT] = "Descender",
-    [UI_DESCEND_PROMPT] = "Scendere",
+    [UI_MENU_FAST_QUICK_MENU] = "Menus rapides plus rapides",
+    [UI_MENU_FAST_QUICK_MENU_DESC] = "Les menus de la croix directionnelle pour les armes, les arcs, les boucliers et les matériaux s'ouvrent sans leur animation d'ouverture. Eux et la roue des pouvoirs se ferment dès que vous relâchez la croix. S'applique après un redémarrage.",
+    [UI_MENU_FIRST_PERSON_KEY] = "Touche de la vue à la première personne",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Une touche ou un bouton de souris qui active ou désactive la vue à la première personne (Caméra et photo) en jeu. Aucune par défaut ; tant qu'elle est définie, elle n'appuie sur aucun autre bouton. Jeu 1.2.1 et 1.4.3.",
+    [UI_MENU_FIRST_PERSON_PAD] = "Bouton de la vue à la première personne",
+    [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinaison de boutons de manette qui active ou désactive la vue à la première personne, comme la touche ci-dessus. Le jeu ne voit pas les boutons de la combinaison tant qu'ils sont maintenus ensemble. Désactivé par défaut.",
+    [UI_MENU_NATIVE_SHIELD_SURF] = "Surf sur bouclier sans friction",
+    [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Le surf sur bouclier ne perd aucune vitesse à cause de la friction, avec tous les boucliers, y compris ceux des mods. Les pentes, les collisions et les autres forces agissent toujours sur vous.",
 };

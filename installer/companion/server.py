@@ -23,17 +23,17 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 WEB = Path(__file__).resolve().parent / 'web'
 IDLE_EXIT = 20
 FIRST_WINDOW = 90
 TITLE = 'TotK Companion'
-PAGES = ('home', 'saves', 'report', 'mods', 'map', 'editor')
+PAGES = ('home', 'saves', 'report', 'mods', 'map', 'editor', 'wiki')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
-PAGE_MODULES = ('api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map')   # each registers its calls with @route when imported
+PAGE_MODULES = ('api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki')   # each registers its calls with @route when imported
 
 
 def version():
@@ -225,7 +225,7 @@ def _handler(app):
             rel = 'index.html' if path in ('/', '/index.html') else path.lstrip('/')
             target = (WEB / rel).resolve()
             if WEB not in target.parents or not target.is_file():
-                return self._json(404, {'error': 'not found'})
+                return self._wiki(path)
             ctype = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
             if ctype.startswith('text/') or ctype in ('application/javascript', 'image/svg+xml'):
                 ctype += '; charset=utf-8'
@@ -233,6 +233,22 @@ def _handler(app):
                        {'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://images.gamebanana.com; "
                                                    "style-src 'self' 'unsafe-inline'; connect-src 'self'; "
                                                    "frame-ancestors 'none'"})
+
+        def _wiki(self, path):
+            """The ZGW wiki copy (zgw_wiki.py), which links its files from the site root. The tab shows it in a
+            sandboxed frame without the window's origin, so its scripts cannot reach the token: the files allow any
+            origin to read them (they hold nothing of the player's), and the policy keeps them off the network."""
+            from . import zgw_wiki
+            target = zgw_wiki.serve_path(app.state, unquote(path))
+            if not target:
+                return self._json(404, {'error': 'not found'})
+            origins = f'http://127.0.0.1:{app.port} http://localhost:{app.port}'
+            self._send(200, target.read_bytes(), zgw_wiki.content_type(target),
+                       {'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*',
+                        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                                   "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                                                   "font-src 'self' data:; connect-src 'self'; "
+                                                   f"frame-ancestors {origins}"})
 
         def _events(self):
             q = queue.Queue()

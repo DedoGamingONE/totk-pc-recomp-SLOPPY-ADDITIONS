@@ -24,6 +24,9 @@ elif kind == 'zgw':
 elif kind == 'mapstate':
     p = filedialog.askopenfilename(title="Choose the old map's map-progress.json",
                                    filetypes=[('Old map state', '*.json'), ('All files', '*.*')])
+elif kind == 'zgwapp':
+    p = filedialog.askopenfilename(title='Choose the ZGW app (its .exe, or app.asar from an installed copy)',
+                                   filetypes=[('ZGW app', '*.exe *.asar *.7z'), ('All files', '*.*')])
 elif kind == 'mod':
     p = filedialog.askopenfilename(title='Pick a mod archive', filetypes=[('Mod archive', '*.zip *.7z *.rar *.tkcl'),
                                                                           ('All files', '*.*')])
@@ -58,7 +61,7 @@ def _guard(fn):
 
 @route('POST', '/api/pick')
 def _pick(app, query, body):
-    kind = (body or {}).get('kind') if (body or {}).get('kind') in ('folder', 'mod', 'romfs', 'zgw', 'mapstate') else 'zip'
+    kind = (body or {}).get('kind') if (body or {}).get('kind') in ('folder', 'mod', 'romfs', 'zgw', 'mapstate', 'zgwapp') else 'zip'
     py = Path(sys.executable)
     if py.name.lower() == 'pythonw.exe':
         py = py.with_name('python.exe') if py.with_name('python.exe').is_file() else py
