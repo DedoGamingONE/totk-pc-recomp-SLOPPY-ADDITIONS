@@ -1,7 +1,7 @@
 """Post a GitHub release to Discord through a webhook, with every change of this release.
 
 Used by .github/workflows/discord-release.yml. Reads release.json (`gh release view --json name,body,url`), keeps the
-notes up to "Everything this release includes", and spreads them over as many embeds as Discord allows: 4096
+notes up to "Install or update" (older releases: "Everything this release includes"), and spreads them over as many embeds as Discord allows: 4096
 characters an embed, 6000 for the whole message. When the notes are longer, bullets are cut to their first sentence,
 the longest first, so every change still shows by name.
 
@@ -22,7 +22,7 @@ TOTAL_MAX = 5700      # 6000 for all embeds together, titles included
 
 def paragraphs(body: str) -> list[str]:
     body = body.replace("\r\n", "\n")
-    body = re.split(r"^## Everything this release includes", body, flags=re.M)[0]
+    body = re.split(r"^## (?:Everything this release includes|Install or update)", body, flags=re.M)[0]
     body = re.sub(r"\A\s*# .*\n", "", body).strip()
     # Notes are wrapped at 120 columns: join wrapped lines back into paragraphs and bullets.
     body = re.sub(r"\n(?!\n|- |\* |#|\d+\. )[ \t]*", " ", body)

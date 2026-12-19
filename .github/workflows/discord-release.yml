@@ -1,7 +1,7 @@
 name: Discord release post
 
-# Posts a published release to the Discord #announcements channel with its notes: the "In short" line and every
-# change of this release, up to the "Everything this release includes" section (tools/discord_release_post.py). GitHub's own Discord feed shows only
+# Posts a published release to the Discord #announcements channel with its notes: the "In short" line and the
+# highlights of this release, up to the "Install or update" section (tools/discord_release_post.py). GitHub's own Discord feed shows only
 # the release title. Needs the repo secrets DISCORD_RELEASE_WEBHOOK (the channel webhook URL) and, to ping,
 # DISCORD_RELEASE_ROLE (the Release Pings role id).
 
