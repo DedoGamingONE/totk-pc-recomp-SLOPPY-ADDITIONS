@@ -29,6 +29,11 @@ version without touching the game files.
   light through its edge from behind) instead of a mirror; skin gets a broad, soft sheen and a warm tint where the
   model's baked occlusion darkens it. The model has no strand direction to give, so the strands are taken to hang
   down the head.
+- **Smooth occlusion and shadow edges:** a model's baked occlusion has four levels of darkening, which the cel look
+  turns into lines; shaded smoothly they would be bands with hard edges. `cel_off.frag` rebuilds the gradient between
+  the levels from the contours around each pixel (`smooth_char_ao`, up to 4 cm of surface). The shadows the game and
+  ray tracing hand it are on or off at half size, so the edge of a shadow on a character gets averaged over a few
+  texels (`soft_sun`). Both cost only where there is something to smooth: in creases and at shadow edges.
 
 ### Eye highlights
 

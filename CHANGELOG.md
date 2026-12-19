@@ -71,6 +71,9 @@ The latest setup includes the features below. Each dated entry records what chan
   the sky leave a soft band across the strands, and light from behind shines through the edge. Skin gets a soft
   sheen. The grey smudges that lay over sunlit characters are gone too.
 - **Ray-traced occlusion** no longer prints dark, blocky patches on characters' hair, ears and necks.
+- **Characters with Cel shading off** shade smoothly: the bands with hard edges in the creases of a model (under
+  the chin, in an armpit, between fingers) are one gradient now, and the shadow that hair or an arm throws on
+  the body has a soft edge instead of a staircase.
 
 - **Far Ascend with the port's own Descend (`descend_own = 1`, game 1.2.1):** Ascend now reaches ceilings far above
   Link, as the old built-in Descend did, for example from the ground up to Great Sky Island, instead of stopping at
