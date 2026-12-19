@@ -67,6 +67,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Eye highlights** (Lighting tab, Style; `eye_light`, off by default): gives the eyes of characters a round
+  highlight and a small second one, and keeps the eyes from going darker than the face around them. In the world
+  the eyes showed no highlight at all, which with cel shading off left them flat and dull. The highlight takes its
+  brightness from the light on the face, so it is bright by day and faint at night. Works with cel shading on and
+  off, on game 1.2.1 and 1.4.3; not with hardware MSAA. Costs 0.04 ms on an RTX 4090.
 - **Descend prompt language (the port's own Descend, `descend_own = 1`):** French showed the Italian word and
   Traditional Chinese the Dutch one, while Spanish, Italian and Dutch showed English. Each language now shows its own.
 
