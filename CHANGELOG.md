@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Far Ascend with the port's own Descend (`descend_own = 1`, game 1.2.1):** Ascend now reaches ceilings far above
+  Link, as the old built-in Descend did, for example from the ground up to Great Sky Island, instead of stopping at
+  19.5 m. Long rises go faster (up to 40 times, so 1,400 m takes about 10 s), and a ceiling whose collision is not loaded
+  yet is found from the game's own ceiling height. Open sky still refuses, as in the game.
 - **Eye highlights** (Lighting tab, Style; `eye_light`, off by default): gives the eyes of characters a round
   highlight and a small second one, and keeps the eyes from going darker than the face around them. In the world
   the eyes showed no highlight at all, which with cel shading off left them flat and dull. The highlight takes its
