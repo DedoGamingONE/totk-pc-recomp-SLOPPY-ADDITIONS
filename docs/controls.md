@@ -365,7 +365,41 @@ For keyboard-only item selection with a free pointer, set `mouse_sens = 0` under
 and leave `gameplay_item_ad = 1`. Set `gameplay_ultrahand_rotate`, `gameplay_ultrahand_distance`, `gameplay_item_wheel`,
 `gameplay_weapon_wheel` and `gameplay_map_zoom` to 0. Each of those wheel controls requires mouse capture.
 
-## Nintendo Switch 2 controllers
+## Nintendo controllers
+
+SDL's HIDAPI Switch driver reads the Switch Pro Controller (USB and Bluetooth), the Joy-Cons and the Nintendo Switch
+Online controllers (NES, SNES, N64, Sega Genesis). What each one gets:
+
+- **Buttons:** by position, with the Nintendo layout picked by `pad_layout = auto` (the Pro Controller labels its east
+  button A). Capture is bindable (`capture` in the remapping rows and `freecam_pad`), Home is `guide`. Two Joy-Cons
+  connected together are one controller (SDL combines them); their SL and SR buttons are the paddles. A single Joy-Con
+  is held sideways as a small controller of its own: SDL gives it a stick, four face buttons, and SL and SR as the
+  shoulder buttons, so ZL, ZR, the second stick and a few buttons are missing.
+- **Gyro and accelerometer:** Pro Controller, single Joy-Con and the pair (the right Joy-Con's sensors). A controller
+  connected over Bluetooth can drop SDL's request to start its sensors while it is still busy with the connection, and
+  SDL repeats the request only after data that was flowing stops, so the gyro stayed dead until a reconnect. The game
+  now notices that no data has come 1.5 s after the sensors were turned on, turns them off and on again (up to six
+  times) and logs `input: "<name>" sends no motion data ... turned them off and on again` and, once data comes, `input:
+  motion data arrives after N sensor restart(s)` (`runtime/input.c`, `sensors_stalled`).
+- **HD rumble:** `rumble_hd = 1` (*HD rumble (Switch controllers)* on the Controls tab, live, on by default) sends the
+  game's own vibration values, both bands with their frequencies, to a Pro Controller or a single Joy-Con as a raw
+  rumble report (`SDL_SendGamepadEffect`), so it feels as on the Switch. `rumble_strength` scales the amplitudes, 130 %
+  playing them as the Switch does; `rumble_curve` is for two-motor pads and does not apply. A single Joy-Con gets the
+  stronger side. A Joy-Con pair keeps SDL's two-motor rumble (left Joy-Con low, right high), because SDL passes a raw
+  report to one Joy-Con of the pair only. `rumble_hd = 0` gives all of them the two-motor rumble.
+- **Player and Home lights:** SDL lights the first player light of the controller it opens. The Home button's ring
+  stays as the controller has it.
+- **Battery:** SDL reports it for these controllers, but the menu shows a battery only for a DualSense.
+- **Under Steam Input:** the buttons come from Steam's virtual pad and the motion from the controller itself (see
+  Steam Input and motion below); rumble is the virtual pad's two-motor rumble.
+
+### Switch 2 controllers
+
+SDL 3.4 reads the Switch 2 Pro Controller, the Joy-Con 2 and the Switch 2 GameCube controller only over USB, and only
+in builds with libusb (`SDL_hidapi_switch2.c`, which starts the controller through a bulk USB endpoint). The upstream
+Windows `SDL3.dll` this port ships has no libusb, and on Windows libusb would also need the WinUSB driver installed on
+the controller's second interface (Zadig). Bluetooth is not supported in any SDL release yet (3.4.22 and the 3.5.2
+preview). So on Windows these controllers need a bridge program:
 
 Windows does not present the Switch 2 Pro Controller as a gamepad SDL can open (the log says `input: no gamepad`), so it needs a bridge program that wakes it and creates a virtual gamepad. The DS4Windows fork by hbashton ([github.com/hbashton/DS4Windows](https://github.com/hbashton/DS4Windows), tested with release VIIPERRC4.5.1, a pre-release) with the output set to an emulated DualSense gives buttons, rumble, gyro and accelerometer, and reads the sticks through the controller's calibration (they rest at 0 to 2%). The game reads its virtual DualSense directly; the log then shows `input: gamepad "DualSense Wireless Controller" (rumble, gyro and accelerometer, ...)` and `input: motion sensors on`. Its release notes also list Joy-Con 2 support, which is untested here.
 

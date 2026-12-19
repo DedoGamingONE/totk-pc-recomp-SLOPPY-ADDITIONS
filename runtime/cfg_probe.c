@@ -254,6 +254,19 @@ int probe_cfg(void) {
     CHECK(rumble_motor(0.25f, 1, 1) > 16000 && rumble_motor(0.25f, 1, 1) < 16800, "rumble: curve 1, strength 100% is linear");
     CHECK(rumble_motor(0.1f, 0.6f, 1.3f) > rumble_motor(0.1f, 1, 1.3f), "rumble: curve lifts weak values");
     CHECK(rumble_motor(0.3f, 0.6f, 1.3f) > rumble_motor(0.3f, 0.6f, 1), "rumble: strength scales");
+    {   // Switch HD rumble bytes against the table in dekuNukem's Nintendo_Switch_Reverse_Engineering (rumble_data_table.md)
+        uint8_t hd[4];
+        rumble_hd_encode(0, 160, 0, 320, hd);
+        CHECK(hd[0] == 0x00 && hd[1] == 0x01 && hd[2] == 0x40 && hd[3] == 0x40, "hd rumble: silence is the neutral report");
+        rumble_hd_encode(1, 160, 1, 320, hd);
+        CHECK(hd[0] == 0x00 && hd[1] == 0xc9 && hd[2] == 0x40 && hd[3] == 0x72, "hd rumble: 1.0 at 160/320 Hz");
+        rumble_hd_encode(5, 160, 5, 320, hd);
+        CHECK(hd[1] == 0xc9 && hd[3] == 0x72, "hd rumble: amplitude stops at 1.0");
+        rumble_hd_encode(0.016720f, 41, 0.016720f, 1253, hd);   // k = 4: HA 0x08, LA 00 42; LF 0x01, HF 0x1fc
+        CHECK(hd[0] == 0xfc && hd[1] == 0x09 && hd[2] == 0x01 && hd[3] == 0x42, "hd rumble: low amplitude, band edges");
+        rumble_hd_encode(0.007843f, 160, 0, 320, hd);   // k = 1: LA 80 40, the odd code's bit in the frequency byte
+        CHECK(hd[2] == 0xc0 && hd[3] == 0x40 && hd[1] == 0x01, "hd rumble: odd low-band amplitude code");
+    }
     // Keyboard and mouse bindings (input_map.c)
     uint8_t dn[KEY_COUNT] = {0};
     int32_t st[2];

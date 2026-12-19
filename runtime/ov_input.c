@@ -199,6 +199,7 @@ static void once(volatile int32_t *flag, const char *fmt, uint32_t v) {
 // curve (0.1 -> 0.25) and the strength scales the result (saturating at 65535; 0.66 and up reach full drive at 130 %).
 // Both are live settings (the menu): read again whenever cfg_version changes.
 static float rumble_strength = 1.3f, rumble_curve = 0.6f;
+static int rumble_hd = 1;   // TOTK_RUMBLE_HD: a Switch controller plays the game's own values (rumble_update_hd)
 static volatile int32_t rumble_cfg_logged;
 static unsigned rumble_cfg_seen = ~0u;
 static float cfg_float(const char *name, float lo, float hi) {
@@ -211,9 +212,11 @@ static void rumble_cfg(void) {
     rumble_cfg_seen = v;
     rumble_strength = cfg_float("TOTK_RUMBLE_STRENGTH", 0, 300) / 100;
     rumble_curve = cfg_float("TOTK_RUMBLE_CURVE", 0.2f, 1.5f);
+    rumble_hd = cfg_bool("TOTK_RUMBLE_HD");
     int trig = input_rumble_triggers_enabled();
     if (!plat_xchg32(&rumble_cfg_logged, 1))
-        rt_log("hid: rumble strength %.0f%%, curve %.2f, triggers %s", rumble_strength * 100, rumble_curve, trig ? "on" : "off");
+        rt_log("hid: rumble strength %.0f%%, curve %.2f, triggers %s, HD rumble on Switch controllers %s",
+               rumble_strength * 100, rumble_curve, trig ? "on" : "off", rumble_hd ? "on" : "off");
 }
 static uint16_t motor(float a) { return rumble_motor(a, rumble_curve, rumble_strength); }
 
@@ -303,6 +306,37 @@ static float clamp01(float v) { return v > 0 ? (v < 1 ? v : 1) : 0; }   // NaN -
 // neutral frequency), all at 320 Hz and above (the high band's), log scale between.
 static float light_share(float f) { return f > 160 ? (f < 320 ? log2f(f / 160) : 1) : 0; }
 
+// A Switch Pro Controller or Joy-Con has the actuators the game was made for: each side's value goes to it as it is,
+// both bands with their frequencies (input_rumble_hd). The strength scales the amplitudes so that its default, 130 %,
+// plays them as the Switch does (the curve is for two-motor pads and is left out); 1.0 stays the ceiling. A single
+// Joy-Con plays one actuator, so it gets the stronger side in both places. A stale side and PermitVibration(false) are
+// silent; the timing is rumble_update's. Under vib_lock.
+static uint8_t sent_hd[8];      // vib_lock
+static int sent_hd_valid;       // vib_lock
+static void rumble_update_hd(uint64_t now, int single) {
+    float k = rumble_strength / 1.3f;
+    VibrationValue v[2];
+    for (int s = 0; s < 2; s++)
+        v[s] = vib_allowed && vib_at[s] && now - vib_at[s] <= RUMBLE_STALE_NS ? vib_last[s] : vib_neutral;
+    if (single) {
+        int r = clamp01(v[1].amp_low) + clamp01(v[1].amp_high) > clamp01(v[0].amp_low) + clamp01(v[0].amp_high);
+        v[!r] = v[r];
+    }
+    uint8_t d[8];
+    for (int s = 0; s < 2; s++)
+        rumble_hd_encode(clamp01(v[s].amp_low) * k, v[s].freq_low, clamp01(v[s].amp_high) * k, v[s].freq_high, d + 4 * s);
+    static const uint8_t silent[4] = {0x00, 0x01, 0x40, 0x40};
+    int on = memcmp(d, silent, 4) || memcmp(d + 4, silent, 4), changed = !sent_hd_valid || memcmp(d, sent_hd, 8);
+    if (changed ? on && now - sent_at < RUMBLE_MIN_GAP_NS : !on || now - sent_at < RUMBLE_REFRESH_NS) return;
+    static volatile int32_t first_hd;
+    if (input_rumble_hd(d) && on && !plat_xchg32(&first_hd, 1))
+        rt_log("hid: HD rumble: first report %02x%02x%02x%02x %02x%02x%02x%02x to a %s", d[0], d[1], d[2], d[3], d[4], d[5],
+               d[6], d[7], single ? "single Joy-Con" : "Switch Pro Controller");
+    memcpy(sent_hd, d, 8);
+    sent_hd_valid = 1, sent_at = now;
+    sent_low = sent_high = 0;   // the two-motor path sends again from silence if HD goes off
+}
+
 // Switch HD rumble -> SDL_RumbleGamepad. Each side's two bands split by frequency between the heavy (low) and the light
 // (high) motor (light_share) and add up as energy per motor (root of the summed squares); the stronger side drives each
 // motor. A side the game has not updated for 250 ms is silent. Each send lasts 250 ms and is renewed every 50 ms while
@@ -310,6 +344,12 @@ static float light_share(float f) { return f > 160 ? (f < 320 ? log2f(f / 160) :
 static void rumble_update(uint64_t now) {
     float heavy = 0, light = 0;
     rumble_cfg();
+    int hd = rumble_hd ? input_rumble_hd_ready() : 0;
+    if (hd) {
+        rumble_update_hd(now, hd == 2);
+        return;
+    }
+    sent_hd_valid = 0;
     for (int s = 0; s < 2 && vib_allowed; s++) {
         if (!vib_at[s] || now - vib_at[s] > RUMBLE_STALE_NS) continue;
         const VibrationValue *v = &vib_last[s];

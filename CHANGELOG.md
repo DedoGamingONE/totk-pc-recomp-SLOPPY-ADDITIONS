@@ -67,6 +67,12 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Switch controllers:** a Switch Pro Controller or a single Joy-Con now plays the game's own HD rumble, both bands
+  with their frequencies, as on the Switch (`rumble_hd = 0` gives them the two-motor rumble other pads get; a Joy-Con
+  pair keeps that one). A Pro Controller or Joy-Con that connects over Bluetooth with its gyro silent, which happened
+  on the first connection, gets its motion sensors turned on again until data arrives, instead of needing a
+  reconnect. SDL 3.4.22 for its Switch driver fixes. SDL still cannot read Switch 2 controllers on Windows, so
+  they keep needing a bridge program. [Details](docs/controls.md#nintendo-controllers).
 - **Mods list at start (Mods tab):** the top right corner lists the mods that are on, such as ZGW with its file
   count and Cheats, from the first frame until about 10 seconds into the world, so you can see at a glance that
   your mods loaded; a mod the game could not use shows in amber. On by default; `mods_overlay = 0` hides it.
