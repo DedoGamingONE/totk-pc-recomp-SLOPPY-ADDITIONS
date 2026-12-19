@@ -1094,6 +1094,15 @@
 # with the same size and write time is not seen: set 0 while editing mod files that way. 0 merges the table at every
 # start (about 3 s with ZGW). Read at start. Default: 1.
 # restbl_cache = 1
+# 1: room for content mods. With a switched-on mod that has RomFS files, the game's heaps that such mods fill grow at
+# start, on top of a mod's own HeapDef sizes: RSDB +8 MiB (weapon, armour and actor tables, standalone item packs such
+# as Master Sabers), UI +8 MiB, GameData +4 MiB, Sound +8 MiB, Effect +4 MiB, XLink +1 MiB. Without it such mods can
+# stop the game at start. Costs about 49 MiB of memory, 16 of it kept for the learned room. A heap that still runs out
+# and stops the game is written to <profile>/mods/heap-room.txt by the crash report, and each later start gives that
+# heap more room (8 MiB more per crash for the heaps above, 16 MiB at most for all of them, a larger size-table entry
+# for a mod file's own heap; at most six crashes count). Delete the file to forget it. 0 turns both off. Read at start.
+# Default: 1.
+# mod_heap_room = 1
 # Extra room in MiB (0 to 6400) for the heap the world's textures stream into, for HD texture packs. Packs made for
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
 # leave this at 0 for HDPacks. The largest request wins. 1.1.0, and 1.2.1 with TOTK_POOL64_PATCH=0, store texture offsets

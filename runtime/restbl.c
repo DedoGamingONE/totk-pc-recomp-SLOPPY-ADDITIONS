@@ -282,6 +282,65 @@ uint32_t restbl_grow(const char *key, uint32_t entry, uint64_t old, uint64_t new
     return clamp32((e + 31) & ~(uint64_t)31);
 }
 
+// ---- BYML tables. The game parses a BYML resource (.byml, .bgyml) into objects in the resource's own heap, which the
+// entry sizes: each array item and hash entry becomes one. The file stores every string once in a shared table, so
+// rows that repeat names (the Hyrule Compendium's weapon list: 50 lightsabers of Master Sabers, each
+// {ActorNameShort, LocationShort: [Unknown]}) add about 20 bytes each to the file and about 250 to the heap, and growth
+// by bytes (restbl_grow) left the table's heap 8 KiB short: the game wrote through the null of its next allocation at
+// start. Little endian "YB", version 2 to 7: u32 key table, u32 string table, u32 root; an array (0xC0) is {type,
+// u24 count, count type bytes, 4-aligned, count u32 values}, a hash (0xC1) {type, u24 count, count {u24 key, u8 type,
+// u32 value}}; a container value is the offset of its node. The entry grows with the items, and by a quarter more.
+static int ends_with(const char *s, const char *tail);
+#define BYML_DEPTH 48
+#define BYML_MAX_NODES (1u << 24)
+
+static uint64_t byml_count(const uint8_t *p, size_t n, uint32_t at, int depth, uint64_t *left) {
+    if (depth > BYML_DEPTH || at < 16 || at + 4 > n || !*left) return 0;
+    uint8_t type = p[at];
+    uint32_t count = rd32(p + at) >> 8;
+    uint64_t sum = 0;
+    if (type == 0xC0) {
+        size_t values = (at + 4 + (size_t)count + 3) & ~(size_t)3;
+        if (values + (size_t)count * 4 > n) return 0;
+        for (uint32_t i = 0; i < count && *left; i++) {
+            uint8_t t = p[at + 4 + i];
+            sum++, (*left)--;
+            if (t == 0xC0 || t == 0xC1) sum += byml_count(p, n, rd32(p + values + (size_t)i * 4), depth + 1, left);
+        }
+    } else if (type == 0xC1) {
+        if (at + 4 + (size_t)count * 8 > n) return 0;
+        for (uint32_t i = 0; i < count && *left; i++) {
+            const uint8_t *e = p + at + 4 + (size_t)i * 8;
+            sum++, (*left)--;
+            if (e[3] == 0xC0 || e[3] == 0xC1) sum += byml_count(p, n, rd32(e + 4), depth + 1, left);
+        }
+    }
+    return sum;
+}
+
+uint64_t restbl_byml_nodes(const uint8_t *p, size_t n) {
+    if (!p || n < 16 || p[0] != 'Y' || p[1] != 'B') return 0;
+    uint16_t version = (uint16_t)(p[2] | p[3] << 8);
+    if (version < 2 || version > 7) return 0;
+    uint64_t left = BYML_MAX_NODES;
+    return byml_count(p, n, rd32(p + 12), 0, &left);
+}
+
+int restbl_byml_items = 1;
+
+uint32_t restbl_grow_byml(const char *key, uint32_t entry, uint32_t grown, const uint8_t *old, size_t old_n,
+                          const uint8_t *now, size_t now_n) {
+    if (!restbl_byml_items || (!ends_with(key, ".bgyml") && !ends_with(key, ".byml"))) return grown;
+    uint64_t a = restbl_byml_nodes(old, old_n), b = restbl_byml_nodes(now, now_n);
+    if (!a || b <= a) return grown;
+    // The growth in proportion to the items, and a quarter more: the rows a mod adds can be larger than the game's
+    // average (Master Sabers: 801 to 1001 items, about 68 KiB needed, 69.5 KiB in proportion).
+    uint64_t more = ((uint64_t)entry * (b - a) + a - 1) / a;
+    uint64_t scaled = clamp32(entry + more + more / 4);
+    scaled = (scaled + 31) & ~(uint64_t)31;
+    return scaled > grown ? clamp32(scaled) : grown;
+}
+
 // ---- packs
 // SARC: "SARC", u16 header size, u16 byte order mark 0xfeff, u32 archive size, u32 data offset, u16 version, u16 pad;
 // SFAT: "SFAT", u16 header size, u16 node count, u32 hash key, then per node {u32 name hash, u32 attributes (bit 24: it
@@ -321,7 +380,7 @@ static uint64_t frame_content_size(const uint8_t *p, size_t n) {
     return len == 2 ? v + 256 : v;
 }
 
-typedef struct { const char *name; uint64_t size; } Member;
+typedef struct { const char *name; const uint8_t *data; uint64_t size, bytes; } Member;
 typedef struct { Member *m; size_t n, cap; int full; } Members;
 
 static int ends_with(const char *s, const char *tail) {
@@ -341,7 +400,7 @@ static void member_add(const char *name, const uint8_t *data, size_t size, void 
         }
         ms->m = grown, ms->cap = cap;
     }
-    ms->m[ms->n++] = (Member){name, ends_with(name, ".zs") ? frame_content_size(data, size) : size};
+    ms->m[ms->n++] = (Member){name, data, ends_with(name, ".zs") ? frame_content_size(data, size) : size, size};
 }
 
 static int by_name(const void *a, const void *b) {
@@ -398,6 +457,7 @@ int restbl_pack_wants(const Restbl *base, const uint8_t *mod, size_t mod_n, cons
         if (was) {
             if (!restbl_get(base, key, &entry)) continue;   // the game sizes it without the table (streamed)
             want = restbl_grow(key, entry, was->size, m.m[i].size, mc);
+            if (want && !mc) want = restbl_grow_byml(key, entry, want, was->data, was->bytes, m.m[i].data, m.m[i].bytes);
         } else {   // new to this pack: no copy of the game's to grow from
             want = restbl_estimate(key, mc ? m.m[i].size * 8 : m.m[i].size);
         }

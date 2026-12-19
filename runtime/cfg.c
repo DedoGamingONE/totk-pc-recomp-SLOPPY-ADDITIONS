@@ -378,6 +378,7 @@ static const char *const known[] = {
     "HDR_PEAK_NITS",
     "HDR_UI_NITS",
     "HEAP_LAZY",
+    "HEAP_WATCH",
     "HIDE_DIALOGUE_HINT",
     "HIDE_ITEM_SPARKLE",
     "HIGHFPS_FIX",
@@ -463,6 +464,7 @@ static const char *const known[] = {
     "MODS_ORDER",
     "MODS_REBUILD",
     "MODS_WITHOUT_CODE",
+    "MOD_HEAP_ROOM",
     "MOD_LAYOUT",
     "MOD_PATCHES_OFF",
     "MOTION",
@@ -576,6 +578,7 @@ static const char *const known[] = {
     "REPORT_GUARD",
     "RESOLVE_CHECK",
     "RESTART_WAIT",
+    "RESTBL_BYML_ITEMS",
     "RESTBL_CACHE",
     "ROMFS",
     "ROMFS_INDEX",
@@ -808,6 +811,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"MODS_REBUILD", "mods"},
     {"MODS_WITHOUT_CODE", "mods"},
     {"MOD_PATCHES_OFF", "mods"},
+    {"MOD_HEAP_ROOM", "mods"},
     {"ZGW_CLEAN_SKIN", "mods"},
     {"TEX_HEAP_EXTRA_MB", "mods"},
     {"MENU_LANG", "language"},
@@ -1232,6 +1236,8 @@ static const CfgMeta metas[] = {
     {"MODS_REBUILD", "auto", "auto|off", RESTART},
     {"MODS_MERGE", "auto", "auto|off", RESTART},   // off: the game ignores build-cache/mods-merged (mods.c)
     {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},   // 1: a mod is used without the code module it cannot run (mods.c)
+    {"MOD_HEAP_ROOM", "1", "0|1", RESTART},   // 1: room for content mods in the heaps they fill (mod_heaps.c)
+    {"HEAP_WATCH", "1", "0|1", RESTART},      // 1: name a game heap that runs out (heap_watch.c, patch set heapwatch)
     {"AI_TURN_FIX", "1", "0|1", RESTART},   // romfs.c: 1.2.1 Colgera turn rate
     {"HIGHFPS_FIX", "1", "0|1", RESTART},
     {"CLIMB_FIX", "1", "0|1", RESTART},

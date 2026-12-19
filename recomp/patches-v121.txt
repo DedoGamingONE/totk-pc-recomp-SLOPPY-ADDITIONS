@@ -1625,3 +1625,12 @@ site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0x
 # modded ones too, surfs without that friction term. Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+
+# Heap watch (runtime/heap_watch.c): the game's heap allocations leave every out-of-memory path through one
+# instruction. sead::ExpHeap (main+0xb6e8e4, vtable main+0x45b7450 slot +0x30): `mov x19, xzr`, x19 the heap, x23 the
+# size asked for; host call at page +0xec0. sead::FrameHeap (main+0x2a29864, vtable main+0x45b7578 slot +0x30):
+# `mov x23, xzr`, x21 the heap, x22 the size; page +0xed0. The calls record the heap's name for the log and the crash
+# report; the instructions run as before.
+set heapwatch TOTK_HEAP_WATCH 1
+site heapwatch main b6e9bc aa1f03f3 @call:main+472bec0 aa1f03f3   # mov x19, xzr
+site heapwatch main 2a299c0 aa1f03f7 @call:main+472bed0 aa1f03f7   # mov x23, xzr
