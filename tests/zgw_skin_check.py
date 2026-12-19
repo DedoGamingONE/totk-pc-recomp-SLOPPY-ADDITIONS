@@ -387,22 +387,60 @@ class InstallerStep(unittest.TestCase):
     def ini(self, text):
         (self.dest / 'totk.ini').write_text(text, encoding='utf-8')
 
-    def test_setting(self):
+    def test_setting_is_on_unless_switched_off(self):
         s = self.steps.zgw_skin_setting
-        self.assertIsNone(s(self.dest))
+        self.assertEqual(s(self.dest), 2048)   # no totk.ini yet: a first install
         for text, want in (('zgw_clean_skin = 1\n', 2048), ('[mods]\nZGW_CLEAN_SKIN=4096\n', 4096),
-                           ('zgw_clean_skin = 0\n', None), ('# zgw_clean_skin = 1\n', None),
+                           ('zgw_clean_skin = 0\n', None), ('# zgw_clean_skin = 0\n', 2048),
                            ('zgw_clean_skin = 1\nzgw_clean_skin = off\n', None)):
             self.ini(text)
             self.assertEqual(s(self.dest), want, text)
+        self.ini('zgw_clean_skin = 0\n')
+        self.assertEqual(s(self.dest, 'on'), 2048)
+        self.ini('zgw_clean_skin = 4096\n')
+        self.assertEqual(s(self.dest, 'on'), 4096)
+        self.assertIsNone(s(self.dest, 'off'))
+
+    def test_the_setup_switch_is_kept_in_totk_ini(self):
+        save = self.steps.zgw_skin_save_choice
+        self.ini('[graphics]\ncel_shading = 0\n')
+        save(self.dest, 'off')
+        self.assertIsNone(self.steps.zgw_skin_setting(self.dest))
+        save(self.dest, 'on')
+        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 2048)
+        self.ini('zgw_clean_skin = 4096\n')
+        save(self.dest, 'on')
+        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
+        save(self.dest, None)
+        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
 
     def test_source_needs_an_enabled_zgw_folder(self):
         tex = self.dest / 'mods' / 'ZGW' / 'romfs' / 'TexToGo'
         tex.mkdir(parents=True)
         self.assertIsNone(self.steps.zgw_skin_source(self.dest))
         (tex / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
-        self.assertEqual(self.steps.zgw_skin_source(self.dest).name, 'ZGW')
+        self.assertEqual(self.steps.zgw_skin_source(self.dest), ('ZGW', self.dest / 'mods' / 'ZGW'))
         self.ini('[mods]\nmods_disabled = ZGW\n')
+        self.assertIsNone(self.steps.zgw_skin_source(self.dest))
+
+    def test_source_reads_a_tkcl_through_its_prepared_merge(self):
+        from installer import merge
+        (self.dest / 'mods').mkdir()
+        (self.dest / 'mods' / 'ZGW-1.0.8.tkcl').write_bytes(b'tkcl')
+        (self.dest / 'romfs').mkdir()
+        (self.dest / 'romfs' / 'romfs.bin').write_bytes(b'game')
+        pid = '0123456789abcdef'
+        folder = merge.prepared_dir(self.dest, pid)
+        (folder / 'romfs' / 'TexToGo').mkdir(parents=True)
+        (folder / merge.INDEX_NAME).write_text('')
+        (folder / merge.PREPARE_STAMP).write_text(f'game={merge.game_key(self.dest)}\n')
+        stamp = merge.stamp_path(self.dest)
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(f'format=3\nprepared=ZGW-1.0.8.tkcl\t{pid}\n')
+        self.assertIsNone(self.steps.zgw_skin_source(self.dest))   # an archive without ZGW's skin
+        (folder / 'romfs' / 'TexToGo' / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
+        self.assertEqual(self.steps.zgw_skin_source(self.dest), ('ZGW-1.0.8.tkcl', folder))
+        self.ini('[mods]\nmods_disabled = ZGW-1.0.8.tkcl\n')
         self.assertIsNone(self.steps.zgw_skin_source(self.dest))
 
     def test_patch_text_lists_the_files_it_replaces(self):
@@ -413,10 +451,13 @@ class InstallerStep(unittest.TestCase):
         (src / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'abc')
         (made / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'new')
         (made / 'romfs' / 'TexToGo' / 'b.txtg').write_bytes(b'added')
-        text = self.steps.mod_patch_text('ZGW', 'ZGW clean skin', made, src)
+        text = self.steps.mod_patch_text('ZGW', self.steps.ZGW_SKIN_LABEL, made, src)
         lines = [ln for ln in text.splitlines() if not ln.startswith('#')]
-        self.assertEqual(lines, ['target=ZGW', 'label=ZGW clean skin',
+        self.assertEqual(lines, ['target=ZGW', f'label={self.steps.ZGW_SKIN_LABEL}',
                                  'source=TexToGo/a.txtg\t3\t' + hashlib.sha256(b'abc').hexdigest()])
+        text = self.steps.mod_patch_text('ZGW', 'x', made, src, when='cel_off')
+        self.assertEqual([ln for ln in text.splitlines() if not ln.startswith('#')][:3],
+                         ['target=ZGW', 'label=x', 'when=cel_off'])
 
     def test_remove_output_takes_only_what_the_setup_wrote(self):
         old = self.dest / 'mods' / self.steps.ZGW_SKIN_MOD

@@ -731,9 +731,13 @@ def main(argv: list[str] | None = None) -> int:
             if r:
                 print("  " + r)
     (Path(a.out) / "README.txt").write_text(
-        "ZGW Clean Skin: Zelda's ZGW skin without the painted anatomy lines, with normal, ambient occlusion\n"
-        "and specular maps at the colour's size and mipmaps. Made on this machine from your own ZGW files by\n"
-        "tools/zgw_skin.py (TotK Recomp). It needs ZGW and must load above it.\n", encoding="utf-8")
+        "Recomp no-cel-shading changes for ZGW's Zelda: Zelda's ZGW skin without the painted anatomy lines and\n"
+        "highlights, a sharper face, eyes and nails, and normal, ambient occlusion and specular maps at the colour's\n"
+        "size with mipmaps, fitted to TotK Recomp's lighting with cel shading off. Made on this machine from your own\n"
+        "ZGW files by tools/zgw_skin.py (TotK Recomp). It needs ZGW and must load above it.\n"
+        "\n"
+        "Zelda's model and textures are the work of the ZGW team; these changes start from them. Nothing from ZGW is\n"
+        "shipped with TotK Recomp: share this folder only where ZGW's own terms allow it.\n", encoding="utf-8")
     print(f"done: {out}")
     return 0
 

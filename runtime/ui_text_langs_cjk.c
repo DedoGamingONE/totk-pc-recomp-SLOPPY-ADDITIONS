@@ -1713,6 +1713,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模组盾牌）进行盾牌冲浪时不会因摩擦而减速。坡道、碰撞和其他力仍会作用于你。",
     [UI_MENU_SCENERY_GLOW_REACH] = "夜光套装照明范围",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光套装的光照亮林克周围的距离：200 % 照亮两倍远。需要重新启动。",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "由安装程序根据你自己的上方模组副本制作，用于关闭 Cel shading（显示标签页）。仅在游戏以关闭 Cel shading 启动时使用，因此切换 Cel shading 会在下次启动时加入或移除它。",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -3233,6 +3234,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模組盾牌）進行盾牌衝浪時不會因摩擦而減速。坡道、碰撞和其他力仍會作用於你。",
     [UI_MENU_SCENERY_GLOW_REACH] = "夜光套裝照明範圍",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光套裝的光照亮林克周圍的距離：200 % 照亮兩倍遠。需要重新啟動。",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "由安裝程式根據你自己的上方模組副本製作，用於關閉賽璐遮蔽法（螢幕分頁）。僅在遊戲以關閉賽璐遮蔽法啟動時使用，因此切換賽璐遮蔽法會在下次啟動時加入或移除它。",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -4970,6 +4972,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "どの盾でも（Modの盾を含む）シールドサーフィンが摩擦で減速しなくなります。坂や衝突などの力はこれまでどおり働きます。",
     [UI_MENU_SCENERY_GLOW_REACH] = "夜光シリーズの照らす範囲",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光シリーズの光がリンクの周りに届く距離。200 % で2倍遠くまで照らします。再起動が必要です。",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "セットアップが上のMODのあなた自身のコピーから作成した、Cel shadingオフ用の修正です（画面タブ）。ゲームがCel shadingオフで起動したときだけ使われるため、Cel shadingを切り替えると次回の起動で有効または無効になります。",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -6705,6 +6708,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "모든 방패(모드 방패 포함)로 방패 서핑을 할 때 마찰로 속도가 줄지 않습니다. 경사, 충돌 및 다른 힘은 여전히 작용합니다.",
     [UI_MENU_SCENERY_GLOW_REACH] = "야광 세트 범위",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "야광 세트의 빛이 링크 주변으로 닿는 거리입니다. 200 %이면 두 배 멀리 비춥니다. 재시작이 필요합니다.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "설치 프로그램이 위 모드의 사용자 사본으로 만든 Cel shading 끄기용 수정입니다(화면 탭). 게임이 Cel shading 꺼짐으로 시작할 때만 사용되므로, Cel shading을 바꾸면 다음 시작 때 포함되거나 빠집니다.",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -8358,4 +8362,5 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Lướt khiên không mất tốc độ do ma sát, với mọi loại khiên, kể cả khiên từ mod. Dốc, va chạm và các lực khác vẫn tác động lên bạn.",
     [UI_MENU_SCENERY_GLOW_REACH] = "Tầm chiếu của bộ giáp phát sáng",
     [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Ánh sáng của bộ giáp phát sáng chiếu xa bao nhiêu quanh Link: 200 % chiếu xa gấp đôi. Cần khởi động lại.",
+    [UI_MENU_MODS_PATCH_CEL_OFF] = "Do trình cài đặt tạo từ bản sao mod ở trên của bạn, dành cho Cel shading tắt (thẻ Màn hình). Chỉ được dùng khi trò chơi khởi động với Cel shading tắt, nên bật/tắt Cel shading sẽ thêm hoặc bỏ nó ở lần khởi động sau.",
 };

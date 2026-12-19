@@ -168,7 +168,11 @@ loads the saves 1.4.3 wrote.
 3. **Fonts** with Chinese, Korean or Traditional Chinese text and a firmware folder: extract the Switch system fonts
    from the firmware into `shared-fonts/` (MacNativeGames' `extract_shared_fonts.py`, which verifies every NCA layer
    and BFTTF header). Without a firmware folder the setup warns and goes on; the game then lacks those glyphs.
-4. **Extract** ExeFS and RomFS into the install folder and verify the hashes.
+4. **Extract** ExeFS and RomFS into the install folder and verify the hashes. The mods in `mods\` are then merged
+   (step `merge_mods`, [mods.md](mods.md)), and with ZGW among them the **recomp no-cel-shading changes for ZGW's
+   Zelda** are made from the player's own ZGW files into `mod-patches/zgw-clean-skin` (step `zgw_skin`; the window's
+   tick box under Options & details, on by default, or `--zgw-skin on|off`, kept in `totk.ini` as `zgw_clean_skin`;
+   [mods.md](mods.md#recomp-no-cel-shading-changes-for-zgws-zelda)).
 5. **Lift** the ExeFS to C (`recomp/gen.py`, `recomp/patches-v121.txt` or `patches-v143.txt`) into the temp folder,
    `build-cache/work` in the install folder (`.setup-temp` on Linux, `--temp DIR` elsewhere). The code cheats of the
    mods' cheat files and the mods' ExeFS patch files become patch sets first (`tools/cheats.py`,
@@ -407,7 +411,8 @@ repository's root; the copy in the repository alone does nothing.
   AppImage it would win over AppRun and run under Proton. Both run
   `installer/recomplauncher.py`, which runs the command-line setup on `game/` inside the release folder and prints
   `progress <share> <text>` lines, the warnings and the error, and `wrong-input <input> <reason>` for a file the check
-  refuses. The ticked options add `--dlss` and `--fsr` (NVIDIA or AMD GPUs on Windows, with their licenses shown).
+  refuses. The ticked options add `--dlss` and `--fsr` (NVIDIA or AMD GPUs on Windows, with their licenses shown);
+  the ZGW changes follow `totk.ini` there (on unless `zgw_clean_skin = 0`).
   `prod.keys` is a key input of this game that the game and update formats name in `requires` (the launcher's
   SETUP-INPUTS.md, "Keys, only for XCI/NSP"), not the older shared `switch.prod-keys`; the base game and the update
   are checked by their title IDs (`check.ids`), which the launcher reads from an NSP's ticket or an XCI's file name.

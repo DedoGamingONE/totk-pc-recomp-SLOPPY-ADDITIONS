@@ -107,16 +107,27 @@ A patch records the size and SHA-256 of every file of the mod it was made from (
 one of those files changes, the game leaves the patch out, logs which file changed, and greys out its switch; the next
 setup run makes it again from the new files.
 
-### ZGW clean skin
+### Recomp no-cel-shading changes for ZGW's Zelda
 
-Zelda's skin from ZGW without the painted anatomy lines (ribs, hips and the other line groups), with the highlights
+Zelda's model and textures are the work of the ZGW team. With cel shading off, the port lights her from the mesh, so
+lines and highlights painted into her textures for the cel look show as pen strokes. These changes fit her to that
+lighting. The setup makes them on your PC from your own ZGW files, whether ZGW is a folder mod or a `.tkcl` archive;
+nothing from ZGW is downloaded or shipped. The game uses them only when it starts with Cel shading off (Screen tab),
+so with cel shading on Zelda looks exactly as ZGW made her; switching Cel shading takes them in or out at the next
+start. The setup makes them whenever ZGW is installed: untick them under Options & details
+in the setup (or run it with `--zgw-skin off`, or set `zgw_clean_skin = 0` in `totk.ini`), or switch them off in the
+game's Mods tab under ZGW.
+
+What changes: Zelda's skin from ZGW without the painted anatomy lines (ribs, hips and the other line groups), with the highlights
 painted into the colour map removed, the blush stripes on the cheeks smoothed and mipmaps added to the ZGW maps that
 lack them. The eyes are redrawn at 512x512 with clean circle and shape edges, and the face colour is enlarged from 512
 to 2048 (its blush mask to 1024) with brows, lashes and lips kept crisp and the painted shading left soft; neither
 uses an AI upscaler, and the colours stay ZGW's own. The face occlusion is enlarged the same way, and the teeth,
 which ZGW tints along with each skin tone, are painted in ZGW's own eye white. The deep grooves in the nails' normal maps keep a
-third of their depth, faint lengthwise ridges as on a healthy nail. Set `zgw_clean_skin = 1` (2048x2048 textures) or `zgw_clean_skin = 4096` in `totk.ini` and run the setup; it
-makes `mod-patches/zgw-clean-skin` from your ZGW folder mod. Set it to 0 and run the setup to remove the patch.
+third of their depth, faint lengthwise ridges as on a healthy nail. The eyelid creases are drawn by the face
+occlusion map alone, as one solid line on both eyes. The setup writes the patch `mod-patches/zgw-clean-skin` with
+2048x2048 textures; `zgw_clean_skin = 4096` in `totk.ini` makes 4096x4096 ones, and 0 removes the patch at the next
+setup run.
 
 The same tool writes a standalone mod folder for use without this port (an emulator, or a console with ZGW):
 
