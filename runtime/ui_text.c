@@ -1594,6 +1594,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CAVE_FOG_DESC] = "How thick the fog in caves is. 0 removes it. Restart required.",
     [UI_MENU_SCENERY_INDOOR_FOG] = "Indoor fog",
     [UI_MENU_SCENERY_INDOOR_FOG_DESC] = "The haze inside houses and other rooms. Off clears it. Restart required.",
+    [UI_MENU_HIDE_LENS_FLARE] = "Hide lens flare",
+    [UI_MENU_HIDE_LENS_FLARE_DESC] = "Removes the lens flare: the coloured spots, rings and glare the sun draws across the "
+                                     "picture when the camera faces it. The game turns it off the same way in some "
+                                     "cutscenes. Applies at once.",
     [UI_MENU_SCENERY_BLOOM] = "Bloom",
     [UI_MENU_SCENERY_BLOOM_DESC] = "The glow around bright light and sky. 0 turns it off. Restart required.",
     [UI_MENU_SCENERY_DAY_LIGHT] = "Daylight",
