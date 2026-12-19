@@ -225,7 +225,26 @@ class ServeTest(Base):
         self.assertEqual(self.wait_job(ans['job'])['state'], 'failed')
         self.assertTrue(request(self.app, 'GET', '/api/zgwwiki', tok)[1]['ready'], 'a failed copy keeps the old one')
 
+        self.assertIn(zgw_wiki.LINK_SCRIPT.encode() + b'</head>', body, 'pages hand web links to the window')
+        self.assertNotIn(b'zgwWikiOpen', self.get('/assets/bg/c.webp')[2])
+
+        from installer.companion import api_wiki
+        opened = []
+        real_open = api_wiki.webbrowser.open
+        api_wiki.webbrowser.open = opened.append
+        try:
+            for url in ('https://example.org/guide', 'https://example.org/x', 'https://example.org/guide/'):
+                self.assertEqual(request(self.app, 'POST', '/api/zgwwiki/open', tok, {'url': url})[0], 200, url)
+            for url in ('https://example.org/other', 'file:///C:/Windows/notepad.exe', 'calc', None,
+                        f'http://127.0.0.1:{self.app.port}/wiki/'):
+                self.assertEqual(request(self.app, 'POST', '/api/zgwwiki/open', tok, {'url': url})[0], 400, url)
+            self.assertEqual(request(self.app, 'POST', '/api/zgwwiki/open', 'wrong', {'url': 'https://example.org/guide'})[0], 403)
+        finally:
+            api_wiki.webbrowser.open = real_open
+        self.assertEqual(opened, ['https://example.org/guide', 'https://example.org/x', 'https://example.org/guide/'])
+
         self.assertEqual(request(self.app, 'POST', '/api/zgwwiki/remove', tok, {})[1], {'ready': False})
+        self.assertEqual(request(self.app, 'POST', '/api/zgwwiki/open', tok, {'url': 'https://example.org/guide'})[0], 400)
         self.assertEqual(self.get('/wiki/')[0], 404)
 
     def test_wiki_is_a_page(self):

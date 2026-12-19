@@ -82,6 +82,9 @@ The latest setup includes the features below. Each dated entry records what chan
   off, on game 1.2.1 and 1.4.3; not with hardware MSAA. Costs 0.04 ms on an RTX 4090.
 - **Descend prompt language (the port's own Descend, `descend_own = 1`):** French showed the Italian word and
   Traditional Chinese the Dutch one, while Spanish, Italian and Dutch showed English. Each language now shows its own.
+- **ZGW wiki links open in your browser:** a link to another website on a page of the companion's **ZGW wiki** tab
+  (TKMM's docs, an armour piece's page) now opens in your default browser, signed in and with your tabs, instead of
+  a bare window of the companion's own browser. Copies of the wiki made with 1.7.0 get this too.
 
 ## 1.7.0 — 2026-12-19
 

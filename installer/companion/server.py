@@ -243,7 +243,7 @@ def _handler(app):
             if not target:
                 return self._json(404, {'error': 'not found'})
             origins = f'http://127.0.0.1:{app.port} http://localhost:{app.port}'
-            self._send(200, target.read_bytes(), zgw_wiki.content_type(target),
+            self._send(200, zgw_wiki.page_bytes(target), zgw_wiki.content_type(target),
                        {'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*',
                         'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; "
                                                    "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "

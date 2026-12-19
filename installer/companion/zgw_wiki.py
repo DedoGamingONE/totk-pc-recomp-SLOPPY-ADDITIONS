@@ -15,7 +15,12 @@ The pages link everything from the site root (/wiki/..., /assets/..., /_astro/..
 three folders and the few root files from the copy (serve_path). The copy is changed in three ways (_rewrite):
 links to the app's other pages (home, map, gallery, settings) lead back to the wiki, a link to a chest on the app's
 map (/map/?layer=sky&chest=<hash>) opens the companion's Compendium tab at that chest (page-map.js reads the old map's
-arguments), the app's own top menu is hidden, and links to other websites open in the browser instead of the tab.
+arguments), the app's own top menu is hidden, and links to other websites open in a new window instead of the tab.
+
+A link to another website opens in the player's default browser rather than in a window of the companion's own
+browser profile: every page is served with LINK_SCRIPT (page_bytes), which hands such a click to the companion window
+(web/page-wiki.js); the window calls /api/zgwwiki/open, which opens only addresses the copy's pages link to
+(is_wiki_link). The script is added when a page is served, so copies made by an older companion get it too.
 """
 import json
 import mmap
@@ -42,6 +47,14 @@ OTHER_PAGES = re.compile(r'href="/(?:|map/|gallery/|settings/)"')
 MAP_LINK = re.compile(r'<a href="/map/\?([^"]*)"')
 EXTERNAL_A = re.compile(r'<a (?![^>]*\btarget=)([^>]*\bhref="https?://[^"]*")')
 HIDE_MENU = '<style>.site-nav{display:none!important}</style>'
+# In the companion's frame, a click (or middle click) on a link to another website goes to the window as a message:
+# the frame has no token to call the companion itself. Outside a frame the links work as the app made them.
+LINK_SCRIPT = ('<script>(()=>{if(parent===window)return;const go=e=>{if(e.type==="auxclick"&&e.button!==1)return;'
+               'const a=e.target.closest&&e.target.closest("a[href]");'
+               'if(!a||!/^https?:$/.test(a.protocol)||a.host===location.host)return;'
+               'e.preventDefault();parent.postMessage({zgwWikiOpen:a.href},"*");};'
+               'addEventListener("click",go,true);addEventListener("auxclick",go,true);})();</script>')
+WEB_HREF = re.compile(r'\bhref="(https?://[^"]*)"')
 
 CTYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
           '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -283,6 +296,45 @@ def serve_path(state, url_path):
     if target.is_dir():
         target = target / 'index.html'
     return target if target.is_file() else None
+
+
+def page_bytes(path):
+    """A served file's bytes; pages get LINK_SCRIPT before </head>."""
+    data = Path(path).read_bytes()
+    if Path(path).suffix.lower() == '.html':
+        data = data.replace(b'</head>', LINK_SCRIPT.encode() + b'</head>', 1)
+    return data
+
+
+_links = {}   # state folder -> (manifest mtime, the copy's web addresses)
+
+
+def _same(url):
+    from urllib.parse import unquote
+    return unquote(url).rstrip('/')
+
+
+def is_wiki_link(state, url):
+    """True when url is a web address one of the copy's pages links to: /api/zgwwiki/open opens nothing else."""
+    if not isinstance(url, str) or not url.startswith(('http://', 'https://')):
+        return False
+    base = Path(state) / FOLDER
+    try:
+        stamp = (base / MANIFEST).stat().st_mtime_ns
+    except OSError:
+        return False
+    cached = _links.get(str(base))
+    if not cached or cached[0] != stamp:
+        import html
+        found = set()
+        for page in (base / 'wiki').rglob('*.html'):
+            try:
+                text = page.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            found.update(_same(html.unescape(h)) for h in WEB_HREF.findall(text))
+        cached = _links[str(base)] = (stamp, found)
+    return _same(url) in cached[1]
 
 
 def content_type(path):

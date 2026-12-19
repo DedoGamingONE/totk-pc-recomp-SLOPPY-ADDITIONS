@@ -56,13 +56,22 @@ const ZgwWiki = (() => {
   }
 
   const redraw = () => window.dispatchEvent(new HashChangeEvent('hashchange'));   // app.js shows the page again
-  return { add, card, describe, redraw };
+
+  // A page's link to another website arrives from the frame as a message (zgw_wiki.LINK_SCRIPT); the companion opens
+  // it in the default browser. Only the tab's current frame is listened to, and the server checks the address.
+  const shown = { frame: null, post: null };
+  window.addEventListener('message', e => {
+    const url = e.data && e.data.zgwWikiOpen;
+    if (!shown.frame || e.source !== shown.frame.contentWindow || typeof url !== 'string') return;
+    shown.post('/api/zgwwiki/open', { url }).catch(() => {});
+  });
+  return { add, card, describe, redraw, shown };
 })();
 
 Companion.page('wiki', {
   title: 'ZGW wiki', order: 4.5, hidden: true,
   async render(c) {
-    const { get, h } = c;
+    const { get, h, post } = c;
     const st = await get('/api/zgwwiki');
     Companion.setHidden('wiki', !st.ready);
     if (!st.ready) {
@@ -70,6 +79,7 @@ Companion.page('wiki', {
     }
     const frame = h('iframe', { class: 'wiki-frame', src: '/wiki/', title: 'ZGW wiki',
                                 sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation' });
+    Object.assign(ZgwWiki.shown, { frame, post });
     return h('div', { class: 'wiki-page' },
       h('div', { class: 'wiki-bar row' },
         h('button', { class: 'small', onclick: () => { frame.src = '/wiki/'; } }, 'Wiki home'),

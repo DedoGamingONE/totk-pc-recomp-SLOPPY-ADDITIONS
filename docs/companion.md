@@ -238,12 +238,13 @@ app there is no tab.
 
 The pages work as in the app. Search covers the wiki; armour pages and their search results stay hidden until you
 accept the spoiler notice, as in the app. A **Map** link beside a chest opens the **Compendium** tab at that chest
-(with ZGW map data chosen there), and links to other websites open in your browser. The app's own menu (home, map,
+(with ZGW map data chosen there), and links to other websites open in your default browser. The app's own menu (home, map,
 gallery, settings) is hidden. **Copy again from another ZGW app** replaces the copy after a ZGW update; the old copy
 stays until the new one is complete. **Remove the copy** deletes it and hides the tab.
 
 The `.exe` is read with the system's `tar`, like `.7z` mods. The pages run in a sandboxed frame: they cannot reach
-the companion's calls, and their files may load nothing from the internet.
+the companion's calls, and their files may load nothing from the internet. A click on a link to another website
+is handed to the companion window, which opens it only when it is one of the copied pages' own links.
 
 ## Report a problem
 
