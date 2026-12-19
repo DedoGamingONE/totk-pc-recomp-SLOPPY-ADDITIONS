@@ -40,7 +40,9 @@
 // reorder, re-merge or mod update moves it below its mod. <id>/patch.txt names the target mod's folder (target=), the
 // menu text (label=) and every file of the target it was made from (source=<RomFS path> TAB <size> TAB <SHA-256>);
 // <id>/romfs holds the files. romfs.c serves them directly above the target while the target is used, the id is not in
-// TOTK_MOD_PATCHES_OFF and every source file still has its size and SHA-256. A target whose files changed (a mod
+// TOTK_MOD_PATCHES_OFF and every source file still has its size and SHA-256. A patch.txt line when=cel_off (ZgwSkin's)
+// limits it further to runs that start with cel shading off (TOTK_CEL_SHADING = 0): the game picks its files once, at
+// start, so a later change of that setting moves the patch in or out at the next start. A target whose files changed (a mod
 // update) keeps its own files until the setup makes the patch again: a patch made for other files is no fix for these.
 // One patch per mod; the menu shows its switch under the mod.
 #include <ctype.h>
@@ -1042,6 +1044,7 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         size_t len = end ? (size_t)(end - line) : strlen(line);
         if (len && line[len - 1] == '\r') len--;
         if (len > 6 && !memcmp(line, "label=", 6)) snprintf(label, sizeof label, "%.*s", (int)(len - 6), line + 6);
+        if (len == 12 && !memcmp(line, "when=cel_off", 12)) m->patch_cel_off = 1;
         if (len > 7 && !memcmp(line, "source=", 7)) {
             sources++;
             if (same && !patch_source_same(m->romfs, line + 7, len - 7)) {
@@ -1059,6 +1062,9 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     m->patch_state = !sources || !same                            ? MOD_PATCH_STALE
                    : listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name) ? MOD_PATCH_OFF
                                                                   : MOD_PATCH_ON;
+    m->patch_idle = m->patch_cel_off && cfg_bool("TOTK_CEL_SHADING");
+    if (m->patch_idle && m->patch_state == MOD_PATCH_ON)
+        rt_log("mods: patch %s: made for cel shading off, which is on at start; not used this run", name);
     rt_log("mods: patch %s for %s: %s (%d source files)", name, m->name,
            m->patch_state == MOD_PATCH_ON ? "on" : m->patch_state == MOD_PATCH_OFF ? "switched off"
                                                                                  : "made from other files; not used",

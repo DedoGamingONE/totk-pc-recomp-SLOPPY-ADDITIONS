@@ -660,8 +660,10 @@ static void mods_overlay_init(void) {
         // The files two enabled archives write differently, merged from all of them (build-cache/mods-merged/romfs),
         // walked under the topmost archive so layout_overlay, overlay_clash and the counts keep a ModInfo owner.
         if (k == owner && merged[0]) mod_walk(k, mod_prio(n, k) + 1, merged, "");
-        // Its mod patch, served as the mod's own files one step above them (the mod's counts and conflicts take it).
-        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && m->patch_state == MOD_PATCH_ON)
+        // Its mod patch, served as the mod's own files one step above them (the mod's counts and conflicts take it);
+        // one made for cel shading off waits while cel shading was on at start (mods.c, patch_idle).
+        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && m->patch_state == MOD_PATCH_ON &&
+            !m->patch_idle)
             mod_walk(k, mod_prio(n, k) + 2, m->patch, "");
     }
     texpack_yield(first);
@@ -674,7 +676,7 @@ static void mods_overlay_log(void) {
         rt_log("mods: %s: %u files served (%u replaced, %u added), %u merged with other archives, %u overridden, %u for "
                "another game version", m->name, m->replaced + m->added, m->replaced, m->added, m->merged, m->overridden,
                m->other_version);
-        if (m->patch_state == MOD_PATCH_ON)
+        if (m->patch_state == MOD_PATCH_ON && !m->patch_idle)
             rt_log("mods: %s: its patch %s serves %u of its files", m->name, m->patch_id, m->patched);
     }
     mods_conflicts_log(MOD_PART_FILES);

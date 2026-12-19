@@ -1083,9 +1083,10 @@
 # mod_patches_off = zgw-clean-skin
 # With ZGW among the mods, the setup makes the recomp no-cel-shading changes for ZGW's Zelda from your own ZGW files
 # (Zelda's model and textures are the ZGW team's work): her skin without its painted lines and highlights, a sharper
-# face, eyes and nails, as the mod patch mod-patches/zgw-clean-skin. Unset or 1 (or 2048) for 2048x2048 textures, 4096
-# for 4096x4096 ones, 0 for none (the setup then removes the patch). The setup's Options & details tick box writes it.
-# Read by the setup; switch the patch off and on in the Mods tab.
+# face, eyes and nails, as the mod patch mod-patches/zgw-clean-skin, which the game uses only when it starts with
+# cel_shading = 0. Unset or 1 (or 2048) for 2048x2048 textures, 4096 for 4096x4096 ones, 0 for none (the setup then
+# removes the patch). The setup's Options & details tick box writes it. Read by the setup; switch the patch off and
+# on in the Mods tab.
 # zgw_clean_skin = 1
 # 1: the resource size table merged from the mods' files at start is kept in <profile>/mods/ and served again at the
 # next start when no mod file, shipped table, the mod list or order, the game files or totk.exe changed (a file counts

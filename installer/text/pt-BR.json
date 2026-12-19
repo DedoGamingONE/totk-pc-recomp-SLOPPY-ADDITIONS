@@ -167,7 +167,7 @@
  "ui.fsr": "Baixar o AMD FSR 4 (bibliotecas do FSR SDK da AMD) para placas de vídeo AMD Radeon",
  "ui.fsr_help": "Do FSR SDK da AMD no GitHub, sob a licença do AMD FSR SDK (github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK). Elas fazem a opção AMD FSR 4 do upscaler da cena 3D funcionar nas placas Radeon para as quais as bibliotecas da AMD oferecem o FSR 4; sem elas essa opção não faz nada. Vem marcada quando o computador tem uma placa de vídeo AMD.",
  "ui.zgw_skin": "Mudanças do recomp sem cel shading para a Zelda do ZGW (com o ZGW instalado)",
- "ui.zgw_skin_help": "Criadas neste computador a partir dos seus próprios arquivos do ZGW; nada do ZGW é baixado ou compartilhado. Elas ajustam o modelo da Zelda à iluminação do port sem cel shading: as linhas e os brilhos pintados somem, e o rosto, os olhos e as unhas são redesenhados mais nítidos. O modelo e as texturas da Zelda são trabalho da equipe do ZGW. A aba Mods do jogo liga e desliga essas mudanças.",
+ "ui.zgw_skin_help": "Criadas neste computador a partir dos seus próprios arquivos do ZGW; nada do ZGW é baixado ou compartilhado. Elas ajustam o modelo da Zelda à iluminação do port sem cel shading: as linhas e os brilhos pintados somem, e o rosto, os olhos e as unhas são redesenhados mais nítidos. O modelo e as texturas da Zelda são trabalho da equipe do ZGW. O jogo só as usa quando inicia com o cel shading desligado; a aba Mods do jogo liga e desliga essas mudanças.",
  "ui.compressed_help": "Arquivos compactados NSZ e XCZ funcionam do jeito que estão: a instalação os descompacta sozinha (para isso, até os dados do jogo serem extraídos, ela precisa de tanto espaço livre quanto ocupam os arquivos descompactados).",
  "ui.section_files": "Arquivos do jogo",
  "ui.section_install": "Instalação",

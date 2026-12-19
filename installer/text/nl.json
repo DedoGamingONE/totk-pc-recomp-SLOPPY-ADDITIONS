@@ -167,7 +167,7 @@
  "ui.fsr": "AMD FSR 4 (AMD's FSR SDK-bibliotheken) downloaden voor AMD Radeon-videokaarten",
  "ui.fsr_help": "Uit AMD's FSR SDK op GitHub, onder AMD's FSR SDK-licentie (github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK). Hiermee werkt de keuze AMD FSR 4 van de 3D-scène-upscaler op de Radeon-kaarten waarvoor AMD's bibliotheken FSR 4 bieden; zonder doet die keuze niets. Aangevinkt bij de start als de computer een AMD-videokaart heeft.",
  "ui.zgw_skin": "Recomp-aanpassingen zonder cel shading voor ZGW's Zelda (als ZGW geïnstalleerd is)",
- "ui.zgw_skin_help": "Gemaakt op deze computer uit je eigen ZGW-bestanden; er wordt niets van ZGW gedownload of gedeeld. Ze passen Zelda's model aan de belichting van de port zonder cel shading aan: de getekende lijnen en highlights verdwijnen, en het gezicht, de ogen en de nagels worden scherper opnieuw getekend. Zelda's model en textures zijn het werk van het ZGW-team. Het tabblad Mods in het spel zet ze aan en uit.",
+ "ui.zgw_skin_help": "Gemaakt op deze computer uit je eigen ZGW-bestanden; er wordt niets van ZGW gedownload of gedeeld. Ze passen Zelda's model aan de belichting van de port zonder cel shading aan: de getekende lijnen en highlights verdwijnen, en het gezicht, de ogen en de nagels worden scherper opnieuw getekend. Zelda's model en textures zijn het werk van het ZGW-team. Het spel gebruikt ze alleen als het start met cel shading uit; het tabblad Mods in het spel zet ze aan en uit.",
  "ui.compressed_help": "Gecomprimeerde NSZ- en XCZ-bestanden werken zoals ze zijn: de installatie pakt ze zelf uit (tot de spelgegevens zijn uitgepakt, is daarvoor evenveel vrije ruimte nodig als de uitgepakte bestanden innemen).",
  "ui.section_files": "Spelbestanden",
  "ui.section_install": "Installatie",

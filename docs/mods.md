@@ -112,7 +112,9 @@ setup run makes it again from the new files.
 Zelda's model and textures are the work of the ZGW team. With cel shading off, the port lights her from the mesh, so
 lines and highlights painted into her textures for the cel look show as pen strokes. These changes fit her to that
 lighting. The setup makes them on your PC from your own ZGW files, whether ZGW is a folder mod or a `.tkcl` archive;
-nothing from ZGW is downloaded or shipped. They are on whenever ZGW is installed: untick them under Options & details
+nothing from ZGW is downloaded or shipped. The game uses them only when it starts with Cel shading off (Screen tab),
+so with cel shading on Zelda looks exactly as ZGW made her; switching Cel shading takes them in or out at the next
+start. The setup makes them whenever ZGW is installed: untick them under Options & details
 in the setup (or run it with `--zgw-skin off`, or set `zgw_clean_skin = 0` in `totk.ini`), or switch them off in the
 game's Mods tab under ZGW.
 

@@ -1506,12 +1506,13 @@ def zgw_skin_set_order(dest, order):
         path.write_text(new, encoding='utf-8', newline='\n')
 
 
-def mod_patch_text(target, label, made, source):
-    """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text and one
-    source line per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256.
-    The game uses the patch only while every source file is unchanged."""
+def mod_patch_text(target, label, made, source, when=None):
+    """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text, the
+    condition the game uses it under (when=cel_off: only when the game starts with cel shading off) and one source line
+    per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256. The game uses
+    the patch only while every source file is unchanged."""
     lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
-             f'target={target}', f'label={label}']
+             f'target={target}', f'label={label}'] + ([f'when={when}'] if when else [])
     root = made / 'romfs'
     for f in sorted(p for p in root.rglob('*') if p.is_file()):
         rel = f.relative_to(root).as_posix()
@@ -1524,8 +1525,8 @@ def mod_patch_text(target, label, made, source):
 class ZgwSkin(Step):
     """The recomp no-cel-shading changes for ZGW's Zelda: her ZGW skin, face, eyes and nails fitted to the port's
     lighting with cel shading off (tools/zgw_skin.py), made from the player's own ZGW files into the mod patch
-    mod-patches/zgw-clean-skin, which the game loads directly above ZGW (the Mods tab has its switch). The model and
-    textures it starts from are the ZGW team's work. On whenever an enabled ZGW folder mod is found, unless the setup's
+    mod-patches/zgw-clean-skin, which the game loads directly above ZGW when it starts with cel shading off (patch.txt
+    when=cel_off; the Mods tab has its switch). The model and textures it starts from are the ZGW team's work. On whenever an enabled ZGW folder mod is found, unless the setup's
     tick box (--zgw-skin off) or totk.ini's zgw_clean_skin = 0 turns it off; zgw_clean_skin = 4096 makes 4096x4096
     textures (zgw_skin_setting). Without an enabled ZGW folder mod, or switched off, the step removes the patch (only
     one holding its stamp). It also removes mods/ZGW Clean Skin, where earlier setups wrote it, when that folder holds the stamp.
@@ -1582,7 +1583,7 @@ class ZgwSkin(Step):
             remove(work)
             ctx.reporter.warning('warn.zgw_skin_failed', code=code, log=str(log))
             return {}
-        (work / 'patch.txt').write_text(mod_patch_text(target, ZGW_SKIN_LABEL, work, source), encoding='utf-8',
+        (work / 'patch.txt').write_text(mod_patch_text(target, ZGW_SKIN_LABEL, work, source, when='cel_off'), encoding='utf-8',
                                         newline='\n')
         (work / ZGW_SKIN_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
         self.remove_output(ctx)   # the patch it replaces, and the mod folder earlier setups wrote

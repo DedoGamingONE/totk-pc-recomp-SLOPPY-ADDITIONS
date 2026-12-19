@@ -392,6 +392,9 @@ class InstallerStep(unittest.TestCase):
         lines = [ln for ln in text.splitlines() if not ln.startswith('#')]
         self.assertEqual(lines, ['target=ZGW', f'label={self.steps.ZGW_SKIN_LABEL}',
                                  'source=TexToGo/a.txtg\t3\t' + hashlib.sha256(b'abc').hexdigest()])
+        text = self.steps.mod_patch_text('ZGW', 'x', made, src, when='cel_off')
+        self.assertEqual([ln for ln in text.splitlines() if not ln.startswith('#')][:3],
+                         ['target=ZGW', 'label=x', 'when=cel_off'])
 
     def test_remove_output_takes_only_what_the_setup_wrote(self):
         old = self.dest / 'mods' / self.steps.ZGW_SKIN_MOD

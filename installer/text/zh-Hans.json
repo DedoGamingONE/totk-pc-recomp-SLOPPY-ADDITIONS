@@ -167,7 +167,7 @@
  "ui.fsr": "为 AMD Radeon 显卡下载 AMD FSR 4（AMD 的 FSR SDK 库）",
  "ui.fsr_help": "来自 GitHub 上 AMD 的 FSR SDK，遵循 AMD FSR SDK 许可（github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK）。有了这些库，3D 场景超分中的 AMD FSR 4 选项才能在 AMD 库提供 FSR 4 的 Radeon 显卡上工作；没有它们，该选项不起作用。电脑装有 AMD 显卡时默认勾选。",
  "ui.zgw_skin": "ZGW 塞尔达的重编译版无卡通渲染改动（已安装 ZGW 时）",
- "ui.zgw_skin_help": "在这台电脑上用你自己的 ZGW 文件制作；不会下载或分享任何 ZGW 内容。它们让塞尔达的模型适应关闭卡通渲染时移植版的光照：去掉画上去的线条和高光，并把脸、眼睛和指甲重新画得更清晰。塞尔达的模型和纹理是 ZGW 团队的作品。可在游戏的 Mods 标签页中开关。",
+ "ui.zgw_skin_help": "在这台电脑上用你自己的 ZGW 文件制作；不会下载或分享任何 ZGW 内容。它们让塞尔达的模型适应关闭卡通渲染时移植版的光照：去掉画上去的线条和高光，并把脸、眼睛和指甲重新画得更清晰。塞尔达的模型和纹理是 ZGW 团队的作品。只有在游戏启动时关闭卡通渲染才会使用它们；可在游戏的 Mods 标签页中开关。",
  "ui.compressed_help": "压缩的 NSZ 和 XCZ 文件可以直接使用：安装程序会自行解压（在游戏数据提取完成之前，需要与解压后文件大小相同的可用空间）。",
  "ui.section_files": "游戏文件",
  "ui.section_install": "安装",
