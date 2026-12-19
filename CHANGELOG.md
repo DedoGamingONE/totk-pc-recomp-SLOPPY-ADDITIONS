@@ -67,6 +67,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mods that add many entries no longer crash at start:** Master Sabers 1.0.4 crashed the game at every start on
+  1.2.1. Its weapon Compendium table gains 50 entries in only about 1 KB, and the size table grown by bytes left that
+  file's memory about 9 KB short. Grown tables are now sized by their entry count too. Content mods also get some fixed
+  extra room in the game's memory heaps (`mod_heap_room`, on by default). If a heap still runs out, the crash report
+  names it, and the next start gives that heap more room.
 - **Recomp no-cel-shading changes for ZGW's Zelda** are now on for everyone with ZGW, as a folder mod or a `.tkcl`
   archive. The setup makes them on your PC from your own ZGW files. Zelda's skin loses the lines and highlights
   painted for the cel look, and her face, eyes and nails are redrawn sharper. Both eyelid creases are one solid
