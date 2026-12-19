@@ -24,7 +24,7 @@ RUNS = {
     'CavePalette': ['cave_fog=0', 'cave_fog=200', 'cave_light=40', 'bloom=0'],
     'Bootup': ['cloud_density=200', 'cloud_opacity=0', 'cloud_size=200', 'cloud_speed=300', 'cloud_high=1',
                'sky_fog=200', 'indoor_fog=0', 'bloom=0'],
-    'Player': ['glow=200'],
+    'Player': ['glow=200', 'glow_reach=200', 'glow=50,glow_reach=300'],
 }
 
 
