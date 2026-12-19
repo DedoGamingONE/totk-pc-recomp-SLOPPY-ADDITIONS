@@ -74,6 +74,16 @@ The latest setup includes the features below. Each dated entry records what chan
 
 In short: armour sets you swap with one key, which can also go on by themselves in the Depths or at night; time of day, weather and a Blood Moon sky to set from the menu; a 1440p copy of the 4K texture pack for smaller graphics cards; 19 more native cheats on game 1.4.3 and zero shield-surf friction; a first-person hotkey and View direction; faster starts, with the first start after an update or a mod change about 2.5 s sooner; the ZGW wiki in the companion; ZGW in your Discord status; every menu text translated in all 12 languages; and Ultrahand fixed on AMD driver 26.12.1.
 
+Highlights:
+
+- **Armour sets:** save outfits and swap them with one key or a controller combo; a set can go on by itself in the Depths or at night. *F1 › Gameplay & saves*
+- **Time of day, weather and a Blood Moon sky** to set and hold. *F1 › Cheats › World*
+- **1440p copy of the 4K texture pack** for graphics cards with less memory. *F1 › Texture packs*
+- **First person:** a hotkey or controller combo, and a View direction choice. *F1 › Keybinds*, *F1 › Camera & photo*
+- **Faster starts:** the world loads sooner, and the first start after an update or a mod change is about 2.5 s faster.
+- **More options:** 19 more native cheats on game 1.4.3, zero shield-surf friction, and faster quick menus. *F1 › Cheats*, *F1 › Gameplay & saves*
+- **Companion and fixes:** the ZGW wiki in the companion, every menu text in all 12 languages, and Ultrahand fixed on AMD driver 26.12.1.
+
 - **Black patches with split draws:** with *split_draws* on (the default), some graphics cards showed irregular black
   patches that flickered in one spot, for example near New Serenne Stable (#168). A new texture's first setup could
   wipe an image an earlier part of the same frame had just drawn; those images are now kept.
