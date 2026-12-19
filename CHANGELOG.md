@@ -67,6 +67,14 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Hair with Cel shading off** no longer looks like moulded plastic: the mirror-like film is gone, the sun and
+  the sky leave a soft band across the strands, and light from behind shines through the edge. Skin gets a soft
+  sheen. The grey smudges that lay over sunlit characters are gone too.
+- **Ray-traced occlusion** no longer prints dark, blocky patches on characters' hair, ears and necks.
+- **Characters with Cel shading off** shade smoothly: the bands with hard edges in the creases of a model (under
+  the chin, in an armpit, between fingers) are one gradient now, and the shadow that hair or an arm throws on
+  the body has a soft edge instead of a staircase.
+
 - **Far Ascend with the port's own Descend (`descend_own = 1`, game 1.2.1):** Ascend now reaches ceilings far above
   Link, as the old built-in Descend did, for example from the ground up to Great Sky Island, instead of stopping at
   19.5 m. Long rises go faster (up to 40 times, so 1,400 m takes about 10 s), and a ceiling whose collision is not loaded
