@@ -26,6 +26,7 @@
 #include "nvn_tex.h"
 #include "tex.h"
 #include "vk.h"
+#include "vk_matlayer.h"
 #include "vk_scene.h"
 #include "vk_dlaa.h"
 #include "vk_exec.h"
@@ -1478,6 +1479,7 @@ static void upload(Tex *e) {
         unsigned lv = 0;
         uint32_t nb = 0;
         e->pub.content_id = content_id_of(e, &lv, &nb);
+        e->pub.matl_mark = vk_matlayer_mark(e->pub.content_id);
         if (idlog && e->pub.content_id) {
             const uint8_t *p = (const uint8_t *)t->mem + nvn_tex_level_offset(d, lv);
             rt_log("texid: %016llx fmt %#x %ux%u levels %u layers %u: level %u, %u bytes, first %02x%02x%02x%02x%02x%02x%02x%02x",
