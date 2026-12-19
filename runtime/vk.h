@@ -640,6 +640,7 @@ typedef struct {
     uint8_t scale;                 // 1, or TOTK_SHADOW_SCALE for a shadow map made larger than the game's (vk_texture.c
                                    // shadow_scale_of): width and height above are the larger ones, the game's regions
                                    // are multiplied by it
+    uint64_t content_id;           // what the texture holds, the same in every run (vk_texture.c content_id_of); 0: unknown
     uint8_t gone;                  // the entry was dropped (vk_texture.c destroy_tex, under the texture lock): image and
                                    // record live until the submission being recorded is done, and nothing may be cached
                                    // by its image handle, which the driver can hand out again after that
