@@ -11,7 +11,7 @@ and how to install it.
 | [TotK Companion](companion.md) | [Edit saves](companion.md#edit-a-save), [configure mods](companion.md#mod-options), explore temple floors and preview reports |
 | [Photo controls](../README.md#free-camera-and-photo-mode) | Lock focus with F5 or [teleport to the free camera](settings-gallery.md#teleport-to-the-camera) with T |
 | [Lighting and colour](../README.md#lighting-and-colour) | [Placed lights](settings-gallery.md#placed-lights), fog, light beams, motion blur, clouds and SDR film effects |
-| [Settings gallery](settings-gallery.md) | All 16 F1 pages on `main` and the [1.6.0 release gallery](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.6.0/docs/settings-gallery.md) |
+| [Settings gallery](settings-gallery.md) | All 16 F1 pages on `main` and the [1.7.0 release gallery](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.0/docs/settings-gallery.md) |
 | [What's in 1.7.0](../README.md#whats-in-170) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
 | [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
