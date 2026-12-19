@@ -199,6 +199,29 @@ def main():
         if r.returncode:
             failures.append('history rules')
 
+        # tools/autobuild_check.c, the standalone checker the Discord channel's bot runs: the same files, its own main.
+        chk = d / 'autobuild_check.exe'
+        ccmd = [c for c in cmd if not c.endswith(('main.c',))]
+        ccmd[ccmd.index('-o') + 1] = str(chk)
+        ccmd.insert(-2, str(ROOT / 'tools/autobuild_check.c'))
+        subprocess.run(ccmd, check=True)
+        (d / 'good.cai').write_bytes(good)
+        (d / 'actors.txt').write_text('Test_PartAlpha\nTest_PartBeta\nTest_PartGamma\n')
+        (d / 'few.txt').write_text('Test_PartAlpha\n')
+        for label, lists, want in (('checker: parts listed', ['actors.txt'], (0, True, '')),
+                                   ('checker: a part not listed', ['few.txt'], (1, False, 'missing part')),
+                                   ('checker: no lists', [], (0, True, ''))):
+            args = [str(chk), str(d / 'good.cai')]
+            for x in lists:
+                args += ['--actors', str(d / x)]
+            r = subprocess.run(args, capture_output=True, text=True, timeout=20)
+            j = json.loads(r.stdout)
+            got = (r.returncode, j['ok'], j['why'])
+            passed = got == want and (not j['ok'] or j['code'].startswith('AUTOBUILD1:')) and j['parts'] == 3
+            print(('ok   ' if passed else 'FAIL ') + label + ': ' + str(got), flush=True)
+            if not passed:
+                failures.append(label)
+
         def run(verb, data, name='in.bin'):
             p = d / name
             p.write_bytes(data)
