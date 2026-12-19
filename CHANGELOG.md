@@ -67,6 +67,12 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Recomp no-cel-shading changes for ZGW's Zelda** are now on for everyone with ZGW, as a folder mod or a `.tkcl`
+  archive. The setup makes them on your PC from your own ZGW files. Zelda's skin loses the lines and highlights
+  painted for the cel look, and her face, eyes and nails are redrawn sharper. Both eyelid creases are one solid
+  line. Untick them under the setup's Options & details or switch them off in the Mods tab. Zelda's model and
+  textures are the work of the ZGW team.
+
 - **Hair with Cel shading off** no longer looks like moulded plastic: the mirror-like film is gone, the sun and
   the sky leave a soft band across the strands, and light from behind shines through the edge. Skin gets a soft
   sheen. The grey smudges that lay over sunlit characters are gone too.

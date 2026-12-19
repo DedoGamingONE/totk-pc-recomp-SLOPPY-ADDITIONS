@@ -680,6 +680,14 @@ class App:
         self.preset_reset_btn.pack(side='right')
         ttk.Label(self.details, text=self.detected_preset.summary, style='Muted.TLabel',
                   wraplength=WRAP - dpi.px(32), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+        # The recomp no-cel-shading changes for ZGW's Zelda (steps.py, ZgwSkin): ticked by default, and set from the
+        # install folder's totk.ini while the player has not touched it (refresh_form). They are made only when ZGW is
+        # among the mods; the help text below credits the ZGW team.
+        self.zgw_var = tk.BooleanVar(value=True)
+        self.zgw_touched = False
+        zgw = ttk.Checkbutton(self.details, variable=self.zgw_var, command=lambda: setattr(self, 'zgw_touched', True))
+        self.bind_text(zgw, 'text', 'ui.zgw_skin')
+        zgw.pack(anchor='w', pady=(dpi.px(8), 0))
         # A Start menu entry is always made after an install that ends ok (App.poll); the desktop one is this tick box.
         self.desktop_var = tk.BooleanVar(value=True)
         if os.name == 'nt' or sys.platform == 'linux':
@@ -687,8 +695,8 @@ class App:
             self.bind_text(desktop, 'text', 'ui.desktop_shortcut')
             desktop.pack(anchor='w', pady=(dpi.px(8), 0))
         ttk.Separator(self.details).pack(fill='x', pady=(dpi.px(10), dpi.px(4)))
-        for id in ('ui.dlss_help', 'ui.fsr_help', 'ui.formats_help', 'ui.compressed_help', 'ui.firmware_help',
-                   'ui.keys_private'):
+        for id in ('ui.dlss_help', 'ui.fsr_help', 'ui.zgw_skin_help', 'ui.formats_help', 'ui.compressed_help',
+                   'ui.firmware_help', 'ui.keys_private'):
             self.label(self.details, id, style='Muted.TLabel', wraplength=WRAP - dpi.px(16),
                        justify='left').pack(anchor='w', pady=(dpi.px(6), 0))
         self.details_open = False
@@ -892,7 +900,8 @@ class App:
     def form(self):
         return Form(base=self.vars['base'].get(), update=self.vars['update'].get(), keys=self.vars['keys'].get(),
                     firmware=self.vars['firmware'].get(), lang=self.selected_lang(), dest=self.vars['dest'].get(),
-                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get(), preset=self.preset_var.get())
+                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get(), preset=self.preset_var.get(),
+                    zgw_skin=self.zgw_var.get())
 
     def reset_preset_now(self):
         """One-click reset: write the detected recommended preset into an existing install folder's totk.ini."""
@@ -937,6 +946,9 @@ class App:
         form = self.form()
         state = form.installed_state()
         self.match_prefill(state)
+        dest = form.dest.strip()
+        if dest and not self.zgw_touched:
+            self.zgw_var.set(ini.zgw_skin_value(Path(dest)) not in ini.ZGW_SKIN_OFF)
         if state is not None:
             self.update_hint.configure(text=self.cat('ui.update_mode'))
             recorded = ini.canonical_language(state.get('lang'))
