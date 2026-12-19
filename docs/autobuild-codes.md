@@ -35,6 +35,14 @@ something new):
 
 Post a screenshot with the code so others see what they get.
 
+## Builds from the community
+
+The Discord server's `#autobuild-codes` channel is for sharing builds: one post per build, with a name, a screenshot and
+the code or `.cai` file. A bot checks every code there with the game's own rules (`tools/autobuild_check.c`, built from
+the same files as the game) and replies with the parts and the game update the build needs. Builds that staff mark
+Featured also show in the Companion's [Builds tab](companion.md#builds), where **Send to game** puts one in your
+build files folder.
+
 ## What is refused, and why
 
 A code is checked before anything is written. Nothing in a refused code reaches the save.

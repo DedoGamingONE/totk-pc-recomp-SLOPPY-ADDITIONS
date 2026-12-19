@@ -231,6 +231,15 @@ another game version. The setup merges TKMM archives at the next start, a minute
 which are Switch plugins the port replaces with its own settings, folders with nothing the game reads, archives with
 paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
 
+## Builds
+
+Zonai builds that staff featured in the Discord server's `#autobuild-codes` channel (where a bot checks every posted
+code with the game's own rules), with a screenshot, the parts, the game update each needs and who made it. **Send to
+game** writes the build's code as a `.txt` file into the `autobuild` folder of your install; in the game, F1 ›
+Autobuild lists it under the build files folder. **Copy code** puts it on the clipboard for *Paste code from
+clipboard* instead. The game checks the code again when you add it. The list is a small file on GitHub, loaded when
+you open the tab and kept for ten minutes. See [autobuild-codes.md](autobuild-codes.md) for sharing a build.
+
 ## ZGW wiki
 
 The ZGW app carries the mod's wiki: install guides, troubleshooting, gameplay pages and the armour catalogue. The
