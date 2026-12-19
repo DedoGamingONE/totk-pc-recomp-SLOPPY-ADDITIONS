@@ -1480,6 +1480,7 @@ static void upload(Tex *e) {
         uint32_t nb = 0;
         e->pub.content_id = idlog || vk_matlayer_on() ? content_id_of(e, &lv, &nb) : 0;
         e->pub.matl_mark = e->pub.content_id ? vk_matlayer_mark(e->pub.content_id) : 0;
+        e->pub.matl_map = e->pub.content_id ? vk_matlayer_map(e->pub.content_id) : 0;
         if (idlog && e->pub.content_id) {
             const uint8_t *p = (const uint8_t *)t->mem + nvn_tex_level_offset(d, lv);
             rt_log("texid: %016llx fmt %#x %ux%u levels %u layers %u: level %u, %u bytes, first %02x%02x%02x%02x%02x%02x%02x%02x",

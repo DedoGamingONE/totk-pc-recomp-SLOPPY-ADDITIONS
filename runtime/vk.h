@@ -643,6 +643,7 @@ typedef struct {
                                    // are multiplied by it
     uint64_t content_id;           // what the texture holds, the same in every run (vk_texture.c content_id_of); 0: unknown
     uint8_t matl_mark;             // the material layer's mark for content_id (vk_matlayer.h), 0 none; set with it
+    uint8_t matl_map;              // 1 + its material map (vk_matlayer.h vk_matlayer_map), 0 none; set with it
     uint8_t gone;                  // the entry was dropped (vk_texture.c destroy_tex, under the texture lock): image and
                                    // record live until the submission being recorded is done, and nothing may be cached
                                    // by its image handle, which the driver can hand out again after that

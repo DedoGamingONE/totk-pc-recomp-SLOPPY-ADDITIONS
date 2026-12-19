@@ -39,6 +39,7 @@
 #include "vk_rt_shader.h"
 #include "vk_msaa.h"
 #include "vk_pass.h"
+#include "vk_matlayer.h"
 #include "vk_color_grade.h"
 #include "memx.h"
 
@@ -3472,6 +3473,8 @@ static void tex_info_lookup(VkExec *ex, const GfxShaderRes *r, uint64_t h, int s
     VkExecDraw *D = ex->draw;
     int td_on = td_mode();
     VkImage image;
+    if (h && (h & 0xfffff) >= VK_MATL_OWN_ID)   // a material map (vk_matlayer.c): no pool slot to memo
+        return tex_lock(locked), tex_info_full(ex, r, h, storage, separate, out, &image, NULL);
     if (!h || storage || !td_on || slot_moves(ex, h))
         return tex_lock(locked), tex_info_full(ex, r, h, storage, separate, out, &image, NULL);
     uint32_t gen = vk_texture_slots_gen(), ep = vk_texture_epoch(), sg = vk_sampler_gen();   // before any lookup
@@ -3512,7 +3515,11 @@ static void tex_info_full(VkExec *ex, const GfxShaderRes *r, uint64_t h, int sto
     VkImageView view = VK_NULL_HANDLE;
     VkSampler samp = VK_NULL_HANDLE;
     VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;
-    if (h) {
+    if (h && (h & 0xfffff) >= VK_MATL_OWN_ID) {   // one of the material layer's own maps, sampled like the texture beside it
+        if (ti) *ti = NULL;
+        if (!storage && vk_matlayer_own_view((int)(h & 0xfffff), &view, image) && !separate)
+            samp = vk_sampler_by_id_locked((int)(h >> 20 & 0xfff));
+    } else if (h) {
         view_t v;
         int hv;
         const VkTexImage *img = vk_texture_by_id_locked((int)(h & 0xfffff), &v, &hv);

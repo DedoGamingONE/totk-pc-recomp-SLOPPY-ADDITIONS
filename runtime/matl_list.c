@@ -1,6 +1,7 @@
 // The material overrides in glossy.txt, read once at start by vk_matlayer.c init.
 #include "matl_list.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -82,10 +83,10 @@ static int by_id(const void *a, const void *b) {
 }
 
 // Search the short list of requests for each row in the index. Its other columns describe the texture.
-static void resolve_names(Rule *rules, size_t count) {
+static void resolve_names(Rule *rules, size_t count, const char *what) {
     char *index = read_text("matl-index.tsv");
     if (!index) {
-        rt_log("glossy.txt: texture names need matl-index.tsv beside totk.ini");
+        rt_log("%s: texture names need matl-index.tsv beside totk.ini", what);
         return;
     }
     qsort(rules, count, sizeof *rules, by_name);
@@ -109,7 +110,7 @@ static void resolve_names(Rule *rules, size_t count) {
     }
     free(index);
     for (size_t i = 0; i < count; i++)
-        if (!rules[i].id) rt_log("glossy.txt line %d: texture '%s' absent from matl-index.tsv", rules[i].line, rules[i].name);
+        if (!rules[i].id) rt_log("%s: texture '%s' absent from matl-index.tsv", what, rules[i].name);
 }
 
 void matl_list_load(void (*add)(uint64_t id, uint8_t mark)) {
@@ -141,7 +142,7 @@ void matl_list_load(void (*add)(uint64_t id, uint8_t mark)) {
         names |= !hex;
         rules[count++] = (Rule){s, id, line, VK_MATL_MARK(kind, gloss)};
     }
-    if (names) resolve_names(rules, count);
+    if (names) resolve_names(rules, count, "glossy.txt");
     // Two names can share one content id, and a direct id can override either. Resolve before calling add,
     // which only stores nonzero marks.
     if (count > 1) {
@@ -154,4 +155,46 @@ void matl_list_load(void (*add)(uint64_t id, uint8_t mark)) {
         if (rules[i].id && rules[i].mark) add(rules[i].id, rules[i].mark);
     free(rules);
     free(list);
+}
+
+typedef struct { Rule *r; size_t n, cap; char *names; size_t names_n; } MapFiles;
+
+static int collect_map(const char *name, void *ctx) {
+    MapFiles *m = ctx;
+    size_t len = strlen(name);
+    if (len < 5 || strcasecmp(name + len - 4, ".tga")) return 1;
+    if (m->n == m->cap) {
+        size_t cap = m->cap ? m->cap * 2 : 16;
+        Rule *more = realloc(m->r, cap * sizeof *more);
+        if (!more) return 0;
+        m->r = more, m->cap = cap;
+    }
+    char *copy = malloc(len - 3);
+    if (!copy) return 0;
+    memcpy(copy, name, len - 4), copy[len - 4] = 0;
+    m->r[m->n] = (Rule){copy, is_id(copy) ? strtoull(copy, NULL, 16) : 0, (int)m->n + 1, 0};
+    m->n++;
+    return 1;
+}
+
+void matl_list_maps(void (*add_map)(uint64_t id, const char *path)) {
+    char dir[PLAT_PATH_MAX];
+    char *cut = plat_exe_path(dir, sizeof dir) ? plat_last_sep(dir) : NULL;
+    if (!cut || (size_t)(cut + 1 - dir) + 64 >= sizeof dir) return;
+    strcpy(cut + 1, "material-maps");
+    MapFiles m = {0};
+    plat_file_list(dir, ".tga", collect_map, &m);
+    int names = 0;
+    for (size_t i = 0; i < m.n; i++) names |= !m.r[i].id;
+    char **owned = malloc((m.n ? m.n : 1) * sizeof *owned);   // resolve_names sorts the rules: keep the names to free
+    for (size_t i = 0; owned && i < m.n; i++) owned[i] = m.r[i].name;
+    if (names) resolve_names(m.r, m.n, "material-maps");
+    for (size_t i = 0; i < m.n; i++) {
+        if (!m.r[i].id) continue;
+        char path[PLAT_PATH_MAX];
+        if (snprintf(path, sizeof path, "%s/%s.tga", dir, m.r[i].name) < (int)sizeof path) add_map(m.r[i].id, path);
+    }
+    for (size_t i = 0; owned && i < m.n; i++) free(owned[i]);
+    free(owned);
+    free(m.r);
 }

@@ -6,3 +6,7 @@
 // Call add once per id, in file order. The last line for an id wins, including "keep 0" to clear it.
 // Only names need matl-index.tsv from tools/matl_index.py, in the same folder.
 void matl_list_load(void (*add)(uint64_t id, uint8_t mark));
+
+// Every material-maps/<name>.tga beside totk.ini: add_map(id, path) once per file whose name is a texture name in
+// matl-index.tsv or a 16-digit hex id. path is the file's full path, valid during the call.
+void matl_list_maps(void (*add_map)(uint64_t id, const char *path));
