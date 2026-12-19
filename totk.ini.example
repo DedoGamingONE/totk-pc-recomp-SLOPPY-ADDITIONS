@@ -149,6 +149,10 @@
 # pipe_prebuild = 1
 # Threads that translate known shaders at start (1 to 64; default: half the CPU threads, at most 16).
 # prewarm_xlate = 8
+# 1: the game starts only once the shaders and pipelines known from earlier runs are ready, as it used to; 0 (the
+# default): it starts while they are still being built, and a draw whose pipeline is not ready yet waits for it or is
+# skipped for that frame, as with any new pipeline. Read at start.
+# prewarm_wait = 0
 # Vulkan graphics pipeline library, 0 or 1. Default: on.
 # gpl = 1
 
@@ -528,6 +532,14 @@
 # fxaa = 1
 # Cel shading (1 = on, the game's stylized toon shading; 0 = off, smooth PBR lighting). Changes while the game runs.
 # cel_shading = 1
+# Eye highlights, strength in percent (0 = off): gives the eyes of characters a round highlight and a small second
+# one, and keeps the eyes from going darker than the face around them. The highlight takes its brightness from the
+# light on the face, so it is bright by day and faint at night. Works with cel shading on and off. Not with MSAA.
+# Changes while the game runs take effect at once.
+# eye_light = 0
+# eye_light_floor = 125              # percent: the eye is at least this bright against the face's light on it
+# eye_light_sky = 0                  # percent: a soft reflection toward the top of the eye (looks milky when high)
+# eye_light_debug = 0                # 1 = the eye pixels in magenta, 2 = each eye's centre and size as found
 # Full-resolution XeGTAO Screen-Space Ambient Occlusion (Screen tab, live):
 # gtao_quality = off                 # off, low, medium, high, ultra
 # gtao_strength = 100                # 0 to 200 %
@@ -590,6 +602,7 @@
 # scenery_night_light = 100          # 10 to 200: moon and sky light at night; the night fog darkens with it
 # scenery_cave_light = 100           # 10 to 200: cave light; the cave fog darkens with it
 # scenery_glow = 100                 # 25 to 300: the Radiant set's glow
+# scenery_glow_reach = 100           # 50 to 400: how far the Radiant set's glow reaches
 # scenery_cloud_density = 100        # 25 to 400: how much of the sky the clouds cover
 # scenery_cloud_opacity = 100        # 0 to 350: how solid clouds look; 0 no clouds
 # scenery_cloud_size = 100           # 25 to 400: above 100 bigger clouds
@@ -1068,10 +1081,13 @@
 # switch under the mod a patch is for. A mod patch is a fix the setup made from your own copy of that mod; it loads
 # directly above that mod while the mod is on and its files are still the ones the patch was made from. Read at start.
 # mod_patches_off = zgw-clean-skin
-# The setup makes the ZGW clean skin, Zelda's skin from your own ZGW files without its painted lines, as the mod patch
-# mod-patches/zgw-clean-skin: 1 (or 2048) for 2048x2048 textures, 4096 for 4096x4096 ones, 0 or unset for none (the
-# setup then removes the patch). Read by the setup; switch the patch off and on in the Mods tab.
-# zgw_clean_skin = 0
+# With ZGW among the mods, the setup makes the recomp no-cel-shading changes for ZGW's Zelda from your own ZGW files
+# (Zelda's model and textures are the ZGW team's work): her skin without its painted lines and highlights, a sharper
+# face, eyes and nails, as the mod patch mod-patches/zgw-clean-skin, which the game uses only when it starts with
+# cel_shading = 0. Unset or 1 (or 2048) for 2048x2048 textures, 4096 for 4096x4096 ones, 0 for none (the setup then
+# removes the patch). The setup's Options & details tick box writes it. Read by the setup; switch the patch off and
+# on in the Mods tab.
+# zgw_clean_skin = 1
 # 1: the resource size table merged from the mods' files at start is kept in <profile>/mods/ and served again at the
 # next start when no mod file, shipped table, the mod list or order, the game files or totk.exe changed (a file counts
 # as changed when its size, write time or file id did). It saves the merge at start. A tool that rewrites a mod file
@@ -1202,6 +1218,9 @@
 # cheat_zonai_limit = 0
 # Instant Blood Moon: fires at the next check (1.2.1 main+0x280A5D8).
 # cheat_blood_moon = 0
+# Zero shield-surf friction: shield surfing loses no speed to friction, with any shield (1.2.1 main+0x1D81A68,
+# 1.4.3 main+0x240CBF8).
+# cheat_shield_surf = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
@@ -1275,6 +1294,12 @@
 # With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000;
 # lower turns faster). Default: 600.
 # first_person_follow_ms = 600
+# Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is
+# saved, with a short note at the top of the picture). The key is a key name of the bind_ lines; none by default.
+# The combo is none, l+r+lstick or zl+zr+lstick; the game does not see its buttons while they are held together.
+# Both change while the game runs; the Keybinds tab sets them.
+# first_person_key = none
+# first_person_pad = none
 
 # Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
 # weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
@@ -1328,6 +1353,10 @@
 # default; off is vanilla Ascend. Based on Ultimate Ascend (MIT; recomp/descend). Changes while the game runs take effect at once. With Ultimate Ascend installed as a
 # mod, the mod's copy runs and this switch does nothing.
 # descend = 1
+# The port's own Descend, in development (milestone 1 of a rewrite that will replace the built-in Descend): a click of
+# the left stick while aiming Ascend switches the aim down and the A prompt reads Descend; Ascend itself still goes up.
+# Game version 1.2.1 only. While it is on, the built-in Descend stays off. Takes effect at the next start.
+# descend_own = 0
 # Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked
 # up. Game versions 1.2.1 and 1.4.3. Takes effect at the next start: the port then serves the game's effect-link table
 # with the sparkle's effect keys renamed (runtime/sound_mutes.c), so the game finds no sparkle to draw.

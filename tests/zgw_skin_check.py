@@ -129,6 +129,21 @@ class ImageOps(unittest.TestCase):
         self.assertGreaterEqual(out.min(), 60 - 0.5)                                 # no ringing past the range
         self.assertLessEqual(out.max(), 200 + 0.5)
 
+    def test_upscale_crisp_keeps_a_thin_stroke_one_smooth_line(self):
+        a = np.full((40, 64), 255, np.uint8)       # a one-texel crease arc, like the eyelid creases in Head_AO
+        a[16:, 40:] = 0                            # and a hard-edged shape beside it
+        xs = np.arange(4, 36)
+        a[(12 - 0.012 * (xs - 20) ** 2).round().astype(int), xs] = 130
+        out = imgops.upscale_crisp(a, 4, strokes=True)[..., 0]
+        lan = imgops.resize_up(a[..., None].astype(np.float32), 256, 160, 'lanczos')[..., 0]
+        # the stroke: Lanczos (within the source 3x3 range clamp); the crisp pass alone is off by over 100
+        self.assertLess(float(np.abs(out[:, 24:136] - np.clip(lan[:, 24:136], 130, 255)).max()), 8.0)
+        for x in range(24, 136):                   # one unbroken dark run in every column of the stroke
+            dark = out[:, x] < 200
+            self.assertEqual(int(np.count_nonzero(np.diff(dark.astype(np.int8)) == 1)), 1, x)
+        width = lambda row: int(((row > 20) & (row < 235)).sum())
+        self.assertLessEqual(width(out[100, 140:200]), 2)                    # the shape's edge stays crisp
+
 
 class Strokes(unittest.TestCase):
     def test_finds_and_fills_a_painted_rib_line(self):
@@ -205,6 +220,69 @@ def synthetic_eye(slit=False):
     img[pupil] = (5, 12, 12)
     img = img.reshape(128, n, 128, n, 3).mean((1, 3))
     return np.dstack([np.clip(img + 0.5, 0, 255).astype(np.uint8), np.full((128, 128), 255, np.uint8)])
+
+
+class Creases(unittest.TestCase):
+    """The eyelid creases in Head_AO are redrawn so the game's three-bit reading of the map keeps them one line."""
+
+    @staticmethod
+    def face_ao(notch: bool) -> np.ndarray:
+        """A 1024 Head_AO stand-in: white, with a left crease lighter and thinner toward its outer end, and the right
+        one its mirror, with a notch in its upper edge when `notch`."""
+        img = np.full((1024, 1024), 255.0, np.float32)
+        for x in range(352, 508):
+            u = (x - 352) / 155
+            y = 236 + 18 * (2 * u - 1) ** 2
+            w = 1 + 4 * u
+            grey = 150 - 33 * u
+            ys = np.arange(1024)
+            cov = np.clip(w / 2 + 0.5 - np.abs(ys + 0.5 - y), 0, 1)
+            img[:, x] = np.minimum(img[:, x], 255 - cov * (255 - grey))
+        img[:, 512:] = img[:, :512][:, ::-1]
+        if notch:
+            img[226:232, 560:566] = 117
+        return np.clip(img + 0.5, 0, 255).astype(np.uint8)
+
+    def test_creases_are_one_line_at_one_step_and_mirrored(self):
+        import zgw_skin
+        levels = zgw_skin.face_ao_levels(self.face_ao(notch=True))
+        box, axis, grey = zgw_skin.CREASE
+        for lv in levels[:3]:
+            s = lv.shape[0] / 256
+            x0, y0, x1, y1 = (int(round(v * s)) for v in box)
+            step = np.minimum((lv.astype(int) & 224) / 112, 1)   # char_ao as cel_off.frag decodes it
+            left = step[y0:y1, x0:x1] < 1
+            cols = np.nonzero(left.any(0))[0]
+            self.assertTrue(left[:, cols[0]:cols[-1] + 1].any(0).all(), f'{lv.shape[0]}: a gap along the crease')
+            steps = set(np.unique(step[y0:y1, x0:x1][left]))
+            self.assertLessEqual(len(steps), 1 if s <= 1 else 2, f'{lv.shape[0]}: crease crosses steps {steps}')
+            self.assertTrue(np.array_equal(lv[:, :lv.shape[1] // 2], lv[:, lv.shape[1] // 2:][:, ::-1]),
+                            f'{lv.shape[0]}: right crease is not the left one mirrored (notch kept?)')
+        self.assertEqual(int(levels[0].min()), int(grey))
+
+    def test_only_the_crease_boxes_change(self):
+        import zgw_skin
+        img = self.face_ao(notch=False)
+        img[100:120, 100:140] = 60   # lips, brows and the rest stay as they are
+        out = zgw_skin.face_ao_levels(img)[0]
+        changed = np.nonzero(out != img)
+        self.assertTrue(((changed[0] >= 200) & (changed[0] < 288)).all())
+        self.assertTrue(np.array_equal(out[100:120, 100:140], img[100:120, 100:140]))
+
+    def test_colour_crease_is_filled_and_brows_stay(self):
+        import zgw_skin
+        img = np.zeros((512, 512, 4), np.uint8)
+        img[..., :3] = (156, 121, 93)
+        img[..., 3] = 255
+        img[60:80, 260:420, :3] = (90, 70, 30)          # brow, far darker: stays
+        x0, y0, x1, y1 = zgw_skin.ALB_CREASE
+        img[104:109, 290:380, :3] = (140, 108, 82)      # the crease, a few levels darker than the skin
+        out = zgw_skin.erase_alb_crease(img)
+        self.assertLessEqual(np.abs(out[100:113, 290:380, :3].astype(int) - (156, 121, 93)).max(), 2)
+        self.assertTrue(np.array_equal(out[60:80, 260:420], img[60:80, 260:420]))
+        outside = np.ones((512, 512), bool)
+        outside[y0 - 24:y1 + 24, x0 - 24:x1 + 24] = False
+        self.assertTrue(np.array_equal(out[outside], img[outside]))
 
 
 class Teeth(unittest.TestCase):
@@ -309,22 +387,60 @@ class InstallerStep(unittest.TestCase):
     def ini(self, text):
         (self.dest / 'totk.ini').write_text(text, encoding='utf-8')
 
-    def test_setting(self):
+    def test_setting_is_on_unless_switched_off(self):
         s = self.steps.zgw_skin_setting
-        self.assertIsNone(s(self.dest))
+        self.assertEqual(s(self.dest), 2048)   # no totk.ini yet: a first install
         for text, want in (('zgw_clean_skin = 1\n', 2048), ('[mods]\nZGW_CLEAN_SKIN=4096\n', 4096),
-                           ('zgw_clean_skin = 0\n', None), ('# zgw_clean_skin = 1\n', None),
+                           ('zgw_clean_skin = 0\n', None), ('# zgw_clean_skin = 0\n', 2048),
                            ('zgw_clean_skin = 1\nzgw_clean_skin = off\n', None)):
             self.ini(text)
             self.assertEqual(s(self.dest), want, text)
+        self.ini('zgw_clean_skin = 0\n')
+        self.assertEqual(s(self.dest, 'on'), 2048)
+        self.ini('zgw_clean_skin = 4096\n')
+        self.assertEqual(s(self.dest, 'on'), 4096)
+        self.assertIsNone(s(self.dest, 'off'))
+
+    def test_the_setup_switch_is_kept_in_totk_ini(self):
+        save = self.steps.zgw_skin_save_choice
+        self.ini('[graphics]\ncel_shading = 0\n')
+        save(self.dest, 'off')
+        self.assertIsNone(self.steps.zgw_skin_setting(self.dest))
+        save(self.dest, 'on')
+        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 2048)
+        self.ini('zgw_clean_skin = 4096\n')
+        save(self.dest, 'on')
+        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
+        save(self.dest, None)
+        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
 
     def test_source_needs_an_enabled_zgw_folder(self):
         tex = self.dest / 'mods' / 'ZGW' / 'romfs' / 'TexToGo'
         tex.mkdir(parents=True)
         self.assertIsNone(self.steps.zgw_skin_source(self.dest))
         (tex / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
-        self.assertEqual(self.steps.zgw_skin_source(self.dest).name, 'ZGW')
+        self.assertEqual(self.steps.zgw_skin_source(self.dest), ('ZGW', self.dest / 'mods' / 'ZGW'))
         self.ini('[mods]\nmods_disabled = ZGW\n')
+        self.assertIsNone(self.steps.zgw_skin_source(self.dest))
+
+    def test_source_reads_a_tkcl_through_its_prepared_merge(self):
+        from installer import merge
+        (self.dest / 'mods').mkdir()
+        (self.dest / 'mods' / 'ZGW-1.0.8.tkcl').write_bytes(b'tkcl')
+        (self.dest / 'romfs').mkdir()
+        (self.dest / 'romfs' / 'romfs.bin').write_bytes(b'game')
+        pid = '0123456789abcdef'
+        folder = merge.prepared_dir(self.dest, pid)
+        (folder / 'romfs' / 'TexToGo').mkdir(parents=True)
+        (folder / merge.INDEX_NAME).write_text('')
+        (folder / merge.PREPARE_STAMP).write_text(f'game={merge.game_key(self.dest)}\n')
+        stamp = merge.stamp_path(self.dest)
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(f'format=3\nprepared=ZGW-1.0.8.tkcl\t{pid}\n')
+        self.assertIsNone(self.steps.zgw_skin_source(self.dest))   # an archive without ZGW's skin
+        (folder / 'romfs' / 'TexToGo' / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
+        self.assertEqual(self.steps.zgw_skin_source(self.dest), ('ZGW-1.0.8.tkcl', folder))
+        self.ini('[mods]\nmods_disabled = ZGW-1.0.8.tkcl\n')
         self.assertIsNone(self.steps.zgw_skin_source(self.dest))
 
     def test_patch_text_lists_the_files_it_replaces(self):
@@ -335,10 +451,13 @@ class InstallerStep(unittest.TestCase):
         (src / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'abc')
         (made / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'new')
         (made / 'romfs' / 'TexToGo' / 'b.txtg').write_bytes(b'added')
-        text = self.steps.mod_patch_text('ZGW', 'ZGW clean skin', made, src)
+        text = self.steps.mod_patch_text('ZGW', self.steps.ZGW_SKIN_LABEL, made, src)
         lines = [ln for ln in text.splitlines() if not ln.startswith('#')]
-        self.assertEqual(lines, ['target=ZGW', 'label=ZGW clean skin',
+        self.assertEqual(lines, ['target=ZGW', f'label={self.steps.ZGW_SKIN_LABEL}',
                                  'source=TexToGo/a.txtg\t3\t' + hashlib.sha256(b'abc').hexdigest()])
+        text = self.steps.mod_patch_text('ZGW', 'x', made, src, when='cel_off')
+        self.assertEqual([ln for ln in text.splitlines() if not ln.startswith('#')][:3],
+                         ['target=ZGW', 'label=x', 'when=cel_off'])
 
     def test_remove_output_takes_only_what_the_setup_wrote(self):
         old = self.dest / 'mods' / self.steps.ZGW_SKIN_MOD

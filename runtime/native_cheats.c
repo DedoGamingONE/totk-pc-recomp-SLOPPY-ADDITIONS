@@ -77,6 +77,7 @@ static NativeCheat g_cheats[] = {
     {"show all Korok seeds", "TOTK_CHEAT_SHOW_KOROKS", "native_show_koroks", "main+0xD25670", "main+0x20FC7A4", "show all korok seed locations*"},
     {"no Zonai spawn limit", "TOTK_CHEAT_ZONAI_LIMIT", "native_zonai_limit", "main+0xC6A3CC", "main+0x1C0BA70", "remove 21 zonai device spawn limit"},
     {"instant Blood Moon", "TOTK_CHEAT_BLOOD_MOON", "native_blood_moon", "main+0x280A5D8", "main+0x1FD39CC", "instant bloodmoon"},
+    {"zero shield-surf friction", "TOTK_CHEAT_SHIELD_SURF", "native_shield_surf", "main+0x1D81A68", "main+0x240CBF8", NULL},
 };
 enum { NCHEATS = (int)(sizeof g_cheats / sizeof *g_cheats) };
 static unsigned seen;   // cfg_version of the last frame this table was read

@@ -12,6 +12,9 @@ extern "C" {
 int first_person_available(void);
 // 1 while first-person mode is enabled and currently driving the camera (not yielded to scope/aim/dialogue/cutscene).
 int first_person_active(void);
+// Flips the first_person setting, saves it and shows a short note (input.c, TOTK_FIRST_PERSON_KEY / _PAD). Does
+// nothing on a build without first person. Any thread.
+void first_person_toggle(void);
 
 // Called from mouse_direct.c camera_input (before any camera mode reads last frame's sead::LookAtCamera) to restore
 // the unmodified 3rd-person eye/at so FreeOrbit's lazy follow never drifts to the pole.

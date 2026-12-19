@@ -17,6 +17,7 @@ enum {
     SCENERY_CLOUD_SIZE,     // percent; above 100 bigger clouds
     SCENERY_CLOUD_SPEED,    // percent; 0 still clouds
     SCENERY_CLOUD_HIGH,     // 1 raises the cloud layer to the sky islands
+    SCENERY_GLOW_REACH,     // how far the lights of Link's gear reach, percent
     SCENERY_COUNT
 };
 

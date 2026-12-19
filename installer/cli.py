@@ -1,5 +1,5 @@
 """Command line: python -m installer --base FILE --update FILE --keys FILE --lang CODE --dest DIR [--firmware DIR]
-                                     [--root DIR] [--temp DIR] [--verify] [--dlss] [--fsr]
+                                     [--root DIR] [--temp DIR] [--verify] [--dlss] [--fsr] [--zgw-skin on|off]
 
 A first install needs every option. --firmware names the Switch firmware folder (an unpacked firmware or an emulator's
 Contents/registered); the setup extracts the system shared fonts from it when the language is Chinese, Korean or
@@ -11,7 +11,9 @@ line, 3 cancelled (Ctrl+C or Ctrl+Break).
 --dlss downloads NVIDIA's DLSS library (nvngx_dlss.dll) from NVIDIA's DLSS SDK repository into the install folder on
 Windows with an NVIDIA RTX GPU (steps.py, Dlss). --fsr downloads AMD's FSR loader and upscaler
 (amd_fidelityfx_loader_vk.dll, amd_fidelityfx_upscaler_vk.dll) from AMD's FSR SDK repository into the install folder on
-Windows, for scene_upscaler = fsr4; the libraries decide which GPUs get FSR 4 (steps.py, Fsr).
+Windows, for scene_upscaler = fsr4; the libraries decide which GPUs get FSR 4 (steps.py, Fsr). --zgw-skin switches
+the recomp no-cel-shading changes for ZGW's Zelda, made from the player's own ZGW files, on or off and keeps the choice
+in totk.ini; without it totk.ini decides, and they are on whenever ZGW is found (steps.py, ZgwSkin).
 """
 import argparse
 import signal
@@ -59,6 +61,8 @@ def main(argv=None):
                                                           'preset for this PC (handheld or desktop GPU tier)')
     ap.add_argument('--reset-preset', action='store_true', help='apply the recommended preset even when totk.ini '
                                                                 'already exists')
+    ap.add_argument('--zgw-skin', choices=('on', 'off'), help="the recomp no-cel-shading changes for ZGW's Zelda, "
+                    "made from your own ZGW files (default: totk.ini's zgw_clean_skin, on when unset)")
     args = ap.parse_args(argv)
 
     # The window cancels with Ctrl+Break to the installer's process group (CREATE_NEW_PROCESS_GROUP), which also reaches

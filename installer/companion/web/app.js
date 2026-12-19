@@ -43,6 +43,12 @@ const Companion = (() => {
     return el;
   }
 
+  // A page registered with hidden: true is left out of the list until setHidden(name, false) (the ZGW wiki tab,
+  // which appears once its copy exists); its address still opens it.
+  function setHidden(name, hidden) {
+    if (pages[name]) { pages[name].hidden = hidden; drawNav(); }
+  }
+
   function page(name, def) {
     pages[name] = def;
     drawNav();
@@ -52,6 +58,7 @@ const Companion = (() => {
   function drawNav() {
     const list = document.getElementById('nav-list');
     list.replaceChildren(...Object.entries(pages)
+      .filter(([name, def]) => !def.hidden || name === current)
       .sort((a, b) => (a[1].order || 99) - (b[1].order || 99))
       .map(([name, def]) => h('li', null, h('a', { href: '#/' + name, class: name === current ? 'active' : null }, def.title))));
   }
@@ -95,6 +102,7 @@ const Companion = (() => {
       window.focus();
     });
     es.addEventListener('status', () => drawStatus());
+    es.addEventListener('zgwwiki', ev => window.dispatchEvent(new CustomEvent('companion:zgwwiki', { detail: JSON.parse(ev.data) })));
     es.onerror = () => { document.getElementById('offline').hidden = es.readyState !== EventSource.CLOSED; };
     return es;
   }
@@ -123,5 +131,5 @@ const Companion = (() => {
     drawStatus();
     if (!location.hash) location.hash = '#/home'; else show();
   });
-  return { page, api, get, post, h, withToken, refreshStatus: drawStatus };
+  return { page, setHidden, api, get, post, h, withToken, refreshStatus: drawStatus };
 })();

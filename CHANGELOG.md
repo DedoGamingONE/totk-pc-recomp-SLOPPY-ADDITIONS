@@ -10,7 +10,8 @@ and its 0.5.3 preview (v1.3.6.2 on).
 The latest setup includes the features below. Each dated entry records what changed in that release.
 
 - **TotK Companion** opens from General or the applications menu. Manage saves and mods (with TKMM options),
-  edit hearts, stamina, items and more with the game closed, explore the Compendium map and review diagnostics before saving a report.
+  edit hearts, stamina, items and more with the game closed, explore the Compendium map, read the ZGW wiki from your
+  own ZGW app and review diagnostics before saving a report.
 - **Focus lock** measures the distance at the centre of the frame with F5 and keeps it while you reframe.
 - **Sun rays and SDR film effects** add light beams, vignette, grain and chromatic aberration. Each starts off.
 - **Precise settings** let you type slider values and press Enter. Choose a custom window size, game resolution
@@ -66,10 +67,97 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Recomp no-cel-shading changes for ZGW's Zelda** are now on for everyone with ZGW, as a folder mod or a `.tkcl`
+  archive. The setup makes them on your PC from your own ZGW files. Zelda's skin loses the lines and highlights
+  painted for the cel look, and her face, eyes and nails are redrawn sharper. Both eyelid creases are one solid
+  line. The game uses them only when it starts with Cel shading off, so the cel-shaded look stays ZGW's own.
+  Untick them under the setup's Options & details or switch them off in the Mods tab. Zelda's model and
+  textures are the work of the ZGW team.
+
+- **Hair with Cel shading off** no longer looks like moulded plastic: the mirror-like film is gone, the sun and
+  the sky leave a soft band across the strands, and light from behind shines through the edge. Skin gets a soft
+  sheen. The grey smudges that lay over sunlit characters are gone too.
+- **Ray-traced occlusion** no longer prints dark, blocky patches on characters' hair, ears and necks.
+- **Characters with Cel shading off** shade smoothly: the bands with hard edges in the creases of a model (under
+  the chin, in an armpit, between fingers) are one gradient now, and the shadow that hair or an arm throws on
+  the body has a soft edge instead of a staircase.
+
+- **Far Ascend with the port's own Descend (`descend_own = 1`, game 1.2.1):** Ascend now reaches ceilings far above
+  Link, as the old built-in Descend did, for example from the ground up to Great Sky Island, instead of stopping at
+  19.5 m. Long rises go faster (up to 40 times, so 1,400 m takes about 10 s), and a ceiling whose collision is not loaded
+  yet is found from the game's own ceiling height. Open sky still refuses, as in the game.
+- **Radiant armor reach (Lighting tab):** a new slider, next to Radiant armor glow, sets how far the Radiant set's
+  light reaches around Link, from 50 % to 400 % (200 % lights twice as far, the third level 24 m instead of 12 m), so it
+  lights more of the Depths. Takes effect after a restart. The glow and reach texts now use each language's own name
+  for the set.
+- **Eye highlights** (Lighting tab, Style; `eye_light`, off by default): gives the eyes of characters a round
+  highlight and a small second one, and keeps the eyes from going darker than the face around them. In the world
+  the eyes showed no highlight at all, which with cel shading off left them flat and dull. The highlight takes its
+  brightness from the light on the face, so it is bright by day and faint at night. Works with cel shading on and
+  off, on game 1.2.1 and 1.4.3; not with hardware MSAA. Costs 0.04 ms on an RTX 4090.
+- **Descend prompt language (the port's own Descend, `descend_own = 1`):** French showed the Italian word and
+  Traditional Chinese the Dutch one, while Spanish, Italian and Dutch showed English. Each language now shows its own.
+- **ZGW wiki links open in your browser:** a link to another website on a page of the companion's **ZGW wiki** tab
+  (TKMM's docs, an armour piece's page) now opens in your default browser, signed in and with your tabs, instead of
+  a bare window of the companion's own browser. Copies of the wiki made with 1.7.0 get this too.
+
+## 1.7.0 — 2026-12-19
+
+In short: armour sets you swap with one key, time and weather from the menu, a 1440p texture pack copy, a first-person hotkey and faster starts.
+
+Highlights:
+
+- **Armour sets:** save outfits and swap them with one key or a controller combo; a set can go on by itself in the Depths or at night. *F1 › Gameplay & saves*
+- **Time of day, weather and a Blood Moon sky** to set and hold. *F1 › Cheats › World*
+- **1440p copy of the 4K texture pack** for graphics cards with less memory. *F1 › Texture packs*
+- **First person:** a hotkey or controller combo, and a View direction choice. *F1 › Keybinds*, *F1 › Camera & photo*
+- **Faster starts:** the world loads sooner, and the first start after an update or a mod change is about 2.5 s faster.
+- **More options:** 19 more native cheats on game 1.4.3, zero shield-surf friction, and faster quick menus. *F1 › Cheats*, *F1 › Gameplay & saves*
+- **Companion and fixes:** the ZGW wiki in the companion, every menu text in all 12 languages, and Ultrahand fixed on AMD driver 26.12.1.
+
+- **Black patches with split draws:** with *split_draws* on (the default), some graphics cards showed irregular black
+  patches that flickered in one spot, for example near New Serenne Stable (#168). A new texture's first setup could
+  wipe an image an earlier part of the same frame had just drawn; those images are now kept.
+- **Mod rebuild progress:** turning on a mod with code plugins (ZGW) no longer leaves the rebuild window on "Writing
+  C code N/N" while the game compiles and starts the plugins. That part now shows its own compile count and steps. It
+  takes several minutes, longer on a Steam Deck, and players took the frozen count for a hang (#127).
+- **ZGW wiki in the companion:** choose your ZGW app (its portable or setup `.exe`) on the companion's Home page and
+  its wiki opens in a **ZGW wiki** tab: guides, troubleshooting and the armour catalogue, with search. The pages are
+  copied from your copy of the app; nothing is downloaded. A chest's **Map** link opens the Compendium at that chest.
+- **The port's own Descend (experimental, off by default, game 1.2.1):** `descend_own = 1` in `totk.ini` replaces the
+  built-in Descend with one written for the port: while aiming Ascend, a click of the left stick aims down, and A
+  takes Link to the open space below. It sets Link down on the floor under a roof, where the built-in one sometimes
+  left him sunk into the Hateno porch after a short stall, and Ascend goes up through village roofs with it on.
+  It doesn't reach as far as the built-in one yet. On 1.4.3 it stays off.
+- **Loading screens are timed:** each in-game loading screen (a save load, fast travel, a shrine or the Depths)
+  writes one line to `totk.log` and to `loading-screens.txt` in the profile folder: how long it took, and how much it
+  read and unpacked. It gives later loading-time work numbers to compare.
+- **The game starts sooner:** it no longer waits at start for the shaders and pipelines known from earlier runs. They
+  are built while the game boots, at a lower priority than the game itself. The game window opens about 0.8 s sooner
+  (median of four starts each, 1.2.1 with ZGW, 16,000 recorded pipelines), with no more pipeline waits in the
+  first frames. `prewarm_wait = 1` in `totk.ini` brings back the wait.
+- **Faster start with many mod files:** the game no longer opens every mod file at start just to note its size and
+  date; it reads them from the folder listing. With ZGW and the 4K texture pack (about 48,000 files) that step went
+  from about 2.6 s to under 0.1 s. Should a listing ever disagree with a file (a hard-linked texture pack copy whose
+  4K file was rewritten), the game stops once with "restart the game" when it first reads that file, and every
+  start after that opens each mod file as before.
+- **Faster first start after an update or a mod change:** the mods' resource size table is built again whenever the
+  port or a mod changes, and building it now takes about 0.55 s instead of about 3 s with ZGW (also with the 4K pack
+  and Master Cycle Zero). The table it writes is the same, byte for byte.
+- **Why an update failed:** when an in-game update fails, `logs/update-fail.log` in the game folder now says why:
+  the time, the step (check, download, install), the releases involved and the reason, also when the updater crashed,
+  never started, or the setup window's install failed or was cancelled. The Updates row names the file, and the
+  Ctrl+F8 problem report includes it.
+- **Gyro after a controller reconnects:** a controller that reconnected while the game ran could come back without
+  its gyro until the game restarted, because the game asked once whether it had motion sensors before the controller
+  had finished connecting. The game now asks again every second until the sensors turn on; `totk.log` says
+  "motion sensors on ... after a retry" when that happened.
 - **Faster on AMD by mossy Zonai walls:** on Great Sky Island by Nachoyah Shrine, in the Lightning Temple and wherever
   moss and dirt decals cover walls and floors, AMD graphics cards lost up to two thirds of their frame rate since 1.4.2.
   The fix for Hyrule Castle's floor squares now adds at most 256 barriers a frame on AMD. The *feedback_split* setting
   in `totk.ini` restores the old behaviour (`1`) or turns the fix off (`0`).
+- **First-person camera hotkey (Keybinds tab):** a key or gamepad combo of your choice now turns the first-person
+  camera on or off in play, with a short note at the top of the picture. Both are unset by default.
 - **Map travel to pins:** travelling to a coloured pin on the map put Link in the same spot in Hyrule Field every
   time, sometimes under water, because the pin's position was read as 0 0 0. Pins are now read the way the map reads
   them, and travel refuses a 0 0 0 position.
@@ -79,6 +167,9 @@ The latest setup includes the features below. Each dated entry records what chan
   without their opening animation. They and the ability wheel close as soon as the d-pad is let go, without waiting
   for the equip to finish, close to Breath of the Wild's speed. The setup edits the game's own menu files on your PC.
   Takes effect at the next start. Game 1.2.1 and 1.4.3. The idea comes from Catzy123's Faster Quick Menu mod.
+- **Zero shield-surf friction (Cheats tab, off by default):** shield surfing loses no speed to friction, with every
+  shield, modded ones too. Slopes, collisions and other forces still act on you. Switches live, game 1.2.1 and 1.4.3.
+  The idea comes from vtheabyss's Zero Shield Friction Plus mod.
 
 - **First person, View direction (Camera tab):** a new *View direction* choice sets where the first-person view points.
   *Camera*, the default, works as before. *Link's facing* turns the view toward the way Link runs while he moves, and

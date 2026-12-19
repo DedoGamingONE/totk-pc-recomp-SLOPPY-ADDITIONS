@@ -34,7 +34,7 @@ world's tonemap from those.
 
 | Target | Format | Content |
 |---|---|---|
-| G-buffer slot 0 | RGBA8 | object classes: green 125 or 253 a character, green 32 pool water, red 51 the sea's surface |
+| G-buffer slot 0 | RGBA8 | object classes: green 125 or 253 a character, green 32 pool water, red 51 the sea's surface. On a character red is the material type, which the lighting composite draws once per value with a depth test against a D16 copy of it (measured on the ZGW player model: 8 cloth and wood, 9 and 10 metals, 11 hair, 12 skin, 13 the eyes; a villager's eyes are 13 too). Each of those draws lies at depth (8 * type + 127.5) / 255, so its fragment shader can read the type from the fragment depth (`cel_off.frag`) |
 | G-buffer slot 1 | RGBA8 sRGB | albedo; alpha (not sRGB-encoded) holds material bits: `& 248` the metallic or SSS amount, `& 2` the SSS (skin) flag |
 | G-buffer slot 3 | RGBA8 | the packed shading normal and the smoothness, alpha `& 252` (missing in some eight-slot passes). On characters the smoothness carries strokes painted into the texture (ZGW's skin, some of the game's own skins and cloth): read raw they draw white hatching in a specular or reflection term; see "Adding an effect" |
 | Scene colour | B10G11R11 float | linear HDR light; the lighting composites into it and everything up to the bloom draws on it |

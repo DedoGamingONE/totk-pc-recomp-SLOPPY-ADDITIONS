@@ -713,6 +713,57 @@ class SelfUpdateTest(unittest.TestCase):
         self.assertEqual(st['state'], 'error')
         self.assertIn('no network', st['error'])
 
+    def fail_log(self):
+        path = self.dest / selfupdate.FAIL_LOG
+        return path.read_text(encoding='utf-8') if path.is_file() else ''
+
+    def test_failures_go_to_the_update_fail_log_with_their_step_and_traceback(self):
+        selfupdate.prepare(self.kit, self.dest, self.opener(self.answer(digest='sha256:' + '1' * 64)))
+        log = self.fail_log()
+        self.assertEqual(log.count('\n== ') + log.startswith('== '), 1)
+        self.assertRegex(log, r'^== \d{4}-\d\d-\d\d \d\d:\d\d:\d\d  download failed  '
+                              r'\(installed 1\.3\.5-custom\+abc, latest 1\.3\.6\)\n')
+        self.assertIn('SHA-256', log)
+        self.assertIn('   | Traceback', log)   # set from the except block: the exception's trace follows
+
+        def broken(request, timeout=None):
+            raise OSError('no network')
+        selfupdate.prepare(self.kit, self.dest, broken)
+        log = self.fail_log()
+        self.assertIn('check failed', log)
+        self.assertIn('GitHub did not answer: no network', log)
+
+    def test_success_and_unsupported_write_no_failure(self):
+        (self.kit / 'VERSION').write_text('1.3.6\n', encoding='utf-8')
+        selfupdate.prepare(self.kit, self.dest, self.opener(self.answer()))
+        selfupdate.Status(self.dest, '1.3.6').set(state='unsupported', error='a source build: update it with git')
+        self.assertEqual(self.fail_log(), '')
+
+    def test_an_unexpected_exception_is_logged_not_lost(self):
+        def boom(root, dest, opener=None):
+            raise RuntimeError('something nobody expected')
+        with mock.patch.object(selfupdate, 'prepare', boom), \
+                mock.patch.object(selfupdate, 'supported', lambda layout: None), \
+                mock.patch.object(selfupdate.layouts, 'find', lambda root: SimpleNamespace(
+                    root=self.kit, release='1.3.5-custom+abc')):
+            code = selfupdate.main(['prepare', '--dest', str(self.dest)])
+        self.assertEqual(code, 1)
+        st = self.status()
+        self.assertEqual(st['state'], 'error')
+        self.assertIn('RuntimeError: something nobody expected', st['error'])
+        self.assertIn('RuntimeError: something nobody expected', self.fail_log())
+        self.assertIn('   | Traceback', self.fail_log())
+
+    def test_the_fail_log_drops_its_oldest_half_past_its_cap(self):
+        with mock.patch.object(selfupdate, 'FAIL_LOG_MAX', 2000):
+            for i in range(40):
+                selfupdate.log_failure(self.dest, 'check', f'failure number {i}')
+        log = self.fail_log()
+        self.assertLessEqual(len(log.encode('utf-8')), 2000)
+        self.assertTrue(log.startswith('== '))
+        self.assertIn('failure number 39', log)
+        self.assertNotIn('failure number 0\n', log)
+
     def test_apply_starts_the_staged_window_once_the_game_is_gone(self):
         self.zip_bytes = self.update_zip(extra=[('installer/gui.py', "ap.add_argument('--self-update')")])
         self.digest = 'sha256:' + hashlib.sha256(self.zip_bytes).hexdigest()
@@ -2586,7 +2637,7 @@ class FontsTest(unittest.TestCase):
 
     def test_all_steps_order(self):
         self.assertEqual([s.id for s in steps.all_steps()],
-                         ['check', 'kit', 'fonts', 'extract', 'zgw_skin', 'merge_mods', 'lift', 'compile',
+                         ['check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'lift', 'compile',
                           'romfs_patches', 'prepare_shaders', 'pc_prompts', 'shapes', 'dlss', 'fsr', 'cleanup'])
 
     def test_extracts_into_the_install_folder(self):

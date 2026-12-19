@@ -169,3 +169,22 @@ def write(dest, lang, example=None, preset=None, force_preset=False):
         tmp.unlink(missing_ok=True)
         raise
     return path
+
+
+# The zgw_clean_skin values that switch off the recomp no-cel-shading changes for ZGW's Zelda (steps.py, ZgwSkin).
+ZGW_SKIN_OFF = ('0', 'off', 'no', 'false')
+
+
+def zgw_skin_value(dest):
+    """<dest>/totk.ini's last zgw_clean_skin value, lower case, or None without the key or the file. The key is read in
+    any section, as the game reads totk.ini."""
+    try:
+        text = (dest / 'totk.ini').read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    value = None
+    for line in text.splitlines():
+        m = re.match(r'^\s*(?:totk_)?zgw_clean_skin\s*=\s*(\S*)', line, re.IGNORECASE)
+        if m:
+            value = m.group(1).lower()
+    return value

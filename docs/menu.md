@@ -138,8 +138,8 @@ SDR only. **Film look:** vignette, film grain, chromatic aberration; SDR only. *
 
 ## Gameplay & saves
 
-On `main`, use [Armor sets](settings-gallery.md#armor-sets) to save up to nine outfits. **Set bonus needs**
-changes the upgrade requirement after a restart. Both features are unreleased.
+Use [Armor sets](settings-gallery.md#armor-sets) to save up to nine outfits. **Set bonus needs**
+changes the upgrade requirement after a restart.
 
 Descend and the higher Ultrahand limit are on by default (the limit works on 1.2.1 and 1.4.3). Durability numbers, Hide
 item sparkle and Hide quest hint start off. Builds with [Dream Home Limit++](mods.md#dream-home-limit-on-121-and-143)
@@ -227,11 +227,10 @@ off by default) is listed with the port's own patches. **Texture packs** lists t
 are any; a pack that another mod overrides has a row that opens that mod in the list. It also shows
 whether the HDPacks 4K texture pack is installed, opens its Nexus Mods download page, imports the downloaded archive
 into the mods folder, lists every texture pack with its switch and memory cost, and repeats the texture compression
-choice ([mods.md](mods.md#hd-texture-packs)). The unreleased [1440p copy](settings-gallery.md#make-a-1440p-copy)
+choice ([mods.md](mods.md#hd-texture-packs)). The [1440p copy](settings-gallery.md#make-a-1440p-copy)
 option appears when the 4K pack is installed.
 
-On `main`, **Cheats** opens with [World](settings-gallery.md#time-and-weather) for time, weather and sky colour.
-The 1.6.0 release starts directly with the port's own switches — one code patch set each, greyed out when this game version's build has no sites for it
+**Cheats** opens with [World](settings-gallery.md#time-and-weather) for time, weather and sky colour, then the port's own switches — one code patch set each, greyed out when this game version's build has no sites for it
 ([cheats-native.md](cheats-native.md)) — then lists the cheats in enabled mods with a rebuild prompt when a code cheat
 needs the game re-lifted ([cheats.md](cheats.md)).
 

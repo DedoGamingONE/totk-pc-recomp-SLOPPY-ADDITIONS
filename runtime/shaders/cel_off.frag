@@ -25,6 +25,192 @@ layout(location = 4) in vec4 in_uv;    // zw = full uv
 layout(location = 5) in vec4 in_amb;   // character hemisphere / cave / sky ambient light
 layout(location = 0) out vec4 out_color;
 
+// The model's baked occlusion at a texel, as its level: the three top bits of the normal target's blue. Levels 0 to 3
+// darken, 4 and up all mean open (the game's shaders read it as bits / 112, clamped).
+int ao_level(ivec2 p) {
+    return min((int(trunc(texelFetch(fp_t_tcb_A, p, 0).z * 255.0)) & 224) >> 5, 4);
+}
+
+float ao_depth(vec2 uv) {
+    return fma(textureLod(fp_t_tcb_10, uv, 0.0).x, c4.m[16].x, c4.m[14].x);
+}
+
+// One direction from a pixel of level lv: where its band ends (d1, with the level l1 beyond) and how wide the next
+// band is (w, with the level l2 beyond that). l1 == lv says the band ends without a contour: nothing within r pixels
+// (d1 == r), or the edge of the surface (another surface in front or behind: hair over the skin, the silhouette).
+// px_m is the width of a pixel on the surface in metres, tz a texel of the depth target.
+void ao_march(ivec2 p0, vec2 uv_z, vec2 tz, vec2 dir, int lv, float z0, float px_m, float r,
+              out float d1, out int l1, out float w, out int l2) {
+    const int STEPS = 10, STEPS2 = 6;
+    d1 = r; l1 = lv; w = r; l2 = lv;
+    vec2 side = vec2(-dir.y, dir.x);
+    float prev = 0.0;
+    for (int i = 1; i <= STEPS; i++) {
+        float t = float(i) / float(STEPS);
+        float d = mix(1.0, r, t * t);   // close contours matter most: dense near the pixel
+        int l = ao_level(p0 + ivec2(round(dir * d)));
+        if (l != lv) {
+            float lo = prev, hi = d;
+            for (int k = 0; k < 3; k++) {
+                float mid = 0.5 * (lo + hi);
+                int lm = ao_level(p0 + ivec2(round(dir * mid)));
+                if (lm != lv) { hi = mid; l = lm; } else lo = mid;
+            }
+            // A line that only clips a corner of the next band's stepped edge has met no contour: a little further
+            // on, the points one pixel to either side must have left this level too. (Without this a line along a
+            // contour reads the steps of the pixel grid as bands two pixels wide, and prints specks along it.)
+            vec2 on = dir * (hi + 2.5);
+            if (ao_level(p0 + ivec2(round(on + side))) == lv || ao_level(p0 + ivec2(round(on - side))) == lv) {
+                prev = d;
+                continue;
+            }
+            d1 = hi;
+            // a contour lies on one surface: no step in depth across it, and no further off than a steep surface gets
+            float zh = ao_depth(uv_z + dir * hi * tz), zl = ao_depth(uv_z + dir * lo * tz);
+            if (abs(zh - zl) > 0.004 + 6.0 * (hi - lo) * px_m || abs(zh - z0) > 0.01 + 3.0 * hi * px_m) return;
+            l1 = l; l2 = l;
+            float prev2 = hi;
+            for (int j = 1; j <= STEPS2; j++) {
+                float u = float(j) / float(STEPS2);
+                float d2 = hi + r * u * u;
+                int m = ao_level(p0 + ivec2(round(dir * d2)));
+                if (m != l1) {
+                    float lo2 = prev2, hi2 = d2;
+                    for (int k = 0; k < 2; k++) {
+                        float mid = 0.5 * (lo2 + hi2);
+                        int lm = ao_level(p0 + ivec2(round(dir * mid)));
+                        if (lm != l1) { hi2 = mid; m = lm; } else lo2 = mid;
+                    }
+                    w = max(hi2 - hi, 1.0); l2 = m;
+                    return;
+                }
+                prev2 = d2;
+            }
+            return;
+        }
+        prev = d;
+    }
+}
+
+// The slope a curve takes where two stretches of slopes x and y meet, so that it overshoots neither (Fritsch-Carlson)
+float ao_tangent(float x, float y) { return x * y > 0.0 ? 2.0 * x * y / (x + y) : 0.0; }
+
+// The slope (in levels per pixel, along the line) outside a contour at which the level changes by s: the next band is
+// w wide, l the level in it and l2 the one beyond it. Level 4 is "open" and counts as flat: the value is 1 from the
+// contour on. A change of two levels or more is an edge in the model's occlusion and continues the slope `own`.
+float ao_slope_out(int lv, int l, int l2, float w, float s, float own) {
+    if (l >= 4) return 0.0;
+    if (abs(l - lv) > 1) return own;
+    return (l2 == l ? 0.5 : 1.0) * s / w;
+}
+
+float ao_hermite(float p0, float p1, float m0, float m1, float len, float tau) {
+    float t2 = tau * tau, t3 = t2 * tau;
+    return (2.0 * t3 - 3.0 * t2 + 1.0) * p0 + (t3 - 2.0 * t2 + tau) * len * m0
+         + (3.0 * t2 - 2.0 * t3) * p1 + (t3 - t2) * len * m1;
+}
+
+// The occlusion, in levels, at a pixel whose band of level lv runs from a pixels behind to b pixels ahead on a line:
+// a monotone cubic through what is known. On a contour between two levels the value is halfway; where the band ends
+// without one it is the level itself, flat; a band that is the bottom of a crease (darker than both neighbours, or the
+// ridge between two) reaches `mid` in its middle. The slopes at the contours come from the bands on both sides, so
+// the gradient has no kink there (a kink shows as a line, as banding does).
+float ao_line(int lv, float a, int la, float wa, int la2, float b, int lb, float wb, int lb2, float mid) {
+    float sa = float(sign(la - lv)), sb = float(sign(lb - lv));
+    float ya = float(lv) + 0.5 * sa, yb = float(lv) + 0.5 * sb;
+    if (sa == sb) {
+        float len = 0.5 * (a + b);
+        if (a < b) {
+            float sec = (mid - ya) / len;
+            return ao_hermite(ya, mid, ao_tangent(sec, ao_slope_out(lv, la, la2, wa, -sa, sec)), 0.0, len, a / len);
+        }
+        float sec = (yb - mid) / len;
+        return ao_hermite(mid, yb, 0.0, ao_tangent(sec, ao_slope_out(lv, lb, lb2, wb, sb, sec)), len, 1.0 - b / len);
+    }
+    float len = a + b;
+    float sec = (yb - ya) / len;
+    float m0 = sa == 0.0 ? 0.0 : ao_tangent(sec, ao_slope_out(lv, la, la2, wa, -sa, sec));
+    float m1 = sb == 0.0 ? 0.0 : ao_tangent(sec, ao_slope_out(lv, lb, lb2, wb, sb, sec));
+    return ao_hermite(ya, yb, m0, m1, len, a / len);
+}
+
+// The baked occlusion without its steps. Three bits leave four levels of darkening, which the cel look turns into
+// lines with a threshold; shaded smoothly they show as bands with hard edges wherever the occlusion fades out (under
+// the chin, in an armpit, between fingers). The value is rebuilt along six lines through the pixel (ao_line), each
+// from the contours it meets within r_px pixels on this surface. The lines that cross the bands the shortest way
+// count most (for straight bands every line gives the same answer, so the result does not depend on the directions);
+// the long ones, which run along a crease, say how deep its middle is, so that a crease fades out toward its end.
+// p0 is the pixel in the normal target, uv_z in the depth target, lv its level (0..3), z0 its view distance.
+float smooth_char_ao(ivec2 p0, vec2 uv_z, int lv, float z0, float px_m, float r_px) {
+    const int LINES = 6;
+    vec2 tz = 1.0 / vec2(textureSize(fp_t_tcb_10, 0));
+    float a[LINES], wa[LINES], b[LINES], wb[LINES];
+    int la[LINES], la2[LINES], lb[LINES], lb2[LINES];
+    float fl = float(lv), ms = 0.0, mw = 0.0;
+    for (int k = 0; k < LINES; k++) {
+        float ang = (float(k) + 0.5) * (3.14159265 / float(LINES));
+        vec2 dir = vec2(cos(ang), sin(ang));
+        ao_march(p0, uv_z, tz, -dir, lv, z0, px_m, r_px, a[k], la[k], wa[k], la2[k]);
+        ao_march(p0, uv_z, tz,  dir, lv, z0, px_m, r_px, b[k], lb[k], wb[k], lb2[k]);
+        if (la[k] == lv && lb[k] == lv) continue;
+        float wgt = (a[k] + b[k]) * (a[k] + b[k]);
+        ms += wgt * ao_line(lv, a[k], la[k], wa[k], la2[k], b[k], lb[k], wb[k], lb2[k], fl);
+        mw += wgt;
+    }
+    if (mw == 0.0) return clamp(fl * (32.0 / 112.0), 0.0, 1.0);
+    float mid = clamp(ms / mw, fl - 0.5, fl + 0.5);
+    float sum = 0.0, wsum = 0.0;
+    for (int k = 0; k < LINES; k++) {
+        if (la[k] == lv && lb[k] == lv) continue;
+        float wgt = 1.0 / (a[k] + b[k] + 1.0);
+        wgt *= wgt;
+        sum += wgt * ao_line(lv, a[k], la[k], wa[k], la2[k], b[k], lb[k], wb[k], lb2[k], mid);
+        wsum += wgt;
+    }
+    return clamp(sum / wsum * (32.0 / 112.0), 0.0, 1.0);
+}
+
+// How much of the sun reaches a pixel, read at a place in the half-size target tcb_28: its .w is the shadow (the
+// game's shadow map and, with ray tracing, the traced shadows), its .x the game's own term for surfaces turned away.
+float sun_tap(vec2 uv) {
+    vec4 p = textureLod(fp_t_tcb_28, uv, 0.0);
+    return clamp(min(p.w, p.x * c13.m[33].z), 0.0, 1.0);
+}
+
+// The same with a soft edge. The target holds the shadows of the cel look: on or off, at half size, so the edge of a
+// shadow that hair or an arm throws on the body is a staircase two pixels high, and smooth shading shows every step
+// of it (the cel look hides them in its own hard edges). Near an edge the term is averaged over a disc of 4.5 texels
+// of that target (31 taps, bell-shaped weights, this surface only: a tap further than 6 cm off in depth is another
+// surface); away from edges, where six probes on the rim agree with the centre, the centre is the answer.
+// v0 is sun_tap(uv), z0 the pixel's view distance.
+float soft_sun(vec2 uv, float v0, float z0) {
+    vec2 th = 2.0 * c4.m[18].zw;
+    const float R = 4.5;
+    float lo = v0, hi = v0, probe[6];
+    for (int k = 0; k < 6; k++) {
+        float ang = float(k) * (6.2831853 / 6.0);
+        probe[k] = sun_tap(uv + vec2(cos(ang), sin(ang)) * R * th);
+        lo = min(lo, probe[k]); hi = max(hi, probe[k]);
+    }
+    if (hi - lo < 0.02) return v0;
+    const int NR = 3;
+    const int COUNT[NR] = int[NR](6, 10, 14);
+    const float RAD[NR] = float[NR](1.5, 3.0, 4.5);
+    const float WGT[NR] = float[NR](0.79, 0.39, 0.12);   // exp(-r^2 / (2 * 2.2^2))
+    float sum = v0, wsum = 1.0;
+    for (int ring = 0; ring < NR; ring++) {
+        for (int k = 0; k < COUNT[ring]; k++) {
+            float ang = (float(k) + 0.5 * float(ring)) * (6.2831853 / float(COUNT[ring]));
+            vec2 at = uv + vec2(cos(ang), sin(ang)) * RAD[ring] * th;
+            float z = fma(textureLod(fp_t_tcb_12, at, 0.0).x, c4.m[16].x, c4.m[14].x);
+            float w = WGT[ring] * (1.0 - smoothstep(0.03, 0.06, abs(z - z0)));
+            sum += w * sun_tap(at);
+            wsum += w;
+        }
+    }
+    return sum / wsum;
+}
+
 void main() {
     vec2 uv_full = in_uv.zw;
     vec2 uv_pix  = in_ray.xy;
@@ -40,12 +226,23 @@ void main() {
     float sx = (nz_bits & 2) != 0 ? 2.0 : -2.0;
     float sy = (nz_bits & 1) != 0 ? 2.0 : -2.0;
     vec3 N = normalize(vec3(gnorm.x * root * sx, gnorm.y * root * sy, fma(nx2y2, -2.0, 1.0)));
-    float char_ao = clamp(float(nz_bits & 224) * (1.0 / 112.0), 0.0, 1.0);
+    float char_ao = clamp(float(nz_bits & 224) * (1.0 / 112.0), 0.0, 1.0);   // stepped; smoothed below
 
     // Reconstruct view-space position, unit view vector (camera -> surface), and world-up axis
     float z_lin = fma(d_raw, c4.m[16].x, c4.m[14].x);
     vec3 vpos = vec3(in_ray.z * (-z_lin), in_ray.w * (-z_lin), -z_lin);
     vec3 V = vpos * inversesqrt(max(dot(vpos, vpos), 1e-12));
+
+    // Baked occlusion below "open": rebuild the gradient between its levels over 4 cm of surface (in_ray.z is the view
+    // ray's x, so its step from pixel to pixel times the distance is the width of a pixel on the surface)
+    ivec2 ao_px = ivec2(uv_full * vec2(textureSize(fp_t_tcb_A, 0)));
+    int ao_lv = ao_level(ao_px);
+    float ray_dx = abs(dFdx(in_ray.z));   // outside the branch: a derivative needs uniform control flow
+    if (ao_lv < 4) {
+        float px_m = abs(z_lin) * max(ray_dx, 1e-7);
+        float r_px = clamp(0.04 / px_m, 0.0, 240.0);
+        if (r_px >= 2.0) char_ao = smooth_char_ao(ao_px, uv_pix, ao_lv, z_lin, px_m, r_px);
+    }
     vec3 world_up = normalize(c4.m[12].xyz + vec3(0.0, 1e-6, 0.0));
 
     // Depth-aware bilateral upsample coordinates for half-res lighting/shadow/fog targets (matches var_0/var_15)
@@ -76,8 +273,14 @@ void main() {
     float ssao = pre2C.y;
     float fog_t = pre2C.z;
 
-    // Smooth sun visibility (without TotK's hard `(x - 0.35) * 8.0` cel shadow step)
-    float sun_vis = clamp(min(pre28.z, pre28.x * c13.m[33].z), 0.0, 1.0) * pre2C.x;
+    // Smooth sun visibility (without TotK's hard `(x - 0.35) * 8.0` cel shadow step). tcb_2C.y is not a shadow mask:
+    // it is the game's own half-size lighting of the pixel for the cel look (the sun's angle on the surface, shadows
+    // and, on hair, the hair's highlight), blurred through a quarter-size copy. Multiplied into the sun it squared the
+    // sun's angle, which this shader takes from the full-size normal, and printed the blur on the surface as soft dark
+    // smudges. The shadows are in tcb_28.w. Of the term only its dark end stays, as a guard where it says that no sun
+    // reaches the pixel at all.
+    float sun_hard = clamp(min(pre28.z, pre28.x * c13.m[33].z), 0.0, 1.0);
+    float sun_vis = soft_sun(uv_half, sun_hard, z_lin) * smoothstep(0.0, 0.10, pre2C.x);
 
     // Direct sun vectors
     float sun_scale = c13.m[2].w;
@@ -101,6 +304,16 @@ void main() {
     float metallic = m_val * (1.0 - is_sss);
     float one_minus_m = 1.0 - metallic;
 
+    // Material type of this draw. The game draws the character composite once per material type, each draw at its
+    // own depth with an equal test against a depth copy that holds the pixel's type, so the fragment depth names the
+    // type: depth * 255 = 8 * type + 127.5 (measured on 1.2.1 on the ZGW player model: 8 to 10 cloth, wood and metals, hair 11,
+    // skin 12, eyes 13). A depth outside that row (a draw without the type test) leaves all three flags clear and the
+    // shading falls back to what the G-buffer alone tells.
+    float type_f = (gl_FragCoord.z * 255.0 - 127.5) * 0.125;
+    float hair = abs(type_f - 11.0) < 0.3 ? 1.0 : 0.0;
+    float skin_type = abs(type_f - 12.0) < 0.3 ? 1.0 : 0.0;
+    float typed = (type_f > 7.7 && type_f < 13.3) ? 1.0 : 0.0;
+
     // Roughness from G-buffer normal.w (bits 2..7 = smoothness)
     int nw_bits = int(trunc(gnorm.w * 255.0));
     float rough = clamp(fma(float(nw_bits & 252), -0.004, 1.0), 0.08, 1.0);
@@ -110,6 +323,11 @@ void main() {
     // original smoothness, including metal trim and subsurface materials. Full smoothness (252) is the eyes' (and
     // nails'): no stroke reaches it on ZGW's or the game's skin, so it keeps its gloss and the eyes stay wet.
     if (m_val == 0.0 && is_sss == 0.0 && (nw_bits & 252) != 252) rough = 0.78;
+    // Hair carries the eyes' full smoothness, which as a mirror makes it look like moulded plastic. Its gloss comes
+    // from the strand highlights below instead; what is left of the plain lobe is broad. Skin gets the soft, wide
+    // sheen of real skin in place of the satin of cloth.
+    if (hair > 0.0) rough = 0.45;
+    else if (skin_type > 0.0 && (nw_bits & 252) != 252) rough = 0.60;
     float a = clamp(rough * rough + 0.01, 0.0, 1.0);
     float a2 = a * a;
     float k = rough * 0.5 + 0.5;
@@ -131,6 +349,8 @@ void main() {
     float b_r = galb.b / max(galb.r, 1e-4);
     float skin = plain * (1.0 - smoothstep(0.56, 0.66, g_r)) * (1.0 - smoothstep(0.50, 0.60, b_r)) *
                  smoothstep(0.02, 0.05, galb.r);
+    // With the draw's type known, the type decides: skin of any colour counts, cloth of a skin colour does not.
+    skin = mix(skin, skin_type * plain, typed);
 
     // Smooth direct Lambertian diffuse (with subtle sunlit subsurface wrap on skin/cloth). On skin the sun wraps
     // past the terminator (light scattered under the surface, wrap 0.4) and the wrapped part is tinted red, as the
@@ -138,7 +358,10 @@ void main() {
     float sss_wrap = sss * 0.18;
     const float SKIN_WRAP = 0.4;
     float wrap_l = clamp((NdotL_raw + SKIN_WRAP) / (1.0 + SKIN_WRAP), 0.0, 1.0);
-    float n_l = mix(NdotL, wrap_l, skin);
+    // Hair is a volume of strands, not a shell: the sun reaches a little past the terminator (wrap 0.3).
+    const float HAIR_WRAP = 0.3;
+    float wrap_h = clamp((NdotL_raw + HAIR_WRAP) / (1.0 + HAIR_WRAP), 0.0, 1.0);
+    float n_l = mix(mix(NdotL, wrap_l, skin), wrap_h, hair);
     float ao_d = mix(0.40, 1.0, char_ao);
     float diff_term = sun_vis * n_l * ao_d;
     float diff_sun = diff_term + (1.0 - diff_term) * sss_wrap * sun_vis;
@@ -156,6 +379,7 @@ void main() {
     float ggx = (NdotL * spec_vis * sun_s4) * a2 / max(g_v * g_l, 1e-6);
 
     vec3 F0 = mix(vec3(0.04), galb.rgb, metallic);
+    F0 = mix(F0, vec3(0.028), skin);
     vec3 F = mix(F0, vec3(1.0), f5);
     vec3 sun_col = c9.m[5].rgb * c13.m[0].rgb;
 
@@ -168,8 +392,54 @@ void main() {
     vec3 F_env = F0 + (max(vec3(1.0 - rough), F0) - F0) * fv5;
     vec3 env_spec = F_env * amb * mix(0.55, 1.50, refl_hemi) * (1.0 - rough * 0.50) * amb_ao;
 
+    // Skin: where the model's baked occlusion darkens the ambient light (nostrils, under the chin, between fingers),
+    // the light that is left has bounced off skin and is warmer.
+    float skin_occ = skin * (1.0 - char_ao);
+    amb_diff *= mix(vec3(1.0), vec3(1.0, 0.80, 0.72), skin_occ);
+
+    // Hair: strand highlights (Kajiya-Kay, two lobes after Scheuermann). A strand reflects light into a cone around
+    // its own direction, so the highlight is a band across the strands, not a spot. The G-buffer has no tangent; the
+    // strands are taken to hang down the head along the surface (world down projected onto the surface), which holds
+    // for the sides and back of a head. On the crown, where that direction is undefined, the band fades out and the
+    // broad plain lobe stays. Lobe 1 is the light's colour and narrow, shifted toward the tip; lobe 2 is wider, takes
+    // the hair's colour and is shifted toward the root.
+    vec3 hair_spec = vec3(0.0);
+    float aniso = 0.0;
+    if (hair > 0.0) {
+        vec3 t0 = N * dot(N, world_up) - world_up;
+        float tl = length(t0);
+        vec3 T = t0 / max(tl, 1e-4);
+        aniso = smoothstep(0.20, 0.60, tl);
+        vec3 Hn = -H_raw * inversesqrt(max(dot(H_raw, H_raw), 1e-12));
+        vec3 T1 = normalize(T - N * 0.10);
+        vec3 T2 = normalize(T + N * 0.14);
+        float th1 = dot(T1, Hn), th2 = dot(T2, Hn);
+        float k1 = smoothstep(-1.0, 0.0, th1) * pow(sqrt(max(1.0 - th1 * th1, 0.0)), 100.0);
+        float k2 = smoothstep(-1.0, 0.0, th2) * pow(sqrt(max(1.0 - th2 * th2, 0.0)), 16.0);
+        vec3 tint = sqrt(clamp(galb.rgb, 0.0, 1.0));
+        float lit_side = smoothstep(-0.15, 0.35, NdotL_raw) * sun_vis * mix(0.5, 1.0, char_ao) * clamp(sun_scale, 0.0, 1.0);
+        hair_spec = (0.40 * k1 + 0.70 * k2 * tint) * sun_col * lit_side;
+        // The same band from the sky's light, which comes from above: it keeps hair from going flat in shade.
+        vec3 Ha_raw = world_up - V;
+        vec3 Ha = Ha_raw * inversesqrt(max(dot(Ha_raw, Ha_raw), 1e-12));
+        float tha = dot(T2, Ha);
+        float ka = pow(sqrt(max(1.0 - tha * tha, 0.0)), 8.0);
+        hair_spec += 0.50 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
+        // Light from behind shines through the thin edge of the hair.
+        float back = clamp(dot(L_scaled, -V), 0.0, 1.0);
+        back *= back; back *= back;
+        float edge = one_m_nv * one_m_nv;
+        hair_spec += 0.35 * back * edge * tint * sun_col * sun_vis;
+        hair_spec *= aniso;
+        // The sheen the folds of the hair catch at a glancing angle stays, but it takes the hair's colour: a white
+        // film over the colour is what reads as plastic. The plain sun lobe stays only where the strands have no
+        // direction.
+        env_spec *= 0.75 * tint;
+        ggx *= 1.0 - aniso;
+    }
+
     vec3 diff_light = (amb_diff + diff_sun_rgb * sun_col + pre_diff) * one_minus_m;
-    vec3 spec_light = (0.25 * ggx) * F * sun_col + env_spec;
+    vec3 spec_light = (0.25 * ggx) * F * sun_col + env_spec + hair_spec;
     vec3 lit = (galb.rgb * diff_light + spec_light) * fog_t + fog_in;
 
     // Height/exposure fade & shadow saturation curve (exact match to var_0 / var_15)

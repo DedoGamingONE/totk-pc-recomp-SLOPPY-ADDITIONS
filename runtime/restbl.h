@@ -46,5 +46,15 @@ typedef void RestblNote(const char *key, uint32_t was, uint32_t now, void *ctx);
 int restbl_pack_raise(Restbl *t, const Restbl *base, const uint8_t *mod, size_t mod_n, const uint8_t *orig,
                       size_t orig_n, RestblNote *note, void *ctx);
 
+// restbl_pack_raise in two steps, so the packs can be read on several threads and their entries raised in one order:
+// restbl_pack_wants reads only base and the packs and lists in w each member entry restbl_pack_raise would raise to
+// (key and size, in the pack's order; -1 when either pack is not a SARC archive, w then empty), restbl_wants_apply
+// raises them in t the way restbl_pack_raise does and returns the number raised.
+typedef struct { char *keys; uint32_t *at, *want; size_t n, cap, keys_n, keys_cap; } RestblWants;
+int restbl_pack_wants(const Restbl *base, const uint8_t *mod, size_t mod_n, const uint8_t *orig, size_t orig_n,
+                      RestblWants *w);
+int restbl_wants_apply(Restbl *t, const RestblWants *w, RestblNote *note, void *ctx);
+void restbl_wants_free(RestblWants *w);
+
 // restbl_probe.c, part of --probe-mods: the number of failed checks.
 int restbl_probe(void);

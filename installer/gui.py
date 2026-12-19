@@ -359,6 +359,7 @@ class App:
     def __init__(self, root, ui_lang, layout, run_args=None, rebuild=None, check_updates=False, self_update=False):
         self.root, self.layout = root, layout
         self.rebuild = rebuild           # the install folder of --rebuild, or None
+        self.self_update = bool(rebuild and self_update)   # the rebuild installs a release the game downloaded
         self.check_updates = check_updates   # the real window asks GitHub once; --selftest and the tests do not
         self.cat = Catalog(ui_lang)
         self.model = Model()
@@ -679,6 +680,14 @@ class App:
         self.preset_reset_btn.pack(side='right')
         ttk.Label(self.details, text=self.detected_preset.summary, style='Muted.TLabel',
                   wraplength=WRAP - dpi.px(32), justify='left').pack(anchor='w', padx=(dpi.px(22), 0))
+        # The recomp no-cel-shading changes for ZGW's Zelda (steps.py, ZgwSkin): ticked by default, and set from the
+        # install folder's totk.ini while the player has not touched it (refresh_form). They are made only when ZGW is
+        # among the mods; the help text below credits the ZGW team.
+        self.zgw_var = tk.BooleanVar(value=True)
+        self.zgw_touched = False
+        zgw = ttk.Checkbutton(self.details, variable=self.zgw_var, command=lambda: setattr(self, 'zgw_touched', True))
+        self.bind_text(zgw, 'text', 'ui.zgw_skin')
+        zgw.pack(anchor='w', pady=(dpi.px(8), 0))
         # A Start menu entry is always made after an install that ends ok (App.poll); the desktop one is this tick box.
         self.desktop_var = tk.BooleanVar(value=True)
         if os.name == 'nt' or sys.platform == 'linux':
@@ -686,8 +695,8 @@ class App:
             self.bind_text(desktop, 'text', 'ui.desktop_shortcut')
             desktop.pack(anchor='w', pady=(dpi.px(8), 0))
         ttk.Separator(self.details).pack(fill='x', pady=(dpi.px(10), dpi.px(4)))
-        for id in ('ui.dlss_help', 'ui.fsr_help', 'ui.formats_help', 'ui.compressed_help', 'ui.firmware_help',
-                   'ui.keys_private'):
+        for id in ('ui.dlss_help', 'ui.fsr_help', 'ui.zgw_skin_help', 'ui.formats_help', 'ui.compressed_help',
+                   'ui.firmware_help', 'ui.keys_private'):
             self.label(self.details, id, style='Muted.TLabel', wraplength=WRAP - dpi.px(16),
                        justify='left').pack(anchor='w', pady=(dpi.px(6), 0))
         self.details_open = False
@@ -835,6 +844,7 @@ class App:
         self.model = Model()
         self.model.dest = self.vars['dest'].get().strip()
         self.model.result = 'cancelled'
+        self.note_update_failure()
         self.set_finish_details(False)
         self.refresh_finish()
         self.show('finish')
@@ -890,7 +900,8 @@ class App:
     def form(self):
         return Form(base=self.vars['base'].get(), update=self.vars['update'].get(), keys=self.vars['keys'].get(),
                     firmware=self.vars['firmware'].get(), lang=self.selected_lang(), dest=self.vars['dest'].get(),
-                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get(), preset=self.preset_var.get())
+                    dlss=self.dlss_var.get(), fsr=self.fsr_var.get(), preset=self.preset_var.get(),
+                    zgw_skin=self.zgw_var.get())
 
     def reset_preset_now(self):
         """One-click reset: write the detected recommended preset into an existing install folder's totk.ini."""
@@ -935,6 +946,9 @@ class App:
         form = self.form()
         state = form.installed_state()
         self.match_prefill(state)
+        dest = form.dest.strip()
+        if dest and not self.zgw_touched:
+            self.zgw_var.set(ini.zgw_skin_value(Path(dest)) not in ini.ZGW_SKIN_OFF)
         if state is not None:
             self.update_hint.configure(text=self.cat('ui.update_mode'))
             recorded = ini.canonical_language(state.get('lang'))
@@ -1026,6 +1040,7 @@ class App:
             return
         self.model.finish(code)
         self.process = None
+        self.note_update_failure()
         if self.rebuild and self.model.result == 'ok' and not self.closing:
             self.start_game()
             return
@@ -1037,6 +1052,29 @@ class App:
             self.make_shortcuts()
         if self.closing:
             self.root.destroy()
+
+    def note_update_failure(self):
+        """A self-update's install that did not end ok: its reason, in English, and the install log's path into the
+        install folder's logs/update-fail.log (selfupdate.py log_failure), where the game's own update failures go."""
+        m = self.model
+        if not self.self_update or m.result in (None, 'ok'):
+            return
+        from .selfupdate import log_failure, read_status
+        if m.result == 'cancelled':
+            reason = 'the install was cancelled or its window closed; the game keeps the release it had'
+        else:
+            err = m.error or ('ui.process_died', {'code': m.exit_code}, None)
+            try:
+                reason = Catalog('en')(err[0], **err[1]) + f'  [{err[0]}]'
+            except Exception:
+                reason = str(err[0])
+            if err[2]:
+                reason = f'step {err[2]}: {reason}'
+        if m.log_path:
+            reason += f'\nfull install log: {m.log_path}'
+        # the release the game ran when it staged this one: the kit's VERSION may already be the new one's
+        installed = str(read_status(self.rebuild).get('local') or '')
+        log_failure(self.rebuild, 'install', reason.replace('\n', '\n   '), installed, self.layout.release)
 
     def make_shortcuts(self):
         """After an install from the window that ended ok: the Start menu entry, and the desktop shortcut when ticked.

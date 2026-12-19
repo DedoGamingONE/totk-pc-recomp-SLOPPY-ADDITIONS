@@ -24,6 +24,42 @@ version without touching the game files.
 - **On:** `cel_shading = 1`, live from the **Lighting** tab (Style).
 - **Cost:** no separate figure is measured.
 - **Caveat:** it changes the game's intended look; switch it off to get the cel shading back.
+- **Hair and skin:** the game draws its character lighting once per material type, so `cel_off.frag` knows hair,
+  skin and eyes apart. Hair gets strand highlights (a band across the strands from the sun and from the sky, and
+  light through its edge from behind) instead of a mirror; skin gets a broad, soft sheen and a warm tint where the
+  model's baked occlusion darkens it. The model has no strand direction to give, so the strands are taken to hang
+  down the head.
+- **Smooth occlusion and shadow edges:** a model's baked occlusion has four levels of darkening, which the cel look
+  turns into lines; shaded smoothly they would be bands with hard edges. `cel_off.frag` rebuilds the gradient between
+  the levels from the contours around each pixel (`smooth_char_ao`, up to 4 cm of surface). The shadows the game and
+  ray tracing hand it are on or off at half size, so the edge of a shadow on a character gets averaged over a few
+  texels (`soft_sun`). Both cost only where there is something to smooth: in creases and at shadow edges.
+
+### Eye highlights
+
+Gives the eyes of characters a catchlight and keeps the iris readable in shade. In the world an eye shows no
+highlight of its own: the eye is a nearly flat disc, so the lighting's specular term lights all of it or none, and
+the only light it could reflect is the sun. With cel shading off the eye also darkens with the socket around it.
+
+- **On:** *Eye highlights* on the **Lighting** tab (Style), key `eye_light` 0 to 200 (percent, 0 = off, the
+  default), live.
+- **What it draws:** a round highlight up and to the left of each eye's centre and a small one down and to the
+  right, as the game's own eye textures place their two dots. Their brightness is the light on the face around the
+  eye times a fixed gain, so they are bright by day and faint at night, and they shrink as the lids close. An eye
+  less than about three pixels high gets no highlight, since one smaller than a pixel would flicker.
+- **The floor** (`eye_light_floor`, percent, default 125): the eye is at least its own colour under the face's
+  light times this, so the socket's occlusion and the lashes do not dim it below the skin beside it.
+- **The sky** (`eye_light_sky`, percent, default 0): a soft reflection toward the top of the eye. At 100 it washes
+  the iris out, which is why it is off.
+- **How an eye is found:** by the material type the game writes into G-buffer slot 0 (red 13 on a character; see
+  [pipeline.md](pipeline.md)). Hair and nails share the eyes' full smoothness, so the smoothness cannot tell them
+  apart. Checked on the ZGW player model and on a Hateno villager; `eye_light_debug = 1` paints the pixels it
+  takes for eyes in magenta.
+- **Where it runs:** a row of the scene stage after the placed lights (`vk_eyelight.c`, `eye_light.comp`), so the
+  face's light it reads already holds the ambient occlusion, the ray tracing and the placed lights.
+- **Cost:** 0.04 ms on an RTX 4090 at a 1600x900 scene (the pipeline profiler's *Eye light* row).
+- **Caveats:** nothing with hardware MSAA (the scene colour must be single-sample). The character view of the
+  inventory is not part of the scene stage and is unchanged. Enemies and animals were not checked.
 
 ### Free camera and photo mode
 
@@ -506,6 +542,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Group | Keys |
 |---|---|
 | Cel shading | `cel_shading` |
+| Eye highlights | `eye_light` `eye_light_floor` `eye_light_sky` `eye_light_debug` |
 | Colour, SDR | `color_sdr_exposure` `_contrast` `_saturation` `_vibrance` `_chroma` `_hue` `_temp` `_tint` `_scene_temp` `_scene_tint` `_gain_r/g/b` `_brightness` `_black` `_white` `_pivot` `_gamma` `_scurve` `_shadows` `_highlights` `_mono` |
 | Colour, HDR | `color_hdr_exposure` `_contrast` `_saturation` `_hue` `_temp` `_tint` `_gain_r/g/b` `_pivot` `_gamma` `_vibrance` `_chroma` `_mono` |
 | Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` `color_vignette` `color_grain` `color_chromatic` |
