@@ -1687,8 +1687,8 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "Qué brillantes son la luna y el cielo al iluminar la tierra durante la noche. Valores más bajos producen noches más oscuras; la niebla se intensifica al mismo tiempo. Es necesario reiniciar el sistema.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "Luz de la cueva",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "Qué brillantes son las cuevas. Valores más bajos las oscurecen y también oscurecen la niebla. Es necesario reiniciar el juego.",
-    [UI_MENU_SCENERY_GLOW] = "Brillo de armaduras radiantes",
-    [UI_MENU_SCENERY_GLOW_DESC] = "¡Qué intensamente ilumina el conjunto Radiant el área que rodea a Link! Es necesario reiniciar el sistema.",
+    [UI_MENU_SCENERY_GLOW] = "Brillo del atuendo luminoso",
+    [UI_MENU_SCENERY_GLOW_DESC] = "Con qué intensidad el atuendo luminoso ilumina el entorno de Link. Requiere reiniciar.",
     [UI_MENU_GRP_CLOUDS] = "Nubes",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Nubosidad",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Qué porcentaje del cielo cubren las nubes. Es necesario reiniciar el sistema.",
@@ -1910,6 +1910,8 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF] = "Surf con escudo sin fricción",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "El surf con escudo no pierde velocidad por la fricción, con cualquier escudo, incluidos los de mods. Las pendientes, los choques y otras fuerzas siguen actuando sobre ti.",
     [UI_DESCEND_PROMPT] = "Descender",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Alcance del atuendo luminoso",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Hasta dónde llega la luz del atuendo luminoso alrededor de Link: 200 % ilumina el doble de lejos. Requiere reiniciar.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -3595,8 +3597,8 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "Che luce intensa emanano la luna e il cielo, illuminando la terra di notte. Valori più bassi producono notti più buie; la nebbia si intensifica di conseguenza. È necessario riavviare il sistema.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "Luce all’interno di una grotta",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "Quanto più intensa è la luce nelle caverne. Valori inferiori le rendono più scure, con una nebbia più fitta. È necessario riavviare il gioco.",
-    [UI_MENU_SCENERY_GLOW] = "Bagliore delle armature radianti",
-    [UI_MENU_SCENERY_GLOW_DESC] = "Quanto intensamente illumina l’area circostante a Link il set di luci Radiant. È necessario riavviare il sistema.",
+    [UI_MENU_SCENERY_GLOW] = "Bagliore della tenuta lumisera",
+    [UI_MENU_SCENERY_GLOW_DESC] = "Quanto intensamente la tenuta lumisera illumina l'area intorno a Link. Richiede il riavvio.",
     [UI_MENU_GRP_CLOUDS] = "Nuvole",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Copertura nuvolosa",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Quale percentuale del cielo è coperta dalle nuvole. È necessario riavviare il sistema.",
@@ -3818,6 +3820,8 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF] = "Surf sullo scudo senza attrito",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Il surf sullo scudo non perde velocità per attrito, con ogni scudo, compresi quelli delle mod. Pendii, urti e altre forze agiscono ancora su di te.",
     [UI_DESCEND_PROMPT] = "Scendere",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Portata della tenuta lumisera",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Fin dove arriva la luce della tenuta lumisera intorno a Link: 200 % illumina il doppio più lontano. Richiede il riavvio.",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -5511,8 +5515,8 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "Hoe helder de maan en de hemel het land 's nachts verlichten. Lagere waarden zorgen voor donkerdere nachten; de mist wordt er ook donkerder van. Een herstart is vereist.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "Grotverlichting",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "Hoe helderder de grotten zijn. Lagere waarden zorgen ervoor dat ze donkerder worden, met een donkerdere mist. Een herstart is vereist.",
-    [UI_MENU_SCENERY_GLOW] = "Stralend harnas",
-    [UI_MENU_SCENERY_GLOW_DESC] = "Hoe helder verlicht de Radiant-set de omgeving rondom Link. Een herstart is vereist.",
+    [UI_MENU_SCENERY_GLOW] = "Gloed van de lichtgevende set",
+    [UI_MENU_SCENERY_GLOW_DESC] = "Hoe fel de lichtgevende set de omgeving rond Link verlicht. Herstart vereist.",
     [UI_MENU_GRP_CLOUDS] = "Wolken",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "Bewolking",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "Hoeveel van de lucht de wolken bedekken. Een herstart is vereist.",
@@ -5721,4 +5725,6 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_SHIELD_SURF] = "Schildsurfen zonder wrijving",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Schildsurfen verliest geen snelheid door wrijving, met elk schild, ook schilden uit mods. Hellingen, botsingen en andere krachten werken nog steeds op je.",
     [UI_DESCEND_PROMPT] = "Afdalen",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Bereik van de lichtgevende set",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Hoe ver het licht van de lichtgevende set rond Link reikt: 200 % verlicht twee keer zo ver. Herstart vereist.",
 };

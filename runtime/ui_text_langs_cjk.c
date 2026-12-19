@@ -1502,8 +1502,8 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "夜晚，月亮和天空的光芒照亮大地。数值越低，夜晚就越暗；雾气也会随之加重。需要重新启动。",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "洞穴灯",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "洞穴的亮度如何。数值越低，洞穴就越暗，雾气也越浓。需要重新启动。",
-    [UI_MENU_SCENERY_GLOW] = "盔甲发光",
-    [UI_MENU_SCENERY_GLOW_DESC] = "“光辉套装”照亮了林克周围的区域，效果非常显著。需要重新启动。",
+    [UI_MENU_SCENERY_GLOW] = "夜光套装亮度",
+    [UI_MENU_SCENERY_GLOW_DESC] = "夜光套装照亮林克周围的亮度。需要重新启动。",
     [UI_MENU_GRP_CLOUDS] = "云朵",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "云层覆盖",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "云层覆盖天空的面积。需要重新启动。",
@@ -1711,6 +1711,8 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "与上方按键一样开启或关闭第一人称视角的手柄组合键。同时按住组合键时，游戏不会识别这些按钮。默认关闭。",
     [UI_MENU_NATIVE_SHIELD_SURF] = "盾牌冲浪无摩擦",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模组盾牌）进行盾牌冲浪时不会因摩擦而减速。坡道、碰撞和其他力仍会作用于你。",
+    [UI_MENU_SCENERY_GLOW_REACH] = "夜光套装照明范围",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光套装的光照亮林克周围的距离：200 % 照亮两倍远。需要重新启动。",
 };
 
 const char *const text_zh_hant[UI_TEXT_COUNT] = {
@@ -3020,8 +3022,8 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "夜晚時，月亮和天空的光芒照亮大地，景象多麼美麗。數值越低，夜晚就越暗；霧氣也會隨著之變得更加濃重。需要重新啟動。",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "洞穴燈",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "洞穴的亮度取決於數值。數值越低，洞穴就越暗，霧氣也會變得更濃。需要重新啟動。",
-    [UI_MENU_SCENERY_GLOW] = "盔甲發光",
-    [UI_MENU_SCENERY_GLOW_DESC] = "「光輝之陣」照亮了林克周圍的區域，效果非常顯著。需要重新啟動。",
+    [UI_MENU_SCENERY_GLOW] = "夜光套裝亮度",
+    [UI_MENU_SCENERY_GLOW_DESC] = "夜光套裝照亮林克周圍的亮度。需要重新啟動。",
     [UI_MENU_GRP_CLOUDS] = "雲朵",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "雲層覆蓋",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "雲層覆蓋了天空的多少比例。需要重新啟動。",
@@ -3229,6 +3231,8 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "與上方按鍵一樣開啟或關閉第一人稱視角鏡頭的手把組合鍵。同時按住組合鍵時，遊戲不會辨識這些按鈕。預設關閉。",
     [UI_MENU_NATIVE_SHIELD_SURF] = "盾牌衝浪無摩擦",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "使用任何盾牌（包括模組盾牌）進行盾牌衝浪時不會因摩擦而減速。坡道、碰撞和其他力仍會作用於你。",
+    [UI_MENU_SCENERY_GLOW_REACH] = "夜光套裝照明範圍",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光套裝的光照亮林克周圍的距離：200 % 照亮兩倍遠。需要重新啟動。",
 };
 
 const char *const text_ja[UI_TEXT_COUNT] = {
@@ -4755,8 +4759,8 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "夜になると、月や空の光が大地をどれだけ明るく照らすか。値を小さくすると、夜はより暗くなり、霧も濃くなる。再起動が必要です。",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "洞窟の明かり",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "洞窟の明るさを調整できます。値を小さくすると、洞窟は暗くなり、霧も濃くなります。変更を適用するには、ゲームを再起動してください。",
-    [UI_MENU_SCENERY_GLOW] = "輝く鎧の光",
-    [UI_MENU_SCENERY_GLOW_DESC] = "輝く「ラディアント」シリーズの照明が、リンクの周囲を明るく照らします。再起動が必要です。",
+    [UI_MENU_SCENERY_GLOW] = "夜光シリーズの明るさ",
+    [UI_MENU_SCENERY_GLOW_DESC] = "夜光シリーズがリンクの周りを照らす明るさ。再起動が必要です。",
     [UI_MENU_GRP_CLOUDS] = "雲",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "雲量",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "雲が空のどのくらいの範囲を覆っているか。再起動が必要です。",
@@ -4964,6 +4968,8 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "上のキーと同じく、一人称視点カメラのオン・オフを切り替えるコントローラーのボタンの組み合わせ。組み合わせのボタンを同時に押している間、ゲームはそれらのボタンを認識しません。初期設定はオフ。",
     [UI_MENU_NATIVE_SHIELD_SURF] = "シールドサーフィンの摩擦なし",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "どの盾でも（Modの盾を含む）シールドサーフィンが摩擦で減速しなくなります。坂や衝突などの力はこれまでどおり働きます。",
+    [UI_MENU_SCENERY_GLOW_REACH] = "夜光シリーズの照らす範囲",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "夜光シリーズの光がリンクの周りに届く距離。200 % で2倍遠くまで照らします。再起動が必要です。",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -6488,8 +6494,8 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_NIGHT_LIGHT_DESC] = "밤에 달과 하늘이 얼마나 밝게 땅을 비추는지. 값이 낮을수록 밤은 더 어두워지고, 안개도 함께 짙어집니다. 재시작이 필요합니다.",
     [UI_MENU_SCENERY_CAVE_LIGHT] = "동굴 조명",
     [UI_MENU_SCENERY_CAVE_LIGHT_DESC] = "동굴의 밝기는 이 값을 조절하여 설정할 수 있습니다. 값이 낮을수록 동굴은 더 어두워지고 안개도 더 짙어집니다. 변경 사항을 적용하려면 게임을 재시작해야 합니다.",
-    [UI_MENU_SCENERY_GLOW] = "빛나는 갑옷 광채",
-    [UI_MENU_SCENERY_GLOW_DESC] = "빛나는 세트가 링 주변을 얼마나 밝게 비추는지 확인해 보세요. 재시작이 필요합니다.",
+    [UI_MENU_SCENERY_GLOW] = "야광 세트 밝기",
+    [UI_MENU_SCENERY_GLOW_DESC] = "야광 세트가 링크 주변을 비추는 밝기입니다. 재시작이 필요합니다.",
     [UI_MENU_GRP_CLOUDS] = "구름",
     [UI_MENU_SCENERY_CLOUD_DENSITY] = "구름의 양",
     [UI_MENU_SCENERY_CLOUD_DENSITY_DESC] = "구름이 하늘을 얼마나 가리는지. 재시작이 필요합니다.",
@@ -6697,6 +6703,8 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "위의 키처럼 1인칭 시점 카메라를 켜거나 끄는 게임패드 버튼 조합입니다. 조합의 버튼을 함께 누르고 있는 동안 게임은 그 버튼들을 인식하지 않습니다. 기본값은 꺼짐입니다.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "방패 서핑 마찰 없음",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "모든 방패(모드 방패 포함)로 방패 서핑을 할 때 마찰로 속도가 줄지 않습니다. 경사, 충돌 및 다른 힘은 여전히 작용합니다.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "야광 세트 범위",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "야광 세트의 빛이 링크 주변으로 닿는 거리입니다. 200 %이면 두 배 멀리 비춥니다. 재시작이 필요합니다.",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -8174,8 +8182,8 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_DAY_LIGHT_DESC] = "Độ sáng của ánh sáng mặt trời và bầu trời ảnh hưởng đến cảnh quan từ lúc bình minh đến lúc hoàng hôn. Yêu cầu khởi động lại trò chơi.",
     [UI_MENU_SCENERY_FOG] = "Sương mù",
     [UI_MENU_SCENERY_FOG_DESC] = "Độ dày của sương trong trò chơi: bao gồm sương mù trên mặt đất, sương trong hang động và độ mờ dưới nước. Giá trị 0 sẽ loại bỏ hoàn toàn sương mù và cho phép bạn nhìn thấy đến đường chân trời; giá trị trên 100% sẽ làm giảm tầm nhìn nhanh hơn. Thay đổi có hiệu lực ngay lập tức.",
-    [UI_MENU_SCENERY_GLOW] = "Ánh sáng bộ giáp Radiant",
-    [UI_MENU_SCENERY_GLOW_DESC] = "Độ sáng của bộ trang phục Radiant khi chiếu sáng khu vực xung quanh Link. Yêu cầu khởi động lại trò chơi.",
+    [UI_MENU_SCENERY_GLOW] = "Độ sáng bộ giáp phát sáng",
+    [UI_MENU_SCENERY_GLOW_DESC] = "Mức độ bộ giáp phát sáng chiếu sáng khu vực quanh Link. Cần khởi động lại.",
     [UI_MENU_SCENERY_INDOOR_FOG] = "Sương mù trong nhà",
     [UI_MENU_SCENERY_INDOOR_FOG_DESC] = "Hiệu ứng sương mù bên trong nhà và các phòng khác. Tắt để loại bỏ hiệu ứng này. Yêu cầu khởi động lại trò chơi.",
     [UI_MENU_SCENERY_NIGHT_LIGHT] = "Ánh sáng ban đêm",
@@ -8348,4 +8356,6 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Tổ hợp nút tay cầm bật hoặc tắt camera góc nhìn thứ nhất, giống phím ở trên. Game không nhận các nút của tổ hợp khi chúng được giữ cùng lúc. Mặc định tắt.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Lướt khiên không ma sát",
     [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Lướt khiên không mất tốc độ do ma sát, với mọi loại khiên, kể cả khiên từ mod. Dốc, va chạm và các lực khác vẫn tác động lên bạn.",
+    [UI_MENU_SCENERY_GLOW_REACH] = "Tầm chiếu của bộ giáp phát sáng",
+    [UI_MENU_SCENERY_GLOW_REACH_DESC] = "Ánh sáng của bộ giáp phát sáng chiếu xa bao nhiêu quanh Link: 200 % chiếu xa gấp đôi. Cần khởi động lại.",
 };

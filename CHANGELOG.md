@@ -67,6 +67,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Radiant armor reach (Lighting tab):** a new slider, next to Radiant armor glow, sets how far the Radiant set's
+  light reaches around Link, from 50 % to 400 % (200 % lights twice as far, the third level 24 m instead of 12 m), so it
+  lights more of the Depths. Takes effect after a restart. The glow and reach texts now use each language's own name
+  for the set.
 - **Eye highlights** (Lighting tab, Style; `eye_light`, off by default): gives the eyes of characters a round
   highlight and a small second one, and keeps the eyes from going darker than the face around them. In the world
   the eyes showed no highlight at all, which with cel shading off left them flat and dull. The highlight takes its
