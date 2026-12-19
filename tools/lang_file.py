@@ -164,8 +164,7 @@ def check(path):
         fatal.append('English cannot be replaced: it is the text every translation is checked against')
     elif not re.fullmatch(r'[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*', code):
         fatal.append(f'@language "{code}" is not a language code such as pl, uk or pt-PT')
-    if not head.get('translators'):
-        problems.append((0, 'no "@translators = <your name>" line: the credits would show "?"'))
+    notes = [] if head.get('translators') else ['no "@translators = <your name>" line: the credits would show "?"']
     good, changed = {}, []
     for key, val in values.items():
         if convs(val) != convs(en.get(key, '')):
@@ -179,7 +178,7 @@ def check(path):
         'file': Path(path).name, 'language': code, 'name': head.get('name') or code,
         'translators': head.get('translators', ''), 'discord': head.get('discord', ''),
         'builtin': code in CATALOG, 'strings': sum(1 for k in good if k in set(ids)), 'total': len(ids),
-        'changed_english': changed, 'problems': [f'line {n}: {w}' if n else w for n, w in problems],
+        'changed_english': changed, 'notes': notes, 'problems': [f'line {n}: {w}' if n else w for n, w in problems],
         'fatal': fatal, 'ok': not fatal,
     }
 
@@ -242,6 +241,8 @@ def main(argv=None):
             print(f'  ERROR {w}')
         for w in r['problems']:
             print(f'  left out: {w}')
+        for w in r['notes']:
+            print(f'  note: {w}')
         if r['changed_english']:
             print(f"  {len(r['changed_english'])} texts changed in English since: run update to see them")
     return 0 if r['ok'] else 1

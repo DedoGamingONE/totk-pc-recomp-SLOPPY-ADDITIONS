@@ -221,7 +221,7 @@ def tool_checks(tmp):
         f = tmp / f'{lang}.txt'
         lang_file.main(['new', lang, '--from', lang, '-o', str(f)])
         r = lang_file.check(f)
-        bad = [p for p in r['problems'] if '@translators' not in p] + r['fatal'] + r['changed_english']
+        bad = r['problems'] + r['fatal'] + r['changed_english']
         ok = r['ok'] and not bad and r['strings'] > r['total'] // 2
         fails += not ok
         print(f"{'ok  ' if ok else 'FAIL'} lang_file: the {lang} template checks clean ({r['strings']} texts){bad[:3]}")
