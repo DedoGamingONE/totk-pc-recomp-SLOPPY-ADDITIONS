@@ -68,12 +68,12 @@
     draw();
 
     async function stageFile() {
-      const p = await post('/api/pick', { kind: 'mod' });
-      if (!p.path) return;
+      const path = await Companion.pickPath('mod', 'the mod archive');
+      if (!path) return;
       const line = h('p', { class: 'dim' }, 'Unpacking…');
       msg.replaceChildren(line);
       try {
-        const { job } = await post('/api/mods/stage', { path: p.path });
+        const { job } = await post('/api/mods/stage', { path });
         staged = await wait(get, job, line);
         msg.replaceChildren();
         redraw();

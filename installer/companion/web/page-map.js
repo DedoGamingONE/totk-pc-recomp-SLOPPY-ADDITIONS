@@ -141,14 +141,7 @@ Companion.page('map', {
       return el;
     };
     const status = h('span', { role: 'status' });
-    // The picker's window, or the path typed in when no window can open (the companion says why: a Linux desktop
-    // without Tk or a display). Null when cancelled.
-    const pickPath = async (kind, what) => {
-      const r = await post('/api/pick', { kind });
-      if (!r.error) return r.path;
-      const typed = window.prompt(r.error + ' Type or paste the path of ' + what + ' instead:');
-      return typed && typed.trim() ? typed.trim() : null;
-    };
+    const pickPath = Companion.pickPath;
     const curtainText = h('div', null, 'Reading the map…');
     const curtain = h('div', { class: 'cm-loading' }, h('div', { class: 'cm-loading-box' }, h('img', { src: 'icon.svg', alt: '' }), curtainText));
     const choose = h('button', { onclick: async () => {

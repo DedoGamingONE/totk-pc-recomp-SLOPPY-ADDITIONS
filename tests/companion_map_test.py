@@ -1073,6 +1073,9 @@ class ZgwSourceTest(unittest.TestCase):
 class PickTest(unittest.TestCase):
     def test_a_picker_that_cannot_open_says_why(self):
         from installer.companion import api_manager
+        p = patch.object(api_manager, 'native_dialogs', return_value=[])   # Tk alone; the desktop dialogs are below
+        p.start()
+        self.addCleanup(p.stop)
         failed = SimpleNamespace(returncode=1, stdout='', stderr='Traceback ...\n_tkinter.TclError: no display name '
                                  'and no $DISPLAY environment variable\n')
         with patch.object(api_manager.subprocess, 'run', return_value=failed):
@@ -1088,6 +1091,44 @@ class PickTest(unittest.TestCase):
         with patch.object(api_manager.subprocess, 'run', return_value=chose) as run:
             self.assertEqual(api_manager._pick(None, {}, {'kind': 'zgwtkcl'})[1]['path'], '/home/me/mods/ZGW.tkcl')
             self.assertEqual(run.call_args[0][0][-1], 'zgwtkcl')
+
+    def test_linux_desktop_dialogs_come_before_tk(self):
+        from installer.companion import api_manager
+        which = {'zenity': '/usr/bin/zenity', 'kdialog': '/usr/bin/kdialog'}.get
+        with patch.object(api_manager.sys, 'platform', 'linux'), \
+                patch.object(api_manager.shutil, 'which', side_effect=which):
+            with patch.dict(api_manager.os.environ, {'XDG_CURRENT_DESKTOP': 'GNOME'}):
+                cmds = api_manager.native_dialogs('zgw')
+                self.assertEqual([c[0] for c in cmds], ['/usr/bin/zenity', '/usr/bin/kdialog'])
+                self.assertIn('--directory', cmds[0])
+                self.assertIn('--getexistingdirectory', cmds[1])
+            with patch.dict(api_manager.os.environ, {'XDG_CURRENT_DESKTOP': 'KDE'}):
+                cmds = api_manager.native_dialogs('zgwtkcl')
+                self.assertEqual(cmds[0][0], '/usr/bin/kdialog')
+                self.assertEqual(cmds[0][-1], '*.tkcl *.TKCL|TKMM mod')
+                self.assertIn('TKMM mod | *.tkcl *.TKCL', cmds[1])
+        with patch.object(api_manager.sys, 'platform', 'win32'):
+            self.assertEqual(api_manager.native_dialogs('zgw'), [])
+        self.assertEqual(set(api_manager.NATIVE_KINDS), set(api_manager.PICK_KINDS) | {'zip'})
+
+    def test_desktop_dialog_results(self):
+        from installer.companion import api_manager
+        run = lambda *replies: patch.object(api_manager.subprocess, 'run', side_effect=[
+            r if isinstance(r, Exception) else SimpleNamespace(returncode=r[0], stdout=r[1], stderr=r[2]) for r in replies])
+        cmds = [['zenity'], ['kdialog']]
+        with patch.object(api_manager, 'native_dialogs', return_value=cmds):
+            with run((0, '/home/me/mods/ZGW/romfs\n', 'Gtk-Message: mapped without a transient parent')):
+                self.assertEqual(api_manager.native_pick('zgw'), {'path': '/home/me/mods/ZGW/romfs'})
+            with run((1, '', 'Gtk-Message: mapped without a transient parent')):   # cancelled: no second dialog
+                self.assertEqual(api_manager.native_pick('zgw'), {'path': None})
+            with run((1, '', 'zenity: cannot open display'), (0, '/x\n', '')):
+                self.assertEqual(api_manager.native_pick('zgw'), {'path': '/x'})
+            with run(FileNotFoundError('zenity'), (134, '', 'qt.qpa.xcb: could not connect to display')):
+                self.assertIsNone(api_manager.native_pick('zgw'))   # Tk next
+        with patch.object(api_manager, 'native_pick', return_value={'path': '/y'}), \
+                patch.object(api_manager.subprocess, 'run') as tk:
+            self.assertEqual(api_manager._pick(None, {}, {'kind': 'zgw'}), (200, {'path': '/y'}))
+            tk.assert_not_called()
 
 
 if __name__ == '__main__':
