@@ -31,7 +31,7 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
   that carries Zelda's face, and mends the occlusion layout above her left eye, where the crease bent; group 18;
 - material maps: how glossy each part of her skin is and which parts are thin (ears, nose wings, hands), for the
   renderer's material layer, written to <out>/material-maps with a list naming every skin tone's texture
-  (tools/zgw_matmaps.py); group 19;
+  (tools/zgw_matmaps.py), plus outfit marks and maps (tools/zgw_outfit_maps.py); group 19;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
   with one level (the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
@@ -60,6 +60,7 @@ import txtg  # noqa: E402
 import zgw_eyes  # noqa: E402
 import zgw_face  # noqa: E402
 import zgw_matmaps  # noqa: E402
+import zgw_outfit_maps  # noqa: E402
 
 SKIN = "ZeldaV3_RaulSkin"
 # The ZGW files the boxes were measured on (sha256 of ZeldaV3_RaulSkin_Alb.0.txtg). Another file still runs, with a
@@ -518,6 +519,14 @@ def normal_map(t: txtg.Txtg, size: int, shapes: list[tuple[np.ndarray, int]], st
     return np.clip((n[..., :2] + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8)
 
 
+def write_material_maps(src: Path, patch: Path, maps: Path) -> None:
+    # Skin takes the first match, outfits take the last. Both must identify the texture the patch serves.
+    n = zgw_matmaps.make([patch, src], maps)
+    stats = zgw_outfit_maps.make([src, patch], maps)
+    print(f"  {MATERIAL_MAPS[0]} {MATERIAL_MAPS[1]}: {n} skin textures, "
+          f"{stats.get('mark_ids', 0)} outfit marks, {stats.get('map_ids', 0)} mapped outfit textures")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
@@ -748,9 +757,7 @@ def main(argv: list[str] | None = None) -> int:
                                  log=lambda line: print("  " + line))
         print(f"  {FACE_SHAPE[0]} {FACE_SHAPE[1]}: {n} models, share {a.face_share:g}")
     if MATERIAL_MAPS[0] in groups:
-        # for the textures as the game loads them: this patch's, else ZGW's own (runtime/matl_list.c, map lists)
-        n = zgw_matmaps.make([out, src], Path(a.out) / "material-maps")
-        print(f"  {MATERIAL_MAPS[0]} {MATERIAL_MAPS[1]}: {n} textures")
+        write_material_maps(src, out, Path(a.out) / "material-maps")
     (Path(a.out) / "README.txt").write_text(
         "Recomp no-cel-shading changes for ZGW's Zelda: Zelda's ZGW skin without the painted anatomy lines and\n"
         "highlights, a sharper face, eyes and nails, her face's models shaded by their real shape, and normal, ambient occlusion and specular maps at the colour's\n"

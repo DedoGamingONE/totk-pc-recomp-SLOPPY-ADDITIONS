@@ -6,7 +6,7 @@ The renderer's material layer (runtime/vk_matlayer.c, runtime/matl_list.c) reads
 
 This tool scans the player's own ZGW TexToGo folder (no ZGW pixels are stored in the repo), classifies each Armor_*_Alb
 texture (and all its dye variants) by part/set name, and whenever a 2-channel _Spm texture carries a partial metalness
-mask (buckles, clasps, plates, chains), writes a small 256x256 TGA material map combining the base material, any
+mask (buckles, clasps, plates, chains), writes a small 512x512 TGA material map combining the base material, any
 hand-labelled regions, and the _Spm metal mask.
 
     python tools/zgw_outfit_maps.py --tex <ZGW/romfs/TexToGo> --out <folder>
@@ -365,7 +365,7 @@ def _snap_metal(alb: np.ndarray, metal_u8: np.ndarray) -> np.ndarray:
 def build_map(base_kind: str, regions: list[tuple[list[tuple[float, float]], str]],
               spm2: tuple[np.ndarray, np.ndarray] | None,
               alb: np.ndarray | None = None) -> np.ndarray:
-    """Build an RGBA8 MAP_N x MAP_N material map (R = kind*255/7, G = gloss*255/31, A = 255)."""
+    """Build an RGBA8 MAP_N x MAP_N material map (R = kind*255/31, G = gloss*255/7, A = 255)."""
     kind = np.full((MAP_N, MAP_N), KIND_ID[base_kind], np.uint8)
     gloss = np.zeros((MAP_N, MAP_N), np.uint8)
 

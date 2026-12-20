@@ -323,6 +323,23 @@ uint8_t vk_matlayer_map(uint64_t id) {
     return 0;
 }
 
+// An exe-only update can leave the old Setup's skin maps in place. They contain only skin and thin skin
+// encoded on a 0..7 scale. Require both the generated filename and that palette before changing any texels.
+static void upgrade_skin_map(const char *path, uint8_t *px, size_t count) {
+    const char *sep = plat_last_sep(path), *name = sep ? sep + 1 : path;
+    if (strcasecmp(name, "zgw-face.tga") && strcasecmp(name, "zgw-body.tga")) return;
+    for (size_t i = 0; i < count; i++)
+        if (px[4*i] != 219 && px[4*i] != 255) return;
+    for (size_t i = 0; i < count; i++, px += 4) {
+        int kind = px[0] == 219 ? VK_MATL_KIND_SKIN : VK_MATL_KIND_THIN_SKIN;
+        int gloss = (px[1] * 31 + 127) / 255;
+        // Match tools/zgw_matmaps.py pixels: preserve zero and map 1..31 onto 1..7.
+        int g7 = gloss ? 1 + (gloss - 1 + 2) / 5 : 0;
+        px[0] = (uint8_t)((kind * 255 + 15) / 31);
+        px[1] = (uint8_t)((g7 * 255 + 3) / 7);
+    }
+}
+
 // An uncompressed true-colour TGA as RGBA8, rows top first; NULL when it is not one. Alpha 255 without an alpha channel.
 static uint8_t *read_tga(const char *path, uint32_t *w, uint32_t *h) {
     uint64_t size;
@@ -339,6 +356,7 @@ static uint8_t *read_tga(const char *path, uint32_t *w, uint32_t *h) {
         for (uint32_t x = 0; x < *w; x++, src += bpp, dst += 4)
             dst[0] = src[2], dst[1] = src[1], dst[2] = src[0], dst[3] = bpp == 4 ? src[3] : 255;
     }
+    upgrade_skin_map(path, px, (size_t)*w * *h);
 out:
     free(f);
     return px;
@@ -563,7 +581,7 @@ enum {
 
 // The marking copy with a material map: like mark_spirv, but wherever the shader samples the texture at binding base,
 // it samples a new texture at binding nb (set 0) the same way and keeps the result; at each return blue becomes the
-// map's mark there ((round(r * 7) * 32 + round(g * 31)) / 255), or mark where the map's alpha is below a half or the
+// map's mark there ((round(r * 31) * 8 + round(g * 7)) / 255), or mark where the map's alpha is below a half or the
 // sample never ran. SPIR-V 1.3 or older (the entry point lists only inputs and outputs). malloc'd; NULL when it cannot.
 static uint32_t *map_spirv(const uint32_t *w, uint64_t n, uint8_t mark, uint32_t base, uint32_t nb, uint64_t *out_n) {
     if (n < 5 || w[0] != 0x07230203u || w[1] > 0x00010300u || w[3] > (1u << 20)) return NULL;

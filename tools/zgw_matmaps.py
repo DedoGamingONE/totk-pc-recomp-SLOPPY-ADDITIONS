@@ -1,7 +1,7 @@
 """Material maps for Zelda's ZGW skin: how glossy each part of her skin is, and which parts are thin.
 
 The renderer's material layer (runtime/vk_matlayer.c) takes a map per texture: red is the material kind (6 skin, 7 thin
-skin: light passes through it when the sun is behind it), green the gloss 1..31 (runtime/shaders/material.glsl
+skin: light passes through it when the sun is behind it), green the gloss scaled from 1..31 to 1..7 (runtime/shaders/material.glsl
 material_roughness), laid out like the texture. This tool draws the two maps for ZGW's skin, face
 (ZeldaV3_Head_Alb.*) and body (ZeldaV3_RaulSkin_Alb.*), and a list naming the content id of each skin tone's texture, so
 one map serves every tone but the first (runtime/matl_list.c, map lists; ids() says why not .0):
