@@ -68,6 +68,9 @@ TEMP_NEED = 3 * GiB       # generated C (about 0.9 GB) and objects
 KIT_NEED = 1 * GiB        # the build kit (Kit), about 0.65 GB
 HOSTCHECK = Path(__file__).resolve().parent / 'hostcheck.c'
 STAMP = '.install-key'
+# Bump this when the installer changes plugin discovery, the service build or how its records are applied.
+# Unrelated installer steps can change on every release without affecting the generated code.
+PLUGIN_STAGE_VERSION = 'plugin-stage-1'
 PLUGIN_ENTRY_ROUNDS = 4   # plugin lifts at most: each finds where an init called into main past a function start
 
 
@@ -1553,7 +1556,7 @@ class ZgwSkin(Step):
             outfit_inputs.append(f'{f.name}:{stat.st_size}:{stat.st_mtime_ns}')
         return fingerprint('zgw-skin-6', size, target, *outfit_inputs,
                            *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
-                           *(f'{f.name}:{f.stat().st_size}' for f in files + models), file_sha256(tex / ZGW_SKIN_FILE))
+                           *files, *(f'{f.name}:{f.stat().st_size}' for f in models))
 
     def current(self, ctx, record):
         out = ctx.dest / 'mod-patches' / ZGW_SKIN_PATCH
@@ -1590,7 +1593,7 @@ class ZgwSkin(Step):
         work = ctx.temp / 'zgw-skin'
         remove(work)
         code, log = run_tool(ctx, 'zgw_skin', ctx.layout.tools / 'zgw_skin.py',
-                             ['--zgw', source, '--out', work, '--size', size])
+                             ['--zgw', source, '--out', work, '--size', size, '--previous', out])
         if code:
             remove(work)
             ctx.reporter.warning('warn.zgw_skin_failed', code=code, log=str(log))
@@ -1971,7 +1974,7 @@ class Lift(Step):
         # fingerprint takes a file's name and content only; the paths under mods/ go in too, because tools/cheats.py
         # and tools/exefs_patches.py name each patch set after its mod folder, so a renamed folder needs a lift
         # A mod plugin is built by running its init on a totk.exe of this build (tools/exefs_plugins.py), so the part of
-        # the runtime that runs that service run is in the key too when there is one, and this file, which runs that
+        # the runtime that runs that service run is in the key too when there is one, along with the version of that
         # stage: a plugin stage that failed (warn.plugins_skipped, the game built without the plugins) runs again once a
         # release changes it. Only the plugin ABI digest, not the whole runtime: a menu or graphics change rebuilds the
         # exe but does not change what an init does, so the lift (and its two passes) stays.
@@ -1988,7 +1991,8 @@ class Lift(Step):
                                         merge.game_locale(ctx.dest), merge.read_ini_mod_options(ctx.dest))
                      if archives else 'none')
         has_merged_code = merge_key != 'none'
-        extra = ([ctx.layout.tools / 'exefs_plugins.py', Path(__file__), abi_key(ctx, 'plugin')]
+        extra = ([ctx.layout.tools / 'exefs_plugins.py', PLUGIN_STAGE_VERSION, PLUGIN_ENTRY_ROUNDS,
+                  abi_key(ctx, 'plugin')]
                  if plugin_files(ctx, False) or has_merged_code else [])
         house = ctx.layout.recomp.parent / 'build/dream-home/houselimit.wxlm'
         if house.is_file():

@@ -431,6 +431,35 @@ class RuntimeAbiTest(unittest.TestCase):
                 catalog.write_text(original.replace(before, after))
                 self.assertNotEqual(self.abi('plugin'), plugin)
 
+    def test_plugin_digest_ignores_only_literal_menu_rows_in_the_catalog(self):
+        catalog, header = self.rt / 'ui_text.c', self.rt / 'ui_text.h'
+        text = 'static const char *const text_en[UI_TEXT_COUNT] = {\n    [UI_SWKBD_OK] = "OK",\n};\n'
+        ids = '    UI_MENU_FIRST,\n    UI_MENU_TITLE = UI_MENU_FIRST,\n    UI_MENU_LAST_ID = UI_MENU_TITLE,\n'
+        catalog.write_text(text)
+        header.write_text(ids)
+        old = self.abi('plugin')
+        catalog.write_text(text.replace('    [UI_SWKBD', '    [UI_MENU_NEW] = "New" " row",\n    [UI_SWKBD'))
+        header.write_text(ids.replace('    UI_MENU_LAST', '    UI_MENU_NEW, UI_MENU_HELP,\n    UI_MENU_LAST'))
+        self.assertEqual(self.abi('plugin'), old)
+        header.write_text(ids.replace('    UI_MENU_LAST', '    UI_SWKBD_NEW,\n    UI_MENU_LAST'))
+        self.assertNotEqual(self.abi('plugin'), old)
+        header.write_text(ids)
+        catalog.write_text(text.replace('    [UI_SWKBD', '    [UI_MENU_NEW] = get_text(),\n    [UI_SWKBD'))
+        self.assertNotEqual(self.abi('plugin'), old)
+
+    def test_plugin_digest_keeps_config_logic_and_non_display_settings(self):
+        cfg = self.rt / 'cfg.c'
+        original = 'static const CfgMeta metas[] = {\n    {"KSPIN_US", "1", "0..100", LIVE},\n};\n'
+        cfg.write_text(original)
+        before, shader = self.abi('plugin'), self.abi('shader')
+        row = '    {"COLOR_BLOOM", "0", "0..100", LIVE},\n'
+        cfg.write_text(original.replace('    {', row + '    {'))
+        self.assertEqual(self.abi('plugin'), before)
+        self.assertNotEqual(self.abi('shader'), shader)
+        for changed in (original.replace('"1"', '"2"'), original + row, original + 'int parser(void);'):
+            cfg.write_text(changed)
+            self.assertNotEqual(self.abi('plugin'), before)
+
     def test_other_shader_sources_and_the_dof_host_still_invalidate(self):
         (self.rt / 'shaders').mkdir()
         for name in ('shaders/new.comp', 'vk_dof.c'):
@@ -1204,6 +1233,20 @@ class LiftKeyTest(unittest.TestCase):
             ini.write_text('[mods]\nmods_order = Other.tkcl|ZGW.tkcl\nmods_disabled = ZGW.tkcl\n', encoding='utf-8')
             self.assertEqual(self.key(), before)
             (mods / 'ZGW.tkcl').write_bytes(b'archive 1, a new version')
+            self.assertNotEqual(self.key(), before)
+
+    def test_plugin_build_uses_the_stage_version_instead_of_unrelated_installer_code(self):
+        folder = self.dest / 'mods' / 'ZGW' / 'exefs'
+        folder.mkdir(parents=True)
+        plugin = folder / 'subsdk9'
+        plugin.write_bytes(b'plugin')
+        with mock.patch.object(steps, 'abi_key', return_value='same'):
+            before = self.key()
+            with mock.patch.object(steps, '__file__', str(self.dest / 'other_steps.py')):
+                self.assertEqual(self.key(), before)
+            with mock.patch.object(steps, 'PLUGIN_STAGE_VERSION', 'changed'):
+                self.assertNotEqual(self.key(), before)
+            plugin.write_bytes(b'edited')
             self.assertNotEqual(self.key(), before)
 
     def test_a_plugin_lifts_on_the_plugin_abi_not_the_whole_runtime(self):
