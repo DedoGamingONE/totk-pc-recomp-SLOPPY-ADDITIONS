@@ -23,19 +23,19 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.7.2
+## What's in 1.7.2.1
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **Eight colour presets.** Try Golden Hour, Cinematic, Noir and five more under *F1 › Colour › User preset*.
-  Setup keeps presets you have edited when you update.
-- **Skin and hair lighting.** With Cel shading off, skin keeps its colour and softer hair highlights follow the
-  strands. *F1 › Lighting* tells you when ZGW's Zelda changes need a restart.
-- **Motion blur.** Link's right arm and the items he holds stay sharp while gliding and diving.
+- **Lulu Preset** is built into *F1 › Color & HDR › Color profile* in SDR. Selecting it also enables FXAA
+  and sets SMAA to High.
+- **Adjust the look** with automatic black point, white balance and midtones, a soft glow around highlights
+  and a limit on sharpening. The HUD keeps its original colours.
 
 <details>
 <summary><b>Earlier releases</b></summary>
 
+- **[1.7.2](CHANGELOG.md#172--2026-12-20)** added eight colour looks, softer hair highlights and a motion blur fix for gliding.
 - **[1.7.1](CHANGELOG.md#171--2026-12-20)** added Autobuild share codes, Switch controller fixes, community translations and individual HUD switches.
 - **[1.7.0](CHANGELOG.md#170--2026-12-19)**: armour sets on one key, time and weather from the menu, a 1440p texture pack copy, a first-person hotkey and faster starts.
 - **[1.6.0](CHANGELOG.md#160--2026-12-18)**: a new 16-page settings menu with **Find a setting**, a save editor in the companion, travel to map stamps and experimental ray tracing.
@@ -55,7 +55,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Lighting → Hardware ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 1.7.2 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.2/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 1.7.2.1 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.2.1/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
 Press **Ctrl+F** to search across all 17 pages.
 
@@ -178,7 +178,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.7.2](#whats-in-172) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.7.2.1](#whats-in-1721) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
