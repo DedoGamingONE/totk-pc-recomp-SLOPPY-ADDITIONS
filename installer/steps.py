@@ -1966,6 +1966,29 @@ def cheats_status(ctx):
     return ctx.dest / 'build-cache' / 'cheats.status'
 
 
+PLUGIN_MARKER = '\n# Mod plugins (tools/exefs_plugins.py)\n'
+
+
+def service_patches(ctx, patches):
+    """Combine the current patches with the previous run's plugin block for gen.py --pre-init-plugins, so main keeps
+    its lift cache and compiled objects across the service build. Returns (path, True) when a previous plugin block
+    exists, else (patches, False)."""
+    prev = ctx.temp / 'patches-plugins.txt'
+    if not prev.is_file():
+        return patches, False
+    try:
+        text = prev.read_text(encoding='utf-8')
+    except OSError:
+        return patches, False
+    _, sep, suffix = text.partition(PLUGIN_MARKER)
+    if not sep or not suffix.strip():
+        return patches, False
+    out = ctx.temp / 'patches-service.txt'
+    out.write_text(Path(patches).read_text(encoding='utf-8').rstrip('\n') + '\n' + PLUGIN_MARKER + suffix,
+                   encoding='utf-8')
+    return out, True
+
+
 class Lift(Step):
     id = 'lift'
     transient = True
@@ -2075,13 +2098,23 @@ class Lift(Step):
         lift_plugins = []
         if plugins:
             listed = ['--plugins', ','.join(str(f) for f in plugins)]
+            # Reuse the previous plugin block for main during the service build (gen.py --pre-init-plugins) so main's
+            # chunks keep their lift cache and compiled objects instead of stripping hooks for Pass 1 and putting them
+            # back in Pass 2. If the stale plugin block no longer parses against the current patches, fall back cleanly
+            # to lifting Pass 1 from patches alone.
+            seed_base, pre_init = service_patches(ctx, patches)
             # An init that calls into main where the lift has no function start crashes its service run; the tool
             # names those addresses (--entries-out), and one more lift with them as `entry` lines lets the init go on
             # (Zonai Fieldworks calls the second word of a 1.4.3 function). Each round adds what the last one found.
-            lift_patches, found = patches, []
+            lift_patches, found = seed_base, []
             for _ in range(PLUGIN_ENTRY_ROUNDS):
-                code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', lift_patches] + listed,
-                                     parse)
+                extra_args = ['--pre-init-plugins'] if pre_init else []
+                code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
+                                     args + ['--patches', lift_patches] + listed + extra_args, parse)
+                if code and pre_init:
+                    pre_init, seed_base, lift_patches, found = False, patches, patches, []
+                    code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
+                                         args + ['--patches', lift_patches] + listed, parse)
                 if not code:
                     linked[0] = False
                     rep.progress('lift', 'plugins_compile', force=True)
@@ -2094,9 +2127,14 @@ class Lift(Step):
                         replace_file(dll, ctx.temp / 'build' / dll.name)
                     entries_file = ctx.temp / 'plugin-entries.txt'
                     entries_file.unlink(missing_ok=True)
+                    exefs_patches = patches
+                    if found:
+                        exefs_patches = ctx.temp / 'patches-entries-base.txt'
+                        exefs_patches.write_text(Path(patches).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
+                                                 encoding='utf-8')
                     code, log = run_tool(ctx, 'lift', layout.tools / 'exefs_plugins.py', [
                         '--exe', ctx.temp / 'build' / ('totk' + EXE), '--out', ctx.temp / 'plugins', '--mods',
-                        ctx.dest / 'mods', '--exefs', ctx.dest / 'exefs', '--patches', lift_patches,
+                        ctx.dest / 'mods', '--exefs', ctx.dest / 'exefs', '--patches', exefs_patches,
                         '--patches-out', ctx.temp / 'patches-plugins.txt', '--status', plugins_status(ctx),
                         '--entries-out', entries_file])
                     # exit 1 with a status file: refused plugins, their reasons in it; the rest goes on
@@ -2110,7 +2148,7 @@ class Lift(Step):
                     break
                 found += new
                 lift_patches = ctx.temp / 'patches-entries.txt'
-                lift_patches.write_text(Path(patches).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
+                lift_patches.write_text(Path(seed_base).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
                                         encoding='utf-8')
             if code:
                 drop([plugins_status(ctx)])

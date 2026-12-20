@@ -460,13 +460,19 @@ class RuntimeAbiTest(unittest.TestCase):
             cfg.write_text(changed)
             self.assertNotEqual(self.abi('plugin'), before)
 
-    def test_other_shader_sources_and_the_dof_host_still_invalidate(self):
+    def test_post_processing_shaders_and_passes_keep_the_shader_digest(self):
         (self.rt / 'shaders').mkdir()
-        for name in ('shaders/new.comp', 'vk_dof.c'):
+        old = self.abi('shader')
+        for name in ('shaders/new.comp', 'shaders/cel_off.glsl', 'vk_dof.c', 'vk_ssrt.c', 'vk_matlayer.c',
+                     'vk_exec_draw.c'):
             with self.subTest(name=name):
-                old = self.abi('shader')
                 (self.rt / name).write_text('new')
-                self.assertNotEqual(self.abi('shader'), old)
+                self.assertEqual(self.abi('shader'), old)
+        for name in ('vk_cel.c', 'vk_device.c', 'vk_hwrt.c', 'vk_rt_shader.c'):
+            with self.subTest(name=name):
+                before = self.abi('shader')
+                (self.rt / name).write_text('changed')
+                self.assertNotEqual(self.abi('shader'), before)
 
     def test_a_pipeline_change_moves_the_shader_digest_only(self):
         shader, plugin = self.abi('shader'), self.abi('plugin')
@@ -1528,6 +1534,70 @@ class LiftRunTest(unittest.TestCase):
         self.assertNotIn('--plugins', self.calls[-2][1])
         self.assertFalse(steps.plugins_status(self.ctx).is_file())
         self.assertIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
+
+    def test_plugin_stage_reuses_previous_plugin_block_with_pre_init_flag(self):
+        self.plugin_setup('plugin')
+        (self.ctx.temp / 'patches-plugins.txt').write_text(
+            'old base\n' + steps.PLUGIN_MARKER + 'set mod_1 TOTK_MODPATCH_1 0 ordered\nentry main 1000\n',
+            encoding='utf-8')
+        steps.Lift().run(self.ctx)
+        first, exefs, last = self.calls[1][1], self.calls[3][1], self.calls[4][1]
+        self.assertIn('--pre-init-plugins', first)
+        self.assertEqual(first[first.index('--patches') + 1], str(self.ctx.temp / 'patches-service.txt'))
+        self.assertIn('entry main 1000', (self.ctx.temp / 'patches-service.txt').read_text(encoding='utf-8'))
+        # exefs_plugins.py still receives the plain patches-exefs.txt, not the stale plugin block
+        self.assertEqual(exefs[exefs.index('--patches') + 1], str(self.ctx.temp / 'patches-exefs.txt'))
+        self.assertNotIn('--pre-init-plugins', last)
+
+    def test_plugin_stage_falls_back_when_stale_plugin_block_fails_gen(self):
+        self.plugin_setup('plugin')
+        (self.ctx.temp / 'patches-plugins.txt').write_text(
+            'old base\n' + steps.PLUGIN_MARKER + 'stale line\n', encoding='utf-8')
+        orig = steps.run_tool
+
+        def fail_pre_init(ctx, step, script, args, parse=None, cwd=None):
+            if Path(script).name == 'gen.py' and '--pre-init-plugins' in [str(a) for a in args]:
+                self.calls.append(('gen.py --pre-init-plugins', [str(a) for a in args]))
+                log = ctx.temp / 'tool.log'
+                log.write_text('stale')
+                return 1, log
+            return orig(ctx, step, script, args, parse, cwd)
+
+        steps.run_tool = fail_pre_init
+        steps.Lift().run(self.ctx)
+        self.assertEqual(self.calls[1][0], 'gen.py --pre-init-plugins')
+        self.assertEqual(self.calls[2][0], 'gen.py')
+        self.assertNotIn('--pre-init-plugins', self.calls[2][1])
+        self.assertEqual(self.calls[2][1][self.calls[2][1].index('--patches') + 1],
+                         str(self.ctx.temp / 'patches-exefs.txt'))
+
+    def test_for_pre_init_plugins_keeps_main_and_drops_plugin_post_init_state(self):
+        sys.path.insert(0, str(ROOT / 'recomp'))
+        import patches as rpatches
+        mods = [('main', 0x7000000000, 0x1000000), ('plugin0', 0x7100000000, 0x100000)]
+        text = '\n'.join([
+            'set mod_1 TOTK_MODPATCH_1 0 ordered',
+            'plugin mod_1 plugin0 deadbeef "plugin0.img"',
+            'expect mod_1 main 100 11111111 22222222',
+            'site mod_1 main 100 11111111 @call:plugin0+c000 11111111',
+            'site mod_1 plugin0 200 11111111 22222222',
+            'orig mod_1 plugin0 c040 main 100',
+            'stub plugin0 c000',
+            'seed plugin0 1000 c000',
+            'entry main 104',
+        ]) + '\n'
+        pfile = self.ctx.temp / 'preinit-test.txt'
+        pfile.write_text(text, encoding='utf-8')
+        tbl = rpatches.load(pfile, mods)
+        tbl.for_pre_init_plugins({'plugin0'})
+        self.assertEqual(tbl.plugins, {})
+        self.assertEqual(tbl.origs_for('main', 0x7000000000), {0x7000000100})
+        self.assertEqual(tbl.orig_entries('plugin0', dict((m, b) for m, b, _ in mods)), {})
+        self.assertIn(0x7000000100, tbl.for_module('main', 0x7000000000))
+        self.assertEqual(tbl.for_module('plugin0', 0x7100000000), {})
+        self.assertEqual(tbl.entries.get('main'), {0x104})
+        self.assertNotIn('plugin0', tbl.entries)
+        self.assertNotIn('RT_PLUGIN_COUNT', rpatches.header_text(tbl, 'TEST'))
 
 
 class CompileKeyTest(unittest.TestCase):

@@ -152,6 +152,7 @@ class Table:
         #  'seeds': {offset}, 'origs': {trampoline offset: (function module, function offset)},
         #  'tramps': {trampoline offset: (slot offset, callback offset)}}}; empty without plugin lines
         self.plugins = plugins or {}
+        self.pre_init_origs = {}   # {module: {function offset}}: kept by for_pre_init_plugins for main's orig copies
         self.codes = {}            # {module: {offset: [(set index, new word, old word)]}}: `code` lines
         self.bases = {}            # {module: base} of the layout load() read
 
@@ -166,9 +167,25 @@ class Table:
         """{absolute address: [(set index, new word)]} of module name's `code` words, in file order."""
         return {base + o: [(k, new) for k, new, _ in alts] for o, alts in self.codes.get(name, {}).items()}
 
+    def for_pre_init_plugins(self, names):
+        """Drop plugin post-init state (images, stubs, seeds, trampolines, expect writes and patches on plugin modules)
+        while keeping the game modules' patch sites, codes, entries and orig copies. Used by gen.py --pre-init-plugins
+        during the plugin service run so main's chunks stay identical to the final lift and do not lift or compile
+        twice on updates."""
+        for p in self.plugins.values():
+            for fm, fo in p['origs'].values():
+                self.pre_init_origs.setdefault(fm, set()).add(fo)
+        self.plugins.clear()
+        for name in names:
+            self.sites.pop(name, None)
+            self.codes.pop(name, None)
+            self.spins.pop(name, None)
+            self.entries.pop(name, None)
+
     def origs_for(self, name, base):
         """The absolute addresses of module name's functions that a plugin's `orig` line copies."""
         originals = {base + fo for p in self.plugins.values() for fm, fo in p['origs'].values() if fm == name}
+        originals.update(base + fo for fo in self.pre_init_origs.get(name, ()))
         if name == 'main':
             originals.update(self.house_originals)
         return originals
