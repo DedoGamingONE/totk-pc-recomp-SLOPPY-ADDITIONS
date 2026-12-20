@@ -75,6 +75,18 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+## 1.7.2.1 — 2026-12-20
+
+In short: Lulu Preset brings automatic colour correction, soft bloom and controlled sharpening to SDR, with separate controls for each effect.
+
+Highlights:
+
+- **Choose Lulu Preset** under *F1 › Color & HDR › Color profile* in SDR. No preset file is needed.
+- **Automatic colour correction** adjusts shadows, white balance and midtones as the scene changes. Set how quickly it adapts.
+- **Bloom** adds a soft glow to bright areas. Adjust the strength, threshold and width without affecting the HUD.
+- **Clarity limit** keeps sharpening from drawing bright or dark outlines along edges.
+- **Anti-aliasing** switches to FXAA and High SMAA when you select Lulu Preset.
+
 - **Lulu Preset** adds automatic colour correction, soft bloom and limited sharpening in SDR.
   Choose it under *F1 › Color & HDR › Color profile*. It also enables FXAA and sets SMAA to High.
   You can adjust the black point, white balance, midtones, bloom and sharpening limit separately.
