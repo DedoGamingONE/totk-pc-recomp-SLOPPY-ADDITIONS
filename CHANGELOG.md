@@ -75,6 +75,18 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+## 1.7.2 — 2026-12-20
+
+In short: Choose from eight colour presets, see more natural skin and hair with Cel shading off, and keep Link’s right arm sharp while gliding.
+
+Highlights:
+
+- **Eight colour presets** range from Golden Hour to Noir. Pick one under *F1 › Colour › User preset*. Setup keeps your saved edits when you update.
+- **Skin keeps its own colour** with Cel shading off. Light scattering through blue-grey or grey-green skin no longer turns it brown.
+- **Hair looks less glossy** with Cel shading off. Highlights follow the strands and backlighting picks up the hair colour.
+- **Motion blur** leaves Link's right arm, hand and held items sharp while gliding and diving.
+- **A restart reminder** appears under *F1 › Lighting › Cel shading* when ZGW's Zelda changes are waiting for a restart.
+
 - **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
   Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
   saved over is kept when Setup updates.
@@ -83,6 +95,8 @@ The latest setup includes the features below. Each dated entry records what chan
   its highlights follow the strands painted in its texture, and light glows through it in its own colour.
 - **Motion blur keeps the right arm sharp while gliding and diving:** the arm and hand, and items held in it, are
   left out of the blur like the rest of Link.
+- **Cel shading switches immediately.** The ZGW patch for Zelda loads at startup. The Lighting tab now shows
+  when you need to restart for that patch to take effect.
 
 ## 1.7.1 — 2026-12-20
 
