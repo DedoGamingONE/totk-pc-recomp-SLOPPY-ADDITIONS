@@ -75,6 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Motion blur keeps the right arm sharp while gliding and diving:** the arm and hand, and items held in it, are
+  left out of the blur like the rest of Link.
+
 ## 1.7.1 — 2026-12-20
 
 In short: Autobuild share codes, Switch controller rumble and gyro fixes, menu translations anyone can write, HUD and lens flare switches, and sky biomes.
