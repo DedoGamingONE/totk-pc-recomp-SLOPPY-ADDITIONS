@@ -55,8 +55,10 @@ the only light it could reflect is the sun. With cel shading off the eye also da
   [pipeline.md](pipeline.md)). Hair and nails share the eyes' full smoothness, so the smoothness cannot tell them
   apart. Checked on the ZGW player model and on a Hateno villager; `eye_light_debug = 1` paints the pixels it
   takes for eyes in magenta.
-- **Where it runs:** a row of the scene stage after the placed lights (`vk_eyelight.c`, `eye_light.comp`), so the
-  face's light it reads already holds the ambient occlusion, the ray tracing and the placed lights.
+- **Where it runs:** a row of the scene stage after the placed lights (`vk_eyelight.c`, `eye_light.comp` and
+  `eye_light_apply.comp`), so the light it reads already holds the ambient occlusion, the ray tracing and the placed
+  lights. It measures the face's light from diffuse non-metallic skin or cloth around the eye, falling back to the
+  eye's own bright sclera and iris on outfits with glossy or non-skin faces (such as slime or metallic helmets).
 - **Cost:** 0.04 ms on an RTX 4090 at a 1600x900 scene (the pipeline profiler's *Eye light* row).
 - **Caveats:** nothing with hardware MSAA (the scene colour must be single-sample). The character view of the
   inventory is not part of the scene stage and is unchanged. Enemies and animals were not checked.

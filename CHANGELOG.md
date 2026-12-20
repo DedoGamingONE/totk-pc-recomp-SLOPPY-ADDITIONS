@@ -75,6 +75,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
+
 ## 1.7.3 — 2026-12-20
 
 In short: A reorganised 21-page menu adds Inventory+, Materials, Quality of life and Companion tabs, and Cel shading off stops popping in and flickering.
