@@ -8,7 +8,7 @@
 // that way the strength sets (the shutter time), capped at a length, so a fast turn smears and a slow pan stays sharp.
 //
 // A character the camera follows stands still on the screen while the world behind moves, and the camera's motion
-// says nothing about that: pixels of the characters' object classes (G-buffer slot 0, green 125 and 253) are left as
+// says nothing about that: pixels of the characters' object classes (G-buffer slot 0, green 125, 160 and 253) are left as
 // they are and are not taken as taps by their surroundings, so Link stays sharp in front of a blurred ground.
 layout(local_size_x = 8, local_size_y = 8) in;
 
@@ -37,7 +37,8 @@ float ign(vec2 px) {
 bool character(ivec2 p) {
     if (pc.cfg.y < 0.5) return false;
     int g = int(texelFetch(u_class, p, 0).g * 255.0 + 0.5);
-    return g == 125 || g == 253;
+    // During a dive the right forearm and hand use the held-item class (160), even with empty hands.
+    return g == 125 || g == 160 || g == 253;
 }
 
 void main() {

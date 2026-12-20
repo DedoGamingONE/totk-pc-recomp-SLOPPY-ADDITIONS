@@ -78,6 +78,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
   Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
   saved over is kept when Setup updates.
+- **Motion blur keeps the right arm sharp while gliding and diving:** the arm and hand, and items held in it, are
+  left out of the blur like the rest of Link.
 
 ## 1.7.1 — 2026-12-20
 
