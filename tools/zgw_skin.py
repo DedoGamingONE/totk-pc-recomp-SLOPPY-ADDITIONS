@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -527,10 +528,57 @@ def write_material_maps(src: Path, patch: Path, maps: Path) -> None:
           f"{stats.get('mark_ids', 0)} outfit marks, {stats.get('map_ids', 0)} mapped outfit textures")
 
 
+TEXTURE_INDEX = ".zgw-textures.json"
+
+
+def texture_keys(src, size, groups, shape, quality, encoder):
+    """The skin colours and normals share masks from the first albedo. Every face can use the
+    first head and the left eye (teeth_mask and eye_white). Include those three even on a
+    single-file rebuild so that changing a reference cannot leave stale colours behind."""
+    def digest(path):
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    inputs = {p.name: digest(p) for p in src.glob("ZeldaV3_*.txtg")}
+    shared = [inputs.get(name) for name in (f"{SKIN}_Alb.0.txtg", "ZeldaV3_Head_Alb.0.txtg",
+                                            "ZeldaV3_Eyeball_L_Alb.0.txtg")]
+    tools = [digest(p) for p in (__file__, txtg.__file__, imgops.__file__, zgw_eyes.__file__, encoder)]
+    recipe = json.dumps([size, groups, shape, quality, tools, shared, np.__version__, sys.version]).encode()
+    return {name: hashlib.sha256(recipe + value.encode()).hexdigest() for name, value in inputs.items()}
+
+
+def reuse_textures(previous, out, keys):
+    """Copy verified outputs into the fresh patch. Only source filenames can name a file to read or write."""
+    try:
+        index = json.loads((previous / TEXTURE_INDEX).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    reused = set()
+    if isinstance(index, dict):
+        for name, key in keys.items():
+            entry = index.get(name)
+            if not isinstance(entry, list) or len(entry) != 2 or entry[0] != key:
+                continue
+            try:
+                data = (previous / "romfs" / "TexToGo" / name).read_bytes()
+            except OSError:
+                continue
+            if hashlib.sha256(data).hexdigest() == entry[1]:
+                (out / name).write_bytes(data)
+                reused.add(name)
+    return reused
+
+
+def save_texture_index(patch, out, keys):
+    index = {name: [key, hashlib.sha256((out / name).read_bytes()).hexdigest()]
+             for name, key in keys.items() if (out / name).is_file()}
+    (patch / TEXTURE_INDEX).write_text(json.dumps(index, sort_keys=True), encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
+    ap.add_argument("--previous", type=Path, help="reuse textures from the previous Setup patch")
     ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
                     help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
                          "at 4x, 18 the face models' shading, 19 the material maps (default: all)")
@@ -545,7 +593,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.astcenc:
         os.environ["ASTCENC"] = a.astcenc
-    txtg.find_astcenc()
+    encoder = txtg.find_astcenc()
     src = Path(a.zgw) / "romfs" / "TexToGo"
     alb0 = src / f"{SKIN}_Alb.0.txtg"
     if not alb0.is_file():
@@ -596,6 +644,12 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(a.out) / "romfs" / "TexToGo"
     out.mkdir(parents=True, exist_ok=True)
 
+    reused = set()
+    if a.previous is not None:
+        keys = texture_keys(src, a.size, groups, a.shape, a.quality, encoder)
+        reused = reuse_textures(a.previous, out, keys)
+        print(f"  reused {len(reused)} encoded textures")
+
     def albedo(path: Path) -> str:
         t = txtg.Txtg.parse(path.read_bytes())
         img = txtg.decode(t)
@@ -614,11 +668,11 @@ def main(argv: list[str] | None = None) -> int:
 
     albs = sorted(src.glob(f"{SKIN}_Alb.*.txtg")) + sorted(src.glob(f"{SKIN}_Red_Alb.txtg"))
     with ThreadPoolExecutor(a.jobs) as ex:
-        for r in ex.map(albedo, albs):
+        for r in ex.map(albedo, (p for p in albs if p.name not in reused)):
             print("  " + (r if ":" in r else "wrote " + r))
 
     nrm = src / f"{SKIN}_Nrm.txtg"
-    if nrm.is_file():
+    if nrm.is_file() and nrm.name not in reused:
         t = txtg.Txtg.parse(nrm.read_bytes())
         shapes = [(masks[g], GROUPS[g][4]) for g in masks] if a.shape > 0 else []
         xy = normal_map(t, a.size, shapes, a.shape)
@@ -626,7 +680,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  wrote", nrm.name)
     for name in (f"{SKIN}_AO.txtg", f"{SKIN}_Spm.txtg"):
         p = src / name
-        if not p.is_file():
+        if not p.is_file() or name in reused:
             continue
         t = txtg.Txtg.parse(p.read_bytes())
         if t.kind[0] != "bc4":
@@ -638,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  wrote", name)
     red = src / BLUSH[2]
     face_red = None   # the blush mask once its hatching is filled, for the face pass to enlarge
-    if BLUSH[0] in groups and red.is_file():
+    if BLUSH[0] in groups and red.is_file() and red.name not in reused:
         t = txtg.Txtg.parse(red.read_bytes())
         img = txtg.decode(t)
         if img.shape[:2] == (512, 512) and img.ndim == 3:
@@ -696,7 +750,7 @@ def main(argv: list[str] | None = None) -> int:
             heads += [p for p in (red, src / FACE_AO[0]) if p.is_file()]
         print(f"  {FACE[0]} {FACE[1]}: {len(heads)} maps")
         with ThreadPoolExecutor(a.jobs) as ex:
-            for r in ex.map(face, heads):
+            for r in ex.map(face, (p for p in heads if p.name not in reused)):
                 print("    " + r)
 
     if EYES[0] in groups:
@@ -712,13 +766,13 @@ def main(argv: list[str] | None = None) -> int:
         eyes = sorted(p for side in "LR" for p in src.glob(f"ZeldaV3_Eyeball_{side}_Alb.*.txtg"))
         print(f"  {EYES[0]} {EYES[1]}: {len(eyes)} maps")
         with ThreadPoolExecutor(a.jobs) as ex:
-            for r in ex.map(eye, eyes):
+            for r in ex.map(eye, (p for p in eyes if p.name not in reused)):
                 print("    " + r)
 
     if NAILS[0] in groups:
         for part in ("Upper", "Lower"):
             p = src / f"ZeldaV3_RaulSkinNail{part}_Nrm.txtg"
-            if not p.is_file():
+            if not p.is_file() or p.name in reused:
                 continue
             t = txtg.Txtg.parse(p.read_bytes())
             if t.kind[0] != "bc5":
@@ -752,6 +806,8 @@ def main(argv: list[str] | None = None) -> int:
         for r in ex.map(add_mips, rest):
             if r:
                 print("  " + r)
+    if a.previous is not None:
+        save_texture_index(Path(a.out), out, keys)
     if FACE_SHAPE[0] in groups:
         n = zgw_face.write_faces(Path(a.zgw) / "romfs" / "Model", Path(a.out) / "romfs" / "Model", a.face_share,
                                  log=lambda line: print("  " + line))
