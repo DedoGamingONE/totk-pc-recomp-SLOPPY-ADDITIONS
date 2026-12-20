@@ -75,6 +75,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- Armor sets save and wear outfits with pieces past the first 150 of the armour list, which ZGW's longer list reaches. Saving with no armour worn keeps the set as it was.
 - With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
 - With Cel shading off and ZGW, hair no longer shows dark grey streaks along its shine.
 
