@@ -75,6 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Companion Builds tab lists every checked build:** each build posted in the Discord server's `#autobuild-codes`
+  shows in the tab a few minutes after the bot accepts its code, the ones staff marked Featured first. Before, the tab
+  stayed empty until staff featured a post.
 - **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
   Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
   saved over is kept when Setup updates.
