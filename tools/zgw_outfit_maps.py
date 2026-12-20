@@ -411,10 +411,25 @@ def gerudo_map(base: str, alb: np.ndarray) -> np.ndarray:
         heels = (x > 0.82 * r.shape[1]) & (y > 0.86 * r.shape[0])
         kind[shoes | heels] = KIND_ID['leather']
         gold[heels] = False
-    kind[gold] = KIND_ID['metal']
+        # The inner side faces of the top collapse onto lines in the 512-square UV layout.
+        # Cover the gold-facing edges by two texels so filtering cannot stripe the rim.
+        rim = [(362, 349), (361, 363), (362, 375), (365, 387), (367, 396), (370, 400),
+               (330, 400), (323, 402), (323, 406), (325, 410), (330, 414), (339, 425),
+               (345, 431), (355, 438), (340, 446), (331, 453), (321, 457)]
+        for (u, v), (end_u, end_v) in zip(rim, rim[1:]):
+            dx, dy = end_u - u, end_v - v
+            left, right = min(u, end_u) - 3, max(u, end_u) + 3
+            top, bottom = min(v, end_v) - 3, max(v, end_v) + 3
+            patch = gold[top:bottom, left:right]
+            iy, ix = np.indices(patch.shape)
+            a, b = ix + left + 0.5 - u, iy + top + 0.5 - v
+            t = np.clip((a * dx + b * dy) / (dx * dx + dy * dy), 0, 1)
+            patch |= (a - t * dx)**2 + (b - t * dy)**2 <= 4
+    # The game filters the map. A red transition from cloth (1) to metal (4) would
+    # decode as leather (2) and silk (3). Alpha selects the flat metal mark instead.
     px = np.zeros((*r.shape, 4), np.uint8)
     px[..., 0] = np.rint(kind.astype(np.float32) * (255.0 / 31.0)).astype(np.uint8)
-    px[..., 3] = 255
+    px[..., 3] = np.where(gold, 0, 255)
     return px
 
 
@@ -480,6 +495,7 @@ def make(tex_dirs: list[Path], out: Path) -> dict[str, int]:
             tga_name = f'outfit-{base[:-4]}.tga'
             if trim is not None:
                 pixels = gerudo_map(base, trim)
+                mark_lines.extend(f'{cid} metal 0' for cid in ids)
             else:
                 alb = _read_alb(files[0], MAP_N) if spm2 is not None else None
                 pixels = build_map(bkind, regions, spm2, alb)

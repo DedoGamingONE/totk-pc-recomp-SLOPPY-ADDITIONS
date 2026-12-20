@@ -538,18 +538,22 @@ class FaceModels(unittest.TestCase):
 class MaterialMaps(unittest.TestCase):
     def test_gerudo_trim_and_shoes(self):
         import zgw_outfit_maps as outfits
-        alb = np.full((100, 100, 3), [25, 23, 25], dtype=np.float32)
-        alb[10, 10] = alb[90, 95] = [121, 92, 25]
+        alb = np.full((512, 512, 3), [25, 23, 25], dtype=np.float32)
+        alb[10, 10] = alb[460, 480] = [121, 92, 25]
         alb[12, 12] = [32, 45, 80]
         cloth = outfits.gerudo_map('Armor_115_Cloth_Alb', alb)
         accs = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
         for px in (cloth, accs):
-            self.assertEqual(px[10, 10, 0], round(4 * 255 / 31))  # gold
+            self.assertEqual(px[10, 10, 3], 0)  # gold selects the metal mark
+            self.assertEqual(px[10, 11, 3], 255)
+            self.assertEqual(px[10, 10, 0], px[10, 11, 0])  # filtering cannot invent silk at the border
             self.assertEqual(px[12, 12, 0], round(1 * 255 / 31))  # blue inlay
             self.assertEqual(px[50, 50, 0], round(1 * 255 / 31))  # fabric
-        self.assertEqual(cloth[90, 10, 0], round(2 * 255 / 31))  # shoe
-        self.assertEqual(cloth[90, 95, 0], round(2 * 255 / 31))  # heel
-        self.assertEqual(accs[90, 95, 0], round(4 * 255 / 31))  # separate accessory sheet
+        self.assertEqual(cloth[460, 10, 0], round(2 * 255 / 31))  # shoe
+        self.assertEqual(cloth[460, 480, 0], round(2 * 255 / 31))  # heel
+        self.assertEqual(cloth[460, 480, 3], 255)
+        self.assertEqual(accs[460, 480, 3], 0)  # separate accessory sheet
+        self.assertTrue((cloth[399:401, 330:370, 3] == 0).all())  # continuous inner seam
 
     def test_setup_writes_outfits_and_prefers_patch_textures(self):
         import matl_index
