@@ -75,6 +75,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- DLSS and FSR below native (Quality, Balanced, Performance) are much sharper: the game's own FXAA no longer blurs
+  the picture before the upscaler gets it, and FXAA off now works in those modes too.
 - With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
 - With Cel shading off and ZGW, hair no longer shows dark grey streaks along its shine.
 
