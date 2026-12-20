@@ -78,6 +78,42 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Companion Builds tab lists every checked build:** each build posted in the Discord server's `#autobuild-codes`
   shows in the tab a few minutes after the bot accepts its code, the ones staff marked Featured first. Before, the tab
   stayed empty until staff featured a post.
+- **Companion file windows on Linux** open the desktop's own dialog (zenity, or kdialog on KDE) before Tk, so they
+  work on Wayland without XWayland. When none can open, the Saves, Mods and ZGW wiki pages now ask for the path as
+  text too, as the map already did.
+- Armor sets save and wear outfits with pieces past the first 150 of the armour list, which ZGW's longer list reaches. Saving with no armour worn keeps the set as it was.
+- With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
+- With Cel shading off and ZGW, hair no longer shows dark grey streaks along its shine.
+- With ZGW and Cel shading off, outfits no longer keep loading and the Blood Moon no longer repeats without a texture
+  pack. The game now grows its texture memory for the larger Zelda textures of the recomp no-cel-shading changes (#318).
+
+## 1.7.2.1 — 2026-12-20
+
+In short: Lulu Preset brings automatic colour correction, soft bloom and controlled sharpening to SDR, with separate controls for each effect.
+
+Highlights:
+
+- **Choose Lulu Preset** under *F1 › Color & HDR › Color profile* in SDR. No preset file is needed.
+- **Automatic colour correction** adjusts shadows, white balance and midtones as the scene changes. Set how quickly it adapts.
+- **Bloom** adds a soft glow to bright areas. Adjust the strength, threshold and width without affecting the HUD.
+- **Clarity limit** keeps sharpening from drawing bright or dark outlines along edges.
+- **Anti-aliasing** switches to FXAA and High SMAA when you select Lulu Preset.
+
+- **Lulu Preset** adds automatic colour correction, soft bloom and limited sharpening in SDR.
+  Choose it under *F1 › Color & HDR › Color profile*. It also enables FXAA and sets SMAA to High.
+  You can adjust the black point, white balance, midtones, bloom and sharpening limit separately.
+
+## 1.7.2 — 2026-12-20
+
+In short: Choose from eight colour presets, see more natural skin and hair with Cel shading off, and keep Link’s right arm sharp while gliding.
+
+Highlights:
+
+- **Eight colour presets** range from Golden Hour to Noir. Pick one under *F1 › Colour › User preset*. Setup keeps your saved edits when you update.
+- **Skin keeps its own colour** with Cel shading off. Light scattering through blue-grey or grey-green skin no longer turns it brown.
+- **Hair looks less glossy** with Cel shading off. Highlights follow the strands and backlighting picks up the hair colour.
+- **Motion blur** leaves Link's right arm, hand and held items sharp while gliding and diving.
+- **A restart reminder** appears under *F1 › Lighting › Cel shading* when ZGW's Zelda changes are waiting for a restart.
 - **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
   Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
   saved over is kept when Setup updates.
@@ -86,6 +122,8 @@ The latest setup includes the features below. Each dated entry records what chan
   its highlights follow the strands painted in its texture, and light glows through it in its own colour.
 - **Motion blur keeps the right arm sharp while gliding and diving:** the arm and hand, and items held in it, are
   left out of the blur like the rest of Link.
+- **Cel shading switches immediately.** The ZGW patch for Zelda loads at startup. The Lighting tab now shows
+  when you need to restart for that patch to take effect.
 
 ## 1.7.1 — 2026-12-20
 

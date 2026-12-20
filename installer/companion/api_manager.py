@@ -1,5 +1,7 @@
 """The save manager's calls (manager.py does the work). Every write answers 409 with the reason when it is refused, so
 the page can say "close the game first" and change nothing."""
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -65,6 +67,9 @@ def _guard(fn):
 @route('POST', '/api/pick')
 def _pick(app, query, body):
     kind = (body or {}).get('kind') if (body or {}).get('kind') in PICK_KINDS else 'zip'
+    native = native_pick(kind)
+    if native is not None:
+        return 200, native
     py = Path(sys.executable)
     if py.name.lower() == 'pythonw.exe':
         py = py.with_name('python.exe') if py.with_name('python.exe').is_file() else py
@@ -81,6 +86,57 @@ def _pick(app, query, body):
 
 
 PICK_KINDS = ('folder', 'mod', 'romfs', 'zgw', 'zgwtkcl', 'mapstate', 'zgwapp')
+
+# The Linux desktop's own file dialogs, tried before Tk: they open on Wayland without XWayland, follow the desktop's
+# theme and bookmarks, and need nothing from the AppImage. Per kind: title, a folder or not, the file filter.
+NATIVE_KINDS = {
+    'folder': ('Pick the save folder (Ryujinx, yuzu, Eden, JKSV or Checkpoint)', True, None),
+    'romfs': ('Choose the vanilla romfs folder with index.json and romfs.bin', True, None),
+    'zgw': ('Choose the romfs folder inside the ZGW mod', True, None),
+    'zgwtkcl': ('Choose the ZGW .tkcl file (as TKMM packs it)', False, ('TKMM mod', '*.tkcl *.TKCL')),
+    'mapstate': ("Choose the old map's map-progress.json", False, ('Old map state', '*.json')),
+    'zgwapp': ('Choose the ZGW app (its .exe, or app.asar from an installed copy)', False,
+               ('ZGW app', '*.exe *.asar *.7z')),
+    'mod': ('Pick a mod archive', False, ('Mod archive', '*.zip *.7z *.rar *.tkcl')),
+    'zip': ('Pick a save .zip', False, ('Zip archive', '*.zip')),
+}
+
+
+def native_dialogs(kind):
+    """The command lines of the desktop's file dialogs for kind, in the order to try them: kdialog first on KDE,
+    zenity first elsewhere. Empty off Linux or when neither is installed."""
+    if not sys.platform.startswith('linux'):
+        return []
+    title, folder, flt = NATIVE_KINDS[kind]
+    home = str(Path.home())
+    found = []
+    zenity = shutil.which('zenity')
+    if zenity:
+        cmd = [zenity, '--file-selection', '--title', title]
+        cmd += ['--directory'] if folder else ['--file-filter', f'{flt[0]} | {flt[1]}', '--file-filter', 'All files | *']
+        found.append(cmd)
+    kdialog = shutil.which('kdialog')
+    if kdialog:
+        cmd = [kdialog, '--title', title]
+        cmd += ['--getexistingdirectory', home] if folder else ['--getopenfilename', home, f'{flt[1]}|{flt[0]}']
+        found.insert(0, cmd) if 'KDE' in os.environ.get('XDG_CURRENT_DESKTOP', '').upper() else found.append(cmd)
+    return found
+
+
+def native_pick(kind):
+    """The reply from the first desktop dialog that opens: the path, or None when the player cancelled (both
+    dialogs exit 1 then; zenity also prints GTK warnings on a normal cancel, so only a display error on stderr marks
+    a dialog that never opened). None when no dialog could open, so Tk is tried next."""
+    for cmd in native_dialogs(kind):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0:
+            return {'path': r.stdout.strip() or None}
+        if r.returncode == 1 and 'display' not in r.stderr.lower():
+            return {'path': None}
+    return None
 
 
 def picker_error(stderr):

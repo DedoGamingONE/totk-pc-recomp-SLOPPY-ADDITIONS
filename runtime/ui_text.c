@@ -62,7 +62,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_FIRST_PERSON_ON] = "First-person camera: on", [UI_FIRST_PERSON_OFF] = "First-person camera: off",
     [UI_MENU_CG_RESET] = "Reset profile to game default", [UI_MENU_CG_RESET_DESC] = "Resets the active SDR or HDR color grading controls back to vanilla defaults.",
     [UI_MENU_CG_COPY_HDR] = "Copy SDR grading to HDR", [UI_MENU_CG_COPY_HDR_DESC] = "Copies compatible tone and color settings from the SDR profile into the HDR profile.",
-    [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
+    [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_LULU] = "Lulu Preset", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
     [UI_MENU_CG_CURVE] = "Tonemap curve",
     [UI_MENU_CG_CURVE_DESC] = "The curve that maps the scene's brightness to the screen (SDR). Game: the game's own. "
                               "Filmic: a film-like curve with gentler shadows and highlights. AgX: highlights fade "
@@ -100,6 +100,33 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "SDR only; 0 is off.",
     [UI_MENU_CG_CLARITY_RAD] = "Clarity radius", [UI_MENU_CG_CLARITY_RAD_DESC] = "Sampling radius in pixels for Clarity local contrast (1 to 8).",
     [UI_MENU_CG_CLARITY_TH] = "Clarity threshold", [UI_MENU_CG_CLARITY_TH_DESC] = "Protects smooth gradients and skies from noise amplification (0% to 20%).",
+    [UI_MENU_CG_CLARITY_LIMIT] = "Clarity limit",
+    [UI_MENU_CG_CLARITY_LIMIT_DESC] = "The most Clarity may brighten or darken a pixel (1% to 18%). Lower keeps strong "
+                                      "edges, such as roofs against the sky, free of bright or dark outlines.",
+    [UI_MENU_GRP_CG_AUTO] = "Automatic colour correction",
+    [UI_MENU_CG_AUTO_BLACK] = "Auto black point",
+    [UI_MENU_CG_AUTO_BLACK_DESC] = "Measures the darkest colour of each frame and pulls it toward black: deeper blacks "
+                                   "and no colour tint in the shadows. Follows the scene as it changes. SDR only; 0 is off.",
+    [UI_MENU_CG_AUTO_WHITE] = "Auto white balance",
+    [UI_MENU_CG_AUTO_WHITE_DESC] = "Measures the brightest colour of each frame and makes it neutral white at the same "
+                                   "brightness, which removes colour casts from the whole picture. SDR only; 0 is off.",
+    [UI_MENU_CG_AUTO_MID] = "Auto midtones",
+    [UI_MENU_CG_AUTO_MID_DESC] = "Removes the colour cast left in the midtones of each frame, most at middle grey. "
+                                 "SDR only; 0 is off.",
+    [UI_MENU_CG_AUTO_TIME] = "Adapt time",
+    [UI_MENU_CG_AUTO_TIME_DESC] = "How long, in seconds, the automatic correction takes to follow a change of scene "
+                                  "(0.1 to 5). Short follows quickly, long changes gently.",
+    [UI_MENU_CG_AUTO_SDR_ONLY] = "The automatic colour correction applies in SDR only.",
+    [UI_MENU_GRP_CG_BLOOM] = "Bloom",
+    [UI_MENU_CG_BLOOM] = "Bloom",
+    [UI_MENU_CG_BLOOM_DESC] = "A soft glow around the bright parts of the picture, added before the HUD is drawn; on top "
+                              "of the game's own bloom. SDR only; 0 is off.",
+    [UI_MENU_CG_BLOOM_TH] = "Bloom threshold",
+    [UI_MENU_CG_BLOOM_TH_DESC] = "How bright a part of the picture must be to glow (0% to 100%). Lower makes more of the "
+                                 "picture glow.",
+    [UI_MENU_CG_BLOOM_WIDTH] = "Bloom width",
+    [UI_MENU_CG_BLOOM_WIDTH_DESC] = "How far the glow spreads, in pixels of a 1080p picture (5 to 60).",
+    [UI_MENU_CG_BLOOM_SDR_ONLY] = "The bloom applies in SDR only.",
     [UI_MENU_GRP_CG_FILM] = "Film look",
     [UI_MENU_CG_VIGNETTE] = "Vignette",
     [UI_MENU_CG_VIGNETTE_DESC] = "Darkens the picture toward its corners, as a camera lens does. The HUD stays as it is. "
@@ -364,7 +391,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COLOR_PRESET_DESC] = "Sets the grading sliders below for the profile in use (SDR, or HDR while HDR "
                                   "output is on). Game default: the game's own look. Neutral: the game's color grade "
                                   "off, a clean base for your own grading. Punchy: more contrast and color. Filmic: a "
-                                  "softer film curve that keeps the highlights. Moving a slider makes the profile "
+                                  "softer film curve that keeps the highlights. Lulu Preset (SDR) adds automatic color "
+                                  "correction, soft bloom and limited sharpening. It also enables FXAA and SMAA High. "
+                                  "Moving a slider makes the profile "
                                   "Custom. Only the 3D scene changes; the HUD and this menu do not.",
     [UI_MENU_COLOR_DEFAULT] = "Game's own", [UI_MENU_COLOR_VIVID] = "Vivid (OLED)", [UI_MENU_COLOR_CLARITY] = "Clarity",
     [UI_MENU_COLOR_CUSTOM] = "Custom",
@@ -609,6 +638,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_MISSING] = "not in the inventory",
     [UI_MENU_ARMOR_BONUS] = "Set bonus",
     [UI_MENU_ARMOR_SAVED] = "Outfit saved to set %.0f",
+    [UI_MENU_ARMOR_SAVE_NONE] = "No armor worn to save; set %.0f is unchanged",
     [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Gameplay: Armor sets)",
     [UI_MENU_ARMOR_BACK_NONE] = "No earlier outfit to go back to",
     [UI_MENU_ARMOR_FX_COLD] = "Cold resistance", [UI_MENU_ARMOR_FX_HEAT] = "Heat resistance",

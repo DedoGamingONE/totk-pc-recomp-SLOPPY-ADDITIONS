@@ -19,9 +19,9 @@ const ZgwWiki = (() => {
 
   // Asks for the ZGW app, copies its wiki and returns the new status, or null when the player cancelled.
   async function add({ post, get }, line) {
-    const picked = await post('/api/pick', { kind: 'zgwapp' });
-    if (!picked.path) return null;
-    const r = await post('/api/zgwwiki/add', { path: picked.path });
+    const path = await Companion.pickPath('zgwapp', 'the ZGW app (its .exe, or app.asar)');
+    if (!path) return null;
+    const r = await post('/api/zgwwiki/add', { path });
     return wait(get, r.job, line);
   }
 

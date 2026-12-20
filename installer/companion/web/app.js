@@ -26,6 +26,14 @@ const Companion = (() => {
   }
   const get = path => api('GET', path);
   const post = (path, body) => api('POST', path, body === undefined ? {} : body);
+  // A path from the picker window, or typed in when no window can open (the companion says why: a Linux desktop
+  // without zenity, kdialog, Tk or a display). Null when cancelled. what names the file or folder in the question.
+  async function pickPath(kind, what) {
+    const r = await post('/api/pick', { kind });
+    if (!r.error) return r.path;
+    const typed = window.prompt(r.error + ' Type or paste the path of ' + what + ' instead:');
+    return typed && typed.trim() ? typed.trim() : null;
+  }
   const withToken = path => path + (path.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(token);
 
   function h(tag, attrs, ...kids) {
@@ -131,5 +139,5 @@ const Companion = (() => {
     drawStatus();
     if (!location.hash) location.hash = '#/home'; else show();
   });
-  return { page, setHidden, api, get, post, h, withToken, refreshStatus: drawStatus };
+  return { page, setHidden, api, get, post, pickPath, h, withToken, refreshStatus: drawStatus };
 })();

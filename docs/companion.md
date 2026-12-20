@@ -133,7 +133,8 @@ folder…** and pick the `romfs` folder inside the ZGW mod, or the mod folder ar
 as Linux tells `romfs` and `RomFS` apart). If TKMM packed ZGW as a `.tkcl` file, choose **Add ZGW from its .tkcl
 file (TKMM)…** and pick that file: the companion reads the copy TotK Recomp Setup merged from it (under
 `build-cache/mods-prepared`), so run the setup once after adding or updating the `.tkcl`, with the game in English.
-When no file window can open (a Linux desktop without one), the page asks for the path as text; `~` and Wine or
+On Linux the companion opens the desktop's own file window (zenity, or kdialog on KDE) and falls back to Tk. When
+no file window can open, every page that picks a file or folder asks for the path as text; on the map `~` and Wine or
 Proton paths such as `Z:\home\…` work there. The companion never looks for ZGW by itself.
 ZGW's chests say **Added by ZGW**, and a link to one tells you to switch to **Vanilla + ZGW** when vanilla
 is shown. A ZGW release for another game version is refused; **Open vanilla map** keeps you browsing.

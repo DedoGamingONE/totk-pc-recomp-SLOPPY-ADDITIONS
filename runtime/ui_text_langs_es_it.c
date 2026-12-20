@@ -132,7 +132,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_SHARPNESS_DESC] = "Nitidez aplicada después de que AMD FSR 1 escala la imagen al tamaño de la ventana («Escalado a la ventana», arriba); 0 desactiva esta función. Los escaladores de la escena 3D (calidad de imagen) tienen su propia configuración de nitidez.",
     [UI_MENU_COLOR] = "Color",
     [UI_MENU_COLOR_PRESET] = "Perfil de color",
-    [UI_MENU_COLOR_PRESET_DESC] = "Ajusta los controles de gradación de abajo para el perfil en uso (SDR, o HDR "
+    [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset (SDR) activa la corrección automática de color, el resplandor, la nitidez limitada, FXAA y SMAA en alto. Ajusta los controles de gradación de abajo para el perfil en uso (SDR, o HDR "
                                   "mientras la salida HDR está activada). Predeterminado del juego: el aspecto propio "
                                   "del juego. Neutro: la gradación de color del juego desactivada, una base limpia "
                                   "para la tuya. Intenso: más contraste y color. Cinematográfico: una curva de "
@@ -1873,6 +1873,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_DEFENSE] = "Defensa %d",
     [UI_MENU_ARMOR_MISSING] = "no está en el inventario",
     [UI_MENU_ARMOR_SAVED] = "Ropa guardada en el conjunto %.0f",
+    [UI_MENU_ARMOR_SAVE_NONE] = "No llevas armadura que guardar; el conjunto %.0f no cambia",
     [UI_MENU_ARMOR_NONE_SAVED] = "Aún no hay conjuntos de armadura guardados (Jugabilidad: Conjuntos de armadura)",
     [UI_MENU_ARMOR_BACK_NONE] = "No hay ropa anterior a la que volver",
     [UI_MENU_ARMOR_NEXT_PAD] = "Siguiente conjunto (mando)",
@@ -1988,6 +1989,27 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_AB_ST_WRITE] = "No se cambió nada",
     [UI_MENU_HIDE_LENS_FLARE] = "Ocultar los destellos de la lente",
     [UI_MENU_HIDE_LENS_FLARE_DESC] = "Elimina los destellos de la lente: las manchas de color, los círculos y el resplandor que el sol proyecta sobre la imagen cuando la cámara está apuntando hacia él. En algunas escenas cinemáticas, el juego desactiva este efecto de la misma manera. Se aplica de inmediato.",
+    [UI_MENU_CG_PRESET_LULU] = "Lulu Preset",
+    [UI_MENU_CG_CLARITY_LIMIT] = "Límite de claridad",
+    [UI_MENU_CG_CLARITY_LIMIT_DESC] = "Limita los cambios de brillo al 1–18 %. Los valores bajos evitan halos en los bordes.",
+    [UI_MENU_GRP_CG_AUTO] = "Corrección automática de color",
+    [UI_MENU_CG_AUTO_BLACK] = "Punto negro automático",
+    [UI_MENU_CG_AUTO_BLACK_DESC] = "Acerca los tonos más oscuros al negro y neutraliza el color de las sombras.",
+    [UI_MENU_CG_AUTO_WHITE] = "Balance de blancos automático",
+    [UI_MENU_CG_AUTO_WHITE_DESC] = "Neutraliza el color más claro sin cambiar su brillo.",
+    [UI_MENU_CG_AUTO_MID] = "Medios tonos automáticos",
+    [UI_MENU_CG_AUTO_MID_DESC] = "Elimina dominantes de color sobre todo cerca del gris medio.",
+    [UI_MENU_CG_AUTO_TIME] = "Tiempo de adaptación",
+    [UI_MENU_CG_AUTO_TIME_DESC] = "Tiempo de respuesta a cambios de escena (0,1–5 s).",
+    [UI_MENU_CG_AUTO_SDR_ONLY] = "La corrección automática solo funciona en SDR.",
+    [UI_MENU_GRP_CG_BLOOM] = "Resplandor",
+    [UI_MENU_CG_BLOOM] = "Resplandor",
+    [UI_MENU_CG_BLOOM_DESC] = "Añade un halo suave a las zonas claras sin afectar a la interfaz.",
+    [UI_MENU_CG_BLOOM_TH] = "Umbral de resplandor",
+    [UI_MENU_CG_BLOOM_TH_DESC] = "Brillo mínimo para generar el halo (0–100 %).",
+    [UI_MENU_CG_BLOOM_WIDTH] = "Anchura del resplandor",
+    [UI_MENU_CG_BLOOM_WIDTH_DESC] = "Alcance en píxeles a 1080p (5–60).",
+    [UI_MENU_CG_BLOOM_SDR_ONLY] = "El resplandor solo funciona en SDR.",
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
@@ -2119,7 +2141,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_SHARPNESS_DESC] = "Nitidezza applicata dopo che AMD FSR 1 ha ridimensionato l’immagine alla dimensione della finestra (ridimensionamento alla dimensione della finestra); impostare a 0 disattiva l’effetto. Gli algoritmi di upscaling della scena 3D (qualità dell’immagine) hanno le proprie impostazioni di nitidezza.",
     [UI_MENU_COLOR] = "Colore",
     [UI_MENU_COLOR_PRESET] = "Profilo colore",
-    [UI_MENU_COLOR_PRESET_DESC] = "Imposta i cursori di gradazione qui sotto per il profilo in uso (SDR, oppure HDR "
+    [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset (SDR) attiva correzione automatica del colore, bagliore, nitidezza limitata, FXAA e SMAA alto. Imposta i cursori di gradazione qui sotto per il profilo in uso (SDR, oppure HDR "
                                   "mentre l'uscita HDR è attiva). Predefinito del gioco: l'aspetto del gioco. Neutro: "
                                   "la gradazione del gioco disattivata, una base pulita per la tua. Vivace: più "
                                   "contrasto e colore. Cinematografico: una curva da pellicola più morbida che "
@@ -3859,6 +3881,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_DEFENSE] = "Difesa %d",
     [UI_MENU_ARMOR_MISSING] = "non nell'inventario",
     [UI_MENU_ARMOR_SAVED] = "Abiti salvati nel set %.0f",
+    [UI_MENU_ARMOR_SAVE_NONE] = "Nessuna armatura indossata da salvare; il set %.0f non cambia",
     [UI_MENU_ARMOR_NONE_SAVED] = "Nessun set di armatura salvato (Gameplay: Set di armature)",
     [UI_MENU_ARMOR_BACK_NONE] = "Nessun abito precedente a cui tornare",
     [UI_MENU_ARMOR_NEXT_PAD] = "Set di armatura successivo (controller)",
@@ -3974,6 +3997,27 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_AB_ST_WRITE] = "Non è stato cambiato nulla",
     [UI_MENU_HIDE_LENS_FLARE] = "Nascondi i riflessi della luce sulla lente",
     [UI_MENU_HIDE_LENS_FLARE_DESC] = "Elimina i riflessi indesiderati: le macchie colorate, gli aloni e i bagliori che il sole proietta sull’immagine quando la fotocamera è puntata verso di esso. Nel gioco, questa funzione può essere disattivata allo stesso modo in alcune sequenze cinematografiche. L’effetto si applica immediatamente.",
+    [UI_MENU_CG_PRESET_LULU] = "Lulu Preset",
+    [UI_MENU_CG_CLARITY_LIMIT] = "Limite chiarezza",
+    [UI_MENU_CG_CLARITY_LIMIT_DESC] = "Limita le variazioni di luminosità all’1–18%. Valori bassi evitano aloni sui bordi.",
+    [UI_MENU_GRP_CG_AUTO] = "Correzione automatica del colore",
+    [UI_MENU_CG_AUTO_BLACK] = "Punto nero automatico",
+    [UI_MENU_CG_AUTO_BLACK_DESC] = "Avvicina i toni più scuri al nero e neutralizza le dominanti nelle ombre.",
+    [UI_MENU_CG_AUTO_WHITE] = "Bilanciamento del bianco auto",
+    [UI_MENU_CG_AUTO_WHITE_DESC] = "Neutralizza il colore più chiaro senza cambiarne la luminosità.",
+    [UI_MENU_CG_AUTO_MID] = "Mezzitoni automatici",
+    [UI_MENU_CG_AUTO_MID_DESC] = "Rimuove le dominanti soprattutto intorno al grigio medio.",
+    [UI_MENU_CG_AUTO_TIME] = "Tempo di adattamento",
+    [UI_MENU_CG_AUTO_TIME_DESC] = "Tempo di risposta ai cambi di scena (0,1–5 s).",
+    [UI_MENU_CG_AUTO_SDR_ONLY] = "Correzione automatica solo in SDR.",
+    [UI_MENU_GRP_CG_BLOOM] = "Bagliore",
+    [UI_MENU_CG_BLOOM] = "Bagliore",
+    [UI_MENU_CG_BLOOM_DESC] = "Aggiunge un alone morbido alle zone chiare senza modificare l’interfaccia.",
+    [UI_MENU_CG_BLOOM_TH] = "Soglia del bagliore",
+    [UI_MENU_CG_BLOOM_TH_DESC] = "Luminosità minima per generare il bagliore (0–100%).",
+    [UI_MENU_CG_BLOOM_WIDTH] = "Ampiezza del bagliore",
+    [UI_MENU_CG_BLOOM_WIDTH_DESC] = "Estensione in pixel a 1080p (5–60).",
+    [UI_MENU_CG_BLOOM_SDR_ONLY] = "Bagliore solo in SDR.",
 };
 
 const char *const text_nl[UI_TEXT_COUNT] = {
@@ -4117,7 +4161,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_SHARPNESS_DESC] = "Verscherping na het gebruik van AMD FSR 1, waarbij het beeld wordt aangepast aan de grootte van het venster ('Schalen naar het venster' hierboven); 0 schakelt dit uit. De 3D-beeldverbeteringsfuncties (beeldkwaliteit) hebben hun eigen verscherpingsinstellingen.",
     [UI_MENU_COLOR] = "Kleur",
     [UI_MENU_COLOR_PRESET] = "Kleurenprofiel",
-    [UI_MENU_COLOR_PRESET_DESC] = "Zet de kleurregelaars hieronder voor het profiel in gebruik (SDR, of HDR zolang "
+    [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset (SDR) gebruikt automatische kleurcorrectie, gloed en begrensde verscherping. Ook FXAA en SMAA Hoog gaan aan. Zet de kleurregelaars hieronder voor het profiel in gebruik (SDR, of HDR zolang "
                                   "HDR-uitvoer aan staat). Standaard van het spel: het eigen uiterlijk van het spel. "
                                   "Neutraal: de kleurcorrectie van het spel uit, een schone basis voor je eigen. "
                                   "Krachtig: meer contrast en kleur. Filmisch: een zachtere filmcurve die de hoge "
@@ -5840,6 +5884,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_DEFENSE] = "Verdediging %d",
     [UI_MENU_ARMOR_MISSING] = "niet in de inventaris",
     [UI_MENU_ARMOR_SAVED] = "Kleding opgeslagen in set %.0f",
+    [UI_MENU_ARMOR_SAVE_NONE] = "Geen harnas aan om op te slaan; set %.0f blijft ongewijzigd",
     [UI_MENU_ARMOR_NONE_SAVED] = "Nog geen harnassets opgeslagen (Gameplay: Harnassets)",
     [UI_MENU_ARMOR_BACK_NONE] = "Geen eerdere kleding om naar terug te gaan",
     [UI_MENU_ARMOR_NEXT_PAD] = "Volgende harnasset (controller)",
@@ -5955,4 +6000,25 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_AB_ST_WRITE] = "Er is niets veranderd",
     [UI_MENU_HIDE_LENS_FLARE] = "Verberg lensreflectie",
     [UI_MENU_HIDE_LENS_FLARE_DESC] = "Verwijdert lensvlekken: de gekleurde vlekken, ringen en lichtreflecties die de zon op de foto veroorzaakt wanneer de camera erop gericht is. In sommige scènes wordt dit effect in het spel op dezelfde manier uitgeschakeld. Het effect treedt direct in werking.",
+    [UI_MENU_CG_PRESET_LULU] = "Lulu Preset",
+    [UI_MENU_CG_CLARITY_LIMIT] = "Helderheidslimiet",
+    [UI_MENU_CG_CLARITY_LIMIT_DESC] = "Begrenst lokale contrastwijzigingen (1–18%). Lagere waarden voorkomen randen rond daken tegen de lucht.",
+    [UI_MENU_GRP_CG_AUTO] = "Automatische kleurcorrectie",
+    [UI_MENU_CG_AUTO_BLACK] = "Automatisch zwartpunt",
+    [UI_MENU_CG_AUTO_BLACK_DESC] = "Trekt de donkerste kleuren naar zwart en verwijdert kleurzweem uit schaduwen.",
+    [UI_MENU_CG_AUTO_WHITE] = "Automatische witbalans",
+    [UI_MENU_CG_AUTO_WHITE_DESC] = "Maakt de lichtste kleur neutraal zonder de helderheid te wijzigen.",
+    [UI_MENU_CG_AUTO_MID] = "Automatische middentonen",
+    [UI_MENU_CG_AUTO_MID_DESC] = "Verwijdert kleurzweem vooral rond middengrijs.",
+    [UI_MENU_CG_AUTO_TIME] = "Aanpassingstijd",
+    [UI_MENU_CG_AUTO_TIME_DESC] = "Reactietijd bij een andere scène (0,1–5 s).",
+    [UI_MENU_CG_AUTO_SDR_ONLY] = "Automatische correctie werkt alleen in SDR.",
+    [UI_MENU_GRP_CG_BLOOM] = "Gloed",
+    [UI_MENU_CG_BLOOM] = "Gloed",
+    [UI_MENU_CG_BLOOM_DESC] = "Voegt een zachte gloed toe aan lichte delen van de scène, zonder de HUD te wijzigen.",
+    [UI_MENU_CG_BLOOM_TH] = "Gloeddrempel",
+    [UI_MENU_CG_BLOOM_TH_DESC] = "Minimale helderheid voor gloed (0–100%).",
+    [UI_MENU_CG_BLOOM_WIDTH] = "Breedte van de gloed",
+    [UI_MENU_CG_BLOOM_WIDTH_DESC] = "Bereik in pixels bij 1080p (5–60).",
+    [UI_MENU_CG_BLOOM_SDR_ONLY] = "Gloed werkt alleen in SDR.",
 };

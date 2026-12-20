@@ -1,0 +1,63 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Measures the picture for the colour grade's automatic colour correction (scene_grade.comp, auto_correct). One
+// workgroup reads a 128x72 grid of the picture (scratch copy C) after the grade's tone steps (grade_tone), each sample
+// the filtered average of the 2x2 pixels around a grid point, so single noisy pixels count less. It finds the darkest
+// and the brightest value per channel and the average colour of the near-grey midtones (weighted most at middle grey),
+// display-encoded, and moves the state in the buffer toward them by autoc.w, so the correction eases in over the set
+// time instead of jumping with the view.
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D u_src;   // 16F scratch copy C (linear BT.709)
+
+#include "scene_grade_ubo.glsl"
+
+const int GX = 128, GY = 72;
+
+shared vec3 s_min[256];
+shared vec3 s_max[256];
+shared vec4 s_mid[256];
+
+void main() {
+    uint t = gl_LocalInvocationIndex;
+    vec2 px = 1.0 / vec2(u.size_flags.xy);
+    vec3 mn = vec3(1e9), mx = vec3(-1e9);
+    vec4 mid = vec4(0.0);
+    for (int i = int(t); i < GX * GY; i += 256) {
+        vec2 g = (vec2(i % GX, i / GX) + 0.5) / vec2(GX, GY);
+        // Snap to a pixel corner so the filtered read averages exactly four pixels
+        vec2 uv = (floor(g * vec2(u.size_flags.xy)) + 0.0) * px;
+        vec3 c = clamp(grade_tone(lin_to_srgb(textureLod(u_src, uv, 0.0).rgb)), 0.0, 1.0);
+        mn = min(mn, c);
+        mx = max(mx, c);
+        float l = dot(c, REC709);
+        // Midtones (0.1..0.9, most at 0.5) that are nearly grey: a cast shows in what should be neutral, while a
+        // field of grass or the sky is coloured on purpose and must not count as one
+        float cmax = max(c.r, max(c.g, c.b)), sat = cmax > 1e-3 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
+        float grey = max(0.0, 1.0 - sat * 4.0);
+        float w = max(0.0, 1.0 - abs(l - 0.5) * 2.5) * grey * grey;
+        mid += vec4(c * w, w);
+    }
+    s_min[t] = mn;
+    s_max[t] = mx;
+    s_mid[t] = mid;
+    barrier();
+    for (uint s = 128u; s > 0u; s >>= 1) {
+        if (t < s) {
+            s_min[t] = min(s_min[t], s_min[t + s]);
+            s_max[t] = max(s_max[t], s_max[t + s]);
+            s_mid[t] += s_mid[t + s];
+        }
+        barrier();
+    }
+    if (t == 0u) {
+        // Without near-grey midtones there is no cast to measure: the state eases toward neutral grey
+        vec3 m = s_mid[0].w > 1e-2 ? s_mid[0].rgb / s_mid[0].w : vec3(0.5);
+        float k = st.valid.x > 0.0 ? clamp(u.autoc.w, 0.0, 1.0) : 1.0;
+        st.dark = vec4(mix(st.dark.rgb, s_min[0], k), 0.0);
+        st.bright = vec4(mix(st.bright.rgb, s_max[0], k), 0.0);
+        st.mid = vec4(mix(st.mid.rgb, m, k), 0.0);
+        st.valid = vec4(1.0);
+    }
+}

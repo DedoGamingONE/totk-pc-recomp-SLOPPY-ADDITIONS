@@ -9,7 +9,7 @@ This tab sits in the **Content** group of the left rail; **F1** opens the menu.
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Installed mods** | | | | |
-| Mods list at start | [`mods_overlay`](../../totk.ini.example#L1120) | on/off | 1 | 1, the default: from the start through the title screen until 10 seconds into the game, the top right corner lists the switched-on mods in load order with the files each one serves, and in amber the ones the game could not use (the Mods tab says why). |
+| Mods list at start | [`mods_overlay`](../../totk.ini.example#L1130) | on/off | 1 | 1, the default: from the start through the title screen until 10 seconds into the game, the top right corner lists the switched-on mods in load order with the files each one serves, and in amber the ones the game could not use (the Mods tab says why). |
 
 ---
 

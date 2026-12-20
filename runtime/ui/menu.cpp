@@ -1821,11 +1821,12 @@ static void tab_color(float scale) {
     opt_group(UI_MENU_GRP_CG_PRESETS);
     // Values named one by one: cfg.c's list also has vivid and clarity, which vk_color_apply_builtin_preset does not
     // fill, so pairing names with that list by position stored "vivid" for Custom. Custom keeps the sliders as they are.
-    static const char *const pvals[] = {"default", "neutral", "punchy", "filmic", "custom"};
+    const char *const pvals[] = {"default", "neutral", "punchy", "filmic", hdr ? "custom" : "lulu", "custom"};
     const char *pnames[] = {menu_text(UI_MENU_CG_PRESET_DEFAULT), menu_text(UI_MENU_CG_PRESET_NEUTRAL),
                             menu_text(UI_MENU_CG_PRESET_PUNCHY), menu_text(UI_MENU_CG_PRESET_FILMIC),
+                            menu_text(hdr ? UI_MENU_CG_PRESET_CUSTOM : UI_MENU_CG_PRESET_LULU),
                             menu_text(UI_MENU_CG_PRESET_CUSTOM)};
-    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, 5, UI_MENU_COLOR_PRESET_DESC)) {
+    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, hdr ? 5 : 6, UI_MENU_COLOR_PRESET_DESC)) {
         const char *pv = cfg_value("TOTK_COLOR_PRESET");
         if (strcmp(pv, "custom") != 0) vk_color_apply_builtin_preset(pv, hdr ? 1 : 0);
     }
@@ -1952,8 +1953,30 @@ static void tab_color(float scale) {
         any_changed |= opt_slider("TOTK_COLOR_CLARITY", UI_MENU_CG_CLARITY, 0, 100, UI_MENU_CG_CLARITY_DESC, 2, "%.0f %%");
         any_changed |= opt_slider("TOTK_COLOR_CLARITY_RADIUS", UI_MENU_CG_CLARITY_RAD, 1, 8, UI_MENU_CG_CLARITY_RAD_DESC, 1, "%.0f px");
         any_changed |= opt_slider("TOTK_COLOR_CLARITY_THRESH", UI_MENU_CG_CLARITY_TH, 0, 20, UI_MENU_CG_CLARITY_TH_DESC, 1, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_CLARITY_LIMIT", UI_MENU_CG_CLARITY_LIMIT, 1, 18, UI_MENU_CG_CLARITY_LIMIT_DESC, 0.5f, "%.1f %%");
     } else {
         opt_text(UI_MENU_CG_CLARITY_SDR_ONLY);
+    }
+
+    // Automatic colour correction (SDR only in v1): measured each frame on the GPU (scene_auto.comp)
+    opt_group(UI_MENU_GRP_CG_AUTO);
+    if (!hdr) {
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_BLACK", UI_MENU_CG_AUTO_BLACK, 0, 100, UI_MENU_CG_AUTO_BLACK_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_WHITE", UI_MENU_CG_AUTO_WHITE, 0, 100, UI_MENU_CG_AUTO_WHITE_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_MID", UI_MENU_CG_AUTO_MID, 0, 100, UI_MENU_CG_AUTO_MID_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_TIME", UI_MENU_CG_AUTO_TIME, 0.1f, 5, UI_MENU_CG_AUTO_TIME_DESC, 0.1f, "%.1f s");
+    } else {
+        opt_text(UI_MENU_CG_AUTO_SDR_ONLY);
+    }
+
+    // Bloom (SDR only in v1): a quarter-size glow blurred in two passes (scene_bloom_blur.comp), screen-blended
+    opt_group(UI_MENU_GRP_CG_BLOOM);
+    if (!hdr) {
+        any_changed |= opt_slider("TOTK_COLOR_BLOOM", UI_MENU_CG_BLOOM, 0, 100, UI_MENU_CG_BLOOM_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_BLOOM_THRESHOLD", UI_MENU_CG_BLOOM_TH, 0, 100, UI_MENU_CG_BLOOM_TH_DESC, 1, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_BLOOM_WIDTH", UI_MENU_CG_BLOOM_WIDTH, 5, 60, UI_MENU_CG_BLOOM_WIDTH_DESC, 1, "%.0f px");
+    } else {
+        opt_text(UI_MENU_CG_BLOOM_SDR_ONLY);
     }
 
     // Film look (SDR only in v1): vignette, grain and colour fringes in the grade's pass, before the HUD
