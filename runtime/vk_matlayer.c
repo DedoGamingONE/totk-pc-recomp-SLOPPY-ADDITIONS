@@ -5,8 +5,11 @@
 // tools/matl_index.py lists them.
 #include "vk_matlayer.h"
 
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "cfg.h"
 #include "gfx.h"
@@ -38,7 +41,194 @@ static struct {
     PlatMutex lock;
 } M = {.lock = PLAT_MUTEX_INIT};
 static PlatOnce once = PLAT_ONCE_INIT;
+static void init(void *unused);
 static int survey_min;   // TOTK_MATL_SURVEY, 0 off
+static int matl_debug;   // live debug toggle (initialized from TOTK_MATL_DEBUG)
+
+// ---- Live per-material PBR profiles (32x3 RGBA32F GPU LUT + materials.ini)
+
+static const char *const kKindNames[VK_MATL_KIND_COUNT] = {
+    [VK_MATL_KIND_KEEP] = "Default",      [VK_MATL_KIND_CLOTH] = "Cloth",
+    [VK_MATL_KIND_LEATHER] = "Leather",   [VK_MATL_KIND_SILK] = "Silk",
+    [VK_MATL_KIND_METAL] = "Metal",       [VK_MATL_KIND_FUR] = "Fur",
+    [VK_MATL_KIND_SKIN] = "Skin",         [VK_MATL_KIND_THIN_SKIN] = "Thin skin",
+    [VK_MATL_KIND_RUBBER] = "Rubber",     [VK_MATL_KIND_LATEX] = "Latex",
+    [VK_MATL_KIND_PLASTIC] = "Plastic",   [VK_MATL_KIND_GEM] = "Gem",
+    [VK_MATL_KIND_GLASS] = "Glass",       [VK_MATL_KIND_SCALES] = "Scales",
+    [VK_MATL_KIND_WET] = "Wet",           [VK_MATL_KIND_STONE] = "Stone",
+    [VK_MATL_KIND_BONE] = "Bone",         [VK_MATL_KIND_EMISSIVE] = "Emissive",
+    [VK_MATL_KIND_HAIR] = "Hair",
+};
+
+static const char *const kKindKeys[VK_MATL_KIND_COUNT] = {
+    [VK_MATL_KIND_KEEP] = "keep",         [VK_MATL_KIND_CLOTH] = "cloth",
+    [VK_MATL_KIND_LEATHER] = "leather",   [VK_MATL_KIND_SILK] = "silk",
+    [VK_MATL_KIND_METAL] = "metal",       [VK_MATL_KIND_FUR] = "fur",
+    [VK_MATL_KIND_SKIN] = "skin",         [VK_MATL_KIND_THIN_SKIN] = "thin",
+    [VK_MATL_KIND_RUBBER] = "rubber",     [VK_MATL_KIND_LATEX] = "latex",
+    [VK_MATL_KIND_PLASTIC] = "plastic",   [VK_MATL_KIND_GEM] = "gem",
+    [VK_MATL_KIND_GLASS] = "glass",       [VK_MATL_KIND_SCALES] = "scales",
+    [VK_MATL_KIND_WET] = "wet",           [VK_MATL_KIND_STONE] = "stone",
+    [VK_MATL_KIND_BONE] = "bone",         [VK_MATL_KIND_EMISSIVE] = "emissive",
+    [VK_MATL_KIND_HAIR] = "hair",
+};
+
+static const VkMatlProfile P_DEF[32] = {
+    //                           rough  metal   f0    coat  c_rgh sheen  spow  stint dmul  emiss  ssr   sss
+    [VK_MATL_KIND_KEEP]      = { 0.78f, 0.0f, 0.040f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.00f, 0.00f },
+    [VK_MATL_KIND_CLOTH]     = { 0.85f, 0.0f, 0.022f, 0.00f, 0.10f, 0.05f, 3.0f, 0.8f, 1.00f, 0.00f, 0.00f, 0.00f },
+    [VK_MATL_KIND_LEATHER]   = { 0.55f, 0.0f, 0.042f, 0.18f, 0.28f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.20f, 0.00f },
+    [VK_MATL_KIND_SILK]      = { 0.35f, 0.0f, 0.035f, 0.00f, 0.10f, 0.24f, 5.0f, 1.0f, 1.00f, 0.00f, 0.12f, 0.00f },
+    [VK_MATL_KIND_METAL]     = { 0.30f, 1.0f, 0.040f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.80f, 0.00f },
+    [VK_MATL_KIND_FUR]       = { 0.92f, 0.0f, 0.018f, 0.00f, 0.10f, 0.16f, 2.0f, 1.0f, 1.00f, 0.00f, 0.00f, 0.00f },
+    [VK_MATL_KIND_SKIN]      = { 0.60f, 0.0f, 0.028f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.00f, 1.00f },
+    [VK_MATL_KIND_THIN_SKIN] = { 0.60f, 0.0f, 0.028f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.00f, 1.00f },
+    [VK_MATL_KIND_RUBBER]    = { 0.42f, 0.0f, 0.045f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.18f, 0.00f },
+    [VK_MATL_KIND_LATEX]     = { 0.16f, 0.0f, 0.055f, 0.85f, 0.08f, 0.18f, 5.0f, 0.0f, 0.92f, 0.00f, 0.82f, 0.00f },
+    [VK_MATL_KIND_PLASTIC]   = { 0.28f, 0.0f, 0.048f, 0.35f, 0.14f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.45f, 0.00f },
+    [VK_MATL_KIND_GEM]       = { 0.08f, 0.0f, 0.140f, 0.90f, 0.05f, 0.30f, 5.0f, 0.5f, 1.00f, 0.00f, 0.92f, 0.00f },
+    [VK_MATL_KIND_GLASS]     = { 0.06f, 0.0f, 0.060f, 1.00f, 0.04f, 0.35f, 5.0f, 0.0f, 1.00f, 0.00f, 0.96f, 0.00f },
+    [VK_MATL_KIND_SCALES]    = { 0.28f, 0.0f, 0.050f, 0.65f, 0.14f, 0.20f, 4.0f, 1.0f, 1.00f, 0.00f, 0.58f, 0.00f },
+    [VK_MATL_KIND_WET]       = { 0.12f, 0.0f, 0.048f, 0.95f, 0.06f, 0.22f, 5.0f, 0.0f, 0.82f, 0.00f, 0.88f, 0.00f },
+    [VK_MATL_KIND_STONE]     = { 0.94f, 0.0f, 0.025f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.00f, 0.00f },
+    [VK_MATL_KIND_BONE]      = { 0.72f, 0.0f, 0.036f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.00f, 0.08f, 0.12f },
+    [VK_MATL_KIND_EMISSIVE]  = { 0.50f, 0.0f, 0.040f, 0.00f, 0.10f, 0.00f, 5.0f, 0.0f, 1.00f, 0.85f, 0.10f, 0.00f },
+    // Hair row: rough=0.75, coat=strand highlight (0.12), coat_rough=white lobe (0.015), sheen=grazing sheen (0.08),
+    // sss_boost=backlit scatter (0.55), diff_mul=1.0, emissive=0.0.
+    [VK_MATL_KIND_HAIR]      = { 0.75f, 0.0f, 0.040f, 0.12f, 0.015f, 0.08f, 5.0f, 1.0f, 1.00f, 0.00f, 0.00f, 0.55f },
+};
+
+static struct {
+    VkMatlProfile p[32];
+    VkImage img;
+    VmaAllocation alloc;
+    VkImageView view;
+    int state;    // 0 not created, 1 ready, 2 failed
+    int dirty;    // 1 when p[] changed since last GPU upload
+    int custom;   // 1 when user modified any profile or loaded materials.ini
+    PlatMutex lock;
+} LUT = {.lock = PLAT_MUTEX_INIT};
+
+static void load_materials_ini(void) {
+    memcpy(LUT.p, P_DEF, sizeof LUT.p);
+    LUT.dirty = 1;
+    char path[PLAT_PATH_MAX];
+    char *cut = plat_exe_path(path, sizeof path) ? plat_last_sep(path) : NULL;
+    if (!cut || (size_t)(cut + 1 - path) + 16 >= sizeof path) return;
+    strcpy(cut + 1, "materials.ini");
+    uint64_t size;
+    char *text = (char *)plat_file_read(path, &size);
+    if (!text) return;
+    int loaded = 0;
+    char *cur = text;
+    while (cur && *cur) {
+        char *end = strchr(cur, '\n');
+        if (end) *end++ = 0;
+        char *s = cur;
+        cur = end;
+        s[strcspn(s, "\r#;")] = 0;
+        s += strspn(s, " \t");
+        if (!*s) continue;
+        char *dot = strchr(s, '.'), *eq = strchr(s, '=');
+        if (!dot || !eq || dot > eq) continue;
+        *dot++ = 0, *eq++ = 0;
+        char *prop = dot;
+        prop[strcspn(prop, " \t")] = 0;
+        float val = strtof(eq, NULL);
+        int k = -1;
+        for (int i = 1; i < VK_MATL_KIND_COUNT; i++)
+            if (!strcasecmp(s, kKindKeys[i])) { k = i; break; }
+        if (k < 0) continue;
+        VkMatlProfile *mp = &LUT.p[k];
+        if (!strcasecmp(prop, "rough")) mp->rough = val;
+        else if (!strcasecmp(prop, "metallic")) mp->metallic = val;
+        else if (!strcasecmp(prop, "f0")) mp->f0 = val;
+        else if (!strcasecmp(prop, "coat")) mp->coat = val;
+        else if (!strcasecmp(prop, "coat_rough")) mp->coat_rough = val;
+        else if (!strcasecmp(prop, "sheen")) mp->sheen = val;
+        else if (!strcasecmp(prop, "sheen_pow")) mp->sheen_pow = val;
+        else if (!strcasecmp(prop, "sheen_tint")) mp->sheen_tint = val;
+        else if (!strcasecmp(prop, "diff_mul")) mp->diff_mul = val;
+        else if (!strcasecmp(prop, "emissive")) mp->emissive = val;
+        else if (!strcasecmp(prop, "ssr")) mp->ssr = val;
+        else if (!strcasecmp(prop, "sss_boost")) mp->sss_boost = val;
+        else continue;
+        loaded++;
+    }
+    free(text);
+    if (loaded) {
+        LUT.custom = 1;
+        rt_log("vk_matlayer: loaded %d material overrides from materials.ini", loaded);
+    }
+}
+
+void vk_matlayer_profile_save(void) {
+    plat_once(&once, init, NULL);
+    char path[PLAT_PATH_MAX];
+    char *cut = plat_exe_path(path, sizeof path) ? plat_last_sep(path) : NULL;
+    if (!cut || (size_t)(cut + 1 - path) + 16 >= sizeof path) return;
+    strcpy(cut + 1, "materials.ini");
+    char buf[16384];
+    size_t n = (size_t)snprintf(buf, sizeof buf, "# Material overrides (edited from the Materials menu page)\n");
+    plat_mutex_lock(&LUT.lock);
+    for (int i = 1; i < VK_MATL_KIND_COUNT; i++) {
+        const VkMatlProfile *p = &LUT.p[i], *d = &P_DEF[i];
+        const char *k = kKindKeys[i];
+        #define W(f) if (fabsf(p->f - d->f) > 1e-4f && n + 64 < sizeof buf) \
+            n += (size_t)snprintf(buf + n, sizeof buf - n, "%s.%s = %.4f\n", k, #f, p->f)
+        W(rough); W(metallic); W(f0); W(coat); W(coat_rough); W(sheen);
+        W(sheen_pow); W(sheen_tint); W(diff_mul); W(emissive); W(ssr); W(sss_boost);
+        #undef W
+    }
+    plat_mutex_unlock(&LUT.lock);
+    plat_file_write_atomic(path, buf, n);
+}
+
+const char *vk_matlayer_kind_name(int kind) {
+    return kind >= 0 && kind < VK_MATL_KIND_COUNT ? kKindNames[kind] : "Unknown";
+}
+
+VkMatlProfile vk_matlayer_profile_default(int kind) {
+    return kind >= 0 && kind < 32 ? P_DEF[kind] : P_DEF[0];
+}
+
+VkMatlProfile vk_matlayer_profile_get(int kind) {
+    plat_once(&once, init, NULL);
+    plat_mutex_lock(&LUT.lock);
+    VkMatlProfile r = kind >= 0 && kind < 32 ? LUT.p[kind] : P_DEF[0];
+    plat_mutex_unlock(&LUT.lock);
+    return r;
+}
+
+void vk_matlayer_profile_set(int kind, const VkMatlProfile *p) {
+    if (kind < 1 || kind >= VK_MATL_KIND_COUNT || !p) return;
+    plat_once(&once, init, NULL);
+    plat_mutex_lock(&LUT.lock);
+    LUT.p[kind] = *p;
+    LUT.dirty = 1;
+    LUT.custom = 1;
+    plat_mutex_unlock(&LUT.lock);
+}
+
+void vk_matlayer_profile_reset(int kind) {
+    plat_once(&once, init, NULL);
+    plat_mutex_lock(&LUT.lock);
+    if (kind < 0) memcpy(LUT.p, P_DEF, sizeof LUT.p);
+    else if (kind < 32) LUT.p[kind] = P_DEF[kind];
+    LUT.dirty = 1;
+    plat_mutex_unlock(&LUT.lock);
+    vk_matlayer_profile_save();
+}
+
+int vk_matlayer_debug_get(void) {
+    plat_once(&once, init, NULL);
+    return __atomic_load_n(&matl_debug, __ATOMIC_RELAXED);
+}
+
+void vk_matlayer_debug_set(int on) {
+    plat_once(&once, init, NULL);
+    __atomic_store_n(&matl_debug, on ? 1 : 0, __ATOMIC_RELAXED);
+}
 
 static uint32_t slot_of(uint64_t id) { return (uint32_t)(id * 0x9E3779B97F4A7C15ull >> 50); }
 
@@ -80,6 +270,9 @@ static void add_map(uint64_t id, const char *path) {
 
 static void init(void *unused) {
     (void)unused;
+    load_materials_ini();
+    const char *dbg = cfg_get("TOTK_MATL_DEBUG");
+    if (dbg && (*dbg == '1' || *dbg == 't' || *dbg == 'T' || *dbg == 'y' || *dbg == 'Y')) matl_debug = 1;
     matl_list_load(add);
     if (L.n) rt_log("vk_matlayer: %d textures on the list (marks / glossy.txt)", L.n);
     matl_list_maps(add_map);
@@ -119,7 +312,7 @@ static uint8_t survey_mark(const VkTexImage *img) {
 
 int vk_matlayer_on(void) {
     plat_once(&once, init, NULL);
-    return L.n > 0 || M.n > 0 || survey_min > 0;
+    return L.n > 0 || M.n > 0 || survey_min > 0 || LUT.custom || __atomic_load_n(&matl_debug, __ATOMIC_RELAXED);
 }
 
 uint8_t vk_matlayer_map(uint64_t id) {
@@ -204,7 +397,81 @@ static void load_map(MatMap *m) {
     if (m->state == 1) rt_log("vk_matlayer: material map %s, %ux%u", m->path, w, h);
 }
 
+// Create/upload the 32x3 RGBA32F live material profile LUT. LUT.lock held.
+static void sync_lut_locked(void) {
+    VkCtx *c = vk_ctx();
+    if (!c) return;
+    if (LUT.state == 0) {
+        VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
+                                .format = VK_FORMAT_R32G32B32A32_SFLOAT, .extent = {32, 3, 1}, .mipLevels = 1, .arrayLayers = 1,
+                                .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                                .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+        VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .viewType = VK_IMAGE_VIEW_TYPE_2D,
+                                    .format = VK_FORMAT_R32G32B32A32_SFLOAT, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (vmaCreateImage(c->vma, &ci, &ai, &LUT.img, &LUT.alloc, NULL) != VK_SUCCESS) { LUT.state = 2; return; }
+        vi.image = LUT.img;
+        if (vkCreateImageView(c->device, &vi, NULL, &LUT.view) != VK_SUCCESS) {
+            vmaDestroyImage(c->vma, LUT.img, LUT.alloc);
+            LUT.state = 2;
+            return;
+        }
+        LUT.state = 1;
+        LUT.dirty = 1;
+    }
+    if (LUT.state != 1 || !LUT.dirty) return;
+    float data[3][32][4];
+    for (int i = 0; i < 32; i++) {
+        const VkMatlProfile *p = &LUT.p[i];
+        data[0][i][0] = p->rough;      data[0][i][1] = p->metallic;   data[0][i][2] = p->f0;        data[0][i][3] = p->coat;
+        data[1][i][0] = p->coat_rough; data[1][i][1] = p->sheen;      data[1][i][2] = p->sheen_pow; data[1][i][3] = p->sheen_tint;
+        data[2][i][0] = p->diff_mul;   data[2][i][1] = p->emissive;   data[2][i][2] = p->ssr;       data[2][i][3] = p->sss_boost;
+    }
+    VkCommandBuffer cb = vk_upload_begin();
+    VkBuffer buf;
+    void *dst = vk_staging(sizeof data, &buf, NULL);
+    if (dst) {
+        memcpy(dst, data, sizeof data);
+        VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+                                   .srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                                   .dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT, .dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                                   .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                   .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                                   .image = LUT.img, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &b};
+        vkCmdPipelineBarrier2(cb, &di);
+        VkBufferImageCopy r = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .imageExtent = {32, 3, 1}};
+        vkCmdCopyBufferToImage(cb, buf, LUT.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+        b.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT, b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        b.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        b.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+        b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        vkCmdPipelineBarrier2(cb, &di);
+        LUT.dirty = 0;
+    }
+    vk_upload_end();
+}
+
+int vk_matlayer_lut_view(VkImageView *view) {
+    plat_once(&once, init, NULL);
+    plat_mutex_lock(&LUT.lock);
+    sync_lut_locked();
+    int ok = LUT.state == 1;
+    if (ok && view) *view = LUT.view;
+    plat_mutex_unlock(&LUT.lock);
+    return ok;
+}
+
 int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image) {
+    if (id == VK_MATL_LUT_ID) {
+        plat_once(&once, init, NULL);
+        plat_mutex_lock(&LUT.lock);
+        sync_lut_locked();
+        int ok = LUT.state == 1;
+        if (ok) *view = LUT.view, *image = LUT.img;
+        plat_mutex_unlock(&LUT.lock);
+        return ok;
+    }
     int k = id - VK_MATL_OWN_ID;
     if (k < 0 || k >= M.n) return 0;
     plat_mutex_lock(&M.lock);
@@ -513,6 +780,7 @@ static void bind_marks(VkExec *ex, VkFxDraw *d) {
     const GfxShader *shader = vk_cel_with_marks(d->fs);
     uint64_t normal = ex->tex[1][1];
     if (!shader || !normal) return;
+    vk_matlayer_lut_view(NULL);
     static _Thread_local int slot = -1;
     static _Thread_local VkImage last;
     static _Thread_local uint32_t generation;
@@ -529,6 +797,8 @@ static void bind_marks(VkExec *ex, VkFxDraw *d) {
             d->fs = shader;
             d->texture_slot = 31;
             d->texture = (normal & ~0xfffffull) | (uint64_t)slot;
+            d->texture_slot2 = 30;
+            d->texture2 = (normal & ~0xfffffull) | (uint64_t)VK_MATL_LUT_ID;
         }
     }
     vk_texture_unlock();

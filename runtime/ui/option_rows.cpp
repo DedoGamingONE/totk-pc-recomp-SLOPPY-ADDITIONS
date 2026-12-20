@@ -1126,6 +1126,38 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
     return true;
 }
 
+bool opt_slider_text(const char *id, const char *label, float *val, float def_val, float lo, float hi,
+                     const char *desc, float step, const char *fmt, const char *note) {
+    double cur_val = *val;
+    char shown[48];
+    snprintf(shown, sizeof shown, fmt, cur_val);
+    RowDisplay disp = {shown, fabs(cur_val - def_val) < step * 0.25, true, note};
+
+    char typed[24];
+    int act = draw_editable_row(id, label, desc, disp, lo < 0.0f ? ".-" : ".", false, typed, sizeof typed);
+    if (act == ROW_ACT_NONE) return false;
+
+    double next_val;
+    if (act == ROW_ACT_COMMIT) {
+        char *end = nullptr;
+        next_val = strtod(typed, &end);
+        if (end == typed) return false;
+        if (next_val < lo) next_val = lo;
+        if (next_val > hi) next_val = hi;
+        if (step >= 1.0f) next_val = round(next_val);
+    } else {
+        int mult = (g_ui.repeat_fast && (hi - lo) > 40.0f * step) ? 10 : 1;
+        next_val = round(cur_val / step) * step + (act == ROW_ACT_PRESS ? step : act * step * mult);
+        if (act == ROW_ACT_PRESS && next_val > hi + step * 0.01) next_val = lo;
+        if (next_val < lo) next_val = lo;
+        if (next_val > hi) next_val = hi;
+        if (step < 1.0f) next_val = round(next_val / step) * step;
+    }
+    if (fabs(next_val - cur_val) < 1e-6) return false;
+    *val = (float)next_val;
+    return true;
+}
+
 bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float cur, UiTextId desc, float step,
                      const char *fmt, const char *word, const char *word_text) {
     const char *raw = cfg_get(key);

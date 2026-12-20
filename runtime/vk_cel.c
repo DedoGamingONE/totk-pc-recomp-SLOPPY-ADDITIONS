@@ -15,6 +15,7 @@
 // the cel shading draw hook (vk_pass.c cel_draw) calls vk_cel_select(fs) per draw so toggling Cel shading in Screen settings takes effect live on the
 // very next frame without touching the disk shader cache or requiring a restart.
 #include "vk.h"
+#include "vk_matlayer.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -66,9 +67,10 @@ const GfxShader *vk_cel_select(const GfxShader *fs) {
     "{\"binding\":8,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":42,\"array\":1,\"separate\":false,\"flags\":0}," \
     "{\"binding\":9,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":30,\"array\":1,\"separate\":false,\"flags\":0}"
 static const char CEL_OFF_RES[] = CEL_OFF_INPUTS "],\"images\":[]}";
-// handle 70 maps to fragment slot 31, supplied for this draw only by vk_matlayer.c bind_marks.
+// handle 70 maps to fragment slot 31 (object classes), handle 68 to slot 30 (32x3 RGBA32F live profile LUT).
 static const char MATL_RES[] = CEL_OFF_INPUTS
-    ",{\"binding\":13,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":70,\"array\":1,\"separate\":false,\"flags\":0}],"
+    ",{\"binding\":13,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":70,\"array\":1,\"separate\":false,\"flags\":0}"
+    ",{\"binding\":14,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":68,\"array\":1,\"separate\":false,\"flags\":0}],"
     "\"images\":[]}";
 #undef CEL_OFF_INPUTS
 
@@ -101,9 +103,7 @@ const GfxShader *vk_cel_with_marks(const GfxShader *s) {
     if (!s || s != get_pbr_shader()) return NULL;
     static PlatOnce once = PLAT_ONCE_INIT;
     plat_once(&once, init_material_shader, NULL);
-    const char *dbg = cfg_get("TOTK_MATL_DEBUG");
-    int on = dbg && (*dbg == '1' || *dbg == 't' || *dbg == 'T' || *dbg == 'y' || *dbg == 'Y');
-    return on && material_debug_shader ? material_debug_shader : material_shader;
+    return vk_matlayer_debug_get() && material_debug_shader ? material_debug_shader : material_shader;
 }
 
 // SPIR-V opcodes and GLSL.std.450 instructions for shader classification & in-place ramp softening.

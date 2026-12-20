@@ -6714,7 +6714,7 @@ static void draw_texture(VkExec *ex, int slot, uint64_t handle) {
     if (vk_exec_bind(ex, OP_BIND_TEX, &b)) ex->draw->bind_gen++, ex->draw->fs_gen++;
 }
 
-typedef struct { uint64_t handle; int slot; } SavedTexture;
+typedef struct { uint64_t handle[2]; int slot[2]; } SavedTexture;
 
 static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, SavedTexture *saved) {
     VkExecDraw *D = ex->draw;
@@ -6836,9 +6836,14 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
     if (vk_fx_draw(ex, &fd)) return 0;
     fs = fd.fs;
     if (fd.texture && fd.texture_slot < 32 && ex->tex[NVN_STAGE_FS][fd.texture_slot] != fd.texture) {
-        saved->slot = fd.texture_slot;
-        saved->handle = ex->tex[NVN_STAGE_FS][saved->slot];
-        draw_texture(ex, saved->slot, fd.texture);
+        saved->slot[0] = fd.texture_slot;
+        saved->handle[0] = ex->tex[NVN_STAGE_FS][fd.texture_slot];
+        draw_texture(ex, fd.texture_slot, fd.texture);
+    }
+    if (fd.texture2 && fd.texture_slot2 < 32 && ex->tex[NVN_STAGE_FS][fd.texture_slot2] != fd.texture2) {
+        saved->slot[1] = fd.texture_slot2;
+        saved->handle[1] = ex->tex[NVN_STAGE_FS][fd.texture_slot2];
+        draw_texture(ex, fd.texture_slot2, fd.texture2);
     }
     if (ex->pass_merged && merge_guard(ex, vs, fs)) {   // barrier_merge: the full barrier the merged Barrier skipped
         vk_exec_pass_end(ex);
@@ -7080,9 +7085,10 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
 
 // Restore the guest slot even when a pending pipeline or a missing resource skipped the draw.
 static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
-    SavedTexture saved = {.slot = -1};
+    SavedTexture saved = {.slot = {-1, -1}};
     int ready = prepare_draw_inner(ex, prim, count, restart, &saved);
-    if (saved.slot >= 0) draw_texture(ex, saved.slot, saved.handle);
+    if (saved.slot[1] >= 0) draw_texture(ex, saved.slot[1], saved.handle[1]);
+    if (saved.slot[0] >= 0) draw_texture(ex, saved.slot[0], saved.handle[0]);
     return ready;
 }
 

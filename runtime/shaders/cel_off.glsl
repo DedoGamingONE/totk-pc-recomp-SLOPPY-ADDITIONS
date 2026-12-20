@@ -16,6 +16,7 @@ layout(binding = 9) uniform sampler2D fp_t_tcb_1E;        // environment/interio
 
 #ifdef MATERIAL_LAYER
 layout(binding = 13) uniform sampler2D fp_t_class;
+layout(binding = 14) uniform sampler2D fp_t_matl_lut;
 #include "material.glsl"
 #endif
 
@@ -364,10 +365,19 @@ void main() {
     else if (skin_type > 0.0 && (nw_bits & 252) != 252) rough = 0.60;
 #ifdef MATERIAL_LAYER
     // Slots 0 and 3 use the same pixel grid. Preserve the eyes, hair and nail highlights.
+    MatProfile hp = material_profile_lut(fp_t_matl_lut, 18 << 3, 0.75, 0.0);
+    MatProfile skp = material_profile_lut(fp_t_matl_lut, 6 << 3, 0.60, 0.0);
+    if (hair > 0.0) {
+        rough = hp.rough;
+        metallic = 0.0;
+        sss = 0.0;
+    } else if (skin_type > 0.0 && (nw_bits & 252) != 252) {
+        rough = skp.rough;
+    }
     int mark = int(round(texelFetch(fp_t_class, ao_px, 0).b * 255.0));
     if (hair > 0.0 || abs(type_f - 13.0) < 0.3 || (nw_bits & 252) == 252) mark = 0;
     int kind = mark >> 3;
-    MatProfile mp = material_profile(mark, rough, metallic);
+    MatProfile mp = material_profile_lut(fp_t_matl_lut, mark, rough, metallic);
     if (mark != 0) rough = mp.rough;
     if (kind != 0) {
         metallic = mp.metallic;
@@ -402,6 +412,8 @@ void main() {
     skin = mix(skin, skin_type * plain, typed);
 #ifdef MATERIAL_LAYER
     if (kind != 0) skin = (kind == 6 || kind == 7) ? 1.0 : 0.0;
+    // Unmapped character skin (no skin map, or NPC skin) also picks up the live Skin row from the Materials menu.
+    if (skin > 0.0 && kind == 0 && (nw_bits & 252) != 252) mp = skp;
 #endif
 
     // Colour of the light that skin scatters: the skin's own hue, scaled so its strongest channel is 1. Light that
@@ -452,6 +464,9 @@ void main() {
     // of it. Dark skin shows less of it: melanin above the scattering layer absorbs much of what comes back out.
     float band = skin * sun_vis * ao_d * max(wrap_l - NdotL, 0.0);
     band *= mix(0.65, 1.0, smoothstep(0.03, 0.20, sk_lum));
+#ifdef MATERIAL_LAYER
+    band *= mp.sss_boost;
+#endif
     vec3 diff_sun_rgb = vec3(diff_sun) - band * (vec3(1.0) - sk_hue);
     diff_sun_rgb -= (sun_vis * ao_d * band_h) * (vec3(1.0) - sk_hue);
 
@@ -465,11 +480,11 @@ void main() {
     float ggx = (NdotL * spec_vis * sun_s4) * a2 / max(g_v * g_l, 1e-6);
 
 #ifdef MATERIAL_LAYER
-    vec3 F0 = mix(vec3(kind != 0 ? mp.f0 : 0.04), galb.rgb, metallic);
+    vec3 F0 = mix(vec3((kind != 0 || skin > 0.0) ? mp.f0 : 0.04), galb.rgb, metallic);
 #else
     vec3 F0 = mix(vec3(0.04), galb.rgb, metallic);
-#endif
     F0 = mix(F0, vec3(0.028), skin);
+#endif
     vec3 F = mix(F0, vec3(1.0), f5);
     vec3 sun_col = c9.m[5].rgb * c13.m[0].rgb;
 
@@ -549,24 +564,39 @@ void main() {
         float k2 = smoothstep(-1.0, 0.0, th2) * pow(sqrt(max(1.0 - th2 * th2, 0.0)), 16.0);
         vec3 tint = sqrt(clamp(galb.rgb, 0.0, 1.0));
         float lit_side = smoothstep(-0.15, 0.35, NdotL_raw) * sun_vis * mix(0.5, 1.0, char_ao) * clamp(sun_scale, 0.0, 1.0);
-        hair_spec = (0.015 * k1 + 0.12 * k2 * tint) * sun_col * lit_side;
+#ifdef MATERIAL_LAYER
+        float h_k1 = hp.coat_rough;
+        float h_k2 = hp.coat;
+        float h_ka = hp.coat * 0.67;
+        float h_back = hp.sss_boost;
+        float h_sheen = hp.sheen;
+        float h_ggx = hp.sheen * 1.25;
+#else
+        float h_k1 = 0.015;
+        float h_k2 = 0.12;
+        float h_ka = 0.08;
+        float h_back = 0.55;
+        float h_sheen = 0.08;
+        float h_ggx = 0.10;
+#endif
+        hair_spec = (h_k1 * k1 + h_k2 * k2 * tint) * sun_col * lit_side;
         // The same band from the sky's light, which comes from above: it keeps hair from going flat in shade.
         vec3 Ha_raw = world_up - V;
         vec3 Ha = Ha_raw * inversesqrt(max(dot(Ha_raw, Ha_raw), 1e-12));
         float tha = dot(T2, Ha);
         float ka = pow(sqrt(max(1.0 - tha * tha, 0.0)), 8.0);
-        hair_spec += 0.08 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
+        hair_spec += h_ka * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
         hair_spec *= aniso;
         // Light from behind passes through the hair and leaves in its colour, strongest at the thin edge and still
         // a little across the whole mass. It is scattering, not a reflection, so it needs no strand direction.
         float back = clamp(dot(L_scaled, -V), 0.0, 1.0);
         back *= back;
         float edge = mix(0.25, 1.0, one_m_nv * one_m_nv);
-        hair_spec += 0.55 * back * edge * (tint * tint) * sun_col * sun_vis * clamp(sun_scale, 0.0, 1.0);
+        hair_spec += h_back * back * edge * (tint * tint) * sun_col * sun_vis * clamp(sun_scale, 0.0, 1.0);
         // The grazing sheen takes the hair's colour and stays very low: a bright film over the colour reads as
         // plastic. The plain sun lobe stays faint only where the strands have no direction.
-        env_spec *= 0.08 * tint;
-        ggx *= 0.10 * (1.0 - aniso);
+        env_spec *= h_sheen * tint;
+        ggx *= h_ggx * (1.0 - aniso);
     }
 
     // Skin reflects in two layers: most of the light in a broad, soft lobe (the surface as a whole), a little in a tight
@@ -602,10 +632,10 @@ void main() {
         through *= through;
         float shade = thin_sun(uv_half, z_lin);
         float rim = mix(0.45, 1.0, one_m_nv);
-        diff_light += (0.24 * through * rim * shade * ao_d) * pow(sk_hue, vec3(1.1)) * sun_col;
+        diff_light += (0.24 * mp.sss_boost * through * rim * shade * ao_d) * pow(sk_hue, vec3(1.1)) * sun_col;
     }
-    // Subtle organic subsurface wrap for ivory/bone.
-    if (mp.sss_boost > 0.0) {
+    // Subtle organic subsurface wrap for ivory/bone and other non-skin materials with sss_boost > 0.
+    if (skin == 0.0 && mp.sss_boost > 0.0) {
         float bwrap = clamp((NdotL + 0.35) / 1.35, 0.0, 1.0) - clamp(NdotL, 0.0, 1.0);
         diff_light += (mp.sss_boost * max(bwrap, 0.0) * spec_vis * sun_s4) * vec3(1.0, 0.90, 0.78) * sun_col;
     }
@@ -632,12 +662,13 @@ void main() {
         vec3 s_light = mp.sheen_tint > 0.5 ? (sun_col * diff_term + amb_diff) : (sun_col + amb_diff);
         spec_light += (mp.sheen * g_edge) * s_col * s_light;
     }
-    // Wet darkening of diffuse albedo.
-    diff_light *= mp.diff_mul;
+    // Wet darkening / diffuse brightness (including Hair row).
+    diff_light *= hair > 0.0 ? hp.diff_mul : mp.diff_mul;
 #endif
     vec3 lit = (galb.rgb * diff_light + spec_light) * fog_t + fog_in;
 #ifdef MATERIAL_LAYER
-    if (mp.emissive > 0.0) lit += galb.rgb * mp.emissive * fog_t;
+    float em = hair > 0.0 ? hp.emissive : mp.emissive;
+    if (em > 0.0) lit += galb.rgb * em * fog_t;
 #endif
 
     // Height/exposure fade & shadow saturation curve (exact match to var_0 / var_15)
