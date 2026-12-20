@@ -1426,19 +1426,19 @@ uint32_t vk_texture_uploads_here(void) { return tex_uploads_here; }
 // texture, changes from run to run; the id does not, so a list of surfaces kept between runs (the material layer's)
 // can name a texture by it. The mip is the first one that fits 64x64: a few KiB, in every texture pack's copy of the
 // same file a mip of its own, and the index of the game's files (vk_matlayer.c) hashes the same mip of each file.
-// 0 for a texture without mips, a linear or 3D one, or one whose smallest mip is larger: none of the game's material
-// textures.
+// 0 for a linear or 3D texture, a multisampled one, or a mipped texture whose smallest mip is larger than 64x64.
+// Single-mip block-linear 2D textures (common in modded armor TexToGo files) hash the first 4096 bytes of mip 0.
 static uint64_t content_id_of(const Tex *e, unsigned *level, uint32_t *bytes) {
     const tex_t *t = &e->t;
     const nvn_texdesc *d = &t->d;
     int bw, bh;
     if (!t->mem || !nvn_fmt_bpb(d->format, &bw, &bh) || nvn_tex_is_linear(d) || d->target == NVN_TEXTURE_TARGET_3D ||
-        d->levels < 2 || d->samples > 1)
+        d->levels < 1 || d->samples > 1)
         return 0;
     unsigned lv = 0;
     while (lv + 1 < d->levels && (mip(d->width, lv) > 64 || mip(d->height, lv) > 64)) lv++;
     uint32_t w = mip(d->width, lv), h = mip(d->height, lv);
-    if (w > 64 || h > 64) return 0;
+    if (d->levels >= 2 && (w > 64 || h > 64)) return 0;
     uint64_t off = nvn_tex_level_offset(d, lv), end = lv + 1 < d->levels ? nvn_tex_level_offset(d, lv + 1) : t->L.layer_size;
     if (end <= off || end > t->L.size) return 0;
     uint64_t n = end - off < 4096 ? end - off : 4096, hsh = 0xcbf29ce484222325ull;

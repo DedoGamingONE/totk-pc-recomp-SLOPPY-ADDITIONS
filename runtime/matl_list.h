@@ -3,8 +3,9 @@
 #pragma once
 #include <stdint.h>
 
-// Call add once per id, in file order. The last line for an id wins, including "keep 0" to clear it.
-// Only names need matl-index.tsv from tools/matl_index.py, in the same folder.
+// Read material-maps/*.marks in every folder of mod-patches/ and beside totk.ini (each line a 16-digit hex id, a kind
+// and gloss 0..31), then glossy.txt beside totk.ini. Call add once per id, in file order; the last line for an id wins,
+// including "keep 0" in glossy.txt to clear a patch mark. Only names in glossy.txt need matl-index.tsv.
 void matl_list_load(void (*add)(uint64_t id, uint8_t mark));
 
 // Every material-maps/<name>.tga beside totk.ini: add_map(id, path) once per file whose name is a texture name in

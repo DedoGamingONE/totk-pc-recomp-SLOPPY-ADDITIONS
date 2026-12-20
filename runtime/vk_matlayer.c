@@ -17,7 +17,7 @@
 #include "vk_exec.h"
 #include "vk_pass.h"
 
-enum { TAB = 4096 };   // slots, a power of two; the list stays far below it
+enum { TAB = 16384 };   // slots, a power of two; fits thousands of outfit dye variants plus user overrides
 static struct {
     uint64_t id[TAB];
     uint8_t mark[TAB], map[TAB];   // map: 1 + index in M, 0 none
@@ -40,7 +40,7 @@ static struct {
 static PlatOnce once = PLAT_ONCE_INIT;
 static int survey_min;   // TOTK_MATL_SURVEY, 0 off
 
-static uint32_t slot_of(uint64_t id) { return (uint32_t)(id * 0x9E3779B97F4A7C15ull >> 52); }
+static uint32_t slot_of(uint64_t id) { return (uint32_t)(id * 0x9E3779B97F4A7C15ull >> 50); }
 
 static uint32_t row_of(uint64_t id) {   // the row of id, a new one when absent; TAB when the table is full
     uint32_t i = slot_of(id);
@@ -53,7 +53,13 @@ static uint32_t row_of(uint64_t id) {   // the row of id, a new one when absent;
 }
 
 static void add(uint64_t id, uint8_t mark) {
-    uint32_t i = id && mark ? row_of(id) : TAB;
+    if (!id) return;
+    if (!mark) {
+        for (uint32_t i = slot_of(id); L.id[i]; i = (i + 1) & (TAB - 1))
+            if (L.id[i] == id) { L.mark[i] = 0; return; }
+        return;
+    }
+    uint32_t i = row_of(id);
     if (i < TAB) L.mark[i] = mark;
 }
 
@@ -75,7 +81,7 @@ static void add_map(uint64_t id, const char *path) {
 static void init(void *unused) {
     (void)unused;
     matl_list_load(add);
-    if (L.n) rt_log("vk_matlayer: %d textures on the list (glossy.txt)", L.n);
+    if (L.n) rt_log("vk_matlayer: %d textures on the list (marks / glossy.txt)", L.n);
     matl_list_maps(add_map);
     if (M.n) rt_log("vk_matlayer: %d material maps (material-maps)", M.n);
     const char *e = cfg_get("TOTK_MATL_TEST");
@@ -346,7 +352,7 @@ static uint32_t *map_spirv(const uint32_t *w, uint64_t n, uint8_t mark, uint32_t
     o[k++] = 4u << 16 | OP_DECORATE, o[k++] = new_var, o[k++] = DEC_DESCRIPTOR_SET, o[k++] = 0;
     o[k++] = 4u << 16 | OP_DECORATE, o[k++] = new_var, o[k++] = DEC_BINDING, o[k++] = nb;
     memcpy(o + k, w + first_dec, (first_fn - first_dec) * 4), k += first_fn - first_dec;
-    float cv[6] = {mark / 255.0f, 7.0f, 31.0f, 32.0f, 1.0f / 255.0f, 0.5f};
+    float cv[6] = {mark / 255.0f, 31.0f, 7.0f, 8.0f, 1.0f / 255.0f, 0.5f};
     uint32_t cid[6] = {c_mark, c7, c31, c32, c_inv, c_half};
     if (!bool_t) o[k++] = 2u << 16 | OP_TYPE_BOOL, o[k++] = b_t;
     o[k++] = 4u << 16 | OP_TYPE_POINTER, o[k++] = priv_ptr, o[k++] = SC_PRIVATE, o[k++] = vec_t;

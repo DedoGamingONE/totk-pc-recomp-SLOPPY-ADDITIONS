@@ -496,7 +496,7 @@ class MaterialMaps(unittest.TestCase):
         face, body = zgw_matmaps.face_map(), zgw_matmaps.body_map(None)
         for px in (face, body):
             self.assertEqual(px.shape, (1024, 1024, 4))
-            self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 7), 255})
+            self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 31), round(7 * 255 / 31)})
             gloss = np.rint(px[..., 1].astype(np.float32) * 31 / 255)
             self.assertGreaterEqual(gloss.min(), 1)
             self.assertAlmostEqual(float(np.median(gloss)), 12, delta=1)

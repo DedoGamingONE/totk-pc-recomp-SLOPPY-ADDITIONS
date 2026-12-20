@@ -1,4 +1,5 @@
 #version 450
+#include "material.glsl"
 // Tier 1 Screen-Space Ray Tracing — Pass 4: Full-Res Joint-Bilateral Upsample & HDR Composite (Milestone 5 — runtime/vk_ssrt.c).
 // Upsamples denoised half-res SSR and SSGI onto the full-res B10G11R11 HDR scene with depth-edge preservation
 // and albedo-weighted energy conservation (preserving TotK's stylized lighting balance).
@@ -83,12 +84,22 @@ void main() {
         // character pixel with neither the metallic bits (albedo.w & 248) nor the SSS flag (& 2) the smoothness is
         // taken as cel_off.frag main takes it, rough 0.78, which gives no gloss below. Full smoothness (252, the
         // eyes) is kept, as there.
-        int cls_g = int(texelFetch(u_class, px, 0).g * 255.0 + 0.5);
+        vec4 cls = texelFetch(u_class, px, 0);
+        int cls_g = int(cls.g * 255.0 + 0.5);
         int aw_bits = int(round(texelFetch(u_albedo, px, 0).a * 255.0));
-        if ((cls_g == 125 || cls_g == 253) && (aw_bits & 250) == 0 && (packed_alpha & 252) != 252)
-            smoothness = min(smoothness, 0.22);
-        float gloss = smoothstep(0.35, 0.9, smoothness);
-        ssr_w = clamp(ssr.a, 0.0, 0.85) * gloss * gloss;
+        bool is_char = (cls_g == 125 || cls_g == 253);
+        int mark = is_char ? int(round(cls.b * 255.0)) : 0;
+        if (is_char && (packed_alpha & 252) == 252) mark = 0; // preserve eye reflections
+        if (mark != 0) {
+            MatProfile mp = material_profile(mark, 1.0 - smoothness, 0.0);
+            float gloss = max(mp.ssr, smoothstep(0.35, 0.9, 1.0 - mp.rough) * mp.ssr);
+            ssr_w = clamp(ssr.a, 0.0, 0.85) * gloss;
+        } else {
+            if (is_char && (aw_bits & 250) == 0 && (packed_alpha & 252) != 252)
+                smoothness = min(smoothness, 0.22);
+            float gloss = smoothstep(0.35, 0.9, smoothness);
+            ssr_w = clamp(ssr.a, 0.0, 0.85) * gloss * gloss;
+        }
     }
 
     if (dbg == 1) {

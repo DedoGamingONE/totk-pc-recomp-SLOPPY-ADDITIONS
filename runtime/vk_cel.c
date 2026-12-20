@@ -22,6 +22,7 @@
 
 #include "cel_off_spv.h"
 #include "cel_material_spv.h"
+#include "cel_material_debug_spv.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -86,18 +87,23 @@ static const GfxShader *get_pbr_shader(void) {
 }
 
 static const GfxShader *material_shader;
+static const GfxShader *material_debug_shader;
 
 static void init_material_shader(void *arg) {
     (void)arg;
     material_shader = gfx_shader_own(cel_material_spv, sizeof cel_material_spv / 4, MATL_RES);
     if (!material_shader) rt_log("vk_cel: material composite shader failed validation");
+    material_debug_shader = gfx_shader_own(cel_material_debug_spv, sizeof cel_material_debug_spv / 4, MATL_RES);
+    if (!material_debug_shader) rt_log("vk_cel: material debug composite shader failed validation");
 }
 
 const GfxShader *vk_cel_with_marks(const GfxShader *s) {
     if (!s || s != get_pbr_shader()) return NULL;
     static PlatOnce once = PLAT_ONCE_INIT;
     plat_once(&once, init_material_shader, NULL);
-    return material_shader;
+    const char *dbg = cfg_get("TOTK_MATL_DEBUG");
+    int on = dbg && (*dbg == '1' || *dbg == 't' || *dbg == 'T' || *dbg == 'y' || *dbg == 'Y');
+    return on && material_debug_shader ? material_debug_shader : material_shader;
 }
 
 // SPIR-V opcodes and GLSL.std.450 instructions for shader classification & in-place ramp softening.

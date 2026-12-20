@@ -366,11 +366,12 @@ void main() {
     // Slots 0 and 3 use the same pixel grid. Preserve the eyes, hair and nail highlights.
     int mark = int(round(texelFetch(fp_t_class, ao_px, 0).b * 255.0));
     if (hair > 0.0 || abs(type_f - 13.0) < 0.3 || (nw_bits & 252) == 252) mark = 0;
-    int kind = mark >> 5;
-    if (mark != 0) rough = material_roughness(mark, rough);
+    int kind = mark >> 3;
+    MatProfile mp = material_profile(mark, rough, metallic);
+    if (mark != 0) rough = mp.rough;
     if (kind != 0) {
-        metallic = kind == 4 ? 1.0 : 0.0;
-        sss = kind >= 6 ? sss : 0.0;
+        metallic = mp.metallic;
+        sss = (kind == 6 || kind == 7) ? sss : 0.0;
     }
 #endif
     float one_minus_m = 1.0 - metallic;
@@ -400,7 +401,7 @@ void main() {
     // With the draw's type known, the type decides: skin of any colour counts, cloth of a skin colour does not.
     skin = mix(skin, skin_type * plain, typed);
 #ifdef MATERIAL_LAYER
-    if (kind != 0) skin = kind >= 6 ? 1.0 : 0.0;
+    if (kind != 0) skin = (kind == 6 || kind == 7) ? 1.0 : 0.0;
 #endif
 
     // Colour of the light that skin scatters: the skin's own hue, scaled so its strongest channel is 1. Light that
@@ -463,7 +464,11 @@ void main() {
     float spec_vis = sun_vis * c13.m[1].x * (1.0 - sss);
     float ggx = (NdotL * spec_vis * sun_s4) * a2 / max(g_v * g_l, 1e-6);
 
+#ifdef MATERIAL_LAYER
+    vec3 F0 = mix(vec3(kind != 0 ? mp.f0 : 0.04), galb.rgb, metallic);
+#else
     vec3 F0 = mix(vec3(0.04), galb.rgb, metallic);
+#endif
     F0 = mix(F0, vec3(0.028), skin);
     vec3 F = mix(F0, vec3(1.0), f5);
     vec3 sun_col = c9.m[5].rgb * c13.m[0].rgb;
@@ -544,13 +549,13 @@ void main() {
         float k2 = smoothstep(-1.0, 0.0, th2) * pow(sqrt(max(1.0 - th2 * th2, 0.0)), 16.0);
         vec3 tint = sqrt(clamp(galb.rgb, 0.0, 1.0));
         float lit_side = smoothstep(-0.15, 0.35, NdotL_raw) * sun_vis * mix(0.5, 1.0, char_ao) * clamp(sun_scale, 0.0, 1.0);
-        hair_spec = (0.05 * k1 + 0.22 * k2 * tint) * sun_col * lit_side;
+        hair_spec = (0.015 * k1 + 0.12 * k2 * tint) * sun_col * lit_side;
         // The same band from the sky's light, which comes from above: it keeps hair from going flat in shade.
         vec3 Ha_raw = world_up - V;
         vec3 Ha = Ha_raw * inversesqrt(max(dot(Ha_raw, Ha_raw), 1e-12));
         float tha = dot(T2, Ha);
         float ka = pow(sqrt(max(1.0 - tha * tha, 0.0)), 8.0);
-        hair_spec += 0.15 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
+        hair_spec += 0.08 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
         hair_spec *= aniso;
         // Light from behind passes through the hair and leaves in its colour, strongest at the thin edge and still
         // a little across the whole mass. It is scattering, not a reflection, so it needs no strand direction.
@@ -558,10 +563,10 @@ void main() {
         back *= back;
         float edge = mix(0.25, 1.0, one_m_nv * one_m_nv);
         hair_spec += 0.55 * back * edge * (tint * tint) * sun_col * sun_vis * clamp(sun_scale, 0.0, 1.0);
-        // The grazing sheen takes the hair's colour and stays faint: a white film over the colour is what reads as
-        // plastic. The plain sun lobe stays, halved, only where the strands have no direction.
-        env_spec *= 0.18 * tint;
-        ggx *= 0.25 * (1.0 - aniso);
+        // The grazing sheen takes the hair's colour and stays very low: a bright film over the colour reads as
+        // plastic. The plain sun lobe stays faint only where the strands have no direction.
+        env_spec *= 0.08 * tint;
+        ggx *= 0.10 * (1.0 - aniso);
     }
 
     // Skin reflects in two layers: most of the light in a broad, soft lobe (the surface as a whole), a little in a tight
@@ -596,17 +601,44 @@ void main() {
         through *= through * through;
         through *= through;
         float shade = thin_sun(uv_half, z_lin);
-        // The rim, seen edge-on, is the thinnest: it glows most, the middle of the part less.
         float rim = mix(0.45, 1.0, one_m_nv);
         diff_light += (0.24 * through * rim * shade * ao_d) * pow(sk_hue, vec3(1.1)) * sun_col;
     }
-    // Fibres catch grazing light. Silk has a narrower, brighter lobe than velvet or fur.
-    if (kind == 3 || kind == 5) {
-        float sheen = kind == 3 ? 0.22 * fv5 : 0.14 * one_m_nv * one_m_nv;
-        spec_light += sheen * sqrt(max(galb.rgb, vec3(0.0))) * (sun_col * diff_term + amb_diff);
+    // Subtle organic subsurface wrap for ivory/bone.
+    if (mp.sss_boost > 0.0) {
+        float bwrap = clamp((NdotL + 0.35) / 1.35, 0.0, 1.0) - clamp(NdotL, 0.0, 1.0);
+        diff_light += (mp.sss_boost * max(bwrap, 0.0) * spec_vis * sun_s4) * vec3(1.0, 0.90, 0.78) * sun_col;
     }
+    // Dual-lobe GGX clearcoat (wet surfaces, latex, scales, gems, glass, polished leather/plastic).
+    if (mp.coat > 0.0) {
+        float cr = mp.coat_rough;
+        float ca = clamp(cr * cr + 0.004, 0.0, 1.0);
+        float ca2 = ca * ca;
+        float ck = cr * 0.5 + 0.5;
+        ck = ck * ck * 0.5;
+        float cd = fma(NdotH2, ca2, -NdotH2) + 1.0;
+        float cgv = fma(NdotV, cd * (1.0 - ck), cd * ck);
+        float cgl = fma(NdotL, cd * (1.0 - ck), cd * ck);
+        float cggx = (NdotL * spec_vis * sun_s4) * ca2 / max(cgv * cgl, 1e-6);
+        float cF = mix(0.04, 1.0, f5);
+        float cF_env = 0.04 + (max(1.0 - cr, 0.04) - 0.04) * fv5;
+        vec3 c_env = vec3(cF_env) * amb * mix(0.55, 1.50, refl_hemi) * (1.0 - cr * 0.50) * amb_ao;
+        spec_light = spec_light * (1.0 - 0.25 * mp.coat * cF) + mp.coat * ((0.25 * cggx) * cF * sun_col + 0.65 * c_env);
+    }
+    // Unified grazing sheen (silk, fur/velvet, cloth micro-fuzz, scales, latex/glass/gem/wet rim).
+    if (mp.sheen > 0.0) {
+        float g_edge = pow(max(one_m_nv, 0.0), mp.sheen_pow);
+        vec3 s_col = mix(vec3(1.0), sqrt(max(galb.rgb, vec3(0.0))), mp.sheen_tint);
+        vec3 s_light = mp.sheen_tint > 0.5 ? (sun_col * diff_term + amb_diff) : (sun_col + amb_diff);
+        spec_light += (mp.sheen * g_edge) * s_col * s_light;
+    }
+    // Wet darkening of diffuse albedo.
+    diff_light *= mp.diff_mul;
 #endif
     vec3 lit = (galb.rgb * diff_light + spec_light) * fog_t + fog_in;
+#ifdef MATERIAL_LAYER
+    if (mp.emissive > 0.0) lit += galb.rgb * mp.emissive * fog_t;
+#endif
 
     // Height/exposure fade & shadow saturation curve (exact match to var_0 / var_15)
     float world_y = dot(vpos, c4.m[12].xyz) + c4.m[12].w;
@@ -622,5 +654,29 @@ void main() {
     vec3 final_rgb = exp_mul * fma(lit - cmax2, vec3(sat), vec3(cmax2));
 
     float alpha = float(aw_bits & 1) * fog_t * fog_t;
+#ifdef MATERIAL_DEBUG
+    if (mark != 0) {
+        vec3 dbg = vec3(0.5);
+        if (kind == 1) dbg = vec3(0.08, 0.25, 0.90);       // cloth: blue
+        else if (kind == 2) dbg = vec3(0.75, 0.28, 0.02);  // leather: orange
+        else if (kind == 3) dbg = vec3(0.88, 0.12, 0.45);  // silk: pink
+        else if (kind == 4) dbg = vec3(0.95, 0.70, 0.03);  // metal: yellow
+        else if (kind == 5) dbg = vec3(0.08, 0.65, 0.20);  // fur: green
+        else if (kind == 6) dbg = vec3(0.90, 0.50, 0.35);  // skin: peach
+        else if (kind == 7) dbg = vec3(0.90, 0.10, 0.10);  // thin skin: red
+        else if (kind == 8) dbg = vec3(0.28, 0.32, 0.40);  // rubber: slate
+        else if (kind == 9) dbg = vec3(0.60, 0.10, 0.90);  // latex: purple
+        else if (kind == 10) dbg = vec3(0.15, 0.75, 0.85); // plastic: sky cyan
+        else if (kind == 11) dbg = vec3(0.95, 0.20, 0.80); // gem: magenta-violet
+        else if (kind == 12) dbg = vec3(0.60, 0.95, 1.00); // glass: ice white-cyan
+        else if (kind == 13) dbg = vec3(0.05, 0.58, 0.48); // scales: emerald teal
+        else if (kind == 14) dbg = vec3(0.10, 0.45, 0.95); // wet: glossy azure
+        else if (kind == 15) dbg = vec3(0.55, 0.53, 0.50); // stone: cool grey
+        else if (kind == 16) dbg = vec3(0.88, 0.84, 0.72); // bone: warm ivory
+        else if (kind == 17) dbg = vec3(1.00, 0.98, 0.55); // emissive: bright cream
+        float sh = 0.35 + 0.65 * clamp(NdotL * 0.75 + 0.25, 0.0, 1.0);
+        final_rgb = dbg * sh;
+    }
+#endif
     out_color = vec4(final_rgb, alpha);
 }

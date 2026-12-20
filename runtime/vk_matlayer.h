@@ -8,13 +8,13 @@
 // list's mark for that texture (vk_matlayer_draw, a row of vk_fx_hooks): the draw itself leaves the mark, on exactly
 // the pixels it shades, without redrawing the geometry.
 //
-// The mark: 0 nothing known (the shading does what it did without the layer). Else bits 5..7 name the kind and bits
-// 0..4 the gloss, 1 (matt) to 31 (mirror); gloss 0 leaves the gloss to the kind.
+// The mark: 0 nothing known (the shading does what it did without the layer). Else bits 3..7 name the kind (0..31)
+// and bits 0..2 the gloss, 1 (matt) to 7 (mirror); gloss 0 leaves the gloss to the kind.
 //
 // A material map gives the mark per texel instead: material-maps/<texture name>.tga (or <16-digit id>.tga) beside
-// totk.ini, uncompressed 24- or 32-bit, laid out like the texture it belongs to (any size). Red is the kind times 255/7,
-// green the gloss times 255/31, alpha 0 where the list's mark (or none) stands instead. The marking copy then also
-// samples the map where the shader samples that texture, at the same coordinates and with the same sampler.
+// totk.ini, uncompressed 24- or 32-bit, laid out like the texture it belongs to (any size). Red is the kind times
+// 255/31, green the gloss times 255/7, alpha 0 where the list's mark (or none) stands instead. The marking copy then
+// also samples the map where the shader samples that texture, at the same coordinates and with the same sampler.
 //
 // A texture is named by its content id (VkTexImage.content_id, vk_texture.c content_id_of), which is the same in
 // every run.
@@ -23,17 +23,26 @@
 #include <vulkan/vulkan.h>
 
 enum {
-    VK_MATL_KIND_KEEP = 0,   // the kind the game's G-buffer tells; the mark sets the gloss alone
+    VK_MATL_KIND_KEEP = 0,      // the kind the game's G-buffer tells; the mark sets the gloss alone
     VK_MATL_KIND_CLOTH = 1,
     VK_MATL_KIND_LEATHER = 2,
     VK_MATL_KIND_SILK = 3,
     VK_MATL_KIND_METAL = 4,
-    VK_MATL_KIND_FUR = 5,    // fur and velvet: a soft sheen toward the edges
+    VK_MATL_KIND_FUR = 5,       // fur and velvet: a soft sheen toward the edges
     VK_MATL_KIND_SKIN = 6,
-    VK_MATL_KIND_THIN_SKIN = 7, // skin thin enough for light to pass (ears, nose wings, fingers): skin that glows red
-                                // where the sun is behind it
+    VK_MATL_KIND_THIN_SKIN = 7, // thin skin (ears, nose wings, fingers): glows where the sun is behind it
+    VK_MATL_KIND_RUBBER = 8,    // matte-satin elastic rubber, non-metal
+    VK_MATL_KIND_LATEX = 9,     // mirror-glossy tight specular + crisp rim, non-metal
+    VK_MATL_KIND_PLASTIC = 10,  // smooth synthetic glossy plastic, non-metal
+    VK_MATL_KIND_GEM = 11,      // gems and crystal: mirror-smooth with coloured Fresnel sparkle
+    VK_MATL_KIND_GLASS = 12,    // glass and lenses: ultra-smooth with crisp pure-white Fresnel
+    VK_MATL_KIND_SCALES = 13,   // scales and chitin: glossy non-metal with coloured grazing sheen
+    VK_MATL_KIND_WET = 14,      // wet surfaces: tight white clearcoat + subtle wet darkening
+    VK_MATL_KIND_STONE = 15,    // stone and rock: very rough dry matte diffuse
+    VK_MATL_KIND_BONE = 16,     // bone and ivory: smooth organic matte-satin
+    VK_MATL_KIND_EMISSIVE = 17, // self-lit glowing trim and runes
 };
-#define VK_MATL_MARK(kind, gloss) ((uint8_t)((kind) << 5 | ((gloss) & 31)))
+#define VK_MATL_MARK(kind, gloss) ((uint8_t)(((kind) & 31) << 3 | ((gloss) & 7)))
 
 typedef struct GfxShader GfxShader;
 typedef struct VkExec VkExec;
@@ -51,6 +60,6 @@ uint8_t vk_matlayer_map(uint64_t content_id);
 
 // Texture handles whose id (low 20 bits) is at least VK_MATL_OWN_ID name material map id - VK_MATL_OWN_ID, not a slot
 // of the game's texture pool (vk_exec_draw.c tex_info_full). The map is created and uploaded on its first use.
-enum { VK_MATL_OWN_ID = 0xfff00, VK_MATL_MAPS = 128 };
+enum { VK_MATL_OWN_ID = 0xfff00, VK_MATL_MAPS = 255 };
 // The view and image of own id; 0 when it has none (not loaded, or failed).
 int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image);
