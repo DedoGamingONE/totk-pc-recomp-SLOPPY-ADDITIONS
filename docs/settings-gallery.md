@@ -11,7 +11,7 @@ it at full resolution. Hardware and installed files can change which rows appear
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
-**Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Color & HDR](#color--hdr)
+**Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Materials](#materials) · [Color & HDR](#color--hdr)
 
 **Play** · [Gameplay & saves](#gameplay--saves) · [Quality of life](#quality-of-life) · [Controls](#controls) · [Keybinds](#keybinds) · [Camera & photo](#camera--photo)
 
@@ -75,6 +75,12 @@ same memory budget as the shadow map, grass range and texture heap. Off by defau
 ## Lighting
 
 [![Lighting page](images/tabs/lighting.png)](images/tabs/lighting.png)
+
+## Materials
+
+[![Materials page](images/tabs/materials.png)](images/tabs/materials.png)
+
+Tune per-material shading profiles (skin, hair, cloth, leather, metal, satin, fur and more) live with Cel shading off. [Rows and defaults](settings-menu/materials.md)
 
 Under **Atmosphere**, try **Sun rays** looking toward the sun through trees. Choose **Light beams** to
 see sunlight between shadows even when the sun is out of frame. Turn the camera with **Motion blur**
