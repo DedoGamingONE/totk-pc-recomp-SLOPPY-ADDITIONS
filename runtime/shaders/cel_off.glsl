@@ -261,6 +261,9 @@ void main() {
     ivec2 ao_px = ivec2(uv_full * vec2(textureSize(fp_t_tcb_A, 0)));
     int ao_lv = ao_level(ao_px);
     float ray_dx = abs(dFdx(in_ray.z));   // outside the branch: a derivative needs uniform control flow
+    // The surface's step per screen pixel (view space), for turning a direction on screen into one on the surface
+    // (hair strands below).
+    vec3 dp_dx = dFdx(vpos), dp_dy = dFdy(vpos);
     if (ao_lv < 4) {
         float px_m = abs(z_lin) * max(ray_dx, 1e-7);
         float r_px = clamp(0.04 / px_m, 0.0, 240.0);
@@ -348,7 +351,7 @@ void main() {
     // Hair carries the eyes' full smoothness, which as a mirror makes it look like moulded plastic. Its gloss comes
     // from the strand highlights below instead; what is left of the plain lobe is broad. Skin gets the soft, wide
     // sheen of real skin in place of the satin of cloth.
-    if (hair > 0.0) rough = 0.45;
+    if (hair > 0.0) rough = 0.60;
     else if (skin_type > 0.0 && (nw_bits & 252) != 252) rough = 0.60;
 #ifdef MATERIAL_LAYER
     // Slots 0 and 3 use the same pixel grid. Preserve the eyes, hair and nail highlights.
@@ -389,9 +392,36 @@ void main() {
     if (kind != 0) skin = kind >= 6 ? 1.0 : 0.0;
 #endif
 
+    // Colour of the light that skin scatters: the skin's own hue, scaled so its strongest channel is 1. Light that
+    // travels under the surface is filtered by the same pigments that colour it, so pale human skin scatters red
+    // (its hue is about 1, 0.47, 0.24), dark skin a deep brown, grey-green or blue-grey skin its own cool hue. The hue
+    // comes from the pixel and four neighbours 4 pixels away, skipping a neighbour much darker or brighter than the
+    // pixel (an edge, hair, cloth), so a painted mark or a tattoo does not colour the light. Near black there is no
+    // reliable hue and it goes neutral.
+    vec3 sk_hue = vec3(1.0);
+    float sk_lum = 0.0;
+    if (skin > 0.0 || hair > 0.0) {
+        vec2 px4 = 4.0 / vec2(textureSize(fp_t_tcb_8, 0));
+        float l0 = dot(galb.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec3 sum = galb.rgb * 2.0;
+        float wsum = 2.0;
+        vec2 offs[4] = vec2[4](vec2(px4.x, 0.0), vec2(-px4.x, 0.0), vec2(0.0, px4.y), vec2(0.0, -px4.y));
+        for (int i = 0; i < 4; i++) {
+            vec3 a = texture(fp_t_tcb_8, uv_full + offs[i]).rgb;
+            float la = dot(a, vec3(0.2126, 0.7152, 0.0722));
+            float w = (la > l0 * 0.5 && la < l0 * 2.0) ? 1.0 : 0.0;
+            sum += a * w;
+            wsum += w;
+        }
+        vec3 avg = sum / wsum;
+        sk_lum = dot(avg, vec3(0.2126, 0.7152, 0.0722));
+        float mx = max(max(avg.r, avg.g), avg.b);
+        sk_hue = mix(vec3(1.0), clamp(avg / max(mx, 1e-5), 0.0, 1.0), smoothstep(0.003, 0.015, mx));
+    }
+
     // Smooth direct Lambertian diffuse (with subtle sunlit subsurface wrap on skin/cloth). On skin the sun wraps
-    // past the terminator (light scattered under the surface, wrap 0.4) and the wrapped part is tinted red, as the
-    // scattered light of skin is.
+    // past the terminator (light scattered under the surface, wrap 0.4) and the wrapped part takes the skin's
+    // scatter colour.
     float sss_wrap = sss * 0.18;
     const float SKIN_WRAP = 0.4;
     float wrap_l = clamp((NdotL_raw + SKIN_WRAP) / (1.0 + SKIN_WRAP), 0.0, 1.0);
@@ -399,12 +429,18 @@ void main() {
     const float HAIR_WRAP = 0.3;
     float wrap_h = clamp((NdotL_raw + HAIR_WRAP) / (1.0 + HAIR_WRAP), 0.0, 1.0);
     float n_l = mix(mix(NdotL, wrap_l, skin), wrap_h, hair);
+    // Light that has passed through other strands before it leaves is filtered by them: the wrapped part of hair, past
+    // the terminator, keeps the hair's colour deep (dark gold, dark violet) instead of going grey.
+    float band_h = hair * max(wrap_h - NdotL, 0.0);
     float ao_d = mix(0.40, 1.0, char_ao);
     float diff_term = sun_vis * n_l * ao_d;
     float diff_sun = diff_term + (1.0 - diff_term) * sss_wrap * sun_vis;
-    // the scattered band, wrap minus plain Lambert, shifted toward red: green and blue lose part of it
+    // the scattered band, wrap minus plain Lambert, in the scatter colour: the channels the skin absorbs lose part
+    // of it. Dark skin shows less of it: melanin above the scattering layer absorbs much of what comes back out.
     float band = skin * sun_vis * ao_d * max(wrap_l - NdotL, 0.0);
-    vec3 diff_sun_rgb = vec3(diff_sun) - band * vec3(0.0, 0.55, 0.70);
+    band *= mix(0.65, 1.0, smoothstep(0.03, 0.20, sk_lum));
+    vec3 diff_sun_rgb = vec3(diff_sun) - band * (vec3(1.0) - sk_hue);
+    diff_sun_rgb -= (sun_vis * ao_d * band_h) * (vec3(1.0) - sk_hue);
 
     // Smooth GGX direct specular with Schlick Fresnel
     float one_m_lh = 1.0 - LdotH;
@@ -430,23 +466,64 @@ void main() {
     vec3 env_spec = F_env * amb * mix(0.55, 1.50, refl_hemi) * (1.0 - rough * 0.50) * amb_ao;
 
     // Skin: where the model's baked occlusion darkens the ambient light (nostrils, under the chin, between fingers),
-    // the light that is left has bounced off skin and is warmer.
+    // the light that is left has bounced off skin and takes a little of its colour (pale skin: about 1, 0.80, 0.65).
     float skin_occ = skin * (1.0 - char_ao);
-    amb_diff *= mix(vec3(1.0), vec3(1.0, 0.80, 0.72), skin_occ);
+    amb_diff *= mix(vec3(1.0), pow(sk_hue, vec3(0.3)), skin_occ);
+    // Hair: under the top layer (where the baked occlusion is dark) the light has crossed many strands and carries
+    // their colour.
+    amb_diff *= mix(vec3(1.0), pow(sk_hue, vec3(0.6)), hair * (1.0 - char_ao));
 
     // Hair: strand highlights (Kajiya-Kay, two lobes after Scheuermann). A strand reflects light into a cone around
-    // its own direction, so the highlight is a band across the strands, not a spot. The G-buffer has no tangent; the
-    // strands are taken to hang down the head along the surface (world down projected onto the surface), which holds
-    // for the sides and back of a head. On the crown, where that direction is undefined, the band fades out and the
+    // its own direction, so the highlight is a band across the strands, not a spot. The G-buffer has no tangent, so the
+    // strand direction is read from the hair's texture: its painted strands are lines, and across a 5x5 patch (2-pixel
+    // steps) the brightness changes most across them. The structure tensor of that patch gives the line direction on
+    // screen and how clearly the patch has one (coherence); dp_dx/dp_dy turn it into a direction on the surface. Where
+    // the texture shows no direction (plain hair), the strands are taken to hang down the head (world down projected
+    // onto the surface), which holds for the sides and back. On the crown with a plain texture neither exists and the
     // broad plain lobe stays. Lobe 1 is the light's colour and narrow, shifted toward the tip; lobe 2 is wider, takes
-    // the hair's colour and is shifted toward the root.
+    // the hair's colour and is shifted toward the root. Both are kept low: hair is a matte mass of strands, and a
+    // strong white band over it reads as plastic.
     vec3 hair_spec = vec3(0.0);
     float aniso = 0.0;
     if (hair > 0.0) {
         vec3 t0 = N * dot(N, world_up) - world_up;
         float tl = length(t0);
-        vec3 T = t0 / max(tl, 1e-4);
-        aniso = smoothstep(0.20, 0.60, tl);
+        vec3 T_down = t0 / max(tl, 1e-4);
+        float a_down = smoothstep(0.20, 0.60, tl);
+
+        vec2 px2 = 2.0 / vec2(textureSize(fp_t_tcb_8, 0));
+        float lu[25];
+        for (int j = 0; j < 5; j++)
+            for (int i = 0; i < 5; i++)
+                lu[j * 5 + i] = dot(texture(fp_t_tcb_8, uv_full + vec2(i - 2, j - 2) * px2).rgb, vec3(0.2126, 0.7152, 0.0722));
+        float jxx = 0.0, jxy = 0.0, jyy = 0.0;
+        for (int j = 1; j < 4; j++)
+            for (int i = 1; i < 4; i++) {
+                float gx = lu[j * 5 + i + 1] - lu[j * 5 + i - 1];
+                float gy = lu[(j + 1) * 5 + i] - lu[(j - 1) * 5 + i];
+                jxx += gx * gx; jxy += gx * gy; jyy += gy * gy;
+            }
+        float tr = jxx + jyy;
+        float dif = sqrt((jxx - jyy) * (jxx - jyy) + 4.0 * jxy * jxy);
+        float coh = dif / max(tr, 1e-8);
+        // relative to the hair's brightness, so dark hair with faint strands counts as well as blonde
+        float l0 = max(lu[12], 0.02);
+        float strength = sqrt(tr) / l0;
+        float a_tex = smoothstep(0.35, 0.70, coh) * smoothstep(0.15, 0.45, strength);
+        // the strands run across the gradient: the eigenvector of the smaller eigenvalue
+        float th = 0.5 * atan(2.0 * jxy, jxx - jyy);
+        vec2 sd = vec2(-sin(th), cos(th));
+        vec3 T_tex = sd.x * dp_dx + sd.y * dp_dy;
+        T_tex -= N * dot(N, T_tex);
+        float ttl = length(T_tex);
+        a_tex *= ttl > 1e-7 ? 1.0 : 0.0;
+        T_tex /= max(ttl, 1e-12);
+        // A line has no sign: point the texture's direction down the head like the fallback, so the shifts toward
+        // tip and root agree.
+        if (dot(T_tex, T_down) < 0.0 || (a_down < 0.01 && dot(T_tex, world_up) > 0.0)) T_tex = -T_tex;
+        vec3 T = normalize(mix(T_down * a_down + 1e-4 * T_tex, T_tex, a_tex));
+        aniso = max(a_down, a_tex);
+
         vec3 Hn = -H_raw * inversesqrt(max(dot(H_raw, H_raw), 1e-12));
         vec3 T1 = normalize(T - N * 0.10);
         vec3 T2 = normalize(T + N * 0.14);
@@ -455,24 +532,23 @@ void main() {
         float k2 = smoothstep(-1.0, 0.0, th2) * pow(sqrt(max(1.0 - th2 * th2, 0.0)), 16.0);
         vec3 tint = sqrt(clamp(galb.rgb, 0.0, 1.0));
         float lit_side = smoothstep(-0.15, 0.35, NdotL_raw) * sun_vis * mix(0.5, 1.0, char_ao) * clamp(sun_scale, 0.0, 1.0);
-        hair_spec = (0.40 * k1 + 0.70 * k2 * tint) * sun_col * lit_side;
+        hair_spec = (0.15 * k1 + 0.40 * k2 * tint) * sun_col * lit_side;
         // The same band from the sky's light, which comes from above: it keeps hair from going flat in shade.
         vec3 Ha_raw = world_up - V;
         vec3 Ha = Ha_raw * inversesqrt(max(dot(Ha_raw, Ha_raw), 1e-12));
         float tha = dot(T2, Ha);
         float ka = pow(sqrt(max(1.0 - tha * tha, 0.0)), 8.0);
-        hair_spec += 0.50 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
+        hair_spec += 0.25 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
         // Light from behind shines through the thin edge of the hair.
         float back = clamp(dot(L_scaled, -V), 0.0, 1.0);
         back *= back; back *= back;
         float edge = one_m_nv * one_m_nv;
-        hair_spec += 0.35 * back * edge * tint * sun_col * sun_vis;
+        hair_spec += 0.30 * back * edge * tint * sun_col * sun_vis;
         hair_spec *= aniso;
-        // The sheen the folds of the hair catch at a glancing angle stays, but it takes the hair's colour: a white
-        // film over the colour is what reads as plastic. The plain sun lobe stays only where the strands have no
-        // direction.
-        env_spec *= 0.75 * tint;
-        ggx *= 1.0 - aniso;
+        // The grazing sheen takes the hair's colour and stays faint: a white film over the colour is what reads as
+        // plastic. The plain sun lobe stays, halved, only where the strands have no direction.
+        env_spec *= 0.35 * tint;
+        ggx *= 0.5 * (1.0 - aniso);
     }
 
     // Skin reflects in two layers: most of the light in a broad, soft lobe (the surface as a whole), a little in a tight
@@ -496,7 +572,7 @@ void main() {
     vec3 spec_light = (0.25 * ggx) * F * sun_col + env_spec + hair_spec;
 #ifdef MATERIAL_LAYER
     // Thin skin (ears, the wings of the nose, fingers): with the sun behind it, light passes through and leaves on the
-    // camera's side reddened by the blood it crossed. The view is compared with the way to the sun bent a little
+    // camera's side in the colour of the skin it crossed (red through pale human skin). The view is compared with the way to the sun bent a little
     // toward the surface normal, so the glow sits on the rims and fades as the sun leaves the line of sight (after
     // Barre-Brisebois and Bouchard, "Approximating translucency for a fast, cheap and convincing subsurface scattering
     // look", GDC 2011). Whether the sun reaches the part at all comes from thin_sun: every term at the pixel itself is
@@ -509,7 +585,7 @@ void main() {
         float shade = thin_sun(uv_half, z_lin);
         // The rim, seen edge-on, is the thinnest: it glows most, the middle of the part less.
         float rim = mix(0.45, 1.0, one_m_nv);
-        diff_light += (0.24 * through * rim * shade * ao_d) * vec3(1.0, 0.40, 0.26) * sun_col;
+        diff_light += (0.24 * through * rim * shade * ao_d) * pow(sk_hue, vec3(1.1)) * sun_col;
     }
     // Fibres catch grazing light. Silk has a narrower, brighter lobe than velvet or fur.
     if (kind == 3 || kind == 5) {
