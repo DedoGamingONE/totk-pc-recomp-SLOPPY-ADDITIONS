@@ -107,6 +107,9 @@ void mods_scan(void);              // once; later calls return at once
 // Every switched-on mod folder's RomFS root, without the rest of the scan (no ExeFS checks, no order): for mem_init,
 // which runs before the paths mods_scan needs are set (resolution.c mod_tex_heap_kib). cb gets the name and root.
 void mods_peek_romfs(void (*cb)(const char *name, const char *romfs, void *ctx), void *ctx);
+// What the textures of the mod patches this start uses unpack to beyond the target's files, in KiB (whole MiB): room
+// resolution.c tex_heap_extra_kib adds to the texture heap. Read once, before mods_scan, like mods_peek_romfs.
+uint64_t mods_patch_tex_kib(void);
 const char *mods_dir(void);        // the folder scanned (default: <dir of totk.exe>/mods)
 int mods_count(void);
 int mods_zgw_on(void);             // 1 when this run plays with ZGW: its folder switched on at start, or its heap policy built in
