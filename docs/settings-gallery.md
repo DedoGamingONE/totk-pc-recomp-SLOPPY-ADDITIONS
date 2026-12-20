@@ -13,7 +13,7 @@ it at full resolution. Hardware and installed files can change which rows appear
 
 **Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Materials](#materials) · [Color & HDR](#color--hdr)
 
-**Play** · [Gameplay & saves](#gameplay--saves) · [Quality of life](#quality-of-life) · [Controls](#controls) · [Keybinds](#keybinds) · [Camera & photo](#camera--photo)
+**Play** · [Gameplay & saves](#gameplay--saves) · [Quality of life](#quality-of-life) · [Inventory+](#inventory) · [Controls](#controls) · [Keybinds](#keybinds) · [Camera & photo](#camera--photo)
 
 **Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Autobuild](#autobuild) · [Amiibo](#amiibo) · [Cheats](#cheats)
 
@@ -155,6 +155,12 @@ Walk scale, Quick save and load (game 1.4.3) and save backup counts live here. [
 [![Quality of life page](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
 
 Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles, Hide item sparkle and individual HUD element toggles start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
+
+## Inventory+
+
+[![Inventory+ page](images/tabs/inventory.png)](images/tabs/inventory.png)
+
+Master switch, 50 saved outfits with nine quick slots, owned armour browser with series/slot views, favourites, fuzzy search and R3 in-game overlay on the Armor tab. [Inventory+ guide](inventory-plus.md) · [Rows and defaults](settings-menu/inventory.md)
 
 **Travel to map stamps** is available on game 1.2.1. Turn it on, then hold the left stick
 click or **Left Ctrl** and press **A** on a map stamp or pin. Press **A** alone to open the stamp menu.

@@ -75,6 +75,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Inventory+:** Adds *F1 › Play › Inventory+* with a master switch (off by default), 50 saved outfits and nine quick
+  slots, an owned armour browser with in-memory icons, ZL/ZR single-slot views, projected outfit stats, favourites,
+  Ctrl+F fuzzy search and an R3 overlay on the game's Armor tab.
+
 - **Outfit material layer & Materials tab:** With Cel shading off, outfits and ZGW gear now use 5-bit per-material
   PBR profiles (cloth, leather, satin, fur, metal, skin, matte hair, and SSR skipped on hair), generated
   automatically by Setup alongside ZGW Clean Skin and tuned live under *F1 › Graphics › Materials*. Legacy ZGW skin

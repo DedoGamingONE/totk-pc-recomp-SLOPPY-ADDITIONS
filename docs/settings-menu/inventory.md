@@ -4,6 +4,8 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
 [← previous tab](quality-of-life.md) · [All tabs](../settings-menu.md) · [next tab →](controls.md)
 
+![Inventory+ tab](../images/tabs/inventory.png)
+
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | Inventory+ | [`inventory_plus`](../../totk.ini.example#L1374) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). |
