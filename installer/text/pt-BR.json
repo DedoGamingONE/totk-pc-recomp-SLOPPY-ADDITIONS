@@ -11,6 +11,7 @@
  "step.prepare_shaders": "Preparando os shaders",
  "step.pc_prompts": "Desenhando os ícones de teclado e mouse",
  "step.shapes": "Ajustando as telas do jogo aos seus monitores",
+ "step.color_looks": "Criando os estilos de cor",
  "step.dlss": "Baixando o NVIDIA DLSS",
  "step.fsr": "Baixando o AMD FSR 4",
  "step.cleanup": "Finalizando",

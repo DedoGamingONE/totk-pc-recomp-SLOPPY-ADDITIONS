@@ -1293,7 +1293,7 @@ class App:
 
 SAMPLE_START = {'type': 'start', 'release': 'selftest', 'mode': 'install', 'dest': 'Z:/selftest/TotK', 'log': 'D:\\log.txt',
                 'steps': ['check', 'fonts', 'extract', 'lift', 'compile', 'romfs_patches', 'prepare_shaders',
-                          'pc_prompts', 'shapes', 'dlss', 'fsr', 'cleanup']}
+                          'pc_prompts', 'shapes', 'color_looks', 'dlss', 'fsr', 'cleanup']}
 SAMPLE_RUN = [
     SAMPLE_START,
     {'type': 'plan', 'run': ['check', 'fonts', 'extract'], 'skip': {}},

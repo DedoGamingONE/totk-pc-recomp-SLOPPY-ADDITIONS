@@ -1,5 +1,5 @@
 """The setup steps of docs/installer.md, in order: check, kit, fonts, extract, merge_mods, lift, compile,
-romfs_patches, prepare_shaders, pc_prompts, shapes, dlss, fsr, cleanup.
+romfs_patches, prepare_shaders, pc_prompts, shapes, color_looks, dlss, fsr, cleanup.
 
 Extraction runs in this process through tools/extract.py (the package's sibling tools/, which ships with it); fonts
 runs the vendored extract_shared_fonts.py on the firmware folder; lift, compile, the RomFS patches and the shader
@@ -2555,6 +2555,32 @@ class Shapes(Step):
         return {'folders': folders, 'sizes': sizes, 'style': style, 'hud': hud, 'failed': bool(failed)}
 
 
+# ---- 6b. colour looks
+
+class ColorLooks(Step):
+    """The eight colour looks that come with the game (tools/color_looks.py): their LUTs in color-luts/ and presets in
+    color-presets/, which F1 > Colour lists. The tool rewrites only its own files (and missing ones), so a preset the
+    player changed and saved is kept. The key is the tool's own hash, so a setup writes them again only when the looks
+    change; a look the player deleted stays deleted until then. A failure is logged and tried again on the next run:
+    the game runs without the looks."""
+
+    id = 'color_looks'
+
+    def key(self, ctx):
+        return fingerprint('color-looks-1', file_sha256(ctx.layout.tools / 'color_looks.py'))
+
+    def current(self, ctx, record):
+        return not record.get('failed')
+
+    def run(self, ctx):
+        code, log = run_tool(ctx, 'color_looks', ctx.layout.tools / 'color_looks.py', ['--dest', ctx.dest])
+        if code:
+            ctx.reporter.log(f'color_looks: the colour looks were not written (exit {code}, log {log}); '
+                             'the next setup run tries again')
+            return {'failed': True}
+        return {}
+
+
 # ---- 7. NVIDIA DLSS
 
 # NVIDIA's DLSS library, which NGX loads from the folder of totk.exe (runtime/vk_dlaa.c). The setup does not ship it:
@@ -2833,4 +2859,4 @@ def romfs_problem(romfs, expected):
 def all_steps():
     # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
     return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
-            PcPrompts(), Shapes(), Dlss(), Fsr(), Cleanup()]
+            PcPrompts(), Shapes(), ColorLooks(), Dlss(), Fsr(), Cleanup()]

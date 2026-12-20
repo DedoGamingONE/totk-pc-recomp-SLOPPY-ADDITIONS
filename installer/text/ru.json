@@ -11,6 +11,7 @@
  "step.prepare_shaders": "Подготовка шейдеров",
  "step.pc_prompts": "Рисование подсказок клавиатуры и мыши",
  "step.shapes": "Раскладка экранов игры под ваши мониторы",
+ "step.color_looks": "Создание цветовых стилей",
  "step.dlss": "Загрузка NVIDIA DLSS",
  "step.fsr": "Загрузка AMD FSR 4",
  "step.cleanup": "Уборка",

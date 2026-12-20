@@ -11,6 +11,7 @@
  "step.prepare_shaders": "シェーダーの準備",
  "step.pc_prompts": "キーボードとマウスのボタン表示の作成",
  "step.shapes": "ディスプレイに合わせたゲーム画面のレイアウト",
+ "step.color_looks": "カラールックを作成",
  "step.dlss": "NVIDIA DLSS のダウンロード",
  "step.fsr": "AMD FSR 4 のダウンロード",
  "step.cleanup": "後片付け",

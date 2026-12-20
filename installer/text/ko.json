@@ -11,6 +11,7 @@
  "step.prepare_shaders": "셰이더 준비",
  "step.pc_prompts": "키보드 및 마우스 버튼 표시 그리기",
  "step.shapes": "모니터에 맞게 게임 화면 배치",
+ "step.color_looks": "색상 룩 만들기",
  "step.dlss": "NVIDIA DLSS 다운로드",
  "step.fsr": "AMD FSR 4 다운로드",
  "step.cleanup": "정리",

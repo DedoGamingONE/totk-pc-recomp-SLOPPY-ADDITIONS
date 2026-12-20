@@ -11,6 +11,7 @@
  "step.prepare_shaders": "Preparazione degli shader",
  "step.pc_prompts": "Disegno delle icone di tastiera e mouse",
  "step.shapes": "Impaginazione delle schermate del gioco per i tuoi monitor",
+ "step.color_looks": "Creazione degli stili colore",
  "step.dlss": "Download di NVIDIA DLSS",
  "step.fsr": "Download di AMD FSR 4",
  "step.cleanup": "Pulizia",

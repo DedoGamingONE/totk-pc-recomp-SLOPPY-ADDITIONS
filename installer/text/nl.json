@@ -11,6 +11,7 @@
  "step.prepare_shaders": "Shaders voorbereiden",
  "step.pc_prompts": "Toetsenbord- en muispictogrammen tekenen",
  "step.shapes": "De spelschermen voor je beeldschermen indelen",
+ "step.color_looks": "De kleurlooks schrijven",
  "step.dlss": "NVIDIA DLSS downloaden",
  "step.fsr": "AMD FSR 4 downloaden",
  "step.cleanup": "Opruimen",
