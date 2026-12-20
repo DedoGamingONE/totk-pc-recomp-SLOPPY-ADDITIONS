@@ -43,6 +43,8 @@ typedef struct {
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
 } ArmorPiece;
 
+#define ARMOR_ICON 64
+int armor_icon(const char *actor, uint8_t *out, int pitch);
 int armor_piece(const char *actor, ArmorPiece *out);                     // 1 found in the game's files
 int armor_series_bonus(const char *series, char fx[ARMOR_FX][48]);      // the set bonus's effects; their count
 void armor_data_forget(void);                                            // the game language changed: names again

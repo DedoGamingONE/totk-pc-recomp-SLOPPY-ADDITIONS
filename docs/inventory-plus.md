@@ -5,6 +5,8 @@
 Enable **F1 → Inventory+ → Armor → Armor browser**. Open the game's Armor tab and press **R3** once the model appears. The grouped view overlays the grid. The inventory camera and saved outfit switches can stay off.
 
 - Move with the left stick or D-pad up and down. D-pad left and right move seven rows at a time.
+- Each piece shows its inventory icon from the active game or mod. Thumbnails use the default colour. Unsupported or missing icons leave the name visible.
+- A shared prefix in item names becomes the row title, so a row like **Fluffy Cat** can list **Cowl**, **Mittens** and **Slippers**. Search in F1 accepts both the displayed title and the original series identifier. Existing favourites keep their identifiers.
 - Gold marks pieces currently worn. A dash means no recognized piece for that slot.
 - **A** equips the highest-ranked pieces shown for the selected series. The game keeps your other equipment for missing or unverified slots. For duplicate actors, the first pouch copy wins. Use the grid to pick a particular dye.
 - **B** or **R3** returns to the grid. L and R switch tabs. While enabled, R3 on this tab opens set rows in place of the usual model view.

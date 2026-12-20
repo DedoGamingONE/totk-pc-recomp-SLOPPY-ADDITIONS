@@ -3498,9 +3498,22 @@ static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
 static ArmorPouch catalog;
 static ArmorPiece pieces[ARMOR_POUCH_SIZE];
 static std::atomic<bool> reading_armor;
+static constexpr int icon_cols = 20, icon_width = icon_cols * ARMOR_ICON;
+static std::vector<unsigned char> icon_pixels;
+static bool icon_present[ARMOR_POUCH_SIZE], icons_changed;
 
 static void read_armor(void *) {
-    for (int i = 0; i < catalog.count; i++) armor_piece(catalog.actor[i], &pieces[i]);
+    int height = (catalog.count + icon_cols - 1) / icon_cols * ARMOR_ICON;
+    icon_pixels.assign(icon_width * height * 4, 0);
+    int decoded = 0;
+    for (int i = 0; i < catalog.count; i++) {
+        armor_piece(catalog.actor[i], &pieces[i]);
+        int start = (i / icon_cols * icon_width + i % icon_cols) * ARMOR_ICON;
+        icon_present[i] = armor_icon(catalog.actor[i], icon_pixels.data() + start * 4, icon_width * 4);
+        decoded += icon_present[i];
+    }
+    rt_log("armor browser: %d of %d icons loaded", decoded, catalog.count);
+    icons_changed = true;
     reading_armor.store(false);
 }
 
@@ -5359,6 +5372,9 @@ static void armor_tab_draw(const MenuTarget *t) {
         label(80,286,26,muted,ready ? menu_text(UI_MENU_WARDROBE_EMPTY) : menu_text(UI_MENU_WARDROBE_READ),850);
         return;
     }
+    int height = (int)icon_pixels.size() / (icon_width * 4);
+    VkDescriptorSet atlas = menu_icon_texture(t, icon_pixels.data(), icon_width, height, icons_changed);
+    icons_changed = false;
     static int pick;
     int n = (int)armor_groups.size();
     if (pick >= n) pick = 0;
@@ -5396,12 +5412,32 @@ static void armor_tab_draw(const MenuTarget *t) {
             int k = g.best[p];
             float left = 340+218*p;
             bool worn = k >= 0 && !strcmp(catalog.worn[p], catalog.actor[k]);
-            if (worn) dl->AddCircleFilled(pos(left+175,top+58),6*s,gold);
-            label(left,top+16,23,worn ? gold : k < 0 ? muted : white,k < 0 ? "-" : pieces[k].name,204);
+            bool icon = atlas && k >= 0 && icon_present[k];
+            if (icon) {
+                float u = (k % icon_cols) * ARMOR_ICON, v = (k / icon_cols) * ARMOR_ICON;
+                dl->AddImage((ImTextureID)atlas, pos(left-6,top+10), pos(left+60,top+76),
+                             ImVec2((u+.5f)/icon_width, (v+.5f)/height),
+                             ImVec2((u+ARMOR_ICON-.5f)/icon_width, (v+ARMOR_ICON-.5f)/height));
+            }
+            if (worn) dl->AddCircleFilled(pos(left+192,top+58),5*s,gold);
+            if (icon) left += 62;
+            const char *name = k < 0 ? "-" : wardrobe::piece_label(g, pieces[k].name);
+            float room = icon ? 134 : 196;
+            ImFont *font = ImGui::GetFont();
+            if (font->CalcTextSizeA(16*s, FLT_MAX, 0, name).x > room*s && strchr(name, ' ')) {
+                std::string text(name);
+                size_t split = text.find(' '), middle = text.size()/2;
+                for (size_t j = split; j != std::string::npos; j = text.find(' ', j+1))
+                    if (abs((int)j-(int)middle) < abs((int)split-(int)middle)) split = j;
+                label(left,top+5,19,worn ? gold : white,text.substr(0,split).c_str(),room);
+                label(left,top+27,19,worn ? gold : white,name+split+1,room);
+            } else {
+                label(left,top+16,22,worn ? gold : k < 0 ? muted : white,name,room);
+            }
             if (k >= 0 && pieces[k].defense >= 0) {
                 char stat[48];
                 snprintf(stat,sizeof stat,menu_text(UI_MENU_ARMOR_DEFENSE),pieces[k].defense);
-                label(left,top+48,19,muted,stat,204);
+                label(left,top+51,19,muted,stat,icon ? 119 : 175);
             }
         }
     }

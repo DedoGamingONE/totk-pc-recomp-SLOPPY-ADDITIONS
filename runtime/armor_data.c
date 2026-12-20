@@ -17,6 +17,8 @@
 #include <string.h>
 
 #include "armor_sets.h"
+#include "tex.h"
+#include "bc3_decode.h"
 #include "fs.h"
 #include "host.h"
 #include "mods.h"
@@ -96,6 +98,50 @@ static int byml_at(const Byml *b, uint32_t off, uint32_t i, uint8_t *type, uint3
     if (i >= count || values + (uint64_t)(i + 1) * 4 > b->n) return 0;
     *type = b->p[off + 4 + i], *v = byml_u32(b, b->p + values + i * 4);
     return 1;
+}
+
+// One 256-square pouch icon. Follow the first BRTI and mip pointers in the
+// served BNTX, then reduce each 4x4 block to one alpha-weighted atlas pixel.
+static int decode_icon(const uint8_t *file, size_t n, uint8_t *out, int pitch) {
+    if (n < 0x30 || memcmp(file, "BNTX", 4)) return 0;
+    uint32_t table = u32le(file + 0x28);
+    if (table > n - 8) return 0;
+    uint32_t header = u32le(file + table);
+    if (n < 0x78 || header > n - 0x78) return 0;
+    const uint8_t *h = file + header;
+    if (memcmp(h, "BRTI", 4) || u32le(h + 0x24) != 256 || u32le(h + 0x28) != 256) return 0;
+    uint32_t mips = u32le(h + 0x70), format = u32le(h + 0x1c) >> 8, th = u32le(h + 0x34) & 7;
+    if (mips > n - 8 || th > 3 || (format != 0x2d && format != 0x1c)) return 0;
+    uint32_t data = u32le(file + mips);
+    if (data > n || n - data < 65536) return 0;
+    for (int y = 0; y < ARMOR_ICON; y++) {
+        for (int x = 0; x < ARMOR_ICON; x++) {
+            const uint8_t *block = file + data + nvn_bl_offset(x * 16, y, 0, 1024, 64, th, 0);
+            uint8_t rgba[16][4], ep[2][3];
+            int pos[16];
+            if (format == 0x1c) bc3_decode(block, rgba, ep, pos);
+            else if (!astc_decode_block(block, 4, 4, h[0x1c] == 6, &rgba[0][0])) memset(rgba, 0, sizeof rgba);
+            unsigned sum[4] = {0};
+            for (int i = 0; i < 16; i++) {
+                for (int c = 0; c < 3; c++) sum[c] += rgba[i][c] * rgba[i][3];
+                sum[3] += rgba[i][3];
+            }
+            uint8_t *pixel = out + y * pitch + x * 4;
+            for (int c = 0; c < 3; c++) pixel[c] = sum[3] ? sum[c] / sum[3] : 0;
+            pixel[3] = (sum[3] + 8) / 16;
+        }
+    }
+    return 1;
+}
+
+int armor_icon(const char *actor, uint8_t *out, int pitch) {
+    char path[128];
+    snprintf(path, sizeof path, "UI/Tex/Icon/%s.bntx.zs", actor);
+    size_t n = 0;
+    uint8_t *file = romfs_read_plain(path, &n);
+    int ok = file && decode_icon(file, n, out, pitch);
+    free(file);
+    return ok;
 }
 
 // Read the per-copy Content struct. The backing Name and ColorVariation arrays span
