@@ -1712,6 +1712,14 @@ void mods_move(int i, int delta) {
     write_keys();
 }
 
+int mods_cel_patch_waiting(void) {
+    int cel_on = cfg_bool("TOTK_CEL_SHADING") != 0;
+    for (int i = 0; i < nmods; i++)
+        if (mods[i].patch_cel_off && mods[i].patch_state == MOD_PATCH_ON && mods[i].enabled && mods[i].patch_idle != cel_on)
+            return 1;
+    return 0;
+}
+
 int mods_changed(void) {
     const char *options = cfg_get("TOTK_MODS_OPTIONS");
     if (initial_options && strcmp(initial_options, options ? options : "")) return 1;
