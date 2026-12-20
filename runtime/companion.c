@@ -75,6 +75,49 @@ int companion_supported(void) {
     return known;
 }
 
+// Same state folder as installer/companion/paths.py state_dir(): instance.json holds the running server's pid, port
+// and token (installer/companion/instance.py). Checking the pid stays local and non-blocking.
+static int instance_path(char *out, size_t cap) {
+    char base[PLAT_PATH_MAX];
+    if (plat_getenv("TOTK_COMPANION_HOME", base, sizeof base) && base[0])
+        return snprintf(out, cap, "%s/instance.json", base) < (int)cap;
+#ifdef _WIN32
+    if (plat_getenv("LOCALAPPDATA", base, sizeof base) && base[0])
+        return snprintf(out, cap, "%s/TotK Recomp/companion/instance.json", base) < (int)cap;
+    if (plat_getenv("USERPROFILE", base, sizeof base) && base[0])
+        return snprintf(out, cap, "%s/AppData/Local/TotK Recomp/companion/instance.json", base) < (int)cap;
+#else
+    if (plat_getenv("XDG_STATE_HOME", base, sizeof base) && base[0])
+        return snprintf(out, cap, "%s/totk-recomp/companion/instance.json", base) < (int)cap;
+    if (plat_getenv("HOME", base, sizeof base) && base[0])
+        return snprintf(out, cap, "%s/.local/state/totk-recomp/companion/instance.json", base) < (int)cap;
+#endif
+    return 0;
+}
+
+int companion_running(void) {
+    char path[PLAT_PATH_MAX + 64];
+    if (!instance_path(path, sizeof path)) return 0;
+    uint64_t n = 0;
+    char *text = (char *)plat_file_read(path, &n);
+    if (!text) return 0;
+    uint32_t pid = 0;
+    const char *p = strstr(text, "\"pid\"");
+    if (p) {
+        p += 5;
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p == ':') {
+            p++;
+            while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+            char *end = NULL;
+            unsigned long v = strtoul(p, &end, 10);
+            if (end > p && v > 0 && v <= 0xfffffffful) pid = (uint32_t)v;
+        }
+    }
+    free(text);
+    return pid ? plat_process_alive(pid) : 0;
+}
+
 int companion_open(const char *page) {
     Command c;
     if (!find_command(&c)) {

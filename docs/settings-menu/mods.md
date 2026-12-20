@@ -2,7 +2,7 @@
 
 This tab sits in the **Content** group of the left rail; **F1** opens the menu.
 
-[← previous tab](keybinds.md) · [All tabs](../settings-menu.md) · [next tab →](texture-packs.md)
+[← previous tab](camera--photo.md) · [All tabs](../settings-menu.md) · [next tab →](texture-packs.md)
 
 ![Mods tab](../images/tabs/mods.png)
 

@@ -75,6 +75,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **F1 menu — Quality of life and Companion tabs:** Quality of life returns under *Play* with grouped sections
+  (Exploration, Building, Equipment, Convenience, Visual clutter and HUD elements), mouse-wheel gameplay tweaks move
+  to *Controls*, and a dedicated *Companion* tab under *System* adds live connection status, direct shortcuts to the
+  Companion's map, saves, mods, wiki and problem report pages, the coordinates switches and **Open log folder**.
+
 - **Companion Builds tab lists every checked build:** each build posted in the Discord server's `#autobuild-codes`
   shows in the tab a few minutes after the bot accepts its code, the ones staff marked Featured first. Before, the tab
   stayed empty until staff featured a post.
