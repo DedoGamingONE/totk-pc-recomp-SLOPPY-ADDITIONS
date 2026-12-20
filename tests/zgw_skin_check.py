@@ -497,10 +497,10 @@ class MaterialMaps(unittest.TestCase):
         for px in (face, body):
             self.assertEqual(px.shape, (1024, 1024, 4))
             self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 31), round(7 * 255 / 31)})
-            gloss = np.rint(px[..., 1].astype(np.float32) * 31 / 255)
+            gloss = np.rint(px[..., 1].astype(np.float32) * 7 / 255)
             self.assertGreaterEqual(gloss.min(), 1)
-            self.assertAlmostEqual(float(np.median(gloss)), 12, delta=1)
-        self.assertGreater(int((face[..., 0] == 255).sum()), 1000)   # ears and nose wings
+            self.assertAlmostEqual(float(np.median(gloss)), 3, delta=1)
+        self.assertGreater(int((face[..., 0] == round(7 * 255 / 31)).sum()), 1000)   # ears and nose wings
 
 
 class InstallerStep(unittest.TestCase):

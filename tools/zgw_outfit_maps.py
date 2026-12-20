@@ -63,27 +63,32 @@ GEM_RE = re.compile(
     r'(?:^|_)(?:Jewels?|GoldJewel|Gems|BigPearls|Pearl|SecretStone)(?:$|_)',
     re.IGNORECASE,
 )
-LATEX_RE = re.compile(r'(?:^|_)(?:CatSuit|BunnyBondage)(?:$|_)', re.IGNORECASE)
-RUBBER_RE = re.compile(r'(?:^|_)(?:046)(?:$|_)', re.IGNORECASE)
-SCALES_RE = re.compile(r'(?:^|_)(?:006|Scale\w*|Mermaid)(?:$|_)', re.IGNORECASE)
-WET_RE = re.compile(r'(?:^|_)(?:1046)(?:$|_)', re.IGNORECASE)
-BONE_RE = re.compile(r'(?:^|_)(?:Horn(?:Base)?|Bone)(?:$|_)', re.IGNORECASE)
-STONE_RE = re.compile(r'(?:^|_)(?:Stones)(?:$|_)', re.IGNORECASE)
+PLASTIC_RE = re.compile(r'(?:^|_)(?:1096_Head)(?:$|_)', re.IGNORECASE)
+LATEX_RE = re.compile(r'(?:^|_)(?:BunnyBondage|.*Bikini|.*Swimsuit)(?:$|_)', re.IGNORECASE)
+RUBBER_RE = re.compile(r'(?:^|_)(?:046|1046)(?:$|_)', re.IGNORECASE)
+SCALES_RE = re.compile(r'(?:^|_)(?:Scale\w*|Mermaid)(?:$|_)', re.IGNORECASE)
+WET_RE = re.compile(r'(?:^|_)(?:SlimeGirl_Heart|Octorok_Skin)(?:$|_)', re.IGNORECASE)
+BONE_RE = re.compile(r'(?:^|_)(?:Horn(?:Base)?|Bone|048_Head|180_(?:Head|Lower|Upper))(?:$|_)', re.IGNORECASE)
+STONE_RE = re.compile(r'(?:^|_)(?:Stones|1091|18[1-4]_Head|172_Head|176_Head|N64Zelda)(?:$|_)', re.IGNORECASE)
 METAL_RE = re.compile(
-    r'(?:^|_)(?:Metal|Gold\w*|SkyGold|Chain|Coins|Ring|Bracelet|Brace|'
-    r'Anklet|ArmBand|Earring|Necklace|LegBandArmor|ArmorEye|Pipe|Robot\w*)(?:$|_)',
+    r'(?:^|_)(?:Metal|Gold(?:Alpha|Bracing\w*|Cloth|Leaf|Metal)?|SkyGold|Chain|Coins|Ring|Bracelet|Brace|'
+    r'Anklet|ArmBand|Earring|Necklace|LegBandArmor|ArmorEye|Pipe|Robot\w*|'
+    r'006_(?:Head|Lower|Upper)|020_(?:Head|Lower|Upper)|026_Head|027_Head|056_Armor|115_Head|178_Head|'
+    r'225_(?:Lower|Upper)|PyraNrm_Head)(?:$|_)',
     re.IGNORECASE,
 )
 LEATHER_RE = re.compile(
-    r'(?:^|_)(?:Belt(?:_[A-Z])?|Shoes|Boots|Rope|BossBokoSkin)(?:$|_)',
+    r'(?:^|_)(?:Belt(?:_[A-Z])?|Shoes|Boots|Rope|BossBokoSkin|030|171_(?:Head|Lower|Upper)|'
+    r'PyraNrm_(?:Lower|Upper))(?:$|_)',
     re.IGNORECASE,
 )
 SILK_RE = re.compile(
-    r'(?:^|_)(?:SatinNightie|Ribbon|Lace\w*|Veil|Silk|Fishnet|SexyGown|.*Bikini|.*Swimsuit|Pantsu)(?:$|_)',
+    r'(?:^|_)(?:SatinNightie|Ribbon|Lace\w*|Veil|Silk|Fishnet|SexyGown|Pantsu|'
+    r'1061_(?:Head|Lower|Upper)|1066_(?:Head|Lower|Upper)|1071_(?:Head|Lower|Upper))(?:$|_)',
     re.IGNORECASE,
 )
 FUR_RE = re.compile(
-    r'(?:^|_)(?:Fur|CatEars|CatTail|Doggy|ArmPuff)(?:$|_)',
+    r'(?:^|_)(?:Fur|CatEars|CatTail|CatSuit|056_Head|Doggy|ArmPuff)(?:$|_)',
     re.IGNORECASE,
 )
 
@@ -128,6 +133,8 @@ def base_kind_of(base: str) -> str | None:
         return 'glass'
     if GEM_RE.search(inner):
         return 'gem'
+    if PLASTIC_RE.search(inner):
+        return 'plastic'
     if LATEX_RE.search(inner):
         return 'latex'
     if METAL_RE.search(inner):
