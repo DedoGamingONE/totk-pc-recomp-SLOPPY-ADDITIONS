@@ -119,6 +119,9 @@ void mods_set_patch(int i, int on);     // its mod patch's switch (TOTK_MOD_PATC
 void mods_move(int i, int delta);  // -1 up, +1 down; nothing at the ends
 int mods_select_option(int mod, int option);   // -1 restores the archive defaults
 int mods_changed(void);            // 1 when the order or a switch differs from the start
+// 1 when Cel shading was switched since the start while a patch made for cel shading off (patch.txt when=cel_off) is
+// on: the game takes that patch in or out only at start, so the change to the mod's look waits for a restart.
+int mods_cel_patch_waiting(void);
 // After ldr_load and rt_patches_init, before any game code: the patch sets of the enabled mods' ExeFS patches on and
 // ranked by the order (rt_patch_rank: the top mod's code runs where several patch one site), the port's own sets they
 // replace off, and their data writes stored into main (mods_exefs_data); the data and code conflicts recorded.
