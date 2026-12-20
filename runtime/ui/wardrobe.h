@@ -20,6 +20,51 @@ inline std::string fold(std::string text) {
     return text;
 }
 
+// Match words independently. Prefer contiguous matches over abbreviations,
+// then allow a single insertion, deletion or substitution for longer words.
+inline int match_word(const std::string &text, const std::string &word) {
+    auto exact = text.find(word);
+    if (exact != std::string::npos) return exact == 0 ? 0 : 1;
+    int best = 10000;
+    for (size_t start = 0; start < text.size(); start++) {
+        if (text[start] == word[0]) {
+            size_t j = 0;
+            for (size_t i = start; i < text.size() && i-start < word.size()+8; i++) {
+                if (text[i] == word[j] && ++j == word.size()) {
+                    best = std::min(best, 2 + int(i-start+1-word.size()));
+                    break;
+                }
+            }
+        }
+        if (word.size() < 4 || (start && text[start-1] != ' ')) continue;
+        size_t end = text.find(' ', start);
+        if (end == std::string::npos) end = text.size();
+        size_t len = end-start;
+        if (len+1 < word.size() || word.size()+1 < len) continue;
+        size_t i = start, j = 0;
+        int errors = 0;
+        while (i < end && j < word.size()) {
+            if (text[i] == word[j]) { i++; j++; continue; }
+            if (++errors > 1) break;
+            if (len >= word.size()) i++;
+            if (len <= word.size()) j++;
+        }
+        if (errors + (end-i) + (word.size()-j) <= 1) best = std::min(best, 5);
+    }
+    return best;
+}
+
+inline int match(const std::string &text, const std::string &query) {
+    int score = 0;
+    for (size_t i = query.find_first_not_of(' '); i != std::string::npos;) {
+        size_t end = query.find(' ', i);
+        score += match_word(text, query.substr(i, end-i));
+        if (score >= 10000 || end == std::string::npos) break;
+        i = query.find_first_not_of(' ', end);
+    }
+    return score;
+}
+
 // Suffixes are display hints only. Unknown slots still appear in the expanded list.
 inline int slot(const char *actor) {
     const char *suffix = strrchr(actor, '_');

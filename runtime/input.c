@@ -1625,6 +1625,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
                 int counts = cap || (menu_pointer && k != KEY_MOUSE_L && k != KEY_MOUSE_R);
                 if (!counts || mouse_ignore[k]) down[k] = 0;
             }
+            if (!g_menu && !g_block && !only) inv_armor_keys(down);
             // A complete focus transition can also race the button reads above. Do not use that mixed snapshot
             // or consume its generation: the next stable captured poll will suppress any activation buttons.
             if (cap != ikb_captured() || capture != ikb_capture_generation()) {

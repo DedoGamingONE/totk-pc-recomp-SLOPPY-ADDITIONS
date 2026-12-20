@@ -53,5 +53,13 @@ int main() {
     assert(!strcmp(wardrobe::piece_label(rows[0], "Fluffy Cat"), "Fluffy Cat"));
     strcpy(pieces[1].name, "Travel Shirt");
     assert(wardrobe::group(pouch, pieces)[0].title == "Test Outfit");
-    puts("Armor grouping tests passed");
+    const std::string item = "climbing boots cold resistance";
+    assert(wardrobe::match(item, "") == 0);
+    assert(wardrobe::match(item, "climbing") < wardrobe::match(item, "clmb"));
+    assert(wardrobe::match(item, "clmb bts") < 10000);
+    assert(wardrobe::match(item, "boots clibing") < 10000);
+    assert(wardrobe::match(item, "cold resistence") < 10000);
+    assert(wardrobe::match(item, "  cold  boots ") < 10000);
+    assert(wardrobe::match(item, "cold helmet") >= 10000);
+    puts("Armor grouping and fuzzy search tests passed");
 }

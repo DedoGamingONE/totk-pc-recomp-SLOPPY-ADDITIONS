@@ -541,6 +541,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "remaining uses above the selection frame, hidden while the strip slides. Game "
                                         "versions 1.2.1 and 1.4.3; nothing shows with infinite durability on. Off "
                                         "leaves the strip as it is.",
+    [UI_MENU_SLOT_FIND] = "Find   ",
+    [UI_MENU_SLOT_FILTER] = "Filter   ",
+    [UI_MENU_SLOT_SEARCH] = "Ctrl+F   Search names and effects",
+    [UI_MENU_SLOT_DONE] = "Enter   Done",
+    [UI_MENU_SLOT_CLEAR] = "Y   Clear",
+    [UI_MENU_SLOT_CHANGE] = "ZL / ZR   Change view",
+    [UI_MENU_SLOT_NONE] = "No matching armor",
+    [UI_MENU_SLOT_RESET] = "Change view or clear the search with Y.",
+    [UI_MENU_SLOT_EQUIPPED] = "Equipped",
+    [UI_MENU_SLOT_TRIAL] = "Outfit if equipped",
     [UI_MENU_WARDROBE_OPEN] = "R3   Armor sets",
     [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
     [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",

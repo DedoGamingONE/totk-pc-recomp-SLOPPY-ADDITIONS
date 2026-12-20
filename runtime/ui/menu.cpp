@@ -3518,6 +3518,7 @@ static void read_armor(void *) {
 }
 
 static std::vector<wardrobe::Group> armor_groups;
+static std::vector<std::string> armor_search;
 static bool armor_ready;
 
 // Start warming the cache as soon as the menu opens so focusing a row does not scroll
@@ -3544,12 +3545,18 @@ static bool prepare_armor_browser(void) {
     memcpy(catalog.worn, latest.worn, sizeof catalog.worn);
     if (rebuild) {
         armor_groups = wardrobe::group(catalog, pieces);
+        armor_search.resize(catalog.count);
         for (auto &g : armor_groups) {
-            for (int i : g.items)
+            for (int i : g.items) {
+                std::string text = std::string(pieces[i].name) + " " + g.title + " " + pieces[i].series;
                 for (int j = 0; j < pieces[i].nfx; j++) {
                     char buf[64];
-                    g.search += std::string(" ") + armor_fx_text(pieces[i].fx[j], buf, sizeof buf);
+                    std::string effect = armor_fx_text(pieces[i].fx[j], buf, sizeof buf);
+                    g.search += " " + effect;
+                    text += " " + effect;
                 }
+                armor_search[i] = wardrobe::fold(text);
+            }
             g.search = wardrobe::fold(g.search);
         }
         rt_log("armor browser: %d pieces in %zu rows", catalog.count, armor_groups.size());
@@ -3602,7 +3609,7 @@ static void rows_armor_browser(void) {
     for (int i = 0; i < (int)armor_groups.size(); i++) {
         const auto &g = armor_groups[i];
         full += g.complete();
-        if ((!complete || g.complete()) && g.search.find(needle) != std::string::npos) matches.push_back(i);
+        if ((!complete || g.complete()) && wardrobe::match(g.search, needle) < 10000) matches.push_back(i);
     }
     std::stable_partition(matches.begin(), matches.end(), [&](int i) { return pinned(armor_groups[i].key); });
     static char count[160], number[32];
@@ -5362,12 +5369,33 @@ static void armor_tab_draw(const MenuTarget *t) {
         return;
     }
     dl->AddRectFilled(pos(48,124), pos(1000,1010), bg, 24*s);
-    label(80,169,36,white,menu_text(UI_MENU_ARMOR_SETS),500);
+    static int mode, cursor[4];
+    static std::string previous_query;
+    int action = inv_armor_action();
+    if (action == 3 || action == -3) mode = (mode + (action == 3 ? 1 : 3)) % 4;
+    char query[64];
+    bool typing = inv_armor_query(query);
+    if (typing) action = 0;
+    if (previous_query != query) {
+        previous_query = query;
+        for (int &i : cursor) i = 0;
+    }
+    const char *tabs[] = {menu_text(UI_MENU_ARMOR_SETS), menu_text(UI_MENU_WARDROBE_HEAD),
+                          menu_text(UI_MENU_WARDROBE_BODY), menu_text(UI_MENU_WARDROBE_LEGS)};
+    label(76,166,22,muted,"ZL",46);
+    for (int i = 0; i < 4; i++) {
+        float a = 125 + 200*i;
+        if (mode == i) dl->AddRectFilled(pos(a-8,148),pos(a+178,202),IM_COL32(40,78,78,255),10*s);
+        label(a+10,161,29,i == mode ? gold : muted,tabs[i],157);
+    }
+    label(928,166,22,muted,"ZR",55);
     dl->AddRectFilled(pos(0,1010), pos(1920,1080), IM_COL32(16,29,34,255));
     label(80,1031,27,gold,menu_text(UI_MENU_WARDROBE_NAV),1000);
     label(1190,1031,27,gold,menu_text(UI_MENU_WARDROBE_KEYS),675);
-    label(80,952,24,muted,menu_text(UI_MENU_WARDROBE_GOLD),905);
-    int action = inv_armor_action();
+    std::string prompt = typing ? std::string(menu_text(UI_MENU_SLOT_FIND)) + query + "_" :
+                         *query ? std::string(menu_text(UI_MENU_SLOT_FILTER)) + query : menu_text(UI_MENU_SLOT_SEARCH);
+    label(80,952,25,typing ? gold : muted,prompt.c_str(),600);
+    label(700,952,23,muted,typing ? menu_text(UI_MENU_SLOT_DONE) : *query ? menu_text(UI_MENU_SLOT_CLEAR) : menu_text(UI_MENU_SLOT_CHANGE),274);
     if (!ready || armor_groups.empty()) {
         label(80,286,26,muted,ready ? menu_text(UI_MENU_WARDROBE_EMPTY) : menu_text(UI_MENU_WARDROBE_READ),850);
         return;
@@ -5375,15 +5403,81 @@ static void armor_tab_draw(const MenuTarget *t) {
     int height = (int)icon_pixels.size() / (icon_width * 4);
     VkDescriptorSet atlas = menu_icon_texture(t, icon_pixels.data(), icon_width, height, icons_changed);
     icons_changed = false;
-    static int pick;
-    int n = (int)armor_groups.size();
+    auto draw_icon = [&](int k, float left, float top, float size) {
+        if (!atlas || k < 0 || !icon_present[k]) return;
+        float u = (k % icon_cols) * ARMOR_ICON, v = (k / icon_cols) * ARMOR_ICON;
+        dl->AddImage((ImTextureID)atlas, pos(left,top), pos(left+size,top+size),
+                     ImVec2((u+.5f)/icon_width, (v+.5f)/height),
+                     ImVec2((u+ARMOR_ICON-.5f)/icon_width, (v+ARMOR_ICON-.5f)/height));
+    };
+    struct Match { int group, item, score; };
+    std::vector<Match> matches;
+    auto add = [&](int i, int k, const std::string &text) {
+        int score = *query ? wardrobe::match(text,query) : 0;
+        if (score < 10000) matches.push_back({i,k,score});
+    };
+    for (int i = 0; i < (int)armor_groups.size(); i++) {
+        const auto &g = armor_groups[i];
+        if (!mode) { add(i,-1,g.search); continue; }
+        for (int k : g.items) {
+            const ArmorPiece &pc = pieces[k];
+            if (pc.slot_tag != mode) continue;
+            add(i,k,armor_search[k]);
+        }
+    }
+    if (*query) std::stable_sort(matches.begin(),matches.end(),[](Match a, Match b){ return a.score < b.score; });
+    int &pick = cursor[mode];
+    int n = (int)matches.size(), page = mode ? 4 : 7;
+    if (!n) {
+        label(82,315,30,white,menu_text(UI_MENU_SLOT_NONE),850);
+        label(82,366,24,muted,menu_text(UI_MENU_SLOT_RESET),850);
+        return;
+    }
     if (pick >= n) pick = 0;
     if (action == 1 || action == -1) pick = (pick + n + action) % n;
-    if (action == 7 || action == -7) pick = std::clamp(pick + action, 0, n-1);
+    if (action == 7 || action == -7) pick = std::clamp(pick + (action > 0 ? page : -page), 0, n-1);
     char status[96];
     snprintf(status, sizeof status, menu_text(UI_MENU_WARDROBE_POSITION), catalog.count, catalog.capacity, pick+1, n);
-    label(625,176,25,muted,status,350);
-    const char *slots[] = {menu_text(UI_MENU_WARDROBE_HEAD), menu_text(UI_MENU_WARDROBE_BODY), menu_text(UI_MENU_WARDROBE_LEGS)};
+    if (mode) {
+        label(82,225,24,muted,status,840);
+        int part = mode-1, first = std::clamp(pick-1,0,std::max(0,n-page));
+        for (int i = first; i < std::min(n,first+page); i++) {
+            int k = matches[i].item;
+            const auto &pc = pieces[k];
+            bool worn = !strcmp(catalog.worn[part],catalog.actor[k]);
+            float top = 270+165*(i-first);
+            dl->AddRectFilled(pos(68,top),pos(980,top+154),i == pick ? IM_COL32(40,78,78,255) : IM_COL32(27,45,51,255),12*s);
+            if (i == pick) dl->AddRect(pos(68,top),pos(980,top+154),gold,12*s,0,2*s);
+            draw_icon(k,85,top+7,140);
+            label(258,top+20,32,worn ? gold : white,pc.name,685);
+            label(258,top+67,25,muted,armor_groups[matches[i].group].title.c_str(),680);
+            char detail[128] = {};
+            if (pc.defense >= 0) snprintf(detail,sizeof detail,menu_text(UI_MENU_ARMOR_DEFENSE),pc.defense);
+            label(258,top+108,24,white,detail,360);
+            if (worn) label(735,top+108,23,gold,menu_text(UI_MENU_SLOT_EQUIPPED),220);
+        }
+        int k = matches[pick].item;
+        ArmorSetState trial = {};
+        memcpy(trial.set.actor,catalog.worn,sizeof catalog.worn);
+        memcpy(trial.set.actor[part],catalog.actor[k],ARMOR_ACTOR);
+        char summary[512];
+        armor_summary(&trial,summary,sizeof summary);
+        dl->AddRectFilled(pos(1030,720),pos(1860,1010),bg,20*s);
+        draw_icon(k,1045,732,256);
+        label(1320,751,30,gold,pieces[k].name,505);
+        label(1320,806,23,muted,menu_text(UI_MENU_SLOT_TRIAL),505);
+        dl->PushClipRect(pos(1318,839),pos(1840,980),true);
+        dl->AddText(ImGui::GetFont(),24*s,pos(1320,850),white,summary,nullptr,500*s);
+        dl->PopClipRect();
+        if (action == 2) {
+            char one[ARMOR_PARTS][ARMOR_ACTOR] = {};
+            memcpy(one[part],catalog.actor[k],ARMOR_ACTOR);
+            armor_pouch_wear(one);
+        }
+        return;
+    }
+    label(85,231,20,muted,status,235);
+    const char **slots = tabs+1;
     // Draw the three slot symbols in the same order as the game equipment indices.
     for (int p = 0; p < ARMOR_PARTS; p++) {
         float a = 340+218*p;
@@ -5403,7 +5497,7 @@ static void armor_tab_draw(const MenuTarget *t) {
     }
     int first = std::max(0, std::min(pick-3, n-7));
     for (int i = first; i < n && i < first+7; i++) {
-        const auto &g = armor_groups[i];
+        const auto &g = armor_groups[matches[i].group];
         float top = 272+94*(i-first);
         dl->AddRectFilled(pos(68,top),pos(982,top+86), i == pick ? IM_COL32(40,78,78,255) : IM_COL32(27,45,51,255),10*s);
         if (i == pick) dl->AddRect(pos(68,top),pos(982,top+86),gold,10*s,0,2*s);
@@ -5413,12 +5507,7 @@ static void armor_tab_draw(const MenuTarget *t) {
             float left = 340+218*p;
             bool worn = k >= 0 && !strcmp(catalog.worn[p], catalog.actor[k]);
             bool icon = atlas && k >= 0 && icon_present[k];
-            if (icon) {
-                float u = (k % icon_cols) * ARMOR_ICON, v = (k / icon_cols) * ARMOR_ICON;
-                dl->AddImage((ImTextureID)atlas, pos(left-6,top+10), pos(left+60,top+76),
-                             ImVec2((u+.5f)/icon_width, (v+.5f)/height),
-                             ImVec2((u+ARMOR_ICON-.5f)/icon_width, (v+ARMOR_ICON-.5f)/height));
-            }
+            if (icon) draw_icon(k,left-6,top+10,66);
             if (worn) dl->AddCircleFilled(pos(left+192,top+58),5*s,gold);
             if (icon) left += 62;
             const char *name = k < 0 ? "-" : wardrobe::piece_label(g, pieces[k].name);
@@ -5445,13 +5534,13 @@ static void armor_tab_draw(const MenuTarget *t) {
     ArmorSetState selected = {};
     int verified = 0;
     for (int p = 0; p < ARMOR_PARTS; p++) {
-        int k = armor_groups[pick].best[p];
+        int k = armor_groups[matches[pick].group].best[p];
         if (k < 0 || pieces[k].slot_tag != p + 1) continue;
         memcpy(selected.set.actor[p], catalog.actor[k], ARMOR_ACTOR);
         verified++;
     }
     dl->AddRectFilled(pos(1030,720),pos(1860,1010),bg,20*s);
-    label(1060,750,33,gold,armor_groups[pick].title.c_str(),765);
+    label(1060,750,33,gold,armor_groups[matches[pick].group].title.c_str(),765);
     char summary[512];
     armor_summary(&selected,summary,sizeof summary);
     label(1060,812,27,white,summary,765);

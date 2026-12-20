@@ -101,7 +101,7 @@ static int byml_at(const Byml *b, uint32_t off, uint32_t i, uint8_t *type, uint3
 }
 
 // One 256-square pouch icon. Follow the first BRTI and mip pointers in the
-// served BNTX, then reduce each 4x4 block to one alpha-weighted atlas pixel.
+// served BNTX, then reduce each 4x4 block to four alpha-weighted atlas pixels.
 static int decode_icon(const uint8_t *file, size_t n, uint8_t *out, int pitch) {
     if (n < 0x30 || memcmp(file, "BNTX", 4)) return 0;
     uint32_t table = u32le(file + 0x28);
@@ -114,21 +114,24 @@ static int decode_icon(const uint8_t *file, size_t n, uint8_t *out, int pitch) {
     if (mips > n - 8 || th > 3 || (format != 0x2d && format != 0x1c)) return 0;
     uint32_t data = u32le(file + mips);
     if (data > n || n - data < 65536) return 0;
-    for (int y = 0; y < ARMOR_ICON; y++) {
-        for (int x = 0; x < ARMOR_ICON; x++) {
+    for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
             const uint8_t *block = file + data + nvn_bl_offset(x * 16, y, 0, 1024, 64, th, 0);
             uint8_t rgba[16][4], ep[2][3];
             int pos[16];
             if (format == 0x1c) bc3_decode(block, rgba, ep, pos);
             else if (!astc_decode_block(block, 4, 4, h[0x1c] == 6, &rgba[0][0])) memset(rgba, 0, sizeof rgba);
-            unsigned sum[4] = {0};
-            for (int i = 0; i < 16; i++) {
-                for (int c = 0; c < 3; c++) sum[c] += rgba[i][c] * rgba[i][3];
-                sum[3] += rgba[i][3];
+            for (int q = 0; q < 4; q++) {
+                unsigned sum[4] = {0};
+                for (int j = 0; j < 4; j++) {
+                    int i = (q / 2 * 2 + j / 2) * 4 + q % 2 * 2 + j % 2;
+                    for (int c = 0; c < 3; c++) sum[c] += rgba[i][c] * rgba[i][3];
+                    sum[3] += rgba[i][3];
+                }
+                uint8_t *pixel = out + (y * 2 + q / 2) * pitch + (x * 2 + q % 2) * 4;
+                for (int c = 0; c < 3; c++) pixel[c] = sum[3] ? sum[c] / sum[3] : 0;
+                pixel[3] = (sum[3] + 2) / 4;
             }
-            uint8_t *pixel = out + y * pitch + x * 4;
-            for (int c = 0; c < 3; c++) pixel[c] = sum[3] ? sum[c] / sum[3] : 0;
-            pixel[3] = (sum[3] + 8) / 16;
         }
     }
     return 1;

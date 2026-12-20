@@ -11,6 +11,12 @@ Enable **F1 → Inventory+ → Armor → Armor browser**. Open the game's Armor 
 - **A** equips the highest-ranked pieces shown for the selected series. The game keeps your other equipment for missing or unverified slots. For duplicate actors, the first pouch copy wins. Use the grid to pick a particular dye.
 - **B** or **R3** returns to the grid. L and R switch tabs. While enabled, R3 on this tab opens set rows in place of the usual model view.
 
+### Browse a single slot
+
+Use **ZL / ZR** to cycle between sets, head, body and legs. Each slot view shows four pieces at a time. Left and right move a page. The large icon and **Outfit if equipped** show the selected piece and the projected defence, effects and set bonus with your other two pieces. Your character keeps wearing the current outfit until you press **A**, which equips only that slot. These views use verified slot tags. Use the original grid for untagged pieces or specific dyed copies.
+
+Press **Ctrl+F** to filter the current view by item, series or effect. Type letters, digits and spaces. Backspace removes one character and Delete clears the text. **Enter** finishes typing and keeps the filter. **Y** clears it. Shortened words like `clmb bts` can match Climbing Boots. Longer words allow one missing, extra or mistyped letter. Switching views keeps the filter and closing the browser clears it.
+
 The summary describes the selected pieces. The game’s own effect icons may still show the previous outfit immediately after equipping.
 
 ## Browse your armour

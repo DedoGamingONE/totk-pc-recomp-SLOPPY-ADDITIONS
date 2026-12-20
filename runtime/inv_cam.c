@@ -653,6 +653,55 @@ int inv_armor_tab(void) {
 int inv_armor_rows(void) { return atomic_load(&rows_open) && inv_armor_tab(); }
 int inv_armor_action(void) { return atomic_exchange(&row_action, 0); }
 
+// The input poll owns edits. The renderer takes one snapshot per frame.
+static PlatMutex search_lock = PLAT_MUTEX_INIT;
+static char search[64];
+static int editing;
+
+int inv_armor_query(char out[64]) {
+    plat_mutex_lock(&search_lock);
+    memcpy(out, search, sizeof search);
+    int active = editing;
+    plat_mutex_unlock(&search_lock);
+    return active;
+}
+
+void inv_armor_keys(uint8_t *down) {
+    static uint8_t last[KEY_COUNT], consumed[KEY_COUNT];
+    int open = inv_armor_rows();
+    if (open) plat_mutex_lock(&search_lock);
+    int begin = open && (down[KEY_LCTRL] || down[KEY_RCTRL]) && down[KEY_F] && !last[KEY_F];
+    if (begin) editing = 1;
+    for (int k = 1; k < KEY_COUNT; k++) {
+        int fresh = down[k] && !last[k];
+        last[k] = down[k];
+        if (!down[k]) consumed[k] = 0;
+        if (open && editing && down[k]) {
+            consumed[k] = 1;
+            if (fresh && !begin) {
+                size_t n = strlen(search);
+                if (k == KEY_ENTER) editing = 0;
+                else if (k == KEY_BACKSPACE && n) search[n-1] = 0;
+                else if (k == KEY_DELETE) search[0] = 0;
+                else if (n+1 < sizeof search) {
+                    char c = k >= KEY_A && k <= KEY_Z ? 'a'+k-KEY_A :
+                             k >= KEY_0 && k <= KEY_9 ? '0'+k-KEY_0 : k == KEY_SPACE ? ' ' : 0;
+                    if (c) search[n] = c, search[n+1] = 0;
+                }
+            }
+        }
+        if (consumed[k]) down[k] = 0;
+    }
+    if (open) plat_mutex_unlock(&search_lock);
+}
+
+static void reset_search(void) {
+    plat_mutex_lock(&search_lock);
+    search[0] = 0;
+    editing = 0;
+    plat_mutex_unlock(&search_lock);
+}
+
 // Called under the input lock. Eat the closing button until release so it cannot
 // also close the inventory or confirm the item under the original cursor.
 void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
@@ -666,6 +715,7 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
     *buttons &= ~held;
     int tab = inv_armor_tab(), open = atomic_load(&rows_open);
     if (!tab || (press & ((1ull << B_L) | (1ull << B_R) | (1ull << B_PLUS) | (1ull << B_MINUS)))) {
+        if (open) reset_search();
         atomic_store(&rows_open, 0);
         atomic_store(&row_action, 0);
         return;
@@ -674,13 +724,17 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
         held |= raw & ((1ull << B_STICK_R) | (1ull << B_B) | (1ull << B_A));
         *buttons &= ~held;
         atomic_store(&row_action, 0);
+        reset_search();
         atomic_store(&rows_open, !open);
         if (!open) armor_sets_refresh();
         rt_log("armor rows: %s", open ? "closed" : "opened");
         return;
     }
     if (!open) return;
-    if (press & (1ull << B_UP)) atomic_store(&row_action, -1);
+    if (press & (1ull << B_ZL)) atomic_store(&row_action, -3);
+    else if (press & (1ull << B_ZR)) atomic_store(&row_action, 3);
+    else if (press & (1ull << B_Y)) reset_search();
+    else if (press & (1ull << B_UP)) atomic_store(&row_action, -1);
     else if (press & (1ull << B_DOWN)) atomic_store(&row_action, 1);
     else if (press & (1ull << B_LEFT)) atomic_store(&row_action, -7);
     else if (press & (1ull << B_RIGHT)) atomic_store(&row_action, 7);
