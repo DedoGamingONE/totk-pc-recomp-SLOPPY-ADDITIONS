@@ -364,6 +364,7 @@ static void decide(void) {
     // and 16 MB does not (523264 / 587776). Held under the same budget as the rest, at two megabytes per megabyte.
     {
         unsigned asked_mb = (unsigned)cfg_int("TOTK_TEX_HEAP_EXTRA_MB");
+        uint64_t asked_kib = (uint64_t)asked_mb * 1024 + mods_patch_tex_kib();   // the mod patches' room on top
         uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib() + draw_distance_actor_heap_extra_kib() +
                         mod_heaps_extra_kib();
         // The known 1.4.3 ZGW layout also gets twice the texture growth in memory.c tex_pool_bytes.
@@ -374,14 +375,16 @@ static void decide(void) {
         uint64_t room = budget > base ? budget - base : 0;
         uint64_t fit_kib = room / 2;
         tex_cap_kib = 0;
-        if (asked_mb && fit_kib < (uint64_t)asked_mb * 1024) {
+        if (asked_kib && fit_kib < asked_kib) {
             tex_cap_kib = fit_kib > 1024 ? (fit_kib / 1024) * 1024 : 0;   // whole MiB, as the setting is
-            if (tex_cap_kib > (uint64_t)asked_mb * 1024) tex_cap_kib = 0;
+            if (tex_cap_kib > asked_kib) tex_cap_kib = 0;
         }
         if (tex_cap_kib)
-            rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%u would grow TextureHeap and its parent by %llu KiB together, "
-                   "past the %u KiB of heap growth that boots; the texture heap grows by %llu KiB instead (about %llu MB)",
-                   asked_mb, (unsigned long long)((uint64_t)asked_mb * 2048), (unsigned)budget,
+            rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%u and the mod patches' %llu KiB would grow TextureHeap and its "
+                   "parent by %llu KiB together, past the %u KiB of heap growth that boots; the texture heap grows by "
+                   "%llu KiB instead (about %llu MB)",
+                   asked_mb, (unsigned long long)mods_patch_tex_kib(), (unsigned long long)(asked_kib * 2),
+                   (unsigned)budget,
                    (unsigned long long)tex_cap_kib, (unsigned long long)(tex_cap_kib / 1024));
     }
 }
@@ -471,10 +474,13 @@ static int pool64_on(void) {
 // What this start asked of the texture heap and what it got (res_tex_heap_status), kept by tex_heap_extra_kib.
 static struct { uint64_t asked, given; int why; } TS;
 
-// The larger of TOTK_TEX_HEAP_EXTRA_MB and what an enabled mod's own HeapDef adds to the texture heap (mod_tex_heap_kib).
+// The larger of TOTK_TEX_HEAP_EXTRA_MB and what an enabled mod's own HeapDef adds to the texture heap (mod_tex_heap_kib),
+// plus the room the mod patches' larger textures take (mods.c mods_patch_tex_kib: ZGW's Zelda with cel shading off,
+// issue #318). That room comes on top: a texture pack's heap is sized for the pack, the setting for what the player
+// adds, and neither knows the patch.
 static uint64_t tex_heap_extra_kib(void) {
     uint64_t c = cfg_tex_heap_kib(), m = mod_tex_heap_kib();
-    uint64_t kib = c > m ? c : m;
+    uint64_t kib = (c > m ? c : m) + mods_patch_tex_kib();
     int why = RES_TEX_FULL;
     TS.asked = kib;
     if (tex_cap_kib && kib > tex_cap_kib) {   // see decide()

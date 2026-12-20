@@ -137,6 +137,12 @@ vertex data change, so each file keeps its size. The setup writes the patch `mod
 2048x2048 textures; `zgw_clean_skin = 4096` in `totk.ini` makes 4096x4096 ones, and 0 removes the patch at the next
 setup run.
 
+These textures are larger than ZGW's and stream into the same texture heap. The game grows that heap at start by
+what the patch's textures unpack to beyond the ZGW files they replace, every skin tone counted (the log says
+`mods: patch zgw-clean-skin: its textures unpack to ... KiB more`). This comes on top of a texture pack's heap
+and of **Extra texture heap**. Without it, ZGW and the patch filled the heap: outfits kept loading in the inventory
+and the panic Blood Moon came back again and again (issue #318).
+
 The same tool writes a standalone mod folder for use without this port (an emulator, or a console with ZGW):
 
 ```

@@ -185,7 +185,9 @@ float sun_tap(vec2 uv) {
 // shadow that hair or an arm throws on the body is a staircase two pixels high, and smooth shading shows every step
 // of it (the cel look hides them in its own hard edges). Near an edge the term is averaged over a disc of 4.5 texels
 // of that target (31 taps, bell-shaped weights, this surface only: a tap further than 6 cm off in depth is another
-// surface); away from edges, where six probes on the rim agree with the centre, the centre is the answer.
+// surface); away from edges, where six probes on the rim agree with the centre, the centre is the answer. Between the
+// two the result fades from the centre to the average as the probes spread (0.01 to 0.05): a hard switch made a pixel
+// jump between the two answers whenever the camera's jitter moved a probe across that threshold, which flickered.
 // v0 is sun_tap(uv), z0 the pixel's view distance.
 float soft_sun(vec2 uv, float v0, float z0) {
     vec2 th = 2.0 * c4.m[18].zw;
@@ -196,7 +198,7 @@ float soft_sun(vec2 uv, float v0, float z0) {
         probe[k] = sun_tap(uv + vec2(cos(ang), sin(ang)) * R * th);
         lo = min(lo, probe[k]); hi = max(hi, probe[k]);
     }
-    if (hi - lo < 0.02) return v0;
+    if (hi - lo < 0.01) return v0;
     const int NR = 3;
     const int COUNT[NR] = int[NR](6, 10, 14);
     const float RAD[NR] = float[NR](1.5, 3.0, 4.5);
@@ -212,7 +214,7 @@ float soft_sun(vec2 uv, float v0, float z0) {
             wsum += w;
         }
     }
-    return sum / wsum;
+    return mix(v0, sum / wsum, smoothstep(0.01, 0.05, hi - lo));
 }
 
 // Whether the sun reaches a thin part (an ear) whose camera side faces away from it. Every screen term is dark on such
@@ -351,7 +353,14 @@ void main() {
     // Hair carries the eyes' full smoothness, which as a mirror makes it look like moulded plastic. Its gloss comes
     // from the strand highlights below instead; what is left of the plain lobe is broad. Skin gets the soft, wide
     // sheen of real skin in place of the satin of cloth.
-    if (hair > 0.0) rough = 0.75;
+    // Hair also carries a mask in albedo.w bits 3..7 (the game's angel-ring highlight), the bits that mean metallic on
+    // other surfaces. Read as metallic they take the diffuse light away (1 - metallic) along the ring and leave dark
+    // grey bands across the hair. Hair is never metal or subsurface-marked: both are cleared.
+    if (hair > 0.0) {
+        rough = 0.75;
+        metallic = 0.0;
+        sss = 0.0;
+    }
     else if (skin_type > 0.0 && (nw_bits & 252) != 252) rough = 0.60;
 #ifdef MATERIAL_LAYER
     // Slots 0 and 3 use the same pixel grid. Preserve the eyes, hair and nail highlights.
@@ -375,7 +384,9 @@ void main() {
 
     // Smooth 3D hemisphere ambient lighting (preserves cave/shadow exposure with smooth form shading)
     float hemi = dot(N, world_up) * 0.5 + 0.5;
-    float amb_ao = mix(0.65, 1.0, char_ao) * mix(0.75, 1.0, clamp(pre28.x, 0.0, 1.0));
+    // Hair keeps more light in its own occlusion: layered strands read as deep creases to the occlusion pass, and
+    // without the cel look's threshold to hide that, shaded hair went nearly black.
+    float amb_ao = mix(mix(0.65, 0.80, hair), 1.0, char_ao) * mix(0.75, 1.0, clamp(pre28.x, 0.0, 1.0));
     vec3 amb_diff = amb * mix(0.68, 1.32, hemi) * amb_ao;
 
     // Skin: the game marks no character skin as subsurface (a frame dump of Zelda: skin albedo.a is 4 or 5), so skin is
@@ -433,7 +444,7 @@ void main() {
     // Light that has passed through other strands before it leaves is filtered by them: the wrapped part of hair, past
     // the terminator, keeps the hair's colour deep (dark gold, dark violet) instead of going grey.
     float band_h = hair * max(wrap_h - NdotL, 0.0);
-    float ao_d = mix(0.40, 1.0, char_ao);
+    float ao_d = mix(mix(0.40, 0.70, hair), 1.0, char_ao);
     float diff_term = sun_vis * n_l * ao_d;
     float diff_sun = diff_term + (1.0 - diff_term) * sss_wrap * sun_vis;
     // the scattered band, wrap minus plain Lambert, in the scatter colour: the channels the skin absorbs lose part
@@ -600,6 +611,9 @@ void main() {
     // Height/exposure fade & shadow saturation curve (exact match to var_0 / var_15)
     float world_y = dot(vpos, c4.m[12].xyz) + c4.m[12].w;
     float h_fade = clamp(fma(world_y, c9.m[47].x, c9.m[47].y), 0.0, 1.0);
+    // The same for the game's screen-space occlusion on hair, which the curve below applies twice (brightness and
+    // saturation): a floor of 0.6 keeps hair in shade from being crushed to a quarter of its light.
+    ssao = mix(ssao, max(ssao, 0.6), hair);
     float ssao_b = fma(ssao, 0.5, 0.5);
     float exp_mul = fma(fma(h_fade, c9.m[47].z, -h_fade), ssao_b, ssao_b);
     float sat = fma(ssao, 0.8, 0.2);
