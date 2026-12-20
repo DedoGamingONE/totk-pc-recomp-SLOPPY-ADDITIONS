@@ -395,6 +395,29 @@ def build_map(base_kind: str, regions: list[tuple[list[tuple[float, float]], str
     return px
 
 
+# The undyed Gerudo textures separate gold from the dark fabric and coloured inlays.
+# Reuse that mask across dyes, so yellow dye cannot turn a skirt into metal.
+GERUDO_TRIM = {'Armor_115_Cloth_Alb', 'Armor_115_Accs_Alb'}
+
+
+def gerudo_map(base: str, alb: np.ndarray) -> np.ndarray:
+    r, g, b = alb.transpose(2, 0, 1)
+    gold = (r > 45) & (g > r * 0.39) & (g < r * 0.9) & (b < g * 0.65)
+    kind = np.full(r.shape, KIND_ID['cloth'], np.uint8)
+    if base == 'Armor_115_Cloth_Alb':
+        # Shoes use the lower left below the belt. The gold-coloured heels have their own UVs at lower right.
+        y, x = np.indices(r.shape)
+        shoes = (x < 0.34 * r.shape[1]) & (y >= 0.755 * r.shape[0])
+        heels = (x > 0.82 * r.shape[1]) & (y > 0.86 * r.shape[0])
+        kind[shoes | heels] = KIND_ID['leather']
+        gold[heels] = False
+    kind[gold] = KIND_ID['metal']
+    px = np.zeros((*r.shape, 4), np.uint8)
+    px[..., 0] = np.rint(kind.astype(np.float32) * (255.0 / 31.0)).astype(np.uint8)
+    px[..., 3] = 255
+    return px
+
+
 def make(tex_dirs: list[Path], out: Path) -> dict[str, int]:
     """Generate zgw-outfits.marks, zgw-outfits.maps, and outfit-*.tga in out."""
     out.mkdir(parents=True, exist_ok=True)
@@ -429,7 +452,9 @@ def make(tex_dirs: list[Path], out: Path) -> dict[str, int]:
         spm2 = read_spm2(spm_path) if spm_path else None
         regions = OUTFIT_REGIONS.get(base, [])
 
-        use_map = bool(regions)
+        undyed = by_name.get(base + '.0.txtg') if base in GERUDO_TRIM else None
+        trim = _read_alb(undyed, MAP_N) if undyed else None
+        use_map = bool(regions) or trim is not None
         if spm2 is not None:
             metal_frac = float((spm2[1] > 128).mean())
             if metal_frac >= 0.95:
@@ -453,8 +478,12 @@ def make(tex_dirs: list[Path], out: Path) -> dict[str, int]:
 
         if use_map:
             tga_name = f'outfit-{base[:-4]}.tga'
-            alb = _read_alb(files[0], MAP_N) if spm2 is not None else None
-            write_tga(out / tga_name, build_map(bkind, regions, spm2, alb))
+            if trim is not None:
+                pixels = gerudo_map(base, trim)
+            else:
+                alb = _read_alb(files[0], MAP_N) if spm2 is not None else None
+                pixels = build_map(bkind, regions, spm2, alb)
+            write_tga(out / tga_name, pixels)
             for cid in ids:
                 map_lines.append(f'{cid} {tga_name}')
             stats['maps'] += 1

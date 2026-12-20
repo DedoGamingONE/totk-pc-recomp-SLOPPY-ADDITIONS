@@ -536,6 +536,21 @@ class FaceModels(unittest.TestCase):
 
 
 class MaterialMaps(unittest.TestCase):
+    def test_gerudo_trim_and_shoes(self):
+        import zgw_outfit_maps as outfits
+        alb = np.full((100, 100, 3), [25, 23, 25], dtype=np.float32)
+        alb[10, 10] = alb[90, 95] = [121, 92, 25]
+        alb[12, 12] = [32, 45, 80]
+        cloth = outfits.gerudo_map('Armor_115_Cloth_Alb', alb)
+        accs = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
+        for px in (cloth, accs):
+            self.assertEqual(px[10, 10, 0], round(4 * 255 / 31))  # gold
+            self.assertEqual(px[12, 12, 0], round(1 * 255 / 31))  # blue inlay
+            self.assertEqual(px[50, 50, 0], round(1 * 255 / 31))  # fabric
+        self.assertEqual(cloth[90, 10, 0], round(2 * 255 / 31))  # shoe
+        self.assertEqual(cloth[90, 95, 0], round(2 * 255 / 31))  # heel
+        self.assertEqual(accs[90, 95, 0], round(4 * 255 / 31))  # separate accessory sheet
+
     def test_setup_writes_outfits_and_prefers_patch_textures(self):
         import matl_index
         import zgw_skin
