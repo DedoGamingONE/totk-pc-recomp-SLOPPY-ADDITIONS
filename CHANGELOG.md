@@ -75,6 +75,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Companion file windows on Linux** open the desktop's own dialog (zenity, or kdialog on KDE) before Tk, so they
+  work on Wayland without XWayland. When none can open, the Saves, Mods and ZGW wiki pages now ask for the path as
+  text too, as the map already did.
+
 ## 1.7.2.1 — 2026-12-20
 
 In short: Lulu Preset brings automatic colour correction, soft bloom and controlled sharpening to SDR, with separate controls for each effect.
