@@ -2,7 +2,7 @@
 
 This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
-[← previous tab](camera--photo.md) · [All tabs](../settings-menu.md) · [next tab →](keybinds.md)
+[← previous tab](quality-of-life.md) · [All tabs](../settings-menu.md) · [next tab →](keybinds.md)
 
 ![Controls tab](../images/tabs/controls.png)
 
@@ -33,6 +33,20 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Left click on the map | [`map_click`](../../totk.ini.example#L938) | on/off | 0 | The left mouse button on the Purah Pad's map, 1.4.3 only. |
 | Clicks in dialogue | [`dialogue_click`](../../totk.ini.example#L945) | on/off | 0 | The mouse buttons in dialogue, 1.4.3 only. |
 | Game pointer | [`pointer_image`](../../totk.ini.example#L949) | on/off | 0 | The mouse pointer over the game window while the cursor is not captured (the game's menus, the settings menu, after Esc). |
+| **Gameplay tweaks** | | | | |
+| Gameplay tweaks | [`gameplay_tweaks_enabled`](../../totk.ini.example#L1190) | on/off | 0 |  |
+| Ultrahand wheel rotation | [`gameplay_ultrahand_rotate`](../../totk.ini.example#L1191) | on/off | 1 |  |
+| Ultrahand C rotation axis | [`gameplay_ultrahand_c_axis`](../../totk.ini.example#L1192) | on/off | 1 |  |
+| Ultrahand rotation sensitivity | [`gameplay_rotation_sensitivity`](../../totk.ini.example#L1200) | slider | 1 |  |
+| Ultrahand wheel distance | [`gameplay_ultrahand_distance`](../../totk.ini.example#L1193) | on/off | 1 |  |
+| Ultrahand distance sensitivity | [`gameplay_distance_sensitivity`](../../totk.ini.example#L1201) | slider | 1 |  |
+| Weapon wheel selection | [`gameplay_weapon_wheel`](../../totk.ini.example#L1194) | on/off | 1 |  |
+| Weapon wheel sensitivity | [`gameplay_weapon_sensitivity`](../../totk.ini.example#L1195) | slider | 1 |  |
+| Quick menu wheel selection | [`gameplay_item_wheel`](../../totk.ini.example#L1196) | on/off | 1 |  |
+| Quick menu wheel sensitivity | [`gameplay_item_sensitivity`](../../totk.ini.example#L1202) | slider | 1 |  |
+| Quick menu A / D navigation | [`gameplay_item_ad`](../../totk.ini.example#L1197) | on/off | 1 |  |
+| Smooth map zoom | [`gameplay_map_zoom`](../../totk.ini.example#L1198) | on/off | 1 |  |
+| Map zoom sensitivity | [`gameplay_map_zoom_sensitivity`](../../totk.ini.example#L1199) | slider | 1 |  |
 | **DualSense (PS5)** | | | | |
 | Adaptive triggers | [`dualsense_triggers`](../settings.md#dualsense) | on/off | 0 | DualSense adaptive triggers (PS5 DualSense only; no effect on Xbox, Switch or other controllers). |
 | Adaptive trigger strength | [`dualsense_trigger_strength`](../settings.md#dualsense) | slider | 70 | DualSense adaptive trigger resistance strength in percent (0 to 100; 0 turns off resistance). |

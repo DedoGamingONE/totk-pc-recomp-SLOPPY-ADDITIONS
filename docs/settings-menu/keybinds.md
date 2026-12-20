@@ -2,7 +2,7 @@
 
 This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
-[← previous tab](controls.md) · [All tabs](../settings-menu.md) · [next tab →](mods.md)
+[← previous tab](controls.md) · [All tabs](../settings-menu.md) · [next tab →](camera--photo.md)
 
 ![Keybinds tab](../images/tabs/keybinds.png)
 
