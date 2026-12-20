@@ -78,6 +78,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
   Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
   saved over is kept when Setup updates.
+- **Skin and hair with Cel shading off:** the light that scatters under skin takes the skin's own colour, so
+  grey-green and blue-grey skins (Midna) no longer turn brown and pale skin looks as before. Hair is far less shiny,
+  its highlights follow the strands painted in its texture, and light glows through it in its own colour.
 - **Motion blur keeps the right arm sharp while gliding and diving:** the arm and hand, and items held in it, are
   left out of the blur like the rest of Link.
 
