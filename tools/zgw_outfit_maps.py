@@ -88,7 +88,7 @@ SILK_RE = re.compile(
     re.IGNORECASE,
 )
 FUR_RE = re.compile(
-    r'(?:^|_)(?:Fur|CatEars|CatTail|CatSuit|056_Head|Doggy|ArmPuff|Towel)(?:$|_)',
+    r'(?:^|_)(?:Fur|CatEars|CatTail|CatSuit|056_Head|Doggy|ArmPuff)(?:$|_)',
     re.IGNORECASE,
 )
 
