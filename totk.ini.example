@@ -1334,7 +1334,7 @@
 # first_person_pad = none
 
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
-# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets). 0 turns all of them off, whatever their own lines
+# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). 0 turns all of them off, whatever their own lines
 # say, and keeps those lines for when it is 1 again. Default: 1.
 # inventory_plus = 1
 
@@ -1366,6 +1366,8 @@
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.
 # full_set_bonus = 0
+# Armor browser groups owned pieces by series in Inventory+ and searches names and effects. Applies immediately.
+# armor_browser = 0
 # Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor).
 # Sets 1 to 9 are the quick sets, put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on

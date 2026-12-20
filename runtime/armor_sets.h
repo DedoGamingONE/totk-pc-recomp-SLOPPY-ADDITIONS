@@ -69,6 +69,15 @@ typedef struct {
     int known;                             // the inventory was read at least once
 } ArmorState;
 
+#define ARMOR_POUCH_SIZE 600   // largest supported per-copy list, including ZGW
+int armor_pouch_capacity(void);
+typedef struct {
+    char actor[ARMOR_POUCH_SIZE][ARMOR_ACTOR];
+    int count, capacity;
+} ArmorPouch;
+
+const char *armor_profile(void);
+int armor_pouch_snapshot(ArmorPouch *out);
 int armor_sets_live(void);                       // the feature is on and the build has its patch set
 void armor_sets_state(ArmorState *out);          // a copy, from any thread
 void armor_sets_refresh(void);                   // read the inventory again on the next game frame

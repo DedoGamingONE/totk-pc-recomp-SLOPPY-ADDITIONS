@@ -26,30 +26,42 @@
 
 int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // camera_speed.c
 
-// ---- BYML v7 (little endian), only what these tables use: dictionaries, arrays, strings and integers
+// ---- BYML v7 (both byte orders, since a mod can repack GameData in big endian), only what these tables use: dictionaries, arrays, strings and integers
 enum { BY_STR = 0xa0, BY_ARRAY = 0xc0, BY_DICT = 0xc1, BY_TABLE = 0xc2, BY_BOOL = 0xd0, BY_INT = 0xd1, BY_UINT = 0xd3 };
 
 typedef struct {
     const uint8_t *p;
     size_t n;
     uint32_t keys, strings, root;
+    int big;
 } Byml;
 
 static uint32_t u32le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint32_t u24le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16; }
 
+static uint32_t byml_u32(const Byml *b, const uint8_t *p) {
+    uint32_t v = u32le(p);
+    return b->big ? __builtin_bswap32(v) : v;
+}
+
+static uint32_t byml_u24(const Byml *b, const uint8_t *p) {
+    return b->big ? (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2] : u24le(p);
+}
+
 static int byml_open(Byml *b, const uint8_t *p, size_t n) {
-    if (n < 16 || p[0] != 'Y' || p[1] != 'B') return 0;
-    b->p = p, b->n = n, b->keys = u32le(p + 4), b->strings = u32le(p + 8), b->root = u32le(p + 12);
+    if (n < 16) return 0;
+    b->big = p[0] == 'B' && p[1] == 'Y';
+    if (!b->big && (p[0] != 'Y' || p[1] != 'B')) return 0;
+    b->p = p, b->n = n, b->keys = byml_u32(b, p + 4), b->strings = byml_u32(b, p + 8), b->root = byml_u32(b, p + 12);
     return b->root >= 16 && b->root < n - 4;
 }
 
 // Entry i of a string table (the key table or the string table) at off.
 static const char *byml_table(const Byml *b, uint32_t off, uint32_t i) {
     if (!off || off > b->n - 4 || b->p[off] != BY_TABLE) return NULL;
-    uint32_t count = u24le(b->p + off + 1);
+    uint32_t count = byml_u24(b, b->p + off + 1);
     if (i >= count || off + 4 + (uint64_t)(i + 1) * 4 > b->n) return NULL;
-    uint64_t at = (uint64_t)off + u32le(b->p + off + 4 + i * 4);
+    uint64_t at = (uint64_t)off + byml_u32(b, b->p + off + 4 + i * 4);
     if (at >= b->n || !memchr(b->p + at, 0, b->n - at)) return NULL;
     return (const char *)b->p + at;
 }
@@ -57,13 +69,13 @@ static const char *byml_table(const Byml *b, uint32_t off, uint32_t i) {
 // The value of key in the dictionary at off: its type and its 32 bits. 0 when the dictionary lacks it.
 static int byml_get(const Byml *b, uint32_t off, const char *key, uint8_t *type, uint32_t *v) {
     if (off > b->n - 4 || b->p[off] != BY_DICT) return 0;
-    uint32_t count = u24le(b->p + off + 1);
+    uint32_t count = byml_u24(b, b->p + off + 1);
     if (off + 4 + (uint64_t)count * 8 > b->n) return 0;
     for (uint32_t i = 0; i < count; i++) {
         const uint8_t *e = b->p + off + 4 + i * 8;
-        const char *k = byml_table(b, b->keys, u24le(e));
+        const char *k = byml_table(b, b->keys, byml_u24(b, e));
         if (k && !strcmp(k, key)) {
-            *type = e[3], *v = u32le(e + 4);
+            *type = e[3], *v = byml_u32(b, e + 4);
             return 1;
         }
     }
@@ -79,11 +91,37 @@ static const char *byml_str(const Byml *b, uint32_t off, const char *key) {
 // Element i of the array at off: its type and 32 bits; 0 past the end.
 static int byml_at(const Byml *b, uint32_t off, uint32_t i, uint8_t *type, uint32_t *v) {
     if (off > b->n - 4 || b->p[off] != BY_ARRAY) return 0;
-    uint32_t count = u24le(b->p + off + 1);
+    uint32_t count = byml_u24(b, b->p + off + 1);
     uint64_t values = ((uint64_t)off + 4 + count + 3) & ~3ull;
     if (i >= count || values + (uint64_t)(i + 1) * 4 > b->n) return 0;
-    *type = b->p[off + 4 + i], *v = u32le(b->p + values + i * 4);
+    *type = b->p[off + 4 + i], *v = byml_u32(b, b->p + values + i * 4);
     return 1;
+}
+
+// Read the per-copy Content struct. The backing Name and ColorVariation arrays span
+// both pouch copies, so using either array length would read into the other copy.
+int armor_pouch_capacity(void) {
+    const char *path = rt_game_version == 143 ? "GameData/GameDataList.Product.140.byml.zs"
+                                              : "GameData/GameDataList.Product.110.byml.zs";
+    size_t n = 0;
+    uint8_t *file = romfs_read_plain(path, &n);
+    Byml b;
+    uint8_t type;
+    uint32_t data, structs, item, hash, size;
+    int capacity = 150;
+    if (file && byml_open(&b, file, n) && byml_get(&b, b.root, "Data", &type, &data) && type == BY_DICT &&
+        byml_get(&b, data, "Struct", &type, &structs) && type == BY_ARRAY) {
+        for (uint32_t i = 0; byml_at(&b, structs, i, &type, &item); i++) {
+            if (type != BY_DICT || !byml_get(&b, item, "Hash", &type, &hash) || type != BY_UINT ||
+                hash != 0x1cb951d4u) continue;
+            if (byml_get(&b, item, "Size", &type, &size) && type == BY_UINT && size)
+                capacity = size > ARMOR_POUCH_SIZE ? ARMOR_POUCH_SIZE : (int)size;
+            break;
+        }
+    }
+    free(file);
+    rt_log("armor pouch: reading up to %d slots per copy", capacity);
+    return capacity;
 }
 
 // The ArmorEffectType words of the list key names in the dictionary at off, added to fx after the *n there.

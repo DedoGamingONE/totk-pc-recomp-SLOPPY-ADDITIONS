@@ -6,7 +6,7 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
-| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1339) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets). |
+| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1339) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). |
 | **Inventory camera** | | | | |
 | Inventory camera | [`inv_cam`](../../totk.ini.example#L1345) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
 | Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1347) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
@@ -18,6 +18,7 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L814) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
 | **Armor** | | | | |
 | Set bonus needs | [`full_set_bonus`](../settings.md#full_set_bonus) | choice | 0 | Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. |
+| Armor browser | [`armor_browser`](../settings.md#automated-tests-and-test-hooks) | on/off | 0 | Armor browser groups owned pieces by series in Inventory+ and searches names and effects. |
 | Armor sets | [`armor_sets`](../settings.md#armor_sets) | on/off | 0 | Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor). |
 | **Quick sets (next-set key)** | | | | |
 | **More sets** | | | | |

@@ -52,6 +52,7 @@ static const char *const known[] = {
     "AP_FIRST_US",
     "ARMOR_BACK_KEY",
     "ARMOR_BACK_PAD",
+    "ARMOR_BROWSER",
     "ARMOR_DEPTHS_Y",
     "ARMOR_NEXT_KEY",
     "ARMOR_NEXT_PAD",
@@ -1157,6 +1158,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"MENU_SPLIT", "display"},
+    {"ARMOR_BROWSER", "cheats"},
     {"INVENTORY_PLUS", "cheats"},
     {"INV_CAM", "input"},
     {"INV_CAM_TRANSITION_MS", "input"},
@@ -1660,6 +1662,7 @@ static const CfgMeta metas[] = {
     // Inventory+ (INVENTORY_MEMBERS below): one switch over the inventory options; on keeps each one's own value
     {"INVENTORY_PLUS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
+    {"ARMOR_BROWSER", "0", "0|1", LIVE},
     {"ARMOR_SETS", "0", "0|1", LIVE},
     {"FULL_SET_BONUS", "0", "0|star1|any", RESTART},
     {"MAP_TRAVEL", "0", "0|1", LIVE},   // map_travel.c: left stick click + A on a map stamp or pin travels there
@@ -2337,6 +2340,7 @@ const CfgMeta *cfg_meta_at(int i) { return i >= 0 && (size_t)i < sizeof metas / 
 // stored value: the menu's rows show it.
 static const char *const INVENTORY_MEMBERS[] = {
     PREFIX "INV_CAM",           PREFIX "DURABILITY_NUMBERS", PREFIX "FAST_QUICK_MENU",
+    PREFIX "ARMOR_BROWSER",
     PREFIX "ARMOR_SETS",        PREFIX "FULL_SET_BONUS",     PREFIX "MUTE_POUCH_FULL_CUE",
 };
 

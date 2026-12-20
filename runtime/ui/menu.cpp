@@ -9,6 +9,7 @@
 //
 // The look (the colour themes, the rounding and spacing, the tab rail with L / R and Q / E, the window over a dimmed
 // game) is ours; the pages are rows of option_rows.cpp.
+#include "wardrobe.h"
 #include <atomic>
 #include <algorithm>
 #include <string>
@@ -3492,6 +3493,165 @@ static void armor_summary(const ArmorSetState *ss, char *out, size_t cap) {
     snprintf(out, cap, "%s", all.c_str());
 }
 
+// The guest thread publishes actor names only. Read packs on a worker and publish the finished
+// table before the menu uses it. Only one worker owns the table at a time.
+static ArmorPouch catalog;
+static ArmorPiece pieces[ARMOR_POUCH_SIZE];
+static std::atomic<bool> reading_armor;
+
+static void read_armor(void *) {
+    for (int i = 0; i < catalog.count; i++) armor_piece(catalog.actor[i], &pieces[i]);
+    reading_armor.store(false);
+}
+
+static std::vector<wardrobe::Group> armor_groups;
+static bool armor_ready;
+
+// Start warming the cache as soon as the menu opens so focusing a row does not scroll
+// to the wrong place when the list arrives.
+static bool prepare_armor_browser(void) {
+    if (!cfg_bool("TOTK_ARMOR_BROWSER")) return false;
+    static uint64_t refresh;
+    uint64_t now = plat_now_ns();
+    if (now - refresh > 2000000000ull) {
+        armor_sets_refresh();
+        refresh = now;
+    }
+    static bool rebuild;
+    ArmorPouch latest;
+    if (reading_armor.load() || !armor_pouch_snapshot(&latest)) return false;
+    if (latest.capacity != catalog.capacity || latest.count != catalog.count ||
+        memcmp(latest.actor, catalog.actor, latest.count * ARMOR_ACTOR)) {
+        catalog = latest;
+        rebuild = true;
+        reading_armor.store(true);
+        if (!plat_thread_spawn(read_armor, nullptr, "armor browser", 0)) read_armor(nullptr);
+        return false;
+    }
+    if (rebuild) {
+        armor_groups = wardrobe::group(catalog, pieces);
+        for (auto &g : armor_groups) {
+            for (int i : g.items)
+                for (int j = 0; j < pieces[i].nfx; j++) {
+                    char buf[64];
+                    g.search += std::string(" ") + armor_fx_text(pieces[i].fx[j], buf, sizeof buf);
+                }
+            g.search = wardrobe::fold(g.search);
+        }
+        rt_log("armor browser: %d pieces in %zu rows", catalog.count, armor_groups.size());
+        rebuild = false;
+    }
+    return true;
+}
+
+static void rows_armor_browser(void) {
+    opt_toggle("TOTK_ARMOR_BROWSER", UI_MENU_ARMOR_BROWSER, UI_MENU_ARMOR_BROWSER_DESC);
+    if (!cfg_bool("TOTK_ARMOR_BROWSER")) return;
+    if (!armor_ready) {
+        opt_text(UI_MENU_ARMOR_LOADING, false);
+        return;
+    }
+    static std::string path, expanded, query;
+    static std::vector<std::string> pins;
+    static bool complete, save_error;
+    static int page;
+    if (path.empty() && *armor_profile()) {
+        path = std::string(armor_profile()) + "/armor-favorites.txt";
+        if (FILE *f = fopen(path.c_str(), "r")) {
+            char line[128];
+            while (fgets(line, sizeof line, f)) {
+                line[strcspn(line, "\r\n")] = 0;
+                if (*line) pins.emplace_back(line);
+            }
+            fclose(f);
+        }
+    }
+    char typed[ARMOR_TEXT];
+    if (opt_typed_row("##wardrobe_search", UI_MENU_ARMOR_FIND, UI_MENU_ARMOR_FIND_DESC, query.c_str(),
+                      " .-_'", typed, sizeof typed)) {
+        query = typed;
+        page = 0;
+    }
+    if (!query.empty() && opt_button("##wardrobe_clear", UI_MENU_ARMOR_CLEAR_SEARCH, UI_MENU_ARMOR_FIND_DESC)) {
+        query.clear();
+        page = 0;
+    }
+    if (opt_toggle_text("##wardrobe_complete", menu_text(UI_MENU_ARMOR_COMPLETE),
+                        menu_text(UI_MENU_ARMOR_COMPLETE_DESC), complete, nullptr)) {
+        complete = !complete;
+        page = 0;
+    }
+    auto pinned = [](const std::string &key) { return std::find(pins.begin(), pins.end(), key) != pins.end(); };
+    std::vector<int> matches;
+    auto needle = wardrobe::fold(query);
+    int full = 0;
+    for (int i = 0; i < (int)armor_groups.size(); i++) {
+        const auto &g = armor_groups[i];
+        full += g.complete();
+        if ((!complete || g.complete()) && g.search.find(needle) != std::string::npos) matches.push_back(i);
+    }
+    std::stable_partition(matches.begin(), matches.end(), [&](int i) { return pinned(armor_groups[i].key); });
+    static char count[160], number[32];
+    snprintf(count, sizeof count, menu_text(UI_MENU_ARMOR_COUNT), catalog.count, catalog.capacity, full, (int)matches.size());
+    opt_text_str(count, false);
+    if (save_error) opt_text(UI_MENU_ARMOR_ERROR, true);
+    constexpr int per_page = 8;
+    int pages = ((int)matches.size() + per_page - 1) / per_page;
+    if (page >= pages) page = 0;
+    if (pages > 1) {
+        snprintf(number, sizeof number, "%d / %d", page + 1, pages);
+        int action = opt_text_row("##wardrobe_page", menu_text(UI_MENU_ARMOR_PAGE), number, nullptr,
+                                  menu_text(UI_MENU_ARMOR_PAGE_DESC), false);
+        if (action) page = (page + (action < 0 ? -1 : 1) + pages) % pages;
+    }
+    static std::string labels[per_page], values[per_page], counts[per_page], details[ARMOR_POUCH_SIZE];
+    for (int k = 0; k < per_page && page * per_page + k < (int)matches.size(); k++) {
+        int index = matches[page * per_page + k];
+        const auto &g = armor_groups[index];
+        bool pin = pinned(g.key);
+        labels[k] = (pin ? "* " : "") + g.title;
+        auto &value = values[k];
+        value.clear();
+        if (g.key[0] == 's') {
+            for (int i : g.best) {
+                if (!value.empty()) value += " / ";
+                value += i < 0 ? "-" : pieces[i].name;
+            }
+        }
+        counts[k] = "x" + std::to_string(g.items.size());
+        char id[48];
+        snprintf(id, sizeof id, "##wardrobe_%d", index);
+        if (opt_text_row(id, labels[k].c_str(), counts[k].c_str(), value.c_str(),
+                         menu_text(UI_MENU_ARMOR_EXPAND), false) == 2)
+            expanded = expanded == g.key ? "" : g.key;
+        if (expanded != g.key) continue;
+        if (opt_toggle_text("##wardrobe_pin", menu_text(UI_MENU_ARMOR_PIN), menu_text(UI_MENU_ARMOR_PIN_DESC), pin, nullptr)) {
+            if (pin) pins.erase(std::remove(pins.begin(), pins.end(), g.key), pins.end());
+            else pins.push_back(g.key);
+            save_error = true;
+            if (FILE *f = fopen(path.c_str(), "w")) {
+                for (auto &key : pins) fprintf(f, "%s\n", key.c_str());
+                bool failed = ferror(f);
+                save_error = fclose(f) != 0 || failed;
+            }
+            if (!pin) page = 0;
+        }
+        for (int i : g.items) {
+            const auto &pc = pieces[i];
+            auto &line = details[i];
+            line = pc.name;
+            for (int j = 1; j < pc.rank && j <= 4; j++) line += "*";
+            char buf[96];
+            if (pc.defense >= 0) {
+                snprintf(buf, sizeof buf, menu_text(UI_MENU_ARMOR_DEFENSE), pc.defense);
+                line += std::string(" · ") + buf;
+            }
+            for (int j = 0; j < pc.nfx; j++) line += std::string(" · ") + armor_fx_text(pc.fx[j], buf, sizeof buf);
+            opt_text_str(line.c_str(), false);
+        }
+    }
+}
+
 static void rows_armor_sets(void) {
     opt_toggle("TOTK_ARMOR_SETS", UI_MENU_ARMOR_SETS, UI_MENU_ARMOR_SETS_DESC);
     if (!armor_sets_live()) return;
@@ -3672,7 +3832,10 @@ static void tab_inventory(float scale) {
                                 menu_text(UI_MENU_FULL_SET_BONUS_ANY)};
         opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
     }
-    if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
+    if (rt_patch_set("armor_sets") >= 0) {
+        rows_armor_browser();
+        rows_armor_sets();
+    }
     opt_end();
 }
 
@@ -4199,6 +4362,7 @@ static void draw_results(float scale, bool enter) {
 // ---- the window: title, tabs (L / R or Q / E switch), the page, and the bottom row with "Continue", "Restart now"
 // and "Quit game". B on the gamepad and Esc close it.
 static void layout_menu(uint32_t w, uint32_t h, float scale) {
+    armor_ready = prepare_armor_browser();
     // the game behind the menu, darkened; a background picture brings its own darkening (menu_bg_dim) instead
     if (!menu_bg_shown())
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 120));

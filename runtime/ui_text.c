@@ -541,6 +541,21 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "remaining uses above the selection frame, hidden while the strip slides. Game "
                                         "versions 1.2.1 and 1.4.3; nothing shows with infinite durability on. Off "
                                         "leaves the strip as it is.",
+    [UI_MENU_ARMOR_BROWSER] = "Armor browser",
+    [UI_MENU_ARMOR_BROWSER_DESC] = "Browse owned armor by series. Expand a row to see upgrades, extra copies and effects. Your pouch stays unchanged.",
+    [UI_MENU_ARMOR_CLEAR_SEARCH] = "Clear search",
+    [UI_MENU_ARMOR_FIND] = "Find armor",
+    [UI_MENU_ARMOR_FIND_DESC] = "Type a name, series, actor or effect.",
+    [UI_MENU_ARMOR_COMPLETE] = "Complete sets only",
+    [UI_MENU_ARMOR_COMPLETE_DESC] = "Show series with a recognized head, body and leg piece.",
+    [UI_MENU_ARMOR_PIN] = "Favorite",
+    [UI_MENU_ARMOR_PIN_DESC] = "Keep this row at the top for this profile.",
+    [UI_MENU_ARMOR_LOADING] = "Waiting for armor data. Resume play after loading a save, then reopen Inventory+.",
+    [UI_MENU_ARMOR_COUNT] = "%d / %d armor slots used   ·   %d complete series   ·   %d results",
+    [UI_MENU_ARMOR_PAGE] = "Page",
+    [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
+    [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
+    [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "

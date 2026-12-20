@@ -28,7 +28,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
 - **Armour sets.** Save outfits and swap them with one key or a controller combo; a set can also go on by itself in
-  the Depths or at night. *F1 › Gameplay & saves* · [Gallery](docs/settings-gallery.md#armor-sets)
+  the Depths or at night. *F1 › Inventory+* · [Gallery](docs/settings-gallery.md#armor-sets)
 - **Time of day, weather and a Blood Moon sky** on *F1 › Cheats › World*, plus zero shield-surf friction, faster quick
   menus and 19 more native cheats on game 1.4.3. [Gallery](docs/settings-gallery.md#time-and-weather)
 - **A first-person hotkey, a 1440p copy of the 4K texture pack, faster starts** and the ZGW wiki in the companion.
@@ -201,7 +201,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Live fog](docs/settings-gallery.md#lighting) | Lighting → Fog, light and bloom → Fog | both | 100% |
 | [Scenery lighting, bloom and clouds](docs/settings-menu/lighting.md) | Lighting → Fog, light and bloom / Clouds | both | game or palette mod defaults, restart to apply |
 | [Vignette, film grain and chromatic aberration](#lighting-and-colour) | Color & HDR → Film look | both | 0%, SDR only |
-| [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Camera & photo | both | off |
+| [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Inventory+ | both | off |
 | [Western button layout](docs/settings-gallery.md#button-layout) (A on the bottom, attack on the left), also on Keybinds | Controls, Keybinds | both | auto |
 | Xbox and PlayStation button prompts, now with ZGW too | Controls › Button prompts | both | Nintendo |
 | [Gamepad only](docs/settings-gallery.md#gamepad-only): keyboard and mouse ignored while a controller is connected | Controls | both | off |
@@ -237,7 +237,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Coordinates feed](#zgw-mod-support) for the companion map | General | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Amiibo, Cheats | both | off |
-| [Durability numbers](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
+| [Durability numbers](#quality-of-life-and-the-ports-fixes) | Inventory+ | both | off |
 | [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks | Sound | both | off |
 | [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
 | [DLSS models M and L](#graphics-suite) | Image quality | both | — |
@@ -362,7 +362,7 @@ sliders on the same tab. [Screenshot](docs/settings-gallery.md#first-person-came
 
 ### Inventory camera
 
-Turn on **F1 → Camera & photo → Inventory camera** (game 1.2.1 or 1.4.3, off by default) to frame the highlighted equipment.
+Turn on **F1 → Inventory+ → Inventory camera** (game 1.2.1 or 1.4.3, off by default) to frame the highlighted equipment.
 The camera centres weapons, bows and shields and adjusts the framing to their size. Armour moves the view to the
 head, torso or legs according to the selected piece. **L3**
 (Left Ctrl) switches between the item's shot and the whole of Link. The camera also moves on its own after *Show item
@@ -500,7 +500,8 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
   through Ascend's own preview, or down to the Depths where a route leads there. The Gameplay & saves page switches it.
   A greyed-out Descend row names the conflicting mod. [See an example](docs/settings-gallery.md#descend-conflicts).
   Based on [Ultimate Ascend](https://gamebanana.com/mods/734679) (MIT).
-- **Gameplay & saves page:** the Ultrahand part limit raised from 21 to 128 (on by default), and **Durability numbers** (off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
+- **Gameplay & saves page:** the Ultrahand part limit raised from 21 to 128 (on by default).
+- **Inventory+ page:** [Armour browser](docs/inventory-plus.md) and **Durability numbers** (off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
 - **Sound mutes** (Sound tab, five switches, each off by default and applied at the next start): the item pickup
   chime; the cue when you press A to talk; the cue of the other A-button actions (open, examine, take, sit, ...); the
   refusal when a pouch is full, weapons, bows and shields included; and the dialogue clicks (the next line, choosing a
