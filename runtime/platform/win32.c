@@ -1092,6 +1092,16 @@ int plat_setenv(const char *name, const char *value) { return _putenv_s(name, va
 
 uint32_t plat_process_id(void) { return GetCurrentProcessId(); }
 
+int plat_process_alive(uint32_t pid) {
+    if (!pid) return 0;
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return GetLastError() == ERROR_ACCESS_DENIED;
+    DWORD code = 0;
+    int alive = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
+    CloseHandle(h);
+    return alive;
+}
+
 static uint64_t ft64(FILETIME f) { return (uint64_t)f.dwHighDateTime << 32 | f.dwLowDateTime; }
 
 uint64_t plat_process_cpu_ns(void) {

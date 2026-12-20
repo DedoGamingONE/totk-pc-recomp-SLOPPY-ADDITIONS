@@ -805,9 +805,9 @@ extern "C" void menu_vk_release(void) {
 // The pages in rail order, four groups (layout_menu kRailGroups): Graphics, Play, Content, System. A page owns the
 // settings a player looks for under its name; where a setting matters on two pages the other one links to it.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
-       TAB_GAMEPLAY, TAB_CAMERA, TAB_CONTROLS, TAB_KEYBINDS,
-       TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_AMIIBO, TAB_AUTOBUILD,
-       TAB_SOUND, TAB_GENERAL, TAB_ADVANCED, TAB_COUNT };
+       TAB_GAMEPLAY, TAB_QOL, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
+       TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_CHEATS,
+       TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -2720,20 +2720,9 @@ static void tab_general(float scale) {
     opt_toggle("TOTK_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
     row_play_time();
 
-    // What the game shares outside itself: the coordinates on screen and for the ZGW map, Discord
+    // What the game shares outside itself: Discord (coordinates and Companion shortcuts live on the Companion tab)
     opt_group(UI_MENU_GRP_INTEGRATIONS);
-    opt_toggle("TOTK_COORDS", UI_MENU_COORDS, UI_MENU_COORDS_DESC);
-    opt_toggle("TOTK_COORDS_FEED", UI_MENU_COORDS_FEED, UI_MENU_COORDS_FEED_DESC);
     opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
-
-    // The companion window (companion.c): the game only starts it, with the page the row names.
-    opt_group(UI_MENU_GROUP_COMPANION);
-    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
-    if (opt_button("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC) && companion_supported())
-        companion_open("home");
-    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
-    if (opt_button("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC) && companion_supported())
-        companion_open("report");
 
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
@@ -2756,6 +2745,64 @@ static void tab_general(float scale) {
         restart_update = true;
         ImGui::OpenPopup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
     }
+}
+
+// Companion: shortcuts into the TotK Companion window (companion.c), its live running status, the map coordinates
+// toggles, and the game's logs folder.
+static void tab_companion(float scale) {
+    static ActionNote open_note, log_note;
+    static double next_poll = -1.0;
+    static bool running = false;
+    const bool supported = companion_supported() != 0;
+    const double now = ImGui::GetTime();
+    if (supported && (next_poll < 0.0 || now >= next_poll)) {
+        running = companion_running() != 0;
+        next_poll = now + 1.0;
+    } else if (!supported) {
+        running = false;
+    }
+    auto companion_row = [&](const char *id, UiTextId label, UiTextId desc, const char *page) {
+        if (!supported) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+        if (opt_button(id, label, desc, action_value(open_note, label)) && supported) {
+            if (!companion_open(page)) action_done(open_note, false);
+            next_poll = 0.0;
+        }
+    };
+
+    opt_begin("##companion", scale);
+
+    opt_group(UI_MENU_GRP_COMPANION_APP);
+    companion_row("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC, "home");
+    {
+        const UiTextId st = !supported                     ? UI_MENU_COMPANION_STATUS_UNAVAILABLE
+                          : running && cfg_bool("TOTK_COORDS_FEED") ? UI_MENU_COMPANION_STATUS_CONNECTED
+                          : running                        ? UI_MENU_COMPANION_STATUS_RUNNING
+                                                           : UI_MENU_COMPANION_STATUS_NOT_RUNNING;
+        opt_text_row("##companion_status", menu_text(UI_MENU_COMPANION_STATUS), menu_text(st),
+                     supported ? nullptr : menu_text(UI_MENU_COMPANION_NO_KIT),
+                     menu_text(UI_MENU_COMPANION_STATUS_DESC), false);
+    }
+
+    opt_group(UI_MENU_GRP_COMPANION_MAP);
+    companion_row("##companion_map", UI_MENU_COMPANION_MAP, UI_MENU_COMPANION_MAP_DESC, "map");
+    opt_toggle("TOTK_COORDS", UI_MENU_COORDS, UI_MENU_COORDS_DESC);
+    opt_toggle("TOTK_COORDS_FEED", UI_MENU_COORDS_FEED, UI_MENU_COORDS_FEED_DESC);
+
+    opt_group(UI_MENU_GRP_COMPANION_TOOLS);
+    companion_row("##companion_saves", UI_MENU_COMPANION_SAVES, UI_MENU_COMPANION_SAVES_DESC, "saves");
+    companion_row("##companion_mods", UI_MENU_COMPANION_MODS, UI_MENU_COMPANION_MODS_DESC, "mods");
+    companion_row("##companion_wiki", UI_MENU_COMPANION_WIKI, UI_MENU_COMPANION_WIKI_DESC, "wiki");
+
+    opt_group(UI_MENU_GRP_COMPANION_SUPPORT);
+    companion_row("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC, "report");
+    if (opt_button("##companion_logs", UI_MENU_OPEN_LOG, UI_MENU_OPEN_LOG_DESC,
+                   action_value(log_note, UI_MENU_OPEN_LOG))) {
+        char dir[512];
+        bool ok = sysinfo_log_folder(dir, sizeof dir) && plat_open_folder(dir);
+        if (!ok) action_done(log_note, false);
+    }
+
+    opt_end();
 }
 
 // The output device row: System default (TOTK_AUDIO_DEVICE unset) and the playback devices SDL lists, by name. The list
@@ -3308,6 +3355,7 @@ static void tab_controls(float scale) {
     opt_toggle("TOTK_MAP_CLICK", UI_MENU_MAP_CLICK, UI_MENU_MAP_CLICK_DESC);
     opt_toggle("TOTK_DIALOGUE_CLICK", UI_MENU_DIALOGUE_CLICK, UI_MENU_DIALOGUE_CLICK_DESC);
     opt_toggle("TOTK_POINTER_IMAGE", UI_MENU_POINTER_IMAGE, UI_MENU_POINTER_IMAGE_DESC);
+    rows_gameplay_tweaks();
     link_row("##go_keybinds", UI_MENU_GO_KEYBINDS, UI_MENU_GO_KEYBINDS_DESC, "", TAB_KEYBINDS, "TOTK_SCREENSHOT_PAD");
     // PlayStation 5 DualSense: battery readout, opt-in adaptive triggers and lightbar LED.
     opt_group(UI_MENU_GROUP_DUALSENSE);
@@ -3838,26 +3886,24 @@ static void rows_armor_sets(void) {
     if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
 }
 
-// Gameplay & saves: the game's own behaviour (the quality-of-life patch sets, the tweaks), then saving: quick save and
-// how many backups are kept.
+// Gameplay & saves: movement speed and saving (quick save and how many backups are kept). The patch-set tweaks and
+// HUD switches live on Quality of life.
 static void tab_gameplay(float scale) {
-    opt_begin("##qol", scale);
+    opt_begin("##gameplay", scale);
     opt_group(UI_MENU_GRP_GAMEPLAY);
-    opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
-    // House save arrays are sized at startup. Never switch these hooks in a running world.
-    if (rt_patch_set("dream_home") >= 0)
-        opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
-    opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
-    if (rt_patch_set("full_set_bonus") >= 0) {
-        static const char *const vals[] = {"0", "star1", "any"};
-        const char *names[3] = {menu_text(UI_MENU_FULL_SET_BONUS_GAME), menu_text(UI_MENU_FULL_SET_BONUS_STAR1),
-                                menu_text(UI_MENU_FULL_SET_BONUS_ANY)};
-        opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
-    }
-    if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
-    // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
-    if (rt_patch_set("map_travel") >= 0)
-        opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
+    opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
+    opt_group(UI_MENU_GRP_SAVES);
+    rows_quicksave();
+    opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
+    opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
+    opt_end();
+}
+
+// Quality of life: exploration, building, equipment, convenience, visual clutter and individual HUD toggles.
+static void tab_qol(float scale) {
+    opt_begin("##qol", scale);
+
+    opt_group(UI_MENU_GRP_QOL_EXPLORATION);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
     const char *by = "";
@@ -3873,14 +3919,35 @@ static void tab_gameplay(float scale) {
         opt_disable_next_text("");
         opt_toggle_text("##descend_off", menu_text(UI_MENU_QOL_DESCEND), why, false);
     }
-    opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
-    opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
+    // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
+    if (rt_patch_set("map_travel") >= 0)
+        opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
+
+    opt_group(UI_MENU_GRP_QOL_BUILDING);
+    opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    // House save arrays are sized at startup. Never switch these hooks in a running world.
+    if (rt_patch_set("dream_home") >= 0)
+        opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
+
+    opt_group(UI_MENU_GRP_QOL_EQUIPMENT);
+    opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
+    if (rt_patch_set("armor_sets") >= 0) rows_armor_sets();
+    if (rt_patch_set("full_set_bonus") >= 0) {
+        static const char *const vals[] = {"0", "star1", "any"};
+        const char *names[3] = {menu_text(UI_MENU_FULL_SET_BONUS_GAME), menu_text(UI_MENU_FULL_SET_BONUS_STAR1),
+                                menu_text(UI_MENU_FULL_SET_BONUS_ANY)};
+        opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
+    }
+
+    opt_group(UI_MENU_GRP_QOL_CONVENIENCE);
     opt_toggle("TOTK_FAST_QUICK_MENU", UI_MENU_FAST_QUICK_MENU, UI_MENU_FAST_QUICK_MENU_DESC);
-    // how Link walks and how the game is left: gameplay, not a device
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
-    opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
-    rows_gameplay_tweaks();
+
+    opt_group(UI_MENU_GRP_QOL_VISUAL_CLUTTER);
+    opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
+    opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
+
     // single HUD elements (romfs.c layout_edit_overlay), applied to the UI layout archive at the next start
     opt_group(UI_MENU_GRP_HUD_ELEMENTS);
     opt_toggle("TOTK_HUD_HIDE_CLOCK", UI_MENU_HUD_HIDE_CLOCK, UI_MENU_HUD_HIDE_CLOCK_DESC);
@@ -3892,25 +3959,22 @@ static void tab_gameplay(float scale) {
     opt_toggle("TOTK_HUD_HIDE_TEMPERATURE", UI_MENU_HUD_HIDE_TEMPERATURE, UI_MENU_HUD_HIDE_TEMPERATURE_DESC);
     opt_toggle("TOTK_HUD_HIDE_GEAR", UI_MENU_HUD_HIDE_GEAR, UI_MENU_HUD_HIDE_GEAR_DESC);
     opt_toggle("TOTK_HUD_HIDE_ABILITY", UI_MENU_HUD_HIDE_ABILITY, UI_MENU_HUD_HIDE_ABILITY_DESC);
-    opt_group(UI_MENU_GRP_SAVES);
-    rows_quicksave();
-    opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
-    opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
     opt_end();
 }
 
 static const UiTextId kTabNames[TAB_COUNT] = {
-    UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,    UI_MENU_TAB_LIGHTING, UI_MENU_TAB_MATERIALS,
+static const UiTextId kTabNames[TAB_COUNT] = {
+    UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
     UI_MENU_TAB_COLOR_HDR,
-    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_CAMERA_PHOTO, UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS,
-    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,     UI_MENU_TAB_CHEATS,   UI_MENU_TAB_AMIIBO, UI_MENU_TAB_AUTOBUILD,
-    UI_MENU_TAB_SOUND,    UI_MENU_TAB_GENERAL,      UI_MENU_TAB_ADVANCED};
+    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,  UI_MENU_TAB_CAMERA_PHOTO,
+    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_CHEATS,
+    UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 // The pages' former names, which search still takes ("screen" finds Display): the guides and players' habits name them.
 static const UiTextId kTabOldNames[TAB_COUNT] = {
     UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
-    UI_MENU_TAB_QOL,    UI_MENU_TAB_FREECAM, UI_TEXT_COUNT, UI_TEXT_COUNT,
-    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT, UI_TEXT_COUNT, UI_TEXT_COUNT,
-    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT};
+    UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT, UI_MENU_TAB_FREECAM,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT, UI_TEXT_COUNT,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
 static int g_focus_page = -1;   // this tab's first row takes the cursor once it is shown; -1 none
@@ -4313,21 +4377,23 @@ static void draw_page(int tab, float scale) {
     case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
-    case TAB_CAMERA: tab_camera(scale); break;
+    case TAB_QOL: tab_qol(scale); break;
     case TAB_CONTROLS: tab_controls(scale); break;
     case TAB_KEYBINDS: tab_keybinds(scale); break;
+    case TAB_CAMERA: tab_camera(scale); break;
     case TAB_MODS: tab_mods(scale); break;
     case TAB_TEXPACKS: tab_texpacks(scale); break;
+    case TAB_AUTOBUILD: tab_autobuild(scale); break;
+    case TAB_AMIIBO: tab_amiibo(scale); break;
     case TAB_CHEATS:
         if (tab_cheats(scale)) {
             restart_rebuild = true;
             ImGui::OpenPopup("##restart_confirm");
         }
         break;
-    case TAB_AMIIBO: tab_amiibo(scale); break;
-    case TAB_AUTOBUILD: tab_autobuild(scale); break;
-    case TAB_SOUND: tab_sound(scale); break;
     case TAB_GENERAL: tab_general(scale); break;
+    case TAB_COMPANION: tab_companion(scale); break;
+    case TAB_SOUND: tab_sound(scale); break;
     case TAB_ADVANCED: tab_advanced(scale); break;
     }
 }
@@ -4492,23 +4558,28 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // reached the rail's buttons before the rows.
     // as wide as its longest tab name, so a longer translation (Russian's "Свободная камера") is not clipped, and no
     // wider than a fifth of the window
+    // Slightly tighter font scale on the rail so all 20 tabs and 4 group labels fit above the bottom edge at every
+    // resolution without clipping or crowding the bottom buttons.
+    ImGui::SetWindowFontScale(0.84f);
     float rail_w = 0.0f;
     for (int k = 0; k < TAB_COUNT; k++)
         rail_w = fmaxf(rail_w, ImGui::CalcTextSize(menu_text(kTabNames[k])).x);
     rail_w = fminf(fmaxf(rail_w + ImGui::GetStyle().FramePadding.x * 2 + 10 * scale, 120 * scale), 250 * scale);
     const ImVec2 page_at = ImGui::GetCursorPos();
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(st.ItemSpacing.x, 2 * scale));
+    const float rail_gap = fmaxf(1.0f, 1.5f * scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(st.ItemSpacing.x, rail_gap));
     // Four groups, so the rail is not one flat list: a label sits above the first tab of each. The buttons
-    // are sized from what is left above Continue and Quit, so the rail can never grow into them.
+    // are sized from the rail column's height so every tab stays visible.
     static const struct { int tab; UiTextId label; } kRailGroups[] = {
         {TAB_DISPLAY, UI_MENU_GROUP_GRAPHICS}, {TAB_GAMEPLAY, UI_MENU_GROUP_PLAY},
-        {TAB_MODS, UI_MENU_GROUP_CONTENT}, {TAB_SOUND, UI_MENU_GROUP_SYSTEM}};
+        {TAB_MODS, UI_MENU_GROUP_CONTENT}, {TAB_GENERAL, UI_MENU_GROUP_SYSTEM}};
     enum { RAIL_GROUPS = sizeof kRailGroups / sizeof *kRailGroups };
-    const float rail_space = ImGui::GetContentRegionAvail().y - bottom - RAIL_GROUPS * ImGui::GetTextLineHeight() -
-                             (TAB_COUNT - 1) * 2 * scale;
-    const float rail_btn_h = fmaxf(22 * scale, rail_space / TAB_COUNT);
+    const float rail_line = ImGui::GetTextLineHeight();
+    const float rail_space = ImGui::GetContentRegionAvail().y - RAIL_GROUPS * rail_line -
+                             (TAB_COUNT + RAIL_GROUPS - 1) * rail_gap;
+    const float rail_btn_h = fmaxf(rail_line + 1.0f, floorf(rail_space / TAB_COUNT));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
-                        ImVec2(st.FramePadding.x, fmaxf(1.0f, (rail_btn_h - ImGui::GetTextLineHeight()) * 0.5f)));
+                        ImVec2(st.FramePadding.x, fmaxf(0.5f, (rail_btn_h - rail_line) * 0.5f)));
     int gi = 0;
     for (int k = 0; k < TAB_COUNT; k++) {
         if (gi < RAIL_GROUPS && k == kRailGroups[gi].tab) {
@@ -4530,6 +4601,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         ImGui::PopStyleColor(3);
     }
     ImGui::PopStyleVar(2);
+    ImGui::SetWindowFontScale(1.0f);
     ImGui::SetCursorPos(ImVec2(page_at.x + rail_w + st.ItemSpacing.x * 3, page_at.y));   // the page starts past the rail
     opt_reserve_right(0.0f);
     if (g_focus_page == g_tab) {

@@ -75,8 +75,23 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **F1 menu — Quality of life and Companion tabs:** Quality of life returns under *Play* with grouped sections
+  (Exploration, Building, Equipment, Convenience, Visual clutter and HUD elements), mouse-wheel gameplay tweaks move
+  to *Controls*, and a dedicated *Companion* tab under *System* adds live connection status, direct shortcuts to the
+  Companion's map, saves, mods, wiki and problem report pages, the coordinates switches and **Open log folder**.
+
+- **Companion Builds tab lists every checked build:** each build posted in the Discord server's `#autobuild-codes`
+  shows in the tab a few minutes after the bot accepts its code, the ones staff marked Featured first. Before, the tab
+  stayed empty until staff featured a post.
+- **Companion file windows on Linux** open the desktop's own dialog (zenity, or kdialog on KDE) before Tk, so they
+  work on Wayland without XWayland. When none can open, the Saves, Mods and ZGW wiki pages now ask for the path as
+  text too, as the map already did.
+- Armor sets save and wear outfits with pieces past the first 150 of the armour list, which ZGW's longer list reaches. Saving with no armour worn keeps the set as it was.
 - With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
 - With Cel shading off and ZGW, hair no longer shows dark grey streaks along its shine.
+- With Cel shading off, smooth character, item and menu pipelines are now saved in `pipeline-keys.bin` and prewarmed at boot instead of rebuilding and skipping draws on every start, eliminating objects popping in and lighting flashes when entering the world or opening the inventory. Also fixes UNORM8 G-buffer bit decoding (`round` instead of `trunc`) in `cel_off.glsl` and signed/unsigned `OpIEqual` type matching in softened eye-gloss shaders.
+- With ZGW and Cel shading off, outfits no longer keep loading and the Blood Moon no longer repeats without a texture
+  pack. The game now grows its texture memory for the larger Zelda textures of the recomp no-cel-shading changes (#318).
 
 ## 1.7.2.1 — 2026-12-20
 
@@ -105,7 +120,6 @@ Highlights:
 - **Hair looks less glossy** with Cel shading off. Highlights follow the strands and backlighting picks up the hair colour.
 - **Motion blur** leaves Link's right arm, hand and held items sharp while gliding and diving.
 - **A restart reminder** appears under *F1 › Lighting › Cel shading* when ZGW's Zelda changes are waiting for a restart.
-
 - **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
   Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
   saved over is kept when Setup updates.

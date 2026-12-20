@@ -8,7 +8,8 @@ companion is a separate program, and nothing it does changes a frame of the game
 
 - **With the game closed:** Start menu › **TotK Companion** (made by the setup next to the game's own entry; on Linux
   the applications menu entry of the same name).
-- **From the game:** F1 › General › Companion › **Open the Companion**. Choose **Report a problem** to go
+- **From the game:** F1 › Companion › **Open the Companion** (or jump straight to **Open map**, **Manage saves**,
+  **Manage mods**, **Open wiki** or **Report a problem**).
   straight to the diagnostic preview. [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
   `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
@@ -133,7 +134,8 @@ folder…** and pick the `romfs` folder inside the ZGW mod, or the mod folder ar
 as Linux tells `romfs` and `RomFS` apart). If TKMM packed ZGW as a `.tkcl` file, choose **Add ZGW from its .tkcl
 file (TKMM)…** and pick that file: the companion reads the copy TotK Recomp Setup merged from it (under
 `build-cache/mods-prepared`), so run the setup once after adding or updating the `.tkcl`, with the game in English.
-When no file window can open (a Linux desktop without one), the page asks for the path as text; `~` and Wine or
+On Linux the companion opens the desktop's own file window (zenity, or kdialog on KDE) and falls back to Tk. When
+no file window can open, every page that picks a file or folder asks for the path as text; on the map `~` and Wine or
 Proton paths such as `Z:\home\…` work there. The companion never looks for ZGW by itself.
 ZGW's chests say **Added by ZGW**, and a link to one tells you to switch to **Vanilla + ZGW** when vanilla
 is shown. A ZGW release for another game version is refused; **Open vanilla map** keeps you browsing.
@@ -179,7 +181,7 @@ and `romfs.bin`. Without the old app there is nothing to import, so players on L
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
-The independent **F1 › General › Coordinates feed** setting stays as you set it. Older builds need
+The independent **F1 › Companion › Coordinates feed** setting stays as you set it. Older builds need
 that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.
 
 The companion renews a local request once a second next to the position file. On Windows this is
@@ -238,12 +240,12 @@ paths that leave the folder, and links. Changes to the mods folder and `totk.ini
 
 ## Builds
 
-Zonai builds that staff featured in the Discord server's `#autobuild-codes` channel (where a bot checks every posted
-code with the game's own rules), with a screenshot, the parts, the game update each needs and who made it. **Send to
+Zonai builds shared in the Discord server's `#autobuild-codes` channel, with a screenshot, the parts, the game update each needs and who made it. **Send to
 game** writes the build's code as a `.txt` file into the `autobuild` folder of your install; in the game, F1 ›
 Autobuild lists it under the build files folder. **Copy code** puts it on the clipboard for *Paste code from
 clipboard* instead. The game checks the code again when you add it. The list is a small file on GitHub, loaded when
-you open the tab and kept for ten minutes. See [autobuild-codes.md](autobuild-codes.md) for sharing a build.
+you open the tab and kept for ten minutes. A bot checks every posted code with the game's own rules; a post
+whose code passes shows here a few minutes later, and the ones staff marked Featured come first. See [autobuild-codes.md](autobuild-codes.md) for sharing a build.
 
 ## ZGW wiki
 
@@ -269,7 +271,7 @@ is handed to the companion window, which opens it only when it is one of the cop
 If you want a screenshot or video, use [Ctrl+F8 in the game](tester-guide.md#save-a-problem-report).
 The Companion report is for diagnostics you can review even after the game closes.
 
-The **Report a problem** page (also F1 › General › Companion › Report a problem) packs one zip for a bug report onto
+The **Report a problem** page (also F1 › Companion › Support › Report a problem) packs one zip for a bug report onto
 your Desktop: the game's last two logs (the end of each, at most 4 MB), the mod, patch, plugin and cheat reports from
 `build-cache`, the `totk.ini` settings the port knows, the release and setup steps, the names of your mod folders and
 a short system line. Before anything is written the page shows every file as it will be in the zip.

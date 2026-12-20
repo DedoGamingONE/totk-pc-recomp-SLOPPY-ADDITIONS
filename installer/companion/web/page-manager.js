@@ -28,7 +28,10 @@
                   'Replace my save with this one (a backup is made first)')));
         } catch (e) { say(msg, 'bad', e.message); }
       }
-      const pick = async kind => { const r = await post('/api/pick', { kind }); if (r.path) preview(r.path); };
+      const pick = async kind => {
+        const path = await Companion.pickPath(kind, kind === 'folder' ? 'the save folder' : 'the save .zip');
+        if (path) preview(path);
+      };
       return h('div', null,
         busy ? h('p', { class: 'warn' }, 'Close the game to change saves. Reading and export work while it runs.') : null,
         h('div', { class: 'row' },

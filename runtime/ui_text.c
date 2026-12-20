@@ -638,6 +638,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_MISSING] = "not in the inventory",
     [UI_MENU_ARMOR_BONUS] = "Set bonus",
     [UI_MENU_ARMOR_SAVED] = "Outfit saved to set %.0f",
+    [UI_MENU_ARMOR_SAVE_NONE] = "No armor worn to save; set %.0f is unchanged",
     [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Gameplay: Armor sets)",
     [UI_MENU_ARMOR_BACK_NONE] = "No earlier outfit to go back to",
     [UI_MENU_ARMOR_FX_COLD] = "Cold resistance", [UI_MENU_ARMOR_FX_HEAT] = "Heat resistance",
@@ -1260,6 +1261,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Shows \"Playing TotK Recomp\" with the play time in your Discord status while the "
                                  "game runs. discord_app_id and discord_image in totk.ini choose the application.",
+    [UI_MENU_TAB_COMPANION] = "Companion",
     [UI_MENU_GROUP_COMPANION] = "Companion",
     [UI_MENU_COMPANION_OPEN] = "Open the Companion",
     [UI_MENU_COMPANION_OPEN_DESC] = "Opens the TotK Companion in its own window beside the game: your saves and "
@@ -1271,6 +1273,33 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                       "mod reports and your settings into one zip on your Desktop, to attach to a bug "
                                       "report. It holds no saves, game files or keys, and your user name and folders "
                                       "are replaced; the page shows every file before it is written.",
+    [UI_MENU_GRP_COMPANION_APP] = "Companion app",
+    [UI_MENU_GRP_COMPANION_MAP] = "Interactive map",
+    [UI_MENU_GRP_COMPANION_TOOLS] = "Tools",
+    [UI_MENU_GRP_COMPANION_SUPPORT] = "Support",
+    [UI_MENU_COMPANION_STATUS] = "Connection status",
+    [UI_MENU_COMPANION_STATUS_DESC] = "Shows whether the TotK Companion is running and whether the live map "
+                                      "coordinates feed is enabled.",
+    [UI_MENU_COMPANION_STATUS_CONNECTED] = "Connected",
+    [UI_MENU_COMPANION_STATUS_RUNNING] = "Running",
+    [UI_MENU_COMPANION_STATUS_NOT_RUNNING] = "Not running",
+    [UI_MENU_COMPANION_STATUS_UNAVAILABLE] = "Unavailable",
+    [UI_MENU_COMPANION_MAP] = "Open map",
+    [UI_MENU_COMPANION_MAP_DESC] = "Opens the interactive Compendium map in the Companion. Enable Coordinates feed "
+                                   "below to follow Link live.",
+    [UI_MENU_COMPANION_SAVES] = "Manage saves",
+    [UI_MENU_COMPANION_SAVES_DESC] = "Opens the Companion's Saves page to inspect, back up, import or export your "
+                                     "save files.",
+    [UI_MENU_COMPANION_MODS] = "Manage mods",
+    [UI_MENU_COMPANION_MODS_DESC] = "Opens the Companion's Mods page to browse, download and manage mods.",
+    [UI_MENU_COMPANION_WIKI] = "Open wiki",
+    [UI_MENU_COMPANION_WIKI_DESC] = "Opens the ZGW wiki page in the Companion (or lets you point it at your ZGW app "
+                                    "if it has not been copied yet).",
+    [UI_MENU_GRP_QOL_EXPLORATION] = "Exploration",
+    [UI_MENU_GRP_QOL_BUILDING] = "Building",
+    [UI_MENU_GRP_QOL_EQUIPMENT] = "Equipment",
+    [UI_MENU_GRP_QOL_CONVENIENCE] = "Convenience",
+    [UI_MENU_GRP_QOL_VISUAL_CLUTTER] = "Visual clutter",
     [UI_MENU_GROUP_UPDATES] = "Updates",
     [UI_MENU_AUTO_UPDATE] = "Automatic updates",
     [UI_MENU_AUTO_UPDATE_DESC] = "Each start asks GitHub for a newer release of this port and downloads its small update "

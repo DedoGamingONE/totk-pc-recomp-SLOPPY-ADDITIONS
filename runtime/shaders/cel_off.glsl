@@ -33,7 +33,7 @@ layout(location = 0) out vec4 out_color;
 // The model's baked occlusion at a texel, as its level: the three top bits of the normal target's blue. Levels 0 to 3
 // darken, 4 and up all mean open (the game's shaders read it as bits / 112, clamped).
 int ao_level(ivec2 p) {
-    return min((int(trunc(texelFetch(fp_t_tcb_A, p, 0).z * 255.0)) & 224) >> 5, 4);
+    return min((int(round(texelFetch(fp_t_tcb_A, p, 0).z * 255.0)) & 224) >> 5, 4);
 }
 
 float ao_depth(vec2 uv) {
@@ -246,7 +246,7 @@ void main() {
     vec4 d_half = textureGather(fp_t_tcb_12, uv_pix);
 
     // Decode view-space normal and baked character AO from G-buffer normal.xyz
-    int nz_bits = int(trunc(gnorm.z * 255.0));
+    int nz_bits = int(round(gnorm.z * 255.0));
     float nx2y2 = dot(gnorm.xy, gnorm.xy);
     float root = sqrt(max(0.0, 1.0 - nx2y2));
     float sx = (nz_bits & 2) != 0 ? 2.0 : -2.0;
@@ -326,7 +326,7 @@ void main() {
     float LdotH = clamp(dot(L_scaled, H), 0.0, 1.0);
 
     // Metallic & subsurface from G-buffer albedo.w
-    int aw_bits = int(trunc(galb.w * 255.0));
+    int aw_bits = int(round(galb.w * 255.0));
     float m_val = float(aw_bits & 248) * (1.0 / 248.0);
     float is_sss = float(aw_bits & 2) * 0.5;
     float sss = m_val * is_sss;
@@ -343,7 +343,7 @@ void main() {
     float typed = (type_f > 7.7 && type_f < 13.3) ? 1.0 : 0.0;
 
     // Roughness from G-buffer normal.w (bits 2..7 = smoothness)
-    int nw_bits = int(trunc(gnorm.w * 255.0));
+    int nw_bits = int(round(gnorm.w * 255.0));
     float rough = clamp(fma(float(nw_bits & 252), -0.004, 1.0), 0.08, 1.0);
     // The character smoothness channel carries painted highlight strokes. On
     // unmarked dielectrics these turn into stripes in both GGX and the grazing
