@@ -76,6 +76,7 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
+- With Cel shading off and ZGW, hair no longer shows dark grey streaks along its shine.
 
 ## 1.7.2.1 — 2026-12-20
 

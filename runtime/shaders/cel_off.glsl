@@ -353,7 +353,14 @@ void main() {
     // Hair carries the eyes' full smoothness, which as a mirror makes it look like moulded plastic. Its gloss comes
     // from the strand highlights below instead; what is left of the plain lobe is broad. Skin gets the soft, wide
     // sheen of real skin in place of the satin of cloth.
-    if (hair > 0.0) rough = 0.75;
+    // Hair also carries a mask in albedo.w bits 3..7 (the game's angel-ring highlight), the bits that mean metallic on
+    // other surfaces. Read as metallic they take the diffuse light away (1 - metallic) along the ring and leave dark
+    // grey bands across the hair. Hair is never metal or subsurface-marked: both are cleared.
+    if (hair > 0.0) {
+        rough = 0.75;
+        metallic = 0.0;
+        sss = 0.0;
+    }
     else if (skin_type > 0.0 && (nw_bits & 252) != 252) rough = 0.60;
 #ifdef MATERIAL_LAYER
     // Slots 0 and 3 use the same pixel grid. Preserve the eyes, hair and nail highlights.
