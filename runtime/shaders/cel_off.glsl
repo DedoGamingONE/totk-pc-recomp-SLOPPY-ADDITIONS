@@ -351,7 +351,7 @@ void main() {
     // Hair carries the eyes' full smoothness, which as a mirror makes it look like moulded plastic. Its gloss comes
     // from the strand highlights below instead; what is left of the plain lobe is broad. Skin gets the soft, wide
     // sheen of real skin in place of the satin of cloth.
-    if (hair > 0.0) rough = 0.60;
+    if (hair > 0.0) rough = 0.75;
     else if (skin_type > 0.0 && (nw_bits & 252) != 252) rough = 0.60;
 #ifdef MATERIAL_LAYER
     // Slots 0 and 3 use the same pixel grid. Preserve the eyes, hair and nail highlights.
@@ -425,8 +425,9 @@ void main() {
     float sss_wrap = sss * 0.18;
     const float SKIN_WRAP = 0.4;
     float wrap_l = clamp((NdotL_raw + SKIN_WRAP) / (1.0 + SKIN_WRAP), 0.0, 1.0);
-    // Hair is a volume of strands, not a shell: the sun reaches a little past the terminator (wrap 0.3).
-    const float HAIR_WRAP = 0.3;
+    // Hair is a volume of strands, not a shell: light scattered between strands reaches well past the terminator
+    // (wrap 0.5), and that part takes the hair's colour (below).
+    const float HAIR_WRAP = 0.5;
     float wrap_h = clamp((NdotL_raw + HAIR_WRAP) / (1.0 + HAIR_WRAP), 0.0, 1.0);
     float n_l = mix(mix(NdotL, wrap_l, skin), wrap_h, hair);
     // Light that has passed through other strands before it leaves is filtered by them: the wrapped part of hair, past
@@ -532,23 +533,24 @@ void main() {
         float k2 = smoothstep(-1.0, 0.0, th2) * pow(sqrt(max(1.0 - th2 * th2, 0.0)), 16.0);
         vec3 tint = sqrt(clamp(galb.rgb, 0.0, 1.0));
         float lit_side = smoothstep(-0.15, 0.35, NdotL_raw) * sun_vis * mix(0.5, 1.0, char_ao) * clamp(sun_scale, 0.0, 1.0);
-        hair_spec = (0.15 * k1 + 0.40 * k2 * tint) * sun_col * lit_side;
+        hair_spec = (0.05 * k1 + 0.22 * k2 * tint) * sun_col * lit_side;
         // The same band from the sky's light, which comes from above: it keeps hair from going flat in shade.
         vec3 Ha_raw = world_up - V;
         vec3 Ha = Ha_raw * inversesqrt(max(dot(Ha_raw, Ha_raw), 1e-12));
         float tha = dot(T2, Ha);
         float ka = pow(sqrt(max(1.0 - tha * tha, 0.0)), 8.0);
-        hair_spec += 0.25 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
-        // Light from behind shines through the thin edge of the hair.
-        float back = clamp(dot(L_scaled, -V), 0.0, 1.0);
-        back *= back; back *= back;
-        float edge = one_m_nv * one_m_nv;
-        hair_spec += 0.30 * back * edge * tint * sun_col * sun_vis;
+        hair_spec += 0.15 * ka * tint * amb * amb_ao * clamp(hemi * 1.4, 0.0, 1.0);
         hair_spec *= aniso;
+        // Light from behind passes through the hair and leaves in its colour, strongest at the thin edge and still
+        // a little across the whole mass. It is scattering, not a reflection, so it needs no strand direction.
+        float back = clamp(dot(L_scaled, -V), 0.0, 1.0);
+        back *= back;
+        float edge = mix(0.25, 1.0, one_m_nv * one_m_nv);
+        hair_spec += 0.55 * back * edge * (tint * tint) * sun_col * sun_vis * clamp(sun_scale, 0.0, 1.0);
         // The grazing sheen takes the hair's colour and stays faint: a white film over the colour is what reads as
         // plastic. The plain sun lobe stays, halved, only where the strands have no direction.
-        env_spec *= 0.35 * tint;
-        ggx *= 0.5 * (1.0 - aniso);
+        env_spec *= 0.18 * tint;
+        ggx *= 0.25 * (1.0 - aniso);
     }
 
     // Skin reflects in two layers: most of the light in a broad, soft lobe (the surface as a whole), a little in a tight
