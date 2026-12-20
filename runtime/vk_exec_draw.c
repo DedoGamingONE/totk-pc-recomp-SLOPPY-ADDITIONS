@@ -6832,9 +6832,15 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
     // The draw hooks (vk_pass.c): DLSS leaves out the game's FXAA or scaling draw, cel shading swaps the fragment
     // shader, the scene notes the tonemap, in SDR the colour grade swaps the tonemap's target for a stand-in, and the HUD
     // hide leaves out the HUD's draws.
+    const GfxShader *orig_fs = has_fs ? fs : NULL;
     VkFxDraw fd = {.fs = fs, .has_fs = has_fs, .count = count, .scissor = sc};
     if (vk_fx_draw(ex, &fd)) return 0;
     fs = fd.fs;
+    const GfxShader *key_fs = fs;
+    if (orig_fs && fs != orig_fs && !vk_cel_enabled()) {
+        const GfxShader *cel = gfx_shader_cel_off(orig_fs);
+        if (cel && (fs == cel || fs == vk_cel_with_marks(cel))) key_fs = orig_fs;
+    }
     if (fd.texture && fd.texture_slot < 32 && ex->tex[NVN_STAGE_FS][fd.texture_slot] != fd.texture) {
         saved->slot = fd.texture_slot;
         saved->handle = ex->tex[NVN_STAGE_FS][saved->slot];
@@ -6953,7 +6959,7 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
         D->PM.gen = pgen, D->PM.kgen = pkgen;   // s equals PM.s: built from pipe as it is now
     } else {
         w0 = t0 ? t0 : wait_ms ? kern_now_ns() : 0;   // the clock is read only for draws that may wait
-        p = vk_pipeline_graphics_async(&s, &info, &pending, wait_ms);
+        p = vk_pipeline_graphics_async(&s, key_fs, &info, &pending, wait_ms);
         if (t0) {
             uint64_t spent = kern_now_ns() - t0;
             D->wait_left_ns = spent < D->wait_left_ns ? D->wait_left_ns - spent : 0;
@@ -6963,7 +6969,7 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
             perf_count(PERF_CNT_ONESHOT_WAIT);
             why = "one-shot";
             if (!w0) w0 = kern_now_ns();
-            p = vk_pipeline_graphics_async(&s, &info, &pending, ONESHOT_WAIT_MS);
+            p = vk_pipeline_graphics_async(&s, key_fs, &info, &pending, ONESHOT_WAIT_MS);
         }
         D->PM.valid = !pending && p && info, D->B.st_pm = 0;
         if (D->PM.valid) MX_CPY(&D->PM.s, &s, sizeof s), D->PM.info = info, D->PM.gen = pgen, D->PM.kgen = pkgen, D->PM.pc = pc;
@@ -7766,7 +7772,7 @@ static void mvobj_draw_(VkExec *ex, const p_draw_idx *d, VkBuffer ib, VkDeviceSi
         pipe = __atomic_load_n(&info->pipeline, __ATOMIC_ACQUIRE);   // its optimised build once swapped in
         if (!pipe) return;
     } else {
-        pipe = vk_pipeline_graphics_async(&ms, &info, &pending, 0);
+        pipe = vk_pipeline_graphics_async(&ms, NULL, &info, &pending, 0);
         if (pending || !pipe || !info) {
             MO.building += pending != 0;
             return;

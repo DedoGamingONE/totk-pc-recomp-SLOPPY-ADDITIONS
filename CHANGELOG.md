@@ -84,6 +84,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - Armor sets save and wear outfits with pieces past the first 150 of the armour list, which ZGW's longer list reaches. Saving with no armour worn keeps the set as it was.
 - With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
 - With Cel shading off and ZGW, hair no longer shows dark grey streaks along its shine.
+- With Cel shading off, smooth character, item and menu pipelines are now saved in `pipeline-keys.bin` and prewarmed at boot instead of rebuilding and skipping draws on every start, eliminating objects popping in and lighting flashes when entering the world or opening the inventory. Also fixes UNORM8 G-buffer bit decoding (`round` instead of `trunc`) in `cel_off.glsl` and signed/unsigned `OpIEqual` type matching in softened eye-gloss shaders.
 - With ZGW and Cel shading off, outfits no longer keep loading and the Blood Moon no longer repeats without a texture
   pack. The game now grows its texture memory for the larger Zelda textures of the recomp no-cel-shading changes (#318).
 
