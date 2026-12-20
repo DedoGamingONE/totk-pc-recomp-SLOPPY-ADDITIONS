@@ -74,11 +74,11 @@ METAL_RE = re.compile(
     r'(?:^|_)(?:Metal|Gold(?:Alpha|Bracing\w*|Cloth|Leaf|Metal)?|SkyGold|Chain|Coins|Ring|Bracelet|Brace|'
     r'Anklet|ArmBand|Earring|Necklace|LegBandArmor|ArmorEye|Pipe|Robot\w*|'
     r'006_(?:Head|Lower|Upper)|020_(?:Head|Lower|Upper)|026_Head|027_Head|056_Armor|115_Head|178_Head|'
-    r'225_(?:Lower|Upper)|PyraNrm_Head)(?:$|_)',
+    r'225_Upper|PyraNrm_Head)(?:$|_)',
     re.IGNORECASE,
 )
 LEATHER_RE = re.compile(
-    r'(?:^|_)(?:Belt(?:_[A-Z])?|Shoes|Boots|Rope|BossBokoSkin|030|171_(?:Head|Lower|Upper)|'
+    r'(?:^|_)(?:Belt(?:_[A-Z])?|Shoes|Boots|Rope|BossBokoSkin|030|171_(?:Head|Lower|Upper)|225_Lower|'
     r'PyraNrm_(?:Lower|Upper))(?:$|_)',
     re.IGNORECASE,
 )
@@ -131,6 +131,35 @@ OUTFIT_REGIONS: dict[str, list[tuple[list[tuple[float, float]], str]]] = {
         ([(0.313, 0.905), (0.33, 0.908), (0.314, 0.913)], 'metal'),  # Kunai
         ([(0.419, 0.871), (0.544, 0.871), (0.544, 0.975), (0.527, 0.975), (0.419, 0.974)], 'metal'),  # Kunai
         ([(0.028, 0.905), (0.037, 0.902), (0.058, 0.9), (0.061, 0.909), (0.062, 0.917), (0.061, 0.926), (0.059, 0.935), (0.038, 0.933), (0.029, 0.93)], 'metal'),  # Kunai
+    ],
+    # Fierce Deity (Armor_225), user 2026-12-20: plates metal (the set's base), the tunic sleeves and skirt cloth, the
+    # collar and belts leather; the boots leather (Lower's base) with cloth underwear. Hulls of each UV island of those
+    # shapes, read from the model. A kind ending in '!' is painted after the _Spm metal mask, so it wins over it.
+    'Armor_225_Upper_Alb': [
+        # the teal fabric panels as a whole (sleeves and skirt; some of their islands are thin strips)
+        ([(0.0, 0.0), (0.385, 0.0), (0.385, 0.36), (0.0, 0.36)], 'cloth!'),
+        ([(0.0, 0.36), (0.125, 0.36), (0.125, 0.68), (0.0, 0.68)], 'cloth!'),
+        ([(0.004, 0.403), (0.019, 0.353), (0.123, 0.363), (0.124, 0.426), (0.119, 0.674), (0.118, 0.683), (0.015, 0.667), (0.01, 0.588)], 'cloth!'),  # Tunic
+        ([(0.007, 0.226), (0.008, 0.186), (0.025, 0.178), (0.031, 0.189), (0.031, 0.189), (0.036, 0.2), (0.032, 0.228), (0.024, 0.233), (0.021, 0.232), (0.007, 0.227)], 'cloth!'),  # Tunic
+        ([(0.007, 0.154), (0.008, 0.051), (0.008, 0.023), (0.009, 0.004), (0.192, 0.004), (0.192, 0.144), (0.162, 0.153), (0.132, 0.155), (0.085, 0.156)], 'cloth!'),  # Skirt
+        ([(0.189, 0.173), (0.306, 0.172), (0.337, 0.171), (0.372, 0.173), (0.37, 0.329), (0.189, 0.337)], 'cloth!'),  # Skirt
+        ([(0.238, 0.953), (0.285, 0.953), (0.285, 0.965), (0.238, 0.965)], 'leather!'),  # Collar
+        ([(0.357, 0.533), (0.477, 0.533), (0.477, 0.55), (0.357, 0.55)], 'leather!'),  # Collar
+        ([(0.357, 0.558), (0.477, 0.558), (0.477, 0.575), (0.357, 0.575)], 'leather!'),  # Collar
+        ([(0.158, 0.606), (0.158, 0.604), (0.16, 0.602), (0.163, 0.602), (0.165, 0.602), (0.167, 0.604), (0.168, 0.606), (0.167, 0.609), (0.165, 0.611), (0.163, 0.611), (0.16, 0.611), (0.158, 0.609)], 'leather!'),  # Collar
+        ([(0.761, 0.649), (0.764, 0.638), (0.772, 0.631), (0.782, 0.628), (0.793, 0.631), (0.801, 0.638), (0.804, 0.649), (0.801, 0.66), (0.793, 0.668), (0.782, 0.671), (0.772, 0.668), (0.764, 0.66)], 'leather!'),  # Collar
+        ([(0.22, 0.951), (0.22, 0.935), (0.303, 0.935), (0.303, 0.951), (0.303, 0.965), (0.286, 0.989), (0.237, 0.989), (0.22, 0.965)], 'leather!'),  # ChestBelt
+        ([(0.295, 0.782), (0.317, 0.782), (0.317, 0.832), (0.295, 0.833)], 'leather!'),  # ChestBelt
+        ([(0.146, 0.596), (0.146, 0.586), (0.168, 0.586), (0.168, 0.596), (0.156, 0.596)], 'leather!'),  # ChestBelt
+        ([(0.005, 0.772), (0.024, 0.765), (0.033, 0.764), (0.033, 0.99), (0.024, 0.991), (0.005, 0.983)], 'leather!'),  # ChestBelt
+        ([(0.145, 0.61), (0.145, 0.603), (0.153, 0.603), (0.153, 0.61), (0.149, 0.61)], 'leather!'),  # ChestBelt
+        ([(0.617, 0.945), (0.617, 0.92), (0.902, 0.92), (0.91, 0.929), (0.907, 0.987), (0.906, 0.994), (0.617, 0.994), (0.617, 0.97)], 'leather!'),  # WaistBelt
+    ],
+    'Armor_225_Lower_Alb': [
+        ([(0.636, 0.116), (0.641, 0.114), (0.644, 0.113), (0.647, 0.112), (0.65, 0.111), (0.655, 0.109), (0.661, 0.108), (0.667, 0.106), (0.673, 0.105), (0.699, 0.101), (0.7, 0.103), (0.7, 0.105), (0.657, 0.144), (0.653, 0.146), (0.65, 0.141), (0.645, 0.133), (0.644, 0.13), (0.641, 0.124), (0.639, 0.121), (0.638, 0.119)], 'cloth!'),  # Pantsu
+        ([(0.662, 0.14), (0.68, 0.124), (0.682, 0.122), (0.683, 0.12), (0.685, 0.119), (0.687, 0.117), (0.689, 0.116), (0.691, 0.114), (0.693, 0.113), (0.694, 0.115), (0.668, 0.139), (0.666, 0.141), (0.664, 0.142)], 'cloth!'),  # Pantsu
+        ([(0.612, 0.146), (0.612, 0.102), (0.639, 0.096), (0.642, 0.096), (0.648, 0.095), (0.65, 0.095), (0.653, 0.094), (0.656, 0.094), (0.659, 0.094), (0.662, 0.094), (0.662, 0.096), (0.662, 0.098), (0.662, 0.1), (0.619, 0.146)], 'cloth!'),  # Pantsu
+        ([(0.665, 0.145), (0.667, 0.143), (0.669, 0.141), (0.671, 0.139), (0.673, 0.137), (0.675, 0.135), (0.677, 0.133), (0.695, 0.117), (0.697, 0.118), (0.696, 0.119), (0.694, 0.12), (0.693, 0.122), (0.692, 0.123), (0.69, 0.125), (0.686, 0.129), (0.684, 0.131), (0.681, 0.133), (0.668, 0.144), (0.666, 0.146)], 'cloth!'),  # Pantsu
     ],
     # Archaic (Armor_1043): Lower = cloth wraps (top) + leather sandals (bottom).
     'Armor_1043_Lower_Alb': [
@@ -341,7 +370,8 @@ def build_map(base_kind: str, regions: list[tuple[list[tuple[float, float]], str
     gloss = np.zeros((MAP_N, MAP_N), np.uint8)
 
     for poly, rkind in regions:
-        kind[_fill_poly(poly, MAP_N)] = KIND_ID[rkind]
+        if not rkind.endswith('!'):
+            kind[_fill_poly(poly, MAP_N)] = KIND_ID[rkind]
 
     if spm2 is not None:
         smooth, metal = spm2
@@ -350,6 +380,13 @@ def build_map(base_kind: str, regions: list[tuple[list[tuple[float, float]], str
         # Map metal smoothness gently to gloss 4..7 (3-bit gloss) so brushed vs polished metal keeps its look.
         mg = np.rint(4.0 + (smooth.astype(np.float32) / 255.0) * 3.0).astype(np.uint8)
         gloss[is_metal] = np.clip(mg[is_metal], 4, 7)
+
+    # Regions marked with '!' override the _Spm metal mask (a part the mask calls metal that is cloth or leather).
+    for poly, rkind in regions:
+        if rkind.endswith('!'):
+            m = _fill_poly(poly, MAP_N)
+            kind[m] = KIND_ID[rkind[:-1]]
+            gloss[m] = 0
 
     px = np.zeros((MAP_N, MAP_N, 4), np.uint8)
     px[..., 0] = np.rint(kind.astype(np.float32) * (255.0 / 31.0)).astype(np.uint8)
