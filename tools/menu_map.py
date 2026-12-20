@@ -34,7 +34,7 @@ from check_links import slugs as markdown_anchors  # the anchor rule the link ch
 
 # The rail's own grouping; a tab in no group is listed under "Other".
 RAIL = [
-    ('Graphics', ['DISPLAY', 'PERFORMANCE', 'IMAGE', 'LIGHTING', 'COLOR_HDR']),
+    ('Graphics', ['DISPLAY', 'PERFORMANCE', 'IMAGE', 'LIGHTING', 'MATERIALS', 'COLOR_HDR']),
     ('Play', ['GAMEPLAY', 'QOL', 'CONTROLS', 'KEYBINDS', 'CAMERA_PHOTO']),
     ('Content', ['MODS', 'TEXPACKS', 'AUTOBUILD', 'AMIIBO', 'CHEATS']),
     ('System', ['GENERAL', 'COMPANION', 'SOUND', 'ADVANCED']),

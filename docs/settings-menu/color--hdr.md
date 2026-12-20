@@ -2,7 +2,7 @@
 
 This tab sits in the **Graphics** group of the left rail; **F1** opens the menu.
 
-[← previous tab](lighting.md) · [All tabs](../settings-menu.md) · [next tab →](gameplay--saves.md)
+[← previous tab](materials.md) · [All tabs](../settings-menu.md) · [next tab →](gameplay--saves.md)
 
 ![Color & HDR tab](../images/tabs/color--hdr.png)
 

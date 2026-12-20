@@ -75,6 +75,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Outfit material layer & Materials tab:** With Cel shading off, outfits and ZGW gear now use 5-bit per-material
+  PBR profiles (cloth, leather, satin, fur, metal, skin, matte hair, and SSR skipped on hair), generated
+  automatically by Setup alongside ZGW Clean Skin and tuned live under *F1 › Graphics › Materials*. Legacy ZGW skin
+  maps are converted in memory, and exiting Free camera restores all driven camera roll offsets cleanly.
+
 - **F1 menu — Quality of life and Companion tabs:** Quality of life returns under *Play* with grouped sections
   (Exploration, Building, Equipment, Convenience, Visual clutter and HUD elements), mouse-wheel gameplay tweaks move
   to *Controls*, and a dedicated *Companion* tab under *System* adds live connection status, direct shortcuts to the

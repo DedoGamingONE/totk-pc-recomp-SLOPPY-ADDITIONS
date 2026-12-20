@@ -72,6 +72,7 @@ extern "C" {
 #include "sysinfo.h"
 #include "ui/menu.h"
 #include "ui_text.h"
+#include "vk_matlayer.h"
 #include "vk_prof.h"
 // host.h and vk.h pull in cpu.h, which is C only: the functions the menu needs from them, as declared there.
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -803,7 +804,7 @@ extern "C" void menu_vk_release(void) {
 // that writes other settings); the menu has to be open on the row's page then.
 // The pages in rail order, four groups (layout_menu kRailGroups): Graphics, Play, Content, System. A page owns the
 // settings a player looks for under its name; where a setting matters on two pages the other one links to it.
-enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_COLOR,
+enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
        TAB_GAMEPLAY, TAB_QOL, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
        TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
@@ -1729,6 +1730,186 @@ static void tab_lighting(float scale) {
     opt_end();
 }
 
+// Debounced save for materials.ini so dragging or holding a slider updates the GPU LUT every frame without stalling
+// on disk writes; flushed after 400 ms idle or immediately when the menu closes.
+static uint64_t g_matl_save_at;
+static int matl_save_tick(int force) {
+    if (!g_matl_save_at) return 0;
+    if (!force && plat_now_ns() < g_matl_save_at) return 1;
+    g_matl_save_at = 0;
+    vk_matlayer_profile_save();
+    return 0;
+}
+
+static bool matl_profile_differs(const VkMatlProfile &a, const VkMatlProfile &b) {
+    return fabsf(a.rough - b.rough) > 1e-4f || fabsf(a.metallic - b.metallic) > 1e-4f ||
+           fabsf(a.f0 - b.f0) > 1e-4f || fabsf(a.coat - b.coat) > 1e-4f ||
+           fabsf(a.coat_rough - b.coat_rough) > 1e-4f || fabsf(a.sheen - b.sheen) > 1e-4f ||
+           fabsf(a.sheen_pow - b.sheen_pow) > 1e-4f || fabsf(a.sheen_tint - b.sheen_tint) > 1e-4f ||
+           fabsf(a.diff_mul - b.diff_mul) > 1e-4f || fabsf(a.emissive - b.emissive) > 1e-4f ||
+           fabsf(a.ssr - b.ssr) > 1e-4f || fabsf(a.sss_boost - b.sss_boost) > 1e-4f;
+}
+
+// Materials: live per-material PBR response tuning backed by the 32x3 RGBA32F LUT in vk_matlayer.c and saved to
+// materials.ini beside totk.ini. Covers all 17 outfit/skin material kinds plus Hair.
+static void tab_materials(float scale) {
+    opt_begin("##materials", scale);
+
+    if (cfg_bool("TOTK_CEL_SHADING"))
+        opt_text_str("Cel shading is currently on. Turn off Cel shading in Lighting to see PBR materials.", true);
+
+    opt_group_text("Preview");
+    bool dbg = vk_matlayer_debug_get() != 0;
+    if (opt_toggle_text("##matl_debug", "Material colour debug view",
+                        "Colours every mapped outfit and skin surface by its assigned material kind in 3D so you can "
+                        "verify which parts use Cloth, Leather, Metal, Silk, Latex, Gem, Glass, and so on.",
+                        dbg)) {
+        vk_matlayer_debug_set(!dbg);
+    }
+
+    opt_group_text("Material");
+    static int cur_idx = 0;   // 0..17 -> kind 1..18 (Cloth..Hair)
+    const int n_kinds = VK_MATL_KIND_COUNT - 1;
+    const char *kind_names[VK_MATL_KIND_COUNT];
+    for (int i = 0; i < n_kinds; i++) kind_names[i] = vk_matlayer_kind_name(i + 1);
+    int kind = cur_idx + 1;
+    VkMatlProfile p = vk_matlayer_profile_get(kind);
+    VkMatlProfile d = vk_matlayer_profile_default(kind);
+    bool mod = matl_profile_differs(p, d);
+    opt_pick_text("##matl_kind", "Edit material", kind_names, n_kinds, &cur_idx,
+                  "Pick a material kind to tune live. Left and right step through materials; click or press A to open "
+                  "the full list.",
+                  mod ? "modified" : nullptr);
+    kind = cur_idx + 1;
+    p = vk_matlayer_profile_get(kind);
+    d = vk_matlayer_profile_default(kind);
+    mod = matl_profile_differs(p, d);
+
+    char grp[64];
+    snprintf(grp, sizeof grp, "%s properties", vk_matlayer_kind_name(kind));
+    opt_group_text(grp);
+
+    bool changed = false;
+    if (kind == VK_MATL_KIND_HAIR) {
+        changed |= opt_slider_text("##matl_rough", "Roughness", &p.rough, d.rough, 0.10f, 1.00f,
+                                   "Overall matte-to-glossy surface spread of character hair. Higher is softer and "
+                                   "more matte.",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_coat", "Coloured strand shine", &p.coat, d.coat, 0.00f, 0.60f,
+                                   "Strength of the hair-coloured anisotropic strand highlight band from the sun and "
+                                   "sky. 0 turns off strand highlights completely.",
+                                   0.01f, "%.2f");
+        changed |= opt_slider_text("##matl_coat_rough", "White highlight", &p.coat_rough, d.coat_rough, 0.000f, 0.200f,
+                                   "Strength of the narrow white primary specular streak across the hair strands. Keep "
+                                   "low or 0 for matte hair.",
+                                   0.005f, "%.3f");
+        changed |= opt_slider_text("##matl_sheen", "Grazing sheen", &p.sheen, d.sheen, 0.00f, 0.50f,
+                                   "Soft coloured reflection along grazing angles and on the crown. Lower removes "
+                                   "plastic sheen on top of the head.",
+                                   0.01f, "%.2f");
+        changed |= opt_slider_text("##matl_sss", "Backlit scatter", &p.sss_boost, d.sss_boost, 0.00f, 1.50f,
+                                   "Strength of the coloured light scattering through hair when the sun is behind the "
+                                   "character.",
+                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_diff", "Diffuse brightness", &p.diff_mul, d.diff_mul, 0.50f, 1.50f,
+                                   "Overall brightness multiplier on hair diffuse lighting.",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_emissive", "Glow / Emissive", &p.emissive, d.emissive, 0.00f, 2.00f,
+                                   "Adds self-lit glow to hair (0 is off).",
+                                   0.05f, "%.2f");
+    } else {
+        changed |= opt_slider_text("##matl_rough", "Roughness", &p.rough, d.rough, 0.02f, 1.00f,
+                                   "Base microsurface roughness (0.02 = mirror smooth, 1.00 = completely matte). On "
+                                   "mapped skin this shifts the overall gloss while keeping nose and lips oilier than "
+                                   "cheeks.",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_metal", "Metallic", &p.metallic, d.metallic, 0.00f, 1.00f,
+                                   "0 for non-metals (dielectrics), 1 for bare metals whose reflections take the "
+                                   "surface colour and diffuse goes dark.",
+                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_f0", "Reflectance F0", &p.f0, d.f0, 0.010f, 0.250f,
+                                   "Head-on dielectric reflectivity (0.02 matte cloth, 0.04 standard, 0.055 latex, "
+                                   "0.14 high-IOR gem).",
+                                   0.005f, "%.3f");
+        changed |= opt_slider_text("##matl_coat", "Clearcoat", &p.coat, d.coat, 0.00f, 1.00f,
+                                   "Second glossy coat layered over the base material (wet water film, latex polish, "
+                                   "scales, crystal, glass, varnished leather).",
+                                   0.05f, "%.2f");
+        if (p.coat > 0.0f || d.coat > 0.0f) {
+            changed |= opt_slider_text("##matl_coat_rough", "Clearcoat roughness", &p.coat_rough, d.coat_rough, 0.02f,
+                                       0.60f,
+                                       "Sharpness of the clearcoat highlight (0.04 glass/wet, 0.08 latex, 0.28 satin "
+                                       "leather polish).",
+                                       0.02f, "%.2f");
+        }
+        changed |= opt_slider_text("##matl_sheen", "Grazing sheen", &p.sheen, d.sheen, 0.00f, 1.00f,
+                                   "Edge brightness at grazing angles: velvety fuzz on fur and cloth, coloured luster "
+                                   "on silk and scales, or a crisp rim on latex, glass and wet surfaces.",
+                                   0.02f, "%.2f");
+        if (p.sheen > 0.0f || d.sheen > 0.0f) {
+            changed |= opt_slider_text("##matl_sheen_pow", "Sheen tightness", &p.sheen_pow, d.sheen_pow, 1.0f, 8.0f,
+                                       "How tightly the sheen hugs the silhouette edge (2.0 wide fur/velvet, 5.0 "
+                                       "narrow silk or wet rim).",
+                                       0.5f, "%.1f");
+            changed |= opt_slider_text("##matl_sheen_tint", "Sheen colour tint", &p.sheen_tint, d.sheen_tint, 0.00f,
+                                       1.00f,
+                                       "0 gives a neutral white Fresnel rim (latex, glass, wet); 1 tints the sheen "
+                                       "with the surface colour (silk, fur, cloth, scales).",
+                                       0.05f, "%.2f");
+        }
+        changed |= opt_slider_text("##matl_diff", "Diffuse brightness", &p.diff_mul, d.diff_mul, 0.40f, 1.50f,
+                                   "Multiplier on diffuse albedo. Values below 1.0 darken porous or wet surfaces "
+                                   "(0.82 wet, 0.92 latex).",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_ssr", "SSR reflectivity", &p.ssr, d.ssr, 0.00f, 1.00f,
+                                   "How strongly Screen-Space Reflections mirror the world on this material when SSR "
+                                   "is enabled in Lighting.",
+                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_emissive", "Glow / Emissive", &p.emissive, d.emissive, 0.00f, 2.00f,
+                                   "Self-lit glow added on top of lighting for glowing runes, gems, or trim.",
+                                   0.05f, "%.2f");
+        if (kind == VK_MATL_KIND_SKIN || kind == VK_MATL_KIND_THIN_SKIN) {
+            changed |= opt_slider_text("##matl_sss", "Subsurface scatter", &p.sss_boost, d.sss_boost, 0.00f, 2.50f,
+                                       kind == VK_MATL_KIND_THIN_SKIN
+                                           ? "Strength of the backlit translucency glow through ears, nose wings and "
+                                             "fingers, plus terminator scatter (1.00 is default)."
+                                           : "Strength of skin-coloured subsurface scattering along the light-to-shadow "
+                                             "edge (1.00 is default).",
+                                       0.05f, "%.2f");
+        } else {
+            changed |= opt_slider_text("##matl_sss", "Subsurface wrap", &p.sss_boost, d.sss_boost, 0.00f, 1.00f,
+                                       "Subtle warm light wrap past the shadow terminator for translucent organics "
+                                       "like ivory, bone, or jade.",
+                                       0.02f, "%.2f");
+        }
+    }
+
+    if (changed) {
+        vk_matlayer_profile_set(kind, &p);
+        g_matl_save_at = plat_now_ns() + 400000000ull;
+    }
+
+    opt_group_text("Reset");
+    char reset_lbl[64];
+    snprintf(reset_lbl, sizeof reset_lbl, "Reset %s to defaults", vk_matlayer_kind_name(kind));
+    if (opt_text_row("##matl_reset_one", reset_lbl, mod ? "Reset" : "Default", nullptr,
+                     "Restores this material's sliders back to their built-in defaults and updates materials.ini.",
+                     false) == 2) {
+        vk_matlayer_profile_reset(kind);
+        g_matl_save_at = 0;
+    }
+    if (opt_text_row("##matl_reset_all", "Reset all materials to defaults", "Reset all", nullptr,
+                     "Restores every material (including Hair) back to built-in defaults and clears overrides in "
+                     "materials.ini.",
+                     false) == 2) {
+        vk_matlayer_profile_reset(-1);
+        g_matl_save_at = 0;
+    }
+    opt_text_str("Changes apply live and save automatically to materials.ini beside totk.ini.");
+
+    opt_end();
+}
+
 // Image quality: what the 3D scene is rendered at and with, then the edge solving switches and the supersampling
 // filter, with what each costs, then textures and distance. MSAA is the one that
 // costs real frames, so it says so on the row itself rather than only in its description.
@@ -2048,9 +2229,9 @@ static void rows_freecam(void) {
     static const UiTextId st_names[] = {UI_MENU_FC_ST_OFF, UI_MENU_FC_ST_FLY, UI_MENU_FC_ST_LOCK};
     char st_val[96], st_sub[160];
     snprintf(st_val, sizeof st_val, "%s%s", menu_text(st_names[tm.state % 3]), tm.orbit ? menu_text(UI_MENU_FC_ST_ORBIT) : "");
-    if (tm.started)
-        snprintf(st_sub, sizeof st_sub, "Pos (%.1f, %.1f, %.1f)  Y/P/R %.0f/%.0f/%.0f deg  FOV %.0f  %.1f m/s",
-                 tm.pos[0], tm.pos[1], tm.pos[2], tm.yaw_deg, tm.pitch_deg, tm.roll_deg, tm.fov_deg, tm.speed);
+    if (tm.started && tm.state != FREECAM_OFF)
+        snprintf(st_sub, sizeof st_sub, "Yaw %.0f  Pitch %.0f  Roll %.0f deg  FOV %.0f  %.1f m/s",
+                 tm.yaw_deg, tm.pitch_deg, tm.roll_deg, tm.fov_deg, tm.speed);
     else
         snprintf(st_sub, sizeof st_sub, "%s", menu_text(UI_MENU_FC_CONTROLS));
     opt_text_row("##cam_status", menu_text(UI_MENU_FC_STATE), st_val, st_sub, menu_text(UI_MENU_FC_STATE_DESC), false);
@@ -2073,7 +2254,14 @@ static void rows_freecam(void) {
 
     // 2. Lens & Framing
     opt_group(UI_MENU_GRP_FC_LENS);
-    opt_slider("TOTK_FREECAM_ROLL", UI_MENU_CAM_ROLL, -180, 180, UI_MENU_CAM_ROLL_DESC, 1, "%.0f deg");
+    char roll_note[64];
+    if (tm.state != FREECAM_OFF && tm.started)
+        snprintf(roll_note, sizeof roll_note, "Live roll: %.0f deg", tm.roll_deg);
+    else
+        snprintf(roll_note, sizeof roll_note, "Applies while Free Camera is on");
+    if (opt_slider("TOTK_FREECAM_ROLL", UI_MENU_CAM_ROLL, -180, 180, UI_MENU_CAM_ROLL_DESC, 1, "%.0f deg", roll_note) &&
+        fabs(cfg_double("TOTK_FREECAM_ROLL")) < 0.5)
+        freecam_reset_roll();
     if (opt_button("##cam_reset_roll", UI_MENU_CAM_RESET_ROLL, UI_MENU_CAM_RESET_ROLL_DESC)) {
         freecam_reset_roll();
         cfg_set("TOTK_FREECAM_ROLL", "0");
@@ -3775,13 +3963,14 @@ static void tab_qol(float scale) {
 }
 
 static const UiTextId kTabNames[TAB_COUNT] = {
-    UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_COLOR_HDR,
+    UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
+    UI_MENU_TAB_COLOR_HDR,
     UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,  UI_MENU_TAB_CAMERA_PHOTO,
     UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 // The pages' former names, which search still takes ("screen" finds Display): the guides and players' habits name them.
 static const UiTextId kTabOldNames[TAB_COUNT] = {
-    UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
+    UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
     UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT, UI_MENU_TAB_FREECAM,
     UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT, UI_TEXT_COUNT,
     UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT};
@@ -4184,6 +4373,7 @@ static void draw_page(int tab, float scale) {
     case TAB_PERFORMANCE: tab_performance(scale); break;
     case TAB_IMAGE: tab_image(scale); break;
     case TAB_LIGHTING: tab_lighting(scale); break;
+    case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
     case TAB_QOL: tab_qol(scale); break;
@@ -4367,9 +4557,9 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // reached the rail's buttons before the rows.
     // as wide as its longest tab name, so a longer translation (Russian's "Свободная камера") is not clipped, and no
     // wider than a fifth of the window
-    // Slightly tighter font scale on the rail so all 19 tabs and 4 group labels fit above the bottom edge at every
+    // Slightly tighter font scale on the rail so all 20 tabs and 4 group labels fit above the bottom edge at every
     // resolution without clipping or crowding the bottom buttons.
-    ImGui::SetWindowFontScale(0.88f);
+    ImGui::SetWindowFontScale(0.84f);
     float rail_w = 0.0f;
     for (int k = 0; k < TAB_COUNT; k++)
         rail_w = fmaxf(rail_w, ImGui::CalcTextSize(menu_text(kTabNames[k])).x);
@@ -5589,7 +5779,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {
         // closed: the last change goes to totk.ini now, and the folders it needs start being made
-        if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true);
+        if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true) | matl_save_tick(1);
         if (g_test.at && !g_test.opened && frame >= g_test.at) {
             g_test.opened = frame;
             g_test.page = 0;
@@ -5675,7 +5865,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     armor_overlay_draw(t, scale);
     coords_draw(scale);
     ImGui::Render();
-    if (open) g_save_pending = opt_save_tick(0) | folders_wait;
+    if (open) g_save_pending = opt_save_tick(0) | folders_wait | matl_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;
     if (g_prof_shot_req) {
         g_prof_shot_req = 0;

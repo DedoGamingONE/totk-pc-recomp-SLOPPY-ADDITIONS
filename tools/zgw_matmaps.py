@@ -1,7 +1,7 @@
 """Material maps for Zelda's ZGW skin: how glossy each part of her skin is, and which parts are thin.
 
 The renderer's material layer (runtime/vk_matlayer.c) takes a map per texture: red is the material kind (6 skin, 7 thin
-skin: light passes through it when the sun is behind it), green the gloss 1..31 (runtime/shaders/material.glsl
+skin: light passes through it when the sun is behind it), green the gloss scaled from 1..31 to 1..7 (runtime/shaders/material.glsl
 material_roughness), laid out like the texture. This tool draws the two maps for ZGW's skin, face
 (ZeldaV3_Head_Alb.*) and body (ZeldaV3_RaulSkin_Alb.*), and a list naming the content id of each skin tone's texture, so
 one map serves every tone but the first (runtime/matl_list.c, map lists; ids() says why not .0):
@@ -81,8 +81,10 @@ def gloss_of(regions: dict, gloss: dict) -> np.ndarray:
 
 def pixels(gloss: np.ndarray, thin: np.ndarray) -> np.ndarray:
     px = np.zeros((N, N, 4), np.uint8)
-    px[..., 0] = np.where(thin, 255, round(SKIN * 255 / 7))
-    px[..., 1] = np.rint(np.clip(np.rint(gloss), 1, 31) * 255 / 31).astype(np.uint8)
+    px[..., 0] = np.where(thin, round(THIN * 255 / 31), round(SKIN * 255 / 31))
+    # gloss values in this file are on the 1..31 scale; map onto 1..7 for the 3-bit gloss field.
+    g7 = 1.0 + (np.clip(gloss, 1.0, 31.0) - 1.0) * (6.0 / 30.0)
+    px[..., 1] = np.rint(np.clip(np.rint(g7), 1, 7) * 255 / 7).astype(np.uint8)
     px[..., 3] = 255
     return px
 

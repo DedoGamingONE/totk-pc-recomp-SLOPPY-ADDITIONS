@@ -47,6 +47,19 @@ def _surface(frame: bytes) -> bytes:
     return zstd.ZstdDecompressor().decompress(frame, max_output_size=MAX_MIP)
 
 
+def _surface_full(frame: bytes, limit: int = 32 * 1024 * 1024) -> bytes:
+    """Decode a complete single-mip frame so stride-sampled hashing matches vk_texture.c content_id_of."""
+    if sys.version_info >= (3, 14):
+        decoder = zstd.ZstdDecompressor()
+        data = decoder.decompress(frame, max_length=limit + 1)
+        if not decoder.eof or len(data) > limit:
+            raise ValueError("incomplete or oversized single-mip surface")
+        return data
+    if zstd.frame_content_size(frame) > limit:
+        raise ValueError("oversized single-mip surface")
+    return zstd.ZstdDecompressor().decompress(frame, max_output_size=limit)
+
+
 def content_id(data: bytes) -> tuple[int, int, int, int] | None:
     """Return (id, width, height, format code), or None if the texture has no suitable mip."""
     return _read_id(io.BytesIO(data))
@@ -59,13 +72,13 @@ def _read_id(src: BinaryIO) -> tuple[int, int, int, int] | None:
         return None
     width, height, layers, mips = struct.unpack_from("<3HB", header, 8)
     code = struct.unpack_from("<H", header, 0x3C)[0]
-    if not width or not height or not layers or not 2 <= mips <= 16:
+    if not width or not height or not layers or not 1 <= mips <= 16:
         return None
     lv = 0
     while lv + 1 < mips and (max(1, width >> lv) > 64 or max(1, height >> lv) > 64):
         lv += 1
     w, h = max(1, width >> lv), max(1, height >> lv)
-    if w > 64 or h > 64:
+    if mips >= 2 and (w > 64 or h > 64):
         return None
     n = layers * mips
     table = src.read(12 * n)
@@ -85,16 +98,26 @@ def _read_id(src: BinaryIO) -> tuple[int, int, int, int] | None:
                 return None
             offset, size = cur, length
         cur += length
-    if not offset or size > 2 * MAX_MIP or cur > src.seek(0, io.SEEK_END):
+    max_frame = 2 * MAX_MIP if mips >= 2 else 16 * 1024 * 1024
+    if not offset or size > max_frame or cur > src.seek(0, io.SEEK_END):
         return None
     src.seek(offset)
-    surface = _surface(src.read(size))[:4096]
+    frame = src.read(size)
+    surface = _surface(frame)[:4096] if mips >= 2 else _surface_full(frame)
     if not surface:
         return None
+    total = len(surface)
+    n_hashed = min(total, 4096)
     hsh = FNV_BASIS
-    for b in surface:
-        hsh = (hsh ^ b) * FNV_PRIME & MASK
-    for v in (w, h, len(surface)):
+    if mips == 1 and total > 4096:
+        for s in range(64):
+            base = (s * (total - 64)) // 63
+            for b in surface[base:base + 64]:
+                hsh = (hsh ^ b) * FNV_PRIME & MASK
+    else:
+        for b in surface[:n_hashed]:
+            hsh = (hsh ^ b) * FNV_PRIME & MASK
+    for v in (w, h, n_hashed):
         hsh = (hsh ^ v) * FNV_PRIME & MASK
     return hsh or 1, width, height, code
 
