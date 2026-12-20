@@ -63,6 +63,7 @@ game version is not on the title line; it is a row in General. [Every row and de
 | | **Texture packs** | installed packs first, then the 4K pack's download page and its import |
 | | **Cheats** | the port's own switches, then the cheats from enabled mods |
 | | **Amiibo** | the amiibo browser and scanning |
+| | **Autobuild** | shared Zonai builds: paste a share code or add a `.cai` / `.txt` file, copy or save a History card ([autobuild-codes.md](autobuild-codes.md)) |
 | System | **Sound** | output, mix and the cue mutes |
 | | **General** | languages, menu theme and background, running in the background, integrations, Companion, updates and build |
 | | **Advanced** | scheduling, shaders, textures, render fixes, Vulkan, diagnostics |
@@ -129,7 +130,8 @@ appears once and acts on the output in use. The SDR and HDR values are separate 
 `color_hdr_*`), kept while the other output is shown.
 
 **Status:** Scene grade (whether the grade pass runs) and Active profile / output, Bypass grade (A/B), Reset profile to
-game default. **Presets:** Color profile, a User preset row when `color-presets/` holds any, Save user preset, Copy SDR
+game default. **Presets:** Color profile, a User preset row when `color-presets/` holds any (Setup puts eight colour looks there: Hyrule Vivid,
+Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach Bypass, Twilight, Noir), Save user preset, Copy SDR
 grading to HDR. **Tonemap:** in SDR, Tonemap curve (game / filmic / AgX) and Use game's built-in colour grade; in both,
 Exposure, Temperature and Tint. **Tone:** in SDR, Black point, White point, Contrast, Contrast pivot, Shadows,
 Highlights, S-curve, Gamma, Brightness; in HDR, Contrast, Contrast pivot and Gamma. **Color:** Saturation, Vibrance,
@@ -218,9 +220,9 @@ All remappable bindings and port hotkeys in one place (`runtime/ui/binds_page.cp
 - **Switch bindings:** Per-action remapping for all Switch buttons, stick directions and shake (two key cells and one
   controller cell per row), plus *Reset all buttons*.
 
-## Amiibo, Mods, Texture packs, Cheats
+## Amiibo, Autobuild, Mods, Texture packs, Cheats
 
-**Amiibo** is drawn as its own panes rather than option rows (`runtime/ui/amiibo_page.cpp`); its files live in `amiibo/`. **Mods** opens
+**Amiibo** is drawn as its own panes rather than option rows (`runtime/ui/amiibo_page.cpp`); its files live in `amiibo/`. **Autobuild** is drawn the same way (`runtime/ui/autobuild_page.cpp`); its files live in `autobuild/`. **Mods** opens
 with *Open mods folder*, then the installed list with *Rebuild the game now* ([mods.md](mods.md)). A `.tkcl` mod with
 options shows **Configure options** with how many it has and whether any were changed; its single choices say
 *Chosen* or *Choose one*, and *Restore author defaults* puts them back. The built-in **Flowing garments** (game 1.4.3,
@@ -247,7 +249,9 @@ in front. Choose stereo or surround and the output device here too. [Screenshot]
 **Companion** opens [TotK Companion](companion.md) for saves, mods and the map. **Report a problem** opens
 its diagnostic preview directly. To capture the current frame instead, use **Ctrl+F8** or **Advanced → Save problem report**.
 
-**Language:** Game language, Menu language. **Running:** Keep running out of focus, Play time. **Integrations:** Link
+**Language:** Game language, Menu language (with the credits of a community translation under it). **Community
+translations:** one row per translation file with its coverage and translators, Export translation template, Reload
+translation files and Open translation folder ([how to translate](translating.md)). **Running:** Keep running out of focus, Play time. **Integrations:** Link
 coordinates (live player position overlay, made for live view support in the updated ZGW companion app map editions),
 Coordinates feed (the same position written to a file for the companion app, with nothing drawn) and Discord Rich
 Presence. The frame-rate rows are on Performance, the save backups on Gameplay & saves. **Build** shows the port version and the game update separately. For example, a player can run port

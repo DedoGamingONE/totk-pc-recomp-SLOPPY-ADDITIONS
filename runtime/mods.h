@@ -107,6 +107,9 @@ void mods_scan(void);              // once; later calls return at once
 // Every switched-on mod folder's RomFS root, without the rest of the scan (no ExeFS checks, no order): for mem_init,
 // which runs before the paths mods_scan needs are set (resolution.c mod_tex_heap_kib). cb gets the name and root.
 void mods_peek_romfs(void (*cb)(const char *name, const char *romfs, void *ctx), void *ctx);
+// What the textures of the mod patches this start uses unpack to beyond the target's files, in KiB (whole MiB): room
+// resolution.c tex_heap_extra_kib adds to the texture heap. Read once, before mods_scan, like mods_peek_romfs.
+uint64_t mods_patch_tex_kib(void);
 const char *mods_dir(void);        // the folder scanned (default: <dir of totk.exe>/mods)
 int mods_count(void);
 int mods_zgw_on(void);             // 1 when this run plays with ZGW: its folder switched on at start, or its heap policy built in
@@ -119,6 +122,9 @@ void mods_set_patch(int i, int on);     // its mod patch's switch (TOTK_MOD_PATC
 void mods_move(int i, int delta);  // -1 up, +1 down; nothing at the ends
 int mods_select_option(int mod, int option);   // -1 restores the archive defaults
 int mods_changed(void);            // 1 when the order or a switch differs from the start
+// 1 when Cel shading was switched since the start while a patch made for cel shading off (patch.txt when=cel_off) is
+// on: the game takes that patch in or out only at start, so the change to the mod's look waits for a restart.
+int mods_cel_patch_waiting(void);
 // After ldr_load and rt_patches_init, before any game code: the patch sets of the enabled mods' ExeFS patches on and
 // ranked by the order (rt_patch_rank: the top mod's code runs where several patch one site), the port's own sets they
 // replace off, and their data writes stored into main (mods_exefs_data); the data and code conflicts recorded.

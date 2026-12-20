@@ -49,6 +49,7 @@
 #include "restbl.h"
 #include "dialogue_hint.h"
 #include "hud_elements.h"
+#include "player_fade.h"
 #include "scenery.h"
 #include "sha256.h"
 
@@ -267,6 +268,7 @@ static int overlay_load(const char *dir, int optional, int prio) {
         need(romfs_path_valid_relative(name), "overlay path");
         // Only the port's own patch rows carry settings. Player overlays keep their normal precedence.
         if (prio == 0 && !strcmp(setting, "ai_turn_fix") && !cfg_bool("TOTK_AI_TURN_FIX")) continue;
+        if (prio == 0 && !strcmp(setting, "shutter_fix") && !cfg_bool("TOTK_SHUTTER_FIX")) continue;
         // The quick menus' Sequence modules (tools/fast_quick_menu.py), read at start like the rest of the overlay.
         if (prio == 0 && !strcmp(setting, "fast_quick_menu") && !cfg_bool("TOTK_FAST_QUICK_MENU")) continue;
         uint64_t i = lower(name);
@@ -883,6 +885,12 @@ static int packs_open(Packs *ps) {
 static void packs_close(Packs *ps) {
     for (int i = 0; i < ps->n; i++) ZSTD_freeDDict(ps->dict[i]);
     ZSTD_freeDCtx(ps->dctx);
+}
+
+// 1 when the RomFS as served has the file rel (a game file or one a mod adds). For the Autobuild import's part check
+// (autobuild.c): the index is built at start and only read here.
+int romfs_file_exists(const char *rel) {
+    return rel && romfs_path_valid_relative(rel) && file_index(rel) != UINT64_MAX;
 }
 
 // RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
@@ -1865,6 +1873,10 @@ static void overlay_init(void) {
     layout_edit_overlay();
     static const char *const shop[] = {"Pack/Actor/Npc_AncientAssistant003.pack.zs"};
     packed_overlay(shop, 1, house_shop_build, "house", "Dream Home room stock", "the shop keeps its stock");
+    // After scenery_overlay (above): both change the player's pack, this one on top of the gear-light copy
+    static const char *const player[] = {"Pack/Actor/Player.pack.zs"};
+    packed_overlay(player, 1, player_fade_build, "camera", "player stays visible near the camera",
+                   "the player fades near the camera as in the game");
     draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);

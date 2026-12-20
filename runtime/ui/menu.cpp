@@ -42,6 +42,7 @@ static int g_font_bad;
 #pragma clang diagnostic pop
 #include "menu_palette.h"   // the menu's custom colour palette (a C header, its own guards)
 #include "ui/amiibo_page.h"
+#include "ui/autobuild_page.h"
 #include "ui/binds_page.h"
 #include "ui/menu_bg.h"
 #include "ui/menu_search.h"
@@ -61,6 +62,7 @@ extern "C" {
 #include "input.h"
 #include "ov.h"
 #include "ptbr_import.h"
+#include "ui_text_user.h"
 #include "input_map.h"
 #include "mods.h"
 #include "texpacks.h"
@@ -71,6 +73,7 @@ extern "C" {
 #include "sysinfo.h"
 #include "ui/menu.h"
 #include "ui_text.h"
+#include "vk_matlayer.h"
 #include "vk_prof.h"
 // host.h and vk.h pull in cpu.h, which is C only: the functions the menu needs from them, as declared there.
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -85,6 +88,7 @@ int vk_msaa_max_samples(void);
 int vk_msaa_upscaler_blocked(void);
 void res_sizes(unsigned out[2], unsigned scene[2]);
 double frame_step_limit_hz(void);
+int64_t frame_step_world_us(void);   // frame_rate.c: world time since the save loaded, -1 before
 uint64_t gfx_presents_shown(void);   // gfx_present.c
 int gfx_frame_gen_live(void);        // vk_backend.c
 extern const int rt_game_version;
@@ -116,6 +120,7 @@ void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
 int vk_wlight_count(void);         // vk_wlight.c: how many are placed
 float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
+extern "C" void autobuild_tick(void);   // autobuild.c
 }
 
 // Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt) with Latin, Vietnamese and Cyrillic glyphs.
@@ -800,10 +805,10 @@ extern "C" void menu_vk_release(void) {
 // that writes other settings); the menu has to be open on the row's page then.
 // The pages in rail order, four groups (layout_menu kRailGroups): Graphics, Play, Content, System. A page owns the
 // settings a player looks for under its name; where a setting matters on two pages the other one links to it.
-enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_COLOR,
-       TAB_GAMEPLAY, TAB_INVENTORY, TAB_CAMERA, TAB_CONTROLS, TAB_KEYBINDS,
-       TAB_MODS, TAB_TEXPACKS, TAB_CHEATS, TAB_AMIIBO,
-       TAB_SOUND, TAB_GENERAL, TAB_ADVANCED, TAB_COUNT };
+enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
+       TAB_GAMEPLAY, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
+       TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_CHEATS,
+       TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -1634,6 +1639,7 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SUN_SHAFTS", UI_MENU_SUN_SHAFTS, 0, 100, UI_MENU_SUN_SHAFTS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_LIGHT_BEAMS", UI_MENU_LIGHT_BEAMS, 0, 100, UI_MENU_LIGHT_BEAMS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
+    opt_toggle("TOTK_HIDE_LENS_FLARE", UI_MENU_HIDE_LENS_FLARE, UI_MENU_HIDE_LENS_FLARE_DESC);
 
     // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
     opt_group(UI_MENU_GRP_WLIGHT);
@@ -1717,7 +1723,190 @@ static void tab_lighting(float scale) {
 
     opt_group(UI_MENU_GRP_STYLE);
     opt_toggle("TOTK_CEL_SHADING", UI_MENU_CEL_SHADING, UI_MENU_CEL_SHADING_DESC);
+    // Cel shading itself changes at once, but a mod patch made for cel shading off (ZGW's Zelda) is taken in or out
+    // only at start (mods.c, mod patches): say so under the row, or the player sees the old skin and thinks it missing.
+    if (mods_cel_patch_waiting()) opt_text(UI_MENU_CEL_SHADING_PATCH_RESTART, true);
     opt_slider("TOTK_EYE_LIGHT", UI_MENU_EYE_LIGHT, 0, 200, UI_MENU_EYE_LIGHT_DESC, 10, "%.0f %%");
+
+    opt_end();
+}
+
+// Debounced save for materials.ini so dragging or holding a slider updates the GPU LUT every frame without stalling
+// on disk writes; flushed after 400 ms idle or immediately when the menu closes.
+static uint64_t g_matl_save_at;
+static int matl_save_tick(int force) {
+    if (!g_matl_save_at) return 0;
+    if (!force && plat_now_ns() < g_matl_save_at) return 1;
+    g_matl_save_at = 0;
+    vk_matlayer_profile_save();
+    return 0;
+}
+
+static bool matl_profile_differs(const VkMatlProfile &a, const VkMatlProfile &b) {
+    return fabsf(a.rough - b.rough) > 1e-4f || fabsf(a.metallic - b.metallic) > 1e-4f ||
+           fabsf(a.f0 - b.f0) > 1e-4f || fabsf(a.coat - b.coat) > 1e-4f ||
+           fabsf(a.coat_rough - b.coat_rough) > 1e-4f || fabsf(a.sheen - b.sheen) > 1e-4f ||
+           fabsf(a.sheen_pow - b.sheen_pow) > 1e-4f || fabsf(a.sheen_tint - b.sheen_tint) > 1e-4f ||
+           fabsf(a.diff_mul - b.diff_mul) > 1e-4f || fabsf(a.emissive - b.emissive) > 1e-4f ||
+           fabsf(a.ssr - b.ssr) > 1e-4f || fabsf(a.sss_boost - b.sss_boost) > 1e-4f;
+}
+
+// Materials: live per-material PBR response tuning backed by the 32x3 RGBA32F LUT in vk_matlayer.c and saved to
+// materials.ini beside totk.ini. Covers all 17 outfit/skin material kinds plus Hair.
+static void tab_materials(float scale) {
+    opt_begin("##materials", scale);
+
+    if (cfg_bool("TOTK_CEL_SHADING"))
+        opt_text_str("Cel shading is currently on. Turn off Cel shading in Lighting to see PBR materials.", true);
+
+    opt_group_text("Preview");
+    bool dbg = vk_matlayer_debug_get() != 0;
+    if (opt_toggle_text("##matl_debug", "Material colour debug view",
+                        "Colours every mapped outfit and skin surface by its assigned material kind in 3D so you can "
+                        "verify which parts use Cloth, Leather, Metal, Silk, Latex, Gem, Glass, and so on.",
+                        dbg)) {
+        vk_matlayer_debug_set(!dbg);
+    }
+
+    opt_group_text("Material");
+    static int cur_idx = 0;   // 0..17 -> kind 1..18 (Cloth..Hair)
+    const int n_kinds = VK_MATL_KIND_COUNT - 1;
+    const char *kind_names[VK_MATL_KIND_COUNT];
+    for (int i = 0; i < n_kinds; i++) kind_names[i] = vk_matlayer_kind_name(i + 1);
+    int kind = cur_idx + 1;
+    VkMatlProfile p = vk_matlayer_profile_get(kind);
+    VkMatlProfile d = vk_matlayer_profile_default(kind);
+    bool mod = matl_profile_differs(p, d);
+    opt_pick_text("##matl_kind", "Edit material", kind_names, n_kinds, &cur_idx,
+                  "Pick a material kind to tune live. Left and right step through materials; click or press A to open "
+                  "the full list.",
+                  mod ? "modified" : nullptr);
+    kind = cur_idx + 1;
+    p = vk_matlayer_profile_get(kind);
+    d = vk_matlayer_profile_default(kind);
+    mod = matl_profile_differs(p, d);
+
+    char grp[64];
+    snprintf(grp, sizeof grp, "%s properties", vk_matlayer_kind_name(kind));
+    opt_group_text(grp);
+
+    bool changed = false;
+    if (kind == VK_MATL_KIND_HAIR) {
+        changed |= opt_slider_text("##matl_rough", "Roughness", &p.rough, d.rough, 0.10f, 1.00f,
+                                   "Overall matte-to-glossy surface spread of character hair. Higher is softer and "
+                                   "more matte.",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_coat", "Coloured strand shine", &p.coat, d.coat, 0.00f, 0.60f,
+                                   "Strength of the hair-coloured anisotropic strand highlight band from the sun and "
+                                   "sky. 0 turns off strand highlights completely.",
+                                   0.01f, "%.2f");
+        changed |= opt_slider_text("##matl_coat_rough", "White highlight", &p.coat_rough, d.coat_rough, 0.000f, 0.200f,
+                                   "Strength of the narrow white primary specular streak across the hair strands. Keep "
+                                   "low or 0 for matte hair.",
+                                   0.005f, "%.3f");
+        changed |= opt_slider_text("##matl_sheen", "Grazing sheen", &p.sheen, d.sheen, 0.00f, 0.50f,
+                                   "Soft coloured reflection along grazing angles and on the crown. Lower removes "
+                                   "plastic sheen on top of the head.",
+                                   0.01f, "%.2f");
+        changed |= opt_slider_text("##matl_sss", "Backlit scatter", &p.sss_boost, d.sss_boost, 0.00f, 1.50f,
+                                   "Strength of the coloured light scattering through hair when the sun is behind the "
+                                   "character.",
+                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_diff", "Diffuse brightness", &p.diff_mul, d.diff_mul, 0.50f, 1.50f,
+                                   "Overall brightness multiplier on hair diffuse lighting.",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_emissive", "Glow / Emissive", &p.emissive, d.emissive, 0.00f, 2.00f,
+                                   "Adds self-lit glow to hair (0 is off).",
+                                   0.05f, "%.2f");
+    } else {
+        changed |= opt_slider_text("##matl_rough", "Roughness", &p.rough, d.rough, 0.02f, 1.00f,
+                                   "Base microsurface roughness (0.02 = mirror smooth, 1.00 = completely matte). On "
+                                   "mapped skin this shifts the overall gloss while keeping nose and lips oilier than "
+                                   "cheeks.",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_metal", "Metallic", &p.metallic, d.metallic, 0.00f, 1.00f,
+                                   "0 for non-metals (dielectrics), 1 for bare metals whose reflections take the "
+                                   "surface colour and diffuse goes dark.",
+                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_f0", "Reflectance F0", &p.f0, d.f0, 0.010f, 0.250f,
+                                   "Head-on dielectric reflectivity (0.02 matte cloth, 0.04 standard, 0.055 latex, "
+                                   "0.14 high-IOR gem).",
+                                   0.005f, "%.3f");
+        changed |= opt_slider_text("##matl_coat", "Clearcoat", &p.coat, d.coat, 0.00f, 1.00f,
+                                   "Second glossy coat layered over the base material (wet water film, latex polish, "
+                                   "scales, crystal, glass, varnished leather).",
+                                   0.05f, "%.2f");
+        if (p.coat > 0.0f || d.coat > 0.0f) {
+            changed |= opt_slider_text("##matl_coat_rough", "Clearcoat roughness", &p.coat_rough, d.coat_rough, 0.02f,
+                                       0.60f,
+                                       "Sharpness of the clearcoat highlight (0.04 glass/wet, 0.08 latex, 0.28 satin "
+                                       "leather polish).",
+                                       0.02f, "%.2f");
+        }
+        changed |= opt_slider_text("##matl_sheen", "Grazing sheen", &p.sheen, d.sheen, 0.00f, 1.00f,
+                                   "Edge brightness at grazing angles: velvety fuzz on fur and cloth, coloured luster "
+                                   "on silk and scales, or a crisp rim on latex, glass and wet surfaces.",
+                                   0.02f, "%.2f");
+        if (p.sheen > 0.0f || d.sheen > 0.0f) {
+            changed |= opt_slider_text("##matl_sheen_pow", "Sheen tightness", &p.sheen_pow, d.sheen_pow, 1.0f, 8.0f,
+                                       "How tightly the sheen hugs the silhouette edge (2.0 wide fur/velvet, 5.0 "
+                                       "narrow silk or wet rim).",
+                                       0.5f, "%.1f");
+            changed |= opt_slider_text("##matl_sheen_tint", "Sheen colour tint", &p.sheen_tint, d.sheen_tint, 0.00f,
+                                       1.00f,
+                                       "0 gives a neutral white Fresnel rim (latex, glass, wet); 1 tints the sheen "
+                                       "with the surface colour (silk, fur, cloth, scales).",
+                                       0.05f, "%.2f");
+        }
+        changed |= opt_slider_text("##matl_diff", "Diffuse brightness", &p.diff_mul, d.diff_mul, 0.40f, 1.50f,
+                                   "Multiplier on diffuse albedo. Values below 1.0 darken porous or wet surfaces "
+                                   "(0.82 wet, 0.92 latex).",
+                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_ssr", "SSR reflectivity", &p.ssr, d.ssr, 0.00f, 1.00f,
+                                   "How strongly Screen-Space Reflections mirror the world on this material when SSR "
+                                   "is enabled in Lighting.",
+                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_emissive", "Glow / Emissive", &p.emissive, d.emissive, 0.00f, 2.00f,
+                                   "Self-lit glow added on top of lighting for glowing runes, gems, or trim.",
+                                   0.05f, "%.2f");
+        if (kind == VK_MATL_KIND_SKIN || kind == VK_MATL_KIND_THIN_SKIN) {
+            changed |= opt_slider_text("##matl_sss", "Subsurface scatter", &p.sss_boost, d.sss_boost, 0.00f, 2.50f,
+                                       kind == VK_MATL_KIND_THIN_SKIN
+                                           ? "Strength of the backlit translucency glow through ears, nose wings and "
+                                             "fingers, plus terminator scatter (1.00 is default)."
+                                           : "Strength of skin-coloured subsurface scattering along the light-to-shadow "
+                                             "edge (1.00 is default).",
+                                       0.05f, "%.2f");
+        } else {
+            changed |= opt_slider_text("##matl_sss", "Subsurface wrap", &p.sss_boost, d.sss_boost, 0.00f, 1.00f,
+                                       "Subtle warm light wrap past the shadow terminator for translucent organics "
+                                       "like ivory, bone, or jade.",
+                                       0.02f, "%.2f");
+        }
+    }
+
+    if (changed) {
+        vk_matlayer_profile_set(kind, &p);
+        g_matl_save_at = plat_now_ns() + 400000000ull;
+    }
+
+    opt_group_text("Reset");
+    char reset_lbl[64];
+    snprintf(reset_lbl, sizeof reset_lbl, "Reset %s to defaults", vk_matlayer_kind_name(kind));
+    if (opt_text_row("##matl_reset_one", reset_lbl, mod ? "Reset" : "Default", nullptr,
+                     "Restores this material's sliders back to their built-in defaults and updates materials.ini.",
+                     false) == 2) {
+        vk_matlayer_profile_reset(kind);
+        g_matl_save_at = 0;
+    }
+    if (opt_text_row("##matl_reset_all", "Reset all materials to defaults", "Reset all", nullptr,
+                     "Restores every material (including Hair) back to built-in defaults and clears overrides in "
+                     "materials.ini.",
+                     false) == 2) {
+        vk_matlayer_profile_reset(-1);
+        g_matl_save_at = 0;
+    }
+    opt_text_str("Changes apply live and save automatically to materials.ini beside totk.ini.");
 
     opt_end();
 }
@@ -1814,11 +2003,12 @@ static void tab_color(float scale) {
     opt_group(UI_MENU_GRP_CG_PRESETS);
     // Values named one by one: cfg.c's list also has vivid and clarity, which vk_color_apply_builtin_preset does not
     // fill, so pairing names with that list by position stored "vivid" for Custom. Custom keeps the sliders as they are.
-    static const char *const pvals[] = {"default", "neutral", "punchy", "filmic", "custom"};
+    const char *const pvals[] = {"default", "neutral", "punchy", "filmic", hdr ? "custom" : "lulu", "custom"};
     const char *pnames[] = {menu_text(UI_MENU_CG_PRESET_DEFAULT), menu_text(UI_MENU_CG_PRESET_NEUTRAL),
                             menu_text(UI_MENU_CG_PRESET_PUNCHY), menu_text(UI_MENU_CG_PRESET_FILMIC),
+                            menu_text(hdr ? UI_MENU_CG_PRESET_CUSTOM : UI_MENU_CG_PRESET_LULU),
                             menu_text(UI_MENU_CG_PRESET_CUSTOM)};
-    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, 5, UI_MENU_COLOR_PRESET_DESC)) {
+    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, hdr ? 5 : 6, UI_MENU_COLOR_PRESET_DESC)) {
         const char *pv = cfg_value("TOTK_COLOR_PRESET");
         if (strcmp(pv, "custom") != 0) vk_color_apply_builtin_preset(pv, hdr ? 1 : 0);
     }
@@ -1945,8 +2135,30 @@ static void tab_color(float scale) {
         any_changed |= opt_slider("TOTK_COLOR_CLARITY", UI_MENU_CG_CLARITY, 0, 100, UI_MENU_CG_CLARITY_DESC, 2, "%.0f %%");
         any_changed |= opt_slider("TOTK_COLOR_CLARITY_RADIUS", UI_MENU_CG_CLARITY_RAD, 1, 8, UI_MENU_CG_CLARITY_RAD_DESC, 1, "%.0f px");
         any_changed |= opt_slider("TOTK_COLOR_CLARITY_THRESH", UI_MENU_CG_CLARITY_TH, 0, 20, UI_MENU_CG_CLARITY_TH_DESC, 1, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_CLARITY_LIMIT", UI_MENU_CG_CLARITY_LIMIT, 1, 18, UI_MENU_CG_CLARITY_LIMIT_DESC, 0.5f, "%.1f %%");
     } else {
         opt_text(UI_MENU_CG_CLARITY_SDR_ONLY);
+    }
+
+    // Automatic colour correction (SDR only in v1): measured each frame on the GPU (scene_auto.comp)
+    opt_group(UI_MENU_GRP_CG_AUTO);
+    if (!hdr) {
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_BLACK", UI_MENU_CG_AUTO_BLACK, 0, 100, UI_MENU_CG_AUTO_BLACK_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_WHITE", UI_MENU_CG_AUTO_WHITE, 0, 100, UI_MENU_CG_AUTO_WHITE_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_MID", UI_MENU_CG_AUTO_MID, 0, 100, UI_MENU_CG_AUTO_MID_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_AUTO_TIME", UI_MENU_CG_AUTO_TIME, 0.1f, 5, UI_MENU_CG_AUTO_TIME_DESC, 0.1f, "%.1f s");
+    } else {
+        opt_text(UI_MENU_CG_AUTO_SDR_ONLY);
+    }
+
+    // Bloom (SDR only in v1): a quarter-size glow blurred in two passes (scene_bloom_blur.comp), screen-blended
+    opt_group(UI_MENU_GRP_CG_BLOOM);
+    if (!hdr) {
+        any_changed |= opt_slider("TOTK_COLOR_BLOOM", UI_MENU_CG_BLOOM, 0, 100, UI_MENU_CG_BLOOM_DESC, 5, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_BLOOM_THRESHOLD", UI_MENU_CG_BLOOM_TH, 0, 100, UI_MENU_CG_BLOOM_TH_DESC, 1, "%.0f %%");
+        any_changed |= opt_slider("TOTK_COLOR_BLOOM_WIDTH", UI_MENU_CG_BLOOM_WIDTH, 5, 60, UI_MENU_CG_BLOOM_WIDTH_DESC, 1, "%.0f px");
+    } else {
+        opt_text(UI_MENU_CG_BLOOM_SDR_ONLY);
     }
 
     // Film look (SDR only in v1): vignette, grain and colour fringes in the grade's pass, before the HUD
@@ -1980,6 +2192,7 @@ static void tab_camera(float scale) {
     opt_group(UI_MENU_GRP_GAME_CAMERA);
     opt_slider("TOTK_FOV", UI_MENU_FOV, 70, 140, UI_MENU_FOV_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_VERT_PLUS", UI_MENU_VERT_PLUS, UI_MENU_VERT_PLUS_DESC);
+    opt_toggle("TOTK_KEEP_PLAYER_VISIBLE", UI_MENU_KEEP_PLAYER_VISIBLE, UI_MENU_KEEP_PLAYER_VISIBLE_DESC);
 
     if (first_person_available()) {
         opt_group(UI_MENU_GRP_FIRST_PERSON);
@@ -2009,9 +2222,9 @@ static void rows_freecam(void) {
     static const UiTextId st_names[] = {UI_MENU_FC_ST_OFF, UI_MENU_FC_ST_FLY, UI_MENU_FC_ST_LOCK};
     char st_val[96], st_sub[160];
     snprintf(st_val, sizeof st_val, "%s%s", menu_text(st_names[tm.state % 3]), tm.orbit ? menu_text(UI_MENU_FC_ST_ORBIT) : "");
-    if (tm.started)
-        snprintf(st_sub, sizeof st_sub, "Pos (%.1f, %.1f, %.1f)  Y/P/R %.0f/%.0f/%.0f deg  FOV %.0f  %.1f m/s",
-                 tm.pos[0], tm.pos[1], tm.pos[2], tm.yaw_deg, tm.pitch_deg, tm.roll_deg, tm.fov_deg, tm.speed);
+    if (tm.started && tm.state != FREECAM_OFF)
+        snprintf(st_sub, sizeof st_sub, "Yaw %.0f  Pitch %.0f  Roll %.0f deg  FOV %.0f  %.1f m/s",
+                 tm.yaw_deg, tm.pitch_deg, tm.roll_deg, tm.fov_deg, tm.speed);
     else
         snprintf(st_sub, sizeof st_sub, "%s", menu_text(UI_MENU_FC_CONTROLS));
     opt_text_row("##cam_status", menu_text(UI_MENU_FC_STATE), st_val, st_sub, menu_text(UI_MENU_FC_STATE_DESC), false);
@@ -2034,7 +2247,14 @@ static void rows_freecam(void) {
 
     // 2. Lens & Framing
     opt_group(UI_MENU_GRP_FC_LENS);
-    opt_slider("TOTK_FREECAM_ROLL", UI_MENU_CAM_ROLL, -180, 180, UI_MENU_CAM_ROLL_DESC, 1, "%.0f deg");
+    char roll_note[64];
+    if (tm.state != FREECAM_OFF && tm.started)
+        snprintf(roll_note, sizeof roll_note, "Live roll: %.0f deg", tm.roll_deg);
+    else
+        snprintf(roll_note, sizeof roll_note, "Applies while Free Camera is on");
+    if (opt_slider("TOTK_FREECAM_ROLL", UI_MENU_CAM_ROLL, -180, 180, UI_MENU_CAM_ROLL_DESC, 1, "%.0f deg", roll_note) &&
+        fabs(cfg_double("TOTK_FREECAM_ROLL")) < 0.5)
+        freecam_reset_roll();
     if (opt_button("##cam_reset_roll", UI_MENU_CAM_RESET_ROLL, UI_MENU_CAM_RESET_ROLL_DESC)) {
         freecam_reset_roll();
         cfg_set("TOTK_FREECAM_ROLL", "0");
@@ -2381,6 +2601,69 @@ static void row_menu_font(void) {
     opt_choice_list("TOTK_MENU_FONT", UI_MENU_MENU_FONT, vals, names, count + 1, UI_MENU_MENU_FONT_DESC, -1, note);
 }
 
+// A button's result shown in its value for a few seconds: 1 done (done_text), -1 failed.
+struct ActionNote { uint64_t until; int result; };
+
+static const char *action_value(const ActionNote &a, UiTextId done_text) {
+    if (!a.result || plat_now_ns() > a.until) return "";
+    return menu_text(a.result > 0 ? done_text : UI_MENU_ACTION_FAILED);
+}
+
+static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
+
+// Menu language: the catalog's languages, then each language a translation file in lang/ adds (ui_text_user.c).
+// The note under the value credits the people who wrote the file the menu shows now.
+static void row_menu_lang() {
+    static const char *const codes[] = {"en", "ru", "pt-BR", "zh-Hans", "zh-Hant", "de", "fr", "es", "it", "nl", "ja",
+                                        "ko", "vi"};
+    enum { N_BUILTIN = sizeof codes / sizeof *codes, MAX = N_BUILTIN + 33 };
+    const char *vals[MAX], *names[MAX];
+    int n = 0;
+    vals[n] = "", names[n++] = menu_text(UI_MENU_MENU_LANG_AUTO);
+    for (int i = 0; i < N_BUILTIN; i++) vals[n] = codes[i], names[n++] = menu_lang_name(codes[i]);
+    for (int i = 0; i < ui_text_user_count() && n < MAX; i++) {
+        const UiUserLang *u = ui_text_user_at(i);
+        if (!u->builtin) vals[n] = u->code, names[n++] = u->name;
+    }
+    static char note[256];
+    const UiUserLang *cur = ui_text_user_find(menu_text_lang());
+    if (cur && *cur->translators) snprintf(note, sizeof note, menu_text(UI_MENU_TRANSLATION_BY), cur->translators);
+    opt_choice_list("TOTK_MENU_LANG", UI_MENU_MENU_LANG, vals, names, n, UI_MENU_MENU_LANG_DESC, -1,
+                    cur && *cur->translators ? note : nullptr);
+}
+
+// Community translations: how to write one, a row per file in lang/ with its coverage and its credits, and the
+// export, reload and folder actions a translator needs while working.
+static void rows_translations() {
+    static ActionNote export_note, open_note;
+    opt_group(UI_MENU_GRP_TRANSLATIONS);
+    opt_text(UI_MENU_TRANSLATIONS_HOWTO);
+    const int total = UI_MENU_LAST_ID - UI_MENU_FIRST + 1;
+    for (int i = 0; i < ui_text_user_count(); i++) {
+        const UiUserLang *u = ui_text_user_at(i);
+        char id[64], value[64], note[96], desc[768];
+        snprintf(id, sizeof id, "##lang_%d", i);
+        snprintf(value, sizeof value, menu_text(UI_MENU_TRANSLATION_COUNT), u->strings, total);
+        snprintf(note, sizeof note, menu_text(UI_MENU_TRANSLATION_SKIPPED), u->skipped);
+        int k = snprintf(desc, sizeof desc, menu_text(UI_MENU_TRANSLATION_ROW_DESC),
+                         *u->translators ? u->translators : "?", u->file);
+        if (*u->discord && k > 0 && k < (int)sizeof desc) snprintf(desc + k, sizeof desc - k, " (Discord: %s)", u->discord);
+        opt_text_row(id, u->name, value, u->skipped ? note : nullptr, desc, false);
+    }
+    char path[PLAT_PATH_MAX];
+    if (opt_button("##lang_export", UI_MENU_TRANSLATION_EXPORT, UI_MENU_TRANSLATION_EXPORT_DESC,
+                   action_value(export_note, UI_MENU_TRANSLATION_EXPORTED)))
+        action_done(export_note, ui_text_user_export(menu_text_lang(), path, sizeof path));
+    if (opt_button("##lang_reload", UI_MENU_TRANSLATION_RELOAD, UI_MENU_TRANSLATION_RELOAD_DESC)) {
+        ui_text_user_reload();   // menu_text resolves the menu language again (ui_text_user_generation)
+    }
+    if (opt_button("##lang_open", UI_MENU_TRANSLATION_OPEN, UI_MENU_TRANSLATION_OPEN_DESC,
+                   action_value(open_note, UI_MENU_TRANSLATION_OPEN)) && ui_text_user_dir(path, sizeof path)) {
+        plat_file_mkdir_p(path);
+        if (!plat_open_folder(path)) action_done(open_note, false);
+    }
+}
+
 // General: how the game runs, the game's own language and the menu language. The Game and Menu tabs were two and six
 // rows and each held half of "the things that are neither picture nor input".
 static void tab_general(float scale) {
@@ -2389,12 +2672,8 @@ static void tab_general(float scale) {
     opt_group(UI_MENU_GRP_LANGUAGE);
     row_game_lang();
     row_pt_br_import();
-    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
-                                     UI_MENU_LANGNAME_PT_BR, UI_MENU_LANGNAME_ZH_HANS, UI_MENU_LANGNAME_ZH_HANT,
-                                     UI_MENU_LANGNAME_DE, UI_MENU_LANGNAME_FR, UI_MENU_LANGNAME_ES, UI_MENU_LANGNAME_IT,
-                                     UI_MENU_LANGNAME_NL, UI_MENU_LANGNAME_JA, UI_MENU_LANGNAME_KO,
-                                     UI_MENU_LANGNAME_VI};
-    opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
+    row_menu_lang();
+    rows_translations();
 
     // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour theme. The folder is read
     // when the tab first shows and on Reload list, not every frame.
@@ -2434,20 +2713,9 @@ static void tab_general(float scale) {
     opt_toggle("TOTK_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
     row_play_time();
 
-    // What the game shares outside itself: the coordinates on screen and for the ZGW map, Discord
+    // What the game shares outside itself: Discord (coordinates and Companion shortcuts live on the Companion tab)
     opt_group(UI_MENU_GRP_INTEGRATIONS);
-    opt_toggle("TOTK_COORDS", UI_MENU_COORDS, UI_MENU_COORDS_DESC);
-    opt_toggle("TOTK_COORDS_FEED", UI_MENU_COORDS_FEED, UI_MENU_COORDS_FEED_DESC);
     opt_toggle("TOTK_DISCORD_RPC", UI_MENU_DISCORD_RPC, UI_MENU_DISCORD_RPC_DESC);
-
-    // The companion window (companion.c): the game only starts it, with the page the row names.
-    opt_group(UI_MENU_GROUP_COMPANION);
-    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
-    if (opt_button("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC) && companion_supported())
-        companion_open("home");
-    if (!companion_supported()) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
-    if (opt_button("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC) && companion_supported())
-        companion_open("report");
 
     opt_group(UI_MENU_GROUP_UPDATES);
     if (update_launcher_managed()) opt_disable_next(UI_MENU_UPDATE_LAUNCHER_SHORT);
@@ -2470,6 +2738,64 @@ static void tab_general(float scale) {
         restart_update = true;
         ImGui::OpenPopup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
     }
+}
+
+// Companion: shortcuts into the TotK Companion window (companion.c), its live running status, the map coordinates
+// toggles, and the game's logs folder.
+static void tab_companion(float scale) {
+    static ActionNote open_note, log_note;
+    static double next_poll = -1.0;
+    static bool running = false;
+    const bool supported = companion_supported() != 0;
+    const double now = ImGui::GetTime();
+    if (supported && (next_poll < 0.0 || now >= next_poll)) {
+        running = companion_running() != 0;
+        next_poll = now + 1.0;
+    } else if (!supported) {
+        running = false;
+    }
+    auto companion_row = [&](const char *id, UiTextId label, UiTextId desc, const char *page) {
+        if (!supported) opt_disable_next(UI_MENU_COMPANION_NO_KIT);
+        if (opt_button(id, label, desc, action_value(open_note, label)) && supported) {
+            if (!companion_open(page)) action_done(open_note, false);
+            next_poll = 0.0;
+        }
+    };
+
+    opt_begin("##companion", scale);
+
+    opt_group(UI_MENU_GRP_COMPANION_APP);
+    companion_row("##companion_open", UI_MENU_COMPANION_OPEN, UI_MENU_COMPANION_OPEN_DESC, "home");
+    {
+        const UiTextId st = !supported                     ? UI_MENU_COMPANION_STATUS_UNAVAILABLE
+                          : running && cfg_bool("TOTK_COORDS_FEED") ? UI_MENU_COMPANION_STATUS_CONNECTED
+                          : running                        ? UI_MENU_COMPANION_STATUS_RUNNING
+                                                           : UI_MENU_COMPANION_STATUS_NOT_RUNNING;
+        opt_text_row("##companion_status", menu_text(UI_MENU_COMPANION_STATUS), menu_text(st),
+                     supported ? nullptr : menu_text(UI_MENU_COMPANION_NO_KIT),
+                     menu_text(UI_MENU_COMPANION_STATUS_DESC), false);
+    }
+
+    opt_group(UI_MENU_GRP_COMPANION_MAP);
+    companion_row("##companion_map", UI_MENU_COMPANION_MAP, UI_MENU_COMPANION_MAP_DESC, "map");
+    opt_toggle("TOTK_COORDS", UI_MENU_COORDS, UI_MENU_COORDS_DESC);
+    opt_toggle("TOTK_COORDS_FEED", UI_MENU_COORDS_FEED, UI_MENU_COORDS_FEED_DESC);
+
+    opt_group(UI_MENU_GRP_COMPANION_TOOLS);
+    companion_row("##companion_saves", UI_MENU_COMPANION_SAVES, UI_MENU_COMPANION_SAVES_DESC, "saves");
+    companion_row("##companion_mods", UI_MENU_COMPANION_MODS, UI_MENU_COMPANION_MODS_DESC, "mods");
+    companion_row("##companion_wiki", UI_MENU_COMPANION_WIKI, UI_MENU_COMPANION_WIKI_DESC, "wiki");
+
+    opt_group(UI_MENU_GRP_COMPANION_SUPPORT);
+    companion_row("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC, "report");
+    if (opt_button("##companion_logs", UI_MENU_OPEN_LOG, UI_MENU_OPEN_LOG_DESC,
+                   action_value(log_note, UI_MENU_OPEN_LOG))) {
+        char dir[512];
+        bool ok = sysinfo_log_folder(dir, sizeof dir) && plat_open_folder(dir);
+        if (!ok) action_done(log_note, false);
+    }
+
+    opt_end();
 }
 
 // The output device row: System default (TOTK_AUDIO_DEVICE unset) and the playback devices SDL lists, by name. The list
@@ -3001,6 +3327,7 @@ static void tab_controls(float scale) {
     opt_slider("TOTK_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
     opt_slider("TOTK_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
     opt_toggle("TOTK_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
+    opt_toggle("TOTK_RUMBLE_HD", UI_MENU_RUMBLE_HD, UI_MENU_RUMBLE_HD_DESC);
     opt_group(UI_MENU_GRP_MOUSE);
     static const UiTextId mouse_modes[] = {UI_MENU_MOUSE_STICK, UI_MENU_MOUSE_DIRECT};
     opt_choice("TOTK_MOUSE_MODE", UI_MENU_MOUSE_MODE, mouse_modes, 2, UI_MENU_MOUSE_MODE_DESC);
@@ -3020,6 +3347,7 @@ static void tab_controls(float scale) {
     opt_toggle("TOTK_MAP_CLICK", UI_MENU_MAP_CLICK, UI_MENU_MAP_CLICK_DESC);
     opt_toggle("TOTK_DIALOGUE_CLICK", UI_MENU_DIALOGUE_CLICK, UI_MENU_DIALOGUE_CLICK_DESC);
     opt_toggle("TOTK_POINTER_IMAGE", UI_MENU_POINTER_IMAGE, UI_MENU_POINTER_IMAGE_DESC);
+    rows_gameplay_tweaks();
     link_row("##go_keybinds", UI_MENU_GO_KEYBINDS, UI_MENU_GO_KEYBINDS_DESC, "", TAB_KEYBINDS, "TOTK_SCREENSHOT_PAD");
     // PlayStation 5 DualSense: battery readout, opt-in adaptive triggers and lightbar LED.
     opt_group(UI_MENU_GROUP_DUALSENSE);
@@ -3274,16 +3602,6 @@ static void reset_all(void) {
     opt_save_soon();
     rt_log("menu: reset %d settings to their defaults", done);
 }
-
-// A button's result shown in its value for a few seconds: 1 done (done_text), -1 failed.
-struct ActionNote { uint64_t until; int result; };
-
-static const char *action_value(const ActionNote &a, UiTextId done_text) {
-    if (!a.result || plat_now_ns() > a.until) return "";
-    return menu_text(a.result > 0 ? done_text : UI_MENU_ACTION_FAILED);
-}
-
-static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
 
 static void tab_advanced(float scale) {
     static ActionNote copy_note, log_note, reports_note;
@@ -3774,18 +4092,24 @@ static void rows_armor_sets(void) {
     if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
 }
 
-// Gameplay & saves: the game's own behaviour (the quality-of-life patch sets, the tweaks), then saving: quick save and
-// how many backups are kept.
+// Gameplay & saves: movement speed and saving (quick save and how many backups are kept). The patch-set tweaks and
+// HUD switches live on Quality of life.
 static void tab_gameplay(float scale) {
-    opt_begin("##qol", scale);
+    opt_begin("##gameplay", scale);
     opt_group(UI_MENU_GRP_GAMEPLAY);
-    opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
-    // House save arrays are sized at startup. Never switch these hooks in a running world.
-    if (rt_patch_set("dream_home") >= 0)
-        opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
-    // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
-    if (rt_patch_set("map_travel") >= 0)
-        opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
+    opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
+    opt_group(UI_MENU_GRP_SAVES);
+    rows_quicksave();
+    opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
+    opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
+    opt_end();
+}
+
+// Quality of life: exploration, building, convenience, visual clutter and individual HUD toggles.
+static void tab_qol(float scale) {
+    opt_begin("##qol", scale);
+
+    opt_group(UI_MENU_GRP_QOL_EXPLORATION);
     // Descend's set stays off whatever the setting says when mods.c could not run it (mods_descend_state): the row
     // shows that, greyed, with the reason (the mod that replaces it, by name), instead of an "on" that does nothing
     const char *by = "";
@@ -3801,13 +4125,24 @@ static void tab_gameplay(float scale) {
         opt_disable_next_text("");
         opt_toggle_text("##descend_off", menu_text(UI_MENU_QOL_DESCEND), why, false);
     }
-    opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
-    opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
-    // how Link walks and how the game is left: gameplay, not a device
+    // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
+    if (rt_patch_set("map_travel") >= 0)
+        opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
+
+    opt_group(UI_MENU_GRP_QOL_BUILDING);
+    opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    // House save arrays are sized at startup. Never switch these hooks in a running world.
+    if (rt_patch_set("dream_home") >= 0)
+        opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
+
+    opt_group(UI_MENU_GRP_QOL_CONVENIENCE);
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
-    opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
-    rows_gameplay_tweaks();
+
+    opt_group(UI_MENU_GRP_QOL_VISUAL_CLUTTER);
+    opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
+    opt_toggle("TOTK_HIDE_ITEM_SPARKLE", UI_MENU_HIDE_ITEM_SPARKLE, UI_MENU_HIDE_ITEM_SPARKLE_DESC);
+
     // single HUD elements (romfs.c layout_edit_overlay), applied to the UI layout archive at the next start
     opt_group(UI_MENU_GRP_HUD_ELEMENTS);
     opt_toggle("TOTK_HUD_HIDE_CLOCK", UI_MENU_HUD_HIDE_CLOCK, UI_MENU_HUD_HIDE_CLOCK_DESC);
@@ -3819,10 +4154,6 @@ static void tab_gameplay(float scale) {
     opt_toggle("TOTK_HUD_HIDE_TEMPERATURE", UI_MENU_HUD_HIDE_TEMPERATURE, UI_MENU_HUD_HIDE_TEMPERATURE_DESC);
     opt_toggle("TOTK_HUD_HIDE_GEAR", UI_MENU_HUD_HIDE_GEAR, UI_MENU_HUD_HIDE_GEAR_DESC);
     opt_toggle("TOTK_HUD_HIDE_ABILITY", UI_MENU_HUD_HIDE_ABILITY, UI_MENU_HUD_HIDE_ABILITY_DESC);
-    opt_group(UI_MENU_GRP_SAVES);
-    rows_quicksave();
-    opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
-    opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
     opt_end();
 }
 
@@ -3861,16 +4192,18 @@ static void tab_inventory(float scale) {
 }
 
 static const UiTextId kTabNames[TAB_COUNT] = {
-    UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,    UI_MENU_TAB_LIGHTING, UI_MENU_TAB_COLOR_HDR,
-    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CAMERA_PHOTO, UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS,
-    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,     UI_MENU_TAB_CHEATS,   UI_MENU_TAB_AMIIBO,
-    UI_MENU_TAB_SOUND,    UI_MENU_TAB_GENERAL,      UI_MENU_TAB_ADVANCED};
+    UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
+    UI_MENU_TAB_COLOR_HDR,
+    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
+    UI_MENU_TAB_CAMERA_PHOTO,
+    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_CHEATS,
+    UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 // The pages' former names, which search still takes ("screen" finds Display): the guides and players' habits name them.
 static const UiTextId kTabOldNames[TAB_COUNT] = {
-    UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
-    UI_MENU_TAB_QOL,    UI_TEXT_COUNT,       UI_MENU_TAB_FREECAM, UI_TEXT_COUNT, UI_TEXT_COUNT,
-    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT, UI_TEXT_COUNT,
-    UI_TEXT_COUNT,      UI_TEXT_COUNT,       UI_TEXT_COUNT};
+    UI_MENU_TAB_SCREEN, UI_TEXT_COUNT, UI_MENU_TAB_AA, UI_TEXT_COUNT, UI_TEXT_COUNT, UI_MENU_TAB_COLOR,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT, UI_TEXT_COUNT, UI_MENU_TAB_FREECAM,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT, UI_TEXT_COUNT,
+    UI_TEXT_COUNT,      UI_TEXT_COUNT, UI_TEXT_COUNT,  UI_TEXT_COUNT};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
 static int g_focus_page = -1;   // this tab's first row takes the cursor once it is shown; -1 none
@@ -3949,6 +4282,7 @@ static void tab_mods(float scale) {
         if (ok) plat_file_mkdir_p(mods_dir());
         if (!ok || !plat_open_folder(mods_dir())) open_failed = plat_now_ns() + 3000000000ull;
     }
+    opt_toggle("TOTK_MODS_OVERLAY", UI_MENU_MODS_OVERLAY, UI_MENU_MODS_OVERLAY_DESC);
     static std::vector<int> expanded;   // the mods (by id) whose options are listed
     int n = mods_count();
     if (!n) opt_text(UI_MENU_MODS_NONE);
@@ -4269,23 +4603,27 @@ static void draw_page(int tab, float scale) {
     case TAB_PERFORMANCE: tab_performance(scale); break;
     case TAB_IMAGE: tab_image(scale); break;
     case TAB_LIGHTING: tab_lighting(scale); break;
+    case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
+    case TAB_QOL: tab_qol(scale); break;
     case TAB_INVENTORY: tab_inventory(scale); break;
-    case TAB_CAMERA: tab_camera(scale); break;
     case TAB_CONTROLS: tab_controls(scale); break;
     case TAB_KEYBINDS: tab_keybinds(scale); break;
+    case TAB_CAMERA: tab_camera(scale); break;
     case TAB_MODS: tab_mods(scale); break;
     case TAB_TEXPACKS: tab_texpacks(scale); break;
+    case TAB_AUTOBUILD: tab_autobuild(scale); break;
+    case TAB_AMIIBO: tab_amiibo(scale); break;
     case TAB_CHEATS:
         if (tab_cheats(scale)) {
             restart_rebuild = true;
             ImGui::OpenPopup("##restart_confirm");
         }
         break;
-    case TAB_AMIIBO: tab_amiibo(scale); break;
-    case TAB_SOUND: tab_sound(scale); break;
     case TAB_GENERAL: tab_general(scale); break;
+    case TAB_COMPANION: tab_companion(scale); break;
+    case TAB_SOUND: tab_sound(scale); break;
     case TAB_ADVANCED: tab_advanced(scale); break;
     }
 }
@@ -4322,7 +4660,8 @@ static void search_index(float scale) {
         // the page itself, under its name and its former one, opens at its top
         std::string old = kTabOldNames[t] < UI_TEXT_COUNT ? menu_text(kTabOldNames[t]) : "";
         g_index.push_back({t, "", menu_text(kTabNames[t]), "", menu_text(UI_MENU_SEARCH_PAGE_DESC), "", old});
-        if (t == TAB_AMIIBO) continue;   // its own panes (ui/amiibo_page.cpp), not option rows
+        // their own panes (ui/amiibo_page.cpp, ui/autobuild_page.cpp), not option rows
+        if (t == TAB_AMIIBO || t == TAB_AUTOBUILD) continue;
         g_index_tab = t;
         draw_page(t, scale);
     }
@@ -4450,23 +4789,28 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // reached the rail's buttons before the rows.
     // as wide as its longest tab name, so a longer translation (Russian's "Свободная камера") is not clipped, and no
     // wider than a fifth of the window
+    // Slightly tighter font scale on the rail so all 20 tabs and 4 group labels fit above the bottom edge at every
+    // resolution without clipping or crowding the bottom buttons.
+    ImGui::SetWindowFontScale(0.84f);
     float rail_w = 0.0f;
     for (int k = 0; k < TAB_COUNT; k++)
         rail_w = fmaxf(rail_w, ImGui::CalcTextSize(menu_text(kTabNames[k])).x);
     rail_w = fminf(fmaxf(rail_w + ImGui::GetStyle().FramePadding.x * 2 + 10 * scale, 120 * scale), 250 * scale);
     const ImVec2 page_at = ImGui::GetCursorPos();
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(st.ItemSpacing.x, 2 * scale));
+    const float rail_gap = fmaxf(1.0f, 1.5f * scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(st.ItemSpacing.x, rail_gap));
     // Four groups, so the rail is not one flat list: a label sits above the first tab of each. The buttons
-    // are sized from what is left above Continue and Quit, so the rail can never grow into them.
+    // are sized from the rail column's height so every tab stays visible.
     static const struct { int tab; UiTextId label; } kRailGroups[] = {
         {TAB_DISPLAY, UI_MENU_GROUP_GRAPHICS}, {TAB_GAMEPLAY, UI_MENU_GROUP_PLAY},
-        {TAB_MODS, UI_MENU_GROUP_CONTENT}, {TAB_SOUND, UI_MENU_GROUP_SYSTEM}};
+        {TAB_MODS, UI_MENU_GROUP_CONTENT}, {TAB_GENERAL, UI_MENU_GROUP_SYSTEM}};
     enum { RAIL_GROUPS = sizeof kRailGroups / sizeof *kRailGroups };
-    const float rail_space = ImGui::GetContentRegionAvail().y - bottom - RAIL_GROUPS * ImGui::GetTextLineHeight() -
-                             (TAB_COUNT - 1) * 2 * scale;
-    const float rail_btn_h = fmaxf(22 * scale, rail_space / TAB_COUNT);
+    const float rail_line = ImGui::GetTextLineHeight();
+    const float rail_space = ImGui::GetContentRegionAvail().y - RAIL_GROUPS * rail_line -
+                             (TAB_COUNT + RAIL_GROUPS - 1) * rail_gap;
+    const float rail_btn_h = fmaxf(rail_line + 1.0f, floorf(rail_space / TAB_COUNT));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
-                        ImVec2(st.FramePadding.x, fmaxf(1.0f, (rail_btn_h - ImGui::GetTextLineHeight()) * 0.5f)));
+                        ImVec2(st.FramePadding.x, fmaxf(0.5f, (rail_btn_h - rail_line) * 0.5f)));
     int gi = 0;
     for (int k = 0; k < TAB_COUNT; k++) {
         if (gi < RAIL_GROUPS && k == kRailGroups[gi].tab) {
@@ -4488,6 +4832,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         ImGui::PopStyleColor(3);
     }
     ImGui::PopStyleVar(2);
+    ImGui::SetWindowFontScale(1.0f);
     ImGui::SetCursorPos(ImVec2(page_at.x + rail_w + st.ItemSpacing.x * 3, page_at.y));   // the page starts past the rail
     opt_reserve_right(0.0f);
     if (g_focus_page == g_tab) {
@@ -4615,6 +4960,7 @@ static std::atomic<int> g_perf_save;     // F10 changed the mode: totk.ini is wr
 static uint64_t g_perf_last_ns, g_perf_win_ns, g_perf_max_ns;
 static int g_perf_frames;
 static char g_perf_text[96];
+static float g_perf_bottom;   // where this frame's performance overlay ends (perf_draw), 0 none: the mods list goes under it
 
 // Frame generation shows more pictures than the game draws (vk_backend.c present_pair): the presents a second over the
 // last half second while it runs, else 0. The overlay's frame counts stay the frames the game drew. (PR #1089's
@@ -4937,6 +5283,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
     perf_picture(t, pic_c);
     if (s.gpu_name[0]) ImGui::TextDisabled("%s", s.gpu_name);
     if (s.cpu_name[0]) ImGui::TextDisabled("%s", s.cpu_name);
+    g_perf_bottom = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     ImGui::End();
 }
 
@@ -5195,11 +5542,13 @@ static void perf_pipeline_draw(const MenuTarget *t, float scale) {
     ImGui::Separator();
     ImGui::TextDisabled("F10: Mode  |  Shift+F10: View (%s)  |  Ctrl+F10: %s  |  Alt+F10: CSV",
                         vw ? vw : "both", has_b ? "Clear Pin" : "Pin Delta");
+    g_perf_bottom = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     ImGui::End();
     ImGui::PopStyleVar(3);
 }
 
 static void perf_draw(const MenuTarget *t, float scale) {
+    g_perf_bottom = 0;
     if (g_perf_mode == 3) return perf_pipeline_draw(t, scale);
     if (g_perf_mode == 2) return perf_full_draw(t, scale);
     float w = (float)t->width;
@@ -5211,6 +5560,7 @@ static void perf_draw(const MenuTarget *t, float scale) {
     ImVec2 p(w - 12 * scale - sz.x - pad * 2, 12 * scale);   // the top right corner: the game's HUD leaves it empty
     dl->AddRectFilled(p, ImVec2(p.x + sz.x + pad * 2, p.y + sz.y + pad * 2), IM_COL32(0, 0, 0, 150), 4 * scale);
     dl->AddText(ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 235), g_perf_text);
+    g_perf_bottom = p.y + sz.y + pad * 2;
 }
 
 // ---- a toast: one short line of ui_text at the top centre of the picture, over the game, for a few seconds and fading
@@ -5256,6 +5606,88 @@ static void toast_draw(const MenuTarget *t, float scale) {
     ImVec2 q(p.x + sz.x + 2 * pad, p.y + sz.y + 2 * pad);
     dl->AddRectFilled(p, q, IM_COL32(0, 0, 0, (int)(160 * a)), 6 * scale);
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, (int)(240 * a)), text);
+}
+
+// ---- the mods list at start (TOTK_MODS_OVERLAY): from the first presented frame through the title screen until
+// MODS_OVERLAY_MS of world time after a save loaded (frame_step_world_us), the top right corner lists the switched-on
+// mods in load order, top first, so a player sees at once whether a mod took. Timed by the world clock rather than
+// from the first frame, so a slow boot cannot use up the time before the title shows. A mod in
+// use shows the RomFS files it serves (romfs.c counts, as the Mods tab's rows do); a switched-on mod the scan left off
+// (ModInfo.problem, the reason is on its Mods tab row) is listed in amber. Switched-off mods are not listed. It reads
+// mods_at every frame it shows, which is the state at start until the menu edits it, and the menu hides it while open.
+// Under the performance overlay when that is on, which shares the corner. Fades out in its last second.
+enum { MODS_OVERLAY_MS = 10000, MODS_OVERLAY_ROWS = 16 };
+static bool g_mods_overlay_done;   // the world clock passed MODS_OVERLAY_MS once: not shown again this run
+static bool mods_overlay_live(void) {
+    if (g_mods_overlay_done) return false;
+    if (frame_step_world_us() >= MODS_OVERLAY_MS * 1000ll) g_mods_overlay_done = true;
+    return !g_mods_overlay_done && cfg_bool("TOTK_MODS_OVERLAY");
+}
+
+static void mods_overlay_draw(const MenuTarget *t, float scale) {
+    if (g_open.load(std::memory_order_relaxed) || !mods_overlay_live()) return;
+    int64_t world = frame_step_world_us();
+    double left_ms = world < 0 ? MODS_OVERLAY_MS : MODS_OVERLAY_MS - world / 1e3;
+    float a = left_ms < 1000 ? (float)(left_ms / 1000) : 1.0f;
+    struct Line { char text[320]; char files[32]; bool off; };
+    static Line lines[MODS_OVERLAY_ROWS];
+    int n = 0, on = 0, rest = 0;
+    for (int i = 0; i < mods_count(); i++) {
+        const ModInfo *m = mods_at(i);
+        if (!m || !m->enabled) continue;
+        bool off = m->problem != MOD_OK;
+        on += !off;
+        if (n == MODS_OVERLAY_ROWS) {
+            rest++;
+            continue;
+        }
+        Line &l = lines[n++];
+        l.off = off;
+        l.files[0] = 0;
+        if (off) {
+            snprintf(l.text, sizeof l.text, menu_text(UI_MODS_OVERLAY_OFF), m->name);
+        } else {
+            snprintf(l.text, sizeof l.text, "%s", m->name);
+            if (m->replaced + m->added)
+                snprintf(l.files, sizeof l.files, menu_text(UI_MODS_OVERLAY_FILES), m->replaced + m->added);
+        }
+    }
+    char title[96], more[64] = "";
+    if (on) snprintf(title, sizeof title, menu_text(UI_MODS_OVERLAY_TITLE), on);
+    else snprintf(title, sizeof title, "%s", menu_text(UI_MODS_OVERLAY_NONE));
+    if (rest) snprintf(more, sizeof more, menu_text(UI_MODS_OVERLAY_MORE), rest);
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImFont *font = ImGui::GetFont();
+    float size = ImGui::GetFontSize(), big = size * 1.15f, pad = 8 * scale, gap = 14 * scale, step = size + 3 * scale;
+    // the panel's width: the title, or the widest name plus its file count in a right-aligned column
+    float name_w = 0, files_w = 0;
+    for (int i = 0; i < n; i++) {
+        float w = font->CalcTextSizeA(size, FLT_MAX, 0, lines[i].text).x;
+        name_w = w > name_w ? w : name_w;
+        float f = lines[i].files[0] ? font->CalcTextSizeA(size, FLT_MAX, 0, lines[i].files).x : 0;
+        files_w = f > files_w ? f : files_w;
+    }
+    float w = name_w + (files_w > 0 ? gap + files_w : 0);
+    float tw = font->CalcTextSizeA(big, FLT_MAX, 0, title).x;
+    w = tw > w ? tw : w;
+    float h = big + (n ? 4 * scale + n * step : 0) + (rest ? step : 0);
+    float top = g_perf_bottom > 0 ? g_perf_bottom + 8 * scale : 12 * scale;
+    ImVec2 p((float)t->width - 12 * scale - w - 2 * pad, top);
+    dl->AddRectFilled(p, ImVec2(p.x + w + 2 * pad, p.y + h + 2 * pad), IM_COL32(0, 0, 0, (int)(160 * a)), 6 * scale);
+    float x = p.x + pad, y = p.y + pad;
+    ImU32 white = IM_COL32(255, 255, 255, (int)(240 * a)), dim = IM_COL32(190, 190, 190, (int)(220 * a)),
+          amber = IM_COL32(255, 190, 70, (int)(240 * a)),
+          green = on ? IM_COL32(120, 220, 120, (int)(240 * a)) : IM_COL32(200, 200, 200, (int)(240 * a));
+    dl->AddText(font, big, ImVec2(x, y), green, title);
+    y += big + 4 * scale;
+    for (int i = 0; i < n; i++, y += step) {
+        dl->AddText(font, size, ImVec2(x, y), lines[i].off ? amber : white, lines[i].text);
+        if (lines[i].files[0]) {
+            float f = font->CalcTextSizeA(size, FLT_MAX, 0, lines[i].files).x;
+            dl->AddText(font, size, ImVec2(x + w - f, y), dim, lines[i].files);
+        }
+    }
+    if (rest) dl->AddText(font, size, ImVec2(x, y), dim, more);
 }
 
 // ---- the quick-select durability numbers (TOTK_DURABILITY_NUMBERS): the remaining uses of the weapon, bow or shield
@@ -5781,11 +6213,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (g_perf_save.exchange(0)) cfg_save();
     perf_tick(plat_now_ns(), t);
     amiibo_tick();
+    autobuild_tick();   // the Autobuild test hooks (TOTK_TEST_AUTOBUILD)
     qol_apply();
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {
         // closed: the last change goes to totk.ini now, and the folders it needs start being made
-        if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true);
+        if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true) | matl_save_tick(1);
         if (g_test.at && !g_test.opened && frame >= g_test.at) {
             g_test.opened = frame;
             g_test.page = 0;
@@ -5793,7 +6226,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() && !inv_armor_tab()) {
+        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+                   !inv_armor_tab() && !mods_overlay_live()) {
             return 0;
         }
     }
@@ -5864,13 +6298,14 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (open) menu_bg_frame(t);   // the background draw list: under every window
     if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
+    mods_overlay_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
     coords_draw(scale);
     ImGui::Render();
-    if (open) g_save_pending = opt_save_tick(0) | folders_wait;
+    if (open) g_save_pending = opt_save_tick(0) | folders_wait | matl_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;
     if (g_prof_shot_req) {
         g_prof_shot_req = 0;

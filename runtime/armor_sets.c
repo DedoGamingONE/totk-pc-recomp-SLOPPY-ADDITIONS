@@ -24,6 +24,9 @@
 //   +8 + copy * 0xc0 + 0x40, +0x480 the player's EquipmentUser. GameData manager [[gmd_slot]].
 // - In the armour pouch, struct 0x07d8b094 holds what is worn: an int each for head 0x05777012, upper 0xedb97ebf and
 //   lower 0xeecbbe92, an index into the armour list 0x4290322e (each entry's Name 0x25efa387), -1 for nothing.
+// - The armour list's length is the save data's: 150 in the game's GameDataList, longer when a mod changes it (ZGW's
+//   has 600). The element read checks the index against the array's own count and fails past the end (1.2.1
+//   main+0x942fe8), so the list is read until the first failed read.
 // - A GameData write (set_int) is queued and lands a frame or so later; EquipmentUser re-read (eu_reread, with 9, 10 or
 //   11 for head, upper or lower) then changes the model and the effects, as the inventory does when a piece is chosen.
 #include <stdatomic.h>
@@ -47,7 +50,7 @@
 
 #ifdef RT_PATCH_PAGE
 
-static int list_len;   // resolved once on the main thread after the game loads
+#define LIST_MAX 2048       // the longest armour list read (the game's has 150 entries, ZGW's 600)
 #define WAIT_FRAMES 60      // a queued write that has not landed by then is given up
 #define DEPTHS_Y -250.f     // below this height Link is in the Depths (their ground lies between y -1898 and -296;
                             // the surface's lowest placements sit near y 44: runtime/map_travel.c stamp_height)
@@ -324,23 +327,29 @@ static int worn_index(Cpu *c, const Ctx *x, int part, int32_t *out) {
     return 1;
 }
 
-// The actor name of armour list entry i, "" when the entry is empty.
+// The actor name of armour list entry i, "" when the entry is empty. 0 when i is past the list's end.
 static int list_name(Cpu *c, const Ctx *x, int i, char out[ARMOR_ACTOR]) {
     out[0] = 0;
     memset(scratch + 0x20, 0, 0x40);
     if (!(rt_call(c, G(game->element), 5, x->mgr, SCRATCH + 0x20, x->pouch, (uint64_t)0x4290322e, (uint64_t)i) & 1))
         return 0;
     if (!(rt_call(c, G(game->get_string), 4, x->mgr, SCRATCH + 0x40, SCRATCH + 0x20, (uint64_t)0x25efa387) & 1))
-        return 0;
+        return 1;
     const char *s = (const char *)(uintptr_t)LD64(SCRATCH + 0x40);
     if (s && *s) snprintf(out, ARMOR_ACTOR, "%s", s);
     return 1;
 }
 
-static char list[ARMOR_POUCH_SIZE][ARMOR_ACTOR];   // the armour list as last read
+static char list[LIST_MAX][ARMOR_ACTOR];   // the armour list as last read
+static int list_len;                        // its entries: up to the first index the game refuses
 
 static void list_read(Cpu *c, const Ctx *x) {
-    for (int i = 0; i < list_len; i++) list_name(c, x, i, list[i]);
+    uint64_t t0 = plat_now_ns();
+    int n = 0;
+    while (n < LIST_MAX && list_name(c, x, n, list[n])) n++;
+    if (n != list_len)
+        rt_log("armor sets: the armour list has %d entries (read in %.2f ms)", n, (plat_now_ns() - t0) / 1e6);
+    list_len = n;
 }
 
 static int list_find(const char *actor) {
@@ -351,16 +360,20 @@ static int list_find(const char *actor) {
 
 // What Link wears into state.worn, and which set pieces the inventory still has.
 static void look(Cpu *c, const Ctx *x, int whole_list) {
-    if (!list_len) list_len = armor_pouch_capacity();
+    int was_len = list_len;
     if (whole_list) list_read(c, x);
     char worn[ARMOR_PARTS][ARMOR_ACTOR] = {{0}};
+    int32_t at[ARMOR_PARTS] = {-1, -1, -1};
     for (int p = 0; p < ARMOR_PARTS; p++) {
         int32_t i;
-        if (worn_index(c, x, p, &i) && i >= 0 && i < list_len) {
+        if (worn_index(c, x, p, &i) && i >= 0 && i < (whole_list ? list_len : LIST_MAX)) {
             if (!whole_list) list_name(c, x, i, list[i]);
             snprintf(worn[p], ARMOR_ACTOR, "%s", list[i]);
+            at[p] = i;
         }
     }
+    if (whole_list && list_len != was_len)
+        rt_log("armor sets: worn %s (entry %d), %s (%d), %s (%d)", worn[0], at[0], worn[1], at[1], worn[2], at[2]);
     plat_mutex_lock(&lock);
     memcpy(state.worn, worn, sizeof worn);
     memcpy(pouch.worn, worn, sizeof worn);
@@ -368,7 +381,7 @@ static void look(Cpu *c, const Ctx *x, int whole_list) {
     if (whole_list && atomic_load(&browser)) {
         pouch.capacity = list_len;
         pouch.count = 0;
-        for (int i = 0; i < list_len; i++)
+        for (int i = 0; i < list_len && pouch.count < ARMOR_POUCH_SIZE; i++)
             if (list[i][0]) memcpy(pouch.actor[pouch.count++], list[i], ARMOR_ACTOR);
         pouch_ready = 1;
     }
@@ -446,6 +459,14 @@ static void wear_set(Cpu *c, const Ctx *x, int d) {
 static void save_set(Cpu *c, const Ctx *x, int d) {
     look(c, x, 1);
     plat_mutex_lock(&lock);
+    // Nothing worn, or no worn piece could be read: keep what the set held rather than replace it with an empty set,
+    // which the store would then drop (sets_store_locked keeps only sets with a piece).
+    if (!state.worn[0][0] && !state.worn[1][0] && !state.worn[2][0]) {
+        plat_mutex_unlock(&lock);
+        rt_log("armor sets: set %d not saved: no worn piece was read", d + 1);
+        menu_toast_value(UI_MENU_ARMOR_SAVE_NONE, d + 1, 2500);
+        return;
+    }
     memcpy(state.sets[d].set.actor, state.worn, sizeof state.worn);
     for (int p = 0; p < ARMOR_PARTS; p++) state.sets[d].owned[p] = state.worn[p][0] != 0;
     state.last = d;

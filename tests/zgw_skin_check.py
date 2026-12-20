@@ -479,6 +479,57 @@ class FaceModels(unittest.TestCase):
         self.assertEqual(notes, [])
 
 
+class MaterialMaps(unittest.TestCase):
+    def test_setup_writes_outfits_and_prefers_patch_textures(self):
+        import matl_index
+        import zgw_skin
+        from tests.matl_index_check import texture
+
+        with tempfile.TemporaryDirectory() as folder:
+            src, patch, maps = (Path(folder) / name for name in ('src', 'patch', 'material-maps'))
+            src.mkdir()
+            patch.mkdir()
+
+            def put(directory, name, value):
+                data = texture(32, 16, 1, [(0, 0, bytes([value]) * 512)])
+                (directory / name).write_bytes(data)
+                return f'{matl_index.content_id(data)[0]:016x}'
+
+            old = put(src, 'Armor_Test_Alb.0.txtg', 1)
+            flat = put(patch, 'Armor_Test_Alb.0.txtg', 2)
+            mixed = put(src, 'Armor_225_Upper_Alb.0.txtg', 3)
+            skin = put(src, 'ZeldaV3_Head_Alb.1.txtg', 4)
+            zgw_skin.write_material_maps(src, patch, maps)
+            marks = (maps / 'zgw-outfits.marks').read_text()
+            self.assertIn(f'{flat} cloth 0', marks)
+            self.assertNotIn(old, marks)
+            self.assertIn(f'{mixed} outfit-Armor_225_Upper.tga', (maps / 'zgw-outfits.maps').read_text())
+            self.assertTrue((maps / 'outfit-Armor_225_Upper.tga').is_file())
+            self.assertIn(f'{skin} zgw-face.tga', (maps / 'zgw-skin.maps').read_text())
+
+    def test_fill_takes_texel_centres_and_cuts_holes(self):
+        import zgw_matmaps
+        square = [10, 10, 20, 10, 20, 20, 10, 20]
+        m = zgw_matmaps.fill([square], 32)
+        self.assertEqual(int(m.sum()), 100)
+        self.assertTrue(m[10, 10] and m[19, 19] and not m[20, 20] and not m[9, 10])
+        hole = [12, 12, 14, 12, 14, 14, 12, 14]
+        m = zgw_matmaps.fill([square, hole], 32)
+        self.assertEqual(int(m.sum()), 96)
+        self.assertFalse(m[12, 12] or m[13, 13])
+
+    def test_maps_mark_skin_and_thin_skin(self):
+        import zgw_matmaps
+        face, body = zgw_matmaps.face_map(), zgw_matmaps.body_map(None)
+        for px in (face, body):
+            self.assertEqual(px.shape, (1024, 1024, 4))
+            self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 31), round(7 * 255 / 31)})
+            gloss = np.rint(px[..., 1].astype(np.float32) * 7 / 255)
+            self.assertGreaterEqual(gloss.min(), 1)
+            self.assertAlmostEqual(float(np.median(gloss)), 3, delta=1)
+        self.assertGreater(int((face[..., 0] == round(7 * 255 / 31)).sum()), 1000)   # ears and nose wings
+
+
 class InstallerStep(unittest.TestCase):
     def setUp(self):
         from installer import steps
@@ -518,6 +569,30 @@ class InstallerStep(unittest.TestCase):
         self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
         save(self.dest, None)
         self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
+
+    def test_outfit_inputs_and_missing_lists_invalidate_setup(self):
+        from types import SimpleNamespace
+        step = self.steps.ZgwSkin()
+        ctx = SimpleNamespace(dest=self.dest, layout=SimpleNamespace(tools=ROOT / 'tools'), keys={})
+        tex = self.dest / 'mods' / 'ZGW' / 'romfs' / 'TexToGo'
+        tex.mkdir(parents=True)
+        (tex / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
+        before = step.key(ctx)
+        (tex / 'Armor_Test_Alb.txtg').write_bytes(b'x')
+        after = step.key(ctx)
+        self.assertNotEqual(before, after)
+        (tex / 'Armor_Test_Spm.txtg').write_bytes(b'x')
+        ctx.keys[step.id] = step.key(ctx)
+        self.assertNotEqual(after, ctx.keys[step.id])
+        out = self.dest / 'mod-patches' / self.steps.ZGW_SKIN_PATCH
+        maps = out / 'material-maps'
+        maps.mkdir(parents=True)
+        (out / self.steps.ZGW_SKIN_STAMP).touch()
+        (out / 'patch.txt').touch()
+        for name in ('zgw-outfits.maps', 'zgw-outfits.marks'):
+            self.assertFalse(step.current(ctx, {}))
+            (maps / name).touch()
+        self.assertTrue(step.current(ctx, {}))
 
     def test_source_needs_an_enabled_zgw_folder(self):
         tex = self.dest / 'mods' / 'ZGW' / 'romfs' / 'TexToGo'

@@ -11,6 +11,7 @@
  "step.prepare_shaders": "Chuẩn bị shader",
  "step.pc_prompts": "Vẽ biểu tượng nút bàn phím và chuột",
  "step.shapes": "Bố trí giao diện trò chơi theo màn hình của bạn",
+ "step.color_looks": "Tạo các kiểu màu",
  "step.dlss": "Tải xuống NVIDIA DLSS",
  "step.fsr": "Tải xuống AMD FSR 4",
  "step.cleanup": "Dọn dẹp",

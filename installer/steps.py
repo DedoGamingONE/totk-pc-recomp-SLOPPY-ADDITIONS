@@ -1,5 +1,5 @@
 """The setup steps of docs/installer.md, in order: check, kit, fonts, extract, merge_mods, lift, compile,
-romfs_patches, prepare_shaders, pc_prompts, shapes, dlss, fsr, cleanup.
+romfs_patches, prepare_shaders, pc_prompts, shapes, color_looks, dlss, fsr, cleanup.
 
 Extraction runs in this process through tools/extract.py (the package's sibling tools/, which ships with it); fonts
 runs the vendored extract_shared_fonts.py on the firmware folder; lift, compile, the RomFS patches and the shader
@@ -1426,7 +1426,8 @@ ZGW_SKIN_LABEL = "Recomp no-cel-shading changes for ZGW's Zelda"   # the Mods ta
 ZGW_SKIN_MOD = 'ZGW Clean Skin'     # where setups before the mod patches wrote it; removed when it holds the stamp
 ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
 ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
-ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'txtg.py', 'imgops.py')
+ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py',
+                  'matl_index.py', 'txtg.py', 'imgops.py')
 
 
 def zgw_skin_setting(dest, choice=None):
@@ -1524,7 +1525,8 @@ def mod_patch_text(target, label, made, source, when=None):
 
 class ZgwSkin(Step):
     """The recomp no-cel-shading changes for ZGW's Zelda: her ZGW skin, face, eyes and nails fitted to the port's
-    lighting with cel shading off (tools/zgw_skin.py), and her face models' shading (tools/zgw_face.py), made from the player's own ZGW files into the mod patch
+    lighting with cel shading off (tools/zgw_skin.py), her face models' shading (tools/zgw_face.py) and skin and outfit
+    materials (the patch's material-maps/, which runtime/matl_list.c reads), made from the player's own ZGW files into the mod patch
     mod-patches/zgw-clean-skin, which the game loads directly above ZGW when it starts with cel shading off (patch.txt
     when=cel_off; the Mods tab has its switch). The model and textures it starts from are the ZGW team's work. On whenever an enabled ZGW folder mod is found, unless the setup's
     tick box (--zgw-skin off) or totk.ini's zgw_clean_skin = 0 turns it off; zgw_clean_skin = 4096 makes 4096x4096
@@ -1543,7 +1545,14 @@ class ZgwSkin(Step):
         tex = source / 'romfs' / 'TexToGo'
         files = sorted(tex.glob('ZeldaV3_*.txtg'))
         models = sorted((source / 'romfs' / 'Model').glob('*.bfres.mc'))   # the face models (tools/zgw_face.py)
-        return fingerprint('zgw-skin-4', size, target, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
+        # Outfit IDs depend on the albedos, and the metal masks on their specular textures.
+        outfits = sorted(f for f in tex.glob('Armor_*.txtg') if '_Alb' in f.name or f.name.endswith('_Spm.txtg'))
+        outfit_inputs = []
+        for f in outfits:
+            stat = f.stat()
+            outfit_inputs.append(f'{f.name}:{stat.st_size}:{stat.st_mtime_ns}')
+        return fingerprint('zgw-skin-6', size, target, *outfit_inputs,
+                           *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
                            *(f'{f.name}:{f.stat().st_size}' for f in files + models), file_sha256(tex / ZGW_SKIN_FILE))
 
     def current(self, ctx, record):
@@ -1552,7 +1561,9 @@ class ZgwSkin(Step):
             return False
         if ctx.keys.get(self.id) == 'off':
             return not (out / ZGW_SKIN_STAMP).is_file()
-        return (out / ZGW_SKIN_STAMP).is_file() and (out / 'patch.txt').is_file()
+        maps = out / 'material-maps'
+        return ((out / ZGW_SKIN_STAMP).is_file() and (out / 'patch.txt').is_file()
+                and (maps / 'zgw-outfits.maps').is_file() and (maps / 'zgw-outfits.marks').is_file())
 
     def remove_output(self, ctx):
         old = ctx.dest / 'mods' / ZGW_SKIN_MOD
@@ -2553,6 +2564,32 @@ class Shapes(Step):
         return {'folders': folders, 'sizes': sizes, 'style': style, 'hud': hud, 'failed': bool(failed)}
 
 
+# ---- 6b. colour looks
+
+class ColorLooks(Step):
+    """The eight colour looks that come with the game (tools/color_looks.py): their LUTs in color-luts/ and presets in
+    color-presets/, which F1 > Colour lists. The tool rewrites only its own files (and missing ones), so a preset the
+    player changed and saved is kept. The key is the tool's own hash, so a setup writes them again only when the looks
+    change; a look the player deleted stays deleted until then. A failure is logged and tried again on the next run:
+    the game runs without the looks."""
+
+    id = 'color_looks'
+
+    def key(self, ctx):
+        return fingerprint('color-looks-1', file_sha256(ctx.layout.tools / 'color_looks.py'))
+
+    def current(self, ctx, record):
+        return not record.get('failed')
+
+    def run(self, ctx):
+        code, log = run_tool(ctx, 'color_looks', ctx.layout.tools / 'color_looks.py', ['--dest', ctx.dest])
+        if code:
+            ctx.reporter.log(f'color_looks: the colour looks were not written (exit {code}, log {log}); '
+                             'the next setup run tries again')
+            return {'failed': True}
+        return {}
+
+
 # ---- 7. NVIDIA DLSS
 
 # NVIDIA's DLSS library, which NGX loads from the folder of totk.exe (runtime/vk_dlaa.c). The setup does not ship it:
@@ -2831,4 +2868,4 @@ def romfs_problem(romfs, expected):
 def all_steps():
     # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
     return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
-            PcPrompts(), Shapes(), Dlss(), Fsr(), Cleanup()]
+            PcPrompts(), Shapes(), ColorLooks(), Dlss(), Fsr(), Cleanup()]

@@ -14,6 +14,7 @@
 #include "platform/platform.h"
 #include "ui_text.h"
 #include "ui_text_langs.h"
+#include "ui_text_user.h"
 
 typedef struct { const char *lang; const char *const *text; } Row;
 
@@ -29,9 +30,22 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_SWKBD_SDL_PAD_HINT2] = "%s upper/lower  Start OK  %s cancel",
 
     [UI_MENU_TITLE] = "Settings",
+    [UI_MENU_GRP_TRANSLATIONS] = "Community translations",
+    [UI_MENU_TRANSLATIONS_HOWTO] = "Translate this menu into your language, or correct a translation: export a template, rename it to your language code (pl.txt), fill it in and reload. Post the file in #translations on our Discord and it ships with the next version, with your name in the credits.",
+    [UI_MENU_TRANSLATION_BY] = "Translation: %s",
+    [UI_MENU_TRANSLATION_ROW_DESC] = "Translated by %s. File: lang/%s",
+    [UI_MENU_TRANSLATION_COUNT] = "%d of %d texts",
+    [UI_MENU_TRANSLATION_SKIPPED] = "%d lines left out: see the log",
+    [UI_MENU_TRANSLATION_EXPORT] = "Export translation template",
+    [UI_MENU_TRANSLATION_EXPORT_DESC] = "Writes lang/template-<menu language>.txt next to the game: every menu text in English with the current translation beside it, ready to fill in.",
+    [UI_MENU_TRANSLATION_EXPORTED] = "Saved in lang",
+    [UI_MENU_TRANSLATION_RELOAD] = "Reload translation files",
+    [UI_MENU_TRANSLATION_RELOAD_DESC] = "Reads the lang folder again, so your changes show without a restart.",
+    [UI_MENU_TRANSLATION_OPEN] = "Open translation folder",
+    [UI_MENU_TRANSLATION_OPEN_DESC] = "Shows the lang folder next to the game in the file manager.",
     [UI_MENU_TAB_SCREEN] = "Screen", [UI_MENU_TAB_COLOR] = "Color", [UI_MENU_TAB_CAMERA] = "Camera",
     [UI_MENU_GROUP_GRAPHICS] = "Graphics", [UI_MENU_GROUP_CAMERA] = "Camera", [UI_MENU_GROUP_SYSTEM] = "System", [UI_MENU_GROUP_EXTRAS] = "Extras",
-    [UI_MENU_TAB_LIGHTING] = "Lighting", [UI_MENU_TAB_AA] = "Anti-aliasing", [UI_MENU_TAB_FREECAM] = "Free camera", [UI_MENU_TAB_GENERAL] = "General",
+    [UI_MENU_TAB_LIGHTING] = "Lighting", [UI_MENU_TAB_MATERIALS] = "Materials", [UI_MENU_TAB_AA] = "Anti-aliasing", [UI_MENU_TAB_FREECAM] = "Free camera", [UI_MENU_TAB_GENERAL] = "General",
     [UI_MENU_TAB_GAME] = "Game", [UI_MENU_TAB_MODS] = "Mods", [UI_MENU_TAB_SOUND] = "Sound",
     [UI_MENU_TAB_CONTROLS] = "Controls", [UI_MENU_TAB_KEYBINDS] = "Keybinds", [UI_MENU_TAB_AMIIBO] = "Amiibo", [UI_MENU_TAB_MENU] = "Menu", [UI_MENU_TAB_ADVANCED] = "Advanced",
     [UI_MENU_GO_COLOR] = "Color grading & HDR...", [UI_MENU_GO_COLOR_DESC] = "Opens the Color tab for scene color grading, tonemapping, LUTs and HDR settings.",
@@ -48,7 +62,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_FIRST_PERSON_ON] = "First-person camera: on", [UI_FIRST_PERSON_OFF] = "First-person camera: off",
     [UI_MENU_CG_RESET] = "Reset profile to game default", [UI_MENU_CG_RESET_DESC] = "Resets the active SDR or HDR color grading controls back to vanilla defaults.",
     [UI_MENU_CG_COPY_HDR] = "Copy SDR grading to HDR", [UI_MENU_CG_COPY_HDR_DESC] = "Copies compatible tone and color settings from the SDR profile into the HDR profile.",
-    [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
+    [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_LULU] = "Lulu Preset", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
     [UI_MENU_CG_CURVE] = "Tonemap curve",
     [UI_MENU_CG_CURVE_DESC] = "The curve that maps the scene's brightness to the screen (SDR). Game: the game's own. "
                               "Filmic: a film-like curve with gentler shadows and highlights. AgX: highlights fade "
@@ -86,6 +100,33 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "SDR only; 0 is off.",
     [UI_MENU_CG_CLARITY_RAD] = "Clarity radius", [UI_MENU_CG_CLARITY_RAD_DESC] = "Sampling radius in pixels for Clarity local contrast (1 to 8).",
     [UI_MENU_CG_CLARITY_TH] = "Clarity threshold", [UI_MENU_CG_CLARITY_TH_DESC] = "Protects smooth gradients and skies from noise amplification (0% to 20%).",
+    [UI_MENU_CG_CLARITY_LIMIT] = "Clarity limit",
+    [UI_MENU_CG_CLARITY_LIMIT_DESC] = "The most Clarity may brighten or darken a pixel (1% to 18%). Lower keeps strong "
+                                      "edges, such as roofs against the sky, free of bright or dark outlines.",
+    [UI_MENU_GRP_CG_AUTO] = "Automatic colour correction",
+    [UI_MENU_CG_AUTO_BLACK] = "Auto black point",
+    [UI_MENU_CG_AUTO_BLACK_DESC] = "Measures the darkest colour of each frame and pulls it toward black: deeper blacks "
+                                   "and no colour tint in the shadows. Follows the scene as it changes. SDR only; 0 is off.",
+    [UI_MENU_CG_AUTO_WHITE] = "Auto white balance",
+    [UI_MENU_CG_AUTO_WHITE_DESC] = "Measures the brightest colour of each frame and makes it neutral white at the same "
+                                   "brightness, which removes colour casts from the whole picture. SDR only; 0 is off.",
+    [UI_MENU_CG_AUTO_MID] = "Auto midtones",
+    [UI_MENU_CG_AUTO_MID_DESC] = "Removes the colour cast left in the midtones of each frame, most at middle grey. "
+                                 "SDR only; 0 is off.",
+    [UI_MENU_CG_AUTO_TIME] = "Adapt time",
+    [UI_MENU_CG_AUTO_TIME_DESC] = "How long, in seconds, the automatic correction takes to follow a change of scene "
+                                  "(0.1 to 5). Short follows quickly, long changes gently.",
+    [UI_MENU_CG_AUTO_SDR_ONLY] = "The automatic colour correction applies in SDR only.",
+    [UI_MENU_GRP_CG_BLOOM] = "Bloom",
+    [UI_MENU_CG_BLOOM] = "Bloom",
+    [UI_MENU_CG_BLOOM_DESC] = "A soft glow around the bright parts of the picture, added before the HUD is drawn; on top "
+                              "of the game's own bloom. SDR only; 0 is off.",
+    [UI_MENU_CG_BLOOM_TH] = "Bloom threshold",
+    [UI_MENU_CG_BLOOM_TH_DESC] = "How bright a part of the picture must be to glow (0% to 100%). Lower makes more of the "
+                                 "picture glow.",
+    [UI_MENU_CG_BLOOM_WIDTH] = "Bloom width",
+    [UI_MENU_CG_BLOOM_WIDTH_DESC] = "How far the glow spreads, in pixels of a 1080p picture (5 to 60).",
+    [UI_MENU_CG_BLOOM_SDR_ONLY] = "The bloom applies in SDR only.",
     [UI_MENU_GRP_CG_FILM] = "Film look",
     [UI_MENU_CG_VIGNETTE] = "Vignette",
     [UI_MENU_CG_VIGNETTE_DESC] = "Darkens the picture toward its corners, as a camera lens does. The HUD stays as it is. "
@@ -326,6 +367,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FOV_DESC] = "How much of the world the camera shows, in percent of the game's own. Game versions 1.1.0, 1.2.1 and 1.4.3.",
     [UI_MENU_VERT_PLUS] = "Keep the 16:9 width",
     [UI_MENU_VERT_PLUS_DESC] = "On screens narrower than 16:9 (Steam Deck, 16:10, 4:3) the camera shows the same width of the world as at 16:9, and more above and below. No effect at 16:9 or wider.",
+    [UI_MENU_KEEP_PLAYER_VISIBLE] = "Keep your character visible near the camera",
+    [UI_MENU_KEEP_PLAYER_VISIBLE_DESC] = "The game fades your character out when the camera comes close, against a wall or "
+        "in a tight space. With this on the character stays visible, and the camera may show the inside of the model. "
+        "The Purah Pad camera, the scope and first person still hide the character. Applies after a restart.",
     [UI_MENU_SHADOW_RES] = "Shadow map size",
     [UI_MENU_SHADOW_RES_DESC] = "The size the game draws the sun's shadow map at. The game's own size changes with "
                                 "the view, down to about 400 near the ground, so leaf shadows look blocky and jump; a "
@@ -346,7 +391,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COLOR_PRESET_DESC] = "Sets the grading sliders below for the profile in use (SDR, or HDR while HDR "
                                   "output is on). Game default: the game's own look. Neutral: the game's color grade "
                                   "off, a clean base for your own grading. Punchy: more contrast and color. Filmic: a "
-                                  "softer film curve that keeps the highlights. Moving a slider makes the profile "
+                                  "softer film curve that keeps the highlights. Lulu Preset (SDR) adds automatic color "
+                                  "correction, soft bloom and limited sharpening. It also enables FXAA and SMAA High. "
+                                  "Moving a slider makes the profile "
                                   "Custom. Only the 3D scene changes; the HUD and this menu do not.",
     [UI_MENU_COLOR_DEFAULT] = "Game's own", [UI_MENU_COLOR_VIVID] = "Vivid (OLED)", [UI_MENU_COLOR_CLARITY] = "Clarity",
     [UI_MENU_COLOR_CUSTOM] = "Custom",
@@ -640,6 +687,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_MISSING] = "not in the inventory",
     [UI_MENU_ARMOR_BONUS] = "Set bonus",
     [UI_MENU_ARMOR_SAVED] = "Outfit saved to set %.0f",
+    [UI_MENU_ARMOR_SAVE_NONE] = "No armor worn to save; set %.0f is unchanged",
     [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Inventory+: Armor)",
     [UI_MENU_ARMOR_BACK_NONE] = "No earlier outfit to go back to",
     [UI_MENU_ARMOR_FX_COLD] = "Cold resistance", [UI_MENU_ARMOR_FX_HEAT] = "Heat resistance",
@@ -692,6 +740,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_NONE] = "No mods yet. Unpack a mod into the mods folder, one folder per mod with its romfs folder "
                           "inside, and restart the game. TKMM can export its merged mods into a folder there too.",
     [UI_MENU_MODS_OPEN] = "Open mods folder",
+    [UI_MENU_MODS_OVERLAY] = "Mods list at start",
+    [UI_MENU_MODS_OVERLAY_DESC] = "From the start through the title screen until 10 seconds into the game, the top right "
+                                  "corner lists the mods in use, with the files each one serves, and the switched-on "
+                                  "mods the game could not use. Off hides it.",
+    [UI_MODS_OVERLAY_TITLE] = "Mods in use: %d", [UI_MODS_OVERLAY_NONE] = "No mods in use",
+    [UI_MODS_OVERLAY_OFF] = "%s: not used, see the Mods tab", [UI_MODS_OVERLAY_FILES] = "%u files",
+    [UI_MODS_OVERLAY_MORE] = "+%d more",
     [UI_MENU_MODS_OPEN_DESC] = "Shows the folder the game loads mods from. It is created if it is missing.",
     [UI_MENU_MODS_ROW_DESC] = "Game files it replaces: %u. New files it adds: %u.",
     [UI_MENU_MODS_OVERRIDDEN] = "%u of its files come from %s, which is higher in the list.",
@@ -869,6 +924,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "felt; 1 follows the game as it is; above 1 keeps weak vibration faint.",
     [UI_MENU_RUMBLE_TRIGGERS] = "Trigger vibration (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Vibrates the triggers of an Xbox controller too.",
+    [UI_MENU_RUMBLE_HD] = "HD rumble (Switch controllers)",
+    [UI_MENU_RUMBLE_HD_DESC] = "A Switch Pro Controller or Joy-Con plays the game's own vibration, as on the Switch. Off: the same rumble as other controllers.",
     [UI_MENU_GROUP_DUALSENSE] = "DualSense (PS5)",
     [UI_MENU_DUALSENSE_BATTERY] = "DualSense battery",
     [UI_MENU_DUALSENSE_BATTERY_DESC] = "Battery charge reported by a connected PlayStation 5 DualSense controller.",
@@ -1214,11 +1271,46 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_LOAD_FAILED] = "Not an amiibo dump (540-byte NTAG215): %s",
     [UI_MENU_AMIIBO_REMOVED] = "Amiibo lifted",
     [UI_MENU_AMIIBO_STATUS] = "Status: %s",
+    [UI_MENU_TAB_AUTOBUILD] = "Autobuild",
+    [UI_MENU_AB_IMPORT] = "Add a shared build",
+    [UI_MENU_AB_IMPORT_HELP] = "Copy a share code (AUTOBUILD1:...) or a .txt build export and press Paste: the build becomes "
+                               "the newest card in Autobuild's History. Save the game to keep it.",
+    [UI_MENU_AB_PASTE] = "Paste code from clipboard",
+    [UI_MENU_AB_DIR] = "Build files folder (.cai, .txt)",
+    [UI_MENU_AB_OPEN] = "Choose folder",
+    [UI_MENU_AB_DEFAULT_DIR] = "Default folder",
+    [UI_MENU_AB_REFRESH] = "Refresh",
+    [UI_MENU_AB_NO_DIR] = "The folder %s does not exist yet. Saving a build as a file makes it.",
+    [UI_MENU_AB_NO_FILES] = "No .cai or .txt files in this folder.",
+    [UI_MENU_AB_ADD_FILE] = "Add the selected file",
+    [UI_MENU_AB_HISTORY] = "Your Autobuild history",
+    [UI_MENU_AB_READ] = "Read history",
+    [UI_MENU_AB_HISTORY_EMPTY] = "Nothing read yet. Load a save, stand in the world and press Read history.",
+    [UI_MENU_AB_PARTS] = "%d parts",
+    [UI_MENU_AB_FAVOURITE] = "favourite",
+    [UI_MENU_AB_COPY] = "Copy share code",
+    [UI_MENU_AB_SAVE] = "Save as .cai file",
+    [UI_MENU_AB_NOTE] = "A code holds only part names and their places. A build with a part this game does not have, "
+                        "or with a character, is refused.",
+    [UI_MENU_AB_ST_IDLE] = "Ready",
+    [UI_MENU_AB_ST_BUSY] = "Working...",
+    [UI_MENU_AB_ST_IMPORTED] = "Added as the newest card in History: %s",
+    [UI_MENU_AB_ST_EXPORTED] = "The share code is on the clipboard",
+    [UI_MENU_AB_ST_EXPORTED_FILE] = "The share code is on the clipboard and saved as %s",
+    [UI_MENU_AB_ST_LISTED] = "History read",
+    [UI_MENU_AB_ST_INPUT] = "Not a build",
+    [UI_MENU_AB_ST_PARTS] = "Refused: %s is missing from this game or is a character",
+    [UI_MENU_AB_ST_NO_SAVE] = "Load a save and stand in the world first",
+    [UI_MENU_AB_ST_EMPTY] = "Your history has no build yet: build something with Autobuild once, then try again",
+    [UI_MENU_AB_ST_ALL_FAVS] = "History is full and every card is a favourite: unmark one in Autobuild first",
+    [UI_MENU_AB_ST_NEEDS_SAVE] = "History is full: save the game once, then try again",
+    [UI_MENU_AB_ST_WRITE] = "Nothing was changed",
     [UI_MENU_MENU_LANG] = "Menu language", [UI_MENU_MENU_LANG_DESC] = "Language of this menu and the overlay.",
     [UI_MENU_MENU_LANG_AUTO] = "Automatic (from Windows)",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Shows \"Playing TotK Recomp\" with the play time in your Discord status while the "
                                  "game runs. discord_app_id and discord_image in totk.ini choose the application.",
+    [UI_MENU_TAB_COMPANION] = "Companion",
     [UI_MENU_GROUP_COMPANION] = "Companion",
     [UI_MENU_COMPANION_OPEN] = "Open the Companion",
     [UI_MENU_COMPANION_OPEN_DESC] = "Opens the TotK Companion in its own window beside the game: your saves and "
@@ -1230,6 +1322,33 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                       "mod reports and your settings into one zip on your Desktop, to attach to a bug "
                                       "report. It holds no saves, game files or keys, and your user name and folders "
                                       "are replaced; the page shows every file before it is written.",
+    [UI_MENU_GRP_COMPANION_APP] = "Companion app",
+    [UI_MENU_GRP_COMPANION_MAP] = "Interactive map",
+    [UI_MENU_GRP_COMPANION_TOOLS] = "Tools",
+    [UI_MENU_GRP_COMPANION_SUPPORT] = "Support",
+    [UI_MENU_COMPANION_STATUS] = "Connection status",
+    [UI_MENU_COMPANION_STATUS_DESC] = "Shows whether the TotK Companion is running and whether the live map "
+                                      "coordinates feed is enabled.",
+    [UI_MENU_COMPANION_STATUS_CONNECTED] = "Connected",
+    [UI_MENU_COMPANION_STATUS_RUNNING] = "Running",
+    [UI_MENU_COMPANION_STATUS_NOT_RUNNING] = "Not running",
+    [UI_MENU_COMPANION_STATUS_UNAVAILABLE] = "Unavailable",
+    [UI_MENU_COMPANION_MAP] = "Open map",
+    [UI_MENU_COMPANION_MAP_DESC] = "Opens the interactive Compendium map in the Companion. Enable Coordinates feed "
+                                   "below to follow Link live.",
+    [UI_MENU_COMPANION_SAVES] = "Manage saves",
+    [UI_MENU_COMPANION_SAVES_DESC] = "Opens the Companion's Saves page to inspect, back up, import or export your "
+                                     "save files.",
+    [UI_MENU_COMPANION_MODS] = "Manage mods",
+    [UI_MENU_COMPANION_MODS_DESC] = "Opens the Companion's Mods page to browse, download and manage mods.",
+    [UI_MENU_COMPANION_WIKI] = "Open wiki",
+    [UI_MENU_COMPANION_WIKI_DESC] = "Opens the ZGW wiki page in the Companion (or lets you point it at your ZGW app "
+                                    "if it has not been copied yet).",
+    [UI_MENU_GRP_QOL_EXPLORATION] = "Exploration",
+    [UI_MENU_GRP_QOL_BUILDING] = "Building",
+    [UI_MENU_GRP_QOL_EQUIPMENT] = "Equipment",
+    [UI_MENU_GRP_QOL_CONVENIENCE] = "Convenience",
+    [UI_MENU_GRP_QOL_VISUAL_CLUTTER] = "Visual clutter",
     [UI_MENU_GROUP_UPDATES] = "Updates",
     [UI_MENU_AUTO_UPDATE] = "Automatic updates",
     [UI_MENU_AUTO_UPDATE_DESC] = "Each start asks GitHub for a newer release of this port and downloads its small update "
@@ -1503,8 +1622,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
     [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "
-                                   "(Screen tab). It is used only when the game starts with Cel shading off, so "
+                                   "(Lighting tab). It is used only when the game starts with Cel shading off, so "
                                    "switching Cel shading takes it in or out at the next start.",
+    [UI_MENU_CEL_SHADING_PATCH_RESTART] = "ZGW's Zelda changes apply after restart",
     [UI_MENU_MODS_EXEFS_SKIPPED] = "%u of its code patch files (exefs) cannot be applied and are left out: the rest of "
                                    "the mod is used. %s",
     [UI_MENU_MODS_OVERRIDES_FILES] = "%u of its files replace those of %s, which is lower in the list.",
@@ -1643,6 +1763,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CAVE_FOG_DESC] = "How thick the fog in caves is. 0 removes it. Restart required.",
     [UI_MENU_SCENERY_INDOOR_FOG] = "Indoor fog",
     [UI_MENU_SCENERY_INDOOR_FOG_DESC] = "The haze inside houses and other rooms. Off clears it. Restart required.",
+    [UI_MENU_HIDE_LENS_FLARE] = "Hide lens flare",
+    [UI_MENU_HIDE_LENS_FLARE_DESC] = "Removes the lens flare: the coloured spots, rings and glare the sun draws across the "
+                                     "picture when the camera faces it. The game turns it off the same way in some "
+                                     "cutscenes. Applies at once.",
     [UI_MENU_SCENERY_BLOOM] = "Bloom",
     [UI_MENU_SCENERY_BLOOM_DESC] = "The glow around bright light and sky. 0 turns it off. Restart required.",
     [UI_MENU_SCENERY_DAY_LIGHT] = "Daylight",
@@ -1994,14 +2118,40 @@ static const Row *find_row(const char *lang) {
     return NULL;
 }
 
-int ui_text_defined(const char *lang, UiTextId id) {
+int ui_text_builtin(const char *lang, UiTextId id) {
     const Row *r = find_row(lang);
     return (unsigned)id < UI_TEXT_COUNT && r && r->text[id] && *r->text[id];
 }
 
+// A translation file's text (ui_text_user.c) wins over the catalog's, so a player can correct a built-in language.
+// English is the reference every file is checked against and is never replaced.
+static const char *user_text(const char *lang, UiTextId id) {
+    return strcmp(lang, "en") ? ui_text_user_get(lang, id) : NULL;
+}
+
+int ui_text_defined(const char *lang, UiTextId id) {
+    return ui_text_builtin(lang, id) || ((unsigned)id < UI_TEXT_COUNT && user_text(lang, id));
+}
+
 const char *ui_text_in(const char *lang, UiTextId id) {
     if ((unsigned)id >= UI_TEXT_COUNT) return "";
-    return ui_text_defined(lang, id) ? find_row(lang)->text[id] : rows[0].text[id];
+    const char *u = user_text(lang, id);
+    if (u) return u;
+    return ui_text_builtin(lang, id) ? find_row(lang)->text[id] : rows[0].text[id];
+}
+
+const char *menu_lang_name(const char *code) {
+    static const struct { const char *code; UiTextId name; } names[] = {
+        {"en", UI_MENU_LANGNAME_EN}, {"ru", UI_MENU_LANGNAME_RU}, {"pt-BR", UI_MENU_LANGNAME_PT_BR},
+        {"zh-Hans", UI_MENU_LANGNAME_ZH_HANS}, {"zh-Hant", UI_MENU_LANGNAME_ZH_HANT}, {"de", UI_MENU_LANGNAME_DE},
+        {"fr", UI_MENU_LANGNAME_FR}, {"es", UI_MENU_LANGNAME_ES}, {"it", UI_MENU_LANGNAME_IT},
+        {"nl", UI_MENU_LANGNAME_NL}, {"ja", UI_MENU_LANGNAME_JA}, {"ko", UI_MENU_LANGNAME_KO},
+        {"vi", UI_MENU_LANGNAME_VI},
+    };
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+        if (!strcmp(names[i].code, code)) return rows[0].text[names[i].name];
+    const UiUserLang *u = ui_text_user_find(code);
+    return u ? u->name : code;
 }
 
 const char *ui_text(UiTextId id) { return ui_text_in(ui_text_lang(ov_language()), id); }
@@ -2009,6 +2159,7 @@ const char *ui_text(UiTextId id) { return ui_text_in(ui_text_lang(ov_language())
 // A language's own strings, for the font that draws them: the merged system font must cover the whole menu of the
 // language, not only its name (ui/menu.cpp fonts_up).
 void ui_text_visit(const char *lang, void (*visit)(void *ctx, const char *text), void *ctx) {
+    ui_text_user_visit(lang, visit, ctx);
     const Row *r = find_row(lang);
     if (!r) return;
     for (int id = 0; id < (int)UI_TEXT_COUNT; id++)
@@ -2024,12 +2175,16 @@ static const char *resolve_menu_lang(void) {
     const char *v = cfg_value("TOTK_MENU_LANG");
     const char *sys = plat_ui_language();
     const char *lang = v && *v ? ui_text_lang(v) : sys && *sys ? ui_text_lang(sys) : "en";
+    // A language a translation file adds (ui_text_user.c): its code lives as long as the file's table.
+    const UiUserLang *u = ui_text_user_find(lang);
+    if (u) return u->code;
     if (ui_text_defined(lang, UI_MENU_TITLE)) return lang;
     static char base[16];   // menu_text calls this on one thread at a time, on a cfg_version change
     size_t n = strcspn(lang, "-");
     if (n < sizeof base && lang[n]) {
         memcpy(base, lang, n), base[n] = 0;
-        if (ui_text_defined(base, UI_MENU_TITLE)) return find_row(base)->lang;
+        if ((u = ui_text_user_find(base))) return u->code;
+        if (ui_text_builtin(base, UI_MENU_TITLE)) return find_row(base)->lang;
     }
     // Any other unrecognized Chinese tag falls back to Simplified Chinese rather than English.
     if (!strncmp(lang, "zh", 2)) return "zh-Hans";
@@ -2039,7 +2194,7 @@ static const char *resolve_menu_lang(void) {
 const char *menu_text(UiTextId id) {
     static _Atomic(const char *) lang = "en";
     static _Atomic unsigned seen = ~0u;
-    unsigned v = cfg_version();
+    unsigned v = cfg_version() * 2654435761u + ui_text_user_generation();   // a setting or the lang folder changed
     if (v != atomic_load_explicit(&seen, memory_order_relaxed)) {
         atomic_store_explicit(&lang, resolve_menu_lang(), memory_order_relaxed);
         atomic_store_explicit(&seen, v, memory_order_relaxed);
@@ -2052,7 +2207,7 @@ const char *menu_text(UiTextId id) {
 const char *menu_text_lang(void) {
     static _Atomic(const char *) lang = "en";
     static _Atomic unsigned seen = ~0u;
-    unsigned v = cfg_version();
+    unsigned v = cfg_version() * 2654435761u + ui_text_user_generation();   // a setting or the lang folder changed
     if (v != atomic_load_explicit(&seen, memory_order_relaxed)) {
         atomic_store_explicit(&lang, resolve_menu_lang(), memory_order_relaxed);
         atomic_store_explicit(&seen, v, memory_order_relaxed);

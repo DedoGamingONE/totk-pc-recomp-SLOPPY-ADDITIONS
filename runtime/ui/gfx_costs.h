@@ -95,6 +95,8 @@ static const char kGfxCostSsrParam[] =
     "GPU cost: none (tunes the active SSR pass) — adjust reflection intensity once SSR is enabled.";
 static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
+static const char kGfxCostLensFlare[] =
+    "GPU cost: none (switches the game's own lens flare off; on saves its few draws).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
 static const char kGfxCostWorldLights[] =
@@ -149,6 +151,10 @@ static const char kGfxCostColorLut[] =
     "GPU cost: tiny (one 3D texture lookup in the existing color pass) — Tetrahedral is slightly smoother than Trilinear at near-zero cost.";
 static const char kGfxCostColorClarity[] =
     "GPU cost: low (~0.2-0.4 ms when above 0%; larger radius samples more pixels) — leave 0% on weak GPUs if you want max FPS.";
+static const char kGfxCostColorAuto[] =
+    "GPU cost: tiny (one small measuring pass of ~9,000 samples a frame) — safe on any GPU.";
+static const char kGfxCostColorBloom[] =
+    "GPU cost: low (~0.1-0.3 ms at 1080p, more at 4K and with a wider glow) — fine on most GPUs.";
 static const char kGfxCostColorFilm[] =
     "GPU cost: tiny (a few more lines in the existing color pass) — safe on any GPU.";
 static const char kGfxCostColorOutput[] =
@@ -222,6 +228,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
+    {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
     {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
     {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},
@@ -321,6 +328,14 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_COLOR_CLARITY", kGfxCostColorClarity},
     {"TOTK_COLOR_CLARITY_RADIUS", kGfxCostColorClarity},
     {"TOTK_COLOR_CLARITY_THRESH", kGfxCostColorClarity},
+    {"TOTK_COLOR_CLARITY_LIMIT", kGfxCostColorClarity},
+    {"TOTK_COLOR_AUTO_BLACK", kGfxCostColorAuto},
+    {"TOTK_COLOR_AUTO_WHITE", kGfxCostColorAuto},
+    {"TOTK_COLOR_AUTO_MID", kGfxCostColorAuto},
+    {"TOTK_COLOR_AUTO_TIME", kGfxCostColorAuto},
+    {"TOTK_COLOR_BLOOM", kGfxCostColorBloom},
+    {"TOTK_COLOR_BLOOM_THRESHOLD", kGfxCostColorBloom},
+    {"TOTK_COLOR_BLOOM_WIDTH", kGfxCostColorBloom},
     {"TOTK_COLOR_VIGNETTE", kGfxCostColorFilm},
     {"TOTK_COLOR_GRAIN", kGfxCostColorFilm},
     {"TOTK_COLOR_CHROMATIC", kGfxCostColorFilm},

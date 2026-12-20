@@ -178,6 +178,18 @@ int input_rumble(uint16_t low, uint16_t high, uint32_t ms);
 uint16_t rumble_motor(float a, float curve, float strength);
 // TOTK_RUMBLE_TRIGGERS=1: input_rumble also drives the impulse triggers (Xbox) with the high motor's value.
 int input_rumble_triggers_enabled(void);
+// HD rumble for Nintendo controllers (Switch Pro Controller, a single Joy-Con), which have the same linear actuators the
+// game drives on the Switch. input_rumble_hd_ready: nonzero while the open gamepad takes the game's own rumble values (a
+// Switch controller with rumble, not Steam's virtual pad, that has not refused one): 1 a Pro Controller, 2 a single
+// Joy-Con, which plays one actuator; TOTK_RUMBLE_HD is the caller's to check. input_rumble_hd sends both actuators'
+// four bytes (left first, rumble_hd_encode); an all-silent pair stops them. Without an HD send for 250 ms the gamepad
+// thread silences them, so a frozen game does not leave the controller buzzing. Callable from any thread.
+int input_rumble_hd_ready(void);
+int input_rumble_hd(const uint8_t data[8]);
+// The Switch HD rumble encoding of one actuator: two bands, amplitude 0..1 and frequency in Hz (the game's
+// VibrationValue), into the four bytes of a rumble output report. Amplitudes above 1 are cut to 1 (the actuators' safe
+// limit). Pure.
+void rumble_hd_encode(float amp_low, float freq_low, float amp_high, float freq_high, uint8_t out[4]);
 
 // DualSense (PS5) status: 1 while a DualSense controller is open and connected (0 for Xbox, Switch or no pad).
 // input_dualsense_battery fills *percent (0..100, or -1 if unknown) and *power_state (PAD_POWER_*) from

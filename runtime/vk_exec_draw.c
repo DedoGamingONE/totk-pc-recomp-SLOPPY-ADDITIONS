@@ -39,6 +39,7 @@
 #include "vk_rt_shader.h"
 #include "vk_msaa.h"
 #include "vk_pass.h"
+#include "vk_matlayer.h"
 #include "vk_color_grade.h"
 #include "memx.h"
 
@@ -3472,6 +3473,8 @@ static void tex_info_lookup(VkExec *ex, const GfxShaderRes *r, uint64_t h, int s
     VkExecDraw *D = ex->draw;
     int td_on = td_mode();
     VkImage image;
+    if (h && (h & 0xfffff) >= VK_MATL_OWN_ID)   // a material map (vk_matlayer.c): no pool slot to memo
+        return tex_lock(locked), tex_info_full(ex, r, h, storage, separate, out, &image, NULL);
     if (!h || storage || !td_on || slot_moves(ex, h))
         return tex_lock(locked), tex_info_full(ex, r, h, storage, separate, out, &image, NULL);
     uint32_t gen = vk_texture_slots_gen(), ep = vk_texture_epoch(), sg = vk_sampler_gen();   // before any lookup
@@ -3512,7 +3515,11 @@ static void tex_info_full(VkExec *ex, const GfxShaderRes *r, uint64_t h, int sto
     VkImageView view = VK_NULL_HANDLE;
     VkSampler samp = VK_NULL_HANDLE;
     VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;
-    if (h) {
+    if (h && (h & 0xfffff) >= VK_MATL_OWN_ID) {   // one of the material layer's own maps, sampled like the texture beside it
+        if (ti) *ti = NULL;
+        if (!storage && vk_matlayer_own_view((int)(h & 0xfffff), &view, image) && !separate)
+            samp = vk_sampler_by_id_locked((int)(h >> 20 & 0xfff));
+    } else if (h) {
         view_t v;
         int hv;
         const VkTexImage *img = vk_texture_by_id_locked((int)(h & 0xfffff), &v, &hv);
@@ -6699,8 +6706,17 @@ static void pk_st_check(const VkExec *ex, const VkPipeState *m, const VkPipeStat
 
 static int draw_skipped(const GfxShader *vs, const GfxShader *fs);   // TOTK_SKIP_VS, TOTK_SKIP_FS: defined beside cs_skipped
 
-// Pass, shaders, pipeline, fixed state and resources for a draw. 0: the draw is skipped.
-static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
+// The replacement shader's texture participates in feedback checks, descriptor reuse and dirt tracking just
+// like a game bind. It is installed only after translation, so the game's shader key never sees an extra input.
+static void draw_texture(VkExec *ex, int slot, uint64_t handle) {
+    p_bind_handles b = {.stage = NVN_STAGE_FS, .first = slot, .n = 1};
+    b.h[0] = handle;
+    if (vk_exec_bind(ex, OP_BIND_TEX, &b)) ex->draw->bind_gen++, ex->draw->fs_gen++;
+}
+
+typedef struct { uint64_t handle[2]; int slot[2]; } SavedTexture;
+
+static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, SavedTexture *saved) {
     VkExecDraw *D = ex->draw;
     if (ex->render_disabled) return 0;
     cb_res(ex);
@@ -6816,9 +6832,25 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     // The draw hooks (vk_pass.c): DLSS leaves out the game's FXAA or scaling draw, cel shading swaps the fragment
     // shader, the scene notes the tonemap, in SDR the colour grade swaps the tonemap's target for a stand-in, and the HUD
     // hide leaves out the HUD's draws.
+    const GfxShader *orig_fs = has_fs ? fs : NULL;
     VkFxDraw fd = {.fs = fs, .has_fs = has_fs, .count = count, .scissor = sc};
     if (vk_fx_draw(ex, &fd)) return 0;
     fs = fd.fs;
+    const GfxShader *key_fs = fs;
+    if (orig_fs && fs != orig_fs && !vk_cel_enabled()) {
+        const GfxShader *cel = gfx_shader_cel_off(orig_fs);
+        if (cel && (fs == cel || fs == vk_cel_with_marks(cel))) key_fs = orig_fs;
+    }
+    if (fd.texture && fd.texture_slot < 32 && ex->tex[NVN_STAGE_FS][fd.texture_slot] != fd.texture) {
+        saved->slot[0] = fd.texture_slot;
+        saved->handle[0] = ex->tex[NVN_STAGE_FS][fd.texture_slot];
+        draw_texture(ex, fd.texture_slot, fd.texture);
+    }
+    if (fd.texture2 && fd.texture_slot2 < 32 && ex->tex[NVN_STAGE_FS][fd.texture_slot2] != fd.texture2) {
+        saved->slot[1] = fd.texture_slot2;
+        saved->handle[1] = ex->tex[NVN_STAGE_FS][fd.texture_slot2];
+        draw_texture(ex, fd.texture_slot2, fd.texture2);
+    }
     if (ex->pass_merged && merge_guard(ex, vs, fs)) {   // barrier_merge: the full barrier the merged Barrier skipped
         vk_exec_pass_end(ex);
         vk_exec_pass_begin(ex);
@@ -6932,7 +6964,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
         D->PM.gen = pgen, D->PM.kgen = pkgen;   // s equals PM.s: built from pipe as it is now
     } else {
         w0 = t0 ? t0 : wait_ms ? kern_now_ns() : 0;   // the clock is read only for draws that may wait
-        p = vk_pipeline_graphics_async(&s, &info, &pending, wait_ms);
+        p = vk_pipeline_graphics_async(&s, key_fs, &info, &pending, wait_ms);
         if (t0) {
             uint64_t spent = kern_now_ns() - t0;
             D->wait_left_ns = spent < D->wait_left_ns ? D->wait_left_ns - spent : 0;
@@ -6942,7 +6974,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
             perf_count(PERF_CNT_ONESHOT_WAIT);
             why = "one-shot";
             if (!w0) w0 = kern_now_ns();
-            p = vk_pipeline_graphics_async(&s, &info, &pending, ONESHOT_WAIT_MS);
+            p = vk_pipeline_graphics_async(&s, key_fs, &info, &pending, ONESHOT_WAIT_MS);
         }
         D->PM.valid = !pending && p && info, D->B.st_pm = 0;
         if (D->PM.valid) MX_CPY(&D->PM.s, &s, sizeof s), D->PM.info = info, D->PM.gen = pgen, D->PM.kgen = pkgen, D->PM.pc = pc;
@@ -7055,6 +7087,15 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     // barrier_merge: noted last, in the pass the draw is recorded in (bind_resources may restart the pass, ub_written)
     if (ex->bmerge && !ex->pass_storage && draw_may_write_storage(D, vs, fs)) ex->pass_storage = 1;
     return 1;
+}
+
+// Restore the guest slot even when a pending pipeline or a missing resource skipped the draw.
+static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
+    SavedTexture saved = {.slot = {-1, -1}};
+    int ready = prepare_draw_inner(ex, prim, count, restart, &saved);
+    if (saved.slot[1] >= 0) draw_texture(ex, saved.slot[1], saved.handle[1]);
+    if (saved.slot[0] >= 0) draw_texture(ex, saved.slot[0], saved.handle[0]);
+    return ready;
 }
 
 // ---- per-object motion
@@ -7737,7 +7778,7 @@ static void mvobj_draw_(VkExec *ex, const p_draw_idx *d, VkBuffer ib, VkDeviceSi
         pipe = __atomic_load_n(&info->pipeline, __ATOMIC_ACQUIRE);   // its optimised build once swapped in
         if (!pipe) return;
     } else {
-        pipe = vk_pipeline_graphics_async(&ms, &info, &pending, 0);
+        pipe = vk_pipeline_graphics_async(&ms, NULL, &info, &pending, 0);
         if (pending || !pipe || !info) {
             MO.building += pending != 0;
             return;

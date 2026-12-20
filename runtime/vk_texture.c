@@ -26,6 +26,7 @@
 #include "nvn_tex.h"
 #include "tex.h"
 #include "vk.h"
+#include "vk_matlayer.h"
 #include "vk_scene.h"
 #include "vk_dlaa.h"
 #include "vk_exec.h"
@@ -1420,6 +1421,43 @@ uint32_t vk_texture_uploads_here(void) { return tex_uploads_here; }
 
 // Copies the whole storage into the image (every level and layer the image has): on the GPU where it can
 // (upload_gpu), else on the CPU.
+// The content id of a texture the game loaded from a file (VkTexImage.content_id): a hash of one small mip as its bytes
+// lie in the texture's storage, with that mip's size. The storage address, by which the rest of this file knows a
+// texture, changes from run to run; the id does not, so a list of surfaces kept between runs (the material layer's)
+// can name a texture by it. The mip is the first one that fits 64x64: a few KiB, in every texture pack's copy of the
+// same file a mip of its own, and the index of the game's files (vk_matlayer.c) hashes the same mip of each file.
+// 0 for a linear or 3D texture, a multisampled one, or a mipped texture whose smallest mip is larger than 64x64.
+// Single-mip block-linear 2D textures (common in modded armor TexToGo files) sample 64 evenly-spaced 64-byte slices
+// (4096 bytes) across mip 0 so unrelated textures with solid border padding never collide.
+static uint64_t content_id_of(const Tex *e, unsigned *level, uint32_t *bytes) {
+    const tex_t *t = &e->t;
+    const nvn_texdesc *d = &t->d;
+    int bw, bh;
+    if (!t->mem || !nvn_fmt_bpb(d->format, &bw, &bh) || nvn_tex_is_linear(d) || d->target == NVN_TEXTURE_TARGET_3D ||
+        d->levels < 1 || d->samples > 1)
+        return 0;
+    unsigned lv = 0;
+    while (lv + 1 < d->levels && (mip(d->width, lv) > 64 || mip(d->height, lv) > 64)) lv++;
+    uint32_t w = mip(d->width, lv), h = mip(d->height, lv);
+    if (d->levels >= 2 && (w > 64 || h > 64)) return 0;
+    uint64_t off = nvn_tex_level_offset(d, lv), end = lv + 1 < d->levels ? nvn_tex_level_offset(d, lv + 1) : t->L.layer_size;
+    if (end <= off || end > t->L.size) return 0;
+    uint64_t total = end - off, n = total < 4096 ? total : 4096, hsh = 0xcbf29ce484222325ull;
+    const uint8_t *p = (const uint8_t *)t->mem + off;
+    if (d->levels == 1 && total > 4096) {
+        for (uint64_t s = 0; s < 64; s++) {
+            uint64_t base = (s * (total - 64)) / 63;
+            for (uint64_t i = 0; i < 64; i++) hsh = (hsh ^ p[base + i]) * 0x100000001b3ull;
+        }
+    } else {
+        for (uint64_t i = 0; i < n; i++) hsh = (hsh ^ p[i]) * 0x100000001b3ull;
+    }
+    hsh = (hsh ^ w) * 0x100000001b3ull, hsh = (hsh ^ h) * 0x100000001b3ull, hsh = (hsh ^ n) * 0x100000001b3ull;
+    if (level) *level = lv;
+    if (bytes) *bytes = (uint32_t)n;
+    return hsh ? hsh : 1;
+}
+
 static void upload(Tex *e) {
     const tex_t *t = &e->t;
     const nvn_texdesc *d = &t->d;
@@ -1442,6 +1480,21 @@ static void upload(Tex *e) {
         }
     } else {
         n_uploads++, perf_count(PERF_CNT_TEX_UP);
+    }
+    {
+        static int idlog = -1;   // TOTK_TEXID_LOG=1 (test): every upload's content id, to check it against the files
+        if (idlog < 0) idlog = rt_knob("TEXID_LOG", "0");
+        unsigned lv = 0;
+        uint32_t nb = 0;
+        e->pub.content_id = idlog || vk_matlayer_on() ? content_id_of(e, &lv, &nb) : 0;
+        e->pub.matl_mark = e->pub.content_id ? vk_matlayer_mark(e->pub.content_id) : 0;
+        e->pub.matl_map = e->pub.content_id ? vk_matlayer_map(e->pub.content_id) : 0;
+        if (idlog && e->pub.content_id) {
+            const uint8_t *p = (const uint8_t *)t->mem + nvn_tex_level_offset(d, lv);
+            rt_log("texid: %016llx fmt %#x %ux%u levels %u layers %u: level %u, %u bytes, first %02x%02x%02x%02x%02x%02x%02x%02x",
+                   (unsigned long long)e->pub.content_id, d->format, d->width, d->height, d->levels, e->pub.layers, lv, nb,
+                   p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
+        }
     }
     e->wt_n = 0;
     e->uploaded = 1;
@@ -2035,6 +2088,20 @@ const VkTexImage *vk_texture_by_id(int id, view_t *view, int *has_view) {
     const VkTexImage *r = vk_texture_by_id_locked(id, view, has_view);
     unlock();
     return r;
+}
+
+// Find the pool slot for an attachment being sampled by a replacement shader. Only the image's own view
+// qualifies. A different mip, format or swizzle could turn ordinary target data into spurious material marks.
+// The caller holds the texture lock and caches the result, checking again on reuse.
+int vk_texture_slot_of_locked(VkImage image) {
+    for (int id = 0; id < ntslots; id++) {
+        if (!tslots[id].used || tslots[id].has_view) continue;
+        TexKey k;
+        make_key(&tslots[id].t, &k);
+        Tex *e = nvn_hm_get(&by_key, &k);
+        if (e && e->pub.image == image) return id;
+    }
+    return -1;
 }
 
 const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view) {
@@ -3205,14 +3272,18 @@ void vk_sampler_register(int id, const samp_par *s) {
     unlock();
 }
 
-// DLSS or FSR 3.1 upscaling (vk_sampler_dlss_bias): the scene's material textures, the filtered mipmapped ones that repeat, are
-// sampled for the output's resolution; clamped ones (post effects, LUTs, the UI) keep the game's bias.
+// DLSS or FSR upscaling (vk_sampler_dlss_bias): the scene's material textures, the filtered mipmapped ones that repeat, are
+// sampled for the output's resolution; clamped ones (post effects, LUTs, the UI), nearest ones (data maps) and depth-compare
+// ones keep the game's bias. Both linear mipmapped filters count, as for TOTK_ANISO (sampler_for): the game's terrain and
+// cliffs sample with LINEAR_MIPMAP_NEAREST, and with trilinear alone 6 of the 62 samplers of the Hateno hill view took
+// the bias, the terrain none of them (issue 264: a bias of +3.4 left the cliffs unchanged; with both filters 23 take it).
 static float dlss_bias;
 
 static int dlss_biased(const samp_par *k) {
     int rep_s = k->ws == NVN_WRAP_MODE_REPEAT || k->ws == NVN_WRAP_MODE_MIRRORED_REPEAT;
     int rep_t = k->wt == NVN_WRAP_MODE_REPEAT || k->wt == NVN_WRAP_MODE_MIRRORED_REPEAT;
-    return !k->cmp_mode && k->minf == NVN_MIN_FILTER_LINEAR_MIPMAP_LINEAR && (rep_s || rep_t);
+    int mip = k->minf == NVN_MIN_FILTER_LINEAR_MIPMAP_LINEAR || k->minf == NVN_MIN_FILTER_LINEAR_MIPMAP_NEAREST;
+    return !k->cmp_mode && mip && (rep_s || rep_t);
 }
 
 void vk_sampler_dlss_bias(float b) {

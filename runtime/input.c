@@ -65,6 +65,8 @@ static volatile int32_t rumble_ready;   // the open gamepad has rumble motors (w
 static void rumble_cancel(void);
 static int pad_rumble;               // the open gamepad has rumble motors
 static int pad_dualsense;            // the open gamepad is a PS5 DualSense (not Steam Input's virtual pad)
+static volatile int32_t pad_hd;      // the open gamepad takes Switch HD rumble packets: 1 a Pro Controller, 2 a single
+                                     // Joy-Con, 0 neither or it refused one (input_rumble_hd_ready); any thread
 static volatile int32_t ds_connected;          // pad_dualsense for any thread (input_dualsense_connected)
 static volatile int32_t ds_bat_pct = -1;       // last polled DualSense battery % (-1 unknown)
 static volatile int32_t ds_bat_state;          // last polled DualSense PAD_POWER_* state
@@ -90,6 +92,8 @@ static int pad_hidden;               // the open gamepad is a controller Steam h
 static uint64_t next_motion_scan;
 static SDL_JoystickID sensor_pad;    // the gamepad whose sensors the motion thread set up, 0 none
 static int sensor_ok;                // ... and it has both sensors, enabled
+static uint64_t sensor_on_ms;        // ... when they were last turned on (sensors_stalled)
+static int sensor_kicks;             // ... how often sensors_stalled turned them off and on again
 static int motion_want;              // the game started the six-axis sensor (or the menu calibrates): the gamepad thread
                                      // reads the sensors; under lock
 static char calib_pad_name[128];     // the controller the bias belongs to; empty when there is none
@@ -611,10 +615,12 @@ static void scan_pads(void) {
         pad_hidden = 0;
         dualsense_reset_state();
         plat_xchg32(&rumble_ready, 0);
+        plat_xchg32(&pad_hd, 0);
         rumble_cancel();
     }
     if (pad) {
         plat_xchg32(&rumble_ready, 0);
+        plat_xchg32(&pad_hd, 0);
         rumble_cancel();
         dualsense_reset_state();
         SDL_CloseGamepad(pad); pad = NULL; sensor_pad = 0; sensor_ok = 0;
@@ -648,6 +654,15 @@ static void scan_pads(void) {
     plat_xchg32(&ds_bat_state, PAD_POWER_NONE);
     plat_xchg32(&ds_connected, pad_dualsense);
     plat_xchg32(&rumble_ready, pad_rumble);
+    // SDL's HIDAPI Switch driver takes a raw rumble report through SDL_SendGamepadEffect (HIDAPI_DriverSwitch_SendJoystickEffect
+    // in SDL_hidapi_switch.c). A combined Joy-Con pair is left out: SDL hands the effect to one of its two Joy-Cons only.
+    SDL_GamepadType gtype = SDL_GetGamepadType(pad);
+    int hd = !pad_rumble || steam_virtual(pad)                         ? 0
+           : gtype == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO              ? 1
+           : gtype == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT ||
+                     gtype == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT ? 2
+                                                                        : 0;
+    plat_xchg32(&pad_hd, hd);
     int east_a = SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
     plat_mutex_lock(&lock);
     pad_east_a = east_a;
@@ -2141,13 +2156,16 @@ int input_dualsense_battery(int *percent, int *power_state) {
 // the write with its other joystick calls (SDL_RumbleJoystick runs under the joystick lock), so the gamepad thread's
 // SDL_UpdateGamepads that lands inside a slow write still waits for it; the thread that sends rumble and the game's
 // poll, which reads pad_now, do not.
-typedef struct { uint16_t low, high; uint32_t ms; int pending; } RumbleReq;
+typedef struct { uint16_t low, high; uint32_t ms; int pending, hd; uint8_t hd_data[8]; } RumbleReq;
 static PlatMutex rq_lock = PLAT_MUTEX_INIT;   // guards rq, rumble_stop and rumble_thread; taken after `lock` or sdl_lock,
                                               // never before them
 static PlatCond rq_cond = PLAT_COND_INIT;
 static RumbleReq rq;
 static int rumble_stop;
 static PlatThread *rumble_thread;
+static uint64_t hd_live_until;   // rq_lock: plat_now_ns when the last HD send that was not silent runs out, 0 none
+#define RUMBLE_HD_STALE_NS 250000000ull
+static const uint8_t hd_silent[8] = {0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40};   // both actuators at rest
 
 static void rumble_write(uint16_t low, uint16_t high, uint32_t ms) {
     SDL_Gamepad *g = NULL;
@@ -2161,6 +2179,24 @@ static void rumble_write(uint16_t low, uint16_t high, uint32_t ms) {
     SDL_CloseGamepad(g);
 }
 
+// One Switch rumble output report (SDL's SwitchCommonOutputPacket_t: report 0x10, a packet number SDL fills in, then the
+// left and the right actuator's four bytes) through SDL_SendGamepadEffect. A refusal (a controller SDL does not read
+// through its HIDAPI driver, e.g. with the HIDAPI hints off) turns HD rumble off for this gamepad: SDL's two-motor rumble
+// takes over.
+static void rumble_write_hd(const uint8_t d[8]) {
+    SDL_Gamepad *g = NULL;
+    plat_mutex_lock(&sdl_lock);
+    if (state == 1 && pad && pad_rumble) g = SDL_OpenGamepad(SDL_GetGamepadID(pad));
+    plat_mutex_unlock(&sdl_lock);
+    if (!g) return;
+    uint8_t pkt[10] = {0x10, 0};
+    memcpy(pkt + 2, d, 8);
+    if (!SDL_SendGamepadEffect(g, pkt, (int)sizeof pkt) && plat_xchg32(&pad_hd, 0))
+        rt_log("input: \"%s\" refused an HD rumble report (%s): rumble goes through SDL's two-motor rumble",
+               SDL_GetGamepadName(g), SDL_GetError());
+    SDL_CloseGamepad(g);
+}
+
 static void rumble_main(void *arg) {
     (void)arg;
     plat_mutex_lock(&rq_lock);
@@ -2170,7 +2206,8 @@ static void rumble_main(void *arg) {
         RumbleReq r = rq;
         rq.pending = 0;
         plat_mutex_unlock(&rq_lock);
-        rumble_write(r.low, r.high, r.ms);
+        if (r.hd) rumble_write_hd(r.hd_data);
+        else rumble_write(r.low, r.high, r.ms);
         plat_mutex_lock(&rq_lock);
     }
     plat_mutex_unlock(&rq_lock);
@@ -2195,19 +2232,88 @@ static void rumble_cancel(void) {
     plat_mutex_unlock(&rq_lock);
 }
 
+// Under rq_lock: the worker, started with the first request.
+static void rumble_thread_start(void) {
+    if (rumble_thread || rumble_stop) return;
+    rumble_thread = plat_thread_new(rumble_main, NULL, "rumble");
+    if (!rumble_thread) rt_fatal("input: cannot start the rumble thread");
+    atexit(rumble_exit);
+}
+
 int input_rumble(uint16_t low, uint16_t high, uint32_t ms) {
     int ok = __atomic_load_n(&rumble_ready, __ATOMIC_ACQUIRE);
     if (!ok) return 0;
     plat_mutex_lock(&rq_lock);
-    if (!rumble_thread && !rumble_stop) {
-        rumble_thread = plat_thread_new(rumble_main, NULL, "rumble");
-        if (!rumble_thread) rt_fatal("input: cannot start the rumble thread");
-        atexit(rumble_exit);
-    }
+    rumble_thread_start();
     rq = (RumbleReq){low, high, ms, 1};
     plat_cond_signal(&rq_cond);
     plat_mutex_unlock(&rq_lock);
     return ok;
+}
+
+int input_rumble_hd_ready(void) {
+    return __atomic_load_n(&rumble_ready, __ATOMIC_ACQUIRE) ? (int)plat_cas32(&pad_hd, 0, 0) : 0;
+}
+
+int input_rumble_hd(const uint8_t data[8]) {
+    if (!input_rumble_hd_ready()) return 0;
+    plat_mutex_lock(&rq_lock);
+    rumble_thread_start();
+    rq = (RumbleReq){0, 0, 0, 1, 1, {0}};
+    memcpy(rq.hd_data, data, 8);
+    hd_live_until = memcmp(data, hd_silent, 8) ? plat_now_ns() + RUMBLE_HD_STALE_NS : 0;
+    plat_cond_signal(&rq_cond);
+    plat_mutex_unlock(&rq_lock);
+    return 1;
+}
+
+// The gamepad thread, a few times a second: an HD send that has not been renewed in time is silenced. The two-motor
+// rumble carries its own duration; an HD report plays until the next one.
+static void rumble_hd_watch(void) {
+    plat_mutex_lock(&rq_lock);
+    if (hd_live_until && plat_now_ns() > hd_live_until) {
+        hd_live_until = 0;
+        if (!rq.pending) {   // a newer request is on its way anyway
+            rq = (RumbleReq){0, 0, 0, 1, 1, {0}};
+            memcpy(rq.hd_data, hd_silent, 8);
+            plat_cond_signal(&rq_cond);
+        }
+    }
+    plat_mutex_unlock(&rq_lock);
+}
+
+// The Switch HD rumble encoding, written from the table and formulas in dekuNukem's Nintendo_Switch_Reverse_Engineering
+// (rumble_data_table.md). Amplitude code k (0..100, 0xC8 / 2 is 1.0, the safe maximum): 2^(k/32) / 8.7 above 0.23,
+// 2^(k/16) / 17 from 0.12, and a quarter octave per step below, 0.011823 at k = 2. Frequency code: 32 * log2(f / 10),
+// the high band (k - 0x60) * 4 over nine bits (0x004..0x1FC, about 81..1253 Hz), the low band k - 0x40 over seven
+// (0x01..0x7F, about 41..626 Hz). The low band's amplitude is (k >> 1) + 0x40 with k's low bit as bit 15, so it lends
+// its top bit to the frequency byte, as the high band's frequency lends its ninth bit to the amplitude byte.
+static int hd_amp_code(float a) {
+    if (!(a > 0)) return 0;
+    if (a > 1) a = 1;
+    float k = a > 0.23f ? 32 * log2f(8.7f * a) : a > 0.12f ? 16 * log2f(17 * a) : 2 + 4 * log2f(a / 0.011823f);
+    int c = (int)lroundf(k);
+    return c < 1 ? (a >= 0.005f) : c > 100 ? 100 : c;
+}
+
+static int hd_freq_code(float f, int lo, int hi) {
+    int c = f > 10 ? (int)lroundf(32 * log2f(f / 10)) : lo;
+    return c < lo ? lo : c > hi ? hi : c;
+}
+
+void rumble_hd_encode(float amp_low, float freq_low, float amp_high, float freq_high, uint8_t out[4]) {
+    int al = hd_amp_code(amp_low), ah = hd_amp_code(amp_high);
+    if (!al && !ah) {
+        memcpy(out, hd_silent, 4);
+        return;
+    }
+    int hf = (hd_freq_code(freq_high, 0x61, 0xdf) - 0x60) * 4;
+    int lf = hd_freq_code(freq_low, 0x41, 0xbf) - 0x40;
+    int lf_amp = (al >> 1) + 0x40 + (al & 1 ? 0x8000 : 0);
+    out[0] = (uint8_t)(hf & 0xff);
+    out[1] = (uint8_t)(ah * 2 + (hf >> 8 & 1));
+    out[2] = (uint8_t)(lf + (lf_amp >> 8 & 0x80));
+    out[3] = (uint8_t)(lf_amp & 0xff);
 }
 
 // SDL gamepad sensor axes (SDL_sensor.h, a gamepad held in front of you): x to the right, y up out of the face (lying
@@ -2356,7 +2462,9 @@ static int sensors_ready(SDL_Gamepad *src) {
     int has = has_motion(src);
     sensor_ok = has && SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, true) &&
                 SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_ACCEL, true);
+    if (first) sensor_kicks = 0;
     if (sensor_ok) {
+        sensor_on_ms = now_ms;
         rt_log("input: motion sensors on (gyro %.0f Hz, accelerometer %.0f Hz)%s",
                (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_GYRO),
                (double)SDL_GetGamepadSensorDataRate(src, SDL_SENSOR_ACCEL), first ? "" : " after a retry");
@@ -2369,6 +2477,30 @@ static int sensors_ready(SDL_Gamepad *src) {
                     SDL_GetGamepadName(src));
     }
     return sensor_ok;
+}
+
+// Under sdl_lock, after a read from src with its sensors on that gave all three accelerometer axes at exactly zero: no
+// sample has arrived since they were turned on, since a moving or resting controller always reads gravity. A Switch Pro
+// Controller or Joy-Con on a fresh Bluetooth connection does this: SDL's HIDAPI Switch driver sends the IMU enable
+// subcommand once while the controller is still busy with its connection, does not check the reply, and sends it again
+// only when IMU data that was flowing stops, never when none came (SetIMUEnabled and HandleFullControllerState in
+// SDL_hidapi_switch.c, SDL 3.4). Until the controller reconnected the gyro was dead. Turning both sensors off and on
+// sends the subcommand again; this is done once a SENSOR_STALL_MS while nothing arrives, at most SENSOR_STALL_TRIES
+// times per controller.
+#define SENSOR_STALL_MS 1500u
+#define SENSOR_STALL_TRIES 6
+static void sensors_stalled(SDL_Gamepad *src) {
+    uint64_t now_ms = plat_now_ns() / 1000000u;
+    if (sensor_kicks >= SENSOR_STALL_TRIES || now_ms - sensor_on_ms < SENSOR_STALL_MS) return;
+    sensor_kicks++;
+    SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, false);
+    SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_ACCEL, false);
+    sensor_ok = SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, true) &&
+                SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_ACCEL, true);
+    sensor_on_ms = now_ms;   // a failure here is retried by sensors_ready once a RESCAN_MS
+    rt_log("input: \"%s\" sends no motion data %.1f s after its sensors were turned on: turned them off and on again "
+           "(%d of %d)%s", SDL_GetGamepadName(src), SENSOR_STALL_MS / 1000.0, sensor_kicks, SENSOR_STALL_TRIES,
+           sensor_ok ? "" : ", SDL could not turn them on again");
 }
 
 int input_motion_enabled(void) {
@@ -2409,6 +2541,13 @@ static void pad_main(void *arg) {
             SDL_Gamepad *src = motion_source();
             have = src && sensors_ready(src) && SDL_GetGamepadSensorData(src, SDL_SENSOR_ACCEL, a, 3) &&
                    SDL_GetGamepadSensorData(src, SDL_SENSOR_GYRO, g, 3);
+            if (have && a[0] == 0 && a[1] == 0 && a[2] == 0) {   // nothing has arrived: no reading, not one at rest
+                have = 0;
+                sensors_stalled(src);
+            } else if (have && sensor_kicks && sensor_kicks <= SENSOR_STALL_TRIES) {
+                rt_log("input: motion data arrives after %d sensor restart(s)", sensor_kicks);
+                sensor_kicks = SENSOR_STALL_TRIES + 1;   // logged; no more restarts for this controller
+            }
         }
         plat_mutex_unlock(&sdl_lock);
         plat_mutex_lock(&lock);
@@ -2421,6 +2560,7 @@ static void pad_main(void *arg) {
             input_motion_axes(a, g, acc, gyro);
             motion_feed(motion_global(), acc, gyro, kern_now_ns());
         }
+        if (n % 25 == 0) rumble_hd_watch();   // every 50 ms
         plat_wait_ns(PAD_POLL_NS);
     }
 }

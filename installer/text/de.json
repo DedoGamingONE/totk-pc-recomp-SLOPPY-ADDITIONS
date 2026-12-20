@@ -11,6 +11,7 @@
  "step.prepare_shaders": "Shader vorbereiten",
  "step.pc_prompts": "Tastatur- und Maussymbole zeichnen",
  "step.shapes": "Spielbildschirme für deine Monitore anordnen",
+ "step.color_looks": "Farblooks schreiben",
  "step.dlss": "NVIDIA DLSS herunterladen",
  "step.fsr": "AMD FSR 4 herunterladen",
  "step.cleanup": "Aufräumen",

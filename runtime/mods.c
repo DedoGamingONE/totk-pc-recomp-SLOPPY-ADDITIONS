@@ -50,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <zstd.h>
 
 #include "cfg.h"
 #include "host.h"
@@ -1081,6 +1082,126 @@ static void mod_patches_scan(void) {
     plat_fs_list(base, patch_scan_cb, &ps);
 }
 
+// ---- texture heap room for mod patches (mods_patch_tex_kib)
+// ZgwSkin's patch enlarges ZGW's textures for Zelda: her face colour from 512 to 2048, her eyes from 128 to 512, her
+// skin's normal, occlusion and specular maps to the colour's size, and a full mip chain on every map. These textures
+// stream into the game's TextureHeap. ZGW alone nearly fills that heap at its shipped size, so with the patch on and no
+// texture pack growing it the game ran out of texture memory: armour in the inventory never finished loading and the
+// panic Blood Moon came back again and again (issue #318). So the texture heap grows by what the patch's textures
+// unpack to beyond the files they replace, every variant counted. mem_init sizes the pool before mods_scan runs
+// (resolution.c tex_heap_extra_kib), so this reads the patches the way mods_peek_romfs reads the mods: without the
+// source check, which only costs a stale patch some unused room.
+
+// The bytes a .txtg file's surfaces unpack to (one zstd frame each, txtg.py has the layout); 0 when the file is
+// missing or not a TexToGo texture.
+static uint64_t txtg_unpacked(const char *path) {
+    uint64_t n = 0, sum = 0;
+    uint8_t *d = plat_file_read(path, &n);
+    if (!d || n < 0x50 || memcmp(d + 4, "6PK0", 4)) {
+        free(d);
+        return 0;
+    }
+    uint32_t layers = (uint32_t)(d[12] | d[13] << 8), mips = d[14], count = layers * mips;
+    uint64_t at = 0x50 + 12ull * count;
+    for (uint32_t i = 0; i < count && at <= n; i++) {
+        const uint8_t *pair = d + 0x50 + 4ull * count + 8ull * i;
+        if (pair + 8 > d + n) break;
+        uint32_t size = (uint32_t)(pair[0] | pair[1] << 8 | pair[2] << 16 | (uint32_t)pair[3] << 24);
+        if (size > n - at) break;
+        unsigned long long raw = ZSTD_getFrameContentSize(d + at, size);
+        if (raw != ZSTD_CONTENTSIZE_UNKNOWN && raw != ZSTD_CONTENTSIZE_ERROR) sum += raw;
+        at += size;
+    }
+    free(d);
+    return sum;
+}
+
+typedef struct { const char *target; char romfs[2048]; } PatchTarget;
+
+static void patch_target_cb(const char *name, const char *romfs, void *ctx) {
+    PatchTarget *pt = ctx;
+    if (!pt->romfs[0] && !strcmp(name, pt->target)) snprintf(pt->romfs, sizeof pt->romfs, "%s", romfs);
+}
+
+typedef struct { const char *patch_tex, *target_tex; uint64_t grow; } PatchTex;
+
+static int patch_tex_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    PatchTex *pt = ctx;
+    size_t n = strlen(name);
+    if (kind != PLAT_FS_FILE || n < 6 || strcasecmp(name + n - 5, ".txtg")) return 1;
+    char a[2600], b[2600];
+    if (snprintf(a, sizeof a, "%s/%s", pt->patch_tex, name) >= (int)sizeof a ||
+        snprintf(b, sizeof b, "%s/%s", pt->target_tex, name) >= (int)sizeof b)
+        return 1;
+    uint64_t now = txtg_unpacked(a), was = txtg_unpacked(b);
+    if (now > was) pt->grow += now - was;
+    return 1;
+}
+
+static struct { const char *base; uint64_t kib; } PT;
+
+// One folder of mod-patches/: its growth added to PT.kib when this start will use it (patch_scan_cb's rules but the
+// source check: its target switched on, the patch not switched off, cel shading off for a when=cel_off patch).
+static int patch_tex_dir_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size, (void)ctx;
+    if (kind != PLAT_FS_DIR || listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name)) return 1;
+    char path[2400];
+    if (snprintf(path, sizeof path, "%s/%s/patch.txt", PT.base, name) >= (int)sizeof path) return 1;
+    uint64_t n = 0;
+    char *txt = (char *)plat_file_read(path, &n);
+    if (!txt) return 1;
+    char target[256] = "";
+    int cel_off = 0;
+    for (const char *line = txt; *line;) {
+        const char *end = strchr(line, '\n');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        if (len && line[len - 1] == '\r') len--;
+        if (len > 7 && len - 7 < sizeof target && !memcmp(line, "target=", 7))
+            snprintf(target, sizeof target, "%.*s", (int)(len - 7), line + 7);
+        if (len == 12 && !memcmp(line, "when=cel_off", 12)) cel_off = 1;
+        line = end ? end + 1 : line + strlen(line);
+    }
+    free(txt);
+    if (!target[0] || (cel_off && cfg_bool("TOTK_CEL_SHADING"))) return 1;
+    PatchTarget tg = {target, ""};
+    mods_peek_romfs(patch_target_cb, &tg);   // only switched-on mods
+    if (!tg.romfs[0]) return 1;
+    char patch_tex[2400], target_tex[2100];
+    if (snprintf(patch_tex, sizeof patch_tex, "%s/%s/romfs/TexToGo", PT.base, name) >= (int)sizeof patch_tex ||
+        snprintf(target_tex, sizeof target_tex, "%s/TexToGo", tg.romfs) >= (int)sizeof target_tex ||
+        !plat_dir_exists(patch_tex))
+        return 1;
+    PatchTex pt = {patch_tex, target_tex, 0};
+    plat_fs_list(patch_tex, patch_tex_cb, &pt);
+    uint64_t kib = (pt.grow + 1023) >> 10;
+    if (kib) {
+        PT.kib += kib;
+        rt_log("mods: patch %s: its textures unpack to %llu KiB more than %s's; the texture heap grows by that",
+               name, (unsigned long long)kib, target);
+    }
+    return 1;
+}
+
+uint64_t mods_patch_tex_kib(void) {
+    static int done;
+    if (done) return PT.kib;
+    done = 1;
+    char base[2100];
+    if (!exe_folder(base, sizeof base) || strlen(base) + 13 >= sizeof base) return 0;
+    strcat(base, "/mod-patches");
+    if (!plat_dir_exists(base)) return 0;
+    PT.base = base;
+    plat_fs_list(base, patch_tex_dir_cb, NULL);
+    PT.base = NULL;
+    PT.kib = (PT.kib + 1023) & ~1023ull;   // whole MiB, as the setting is
+    if (PT.kib && !rt_knob("PATCH_TEX_ROOM", "1")) {   // test switch: 0 leaves the room out (the #318 baseline)
+        rt_log("mods: TOTK_PATCH_TEX_ROOM=0: the texture heap does not grow for the mod patches");
+        PT.kib = 0;
+    }
+    return PT.kib;
+}
+
 static int scanned;
 static volatile int32_t start_known;   // mods_scan has filled start_order and start_enabled
 
@@ -1710,6 +1831,14 @@ void mods_move(int i, int delta) {
     mods[i] = mods[j];
     mods[j] = t;
     write_keys();
+}
+
+int mods_cel_patch_waiting(void) {
+    int cel_on = cfg_bool("TOTK_CEL_SHADING") != 0;
+    for (int i = 0; i < nmods; i++)
+        if (mods[i].patch_cel_off && mods[i].patch_state == MOD_PATCH_ON && mods[i].enabled && mods[i].patch_idle != cel_on)
+            return 1;
+    return 0;
 }
 
 int mods_changed(void) {

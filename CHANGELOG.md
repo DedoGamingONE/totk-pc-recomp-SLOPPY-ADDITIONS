@@ -65,8 +65,135 @@ The latest setup includes the features below. Each dated entry records what chan
   A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
   the ground (Quality of life tab). All off by default.
 
+- **Autobuild share codes:** paste a code someone shared and the build joins your Autobuild history; share your own
+  as a code or a `.cai` file (Autobuild tab).
+- **Translate the menu yourself:** export a template, fill it in and your language appears under *Menu language*,
+  with your name credited (General tab).
+- **Switch controllers:** HD rumble on a Pro Controller or a single Joy-Con, and the gyro restarts itself when it
+  stays silent after a Bluetooth connection (Controls tab).
+- **Hide parts of the HUD** one by one, hide the sun's lens flare, and a list of the mods in use at start.
+
 ## Unreleased
 
+- **Outfit material layer & Materials tab:** With Cel shading off, outfits and ZGW gear now use 5-bit per-material
+  PBR profiles (cloth, leather, satin, fur, metal, skin, matte hair, and SSR skipped on hair), generated
+  automatically by Setup alongside ZGW Clean Skin and tuned live under *F1 › Graphics › Materials*. Legacy ZGW skin
+  maps are converted in memory, and exiting Free camera restores all driven camera roll offsets cleanly.
+
+- **F1 menu — Quality of life and Companion tabs:** Quality of life returns under *Play* with grouped sections
+  (Exploration, Building, Equipment, Convenience, Visual clutter and HUD elements), mouse-wheel gameplay tweaks move
+  to *Controls*, and a dedicated *Companion* tab under *System* adds live connection status, direct shortcuts to the
+  Companion's map, saves, mods, wiki and problem report pages, the coordinates switches and **Open log folder**.
+
+- **Companion Builds tab lists every checked build:** each build posted in the Discord server's `#autobuild-codes`
+  shows in the tab a few minutes after the bot accepts its code, the ones staff marked Featured first. Before, the tab
+  stayed empty until staff featured a post.
+- **Companion file windows on Linux** open the desktop's own dialog (zenity, or kdialog on KDE) before Tk, so they
+  work on Wayland without XWayland. When none can open, the Saves, Mods and ZGW wiki pages now ask for the path as
+  text too, as the map already did.
+- Armor sets save and wear outfits with pieces past the first 150 of the armour list, which ZGW's longer list reaches. Saving with no armour worn keeps the set as it was.
+- With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
+- With Cel shading off and ZGW, hair no longer shows dark grey streaks along its shine.
+- With Cel shading off, smooth character, item and menu pipelines are now saved in `pipeline-keys.bin` and prewarmed at boot instead of rebuilding and skipping draws on every start, eliminating objects popping in and lighting flashes when entering the world or opening the inventory. Also fixes UNORM8 G-buffer bit decoding (`round` instead of `trunc`) in `cel_off.glsl` and signed/unsigned `OpIEqual` type matching in softened eye-gloss shaders.
+- With ZGW and Cel shading off, outfits no longer keep loading and the Blood Moon no longer repeats without a texture
+  pack. The game now grows its texture memory for the larger Zelda textures of the recomp no-cel-shading changes (#318).
+
+## 1.7.2.1 — 2026-12-20
+
+In short: Lulu Preset brings automatic colour correction, soft bloom and controlled sharpening to SDR, with separate controls for each effect.
+
+Highlights:
+
+- **Choose Lulu Preset** under *F1 › Color & HDR › Color profile* in SDR. No preset file is needed.
+- **Automatic colour correction** adjusts shadows, white balance and midtones as the scene changes. Set how quickly it adapts.
+- **Bloom** adds a soft glow to bright areas. Adjust the strength, threshold and width without affecting the HUD.
+- **Clarity limit** keeps sharpening from drawing bright or dark outlines along edges.
+- **Anti-aliasing** switches to FXAA and High SMAA when you select Lulu Preset.
+
+- **Lulu Preset** adds automatic colour correction, soft bloom and limited sharpening in SDR.
+  Choose it under *F1 › Color & HDR › Color profile*. It also enables FXAA and sets SMAA to High.
+  You can adjust the black point, white balance, midtones, bloom and sharpening limit separately.
+
+## 1.7.2 — 2026-12-20
+
+In short: Choose from eight colour presets, see more natural skin and hair with Cel shading off, and keep Link’s right arm sharp while gliding.
+
+Highlights:
+
+- **Eight colour presets** range from Golden Hour to Noir. Pick one under *F1 › Colour › User preset*. Setup keeps your saved edits when you update.
+- **Skin keeps its own colour** with Cel shading off. Light scattering through blue-grey or grey-green skin no longer turns it brown.
+- **Hair looks less glossy** with Cel shading off. Highlights follow the strands and backlighting picks up the hair colour.
+- **Motion blur** leaves Link's right arm, hand and held items sharp while gliding and diving.
+- **A restart reminder** appears under *F1 › Lighting › Cel shading* when ZGW's Zelda changes are waiting for a restart.
+- **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
+  Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
+  saved over is kept when Setup updates.
+- **Skin and hair with Cel shading off:** the light that scatters under skin takes the skin's own colour, so
+  grey-green and blue-grey skins (Midna) no longer turn brown and pale skin looks as before. Hair is far less shiny,
+  its highlights follow the strands painted in its texture, and light glows through it in its own colour.
+- **Motion blur keeps the right arm sharp while gliding and diving:** the arm and hand, and items held in it, are
+  left out of the blur like the rest of Link.
+- **Cel shading switches immediately.** The ZGW patch for Zelda loads at startup. The Lighting tab now shows
+  when you need to restart for that patch to take effect.
+
+## 1.7.1 — 2026-12-20
+
+In short: Autobuild share codes, Switch controller rumble and gyro fixes, menu translations anyone can write, HUD and lens flare switches, and sky biomes.
+
+Highlights:
+
+- **Autobuild share codes:** paste a code someone posted and the build lands in your Autobuild history; share yours the same way. *F1 › Autobuild*
+- **Switch controllers:** HD rumble on Pro Controllers and Joy-Cons, and a gyro that wakes up on the first Bluetooth connection. *F1 › Controls*
+- **Translate the menu yourself:** export a template, fill it in, and your language shows up with your name credited. *F1 › General*
+- **Hide parts of the HUD:** clock, minimap, hearts and six more, one switch each, plus Hide lens flare. *F1 › Gameplay & saves*, *F1 › Lighting*
+- **Sky biomes:** each sky island takes the weather and light of the land below it. *F1 › Lighting › Clouds*
+- **Softer skin and hair with Cel shading off,** and the recomp's no-cel-shading changes for ZGW's Zelda for everyone with ZGW. *F1 › Lighting*
+- **Mods list at start** shows which mods loaded, and Master Sabers no longer crashes the game at start. *F1 › Mods*
+
+- **Community translations:** anyone can translate the F1 menu into a new language, or correct a built-in one,
+  without rebuilding. **General → Community translations** exports a template with every English text beside the
+  current translation. A `lang/<code>.txt` file next to the game adds its language to **Menu language**, and the menu
+  shows it after **Reload translation files**. Lines whose `%` placeholders differ from the English are left out, so a
+  file cannot break the menu. The menu credits each file's translators. Translations accepted in the Discord's
+  `#translations` forum ship inside the next version. `tools/lang_file.py` writes, checks and updates files without
+  the game. [How to translate](docs/translating.md).
+- **Switch controllers:** a Switch Pro Controller or a single Joy-Con now plays the game's own HD rumble, both bands
+  with their frequencies, as on the Switch (`rumble_hd = 0` gives them the two-motor rumble other pads get; a Joy-Con
+  pair keeps that one). A Pro Controller or Joy-Con that connects over Bluetooth with its gyro silent, which happened
+  on the first connection, gets its motion sensors turned on again until data arrives, instead of needing a
+  reconnect. SDL 3.4.22 for its Switch driver fixes. SDL still cannot read Switch 2 controllers on Windows, so
+  they keep needing a bridge program. [Details](docs/controls.md#nintendo-controllers).
+- **Mods list at start (Mods tab):** the top right corner lists the mods that are on, such as ZGW with its file
+  count and Cheats, from the first frame until about 10 seconds into the world, so you can see at a glance that
+  your mods loaded; a mod the game could not use shows in amber. On by default; `mods_overlay = 0` hides it.
+- **Autobuild share codes (new Autobuild tab):** share Zonai builds as text. Paste a code someone posted (it starts
+  with `AUTOBUILD1:`) or add a `.cai` or `.txt` build file, and the build becomes the newest card in your Autobuild
+  History. Copy any History card as a code, or save it as a `.cai` file. Codes with parts this game does not have, or
+  with characters, are refused. [How it works](docs/autobuild-codes.md).
+- **Compendium map reads ZGW from TKMM and on Linux:** **Add ZGW from its .tkcl file (TKMM)…** takes a ZGW packed
+  by TKMM, read from the copy TotK Recomp Setup merges, so players without a loose ZGW romfs folder get ZGW's chests
+  and names. Picking the mod folder instead of the romfs folder inside it works too, folder names match in any case,
+  and a failed choice now shows why next to the map data list instead of doing nothing. When no file window can open,
+  the page asks for the path as text, with `~` and Wine paths understood.
+- **Tenbez Shrine launchers on 1.2.1:** `shutter_fix` now also works on game 1.2.1. Above about 45 fps the two
+  launchers threw the stone ball too slowly, so it stuck on the other launcher's rim or fell into the pit. The RomFS
+  overlay marks the two launchers in the shrine's map, and the game code scales only that marked speed by the frame
+  rate, as on 1.4.3. Rebuild the overlays (run setup again) to get the map change.
+
+- **Keep your character visible near the camera (Camera & photo tab):** the game fades the character out when the
+  camera comes close, against a wall or in a tight space. With this on the character stays drawn; the Purah Pad camera,
+  the scope and first person still hide it. Takes effect after a restart and works on 1.2.1 and 1.4.3, with ZGW too.
+- **Softer skin with cel shading off:** skin gets a broad soft highlight plus a faint tight one in place of one
+  plastic-looking shine. Behind this sits a new material layer: `glossy.txt` and material maps can mark surfaces as
+  cloth, leather, silk, metal, fur, skin or thin skin with their own gloss; without them the layer stays off.
+- **Skin maps from ZGW in Setup:** with ZGW installed, Setup now builds the skin material maps from your own ZGW
+  files (gloss per face and body region, light through the ears, nose wings and hands), so the softer skin look
+  works without extra downloads. They sit in the ZGW patch's `material-maps` folder; maps of your own beside
+  `totk.ini` still apply. ZGW's first skin tone gets no maps, because the Zonai arm and eyelashes share its textures.
+- **Hide lens flare (Lighting tab, Atmosphere):** a new switch removes the sun's lens flare, the rings and the green
+  spot that cross the picture when you look toward the sun. It turns on the game's own "no lens flare" request,
+  which cutscenes use, every frame, so it costs nothing and applies at once. The golden haze around the sun is
+  bloom and stays (Scenery Bloom slider). Off by default.
 - **Sky biomes (Lighting tab, Clouds):** a new switch gives each sky island the climate of the land below it, with
   that land's weather and light, as the Hebra and Gerudo skies already have. Off by default; restart to apply. With it
   off, most sky islands share one sky climate.

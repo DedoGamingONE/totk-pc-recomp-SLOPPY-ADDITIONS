@@ -1,0 +1,33 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// One direction of the colour grade's bloom blur: a Gaussian of sigma bloom.z pixels across the quarter-size bloom
+// image, horizontal for job 2 and vertical for job 3 (vk_color_grade.c runs both, ping-ponging two images). The kernel
+// reaches three sigma, at most 64 pixels to each side; the weights are normalised, so the edge of the picture neither
+// darkens nor brightens the glow.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D u_src;                  // bloom image to blur
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D u_dst;  // the other bloom image
+
+#include "scene_grade_ubo.glsl"
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 sz = ivec2(u.extra.yz);
+    if (p.x >= sz.x || p.y >= sz.y) return;
+    ivec2 dir = u.bloom.w == 2.0 ? ivec2(1, 0) : ivec2(0, 1);
+    float sigma = max(u.bloom.z, 0.5);
+    int rad = min(int(ceil(sigma * 3.0)), 64);
+    float inv2s2 = 1.0 / (2.0 * sigma * sigma);
+    vec3 sum = vec3(0.0);
+    float wsum = 0.0;
+    for (int i = -rad; i <= rad; i++) {
+        ivec2 q = p + dir * i;
+        if (q.x < 0 || q.y < 0 || q.x >= sz.x || q.y >= sz.y) continue;
+        float w = exp(-float(i * i) * inv2s2);
+        sum += texelFetch(u_src, q, 0).rgb * w;
+        wsum += w;
+    }
+    imageStore(u_dst, p, vec4(sum / max(wsum, 1e-6), 1.0));
+}

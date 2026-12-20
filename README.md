@@ -23,20 +23,21 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.7.0
+## What's in 1.7.2.1
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **Armour sets.** Save outfits and swap them with one key or a controller combo; a set can also go on by itself in
-  the Depths or at night. *F1 › Inventory+* · [Gallery](docs/settings-gallery.md#armor-sets)
-- **Time of day, weather and a Blood Moon sky** on *F1 › Cheats › World*, plus zero shield-surf friction, faster quick
-  menus and 19 more native cheats on game 1.4.3. [Gallery](docs/settings-gallery.md#time-and-weather)
-- **A first-person hotkey, a 1440p copy of the 4K texture pack, faster starts** and the ZGW wiki in the companion.
-  [Texture packs](docs/mods.md#hd-texture-packs)
+- **Lulu Preset** is built into *F1 › Color & HDR › Color profile* in SDR. Selecting it also enables FXAA
+  and sets SMAA to High.
+- **Adjust the look** with automatic black point, white balance and midtones, a soft glow around highlights
+  and a limit on sharpening. The HUD keeps its original colours.
 
 <details>
 <summary><b>Earlier releases</b></summary>
 
+- **[1.7.2](CHANGELOG.md#172--2026-12-20)** added eight colour looks, softer hair highlights and a motion blur fix for gliding.
+- **[1.7.1](CHANGELOG.md#171--2026-12-20)** added Autobuild share codes, Switch controller fixes, community translations and individual HUD switches.
+- **[1.7.0](CHANGELOG.md#170--2026-12-19)**: armour sets on one key, time and weather from the menu, a 1440p texture pack copy, a first-person hotkey and faster starts.
 - **[1.6.0](CHANGELOG.md#160--2026-12-18)**: a new 16-page settings menu with **Find a setting**, a save editor in the companion, travel to map stamps and experimental ray tracing.
 - **[1.5.2](CHANGELOG.md#152--2026-12-16)**: lights you place yourself (F3) and temple and castle floors on the companion map.
 - **[1.5.1](CHANGELOG.md#151--2026-12-16)**: far mountains stop flickering, a complete companion map and a live Fog slider.
@@ -54,9 +55,9 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Lighting → Hardware ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 1.7.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 1.7.2.1 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.2.1/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
-Press **Ctrl+F** to search across all 16 pages.
+Press **Ctrl+F** to search across all 17 pages.
 
 | [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
@@ -177,7 +178,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.7.0](#whats-in-170) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.7.2.1](#whats-in-1721) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
@@ -237,6 +238,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Coordinates feed](#zgw-mod-support) for the companion map | General | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Amiibo, Cheats | both | off |
+| [Autobuild share codes](docs/autobuild-codes.md): paste a code or add a `.cai` file to your History, copy a card as a code | Autobuild | both | — |
 | [Durability numbers](#quality-of-life-and-the-ports-fixes) | Inventory+ | both | off |
 | [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks | Sound | both | off |
 | [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
@@ -400,13 +402,13 @@ Press **F1** during play or on the loading screen. The game keeps running while 
 Press **Ctrl+F** and type a setting, a shortcut or a phrase like `photo mode`. **Enter** opens the
 first match. [See the search results](docs/settings-gallery.md#find-a-setting).
 
-Use **Q / E** or **L / R** to move between the 16 pages. Each page remembers the last row you selected.
+Use **Q / E** or **L / R** to move between the 17 pages. Each page remembers the last row you selected.
 
 | Group | Pages |
 |---|---|
 | Graphics | Display, Performance, Image quality, Lighting, Color & HDR |
 | Play | Gameplay & saves, Camera & photo, Controls, Keybinds |
-| Content | Mods, Texture packs, Cheats, Amiibo |
+| Content | Mods, Texture packs, Cheats, Amiibo, Autobuild |
 | System | Sound, General, Advanced |
 
 On longer pages, choose **Jump to section** to skip ahead. The right pane explains the selected setting
@@ -586,7 +588,9 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 | GPU | Resolution | CPU | Build / Game | Preset & scale | FG | Mods | Avg FPS | 1% / 0.1% low |
 |---|---|---|---|---|---|---|---:|---:|
 | NVIDIA GeForce GTX 1650 Ti | 1920x1080 | AMD Ryzen 5 4600H with Radeon Graphics (12 threads) | 1.4.5-custom+68a006ef / 1.2.1 | Entry desktop (100) | off | 1 active (includes ZGW) | 59.8 | 44.4 / 41.2 |
+| NVIDIA GeForce GTX 1650 Ti | 1920x1080 | AMD Ryzen 5 4600H with Radeon Graphics (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Entry desktop (100) | off | 1 active (includes ZGW) | 60.0 | 50.0 / 47.1 |
 | NVIDIA GeForce RTX 3050 | 1920x1080 | AMD Ryzen 5 4500 6-Core Processor (12 threads) | 1.4.5-custom+68a006ef / 1.2.1 | Entry desktop (game) | off | 2 active (includes ZGW) | 55.3 | 38.5 / 30.3 |
+| NVIDIA GeForce RTX 3050 | 1920x1080 | AMD Ryzen 5 4500 6-Core Processor (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Entry desktop (game) | off | 2 active (includes ZGW) | 51.0 | 35.7 / 26.3 |
 | NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 57.1 / 54.8 |
 | NVIDIA GeForce RTX 4090 | 3840x2160 | AMD Ryzen 9 9900X 12-Core Processor (24 threads) | 1.4.5-custom+68a006ef / 1.2.1 | High-end desktop (100) | off | 3 active (includes ZGW) | 95.4 | 60.6 / 53.3 |
 

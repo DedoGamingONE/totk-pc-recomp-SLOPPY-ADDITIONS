@@ -2,20 +2,20 @@
 
 This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
-[← previous tab](gameplay--saves.md) · [All tabs](../settings-menu.md) · [next tab →](camera--photo.md)
+[← previous tab](quality-of-life.md) · [All tabs](../settings-menu.md) · [next tab →](controls.md)
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
-| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1339) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). |
+| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1374) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). |
 | **Inventory camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1345) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
-| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1347) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
-| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1351) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
-| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1349) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
+| Inventory camera | [`inv_cam`](../../totk.ini.example#L1380) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
+| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1382) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
+| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1386) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
+| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1384) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
 | **Quick-select menus** | | | | |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
-| Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L814) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
+| Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L833) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
 | **Armor** | | | | |
 | Set bonus needs | [`full_set_bonus`](../settings.md#full_set_bonus) | choice | 0 | Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. |
 | Armor browser | [`armor_browser`](../settings.md#automated-tests-and-test-hooks) | on/off | 0 | Armor browser groups owned pieces by series in Inventory+ and searches names and effects. |

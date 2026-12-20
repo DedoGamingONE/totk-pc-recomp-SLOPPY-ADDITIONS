@@ -49,6 +49,9 @@ of the mods folder to avoid applying its shop changes separately. Builds without
    same places for `exefs` and `cheats`, and `atmosphere\exefs_patches\<name>\` for code patches. A TKMM `.tkcl`
    archive is the exception: put the file itself in `mods`, not a folder (see [TKMM archives](#tkmm-archives-tkcl)).
 3. Start the game. A mod that patches the game's code makes the game rebuild itself first (see Code patches below).
+   From the first picture through the title screen until 10 seconds into the game, the top right corner lists the
+   mods in use, top of the order first, with the game files each one serves; a switched-on mod the game could not use
+   is listed in amber. **Mods list at start** on the Mods tab (`mods_overlay` in `totk.ini`) switches the list off.
 4. Open the Mods tab to check the mod. Each row says how many game files the mod replaces and adds, how many cheats it
    brings, and why a part of it is not used.
 
@@ -133,6 +136,12 @@ the right one and bent the crease. Every ZGW model that carries her face gets th
 vertex data change, so each file keeps its size. The setup writes the patch `mod-patches/zgw-clean-skin` with
 2048x2048 textures; `zgw_clean_skin = 4096` in `totk.ini` makes 4096x4096 ones, and 0 removes the patch at the next
 setup run.
+
+These textures are larger than ZGW's and stream into the same texture heap. The game grows that heap at start by
+what the patch's textures unpack to beyond the ZGW files they replace, every skin tone counted (the log says
+`mods: patch zgw-clean-skin: its textures unpack to ... KiB more`). This comes on top of a texture pack's heap
+and of **Extra texture heap**. Without it, ZGW and the patch filled the heap: outfits kept loading in the inventory
+and the panic Blood Moon came back again and again (issue #318).
 
 The same tool writes a standalone mod folder for use without this port (an emulator, or a console with ZGW):
 

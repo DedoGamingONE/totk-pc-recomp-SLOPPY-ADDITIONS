@@ -1667,3 +1667,8 @@ set heapwatch TOTK_HEAP_WATCH 1
 site heapwatch main 440c8 aa1f03f3 @call:main+3adfec0 aa1f03f3   # mov x19, xzr
 site heapwatch main 163608 b40001aa @call:main+3adfee0 b40001aa   # cbz x10, 0x16363c
 site heapwatch main 1636c4 b4fffbca @call:main+3adfee0 b4fffbca   # cbz x10, 0x16363c
+
+# Hide lens flare on 1.4.3: the same request block and bit (the setter is main+0x21cff9c here); the copy is at
+# main+0x68cb34 and x21 holds the new current block after it. Appended last so every set above keeps its number.
+set hide_lens_flare TOTK_HIDE_LENS_FLARE 0
+site hide_lens_flare main 68cb38 f94016b7 f94002a9 b2550129 f90002a9 f94016b7   # ldr x23, [x21, #0x28] -> ldr x9, [x21]; orr x9, x9, #1<<43; str x9, [x21]; ldr x23, [x21, #0x28]
