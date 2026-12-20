@@ -129,7 +129,8 @@ appears once and acts on the output in use. The SDR and HDR values are separate 
 `color_hdr_*`), kept while the other output is shown.
 
 **Status:** Scene grade (whether the grade pass runs) and Active profile / output, Bypass grade (A/B), Reset profile to
-game default. **Presets:** Color profile, a User preset row when `color-presets/` holds any, Save user preset, Copy SDR
+game default. **Presets:** Color profile, a User preset row when `color-presets/` holds any (Setup puts eight colour looks there: Hyrule Vivid,
+Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach Bypass, Twilight, Noir), Save user preset, Copy SDR
 grading to HDR. **Tonemap:** in SDR, Tonemap curve (game / filmic / AgX) and Use game's built-in colour grade; in both,
 Exposure, Temperature and Tint. **Tone:** in SDR, Black point, White point, Contrast, Contrast pivot, Shadows,
 Highlights, S-curve, Gamma, Brightness; in HDR, Contrast, Contrast pivot and Gamma. **Color:** Saturation, Vibrance,

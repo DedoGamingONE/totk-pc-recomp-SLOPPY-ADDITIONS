@@ -11,6 +11,7 @@
  "step.prepare_shaders": "准备着色器",
  "step.pc_prompts": "绘制键盘和鼠标按键提示",
  "step.shapes": "为你的显示器调整游戏画面布局",
+ "step.color_looks": "生成色彩风格",
  "step.dlss": "下载 NVIDIA DLSS",
  "step.fsr": "下载 AMD FSR 4",
  "step.cleanup": "清理",

@@ -75,6 +75,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
+  Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
+  saved over is kept when Setup updates.
+
 ## 1.7.1 — 2026-12-20
 
 In short: Autobuild share codes, Switch controller rumble and gyro fixes, menu translations anyone can write, HUD and lens flare switches, and sky biomes.

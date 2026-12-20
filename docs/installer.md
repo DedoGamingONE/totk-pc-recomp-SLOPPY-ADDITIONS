@@ -226,13 +226,20 @@ loads the saves 1.4.3 wrote.
    missing 16:9 prompts folder too). Those runs use `--background`: below-normal priority, and a folder that has a
    manifest is never written into. Every `make_romfs_patches.py` run writes `<folder>.part-<pid>` and renames it into
    place when complete; the clean-up step removes the `.part` folders of stopped runs once they are an hour old.
-10. **DLSS** (the window's tick box, on by default, or `--dlss`; Windows with an NVIDIA RTX GPU): download
+10. **Colour looks**: the eight colour looks that come with the game (`tools/color_looks.py`), a 33³ LUT each in
+   `color-luts/` and a preset that selects it in `color-presets/` (Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte,
+   Storybook, Bleach Bypass, Twilight, Noir), listed under F1 › Colour › User preset. The looks are OkLab math on
+   display sRGB written in the tool, not game data. Each file starts with the tool's marker line, and the tool rewrites
+   only files that carry it or are missing: a preset the player saved over (the menu writes no marker) is kept. The
+   key is the tool's hash, so the step runs again only when the looks change; a failure is logged and retried on the
+   next run.
+11. **DLSS** (the window's tick box, on by default, or `--dlss`; Windows with an NVIDIA RTX GPU): download
    `nvngx_dlss.dll` from NVIDIA's own DLSS SDK repository (github.com/NVIDIA/DLSS, a pinned tag, NVIDIA RTX SDK
    license) into the install folder and check its size and SHA-256 (`steps.py`, `Dlss`). The release does not ship
    the library; NGX loads it from the folder of totk.exe for `dlaa` and the DLSS modes. A DLSS library already in the
    folder (a newer one the player put there) is kept. Without an RTX GPU the step only logs and does nothing; a failed
    download warns, the game runs without DLSS, and the next run of the setup tries again.
-11. **FSR** (the window's tick box, on by default when Windows lists an AMD display adapter, `screens.py`
+12. **FSR** (the window's tick box, on by default when Windows lists an AMD display adapter, `screens.py`
    `windows_adapter_names`; or `--fsr`; Windows): download
    `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll` from AMD's FSR SDK repository
    (github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK, tag `v2.4.0`, `Kits/FidelityFX/signedbin/`, AMD FSR SDK
@@ -240,7 +247,7 @@ loads the saves 1.4.3 wrote.
    downloaded and matched. `scene_upscaler = fsr4` loads them from the folder of totk.exe and runs FSR 4 where they
    offer it for the GPU. Libraries already in the folder are kept; a failed download warns, the game runs without FSR
    4, and the next run tries again.
-12. **Clean up** the temp folder, except the generated C and the objects (about 1.3 GB), and write
+13. **Clean up** the temp folder, except the generated C and the objects (about 1.3 GB), and write
    `build-cache/rebuild.txt` in the install folder.
 
 A cancelled or failed setup resumes from the last finished step (`totk-install.json`).
