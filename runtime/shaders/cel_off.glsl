@@ -374,8 +374,11 @@ void main() {
     } else if (skin_type > 0.0 && (nw_bits & 252) != 252) {
         rough = skp.rough;
     }
+    // Preserve eyes (type 13), hair (type 11), and glossy nails on skin draws (skin_type + smoothness 252).
+    // Never clear outfit marks at smoothness 252: many glossy satin/silk/latex/gem outfit _Spm maps peak at
+    // 252..255 alongside high metallic bits, and clearing mark turns those highlights into dark grey chrome.
     int mark = int(round(texelFetch(fp_t_class, ao_px, 0).b * 255.0));
-    if (hair > 0.0 || abs(type_f - 13.0) < 0.3 || (nw_bits & 252) == 252) mark = 0;
+    if (hair > 0.0 || abs(type_f - 13.0) < 0.3 || (skin_type > 0.0 && (nw_bits & 252) == 252)) mark = 0;
     int kind = mark >> 3;
     MatProfile mp = material_profile_lut(fp_t_matl_lut, mark, rough, metallic);
     if (mark != 0) rough = mp.rough;
