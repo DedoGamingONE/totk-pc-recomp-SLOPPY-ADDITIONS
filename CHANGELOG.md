@@ -75,6 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Companion Builds tab lists every checked build:** each build posted in the Discord server's `#autobuild-codes`
+  shows in the tab a few minutes after the bot accepts its code, the ones staff marked Featured first. Before, the tab
+  stayed empty until staff featured a post.
 - **Companion file windows on Linux** open the desktop's own dialog (zenity, or kdialog on KDE) before Tk, so they
   work on Wayland without XWayland. When none can open, the Saves, Mods and ZGW wiki pages now ask for the path as
   text too, as the map already did.
@@ -111,7 +114,6 @@ Highlights:
 - **Hair looks less glossy** with Cel shading off. Highlights follow the strands and backlighting picks up the hair colour.
 - **Motion blur** leaves Link's right arm, hand and held items sharp while gliding and diving.
 - **A restart reminder** appears under *F1 › Lighting › Cel shading* when ZGW's Zelda changes are waiting for a restart.
-
 - **Eight colour looks come with the game:** Hyrule Vivid, Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach
   Bypass, Twilight and Noir, each a 3D LUT with a preset. Pick one under *F1 › Colour › User preset*. A preset you
   saved over is kept when Setup updates.
