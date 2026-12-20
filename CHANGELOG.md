@@ -75,6 +75,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- With Cel shading off, hair keeps more light in its own shade, and character shadow edges no longer shimmer.
+
 ## 1.7.2.1 — 2026-12-20
 
 In short: Lulu Preset brings automatic colour correction, soft bloom and controlled sharpening to SDR, with separate controls for each effect.
