@@ -2,7 +2,7 @@
 
 This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
-[← previous tab](gameplay--saves.md) · [All tabs](../settings-menu.md) · [next tab →](controls.md)
+[← previous tab](keybinds.md) · [All tabs](../settings-menu.md) · [next tab →](mods.md)
 
 ![Camera & photo tab](../images/tabs/camera--photo.png)
 

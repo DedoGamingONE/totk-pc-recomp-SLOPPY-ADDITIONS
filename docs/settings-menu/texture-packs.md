@@ -2,7 +2,7 @@
 
 This tab sits in the **Content** group of the left rail; **F1** opens the menu.
 
-[← previous tab](mods.md) · [All tabs](../settings-menu.md) · [next tab →](cheats.md)
+[← previous tab](mods.md) · [All tabs](../settings-menu.md) · [next tab →](autobuild.md)
 
 ![Texture packs tab](../images/tabs/texture-packs.png)
 

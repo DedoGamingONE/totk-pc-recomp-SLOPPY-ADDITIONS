@@ -8,7 +8,8 @@ companion is a separate program, and nothing it does changes a frame of the game
 
 - **With the game closed:** Start menu › **TotK Companion** (made by the setup next to the game's own entry; on Linux
   the applications menu entry of the same name).
-- **From the game:** F1 › General › Companion › **Open the Companion**. Choose **Report a problem** to go
+- **From the game:** F1 › Companion › **Open the Companion** (or jump straight to **Open map**, **Manage saves**,
+  **Manage mods**, **Open wiki** or **Report a problem**).
   straight to the diagnostic preview. [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
   `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
@@ -180,7 +181,7 @@ and `romfs.bin`. Without the old app there is nothing to import, so players on L
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
-The independent **F1 › General › Coordinates feed** setting stays as you set it. Older builds need
+The independent **F1 › Companion › Coordinates feed** setting stays as you set it. Older builds need
 that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.
 
 The companion renews a local request once a second next to the position file. On Windows this is
@@ -270,7 +271,7 @@ is handed to the companion window, which opens it only when it is one of the cop
 If you want a screenshot or video, use [Ctrl+F8 in the game](tester-guide.md#save-a-problem-report).
 The Companion report is for diagnostics you can review even after the game closes.
 
-The **Report a problem** page (also F1 › General › Companion › Report a problem) packs one zip for a bug report onto
+The **Report a problem** page (also F1 › Companion › Support › Report a problem) packs one zip for a bug report onto
 your Desktop: the game's last two logs (the end of each, at most 4 MB), the mod, patch, plugin and cheat reports from
 `build-cache`, the `totk.ini` settings the port knows, the release and setup steps, the names of your mod folders and
 a short system line. Before anything is written the page shows every file as it will be in the zip.
