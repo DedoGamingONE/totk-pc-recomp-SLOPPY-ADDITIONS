@@ -1321,6 +1321,11 @@ def main():
     ap.add_argument('--no-cache', action='store_true',
                     help=f'lift every chunk, also those whose inputs match <mod>/{CACHE_FILE} (it is written anew); '
                          'so does the environment variable TOTK_LIFT_CACHE=0')
+    ap.add_argument('--pre-init-plugins', action='store_true',
+                    help='lift plugin modules from their pre-init NSO files and omit RT_PLUGIN_* from patches.h, '
+                         'while keeping game modules\' sites, codes, entries and orig copies from --patches '
+                         '(used by installer/steps.py Lift so main keeps its lift cache and compiled objects across '
+                         'the plugin service build)')
     args = ap.parse_args()
     # The installer's lift step passes no --no-cache; the environment reaches it, as TOTK_LIFT_JOBS does (pick_jobs)
     no_cache = ('--no-cache' if args.no_cache else
@@ -1337,6 +1342,8 @@ def main():
     files = plugin_files(plugins)
     write_layout(mods, args.out, files)
     table = patches.load(args.patches, mods) if args.patches else patches.Table()
+    if args.pre_init_plugins:
+        table.for_pre_init_plugins(files)
     house = ''
     if args.patches and not args.limit and 'main' in args.modules.split(','):
         import dream_home
