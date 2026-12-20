@@ -177,6 +177,8 @@ static struct {
     int reset_roll_req;
     FreecamTelemetry telem;
 } P = {.lock = PLAT_MUTEX_INIT};
+// Non-zero ns deadline during which freecam_hook zeroes cam+OFF_UP_OFFSET even while freecam is off (Reset roll / pose).
+static uint64_t force_level_until;
 
 static double wrap_delta(double target, double current) {
     return remainder(target - current, 2.0 * M_PI);
@@ -398,12 +400,14 @@ void freecam_reset_pose(void) {
     P.reset_pose_req = 1;
     P.playing = 0;
     plat_mutex_unlock(&P.lock);
+    __atomic_store_n(&force_level_until, plat_now_ns() + 500000000ull, __ATOMIC_RELEASE);
 }
 
 void freecam_reset_roll(void) {
     plat_mutex_lock(&P.lock);
     P.reset_roll_req = 1;
     plat_mutex_unlock(&P.lock);
+    __atomic_store_n(&force_level_until, plat_now_ns() + 500000000ull, __ATOMIC_RELEASE);
 }
 
 void freecam_get_telemetry(FreecamTelemetry *out) {
@@ -565,6 +569,19 @@ static int driven_index(uint64_t cam) {
 
 static void drop(int i) { fc.driven[i] = fc.driven[--fc.n]; }
 
+// Put back the saved up_offset (+0x200, which the game never clears on its own) and FOV before removing a driven
+// component from fc.driven[]. Without this, dropping a paused/secondary component after LOST_NS leaves a fixed
+// world-space up offset on the normal camera so turning the camera tilts the horizon left and right.
+static void restore_driven(int i) {
+    uint64_t c = fc.driven[i].cam;
+    if (c && mem_guest_readable(c + OFF_EYE, SPAN)) {
+        memcpy((void *)(uintptr_t)(c + OFF_UP_OFFSET), fc.driven[i].up_offset, sizeof fc.driven[i].up_offset);
+        if (fc.driven[i].has_fov)
+            memcpy((void *)(uintptr_t)(c + OFF_FOV), &fc.driven[i].saved_fov, sizeof(float));
+    }
+    drop(i);
+}
+
 static void start(const double eye[3], const double target[3], float fov_rad, uint64_t now) {
     double d[3] = {target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]};
     double len = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -600,7 +617,7 @@ static int pick(uint64_t cam, const double eye[3], const double target[3]) {
         int oldest = 0;
         for (int k = 1; k < fc.n; k++)
             if (fc.driven[k].seen < fc.driven[oldest].seen) oldest = k;
-        drop(oldest);
+        restore_driven(oldest);
     }
     int i = fc.n++;
     fc.driven[i].cam = cam;
@@ -852,9 +869,26 @@ static void freecam_hook(Cpu *c) {
     memcpy(&c->x[8], (const void *)(uintptr_t)(cam + OFF_LINK), sizeof c->x[8]);
     unsigned gen = __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
     int state = (int)(gen % 3), active = state != FREECAM_OFF;
-    if (!active && !fc.n) {
+    uint64_t level_until = __atomic_load_n(&force_level_until, __ATOMIC_ACQUIRE);
+    if (!active && !fc.n && !level_until) {
         first_person_camera_hook(cam);
         return;
+    }
+    uint64_t now = plat_now_ns();
+    if (level_until) {
+        if (now < level_until) {
+            if (mem_guest_readable(cam + OFF_EYE, SPAN)) {
+                float zeros[3] = {0.0f, 0.0f, 0.0f};
+                memcpy((void *)(uintptr_t)(cam + OFF_UP_OFFSET), zeros, sizeof zeros);
+            }
+            for (int k = 0; k < fc.n; k++) memset(fc.driven[k].up_offset, 0, sizeof fc.driven[k].up_offset);
+        } else {
+            __atomic_store_n(&force_level_until, 0, __ATOMIC_RELEASE);
+            if (!active && !fc.n) {
+                first_person_camera_hook(cam);
+                return;
+            }
+        }
     }
     if (active) first_person_yield(cam);
     if ((gen + 2) / 3 != fc.flight) {
@@ -865,17 +899,17 @@ static void freecam_hook(Cpu *c) {
         plat_mutex_unlock(&pad_lock);
         __atomic_exchange_n(&wheel_notches, 0, __ATOMIC_RELAXED);
     }
-    uint64_t now = plat_now_ns();
     int i = driven_index(cam);
     if (!active) {
-        if (i >= 0) {
-            memcpy((void *)(uintptr_t)(cam + OFF_UP_OFFSET), fc.driven[i].up_offset, sizeof fc.driven[i].up_offset);
-            if (fc.driven[i].has_fov)
-                memcpy((void *)(uintptr_t)(cam + OFF_FOV), &fc.driven[i].saved_fov, sizeof(float));
-            drop(i);
-        }
+        // Restore every driven camera component immediately on exit rather than waiting for each component to tick
+        // again (a secondary or paused component would otherwise time out after LOST_NS and keep a tilted up_offset).
         for (int k = fc.n - 1; k >= 0; k--)
-            if (now - fc.driven[k].seen > LOST_NS) drop(k);
+            restore_driven(k);
+        plat_mutex_lock(&P.lock);
+        P.telem.started = 0;
+        P.telem.roll_deg = 0.0;
+        plat_mutex_unlock(&P.lock);
+        first_person_camera_hook(cam);
         return;
     }
     if (!mem_guest_readable(cam + OFF_EYE, SPAN)) return;

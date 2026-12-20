@@ -2229,9 +2229,9 @@ static void rows_freecam(void) {
     static const UiTextId st_names[] = {UI_MENU_FC_ST_OFF, UI_MENU_FC_ST_FLY, UI_MENU_FC_ST_LOCK};
     char st_val[96], st_sub[160];
     snprintf(st_val, sizeof st_val, "%s%s", menu_text(st_names[tm.state % 3]), tm.orbit ? menu_text(UI_MENU_FC_ST_ORBIT) : "");
-    if (tm.started)
-        snprintf(st_sub, sizeof st_sub, "Pos (%.1f, %.1f, %.1f)  Y/P/R %.0f/%.0f/%.0f deg  FOV %.0f  %.1f m/s",
-                 tm.pos[0], tm.pos[1], tm.pos[2], tm.yaw_deg, tm.pitch_deg, tm.roll_deg, tm.fov_deg, tm.speed);
+    if (tm.started && tm.state != FREECAM_OFF)
+        snprintf(st_sub, sizeof st_sub, "Yaw %.0f  Pitch %.0f  Roll %.0f deg  FOV %.0f  %.1f m/s",
+                 tm.yaw_deg, tm.pitch_deg, tm.roll_deg, tm.fov_deg, tm.speed);
     else
         snprintf(st_sub, sizeof st_sub, "%s", menu_text(UI_MENU_FC_CONTROLS));
     opt_text_row("##cam_status", menu_text(UI_MENU_FC_STATE), st_val, st_sub, menu_text(UI_MENU_FC_STATE_DESC), false);
@@ -2254,7 +2254,14 @@ static void rows_freecam(void) {
 
     // 2. Lens & Framing
     opt_group(UI_MENU_GRP_FC_LENS);
-    opt_slider("TOTK_FREECAM_ROLL", UI_MENU_CAM_ROLL, -180, 180, UI_MENU_CAM_ROLL_DESC, 1, "%.0f deg");
+    char roll_note[64];
+    if (tm.state != FREECAM_OFF && tm.started)
+        snprintf(roll_note, sizeof roll_note, "Live roll: %.0f deg", tm.roll_deg);
+    else
+        snprintf(roll_note, sizeof roll_note, "Applies while Free Camera is on");
+    if (opt_slider("TOTK_FREECAM_ROLL", UI_MENU_CAM_ROLL, -180, 180, UI_MENU_CAM_ROLL_DESC, 1, "%.0f deg", roll_note) &&
+        fabs(cfg_double("TOTK_FREECAM_ROLL")) < 0.5)
+        freecam_reset_roll();
     if (opt_button("##cam_reset_roll", UI_MENU_CAM_RESET_ROLL, UI_MENU_CAM_RESET_ROLL_DESC)) {
         freecam_reset_roll();
         cfg_set("TOTK_FREECAM_ROLL", "0");
