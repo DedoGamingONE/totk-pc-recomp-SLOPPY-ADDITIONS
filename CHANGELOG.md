@@ -75,6 +75,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Skin and hair with Cel shading off:** the light that scatters under skin takes the skin's own colour, so
+  grey-green and blue-grey skins (Midna) no longer turn brown and pale skin looks as before. Hair is far less shiny,
+  its highlights follow the strands painted in its texture, and light glows through it in its own colour.
+
 ## 1.7.1 — 2026-12-20
 
 In short: Autobuild share codes, Switch controller rumble and gyro fixes, menu translations anyone can write, HUD and lens flare switches, and sky biomes.
