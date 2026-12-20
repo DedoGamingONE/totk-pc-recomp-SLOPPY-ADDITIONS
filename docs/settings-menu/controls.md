@@ -2,7 +2,7 @@
 
 This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
-[← previous tab](quality-of-life.md) · [All tabs](../settings-menu.md) · [next tab →](keybinds.md)
+[← previous tab](inventory.md) · [All tabs](../settings-menu.md) · [next tab →](keybinds.md)
 
 ![Controls tab](../images/tabs/controls.png)
 

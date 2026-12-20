@@ -208,13 +208,7 @@ static void decode(void *arg) {
 
 // ---- the texture (the render thread)
 
-static struct {
-    Job *job;                 // the load in flight, NULL when none
-    char file[128];           // what the texture holds
-    int blur, screen_w, screen_h;
-    char failed[128];         // a file that failed with fail_blur at fail_w x fail_h: not tried again until one changes
-    int fail_blur, fail_w, fail_h;
-    char error[160];
+struct MenuTexture {
     VkDevice device;
     VkQueue queue;
     VkImage image;
@@ -222,10 +216,20 @@ static struct {
     VkImageView view;
     VkSampler sampler;
     VkDescriptorSet set;
+};
+static MenuTexture icons;
+static bool icon_upload_failed;
+static struct Background : MenuTexture {
+    Job *job;                 // the load in flight, NULL when none
+    char file[128];           // what the texture holds
+    int blur, screen_w, screen_h;
+    char failed[128];         // a file that failed with fail_blur at fail_w x fail_h: not tried again until one changes
+    int fail_blur, fail_w, fail_h;
+    char error[160];
     int w, h;
 } g;
 
-static void tex_free(void) {
+static void tex_free(MenuTexture &g) {
     if (!g.device) return;
     if (g.image || g.set) {   // the last recorded frames may still sample it
         vk_queue_lock();
@@ -239,6 +243,10 @@ static void tex_free(void) {
     if (g.memory) vkFreeMemory(g.device, g.memory, NULL);
     g.set = VK_NULL_HANDLE, g.sampler = VK_NULL_HANDLE, g.view = VK_NULL_HANDLE, g.image = VK_NULL_HANDLE;
     g.memory = VK_NULL_HANDLE;
+}
+
+static void tex_free(void) {
+    tex_free(g);
     g.file[0] = 0;
 }
 
@@ -251,7 +259,7 @@ static int mem_type(VkPhysicalDevice phys, uint32_t bits, VkMemoryPropertyFlags 
 }
 
 // Copies w x h RGBA pixels into a new device-local image through a staging buffer and one submission, waited on.
-static int tex_upload(const MenuTarget *t, const unsigned char *px, int w, int h) {
+static int tex_upload(const MenuTarget *t, const unsigned char *px, int w, int h, MenuTexture &g) {
     VkDevice dev = t->device;
     size_t bytes = (size_t)w * h * 4;
     VkBuffer staging = VK_NULL_HANDLE;
@@ -365,7 +373,27 @@ static int g_shown;
 int menu_bg_shown(void) { return g_shown; }
 const char *menu_bg_error(void) { return g.error; }
 
+VkDescriptorSet menu_icon_texture(const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed) {
+    if (changed) {
+        tex_free(icons);
+        icon_upload_failed = false;
+    }
+    if (!icons.set && pixels && !icon_upload_failed) {
+        icons.device = t->device;
+        icons.queue = t->queue;
+        if (!tex_upload(t, pixels, width, height, icons)) {
+            tex_free(icons);
+            icon_upload_failed = true;
+            rt_log("armor browser: icon upload failed, showing names only");
+        }
+    }
+    return icons.set;
+}
+
 void menu_bg_release(void) {
+    tex_free(icons);
+    icons = {};
+    icon_upload_failed = false;
     tex_free();
     g.device = VK_NULL_HANDLE;
 }
@@ -415,7 +443,7 @@ void menu_bg_frame(const MenuTarget *t) {
                        j->screen_h == (int)t->height;
         if (current && j->px) {
             tex_free();
-            if (tex_upload(t, j->px, j->w, j->h)) {
+            if (tex_upload(t, j->px, j->w, j->h, g)) {
                 snprintf(g.file, sizeof g.file, "%s", j->file);
                 g.blur = j->blur, g.screen_w = j->screen_w, g.screen_h = j->screen_h, g.w = j->w, g.h = j->h;
                 g.error[0] = 0;

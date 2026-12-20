@@ -588,6 +588,46 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "remaining uses above the selection frame, hidden while the strip slides. Game "
                                         "versions 1.2.1 and 1.4.3; nothing shows with infinite durability on. Off "
                                         "leaves the strip as it is.",
+    [UI_MENU_SLOT_FIND] = "Find   ",
+    [UI_MENU_SLOT_FILTER] = "Filter   ",
+    [UI_MENU_SLOT_SEARCH] = "Ctrl+F   Search names and effects",
+    [UI_MENU_SLOT_DONE] = "Enter   Done",
+    [UI_MENU_SLOT_CLEAR] = "Y   Clear",
+    [UI_MENU_SLOT_CHANGE] = "ZL / ZR   Change view",
+    [UI_MENU_SLOT_NONE] = "No matching armor",
+    [UI_MENU_SLOT_RESET] = "Change view or clear the search with Y.",
+    [UI_MENU_SLOT_EQUIPPED] = "Equipped",
+    [UI_MENU_SLOT_TRIAL] = "Outfit if equipped",
+    [UI_MENU_WARDROBE_OPEN] = "R3   Armor sets",
+    [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
+    [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
+    [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
+    [UI_MENU_WARDROBE_EMPTY] = "No armor",
+    [UI_MENU_WARDROBE_READ] = "Reading armor...",
+    [UI_MENU_WARDROBE_POSITION] = "%d / %d slots     ·     %d / %d",
+    [UI_MENU_WARDROBE_HEAD] = "Head",
+    [UI_MENU_WARDROBE_BODY] = "Body",
+    [UI_MENU_WARDROBE_LEGS] = "Legs",
+    [UI_MENU_WARDROBE_ALL] = "Equip all three pieces",
+    [UI_MENU_WARDROBE_PARTIAL] = "Missing or unverified slots stay as worn",
+    [UI_MENU_WARDROBE_GRID] = "Use the grid to equip this item",
+    [UI_MENU_WARDROBE_WEAR] = "A   Equip selected pieces",
+    [UI_MENU_WARDROBE_BACK] = "B   Return to grid",
+    [UI_MENU_ARMOR_BROWSER] = "Armor browser",
+    [UI_MENU_ARMOR_BROWSER_DESC] = "Press R3 on the armor tab for set rows. Browse owned armor by series. Expand a row to see upgrades, extra copies and effects. Your pouch stays unchanged.",
+    [UI_MENU_ARMOR_CLEAR_SEARCH] = "Clear search",
+    [UI_MENU_ARMOR_FIND] = "Find armor",
+    [UI_MENU_ARMOR_FIND_DESC] = "Type a name, series, actor or effect.",
+    [UI_MENU_ARMOR_COMPLETE] = "Complete sets only",
+    [UI_MENU_ARMOR_COMPLETE_DESC] = "Show series with a recognized head, body and leg piece.",
+    [UI_MENU_ARMOR_PIN] = "Favorite",
+    [UI_MENU_ARMOR_PIN_DESC] = "Keep this row at the top for this profile.",
+    [UI_MENU_ARMOR_LOADING] = "Waiting for armor data. Resume play after loading a save, then reopen Inventory+.",
+    [UI_MENU_ARMOR_COUNT] = "%d / %d armor slots used   ·   %d complete series   ·   %d results",
+    [UI_MENU_ARMOR_PAGE] = "Page",
+    [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
+    [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
+    [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
@@ -596,13 +636,22 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FULL_SET_BONUS_GAME] = "2 stars (game)",
     [UI_MENU_FULL_SET_BONUS_STAR1] = "1 star",
     [UI_MENU_FULL_SET_BONUS_ANY] = "No upgrade",
-    [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of nine sets and puts a set on again with one key "
-                                "(Key bindings: Next armor set, Previous outfit), with no menu. The sets list shows "
+    [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of up to 50 sets. Sets 1 to 9 are the quick sets: one "
+                                "key puts the next of them on (Key bindings: Next armor set, Previous outfit), with no "
+                                "menu; the others are worn from here. The sets list shows "
                                 "each set's defense, its effects and set bonus, and pieces no longer in the inventory. "
                                 "A set can go on by itself in the Depths and come off again when Link leaves. Kept "
                                 "in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_ARMOR_PICK] = "Set",
-    [UI_MENU_ARMOR_PICK_DESC] = "The set the rows below change. Left and right step through the nine sets.",
+    [UI_MENU_ARMOR_PICK_DESC] = "A: change this set in the rows below. Move it up or down (the top or left face "
+                                "button, Ctrl+Up / Ctrl+Down, the arrows): sets 1 to 9 are the quick sets the "
+                                "next-set key steps through.",
+    [UI_MENU_ARMOR_NEW] = "Save current outfit as a new set",
+    [UI_MENU_ARMOR_NEW_DESC] = "Stores the head, body and legs Link wears now in the first empty set.",
+    [UI_MENU_ARMOR_FULL] = "All 50 sets are used: clear one to save another.",
+    [UI_MENU_ARMOR_QUICK_GROUP] = "Quick sets (next-set key)",
+    [UI_MENU_ARMOR_MORE_GROUP] = "More sets",
+    [UI_MENU_ARMOR_SELECTED] = "Set %d: %s",
     [UI_MENU_ARMOR_SET_FMT] = "Set %d",
     [UI_MENU_ARMOR_EMPTY] = "empty",
     [UI_MENU_ARMOR_SAVE] = "Save current outfit",
@@ -624,7 +673,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_CLEAR] = "Clear this set",
     [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
     [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",
-    [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Gameplay: Armor sets).",
+    [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Inventory+: Armor).",
     [UI_MENU_ARMOR_BACK_KEY] = "Previous outfit",
     [UI_MENU_ARMOR_BACK_KEY_DESC] = "Puts back the outfit Link wore before the last armor set change; pressed again, "
                                     "swaps back.",
@@ -639,7 +688,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_BONUS] = "Set bonus",
     [UI_MENU_ARMOR_SAVED] = "Outfit saved to set %.0f",
     [UI_MENU_ARMOR_SAVE_NONE] = "No armor worn to save; set %.0f is unchanged",
-    [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Gameplay: Armor sets)",
+    [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Inventory+: Armor)",
     [UI_MENU_ARMOR_BACK_NONE] = "No earlier outfit to go back to",
     [UI_MENU_ARMOR_FX_COLD] = "Cold resistance", [UI_MENU_ARMOR_FX_HEAT] = "Heat resistance",
     [UI_MENU_ARMOR_FX_FLAME] = "Flame guard", [UI_MENU_ARMOR_FX_SHOCK] = "Shock resistance",
@@ -1981,6 +2030,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                          "(default 10; 0 shows it only when you press L3 or Left Ctrl).",
     [UI_MENU_INV_CAM_AUTO] = "Show items at once",
     [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting or L3.",
+    [UI_MENU_TAB_INVENTORY] = "Inventory+",
+    [UI_MENU_INVENTORY_PLUS] = "Inventory+",
+    [UI_MENU_INVENTORY_PLUS_DESC] = "Every inventory option of the port in one place. Off: all of them are off and the "
+                                    "inventory is the game's own; each option keeps its own setting for when this is "
+                                    "on again. The fast quick menu, the full set bonus and the full-pouch sound follow "
+                                    "at the next start.",
+    [UI_MENU_GRP_QUICK_SELECT] = "Quick-select menus",
+    [UI_MENU_GRP_ARMOR] = "Armor",
     [UI_MENU_MOUSE_CAMERA] = "Mouse capture",
     [UI_MENU_MOUSE_CAMERA_DESC] = "On (the default): the mouse turns the camera and the game keeps the cursor inside its "
         "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "

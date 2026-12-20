@@ -52,11 +52,11 @@ speed up, `Esc` or `F1` closes.
 | Group | Tabs |
 |---|---|
 | Graphics | [Display](settings-menu/display.md) · [Performance](settings-menu/performance.md) · [Image quality](settings-menu/image-quality.md) · [Lighting](settings-menu/lighting.md) · [Materials](settings-menu/materials.md) · [Color & HDR](settings-menu/color--hdr.md) |
-| Play | [Gameplay & saves](settings-menu/gameplay--saves.md) · [Quality of life](settings-menu/quality-of-life.md) · [Controls](settings-menu/controls.md) · [Keybinds](settings-menu/keybinds.md) · [Camera & photo](settings-menu/camera--photo.md) |
+| Play | [Gameplay & saves](settings-menu/gameplay--saves.md) · [Quality of life](settings-menu/quality-of-life.md) · [Inventory+](settings-menu/inventory.md) · [Controls](settings-menu/controls.md) · [Keybinds](settings-menu/keybinds.md) · [Camera & photo](settings-menu/camera--photo.md) |
 | Content | [Mods](settings-menu/mods.md) · [Texture packs](settings-menu/texture-packs.md) · [Autobuild](settings-menu/autobuild.md) · [Amiibo](settings-menu/amiibo.md) · [Cheats](settings-menu/cheats.md) |
 | System | [General](settings-menu/general.md) · [Companion](settings-menu/companion.md) · [Sound](settings-menu/sound.md) · [Advanced](settings-menu/advanced.md) |
 
-20 tabs, 333 setting rows. The Cheats tab shows the cheats of the installed cheat file and the Mods tab the installed
+21 tabs, 335 setting rows. The Cheats tab shows the cheats of the installed cheat file and the Mods tab the installed
 mods, so both depend on what is installed rather than on the source.
 
 Each tab has a page of its own, with its rows in menu order and the first sentence of each key's comment in

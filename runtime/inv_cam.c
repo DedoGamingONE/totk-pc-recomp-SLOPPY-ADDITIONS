@@ -14,6 +14,9 @@
 #include "inv_cam.h"
 
 #include <math.h>
+#include <stdatomic.h>
+#include "input_map.h"
+#include "armor_sets.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -569,7 +572,7 @@ void inv_cam_live(void) {
     static int set = -2;
     if (set == -2) set = rt_patch_set("inv_cam");
     if (set < 0) return;
-    int want = enabled();
+    int want = enabled() || cfg_bool("TOTK_ARMOR_BROWSER");
     if (rt_patch_enabled(set) != want) rt_patch_switch(set, want);
 }
 
@@ -637,6 +640,109 @@ static void armor_hover(Cpu *c) {
     S.armor_shot = armor_shot(c, cursor);
 }
 
+// The inventory camera stops ticking when the pouch closes. Expire the tab even
+// when the game leaves its last tab and cursor in memory.
+static _Atomic uint64_t armor_at;
+static _Atomic int rows_open, row_action;
+
+int inv_armor_tab(void) {
+    uint64_t at = atomic_load(&armor_at);
+    return at && plat_now_ns() - at < 250000000ull && cfg_bool("TOTK_ARMOR_BROWSER");
+}
+
+int inv_armor_rows(void) { return atomic_load(&rows_open) && inv_armor_tab(); }
+int inv_armor_action(void) { return atomic_exchange(&row_action, 0); }
+
+// The input poll owns edits. The renderer takes one snapshot per frame.
+static PlatMutex search_lock = PLAT_MUTEX_INIT;
+static char search[64];
+static int editing;
+
+int inv_armor_query(char out[64]) {
+    plat_mutex_lock(&search_lock);
+    memcpy(out, search, sizeof search);
+    int active = editing;
+    plat_mutex_unlock(&search_lock);
+    return active;
+}
+
+void inv_armor_keys(uint8_t *down) {
+    static uint8_t last[KEY_COUNT], consumed[KEY_COUNT];
+    int open = inv_armor_rows();
+    if (open) plat_mutex_lock(&search_lock);
+    int begin = open && (down[KEY_LCTRL] || down[KEY_RCTRL]) && down[KEY_F] && !last[KEY_F];
+    if (begin) editing = 1;
+    for (int k = 1; k < KEY_COUNT; k++) {
+        int fresh = down[k] && !last[k];
+        last[k] = down[k];
+        if (!down[k]) consumed[k] = 0;
+        if (open && editing && down[k]) {
+            consumed[k] = 1;
+            if (fresh && !begin) {
+                size_t n = strlen(search);
+                if (k == KEY_ENTER) editing = 0;
+                else if (k == KEY_BACKSPACE && n) search[n-1] = 0;
+                else if (k == KEY_DELETE) search[0] = 0;
+                else if (n+1 < sizeof search) {
+                    char c = k >= KEY_A && k <= KEY_Z ? 'a'+k-KEY_A :
+                             k >= KEY_0 && k <= KEY_9 ? '0'+k-KEY_0 : k == KEY_SPACE ? ' ' : 0;
+                    if (c) search[n] = c, search[n+1] = 0;
+                }
+            }
+        }
+        if (consumed[k]) down[k] = 0;
+    }
+    if (open) plat_mutex_unlock(&search_lock);
+}
+
+static void reset_search(void) {
+    plat_mutex_lock(&search_lock);
+    search[0] = 0;
+    editing = 0;
+    plat_mutex_unlock(&search_lock);
+}
+
+// Called under the input lock. Eat the closing button until release so it cannot
+// also close the inventory or confirm the item under the original cursor.
+void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
+    static uint64_t previous, held;
+    uint64_t raw = *buttons;
+    if (stick[1] > 16000) raw |= 1ull << B_UP;
+    if (stick[1] < -16000) raw |= 1ull << B_DOWN;
+    uint64_t press = raw & ~previous;
+    previous = raw;
+    held &= raw;
+    *buttons &= ~held;
+    int tab = inv_armor_tab(), open = atomic_load(&rows_open);
+    if (!tab || (press & ((1ull << B_L) | (1ull << B_R) | (1ull << B_PLUS) | (1ull << B_MINUS)))) {
+        if (open) reset_search();
+        atomic_store(&rows_open, 0);
+        atomic_store(&row_action, 0);
+        return;
+    }
+    if ((press & (1ull << B_STICK_R)) || (open && (press & (1ull << B_B)))) {
+        held |= raw & ((1ull << B_STICK_R) | (1ull << B_B) | (1ull << B_A));
+        *buttons &= ~held;
+        atomic_store(&row_action, 0);
+        reset_search();
+        atomic_store(&rows_open, !open);
+        if (!open) armor_sets_refresh();
+        rt_log("armor rows: %s", open ? "closed" : "opened");
+        return;
+    }
+    if (!open) return;
+    if (press & (1ull << B_ZL)) atomic_store(&row_action, -3);
+    else if (press & (1ull << B_ZR)) atomic_store(&row_action, 3);
+    else if (press & (1ull << B_Y)) reset_search();
+    else if (press & (1ull << B_UP)) atomic_store(&row_action, -1);
+    else if (press & (1ull << B_DOWN)) atomic_store(&row_action, 1);
+    else if (press & (1ull << B_LEFT)) atomic_store(&row_action, -7);
+    else if (press & (1ull << B_RIGHT)) atomic_store(&row_action, 7);
+    else if (press & (1ull << B_A)) atomic_store(&row_action, 2);
+    stick[0] = stick[1] = 0;
+    *buttons = 0;
+}
+
 #ifdef RT_PATCH_PAGE
 #define HOST_INV_CAM (RT_PATCH_PAGE + 0xd00)
 #define HOST_INV_PROJ (RT_PATCH_PAGE + 0xd10)
@@ -645,6 +751,14 @@ static void armor_hover(Cpu *c) {
 static void inv_cam_hook(Cpu *c) {
     uint64_t cam = c->x[19];
     c->x[8] = read_ptr(cam);
+    if (cfg_bool("TOTK_ARMOR_BROWSER")) {
+        uint64_t g = g_object();
+        int32_t tab, cursor;
+        int active = is_ptr(g) && read_guest(g + G_TAB, &tab, 4) && tab == TAB_ARMOR &&
+                     read_guest(g + G_CURSOR, &cursor, 4) && cursor >= 0;
+        if (active && !inv_armor_tab()) armor_sets_refresh();
+        atomic_store(&armor_at, active ? plat_now_ns() : 0);
+    }
     if (enabled()) {
         armor_hover(c);
         camera_step(cam);

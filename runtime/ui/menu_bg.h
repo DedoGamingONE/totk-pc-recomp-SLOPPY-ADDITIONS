@@ -19,3 +19,6 @@ int menu_bg_shown(void);
 const char *menu_bg_error(void);
 // Frees the texture; called before the Dear ImGui Vulkan back end shuts down (menu.cpp vk_down).
 void menu_bg_release(void);
+
+// Upload the inventory atlas on a catalog change or after the Vulkan backend restarts.
+VkDescriptorSet menu_icon_texture(const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed);

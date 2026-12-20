@@ -52,6 +52,7 @@ static const char *const known[] = {
     "AP_FIRST_US",
     "ARMOR_BACK_KEY",
     "ARMOR_BACK_PAD",
+    "ARMOR_BROWSER",
     "ARMOR_DEPTHS_Y",
     "ARMOR_NEXT_KEY",
     "ARMOR_NEXT_PAD",
@@ -427,6 +428,7 @@ static const char *const known[] = {
     "INPUT",
     "INPUT_RECORD",
     "INPUT_SCRIPT",
+    "INVENTORY_PLUS",
     "INV_CAM",
     "INV_CAM_AUTO",
     "INV_CAM_DEMO",
@@ -1185,6 +1187,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
+    {"ARMOR_BROWSER", "cheats"},
+    {"INVENTORY_PLUS", "cheats"},
     {"INV_CAM", "input"},
     {"INV_CAM_TRANSITION_MS", "input"},
     {"INV_CAM_AUTO", "input"},
@@ -1699,7 +1703,10 @@ static const CfgMeta metas[] = {
     {"CHEAT_ARROWS", "0", "0|1", LIVE},
     {"DREAM_HOME", "0", "0|1", RESTART},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
+    // Inventory+ (INVENTORY_MEMBERS below): one switch over the inventory options; on keeps each one's own value
+    {"INVENTORY_PLUS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
+    {"ARMOR_BROWSER", "0", "0|1", LIVE},
     {"ARMOR_SETS", "0", "0|1", LIVE},
     {"FULL_SET_BONUS", "0", "0|star1|any", RESTART},
     {"MAP_TRAVEL", "0", "0|1", LIVE},   // map_travel.c: left stick click + A on a map stamp or pin travels there
@@ -2371,7 +2378,27 @@ const CfgMeta *cfg_meta(const char *key) {
 
 const CfgMeta *cfg_meta_at(int i) { return i >= 0 && (size_t)i < sizeof metas / sizeof *metas ? &metas[i] : NULL; }
 
+// Inventory+ (the menu's Inventory+ page): the inventory options under one switch. With TOTK_INVENTORY_PLUS = 0 each
+// of them reads as off ("0", every member's off value), whatever totk.ini holds, so the features and their patch sets
+// stay vanilla while the player's own choices are kept for when the switch goes back on. cfg_get still returns the
+// stored value: the menu's rows show it.
+static const char *const INVENTORY_MEMBERS[] = {
+    PREFIX "INV_CAM",           PREFIX "DURABILITY_NUMBERS", PREFIX "FAST_QUICK_MENU",
+    PREFIX "ARMOR_BROWSER",
+    PREFIX "ARMOR_SETS",        PREFIX "FULL_SET_BONUS",     PREFIX "MUTE_POUCH_FULL_CUE",
+};
+
+int cfg_inventory_member(const char *name) {
+    for (size_t i = 0; i < sizeof INVENTORY_MEMBERS / sizeof *INVENTORY_MEMBERS; i++)
+        if (!strcasecmp(INVENTORY_MEMBERS[i], name)) return 1;
+    return 0;
+}
+
 const char *cfg_value(const char *name) {
+    if (cfg_inventory_member(name) && cfg_meta(name)) {
+        const char *m = cfg_get(PREFIX "INVENTORY_PLUS");
+        if (m && !strcmp(m, "0")) return "0";
+    }
     const char *e = cfg_get(name);
     if (e && *e) return e;
     const CfgMeta *m = cfg_meta(name);
