@@ -75,6 +75,20 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+## 1.7.3 — 2026-12-20
+
+In short: A reorganised 21-page menu adds Inventory+, Materials, Quality of life and Companion tabs, and Cel shading off stops popping in and flickering.
+
+Highlights:
+
+- **Inventory+** under *F1 › Play › Inventory+*: 50 saved outfits, nine quick slots and a browser for the armour you own.
+- **Materials** under *F1 › Graphics*: with Cel shading off, outfits and ZGW gear get cloth, leather, metal and fur looks.
+- **Quality of life and Companion tabs** return in a reorganised menu, with shortcuts to the Companion's map, saves and mods.
+- **Cel shading off** no longer pops objects in or flashes the lighting at each start, and hair loses its dark streaks.
+- **Armor sets** save outfits with pieces past the first 150 of ZGW's longer armour list.
+- **The Blood Moon loop is fixed** with ZGW's Zelda changes and no texture pack.
+- **The Companion** lists every checked Autobuild and opens the desktop's own file dialogs on Linux.
+
 - **Inventory+:** Adds *F1 › Play › Inventory+* with a master switch (off by default), 50 saved outfits and nine quick
   slots, an owned armour browser with in-memory icons, ZL/ZR single-slot views, projected outfit stats, favourites,
   Ctrl+F fuzzy search and an R3 overlay on the game's Armor tab.
