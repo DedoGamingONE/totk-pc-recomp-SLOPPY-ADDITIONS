@@ -75,6 +75,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Lulu Preset** adds automatic colour correction, soft bloom and limited sharpening in SDR.
+  Choose it under *F1 › Color & HDR › Color profile*. It also enables FXAA and sets SMAA to High.
+  You can adjust the black point, white balance, midtones, bloom and sharpening limit separately.
+
 ## 1.7.2 — 2026-12-20
 
 In short: Choose from eight colour presets, see more natural skin and hair with Cel shading off, and keep Link’s right arm sharp while gliding.

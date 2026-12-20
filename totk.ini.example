@@ -389,7 +389,7 @@
 # color_contrast = 100               # legacy: migrated to color_sdr_contrast
 # color_saturation = 100             # legacy: migrated to color_sdr_saturation
 # color_gamma = 1.0                  # legacy: migrated to color_sdr_gamma
-# color_preset = default
+# color_preset = default             # Last selected profile. Choose Lulu Preset in the SDR menu to apply it.
 # color_bypass = 0
 # Key or mouse button that toggles color_bypass live (A/B compare against vanilla without opening the menu): a key name
 # of the bind_ lines below, or none; while it is set it presses no button. Set on the Keybinds tab by pressing the key.
@@ -428,6 +428,16 @@
 # color_clarity = 0                  # 0 to 100 %
 # color_clarity_radius = 2.0         # 1.0 to 8.0 px
 # color_clarity_thresh = 5           # 0 to 20 %
+# color_clarity_limit = 18           # 1 to 18 %: the most clarity changes a pixel; lower avoids halos on strong edges
+# Automatic colour correction (SDR only): measured each frame and eased over color_auto_time seconds.
+# color_auto_black = 0               # 0 to 100 %: pulls the darkest colour to black (deeper, untinted shadows)
+# color_auto_white = 0               # 0 to 100 %: makes the brightest colour neutral (white balance)
+# color_auto_mid = 0                 # 0 to 100 %: removes the colour cast left in the midtones
+# color_auto_time = 0.5              # 0.1 to 5 s: how long the correction takes to follow a change of scene
+# Bloom (SDR only): a glow around bright parts, before the HUD, on top of the game's own bloom (scenery_bloom).
+# color_bloom = 0                    # 0 to 100 %: strength; 0 off
+# color_bloom_threshold = 33         # 0 to 100 %: brightness above which the picture glows
+# color_bloom_width = 30             # 5 to 60: spread in pixels of a 1080p picture
 # color_vignette = 0                 # 0 to 100 %: darker corners, as through a lens (SDR only)
 # color_grain = 0                    # 0 to 100 %: moving film grain (SDR only)
 # color_chromatic = 0                # 0 to 100 %: colour fringes toward the corners (SDR only)

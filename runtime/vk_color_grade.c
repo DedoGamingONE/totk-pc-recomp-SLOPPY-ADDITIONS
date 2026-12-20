@@ -27,6 +27,8 @@
 #include "cfg.h"
 #include "host.h"
 #include "platform/platform.h"
+#include "scene_auto_spv.h"
+#include "scene_bloom_blur_spv.h"
 #include "scene_grade_spv.h"
 #include "sdr_encode_spv.h"
 #include "sdr_tonemap_spv.h"
@@ -42,6 +44,7 @@
 #endif
 
 #define SLOTS 8
+#define UBO_SLOTS 64
 #define ALIAS_CACHE 4
 #define NVN_FMT_RGBA16F 0x71
 
@@ -66,7 +69,12 @@ typedef struct {
     char lut_name[128];
     float lut_strength;
     int lut_tetra;
-    float clarity_strength, clarity_radius, clarity_thresh;
+    float clarity_strength, clarity_radius, clarity_thresh, clarity_limit;
+    // Automatic colour correction (SDR v1): black, white and midtone strengths 0..1, and the time in seconds the
+    // correction takes to follow a change of the picture
+    float auto_black, auto_white, auto_mid, auto_time;
+    // Bloom (SDR v1): mix 0..1 (0 = off), brightness threshold 0..1, blur sigma in pixels at 1080 lines
+    float bloom_mix, bloom_thresh, bloom_width;
     // Film look (SDR v1): each 0..1, 0 = off
     float vignette, grain, chromatic;
     // Output & dither
@@ -171,6 +179,14 @@ static ColorSnap read_snap(void) {
             s->clarity_strength = clampf((float)cfg_double("TOTK_COLOR_CLARITY"), 0.0f, 100.0f) / 100.0f;
             s->clarity_radius = clampf((float)cfg_double("TOTK_COLOR_CLARITY_RADIUS"), 1.0f, 8.0f);
             s->clarity_thresh = clampf((float)cfg_double("TOTK_COLOR_CLARITY_THRESH"), 0.0f, 20.0f) / 100.0f;
+            s->clarity_limit = clampf((float)cfg_double("TOTK_COLOR_CLARITY_LIMIT"), 1.0f, 18.0f) / 100.0f;
+            s->auto_black = clampf((float)cfg_double("TOTK_COLOR_AUTO_BLACK"), 0.0f, 100.0f) / 100.0f;
+            s->auto_white = clampf((float)cfg_double("TOTK_COLOR_AUTO_WHITE"), 0.0f, 100.0f) / 100.0f;
+            s->auto_mid = clampf((float)cfg_double("TOTK_COLOR_AUTO_MID"), 0.0f, 100.0f) / 100.0f;
+            s->auto_time = clampf((float)cfg_double("TOTK_COLOR_AUTO_TIME"), 0.1f, 5.0f);
+            s->bloom_mix = clampf((float)cfg_double("TOTK_COLOR_BLOOM"), 0.0f, 100.0f) / 100.0f;
+            s->bloom_thresh = clampf((float)cfg_double("TOTK_COLOR_BLOOM_THRESHOLD"), 0.0f, 100.0f) / 100.0f;
+            s->bloom_width = clampf((float)cfg_double("TOTK_COLOR_BLOOM_WIDTH"), 5.0f, 60.0f);
             s->vignette = clampf((float)cfg_double("TOTK_COLOR_VIGNETTE"), 0.0f, 100.0f) / 100.0f;
             s->grain = clampf((float)cfg_double("TOTK_COLOR_GRAIN"), 0.0f, 100.0f) / 100.0f;
             s->chromatic = clampf((float)cfg_double("TOTK_COLOR_CHROMATIC"), 0.0f, 100.0f) / 100.0f;
@@ -185,7 +201,8 @@ static ColorSnap read_snap(void) {
                 s->sdr_vib != 0.0f || s->sdr_chroma != 1.0f || s->sdr_hue_rad != 0.0f || s->sdr_temp != 0.0f ||
                 s->sdr_tint != 0.0f || s->sdr_gr != 1.0f || s->sdr_gg != 1.0f || s->sdr_gb != 1.0f ||
                 s->sdr_mono != 0 || (s->lut_name[0] != 0 && s->lut_strength > 0.0f) ||
-                s->clarity_strength > 0.0f || s->vignette > 0.0f || s->grain > 0.0f || s->chromatic > 0.0f);
+                s->clarity_strength > 0.0f || s->vignette > 0.0f || s->grain > 0.0f || s->chromatic > 0.0f ||
+                s->auto_black > 0.0f || s->auto_white > 0.0f || s->auto_mid > 0.0f || s->bloom_mix > 0.0f);
 
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
@@ -320,12 +337,21 @@ typedef struct {
     float lut_dom[4];
     float lut_inv[4];
     float film[4];   // vignette, grain, chromatic aberration (each 0..1), the grain's frame number
+    float autoc[4];  // auto black, white, midtones (each 0..1), how far the measured state moves this frame
+    float bloom[4];  // bloom mix, threshold, blur sigma in bloom pixels, job (0 grade, 1 source, 2/3 blur H/V)
+    float extra[4];  // clarity limit, bloom image width and height, unused
 } GradeUBO;
 
 typedef struct {
     VkImage a_img, c_img;
     VmaAllocation a_alloc, c_alloc;
     VkImageView a_view, c_view;
+    // Bloom images at a quarter of the size, made the first time the bloom runs at this size: the bloom's source and
+    // the two passes of its blur ping-pong between them, the grade reads b[0]
+    VkImage b_img[2];
+    VmaAllocation b_alloc[2];
+    VkImageView b_view[2];
+    uint32_t bw, bh;
     struct { VkImageViewType vt; uint32_t swz; VkImageView view; } a_swz[32];
     int a_swz_n;
     uint32_t w, h;
@@ -338,8 +364,13 @@ static struct {
     PFN_vkCmdPushDescriptorSetKHR push;
     VkDescriptorSetLayout dsl;
     VkPipelineLayout layout;
-    VkPipeline grade_pipe;
+    VkPipeline grade_pipe, auto_pipe, blur_pipe;
     VkSampler lin_samp;
+
+    // The automatic colour correction's state (scene_auto.comp): four vec4, zeroed at the start, kept on the GPU
+    VkBuffer auto_buf;
+    VmaAllocation auto_alloc;
+    uint64_t auto_last_ns;
 
     // 16F alias A (replaces tonemap target) and scratch C (read input of Stage 2), cached by resolution so
     // mixed-size tonemap passes in one submission (e.g. DLSS world + 1080p inventory) do not reallocate or
@@ -353,7 +384,7 @@ static struct {
     const VkTexImage *tm_src;
     int alias_write, alias_read;
 
-    // Persistent host-visible GradeUBO ring (one slot per frame)
+    // Persistent host-visible GradeUBO ring: one slot per dispatch (up to five a frame), UBO_SLOTS deep
     VkBuffer ubo_buf;
     VmaAllocation ubo_alloc;
     uint8_t *ubo_ptr;
@@ -506,6 +537,10 @@ static void destroy_alias_slot(VkCtx *c, AliasSlot *s) {
     if (s->c_view) vkDestroyImageView(c->device, s->c_view, NULL);
     if (s->a_img) vmaDestroyImage(c->vma, s->a_img, s->a_alloc);
     if (s->c_img) vmaDestroyImage(c->vma, s->c_img, s->c_alloc);
+    for (int i = 0; i < 2; i++) {
+        if (s->b_view[i]) vkDestroyImageView(c->device, s->b_view[i], NULL);
+        if (s->b_img[i]) vmaDestroyImage(c->vma, s->b_img[i], s->b_alloc[i]);
+    }
     memset(s, 0, sizeof *s);
 }
 
@@ -518,6 +553,10 @@ static void defer_alias_slot(AliasSlot *s) {
     vk_defer_view(s->c_view);
     vk_defer_image(s->a_img, s->a_alloc);
     vk_defer_image(s->c_img, s->c_alloc);
+    for (int i = 0; i < 2; i++) {
+        if (s->b_view[i]) vk_defer_view(s->b_view[i]);
+        if (s->b_img[i]) vk_defer_image(s->b_img[i], s->b_alloc[i]);
+    }
     memset(s, 0, sizeof *s);
 }
 
@@ -543,18 +582,42 @@ static void free_alias(VkCtx *c) {
     sync_alias_cur();
 }
 
+static int make_pipe(VkCtx *c, const uint32_t *code, size_t size, VkPipeline *out) {
+    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = size, .pCode = code};
+    VkShaderModule m = VK_NULL_HANDLE;
+    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) {
+        rt_log("vk_color: Stage 2 shader module failed");
+        return 0;
+    }
+    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
+                                      .layout = G.layout};
+    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, out);
+    vkDestroyShaderModule(c->device, m, NULL);
+    if (r != VK_SUCCESS) {
+        rt_log("vk_color: Stage 2 compute pipeline failed (%d)", (int)r);
+        return 0;
+    }
+    return 1;
+}
+
 static int init_grade(VkCtx *c) {
     G.tried = 1;
     G.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding b[4] = {
+    // One layout for the grade, the auto colour measurement and the bloom blur: 0 source, 1 target, 2 3D LUT,
+    // 3 parameters, 4 auto colour state, 5 bloom image
+    VkDescriptorSetLayoutBinding b[6] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 3, .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 4, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 5, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
     };
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 4, .pBindings = b};
+                                           .bindingCount = 6, .pBindings = b};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
                                      .setLayoutCount = 1, .pSetLayouts = &G.dsl};
     VkSamplerCreateInfo si = {.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
@@ -563,28 +626,27 @@ static int init_grade(VkCtx *c) {
                               .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
                               .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
                               .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .maxLod = 0};
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-                                   .codeSize = sizeof scene_grade_spv, .pCode = scene_grade_spv};
-    VkShaderModule m = VK_NULL_HANDLE;
     if (!G.push || vkCreateDescriptorSetLayout(c->device, &dci, NULL, &G.dsl) != VK_SUCCESS ||
         vkCreatePipelineLayout(c->device, &li, NULL, &G.layout) != VK_SUCCESS ||
-        vkCreateSampler(c->device, &si, NULL, &G.lin_samp) != VK_SUCCESS ||
-        vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) {
+        vkCreateSampler(c->device, &si, NULL, &G.lin_samp) != VK_SUCCESS) {
         rt_log("vk_color: Stage 2 grade pipeline init failed");
         return 0;
     }
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = G.layout};
-    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, &G.grade_pipe);
-    vkDestroyShaderModule(c->device, m, NULL);
-    if (r != VK_SUCCESS) {
-        rt_log("vk_color: Stage 2 compute pipeline failed (%d)", (int)r);
+    if (!make_pipe(c, scene_grade_spv, sizeof scene_grade_spv, &G.grade_pipe) ||
+        !make_pipe(c, scene_auto_spv, sizeof scene_auto_spv, &G.auto_pipe) ||
+        !make_pipe(c, scene_bloom_blur_spv, sizeof scene_bloom_blur_spv, &G.blur_pipe))
         return 0;
-    }
-    // Persistent UBO ring (SLOTS * 256 bytes, minUniformBufferOffsetAlignment-safe)
-    VkBufferCreateInfo bci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = SLOTS * 256,
+    // The auto colour state, zeroed: valid = 0 until the first measurement
+    VkBufferCreateInfo abci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 64,
+                               .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
+    VmaAllocationCreateInfo aai = {.usage = VMA_MEMORY_USAGE_AUTO,
+                                   .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+    VmaAllocationInfo ainfo = {0};
+    if (vmaCreateBuffer(c->vma, &abci, &aai, &G.auto_buf, &G.auto_alloc, &ainfo) != VK_SUCCESS) return 0;
+    memset(ainfo.pMappedData, 0, 64);
+    vmaFlushAllocation(c->vma, G.auto_alloc, 0, 64);
+    // Persistent UBO ring (UBO_SLOTS * 256 bytes, minUniformBufferOffsetAlignment-safe)
+    VkBufferCreateInfo bci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = UBO_SLOTS * 256,
                               .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT};
     VmaAllocationCreateInfo bai = {.usage = VMA_MEMORY_USAGE_AUTO,
                                    .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
@@ -911,6 +973,75 @@ void vk_color_image_gone_vk(VkImage img) {
 
 // ---- Stage 2 Pre-HUD Compute Grade Execution (A -> C -> A)
 
+// The current size's two bloom images, a quarter of the picture each way, made on first use and kept with the size's
+// alias slot (destroyed with it).
+static int ensure_bloom(VkCtx *c) {
+    if (G.alias_cur < 0) return 0;
+    AliasSlot *sl = &G.alias[G.alias_cur];
+    if (sl->b_img[0]) return 1;
+    uint32_t bw = (sl->w + 3) / 4, bh = (sl->h + 3) / 4;
+    VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
+                            .format = VK_FORMAT_R16G16B16A16_SFLOAT, .extent = {bw, bh, 1}, .mipLevels = 1,
+                            .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                            .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT};
+    VmaAllocationCreateInfo vai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    VkCommandBuffer cb = VK_NULL_HANDLE;
+    for (int i = 0; i < 2; i++) {
+        if (vmaCreateImage(c->vma, &ii, &vai, &sl->b_img[i], &sl->b_alloc[i], NULL) != VK_SUCCESS) goto fail;
+        VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = sl->b_img[i],
+                                    .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = VK_FORMAT_R16G16B16A16_SFLOAT,
+                                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (vkCreateImageView(c->device, &vi, NULL, &sl->b_view[i]) != VK_SUCCESS) goto fail;
+    }
+    cb = vk_upload_begin();
+    for (int i = 0; i < 2; i++)
+        img_barrier(cb, sl->b_img[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                    VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+    vk_upload_end();
+    sl->bw = bw, sl->bh = bh;
+    rt_log("vk_color: allocated bloom images (%ux%u, RGBA16F, slot %d)", bw, bh, G.alias_cur);
+    return 1;
+fail:
+    for (int i = 0; i < 2; i++) {
+        if (sl->b_view[i]) vkDestroyImageView(c->device, sl->b_view[i], NULL);
+        if (sl->b_img[i]) vmaDestroyImage(c->vma, sl->b_img[i], sl->b_alloc[i]);
+        sl->b_view[i] = VK_NULL_HANDLE, sl->b_img[i] = VK_NULL_HANDLE, sl->b_alloc[i] = NULL;
+    }
+    return 0;
+}
+
+// Writes the parameters for one dispatch into the next ring slot and pushes the six descriptors.
+static void push_grade(VkCommandBuffer cb, VkCtx *c, const GradeUBO *u, VkImageView src, VkImageView dst,
+                       VkImageView lut, VkImageView bloom) {
+    uint32_t slot = G.ubo_slot++ % UBO_SLOTS;
+    memcpy(G.ubo_ptr + slot * 256, u, sizeof *u);
+    vmaFlushAllocation(c->vma, G.ubo_alloc, slot * 256, sizeof *u);
+    VkDescriptorImageInfo si = {G.lin_samp, src, VK_IMAGE_LAYOUT_GENERAL};
+    VkDescriptorImageInfo di = {VK_NULL_HANDLE, dst, VK_IMAGE_LAYOUT_GENERAL};
+    VkDescriptorImageInfo li = {G.lin_samp, lut, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorBufferInfo bi = {G.ubo_buf, slot * 256, sizeof *u};
+    VkDescriptorBufferInfo ai = {G.auto_buf, 0, 64};
+    VkDescriptorImageInfo bl = {G.lin_samp, bloom, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet w[6] = {
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &si},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &di},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &li},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .pBufferInfo = &bi},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &ai},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &bl},
+    };
+    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout, 0, 6, w);
+}
+
+// A compute-to-compute dependency on all memory (the auto colour buffer between frames and between its write and reads).
+static void cs_mem_barrier(VkCommandBuffer cb, VkAccessFlags2 src, VkAccessFlags2 dst) {
+    VkMemoryBarrier2 m = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                          .srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, .srcAccessMask = src,
+                          .dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, .dstAccessMask = dst};
+    VkDependencyInfo d = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &m};
+    vkCmdPipelineBarrier2(cb, &d);
+}
+
 // The colour grade's draw hook (vk_pass.c): at the game's tonemap draw in SDR, its target is swapped for the stand-in
 // (the pass ends and begins again with the stand-in resolved in its place), and the grade runs when that pass ends.
 int vk_color_grade_draw(VkExec *ex, VkFxDraw *d) {
@@ -971,13 +1102,16 @@ void vk_color_grade_exec(VkExec *ex) {
     img_barrier(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                 XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
 
-    // 4. Fill UBO slot and dispatch scene_grade.comp
-    uint32_t slot = G.ubo_slot++ % SLOTS;
+    // 4. Fill the parameters and dispatch: auto colour measurement, bloom source and blur, then scene_grade.comp
     GradeUBO u = {0};
+    int auto_on = s.auto_black > 0.0f || s.auto_white > 0.0f || s.auto_mid > 0.0f;
+    int bloom_on = s.bloom_mix > 0.0f && ensure_bloom(c);
+    const AliasSlot *sl = &G.alias[G.alias_cur];
     int lut_on = (G.lut_view != VK_NULL_HANDLE && G.lut_size >= 2 && s.lut_strength > 0.0f);
     u.size_flags[0] = (int32_t)G.aw;
     u.size_flags[1] = (int32_t)G.ah;
-    u.size_flags[2] = (lut_on ? 1 : 0) | (s.lut_tetra ? 2 : 0) | (s.sdr_mono ? 4 : 0) | (s.clarity_strength > 0.0f ? 8 : 0);
+    u.size_flags[2] = (lut_on ? 1 : 0) | (s.lut_tetra ? 2 : 0) | (s.sdr_mono ? 4 : 0) | (s.clarity_strength > 0.0f ? 8 : 0) |
+                      (auto_on ? 16 : 0) | (bloom_on ? 32 : 0);
     u.size_flags[3] = lut_on ? G.lut_size : 0;
     u.tone0[0] = s.sdr_black;      u.tone0[1] = s.sdr_white;
     u.tone0[2] = s.sdr_contrast;   u.tone0[3] = s.sdr_pivot;
@@ -997,22 +1131,65 @@ void vk_color_grade_exec(VkExec *ex) {
     u.lut_dom[3] = s.clarity_thresh;
     u.lut_inv[3] = s.sdr_chroma;   // OkLab chroma scale (scene_grade.comp step 7)
     u.film[0] = s.vignette, u.film[1] = s.grain, u.film[2] = s.chromatic;
-    u.film[3] = (float)(G.ubo_slot & 1023);   // one more each graded frame: the grain moves, also in a paused game
-    memcpy(G.ubo_ptr + slot * 256, &u, sizeof u);
-    vmaFlushAllocation(c->vma, G.ubo_alloc, slot * 256, sizeof u);
+    u.film[3] = (float)(G.ubo_slot & 1023);   // changes each graded frame: the grain moves, also in a paused game
+    u.autoc[0] = s.auto_black, u.autoc[1] = s.auto_white, u.autoc[2] = s.auto_mid;
+    u.bloom[0] = s.bloom_mix, u.bloom[1] = s.bloom_thresh;
+    u.bloom[2] = s.bloom_width * ((float)G.ah / 1080.0f) * 0.25f;   // the width is set at 1080 lines, the image is 1/4
+    u.extra[0] = s.clarity_limit;
+    u.extra[1] = (float)sl->bw, u.extra[2] = (float)sl->bh;
+    VkImageView lut = lut_on ? G.lut_view : G.dummy_lut_view;
 
-    VkDescriptorImageInfo si = {G.lin_samp, G.c_view, VK_IMAGE_LAYOUT_GENERAL};
-    VkDescriptorImageInfo di = {VK_NULL_HANDLE, G.a_view, VK_IMAGE_LAYOUT_GENERAL};
-    VkDescriptorImageInfo li = {G.lin_samp, lut_on ? G.lut_view : G.dummy_lut_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    VkDescriptorBufferInfo bi = {G.ubo_buf, slot * 256, sizeof u};
-    VkWriteDescriptorSet w[4] = {
-        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &si},
-        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &di},
-        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &li},
-        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .pBufferInfo = &bi},
-    };
+    if (auto_on) {
+        // How far the measured state moves toward this frame's: it covers 95 % of a change in auto_time seconds,
+        // whatever the frame rate (three time constants). The first frame after a pause of over half a second
+        // counts as half a second.
+        uint64_t now = plat_now_ns();
+        double dt = G.auto_last_ns ? (double)(now - G.auto_last_ns) * 1e-9 : 0.0;
+        G.auto_last_ns = now;
+        if (dt > 0.5) dt = 0.5;
+        GradeUBO ua = u;
+        ua.autoc[3] = (float)(1.0 - exp(-dt * 3.0 / s.auto_time));
+        cs_mem_barrier(cb, VK_ACCESS_2_SHADER_STORAGE_READ_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.auto_pipe);
+        push_grade(cb, c, &ua, G.c_view, G.a_view, lut, G.c_view);
+        vkCmdDispatch(cb, 1, 1, 1);
+        cs_mem_barrier(cb, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT);
+    }
+
+    if (bloom_on) {
+        // Source into b0, blur b0 -> b1 across, b1 -> b0 down; the grade reads b0. Each image waits for the reads of
+        // the step (or frame) before it ends before it is written again.
+        VkImage b0 = sl->b_img[0], b1 = sl->b_img[1];
+        VkImageView v0 = sl->b_view[0], v1 = sl->b_view[1];
+        uint32_t gx = (sl->bw + 7) / 8, gy = (sl->bh + 7) / 8;
+        GradeUBO ub = u;
+        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        ub.bloom[3] = 1.0f;
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.grade_pipe);
+        push_grade(cb, c, &ub, G.c_view, v0, lut, v1);
+        vkCmdDispatch(cb, gx, gy, 1);
+        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        img_barrier(cb, b1, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        ub.bloom[3] = 2.0f;
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.blur_pipe);
+        push_grade(cb, c, &ub, v0, v1, lut, v0);
+        vkCmdDispatch(cb, gx, gy, 1);
+        img_barrier(cb, b1, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        ub.bloom[3] = 3.0f;
+        push_grade(cb, c, &ub, v1, v0, lut, v1);
+        vkCmdDispatch(cb, gx, gy, 1);
+        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    }
+
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.grade_pipe);
-    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout, 0, 4, w);
+    push_grade(cb, c, &u, G.c_view, G.a_view, lut, bloom_on ? sl->b_view[0] : G.c_view);
     vkCmdDispatch(cb, (G.aw + 7) / 8, (G.ah + 7) / 8, 1);
 
     // 5. Barrier A (compute storage write -> SMAA or later upscale / HUD / sample reads)
@@ -1224,7 +1401,9 @@ static const char *const k_sdr_keys[] = {
     "COLOR_SDR_SATURATION", "COLOR_SDR_VIBRANCE", "COLOR_SDR_CHROMA", "COLOR_SDR_HUE", "COLOR_SDR_TEMP", "COLOR_SDR_TINT",
     "COLOR_SDR_GAIN_R", "COLOR_SDR_GAIN_G", "COLOR_SDR_GAIN_B", "COLOR_SDR_MONO",
     "COLOR_LUT", "COLOR_LUT_STRENGTH", "COLOR_LUT_INTERP",
-    "COLOR_CLARITY", "COLOR_CLARITY_RADIUS", "COLOR_CLARITY_THRESH",
+    "COLOR_CLARITY", "COLOR_CLARITY_RADIUS", "COLOR_CLARITY_THRESH", "COLOR_CLARITY_LIMIT",
+    "COLOR_AUTO_BLACK", "COLOR_AUTO_WHITE", "COLOR_AUTO_MID", "COLOR_AUTO_TIME",
+    "COLOR_BLOOM", "COLOR_BLOOM_THRESHOLD", "COLOR_BLOOM_WIDTH",
     "COLOR_VIGNETTE", "COLOR_GRAIN", "COLOR_CHROMATIC",
     "COLOR_BRIGHTNESS", "COLOR_CONTRAST", "COLOR_SATURATION", "COLOR_GAMMA",
 };
@@ -1271,6 +1450,25 @@ void vk_color_apply_builtin_preset(const char *name, int hdr_profile) {
             cfg_set("TOTK_COLOR_SDR_SCURVE", "30");
             cfg_set("TOTK_COLOR_SDR_SATURATION", "112");
             cfg_set("TOTK_COLOR_SDR_VIBRANCE", "15");
+        } else if (!strcmp(name, "lulu")) {
+            cfg_set("TOTK_COLOR_SDR_BLACK", "5.8");
+            cfg_set("TOTK_COLOR_SDR_WHITE", "96.4");
+            cfg_set("TOTK_COLOR_SDR_GAMMA", "1.43");
+            cfg_set("TOTK_COLOR_SDR_SATURATION", "61");
+            cfg_set("TOTK_COLOR_SDR_VIBRANCE", "18");
+            cfg_set("TOTK_COLOR_CLARITY", "57");
+            cfg_set("TOTK_COLOR_CLARITY_RADIUS", "1");
+            cfg_set("TOTK_COLOR_CLARITY_THRESH", "0");
+            cfg_set("TOTK_COLOR_CLARITY_LIMIT", "3.5");
+            cfg_set("TOTK_COLOR_AUTO_BLACK", "100");
+            cfg_set("TOTK_COLOR_AUTO_WHITE", "100");
+            cfg_set("TOTK_COLOR_AUTO_MID", "50");
+            cfg_set("TOTK_COLOR_AUTO_TIME", "0.5");
+            cfg_set("TOTK_COLOR_BLOOM", "50");
+            cfg_set("TOTK_COLOR_BLOOM_THRESHOLD", "33");
+            cfg_set("TOTK_COLOR_BLOOM_WIDTH", "30");
+            cfg_set("TOTK_FXAA", "1");
+            cfg_set("TOTK_SMAA", "high");
         }
     } else {
         if (!strcmp(name, "neutral")) {
@@ -1387,6 +1585,9 @@ void vk_color_grade_release(void) {
     if (G.lut_view) vkDestroyImageView(c->device, G.lut_view, NULL);
     if (G.lut_img) vmaDestroyImage(c->vma, G.lut_img, G.lut_alloc);
     if (G.grade_pipe) vkDestroyPipeline(c->device, G.grade_pipe, NULL);
+    if (G.auto_pipe) vkDestroyPipeline(c->device, G.auto_pipe, NULL);
+    if (G.blur_pipe) vkDestroyPipeline(c->device, G.blur_pipe, NULL);
+    if (G.auto_buf) vmaDestroyBuffer(c->vma, G.auto_buf, G.auto_alloc);
     if (G.lin_samp) vkDestroySampler(c->device, G.lin_samp, NULL);
     if (G.layout) vkDestroyPipelineLayout(c->device, G.layout, NULL);
     if (G.dsl) vkDestroyDescriptorSetLayout(c->device, G.dsl, NULL);

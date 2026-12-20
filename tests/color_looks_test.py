@@ -24,6 +24,11 @@ class ColorLooksTest(unittest.TestCase):
             self.assertTrue(all(0.0 <= float(v) <= 1.0 for r in rows for v in r))
             # each preset names its own LUT, which exists
             for p in presets:
+                # Switching from Lulu must clear its automatic corrections and bloom.
+                lines = p.read_text().splitlines()
+                for key in ('AUTO_BLACK', 'AUTO_WHITE', 'AUTO_MID', 'BLOOM'):
+                    self.assertIn(f'COLOR_{key} = 0', lines)
+                self.assertIn('COLOR_CLARITY_LIMIT = 18', lines)
                 lut = [l.split('=', 1)[1].strip() for l in p.read_text().splitlines() if l.startswith('COLOR_LUT =')]
                 self.assertTrue((dest / 'color-luts' / lut[0]).is_file(), p.name)
             # a preset the player saved over (no marker) is kept; a missing one comes back; --force rewrites all
