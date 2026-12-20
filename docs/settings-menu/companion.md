@@ -4,6 +4,8 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 
 [← previous tab](general.md) · [All tabs](../settings-menu.md) · [next tab →](sound.md)
 
+![Companion tab](../images/tabs/companion.png)
+
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Companion app** | | | | |

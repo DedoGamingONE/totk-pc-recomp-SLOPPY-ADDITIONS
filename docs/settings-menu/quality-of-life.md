@@ -4,6 +4,8 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
 [← previous tab](gameplay--saves.md) · [All tabs](../settings-menu.md) · [next tab →](controls.md)
 
+![Quality of life tab](../images/tabs/quality-of-life.png)
+
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Exploration** | | | | |
