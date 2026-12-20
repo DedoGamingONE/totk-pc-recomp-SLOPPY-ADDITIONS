@@ -788,7 +788,7 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *
     }
     size_t cap = ZSTD_compressBound(b.n);
     void *z = malloc(cap);
-    size_t zn = z ? ZSTD_compress(z, cap, b.p, b.n, 9) : 0;
+    size_t zn = z ? ZSTD_compress(z, cap, b.p, b.n, 1) : 0;
     free(b.p);
     if (!z || ZSTD_isError(zn)) {
         free(z);

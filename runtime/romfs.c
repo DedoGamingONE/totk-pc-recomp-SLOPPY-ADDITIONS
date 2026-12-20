@@ -332,10 +332,24 @@ bad:
 
 // ---- player mods (mods.c): every file under an enabled mod's RomFS root, by identity (no hash: a texture pack is
 // gigabytes and the player changes it at will; romfs_open still stops on a file that changed after the start)
-static uint32_t *folded;   // RomFS indices sorted by name ignoring ASCII case; built on the first mod path that misses
+static uint32_t *folded;   // open-addressing ASCII-case-folded hash table (entry index + 1); freed after mods_overlay_init
+static uint32_t folded_mask;
 
-static int folded_order(const void *a, const void *b) {
-    return strcasecmp(entry_name(entry(*(const uint32_t *)a)), entry_name(entry(*(const uint32_t *)b)));
+static inline uint8_t ascii_low(uint8_t c) { return c >= 'A' && c <= 'Z' ? (uint8_t)(c + 32) : c; }
+
+static uint32_t ascii_hash_ci(const char *s) {
+    uint32_t h = 2166136261u;
+    for (const uint8_t *p = (const uint8_t *)s; *p; p++) h = (h ^ ascii_low(*p)) * 16777619u;
+    return h;
+}
+
+static int ascii_eq_ci(const char *a, const char *b) {
+    const uint8_t *p = (const uint8_t *)a, *q = (const uint8_t *)b;
+    while (*p && *q) {
+        if (ascii_low(*p) != ascii_low(*q)) return 0;
+        p++, q++;
+    }
+    return *p == *q;
 }
 
 // The RomFS index of name, or of the RomFS path equal to it but for case (a mod made on Windows, where an emulator's
@@ -343,19 +357,26 @@ static int folded_order(const void *a, const void *b) {
 static uint64_t index_any_case(const char *name) {
     uint64_t i = lower(name);
     if (i < file_count && !strcmp(entry_name(entry(i)), name)) return i;
+    if (!file_count) return UINT64_MAX;
     if (!folded) {
-        folded = malloc(file_count * sizeof *folded);
+        uint64_t cap = 16;
+        while (cap < file_count * 2) cap <<= 1;
+        folded = calloc((size_t)cap, sizeof *folded);
         need(folded != NULL, "case-folded index");
-        for (uint64_t k = 0; k < file_count; k++) folded[k] = (uint32_t)k;
-        qsort(folded, file_count, sizeof *folded, folded_order);
+        folded_mask = (uint32_t)(cap - 1);
+        for (uint64_t k = 0; k < file_count; k++) {
+            uint32_t slot = ascii_hash_ci(entry_name(entry(k))) & folded_mask;
+            while (folded[slot]) slot = (slot + 1) & folded_mask;
+            folded[slot] = (uint32_t)k + 1;
+        }
     }
-    uint64_t lo = 0, hi = file_count;
-    while (lo < hi) {
-        uint64_t m = lo + (hi - lo) / 2;
-        if (strcasecmp(entry_name(entry(folded[m])), name) < 0) lo = m + 1;
-        else hi = m;
+    uint32_t slot = ascii_hash_ci(name) & folded_mask;
+    while (folded[slot]) {
+        uint64_t idx = (uint64_t)folded[slot] - 1;
+        if (ascii_eq_ci(entry_name(entry(idx)), name)) return idx;
+        slot = (slot + 1) & folded_mask;
     }
-    return lo < file_count && !strcasecmp(entry_name(entry(folded[lo])), name) ? folded[lo] : UINT64_MAX;
+    return UINT64_MAX;
 }
 
 static void overlay_push(Overlay o) {
@@ -676,6 +697,9 @@ static void mods_overlay_init(void) {
             mod_walk(k, mod_prio(n, k) + 2, m->patch, "");
     }
     texpack_yield(first);
+    free(folded);
+    folded = NULL;
+    folded_mask = 0;
 }
 
 static void mods_overlay_log(void) {
@@ -702,14 +726,14 @@ static int added_order(const void *a, const void *b) {
 
 // Number the added files in path order after the RomFS's own (file_count + k); overlay_contest left one per path.
 static void added_init(void) {
-    Overlay **list = NULL;
     for (size_t k = 0; k < noverlay; k++)
-        if (overlays[k].index == ADDED) {
-            list = realloc(list, (nadded + 1) * sizeof *list);
-            need(list != NULL, "added files");
-            list[nadded++] = &overlays[k];
-        }
+        if (overlays[k].index == ADDED) nadded++;
     if (!nadded) return;
+    Overlay **list = malloc(nadded * sizeof *list);
+    need(list != NULL, "added files");
+    size_t j = 0;
+    for (size_t k = 0; k < noverlay; k++)
+        if (overlays[k].index == ADDED) list[j++] = &overlays[k];
     qsort(list, nadded, sizeof *list, added_order);
     added = malloc(nadded * sizeof *added);
     need(added != NULL, "added files");

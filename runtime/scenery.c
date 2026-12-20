@@ -824,8 +824,9 @@ static int repack_with(const char *what, const void *in, size_t n, const void *z
     size_t cap = ZSTD_compressBound(rn), zn = 0;
     ZSTD_CCtx *cctx = ZSTD_createCCtx();
     if (cctx && (z = malloc(cap)))
-        zn = used < 0 ? ZSTD_compressCCtx(cctx, z, cap, raw, rn, 9)
-                      : ZSTD_compress_usingDict(cctx, z, cap, raw, rn, d.at[used], d.n[used], 9);
+        // Level 1: local overlay written to profile/ at start and decompressed seconds later.
+        zn = used < 0 ? ZSTD_compressCCtx(cctx, z, cap, raw, rn, 1)
+                      : ZSTD_compress_usingDict(cctx, z, cap, raw, rn, d.at[used], d.n[used], 1);
     ZSTD_freeCCtx(cctx);
     if (!z || !zn || ZSTD_isError(zn)) goto done;
     *out = z;
