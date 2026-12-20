@@ -341,7 +341,8 @@ int draw_distance_pack_build(const char *rel, int is_actor, const void *in, size
         goto done;
     }
 
-    cd = ZSTD_createCDict(dics + dic_at, dic_n, 15);
+    // Level 1: this is a local overlay written to profile/ at every start and decompressed seconds later.
+    cd = ZSTD_createCDict(dics + dic_at, dic_n, 1);
     size_t cap = ZSTD_compressBound((size_t)rn), zn = 0;
     ZSTD_CCtx *cctx = cd ? ZSTD_createCCtx() : NULL;
     if (cctx && (z = malloc(cap))) zn = ZSTD_compress_usingCDict(cctx, z, cap, raw, (size_t)rn, cd);
