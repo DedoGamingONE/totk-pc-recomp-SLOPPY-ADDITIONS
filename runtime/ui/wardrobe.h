@@ -47,7 +47,7 @@ inline std::vector<Group> group(const ArmorPouch &pouch, const ArmorPiece *piece
         it->items.push_back(i);
         it->search += std::string(" ") + actor + " " + pc.name + " " + pc.series;
         for (int j = 0; j < pc.nfx; j++) it->search += std::string(" ") + pc.fx[j];
-        int p = slot(actor);
+        int p = pc.slot_tag ? pc.slot_tag - 1 : slot(actor);
         if (p >= 0 && (it->best[p] < 0 || pc.rank > pieces[it->best[p]].rank)) it->best[p] = i;
     }
     std::sort(rows.begin(), rows.end(), [](const Group &a, const Group &b) { return a.title < b.title; });

@@ -36,6 +36,7 @@ static inline int armor_auto_offered(int when) {
 typedef struct {
     char name[ARMOR_TEXT];
     char series[32];        // the game's series word (Rito, Climb): pieces of one series make a set
+    int slot_tag;           // PouchSort armour slot plus one, zero when unverified
     int defense, rank;      // rank 1 is not upgraded, 2..5 are one to four stars
     int bonus;              // ActivateSetBonus: counts toward its series' set bonus (from two stars on in the game's data)
     int nfx;
@@ -73,10 +74,12 @@ typedef struct {
 int armor_pouch_capacity(void);
 typedef struct {
     char actor[ARMOR_POUCH_SIZE][ARMOR_ACTOR];
+    char worn[ARMOR_PARTS][ARMOR_ACTOR];
     int count, capacity;
 } ArmorPouch;
 
 const char *armor_profile(void);
+void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]);
 int armor_pouch_snapshot(ArmorPouch *out);
 int armor_sets_live(void);                       // the feature is on and the build has its patch set
 void armor_sets_state(ArmorState *out);          // a copy, from any thread

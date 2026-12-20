@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "armor_sets.h"
+#include "inv_cam.h"
 #include "cfg.h"
 #include "host.h"
 #include "input.h"
@@ -88,6 +89,15 @@ static char sets_path[1024];
 
 // requests for the main thread
 static ArmorPouch pouch;
+static char selected[ARMOR_PARTS][ARMOR_ACTOR];
+static _Atomic int pending_row;
+
+void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]) {
+    plat_mutex_lock(&lock);
+    memcpy(selected, names, sizeof selected);
+    atomic_store(&pending_row, 1);
+    plat_mutex_unlock(&lock);
+}
 static int pouch_ready;
 static _Atomic int browser, sets_enabled;
 static _Atomic int want_next, want_back, want_refresh = 1;
@@ -353,6 +363,7 @@ static void look(Cpu *c, const Ctx *x, int whole_list) {
     }
     plat_mutex_lock(&lock);
     memcpy(state.worn, worn, sizeof worn);
+    memcpy(pouch.worn, worn, sizeof worn);
     state.known = 1;
     if (whole_list && atomic_load(&browser)) {
         pouch.capacity = list_len;
@@ -618,15 +629,24 @@ static void host_frame(Cpu *c) {
     frame++;
     // while a change is landing the requests wait for the next frames
     int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0;
+    char row[ARMOR_PARTS][ARMOR_ACTOR];
+    int apply_row = 0;
     if (!job.active) {
+        if (atomic_load(&pending_row)) {
+            plat_mutex_lock(&lock);
+            memcpy(row, selected, sizeof row);
+            atomic_store(&pending_row, 0);
+            plat_mutex_unlock(&lock);
+            apply_row = inv_armor_rows();
+        }
         next = atomic_exchange(&want_next, 0), go_back = atomic_exchange(&want_back, 0);
         wear_d = atomic_exchange(&want_wear, -1), save_d = atomic_exchange(&want_save, -1);
         refresh = atomic_exchange(&want_refresh, 0);
-        if (!atomic_load(&sets_enabled)) {
+        if (apply_row || !atomic_load(&sets_enabled)) {
             next = go_back = 0;
             wear_d = save_d = -1;
         } else places = !(frame % 15) && (place.set >= 0 || any_auto());
-        if (!next && !go_back && wear_d < 0 && save_d < 0 && !refresh && !places) return;
+        if (!apply_row && !next && !go_back && wear_d < 0 && save_d < 0 && !refresh && !places) return;
     }
     uint64_t keep[19];   // the loop's next instructions still use x8 and the others
     memcpy(keep, c->x, sizeof keep);
@@ -638,7 +658,8 @@ static void host_frame(Cpu *c) {
             // GameData answers on the title screen too, with no outfit: the inventory is read once a save is loaded
             if (refresh && frame_step_world_us() < 0) atomic_store(&want_refresh, 1);
             else if (refresh) look(c, &x, 1);
-            if (save_d >= 0) save_set(c, &x, save_d);
+            if (apply_row && frame_step_world_us() >= 0) wear(c, &x, row, "inventory row");
+            else if (save_d >= 0) save_set(c, &x, save_d);
             if (wear_d >= 0) wear_set(c, &x, wear_d);
             if (next) {
                 int d = next_set();
@@ -722,6 +743,7 @@ __attribute__((constructor)) static void armor_sets_register(void) {
 
 #else
 
+void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]) { (void)names; }
 const char *armor_profile(void) { return ""; }
 int armor_pouch_snapshot(ArmorPouch *out) { (void)out; return 0; }
 int armor_sets_live(void) { return 0; }

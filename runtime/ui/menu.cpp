@@ -3528,6 +3528,7 @@ static bool prepare_armor_browser(void) {
         if (!plat_thread_spawn(read_armor, nullptr, "armor browser", 0)) read_armor(nullptr);
         return false;
     }
+    memcpy(catalog.worn, latest.worn, sizeof catalog.worn);
     if (rebuild) {
         armor_groups = wardrobe::group(catalog, pieces);
         for (auto &g : armor_groups) {
@@ -5323,6 +5324,107 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 240), text);
 }
 
+// The grouped view covers the pouch grid and leaves the game's model visible.
+static void armor_tab_draw(const MenuTarget *t) {
+    if (!inv_armor_tab()) return;
+    bool ready = prepare_armor_browser();
+    auto *dl = ImGui::GetForegroundDrawList();
+    const float s = fminf(t->width / 1920.f, t->height / 1080.f);
+    const float x = (t->width - 1920*s)*.5f, y = (t->height - 1080*s)*.5f;
+    auto pos = [&](float a, float b) { return ImVec2(x+a*s, y+b*s); };
+    const ImU32 bg = IM_COL32(16, 29, 34, 255), gold = IM_COL32(253, 218, 136, 255);
+    const ImU32 white = IM_COL32(242, 244, 230, 255), muted = IM_COL32(158, 182, 180, 255);
+    auto label = [&](float a, float b, float fs, ImU32 color, const char *str, float width) {
+        ImFont *font = ImGui::GetFont();
+        float size = fs*s;
+        float w = font->CalcTextSizeA(size, FLT_MAX, 0, str).x;
+        if (w > width*s) size *= fmaxf(.68f, width*s/w);
+        dl->PushClipRect(pos(a,b), pos(a+width,b+fs+5), true);
+        dl->AddText(font, size, pos(a,b), color, str);
+        dl->PopClipRect();
+    };
+    if (!inv_armor_rows()) {
+        dl->AddRectFilled(pos(74,1019), pos(340,1073), bg, 12*s);
+        label(94,1031,27,gold,menu_text(UI_MENU_WARDROBE_OPEN),230);
+        return;
+    }
+    dl->AddRectFilled(pos(48,124), pos(1000,1010), bg, 24*s);
+    label(80,169,36,white,menu_text(UI_MENU_ARMOR_SETS),500);
+    dl->AddRectFilled(pos(0,1010), pos(1920,1080), IM_COL32(16,29,34,255));
+    label(80,1031,27,gold,menu_text(UI_MENU_WARDROBE_NAV),1000);
+    label(1190,1031,27,gold,menu_text(UI_MENU_WARDROBE_KEYS),675);
+    label(80,952,24,muted,menu_text(UI_MENU_WARDROBE_GOLD),905);
+    int action = inv_armor_action();
+    if (!ready || armor_groups.empty()) {
+        label(80,286,26,muted,ready ? menu_text(UI_MENU_WARDROBE_EMPTY) : menu_text(UI_MENU_WARDROBE_READ),850);
+        return;
+    }
+    static int pick;
+    int n = (int)armor_groups.size();
+    if (pick >= n) pick = 0;
+    if (action == 1 || action == -1) pick = (pick + n + action) % n;
+    if (action == 7 || action == -7) pick = std::clamp(pick + action, 0, n-1);
+    char status[96];
+    snprintf(status, sizeof status, menu_text(UI_MENU_WARDROBE_POSITION), catalog.count, catalog.capacity, pick+1, n);
+    label(625,176,25,muted,status,350);
+    const char *slots[] = {menu_text(UI_MENU_WARDROBE_HEAD), menu_text(UI_MENU_WARDROBE_BODY), menu_text(UI_MENU_WARDROBE_LEGS)};
+    // Draw the three slot symbols in the same order as the game equipment indices.
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        float a = 340+218*p;
+        label(a+39,231,23,muted,slots[p],162);
+        if (p == ARMOR_HEAD) {
+            dl->AddCircleFilled(pos(a+13,242),12*s,gold);
+            dl->AddRectFilled(pos(a+5,242),pos(a+21,256),bg,3*s);
+            dl->AddRectFilled(pos(a+12,241),pos(a+15,250),gold);
+        } else if (p == ARMOR_UPPER) {
+            dl->AddRectFilled(pos(a+6,231),pos(a+22,255),gold,2*s);
+            dl->AddRectFilled(pos(a,231),pos(a+28,241),gold,3*s);
+            dl->AddCircleFilled(pos(a+14,231),5*s,bg);
+        } else {
+            dl->AddRectFilled(pos(a+3,231),pos(a+25,255),gold,2*s);
+            dl->AddTriangleFilled(pos(a+14,239),pos(a+10,256),pos(a+18,256),bg);
+        }
+    }
+    int first = std::max(0, std::min(pick-3, n-7));
+    for (int i = first; i < n && i < first+7; i++) {
+        const auto &g = armor_groups[i];
+        float top = 272+94*(i-first);
+        dl->AddRectFilled(pos(68,top),pos(982,top+86), i == pick ? IM_COL32(40,78,78,255) : IM_COL32(27,45,51,255),10*s);
+        if (i == pick) dl->AddRect(pos(68,top),pos(982,top+86),gold,10*s,0,2*s);
+        label(85,top+29,25,i == pick ? gold : white,g.title.c_str(),232);
+        for (int p = 0; p < ARMOR_PARTS; p++) {
+            int k = g.best[p];
+            float left = 340+218*p;
+            bool worn = k >= 0 && !strcmp(catalog.worn[p], catalog.actor[k]);
+            if (worn) dl->AddCircleFilled(pos(left+175,top+58),6*s,gold);
+            label(left,top+16,23,worn ? gold : k < 0 ? muted : white,k < 0 ? "-" : pieces[k].name,204);
+            if (k >= 0 && pieces[k].defense >= 0) {
+                char stat[48];
+                snprintf(stat,sizeof stat,menu_text(UI_MENU_ARMOR_DEFENSE),pieces[k].defense);
+                label(left,top+48,19,muted,stat,204);
+            }
+        }
+    }
+    // The game's description still belongs to the underlying grid cursor.
+    ArmorSetState selected = {};
+    int verified = 0;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        int k = armor_groups[pick].best[p];
+        if (k < 0 || pieces[k].slot_tag != p + 1) continue;
+        memcpy(selected.set.actor[p], catalog.actor[k], ARMOR_ACTOR);
+        verified++;
+    }
+    dl->AddRectFilled(pos(1030,720),pos(1860,1010),bg,20*s);
+    label(1060,750,33,gold,armor_groups[pick].title.c_str(),765);
+    char summary[512];
+    armor_summary(&selected,summary,sizeof summary);
+    label(1060,812,27,white,summary,765);
+    label(1060,878,24,muted,verified == 3 ? menu_text(UI_MENU_WARDROBE_ALL) :
+          verified ? menu_text(UI_MENU_WARDROBE_PARTIAL) : menu_text(UI_MENU_WARDROBE_GRID),765);
+    label(1060,931,24,gold,verified ? menu_text(UI_MENU_WARDROBE_WEAR) : menu_text(UI_MENU_WARDROBE_BACK),765);
+    if (action == 2 && verified) armor_pouch_wear(selected.set.actor);
+}
+
 // ---- the armor sets' list (armor_sets.c): for ARMOR_SHOW_NS after a set goes on, at the right edge of the picture,
 // every saved set with its defense, effects and set bonus; the one Link wears now is lit, and pieces no longer in the
 // inventory are named in the warning colour. Only the quick sets (and the worn set): the others are worn from the menu.
@@ -5566,7 +5668,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live()) {
+        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() && !inv_armor_tab()) {
             return 0;
         }
     }
@@ -5639,7 +5741,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     perf_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
-    armor_overlay_draw(t, scale);
+    if (!open && inv_armor_tab()) armor_tab_draw(t);
+    else armor_overlay_draw(t, scale);
     coords_draw(scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0) | folders_wait;

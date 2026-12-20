@@ -289,6 +289,57 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
     return found;
 }
 
+// RSDB stores three path strings per actor and one bit per tag, packed across
+// row boundaries. Keep only the slots needed for equipment. Called under lock.
+static int armor_slot_tag(const char *actor) {
+    typedef struct { char actor[ARMOR_ACTOR]; int slot; } Entry;
+    static Entry *entries;
+    static int count, loaded;
+    if (!loaded) {
+        loaded = 1;
+        size_t n = 0;
+        uint8_t *file = romfs_read_plain(rt_game_version == 143 ? "RSDB/Tag.Product.143.rstbl.byml.zs"
+                                                               : "RSDB/Tag.Product.121.rstbl.byml.zs", &n);
+        Byml b;
+        uint8_t type;
+        uint32_t paths, tags, bits, v;
+        if (file && byml_open(&b, file, n) &&
+            byml_get(&b,b.root,"PathList",&type,&paths) && type == BY_ARRAY && paths <= n-4 &&
+            byml_get(&b,b.root,"TagList",&type,&tags) && type == BY_ARRAY && tags <= n-4 &&
+            byml_get(&b,b.root,"BitTable",&type,&bits) && type == 0xa1 && bits <= n-4) {
+            uint32_t rows = byml_u24(&b,file+paths+1)/3, cols = byml_u24(&b,file+tags+1);
+            uint32_t bytes = byml_u32(&b,file+bits);
+            const char *names[] = {"PouchSort_Armor_Head", "PouchSort_Armor_Upper", "PouchSort_Armor_Lower"};
+            int index[ARMOR_PARTS] = {-1,-1,-1};
+            for (uint32_t j = 0; byml_at(&b,tags,j,&type,&v); j++) {
+                const char *tag = type == BY_STR ? byml_table(&b,b.strings,v) : NULL;
+                for (int p = 0; tag && p < ARMOR_PARTS; p++)
+                    if (!strcmp(tag,names[p])) index[p] = (int)j;
+            }
+            if (bytes <= n-bits-4 && (uint64_t)rows*cols <= (uint64_t)bytes*8 && rows <= n/12)
+                entries = calloc(rows,sizeof *entries);
+            for (uint32_t i = 0; entries && i < rows; i++) {
+                int slot = 0;
+                for (int p = 0; p < ARMOR_PARTS; p++) {
+                    if (index[p] < 0) continue;
+                    size_t bit = (size_t)i*cols + index[p];
+                    if (file[bits+4+bit/8] & (1u << (bit%8))) slot = slot ? -1 : p+1;
+                }
+                if (slot <= 0 || !byml_at(&b,paths,i*3+1,&type,&v) || type != BY_STR) continue;
+                const char *name = byml_table(&b,b.strings,v);
+                if (!name || strlen(name) >= ARMOR_ACTOR) continue;
+                strcpy(entries[count].actor,name);
+                entries[count++].slot = slot;
+            }
+        }
+        free(file);
+        rt_log("armor browser: %d tagged pieces", count);
+    }
+    for (int i = 0; i < count; i++)
+        if (!strcmp(entries[i].actor,actor)) return entries[i].slot;
+    return 0;
+}
+
 int armor_piece(const char *actor, ArmorPiece *out) {
     memset(out, 0, sizeof *out);
     if (!actor || !*actor) return 0;
@@ -308,6 +359,7 @@ int armor_piece(const char *actor, ArmorPiece *out) {
         }
     ArmorPiece pc = {0};
     int found = piece_read(actor, &pc);
+    pc.slot_tag = armor_slot_tag(actor);
     const char *name = name_of(actor);
     snprintf(pc.name, sizeof pc.name, "%s", name && *name ? name : actor);
     Known *grown = realloc(known, (size_t)(nknown + 1) * sizeof *known);

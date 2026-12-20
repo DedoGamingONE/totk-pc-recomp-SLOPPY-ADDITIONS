@@ -1,5 +1,6 @@
 // Inventory camera: shots on the inventory Link's bones with smooth transitions (runtime/inv_cam.c).
 #pragma once
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -7,6 +8,10 @@ extern "C" {
 
 // 1 when this build has the inventory camera's patch sites (game 1.2.1 and 1.4.3).
 int inv_cam_available(void);
+int inv_armor_tab(void);
+int inv_armor_rows(void);
+int inv_armor_action(void);
+void inv_armor_input(uint64_t *buttons, int32_t stick[2]);
 // Follows TOTK_INV_CAM: switches the patch set on or off. Called when the settings change (frame_rate.c).
 void inv_cam_live(void);
 

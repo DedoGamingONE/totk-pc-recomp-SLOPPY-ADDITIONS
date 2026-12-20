@@ -24,6 +24,10 @@ int main() {
     assert(rows.size() == 1 && !rows[0].complete());
     assert(rows[0].best[ARMOR_HEAD] == 1 && rows[0].items.size() == 4);
     assert(wardrobe::fold(rows[0].search).find("climbspeedup") != std::string::npos);
+    pieces[3].slot_tag = ARMOR_LOWER + 1;
+    rows = wardrobe::group(pouch, pieces);
+    assert(rows[0].complete() && rows[0].best[ARMOR_LOWER] == 3);
+    pieces[3].slot_tag = 0;
     add("A_Lower", "Climb");
     add("Mask", "");
     add("Mask", "");
