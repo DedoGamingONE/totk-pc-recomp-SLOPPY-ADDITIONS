@@ -40,13 +40,14 @@ class MaterialIndex(unittest.TestCase):
             data = texture(64, 64, 2, [(0, 0, b"\x01" * 4096 + tail * 12288), (0, 1, bytes(4096))], code=0x0A01)
             self.assertEqual(index.content_id(data), (0xF63ADEC00292E4B7, 64, 64, 0x0A01))
 
-    def test_single_mip_textures_get_an_id_from_mip_zero_prefix(self):
+    def test_single_mip_textures_stride_sample_across_mip_zero(self):
         small = texture(32, 16, 1, [(0, 0, b"\x03" * 512)])
         self.assertEqual(index.content_id(small), (0x2C8F6BCF771DABC7, 32, 16, 0x0901))
         large_a = texture(512, 1024, 1, [(0, 0, b"\x01" * 4096 + b"\xAA" * 12288)])
         large_b = texture(512, 1024, 1, [(0, 0, b"\x01" * 4096 + b"\xBB" * 12288)])
         self.assertIsNotNone(index.content_id(large_a))
-        self.assertEqual(index.content_id(large_a), index.content_id(large_b))
+        self.assertIsNotNone(index.content_id(large_b))
+        self.assertNotEqual(index.content_id(large_a), index.content_id(large_b))
 
     def test_no_id_without_a_small_enough_level_when_mipped(self):
         self.assertIsNone(index.content_id(texture(256, 64, 2, [(0, 0, bytes(16384)), (0, 1, bytes(4096))])))

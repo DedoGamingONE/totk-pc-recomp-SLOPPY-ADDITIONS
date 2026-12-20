@@ -47,13 +47,17 @@ def _surface(frame: bytes) -> bytes:
     return zstd.ZstdDecompressor().decompress(frame, max_output_size=MAX_MIP)
 
 
-def _surface_prefix(frame: bytes, limit: int = 4096) -> bytes:
-    """Decode only the first limit bytes of a single-mip frame (which can be megabytes uncompressed)."""
+def _surface_full(frame: bytes, limit: int = 32 * 1024 * 1024) -> bytes:
+    """Decode a complete single-mip frame so stride-sampled hashing matches vk_texture.c content_id_of."""
     if sys.version_info >= (3, 14):
         decoder = zstd.ZstdDecompressor()
-        return decoder.decompress(frame, max_length=limit)
-    with zstd.ZstdDecompressor().stream_reader(io.BytesIO(frame)) as r:
-        return r.read(limit)
+        data = decoder.decompress(frame, max_length=limit + 1)
+        if not decoder.eof or len(data) > limit:
+            raise ValueError("incomplete or oversized single-mip surface")
+        return data
+    if zstd.frame_content_size(frame) > limit:
+        raise ValueError("oversized single-mip surface")
+    return zstd.ZstdDecompressor().decompress(frame, max_output_size=limit)
 
 
 def content_id(data: bytes) -> tuple[int, int, int, int] | None:
@@ -99,13 +103,21 @@ def _read_id(src: BinaryIO) -> tuple[int, int, int, int] | None:
         return None
     src.seek(offset)
     frame = src.read(size)
-    surface = _surface(frame)[:4096] if mips >= 2 else _surface_prefix(frame, 4096)
+    surface = _surface(frame)[:4096] if mips >= 2 else _surface_full(frame)
     if not surface:
         return None
+    total = len(surface)
+    n_hashed = min(total, 4096)
     hsh = FNV_BASIS
-    for b in surface:
-        hsh = (hsh ^ b) * FNV_PRIME & MASK
-    for v in (w, h, len(surface)):
+    if mips == 1 and total > 4096:
+        for s in range(64):
+            base = (s * (total - 64)) // 63
+            for b in surface[base:base + 64]:
+                hsh = (hsh ^ b) * FNV_PRIME & MASK
+    else:
+        for b in surface[:n_hashed]:
+            hsh = (hsh ^ b) * FNV_PRIME & MASK
+    for v in (w, h, n_hashed):
         hsh = (hsh ^ v) * FNV_PRIME & MASK
     return hsh or 1, width, height, code
 
