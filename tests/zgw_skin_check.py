@@ -536,6 +536,38 @@ class FaceModels(unittest.TestCase):
 
 
 class MaterialMaps(unittest.TestCase):
+    def test_hylian_clasp_buckles_and_gloves(self):
+        import zgw_outfit_maps as outfits
+        cases = {
+            # Metal fittings and adjacent fabric or leather on the same UV sheet.
+            'Armor_1152_Mant_Alb': (1, [(267, 25), (300, 85), (480, 40), (480, 95)], [(400, 180)]),
+            'Armor_001_Belt_A_Alb': (2, [(201, 140), (400, 240)], [(140, 180), (245, 280)]),
+            'Armor_001_Belt_B_Alb': (2, [(323, 135), (450, 66)], [(85, 250)]),
+            'Armor_001_Belt_C_Alb': (2, [(248, 145), (264, 320), (435, 460)], [(180, 268)]),
+            'Armor_001_Upper_Alb': (2, [(103, 375), (141, 369), (125, 342)], [(120, 375), (183, 395), (388, 461)]),
+        }
+        for base, (kind, fittings, backing) in cases.items():
+            px = outfits.hylian_map(base)
+            for x, y in fittings + backing:
+                self.assertEqual(px[y, x, 0], round(kind * 255 / 31), (base, x, y))
+                self.assertEqual(px[y, x, 3], 0 if (x, y) in fittings else 255, (base, x, y))
+
+    def test_hylian_cutouts_ship_with_matching_metal_marks(self):
+        from tests.matl_index_check import texture
+        import zgw_outfit_maps as outfits
+        with tempfile.TemporaryDirectory() as folder:
+            src = Path(folder)
+            out = src / 'maps'
+            for i, base in enumerate(outfits.HYLIAN_HARDWARE):
+                for dye in range(2):
+                    data = texture(32, 16, 1, [(0, 0, bytes([2*i + dye + 1]) * 512)])
+                    (src / f'{base}.{dye}.txtg').write_bytes(data)
+            stats = outfits.make([src], out)
+            self.assertEqual(stats['map_ids'], 2 * len(outfits.HYLIAN_HARDWARE))
+            ids = {line.split()[0] for line in (out / 'zgw-outfits.maps').read_text().splitlines()[1:]}
+            marks = set((out / 'zgw-outfits.marks').read_text().splitlines()[1:])
+            self.assertEqual(marks, {f'{cid} metal 4' for cid in ids})
+
     def test_gerudo_trim_and_shoes(self):
         import zgw_outfit_maps as outfits
         alb = np.full((512, 512, 3), [25, 23, 25], dtype=np.float32)

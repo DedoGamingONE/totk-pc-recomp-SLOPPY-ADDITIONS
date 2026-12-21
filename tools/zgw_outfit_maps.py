@@ -395,6 +395,46 @@ def build_map(base_kind: str, regions: list[tuple[list[tuple[float, float]], str
     return px
 
 
+# Hardware islands in the 512-square UV layout. Each box includes the bevel and the
+# back faces, which the painted specular masks often omit. Coordinates are x0, y0, x1, y1.
+HYLIAN_HARDWARE = {
+    # CapeBTie (both ends and the twisted centre), both cape tips, and their side faces.
+    'Armor_1152_Mant_Alb': [(248, 0, 353, 100), (449, 16, 509, 122)],
+    # Waist buckle and tongue. BeltC shares the sheet below the buckle.
+    'Armor_001_Belt_A_Alb': [(180, 0, 225, 170), (230, 0, 506, 250)],
+    # Chest harness buckle, rivets and pin.
+    'Armor_001_Belt_B_Alb': [(251, 0, 379, 165), (386, 0, 500, 101), (392, 118, 418, 158)],
+    # Lower belt buckle, twin pins and side fittings.
+    'Armor_001_Belt_C_Alb': [(242, 0, 512, 377), (351, 381, 512, 480)],
+    # Cuff rims and fasteners. The glove and the straps crossing each cuff are leather.
+    'Armor_001_Upper_Alb': [(96, 334, 148, 417)],
+}
+
+
+def hylian_map(base: str) -> np.ndarray:
+    # Preserve the tunic's chainmail and the original cloth/leather boundaries. The
+    # specular texture marks most of the wrist as metal, so use the model layout here.
+    px = build_map(base_kind_of(base), OUTFIT_REGIONS.get(base, []), None)
+    metal = px[..., 0] == round(KIND_ID['metal'] * 255 / 31)
+    for x0, y0, x1, y1 in HYLIAN_HARDWARE[base]:
+        metal[y0:y1, x0:x1] = True
+    if base == 'Armor_001_Upper_Alb':
+        # Recessed leather panel inside the raised rim of both wrist guards.
+        inset = [(114, 345), (124, 345), (136, 347), (134, 361), (133, 376),
+                 (135, 388), (137, 403), (125, 406), (115, 405), (108, 389),
+                 (105, 376), (108, 360)]
+        metal[_fill_poly([(x / 512, y / 512) for x, y in inset])] = False
+
+    # As in gerudo_map, alpha selects a flat metal mark. Interpolating kind IDs
+    # directly would produce a thin silk band between leather and the buckle.
+    # Use the surrounding material under the cutout too, including the leather
+    # beneath the wrist hardware, so filtering keeps the visible strap leather.
+    backing = 'cloth' if base == 'Armor_1152_Mant_Alb' else 'leather'
+    px[..., 0][metal] = round(KIND_ID[backing] * 255 / 31)
+    px[..., 3] = np.where(metal, 0, 255)
+    return px
+
+
 # The undyed Gerudo textures separate gold from the dark fabric and coloured inlays.
 # Reuse that mask across dyes, so yellow dye cannot turn a skirt into metal.
 GERUDO_TRIM = {'Armor_115_Cloth_Alb', 'Armor_115_Accs_Alb'}
@@ -464,12 +504,12 @@ def make(tex_dirs: list[Path], out: Path) -> dict[str, int]:
             continue
 
         spm_path = by_name.get(base[:-4] + '_Spm.txtg')
-        spm2 = read_spm2(spm_path) if spm_path else None
+        spm2 = read_spm2(spm_path) if spm_path and base not in HYLIAN_HARDWARE else None
         regions = OUTFIT_REGIONS.get(base, [])
 
         undyed = by_name.get(base + '.0.txtg') if base in GERUDO_TRIM else None
         trim = _read_alb(undyed, MAP_N) if undyed else None
-        use_map = bool(regions) or trim is not None
+        use_map = bool(regions) or trim is not None or base in HYLIAN_HARDWARE
         if spm2 is not None:
             metal_frac = float((spm2[1] > 128).mean())
             if metal_frac >= 0.95:
@@ -493,7 +533,11 @@ def make(tex_dirs: list[Path], out: Path) -> dict[str, int]:
 
         if use_map:
             tga_name = f'outfit-{base[:-4]}.tga'
-            if trim is not None:
+            if base in HYLIAN_HARDWARE:
+                pixels = hylian_map(base)
+                # A brushed finish keeps the small buckles readable in shadow.
+                mark_lines.extend(f'{cid} metal 4' for cid in ids)
+            elif trim is not None:
                 pixels = gerudo_map(base, trim)
                 mark_lines.extend(f'{cid} metal 0' for cid in ids)
             else:
