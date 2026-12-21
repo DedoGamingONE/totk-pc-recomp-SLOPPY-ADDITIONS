@@ -1064,6 +1064,7 @@
 # freecam_path_loop = 0             # 0 or 1
 # freecam_path_ease = 1             # 0 or 1
 # dof_enable = off                  # off, freecam, always (pre-tonemap HDR Bokeh Depth of Field)
+# dof_style = disc                  # disc, gaussian, hex, anamorphic, ring (bokeh blur style)
 # dof_focus_mode = auto             # auto (center auto-focus), manual
 # dof_focus_dist = 8                # 0.5 to 200 m
 # dof_aperture = 2.8                # 1.4 to 16.0 (f-stop)

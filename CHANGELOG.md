@@ -75,6 +75,12 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Photo-Mode Depth of Field — smoother bokeh & 5 blur styles:** Rewrote the DoF pass as a 5-pass half-resolution
+  CoC-weighted bokeh pipeline with mip-assisted concentric-ring gathering, removing the halftone/stipple grain on
+  blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
+  options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
+  Soap-Bubble / Swirl (`dof_style`).
+
 ## 1.7.3 — 2026-12-20
 
 In short: A reorganised 21-page menu adds Inventory+, Materials, Quality of life and Companion tabs, and Cel shading off stops popping in and flickering.

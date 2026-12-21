@@ -187,6 +187,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_ENABLE_DESC] = "Blurs what is in front of and behind the focus point, like a camera lens; bright "
                                 "spots become round bokeh. In Free Camera: while the free camera is on. Always: all "
                                 "the time.",
+    [UI_MENU_DOF_STYLE] = "Blur style",
+    [UI_MENU_DOF_STYLE_DESC] = "Shape and falloff of the out-of-focus bokeh blur. Changes while the game runs.",
+    [UI_MENU_DOF_STYLE_DISC] = "Circular Bokeh",
+    [UI_MENU_DOF_STYLE_GAUSSIAN] = "Soft Gaussian",
+    [UI_MENU_DOF_STYLE_HEX] = "Hexagonal (6-blade)",
+    [UI_MENU_DOF_STYLE_ANAMORPHIC] = "Anamorphic Oval",
+    [UI_MENU_DOF_STYLE_RING] = "Soap-Bubble / Swirl",
     [UI_MENU_DOF_MODE] = "Focus mode", [UI_MENU_DOF_MODE_DESC] = "Center Auto-Focus tracks whatever is in the center of the frame; Manual uses the fixed Focus Distance slider.",
     [UI_MENU_DOF_AUTO] = "Center Auto-Focus", [UI_MENU_DOF_MANUAL] = "Manual Distance",
     [UI_MENU_DOF_DIST] = "Focus distance", [UI_MENU_DOF_DIST_DESC] = "Distance to the sharp focal plane in meters (used in Manual focus mode). Type a value and press Enter to set it exactly.",
