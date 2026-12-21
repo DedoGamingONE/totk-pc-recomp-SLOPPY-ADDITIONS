@@ -8,12 +8,12 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
-| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1374) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). |
+| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1375) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). |
 | **Inventory camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1380) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
-| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1382) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
-| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1386) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
-| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1384) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
+| Inventory camera | [`inv_cam`](../../totk.ini.example#L1381) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). |
+| Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1383) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
+| Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1387) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
+| Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1385) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
 | **Quick-select menus** | | | | |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |

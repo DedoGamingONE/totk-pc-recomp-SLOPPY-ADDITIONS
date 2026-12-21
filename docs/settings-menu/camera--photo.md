@@ -13,13 +13,13 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Keep the 16:9 width | [`vert_plus`](../../totk.ini.example#L375) | on/off | 0 | Vert+ at a game resolution narrower than 16:9 (16:10, 3:2, 4:3): 1 widens the camera's vertical view so the picture shows as much of the world at the sides as 16:9 does, and more above and below. |
 | Keep your character visible near the camera | [`keep_player_visible`](../../totk.ini.example#L380) | on/off | 0 | Keep your character visible near the camera: 0 (the game fades the character out when the camera comes close) or 1 (it stays visible; the camera may show the inside of the model). |
 | **First person** | | | | |
-| First-person camera | [`first_person`](../../totk.ini.example#L1343) | on/off | 0 | First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding, climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes. |
-| First-person FOV | [`first_person_fov`](../../totk.ini.example#L1345) | slider | 75 | First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). |
-| Eye height offset | [`first_person_height`](../../totk.ini.example#L1347) | slider | 8 | First-person eye height offset from Link's Head bone in cm (-40..40). |
-| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1350) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
-| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1352) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
-| View direction | [`first_person_view`](../../totk.ini.example#L1360) | choice | camera | Where the first-person view points: camera, facing or head. |
-| Follow smoothing | [`first_person_follow_ms`](../../totk.ini.example#L1363) | slider | 600 | With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000; lower turns faster). |
+| First-person camera | [`first_person`](../../totk.ini.example#L1344) | on/off | 0 | First-person camera (game 1.2.1 and 1.4.3): mounts the camera on Link's live Head bone while roaming, riding, climbing, swimming, gliding or locking on, and yields automatically for bow aim, scope, dialogue, menus and cutscenes. |
+| First-person FOV | [`first_person_fov`](../../totk.ini.example#L1346) | slider | 75 | First-person vertical field of view in degrees (45..115; 0 keeps the game's own FOV). |
+| Eye height offset | [`first_person_height`](../../totk.ini.example#L1348) | slider | 8 | First-person eye height offset from Link's Head bone in cm (-40..40). |
+| Eye forward offset | [`first_person_forward`](../../totk.ini.example#L1351) | slider | 10 | First-person eye forward offset along the horizontal view direction in cm (-25..40); looking down adds up to 15 cm so the view clears the chest. |
+| Hide Link in first person | [`first_person_hide_player`](../../totk.ini.example#L1353) | on/off | 1 | Hide Link via the engine's camera-proximity hide while first person is active. |
+| View direction | [`first_person_view`](../../totk.ini.example#L1361) | choice | camera | Where the first-person view points: camera, facing or head. |
+| Follow smoothing | [`first_person_follow_ms`](../../totk.ini.example#L1364) | slider | 600 | With first_person_view = facing: how gently the view catches up with Link's facing, in milliseconds (100..3000; lower turns faster). |
 | **Free camera** | | | | |
 | Free camera | [`freecam_patch`](../settings.md#freecam_patch) | on/off | 0 | Free camera (game 1.2.1 and 1.4.3): 1 puts its hook in the game's camera update; 0, the default, runs the game's camera code as shipped and the combo and key below do nothing. |
 | **Lens and framing** | | | | |
@@ -42,12 +42,13 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Ease in / out | [`freecam_path_ease`](../../totk.ini.example#L1065) | on/off | 1 | 0 or 1 |
 | **Depth of field** | | | | |
 | Photo-Mode Depth of Field | [`dof_enable`](../../totk.ini.example#L1066) | choice | off | off, freecam, always (pre-tonemap HDR Bokeh Depth of Field) |
-| Focus mode | [`dof_focus_mode`](../../totk.ini.example#L1067) | choice | auto | auto (center auto-focus), manual |
-| Focus distance | [`dof_focus_dist`](../../totk.ini.example#L1068) | slider | 8 | 0.5 to 200 m |
-| Aperture (f-stop) | [`dof_aperture`](../../totk.ini.example#L1069) | slider | 2.8 | 1.4 to 16.0 (f-stop) |
-| Max blur radius | [`dof_max_blur`](../../totk.ini.example#L1070) | slider | 16 | 4 to 32 px |
-| Near-field blur | [`dof_near_blur`](../../totk.ini.example#L1071) | slider | 100 | 0 to 100 % |
-| Bokeh highlight gain | [`dof_bokeh_gain`](../../totk.ini.example#L1072) | slider | 35 | 0 to 100 % |
+| Blur style | [`dof_style`](../../totk.ini.example#L1067) | choice | disc | disc, gaussian, hex, anamorphic, ring (bokeh blur style) |
+| Focus mode | [`dof_focus_mode`](../../totk.ini.example#L1068) | choice | auto | auto (center auto-focus), manual |
+| Focus distance | [`dof_focus_dist`](../../totk.ini.example#L1069) | slider | 8 | 0.5 to 200 m |
+| Aperture (f-stop) | [`dof_aperture`](../../totk.ini.example#L1070) | slider | 2.8 | 1.4 to 16.0 (f-stop) |
+| Max blur radius | [`dof_max_blur`](../../totk.ini.example#L1071) | slider | 16 | 4 to 32 px |
+| Near-field blur | [`dof_near_blur`](../../totk.ini.example#L1072) | slider | 100 | 0 to 100 % |
+| Bokeh highlight gain | [`dof_bokeh_gain`](../../totk.ini.example#L1073) | slider | 35 | 0 to 100 % |
 
 ---
 

@@ -2325,6 +2325,9 @@ static void rows_freecam(void) {
     // 6. Photo-Mode Bokeh Depth of Field
     opt_group(UI_MENU_GRP_FC_DOF);
     opt_choice("TOTK_DOF_ENABLE", UI_MENU_DOF_ENABLE, scopes, 3, UI_MENU_DOF_ENABLE_DESC);
+    static const UiTextId dof_styles[] = {UI_MENU_DOF_STYLE_DISC, UI_MENU_DOF_STYLE_GAUSSIAN, UI_MENU_DOF_STYLE_HEX,
+                                          UI_MENU_DOF_STYLE_ANAMORPHIC, UI_MENU_DOF_STYLE_RING};
+    opt_choice("TOTK_DOF_STYLE", UI_MENU_DOF_STYLE, dof_styles, 5, UI_MENU_DOF_STYLE_DESC);
     static const UiTextId dof_modes[] = {UI_MENU_DOF_AUTO, UI_MENU_DOF_MANUAL};
     opt_choice("TOTK_DOF_FOCUS_MODE", UI_MENU_DOF_MODE, dof_modes, 2, UI_MENU_DOF_MODE_DESC);
     opt_slider("TOTK_DOF_FOCUS_DIST", UI_MENU_DOF_DIST, 0.5f, 200.0f, UI_MENU_DOF_DIST_DESC, 0.5f, "%.1f m");
