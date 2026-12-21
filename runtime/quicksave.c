@@ -128,9 +128,11 @@ static const char *not_in_play(void) {
     uint64_t node;
     if (frame_step_world_us() < 0) return "no save is loaded";
     if (menu_ui_focus(scr, sizeof scr, &node)) return "a menu is open";
-    if (menu_ui_open("LoadingFade_00") || menu_ui_open("EventFade_00")) return "the game is loading";
-    if (menu_ui_open("MessageDialog_00")) return "a dialogue box is open";
-    if (!menu_ui_open("PlayerStatus_00")) return "the HUD is hidden (a cutscene or an event)";
+    static const char *const screens[] = {"LoadingFade_00", "EventFade_00", "MessageDialog_00", "PlayerStatus_00"};
+    unsigned open = menu_ui_open_mask(screens, 4);
+    if (open & 3) return "the game is loading";
+    if (open & 4) return "a dialogue box is open";
+    if (!(open & 8)) return "the HUD is hidden (a cutscene or an event)";
     return NULL;
 }
 
@@ -291,7 +293,8 @@ static void reads_watch(uint64_t now) {
     uint64_t node;
     if (menu_ui_focus(scr, sizeof scr, &node)) { reads_end("a menu opened"); return; }
     if (now - m.reading > READ_MAX_MS) { reads_end("the load did not end in time"); return; }
-    int back = fs_save_read_from_hits() > 0 && !menu_ui_open("LoadingFade_00") && menu_ui_open("PlayerStatus_00");
+    static const char *const screens[] = {"LoadingFade_00", "PlayerStatus_00"};
+    int back = fs_save_read_from_hits() > 0 && menu_ui_open_mask(screens, 2) == 2;
     if (!back) m.back_since = 0;
     else if (!m.back_since) m.back_since = now;
     else if (now - m.back_since >= BACK_MS) reads_end("the load is over");

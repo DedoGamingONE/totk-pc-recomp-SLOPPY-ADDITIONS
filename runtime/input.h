@@ -65,6 +65,8 @@ int menu_cursor_camera(void);
 // parts layout parts with root pane root (usable_out: it can be pressed), 0 none; the load list's first entry with a
 // save; the focus to node (1 once it is there)
 int menu_ui_open(const char *layout);
+// Bit i is set when names[i] is open. One screen walk for 1 to 31 layout names.
+unsigned menu_ui_open_mask(const char *const *names, unsigned n);
 int menu_ui_focus(char *screen, size_t n, uint64_t *node);
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out);
 uint64_t menu_ui_first_save(void);
