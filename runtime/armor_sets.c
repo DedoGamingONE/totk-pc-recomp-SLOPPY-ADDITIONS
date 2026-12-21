@@ -580,9 +580,9 @@ static int holds(int when) {
 static int situation(void) {
     char scr[48];
     uint64_t node;
-    if (frame_step_world_us() < 0 || menu_ui_focus(scr, sizeof scr, &node) || menu_ui_open("LoadingFade_00") ||
-        menu_ui_open("EventFade_00") || !menu_ui_open("PlayerStatus_00"))
-        return -1;
+    static const char *const screens[] = {"LoadingFade_00", "EventFade_00", "PlayerStatus_00"};
+    if (frame_step_world_us() < 0 || menu_ui_focus(scr, sizeof scr, &node)) return -1;
+    if (menu_ui_open_mask(screens, 3) != (1u << 2)) return -1;   // HUD alone, neither fade
     for (int w = ARMOR_AUTO_DEPTHS; w < ARMOR_AUTO_COUNT; w++) {
         if (auto_set(w) < 0) continue;
         int h = holds(w);
