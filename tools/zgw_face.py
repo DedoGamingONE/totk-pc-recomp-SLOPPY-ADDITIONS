@@ -31,8 +31,11 @@ count. A name is a u16 length and its characters. Formats used: 0x1805 three flo
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import struct
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -230,20 +233,84 @@ def patch_model(data: bytes, share: float) -> tuple[bytes | None, list[str]]:
     return mc_compress(bytes(raw)), notes
 
 
-def write_faces(src: Path, out: Path, share: float, log=print) -> int:
+FACE_INDEX = ".zgw-faces.json"
+
+
+def _face_recipe(share: float) -> str:
+    tool = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    return hashlib.sha256(json.dumps([share, tool, np.__version__, sys.version]).encode()).hexdigest()
+
+
+def write_faces(src: Path, out: Path, share: float, log=print, jobs: int = 1, previous: Path | None = None) -> int:
     """Every model in src (a romfs/Model folder) with a ZGW face, refitted into out. Returns how many."""
+    models = sorted(src.glob("*.bfres.mc"))
+    recipe = _face_recipe(share) if previous is not None else None
+    prev_entries = {}
+    if previous is not None:
+        try:
+            saved = json.loads((previous / FACE_INDEX).read_text(encoding="utf-8"))
+            if isinstance(saved, dict) and saved.get("recipe") == recipe and isinstance(saved.get("models"), dict):
+                prev_entries = saved["models"]
+        except (OSError, ValueError):
+            pass
+
     count = 0
-    for f in sorted(src.glob("*.bfres.mc")):
+    reused = 0
+    index = {}
+    todo = []
+    for f in models:
         data = f.read_bytes()
+        src_sha = hashlib.sha256(data).hexdigest() if previous is not None else None
+        entry = prev_entries.get(f.name)
+        if previous is not None and isinstance(entry, list) and len(entry) == 2 and entry[0] == src_sha:
+            if entry[1] is None:
+                index[f.name] = [src_sha, None]
+                continue
+            try:
+                cached = (previous / "romfs" / "Model" / f.name).read_bytes()
+            except OSError:
+                cached = None
+            if cached is not None and hashlib.sha256(cached).hexdigest() == entry[1]:
+                out.mkdir(parents=True, exist_ok=True)
+                (out / f.name).write_bytes(cached)
+                index[f.name] = [src_sha, entry[1]]
+                count += 1
+                reused += 1
+                continue
+        todo.append((f, data, src_sha))
+
+    def process(item):
+        f, data, src_sha = item
         if FACE.encode() not in mc_decompress(data):
-            continue
+            return f.name, src_sha, None, []
         new, notes = patch_model(data, share)
-        for s in notes:
-            log(f"  {f.name}: {s}")
-        if new is not None:
-            out.mkdir(parents=True, exist_ok=True)
-            (out / f.name).write_bytes(new)
-            count += 1
+        return f.name, src_sha, new, notes
+
+    if todo:
+        if jobs > 1 and len(todo) > 1:
+            with ThreadPoolExecutor(jobs) as ex:
+                results = list(ex.map(process, todo))
+        else:
+            results = [process(item) for item in todo]
+        for name, src_sha, new, notes in results:
+            for s in notes:
+                log(f"  {name}: {s}")
+            if new is not None:
+                out.mkdir(parents=True, exist_ok=True)
+                (out / name).write_bytes(new)
+                count += 1
+                if previous is not None:
+                    index[name] = [src_sha, hashlib.sha256(new).hexdigest()]
+            elif previous is not None:
+                index[name] = [src_sha, None]
+
+    if previous is not None:
+        if reused:
+            log(f"  reused {reused} face models")
+        patch_root = out.parents[1]
+        patch_root.mkdir(parents=True, exist_ok=True)
+        (patch_root / FACE_INDEX).write_text(
+            json.dumps({"recipe": recipe, "models": index}, sort_keys=True), encoding="utf-8")
     return count
 
 
