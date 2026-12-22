@@ -75,7 +75,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
-- **Inventory layout editor** (*F1 › Play › Inventory+ › Edit with the mouse*): drag the inventory's panels (items and
+- **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
   tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
   save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the
   default and comes back exactly as it was (`ui_layout`).

@@ -21,15 +21,15 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Leg armor zoom | [`inv_cam_legs_zoom`](../../totk.ini.example#L1441) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | Leg armor height | [`inv_cam_legs_height`](../../totk.ini.example#L1442) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | **Inventory layout** | | | | |
-| Layout | [`ui_layout`](../settings.md#automated-tests-and-test-hooks) | choice |  | Layout of the game's own menus (game 1.2.1 and 1.4.3): the name of a preset, a file <name>.txt in the folder layouts of the save profile, that moves and resizes panels such as the inventory's item grid. |
+| Layout | [`ui_layout`](../settings.md#gameplay-and-inventory) | choice |  | Layout of the game's own menus (game 1.2.1 and 1.4.3): the name of a preset, a file <name>.txt in the folder layouts of the save profile, that moves and resizes panels such as the inventory's item grid. |
 | **Quick-select menus** | | | | |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L861) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
 | **Armor** | | | | |
 | Set bonus needs | [`full_set_bonus`](../settings.md#full_set_bonus) | choice | 0 | Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. |
-| Try on armor | [`armor_preview`](../settings.md#automated-tests-and-test-hooks) | on/off | 0 | Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in the armor browser's rows, before it is equipped. |
-| Armor browser | [`armor_browser`](../settings.md#automated-tests-and-test-hooks) | on/off | 0 | Armor browser groups owned pieces by series in Inventory+ and searches names and effects. |
+| Try on armor | [`armor_preview`](../settings.md#gameplay-and-inventory) | on/off | 0 | Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in the armor browser's rows, before it is equipped. |
+| Armor browser | [`armor_browser`](../settings.md#gameplay-and-inventory) | on/off | 0 | Armor browser groups owned pieces by series in Inventory+ and searches names and effects. |
 | Armor sets | [`armor_sets`](../settings.md#armor_sets) | on/off | 0 | Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor). |
 | **Quick sets (next-set key)** | | | | |
 | **More sets** | | | | |

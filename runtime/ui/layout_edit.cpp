@@ -45,6 +45,10 @@ static ImVec2 g_from;
 static UiPanelView g_start;
 static float g_box[4];                   // the dragged panel's box
 static std::vector<std::string> g_files;
+enum After { STAY, LEAVE, PICK };
+static After g_after;                     // what waits for the answer to a prompt
+static std::string g_next;                // PICK: the layout to change to ("": the game's own)
+static const char *g_ask;                 // the prompt to open this frame
 static bool g_listed;
 
 static const char *current(void) {
@@ -122,6 +126,8 @@ bool layout_edit_save(const char *name) {
     return true;
 }
 
+void layout_edit_type(const char *name) { snprintf(g_name, sizeof g_name, "%s", name); }
+
 int layout_edit_names(const char **vals, const char **names, int max) {
     if (!g_listed) list_files();
     vals[0] = "", names[0] = menu_text(UI_MENU_UI_LAYOUT_GAME);
@@ -143,6 +149,7 @@ void layout_edit_start(void) {
     g_on = true;
     g_drag = false;
     g_frames = 0;
+    g_after = STAY, g_ask = nullptr;
     g_note.clear();
     ui_layout_edit(1);
 }
@@ -277,6 +284,32 @@ static void reset_selected(void) {
     show();
 }
 
+// Goes on with what waited: true when the editor closes.
+static bool go_on(void) {
+    After a = g_after;
+    g_after = STAY;
+    if (a == PICK) choose(std::string(g_next).c_str());
+    return a == LEAVE;
+}
+
+// Asks before unsaved changes are lost, then goes on.
+static bool lose_changes(After a, const char *next) {
+    g_after = a, g_next = next;
+    if (!g_dirty) return go_on();
+    g_ask = "##leave";
+    return false;
+}
+
+// Save with the name in the field; the file of another layout is only replaced after a question.
+static bool save_named(void) {
+    std::error_code ec;
+    if (ui_preset_name_ok(g_name) && strcasecmp(g_name, current()) && fs::exists(file_of(g_name), ec)) {
+        g_ask = "##replace";
+        return false;
+    }
+    return layout_edit_save(g_name) && go_on();
+}
+
 bool layout_edit_frame(float scale) {
     float r[4];
     const ImGuiIO &io = ImGui::GetIO();
@@ -286,7 +319,8 @@ bool layout_edit_frame(float scale) {
     const bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
     panels(pic, scale, !popup && !io.WantCaptureMouse);
 
-    bool leave = false, ask_leave = false, ask_delete = false, typing = false;
+    bool leave = false, done = false, typing = false;
+    g_ask = nullptr;
     // the menu's scale has a floor for small windows on a dense display (menu_scale); here the game under it matters more
     const float small = std::clamp(io.DisplaySize.y / 1080 / scale, 0.6f, 1.0f) * 0.85f, bar = scale * small;
     ImGui::GetIO().FontGlobalScale = small;   // read by PushFont
@@ -306,11 +340,13 @@ bool layout_edit_frame(float scale) {
     ImGui::SetNextItemWidth(200 * bar);
     const char *cur = current();
     if (ImGui::BeginCombo("##layout", *cur ? cur : menu_text(UI_MENU_UI_LAYOUT_GAME))) {
-        std::string pick = cur;
-        if (ImGui::Selectable(menu_text(UI_MENU_UI_LAYOUT_GAME), !*cur)) pick.clear(), choose("");
+        const std::string was = cur;
+        if (ImGui::Selectable(menu_text(UI_MENU_UI_LAYOUT_GAME), was.empty())) lose_changes(PICK, "");
         for (size_t i = 0; i < g_files.size(); i++)
-            if (ImGui::Selectable(g_files[i].c_str(), g_files[i] == pick)) choose(std::string(g_files[i]).c_str());
+            if (ImGui::Selectable(g_files[i].c_str(), g_files[i] == was) && (g_dirty || g_files[i] != was))
+                lose_changes(PICK, g_files[i].c_str());
         ImGui::EndCombo();
+        cur = current();   // choose may have changed it
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(200 * bar);
@@ -318,11 +354,11 @@ bool layout_edit_frame(float scale) {
     typing = ImGui::IsItemActive();
     ImGui::SameLine();
     ImGui::BeginDisabled(!g_name[0]);
-    if (ImGui::Button(menu_text(UI_MENU_LE_SAVE))) layout_edit_save(g_name);
+    if (ImGui::Button(menu_text(UI_MENU_LE_SAVE))) save_named();
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(!*cur);
-    if (ImGui::Button(menu_text(UI_MENU_LE_DELETE))) ask_delete = true;
+    if (ImGui::Button(menu_text(UI_MENU_LE_DELETE))) g_ask = "##delete";
     ImGui::EndDisabled();
 
     ImGui::BeginDisabled(g_undo.empty());
@@ -341,7 +377,7 @@ bool layout_edit_frame(float scale) {
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button(menu_text(UI_MENU_LE_DONE))) leave = true;
+    if (ImGui::Button(menu_text(UI_MENU_LE_DONE))) done = true;
     const char *note = !g_note.empty() ? g_note.c_str()
                                        : menu_text(!shown ? UI_MENU_LE_NO_MENU : g_dirty ? UI_MENU_LE_UNSAVED : UI_MENU_LE_HINT);
     ImGui::PushTextWrapPos(560 * bar);
@@ -350,28 +386,49 @@ bool layout_edit_frame(float scale) {
 
     if (!popup && !typing && !g_drag) {
         if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z, true)) undo();
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) leave = true;
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) done = true;
     }
-    if (leave && g_dirty) leave = false, ask_leave = true;
-    if (ask_leave) ImGui::OpenPopup("##leave");
-    if (ask_delete) ImGui::OpenPopup("##delete");
+    if (done) leave = lose_changes(LEAVE, "");
+    if (g_ask) ImGui::OpenPopup(g_ask);
+    const bool fresh = g_ask;   // the key that opened a prompt does not close it
+    g_ask = nullptr;
     const ImGuiWindowFlags box = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (ImGui::BeginPopupModal("##leave", nullptr, box)) {
         ImGui::TextUnformatted(menu_text(UI_MENU_LE_UNSAVED));
         ImGui::SetNextItemWidth(300 * scale);
         ImGui::InputTextWithHint("##name2", menu_text(UI_MENU_LE_NAME), g_name, sizeof g_name);
-        bool in_name = ImGui::IsItemActive();
+        bool in_name = ImGui::IsItemActive(), close = false;
         if (!g_note.empty()) ImGui::TextDisabled("%s", g_note.c_str());
         ImGui::BeginDisabled(!g_name[0]);
-        if (ImGui::Button(menu_text(UI_MENU_LE_SAVE)) && layout_edit_save(g_name)) leave = true;
+        if (ImGui::Button(menu_text(UI_MENU_LE_SAVE))) close = save_named(), leave = close, close |= g_ask || !g_dirty;
         ImGui::EndDisabled();
         ImGui::SameLine();
-        if (ImGui::Button(menu_text(UI_MENU_LE_DISCARD))) choose(std::string(current()).c_str()), leave = true;
+        if (ImGui::Button(menu_text(UI_MENU_LE_DISCARD))) choose(std::string(current()).c_str()), leave = go_on(), close = true;
         ImGui::SameLine();
         bool stay = ImGui::Button(menu_text(UI_MENU_LE_KEEP));
-        if (!ask_leave && !in_name && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) stay = true;
-        if (leave || stay) ImGui::CloseCurrentPopup();
+        if (!fresh && !in_name && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) stay = true;
+        if (stay) g_after = STAY;
+        if (close || stay) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (g_ask) ImGui::OpenPopup(g_ask);   // Save in the prompt above, under another layout's name
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("##replace", nullptr, box)) {
+        char ask[200];
+        snprintf(ask, sizeof ask, menu_text(UI_MENU_LE_REPLACE_ASK), g_name);
+        ImGui::TextUnformatted(ask);
+        bool close = ImGui::Button(menu_text(UI_MENU_LE_KEEP));
+        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+        if (!fresh && !g_ask && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close = true;
+        if (close) g_after = STAY;
+        ImGui::SameLine();
+        if (ImGui::Button(menu_text(UI_MENU_LE_REPLACE))) {
+            if (layout_edit_save(g_name)) leave = go_on();
+            else g_after = STAY;
+            close = true;
+        }
+        if (close) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -390,7 +447,7 @@ bool layout_edit_frame(float scale) {
             list_files();
             close = true;
         }
-        if (!ask_delete && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close = true;
+        if (!fresh && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close = true;
         if (close) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }

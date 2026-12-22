@@ -814,7 +814,7 @@ enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB
        TAB_GAMEPLAY, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
        TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
-enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
+enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 64 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
     int parsed;
@@ -904,11 +904,12 @@ static void test_apply_sets(uint64_t frame) {
         }
         else if (!strcmp(t.key, "TOTK_LAYOUT_TEST")) {
             // the layout editor without a hand on the mouse: open, pos:<x>:<y> (fractions of the window), down, up,
-            // save:<name>, close
+            // save:<name>, name:<text in the name field>, close
             float x = 0, y = 0;
             if (!strcmp(t.value, "open")) set_open(1), layout_edit_start();
             else if (!strcmp(t.value, "close")) set_open(0);
             else if (!strncmp(t.value, "save:", 5)) layout_edit_save(t.value + 5);
+            else if (!strncmp(t.value, "name:", 5)) layout_edit_type(t.value + 5);
             else if (sscanf(t.value, "pos:%f:%f", &x, &y) == 2)
                 menu_event_mouse_pos(x * ImGui::GetIO().DisplaySize.x, y * ImGui::GetIO().DisplaySize.y);
             else menu_event_mouse_button(0, !strcmp(t.value, "down"));

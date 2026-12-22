@@ -11,3 +11,4 @@ void layout_edit_stop(void);           // the menu closed: unsaved changes stay 
 bool layout_edit_on(void);
 bool layout_edit_frame(float scale);   // false: the player is done, the menu closes
 bool layout_edit_save(const char *name);
+void layout_edit_type(const char *name);        // the test hook: the text of the name field

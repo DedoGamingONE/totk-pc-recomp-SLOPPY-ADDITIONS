@@ -6,10 +6,10 @@ Open the inventory, then **F1 → Inventory+ → Inventory layout → Edit with 
 
 - Drag a panel to move it. Drag an edge or corner to stretch it. Hold **Shift** to keep its shape.
 - **Undo** (or **Ctrl+Z**) takes back the last change. **Reset panel** puts the selected panel back, **Reset all** every panel.
-- Type a name and press **Save**. **Done** or **Esc** leaves the editor and asks first if something is not saved.
+- Type a name and press **Save**. A name that another layout has is only replaced after a question. **Done** or **Esc** leaves the editor. Leaving or picking another layout asks first if something is not saved.
 - Pick another layout, or **Game's own**, in the editor or with **Layout** on the Inventory+ page. It changes at once.
 
-The sort and item menus have a frame while they are open. Layouts are text files in the `layouts` folder of your save profile, so you can copy or share them. The game's own positions are never overwritten: **Game's own** is the original inventory. Turning **Inventory+** off also shows the original.
+The sort and item menus have a frame while they are open. While the armor browser's set rows are up, the item grid under them is in its own place. Layouts are text files in the `layouts` folder of your save profile, so you can copy or share them. The game's own positions are never overwritten: **Game's own** is the original inventory. Turning **Inventory+** off also shows the original.
 
 ## Use set rows in the game
 

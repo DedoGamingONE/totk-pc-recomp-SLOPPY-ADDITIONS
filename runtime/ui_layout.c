@@ -19,6 +19,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "input.h"
+#include "inv_cam.h"
 #include "layout.h"
 #include "platform/platform.h"
 #include "ui_text.h"
@@ -52,6 +53,7 @@ static PlatMutex lock = PLAT_MUTEX_INIT;         // slots but for the pane point
 static PlatMutex frame_lock = PLAT_MUTEX_INIT;   // one ui_layout_frame at a time
 static atomic_int active;                        // slots in use
 static atomic_int editing, reload;
+static atomic_int grid_home;                     // the armour browser's rows are up: the item grid is in its own place
 static PlatMutex view_lock = PLAT_MUTEX_INIT;    // views
 static UiPanelView views[VIEW_MAX];
 static int n_views;
@@ -103,7 +105,6 @@ void ui_layout_set(const UiPreset *preset) {
         if (at) at->p = *p;
     }
     plat_mutex_unlock(&lock);
-    if (atomic_load(&active)) switch_sites(1);
 }
 
 static void load_named(const char *name) {
@@ -200,16 +201,19 @@ void ui_layout_frame(void) {
         seen = cfg_version();
         const char *want = cfg_get("TOTK_UI_LAYOUT");
         if (!want || !cfg_bool("TOTK_INVENTORY_PLUS")) want = "";   // the page's switch turns it off with the rest
-        if (again || !read_once ? *want != 0 : strncmp(want, name, sizeof name - 1) != 0) {
+        if (again || (!read_once ? *want != 0 : strncmp(want, name, sizeof name - 1) != 0)) {
             snprintf(name, sizeof name, "%s", want);
             load_named(name);
         }
         read_once = 1;
     }
+    // the rows are drawn over the grid's own place (menu.cpp armor_tab_draw); the editor needs the grid where it is
+    atomic_store(&grid_home, inv_armor_rows() && !atomic_load(&editing));
     static uint64_t next;
     uint64_t now = plat_now_ms();
     if (atomic_load(&active) && now >= next) {
         next = now + FIND_MS;
+        menu_ui_look();
         for (int i = 0; i < SLOTS; i++) {
             plat_mutex_lock(&lock);
             int used = slots[i].used;
@@ -230,9 +234,10 @@ void ui_layout_frame(void) {
     static uint64_t next_view;
     if (atomic_load(&editing) && now >= next_view) {
         next_view = now + VIEW_MS;
+        menu_ui_look();
         take_views();
     }
-    if (!atomic_load(&active)) switch_sites(0);
+    switch_sites(atomic_load(&active) != 0);   // only here, so a layout set meanwhile is never left switched off
     plat_mutex_unlock(&frame_lock);
 }
 
@@ -261,7 +266,7 @@ static void step(uint64_t pane, uint64_t ctx) {
                 rt_log("ui layout: %s %s given back, matrix %s its first one (at %.9g %.9g, scale %.9g %.9g)", s->p.layout,
                        s->p.pane, memcmp(m, s->vanilla, sizeof s->vanilla) ? "differs from" : "equals", m[3], m[7], m[0], m[5]);
             slot_free(s);
-        } else {
+        } else if (!atomic_load(&grid_home) || strcmp(s->p.pane, "Pa_SlideList_00")) {
             if (!s->shown) memcpy(s->vanilla, m, sizeof s->vanilla);
             uint64_t up = *(uint64_t *)(uintptr_t)(pane + PANE_PARENT);
             uint64_t par = up ? up + PANE_MTX : *(uint64_t *)(uintptr_t)(ctx + CTX_VIEW);
