@@ -581,6 +581,10 @@ int probe_mods(void) {
     if (back > cut) cut = back;
     if (!cut) return 1;
     strcpy(cut + 1, "mods-probe");
+    CHECK(mods_zgw_name("ZGW") && mods_zgw_name("zgw") && mods_zgw_name("ZGW-1.0.8.tkcl") && mods_zgw_name("ZGW 1.0.8"),
+          "ZGW's folder and archive names are ZGW");
+    CHECK(!mods_zgw_name("ZGWX") && !mods_zgw_name("ZG") && !mods_zgw_name("") && !mods_zgw_name("My ZGW addon"),
+          "other names are not ZGW");
     mods_probe_plugins(refused_plugins(), "");   // not the build's own plugins.status
     remove_tree(root);
     plat_file_mkdir_p(root);

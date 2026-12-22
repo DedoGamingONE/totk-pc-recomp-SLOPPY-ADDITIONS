@@ -112,6 +112,7 @@ void mods_peek_romfs(void (*cb)(const char *name, const char *romfs, void *ctx),
 uint64_t mods_patch_tex_kib(void);
 const char *mods_dir(void);        // the folder scanned (default: <dir of totk.exe>/mods)
 int mods_count(void);
+int mods_zgw_name(const char *name);   // whether a mod folder or archive name is ZGW's ("ZGW", "ZGW-1.0.8.tkcl")
 int mods_zgw_on(void);             // 1 when this run plays with ZGW: its folder switched on at start, or its heap policy built in
 ModInfo *mods_at(int i);           // 0 = top of the order; NULL out of range
 // Menu edits (present path). They change the list mods_at shows and write TOTK_MODS_ORDER / TOTK_MODS_DISABLED with
