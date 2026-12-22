@@ -1707,3 +1707,12 @@ set ui_layout TOTK_UI_LAYOUT_SITES 0
 site ui_layout main c9cc14 2a4a106a 94ea3c4b   # orr w10, w3, w10, lsr #4 -> bl page+0xd40
 site ui_layout main c9cc30 39416268 94ea3c48   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 4836c 97fffccc 951b8e7d   # bl matrix function -> bl page+0xd60
+
+# The ragdoll button (runtime/ragdoll.c), on 1.2.1 and 1.4.3. PICK is where the player's reaction selector, with
+# nothing to react to, loads its None child (a request loads the HugeHit one), SPEED and HEADING are in the enter of
+# that reaction, where the launch speeds and their direction are ready. PICK answers in w1 and moves it to w20 itself:
+# lifted C does not reload w20 after a plain call. The runtime switches the set on at the first press. Appended last so every set above keeps its number.
+set ragdoll TOTK_RAGDOLL_SITES 0
+site ragdoll main e473b8 39408274 @call:main+472be90 2a0103f4   # ldrb w20, [x19, #0x20] -> host call, mov w20, w1
+site ragdoll main 1d7453c aa1803e0 94a6de59   # mov x0, x24 -> bl page+0xea0
+site ragdoll main 1d74a4c 910003e1 94a6dd19   # mov x1, sp -> bl page+0xeb0

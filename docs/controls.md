@@ -170,6 +170,11 @@ first-person camera on or off in play on game 1.2.1 and 1.4.3, the same as the *
 photo, and the change is saved. Both are on the Keybinds tab and live. The game's own first-person view (right stick
 click, C) is a separate thing and keeps its binding.
 
+`ragdoll_key` or `ragdoll_pad` (`none`, `l+r+west` or `zl+zr+west`), both `none` by default, makes Link go
+limp and tumble the way he was moving, on game 1.2.1 and 1.4.3. It is the game's own reaction to a heavy blow without
+the blow: no damage by itself, and he gets up on his own. Falling off something still hurts. Pressing it again while he is limp does nothing. Both are on the Keybinds
+tab and live.
+
 With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
 and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus
