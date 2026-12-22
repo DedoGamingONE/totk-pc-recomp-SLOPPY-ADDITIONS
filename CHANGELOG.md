@@ -75,6 +75,26 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
+  tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
+  save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the
+  default and comes back exactly as it was (`ui_layout`).
+- **No more circle in the sky overhead (#328):** with *Clouds among the sky islands* on, a disc of bare sky no longer
+  hangs straight above you with the clouds cut off at its edge. The game stops drawing the clouds when they are too
+  far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
+- With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
+- **Photo tools for the free camera** (*F1 › Play › Camera & photo*). While it flies, **A** takes a photo, **Y** steps
+  through your colour looks (`color-luts`) and **X** through framing guides (thirds, golden ratio, centre cross). The
+  camera can travel with Link, keep aiming at him, circle him by itself, fly level, sway as if hand-held and dolly
+  zoom, and five views can be saved and returned to. Depth of field can focus on Link.
+- **Better screenshots:** a self-timer of up to 10 seconds, photos at the game's own resolution when it is above the
+  window's, cuts to square, 4:5, 9:16, 4:3 or 21:9, a switch that hides the HUD for the photo only, and a button that
+  opens the folder. **Screenshots now leave out the port's own overlays** such as the FPS counter; *Clean photos* off
+  brings them back.
+- **More colour (SDR):** hue and saturation of red, yellow, green, cyan, blue and magenta one at a time, split toning
+  with a colour each for shadows and highlights, and a fade. All neutral until you move them.
+- DLSS and FSR below native (Quality, Balanced, Performance) are much sharper: the game's own FXAA no longer blurs
+  the picture before the upscaler gets it, and FXAA off now works in those modes too.
 - **Photo-Mode Depth of Field — smoother bokeh & 5 blur styles:** Rewrote the DoF pass as a 5-pass half-resolution
   CoC-weighted bokeh pipeline with mip-assisted concentric-ring gathering, removing the halftone/stipple grain on
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
@@ -84,6 +104,37 @@ The latest setup includes the features below. Each dated entry records what chan
   `ZGW` folder beside it (even switched off), ZGW took the other copy for UltraCam and left the game's memory for textures
   and menus at its normal size, which its own files can fill. The benchmark report and Discord status also show ZGW again
   in that case.
+- **Problem reports carry the sound:** with *Problem recorder* on, the video in a Ctrl+F8 report now has the game's
+  sound. The log also says when the game stops feeding the sound output or starts no new sound for 30 seconds, to
+  track down reports of sound that dies or loops until a restart.
+- **Soft shadows and contact shadows change at once:** both sliders under *F1 › Graphics › Lighting* now work while you
+  play, without a restart (`pcss`, `contact_shadows`).
+- **Window mode:** *F1 › Graphics › Display* now offers Windowed, Borderless fullscreen and Exclusive fullscreen in
+  place of the Fullscreen switch, which was always borderless. Exclusive fullscreen (`fullscreen = exclusive`) takes
+  over the screen while the game is in front and gives it back on Alt+Tab; where the driver refuses, the window stays
+  borderless and the row says so. Existing `fullscreen = 0` and `1` settings keep their meaning.
+- **Cloth, hair and body physics at any frame rate (1.2.1 and 1.4.3, #262):** above 33 FPS the game's cloth solver now
+  always steps by 1/30 s, the step its cloth and ZGW's outfits and body are made for, and each frame shows the motion
+  between two steps. Before, ZGW's capes, shawls and body bounce grew stiffer, faster and more jittery with every
+  extra frame. No setting to turn on.
+
+- **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
+  for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
+  (`free_autobuild`).
+- **Weapon durability slider:** under *F1 › Play › Gameplay & saves*, make weapons, bows and shields wear out up to
+  10 times slower. They still break, and 1x keeps the game's own wear (`durability_mult`).
+- **No more freeze during fast travel (1.2.1 and 1.4.3):** the picture no longer stands still for up to 0.8 seconds in
+  the loading screen of a fast travel or save load. The game used that time to tidy its texture and model memory, more
+  often the longer a session lasted; it now does one short step instead (`travel_freeze_fix`).
+- **Try on armor:** with this on under *F1 › Inventory+ › Armor*, Link in the inventory shows the piece under the
+  cursor, or the set picked in the set rows, in its own dye, before you equip it. **ZL** pins a piece so it stays on
+  while you try others, and holding **ZL** unpins all. **ZR** equips everything you pinned at once. Moving on or closing
+  the inventory brings your own outfit back. Off by default (`armor_preview`).
+- **Armor sets and costumes:** putting a saved set, a set row or an automatic outfit on over a costume that fills all
+  three slots now takes the costume off, and putting a costume on empties the other two slots, as the game's own
+  inventory does.
+- **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
+  slider for head, body and leg armor. Bows are framed by their full length.
 
 ## 1.7.3 — 2026-12-20
 

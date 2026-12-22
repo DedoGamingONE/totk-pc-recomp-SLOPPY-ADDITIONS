@@ -44,7 +44,11 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_FAILED] = "no se pudieron guardar los ajustes",
     [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, juego %s",
     [UI_MENU_FULLSCREEN] = "Pantalla completa",
-    [UI_MENU_FULLSCREEN_DESC] = "El juego ocupa toda la pantalla; F11 la alterna.",
+    [UI_MENU_WINDOW_MODE] = "Modo de ventana",
+    [UI_MENU_WINDOW_MODE_DESC] = "En ventana usa el tamaño de abajo. La pantalla completa sin bordes llena la pantalla y cambia rápido a otras ventanas. La pantalla completa exclusiva toma el control de la pantalla, lo que puede ayudar si sin bordes hay tirones o retraso; si no está disponible, sigue sin bordes. F11 alterna entre ventana y pantalla completa.",
+    [UI_MENU_WM_WINDOWED] = "En ventana",
+    [UI_MENU_WM_BORDERLESS] = "Pantalla completa sin bordes",
+    [UI_MENU_WM_EXCLUSIVE] = "Pantalla completa exclusiva",
     [UI_MENU_WINDOW_SIZE] = "Tamaño de la ventana",
     [UI_MENU_WINDOW_SIZE_DESC] = "Tamaño de la ventana del juego fuera de la pantalla completa.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Personalizado",
@@ -175,11 +179,11 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                   "efecto en el próximo inicio.",
     [UI_MENU_PCSS] = "Sombras suaves",
     [UI_MENU_PCSS_DESC] = "Sombras del sol nítidas donde un objeto toca el suelo y más suaves cuanto más lejos cae la "
-                          "sombra (PCSS). 0 mantiene el filtro del juego. Se aplica en el próximo inicio.",
+                          "sombra (PCSS). 0 mantiene el filtro del juego.",
     [UI_MENU_CONTACT_SHADOWS] = "Sombras de contacto",
     [UI_MENU_CONTACT_SHADOWS_DESC] = "Pequeñas sombras del sol que los mapas de sombras no captan: en los pies, bajo "
                                      "las piedras, en la hierba y en los pliegues. Calculadas en pantalla tras la "
-                                     "iluminación. Se aplica en el próximo inicio.",
+                                     "iluminación.",
     [UI_MENU_SHADOW_RANGE] = "Alcance de las cascadas de sombras",
     [UI_MENU_SHADOW_RANGE_DESC] = "Aleja los escalones donde las sombras se vuelven más suaves (20, 40, 80 y 160 m en "
                                   "el juego). Reparte el mapa de sombras sobre más terreno: sube también la "
@@ -2085,7 +2089,11 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_FAILED] = "impossibile salvare le impostazioni",
     [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, gioco %s",
     [UI_MENU_FULLSCREEN] = "Schermo intero",
-    [UI_MENU_FULLSCREEN_DESC] = "Il gioco riempie lo schermo; F11 lo attiva e disattiva.",
+    [UI_MENU_WINDOW_MODE] = "Modalità finestra",
+    [UI_MENU_WINDOW_MODE_DESC] = "In finestra usa la dimensione qui sotto. Lo schermo intero senza bordi riempie lo schermo e passa in fretta ad altre finestre. Lo schermo intero esclusivo prende il controllo dello schermo e può aiutare se senza bordi ci sono scatti o ritardi; se non è disponibile, resta senza bordi. F11 passa da finestra a schermo intero.",
+    [UI_MENU_WM_WINDOWED] = "In finestra",
+    [UI_MENU_WM_BORDERLESS] = "Schermo intero senza bordi",
+    [UI_MENU_WM_EXCLUSIVE] = "Schermo intero esclusivo",
     [UI_MENU_WINDOW_SIZE] = "Dimensione finestra",
     [UI_MENU_WINDOW_SIZE_DESC] = "Dimensione della finestra del gioco quando non è a schermo intero.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Personalizzata",
@@ -2215,11 +2223,10 @@ const char *const text_it[UI_TEXT_COUNT] = {
                                   "Ha effetto dal prossimo avvio.",
     [UI_MENU_PCSS] = "Ombre morbide",
     [UI_MENU_PCSS_DESC] = "Ombre del sole nitide dove un oggetto tocca il suolo e più morbide quanto più lontano cade "
-                          "l'ombra (PCSS). 0 mantiene il filtro del gioco. Ha effetto al prossimo avvio.",
+                          "l'ombra (PCSS). 0 mantiene il filtro del gioco.",
     [UI_MENU_CONTACT_SHADOWS] = "Ombre di contatto",
     [UI_MENU_CONTACT_SHADOWS_DESC] = "Piccole ombre del sole che le mappe delle ombre non colgono: ai piedi, sotto le "
-                                     "pietre, nell'erba e nelle pieghe. Calcolate sullo schermo dopo l'illuminazione. "
-                                     "Ha effetto al prossimo avvio.",
+                                     "pietre, nell'erba e nelle pieghe. Calcolate sullo schermo dopo l'illuminazione.",
     [UI_MENU_SHADOW_RANGE] = "Portata delle cascate di ombre",
     [UI_MENU_SHADOW_RANGE_DESC] = "Allontana i gradini in cui le ombre diventano più morbide (20, 40, 80 e 160 m nel "
                                   "gioco). Distribuisce la mappa delle ombre su più terreno: aumenta anche la "
@@ -4136,7 +4143,11 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_FAILED] = "instellingen konden niet worden opgeslagen",
     [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, spel %s",
     [UI_MENU_FULLSCREEN] = "Volledig scherm",
-    [UI_MENU_FULLSCREEN_DESC] = "Het spel vult het scherm; F11 schakelt het om.",
+    [UI_MENU_WINDOW_MODE] = "Venstermodus",
+    [UI_MENU_WINDOW_MODE_DESC] = "Venster gebruikt de grootte hieronder. Randloos volledig scherm vult het scherm en wisselt snel naar andere vensters. Exclusief volledig scherm neemt het scherm over, wat kan helpen als randloos hapert of vertraagt; is het niet beschikbaar, dan blijft het randloos. F11 wisselt tussen venster en volledig scherm.",
+    [UI_MENU_WM_WINDOWED] = "Venster",
+    [UI_MENU_WM_BORDERLESS] = "Randloos volledig scherm",
+    [UI_MENU_WM_EXCLUSIVE] = "Exclusief volledig scherm",
     [UI_MENU_WINDOW_SIZE] = "Venstergrootte",
     [UI_MENU_WINDOW_SIZE_DESC] = "Grootte van het spelvenster buiten volledig scherm.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Aangepast",
@@ -4268,11 +4279,10 @@ const char *const text_nl[UI_TEXT_COUNT] = {
                                   "vanaf de volgende start.",
     [UI_MENU_PCSS] = "Zachte schaduwen",
     [UI_MENU_PCSS_DESC] = "Zonneschaduwen scherp waar een voorwerp de grond raakt en zachter naarmate de schaduw "
-                          "verder valt (PCSS). 0 houdt het filter van het spel. Werkt bij de volgende start.",
+                          "verder valt (PCSS). 0 houdt het filter van het spel.",
     [UI_MENU_CONTACT_SHADOWS] = "Contactschaduwen",
     [UI_MENU_CONTACT_SHADOWS_DESC] = "Kleine zonneschaduwen die de schaduwkaarten missen: bij voeten, onder stenen, "
-                                     "in gras en plooien. Na de belichting op het scherm berekend. Werkt bij de "
-                                     "volgende start.",
+                                     "in gras en plooien. Na de belichting op het scherm berekend.",
     [UI_MENU_SHADOW_RANGE] = "Bereik van schaduwcascades",
     [UI_MENU_SHADOW_RANGE_DESC] = "Verlegt de stappen waar schaduwen zachter worden (in het spel 20, 40, 80 en 160 m) "
                                   "verder weg. Spreidt de schaduwkaart over meer grond: verhoog de schaduwresolutie "

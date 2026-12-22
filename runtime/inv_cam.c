@@ -16,6 +16,7 @@
 #include <math.h>
 #include <stdatomic.h>
 #include "input_map.h"
+#include "armor_preview.h"
 #include "armor_sets.h"
 #include <stdint.h>
 #include <string.h>
@@ -70,9 +71,8 @@ enum { EQ_WEAPON, EQ_BOW, EQ_SHIELD, N_EQ };
 // The shots. item: the equipment piece whose middle the shot looks at (EQ_*, -1 none), framed by its size, wherever the
 // doll holds or carries it in the open tab. The doll shows only what is equipped, so with nothing equipped there (or
 // its model not readable yet) an item shot keeps the overview: the empty hand hangs at the hip. bone_a, bone_b: the
-// bones of the other shots, up to two (midpoint), none = the game's look-at point. The armour shots stay on bones,
-// which sit in the middle of each piece: the armour models' rigid shapes name bones of their own skeleton that are not
-// posed like the doll's. dist in metres at the game's 30-degree field of view (a shot shows 0.54 * dist metres of
+// bones of the other shots, up to two (midpoint), none = the game's look-at point. The armour shots frame the piece the
+// doll has on in that slot (armor_box) and use their bones and dist while it cannot be read. dist in metres at the game's 30-degree field of view (a shot shows 0.54 * dist metres of
 // height), the bone shot's distance and the item shot's longest; yaw/pitch are added to the game's own direction.
 // Negative yaw swings the camera to Link's right (screen left): the shield on his left side blocks close shots taken
 // from that side.
@@ -113,8 +113,10 @@ static struct {
     int held_off;              // L3 turned the item's shot off for this item
     int logged;
     int aimed;                 // the shot last logged by camera_step
-    int32_t armor_cursor;      // the armour tab's slot armor_shot looked up, -1 none
-    int armor_shot;            // its shot (SHOT_HEAD, SHOT_UPPER, SHOT_LEGS), -1 unknown
+    int32_t armor_cursor;      // the armour tab's slot armor_hover looked up, -1 none
+    uint64_t armor_ns;         // when it did
+    int armor_part;            // the piece's part (ARMOR_*), -1 unknown
+    char armor_name[ARMOR_ACTOR];   // its actor name
     Spring at[3], dist, yaw, pitch;
     SkelCache skel;
 } S;
@@ -145,7 +147,11 @@ static void spring(Spring *s, double target, double dt, double t) {
 }
 
 // Settings read again only when the ini changes (cfg_version).
-static struct { unsigned seen; int auto_shot, hover_s, demo_ms; } C = {~0u, 0, 10, 0};
+static struct {
+    unsigned seen;
+    int auto_shot, hover_s, demo_ms;
+    double zoom[ARMOR_PARTS], height[ARMOR_PARTS];   // armour shots: 1 = as framed; metres the camera looks higher
+} C = {~0u, 0, 10, 0, {1, 1, 1}, {0, 0, 0}};
 static void read_settings(void) {
     unsigned v = cfg_version();
     if (v == C.seen) return;
@@ -155,14 +161,22 @@ static void read_settings(void) {
     C.hover_s = h < 0 ? 10 : h > 60 ? 60 : h;
     int d = cfg_int("TOTK_INV_CAM_DEMO");
     C.demo_ms = d < 0 ? 0 : d;
+    static const char *const zoom[ARMOR_PARTS] = {"TOTK_INV_CAM_HEAD_ZOOM", "TOTK_INV_CAM_BODY_ZOOM", "TOTK_INV_CAM_LEGS_ZOOM"};
+    static const char *const height[ARMOR_PARTS] = {"TOTK_INV_CAM_HEAD_HEIGHT", "TOTK_INV_CAM_BODY_HEIGHT", "TOTK_INV_CAM_LEGS_HEIGHT"};
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        C.zoom[p] = fmin(fmax(cfg_int(zoom[p]), 50), 200) / 100.0;
+        C.height[p] = fmin(fmax(cfg_int(height[p]), -40), 40) / 100.0;
+    }
 }
+
+static const int part_shot[ARMOR_PARTS] = {SHOT_HEAD, SHOT_UPPER, SHOT_LEGS};
 
 // The shot of the item under the cursor, by tab. Armour goes to the hovered piece's slot (head, upper body, legs) that
 // armor_hover read from GameData, or to the upper body while that is unknown.
 static int item_shot_for(int tab, int cursor) {
     if (cursor < 0) return SHOT_OVERVIEW;
     switch (tab) {
-    case TAB_ARMOR: return S.armor_cursor == cursor && S.armor_shot >= 0 ? S.armor_shot : SHOT_UPPER;
+    case TAB_ARMOR: return S.armor_cursor == cursor && S.armor_part >= 0 ? part_shot[S.armor_part] : SHOT_UPPER;
     case TAB_BOWS: return SHOT_BOW;
     case TAB_SHIELDS: return SHOT_SHIELD;
     case TAB_WEAPONS: return SHOT_RIGHT_HAND;
@@ -190,6 +204,9 @@ static void hover(uint64_t g, uint64_t now) {
     S.l3_down = l3;
     if (!S.item_shot && !S.held_off && C.hover_s && now - S.hover_ns >= (uint64_t)C.hover_s * 1000000000u) S.item_shot = 1;
     int want = S.item_shot ? item_shot_for(tab, cursor) : SHOT_OVERVIEW;
+    // The armour browser's rows cover the grid and take L3: a slot view shows its part at once, a set the whole of Link.
+    int row = tab == TAB_ARMOR ? armor_preview_row_part() : -1;
+    if (row >= 0) want = row < ARMOR_PARTS ? part_shot[row] : SHOT_OVERVIEW;
     if (want != S.shot) {
         S.shot = want;
         rt_log("inv_cam: shot %s (tab %d cursor %d)", SHOTS[want].name, tab, cursor);
@@ -215,6 +232,12 @@ static uint64_t pouch_actor(uint64_t p) {
     int32_t hid = 0;
     if (!is_ptr(h) || !read_guest(h + 0x48, &hid, 4) || hid != id) return 0;
     return read_ptr(h + 0x40);
+}
+
+// The inventory's Link now, 0 without one (armor_preview.c).
+uint64_t inv_doll(void) {
+    uint64_t g = g_object(), p = is_ptr(g) ? read_ptr(g + G_POUCH_PLAYER) : 0;
+    return is_ptr(p) ? pouch_actor(p) : 0;
 }
 
 // ---- The doll's equipment and where its middle is
@@ -289,15 +312,24 @@ static uint64_t equip_fmdl(uint64_t unit, uint64_t res_skel) {
     return 0;
 }
 
+// A bfres string: a u16 length, then the text.
+static int res_name(uint64_t str, char *name, size_t cap) {
+    uint16_t len = 0;
+    if (!is_ptr(str) || !read_guest(str, &len, 2) || !len || len >= cap || !read_guest(str + 2, name, len)) return 0;
+    name[len] = 0;
+    return 1;
+}
+static int model_name(uint64_t actor, char *name, size_t cap) {
+    uint64_t unit, skel, res_skel;
+    if (!actor_unit(actor, &unit, &skel, &res_skel)) return 0;
+    uint64_t fmdl = equip_fmdl(unit, res_skel);
+    return is_ptr(fmdl) && res_name(read_ptr(fmdl + 8), name, cap);
+}
+
 // The role of an equipment actor by its model's name, -1 for anything else (armour, sheath, quiver, arrows, the hand).
 static int equip_role(uint64_t actor) {
-    uint64_t unit, skel, res_skel;
-    if (!actor_unit(actor, &unit, &skel, &res_skel)) return -1;
-    uint64_t fmdl = equip_fmdl(unit, res_skel), str = is_ptr(fmdl) ? read_ptr(fmdl + 8) : 0;
-    uint16_t len = 0;
     char name[64];
-    if (!is_ptr(str) || !read_guest(str, &len, 2) || !len || len >= sizeof name || !read_guest(str + 2, name, len)) return -1;
-    name[len] = 0;
+    if (!model_name(actor, name, sizeof name)) return -1;
     if (!strncmp(name, "Weapon_Bow_", 11)) return EQ_BOW;
     if (!strncmp(name, "Weapon_Shield_", 14)) return EQ_SHIELD;
     if (!strncmp(name, "Weapon_Sword_", 13) || !strncmp(name, "Weapon_Lsword_", 14) || !strncmp(name, "Weapon_Spear_", 13))
@@ -349,41 +381,69 @@ static void equip_find(uint64_t doll, uint64_t now) {
     if (E.next_comp >= EQ_COMPONENTS) E.done_ns = now;
 }
 
-// The middle and size of an equipment piece: the union of its shapes' boxes (bfres FSHP: 0x60 bytes each, box array at
-// +0x38 as centre and half extent, bone at +0x58, skin count at +0x5e), each placed by its bone's world matrix
-// (runtime/skeleton.c reads the same matrices). Weapon, bow and shield shapes are rigid (skin count 0) and lie in their
-// bone's space; a skinned shape lies in the model's space and is placed by bone 0.
-static int equip_box(uint64_t actor, double centre[3], double half[3]) {
+// The middle and size of an equipment piece: the union of its shapes' boxes, each placed by its bone's world matrix
+// (runtime/skeleton.c reads the same matrices). A bfres shape is an FSHP of 0x60 bytes: name +8, skin bone list +0x20,
+// boxes +0x38 (centre and half extent), u16 bone +0x54, u16 length of the skin bone list +0x58, u8 bones per vertex
+// +0x5a. What the box is measured in depends on the skinning:
+// - no skinning (weapons, bows, shields): the space of the shape's bone;
+// - one skin bone (a helmet, a brooch): the space of that bone;
+// - more: every vertex in the space of each bone that moves it, all in one box around zero. That says how far the shape
+//   reaches from its bones, not where it is, so the bones themselves are measured, with SKIN_PAD for the cloth on them.
+// garment: an armour piece. Its models also carry the skin, face and hair it leaves bare, which are left out when
+// anything else is there: a hat is framed as the hat, not as the hair down the back.
+#define FSHP_SIZE 0x60
+#define SKIN_PAD 0.07
+#define MAX_BONES 2048
+static int bare_shape(uint64_t str) {
+    char name[96];
+    if (!res_name(str, name, sizeof name)) return 0;
+    return strstr(name, "Skin") || strstr(name, "Body_") || strstr(name, "Face") || strstr(name, "Hair");
+}
+static void grow(double lo[3], double hi[3], const float m[16], const float at[3], const float half[3], double pad) {
+    for (int a = 0; a < 3; a++) {   // world = m[12..14] + col0 * x + col1 * y + col2 * z (columns of 4 floats)
+        double c = m[12 + a] + m[a] * at[0] + m[4 + a] * at[1] + m[8 + a] * at[2];
+        double e = fabs(m[a]) * half[0] + fabs(m[4 + a]) * half[1] + fabs(m[8 + a]) * half[2] + pad;
+        lo[a] = fmin(lo[a], c - e), hi[a] = fmax(hi[a], c + e);
+    }
+}
+static int equip_box(uint64_t actor, int garment, double centre[3], double half[3]) {
+    static float mats[MAX_BONES][16];   // the camera hook's thread only
     uint64_t unit, skel, res_skel;
     if (!actor_unit(actor, &unit, &skel, &res_skel)) return 0;
     uint64_t fmdl = equip_fmdl(unit, res_skel), shapes = is_ptr(fmdl) ? read_ptr(fmdl + 0x28) : 0;
-    uint64_t mats = read_ptr(skel + 0x20), dict = read_ptr(res_skel + 8);
+    uint64_t world = read_ptr(skel + 0x20), dict = read_ptr(res_skel + 8);
     uint32_t bones = 0;
-    if (!is_ptr(shapes) || !is_ptr(mats) || !is_ptr(dict) || !read_guest(dict + 4, &bones, 4) || !bones || bones > 2048)
+    if (!is_ptr(shapes) || !is_ptr(world) || !is_ptr(dict) || !read_guest(dict + 4, &bones, 4) || !bones ||
+        bones > MAX_BONES || !read_guest(world, mats, bones * sizeof mats[0]))
         return 0;
     double lo[3] = {1e9, 1e9, 1e9}, hi[3] = {-1e9, -1e9, -1e9};
     int n = 0;
-    for (int k = 0; k < EQ_MAX_SHAPES; k++) {
-        uint8_t sh[0x60];
-        if (!read_guest(shapes + 0x60ull * (uint64_t)k, sh, sizeof sh) || memcmp(sh, "FSHP", 4)) break;
-        uint64_t bb;
-        uint16_t bone;
-        memcpy(&bb, sh + 0x38, 8), memcpy(&bone, sh + 0x58, 2);
-        float box[6], m[16];
-        if (sh[0x5e] != 0) bone = 0;
-        if (bone >= bones || !read_guest(bb, box, sizeof box) || !read_guest(mats + 64ull * bone, m, sizeof m)) continue;
-        int ok = 1;
-        for (int j = 0; j < 6; j++) ok &= isfinite(box[j]) && fabsf(box[j]) < 20.0f;
-        for (int j = 0; j < 16; j++) ok &= isfinite(m[j]) && fabsf(m[j]) < 1e4f;
-        if (!ok || box[3] < 0 || box[4] < 0 || box[5] < 0) continue;
-        for (int a = 0; a < 3; a++) {   // world = m[12..14] + col0 * x + col1 * y + col2 * z (columns of 4 floats)
-            double c = m[12 + a] + m[a] * box[0] + m[4 + a] * box[1] + m[8 + a] * box[2];
-            double e = fabs(m[a]) * box[3] + fabs(m[4 + a]) * box[4] + fabs(m[8 + a]) * box[5];
-            if (c - e < lo[a]) lo[a] = c - e;
-            if (c + e > hi[a]) hi[a] = c + e;
+    for (int bare = !garment; bare < 2 && !n; bare++)   // a garment that is bare skin or hair only: all of it
+        for (int k = 0; k < EQ_MAX_SHAPES; k++) {
+            uint8_t sh[FSHP_SIZE];
+            if (!read_guest(shapes + FSHP_SIZE * (uint64_t)k, sh, sizeof sh) || memcmp(sh, "FSHP", 4)) break;
+            uint64_t name, list, bb;
+            uint16_t bone, count, skin[MAX_BONES];
+            memcpy(&name, sh + 8, 8), memcpy(&list, sh + 0x20, 8), memcpy(&bb, sh + 0x38, 8);
+            memcpy(&bone, sh + 0x54, 2), memcpy(&count, sh + 0x58, 2);
+            if (!bare && bare_shape(name)) continue;
+            if (sh[0x5a]) {
+                if (!count || count > MAX_BONES || !read_guest(list, skin, count * sizeof skin[0])) continue;
+            } else {
+                skin[0] = bone, count = 1;
+            }
+            float box[6] = {0};
+            if (count == 1 && !read_guest(bb, box, sizeof box)) continue;
+            int ok = 1;
+            for (int j = 0; j < 6; j++) ok &= isfinite(box[j]) && fabsf(box[j]) < 20.0f && (j < 3 || box[j] >= 0);
+            for (int i = 0; ok && i < count; i++) {
+                if (skin[i] >= bones) continue;
+                const float *m = mats[skin[i]];
+                int fine = 1;
+                for (int j = 0; j < 16; j++) fine &= isfinite(m[j]) && fabsf(m[j]) < 1e4f;
+                if (fine) grow(lo, hi, m, box, box + 3, count > 1 ? SKIN_PAD : 0), n++;
+            }
         }
-        n++;
-    }
     if (!n) return 0;
     for (int a = 0; a < 3; a++) centre[a] = 0.5 * (lo[a] + hi[a]), half[a] = 0.5 * (hi[a] - lo[a]);
     return half[0] < 3 && half[1] < 3 && half[2] < 3;
@@ -394,7 +454,65 @@ static int equip_box(uint64_t actor, double centre[3], double half[3]) {
 // keeps copies of the same equipment elsewhere (on 1.2.1 one was found in component 14 with its middle under the
 // floor, while the doll's own shield was in component 26), so the search and every shot check this.
 static int equip_on_doll(uint64_t actor, double centre[3], double half[3]) {
-    return equip_box(actor, centre, half) && centre[1] > 0.15 && centre[1] < 2.0 && hypot(centre[0], centre[2]) < 1.0;
+    return equip_box(actor, 0, centre, half) && centre[1] > 0.15 && centre[1] < 2.0 && hypot(centre[0], centre[2]) < 1.0;
+}
+
+// ---- The armour piece the doll has on in a slot
+//
+// The doll's EquipmentUser component (doll -> [+0x228] -> [+0x230]) links the actors it put on: ActorLinks 0x18 bytes
+// apart from +0x20 (handle at +8, id at +0x10). A piece is told by its model's name (Armor_005_Head), so the link's
+// place is looked up, not written down here; the search starts where it was found last.
+#define EU_LINKS 0x20
+#define EU_LINK_STRIDE 0x18
+#define EU_LINK_COUNT 20
+
+static struct {
+    uint64_t actor;            // the piece measured, 0 none
+    int part, link[ARMOR_PARTS];
+    uint64_t ns;               // when
+    double centre[3], half[3];
+} P;
+
+static uint64_t armor_actor(uint64_t doll, int part) {
+    static const char *const suffix[ARMOR_PARTS] = {"_Head", "_Upper", "_Lower"};
+    uint64_t eu = read_ptr(read_ptr(doll + 0x228) + 0x230);
+    if (!is_ptr(eu)) return 0;
+    for (int k = 0; k < EU_LINK_COUNT; k++) {
+        int i = (P.link[part] + k) % EU_LINK_COUNT;
+        uint64_t a = pouch_actor(eu + EU_LINKS + (uint64_t)EU_LINK_STRIDE * (uint32_t)i - 8);
+        char name[64];
+        if (!is_ptr(a) || a == doll || !model_name(a, name, sizeof name)) continue;
+        size_t n = strlen(name), m = strlen(suffix[part]);
+        if (n <= m || strcmp(name + n - m, suffix[part])) continue;
+        if (a != P.actor || part != P.part) rt_log("inv_cam: framing %s (link %d)", name, i);
+        P.link[part] = i;
+        return a;
+    }
+    return 0;
+}
+
+// Its middle and size, measured four times a second and kept while they stay within BOX_STILL, so that Link's breathing
+// does not move the camera. near: the shot's bones, which a piece on the doll is close to.
+#define BOX_NS 250000000ull
+#define BOX_STILL 0.04
+#define BOX_NEAR 0.6
+static int armor_box(uint64_t doll, int part, const double near[3], double centre[3], double half[3]) {
+    uint64_t now = plat_now_ns();
+    if (part != P.part || now - P.ns >= BOX_NS) {
+        double c[3], h[3];
+        uint64_t a = armor_actor(doll, part);
+        if (!a || !equip_box(a, 1, c, h) || hypot(hypot(c[0] - near[0], c[1] - near[1]), c[2] - near[2]) > BOX_NEAR) {
+            P.actor = 0, P.part = part, P.ns = now;
+            return 0;
+        }
+        int moved = a != P.actor || part != P.part;
+        for (int k = 0; k < 3; k++) moved |= fabs(c[k] - P.centre[k]) > BOX_STILL || fabs(h[k] - P.half[k]) > BOX_STILL;
+        if (moved) memcpy(P.centre, c, sizeof c), memcpy(P.half, h, sizeof h);
+        P.actor = a, P.part = part, P.ns = now;
+    }
+    if (!P.actor) return 0;
+    memcpy(centre, P.centre, sizeof P.centre), memcpy(half, P.half, sizeof P.half);
+    return 1;
 }
 
 static int enabled(void) { return cfg_bool("TOTK_INV_CAM") != 0; }
@@ -407,6 +525,9 @@ static int enabled(void) { return cfg_bool("TOTK_INV_CAM") != 0; }
 #define ITEM_SHIFT_X 0.096   // 10% of the width: 0.54 * dist * 16/9 * 0.10
 #define ITEM_SHIFT_Y 0.038   // 7% of the height: 0.54 * dist * 0.07
 #define ITEM_MIN_DIST 1.2    // no closer, for small pieces (a hat, a dagger)
+#define ARMOR_FRAME 6.5      // an armour piece takes more of the shot: r = 28% of its height
+#define ARMOR_MIN_DIST 1.5
+#define ARMOR_MAX_DIST 4.2
 
 // The look-at target and orbit of the current shot. 0 when its bones are not readable (the game's shot is used).
 static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist, double *yaw, double *pitch) {
@@ -450,7 +571,17 @@ static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist
     for (int k = 0; k < 3; k++) at[k] = pos[a][k];
     if (b >= 0 && found[b])
         for (int k = 0; k < 3; k++) at[k] = 0.5 * (at[k] + pos[b][k]);
-    at[1] += s->dy;
+    int part = s == &SHOTS[SHOT_HEAD] ? ARMOR_HEAD : s == &SHOTS[SHOT_UPPER] ? ARMOR_UPPER : s == &SHOTS[SHOT_LEGS] ? ARMOR_LOWER : -1;
+    double centre[3], half[3];
+    if (part >= 0 && armor_box(actor, part, at, centre, half)) {
+        // The height and distance follow the piece; sideways the camera stays on Link's axis, so a long sleeve or a cape
+        // to one side does not push him out of the picture.
+        *dist = fmin(ARMOR_MAX_DIST, fmax(ARMOR_MIN_DIST, ARMOR_FRAME * fmax(half[1], 0.6 * half[0])));
+        at[1] = centre[1] - ITEM_SHIFT_Y * *dist;
+    } else {
+        at[1] += s->dy;
+    }
+    if (part >= 0) *dist /= C.zoom[part], at[1] += C.height[part];
     return 1;
 }
 
@@ -572,7 +703,7 @@ void inv_cam_live(void) {
     static int set = -2;
     if (set == -2) set = rt_patch_set("inv_cam");
     if (set < 0) return;
-    int want = enabled() || cfg_bool("TOTK_ARMOR_BROWSER");
+    int want = enabled() || cfg_bool("TOTK_ARMOR_BROWSER") || cfg_bool("TOTK_ARMOR_PREVIEW");
     if (rt_patch_enabled(set) != want) rt_patch_switch(set, want);
 }
 
@@ -595,16 +726,15 @@ static const struct ArmorGame {
 #define POUCH_ITEMS 0x4290322eu
 #define ITEM_NAME 0x25efa387u
 
-// The shot of the armour piece in the pouch slot `index`: head, upper body or legs by its name; -1 when the slot has no
-// readable piece.
-static int armor_shot(Cpu *c, int32_t index) {
+// The actor name of the armour piece in the pouch slot `index`; 0 when the slot has no readable piece.
+static int armor_name(Cpu *c, int32_t index, char name[ARMOR_ACTOR]) {
     const struct ArmorGame *g = RT_V143 ? &ARMOR_V143 : &ARMOR_V121;
     uint64_t gmd = read_ptr(read_ptr(MOD_MAIN_BASE + g->gmd_slot)), gd = read_ptr(read_ptr(MOD_MAIN_BASE + g->table_slot));
     uint32_t copy = 0;
     uint8_t valid = 0;
-    if (!is_ptr(gmd) || !is_ptr(gd) || !read_guest(gd + 0x188, &copy, 4)) return -1;
+    if (!is_ptr(gmd) || !is_ptr(gd) || !read_guest(gd + 0x188, &copy, 4)) return 0;
     uint64_t pouch = gd + 8 + (copy < 2 ? copy * 0xc0ull : 0) + 16ull * POUCH_ARMOR;
-    if (!read_guest(pouch + 0xc, &valid, 1) || !valid) return -1;
+    if (!read_guest(pouch + 0xc, &valid, 1) || !valid) return 0;
     Cpu keep = *c;
     uint64_t sp = (c->sp - 0x400) & ~15ull, handle = sp + 0x100, out = sp + 0x140;
     c->sp = sp;
@@ -615,29 +745,38 @@ static int armor_shot(Cpu *c, int32_t index) {
         (rt_call(c, MOD_MAIN_BASE + g->get_string, 4, gmd, out, handle, (uint64_t)ITEM_NAME) & 1))
         str = *(volatile uint64_t *)(uintptr_t)out;
     *c = keep;
-    char name[64] = {0};
-    if (!is_ptr(str) || !read_guest(str, name, sizeof name - 1)) return -1;
-    size_t n = strnlen(name, sizeof name);
-    int shot = n > 5 && !strcmp(name + n - 5, "_Head")    ? SHOT_HEAD
-               : n > 6 && !strcmp(name + n - 6, "_Upper") ? SHOT_UPPER
-               : n > 6 && !strcmp(name + n - 6, "_Lower") ? SHOT_LEGS
-                                                          : -1;
-    rt_log("inv_cam: armour slot %d is %s -> %s", index, name, shot < 0 ? "no slot" : SHOTS[shot].name);
-    return shot;
+    memset(name, 0, ARMOR_ACTOR);
+    return is_ptr(str) && read_guest(str, name, ARMOR_ACTOR - 1) && name[0];
 }
 
-// Before the camera step: the armour piece under the cursor, looked up once each time the cursor comes to a slot.
+static int name_part(const char *name) {
+    size_t n = strlen(name);
+    return n > 5 && !strcmp(name + n - 5, "_Head")    ? ARMOR_HEAD
+           : n > 6 && !strcmp(name + n - 6, "_Upper") ? ARMOR_UPPER
+           : n > 6 && !strcmp(name + n - 6, "_Lower") ? ARMOR_LOWER
+                                                      : -1;
+}
+
+// Before the camera step: the armour piece under the cursor, looked up when the cursor comes to a slot and twice a
+// second while it stays (sorting the pouch puts another piece under it). The preview hears about it every frame: that is
+// how it knows the inventory is still open.
 static void armor_hover(Cpu *c) {
-    uint64_t g = g_object();
+    uint64_t g = g_object(), now = plat_now_ns();
     int32_t tab = -1, cursor = -1;
     if (!is_ptr(g) || !read_guest(g + G_TAB, &tab, 4) || !read_guest(g + G_CURSOR, &cursor, 4)) return;
     if (tab != TAB_ARMOR || cursor < 0) {
         S.armor_cursor = -1;
-        return;
+        S.armor_part = -1;
+    } else if (cursor != S.armor_cursor || now - S.armor_ns >= 500000000ull) {
+        char name[ARMOR_ACTOR];
+        S.armor_part = armor_name(c, cursor, name) ? name_part(name) : -1;
+        if (S.armor_part < 0) name[0] = 0;
+        if (cursor != S.armor_cursor || strcmp(name, S.armor_name))
+            rt_log("inv_cam: armour slot %d is %s", cursor, name[0] ? name : "not readable");
+        S.armor_cursor = cursor, S.armor_ns = now;
+        memcpy(S.armor_name, name, sizeof name);
     }
-    if (cursor == S.armor_cursor && S.last_ns && plat_now_ns() - S.last_ns < 500000000ull) return;
-    S.armor_cursor = cursor;
-    S.armor_shot = armor_shot(c, cursor);
+    if (cfg_bool("TOTK_ARMOR_PREVIEW")) armor_preview_hover(inv_doll(), S.armor_part, S.armor_name, S.armor_cursor);
 }
 
 // The inventory camera stops ticking when the pouch closes. Expire the tab even
@@ -645,12 +784,14 @@ static void armor_hover(Cpu *c) {
 static _Atomic uint64_t armor_at;
 static _Atomic int rows_open, row_action;
 
-int inv_armor_tab(void) {
+static int armor_tab_up(void) {
     uint64_t at = atomic_load(&armor_at);
-    return at && plat_now_ns() - at < 250000000ull && cfg_bool("TOTK_ARMOR_BROWSER");
+    return at && plat_now_ns() - at < 250000000ull;
 }
+int inv_armor_tab(void) { return armor_tab_up() && cfg_bool("TOTK_ARMOR_BROWSER"); }
 
 int inv_armor_rows(void) { return atomic_load(&rows_open) && inv_armor_tab(); }
+int inv_armor_pins(void) { return armor_tab_up() && cfg_bool("TOTK_ARMOR_PREVIEW") && !inv_armor_rows(); }
 int inv_armor_action(void) { return atomic_exchange(&row_action, 0); }
 
 // The input poll owns edits. The renderer takes one snapshot per frame.
@@ -702,6 +843,34 @@ static void reset_search(void) {
     plat_mutex_unlock(&search_lock);
 }
 
+// ZL in the armour grid pins the piece under the cursor or lets it go; held for PIN_CLEAR_NS it lets all go. ZR
+// equips the pinned pieces. A press that starts here stays away from the game until it ends.
+#define PIN_CLEAR_NS 600000000ull
+static void pin_input(uint64_t *buttons, uint64_t press) {
+    static uint64_t since;
+    static int zr_held;
+    const uint64_t zl = 1ull << B_ZL, zr = 1ull << B_ZR;
+    int here;
+    zr_held &= (*buttons & zr) != 0;
+    if ((press & zr) && inv_armor_pins() && armor_preview_pins(&here)) {
+        zr_held = 1;
+        armor_preview_equip();
+    }
+    if (zr_held) *buttons &= ~zr;
+    if (!(*buttons & zl)) {
+        since = 0;
+        return;
+    }
+    if ((press & zl) && inv_armor_pins()) {
+        since = plat_now_ns();
+        armor_preview_pin();
+    } else if (since && since != 1 && plat_now_ns() - since > PIN_CLEAR_NS) {
+        since = 1;   // once per hold
+        armor_preview_unpin();
+    }
+    if (since) *buttons &= ~zl;
+}
+
 // Called under the input lock. Eat the closing button until release so it cannot
 // also close the inventory or confirm the item under the original cursor.
 void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
@@ -713,6 +882,7 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
     previous = raw;
     held &= raw;
     *buttons &= ~held;
+    pin_input(buttons, press);
     int tab = inv_armor_tab(), open = atomic_load(&rows_open);
     if (!tab || (press & ((1ull << B_L) | (1ull << B_R) | (1ull << B_PLUS) | (1ull << B_MINUS)))) {
         if (open) reset_search();
@@ -751,18 +921,16 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
 static void inv_cam_hook(Cpu *c) {
     uint64_t cam = c->x[19];
     c->x[8] = read_ptr(cam);
-    if (cfg_bool("TOTK_ARMOR_BROWSER")) {
+    if (cfg_bool("TOTK_ARMOR_BROWSER") || cfg_bool("TOTK_ARMOR_PREVIEW")) {
         uint64_t g = g_object();
         int32_t tab, cursor;
         int active = is_ptr(g) && read_guest(g + G_TAB, &tab, 4) && tab == TAB_ARMOR &&
                      read_guest(g + G_CURSOR, &cursor, 4) && cursor >= 0;
-        if (active && !inv_armor_tab()) armor_sets_refresh();
+        if (active && !armor_tab_up() && cfg_bool("TOTK_ARMOR_BROWSER")) armor_sets_refresh();
         atomic_store(&armor_at, active ? plat_now_ns() : 0);
     }
-    if (enabled()) {
-        armor_hover(c);
-        camera_step(cam);
-    }
+    if (enabled() || cfg_bool("TOTK_ARMOR_PREVIEW")) armor_hover(c);
+    if (enabled()) camera_step(cam);
 }
 
 // S2: stur x8, [x19, #0xb4]. Just before it the game stores near 1.0 / far 10.0 at +0x98 and marks the projection

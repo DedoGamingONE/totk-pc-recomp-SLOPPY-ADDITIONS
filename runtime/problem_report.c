@@ -35,7 +35,9 @@
 #define VID_PERIOD_NS (1000000000ull / PROBLEM_VID_FPS)
 #define VID_MAX (KEEP_S * PROBLEM_VID_FPS + 64)      // frames in the ring
 #define ZIP_LIMIT ((9u << 20) + (512u << 10))        // 9.5 MiB: under Discord's 10 MiB with room to spare
-#define VIDEO_BUDGET (8u << 20)                      // what the quality control aims the video at
+#define VIDEO_BUDGET (7u << 20)                      // what the quality control aims the video at (leaving ~1 MiB for audio)
+#define AUD_RING_SAMPLES (24000u * (KEEP_S + 4u))    // 24 s of 24 kHz mono int16 (~1.1 MiB, allocated while recording)
+#define AUD_MAX_CHUNKS 5120                          // 5 ms audio frames over 24 s
 #define FT_MAX 16384                                 // frame-time records: 20 s up to 800 fps
 #define IN_MAX 8192                                  // input changes
 #define SHOT_WAIT_MS 2000
@@ -49,12 +51,14 @@ static volatile int g_enc_started;
 
 static void enc_main(void *arg);
 
+int problem_rec_active(void) { return __atomic_load_n(&g_rec_on, __ATOMIC_ACQUIRE) != 0; }
+
 int problem_rec_due(uint64_t now_ns) {
     unsigned v = cfg_version();
     if (v != g_cfg_seen) {
         g_cfg_seen = v;
         int on = cfg_bool("TOTK_PROBLEM_REC");
-        if (on != g_rec_on) rt_log("report: problem recorder %s", on ? "on (last 20 s of video kept)" : "off");
+        if (on != g_rec_on) rt_log("report: problem recorder %s", on ? "on (last 20 s of video and audio kept)" : "off");
         __atomic_store_n(&g_rec_on, on, __ATOMIC_RELEASE);
         if (on && !g_enc_started) {
             g_enc_started = 1;
@@ -115,6 +119,139 @@ static int vid_take(VidFrame **out) {
     return n;
 }
 
+// ---------------------------------------------------------------- audio ring (audio render thread; g_aud_lock)
+typedef struct { uint64_t t_ns, pos; uint16_t n; } AudChunk;
+typedef struct { int16_t *pcm; size_t nsamples; AudChunk *chunks; size_t nchunks; int rate; } AudSnap;
+
+static PlatMutex g_aud_lock = PLAT_MUTEX_INIT;
+static int16_t *g_aud_pcm;
+static AudChunk *g_aud_chunks;
+static uint64_t g_aud_wr, g_aud_chunk_wr;
+static int g_aud_rate;
+
+static void aud_clear(void) {
+    plat_mutex_lock(&g_aud_lock);
+    free(g_aud_pcm);
+    free(g_aud_chunks);
+    g_aud_pcm = NULL;
+    g_aud_chunks = NULL;
+    g_aud_wr = g_aud_chunk_wr = 0;
+    g_aud_rate = 0;
+    plat_mutex_unlock(&g_aud_lock);
+}
+
+static float aud_mono_sample(const float *s, int channels) {
+    if (channels >= 6) return (s[0] + s[1]) * 0.5f + s[2] * 0.7071f + (s[4] + s[5]) * 0.3536f;
+    if (channels >= 2) return (s[0] + s[1]) * 0.5f;
+    return s[0];
+}
+
+void problem_report_audio(const float *samples, int frames, int channels, int sample_rate, uint64_t now_ns) {
+    if (!samples || frames < 2 || channels <= 0 || sample_rate < 2) return;
+    int out_rate = sample_rate / 2;
+    int16_t mono[512];
+    int total_pairs = frames / 2;
+    int done = 0;
+    while (done < total_pairs) {
+        int n = total_pairs - done;
+        if (n > 512) n = 512;
+        for (int i = 0; i < n; i++) {
+            const float *p0 = samples + (size_t)(2 * (done + i)) * (size_t)channels;
+            const float *p1 = p0 + channels;
+            float x = 0.5f * (aud_mono_sample(p0, channels) + aud_mono_sample(p1, channels));
+            if (x > 1.0f) x = 1.0f;
+            else if (x < -1.0f) x = -1.0f;
+            mono[i] = (int16_t)(x * 32767.0f);
+        }
+        plat_mutex_lock(&g_aud_lock);
+        if (!g_aud_pcm) {
+            g_aud_pcm = malloc(sizeof(int16_t) * AUD_RING_SAMPLES);
+            g_aud_chunks = malloc(sizeof(AudChunk) * AUD_MAX_CHUNKS);
+            if (!g_aud_pcm || !g_aud_chunks) {
+                free(g_aud_pcm);
+                free(g_aud_chunks);
+                g_aud_pcm = NULL;
+                g_aud_chunks = NULL;
+                plat_mutex_unlock(&g_aud_lock);
+                return;
+            }
+            g_aud_wr = g_aud_chunk_wr = 0;
+            g_aud_rate = out_rate;
+        } else if (g_aud_rate != out_rate) {
+            g_aud_wr = g_aud_chunk_wr = 0;
+            g_aud_rate = out_rate;
+        }
+        uint64_t start = g_aud_wr;
+        size_t at = (size_t)(start % AUD_RING_SAMPLES);
+        size_t first = AUD_RING_SAMPLES - at;
+        if (first > (size_t)n) first = (size_t)n;
+        memcpy(g_aud_pcm + at, mono, first * sizeof(int16_t));
+        if ((size_t)n > first) memcpy(g_aud_pcm, mono + first, ((size_t)n - first) * sizeof(int16_t));
+        g_aud_wr += (uint64_t)n;
+        g_aud_chunks[g_aud_chunk_wr % AUD_MAX_CHUNKS] = (AudChunk){now_ns, start, (uint16_t)n};
+        g_aud_chunk_wr++;
+        plat_mutex_unlock(&g_aud_lock);
+        done += n;
+    }
+}
+
+static void aud_snapshot(uint64_t t0, AudSnap *out) {
+    memset(out, 0, sizeof *out);
+    plat_mutex_lock(&g_aud_lock);
+    if (!g_aud_pcm || !g_aud_chunks || !g_aud_chunk_wr || g_aud_rate <= 0) {
+        plat_mutex_unlock(&g_aud_lock);
+        return;
+    }
+    uint64_t oldest_chunk = g_aud_chunk_wr > AUD_MAX_CHUNKS ? g_aud_chunk_wr - AUD_MAX_CHUNKS : 0;
+    uint64_t oldest_sample = g_aud_wr > AUD_RING_SAMPLES ? g_aud_wr - AUD_RING_SAMPLES : 0;
+    while (oldest_chunk < g_aud_chunk_wr) {
+        const AudChunk *c = &g_aud_chunks[oldest_chunk % AUD_MAX_CHUNKS];
+        if (c->pos >= oldest_sample && (t0 <= c->t_ns || t0 - c->t_ns <= KEEP_NS + 2000000000ull)) break;
+        oldest_chunk++;
+    }
+    if (oldest_chunk < g_aud_chunk_wr) {
+        uint64_t first_pos = g_aud_chunks[oldest_chunk % AUD_MAX_CHUNKS].pos;
+        size_t nsamples = (size_t)(g_aud_wr - first_pos);
+        size_t nchunks = (size_t)(g_aud_chunk_wr - oldest_chunk);
+        int16_t *pcm = malloc(nsamples * sizeof(int16_t));
+        AudChunk *chunks = malloc(nchunks * sizeof(AudChunk));
+        if (pcm && chunks) {
+            size_t at = (size_t)(first_pos % AUD_RING_SAMPLES);
+            size_t first = AUD_RING_SAMPLES - at;
+            if (first > nsamples) first = nsamples;
+            memcpy(pcm, g_aud_pcm + at, first * sizeof(int16_t));
+            if (nsamples > first) memcpy(pcm + first, g_aud_pcm, (nsamples - first) * sizeof(int16_t));
+            for (size_t i = 0; i < nchunks; i++) {
+                chunks[i] = g_aud_chunks[(oldest_chunk + i) % AUD_MAX_CHUNKS];
+                chunks[i].pos -= first_pos;
+            }
+            out->pcm = pcm;
+            out->nsamples = nsamples;
+            out->chunks = chunks;
+            out->nchunks = nchunks;
+            out->rate = g_aud_rate;
+        } else {
+            free(pcm);
+            free(chunks);
+        }
+    }
+    plat_mutex_unlock(&g_aud_lock);
+}
+
+static void aud_slice(const AudSnap *s, uint64_t t_first, uint64_t t_end, size_t *s0, size_t *s1) {
+    *s0 = *s1 = 0;
+    if (!s->pcm || !s->nchunks) return;
+    size_t i = 0;
+    while (i < s->nchunks && s->chunks[i].t_ns < t_first) i++;
+    if (i == s->nchunks) return;
+    size_t j = i;
+    while (j + 1 < s->nchunks && s->chunks[j + 1].t_ns <= t_end) j++;
+    if (s->chunks[j].t_ns > t_end && j == i) return;
+    *s0 = (size_t)s->chunks[i].pos;
+    *s1 = (size_t)(s->chunks[j].pos + s->chunks[j].n);
+    if (*s1 > s->nsamples) *s1 = s->nsamples;
+}
+
 static void enc_main(void *arg) {
     (void)arg;
     plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
@@ -136,6 +273,7 @@ static void enc_main(void *arg) {
             int n = vid_take(&v);
             for (int i = 0; i < n; i++) free(v[i].jpg);
             free(v);
+            aud_clear();
             done = vk_recvid_newest();
             continue;
         }
@@ -388,8 +526,8 @@ static const char g_readme[] =
     "Saved with Ctrl+F8 or the settings menu (F1 > Advanced > Save problem report). Attach this zip to your bug report on\n"
     "Discord or GitHub and say in a sentence what went wrong and when, counted back from the end of the video.\n\n"
     "report.txt        the build, the game version, where the player stood, the mods, the machine and every setting\n"
-    "video.avi         the last seconds before the report, 854x480 at 15 frames a second, without the settings menu\n"
-    "                  (only when the problem recorder is on: F1 > Advanced > Problem recorder)\n"
+    "video.avi         the last seconds before the report, 854x480 at 15 frames a second with game audio, without the\n"
+    "                  settings menu (only when the problem recorder is on: F1 > Advanced > Problem recorder)\n"
     "video_frames.tsv  each video frame's time before the report and its game frame number\n"
     "screenshot.jpg    the picture at full size when the report was saved\n"
     "frametimes.tsv    every frame of the last seconds: how long it took and how long it waited for shaders\n"
@@ -404,9 +542,11 @@ static void report_main(void *arg) {
     uint64_t t0 = kern_now_ns(), w0 = plat_now_ms();
     plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
     int from_menu = g_from_menu, rec_on = __atomic_load_n(&g_rec_on, __ATOMIC_ACQUIRE);
-    // the moment of the request: the video, frame times and input up to now
+    // the moment of the request: the video, audio, frame times and input up to now
     VidFrame *vid;
     int nvid = vid_take(&vid);
+    AudSnap aud;
+    aud_snapshot(t0, &aud);
     FtRec *ft = malloc(sizeof *ft * FT_MAX);
     InRec *in = malloc(sizeof *in * IN_MAX);
     int nft = 0, nin = 0;
@@ -511,7 +651,8 @@ static void report_main(void *arg) {
         free(shot);
     }
     size_t fixed = 4096 + rep.n / 3 + fts.n / 3 + ins.n / 3 + log.n / 3 + upd.n / 3 + jpg_n;   // text deflates to about a fifth
-    size_t room = ZIP_LIMIT > fixed + 65536 ? ZIP_LIMIT - fixed - 65536 : 0;
+    size_t aud_reserve = aud.nsamples ? aud.nsamples * sizeof(int16_t) + (size_t)nvid * 24 + 4096 : 0;
+    size_t room = ZIP_LIMIT > fixed + aud_reserve + 65536 ? ZIP_LIMIT - fixed - aud_reserve - 65536 : 0;
     int first = nvid;
     size_t vbytes = 0;
     while (first > 0 && vbytes + vid[first - 1].n + 24 <= room) vbytes += vid[--first].n + 24;
@@ -530,13 +671,21 @@ static void report_main(void *arg) {
     uint8_t *avi = NULL;
     size_t avi_n = 0;
     double vid_s = 0;
+    PackAudio pa = {0};
     if (nb >= 2) {
         vid_s = (double)(vid[nvid - 1].t_ns - t_first) / 1e9;
         uint32_t usec = (uint32_t)(vid_s * 1e6 / (nb - 1));   // the average spacing: frames lost to load gaps shorten it
-        avi = pack_avi_mjpeg(blobs, nb, vw, vh, usec ? usec : 66667, &avi_n);
+        if (!usec) usec = 66667;
+        size_t s0 = 0, s1 = 0;
+        aud_slice(&aud, t_first, vid[nvid - 1].t_ns + (uint64_t)usec * 1000ull, &s0, &s1);
+        if (s1 > s0 && aud.rate > 0) pa = (PackAudio){aud.pcm + s0, s1 - s0, aud.rate, 1};
+        avi = pack_avi_mjpeg(blobs, nb, vw, vh, usec, pa.frames ? &pa : NULL, &avi_n);
     }
-    if (avi) s_printf(&rep, "\n## Video\nframes: %d\nseconds: %.1f\nsize: %dx%d\ndropped_for_size: %d\n", nb, vid_s, vw, vh, first);
-    else s_printf(&rep, "\n## Video\nnone\n");
+    if (avi) {
+        s_printf(&rep, "\n## Video\nframes: %d\nseconds: %.1f\nsize: %dx%d\ndropped_for_size: %d\n", nb, vid_s, vw, vh, first);
+        if (pa.frames) s_printf(&rep, "audio: %d Hz mono, %.1f s\n", pa.sample_rate, (double)pa.frames / pa.sample_rate);
+        else s_printf(&rep, "audio: none\n");
+    } else s_printf(&rep, "\n## Video\nnone\n");
 
     PackEntry e[10];
     int ne = 0;
@@ -573,7 +722,7 @@ static void report_main(void *arg) {
         menu_toast(UI_REPORT_TOAST_FAILED, 6000);
     }
     for (int i = 0; i < nvid; i++) free(vid[i].jpg);
-    free(vid), free(blobs), free(avi), free(jpg), free(zip), free(ft), free(in);
+    free(vid), free(aud.pcm), free(aud.chunks), free(blobs), free(avi), free(jpg), free(zip), free(ft), free(in);
     free(rep.p), free(sys.p), free(fts.p), free(ins.p), free(vfs.p), free(log.p), free(upd.p);
     plat_xchg32(&g_busy, 0);
 }

@@ -55,8 +55,10 @@ the only light it could reflect is the sun. With cel shading off the eye also da
   [pipeline.md](pipeline.md)). Hair and nails share the eyes' full smoothness, so the smoothness cannot tell them
   apart. Checked on the ZGW player model and on a Hateno villager; `eye_light_debug = 1` paints the pixels it
   takes for eyes in magenta.
-- **Where it runs:** a row of the scene stage after the placed lights (`vk_eyelight.c`, `eye_light.comp`), so the
-  face's light it reads already holds the ambient occlusion, the ray tracing and the placed lights.
+- **Where it runs:** a row of the scene stage after the placed lights (`vk_eyelight.c`, `eye_light.comp` and
+  `eye_light_apply.comp`), so the light it reads already holds the ambient occlusion, the ray tracing and the placed
+  lights. It measures the face's light from diffuse non-metallic skin or cloth around the eye, falling back to the
+  eye's own bright sclera and iris on outfits with glossy or non-skin faces (such as slime or metallic helmets).
 - **Cost:** 0.04 ms on an RTX 4090 at a 1600x900 scene (the pipeline profiler's *Eye light* row).
 - **Caveats:** nothing with hardware MSAA (the scene colour must be single-sample). The character view of the
   inventory is not part of the scene stage and is unchanged. Enemies and animals were not checked.
@@ -66,7 +68,12 @@ the only light it could reflect is the sun. With cel shading off the eye also da
 Free-fly camera with orbit, Dutch roll (±180°), live FOV, and exponential smoothing/inertia; **Hide HUD**; **safe
 slow-mo** at 15-200 % time scale; and **photo-mode bokeh DoF** with f-stop, focus distance/auto-focus, max blur and
 bokeh gain. *Measure focus distance* locks the manual focus onto what is in the centre of the frame; *Reset focus
-distance* returns it to 8 m.
+distance* returns it to 8 m, and *Link* as the focus mode keeps the focus on him while the free camera is on.
+
+The camera can also travel with Link (`freecam_follow`), keep aiming at him (`freecam_look_at`), circle him by itself
+(`freecam_orbit_speed`), keep its height (`freecam_level_flight`), sway as if held by hand (`freecam_sway`) and keep his
+size while zooming (`freecam_dolly_zoom`). What a photo is, from the self-timer to its shape, is in
+[controls.md](controls.md#screenshots).
 
 - **On:** the **Free camera** tab; the keys are `freecam_*` and `dof_*`.
 - **Cost:** no separate figure is measured.
@@ -84,6 +91,10 @@ Runs **before the HUD**, so the interface keeps its own colours while the 3D sce
 - **Chroma** scales every colour's OkLab chroma by the same factor at the same hue and lightness, so blue stays blue
   and saturated colours keep their brightness, unlike Saturation, which blends towards grey in RGB. Raised chroma is
   eased into what the screen can show instead of being clipped there, which would move the hue.
+- **Colour ranges** (`color_red_hue`, `color_red_sat` and the same for yellow, green, cyan, blue and magenta) turn the
+  hue and scale the chroma of one colour in OkLab at the same lightness. Neighbouring ranges blend into each other and
+  greys stay. **Split toning** (`color_split_*`) adds a tint without brightness to the shadows and another to the
+  highlights; `color_fade` lifts black to grey. They run in the grade's pass, in SDR only, and are skipped while neutral.
 - **10-bit SDR output** with ordered (Bayer 4×4) or triangular-PDF dither, **`.cube` 3D LUTs** (33³ or 65³,
   tetrahedral or trilinear), **clarity**, and HDR output graded the same way.
 - **Film look:** `color_vignette` darkens the picture toward its corners with a lens's falloff, applied to the light
@@ -571,9 +582,11 @@ the HeapDef, so the range itself is the only lever there is.
 | Cel shading | `cel_shading` |
 | Eye highlights | `eye_light` `eye_light_floor` `eye_light_sky` `eye_light_debug` |
 | Colour, SDR | `color_sdr_exposure` `_contrast` `_saturation` `_vibrance` `_chroma` `_hue` `_temp` `_tint` `_scene_temp` `_scene_tint` `_gain_r/g/b` `_brightness` `_black` `_white` `_pivot` `_gamma` `_scurve` `_shadows` `_highlights` `_mono` |
+| Colour ranges, split toning (SDR) | `color_red_hue` `color_red_sat` (also `yellow`, `green`, `cyan`, `blue`, `magenta`) `color_split_shadows` `color_split_shadow_hue` `color_split_highlights` `color_split_highlight_hue` `color_split_balance` `color_fade` |
 | Colour, HDR | `color_hdr_exposure` `_contrast` `_saturation` `_hue` `_temp` `_tint` `_gain_r/g/b` `_pivot` `_gamma` `_vibrance` `_chroma` `_mono` |
 | Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` `color_clarity_limit` `color_auto_black` `color_auto_white` `color_auto_mid` `color_auto_time` `color_bloom` `color_bloom_threshold` `color_bloom_width` `color_vignette` `color_grain` `color_chromatic` |
-| Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_loop` |
+| Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_loop` `freecam_follow` `freecam_look_at` `freecam_orbit_speed` `freecam_level_flight` `freecam_dolly_zoom` `freecam_sway` `freecam_guides` `freecam_photo_buttons` |
+| Screenshots | `screenshot_key` `screenshot_pad` `screenshot_size` `screenshot_crop` `screenshot_timer` `screenshot_clean` `screenshot_hide_hud` |
 | Photo DoF | `dof_enable` `dof_style` `dof_focus_dist` `dof_focus_mode` `dof_aperture` `dof_max_blur` `dof_bokeh_gain` `dof_near_blur` |
 | AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` |
 | AA / downscale | `smaa` `downscaler` `sharpness` |

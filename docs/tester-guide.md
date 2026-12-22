@@ -60,7 +60,7 @@ before the end of the video.
 | File | What it holds |
 |---|---|
 | `report.txt` | build, game version, where Link stood, the mods and whether they were on, GPU, driver, CPU, RAM and every setting |
-| `video.avi` | the last 20 seconds at 854x480 and 15 frames a second, without the settings menu; only with **Problem recorder** on |
+| `video.avi` | the last 20 seconds at 854x480 and 15 frames a second with the game's sound, without the settings menu; only with **Problem recorder** on |
 | `video_frames.tsv` | each video frame's time before the report and its game frame number |
 | `screenshot.jpg` | the picture at full size when the report was saved |
 | `frametimes.tsv` | every frame of those seconds: how long it took and how long it waited for shaders |
