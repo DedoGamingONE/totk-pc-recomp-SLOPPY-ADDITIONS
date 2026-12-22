@@ -50,6 +50,7 @@ static int g_font_bad;
 
 extern "C" {
 #include "amiibo.h"
+#include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
 #include "cheats.h"
@@ -4187,6 +4188,12 @@ static void tab_inventory(float scale) {
         opt_slider("TOTK_INV_CAM_TRANSITION_MS", UI_MENU_INV_CAM_TRANSITION, 0, 2000, UI_MENU_INV_CAM_TRANSITION_DESC, 50, "%.0f ms");
         opt_slider("TOTK_INV_CAM_HOVER_DELAY", UI_MENU_INV_CAM_HOVER_DELAY, 0, 60, UI_MENU_INV_CAM_HOVER_DELAY_DESC, 1, "%.0f s");
         opt_toggle("TOTK_INV_CAM_AUTO", UI_MENU_INV_CAM_AUTO, UI_MENU_INV_CAM_AUTO_DESC);
+        opt_slider("TOTK_INV_CAM_HEAD_ZOOM", UI_MENU_INV_CAM_HEAD_ZOOM, 50, 200, UI_MENU_INV_CAM_ZOOM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_INV_CAM_HEAD_HEIGHT", UI_MENU_INV_CAM_HEAD_HEIGHT, -40, 40, UI_MENU_INV_CAM_HEIGHT_DESC, 1, "%.0f cm");
+        opt_slider("TOTK_INV_CAM_BODY_ZOOM", UI_MENU_INV_CAM_BODY_ZOOM, 50, 200, UI_MENU_INV_CAM_ZOOM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_INV_CAM_BODY_HEIGHT", UI_MENU_INV_CAM_BODY_HEIGHT, -40, 40, UI_MENU_INV_CAM_HEIGHT_DESC, 1, "%.0f cm");
+        opt_slider("TOTK_INV_CAM_LEGS_ZOOM", UI_MENU_INV_CAM_LEGS_ZOOM, 50, 200, UI_MENU_INV_CAM_ZOOM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_INV_CAM_LEGS_HEIGHT", UI_MENU_INV_CAM_LEGS_HEIGHT, -40, 40, UI_MENU_INV_CAM_HEIGHT_DESC, 1, "%.0f cm");
     }
     opt_group(UI_MENU_GRP_QUICK_SELECT);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
@@ -4200,6 +4207,7 @@ static void tab_inventory(float scale) {
         opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
     }
     if (rt_patch_set("armor_sets") >= 0) {
+        if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
         rows_armor_browser();
         rows_armor_sets();
     }
@@ -5843,7 +5851,9 @@ static void armor_tab_draw(const MenuTarget *t) {
                          *query ? std::string(menu_text(UI_MENU_SLOT_FILTER)) + query : menu_text(UI_MENU_SLOT_SEARCH);
     label(80,952,25,typing ? gold : muted,prompt.c_str(),600);
     label(700,952,23,muted,typing ? menu_text(UI_MENU_SLOT_DONE) : *query ? menu_text(UI_MENU_SLOT_CLEAR) : menu_text(UI_MENU_SLOT_CHANGE),274);
+    const char worn_only[ARMOR_PARTS][ARMOR_ACTOR] = {};   // nothing picked: Link keeps his own outfit on
     if (!ready || armor_groups.empty()) {
+        armor_preview_rows(worn_only);
         label(80,286,26,muted,ready ? menu_text(UI_MENU_WARDROBE_EMPTY) : menu_text(UI_MENU_WARDROBE_READ),850);
         return;
     }
@@ -5876,6 +5886,7 @@ static void armor_tab_draw(const MenuTarget *t) {
     int &pick = cursor[mode];
     int n = (int)matches.size(), page = mode ? 4 : 7;
     if (!n) {
+        armor_preview_rows(worn_only);
         label(82,315,30,white,menu_text(UI_MENU_SLOT_NONE),850);
         label(82,366,24,muted,menu_text(UI_MENU_SLOT_RESET),850);
         return;
@@ -5916,11 +5927,10 @@ static void armor_tab_draw(const MenuTarget *t) {
         dl->PushClipRect(pos(1318,839),pos(1840,980),true);
         dl->AddText(ImGui::GetFont(),24*s,pos(1320,850),white,summary,nullptr,500*s);
         dl->PopClipRect();
-        if (action == 2) {
-            char one[ARMOR_PARTS][ARMOR_ACTOR] = {};
-            memcpy(one[part],catalog.actor[k],ARMOR_ACTOR);
-            armor_pouch_wear(one);
-        }
+        char one[ARMOR_PARTS][ARMOR_ACTOR] = {};
+        memcpy(one[part],catalog.actor[k],ARMOR_ACTOR);
+        armor_preview_rows(one);
+        if (action == 2) armor_pouch_wear(one);
         return;
     }
     label(85,231,20,muted,status,235);
@@ -5986,6 +5996,7 @@ static void armor_tab_draw(const MenuTarget *t) {
         memcpy(selected.set.actor[p], catalog.actor[k], ARMOR_ACTOR);
         verified++;
     }
+    armor_preview_rows(selected.set.actor);
     dl->AddRectFilled(pos(1030,720),pos(1860,1010),bg,20*s);
     label(1060,750,33,gold,armor_groups[matches[pick].group].title.c_str(),765);
     char summary[512];
