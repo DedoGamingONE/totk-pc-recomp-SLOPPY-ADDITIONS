@@ -72,6 +72,14 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Switch controllers:** HD rumble on a Pro Controller or a single Joy-Con, and the gyro restarts itself when it
   stays silent after a Bluetooth connection (Controls tab).
 - **Hide parts of the HUD** one by one, hide the sun's lens flare, and a list of the mods in use at start.
+- **Photo tools:** the free camera travels with Link, circles him or keeps aiming at him, with photo, colour look and
+  framing guide buttons, five depth of field blur styles, a self-timer and cuts to common picture shapes (Camera & photo
+  tab).
+- **Try on armor in the inventory** before you equip it, pin pieces to build an outfit and equip them all at once
+  (Inventory+ tab, off by default).
+- **Weapon durability slider and Free Autobuild:** weapons that wear out up to 10 times slower, and Autobuild without
+  Zonaite. Both off by default.
+- **Window mode:** windowed, borderless or exclusive fullscreen (Display tab).
 
 ## Unreleased
 
