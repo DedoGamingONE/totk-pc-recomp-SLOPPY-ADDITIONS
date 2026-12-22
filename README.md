@@ -323,7 +323,7 @@ Existing lighting options also benefit. XeGTAO and contact shadows follow the ga
 GI blends several frames to reduce speckling. Reflections use the surrounding scene when an object leaves the
 screen. Water keeps the game's own reflections. [Graphics guide](docs/graphics-suite.md)
 
-On game 1.2.1, the cloth fix now keeps capes and tunics flexible above 30 fps as it does on 1.4.3.
+Cloth, hair and ZGW's body physics move the same at any frame rate, on game 1.2.1 and 1.4.3.
 The separate **Flowing garments** option still requires game 1.4.3.
 
 ### Graphics suite
