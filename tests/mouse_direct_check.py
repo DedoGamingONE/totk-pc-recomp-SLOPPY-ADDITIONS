@@ -16,6 +16,7 @@ HARNESS = r'''
 #include "mouse_direct.c"
 const int rt_game_version = TEST_GAME_VERSION;
 static int raw_x, raw_y, takes, captured=1, foreground=1, allowed=1, mode=1, patched=1, selecting;
+// mouse_direct.c direct_mode reads the setting again only when the version moves: it moves with `mode`
 unsigned cfg_version(void) { return mode + 2 * patched; }
 static float ratio=0.5f;
 static uint64_t now=1000000000;
@@ -23,8 +24,9 @@ static GuestFn hook, activity_hook, begin_hook, angles_hook, hand_hook, load_hoo
 const char *cfg_get(const char *key) { (void)key; return mode ? "direct" : "stick"; }
 const char *cfg_value(const char *key) { return cfg_get(key); }
 double cfg_double(const char *key) { (void)key; return 1; }
-// mouse_direct.c direct_mode reads the setting again only when the version moves: it moves with `mode`
-unsigned cfg_version(void) { return (unsigned)mode; }
+void first_person_before_camera_step(void) {}
+void first_person_on_orbit(uint64_t player_cam) { (void)player_cam; }
+float first_person_follow_yaw(int player_turned, int game_drives) { (void)player_turned; (void)game_drives; return 0; }
 int rt_patch_set(const char *s) { return strcmp(s,"mouse_direct") ? -1 : 0; }   // no fov / aspect set: 16:9, 50 deg
 int rt_patch_enabled(int s) { (void)s; return patched; }
 int ikb_captured(void) { return captured; }
