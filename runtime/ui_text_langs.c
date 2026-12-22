@@ -1139,6 +1139,66 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_DURABILITY_NUMBERS] = "Показатели долговечности",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Когда открыто меню быстрого выбора оружия, лука или щита, над рамкой выбора отображается количество оставшихся использований выбранного предмета. Это отображение скрывается, когда панель прокручивается. В версиях игры 1.2.1 и 1.4.3, если включена бесконечная прочность, ничего не отображается. Если функция отключена, панель остается без изменений.",
     [UI_MENU_ENTRY_BAD] = "Размер не входит в заданный диапазон: ничего не было изменено.",
+    [UI_MENU_SPAWN_GROUP] = "Создание объектов",
+    [UI_MENU_SPAWN_CATEGORY] = "Категория",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "Какие акторы показаны в строке «Актор». Имена взяты из самой игры, из ваших "
+                                    "файлов.",
+    [UI_MENU_SPAWN_ACTOR] = "Актор",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "Что создаст команда «Создать»: перед Линком и лицом к нему. Нажмите A, чтобы "
+                                 "выбрать из полного списка.",
+    [UI_MENU_SPAWN_NAME] = "Имя актора",
+    [UI_MENU_SPAWN_NAME_DESC] = "Введите внутреннее имя актора (например, Enemy_Lynel_Dark) или его показанное "
+                                "имя, если это одно слово, и нажмите Enter, чтобы создать его с настройками выше. "
+                                "Shift даёт заглавные буквы, а вместе с минусом — подчёркивание. Имя, которого нет "
+                                "в списке, создаётся как введено: такие акторы могут ничего не делать, вести себя "
+                                "странно или вызвать сбой игры.",
+    [UI_MENU_SPAWN_COUNT] = "Количество",
+    [UI_MENU_SPAWN_COUNT_DESC] = "Сколько акторов создаётся за один раз, рядом друг с другом.",
+    [UI_MENU_SPAWN_DISTANCE] = "Расстояние",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "На каком расстоянии перед Линком появляются акторы, в метрах.",
+    [UI_MENU_SPAWN_WEAPON] = "Оружие",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "Оружие в руках созданного врага. Не каждый враг может держать любое оружие "
+                                  "(ящерфос не пользуется щитом).",
+    [UI_MENU_SPAWN_SHIELD] = "Щит",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "Щит, который носит созданный враг.",
+    [UI_MENU_SPAWN_BOW] = "Лук",
+    [UI_MENU_SPAWN_BOW_DESC] = "Лук, который носит созданный враг.",
+    [UI_MENU_SPAWN_FUSE] = "Слияние",
+    [UI_MENU_SPAWN_FUSE_DESC] = "Материал или оружие, прикреплённые к созданному оружию или к оружию созданного "
+                                "врага.",
+    [UI_MENU_SPAWN_GO] = "Создать",
+    [UI_MENU_SPAWN_GO_DESC] = "Создаёт выбранного актора с этими настройками. Клавиша «Создать снова» (Назначение "
+                              "клавиш, по умолчанию Insert) повторяет последнее создание во время игры.",
+    [UI_MENU_SPAWN_REMOVE] = "Убрать созданных акторов",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Убирает всех созданных здесь акторов, которые ещё есть в мире. Подобранных, "
+                                  "побеждённых или выгруженных акторов уже нет.",
+    [UI_MENU_SPAWN_NONE] = "Нет",
+    [UI_MENU_SPAWN_ALIVE] = "Созданных акторов в мире: %d",
+    [UI_MENU_SPAWN_ST_MADE] = "Последнее: создано %s x%d",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Последнее: игра не создала %s (код %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Последнее: сначала загрузите сохранение, затем создайте %s",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Последнее: убрано акторов: %d",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Последнее: сейчас игра не может создать %s",
+    [UI_MENU_SPAWN_NO_LIST] = "Списка акторов нет: запустите установку ещё раз, чтобы создать его. Ввод имени "
+                              "актора всё равно работает.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "Недоступно в этой версии игры",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Враги",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Оружие",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Луки и стрелы",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Щиты",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Жареная и замороженная еда",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Материалы",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Механизмы зонаи",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Животные и лошади",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Броня",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Предметы",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Создать снова",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "Клавиша, которая ещё раз создаёт последнее, что было создано (Читы, Создание "
+                                     "объектов).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Создать снова",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "Комбинация на геймпаде, которая ещё раз создаёт последнее, что было создано "
+                                     "(Читы, Создание объектов).",
+    [UI_MENU_ENTRY_NAME_HINT] = "введите имя и нажмите Enter, чтобы подтвердить",
     [UI_MENU_ENTRY_HINT] = "введите число, затем нажмите Enter, чтобы подтвердить",
     [UI_MENU_FC_CONTROLS] = "Перемещайтесь с помощью левого стика или клавиш WASD. Оглядывайтесь с помощью правого стика или мыши.",
     [UI_MENU_FC_HOTKEY] = "Клавиша свободной камеры",
@@ -3199,6 +3259,66 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_DURABILITY_NUMBERS] = "Dados de durabilidade",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Enquanto a seleção rápida de armas, arcos ou escudos estiver aberta, o número de usos restantes do item selecionado é exibido acima da moldura de seleção, e esse número desaparece enquanto a barra de seleção se move. Nas versões do jogo 1.2.1 e 1.4.3, nada é exibido quando a durabilidade é infinita. Desativar mantém a barra de seleção como está.",
     [UI_MENU_ENTRY_BAD] = "Não é um tamanho válido: nada foi alterado.",
+    [UI_MENU_SPAWN_GROUP] = "Gerar",
+    [UI_MENU_SPAWN_CATEGORY] = "Categoria",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "O tipo de ator que a linha Ator lista. Os nomes são os do próprio jogo, dos "
+                                    "seus arquivos do jogo.",
+    [UI_MENU_SPAWN_ACTOR] = "Ator",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "O que Gerar cria, na frente do Link e virado para ele. Pressione A para escolher "
+                                 "na lista completa.",
+    [UI_MENU_SPAWN_NAME] = "Nome do ator",
+    [UI_MENU_SPAWN_NAME_DESC] = "Digite o nome interno de um ator (como Enemy_Lynel_Dark), ou o nome exibido se "
+                                "for uma só palavra, e pressione Enter para gerá-lo com os ajustes acima. Shift dá "
+                                "maiúsculas e, com o sinal de menos, o sublinhado. Um nome que a lista não conhece "
+                                "é gerado como foi digitado: atores fora da lista podem não fazer nada, se "
+                                "comportar mal ou travar o jogo.",
+    [UI_MENU_SPAWN_COUNT] = "Quantidade",
+    [UI_MENU_SPAWN_COUNT_DESC] = "Quantos atores são criados de uma vez, lado a lado.",
+    [UI_MENU_SPAWN_DISTANCE] = "Distância",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "A que distância na frente do Link os atores aparecem, em metros.",
+    [UI_MENU_SPAWN_WEAPON] = "Arma",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "A arma que um inimigo gerado segura. Nem todo inimigo pode segurar todos os "
+                                  "tipos (um Lizalfos não usa escudo).",
+    [UI_MENU_SPAWN_SHIELD] = "Escudo",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "O escudo que um inimigo gerado carrega.",
+    [UI_MENU_SPAWN_BOW] = "Arco",
+    [UI_MENU_SPAWN_BOW_DESC] = "O arco que um inimigo gerado carrega.",
+    [UI_MENU_SPAWN_FUSE] = "Fusão",
+    [UI_MENU_SPAWN_FUSE_DESC] = "Um material ou uma arma fundidos à arma gerada, ou à arma que um inimigo gerado "
+                                "segura.",
+    [UI_MENU_SPAWN_GO] = "Gerar agora",
+    [UI_MENU_SPAWN_GO_DESC] = "Cria o ator escolhido com estes ajustes. A tecla de gerar de novo (Atalhos de "
+                              "teclado, Insert por padrão) repete a última geração durante o jogo.",
+    [UI_MENU_SPAWN_REMOVE] = "Remover atores gerados",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Remove todos os atores gerados aqui que ainda estão no mundo. Os que foram "
+                                  "pegos, derrotados ou descarregados já não existem.",
+    [UI_MENU_SPAWN_NONE] = "Nenhum",
+    [UI_MENU_SPAWN_ALIVE] = "Atores gerados no mundo: %d",
+    [UI_MENU_SPAWN_ST_MADE] = "Último: %s x%d gerado",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Último: o jogo não gerou %s (código %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Último: carregue um jogo salvo antes de gerar %s",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Último: atores removidos: %d",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Último: o jogo não pode gerar %s agora",
+    [UI_MENU_SPAWN_NO_LIST] = "A lista de atores não existe: execute a instalação de novo para criá-la. Digitar "
+                              "nomes de atores continua funcionando.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "Não disponível nesta versão do jogo",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Inimigos",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Armas",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Arcos e flechas",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Escudos",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Comida assada e congelada",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Materiais",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Dispositivos Zonai",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Animais e cavalos",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Armaduras",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Objetos",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Gerar de novo",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "A tecla que gera de novo a última configuração do gerador de atores (Cheats, "
+                                     "Gerar).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Gerar de novo",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "A combinação do controle que gera de novo a última configuração do gerador "
+                                     "de atores (Cheats, Gerar).",
+    [UI_MENU_ENTRY_NAME_HINT] = "digite um nome, pressione Enter para confirmar",
     [UI_MENU_ENTRY_HINT] = "digite um número, pressione Enter para definir o valor",
     [UI_MENU_FC_CONTROLS] = "Mova-se com o joystick esquerdo ou com as teclas WASD. Olhe ao redor com o joystick direito ou com o mouse.",
     [UI_MENU_FC_HOTKEY] = "Atalho da câmera livre",
@@ -5325,6 +5445,66 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_DURABILITY_NUMBERS] = "Angaben zur Haltbarkeit",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Wenn die Schnellzugriffsleiste für Waffen, Bögen oder Schilde geöffnet ist, wird über dem Auswahlfeld die verbleibende Anzahl der Nutzungen des ausgewählten Gegenstands angezeigt. Diese Anzeige wird ausgeblendet, während die Leiste verschoben wird. In den Spielversionen 1.2.1 und 1.4.3 wird bei unbegrenzter Haltbarkeit nichts angezeigt. Wenn die Option deaktiviert ist, bleibt die Leiste unverändert.",
     [UI_MENU_ENTRY_BAD] = "Keine Größenänderung im zulässigen Bereich: Es wurde nichts verändert.",
+    [UI_MENU_SPAWN_GROUP] = "Erzeugen",
+    [UI_MENU_SPAWN_CATEGORY] = "Kategorie",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "Welche Art von Akteuren die Zeile „Akteur“ auflistet. Die Namen sind die des "
+                                    "Spiels, aus deinen Spieldateien.",
+    [UI_MENU_SPAWN_ACTOR] = "Akteur",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "Was erzeugt wird: vor Link und ihm zugewandt. Drücke A, um aus der ganzen Liste "
+                                 "zu wählen.",
+    [UI_MENU_SPAWN_NAME] = "Name des Akteurs",
+    [UI_MENU_SPAWN_NAME_DESC] = "Gib den internen Namen eines Akteurs ein (etwa Enemy_Lynel_Dark) oder seinen "
+                                "angezeigten Namen, wenn er nur ein Wort ist, und drücke Enter, um ihn mit den "
+                                "Einstellungen oben zu erzeugen. Umschalt ergibt Großbuchstaben und mit Minus den "
+                                "Unterstrich. Ein Name, den die Liste nicht kennt, wird wie eingegeben erzeugt: "
+                                "Akteure außerhalb der Liste tun vielleicht nichts, verhalten sich falsch oder "
+                                "lassen das Spiel abstürzen.",
+    [UI_MENU_SPAWN_COUNT] = "Anzahl",
+    [UI_MENU_SPAWN_COUNT_DESC] = "Wie viele Akteure auf einmal erzeugt werden, nebeneinander.",
+    [UI_MENU_SPAWN_DISTANCE] = "Abstand",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "Wie weit vor Link die Akteure erscheinen, in Metern.",
+    [UI_MENU_SPAWN_WEAPON] = "Waffe",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "Die Waffe, die ein erzeugter Gegner hält. Nicht jeder Gegner kann jede Art "
+                                  "halten (ein Echsalfos benutzt keinen Schild).",
+    [UI_MENU_SPAWN_SHIELD] = "Schild",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "Der Schild, den ein erzeugter Gegner trägt.",
+    [UI_MENU_SPAWN_BOW] = "Bogen",
+    [UI_MENU_SPAWN_BOW_DESC] = "Der Bogen, den ein erzeugter Gegner trägt.",
+    [UI_MENU_SPAWN_FUSE] = "Synthese",
+    [UI_MENU_SPAWN_FUSE_DESC] = "Ein Material oder eine Waffe, die mit der erzeugten Waffe oder mit der Waffe "
+                                "eines erzeugten Gegners verbunden ist.",
+    [UI_MENU_SPAWN_GO] = "Jetzt erzeugen",
+    [UI_MENU_SPAWN_GO_DESC] = "Erzeugt den gewählten Akteur mit diesen Einstellungen. Die Taste „Erneut erzeugen“ "
+                              "(Tastenbelegungen, standardmäßig Einfg) wiederholt das letzte Erzeugen im Spiel.",
+    [UI_MENU_SPAWN_REMOVE] = "Erzeugte Akteure entfernen",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Entfernt jeden hier erzeugten Akteur, der noch in der Welt ist. Aufgehobene, "
+                                  "besiegte oder entladene Akteure sind schon weg.",
+    [UI_MENU_SPAWN_NONE] = "Keine",
+    [UI_MENU_SPAWN_ALIVE] = "%d erzeugte Akteure in der Welt",
+    [UI_MENU_SPAWN_ST_MADE] = "Zuletzt: %s x%d erzeugt",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Zuletzt: Das Spiel hat %s nicht erzeugt (Code %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Zuletzt: Erst einen Spielstand laden, dann %s erzeugen",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Zuletzt: %d Akteure entfernt",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Zuletzt: Das Spiel kann %s gerade nicht erzeugen",
+    [UI_MENU_SPAWN_NO_LIST] = "Die Liste der Akteure fehlt: Führe das Setup erneut aus, um sie zu erstellen. "
+                              "Eingetippte Namen funktionieren trotzdem.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "In dieser Spielversion nicht verfügbar",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Gegner",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Waffen",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Bögen und Pfeile",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Schilde",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Gebratenes und gefrorenes Essen",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Materialien",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Zonai-Geräte",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Tiere und Pferde",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Rüstung",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Objekte",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Erneut erzeugen",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "Die Taste, die das zuletzt Erzeugte noch einmal erzeugt (Cheats, Erzeugen).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Erneut erzeugen",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "Die Gamepad-Kombination, die das zuletzt Erzeugte noch einmal erzeugt "
+                                     "(Cheats, Erzeugen).",
+    [UI_MENU_ENTRY_NAME_HINT] = "Namen eingeben, Enter bestätigt ihn",
     [UI_MENU_ENTRY_HINT] = "Geben Sie eine Zahl ein, und drücken Sie „Enter“, um sie festzulegen",
     [UI_MENU_FC_CONTROLS] = "Bewegen Sie sich mit dem linken Steuerknüppel oder den Tasten WASD. Schauen Sie sich mit dem rechten Steuerknüppel oder der Maus um.",
     [UI_MENU_FC_HOTKEY] = "Schnelltaste für die freie Kamera",
@@ -7581,6 +7761,66 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_DURABILITY_NUMBERS] = "Indicateurs de durabilité",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Lorsque la fenêtre de sélection rapide des armes, arcs ou boucliers est ouverte, le nombre d’utilisations restantes de l’objet sur lequel le curseur est positionné s’affiche au-dessus de la zone de sélection, mais cette information disparaît lorsque la barre défile. Versions du jeu 1.2.1 et 1.4.3 ; lorsque la durabilité est infinie, aucune information n’est affichée. L’option « Désactivé » laisse la barre telle qu’elle est.",
     [UI_MENU_ENTRY_BAD] = "Aucune taille n’est disponible : rien n’a été modifié.",
+    [UI_MENU_SPAWN_GROUP] = "Faire apparaître",
+    [UI_MENU_SPAWN_CATEGORY] = "Catégorie",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "Le type d'acteurs que liste la ligne Acteur. Les noms sont ceux du jeu, tirés "
+                                    "de vos fichiers de jeu.",
+    [UI_MENU_SPAWN_ACTOR] = "Acteur",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "Ce qui apparaîtra, devant Link et tourné vers lui. Appuyez sur A pour choisir "
+                                 "dans la liste complète.",
+    [UI_MENU_SPAWN_NAME] = "Nom de l'acteur",
+    [UI_MENU_SPAWN_NAME_DESC] = "Tapez le nom interne d'un acteur (comme Enemy_Lynel_Dark), ou son nom affiché "
+                                "s'il tient en un seul mot, puis appuyez sur Entrée pour le faire apparaître avec "
+                                "les réglages ci-dessus. Maj donne les majuscules et, avec le signe moins, le "
+                                "tiret bas. Un nom absent de la liste est utilisé tel quel : les acteurs hors de "
+                                "la liste peuvent ne rien faire, mal se comporter ou faire planter le jeu.",
+    [UI_MENU_SPAWN_COUNT] = "Nombre",
+    [UI_MENU_SPAWN_COUNT_DESC] = "Combien d'acteurs apparaissent à la fois, côte à côte.",
+    [UI_MENU_SPAWN_DISTANCE] = "Distance",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "À quelle distance devant Link les acteurs apparaissent, en mètres.",
+    [UI_MENU_SPAWN_WEAPON] = "Arme",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "L'arme que tient un ennemi apparu. Tous les ennemis ne peuvent pas tenir tous "
+                                  "les types (un Lézalfos n'utilise pas de bouclier).",
+    [UI_MENU_SPAWN_SHIELD] = "Bouclier",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "Le bouclier que porte un ennemi apparu.",
+    [UI_MENU_SPAWN_BOW] = "Arc",
+    [UI_MENU_SPAWN_BOW_DESC] = "L'arc que porte un ennemi apparu.",
+    [UI_MENU_SPAWN_FUSE] = "Amalgame",
+    [UI_MENU_SPAWN_FUSE_DESC] = "Un matériau ou une arme amalgamé à l'arme apparue, ou à l'arme que tient un "
+                                "ennemi apparu.",
+    [UI_MENU_SPAWN_GO] = "Faire apparaître maintenant",
+    [UI_MENU_SPAWN_GO_DESC] = "Fait apparaître l'acteur choisi avec ces réglages. La touche « Faire réapparaître » "
+                              "(Raccourcis clavier, Inser par défaut) répète la dernière apparition en jeu.",
+    [UI_MENU_SPAWN_REMOVE] = "Retirer les acteurs apparus",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Retire tous les acteurs créés ici qui sont encore dans le monde. Ceux qui ont "
+                                  "été ramassés, vaincus ou déchargés ont déjà disparu.",
+    [UI_MENU_SPAWN_NONE] = "Aucun",
+    [UI_MENU_SPAWN_ALIVE] = "Acteurs créés présents dans le monde : %d",
+    [UI_MENU_SPAWN_ST_MADE] = "Dernier : %s x%d créé",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Dernier : le jeu n'a pas créé %s (code %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Dernier : chargez d'abord une sauvegarde, puis faites apparaître %s",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Dernier : acteurs retirés : %d",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Dernier : le jeu ne peut pas créer %s pour l'instant",
+    [UI_MENU_SPAWN_NO_LIST] = "La liste des acteurs est absente : relancez l'installation pour la créer. Les noms "
+                              "d'acteurs tapés fonctionnent quand même.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "Non disponible sur cette version du jeu",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Ennemis",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Armes",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Arcs et flèches",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Boucliers",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Aliments rôtis et congelés",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Matériaux",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Artéfacts soneaus",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Animaux et chevaux",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Armures",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Objets",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Faire réapparaître",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "La touche qui fait apparaître de nouveau la dernière création (Triches, "
+                                     "Faire apparaître).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Faire réapparaître",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "La combinaison de la manette qui fait apparaître de nouveau la dernière "
+                                     "création (Triches, Faire apparaître).",
+    [UI_MENU_ENTRY_NAME_HINT] = "Tapez un nom, puis appuyez sur Entrée pour valider",
     [UI_MENU_ENTRY_HINT] = "Tapez un nombre, puis appuyez sur Entrée pour valider",
     [UI_MENU_FC_CONTROLS] = "Déplacez-vous à l’aide du joystick gauche ou des touches WASD. Orientez-vous à l’aide du joystick droit ou de la souris.",
     [UI_MENU_FC_HOTKEY] = "Raccourci de la caméra libre",

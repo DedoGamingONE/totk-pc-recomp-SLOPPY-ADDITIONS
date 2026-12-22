@@ -1258,6 +1258,66 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DURABILITY_NUMBERS] = "Datos sobre la durabilidad",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Mientras esté abierta la ventana de selección rápida de armas, arcos o escudos, se mostrará el número de usos restantes del objeto seleccionado encima del marco de selección, pero esta información desaparecerá cuando la barra se desplace. Versiones del juego 1.2.1 y 1.4.3; si la durabilidad es infinita, no se mostrará nada. Si se desactiva, la barra permanecerá como está.",
     [UI_MENU_ENTRY_BAD] = "No es un tamaño dentro del rango: no se cambió nada.",
+    [UI_MENU_SPAWN_GROUP] = "Generar",
+    [UI_MENU_SPAWN_CATEGORY] = "Categoría",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "El tipo de actor que muestra la fila Actor. Los nombres son los del propio "
+                                    "juego, sacados de tus archivos del juego.",
+    [UI_MENU_SPAWN_ACTOR] = "Actor",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "Lo que crea Generar, delante de Link y mirando hacia él. Pulsa A para elegir de "
+                                 "la lista completa.",
+    [UI_MENU_SPAWN_NAME] = "Nombre del actor",
+    [UI_MENU_SPAWN_NAME_DESC] = "Escribe el nombre interno de un actor (como Enemy_Lynel_Dark), o su nombre "
+                                "visible si es una sola palabra, y pulsa Intro para generarlo con los ajustes de "
+                                "arriba. Mayús da mayúsculas y, con el signo menos, el guion bajo. Un nombre que "
+                                "no está en la lista se genera tal como se escribió: los actores fuera de la lista "
+                                "pueden no hacer nada, comportarse mal o cerrar el juego.",
+    [UI_MENU_SPAWN_COUNT] = "Cantidad",
+    [UI_MENU_SPAWN_COUNT_DESC] = "Cuántos actores se crean a la vez, uno al lado del otro.",
+    [UI_MENU_SPAWN_DISTANCE] = "Distancia",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "A qué distancia delante de Link aparecen los actores, en metros.",
+    [UI_MENU_SPAWN_WEAPON] = "Arma",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "El arma que sostiene un enemigo generado. No todos los enemigos pueden llevar "
+                                  "todos los tipos (un Lizalfos no usa escudo).",
+    [UI_MENU_SPAWN_SHIELD] = "Escudo",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "El escudo que lleva un enemigo generado.",
+    [UI_MENU_SPAWN_BOW] = "Arco",
+    [UI_MENU_SPAWN_BOW_DESC] = "El arco que lleva un enemigo generado.",
+    [UI_MENU_SPAWN_FUSE] = "Combinación",
+    [UI_MENU_SPAWN_FUSE_DESC] = "Un material o un arma combinados con el arma generada, o con el arma que sostiene "
+                                "un enemigo generado.",
+    [UI_MENU_SPAWN_GO] = "Generar ahora",
+    [UI_MENU_SPAWN_GO_DESC] = "Crea el actor elegido con estos ajustes. La tecla de generar otra vez (Asignación "
+                              "de teclas, Insert por defecto) repite la última generación durante el juego.",
+    [UI_MENU_SPAWN_REMOVE] = "Quitar los actores generados",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Quita todos los actores generados aquí que siguen en el mundo. Los que se "
+                                  "recogieron, se derrotaron o se descargaron ya no están.",
+    [UI_MENU_SPAWN_NONE] = "Ninguno",
+    [UI_MENU_SPAWN_ALIVE] = "Actores generados en el mundo: %d",
+    [UI_MENU_SPAWN_ST_MADE] = "Último: %s x%d generado",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Último: el juego no generó %s (código %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Último: carga primero una partida y luego genera %s",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Último: actores quitados: %d",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Último: el juego no puede generar %s ahora mismo",
+    [UI_MENU_SPAWN_NO_LIST] = "Falta la lista de actores: vuelve a ejecutar la instalación para crearla. Escribir "
+                              "nombres de actores sigue funcionando.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "No disponible en esta versión del juego",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Enemigos",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Armas",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Arcos y flechas",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Escudos",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Comida asada y congelada",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Materiales",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Artilugios zonnan",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Animales y caballos",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Armaduras",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Objetos",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Generar otra vez",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "La tecla que genera otra vez lo último del generador de actores (Trucos, "
+                                     "Generar).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Generar otra vez",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "La combinación del mando que genera otra vez lo último del generador de "
+                                     "actores (Trucos, Generar).",
+    [UI_MENU_ENTRY_NAME_HINT] = "escribe un nombre y pulsa Intro para confirmarlo",
     [UI_MENU_ENTRY_HINT] = "escribe un número y presiona «Enter» para establecerlo",
     [UI_MENU_FC_CONTROLS] = "Muévete con la palanca izquierda o con las teclas WASD. Mira a tu alrededor con la palanca derecha o con el ratón.",
     [UI_MENU_FC_HOTKEY] = "Atajo de la cámara libre",
@@ -3496,6 +3556,66 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DURABILITY_NUMBERS] = "Valori di durata",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Quando è aperta la schermata per la selezione rapida di armi, arco o scudo, viene visualizzato il numero di utilizzi rimanenti dell’elemento selezionato sopra la cornice di selezione; tale informazione scompare quando la barra scorre. Nelle versioni del gioco 1.2.1 e 1.4.3, se la durata dell’arma è infinita, non viene visualizzata alcuna informazione. L’opzione «Off» lascia la barra così com’è.",
     [UI_MENU_ENTRY_BAD] = "Non è una dimensione nell’intervallo: non è cambiato nulla.",
+    [UI_MENU_SPAWN_GROUP] = "Genera",
+    [UI_MENU_SPAWN_CATEGORY] = "Categoria",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "Il tipo di attori elencati nella riga Attore. I nomi sono quelli del gioco, "
+                                    "presi dai tuoi file di gioco.",
+    [UI_MENU_SPAWN_ACTOR] = "Attore",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "Ciò che viene generato, davanti a Link e rivolto verso di lui. Premi A per "
+                                 "scegliere dall'elenco completo.",
+    [UI_MENU_SPAWN_NAME] = "Nome dell'attore",
+    [UI_MENU_SPAWN_NAME_DESC] = "Digita il nome interno di un attore (come Enemy_Lynel_Dark), o il nome mostrato "
+                                "se è una sola parola, e premi Invio per generarlo con le impostazioni qui sopra. "
+                                "Maiusc dà le maiuscole e, con il segno meno, il trattino basso. Un nome che non è "
+                                "nell'elenco viene generato così com'è scritto: gli attori fuori dall'elenco "
+                                "possono non fare nulla, comportarsi male o mandare in crash il gioco.",
+    [UI_MENU_SPAWN_COUNT] = "Quantità",
+    [UI_MENU_SPAWN_COUNT_DESC] = "Quanti attori vengono generati alla volta, uno accanto all'altro.",
+    [UI_MENU_SPAWN_DISTANCE] = "Distanza",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "A che distanza davanti a Link compaiono gli attori, in metri.",
+    [UI_MENU_SPAWN_WEAPON] = "Arma",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "L'arma impugnata da un nemico generato. Non tutti i nemici possono impugnare "
+                                  "ogni tipo (un Lizalfos non usa lo scudo).",
+    [UI_MENU_SPAWN_SHIELD] = "Scudo",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "Lo scudo che porta un nemico generato.",
+    [UI_MENU_SPAWN_BOW] = "Arco",
+    [UI_MENU_SPAWN_BOW_DESC] = "L'arco che porta un nemico generato.",
+    [UI_MENU_SPAWN_FUSE] = "Compositor",
+    [UI_MENU_SPAWN_FUSE_DESC] = "Un materiale o un'arma uniti all'arma generata, o all'arma impugnata da un nemico "
+                                "generato.",
+    [UI_MENU_SPAWN_GO] = "Genera ora",
+    [UI_MENU_SPAWN_GO_DESC] = "Crea l'attore scelto con queste impostazioni. Il tasto Genera di nuovo "
+                              "(Combinazioni di tasti, Ins per impostazione predefinita) ripete l'ultima "
+                              "generazione durante il gioco.",
+    [UI_MENU_SPAWN_REMOVE] = "Rimuovi gli attori generati",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Rimuove tutti gli attori generati qui che sono ancora nel mondo. Quelli "
+                                  "raccolti, sconfitti o scaricati dalla memoria non ci sono già più.",
+    [UI_MENU_SPAWN_NONE] = "Nessuno",
+    [UI_MENU_SPAWN_ALIVE] = "Attori generati nel mondo: %d",
+    [UI_MENU_SPAWN_ST_MADE] = "Ultimo: %s x%d generato",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Ultimo: il gioco non ha generato %s (codice %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Ultimo: carica prima un salvataggio, poi genera %s",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Ultimo: attori rimossi: %d",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Ultimo: il gioco non può generare %s in questo momento",
+    [UI_MENU_SPAWN_NO_LIST] = "Manca l'elenco degli attori: esegui di nuovo l'installazione per crearlo. I nomi "
+                              "digitati funzionano comunque.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "Non disponibile in questa versione del gioco",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Nemici",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Armi",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Archi e frecce",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Scudi",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Cibo arrostito e congelato",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Materiali",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Congegni Zonau",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Animali e cavalli",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Armature",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Oggetti",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Genera di nuovo",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "Il tasto che genera di nuovo l'ultima cosa generata (Trucchi, Genera).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Genera di nuovo",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "La combinazione del gamepad che genera di nuovo l'ultima cosa generata "
+                                     "(Trucchi, Genera).",
+    [UI_MENU_ENTRY_NAME_HINT] = "digita un nome, quindi premi Invio per confermare",
     [UI_MENU_ENTRY_HINT] = "digita un numero, quindi premi Invio per confermare",
     [UI_MENU_FC_CONTROLS] = "Muoviti usando la levetta sinistra o i tasti WASD. Orienta la visuale usando la levetta destra o il mouse.",
     [UI_MENU_FC_HOTKEY] = "Scorciatoia della telecamera libera",
@@ -5743,6 +5863,66 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MAP_TRAVEL] = "Reizen naar kaartstempels",
     [UI_MENU_MAP_TRAVEL_DESC] = "Houd op de kaart de linkerstick ingedrukt (Left Ctrl) en druk op A op een stempel of speld om daarheen te reizen, zoals naar een schrijn. Link wordt op de grond eronder gezet: de top van een hemeleiland, het oppervlak of de bodem van de Diepten, naar de kaartlaag. Alleen A opent nog steeds het stempelmenu. Spelversie 1.2.1.",
     [UI_MENU_ENTRY_BAD] = "Geen grootte binnen het bereik: er is niets veranderd.",
+    [UI_MENU_SPAWN_GROUP] = "Spawnen",
+    [UI_MENU_SPAWN_CATEGORY] = "Categorie",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "Welk soort actors de rij Actor toont. De namen zijn die van het spel zelf, "
+                                    "uit jouw spelbestanden.",
+    [UI_MENU_SPAWN_ACTOR] = "Actor",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "Wat er wordt gespawnd, voor Link en met het gezicht naar hem toe. Druk op A om "
+                                 "uit de hele lijst te kiezen.",
+    [UI_MENU_SPAWN_NAME] = "Naam van de actor",
+    [UI_MENU_SPAWN_NAME_DESC] = "Typ de interne naam van een actor (zoals Enemy_Lynel_Dark), of de getoonde naam "
+                                "als die uit één woord bestaat, en druk op Enter om hem met de instellingen "
+                                "hierboven te spawnen. Shift geeft hoofdletters en samen met het minteken het lage "
+                                "streepje. Een naam die niet in de lijst staat, wordt gespawnd zoals getypt: "
+                                "actors buiten de lijst doen soms niets, gedragen zich vreemd of laten het spel "
+                                "crashen.",
+    [UI_MENU_SPAWN_COUNT] = "Aantal",
+    [UI_MENU_SPAWN_COUNT_DESC] = "Hoeveel actors er per keer worden gespawnd, naast elkaar.",
+    [UI_MENU_SPAWN_DISTANCE] = "Afstand",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "Hoe ver voor Link de actors verschijnen, in meters.",
+    [UI_MENU_SPAWN_WEAPON] = "Wapen",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "Het wapen dat een gespawnde vijand vasthoudt. Niet elke vijand kan elke soort "
+                                  "vasthouden (een Lizalfos gebruikt geen schild).",
+    [UI_MENU_SPAWN_SHIELD] = "Schild",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "Het schild dat een gespawnde vijand draagt.",
+    [UI_MENU_SPAWN_BOW] = "Boog",
+    [UI_MENU_SPAWN_BOW_DESC] = "De boog die een gespawnde vijand draagt.",
+    [UI_MENU_SPAWN_FUSE] = "Fuse",
+    [UI_MENU_SPAWN_FUSE_DESC] = "Een materiaal of wapen dat vastzit aan het gespawnde wapen, of aan het wapen dat "
+                                "een gespawnde vijand vasthoudt.",
+    [UI_MENU_SPAWN_GO] = "Nu spawnen",
+    [UI_MENU_SPAWN_GO_DESC] = "Spawnt de gekozen actor met deze instellingen. De toets Opnieuw spawnen "
+                              "(Toetscombinaties, standaard Insert) herhaalt de laatste spawn tijdens het spelen.",
+    [UI_MENU_SPAWN_REMOVE] = "Gespawnde actors weghalen",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Haalt alle hier gespawnde actors weg die nog in de wereld zijn. Actors die zijn "
+                                  "opgepakt, verslagen of uitgeladen, zijn al weg.",
+    [UI_MENU_SPAWN_NONE] = "Geen",
+    [UI_MENU_SPAWN_ALIVE] = "%d gespawnde actors in de wereld",
+    [UI_MENU_SPAWN_ST_MADE] = "Laatste: %s x%d gespawnd",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Laatste: het spel heeft %s niet gespawnd (code %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Laatste: laad eerst een save en spawn daarna %s",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Laatste: %d actors weggehaald",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Laatste: het spel kan %s nu niet spawnen",
+    [UI_MENU_SPAWN_NO_LIST] = "De spawnlijst ontbreekt: voer de installatie opnieuw uit om hem te maken. Getypte "
+                              "namen van actors werken wel.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "Niet beschikbaar in deze spelversie",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Vijanden",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Wapens",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Bogen en pijlen",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Schilden",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Geroosterd en bevroren eten",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Materialen",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Zonai-werktuigen",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Dieren en paarden",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Harnassen",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Objecten",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Opnieuw spawnen",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "De toets die het laatst gespawnde nog een keer spawnt (Cheats, Spawnen).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Opnieuw spawnen",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "De gamepadcombinatie die het laatst gespawnde nog een keer spawnt (Cheats, "
+                                     "Spawnen).",
+    [UI_MENU_ENTRY_NAME_HINT] = "typ een naam, druk op Enter om hem te bevestigen",
     [UI_MENU_ENTRY_HINT] = "typ een getal, druk op Enter om het in te voeren",
     [UI_MENU_FC_CONTROLS] = "Beweeg met de linker joystick of de WASD-toetsen. Kijk rond met de rechter joystick of de muis.",
     [UI_MENU_FC_HOTKEY] = "Sneltoets vrije camera",
