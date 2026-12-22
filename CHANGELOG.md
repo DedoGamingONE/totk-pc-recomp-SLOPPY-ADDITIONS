@@ -83,6 +83,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
+  tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
+  save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the
+  default and comes back exactly as it was (`ui_layout`).
 - **No more circle in the sky overhead (#328):** with *Higher clouds* on (until now called *Clouds among the sky
   islands*), a disc of bare sky no longer hangs straight above you with the clouds cut off at its edge. The game stops
   drawing the clouds when they are too far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).

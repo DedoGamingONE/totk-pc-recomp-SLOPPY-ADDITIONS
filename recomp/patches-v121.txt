@@ -1698,3 +1698,12 @@ site shutter main 1f9ad68 bd400100 bd400100 1e26000c 5280002a 72a7f00a 4a0a0189 
 # (main+0xad3b68) has callers outside this function, which are unchanged.
 set travelfreeze TOTK_TRAVEL_FREEZE_FIX 1
 site travelfreeze main ad3798 52806402 52800002   # mov w2, #800 -> mov w2, #0 (time limit in ms)
+
+# Moved menu panels (runtime/ui_layout.c), on 1.2.1 and 1.4.3: nn::ui2d::Pane's Calculate. FORCE is its test for a
+# changed pane (x19 the pane), AFTER the instruction after its call of the matrix function (x21 the context), TREE the
+# matrix function's call in the tree update. The runtime switches the set on while a preset moves a panel. Appended last
+# so every set above keeps its number.
+set ui_layout TOTK_UI_LAYOUT_SITES 0
+site ui_layout main c9cc14 2a4a106a 94ea3c4b   # orr w10, w3, w10, lsr #4 -> bl page+0xd40
+site ui_layout main c9cc30 39416268 94ea3c48   # ldrb w8, [x19, #0x58] -> bl page+0xd50
+site ui_layout main 4836c 97fffccc 951b8e7d   # bl matrix function -> bl page+0xd60
