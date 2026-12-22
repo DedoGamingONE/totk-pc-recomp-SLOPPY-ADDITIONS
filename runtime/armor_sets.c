@@ -677,14 +677,17 @@ static void preview_step(Cpu *c) {
     memcpy(keep, c->x, sizeof keep);
     Ctx x;
     if (ctx_get(c, &x)) {
+        ArmorPreviewGame g = {G(game->equip), G(game->eu_reread), {-1, -1, -1}};
         for (int p = 0; p < ARMOR_PARTS; p++) {
+            int have = worn_index(c, &x, p, &g.worn[p]);
             if (!want[p].actor[0]) continue;
-            if (want[p].entry < 0) want[p].entry = list_find(want[p].actor);   // the copy A would put on (wear)
-            int32_t worn;
-            if (worn_index(c, &x, p, &worn) && worn == want[p].entry) memset(&want[p], 0, sizeof want[p]);
+            // the copy A would put on (wear) for the rows, and for a pin whose place changed when the pouch was sorted
+            char name[ARMOR_ACTOR];
+            if (want[p].entry < 0 || !list_name(c, &x, want[p].entry, name) || strcmp(name, want[p].actor))
+                want[p].entry = list_find(want[p].actor);
+            if (have && g.worn[p] == want[p].entry) memset(&want[p], 0, sizeof want[p]);
             else want[p].dye = entry_dye(c, &x, want[p].entry);
         }
-        ArmorPreviewGame g = {G(game->equip), G(game->eu_reread)};
         armor_preview_apply(c, &g, want);
     }
     memcpy(c->x, keep, sizeof keep);
