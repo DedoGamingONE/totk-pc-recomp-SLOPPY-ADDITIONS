@@ -33,6 +33,7 @@
 #include "gfx.h"
 #include "host.h"
 #include "ipc.h"
+#include "problem_report.h"
 
 #define MAX_FRAME 1024
 #define RING_FRAMES 16384            // output frames, about 340 ms at 48 kHz
@@ -518,9 +519,10 @@ static void sink_dump(const float *raw, int frames) {
     }
 }
 
-// Level meter (TOTK_TRACE=audio): one line per 5 s of output, and the first nonzero frame.
+// Level meter (TOTK_TRACE=audio, or while the problem recorder is on): one line per 5 s of output, and the first
+// nonzero frame.
 static void level_note(AudioRenderer *r, Mixer *m, const float *out, int frames) {
-    if (!(rt_trace & RT_TRACE_AUDIO)) return;
+    if (!(rt_trace & RT_TRACE_AUDIO) && !problem_rec_active()) return;
     int sound = 0;
     for (int k = 0; k < m->channels * frames; k++) {
         double x = out[k];
@@ -1145,6 +1147,7 @@ void audio_mixer_render(AudioRenderer *r, double seconds) {
         sink_dump(raw, frames);
     } else if (!sink && !circular) report_once(m, 5, "no device sink in use", r->param.sink_count);
     level_note(r, m, out, frames);
+    if (problem_rec_active()) problem_report_audio(out, frames, oc, r->param.sample_rate, kern_now_ns());
     output_push(m, out, frames);
 }
 

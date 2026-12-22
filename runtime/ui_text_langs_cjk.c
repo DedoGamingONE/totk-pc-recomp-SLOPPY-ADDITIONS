@@ -714,9 +714,9 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_GRASS_RANGE_DESC] = "镜头周围长草的距离（游戏中为 62.5 米）。调高后草地延伸得更远，不会在你面前才长出来；调低则少画一些草。在游戏 1.4.3 版本中，它还会推远草叶突然出现的位置：草叶可见距离为设定值的平方根倍（400% 时为两倍），"
                                  "设定值较高时会绘制更多远处的草，占用更多 CPU 和 GPU 时间。下次启动时生效。",
     [UI_MENU_CONTACT_SHADOWS] = "接触阴影",
-    [UI_MENU_CONTACT_SHADOWS_DESC] = "阴影贴图遗漏的细小太阳阴影：脚下、石头下、草丛和褶皱中。在光照之后于屏幕空间追踪。下次启动时生效。",
+    [UI_MENU_CONTACT_SHADOWS_DESC] = "阴影贴图遗漏的细小太阳阴影：脚下、石头下、草丛和褶皱中。在光照之后于屏幕空间追踪。",
     [UI_MENU_PCSS] = "柔和阴影",
-    [UI_MENU_PCSS_DESC] = "物体接触地面处的太阳阴影锐利，阴影投得越远越柔和（PCSS）。0 保留游戏自身的过滤。下次启动时生效。",
+    [UI_MENU_PCSS_DESC] = "物体接触地面处的太阳阴影锐利，阴影投得越远越柔和（PCSS）。0 保留游戏自身的过滤。",
     [UI_MENU_DLSS] = "超分模式",
     [UI_MENU_DLSS_DESC] = "原生以全分辨率对 3D 场景做抗锯齿。质量、平衡、性能和超级性能分别以 67%、58%、50% 和 33% 绘制，再由超分"
                           "（DLSS 或 FSR 3.1）放大，以节省 GPU 时间；它们会取代 3D 渲染比例。立即生效。",
@@ -2125,7 +2125,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_COLOR_SATURATION_DESC] = "與灰色背景相比，色彩強度為 100%，完全不變。",
     [UI_MENU_COLOR_VIVID] = "色彩鮮豔（OLED）",
     [UI_MENU_CONTACT_SHADOWS] = "接觸陰影",
-    [UI_MENU_CONTACT_SHADOWS_DESC] = "微小的陽光投射出陰影，陰影地圖無法捕捉：在腳下、石頭下、草叢中和縫隙裡。在點亮後，陰影會呈現在螢幕上。效果會在下次啟動時顯現。",
+    [UI_MENU_CONTACT_SHADOWS_DESC] = "微小的陽光投射出陰影，陰影地圖無法捕捉：在腳下、石頭下、草叢中和縫隙裡。在點亮後，陰影會呈現在螢幕上。",
     [UI_MENU_CONTINUE] = "繼續",
     [UI_MENU_COORDS] = "林克座標",
     [UI_MENU_COORDS_DESC] = "即時播放器位置（x、y、z）位於左上角，每秒更新五次；為更新後的 ZGW 應用程式地圖版本提供即時視訊支援。關閉時會隱藏。",
@@ -2648,7 +2648,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_PASS_CRUMBS] = "GPU 測試通過",
     [UI_MENU_PASS_CRUMBS_DESC] = "在 GPU 崩潰後，日誌會顯示當時正在執行的渲染階段名稱。自動模式：僅適用於 AMD。手動模式：也適用於 NVIDIA，但需要付出一些額外成本。",
     [UI_MENU_PCSS] = "柔和的陰影",
-    [UI_MENU_PCSS_DESC] = "當物體與地面接觸時，陽光會投射出清晰的陰影，而陰影投射得越遠，陰影就會變得越柔和（PCSS）。設定為 0 時，遊戲會保留目前的濾鏡效果。此設定將在下次啟動遊戲時生效。",
+    [UI_MENU_PCSS_DESC] = "當物體與地面接觸時，陽光會投射出清晰的陰影，而陰影投射得越遠，陰影就會變得越柔和（PCSS）。設定為 0 時，遊戲會保留目前的濾鏡效果。",
     [UI_MENU_PERF_FPS] = "每秒畫面數",
     [UI_MENU_PERF_FULL] = "完整",
     [UI_MENU_PERF_OFF] = "關閉",
@@ -3663,9 +3663,9 @@ const char *const text_ja[UI_TEXT_COUNT] = {
                                   "の各辺この倍率で大きく描きます。影の輪郭と葉の影がくっきりしますが、GPU 時間とビデオメモリを多く使います。「シャドウマップのサイズ」に掛け合わされ、1024 で "
                                   "2x なら 2048 で描きます。次回の起動から反映されます。",
     [UI_MENU_PCSS] = "ソフトシャドウ",
-    [UI_MENU_PCSS_DESC] = "物体が地面に接する部分では太陽の影をくっきりと、影が遠くに落ちるほど柔らかくします (PCSS)。0 でゲームのフィルターのままです。次回の起動時に反映されます。",
+    [UI_MENU_PCSS_DESC] = "物体が地面に接する部分では太陽の影をくっきりと、影が遠くに落ちるほど柔らかくします (PCSS)。0 でゲームのフィルターのままです。",
     [UI_MENU_CONTACT_SHADOWS] = "接触影",
-    [UI_MENU_CONTACT_SHADOWS_DESC] = "シャドウマップが拾えない小さな太陽の影です。足元、石の下、草むら、くぼみなど。ライティングの後に画面上で計算します。次回の起動時に反映されます。",
+    [UI_MENU_CONTACT_SHADOWS_DESC] = "シャドウマップが拾えない小さな太陽の影です。足元、石の下、草むら、くぼみなど。ライティングの後に画面上で計算します。",
     [UI_MENU_SHADOW_RANGE] = "影のカスケード範囲",
     [UI_MENU_SHADOW_RANGE_DESC] = "影が柔らかくなる段階 (ゲームでは 20、40、80、160 m) をより遠くに移します。シャドウマップがより広い範囲に広がるの"
                                   "で、影の解像度も一緒に上げてください。次回の起動時に反映されます。",
@@ -5534,11 +5534,9 @@ const char *const text_ko[UI_TEXT_COUNT] = {
                                   "나뭇잎 그림자가 선명해지지만 GPU 시간과 비디오 메모리를 더 씁니다. 그림자 맵 크기에 곱해지므로 1024에 2x면 2048로 그립니다. 다음 "
                                   "시작부터 적용됩니다.",
     [UI_MENU_PCSS] = "부드러운 그림자",
-    [UI_MENU_PCSS_DESC] = "물체가 땅에 닿는 곳에서는 태양 그림자를 선명하게, 그림자가 멀리 드리울수록 부드럽게 합니다(PCSS). 0이면 게임의 필터를 유지합니다. 다음 실행 시 "
-                          "적용됩니다.",
+    [UI_MENU_PCSS_DESC] = "물체가 땅에 닿는 곳에서는 태양 그림자를 선명하게, 그림자가 멀리 드리울수록 부드럽게 합니다(PCSS). 0이면 게임의 필터를 유지합니다.",
     [UI_MENU_CONTACT_SHADOWS] = "접촉 그림자",
-    [UI_MENU_CONTACT_SHADOWS_DESC] = "그림자 맵이 놓치는 작은 태양 그림자입니다. 발밑, 돌 아래, 풀숲, 움푹한 곳 등. 조명 후 화면 공간에서 계산합니다. 다음 실행 시 "
-                                     "적용됩니다.",
+    [UI_MENU_CONTACT_SHADOWS_DESC] = "그림자 맵이 놓치는 작은 태양 그림자입니다. 발밑, 돌 아래, 풀숲, 움푹한 곳 등. 조명 후 화면 공간에서 계산합니다.",
     [UI_MENU_SHADOW_RANGE] = "그림자 단계 범위",
     [UI_MENU_SHADOW_RANGE_DESC] = "그림자가 부드러워지는 단계(게임에서는 20, 40, 80, 160 m)를 더 멀리 옮깁니다. 그림자 맵이 더 넓은 범위에 퍼지므로 그림자 해상도도 "
                                   "함께 올리세요. 다음 실행 시 적용됩니다.",
@@ -7393,10 +7391,10 @@ const char *const text_vi[UI_TEXT_COUNT] = {
                                   "bóng: 1024 ở 2x sẽ vẽ 2048. Có hiệu lực từ lần khởi động sau.",
     [UI_MENU_PCSS] = "Bóng mềm",
     [UI_MENU_PCSS_DESC] = "Bóng mặt trời sắc nét ở chỗ vật thể chạm đất và mềm dần theo độ xa của bóng (PCSS). 0 giữ bộ lọc "
-                          "của game. Có hiệu lực từ lần khởi động kế tiếp.",
+                          "của game.",
     [UI_MENU_CONTACT_SHADOWS] = "Bóng tiếp xúc",
     [UI_MENU_CONTACT_SHADOWS_DESC] = "Các bóng mặt trời nhỏ mà bản đồ bóng bỏ sót: ở chân, dưới đá, trong cỏ và các khe. "
-                                     "Được dò trên màn hình sau khi chiếu sáng. Có hiệu lực từ lần khởi động kế tiếp.",
+                                     "Được dò trên màn hình sau khi chiếu sáng.",
     [UI_MENU_SHADOW_RANGE] = "Tầm cascade bóng",
     [UI_MENU_SHADOW_RANGE_DESC] = "Dời các bậc mà bóng chuyển sang mềm hơn (20, 40, 80 và 160 m của game) ra xa hơn. Bản đồ "
                                   "bóng trải trên vùng đất rộng hơn: hãy tăng Độ phân giải bóng cùng lúc. Có hiệu lực từ "

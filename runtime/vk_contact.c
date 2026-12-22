@@ -44,10 +44,16 @@
 #include "nvn_api.h"
 #include "vk_exec.h"
 #include "vk_pass.h"
+#include "vk_prof.h"
 #include "vk_scene.h"
 
 static struct {
-    int read, tried, ok, strength, debug, logged, logged_up;
+    unsigned seen;
+    int strength;   // percent
+} P = {.seen = ~0u};
+
+static struct {
+    int tried, ok, debug, logged, logged_up;
     PFN_vkCmdPushDescriptorSetKHR push;
     VkDescriptorSetLayout dsl;
     VkPipelineLayout layout;
@@ -63,22 +69,20 @@ static struct {
     uint64_t encl_frame;
     int pending;                       // the composite into scene ran; the march waits for the next pass
     uint64_t c4;
-    float znear;   // the near plane of the camera block the pending job was made from
 } C;
 
 int vk_contact_strength(void) {
-    if (!C.read) {   // once: the scan asks at every draw
+    unsigned v = cfg_version();   // live: read again when a setting changed (the scan asks at every pass)
+    if (__atomic_load_n(&P.seen, __ATOMIC_ACQUIRE) != v) {
         int s = cfg_int("TOTK_CONTACT_SHADOWS");
-        C.strength = s < 0 ? 0 : s > 100 ? 100 : s;
-        C.read = 1;
+        __atomic_store_n(&P.strength, s < 0 ? 0 : s > 100 ? 100 : s, __ATOMIC_RELAXED);
+        __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
     }
-    return C.strength;
+    return __atomic_load_n(&P.strength, __ATOMIC_RELAXED);
 }
 
 static int init(VkCtx *c) {
     C.tried = 1;
-    vk_contact_strength();
-    if (!C.strength) return 0;
     const char *e = cfg_get("TOTK_CONTACT_DEBUG");   // 1: the contact shadow factor in grey, 2: the sun visibility,
                                                       // 3: the overhead cover
     C.debug = e ? atoi(e) : 0;
@@ -124,7 +128,7 @@ static int init(VkCtx *c) {
         rt_log("vk: contact shadows off: their pipeline could not be created");
         return 0;
     }
-    rt_log("vk: contact shadows on, strength %d%%%s", C.strength,
+    rt_log("vk: contact shadows on, strength %d%%%s", vk_contact_strength(),
            C.debug == 3 ? " (debug view: overhead cover)" : C.debug == 2 ? " (debug view: sun visibility)" : C.debug ? " (debug view)" : "");
     return C.ok = 1;
 }
@@ -159,7 +163,14 @@ static uint64_t frame_now(void) {
 }
 
 int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
-    if (!vk_contact_strength()) return 0;
+    int strength = vk_contact_strength();
+    if (!strength) {
+        // Off: nothing is tracked. What was remembered goes too, or switching the setting back on in the middle of a
+        // frame would march on images the game may have freed since.
+        C.pending = 0, C.c4 = 0;
+        C.scene = C.depth = C.normal = C.sun = C.encl = (VkExecTarget){0};
+        return 0;
+    }
     if (pass) {
         const VkExecTarget *scene, *depth, *normal;
         // The camera block: c4 of the fragment stage, 0x940 bytes. The composite binds it only after its pass begins, so
@@ -203,17 +214,16 @@ int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
     float lx = -u[44 * 4 + 0], ly = -u[44 * 4 + 1], lz = -u[44 * 4 + 2], ll = sqrtf(lx * lx + ly * ly + lz * lz);
     float px = u[7 * 4 + 0], py = u[8 * 4 + 1], zfar = u[14 * 4 + 1];
     if (!(ll > 1e-6f) || !(px > 0) || !(py > 0) || !(zfar > 1)) return 0;
-    C.znear = u[14 * 4 + 0];   // the camera block's near plane, beside its far plane
     float w = (float)C.scene.width, h = (float)C.scene.height;
     uint64_t fr = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
     *j = (VkExecJob){.scene = C.scene, .depth = C.depth, .sun = sun, .normal = C.normal,
                      // The game renders one face per frame but skips some frames (about one in nine in the
                      // Rauru well): a cube from up to 30 frames back serves, or the march flickered on and off.
                      .encl = fr - C.encl_frame <= 30 ? C.encl : (VkExecTarget){0},
-                     .pc = {px, py, zfar, (float)C.strength / 100.0f,
+                     .pc = {px, py, zfar, (float)strength / 100.0f,
                             lx / ll, ly / ll, lz / ll, 0.6f,
                             w, h, 1.0f / w, 1.0f / h,
-                            0, 0, 0, 0}};
+                            u[14 * 4 + 0], 0, 0, 0}};   // the near plane, for vk_contact_exec
     return 1;
 }
 
@@ -254,7 +264,7 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
     VkCommandBuffer cb = ex->cb;
     float pcv[20] = {0};
     memcpy(pcv, j->pc, sizeof j->pc);
-    pcv[16] = vk_depth_near(C.znear);
+    pcv[16] = vk_depth_near(j->pc[12]);
     pcv[12] = (float)C.debug;
     pcv[13] = 1.0f;   // a sun visibility view (the shader scales the darkening by it)
     pcv[14] = up ? 1.0f : 0.0f;
@@ -284,10 +294,12 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ui},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ni}};
+    VkProfSpan span = vk_prof_begin(cb, PROF_CONTACT);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.pipe);
     rec_push(C.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, C.layout, 0, 5, w);
     vkCmdPushConstants(cb, C.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pcv, pcv);
     vkCmdDispatch(cb, (j->scene.width + 7) / 8, (j->scene.height + 7) / 8, 1);
+    vk_prof_end(cb, &span, 1);
     vk_texture_storage_written(j->scene.img);   // the march wrote the scene colour: a fence write-back snapshot made before is stale
     mem_barrier(cb);   // and what follows sees the darkened colour
     ex->recorded += 6;

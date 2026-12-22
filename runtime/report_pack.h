@@ -7,8 +7,17 @@
 
 typedef struct { const uint8_t *data; size_t n; } PackBlob;
 
-// An AVI of n JPEG frames of w x h at usec_per_frame. Returns a malloc'd buffer and its length in *out_n, NULL on failure.
-uint8_t *pack_avi_mjpeg(const PackBlob *frames, int n, int w, int h, uint32_t usec_per_frame, size_t *out_n);
+typedef struct {
+    const int16_t *pcm;   // interleaved 16-bit signed PCM samples
+    size_t frames;        // sample frames (total samples = frames * channels)
+    int sample_rate;      // Hz (e.g. 24000)
+    int channels;         // 1 (mono) or 2 (stereo)
+} PackAudio;
+
+// An AVI of n JPEG frames of w x h at usec_per_frame, with an optional interleaved PCM audio stream (NULL: video only).
+// Returns a malloc'd buffer and its length in *out_n, NULL on failure.
+uint8_t *pack_avi_mjpeg(const PackBlob *frames, int n, int w, int h, uint32_t usec_per_frame,
+                        const PackAudio *audio, size_t *out_n);
 
 typedef struct {
     const char *name;   // path inside the zip, '/' separated

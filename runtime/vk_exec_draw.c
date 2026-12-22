@@ -50,7 +50,7 @@
 #define SUPPORT_BYTES 1552u   // Ryujinx SupportBuffer (std140): alpha_test, is_bgra[8], viewport_inverse, viewport_size, ...;
                               // 1408 pcss, 1424 shadow_spread, 1440 pcss_depth and 1456 pcss_scale (translator patches 0010,
                               // 0011, 0017), 1472 HDR (support_fill), 1488..1551 colour grading (vk_color_grade.c)
-#define SUP_IN 11             // support_in: viewport size, point size, then pcss_depth and pcss_scale per cascade
+#define SUP_IN 12             // support_in: viewport size, point size, pcss_depth and pcss_scale per cascade, pcss.x
 #define NVN_STAGE_VS 0
 #define NVN_STAGE_FS 1
 #define NVN_STAGE_CS 5
@@ -3857,16 +3857,18 @@ static VkDescriptorSet alloc_set_batched(VkExec *ex, VkDescriptorSetLayout layou
     return alloc_set_from(ex, layout, pool_out);
 }
 
-static const float *pcss_params(void);
-static void pcss_cascades(const VkExec *ex, float out[8]);
+static float pcss_factor(void);
+static void pcss_cascades(const VkExec *ex, float factor, float out[8]);
 
-// What support_fill reads: viewport size, point size, and the soft shadows' per-cascade factors (pcss_cascades).
+// What support_fill reads: viewport size, point size, the soft shadows' per-cascade factors (pcss_cascades) and their
+// strength (pcss_factor).
 static void support_in(const VkExec *ex, float in[SUP_IN]) {
     float k = ex->pass_scale > 1 ? (float)ex->pass_scale : 1.0f;
     in[0] = ex->in_pass && ex->has_vp ? ex->vp[0][2] * k : (float)ex->pass_w;
     in[1] = ex->in_pass && ex->has_vp ? ex->vp[0][3] * k : (float)ex->pass_h;
     in[2] = ex->point_size > 0 ? ex->point_size : 1.0f;
-    pcss_cascades(ex, in + 3);
+    in[11] = pcss_factor();
+    pcss_cascades(ex, in[11], in + 3);
 }
 
 // TOTK_PCSS (percent, 0 = off): the pcss field of the support buffer, which translator patch 0010 reads in every
@@ -3875,9 +3877,16 @@ static void support_in(const VkExec *ex, float in[SUP_IN]) {
 // w: the blocker search radius, all in UV of the second cascade's map (pcss_cascades scales them for the others).
 // Radii are in UV, so they hold at any TOTK_SHADOW_SCALE.
 // TOTK_PCSS_K overrides the depth-to-penumbra factor at 100 percent, for tuning.
-static const float *pcss_params(void) {
-    static float p[4] = {-1, 0, 0, 0};
-    if (p[0] < 0) {
+//
+// pcss_factor is x, read again when a setting changed. It is one of support_in's values, so a bound support buffer is
+// filled again when it moves; the radii are fixed.
+static float pcss_factor(void) {
+    static unsigned seen = ~0u;
+    static uint32_t bits;   // the factor's float bits
+    unsigned v = cfg_version();
+    uint32_t b;
+    float f;
+    if (__atomic_load_n(&seen, __ATOMIC_ACQUIRE) != v) {
         int pct = cfg_int("TOTK_PCSS");
         pct = pct < 0 ? 0 : pct > 200 ? 200 : pct;
         const char *k = cfg_get("TOTK_PCSS_K");
@@ -3885,11 +3894,15 @@ static const float *pcss_params(void) {
         // 0.05, so 200 percent is the softest the radius allows and the slider spreads below it. With 0.5 every setting
         // from about 20 percent up hit that radius and looked the same.
         float k100 = k && *k ? (float)atof(k) : 0.025f;
-        p[0] = k100 * (float)pct / 100.0f;
-        p[1] = 0.35f / 960.0f, p[2] = 5.0f / 960.0f, p[3] = 4.0f / 960.0f;
-        if (pct) rt_log("vk: soft shadows (PCSS) at %d%% (depth factor %g)", pct, p[0]);
+        f = k100 * (float)pct / 100.0f;
+        memcpy(&b, &f, 4);
+        if (__atomic_exchange_n(&bits, b, __ATOMIC_RELAXED) != b)
+            rt_log("vk: soft shadows (PCSS) at %d%% (depth factor %g)", pct, f);
+        __atomic_store_n(&seen, v, __ATOMIC_RELEASE);
     }
-    return p;
+    b = __atomic_load_n(&bits, __ATOMIC_RELAXED);
+    memcpy(&f, &b, 4);
+    return f;
 }
 
 // The pcss_depth and pcss_scale fields (translator patch 0017): per sun cascade, what turns the pcss values into that
@@ -3955,9 +3968,9 @@ static void pcss_measure_all(const float *u, float out[8]) {
 // support_in asks for every draw that binds the support buffer, twice (bind_sig and bind_resources), and the camera
 // block changes once a frame: the answer is kept with the block's address and its first cascade's u row and cascade
 // ends, which move whenever the camera or the sun does.
-static void pcss_cascades(const VkExec *ex, float out[8]) {
+static void pcss_cascades(const VkExec *ex, float factor, float out[8]) {
     for (int i = 0; i < 8; i++) out[i] = 1.0f;
-    if (!(pcss_params()[0] > 0)) return;
+    if (!(factor > 0)) return;
     const p_bind_buf *b = &ex->ubo[NVN_STAGE_FS][1];
     if (!b->addr || b->size != 0x940) return;
     const float *u = (const float *)(uintptr_t)b->addr;
@@ -3996,7 +4009,8 @@ static void support_fill(uint8_t *b, const float in[SUP_IN]) {
     memcpy(b + 160, size, 16);
     const float one = 1.0f;
     memcpy(b + 1392, &point_size, 4);   // point_size (translator patch 0008): vertex shaders that write none output it
-    memcpy(b + 1408, pcss_params(), 16);   // pcss (translator patch 0010): soft sun shadows in the cascade compares
+    const float pcss[4] = {in[11], 0.35f / 960.0f, 5.0f / 960.0f, 4.0f / 960.0f};
+    memcpy(b + 1408, pcss, 16);   // pcss (translator patch 0010): soft sun shadows in the cascade compares
     memcpy(b + 1424, shadow_spread_params(), 16);    // shadow_spread (translator patch 0011): sun shadow filter width
     memcpy(b + 1440, in + 3, 32);   // pcss_depth and pcss_scale (translator patch 0017): soft shadows per cascade
     for (int i = 0; i < 73; i++) memcpy(b + 192 + 16 * i, &one, 4);   // render scale 1: the host renders at guest size
