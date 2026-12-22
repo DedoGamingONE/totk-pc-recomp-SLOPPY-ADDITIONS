@@ -1521,6 +1521,13 @@ site ultrahand main 1915668 7100591f 7102051f
 site ultrahand main 272584 7100591f 7102051f
 site ultrahand main 1c09fbc 7100591f 7102051f
 site ultrahand main 1d6712c 7100591f 7102051f
+
+# Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD), as in patches-v121.txt. Off by default.
+set free_autobuild TOTK_FREE_AUTOBUILD 0
+site free_autobuild main 81ad78 b9404808 2a1f03e8   # HUD initial cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 81ae20 b9404808 2a1f03e8   # HUD live cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 1d40bf4 b9404808 2a1f03e8  # affordability check: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 1d3c52c 940d7c8a d503201f  # spawn deduction: bl PouchMgr::removeItem -> nop
 # Exit to Desktop on the System tab (runtime/exit_buttons.c): the slide list's hidden Nintendo Switch 2 Edition button
 # (Pa_Button_05, drawn above To Title Screen) shows, reads as Exit to Desktop and asks before closing the game. The
 # list's constructor stores +0xf1 = !upgrade purchased && running on Switch 2; its two calls become those constants here

@@ -83,6 +83,10 @@ The latest setup includes the features below. Each dated entry records what chan
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
 
+- **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
+  for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
+  (`free_autobuild`).
+
 ## 1.7.3 — 2026-12-20
 
 In short: A reorganised 21-page menu adds Inventory+, Materials, Quality of life and Companion tabs, and Cel shading off stops popping in and flickering.
