@@ -32,6 +32,8 @@ static int plat_mem_read(uint64_t address, void *out, size_t size) {
 static void put64(uint64_t address, uint64_t value) { memcpy(memory + address, &value, 8); }
 static void put32(uint64_t address, int32_t value) { memcpy(memory + address, &value, 4); }
 static void frame_limit_live(void) {}
+static void loadtime_frame(void) {}
+static double slowmo_scale(void) { return 1.0; }
 static uint64_t rt_guest_start_ns;
 static uint64_t kern_now_ns(void) { return 0; }
 static void rt_log(const char *fmt, ...) { (void)fmt; }
@@ -57,6 +59,7 @@ static void fixture(void) {
 static void check_steps(void) {
     static _Atomic uint64_t page;
     static _Atomic uint32_t interval;
+    realtime_step = 1;
     step_word = &page;
     step_interval = &interval;
     step_store((float)STEP_FIRST_S);
@@ -79,6 +82,7 @@ static void check_steps(void) {
         assert(atomic_load(&game_us) - game == (uint64_t)us);
         assert(reported == ran);
     }
+    realtime_step = 0;
     step_word = NULL;
     int64_t world = frame_step_world_us();
     uint64_t game = atomic_load(&game_us);

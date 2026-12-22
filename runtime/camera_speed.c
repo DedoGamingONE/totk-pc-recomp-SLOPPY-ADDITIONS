@@ -133,7 +133,7 @@ int cam_pack_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, 
         rt_log("camera speed: no StickSensitivity array in %s; the camera keeps its own speed", MEMBER);
         goto done;
     }
-    cd = ZSTD_createCDict(dics + dic_at, dic_n, 9);
+    cd = ZSTD_createCDict(dics + dic_at, dic_n, 1);
     size_t cap = ZSTD_compressBound((size_t)rn), zn = 0;
     ZSTD_CCtx *cctx = cd ? ZSTD_createCCtx() : NULL;
     if (cctx && (z = malloc(cap))) zn = ZSTD_compress_usingCDict(cctx, z, cap, raw, (size_t)rn, cd);

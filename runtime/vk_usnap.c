@@ -490,6 +490,32 @@ static void sort_keys(void) {
     F.key = src, F.tmp = dst;   // both have F.ckey slots
 }
 
+// Sort newly submitted writes in the merge buffer before it receives the pruned list.
+// Consecutive address runs need no merge. Keep the full sort in wr_prune as the reference.
+static void sort_writes(Wrote *w, int n, Wrote *tmp) {
+    if (n <= 16) {
+        for (int i = 1; i < n; i++) {
+            Wrote v = w[i];
+            int j = i;
+            while (j && w[j - 1].lo > v.lo) {
+                w[j] = w[j - 1];
+                j--;
+            }
+            w[j] = v;
+        }
+        return;
+    }
+    int mid = n / 2;
+    sort_writes(w, mid, tmp);
+    sort_writes(w + mid, n - mid, tmp);
+    if (w[mid - 1].lo <= w[mid].lo) return;
+    memcpy(tmp, w, mid * sizeof *w);
+    int i = 0, j = mid, k = 0;
+    while (i < mid && j < n)
+        w[k++] = tmp[i].lo <= w[j].lo ? tmp[i++] : w[j++];
+    if (i < mid) memcpy(w + k, tmp + i, (mid - i) * sizeof *w);
+}
+
 // wr_prune with less work: wr[0, nwr_sorted) is already sorted and disjoint and stays so after the done ones leave;
 // only the writes appended since are sorted, then the two lists are merged. The same merged ranges and fences as
 // wr_prune: a merge of ranges sorted by lo gives the same union and the same newest fence in any order of equal starts.
@@ -500,8 +526,8 @@ static void wr_prune_fast(uint64_t done) {
     int nb = 0;
     for (int i = U.nwr_sorted; i < U.nwr; i++)
         if (U.wr[i].fence > done) U.wr[b + nb++] = U.wr[i];
-    qsort(U.wr + b, (size_t)nb, sizeof *U.wr, wr_by_lo);
     while (F.cwtmp < a + nb) F.wtmp = grow(F.wtmp, &F.cwtmp, sizeof *F.wtmp);
+    if (nb > 1) sort_writes(U.wr + b, nb, F.wtmp);
     int m = 0, i = 0, j = b;
     while (i < a || j < b + nb) {
         Wrote w = j >= b + nb || (i < a && U.wr[i].lo <= U.wr[j].lo) ? U.wr[i++] : U.wr[j++];

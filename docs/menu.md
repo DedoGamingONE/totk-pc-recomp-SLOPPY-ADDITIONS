@@ -54,8 +54,9 @@ game version is not on the title line; it is a row in General. [Every row and de
 | | **Image quality** | the 3D scene upscaler and render scale, anti-aliasing and what MSAA costs, supersampling, texture filtering, draw distance and grass range |
 | | **Lighting** | shadows, reflections, atmosphere, fog, bloom, clouds, ray tracing and cel shading |
 | | **Color & HDR** | HDR output first, then the colour grading, LUT and film look (see below) |
-| Play | **Gameplay & saves** | Ultrahand, durability numbers, Descend, item sparkle and quest hints, walking, gameplay tweaks, quick save and save backups |
-| | **Camera & photo** | the game's camera, first person, the inventory camera, and the free camera with its film tools |
+| Play | **Gameplay & saves** | Ultrahand, Descend, item sparkle and quest hints, walking, gameplay tweaks, quick save and save backups |
+| | **Inventory+** | [armour browser](inventory-plus.md), saved outfits, set bonus, inventory camera, durability numbers, quick menus and the pouch-full cue |
+| | **Camera & photo** | the game's camera, first person and the free camera with its film tools |
 | | **Controls** | controller, sticks, motion and rumble, mouse, DualSense |
 | | **Keybinds** | port hotkeys, fixed shortcuts and Switch button remapping |
 | Content | **Mods** | the installed mod list, each mod's options, the port's own patches and the rebuild |

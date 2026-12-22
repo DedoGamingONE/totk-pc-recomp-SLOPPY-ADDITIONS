@@ -45,7 +45,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TRANSLATION_OPEN_DESC] = "Shows the lang folder next to the game in the file manager.",
     [UI_MENU_TAB_SCREEN] = "Screen", [UI_MENU_TAB_COLOR] = "Color", [UI_MENU_TAB_CAMERA] = "Camera",
     [UI_MENU_GROUP_GRAPHICS] = "Graphics", [UI_MENU_GROUP_CAMERA] = "Camera", [UI_MENU_GROUP_SYSTEM] = "System", [UI_MENU_GROUP_EXTRAS] = "Extras",
-    [UI_MENU_TAB_LIGHTING] = "Lighting", [UI_MENU_TAB_AA] = "Anti-aliasing", [UI_MENU_TAB_FREECAM] = "Free camera", [UI_MENU_TAB_GENERAL] = "General",
+    [UI_MENU_TAB_LIGHTING] = "Lighting", [UI_MENU_TAB_MATERIALS] = "Materials", [UI_MENU_TAB_AA] = "Anti-aliasing", [UI_MENU_TAB_FREECAM] = "Free camera", [UI_MENU_TAB_GENERAL] = "General",
     [UI_MENU_TAB_GAME] = "Game", [UI_MENU_TAB_MODS] = "Mods", [UI_MENU_TAB_SOUND] = "Sound",
     [UI_MENU_TAB_CONTROLS] = "Controls", [UI_MENU_TAB_KEYBINDS] = "Keybinds", [UI_MENU_TAB_AMIIBO] = "Amiibo", [UI_MENU_TAB_MENU] = "Menu", [UI_MENU_TAB_ADVANCED] = "Advanced",
     [UI_MENU_GO_COLOR] = "Color grading & HDR...", [UI_MENU_GO_COLOR_DESC] = "Opens the Color tab for scene color grading, tonemapping, LUTs and HDR settings.",
@@ -187,6 +187,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_ENABLE_DESC] = "Blurs what is in front of and behind the focus point, like a camera lens; bright "
                                 "spots become round bokeh. In Free Camera: while the free camera is on. Always: all "
                                 "the time.",
+    [UI_MENU_DOF_STYLE] = "Blur style",
+    [UI_MENU_DOF_STYLE_DESC] = "Shape and falloff of the out-of-focus bokeh blur. Changes while the game runs.",
+    [UI_MENU_DOF_STYLE_DISC] = "Circular Bokeh",
+    [UI_MENU_DOF_STYLE_GAUSSIAN] = "Soft Gaussian",
+    [UI_MENU_DOF_STYLE_HEX] = "Hexagonal (6-blade)",
+    [UI_MENU_DOF_STYLE_ANAMORPHIC] = "Anamorphic Oval",
+    [UI_MENU_DOF_STYLE_RING] = "Soap-Bubble / Swirl",
     [UI_MENU_DOF_MODE] = "Focus mode", [UI_MENU_DOF_MODE_DESC] = "Center Auto-Focus tracks whatever is in the center of the frame; Manual uses the fixed Focus Distance slider.",
     [UI_MENU_DOF_AUTO] = "Center Auto-Focus", [UI_MENU_DOF_MANUAL] = "Manual Distance",
     [UI_MENU_DOF_DIST] = "Focus distance", [UI_MENU_DOF_DIST_DESC] = "Distance to the sharp focal plane in meters (used in Manual focus mode). Type a value and press Enter to set it exactly.",
@@ -588,6 +595,46 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "remaining uses above the selection frame, hidden while the strip slides. Game "
                                         "versions 1.2.1 and 1.4.3; nothing shows with infinite durability on. Off "
                                         "leaves the strip as it is.",
+    [UI_MENU_SLOT_FIND] = "Find   ",
+    [UI_MENU_SLOT_FILTER] = "Filter   ",
+    [UI_MENU_SLOT_SEARCH] = "Ctrl+F   Search names and effects",
+    [UI_MENU_SLOT_DONE] = "Enter   Done",
+    [UI_MENU_SLOT_CLEAR] = "Y   Clear",
+    [UI_MENU_SLOT_CHANGE] = "ZL / ZR   Change view",
+    [UI_MENU_SLOT_NONE] = "No matching armor",
+    [UI_MENU_SLOT_RESET] = "Change view or clear the search with Y.",
+    [UI_MENU_SLOT_EQUIPPED] = "Equipped",
+    [UI_MENU_SLOT_TRIAL] = "Outfit if equipped",
+    [UI_MENU_WARDROBE_OPEN] = "R3   Armor sets",
+    [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
+    [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
+    [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
+    [UI_MENU_WARDROBE_EMPTY] = "No armor",
+    [UI_MENU_WARDROBE_READ] = "Reading armor...",
+    [UI_MENU_WARDROBE_POSITION] = "%d / %d slots     ·     %d / %d",
+    [UI_MENU_WARDROBE_HEAD] = "Head",
+    [UI_MENU_WARDROBE_BODY] = "Body",
+    [UI_MENU_WARDROBE_LEGS] = "Legs",
+    [UI_MENU_WARDROBE_ALL] = "Equip all three pieces",
+    [UI_MENU_WARDROBE_PARTIAL] = "Missing or unverified slots stay as worn",
+    [UI_MENU_WARDROBE_GRID] = "Use the grid to equip this item",
+    [UI_MENU_WARDROBE_WEAR] = "A   Equip selected pieces",
+    [UI_MENU_WARDROBE_BACK] = "B   Return to grid",
+    [UI_MENU_ARMOR_BROWSER] = "Armor browser",
+    [UI_MENU_ARMOR_BROWSER_DESC] = "Press R3 on the armor tab for set rows. Browse owned armor by series. Expand a row to see upgrades, extra copies and effects. Your pouch stays unchanged.",
+    [UI_MENU_ARMOR_CLEAR_SEARCH] = "Clear search",
+    [UI_MENU_ARMOR_FIND] = "Find armor",
+    [UI_MENU_ARMOR_FIND_DESC] = "Type a name, series, actor or effect.",
+    [UI_MENU_ARMOR_COMPLETE] = "Complete sets only",
+    [UI_MENU_ARMOR_COMPLETE_DESC] = "Show series with a recognized head, body and leg piece.",
+    [UI_MENU_ARMOR_PIN] = "Favorite",
+    [UI_MENU_ARMOR_PIN_DESC] = "Keep this row at the top for this profile.",
+    [UI_MENU_ARMOR_LOADING] = "Waiting for armor data. Resume play after loading a save, then reopen Inventory+.",
+    [UI_MENU_ARMOR_COUNT] = "%d / %d armor slots used   ·   %d complete series   ·   %d results",
+    [UI_MENU_ARMOR_PAGE] = "Page",
+    [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
+    [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
+    [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
@@ -596,13 +643,22 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FULL_SET_BONUS_GAME] = "2 stars (game)",
     [UI_MENU_FULL_SET_BONUS_STAR1] = "1 star",
     [UI_MENU_FULL_SET_BONUS_ANY] = "No upgrade",
-    [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of nine sets and puts a set on again with one key "
-                                "(Key bindings: Next armor set, Previous outfit), with no menu. The sets list shows "
+    [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of up to 50 sets. Sets 1 to 9 are the quick sets: one "
+                                "key puts the next of them on (Key bindings: Next armor set, Previous outfit), with no "
+                                "menu; the others are worn from here. The sets list shows "
                                 "each set's defense, its effects and set bonus, and pieces no longer in the inventory. "
                                 "A set can go on by itself in the Depths and come off again when Link leaves. Kept "
                                 "in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_ARMOR_PICK] = "Set",
-    [UI_MENU_ARMOR_PICK_DESC] = "The set the rows below change. Left and right step through the nine sets.",
+    [UI_MENU_ARMOR_PICK_DESC] = "A: change this set in the rows below. Move it up or down (the top or left face "
+                                "button, Ctrl+Up / Ctrl+Down, the arrows): sets 1 to 9 are the quick sets the "
+                                "next-set key steps through.",
+    [UI_MENU_ARMOR_NEW] = "Save current outfit as a new set",
+    [UI_MENU_ARMOR_NEW_DESC] = "Stores the head, body and legs Link wears now in the first empty set.",
+    [UI_MENU_ARMOR_FULL] = "All 50 sets are used: clear one to save another.",
+    [UI_MENU_ARMOR_QUICK_GROUP] = "Quick sets (next-set key)",
+    [UI_MENU_ARMOR_MORE_GROUP] = "More sets",
+    [UI_MENU_ARMOR_SELECTED] = "Set %d: %s",
     [UI_MENU_ARMOR_SET_FMT] = "Set %d",
     [UI_MENU_ARMOR_EMPTY] = "empty",
     [UI_MENU_ARMOR_SAVE] = "Save current outfit",
@@ -624,7 +680,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_CLEAR] = "Clear this set",
     [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
     [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",
-    [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Gameplay: Armor sets).",
+    [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Inventory+: Armor).",
     [UI_MENU_ARMOR_BACK_KEY] = "Previous outfit",
     [UI_MENU_ARMOR_BACK_KEY_DESC] = "Puts back the outfit Link wore before the last armor set change; pressed again, "
                                     "swaps back.",
@@ -638,7 +694,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_MISSING] = "not in the inventory",
     [UI_MENU_ARMOR_BONUS] = "Set bonus",
     [UI_MENU_ARMOR_SAVED] = "Outfit saved to set %.0f",
-    [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Gameplay: Armor sets)",
+    [UI_MENU_ARMOR_SAVE_NONE] = "No armor worn to save; set %.0f is unchanged",
+    [UI_MENU_ARMOR_NONE_SAVED] = "No armor sets saved yet (Inventory+: Armor)",
     [UI_MENU_ARMOR_BACK_NONE] = "No earlier outfit to go back to",
     [UI_MENU_ARMOR_FX_COLD] = "Cold resistance", [UI_MENU_ARMOR_FX_HEAT] = "Heat resistance",
     [UI_MENU_ARMOR_FX_FLAME] = "Flame guard", [UI_MENU_ARMOR_FX_SHOCK] = "Shock resistance",
@@ -1260,6 +1317,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Shows \"Playing TotK Recomp\" with the play time in your Discord status while the "
                                  "game runs. discord_app_id and discord_image in totk.ini choose the application.",
+    [UI_MENU_TAB_COMPANION] = "Companion",
     [UI_MENU_GROUP_COMPANION] = "Companion",
     [UI_MENU_COMPANION_OPEN] = "Open the Companion",
     [UI_MENU_COMPANION_OPEN_DESC] = "Opens the TotK Companion in its own window beside the game: your saves and "
@@ -1271,6 +1329,33 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                       "mod reports and your settings into one zip on your Desktop, to attach to a bug "
                                       "report. It holds no saves, game files or keys, and your user name and folders "
                                       "are replaced; the page shows every file before it is written.",
+    [UI_MENU_GRP_COMPANION_APP] = "Companion app",
+    [UI_MENU_GRP_COMPANION_MAP] = "Interactive map",
+    [UI_MENU_GRP_COMPANION_TOOLS] = "Tools",
+    [UI_MENU_GRP_COMPANION_SUPPORT] = "Support",
+    [UI_MENU_COMPANION_STATUS] = "Connection status",
+    [UI_MENU_COMPANION_STATUS_DESC] = "Shows whether the TotK Companion is running and whether the live map "
+                                      "coordinates feed is enabled.",
+    [UI_MENU_COMPANION_STATUS_CONNECTED] = "Connected",
+    [UI_MENU_COMPANION_STATUS_RUNNING] = "Running",
+    [UI_MENU_COMPANION_STATUS_NOT_RUNNING] = "Not running",
+    [UI_MENU_COMPANION_STATUS_UNAVAILABLE] = "Unavailable",
+    [UI_MENU_COMPANION_MAP] = "Open map",
+    [UI_MENU_COMPANION_MAP_DESC] = "Opens the interactive Compendium map in the Companion. Enable Coordinates feed "
+                                   "below to follow Link live.",
+    [UI_MENU_COMPANION_SAVES] = "Manage saves",
+    [UI_MENU_COMPANION_SAVES_DESC] = "Opens the Companion's Saves page to inspect, back up, import or export your "
+                                     "save files.",
+    [UI_MENU_COMPANION_MODS] = "Manage mods",
+    [UI_MENU_COMPANION_MODS_DESC] = "Opens the Companion's Mods page to browse, download and manage mods.",
+    [UI_MENU_COMPANION_WIKI] = "Open wiki",
+    [UI_MENU_COMPANION_WIKI_DESC] = "Opens the ZGW wiki page in the Companion (or lets you point it at your ZGW app "
+                                    "if it has not been copied yet).",
+    [UI_MENU_GRP_QOL_EXPLORATION] = "Exploration",
+    [UI_MENU_GRP_QOL_BUILDING] = "Building",
+    [UI_MENU_GRP_QOL_EQUIPMENT] = "Equipment",
+    [UI_MENU_GRP_QOL_CONVENIENCE] = "Convenience",
+    [UI_MENU_GRP_QOL_VISUAL_CLUTTER] = "Visual clutter",
     [UI_MENU_GROUP_UPDATES] = "Updates",
     [UI_MENU_AUTO_UPDATE] = "Automatic updates",
     [UI_MENU_AUTO_UPDATE_DESC] = "Each start asks GitHub for a newer release of this port and downloads its small update "
@@ -1952,6 +2037,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                          "(default 10; 0 shows it only when you press L3 or Left Ctrl).",
     [UI_MENU_INV_CAM_AUTO] = "Show items at once",
     [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting or L3.",
+    [UI_MENU_TAB_INVENTORY] = "Inventory+",
+    [UI_MENU_INVENTORY_PLUS] = "Inventory+",
+    [UI_MENU_INVENTORY_PLUS_DESC] = "Every inventory option of the port in one place. Off: all of them are off and the "
+                                    "inventory is the game's own; each option keeps its own setting for when this is "
+                                    "on again. The fast quick menu, the full set bonus and the full-pouch sound follow "
+                                    "at the next start.",
+    [UI_MENU_GRP_QUICK_SELECT] = "Quick-select menus",
+    [UI_MENU_GRP_ARMOR] = "Armor",
     [UI_MENU_MOUSE_CAMERA] = "Mouse capture",
     [UI_MENU_MOUSE_CAMERA_DESC] = "On (the default): the mouse turns the camera and the game keeps the cursor inside its "
         "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "

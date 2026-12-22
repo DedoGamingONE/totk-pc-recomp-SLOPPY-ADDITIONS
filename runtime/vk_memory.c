@@ -1136,6 +1136,7 @@ static uint64_t ww_query(uint64_t addr, uint64_t size) {
 // other memory is safe to freeze for the same reason pools are: the only kernel writes into guest memory are file
 // reads, which thaw their buffer first (fs_host.c, romfs.c), and every user-mode write faults and thaws.
 #define FREEZE_PER_SUB 32
+static int freeze_auto, freeze_stopped;        // gen_lock protects freeze_stopped after setup
 static int freeze_idle;                       // 0: off
 static uint32_t ww_ep = 1;                    // gen_lock: the submission being recorded (vk_mem_mirror_begin)
 static uint32_t reg_last[RT_ADDRESS_LIMIT >> REG_SHIFT];    // gen_lock: ww_ep of the region's last stamp
@@ -1253,7 +1254,7 @@ static uint64_t snap_regions(uint64_t r0, uint64_t r1, uint32_t epoch) {
         for (uint64_t j = r; j <= k; j++) {
             snap_untracked[j] = (uint8_t)!tracked;
             __atomic_store_n(&snap_at[j], epoch, __ATOMIC_RELEASE);   // after the stamps: vk_mem_snap_clean
-            if (tracked && freeze_idle && ww_ep - reg_last[j] >= (uint32_t)freeze_idle &&
+            if (tracked && freeze_idle && !freeze_stopped && ww_ep - reg_last[j] >= (uint32_t)freeze_idle &&
                 ww_ep - reg_tried[j] >= (uint32_t)freeze_idle) {
                 reg_tried[j] = ww_ep;
                 if (nfcand == cfcand) grow((void **)&fcand, &cfcand, sizeof *fcand);
@@ -2474,7 +2475,9 @@ static void mirror_mode(int discrete, int host_import) {
     if (!mirror_retry && mode)
         rt_log("mem: pools refused a mirror for room stay imported for the session (TOTK_MEM_MIRROR_RETRY=0)");
     const char *fi = cfg_get("TOTK_FREEZE_IDLE");
-    freeze_idle = fi && *fi ? atoi(fi) : 60;
+    freeze_auto = !fi || !*fi;
+    freeze_stopped = 0;
+    freeze_idle = freeze_auto ? 60 : atoi(fi);
     if (freeze_idle < 0) freeze_idle = 0;
     const char *sh = cfg_get("TOTK_SHADOW");
 #ifdef _WIN32
@@ -3579,14 +3582,28 @@ static void rs_take(void) {
 // gen_lock exclusive: freezes up to FREEZE_PER_SUB candidate regions still idle. The query after the
 // protection collects the writes made before it took effect.
 static void freeze_pass(void) {
+    if (!nfcand || freeze_stopped) return;
+    uint64_t start = freeze_auto ? plat_now_ns() : 0;
     uint64_t gpu_done = vk_sync_fence_done();
     for (int done = 0; nfcand && done < FREEZE_PER_SUB;) {
         uint64_t j = fcand[--nfcand], a = j << REG_SHIFT;
         if (ww_ep - reg_last[j] < (uint32_t)freeze_idle || mem_frozen(a)) continue;
         if (__atomic_load_n(&reg_gpu[j], __ATOMIC_RELAXED) > gpu_done) { plat_inc64(&n_frz_gpu); continue; }   // gpu_writes
         done++;
-        if (!mem_freeze(a)) { n_frz_refused++; continue; }
-        query_stamp(a, a + (1ull << REG_SHIFT), ++gen_now);
+        if (mem_freeze(a)) query_stamp(a, a + (1ull << REG_SHIFT), ++gen_now);
+        else n_frz_refused++;
+        // Changing protection can take tens of milliseconds on imported memory. Do not
+        // repeat that stall with gen_lock held. Keep freeze_idle intact so gpu_writes
+        // continues to thaw regions already protected. An explicit setting keeps the old policy.
+        if (freeze_auto) {
+            uint64_t elapsed = plat_now_ns() - start;
+            if (elapsed >= 4000000) {
+                freeze_stopped = 1;
+                nfcand = 0;
+                rt_log("mem: stopped freezing new regions after a %.2f ms pass; write tracking stays on", elapsed / 1e6);
+            }
+            if (elapsed >= 1000000) break;
+        }
     }
 }
 

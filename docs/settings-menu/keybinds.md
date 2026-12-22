@@ -2,7 +2,7 @@
 
 This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 
-[← previous tab](controls.md) · [All tabs](../settings-menu.md) · [next tab →](mods.md)
+[← previous tab](controls.md) · [All tabs](../settings-menu.md) · [next tab →](camera--photo.md)
 
 ![Keybinds tab](../images/tabs/keybinds.png)
 
@@ -25,8 +25,8 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Next armor set | [`armor_next_key`](../../totk.ini.example#L1045) | key | f4 | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
 | Previous outfit (controller) | [`armor_back_pad`](../../totk.ini.example#L1048) | choice | none | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
 | Previous outfit | [`armor_back_key`](../../totk.ini.example#L1046) | key | f2 | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
-| First-person camera button | [`first_person_pad`](../../totk.ini.example#L1369) | choice | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
-| First-person camera key | [`first_person_key`](../../totk.ini.example#L1368) | key | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
+| First-person camera button | [`first_person_pad`](../../totk.ini.example#L1370) | choice | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
+| First-person camera key | [`first_person_key`](../../totk.ini.example#L1369) | key | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
 | Bypass grade button | [`color_bypass_pad`](../../totk.ini.example#L398) | choice | none | Gamepad button or + combo that toggles color_bypass live (buttons by position plus guide, as freecam_pad), or none. |
 | Bypass grade key | [`color_bypass_key`](../../totk.ini.example#L396) | key | none | Key or mouse button that toggles color_bypass live (A/B compare against vanilla without opening the menu): a key name of the bind_ lines below, or none; while it is set it presses no button. |
 | Quick save key | [`quicksave_key`](../settings.md#input) | key | f6 | The keys of quick save and quick load: a key name of the bind_ lines below (f2-f7 f9 f12, letters, mouse buttons, ...) or none; the Keybinds tab sets them by pressing the key. |

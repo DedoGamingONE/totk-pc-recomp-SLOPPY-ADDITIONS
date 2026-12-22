@@ -100,6 +100,10 @@ void opt_text_str(const char *text, bool warn = false);
 // the "default" mark from the fallback's default, and a step onto the fallback's value unsets key again.
 bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId desc, float step = 1,
                 const char *fmt = "%g", const char *note = nullptr, const char *fallback = nullptr);
+// Plain-text float slider not backed by cfg_meta: edits *val directly in lo..hi with arrows, held acceleration and
+// typing; marks "default" when *val matches def_val.
+bool opt_slider_text(const char *id, const char *label, float *val, float def_val, float lo, float hi,
+                     const char *desc, float step = 0.01f, const char *fmt = "%.2f", const char *note = nullptr);
 // The same slider with its top end named instead of numbered: at hi the key stores word (e.g. "display") and the row
 // shows word_text (e.g. "Monitor rate (240 Hz)"); below it cur is the value shown (negative reads the key).
 bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float cur, UiTextId desc, float step = 1,

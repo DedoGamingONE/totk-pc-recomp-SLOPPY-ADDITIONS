@@ -1,6 +1,6 @@
-// Builds: Zonai builds featured in the Discord server's #autobuild-codes, as installer/companion/builds.py loads
-// them. Each card copies the build's share code or writes it into the game's autobuild folder, where the game's
-// F1 > Autobuild tab lists it.
+// Builds: Zonai builds shared in the Discord server's #autobuild-codes, as installer/companion/builds.py loads
+// them (the ones staff featured first). Each card copies the build's share code or writes it into the game's
+// autobuild folder, where the game's F1 > Autobuild tab lists it.
 'use strict';
 Companion.page('builds', {
   title: 'Builds', order: 3.5,
@@ -26,8 +26,8 @@ Companion.page('builds', {
         } catch (e) { status.textContent = e.message; }
       } }, 'Send to game') : null;
       const open = b.post ? h('button', { onclick: () => post('/api/builds/open', { id: b.id }).catch(e => { status.textContent = e.message; }) }, 'Discord post') : null;
-      const tags = [b.parts ? b.parts + ' parts' : null, b.game ? 'game ' + b.game : null, b.zgw ? 'needs ZGW' : null,
-        b.author ? 'by ' + b.author : null].filter(Boolean).join(' · ');
+      const tags = [b.featured ? 'Featured' : null, b.parts ? b.parts + ' parts' : null, b.game ? 'game ' + b.game : null,
+        b.zgw ? 'needs ZGW' : null, b.author ? 'by ' + b.author : null].filter(Boolean).join(' · ');
       return h('div', { class: 'mcard' },
         b.thumb ? h('img', { src: 'data:image/jpeg;base64,' + b.thumb, alt: '', loading: 'lazy' }) : h('div', { class: 'noimg' }),
         h('b', null, b.title), h('span', { class: 'dim' }, tags),
@@ -39,7 +39,8 @@ Companion.page('builds', {
       const shown = list.filter(b => (zgw.checked || !b.zgw)
         && (!q || [b.title, b.summary, b.author].join(' ').toLowerCase().includes(q)));
       grid.replaceChildren(...shown.map(card));
-      if (!list.length) say('dim', 'No featured builds yet. Share yours in the Discord server\'s #autobuild-codes.');
+      if (!list.length) say('dim', 'No builds yet. Share yours in the Discord server\'s #autobuild-codes: it shows here '
+        + 'a few minutes after the bot has checked it.');
       else msg.replaceChildren(h('span', { class: 'dim' }, `${shown.length} of ${list.length} builds`));
     }
     async function load(force) {
@@ -54,7 +55,8 @@ Companion.page('builds', {
     zgw.addEventListener('change', draw);
     load(false);
     return h('div', null,
-      h('p', { class: 'dim' }, 'Zonai builds featured in the Discord server\'s #autobuild-codes channel. Every code was checked with the '
+      h('p', { class: 'dim' }, 'Zonai builds shared in the Discord server\'s #autobuild-codes channel, the ones staff featured first. '
+        + 'A post shows here a few minutes after the bot has checked it. Every code was checked with the '
         + 'game\'s own rules before it was listed, and the game checks it again when you add it. Send to game puts the code in the '
         + 'autobuild folder of your install; add it from F1 › Autobuild and save the game to keep it.'),
       h('div', { class: 'row' }, filter, h('label', null, zgw, ' Builds that need ZGW'),

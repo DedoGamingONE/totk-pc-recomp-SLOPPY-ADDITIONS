@@ -53,20 +53,27 @@ static int kind_of(const char *s) {
         [VK_MATL_KIND_LEATHER] = "leather", [VK_MATL_KIND_SILK] = "silk",
         [VK_MATL_KIND_METAL] = "metal",     [VK_MATL_KIND_FUR] = "fur",
         [VK_MATL_KIND_SKIN] = "skin",       [VK_MATL_KIND_THIN_SKIN] = "thin",
+        [VK_MATL_KIND_RUBBER] = "rubber",   [VK_MATL_KIND_LATEX] = "latex",
+        [VK_MATL_KIND_PLASTIC] = "plastic", [VK_MATL_KIND_GEM] = "gem",
+        [VK_MATL_KIND_GLASS] = "glass",     [VK_MATL_KIND_SCALES] = "scales",
+        [VK_MATL_KIND_WET] = "wet",         [VK_MATL_KIND_STONE] = "stone",
+        [VK_MATL_KIND_BONE] = "bone",       [VK_MATL_KIND_EMISSIVE] = "emissive",
     };
-    for (int i = 0; i <= VK_MATL_KIND_THIN_SKIN; i++)
+    for (int i = 0; i <= VK_MATL_KIND_EMISSIVE; i++)
         if (!strcasecmp(s, names[i])) return i;
+    if (!strcasecmp(s, "gems") || !strcasecmp(s, "crystal")) return VK_MATL_KIND_GEM;
+    if (!strcasecmp(s, "wood")) return VK_MATL_KIND_STONE;
     return -1;
 }
 
 static int gloss_of(const char *s) {
     if (!strcasecmp(s, "matte")) return 1;
-    if (!strcasecmp(s, "satin")) return 12;
-    if (!strcasecmp(s, "polished")) return 24;
-    if (!strcasecmp(s, "mirror")) return 31;
+    if (!strcasecmp(s, "satin")) return 3;
+    if (!strcasecmp(s, "polished")) return 5;
+    if (!strcasecmp(s, "mirror")) return 7;
     if (!*s || s[strspn(s, "0123456789")]) return -1;
     long gloss = strtol(s, NULL, 10);
-    return gloss <= 31 ? (int)gloss : -1;
+    return gloss <= 7 ? (int)gloss : -1;
 }
 
 static int is_id(const char *s) { return strlen(s) == 16 && strspn(s, "0123456789abcdefABCDEF") == 16; }
@@ -113,7 +120,64 @@ static void resolve_names(Rule *rules, size_t count, const char *what) {
         if (!rules[i].id) rt_log("%s: texture '%s' absent from matl-index.tsv", what, rules[i].name);
 }
 
+typedef struct {
+    const char *dir;
+    void (*add)(uint64_t id, uint8_t mark);
+} MarkLists;
+
+// One <dir>/<name>.marks: "<16-digit hex id> <kind> <gloss>" per line, # starts a comment.
+static int read_mark_list(const char *name, void *ctx) {
+    MarkLists *ml = ctx;
+    char path[PLAT_PATH_MAX];
+    if (snprintf(path, sizeof path, "%s/%s", ml->dir, name) >= (int)sizeof path) return 1;
+    uint64_t size;
+    char *text = (char *)plat_file_read(path, &size), *cursor = text, *s;
+    int line = 0;
+    while ((s = next_line(&cursor, &line))) {
+        if (!*s) continue;
+        char *g = last_word(s), *k = last_word(s);
+        int kind = k ? kind_of(k) : -1, gloss = g ? gloss_of(g) : -1;
+        uint64_t id = is_id(s) ? strtoull(s, NULL, 16) : 0;
+        if (!id || kind < 0 || gloss < 0) {
+            rt_log("%s line %d: expected a 16-digit hex id, material kind and gloss 0..31", path, line);
+            continue;
+        }
+        ml->add(id, VK_MATL_MARK(kind, gloss));
+    }
+    free(text);
+    return 1;
+}
+
+static void mark_lists(const char *dir, void (*add)(uint64_t id, uint8_t mark)) {
+    MarkLists ml = {dir, add};
+    plat_file_list(dir, ".marks", read_mark_list, &ml);
+}
+
+typedef struct {
+    char *base;
+    void (*add)(uint64_t id, uint8_t mark);
+} PatchMarks;
+
+static int patch_marks(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    PatchMarks *pm = ctx;
+    if (kind != PLAT_FS_DIR) return 1;
+    char dir[PLAT_PATH_MAX];
+    if (snprintf(dir, sizeof dir, "%s/%s/material-maps", pm->base, name) < (int)sizeof dir && plat_dir_exists(dir))
+        mark_lists(dir, pm->add);
+    return 1;
+}
+
 void matl_list_load(void (*add)(uint64_t id, uint8_t mark)) {
+    char dir[PLAT_PATH_MAX];
+    char *cut = plat_exe_path(dir, sizeof dir) ? plat_last_sep(dir) : NULL;
+    if (cut && (size_t)(cut + 1 - dir) + 64 < sizeof dir) {
+        strcpy(cut + 1, "mod-patches");
+        PatchMarks pm = {dir, add};
+        if (plat_dir_exists(dir)) plat_fs_list(dir, patch_marks, &pm);
+        strcpy(cut + 1, "material-maps");
+        mark_lists(dir, add);
+    }
     char *list = read_text("glossy.txt");
     if (!list) return;
     Rule *rules = NULL;
@@ -143,16 +207,16 @@ void matl_list_load(void (*add)(uint64_t id, uint8_t mark)) {
         rules[count++] = (Rule){s, id, line, VK_MATL_MARK(kind, gloss)};
     }
     if (names) resolve_names(rules, count, "glossy.txt");
-    // Two names can share one content id, and a direct id can override either. Resolve before calling add,
-    // which only stores nonzero marks.
+    // Two names can share one content id, and a direct id can override either. Resolve before calling add;
+    // a final "keep 0" still calls add(id, 0) so glossy.txt can clear a patch .marks entry.
     if (count > 1) {
         qsort(rules, count, sizeof *rules, by_id);
         for (size_t i = 1; i < count; i++)
-            if (rules[i - 1].id == rules[i].id) rules[i - 1].mark = 0;
+            if (rules[i - 1].id == rules[i].id) rules[i - 1].id = 0;
         qsort(rules, count, sizeof *rules, by_line);
     }
     for (size_t i = 0; i < count; i++)
-        if (rules[i].id && rules[i].mark) add(rules[i].id, rules[i].mark);
+        if (rules[i].id) add(rules[i].id, rules[i].mark);
     free(rules);
     free(list);
 }

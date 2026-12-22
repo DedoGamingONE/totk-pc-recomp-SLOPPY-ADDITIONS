@@ -1,6 +1,6 @@
-"""The Builds tab's list: Zonai builds the Discord server's staff featured in #autobuild-codes. The server's checker
-bot, run by the maintainer, publishes them as builds.json in a GitHub gist. Every code in it passed the game's own
-reader and part check before it was listed.
+"""The Builds tab's list: the Zonai builds shared in the Discord server's #autobuild-codes. The server's checker bot,
+run by the maintainer, publishes every post whose code passed the game's own reader and part check as builds.json in
+a GitHub gist, the ones staff tagged Featured first.
 
 The list is fetched over HTTPS, kept for ten minutes, and checked again here: each entry must carry a share code of
 the form the game reads, short texts and a small JPEG thumbnail, or it is dropped. Send to game writes the code as a
@@ -68,7 +68,7 @@ def clean(doc):
         out.append({'id': bid, 'title': _text(b.get('title'), 80) or 'Untitled build', 'author': _text(b.get('author'), 40),
                     'parts': parts if isinstance(parts, int) and 1 <= parts <= 21 else 0,
                     'summary': _text(b.get('summary'), 600), 'game': _text(b.get('game'), 12),
-                    'zgw': b.get('zgw') is True, 'code': code, 'thumb': thumb,
+                    'zgw': b.get('zgw') is True, 'featured': b.get('featured') is True, 'code': code, 'thumb': thumb,
                     'post': post if post == POST_PREFIX + bid else ''})
     return out
 

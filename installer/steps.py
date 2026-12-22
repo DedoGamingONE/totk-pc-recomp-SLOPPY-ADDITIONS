@@ -68,6 +68,9 @@ TEMP_NEED = 3 * GiB       # generated C (about 0.9 GB) and objects
 KIT_NEED = 1 * GiB        # the build kit (Kit), about 0.65 GB
 HOSTCHECK = Path(__file__).resolve().parent / 'hostcheck.c'
 STAMP = '.install-key'
+# Bump this when the installer changes plugin discovery, the service build or how its records are applied.
+# Unrelated installer steps can change on every release without affecting the generated code.
+PLUGIN_STAGE_VERSION = 'plugin-stage-1'
 PLUGIN_ENTRY_ROUNDS = 4   # plugin lifts at most: each finds where an init called into main past a function start
 
 
@@ -1426,8 +1429,8 @@ ZGW_SKIN_LABEL = "Recomp no-cel-shading changes for ZGW's Zelda"   # the Mods ta
 ZGW_SKIN_MOD = 'ZGW Clean Skin'     # where setups before the mod patches wrote it; removed when it holds the stamp
 ZGW_SKIN_STAMP = '.zgw-clean-skin'   # in the folder this step wrote; a folder without it is the player's and stays
 ZGW_SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
-ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'matl_index.py', 'txtg.py',
-                  'imgops.py')
+ZGW_SKIN_TOOLS = ('zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py',
+                  'matl_index.py', 'txtg.py', 'imgops.py')
 
 
 def zgw_skin_setting(dest, choice=None):
@@ -1525,8 +1528,8 @@ def mod_patch_text(target, label, made, source, when=None):
 
 class ZgwSkin(Step):
     """The recomp no-cel-shading changes for ZGW's Zelda: her ZGW skin, face, eyes and nails fitted to the port's
-    lighting with cel shading off (tools/zgw_skin.py), her face models' shading (tools/zgw_face.py) and her skin's
-    material maps (tools/zgw_matmaps.py: the patch's material-maps/, which runtime/matl_list.c reads), made from the player's own ZGW files into the mod patch
+    lighting with cel shading off (tools/zgw_skin.py), her face models' shading (tools/zgw_face.py) and skin and outfit
+    materials (the patch's material-maps/, which runtime/matl_list.c reads), made from the player's own ZGW files into the mod patch
     mod-patches/zgw-clean-skin, which the game loads directly above ZGW when it starts with cel shading off (patch.txt
     when=cel_off; the Mods tab has its switch). The model and textures it starts from are the ZGW team's work. On whenever an enabled ZGW folder mod is found, unless the setup's
     tick box (--zgw-skin off) or totk.ini's zgw_clean_skin = 0 turns it off; zgw_clean_skin = 4096 makes 4096x4096
@@ -1545,8 +1548,15 @@ class ZgwSkin(Step):
         tex = source / 'romfs' / 'TexToGo'
         files = sorted(tex.glob('ZeldaV3_*.txtg'))
         models = sorted((source / 'romfs' / 'Model').glob('*.bfres.mc'))   # the face models (tools/zgw_face.py)
-        return fingerprint('zgw-skin-5', size, target, *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
-                           *(f'{f.name}:{f.stat().st_size}' for f in files + models), file_sha256(tex / ZGW_SKIN_FILE))
+        # Outfit IDs depend on the albedos, and the metal masks on their specular textures.
+        outfits = sorted(f for f in tex.glob('Armor_*.txtg') if '_Alb' in f.name or f.name.endswith('_Spm.txtg'))
+        outfit_inputs = []
+        for f in outfits:
+            stat = f.stat()
+            outfit_inputs.append(f'{f.name}:{stat.st_size}:{stat.st_mtime_ns}')
+        return fingerprint('zgw-skin-6', size, target, *outfit_inputs,
+                           *(ctx.layout.tools / n for n in ZGW_SKIN_TOOLS),
+                           *files, *(f'{f.name}:{f.stat().st_size}' for f in models))
 
     def current(self, ctx, record):
         out = ctx.dest / 'mod-patches' / ZGW_SKIN_PATCH
@@ -1554,7 +1564,9 @@ class ZgwSkin(Step):
             return False
         if ctx.keys.get(self.id) == 'off':
             return not (out / ZGW_SKIN_STAMP).is_file()
-        return (out / ZGW_SKIN_STAMP).is_file() and (out / 'patch.txt').is_file()
+        maps = out / 'material-maps'
+        return ((out / ZGW_SKIN_STAMP).is_file() and (out / 'patch.txt').is_file()
+                and (maps / 'zgw-outfits.maps').is_file() and (maps / 'zgw-outfits.marks').is_file())
 
     def remove_output(self, ctx):
         old = ctx.dest / 'mods' / ZGW_SKIN_MOD
@@ -1581,7 +1593,7 @@ class ZgwSkin(Step):
         work = ctx.temp / 'zgw-skin'
         remove(work)
         code, log = run_tool(ctx, 'zgw_skin', ctx.layout.tools / 'zgw_skin.py',
-                             ['--zgw', source, '--out', work, '--size', size])
+                             ['--zgw', source, '--out', work, '--size', size, '--previous', out])
         if code:
             remove(work)
             ctx.reporter.warning('warn.zgw_skin_failed', code=code, log=str(log))
@@ -1954,6 +1966,29 @@ def cheats_status(ctx):
     return ctx.dest / 'build-cache' / 'cheats.status'
 
 
+PLUGIN_MARKER = '\n# Mod plugins (tools/exefs_plugins.py)\n'
+
+
+def service_patches(ctx, patches):
+    """Combine the current patches with the previous run's plugin block for gen.py --pre-init-plugins, so main keeps
+    its lift cache and compiled objects across the service build. Returns (path, True) when a previous plugin block
+    exists, else (patches, False)."""
+    prev = ctx.temp / 'patches-plugins.txt'
+    if not prev.is_file():
+        return patches, False
+    try:
+        text = prev.read_text(encoding='utf-8')
+    except OSError:
+        return patches, False
+    _, sep, suffix = text.partition(PLUGIN_MARKER)
+    if not sep or not suffix.strip():
+        return patches, False
+    out = ctx.temp / 'patches-service.txt'
+    out.write_text(Path(patches).read_text(encoding='utf-8').rstrip('\n') + '\n' + PLUGIN_MARKER + suffix,
+                   encoding='utf-8')
+    return out, True
+
+
 class Lift(Step):
     id = 'lift'
     transient = True
@@ -1962,7 +1997,7 @@ class Lift(Step):
         # fingerprint takes a file's name and content only; the paths under mods/ go in too, because tools/cheats.py
         # and tools/exefs_patches.py name each patch set after its mod folder, so a renamed folder needs a lift
         # A mod plugin is built by running its init on a totk.exe of this build (tools/exefs_plugins.py), so the part of
-        # the runtime that runs that service run is in the key too when there is one, and this file, which runs that
+        # the runtime that runs that service run is in the key too when there is one, along with the version of that
         # stage: a plugin stage that failed (warn.plugins_skipped, the game built without the plugins) runs again once a
         # release changes it. Only the plugin ABI digest, not the whole runtime: a menu or graphics change rebuilds the
         # exe but does not change what an init does, so the lift (and its two passes) stays.
@@ -1979,7 +2014,8 @@ class Lift(Step):
                                         merge.game_locale(ctx.dest), merge.read_ini_mod_options(ctx.dest))
                      if archives else 'none')
         has_merged_code = merge_key != 'none'
-        extra = ([ctx.layout.tools / 'exefs_plugins.py', Path(__file__), abi_key(ctx, 'plugin')]
+        extra = ([ctx.layout.tools / 'exefs_plugins.py', PLUGIN_STAGE_VERSION, PLUGIN_ENTRY_ROUNDS,
+                  abi_key(ctx, 'plugin')]
                  if plugin_files(ctx, False) or has_merged_code else [])
         house = ctx.layout.recomp.parent / 'build/dream-home/houselimit.wxlm'
         if house.is_file():
@@ -2062,13 +2098,23 @@ class Lift(Step):
         lift_plugins = []
         if plugins:
             listed = ['--plugins', ','.join(str(f) for f in plugins)]
+            # Reuse the previous plugin block for main during the service build (gen.py --pre-init-plugins) so main's
+            # chunks keep their lift cache and compiled objects instead of stripping hooks for Pass 1 and putting them
+            # back in Pass 2. If the stale plugin block no longer parses against the current patches, fall back cleanly
+            # to lifting Pass 1 from patches alone.
+            seed_base, pre_init = service_patches(ctx, patches)
             # An init that calls into main where the lift has no function start crashes its service run; the tool
             # names those addresses (--entries-out), and one more lift with them as `entry` lines lets the init go on
             # (Zonai Fieldworks calls the second word of a 1.4.3 function). Each round adds what the last one found.
-            lift_patches, found = patches, []
+            lift_patches, found = seed_base, []
             for _ in range(PLUGIN_ENTRY_ROUNDS):
-                code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', lift_patches] + listed,
-                                     parse)
+                extra_args = ['--pre-init-plugins'] if pre_init else []
+                code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
+                                     args + ['--patches', lift_patches] + listed + extra_args, parse)
+                if code and pre_init:
+                    pre_init, seed_base, lift_patches, found = False, patches, patches, []
+                    code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
+                                         args + ['--patches', lift_patches] + listed, parse)
                 if not code:
                     linked[0] = False
                     rep.progress('lift', 'plugins_compile', force=True)
@@ -2081,9 +2127,14 @@ class Lift(Step):
                         replace_file(dll, ctx.temp / 'build' / dll.name)
                     entries_file = ctx.temp / 'plugin-entries.txt'
                     entries_file.unlink(missing_ok=True)
+                    exefs_patches = patches
+                    if found:
+                        exefs_patches = ctx.temp / 'patches-entries-base.txt'
+                        exefs_patches.write_text(Path(patches).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
+                                                 encoding='utf-8')
                     code, log = run_tool(ctx, 'lift', layout.tools / 'exefs_plugins.py', [
                         '--exe', ctx.temp / 'build' / ('totk' + EXE), '--out', ctx.temp / 'plugins', '--mods',
-                        ctx.dest / 'mods', '--exefs', ctx.dest / 'exefs', '--patches', lift_patches,
+                        ctx.dest / 'mods', '--exefs', ctx.dest / 'exefs', '--patches', exefs_patches,
                         '--patches-out', ctx.temp / 'patches-plugins.txt', '--status', plugins_status(ctx),
                         '--entries-out', entries_file])
                     # exit 1 with a status file: refused plugins, their reasons in it; the rest goes on
@@ -2097,7 +2148,7 @@ class Lift(Step):
                     break
                 found += new
                 lift_patches = ctx.temp / 'patches-entries.txt'
-                lift_patches.write_text(Path(patches).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
+                lift_patches.write_text(Path(seed_base).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
                                         encoding='utf-8')
             if code:
                 drop([plugins_status(ctx)])

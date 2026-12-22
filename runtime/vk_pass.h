@@ -77,9 +77,11 @@ typedef struct VkFxDraw {
     int has_fs;
     int32_t count;
     VkRect2D scissor;
-    // Optional combined texture for a replacement fragment shader, scoped to this draw. Zero handle keeps the game binding.
+    // Optional combined textures for a replacement fragment shader, scoped to this draw. Zero handle keeps the game binding.
     uint64_t texture;
     uint8_t texture_slot;
+    uint64_t texture2;
+    uint8_t texture_slot2;
 } VkFxDraw;
 enum { VK_FX_DRAW_SKIP = 1, VK_FX_DRAW_PASS_END = 2 };   // what a draw hook returns, or 0
 

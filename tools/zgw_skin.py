@@ -31,7 +31,7 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
   that carries Zelda's face, and mends the occlusion layout above her left eye, where the crease bent; group 18;
 - material maps: how glossy each part of her skin is and which parts are thin (ears, nose wings, hands), for the
   renderer's material layer, written to <out>/material-maps with a list naming every skin tone's texture
-  (tools/zgw_matmaps.py); group 19;
+  (tools/zgw_matmaps.py), plus outfit marks and maps (tools/zgw_outfit_maps.py); group 19;
 - every texture gets a full mip chain (ZGW ships one level), as the game's own textures have; Zelda's other maps
   with one level (the red masks, the arm pattern, the nails) are written again unchanged
   with their mips, so they stop shimmering at a distance.
@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -60,6 +61,7 @@ import txtg  # noqa: E402
 import zgw_eyes  # noqa: E402
 import zgw_face  # noqa: E402
 import zgw_matmaps  # noqa: E402
+import zgw_outfit_maps  # noqa: E402
 
 SKIN = "ZeldaV3_RaulSkin"
 # The ZGW files the boxes were measured on (sha256 of ZeldaV3_RaulSkin_Alb.0.txtg). Another file still runs, with a
@@ -518,10 +520,116 @@ def normal_map(t: txtg.Txtg, size: int, shapes: list[tuple[np.ndarray, int]], st
     return np.clip((n[..., :2] + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8)
 
 
+def write_material_maps(src: Path, patch: Path, maps: Path) -> None:
+    # Skin takes the first match, outfits take the last. Both must identify the texture the patch serves.
+    n = zgw_matmaps.make([patch, src], maps)
+    stats = zgw_outfit_maps.make([src, patch], maps)
+    print(f"  {MATERIAL_MAPS[0]} {MATERIAL_MAPS[1]}: {n} skin textures, "
+          f"{stats.get('mark_ids', 0)} outfit marks, {stats.get('map_ids', 0)} mapped outfit textures")
+
+
+TEXTURE_INDEX = ".zgw-textures.json"
+MATMAPS_INDEX = ".zgw-matmaps.json"
+
+
+def _file_sha256(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def material_maps_key(src: Path, out: Path) -> str:
+    tools = [_file_sha256(p) for p in (zgw_matmaps.__file__, zgw_outfit_maps.__file__,
+                                       txtg.__file__, imgops.__file__,
+                                       Path(zgw_matmaps.__file__).with_name("matl_index.py"))]
+    skin_src = [[p.name, _file_sha256(p)] for p in sorted(src.glob("ZeldaV3_*.txtg"))]
+    skin_out = [[p.name, _file_sha256(p)] for p in sorted(out.glob("ZeldaV3_*.txtg"))]
+    armors = [[p.name, _file_sha256(p)]
+              for p in sorted(src.glob("Armor_*.txtg"))
+              if "_Alb" in p.name or p.name.endswith("_Spm.txtg")]
+    payload = json.dumps([tools, skin_src, skin_out, armors, np.__version__, sys.version]).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+def reuse_material_maps(previous: Path, maps_out: Path, key: str) -> int:
+    try:
+        saved = json.loads((previous / MATMAPS_INDEX).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(saved, dict) or saved.get("key") != key or not isinstance(saved.get("files"), dict):
+        return 0
+    files = saved["files"]
+    if not files:
+        return 0
+    prev_dir = previous / "material-maps"
+    blobs = {}
+    for name, want in files.items():
+        if "/" in name or "\\" in name or ".." in name:
+            return 0
+        try:
+            data = (prev_dir / name).read_bytes()
+        except OSError:
+            return 0
+        if hashlib.sha256(data).hexdigest() != want:
+            return 0
+        blobs[name] = data
+    maps_out.mkdir(parents=True, exist_ok=True)
+    for name, data in blobs.items():
+        (maps_out / name).write_bytes(data)
+    return len(blobs)
+
+
+def save_material_maps_index(patch: Path, maps_out: Path, key: str) -> None:
+    files = {p.name: _file_sha256(p) for p in sorted(maps_out.iterdir()) if p.is_file()}
+    (patch / MATMAPS_INDEX).write_text(json.dumps({"key": key, "files": files}, sort_keys=True), encoding="utf-8")
+
+
+def texture_keys(src, size, groups, shape, quality, encoder):
+    """The skin colours and normals share masks from the first albedo. Every face can use the
+    first head and the left eye (teeth_mask and eye_white). Include those three even on a
+    single-file rebuild so that changing a reference cannot leave stale colours behind."""
+    def digest(path):
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    inputs = {p.name: digest(p) for p in src.glob("ZeldaV3_*.txtg")}
+    shared = [inputs.get(name) for name in (f"{SKIN}_Alb.0.txtg", "ZeldaV3_Head_Alb.0.txtg",
+                                            "ZeldaV3_Eyeball_L_Alb.0.txtg")]
+    tools = [digest(p) for p in (__file__, txtg.__file__, imgops.__file__, zgw_eyes.__file__, encoder)]
+    recipe = json.dumps([size, groups, shape, quality, tools, shared, np.__version__, sys.version]).encode()
+    return {name: hashlib.sha256(recipe + value.encode()).hexdigest() for name, value in inputs.items()}
+
+
+def reuse_textures(previous, out, keys):
+    """Copy verified outputs into the fresh patch. Only source filenames can name a file to read or write."""
+    try:
+        index = json.loads((previous / TEXTURE_INDEX).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    reused = set()
+    if isinstance(index, dict):
+        for name, key in keys.items():
+            entry = index.get(name)
+            if not isinstance(entry, list) or len(entry) != 2 or entry[0] != key:
+                continue
+            try:
+                data = (previous / "romfs" / "TexToGo" / name).read_bytes()
+            except OSError:
+                continue
+            if hashlib.sha256(data).hexdigest() == entry[1]:
+                (out / name).write_bytes(data)
+                reused.add(name)
+    return reused
+
+
+def save_texture_index(patch, out, keys):
+    index = {name: [key, hashlib.sha256((out / name).read_bytes()).hexdigest()]
+             for name, key in keys.items() if (out / name).is_file()}
+    (patch / TEXTURE_INDEX).write_text(json.dumps(index, sort_keys=True), encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
+    ap.add_argument("--previous", type=Path, help="reuse textures from the previous Setup patch")
     ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
                     help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
                          "at 4x, 18 the face models' shading, 19 the material maps (default: all)")
@@ -536,7 +644,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.astcenc:
         os.environ["ASTCENC"] = a.astcenc
-    txtg.find_astcenc()
+    encoder = txtg.find_astcenc()
     src = Path(a.zgw) / "romfs" / "TexToGo"
     alb0 = src / f"{SKIN}_Alb.0.txtg"
     if not alb0.is_file():
@@ -547,45 +655,55 @@ def main(argv: list[str] | None = None) -> int:
     print(f"ZGW skin: {KNOWN_ALB0.get(digest, 'a version this tool was not measured on; checking every group')}")
 
     groups = [int(g) for g in a.groups.split(",") if g.strip()]
-    ref = txtg.decode(txtg.Txtg.parse(alb0.read_bytes()))
-    if ref.shape[:2] != (2048, 2048):
-        print(f"{alb0.name} is {ref.shape[1]}x{ref.shape[0]}, the boxes are for 2048x2048; nothing written")
-        return 2
-    # the UV islands: ZGW's background around them is black (find_strokes takes the same cut); every skin tone
-    # shares this layout, so the lightest one decides
-    skin = (ref[..., :3].astype(np.float32).mean(2) > 20).astype(np.float32)
-    found = find_strokes(ref, [g for g in groups if g in GROUPS])
-    masks = {}
-    for g in [g for g in groups if g in GROUPS]:
-        m, hits = found[g]
-        need = len(GROUPS[g][1]) if len(GROUPS[g][1]) > 1 else 2
-        ok = hits >= need or (known and hits)
-        print(f"  {g} {GROUPS[g][0]}: {hits} strokes{'' if ok else ', too few: left in'}")
-        if ok:
-            masks[g] = m
-
-    # one fill area for all groups: each group's strokes grown by its radius
-    area = None
-    for g, m in masks.items():
-        d = imgops.dilate_disk(m, GROUPS[g][3])
-        area = d if area is None else np.maximum(area, d)
-    area = None if area is None else area.astype(np.float32)
-
-    # painted light, found on the stroke-filled colour; removed (share 1) or partly blended out
-    paint = []
-    clean_ref = ref[..., :3].astype(np.float32)
-    if area is not None:
-        clean_ref = fill(clean_ref, area, skin=skin)
-    for g in [g for g in groups if g in PAINT]:
-        m, hits = find_paint(clean_ref, g)
-        need = len(PAINT[g][1]) if known else 1
-        ok = hits >= need
-        print(f"  {g} {PAINT[g][0]}: {hits} of {len(PAINT[g][1])} areas{'' if ok else ', too few: left in'}")
-        if ok:
-            paint.append((m, PAINT[g][3]))
-
     out = Path(a.out) / "romfs" / "TexToGo"
     out.mkdir(parents=True, exist_ok=True)
+
+    reused = set()
+    if a.previous is not None:
+        keys = texture_keys(src, a.size, groups, a.shape, a.quality, encoder)
+        reused = reuse_textures(a.previous, out, keys)
+        print(f"  reused {len(reused)} encoded textures")
+
+    albs = sorted(src.glob(f"{SKIN}_Alb.*.txtg")) + sorted(src.glob(f"{SKIN}_Red_Alb.txtg"))
+    nrm = src / f"{SKIN}_Nrm.txtg"
+    need_body_masks = any(p.name not in reused for p in albs) or (
+        nrm.is_file() and nrm.name not in reused and a.shape > 0)
+    skin = area = None
+    masks, paint = {}, []
+    if need_body_masks:
+        ref = txtg.decode(txtg.Txtg.parse(alb0.read_bytes()))
+        if ref.shape[:2] != (2048, 2048):
+            print(f"{alb0.name} is {ref.shape[1]}x{ref.shape[0]}, the boxes are for 2048x2048; nothing written")
+            return 2
+        # the UV islands: ZGW's background around them is black (find_strokes takes the same cut); every skin tone
+        # shares this layout, so the lightest one decides
+        skin = (ref[..., :3].astype(np.float32).mean(2) > 20).astype(np.float32)
+        found = find_strokes(ref, [g for g in groups if g in GROUPS])
+        for g in [g for g in groups if g in GROUPS]:
+            m, hits = found[g]
+            need = len(GROUPS[g][1]) if len(GROUPS[g][1]) > 1 else 2
+            ok = hits >= need or (known and hits)
+            print(f"  {g} {GROUPS[g][0]}: {hits} strokes{'' if ok else ', too few: left in'}")
+            if ok:
+                masks[g] = m
+
+        # one fill area for all groups: each group's strokes grown by its radius
+        for g, m in masks.items():
+            d = imgops.dilate_disk(m, GROUPS[g][3])
+            area = d if area is None else np.maximum(area, d)
+        area = None if area is None else area.astype(np.float32)
+
+        # painted light, found on the stroke-filled colour; removed (share 1) or partly blended out
+        clean_ref = ref[..., :3].astype(np.float32)
+        if area is not None:
+            clean_ref = fill(clean_ref, area, skin=skin)
+        for g in [g for g in groups if g in PAINT]:
+            m, hits = find_paint(clean_ref, g)
+            need = len(PAINT[g][1]) if known else 1
+            ok = hits >= need
+            print(f"  {g} {PAINT[g][0]}: {hits} of {len(PAINT[g][1])} areas{'' if ok else ', too few: left in'}")
+            if ok:
+                paint.append((m, PAINT[g][3]))
 
     def albedo(path: Path) -> str:
         t = txtg.Txtg.parse(path.read_bytes())
@@ -603,13 +721,11 @@ def main(argv: list[str] | None = None) -> int:
         write(t, mips_rgba(new), out / path.name, a.quality)
         return path.name
 
-    albs = sorted(src.glob(f"{SKIN}_Alb.*.txtg")) + sorted(src.glob(f"{SKIN}_Red_Alb.txtg"))
     with ThreadPoolExecutor(a.jobs) as ex:
-        for r in ex.map(albedo, albs):
+        for r in ex.map(albedo, (p for p in albs if p.name not in reused)):
             print("  " + (r if ":" in r else "wrote " + r))
 
-    nrm = src / f"{SKIN}_Nrm.txtg"
-    if nrm.is_file():
+    if nrm.is_file() and nrm.name not in reused:
         t = txtg.Txtg.parse(nrm.read_bytes())
         shapes = [(masks[g], GROUPS[g][4]) for g in masks] if a.shape > 0 else []
         xy = normal_map(t, a.size, shapes, a.shape)
@@ -617,7 +733,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  wrote", nrm.name)
     for name in (f"{SKIN}_AO.txtg", f"{SKIN}_Spm.txtg"):
         p = src / name
-        if not p.is_file():
+        if not p.is_file() or name in reused:
             continue
         t = txtg.Txtg.parse(p.read_bytes())
         if t.kind[0] != "bc4":
@@ -629,7 +745,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  wrote", name)
     red = src / BLUSH[2]
     face_red = None   # the blush mask once its hatching is filled, for the face pass to enlarge
-    if BLUSH[0] in groups and red.is_file():
+    if BLUSH[0] in groups and red.is_file() and red.name not in reused:
         t = txtg.Txtg.parse(red.read_bytes())
         img = txtg.decode(t)
         if img.shape[:2] == (512, 512) and img.ndim == 3:
@@ -650,7 +766,8 @@ def main(argv: list[str] | None = None) -> int:
 
     teeth = None
     head0 = src / "ZeldaV3_Head_Alb.0.txtg"
-    if TEETH[0] in groups and head0.is_file():
+    heads_all = sorted(src.glob("ZeldaV3_Head_Alb.*.txtg"))
+    if TEETH[0] in groups and head0.is_file() and any(p.name not in reused for p in heads_all):
         h0 = txtg.decode(txtg.Txtg.parse(head0.read_bytes()))
         if h0.ndim == 3 and h0.shape[:2] == (512, 512):
             alpha, shade = teeth_mask(face_up(h0, FACE[3]) if FACE[0] in groups else h0)
@@ -687,7 +804,7 @@ def main(argv: list[str] | None = None) -> int:
             heads += [p for p in (red, src / FACE_AO[0]) if p.is_file()]
         print(f"  {FACE[0]} {FACE[1]}: {len(heads)} maps")
         with ThreadPoolExecutor(a.jobs) as ex:
-            for r in ex.map(face, heads):
+            for r in ex.map(face, (p for p in heads if p.name not in reused)):
                 print("    " + r)
 
     if EYES[0] in groups:
@@ -703,13 +820,13 @@ def main(argv: list[str] | None = None) -> int:
         eyes = sorted(p for side in "LR" for p in src.glob(f"ZeldaV3_Eyeball_{side}_Alb.*.txtg"))
         print(f"  {EYES[0]} {EYES[1]}: {len(eyes)} maps")
         with ThreadPoolExecutor(a.jobs) as ex:
-            for r in ex.map(eye, eyes):
+            for r in ex.map(eye, (p for p in eyes if p.name not in reused)):
                 print("    " + r)
 
     if NAILS[0] in groups:
         for part in ("Upper", "Lower"):
             p = src / f"ZeldaV3_RaulSkinNail{part}_Nrm.txtg"
-            if not p.is_file():
+            if not p.is_file() or p.name in reused:
                 continue
             t = txtg.Txtg.parse(p.read_bytes())
             if t.kind[0] != "bc5":
@@ -743,14 +860,22 @@ def main(argv: list[str] | None = None) -> int:
         for r in ex.map(add_mips, rest):
             if r:
                 print("  " + r)
+    if a.previous is not None:
+        save_texture_index(Path(a.out), out, keys)
     if FACE_SHAPE[0] in groups:
         n = zgw_face.write_faces(Path(a.zgw) / "romfs" / "Model", Path(a.out) / "romfs" / "Model", a.face_share,
-                                 log=lambda line: print("  " + line))
+                                 log=lambda line: print("  " + line), jobs=a.jobs, previous=a.previous)
         print(f"  {FACE_SHAPE[0]} {FACE_SHAPE[1]}: {n} models, share {a.face_share:g}")
     if MATERIAL_MAPS[0] in groups:
-        # for the textures as the game loads them: this patch's, else ZGW's own (runtime/matl_list.c, map lists)
-        n = zgw_matmaps.make([out, src], Path(a.out) / "material-maps")
-        print(f"  {MATERIAL_MAPS[0]} {MATERIAL_MAPS[1]}: {n} textures")
+        maps_out = Path(a.out) / "material-maps"
+        mkey = material_maps_key(src, out) if a.previous is not None else None
+        reused_maps = reuse_material_maps(a.previous, maps_out, mkey) if a.previous is not None else 0
+        if reused_maps:
+            print(f"  {MATERIAL_MAPS[0]} {MATERIAL_MAPS[1]}: reused {reused_maps} material map files")
+        else:
+            write_material_maps(src, out, maps_out)
+        if a.previous is not None:
+            save_material_maps_index(Path(a.out), maps_out, mkey)
     (Path(a.out) / "README.txt").write_text(
         "Recomp no-cel-shading changes for ZGW's Zelda: Zelda's ZGW skin without the painted anatomy lines and\n"
         "highlights, a sharper face, eyes and nails, her face's models shaded by their real shape, and normal, ambient occlusion and specular maps at the colour's\n"

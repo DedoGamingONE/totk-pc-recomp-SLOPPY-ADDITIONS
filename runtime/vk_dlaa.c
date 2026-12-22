@@ -1266,8 +1266,7 @@ void vk_dlaa_game_present(void) {
     if (!vk_fg_active()) return;
     static const char *const ui[] = {"AppMenuBG_00", "LoadingFade_00", "EventFade_00"};
     static int last = -1;
-    int m = 0;
-    for (int i = 0; i < 3; i++) m |= menu_ui_open(ui[i]) << i;
+    int m = (int)menu_ui_open_mask(ui, 3);
     if (m != last) rt_log("fg: screens open: %s%s%s%s", m & 1 ? "menu background (map, pause menu) " : "", m & 2 ? "loading fade " : "",
                           m & 4 ? "event fade" : "", m ? "" : "none (frame generation may run)");
     last = m;

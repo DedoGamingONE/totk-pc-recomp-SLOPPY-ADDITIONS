@@ -89,7 +89,7 @@ struct GfxShader {
     GfxShaderIo in[32], out[32];
     uint32_t local[3];
     uint32_t mvprev_banks;                                 // .res.json "mvprev_banks" (patch 0015), 0 none
-    int cel_state;                                         // 0 unchecked, 1 cel_off populated (vk_cel.c)
+    PlatOnce cel_once;                                     // publish one variant per shader
     const struct GfxShader *cel_off;                       // lazy smooth companion shader for TOTK_CEL_SHADING=0
     int is_tonemap;                                        // 1 if matched TotK's tonemap fragment shader signature
 };
@@ -1634,6 +1634,7 @@ typedef struct {
     size_t n_other;
     volatile int64_t next, done;
     volatile int32_t missing, other_cached;
+    int cel_off;
 } Warm;
 
 static void warm_worker(void *arg) {
@@ -1643,6 +1644,7 @@ static void warm_worker(void *arg) {
         if (i >= w->n_named + w->n_other) return;
         if (i < w->n_named) {
             if (!(w->out[i] = gfx_shader_load_input(w->named[i], 1))) plat_inc32(&w->missing);
+            else if (w->cel_off) gfx_shader_cel_off(w->out[i]);   // classify in parallel before pipeline selection
         } else {
             const uint8_t *iid = w->other[i - w->n_named];
             uint8_t key[32];
@@ -1701,7 +1703,7 @@ static size_t other_inputs(const uint8_t (*named)[32], size_t n_named, uint8_t (
     return *out = l.v, l.n;
 }
 
-void gfx_shader_prewarm(const uint8_t (*iids)[32], size_t n, const GfxShader **out, int threads, int procs) {
+void gfx_shader_prewarm(const uint8_t (*iids)[32], size_t n, const GfxShader **out, int threads, int procs, int cel_off) {
     paths();
     double t0 = (double)plat_now_ms();
     memset(out, 0, n * sizeof *out);
@@ -1709,7 +1711,7 @@ void gfx_shader_prewarm(const uint8_t (*iids)[32], size_t n, const GfxShader **o
     uint64_t xl0 = (uint64_t)n_xlated, fail0 = (uint64_t)n_failures;
     uint8_t (*sorted)[32] = n ? malloc(n * 32) : NULL;
     if (sorted) memcpy(sorted, iids, n * 32), qsort(sorted, n, 32, iid_cmp);
-    Warm w = {.named = iids, .n_named = n, .out = out};
+    Warm w = {.named = iids, .n_named = n, .out = out, .cel_off = cel_off};
     w.n_other = other_inputs(sorted, sorted ? n : 0, &w.other);
     free(sorted);
     size_t total = w.n_named + w.n_other;
@@ -1743,18 +1745,15 @@ const uint32_t *gfx_shader_spirv(const GfxShader *s, uint64_t *words) {
 
 const char *gfx_shader_reflection(const GfxShader *s) { return s->reflection; }
 
+static void make_cel_variant(void *arg) {
+    GfxShader *s = arg;
+    s->cel_off = vk_cel_make_variant(s, s->reflection);
+}
+
 const GfxShader *gfx_shader_cel_off(const GfxShader *s) {
     if (!s || s->stage != GFX_STAGE_FS) return NULL;
     GfxShader *m = (GfxShader *)s;
-    if (__atomic_load_n(&m->cel_state, __ATOMIC_ACQUIRE) == 0) {
-        static PlatMutex cel_lock = PLAT_MUTEX_INIT;
-        plat_mutex_lock(&cel_lock);
-        if (m->cel_state == 0) {
-            m->cel_off = vk_cel_make_variant(m, m->reflection);
-            __atomic_store_n(&m->cel_state, 1, __ATOMIC_RELEASE);
-        }
-        plat_mutex_unlock(&cel_lock);
-    }
+    plat_once(&m->cel_once, make_cel_variant, m);
     return m->cel_off;
 }
 

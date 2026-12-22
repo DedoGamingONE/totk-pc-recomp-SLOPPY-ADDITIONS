@@ -8,7 +8,8 @@
 extern "C" {
 #endif
 
-#define ARMOR_SETS 9      // sets 1..9
+#define ARMOR_SETS 50     // sets 1..50: the outfits saved
+#define ARMOR_QUICK 9     // sets 1..9 are the quick sets: the next-set key and the in-game list go through these only
 #define ARMOR_ACTOR 64    // an armour piece's actor name, Armor_009_Head
 #define ARMOR_TEXT 96     // a name shown to the player, UTF-8
 #define ARMOR_FX 4        // effects shown per piece and per set bonus
@@ -35,12 +36,15 @@ static inline int armor_auto_offered(int when) {
 typedef struct {
     char name[ARMOR_TEXT];
     char series[32];        // the game's series word (Rito, Climb): pieces of one series make a set
+    int slot_tag;           // PouchSort armour slot plus one, zero when unverified
     int defense, rank;      // rank 1 is not upgraded, 2..5 are one to four stars
     int bonus;              // ActivateSetBonus: counts toward its series' set bonus (from two stars on in the game's data)
     int nfx;
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
 } ArmorPiece;
 
+#define ARMOR_ICON 128
+int armor_icon(const char *actor, uint8_t *out, int pitch);
 int armor_piece(const char *actor, ArmorPiece *out);                     // 1 found in the game's files
 int armor_series_bonus(const char *series, char fx[ARMOR_FX][48]);      // the set bonus's effects; their count
 void armor_data_forget(void);                                            // the game language changed: names again
@@ -68,13 +72,26 @@ typedef struct {
     int known;                             // the inventory was read at least once
 } ArmorState;
 
+#define ARMOR_POUCH_SIZE 600   // largest supported per-copy list, including ZGW
+int armor_pouch_capacity(void);
+typedef struct {
+    char actor[ARMOR_POUCH_SIZE][ARMOR_ACTOR];
+    char worn[ARMOR_PARTS][ARMOR_ACTOR];
+    int count, capacity;
+} ArmorPouch;
+
+const char *armor_profile(void);
+void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]);
+int armor_pouch_snapshot(ArmorPouch *out);
 int armor_sets_live(void);                       // the feature is on and the build has its patch set
 void armor_sets_state(ArmorState *out);          // a copy, from any thread
 void armor_sets_refresh(void);                   // read the inventory again on the next game frame
 void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
-void armor_sets_wear(int set);                   // the menu: put set 0..8 on
-void armor_sets_save(int set);                   // the menu: what Link wears becomes set 0..8
+void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_SETS-1 on
+void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
 void armor_sets_clear(int set);
+void armor_sets_move(int set, int step);         // the menu: swap set with set + step (-1 up, +1 down)
+int armor_sets_free(void);                       // the first empty set, -1 when all are used
 void armor_sets_name(int set, const char *utf8); // "" back to the name the pieces give
 void armor_sets_auto(int set, int when);         // ARMOR_AUTO_*
 // The title of set i: the typed name, else the body piece's name when all three are of one series (Climbing Gear),

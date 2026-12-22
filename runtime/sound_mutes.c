@@ -406,7 +406,7 @@ static int repack(const char *dict, const char *what, const void *in, size_t n, 
     size_t got = dctx ? ZSTD_decompress_usingDDict(dctx, raw, (size_t)rn, in, n, dd) : 0;
     ZSTD_freeDCtx(dctx);
     if (ZSTD_isError(got) || got != rn || !patch(raw, (size_t)rn, ctx)) goto done;   // patch logged why
-    cd = ZSTD_createCDict(dics + dic_at, dic_n, 9);
+    cd = ZSTD_createCDict(dics + dic_at, dic_n, 1);
     size_t cap = ZSTD_compressBound((size_t)rn), zn = 0;
     ZSTD_CCtx *cctx = cd ? ZSTD_createCCtx() : NULL;
     if (cctx && (z = malloc(cap))) zn = ZSTD_compress_usingCDict(cctx, z, cap, raw, (size_t)rn, cd);

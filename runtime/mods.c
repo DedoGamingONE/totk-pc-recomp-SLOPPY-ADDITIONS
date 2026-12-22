@@ -50,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <zstd.h>
 
 #include "cfg.h"
 #include "host.h"
@@ -993,19 +994,62 @@ static int patch_source_same(const char *romfs, const char *line, size_t len) {
     if (sscanf(t1 + 1, "%llu\t%64[0-9a-f]", &size, hex) != 2 || strlen(hex) != 64 || strstr(rel, "..")) return 0;
     char path[3200];
     if (snprintf(path, sizeof path, "%s/%s", romfs, rel) >= (int)sizeof path) return 0;
-    uint64_t n = 0;
-    uint8_t *data = plat_file_read(path, &n);
-    if (!data) return 0;
+    PlatFile *f = plat_file_open(path);
+    if (!f) return 0;
+    PlatFileId id;
+    if (!plat_file_id(f, &id) || id.size != size) {
+        plat_file_close(f);
+        return 0;
+    }
+    uint8_t *data = size ? malloc((size_t)size) : NULL;
+    if (size && !data) {
+        plat_file_close(f);
+        return 0;
+    }
+    uint64_t off = 0;
+    int ok = 1;
+    while (off < size) {
+        uint32_t chunk = size - off > (16u << 20) ? (16u << 20) : (uint32_t)(size - off);
+        int64_t got = plat_file_pread(f, data + off, chunk, off);
+        if (got <= 0) {
+            ok = 0;
+            break;
+        }
+        off += (uint64_t)got;
+    }
+    plat_file_close(f);
     int same = 0;
-    if (n == size) {
+    if (ok) {
         uint8_t d[32];
         char got[65];
-        sha256(data, (size_t)n, d);
+        sha256(data, (size_t)size, d);
         for (int i = 0; i < 32; i++) snprintf(got + 2 * i, 3, "%02x", d[i]);
         same = !strcmp(got, hex);
     }
     free(data);
     return same;
+}
+
+typedef struct { const char *line; size_t len; } PatchSrc;
+typedef struct {
+    const char *romfs;
+    const PatchSrc *srcs;
+    int count;
+    int next;
+    int bad;   // lowest failing index, or count while all match
+} PatchSrcWork;
+
+static void patch_source_worker(void *arg) {
+    PatchSrcWork *w = arg;
+    for (;;) {
+        int i = __atomic_fetch_add(&w->next, 1, __ATOMIC_RELAXED);
+        if (i >= w->count || i >= __atomic_load_n(&w->bad, __ATOMIC_RELAXED)) break;
+        if (!patch_source_same(w->romfs, w->srcs[i].line, w->srcs[i].len)) {
+            int cur = __atomic_load_n(&w->bad, __ATOMIC_RELAXED);
+            while (i < cur && !__atomic_compare_exchange_n(&w->bad, &cur, i, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+            break;
+        }
+    }
 }
 
 typedef struct { const char *base; } PatchScan;
@@ -1038,7 +1082,8 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         free(txt);
         return 1;
     }
-    int sources = 0, same = 1;
+    int sources = 0, cap = 0, same = 1;
+    PatchSrc *srcs = NULL;
     for (const char *line = txt; *line;) {
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
@@ -1046,15 +1091,34 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         if (len > 6 && !memcmp(line, "label=", 6)) snprintf(label, sizeof label, "%.*s", (int)(len - 6), line + 6);
         if (len == 12 && !memcmp(line, "when=cel_off", 12)) m->patch_cel_off = 1;
         if (len > 7 && !memcmp(line, "source=", 7)) {
-            sources++;
-            if (same && !patch_source_same(m->romfs, line + 7, len - 7)) {
-                same = 0;
-                rt_log("mods: patch %s: %.*s of %s is not the file it was made from", name, (int)strcspn(line + 7, "\t"),
-                       line + 7, m->name);
+            if (sources == cap) {
+                int ncap = cap ? cap * 2 : 64;
+                PatchSrc *ns = realloc(srcs, (size_t)ncap * sizeof *srcs);
+                if (ns) srcs = ns, cap = ncap;
             }
+            if (sources < cap) srcs[sources++] = (PatchSrc){line + 7, len - 7};
+            else same = 0;
         }
         line = end ? end + 1 : line + strlen(line);
     }
+    if (same && sources > 0) {
+        PatchSrcWork w = {m->romfs, srcs, sources, 0, sources};
+        int cpus = (int)plat_cpu_usable();
+        int nthreads = cpus > 8 ? 8 : cpus;
+        if (nthreads > sources) nthreads = sources;
+        PlatThread *th[8] = {0};
+        int spawned = 0;
+        for (int t = 1; t < nthreads; t++)
+            if ((th[spawned] = plat_thread_new(patch_source_worker, &w, "patch check"))) spawned++;
+        patch_source_worker(&w);
+        for (int t = 0; t < spawned; t++) plat_thread_join(th[t]);
+        if (w.bad < sources) {
+            same = 0;
+            rt_log("mods: patch %s: %.*s of %s is not the file it was made from", name,
+                   (int)strcspn(srcs[w.bad].line, "\t"), srcs[w.bad].line, m->name);
+        }
+    }
+    free(srcs);
     free(txt);
     snprintf(m->patch, sizeof m->patch, "%s", romfs);
     snprintf(m->patch_id, sizeof m->patch_id, "%s", name);
@@ -1079,6 +1143,146 @@ static void mod_patches_scan(void) {
     if (!plat_dir_exists(base)) return;
     PatchScan ps = {base};
     plat_fs_list(base, patch_scan_cb, &ps);
+}
+
+// ---- texture heap room for mod patches (mods_patch_tex_kib)
+// ZgwSkin's patch enlarges ZGW's textures for Zelda: her face colour from 512 to 2048, her eyes from 128 to 512, her
+// skin's normal, occlusion and specular maps to the colour's size, and a full mip chain on every map. These textures
+// stream into the game's TextureHeap. ZGW alone nearly fills that heap at its shipped size, so with the patch on and no
+// texture pack growing it the game ran out of texture memory: armour in the inventory never finished loading and the
+// panic Blood Moon came back again and again (issue #318). So the texture heap grows by what the patch's textures
+// unpack to beyond the files they replace, every variant counted. mem_init sizes the pool before mods_scan runs
+// (resolution.c tex_heap_extra_kib), so this reads the patches the way mods_peek_romfs reads the mods: without the
+// source check, which only costs a stale patch some unused room.
+
+// The bytes a .txtg file's surfaces unpack to (one zstd frame each, txtg.py has the layout); 0 when the file is
+// missing or not a TexToGo texture. Reads only the header, surface size table and 18-byte zstd frame headers instead
+// of loading the whole texture into memory.
+static uint64_t txtg_unpacked(const char *path) {
+    PlatFile *f = plat_file_open(path);
+    if (!f) return 0;
+    PlatFileId id;
+    uint8_t hdr[0x50];
+    if (!plat_file_id(f, &id) || id.size < sizeof hdr ||
+        plat_file_pread(f, hdr, sizeof hdr, 0) != (int64_t)sizeof hdr || memcmp(hdr + 4, "6PK0", 4)) {
+        plat_file_close(f);
+        return 0;
+    }
+    uint32_t layers = (uint32_t)(hdr[12] | hdr[13] << 8), mips = hdr[14], count = layers * mips;
+    uint64_t at = 0x50 + 12ull * count;
+    if (!count || at > id.size) {
+        plat_file_close(f);
+        return 0;
+    }
+    uint8_t small[8 * 64];
+    size_t tbytes = (size_t)count * 8;
+    uint8_t *pairs = count <= 64 ? small : malloc(tbytes);
+    if (!pairs || plat_file_pread(f, pairs, (uint32_t)tbytes, 0x50 + 4ull * count) != (int64_t)tbytes) {
+        if (pairs != small) free(pairs);
+        plat_file_close(f);
+        return 0;
+    }
+    uint64_t sum = 0;
+    for (uint32_t i = 0; i < count && at <= id.size; i++) {
+        const uint8_t *pair = pairs + 8ull * i;
+        uint32_t size = (uint32_t)(pair[0] | pair[1] << 8 | pair[2] << 16 | (uint32_t)pair[3] << 24);
+        if (size > id.size - at) break;
+        uint8_t fh[18];   // ZSTD_FRAMEHEADERSIZE_MAX
+        uint32_t want = size < sizeof fh ? size : (uint32_t)sizeof fh;
+        if (plat_file_pread(f, fh, want, at) != (int64_t)want) break;
+        unsigned long long raw = ZSTD_getFrameContentSize(fh, want);
+        if (raw != ZSTD_CONTENTSIZE_UNKNOWN && raw != ZSTD_CONTENTSIZE_ERROR) sum += raw;
+        at += size;
+    }
+    if (pairs != small) free(pairs);
+    plat_file_close(f);
+    return sum;
+}
+
+typedef struct { const char *target; char romfs[2048]; } PatchTarget;
+
+static void patch_target_cb(const char *name, const char *romfs, void *ctx) {
+    PatchTarget *pt = ctx;
+    if (!pt->romfs[0] && !strcmp(name, pt->target)) snprintf(pt->romfs, sizeof pt->romfs, "%s", romfs);
+}
+
+typedef struct { const char *patch_tex, *target_tex; uint64_t grow; } PatchTex;
+
+static int patch_tex_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size;
+    PatchTex *pt = ctx;
+    size_t n = strlen(name);
+    if (kind != PLAT_FS_FILE || n < 6 || strcasecmp(name + n - 5, ".txtg")) return 1;
+    char a[2600], b[2600];
+    if (snprintf(a, sizeof a, "%s/%s", pt->patch_tex, name) >= (int)sizeof a ||
+        snprintf(b, sizeof b, "%s/%s", pt->target_tex, name) >= (int)sizeof b)
+        return 1;
+    uint64_t now = txtg_unpacked(a), was = txtg_unpacked(b);
+    if (now > was) pt->grow += now - was;
+    return 1;
+}
+
+static struct { const char *base; uint64_t kib; } PT;
+
+// One folder of mod-patches/: its growth added to PT.kib when this start will use it (patch_scan_cb's rules but the
+// source check: its target switched on, the patch not switched off, cel shading off for a when=cel_off patch).
+static int patch_tex_dir_cb(const char *name, int kind, uint64_t size, void *ctx) {
+    (void)size, (void)ctx;
+    if (kind != PLAT_FS_DIR || listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name)) return 1;
+    char path[2400];
+    if (snprintf(path, sizeof path, "%s/%s/patch.txt", PT.base, name) >= (int)sizeof path) return 1;
+    uint64_t n = 0;
+    char *txt = (char *)plat_file_read(path, &n);
+    if (!txt) return 1;
+    char target[256] = "";
+    int cel_off = 0;
+    for (const char *line = txt; *line;) {
+        const char *end = strchr(line, '\n');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        if (len && line[len - 1] == '\r') len--;
+        if (len > 7 && len - 7 < sizeof target && !memcmp(line, "target=", 7))
+            snprintf(target, sizeof target, "%.*s", (int)(len - 7), line + 7);
+        if (len == 12 && !memcmp(line, "when=cel_off", 12)) cel_off = 1;
+        line = end ? end + 1 : line + strlen(line);
+    }
+    free(txt);
+    if (!target[0] || (cel_off && cfg_bool("TOTK_CEL_SHADING"))) return 1;
+    PatchTarget tg = {target, ""};
+    mods_peek_romfs(patch_target_cb, &tg);   // only switched-on mods
+    if (!tg.romfs[0]) return 1;
+    char patch_tex[2400], target_tex[2100];
+    if (snprintf(patch_tex, sizeof patch_tex, "%s/%s/romfs/TexToGo", PT.base, name) >= (int)sizeof patch_tex ||
+        snprintf(target_tex, sizeof target_tex, "%s/TexToGo", tg.romfs) >= (int)sizeof target_tex ||
+        !plat_dir_exists(patch_tex))
+        return 1;
+    PatchTex pt = {patch_tex, target_tex, 0};
+    plat_fs_list(patch_tex, patch_tex_cb, &pt);
+    uint64_t kib = (pt.grow + 1023) >> 10;
+    if (kib) {
+        PT.kib += kib;
+        rt_log("mods: patch %s: its textures unpack to %llu KiB more than %s's; the texture heap grows by that",
+               name, (unsigned long long)kib, target);
+    }
+    return 1;
+}
+
+uint64_t mods_patch_tex_kib(void) {
+    static int done;
+    if (done) return PT.kib;
+    done = 1;
+    char base[2100];
+    if (!exe_folder(base, sizeof base) || strlen(base) + 13 >= sizeof base) return 0;
+    strcat(base, "/mod-patches");
+    if (!plat_dir_exists(base)) return 0;
+    PT.base = base;
+    plat_fs_list(base, patch_tex_dir_cb, NULL);
+    PT.base = NULL;
+    PT.kib = (PT.kib + 1023) & ~1023ull;   // whole MiB, as the setting is
+    if (PT.kib && !rt_knob("PATCH_TEX_ROOM", "1")) {   // test switch: 0 leaves the room out (the #318 baseline)
+        rt_log("mods: TOTK_PATCH_TEX_ROOM=0: the texture heap does not grow for the mod patches");
+        PT.kib = 0;
+    }
+    return PT.kib;
 }
 
 static int scanned;

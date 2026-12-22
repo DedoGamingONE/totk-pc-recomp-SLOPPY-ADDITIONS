@@ -20,23 +20,30 @@ import re
 from pathlib import Path
 
 # Runtime sources that can change what `totk.exe --prepare-shaders` writes (translated game shaders, the driver cache,
-# shader-prepared.bin) or how the stage-library warm build makes pipelines: the shader translator's inputs and the
-# Vulkan pipeline, device and capability code. main.c parses the mode, cfg.c the settings it reads, platform/ makes the
-# window and surface the preparation renders through, and shaders/ holds the SPIR-V sources of the runtime's own passes.
+# shader-prepared.bin) or how the stage-library warm build makes pipelines: gfx_shader.c translates the seed programs,
+# and vk_pipeline.c (with vk_device.c, vk_caps.c, vk_formats.c, vk_cel.c, vk_hwrt.c and vk_rt_shader.c) builds the
+# stage libraries into the driver cache. Host post-processing passes (runtime/shaders/** and the other vk_*.c files
+# such as vk_dof.c, vk_ssrt.c, vk_gtao.c, vk_color_grade.c, vk_matlayer.c, vk_exec_draw.c) are never built or warmed
+# by --prepare-shaders, so edits to them keep the prepared shaders.
 SHADER_ABI_PATTERNS = (
     'main.c',
     'cfg.c', 'cfg.h',
-    'gfx*.c', 'gfx*.h',
-    'vk*.c', 'vk*.h', 'vk*.cpp',
+    'gfx.h', 'gfx_shader.c',
+    'vk.h', 'vk_caps.c', 'vk_cel.c', 'vk_device.c', 'vk_formats.c',
+    'vk_hwrt.c', 'vk_hwrt.h', 'vk_matlayer.h', 'vk_pass.h', 'vk_pipeline.c',
+    'vk_rt_shader.c', 'vk_rt_shader.h',
     'host.h', 'loadwin.h', 'memx.h', 'nvn_hmap.h', 'tex.h',
-    'shaders/**',
     'platform/**',
 )
 
 # Runtime sources that can change the plugin service run's record (runtime/plugin_init.c) and the patch sets
 # tools/exefs_plugins.py writes from it: the plugin loader, the emulated kernel and dispatcher, memory aliasing, the
 # svcs the init may call, the modules/plugin bookkeeping, and the host layer under them. Not the graphics, audio,
-# input or UI runtime: a menu or control change does not alter an init.
+# input or UI runtime: a menu or control change does not alter an init. boot.c rt_boot_plugin_init skips
+# mods_exefs_switch, and the calls to mods.c mods_plugin_off in plugin_init.c plugins_start run only at play time.
+# The one mods.c path the service run reaches is mods_peek_romfs, through memory.c mem_init sizing the heap pool
+# (mod_heaps.c mod_heaps_extra_bytes); it is left out on the same terms as resolution.c and mod_heaps.c, which size
+# guest pools and were never in this list. installer/steps.py Lift.key fingerprints the actual mod inputs separately.
 PLUGIN_ABI_PATTERNS = (
     'main.c', 'boot.c',
     'cfg.c', 'cfg.h',
@@ -48,7 +55,6 @@ PLUGIN_ABI_PATTERNS = (
     'kernel.c', 'kernel.h',
     'cpu.h', 'simd.h', 'simd_fp.h',
     'host.h', 'hostfn.c',
-    'mods.c', 'mods.h',
     'patches.c',
     'fs.h', 'fs_host.c', 'romfs_path.h',
     'sha256.c', 'sha256.h',
@@ -62,11 +68,29 @@ ABI_SPECS = {
 }
 
 
-# Only literal menu values can be ignored. Keep the IDs, keyboard strings, language selection and any
-# expression we don't recognize. A translated sentence can span several adjacent C string literals.
+# Keep the keyboard strings, language selection and expressions we don't recognize. A translated
+# sentence can span several adjacent C string literals.
 _STRING = rb'"(?:[^"\\\n]|\\.)*"'
 _MENU_VALUE = re.compile(rb'(\[UI_MENU_[A-Z0-9_]+\]\s*=\s*)' + _STRING +
                          rb'(?:\s*' + _STRING + rb')*(?=\s*[,}])')
+
+
+# Only whole, literal rows of the English menu table and plain menu enum entries. Keep the
+# enum boundaries, explicit assignments and any lines mixed with non-menu entries.
+_MENU_ROWS = re.compile(rb'(?m)^[ \t]*(?:\[UI_MENU_[A-Z0-9_]+\][ \t]*=[ \t]*"",[ \t]*)+(?://[^\n]*)?\n')
+_MENU_IDS = re.compile(rb'(?m)^[ \t]*(?:UI_MENU_[A-Z0-9_]+,[ \t]*)+(?://[^\n]*)?\n')
+# Colour grading runs at presentation. Limit this exception to literal display metadata in
+# cfg.c. Settings consulted by patches.c rt_patches_init and the parser itself stay in the key.
+_COLOR = rb'"COLOR_[A-Z0-9_]+"'
+_COLOR_ROWS = re.compile(rb'(?m)^[ \t]*(?:' + _COLOR + rb'|\{' + _COLOR +
+                         rb', "display"\}|\{' + _COLOR + rb', ' + _STRING + rb', ' + _STRING +
+                         rb', LIVE\}),[ \t]*\n')
+
+
+def _without_rows(data, start, end, rows):
+    before, begin, rest = data.partition(start)
+    body, stop, after = rest.partition(end)
+    return before + begin + rows.sub(b'', body) + stop + after if begin and stop else data
 
 
 def abi_source(kind, rel, data):
@@ -74,11 +98,15 @@ def abi_source(kind, rel, data):
     data = data.replace(b'\r\n', b'\n')
     if kind == 'plugin' and rel == 'ui_text.c':
         # boot.c rt_boot_plugin_init exits before the menu opens. The full runtime still builds the new text.
-        return _MENU_VALUE.sub(rb'\1""', data)
-    if kind == 'shader' and rel == 'shaders/photo_dof.comp':
-        # vk_dof.c vk_dof_exec creates this embedded pass on a live scene. vk_pipeline.c
-        # vk_pipeline_prepare_shaders only translates and warms the game's seed programs.
-        return None
+        data = _MENU_VALUE.sub(rb'\1""', data)
+        return _without_rows(data, b'static const char *const text_en[UI_TEXT_COUNT] = {\n', b'\n};', _MENU_ROWS)
+    if kind == 'plugin' and rel == 'ui_text.h':
+        return _without_rows(data, b'    UI_MENU_FIRST,\n', b'    UI_MENU_LAST_ID =', _MENU_IDS)
+    if kind == 'plugin' and rel == 'cfg.c':
+        for table in (b'static const char *const known[]', b'static const struct { const char *key, *section; } sections[]',
+                      b'static const CfgMeta metas[]'):
+            data = _without_rows(data, table + b' = {\n', b'\n};', _COLOR_ROWS)
+        return data
     return data
 
 

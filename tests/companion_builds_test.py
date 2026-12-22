@@ -46,6 +46,10 @@ class BuildsTest(unittest.TestCase):
         self.assertEqual(out[0]['thumb'], JPEG)
         self.assertEqual(out[0]['post'], POST)
 
+    def test_featured_flag(self):
+        out = builds.clean({'format': 1, 'builds': [entry(featured=True), entry(featured='yes'), entry()]})
+        self.assertEqual([b['featured'] for b in out], [True, False, False])
+
     def test_bad_entries_dropped_or_trimmed(self):
         out = builds.clean({'format': 1, 'builds': [
             entry(code='AUTOBUILD1:abc!def'), entry(code='hello'), entry(id='12; rm'), 'not a dict',

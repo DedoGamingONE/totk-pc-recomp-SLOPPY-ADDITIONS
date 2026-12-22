@@ -11,13 +11,13 @@ it at full resolution. Hardware and installed files can change which rows appear
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
-**Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Color & HDR](#color--hdr)
+**Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Materials](#materials) · [Color & HDR](#color--hdr)
 
-**Play** · [Gameplay & saves](#gameplay--saves) · [Camera & photo](#camera--photo) · [Controls](#controls) · [Keybinds](#keybinds)
+**Play** · [Gameplay & saves](#gameplay--saves) · [Quality of life](#quality-of-life) · [Inventory+](#inventory) · [Controls](#controls) · [Keybinds](#keybinds) · [Camera & photo](#camera--photo)
 
-**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Cheats](#cheats) · [Amiibo](#amiibo) · [Autobuild](#autobuild)
+**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Autobuild](#autobuild) · [Amiibo](#amiibo) · [Cheats](#cheats)
 
-**System** · [Sound](#sound) · [General](#general) · [Advanced](#advanced)
+**System** · [General](#general) · [Companion](#companion) · [Sound](#sound) · [Advanced](#advanced)
 
 ## Find a setting
 
@@ -31,7 +31,7 @@ results. You can also search by a shortcut or a phrase like `photo mode`. On lon
 
 [![General showing Open the Companion and Report a problem](images/focus/companion.png)](images/focus/companion.png)
 
-Choose **F1 → General → Companion → Open the Companion**, then open [Compendium](companion.md#compendium).
+Choose **F1 → Companion → Open the Companion** (or **Open map**), then open [Compendium](companion.md#compendium).
 Pick a save and select **Hide done** to see which chests and Koroks remain. Use **Settings** to resize markers,
 show place names or display Korok paths. **Hero's Path** replays your route at 1× to 200× and marks deaths.
 
@@ -75,6 +75,12 @@ same memory budget as the shadow map, grass range and texture heap. Off by defau
 ## Lighting
 
 [![Lighting page](images/tabs/lighting.png)](images/tabs/lighting.png)
+
+## Materials
+
+[![Materials page](images/tabs/materials.png)](images/tabs/materials.png)
+
+Tune per-material shading profiles (skin, hair, cloth, leather, metal, satin, fur and more) live with Cel shading off. [Rows and defaults](settings-menu/materials.md)
 
 Under **Atmosphere**, try **Sun rays** looking toward the sun through trees. Choose **Light beams** to
 see sunlight between shadows even when the sun is out of frame. Turn the camera with **Motion blur**
@@ -142,7 +148,19 @@ Choose **Save user preset** to store both SDR and HDR settings under the next av
 
 [![Gameplay & saves page](images/tabs/gameplay--saves.png)](images/tabs/gameplay--saves.png)
 
-Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles and Hide item sparkle start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). Under **Saves**, Quick save and load (game 1.4.3) and the save backups sit together. [Rows and defaults](settings-menu/gameplay--saves.md)
+Walk scale, Quick save and load (game 1.4.3) and save backup counts live here. [Rows and defaults](settings-menu/gameplay--saves.md)
+
+## Quality of life
+
+[![Quality of life page](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
+
+Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles, Hide item sparkle and individual HUD element toggles start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
+
+## Inventory+
+
+[![Inventory+ page](images/tabs/inventory.png)](images/tabs/inventory.png)
+
+Master switch, 50 saved outfits with nine quick slots, owned armour browser with series/slot views, favourites, fuzzy search and R3 in-game overlay on the Armor tab. [Inventory+ guide](inventory-plus.md) · [Rows and defaults](settings-menu/inventory.md)
 
 **Travel to map stamps** is available on game 1.2.1. Turn it on, then hold the left stick
 click or **Left Ctrl** and press **A** on a map stamp or pin. Press **A** alone to open the stamp menu.
@@ -360,7 +378,13 @@ The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds
 
 [![General page](images/tabs/general.png)](images/tabs/general.png)
 
-On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. The menu language, theme and background, the Companion and the update check are here too. [Rows and defaults](settings-menu/general.md)
+On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. The menu language, theme and background, Discord Rich Presence and the update check are here too. [Rows and defaults](settings-menu/general.md)
+
+## Companion
+
+[![Companion page](images/tabs/companion.png)](images/tabs/companion.png)
+
+Open the TotK Companion or jump straight to its map, saves, mods, ZGW wiki or problem report page, see whether the Companion is running, toggle live coordinates for the map and open the game's log folder. [Rows and defaults](settings-menu/companion.md)
 
 ### Menu themes
 

@@ -15,6 +15,7 @@
 // the cel shading draw hook (vk_pass.c cel_draw) calls vk_cel_select(fs) per draw so toggling Cel shading in Screen settings takes effect live on the
 // very next frame without touching the disk shader cache or requiring a restart.
 #include "vk.h"
+#include "vk_matlayer.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -22,6 +23,7 @@
 
 #include "cel_off_spv.h"
 #include "cel_material_spv.h"
+#include "cel_material_debug_spv.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -65,9 +67,10 @@ const GfxShader *vk_cel_select(const GfxShader *fs) {
     "{\"binding\":8,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":42,\"array\":1,\"separate\":false,\"flags\":0}," \
     "{\"binding\":9,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":30,\"array\":1,\"separate\":false,\"flags\":0}"
 static const char CEL_OFF_RES[] = CEL_OFF_INPUTS "],\"images\":[]}";
-// handle 70 maps to fragment slot 31, supplied for this draw only by vk_matlayer.c bind_marks.
+// handle 70 maps to fragment slot 31 (object classes), handle 68 to slot 30 (32x3 RGBA32F live profile LUT).
 static const char MATL_RES[] = CEL_OFF_INPUTS
-    ",{\"binding\":13,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":70,\"array\":1,\"separate\":false,\"flags\":0}],"
+    ",{\"binding\":13,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":70,\"array\":1,\"separate\":false,\"flags\":0}"
+    ",{\"binding\":14,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":68,\"array\":1,\"separate\":false,\"flags\":0}],"
     "\"images\":[]}";
 #undef CEL_OFF_INPUTS
 
@@ -86,18 +89,21 @@ static const GfxShader *get_pbr_shader(void) {
 }
 
 static const GfxShader *material_shader;
+static const GfxShader *material_debug_shader;
 
 static void init_material_shader(void *arg) {
     (void)arg;
     material_shader = gfx_shader_own(cel_material_spv, sizeof cel_material_spv / 4, MATL_RES);
     if (!material_shader) rt_log("vk_cel: material composite shader failed validation");
+    material_debug_shader = gfx_shader_own(cel_material_debug_spv, sizeof cel_material_debug_spv / 4, MATL_RES);
+    if (!material_debug_shader) rt_log("vk_cel: material debug composite shader failed validation");
 }
 
 const GfxShader *vk_cel_with_marks(const GfxShader *s) {
     if (!s || s != get_pbr_shader()) return NULL;
     static PlatOnce once = PLAT_ONCE_INIT;
     plat_once(&once, init_material_shader, NULL);
-    return material_shader;
+    return vk_matlayer_debug_get() && material_debug_shader ? material_debug_shader : material_shader;
 }
 
 // SPIR-V opcodes and GLSL.std.450 instructions for shader classification & in-place ramp softening.
@@ -227,14 +233,15 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
     uint8_t *add_kind = calloc(bound, 1); // 1: -0.4, 2: -0.14, 3: -0.5, 4: -0.75
     uint8_t *is_fma75 = calloc(bound, 1);
     uint8_t *smooth_bits = calloc(bound, 1); // 1: int(x) & 252, 2: float(int(x) & 252)
+    uint32_t *and_c252 = calloc(bound, sizeof *and_c252); // int(x) & 252 -> the matching 252 constant id
     uint32_t *conv_src = calloc(bound, sizeof *conv_src); // float(int(x) & 252) -> its int(x) & 252
-    if (!out || !add_pos || !add_kind || !is_fma75 || !smooth_bits || !conv_src) {
-        free(out), free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits), free(conv_src);
+    if (!out || !add_pos || !add_kind || !is_fma75 || !smooth_bits || !and_c252 || !conv_src) {
+        free(out), free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits), free(and_c252), free(conv_src);
         return NULL;
     }
-    // Smoothness decodes to rewrite with an eye test: the FMUL's position, its int and float operands, new ids.
+    // Smoothness decodes to rewrite with an eye test: the FMUL's position, its int, float and 252 operands, new ids.
     enum { MAX_EYE = 16 };
-    struct { uint64_t pos; uint32_t bits, conv, eq, sel; } eye[MAX_EYE];
+    struct { uint64_t pos; uint32_t bits, conv, c252, eq, sel; } eye[MAX_EYE];
     int n_eye = 0, n_smooth = 0;
     uint32_t next_id = bound, new_bool = 0;
     memcpy(out, w, n * sizeof *out);
@@ -256,10 +263,11 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
             else if (id_n05 && (a[2] == id_n05 || a[3] == id_n05)) k = 3;
             else if (id_n075 && (a[2] == id_n075 || a[3] == id_n075)) k = 4;
             if (k) add_pos[a[1]] = i, add_kind[a[1]] = k;
-        } else if (op == SPV_OP_BITWISE_AND && len == 5 && a[1] < bound &&
-                   ((id_252[0] && (a[2] == id_252[0] || a[3] == id_252[0])) ||
-                    (id_252[1] && (a[2] == id_252[1] || a[3] == id_252[1])))) {
-            smooth_bits[a[1]] = 1;
+        } else if (op == SPV_OP_BITWISE_AND && len == 5 && a[1] < bound) {
+            uint32_t c252 = 0;
+            if (id_252[0] && (a[2] == id_252[0] || a[3] == id_252[0])) c252 = id_252[0];
+            else if (id_252[1] && (a[2] == id_252[1] || a[3] == id_252[1])) c252 = id_252[1];
+            if (c252) smooth_bits[a[1]] = 1, and_c252[a[1]] = c252;
         } else if ((op == SPV_OP_CONVERT_S_TO_F || op == SPV_OP_CONVERT_U_TO_F) && len == 4 && a[0] == f32 && a[1] < bound && a[2] < bound &&
                    smooth_bits[a[2]] == 1) {
             smooth_bits[a[1]] = 2;
@@ -276,9 +284,10 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
             int side = a[2] == id_inv252 ? 3 : 2;
             uint32_t conv = a[side];
             n_smooth++;
-            if (n_eye < MAX_EYE && conv_src[conv]) {
+            if (n_eye < MAX_EYE && conv_src[conv] && and_c252[conv_src[conv]]) {
                 if (!bool_t && !new_bool) new_bool = next_id++;
                 eye[n_eye].pos = i, eye[n_eye].bits = conv_src[conv], eye[n_eye].conv = conv;
+                eye[n_eye].c252 = and_c252[conv_src[conv]];
                 eye[n_eye].eq = next_id++, eye[n_eye].sel = next_id++;
                 a[side] = eye[n_eye++].sel;
             } else {
@@ -322,7 +331,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
         i += len;
     }
 
-    free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits), free(conv_src);
+    free(add_pos), free(add_kind), free(is_fma75), free(smooth_bits), free(and_c252), free(conv_src);
     if (!edits) {
         free(out);
         return NULL;
@@ -349,7 +358,7 @@ static const GfxShader *soften_cel_spirv(const GfxShader *s, const uint32_t *w, 
             memcpy(grown + k, out + from, (at - from) * sizeof *out);
             k += at - from, from = at;
             if (e == n_eye) break;
-            uint32_t ins[11] = {5u << 16 | SPV_OP_IEQUAL, b_t, eye[e].eq, eye[e].bits, id_252[0] ? id_252[0] : id_252[1],
+            uint32_t ins[11] = {5u << 16 | SPV_OP_IEQUAL, b_t, eye[e].eq, eye[e].bits, eye[e].c252,
                                 6u << 16 | SPV_OP_SELECT, f32, eye[e].sel, eye[e].eq, eye[e].conv, id_75};
             memcpy(grown + k, ins, sizeof ins);
             k += 11;

@@ -57,6 +57,7 @@
 #include "platform/platform.h"
 #include "tex.h"
 #include "vk_hwrt.h"
+#include "vk_matlayer.h"
 #include "vk_rt_shader.h"
 
 #define LOG_ONCE(...) do { static volatile int32_t once_; if (!plat_xchg32(&once_, 1)) rt_log(__VA_ARGS__); } while (0)
@@ -2234,6 +2235,7 @@ typedef struct Job {
     uint8_t low;                       // in the low queue, or running at below-normal priority
     uint8_t prebuild, demanded;        // from the key file; a draw asked for it before it was ready
     int worker;                        // running on A.thread[worker]; -1 queued
+    const GfxShader *key_fs;           // game fragment shader to record in pipeline-keys.bin (NULL uses s.fs)
     VkPipeState s;
     GKey k;
 } Job;
@@ -2320,22 +2322,24 @@ static int seen_add(uint64_t h) {
     return 1;
 }
 
-static void rec_fill(KeyRec *r, const VkPipeState *s) {
+static void rec_fill(KeyRec *r, const VkPipeState *s, const GfxShader *key_fs) {
+    const GfxShader *fs = key_fs ? key_fs : s->fs;
     memset(r, 0, sizeof *r);
     memcpy(r->vs, gfx_shader_input_id(s->vs), 32);
-    if (s->fs) memcpy(r->fs, gfx_shader_input_id(s->fs), 32), r->has_fs = 1;
+    if (fs) memcpy(r->fs, gfx_shader_input_id(fs), 32), r->has_fs = 1;
     r->s = *s;
     r->s.vs = r->s.fs = NULL;
     r->s.prim_restart = 0;   // dynamic state: the same pipeline either way
 }
 
 // A pipeline was built for a draw: queue its record for the file. Caller holds P.lock.
-static void keys_note(const VkPipeState *s) {
+static void keys_note(const VkPipeState *s, const GfxShader *key_fs) {
     if (!A.on || !K.path[0] || K.stopped) return;
     static const uint8_t none[32];
-    if (s->fs && !memcmp(gfx_shader_input_id(s->fs), none, 32)) return;   // the runtime's own shader (gfx_shader_own)
+    const GfxShader *fs = key_fs ? key_fs : s->fs;
+    if (fs && !memcmp(gfx_shader_input_id(fs), none, 32)) return;   // the runtime's own shader (gfx_shader_own)
     KeyRec r;
-    rec_fill(&r, s);
+    rec_fill(&r, s, fs);
     if (!seen_add(rec_hash(&r))) return;
     if (K.pend_n == K.pend_cap) {
         uint32_t cap = K.pend_cap ? K.pend_cap * 2 : 64;
@@ -2503,7 +2507,7 @@ static void pipe_worker(void *arg) {
         j->p->job = NULL;
         if (pipe) {
             P.stats.graphics++, P.stats.async_built++;
-            if (!j->prebuild) keys_note(&j->s);
+            if (!j->prebuild) keys_note(&j->s, j->key_fs);
         } else {
             P.stats.failures++;
             rt_log("vk_pipeline: graphics pipeline not built: pipeline creation failed");
@@ -2592,7 +2596,7 @@ static void promote(Pipe *p) {
 
 // Enters a missing pipeline: built here (mode 0), or queued for a draw (1) or for the prebuild (2). Failures are
 // entered too. *queued: 1 when a job owns it. Caller holds P.lock.
-static Pipe *pipe_miss(const VkPipeState *s, const GKey *k, uint64_t h, int mode, int *queued) {
+static Pipe *pipe_miss(const VkPipeState *s, const GfxShader *key_fs, const GKey *k, uint64_t h, int mode, int *queued) {
     *queued = 0;
     const char *why = NULL;
     Bindings B = {0};
@@ -2612,7 +2616,8 @@ static Pipe *pipe_miss(const VkPipeState *s, const GKey *k, uint64_t h, int mode
     VkPipeline pipe = VK_NULL_HANDLE;
     Job *j = NULL;
     if (!why && mode && workers_start() && (j = calloc(1, sizeof *j))) {
-        *j = (Job){.l = l, .fs_off = span - 1, .low = mode == 2, .prebuild = mode == 2, .worker = -1, .s = *s, .k = *k};
+        *j = (Job){.l = l, .fs_off = span - 1, .low = mode == 2, .prebuild = mode == 2, .worker = -1,
+                   .key_fs = key_fs, .s = *s, .k = *k};
     } else if (!why && !(pipe = create_graphics(s, k, l, span - 1))) {
         why = "pipeline creation failed";
     }
@@ -2621,7 +2626,7 @@ static Pipe *pipe_miss(const VkPipeState *s, const GKey *k, uint64_t h, int mode
         rt_log("vk_pipeline: graphics pipeline not built: %s", why);
     } else if (!j) {
         P.stats.graphics++;
-        if (mode != 2) keys_note(s);
+        if (mode != 2) keys_note(s, key_fs);
     }
     Pipe *p = pipe_add(k, sizeof *k, h, pipe, l, l ? &B : NULL, VK_PIPELINE_BIND_POINT_GRAPHICS, gfx_shader_inputs(s->vs, NULL));
     if (!j || !p) {
@@ -2716,7 +2721,8 @@ static void lib_wait(const VkPipeState *s, const GKey *k, Layout *l, double end)
     }
 }
 
-static VkPipeline graphics(const VkPipeState *s, const VkPipeInfo **info, int async, int *pending, uint32_t wait_ms) {
+static VkPipeline graphics(const VkPipeState *s, const GfxShader *key_fs, const VkPipeInfo **info, int async,
+                           int *pending, uint32_t wait_ms) {
     if (info) *info = NULL;
     if (pending) *pending = 0;
     if (!s->vs || !ensure_init()) return VK_NULL_HANDLE;
@@ -2729,7 +2735,7 @@ static VkPipeline graphics(const VkPipeState *s, const VkPipeInfo **info, int as
     if (p) {
         if (!p->building) P.stats.hits++;
     } else {
-        p = pipe_miss(s, &k, h, async, &queued);
+        p = pipe_miss(s, key_fs, &k, h, async, &queued);
     }
     // A draw that would wait (wait_ms) gets its missing shader libraries built at once, the vertex and fragment ones in
     // parallel on idle workers (lib_wait; about 0.12 ms per library from the driver's disk cache, 5-180 ms cold), and
@@ -2798,11 +2804,12 @@ static VkPipeline graphics(const VkPipeState *s, const VkPipeInfo **info, int as
 }
 
 VkPipeline vk_pipeline_graphics(const VkPipeState *s, const VkPipeInfo **info) {
-    return graphics(s, info, 0, NULL, 0);
+    return graphics(s, NULL, info, 0, NULL, 0);
 }
 
-VkPipeline vk_pipeline_graphics_async(const VkPipeState *s, const VkPipeInfo **info, int *pending, uint32_t wait_ms) {
-    return graphics(s, info, A.on, pending, wait_ms);
+VkPipeline vk_pipeline_graphics_async(const VkPipeState *s, const GfxShader *key_fs, const VkPipeInfo **info,
+                                      int *pending, uint32_t wait_ms) {
+    return graphics(s, key_fs, info, A.on, pending, wait_ms);
 }
 
 // ---- boot prewarm from the key file (comment at "pipeline keys")
@@ -2895,7 +2902,18 @@ void vk_pipeline_prewarm(void) {
     int cpus = (int)plat_cpu_usable();
     const char *pe = cfg_get("TOTK_PREWARM_XLATE");   // no fixed default: half the CPUs, at most 16, when unset
     int procs = pe && *pe ? atoi(pe) : cpus / 2 > 16 ? 16 : cpus / 2;
-    gfx_shader_prewarm((const uint8_t(*)[32])ids, u, sh, cpus, procs < 1 ? 1 : procs);
+    gfx_shader_prewarm((const uint8_t(*)[32])ids, u, sh, cpus, procs < 1 ? 1 : procs, !vk_cel_enabled());
+    // With cel shading off, map cel-shaded fragment shaders to their smooth companions before building vertex output
+    // unions and pipelines so the active cel-off pipelines are prewarmed instead of unused cel-shaded ones.
+    int matl_on = 0;
+    if (!vk_cel_enabled()) {
+        matl_on = vk_matlayer_on();
+        for (size_t i = 0; i < u; i++) {
+            if (!sh[i] || gfx_shader_stage(sh[i]) != GFX_STAGE_FS) continue;
+            sh[i] = vk_cel_select(sh[i]);
+            if (matl_on) vk_cel_with_marks(sh[i]);   // warm the material composite shader before taking P.lock
+        }
+    }
     double t1 = now_ms();
 
     if (P.indep) {   // vertex output unions first: workers may take a job before the queue is complete
@@ -2937,7 +2955,17 @@ void vk_pipeline_prewarm(void) {
         uint64_t h = key_hash(&k, sizeof k);
         int q = 0;
         if (pipe_find(&k, sizeof k, h)) known++;
-        else pipe_miss(&s, &k, h, 2, &q), queued += (uint32_t)q;
+        else pipe_miss(&s, NULL, &k, h, 2, &q), queued += (uint32_t)q;
+        const GfxShader *mfs = fs && matl_on ? vk_cel_with_marks(fs) : NULL;
+        if (mfs) {
+            VkPipeState ms = s;
+            ms.fs = mfs;
+            GKey mk;
+            gkey_fill(&ms, &mk);
+            uint64_t mh = key_hash(&mk, sizeof mk);
+            int mq = 0;
+            if (!pipe_find(&mk, sizeof mk, mh)) pipe_miss(&ms, NULL, &mk, mh, 2, &mq), queued += (uint32_t)mq;
+        }
     }
     K.loading = 0;
     plat_mutex_unlock(&P.lock);
@@ -3390,6 +3418,7 @@ static void lb_worker(void *arg) {
         } else if (gfx_shader_stage(sh) == GFX_STAGE_CS) {
             lb_compute(sh);
         } else if (gfx_shader_stage(sh) == GFX_STAGE_VS || gfx_shader_stage(sh) == GFX_STAGE_FS) {
+            if (gfx_shader_stage(sh) == GFX_STAGE_FS) sh = vk_cel_select(sh);
             if (P.gpl) lb_library(sh, gfx_shader_stage(sh) == GFX_STAGE_VS, 1);
             else lb_skip_lib();
         }

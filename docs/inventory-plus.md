@@ -1,0 +1,42 @@
+# Inventory+
+
+## Use set rows in the game
+
+Enable **F1 → Inventory+ → Armor → Armor browser**. Open the game's Armor tab and press **R3** once the model appears. The grouped view overlays the grid. The inventory camera and saved outfit switches can stay off.
+
+- Move with the left stick or D-pad up and down. D-pad left and right move seven rows at a time.
+- Each piece shows its inventory icon from the active game or mod. Thumbnails use the default colour. Unsupported or missing icons leave the name visible.
+- A shared prefix in item names becomes the row title, so a row like **Fluffy Cat** can list **Cowl**, **Mittens** and **Slippers**. Search in F1 accepts both the displayed title and the original series identifier. Existing favourites keep their identifiers.
+- Gold marks pieces currently worn. A dash means no recognized piece for that slot.
+- **A** equips the highest-ranked pieces shown for the selected series. The game keeps your other equipment for missing or unverified slots. For duplicate actors, the first pouch copy wins. Use the grid to pick a particular dye.
+- **B** or **R3** returns to the grid. L and R switch tabs. While enabled, R3 on this tab opens set rows in place of the usual model view.
+
+### Browse a single slot
+
+Use **ZL / ZR** to cycle between sets, head, body and legs. Each slot view shows four pieces at a time. Left and right move a page. The large icon and **Outfit if equipped** show the selected piece and the projected defence, effects and set bonus with your other two pieces. Your character keeps wearing the current outfit until you press **A**, which equips only that slot. These views use verified slot tags. Use the original grid for untagged pieces or specific dyed copies.
+
+Press **Ctrl+F** to filter the current view by item, series or effect. Type letters, digits and spaces. Backspace removes one character and Delete clears the text. **Enter** finishes typing and keeps the filter. **Y** clears it. Shortened words like `clmb bts` can match Climbing Boots. Longer words allow one missing, extra or mistyped letter. Switching views keeps the filter and closing the browser clears it.
+
+The summary describes the selected pieces. The game’s own effect icons may still show the previous outfit immediately after equipping.
+
+## Browse your armour
+
+Load a save, then open **F1 → Inventory+ → Armor** and turn on **Armor browser**. The browser works independently of **Armor sets**. If the game is paused before the first read, resume play briefly and reopen the menu.
+
+- Each series has one row. The count includes duplicates. The second line shows the highest-ranked head, body and leg pieces in that order. A dash means the browser could not identify a piece for that slot.
+- Select a row to see every copy, upgrade stars, defence and effects. **Favorite** pins it above the alphabetical list. The profile stores pins in `armor-favorites.txt`.
+- **Find armor** searches the name, actor, series and effects. Use **Clear search** to reset it. **Complete sets only** requires three recognized slots. Use left and right on **Page** to move eight rows at a time.
+- Pieces without a series get their own row by actor. The browser groups pieces by the game's series identifiers and reads slot assignments from RSDB pouch sorting tags. The suffixes `_Head`, `_Upper` and `_Lower` are display hints only when a tag is missing. Custom items with other names still appear. The complete-series count covers owned items only.
+
+The browser and saved outfits read the active GameData armour list, up to 600 entries. Clean 1.2.1 defines 150 slots per copy. The tested ZGW data for both versions defines 600. The reader falls back to 150 if the table is unavailable. Browsing leaves equipment untouched. Equipping a row uses the same equipment update as saved outfits. Neither feature changes the save format. A saved outfit is a separate shortcut to pieces you already own. You can save 50 outfits and cycle the first nine.
+
+## Planned work
+
+1. **Armour storage and layout.** Verify the GameData arrays, game-side bounds, save round trips and behaviour when disabling expanded storage on both supported versions. Add mod filters, collection totals, missing-piece icons, dye-aware stacking and selectable classic, set, compact and wardrobe views.
+2. **Equipment.** Remember each quick-select position. Add durability bars, damage and fuse breakdowns, comparisons, sorting, favourites, locks, junk marking and optional replacement on breakage.
+3. **Camera.** Add mouse and stick pan, zoom and rotation memory, poses, frame freeze, lighting, backgrounds, blur, grid and icon sizes, UI hiding and transparent capture.
+4. **Wardrobe.** Preview and pin pieces, equip a series, save trial outfits, preview dyes and add random outfits, thumbnails, cosmetic presets, transmog and per-item visibility.
+5. **Automatic outfits.** Add priorities, delays and manual overrides for weather, temperature, movement, combat, riding and towns. Restore previous equipment when conditions end.
+6. **Materials and cooking.** Add search, favourites, recent items, recipe repetition and counts, meal sorting, upgrade reservations and bulk selling.
+
+Keep features individually configurable under Inventory+. Preserve preferences when the master switch is off.

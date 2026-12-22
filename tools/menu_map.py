@@ -34,10 +34,10 @@ from check_links import slugs as markdown_anchors  # the anchor rule the link ch
 
 # The rail's own grouping; a tab in no group is listed under "Other".
 RAIL = [
-    ('Graphics', ['DISPLAY', 'PERFORMANCE', 'IMAGE', 'LIGHTING', 'COLOR_HDR']),
-    ('Play', ['GAMEPLAY', 'CAMERA_PHOTO', 'CONTROLS', 'KEYBINDS']),
-    ('Content', ['MODS', 'TEXPACKS', 'CHEATS', 'AMIIBO', 'AUTOBUILD']),
-    ('System', ['SOUND', 'GENERAL', 'ADVANCED']),
+    ('Graphics', ['DISPLAY', 'PERFORMANCE', 'IMAGE', 'LIGHTING', 'MATERIALS', 'COLOR_HDR']),
+    ('Play', ['GAMEPLAY', 'QOL', 'INVENTORY', 'CONTROLS', 'KEYBINDS', 'CAMERA_PHOTO']),
+    ('Content', ['MODS', 'TEXPACKS', 'AUTOBUILD', 'AMIIBO', 'CHEATS']),
+    ('System', ['GENERAL', 'COMPANION', 'SOUND', 'ADVANCED']),
 ]
 # A page whose function is not named after its label id (UI_MENU_TAB_COLOR_HDR is drawn by tab_color).
 TAB_FUNC = {'color_hdr': 'tab_color', 'camera_photo': 'tab_camera'}
