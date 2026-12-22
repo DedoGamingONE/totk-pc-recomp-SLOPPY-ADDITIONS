@@ -82,7 +82,8 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
-
+- **Soft shadows and contact shadows change at once:** both sliders under *F1 › Graphics › Lighting* now work while you
+  play, without a restart (`pcss`, `contact_shadows`).
 - **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
   for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
   (`free_autobuild`).
