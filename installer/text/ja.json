@@ -8,6 +8,7 @@
  "step.compile": "{game_exe} のコンパイル",
  "step.prepare": "シェーダーの準備",
  "step.romfs_patches": "60 fps 用のゲームデータパッチを書き出しています",
+ "step.spawn_list": "出現させられるアクターの一覧を作成しています",
  "step.prepare_shaders": "シェーダーの準備",
  "step.pc_prompts": "キーボードとマウスのボタン表示の作成",
  "step.shapes": "ディスプレイに合わせたゲーム画面のレイアウト",

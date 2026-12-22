@@ -8,6 +8,7 @@
  "step.compile": "Compilazione di {game_exe}",
  "step.prepare": "Preparazione degli shader",
  "step.romfs_patches": "Scrittura delle patch dei dati per i 60 fps",
+ "step.spawn_list": "Creazione dell'elenco di oggetti e nemici da far apparire",
  "step.prepare_shaders": "Preparazione degli shader",
  "step.pc_prompts": "Disegno delle icone di tastiera e mouse",
  "step.shapes": "Impaginazione delle schermate del gioco per i tuoi monitor",

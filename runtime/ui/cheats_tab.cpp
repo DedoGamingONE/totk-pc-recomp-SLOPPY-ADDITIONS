@@ -2,15 +2,19 @@
 // code patch set it switches live, then the cheats of the mods' cheat files (cheats.c): a heading per mod in the Mods
 // tab's order, a row per cheat in file order and a line per group label of the file; a cheat that cannot be switched
 // here is greyed out with the reason. While code cheats wait for a rebuild, a row on top restarts the game into it.
-// Above the switches, the World group (world_env.c): time of day, weather and the Blood Moon's sky.
+// Above the switches, the World group (world_env.c): time of day, weather and the Blood Moon's sky; then the Spawn group
+// (spawner.c): the actor spawner.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "imgui.h"
 #include "ui/option_rows.h"
 
 extern "C" {
+#include "cfg.h"
 #include "cheats.h"
+#include "spawner.h"
 #include "native_cheats.h"
 #include "ui_text.h"
 #include "world_env.h"
@@ -99,10 +103,113 @@ static void world_rows(void) {
     opt_slider("TOTK_WORLD_BLOOD_SKY", UI_MENU_WORLD_BLOOD_SKY, 0, 100, UI_MENU_WORLD_BLOOD_SKY_DESC, 10, "%.0f %%");
 }
 
+// The Spawn group: a category and an actor from the install's spawn list (tools/make_spawn_list.py), the count and
+// distance (settings), the gear (for this session: the spawn-again key repeats the last spawn with its own),
+// then Spawn now, a row an actor name is typed into, and Take away.
+static const struct { const char *id; UiTextId name; } spawn_cats[] = {
+    {"enemies", UI_MENU_SPAWN_CAT_ENEMIES}, {"weapons", UI_MENU_SPAWN_CAT_WEAPONS}, {"bows", UI_MENU_SPAWN_CAT_BOWS},
+    {"shields", UI_MENU_SPAWN_CAT_SHIELDS}, {"food", UI_MENU_SPAWN_CAT_FOOD}, {"materials", UI_MENU_SPAWN_CAT_MATERIALS},
+    {"zonai", UI_MENU_SPAWN_CAT_ZONAI}, {"animals", UI_MENU_SPAWN_CAT_ANIMALS}, {"armor", UI_MENU_SPAWN_CAT_ARMOR},
+    {"objects", UI_MENU_SPAWN_CAT_OBJECTS},
+};
+
+static int spawn_cat_index(const char *id) {
+    for (int c = 0, n = spawner_category_count(); c < n; c++)
+        if (!strcmp(spawner_category(c), id)) return c;
+    return -1;
+}
+
+// One gear row: "None", then the names of category id. *sel: 0 none, else the item + 1; out gets the chosen actor.
+static void spawn_gear_row(int slot, const char *row, UiTextId label, UiTextId desc, const char *id, int *sel, char *out,
+                           size_t cap) {
+    int c = spawn_cat_index(id), n = spawner_item_count(c);
+    static const char **lists[4];   // a list per row (slot), kept: the spawn list does not change while running
+    static int list_n[4];
+    if (!lists[slot] || list_n[slot] != n + 1) {
+        free(lists[slot]);
+        lists[slot] = (const char **)calloc((size_t)n + 1, sizeof(char *));
+        if (!lists[slot]) return;
+        list_n[slot] = n + 1;
+        lists[slot][0] = menu_text(UI_MENU_SPAWN_NONE);
+        for (int i = 0; i < n; i++) lists[slot][i + 1] = spawner_item_names(c)[i];
+    }
+    opt_pick_text(row, menu_text(label), lists[slot], n + 1, sel, menu_text(desc));
+    snprintf(out, cap, "%s", *sel > 0 ? spawner_item_actor(c, *sel - 1) : "");
+}
+
+static void spawn_rows(void) {
+    opt_group(UI_MENU_SPAWN_GROUP);
+    if (!spawner_supported()) {
+        opt_text(UI_MENU_SPAWN_UNAVAILABLE);
+        return;
+    }
+    static int cat, item, sel[4];
+    static SpawnGear gear;
+    static const char *cat_names[16];
+    int nc = spawner_category_count();
+    if (nc > 16) nc = 16;
+    if (!nc) opt_text(UI_MENU_SPAWN_NO_LIST, true);
+    else {
+        for (int c = 0; c < nc; c++) {
+            cat_names[c] = spawner_category(c);
+            for (const auto &k : spawn_cats)
+                if (!strcmp(k.id, spawner_category(c))) cat_names[c] = menu_text(k.name);
+        }
+        int was = cat;
+        opt_pick_text("##spawn_cat", menu_text(UI_MENU_SPAWN_CATEGORY), cat_names, nc, &cat,
+                      menu_text(UI_MENU_SPAWN_CATEGORY_DESC));
+        if (cat != was) item = 0;
+        opt_pick_text("##spawn_actor", menu_text(UI_MENU_SPAWN_ACTOR), spawner_item_names(cat), spawner_item_count(cat),
+                      &item, menu_text(UI_MENU_SPAWN_ACTOR_DESC), spawner_item_actor(cat, item));
+    }
+    opt_number_entry("##spawn_count", "TOTK_SPAWN_COUNT", UI_MENU_SPAWN_COUNT, UI_MENU_SPAWN_COUNT_DESC, 1, 20,
+                     cfg_int("TOTK_SPAWN_COUNT"));
+    opt_number_entry("##spawn_distance", "TOTK_SPAWN_DISTANCE", UI_MENU_SPAWN_DISTANCE, UI_MENU_SPAWN_DISTANCE_DESC, 1,
+                     30, cfg_int("TOTK_SPAWN_DISTANCE"), "%d m");
+    if (nc) {
+        spawn_gear_row(0, "##spawn_weapon", UI_MENU_SPAWN_WEAPON, UI_MENU_SPAWN_WEAPON_DESC, "weapons", &sel[0], gear.weapon,
+                       sizeof gear.weapon);
+        spawn_gear_row(1, "##spawn_shield", UI_MENU_SPAWN_SHIELD, UI_MENU_SPAWN_SHIELD_DESC, "shields", &sel[1], gear.shield,
+                       sizeof gear.shield);
+        spawn_gear_row(2, "##spawn_bow", UI_MENU_SPAWN_BOW, UI_MENU_SPAWN_BOW_DESC, "bows", &sel[2], gear.bow, sizeof gear.bow);
+        spawn_gear_row(3, "##spawn_fuse", UI_MENU_SPAWN_FUSE, UI_MENU_SPAWN_FUSE_DESC, "materials", &sel[3], gear.fuse,
+                       sizeof gear.fuse);
+        if (opt_button("##spawn_go", UI_MENU_SPAWN_GO, UI_MENU_SPAWN_GO_DESC))
+            spawner_request(spawner_item_actor(cat, item), &gear);
+    }
+    static char typed[72], shown[72];
+    if (opt_typed_row("##spawn_name", UI_MENU_SPAWN_NAME, UI_MENU_SPAWN_NAME_DESC, shown, OPT_ACCEPT_NAME "_", typed,
+                      sizeof typed)) {
+        snprintf(shown, sizeof shown, "%s", typed);
+        spawner_request(typed, &gear);
+    }
+    if (opt_button("##spawn_remove", UI_MENU_SPAWN_REMOVE, UI_MENU_SPAWN_REMOVE_DESC)) spawner_remove_all();
+    static char line[320], actor[64];
+    int n;
+    unsigned result;
+    int code = spawner_status(&n, &result, actor, sizeof actor);
+    snprintf(line, sizeof line, menu_text(UI_MENU_SPAWN_ALIVE), spawner_alive());
+    opt_text_str(line);
+    static const UiTextId said[] = {UI_MENU_SPAWN_ALIVE, UI_MENU_SPAWN_ST_MADE, UI_MENU_SPAWN_ST_REFUSED,
+                                    UI_MENU_SPAWN_ST_NO_SAVE, UI_MENU_SPAWN_ST_REMOVED, UI_MENU_SPAWN_ST_NO_MANAGER};
+    if (code > 0 && code < (int)(sizeof said / sizeof *said)) {
+        // the shown name when the list knows the actor
+        const char *name = actor;
+        for (int c = 0, nc2 = spawner_category_count(); c < nc2 && name == actor; c++)
+            for (int i = 0, ni = spawner_item_count(c); i < ni; i++)
+                if (!strcmp(spawner_item_actor(c, i), actor)) { name = spawner_item_names(c)[i]; break; }
+        if (code == SPAWN_REMOVED) snprintf(line, sizeof line, menu_text(said[code]), n);   // a number alone
+        else if (code == SPAWN_NO_SAVE || code == SPAWN_NO_MANAGER) snprintf(line, sizeof line, menu_text(said[code]), name);
+        else snprintf(line, sizeof line, menu_text(said[code]), name, code == SPAWN_REFUSED ? (int)result : n);
+        opt_text_str(line, code == SPAWN_REFUSED || code == SPAWN_NO_MANAGER);
+    }
+}
+
 // Returns true when "Rebuild the game now" was chosen: the menu then asks to restart (ui/menu.cpp restart_confirm).
 extern "C" bool tab_cheats(float scale) {
     opt_begin("##cheats", scale);
     world_rows();
+    spawn_rows();
     static char line[512], desc[768], buttons[192];
     int n = cheats_count(), nn = native_cheats_count();
     if (!n && !nn) {
