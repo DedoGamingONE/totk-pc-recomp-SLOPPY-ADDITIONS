@@ -166,6 +166,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `armor_preview` (default `0`) | `1`: on the armour tab, the inventory's Link shows the piece under the cursor, or the pick in the armour browser's rows, before it is equipped, and ZL pins a piece so it stays on while others are tried, and ZR equips all pinned pieces (`runtime/armor_preview.c`). | Off: he shows only what is worn. The equipment and the save stay unchanged until ZR or A equips something. | Safe |
 | `armor_sets` (default `0`) | `1` saves up to 50 outfits, the first nine accessible with one key, with a list of their defense, effects and set bonus, and sets that go on by themselves in the Depths or at night. [More](#armor_sets) | Off: no keys, list or automatic wearing; saved sets stay. | Safe |
 | `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
+| `quick_travel` (default `0`) | `1`: quick fast travel (QOL tab). The animations before and after a fast travel's load play about five times shorter; the load is the same. [More](#quick_travel) | Off: the game's animations. Read at start. | Safe |
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
@@ -221,6 +222,14 @@ The keys (default F4 and F2; `none` for no key) and gamepad combos (default `non
 A stamp has only x and z, so the warp lands at a height by the stamp's map layer (Sky 1500, Surface 350, Depths -500; `map_travel_height` overrides it). Once Link is there, a column of raycasts finds the ground and Link is set on it: the top face for a sky stamp, the top of the lowest ground for a surface stamp, the lowest floor for a Depths stamp, and for a pin the face nearest its height. Game versions 1.2.1 and 1.4.3. `map_travel_debug = 1` logs each A on the map with the hovered icon's type.
 
 **Effect of changing it.** Off: A on a stamp opens the stamp menu only; the patch set is off.
+
+#### `quick_travel`
+
+A fast travel plays an event before the load, in which Link turns into strands (`Event/EventFlow/DmF_SY_WarpIn.110.bfevfl.zs`), and one after it, in which Link comes back (`DmF_SY_WarpOut.bfevfl.zs`). `1` serves both files with their wait frames, camera move times and warp effect fades divided by five, at least 2 frames each (`runtime/quick_travel.c`). Every step of both events still runs, in the game's order, so a horse, water, climbing and the air are handled as in the game. The load between them is the game's own. The files are changed in memory at start and are the same in game versions 1.2.1 and 1.4.3; a mod's copy is the base when there is one. The arrival's strands (effect `DmF_SY_WarpOut_Warp`) are left out: they take over two seconds to come down and would fall on a player who already walks.
+
+Measured on 1.2.1 with ZGW and a 4K texture pack, the same four trips with each value: from the start of the trip to the HUD's return 17.3, 17.9, 20.3 and 19.8 s off, 10.4, 9.3, 9.7 and 10.6 s on. Leaving went from 5.4 to 1.2 s and the time from the loading screen's close to the HUD from 3.4 to 0.1 s. On 1.4.3 without mods one trip went from 17.6 to 10.4 s.
+
+**Effect of changing it.** Off: the game's own animations.
 
 #### `descend`
 
