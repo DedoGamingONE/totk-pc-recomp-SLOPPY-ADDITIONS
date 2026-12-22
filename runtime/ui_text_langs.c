@@ -1288,12 +1288,12 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_WRAP_DESC] = "Лёгкий тёплый свет, заходящий за границу тени, для полупрозрачных материалов: "
                                "слоновой кости, кости или нефрита.",
     [UI_MENU_MATL_GRP_RESET] = "Сброс",
-    [UI_MENU_MATL_RESET_ONE] = "Вернуть значения по умолчанию: %s",
+    [UI_MENU_MATL_RESET_ONE] = "Сбросить: %s",
     [UI_MENU_MATL_RESET] = "Сбросить",
     [UI_MENU_MATL_AT_DEFAULT] = "По умолчанию",
     [UI_MENU_MATL_RESET_ONE_DESC] = "Возвращает ползунки этого материала к исходным значениям и обновляет "
                                     "materials.ini.",
-    [UI_MENU_MATL_RESET_ALL] = "Вернуть все материалы к значениям по умолчанию",
+    [UI_MENU_MATL_RESET_ALL] = "Сбросить все материалы",
     [UI_MENU_MATL_RESET_ALL_VALUE] = "Сбросить всё",
     [UI_MENU_MATL_RESET_ALL_DESC] = "Возвращает все материалы (включая волосы) к исходным значениям и удаляет "
                                     "изменения из materials.ini.",
@@ -3558,12 +3558,12 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_WRAP_DESC] = "Luz quente e sutil que passa do limite da sombra, para materiais translúcidos como "
                                "marfim, osso ou jade.",
     [UI_MENU_MATL_GRP_RESET] = "Redefinir",
-    [UI_MENU_MATL_RESET_ONE] = "Restaurar o padrão: %s",
+    [UI_MENU_MATL_RESET_ONE] = "Redefinir: %s",
     [UI_MENU_MATL_RESET] = "Redefinir",
     [UI_MENU_MATL_AT_DEFAULT] = "Padrão",
     [UI_MENU_MATL_RESET_ONE_DESC] = "Volta os controles deste material aos valores originais e atualiza o "
                                     "materials.ini.",
-    [UI_MENU_MATL_RESET_ALL] = "Restaurar o padrão de todos os materiais",
+    [UI_MENU_MATL_RESET_ALL] = "Redefinir todos os materiais",
     [UI_MENU_MATL_RESET_ALL_VALUE] = "Redefinir tudo",
     [UI_MENU_MATL_RESET_ALL_DESC] = "Volta todos os materiais (inclusive Cabelo) aos valores originais e apaga as "
                                     "alterações do materials.ini.",
@@ -5897,12 +5897,12 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_WRAP_DESC] = "Sanftes warmes Licht, das über die Schattengrenze hinausreicht, für "
                                "durchscheinende Stoffe wie Elfenbein, Knochen oder Jade.",
     [UI_MENU_MATL_GRP_RESET] = "Zurücksetzen",
-    [UI_MENU_MATL_RESET_ONE] = "%s auf Standard zurücksetzen",
+    [UI_MENU_MATL_RESET_ONE] = "%s zurücksetzen",
     [UI_MENU_MATL_RESET] = "Zurücksetzen",
     [UI_MENU_MATL_AT_DEFAULT] = "Standard",
     [UI_MENU_MATL_RESET_ONE_DESC] = "Setzt die Regler dieses Materials auf die eingebauten Standardwerte zurück "
                                     "und aktualisiert materials.ini.",
-    [UI_MENU_MATL_RESET_ALL] = "Alle Materialien auf Standard zurücksetzen",
+    [UI_MENU_MATL_RESET_ALL] = "Alle Materialien zurücksetzen",
     [UI_MENU_MATL_RESET_ALL_VALUE] = "Alle zurücksetzen",
     [UI_MENU_MATL_RESET_ALL_DESC] = "Setzt alle Materialien (auch Haar) auf die eingebauten Standardwerte zurück "
                                     "und löscht die Änderungen in materials.ini.",
@@ -8368,12 +8368,12 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_WRAP_DESC] = "Légère lumière chaude qui dépasse la limite de l'ombre, pour les matières "
                                "translucides comme l'ivoire, l'os ou le jade.",
     [UI_MENU_MATL_GRP_RESET] = "Réinitialisation",
-    [UI_MENU_MATL_RESET_ONE] = "Rétablir les valeurs par défaut : %s",
+    [UI_MENU_MATL_RESET_ONE] = "Réinitialiser : %s",
     [UI_MENU_MATL_RESET] = "Réinitialiser",
     [UI_MENU_MATL_AT_DEFAULT] = "Par défaut",
     [UI_MENU_MATL_RESET_ONE_DESC] = "Remet les curseurs de ce matériau à leurs valeurs d'origine et met à jour "
                                     "materials.ini.",
-    [UI_MENU_MATL_RESET_ALL] = "Rétablir tous les matériaux par défaut",
+    [UI_MENU_MATL_RESET_ALL] = "Réinitialiser tous les matériaux",
     [UI_MENU_MATL_RESET_ALL_VALUE] = "Tout réinitialiser",
     [UI_MENU_MATL_RESET_ALL_DESC] = "Remet tous les matériaux (cheveux compris) à leurs valeurs d'origine et "
                                     "efface les modifications de materials.ini.",

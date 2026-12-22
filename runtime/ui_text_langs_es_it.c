@@ -1409,7 +1409,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_WRAP_DESC] = "Luz cálida y sutil que rebasa el límite de la sombra, para materias translúcidas "
                                "como el marfil, el hueso o el jade.",
     [UI_MENU_MATL_GRP_RESET] = "Restablecer",
-    [UI_MENU_MATL_RESET_ONE] = "Restablecer valores predeterminados: %s",
+    [UI_MENU_MATL_RESET_ONE] = "Restablecer: %s",
     [UI_MENU_MATL_RESET] = "Restablecer",
     [UI_MENU_MATL_AT_DEFAULT] = "Predeterminado",
     [UI_MENU_MATL_RESET_ONE_DESC] = "Devuelve los controles de este material a sus valores de origen y actualiza "
@@ -3862,7 +3862,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_WRAP_DESC] = "Leggera luce calda che supera il limite dell'ombra, per materie traslucide come "
                                "avorio, osso o giada.",
     [UI_MENU_MATL_GRP_RESET] = "Ripristino",
-    [UI_MENU_MATL_RESET_ONE] = "Ripristina i valori predefiniti: %s",
+    [UI_MENU_MATL_RESET_ONE] = "Ripristina: %s",
     [UI_MENU_MATL_RESET] = "Ripristina",
     [UI_MENU_MATL_AT_DEFAULT] = "Predefinito",
     [UI_MENU_MATL_RESET_ONE_DESC] = "Riporta i cursori di questo materiale ai valori originali e aggiorna "
@@ -6328,12 +6328,12 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_WRAP_DESC] = "Subtiel warm licht dat over de schaduwgrens heen loopt, voor doorschijnende "
                                "materialen zoals ivoor, bot of jade.",
     [UI_MENU_MATL_GRP_RESET] = "Herstellen",
-    [UI_MENU_MATL_RESET_ONE] = "%s terugzetten naar standaard",
+    [UI_MENU_MATL_RESET_ONE] = "%s herstellen",
     [UI_MENU_MATL_RESET] = "Herstellen",
     [UI_MENU_MATL_AT_DEFAULT] = "Standaard",
     [UI_MENU_MATL_RESET_ONE_DESC] = "Zet de schuiven van dit materiaal terug op de ingebouwde standaardwaarden en "
                                     "werkt materials.ini bij.",
-    [UI_MENU_MATL_RESET_ALL] = "Alle materialen terugzetten naar standaard",
+    [UI_MENU_MATL_RESET_ALL] = "Alle materialen herstellen",
     [UI_MENU_MATL_RESET_ALL_VALUE] = "Alles herstellen",
     [UI_MENU_MATL_RESET_ALL_DESC] = "Zet alle materialen (ook Haar) terug op de ingebouwde standaardwaarden en "
                                     "wist de aanpassingen in materials.ini.",
