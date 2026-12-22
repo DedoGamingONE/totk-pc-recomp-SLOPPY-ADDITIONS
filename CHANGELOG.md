@@ -127,6 +127,14 @@ The latest setup includes the features below. Each dated entry records what chan
   inventory does.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
+- **Quicker starts and updates:** the game reaches the loading window sooner with large mods and texture packs, and
+  with cel shading off its shaders are prepared on all cores. An update of a mod with code no longer translates and
+  compiles the game twice, and Setup rebuilds ZGW's skin files only when they changed (seconds instead of about a
+  minute).
+- **Fewer hitches:** the port stops setting memory pages aside for the rest of the session once doing so holds up a
+  frame.
+- **Menu translations:** everything new is translated in eleven languages, and the Autobuild and free camera pages
+  were corrected; several rows there had been translated without their context.
 
 ## 1.7.3 — 2026-12-20
 
