@@ -1927,7 +1927,7 @@ static const CfgMeta metas[] = {
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LIVE},
     {"WORLD_BLOOD_SKY", "0", "0..100", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
-    {"TEX_HEAP_EXTRA_MB", "0", "0..6400", RESTART},
+    {"TEX_HEAP_EXTRA_MB", "0", "0..16384", RESTART},
 };
 
 static int is_known(const char *key) {

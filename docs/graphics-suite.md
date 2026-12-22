@@ -564,13 +564,12 @@ them on the **Screen** tab and the **Lighting**, **Anti-aliasing**, **Color**, *
 [menu.md](menu.md) lists what every tab holds, row by row. Grouped summary of what this fork adds:
 
 A fixed `shadow_res`, `grass_range` and texture heap extra are paid for out of one heap budget. On game 1.2.1 it is
-**14641152 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 6400 MiB
-all fit, and the game's heap grows with them (11670 MiB at that size). The texture heap extra counts twice, as the
+**37185536 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 16384 MiB
+fit within the budget, including up to 1024 MiB for mod patches. The texture heap extra counts twice, as the
 memory pool grows by twice its size. The memory the heap takes is committed on the PC, about 1 GB per GB of heap. The
 older, smaller limits stay where a plugin other than a ZGW build the port knows is built in: the heap is then held at
 3008 MiB and the budget is 990208 KiB, enough for a 2048 shadow map at 4K, because past about 3000 MiB of heap ZGW
-switches the game to a larger heap layout that does not fit beside the port's growth. On 1.4.3 the budget is 916480 KiB
-(not measured past that yet). The shadow map is fitted first and
+switches the game to a larger heap layout that does not fit beside the port's growth. On 1.4.3 the same texture budget applies to known layouts. Shadows and grass retain their 916480 KiB budget. The shadow map is fitted first and
 the grass range takes what is left beside it, so a pair that does not fit keeps the sharper shadow and shortens the grass rather than
 failing. Either cut is logged at start with the size that was asked for. The grass heap `草` declares no parent heap in
 the HeapDef, so the range itself is the only lever there is.

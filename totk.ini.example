@@ -1202,7 +1202,7 @@
 # for a mod file's own heap; at most six crashes count). Delete the file to forget it. 0 turns both off. Read at start.
 # Default: 1.
 # mod_heap_room = 1
-# Extra room in MiB (0 to 6400) for the heap the world's textures stream into, for HD texture packs. Packs made for
+# Extra room in MiB (0 to 16384) for the heap the world's textures stream into, for HD texture packs. Packs made for
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
 # leave this at 0 for HDPacks. The largest request wins. 1.1.0, and 1.2.1 with TOTK_POOL64_PATCH=0, store texture offsets
 # in 32 bits and limit growth to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture
