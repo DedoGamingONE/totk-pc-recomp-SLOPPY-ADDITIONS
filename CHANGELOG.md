@@ -94,6 +94,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
   for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
   (`free_autobuild`).
+- **Try on armor:** with this on under *F1 › Inventory+ › Armor*, Link in the inventory shows the piece under the
+  cursor, or the set picked in the set rows, in its own dye, before you equip it. Moving on or closing the inventory
+  brings your own outfit back. Off by default (`armor_preview`).
+- **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
+  slider for head, body and leg armor. Bows are framed by their full length.
 
 ## 1.7.3 — 2026-12-20
 

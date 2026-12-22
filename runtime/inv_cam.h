@@ -8,6 +8,7 @@ extern "C" {
 
 // 1 when this build has the inventory camera's patch sites (game 1.2.1 and 1.4.3).
 int inv_cam_available(void);
+uint64_t inv_doll(void);   // the inventory Link's actor now, 0 without one
 int inv_armor_tab(void);
 int inv_armor_rows(void);
 int inv_armor_action(void);
