@@ -75,6 +75,12 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Zoom works in the Purah Pad camera with first person on:** the view no longer jumps back to the first-person width
+  whenever the camera is held still, so zooming in and out works again and the zoom stays where you left it (1.2.1 and
+  1.4.3).
+- **Quick fast travel** (*F1 › Play › Quality of life*, off by default): Link leaves and arrives in about a second each
+  instead of about five. In a test four trips took 9 to 11 seconds instead of 17 to 20; the loading in between is the
+  same (`quick_travel`).
 - **Ragdoll button** (Keybinds tab): a key or gamepad combo of your choice makes Link go limp and tumble the way he
   was moving. It does no damage by itself, though a fall still hurts, and he gets up on his own. Game 1.2.1 and
   1.4.3, off until you pick a button. Suggested by Lulu.
