@@ -136,12 +136,19 @@ static void free_imgs(VkCtx *c) {
     G.qw = G.qh = 0;
 }
 
+// The images at the scene's old size. A submitted command buffer may still read them, so they go once the GPU is past it
+// (vk_memory.c vk_defer_image). The dynamic resolution changes the size in play; waiting for the GPU there is a hitch.
+static void defer_imgs(void) {
+    for (int i = 0; i < 2; i++) {
+        vk_defer_view(G.view[i]), G.view[i] = VK_NULL_HANDLE;
+        vk_defer_image(G.img[i], G.alloc[i]), G.img[i] = VK_NULL_HANDLE;
+    }
+    G.qw = G.qh = 0;
+}
+
 static int ensure_imgs(VkCtx *c, uint32_t qw, uint32_t qh) {
     if (G.img[0] && G.qw == qw && G.qh == qh) return 1;
-    vk_queue_lock();
-    vkDeviceWaitIdle(c->device);   // the old images may still be in a submitted command buffer
-    vk_queue_unlock();
-    free_imgs(c);
+    defer_imgs();
     for (int i = 0; i < 2; i++) {
         VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
                                 .format = VK_FORMAT_R16G16B16A16_SFLOAT, .extent = {qw, qh, 1}, .mipLevels = 1,

@@ -1,0 +1,28 @@
+#version 450
+// Scatter pass for eye_light.comp (vk_eyelight.c): writes only the eye pixels collected into the sparse list back to
+// the scene colour target, dispatched indirectly so frames without eyes launch zero workgroups.
+
+layout(local_size_x = 64, local_size_y = 1) in;
+
+layout(binding = 0, r11f_g11f_b10f) uniform writeonly image2D u_scene;
+layout(binding = 1, std430) readonly buffer InBuf {
+    uint gx;
+    uint gy;
+    uint gz;
+    uint count;
+    uint data[];
+} in_buf;
+
+const uint MAX_EYE_PX = 262144u;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    uint n = min(in_buf.count, MAX_EYE_PX);
+    if (i >= n) return;
+    uint base = i * 3u;
+    uint xy = in_buf.data[base + 0u];
+    ivec2 px = ivec2(int(xy & 0xffffu), int(xy >> 16));
+    vec2 rg = unpackHalf2x16(in_buf.data[base + 1u]);
+    vec2 b0 = unpackHalf2x16(in_buf.data[base + 2u]);
+    imageStore(u_scene, px, vec4(rg, b0.x, 1.0));
+}

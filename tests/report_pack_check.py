@@ -61,6 +61,22 @@ def main():
             if got != 'mjpeg,320,180,1000000/66667,30' or out.stderr.strip():
                 print('FAIL avi: ffprobe expected mjpeg,320,180,1000000/66667,30')
                 failures += 1
+            out_av = subprocess.run([ffprobe, '-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries',
+                                     'stream=codec_name,width,height,nb_read_frames,r_frame_rate', '-of', 'csv=p=0',
+                                     str(Path(tmp) / 'check_audio.avi')], capture_output=True, text=True)
+            got_av = out_av.stdout.strip()
+            print(f'ffprobe audio avi v:0: {got_av} {out_av.stderr.strip()}')
+            if got_av != 'mjpeg,320,180,1000000/66667,30' or out_av.stderr.strip():
+                print('FAIL avi+audio v:0: ffprobe expected mjpeg,320,180,1000000/66667,30')
+                failures += 1
+            out_a = subprocess.run([ffprobe, '-v', 'error', '-select_streams', 'a:0', '-show_entries',
+                                    'stream=codec_name,sample_rate,channels,nb_frames', '-of', 'csv=p=0',
+                                    str(Path(tmp) / 'check_audio.avi')], capture_output=True, text=True)
+            got_a = out_a.stdout.strip()
+            print(f'ffprobe audio avi a:0: {got_a} {out_a.stderr.strip()}')
+            if got_a != 'pcm_s16le,24000,1,48000' or out_a.stderr.strip():
+                print('FAIL avi+audio a:0: ffprobe expected pcm_s16le,24000,1,48000')
+                failures += 1
         else:
             print('ffprobe not on PATH: AVI not opened')
         print('report_pack_check.py: ' + (f'{failures} failures' if failures else 'ok'))

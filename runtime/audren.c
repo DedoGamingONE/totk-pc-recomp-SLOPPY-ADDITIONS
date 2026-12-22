@@ -177,6 +177,7 @@ static void voices_prepare(AudioRenderer *r) {
                 if (v->pending[i]) {
                     v->pending[i] = 0;
                     v->valid[i] = 1;
+                    if (!audio_buffer_empty(&v->buffers[i])) r->sounds_started++;
                     if ((unsigned)i == v->index) {
                         v->offset = 0;
                         v->loops_done = 0;
@@ -196,7 +197,16 @@ static void request_update(AudioRenderer *r, const uint8_t *input, uint64_t in_s
     memcpy(&h, input, sizeof h);
     need(h.total <= in_size, "update total size");
     Reader in = {input + sizeof h, input + h.total};
+    uint64_t now = kern_now_ns();
     plat_mutex_lock(&r->lock);
+    if (r->stall_logged_ns) {
+        rt_log("audren: updates from the game again after %.1f s", (now - r->last_update_ns) / 1e9);
+        r->stall_logged_ns = 0;
+        r->last_sound_ns = now;   // the wait for new sounds counts from here
+        r->updates_since_sound = 0;
+    }
+    r->updates_since_sound++;
+    r->last_update_ns = now;
     r->revision = h.revision;
     const int vc = r->param.voice_count, ec = r->param.effect_count, sc = r->param.sink_count,
               mc = r->param.submix_count + 1;
@@ -350,6 +360,53 @@ static void advance_voice(AudioRenderer *r, ServerVoice *v) {
     }
 }
 
+// Two ways the game's sound can stop while the renderer runs on, one log line each, repeated while it lasts so that the
+// end of a long log still has one. Its sound thread stops sending updates: streams and one-shot sounds run out, endless
+// loops go on. Or the updates keep coming and no voice gets a new buffer: the state the game's own guard leaves behind
+// when it switches the sound commands off (recomp/patches-v121.txt, set audiodrain). Minutes without a new buffer can
+// also be a quiet scene, so the second line reports and does not judge. Under r->lock, once per rendered frame.
+#define NO_UPDATE_NS 5000000000ull
+#define NO_UPDATE_REPEAT_NS 30000000000ull
+#define NO_SOUND_NS 30000000000ull
+#define NO_SOUND_REPEAT_NS 60000000000ull
+static void sound_watchdog(AudioRenderer *r, uint64_t now) {
+    if (r->sounds_started != r->sounds_seen) {
+        if (r->quiet_logged_ns)
+            rt_log("audren: the game starts sounds again after %.1f s", (now - r->last_sound_ns) / 1e9);
+        r->sounds_seen = r->sounds_started;
+        r->last_sound_ns = now;
+        r->quiet_logged_ns = 0;
+        r->updates_since_sound = 0;
+    }
+    if (!r->last_update_ns || !r->last_sound_ns) return;   // not started, or no sound yet
+    // an update can carry a time later than this frame's, taken before the lock
+    int no_update = now > r->last_update_ns && now - r->last_update_ns >= NO_UPDATE_NS;
+    if (no_update ? r->stall_logged_ns && now - r->stall_logged_ns < NO_UPDATE_REPEAT_NS
+                  : now < r->last_sound_ns + NO_SOUND_NS ||
+                        (r->quiet_logged_ns && now - r->quiet_logged_ns < NO_SOUND_REPEAT_NS))
+        return;
+    int started = 0, playing = 0, looping = 0;
+    for (int i = 0; i < r->param.voice_count; i++) {
+        const ServerVoice *v = &r->voices[i];
+        if (!v->in.in_use || v->state != SV_STARTED) continue;
+        started++;
+        if (!v->valid[v->index]) continue;
+        const AudrenWaveBuffer *b = &v->buffers[v->index];
+        playing++;
+        looping += b->loop && b->loop_count < 0;
+    }
+    if (no_update) {
+        r->stall_logged_ns = now;
+        rt_log("audren: no update from the game for %.1f s; %d voices started, %d with a buffer, %d of them endless loops",
+               (now - r->last_update_ns) / 1e9, started, playing, looping);
+    } else {
+        r->quiet_logged_ns = now;
+        rt_log("audren: no new sound for %.1f s while the game sent %llu updates; %d voices started, %d with a buffer, "
+               "%d of them endless loops", (now - r->last_sound_ns) / 1e9, (unsigned long long)r->updates_since_sound,
+               started, playing, looping);
+    }
+}
+
 static void render_thread(void *p) {
     AudioRenderer *r = p;
     plat_thread_priority(PLAT_PRIO_HIGHEST);
@@ -393,6 +450,7 @@ static void render_thread(void *p) {
             audio_mixer_render(r, frame);
             for (int i = 0; i < r->param.voice_count; i++) advance_voice(r, &r->voices[i]);
             r->elapsed_frames++;
+            sound_watchdog(r, last);
             uint64_t given = r->stop_released + r->empty_played + r->flushed;
             if ((rt_trace & RT_TRACE_IPC) && given != r->logged_released && r->elapsed_frames % 1000 == 0) {
                 r->logged_released = given;
@@ -437,6 +495,9 @@ static void renderer_handler(IpcSession *s, const IpcRequest *rq, IpcResponse *r
     case 5:   // Start
         plat_mutex_lock(&r->lock);
         r->state = 0;
+        r->last_update_ns = kern_now_ns();
+        r->last_sound_ns = r->last_sound_ns ? r->last_update_ns : 0;   // the time stopped does not count
+        r->stall_logged_ns = r->quiet_logged_ns = r->updates_since_sound = 0;
         audio_mixer_set_running(r, 1);
         plat_mutex_unlock(&r->lock);
         return;

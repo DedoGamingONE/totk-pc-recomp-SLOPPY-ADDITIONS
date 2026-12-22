@@ -23,6 +23,7 @@ void problem_report_folder(char *out, size_t cap);     // reports/ beside totk.e
 
 // gfx_present.c, present thread. problem_rec_due: 1 when the recorder wants this present as its next frame.
 int problem_rec_due(uint64_t now_ns);
+int problem_rec_active(void);                          // 1 when TOTK_PROBLEM_REC is on; any thread
 int problem_report_shot_wanted(void);                  // the report waits for a full-size screenshot of this present
 void problem_report_shot(uint8_t *rgba, int w, int h); // takes the malloc'd RGBA (NULL: none); any thread
 // gfx_present.c's ring of recorded frames, read by the encoder thread. vk_recvid_newest: the newest complete sequence
@@ -30,6 +31,9 @@ void problem_report_shot(uint8_t *rgba, int w, int h); // takes the malloc'd RGB
 // (PROBLEM_VID_MAX_W x PROBLEM_VID_MAX_H x 4 bytes), with its size, present time and game frame.
 uint32_t vk_recvid_newest(void);
 int vk_recvid_read(uint32_t seq, uint8_t *rgba, int *w, int *h, uint64_t *t_ns, uint64_t *frame);
+
+// audio_mixer.c, render thread: interleaved float32 output frames (2 or 6 channels) when problem_rec_active() is 1.
+void problem_report_audio(const float *samples, int frames, int channels, int sample_rate, uint64_t now_ns);
 
 // perf.c perf_present, once per game frame on the render thread (as bench_frame).
 void problem_report_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const uint64_t *wait_ns);

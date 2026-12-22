@@ -232,6 +232,9 @@ int vk_fx_revive(VkExecJob *j) {
     revive_opt(&j->normal);
     revive_opt(&j->encl);
     revive_opt(&j->shadow);
+    revive_opt(&j->obj_id);
+    revive_opt(&j->sky_cube);
+    revive_opt(&j->hw_depth);
     const VkTexImage *si = vk_texture_get(j->scene.tex), *di = vk_texture_get(j->depth.tex);
     if (!si || !di) return 0;
     j->scene.img = si, j->scene.image = si->image, j->depth.img = di, j->depth.image = di->image;

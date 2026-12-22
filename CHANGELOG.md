@@ -75,6 +75,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
 - DLSS and FSR below native (Quality, Balanced, Performance) are much sharper: the game's own FXAA no longer blurs
   the picture before the upscaler gets it, and FXAA off now works in those modes too.
 - **Photo-Mode Depth of Field — smoother bokeh & 5 blur styles:** Rewrote the DoF pass as a 5-pass half-resolution
@@ -82,6 +83,11 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **Problem reports carry the sound:** with *Problem recorder* on, the video in a Ctrl+F8 report now has the game's
+  sound. The log also says when the game stops feeding the sound output or starts no new sound for 30 seconds, to
+  track down reports of sound that dies or loops until a restart.
+- **Soft shadows and contact shadows change at once:** both sliders under *F1 › Graphics › Lighting* now work while you
+  play, without a restart (`pcss`, `contact_shadows`).
 - **Window mode:** *F1 › Graphics › Display* now offers Windowed, Borderless fullscreen and Exclusive fullscreen in
   place of the Fullscreen switch, which was always borderless. Exclusive fullscreen (`fullscreen = exclusive`) takes
   over the screen while the game is in front and gives it back on Alt+Tab; where the driver refuses, the window stays

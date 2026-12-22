@@ -506,12 +506,12 @@
 # lod_steady = 0
 # Screen-space contact shadows, strength in percent (0 = off): after the game lights its scene, each pixel traces a
 # short way toward the sun through the depth buffer and darkens where something close blocks it, adding the small
-# shadows at feet, under stones and in grass that the shadow maps miss. Read at start.
+# shadows at feet, under stones and in grass that the shadow maps miss. Takes effect at once.
 # contact_shadows = 0
 # Soft sun shadows (PCSS), percent of the default penumbra width (0 to 200; 0 = the game's own four-tap filter): sharp
 # where an object meets the ground and softer the further its shadow falls. The blur keeps its width on the ground
 # from one shadow cascade to the next, so it does not step up where a farther cascade begins. Done in the translated
-# shaders (translator patches 0010 and 0017), so the shader cache is rebuilt once after an update. Read at start.
+# shaders (translator patches 0010 and 0017), so the shader cache is rebuilt once after an update. Takes effect at once.
 # pcss = 0
 
 # The temporal upscaler for the 3D scene: off (the game's own scaling and FXAA), dlss (NVIDIA DLSS, on NVIDIA RTX GPUs
@@ -1324,7 +1324,7 @@
 # takes longer than flight_spike_ms (0 to 60000).
 # flight = 0
 # flight_spike_ms = 100
-# Problem recorder: keeps the last 20 seconds of the picture (854x480, 15 frames a second) in memory, so a problem
+# Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem
 # report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. Costs about 3 ms of one
 # CPU core 15 times a second and about 20 MB of memory. Reports go to the reports folder beside totk.exe. Default: 0.
 # problem_rec = 0
