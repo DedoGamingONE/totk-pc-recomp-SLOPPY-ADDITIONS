@@ -85,6 +85,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Problem reports carry the sound:** with *Problem recorder* on, the video in a Ctrl+F8 report now has the game's
   sound. The log also says when the game stops feeding the sound output or starts no new sound for 30 seconds, to
   track down reports of sound that dies or loops until a restart.
+- **Soft shadows and contact shadows change at once:** both sliders under *F1 › Graphics › Lighting* now work while you
+  play, without a restart (`pcss`, `contact_shadows`).
 - **Window mode:** *F1 › Graphics › Display* now offers Windowed, Borderless fullscreen and Exclusive fullscreen in
   place of the Fullscreen switch, which was always borderless. Exclusive fullscreen (`fullscreen = exclusive`) takes
   over the screen while the game is in front and gives it back on Alt+Tab; where the driver refuses, the window stays

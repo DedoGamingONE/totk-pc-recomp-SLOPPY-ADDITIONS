@@ -119,7 +119,7 @@ chunked replay's scan and the job runner.
 
 | Point | When | Scene colour holds | What runs there |
 |---|---|---|---|
-| Contact shadows | after the lighting, before the composite | nothing yet | `vk_contact.c` |
+| Contact shadows | right after the composite, before the scene stage | opaque geometry, lit | `vk_contact.c` |
 | Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, depth of field |
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: light beams, sun rays, motion blur |
 | Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |
