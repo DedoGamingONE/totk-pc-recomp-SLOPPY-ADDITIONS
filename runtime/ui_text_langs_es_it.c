@@ -128,11 +128,12 @@ const char *const text_es[UI_TEXT_COUNT] = {
                            "rasante siguen nítidos en la distancia en lugar de difuminarse. Juego: el nivel que pide "
                            "el juego, como en Switch.",
     [UI_MENU_ANISO_GAME] = "Juego",
-    [UI_MENU_LOD_STEADY] = "Detalle estable con carga",
-    [UI_MENU_LOD_STEADY_DESC] = "Omite el ajuste del juego que reduce el detalle de modelos y texturas cuando bajan "
-                                "los fotogramas por segundo, como hace el mod de emulador Disable LOD Quality "
-                                "Reduction. Versiones 1.1.0, 1.2.1 y 1.4.3 del juego. Déjalo desactivado en PC poco "
-                                "potentes: ahí esa reducción mantiene los fotogramas por segundo.",
+    [UI_MENU_LOD_STEADY] = "Resolución estable bajo carga",
+    [UI_MENU_LOD_STEADY_DESC] = "Mantiene la escena 3D a tamaño completo: el juego no recibe los niveles que bajan la resolución "
+                                "cuando la tarjeta gráfica está ocupada, igual que con la resolución dinámica desactivada. El "
+                                "detalle de modelos y texturas no cambia. Según el mod de emulador Disable LOD Quality Reduction. "
+                                "Versiones 1.1.0, 1.2.1 y 1.4.3 del juego. Déjalo desactivado en PC poco potentes: ahí esa reducción "
+                                "mantiene los fotogramas por segundo.",
     [UI_MENU_SHARPNESS] = "Nitidez de FSR 1",
     [UI_MENU_SHARPNESS_DESC] = "Nitidez aplicada después de que AMD FSR 1 escala la imagen al tamaño de la ventana («Escalado a la ventana», arriba); 0 desactiva esta función. Los escaladores de la escena 3D (calidad de imagen) tienen su propia configuración de nitidez.",
     [UI_MENU_COLOR] = "Color",
@@ -2173,11 +2174,12 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO_DESC] = "Filtro anisotropico delle texture: terreno, strade e muri visti di sbieco restano nitidi "
                            "in lontananza invece di sfocarsi. Gioco: il livello che chiede il gioco, come su Switch.",
     [UI_MENU_ANISO_GAME] = "Gioco",
-    [UI_MENU_LOD_STEADY] = "Dettaglio stabile sotto carico",
-    [UI_MENU_LOD_STEADY_DESC] = "Salta l'impostazione del gioco che riduce il dettaglio di modelli e texture quando i "
-                                "fotogrammi al secondo calano, come fa la mod per emulatore Disable LOD Quality "
-                                "Reduction. Versioni del gioco 1.1.0, 1.2.1 e 1.4.3. Lasciala disattivata sui PC poco "
-                                "potenti: lì questa riduzione mantiene alti i fotogrammi al secondo.",
+    [UI_MENU_LOD_STEADY] = "Risoluzione stabile sotto carico",
+    [UI_MENU_LOD_STEADY_DESC] = "Mantiene la scena 3D a dimensione piena: il gioco non riceve i livelli che abbassano la risoluzione "
+                                "quando la scheda grafica è occupata, come con la risoluzione dinamica disattivata. Il dettaglio di "
+                                "modelli e texture non cambia. Dalla mod per emulatore Disable LOD Quality Reduction. Versioni del "
+                                "gioco 1.1.0, 1.2.1 e 1.4.3. Lasciala disattivata sui PC poco potenti: lì questa riduzione mantiene "
+                                "alti i fotogrammi al secondo.",
     [UI_MENU_SHARPNESS] = "Nitidezza FSR 1",
     [UI_MENU_SHARPNESS_DESC] = "Nitidezza applicata dopo che AMD FSR 1 ha ridimensionato l’immagine alla dimensione della finestra (ridimensionamento alla dimensione della finestra); impostare a 0 disattiva l’effetto. Gli algoritmi di upscaling della scena 3D (qualità dell’immagine) hanno le proprie impostazioni di nitidezza.",
     [UI_MENU_COLOR] = "Colore",
@@ -4228,11 +4230,12 @@ const char *const text_nl[UI_TEXT_COUNT] = {
                            "hoek blijven tot in de verte scherp in plaats van te vervagen. Spel: het niveau dat het "
                            "spel vraagt, zoals op de Switch.",
     [UI_MENU_ANISO_GAME] = "Spel",
-    [UI_MENU_LOD_STEADY] = "Stabiel detail bij belasting",
-    [UI_MENU_LOD_STEADY_DESC] = "Slaat de regeling van het spel over die model- en textuurdetail verlaagt als de "
-                                "beeldsnelheid daalt, zoals de emulatormod Disable LOD Quality Reduction doet. "
-                                "Spelversies 1.1.0, 1.2.1 en 1.4.3. Laat het uit op zwakke pc's: daar houdt deze verlaging "
-                                "de beeldsnelheid op peil.",
+    [UI_MENU_LOD_STEADY] = "Vaste resolutie onder belasting",
+    [UI_MENU_LOD_STEADY_DESC] = "Houdt de 3D-scène op volledige grootte: het spel krijgt geen stappen om de resolutie te verlagen "
+                                "als de videokaart het druk heeft, hetzelfde resultaat als dynamische resolutie uit. Model- en "
+                                "textuurdetail veranderen niet. Naar de emulatormod Disable LOD Quality Reduction. Spelversies "
+                                "1.1.0, 1.2.1 en 1.4.3. Laat het uit op zwakke pc's: daar houdt deze verlaging de beeldsnelheid op "
+                                "peil.",
     [UI_MENU_SHARPNESS] = "FSR 1-scherpte",
     [UI_MENU_SHARPNESS_DESC] = "Verscherping na het gebruik van AMD FSR 1, waarbij het beeld wordt aangepast aan de grootte van het venster ('Schalen naar het venster' hierboven); 0 schakelt dit uit. De 3D-beeldverbeteringsfuncties (beeldkwaliteit) hebben hun eigen verscherpingsinstellingen.",
     [UI_MENU_COLOR] = "Kleur",

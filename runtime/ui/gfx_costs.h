@@ -58,7 +58,7 @@ static const char kGfxCostGrassRange[] =
 static const char kGfxCostLodBias[] =
     "GPU cost: low (slightly more texture bandwidth at negative bias) — use negative values for sharper textures, 0 if shimmering.";
 static const char kGfxCostLodSteady[] =
-    "GPU cost: low (holds higher-detail models slightly longer) — enable to reduce pop-in on mid/high-end GPUs.";
+    "GPU cost: none while the GPU keeps up; under load the scene stays at full size — leave it Off if the frame rate drops.";
 static const char kGfxCostSceneUpscaler[] =
     "GPU cost: saves significant GPU time below native (~0.5-1.5 ms overhead) — enable DLSS or FSR 3.1/4 for higher FPS or crisp AA.";
 static const char kGfxCostDlssMode[] =
