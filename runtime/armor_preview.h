@@ -17,6 +17,10 @@ void armor_preview_rows(const char names[ARMOR_PARTS][ARMOR_ACTOR]);
 // The part the camera should show for the rows' pick: ARMOR_*, -1 while no rows are up, ARMOR_PARTS for a whole set.
 int armor_preview_row_part(void);
 int armor_preview_held(void);   // the doll has a piece on for show
+// Pins: a pinned piece stays on Link while the cursor tries others, until the inventory closes (one per part).
+void armor_preview_pin(void);     // the piece under the cursor: pin it, or let it go when it is the pinned one
+void armor_preview_unpin(void);   // let all go
+unsigned armor_preview_pins(int *here);   // 1 << ARMOR_* for each pinned part; here: the piece under the cursor is pinned
 
 #ifdef __cplusplus
 }
@@ -24,7 +28,10 @@ int armor_preview_held(void);   // the doll has a piece on for show
 
 // ---- The game's half, called on the main thread between frames (armor_sets.c host_frame)
 struct Cpu;
-typedef struct { uint64_t equip, eu_reread; } ArmorPreviewGame;   // guest addresses
+typedef struct {
+    uint64_t equip, eu_reread;   // guest addresses
+    int32_t worn[ARMOR_PARTS];   // what Link wears, as places in the armour list
+} ArmorPreviewGame;
 typedef struct {
     char actor[ARMOR_ACTOR];   // "" as worn
     int entry;                 // its place in the armour list, -1 not known (the browser's rows)

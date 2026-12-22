@@ -11,6 +11,7 @@ int inv_cam_available(void);
 uint64_t inv_doll(void);   // the inventory Link's actor now, 0 without one
 int inv_armor_tab(void);
 int inv_armor_rows(void);
+int inv_armor_pins(void);   // the armour tab's grid takes ZL to pin the piece Link tries on (armor_preview.c)
 int inv_armor_action(void);
 int inv_armor_query(char out[64]);
 void inv_armor_keys(uint8_t *down);
