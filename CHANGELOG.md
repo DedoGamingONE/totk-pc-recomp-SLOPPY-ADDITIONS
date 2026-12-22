@@ -85,6 +85,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Extra texture heap goes up to 16384 MiB** (*F1 › Content › Texture packs*, `tex_heap_extra_mb`; was 6400) on game
+  1.2.1 and 1.4.3, with up to 1024 MiB more on top for mod patches. The 4K pack at 6400 MiB beside ZGW's Zelda patch no
+  longer comes up 464 MiB short. Set only what a pack needs: at 16384 with the 4K pack the game uses about 22 GB of RAM
+  and reserves about 43 GB of RAM and page file.
 - **Compendium map positions match the game:** a place's coordinates, the ones under the mouse, *Copy coordinates* and
   the Hero's Path now read like the minimap. The height was about 106 too high and north and south were swapped.
   Reported by xthik806.

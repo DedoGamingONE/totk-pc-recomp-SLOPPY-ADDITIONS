@@ -1042,6 +1042,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "Set it to 0 and restart.",
     [UI_MENU_TP_SHORT_POOL32] = "With TOTK_POOL64_PATCH=0 the game keeps all texture memory under "
                                 "4 GiB (3072 MiB with ZGW, 3584 MiB without).",
+    [UI_MENU_TP_SHORT_LIMIT] = "This is the most extra texture memory the game can use at this start.",
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",

@@ -4763,11 +4763,11 @@ static void tab_texpacks(float scale) {
             opt_text_str(line);
         } else if (asked) {
             static const UiTextId reason[] = {UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_SLIDER,
-                                              UI_MENU_TP_SHORT_POOL32};
+                                              UI_MENU_TP_SHORT_POOL32, UI_MENU_TP_SHORT_LIMIT};
             snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_SHORT), (unsigned long long)(given >> 10),
                      (unsigned long long)(asked >> 10), (unsigned long long)((asked - given) >> 10));
             opt_text_str(line, true);
-            if (why != RES_TEX_LIMIT) opt_text(reason[why >= 0 && why < 4 ? why : RES_TEX_BUDGET]);
+            opt_text(reason[why >= 0 && why < 5 ? why : RES_TEX_BUDGET]);
         }
     }
     opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 16384, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
