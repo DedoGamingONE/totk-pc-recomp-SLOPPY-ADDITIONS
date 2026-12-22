@@ -64,6 +64,7 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_BAD_NAME] = "文件夹名称含有 |，模组列表用它分隔名称。请重命名该文件夹。",
     [UI_MENU_MODS_PACKED] = "这是一个压缩包（.zip、.7z 或 .rar），游戏无法读取。请把它解压到 mods 文件夹中的一个单独文件夹里，使 romfs 直接位于该文件夹中（mods\\模组名\\romfs），然后把压缩包移出 mods 文件夹并重新启动游戏。TKMM 的 .tkcl 文件是例外：它直接原样放入 mods。",
     [UI_MENU_MODS_MERGE_LATER] = "此 .tkcl 模组压缩包尚未合并，或模组列表已更改。游戏会在下次启动时合并它（需要几分钟的重新构建）；在此之前它保持关闭。",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM 将此模组分成多个部分导出（RomfsLiteEX）。游戏会在下次启动时将其合并，如果模组包含代码，还需要几分钟的重新构建；在此之前它保持关闭。",
     [UI_MENU_MODS_OTHER_VERSION] = "它有 %u 个文件的文件名带有其他游戏版本号。只有在有内容请求这些文件名时，游戏才会读取它们。"
                                    "如果模组不起作用，请寻找适用于你的游戏版本的此模组。",
     [UI_MENU_MODS_UNUSED] = "未使用",
@@ -2686,6 +2687,7 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_FPS60_DESC] = "這個遊戲移植版內建的補丁，可讓遊戲以超過每秒 30 幀的速度運行，並設定幀率上限。開啟「效能」選項，即可設定幀率上限。",
     [UI_MENU_MODS_INSTALLED] = "已安裝的模組",
     [UI_MENU_MODS_MERGE_LATER] = "這個 .tkcl 模組檔案尚未合併，或者模組清單已變更。遊戲會在下次啟動時進行合併（需要花幾分鐘時間重新建構）；在此之前，它會保持停用狀態。",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM 將這個模組分成多個部分匯出（RomfsLiteEX）。遊戲會在下次啟動時將其合併，如果模組包含程式碼，還需要花幾分鐘重新建構；在此之前，它會保持停用狀態。",
     [UI_MENU_MODS_MOVE_HINT] = "頂部按鈕或 Ctrl+向上鍵會將其向上移動，左側按鈕或 Ctrl+向下鍵會將其向下移動。當兩個模組修改同一個檔案、遊戲資料或程式碼時，優先採用較後修改的版本。修改後的內容會在重新啟動後生效。",
     [UI_MENU_MODS_NONE] = "目前還沒有模組。將一個模組解壓縮到「模組」資料夾中，每個模組都應放在一個獨立的資料夾裡，並且該資料夾中應包含其「romfs」資料夾，然後重新啟動遊戲。TKMM 也可以將合併後的模組匯出到該資料夾中。",
     [UI_MENU_MODS_OPEN] = "開啟模組資料夾",
@@ -4164,6 +4166,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_BAD_NAME] = "フォルダー名に | が含まれています。Mod リストは名前の区切りに | を使います。フォルダー名を変えてください。",
     [UI_MENU_MODS_PACKED] = "これは圧縮アーカイブ (.zip、.7z、.rar) で、ゲームは読み込めません。mods フォルダー内の専用フォルダーに展開し、romfs がそのフォルダーの直下に来るようにしてください (mods\\Mod名\\romfs)。その後アーカイブを mods フォルダーの外に移し、ゲームを再起動してください。TKMM の .tkcl ファイルは例外で、そのまま mods に入れます。",
     [UI_MENU_MODS_MERGE_LATER] = "この .tkcl Mod アーカイブはまだマージされていないか、Mod リストが変わりました。次回の起動時にマージします (数分の再ビルド)。それまではオフのままです。",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM はこの Mod を分割して書き出しました (RomfsLiteEX)。次回の起動時に結合します (Mod にコードがある場合は数分の再ビルド)。それまではオフのままです。",
     [UI_MENU_MODS_OTHER_VERSION] = "%u 個のファイルは別のゲームバージョン用のため除外されます。お使いのゲームバージョン用のこの Mod を探してください。",
     [UI_MENU_MODS_UNUSED] = "未使用",
     [UI_MENU_MODS_FPS60] = "60 FPS パッチ",
@@ -6226,6 +6229,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_BAD_NAME] = "폴더 이름에 |가 있습니다. 모드 목록은 이름 구분에 |를 사용합니다. 폴더 이름을 바꾸세요.",
     [UI_MENU_MODS_PACKED] = "압축 아카이브(.zip, .7z, .rar)이며 게임이 읽을 수 없습니다. mods 폴더 안의 별도 폴더에 압축을 풀어 romfs가 그 폴더 바로 아래에 오게 하세요(mods\\모드이름\\romfs). 그런 다음 아카이브를 mods 폴더 밖으로 옮기고 게임을 다시 시작하세요. TKMM .tkcl 파일은 예외로, 그대로 mods에 넣습니다.",
     [UI_MENU_MODS_MERGE_LATER] = "이 .tkcl 모드 아카이브는 아직 병합되지 않았거나 모드 목록이 바뀌었습니다. 다음 실행 시 병합합니다(몇 분간 재빌드). 그때까지 꺼진 상태로 유지됩니다.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM이 이 모드를 여러 부분으로 나누어 내보냈습니다(RomfsLiteEX). 다음 실행 시 합치며, 모드에 코드가 있으면 몇 분간 재빌드합니다. 그때까지 꺼진 상태로 유지됩니다.",
     [UI_MENU_MODS_OTHER_VERSION] = "파일 %u개는 다른 게임 버전용이라 제외됩니다. 사용 중인 게임 버전용 이 모드를 찾으세요.",
     [UI_MENU_MODS_UNUSED] = "사용 안 함",
     [UI_MENU_MODS_FPS60] = "60 FPS 패치",
@@ -8292,6 +8296,8 @@ const char *const text_vi[UI_TEXT_COUNT] = {
                             "game. Tệp .tkcl của TKMM là ngoại lệ: nó được đặt nguyên vào mods.",
     [UI_MENU_MODS_MERGE_LATER] = "Kho mod .tkcl này chưa được gộp, hoặc danh sách mod đã thay đổi. Game sẽ gộp nó khi "
                                  "khởi động lần sau (dựng lại vài phút); đến lúc đó nó vẫn tắt.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM đã xuất mod này thành nhiều phần (RomfsLiteEX). Game sẽ ghép chúng khi khởi "
+                                 "động lần tới, kèm vài phút dựng lại nếu mod có mã; cho đến lúc đó mod vẫn tắt.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u tệp của nó mang phiên bản game khác trong tên. Game chỉ đọc chúng khi có gì đó yêu cầu "
                                    "đúng các tên ấy. Nếu mod không có tác dụng, hãy tìm bản của nó dành cho phiên bản game "
                                    "của bạn.",

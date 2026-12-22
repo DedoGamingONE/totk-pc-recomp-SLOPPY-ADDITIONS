@@ -335,6 +335,9 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_MERGE_LATER] = "Este archivo de mod .tkcl aún no está combinado, o la lista de mods cambió. El "
                                  "juego lo combina en el próximo inicio (con una reconstrucción de unos minutos); "
                                  "hasta entonces queda desactivado.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM exportó este mod en partes (RomfsLiteEX). El juego las unirá la próxima vez "
+                                 "que se inicie, con una recompilación de unos minutos si el mod tiene código; "
+                                 "hasta entonces sigue desactivado.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u de sus archivos son para otra versión del juego y se omiten. Busca una versión "
                                    "de este mod para tu versión del juego.",
     [UI_MENU_MODS_UNUSED] = "sin usar",
@@ -2567,6 +2570,9 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_MERGE_LATER] = "Questo archivio mod .tkcl non è ancora unito, oppure l'elenco delle mod è cambiato. "
                                  "Il gioco lo unisce al prossimo avvio (con una ricostruzione di qualche minuto); "
                                  "fino ad allora resta disattivato.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM ha esportato questa mod in parti (RomfsLiteEX). Il gioco le unirà al "
+                                 "prossimo avvio, con una ricompilazione di qualche minuto se la mod contiene "
+                                 "codice; fino ad allora resta disattivata.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u dei suoi file sono fatti per un'altra versione del gioco e vengono esclusi. "
                                    "Cerca una versione di questa mod fatta per la tua versione del gioco.",
     [UI_MENU_MODS_UNUSED] = "non usato",
@@ -4811,6 +4817,9 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_MERGE_LATER] = "Dit .tkcl-modarchief is nog niet samengevoegd, of de modlijst is gewijzigd. Het "
                                  "spel voegt het samen bij de volgende start (met een herbouw van enkele minuten); "
                                  "tot dan blijft het uit.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM heeft deze mod in delen geëxporteerd (RomfsLiteEX). Het spel voegt ze samen "
+                                 "bij de volgende start, met een herbouw van een paar minuten als de mod code "
+                                 "bevat; tot dan blijft hij uit.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u van zijn bestanden zijn gemaakt voor een andere spelversie en worden "
                                    "weggelaten. Zoek een versie van deze mod voor jouw spelversie.",
     [UI_MENU_MODS_UNUSED] = "niet gebruikt",

@@ -298,6 +298,9 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_MERGE_LATER] = "Этот архив мода .tkcl ещё не объединён, или изменился список модов. Игра объединит "
                                  "его при следующем запуске (с пересборкой на несколько минут); до тех пор он "
                                  "выключен.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM экспортировал этот мод частями (RomfsLiteEX). Игра объединит их при "
+                                 "следующем запуске; если в моде есть код, пересборка займёт несколько минут. До "
+                                 "этого мод остаётся выключенным.",
     [UI_MENU_MODS_OTHER_VERSION] = "Файлов с другой версией игры в имени: %u. Игра читает их, только когда что-то "
                                    "запрашивает эти имена. Если мод не работает, поищите его версию для вашей версии "
                                    "игры.",
@@ -2087,6 +2090,9 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
                             "mods como está.",
     [UI_MENU_MODS_MERGE_LATER] = "Este arquivo de mod .tkcl ainda não foi mesclado, ou a lista de mods mudou. O jogo "
                                  "o mescla na próxima vez que iniciar (com uma recompilação de alguns minutos); até "
+                                 "lá ele fica desligado.",
+    [UI_MENU_MODS_PARTS_LATER] = "O TKMM exportou este mod em partes (RomfsLiteEX). O jogo as junta na próxima vez "
+                                 "que iniciar, com uma recompilação de alguns minutos se o mod tiver código; até "
                                  "lá ele fica desligado.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u dos seus arquivos trazem outra versão do jogo no nome. O jogo só os lê quando algo "
                                    "pede esses nomes. Se o mod não fizer nada, procure uma versão dele feita para a sua "
@@ -4407,6 +4413,9 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_MERGE_LATER] = "Dieses .tkcl-Mod-Archiv ist noch nicht zusammengeführt, oder die Mod-Liste hat sich "
                                  "geändert. Das Spiel führt es beim nächsten Start zusammen (mit einem Neubau von "
                                  "einigen Minuten); bis dahin bleibt es aus.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM hat diese Mod in Teilen exportiert (RomfsLiteEX). Das Spiel fügt sie beim "
+                                 "nächsten Start zusammen und baut sich einige Minuten lang neu, wenn die Mod Code "
+                                 "enthält; bis dahin bleibt sie aus.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u seiner Dateien sind für eine andere Spielversion gemacht und werden ausgelassen. Suchen Sie eine Version dieses Mods für Ihre Spielversion.",
     [UI_MENU_MODS_UNUSED] = "nicht verwendet",
     [UI_MENU_MODS_FPS60] = "60-FPS-Patch",
@@ -6633,6 +6642,9 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_MERGE_LATER] = "Cette archive de mod .tkcl n'est pas encore fusionnée, ou la liste des mods a "
                                  "changé. Le jeu la fusionne à son prochain démarrage (avec une reconstruction de "
                                  "quelques minutes) ; d'ici là, elle reste désactivée.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM a exporté ce mod en plusieurs parties (RomfsLiteEX). Le jeu les réunira au "
+                                 "prochain démarrage, avec une recompilation de quelques minutes si le mod "
+                                 "contient du code ; il reste désactivé d'ici là.",
     [UI_MENU_MODS_OTHER_VERSION] = "%u de ses fichiers sont faits pour une autre version du jeu et sont ignorés. "
                                    "Cherchez une version de ce mod faite pour votre version du jeu.",
     [UI_MENU_MODS_UNUSED] = "non utilisé",
