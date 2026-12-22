@@ -160,7 +160,8 @@ The latest setup includes the features below. Each dated entry records what chan
   the inventory brings your own outfit back. Off by default (`armor_preview`).
 - **Armor sets and costumes:** putting a saved set, a set row or an automatic outfit on over a costume that fills all
   three slots now takes the costume off, and putting a costume on empties the other two slots, as the game's own
-  inventory does.
+  inventory does. An automatic costume comes off again when the Depths or the night end, and *Previous
+  outfit* also brings back a slot that was empty.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
 - **Autobuild crash guard on 1.4.3:** the check that keeps the preview of a blueprint holding an actor, such as

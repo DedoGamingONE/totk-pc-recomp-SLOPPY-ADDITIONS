@@ -315,6 +315,14 @@ static _Alignas(16) uint8_t scratch[0x100];   // guest addresses are host addres
 static struct { int active, frames, settle, pins, want[ARMOR_PARTS], need[ARMOR_PARTS]; } job;
 static char back[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the last change (armor_sets_hotkey back)
 static int have_back;
+static struct {
+    int in, set;                          // the situation in force (settled; ARMOR_AUTO_NEVER none), the set put on for it
+    int seen;                             // the situation last read, waiting to hold AUTO_HOLD_NS
+    int landing;                          // the set is going on: `after` is read once it has landed
+    uint64_t since;                       // when `seen` was first read
+    char before[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the first set put on
+    char after[ARMOR_PARTS][ARMOR_ACTOR];    // what the set left on, read from the game: a costume empties other parts
+} place = {.in = ARMOR_AUTO_NEVER, .set = -1, .seen = ARMOR_AUTO_NEVER};
 
 #define SCRATCH ((uint64_t)(uintptr_t)scratch)
 
@@ -421,15 +429,16 @@ static int reread(Cpu *c, const Ctx *x, int part) {
 // Costumes follow the inventory's own rule: a costume leaves the other two parts empty in GameData, and any other piece
 // takes a worn costume off.
 //
-// Puts the named pieces on ("" leaves a part as it is); the outfit before becomes the one "back" returns to. 1 when
-// anything changed.
-static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], const char *what) {
+// Puts the named pieces on; the outfit before becomes the one "back" returns to. A part named "" stays as it is, or is
+// taken off when the names are a whole outfit to return to (whole). 1 when anything changed.
+static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
+                const char *what) {
     char before[ARMOR_PARTS][ARMOR_ACTOR];
     look(c, x, 1);
     plat_mutex_lock(&lock);
     memcpy(before, state.worn, sizeof before);
     plat_mutex_unlock(&lock);
-    int change = 0, worn = 0, only = 0;
+    int worn = 0, only = 0, needs = 0;
     int32_t at[ARMOR_PARTS] = {-1, -1, -1};
     for (int p = 0; p < ARMOR_PARTS; p++) {
         job.need[p] = 0;
@@ -437,23 +446,31 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
         if (!worn_index(c, x, p, &cur)) continue;
         at[p] = cur;
         if (cur >= 0) worn++, only = p;
-        if (!names[p][0]) continue;
-        int want = entry && entry[p] >= 0 && entry[p] < list_len && !strcmp(list[entry[p]], names[p]) ? entry[p] : list_find(names[p]);
-        if (want < 0) {
-            rt_log("armor sets: %s is not in the inventory; that part stays", names[p]);
-        } else if (want != cur) {
-            put_index(c, x, p, want);
-            job.need[p] = 1, job.want[p] = want, change = 1;
+        int want = -1;
+        if (!names[p][0]) {
+            if (!whole) continue;
+        } else {
+            want = entry && entry[p] >= 0 && entry[p] < list_len && !strcmp(list[entry[p]], names[p]) ? entry[p] : list_find(names[p]);
+            if (want < 0) {
+                rt_log("armor sets: %s is not in the inventory; that part stays", names[p]);
+                continue;
+            }
         }
+        if (want != cur) job.need[p] = 1, job.want[p] = want, needs++;
     }
+    int change = needs > 0;
     job.settle = 0;
-    if (change && worn == 1 && reread(c, x, only)) {   // a costume comes off: every part is dressed anew
+    // A costume comes off: every part is dressed anew. Asked before the writes, since a costume whose own slot was
+    // written is no longer told from another piece.
+    if (change && needs < ARMOR_PARTS && worn == 1 && reread(c, x, only)) {
         rt_log("armor sets: %s is a costume and comes off", before[only]);
-        if (!job.need[only]) at[only] = -1, put_index(c, x, only, -1);
+        if (!job.need[only]) at[only] = -1;
         for (int p = 0; p < ARMOR_PARTS; p++)
             if (!job.need[p]) job.need[p] = 1, job.want[p] = at[p];
         job.settle = SETTLE_FRAMES;   // its pieces land before the others go on over them
     }
+    for (int p = 0; p < ARMOR_PARTS; p++)
+        if (job.need[p]) put_index(c, x, p, job.want[p]);
     job.active = change, job.frames = 0;
     if (change) {
         memcpy(back, before, sizeof back);
@@ -463,6 +480,15 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
     rt_log("armor sets: %s %s", what, change ? "put on" : "already worn (or not in the inventory)");
     atomic_store(&shown_ns, plat_now_ns());
     return change;
+}
+
+// What Link wears now is what the situation's set left on (place_step compares with it when the situation ends).
+static void place_landed(void) {
+    if (!place.landing) return;
+    place.landing = 0;
+    plat_mutex_lock(&lock);
+    memcpy(place.after, state.worn, sizeof place.after);
+    plat_mutex_unlock(&lock);
 }
 
 // Each queued write is applied once the game took it.
@@ -492,18 +518,19 @@ static void job_step(Cpu *c, const Ctx *x) {
     job.active = left;
     if (left) return;
     look(c, x, 0);
+    place_landed();
     if (job.pins) armor_preview_unpin();   // they are worn now; until here they kept the inventory's Link dressed
     job.pins = 0;
 }
 
-static void wear_set(Cpu *c, const Ctx *x, int d) {
+static int wear_set(Cpu *c, const Ctx *x, int d) {
     char names[ARMOR_PARTS][ARMOR_ACTOR], what[32];
     plat_mutex_lock(&lock);
     memcpy(names, state.sets[d].set.actor, sizeof names);
     state.last = d;
     plat_mutex_unlock(&lock);
     snprintf(what, sizeof what, "set %d", d + 1);
-    wear(c, x, names, NULL, what);
+    return wear(c, x, names, NULL, 0, what);
 }
 
 // The pieces pinned in the inventory, the very copies: a dye belongs to one copy.
@@ -513,7 +540,7 @@ static void wear_pins(Cpu *c, const Ctx *x) {
     char names[ARMOR_PARTS][ARMOR_ACTOR];
     int entry[ARMOR_PARTS];
     for (int p = 0; p < ARMOR_PARTS; p++) memcpy(names[p], pin[p].actor, ARMOR_ACTOR), entry[p] = pin[p].entry;
-    job.pins = wear(c, x, names, entry, "pinned pieces");
+    job.pins = wear(c, x, names, entry, 0, "pinned pieces");
     if (!job.pins) armor_preview_unpin();
 }
 
@@ -590,14 +617,6 @@ static int day_seconds(void) {
     memcpy(&s, (void *)(uintptr_t)(tm + 0x28), 4);
     return s >= 0 && s < 86400.f ? (int)s : -1;
 }
-
-static struct {
-    int in, set;                          // the situation in force (settled; ARMOR_AUTO_NEVER none), the set put on for it
-    int seen;                             // the situation last read, waiting to hold AUTO_HOLD_NS
-    uint64_t since;                       // when `seen` was first read
-    char before[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the first set put on
-    char after[ARMOR_PARTS][ARMOR_ACTOR];    // what the set left on: its pieces Link has, the other parts as they were
-} place = {.in = ARMOR_AUTO_NEVER, .set = -1, .seen = ARMOR_AUTO_NEVER};
 
 static int auto_set(int when) {
     int d = -1;
@@ -686,20 +705,14 @@ static void place_step(Cpu *c, const Ctx *x) {
         }
         rt_log("armor sets: %s begins%s", situation_name(now), was != ARMOR_AUTO_NEVER ? " (after another)" : "");
         if (d >= 0 && d != place.set) {
-            look(c, x, 1);
-            plat_mutex_lock(&lock);
-            for (int p = 0; p < ARMOR_PARTS; p++) {
-                const char *piece = state.sets[d].set.actor[p];
-                snprintf(place.after[p], ARMOR_ACTOR, "%s", piece[0] && list_find(piece) >= 0 ? piece : state.worn[p]);
-            }
-            plat_mutex_unlock(&lock);
-            wear_set(c, x, d);
+            place.landing = 1;
+            if (!wear_set(c, x, d)) place_landed();   // nothing to land
         }
         place.set = d;
     } else if (place.set >= 0) {
         // back to the outfit before, unless the player changed clothes since
         rt_log("armor sets: %s ended%s", situation_name(was), changed ? "; the outfit was changed meanwhile and stays" : "");
-        if (!changed) wear(c, x, place.before, NULL, "the outfit before");
+        if (!changed) wear(c, x, place.before, NULL, 1, "the outfit before");
         place.set = -1;
     }
 }
@@ -784,25 +797,33 @@ static void host_frame(Cpu *c) {
             // GameData answers on the title screen too, with no outfit: the inventory is read once a save is loaded
             if (refresh && frame_step_world_us() < 0) atomic_store(&want_refresh, 1);
             else if (refresh) look(c, &x, 1);
-            if (apply_row && frame_step_world_us() >= 0) wear(c, &x, row, NULL, "inventory row");
+            if (apply_row && frame_step_world_us() >= 0) wear(c, &x, row, NULL, 0, "inventory row");
             else if (pins && frame_step_world_us() >= 0) wear_pins(c, &x);
             else if (save_d >= 0) save_set(c, &x, save_d);
-            if (wear_d >= 0) wear_set(c, &x, wear_d);
-            if (next) {
+            // One change at a time: the next one compares with what Link wears, which is only known once this one landed.
+            if (wear_d >= 0) {
+                if (job.active) atomic_store(&want_wear, wear_d);
+                else wear_set(c, &x, wear_d);
+            }
+            if (next && job.active) {
+                atomic_store(&want_next, 1);
+            } else if (next) {
                 int d = next_set();
                 if (d >= 0) wear_set(c, &x, d);
                 else menu_toast(UI_MENU_ARMOR_NONE_SAVED, 2500);
             }
-            if (go_back) {
+            if (go_back && job.active) {
+                atomic_store(&want_back, 1);
+            } else if (go_back) {
                 if (have_back) {
                     char to[ARMOR_PARTS][ARMOR_ACTOR];
                     memcpy(to, back, sizeof to);
-                    wear(c, &x, to, NULL, "the outfit before");
+                    wear(c, &x, to, NULL, 1, "the outfit before");
                 } else {
                     menu_toast(UI_MENU_ARMOR_BACK_NONE, 2500);
                 }
             }
-            if (places) place_step(c, &x);
+            if (places && !job.active) place_step(c, &x);
         }
     } else {
         if (next || go_back || wear_d >= 0 || save_d >= 0) rt_log("armor sets: no save is loaded; the request is dropped");
