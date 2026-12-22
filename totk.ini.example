@@ -1416,6 +1416,13 @@
 # first_person_key = none
 # first_person_pad = none
 
+# Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad
+# combo. It does no damage by itself and he gets up on his own. The key is a key name of the bind_ lines; none by
+# default. The combo is none, l+r+west or zl+zr+west; the game does not see its buttons while they are held
+# together. Both change while the game runs; the Keybinds tab sets them.
+# ragdoll_key = none
+# ragdoll_pad = none
+
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
 # fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). 0 turns all of them off, whatever their own lines
 # say, and keeps those lines for when it is 1 again. Default: 1.

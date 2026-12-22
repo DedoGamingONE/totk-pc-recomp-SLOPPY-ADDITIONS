@@ -187,6 +187,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_KEEP_PLAYER_VISIBLE", "player link zelda fade transparent see-through camera close wall visible"},
         {"TOTK_FIRST_PERSON", "first person fpv pov"},
         {"FIRST_PERSON_KEY#0", "first person fpv pov key hotkey toggle"},
+        {"RAGDOLL_KEY#0", "ragdoll rag doll limp fall tumble flop trip silly key hotkey button"},
         {"TOTK_FREECAM_PATCH", "photo mode free camera freecam screenshot drone"},
         {"TOTK_FREECAM_HIDE_HUD", "hide hud photo mode clean screenshot"},
         {"TOTK_DOF_ENABLE", "depth of field dof bokeh blur photo"},
