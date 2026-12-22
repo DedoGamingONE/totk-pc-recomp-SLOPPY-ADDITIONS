@@ -37,6 +37,7 @@ HARNESS = r"""
 #include "ui_text_user.h"
 
 static char g_exe[1024], g_menu_lang[32];
+static void seen_text(void *want, const char *text) { if (*(const char **)want && !strcmp(*(const char **)want, text)) *(const char **)want = NULL; }
 static unsigned g_cfg_version = 1;
 const char rt_port_label[] = "9.9.9";
 const char *cfg_value(const char *name) { return !strcmp(name, "TOTK_MENU_LANG") ? g_menu_lang : NULL; }
@@ -136,6 +137,9 @@ int main(int argc, char **argv) {
     const UiUserLang *sv = ui_text_user_find("sv");
     CHECK(sv && sv->shipped && !strcmp(sv->translators, "Shipped Person") && !strcmp(ui_text_in("sv", UI_MENU_TITLE), "Inst"),
           "a shipped file is read");
+    const char *who = "Jan Kowalski";
+    ui_text_visit("pl", seen_text, &who);
+    CHECK(!who, "the font builder is given the credits too");
 
     strcpy(g_menu_lang, "pl"), g_cfg_version++;
     CHECK(!strcmp(menu_text_lang(), "pl") && !strcmp(menu_text(UI_MENU_TITLE), "Ustawienia"), "the menu follows pl");

@@ -2759,7 +2759,8 @@ static void rows_translations() {
         int k = snprintf(desc, sizeof desc, menu_text(UI_MENU_TRANSLATION_ROW_DESC),
                          *u->translators ? u->translators : "?", u->file);
         if (*u->discord && k > 0 && k < (int)sizeof desc) snprintf(desc + k, sizeof desc - k, " (Discord: %s)", u->discord);
-        opt_text_row(id, u->name, value, u->skipped ? note : nullptr, desc, false);
+        // A file with credits alone names the people behind a built-in language: it has no texts to count.
+        opt_text_row(id, u->name, u->strings ? value : nullptr, u->skipped ? note : nullptr, desc, false);
     }
     char path[PLAT_PATH_MAX];
     if (opt_button("##lang_export", UI_MENU_TRANSLATION_EXPORT, UI_MENU_TRANSLATION_EXPORT_DESC,

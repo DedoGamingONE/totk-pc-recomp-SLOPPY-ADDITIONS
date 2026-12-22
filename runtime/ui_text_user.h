@@ -23,7 +23,7 @@ const UiUserLang *ui_text_user_at(int i);
 const UiUserLang *ui_text_user_find(const char *code);
 // The file text for id in lang, NULL when no file gives one.
 const char *ui_text_user_get(const char *lang, UiTextId id);
-// Calls visit(ctx, text) for every file string of lang (the menu font builder).
+// Calls visit(ctx, text) for every file string of lang and its name and credits (the menu font builder).
 void ui_text_user_visit(const char *lang, void (*visit)(void *ctx, const char *text), void *ctx);
 // Reads the folder again. The old tables stay allocated: another thread may still hold one of their strings.
 void ui_text_user_reload(void);

@@ -187,7 +187,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Menu translations:** everything new is translated in eleven languages, and the Autobuild and free camera pages
   were corrected; several rows there had been translated without their context.
 - **Better Simplified Chinese:** over 700 menu texts were rewritten in natural Chinese. Many had been translated word by
-  word and said the wrong thing.
+  word and said the wrong thing. Thanks to 咕咕嘎嘎呀 for the polished translation; the menu credits them.
 - **Autobuild crash guard on 1.4.3:** the check that keeps the preview of a blueprint holding an actor, such as
   Ganondorf, from crashing on 1.2.1 now covers the same code in 1.4.3 (`autobuild_guard`).
 - **Steady detail under load is now Steady resolution under load:** the old name and text said it kept model and texture
