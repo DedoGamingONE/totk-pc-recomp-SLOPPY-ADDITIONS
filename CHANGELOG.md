@@ -82,6 +82,8 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **Soft shadows and contact shadows change at once:** both sliders under *F1 › Graphics › Lighting* now work while you
+  play, without a restart (`pcss`, `contact_shadows`).
 - **Window mode:** *F1 › Graphics › Display* now offers Windowed, Borderless fullscreen and Exclusive fullscreen in
   place of the Fullscreen switch, which was always borderless. Exclusive fullscreen (`fullscreen = exclusive`) takes
   over the screen while the game is in front and gives it back on Alt+Tab; where the driver refuses, the window stays
