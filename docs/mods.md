@@ -202,6 +202,27 @@ The desktop build keeps the installation path in `recomp-install.txt` beside its
 while TKMM is closed to switch installs. Keep local edits outside `mods\TKMM-Recomp` because each successful
 export replaces the previous export. The exporter refuses to overwrite a folder without its ownership marker.
 
+### TKMM merges in parts (RomfsLiteEX)
+
+For a big profile, such as one with ZGW, TKMM writes the merged game files as `RomfsLiteEX\TKMM001`, `TKMM002`, … instead
+of one `romfs` folder. Put that export into a folder of its own in `mods`, with its `exefs` and `cheats`:
+
+```
+mods\
+  My TKMM merge\
+    RomfsLiteEX\
+    exefs\
+```
+
+The setup joins the parts into `romfs` at the next start, before anything else reads the mod, then builds the mod's code
+in as usual. The files are moved, not copied, so this takes seconds and no extra disk space. The export in `mods` changes:
+keep TKMM's own copy, or export again. UltraCam and WiiXLaunch, which TKMM adds to such an export and the port cannot run,
+go to a `switch-only` folder in the mod. ZGW can be part of the merge; it needs no `.tkcl` of its own.
+
+To update, export again into the same folder: the new parts replace the `romfs` the setup made from the old ones. A merge
+is made for one game update, so pick yours in TKMM. Do not link `RomfsLiteEX` to a folder elsewhere: the setup refuses to
+move files out of a linked folder.
+
 ### Archive load order
 
 The merge follows the Mods tab order: when two archives change the same game file, the same bytes of game data or the
@@ -433,6 +454,7 @@ keeps its textures at a quarter of the size.
 | Its plugin stays off this time: it started differently from the build. | The plugin redirected other instructions at this start than in the rebuild, for example after the mod was updated in place. | Nothing: the next start runs the rebuild. |
 | This mod patches the game code (exefs) in a way the port cannot apply. | The patch changes code in a form the port cannot build, or bytes the port cannot change at start. The reason follows on the row. | The whole mod stays off. **Use <mod> without its code** under its row leaves that patch file out and uses the rest of the mod. |
 | This .tkcl mod archive has not been merged yet (or the mod list changed). | The setup has not merged the archive yet: its first start, a changed set or order of enabled archives, or `mods_merge = off`. | The setup merges it on the next start; with `mods_merge = off`, set it to `auto` under `[mods]` in `totk.ini`. |
+| TKMM exported this mod in parts (RomfsLiteEX). | The setup has not joined the parts yet, or the last try was stopped. | Start the game again, or use **Rebuild the game now** (see [TKMM merges in parts](#tkmm-merges-in-parts-romfsliteex)). |
 | The folder name contains \|. | The mod list uses `\|` between names. | Rename the folder (or the `.tkcl` file). |
 
 A mod never stops the game from starting. Whatever the port cannot use is left out and shown on the Mods tab.

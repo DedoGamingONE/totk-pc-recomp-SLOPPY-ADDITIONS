@@ -136,6 +136,9 @@ class RecogniseTest(Base):
         self.assertEqual(self.verdict('UltraCam 1.2', 'exefs/subsdk9')[0], 'refused')
         self.assertEqual(self.verdict('Wrap', 'romfs/a', 'readme/WiiXLaunch.txt')[0], 'refused')
         self.assertEqual(self.verdict('Docs', 'readme.txt')[0], 'refused')
+        self.assertEqual(self.verdict('Split', 'RomfsLiteEX/TKMM001/UltraCam/a.ini', 'RomfsLiteEX/TKMM002/a',
+                                      f'exefs/{BID.upper()}.ips')[0], 'ok')   # TKMM's export: the setup joins it
+        self.assertEqual(mods.describe(self.mods / 'Split')['parts'], ['romfs', 'exefs'])
         put(self.mods / 'A.tkcl')
         self.assertEqual(mods.recognise(self.mods / 'A.tkcl', self.inst, '1.2.1')[0], 'ok')
         put(self.mods / 'Proj' / '.tkproj', '{}')

@@ -48,7 +48,7 @@ if os.name == 'nt':
 else:
     winreg = None
 
-from . import ini, merge, presets, screens
+from . import ini, merge, presets, romfslite, screens
 from . import layout as layouts
 from .layout import EXE, SUPPORTED, version_tag
 from .runner import InstallError, Step
@@ -1478,9 +1478,10 @@ def zgw_skin_source(dest):
     except OSError:
         return None
     for p in entries:
-        if (p.is_dir() and p.name != ZGW_SKIN_MOD and p.name not in disabled
-                and (p / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file()):
-            return p.name, p
+        if p.is_dir() and p.name != ZGW_SKIN_MOD and p.name not in disabled:
+            romfs = merge.resolve_folder_romfs(p)   # an export may sit in atmosphere/contents/<title id>
+            if romfs and romfs.name == 'romfs' and (romfs / 'TexToGo' / ZGW_SKIN_FILE).is_file():
+                return p.name, romfs.parent
     prepared = {}
     try:
         for line in merge.stamp_path(dest).read_text(encoding='utf-8', errors='replace').splitlines():
@@ -1635,9 +1636,39 @@ class MergeMods(Step):
                            merge.archives_key(all_inputs, helper_id, locale, options))
 
     def current(self, ctx, record):
+        if self.split_mods(ctx):
+            return False
         return merge.merge_is_current(ctx.dest, merge.discover_tkcl_mods(ctx.dest), merge.tkmerge_id(ctx.layout.tkmerge))
 
+    @staticmethod
+    def split_mods(ctx):
+        # Not a merge: mods_merge = off leaves it on, as the game cannot read the parts at all.
+        return romfslite.split_mods(ctx.dest, merge.read_ini_mods(ctx.dest)[1])
+
+    def join_parts(self, ctx):
+        """Join the switched-on mods TKMM exported in parts (installer/romfslite.py)."""
+        rep, split = ctx.reporter, self.split_mods(ctx)
+        for mod in split:
+            try:
+                result = romfslite.join(
+                    mod, lambda done, total: rep.progress('merge_mods', 'parts', done, total, 'files'),
+                    lambda action, what: retrying(action, rep, what))
+            except (OSError, romfslite.PartsError) as e:
+                raise InstallError('merge.parts_failed', mod=mod.name, detail=str(e)) from None
+            rep.log(f'merge_mods: {mod.name}: joined {result["files"]} files of its RomfsLiteEX parts into romfs '
+                    f'({result["duplicates"]} duplicates left out)')
+            for file, kind in result['skipped']:
+                rep.warning('warn.merge_plugin_filtered', mod=mod.name, file=file, kind=kind)
+        if split:
+            # rebuild.skip names the start that asked for this; a newer export of the same mod must be able to ask again
+            (ctx.dest / 'build-cache' / 'rebuild.skip').unlink(missing_ok=True)
+            # The keys were made from the mods folder as it was: make them again, so this and the later steps (the lift
+            # reads the plugins and patches there) record what the next start will compute.
+            ctx.keys.clear()
+            ctx.plan(ctx.forced)
+
     def run(self, ctx):
+        self.join_parts(ctx)
         rep, dest = ctx.reporter, ctx.dest
         all_inputs = merge.discover_all_tkcl(dest)
         inputs = merge.discover_tkcl_mods(dest)

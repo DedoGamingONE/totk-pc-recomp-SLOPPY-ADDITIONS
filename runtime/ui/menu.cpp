@@ -4509,6 +4509,7 @@ static void tab_mods(float scale) {
         case MOD_EXEFS_OTHER: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_EXEFS_OTHER)); break;
         case MOD_BAD_NAME: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_BAD_NAME)); break;
         case MOD_MERGE_LATER: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_MERGE_LATER)); break;
+        case MOD_PARTS_LATER: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_PARTS_LATER)); break;
         case MOD_PACKED: snprintf(problem, sizeof problem, "%s", menu_text(UI_MENU_MODS_PACKED)); break;
         default: break;
         }
