@@ -417,8 +417,7 @@ overridden at startup. See Mods for the other mod's name. Leave **Extra texture 
 On 1.1.0, the game stores texture offsets in 32 bits. To keep the pool below 4 GiB, the port limits the increase to
 3584 MiB, or 3072 MiB in a build with a recognised ZGW heap policy. ZGW scales the heap by another 13%. On 1.2.1 the
 `pool64` patch set (on by default; the environment variable `TOTK_POOL64_PATCH=0` turns it off) widens those offsets to 64 bits as 1.4.3 has them, and fixes the
-texture memory allocator's size classes for blocks of 4 GiB and more. The increase can then reach 6400 MiB: the
-allocator links its free blocks within 8 GiB. With it off, 1.2.1 keeps the 1.1.0 limit. The limit applies
+texture memory allocator's size classes for blocks of 4 GiB and more. With the patch off, 1.2.1 keeps the 1.1.0 limit. The limit applies
 to both the pack and the manual setting, even with ZGW switched off in that build. If the game
 stalls or textures appear magenta, disable the pack and restart. If the menu is unavailable, close the game and
 move the pack folder out of mods.
@@ -428,12 +427,13 @@ stream into must grow. Such a pack grows it in its own `System/HeapSize/Product.
 the emulators' 8 GB memory option. The port reads that file at startup, applies the limits above and grows the game's
 memory pool by up to twice the applied increase. It serves the game's own heap table with the new sizes (the log says
 `resolution: mod <name> ships a HeapDef with TextureHeap ...`). Nothing needs to be set. For a pack without such a file
-that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 6400 MiB).
+that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 16384 MiB on 1.2.1 and 1.4.3). Set only what the
+pack needs: at 16384 with the 4K pack the game used about 22 GB of RAM and reserved about 43 GB of RAM and page file.
 
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
-(set it back to 0), or game 1.2.1's limit (6400 MiB, or 4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
+(set it back to 0), or game 1.2.1's limit (4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of

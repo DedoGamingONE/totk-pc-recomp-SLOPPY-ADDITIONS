@@ -1717,3 +1717,19 @@ set ragdoll TOTK_RAGDOLL_SITES 0
 site ragdoll main e473b8 39408274 @call:main+472be90 2a0103f4   # ldrb w20, [x19, #0x20] -> host call, mov w20, w1
 site ragdoll main 1d7453c aa1803e0 94a6de59   # mov x0, x24 -> bl page+0xea0
 site ragdoll main 1d74a4c 910003e1 94a6dd19   # mov x1, sp -> bl page+0xeb0
+
+# Texture pool placement inside TextureHeap. On 1.2.1, TexToGo's streaming manager (main+0xad3c70) links each texture
+# object by a signed 32-bit offset in 4-byte units from the manager itself (reach +-8 GiB; 1.4.3 has
+# the same in 8-byte units, +-16 GiB).
+# main+0xeb2994 creates its TextureHeap sub-heap with size 0 (taking all of ゲームグラフィックス), allocates the giant
+# NVN texture memory pool from the bottom (positive alignment), allocates the small CPU-side texture object heap
+# (x20+0x38) after it, and then calls adjust() to return the unused tail to ゲームグラフィックス. Growing TextureHeap past
+# ~7 GiB pushes the texture objects more than 8 GiB above the manager and wraps the 32-bit offset. Sizing the sub-heap
+# explicitly to pool A + pool B + 24 MiB (leaving the rest of ゲームグラフィックス free) and negating the NVN pool's
+# alignment (sead::ExpHeap::tryAlloc reverse direction) places the NVN pool at the top of the sub-heap and keeps the
+# small CPU-side texture objects at the bottom, right next to the manager. The runtime switches the set off unless the
+# growth is past 6400 MiB (runtime/resolution.c texplace_on). Appended last so every set above keeps its
+# number.
+set texplace TOTK_TEXPLACE_PATCH 1
+site texplace main eb29d4 aa1f03e0 a941aeaa 8b0b0140 d2a0300a 8b0a0000   # mov x0, xzr -> ldp x10, x11, [x21, #0x18]; add x0, x10, x11; movz x10, #0x180, lsl #16; add x0, x0, x10 (+24 MiB)
+site texplace main eb2a54 b9405102 b9405102 4b0203e2                    # ldr w2, [x8, #0x50] -> + neg w2, w2 (allocate NVN pool from top of TextureHeap)
