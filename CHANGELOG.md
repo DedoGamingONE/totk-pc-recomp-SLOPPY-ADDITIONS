@@ -89,6 +89,11 @@ The latest setup includes the features below. Each dated entry records what chan
   1.2.1 and 1.4.3, with up to 1024 MiB more on top for mod patches. The 4K pack at 6400 MiB beside ZGW's Zelda patch no
   longer comes up 464 MiB short. Set only what a pack needs: at 16384 with the 4K pack the game uses about 22 GB of RAM
   and reserves about 43 GB of RAM and page file.
+- **Music volume works on the music already playing:** setting it to 0 now silences the music at once. Before, music
+  that had started before you moved the slider could play on as a sound effect. Boss, dragon and stable music and
+  music from mods now follow the Music slider too, and sounds such as a heart refilling, which followed it by mistake,
+  are effects again. A story cutscene's soundtrack is one recording with its effects, so it still follows the SFX
+  slider. Reported by sephiroth86.
 - **Compendium map positions match the game:** a place's coordinates, the ones under the mouse, *Copy coordinates* and
   the Hero's Path now read like the minimap. The height was about 106 too high and north and south were swapped.
   Reported by xthik806.

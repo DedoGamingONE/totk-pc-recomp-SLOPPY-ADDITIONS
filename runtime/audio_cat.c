@@ -3,20 +3,21 @@
 // The audio renderer only sees sample memory, so the category is learned where the game loads its sounds:
 //   - RomFS opens and reads of Sound/Resource/ files (romfs.c romfs_open / romfs_read): the file name gives the
 //     category (BGM_* music, NV_* and *_Vo_* / *Voice* voices, the rest effects);
-//   - zstd decodes of BARS banks (ov_zstd.c decode): each bank entry's AMTA name refines the bank's category;
+//   - zstd decodes of BARS banks (ov_zstd.c decode): each bank entry's own name (AMTA) goes before the bank's category;
 //   - Opus decodes (ov_media.c ov_decode): the decoded PCM inherits the category of the packet it came from.
 // Two tables answer the mixer (audio_mixer.c voice_category):
 //   - DSP-ADPCM coefficient tables, by a hash of their 32 bytes, read from each BWAV channel header. The game copies
 //     these coefficients next to the voice, so a voice's own table names its sound wherever its samples live;
 //   - guest address ranges of loaded or decoded audio, newest first, for PCM voices (Opus output).
-// Everything here runs only while one of the three settings is below 100 (audio_cat_active): at the defaults no table
-// is written or read. A setting moved during play classifies what loads from then on; sounds loaded before (an area's
-// effect banks, a stream opened earlier) are found when their next stream read lands, otherwise they count as effects.
+// The tables are written whatever the settings say, because a sound is loaded once and may play for the rest of the
+// session: the music heard when a slider moves was loaded long before. Only the mixer's lookups wait for a setting
+// below 100 (audio_cat_active).
 #include "audio_cat.h"
 #include "cfg.h"
 #include "host.h"
 #include "platform/platform.h"
 
+#include <ctype.h>
 #include <stdatomic.h>
 #include <string.h>
 #include <strings.h>
@@ -142,18 +143,32 @@ void audio_cat_scan_bwav(const void *data, uint64_t size, int cat) {
     }
 }
 
+// "bgm" as a word of its own: BGM_Camp, Cmn_BGM_Geoglyph, a mod's Epilogue_Bgm.bwav; not a bank of mixed sounds such as
+// Pack_DungeonBoss_Rito_1_VoiceAndBGM or ..._BGMAndDemo, whose entries have names of their own.
+static int has_bgm_word(const char *name) {
+    for (const char *p = name; *p; p++)
+        if (!strncasecmp(p, "bgm", 3) && (p == name || !isalpha((unsigned char)p[-1])) && !isalpha((unsigned char)p[3]))
+            return 1;
+    return 0;
+}
+
+// The category a file's or a bank entry's name gives, UNKNOWN when it says neither music nor voice.
+static int cat_from_name(const char *name) {
+    if (!strncasecmp(name, "nv_", 3) || !strncasecmp(name, "vo_", 3)) return AUDIO_CAT_VOICE;
+    if (has_bgm_word(name)) return AUDIO_CAT_MUSIC;
+    if (ci_str_has(name, "_voice") || ci_str_has(name, "voice_") || ci_str_has(name, "_vo_") ||
+        ci_str_has(name, "shoutvoice") || ci_str_has(name, "shoutmsg"))
+        return AUDIO_CAT_VOICE;
+    return AUDIO_CAT_UNKNOWN;
+}
+
 // Every sound bank and stream of the game is under Sound/Resource/ (Sound/Resource/*.bars.zs, Sound/Resource/Stream/
 // *.bwav); everything else is not audio. Creature and player vocal banks (Bokoblin_Voice0, Player_Voice, *_Vo_*)
 // count as voices, as do the NV_* character voice lines.
 int audio_cat_from_path(const char *path) {
     if (!path || strncmp(path, "Sound/Resource/", 15)) return AUDIO_CAT_UNKNOWN;
-    const char *name = strrchr(path, '/') + 1;
-    if (!strncasecmp(name, "nv_", 3) || !strncasecmp(name, "vo_", 3)) return AUDIO_CAT_VOICE;
-    if (ci_str_has(name, "bgm_")) return AUDIO_CAT_MUSIC;
-    if (ci_str_has(name, "_voice") || ci_str_has(name, "voice_") || ci_str_has(name, "_vo_") ||
-        ci_str_has(name, "shoutvoice") || ci_str_has(name, "shoutmsg"))
-        return AUDIO_CAT_VOICE;
-    return AUDIO_CAT_SFX;
+    int cat = cat_from_name(strrchr(path, '/') + 1);
+    return cat != AUDIO_CAT_UNKNOWN ? cat : AUDIO_CAT_SFX;
 }
 
 void audio_cat_tag_range(uint64_t addr, uint64_t size, int cat) {
@@ -197,9 +212,20 @@ int audio_cat_lookup(uint64_t addr) {
     return cat;
 }
 
-// BARS: "BARS", entry count at 0x0C, then count CRC32 name hashes and count (AMTA offset, BWAV offset) pairs. The AMTA
-// block holds the entry's name; music and voice names inside an effects bank (a boss bank with its BGM) get their own
-// category. ADPCM entries register their coefficients; other entries tag their bytes.
+// The name of the bank entry whose AMTA block is at `off`: zero-terminated, at the offset stored at 0x24, counted from
+// there. Read exactly: the blocks lie back to back, so a search past the name finds the neighbours' names, and one that
+// stops short misses the names of music, which come after its long marker lists. NULL when it does not fit the bank.
+static const char *amta_name(const uint8_t *bank, uint64_t size, uint32_t off) {
+    if (off >= size || size - off < 0x28 || memcmp(bank + off, "AMTA", 4)) return NULL;
+    uint32_t rel;
+    memcpy(&rel, bank + off + 0x24, 4);
+    uint64_t at = (uint64_t)off + 0x24 + rel;
+    return at < size && memchr(bank + at, 0, size - at) ? (const char *)bank + at : NULL;
+}
+
+// BARS: "BARS", entry count at 0x0C, then count CRC32 name hashes and count (AMTA offset, BWAV offset) pairs. Music and
+// voice names inside an effects bank (a boss bank with its BGM) get their own category; an entry whose name says
+// nothing has the bank's. ADPCM entries register their coefficients; other entries tag their bytes.
 void audio_cat_scan_bars(uint64_t dst, uint64_t size, int fallback_cat) {
     if (!dst || size < 16) return;
     atomic_fetch_add_explicit(&bars_count, 1, memory_order_relaxed);
@@ -215,15 +241,9 @@ void audio_cat_scan_bars(uint64_t dst, uint64_t size, int fallback_cat) {
         memcpy(&bwav_off, pairs + k * 8ull + 4, 4);
         if (bwav_off >= size) continue;
         int cat = fallback_cat != AUDIO_CAT_UNKNOWN ? fallback_cat : AUDIO_CAT_SFX;
-        if (amta_off < size) {
-            uint64_t limit = size - amta_off < 512 ? size - amta_off : 512;
-            const char *a = (const char *)(base + amta_off);
-            for (uint64_t s = 0; s + 4 <= limit; s++) {
-                if (!memcmp(a + s, "BGM_", 4)) { cat = AUDIO_CAT_MUSIC; break; }
-                if (!memcmp(a + s, "Vo_", 3) || !memcmp(a + s, "NV_", 3)) { cat = AUDIO_CAT_VOICE; break; }
-                if (s + 5 <= limit && !memcmp(a + s, "Voice", 5)) { cat = AUDIO_CAT_VOICE; break; }
-            }
-        }
+        const char *name = amta_name(base, size, amta_off);
+        int named = name ? cat_from_name(name) : AUDIO_CAT_UNKNOWN;
+        if (named != AUDIO_CAT_UNKNOWN) cat = named;
         const uint8_t *w = base + bwav_off;
         uint32_t magic = 0;
         uint16_t codec = 0;
