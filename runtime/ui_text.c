@@ -295,7 +295,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_FAILED] = "could not save settings",
     [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, game %s",
 
-    [UI_MENU_FULLSCREEN] = "Fullscreen", [UI_MENU_FULLSCREEN_DESC] = "Fills the screen with the game; F11 toggles it.",
+    [UI_MENU_FULLSCREEN] = "Fullscreen",
+    [UI_MENU_WINDOW_MODE] = "Window mode",
+    [UI_MENU_WINDOW_MODE_DESC] = "Windowed uses the window size below. Borderless fullscreen fills the screen and "
+                                 "switches to other windows quickly. Exclusive fullscreen takes over the screen, which "
+                                 "can help if borderless stutters or lags; it stays borderless where that is not "
+                                 "available. F11 switches between the window and fullscreen.",
+    [UI_MENU_WM_WINDOWED] = "Windowed",
+    [UI_MENU_WM_BORDERLESS] = "Borderless fullscreen",
+    [UI_MENU_WM_EXCLUSIVE] = "Exclusive fullscreen",
     [UI_MENU_WINDOW_SIZE] = "Window size", [UI_MENU_WINDOW_SIZE_DESC] = "Size of the game window when not fullscreen.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Custom",
     [UI_MENU_PRESENT] = "Presentation",

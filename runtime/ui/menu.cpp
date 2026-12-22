@@ -943,7 +943,7 @@ enum { MAX_SIZES = sizeof kSizes / sizeof *kSizes + 1 };
 static void row_window_size(void) {
     // The window size is not used while the game fills the screen, so say that rather than leaving a row that looks live
     // and does nothing when it is stepped.
-    if (!strcmp(cfg_value("TOTK_FULLSCREEN"), "1"))
+    if (gfx_cfg_fullscreen())
         opt_disable_next(UI_MENU_WINDOW_SIZE_FULLSCREEN);
     int sz[MAX_SIZES][2], n = 0, mw = 0, mh = 0, cw = 0, ch = 0;
     int have = gfx_window_monitor_size(&mw, &mh);
@@ -972,7 +972,7 @@ static void row_window_size(void) {
     }
     opt_choice_list("TOTK_WINDOW_SIZE", UI_MENU_WINDOW_SIZE, pv, pn, n, UI_MENU_WINDOW_SIZE_DESC);
     // any other size typed in; gfx_present.c takes 640x360 to 7680x4320
-    if (!strcmp(cfg_value("TOTK_FULLSCREEN"), "1")) opt_disable_next(UI_MENU_WINDOW_SIZE_FULLSCREEN);
+    if (gfx_cfg_fullscreen()) opt_disable_next(UI_MENU_WINDOW_SIZE_FULLSCREEN);
     char typed[24];
     if (opt_typed_row("##window_size_typed", UI_MENU_WINDOW_SIZE_TYPED, UI_MENU_WINDOW_SIZE_TYPED_DESC,
                       cfg_value("TOTK_WINDOW_SIZE"), "x", typed, sizeof typed))
@@ -1474,6 +1474,14 @@ static void row_device_preset(void) {
     }
 }
 
+// "in use: Borderless fullscreen" under Window mode while the display refuses exclusive fullscreen; NULL otherwise.
+static const char *window_mode_note(void) {
+    if (gfx_cfg_fullscreen() != 2 || gfx_window_fullscreen_mode() != 1) return nullptr;
+    static char note[96];
+    snprintf(note, sizeof note, menu_text(UI_MENU_PRESENT_IN_USE), menu_text(UI_MENU_WM_BORDERLESS));
+    return note;
+}
+
 // Display: the window, the output picture and how the game image is fitted to it. What renders the 3D scene is on
 // Image quality, the frame rate on Performance; both are linked here because players look for them here first.
 static void tab_display(float scale) {
@@ -1481,7 +1489,8 @@ static void tab_display(float scale) {
     row_device_preset();
 
     opt_group(UI_MENU_GRP_WINDOW);
-    opt_toggle("TOTK_FULLSCREEN", UI_MENU_FULLSCREEN, UI_MENU_FULLSCREEN_DESC);
+    static const UiTextId window_mode[] = {UI_MENU_WM_WINDOWED, UI_MENU_WM_BORDERLESS, UI_MENU_WM_EXCLUSIVE};
+    opt_choice("TOTK_FULLSCREEN", UI_MENU_WINDOW_MODE, window_mode, 3, UI_MENU_WINDOW_MODE_DESC, window_mode_note());
     row_window_size();
     // in cfg.c's value order (mailbox|fifo|immediate|adaptive): opt_choice pairs names and values by position
     static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_IMMEDIATE,

@@ -1233,7 +1233,7 @@ static const struct { const char *key, *section; } sections[] = {
 #define RESTART 0
 static const CfgMeta metas[] = {
     // Screen
-    {"FULLSCREEN", "0", "0|1", LIVE},
+    {"FULLSCREEN", "0", "0|1|exclusive", LIVE},
     {"WINDOW_SIZE", "1920x1080", NULL, LIVE},
     {"VK_PRESENT", "mailbox", "mailbox|fifo|immediate|adaptive", LIVE},
     {"GPU_INDEX", "", NULL, RESTART},
