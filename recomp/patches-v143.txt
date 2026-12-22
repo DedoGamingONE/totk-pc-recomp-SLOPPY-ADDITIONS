@@ -1750,3 +1750,10 @@ site texclass main 2efb0c ca160129 ca0c0129
 set texplace TOTK_TEXPLACE_PATCH 1
 site texplace main ccc418 aa1f03e0 a941aeaa 8b0b0140 d2a0300a 8b0a0000   # mov x0, xzr -> ldp x10, x11, [x21, #0x18]; add x0, x10, x11; movz x10, #0x180, lsl #16; add x0, x0, x10 (+24 MiB)
 site texplace main ccc498 b9400102 b9400102 4b0203e2                    # ldr w2, [x8] -> + neg w2, w2 (allocate NVN pool from top of TextureHeap)
+
+# Rupee and Poe popups on 1.4.3: the same two calls (of main+0x3ef9a4 here), in main+0x3eaf4c and main+0x2163f04, whose
+# code and registers match 1.2.1. Appended last so every set above keeps its number.
+set hide_rupee_popup TOTK_HIDE_RUPEE_POPUP 0
+site hide_rupee_popup main 3eafd8 94001273 d503201f   # bl 0x3ef9a4 -> nop
+set hide_poe_popup TOTK_HIDE_POE_POPUP 0
+site hide_poe_popup main 2163f74 978a2e8c d503201f   # bl 0x3ef9a4 -> nop
