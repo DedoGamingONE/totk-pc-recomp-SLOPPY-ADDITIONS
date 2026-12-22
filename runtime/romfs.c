@@ -2633,13 +2633,16 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
         if (!f || memcmp(&id, &o->id, sizeof id))
             rt_fatal("RomFS overlay %s is missing or changed since the start check (restart the game)", o->path);
     }
-    // The handle keeps its sound category (audio_cat.c) even while the volume settings are at 100, so a stream opened
-    // before a setting moves is classified by its later reads. A stream may start reading past its header (the
-    // header came with the BARS bank), so the coefficients are taken from the image here.
+    // The handle keeps its sound category (audio_cat.c). A stream may start reading past its header (the header came
+    // with the BARS bank), so the coefficients are taken here, from the mod's file when one replaces the stream.
     int cat = audio_cat_from_path(p);
-    if (cat != AUDIO_CAT_UNKNOWN && !ov && image_map && audio_cat_active()) {
-        Entry e = entry(i);
-        if (e.size >= 0x40) audio_cat_scan_bwav(image_map + e.offset, e.size < 4096 ? e.size : 4096, cat);
+    if (cat != AUDIO_CAT_UNKNOWN && ends_with(p, ".bwav")) {
+        uint8_t head[AUDIO_CAT_BWAV_HEAD];
+        Entry e = ov ? (Entry){0} : entry(i);
+        uint64_t size = ov ? overlays[ov - 1].size : e.size;
+        uint32_t n = size < sizeof head ? (uint32_t)size : (uint32_t)sizeof head;
+        if (!ov && image_map) audio_cat_scan_bwav(image_map + e.offset, n, cat);
+        else if (n && read_at(ov ? f : image, head, n, e.offset) == (int64_t)n) audio_cat_scan_bwav(head, n, cat);
     }
     plat_mutex_lock(&lock);
     for (unsigned j = 1; j < NH; j++)
@@ -2701,7 +2704,7 @@ uint32_t romfs_read(uint64_t *out, uint64_t h, int64_t offset, void *buffer, uin
     *out = done;
     __atomic_add_fetch(&g_read_bytes, done, __ATOMIC_RELAXED);
     uint64_t j = h - ROMFS_HANDLE_BASE;
-    if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done && audio_cat_active()) {
+    if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done) {
         if (offset == 0) audio_cat_scan_bwav(buffer, done, handle_audio_cat[j]);
         audio_cat_tag_range((uint64_t)(uintptr_t)buffer, done, handle_audio_cat[j]);
     }
