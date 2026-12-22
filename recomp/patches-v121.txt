@@ -1320,6 +1320,12 @@ site native_durability main 835f58 b9400901 b9401901 b9000901   # ldr w1, [x8, #
 site native_durability main 836440 b9400901 b9401901 b9000901   # the same, its other caller
 site native_durability main 1b73a14 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: no wear is taken
 
+# Weapon durability multiplier (TOTK_DURABILITY_MULT, the Gameplay row "Weapon durability"; runtime/durability_mult.c):
+# the wear msub becomes a call to page+0xef0, which takes the wear in whole uses from a per-item remainder at 1.5x, 2x,
+# 3x or 5x. After native_durability, which wins on the shared site while it is on; before the m1_wear probe.
+set durability_mult TOTK_DURABILITY_MULT 0
+site durability_mult main 1b73a14 1b09a148 94aee137   # msub w8, w10, w9, w8 -> bl page+0xef0
+
 # M1 durability probe (PLAN-ADDITIONS.md, Phase 3 M1): the wear site calls runtime/m1_wear.c at page+0xf40, logs the
 # registers and runs the original msub. A hidden research switch (TOTK_M1_WEAR=1), off by default, kept for the M10
 # surf-drain hunt. The native durability set above patches the same sites and wins while it is on (first in the file).

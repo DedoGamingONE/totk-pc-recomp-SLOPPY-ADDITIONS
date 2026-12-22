@@ -1398,6 +1398,11 @@
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
 # game runs take effect at once.
 # durability_numbers = 0
+# Weapon durability: weapons, bows and shields wear out this many times slower (1 to 10; the menu slider moves in
+# steps of 0.5) and still break. 1 is the game's wear. Each item keeps the part of a use it has not lost yet, so 1.5
+# takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
+# next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
+# durability_mult = 1
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.

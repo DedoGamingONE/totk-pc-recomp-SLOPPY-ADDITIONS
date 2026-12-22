@@ -3751,16 +3751,20 @@ static void qol_apply(void) {
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
+        {"durability_mult", "TOTK_DURABILITY_MULT"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
         // set stays off whatever the row says
         const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
-        const int set = rt_patch_set(owned[i].set), want = usable && cfg_bool(owned[i].key) ? 1 : 0;
+        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it
+        const bool on = strcmp(owned[i].set, "durability_mult") ? cfg_bool(owned[i].key) != 0
+                                                                 : cfg_double(owned[i].key) > 1.0;
+        const int set = rt_patch_set(owned[i].set), want = usable && on ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);
             applied[i] = want;
@@ -4095,12 +4099,17 @@ static void rows_armor_sets(void) {
     if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
 }
 
-// Gameplay & saves: movement speed and saving (quick save and how many backups are kept). The patch-set tweaks and
+// Gameplay & saves: movement speed, weapon wear and saving (quick save and how many backups are kept). The patch-set tweaks and
 // HUD switches live on Quality of life.
 static void tab_gameplay(float scale) {
     opt_begin("##gameplay", scale);
     opt_group(UI_MENU_GRP_GAMEPLAY);
     opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
+    // Weapon durability (runtime/durability_mult.c): hidden while infinite durability is on, whose set patches the
+    // same site earlier in the table and wins there, and on a table without the set (1.1.0)
+    if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
+        opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
+                   "%g×");   // U+00D7
     opt_group(UI_MENU_GRP_SAVES);
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");

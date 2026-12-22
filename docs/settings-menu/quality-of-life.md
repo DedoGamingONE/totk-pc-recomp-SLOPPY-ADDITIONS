@@ -17,8 +17,8 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | **Convenience** | | | | |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Visual clutter** | | | | |
-| Hide quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1447) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
-| Hide item sparkle | [`hide_item_sparkle`](../../totk.ini.example#L1438) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Hide quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1452) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Hide item sparkle | [`hide_item_sparkle`](../../totk.ini.example#L1443) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
 | **HUD elements** | | | | |
 | Hide clock | [`hud_hide_clock`](../../totk.ini.example#L327) | on/off | 0 | Hide the clock (time of day) in the bottom-right corner. |
 | Hide weather | [`hud_hide_weather`](../../totk.ini.example#L329) | on/off | 0 | Hide the weather forecast icons next to the clock. |
