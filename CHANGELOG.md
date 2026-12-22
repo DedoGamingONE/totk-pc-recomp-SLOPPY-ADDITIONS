@@ -77,6 +77,8 @@ The latest setup includes the features below. Each dated entry records what chan
   tab).
 - **Try on armor in the inventory** before you equip it, pin pieces to build an outfit and equip them all at once
   (Inventory+ tab, off by default).
+- **Arrange the inventory with the mouse:** move and stretch its panels, save layouts and switch between them
+  (Inventory+ tab; the game's own layout is the default).
 - **Weapon durability slider and Free Autobuild:** weapons that wear out up to 10 times slower, and Autobuild without
   Zonaite. Both off by default.
 - **Window mode:** windowed, borderless or exclusive fullscreen (Display tab).
