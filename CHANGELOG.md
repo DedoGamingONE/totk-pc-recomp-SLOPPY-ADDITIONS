@@ -119,6 +119,9 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **TKMM merges work as they are:** put TKMM's export in its own folder in `mods`, also when TKMM splits it into
+  `RomfsLiteEX` parts, as it does with ZGW. The setup joins the parts at the next start and leaves out UltraCam and
+  WiiXLaunch. ZGW no longer has to be a separate `.tkcl` or go through the converter.
 - **A second ZGW in the mods folder no longer switches off ZGW's memory growth.** With `ZGW-1.0.8.tkcl` on and an unpacked
   `ZGW` folder beside it (even switched off), ZGW took the other copy for UltraCam and left the game's memory for textures
   and menus at its normal size, which its own files can fill. The game then started one panic Blood Moon after another.
