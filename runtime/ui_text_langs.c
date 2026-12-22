@@ -105,8 +105,11 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO] = "Фильтрация текстур",
     [UI_MENU_ANISO_DESC] = "Анизотропная фильтрация текстур поверхностей: земля, дороги и стены под острым углом остаются чёткими вдали, а не размываются. Игра: уровень, который запрашивает игра, как на Switch.",
     [UI_MENU_ANISO_GAME] = "Игра",
-    [UI_MENU_LOD_STEADY] = "Стабильная детализация под нагрузкой",
-    [UI_MENU_LOD_STEADY_DESC] = "Пропускает настройку игры, снижающую детализацию моделей и текстур при падении частоты кадров, как эмуляторный мод Disable LOD Quality Reduction. Только для версий игры 1.1.0, 1.2.1 и 1.4.3. На слабых ПК не включайте: там это снижение и держит частоту кадров.",
+    [UI_MENU_LOD_STEADY] = "Постоянное разрешение под нагрузкой",
+    [UI_MENU_LOD_STEADY_DESC] = "Держит 3D-сцену в полном размере: игра не получает ступеней, снижающих разрешение при загруженной "
+                                "видеокарте. Результат тот же, что при выключенном динамическом разрешении. Детализация моделей и "
+                                "текстур не меняется. По эмуляторному моду Disable LOD Quality Reduction. Версии игры 1.1.0, 1.2.1 и "
+                                "1.4.3. На слабых ПК не включайте: там это снижение и держит частоту кадров.",
     [UI_MENU_SHARPNESS] = "Резкость FSR 1",
     [UI_MENU_SHARPNESS_DESC] = "Настройка резкости после применения AMD FSR 1 для масштабирования изображения до размера окна (масштабирование до размера окна); значение 0 отключает эту функцию. Для 3D-сцен, использующих алгоритмы масштабирования (качество изображения), предусмотрена отдельная настройка резкости.",
     [UI_MENU_COLOR] = "Цвет",
@@ -2330,10 +2333,12 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
                            "ângulo raso continuam nítidos ao longe em vez de borrar. Jogo: o nível que o jogo pede, "
                            "como no Switch.",
     [UI_MENU_ANISO_GAME] = "Jogo",
-    [UI_MENU_LOD_STEADY] = "Detalhe estável sob carga",
-    [UI_MENU_LOD_STEADY_DESC] = "Pula a configuração do jogo que reduz o detalhe de modelos e texturas quando a taxa "
-                                "de quadros cai, como faz o mod de emulador Disable LOD Quality Reduction. Só nas "
-                                "versões 1.1.0, 1.2.1 e 1.4.3 do jogo. Deixe desligado em PCs fracos: lá essa redução mantém a taxa de quadros.",
+    [UI_MENU_LOD_STEADY] = "Resolução estável sob carga",
+    [UI_MENU_LOD_STEADY_DESC] = "Mantém a cena 3D no tamanho completo: o jogo não recebe os níveis que reduzem a resolução quando a "
+                                "placa de vídeo está ocupada, o mesmo resultado da resolução dinâmica desligada. O detalhe de "
+                                "modelos e texturas não muda. Baseado no mod de emulador Disable LOD Quality Reduction. Versões "
+                                "1.1.0, 1.2.1 e 1.4.3 do jogo. Deixe desligado em PCs fracos: lá essa redução mantém a taxa de "
+                                "quadros.",
     [UI_MENU_COLOR] = "Cor",
     [UI_MENU_COLOR_PRESET] = "Perfil de cor",
     [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset (SDR) ativa correção automática de cores, brilho difuso, nitidez limitada, FXAA e SMAA alto. Define os controles de gradação abaixo para o perfil em uso (SDR, ou HDR enquanto "
@@ -3824,11 +3829,12 @@ const char *const text_de[UI_TEXT_COUNT] = {
                            "Winkel bis in die Ferne scharf statt zu verschwimmen. Spiel: die Stufe, die das Spiel "
                            "anfordert, wie auf der Switch.",
     [UI_MENU_ANISO_GAME] = "Spiel",
-    [UI_MENU_LOD_STEADY] = "Konstante Details unter Last",
-    [UI_MENU_LOD_STEADY_DESC] = "Überspringt die Vorkehrung des Spiels, Modell- und Texturdetails zu senken, wenn die "
-                                "Bildrate fällt, wie es der Emulator-Mod Disable LOD Quality Reduction tut. "
-                                "Spielversionen 1.1.0, 1.2.1 und 1.4.3. Auf schwachen PCs ausgeschaltet lassen: Dort hält "
-                                "diese Absenkung die Bildrate oben.",
+    [UI_MENU_LOD_STEADY] = "Konstante Auflösung unter Last",
+    [UI_MENU_LOD_STEADY_DESC] = "Hält die 3D-Szene in voller Größe: Das Spiel bekommt keine Stufen, um die Auflösung bei "
+                                "ausgelasteter Grafikkarte zu senken, wie bei ausgeschalteter dynamischer Auflösung. Modell- und "
+                                "Texturdetails bleiben unverändert. Nach dem Emulator-Mod Disable LOD Quality Reduction. "
+                                "Spielversionen 1.1.0, 1.2.1 und 1.4.3. Auf schwachen PCs ausgeschaltet lassen: Dort hält diese "
+                                "Absenkung die Bildrate oben.",
     [UI_MENU_SHARPNESS] = "FSR-1-Schärfe",
     [UI_MENU_SHARPNESS_DESC] = "Schärfung nach der AMD FSR 1-Skalierung, die das Bild an das Fenster anpasst („Skalierung auf das Fenster“ oben); 0 deaktiviert sie. Die 3D-Upscaler (Bildqualität) haben ihre eigene Schärfungsfunktion.",
     [UI_MENU_COLOR] = "Farbe",
@@ -5849,11 +5855,12 @@ const char *const text_fr[UI_TEXT_COUNT] = {
                            "rasant restent nets au loin au lieu de devenir flous. Jeu : le niveau que demande le jeu, "
                            "comme sur la Switch.",
     [UI_MENU_ANISO_GAME] = "Jeu",
-    [UI_MENU_LOD_STEADY] = "Détails stables sous charge",
-    [UI_MENU_LOD_STEADY_DESC] = "Ignore le mécanisme du jeu qui réduit les détails des modèles et des textures quand "
-                                "la fréquence d'images baisse, comme le fait le mod d'émulateur Disable LOD Quality "
-                                "Reduction. Versions 1.1.0, 1.2.1 et 1.4.3 du jeu. Laissez-le désactivé sur les PC peu "
-                                "puissants : cette baisse y maintient la fréquence d'images.",
+    [UI_MENU_LOD_STEADY] = "Résolution stable sous charge",
+    [UI_MENU_LOD_STEADY_DESC] = "Garde la scène 3D à sa taille complète : le jeu ne reçoit aucun palier pour baisser la résolution "
+                                "quand la carte graphique est chargée, comme avec la résolution dynamique désactivée. Les détails "
+                                "des modèles et des textures ne changent pas. D'après le mod d'émulateur Disable LOD Quality "
+                                "Reduction. Versions 1.1.0, 1.2.1 et 1.4.3 du jeu. Laissez-le désactivé sur les PC peu puissants : "
+                                "cette baisse y maintient la fréquence d'images.",
     [UI_MENU_SHARPNESS] = "Netteté FSR 1",
     [UI_MENU_SHARPNESS_DESC] = "Affinement après l’application d’AMD FSR 1, qui redimensionne l’image à la taille de la fenêtre (redimensionnement à la taille de la fenêtre ci-dessus) ; la valeur 0 désactive cet affinement. Les améliorations de la résolution de la scène 3D (qualité de l’image) possèdent leur propre paramètre d’affinement.",
     [UI_MENU_COLOR] = "Couleur",
