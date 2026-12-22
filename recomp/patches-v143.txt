@@ -1695,3 +1695,12 @@ site hide_lens_flare main 68cb38 f94016b7 f94002a9 b2550129 f90002a9 f94016b7   
 # number.
 set travelfreeze TOTK_TRAVEL_FREEZE_FIX 1
 site travelfreeze main d758d8 52806402 52800002   # mov w2, #800 -> mov w2, #0 (time limit in ms)
+
+# Moved menu panels (runtime/ui_layout.c), on 1.2.1 and 1.4.3: nn::ui2d::Pane's Calculate. FORCE is its test for a
+# changed pane (x19 the pane), AFTER the instruction after its call of the matrix function (x21 the context), TREE the
+# matrix function's call in the tree update. The runtime switches the set on while a preset moves a panel. Appended last
+# so every set above keeps its number.
+set ui_layout TOTK_UI_LAYOUT_SITES 0
+site ui_layout main 5930f4 2a491069 94d53313   # orr w9, w3, w9, lsr #4 -> bl page+0xd40
+site ui_layout main 593110 39416268 94d53310   # ldrb w8, [x19, #0x58] -> bl page+0xd50
+site ui_layout main 10d816c 97fffcf3 94a81efd   # bl matrix function -> bl page+0xd60

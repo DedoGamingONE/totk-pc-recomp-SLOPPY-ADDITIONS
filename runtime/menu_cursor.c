@@ -812,6 +812,187 @@ unsigned menu_ui_open_mask(const char *const *names, unsigned n) {
     return sm ? match_open_layouts(sm, names, n, NULL) : 0;
 }
 
+// ---- a layout's panes by name, for a caller that asks all the time (ui_layout.c) ----
+//
+// Going through all screens and a pane tree checks every pointer, and the OS answers some of those checks slowly
+// (mem_guest_readable): milliseconds in all. So a screen and its panes are searched once and remembered. While the
+// manager's list still holds the screen, and the screen the same layout and root, their panes are alive too, and seeing
+// that takes a few plain reads. A new search comes when the screen opens, when its layout is built anew, or, for a
+// layout that is not there, when the list of screens changed. One caller at a time (ui_layout_frame's lock).
+enum { SEEN_LAYOUTS = 40, SEEN_PANES = 96, SCREENS_MAX = 1024 };
+
+static struct {
+    char name[48];
+    uint64_t scr, lyt, root;   // scr 0: not there
+    int open;
+    unsigned looked;           // screens_gen at the last search
+} seen_layout[SEEN_LAYOUTS];
+static struct {
+    int layout;                // index into seen_layout, -1 free
+    char name[UI2D_PANE_NAME_LEN + 1];
+    uint64_t pane;             // 0: the layout has none
+} seen_pane[SEEN_PANES];
+static int seen_layouts, seen_panes;
+static struct { uint64_t scr, lyt; int ok; } screens_was[SCREENS_MAX];   // ok: scr could be read
+static uint64_t screens_sm, screens_arr;
+static int32_t screens_count;
+static unsigned screens_gen;   // goes up when a screen or its layout changed
+
+// The manager and its list without asking the OS: the manager was checked when it was first seen.
+static int screens_now(uint64_t *arr) {
+    uint64_t off = RT_V143 ? (uint64_t)SCREEN_MGR_OFF_143 : (uint64_t)SCREEN_MGR_OFF_121;
+    if (!screens_sm || guest_u64(MOD_MAIN_BASE + off) != screens_sm) return 0;
+    *arr = guest_u64(screens_sm + EUI_SM_SCREENS);
+    int32_t n = (int32_t)guest_u32(screens_sm + EUI_SM_COUNT);
+    return *arr == screens_arr && n == screens_count ? n : 0;
+}
+
+// Starts a look: notes whether the screens or their layouts are others than at the last look.
+void menu_ui_look(void) {
+    init_main_bounds();
+    uint64_t arr;
+    int changed = 0;
+    if (!screens_now(&arr)) {
+        uint64_t sm = get_screen_mgr();
+        int32_t n = sm ? (int32_t)guest_u32(sm + EUI_SM_COUNT) : 0;
+        arr = sm ? guest_u64(sm + EUI_SM_SCREENS) : 0;
+        if (n <= 0 || n > SCREENS_MAX || !guest_ptr_ok(arr, 8ull * (uint64_t)n)) n = 0, sm = 0, arr = 0;
+        if (sm != screens_sm) memset(screens_was, 0, sizeof screens_was);
+        changed = sm != screens_sm || n != screens_count;
+        screens_sm = sm, screens_arr = arr, screens_count = n;
+    }
+    for (int32_t i = 0; i < screens_count; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        if (scr != screens_was[i].scr) {
+            screens_was[i].scr = scr, screens_was[i].lyt = 0;
+            screens_was[i].ok = guest_ptr_ok(scr, EUI_SCR_REQ_BITS + 1);
+            changed = 1;
+        }
+        if (!screens_was[i].ok) continue;
+        uint64_t vtbl = guest_u64(scr), lyt = vtbl >= g_main_begin && vtbl < g_main_end ? guest_u64(scr + EUI_SCR_LAYOUT) : 0;
+        if (lyt != screens_was[i].lyt) screens_was[i].lyt = lyt, changed = 1;
+    }
+    screens_gen += changed;
+}
+
+static void forget_panes(int layout) {
+    for (int i = 0; i < seen_panes; i++)
+        if (seen_pane[i].layout == layout) seen_pane[i].layout = -1;
+}
+
+// The first screen with that layout, open or not; its index in seen_layout.
+static int seen_screen(const char *layout) {
+    int k = 0;
+    while (k < seen_layouts && strcmp(seen_layout[k].name, layout)) k++;
+    int search = k == seen_layouts;
+    if (search) {
+        if (k == SEEN_LAYOUTS) seen_layouts = seen_panes = k = 0;   // names of layouts nobody asks for any more
+        memset(&seen_layout[k], 0, sizeof seen_layout[k]);
+        snprintf(seen_layout[k].name, sizeof seen_layout[k].name, "%s", layout);
+        seen_layouts = k + 1;
+    } else if (!seen_layout[k].scr) {
+        search = seen_layout[k].looked != screens_gen;
+    } else {
+        int32_t i = 0;
+        while (i < screens_count && screens_was[i].scr != seen_layout[k].scr) i++;
+        search = i == screens_count || !screens_was[i].ok || screens_was[i].lyt != seen_layout[k].lyt ||
+                 guest_u64(seen_layout[k].lyt + UI2D_LYT_ROOT) != seen_layout[k].root;
+    }
+    if (search) {
+        forget_panes(k);
+        seen_layout[k].looked = screens_gen;
+        seen_layout[k].scr = seen_layout[k].lyt = seen_layout[k].root = 0;
+        for (int32_t i = 0; i < screens_count; i++) {
+            uint64_t scr = screens_was[i].scr, lyt = screens_was[i].lyt;
+            if (!screens_was[i].ok || !lyt) continue;
+            char nm[48];
+            screen_layout_name(scr, nm, sizeof nm);
+            if (strcmp(nm, layout)) continue;
+            uint64_t root = guest_ptr_ok(lyt, UI2D_LYT_ROOT + 8) ? guest_u64(lyt + UI2D_LYT_ROOT) : 0;
+            if (root) seen_layout[k].scr = scr, seen_layout[k].lyt = lyt, seen_layout[k].root = root;
+            else seen_layout[k].looked = screens_gen - 1;   // still being built: search again at the next look
+            break;
+        }
+    }
+    int open = seen_layout[k].scr && guest_u8(seen_layout[k].scr + EUI_SCR_STATE) == EUI_SCR_STATE_OPEN;
+    if (open && !seen_layout[k].open) forget_panes(k);
+    seen_layout[k].open = open;
+    return k;
+}
+
+uint64_t menu_ui_pane(const char *layout, const char *name) {
+    int k = seen_screen(layout), at = -1;
+    if (!seen_layout[k].scr) return 0;
+    for (int i = 0; i < seen_panes; i++) {
+        if (seen_pane[i].layout == k && !strcmp(seen_pane[i].name, name)) return seen_pane[i].pane;
+        if (seen_pane[i].layout < 0) at = i;
+    }
+    uint64_t pane = find_pane_by_name(seen_layout[k].root, name, 0);
+    if (at < 0 && seen_panes < SEEN_PANES) at = seen_panes++;
+    if (at >= 0) {
+        seen_pane[at].layout = k, seen_pane[at].pane = pane;
+        snprintf(seen_pane[at].name, sizeof seen_pane[at].name, "%s", name);
+    }
+    return pane;
+}
+
+// Grows box (NDC) by every pane under this one that shows something. Only panes without children draw a panel's
+// pictures and texts; N_ panes group others and their size means nothing. C_ panes are the source of a picture made
+// elsewhere, placed around its own middle, and P_Deco pictures are faint patterns that reach far beyond the panel.
+// *budget: panes left to look at.
+static void grow_shown_box(uint64_t pane, const ScreenXform *xf, float box[4], int depth, int *budget) {
+    if (depth > 16 || --*budget < 0 || !guest_ptr_ok(pane, UI2D_PANE_NAME + UI2D_PANE_NAME_LEN)) return;
+    const char *name = (const char *)(uintptr_t)(pane + UI2D_PANE_NAME);
+    if (!memcmp(name, "C_", 2) || !memcmp(name, "P_Deco", 6)) return;
+    uint8_t flags = guest_u8(pane + UI2D_PANE_FLAGS);
+    uint64_t head = pane + UI2D_PANE_CHILDREN, link = guest_u64(head);
+    int alpha = guest_u8(pane + UI2D_PANE_ALPHA);
+    if (!(flags & 1u) || (!alpha && (link == head || flags & 2u))) return;
+    if (link == head) {
+        if (!memcmp(name, "N_", 2)) return;
+        PaneBox b = pane_get_box(pane);
+        float x0, y0, x1, y1;
+        if (!(b.hw > 0) || !(b.hh > 0) || !project_to_ndc(xf, b.cx - b.hw, b.cy - b.hh, &x0, &y0) ||
+            !project_to_ndc(xf, b.cx + b.hw, b.cy + b.hh, &x1, &y1))
+            return;
+        if (x1 <= -1 || x0 >= 1 || y1 <= -1 || y0 >= 1) return;   // the list's other pages wait beside the picture
+        box[0] = fminf(box[0], x0), box[1] = fminf(box[1], y0), box[2] = fmaxf(box[2], x1), box[3] = fmaxf(box[3], y1);
+        return;
+    }
+    for (int seen = 0; link != head && seen < 512; link = guest_u64(link), seen++) {
+        if (!guest_ptr_ok(link, 16)) return;
+        grow_shown_box(link - UI2D_PANE_LINK, xf, box, depth + 1, budget);
+    }
+}
+
+int menu_ui_panel_place(const char *layout, const char *name, float box[4], float unit[2], float origin[2]) {
+    int k = seen_screen(layout);
+    uint64_t scr = seen_layout[k].open ? seen_layout[k].scr : 0;
+    uint64_t pane = scr ? menu_ui_pane(layout, name) : 0;
+    if (!pane || !pane_is_visible(pane)) return 0;
+    ScreenXform xf = read_screen_xform(scr);
+    if (!xf.valid) {   // plain layout space, centre origin
+        float lw = 1920, lh = 1080;
+        screen_layout_dims(scr, &lw, &lh);
+        memset(&xf, 0, sizeof xf);
+        xf.view[0] = xf.view[5] = xf.view[10] = xf.proj[15] = 1;
+        xf.proj[0] = 2 / lw, xf.proj[5] = 2 / lh;
+    }
+    float b[4] = {2, 2, -2, -2}, up[2] = {1, 1}, at[2], to[2];
+    int budget = 6000;
+    grow_shown_box(pane, &xf, b, 0, &budget);
+    if (b[0] >= b[2] || b[1] >= b[3]) return 0;
+    uint64_t parent = guest_u64(pane + UI2D_PANE_PARENT);
+    if (guest_ptr_ok(parent, UI2D_PANE_GLB_MTX + 0x30))
+        up[0] = guest_f32(parent + UI2D_PANE_GLB_MTX), up[1] = guest_f32(parent + UI2D_PANE_GLB_MTX + 0x14);
+    float x = guest_f32(pane + UI2D_PANE_GLB_MTX + 0x0c), y = guest_f32(pane + UI2D_PANE_GLB_MTX + 0x1c);
+    if (!project_to_ndc(&xf, x, y, &at[0], &at[1]) || !project_to_ndc(&xf, x + up[0], y + up[1], &to[0], &to[1])) return 0;
+    box[0] = (b[0] + 1) / 2, box[1] = (1 - b[3]) / 2, box[2] = (b[2] + 1) / 2, box[3] = (1 - b[1]) / 2;
+    unit[0] = (to[0] - at[0]) / 2, unit[1] = (at[1] - to[1]) / 2;
+    origin[0] = (at[0] + 1) / 2, origin[1] = (1 - at[1]) / 2;
+    return 1;
+}
+
 int menu_ui_open(const char *layout) {
     return (int)menu_ui_open_mask(&layout, 1);
 }
