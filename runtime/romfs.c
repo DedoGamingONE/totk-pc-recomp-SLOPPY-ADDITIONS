@@ -50,6 +50,7 @@
 #include "dialogue_hint.h"
 #include "hud_elements.h"
 #include "player_fade.h"
+#include "quick_travel.h"
 #include "scenery.h"
 #include "sha256.h"
 
@@ -1493,6 +1494,16 @@ static void elink_overlay(void) {
     packed_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
 }
 
+// Quick fast travel (quick_travel.c): the events that play before and after a fast travel's load, with shorter waits.
+static void quick_travel_overlay(void) {
+    static const char *const leave[] = {"Event/EventFlow/DmF_SY_WarpIn.110.bfevfl.zs",
+                                        "Event/EventFlow/DmF_SY_WarpIn.bfevfl.zs"};
+    static const char *const arrive[] = {"Event/EventFlow/DmF_SY_WarpOut.bfevfl.zs"};
+    static const char keeps[] = "fast travel keeps the game's length";
+    packed_overlay(leave, 2, quick_travel_build, "travel", "quick fast travel: leaving", keeps);
+    packed_overlay(arrive, 1, quick_travel_build, "travel", "quick fast travel: arriving", keeps);
+}
+
 // Draw Distance: TOTK_DRAW_DISTANCE scales static actor radii in RSDB/ActorInfo.Product.*.rstbl.byml.zs
 // and widens the LOD middle band in Pack/ResidentCommon.pack.zs. The base is the RomFS original
 // (or a mod's pack if it replaces one of them); the dictionary is Pack/ZsDic.pack.zs.
@@ -1901,6 +1912,7 @@ static void overlay_init(void) {
     static const char *const player[] = {"Pack/Actor/Player.pack.zs"};
     packed_overlay(player, 1, player_fade_build, "camera", "player stays visible near the camera",
                    "the player fades near the camera as in the game");
+    quick_travel_overlay();
     draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
