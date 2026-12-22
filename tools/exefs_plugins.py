@@ -1217,7 +1217,8 @@ def run(exe, out, tick_offset, timeout, only):
     for f in out.iterdir():   # an earlier run's record must not pass for this one's
         if f.is_file() and (f.name in ('record.json', 'run.log') or f.suffix == '.img'):
             f.unlink()
-    env = dict(os.environ, TOTK_PLUGIN_TICK_OFFSET=f'{tick_offset:#x}', TOTK_PLUGIN_ONLY=only,
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith('TOTK_MODPATCH_')}
+    env.update(TOTK_PLUGIN_TICK_OFFSET=f'{tick_offset:#x}', TOTK_PLUGIN_ONLY=only,
                TOTK_BACKGROUND_WINDOW='1', TOTK_ASSUME_FOCUS='1')
     try:
         r = subprocess.run([str(exe), '--plugin-init', str(out)], env=env, capture_output=True, text=True,

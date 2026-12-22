@@ -788,7 +788,7 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *
     }
     size_t cap = ZSTD_compressBound(b.n);
     void *z = malloc(cap);
-    size_t zn = z ? ZSTD_compress(z, cap, b.p, b.n, 9) : 0;
+    size_t zn = z ? ZSTD_compress(z, cap, b.p, b.n, 1) : 0;
     free(b.p);
     if (!z || ZSTD_isError(zn)) {
         free(z);
@@ -960,11 +960,13 @@ void res_init(void) {
 }
 
 // DLSS upscaling: textures are sampled for the output's resolution, not the scene's, so their detail survives the
-// scaling: log2(render / output), 0 without a DLSS mode. vk_dlaa.c dlss_mode subtracts 1 more, as NVIDIA's DLSS guide
-// (section 3.5) and AMD's FSR docs ask.
+// scaling: log2(scene / output) of the sizes in effect, 0 for a scene as large as the output or larger. That counts
+// dlaa with render_scale = game too, whose scene is the game's 5/6 of the output (issue 317; it took 0 there before).
+// vk_dlaa.c dlss_mode subtracts 1 more, as NVIDIA's DLSS guide (section 3.5) and AMD's FSR docs ask.
 float res_dlss_lod_bias(void) {
-    decide();
-    return R.dlss_k ? (float)log2(R.dlss_k) : 0.0f;
+    unsigned o[2], s[2];
+    res_sizes(o, s);
+    return s[0] < o[0] ? (float)log2((double)s[0] / o[0]) : 0.0f;
 }
 
 // 16:9 within 1% (1366x768 counts): the shape the game's own layouts and camera are made for.

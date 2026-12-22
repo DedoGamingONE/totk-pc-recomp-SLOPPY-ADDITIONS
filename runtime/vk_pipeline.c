@@ -2902,7 +2902,7 @@ void vk_pipeline_prewarm(void) {
     int cpus = (int)plat_cpu_usable();
     const char *pe = cfg_get("TOTK_PREWARM_XLATE");   // no fixed default: half the CPUs, at most 16, when unset
     int procs = pe && *pe ? atoi(pe) : cpus / 2 > 16 ? 16 : cpus / 2;
-    gfx_shader_prewarm((const uint8_t(*)[32])ids, u, sh, cpus, procs < 1 ? 1 : procs);
+    gfx_shader_prewarm((const uint8_t(*)[32])ids, u, sh, cpus, procs < 1 ? 1 : procs, !vk_cel_enabled());
     // With cel shading off, map cel-shaded fragment shaders to their smooth companions before building vertex output
     // unions and pipelines so the active cel-off pipelines are prewarmed instead of unused cel-shaded ones.
     int matl_on = 0;

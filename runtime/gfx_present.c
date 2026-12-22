@@ -123,9 +123,12 @@ void gfx_window_request_restart(void) {
     gfx_window_request_close();
 }
 
-// TOTK_FULLSCREEN=1: borderless window over the monitor. TOTK_WINDOW_SIZE=<w>x<h>: client area of the window (the
-// swapchain follows the window; the game image is scaled to it).
-int gfx_cfg_fullscreen(void) { return cfg_bool("TOTK_FULLSCREEN"); }
+// TOTK_FULLSCREEN: 0 a window, 1 borderless over the monitor, exclusive: the game owns the monitor (GFX_FS_*).
+// TOTK_WINDOW_SIZE=<w>x<h>: client area of the window (the swapchain follows the window; the game image is scaled to it).
+int gfx_cfg_fullscreen(void) {
+    if (!strcmp(cfg_value("TOTK_FULLSCREEN"), "exclusive")) return GFX_FS_EXCLUSIVE;
+    return cfg_bool("TOTK_FULLSCREEN") ? GFX_FS_BORDERLESS : GFX_FS_WINDOWED;
+}
 
 void gfx_cfg_window_size(int *w, int *h) {
     int x = 0, y = 0;
@@ -181,6 +184,15 @@ static int g_flip_gen[2];          // that blit shows a generated picture: its p
 static volatile int64_t g_shown;   // presents queued since the start (gfx_presents_shown)
 static int g_overlay_on;           // the pair's generated picture laid the menu out: the game's frame draws it again
 static int g_fg_images = -1;       // the swapchain was built with frame generation's extra image (build_swapchain)
+// Exclusive fullscreen: a swapchain made for it exists only while it holds the monitor. Presenting one that does not hold
+// it (Alt+Tab, a refusal) reports it lost on every frame, so then a plain one takes its place, the borderless picture,
+// until the next focus change.
+static int g_fse_active;           // g_sc holds the monitor
+static int g_fse_refused;          // refused or lost at focus message g_sc_focus_seq: not asked again before the next one
+static unsigned g_sc_focus_seq;    // gfx_window_focus_messages() when g_sc was built
+static volatile int32_t g_fs_got = -1;   // GFX_FS_* in effect, -1 before the first swapchain (the menu's note)
+
+int gfx_window_fullscreen_mode(void) { return plat_cas32(&g_fs_got, 0, 0); }
 
 // ---- TOTK_FLIGHT thumbnails (flight.c; g_pl): each present also blits the swapchain image down into slot frame % g_th_n
 // of a host-visible ring. A slot's tag names the frame it holds complete; recording a new frame clears the tag first,
@@ -313,6 +325,7 @@ static void window_settings_live(void) {
     static int started;
     static char present[16];   // the TOTK_VK_PRESENT the swapchain was made with
     static char depth_mode[16];
+    static int fs_mode = -1;   // the TOTK_FULLSCREEN mode last seen
     unsigned v = cfg_version();
     // Every present: Reflex follows the frame limit, and with fps_limit = display the window measures the monitor's
     // rate after the swapchain is made, with no settings change to announce it. Unchanged, it returns at once.
@@ -331,6 +344,12 @@ static void window_settings_live(void) {
     if (!started || strncmp(dm, depth_mode, sizeof depth_mode - 1)) {
         snprintf(depth_mode, sizeof depth_mode, "%s", dm);
         if (started && !g_sc_hdr) plat_xchg32(&g_dirty, 1);
+    }
+    int cur_fs = gfx_cfg_fullscreen();
+    if (!started || cur_fs != fs_mode) {
+        fs_mode = cur_fs;
+        g_fse_refused = 0;
+        if (started) plat_xchg32(&g_dirty, 1);
     }
     // frame_gen switched in the menu: the swapchain is built again with its image count
     if (started && g_fg_images >= 0 && (vk_fg_engine() != VK_FG_OFF) != g_fg_images) plat_xchg32(&g_dirty, 1);
@@ -585,6 +604,12 @@ static void present_mode_created(VkPresentModeKHR got) {
 const char *gfx_window_present_mode(void) { return __atomic_load_n(&g_present_got, __ATOMIC_ACQUIRE); }
 int vk_present_is_immediate(void) { return !strcmp(gfx_window_present_mode(), "immediate"); }
 
+static void exclusive_lost(void) {
+    rt_log("gfx: exclusive fullscreen lost, the window stays borderless until it is in front again");
+    g_fse_active = 0, g_fse_refused = 1;
+    plat_xchg32(&g_dirty, 1);
+}
+
 // Queues the present of the oldest blit vk_present_blit left waiting (g_pl held).
 static void flip_one(void) {
     if (!g_flip_n) return;
@@ -623,6 +648,7 @@ static void flip_one(void) {
     if (c && !generated) latency_note(c, pid ? pid : frame_pid);
     vk_device_fault_report(r);
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) plat_xchg32(&g_dirty, 1);
+    if (r == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT) exclusive_lost();
     __atomic_add_fetch(&g_shown, 1, __ATOMIC_RELAXED);
 }
 
@@ -643,6 +669,12 @@ static void free_capture(void) {
     g_cap_valid = 0;
 }
 
+// Gives the monitor back, on the live swapchain: a retired one can no longer be named in the release.
+static void release_exclusive(VkCtx *c) {
+    if (g_sc && g_fse_active) wsys_fs_exclusive(c->device, g_sc, 0);
+    g_fse_active = 0;
+}
+
 // The queue is idle and g_pl is held. A replacement create retires its oldSwapchain even on failure
 // (VkSwapchainCreateInfoKHR, oldSwapchain), so neither its images nor its handle can be acquired/reused afterwards.
 static void destroy_swapchain_locked(VkCtx *c) {
@@ -654,6 +686,7 @@ static void destroy_swapchain_locked(VkCtx *c) {
         g_sc_img[i] = VK_NULL_HANDLE;
     }
     g_sc_n = 0;
+    release_exclusive(c);
     if (g_sc) vkDestroySwapchainKHR(c->device, g_sc, NULL);
     g_sc = VK_NULL_HANDLE;
     __atomic_store_n(&g_present_got, "", __ATOMIC_RELEASE);
@@ -728,9 +761,19 @@ static int build_swapchain(void) {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV,
         .latencyModeEnable = VK_TRUE
     };
+    int want_fs = gfx_cfg_fullscreen();
+    uint64_t fs_pnext_buf[16];
+    void *base_pnext = (c->has_nv_reflex) ? (void *)&sci : NULL;
+    unsigned focus_seq = gfx_window_focus_messages();
+    if (focus_seq != g_sc_focus_seq) g_fse_refused = 0;
+    g_sc_focus_seq = focus_seq;
+    // Only exclusive fullscreen chains anything: a windowed or borderless swapchain is left to the driver's default
+    void *fs_pnext = want_fs == GFX_FS_EXCLUSIVE && gfx_window_focused() && !g_fse_refused
+                         ? wsys_swapchain_pnext(fs_pnext_buf, sizeof fs_pnext_buf, ext, base_pnext) : base_pnext;
+    release_exclusive(c);
     VkSwapchainCreateInfoKHR ci = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
-        .pNext = (c->has_nv_reflex) ? &sci : NULL,
+        .pNext = fs_pnext,
         .surface = g_surface, .minImageCount = count,
         .imageFormat = sf.format, .imageColorSpace = sf.colorSpace, .imageExtent = ext, .imageArrayLayers = 1,
         .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
@@ -740,6 +783,19 @@ static int build_swapchain(void) {
         .oldSwapchain = old};
     VkSwapchainKHR replacement = VK_NULL_HANDLE;
     VkResult r = vkCreateSwapchainKHR(c->device, &ci, NULL, &replacement);
+    int exclusive = 0;
+    if (fs_pnext != base_pnext) {
+        exclusive = r == VK_SUCCESS && wsys_fs_exclusive(c->device, replacement, 1);
+        if (!exclusive) {   // the borderless swapchain instead
+            if (r != VK_SUCCESS) rt_log("gfx: no swapchain for exclusive fullscreen (%d), the window stays borderless", (int)r);
+            else vkDestroySwapchainKHR(c->device, replacement, NULL);
+            g_fse_refused = 1;
+            destroy_swapchain_locked(c);
+            ci.pNext = base_pnext;
+            ci.oldSwapchain = replacement = VK_NULL_HANDLE;
+            r = vkCreateSwapchainKHR(c->device, &ci, NULL, &replacement);
+        }
+    }
     if (r != VK_SUCCESS) {
         rt_log("gfx: vkCreateSwapchainKHR failed (%d)", (int)r);
         // old was retired by this call. Drop it and retry with oldSwapchain = NULL at the next present, rather
@@ -750,11 +806,14 @@ static int build_swapchain(void) {
     }
     destroy_swapchain_locked(c);
     g_sc = replacement;
+    g_fse_active = exclusive;
     if (!setup_swapchain_images(c, sf.format)) {
         destroy_swapchain_locked(c);
         vk_queue_unlock();
         return 0;
     }
+    plat_xchg32(&g_fs_got, want_fs != GFX_FS_EXCLUSIVE || g_fse_active || wsys_exclusive_shown() ? want_fs
+                                                                                                 : GFX_FS_BORDERLESS);
     g_fg_images = fg_images;
     present_mode_created(ci.presentMode);
     g_sc_fmt = sf.format;
@@ -1157,11 +1216,13 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     plat_rmutex_lock(&g_pl);
     if (pair != 2) flip_locked();
     if (plat_cas32(&g_hold, 0, 0)) goto out;
+    if (gfx_window_focus_messages() != g_sc_focus_seq && gfx_cfg_fullscreen() == GFX_FS_EXCLUSIVE &&
+        (g_fse_active || gfx_window_focused()))
+        plat_xchg32(&g_dirty, 1);   // exclusive fullscreen is given back on Alt+Tab and taken again in front
     if (!g_sc || plat_cas32(&g_dirty, 0, 0)) {
         if (!wsys_minimized() && !create_swapchain() && !g_sc) goto out;
     }
     if (wsys_minimized() || !g_sc) goto out;
-
     unsigned slot = g_frame % FRAMES;
     VkResult fr = vkWaitForFences(c->device, 1, &g_fence[slot], VK_TRUE, 5000000000ull);
     if (fr == VK_TIMEOUT) {
@@ -1175,7 +1236,8 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     __atomic_store_n(&g_src[slot].busy, 0, __ATOMIC_RELEASE);
     uint32_t idx = 0;
     VkResult r = vkAcquireNextImageKHR(c->device, g_sc, 1000000000ull, g_acquire[slot], VK_NULL_HANDLE, &idx);
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) {
+    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT) {
+        if (r == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT) exclusive_lost();
         plat_xchg32(&g_dirty, 1);
         if (!create_swapchain()) goto out;
         r = vkAcquireNextImageKHR(c->device, g_sc, 1000000000ull, g_acquire[slot], VK_NULL_HANDLE, &idx);

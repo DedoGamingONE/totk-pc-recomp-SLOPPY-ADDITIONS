@@ -108,6 +108,7 @@ void frame_step_init(void) {
         step_store(realtime_step ? (float)STEP_FIRST_S : 1.f / 30.f);
     }
     if ((rt_game_version == 143 || rt_game_version == 121) && cloth >= 0) garment_init(step_word);
+    cloth_fixed_init();
     frame_limit_live();   // TOTK_FPS_LIMIT decides the set fps60 from the start
     rt_log("frame rate: present interval %s, %s", rt_patch_enabled(fps60) ? "1..3 (above 30 fps)" : "2..3 (shipping 30 fps)",
            realtime_step ? "real-time step (5-frame average of display intervals, at most 1/15 s)" : "whole-vsync steps");
@@ -224,12 +225,24 @@ static double monitor_locked_hz(int limit) {
     return m;
 }
 
+// Reduce rendering work during a loading fade without changing the saved frame limit.
+static double loading_limit(double hz) {
+    if (!loadtime_active()) return hz;
+    const char *value = cfg_get("TOTK_LOADING_FPS");
+    if (!value) return hz;
+    char *end;
+    long cap = strtol(value, &end, 10);
+    if (*end) return hz;
+    return cap >= LIMIT_MIN_HZ && cap < hz ? cap : hz;
+}
+
 uint64_t frame_step_cap_ns(void) {
     frame_limit_live();
     double hz = limit_hz ? monitor_locked_hz(limit_hz) : gfx_window_refresh_hz();
     if (hz < LIMIT_MIN_HZ * 0.995) hz = 60;   // display rate unknown (no window yet)
     else if (!limit_hz) hz = refresh_cap_hz(hz);   // TOTK_REFRESH_CAP
     if (hz > LIMIT_MAX_HZ) hz = LIMIT_MAX_HZ;
+    hz = loading_limit(hz);
     double sm = slowmo_scale();
     if (sm < 1.0) {
         // Keep dt * sm >= STEP_MIN_S (1/240 s) so slow-mo stays safely above Havok's crash floor at high refresh rates.
@@ -253,6 +266,7 @@ double frame_step_limit_hz(void) {
     double r = hz ? hz : gfx_window_refresh_hz();
     if (r < LIMIT_MIN_HZ) r = 60;
     else if (!hz) r = refresh_cap_hz(r);
+    r = loading_limit(r);
     return !realtime_step && r > 60 ? 60 : r > LIMIT_MAX_HZ ? LIMIT_MAX_HZ : r;
 }
 

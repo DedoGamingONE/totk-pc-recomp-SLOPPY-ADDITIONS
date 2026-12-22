@@ -1266,8 +1266,7 @@ void vk_dlaa_game_present(void) {
     if (!vk_fg_active()) return;
     static const char *const ui[] = {"AppMenuBG_00", "LoadingFade_00", "EventFade_00"};
     static int last = -1;
-    int m = 0;
-    for (int i = 0; i < 3; i++) m |= menu_ui_open(ui[i]) << i;
+    int m = (int)menu_ui_open_mask(ui, 3);
     if (m != last) rt_log("fg: screens open: %s%s%s%s", m & 1 ? "menu background (map, pause menu) " : "", m & 2 ? "loading fade " : "",
                           m & 4 ? "event fade" : "", m ? "" : "none (frame generation may run)");
     last = m;
@@ -2198,6 +2197,14 @@ void vk_dlaa_frame(void) {
 static const uint64_t FXAA_FS[] = {0xf450003ebeb3dc52ull, 0x0a12f4bc2a9a4fbeull, 0x5c43ae18948d52cbull,
                                    0xaad42238801d31d8ull, 0xde20aef90fea4ce6ull, 0x755964e8dce7f34dull,
                                    0xba11c29f17450462ull, 0xc3c02a4760bf4aeaull};
+// Below native (a scene smaller than the output: a DLSS or FSR mode, or the game's own 5/6) the game runs its FXAA at
+// the scene size before the scaling pass, with another fragment shader: the tonemap (38c57aecdb73d1b8) writes a
+// scratch target of the scene's size and this FXAA draws it anti-aliased back into the light target, without depth.
+// The upscaler then read that light target, so DLSS and FSR got a picture the FXAA had already smoothed and their
+// output stayed soft (issue 317: at DLSS Quality, 2560x1440, the FXAA halved the picture's Laplacian variance and
+// changed 4-6 % of its pixels, all on edges, on 1.2.1 and 1.4.3 alike), and fxaa = 0 never found it. These are its
+// hashes, the same on 1.2.1 and 1.4.3: the stock translator with every patch to 0018, then with zero_locals.
+static const uint64_t FXAA_SCENE_FS[] = {0x74315e0de33fa4ecull, 0x626b8ed8812e3f83ull};
 // The draw on the scene target with fragment shader a0fd34391f2af811 (9d065204aac9766b with patch 0017) samples the
 // scene target and writes it in place, which reads like the FXAA's first pass copying it onto itself, but on 1.4.3 it
 // is the game's tonemap: it adds the bloom (the 320x180 target) to the light target and compresses it with
@@ -2232,9 +2239,41 @@ static uint64_t spirv_hash(const GfxShader *s) {
     return 0;   // table full: no skip
 }
 
-int vk_dlaa_skip_draw(VkExec *ex, const GfxShader *fs) {
+// The copy that stands in for the FXAA at the scene size (FXAA_SCENE_FS, shaders/fxaa_copy.frag). Handle 8 is fragment
+// texture slot 0, the scratch target the game bound for its FXAA.
+#include "fxaa_copy_spv.h"
+static const char FXAA_COPY_RES[] =
+    "{\"key\":\"fxaa_copy\",\"stage\":\"ps\",\"notes\":[],\"cbufs\":[],\"sbufs\":[],\"textures\":["
+    "{\"binding\":1,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":8,\"array\":1,\"separate\":false,"
+    "\"flags\":0}],\"images\":[]}";
+static const GfxShader *fxaa_copy;
+
+static void fxaa_copy_init(void *arg) {
+    (void)arg;
+    fxaa_copy = gfx_shader_own(fxaa_copy_spv, sizeof fxaa_copy_spv / 4, FXAA_COPY_RES);
+    if (!fxaa_copy) rt_log("dlaa: the FXAA's stand-in copy shader failed validation: the game's FXAA stays below native");
+}
+
+// The FXAA at the scene size gets the copy in its place when its pass is what FXAA_SCENE_FS describes: no depth, and
+// the texture in slot 0 at least as large as the pass (the copy reads it pixel for pixel). NULL: the draw stays.
+static const GfxShader *fxaa_stand_in(const VkExec *ex) {
+    if (ex->depth.image || !ex->pass_w) return NULL;
+    uint64_t h = ex->tex[1][0];   // 1: NVN's fragment stage
+    if (!h) return NULL;
+    vk_texture_lock();
+    const VkTexImage *src = vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL);
+    int fits = src && src->width >= ex->pass_w && src->height >= ex->pass_h;
+    vk_texture_unlock();
+    if (!fits) return NULL;
+    static PlatOnce once = PLAT_ONCE_INIT;
+    plat_once(&once, fxaa_copy_init, NULL);
+    return fxaa_copy;
+}
+
+int vk_dlaa_skip_draw(VkExec *ex, const GfxShader **fsp) {
+    const GfxShader *fs = *fsp;
     static uint64_t frame_read = ~0ull;
-    static int fxaa = 1;
+    static int fxaa = 1, scaled;
     // fxaa = 0 reports once whether it found the game's FXAA draw: the first skip, or a minute of frames (3600) with
     // none, which is what a translator change that moves FXAA_FS looks like on every GPU, with or without DLSS
     static uint64_t fx_off_frames;
@@ -2242,10 +2281,13 @@ int vk_dlaa_skip_draw(VkExec *ex, const GfxShader *fs) {
     uint64_t f = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
     if (f != frame_read) {   // once a frame: the menu switches it live
         frame_read = f, fxaa = cfg_bool("TOTK_FXAA");
+        unsigned o[2], sc[2];
+        res_sizes(o, sc);
+        scaled = dl_active() && sc[0] < o[0];   // DLSS or FSR scales this frame's scene to the output
         if (!fxaa && !fx_found && !fx_reported && ++fx_off_frames == 3600) {
             fx_reported = 1;
-            rt_log("dlaa: fxaa = 0 found no draw of the game's FXAA in %llu frames (its fragment shader is not in "
-                   "FXAA_FS): the FXAA stays on", (unsigned long long)fx_off_frames);
+            rt_log("dlaa: fxaa = 0 found no draw of the game's FXAA in %llu frames (its fragment shader is in "
+                   "neither FXAA_FS nor FXAA_SCENE_FS): the FXAA stays on", (unsigned long long)fx_off_frames);
         }
     }
     // FSR 3.1 or FSR 4 in place (the scene as large as the output, so no scaling draw follows) goes without the game's
@@ -2256,7 +2298,7 @@ int vk_dlaa_skip_draw(VkExec *ex, const GfxShader *fs) {
     // res_dynres_live) and FSR sharpens its own output (fsr_sharpness, fsr_evaluate) in place of the FXAA's sharpening. Scaled frames (D.up) need nothing more: there
     // FSR's picture already replaces the scaling FXAA draw below.
     int fsr_in_place = D.done && !D.up && D.fsr;
-    if (fxaa && !D.up && !fsr_in_place) return 0;   // nothing to skip: no shader lookup per draw at the defaults
+    if (fxaa && !D.up && !fsr_in_place && !scaled) return 0;   // nothing to do: no shader lookup per draw at the defaults
     if (!fs) return 0;
     // 1.2.1 scales the light target to the output with an upscaler of its own (12 texelFetch taps around the source
     // pixel, fragment shader e6f7ae35b8479ef3 with this build's translator) or, at a 1920x1080 scene and 2560x1440
@@ -2275,6 +2317,23 @@ int vk_dlaa_skip_draw(VkExec *ex, const GfxShader *fs) {
         return 1;
     }
     uint64_t h = spirv_hash(fs);
+    // The FXAA at the scene size before the scaling pass (FXAA_SCENE_FS) draws a copy instead while an upscaler scales
+    // the frame, which then reads the tonemapped scene unsmoothed, or while fxaa is 0. Skipping it would leave the
+    // tonemap's result in the scratch target, and the light target the scaling reads without it.
+    if (scaled || !fxaa) {
+        int scene_fx = 0;
+        for (size_t i = 0; i < sizeof FXAA_SCENE_FS / sizeof FXAA_SCENE_FS[0]; i++) scene_fx |= h == FXAA_SCENE_FS[i];
+        if (scene_fx) {
+            const GfxShader *c = fxaa_stand_in(ex);
+            static int logged_scene;
+            if (c && !logged_scene)
+                logged_scene = 1, rt_log("dlaa: %s draws a copy in place of the game's FXAA at the scene size (fragment "
+                                         "shader %016llx)", scaled ? "the upscaler's frame" : "fxaa = 0",
+                                         (unsigned long long)h);
+            if (c) *fsp = c, fx_found |= !fxaa;
+            return 0;
+        }
+    }
     int known = 0;
     for (size_t i = 0; i < sizeof FXAA_FS / sizeof FXAA_FS[0]; i++) known |= h == FXAA_FS[i];
     if (fsr_in_place) {

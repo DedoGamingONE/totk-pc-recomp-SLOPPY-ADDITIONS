@@ -71,7 +71,7 @@ game version is not on the title line; it is a row in General. [Every row and de
 ## Display
 
 **Recommended for this PC** opens the list of device presets; its description lists every value the preset for this
-computer would set, with the current one in brackets. **Window:** Fullscreen, Window size, Presentation (mailbox / FIFO
+computer would set, with the current one in brackets. **Window:** Window mode (windowed / borderless / exclusive fullscreen), Window size, Presentation (mailbox / FIFO
 / immediate / adaptive), Graphics card. **Output and scaling:** Game resolution, HUD width, Scaling to the window (FSR 1
 / bilinear), FSR sharpness, Picture shape, Movie shape. **Set on other pages** shows the frame-rate limit, HDR and the
 upscaler and opens the page that sets each.

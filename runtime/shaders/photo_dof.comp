@@ -1,63 +1,69 @@
 #version 450
-// Photo-Mode HDR Bokeh Depth of Field (Milestone 2 — runtime/vk_dof.c).
-// Runs pre-tonemap in linear HDR space on the lit scene colour using TotK's R32F linear depth,
-// producing physically-based Circle of Confusion (CoC) and specular bokeh discs before tonemapping & HUD.
+// Photo-Mode HDR Bokeh Depth of Field (runtime/vk_dof.c).
+// Runs pre-tonemap in linear HDR space on the lit scene colour using TotK's R32F linear depth.
+// Five compute passes selected by PASS_MODE (specialization constant 0):
+//   0: Half-res CoC-weighted prefilter + auto-focus update -> prefilter_img mip 0 (RGBA16F: rgb, half-res signed CoC)
+//   1: CoC-weighted mip downsample (mip 0 -> 1, mip 1 -> 2) -> prefilter_img mip N
+//   2: Half-res deterministic concentric-ring disk gather with mip-assisted sampling -> bokeh_img (rgb, fg_alpha)
+//   3: Half-res CoC-aware 3x3 tent post-filter -> post_img (rgb, fg_alpha)
+//   4: Full-res sharp/bokeh composite -> u_dst_scene (R11G11B10F)
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(binding = 0) uniform sampler2D u_scene;                // copy of HDR lit scene colour (RGBA16F)
-layout(binding = 1) uniform sampler2D u_depth;                // linear depth (0 at the near plane, 1 at the far plane: lin_z)
-layout(binding = 2, r11f_g11f_b10f) uniform image2D u_dst;    // in-place lit scene output
+layout(constant_id = 0) const int PASS_MODE = 0;
+
+layout(binding = 0) uniform sampler2D u_src0;
+layout(binding = 1) uniform sampler2D u_src1;
+layout(binding = 2, r11f_g11f_b10f) uniform writeonly image2D u_dst_scene;
 // Auto-focus distance carried between frames (vk_dof.c focus_buf): slot p2.z is last frame's, the other one this frame's.
 // focus[2]: this frame's centre distance before easing, written in every focus mode; the menu's Measure button reads it
 // (vk_dof.c vk_dof_center_dist).
 layout(binding = 3, std430) buffer FocusBuf { float focus[3]; } u_focus;
+layout(binding = 4, rgba16f) uniform writeonly image2D u_dst_half;
+layout(binding = 5) uniform sampler2D u_src2;
 
 layout(push_constant) uniform DofParams {
-    vec4 p0;   // x: zfar, y: manual_focus_m, z: aperture (f-stop 1.4..16), w: max_blur_px
-    vec4 p1;   // x: near_blur (0..1), y: bokeh_gain (0..1), z: width, w: height
-    vec4 p2;   // x: inv_w, y: inv_h, z: focus slot read (0 / 1), w: flags (bit 0 = auto-focus, bit 1 = reset)
+    vec4 p0;     // x: zfar, y: manual_focus_m, z: aperture (f-stop 1.4..16), w: max_blur_px (full-res)
+    vec4 p1;     // x: near_blur (0..1), y: bokeh_gain (0..1), z: full_w, w: full_h
+    vec4 p2;     // x: inv_dst_w, y: inv_dst_h, z: focus slot read (0 / 1), w: flags (bit 0 = auto-focus, bit 1 = reset, bits 2..4 = style)
     vec4 depth;  // x: the camera's near plane (m), see lin_z
 } pc;
+
+const float TWO_PI = 6.28318530718;
+const float FOCUS_FOLLOW = 0.12;   // share of the way to the new auto-focus distance taken per frame
 
 // The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
 // in the open world); read as value * far, every surface lies one near plane too close to the camera.
 float lin_z(float d) { return d * (pc.p0.x - pc.depth.x) + pc.depth.x; }
 
-const float GOLDEN_ANGLE = 2.39996323;
-const int MIN_TAPS = 24;
-const int MAX_TAPS = 64;
-const float FOCUS_FOLLOW = 0.12;   // share of the way to the new auto-focus distance taken per frame
-
-float ign(vec2 px) {
-    return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
-}
-
-float read_z(vec2 uv) {
-    float d = textureLod(u_depth, uv, 0.0).x;
+float read_z_uv(vec2 uv) {
+    float d = textureLod(u_src1, uv, 0.0).x;
     return (d <= 0.0 || d >= 0.999) ? pc.p0.x : max(lin_z(d), 0.05);
 }
 
-// Compute signed Circle of Confusion in pixels: negative = near field (in front of focus), positive = far field.
+float read_z_px(ivec2 px) {
+    float d = texelFetch(u_src1, px, 0).x;
+    return (d <= 0.0 || d >= 0.999) ? pc.p0.x : max(lin_z(d), 0.05);
+}
+
+// Compute signed Circle of Confusion in full-res pixels: negative = near field (in front of focus), positive = far field.
 float calc_coc(float z, float focus_z) {
-    // Thin-lens CoC scaled to feel like a 50mm full-frame camera lens at the chosen f-stop
     float rel = (z - focus_z) / max(z, 0.2);
     float f_scale = 2.8 / max(pc.p0.z, 1.0);
-    // Gentle distance falloff so focusing far away keeps deep DoF while close-ups get strong bokeh
     float focus_gain = clamp(8.0 / max(focus_z, 0.6), 0.35, 3.2);
     float coc = rel * f_scale * focus_gain * pc.p0.w;
-    if (coc < 0.0) coc *= pc.p1.x; // near-blur control
+    if (coc < 0.0) coc *= pc.p1.x;
     return clamp(coc, -pc.p0.w, pc.p0.w);
 }
 
 // The distance at the centre of the frame: the middle three of a 5-tap cross, so a thin grass blade or a particle
 // across the centre does not pull it to 0.5 m. The sky counts as the far end, clamped to 180 m.
-float center_target() {
-    vec2 off = pc.p2.xy * 12.0;
-    float z0 = read_z(vec2(0.5, 0.5));
-    float z1 = read_z(vec2(0.5, 0.5) + vec2(off.x, 0.0));
-    float z2 = read_z(vec2(0.5, 0.5) - vec2(off.x, 0.0));
-    float z3 = read_z(vec2(0.5, 0.5) + vec2(0.0, off.y));
-    float z4 = read_z(vec2(0.5, 0.5) - vec2(0.0, off.y));
+float center_target(vec2 inv_full) {
+    vec2 off = inv_full * 12.0;
+    float z0 = read_z_uv(vec2(0.5, 0.5));
+    float z1 = read_z_uv(vec2(0.5, 0.5) + vec2(off.x, 0.0));
+    float z2 = read_z_uv(vec2(0.5, 0.5) - vec2(off.x, 0.0));
+    float z3 = read_z_uv(vec2(0.5, 0.5) + vec2(0.0, off.y));
+    float z4 = read_z_uv(vec2(0.5, 0.5) - vec2(0.0, off.y));
     float zmin = min(z0, min(min(z1, z2), min(z3, z4)));
     float zmax = max(z0, max(max(z1, z2), max(z3, z4)));
     float zavg = (z0 + z1 + z2 + z3 + z4 - zmin - zmax) / 3.0;
@@ -66,99 +72,302 @@ float center_target() {
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
-void main() {
-    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
-    int W = int(pc.p1.z), H = int(pc.p1.w);
-    if (px.x >= W || px.y >= H) return;
+// Pass 0: resolve focus distance and build half-res CoC-weighted prefilter image (mip 0).
+void pass_prefilter(ivec2 px) {
+    ivec2 dst_sz = imageSize(u_dst_half);
+    if (px.x >= dst_sz.x || px.y >= dst_sz.y) return;
 
-    vec2 inv_sz = pc.p2.xy;
-    vec2 uv = (vec2(px) + 0.5) * inv_sz;
+    ivec2 full_sz = ivec2(pc.p1.zw);
+    vec2 inv_full = 1.0 / pc.p1.zw;
 
-    // Resolve focus distance: Manual (m) or Center Auto-Focus (5-tap center cross, preferring nearest non-sky)
     float focus_z = max(pc.p0.y, 0.4);
     int flags = int(pc.p2.w + 0.5);
+    int rd = int(pc.p2.z + 0.5);
     if ((flags & 1) != 0) {
-        float target = center_target();
-        // Ease towards the new distance instead of jumping to it: the raw centre depth changes every time grass, a
-        // character's arm or a particle crosses the centre, and a per-frame focus made the whole picture pump. The
-        // blend runs in inverse depth so near and far changes take the same time. Every invocation computes the same
-        // value from last frame's slot; one of them stores it in the other slot for the next frame.
-        int rd = int(pc.p2.z + 0.5);
+        float target = center_target(inv_full);
         float prev = u_focus.focus[rd];
         focus_z = ((flags & 2) != 0 || !(prev > 0.0)) ? target
                 : 1.0 / mix(1.0 / prev, 1.0 / target, FOCUS_FOLLOW);
-        if (px == ivec2(0)) u_focus.focus[1 - rd] = focus_z;
-        if (px == ivec2(0)) u_focus.focus[2] = target;
+        if (px == ivec2(0)) {
+            u_focus.focus[1 - rd] = focus_z;
+            u_focus.focus[2] = target;
+        }
     } else if (px == ivec2(0)) {
-        u_focus.focus[2] = center_target();   // manual focus: measured for the menu only, one invocation per frame
+        u_focus.focus[1 - rd] = focus_z;
+        u_focus.focus[2] = center_target(inv_full);
     }
 
-    vec3 center_col = textureLod(u_scene, uv, 0.0).rgb;
-    float center_z = read_z(uv);
-    float center_coc = calc_coc(center_z, focus_z);
+    ivec2 base = px * 2;
+    ivec2 p00 = min(base,                 full_sz - 1);
+    ivec2 p10 = min(base + ivec2(1, 0),   full_sz - 1);
+    ivec2 p01 = min(base + ivec2(0, 1),   full_sz - 1);
+    ivec2 p11 = min(base + ivec2(1, 1),   full_sz - 1);
+
+    vec3 c00 = texelFetch(u_src0, p00, 0).rgb;
+    vec3 c10 = texelFetch(u_src0, p10, 0).rgb;
+    vec3 c01 = texelFetch(u_src0, p01, 0).rgb;
+    vec3 c11 = texelFetch(u_src0, p11, 0).rgb;
+
+    float coc00 = calc_coc(read_z_px(p00), focus_z) * 0.5;
+    float coc10 = calc_coc(read_z_px(p10), focus_z) * 0.5;
+    float coc01 = calc_coc(read_z_px(p01), focus_z) * 0.5;
+    float coc11 = calc_coc(read_z_px(p11), focus_z) * 0.5;
+
+    // Pick the dominant CoC in the 2x2 quad (preferring near-field on ties so foreground blur does not shrink),
+    // and weight colour by CoC similarity so sharp foreground silhouettes do not bleed into blurred background.
+    float coc_min = min(min(coc00, coc10), min(coc01, coc11));
+    float coc_max = max(max(coc00, coc10), max(coc01, coc11));
+    float coc = (-coc_min >= coc_max) ? coc_min : coc_max;
+
+    float w00 = 1.0 / (abs(coc00 - coc) + 0.25);
+    float w10 = 1.0 / (abs(coc10 - coc) + 0.25);
+    float w01 = 1.0 / (abs(coc01 - coc) + 0.25);
+    float w11 = 1.0 / (abs(coc11 - coc) + 0.25);
+    vec3 col = (c00 * w00 + c10 * w10 + c01 * w01 + c11 * w11) / (w00 + w10 + w01 + w11);
+
+    imageStore(u_dst_half, px, vec4(max(col, vec3(0.0)), coc));
+}
+
+// Pass 1: CoC-weighted 2x2 mip downsample (prefilter mip N -> mip N+1).
+void pass_downsample(ivec2 px) {
+    ivec2 dst_sz = imageSize(u_dst_half);
+    if (px.x >= dst_sz.x || px.y >= dst_sz.y) return;
+
+    ivec2 src_sz = textureSize(u_src0, 0);
+    ivec2 base = px * 2;
+    vec4 s00 = texelFetch(u_src0, min(base,               src_sz - 1), 0);
+    vec4 s10 = texelFetch(u_src0, min(base + ivec2(1, 0), src_sz - 1), 0);
+    vec4 s01 = texelFetch(u_src0, min(base + ivec2(0, 1), src_sz - 1), 0);
+    vec4 s11 = texelFetch(u_src0, min(base + ivec2(1, 1), src_sz - 1), 0);
+
+    float coc_min = min(min(s00.a, s10.a), min(s01.a, s11.a));
+    float coc_max = max(max(s00.a, s10.a), max(s01.a, s11.a));
+    float coc = (-coc_min >= coc_max) ? coc_min : coc_max;
+
+    float w00 = 1.0 / (abs(s00.a - coc) + 0.5);
+    float w10 = 1.0 / (abs(s10.a - coc) + 0.5);
+    float w01 = 1.0 / (abs(s01.a - coc) + 0.5);
+    float w11 = 1.0 / (abs(s11.a - coc) + 0.5);
+    vec3 col = (s00.rgb * w00 + s10.rgb * w10 + s01.rgb * w01 + s11.rgb * w11) / (w00 + w10 + w01 + w11);
+
+    imageStore(u_dst_half, px, vec4(max(col, vec3(0.0)), coc));
+}
+
+// Pass 2: Half-res deterministic concentric-ring bokeh gather with mip-assisted sampling.
+// No per-pixel random rotation (eliminates halftone/checkerboard grain); mip selection matches tap spacing.
+void pass_gather(ivec2 px) {
+    ivec2 dst_sz = imageSize(u_dst_half);
+    if (px.x >= dst_sz.x || px.y >= dst_sz.y) return;
+
+    vec2 inv_half = pc.p2.xy;
+    vec2 uv = (vec2(px) + 0.5) * inv_half;
+    vec4 center = texelFetch(u_src0, px, 0);
+    float center_coc = center.a;
     float abs_center = abs(center_coc);
+    float max_blur_half = pc.p0.w * 0.5;
 
-    // Determine gather search radius: allow blurred foreground objects nearby to bleed softly over sharp background
+    // Expand gather radius when a blurred near-field object sits nearby so it bleeds softly over sharp background.
+    // Probing mip 2 (4x4 half-res texels) catches thin near-field silhouettes reliably across the full blur radius.
     float gather_r = abs_center;
-    if (pc.p1.x > 0.01 && abs_center < pc.p0.w * 0.5) {
-        float probe_r = pc.p0.w * 0.65;
-        vec2 pr = vec2(probe_r) * inv_sz;
-        float n0 = max(0.0, -calc_coc(read_z(clamp(uv + vec2( pr.x,  0.0), inv_sz, 1.0 - inv_sz)), focus_z));
-        float n1 = max(0.0, -calc_coc(read_z(clamp(uv + vec2(-pr.x,  0.0), inv_sz, 1.0 - inv_sz)), focus_z));
-        float n2 = max(0.0, -calc_coc(read_z(clamp(uv + vec2( 0.0,  pr.y), inv_sz, 1.0 - inv_sz)), focus_z));
-        float n3 = max(0.0, -calc_coc(read_z(clamp(uv + vec2( 0.0, -pr.y), inv_sz, 1.0 - inv_sz)), focus_z));
-        gather_r = max(gather_r, max(max(n0, n1), max(n2, n3)));
+    if (pc.p1.x > 0.01 && abs_center < max_blur_half * 0.75) {
+        vec2 pr = vec2(max_blur_half * 0.55) * inv_half;
+        vec2 pd = pr * 0.70710678;
+        float n = 0.0;
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2( pr.x,  0.0), inv_half, 1.0 - inv_half), 2.0).a);
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2(-pr.x,  0.0), inv_half, 1.0 - inv_half), 2.0).a);
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2( 0.0,  pr.y), inv_half, 1.0 - inv_half), 2.0).a);
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2( 0.0, -pr.y), inv_half, 1.0 - inv_half), 2.0).a);
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2( pd.x,  pd.y), inv_half, 1.0 - inv_half), 2.0).a);
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2(-pd.x,  pd.y), inv_half, 1.0 - inv_half), 2.0).a);
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2( pd.x, -pd.y), inv_half, 1.0 - inv_half), 2.0).a);
+        n = max(n, -textureLod(u_src0, clamp(uv + vec2(-pd.x, -pd.y), inv_half, 1.0 - inv_half), 2.0).a);
+        gather_r = max(gather_r, min(n, max_blur_half));
     }
 
-    if (gather_r < 0.75) {
-        imageStore(u_dst, px, vec4(center_col, 1.0));
+    if (gather_r < 0.35) {
+        imageStore(u_dst_half, px, vec4(center.rgb, 0.0));
         return;
     }
 
-    // The disk's rotation depends on the pixel only. It used to change every frame too, which with no temporal filter
-    // after this pass made the blur crawl with grain even when the camera stood still.
-    float angle0 = ign(vec2(px)) * 6.2831853;
-    // More taps for a wider disk, so a large blur does not break up into separate copies of the image. The count
-    // follows the radius measured at 1080p (max_blur is given at 1080p and scaled by vk_dof.c), so a 4K frame gets the
-    // same picture with the same taps instead of twice as many: counted in 4K pixels, the default blur cost 6.9 ms
-    // a frame on a 4K screen against 3.9 ms with the fixed 32 taps of before.
-    float res_scale = max(pc.p1.w / 1080.0, 1.0);
-    int taps = clamp(int(gather_r / res_scale * 2.0), MIN_TAPS, MAX_TAPS);
-    vec3 acc = center_col;
-    float wsum = 1.0;
+    int flags = int(pc.p2.w + 0.5);
+    int style = (flags >> 2) & 7;   // 0=disc, 1=gaussian, 2=hex, 3=anamorphic, 4=ring
+    int rings = (gather_r <= 4.0) ? 3 : (gather_r <= 12.0) ? 4 : 5;
+    int total_taps = 1 + 3 * rings * (rings + 1);
+    float tap_spacing = (gather_r / float(rings)) * ((style == 3) ? 1.35 : 1.0);
+    float lod = clamp(log2(max(tap_spacing * 0.6, 1.0)), 0.0, 2.0);
     float bg_gain = pc.p1.y * 3.5;
 
-    for (int i = 0; i < taps; i++) {
-        float fi = (float(i) + 0.5) / float(taps);
-        float r = sqrt(fi) * gather_r;
-        float a = float(i) * GOLDEN_ANGLE + angle0;
-        vec2 suv = clamp(uv + vec2(cos(a), sin(a)) * r * inv_sz, inv_sz * 0.5, 1.0 - inv_sz * 0.5);
-
-        float sz = read_z(suv);
-        float scoc = calc_coc(sz, focus_z);
-        float abs_s = abs(scoc);
-
-        // Foreground sample (scoc < 0 and closer than center): bleeds smoothly when its CoC reaches this pixel
-        // Background sample: only contributes if center itself is defocused and sample isn't sharp foreground
-        float w = 0.0;
-        if (scoc < -0.5 && sz < center_z - 0.05) {
-            w = smoothstep(r - 1.5, r + 1.5, abs_s);
-        } else if (abs_center >= 0.75) {
-            float coc_ok = smoothstep(r - 1.5, r + 1.5, min(abs_s, abs_center * 1.15));
-            float fg_guard = (sz + 0.15 < center_z) ? smoothstep(0.0, 2.5, abs_s) : 1.0;
-            w = coc_ok * fg_guard;
-        }
-
-        if (w > 1e-4) {
-            vec3 sc = textureLod(u_scene, suv, 0.0).rgb;
-            float lum = luma(sc);
-            float bokeh_w = 1.0 + bg_gain * smoothstep(0.75, 2.8, lum) * smoothstep(1.5, 6.0, abs_s);
-            w *= bokeh_w;
-            acc += sc * w;
-            wsum += w;
+    // Swirl basis for style == 4 (vintage Petzval cat's-eye compression toward frame edges).
+    vec2 swirl_r = vec2(1.0, 0.0);
+    vec2 swirl_t = vec2(0.0, 1.0);
+    float swirl_rs = 1.0, swirl_ts = 1.0;
+    if (style == 4) {
+        vec2 from_c = (uv - 0.5) * vec2(pc.p1.z / max(pc.p1.w, 1.0), 1.0);
+        float len_c = length(from_c);
+        if (len_c > 1e-4) {
+            swirl_r = from_c / len_c;
+            swirl_t = vec2(-swirl_r.y, swirl_r.x);
+            float e2 = clamp(len_c * 1.4, 0.0, 1.0);
+            e2 *= e2;
+            swirl_rs = mix(1.0, 0.68, e2);
+            swirl_ts = mix(1.0, 1.25, e2);
         }
     }
 
-    vec3 out_col = max(acc / max(wsum, 1e-4), vec3(0.0));
-    imageStore(u_dst, px, vec4(out_col, 1.0));
+    vec3 bg_acc = vec3(0.0);
+    float bg_wsum = 0.0;
+    vec3 fg_acc = vec3(0.0);
+    float fg_wsum = 0.0;
+    float fg_cov = 0.0;
+    float center_kw = (style == 4) ? 0.45 : 1.0;
+
+    if (center_coc > 0.25) {
+        float bw = center_kw * (1.0 + bg_gain * smoothstep(0.75, 2.8, luma(center.rgb)) * smoothstep(0.75, 3.0, center_coc));
+        bg_acc += center.rgb * bw;
+        bg_wsum += bw;
+    } else if (center_coc < -0.25) {
+        float bw = center_kw * (1.0 + bg_gain * smoothstep(0.75, 2.8, luma(center.rgb)) * smoothstep(0.75, 3.0, -center_coc));
+        fg_acc += center.rgb * bw;
+        fg_wsum += bw;
+        fg_cov += 1.0;
+    }
+
+    for (int ring = 1; ring <= rings; ring++) {
+        int n_ring = 6 * ring;
+        float t = float(ring) / float(rings);
+        float r = gather_r * t;
+        float d_ang = TWO_PI / float(n_ring);
+        float a0 = ((ring & 1) != 0) ? 0.0 : (0.5 * d_ang);
+        float ring_kw = (style == 1) ? exp(-2.5 * t * t)
+                      : (style == 4) ? (0.45 + 1.15 * smoothstep(0.45, 1.0, t))
+                      : 1.0;
+
+        for (int j = 0; j < n_ring; j++) {
+            float a = a0 + float(j) * d_ang;
+            vec2 dir = vec2(cos(a), sin(a));
+            vec2 off = dir * r;
+            float r_eff = r;
+            if (style == 2) {
+                // 6-blade hexagonal aperture polygon.
+                float ha = mod(a + 0.52359878, 1.04719755) - 0.52359878;
+                float hs = 0.86602540 / max(cos(ha), 0.5);
+                off = dir * (r * hs);
+                r_eff = r * hs;
+            } else if (style == 3) {
+                // 2x anamorphic vertical oval bokeh (area-preserving).
+                off = vec2(dir.x * 0.62, dir.y * 1.60) * r;
+            } else if (style == 4) {
+                // Tangential swirl toward the edges of the frame.
+                off = (swirl_r * (dir.x * swirl_rs) + swirl_t * (dir.y * swirl_ts)) * r;
+            }
+
+            vec2 suv = clamp(uv + off * inv_half, inv_half * 0.5, 1.0 - inv_half * 0.5);
+            vec4 s = textureLod(u_src0, suv, lod);
+            float scoc = s.a;
+
+            if (scoc < -0.25) {
+                float wf = smoothstep(r_eff - 1.0, r_eff + 1.0, -scoc);
+                if (wf > 1e-4) {
+                    float bw = ring_kw * (1.0 + bg_gain * smoothstep(0.75, 2.8, luma(s.rgb)) * smoothstep(0.75, 3.0, -scoc));
+                    fg_acc += s.rgb * (wf * bw);
+                    fg_wsum += wf * bw;
+                    fg_cov += wf;
+                }
+            } else if (center_coc > 0.25 && scoc > 0.25) {
+                float wb = smoothstep(r_eff - 1.0, r_eff + 1.0, min(scoc, center_coc * 1.15)) * smoothstep(0.25, 1.5, scoc);
+                if (wb > 1e-4) {
+                    float bw = ring_kw * (1.0 + bg_gain * smoothstep(0.75, 2.8, luma(s.rgb)) * smoothstep(0.75, 3.0, scoc));
+                    bg_acc += s.rgb * (wb * bw);
+                    bg_wsum += wb * bw;
+                }
+            }
+        }
+    }
+
+    vec3 bg_col = (bg_wsum > 1e-4) ? (bg_acc / bg_wsum) : center.rgb;
+    float fg_alpha = clamp(fg_cov * (2.0 / float(total_taps)), 0.0, 1.0);
+    vec3 out_col = bg_col;
+    if (fg_wsum > 1e-4) {
+        vec3 fg_col = fg_acc / fg_wsum;
+        // On far-field pixels, composite near-field over far-field here (Pass 4 takes 100% of this buffer).
+        // On in-focus/near-field pixels, store unpremultiplied fg_col so Pass 4 blends it once over full-res sharp.
+        out_col = (center_coc > 0.25) ? mix(bg_col, fg_col, fg_alpha) : fg_col;
+    }
+
+    imageStore(u_dst_half, px, vec4(max(out_col, vec3(0.0)), fg_alpha));
+}
+
+// Pass 3: Half-res CoC-aware 3x3 tent post-filter to smooth out residual ring structure
+// without bleeding sharp foreground colours across silhouettes.
+void pass_postfilter(ivec2 px) {
+    ivec2 dst_sz = imageSize(u_dst_half);
+    if (px.x >= dst_sz.x || px.y >= dst_sz.y) return;
+
+    float cc = texelFetch(u_src1, px, 0).a;
+    if (cc > 0.25) {
+        float tol = max(1.0, 0.35 * cc);
+        vec4 sum = vec4(0.0);
+        float wsum = 0.0;
+        for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+                ivec2 npx = clamp(px + ivec2(x, y), ivec2(0), dst_sz - 1);
+                float kt = ((x == 0) ? 2.0 : 1.0) * ((y == 0) ? 2.0 : 1.0);
+                float nc = texelFetch(u_src1, npx, 0).a;
+                float wc = 1.0 - smoothstep(0.0, tol, abs(nc - cc));
+                float w = kt * wc;
+                sum += texelFetch(u_src0, npx, 0) * w;
+                wsum += w;
+            }
+        }
+        imageStore(u_dst_half, px, max(sum / max(wsum, 1e-4), vec4(0.0)));
+    } else {
+        vec3 csum = vec3(0.0);
+        float cwsum = 0.0;
+        float asum = 0.0;
+        float awsum = 0.0;
+        for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+                ivec2 npx = clamp(px + ivec2(x, y), ivec2(0), dst_sz - 1);
+                float kt = ((x == 0) ? 2.0 : 1.0) * ((y == 0) ? 2.0 : 1.0);
+                vec4 s = texelFetch(u_src0, npx, 0);
+                float cw = kt * max(s.a, 1e-4);
+                csum += s.rgb * cw;
+                cwsum += cw;
+                asum += s.a * kt;
+                awsum += kt;
+            }
+        }
+        imageStore(u_dst_half, px, max(vec4(csum / max(cwsum, 1e-4), asum / max(awsum, 1e-4)), vec4(0.0)));
+    }
+}
+
+// Pass 4: Full-res composite of sharp scene and smooth half-res bokeh.
+void pass_composite(ivec2 px) {
+    ivec2 full_sz = ivec2(pc.p1.zw);
+    if (px.x >= full_sz.x || px.y >= full_sz.y) return;
+
+    vec2 uv = (vec2(px) + 0.5) * pc.p2.xy;
+    vec3 sharp = texelFetch(u_src0, px, 0).rgb;
+
+    int flags = int(pc.p2.w + 0.5);
+    int rd = int(pc.p2.z + 0.5);
+    float focus_z = ((flags & 1) != 0) ? u_focus.focus[1 - rd] : max(pc.p0.y, 0.4);
+
+    float coc = calc_coc(read_z_px(px), focus_z);
+    vec4 dof = textureLod(u_src2, uv, 0.0);
+
+    float far_blend = smoothstep(0.5, 2.5, coc);
+    float near_blend = max(dof.a, smoothstep(0.5, 2.5, -coc));
+    float blend = max(far_blend, near_blend);
+    vec3 out_col = mix(sharp, dof.rgb, blend);
+    imageStore(u_dst_scene, px, vec4(max(out_col, vec3(0.0)), 1.0));
+}
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (PASS_MODE == 0)      pass_prefilter(px);
+    else if (PASS_MODE == 1) pass_downsample(px);
+    else if (PASS_MODE == 2) pass_gather(px);
+    else if (PASS_MODE == 3) pass_postfilter(px);
+    else                     pass_composite(px);
 }

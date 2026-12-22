@@ -776,7 +776,10 @@ static uint64_t find_pane_by_name(uint64_t pane, const char *name, int depth) {
     return 0;
 }
 
-static uint64_t find_open_screen(uint64_t sm, const char *layout) {
+// Inspect each open screen once, even when a caller needs several layout names.
+// The shortcut cursor also needs the first matching screen's address.
+static unsigned match_open_layouts(uint64_t sm, const char *const *names, unsigned n, uint64_t *first) {
+    unsigned found = 0, all = (1u << n) - 1;
     int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
     uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
     if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
@@ -786,15 +789,31 @@ static uint64_t find_open_screen(uint64_t sm, const char *layout) {
             continue;
         char nm[48];
         screen_layout_name(scr, nm, sizeof nm);
-        if (!strcmp(nm, layout)) return scr;
+        for (unsigned k = 0; k < n; k++) {
+            if ((found & (1u << k)) || strcmp(nm, names[k])) continue;
+            if (first && !found) *first = scr;
+            found |= 1u << k;
+            if (found == all) return found;
+        }
     }
-    return 0;
+    return found;
+}
+
+static uint64_t find_open_screen(uint64_t sm, const char *layout) {
+    uint64_t first = 0;
+    match_open_layouts(sm, &layout, 1, &first);
+    return first;
+}
+
+unsigned menu_ui_open_mask(const char *const *names, unsigned n) {
+    if (!n || n >= 32) return 0;
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    return sm ? match_open_layouts(sm, names, n, NULL) : 0;
 }
 
 int menu_ui_open(const char *layout) {
-    init_main_bounds();
-    uint64_t sm = get_screen_mgr();
-    return sm && find_open_screen(sm, layout) != 0;
+    return (int)menu_ui_open_mask(&layout, 1);
 }
 
 int menu_ui_focus(char *screen, size_t n, uint64_t *node) {

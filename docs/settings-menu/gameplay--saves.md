@@ -9,11 +9,11 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Gameplay** | | | | |
-| Walk scale | [`walk_scale`](../../totk.ini.example#L1002) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
+| Walk scale | [`walk_scale`](../../totk.ini.example#L1008) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | **Saves** | | | | |
 | Quick save and load | [`quicksave`](../settings.md#quicksave) | on/off | 0 | Quick save and quick load, 1.4.3 only. |
-| Save commit backups | [`save_backups`](../../totk.ini.example#L1176) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
-| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L1179) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
+| Save commit backups | [`save_backups`](../../totk.ini.example#L1183) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
+| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L1186) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
 
 ---
 

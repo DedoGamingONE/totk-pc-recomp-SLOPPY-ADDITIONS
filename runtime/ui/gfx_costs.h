@@ -22,7 +22,7 @@ static const char kGfxCostBgFps[] =
 static const char kGfxCostOperationMode[] =
     "GPU cost: none from the port — the game chooses its own docked or handheld detail from this setting.";
 static const char kGfxCostFullscreen[] =
-    "GPU cost: none (fullscreen avoids desktop compositor overhead) — change to switch between fullscreen and windowed.";
+    "GPU cost: none — change to switch between a window, borderless and exclusive fullscreen.";
 static const char kGfxCostWindowSize[] =
     "GPU cost: none by itself (present scale only; Output resolution sets 3D cost) — change to resize the window.";
 static const char kGfxCostPresent[] =

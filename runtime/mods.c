@@ -994,19 +994,62 @@ static int patch_source_same(const char *romfs, const char *line, size_t len) {
     if (sscanf(t1 + 1, "%llu\t%64[0-9a-f]", &size, hex) != 2 || strlen(hex) != 64 || strstr(rel, "..")) return 0;
     char path[3200];
     if (snprintf(path, sizeof path, "%s/%s", romfs, rel) >= (int)sizeof path) return 0;
-    uint64_t n = 0;
-    uint8_t *data = plat_file_read(path, &n);
-    if (!data) return 0;
+    PlatFile *f = plat_file_open(path);
+    if (!f) return 0;
+    PlatFileId id;
+    if (!plat_file_id(f, &id) || id.size != size) {
+        plat_file_close(f);
+        return 0;
+    }
+    uint8_t *data = size ? malloc((size_t)size) : NULL;
+    if (size && !data) {
+        plat_file_close(f);
+        return 0;
+    }
+    uint64_t off = 0;
+    int ok = 1;
+    while (off < size) {
+        uint32_t chunk = size - off > (16u << 20) ? (16u << 20) : (uint32_t)(size - off);
+        int64_t got = plat_file_pread(f, data + off, chunk, off);
+        if (got <= 0) {
+            ok = 0;
+            break;
+        }
+        off += (uint64_t)got;
+    }
+    plat_file_close(f);
     int same = 0;
-    if (n == size) {
+    if (ok) {
         uint8_t d[32];
         char got[65];
-        sha256(data, (size_t)n, d);
+        sha256(data, (size_t)size, d);
         for (int i = 0; i < 32; i++) snprintf(got + 2 * i, 3, "%02x", d[i]);
         same = !strcmp(got, hex);
     }
     free(data);
     return same;
+}
+
+typedef struct { const char *line; size_t len; } PatchSrc;
+typedef struct {
+    const char *romfs;
+    const PatchSrc *srcs;
+    int count;
+    int next;
+    int bad;   // lowest failing index, or count while all match
+} PatchSrcWork;
+
+static void patch_source_worker(void *arg) {
+    PatchSrcWork *w = arg;
+    for (;;) {
+        int i = __atomic_fetch_add(&w->next, 1, __ATOMIC_RELAXED);
+        if (i >= w->count || i >= __atomic_load_n(&w->bad, __ATOMIC_RELAXED)) break;
+        if (!patch_source_same(w->romfs, w->srcs[i].line, w->srcs[i].len)) {
+            int cur = __atomic_load_n(&w->bad, __ATOMIC_RELAXED);
+            while (i < cur && !__atomic_compare_exchange_n(&w->bad, &cur, i, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+            break;
+        }
+    }
 }
 
 typedef struct { const char *base; } PatchScan;
@@ -1039,7 +1082,8 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         free(txt);
         return 1;
     }
-    int sources = 0, same = 1;
+    int sources = 0, cap = 0, same = 1;
+    PatchSrc *srcs = NULL;
     for (const char *line = txt; *line;) {
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
@@ -1047,15 +1091,34 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         if (len > 6 && !memcmp(line, "label=", 6)) snprintf(label, sizeof label, "%.*s", (int)(len - 6), line + 6);
         if (len == 12 && !memcmp(line, "when=cel_off", 12)) m->patch_cel_off = 1;
         if (len > 7 && !memcmp(line, "source=", 7)) {
-            sources++;
-            if (same && !patch_source_same(m->romfs, line + 7, len - 7)) {
-                same = 0;
-                rt_log("mods: patch %s: %.*s of %s is not the file it was made from", name, (int)strcspn(line + 7, "\t"),
-                       line + 7, m->name);
+            if (sources == cap) {
+                int ncap = cap ? cap * 2 : 64;
+                PatchSrc *ns = realloc(srcs, (size_t)ncap * sizeof *srcs);
+                if (ns) srcs = ns, cap = ncap;
             }
+            if (sources < cap) srcs[sources++] = (PatchSrc){line + 7, len - 7};
+            else same = 0;
         }
         line = end ? end + 1 : line + strlen(line);
     }
+    if (same && sources > 0) {
+        PatchSrcWork w = {m->romfs, srcs, sources, 0, sources};
+        int cpus = (int)plat_cpu_usable();
+        int nthreads = cpus > 8 ? 8 : cpus;
+        if (nthreads > sources) nthreads = sources;
+        PlatThread *th[8] = {0};
+        int spawned = 0;
+        for (int t = 1; t < nthreads; t++)
+            if ((th[spawned] = plat_thread_new(patch_source_worker, &w, "patch check"))) spawned++;
+        patch_source_worker(&w);
+        for (int t = 0; t < spawned; t++) plat_thread_join(th[t]);
+        if (w.bad < sources) {
+            same = 0;
+            rt_log("mods: patch %s: %.*s of %s is not the file it was made from", name,
+                   (int)strcspn(srcs[w.bad].line, "\t"), srcs[w.bad].line, m->name);
+        }
+    }
+    free(srcs);
     free(txt);
     snprintf(m->patch, sizeof m->patch, "%s", romfs);
     snprintf(m->patch_id, sizeof m->patch_id, "%s", name);
@@ -1093,26 +1156,46 @@ static void mod_patches_scan(void) {
 // source check, which only costs a stale patch some unused room.
 
 // The bytes a .txtg file's surfaces unpack to (one zstd frame each, txtg.py has the layout); 0 when the file is
-// missing or not a TexToGo texture.
+// missing or not a TexToGo texture. Reads only the header, surface size table and 18-byte zstd frame headers instead
+// of loading the whole texture into memory.
 static uint64_t txtg_unpacked(const char *path) {
-    uint64_t n = 0, sum = 0;
-    uint8_t *d = plat_file_read(path, &n);
-    if (!d || n < 0x50 || memcmp(d + 4, "6PK0", 4)) {
-        free(d);
+    PlatFile *f = plat_file_open(path);
+    if (!f) return 0;
+    PlatFileId id;
+    uint8_t hdr[0x50];
+    if (!plat_file_id(f, &id) || id.size < sizeof hdr ||
+        plat_file_pread(f, hdr, sizeof hdr, 0) != (int64_t)sizeof hdr || memcmp(hdr + 4, "6PK0", 4)) {
+        plat_file_close(f);
         return 0;
     }
-    uint32_t layers = (uint32_t)(d[12] | d[13] << 8), mips = d[14], count = layers * mips;
+    uint32_t layers = (uint32_t)(hdr[12] | hdr[13] << 8), mips = hdr[14], count = layers * mips;
     uint64_t at = 0x50 + 12ull * count;
-    for (uint32_t i = 0; i < count && at <= n; i++) {
-        const uint8_t *pair = d + 0x50 + 4ull * count + 8ull * i;
-        if (pair + 8 > d + n) break;
+    if (!count || at > id.size) {
+        plat_file_close(f);
+        return 0;
+    }
+    uint8_t small[8 * 64];
+    size_t tbytes = (size_t)count * 8;
+    uint8_t *pairs = count <= 64 ? small : malloc(tbytes);
+    if (!pairs || plat_file_pread(f, pairs, (uint32_t)tbytes, 0x50 + 4ull * count) != (int64_t)tbytes) {
+        if (pairs != small) free(pairs);
+        plat_file_close(f);
+        return 0;
+    }
+    uint64_t sum = 0;
+    for (uint32_t i = 0; i < count && at <= id.size; i++) {
+        const uint8_t *pair = pairs + 8ull * i;
         uint32_t size = (uint32_t)(pair[0] | pair[1] << 8 | pair[2] << 16 | (uint32_t)pair[3] << 24);
-        if (size > n - at) break;
-        unsigned long long raw = ZSTD_getFrameContentSize(d + at, size);
+        if (size > id.size - at) break;
+        uint8_t fh[18];   // ZSTD_FRAMEHEADERSIZE_MAX
+        uint32_t want = size < sizeof fh ? size : (uint32_t)sizeof fh;
+        if (plat_file_pread(f, fh, want, at) != (int64_t)want) break;
+        unsigned long long raw = ZSTD_getFrameContentSize(fh, want);
         if (raw != ZSTD_CONTENTSIZE_UNKNOWN && raw != ZSTD_CONTENTSIZE_ERROR) sum += raw;
         at += size;
     }
-    free(d);
+    if (pairs != small) free(pairs);
+    plat_file_close(f);
     return sum;
 }
 

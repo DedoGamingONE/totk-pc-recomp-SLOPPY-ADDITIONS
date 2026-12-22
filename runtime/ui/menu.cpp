@@ -50,6 +50,7 @@ static int g_font_bad;
 
 extern "C" {
 #include "amiibo.h"
+#include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
 #include "cheats.h"
@@ -943,7 +944,7 @@ enum { MAX_SIZES = sizeof kSizes / sizeof *kSizes + 1 };
 static void row_window_size(void) {
     // The window size is not used while the game fills the screen, so say that rather than leaving a row that looks live
     // and does nothing when it is stepped.
-    if (!strcmp(cfg_value("TOTK_FULLSCREEN"), "1"))
+    if (gfx_cfg_fullscreen())
         opt_disable_next(UI_MENU_WINDOW_SIZE_FULLSCREEN);
     int sz[MAX_SIZES][2], n = 0, mw = 0, mh = 0, cw = 0, ch = 0;
     int have = gfx_window_monitor_size(&mw, &mh);
@@ -972,7 +973,7 @@ static void row_window_size(void) {
     }
     opt_choice_list("TOTK_WINDOW_SIZE", UI_MENU_WINDOW_SIZE, pv, pn, n, UI_MENU_WINDOW_SIZE_DESC);
     // any other size typed in; gfx_present.c takes 640x360 to 7680x4320
-    if (!strcmp(cfg_value("TOTK_FULLSCREEN"), "1")) opt_disable_next(UI_MENU_WINDOW_SIZE_FULLSCREEN);
+    if (gfx_cfg_fullscreen()) opt_disable_next(UI_MENU_WINDOW_SIZE_FULLSCREEN);
     char typed[24];
     if (opt_typed_row("##window_size_typed", UI_MENU_WINDOW_SIZE_TYPED, UI_MENU_WINDOW_SIZE_TYPED_DESC,
                       cfg_value("TOTK_WINDOW_SIZE"), "x", typed, sizeof typed))
@@ -1474,6 +1475,14 @@ static void row_device_preset(void) {
     }
 }
 
+// "in use: Borderless fullscreen" under Window mode while the display refuses exclusive fullscreen; NULL otherwise.
+static const char *window_mode_note(void) {
+    if (gfx_cfg_fullscreen() != 2 || gfx_window_fullscreen_mode() != 1) return nullptr;
+    static char note[96];
+    snprintf(note, sizeof note, menu_text(UI_MENU_PRESENT_IN_USE), menu_text(UI_MENU_WM_BORDERLESS));
+    return note;
+}
+
 // Display: the window, the output picture and how the game image is fitted to it. What renders the 3D scene is on
 // Image quality, the frame rate on Performance; both are linked here because players look for them here first.
 static void tab_display(float scale) {
@@ -1481,7 +1490,8 @@ static void tab_display(float scale) {
     row_device_preset();
 
     opt_group(UI_MENU_GRP_WINDOW);
-    opt_toggle("TOTK_FULLSCREEN", UI_MENU_FULLSCREEN, UI_MENU_FULLSCREEN_DESC);
+    static const UiTextId window_mode[] = {UI_MENU_WM_WINDOWED, UI_MENU_WM_BORDERLESS, UI_MENU_WM_EXCLUSIVE};
+    opt_choice("TOTK_FULLSCREEN", UI_MENU_WINDOW_MODE, window_mode, 3, UI_MENU_WINDOW_MODE_DESC, window_mode_note());
     row_window_size();
     // in cfg.c's value order (mailbox|fifo|immediate|adaptive): opt_choice pairs names and values by position
     static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_IMMEDIATE,
@@ -2325,6 +2335,9 @@ static void rows_freecam(void) {
     // 6. Photo-Mode Bokeh Depth of Field
     opt_group(UI_MENU_GRP_FC_DOF);
     opt_choice("TOTK_DOF_ENABLE", UI_MENU_DOF_ENABLE, scopes, 3, UI_MENU_DOF_ENABLE_DESC);
+    static const UiTextId dof_styles[] = {UI_MENU_DOF_STYLE_DISC, UI_MENU_DOF_STYLE_GAUSSIAN, UI_MENU_DOF_STYLE_HEX,
+                                          UI_MENU_DOF_STYLE_ANAMORPHIC, UI_MENU_DOF_STYLE_RING};
+    opt_choice("TOTK_DOF_STYLE", UI_MENU_DOF_STYLE, dof_styles, 5, UI_MENU_DOF_STYLE_DESC);
     static const UiTextId dof_modes[] = {UI_MENU_DOF_AUTO, UI_MENU_DOF_MANUAL};
     opt_choice("TOTK_DOF_FOCUS_MODE", UI_MENU_DOF_MODE, dof_modes, 2, UI_MENU_DOF_MODE_DESC);
     opt_slider("TOTK_DOF_FOCUS_DIST", UI_MENU_DOF_DIST, 0.5f, 200.0f, UI_MENU_DOF_DIST_DESC, 0.5f, "%.1f m");
@@ -3747,11 +3760,12 @@ static void qol_apply(void) {
     first = 0, seen = v;
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
+        {"free_autobuild", "TOTK_FREE_AUTOBUILD"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
@@ -4131,6 +4145,8 @@ static void tab_qol(float scale) {
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    if (rt_patch_set("free_autobuild") >= 0)
+        opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
     // House save arrays are sized at startup. Never switch these hooks in a running world.
     if (rt_patch_set("dream_home") >= 0)
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
@@ -4172,6 +4188,12 @@ static void tab_inventory(float scale) {
         opt_slider("TOTK_INV_CAM_TRANSITION_MS", UI_MENU_INV_CAM_TRANSITION, 0, 2000, UI_MENU_INV_CAM_TRANSITION_DESC, 50, "%.0f ms");
         opt_slider("TOTK_INV_CAM_HOVER_DELAY", UI_MENU_INV_CAM_HOVER_DELAY, 0, 60, UI_MENU_INV_CAM_HOVER_DELAY_DESC, 1, "%.0f s");
         opt_toggle("TOTK_INV_CAM_AUTO", UI_MENU_INV_CAM_AUTO, UI_MENU_INV_CAM_AUTO_DESC);
+        opt_slider("TOTK_INV_CAM_HEAD_ZOOM", UI_MENU_INV_CAM_HEAD_ZOOM, 50, 200, UI_MENU_INV_CAM_ZOOM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_INV_CAM_HEAD_HEIGHT", UI_MENU_INV_CAM_HEAD_HEIGHT, -40, 40, UI_MENU_INV_CAM_HEIGHT_DESC, 1, "%.0f cm");
+        opt_slider("TOTK_INV_CAM_BODY_ZOOM", UI_MENU_INV_CAM_BODY_ZOOM, 50, 200, UI_MENU_INV_CAM_ZOOM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_INV_CAM_BODY_HEIGHT", UI_MENU_INV_CAM_BODY_HEIGHT, -40, 40, UI_MENU_INV_CAM_HEIGHT_DESC, 1, "%.0f cm");
+        opt_slider("TOTK_INV_CAM_LEGS_ZOOM", UI_MENU_INV_CAM_LEGS_ZOOM, 50, 200, UI_MENU_INV_CAM_ZOOM_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_INV_CAM_LEGS_HEIGHT", UI_MENU_INV_CAM_LEGS_HEIGHT, -40, 40, UI_MENU_INV_CAM_HEIGHT_DESC, 1, "%.0f cm");
     }
     opt_group(UI_MENU_GRP_QUICK_SELECT);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
@@ -4185,6 +4207,7 @@ static void tab_inventory(float scale) {
         opt_choice_list("TOTK_FULL_SET_BONUS", UI_MENU_FULL_SET_BONUS, vals, names, 3, UI_MENU_FULL_SET_BONUS_DESC);
     }
     if (rt_patch_set("armor_sets") >= 0) {
+        if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
         rows_armor_browser();
         rows_armor_sets();
     }
@@ -5828,7 +5851,9 @@ static void armor_tab_draw(const MenuTarget *t) {
                          *query ? std::string(menu_text(UI_MENU_SLOT_FILTER)) + query : menu_text(UI_MENU_SLOT_SEARCH);
     label(80,952,25,typing ? gold : muted,prompt.c_str(),600);
     label(700,952,23,muted,typing ? menu_text(UI_MENU_SLOT_DONE) : *query ? menu_text(UI_MENU_SLOT_CLEAR) : menu_text(UI_MENU_SLOT_CHANGE),274);
+    const char worn_only[ARMOR_PARTS][ARMOR_ACTOR] = {};   // nothing picked: Link keeps his own outfit on
     if (!ready || armor_groups.empty()) {
+        armor_preview_rows(worn_only);
         label(80,286,26,muted,ready ? menu_text(UI_MENU_WARDROBE_EMPTY) : menu_text(UI_MENU_WARDROBE_READ),850);
         return;
     }
@@ -5861,6 +5886,7 @@ static void armor_tab_draw(const MenuTarget *t) {
     int &pick = cursor[mode];
     int n = (int)matches.size(), page = mode ? 4 : 7;
     if (!n) {
+        armor_preview_rows(worn_only);
         label(82,315,30,white,menu_text(UI_MENU_SLOT_NONE),850);
         label(82,366,24,muted,menu_text(UI_MENU_SLOT_RESET),850);
         return;
@@ -5901,11 +5927,10 @@ static void armor_tab_draw(const MenuTarget *t) {
         dl->PushClipRect(pos(1318,839),pos(1840,980),true);
         dl->AddText(ImGui::GetFont(),24*s,pos(1320,850),white,summary,nullptr,500*s);
         dl->PopClipRect();
-        if (action == 2) {
-            char one[ARMOR_PARTS][ARMOR_ACTOR] = {};
-            memcpy(one[part],catalog.actor[k],ARMOR_ACTOR);
-            armor_pouch_wear(one);
-        }
+        char one[ARMOR_PARTS][ARMOR_ACTOR] = {};
+        memcpy(one[part],catalog.actor[k],ARMOR_ACTOR);
+        armor_preview_rows(one);
+        if (action == 2) armor_pouch_wear(one);
         return;
     }
     label(85,231,20,muted,status,235);
@@ -5971,6 +5996,7 @@ static void armor_tab_draw(const MenuTarget *t) {
         memcpy(selected.set.actor[p], catalog.actor[k], ARMOR_ACTOR);
         verified++;
     }
+    armor_preview_rows(selected.set.actor);
     dl->AddRectFilled(pos(1030,720),pos(1860,1010),bg,20*s);
     label(1060,750,33,gold,armor_groups[matches[pick].group].title.c_str(),765);
     char summary[512];

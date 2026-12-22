@@ -7,6 +7,7 @@
 set fps60    TOTK_FPS60          1
 set realtime TOTK_REALTIME       1
 set cloth    TOTK_CLOTH_REALTIME 1
+set clothstep TOTK_CLOTH_FIXED_STEP 1
 set bounce   TOTK_HIGHFPS_FIX    1
 set output   TOTK_PATCH_OUTPUT   0
 set scene    TOTK_PATCH_SCENE    0
@@ -71,6 +72,9 @@ site cloth main 28bc98 9400546a @page:x8 bd400104 1e240842 1e240863 9400546a   #
 # At the cloth constraint dispatch, s0 holds this set's strength. The real-time clock shortens the force
 # integration step but the links still project once per pass per frame. Normalize only the garment links.
 site cloth main 1517b18 39468668 @call:main+3adfb50 39468668   # ldrb w8, [x19, #0x1a1]
+# The simulate operator's entry (Havok Cloth hclSimulateOperator, a one-word jump to its body): the host hook
+# (runtime/cloth_fixed.c, page +0xb60) runs the body at a fixed 1/30 s step whatever the frame rate.
+site clothstep main 1511fd8 14000002 149736e2   # b body -> b main+3adfb60
 
 set garments TOTK_GARMENT_MOTION 0
 # Temporary force buffer after cloth actions, before mass, gravity and Verlet integration.
@@ -1521,6 +1525,13 @@ site ultrahand main 1915668 7100591f 7102051f
 site ultrahand main 272584 7100591f 7102051f
 site ultrahand main 1c09fbc 7100591f 7102051f
 site ultrahand main 1d6712c 7100591f 7102051f
+
+# Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD), as in patches-v121.txt. Off by default.
+set free_autobuild TOTK_FREE_AUTOBUILD 0
+site free_autobuild main 81ad78 b9404808 2a1f03e8   # HUD initial cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 81ae20 b9404808 2a1f03e8   # HUD live cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 1d40bf4 b9404808 2a1f03e8  # affordability check: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 1d3c52c 940d7c8a d503201f  # spawn deduction: bl PouchMgr::removeItem -> nop
 # Exit to Desktop on the System tab (runtime/exit_buttons.c): the slide list's hidden Nintendo Switch 2 Edition button
 # (Pa_Button_05, drawn above To Title Screen) shows, reads as Exit to Desktop and asks before closing the game. The
 # list's constructor stores +0xf1 = !upgrade purchased && running on Switch 2; its two calls become those constants here
@@ -1672,3 +1683,9 @@ site heapwatch main 1636c4 b4fffbca @call:main+3adfee0 b4fffbca   # cbz x10, 0x1
 # main+0x68cb34 and x21 holds the new current block after it. Appended last so every set above keeps its number.
 set hide_lens_flare TOTK_HIDE_LENS_FLARE 0
 site hide_lens_flare main 68cb38 f94016b7 f94002a9 b2550129 f90002a9 f94016b7   # ldr x23, [x21, #0x28] -> ldr x9, [x21]; orr x9, x9, #1<<43; str x9, [x21]; ldr x23, [x21, #0x28]
+
+# Freeze of up to 0.8 s in fast travels and save loads: the same call as in patches-v121.txt (the node is main+0xd758b0
+# here, the compaction main+0xd75908), with the same limit of 800 ms in w2. Appended last so every set above keeps its
+# number.
+set travelfreeze TOTK_TRAVEL_FREEZE_FIX 1
+site travelfreeze main d758d8 52806402 52800002   # mov w2, #800 -> mov w2, #0 (time limit in ms)
