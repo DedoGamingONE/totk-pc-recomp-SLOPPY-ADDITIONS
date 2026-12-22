@@ -1218,6 +1218,104 @@ const char *const text_ru[UI_TEXT_COUNT] = {
                                       "семечек, ключей, очков и счёта мини-игр, в том числе в магазинах. Чтобы "
                                       "скрыть только рупии или духаты, используйте переключатели выше. "
                                       "Перезапустите игру, чтобы применить.",
+    [UI_MENU_MATL_CEL_WARNING] = "Сейчас включён Cel shading. Отключите Cel shading в разделе «Освещение», чтобы "
+                                 "увидеть PBR-материалы.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Предпросмотр",
+    [UI_MENU_MATL_DEBUG] = "Показать материалы цветом",
+    [UI_MENU_MATL_DEBUG_DESC] = "Окрашивает в 3D каждую размеченную поверхность одежды и кожи по виду материала, "
+                                "чтобы проверить, где используются Ткань, Кожа (материал), Металл, Шёлк, Латекс, "
+                                "Самоцвет, Стекло и так далее.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Материал",
+    [UI_MENU_MATL_KIND] = "Изменяемый материал",
+    [UI_MENU_MATL_KIND_DESC] = "Выберите вид материала и настройте его прямо в игре. Влево и вправо переключают "
+                               "материалы; щелчок или A открывает весь список.",
+    [UI_MENU_MATL_MODIFIED] = "изменено",
+    [UI_MENU_MATL_PROPERTIES] = "Свойства: %s",
+    [UI_MENU_MATL_ROUGH] = "Шероховатость",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Насколько волосы персонажей в целом матовые или блестящие. Чем выше, тем "
+                                     "мягче и матовее.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Цветной блеск прядей",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Сила полосы блеска в цвет волос, которую дают на прядях солнце и небо. 0 "
+                                      "полностью убирает этот блеск.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Белый блик",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Сила узкой белой полосы блика поперёк прядей. Для матовых волос оставьте "
+                                     "малое значение или 0.",
+    [UI_MENU_MATL_SHEEN] = "Скользящий блеск",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Мягкое цветное отражение под скользящим углом и на макушке. Меньшее значение "
+                                     "убирает пластиковый блеск на макушке.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Рассеяние против света",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Сила цветного света, проходящего сквозь волосы, когда солнце находится "
+                                       "позади персонажа.",
+    [UI_MENU_MATL_DIFFUSE] = "Диффузная яркость",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Множитель общей яркости диффузного освещения волос.",
+    [UI_MENU_MATL_GLOW] = "Свечение / эмиссия",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Добавляет волосам собственное свечение (0 — выключено).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Базовая шероховатость поверхности (0.02 — гладкая как зеркало, 1.00 — полностью "
+                                "матовая). На размеченной коже сдвигает общий блеск, при этом нос и губы блестят "
+                                "сильнее щёк.",
+    [UI_MENU_MATL_METALLIC] = "Металличность",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 для неметаллов (диэлектриков), 1 для чистого металла: отражения принимают "
+                                   "цвет поверхности, а диффузная часть темнеет.",
+    [UI_MENU_MATL_F0] = "Отражение F0",
+    [UI_MENU_MATL_F0_DESC] = "Отражающая способность неметаллов при взгляде прямо (0.02 матовая ткань, 0.04 "
+                             "обычное значение, 0.055 латекс, 0.14 самоцвет с высоким показателем преломления).",
+    [UI_MENU_MATL_COAT] = "Лаковый слой",
+    [UI_MENU_MATL_COAT_DESC] = "Второй глянцевый слой поверх основного материала (плёнка воды, полированный "
+                               "латекс, чешуя, кристалл, стекло, лакированная кожа).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Шероховатость лака",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Чёткость блика на лаковом слое (0.04 стекло/мокрое, 0.08 латекс, 0.28 "
+                                     "атласная полированная кожа).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Яркость краёв под скользящим углом: бархатистый ворс на мехе и ткани, цветной "
+                                "отлив на шёлке и чешуе или чёткая кромка на латексе, стекле и мокрых поверхностях.",
+    [UI_MENU_MATL_SHEEN_POW] = "Узость блеска",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "Насколько плотно блеск прилегает к контуру (2.0 широкий, как у меха и "
+                                    "бархата; 5.0 узкий, как у шёлка или мокрой кромки).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Оттенок блеска",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 даёт нейтральную белую кромку Френеля (латекс, стекло, мокрое); 1 "
+                                     "окрашивает блеск в цвет поверхности (шёлк, мех, ткань, чешуя).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Множитель диффузного цвета. Значения ниже 1.0 затемняют пористые или мокрые "
+                                  "поверхности (0.82 мокрое, 0.92 латекс).",
+    [UI_MENU_MATL_SSR] = "Отражения SSR",
+    [UI_MENU_MATL_SSR_DESC] = "Насколько сильно экранные отражения (SSR) отражают мир на этом материале, когда SSR "
+                              "включён в разделе «Освещение».",
+    [UI_MENU_MATL_GLOW_DESC] = "Собственное свечение поверх освещения: для светящихся рун, самоцветов и отделки.",
+    [UI_MENU_MATL_SCATTER] = "Рассеяние под кожей",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Сила просвечивания ушей, крыльев носа и пальцев против света, а также "
+                                       "рассеяния на границе тени (по умолчанию 1.00).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Сила подповерхностного рассеяния телесного цвета на переходе от света к тени "
+                                  "(по умолчанию 1.00).",
+    [UI_MENU_MATL_WRAP] = "Мягкий переход света",
+    [UI_MENU_MATL_WRAP_DESC] = "Лёгкий тёплый свет, заходящий за границу тени, для полупрозрачных материалов: "
+                               "слоновой кости, кости или нефрита.",
+    [UI_MENU_MATL_GRP_RESET] = "Сброс",
+    [UI_MENU_MATL_RESET_ONE] = "Вернуть значения по умолчанию: %s",
+    [UI_MENU_MATL_RESET] = "Сбросить",
+    [UI_MENU_MATL_AT_DEFAULT] = "По умолчанию",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Возвращает ползунки этого материала к исходным значениям и обновляет "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Вернуть все материалы к значениям по умолчанию",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Сбросить всё",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Возвращает все материалы (включая волосы) к исходным значениям и удаляет "
+                                    "изменения из materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Изменения действуют сразу и сами сохраняются в materials.ini рядом с totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Ткань",
+    [UI_MENU_MATL_KIND_LEATHER] = "Кожа (материал)",
+    [UI_MENU_MATL_KIND_SILK] = "Шёлк",
+    [UI_MENU_MATL_KIND_METAL] = "Металл",
+    [UI_MENU_MATL_KIND_FUR] = "Мех",
+    [UI_MENU_MATL_KIND_SKIN] = "Кожа (тело)",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Тонкая кожа",
+    [UI_MENU_MATL_KIND_RUBBER] = "Резина",
+    [UI_MENU_MATL_KIND_LATEX] = "Латекс",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Пластик",
+    [UI_MENU_MATL_KIND_GEM] = "Самоцвет",
+    [UI_MENU_MATL_KIND_GLASS] = "Стекло",
+    [UI_MENU_MATL_KIND_SCALES] = "Чешуя",
+    [UI_MENU_MATL_KIND_WET] = "Мокрое",
+    [UI_MENU_MATL_KIND_STONE] = "Камень",
+    [UI_MENU_MATL_KIND_BONE] = "Кость",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Светящееся",
+    [UI_MENU_MATL_KIND_HAIR] = "Волосы",
     [UI_MENU_ENTRY_HINT] = "введите число, затем нажмите Enter, чтобы подтвердить",
     [UI_MENU_FC_CONTROLS] = "Перемещайтесь с помощью левого стика или клавиш WASD. Оглядывайтесь с помощью правого стика или мыши.",
     [UI_MENU_FC_HOTKEY] = "Клавиша свободной камеры",
@@ -3355,6 +3453,106 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Oculta o contador do canto superior direito para tudo: rupees, Poes, "
                                       "sementes Korok, chaves, pontos e placares de minijogos, também nas lojas. "
                                       "Para ocultar só rupees ou Poes, use as opções acima. Reinicie para aplicar.",
+    [UI_MENU_MATL_CEL_WARNING] = "O Cel shading está ligado. Desligue Cel shading em Iluminação para ver os "
+                                 "materiais PBR.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Prévia",
+    [UI_MENU_MATL_DEBUG] = "Mostrar materiais por cores",
+    [UI_MENU_MATL_DEBUG_DESC] = "Colore em 3D cada superfície de roupa e pele mapeada conforme o tipo de material, "
+                                "para você conferir quais partes usam Tecido, Couro, Metal, Seda, Látex, Gema, "
+                                "Vidro e assim por diante.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Material",
+    [UI_MENU_MATL_KIND] = "Material a editar",
+    [UI_MENU_MATL_KIND_DESC] = "Escolha um tipo de material para ajustar ao vivo. Esquerda e direita trocam de "
+                               "material; clique ou aperte A para abrir a lista completa.",
+    [UI_MENU_MATL_MODIFIED] = "modificado",
+    [UI_MENU_MATL_PROPERTIES] = "Propriedades: %s",
+    [UI_MENU_MATL_ROUGH] = "Rugosidade",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Aspecto geral do cabelo dos personagens, de brilhante a fosco. Quanto maior, "
+                                     "mais suave e fosco.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Brilho colorido das mechas",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Força da faixa de brilho, na cor do cabelo, que o sol e o céu criam nas "
+                                      "mechas. 0 desliga esse brilho por completo.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Brilho branco",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Força da faixa branca e fina de brilho que cruza as mechas. Deixe baixo ou "
+                                     "em 0 para um cabelo fosco.",
+    [UI_MENU_MATL_SHEEN] = "Brilho rasante",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Reflexo colorido e suave em ângulos rasantes e no topo da cabeça. Um valor "
+                                     "menor tira o brilho de plástico do alto da cabeça.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Dispersão na contraluz",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Força da luz colorida que atravessa o cabelo quando o sol está atrás do "
+                                       "personagem.",
+    [UI_MENU_MATL_DIFFUSE] = "Brilho difuso",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Multiplicador do brilho geral da iluminação difusa do cabelo.",
+    [UI_MENU_MATL_GLOW] = "Luminescência / Emissão",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Adiciona luz própria ao cabelo (0 = desligado).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Rugosidade básica da superfície (0.02 = lisa como espelho, 1.00 = totalmente "
+                                "fosca). Na pele mapeada, muda o brilho geral, e o nariz e os lábios continuam "
+                                "mais oleosos que as bochechas.",
+    [UI_MENU_MATL_METALLIC] = "Metalicidade",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 para não metais (dielétricos), 1 para metal puro, cujos reflexos assumem a "
+                                   "cor da superfície e cuja parte difusa escurece.",
+    [UI_MENU_MATL_F0] = "Refletância F0",
+    [UI_MENU_MATL_F0_DESC] = "Refletividade dos não metais vistos de frente (0.02 tecido fosco, 0.04 padrão, 0.055 "
+                             "látex, 0.14 gema de alto índice de refração).",
+    [UI_MENU_MATL_COAT] = "Verniz",
+    [UI_MENU_MATL_COAT_DESC] = "Segunda camada brilhante sobre o material básico (película de água, látex polido, "
+                               "escamas, cristal, vidro, couro envernizado).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Rugosidade do verniz",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Nitidez do brilho do verniz (0.04 vidro/molhado, 0.08 látex, 0.28 couro "
+                                     "acetinado).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Brilho das bordas em ângulos rasantes: penugem aveludada em pelo e tecido, lustro "
+                                "colorido em seda e escamas, ou uma borda nítida em látex, vidro e superfícies "
+                                "molhadas.",
+    [UI_MENU_MATL_SHEEN_POW] = "Estreiteza do brilho",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "O quanto o brilho fica junto ao contorno (2.0 largo, pelo ou veludo; 5.0 "
+                                    "estreito, seda ou borda molhada).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Tom do brilho",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 dá uma borda de Fresnel branca neutra (látex, vidro, molhado); 1 tinge o "
+                                     "brilho com a cor da superfície (seda, pelo, tecido, escamas).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Multiplicador do albedo difuso. Valores abaixo de 1.0 escurecem superfícies "
+                                  "porosas ou molhadas (0.82 molhado, 0.92 látex).",
+    [UI_MENU_MATL_SSR] = "Refletividade SSR",
+    [UI_MENU_MATL_SSR_DESC] = "Com que força os reflexos no espaço da tela (SSR) espelham o mundo neste material "
+                              "quando o SSR está ligado em Iluminação.",
+    [UI_MENU_MATL_GLOW_DESC] = "Luz própria somada à iluminação, para runas, gemas ou detalhes que brilham.",
+    [UI_MENU_MATL_SCATTER] = "Dispersão sob a pele",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Força da luz que atravessa orelhas, asas do nariz e dedos na contraluz, e "
+                                       "da dispersão no limite da sombra (1.00 é o padrão).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Força da dispersão em tom de pele sob a superfície, na passagem da luz para a "
+                                  "sombra (1.00 é o padrão).",
+    [UI_MENU_MATL_WRAP] = "Luz envolvente",
+    [UI_MENU_MATL_WRAP_DESC] = "Luz quente e sutil que passa do limite da sombra, para materiais translúcidos como "
+                               "marfim, osso ou jade.",
+    [UI_MENU_MATL_GRP_RESET] = "Redefinir",
+    [UI_MENU_MATL_RESET_ONE] = "Restaurar o padrão: %s",
+    [UI_MENU_MATL_RESET] = "Redefinir",
+    [UI_MENU_MATL_AT_DEFAULT] = "Padrão",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Volta os controles deste material aos valores originais e atualiza o "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Restaurar o padrão de todos os materiais",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Redefinir tudo",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Volta todos os materiais (inclusive Cabelo) aos valores originais e apaga as "
+                                    "alterações do materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "As mudanças valem na hora e são salvas automaticamente no materials.ini, ao lado "
+                                "do totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Tecido",
+    [UI_MENU_MATL_KIND_LEATHER] = "Couro",
+    [UI_MENU_MATL_KIND_SILK] = "Seda",
+    [UI_MENU_MATL_KIND_METAL] = "Metal",
+    [UI_MENU_MATL_KIND_FUR] = "Pelo",
+    [UI_MENU_MATL_KIND_SKIN] = "Pele",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Pele fina",
+    [UI_MENU_MATL_KIND_RUBBER] = "Borracha",
+    [UI_MENU_MATL_KIND_LATEX] = "Látex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Plástico",
+    [UI_MENU_MATL_KIND_GEM] = "Gema",
+    [UI_MENU_MATL_KIND_GLASS] = "Vidro",
+    [UI_MENU_MATL_KIND_SCALES] = "Escamas",
+    [UI_MENU_MATL_KIND_WET] = "Molhado",
+    [UI_MENU_MATL_KIND_STONE] = "Pedra",
+    [UI_MENU_MATL_KIND_BONE] = "Osso",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Luminoso",
+    [UI_MENU_MATL_KIND_HAIR] = "Cabelo",
     [UI_MENU_ENTRY_HINT] = "digite um número, pressione Enter para definir o valor",
     [UI_MENU_FC_CONTROLS] = "Mova-se com o joystick esquerdo ou com as teclas WASD. Olhe ao redor com o joystick direito ou com o mouse.",
     [UI_MENU_FC_HOTKEY] = "Atalho da câmera livre",
@@ -5559,6 +5757,107 @@ const char *const text_de[UI_TEXT_COUNT] = {
                                       "Krog-Samen, Schlüssel, Punkte und Minispielstände, auch in Läden. Um nur "
                                       "Rubine oder Irrlichter auszublenden, nutze die Schalter darüber. Zum "
                                       "Anwenden neu starten.",
+    [UI_MENU_MATL_CEL_WARNING] = "Cel shading ist gerade eingeschaltet. Schalte Cel shading unter „Beleuchtung“ "
+                                 "aus, um die PBR-Materialien zu sehen.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Vorschau",
+    [UI_MENU_MATL_DEBUG] = "Materialien farbig anzeigen",
+    [UI_MENU_MATL_DEBUG_DESC] = "Färbt jede zugeordnete Kleidungs- und Hautfläche in 3D nach ihrer Materialart "
+                                "ein. So siehst du, welche Teile Stoff, Leder, Metall, Seide, Latex, Edelstein, "
+                                "Glas usw. verwenden.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Material",
+    [UI_MENU_MATL_KIND] = "Material bearbeiten",
+    [UI_MENU_MATL_KIND_DESC] = "Wähle eine Materialart und passe sie direkt im Spiel an. Links und rechts wechseln "
+                               "das Material; ein Klick oder A öffnet die ganze Liste.",
+    [UI_MENU_MATL_MODIFIED] = "geändert",
+    [UI_MENU_MATL_PROPERTIES] = "Eigenschaften: %s",
+    [UI_MENU_MATL_ROUGH] = "Rauheit",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Wie matt oder glänzend das Haar der Figuren insgesamt ist. Höhere Werte "
+                                     "wirken weicher und matter.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Farbiger Strähnenglanz",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Stärke des Glanzbands in Haarfarbe, das Sonne und Himmel auf den Strähnen "
+                                      "erzeugen. 0 schaltet den Strähnenglanz ganz aus.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Weißes Glanzlicht",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Stärke des schmalen weißen Glanzstreifens quer über die Haarsträhnen. Für "
+                                     "mattes Haar niedrig oder auf 0 lassen.",
+    [UI_MENU_MATL_SHEEN] = "Streiflichtglanz",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Weiche farbige Spiegelung bei flachem Blickwinkel und am Oberkopf. "
+                                     "Niedrigere Werte nehmen dem Oberkopf den Plastikglanz.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Streuung im Gegenlicht",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Stärke des farbigen Lichts, das durch das Haar scheint, wenn die Sonne "
+                                       "hinter der Figur steht.",
+    [UI_MENU_MATL_DIFFUSE] = "Diffuse Helligkeit",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Faktor für die Gesamthelligkeit der diffusen Beleuchtung des Haars.",
+    [UI_MENU_MATL_GLOW] = "Leuchten / Emission",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Lässt das Haar von selbst leuchten (0 = aus).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Grundrauheit der Oberfläche (0.02 = spiegelglatt, 1.00 = völlig matt). Auf "
+                                "zugeordneter Haut verschiebt sie den Glanz insgesamt; Nase und Lippen glänzen "
+                                "dabei weiter stärker als die Wangen.",
+    [UI_MENU_MATL_METALLIC] = "Metallanteil",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 für Nichtmetalle (Dielektrika), 1 für blankes Metall: Spiegelungen nehmen "
+                                   "dann die Oberflächenfarbe an, und der diffuse Anteil wird dunkel.",
+    [UI_MENU_MATL_F0] = "Reflexionsgrad F0",
+    [UI_MENU_MATL_F0_DESC] = "Reflexion von Nichtmetallen bei senkrechtem Blick (0.02 matter Stoff, 0.04 Standard, "
+                             "0.055 Latex, 0.14 stark lichtbrechender Edelstein).",
+    [UI_MENU_MATL_COAT] = "Klarlack",
+    [UI_MENU_MATL_COAT_DESC] = "Zweite glänzende Schicht über dem Grundmaterial (Wasserfilm, poliertes Latex, "
+                               "Schuppen, Kristall, Glas, lackiertes Leder).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Klarlack-Rauheit",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Schärfe des Glanzlichts auf dem Klarlack (0.04 Glas/nass, 0.08 Latex, 0.28 "
+                                     "seidenmatt poliertes Leder).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Helligkeit der Kanten bei flachem Blickwinkel: samtiger Flaum auf Fell und Stoff, "
+                                "farbiger Schimmer auf Seide und Schuppen oder eine klare Kante auf Latex, Glas "
+                                "und nassen Flächen.",
+    [UI_MENU_MATL_SHEEN_POW] = "Breite des Randglanzes",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "Wie eng der Glanz am Umriss anliegt (2.0 breit wie bei Fell und Samt, 5.0 "
+                                    "schmal wie bei Seide oder nassen Kanten).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Färbung des Randglanzes",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 ergibt einen neutral weißen Fresnel-Rand (Latex, Glas, nass); 1 färbt den "
+                                     "Glanz mit der Oberflächenfarbe (Seide, Fell, Stoff, Schuppen).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Faktor für die diffuse Grundfarbe. Werte unter 1.0 dunkeln poröse oder nasse "
+                                  "Flächen ab (0.82 nass, 0.92 Latex).",
+    [UI_MENU_MATL_SSR] = "SSR-Spiegelung",
+    [UI_MENU_MATL_SSR_DESC] = "Wie stark Bildschirmraum-Reflexionen (SSR) die Umgebung auf diesem Material "
+                              "spiegeln, wenn SSR unter „Beleuchtung“ eingeschaltet ist.",
+    [UI_MENU_MATL_GLOW_DESC] = "Eigenes Leuchten zusätzlich zur Beleuchtung, für leuchtende Runen, Edelsteine oder "
+                               "Verzierungen.",
+    [UI_MENU_MATL_SCATTER] = "Streuung unter der Haut",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Stärke des Durchscheinens im Gegenlicht an Ohren, Nasenflügeln und Fingern "
+                                       "sowie der Streuung an der Schattengrenze (1.00 ist Standard).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Stärke der hautfarbenen Lichtstreuung unter der Oberfläche am Übergang von "
+                                  "Licht zu Schatten (1.00 ist Standard).",
+    [UI_MENU_MATL_WRAP] = "Weicher Lichtübergang",
+    [UI_MENU_MATL_WRAP_DESC] = "Sanftes warmes Licht, das über die Schattengrenze hinausreicht, für "
+                               "durchscheinende Stoffe wie Elfenbein, Knochen oder Jade.",
+    [UI_MENU_MATL_GRP_RESET] = "Zurücksetzen",
+    [UI_MENU_MATL_RESET_ONE] = "%s auf Standard zurücksetzen",
+    [UI_MENU_MATL_RESET] = "Zurücksetzen",
+    [UI_MENU_MATL_AT_DEFAULT] = "Standard",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Setzt die Regler dieses Materials auf die eingebauten Standardwerte zurück "
+                                    "und aktualisiert materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Alle Materialien auf Standard zurücksetzen",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Alle zurücksetzen",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Setzt alle Materialien (auch Haar) auf die eingebauten Standardwerte zurück "
+                                    "und löscht die Änderungen in materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Änderungen wirken sofort und werden automatisch in materials.ini neben totk.ini "
+                                "gespeichert.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Stoff",
+    [UI_MENU_MATL_KIND_LEATHER] = "Leder",
+    [UI_MENU_MATL_KIND_SILK] = "Seide",
+    [UI_MENU_MATL_KIND_METAL] = "Metall",
+    [UI_MENU_MATL_KIND_FUR] = "Fell",
+    [UI_MENU_MATL_KIND_SKIN] = "Haut",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Dünne Haut",
+    [UI_MENU_MATL_KIND_RUBBER] = "Gummi",
+    [UI_MENU_MATL_KIND_LATEX] = "Latex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Kunststoff",
+    [UI_MENU_MATL_KIND_GEM] = "Edelstein",
+    [UI_MENU_MATL_KIND_GLASS] = "Glas",
+    [UI_MENU_MATL_KIND_SCALES] = "Schuppen",
+    [UI_MENU_MATL_KIND_WET] = "Nass",
+    [UI_MENU_MATL_KIND_STONE] = "Stein",
+    [UI_MENU_MATL_KIND_BONE] = "Knochen",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Leuchtend",
+    [UI_MENU_MATL_KIND_HAIR] = "Haar",
     [UI_MENU_ENTRY_HINT] = "Geben Sie eine Zahl ein, und drücken Sie „Enter“, um sie festzulegen",
     [UI_MENU_FC_CONTROLS] = "Bewegen Sie sich mit dem linken Steuerknüppel oder den Tasten WASD. Schauen Sie sich mit dem rechten Steuerknüppel oder der Maus um.",
     [UI_MENU_FC_HOTKEY] = "Schnelltaste für die freie Kamera",
@@ -7894,6 +8193,107 @@ const char *const text_fr[UI_TEXT_COUNT] = {
                                       "korogu, clés, points et scores de mini-jeux, y compris dans les boutiques. "
                                       "Pour ne masquer que les rubis ou les esprits, utilisez les options "
                                       "ci-dessus. Redémarrez pour appliquer.",
+    [UI_MENU_MATL_CEL_WARNING] = "Le Cel shading est activé. Désactivez Cel shading dans Éclairage pour voir les "
+                                 "matériaux PBR.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Aperçu",
+    [UI_MENU_MATL_DEBUG] = "Afficher les matériaux en couleur",
+    [UI_MENU_MATL_DEBUG_DESC] = "Colore en 3D chaque surface de tenue et de peau répertoriée selon son type de "
+                                "matériau, pour vérifier quelles parties utilisent Tissu, Cuir, Métal, Soie, "
+                                "Latex, Gemme, Verre, etc.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Matériau",
+    [UI_MENU_MATL_KIND] = "Matériau à modifier",
+    [UI_MENU_MATL_KIND_DESC] = "Choisissez un type de matériau à régler en direct. Gauche et droite passent d'un "
+                               "matériau à l'autre ; un clic ou A ouvre la liste complète.",
+    [UI_MENU_MATL_MODIFIED] = "modifié",
+    [UI_MENU_MATL_PROPERTIES] = "Propriétés : %s",
+    [UI_MENU_MATL_ROUGH] = "Rugosité",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Aspect général des cheveux des personnages, du brillant au mat. Plus la "
+                                     "valeur est élevée, plus ils sont doux et mats.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Reflet coloré des mèches",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Intensité de la bande de reflet, de la couleur des cheveux, que le soleil "
+                                      "et le ciel créent sur les mèches. 0 supprime entièrement ce reflet.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Reflet blanc",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Intensité du fin reflet blanc qui traverse les mèches. Laissez une valeur "
+                                     "faible ou 0 pour des cheveux mats.",
+    [UI_MENU_MATL_SHEEN] = "Lustre rasant",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Reflet coloré et doux aux angles rasants et sur le sommet de la tête. Une "
+                                     "valeur plus basse enlève l'aspect plastique du dessus du crâne.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Diffusion à contre-jour",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Intensité de la lumière colorée qui traverse les cheveux quand le soleil "
+                                       "est derrière le personnage.",
+    [UI_MENU_MATL_DIFFUSE] = "Luminosité diffuse",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Multiplicateur de luminosité générale de l'éclairage diffus des cheveux.",
+    [UI_MENU_MATL_GLOW] = "Lueur / Émission",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Ajoute une lueur propre aux cheveux (0 = désactivé).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Rugosité de base de la surface (0.02 = lisse comme un miroir, 1.00 = entièrement "
+                                "mate). Sur la peau répertoriée, elle décale la brillance générale, le nez et les "
+                                "lèvres restant plus brillants que les joues.",
+    [UI_MENU_MATL_METALLIC] = "Métallicité",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 pour les non-métaux (diélectriques), 1 pour le métal nu, dont les reflets "
+                                   "prennent la couleur de la surface et dont la partie diffuse s'assombrit.",
+    [UI_MENU_MATL_F0] = "Réflectance F0",
+    [UI_MENU_MATL_F0_DESC] = "Réflectivité des non-métaux vus de face (0.02 tissu mat, 0.04 standard, 0.055 latex, "
+                             "0.14 gemme à fort indice de réfraction).",
+    [UI_MENU_MATL_COAT] = "Vernis",
+    [UI_MENU_MATL_COAT_DESC] = "Seconde couche brillante par-dessus le matériau de base (film d'eau, latex lustré, "
+                               "écailles, cristal, verre, cuir verni).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Rugosité du vernis",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Netteté du reflet sur le vernis (0.04 verre/mouillé, 0.08 latex, 0.28 cuir "
+                                     "satiné).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Luminosité des bords aux angles rasants : duvet velouté sur la fourrure et le "
+                                "tissu, lustre coloré sur la soie et les écailles, ou liseré net sur le latex, le "
+                                "verre et les surfaces mouillées.",
+    [UI_MENU_MATL_SHEEN_POW] = "Finesse du lustre",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "À quel point le lustre reste près du contour (2.0 large, fourrure ou velours "
+                                    "; 5.0 étroit, soie ou bord mouillé).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Teinte du lustre",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 donne un liseré de Fresnel blanc neutre (latex, verre, mouillé) ; 1 teinte "
+                                     "le lustre avec la couleur de la surface (soie, fourrure, tissu, écailles).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Multiplicateur de l'albédo diffus. En dessous de 1.0, les surfaces poreuses ou "
+                                  "mouillées s'assombrissent (0.82 mouillé, 0.92 latex).",
+    [UI_MENU_MATL_SSR] = "Réflectivité SSR",
+    [UI_MENU_MATL_SSR_DESC] = "Intensité avec laquelle les reflets dans l'espace de l'écran (SSR) renvoient le "
+                              "décor sur ce matériau quand le SSR est activé dans Éclairage.",
+    [UI_MENU_MATL_GLOW_DESC] = "Lueur propre ajoutée à l'éclairage, pour les runes, gemmes ou ornements lumineux.",
+    [UI_MENU_MATL_SCATTER] = "Diffusion sous la peau",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Intensité de la lumière qui traverse les oreilles, les ailes du nez et les "
+                                       "doigts à contre-jour, et de la diffusion à la limite de l'ombre (1.00 par "
+                                       "défaut).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Intensité de la diffusion couleur chair sous la surface, à la limite entre "
+                                  "lumière et ombre (1.00 par défaut).",
+    [UI_MENU_MATL_WRAP] = "Débord de lumière",
+    [UI_MENU_MATL_WRAP_DESC] = "Légère lumière chaude qui dépasse la limite de l'ombre, pour les matières "
+                               "translucides comme l'ivoire, l'os ou le jade.",
+    [UI_MENU_MATL_GRP_RESET] = "Réinitialisation",
+    [UI_MENU_MATL_RESET_ONE] = "Rétablir les valeurs par défaut : %s",
+    [UI_MENU_MATL_RESET] = "Réinitialiser",
+    [UI_MENU_MATL_AT_DEFAULT] = "Par défaut",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Remet les curseurs de ce matériau à leurs valeurs d'origine et met à jour "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Rétablir tous les matériaux par défaut",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Tout réinitialiser",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Remet tous les matériaux (cheveux compris) à leurs valeurs d'origine et "
+                                    "efface les modifications de materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Les changements s'appliquent en direct et sont enregistrés automatiquement dans "
+                                "materials.ini, à côté de totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Tissu",
+    [UI_MENU_MATL_KIND_LEATHER] = "Cuir",
+    [UI_MENU_MATL_KIND_SILK] = "Soie",
+    [UI_MENU_MATL_KIND_METAL] = "Métal",
+    [UI_MENU_MATL_KIND_FUR] = "Fourrure",
+    [UI_MENU_MATL_KIND_SKIN] = "Peau",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Peau fine",
+    [UI_MENU_MATL_KIND_RUBBER] = "Caoutchouc",
+    [UI_MENU_MATL_KIND_LATEX] = "Latex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Plastique",
+    [UI_MENU_MATL_KIND_GEM] = "Gemme",
+    [UI_MENU_MATL_KIND_GLASS] = "Verre",
+    [UI_MENU_MATL_KIND_SCALES] = "Écailles",
+    [UI_MENU_MATL_KIND_WET] = "Mouillé",
+    [UI_MENU_MATL_KIND_STONE] = "Pierre",
+    [UI_MENU_MATL_KIND_BONE] = "Os",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Lumineux",
+    [UI_MENU_MATL_KIND_HAIR] = "Cheveux",
     [UI_MENU_ENTRY_HINT] = "Tapez un nombre, puis appuyez sur Entrée pour valider",
     [UI_MENU_FC_CONTROLS] = "Déplacez-vous à l’aide du joystick gauche ou des touches WASD. Orientez-vous à l’aide du joystick droit ou de la souris.",
     [UI_MENU_FC_HOTKEY] = "Raccourci de la caméra libre",

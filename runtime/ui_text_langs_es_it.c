@@ -1337,6 +1337,107 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                       "de kolog, llaves, puntos y marcadores de minijuegos, también en las "
                                       "tiendas. Para ocultar solo las rupias o los poes, usa las opciones de "
                                       "arriba. Reinicia para aplicarlo.",
+    [UI_MENU_MATL_CEL_WARNING] = "Cel shading está activado. Desactiva Cel shading en Iluminación para ver los "
+                                 "materiales PBR.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Vista previa",
+    [UI_MENU_MATL_DEBUG] = "Ver los materiales por colores",
+    [UI_MENU_MATL_DEBUG_DESC] = "Colorea en 3D cada superficie de ropa y piel asignada según su tipo de material, "
+                                "para comprobar qué partes usan Tela, Cuero, Metal, Seda, Látex, Gema, Cristal, "
+                                "etc.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Material",
+    [UI_MENU_MATL_KIND] = "Material que editar",
+    [UI_MENU_MATL_KIND_DESC] = "Elige un tipo de material para ajustarlo en directo. Izquierda y derecha cambian "
+                               "de material; un clic o A abre la lista completa.",
+    [UI_MENU_MATL_MODIFIED] = "modificado",
+    [UI_MENU_MATL_PROPERTIES] = "Propiedades: %s",
+    [UI_MENU_MATL_ROUGH] = "Rugosidad",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Aspecto general del pelo de los personajes, de brillante a mate. Cuanto más "
+                                     "alto, más suave y mate.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Brillo de color en los mechones",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Intensidad de la banda de brillo, del color del pelo, que el sol y el cielo "
+                                      "crean en los mechones. 0 quita del todo ese brillo.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Brillo blanco",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Intensidad de la fina franja blanca de brillo que cruza los mechones. Déjala "
+                                     "baja o en 0 para un pelo mate.",
+    [UI_MENU_MATL_SHEEN] = "Brillo rasante",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Reflejo suave de color en ángulos rasantes y en la coronilla. Un valor más "
+                                     "bajo quita el brillo plástico de la parte superior de la cabeza.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Dispersión a contraluz",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Intensidad de la luz de color que atraviesa el pelo cuando el sol está "
+                                       "detrás del personaje.",
+    [UI_MENU_MATL_DIFFUSE] = "Brillo difuso",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Multiplicador del brillo general de la iluminación difusa del pelo.",
+    [UI_MENU_MATL_GLOW] = "Resplandor / Emisión",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Añade luz propia al pelo (0 = desactivado).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Rugosidad base de la superficie (0.02 = lisa como un espejo, 1.00 = totalmente "
+                                "mate). En la piel asignada cambia el brillo general, y la nariz y los labios "
+                                "siguen brillando más que las mejillas.",
+    [UI_MENU_MATL_METALLIC] = "Metalicidad",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 para no metales (dieléctricos), 1 para metal desnudo: los reflejos toman el "
+                                   "color de la superficie y la parte difusa se oscurece.",
+    [UI_MENU_MATL_F0] = "Reflectancia F0",
+    [UI_MENU_MATL_F0_DESC] = "Reflectividad de los no metales vistos de frente (0.02 tela mate, 0.04 estándar, "
+                             "0.055 látex, 0.14 gema de alto índice de refracción).",
+    [UI_MENU_MATL_COAT] = "Barniz",
+    [UI_MENU_MATL_COAT_DESC] = "Segunda capa brillante sobre el material base (película de agua, látex pulido, "
+                               "escamas, cristal, vidrio, cuero barnizado).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Rugosidad del barniz",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Nitidez del brillo del barniz (0.04 cristal/mojado, 0.08 látex, 0.28 cuero "
+                                     "satinado).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Brillo de los bordes en ángulos rasantes: pelusa aterciopelada en pelaje y tela, "
+                                "lustre de color en seda y escamas, o un borde nítido en látex, cristal y "
+                                "superficies mojadas.",
+    [UI_MENU_MATL_SHEEN_POW] = "Estrechez del brillo",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "Lo ceñido que queda el brillo al contorno (2.0 ancho, pelaje o terciopelo; "
+                                    "5.0 estrecho, seda o borde mojado).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Tinte del brillo",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 da un borde de Fresnel blanco neutro (látex, cristal, mojado); 1 tiñe el "
+                                     "brillo con el color de la superficie (seda, pelaje, tela, escamas).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Multiplicador del albedo difuso. Por debajo de 1.0 oscurece las superficies "
+                                  "porosas o mojadas (0.82 mojado, 0.92 látex).",
+    [UI_MENU_MATL_SSR] = "Reflectividad SSR",
+    [UI_MENU_MATL_SSR_DESC] = "Con qué fuerza los reflejos en el espacio de la pantalla (SSR) muestran el entorno "
+                              "en este material cuando SSR está activado en Iluminación.",
+    [UI_MENU_MATL_GLOW_DESC] = "Luz propia que se suma a la iluminación, para runas, gemas o adornos que brillan.",
+    [UI_MENU_MATL_SCATTER] = "Dispersión bajo la piel",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Intensidad de la luz que atraviesa orejas, aletas de la nariz y dedos a "
+                                       "contraluz, y de la dispersión en el límite de la sombra (1.00 es el valor "
+                                       "predeterminado).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Intensidad de la dispersión de color carne bajo la superficie, en el paso de la "
+                                  "luz a la sombra (1.00 es el valor predeterminado).",
+    [UI_MENU_MATL_WRAP] = "Luz envolvente",
+    [UI_MENU_MATL_WRAP_DESC] = "Luz cálida y sutil que rebasa el límite de la sombra, para materias translúcidas "
+                               "como el marfil, el hueso o el jade.",
+    [UI_MENU_MATL_GRP_RESET] = "Restablecer",
+    [UI_MENU_MATL_RESET_ONE] = "Restablecer valores predeterminados: %s",
+    [UI_MENU_MATL_RESET] = "Restablecer",
+    [UI_MENU_MATL_AT_DEFAULT] = "Predeterminado",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Devuelve los controles de este material a sus valores de origen y actualiza "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Restablecer todos los materiales",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Restablecer todo",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Devuelve todos los materiales (incluido el pelo) a sus valores de origen y "
+                                    "borra los cambios de materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Los cambios se aplican al momento y se guardan solos en materials.ini, junto a "
+                                "totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Tela",
+    [UI_MENU_MATL_KIND_LEATHER] = "Cuero",
+    [UI_MENU_MATL_KIND_SILK] = "Seda",
+    [UI_MENU_MATL_KIND_METAL] = "Metal",
+    [UI_MENU_MATL_KIND_FUR] = "Pelaje",
+    [UI_MENU_MATL_KIND_SKIN] = "Piel",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Piel fina",
+    [UI_MENU_MATL_KIND_RUBBER] = "Goma",
+    [UI_MENU_MATL_KIND_LATEX] = "Látex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Plástico",
+    [UI_MENU_MATL_KIND_GEM] = "Gema",
+    [UI_MENU_MATL_KIND_GLASS] = "Cristal",
+    [UI_MENU_MATL_KIND_SCALES] = "Escamas",
+    [UI_MENU_MATL_KIND_WET] = "Mojado",
+    [UI_MENU_MATL_KIND_STONE] = "Piedra",
+    [UI_MENU_MATL_KIND_BONE] = "Hueso",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Luminoso",
+    [UI_MENU_MATL_KIND_HAIR] = "Pelo",
     [UI_MENU_ENTRY_HINT] = "escribe un número y presiona «Enter» para establecerlo",
     [UI_MENU_FC_CONTROLS] = "Muévete con la palanca izquierda o con las teclas WASD. Mira a tu alrededor con la palanca derecha o con el ratón.",
     [UI_MENU_FC_HOTKEY] = "Atajo de la cámara libre",
@@ -3653,6 +3754,109 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Nasconde il contatore in alto a destra per tutto: rupie, poo, semi Korogu, "
                                       "chiavi, punti e punteggi dei minigiochi, anche nei negozi. Per nascondere "
                                       "solo le rupie o i poo usa le opzioni qui sopra. Riavvia per applicare.",
+    [UI_MENU_MATL_CEL_WARNING] = "Cel shading è attivo. Disattiva Cel shading in Illuminazione per vedere i "
+                                 "materiali PBR.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Anteprima",
+    [UI_MENU_MATL_DEBUG] = "Mostra i materiali a colori",
+    [UI_MENU_MATL_DEBUG_DESC] = "Colora in 3D ogni superficie di abiti e pelle mappata in base al tipo di "
+                                "materiale, così puoi verificare quali parti usano Tessuto, Cuoio, Metallo, Seta, "
+                                "Lattice, Gemma, Vetro e così via.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Materiale",
+    [UI_MENU_MATL_KIND] = "Materiale da modificare",
+    [UI_MENU_MATL_KIND_DESC] = "Scegli un tipo di materiale da regolare dal vivo. Sinistra e destra scorrono i "
+                               "materiali; un clic o A apre l'elenco completo.",
+    [UI_MENU_MATL_MODIFIED] = "modificato",
+    [UI_MENU_MATL_PROPERTIES] = "Proprietà: %s",
+    [UI_MENU_MATL_ROUGH] = "Ruvidità",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Aspetto generale dei capelli dei personaggi, da lucido a opaco. Un valore "
+                                     "più alto li rende più morbidi e opachi.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Riflesso colorato delle ciocche",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Intensità della fascia di riflesso, del colore dei capelli, creata sulle "
+                                      "ciocche da sole e cielo. 0 elimina del tutto questo riflesso.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Riflesso bianco",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Intensità della sottile striscia bianca di riflesso che attraversa le "
+                                     "ciocche. Tieni un valore basso o 0 per capelli opachi.",
+    [UI_MENU_MATL_SHEEN] = "Lucentezza radente",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Riflesso colorato e morbido agli angoli radenti e sulla sommità del capo. Un "
+                                     "valore più basso toglie l'effetto plastica dalla parte alta della testa.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Diffusione in controluce",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Intensità della luce colorata che attraversa i capelli quando il sole è "
+                                       "dietro il personaggio.",
+    [UI_MENU_MATL_DIFFUSE] = "Luminosità diffusa",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Moltiplicatore della luminosità generale dell'illuminazione diffusa dei "
+                                       "capelli.",
+    [UI_MENU_MATL_GLOW] = "Bagliore / Emissione",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Aggiunge ai capelli una luce propria (0 = disattivato).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Ruvidità di base della superficie (0.02 = liscia come uno specchio, 1.00 = del "
+                                "tutto opaca). Sulla pelle mappata sposta la lucentezza generale, mentre naso e "
+                                "labbra restano più lucidi delle guance.",
+    [UI_MENU_MATL_METALLIC] = "Metallicità",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 per i non metalli (dielettrici), 1 per il metallo nudo, i cui riflessi "
+                                   "prendono il colore della superficie e la cui parte diffusa si scurisce.",
+    [UI_MENU_MATL_F0] = "Riflettanza F0",
+    [UI_MENU_MATL_F0_DESC] = "Riflettività dei non metalli visti di fronte (0.02 tessuto opaco, 0.04 standard, "
+                             "0.055 lattice, 0.14 gemma ad alto indice di rifrazione).",
+    [UI_MENU_MATL_COAT] = "Vernice trasparente",
+    [UI_MENU_MATL_COAT_DESC] = "Secondo strato lucido sopra il materiale di base (velo d'acqua, lattice lucidato, "
+                               "scaglie, cristallo, vetro, cuoio verniciato).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Ruvidità della vernice",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Nitidezza del riflesso sulla vernice (0.04 vetro/bagnato, 0.08 lattice, 0.28 "
+                                     "cuoio satinato).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Luminosità dei bordi agli angoli radenti: peluria vellutata su pelliccia e "
+                                "tessuto, lucentezza colorata su seta e scaglie, o un bordo netto su lattice, "
+                                "vetro e superfici bagnate.",
+    [UI_MENU_MATL_SHEEN_POW] = "Strettezza della lucentezza",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "Quanto la lucentezza resta vicina al contorno (2.0 ampia, pelliccia o "
+                                    "velluto; 5.0 stretta, seta o bordo bagnato).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Tinta della lucentezza",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 dà un bordo di Fresnel bianco neutro (lattice, vetro, bagnato); 1 tinge la "
+                                     "lucentezza con il colore della superficie (seta, pelliccia, tessuto, "
+                                     "scaglie).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Moltiplicatore dell'albedo diffusa. Sotto 1.0 scurisce le superfici porose o "
+                                  "bagnate (0.82 bagnato, 0.92 lattice).",
+    [UI_MENU_MATL_SSR] = "Riflettività SSR",
+    [UI_MENU_MATL_SSR_DESC] = "Con quanta forza i riflessi su schermo (SSR) mostrano l'ambiente su questo "
+                              "materiale quando SSR è attivo in Illuminazione.",
+    [UI_MENU_MATL_GLOW_DESC] = "Luce propria aggiunta all'illuminazione, per rune, gemme o decorazioni luminose.",
+    [UI_MENU_MATL_SCATTER] = "Diffusione sotto la pelle",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Intensità della luce che attraversa orecchie, ali del naso e dita in "
+                                       "controluce, e della diffusione al limite dell'ombra (1.00 è il valore "
+                                       "predefinito).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Intensità della diffusione color pelle sotto la superficie, nel passaggio dalla "
+                                  "luce all'ombra (1.00 è il valore predefinito).",
+    [UI_MENU_MATL_WRAP] = "Luce avvolgente",
+    [UI_MENU_MATL_WRAP_DESC] = "Leggera luce calda che supera il limite dell'ombra, per materie traslucide come "
+                               "avorio, osso o giada.",
+    [UI_MENU_MATL_GRP_RESET] = "Ripristino",
+    [UI_MENU_MATL_RESET_ONE] = "Ripristina i valori predefiniti: %s",
+    [UI_MENU_MATL_RESET] = "Ripristina",
+    [UI_MENU_MATL_AT_DEFAULT] = "Predefinito",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Riporta i cursori di questo materiale ai valori originali e aggiorna "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Ripristina tutti i materiali",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Ripristina tutto",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Riporta tutti i materiali (capelli compresi) ai valori originali e cancella "
+                                    "le modifiche in materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Le modifiche si applicano subito e vengono salvate da sole in materials.ini, "
+                                "accanto a totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Tessuto",
+    [UI_MENU_MATL_KIND_LEATHER] = "Cuoio",
+    [UI_MENU_MATL_KIND_SILK] = "Seta",
+    [UI_MENU_MATL_KIND_METAL] = "Metallo",
+    [UI_MENU_MATL_KIND_FUR] = "Pelliccia",
+    [UI_MENU_MATL_KIND_SKIN] = "Pelle",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Pelle sottile",
+    [UI_MENU_MATL_KIND_RUBBER] = "Gomma",
+    [UI_MENU_MATL_KIND_LATEX] = "Lattice",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Plastica",
+    [UI_MENU_MATL_KIND_GEM] = "Gemma",
+    [UI_MENU_MATL_KIND_GLASS] = "Vetro",
+    [UI_MENU_MATL_KIND_SCALES] = "Scaglie",
+    [UI_MENU_MATL_KIND_WET] = "Bagnato",
+    [UI_MENU_MATL_KIND_STONE] = "Pietra",
+    [UI_MENU_MATL_KIND_BONE] = "Osso",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Luminoso",
+    [UI_MENU_MATL_KIND_HAIR] = "Capelli",
     [UI_MENU_ENTRY_HINT] = "digita un numero, quindi premi Invio per confermare",
     [UI_MENU_FC_CONTROLS] = "Muoviti usando la levetta sinistra o i tasti WASD. Orienta la visuale usando la levetta destra o il mouse.",
     [UI_MENU_FC_HOTKEY] = "Scorciatoia della telecamera libera",
@@ -5979,6 +6183,109 @@ const char *const text_nl[UI_TEXT_COUNT] = {
                                       "sleutels, punten en scores van minigames, ook in winkels. Gebruik de "
                                       "schakelaars hierboven om alleen rupees of Poe's te verbergen. Start opnieuw "
                                       "om dit toe te passen.",
+    [UI_MENU_MATL_CEL_WARNING] = "Cel-shading staat nu aan. Zet Cel-shading uit bij Verlichting om de "
+                                 "PBR-materialen te zien.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Voorbeeld",
+    [UI_MENU_MATL_DEBUG] = "Materialen in kleur tonen",
+    [UI_MENU_MATL_DEBUG_DESC] = "Kleurt elk toegewezen kleding- en huidoppervlak in 3D naar zijn materiaalsoort, "
+                                "zodat je kunt zien welke delen Stof, Leer, Metaal, Zijde, Latex, Edelsteen, Glas "
+                                "enzovoort gebruiken.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Materiaal",
+    [UI_MENU_MATL_KIND] = "Materiaal bewerken",
+    [UI_MENU_MATL_KIND_DESC] = "Kies een materiaalsoort om die live af te stellen. Links en rechts gaan door de "
+                               "materialen; klik of druk op A voor de hele lijst.",
+    [UI_MENU_MATL_MODIFIED] = "aangepast",
+    [UI_MENU_MATL_PROPERTIES] = "Eigenschappen: %s",
+    [UI_MENU_MATL_ROUGH] = "Ruwheid",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Hoe mat of glanzend het haar van personages in het geheel is. Hoger is "
+                                     "zachter en matter.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Gekleurde haarglans",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Sterkte van de glansband in de haarkleur die zon en lucht op de lokken "
+                                      "geven. 0 zet deze glans helemaal uit.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Witte glans",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Sterkte van de smalle witte glansstreep dwars over de haarlokken. Houd dit "
+                                     "laag of op 0 voor mat haar.",
+    [UI_MENU_MATL_SHEEN] = "Glans langs de randen",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Zachte gekleurde weerspiegeling bij een schuine kijkhoek en op de kruin. "
+                                     "Lager haalt de plasticachtige glans boven op het hoofd weg.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Verstrooiing bij tegenlicht",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Sterkte van het gekleurde licht dat door het haar schijnt als de zon "
+                                       "achter het personage staat.",
+    [UI_MENU_MATL_DIFFUSE] = "Diffuse helderheid",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Vermenigvuldigt de totale helderheid van de diffuse verlichting van het "
+                                       "haar.",
+    [UI_MENU_MATL_GLOW] = "Gloed / Emissie",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Laat het haar zelf licht geven (0 is uit).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Basisruwheid van het oppervlak (0.02 = spiegelglad, 1.00 = helemaal mat). Op "
+                                "toegewezen huid verschuift dit de totale glans; neus en lippen blijven glanzender "
+                                "dan de wangen.",
+    [UI_MENU_MATL_METALLIC] = "Metaal",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 voor niet-metalen (diëlektrica), 1 voor kaal metaal: weerspiegelingen "
+                                   "krijgen de kleur van het oppervlak en het diffuse deel wordt donker.",
+    [UI_MENU_MATL_F0] = "Reflectie F0",
+    [UI_MENU_MATL_F0_DESC] = "Reflectie van niet-metalen recht van voren (0.02 matte stof, 0.04 standaard, 0.055 "
+                             "latex, 0.14 edelsteen met hoge brekingsindex).",
+    [UI_MENU_MATL_COAT] = "Blanke lak",
+    [UI_MENU_MATL_COAT_DESC] = "Tweede glanslaag boven op het basismateriaal (waterfilm, gepolijst latex, "
+                               "schubben, kristal, glas, gelakt leer).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Ruwheid van de lak",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Scherpte van de glans op de lak (0.04 glas/nat, 0.08 latex, 0.28 "
+                                     "satijnglanzend leer).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Helderheid van de randen bij een schuine kijkhoek: fluwelig dons op vacht en "
+                                "stof, gekleurde glans op zijde en schubben, of een scherpe rand op latex, glas en "
+                                "natte oppervlakken.",
+    [UI_MENU_MATL_SHEEN_POW] = "Smalheid van de randglans",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "Hoe dicht de glans tegen de omtrek ligt (2.0 breed zoals vacht of fluweel, "
+                                    "5.0 smal zoals zijde of een natte rand).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Kleurtint van de randglans",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 geeft een neutraal witte Fresnel-rand (latex, glas, nat); 1 kleurt de "
+                                     "glans met de kleur van het oppervlak (zijde, vacht, stof, schubben).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Vermenigvuldigt de diffuse basiskleur. Onder 1.0 worden poreuze of natte "
+                                  "oppervlakken donkerder (0.82 nat, 0.92 latex).",
+    [UI_MENU_MATL_SSR] = "SSR-spiegeling",
+    [UI_MENU_MATL_SSR_DESC] = "Hoe sterk schermruimte-reflecties (SSR) de wereld op dit materiaal weerspiegelen "
+                              "als SSR bij Verlichting aanstaat.",
+    [UI_MENU_MATL_GLOW_DESC] = "Eigen gloed boven op de verlichting, voor gloeiende runen, edelstenen of "
+                               "versieringen.",
+    [UI_MENU_MATL_SCATTER] = "Verstrooiing onder de huid",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Sterkte van het licht dat bij tegenlicht door oren, neusvleugels en "
+                                       "vingers schijnt, plus de verstrooiing op de schaduwgrens (1.00 is "
+                                       "standaard).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Sterkte van de huidkleurige verstrooiing onder het oppervlak op de overgang van "
+                                  "licht naar schaduw (1.00 is standaard).",
+    [UI_MENU_MATL_WRAP] = "Zachte lichtovergang",
+    [UI_MENU_MATL_WRAP_DESC] = "Subtiel warm licht dat over de schaduwgrens heen loopt, voor doorschijnende "
+                               "materialen zoals ivoor, bot of jade.",
+    [UI_MENU_MATL_GRP_RESET] = "Herstellen",
+    [UI_MENU_MATL_RESET_ONE] = "%s terugzetten naar standaard",
+    [UI_MENU_MATL_RESET] = "Herstellen",
+    [UI_MENU_MATL_AT_DEFAULT] = "Standaard",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Zet de schuiven van dit materiaal terug op de ingebouwde standaardwaarden en "
+                                    "werkt materials.ini bij.",
+    [UI_MENU_MATL_RESET_ALL] = "Alle materialen terugzetten naar standaard",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Alles herstellen",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Zet alle materialen (ook Haar) terug op de ingebouwde standaardwaarden en "
+                                    "wist de aanpassingen in materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Wijzigingen werken meteen en worden vanzelf opgeslagen in materials.ini naast "
+                                "totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Stof",
+    [UI_MENU_MATL_KIND_LEATHER] = "Leer",
+    [UI_MENU_MATL_KIND_SILK] = "Zijde",
+    [UI_MENU_MATL_KIND_METAL] = "Metaal",
+    [UI_MENU_MATL_KIND_FUR] = "Vacht",
+    [UI_MENU_MATL_KIND_SKIN] = "Huid",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Dunne huid",
+    [UI_MENU_MATL_KIND_RUBBER] = "Rubber",
+    [UI_MENU_MATL_KIND_LATEX] = "Latex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Plastic",
+    [UI_MENU_MATL_KIND_GEM] = "Edelsteen",
+    [UI_MENU_MATL_KIND_GLASS] = "Glas",
+    [UI_MENU_MATL_KIND_SCALES] = "Schubben",
+    [UI_MENU_MATL_KIND_WET] = "Nat",
+    [UI_MENU_MATL_KIND_STONE] = "Steen",
+    [UI_MENU_MATL_KIND_BONE] = "Bot",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Lichtgevend",
+    [UI_MENU_MATL_KIND_HAIR] = "Haar",
     [UI_MENU_ENTRY_HINT] = "typ een getal, druk op Enter om het in te voeren",
     [UI_MENU_FC_CONTROLS] = "Beweeg met de linker joystick of de WASD-toetsen. Kijk rond met de rechter joystick of de muis.",
     [UI_MENU_FC_HOTKEY] = "Sneltoets vrije camera",

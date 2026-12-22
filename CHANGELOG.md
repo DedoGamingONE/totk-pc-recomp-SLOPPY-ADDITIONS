@@ -184,8 +184,10 @@ The latest setup includes the features below. Each dated entry records what chan
   minute).
 - **Fewer hitches:** the port stops setting memory pages aside for the rest of the session once doing so holds up a
   frame.
-- **Menu translations:** everything new is translated in eleven languages, and the Autobuild and free camera pages
+- **Menu translations:** everything new is translated in twelve languages, and the Autobuild and free camera pages
   were corrected; several rows there had been translated without their context.
+- **The Materials page is translated:** it was in English in every language. Its rows and material names can also be
+  changed in a community translation file now.
 - **Better Simplified Chinese:** over 700 menu texts were rewritten in natural Chinese. Many had been translated word by
   word and said the wrong thing. Thanks to 咕咕嘎嘎呀 for the polished translation; the menu credits them.
 - **Autobuild crash guard on 1.4.3:** the check that keeps the preview of a blueprint holding an actor, such as

@@ -1282,6 +1282,103 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Ẩn bộ đếm ở góc trên bên phải cho mọi thứ: rupee, Poe, hạt Korok, chìa "
                                       "khóa, điểm và điểm trò chơi nhỏ, kể cả trong cửa hàng. Để chỉ ẩn rupee hoặc "
                                       "Poe, hãy dùng các công tắc ở trên. Khởi động lại để áp dụng.",
+    [UI_MENU_MATL_CEL_WARNING] = "Cel shading đang bật. Hãy tắt Cel shading trong mục Ánh sáng để thấy vật liệu "
+                                 "PBR.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Xem trước",
+    [UI_MENU_MATL_DEBUG] = "Hiện vật liệu bằng màu",
+    [UI_MENU_MATL_DEBUG_DESC] = "Tô màu trong cảnh 3D từng bề mặt trang phục và da đã được gán theo loại vật liệu, "
+                                "để bạn kiểm tra phần nào dùng Vải, Da thuộc, Kim loại, Lụa, Latex, Đá quý, Thủy "
+                                "tinh, v.v.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Vật liệu",
+    [UI_MENU_MATL_KIND] = "Vật liệu cần chỉnh",
+    [UI_MENU_MATL_KIND_DESC] = "Chọn một loại vật liệu để chỉnh trực tiếp. Trái và phải để chuyển vật liệu; nhấp "
+                               "chuột hoặc nhấn A để mở danh sách đầy đủ.",
+    [UI_MENU_MATL_MODIFIED] = "đã chỉnh",
+    [UI_MENU_MATL_PROPERTIES] = "Thuộc tính: %s",
+    [UI_MENU_MATL_ROUGH] = "Độ nhám",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Mức độ lì hay bóng chung của tóc nhân vật. Càng cao thì tóc càng mềm và lì.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Độ bóng theo màu tóc",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Độ mạnh của dải sáng cùng màu tóc mà mặt trời và bầu trời tạo ra trên lọn "
+                                      "tóc. 0 sẽ tắt hẳn dải sáng này.",
+    [UI_MENU_MATL_HAIR_WHITE] = "Vệt sáng trắng",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Độ mạnh của vệt sáng trắng hẹp chạy ngang lọn tóc. Để thấp hoặc 0 nếu muốn "
+                                     "tóc lì.",
+    [UI_MENU_MATL_SHEEN] = "Ánh bóng ở góc nghiêng",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Phản chiếu màu dịu nhẹ ở góc nhìn nghiêng và trên đỉnh đầu. Giảm xuống để bỏ "
+                                     "vẻ bóng như nhựa trên đỉnh đầu.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Tán xạ ngược sáng",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Độ mạnh của ánh sáng màu xuyên qua tóc khi mặt trời ở phía sau nhân vật.",
+    [UI_MENU_MATL_DIFFUSE] = "Độ sáng khuếch tán",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Hệ số nhân độ sáng chung của ánh sáng khuếch tán trên tóc.",
+    [UI_MENU_MATL_GLOW] = "Phát sáng",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Làm tóc tự phát sáng (0 là tắt).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Độ nhám cơ bản của bề mặt (0.02 = nhẵn như gương, 1.00 = lì hoàn toàn). Trên da "
+                                "đã được gán, mục này thay đổi độ bóng chung, còn mũi và môi vẫn bóng hơn má.",
+    [UI_MENU_MATL_METALLIC] = "Tính kim loại",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 cho phi kim (chất điện môi), 1 cho kim loại trần: phản chiếu mang màu bề mặt "
+                                   "và phần khuếch tán tối đi.",
+    [UI_MENU_MATL_F0] = "Độ phản xạ F0",
+    [UI_MENU_MATL_F0_DESC] = "Độ phản xạ của phi kim khi nhìn thẳng (0.02 vải lì, 0.04 tiêu chuẩn, 0.055 latex, "
+                             "0.14 đá quý có chiết suất cao).",
+    [UI_MENU_MATL_COAT] = "Lớp phủ bóng",
+    [UI_MENU_MATL_COAT_DESC] = "Lớp bóng thứ hai phủ lên vật liệu nền (màng nước, latex đánh bóng, vảy, pha lê, "
+                               "thủy tinh, da phủ véc-ni).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Độ nhám lớp phủ",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Độ sắc nét của vệt sáng trên lớp phủ (0.04 thủy tinh/ướt, 0.08 latex, 0.28 "
+                                     "da đánh bóng mờ).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Độ sáng của viền ở góc nhìn nghiêng: lớp lông tơ mịn như nhung trên lông thú và "
+                                "vải, ánh màu trên lụa và vảy, hoặc viền sắc nét trên latex, thủy tinh và bề mặt "
+                                "ướt.",
+    [UI_MENU_MATL_SHEEN_POW] = "Độ hẹp của ánh bóng",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "Ánh bóng bám sát đường viền đến mức nào (2.0 rộng như lông thú/nhung, 5.0 hẹp "
+                                    "như lụa hoặc viền ướt).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Sắc màu của ánh bóng",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 cho viền Fresnel trắng trung tính (latex, thủy tinh, ướt); 1 nhuộm ánh "
+                                     "bóng theo màu bề mặt (lụa, lông thú, vải, vảy).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Hệ số nhân của màu khuếch tán. Giá trị dưới 1.0 làm tối các bề mặt xốp hoặc ướt "
+                                  "(0.82 ướt, 0.92 latex).",
+    [UI_MENU_MATL_SSR] = "Độ phản chiếu SSR",
+    [UI_MENU_MATL_SSR_DESC] = "Phản chiếu không gian màn hình (SSR) phản chiếu thế giới trên vật liệu này mạnh đến "
+                              "mức nào khi SSR được bật trong mục Ánh sáng.",
+    [UI_MENU_MATL_GLOW_DESC] = "Ánh sáng tự phát cộng thêm vào ánh sáng chung, dành cho cổ tự, đá quý hoặc họa "
+                               "tiết phát sáng.",
+    [UI_MENU_MATL_SCATTER] = "Tán xạ dưới da",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Độ mạnh của ánh sáng xuyên qua tai, cánh mũi và ngón tay khi ngược sáng, "
+                                       "cùng tán xạ ở ranh giới bóng (mặc định là 1.00).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Độ mạnh của tán xạ màu da dưới bề mặt dọc ranh giới giữa sáng và tối (mặc định "
+                                  "là 1.00).",
+    [UI_MENU_MATL_WRAP] = "Ánh sáng lan qua bóng",
+    [UI_MENU_MATL_WRAP_DESC] = "Ánh sáng ấm dịu nhẹ lan qua ranh giới bóng, dành cho chất liệu hơi trong như ngà, "
+                               "xương hoặc ngọc bích.",
+    [UI_MENU_MATL_GRP_RESET] = "Đặt lại",
+    [UI_MENU_MATL_RESET_ONE] = "Đặt %s về mặc định",
+    [UI_MENU_MATL_RESET] = "Đặt lại",
+    [UI_MENU_MATL_AT_DEFAULT] = "Mặc định",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Đưa các thanh trượt của vật liệu này về giá trị mặc định có sẵn và cập nhật "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Đặt mọi vật liệu về mặc định",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Đặt lại tất cả",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Đưa mọi vật liệu (kể cả Tóc) về giá trị mặc định có sẵn và xóa các thay đổi "
+                                    "trong materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Thay đổi có hiệu lực ngay và tự động lưu vào materials.ini cạnh totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "Vải",
+    [UI_MENU_MATL_KIND_LEATHER] = "Da thuộc",
+    [UI_MENU_MATL_KIND_SILK] = "Lụa",
+    [UI_MENU_MATL_KIND_METAL] = "Kim loại",
+    [UI_MENU_MATL_KIND_FUR] = "Lông thú",
+    [UI_MENU_MATL_KIND_SKIN] = "Da",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "Da mỏng",
+    [UI_MENU_MATL_KIND_RUBBER] = "Cao su",
+    [UI_MENU_MATL_KIND_LATEX] = "Latex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "Nhựa",
+    [UI_MENU_MATL_KIND_GEM] = "Đá quý",
+    [UI_MENU_MATL_KIND_GLASS] = "Thủy tinh",
+    [UI_MENU_MATL_KIND_SCALES] = "Vảy",
+    [UI_MENU_MATL_KIND_WET] = "Ướt",
+    [UI_MENU_MATL_KIND_STONE] = "Đá",
+    [UI_MENU_MATL_KIND_BONE] = "Xương",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "Phát sáng",
+    [UI_MENU_MATL_KIND_HAIR] = "Tóc",
     [UI_MENU_ENTRY_HINT] = "nhập số, nhấn Enter để xác nhận",
     [UI_MENU_FC_CONTROLS] = "Di chuyển bằng cần điều khiển trái hoặc WASD. Ngắm bằng cần điều khiển phải hoặc chuột.",
     [UI_MENU_FC_HOTKEY] = "Phím tắt camera tự do",

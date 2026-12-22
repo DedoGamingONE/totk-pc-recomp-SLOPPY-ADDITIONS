@@ -86,7 +86,6 @@ int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image);
 int vk_matlayer_lut_view(VkImageView *view);
 
 // Live material profile accessors (Materials menu page + materials.ini).
-const char *vk_matlayer_kind_name(int kind);
 VkMatlProfile vk_matlayer_profile_get(int kind);
 VkMatlProfile vk_matlayer_profile_default(int kind);
 void vk_matlayer_profile_set(int kind, const VkMatlProfile *p);

@@ -1785,137 +1785,122 @@ static bool matl_profile_differs(const VkMatlProfile &a, const VkMatlProfile &b)
            fabsf(a.ssr - b.ssr) > 1e-4f || fabsf(a.sss_boost - b.sss_boost) > 1e-4f;
 }
 
+// The name of a material kind in the menu's language.
+static const char *matl_kind_text(int kind) {
+    switch (kind) {
+    case VK_MATL_KIND_CLOTH: return menu_text(UI_MENU_MATL_KIND_CLOTH);
+    case VK_MATL_KIND_LEATHER: return menu_text(UI_MENU_MATL_KIND_LEATHER);
+    case VK_MATL_KIND_SILK: return menu_text(UI_MENU_MATL_KIND_SILK);
+    case VK_MATL_KIND_METAL: return menu_text(UI_MENU_MATL_KIND_METAL);
+    case VK_MATL_KIND_FUR: return menu_text(UI_MENU_MATL_KIND_FUR);
+    case VK_MATL_KIND_SKIN: return menu_text(UI_MENU_MATL_KIND_SKIN);
+    case VK_MATL_KIND_THIN_SKIN: return menu_text(UI_MENU_MATL_KIND_THIN_SKIN);
+    case VK_MATL_KIND_RUBBER: return menu_text(UI_MENU_MATL_KIND_RUBBER);
+    case VK_MATL_KIND_LATEX: return menu_text(UI_MENU_MATL_KIND_LATEX);
+    case VK_MATL_KIND_PLASTIC: return menu_text(UI_MENU_MATL_KIND_PLASTIC);
+    case VK_MATL_KIND_GEM: return menu_text(UI_MENU_MATL_KIND_GEM);
+    case VK_MATL_KIND_GLASS: return menu_text(UI_MENU_MATL_KIND_GLASS);
+    case VK_MATL_KIND_SCALES: return menu_text(UI_MENU_MATL_KIND_SCALES);
+    case VK_MATL_KIND_WET: return menu_text(UI_MENU_MATL_KIND_WET);
+    case VK_MATL_KIND_STONE: return menu_text(UI_MENU_MATL_KIND_STONE);
+    case VK_MATL_KIND_BONE: return menu_text(UI_MENU_MATL_KIND_BONE);
+    case VK_MATL_KIND_EMISSIVE: return menu_text(UI_MENU_MATL_KIND_EMISSIVE);
+    case VK_MATL_KIND_HAIR: return menu_text(UI_MENU_MATL_KIND_HAIR);
+    default: return "";
+    }
+}
+
 // Materials: live per-material PBR response tuning backed by the 32x3 RGBA32F LUT in vk_matlayer.c and saved to
 // materials.ini beside totk.ini. Covers all 17 outfit/skin material kinds plus Hair.
 static void tab_materials(float scale) {
     opt_begin("##materials", scale);
 
     if (cfg_bool("TOTK_CEL_SHADING"))
-        opt_text_str("Cel shading is currently on. Turn off Cel shading in Lighting to see PBR materials.", true);
+        opt_text_str(menu_text(UI_MENU_MATL_CEL_WARNING), true);
 
-    opt_group_text("Preview");
+    opt_group_text(menu_text(UI_MENU_MATL_GRP_PREVIEW));
     bool dbg = vk_matlayer_debug_get() != 0;
-    if (opt_toggle_text("##matl_debug", "Material colour debug view",
-                        "Colours every mapped outfit and skin surface by its assigned material kind in 3D so you can "
-                        "verify which parts use Cloth, Leather, Metal, Silk, Latex, Gem, Glass, and so on.",
-                        dbg)) {
+    if (opt_toggle_text("##matl_debug", menu_text(UI_MENU_MATL_DEBUG),
+                        menu_text(UI_MENU_MATL_DEBUG_DESC), dbg)) {
         vk_matlayer_debug_set(!dbg);
     }
 
-    opt_group_text("Material");
+    opt_group_text(menu_text(UI_MENU_MATL_GRP_MATERIAL));
     static int cur_idx = 0;   // 0..17 -> kind 1..18 (Cloth..Hair)
     const int n_kinds = VK_MATL_KIND_COUNT - 1;
     const char *kind_names[VK_MATL_KIND_COUNT];
-    for (int i = 0; i < n_kinds; i++) kind_names[i] = vk_matlayer_kind_name(i + 1);
+    for (int i = 0; i < n_kinds; i++) kind_names[i] = matl_kind_text(i + 1);
     int kind = cur_idx + 1;
     VkMatlProfile p = vk_matlayer_profile_get(kind);
     VkMatlProfile d = vk_matlayer_profile_default(kind);
     bool mod = matl_profile_differs(p, d);
-    opt_pick_text("##matl_kind", "Edit material", kind_names, n_kinds, &cur_idx,
-                  "Pick a material kind to tune live. Left and right step through materials; click or press A to open "
-                  "the full list.",
-                  mod ? "modified" : nullptr);
+    opt_pick_text("##matl_kind", menu_text(UI_MENU_MATL_KIND), kind_names, n_kinds, &cur_idx,
+                  menu_text(UI_MENU_MATL_KIND_DESC), mod ? menu_text(UI_MENU_MATL_MODIFIED) : nullptr);
     kind = cur_idx + 1;
     p = vk_matlayer_profile_get(kind);
     d = vk_matlayer_profile_default(kind);
     mod = matl_profile_differs(p, d);
 
-    char grp[64];
-    snprintf(grp, sizeof grp, "%s properties", vk_matlayer_kind_name(kind));
+    char grp[256];
+    snprintf(grp, sizeof grp, menu_text(UI_MENU_MATL_PROPERTIES), matl_kind_text(kind));
     opt_group_text(grp);
 
     bool changed = false;
     if (kind == VK_MATL_KIND_HAIR) {
-        changed |= opt_slider_text("##matl_rough", "Roughness", &p.rough, d.rough, 0.10f, 1.00f,
-                                   "Overall matte-to-glossy surface spread of character hair. Higher is softer and "
-                                   "more matte.",
-                                   0.02f, "%.2f");
-        changed |= opt_slider_text("##matl_coat", "Coloured strand shine", &p.coat, d.coat, 0.00f, 0.60f,
-                                   "Strength of the hair-coloured anisotropic strand highlight band from the sun and "
-                                   "sky. 0 turns off strand highlights completely.",
-                                   0.01f, "%.2f");
-        changed |= opt_slider_text("##matl_coat_rough", "White highlight", &p.coat_rough, d.coat_rough, 0.000f, 0.200f,
-                                   "Strength of the narrow white primary specular streak across the hair strands. Keep "
-                                   "low or 0 for matte hair.",
-                                   0.005f, "%.3f");
-        changed |= opt_slider_text("##matl_sheen", "Grazing sheen", &p.sheen, d.sheen, 0.00f, 0.50f,
-                                   "Soft coloured reflection along grazing angles and on the crown. Lower removes "
-                                   "plastic sheen on top of the head.",
-                                   0.01f, "%.2f");
-        changed |= opt_slider_text("##matl_sss", "Backlit scatter", &p.sss_boost, d.sss_boost, 0.00f, 1.50f,
-                                   "Strength of the coloured light scattering through hair when the sun is behind the "
-                                   "character.",
-                                   0.05f, "%.2f");
-        changed |= opt_slider_text("##matl_diff", "Diffuse brightness", &p.diff_mul, d.diff_mul, 0.50f, 1.50f,
-                                   "Overall brightness multiplier on hair diffuse lighting.",
-                                   0.02f, "%.2f");
-        changed |= opt_slider_text("##matl_emissive", "Glow / Emissive", &p.emissive, d.emissive, 0.00f, 2.00f,
-                                   "Adds self-lit glow to hair (0 is off).",
-                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_rough", menu_text(UI_MENU_MATL_ROUGH), &p.rough, d.rough, 0.10f, 1.00f,
+                                   menu_text(UI_MENU_MATL_HAIR_ROUGH_DESC), 0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_coat", menu_text(UI_MENU_MATL_HAIR_STRAND), &p.coat, d.coat, 0.00f,
+                                   0.60f, menu_text(UI_MENU_MATL_HAIR_STRAND_DESC), 0.01f, "%.2f");
+        changed |= opt_slider_text("##matl_coat_rough", menu_text(UI_MENU_MATL_HAIR_WHITE), &p.coat_rough,
+                                   d.coat_rough, 0.000f, 0.200f, menu_text(UI_MENU_MATL_HAIR_WHITE_DESC), 0.005f,
+                                   "%.3f");
+        changed |= opt_slider_text("##matl_sheen", menu_text(UI_MENU_MATL_SHEEN), &p.sheen, d.sheen, 0.00f, 0.50f,
+                                   menu_text(UI_MENU_MATL_HAIR_SHEEN_DESC), 0.01f, "%.2f");
+        changed |= opt_slider_text("##matl_sss", menu_text(UI_MENU_MATL_HAIR_BACKLIT), &p.sss_boost, d.sss_boost,
+                                   0.00f, 1.50f, menu_text(UI_MENU_MATL_HAIR_BACKLIT_DESC), 0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_diff", menu_text(UI_MENU_MATL_DIFFUSE), &p.diff_mul, d.diff_mul, 0.50f,
+                                   1.50f, menu_text(UI_MENU_MATL_HAIR_DIFFUSE_DESC), 0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_emissive", menu_text(UI_MENU_MATL_GLOW), &p.emissive, d.emissive, 0.00f,
+                                   2.00f, menu_text(UI_MENU_MATL_HAIR_GLOW_DESC), 0.05f, "%.2f");
     } else {
-        changed |= opt_slider_text("##matl_rough", "Roughness", &p.rough, d.rough, 0.02f, 1.00f,
-                                   "Base microsurface roughness (0.02 = mirror smooth, 1.00 = completely matte). On "
-                                   "mapped skin this shifts the overall gloss while keeping nose and lips oilier than "
-                                   "cheeks.",
-                                   0.02f, "%.2f");
-        changed |= opt_slider_text("##matl_metal", "Metallic", &p.metallic, d.metallic, 0.00f, 1.00f,
-                                   "0 for non-metals (dielectrics), 1 for bare metals whose reflections take the "
-                                   "surface colour and diffuse goes dark.",
-                                   0.05f, "%.2f");
-        changed |= opt_slider_text("##matl_f0", "Reflectance F0", &p.f0, d.f0, 0.010f, 0.250f,
-                                   "Head-on dielectric reflectivity (0.02 matte cloth, 0.04 standard, 0.055 latex, "
-                                   "0.14 high-IOR gem).",
-                                   0.005f, "%.3f");
-        changed |= opt_slider_text("##matl_coat", "Clearcoat", &p.coat, d.coat, 0.00f, 1.00f,
-                                   "Second glossy coat layered over the base material (wet water film, latex polish, "
-                                   "scales, crystal, glass, varnished leather).",
-                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_rough", menu_text(UI_MENU_MATL_ROUGH), &p.rough, d.rough, 0.02f, 1.00f,
+                                   menu_text(UI_MENU_MATL_ROUGH_DESC), 0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_metal", menu_text(UI_MENU_MATL_METALLIC), &p.metallic, d.metallic,
+                                   0.00f, 1.00f, menu_text(UI_MENU_MATL_METALLIC_DESC), 0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_f0", menu_text(UI_MENU_MATL_F0), &p.f0, d.f0, 0.010f, 0.250f,
+                                   menu_text(UI_MENU_MATL_F0_DESC), 0.005f, "%.3f");
+        changed |= opt_slider_text("##matl_coat", menu_text(UI_MENU_MATL_COAT), &p.coat, d.coat, 0.00f, 1.00f,
+                                   menu_text(UI_MENU_MATL_COAT_DESC), 0.05f, "%.2f");
         if (p.coat > 0.0f || d.coat > 0.0f) {
-            changed |= opt_slider_text("##matl_coat_rough", "Clearcoat roughness", &p.coat_rough, d.coat_rough, 0.02f,
-                                       0.60f,
-                                       "Sharpness of the clearcoat highlight (0.04 glass/wet, 0.08 latex, 0.28 satin "
-                                       "leather polish).",
-                                       0.02f, "%.2f");
+            changed |= opt_slider_text("##matl_coat_rough", menu_text(UI_MENU_MATL_COAT_ROUGH), &p.coat_rough,
+                                       d.coat_rough, 0.02f, 0.60f, menu_text(UI_MENU_MATL_COAT_ROUGH_DESC), 0.02f,
+                                       "%.2f");
         }
-        changed |= opt_slider_text("##matl_sheen", "Grazing sheen", &p.sheen, d.sheen, 0.00f, 1.00f,
-                                   "Edge brightness at grazing angles: velvety fuzz on fur and cloth, coloured luster "
-                                   "on silk and scales, or a crisp rim on latex, glass and wet surfaces.",
-                                   0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_sheen", menu_text(UI_MENU_MATL_SHEEN), &p.sheen, d.sheen, 0.00f, 1.00f,
+                                   menu_text(UI_MENU_MATL_SHEEN_DESC), 0.02f, "%.2f");
         if (p.sheen > 0.0f || d.sheen > 0.0f) {
-            changed |= opt_slider_text("##matl_sheen_pow", "Sheen tightness", &p.sheen_pow, d.sheen_pow, 1.0f, 8.0f,
-                                       "How tightly the sheen hugs the silhouette edge (2.0 wide fur/velvet, 5.0 "
-                                       "narrow silk or wet rim).",
-                                       0.5f, "%.1f");
-            changed |= opt_slider_text("##matl_sheen_tint", "Sheen colour tint", &p.sheen_tint, d.sheen_tint, 0.00f,
-                                       1.00f,
-                                       "0 gives a neutral white Fresnel rim (latex, glass, wet); 1 tints the sheen "
-                                       "with the surface colour (silk, fur, cloth, scales).",
-                                       0.05f, "%.2f");
+            changed |= opt_slider_text("##matl_sheen_pow", menu_text(UI_MENU_MATL_SHEEN_POW), &p.sheen_pow,
+                                       d.sheen_pow, 1.0f, 8.0f, menu_text(UI_MENU_MATL_SHEEN_POW_DESC), 0.5f,
+                                       "%.1f");
+            changed |= opt_slider_text("##matl_sheen_tint", menu_text(UI_MENU_MATL_SHEEN_TINT), &p.sheen_tint,
+                                       d.sheen_tint, 0.00f, 1.00f, menu_text(UI_MENU_MATL_SHEEN_TINT_DESC), 0.05f,
+                                       "%.2f");
         }
-        changed |= opt_slider_text("##matl_diff", "Diffuse brightness", &p.diff_mul, d.diff_mul, 0.40f, 1.50f,
-                                   "Multiplier on diffuse albedo. Values below 1.0 darken porous or wet surfaces "
-                                   "(0.82 wet, 0.92 latex).",
-                                   0.02f, "%.2f");
-        changed |= opt_slider_text("##matl_ssr", "SSR reflectivity", &p.ssr, d.ssr, 0.00f, 1.00f,
-                                   "How strongly Screen-Space Reflections mirror the world on this material when SSR "
-                                   "is enabled in Lighting.",
-                                   0.05f, "%.2f");
-        changed |= opt_slider_text("##matl_emissive", "Glow / Emissive", &p.emissive, d.emissive, 0.00f, 2.00f,
-                                   "Self-lit glow added on top of lighting for glowing runes, gems, or trim.",
-                                   0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_diff", menu_text(UI_MENU_MATL_DIFFUSE), &p.diff_mul, d.diff_mul, 0.40f,
+                                   1.50f, menu_text(UI_MENU_MATL_DIFFUSE_DESC), 0.02f, "%.2f");
+        changed |= opt_slider_text("##matl_ssr", menu_text(UI_MENU_MATL_SSR), &p.ssr, d.ssr, 0.00f, 1.00f,
+                                   menu_text(UI_MENU_MATL_SSR_DESC), 0.05f, "%.2f");
+        changed |= opt_slider_text("##matl_emissive", menu_text(UI_MENU_MATL_GLOW), &p.emissive, d.emissive, 0.00f,
+                                   2.00f, menu_text(UI_MENU_MATL_GLOW_DESC), 0.05f, "%.2f");
         if (kind == VK_MATL_KIND_SKIN || kind == VK_MATL_KIND_THIN_SKIN) {
-            changed |= opt_slider_text("##matl_sss", "Subsurface scatter", &p.sss_boost, d.sss_boost, 0.00f, 2.50f,
-                                       kind == VK_MATL_KIND_THIN_SKIN
-                                           ? "Strength of the backlit translucency glow through ears, nose wings and "
-                                             "fingers, plus terminator scatter (1.00 is default)."
-                                           : "Strength of skin-coloured subsurface scattering along the light-to-shadow "
-                                             "edge (1.00 is default).",
+            changed |= opt_slider_text("##matl_sss", menu_text(UI_MENU_MATL_SCATTER), &p.sss_boost, d.sss_boost,
+                                       0.00f, 2.50f,
+                                       menu_text(kind == VK_MATL_KIND_THIN_SKIN ? UI_MENU_MATL_SCATTER_THIN_DESC
+                                                                         : UI_MENU_MATL_SCATTER_DESC),
                                        0.05f, "%.2f");
         } else {
-            changed |= opt_slider_text("##matl_sss", "Subsurface wrap", &p.sss_boost, d.sss_boost, 0.00f, 1.00f,
-                                       "Subtle warm light wrap past the shadow terminator for translucent organics "
-                                       "like ivory, bone, or jade.",
-                                       0.02f, "%.2f");
+            changed |= opt_slider_text("##matl_sss", menu_text(UI_MENU_MATL_WRAP), &p.sss_boost, d.sss_boost,
+                                       0.00f, 1.00f, menu_text(UI_MENU_MATL_WRAP_DESC), 0.02f, "%.2f");
         }
     }
 
@@ -1924,23 +1909,22 @@ static void tab_materials(float scale) {
         g_matl_save_at = plat_now_ns() + 400000000ull;
     }
 
-    opt_group_text("Reset");
-    char reset_lbl[64];
-    snprintf(reset_lbl, sizeof reset_lbl, "Reset %s to defaults", vk_matlayer_kind_name(kind));
-    if (opt_text_row("##matl_reset_one", reset_lbl, mod ? "Reset" : "Default", nullptr,
-                     "Restores this material's sliders back to their built-in defaults and updates materials.ini.",
-                     false) == 2) {
+    opt_group_text(menu_text(UI_MENU_MATL_GRP_RESET));
+    char reset_lbl[256];
+    snprintf(reset_lbl, sizeof reset_lbl, menu_text(UI_MENU_MATL_RESET_ONE), matl_kind_text(kind));
+    if (opt_text_row("##matl_reset_one", reset_lbl,
+                     menu_text(mod ? UI_MENU_MATL_RESET : UI_MENU_MATL_AT_DEFAULT), nullptr,
+                     menu_text(UI_MENU_MATL_RESET_ONE_DESC), false) == 2) {
         vk_matlayer_profile_reset(kind);
         g_matl_save_at = 0;
     }
-    if (opt_text_row("##matl_reset_all", "Reset all materials to defaults", "Reset all", nullptr,
-                     "Restores every material (including Hair) back to built-in defaults and clears overrides in "
-                     "materials.ini.",
-                     false) == 2) {
+    if (opt_text_row("##matl_reset_all", menu_text(UI_MENU_MATL_RESET_ALL),
+                     menu_text(UI_MENU_MATL_RESET_ALL_VALUE), nullptr,
+                     menu_text(UI_MENU_MATL_RESET_ALL_DESC), false) == 2) {
         vk_matlayer_profile_reset(-1);
         g_matl_save_at = 0;
     }
-    opt_text_str("Changes apply live and save automatically to materials.ini beside totk.ini.");
+    opt_text_str(menu_text(UI_MENU_MATL_SAVED_NOTE));
 
     opt_end();
 }
