@@ -111,7 +111,7 @@ At a game resolution of another shape than 16:9 the game loads `romfs-patches-<s
 |---|---|---|
 | F1 or Esc | Minus and Plus together | open or close the settings menu; the game gets no input while it is open |
 | F10 | L3 + R3 (both stick clicks) | performance overlay: off, frame rate, full panel |
-| F11 | | borderless fullscreen on or off, saved to `totk.ini` |
+| F11 | | fullscreen on or off, saved to `totk.ini`: borderless, or exclusive when that was the last *Window mode* picked |
 | F9 (`cursor_key`) | | with `mouse_sens` above 0 and `mouse_camera` not `off`: release the cursor from the mouse camera, or capture it again, without the settings menu (`mouse_camera = off` keeps it free for good) |
 | F6, F7 | | with `quicksave = 1`: quick save and quick load, as in Half-Life, with no menu; `quicksave_key` and `quickload_key` choose other keys ([Quick save](#quick-save)) |
 | `screenshot_key` (`none` by default) | Home / Guide (`screenshot_pad`) | save the next presented frame as a PNG in `screenshots/` ([Screenshots](#screenshots)) |

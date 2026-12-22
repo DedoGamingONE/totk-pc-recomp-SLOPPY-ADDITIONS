@@ -79,6 +79,10 @@ unsigned gfx_window_dpi(void);                 // the window's DPI (96 at 100% d
 // The present mode the swapchain got, as a TOTK_VK_PRESENT value ("fifo" when mailbox is missing); "" before the first
 // swapchain. Any thread.
 const char *gfx_window_present_mode(void);
+// The window mode asked for (TOTK_FULLSCREEN) and the one in effect: 0 windowed, 1 borderless, 2 exclusive; the second is
+// -1 before the first swapchain. Any thread.
+int gfx_cfg_fullscreen(void);
+int gfx_window_fullscreen_mode(void);
 
 #ifdef __cplusplus
 }

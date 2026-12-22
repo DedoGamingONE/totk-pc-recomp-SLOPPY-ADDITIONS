@@ -1,10 +1,11 @@
 // --probe-window: presents 300 frames of a cycling clear colour through vk_present_image, reads the swapchain image back
 // and compares every pixel, measures the vsync rate, flips the focus state and drives the cursor release with synthetic
-// window events (the window back end's wsys_probe_*, gfx_wsys.h) and resizes the window. Run with TOTK_VK_VALIDATION=1
+// window events (the window back end's wsys_probe_*, gfx_wsys.h), resizes the window and steps through the window modes. Run with TOTK_VK_VALIDATION=1
 // to count validation errors.
 #include <stdio.h>
 #include <string.h>
 
+#include "cfg.h"
 #include "gfx.h"
 #include "gfx_wsys.h"
 #include "input.h"
@@ -188,6 +189,23 @@ int probe_window(void) {
         return fail("swapchain size after resize");
     }
     printf("probe-window: resized to %dx%d, presents still exact\n", w, h);
+
+    // Window mode: borderless, exclusive, borderless and back to the window, each followed by exact presents. Exclusive
+    // needs the window in front and a driver that grants it, so what came out is printed; only a borderless result
+    // passes in its place.
+    static const struct { const char *set; int mode; } modes[] = {{"1", 1}, {"exclusive", 2}, {"1", 1}, {"exclusive", 2}, {"0", 0}};
+    for (size_t m = 0; m < sizeof modes / sizeof *modes; m++) {
+        cfg_set("TOTK_FULLSCREEN", modes[m].set);
+        for (int i = 0; i < 40; i++) {
+            if (present_and_check(&s, 0, FRAMES + 10 + (int)m * 40 + i, &w, &h)) return fail("presents after a window mode change");
+            plat_sleep_ms(10);   // the window thread takes the setting while frames go on
+        }
+        int got = gfx_window_fullscreen_mode();
+        wsys_client_size(&cw, &ch);
+        printf("probe-window: fullscreen = %s runs %s at %dx%d\n", modes[m].set,
+               got == 2 ? "exclusive" : got == 1 ? "borderless" : "windowed", w, h);
+        if (w != cw || h != ch || (got != modes[m].mode && !(modes[m].mode == 2 && got == 1))) return fail("window mode");
+    }
     vk_present_capture(0);
 
     // Vsync: count ticks between two tick edges about 5 s apart.
