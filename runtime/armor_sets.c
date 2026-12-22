@@ -438,14 +438,13 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
     plat_mutex_lock(&lock);
     memcpy(before, state.worn, sizeof before);
     plat_mutex_unlock(&lock);
-    int worn = 0, only = 0, needs = 0;
+    int needs = 0, costume = -1;
     int32_t at[ARMOR_PARTS] = {-1, -1, -1};
     for (int p = 0; p < ARMOR_PARTS; p++) {
         job.need[p] = 0;
         int32_t cur;
         if (!worn_index(c, x, p, &cur)) continue;
         at[p] = cur;
-        if (cur >= 0) worn++, only = p;
         int want = -1;
         if (!names[p][0]) {
             if (!whole) continue;
@@ -461,10 +460,13 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
     int change = needs > 0;
     job.settle = 0;
     // A costume comes off: every part is dressed anew. Asked before the writes, since a costume whose own slot was
-    // written is no longer told from another piece.
-    if (change && needs < ARMOR_PARTS && worn == 1 && reread(c, x, only)) {
-        rt_log("armor sets: %s is a costume and comes off", before[only]);
-        if (!job.need[only]) at[only] = -1;
+    // written is no longer told from another piece. Every worn part is asked: a save made with 1.7.3 can hold a costume
+    // next to other pieces.
+    for (int p = 0; p < ARMOR_PARTS && change && needs < ARMOR_PARTS && costume < 0; p++)
+        if (at[p] >= 0 && reread(c, x, p)) costume = p;
+    if (costume >= 0) {
+        rt_log("armor sets: %s is a costume and comes off", before[costume]);
+        if (!job.need[costume]) at[costume] = -1;
         for (int p = 0; p < ARMOR_PARTS; p++)
             if (!job.need[p]) job.need[p] = 1, job.want[p] = at[p];
         job.settle = SETTLE_FRAMES;   // its pieces land before the others go on over them
