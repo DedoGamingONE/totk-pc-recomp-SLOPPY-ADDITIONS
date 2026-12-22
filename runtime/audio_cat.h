@@ -14,6 +14,8 @@ enum {
     AUDIO_CAT_VOICE   = 3,
 };
 
+#define AUDIO_CAT_BWAV_HEAD (0x10 + 16 * 0x4C)   // the bytes audio_cat_scan_bwav reads at most: 16 channel infos
+
 int audio_cat_active(void);                    // one of volume_music / volume_sfx / volume_voice is below 100
 int audio_cat_from_path(const char *path);     // a RomFS-relative path; UNKNOWN outside Sound/Resource/
 void audio_cat_tag_range(uint64_t addr, uint64_t size, int cat);
