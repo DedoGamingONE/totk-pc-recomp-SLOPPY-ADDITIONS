@@ -100,6 +100,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
   for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
   (`free_autobuild`).
+- **Weapon durability slider:** under *F1 › Play › Gameplay & saves*, make weapons, bows and shields wear out up to
+  10 times slower. They still break, and 1x keeps the game's own wear (`durability_mult`).
 - **No more freeze during fast travel (1.2.1 and 1.4.3):** the picture no longer stands still for up to 0.8 seconds in
   the loading screen of a fast travel or save load. The game used that time to tidy its texture and model memory, more
   often the longer a session lasted; it now does one short step instead (`travel_freeze_fix`).
