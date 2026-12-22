@@ -99,9 +99,21 @@ int main(int argc, char **argv) {
         fr[i].data = j;
     }
     size_t an;
-    uint8_t *avi = pack_avi_mjpeg(fr, N, W, H, 66667, &an);
+    uint8_t *avi = pack_avi_mjpeg(fr, N, W, H, 66667, NULL, &an);
     CHECK(avi && an > 1000, "avi");
     write_file(dir, "check.avi", avi, an);
+
+    // AVI with interleaved 24 kHz mono 16-bit PCM audio (2 seconds = 48000 samples)
+    enum { ARATE = 24000, AFRAMES = ARATE * 2 };
+    int16_t *pcm = malloc(sizeof(int16_t) * AFRAMES);
+    for (int i = 0; i < AFRAMES; i++) pcm[i] = (int16_t)(16000.0 * sin(2.0 * 3.141592653589793 * 440.0 * i / ARATE));
+    PackAudio pa = {pcm, AFRAMES, ARATE, 1};
+    size_t aan;
+    uint8_t *avia = pack_avi_mjpeg(fr, N, W, H, 66667, &pa, &aan);
+    CHECK(avia && aan > an + AFRAMES * 2, "avi with audio");
+    write_file(dir, "check_audio.avi", avia, aan);
+    free(pcm), free(avia);
+
     struct tm when = {.tm_year = 126, .tm_mon = 11, .tm_mday = 15, .tm_hour = 21, .tm_min = 5, .tm_sec = 30};
     PackEntry e[] = {{"video.avi", avi, an, 0}, {"log.txt", text, tn, 1}, {"empty.txt", "", 0, 1}, {"sub/ünï.txt", "x", 1, 1}};
     size_t zipn;

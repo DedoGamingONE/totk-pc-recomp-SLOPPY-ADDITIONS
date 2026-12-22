@@ -1318,7 +1318,7 @@
 # takes longer than flight_spike_ms (0 to 60000).
 # flight = 0
 # flight_spike_ms = 100
-# Problem recorder: keeps the last 20 seconds of the picture (854x480, 15 frames a second) in memory, so a problem
+# Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem
 # report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. Costs about 3 ms of one
 # CPU core 15 times a second and about 20 MB of memory. Reports go to the reports folder beside totk.exe. Default: 0.
 # problem_rec = 0
