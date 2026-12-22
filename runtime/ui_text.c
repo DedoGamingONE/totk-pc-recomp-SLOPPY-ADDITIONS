@@ -1309,6 +1309,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
     [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
         "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
+    [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
+        "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_RAGDOLL_PAD] = "Ragdoll button",
+    [UI_MENU_RAGDOLL_PAD_DESC] = "Gamepad combo that makes Link go limp and tumble, as the key does. The game does not "
+        "see the combo's buttons while they are held together. Off by default.",
     [UI_MENU_FIRST_PERSON_PAD] = "First-person camera button",
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Gamepad combo that turns the first-person camera on or off, as the key above "
         "does. The game does not see the combo's buttons while they are held together. Off by default.",

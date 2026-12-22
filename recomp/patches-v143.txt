@@ -1713,3 +1713,12 @@ site ui_layout main 10d816c 97fffcf3 94a81efd   # bl matrix function -> bl page+
 # nothing to flag. x23 is written again on both ways out of 0x271fc4 (0x271fc8, 0x271340) and the flags by its cmp.
 set autobuild TOTK_AUTOBUILD_GUARD 1
 site autobuild main 271f48 f9401677 f9401677 b40003f7   # ldr x23, [x19, #0x28] -> the same load; cbz x23, 0x271fc4
+
+# The ragdoll button (runtime/ragdoll.c), on 1.2.1 and 1.4.3. PICK is where the player's reaction selector, with
+# nothing to react to, loads its None child (a request loads the HugeHit one), SPEED and HEADING are in the enter of
+# that reaction, where the launch speeds and their direction are ready. The runtime switches the set on at the first
+# press. Appended last so every set above keeps its number.
+set ragdoll TOTK_RAGDOLL_SITES 0
+site ragdoll main 884034 39408261 94c96f97   # ldrb w1, [x19, #0x20] -> bl page+0xe90
+site ragdoll main 23ff5dc aa1803e0 945b8231   # mov x0, x24 -> bl page+0xea0
+site ragdoll main 23ffb90 910003e1 945b80c8   # mov x1, sp -> bl page+0xeb0
