@@ -75,6 +75,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
 - DLSS and FSR below native (Quality, Balanced, Performance) are much sharper: the game's own FXAA no longer blurs
   the picture before the upscaler gets it, and FXAA off now works in those modes too.
 - **Photo-Mode Depth of Field — smoother bokeh & 5 blur styles:** Rewrote the DoF pass as a 5-pass half-resolution
