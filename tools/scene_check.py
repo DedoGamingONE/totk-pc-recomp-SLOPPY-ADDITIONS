@@ -6,7 +6,7 @@
 
 record keeps the sound runs of an interrupted record of the same build and settings. It measures
 how much unchanged runs differ and stores that as the baseline; check runs every scene once and exits with 1 when a run
-differs from the baseline by more than that. Saves, pictures and profiles come from the game: the scene file and the
+differs from the baseline by more than that, and with 2 when only the frame time could not be judged. Saves, pictures and profiles come from the game: the scene file and the
 store belong outside the repository.
 
 One launch gives everything, in separate windows of the world clock, so no measurement disturbs another:
@@ -45,6 +45,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 CELL = 10          # picture blocks of 10x10 pixels: averages out grass, particles and other fine motion
+MAX_ODD = 25       # a baseline whose unchanged runs differ by more odd blocks than this could not show a missing object
 ODD = 25           # a block this many levels (of 255) away from every reference is odd
 PERF = re.compile(r'perf: frame (\d+): interval avg ([\d.]+) ms max ([\d.]+) ms.*?replay avg ([\d.]+) ms; ab \d+/(\d+); '
                   r'world (-?[\d.]+) s; main avg ([\d.]+) ms; workers avg ([\d.]+) ms')
@@ -374,7 +375,7 @@ def main():
     if not builds:
         ap.error('--build VERSION=DIR is needed')
     out = (a.out or a.store / 'runs').resolve()
-    failed = total = 0
+    failed = total = unjudged = 0
     for key, v, m, name in scene_ids(cfg, builds, a.only):
         total += 1
         store = a.store / key
@@ -395,11 +396,15 @@ def main():
                 print(f'{key}: NO BASELINE, only {len(results)} sound runs (3 needed)', flush=True)
                 failed += 1
                 continue
+            b = make_baseline(results, folders, cfg['scenes'][name].get('still', False))
+            if b['median_limit'] > MAX_ODD * 1.5:
+                print(f'{key}: NO BASELINE, unchanged runs differ too much: odd blocks {b["seen"]}', flush=True)
+                failed += 1
+                continue
             shutil.rmtree(store, ignore_errors=True)
             store.mkdir(parents=True)
             for i, f in enumerate(folders):
                 shutil.copytree(f, store / f'ref{i + 1}')
-            b = make_baseline(results, folders, cfg['scenes'][name].get('still', False))
             (store / 'baseline.json').write_text(json.dumps(b, indent=1), encoding='utf-8')
             print(f'{key}: baseline of {len(results)} runs ({b["quiet_runs"]} quiet); odd blocks {b["seen"]}, '
                   f'limits {b["median_limit"]:g} median {b["one_limit"]:g} one; '
@@ -417,10 +422,14 @@ def main():
             fails, notes = judge(r, f / 'shots', base, refs)
             (f / 'result.json').write_text(json.dumps(dict(r, fails=fails, notes=notes), indent=1), encoding='utf-8')
             failed += bool(fails)
-            print(f'{key}: {"FAIL" if fails else "PASS"}  {line(r)}' + ''.join(f'\n    FAIL {x}' for x in fails)
+            untimed = not fails and any('not judged' in n for n in notes)
+            unjudged += untimed
+            print(f'{key}: {"FAIL" if fails else "PICTURES AND LOG PASS, TIME NOT JUDGED" if untimed else "PASS"}  {line(r)}' + ''.join(f'\n    FAIL {x}' for x in fails)
                   + ''.join(f'\n    note {x}' for x in notes), flush=True)
-    print(f'{total - failed} of {total} scenes {"recorded" if a.mode == "record" else "passed"}')
-    return 1 if failed or not total else 0
+    if unjudged:
+        print(f'{unjudged} scenes had no judged frame time: the machine or the baseline was not quiet')
+    print(f'{total - failed - unjudged} of {total} scenes {"recorded" if a.mode == "record" else "passed"}')
+    return 1 if failed or not total else 2 if unjudged else 0
 
 
 if __name__ == '__main__':
