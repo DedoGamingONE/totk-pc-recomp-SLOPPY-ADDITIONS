@@ -319,21 +319,25 @@ def bc7_decode(data: bytes, width: int, height: int, dxgi: int = 98) -> np.ndarr
     return np.asarray(img.convert("RGBA"))
 
 
+def _starts(exe: str) -> bool:
+    """Whether exe runs here: False for another system's program, a file without the execute permission and a build for
+    a newer CPU."""
+    try:
+        return subprocess.run([exe, "-version"], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
 def find_astcenc(hint: str | None = None) -> str:
-    """The astcenc executable: hint, $ASTCENC, the release's tools/astcenc/ (the AVX2 build when it runs on this CPU,
-    else the SSE2 one), or PATH."""
+    """The first astcenc executable that starts: hint, $ASTCENC, the release's tools/astcenc/ (the AVX2 build when it
+    runs on this CPU, else the SSE2 one), or PATH."""
     here = Path(__file__).parent / "astcenc"
-    for c in (hint, os.environ.get("ASTCENC")):
-        if c and Path(c).is_file():
-            return c
-    for name in ("astcenc-avx2.exe", "astcenc-sse2.exe", "astcenc-avx2", "astcenc-sse2"):
-        c = here / name
-        if c.is_file() and subprocess.run([str(c), "-version"], capture_output=True).returncode == 0:
+    suffix = ".exe" if os.name == "nt" else ""
+    for c in (hint, os.environ.get("ASTCENC"), here / f"astcenc-avx2{suffix}", here / f"astcenc-sse2{suffix}",
+              shutil.which("astcenc-avx2"), shutil.which("astcenc-sse2"), shutil.which("astcenc")):
+        if c and Path(c).is_file() and _starts(str(c)):
             return str(c)
-    for c in (shutil.which("astcenc-avx2"), shutil.which("astcenc")):
-        if c:
-            return c
-    raise FileNotFoundError("astcenc not found: pass --astcenc or set ASTCENC")
+    raise FileNotFoundError("no astcenc that runs on this system: pass --astcenc or set ASTCENC")
 
 
 def _astc_file(blocks: bytes, width: int, height: int, blk: Block) -> bytes:
