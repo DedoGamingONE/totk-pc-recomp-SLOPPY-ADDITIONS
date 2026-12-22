@@ -143,8 +143,9 @@ int vk_pass_is_geometry(const VkExec *ex, uint32_t min_w) {
 // ---- Hooks
 
 static int dlaa_plan(const VkExec *ex, int pass, VkExecJob *j) { return pass && vk_dlaa_plan(ex, j); }
-// The game's FXAA draw with fxaa off, or its scaling draw while DLSS or FSR scales the scene (vk_dlaa.c).
-static int dlaa_draw(VkExec *ex, VkFxDraw *d) { return vk_dlaa_skip_draw(ex, d->fs) ? VK_FX_DRAW_SKIP : 0; }
+// The game's FXAA draw with fxaa off, or its scaling draw while DLSS or FSR scales the scene, skipped; its FXAA at the
+// scene size before an upscaler, swapped for a copy (vk_dlaa.c).
+static int dlaa_draw(VkExec *ex, VkFxDraw *d) { return vk_dlaa_skip_draw(ex, &d->fs) ? VK_FX_DRAW_SKIP : 0; }
 static void dlaa_scan_draw(VkExec *s, const GfxShader *fs) { (void)fs, vk_dlaa_scan_draw(s); }
 // Cel shading off (TOTK_CEL_SHADING=0): a cel-shaded fragment shader is swapped for its smooth companion after the
 // shader memo and before the pipeline memo, so the toggle takes effect on the next draw (vk_cel.c vk_cel_select).
