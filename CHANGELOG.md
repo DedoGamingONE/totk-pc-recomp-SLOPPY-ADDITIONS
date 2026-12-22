@@ -83,9 +83,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
-- **No more circle in the sky overhead (#328):** with *Clouds among the sky islands* on, a disc of bare sky no longer
-  hangs straight above you with the clouds cut off at its edge. The game stops drawing the clouds when they are too
-  far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
+- **No more circle in the sky overhead (#328):** with *Higher clouds* on (until now called *Clouds among the sky
+  islands*), a disc of bare sky no longer hangs straight above you with the clouds cut off at its edge. The game stops
+  drawing the clouds when they are too far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
 - With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
 - **Photo tools for the free camera** (*F1 › Play › Camera & photo*). While it flies, **A** takes a photo, **Y** steps
   through your colour looks (`color-luts`) and **X** through framing guides (thirds, golden ratio, centre cross). The

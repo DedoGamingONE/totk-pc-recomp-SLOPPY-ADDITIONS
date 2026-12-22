@@ -1946,9 +1946,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SIZE_DESC] = "How big each cloud is. Restart required.",
     [UI_MENU_SCENERY_CLOUD_SPEED] = "Cloud speed",
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "How fast the clouds drift. 0 stops them. Restart required.",
-    [UI_MENU_SCENERY_CLOUD_HIGH] = "Clouds among the sky islands",
-    [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer so clouds also drift past the sky islands, not only "
-                                        "over the surface. Restart required.",
+    [UI_MENU_SCENERY_CLOUD_HIGH] = "Higher clouds",
+    [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer higher above the land. Restart required.",
     [UI_MENU_SCENERY_SKY_BIOMES] = "Sky biomes",
     [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Gives each sky island the climate of the land below it, with that land's "
                                         "weather and light, as the Hebra and Gerudo skies already have. Off: most sky "
