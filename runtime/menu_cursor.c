@@ -910,6 +910,7 @@ static int seen_screen(const char *layout) {
             if (strcmp(nm, layout)) continue;
             uint64_t root = guest_ptr_ok(lyt, UI2D_LYT_ROOT + 8) ? guest_u64(lyt + UI2D_LYT_ROOT) : 0;
             if (root) seen_layout[k].scr = scr, seen_layout[k].lyt = lyt, seen_layout[k].root = root;
+            else seen_layout[k].looked = screens_gen - 1;   // still being built: search again at the next look
             break;
         }
     }
