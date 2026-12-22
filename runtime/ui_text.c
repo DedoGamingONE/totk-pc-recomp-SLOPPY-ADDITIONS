@@ -830,6 +830,20 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_HIDE_GEAR_DESC] = "Hide the d-pad icons for the weapon, shield and material in the top-left corner. The d-pad menus still open. Restart to apply.",
     [UI_MENU_HUD_HIDE_ABILITY] = "Hide power icon",
     [UI_MENU_HUD_HIDE_ABILITY_DESC] = "Hide the current ability (power) icon by the L button in the top-left corner. The ability wheel still opens. Restart to apply.",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Pickup popups",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Hide rupee popup",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "The rupee counter no longer pops up in the top-right corner when your rupees "
+                                      "change. You still get the rupees. Applies at once.",
+    [UI_MENU_HIDE_POE_POPUP] = "Hide Poe popup",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "The Poe counter no longer pops up in the top-right corner when your Poes change. "
+                                    "You still get the Poes. Applies at once.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Hide item pickup popup",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Hide the item name and picture shown after picking something up. The window for "
+                                     "an item you find for the first time stays. Restart to apply.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Hide all counters",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Hide the top-right counter for everything: rupees, Poes, Korok seeds, keys, "
+                                      "points and minigame scores, also in shops. To hide only rupees or Poes, use "
+                                      "the switches above. Restart to apply.",
     [UI_MENU_HIDE_ITEM_SPARKLE] = "Hide item sparkle",
     [UI_MENU_HIDE_ITEM_SPARKLE_DESC] = "Removes the sparkle on items lying on the ground. The items stay where they are "
                                        "and can still be picked up. Applies after a restart.",

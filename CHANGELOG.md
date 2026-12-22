@@ -81,6 +81,10 @@ The latest setup includes the features below. Each dated entry records what chan
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
 
+- **Pickup popups (Quality of life tab):** switch off the counter that pops up when your rupees or your Poes change,
+  each on its own and at once. Two more switches hide the item name shown after a pickup, or every top-right counter;
+  those two need a restart. All off by default.
+
 ## 1.7.3 — 2026-12-20
 
 In short: A reorganised 21-page menu adds Inventory+, Materials, Quality of life and Companion tabs, and Cel shading off stops popping in and flickering.

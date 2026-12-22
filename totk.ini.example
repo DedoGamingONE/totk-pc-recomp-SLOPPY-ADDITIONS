@@ -341,6 +341,16 @@
 # hud_hide_gear = 0
 # Hide the current ability (power) icon by the L button in the top-left corner. The ability wheel still opens.
 # hud_hide_ability = 0
+# Hide the item name and picture shown after a pickup. The window for an item found for the first time stays.
+# hud_hide_pickup = 0
+# Hide the top-right counter for everything: rupees, Poes, Korok seeds, keys, points and minigame scores, also in shops.
+# hud_hide_counter = 0
+
+# 1 = the rupee counter does not pop up in the top-right corner when your rupees change. Other counters stay, and so
+# does the one a shop opens. A change in the game code, not the layout: applies at once.
+# hide_rupee_popup = 0
+# 1 = the Poe counter does not pop up in the top-right corner when your Poes change, as for rupees. Applies at once.
+# hide_poe_popup = 0
 # 3D render scale: the scene's size relative to the game resolution, game (5/6, the game's own 1600x900 at 1080p) or
 # a percentage (25 to 400); above 100 supersamples the scene (anti-aliasing). The scene stays within 8192 pixels a side
 # and within a texture heap under 2 GiB (8192x2304 at most on a 5120x1440 output); the log says when it is smaller.

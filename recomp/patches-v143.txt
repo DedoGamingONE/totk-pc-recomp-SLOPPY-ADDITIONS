@@ -1672,3 +1672,10 @@ site heapwatch main 1636c4 b4fffbca @call:main+3adfee0 b4fffbca   # cbz x10, 0x1
 # main+0x68cb34 and x21 holds the new current block after it. Appended last so every set above keeps its number.
 set hide_lens_flare TOTK_HIDE_LENS_FLARE 0
 site hide_lens_flare main 68cb38 f94016b7 f94002a9 b2550129 f90002a9 f94016b7   # ldr x23, [x21, #0x28] -> ldr x9, [x21]; orr x9, x9, #1<<43; str x9, [x21]; ldr x23, [x21, #0x28]
+
+# Rupee and Poe popups on 1.4.3: the same two calls (of main+0x3ef9a4 here), in main+0x3eaf4c and main+0x2163f04, whose
+# code and registers match 1.2.1. Appended last so every set above keeps its number.
+set hide_rupee_popup TOTK_HIDE_RUPEE_POPUP 0
+site hide_rupee_popup main 3eafd8 94001273 d503201f   # bl 0x3ef9a4 -> nop
+set hide_poe_popup TOTK_HIDE_POE_POPUP 0
+site hide_poe_popup main 2163f74 978a2e8c d503201f   # bl 0x3ef9a4 -> nop

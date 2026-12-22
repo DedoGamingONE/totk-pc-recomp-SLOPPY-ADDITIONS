@@ -4157,6 +4157,15 @@ static void tab_qol(float scale) {
     opt_toggle("TOTK_HUD_HIDE_TEMPERATURE", UI_MENU_HUD_HIDE_TEMPERATURE, UI_MENU_HUD_HIDE_TEMPERATURE_DESC);
     opt_toggle("TOTK_HUD_HIDE_GEAR", UI_MENU_HUD_HIDE_GEAR, UI_MENU_HUD_HIDE_GEAR_DESC);
     opt_toggle("TOTK_HUD_HIDE_ABILITY", UI_MENU_HUD_HIDE_ABILITY, UI_MENU_HUD_HIDE_ABILITY_DESC);
+
+    // popups: the two currencies by patch set (gfx_present.c popup_sets_live), the whole windows by the layout edit
+    opt_group(UI_MENU_GRP_PICKUP_POPUPS);
+    if (rt_patch_set("hide_rupee_popup") >= 0)
+        opt_toggle("TOTK_HIDE_RUPEE_POPUP", UI_MENU_HIDE_RUPEE_POPUP, UI_MENU_HIDE_RUPEE_POPUP_DESC);
+    if (rt_patch_set("hide_poe_popup") >= 0)
+        opt_toggle("TOTK_HIDE_POE_POPUP", UI_MENU_HIDE_POE_POPUP, UI_MENU_HIDE_POE_POPUP_DESC);
+    opt_toggle("TOTK_HUD_HIDE_PICKUP", UI_MENU_HUD_HIDE_PICKUP, UI_MENU_HUD_HIDE_PICKUP_DESC);
+    opt_toggle("TOTK_HUD_HIDE_COUNTER", UI_MENU_HUD_HIDE_COUNTER, UI_MENU_HUD_HIDE_COUNTER_DESC);
     opt_end();
 }
 
