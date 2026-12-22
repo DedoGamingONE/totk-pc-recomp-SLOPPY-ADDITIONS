@@ -115,7 +115,8 @@ PINS = {
     # ARM's ASTC encoder: tools/zgw_skin.py writes ASTC textures through it (tools/txtg.py find_astcenc)
     'astcenc': ('https://github.com/ARM-software/astc-encoder/releases/download/5.7.1/astcenc-5.7.1-windows-x64.zip',
                 '117ed7cc2b0cc4f3d5774eaa1bde3a2ba75695c2f490e84e4a08d1726c963db8'),
-    'astcenc-src': ('https://github.com/ARM-software/astc-encoder/archive/refs/tags/5.7.1.tar.gz',   # LICENSE.txt only
+    # its source: LICENSE.txt here, compiled for the Linux release
+    'astcenc-src': ('https://github.com/ARM-software/astc-encoder/archive/refs/tags/5.7.1.tar.gz',
                     '37ff3928c4c156fb3ac0d1adb5df144ff9c5cdbc8a8e1ffeb20229cc7f35c767'),
     # the Pillow pin of tools/requirements-installer.txt as a wheel: tools/make_custom_setup.py adds it to a --base whose
     # Python predates it
@@ -479,6 +480,15 @@ def runtime_lib(out, llvm, pgo):
     runtime_abi.write_abi_files(ROOT / 'runtime', rt)
 
 
+def copy_astcenc(out):
+    """astcenc next to tools/txtg.py, which looks in tools/astcenc/: the AVX2 build and the SSE2 one for older CPUs. The
+    Linux release compiles its own (make_release_linux.py build_astcenc)."""
+    dst = out / 'tools' / 'astcenc'
+    dst.mkdir(parents=True, exist_ok=True)
+    for exe in ('astcenc-avx2.exe', 'astcenc-sse2.exe'):
+        shutil.copy2(unpack('astcenc') / 'bin' / exe, dst / exe)
+
+
 def build_sources(out, pgo):
     copy_tree(ROOT / 'recomp', out / 'recomp', lambda r: not r.endswith(('.py', '.txt', '.pchtxt')) or '__pycache__' in r)
     for f in TOOLS_FILES:
@@ -486,10 +496,6 @@ def build_sources(out, pgo):
         shutil.copy2(ROOT / 'tools' / f, out / 'tools' / f)
     for d in TOOLS_DIRS:
         copy_tree(ROOT / 'tools' / d, out / 'tools' / d, lambda r: '__pycache__' in r or r.endswith('.md'))
-    # astcenc next to tools/txtg.py, which looks in tools/astcenc/: the AVX2 build and the SSE2 one for older CPUs
-    (out / 'tools' / 'astcenc').mkdir(parents=True, exist_ok=True)
-    for exe in ('astcenc-avx2.exe', 'astcenc-sse2.exe'):
-        shutil.copy2(unpack('astcenc') / 'bin' / exe, out / 'tools' / 'astcenc' / exe)
     (out / 'data').mkdir(exist_ok=True)
     text = shader_list.history(MAIN_ROOT / 'refs' / 'MacNativeGames', MNG_COMMIT)
     (out / 'data' / 'shader_list.tsv').write_text(text, encoding='utf-8', newline='\n')
@@ -755,6 +761,7 @@ def main():
     pgo = profiles()
     runtime_lib(out, llvm, pgo)
     build_sources(out, pgo)
+    copy_astcenc(out)
     write_recomplauncher(out)
     build_launcher(out, llvm)
     collect_licenses(out)

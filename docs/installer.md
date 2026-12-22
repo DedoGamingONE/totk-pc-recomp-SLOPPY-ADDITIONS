@@ -386,13 +386,15 @@ llvm/                 LLVM 23 (clang, lld, llvm-ar) and llvm/sysroot: the files 
 runtime/              libtotkrt.a, libtotkrt-v2.a, headers, the install-side sources, totk.png; deps/ with the Vulkan
                       headers, VMA and a static zstd
 bin/                  totk_xlate, hactool, ninja, libSDL3.so.0
+tools/astcenc/        astcenc-avx2 and astcenc-sse2, which write the textures of the ZGW skin step
 ```
 
-- What we compile is built against the sniper sysroot (glibc 2.31): the game, hostcheck, hactool and the translator
-  need no newer glibc. The game links Opus, libvpx, zstd and libstdc++ statically and needs only glibc, the system's
-  Vulkan loader and the SDL3 beside it. The setup itself needs glibc 2.34 (Ubuntu 22.04, Debian 12, Fedora 35,
+- What we compile is built against the sniper sysroot (glibc 2.31): the game, hostcheck, hactool, astcenc and the
+  translator need no newer glibc. (ARM's own Linux astcenc needs 2.38, so the release compiles it.) The game links
+  Opus, libvpx, zstd and libstdc++ statically and needs only glibc, the system's Vulkan loader and the SDL3 beside it. The setup itself needs glibc 2.34 (Ubuntu 22.04, Debian 12, Fedora 35,
   SteamOS 3): the official LLVM binaries and the `cryptography` wheel are built against it. `make_release_linux.py`
-  checks every ELF file in the folder against that floor (`check_glibc`), and the setup's check step stops with one
+  checks every ELF file in the folder against that floor (`check_glibc`), stops when a Windows program is in the folder
+  or astcenc cannot code a texture (`check_programs`), and the setup's check step stops with one
   message on an older system.
 - The setup's temp folder is `.setup-temp` inside the install folder (`--temp` changes it): the AppImage is mounted
   read-only, and a Steam Deck's `/home` is often too full for the generated C while the game goes to the SD card.
