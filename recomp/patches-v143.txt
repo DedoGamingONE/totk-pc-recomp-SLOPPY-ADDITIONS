@@ -1395,6 +1395,12 @@ set native_durability TOTK_CHEAT_DURABILITY 0
 site native_durability main 21eca9c 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: no wear
 site native_durability main 282e58 b9400901 b9401901 b9000901   # ldr w1, [x8, #8] -> the same; keep the stored durability
 site native_durability main 2829f4 b9400901 b9401901 b9000901   # the same, its other caller
+
+# Weapon durability multiplier (TOTK_DURABILITY_MULT; runtime/durability_mult.c), as on 1.2.1: the same add with the
+# same registers.
+set durability_mult TOTK_DURABILITY_MULT 0
+site durability_mult main 44039c 0b090109 94da7ed5   # add w9, w8, w9 -> bl page+0xef0
+
 set native_arrows TOTK_CHEAT_ARROWS 0
 site native_arrows main 1b78cd0 12800001 2a1f03e1   # mov w1, #-1 -> mov w1, wzr: an arrow use asks to take 0
 set native_zonai TOTK_CHEAT_ZONAI 0

@@ -741,6 +741,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SLOT_EQUIPPED] = "Equipped",
     [UI_MENU_SLOT_TRIAL] = "Outfit if equipped",
     [UI_MENU_WARDROBE_OPEN] = "R3   Armor sets",
+    [UI_MENU_WARDROBE_PIN] = "ZL   Pin",
+    [UI_MENU_WARDROBE_UNPIN] = "ZL   Unpin",
+    [UI_MENU_WARDROBE_PINNED] = "Pinned:",
+    [UI_MENU_WARDROBE_PIN_CLEAR] = "Hold ZL   Unpin all",
+    [UI_MENU_WARDROBE_PIN_EQUIP] = "ZR   Equip",
     [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
     [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
     [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
@@ -770,6 +775,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_DURABILITY_MULT] = "Weapon durability",
+    [UI_MENU_DURABILITY_MULT_DESC] = "Weapons, bows and shields wear out this many times slower and still break; 1× is the "
+                                     "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "
+                                     "hits, at 3× one. Applies at the next hit; the maximum uses stay the game's. Game "
+                                     "versions 1.2.1 and 1.4.3; hidden with infinite durability on.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
@@ -2186,8 +2196,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                     "(default 0).",
     [UI_MENU_ARMOR_PREVIEW] = "Try on armor",
     [UI_MENU_ARMOR_PREVIEW_DESC] = "On the armor tab, Link in the inventory shows the piece under the cursor before you "
-                                   "equip it. In the set rows he shows the selected set or piece. Moving on or closing "
-                                   "the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+                                   "equip it. In the set rows he shows the selected set or piece. ZL pins the piece, so it "
+                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces. "
+                                   "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
     [UI_MENU_TAB_INVENTORY] = "Inventory+",
     [UI_MENU_INVENTORY_PLUS] = "Inventory+",
     [UI_MENU_INVENTORY_PLUS_DESC] = "Every inventory option of the port in one place. Off: all of them are off and the "

@@ -75,6 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **No more circle in the sky overhead (#328):** with *Clouds among the sky islands* on, a disc of bare sky no longer
+  hangs straight above you with the clouds cut off at its edge. The game stops drawing the clouds when they are too
+  far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
 - With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
 - **Photo tools for the free camera** (*F1 › Play › Camera & photo*). While it flies, **A** takes a photo, **Y** steps
   through your colour looks (`color-luts`) and **X** through framing guides (thirds, golden ratio, centre cross). The
@@ -110,12 +113,18 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
   for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
   (`free_autobuild`).
+- **Weapon durability slider:** under *F1 › Play › Gameplay & saves*, make weapons, bows and shields wear out up to
+  10 times slower. They still break, and 1x keeps the game's own wear (`durability_mult`).
 - **No more freeze during fast travel (1.2.1 and 1.4.3):** the picture no longer stands still for up to 0.8 seconds in
   the loading screen of a fast travel or save load. The game used that time to tidy its texture and model memory, more
   often the longer a session lasted; it now does one short step instead (`travel_freeze_fix`).
 - **Try on armor:** with this on under *F1 › Inventory+ › Armor*, Link in the inventory shows the piece under the
-  cursor, or the set picked in the set rows, in its own dye, before you equip it. Moving on or closing the inventory
-  brings your own outfit back. Off by default (`armor_preview`).
+  cursor, or the set picked in the set rows, in its own dye, before you equip it. **ZL** pins a piece so it stays on
+  while you try others, and holding **ZL** unpins all. **ZR** equips everything you pinned at once. Moving on or closing
+  the inventory brings your own outfit back. Off by default (`armor_preview`).
+- **Armor sets and costumes:** putting a saved set, a set row or an automatic outfit on over a costume that fills all
+  three slots now takes the costume off, and putting a costume on empties the other two slots, as the game's own
+  inventory does.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
 

@@ -3845,6 +3845,7 @@ static void qol_apply(void) {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
         {"free_autobuild", "TOTK_FREE_AUTOBUILD"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
+        {"durability_mult", "TOTK_DURABILITY_MULT"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"descend", "TOTK_DESCEND"}};
@@ -3854,7 +3855,10 @@ static void qol_apply(void) {
         // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
         // set stays off whatever the row says
         const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
-        const int set = rt_patch_set(owned[i].set), want = usable && cfg_bool(owned[i].key) ? 1 : 0;
+        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it
+        const bool on = strcmp(owned[i].set, "durability_mult") ? cfg_bool(owned[i].key) != 0
+                                                                 : cfg_double(owned[i].key) > 1.0;
+        const int set = rt_patch_set(owned[i].set), want = usable && on ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);
             applied[i] = want;
@@ -4189,12 +4193,17 @@ static void rows_armor_sets(void) {
     if (opt_button("##armor_clear", UI_MENU_ARMOR_CLEAR, UI_MENU_ARMOR_CLEAR_DESC)) armor_sets_clear(pick);
 }
 
-// Gameplay & saves: movement speed and saving (quick save and how many backups are kept). The patch-set tweaks and
+// Gameplay & saves: movement speed, weapon wear and saving (quick save and how many backups are kept). The patch-set tweaks and
 // HUD switches live on Quality of life.
 static void tab_gameplay(float scale) {
     opt_begin("##gameplay", scale);
     opt_group(UI_MENU_GRP_GAMEPLAY);
     opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
+    // Weapon durability (runtime/durability_mult.c): hidden while infinite durability is on, which leaves
+    // nothing to slow down, and on a table without the set (1.1.0)
+    if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
+        opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
+                   "%g×");   // U+00D7
     opt_group(UI_MENU_GRP_SAVES);
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
@@ -5945,6 +5954,31 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 240), text);
 }
 
+// The pin keys and the pinned parts, beside the set rows' hint in the strip under the pouch grid.
+static void armor_pins_draw(const MenuTarget *t) {
+    const float s = fminf(t->width / 1920.f, t->height / 1080.f);
+    const float x = (t->width - 1920*s)*.5f + (inv_armor_tab() ? 352 : 74)*s, y = (t->height - 1080*s)*.5f + 1019*s;
+    int here;
+    const unsigned pins = armor_preview_pins(&here);
+    std::string text = menu_text(here ? UI_MENU_WARDROBE_UNPIN : UI_MENU_WARDROBE_PIN);
+    if (pins) {
+        static const UiTextId parts[ARMOR_PARTS] = {UI_MENU_WARDROBE_HEAD, UI_MENU_WARDROBE_BODY, UI_MENU_WARDROBE_LEGS};
+        text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PINNED);
+        const char *sep = " ";
+        for (int p = 0; p < ARMOR_PARTS; p++)
+            if (pins >> p & 1) text += std::string(sep) + menu_text(parts[p]), sep = ", ";
+        text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_EQUIP);
+        text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_CLEAR);
+    }
+    ImFont *font = ImGui::GetFont();
+    float size = 27*s, w = font->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x;
+    const float room = (1210 - (inv_armor_tab() ? 352 : 74) - 40)*s;   // the game's own key hints start there
+    if (w > room) size *= room/w, w = room;
+    auto *dl = ImGui::GetForegroundDrawList();
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w + 40*s, y + 54*s), IM_COL32(16, 29, 34, 255), 12*s);
+    dl->AddText(font, size, ImVec2(x + 20*s, y + 12*s), IM_COL32(253, 218, 136, 255), text.c_str());
+}
+
 // The grouped view covers the pouch grid and leaves the game's model visible.
 static void armor_tab_draw(const MenuTarget *t) {
     if (!inv_armor_tab()) return;
@@ -6399,7 +6433,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !mods_overlay_live() && !guides_live()) {
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live()) {
             return 0;
         }
     }
@@ -6476,6 +6510,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     m1_durability_draw(t, scale);
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
+    if (!open && inv_armor_pins()) armor_pins_draw(t);
     coords_draw(scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0) | folders_wait | matl_save_tick(0);
