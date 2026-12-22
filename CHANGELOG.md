@@ -165,6 +165,10 @@ The latest setup includes the features below. Each dated entry records what chan
   3D scene stays at full size, the same as *Dynamic resolution* off. The setting works as before; only its name and
   texts changed, in every language (`lod_steady`).
 
+- **Pickup popups (Quality of life tab):** switch off the counter that pops up when your rupees or your Poes change,
+  each on its own and at once. Two more switches hide the item name shown after a pickup, or every top-right counter;
+  those two need a restart. All off by default.
+
 ## 1.7.3 — 2026-12-20
 
 In short: A reorganised 21-page menu adds Inventory+, Materials, Quality of life and Companion tabs, and Cel shading off stops popping in and flickering.
