@@ -784,12 +784,14 @@ static void armor_hover(Cpu *c) {
 static _Atomic uint64_t armor_at;
 static _Atomic int rows_open, row_action;
 
-int inv_armor_tab(void) {
+static int armor_tab_up(void) {
     uint64_t at = atomic_load(&armor_at);
-    return at && plat_now_ns() - at < 250000000ull && cfg_bool("TOTK_ARMOR_BROWSER");
+    return at && plat_now_ns() - at < 250000000ull;
 }
+int inv_armor_tab(void) { return armor_tab_up() && cfg_bool("TOTK_ARMOR_BROWSER"); }
 
 int inv_armor_rows(void) { return atomic_load(&rows_open) && inv_armor_tab(); }
+int inv_armor_pins(void) { return armor_tab_up() && cfg_bool("TOTK_ARMOR_PREVIEW") && !inv_armor_rows(); }
 int inv_armor_action(void) { return atomic_exchange(&row_action, 0); }
 
 // The input poll owns edits. The renderer takes one snapshot per frame.
@@ -841,6 +843,34 @@ static void reset_search(void) {
     plat_mutex_unlock(&search_lock);
 }
 
+// ZL in the armour grid pins the piece under the cursor or lets it go; held for PIN_CLEAR_NS it lets all go. ZR
+// equips the pinned pieces. A press that starts here stays away from the game until it ends.
+#define PIN_CLEAR_NS 600000000ull
+static void pin_input(uint64_t *buttons, uint64_t press) {
+    static uint64_t since;
+    static int zr_held;
+    const uint64_t zl = 1ull << B_ZL, zr = 1ull << B_ZR;
+    int here;
+    zr_held &= (*buttons & zr) != 0;
+    if ((press & zr) && inv_armor_pins() && armor_preview_pins(&here)) {
+        zr_held = 1;
+        armor_preview_equip();
+    }
+    if (zr_held) *buttons &= ~zr;
+    if (!(*buttons & zl)) {
+        since = 0;
+        return;
+    }
+    if ((press & zl) && inv_armor_pins()) {
+        since = plat_now_ns();
+        armor_preview_pin();
+    } else if (since && since != 1 && plat_now_ns() - since > PIN_CLEAR_NS) {
+        since = 1;   // once per hold
+        armor_preview_unpin();
+    }
+    if (since) *buttons &= ~zl;
+}
+
 // Called under the input lock. Eat the closing button until release so it cannot
 // also close the inventory or confirm the item under the original cursor.
 void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
@@ -852,6 +882,7 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
     previous = raw;
     held &= raw;
     *buttons &= ~held;
+    pin_input(buttons, press);
     int tab = inv_armor_tab(), open = atomic_load(&rows_open);
     if (!tab || (press & ((1ull << B_L) | (1ull << B_R) | (1ull << B_PLUS) | (1ull << B_MINUS)))) {
         if (open) reset_search();
@@ -890,12 +921,12 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
 static void inv_cam_hook(Cpu *c) {
     uint64_t cam = c->x[19];
     c->x[8] = read_ptr(cam);
-    if (cfg_bool("TOTK_ARMOR_BROWSER")) {
+    if (cfg_bool("TOTK_ARMOR_BROWSER") || cfg_bool("TOTK_ARMOR_PREVIEW")) {
         uint64_t g = g_object();
         int32_t tab, cursor;
         int active = is_ptr(g) && read_guest(g + G_TAB, &tab, 4) && tab == TAB_ARMOR &&
                      read_guest(g + G_CURSOR, &cursor, 4) && cursor >= 0;
-        if (active && !inv_armor_tab()) armor_sets_refresh();
+        if (active && !armor_tab_up() && cfg_bool("TOTK_ARMOR_BROWSER")) armor_sets_refresh();
         atomic_store(&armor_at, active ? plat_now_ns() : 0);
     }
     if (enabled() || cfg_bool("TOTK_ARMOR_PREVIEW")) armor_hover(c);

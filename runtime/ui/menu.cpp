@@ -5808,6 +5808,31 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 240), text);
 }
 
+// The pin keys and the pinned parts, beside the set rows' hint in the strip under the pouch grid.
+static void armor_pins_draw(const MenuTarget *t) {
+    const float s = fminf(t->width / 1920.f, t->height / 1080.f);
+    const float x = (t->width - 1920*s)*.5f + (inv_armor_tab() ? 352 : 74)*s, y = (t->height - 1080*s)*.5f + 1019*s;
+    int here;
+    const unsigned pins = armor_preview_pins(&here);
+    std::string text = menu_text(here ? UI_MENU_WARDROBE_UNPIN : UI_MENU_WARDROBE_PIN);
+    if (pins) {
+        static const UiTextId parts[ARMOR_PARTS] = {UI_MENU_WARDROBE_HEAD, UI_MENU_WARDROBE_BODY, UI_MENU_WARDROBE_LEGS};
+        text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PINNED);
+        const char *sep = " ";
+        for (int p = 0; p < ARMOR_PARTS; p++)
+            if (pins >> p & 1) text += std::string(sep) + menu_text(parts[p]), sep = ", ";
+        text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_EQUIP);
+        text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_CLEAR);
+    }
+    ImFont *font = ImGui::GetFont();
+    float size = 27*s, w = font->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x;
+    const float room = (1210 - (inv_armor_tab() ? 352 : 74) - 40)*s;   // the game's own key hints start there
+    if (w > room) size *= room/w, w = room;
+    auto *dl = ImGui::GetForegroundDrawList();
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w + 40*s, y + 54*s), IM_COL32(16, 29, 34, 255), 12*s);
+    dl->AddText(font, size, ImVec2(x + 20*s, y + 12*s), IM_COL32(253, 218, 136, 255), text.c_str());
+}
+
 // The grouped view covers the pouch grid and leaves the game's model visible.
 static void armor_tab_draw(const MenuTarget *t) {
     if (!inv_armor_tab()) return;
@@ -6262,7 +6287,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !mods_overlay_live()) {
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live()) {
             return 0;
         }
     }
@@ -6338,6 +6363,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     m1_durability_draw(t, scale);
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
+    if (!open && inv_armor_pins()) armor_pins_draw(t);
     coords_draw(scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0) | folders_wait | matl_save_tick(0);
