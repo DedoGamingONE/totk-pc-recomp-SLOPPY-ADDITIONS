@@ -1324,6 +1324,36 @@ static uint32_t pad_combo_down(uint32_t mask, int layout) {
     return raw;
 }
 
+// The photo buttons of the flying free camera (TOTK_FREECAM_PHOTO_BUTTONS): A takes a picture (screenshot.c), Y puts
+// the next colour look on (vk_color_grade.c) and X shows the next framing guide. They are the merged Switch buttons, so
+// the keys bound to them count. With ZL or ZR held they do nothing: the teleport combo presses a face button too.
+// Fresh presses collect in g_photo_press; what they do runs once the input lock is let go (freecam_photo_act). Under lock.
+void vk_color_look_next(void);
+static uint64_t g_photo_press;
+static void freecam_photo_gate(uint64_t b, int flying) {
+    static uint64_t held = ~0ull;   // a button held as the flight starts waits for its release
+    const uint64_t mask = 1ull << B_A | 1ull << B_X | 1ull << B_Y;
+    if (!flying) {
+        held = ~0ull;
+        return;
+    }
+    if (!(b >> B_ZL & 1) && !(b >> B_ZR & 1) && cfg_bool("TOTK_FREECAM_PHOTO_BUTTONS")) g_photo_press |= b & mask & ~held;
+    held = b & mask;
+}
+
+static void freecam_photo_act(uint64_t press) {
+    if (press >> B_A & 1) screenshot_request();
+    if (press >> B_Y & 1) vk_color_look_next();
+    if (press >> B_X & 1) {
+        static const char *const guides[] = {"off", "thirds", "golden", "cross"};
+        const char *cur = cfg_value("TOTK_FREECAM_GUIDES");
+        int i = 0;
+        while (i < 3 && strcmp(cur, guides[i])) i++;
+        cfg_set("TOTK_FREECAM_GUIDES", guides[(i + 1) % 4]);
+        cfg_save();
+    }
+}
+
 static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
     static int held, key_held, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute;
     if (available < 0) available = freecam_available();
@@ -1345,6 +1375,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
     if (blocked) {
         if (available && freecam_state() == FREECAM_MOVE) freecam_pad(&(FreecamPad){0});
         shoulder[0] = shoulder[1] = 1;
+        freecam_photo_gate(*b, 0);
         return;
     }
     // The teleport combo and key, each on its fresh press while the camera flies (a combo held when the flight
@@ -1362,6 +1393,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         // the combo; Y for the default key) as soon as the camera is back on him.
         if (warp_mute && !warp_held && !wkey_down) warp_mute = 0;
         if (warp_mute) {
+            freecam_photo_gate(*b, 0);
             *b = 0;
             sl[0] = sl[1] = sr[0] = sr[1] = 0;
             return;
@@ -1381,6 +1413,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         FreecamPad fp = {sl[0] / (float)STICK_MAX, sl[1] / (float)STICK_MAX, sr[0] / (float)STICK_MAX,
                          sr[1] / (float)STICK_MAX, lt, rt, roll, fov};
         freecam_pad(&fp);
+        freecam_photo_gate(*b, 1);
         for (int k = 0; k < 2; k++) {
             int down = (int)(*b >> (k ? B_R : B_L) & 1);
             if (down && !shoulder[k]) freecam_speed_click(k);
@@ -1397,6 +1430,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         return;
     }
     shoulder[0] = shoulder[1] = 1;   // a shoulder held when the free camera starts is no click
+    freecam_photo_gate(*b, 0);
     if (!held) return;
     uint8_t sub[PAD_COUNT] = {0};
     for (int p = PAD_SOUTH; p < PAD_COUNT; p++) sub[p] = mask >> p & 1;
@@ -1797,7 +1831,10 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
     inv_armor_input(&b, sl);
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
+    uint64_t photo = g_photo_press;
+    g_photo_press = 0;
     plat_mutex_unlock(&lock);
+    if (photo) freecam_photo_act(photo);
     if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
     if (overlay) menu_perf_cycle();

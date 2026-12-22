@@ -12,14 +12,14 @@ This tab sits in the **Play** group of the left rail; **F1** opens the menu.
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Travel to map stamps | [`map_travel`](../settings.md#map_travel) | on/off | 0 | Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the Depths floor, by the stamp's map layer). |
 | **Building** | | | | |
-| Ultrahand part unlimited | [`ultrahand_parts`](../../totk.ini.example#L1409) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
-| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1413) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
-| Dream Home Limit++ | [`dream_home`](../../totk.ini.example#L1405) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
+| Ultrahand part unlimited | [`ultrahand_parts`](../../totk.ini.example#L1450) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
+| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1454) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
+| Dream Home Limit++ | [`dream_home`](../../totk.ini.example#L1446) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
 | **Convenience** | | | | |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Visual clutter** | | | | |
-| Hide quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1475) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
-| Hide item sparkle | [`hide_item_sparkle`](../../totk.ini.example#L1466) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Hide quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1516) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Hide item sparkle | [`hide_item_sparkle`](../../totk.ini.example#L1507) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
 | **HUD elements** | | | | |
 | Hide clock | [`hud_hide_clock`](../../totk.ini.example#L333) | on/off | 0 | Hide the clock (time of day) in the bottom-right corner. |
 | Hide weather | [`hud_hide_weather`](../../totk.ini.example#L335) | on/off | 0 | Hide the weather forecast icons next to the clock. |

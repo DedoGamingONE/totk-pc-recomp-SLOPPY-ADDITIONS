@@ -157,6 +157,8 @@ static const char kGfxCostColorBloom[] =
     "GPU cost: low (~0.1-0.3 ms at 1080p, more at 4K and with a wider glow) — fine on most GPUs.";
 static const char kGfxCostColorFilm[] =
     "GPU cost: tiny (a few more lines in the existing color pass) — safe on any GPU.";
+static const char kGfxCostColorRanges[] =
+    "GPU cost: tiny (one step in the existing color pass, skipped while every range is neutral) — safe on any GPU.";
 static const char kGfxCostColorOutput[] =
     "GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding.";
 static const char kGfxCostHdr[] =
@@ -339,6 +341,24 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_COLOR_VIGNETTE", kGfxCostColorFilm},
     {"TOTK_COLOR_GRAIN", kGfxCostColorFilm},
     {"TOTK_COLOR_CHROMATIC", kGfxCostColorFilm},
+    {"TOTK_COLOR_RED_HUE", kGfxCostColorRanges},
+    {"TOTK_COLOR_RED_SAT", kGfxCostColorRanges},
+    {"TOTK_COLOR_YELLOW_HUE", kGfxCostColorRanges},
+    {"TOTK_COLOR_YELLOW_SAT", kGfxCostColorRanges},
+    {"TOTK_COLOR_GREEN_HUE", kGfxCostColorRanges},
+    {"TOTK_COLOR_GREEN_SAT", kGfxCostColorRanges},
+    {"TOTK_COLOR_CYAN_HUE", kGfxCostColorRanges},
+    {"TOTK_COLOR_CYAN_SAT", kGfxCostColorRanges},
+    {"TOTK_COLOR_BLUE_HUE", kGfxCostColorRanges},
+    {"TOTK_COLOR_BLUE_SAT", kGfxCostColorRanges},
+    {"TOTK_COLOR_MAGENTA_HUE", kGfxCostColorRanges},
+    {"TOTK_COLOR_MAGENTA_SAT", kGfxCostColorRanges},
+    {"TOTK_COLOR_SPLIT_SHADOWS", kGfxCostColorFilm},
+    {"TOTK_COLOR_SPLIT_SHADOW_HUE", kGfxCostColorFilm},
+    {"TOTK_COLOR_SPLIT_HIGHLIGHTS", kGfxCostColorFilm},
+    {"TOTK_COLOR_SPLIT_HIGHLIGHT_HUE", kGfxCostColorFilm},
+    {"TOTK_COLOR_SPLIT_BALANCE", kGfxCostColorFilm},
+    {"TOTK_COLOR_FADE", kGfxCostColorFilm},
     {"TOTK_COLOR_OUTPUT_DEPTH", kGfxCostColorOutput},
     {"TOTK_COLOR_DITHER", kGfxCostColorOutput},
     {"TOTK_HDR", kGfxCostHdr},

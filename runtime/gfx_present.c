@@ -985,6 +985,19 @@ int vk_thumbs_read(uint64_t frame, uint8_t *rgba) {
     return ok != 0;
 }
 
+// The swapchain image as it is now into the capture buffer; last, stage and write follow its layout and last access.
+static void record_capture(VkCommandBuffer cb, VkImage dst, VkImageLayout *last, VkPipelineStageFlags2 *stage,
+                           VkAccessFlags2 *write) {
+    sync_barrier(cb, dst, *last, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, *stage, *write, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                 VK_ACCESS_2_TRANSFER_READ_BIT);
+    VkBufferImageCopy bc = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                            .imageExtent = {g_sc_ext.width, g_sc_ext.height, 1}};
+    vkCmdCopyImageToBuffer(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g_cap_buf, 1, &bc);
+    *last = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    *stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    *write = 0;
+}
+
 // The swapchain's 4-byte pixels to sRGB RGBA bytes, in place allowed: what save_capture writes and the recorder encodes.
 static void sc_to_rgba8(const uint8_t *in, uint8_t *out, size_t px, VkFormat fmt, int hdr, int fast) {
     int a2r = fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32;
@@ -1155,6 +1168,91 @@ static int save_capture(const char *path) {
     return ok;
 }
 
+// The screenshot of the game's own picture (TOTK_SCREENSHOT_SIZE=game): the picture before it is scaled to the window,
+// in the swapchain's format, so a game resolution above the window's gives a photo larger than the screen. Image and
+// buffer live for one photo: an 8K picture takes 130 MB twice.
+static struct {
+    VkImage img;
+    VmaAllocation img_alloc;
+    VkBuffer buf;
+    VmaAllocation buf_alloc;
+    uint8_t *px;
+    int w, h;
+} g_photo;
+
+static void photo_free(void) {
+    VkCtx *c = vk_ctx();
+    if (g_photo.img && c) vmaDestroyImage(c->vma, g_photo.img, g_photo.img_alloc);
+    if (g_photo.buf && c) vmaDestroyBuffer(c->vma, g_photo.buf, g_photo.buf_alloc);
+    memset(&g_photo, 0, sizeof g_photo);
+}
+
+static int photo_make(int w, int h) {
+    VkCtx *c = vk_ctx();
+    VkFormatProperties fp;
+    vkGetPhysicalDeviceFormatProperties(c->phys, g_sc_fmt, &fp);
+    const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_DST_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT;
+    if ((fp.optimalTilingFeatures & need) != need) return 0;
+    VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = g_sc_fmt,
+                            .extent = {(uint32_t)w, (uint32_t)h, 1}, .mipLevels = 1, .arrayLayers = 1,
+                            .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                            .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+    VmaAllocationCreateInfo ia = {.usage = VMA_MEMORY_USAGE_AUTO};
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = (VkDeviceSize)w * (VkDeviceSize)h * 4,
+                             .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    VmaAllocationCreateInfo ba = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
+                                  .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+    VmaAllocationInfo info = {0};
+    if (vmaCreateImage(c->vma, &ii, &ia, &g_photo.img, &g_photo.img_alloc, NULL) != VK_SUCCESS) g_photo.img = VK_NULL_HANDLE;
+    else if (vmaCreateBuffer(c->vma, &bi, &ba, &g_photo.buf, &g_photo.buf_alloc, &info) != VK_SUCCESS)
+        g_photo.buf = VK_NULL_HANDLE;
+    if (!info.pMappedData) {
+        photo_free();
+        return 0;
+    }
+    g_photo.px = info.pMappedData, g_photo.w = w, g_photo.h = h;
+    return 1;
+}
+
+// The picture (rect of src, which is in GENERAL or TRANSFER_SRC as the present got it) into the photo's buffer.
+static void photo_record(VkCommandBuffer cb, VkImage src, int general, const int rect[4]) {
+    const VkPipelineStageFlags2 XF = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    VkImageLayout from = general ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    sync_barrier(cb, g_photo.img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, XF, 0, XF,
+                 VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    if (general)
+        sync_barrier(cb, src, from, from, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT, XF,
+                     VK_ACCESS_2_TRANSFER_READ_BIT);
+    VkImageBlit region = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                          .srcOffsets = {{rect[0], rect[1], 0}, {rect[0] + rect[2], rect[1] + rect[3], 1}},
+                          .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                          .dstOffsets = {{0, 0, 0}, {g_photo.w, g_photo.h, 1}}};
+    vkCmdBlitImage(cb, src, from, g_photo.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_NEAREST);
+    if (general)   // later submissions that write the source wait for the blit's read
+        sync_barrier(cb, src, from, from, XF, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+    sync_barrier(cb, g_photo.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, XF,
+                 VK_ACCESS_2_TRANSFER_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
+    VkBufferImageCopy bc = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                            .imageExtent = {(uint32_t)g_photo.w, (uint32_t)g_photo.h, 1}};
+    vkCmdCopyImageToBuffer(cb, g_photo.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g_photo.buf, 1, &bc);
+}
+
+// A screenshot from w x h swapchain-format pixels. pic is where the game's picture lies in them: with a crop set the
+// shape is cut out of that part, so black bars beside the picture never count as part of it.
+static int save_photo(const char *path, const uint8_t *in, int w, int h, const int pic[4]) {
+    int cut[4] = {0, 0, w, h}, c[4];
+    if (screenshot_crop(pic[2], pic[3], c)) cut[0] = pic[0] + c[0], cut[1] = pic[1] + c[1], cut[2] = c[2], cut[3] = c[3];
+    uint8_t *px = malloc((size_t)cut[2] * (size_t)cut[3] * 4);
+    if (!px) return 0;
+    for (int y = 0; y < cut[3]; y++)
+        sc_to_rgba8(in + ((size_t)(cut[1] + y) * (size_t)w + (size_t)cut[0]) * 4, px + (size_t)y * (size_t)cut[2] * 4,
+                    (size_t)cut[2], g_sc_fmt, g_sc_hdr, 0);
+    int ok = rt_write_png_try(path, px, (uint32_t)cut[2], (uint32_t)cut[3]);
+    free(px);
+    if (ok) rt_log("gfx: shot %s (%dx%d)", path, cut[2], cut[3]);
+    return ok;
+}
+
 // The rectangle {x, y, w, h} of a dw x dh swapchain image the cw x ch picture goes into: the whole image with
 // TOTK_ASPECT=stretch, else (fit, the default) the largest one of the picture's own aspect ratio, centred (a 16:9 picture
 // on the Steam Deck's 1280x800 screen gets bars of 40 rows above and below; a 16:9 picture in a 21:9 window, bars at the
@@ -1283,6 +1381,9 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         g_overlay_on = overlay;
     }
     int cap = (g_capture || menu_shot || shot || report_shot) && ensure_capture_buffer();
+    // A clean screenshot is copied before the port's own overlays are drawn. The other captures share the buffer and want
+    // the window as it is, so together with one of them the picture keeps the overlays.
+    int early = cap && shot && overlay && !g_capture && !menu_shot && !report_shot && screenshot_clean();
     int thumb = pair != 1 && g_th_n && ensure_thumbs();   // the flight recorder keeps the game's frames
     int vid = pair != 1 && problem_rec_due(kern_now_ns()) && ensure_recvid();
 
@@ -1343,12 +1444,15 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     }
     vk_prof_present_end(cb, &p_scl);
+    int photo = shot && screenshot_full_size() && (cw != to[2] || ch != to[3]) && photo_make(cw, ch);
+    if (photo) photo_record(cb, psrc, general, prect);
     // last: the image's layout, and the stage and access of its last write, as each step leaves it
     VkImageLayout last = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     VkPipelineStageFlags2 last_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
     VkAccessFlags2 last_write = VK_ACCESS_2_TRANSFER_WRITE_BIT;
     // the problem recorder's frame: the game's picture without the menu over it
     if (vid) record_vid(cb, dst, slot, to, crumb, &last, &last_stage, &last_write);
+    if (early) record_capture(cb, dst, &last, &last_stage, &last_write);
     // HDR10: the menu goes into vk_hdr.c's RGBA8 image, which is then blended onto the swapchain image at the HUD's white
     VkImageView menu_view = overlay && g_sc_hdr ? vk_hdr_ui_target(cb, g_sc_ext.width, g_sc_ext.height) : VK_NULL_HANDLE;
     if (overlay && g_sc_hdr && !menu_view) overlay = 0;
@@ -1373,16 +1477,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         last_stage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
         last_write = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
     }
-    if (cap) {
-        sync_barrier(cb, dst, last, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, last_stage, last_write,
-                     VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-        VkBufferImageCopy bc = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
-                                .imageExtent = {g_sc_ext.width, g_sc_ext.height, 1}};
-        vkCmdCopyImageToBuffer(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g_cap_buf, 1, &bc);
-        last = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        last_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-        last_write = 0;
-    }
+    if (cap && !early) record_capture(cb, dst, &last, &last_stage, &last_write);
     if (thumb) {
         if (last != VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)
             sync_barrier(cb, dst, last, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, last_stage, last_write,
@@ -1416,6 +1511,13 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     done = 1;
     if (!defer) flip_locked();
     g_frame++;
+    int photo_ok = 0;
+    if (photo && vkWaitForFences(c->device, 1, &g_fence[slot], VK_TRUE, 5000000000ull) == VK_SUCCESS) {
+        vmaInvalidateAllocation(c->vma, g_photo.buf_alloc, 0, VK_WHOLE_SIZE);
+        const int all[4] = {0, 0, g_photo.w, g_photo.h};
+        photo_ok = save_photo(shot_path, g_photo.px, g_photo.w, g_photo.h, all);
+        photo_free();
+    }
     if (cap && r == VK_SUCCESS) {
         vkWaitForFences(c->device, 1, &g_fence[slot], VK_TRUE, 5000000000ull);
         vmaInvalidateAllocation(c->vma, g_cap_alloc, 0, VK_WHOLE_SIZE);
@@ -1423,7 +1525,8 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         g_cap_h = (int)g_sc_ext.height;
         g_cap_valid = 1;
         if (menu_shot) save_capture(menu_shot);
-        if (shot) screenshot_saved(save_capture(shot_path), shot_path);
+        if (shot)
+            screenshot_saved(photo ? photo_ok : save_photo(shot_path, g_cap_ptr, g_cap_w, g_cap_h, to), shot_path);
         if (report_shot) {
             size_t px = (size_t)g_cap_w * (size_t)g_cap_h;
             uint8_t *rgba = malloc(px * 4);
@@ -1431,7 +1534,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
             problem_report_shot(rgba, g_cap_w, g_cap_h);
         }
     } else {
-        if (shot) screenshot_saved(0, shot_path);
+        if (shot) screenshot_saved(photo_ok, shot_path);
         if (report_shot) problem_report_shot(NULL, 0, 0);
     }
 out:

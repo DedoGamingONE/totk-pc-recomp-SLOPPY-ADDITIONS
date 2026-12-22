@@ -45,6 +45,7 @@
 
 #define SLOTS 8
 #define UBO_SLOTS 64
+#define UBO_STRIDE 512   // bytes a GradeUBO copy takes in the ring: over its size, a multiple of every GPU's alignment
 #define ALIAS_CACHE 4
 #define NVN_FMT_RGBA16F 0x71
 
@@ -77,6 +78,12 @@ typedef struct {
     float bloom_mix, bloom_thresh, bloom_width;
     // Film look (SDR v1): each 0..1, 0 = off
     float vignette, grain, chromatic;
+    // Colour ranges (SDR v1): chroma scale and hue turn (radians) of red, yellow, green, cyan, blue, magenta
+    float band_sat[6], band_hue[6];
+    int bands_on;
+    // Split toning (SDR v1): the two tints as RGB offsets without brightness, the balance exponent; the fade, 0..1
+    float split_sh[3], split_hi[3], split_bal, fade;
+    int split_on;
     // Output & dither
     int output_depth;    // 0=auto, 1=8bit, 2=10bit
     int dither;          // 0=off, 1=ordered, 2=triangular
@@ -92,6 +99,18 @@ static struct {
 } P = {.seen = ~0u, .lock = PLAT_MUTEX_INIT};
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// A tint of split toning: the pure colour of hue_deg (0 red, 120 green, 240 blue) less its own brightness, at amount
+// (0..1). Full strength moves a channel by up to about a third of the range.
+static void split_tint(float hue_deg, float amount, float out[3]) {
+    float h = fmodf(hue_deg, 360.0f) / 60.0f, rgb[3];
+    if (h < 0.0f) h += 6.0f;
+    rgb[0] = clampf(fabsf(h - 3.0f) - 1.0f, 0.0f, 1.0f);
+    rgb[1] = clampf(2.0f - fabsf(h - 2.0f), 0.0f, 1.0f);
+    rgb[2] = clampf(2.0f - fabsf(h - 4.0f), 0.0f, 1.0f);
+    float l = 0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2];
+    for (int k = 0; k < 3; k++) out[k] = (rgb[k] - l) * amount * 0.35f;
+}
 
 static int parse_curve(const char *s) {
     if (!strcmp(s, "filmic")) return 1;
@@ -191,6 +210,27 @@ static ColorSnap read_snap(void) {
             s->grain = clampf((float)cfg_double("TOTK_COLOR_GRAIN"), 0.0f, 100.0f) / 100.0f;
             s->chromatic = clampf((float)cfg_double("TOTK_COLOR_CHROMATIC"), 0.0f, 100.0f) / 100.0f;
 
+            s->band_sat[0] = clampf((float)cfg_double("TOTK_COLOR_RED_SAT"), 0.0f, 200.0f) / 100.0f;
+            s->band_hue[0] = clampf((float)cfg_double("TOTK_COLOR_RED_HUE"), -45.0f, 45.0f) * (float)(M_PI / 180.0);
+            s->band_sat[1] = clampf((float)cfg_double("TOTK_COLOR_YELLOW_SAT"), 0.0f, 200.0f) / 100.0f;
+            s->band_hue[1] = clampf((float)cfg_double("TOTK_COLOR_YELLOW_HUE"), -45.0f, 45.0f) * (float)(M_PI / 180.0);
+            s->band_sat[2] = clampf((float)cfg_double("TOTK_COLOR_GREEN_SAT"), 0.0f, 200.0f) / 100.0f;
+            s->band_hue[2] = clampf((float)cfg_double("TOTK_COLOR_GREEN_HUE"), -45.0f, 45.0f) * (float)(M_PI / 180.0);
+            s->band_sat[3] = clampf((float)cfg_double("TOTK_COLOR_CYAN_SAT"), 0.0f, 200.0f) / 100.0f;
+            s->band_hue[3] = clampf((float)cfg_double("TOTK_COLOR_CYAN_HUE"), -45.0f, 45.0f) * (float)(M_PI / 180.0);
+            s->band_sat[4] = clampf((float)cfg_double("TOTK_COLOR_BLUE_SAT"), 0.0f, 200.0f) / 100.0f;
+            s->band_hue[4] = clampf((float)cfg_double("TOTK_COLOR_BLUE_HUE"), -45.0f, 45.0f) * (float)(M_PI / 180.0);
+            s->band_sat[5] = clampf((float)cfg_double("TOTK_COLOR_MAGENTA_SAT"), 0.0f, 200.0f) / 100.0f;
+            s->band_hue[5] = clampf((float)cfg_double("TOTK_COLOR_MAGENTA_HUE"), -45.0f, 45.0f) * (float)(M_PI / 180.0);
+            for (int k = 0; k < 6; k++) s->bands_on |= s->band_sat[k] != 1.0f || s->band_hue[k] != 0.0f;
+            float split_s = clampf((float)cfg_double("TOTK_COLOR_SPLIT_SHADOWS"), 0.0f, 100.0f) / 100.0f;
+            float split_h = clampf((float)cfg_double("TOTK_COLOR_SPLIT_HIGHLIGHTS"), 0.0f, 100.0f) / 100.0f;
+            split_tint(clampf((float)cfg_double("TOTK_COLOR_SPLIT_SHADOW_HUE"), 0.0f, 360.0f), split_s, s->split_sh);
+            split_tint(clampf((float)cfg_double("TOTK_COLOR_SPLIT_HIGHLIGHT_HUE"), 0.0f, 360.0f), split_h, s->split_hi);
+            s->split_bal = exp2f(-clampf((float)cfg_double("TOTK_COLOR_SPLIT_BALANCE"), -100.0f, 100.0f) / 100.0f);
+            s->split_on = split_s > 0.0f || split_h > 0.0f;
+            s->fade = clampf((float)cfg_double("TOTK_COLOR_FADE"), 0.0f, 100.0f) / 100.0f;
+
             s->output_depth = parse_depth(cfg_value("TOTK_COLOR_OUTPUT_DEPTH"));
             s->dither = parse_dither(cfg_value("TOTK_COLOR_DITHER"));
 
@@ -202,7 +242,8 @@ static ColorSnap read_snap(void) {
                 s->sdr_tint != 0.0f || s->sdr_gr != 1.0f || s->sdr_gg != 1.0f || s->sdr_gb != 1.0f ||
                 s->sdr_mono != 0 || (s->lut_name[0] != 0 && s->lut_strength > 0.0f) ||
                 s->clarity_strength > 0.0f || s->vignette > 0.0f || s->grain > 0.0f || s->chromatic > 0.0f ||
-                s->auto_black > 0.0f || s->auto_white > 0.0f || s->auto_mid > 0.0f || s->bloom_mix > 0.0f);
+                s->auto_black > 0.0f || s->auto_white > 0.0f || s->auto_mid > 0.0f || s->bloom_mix > 0.0f ||
+                s->bands_on || s->split_on || s->fade > 0.0f);
 
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
@@ -339,8 +380,12 @@ typedef struct {
     float film[4];   // vignette, grain, chromatic aberration (each 0..1), the grain's frame number
     float autoc[4];  // auto black, white, midtones (each 0..1), how far the measured state moves this frame
     float bloom[4];  // bloom mix, threshold, blur sigma in bloom pixels, job (0 grade, 1 source, 2/3 blur H/V)
-    float extra[4];  // clarity limit, bloom image width and height, unused
+    float extra[4];  // clarity limit, bloom image width and height, fade
+    float split_sh[4];   // shadow tint, balance exponent
+    float split_hi[4];   // highlight tint, unused
+    float band_sat[4], band_hue[4], band_rest[4];   // red to cyan; then blue and magenta as chroma, chroma, hue, hue
 } GradeUBO;
+_Static_assert(sizeof(GradeUBO) <= UBO_STRIDE, "a GradeUBO copy outgrew its ring slot");
 
 typedef struct {
     VkImage a_img, c_img;
@@ -645,8 +690,8 @@ static int init_grade(VkCtx *c) {
     if (vmaCreateBuffer(c->vma, &abci, &aai, &G.auto_buf, &G.auto_alloc, &ainfo) != VK_SUCCESS) return 0;
     memset(ainfo.pMappedData, 0, 64);
     vmaFlushAllocation(c->vma, G.auto_alloc, 0, 64);
-    // Persistent UBO ring (UBO_SLOTS * 256 bytes, minUniformBufferOffsetAlignment-safe)
-    VkBufferCreateInfo bci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = UBO_SLOTS * 256,
+    // Persistent UBO ring (UBO_SLOTS * UBO_STRIDE bytes, minUniformBufferOffsetAlignment-safe)
+    VkBufferCreateInfo bci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = UBO_SLOTS * UBO_STRIDE,
                               .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT};
     VmaAllocationCreateInfo bai = {.usage = VMA_MEMORY_USAGE_AUTO,
                                    .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
@@ -1014,12 +1059,12 @@ fail:
 static void push_grade(VkCommandBuffer cb, VkCtx *c, const GradeUBO *u, VkImageView src, VkImageView dst,
                        VkImageView lut, VkImageView bloom) {
     uint32_t slot = G.ubo_slot++ % UBO_SLOTS;
-    memcpy(G.ubo_ptr + slot * 256, u, sizeof *u);
-    vmaFlushAllocation(c->vma, G.ubo_alloc, slot * 256, sizeof *u);
+    memcpy(G.ubo_ptr + slot * UBO_STRIDE, u, sizeof *u);
+    vmaFlushAllocation(c->vma, G.ubo_alloc, slot * UBO_STRIDE, sizeof *u);
     VkDescriptorImageInfo si = {G.lin_samp, src, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo di = {VK_NULL_HANDLE, dst, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo li = {G.lin_samp, lut, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    VkDescriptorBufferInfo bi = {G.ubo_buf, slot * 256, sizeof *u};
+    VkDescriptorBufferInfo bi = {G.ubo_buf, slot * UBO_STRIDE, sizeof *u};
     VkDescriptorBufferInfo ai = {G.auto_buf, 0, 64};
     VkDescriptorImageInfo bl = {G.lin_samp, bloom, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet w[6] = {
@@ -1111,7 +1156,7 @@ void vk_color_grade_exec(VkExec *ex) {
     u.size_flags[0] = (int32_t)G.aw;
     u.size_flags[1] = (int32_t)G.ah;
     u.size_flags[2] = (lut_on ? 1 : 0) | (s.lut_tetra ? 2 : 0) | (s.sdr_mono ? 4 : 0) | (s.clarity_strength > 0.0f ? 8 : 0) |
-                      (auto_on ? 16 : 0) | (bloom_on ? 32 : 0);
+                      (auto_on ? 16 : 0) | (bloom_on ? 32 : 0) | (s.bands_on ? 64 : 0) | (s.split_on ? 128 : 0);
     u.size_flags[3] = lut_on ? G.lut_size : 0;
     u.tone0[0] = s.sdr_black;      u.tone0[1] = s.sdr_white;
     u.tone0[2] = s.sdr_contrast;   u.tone0[3] = s.sdr_pivot;
@@ -1136,6 +1181,12 @@ void vk_color_grade_exec(VkExec *ex) {
     u.bloom[0] = s.bloom_mix, u.bloom[1] = s.bloom_thresh;
     u.bloom[2] = s.bloom_width * ((float)G.ah / 1080.0f) * 0.25f;   // the width is set at 1080 lines, the image is 1/4
     u.extra[0] = s.clarity_limit;
+    u.extra[3] = s.fade;
+    memcpy(u.split_sh, s.split_sh, sizeof s.split_sh), u.split_sh[3] = s.split_bal;
+    memcpy(u.split_hi, s.split_hi, sizeof s.split_hi);
+    memcpy(u.band_sat, s.band_sat, sizeof u.band_sat);
+    memcpy(u.band_hue, s.band_hue, sizeof u.band_hue);
+    for (int k = 0; k < 2; k++) u.band_rest[k] = s.band_sat[4 + k], u.band_rest[2 + k] = s.band_hue[4 + k];
     u.extra[1] = (float)sl->bw, u.extra[2] = (float)sl->bh;
     VkImageView lut = lut_on ? G.lut_view : G.dummy_lut_view;
 
@@ -1394,6 +1445,18 @@ static int list_ext(const char *dir, const char *ext, char names[][128], int max
 int vk_color_lut_list(char names[][128], int max_names) { return list_ext("color-luts", ".cube", names, max_names); }
 int vk_color_preset_list(char names[][128], int max_names) { return list_ext("color-presets", ".ini", names, max_names); }
 
+// SDR keys added after presets were first saved to files: a preset that names none of them was made without them
+#define K_NEWER_SDR_KEYS \
+    "COLOR_RED_HUE", "COLOR_RED_SAT", \
+    "COLOR_YELLOW_HUE", "COLOR_YELLOW_SAT", \
+    "COLOR_GREEN_HUE", "COLOR_GREEN_SAT", \
+    "COLOR_CYAN_HUE", "COLOR_CYAN_SAT", \
+    "COLOR_BLUE_HUE", "COLOR_BLUE_SAT", \
+    "COLOR_MAGENTA_HUE", "COLOR_MAGENTA_SAT", \
+    "COLOR_SPLIT_SHADOW_HUE", "COLOR_SPLIT_SHADOWS", "COLOR_SPLIT_HIGHLIGHT_HUE", "COLOR_SPLIT_HIGHLIGHTS", \
+    "COLOR_SPLIT_BALANCE", "COLOR_FADE"
+static const char *const k_newer_sdr_keys[] = {K_NEWER_SDR_KEYS};
+
 static const char *const k_sdr_keys[] = {
     "COLOR_CURVE", "COLOR_GAME_GRADE", "COLOR_SDR_EXPOSURE", "COLOR_SDR_SCENE_TEMP", "COLOR_SDR_SCENE_TINT",
     "COLOR_SDR_BLACK", "COLOR_SDR_WHITE", "COLOR_SDR_CONTRAST", "COLOR_SDR_PIVOT",
@@ -1405,6 +1468,7 @@ static const char *const k_sdr_keys[] = {
     "COLOR_AUTO_BLACK", "COLOR_AUTO_WHITE", "COLOR_AUTO_MID", "COLOR_AUTO_TIME",
     "COLOR_BLOOM", "COLOR_BLOOM_THRESHOLD", "COLOR_BLOOM_WIDTH",
     "COLOR_VIGNETTE", "COLOR_GRAIN", "COLOR_CHROMATIC",
+    K_NEWER_SDR_KEYS,
     "COLOR_BRIGHTNESS", "COLOR_CONTRAST", "COLOR_SATURATION", "COLOR_GAMMA",
 };
 
@@ -1538,6 +1602,9 @@ int vk_color_preset_load(const char *name) {
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     char line[256];
+    // An older file leaves these at what the last preset set, which is not the look it was saved with: they go back to
+    // their defaults first
+    cfg_reset(k_newer_sdr_keys, (int)(sizeof k_newer_sdr_keys / sizeof *k_newer_sdr_keys));
     while (fgets(line, sizeof line, f)) {
         char *eq = strchr(line, '=');
         if (!eq) continue;
@@ -1565,6 +1632,32 @@ int vk_color_preset_delete(const char *name) {
     char path[256];
     snprintf(path, sizeof path, "color-presets/%s", name);
     return remove(path) == 0;
+}
+
+// The next colour look (Y in the free camera): none, then each .cube file of color-luts/ in name order, and around.
+void vk_color_look_next(void) {
+    if (vk_hdr_wanted()) {
+        menu_toast(UI_MENU_CG_LUT_SDR_ONLY, 2000);
+        return;
+    }
+    char names[64][128];
+    int n = vk_color_lut_list(names, 64), next = 0;
+    if (!n) {
+        menu_toast(UI_LOOK_NO_FILES, 2500);
+        return;
+    }
+    const char *cur = cfg_value("TOTK_COLOR_LUT");
+    for (int i = 0; i < n; i++)
+        if (!strcasecmp(cur, names[i])) next = i + 1;
+    char show[128];
+    snprintf(show, sizeof show, "%s", next < n ? names[next] : ui_text(UI_MENU_CG_LUT_NONE));
+    char *ext = next < n ? strrchr(show, '.') : NULL;
+    if (ext) *ext = 0;
+    cfg_set("TOTK_COLOR_LUT", next < n ? names[next] : "none");
+    cfg_set("TOTK_COLOR_PRESET", "custom");
+    cfg_save();
+    rt_log("color: look %s", show);
+    menu_toast_name(UI_LOOK_NOW, show, 1500);
 }
 
 void vk_color_bypass_toggle(void) {

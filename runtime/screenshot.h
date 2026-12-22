@@ -1,8 +1,17 @@
-// Screenshots (TOTK_SCREENSHOT_KEY, TOTK_SCREENSHOT_PAD): input.c asks for one on a press and gfx_present.c saves the
-// next presented picture (the swapchain, so what the player sees, HDR tonemapped) into screenshots/ as a PNG.
+// Screenshots (TOTK_SCREENSHOT_KEY, TOTK_SCREENSHOT_PAD, A in the free camera): input.c asks for one on a press and
+// gfx_present.c saves a presented picture into screenshots/ as a PNG: the window's picture, or with
+// TOTK_SCREENSHOT_SIZE=game the game's own before it is scaled to the window. HDR is tonemapped.
 #pragma once
 #include <stddef.h>
 
-void screenshot_request(void);                     // from a press; the next presented frame is saved once
-int screenshot_pending(char *path, size_t cap);    // 1 for a present to save: path is the PNG it writes
+void screenshot_request(void);                     // from a press; one picture is saved, after the self-timer if set
+int screenshot_pending(char *path, size_t cap);    // asked once per present: 1 to save this one, path is its PNG
 void screenshot_saved(int ok, const char *path);   // after writing it: logs a failure and tells the player
+int screenshot_taking(void);                       // 1 between a present's screenshot_pending and screenshot_saved
+int screenshot_hides_hud(void);                    // 1 while the HUD is left out for a picture about to be taken
+int screenshot_clean(void);                        // TOTK_SCREENSHOT_CLEAN: without the port's own overlays
+int screenshot_full_size(void);                    // TOTK_SCREENSHOT_SIZE=game
+int screenshot_open_folder(void);                  // shows screenshots/ in the file manager; 1 on success
+// The part of a w x h picture that TOTK_SCREENSHOT_CROP keeps, centred, as {x, y, w, h}; 0 (the whole picture) without
+// a crop or when the picture has that shape already.
+int screenshot_crop(int w, int h, int out[4]);
