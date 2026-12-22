@@ -4,6 +4,7 @@
 Usage: gen.py --exefs build/extracted/v121/exefs --out generated/v121 [--modules main,subsdk0,sdk] [--jobs N]
               [--limit N] [--chunk-fns N] [--chunk-bytes B] [--big-fn B] [--patches FILE] [--v-locals K [--v-trust]]
               [--no-cache] [--fn-enter-all] [--plugins NSO[,NSO...]] [--no-plt-direct]
+              [--native DIR@COMMIT] [--replace-check]
 
 --plugins places a mod's code modules (exlaunch plugins) after sdk as plugin0..N (recomp/layout.py) and lifts them with
 the game modules; their DT_INIT and init_array entries are seeds too (Module.init_functions). Without it the output is
@@ -24,6 +25,8 @@ Output, under --out:
                                lift time, as module offsets [start, end); tools/exefs_patches.py keeps a mod's data
                                writes off them
   patches.h                    code patch sets for the runtime (recomp/patches.py; no sets without --patches)
+  replaced.h, replace.c, replace.json, replace_checked.c, native/
+                               our own functions in place of lifted ones (recomp/replace.py); only with `replace` lines
 
 Function discovery runs in this process, vectorised over the module's .text words. Function starts are the module
 seeds (.eh_frame_hdr, exported FUNC symbols, RELATIVE relocation targets), every BL target, and code addresses
@@ -53,6 +56,7 @@ import json
 import multiprocessing as mp
 import os
 import re
+import shutil
 import sys
 import time
 from collections import Counter
@@ -70,6 +74,7 @@ import hostmem  # noqa: E402
 import jumptables  # noqa: E402
 import patches  # noqa: E402
 import regs  # noqa: E402
+import replace  # noqa: E402
 import vlocals  # noqa: E402
 from check_content import GENERATED_MARKER  # noqa: E402
 from layout import layout, plugin_files, write as write_layout  # noqa: E402
@@ -411,7 +416,7 @@ class Emitter:
 
     def __init__(self, mod, starts, patched=None, reg_locals=regs.LOCALS, callee_saved=True, spins=None,
                  v_locals=vlocals.LOCALS, v_trust=False, hooks=None, fn_enter_all=False, picks=None, origs=None,
-                 codes=None, tramps=None, plt_direct=False, plt=None):
+                 codes=None, tramps=None, plt_direct=False, plt=None, replaced=None):
         self.mod = mod
         # gen.py --plt-direct: {PLT stub start: the function its JUMP_SLOT resolves to} (plt_bindings); the option
         # itself only keys the lift (generator_key)
@@ -429,6 +434,9 @@ class Emitter:
         # recomp/patches.py `trampoline`: {trampoline address: (slot address, callback address)}, the LR-rebasing
         # trampolines function() emits a fixed body for (trampoline_fn)
         self.tramps = tramps or {}
+        # recomp/patches.py `replace`: {function start: its index}, the functions our own C may stand in for
+        # (replaced_function)
+        self.replaced = replaced or {}
         self.copying = None            # the set whose copy function() lifts now, else None
         self.orig_copy = False         # function() lifts orig_name(entry), whose code copies are the orig ones
         self._overlays = {}
@@ -654,6 +662,24 @@ class Emitter:
         if head not in text:
             raise patches.PatchError(f'{entry:#x}: no function head to rename for its unpatched copy')
         return text.replace(head, fn_head(orig_name(entry)), 1)
+
+    def replaced_function(self, entry, end):
+        """(C, referenced function starts) of a function a `replace` line names: f_<entry>, which every call reaches,
+        goes to the bridge of our own function (recomp/replace.py bridge) or to fr_<entry>, the whole lifted body. The
+        entry watch stays in f_<entry>, so it sees the calls of both."""
+        if entry in self.tramps:
+            raise patches.PatchError(f'{entry:#x}: a plugin trampoline cannot be replaced')
+        lines, refs = self.function(entry, end)
+        text, head = '\n'.join(lines), fn_head(fname(entry))
+        if head not in text:
+            raise patches.PatchError(f'{entry:#x}: no function head to rename for its replacement')
+        enter = f'    FN_ENTER({hx(entry)});\n'
+        watched = enter in text
+        text = text.replace(enter, '', 1).replace(head, fn_head(f'fr_{entry:x}'), 1)
+        return (f'void fr_{entry:x}(Cpu *c);\nvoid rb_{entry:x}(Cpu *c);\nvoid {fname(entry)}(Cpu *c) {{\n'
+                f'{enter if watched else ""}'
+                f'    if (__builtin_expect(rt_replace_on[{self.replaced[entry]}], 0)) {MUSTTAIL} rb_{entry:x}(c);\n'
+                f'    {MUSTTAIL} fr_{entry:x}(c);\n}}\n{text}'), refs
 
     def function(self, entry, end):
         """(lines of C, referenced function starts) for the guest function [entry, end)."""
@@ -926,10 +952,15 @@ def chunk_text(name, number, emitter, fns):
     """C text of one chunk. fns: [(entry, end)]."""
     body, refs = [], set()
     emitter.uses_patches = emitter.uses_picks = emitter.uses_plt = False
-    copies = []
+    copies, replaced = [], False
     for entry, end in fns:
-        lines, r = emitter.function(entry, end)
-        body.append('\n'.join(lines))
+        if entry in emitter.replaced:
+            text, r = emitter.replaced_function(entry, end)
+            body.append(text)
+            replaced = True
+        else:
+            lines, r = emitter.function(entry, end)
+            body.append('\n'.join(lines))
         refs |= r
         if entry in emitter.origs:
             body.append(emitter.unpatched_copy(entry, end, refs))
@@ -946,6 +977,8 @@ def chunk_text(name, number, emitter, fns):
         protos += 'extern uint8_t rt_patch_on[];\n'
     if emitter.uses_picks:
         protos += 'extern uint8_t rt_patch_pick[];\n'
+    if replaced:
+        protos += 'extern uint8_t rt_replace_on[];\n'
     vdef = '#define RT_VLOCALS 1\n' if emitter.v_locals else ''   # runtime/simd.h: the V-locals accessors
     plt = '#include "pltdirect.h"\n' if emitter.uses_plt else ''   # gen.py --plt-direct, chunks with a bound stub
     return (header(f'{name} chunk {number:04d}') + vdef + '#include "cpu.h"\n#include "simd.h"\n' + plt + '\n' + protos
@@ -1020,6 +1053,7 @@ def _emitter(name):
                                            origs=_W['patches'].origs_for(name, base),
                                            codes=_W['patches'].codes_for(name, base),
                                            tramps=_W['patches'].trampolines_for(name, base),
+                                           replaced=_W['patches'].replaced_for(name, base),
                                            plt=_W['plt'].get(name), **_W['opts'])
     return e
 
@@ -1164,7 +1198,7 @@ def code_copies(codes, starts):
 
 
 def chunk_key(mod_key, number, fns, patched, site_addrs, spins, spin_addrs, hook_addrs, picks=None, origs=None,
-              codes=None, tramps=None, plt=None):
+              codes=None, tramps=None, plt=None, replaced=None):
     """Key of one chunk: its module, number (in its header) and functions, and the patch sites (set index and
     replacement words, @page resolved, so the patch page is in them), the pick index and values of its contested
     sites, spin waits and hooked functions inside its address range; hook_addrs None (FN_ENTER in every function) keys
@@ -1189,6 +1223,9 @@ def chunk_key(mod_key, number, fns, patched, site_addrs, spins, spin_addrs, hook
     bound = [[a, plt[a]] for a in in_span(sorted(plt or ()), lo, hi)]
     if bound:   # gen.py --plt-direct; none: the key it had before the option
         parts.append(['plt', bound])
+    ours = [[a, replaced[a]] for a in in_span(sorted(replaced or ()), lo, hi)]
+    if ours:   # none: the key it had before `replace` lines
+        parts.append(['replace', ours])
     return _key(*parts)
 
 
@@ -1260,6 +1297,65 @@ def cache_text(name, results):
                       separators=(',', ':')) + '\n'
 
 
+REPLACE_FILES = ('replaced.h', 'replace.c', 'replace_checked.c', 'replace.json')
+
+
+def write_replacements(out, table, native, check, plugins, paths, starts_abs, plt, opts):
+    """The files of the table's `replace` lines (recomp/replace.py) and native/, the sources gen.py --native took; without
+    such lines the ones an earlier run left go."""
+    keep = set()
+    if native:
+        native.write(out / 'native')
+    else:
+        shutil.rmtree(out / 'native', ignore_errors=True)
+    if table.replaces:
+        mods, emitters = {}, {}
+        for name, (path, base) in paths.items():
+            if name not in plugins:   # a plugin's code is no part of a game function: a call into it leaves the copies
+                mods[name] = open_module(name, path, base, table)
+        bases = {n: b for n, (_, b) in paths.items()}
+        leaves = {a: 'new code from a mod' for n, m in mods.items()
+                  for a in code_copies(table.codes_for(n, bases[n]), starts_abs[n].tolist())}
+        graph = replace.Graph(mods, starts_abs, plt, {n: table.spins_for(n, bases[n]) for n in mods}, leaves)
+        try:
+            results, copies, missing = replace.analyse(table, graph, bases)
+            prototypes = replace.header_text(table, header)
+        except (replace.ReplaceError, replace.SignatureError) as e:
+            raise SystemExit(f'replace: {e}') from None
+        texts = {'replaced.h': prototypes,
+                 'replace.c': replace.source_text(table, results, copies, missing, check, header),
+                 'replace.json': replace.json_text(table, results, check, native and native.record(), GENERATED_MARKER)}
+        if check:
+            copied, body, picks = {c.entry for c in copies}, [], False
+            for c in copies:
+                e = emitters.get(c.module)
+                if e is None:
+                    b = bases[c.module]
+                    e = emitters[c.module] = Emitter(mods[c.module], set(starts_abs[c.module].tolist()),
+                                                     table.for_module(c.module, b), hooks=set(),
+                                                     picks=table.picks_for(c.module, b), plt=plt.get(c.module),
+                                                     **{**opts, 'fn_enter_all': False})
+                lines, _ = e.function(c.entry, c.end)
+                body.append(replace.checked_copy('\n'.join(lines), c.entry, copied))
+            protos = ''.join(f'void fk_{a:x}(Cpu *c);\n' for a in sorted(copied))
+            vdef = '#define RT_VLOCALS 1\n' if opts['v_locals'] else ''
+            texts['replace_checked.c'] = (
+                header('copies of lifted functions for TOTK_REPLACE_CHECK') + vdef + '#include "cpu.h"\n#include "simd.h"\n'
+                '#include "replace_dispatch.h"\n\nextern uint8_t rt_patch_on[], rt_patch_pick[];\n' + protos + '\n'
+                + '\n\n'.join(body) + '\n')
+        for name, text in texts.items():
+            write_if_changed(out / name, text)
+            keep.add(name)
+        for r, d in zip(table.replaces, results):
+            others = ', '.join(table.sets[k][0] for k in d['conflicts'][:6]) + (' ...' if len(d['conflicts']) > 6 else '')
+            print(f'replace: {r.symbol} for {r.module}+{r.offset:#x}, set {table.sets[r.set][0]}'
+                  + (f'; steps aside for {len(d["conflicts"])} sets ({others})' if others else '')
+                  + (f'; no check: {d["refuse"]}' if check and d['refuse'] else ''), file=sys.stderr, flush=True)
+    for name in REPLACE_FILES:
+        if name not in keep:
+            (out / name).unlink(missing_ok=True)
+
+
 # Peak memory of one emit worker on 1.4.3 is 1.3 GiB (1.5 GiB with margin); the parent holds about 0.7 GiB.
 WORKER_MEM = 1536 << 20
 MEM_SHARE = 0.8  # of the free memory the workers may take, the rest is for the system and other programs
@@ -1326,6 +1422,12 @@ def main():
                          'while keeping game modules\' sites, codes, entries and orig copies from --patches '
                          '(used by installer/steps.py Lift so main keeps its lift cache and compiled objects across '
                          'the plugin service build)')
+    ap.add_argument('--native', metavar='DIR@COMMIT',
+                    help='take our own functions from one commit of a native repository (tools/native_source.py, '
+                         'docs/native-functions.md): its replace/*.txt for this game version, its src/ and include/')
+    ap.add_argument('--replace-check', action='store_true',
+                    help='with replace lines: also write what TOTK_REPLACE_CHECK needs to run a replacement and the '
+                         'lifted function on the same input (runtime/replace_check.c); for test builds')
     args = ap.parse_args()
     # The installer's lift step passes no --no-cache; the environment reaches it, as TOTK_LIFT_JOBS does (pick_jobs)
     no_cache = ('--no-cache' if args.no_cache else
@@ -1341,7 +1443,15 @@ def main():
     mods = layout(args.exefs, plugins)
     files = plugin_files(plugins)
     write_layout(mods, args.out, files)
-    table = patches.load(args.patches, mods) if args.patches else patches.Table()
+    native = None
+    if args.native:
+        import native_source
+        native = native_source.load(args.native, args.exefs / 'main')
+    table = patches.load(args.patches, mods, native and native.table) if args.patches or native else patches.Table()
+    unlifted = sorted({r.module for r in table.replaces} - set(args.modules.split(',')))
+    if unlifted:
+        raise SystemExit(f'replace lines for {", ".join(unlifted)}, which --modules leaves out (a plugin function cannot be '
+                         'replaced)')
     if args.pre_init_plugins:
         table.for_pre_init_plugins(files)
     house = ''
@@ -1395,6 +1505,11 @@ def main():
         bad = sorted(origs - start_set)
         if bad:
             raise SystemExit(f'{args.patches}: orig {", ".join(hex(a) for a in bad)} is no function start of {name}')
+        replaced = table.replaced_for(name, base)
+        bad = sorted(set(replaced) - set(abs_starts[:n].tolist()))
+        if bad:
+            raise SystemExit(f'{name}: {", ".join(f"{table.replaces[replaced[a]].symbol} replaces {name}+{a - base:#x}" for a in bad)}'
+                             ', which is no function start')
         site_addrs, spin_addrs = sorted(patched), sorted(spins)
         hooks = None if args.fn_enter_all else table.hooks_for(name, base)
         stray = sorted(set(hooks or ()) - start_set)
@@ -1416,7 +1531,7 @@ def main():
         starts_abs[name] = abs_starts
         info[name] = {'base': base, 'lo': mod.lo, 'hi': mod.hi, 'emitted': abs_starts[:n].tolist(), 'extra': extra,
                       'chunks': len(chunks), 'discover': dstats, 'discover_seconds': time.perf_counter() - t,
-                      'moddir': moddir}
+                      'moddir': moddir, 'replaced': replaced}
         print(f'{name}: {dstats["functions"]} functions ({dstats["seeds"]} seeds, {dstats["rounds"]} rounds), '
               f'{len(chunks)} chunks, discovery {time.perf_counter() - t:.1f}s', file=sys.stderr, flush=True)
         del mod, start_set
@@ -1430,8 +1545,10 @@ def main():
             info[name]['plt'] = (len(stubs[name]), len(plt[name]))
             info[name]['plt_pairs'] = [(g, plt[name][s]) for s, g in stubs[name] if s in plt[name]]
             print(f'{name}: {len(plt[name])} of {len(stubs[name])} PLT stubs bound', file=sys.stderr, flush=True)
+    write_replacements(args.out, table, native, args.replace_check, files, paths, starts_abs, plt, opts)
     for est_sum, name, number, path, fns, kargs in pending_keys:
-        tasks.append((est_sum, (name, number, path, fns, chunk_key(*kargs, plt=plt.get(name)))))
+        tasks.append((est_sum, (name, number, path, fns, chunk_key(*kargs, plt=plt.get(name),
+                                                                          replaced=info[name]['replaced']))))
 
     # Largest chunks first, so the pool does not end on a long tail.
     tasks.sort(key=lambda t: -t[0])

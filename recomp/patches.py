@@ -19,6 +19,8 @@ path may be a JSON double-quoted string to preserve spaces, `#` and escaped char
   trampoline <module> <offset> <slot> <callback>
   code <set> <module> <offset> <old> <new>
   entry <module> <offset> [<offset> ...]
+  buildid <module> <build id>
+  replace <set> <module> <offset> <original> <symbol> <signature> [calls=<module>+<offset>[,...]]
 
 <address> is a module offset (hex), <original> the instruction word the module has there (checked; a mismatch stops the
 generator), each <replacement> an instruction word (hex) or `@page:x<n>`, which is `adrp x<n>, <patch page>` encoded
@@ -103,6 +105,14 @@ test). gen.py makes each one a function start of the module's lift: the function
 into it by a tail jump, as at any function boundary, so the game's own path through the code does not change.
 tools/exefs_plugins.py writes them when a service run calls such an address (installer/steps.py lifts again).
 
+A `replace` line runs our own C function <symbol> in place of the whole guest function at <module>+<offset>, whose first
+word is <original> (checked), while the set is on: from direct calls, PLT stubs and pointers alike. The lifted version
+stays in the exe and runs while the set is off, when the runtime asks for it (runtime/replace.h
+rt_replace_lifted), and whenever another set that is on patches a word of the function or of one it calls directly:
+a mod or a cheat always wins over a replacement. recomp/replace.py has the signatures and the generated files,
+docs/native-functions.md the guide. A `buildid` line names the build id (hex, trailing zeros optional) the module must
+have, so a table for another game version stops the generator.
+
 A replacement word `@call:<module>+<offset>` is a call of the function there that writes no x30: every register in
 the Cpu at the call and all read back after it (the callback may change any of them, as exlaunch's hook context
 allows); the flags are published before it and taken back after it, since exlaunch's hook impl saves no NZCV and the
@@ -116,6 +126,8 @@ without any keeps it in every function, as does gen.py --fn-enter-all (a whole-g
 """
 import json
 from pathlib import Path
+
+import replace
 
 PAGE = 0x1000
 PICK_MAX = 255   # ordered sets on one site: rt_patch_pick is a byte, 0 for none
@@ -156,6 +168,8 @@ class Table:
         self.pre_init_origs = {}   # {module: {function offset}}: kept by for_pre_init_plugins for main's orig copies
         self.codes = {}            # {module: {offset: [(set index, new word, old word)]}}: `code` lines
         self.bases = {}            # {module: base} of the layout load() read
+        self.replaces = []         # [replace.Replacement]: `replace` lines, in file order
+        self.build_ids = {}        # {module: build id}: `buildid` lines
 
     def plugin_inputs(self, name):
         """What the lift of module name takes from its plugin lines (for the lift cache's key), or None."""
@@ -205,6 +219,10 @@ class Table:
         if not p:
             return {}
         return {base + o: (base + s, base + c) for o, (s, c) in p['tramps'].items()}
+
+    def replaced_for(self, name, base):
+        """{absolute address of a replaced function of module name: its index in replaces} (`replace`)."""
+        return {base + r.offset: i for i, r in enumerate(self.replaces) if r.module == name}
 
     def picks(self):
         """The contested sites, by module name and offset: [(module, offset, [ordered set index in file order])]; the
@@ -260,12 +278,16 @@ class Table:
         return out
 
 
-def load(path, mods):
-    """Table from a patch file; mods is layout() output [(name, base, size)]."""
+def load(path, mods, native=None):
+    """Table from a patch file; mods is layout() output [(name, base, size)]. native: (name, text) of a second table read
+    after it, the replacements of gen.py --native; path may then be None."""
     sets, index, sites, spins, hooks, ordered, plugins, entries, codes = [], {}, {}, {}, {}, set(), {}, {}, {}
     bases = {n: (b, s) for n, b, s in mods}
-    for no, raw in enumerate(Path(path).read_text(encoding='utf-8').splitlines(), 1):
-        where = f'{path}:{no}'
+    replaces, build_ids = [], {}
+    texts = [(path, Path(path).read_text(encoding='utf-8'), False)] if path is not None else []
+    texts += [(*native, True)] if native else []
+    for where, raw, ours in ((f'{name}:{no}', raw, ours) for name, text, ours in texts
+                             for no, raw in enumerate(text.splitlines(), 1)):
         prefix = raw.split(None, 4)
         if len(prefix) == 5 and prefix[0] == 'plugin' and prefix[4].startswith('"'):
             try:
@@ -344,6 +366,12 @@ def load(path, mods):
             if f[1] not in bases:
                 raise PatchError(f'{where}: module {f[1]} not in the layout')
             entries.setdefault(f[1], set()).update(int(o, 16) for o in f[2:])
+        elif f[0] == 'buildid' and len(f) == 3:
+            if f[1] not in bases:
+                raise PatchError(f'{where}: module {f[1]} not in the layout')
+            build_ids[f[1]] = f[2].lower()
+        elif f[0] == 'replace' and len(f) in (7, 8):
+            replaces.append(replace_line(f, where, index, bases, replaces, ours))
         elif f[0] == 'hook' and len(f) >= 3:
             if f[1] not in bases:
                 raise PatchError(f'{where}: module {f[1]} not in the layout')
@@ -358,7 +386,33 @@ def load(path, mods):
     table = Table(sets, sites, page, spins, hooks, ordered, plugins, entries)
     table.bases = {n: b for n, (b, _) in bases.items()}
     table.codes = codes
+    table.replaces, table.build_ids = replaces, build_ids
     return table
+
+
+def replace_line(f, where, index, bases, known, native):
+    """The replace.Replacement of one `replace` line."""
+    if f[1] not in index or f[2] not in bases:
+        raise PatchError(f'{where}: unknown set {f[1]} or module {f[2]}')
+    off, word = int(f[3], 16), int(f[4], 16)
+    if any(r.module == f[2] and r.offset == off for r in known):
+        raise PatchError(f'{where}: {f[2]}+{off:#x} is replaced twice')
+    if not replace.SYMBOL.fullmatch(f[5]):
+        raise PatchError(f'{where}: {f[5]!r} is no C function name')
+    try:
+        ret, args = replace.parse_signature(f[6])
+    except replace.SignatureError as e:
+        raise PatchError(f'{where}: {e}') from None
+    calls = []
+    if len(f) == 8:
+        if not f[7].startswith('calls='):
+            raise PatchError(f'{where}: expected calls=, not {f[7]!r}')
+        for c in f[7][6:].split(','):
+            mod, _, at = c.partition('+')
+            if mod not in bases or not at:
+                raise PatchError(f'{where}: calls= takes <module>+<offset>, not {c!r}')
+            calls.append((mod, int(at, 16)))
+    return replace.Replacement(index[f[1]], f[2], off, word, f[5], ret, args, calls, native)
 
 
 def plugin_line(f, where, index, bases, plugins):
@@ -409,6 +463,19 @@ def check(table, mod, name):
             raise PatchError(f'{name}+{off:#x}: code word outside .text')
         if mod.word(a) != want:
             raise PatchError(f'{name}+{off:#x}: module has {mod.word(a):08x}, the code line expects {want:08x}')
+    want = table.build_ids.get(name)
+    if want is not None and mod.nso.build_id.lower().rstrip('0') != want.rstrip('0'):
+        raise PatchError(f'{name}: the build id is {mod.nso.build_id.lower().rstrip("0")}, the patch table is for '
+                         f'{want.rstrip("0")}: another version of the game')
+    for r in table.replaces:
+        if r.module != name:
+            continue
+        a = mod.base + r.offset
+        if not mod.in_text(a):
+            raise PatchError(f'{name}+{r.offset:#x}: {r.symbol} replaces a function outside .text')
+        if mod.word(a) != r.word:
+            raise PatchError(f'{name}+{r.offset:#x}: module has {mod.word(a):08x}, {r.symbol} expects {r.word:08x}: '
+                             'another version of the game or a wrong address')
     for b, head in table.spins.get(name, {}).items():
         a = mod.base + b
         if not mod.in_text(a) or branch_target(mod.word(a), a) != mod.base + head:

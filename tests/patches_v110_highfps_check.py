@@ -105,6 +105,7 @@ static _Atomic uint32_t *step_interval;
 static double step_now;
 #define STEP_FIRST_S (1.0/60.0)
 static void frame_limit_live(void) {}
+void rt_replace_update(void) {}
 '''
     main = '''int main(void) {
  for (int i=-1;i<8;i++) {

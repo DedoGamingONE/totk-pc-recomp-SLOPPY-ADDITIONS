@@ -126,6 +126,8 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 
 | Setting | What it does | Effect of changing it | Safety |
 | --- | --- | --- | --- |
+| `replace_check` (default `0`) | In a build whose lift had `--replace-check`: `1` or `all` runs every replaced game function in both versions on the same input and logs differences; a comma-separated list of patch sets checks only theirs ([native-functions.md](native-functions.md)). | Slow while set. The game goes on with the lifted version's outcome. No effect in other builds. | Caution |
+| `replace_check_every` (default `1`) | With `replace_check`: checks only every n-th call of each function after its first 256. | A higher number runs faster and compares less. | Safe |
 | `vram_limit_mib` | Pretends the device-local memory budget is at most this many MiB, for the paths that react to the budget (`tex_vram_pressure`, mirror refusal); the driver knows nothing of it. | Lets a large card drive those paths; a low value drops released textures and refuses mirrors that would have fit. | Caution |
 | `vram_limit_frames` | `vram_limit_mib` holds for this many frames only, then the real budget applies: the room the pools refused a mirror wait for comes back mid-session, which drives `mem_mirror_retry`. | For tests only. | Caution |
 | `background_window` | `1` keeps the window behind the user's windows, never fullscreen at start, and F11 keeps its place; SDL windows ignore it. | The window does not come to the front or flash, so it is easy to miss; meant for unattended runs. | Caution |

@@ -426,6 +426,7 @@ void rt_boot(void) {
     native_cheats_init();   // the port's own switches: their patch sets, and the log line for each
     heap_watch_init();   // after the patch sets: the heapwatch set's host call
     descend_init();   // after the patch sets: DESCEND_OWN's set, its Ascend hook, and the built-in Descend kept off
+    rt_replace_init();   // after all of them: our functions for the lifted ones, where no patch set needs those
     cb_addr[0] = hostfn_register("<rtld loader_ready>", cb_loader_ready);
     cb_addr[1] = hostfn_register("<rtld module_inits>", cb_module_inits);
     cb_addr[2] = hostfn_register("<rtld module_finis>", cb_module_finis);

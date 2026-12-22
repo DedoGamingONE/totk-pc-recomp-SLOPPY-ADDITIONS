@@ -47,6 +47,7 @@ What is coming next: [ROADMAP.md](../ROADMAP.md). What has shipped: [CHANGELOG.m
 |---|---|
 | [architecture.md](architecture.md) | How the Switch ARM64 program becomes a native x86-64 one: the pipeline and the upstream projects |
 | [building.md](building.md) | Toolchain, setup, the extract, lift and link steps, build variants and the checks |
+| [native-functions.md](native-functions.md) | Running our own C in place of a game function: the patch line, the switch, the check of both versions and its limits |
 | [maxwell.md](maxwell.md) | The Maxwell / NVN GPU behaviour the Vulkan renderer must match, and the TotK bugs other ports fixed |
 | [graphics-suite-devlog.md](graphics-suite-devlog.md) | How the fork's graphics suite was built: milestones, measurements, dated findings and open faults |
 | [cheats-native.md](cheats-native.md) | How the native cheat switches were found and reviewed, site by site |

@@ -142,12 +142,14 @@ static void repick(int set) {
 void rt_patch_disable(int set) {
     if (set >= 0 && set < nset) on[set] = 0;
     repick(set);
+    rt_replace_update();
 }
 
 void rt_patch_switch(int set, int value) {
     if (set < 0 || set >= nset) return;
     __atomic_store_n(&on[set], (uint8_t)(value != 0), __ATOMIC_RELAXED);
     repick(set);
+    rt_replace_update();
 }
 
 void rt_patch_rank(int set, int r) {
