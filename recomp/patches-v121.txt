@@ -1681,3 +1681,13 @@ site shutter main 1f9ad68 bd400100 bd400100 1e26000c 5280002a 72a7f00a 4a0a0189 
 #   fmov s2, #1.0; fsub s1, s2, s1; movi d4, #0; fmaxnm s1, s1, s4; fminnm s1, s1, s2; fmul s1, s1, s1;
 #   mov w11, #0x3d851eb8 (0.065); fmov s4, w11; fmul s1, s1, s4; fmadd s1, s0, s1, s0;
 #   fmov w11, s1; and w11, w11, w9; bic w12, w12, w9; orr w11, w11, w12; fmov s0, w11
+
+# Freeze of up to 0.8 s in fast travels and save loads. Before the new area comes in, a node of the game's own tree
+# (main+0xad3770) has the resource heap compacted: main+0xad37c8 moves textures and models together and stops when
+# nothing is left to move or when its time limit, 800 ms in w2, is over. It returns at once while the heap has fewer
+# than two free blocks, so not every load has it. The thread that runs it is the main thread or one the main thread
+# waits for, so no frame is made meanwhile. With a limit of 0 every phase still makes one step (its clock is read after
+# the step) and the function ends the way it does when the time is over. The routine that moves the blocks
+# (main+0xad3b68) has callers outside this function, which are unchanged.
+set travelfreeze TOTK_TRAVEL_FREEZE_FIX 1
+site travelfreeze main ad3798 52806402 52800002   # mov w2, #800 -> mov w2, #0 (time limit in ms)

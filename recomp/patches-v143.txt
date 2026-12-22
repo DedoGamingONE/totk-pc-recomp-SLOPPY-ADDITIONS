@@ -1683,3 +1683,9 @@ site heapwatch main 1636c4 b4fffbca @call:main+3adfee0 b4fffbca   # cbz x10, 0x1
 # main+0x68cb34 and x21 holds the new current block after it. Appended last so every set above keeps its number.
 set hide_lens_flare TOTK_HIDE_LENS_FLARE 0
 site hide_lens_flare main 68cb38 f94016b7 f94002a9 b2550129 f90002a9 f94016b7   # ldr x23, [x21, #0x28] -> ldr x9, [x21]; orr x9, x9, #1<<43; str x9, [x21]; ldr x23, [x21, #0x28]
+
+# Freeze of up to 0.8 s in fast travels and save loads: the same call as in patches-v121.txt (the node is main+0xd758b0
+# here, the compaction main+0xd75908), with the same limit of 800 ms in w2. Appended last so every set above keeps its
+# number.
+set travelfreeze TOTK_TRAVEL_FREEZE_FIX 1
+site travelfreeze main d758d8 52806402 52800002   # mov w2, #800 -> mov w2, #0 (time limit in ms)
