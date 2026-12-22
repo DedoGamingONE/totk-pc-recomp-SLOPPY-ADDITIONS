@@ -15,7 +15,7 @@ The built-in table is [recomp/patches-v110.txt](../recomp/patches-v110.txt). The
 | cascade | 6 | Read the four sun shadow cascade defaults from page +64..76, and scale the shadow controller's per-frame d[1..n] stores by page +64 / 20. Shadow range 100 leaves both paths unchanged. |
 | cascade | 4 | Read the four sun shadow cascade defaults from page +64..76. Shadow range 100 leaves the original constructor. |
 | grass | 9 | Near grass map extent, step, texture sizes and half-extent read page +128..144. The blade cutoff, blade LOD and cross-grass fade read the reciprocal range scale at page +148. Grass range 100 leaves the original path. |
-| steady | 1 | Skip the load-dependent quality reduction list walk in the graphics settings setup (`main+0xcad2bc`, site `main+0xcad324`), controlled by `TOTK_LOD_STEADY`. |
+| steady | 1 | Skip filling the list of dynamic resolution steps in the graphics settings setup (`main+0xcad2bc`, site `main+0xcad324`), controlled by `TOTK_LOD_STEADY`. |
 | climb | 1 | Climbing speed above 60 fps: the 1.2.1 climb factor in the 1.1.0 climb controller. Follows `TOTK_CLIMB_FIX` and needs the real-time step. |
 | gears | 2 | The gear rotation check scales its one-frame threshold by the update's frame delta, so shrine gears read as turning above 30 fps. Follows `TOTK_HIGHFPS_FIX`. |
 | ability | 2 | Check the Recall / Ultrahand target actor and drop stale or non-writable targets before the game dereferences them (`TOTK_ABILITY_GUARD`, `runtime/ov_ability.c`). |
