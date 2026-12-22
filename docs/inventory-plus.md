@@ -26,8 +26,8 @@ Turn on **F1 → Inventory+ → Armor → Try on armor**. On the Armor tab, Link
 - Nothing is equipped until you choose it. Your defence, effects and save stay as they are.
 - Moving to another piece or tab, or closing the inventory, brings your own outfit back.
 - **ZL** in the grid pins the piece under the cursor: it stays on Link while you try others, one pin for each of head, body and legs. **ZL** on the pinned piece lets it go, and holding **ZL** lets all go. Pins stay on in the other tabs, so you can match weapons and shields, and end when the inventory closes. The set rows show their own pick without the pins.
-- Pinning equips nothing. **A** equips the piece under the cursor, as always.
-- A costume that fills all three slots covers the pins while the cursor is on it. A pinned costume steps back while you try another piece. If you wear one yourself, a piece you try on shows over it, though equipping the piece takes the whole costume off. A piece for the same slot as the costume you wear does not show.
+- **ZR** equips everything you pinned at once, in the very copies you pinned, dyes included. A slot without a pin keeps its piece. Pinning alone equips nothing, and **A** equips the piece under the cursor, as always. With **Armor sets** on, its *outfit before* key takes the pinned outfit off again. The blue marks of worn pieces in the grid follow when you switch tabs, and the effect list when you reopen the inventory.
+- A costume that fills all three slots covers the pins while the cursor is on it. A pinned costume steps back while you try another piece, but **ZR** equips the costume, which needs all three slots. If you wear one yourself, a piece you try on shows over it, though equipping the piece takes the whole costume off. A piece for the same slot as the costume you wear does not show.
 - A piece shows in the dye of the copy under the cursor. The set rows use the copy that **A** would equip.
 
 With **Inventory camera** on, the camera frames the piece Link has on by its own size: closer for a circlet, further back for a long robe. The slot views show their piece at once. **Head**, **Body** and **Leg armor zoom** and **height** adjust each kind of piece to taste. If a piece cannot be measured, the camera falls back to a fixed shot of that part of the body.
@@ -48,7 +48,7 @@ The browser and saved outfits read the active GameData armour list, up to 600 en
 1. **Armour storage and layout.** Verify the GameData arrays, game-side bounds, save round trips and behaviour when disabling expanded storage on both supported versions. Add mod filters, collection totals, missing-piece icons, dye-aware stacking and selectable classic, set, compact and wardrobe views.
 2. **Equipment.** Remember each quick-select position. Add durability bars, damage and fuse breakdowns, comparisons, sorting, favourites, locks, junk marking and optional replacement on breakage.
 3. **Camera.** Armour shots by the size of the piece are done. Add mouse and stick pan, zoom and rotation memory, poses, frame freeze, lighting, backgrounds, blur, grid and icon sizes, UI hiding and transparent capture.
-4. **Wardrobe.** Trying a piece or a set on is done. Pinning pieces is done. Save trial outfits, equip all pins at once, preview dyes and add random outfits, thumbnails, cosmetic presets, transmog and per-item visibility.
+4. **Wardrobe.** Trying a piece or a set on is done. Pinning pieces and equipping all pins is done. Save trial outfits, preview dyes and add random outfits, thumbnails, cosmetic presets, transmog and per-item visibility.
 5. **Automatic outfits.** Add priorities, delays and manual overrides for weather, temperature, movement, combat, riding and towns. Restore previous equipment when conditions end.
 6. **Materials and cooking.** Add search, favourites, recent items, recipe repetition and counts, meal sorting, upgrade reservations and bulk selling.
 

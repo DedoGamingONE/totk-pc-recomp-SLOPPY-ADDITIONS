@@ -843,12 +843,20 @@ static void reset_search(void) {
     plat_mutex_unlock(&search_lock);
 }
 
-// ZL in the armour grid pins the piece under the cursor or lets it go; held for PIN_CLEAR_NS it lets all go. A press that
-// starts here stays away from the game until it ends.
+// ZL in the armour grid pins the piece under the cursor or lets it go; held for PIN_CLEAR_NS it lets all go. ZR
+// equips the pinned pieces. A press that starts here stays away from the game until it ends.
 #define PIN_CLEAR_NS 600000000ull
 static void pin_input(uint64_t *buttons, uint64_t press) {
     static uint64_t since;
-    const uint64_t zl = 1ull << B_ZL;
+    static int zr_held;
+    const uint64_t zl = 1ull << B_ZL, zr = 1ull << B_ZR;
+    int here;
+    zr_held &= (*buttons & zr) != 0;
+    if ((press & zr) && inv_armor_pins() && armor_preview_pins(&here)) {
+        zr_held = 1;
+        armor_preview_equip();
+    }
+    if (zr_held) *buttons &= ~zr;
     if (!(*buttons & zl)) {
         since = 0;
         return;

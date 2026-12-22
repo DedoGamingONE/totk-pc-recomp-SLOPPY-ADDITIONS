@@ -86,6 +86,7 @@ int armor_pouch_snapshot(ArmorPouch *out);
 int armor_sets_live(void);                       // the feature is on and the build has its patch set
 void armor_sets_state(ArmorState *out);          // a copy, from any thread
 void armor_sets_refresh(void);                   // read the inventory again on the next game frame
+void armor_sets_pins(void);                      // put the pieces pinned in the inventory on (armor_preview.c)
 void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
 void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_SETS-1 on
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
