@@ -20,6 +20,8 @@ void plat_mutex_lock(PlatMutex *m) { (void)m; }
 void plat_mutex_unlock(PlatMutex *m) { (void)m; }
 int cfg_bool(const char *name) { return strcmp(name, "TOTK_ARMOR_PREVIEW") ? 0 : setting; }
 void rt_log(const char *f, ...) { (void)f; }
+static int asked;
+void armor_sets_pins(void) { asked++; }
 uint64_t inv_doll(void) { return alive ? (uint64_t)(uintptr_t)&doll : 0; }
 static _Atomic uint64_t *flags(void) { return (_Atomic uint64_t *)(void *)(eu.b + EU_FLAGS); }
 
@@ -105,6 +107,16 @@ int main(void) {
     checks++;
     if (armor_preview_pins(&here) != 2 || !here) fails++, puts("FAIL the pin is told");
     else puts("PASS the pin is told");
+    checks += 2;
+    ArmorPick got[ARMOR_PARTS];
+    entry = 7;   // another copy under the cursor now; the pin keeps its own
+    int n = armor_preview_pinned(got);
+    entry = 1;
+    if (n != 1 || got[0].actor[0] || strcmp(got[1].actor, "A_Upper") || got[1].entry != 1) fails++, puts("FAIL the pinned copies are given");
+    else puts("PASS the pinned copies are given");
+    armor_preview_equip();
+    if (asked != 1) fails++, puts("FAIL the pins are put on when asked");
+    else puts("PASS the pins are put on when asked");
     armor_preview_pin();
     frames(1000, -1, "", NULL, "-10 ", "a second press lets the pin go");
     frames(1000, 0, "Costume_Head", NULL, "+9:Costume_Head/-1 ", "a costume again");
@@ -116,6 +128,10 @@ int main(void) {
     checks++;
     if (armor_preview_pins(&here)) fails++, puts("FAIL no pin is left");
     else puts("PASS no pin is left");
+    checks++;
+    armor_preview_equip();
+    if (asked != 1) fails++, puts("FAIL nothing is put on without a pin");
+    else puts("PASS nothing is put on without a pin");
     frames(1000, 1, "A_Upper", NULL, "+10:A_Upper/-1 ", "a piece over a worn costume");
     frames(1000, 2, "A_Lower", NULL, "-9 -10 -11 +11:A_Lower/-1 ", "another piece: his costume is read as a whole first");
     frames(1000, 0, "Hat_Head", NULL, "-9 -10 -11 ", "his costume comes back as a whole");

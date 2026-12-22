@@ -105,8 +105,11 @@ The latest setup includes the features below. Each dated entry records what chan
   often the longer a session lasted; it now does one short step instead (`travel_freeze_fix`).
 - **Try on armor:** with this on under *F1 › Inventory+ › Armor*, Link in the inventory shows the piece under the
   cursor, or the set picked in the set rows, in its own dye, before you equip it. **ZL** pins a piece so it stays on
-  while you try others, and holding **ZL** unpins all. Moving on or closing the inventory brings your own outfit back.
-  Off by default (`armor_preview`).
+  while you try others, and holding **ZL** unpins all. **ZR** equips everything you pinned at once. Moving on or closing
+  the inventory brings your own outfit back. Off by default (`armor_preview`).
+- **Armor sets and costumes:** putting a saved set, a set row or an automatic outfit on over a costume that fills all
+  three slots now takes the costume off, and putting a costume on empties the other two slots, as the game's own
+  inventory does.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
 

@@ -20,6 +20,7 @@ int armor_preview_held(void);   // the doll has a piece on for show
 // Pins: a pinned piece stays on Link while the cursor tries others, until the inventory closes (one per part).
 void armor_preview_pin(void);     // the piece under the cursor: pin it, or let it go when it is the pinned one
 void armor_preview_unpin(void);   // let all go
+void armor_preview_equip(void);   // put all of them on for real (armor_sets.c armor_sets_pins)
 unsigned armor_preview_pins(int *here);   // 1 << ARMOR_* for each pinned part; here: the piece under the cursor is pinned
 
 #ifdef __cplusplus
@@ -38,6 +39,10 @@ typedef struct {
     int dye;                   // the game's dye number, ARMOR_DYE_NONE undyed
 } ArmorPick;
 #define ARMOR_DYE_NONE (-1)
+// An EquipmentUser's flags, and the one a costume (a piece that dresses all three slots) sets as it goes on
+#define EU_FLAGS 0x4600
+#define EU_COSTUME (1ull << 21)
+int armor_preview_pinned(ArmorPick out[ARMOR_PARTS]);   // the pins, "" none; how many
 int armor_preview_due(ArmorPick want[ARMOR_PARTS]);   // 1: something has to change on the doll this frame, to `want`
 // want: what armor_preview_due gave, with the entries and dyes filled in and the pieces Link wears taken out.
 void armor_preview_apply(struct Cpu *c, const ArmorPreviewGame *g, const ArmorPick want[ARMOR_PARTS]);

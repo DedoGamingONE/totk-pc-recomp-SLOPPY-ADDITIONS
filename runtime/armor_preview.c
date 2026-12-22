@@ -35,8 +35,6 @@
 #define ROWS_NS 250000000ull     // the same for the browser's rows
 #define SLOT_HEAD 9
 #define EU_OWNER 0x18
-#define EU_FLAGS 0x4600
-#define EU_COSTUME (1ull << 21)
 
 typedef char Names[ARMOR_PARTS][ARMOR_ACTOR];
 
@@ -129,6 +127,20 @@ void armor_preview_unpin(void) {
     plat_mutex_lock(&lock);
     memset(wish.pin, 0, sizeof wish.pin);
     plat_mutex_unlock(&lock);
+}
+
+int armor_preview_pinned(ArmorPick out[ARMOR_PARTS]) {
+    int n = 0;
+    plat_mutex_lock(&lock);
+    memcpy(out, wish.pin, sizeof wish.pin);
+    plat_mutex_unlock(&lock);
+    for (int p = 0; p < ARMOR_PARTS; p++) n += out[p].actor[0] != 0;
+    return n;
+}
+
+void armor_preview_equip(void) {
+    int here;
+    if (armor_preview_pins(&here)) armor_sets_pins();
 }
 
 unsigned armor_preview_pins(int *here) {
