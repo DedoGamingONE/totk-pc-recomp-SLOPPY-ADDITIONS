@@ -44,7 +44,8 @@
 static uint64_t requested_at;   // atomic: plat_now_ms of the press, 0 for none
 static int launching;           // the enter that runs now is ours; game thread only
 static float heading[3];        // its direction along the ground; game thread only
-static struct { uint64_t actor, ms; float pos[3], vel[3]; } motion;   // game thread only, m/s
+static struct { uint64_t actor, ms; float pos[3], vel[3]; int ready; } motion;   // game thread only, m/s; ready: vel
+                                                                              // comes from two recent positions
 
 static int set_index(void) {
     static int set = -2;
@@ -71,13 +72,14 @@ static int request_waits(void) {
 
 // Link's velocity from the last two positions at least 20 ms apart; a jump of more than 100 m/s is a warp, not motion
 static void follow_motion(uint64_t actor) {
-    if (!actor || !mem_guest_readable(actor + ACTOR_POS, 12)) return;
+    if (!actor || !mem_guest_readable(actor + ACTOR_POS, 12)) { motion.ready = 0; return; }
     float p[3];
     memcpy(p, (const void *)(uintptr_t)(actor + ACTOR_POS), sizeof p);
     uint64_t now = plat_now_ms(), dt = now - motion.ms;
     if (motion.actor == actor && dt < 20) return;
     float v[3] = {0}, sq = 0;
-    if (motion.actor == actor && dt < 250)
+    motion.ready = motion.actor == actor && dt < 250;
+    if (motion.ready)
         for (int i = 0; i < 3; i++) v[i] = (p[i] - motion.pos[i]) * 1000.0f / (float)dt, sq += v[i] * v[i];
     if (!(sq < 100.0f * 100.0f)) memset(v, 0, sizeof v);
     motion.actor = actor, motion.ms = now;
@@ -100,7 +102,9 @@ static void host_pick(Cpu *c) {
     uint64_t owner = *(volatile uint64_t *)(uintptr_t)(node + 8);
     uint64_t actor = *(volatile uint64_t *)(uintptr_t)(*(volatile uint64_t *)(uintptr_t)(owner + 8) + 0x1f8);
     follow_motion(actor);
-    int pick = request_waits();
+    // The sites are off until the first press, so its first step knows one position only: the request waits the step or
+    // two until his speed is known
+    int pick = motion.ready && request_waits();
     if (pick && current_verb(actor) == VERB_HUGE_HIT) {   // limp already: throwing him again and again would let him fly
         __atomic_store_n(&requested_at, 0, __ATOMIC_RELEASE);
         pick = 0;
