@@ -223,7 +223,8 @@ Notes:
   the archives then stay off and the Mods tab says they are not merged.
 - A `.tkcl` file name cannot hold `|`: the order list uses it as the separator. Rename the file.
 - Do not keep both an unpacked folder and the archive it came from (`mods\ZGW` and `ZGW.tkcl`): every file would load
-  twice. Keep one.
+  twice. Keep one, or switch one of them off. A plugin that is switched off does not affect the others: each plugin's
+  start sees only itself, so ZGW no longer takes a second ZGW for UltraCam and leaves out its heap growth.
 - Deleting `build-cache\mods-merged\` is safe; the next start merges again.
 - All game languages shipped in the installed update are merged (14 on game 1.2.1; 15 on 1.4.3, including Brazilian
   Portuguese). When an archive ships only English text (such as ZGW), untouched game dialogue stays in the chosen
