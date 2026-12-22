@@ -178,6 +178,9 @@ from its romfs folder…** under **Map data**, which takes the ZGW mod's `romfs`
 **Choose RomFS…** takes only the vanilla game data, the `romfs` folder of a TotK Recomp install with `index.json`
 and `romfs.bin`. Without the old app there is nothing to import, so players on Linux can skip that card.
 
+A place's card shows its position as the game's minimap does: X, north (negative in the south) and the height above the
+sea. **Copy coordinates** copies the same numbers.
+
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.

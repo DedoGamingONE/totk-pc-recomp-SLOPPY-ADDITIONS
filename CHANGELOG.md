@@ -75,6 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Compendium map positions match the game:** a place's coordinates, the ones under the mouse, *Copy coordinates* and
+  the Hero's Path now read like the minimap. The height was about 106 too high and north and south were swapped.
+  Reported by xthik806.
 - **Zoom works in the Purah Pad camera with first person on:** the view no longer jumps back to the first-person width
   whenever the camera is held still, so zooming in and out works again and the zoom stays where you left it (1.2.1 and
   1.4.3).

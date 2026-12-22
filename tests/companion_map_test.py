@@ -5,6 +5,7 @@ import math
 import json
 import os
 import re
+import shutil
 import subprocess
 import struct
 import sys
@@ -763,6 +764,23 @@ print(json.dumps({'replies': replies, 'seen': seen}))
             self.assertLess(p.stat().st_size, 300_000, p)
             text = p.read_text(encoding='utf-8')
             self.assertFalse(re.search(r'\b[A-Za-z]:[\\/]+(?:Users|totk|TOTK|Switch)|/home/\w|F:/totk', text), p)
+
+    @unittest.skipUnless(shutil.which('node'), 'needs node')
+    def test_positions_read_like_the_minimap(self):
+        """The page prints positions as the game's minimap does (two chests read in the game), and a temple's own
+        coordinates come back to the world position map_temples.placement's turn and move started from."""
+        page = (ROOT / 'installer/companion/web/page-map.js').read_text(encoding='utf-8')
+        code = page[page.index('const SEA_LEVEL'):page.index('const MAP_TABS')]
+        code += '''
+            const place = { yaw: 0.7, x: 100, y: 50, z: -30 }, w = { x: 130.25, y: 294, z: -12.5 };
+            const c = Math.cos(place.yaw), s = Math.sin(place.yaw), dx = w.x - place.x, dz = w.z - place.z;
+            const local = { x: dx * c + dz * s, y: w.y - place.y, z: -dx * s + dz * c };
+            console.log(JSON.stringify([gamePosition({ x: 2850, y: 294, z: -543 }), gamePosition({ x: 3337, y: 125, z: -546 }),
+              gamePosition({ x: -10.9, y: 100, z: 20.9 }), gamePosition({ x: 0.4, z: 0.4 }), gamePosition(null),
+              gamePosition(templeToWorld(place, local)), templeToWorld(null, local)]));'''
+        out = subprocess.run(['node', '-e', code], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), ['2850, 543, 188', '3337, 546, 19', '-10, -20, -5', '0, 0', '',
+                                           '130, 12, 188', None])
 
     def test_story_preference(self):
         app = self.isolated()
