@@ -84,6 +84,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Ragdoll button** (Keybinds tab): a key or gamepad combo of your choice makes Link go limp and tumble the way he
   was moving. It does no damage by itself, though a fall still hurts, and he gets up on his own. Game 1.2.1 and
   1.4.3, off until you pick a button. Suggested by Lulu.
+- **Actor spawner (Cheats tab, Spawn):** spawn enemies, weapons, bows, shields, food, materials, Zonai devices,
+  animals, armor and objects in front of Link, picked by the names the game shows. Enemies can get a weapon, shield,
+  bow and a fuse on the weapon; a spawned weapon takes a fuse. Insert repeats the last spawn, *Take
+  away spawned actors* removes them, and *Actor name* spawns any actor typed by name. The setup makes the list from
+  your game files. Game 1.2.1 and 1.4.3. ([docs/spawner.md](docs/spawner.md))
 - **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
   tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
   save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the

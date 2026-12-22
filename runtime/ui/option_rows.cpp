@@ -172,7 +172,7 @@ struct DrawerState {
 
 struct EditorState {
     char active_id[64];
-    char text[16];
+    char text[72];   // the longest entry: an actor name (63 characters) typed into the spawner's name row
     int cancel_frame;
 };
 
@@ -791,7 +791,15 @@ static int draw_catalog_row(const char *key, UiTextId label, UiTextId desc, cons
 
 // ---- Inline keyboard entry ----
 
+// OPT_ACCEPT_NAME in a row's accept list: the letters too (capitals with Shift) and '_' (Shift and minus), for the
+// actor name row (ui/cheats_tab.cpp spawn_rows)
 static char poll_typed_char(const char *allowed_extra) {
+    if (strstr(allowed_extra, OPT_ACCEPT_NAME)) {
+        bool shift = ImGui::GetIO().KeyShift;
+        for (int k = 0; k < 26; k++)
+            if (ImGui::IsKeyPressed((ImGuiKey)(ImGuiKey_A + k))) return (char)((shift ? 'A' : 'a') + k);
+        if (shift && ImGui::IsKeyPressed(ImGuiKey_Minus)) return '_';
+    }
     // A row that takes words (the armor sets' names: an accept list with a space): the letters, Shift for capitals,
     // and the space bar, ahead of the hex digits and the 'x' below.
     if (strchr(allowed_extra, ' ')) {
@@ -851,7 +859,8 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
 
     char cursor_val[sizeof g_ui.editor.text + 2];
     snprintf(cursor_val, sizeof cursor_val, "%s_", g_ui.editor.text);
-    RowDisplay edit_disp = {cursor_val, false, false, menu_text(UI_MENU_ENTRY_HINT)};
+    bool takes_name = strstr(allowed_extra, OPT_ACCEPT_NAME) != nullptr;
+    RowDisplay edit_disp = {cursor_val, false, false, menu_text(takes_name ? UI_MENU_ENTRY_NAME_HINT : UI_MENU_ENTRY_HINT)};
     int act = draw_option_row(id, label, desc, edit_disp, false);
 
     if (!ImGui::IsItemFocused() && !ImGui::IsItemHovered()) {

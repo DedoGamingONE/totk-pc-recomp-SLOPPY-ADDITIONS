@@ -120,6 +120,8 @@ bool opt_number_entry(const char *id, const char *key, UiTextId label, UiTextId 
 // frame the text was set, which is then in out; the caller checks and applies it.
 bool opt_typed_row(const char *id, UiTextId label, UiTextId desc, const char *value, const char *accept, char *out,
                    size_t cap);
+// In accept: the row takes letters (Shift for capitals) and '_' as well, for names
+#define OPT_ACCEPT_NAME "\x01"
 // A colour row (the General tab's menu palette, menu_palette.h): a swatch and #RRGGBB. A / a click or a hex digit
 // typed while the row is focused starts typing (the digits and a-f, '#' via Shift+3); Enter / A sets it, Esc / B
 // cancels. cur: the colour shown, 0xRRGGBB. True on the frame the text was set, which is then in out; the caller
