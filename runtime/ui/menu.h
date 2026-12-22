@@ -32,6 +32,7 @@ void menu_prof_export_csv(void);          // Alt+F10: export current pipeline br
 void menu_bench_toggle(void);             // Ctrl+F11: start or cancel the 60-second community benchmark
 void menu_problem_report(void);           // Ctrl+F8: save a problem report (problem_report.c); the menu closes first
 void menu_toast_value(int text, double value, int ms);   // the same, text a format taking one double ("%.1f m")
+void menu_toast_name(int text, const char *name, int ms);   // the same, text a format taking one string ("Look: %s")
 void menu_toast(int text, int ms);         // a short line (a UiTextId) at the top of the picture for ms, any thread
 
 // ---- events from the window adapter, used only while the menu is open. key: an ImGuiKey; coordinates in pixels of the
@@ -79,6 +80,10 @@ unsigned gfx_window_dpi(void);                 // the window's DPI (96 at 100% d
 // The present mode the swapchain got, as a TOTK_VK_PRESENT value ("fifo" when mailbox is missing); "" before the first
 // swapchain. Any thread.
 const char *gfx_window_present_mode(void);
+// The window mode asked for (TOTK_FULLSCREEN) and the one in effect: 0 windowed, 1 borderless, 2 exclusive; the second is
+// -1 before the first swapchain. Any thread.
+int gfx_cfg_fullscreen(void);
+int gfx_window_fullscreen_mode(void);
 
 #ifdef __cplusplus
 }

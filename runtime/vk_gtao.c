@@ -143,12 +143,17 @@ static void free_ao(VkCtx *c) {
     G.w = G.h = 0;
 }
 
+// The images at the scene's old size. A submitted command buffer may still read them, so they go once the GPU is past it
+// (vk_memory.c vk_defer_image). The dynamic resolution changes the size in play; waiting for the GPU there is a hitch.
+static void defer_ao(void) {
+    vk_defer_view(G.ao_view), G.ao_view = VK_NULL_HANDLE;
+    vk_defer_image(G.ao_img, G.ao_alloc), G.ao_img = VK_NULL_HANDLE;
+    G.w = G.h = 0;
+}
+
 static int ensure_ao(VkCtx *c, uint32_t w, uint32_t h) {
     if (G.ao_img && G.w == w && G.h == h) return 1;
-    vk_queue_lock();
-    vkDeviceWaitIdle(c->device);
-    vk_queue_unlock();
-    free_ao(c);
+    defer_ao();
     VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
                             .format = VK_FORMAT_R16G16_SFLOAT, .extent = {w, h, 1}, .mipLevels = 1, .arrayLayers = 1,
                             .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,

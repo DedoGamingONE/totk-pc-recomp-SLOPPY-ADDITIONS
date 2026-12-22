@@ -224,8 +224,14 @@ static int rule_active(const Rule *r, const float f[SCENERY_COUNT]) {
 }
 
 // The cloud line: the cloud layers' height is raised so the clouds pass between the sky islands. SkyHeight in the
-// cloud layers (8000 in 1.2.1, a height above the surface level the game draws the layer at) becomes HIGH_CLOUDS.
-#define HIGH_CLOUDS_K 7.0f
+// cloud layers (a height above the surface level the game draws the layer at) is multiplied by HIGH_CLOUDS_K, up to
+// HIGH_CLOUDS_MAX (a layer already above it stays as it is). The game stops drawing the main layer (PrequelCwCloud)
+// beyond a distance, first straight overhead: on 1.4.3 a layer at 46000 left a disc of bare sky above the camera with
+// polygonal edges and one at 40000 did not (issue #328, from the old factor of 7: 8000 became 56000). The tallest
+// layer in the game and in ZGW is 10000 (SkyHeightMax of PrequelCwCloud/000_1), so 3.2 takes it to the limit and keeps
+// every layer's spread between SkyHeightMin and SkyHeightMax; the limit catches a mod's taller layer.
+#define HIGH_CLOUDS_K 3.2f
+#define HIGH_CLOUDS_MAX 32000.0f
 
 static int channel_hit(const char *want, const char *ch) {
     if (!want) return 0;
@@ -280,7 +286,7 @@ static void apply_float(Walk *w, uint8_t *slot, const char *key, const char *par
     // Raised clouds: the cloud layers' heights, top-level keys of the cloud tables.
     if (w->f[SCENERY_CLOUD_HIGH] != 0 && !parent && (strstr(w->member, CW) || strstr(w->member, SKY)) &&
         (!strcmp(key, "SkyHeight") || !strcmp(key, "SkyHeightMin") || !strcmp(key, "SkyHeightMax")))
-        v *= HIGH_CLOUDS_K;
+        v = fminf(v * HIGH_CLOUDS_K, fmaxf(v, HIGH_CLOUDS_MAX));
     if (v != was) {
         memcpy(slot, &v, 4);
         w->changed++;

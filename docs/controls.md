@@ -111,7 +111,7 @@ At a game resolution of another shape than 16:9 the game loads `romfs-patches-<s
 |---|---|---|
 | F1 or Esc | Minus and Plus together | open or close the settings menu; the game gets no input while it is open |
 | F10 | L3 + R3 (both stick clicks) | performance overlay: off, frame rate, full panel |
-| F11 | | borderless fullscreen on or off, saved to `totk.ini` |
+| F11 | | fullscreen on or off, saved to `totk.ini`: borderless, or exclusive when that was the last *Window mode* picked |
 | F9 (`cursor_key`) | | with `mouse_sens` above 0 and `mouse_camera` not `off`: release the cursor from the mouse camera, or capture it again, without the settings menu (`mouse_camera = off` keeps it free for good) |
 | F6, F7 | | with `quicksave = 1`: quick save and quick load, as in Half-Life, with no menu; `quicksave_key` and `quickload_key` choose other keys ([Quick save](#quick-save)) |
 | `screenshot_key` (`none` by default) | Home / Guide (`screenshot_pad`) | save the next presented frame as a PNG in `screenshots/` ([Screenshots](#screenshots)) |
@@ -196,6 +196,12 @@ photo-mode depth of field. Its path recorder saves camera paths to `freecam-path
 | R / L (RB / LB) | R / Q | each press doubles / halves the speed, 0.25 to 512 m/s |
 | D-pad left / right | 1 / 3 | roll the camera left / right |
 | D-pad up / down | 2 / 4 or mouse wheel | narrow / widen the field of view |
+| A | its key | take a photo ([Screenshots](#screenshots)) |
+| Y | its key | the next colour look: each `.cube` file in `color-luts`, then none (SDR) |
+| X | its key | the next framing guide: thirds, golden ratio, centre cross, none |
+
+A, Y and X go by the Switch buttons, so your bindings and the button layout count, and do nothing while ZL or ZR is
+held. `freecam_photo_buttons = 0` turns them off.
 
 The camera uses your current stick, trigger, shoulder button and D-pad bindings (`bind_` lines).
 The mouse turns the free camera at the game camera's rate (0.08 degrees a count at `mouse_sens = 1`) and the game's
@@ -341,6 +347,16 @@ A press of the screenshot gamepad button (`screenshot_pad`, default `guide` — 
 `totk.exe` (`runtime/screenshot.c`, `runtime/gfx_present.c`). The image is taken from the swapchain, so it matches what
 appears in the window, with HDR tonemapped to sRGB; with frame generation active it saves the game's own frame rather
 than the generated one. A brief toast at the top of the screen confirms the save or reports a write failure.
+
+The **Photos** rows on *Camera & photo* change what is saved, live:
+
+| Setting | What it does |
+|---|---|
+| `screenshot_clean = 1` | leaves the port's overlays (FPS counter, messages, the mods list) out; `0` keeps them |
+| `screenshot_hide_hud = 1` | hides the game's HUD for the moment of the photo |
+| `screenshot_timer` | self-timer of up to 10 seconds with a countdown |
+| `screenshot_size = game` | saves the game's picture before it is fitted to the window: with a game resolution above the window's the photo is larger than the screen. The port's overlays are never on it |
+| `screenshot_crop` | `square`, `4x5`, `9x16`, `4x3` or `21x9`, cut from the middle; the free camera darkens what is cut off |
 
 Both settings live under **Port hotkeys** on the **Keybinds** tab and change live. `screenshot_pad` takes any single button
 or `+`-joined combo of pad names plus `guide`/`home` (for example `guide`, `capture`, `l+r`, or `none`); unlike the

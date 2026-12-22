@@ -138,6 +138,133 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_CHROMATIC_DESC] = "Colour fringes toward the corners of the picture, as through a simple lens; the "
                                   "middle stays sharp. SDR only; 0 is off.",
     [UI_MENU_CG_FILM_SDR_ONLY] = "The film look applies in SDR only.",
+    [UI_MENU_GRP_CG_RANGES] = "Colour ranges",
+    [UI_MENU_CG_RED_HUE] = "Red hue",
+    [UI_MENU_CG_RED_SAT] = "Red saturation",
+    [UI_MENU_CG_YELLOW_HUE] = "Yellow hue",
+    [UI_MENU_CG_YELLOW_SAT] = "Yellow saturation",
+    [UI_MENU_CG_GREEN_HUE] = "Green hue",
+    [UI_MENU_CG_GREEN_SAT] = "Green saturation",
+    [UI_MENU_CG_CYAN_HUE] = "Cyan hue",
+    [UI_MENU_CG_CYAN_SAT] = "Cyan saturation",
+    [UI_MENU_CG_BLUE_HUE] = "Blue hue",
+    [UI_MENU_CG_BLUE_SAT] = "Blue saturation",
+    [UI_MENU_CG_MAGENTA_HUE] = "Magenta hue",
+    [UI_MENU_CG_MAGENTA_SAT] = "Magenta saturation",
+    [UI_MENU_CG_RANGE_HUE_DESC] =
+        "Turns this one colour toward its neighbours and leaves the others: greens at -45 become autumn yellow, "
+        "at +45 they turn teal. Brightness stays the same. Most of Hyrule's grass lies between Yellow and Green, "
+        "so move both. SDR only; 0 is off.",
+    [UI_MENU_CG_RANGE_SAT_DESC] =
+        "How strong this one colour is: 0% takes it out, 100% leaves it, 200% doubles it. Turn the others down "
+        "to keep a single colour in a grey picture. SDR only.",
+    [UI_MENU_CG_RANGES_SDR_ONLY] = "The colour ranges apply in SDR only.",
+    [UI_MENU_GRP_CG_SPLIT] = "Split toning and fade",
+    [UI_MENU_CG_SPLIT_SH] = "Shadow tint",
+    [UI_MENU_CG_SPLIT_SH_DESC] =
+        "How strongly the dark parts take the shadow colour below. Pure black stays black. With Monochrome on it "
+        "tones the black-and-white picture. SDR only; 0 is off.",
+    [UI_MENU_CG_SPLIT_SH_HUE] = "Shadow colour",
+    [UI_MENU_CG_SPLIT_HI] = "Highlight tint",
+    [UI_MENU_CG_SPLIT_HI_DESC] =
+        "How strongly the bright parts take the highlight colour below. SDR only; 0 is off.",
+    [UI_MENU_CG_SPLIT_HI_HUE] = "Highlight colour",
+    [UI_MENU_CG_SPLIT_HUE_DESC] =
+        "The colour of the tint as an angle on the colour wheel: 0 red, 40 warm orange, 60 yellow, 120 green, "
+        "180 teal, 220 blue, 300 magenta.",
+    [UI_MENU_CG_SPLIT_BAL] = "Tint balance",
+    [UI_MENU_CG_SPLIT_BAL_DESC] =
+        "Which tint the midtones get: below 0 more of the shadow colour, above 0 more of the highlight colour.",
+    [UI_MENU_CG_FADE] = "Fade",
+    [UI_MENU_CG_FADE_DESC] =
+        "Lifts black to a soft grey and lowers the contrast, like an old print. SDR only; 0 is off.",
+    [UI_MENU_CG_SPLIT_SDR_ONLY] = "Split toning and fade apply in SDR only.",
+    [UI_LOOK_NOW] = "Look: %s",
+    [UI_LOOK_NO_FILES] = "No .cube files in the color-luts folder",
+    [UI_MENU_CAM_GUIDES] = "Framing guides",
+    [UI_MENU_CAM_GUIDES_DESC] =
+        "Thin lines over the picture while the free camera flies, to help place things. They are left out of "
+        "photos. X steps through them in flight (Photo buttons below).",
+    [UI_MENU_CAM_GUIDES_THIRDS] = "Rule of thirds",
+    [UI_MENU_CAM_GUIDES_GOLDEN] = "Golden ratio",
+    [UI_MENU_CAM_GUIDES_CROSS] = "Centre cross",
+    [UI_MENU_CAM_DOLLY] = "Dolly zoom",
+    [UI_MENU_CAM_DOLLY_DESC] =
+        "Zooming in flight also moves the camera, so Link keeps his size while the world behind him stretches or "
+        "shrinks. Point the camera at him first.",
+    [UI_MENU_CAM_SWAY] = "Hand-held sway",
+    [UI_MENU_CAM_SWAY_DESC] =
+        "Lets the free camera drift a little, as if somebody held it. Works on camera paths too. 0 is off.",
+    [UI_MENU_GRP_PHOTOS] = "Photos",
+    [UI_MENU_PHOTO_BUTTONS] = "Photo buttons",
+    [UI_MENU_PHOTO_BUTTONS_DESC] =
+        "While the free camera flies: A takes a photo, Y puts on the next colour look (the files in the "
+        "color-luts folder, then none) and X steps through the framing guides. Off leaves the three buttons "
+        "without a function there.",
+    [UI_MENU_SHOT_SIZE] = "Photo size",
+    [UI_MENU_SHOT_SIZE_DESC] =
+        "Window saves what the screen shows. Game resolution saves the picture before it is fitted to the "
+        "window: with a game resolution above your screen (Display tab) the photo is larger than the screen. The "
+        "port's overlays are never on it.",
+    [UI_MENU_SHOT_SIZE_WINDOW] = "Window",
+    [UI_MENU_SHOT_SIZE_GAME] = "Game resolution",
+    [UI_MENU_SHOT_CROP] = "Photo shape",
+    [UI_MENU_SHOT_CROP_DESC] =
+        "Cuts photos to this shape from the middle of the picture, for a phone background or a post. While the "
+        "free camera flies, the part that is cut off is darkened.",
+    [UI_MENU_SHOT_CROP_SQUARE] = "Square 1:1",
+    [UI_MENU_SHOT_CROP_4X5] = "Portrait 4:5",
+    [UI_MENU_SHOT_CROP_9X16] = "Phone 9:16",
+    [UI_MENU_SHOT_CROP_4X3] = "Classic 4:3",
+    [UI_MENU_SHOT_CROP_21X9] = "Cinema 21:9",
+    [UI_MENU_SHOT_TIMER] = "Self-timer",
+    [UI_MENU_SHOT_TIMER_DESC] =
+        "Seconds between pressing the photo button and the photo, with a countdown at the top. Time to lock the "
+        "camera and put Link in place.",
+    [UI_MENU_SHOT_CLEAN] = "Clean photos",
+    [UI_MENU_SHOT_CLEAN_DESC] =
+        "Leaves the port's own overlays (the FPS counter, messages, the mods list) out of photos. The game's HUD "
+        "is the row below.",
+    [UI_MENU_SHOT_HIDE_HUD] = "Hide HUD for the photo",
+    [UI_MENU_SHOT_HIDE_HUD_DESC] =
+        "Hides hearts, the map and other HUD for the moment a photo is taken, so a screenshot in normal play is "
+        "clean too.",
+    [UI_MENU_SHOT_OPEN] = "Open the photo folder",
+    [UI_MENU_SHOT_OPEN_DESC] =
+        "Shows the screenshots folder next to totk.exe, where photos are saved as PNG files.",
+    [UI_SCREENSHOT_COUNTDOWN] = "Photo in %.0f",
+    [UI_MENU_CAM_ORBIT_SPD] = "Turntable speed",
+    [UI_MENU_CAM_ORBIT_SPD_DESC] =
+        "In Orbit mode the camera circles Link by itself at this speed, in degrees a second; below 0 the other "
+        "way. It keeps turning in Lock View. 0 is off.",
+    [UI_MENU_CAM_FOLLOW] = "Travel with Link",
+    [UI_MENU_CAM_FOLLOW_DESC] =
+        "The free camera moves along with Link and keeps its distance and angle. Use Lock View to ride or run "
+        "with the camera beside you.",
+    [UI_MENU_CAM_LOOK_AT] = "Keep aiming at Link",
+    [UI_MENU_CAM_LOOK_AT_DESC] =
+        "The free camera turns by itself so Link stays in the middle of the picture, wherever you fly or he goes.",
+    [UI_MENU_CAM_LEVEL] = "Level flight",
+    [UI_MENU_CAM_LEVEL_DESC] =
+        "Forward and back keep the camera's height even when it looks up or down. The triggers still raise and "
+        "lower it.",
+    [UI_MENU_GRP_FC_VIEWS] = "Saved views",
+    [UI_MENU_CAM_VIEW] = "View",
+    [UI_MENU_CAM_VIEW_DESC] =
+        "Five places to keep a camera position, angle and zoom, also after you quit. The two rows below use the "
+        "one chosen here.",
+    [UI_MENU_CAM_VIEW_SET] = "View %d",
+    [UI_MENU_CAM_VIEW_EMPTY] = "View %d (empty)",
+    [UI_MENU_CAM_VIEW_GO] = "Go to this view",
+    [UI_MENU_CAM_VIEW_GO_DESC] =
+        "Puts the free camera at the chosen view and turns it on if it is off. A view far from Link shows "
+        "distant scenery only, because the game loads the world around him.",
+    [UI_MENU_CAM_VIEW_SAVED] = "Saved",
+    [UI_MENU_CAM_VIEW_SAVE] = "Save this view",
+    [UI_MENU_CAM_VIEW_SAVE_DESC] =
+        "Keeps where the free camera is now in the chosen place and replaces what was there. The free camera "
+        "must be on.",
+    [UI_MENU_DOF_LINK] = "Link",
     [UI_MENU_CG_DEPTH] = "SDR output depth",
     [UI_MENU_CG_DEPTH_DESC] = "The color depth the picture is sent to the screen in (SDR). 10-bit removes banding in "
                               "skies and fog where the display takes it; Automatic uses 10-bit when it can, else "
@@ -194,7 +321,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_STYLE_HEX] = "Hexagonal (6-blade)",
     [UI_MENU_DOF_STYLE_ANAMORPHIC] = "Anamorphic Oval",
     [UI_MENU_DOF_STYLE_RING] = "Soap-Bubble / Swirl",
-    [UI_MENU_DOF_MODE] = "Focus mode", [UI_MENU_DOF_MODE_DESC] = "Center Auto-Focus tracks whatever is in the center of the frame; Manual uses the fixed Focus Distance slider.",
+    [UI_MENU_DOF_MODE] = "Focus mode", [UI_MENU_DOF_MODE_DESC] = "Center Auto-Focus tracks whatever is in the center of the frame; Manual uses the fixed Focus Distance slider; Link keeps the focus on him while the free camera is on.",
     [UI_MENU_DOF_AUTO] = "Center Auto-Focus", [UI_MENU_DOF_MANUAL] = "Manual Distance",
     [UI_MENU_DOF_DIST] = "Focus distance", [UI_MENU_DOF_DIST_DESC] = "Distance to the sharp focal plane in meters (used in Manual focus mode). Type a value and press Enter to set it exactly.",
     [UI_MENU_DOF_MEASURE] = "Measure focus distance",
@@ -295,7 +422,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_FAILED] = "could not save settings",
     [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, game %s",
 
-    [UI_MENU_FULLSCREEN] = "Fullscreen", [UI_MENU_FULLSCREEN_DESC] = "Fills the screen with the game; F11 toggles it.",
+    [UI_MENU_FULLSCREEN] = "Fullscreen",
+    [UI_MENU_WINDOW_MODE] = "Window mode",
+    [UI_MENU_WINDOW_MODE_DESC] = "Windowed uses the window size below. Borderless fullscreen fills the screen and "
+                                 "switches to other windows quickly. Exclusive fullscreen takes over the screen, which "
+                                 "can help if borderless stutters or lags; it stays borderless where that is not "
+                                 "available. F11 switches between the window and fullscreen.",
+    [UI_MENU_WM_WINDOWED] = "Windowed",
+    [UI_MENU_WM_BORDERLESS] = "Borderless fullscreen",
+    [UI_MENU_WM_EXCLUSIVE] = "Exclusive fullscreen",
     [UI_MENU_WINDOW_SIZE] = "Window size", [UI_MENU_WINDOW_SIZE_DESC] = "Size of the game window when not fullscreen.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Custom",
     [UI_MENU_PRESENT] = "Presentation",
@@ -434,10 +569,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "2048. Takes effect at the next start.",
     [UI_MENU_PCSS] = "Soft shadows",
     [UI_MENU_PCSS_DESC] = "Sun shadows sharp where an object meets the ground and softer the further the shadow falls "
-                          "(PCSS). 0 keeps the game's filter. Takes effect at the next start.",
+                          "(PCSS). 0 keeps the game's filter.",
     [UI_MENU_CONTACT_SHADOWS] = "Contact shadows",
     [UI_MENU_CONTACT_SHADOWS_DESC] = "Small sun shadows the shadow maps miss: at feet, under stones, in grass and creases. "
-                                     "Traced on the screen after lighting. Takes effect at the next start.",
+                                     "Traced on the screen after lighting.",
     [UI_MENU_SHADOW_RANGE] = "Shadow cascade range",
     [UI_MENU_SHADOW_RANGE_DESC] = "Moves the steps where shadows turn softer (the game's 20, 40, 80 and 160 m) further "
                                   "away. Spreads the shadow map over more ground: raise Shadow resolution with it. "
@@ -606,6 +741,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SLOT_EQUIPPED] = "Equipped",
     [UI_MENU_SLOT_TRIAL] = "Outfit if equipped",
     [UI_MENU_WARDROBE_OPEN] = "R3   Armor sets",
+    [UI_MENU_WARDROBE_PIN] = "ZL   Pin",
+    [UI_MENU_WARDROBE_UNPIN] = "ZL   Unpin",
+    [UI_MENU_WARDROBE_PINNED] = "Pinned:",
+    [UI_MENU_WARDROBE_PIN_CLEAR] = "Hold ZL   Unpin all",
+    [UI_MENU_WARDROBE_PIN_EQUIP] = "ZR   Equip",
     [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
     [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
     [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
@@ -635,6 +775,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_DURABILITY_MULT] = "Weapon durability",
+    [UI_MENU_DURABILITY_MULT_DESC] = "Weapons, bows and shields wear out this many times slower and still break; 1× is the "
+                                     "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "
+                                     "hits, at 3× one. Applies at the next hit; the maximum uses stay the game's. Game "
+                                     "versions 1.2.1 and 1.4.3; hidden with infinite durability on.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
@@ -1566,6 +1711,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "Keep this on for expanded homes. Leave Ultrahand part unlimited on for large builds.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
+    [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
+    [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_CHEATS_NONE] = "No cheats for this game version. A mod's cheats are an Atmosphere cheat file in its "
                             "cheats folder, named after the game's build: mods\\<mod>\\cheats\\%s. Restart the game to "
                             "read them. For cheats that change the game's code, the game rebuilds itself at start (a "
@@ -2051,6 +2198,56 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                          "(default 10; 0 shows it only when you press L3 or Left Ctrl).",
     [UI_MENU_INV_CAM_AUTO] = "Show items at once",
     [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting or L3.",
+    [UI_MENU_INV_CAM_HEAD_ZOOM] = "Head armor zoom",
+    [UI_MENU_INV_CAM_BODY_ZOOM] = "Body armor zoom",
+    [UI_MENU_INV_CAM_LEGS_ZOOM] = "Leg armor zoom",
+    [UI_MENU_INV_CAM_ZOOM_DESC] = "The camera frames each armor piece by its own size. Higher moves closer, lower "
+                                  "moves back (default 100 %).",
+    [UI_MENU_INV_CAM_HEAD_HEIGHT] = "Head armor height",
+    [UI_MENU_INV_CAM_BODY_HEIGHT] = "Body armor height",
+    [UI_MENU_INV_CAM_LEGS_HEIGHT] = "Leg armor height",
+    [UI_MENU_INV_CAM_HEIGHT_DESC] = "Points the camera higher or lower than the middle of the piece, in centimetres "
+                                    "(default 0).",
+    [UI_MENU_ARMOR_PREVIEW] = "Try on armor",
+    [UI_MENU_ARMOR_PREVIEW_DESC] = "On the armor tab, Link in the inventory shows the piece under the cursor before you "
+                                   "equip it. In the set rows he shows the selected set or piece. ZL pins the piece, so it "
+                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces. "
+                                   "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_UI_LAYOUT] = "Inventory layout",
+    [UI_MENU_UI_LAYOUT] = "Layout",
+    [UI_MENU_UI_LAYOUT_DESC] = "Where the inventory's panels are and how big. Pick one of your saved layouts, or the game's own. It changes at once.",
+    [UI_MENU_UI_LAYOUT_GAME] = "Game's own",
+    [UI_MENU_UI_LAYOUT_EDIT] = "Edit with the mouse",
+    [UI_MENU_UI_LAYOUT_EDIT_DESC] = "Move and stretch the inventory's panels with the mouse, then save them as a layout. Open the inventory first, then this menu.",
+    [UI_MENU_LE_TITLE] = "Edit layout",
+    [UI_MENU_LE_HINT] = "Drag a panel to move it. Drag an edge or corner to stretch it; hold Shift to keep its shape.",
+    [UI_MENU_LE_NO_MENU] = "The inventory is not open. Press Done, open it, then start the editor again.",
+    [UI_MENU_LE_NAME] = "Name",
+    [UI_MENU_LE_SAVE] = "Save",
+    [UI_MENU_LE_UNDO] = "Undo",
+    [UI_MENU_LE_RESET] = "Reset panel",
+    [UI_MENU_LE_RESET_ALL] = "Reset all",
+    [UI_MENU_LE_DELETE] = "Delete layout",
+    [UI_MENU_LE_DELETE_ASK] = "Delete the layout \"%s\"?",
+    [UI_MENU_LE_DONE] = "Done",
+    [UI_MENU_LE_REPLACE_ASK] = "There is already a layout \"%s\". Replace it?",
+    [UI_MENU_LE_REPLACE] = "Replace",
+    [UI_MENU_LE_UNSAVED] = "This layout has unsaved changes.",
+    [UI_MENU_LE_DISCARD] = "Discard changes",
+    [UI_MENU_LE_KEEP] = "Keep editing",
+    [UI_MENU_LE_SAVED] = "Saved as \"%s\".",
+    [UI_MENU_LE_BAD_NAME] = "Use letters A to Z, digits, spaces, - and _ in the name.",
+    [UI_MENU_LE_FAILED] = "The layout could not be written to disk.",
+    [UI_MENU_LE_P_ITEMS] = "Items and tabs",
+    [UI_MENU_LE_P_INFO] = "Description",
+    [UI_MENU_LE_P_HEARTS] = "Hearts",
+    [UI_MENU_LE_P_STAMINA] = "Stamina",
+    [UI_MENU_LE_P_ENERGY] = "Energy cells",
+    [UI_MENU_LE_P_RUPEES] = "Rupees",
+    [UI_MENU_LE_P_COUNT] = "Amount held",
+    [UI_MENU_LE_P_ROTATE] = "Rotate hint",
+    [UI_MENU_LE_P_SORT] = "Sort menu",
+    [UI_MENU_LE_P_ACTIONS] = "Item menu",
     [UI_MENU_TAB_INVENTORY] = "Inventory+",
     [UI_MENU_INVENTORY_PLUS] = "Inventory+",
     [UI_MENU_INVENTORY_PLUS_DESC] = "Every inventory option of the port in one place. Off: all of them are off and the "

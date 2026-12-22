@@ -71,7 +71,7 @@ game version is not on the title line; it is a row in General. [Every row and de
 ## Display
 
 **Recommended for this PC** opens the list of device presets; its description lists every value the preset for this
-computer would set, with the current one in brackets. **Window:** Fullscreen, Window size, Presentation (mailbox / FIFO
+computer would set, with the current one in brackets. **Window:** Window mode (windowed / borderless / exclusive fullscreen), Window size, Presentation (mailbox / FIFO
 / immediate / adaptive), Graphics card. **Output and scaling:** Game resolution, HUD width, Scaling to the window (FSR 1
 / bilinear), FSR sharpness, Picture shape, Movie shape. **Set on other pages** shows the frame-rate limit, HDR and the
 upscaler and opens the page that sets each.
@@ -181,10 +181,19 @@ FOV overrides.
 
 **Lens and framing.** Roll / Dutch angle (−180° to +180°, D-pad left/right or `1`/`3` by default), reset roll, Live FOV
 override (15° to 120°, live on the mouse wheel or D-pad up/down), and Hide game HUD — dropped after tonemapping, so the
-menu stays visible.
+menu stays visible. *Framing guides* draw thirds, golden ratio or a centre cross while flying, *Dolly zoom* keeps Link's
+size while you zoom, and *Hand-held sway* lets the camera drift a little.
 
-**Flight and feel.** Orbit mode (orbit the anchor instead of flying), smoothing / inertia (0–95 %), move speed scale,
+**Photos.** *Photo buttons* (A takes a photo, Y the next colour look, X the next guide, in flight), size (window or game
+resolution), shape, self-timer, *Clean photos*, *Hide HUD for the photo* and *Open the photo folder*. See
+[controls.md](controls.md#screenshots).
+
+**Flight and feel.** Orbit mode (circle Link instead of flying) with *Turntable speed*, *Travel with Link*, *Keep aiming
+at Link*, *Level flight*, smoothing / inertia (0–95 %), move speed scale,
 turn speed scale, invert pitch.
+
+**Saved views.** Five camera positions with angle and zoom, kept in `freecam-views.txt`: choose one, go to it, or save
+the current view there.
 
 **Time scale.** Slow-motion speed (15 %–200 %) and its scope (free camera only, or always). The display rate is capped
 automatically so Havok physics stay stable at low time scales.

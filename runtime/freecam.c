@@ -7,6 +7,8 @@
 //   - Orbit mode around live Player actor (frame_step_player_pos) or anchor with distance/pan controls
 //   - Keyframe Catmull-Rom spline recorder & player (up to 64 keys, ease-in/out, loop, freecam-paths/*.path)
 //   - Hide HUD (Off / In Free Camera / Always; F1 settings menu stays visible)
+//   - Follow Link (the camera travels with him), keep aiming at him, turn around him on its own (orbit), dolly zoom,
+//     level flight, hand-held sway, and five saved views (freecam-views.txt)
 //   - Teleport Link to the camera (TOTK_FREECAM_WARP_PAD / _KEY while flying; freecam_warp_request)
 #include <math.h>
 #include <stdint.h>
@@ -24,11 +26,13 @@
 
 #include "cfg.h"
 #include "first_person.h"
+#include "freecam_math.h"
 #include "garments.h"
 #include "host.h"
 #include "input.h"
 #include "layout.h"
 #include "platform/platform.h"
+#include "screenshot.h"
 
 #if __has_include("patches.h")
 #include "patches.h"
@@ -53,6 +57,9 @@
 #define STEP_MAX_S 0.1
 #define MAX_DRIVEN 8
 #define MAX_PATH_KEYS 64
+#define LINK_CENTRE_M 1.35    // height of Link's chest and head above his feet, what orbit and aim centre on
+#define LINK_NEAR_M 1.0       // the camera that keeps aiming at him stops this far in front of him
+#define LINK_JUMP_M 20.0      // Link further than this from where he was a step ago was moved (travel, a load), not walking
 
 static PlatMutex pad_lock = PLAT_MUTEX_INIT;
 static FreecamPad pad_now;
@@ -71,6 +78,9 @@ typedef struct {
     double turn_mul;      // 0.1..3.0
     int invert_y;
     int orbit;
+    double orbit_speed;   // degrees a second the camera turns around Link on its own, -90..90
+    int follow, look_at, dolly, level;
+    double sway;          // 0..1
     double cfg_roll_deg;  // -180..180
     double cfg_fov_deg;   // 0 = game default, else 15..120
     int hide_hud;         // 0=off, 1=freecam, 2=always
@@ -100,6 +110,12 @@ static FcCfg read_fc_cfg(void) {
             s->turn_mul = clampd(cfg_double("TOTK_FREECAM_TURN_SPEED"), 10.0, 300.0) / 100.0;
             s->invert_y = cfg_bool("TOTK_FREECAM_INVERT_Y");
             s->orbit = cfg_bool("TOTK_FREECAM_ORBIT");
+            s->orbit_speed = clampd(cfg_double("TOTK_FREECAM_ORBIT_SPEED"), -90.0, 90.0);
+            s->follow = cfg_bool("TOTK_FREECAM_FOLLOW");
+            s->look_at = cfg_bool("TOTK_FREECAM_LOOK_AT");
+            s->dolly = cfg_bool("TOTK_FREECAM_DOLLY_ZOOM");
+            s->level = cfg_bool("TOTK_FREECAM_LEVEL_FLIGHT");
+            s->sway = clampd(cfg_double("TOTK_FREECAM_SWAY"), 0.0, 100.0) / 100.0;
             s->cfg_roll_deg = clampd(cfg_double("TOTK_FREECAM_ROLL"), -180.0, 180.0);
             double fv = cfg_double("TOTK_FREECAM_FOV");
             s->cfg_fov_deg = fv <= 0.5 ? 0.0 : clampd(fv, FOV_MIN_DEG, FOV_MAX_DEG);
@@ -124,6 +140,7 @@ int freecam_state(void) { return (int)(__atomic_load_n(&generation, __ATOMIC_ACQ
 // freecam mode for the freecam's own hide only while it is left at off, so an explicit freecam_hide_hud setting
 // keeps meaning exactly what it said.
 int freecam_hide_hud_active(void) {
+    if (screenshot_hides_hud()) return 1;   // a screenshot about to be taken (TOTK_SCREENSHOT_HIDE_HUD)
     FcCfg s = read_fc_cfg();
     if (s.hide_hud == 2) return 1;
     if (__atomic_load_n(&hud_hidden, __ATOMIC_ACQUIRE)) return 1;
@@ -175,6 +192,8 @@ static struct {
     int place_req;                         // freecam_place: the pose below waits for the game thread's next step
     double place_eye[3], place_target[3];
     int reset_roll_req;
+    int view_req;                          // freecam_view_go: the view below waits for the game thread's next step
+    FcKey view;
     FreecamTelemetry telem;
 } P = {.lock = PLAT_MUTEX_INIT};
 // Non-zero ns deadline during which freecam_hook zeroes cam+OFF_UP_OFFSET even while freecam is off (Reset roll / pose).
@@ -420,6 +439,102 @@ void freecam_get_telemetry(FreecamTelemetry *out) {
     plat_mutex_unlock(&P.lock);
 }
 
+// ---- Saved views: camera poses to come back to, kept in freecam-views.txt next to totk.exe, one line a slot
+static FcKey views[FREECAM_VIEWS];
+static int view_set[FREECAM_VIEWS], views_read;
+
+static void views_load(void) {   // under P.lock
+    if (views_read) return;
+    views_read = 1;
+    FILE *f = fopen("freecam-views.txt", "r");
+    if (!f) return;
+    char line[256];
+    while (fgets(line, sizeof line, f)) {
+        int slot;
+        double x, y, z, yd, pd, rd, fv;
+        if (sscanf(line, "%d %lf %lf %lf %lf %lf %lf %lf", &slot, &x, &y, &z, &yd, &pd, &rd, &fv) != 8) continue;
+        if (slot < 1 || slot > FREECAM_VIEWS || !isfinite(x + y + z + yd + pd + rd + fv)) continue;
+        views[slot - 1] = (FcKey){{x, y, z}, yd * M_PI / 180.0, clampd(pd, -PITCH_MAX_DEG, PITCH_MAX_DEG) * M_PI / 180.0,
+                                  rd * M_PI / 180.0, fv <= 0.5 ? 0.0 : clampd(fv, FOV_MIN_DEG, FOV_MAX_DEG)};
+        view_set[slot - 1] = 1;
+    }
+    fclose(f);
+}
+
+int freecam_view_saved(int slot) {
+    if (slot < 0 || slot >= FREECAM_VIEWS) return 0;
+    plat_mutex_lock(&P.lock);
+    views_load();
+    int set = view_set[slot];
+    plat_mutex_unlock(&P.lock);
+    return set;
+}
+
+int freecam_view_save(int slot) {
+    if (slot < 0 || slot >= FREECAM_VIEWS) return 0;
+    plat_mutex_lock(&P.lock);
+    views_load();
+    FILE *f = P.telem.started ? fopen("freecam-views.txt", "w") : NULL;
+    if (!f) {
+        plat_mutex_unlock(&P.lock);
+        return 0;
+    }
+    FcKey *k = &views[slot];
+    memcpy(k->pos, P.telem.pos, sizeof k->pos);
+    k->yaw = P.telem.yaw_deg * M_PI / 180.0;
+    k->pitch = P.telem.pitch_deg * M_PI / 180.0;
+    k->roll = P.telem.roll_deg * M_PI / 180.0;
+    k->fov_deg = P.telem.fov_deg;
+    view_set[slot] = 1;
+    fprintf(f, "# TotK Recomp free camera views (slot pos_x pos_y pos_z yaw_deg pitch_deg roll_deg fov_deg)\n");
+    for (int i = 0; i < FREECAM_VIEWS; i++)
+        if (view_set[i])
+            fprintf(f, "%d %.6f %.6f %.6f %.4f %.4f %.4f %.3f\n", i + 1, views[i].pos[0], views[i].pos[1], views[i].pos[2],
+                    views[i].yaw * 180.0 / M_PI, views[i].pitch * 180.0 / M_PI, views[i].roll * 180.0 / M_PI,
+                    views[i].fov_deg);
+    int ok = !ferror(f);
+    if (fclose(f)) ok = 0;
+    plat_mutex_unlock(&P.lock);
+    rt_log("freecam: view %d %s", slot + 1, ok ? "saved" : "could not be written to freecam-views.txt");
+    return ok;
+}
+
+// The camera goes to the view at once, without smoothing, and is switched on when it is off. A place far from Link may
+// show only its distant model: the game loads the world around him, not around the camera.
+int freecam_view_go(int slot) {
+    if (!freecam_available() || !freecam_view_saved(slot)) return 0;
+    plat_mutex_lock(&P.lock);
+    P.view = views[slot];
+    P.view_req = 1;
+    P.playing = 0;
+    plat_mutex_unlock(&P.lock);
+    if (freecam_state() == FREECAM_OFF) freecam_set_state(FREECAM_MOVE);
+    return 1;
+}
+
+// Where orbit, aim and focus on Link centre; 0 when he is not in the world.
+static int link_centre(double out[3]) {
+    float pp[3];
+    if (!frame_step_player_pos(pp) || !isfinite(pp[0]) || !isfinite(pp[1]) || !isfinite(pp[2])) return 0;
+    out[0] = pp[0], out[1] = pp[1] + LINK_CENTRE_M, out[2] = pp[2];
+    return 1;
+}
+
+// How far in front of the flying or locked free camera Link is, along its view as the depth buffer measures it, in
+// metres; 0 when the camera is off, Link is not in the world, or he is behind the camera (vk_dof.c, focus on Link).
+float freecam_link_depth(void) {
+    double at[3], pos[3], yaw, pitch;
+    if (freecam_state() == FREECAM_OFF || !link_centre(at)) return 0.0f;
+    plat_mutex_lock(&P.lock);
+    int ok = P.telem.started;
+    memcpy(pos, P.telem.pos, sizeof pos);
+    yaw = P.telem.yaw_deg * M_PI / 180.0, pitch = P.telem.pitch_deg * M_PI / 180.0;
+    plat_mutex_unlock(&P.lock);
+    double d = (at[0] - pos[0]) * sin(yaw) * cos(pitch) + (at[1] - pos[1]) * sin(pitch) +
+               (at[2] - pos[2]) * cos(yaw) * cos(pitch);
+    return ok && d > 0.3 ? (float)d : 0.0f;
+}
+
 // ---- Teleport Link to the camera
 //
 // While the camera flies, TOTK_FREECAM_WARP_PAD or TOTK_FREECAM_WARP_KEY (input.c freecam_gate) asks for Link to be put
@@ -536,6 +651,9 @@ static struct {
     int orbit_active;
     double orbit_dist;
     double orbit_pan[3];
+    // Link's position at the last step, for following him
+    int link_seen;
+    double link_was[3];
     // Last-seen config values so UI slider edits take effect live without fighting the D-pad or the wheel
     double seen_cfg_roll, seen_cfg_fov;
     int seen_cfg_init;
@@ -597,6 +715,7 @@ static void start(const double eye[3], const double target[3], float fov_rad, ui
     fc.seen_cfg_fov = cfg.cfg_fov_deg;
     fc.seen_cfg_init = 1;
     fc.orbit_active = 0;
+    fc.link_seen = 0;
     fc.orbit_dist = clampd(len > 1.0 ? len : 8.0, 1.5, 80.0);
     fc.orbit_pan[0] = fc.orbit_pan[1] = fc.orbit_pan[2] = 0.0;
     fc.started = 1;
@@ -656,10 +775,12 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
     if (dt > STEP_MAX_S) dt = STEP_MAX_S;
 
     FcCfg cfg = read_fc_cfg();
+    double fov0 = fc.t_fov_deg > 0.5 ? fc.t_fov_deg : fc.game_fov_deg;
     sync_cfg_sliders(&cfg);
 
     // Handle UI pose/roll reset requests
-    int do_reset_pose = 0, do_reset_roll = 0, do_place = 0, playing = 0;
+    int do_reset_pose = 0, do_reset_roll = 0, do_place = 0, do_view = 0, playing = 0;
+    FcKey view;
     double path_u = 0.0, place_eye[3], place_target[3];
     plat_mutex_lock(&P.lock);
     if (P.reset_pose_req) do_reset_pose = 1, P.reset_pose_req = 0;
@@ -669,6 +790,7 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
         memcpy(place_target, P.place_target, sizeof place_target);
     }
     if (P.reset_roll_req) do_reset_roll = 1, P.reset_roll_req = 0;
+    if (P.view_req) do_view = 1, P.view_req = 0, view = P.view;
     if (P.playing && P.count >= 2) {
         P.elapsed += dt;
         if (P.elapsed >= cfg.path_dur) {
@@ -710,7 +832,32 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
                place_target[0], place_target[1], place_target[2]);
         return;
     }
+    if (do_view) {   // freecam_view_go: the whole pose at once
+        memcpy(fc.pos, view.pos, sizeof fc.pos);
+        memcpy(fc.t_pos, view.pos, sizeof fc.t_pos);
+        fc.yaw = fc.t_yaw = view.yaw;
+        fc.pitch = fc.t_pitch = view.pitch;
+        fc.roll = fc.t_roll = view.roll;
+        fc.fov_deg = fc.t_fov_deg = view.fov_deg;
+        fc.orbit_active = 0;
+        return;
+    }
+    // Follow: what Link moved since the last step moves the camera too, so he stays where he is in the picture. Orbit
+    // follows him by itself.
+    double at[3];
+    int have_link = link_centre(at);
+    if (have_link) {
+        double m[3] = {at[0] - fc.link_was[0], at[1] - fc.link_was[1], at[2] - fc.link_was[2]};
+        if (cfg.follow && !cfg.orbit && !playing && fc.link_seen &&
+            m[0] * m[0] + m[1] * m[1] + m[2] * m[2] < LINK_JUMP_M * LINK_JUMP_M)
+            for (int k = 0; k < 3; k++) fc.t_pos[k] += m[k];
+        memcpy(fc.link_was, at, sizeof fc.link_was);
+    }
+    fc.link_seen = have_link;
     if (playing) return;
+
+    if (cfg.orbit && (state == FREECAM_MOVE || fc.orbit_active))
+        fc.t_yaw = remainder(fc.t_yaw + cfg.orbit_speed * M_PI / 180.0 * dt, 2.0 * M_PI);
 
     // Input only modifies target pose during FREECAM_MOVE
     if (state == FREECAM_MOVE) {
@@ -733,6 +880,22 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
             fc.t_fov_deg += (double)p.fov * FOV_DEG_S * dt - (double)wheel * 2.5;
             fc.t_fov_deg = clampd(fc.t_fov_deg, FOV_MIN_DEG, FOV_MAX_DEG);
         }
+        // Dolly zoom: a changed field of view moves the camera along its view so that Link keeps his size, and the
+        // world behind him grows or shrinks
+        double fov1 = fc.t_fov_deg > 0.5 ? fc.t_fov_deg : fc.game_fov_deg;
+        if (cfg.dolly && fabs(fov1 - fov0) > 1e-6) {
+            if (cfg.orbit && fc.orbit_active) {
+                fc.orbit_dist = fcm_dolly_dist(fc.orbit_dist, fov0, fov1);
+            } else if (have_link) {
+                double v[3], dist = 0.0;
+                dir_from(fc.t_yaw, fc.t_pitch, v);
+                for (int k = 0; k < 3; k++) dist += (at[k] - fc.t_pos[k]) * v[k];
+                if (dist > 0.5) {
+                    double fwd = dist - fcm_dolly_dist(dist, fov0, fov1);
+                    for (int k = 0; k < 3; k++) fc.t_pos[k] += v[k] * fwd;
+                }
+            }
+        }
 
         double turn = TURN_DEG_S * cfg.turn_mul * M_PI / 180.0 * dt;
         double limit = PITCH_MAX_DEG * M_PI / 180.0;
@@ -752,15 +915,8 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
         double dist = fc.speed * cfg.move_mul * dt;
 
         if (cfg.orbit) {
-            float pp[3];
             double center[3];
-            if (frame_step_player_pos(pp)) {
-                center[0] = pp[0];
-                center[1] = pp[1] + 1.35; // Link's torso/head center
-                center[2] = pp[2];
-            } else {
-                memcpy(center, fc.anchor, sizeof center);
-            }
+            memcpy(center, have_link ? at : fc.anchor, sizeof center);
             if (!fc.orbit_active) {
                 fc.orbit_active = 1;
                 double dx = fc.t_pos[0] - center[0], dy = fc.t_pos[1] - center[1], dz = fc.t_pos[2] - center[2];
@@ -773,19 +929,26 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
             for (int k = 0; k < 3; k++) fc.t_pos[k] = center[k] + fc.orbit_pan[k] - d[k] * fc.orbit_dist;
         } else {
             fc.orbit_active = 0;
-            for (int k = 0; k < 3; k++) fc.t_pos[k] += (d[k] * fwd + right[k] * side) * dist;
+            // Level flight: forward keeps the height, whatever the camera looks at
+            double ahead[3] = {d[0], d[1], d[2]};
+            if (cfg.level) ahead[0] = d[0] / rl, ahead[1] = 0.0, ahead[2] = d[2] / rl;
+            double go = fwd * dist;
+            if (cfg.look_at && have_link) go = fcm_near_step(fc.t_pos, at, LINK_NEAR_M, go);
+            for (int k = 0; k < 3; k++) fc.t_pos[k] += ahead[k] * go + right[k] * side * dist;
             fc.t_pos[1] += lift * dist;
         }
     } else if (cfg.orbit && fc.orbit_active) {
         // In LOCK + Orbit mode, keep following the player smoothly
-        float pp[3];
-        if (frame_step_player_pos(pp)) {
+        if (have_link) {
             double d[3];
             dir_from(fc.t_yaw, fc.t_pitch, d);
-            double center[3] = {pp[0], pp[1] + 1.35, pp[2]};
-            for (int k = 0; k < 3; k++) fc.t_pos[k] = center[k] + fc.orbit_pan[k] - d[k] * fc.orbit_dist;
+            for (int k = 0; k < 3; k++) fc.t_pos[k] = at[k] + fc.orbit_pan[k] - d[k] * fc.orbit_dist;
         }
     }
+
+    // Aim at Link: his chest stays in the middle of the picture wherever the camera flies (orbit does so by itself)
+    if (cfg.look_at && !cfg.orbit && have_link && fcm_look(fc.t_pos, at, &fc.t_yaw, &fc.t_pitch))
+        fc.t_pitch = clampd(fc.t_pitch, -PITCH_MAX_DEG * M_PI / 180.0, PITCH_MAX_DEG * M_PI / 180.0);
 
     // Exponential smoothing / inertia (0% = instant, up to 95% = silky cinematic damping)
     if (cfg.smooth <= 0.005) {
@@ -810,14 +973,17 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
     }
 }
 
-static void drive(uint64_t cam, int idx) {
-    double d[3], target[3];
-    dir_from(fc.yaw, fc.pitch, d);
-    for (int k = 0; k < 3; k++) target[k] = fc.pos[k] + d[k] * TARGET_M;
-    write3(cam + OFF_EYE_OVERRIDE, fc.pos);
+static void drive(uint64_t cam, int idx, uint64_t now) {
+    double d[3], target[3], sway[6] = {0}, eye[3];
+    double amount = read_fc_cfg().sway;
+    if (amount > 0.0) fcm_sway(now * 1e-9, amount, sway);   // on top of the pose, which stays as it was flown
+    double roll = fc.roll + sway[2];
+    dir_from(fc.yaw + sway[0], fc.pitch + sway[1], d);
+    for (int k = 0; k < 3; k++) eye[k] = fc.pos[k] + sway[3 + k], target[k] = eye[k] + d[k] * TARGET_M;
+    write3(cam + OFF_EYE_OVERRIDE, eye);
     write3(cam + OFF_TARGET_OVERRIDE, target);
 
-    // Rolled up vector: rotate level camera-up around forward axis d by fc.roll
+    // Rolled up vector: rotate level camera-up around forward axis d by roll
     double rl = sqrt(d[0] * d[0] + d[2] * d[2]);
     if (rl < 1e-6) rl = 1e-6;
     double right[3] = {-d[2] / rl, 0.0, d[0] / rl};
@@ -827,13 +993,13 @@ static void drive(uint64_t cam, int idx) {
         right[2] * d[0] - right[0] * d[2],
         right[0] * d[1] - right[1] * d[0]
     };
-    double cr = cos(fc.roll), sr = sin(fc.roll);
+    double cr = cos(roll), sr = sin(roll);
     float desired_up[3] = {
         (float)(up_base[0] * cr + right[0] * sr),
         (float)(up_base[1] * cr + right[1] * sr),
         (float)(up_base[2] * cr + right[2] * sr)
     };
-    if (fabs(fc.roll) < 1e-6) desired_up[0] = 0.0f, desired_up[1] = 1.0f, desired_up[2] = 0.0f;
+    if (fabs(roll) < 1e-6) desired_up[0] = 0.0f, desired_up[1] = 1.0f, desired_up[2] = 0.0f;
 
     float up[3], offset[3];
     memcpy(up, (const void *)(uintptr_t)(cam + OFF_UP), sizeof up);
@@ -923,7 +1089,7 @@ static void freecam_hook(Cpu *c) {
     if (!fc.started) start(eye, target, fov_rad, now);
     fc.driven[i].seen = fc.anchor_seen = now;
     step(now, state, eye, target, fov_rad);
-    drive(cam, i);
+    drive(cam, i, now);
 }
 
 // The teleport's move, on the game thread that reads the pad (ov_input.c npad_states), with its Cpu. Link is moved with

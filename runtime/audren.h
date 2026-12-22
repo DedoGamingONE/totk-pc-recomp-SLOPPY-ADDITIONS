@@ -159,6 +159,9 @@ typedef struct AudioRenderer {
     int logged;
     uint64_t behavior_flags, elapsed_frames;
     uint64_t stop_released, empty_played, flushed, logged_released;
+    // sound_watchdog (audren.c): the last update, the last frame that started a buffer, when each line was last logged
+    uint64_t last_update_ns, last_sound_ns, stall_logged_ns, quiet_logged_ns;
+    uint64_t sounds_started, sounds_seen, updates_since_sound;
     ServerVoice *voices;
     AudrenPoolIn *pools;
     AudrenMixIn *mixes;

@@ -24,6 +24,7 @@ typedef struct {
     int mode;         // 0=off, 1=freecam, 2=always
     int style;        // 0=disc, 1=gaussian, 2=hex, 3=anamorphic, 4=ring
     int auto_focus;   // 1=center auto-focus, 0=manual
+    int on_link;      // focus on Link while the free camera is on; the centre auto-focus otherwise
     float focus_dist; // metres (0.5..200)
     float aperture;   // f-stop (1.4..16)
     float max_blur;   // pixels at 1080p (4..32)
@@ -51,6 +52,7 @@ static DofSnap read_snap(void) {
             const char *st = cfg_value("TOTK_DOF_STYLE");
             s->style = !strcmp(st, "gaussian") ? 1 : !strcmp(st, "hex") ? 2 : !strcmp(st, "anamorphic") ? 3 : !strcmp(st, "ring") ? 4 : 0;
             s->auto_focus = strcmp(cfg_value("TOTK_DOF_FOCUS_MODE"), "manual") != 0;
+            s->on_link = !strcmp(cfg_value("TOTK_DOF_FOCUS_MODE"), "link");
             s->focus_dist = clampf((float)cfg_double("TOTK_DOF_FOCUS_DIST"), 0.5f, 200.0f);
             s->aperture = clampf((float)cfg_double("TOTK_DOF_APERTURE"), 1.4f, 16.0f);
             s->max_blur = clampf((float)cfg_double("TOTK_DOF_MAX_BLUR"), 4.0f, 32.0f);
@@ -300,6 +302,10 @@ void vk_dof_exec(VkExec *ex, const VkExecJob *j) {
     if (!depth_v || !scene_v) { plat_mutex_unlock(&D.lock); return; }
 
     DofSnap s = read_snap();
+    // Focus on Link: his distance is known, so it is set like a manual one. Without it (the free camera off, Link
+    // behind it) the centre auto-focus stands in.
+    float link_z = s.on_link ? freecam_link_depth() : 0.0f;
+    if (link_z > 0.0f) s.auto_focus = 0, s.focus_dist = clampf(link_z, 0.5f, 200.0f);
     VkCommandBuffer cb = ex->cb;
     VkProfSpan p_dof = vk_prof_begin(cb, PROF_DOF_BOKEH);
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,

@@ -67,6 +67,7 @@ typedef enum {
     PROF_MBLUR,    // camera motion blur (vk_mblur.c): the blur and the copy back
     PROF_BEAMS,    // light beams (vk_beams.c): the march through the shadow maps and the apply
     PROF_WLIGHT,   // placed lights (vk_wlight.c): the shading of every light in one pass
+    PROF_CONTACT,  // contact shadows (vk_contact.c): the march, in one pass
     PROF_EYELIGHT, // eye light (vk_eyelight.c): the catchlights and the floor in one pass
     // Tier 1 SSRT (Milestone 5)
     PROF_SSRT_SSR,

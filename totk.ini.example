@@ -53,6 +53,9 @@
 # Games 1.2.1 and 1.4.3: the two launchers in Tenbez Shrine throw the stone ball into the other launcher's seat above 30 fps.
 # 0 = the game's own speed, tuned for 30 fps.
 # shutter_fix = 1
+# Games 1.2.1 and 1.4.3: fast travels and save loads no longer freeze for up to 0.8 s while the game tidies its texture and
+# model memory; it does one short step of that instead. 0 = the game's own limit of 800 ms.
+# travel_freeze_fix = 1
 # Games 1.2.1 and 1.4.3: above 30 fps a thunderstorm has the lightning of 30 fps, instead of more distant bolts and
 # lightning flashes the higher the frame rate. 0 = the game's own chances per frame, tuned for 30 fps.
 # lightning_fix = 1
@@ -267,7 +270,10 @@
 # the monitor's refresh rate; a cap a little under it (auto = refresh - 3 Hz) is what lets a display that
 # already follows the frame rate follow the game, instead of the game queueing against the panel. This does
 # NOT switch FreeSync or G-Sync on - only the display driver can do that, and the port cannot detect it.
-# refresh_cap = off# Window client area in screen pixels (640x360 to 7680x4320), and borderless fullscreen. Windows display scaling does
+# refresh_cap = off
+# Window client area in screen pixels (640x360 to 7680x4320), and fullscreen: 0 a window,
+# 1 borderless over the screen (quick Alt+Tab), exclusive the game takes the screen for itself and gives it back on
+# Alt+Tab; where the driver refuses that, the window stays borderless. Windows display scaling does
 # not apply: at 150% scale, 1920x1080 covers the area 1280x720 covers at 100%. F11 switches fullscreen and saves it
 # here. Changes while the game runs take effect at once.
 # window_size = 1920x1080
@@ -451,6 +457,28 @@
 # color_vignette = 0                 # 0 to 100 %: darker corners, as through a lens (SDR only)
 # color_grain = 0                    # 0 to 100 %: moving film grain (SDR only)
 # color_chromatic = 0                # 0 to 100 %: colour fringes toward the corners (SDR only)
+# Colour ranges (SDR only): the hue and strength of one colour at a time, blended into its neighbours; brightness and greys
+# stay. Grass lies between yellow and green.
+# color_red_hue = 0                  # -45 to 45 deg: turns this colour toward the next one
+# color_red_sat = 100                # 0 to 200 %: 0 removes this colour
+# color_yellow_hue = 0               # -45 to 45 deg
+# color_yellow_sat = 100             # 0 to 200 %
+# color_green_hue = 0                # -45 to 45 deg
+# color_green_sat = 100              # 0 to 200 %
+# color_cyan_hue = 0                 # -45 to 45 deg
+# color_cyan_sat = 100               # 0 to 200 %
+# color_blue_hue = 0                 # -45 to 45 deg
+# color_blue_sat = 100               # 0 to 200 %
+# color_magenta_hue = 0              # -45 to 45 deg
+# color_magenta_sat = 100            # 0 to 200 %
+# Split toning (SDR only): one tint for the dark parts of the picture, one for the bright ones. Hues are degrees on the
+# colour wheel (0 red, 60 yellow, 120 green, 180 teal, 240 blue, 300 magenta).
+# color_split_shadows = 0            # 0 to 100 %: strength of the shadow tint; 0 off
+# color_split_shadow_hue = 220       # 0 to 360 deg: its colour
+# color_split_highlights = 0         # 0 to 100 %: strength of the highlight tint; 0 off
+# color_split_highlight_hue = 40     # 0 to 360 deg: its colour
+# color_split_balance = 0            # -100 to 100: below 0 the midtones take the shadow tint, above 0 the highlight one
+# color_fade = 0                     # 0 to 100 %: lifts black to grey like an old print (SDR only)
 # color_hdr_exposure = 0             # HDR profile parity (-2.0 to 2.0 EV)
 # color_hdr_temp = 0                 # -50 to 50
 # color_hdr_tint = 0                 # -50 to 50
@@ -510,12 +538,12 @@
 # lod_steady = 0
 # Screen-space contact shadows, strength in percent (0 = off): after the game lights its scene, each pixel traces a
 # short way toward the sun through the depth buffer and darkens where something close blocks it, adding the small
-# shadows at feet, under stones and in grass that the shadow maps miss. Read at start.
+# shadows at feet, under stones and in grass that the shadow maps miss. Takes effect at once.
 # contact_shadows = 0
 # Soft sun shadows (PCSS), percent of the default penumbra width (0 to 200; 0 = the game's own four-tap filter): sharp
 # where an object meets the ground and softer the further its shadow falls. The blur keeps its width on the ground
 # from one shadow cascade to the next, so it does not step up where a farther cascade begins. Done in the translated
-# shaders (translator patches 0010 and 0017), so the shader cache is rebuilt once after an update. Read at start.
+# shaders (translator patches 0010 and 0017), so the shader cache is rebuilt once after an update. Takes effect at once.
 # pcss = 0
 
 # The temporal upscaler for the 3D scene: off (the game's own scaling and FXAA), dlss (NVIDIA DLSS, on NVIDIA RTX GPUs
@@ -985,6 +1013,17 @@
 # A key or mouse button that takes the same picture: a key name of the bind_ lines below, or none; while it is set it
 # presses no button. The Keybinds tab sets it by pressing the key. Changes while the game runs.
 # screenshot_key = none
+# What a screenshot is: window saves the window's picture; game saves the game's own before it is fitted to the window, so an
+# output_res above the screen's gives a photo larger than the screen.
+# screenshot_size = window
+# Cuts screenshots to a shape from the middle of the picture: off, square, 4x5, 9x16, 4x3 or 21x9.
+# screenshot_crop = off
+# Self-timer in seconds, 0 to 10, with a countdown on screen.
+# screenshot_timer = 0
+# 1 leaves the port's own overlays (FPS counter, messages, the mods list) out of screenshots, 0 keeps them.
+# screenshot_clean = 1
+# 1 hides the game's HUD for the moment a screenshot is taken.
+# screenshot_hide_hud = 0
 # Mouse camera: on (the default) turns the camera with the mouse and keeps the cursor inside the window while it is
 # in front; off never captures the cursor and has no mouse camera, whatever mouse_sens and the gameplay tweaks ask,
 # so the pointer stays free for other programs (a companion app beside the game); auto frees the cursor while the
@@ -1067,6 +1106,14 @@
 # freecam_turn_speed = 100          # 10 to 300 % rotation speed multiplier
 # freecam_invert_y = 0              # 0 or 1
 # freecam_orbit = 0                 # 0 or 1 (orbit around Link / anchor)
+# freecam_orbit_speed = 0           # -90 to 90 deg/s: in orbit mode the camera circles Link by itself (0 off)
+# freecam_follow = 0                # 1 = the camera travels with Link and keeps its distance and angle
+# freecam_look_at = 0               # 1 = the camera keeps turning toward Link
+# freecam_level_flight = 0          # 1 = forward and back keep the camera's height
+# freecam_dolly_zoom = 0            # 1 = zooming in flight moves the camera so Link keeps his size
+# freecam_sway = 0                  # 0 to 100 %: hand-held sway
+# freecam_guides = off              # off, thirds, golden, cross: framing lines in flight, never in the photo
+# freecam_photo_buttons = 1         # in flight A takes a screenshot, Y the next LUT of color-luts/, X the next guide
 # freecam_hide_hud = off            # off, freecam, always (F1 menu stays visible)
 # freecam_time_scale = 100          # 15 to 200 % safe slow-mo (clamped >= 1/240 s for Havok safety)
 # freecam_time_scope = freecam      # freecam, always
@@ -1075,7 +1122,7 @@
 # freecam_path_ease = 1             # 0 or 1
 # dof_enable = off                  # off, freecam, always (pre-tonemap HDR Bokeh Depth of Field)
 # dof_style = disc                  # disc, gaussian, hex, anamorphic, ring (bokeh blur style)
-# dof_focus_mode = auto             # auto (center auto-focus), manual
+# dof_focus_mode = auto             # auto (center auto-focus), manual, link (Link, while the free camera is on)
 # dof_focus_dist = 8                # 0.5 to 200 m
 # dof_aperture = 2.8                # 1.4 to 16.0 (f-stop)
 # dof_max_blur = 16                 # 4 to 32 px
@@ -1328,7 +1375,7 @@
 # takes longer than flight_spike_ms (0 to 60000).
 # flight = 0
 # flight_spike_ms = 100
-# Problem recorder: keeps the last 20 seconds of the picture (854x480, 15 frames a second) in memory, so a problem
+# Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem
 # report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. Costs about 3 ms of one
 # CPU core 15 times a second and about 20 MB of memory. Reports go to the reports folder beside totk.exe. Default: 0.
 # problem_rec = 0
@@ -1380,12 +1427,12 @@
 # first_person_pad = none
 
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
-# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser). 0 turns all of them off, whatever their own lines
+# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). 0 turns all of them off, whatever their own lines
 # say, and keeps those lines for when it is 1 again. Default: 1.
 # inventory_plus = 1
 
 # Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
-# weapon, bow or shield he holds or carries, or the place of the armour piece (head, upper body or legs). The camera moves when you press L3
+# weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. The camera moves when you press L3
 # (Left Ctrl), or after the item has been under the cursor for inv_cam_hover_delay seconds; L3 again goes back to the
 # whole of Link. Applies immediately. Default: 0.
 # inv_cam = 0
@@ -1395,6 +1442,19 @@
 # inv_cam_auto = 0
 # Seconds an item stays under the cursor before the camera shows it (0: only on L3). Default: 10.
 # inv_cam_hover_delay = 10
+# Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the
+# camera points, in centimetres (-40 to 40), for head, body and leg armour. Defaults: 100 and 0.
+# inv_cam_head_zoom = 100
+# inv_cam_head_height = 0
+# inv_cam_body_zoom = 100
+# inv_cam_body_height = 0
+# inv_cam_legs_zoom = 100
+# inv_cam_legs_height = 0
+
+# Layout of the game's own menus (game 1.2.1 and 1.4.3): the name of a preset, a file <name>.txt in the folder layouts
+# of the save profile, that moves and resizes panels such as the inventory's item grid. Empty: the game's own layout.
+# Applies immediately. Default: empty.
+# ui_layout =
 
 # Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). Restart required.
 # Back up saves before using 128 rooms. Keep enabled when loading an expanded home.
@@ -1403,17 +1463,31 @@
 # Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). In the game the cap is five separate
 # gates, not one number. On by default; off is vanilla, where a 22nd part is refused. Builds past ~40 untested.
 # ultrahand_parts = 1
+# Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. Off
+# restores normal Zonaite costs. Unrelated purchases are unchanged. Game versions 1.2.1 and 1.4.3. Changes while
+# the game runs take effect at once.
+# free_autobuild = 0
 # Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are
 # drawn above the selection frame (hidden while the strip slides). Game versions 1.2.1 and 1.4.3; nothing is drawn
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
 # game runs take effect at once.
 # durability_numbers = 0
+# Weapon durability: weapons, bows and shields wear out this many times slower (1 to 10; the menu slider moves in
+# steps of 0.5) and still break. 1 is the game's wear. Each item keeps the part of a use it has not lost yet, so 1.5
+# takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
+# next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
+# durability_mult = 1
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.
 # full_set_bonus = 0
 # Armor browser groups owned pieces by series in Inventory+ and searches names and effects. Applies immediately.
 # armor_browser = 0
+# Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in
+# the armor browser's rows, before it is equipped. ZL pins the piece, so it stays on while others are tried; held, it unpins
+# all. ZR equips all pinned pieces. Moving on or closing the inventory brings the worn outfit back; until ZR or A, the save
+# and the equipment are not touched. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
+# armor_preview = 0
 # Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor).
 # Sets 1 to 9 are the quick sets, put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
