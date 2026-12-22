@@ -115,5 +115,6 @@ GPU semantics behind the graphics rows: [maxwell.md](../maxwell.md). The method 
 |---|---|---|
 | host memory grows in play until a commit failure after hours | state kept per texture init or per frame and never freed | private memory over a few idle minutes |
 | multi-GB peaks while travelling | upload staging grows inside one submission | staging bytes per submission |
+| the picture stands still for about 0.8 s in a loading screen, `worst frame` of up to about 805 ms with no shader, pipeline, texture, replay or pacing time in it | the game compacts its resource heap with a time limit of 800 ms (1.2.1 main+0xad37c8, 1.4.3 main+0xd75908); fixed by patch set `travelfreeze` | `travel_freeze_fix` is on |
 | out of memory after minutes | dead textures re-entering tables | live images and allocator bytes over time |
 | stutter as VRAM fills | new memory blocks allocated on the render thread (8-23 ms each) | profile the render thread over the hitch: `vkAllocateMemory` under the allocator's lock |

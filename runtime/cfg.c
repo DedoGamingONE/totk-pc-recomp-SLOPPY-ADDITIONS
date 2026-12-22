@@ -710,6 +710,7 @@ static const char *const known[] = {
     "TEX_VRAM_PRESSURE",
     "TIMER_1MS",
     "TRACE",
+    "TRAVEL_FREEZE_FIX",
     "TXD_TRANSPOSE",
     "UBO_SNAPSHOT",
     "UB_OVERLAY",
@@ -784,6 +785,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CLIMB_FIX", "frame rate"},
     {"AUDIO_DRAIN_FIX", "frame rate"},
     {"SHUTTER_FIX", "frame rate"},
+    {"TRAVEL_FREEZE_FIX", "frame rate"},
     {"LIGHTNING_FIX", "frame rate"},
     {"HORSE_SPUR_CHIME_FIX", "frame rate"},
     {"FULLSCREEN", "display"},
@@ -1315,6 +1317,7 @@ static const CfgMeta metas[] = {
     {"CLIMB_FIX", "1", "0|1", RESTART},
     {"AUDIO_DRAIN_FIX", "1", "0|1", RESTART},
     {"SHUTTER_FIX", "1", "0|1", RESTART},   // patch set shutter; romfs.c: the 1.2.1 Tenbez map mark
+    {"TRAVEL_FREEZE_FIX", "1", "0|1", RESTART},   // patch set travelfreeze
     {"LIGHTNING_FIX", "1", "0|1", RESTART},
     {"HORSE_SPUR_CHIME_FIX", "1", "0|1", RESTART},
     {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART},
