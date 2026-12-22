@@ -23,6 +23,10 @@ static int garment_mesh(uint64_t context) {
 
 static _Atomic int garment_motion;
 
+int garment_flowing(uint64_t context) {
+    return atomic_load_explicit(&garment_motion, memory_order_relaxed) && garment_mesh(context);
+}
+
 // Read the same 1.4.3 model dictionary and pose as the game's foot queries.
 // Only cache indices. A model change or an incomplete skeleton is a normal case.
 typedef float ClothVec __attribute__((vector_size(16), aligned(1), may_alias));

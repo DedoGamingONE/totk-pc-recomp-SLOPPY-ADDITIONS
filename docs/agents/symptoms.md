@@ -68,6 +68,7 @@ GPU semantics behind the graphics rows: [maxwell.md](../maxwell.md). The method 
 
 | Symptom | Usual causes | First check |
 |---|---|---|
+| capes, shawls, hair or ZGW's body bounce flap, jitter or look stiff, worse the higher the frame rate | Havok Cloth projects its constraints a fixed number of times per call, so its stiffness follows the frame rate; scaling the strengths does not bring the 30 fps motion back for ZGW's soft links and volumes | `runtime/cloth_fixed.c` steps the solver at 1/30 s (patch set `clothstep`): does it look right at `fps_limit = 30`, and with `TOTK_CLOTH_FIXED_STEP=0`? A mesh that starts over every frame (something else writes its particles) falls back to one step per frame |
 | stuck until a reload or teleport, locked after an action | a timer remainder below `FLT_EPSILON` with the real-time step ([debugging.md](debugging.md)) | `realtime = 0` in `totk.ini`; if the bug is gone, find the timer field |
 | slow motion in GPU-heavy scenes, dynamic resolution never drops | the engine's GPU time comes from report timestamps; wrong timestamps make the frame look free | what the engine reads as GPU time and what the report writes |
 | frame counter wanders 50-60 | two 60 Hz clocks (vsync event and present acquire) drifting apart | whether both follow one display tick |
@@ -114,5 +115,6 @@ GPU semantics behind the graphics rows: [maxwell.md](../maxwell.md). The method 
 |---|---|---|
 | host memory grows in play until a commit failure after hours | state kept per texture init or per frame and never freed | private memory over a few idle minutes |
 | multi-GB peaks while travelling | upload staging grows inside one submission | staging bytes per submission |
+| the picture stands still for about 0.8 s in a loading screen, `worst frame` of up to about 805 ms with no shader, pipeline, texture, replay or pacing time in it | the game compacts its resource heap with a time limit of 800 ms (1.2.1 main+0xad37c8, 1.4.3 main+0xd75908); fixed by patch set `travelfreeze` | `travel_freeze_fix` is on |
 | out of memory after minutes | dead textures re-entering tables | live images and allocator bytes over time |
 | stutter as VRAM fills | new memory blocks allocated on the render thread (8-23 ms each) | profile the render thread over the hitch: `vkAllocateMemory` under the allocator's lock |

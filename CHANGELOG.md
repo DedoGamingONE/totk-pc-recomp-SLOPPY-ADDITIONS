@@ -85,6 +85,26 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Problem reports carry the sound:** with *Problem recorder* on, the video in a Ctrl+F8 report now has the game's
   sound. The log also says when the game stops feeding the sound output or starts no new sound for 30 seconds, to
   track down reports of sound that dies or loops until a restart.
+- **Window mode:** *F1 › Graphics › Display* now offers Windowed, Borderless fullscreen and Exclusive fullscreen in
+  place of the Fullscreen switch, which was always borderless. Exclusive fullscreen (`fullscreen = exclusive`) takes
+  over the screen while the game is in front and gives it back on Alt+Tab; where the driver refuses, the window stays
+  borderless and the row says so. Existing `fullscreen = 0` and `1` settings keep their meaning.
+- **Cloth, hair and body physics at any frame rate (1.2.1 and 1.4.3, #262):** above 33 FPS the game's cloth solver now
+  always steps by 1/30 s, the step its cloth and ZGW's outfits and body are made for, and each frame shows the motion
+  between two steps. Before, ZGW's capes, shawls and body bounce grew stiffer, faster and more jittery with every
+  extra frame. No setting to turn on.
+
+- **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
+  for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
+  (`free_autobuild`).
+- **No more freeze during fast travel (1.2.1 and 1.4.3):** the picture no longer stands still for up to 0.8 seconds in
+  the loading screen of a fast travel or save load. The game used that time to tidy its texture and model memory, more
+  often the longer a session lasted; it now does one short step instead (`travel_freeze_fix`).
+- **Try on armor:** with this on under *F1 › Inventory+ › Armor*, Link in the inventory shows the piece under the
+  cursor, or the set picked in the set rows, in its own dye, before you equip it. Moving on or closing the inventory
+  brings your own outfit back. Off by default (`armor_preview`).
+- **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
+  slider for head, body and leg armor. Bows are framed by their full length.
 
 ## 1.7.3 — 2026-12-20
 

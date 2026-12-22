@@ -71,10 +71,17 @@ void gfx_window_sdl_run(void (*fn)(void *arg), void *arg) { run_on_window(fn, ar
 // ---- settings: size and fullscreen
 static char g_applied_size[32];
 static int g_applied_fs;
+static int g_last_fs = GFX_FS_BORDERLESS;   // the fullscreen F11 goes to from a window
+static volatile int32_t g_sdl_exclusive;    // the window runs in a display mode of its own
+
+static const char *fs_setting(int mode) {   // the TOTK_FULLSCREEN value of a GFX_FS_*
+    return mode == GFX_FS_EXCLUSIVE ? "exclusive" : mode == GFX_FS_BORDERLESS ? "1" : "0";
+}
 
 static void note_applied(void) {
     snprintf(g_applied_size, sizeof g_applied_size, "%s", cfg_value("TOTK_WINDOW_SIZE"));
     g_applied_fs = gfx_cfg_fullscreen();
+    if (g_applied_fs != GFX_FS_WINDOWED) g_last_fs = g_applied_fs;
 }
 
 static int is_fullscreen(void) { return (SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN) != 0; }
@@ -92,9 +99,14 @@ static void set_pixel_size(int w, int h) {
     SDL_SetWindowSize(g_win, (int)(w / scale + 0.5f), (int)(h / scale + 0.5f));
 }
 
-static void set_fullscreen(int on) {
+static void set_fullscreen(int mode) {   // GFX_FS_*
     input_cursor_suspend(1);
-    SDL_SetWindowFullscreen(g_win, on);   // the desktop's mode: borderless over the display
+    // Exclusive names the display's own mode; without a named mode SDL's fullscreen is borderless over the display
+    const SDL_DisplayMode *dm = mode == GFX_FS_EXCLUSIVE ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_win)) : NULL;
+    int exclusive = dm && SDL_SetWindowFullscreenMode(g_win, dm);
+    if (!exclusive) SDL_SetWindowFullscreenMode(g_win, NULL);
+    SDL_SetWindowFullscreen(g_win, mode != GFX_FS_WINDOWED);
+    plat_xchg32(&g_sdl_exclusive, exclusive);
     SDL_SyncWindow(g_win);
     input_cursor_suspend(0);
 }
@@ -110,9 +122,9 @@ static void apply_settings(void) {
         gfx_cfg_window_size(&w, &h);
         if (is_fullscreen()) SDL_SetWindowFullscreen(g_win, false);
         set_pixel_size(w, h);
-        if (is_fullscreen() || (fs && !fs_changed)) SDL_SetWindowFullscreen(g_win, true);
+        if (fs != GFX_FS_WINDOWED && !fs_changed) set_fullscreen(fs);
     }
-    if (fs_changed && fs != is_fullscreen()) set_fullscreen(fs);
+    if (fs_changed) set_fullscreen(fs);
 }
 
 void gfx_window_apply_settings(void) {
@@ -167,8 +179,8 @@ static void handle(const SDL_Event *e) {
     case SDL_EVENT_KEY_DOWN:
         if (e->key.scancode == SDL_SCANCODE_F11 && !e->key.repeat &&
             !(e->key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT))) {
-            set_fullscreen(!is_fullscreen());
-            cfg_set("TOTK_FULLSCREEN", is_fullscreen() ? "1" : "0");   // the menu shows it; the next start keeps it
+            set_fullscreen(is_fullscreen() ? GFX_FS_WINDOWED : g_last_fs);
+            cfg_set("TOTK_FULLSCREEN", is_fullscreen() ? fs_setting(g_last_fs) : "0");   // the menu shows it; the next start keeps it
             cfg_save();
             note_applied();
         }
@@ -269,7 +281,7 @@ static void open_window(void *arg) {
     note_applied();
     refresh_rate_update();
     if (cfg_get("TOTK_BACKGROUND_WINDOW")) rt_log("gfx: TOTK_BACKGROUND_WINDOW has no effect with SDL windows");
-    if (gfx_cfg_fullscreen()) SDL_SetWindowFullscreen(g_win, true);
+    if (gfx_cfg_fullscreen()) set_fullscreen(gfx_cfg_fullscreen());
     SDL_SyncWindow(g_win);
     input_sdl_window(g_win);
     open_ok = 1;
@@ -314,6 +326,11 @@ void wsys_resize(int w, int h) {
     int wh[2] = {w, h};
     run_on_window(resize_window, wh);
 }
+
+// SDL sets the display mode itself (set_fullscreen), so the swapchain needs nothing
+void *wsys_swapchain_pnext(void *buf, size_t cap, VkExtent2D ext, void *next) { (void)buf, (void)cap, (void)ext; return next; }
+int wsys_fs_exclusive(VkDevice dev, VkSwapchainKHR sc, int take) { (void)dev, (void)sc, (void)take; return 0; }
+int wsys_exclusive_shown(void) { return plat_cas32(&g_sdl_exclusive, 0, 0); }
 
 // ---- --probe-window: synthetic events through the event handler, on the window thread
 static void probe_event(void *arg) { handle(arg); }
