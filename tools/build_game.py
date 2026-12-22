@@ -1458,7 +1458,7 @@ def main():
     print(f'build_game: {nfiles} generated files in {len(linked)} modules ({", ".join(linked)}), {jobs} jobs', flush=True)
 
     if ours:
-        code = run_measured(base + [ninja_path(o) for o in ours.native_objects()], env)[0] if ours.sources else 0
+        code = run_measured(base + [flag_path(o) for o in ours.native_objects()], env)[0] if ours.sources else 0
         if code:
             sys.exit(code)
         unseen, reasons = ours.check_symbols(native_build.nm_tool(CLANG))
