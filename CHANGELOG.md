@@ -131,6 +131,8 @@ The latest setup includes the features below. Each dated entry records what chan
   inventory does.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
+- **Autobuild crash guard on 1.4.3:** the check that keeps the preview of a blueprint holding an actor, such as
+  Ganondorf, from crashing on 1.2.1 now covers the same code in 1.4.3 (`autobuild_guard`).
 - **Steady detail under load is now Steady resolution under load:** the old name and text said it kept model and texture
   detail, as the emulator mod it comes from does. It really empties the game's list of dynamic resolution steps, so the
   3D scene stays at full size, the same as *Dynamic resolution* off. The setting works as before; only its name and
