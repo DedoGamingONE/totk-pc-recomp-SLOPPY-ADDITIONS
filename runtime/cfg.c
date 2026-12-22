@@ -615,6 +615,9 @@ static const char *const known[] = {
     "QUICKSAVE",
     "QUICKSAVE_KEY",
     "QUICK_TRAVEL",
+    "RAGDOLL_KEY",
+    "RAGDOLL_PAD",
+    "RAGDOLL_SITES",
     "RDOC",
     "RDOC_DIR",
     "RDOC_DLL",
@@ -968,6 +971,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"HUD_TOGGLE_PAD", "input"},
     {"FIRST_PERSON_KEY", "input"},
     {"FIRST_PERSON_PAD", "input"},
+    {"RAGDOLL_KEY", "input"},
+    {"RAGDOLL_PAD", "input"},
     {"DOF_MEASURE_KEY", "input"},
     {"DOF_MEASURE_PAD", "input"},
     {"WORLD_LIGHT_KEY", "input"},
@@ -1485,6 +1490,8 @@ static const CfgMeta metas[] = {
     // or off (first_person); none by default
     {"FIRST_PERSON_KEY", "none", NULL, LIVE},
     {"FIRST_PERSON_PAD", "none", NULL, LIVE},
+    {"RAGDOLL_KEY", "none", NULL, LIVE},
+    {"RAGDOLL_PAD", "none", NULL, LIVE},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE},
     // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light
@@ -1779,6 +1786,7 @@ static const CfgMeta metas[] = {
     {"RT_ALPHA_CUT", "50", "0..100", LIVE},
     {"RT_MV", "1", "0|1", LIVE},
     {"UI_LAYOUT", "", NULL, LIVE},
+    {"RAGDOLL_SITES", "0", "0|1", LIVE},     // switched by ragdoll.c at the first press
     {"UI_LAYOUT_SITES", "0", "0|1", LIVE},   // switched by ui_layout.c while UI_LAYOUT moves a panel
     {"INV_CAM", "0", "0|1", LIVE},
     {"INV_CAM_TRANSITION_MS", "350", "0..2000", LIVE},

@@ -523,8 +523,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO] = "Texture filtering",
     [UI_MENU_ANISO_DESC] = "Anisotropic filtering of surface textures: ground, roads and walls seen at a shallow angle stay sharp into the distance instead of blurring. Game: the level the game asks for, as on the Switch.",
     [UI_MENU_ANISO_GAME] = "Game",
-    [UI_MENU_LOD_STEADY] = "Steady detail under load",
-    [UI_MENU_LOD_STEADY_DESC] = "Skips the game's setup for lowering model and texture detail when the frame rate drops, as the emulator mod Disable LOD Quality Reduction does. Game versions 1.1.0, 1.2.1 and 1.4.3. Leave it off on weak PCs: there this drop keeps the frame rate up.",
+    [UI_MENU_LOD_STEADY] = "Steady resolution under load",
+    [UI_MENU_LOD_STEADY_DESC] = "Keeps the 3D scene at full size: the game gets no steps for lowering its resolution when the graphics card is busy, the same result as Dynamic resolution off. Model and texture detail stay as they are. After the emulator mod Disable LOD Quality Reduction. Game versions 1.1.0, 1.2.1 and 1.4.3. Leave it off on weak PCs: there this drop keeps the frame rate up.",
     [UI_MENU_SHARPNESS] = "FSR 1 sharpness",
     [UI_MENU_SHARPNESS_DESC] = "Sharpening after AMD FSR 1 scales the picture to the window (Scaling to the window "
                                "above); 0 turns it off. The 3D scene upscalers (Image quality) have their own sharpness.",
@@ -1312,6 +1312,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
     [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
         "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
+    [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
+        "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_RAGDOLL_PAD] = "Ragdoll button",
+    [UI_MENU_RAGDOLL_PAD_DESC] = "Gamepad combo that makes Link go limp and tumble, as the key does. The game does not "
+        "see the combo's buttons while they are held together. Off by default.",
     [UI_MENU_FIRST_PERSON_PAD] = "First-person camera button",
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Gamepad combo that turns the first-person camera on or off, as the key above "
         "does. The game does not see the combo's buttons while they are held together. Off by default.",

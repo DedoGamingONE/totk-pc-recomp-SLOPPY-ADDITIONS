@@ -234,14 +234,14 @@ set pooloff  TOTK_POOL_OFFSET_PATCH 1
 site pooloff main ad43f0 93407f22 2a1903e2   # sxtw x2, w25 -> mov w2, w25 (SetStorage offset)
 site pooloff main ad440c 8b39c101 8b394101   # add x1, x8, w25, sxtw -> add x1, x8, w25, uxtw (packaged data source)
 
-# Load-dependent quality, after the emulator mod "Disable LOD Quality Reduction" (main-1.2.1.pchtxt), which turns a
+# Dynamic resolution steps, after the emulator mod "Disable LOD Quality Reduction" (main-1.2.1.pchtxt), which turns a
 # conditional branch into an unconditional one; the generator patches only plain instructions (recomp/gen.py, the
-# emitter's patch), so the site feeds the branch instead. The graphics settings setup (main+0xc7e9xx, it also reads the
-# FSR and FXAA switches) walks a
-# list at its +0x120 and passes three floats of each entry to virtual setters, which the mod describes as the drop of
-# model and texture detail when the frame rate falls; it skips all of it, to the epilogue, when the value it reads at
-# main+0xc7eb24 is above 8. Reading 9 there skips it as the mod does; w21 is not read again on that path (the epilogue
-# restores it).
+# emitter's patch), so the site feeds the branch instead. The mod's name is misleading: no model or texture detail is
+# involved. The setup (main+0xc7eabc) fills the list at +0x120 of the renderer's +0x9f0 object from the resolution
+# settings, one entry a step: load threshold, resolution scale, recovery load and the step's FSR and FXAA switches. The
+# dynamic resolution controller (main+0xcc26f4, set fixres) takes its scale from that list and 1.0 when it is empty.
+# The setup skips all of it, to the epilogue, when the number of steps it reads at main+0xc7eb24 is above 8. Reading 9
+# there skips it as the mod does; w21 is not read again on that path (the epilogue restores it).
 set steady   TOTK_LOD_STEADY     0
 site steady  main c7eb24 b9400815 52800135    # ldr w21, [x0, #8] -> mov w21, #9 (b.gt 0xc7ee4c taken)
 
@@ -1707,3 +1707,12 @@ set ui_layout TOTK_UI_LAYOUT_SITES 0
 site ui_layout main c9cc14 2a4a106a 94ea3c4b   # orr w10, w3, w10, lsr #4 -> bl page+0xd40
 site ui_layout main c9cc30 39416268 94ea3c48   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 4836c 97fffccc 951b8e7d   # bl matrix function -> bl page+0xd60
+
+# The ragdoll button (runtime/ragdoll.c), on 1.2.1 and 1.4.3. PICK is where the player's reaction selector, with
+# nothing to react to, loads its None child (a request loads the HugeHit one), SPEED and HEADING are in the enter of
+# that reaction, where the launch speeds and their direction are ready. PICK answers in w1 and moves it to w20 itself:
+# lifted C does not reload w20 after a plain call. The runtime switches the set on at the first press. Appended last so every set above keeps its number.
+set ragdoll TOTK_RAGDOLL_SITES 0
+site ragdoll main e473b8 39408274 @call:main+472be90 2a0103f4   # ldrb w20, [x19, #0x20] -> host call, mov w20, w1
+site ragdoll main 1d7453c aa1803e0 94a6de59   # mov x0, x24 -> bl page+0xea0
+site ragdoll main 1d74a4c 910003e1 94a6dd19   # mov x1, sp -> bl page+0xeb0
