@@ -1705,6 +1705,14 @@ site ui_layout main 5930f4 2a491069 94d53313   # orr w9, w3, w9, lsr #4 -> bl pa
 site ui_layout main 593110 39416268 94d53310   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 10d816c 97fffcf3 94a81efd   # bl matrix function -> bl page+0xd60
 
+# Autobuild preview of an actor build (issue #571), as in patches-v121.txt. 1.4.3 has 1.2.1's main+0xaefd34 inlined in
+# main+0x271190: for list entries that pass its object checks it ORs a bit into [[this + 0x28] + 0x880] (the load at
+# 0x271f48, the atomic write at 0x271fa8). The pointer can be null, which the same function tests at 0x2716a4, 0x2717ac
+# and 0x272188, but not here. With a null pointer the loop goes on to its next entry (0x271fc4), as for an entry with
+# nothing to flag. x23 is written again on both ways out of 0x271fc4 (0x271fc8, 0x271340) and the flags by its cmp.
+set autobuild TOTK_AUTOBUILD_GUARD 1
+site autobuild main 271f48 f9401677 f9401677 b40003f7   # ldr x23, [x19, #0x28] -> the same load; cbz x23, 0x271fc4
+
 # The ragdoll button (runtime/ragdoll.c), on 1.2.1 and 1.4.3. PICK is where the player's reaction selector, with
 # nothing to react to, loads its None child (a request loads the HugeHit one), SPEED and HEADING are in the enter of
 # that reaction, where the launch speeds and their direction are ready. The runtime switches the set on at the first
