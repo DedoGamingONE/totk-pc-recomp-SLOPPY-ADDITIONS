@@ -9,7 +9,7 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Problem reports** | | | | |
-| Problem recorder | [`problem_rec`](../../totk.ini.example#L1330) | on/off | 0 | Problem recorder: keeps the last 20 seconds of the picture (854x480, 15 frames a second) in memory, so a problem report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. |
+| Problem recorder | [`problem_rec`](../../totk.ini.example#L1330) | on/off | 0 | Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. |
 | **Scheduling** | | | | |
 | Virtual core preemption | [`async_preempt`](../../totk.ini.example#L73) | choice | 1 | Scheduling. |
 | Quick core hand-over | [`host_checkpoint`](../../totk.ini.example#L78) | on/off | 1 | With async_preempt on, a thread asked to give its virtual core to a better one gives it up as soon as it returns from a port function (graphics, memory, files) to game code, instead of at its next system call or interrupt; an interrupt that lands inside a port function is refused. |
