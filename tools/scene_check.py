@@ -17,7 +17,8 @@ The scene file (JSON):
   run_game     another checkout's tools/run_game.py whose profile and save backups to use (optional)
   turn         a command that takes "take <name>" and "give <name>" around every launch (optional)
   env, ini     environment and totk.ini lines of every run
-  quiet_load   the share of the processors other programs may use for a run's times to count (default 0.1)
+  quiet_load   the share of the processors other programs may use, on average until the time window ends, for a run's
+               times to count (default 0.15)
   mods         name -> {"ini": [...], "expect": <text the log must hold>, "reject": <text it must not hold>}
   scenes       name -> {"save": {version: save}, "script": [input lines], "env", "ini", "seconds", and the windows
                "time", "crit", "prof" [lo, hi] and "shots" [lo, hi, step]; "versions", "mods" limit where it runs;
@@ -45,7 +46,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 CELL = 10          # picture blocks of 10x10 pixels: averages out grass, particles and other fine motion
-MAX_ODD = 25       # a baseline whose unchanged runs differ by more odd blocks than this could not show a missing object
+MAX_ODD = 25       # a baseline whose unchanged runs differ by more lasting odd blocks than this could not show a missing object
 ODD = 25           # a block this many levels (of 255) away from every reference is odd
 PERF = re.compile(r'perf: frame (\d+): interval avg ([\d.]+) ms max ([\d.]+) ms.*?replay avg ([\d.]+) ms; ab \d+/(\d+); '
                   r'world (-?[\d.]+) s; main avg ([\d.]+) ms; workers avg ([\d.]+) ms')
@@ -81,36 +82,52 @@ def cpu_load(seconds=2.0):
 
 
 class OtherLoad(threading.Thread):
-    """Samples the share of the processors that programs other than the game use while it runs."""
+    """Measures the share of the processors that programs other than the game use, from the start of the world clock to the
+    end of the time window. The start of the game, the later measurements and the clean-up do not touch the times."""
 
-    def __init__(self, step=5.0):
+    def __init__(self, log, scene, step=1.0):
         super().__init__(daemon=True)
-        self.step, self.done, self.shares = step, threading.Event(), []
+        self.log, self.end, self.frames, self.step = log, scene['time'][1], scene.get('frames'), step
+        self.done, self.share = threading.Event(), 1.0   # 1: not measured, which counts as busy
+
+    def position(self):
+        """None before the world clock starts, then the world time (or frame) the log has reached."""
+        try:
+            text = self.log.read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            return None
+        if 'world clock starts' not in text:
+            return None
+        last = None
+        for last in PERF.finditer(text):
+            pass
+        return 0.0 if not last else float(last[1] if self.frames else last[6])
 
     def run(self):
-        handle = None
-        while handle is None and not self.done.wait(3):
-            out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq totk.exe', '/NH', '/FO', 'CSV'], capture_output=True,
-                                 text=True).stdout
-            if m := re.search(r'"totk\.exe","(\d+)"', out):
-                ctypes.windll.kernel32.OpenProcess.restype = ctypes.c_void_p
-                handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(m[1]))   # query only
+        while (at := self.position()) is None or at >= self.end:   # a log of an earlier run is gone before the start
+            if self.done.wait(self.step):
+                return
+        out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq totk.exe', '/NH', '/FO', 'CSV'], capture_output=True,
+                             text=True).stdout
+        if not (m := re.search(r'"totk\.exe","(\d+)"', out)):
+            return
+        ctypes.windll.kernel32.OpenProcess.restype = ctypes.c_void_p
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(m[1]))   # query only
         if not handle:
             return
+        first = system_times(), process_time(handle)
+        while not self.done.wait(self.step) and self.position() < self.end:
+            pass
         last = system_times(), process_time(handle)
-        while not self.done.wait(self.step):
-            now = system_times(), process_time(handle)
-            if now[1] is None:
-                break
-            busy, total = now[0][0] - last[0][0], now[0][1] - last[0][1]
-            self.shares.append(max(0.0, (busy - (now[1] - last[1])) / max(total, 1)))
-            last = now
         ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(handle))
+        if None not in (first[1], last[1]) and not self.done.is_set():
+            busy = last[0][0] - first[0][0] - (last[1] - first[1])
+            self.share = max(0.0, busy / max(last[0][1] - first[0][1], 1))
 
     def stop(self):
         self.done.set()
         self.join(timeout=10)
-        return max(self.shares, default=1.0)
+        return self.share
 
 
 def parse_log(text, scene, mods):
@@ -177,9 +194,9 @@ def blocks(path):
 
 
 def odd_blocks(a, refs):
-    """How many blocks of a picture look like that block in none of the reference pictures. Each block has its own nearest
+    """Which blocks of a picture look like that block in none of the reference pictures. Each block has its own nearest
     reference, so a cloud's shadow lying elsewhere in every run is normal once a run showed the spot lit and one shaded."""
-    return int((np.min([np.abs(a - r).max(2) for r in refs], 0) > ODD).sum())
+    return np.min([np.abs(a - r).max(2) for r in refs], 0) > ODD
 
 
 def picture_paths(folder):
@@ -247,7 +264,7 @@ def launch(cfg, build, key, version, mod, name, out):
     for k, v in env.items():
         cmd += ['--env', f'{k}={v}']
     ini = build / 'totk.ini'
-    limit = cfg.get('quiet_load', 0.1)
+    limit = cfg.get('quiet_load', 0.15)
     old = ini.read_bytes() if ini.exists() else None
     try:
         ini.write_text('\n'.join(cfg.get('ini', []) + mods.get('ini', []) + s.get('ini', [])) + '\n', encoding='utf-8')
@@ -256,7 +273,7 @@ def launch(cfg, build, key, version, mod, name, out):
             if load < limit:
                 break
             time.sleep(4)
-        started, others = time.time(), OtherLoad()
+        started, others = time.time(), OtherLoad(out / 'game.log', s)
         others.start()
         subprocess.run(cmd, stdout=subprocess.DEVNULL)
         during = others.stop()
@@ -290,25 +307,30 @@ def launch(cfg, build, key, version, mod, name, out):
 
 
 def odd_counts(folder, runs, still):
-    """Per picture of a run, its odd blocks against the pictures of other runs: all of them when the camera stands still,
-    else those of the same moment and its neighbours."""
+    """(per picture of a run the number of its odd blocks, the number of lasting ones). The references are all pictures of
+    the other runs when the camera stands still, else those of the same moment and its neighbours. With a still camera a
+    block is lasting when it is odd in at least four fifths of the pictures: a fault stays in place, drifting mist does not.
+    With a moving camera the median picture stands in for it."""
     got = []
     for i, p in enumerate(picture_paths(folder)):
         refs = [x for r in runs for x in (r if still else r[max(0, i - 1):i + 2])]
         if refs:
             got.append(odd_blocks(blocks(p), refs))
-    return got
+    counts = [int(g.sum()) for g in got]
+    if not got:
+        return counts, 0
+    return counts, int((np.mean(got, 0) >= 0.8).sum()) if still else statistics.median(counts)
 
 
 def make_baseline(results, folders, still):
     """Limits from repeated unchanged runs. The normal count is that of each run against the others."""
     refs = [[blocks(p) for p in picture_paths(f)] for f in folders]
     seen = [odd_counts(f, refs[:i] + refs[i + 1:], still) for i, f in enumerate(folders)]
-    if not all(seen):
+    if not all(counts for counts, _ in seen):
         raise SystemExit(f'no pictures to compare in {folders}')
-    b = {'runs': len(results), 'pictures': min(len(s) for s in seen), 'seen': seen, 'still': still, 'time': {},
-         'median_limit': max(5, 1.5 * max(statistics.median(s) for s in seen)),
-         'one_limit': max(15, 2 * max(max(s) for s in seen))}
+    b = {'runs': len(results), 'pictures': min(len(c) for c, _ in seen), 'seen': seen, 'still': still, 'time': {},
+         'lasting_limit': max(5, 1.5 * max(lasting for _, lasting in seen)),
+         'one_limit': max(15, 2 * max(max(c) for c, _ in seen))}
     timed = [r for r in results if r['quiet'] and 'interval' in r]
     b['quiet_runs'] = len(timed)
     for k in TIMES:
@@ -323,19 +345,21 @@ def make_baseline(results, folders, still):
 def judge(r, folder, base, refs):
     """The reasons this run fails against the baseline, and remarks that do not fail it."""
     fails, notes = list(r['bad']), []
-    got = r['odd_blocks'] = odd_counts(folder, refs, base['still'])
+    got, lasting = odd_counts(folder, refs, base['still'])
+    r['odd_blocks'], r['lasting'] = got, lasting
+    text = (f'odd blocks {got}, limit {base["one_limit"]:g}; {"lasting" if base["still"] else "median"} {lasting:g}, limit '
+            f'{base["lasting_limit"]:g}')
     if not got or len(got) < base['pictures']:
         fails.append(f'only {len(got)} of {base["pictures"]} baseline pictures could be compared')
-    elif statistics.median(got) > base['median_limit'] or max(got) > base['one_limit']:
-        fails.append(f'pictures differ: odd blocks {got}, median limit {base["median_limit"]:g}, limit for one picture '
-                     f'{base["one_limit"]:g}')
+    elif lasting > base['lasting_limit'] or max(got) > base['one_limit']:
+        fails.append('pictures differ: ' + text)
     elif max(got):
-        notes.append(f'odd blocks {got}, median limit {base["median_limit"]:g}, one picture {base["one_limit"]:g}')
+        notes.append(text)
     if not base['time']:
         notes.append('frame time not judged: the baseline has fewer than two quiet runs')
     elif not r['quiet']:
         notes.append(f'frame time not judged: other work ran on the machine (load before {r["cpu_before"]:.0%}, '
-                     f'at most {r["cpu_others"]:.0%} beside the game)')
+                     f'{r["cpu_others"]:.0%} beside the game)')
     else:
         for k, t in base['time'].items():
             if k in r and r[k] > t['limit']:
@@ -397,7 +421,7 @@ def main():
                 failed += 1
                 continue
             b = make_baseline(results, folders, cfg['scenes'][name].get('still', False))
-            if b['median_limit'] > MAX_ODD * 1.5:
+            if b['lasting_limit'] > MAX_ODD * 1.5:
                 print(f'{key}: NO BASELINE, unchanged runs differ too much: odd blocks {b["seen"]}', flush=True)
                 failed += 1
                 continue
@@ -407,7 +431,7 @@ def main():
                 shutil.copytree(f, store / f'ref{i + 1}')
             (store / 'baseline.json').write_text(json.dumps(b, indent=1), encoding='utf-8')
             print(f'{key}: baseline of {len(results)} runs ({b["quiet_runs"]} quiet); odd blocks {b["seen"]}, '
-                  f'limits {b["median_limit"]:g} median {b["one_limit"]:g} one; '
+                  f'limits {b["lasting_limit"]:g} lasting {b["one_limit"]:g} one; '
                   f'time {b["time"]}', flush=True)
         else:
             if not (store / 'baseline.json').exists():

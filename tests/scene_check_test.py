@@ -62,13 +62,26 @@ class SceneCheckTest(unittest.TestCase):
         lit = np.full((27, 48, 4), 200, np.float32)
         shaded, half = lit / 2, lit.copy()
         half[:, :20] /= 2
-        self.assertEqual(sc.odd_blocks(half, [lit, shaded]), 0)
-        self.assertEqual(sc.odd_blocks(half, [lit]), 27 * 20)
+        self.assertEqual(sc.odd_blocks(half, [lit, shaded]).sum(), 0)
+        self.assertEqual(sc.odd_blocks(half, [lit]).sum(), 27 * 20)
 
     def test_missing_object_fails_on_pictures(self):
         fails, _ = self.verdict(self.shots('new', 77, hole=True), result(log(10.1)))
         self.assertEqual(len(fails), 1)
         self.assertIn('pictures differ', fails[0])
+
+    def test_a_moving_change_is_not_lasting(self):
+        ref = [[sc.blocks(p) for p in sc.picture_paths(self.shots('ref', 5))]]
+        d = Path(self.tmp.name) / 'mist'
+        d.mkdir()
+        for i in range(5):
+            a = self.scene.copy()
+            a[100:150, 80 * i:80 * i + 80] = 255   # moves on by its own width
+            a[200:220, 100:130] = 0                # 6 blocks, always there
+            Image.fromarray(a.astype(np.uint8)).save(d / f'f{i}.png')
+        counts, lasting = sc.odd_counts(d, ref, True)
+        self.assertGreater(min(counts), 40)
+        self.assertEqual(lasting, 6)
 
     def test_nothing_to_compare_is_no_pass(self):
         empty = Path(self.tmp.name) / 'empty'
@@ -84,7 +97,7 @@ class SceneCheckTest(unittest.TestCase):
         busy = dict(result(log(11.5)), quiet=False)
         refs = [[sc.blocks(p) for p in sc.picture_paths(Path(self.tmp.name) / 'new')]]
         fails, notes = sc.judge(busy, Path(self.tmp.name) / 'new',
-                                {'pictures': 2, 'still': True, 'median_limit': 9, 'one_limit': 9, 'time': {'interval': {}}}, refs)
+                                {'pictures': 2, 'still': True, 'lasting_limit': 9, 'one_limit': 9, 'time': {'interval': {}}}, refs)
         self.assertEqual(fails, [])
         self.assertIn('not judged', notes[-1])
 
