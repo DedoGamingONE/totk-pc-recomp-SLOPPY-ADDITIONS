@@ -78,6 +78,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Compendium map positions match the game:** a place's coordinates, the ones under the mouse, *Copy coordinates* and
   the Hero's Path now read like the minimap. The height was about 106 too high and north and south were swapped.
   Reported by xthik806.
+- **Linux: the setup makes the no-cel-shading changes for ZGW's Zelda.** The AppImage carried only the Windows program
+  that writes the textures, so the step always failed with *Permission denied* and Zelda kept ZGW's own textures.
+  Install the new AppImage over your folder and the setup makes them. Reported by xthik806 and xxfireballxx.
 - **Zoom works in the Purah Pad camera with first person on:** the view no longer jumps back to the first-person width
   whenever the camera is held still, so zooming in and out works again and the zoom stays where you left it (1.2.1 and
   1.4.3).
