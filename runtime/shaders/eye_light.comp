@@ -1,6 +1,5 @@
 #version 450
-// Eye light (TOTK_EYE_LIGHT, vk_eyelight.c): a catchlight and a light floor for the eyes of characters, added in
-// place to the lit scene colour.
+// Eye light (TOTK_EYE_LIGHT, vk_eyelight.c): a catchlight and a light floor for the eyes of characters.
 //
 // Why a pass of its own: a character's eye is a nearly flat disc (its G-buffer normal varies by a few hundredths
 // across the whole eye), so a specular term from that normal lights the whole eye or none of it, and in the world the
@@ -9,37 +8,50 @@
 //
 // How an eye is found: G-buffer slot 0 holds, on a character (green 125 or 253), the material type in red, the number
 // the game's own composite selects its per-type draws by (measured on the ZGW player model: 8 cloth, 9 and 10 metals,
-// 11 hair, 12 skin, 13 the eyes). Hair and nails share the eyes' full smoothness, so the smoothness cannot tell them
-// apart; the type can.
+// 11 hair, 12 skin, 13 the eyes; special shaders such as Chuchu slime carry other types like 24). Hair and nails share
+// the eyes' full smoothness, so the smoothness cannot tell them apart; the type can.
 //
 // For each eye pixel:
 // - the opening's centre and half-sizes come from four marches along the rows and columns through the pixel (left and
 //   right, then up and down from the middle found, twice), each stopping where the eye ends;
-// - the light of the face comes from the skin just outside the opening (below, above and to both sides): the lit
-//   colour over the albedo there;
+// - the light of the face comes from diffuse non-metallic skin or cloth just outside the opening (below, above and to
+//   both sides), skipping hair, metals and glossy/custom surfaces such as slime so specular reflections over dark
+//   saturated albedos cannot blow up or shift the illuminant's hue. When no diffuse face surface surrounds the eye
+//   (for example a slime face or a metal helmet), the illuminant is measured across the eye's own bright sclera and
+//   iris instead;
 // - the floor: the pixel is at least its own albedo under that light, so the socket's occlusion and the lashes' shade
 //   do not dim the iris below the face around it;
 // - the catchlight: a round highlight up and to the left of the centre and a small one down and to the right, in the
 //   face's light times CATCH_GAIN, so it is bright by day and faint at night;
 // - the sky: a soft reflection that grows toward the top of the opening (cfg.z, 0 leaves it out).
 //
-// Only eye pixels are written, and the scene colour is read at the pixel itself and at pixels that are not eyes, so
-// the in-place update does not depend on the order the pixels run in.
+// This pass only reads the scene colour and appends updated eye pixels to a compact list; eye_light_apply.comp
+// scatters those pixels back into the scene colour, so reading other pixels of the same eye has no data race.
 
 layout(local_size_x = 8, local_size_y = 8) in;
 
-layout(binding = 0) uniform sampler2D u_depth;                   // linear depth, R32F: (view depth - near) / (far - near)
-layout(binding = 1) uniform sampler2D u_albedo;                  // G-buffer slot 1: albedo
-layout(binding = 2, r11f_g11f_b10f) uniform image2D u_scene;     // the lit scene colour, changed in place
-layout(binding = 3) uniform sampler2D u_class;                   // G-buffer slot 0: red the material type, green the class
+layout(binding = 0) uniform sampler2D u_depth;   // linear depth, R32F: (view depth - near) / (far - near)
+layout(binding = 1) uniform sampler2D u_albedo;  // G-buffer slot 1: albedo (.a holds metallic/SSS bits)
+layout(binding = 2) uniform sampler2D u_scene;   // the lit scene colour, read-only here
+layout(binding = 3) uniform sampler2D u_class;   // G-buffer slot 0: red the material type, green the class
 layout(binding = 4, std140) uniform U {
     vec4 size;     // xy: the scene's size, zw: one over it
     vec4 proj;     // x, y: the projection's scales, z: far (m), w: the near plane lin_z adds (m)
     vec4 cfg;      // x: the catchlight's strength, y: the floor's strength, z: the sky reflection's strength (1 = 100 %),
                    // w: debug view (1: eyes in magenta, 2: the centre found and the opening's half-sizes)
 } u;
+layout(binding = 5, std430) buffer OutBuf {
+    uint gx;       // indirect dispatch groupCountX for eye_light_apply.comp (local_size_x = 64)
+    uint gy;       // 1
+    uint gz;       // 1
+    uint count;    // emitted eye pixel count
+    uint data[];   // 3 uints per pixel: (y<<16)|x, packHalf2x16(rg), packHalf2x16(vec2(b, 0))
+} out_buf;
 
-const int EYE_TYPE = 13;
+const int CLOTH_TYPE = 8;
+const int SKIN_TYPE  = 12;
+const int EYE_TYPE   = 13;
+const uint MAX_EYE_PX = 262144u;
 // The widest half-opening searched (m) and how far in depth a pixel may lie from the eye pixel and still belong to
 // the same face (m)
 const float EYE_REACH = 0.07, EYE_DEPTH = 0.05, FACE_DEPTH = 0.08;
@@ -55,13 +67,17 @@ float lin_z(float d) { return d * (u.proj.z - u.proj.w) + u.proj.w; }
 
 bool inside(ivec2 p) { return p.x >= 0 && p.y >= 0 && p.x < int(u.size.x) && p.y < int(u.size.y); }
 
-// 0: not a character of this depth, 1: a character's other surface, 2: an eye
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+// 0: not a usable surface of this depth, 1: diffuse face surface (skin or cloth), 2: an eye
 int kind(ivec2 p, float z0, float tol) {
     if (!inside(p)) return 0;
     ivec2 c = ivec2(texelFetch(u_class, p, 0).rg * 255.0 + 0.5);
     if (c.g != 125 && c.g != 253) return 0;
     if (abs(lin_z(texelFetch(u_depth, p, 0).x) - z0) > tol) return 0;
-    return c.r == EYE_TYPE ? 2 : 1;
+    if (c.r == EYE_TYPE) return 2;
+    if (c.r == SKIN_TYPE || c.r == CLOTH_TYPE) return 1;
+    return 0;
 }
 
 // How far (pixels) the eye goes on from `from` along dir, at most maxr: coarse steps, then halving to the edge
@@ -80,16 +96,65 @@ float reach(vec2 from, vec2 dir, float maxr, float stp, float z0) {
     return lo;
 }
 
-float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// Estimate incident light at q from scene colour over albedo without letting a near-zero albedo channel blow up its
+// hue when specular light is present.
+bool sample_E(ivec2 q, float min_luma, bool reject_metal, out vec3 E_out, out float L_out, out float la_out) {
+    vec4 a4 = texelFetch(u_albedo, q, 0);
+    if (reject_metal && ((int(round(a4.a * 255.0)) & 248) != 0)) return false;
+    vec3 alb = clamp(a4.rgb, vec3(0.0), vec3(1.0));
+    float la = luma(alb);
+    if (la < min_luma) return false;
+    vec3 sc = max(texelFetch(u_scene, q, 0).rgb, vec3(0.0));
+    float L = luma(sc) / la;
+    vec3 trust = smoothstep(vec3(0.03), vec3(0.15), alb);
+    vec3 E = mix(vec3(L), sc / max(alb, vec3(0.06)), trust);
+    E_out = clamp(E, vec3(L * 0.4), vec3(L * 2.0));
+    L_out = L;
+    la_out = la;
+    return true;
+}
 
-// The face's light at p: the lit colour over the albedo, where p is a character's surface that is not an eye
-void face_light(vec2 p, float z0, float w, inout vec3 sum, inout float wsum) {
+void accum_tap(vec3 E_tap, float L_tap, float w, inout vec3 sum, inout float wsum, inout int n,
+               inout vec3 max_E, inout float max_L, inout float max_w) {
+    sum += w * E_tap;
+    wsum += w;
+    n++;
+    if (L_tap > max_L) {
+        max_L = L_tap;
+        max_E = E_tap;
+        max_w = w;
+    }
+}
+
+void face_light(vec2 p, float z0, float w, inout vec3 sum, inout float wsum, inout int n,
+                inout vec3 max_E, inout float max_L, inout float max_w) {
     ivec2 q = ivec2(floor(p));
     if (kind(q, z0, FACE_DEPTH) != 1) return;
-    vec3 alb = clamp(texelFetch(u_albedo, q, 0).rgb, vec3(0.0), vec3(1.0));
-    if (luma(alb) < 0.04) return;   // lashes and brows: too dark to divide by
-    sum += w * imageLoad(u_scene, q).rgb / max(alb, vec3(0.04));
-    wsum += w;
+    vec3 E_tap;
+    float L_tap, la;
+    if (!sample_E(q, 0.04, true, E_tap, L_tap, la)) return;
+    accum_tap(E_tap, L_tap, w, sum, wsum, n, max_E, max_L, max_w);
+}
+
+void eye_own_light(vec2 p, float z0, inout vec3 sum, inout float wsum, inout int n,
+                   inout vec3 max_E, inout float max_L, inout float max_w) {
+    ivec2 q = ivec2(floor(p));
+    if (kind(q, z0, EYE_DEPTH) != 2) return;
+    vec3 E_tap;
+    float L_tap, la;
+    if (!sample_E(q, 0.08, false, E_tap, L_tap, la)) return;
+    accum_tap(E_tap, L_tap, la, sum, wsum, n, max_E, max_L, max_w);
+}
+
+void emit(ivec2 px, vec3 col) {
+    uint idx = atomicAdd(out_buf.count, 1u);
+    if (idx >= MAX_EYE_PX) return;
+    if ((idx & 63u) == 0u) atomicAdd(out_buf.gx, 1u);
+    vec3 c = clamp(col, vec3(0.0), vec3(65000.0));
+    uint base = idx * 3u;
+    out_buf.data[base + 0u] = (uint(px.y) << 16) | uint(px.x);
+    out_buf.data[base + 1u] = packHalf2x16(c.rg);
+    out_buf.data[base + 2u] = packHalf2x16(vec2(c.b, 0.0));
 }
 
 void main() {
@@ -100,9 +165,9 @@ void main() {
     float d = texelFetch(u_depth, px, 0).x;
     if (d <= 0.0 || d >= 0.999) return;
     float z = lin_z(d);
-    vec3 base = imageLoad(u_scene, px).rgb;
+    vec3 base = max(texelFetch(u_scene, px, 0).rgb, vec3(0.0));
     if (u.cfg.w > 0.5 && u.cfg.w < 1.5) {
-        imageStore(u_scene, px, vec4(4.0, 0.0, 4.0, 1.0));
+        emit(px, vec3(4.0, 0.0, 4.0));
         return;
     }
 
@@ -123,21 +188,51 @@ void main() {
     c.y += 0.5 * (b - t);
     float ry = 0.5 * (t + b) + 0.5;
 
-    // the face's light from the skin around the opening; without any, from the pixel itself
-    vec3 esum = vec3(0.0);
-    float ewsum = 0.0;
-    face_light(c + vec2(0.0, ry * 1.7 + 2.0), z, 2.0, esum, ewsum);
-    face_light(c + vec2(0.0, ry * 2.4 + 3.0), z, 2.0, esum, ewsum);
-    face_light(c + vec2(0.0, -(ry * 2.0 + 3.0)), z, 1.0, esum, ewsum);
-    face_light(c + vec2(rx * 1.5 + 3.0, ry * 0.8), z, 1.0, esum, ewsum);
-    face_light(c + vec2(-(rx * 1.5 + 3.0), ry * 0.8), z, 1.0, esum, ewsum);
+    // 1. Face light from diffuse skin/cloth around the opening; drop the single brightest tap when at least three land
+    //    so one specular highlight on wet skin or the nose bridge cannot flash the eye.
+    vec3 esum = vec3(0.0), max_E = vec3(0.0);
+    float ewsum = 0.0, max_L = -1.0, max_w = 0.0;
+    int en = 0;
+    face_light(c + vec2(0.0, ry * 1.7 + 2.0), z, 2.0, esum, ewsum, en, max_E, max_L, max_w);
+    face_light(c + vec2(0.0, ry * 2.4 + 3.0), z, 2.0, esum, ewsum, en, max_E, max_L, max_w);
+    face_light(c + vec2(0.0, -(ry * 2.0 + 3.0)), z, 1.0, esum, ewsum, en, max_E, max_L, max_w);
+    face_light(c + vec2(rx * 1.5 + 3.0, ry * 0.8), z, 1.0, esum, ewsum, en, max_E, max_L, max_w);
+    face_light(c + vec2(-(rx * 1.5 + 3.0), ry * 0.8), z, 1.0, esum, ewsum, en, max_E, max_L, max_w);
+
+    // 2. No diffuse face surface around the eye (e.g. Chuchu slime face or metallic helmet): sample across the eye's
+    //    own bright sclera and iris so every pixel of the eye, including the dark pupil, shares one steady illuminant.
+    if (ewsum <= 0.0) {
+        max_L = -1.0; max_w = 0.0; max_E = vec3(0.0); en = 0;
+        eye_own_light(c + vec2(-0.72 * rx, 0.0), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c + vec2( 0.72 * rx, 0.0), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c + vec2(-0.50 * rx,  0.25 * ry), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c + vec2( 0.50 * rx,  0.25 * ry), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c + vec2(-0.45 * rx, -0.25 * ry), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c + vec2( 0.45 * rx, -0.25 * ry), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c + vec2(0.0,  0.45 * ry), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c + vec2(0.0, -0.45 * ry), z, esum, ewsum, en, max_E, max_L, max_w);
+        eye_own_light(c, z, esum, ewsum, en, max_E, max_L, max_w);
+    }
+    if (en >= 3 && ewsum > max_w) {
+        esum -= max_w * max_E;
+        ewsum -= max_w;
+    }
+
     vec3 alb = clamp(texelFetch(u_albedo, px, 0).rgb, vec3(0.0), vec3(1.0));
-    vec3 E = ewsum > 0.0 ? esum / ewsum : base / max(alb, vec3(0.15));
+    vec3 E;
+    if (ewsum > 0.0) {
+        E = esum / ewsum;
+    } else {
+        float la = max(luma(alb), 0.15);
+        float L = luma(base) / la;
+        vec3 trust = smoothstep(vec3(0.06), vec3(0.20), alb);
+        E = clamp(mix(vec3(L), base / max(alb, vec3(0.15)), trust), vec3(L * 0.4), vec3(L * 2.0));
+    }
     vec3 white = mix(vec3(luma(E)), E, 0.5);   // the highlights keep half the light's tint
 
     if (u.cfg.w > 1.5) {   // debug 2: the centre in green, the opening's size as red and blue
         float dc = length(p - c);
-        imageStore(u_scene, px, vec4(dc < 1.5 ? vec3(0.0, 6.0, 0.0) : vec3(rx / maxr, 0.0, ry / maxr) * 3.0, 1.0));
+        emit(px, dc < 1.5 ? vec3(0.0, 6.0, 0.0) : vec3(rx / maxr, 0.0, ry / maxr) * 3.0);
         return;
     }
 
@@ -160,5 +255,5 @@ void main() {
     vec3 catch_col = white * (CATCH_GAIN * u.cfg.x);
     col = mix(col, max(col, catch_col), clamp(a1 + a2, 0.0, 1.0));
 
-    imageStore(u_scene, px, vec4(col, 1.0));
+    emit(px, col);
 }
