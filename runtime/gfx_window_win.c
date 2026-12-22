@@ -109,10 +109,16 @@ static void toggle_fullscreen(HWND h) {
 // either value only, so a window resized by hand keeps its size when another setting changes.
 static char g_applied_size[32];
 static int g_applied_fs;
+static int g_last_fs = GFX_FS_BORDERLESS;   // fullscreen mode F11 returns to from windowed
+
+static const char *fs_setting(int mode) {   // the TOTK_FULLSCREEN value of a GFX_FS_*
+    return mode == GFX_FS_EXCLUSIVE ? "exclusive" : mode == GFX_FS_BORDERLESS ? "1" : "0";
+}
 
 static void note_applied(void) {
     snprintf(g_applied_size, sizeof g_applied_size, "%s", cfg_value("TOTK_WINDOW_SIZE"));
     g_applied_fs = cfg_fullscreen();
+    if (g_applied_fs != GFX_FS_WINDOWED) g_last_fs = g_applied_fs;
 }
 
 // Window thread: the window takes the size and fullscreen state of the settings when they changed. In fullscreen the
@@ -136,7 +142,8 @@ static void apply_settings(HWND h) {
             }
         }
     }
-    if (fs_changed && fs != is_fullscreen(h)) {
+    // Borderless and exclusive are the same window; the present side builds the swapchain again (window_settings_live)
+    if (fs_changed && (fs != GFX_FS_WINDOWED) != is_fullscreen(h)) {
         input_cursor_suspend(1);
         toggle_fullscreen(h);
         input_cursor_suspend(0);
@@ -212,7 +219,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             input_cursor_suspend(1);
             toggle_fullscreen(h);
             input_cursor_suspend(0);
-            cfg_set("TOTK_FULLSCREEN", is_fullscreen(h) ? "1" : "0");   // the menu shows it; the next start keeps it
+            cfg_set("TOTK_FULLSCREEN", is_fullscreen(h) ? fs_setting(g_last_fs) : "0");   // the menu shows it; the next start keeps it
             cfg_save();
             note_applied();   // what cfg_get reads now (the environment may still override it)
         }
@@ -221,7 +228,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         apply_settings(h);
         return 0;
     case WM_APP_FULLSCREEN:
-        if (cfg_fullscreen() && !is_fullscreen(h)) {
+        if (cfg_fullscreen() != GFX_FS_WINDOWED && !is_fullscreen(h)) {
             input_cursor_suspend(1);
             toggle_fullscreen(h);
             input_cursor_suspend(0);
@@ -337,7 +344,7 @@ static void window_main(void *arg) {
         if (!background) {
             // Pending before the raise: the activation it gets is the first WM_ACTIVATEAPP, which takes the fullscreen
             // setting; set after it, fullscreen waited for the next activation and the game started in a window
-            g_fs_pending = cfg_fullscreen();
+            g_fs_pending = cfg_fullscreen() != GFX_FS_WINDOWED;
             raise_window(g_hwnd);   // a frontend's player may have no way to reach a window left behind
             FLASHWINFO fw = {.cbSize = sizeof fw, .hwnd = g_hwnd, .dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG};
             FlashWindowEx(&fw);
@@ -389,6 +396,47 @@ void wsys_resize(int cw, int ch) {
     outer_size(g_hwnd, cw, ch, &ow, &oh);
     SetWindowPos(g_hwnd, NULL, 0, 0, ow, oh, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+
+typedef struct {
+    VkSurfaceFullScreenExclusiveInfoEXT fse;
+    VkSurfaceFullScreenExclusiveWin32InfoEXT win32;
+} FseChain;
+
+void *wsys_swapchain_pnext(void *buf, size_t cap, VkExtent2D ext, void *next) {
+    VkCtx *c = vk_ctx();
+    if (!c || !c->has_fs_exclusive || g_background || !is_fullscreen(g_hwnd) || cap < sizeof(FseChain)) return next;
+    MONITORINFO mi = {.cbSize = sizeof mi};
+    HMONITOR monitor = MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTOPRIMARY);
+    if (!GetMonitorInfoW(monitor, &mi) || (LONG)ext.width != mi.rcMonitor.right - mi.rcMonitor.left ||
+        (LONG)ext.height != mi.rcMonitor.bottom - mi.rcMonitor.top)
+        return next;
+    FseChain *ch = buf;
+    ch->win32 = (VkSurfaceFullScreenExclusiveWin32InfoEXT){
+        .sType = VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_WIN32_INFO_EXT, .pNext = next,
+        .hmonitor = monitor};
+    ch->fse = (VkSurfaceFullScreenExclusiveInfoEXT){
+        .sType = VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT, .pNext = &ch->win32,
+        .fullScreenExclusive = VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT};
+    return &ch->fse;
+}
+
+int wsys_fs_exclusive(VkDevice dev, VkSwapchainKHR sc, int take) {
+    if (!take) {
+        PFN_vkReleaseFullScreenExclusiveModeEXT release =
+            (PFN_vkReleaseFullScreenExclusiveModeEXT)vkGetDeviceProcAddr(dev, "vkReleaseFullScreenExclusiveModeEXT");
+        if (release) release(dev, sc);
+        rt_log("gfx: exclusive fullscreen given back");
+        return 0;
+    }
+    PFN_vkAcquireFullScreenExclusiveModeEXT acquire =
+        (PFN_vkAcquireFullScreenExclusiveModeEXT)vkGetDeviceProcAddr(dev, "vkAcquireFullScreenExclusiveModeEXT");
+    VkResult r = acquire ? acquire(dev, sc) : VK_ERROR_EXTENSION_NOT_PRESENT;
+    if (r == VK_SUCCESS) rt_log("gfx: exclusive fullscreen on");
+    else rt_log("gfx: exclusive fullscreen refused (%d), the window stays borderless", (int)r);
+    return r == VK_SUCCESS;
+}
+
+int wsys_exclusive_shown(void) { return 0; }
 
 void wsys_probe_focus(int in) { SendMessageW(g_hwnd, WM_ACTIVATEAPP, in ? TRUE : FALSE, 0); }
 

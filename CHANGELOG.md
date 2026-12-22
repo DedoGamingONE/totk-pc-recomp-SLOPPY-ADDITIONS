@@ -75,11 +75,35 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- DLSS and FSR below native (Quality, Balanced, Performance) are much sharper: the game's own FXAA no longer blurs
+  the picture before the upscaler gets it, and FXAA off now works in those modes too.
 - **Photo-Mode Depth of Field — smoother bokeh & 5 blur styles:** Rewrote the DoF pass as a 5-pass half-resolution
   CoC-weighted bokeh pipeline with mip-assisted concentric-ring gathering, removing the halftone/stipple grain on
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **Window mode:** *F1 › Graphics › Display* now offers Windowed, Borderless fullscreen and Exclusive fullscreen in
+  place of the Fullscreen switch, which was always borderless. Exclusive fullscreen (`fullscreen = exclusive`) takes
+  over the screen while the game is in front and gives it back on Alt+Tab; where the driver refuses, the window stays
+  borderless and the row says so. Existing `fullscreen = 0` and `1` settings keep their meaning.
+- **Cloth, hair and body physics at any frame rate (1.2.1 and 1.4.3, #262):** above 33 FPS the game's cloth solver now
+  always steps by 1/30 s, the step its cloth and ZGW's outfits and body are made for, and each frame shows the motion
+  between two steps. Before, ZGW's capes, shawls and body bounce grew stiffer, faster and more jittery with every
+  extra frame. No setting to turn on.
+
+- **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
+  for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost
+  (`free_autobuild`).
+- **Weapon durability slider:** under *F1 › Play › Gameplay & saves*, make weapons, bows and shields wear out up to
+  10 times slower. They still break, and 1x keeps the game's own wear (`durability_mult`).
+- **No more freeze during fast travel (1.2.1 and 1.4.3):** the picture no longer stands still for up to 0.8 seconds in
+  the loading screen of a fast travel or save load. The game used that time to tidy its texture and model memory, more
+  often the longer a session lasted; it now does one short step instead (`travel_freeze_fix`).
+- **Try on armor:** with this on under *F1 › Inventory+ › Armor*, Link in the inventory shows the piece under the
+  cursor, or the set picked in the set rows, in its own dye, before you equip it. Moving on or closing the inventory
+  brings your own outfit back. Off by default (`armor_preview`).
+- **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
+  slider for head, body and leg armor. Bows are framed by their full length.
 
 ## 1.7.3 — 2026-12-20
 

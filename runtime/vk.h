@@ -38,6 +38,8 @@ typedef struct VkCtx {
         has_astc_ldr,                       // textureCompressionASTC_LDR (enabled when reported)
         has_calibrated,                     // VK_KHR/EXT_calibrated_timestamps (GPU idle split in the perf line)
         has_hdr_metadata,                   // VK_EXT_hdr_metadata (vk_hdr.c vk_hdr_metadata)
+        has_surface_caps2,                  // VK_KHR_get_surface_capabilities2 (needed by VK_EXT_full_screen_exclusive)
+        has_fs_exclusive,                   // VK_EXT_full_screen_exclusive (Win32 exclusive/borderless swapchain control)
         has_nv_reflex,                      // VK_NV_low_latency2 (NVIDIA Reflex Low Latency)
         has_amd_antilag,                    // VK_AMD_anti_lag (AMD Anti-Lag 2)
         has_accel_struct,                   // VK_KHR_acceleration_structure (Tier 2 HWRT building block)

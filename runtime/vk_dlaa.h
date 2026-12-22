@@ -69,6 +69,7 @@ void vk_mvcheck_final(VkCommandBuffer cb, uint64_t fence, VkImage mv, VkImage ci
                       uint32_t layer, uint32_t w, uint32_t h, float jx, float jy);
 const char *vk_mvobj_frame_masks(void);   // vk_exec_draw.c: the last motion list, per position and changed banks
 void vk_mvcheck_output(VkCommandBuffer cb, VkImage out, uint32_t ow, uint32_t oh);   // after DLSS on a check frame
-// vk_exec_draw.c, once a draw's fragment shader is known: 1 skips the draw (the game's FXAA while TOTK_FXAA is 0, its
-// scaling draw when DLSS wrote the scaled picture).
-int vk_dlaa_skip_draw(VkExec *ex, const GfxShader *fs);
+// vk_pass.c's draw hook, once a draw's fragment shader is known: 1 skips the draw (the game's FXAA while TOTK_FXAA is
+// 0, its scaling draw when DLSS wrote the scaled picture). It may replace *fs: a copy in place of the game's FXAA at the
+// scene size while an upscaler scales the frame or TOTK_FXAA is 0.
+int vk_dlaa_skip_draw(VkExec *ex, const GfxShader **fs);

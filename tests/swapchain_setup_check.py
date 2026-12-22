@@ -25,7 +25,7 @@ typedef struct { int sType, image, viewType, format, subresourceRange[5]; } VkIm
 static int g_sc, g_sc_img[MAX_IMAGES], g_sc_view[MAX_IMAGES], g_render_done[MAX_IMAGES];
 static uint32_t g_sc_n;
 static const char *g_present_got;
-static int result, length, fail_at, calls, sems, views, destroyed;
+static int result, length, fail_at, calls, sems, views, destroyed, released;
 
 static int vkGetSwapchainImagesKHR(int device, int sc, uint32_t *n, int *img) {
     assert(sc && *n == MAX_IMAGES);
@@ -48,13 +48,15 @@ static void vkDestroySemaphore(int device, int sem, void *alloc) {
     --sems;
 }
 static void vkDestroyImageView(int device, int view, void *alloc) { assert(view > 0); --views; }
-static void vkDestroySwapchainKHR(int device, int sc, void *alloc) { assert(sc); destroyed++; }
+static void vkDestroySwapchainKHR(int device, int sc, void *alloc) { assert(sc && released == 1); destroyed++; }
+// Exclusive fullscreen goes back while the swapchain is still alive
+static void release_exclusive(VkCtx *c) { assert(g_sc && !destroyed); released++; }
 
 PRODUCTION
 
 static void check(int status, int count, int fail, int prefix) {
     VkCtx ctx = {1};
-    result = status; length = count; fail_at = fail; calls = destroyed = 0;
+    result = status; length = count; fail_at = fail; calls = destroyed = released = 0;
     g_sc = 1;
     int ok = setup_swapchain_images(&ctx, 42);
     assert(ok == (!status && count && !fail));

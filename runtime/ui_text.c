@@ -295,7 +295,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SAVE_FAILED] = "could not save settings",
     [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, game %s",
 
-    [UI_MENU_FULLSCREEN] = "Fullscreen", [UI_MENU_FULLSCREEN_DESC] = "Fills the screen with the game; F11 toggles it.",
+    [UI_MENU_FULLSCREEN] = "Fullscreen",
+    [UI_MENU_WINDOW_MODE] = "Window mode",
+    [UI_MENU_WINDOW_MODE_DESC] = "Windowed uses the window size below. Borderless fullscreen fills the screen and "
+                                 "switches to other windows quickly. Exclusive fullscreen takes over the screen, which "
+                                 "can help if borderless stutters or lags; it stays borderless where that is not "
+                                 "available. F11 switches between the window and fullscreen.",
+    [UI_MENU_WM_WINDOWED] = "Windowed",
+    [UI_MENU_WM_BORDERLESS] = "Borderless fullscreen",
+    [UI_MENU_WM_EXCLUSIVE] = "Exclusive fullscreen",
     [UI_MENU_WINDOW_SIZE] = "Window size", [UI_MENU_WINDOW_SIZE_DESC] = "Size of the game window when not fullscreen.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Custom",
     [UI_MENU_PRESENT] = "Presentation",
@@ -1557,6 +1565,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "Keep this on for expanded homes. Leave Ultrahand part unlimited on for large builds.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
+    [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
+    [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_CHEATS_NONE] = "No cheats for this game version. A mod's cheats are an Atmosphere cheat file in its "
                             "cheats folder, named after the game's build: mods\\<mod>\\cheats\\%s. Restart the game to "
                             "read them. For cheats that change the game's code, the game rebuilds itself at start (a "
@@ -2042,6 +2052,20 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                          "(default 10; 0 shows it only when you press L3 or Left Ctrl).",
     [UI_MENU_INV_CAM_AUTO] = "Show items at once",
     [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting or L3.",
+    [UI_MENU_INV_CAM_HEAD_ZOOM] = "Head armor zoom",
+    [UI_MENU_INV_CAM_BODY_ZOOM] = "Body armor zoom",
+    [UI_MENU_INV_CAM_LEGS_ZOOM] = "Leg armor zoom",
+    [UI_MENU_INV_CAM_ZOOM_DESC] = "The camera frames each armor piece by its own size. Higher moves closer, lower "
+                                  "moves back (default 100 %).",
+    [UI_MENU_INV_CAM_HEAD_HEIGHT] = "Head armor height",
+    [UI_MENU_INV_CAM_BODY_HEIGHT] = "Body armor height",
+    [UI_MENU_INV_CAM_LEGS_HEIGHT] = "Leg armor height",
+    [UI_MENU_INV_CAM_HEIGHT_DESC] = "Points the camera higher or lower than the middle of the piece, in centimetres "
+                                    "(default 0).",
+    [UI_MENU_ARMOR_PREVIEW] = "Try on armor",
+    [UI_MENU_ARMOR_PREVIEW_DESC] = "On the armor tab, Link in the inventory shows the piece under the cursor before you "
+                                   "equip it. In the set rows he shows the selected set or piece. Moving on or closing "
+                                   "the inventory brings your own outfit back. Nothing is equipped until you choose it.",
     [UI_MENU_TAB_INVENTORY] = "Inventory+",
     [UI_MENU_INVENTORY_PLUS] = "Inventory+",
     [UI_MENU_INVENTORY_PLUS_DESC] = "Every inventory option of the port in one place. Off: all of them are off and the "

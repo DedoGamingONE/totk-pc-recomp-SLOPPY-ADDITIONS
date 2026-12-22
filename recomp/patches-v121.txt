@@ -6,6 +6,7 @@
 set fps60    TOTK_FPS60          1
 set realtime TOTK_REALTIME       1
 set cloth    TOTK_CLOTH_REALTIME 1
+set clothstep TOTK_CLOTH_FIXED_STEP 1
 set bounce   TOTK_HIGHFPS_FIX    1
 set output   TOTK_PATCH_OUTPUT   0
 set scene    TOTK_PATCH_SCENE    0
@@ -57,6 +58,9 @@ site cloth main 8222f0 9401d7cf @page:x8 bd400104 1e240842 1e240863 9401d7cf   #
 # host hook (runtime/garments.c, page +0xb50) normalizes the garment links. The function (main+0x495280) is the 1.4.3
 # one instruction for instruction (167, same registers and offsets, same callees and strings).
 site cloth main 495368 39468668 @call:main+472bb50 39468668   # ldrb w8, [x19, #0x1a1]
+# The simulate operator's entry (Havok Cloth hclSimulateOperator, a one-word jump to its body): the host hook
+# (runtime/cloth_fixed.c, page +0xb60) runs the body at a fixed 1/30 s step whatever the frame rate.
+site clothstep main 48f828 14000002 150a70ce   # b body -> b main+472bb60
 
 # Trampolines (upstream 27c3b43): the slow-motion check compares time object +0x28 (30 / (ratio * time scale)) with
 # 100; compare +0x28 * +0x38 (30 / time scale) instead, the same value at 30 Hz and independent of the frame rate.
@@ -1378,6 +1382,17 @@ site ultrahand main af0dac 7100591f 7102051f   # safety valve
 site ultrahand main 1655a4c 7100591f 7102051f   # bind-point reject
 site ultrahand main 176fe80 7100591f 7102051f   # overflow walk
 
+# Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD): supplies missing blueprint parts with zero Zonaite cost, even with
+# 0 Zonaite in the pouch. ActorInfo+0x48 is AutoBuilderReplaceConsumption (cost per replaced part). Zeroing it at the
+# two HUD cost loops and the missing-part affordability check (subs w20, w20, w8; b.ge) marks every missing part
+# replaceable at 0 cost, and nopping PouchMgr::removeItem skips the deduction when spawning each replaced part.
+# Unrelated Zonaite shops/purchases do not run these sites. Off by default.
+set free_autobuild TOTK_FREE_AUTOBUILD 0
+site free_autobuild main d84a4c b9404808 2a1f03e8   # HUD initial cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main d84b08 b9404808 2a1f03e8   # HUD live cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 1752dc0 b9404808 2a1f03e8  # affordability check: ldr w8, [x0, #0x48] -> mov w8, wzr
+site free_autobuild main 174fef8 97d63680 d503201f  # spawn deduction: bl PouchMgr::removeItem -> nop
+
 # ---- Native cheats, second tranche (M5, docs/cheats-native.md): the M5 effects of the 1.2.1 cheat file. A multi-value
 # switch has one set per value; the runtime (runtime/native_cheats.c) switches the selected one and the others off, so
 # two variants cannot be on together. The TOTK_CHEAT_<EFFECT>_<VALUE> switches are internal to the generated code; the
@@ -1672,3 +1687,13 @@ site shutter main 1f9ad68 bd400100 bd400100 1e26000c 5280002a 72a7f00a 4a0a0189 
 #   fmov s2, #1.0; fsub s1, s2, s1; movi d4, #0; fmaxnm s1, s1, s4; fminnm s1, s1, s2; fmul s1, s1, s1;
 #   mov w11, #0x3d851eb8 (0.065); fmov s4, w11; fmul s1, s1, s4; fmadd s1, s0, s1, s0;
 #   fmov w11, s1; and w11, w11, w9; bic w12, w12, w9; orr w11, w11, w12; fmov s0, w11
+
+# Freeze of up to 0.8 s in fast travels and save loads. Before the new area comes in, a node of the game's own tree
+# (main+0xad3770) has the resource heap compacted: main+0xad37c8 moves textures and models together and stops when
+# nothing is left to move or when its time limit, 800 ms in w2, is over. It returns at once while the heap has fewer
+# than two free blocks, so not every load has it. The thread that runs it is the main thread or one the main thread
+# waits for, so no frame is made meanwhile. With a limit of 0 every phase still makes one step (its clock is read after
+# the step) and the function ends the way it does when the time is over. The routine that moves the blocks
+# (main+0xad3b68) has callers outside this function, which are unchanged.
+set travelfreeze TOTK_TRAVEL_FREEZE_FIX 1
+site travelfreeze main ad3798 52806402 52800002   # mov w2, #800 -> mov w2, #0 (time limit in ms)
