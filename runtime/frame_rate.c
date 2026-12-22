@@ -108,6 +108,7 @@ void frame_step_init(void) {
         step_store(realtime_step ? (float)STEP_FIRST_S : 1.f / 30.f);
     }
     if ((rt_game_version == 143 || rt_game_version == 121) && cloth >= 0) garment_init(step_word);
+    cloth_fixed_init();
     frame_limit_live();   // TOTK_FPS_LIMIT decides the set fps60 from the start
     rt_log("frame rate: present interval %s, %s", rt_patch_enabled(fps60) ? "1..3 (above 30 fps)" : "2..3 (shipping 30 fps)",
            realtime_step ? "real-time step (5-frame average of display intervals, at most 1/15 s)" : "whole-vsync steps");
