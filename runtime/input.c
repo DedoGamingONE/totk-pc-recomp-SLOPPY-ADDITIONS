@@ -25,6 +25,7 @@
 #include "input.h"
 #include "armor_sets.h"
 #include "inv_cam.h"
+#include "ui_layout.h"
 #include "first_person.h"
 #include "input_map.h"
 #include "input_wsys.h"
@@ -1946,6 +1947,7 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     poll_merged(buttons, lx, ly, rx, ry);
     // While quick load drives the game's load menu the pointer leaves it alone and the game gets only its presses
     if (!gamepad_only() && !g_block && !g_menu && !quicksave_busy()) menu_cursor_poll(buttons);
+    ui_layout_frame();
     if (!g_block && !g_menu) descend_input(buttons);   // a left-stick click while Ascend aims switches it up / down
     // A quick load under way goes on while the settings menu or a text entry opens: the held picture ends with it
     if ((quicksave_busy() || (!g_block && !g_menu)) && quicksave_poll(buttons, lx, ly, rx, ry)) return;

@@ -1441,6 +1441,11 @@
 # inv_cam_legs_zoom = 100
 # inv_cam_legs_height = 0
 
+# Layout of the game's own menus (game 1.2.1 and 1.4.3): the name of a preset, a file <name>.txt in the folder layouts
+# of the save profile, that moves and resizes panels such as the inventory's item grid. Empty: the game's own layout.
+# Applies immediately. Default: empty.
+# ui_layout =
+
 # Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). Restart required.
 # Back up saves before using 128 rooms. Keep enabled when loading an expanded home.
 # dream_home = 0

@@ -43,6 +43,8 @@ static int g_font_bad;
 #include "menu_palette.h"   // the menu's custom colour palette (a C header, its own guards)
 #include "ui/amiibo_page.h"
 #include "ui/autobuild_page.h"
+#include "ui/layout_edit.h"
+#include "ui_layout.h"
 #include "ui/binds_page.h"
 #include "ui/menu_bg.h"
 #include "ui/menu_search.h"
@@ -899,6 +901,17 @@ static void test_apply_sets(uint64_t frame) {
             int slot = n ? atoi(n + 1) - 1 : -1;
             rt_log("menu: test hook: view %s %s", t.value,
                    (strncmp(t.value, "save", 4) ? freecam_view_go(slot) : freecam_view_save(slot)) ? "done" : "refused");
+        }
+        else if (!strcmp(t.key, "TOTK_LAYOUT_TEST")) {
+            // the layout editor without a hand on the mouse: open, pos:<x>:<y> (fractions of the window), down, up,
+            // save:<name>, close
+            float x = 0, y = 0;
+            if (!strcmp(t.value, "open")) set_open(1), layout_edit_start();
+            else if (!strcmp(t.value, "close")) set_open(0);
+            else if (!strncmp(t.value, "save:", 5)) layout_edit_save(t.value + 5);
+            else if (sscanf(t.value, "pos:%f:%f", &x, &y) == 2)
+                menu_event_mouse_pos(x * ImGui::GetIO().DisplaySize.x, y * ImGui::GetIO().DisplaySize.y);
+            else menu_event_mouse_button(0, !strcmp(t.value, "down"));
         }
         else if (!strcmp(t.key, "TOTK_PROF_PIN")) menu_prof_pin_baseline();
         else if (!strcmp(t.key, "TOTK_PROF_CSV")) menu_prof_export_csv();
@@ -4287,6 +4300,14 @@ static void tab_inventory(float scale) {
         opt_slider("TOTK_INV_CAM_LEGS_ZOOM", UI_MENU_INV_CAM_LEGS_ZOOM, 50, 200, UI_MENU_INV_CAM_ZOOM_DESC, 5, "%.0f %%");
         opt_slider("TOTK_INV_CAM_LEGS_HEIGHT", UI_MENU_INV_CAM_LEGS_HEIGHT, -40, 40, UI_MENU_INV_CAM_HEIGHT_DESC, 1, "%.0f cm");
     }
+    if (ui_layout_available()) {
+        opt_group(UI_MENU_GRP_UI_LAYOUT);
+        const char *vals[LAYOUT_EDIT_NAMES], *names[LAYOUT_EDIT_NAMES];
+        int n = layout_edit_names(vals, names, LAYOUT_EDIT_NAMES);
+        if (opt_choice_list("TOTK_UI_LAYOUT", UI_MENU_UI_LAYOUT, vals, names, n, UI_MENU_UI_LAYOUT_DESC))
+            layout_edit_chosen();
+        if (opt_button("##ui_layout_edit", UI_MENU_UI_LAYOUT_EDIT, UI_MENU_UI_LAYOUT_EDIT_DESC)) layout_edit_start();
+    }
     opt_group(UI_MENU_GRP_QUICK_SELECT);
     opt_toggle("TOTK_DURABILITY_NUMBERS", UI_MENU_DURABILITY_NUMBERS, UI_MENU_DURABILITY_NUMBERS_DESC);
     opt_toggle("TOTK_FAST_QUICK_MENU", UI_MENU_FAST_QUICK_MENU, UI_MENU_FAST_QUICK_MENU_DESC);
@@ -6434,6 +6455,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
                    !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live()) {
+            layout_edit_stop();
             return 0;
         }
     }
@@ -6501,8 +6523,13 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
     int folders_wait = open ? folders_tick(false) : 0;   // before the rows, whose notes it sets
-    if (open) menu_bg_frame(t);   // the background draw list: under every window
-    if (open) layout_menu(t->width, t->height, scale);
+    if (!open) layout_edit_stop();
+    if (open && layout_edit_on()) {   // the layout editor in the menu's place: the game's own menu stays in full view
+        if (!layout_edit_frame(scale)) set_open(0);
+    } else if (open) {
+        menu_bg_frame(t);   // the background draw list: under every window
+        layout_menu(t->width, t->height, scale);
+    }
     guides_draw(t, scale);   // under the other overlays
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);

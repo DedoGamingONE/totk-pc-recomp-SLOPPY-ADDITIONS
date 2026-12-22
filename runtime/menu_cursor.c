@@ -812,6 +812,84 @@ unsigned menu_ui_open_mask(const char *const *names, unsigned n) {
     return sm ? match_open_layouts(sm, names, n, NULL) : 0;
 }
 
+// The pane of that name in the first screen with that layout, open or not; 0 when there is none.
+uint64_t menu_ui_pane(const char *layout, const char *name) {
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    if (!sm) return 0;
+    int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
+    uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1)) continue;
+        char nm[48];
+        screen_layout_name(scr, nm, sizeof nm);
+        if (strcmp(nm, layout)) continue;
+        uint64_t lyt = guest_u64(scr + EUI_SCR_LAYOUT);
+        uint64_t root = guest_ptr_ok(lyt, UI2D_LYT_ROOT + 8) ? guest_u64(lyt + UI2D_LYT_ROOT) : 0;
+        return root ? find_pane_by_name(root, name, 0) : 0;
+    }
+    return 0;
+}
+
+// Grows box (NDC) by every pane under this one that shows something. Only panes without children draw a panel's
+// pictures and texts; N_ panes group others and their size means nothing. C_ panes are the source of a picture made
+// elsewhere, placed around its own middle, and P_Deco pictures are faint patterns that reach far beyond the panel.
+// *budget: panes left to look at.
+static void grow_shown_box(uint64_t pane, const ScreenXform *xf, float box[4], int depth, int *budget) {
+    if (depth > 16 || --*budget < 0 || !guest_ptr_ok(pane, UI2D_PANE_NAME + UI2D_PANE_NAME_LEN)) return;
+    const char *name = (const char *)(uintptr_t)(pane + UI2D_PANE_NAME);
+    if (!memcmp(name, "C_", 2) || !memcmp(name, "P_Deco", 6)) return;
+    uint8_t flags = guest_u8(pane + UI2D_PANE_FLAGS);
+    uint64_t head = pane + UI2D_PANE_CHILDREN, link = guest_u64(head);
+    int alpha = guest_u8(pane + UI2D_PANE_ALPHA);
+    if (!(flags & 1u) || (!alpha && (link == head || flags & 2u))) return;
+    if (link == head) {
+        if (!memcmp(name, "N_", 2)) return;
+        PaneBox b = pane_get_box(pane);
+        float x0, y0, x1, y1;
+        if (!(b.hw > 0) || !(b.hh > 0) || !project_to_ndc(xf, b.cx - b.hw, b.cy - b.hh, &x0, &y0) ||
+            !project_to_ndc(xf, b.cx + b.hw, b.cy + b.hh, &x1, &y1))
+            return;
+        if (x1 <= -1 || x0 >= 1 || y1 <= -1 || y0 >= 1) return;   // the list's other pages wait beside the picture
+        box[0] = fminf(box[0], x0), box[1] = fminf(box[1], y0), box[2] = fmaxf(box[2], x1), box[3] = fmaxf(box[3], y1);
+        return;
+    }
+    for (int seen = 0; link != head && seen < 512; link = guest_u64(link), seen++) {
+        if (!guest_ptr_ok(link, 16)) return;
+        grow_shown_box(link - UI2D_PANE_LINK, xf, box, depth + 1, budget);
+    }
+}
+
+int menu_ui_panel_place(const char *layout, const char *name, float box[4], float unit[2], float origin[2]) {
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr(), scr = sm ? find_open_screen(sm, layout) : 0;
+    uint64_t pane = scr ? menu_ui_pane(layout, name) : 0;
+    if (!pane || !pane_is_visible(pane)) return 0;
+    ScreenXform xf = read_screen_xform(scr);
+    if (!xf.valid) {   // plain layout space, centre origin
+        float lw = 1920, lh = 1080;
+        screen_layout_dims(scr, &lw, &lh);
+        memset(&xf, 0, sizeof xf);
+        xf.view[0] = xf.view[5] = xf.view[10] = xf.proj[15] = 1;
+        xf.proj[0] = 2 / lw, xf.proj[5] = 2 / lh;
+    }
+    float b[4] = {2, 2, -2, -2}, up[2] = {1, 1}, at[2], to[2];
+    int budget = 6000;
+    grow_shown_box(pane, &xf, b, 0, &budget);
+    if (b[0] >= b[2] || b[1] >= b[3]) return 0;
+    uint64_t parent = guest_u64(pane + UI2D_PANE_PARENT);
+    if (guest_ptr_ok(parent, UI2D_PANE_GLB_MTX + 0x30))
+        up[0] = guest_f32(parent + UI2D_PANE_GLB_MTX), up[1] = guest_f32(parent + UI2D_PANE_GLB_MTX + 0x14);
+    float x = guest_f32(pane + UI2D_PANE_GLB_MTX + 0x0c), y = guest_f32(pane + UI2D_PANE_GLB_MTX + 0x1c);
+    if (!project_to_ndc(&xf, x, y, &at[0], &at[1]) || !project_to_ndc(&xf, x + up[0], y + up[1], &to[0], &to[1])) return 0;
+    box[0] = (b[0] + 1) / 2, box[1] = (1 - b[3]) / 2, box[2] = (b[2] + 1) / 2, box[3] = (1 - b[1]) / 2;
+    unit[0] = (to[0] - at[0]) / 2, unit[1] = (at[1] - to[1]) / 2;
+    origin[0] = (at[0] + 1) / 2, origin[1] = (1 - at[1]) / 2;
+    return 1;
+}
+
 int menu_ui_open(const char *layout) {
     return (int)menu_ui_open_mask(&layout, 1);
 }
