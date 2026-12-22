@@ -104,6 +104,7 @@ static int naliases;
 static uint64_t rtld_base, rtld_size, rtld_text_end, rtld_data_off;
 static uint64_t pool_base;
 static int running;   // a plugin's init runs: svcs and imports are counted
+static const RtLoaded *init_of;   // the plugin whose init runs; QueryMemory hides the others from it (query_hook)
 static int play;      // plugins_start: a refused SVC fails the plugin instead of ending the process
 static char failed[256];   // play: why the running init was refused
 static uint64_t svc_count[0x80], info_count[19], info_65001;   // [ZGW] 19: GetInfo 18 (the program id) counted too
@@ -149,6 +150,18 @@ static void query_hook(uint64_t a, RtMemoryInfo *r) {
         else
             *r = (RtMemoryInfo){.base = rtld_base + rtld_data_off, .size = rtld_size - rtld_data_off,
                                 .state = ST_CODEDATA, .perm = PERM_RW};
+        return;
+    }
+    // Another plugin of the build: not there for this init. The build holds the plugins of every mod in the folder, also
+    // of those switched off, which a Switch would not have loaded. ZGW searches every read-only region but its own for
+    // UltraCam's strings, and a ZGW plugin holds those strings itself: with a second ZGW in the mods folder (an unpacked
+    // one beside its .tkcl, one of them off) it took the other one for UltraCam and left out its heap growth, and the
+    // game ran short of texture memory. The service run records each plugin on its own (TOTK_PLUGIN_ONLY), so what an
+    // init sees must not depend on the others.
+    for (int i = 0; init_of && i < ldr_count(); i++) {
+        const RtLoaded *m = ldr_module(i);
+        if (!m->plugin || m == init_of || a - m->base >= m->size) continue;
+        *r = (RtMemoryInfo){.base = m->base, .size = m->size, .state = ST_INACCESSIBLE};
         return;
     }
     uint64_t lo = r->base, hi = r->base + r->size;
@@ -558,11 +571,13 @@ void plugin_init_run(Cpu *c, const RtLoaded *sdk) {
         if (!m->init) refuse("a plugin without DT_INIT");
         rt_log("plugin-init: ENTER %s DT_INIT at %#llx (%llu init_array entries)", m->name, (unsigned long long)m->init,
                (unsigned long long)(m->init_array_size / 8));
+        init_of = m;
         running = 1;
         rt_trace |= RT_TRACE_PLUGIN;
         rt_call(c, m->init, 0);
         rt_trace &= ~(unsigned)RT_TRACE_PLUGIN;
         running = 0;
+        init_of = NULL;
         rt_log("plugin-init: %s DT_INIT returned", m->name);
     }
     write_record(NULL);
@@ -821,11 +836,13 @@ int plugins_start(Cpu *c, const RtLoaded *sdk) {
         rt_log("plugins: ENTER %s DT_INIT at %#llx", m->name, (unsigned long long)m->init);
         failed[0] = 0;
         int first_alias = naliases;
+        init_of = m;
         running = 1;
         rt_trace |= RT_TRACE_PLUGIN;
         rt_call(c, m->init, 0);
         rt_trace &= ~(unsigned)RT_TRACE_PLUGIN;
         running = 0;
+        init_of = NULL;
         if (failed[0]) snprintf(why[i], sizeof why[i], "its init asked for what the port does not serve: %s", failed);
         check_writes(i, first_alias, why[i], sizeof why[i]);
         char hex[65];

@@ -1329,12 +1329,24 @@ void mods_scan(void) {
     plat_xchg32(&start_known, 1);   // start_order/start_enabled are final: mods_zgw_on may read them from any thread
 }
 
+// Whether a mod's name is ZGW's: "ZGW", alone or with something after it ("ZGW-1.0.8.tkcl", "ZGW 1.0.8").
+int mods_zgw_name(const char *name) {
+    return !strncasecmp(name, "ZGW", 3) && !isalnum((unsigned char)name[3]);
+}
+
 int mods_zgw_on(void) {
-    // The start's list, not the menu's edits since: those take effect at the next start. A ZGW folder decides; a
-    // build without one (ZGW merged into one archive) goes by the ZGW heap policy compiled into its plugins.
-    if (plat_add32(&start_known, 0))
-        for (int i = 0; i < nmods; i++)
-            if (!strcasecmp(start_order[i], "ZGW")) return start_enabled[i];
+    // The start's list, not the menu's edits since: those take effect at the next start. The mods named ZGW decide, one
+    // switched on being enough (an unpacked ZGW may lie switched off beside its archive); a build without one (ZGW
+    // merged into one archive) goes by the ZGW heap policy compiled into its plugins.
+    if (plat_add32(&start_known, 0)) {
+        int named = 0;
+        for (int i = 0; i < nmods; i++) {
+            if (!mods_zgw_name(start_order[i])) continue;
+            if (start_enabled[i]) return 1;
+            named = 1;
+        }
+        if (named) return 0;
+    }
     return plugins_has_zgw_heap();
 }
 

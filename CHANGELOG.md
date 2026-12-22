@@ -80,6 +80,10 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **A second ZGW in the mods folder no longer switches off ZGW's memory growth.** With `ZGW-1.0.8.tkcl` on and an unpacked
+  `ZGW` folder beside it (even switched off), ZGW took the other copy for UltraCam and left the game's memory for textures
+  and menus at its normal size, which its own files can fill. The benchmark report and Discord status also show ZGW again
+  in that case.
 
 ## 1.7.3 — 2026-12-20
 
