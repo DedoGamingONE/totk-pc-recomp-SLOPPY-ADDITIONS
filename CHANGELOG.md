@@ -111,8 +111,8 @@ The latest setup includes the features below. Each dated entry records what chan
   Soap-Bubble / Swirl (`dof_style`).
 - **A second ZGW in the mods folder no longer switches off ZGW's memory growth.** With `ZGW-1.0.8.tkcl` on and an unpacked
   `ZGW` folder beside it (even switched off), ZGW took the other copy for UltraCam and left the game's memory for textures
-  and menus at its normal size, which its own files can fill. The benchmark report and Discord status also show ZGW again
-  in that case.
+  and menus at its normal size, which its own files can fill. The game then started one panic Blood Moon after another.
+  The benchmark report and Discord status also show ZGW again in that case.
 - **Problem reports carry the sound:** with *Problem recorder* on, the video in a Ctrl+F8 report now has the game's
   sound. The log also says when the game stops feeding the sound output or starts no new sound for 30 seconds, to
   track down reports of sound that dies or loops until a restart.
