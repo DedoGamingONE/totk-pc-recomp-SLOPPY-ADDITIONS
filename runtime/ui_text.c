@@ -523,8 +523,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO] = "Texture filtering",
     [UI_MENU_ANISO_DESC] = "Anisotropic filtering of surface textures: ground, roads and walls seen at a shallow angle stay sharp into the distance instead of blurring. Game: the level the game asks for, as on the Switch.",
     [UI_MENU_ANISO_GAME] = "Game",
-    [UI_MENU_LOD_STEADY] = "Steady detail under load",
-    [UI_MENU_LOD_STEADY_DESC] = "Skips the game's setup for lowering model and texture detail when the frame rate drops, as the emulator mod Disable LOD Quality Reduction does. Game versions 1.1.0, 1.2.1 and 1.4.3. Leave it off on weak PCs: there this drop keeps the frame rate up.",
+    [UI_MENU_LOD_STEADY] = "Steady resolution under load",
+    [UI_MENU_LOD_STEADY_DESC] = "Keeps the 3D scene at full size: the game gets no steps for lowering its resolution when the graphics card is busy, the same result as Dynamic resolution off. Model and texture detail stay as they are. After the emulator mod Disable LOD Quality Reduction. Game versions 1.1.0, 1.2.1 and 1.4.3. Leave it off on weak PCs: there this drop keeps the frame rate up.",
     [UI_MENU_SHARPNESS] = "FSR 1 sharpness",
     [UI_MENU_SHARPNESS_DESC] = "Sharpening after AMD FSR 1 scales the picture to the window (Scaling to the window "
                                "above); 0 turns it off. The 3D scene upscalers (Image quality) have their own sharpness.",

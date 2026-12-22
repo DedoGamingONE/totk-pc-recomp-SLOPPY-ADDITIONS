@@ -591,9 +591,9 @@ const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO] = "纹理过滤",
     [UI_MENU_ANISO_DESC] = "表面纹理的各向异性过滤：以小角度看到的地面、道路和墙壁在远处依然清晰，而不会模糊。游戏：使用游戏请求的级别，与 Switch 上相同。",
     [UI_MENU_ANISO_GAME] = "游戏",
-    [UI_MENU_LOD_STEADY] = "负载下保持细节",
-    [UI_MENU_LOD_STEADY_DESC] = "跳过游戏在帧率下降时降低模型和纹理细节的设置，与模拟器模组 Disable LOD Quality "
-                                "Reduction 的作用相同。仅适用于游戏版本 1.1.0、1.2.1 和 1.4.3。低配电脑请勿开启：在那里正是这种降低维持了帧率。",
+    [UI_MENU_LOD_STEADY] = "负载下保持分辨率",
+    [UI_MENU_LOD_STEADY_DESC] = "让 3D 场景保持完整尺寸：显卡繁忙时，游戏没有可用来降低分辨率的档位，效果与关闭动态分辨率相同。模型和纹理细节不变。参照模拟器模组 Disable LOD Quality "
+                                "Reduction。适用于游戏版本 1.1.0、1.2.1 和 1.4.3。低配电脑请勿开启：在那里正是这种降低维持了帧率。",
     [UI_MENU_HDR_GROUP] = "HDR",
     [UI_MENU_HDR] = "HDR 输出",
     [UI_MENU_HDR_DESC] = "在 HDR 显示器上呈现明亮的高光。需要在 Windows 中开启 HDR（“使用 HDR”）或使用带色彩管理的 Wayland 合成器；否则画面保持 SDR。重启后生效。HDR "
@@ -2626,8 +2626,9 @@ const char *const text_zh_hant[UI_TEXT_COUNT] = {
     [UI_MENU_LOD_BIAS_DESC] = "為遊戲中的每個紋理採樣器新增了 Mip 偏差，疊加在遊戲本身的偏差之上：負值會選擇更清晰（細節更豐富）的 Mip 層級，因此地面、牆壁和遠處的表面會保持清晰，但可能會出現閃爍現象；正值會使它們變得柔和。偏差值限制在 GPU 的最大值。如果設定為 0，則會使用遊戲本身的偏差值。",
     [UI_MENU_LOD_GUARD] = "守衛 LOD",
     [UI_MENU_LOD_GUARD_DESC] = "為了避免物件在錯誤的位置閃爍，或是畫面中出現平面化的遠距離場景，系統會等待遊戲完成重新編寫細節程度資料，然後再由 GPU 讀取這些資料。",
-    [UI_MENU_LOD_STEADY] = "在負載下保持細緻的表現",
-    [UI_MENU_LOD_STEADY_DESC] = "當遊戲畫面幀數下降時，此設定會跳過遊戲的初始設定，以降低模型和紋理的細節程度，就像「Disable LOD Quality Reduction」這個模擬器模組一樣。適用於遊戲版本 1.1.0、1.2.1 和 1.4.3。在效能較差的電腦上，建議關閉此設定，以維持較高的幀數。",
+    [UI_MENU_LOD_STEADY] = "負載下保持解析度",
+    [UI_MENU_LOD_STEADY_DESC] = "讓 3D 場景保持完整尺寸：顯示卡忙碌時，遊戲沒有可用來降低解析度的級別，效果與關閉動態解析度相同。模型和紋理細節不變。參照模擬器模組 Disable LOD Quality "
+                                "Reduction。適用於遊戲版本 1.1.0、1.2.1 和 1.4.3。效能較差的電腦請勿開啟：在那裡正是這種降低維持了幀數。",
     [UI_MENU_LSTICK_DEADZONE] = "左搖桿的死區",
     [UI_MENU_MAP_CLICK] = "在地圖上點擊滑鼠左鍵",
     [UI_MENU_MAP_CLICK_DESC] = "在《普拉帕德》地圖上，按下左鍵時，游標會點擊地圖上的「A」按鈕，而不是預設的按鈕（預設為「Y」）。遊戲選單中需要啟用「滑鼠」功能（遊戲版本 1.4.3）。",
@@ -3990,9 +3991,10 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO] = "テクスチャフィルタリング",
     [UI_MENU_ANISO_DESC] = "表面テクスチャの異方性フィルタリングです。浅い角度で見た地面、道、壁がぼやけずに遠くまでくっきりします。「ゲーム」は Switch と同じく、ゲームが求めるレベルです。",
     [UI_MENU_ANISO_GAME] = "ゲーム",
-    [UI_MENU_LOD_STEADY] = "負荷時も詳細度を維持",
-    [UI_MENU_LOD_STEADY_DESC] = "フレームレートが下がったときにモデルとテクスチャの詳細度を下げるゲームの仕組みを飛ばします。エミュレーター用 Mod の Disable LOD Quality "
-                                "Reduction と同じ動作です。ゲームのバージョン 1.1.0、1.2.1、1.4.3。性能の低い PC ではオフのままにしてください: "
+    [UI_MENU_LOD_STEADY] = "負荷時も解像度を維持",
+    [UI_MENU_LOD_STEADY_DESC] = "3D シーンをフルサイズに保ちます。GPU "
+                                "の負荷が高いときに解像度を下げる段階をゲームに渡さないため、動的解像度をオフにしたときと同じ結果になります。モデルとテクスチャの詳細度は変わりません。エミュレーター用 Mod の Disable "
+                                "LOD Quality Reduction に基づきます。ゲームのバージョン 1.1.0、1.2.1、1.4.3。性能の低い PC ではオフのままにしてください: "
                                 "そこではこの低下がフレームレートを保っています。",
     [UI_MENU_SHARPNESS] = "FSR 1 シャープネス",
     [UI_MENU_SHARPNESS_DESC] = "AMD FSR 1で画像をウィンドウサイズに合わせて拡大した後に行われるシャープネス処理。（上の「ウィンドウへのスケーリング」）。値は0でオフにできます。3Dシーンのアップスケーラー（画質）には、それぞれ独自のシャープネス設定があります。",
@@ -6046,9 +6048,10 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO_DESC] = "표면 텍스처의 비등방성 필터링입니다. 비스듬히 보이는 땅, 길, 벽이 흐려지지 않고 먼 곳까지 선명하게 유지됩니다. '게임'은 Switch처럼 게임이 요청하는 "
                            "수준입니다.",
     [UI_MENU_ANISO_GAME] = "게임",
-    [UI_MENU_LOD_STEADY] = "부하 시에도 세부 유지",
-    [UI_MENU_LOD_STEADY_DESC] = "프레임 속도가 떨어질 때 모델과 텍스처의 세부를 낮추는 게임 설정을 건너뜁니다. 에뮬레이터 모드 Disable LOD Quality Reduction과 "
-                                "같은 효과입니다. 게임 버전 1.1.0, 1.2.1, 1.4.3 전용입니다. 성능이 낮은 PC에서는 끄세요. 그런 PC에서는 이 저하가 프레임 속도를 유지해 줍니다.",
+    [UI_MENU_LOD_STEADY] = "부하 시에도 해상도 유지",
+    [UI_MENU_LOD_STEADY_DESC] = "3D 장면을 전체 크기로 유지합니다. 그래픽 카드가 바쁠 때 해상도를 낮추는 단계를 게임에 넘기지 않으므로 동적 해상도를 끈 것과 결과가 같습니다. 모델과 텍스처의 세부는 바뀌지 "
+                                "않습니다. 에뮬레이터 모드 Disable LOD Quality Reduction을 따랐습니다. 게임 버전 1.1.0, 1.2.1, 1.4.3. 성능이 낮은 PC에서는 끄세요. "
+                                "그런 PC에서는 이 저하가 프레임 속도를 유지해 줍니다.",
     [UI_MENU_SHARPNESS] = "FSR 1 선명도",
     [UI_MENU_SHARPNESS_DESC] = "AMD FSR 1이 이미지를 창 크기에 맞게 조정(위의 '창에 맞춘 스케일링')한 후 선명도를 조절합니다. 0으로 설정하면 기능을 끕니다. 3D 장면 업스케일러(화질)는 자체 선명도 설정을 가지고 있습니다.",
     [UI_MENU_COLOR] = "색상",
@@ -8085,8 +8088,11 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO] = "Lọc họa tiết",
     [UI_MENU_ANISO_DESC] = "Lọc dị hướng cho họa tiết bề mặt: nền đất, đường và tường nhìn ở góc thấp vẫn sắc nét ở xa thay vì bị nhòe. Theo game: mức game yêu cầu, như trên Switch.",
     [UI_MENU_ANISO_GAME] = "Theo game",
-    [UI_MENU_LOD_STEADY] = "Giữ chi tiết ổn định khi tải nặng",
-    [UI_MENU_LOD_STEADY_DESC] = "Bỏ qua cơ chế của game hạ chi tiết mô hình và họa tiết khi tốc độ khung hình tụt, giống mod giả lập Disable LOD Quality Reduction. Game phiên bản 1.1.0, 1.2.1 và 1.4.3. Nên tắt trên PC yếu: ở đó việc hạ này giữ tốc độ khung hình.",
+    [UI_MENU_LOD_STEADY] = "Giữ độ phân giải khi tải nặng",
+    [UI_MENU_LOD_STEADY_DESC] = "Giữ cảnh 3D ở kích thước đầy đủ: game không nhận các mức hạ độ phân giải khi card đồ họa bận, kết "
+                                "quả giống như tắt độ phân giải động. Chi tiết mô hình và họa tiết không đổi. Theo mod giả lập "
+                                "Disable LOD Quality Reduction. Game phiên bản 1.1.0, 1.2.1 và 1.4.3. Nên tắt trên PC yếu: ở đó việc "
+                                "hạ này giữ tốc độ khung hình.",
     [UI_MENU_SHARPNESS] = "Độ sắc nét FSR 1",
     [UI_MENU_SHARPNESS_DESC] = "Điều chỉnh độ sắc nét sau khi AMD FSR 1 điều chỉnh kích thước hình ảnh cho phù hợp với cửa sổ (mục co giãn theo cửa sổ ở trên); giá trị 0 sẽ tắt tính năng này. Các bộ tăng độ phân giải cho cảnh 3D (chất lượng hình ảnh) có các cài đặt độ sắc nét riêng.",
     [UI_MENU_COLOR] = "Màu sắc",

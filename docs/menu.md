@@ -90,7 +90,7 @@ scale and Dynamic resolution. **Anti-aliasing** opens with what MSAA costs, beca
 can halve a frame rate: at 3840x2160 it was measured at **8.5 ms of a 20.7 ms frame**, 56 % of everything the custom
 stack adds, and 8x with supersampled shading took the same scene from 52.3 to 33.6 fps. Then game FXAA, SMAA, hardware
 MSAA and its shading mode, and **Supersampling** (the downscale filter). **Textures and distance:** Texture filtering,
-LOD bias, Draw distance (off, 1.20×, 1.35×, 1.50×; restart), Grass range, Steady detail under load.
+LOD bias, Draw distance (off, 1.20×, 1.35×, 1.50×; restart), Grass range, Steady resolution under load.
 
 **Dynamic resolution** normally lets the game lower the scene resolution under load. While DLSS, FSR 3.1
 or FSR 4 upscales the scene, the game keeps it at 100% of the selected input size even if the switch is on.

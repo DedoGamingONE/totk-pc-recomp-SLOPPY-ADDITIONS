@@ -14,7 +14,8 @@ set scene    TOTK_PATCH_SCENE    0
 set shadow   TOTK_PATCH_SHADOW   0
 set cascade  TOTK_PATCH_CASCADE  0
 set grass    TOTK_PATCH_GRASS    0
-# Load-dependent quality (patches-v121.txt, set steady). The graphics settings setup (main+0x5868c4) inlines the
+# Dynamic resolution steps (patches-v121.txt, set steady; here the list is at +0x150 and the controller, main+0x584300,
+# walks it at main+0x584748). The graphics settings setup (main+0x5868c4) inlines the
 # three getters 1.2.1 calls: the value 1.2.1 reads at
 # main+0xc7eb24 is the ldr w10, [x10, #0x38] at main+0x58692c, and the getters' slow paths (main+0x586bc8, 0x586c18,
 # 0x586f44) come back before the compare. So the site is the compare, which every path reaches: w10 = 9 skips the
@@ -1704,3 +1705,11 @@ set ui_layout TOTK_UI_LAYOUT_SITES 0
 site ui_layout main 5930f4 2a491069 94d53313   # orr w9, w3, w9, lsr #4 -> bl page+0xd40
 site ui_layout main 593110 39416268 94d53310   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 10d816c 97fffcf3 94a81efd   # bl matrix function -> bl page+0xd60
+
+# Autobuild preview of an actor build (issue #571), as in patches-v121.txt. 1.4.3 has 1.2.1's main+0xaefd34 inlined in
+# main+0x271190: for list entries that pass its object checks it ORs a bit into [[this + 0x28] + 0x880] (the load at
+# 0x271f48, the atomic write at 0x271fa8). The pointer can be null, which the same function tests at 0x2716a4, 0x2717ac
+# and 0x272188, but not here. With a null pointer the loop goes on to its next entry (0x271fc4), as for an entry with
+# nothing to flag. x23 is written again on both ways out of 0x271fc4 (0x271fc8, 0x271340) and the flags by its cmp.
+set autobuild TOTK_AUTOBUILD_GUARD 1
+site autobuild main 271f48 f9401677 f9401677 b40003f7   # ldr x23, [x19, #0x28] -> the same load; cbz x23, 0x271fc4
