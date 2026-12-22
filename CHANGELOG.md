@@ -75,6 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Compendium map positions match the game:** a place's coordinates, the ones under the mouse, *Copy coordinates* and
+  the Hero's Path now read like the minimap. The height was about 106 too high and north and south were swapped.
+  Reported by xthik806.
 - **Zoom works in the Purah Pad camera with first person on:** the view no longer jumps back to the first-person width
   whenever the camera is held still, so zooming in and out works again and the zoom stays where you left it (1.2.1 and
   1.4.3).
@@ -84,6 +87,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Ragdoll button** (Keybinds tab): a key or gamepad combo of your choice makes Link go limp and tumble the way he
   was moving. It does no damage by itself, though a fall still hurts, and he gets up on his own. Game 1.2.1 and
   1.4.3, off until you pick a button. Suggested by Lulu.
+- **Actor spawner (Cheats tab, Spawn):** spawn enemies, weapons, bows, shields, food, materials, Zonai devices,
+  animals, armor and objects in front of Link, picked by the names the game shows. Enemies can get a weapon, shield,
+  bow and a fuse on the weapon; a spawned weapon takes a fuse. Insert repeats the last spawn, *Take
+  away spawned actors* removes them, and *Actor name* spawns any actor typed by name. The setup makes the list from
+  your game files. Game 1.2.1 and 1.4.3. ([docs/spawner.md](docs/spawner.md))
 - **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
   tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
   save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the
@@ -109,6 +117,9 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **TKMM merges work as they are:** put TKMM's export in its own folder in `mods`, also when TKMM splits it into
+  `RomfsLiteEX` parts, as it does with ZGW. The setup joins the parts at the next start and leaves out UltraCam and
+  WiiXLaunch. ZGW no longer has to be a separate `.tkcl` or go through the converter.
 - **A second ZGW in the mods folder no longer switches off ZGW's memory growth.** With `ZGW-1.0.8.tkcl` on and an unpacked
   `ZGW` folder beside it (even switched off), ZGW took the other copy for UltraCam and left the game's memory for textures
   and menus at its normal size, which its own files can fill. The game then started one panic Blood Moon after another.

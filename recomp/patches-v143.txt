@@ -1724,6 +1724,33 @@ site ragdoll main 884034 39408261 94c96f97   # ldrb w1, [x19, #0x20] -> bl page+
 site ragdoll main 23ff5dc aa1803e0 945b8231   # mov x0, x24 -> bl page+0xea0
 site ragdoll main 23ffb90 910003e1 945b80c8   # mov x1, sp -> bl page+0xeb0
 
+# Texture allocator size classes. The 30 rows at main+0xccd344 cover sizes below 16 GiB.
+# Class 30 would overwrite the fields after the table. Use row 29, bin 31 for larger
+# blocks in the search, insert and inlined removals. Keep the actual 64-bit sizes for
+# fitting and splitting. Form min(size, 2^34-1) without changing NZCV: shift the high
+# bits down, negate and sign extend to a mask, OR into the size and keep 34 bits.
+# Search keeps its request in x22 and uses x12 for the class only (dead until 0x2efb2c).
+set texclass TOTK_TEXCLASS_PATCH 1
+site texclass main 2efae8 dac012c8 d362fec8 cb0803e8 935efd08 aa0802cc 9240858c dac01188
+site texclass main 2f01d8 dac0114b d362fd4b cb0b03eb 935efd6b aa0b014a 9240854a dac0114b
+site texclass main 2f0484 dac01128 d362fd28 cb0803e8 935efd08 aa080129 92408529 dac01128
+site texclass main 2f07f0 dac01128 d362fd28 cb0803e8 935efd08 aa080129 92408529 dac01128
+site texclass main 2f0bb8 dac0114b d362fd4b cb0b03eb 935efd6b aa0b014a 9240854a dac0114b
+site texclass main 2f0d34 dac01128 d362fd28 cb0803e8 935efd08 aa080129 92408529 dac01128
+site texclass main 2f0e80 dac01149 d362fd49 cb0903e9 935efd29 aa09014a 9240854a dac01149
+site texclass main 2f11b8 dac01149 d362fd49 cb0903e9 935efd29 aa09014a 9240854a dac01149
+site texclass main ccd6c8 dac01109 d362fd09 cb0903e9 935efd29 aa090108 92408508 dac01109
+site texclass main 2efb0c ca160129 ca0c0129
+
+# Texture pool placement inside TextureHeap, as in patches-v121.txt: main+0xccc3d8 is its main+0xeb2994. Here the
+# streaming manager links its texture objects by signed 32-bit offsets in 8-byte units (main+0x582e58), a reach of
+# +-16 GiB, which a TextureHeap grown to 16 GiB passes while the objects lie behind the pool. The runtime switches the
+# set off unless the growth is past 6400 MiB (runtime/resolution.c texplace_on). Appended last so every set above keeps
+# its number.
+set texplace TOTK_TEXPLACE_PATCH 1
+site texplace main ccc418 aa1f03e0 a941aeaa 8b0b0140 d2a0300a 8b0a0000   # mov x0, xzr -> ldp x10, x11, [x21, #0x18]; add x0, x10, x11; movz x10, #0x180, lsl #16; add x0, x0, x10 (+24 MiB)
+site texplace main ccc498 b9400102 b9400102 4b0203e2                    # ldr w2, [x8] -> + neg w2, w2 (allocate NVN pool from top of TextureHeap)
+
 # Rupee and Poe popups on 1.4.3: the same two calls (of main+0x3ef9a4 here), in main+0x3eaf4c and main+0x2163f04, whose
 # code and registers match 1.2.1. Appended last so every set above keeps its number.
 set hide_rupee_popup TOTK_HIDE_RUPEE_POPUP 0

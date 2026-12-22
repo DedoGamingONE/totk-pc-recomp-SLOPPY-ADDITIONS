@@ -190,6 +190,8 @@ static const char *problem_name(ModProblem p) {
     case MOD_EXEFS_OTHER: return "its ExeFS patches are for another game version";
     case MOD_BAD_NAME: return "its folder name holds '|', which the order list uses; rename the folder";
     case MOD_MERGE_LATER: return "archive waits for a mod merge; the whole mod stays off until merged";
+    case MOD_PARTS_LATER:
+        return "TKMM's split export (RomfsLiteEX) waits for the setup, which joins its parts; the whole mod stays off";
     case MOD_PACKED: return "a packed archive; unpack it into its own folder in the mods folder";
     default: return "ok";
     }
@@ -440,6 +442,18 @@ static int exefs_check(ModInfo *m, const char *path) {
     return w.unsupported || at.unsupported;
 }
 
+// 1 when the mod at path holds TKMM's split export, or a join of it that was stopped (installer/romfslite.py PARTS_NAMES,
+// JOINING). TKMM writes a big merge such as ZGW as RomfsLiteEX/TKMM001, TKMM002, ... for the Switch plugins that read it.
+static int split_export(const char *path) {
+    static const char *const names[] = {"RomfsLiteEX", "RomfsliteEX", "romfs.joining"};
+    char at[2048];
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+        find_root(path, names[i], at, sizeof at);
+        if (at[0]) return 1;
+    }
+    return 0;
+}
+
 // One mod folder, .tkcl archive or packed archive of the scan. A .zip, .7z or .rar dropped into mods is not read
 // (the port has no unpacker); it gets a row of its own (MOD_PACKED, nothing in it used) so the Mods tab can say to
 // unpack it, where it would otherwise be left out without a word.
@@ -481,6 +495,14 @@ static int scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     find_root(path, "romfs", m->romfs, sizeof m->romfs);
     if (!m->romfs[0]) find_root(path, "RomFS", m->romfs, sizeof m->romfs);   // HDPacks' spelling, where case counts
     if (!m->romfs[0]) find_root(path, "romfslite", m->romfs, sizeof m->romfs);
+    if (split_export(path)) {
+        // Kept off as a whole, a romfs folder beside the parts included: it is an older export or half of the mod.
+        m->romfs[0] = 0;
+        m->kind = MOD_ROMFS;
+        m->problem = strchr(m->name, '|') ? MOD_BAD_NAME : MOD_PARTS_LATER;
+        nmods++;
+        return 1;
+    }
     find_root(path, "exefs", m->exefs, sizeof m->exefs);
     find_root(path, "cheats", m->cheats, sizeof m->cheats);
     if (m->romfs[0] && has_file(m->romfs)) m->kind |= MOD_ROMFS;
@@ -1854,9 +1876,14 @@ int mods_exefs_pending(uint32_t *key) {
 }
 
 int mods_merge_pending(uint32_t *key) {
-    if (!merged_pending_count) return 0;
-    *key = (*key ^ merged_pending_key) * 0x01000193u;
-    return merged_pending_count;
+    int n = merged_pending_count;
+    if (n) *key = (*key ^ merged_pending_key) * 0x01000193u;
+    for (int i = 0; i < nmods; i++) {   // the setup removes rebuild.skip once joined, so the name is key enough
+        if (!start_enabled[i] || mods[i].problem != MOD_PARTS_LATER) continue;
+        *key = (*key ^ fnv(mods[i].name, strlen(mods[i].name))) * 0x01000193u;
+        n++;
+    }
+    return n;
 }
 
 const char *mods_merged_romfs(void) { return merged_romfs_path; }

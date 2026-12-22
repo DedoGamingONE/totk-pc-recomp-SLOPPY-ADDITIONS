@@ -202,6 +202,27 @@ The desktop build keeps the installation path in `recomp-install.txt` beside its
 while TKMM is closed to switch installs. Keep local edits outside `mods\TKMM-Recomp` because each successful
 export replaces the previous export. The exporter refuses to overwrite a folder without its ownership marker.
 
+### TKMM merges in parts (RomfsLiteEX)
+
+For a big profile, such as one with ZGW, TKMM writes the merged game files as `RomfsLiteEX\TKMM001`, `TKMM002`, … instead
+of one `romfs` folder. Put that export into a folder of its own in `mods`, with its `exefs` and `cheats`:
+
+```
+mods\
+  My TKMM merge\
+    RomfsLiteEX\
+    exefs\
+```
+
+The setup joins the parts into `romfs` at the next start, before anything else reads the mod, then builds the mod's code
+in as usual. The files are moved, not copied, so this takes seconds and no extra disk space. The export in `mods` changes:
+keep TKMM's own copy, or export again. UltraCam and WiiXLaunch, which TKMM adds to such an export and the port cannot run,
+go to a `switch-only` folder in the mod. ZGW can be part of the merge; it needs no `.tkcl` of its own.
+
+To update, export again into the same folder: the new parts replace the `romfs` the setup made from the old ones. A merge
+is made for one game update, so pick yours in TKMM. Do not link `RomfsLiteEX` to a folder elsewhere: the setup refuses to
+move files out of a linked folder.
+
 ### Archive load order
 
 The merge follows the Mods tab order: when two archives change the same game file, the same bytes of game data or the
@@ -396,8 +417,7 @@ overridden at startup. See Mods for the other mod's name. Leave **Extra texture 
 On 1.1.0, the game stores texture offsets in 32 bits. To keep the pool below 4 GiB, the port limits the increase to
 3584 MiB, or 3072 MiB in a build with a recognised ZGW heap policy. ZGW scales the heap by another 13%. On 1.2.1 the
 `pool64` patch set (on by default; the environment variable `TOTK_POOL64_PATCH=0` turns it off) widens those offsets to 64 bits as 1.4.3 has them, and fixes the
-texture memory allocator's size classes for blocks of 4 GiB and more. The increase can then reach 6400 MiB: the
-allocator links its free blocks within 8 GiB. With it off, 1.2.1 keeps the 1.1.0 limit. The limit applies
+texture memory allocator's size classes for blocks of 4 GiB and more. With the patch off, 1.2.1 keeps the 1.1.0 limit. The limit applies
 to both the pack and the manual setting, even with ZGW switched off in that build. If the game
 stalls or textures appear magenta, disable the pack and restart. If the menu is unavailable, close the game and
 move the pack folder out of mods.
@@ -407,12 +427,13 @@ stream into must grow. Such a pack grows it in its own `System/HeapSize/Product.
 the emulators' 8 GB memory option. The port reads that file at startup, applies the limits above and grows the game's
 memory pool by up to twice the applied increase. It serves the game's own heap table with the new sizes (the log says
 `resolution: mod <name> ships a HeapDef with TextureHeap ...`). Nothing needs to be set. For a pack without such a file
-that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 6400 MiB).
+that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 16384 MiB on 1.2.1 and 1.4.3). Set only what the
+pack needs: at 16384 with the 4K pack the game used about 22 GB of RAM and reserved about 43 GB of RAM and page file.
 
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
-(set it back to 0), or game 1.2.1's limit (6400 MiB, or 4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
+(set it back to 0), or game 1.2.1's limit (4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of
@@ -433,6 +454,7 @@ keeps its textures at a quarter of the size.
 | Its plugin stays off this time: it started differently from the build. | The plugin redirected other instructions at this start than in the rebuild, for example after the mod was updated in place. | Nothing: the next start runs the rebuild. |
 | This mod patches the game code (exefs) in a way the port cannot apply. | The patch changes code in a form the port cannot build, or bytes the port cannot change at start. The reason follows on the row. | The whole mod stays off. **Use <mod> without its code** under its row leaves that patch file out and uses the rest of the mod. |
 | This .tkcl mod archive has not been merged yet (or the mod list changed). | The setup has not merged the archive yet: its first start, a changed set or order of enabled archives, or `mods_merge = off`. | The setup merges it on the next start; with `mods_merge = off`, set it to `auto` under `[mods]` in `totk.ini`. |
+| TKMM exported this mod in parts (RomfsLiteEX). | The setup has not joined the parts yet, or the last try was stopped. | Start the game again, or use **Rebuild the game now** (see [TKMM merges in parts](#tkmm-merges-in-parts-romfsliteex)). |
 | The folder name contains \|. | The mod list uses `\|` between names. | Rename the folder (or the `.tkcl` file). |
 
 A mod never stops the game from starting. Whatever the port cannot use is left out and shown on the Mods tab.

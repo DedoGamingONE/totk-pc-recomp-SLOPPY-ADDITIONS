@@ -1946,6 +1946,14 @@ static void index_folder(char *dir, size_t cap) {
     else strcpy(dir, ".");
 }
 
+// A file the setup writes into the install, next to romfs-index.bin (the spawner's spawn-list.tsv); empty when the path
+// does not fit.
+void romfs_install_file(const char *name, char *out, size_t cap) {
+    char dir[2048];
+    index_folder(dir, sizeof dir);
+    if (snprintf(out, cap, "%s/%s", dir, name) >= (int)cap) out[0] = 0;
+}
+
 // 1 when the folder overlay_init takes for <prefix> at w x h (shaped_name) has a manifest next to romfs-index.bin.
 static int shaped_folder_ready(const char *prefix, unsigned w, unsigned h, int fallback) {
     char dir[2100], name[128];

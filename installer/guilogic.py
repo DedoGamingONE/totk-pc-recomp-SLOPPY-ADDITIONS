@@ -31,11 +31,11 @@ UI_LANGUAGE_LABELS = {'en': 'English', 'ru': 'Русский', 'pt-BR': 'Portugu
                       'de': 'Deutsch', 'fr': 'Français', 'es': 'Español', 'it': 'Italiano', 'nl': 'Nederlands',
                       'ja': '日本語', 'ko': '한국어', 'vi': 'Tiếng Việt'}
 STEP_ORDER = ('check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'lift', 'compile', 'romfs_patches',
-              'prepare_shaders', 'pc_prompts', 'shapes', 'color_looks', 'dlss', 'fsr', 'cleanup')
+              'spawn_list', 'prepare_shaders', 'pc_prompts', 'shapes', 'color_looks', 'dlss', 'fsr', 'cleanup')
 # Relative time weights for the overall progress bar: heavy stages take most of the run, while checks and cleanup are quick.
 STEP_WEIGHTS = {
     'check': 2, 'kit': 1, 'fonts': 2, 'extract': 20, 'merge_mods': 15, 'zgw_skin': 5,
-    'lift': 20, 'compile': 30, 'romfs_patches': 3, 'prepare_shaders': 15,
+    'lift': 20, 'compile': 30, 'romfs_patches': 3, 'spawn_list': 1, 'prepare_shaders': 15,
     'prepare': 15, 'pc_prompts': 2, 'shapes': 2, 'color_looks': 1, 'dlss': 3, 'fsr': 3, 'cleanup': 1,
 }
 # message parameter -> catalog id prefix of the names that replace its raw values

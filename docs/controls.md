@@ -185,6 +185,10 @@ Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **P
 (`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
 D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
 
+Press **Insert** in play to spawn the [actor spawner](spawner.md)'s last setup again. Under **Keybinds**, change **Spawn
+again** (`spawn_again_key`) or assign a controller shortcut (`spawn_again_pad`: L + R + North or ZL + ZR + North; off by
+default).
+
 Locked, the view stays where the flight left it and the game gets its input back. Link walks where the left stick
 points on screen, as the game steers him by the camera it draws. The right stick and the mouse turn the game camera,
 which still follows Link unseen.
@@ -484,6 +488,8 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> TELEPORT <x> <y> <z>
 <frame> CAMERA <x> <y> <z> <tx> <ty> <tz>  # the free camera at x y z, looking at tx ty tz, once
 @<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
+@<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
+@<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's

@@ -360,7 +360,7 @@ uint64_t res_tex_heap_extra_bytes(void);                   // TOTK_TEX_HEAP_EXTR
 // Why the texture heap got less than it asked for (res_tex_heap_status): the setting held to the heap budget left by
 // the resolution, shadow map and grass range; that cap cutting an enabled pack's own larger request too; the 4 GiB
 // pool of game 1.1.0 and 1.2.1's texture loader.
-enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32 };
+enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32, RES_TEX_LIMIT };
 int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib);   // RES_TEX_*; KiB this start asked and got
 int res_heapdef_tex_grown(const void *in, size_t n);       // the HeapDef table (.byml.zs) grows TextureHeap over the
                                                            // shipped size (an HD texture pack's)
@@ -382,6 +382,7 @@ void res_sizes(unsigned out[2], unsigned scene[2]);      // the output and scene
                                                            // until res_init switched the sets on)
 int res_is_16x9(unsigned w, unsigned h);                   // within 1% of 16:9 (the test res_init and romfs.c share)
 int res_wants_wide_overlay(const unsigned out[2]);         // not 16:9 on a game version with the camera aspect patch
+void romfs_install_file(const char *name, char *out, size_t cap);   // romfs.c: <install>/<name>, next to romfs-index.bin
 int romfs_shaped_ready(unsigned w, unsigned h);            // romfs-patches-<w>x<h> has a manifest (romfs.c; works
                                                            // before fs_init)
 int romfs_shaped_prompts_ready(const char *folder, unsigned w, unsigned h);   // the same for <folder>-<w>x<h>, a

@@ -37,6 +37,7 @@
 #include "gameplay_tweaks.h"
 #include "problem_report.h"
 #include "screenshot.h"
+#include "spawner.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
 
@@ -132,9 +133,9 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // applied once. In a script with timed lines (a recording) the untimed ones belong before the world clock: they stop
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
-// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA
+// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN
 // (v: the position, then the camera's target).
-typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[80]; } ScriptEv;
+typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[200]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
     {"ZL", B_ZL}, {"ZR", B_ZR}, {"PLUS", B_PLUS}, {"MINUS", B_MINUS}, {"LEFT", B_LEFT}, {"UP", B_UP}, {"RIGHT", B_RIGHT}, {"DOWN", B_DOWN},
@@ -168,7 +169,14 @@ static void script_load(void) {
         ScriptEv e = {.at = (uint64_t)(at * unit + 0.5), .hold = timed ? 66667 : 4, .bit = -1, .timed = timed};
         long a, b;
         double c;
-        if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
+        if (!strcmp(name, "SPAWN")) {   // SPAWN <actor> [key=value...]: the actor spawner (spawner.c spawner_command)
+            const char *rest = line + off;
+            while (*rest == ' ' || *rest == '\t') rest++;
+            if (!*rest || *rest == '\n' || *rest == '\r') { rt_log("input: script line %d: SPAWN needs an actor", ln); continue; }
+            e.stick = 9, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "SPAWN %s", rest);
+            e.text[strcspn(e.text, "\r\n")] = 0;
+        } else if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
         } else if (!strcmp(name, "TELEPORT") || !strcmp(name, "CAMERA")) {
@@ -234,7 +242,9 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         }
         if (e->stick == 7) freecam_teleport(e->v);
         else if (e->stick == 8) freecam_place(e->v, e->v + 3);
-        else if (e->stick >= 5) quicksave_request(e->stick == 6);
+        else if (e->stick == 9) {
+            if (!spawner_command(e->text + 6)) rt_log("input: script: the spawner refused %s", e->text + 6);
+        } else if (e->stick >= 5) quicksave_request(e->stick == 6);
         else if (e->stick == 4) script_wheel += e->x;
         else if (e->stick == 3) {
             int64_t x = (int64_t)script_mouse[0] + e->x, y = (int64_t)script_mouse[1] + e->y;
@@ -1268,6 +1278,35 @@ static int dof_measure_key(void) {
     return key;
 }
 
+// TOTK_SPAWN_AGAIN_PAD (live): gamepad combo that spawns the actor spawner's last setup again, none by default. Under
+// lock.
+static uint32_t spawn_again_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_SPAWN_AGAIN_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_SPAWN_AGAIN_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_SPAWN_AGAIN_KEY (live): key that spawns the actor spawner's last setup again, insert by default; none for no
+// key. Under lock.
+static int spawn_again_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_SPAWN_AGAIN_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_SPAWN_AGAIN_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_WORLD_LIGHT_PAD (live): gamepad combo that sets down or takes away a placed light, none by default. Under lock.
 static uint32_t world_light_pad_mask(void) {
     static unsigned seen;
@@ -1611,13 +1650,27 @@ static int input_dof_measure_gate(int key_down, int act) {
 // The placed lights' key (vk_wlight.c vk_wlight_hotkey): a fresh press of TOTK_WORLD_LIGHT_KEY or
 // TOTK_WORLD_LIGHT_PAD, in play and in the free camera, not while the menu or a text entry is open. Under lock; the
 // caller acts after unlocking.
+static int input_press_gate(int key_down, int act, uint32_t mask, int *key_held_p, int *combo_held_p);
 static int input_world_light_gate(int key_down, int act) {
     static int key_held, combo_held;
+    return input_press_gate(key_down, act, world_light_pad_mask(), &key_held, &combo_held);
+}
+
+// The spawn-again key (spawner.c spawner_again): a fresh press of TOTK_SPAWN_AGAIN_KEY or TOTK_SPAWN_AGAIN_PAD, as the
+// placed lights' key. Under lock; the caller acts after unlocking.
+static int input_spawn_again_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    return input_press_gate(key_down, act, spawn_again_pad_mask(), &key_held, &combo_held);
+}
+
+// A fresh press of a key (key_down) or of the whole gamepad combo mask, while act. Under lock.
+static int input_press_gate(int key_down, int act, uint32_t mask, int *key_held_p, int *combo_held_p) {
+    int key_held = *key_held_p, combo_held = *combo_held_p;
     int fire = 0;
     key_down = act && key_down;
     if (key_down && !key_held) fire = 1;
-    key_held = key_down;
-    uint32_t mask = world_light_pad_mask(), raw = 0;
+    *key_held_p = key_down;
+    uint32_t raw = 0;
     int layout = pad_layout_get();
     for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
         if (!(mask >> p & 1)) continue;
@@ -1628,7 +1681,7 @@ static int input_world_light_gate(int key_down, int act) {
     }
     int combo = act && mask && raw == mask;
     if (combo && !combo_held) fire = 1;
-    combo_held = combo;
+    *combo_held_p = combo;
     return fire;
 }
 
@@ -1683,6 +1736,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     int fp_toggle = 0, fp_key_down = 0;
     int ragdoll = 0, rag_key_down = 0;
+    int spawn_again = 0, sa_key_down = 0;
     plat_mutex_lock(&lock);
     if (!state) start();
     // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
@@ -1791,6 +1845,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
                 int ak = armor_key(k);
                 if (ak != KEY_NONE) { armor_down[k] = down[ak]; down[ak] = 0; }
             }
+            // The spawn-again key reaches no binding while it is set; checked with its combo below
+            int sa_key = spawn_again_key();
+            if (sa_key != KEY_NONE) { sa_key_down = down[sa_key]; down[sa_key] = 0; }
             // Gamepad only (TOTK_GAMEPAD_ONLY) with a pad connected: past the screenshot, colour bypass and HUD keys
             // above, no key or mouse button reaches the game, quick save and the walk key included
             if (only) {
@@ -1893,6 +1950,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     inv_armor_input(&b, sl);
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
     ragdoll = input_ragdoll_gate(rag_key_down, !toggle && !g_menu && !g_block, &b);
+    spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
     plat_mutex_unlock(&lock);
@@ -1911,6 +1969,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
         if (armor_fire[0]) armor_sets_hotkey(0);
         if (armor_fire[1]) armor_sets_hotkey(1);
     }
+    if (spawn_again && !spawner_again()) rt_log("input: spawn again: nothing was spawned yet");
     stick_bits(&b, sl[0], sl[1], B_SL_LEFT);
     stick_bits(&b, sr[0], sr[1], B_SR_LEFT);
     __atomic_store_n(&g_buttons_last, b, __ATOMIC_RELAXED);

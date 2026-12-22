@@ -712,6 +712,10 @@ static const char *const known[] = {
     "SKIP_FS",
     "SKIP_VS",
     "SMAA",
+    "SPAWN_AGAIN_KEY",
+    "SPAWN_AGAIN_PAD",
+    "SPAWN_COUNT",
+    "SPAWN_DISTANCE",
     "SPEED_PROBE",
     "SPIN",
     "SPIN_HANDOFF_US",
@@ -985,6 +989,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"ARMOR_BACK_KEY", "input"},
     {"ARMOR_NEXT_PAD", "input"},
     {"ARMOR_BACK_PAD", "input"},
+    {"SPAWN_AGAIN_KEY", "input"},
+    {"SPAWN_AGAIN_PAD", "input"},
     {"INPUT_RECORD", "input"},
     {"BIND_A", "input"},
     {"BIND_B", "input"},
@@ -1265,7 +1271,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
@@ -1509,6 +1515,12 @@ static const CfgMeta metas[] = {
     {"ARMOR_BACK_KEY", "f2", NULL, LIVE},
     {"ARMOR_NEXT_PAD", "none", NULL, LIVE},
     {"ARMOR_BACK_PAD", "none", NULL, LIVE},
+    // input.c / spawner.c: the key and gamepad combo that spawn the last spawned setup again
+    {"SPAWN_AGAIN_KEY", "insert", NULL, LIVE},
+    {"SPAWN_AGAIN_PAD", "none", NULL, LIVE},
+    // spawner.c: how many actors one spawn makes and how far in front of Link (metres)
+    {"SPAWN_COUNT", "1", NULL, LIVE},
+    {"SPAWN_DISTANCE", "4", NULL, LIVE},
     // Gameplay Tweaks
     {"GAMEPLAY_TWEAKS_ENABLED", "0", "0|1", LIVE},
     {"GAMEPLAY_ULTRAHAND_ROTATE", "1", "0|1", LIVE},
@@ -1927,7 +1939,7 @@ static const CfgMeta metas[] = {
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LIVE},
     {"WORLD_BLOOD_SKY", "0", "0..100", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
-    {"TEX_HEAP_EXTRA_MB", "0", "0..6400", RESTART},
+    {"TEX_HEAP_EXTRA_MB", "0", "0..16384", RESTART},
 };
 
 static int is_known(const char *key) {
