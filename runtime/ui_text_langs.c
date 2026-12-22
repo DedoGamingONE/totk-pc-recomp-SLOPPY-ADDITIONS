@@ -1,5 +1,6 @@
-// Non-English language arrays of the ui_text catalog (part 1 of 3, ui_text.h).
-// Split across ui_text_langs.c, ui_text_langs_es_it.c and ui_text_langs_cjk.c so no source file crosses the 1 MiB limit.
+// Non-English language arrays of the ui_text catalog (part 1 of 4, ui_text.h): Russian, Brazilian Portuguese, German and French.
+// Split across ui_text_langs.c, ui_text_langs_es_it.c, ui_text_langs_cjk.c and ui_text_langs_vi.c so no source file
+// crosses the 1 MiB limit.
 #include "ui_text.h"
 #include "ui_text_langs.h"
 
@@ -1199,6 +1200,24 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "Комбинация на геймпаде, которая ещё раз создаёт последнее, что было создано "
                                      "(Читы, Создание объектов).",
     [UI_MENU_ENTRY_NAME_HINT] = "введите имя и нажмите Enter, чтобы подтвердить",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Всплывающие окна подбора",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Скрыть счётчик рупий",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "Счётчик рупий больше не появляется в правом верхнем углу, когда число рупий "
+                                      "меняется. Рупии вы по-прежнему получаете, а маленькая строка с названием "
+                                      "остаётся (её скрывает «Скрыть окно подобранного предмета»). Применяется "
+                                      "сразу.",
+    [UI_MENU_HIDE_POE_POPUP] = "Скрыть счётчик духатов",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "Счётчик духатов больше не появляется в правом верхнем углу, когда их число "
+                                    "меняется. Духаты вы по-прежнему получаете, а маленькая строка с названием "
+                                    "остаётся (её скрывает «Скрыть окно подобранного предмета»). Применяется сразу.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Скрыть окно подобранного предмета",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Скрывает название и картинку предмета после подбора. Окно предмета, "
+                                     "найденного впервые, остаётся. Перезапустите игру, чтобы применить.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Скрыть все счётчики",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Скрывает счётчик в правом верхнем углу для всего: рупий, духатов, корокских "
+                                      "семечек, ключей, очков и счёта мини-игр, в том числе в магазинах. Чтобы "
+                                      "скрыть только рупии или духаты, используйте переключатели выше. "
+                                      "Перезапустите игру, чтобы применить.",
     [UI_MENU_ENTRY_HINT] = "введите число, затем нажмите Enter, чтобы подтвердить",
     [UI_MENU_FC_CONTROLS] = "Перемещайтесь с помощью левого стика или клавиш WASD. Оглядывайтесь с помощью правого стика или мыши.",
     [UI_MENU_FC_HOTKEY] = "Клавиша свободной камеры",
@@ -3320,6 +3339,22 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "A combinação do controle que gera de novo a última configuração do gerador "
                                      "de atores (Cheats, Gerar).",
     [UI_MENU_ENTRY_NAME_HINT] = "digite um nome, pressione Enter para confirmar",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Avisos de coleta",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Ocultar aviso de rupees",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "O contador de rupees não aparece mais no canto superior direito quando seus "
+                                      "rupees mudam. Você continua recebendo os rupees, e a pequena linha com o "
+                                      "nome continua (Ocultar aviso de item coletado a esconde). Vale na hora.",
+    [UI_MENU_HIDE_POE_POPUP] = "Ocultar aviso de Poes",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "O contador de Poes não aparece mais no canto superior direito quando seus "
+                                    "Poes mudam. Você continua recebendo os Poes, e a pequena linha com o nome "
+                                    "continua (Ocultar aviso de item coletado a esconde). Vale na hora.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Ocultar aviso de item coletado",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Oculta o nome e a imagem do item mostrados depois de pegar algo. A janela de "
+                                     "um item encontrado pela primeira vez continua. Reinicie para aplicar.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Ocultar todos os contadores",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Oculta o contador do canto superior direito para tudo: rupees, Poes, "
+                                      "sementes Korok, chaves, pontos e placares de minijogos, também nas lojas. "
+                                      "Para ocultar só rupees ou Poes, use as opções acima. Reinicie para aplicar.",
     [UI_MENU_ENTRY_HINT] = "digite um número, pressione Enter para definir o valor",
     [UI_MENU_FC_CONTROLS] = "Mova-se com o joystick esquerdo ou com as teclas WASD. Olhe ao redor com o joystick direito ou com o mouse.",
     [UI_MENU_FC_HOTKEY] = "Atalho da câmera livre",
@@ -5507,6 +5542,23 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "Die Gamepad-Kombination, die das zuletzt Erzeugte noch einmal erzeugt "
                                      "(Cheats, Erzeugen).",
     [UI_MENU_ENTRY_NAME_HINT] = "Namen eingeben, Enter bestätigt ihn",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Einblendungen beim Aufheben",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Rubin-Einblendung ausblenden",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "Der Rubinzähler erscheint nicht mehr oben rechts, wenn sich deine Rubine "
+                                      "ändern. Du bekommst die Rubine weiterhin, und die kleine Namenszeile bleibt "
+                                      "(„Einblendung für Gegenstände ausblenden“ blendet sie aus). Wirkt sofort.",
+    [UI_MENU_HIDE_POE_POPUP] = "Irrlicht-Einblendung ausblenden",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "Der Zähler für Irrlichter erscheint nicht mehr oben rechts, wenn sich ihre "
+                                    "Zahl ändert. Du bekommst sie weiterhin, und die kleine Namenszeile bleibt "
+                                    "(„Einblendung für Gegenstände ausblenden“ blendet sie aus). Wirkt sofort.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Einblendung für Gegenstände ausblenden",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Blendet Name und Bild des Gegenstands nach dem Aufheben aus. Das Fenster für "
+                                     "einen zum ersten Mal gefundenen Gegenstand bleibt. Zum Anwenden neu starten.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Alle Zähler ausblenden",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Blendet den Zähler oben rechts für alles aus: Rubine, Irrlichter, "
+                                      "Krog-Samen, Schlüssel, Punkte und Minispielstände, auch in Läden. Um nur "
+                                      "Rubine oder Irrlichter auszublenden, nutze die Schalter darüber. Zum "
+                                      "Anwenden neu starten.",
     [UI_MENU_ENTRY_HINT] = "Geben Sie eine Zahl ein, und drücken Sie „Enter“, um sie festzulegen",
     [UI_MENU_FC_CONTROLS] = "Bewegen Sie sich mit dem linken Steuerknüppel oder den Tasten WASD. Schauen Sie sich mit dem rechten Steuerknüppel oder der Maus um.",
     [UI_MENU_FC_HOTKEY] = "Schnelltaste für die freie Kamera",
@@ -7824,6 +7876,24 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "La combinaison de la manette qui fait apparaître de nouveau la dernière "
                                      "création (Triches, Faire apparaître).",
     [UI_MENU_ENTRY_NAME_HINT] = "Tapez un nom, puis appuyez sur Entrée pour valider",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Fenêtres de ramassage",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Masquer le compteur de rubis",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "Le compteur de rubis n'apparaît plus en haut à droite quand vos rubis "
+                                      "changent. Vous recevez toujours les rubis, et la petite ligne avec le nom "
+                                      "reste (« Masquer la fenêtre d'objet ramassé » la masque). S'applique "
+                                      "aussitôt.",
+    [UI_MENU_HIDE_POE_POPUP] = "Masquer le compteur d'esprits",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "Le compteur d'esprits n'apparaît plus en haut à droite quand leur nombre "
+                                    "change. Vous les recevez toujours, et la petite ligne avec le nom reste (« "
+                                    "Masquer la fenêtre d'objet ramassé » la masque). S'applique aussitôt.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Masquer la fenêtre d'objet ramassé",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Masque le nom et l'image de l'objet affichés après un ramassage. La fenêtre "
+                                     "d'un objet trouvé pour la première fois reste. Redémarrez pour appliquer.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Masquer tous les compteurs",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Masque le compteur en haut à droite pour tout : rubis, esprits, noix "
+                                      "korogu, clés, points et scores de mini-jeux, y compris dans les boutiques. "
+                                      "Pour ne masquer que les rubis ou les esprits, utilisez les options "
+                                      "ci-dessus. Redémarrez pour appliquer.",
     [UI_MENU_ENTRY_HINT] = "Tapez un nombre, puis appuyez sur Entrée pour valider",
     [UI_MENU_FC_CONTROLS] = "Déplacez-vous à l’aide du joystick gauche ou des touches WASD. Orientez-vous à l’aide du joystick droit ou de la souris.",
     [UI_MENU_FC_HOTKEY] = "Raccourci de la caméra libre",

@@ -1,5 +1,6 @@
-// Non-English language arrays of the ui_text catalog (part 2 of 3, ui_text.h): Spanish, Italian and Dutch.
-// Split across ui_text_langs.c, ui_text_langs_es_it.c and ui_text_langs_cjk.c so no source file crosses the 1 MiB limit.
+// Non-English language arrays of the ui_text catalog (part 2 of 4, ui_text.h): Spanish, Italian and Dutch.
+// Split across ui_text_langs.c, ui_text_langs_es_it.c, ui_text_langs_cjk.c and ui_text_langs_vi.c so no source file
+// crosses the 1 MiB limit.
 #include "ui_text.h"
 #include "ui_text_langs.h"
 
@@ -1318,6 +1319,24 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "La combinación del mando que genera otra vez lo último del generador de "
                                      "actores (Trucos, Generar).",
     [UI_MENU_ENTRY_NAME_HINT] = "escribe un nombre y pulsa Intro para confirmarlo",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Avisos al recoger",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Ocultar aviso de rupias",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "El contador de rupias ya no aparece arriba a la derecha cuando cambian tus "
+                                      "rupias. Sigues recibiendo las rupias, y la pequeña línea con el nombre se "
+                                      "mantiene (Ocultar aviso de objeto recogido la oculta). Se aplica al momento.",
+    [UI_MENU_HIDE_POE_POPUP] = "Ocultar aviso de poes",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "El contador de poes ya no aparece arriba a la derecha cuando cambia su "
+                                    "número. Los sigues recibiendo, y la pequeña línea con el nombre se mantiene "
+                                    "(Ocultar aviso de objeto recogido la oculta). Se aplica al momento.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Ocultar aviso de objeto recogido",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Oculta el nombre y la imagen del objeto que aparecen al recoger algo. La "
+                                     "ventana de un objeto encontrado por primera vez se mantiene. Reinicia para "
+                                     "aplicarlo.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Ocultar todos los contadores",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Oculta el contador de arriba a la derecha para todo: rupias, poes, semillas "
+                                      "de kolog, llaves, puntos y marcadores de minijuegos, también en las "
+                                      "tiendas. Para ocultar solo las rupias o los poes, usa las opciones de "
+                                      "arriba. Reinicia para aplicarlo.",
     [UI_MENU_ENTRY_HINT] = "escribe un número y presiona «Enter» para establecerlo",
     [UI_MENU_FC_CONTROLS] = "Muévete con la palanca izquierda o con las teclas WASD. Mira a tu alrededor con la palanca derecha o con el ratón.",
     [UI_MENU_FC_HOTKEY] = "Atajo de la cámara libre",
@@ -3617,6 +3636,23 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "La combinazione del gamepad che genera di nuovo l'ultima cosa generata "
                                      "(Trucchi, Genera).",
     [UI_MENU_ENTRY_NAME_HINT] = "digita un nome, quindi premi Invio per confermare",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Avvisi di raccolta",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Nascondi avviso delle rupie",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "Il contatore delle rupie non compare più in alto a destra quando le tue "
+                                      "rupie cambiano. Ricevi comunque le rupie, e la piccola riga con il nome "
+                                      "resta (Nascondi avviso oggetto raccolto la nasconde). Si applica subito.",
+    [UI_MENU_HIDE_POE_POPUP] = "Nascondi avviso dei poo",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "Il contatore dei poo non compare più in alto a destra quando i tuoi poo "
+                                    "cambiano. Ricevi comunque i poo, e la piccola riga con il nome resta "
+                                    "(Nascondi avviso oggetto raccolto la nasconde). Si applica subito.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Nascondi avviso oggetto raccolto",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Nasconde il nome e l'immagine dell'oggetto mostrati dopo la raccolta. La "
+                                     "finestra di un oggetto trovato per la prima volta resta. Riavvia per "
+                                     "applicare.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Nascondi tutti i contatori",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Nasconde il contatore in alto a destra per tutto: rupie, poo, semi Korogu, "
+                                      "chiavi, punti e punteggi dei minigiochi, anche nei negozi. Per nascondere "
+                                      "solo le rupie o i poo usa le opzioni qui sopra. Riavvia per applicare.",
     [UI_MENU_ENTRY_HINT] = "digita un numero, quindi premi Invio per confermare",
     [UI_MENU_FC_CONTROLS] = "Muoviti usando la levetta sinistra o i tasti WASD. Orienta la visuale usando la levetta destra o il mouse.",
     [UI_MENU_FC_HOTKEY] = "Scorciatoia della telecamera libera",
@@ -5925,6 +5961,24 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "De gamepadcombinatie die het laatst gespawnde nog een keer spawnt (Cheats, "
                                      "Spawnen).",
     [UI_MENU_ENTRY_NAME_HINT] = "typ een naam, druk op Enter om hem te bevestigen",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Meldingen bij oppakken",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Rupee-melding verbergen",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "De rupeeteller verschijnt niet meer rechtsboven als je aantal rupees "
+                                      "verandert. Je krijgt de rupees nog steeds, en de kleine naamregel blijft "
+                                      "(Melding van opgepakt item verbergen verbergt die). Werkt meteen.",
+    [UI_MENU_HIDE_POE_POPUP] = "Poe-melding verbergen",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "De Poe-teller verschijnt niet meer rechtsboven als je aantal Poe's verandert. "
+                                    "Je krijgt de Poe's nog steeds, en de kleine naamregel blijft (Melding van "
+                                    "opgepakt item verbergen verbergt die). Werkt meteen.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Melding van opgepakt item verbergen",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Verbergt de naam en afbeelding van het item na het oppakken. Het venster "
+                                     "voor een item dat je voor het eerst vindt, blijft. Start opnieuw om dit toe "
+                                     "te passen.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Alle tellers verbergen",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Verbergt de teller rechtsboven voor alles: rupees, Poe's, Korok-zaadjes, "
+                                      "sleutels, punten en scores van minigames, ook in winkels. Gebruik de "
+                                      "schakelaars hierboven om alleen rupees of Poe's te verbergen. Start opnieuw "
+                                      "om dit toe te passen.",
     [UI_MENU_ENTRY_HINT] = "typ een getal, druk op Enter om het in te voeren",
     [UI_MENU_FC_CONTROLS] = "Beweeg met de linker joystick of de WASD-toetsen. Kijk rond met de rechter joystick of de muis.",
     [UI_MENU_FC_HOTKEY] = "Sneltoets vrije camera",
