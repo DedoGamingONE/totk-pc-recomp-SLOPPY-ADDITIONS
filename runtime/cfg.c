@@ -618,6 +618,10 @@ static const char *const known[] = {
     "QUICKLOAD_KEY",
     "QUICKSAVE",
     "QUICKSAVE_KEY",
+    "QUICK_TRAVEL",
+    "RAGDOLL_KEY",
+    "RAGDOLL_PAD",
+    "RAGDOLL_SITES",
     "RDOC",
     "RDOC_DIR",
     "RDOC_DLL",
@@ -971,6 +975,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"HUD_TOGGLE_PAD", "input"},
     {"FIRST_PERSON_KEY", "input"},
     {"FIRST_PERSON_PAD", "input"},
+    {"RAGDOLL_KEY", "input"},
+    {"RAGDOLL_PAD", "input"},
     {"DOF_MEASURE_KEY", "input"},
     {"DOF_MEASURE_PAD", "input"},
     {"WORLD_LIGHT_KEY", "input"},
@@ -1259,7 +1265,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
@@ -1492,6 +1498,8 @@ static const CfgMeta metas[] = {
     // or off (first_person); none by default
     {"FIRST_PERSON_KEY", "none", NULL, LIVE},
     {"FIRST_PERSON_PAD", "none", NULL, LIVE},
+    {"RAGDOLL_KEY", "none", NULL, LIVE},
+    {"RAGDOLL_PAD", "none", NULL, LIVE},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE},
     // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light
@@ -1786,6 +1794,7 @@ static const CfgMeta metas[] = {
     {"RT_ALPHA_CUT", "50", "0..100", LIVE},
     {"RT_MV", "1", "0|1", LIVE},
     {"UI_LAYOUT", "", NULL, LIVE},
+    {"RAGDOLL_SITES", "0", "0|1", LIVE},     // switched by ragdoll.c at the first press
     {"UI_LAYOUT_SITES", "0", "0|1", LIVE},   // switched by ui_layout.c while UI_LAYOUT moves a panel
     {"INV_CAM", "0", "0|1", LIVE},
     {"INV_CAM_TRANSITION_MS", "350", "0..2000", LIVE},
@@ -1861,6 +1870,7 @@ static const CfgMeta metas[] = {
     {"HUD_HIDE_TEMPERATURE", "0", "0|1", RESTART},
     {"HUD_HIDE_GEAR", "0", "0|1", RESTART},
     {"HUD_HIDE_ABILITY", "0", "0|1", RESTART},
+    {"QUICK_TRAVEL", "0", "0|1", RESTART},   // quick_travel.c: the fast travel events romfs.c serves at start
     {"HUD_HIDE_COUNTER", "0", "0|1", RESTART},
     {"HUD_HIDE_PICKUP", "0", "0|1", RESTART},
     {"HIDE_RUPEE_POPUP", "0", "0|1", LIVE},   // gfx_present.c popup_sets_live: the patch sets of these names

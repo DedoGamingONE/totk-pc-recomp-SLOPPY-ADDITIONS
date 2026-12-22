@@ -27,6 +27,7 @@
 #include "inv_cam.h"
 #include "ui_layout.h"
 #include "first_person.h"
+#include "ragdoll.h"
 #include "input_map.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
@@ -1212,6 +1213,33 @@ static int first_person_key(void) {
     return key;
 }
 
+// TOTK_RAGDOLL_PAD (live): gamepad combo that makes Link go limp, none by default. Under lock.
+static uint32_t ragdoll_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_RAGDOLL_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_RAGDOLL_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_RAGDOLL_KEY (live): key that makes Link go limp, none by default. Under lock.
+static int ragdoll_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_RAGDOLL_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_RAGDOLL_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_DOF_MEASURE_PAD (live): gamepad combo that locks the depth of field focus on the centre of the frame, none by
 // default. Under lock.
 static uint32_t dof_measure_pad_mask(void) {
@@ -1528,6 +1556,34 @@ static int input_first_person_gate(int key_down, int act, uint64_t *b) {
     return fire;
 }
 
+// The ragdoll button (ragdoll.c ragdoll_request): a fresh press of TOTK_RAGDOLL_KEY or TOTK_RAGDOLL_PAD, in play, not
+// while the menu or a text entry is open. The combo's buttons stay from the game as in input_first_person_gate. Under
+// lock; the caller acts after unlocking.
+static int input_ragdoll_gate(int key_down, int act, uint64_t *b) {
+    static int key_held, combo_held, latched;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = ragdoll_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    uint64_t mask_buttons = 0;
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1, mask_buttons |= input_map_pad_buttons(one, layout);
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    if (combo) latched = 1;
+    else if (!raw) latched = 0;
+    if (latched) *b &= ~mask_buttons;
+    return fire;
+}
+
 // The depth of field focus lock (vk_dof.c vk_dof_measure_hotkey): a fresh press of TOTK_DOF_MEASURE_KEY or
 // TOTK_DOF_MEASURE_PAD, in play and in the free camera, not while the menu or a text entry is open (the menu has its
 // own Measure row). Under lock; the caller acts after unlocking.
@@ -1626,6 +1682,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     int fp_toggle = 0, fp_key_down = 0;
+    int ragdoll = 0, rag_key_down = 0;
     plat_mutex_lock(&lock);
     if (!state) start();
     // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
@@ -1720,6 +1777,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The first-person key reaches no binding while it is set; checked with its combo below
             int fp_key = first_person_key();
             if (fp_key != KEY_NONE) { fp_key_down = down[fp_key]; down[fp_key] = 0; }
+            // The ragdoll key reaches no binding while it is set; checked with its combo below
+            int rag_key = ragdoll_key();
+            if (rag_key != KEY_NONE) { rag_key_down = down[rag_key]; down[rag_key] = 0; }
             // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
             int dof_key = dof_measure_key();
             if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
@@ -1832,6 +1892,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
     inv_armor_input(&b, sl);
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
+    ragdoll = input_ragdoll_gate(rag_key_down, !toggle && !g_menu && !g_block, &b);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
     plat_mutex_unlock(&lock);
@@ -1844,6 +1905,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (dof_measure) vk_dof_measure_hotkey();
     if (world_light) vk_wlight_hotkey();
     if (fp_toggle) first_person_toggle();
+    if (ragdoll) ragdoll_request();
     // the setting moves the armor sets' patch set (armor_sets_live), so it is looked at every poll
     if (armor_sets_live()) {
         if (armor_fire[0]) armor_sets_hotkey(0);

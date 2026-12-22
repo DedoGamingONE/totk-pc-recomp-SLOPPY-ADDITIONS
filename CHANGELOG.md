@@ -75,6 +75,15 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Zoom works in the Purah Pad camera with first person on:** the view no longer jumps back to the first-person width
+  whenever the camera is held still, so zooming in and out works again and the zoom stays where you left it (1.2.1 and
+  1.4.3).
+- **Quick fast travel** (*F1 › Play › Quality of life*, off by default): Link leaves and arrives in about a second each
+  instead of about five. In a test four trips took 9 to 11 seconds instead of 17 to 20; the loading in between is the
+  same (`quick_travel`).
+- **Ragdoll button** (Keybinds tab): a key or gamepad combo of your choice makes Link go limp and tumble the way he
+  was moving. It does no damage by itself, though a fall still hurts, and he gets up on his own. Game 1.2.1 and
+  1.4.3, off until you pick a button. Suggested by Lulu.
 - **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
   tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
   save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the
@@ -100,6 +109,10 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **A second ZGW in the mods folder no longer switches off ZGW's memory growth.** With `ZGW-1.0.8.tkcl` on and an unpacked
+  `ZGW` folder beside it (even switched off), ZGW took the other copy for UltraCam and left the game's memory for textures
+  and menus at its normal size, which its own files can fill. The game then started one panic Blood Moon after another.
+  The benchmark report and Discord status also show ZGW again in that case.
 - **Problem reports carry the sound:** with *Problem recorder* on, the video in a Ctrl+F8 report now has the game's
   sound. The log also says when the game stops feeding the sound output or starts no new sound for 30 seconds, to
   track down reports of sound that dies or loops until a restart.
@@ -131,6 +144,12 @@ The latest setup includes the features below. Each dated entry records what chan
   inventory does.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
+- **Autobuild crash guard on 1.4.3:** the check that keeps the preview of a blueprint holding an actor, such as
+  Ganondorf, from crashing on 1.2.1 now covers the same code in 1.4.3 (`autobuild_guard`).
+- **Steady detail under load is now Steady resolution under load:** the old name and text said it kept model and texture
+  detail, as the emulator mod it comes from does. It really empties the game's list of dynamic resolution steps, so the
+  3D scene stays at full size, the same as *Dynamic resolution* off. The setting works as before; only its name and
+  texts changed, in every language (`lod_steady`).
 
 - **Pickup popups (Quality of life tab):** switch off the counter that pops up when your rupees or your Poes change,
   each on its own and at once. Two more switches hide the item name shown after a pickup, or every top-right counter;

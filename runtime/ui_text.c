@@ -523,8 +523,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ANISO] = "Texture filtering",
     [UI_MENU_ANISO_DESC] = "Anisotropic filtering of surface textures: ground, roads and walls seen at a shallow angle stay sharp into the distance instead of blurring. Game: the level the game asks for, as on the Switch.",
     [UI_MENU_ANISO_GAME] = "Game",
-    [UI_MENU_LOD_STEADY] = "Steady detail under load",
-    [UI_MENU_LOD_STEADY_DESC] = "Skips the game's setup for lowering model and texture detail when the frame rate drops, as the emulator mod Disable LOD Quality Reduction does. Game versions 1.1.0, 1.2.1 and 1.4.3. Leave it off on weak PCs: there this drop keeps the frame rate up.",
+    [UI_MENU_LOD_STEADY] = "Steady resolution under load",
+    [UI_MENU_LOD_STEADY_DESC] = "Keeps the 3D scene at full size: the game gets no steps for lowering its resolution when the graphics card is busy, the same result as Dynamic resolution off. Model and texture detail stay as they are. After the emulator mod Disable LOD Quality Reduction. Game versions 1.1.0, 1.2.1 and 1.4.3. Leave it off on weak PCs: there this drop keeps the frame rate up.",
     [UI_MENU_SHARPNESS] = "FSR 1 sharpness",
     [UI_MENU_SHARPNESS_DESC] = "Sharpening after AMD FSR 1 scales the picture to the window (Scaling to the window "
                                "above); 0 turns it off. The 3D scene upscalers (Image quality) have their own sharpness.",
@@ -862,6 +862,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "fast-travel there, as to a shrine. Link is set down on the ground below it: the top of "
                                 "a sky island, the surface, or the Depths floor, by the stamp's map layer. A alone keeps "
                                 "the stamp menu. Game version 1.2.1.",
+    [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
+    [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
+                                  "each instead of about five. The loading in between stays the same.",
     [UI_MENU_QOL_DESCEND] = "Descend",
     [UI_MENU_QOL_DESCEND_DESC] = "While aiming Ascend, click the left stick to aim down instead: under a roof, a "
                                  "floor or the ground, a green marker shows where Link comes out, and A goes there "
@@ -978,10 +981,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_PICKUP_POPUPS] = "Pickup popups",
     [UI_MENU_HIDE_RUPEE_POPUP] = "Hide rupee popup",
     [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "The rupee counter no longer pops up in the top-right corner when your rupees "
-                                      "change. You still get the rupees. Applies at once.",
+                                      "change. You still get the rupees, and the small name line stays "
+                                      "(Hide item pickup popup hides that). Applies at once.",
     [UI_MENU_HIDE_POE_POPUP] = "Hide Poe popup",
     [UI_MENU_HIDE_POE_POPUP_DESC] = "The Poe counter no longer pops up in the top-right corner when your Poes change. "
-                                    "You still get the Poes. Applies at once.",
+                                    "You still get the Poes, and the small name line stays "
+                                    "(Hide item pickup popup hides that). Applies at once.",
     [UI_MENU_HUD_HIDE_PICKUP] = "Hide item pickup popup",
     [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Hide the item name and picture shown after picking something up. The window for "
                                      "an item you find for the first time stays. Restart to apply.",
@@ -1323,6 +1328,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
     [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
         "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
+    [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
+        "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_RAGDOLL_PAD] = "Ragdoll button",
+    [UI_MENU_RAGDOLL_PAD_DESC] = "Gamepad combo that makes Link go limp and tumble, as the key does. The game does not "
+        "see the combo's buttons while they are held together. Off by default.",
     [UI_MENU_FIRST_PERSON_PAD] = "First-person camera button",
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Gamepad combo that turns the first-person camera on or off, as the key above "
         "does. The game does not see the combo's buttons while they are held together. Off by default.",

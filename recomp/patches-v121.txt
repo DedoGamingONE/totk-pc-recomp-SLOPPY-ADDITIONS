@@ -234,14 +234,14 @@ set pooloff  TOTK_POOL_OFFSET_PATCH 1
 site pooloff main ad43f0 93407f22 2a1903e2   # sxtw x2, w25 -> mov w2, w25 (SetStorage offset)
 site pooloff main ad440c 8b39c101 8b394101   # add x1, x8, w25, sxtw -> add x1, x8, w25, uxtw (packaged data source)
 
-# Load-dependent quality, after the emulator mod "Disable LOD Quality Reduction" (main-1.2.1.pchtxt), which turns a
+# Dynamic resolution steps, after the emulator mod "Disable LOD Quality Reduction" (main-1.2.1.pchtxt), which turns a
 # conditional branch into an unconditional one; the generator patches only plain instructions (recomp/gen.py, the
-# emitter's patch), so the site feeds the branch instead. The graphics settings setup (main+0xc7e9xx, it also reads the
-# FSR and FXAA switches) walks a
-# list at its +0x120 and passes three floats of each entry to virtual setters, which the mod describes as the drop of
-# model and texture detail when the frame rate falls; it skips all of it, to the epilogue, when the value it reads at
-# main+0xc7eb24 is above 8. Reading 9 there skips it as the mod does; w21 is not read again on that path (the epilogue
-# restores it).
+# emitter's patch), so the site feeds the branch instead. The mod's name is misleading: no model or texture detail is
+# involved. The setup (main+0xc7eabc) fills the list at +0x120 of the renderer's +0x9f0 object from the resolution
+# settings, one entry a step: load threshold, resolution scale, recovery load and the step's FSR and FXAA switches. The
+# dynamic resolution controller (main+0xcc26f4, set fixres) takes its scale from that list and 1.0 when it is empty.
+# The setup skips all of it, to the epilogue, when the number of steps it reads at main+0xc7eb24 is above 8. Reading 9
+# there skips it as the mod does; w21 is not read again on that path (the epilogue restores it).
 set steady   TOTK_LOD_STEADY     0
 site steady  main c7eb24 b9400815 52800135    # ldr w21, [x0, #8] -> mov w21, #9 (b.gt 0xc7ee4c taken)
 
@@ -282,6 +282,7 @@ site mouse_direct main 1d48cf0 bd41da61 94a78ca4   # SpecialPower offset mode: l
 site mouse_direct main 1d48cfc bd4426c9 94a78ca1   # SpecialPower offset mode: ldr s9, [x22, #0x424] (stick y)
 site mouse_direct main 1d48d18 bd41de61 94a78c9a   # SpecialPower offset mode: ldr s1, [x19, #0x1dc] (offset y)
 site mouse_direct main 1d485f8 bd400400 94a78e62   # SpecialPower: ldr s0, [x0, #0x4] (offset scale, read only)
+site mouse_direct main 1d37a40 bd4422a0 94a7d150   # CameraFinder: ldr s0, [x21, #0x420] (its input test, run every step: marks the Purah Pad camera open)
 site mouse_direct main 1d37b44 bd4426ad 94a7d10f   # CameraFinder: ldr s13, [x21, #0x424] (stick y)
 site mouse_direct main 1d37b68 bd405261 94a7d106   # CameraFinder: ldr s1, [x19, #0x50] (pitch)
 site mouse_direct main 1d37bcc bd4422ad 94a7d0ed   # CameraFinder: ldr s13, [x21, #0x420] (stick x)
@@ -1707,6 +1708,15 @@ set ui_layout TOTK_UI_LAYOUT_SITES 0
 site ui_layout main c9cc14 2a4a106a 94ea3c4b   # orr w10, w3, w10, lsr #4 -> bl page+0xd40
 site ui_layout main c9cc30 39416268 94ea3c48   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 4836c 97fffccc 951b8e7d   # bl matrix function -> bl page+0xd60
+
+# The ragdoll button (runtime/ragdoll.c), on 1.2.1 and 1.4.3. PICK is where the player's reaction selector, with
+# nothing to react to, loads its None child (a request loads the HugeHit one), SPEED and HEADING are in the enter of
+# that reaction, where the launch speeds and their direction are ready. PICK answers in w1 and moves it to w20 itself:
+# lifted C does not reload w20 after a plain call. The runtime switches the set on at the first press. Appended last so every set above keeps its number.
+set ragdoll TOTK_RAGDOLL_SITES 0
+site ragdoll main e473b8 39408274 @call:main+472be90 2a0103f4   # ldrb w20, [x19, #0x20] -> host call, mov w20, w1
+site ragdoll main 1d7453c aa1803e0 94a6de59   # mov x0, x24 -> bl page+0xea0
+site ragdoll main 1d74a4c 910003e1 94a6dd19   # mov x1, sp -> bl page+0xeb0
 
 # Rupee and Poe popups (TOTK_HIDE_RUPEE_POPUP, TOTK_HIDE_POE_POPUP, QOL tab; runtime/gfx_present.c popup_sets_live
 # switches them live). The top-right counter (layout NumDisplay_00) opens by itself when a count changes: one function
