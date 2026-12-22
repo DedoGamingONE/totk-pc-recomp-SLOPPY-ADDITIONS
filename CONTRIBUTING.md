@@ -68,6 +68,7 @@ Run every row that matches your diff and list the results in the description. Co
 | mods, ExeFS patches | `.venv\Scripts\python tests\exefs_patches_test.py`; `totk.exe --probe-mods` |
 | `installer/` | `python tests\installer_test.py`; `python tests\installer_gui_test.py` |
 | `tools/txtg.py`, `tools/imgops.py`, `tools/zgw_skin.py` (ZGW clean skin) | `python tests\zgw_skin_check.py`; a run with the generated mod above ZGW, cel shading off, screenshots before and after |
+| `runtime/quick_travel.c` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |
 | `runtime/jpeg_enc.c`, `report_pack.c`, `deflate_fixed.c` (problem reports, flight thumbnails) | `python tests\report_pack_check.py` (`--cc` names Clang when it is not on PATH; opens the AVI with ffprobe when it is on PATH) |

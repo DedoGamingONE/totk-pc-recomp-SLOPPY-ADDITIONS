@@ -219,6 +219,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_STICK_SENS", "stick sensitivity camera speed"},
         {"TOTK_GAMEPAD_ONLY", "controller only gamepad"},
         {"TOTK_DESCEND", "descend ascend reverse"},
+        {"TOTK_QUICK_TRAVEL", "fast travel quick warp teleport loading screen animation skip shorter"},
         {"TOTK_FAST_QUICK_MENU", "quick menu shortcut d-pad dpad weapon wheel fast"},
         {"TOTK_DREAM_HOME", "house home housing rooms"},
         {"TOTK_AUTO_UPDATE", "update updates version"},

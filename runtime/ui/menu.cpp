@@ -4248,6 +4248,7 @@ static void tab_qol(float scale) {
     // Map travel sets Link down with each version's raycast and matrix calls (runtime/map_travel.c land121, land143)
     if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
+    opt_toggle("TOTK_QUICK_TRAVEL", UI_MENU_QUICK_TRAVEL, UI_MENU_QUICK_TRAVEL_DESC);
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);

@@ -75,6 +75,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Quick fast travel** (*F1 › Play › Quality of life*, off by default): Link leaves and arrives in about a second each
+  instead of about five. In a test four trips took 9 to 11 seconds instead of 17 to 20; the loading in between is the
+  same (`quick_travel`).
 - **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
   tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
   save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the

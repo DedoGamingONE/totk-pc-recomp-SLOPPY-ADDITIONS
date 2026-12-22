@@ -1491,6 +1491,10 @@
 # Depths floor, by the stamp's map layer). A alone keeps the stamp menu. Game versions 1.2.1 and 1.4.3. Off by default. Changes
 # while the game runs take effect at once.
 # map_travel = 0
+# Quick fast travel: the animations before and after a fast travel's load play about five times shorter, so Link leaves
+# and arrives in about a second each instead of about five. The load itself is the same. Game versions 1.2.1 and 1.4.3. Off by
+# default. Read at start.
+# quick_travel = 0
 # For tests: travel to places in turn, as a ground stamp does: x,z or x,z,y in the game's coordinates (the placement
 # data's, e.g. the Gerudo Desert -3763,2534 or a Hebra snowfield -2830,-2416), several separated by ";". The first
 # trip starts ten seconds after a save is loaded, each next one two minutes after the one before. Link is set down on
