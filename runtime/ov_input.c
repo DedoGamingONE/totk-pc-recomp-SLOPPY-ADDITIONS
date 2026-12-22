@@ -17,6 +17,7 @@
 #include "input.h"
 #include "ov.h"
 #include "platform/platform.h"
+#include "spawner.h"
 #include "world_env.h"
 
 typedef struct { int64_t sampling; uint64_t buttons; int32_t lx, ly, rx, ry; uint32_t attributes, pad; } NpadState;
@@ -100,6 +101,7 @@ static void npad_states(Cpu *c, uint32_t want) {
         map_travel_guest(c);      // and the map travel's landing after a stamp warp
         freecam_warp_guest(c);    // and the free camera's teleport of Link
         world_env_guest(c);       // and the World group's time, weather and sky (world_env.c)
+        spawner_guest(c);         // and the actor spawner's spawns and removals (spawner.c)
         vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
     }
     *out = s;

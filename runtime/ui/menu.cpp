@@ -3006,6 +3006,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
         {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
+        {"TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY},
     };
     for (const auto &hk : kHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -3031,6 +3032,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY",
+        "TOTK_SPAWN_AGAIN_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -3082,6 +3084,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
         {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
+        {"TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
         if (!strcmp(hk.setting, setting)) continue;
@@ -3273,6 +3276,12 @@ static void rows_ragdoll_keys(void) {
                     -1, pad_taken("TOTK_RAGDOLL_PAD", pad_note, sizeof pad_note));
     binds_key_row("TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY, UI_MENU_RAGDOLL_KEY_DESC,
                   key_taken("TOTK_RAGDOLL_KEY", note, sizeof note));
+}
+
+static void row_spawn_again_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY, UI_MENU_SPAWN_AGAIN_KEY_DESC,
+                  key_taken("TOTK_SPAWN_AGAIN_KEY", note, sizeof note));
 }
 
 static void row_hud_toggle_key(void) {
@@ -3601,6 +3610,18 @@ static void tab_keybinds(float scale) {
     rows_first_person_keys();
     rows_ragdoll_keys();
     {
+        static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_NORTH));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_NORTH));
+        const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+        opt_choice_list("TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD, combos, names, 3, UI_MENU_SPAWN_AGAIN_PAD_DESC,
+                        -1, pad_taken("TOTK_SPAWN_AGAIN_PAD", note, sizeof note));
+    }
+    row_spawn_again_key();
+    {
         static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
         static char lr[128], zlzr[128], note[64];
         snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
@@ -3624,6 +3645,8 @@ static void tab_keybinds(float scale) {
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
             "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD",
+            "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
