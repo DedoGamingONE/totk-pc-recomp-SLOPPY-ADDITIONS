@@ -86,6 +86,10 @@ The latest setup includes the features below. Each dated entry records what chan
   place of the Fullscreen switch, which was always borderless. Exclusive fullscreen (`fullscreen = exclusive`) takes
   over the screen while the game is in front and gives it back on Alt+Tab; where the driver refuses, the window stays
   borderless and the row says so. Existing `fullscreen = 0` and `1` settings keep their meaning.
+- **Cloth, hair and body physics at any frame rate (1.2.1 and 1.4.3, #262):** above 33 FPS the game's cloth solver now
+  always steps by 1/30 s, the step its cloth and ZGW's outfits and body are made for, and each frame shows the motion
+  between two steps. Before, ZGW's capes, shawls and body bounce grew stiffer, faster and more jittery with every
+  extra frame. No setting to turn on.
 
 - **Free Autobuild:** a new switch under *F1 › Play › Quality of life › Building* lets Autobuild supply missing parts
   for no Zonaite, even with none in your pouch. Off by default, and it changes no other Zonaite cost

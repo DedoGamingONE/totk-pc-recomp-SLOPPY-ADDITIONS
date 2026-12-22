@@ -7,6 +7,7 @@
 set fps60    TOTK_FPS60          1
 set realtime TOTK_REALTIME       1
 set cloth    TOTK_CLOTH_REALTIME 1
+set clothstep TOTK_CLOTH_FIXED_STEP 1
 set bounce   TOTK_HIGHFPS_FIX    1
 set output   TOTK_PATCH_OUTPUT   0
 set scene    TOTK_PATCH_SCENE    0
@@ -71,6 +72,9 @@ site cloth main 28bc98 9400546a @page:x8 bd400104 1e240842 1e240863 9400546a   #
 # At the cloth constraint dispatch, s0 holds this set's strength. The real-time clock shortens the force
 # integration step but the links still project once per pass per frame. Normalize only the garment links.
 site cloth main 1517b18 39468668 @call:main+3adfb50 39468668   # ldrb w8, [x19, #0x1a1]
+# The simulate operator's entry (Havok Cloth hclSimulateOperator, a one-word jump to its body): the host hook
+# (runtime/cloth_fixed.c, page +0xb60) runs the body at a fixed 1/30 s step whatever the frame rate.
+site clothstep main 1511fd8 14000002 149736e2   # b body -> b main+3adfb60
 
 set garments TOTK_GARMENT_MOTION 0
 # Temporary force buffer after cloth actions, before mass, gravity and Verlet integration.
