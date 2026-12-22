@@ -16,6 +16,8 @@ path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, p
   matching textures. Check the overridden file count after restarting.
 - **Install (archive):** put `ZGW-1.0.8.tkcl` in `mods\` and start the game. The setup merges it (about a minute for
   2.7 GB) and starts the game again; see [mods.md#tkmm-archives-tkcl](mods.md#tkmm-archives-tkcl).
+- **Install (TKMM merge):** put TKMM's export, the folder with `RomfsLiteEX` and `exefs`, into `mods\ZGW` and start the
+  game. The setup joins the parts; see [mods.md](mods.md#tkmm-merges-in-parts-romfsliteex).
 - **Install (no manual copying):** merge your mods in TKMM as usual, unzip the [converter zip][converter-zip],
   double-click `ZGW-GUI.cmd`, pick your TKMM merge folder and your TotK Recomp folder, and press *Install ZGW*. Simple
   4-step guide with pictures: [tools/zgw/README.md](../tools/zgw/README.md). On Linux, start the
@@ -89,7 +91,8 @@ plugin is refused.
 ## Why the port refuses ZGW
 
 1. **The files.** TKMM exports ZGW as `RomfsLiteEX`, split into `TKMM001`, `TKMM002`, … The port reads a normal `romfs`
-   folder, so the parts have to be merged and the Switch-only plugins left out. `tools/zgw` does that.
+   folder, so the parts have to be merged and the Switch-only plugins left out. The setup does that
+   (`installer/romfslite.py`), and `tools/zgw` for older releases.
 2. **The code plugin** (`exefs\subsdk2`). ZGW's plugin uses three things the port's plugin check did not allow: the
    system's module loader (`nn::ro::LookupSymbol`), a request for the program id (`GetInfo 18`), and its own way of
    relocating a function call. It also hooks the system library's file functions for RomfsLiteEX, which cannot work in
