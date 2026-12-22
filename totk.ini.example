@@ -447,6 +447,28 @@
 # color_vignette = 0                 # 0 to 100 %: darker corners, as through a lens (SDR only)
 # color_grain = 0                    # 0 to 100 %: moving film grain (SDR only)
 # color_chromatic = 0                # 0 to 100 %: colour fringes toward the corners (SDR only)
+# Colour ranges (SDR only): the hue and strength of one colour at a time, blended into its neighbours; brightness and greys
+# stay. Grass lies between yellow and green.
+# color_red_hue = 0                  # -45 to 45 deg: turns this colour toward the next one
+# color_red_sat = 100                # 0 to 200 %: 0 removes this colour
+# color_yellow_hue = 0               # -45 to 45 deg
+# color_yellow_sat = 100             # 0 to 200 %
+# color_green_hue = 0                # -45 to 45 deg
+# color_green_sat = 100              # 0 to 200 %
+# color_cyan_hue = 0                 # -45 to 45 deg
+# color_cyan_sat = 100               # 0 to 200 %
+# color_blue_hue = 0                 # -45 to 45 deg
+# color_blue_sat = 100               # 0 to 200 %
+# color_magenta_hue = 0              # -45 to 45 deg
+# color_magenta_sat = 100            # 0 to 200 %
+# Split toning (SDR only): one tint for the dark parts of the picture, one for the bright ones. Hues are degrees on the
+# colour wheel (0 red, 60 yellow, 120 green, 180 teal, 240 blue, 300 magenta).
+# color_split_shadows = 0            # 0 to 100 %: strength of the shadow tint; 0 off
+# color_split_shadow_hue = 220       # 0 to 360 deg: its colour
+# color_split_highlights = 0         # 0 to 100 %: strength of the highlight tint; 0 off
+# color_split_highlight_hue = 40     # 0 to 360 deg: its colour
+# color_split_balance = 0            # -100 to 100: below 0 the midtones take the shadow tint, above 0 the highlight one
+# color_fade = 0                     # 0 to 100 %: lifts black to grey like an old print (SDR only)
 # color_hdr_exposure = 0             # HDR profile parity (-2.0 to 2.0 EV)
 # color_hdr_temp = 0                 # -50 to 50
 # color_hdr_tint = 0                 # -50 to 50
@@ -981,6 +1003,17 @@
 # A key or mouse button that takes the same picture: a key name of the bind_ lines below, or none; while it is set it
 # presses no button. The Keybinds tab sets it by pressing the key. Changes while the game runs.
 # screenshot_key = none
+# What a screenshot is: window saves the window's picture; game saves the game's own before it is fitted to the window, so an
+# output_res above the screen's gives a photo larger than the screen.
+# screenshot_size = window
+# Cuts screenshots to a shape from the middle of the picture: off, square, 4x5, 9x16, 4x3 or 21x9.
+# screenshot_crop = off
+# Self-timer in seconds, 0 to 10, with a countdown on screen.
+# screenshot_timer = 0
+# 1 leaves the port's own overlays (FPS counter, messages, the mods list) out of screenshots, 0 keeps them.
+# screenshot_clean = 1
+# 1 hides the game's HUD for the moment a screenshot is taken.
+# screenshot_hide_hud = 0
 # Mouse camera: on (the default) turns the camera with the mouse and keeps the cursor inside the window while it is
 # in front; off never captures the cursor and has no mouse camera, whatever mouse_sens and the gameplay tweaks ask,
 # so the pointer stays free for other programs (a companion app beside the game); auto frees the cursor while the
@@ -1063,6 +1096,14 @@
 # freecam_turn_speed = 100          # 10 to 300 % rotation speed multiplier
 # freecam_invert_y = 0              # 0 or 1
 # freecam_orbit = 0                 # 0 or 1 (orbit around Link / anchor)
+# freecam_orbit_speed = 0           # -90 to 90 deg/s: in orbit mode the camera circles Link by itself (0 off)
+# freecam_follow = 0                # 1 = the camera travels with Link and keeps its distance and angle
+# freecam_look_at = 0               # 1 = the camera keeps turning toward Link
+# freecam_level_flight = 0          # 1 = forward and back keep the camera's height
+# freecam_dolly_zoom = 0            # 1 = zooming in flight moves the camera so Link keeps his size
+# freecam_sway = 0                  # 0 to 100 %: hand-held sway
+# freecam_guides = off              # off, thirds, golden, cross: framing lines in flight, never in the photo
+# freecam_photo_buttons = 1         # in flight A takes a screenshot, Y the next LUT of color-luts/, X the next guide
 # freecam_hide_hud = off            # off, freecam, always (F1 menu stays visible)
 # freecam_time_scale = 100          # 15 to 200 % safe slow-mo (clamped >= 1/240 s for Havok safety)
 # freecam_time_scope = freecam      # freecam, always
@@ -1071,7 +1112,7 @@
 # freecam_path_ease = 1             # 0 or 1
 # dof_enable = off                  # off, freecam, always (pre-tonemap HDR Bokeh Depth of Field)
 # dof_style = disc                  # disc, gaussian, hex, anamorphic, ring (bokeh blur style)
-# dof_focus_mode = auto             # auto (center auto-focus), manual
+# dof_focus_mode = auto             # auto (center auto-focus), manual, link (Link, while the free camera is on)
 # dof_focus_dist = 8                # 0.5 to 200 m
 # dof_aperture = 2.8                # 1.4 to 16.0 (f-stop)
 # dof_max_blur = 16                 # 4 to 32 px

@@ -3,7 +3,7 @@
 
 layout(set = 0, binding = 3, std140) uniform GradeUBO {
     ivec4 size_flags;   // xy = width, height; z = flags (bit0=lut_on, bit1=tetrahedral, bit2=mono, bit3=clarity_on,
-                        // bit4=auto colour on, bit5=bloom on); w = lut_size
+                        // bit4=auto colour on, bit5=bloom on, bit6=colour ranges on, bit7=split toning on); w = lut_size
     vec4 tone0;         // x = black_pt (-0.1..0.2), y = white_pt (0.8..1.1), z = contrast (0.5..2.0), w = pivot (0.3..0.7)
     vec4 tone1;         // x = shadows (-0.5..0.5), y = highlights (-0.5..0.5), z = scurve (0..1), w = gamma (0.5..2.0)
     vec4 col0;          // x = brightness (-0.3..0.3), y = saturation (0..2), z = vibrance (-1..1), w = hue_rad
@@ -16,7 +16,12 @@ layout(set = 0, binding = 3, std140) uniform GradeUBO {
                         // moves toward this frame's measurement (scene_auto.comp; 1 = at once)
     vec4 bloom;         // x = mix (0..1), y = threshold (0..1), z = blur sigma in pixels of the bloom image,
                         // w = which job (0 = grade, 1 = bloom source, 2 = horizontal blur, 3 = vertical blur)
-    vec4 extra;         // x = clarity limit (0.01..0.18), yzw = bloom image size in pixels (y, z) and unused (w)
+    vec4 extra;         // x = clarity limit (0.01..0.18), yz = bloom image size in pixels, w = fade (0..1)
+    vec4 split_sh;      // xyz = split toning's shadow tint as an offset without brightness, w = balance exponent
+    vec4 split_hi;      // xyz = its highlight tint, w unused
+    vec4 band_sat;      // chroma scale (0..2) of the red, yellow, green and cyan range
+    vec4 band_hue;      // hue turn (radians) of the same four
+    vec4 band_rest;     // blue and magenta: xy = chroma scale, zw = hue turn
 } u;
 
 // The automatic colour correction's state (scene_auto.comp writes it, scene_grade.comp reads it): the darkest and the

@@ -138,6 +138,133 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_CHROMATIC_DESC] = "Colour fringes toward the corners of the picture, as through a simple lens; the "
                                   "middle stays sharp. SDR only; 0 is off.",
     [UI_MENU_CG_FILM_SDR_ONLY] = "The film look applies in SDR only.",
+    [UI_MENU_GRP_CG_RANGES] = "Colour ranges",
+    [UI_MENU_CG_RED_HUE] = "Red hue",
+    [UI_MENU_CG_RED_SAT] = "Red saturation",
+    [UI_MENU_CG_YELLOW_HUE] = "Yellow hue",
+    [UI_MENU_CG_YELLOW_SAT] = "Yellow saturation",
+    [UI_MENU_CG_GREEN_HUE] = "Green hue",
+    [UI_MENU_CG_GREEN_SAT] = "Green saturation",
+    [UI_MENU_CG_CYAN_HUE] = "Cyan hue",
+    [UI_MENU_CG_CYAN_SAT] = "Cyan saturation",
+    [UI_MENU_CG_BLUE_HUE] = "Blue hue",
+    [UI_MENU_CG_BLUE_SAT] = "Blue saturation",
+    [UI_MENU_CG_MAGENTA_HUE] = "Magenta hue",
+    [UI_MENU_CG_MAGENTA_SAT] = "Magenta saturation",
+    [UI_MENU_CG_RANGE_HUE_DESC] =
+        "Turns this one colour toward its neighbours and leaves the others: greens at -45 become autumn yellow, "
+        "at +45 they turn teal. Brightness stays the same. Most of Hyrule's grass lies between Yellow and Green, "
+        "so move both. SDR only; 0 is off.",
+    [UI_MENU_CG_RANGE_SAT_DESC] =
+        "How strong this one colour is: 0% takes it out, 100% leaves it, 200% doubles it. Turn the others down "
+        "to keep a single colour in a grey picture. SDR only.",
+    [UI_MENU_CG_RANGES_SDR_ONLY] = "The colour ranges apply in SDR only.",
+    [UI_MENU_GRP_CG_SPLIT] = "Split toning and fade",
+    [UI_MENU_CG_SPLIT_SH] = "Shadow tint",
+    [UI_MENU_CG_SPLIT_SH_DESC] =
+        "How strongly the dark parts take the shadow colour below. Pure black stays black. With Monochrome on it "
+        "tones the black-and-white picture. SDR only; 0 is off.",
+    [UI_MENU_CG_SPLIT_SH_HUE] = "Shadow colour",
+    [UI_MENU_CG_SPLIT_HI] = "Highlight tint",
+    [UI_MENU_CG_SPLIT_HI_DESC] =
+        "How strongly the bright parts take the highlight colour below. SDR only; 0 is off.",
+    [UI_MENU_CG_SPLIT_HI_HUE] = "Highlight colour",
+    [UI_MENU_CG_SPLIT_HUE_DESC] =
+        "The colour of the tint as an angle on the colour wheel: 0 red, 40 warm orange, 60 yellow, 120 green, "
+        "180 teal, 220 blue, 300 magenta.",
+    [UI_MENU_CG_SPLIT_BAL] = "Tint balance",
+    [UI_MENU_CG_SPLIT_BAL_DESC] =
+        "Which tint the midtones get: below 0 more of the shadow colour, above 0 more of the highlight colour.",
+    [UI_MENU_CG_FADE] = "Fade",
+    [UI_MENU_CG_FADE_DESC] =
+        "Lifts black to a soft grey and lowers the contrast, like an old print. SDR only; 0 is off.",
+    [UI_MENU_CG_SPLIT_SDR_ONLY] = "Split toning and fade apply in SDR only.",
+    [UI_LOOK_NOW] = "Look: %s",
+    [UI_LOOK_NO_FILES] = "No .cube files in the color-luts folder",
+    [UI_MENU_CAM_GUIDES] = "Framing guides",
+    [UI_MENU_CAM_GUIDES_DESC] =
+        "Thin lines over the picture while the free camera flies, to help place things. They are left out of "
+        "photos. X steps through them in flight (Photo buttons below).",
+    [UI_MENU_CAM_GUIDES_THIRDS] = "Rule of thirds",
+    [UI_MENU_CAM_GUIDES_GOLDEN] = "Golden ratio",
+    [UI_MENU_CAM_GUIDES_CROSS] = "Centre cross",
+    [UI_MENU_CAM_DOLLY] = "Dolly zoom",
+    [UI_MENU_CAM_DOLLY_DESC] =
+        "Zooming in flight also moves the camera, so Link keeps his size while the world behind him stretches or "
+        "shrinks. Point the camera at him first.",
+    [UI_MENU_CAM_SWAY] = "Hand-held sway",
+    [UI_MENU_CAM_SWAY_DESC] =
+        "Lets the free camera drift a little, as if somebody held it. Works on camera paths too. 0 is off.",
+    [UI_MENU_GRP_PHOTOS] = "Photos",
+    [UI_MENU_PHOTO_BUTTONS] = "Photo buttons",
+    [UI_MENU_PHOTO_BUTTONS_DESC] =
+        "While the free camera flies: A takes a photo, Y puts on the next colour look (the files in the "
+        "color-luts folder, then none) and X steps through the framing guides. Off leaves the three buttons "
+        "without a function there.",
+    [UI_MENU_SHOT_SIZE] = "Photo size",
+    [UI_MENU_SHOT_SIZE_DESC] =
+        "Window saves what the screen shows. Game resolution saves the picture before it is fitted to the "
+        "window: with a game resolution above your screen (Display tab) the photo is larger than the screen. The "
+        "port's overlays are never on it.",
+    [UI_MENU_SHOT_SIZE_WINDOW] = "Window",
+    [UI_MENU_SHOT_SIZE_GAME] = "Game resolution",
+    [UI_MENU_SHOT_CROP] = "Photo shape",
+    [UI_MENU_SHOT_CROP_DESC] =
+        "Cuts photos to this shape from the middle of the picture, for a phone background or a post. While the "
+        "free camera flies, the part that is cut off is darkened.",
+    [UI_MENU_SHOT_CROP_SQUARE] = "Square 1:1",
+    [UI_MENU_SHOT_CROP_4X5] = "Portrait 4:5",
+    [UI_MENU_SHOT_CROP_9X16] = "Phone 9:16",
+    [UI_MENU_SHOT_CROP_4X3] = "Classic 4:3",
+    [UI_MENU_SHOT_CROP_21X9] = "Cinema 21:9",
+    [UI_MENU_SHOT_TIMER] = "Self-timer",
+    [UI_MENU_SHOT_TIMER_DESC] =
+        "Seconds between pressing the photo button and the photo, with a countdown at the top. Time to lock the "
+        "camera and put Link in place.",
+    [UI_MENU_SHOT_CLEAN] = "Clean photos",
+    [UI_MENU_SHOT_CLEAN_DESC] =
+        "Leaves the port's own overlays (the FPS counter, messages, the mods list) out of photos. The game's HUD "
+        "is the row below.",
+    [UI_MENU_SHOT_HIDE_HUD] = "Hide HUD for the photo",
+    [UI_MENU_SHOT_HIDE_HUD_DESC] =
+        "Hides hearts, the map and other HUD for the moment a photo is taken, so a screenshot in normal play is "
+        "clean too.",
+    [UI_MENU_SHOT_OPEN] = "Open the photo folder",
+    [UI_MENU_SHOT_OPEN_DESC] =
+        "Shows the screenshots folder next to totk.exe, where photos are saved as PNG files.",
+    [UI_SCREENSHOT_COUNTDOWN] = "Photo in %.0f",
+    [UI_MENU_CAM_ORBIT_SPD] = "Turntable speed",
+    [UI_MENU_CAM_ORBIT_SPD_DESC] =
+        "In Orbit mode the camera circles Link by itself at this speed, in degrees a second; below 0 the other "
+        "way. It keeps turning in Lock View. 0 is off.",
+    [UI_MENU_CAM_FOLLOW] = "Travel with Link",
+    [UI_MENU_CAM_FOLLOW_DESC] =
+        "The free camera moves along with Link and keeps its distance and angle. Use Lock View to ride or run "
+        "with the camera beside you.",
+    [UI_MENU_CAM_LOOK_AT] = "Keep aiming at Link",
+    [UI_MENU_CAM_LOOK_AT_DESC] =
+        "The free camera turns by itself so Link stays in the middle of the picture, wherever you fly or he goes.",
+    [UI_MENU_CAM_LEVEL] = "Level flight",
+    [UI_MENU_CAM_LEVEL_DESC] =
+        "Forward and back keep the camera's height even when it looks up or down. The triggers still raise and "
+        "lower it.",
+    [UI_MENU_GRP_FC_VIEWS] = "Saved views",
+    [UI_MENU_CAM_VIEW] = "View",
+    [UI_MENU_CAM_VIEW_DESC] =
+        "Five places to keep a camera position, angle and zoom, also after you quit. The two rows below use the "
+        "one chosen here.",
+    [UI_MENU_CAM_VIEW_SET] = "View %d",
+    [UI_MENU_CAM_VIEW_EMPTY] = "View %d (empty)",
+    [UI_MENU_CAM_VIEW_GO] = "Go to this view",
+    [UI_MENU_CAM_VIEW_GO_DESC] =
+        "Puts the free camera at the chosen view and turns it on if it is off. A view far from Link shows "
+        "distant scenery only, because the game loads the world around him.",
+    [UI_MENU_CAM_VIEW_SAVED] = "Saved",
+    [UI_MENU_CAM_VIEW_SAVE] = "Save this view",
+    [UI_MENU_CAM_VIEW_SAVE_DESC] =
+        "Keeps where the free camera is now in the chosen place and replaces what was there. The free camera "
+        "must be on.",
+    [UI_MENU_DOF_LINK] = "Link",
     [UI_MENU_CG_DEPTH] = "SDR output depth",
     [UI_MENU_CG_DEPTH_DESC] = "The color depth the picture is sent to the screen in (SDR). 10-bit removes banding in "
                               "skies and fog where the display takes it; Automatic uses 10-bit when it can, else "
@@ -194,7 +321,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_STYLE_HEX] = "Hexagonal (6-blade)",
     [UI_MENU_DOF_STYLE_ANAMORPHIC] = "Anamorphic Oval",
     [UI_MENU_DOF_STYLE_RING] = "Soap-Bubble / Swirl",
-    [UI_MENU_DOF_MODE] = "Focus mode", [UI_MENU_DOF_MODE_DESC] = "Center Auto-Focus tracks whatever is in the center of the frame; Manual uses the fixed Focus Distance slider.",
+    [UI_MENU_DOF_MODE] = "Focus mode", [UI_MENU_DOF_MODE_DESC] = "Center Auto-Focus tracks whatever is in the center of the frame; Manual uses the fixed Focus Distance slider; Link keeps the focus on him while the free camera is on.",
     [UI_MENU_DOF_AUTO] = "Center Auto-Focus", [UI_MENU_DOF_MANUAL] = "Manual Distance",
     [UI_MENU_DOF_DIST] = "Focus distance", [UI_MENU_DOF_DIST_DESC] = "Distance to the sharp focal plane in meters (used in Manual focus mode). Type a value and press Enter to set it exactly.",
     [UI_MENU_DOF_MEASURE] = "Measure focus distance",

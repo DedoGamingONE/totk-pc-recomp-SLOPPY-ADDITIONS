@@ -76,6 +76,16 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
+- **Photo tools for the free camera** (*F1 › Play › Camera & photo*). While it flies, **A** takes a photo, **Y** steps
+  through your colour looks (`color-luts`) and **X** through framing guides (thirds, golden ratio, centre cross). The
+  camera can travel with Link, keep aiming at him, circle him by itself, fly level, sway as if hand-held and dolly
+  zoom, and five views can be saved and returned to. Depth of field can focus on Link.
+- **Better screenshots:** a self-timer of up to 10 seconds, photos at the game's own resolution when it is above the
+  window's, cuts to square, 4:5, 9:16, 4:3 or 21:9, a switch that hides the HUD for the photo only, and a button that
+  opens the folder. **Screenshots now leave out the port's own overlays** such as the FPS counter; *Clean photos* off
+  brings them back.
+- **More colour (SDR):** hue and saturation of red, yellow, green, cyan, blue and magenta one at a time, split toning
+  with a colour each for shadows and highlights, and a fade. All neutral until you move them.
 - DLSS and FSR below native (Quality, Balanced, Performance) are much sharper: the game's own FXAA no longer blurs
   the picture before the upscaler gets it, and FXAA off now works in those modes too.
 - **Photo-Mode Depth of Field — smoother bokeh & 5 blur styles:** Rewrote the DoF pass as a 5-pass half-resolution

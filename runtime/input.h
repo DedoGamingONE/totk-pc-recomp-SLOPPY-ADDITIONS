@@ -144,6 +144,12 @@ int  freecam_path_playing(void);
 int  freecam_path_save(const char *name);
 int  freecam_path_load(const char *name);
 int  freecam_path_list(char (*names)[64], int cap);
+// Saved views (freecam-views.txt), slots 0..FREECAM_VIEWS-1
+enum { FREECAM_VIEWS = 5 };
+int  freecam_view_saved(int slot);      // 1 when the slot holds a view
+int  freecam_view_save(int slot);       // the flying or locked camera's pose; 0 with the camera off or a failed write
+int  freecam_view_go(int slot);         // the camera there, switched on when off; 0 for an empty slot
+float freecam_link_depth(void);         // metres to Link along the free camera's view; 0 when that cannot be told
 // How far the open gamepad's left (pct[0]) and right (pct[1]) sticks are from the centre now, in percent of full
 // deflection, before the dead zone: the menu shows it on the dead zone rows, so a drifting stick's resting value can be
 // read off. 0 (and both 0) without a connected gamepad. Any thread.
