@@ -1,6 +1,6 @@
 // The weapon durability multiplier's wear hook (runtime/durability_mult.c host_durability_mult) without the game: the
-// registered handler runs on a Cpu set up as the game's `msub w8, w10, w9, w8` finds it (x19 the item's durability
-// component, w8 its current uses, w10 * w9 the wear), with the setting stubbed.
+// registered handler runs on a Cpu set up as the game's `add w9, w8, w9` finds it (x19 the actor's life component, w8 and
+// w9 the two parts of the damage), with the setting stubbed and the actors in host memory.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,20 +20,40 @@ static GuestFn hook;
 static uint64_t hook_at;
 void rt_register_host(uint64_t addr, GuestFn fn) { hook_at = addr, hook = fn; }
 
+int mem_guest_readable(uint64_t a, uint64_t n) { (void)n; return a >= 0x10000; }
+
+// Life components by number, each with an actor of its own
+static struct { uint64_t pad[3], actor; } comps[4096];
+static struct { uint64_t pad[0x218 / 8]; const char *name; } actors[4096];
+static uint64_t comp_of(uint32_t id, const char *name) {
+    static uint32_t ids[4096]; static int n;
+    int i = 0;
+    while (i < n && ids[i] != id) i++;
+    if (i == n) assert(n < 4096), ids[n++] = id;
+    actors[i].name = name, comps[i].actor = (uint64_t)(uintptr_t)&actors[i];
+    return (uint64_t)(uintptr_t)&comps[i];
+}
+
 static void set(const char *m) { mult = m, version++; }
 
-// One hit on component comp with `uses` left and wear w10 * w9: the uses left afterwards (the hook's w8)
-static uint32_t hit(uint64_t comp, uint32_t uses, uint32_t w10, uint32_t w9) {
+// The damage the hook leaves (its w9) of the parts w8 and w9 on component comp
+static uint32_t damage(uint64_t comp, uint32_t w8, uint32_t w9) {
     static Cpu c;
     memset(&c, 0, sizeof c);
-    c.x[8] = 0xdeadbeef00000000ull | uses, c.x[9] = w9, c.x[10] = w10, c.x[19] = comp;
+    c.x[8] = 0xdeadbeef00000000ull | w8, c.x[9] = 0xdeadbeef00000000ull | w9, c.x[19] = comp;
     hook(&c);
-    assert(c.x[8] >> 32 == 0);   // a 32-bit result, as the msub writes it
-    return (uint32_t)c.x[8];
+    assert(c.x[9] >> 32 == 0);   // a 32-bit result, as the add writes it
+    assert(c.x[8] == (0xdeadbeef00000000ull | w8) && c.x[19] == comp);
+    return (uint32_t)c.x[9];
+}
+
+// One hit on weapon `id` with `uses` left and wear w10 * w9, given as the second part: the uses left afterwards
+static uint32_t hit(uint32_t id, uint32_t uses, uint32_t w10, uint32_t w9) {
+    return uses - damage(comp_of(id, "Weapon_Sword_001"), 0, w10 * w9);
 }
 
 // Hits until `uses` reaches 0 at the current setting; the number of hits
-static int hits_to_break(uint64_t comp, uint32_t uses) {
+static int hits_to_break(uint32_t comp, uint32_t uses) {
     int n = 0;
     while (uses) uses = hit(comp, uses, 1, 1), n++;
     return n;
@@ -41,7 +61,7 @@ static int hits_to_break(uint64_t comp, uint32_t uses) {
 
 int main(void) {
     assert(hook && hook_at == RT_PATCH_PAGE + 0xef0);
-    // 1 (the default) and an older 0: the game's wear, exactly the msub (any product, negative included)
+    // 1 (the default) and an older 0: the game's wear, exactly the sum (negative included)
     set("0");
     assert(hit(0x1000, 20, 1, 1) == 19 && hit(0x1000, 20, 3, 2) == 14 && hit(0x1000, 5, 0xffffffffu, 1) == 6);
     set("1");
@@ -90,13 +110,21 @@ int main(void) {
     static uint32_t many[600];
     for (int i = 0; i < 600; i++) many[i] = 1000;
     for (int r = 0; r < 30; r++)
-        for (int i = 0; i < 600; i++) many[i] = hit(0x100000 + 0x10 * (uint64_t)i, many[i], 1, 1);
+        for (int i = 0; i < 600; i++) many[i] = hit(0x100000 + 0x10 * (uint32_t)i, many[i], 1, 1);
     for (int i = 0; i < 600; i++) assert(1000 - many[i] <= 10);
     // a few items in turn stay in the table and wear exactly
     for (int i = 0; i < 8; i++) many[i] = 1000;
     for (int r = 0; r < 30; r++)
-        for (int i = 0; i < 8; i++) many[i] = hit(0x900000 + 0x10 * (uint64_t)i, many[i], 1, 1);
+        for (int i = 0; i < 8; i++) many[i] = hit(0x900000 + 0x10 * (uint32_t)i, many[i], 1, 1);
     for (int i = 0; i < 8; i++) assert(many[i] == 990);
+    // both parts count, bows and shields are gear, and every other actor's damage is the game's at any setting
+    set("10");
+    assert(damage(comp_of(1, "Weapon_Bow_001"), 15, 5) == 2 && damage(comp_of(2, "Weapon_Shield_001"), 5, 15) == 2);
+    assert(damage(comp_of(3, "Enemy_Bokoblin_Junior"), 15, 5) == 20 && damage(comp_of(4, "Player"), 0, 4) == 4);
+    comps[0].actor = 0;   // no actor, or no name: the game's
+    assert(damage((uint64_t)(uintptr_t)&comps[0], 3, 4) == 7);
+    comps[0].actor = (uint64_t)(uintptr_t)&actors[0], actors[0].name = NULL;
+    assert(damage((uint64_t)(uintptr_t)&comps[0], 3, 4) == 7);
     // back to 1 mid-way: the next hit is the game's again
     set("1");
     assert(hit(0x2000, 7, 1, 1) == 6);

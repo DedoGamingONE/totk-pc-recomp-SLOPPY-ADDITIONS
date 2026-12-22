@@ -1,22 +1,22 @@
 // Weapon durability multiplier (TOTK_DURABILITY_MULT, the Gameplay slider "Weapon durability"): weapons, bows and
 // shields wear 1 to 10 times slower (the slider moves in steps of 0.5) and still break.
 //
-// The game takes wear in the durability component's update (1.2.1 main+0x1B7394C, 1.4.3 the same code around
-// main+0x21ECA9C): x19 is the component, its current uses at +0xfc and its maximum at +0xe4, and
-// `msub w8, w10, w9, w8` takes w10 * w9 (the fields +0xe8 and +0xf0) from the current uses in w8. The set
-// `durability_mult` turns that msub into a call here (page+0xef0). Wear is whole uses, mostly one a hit, so dividing
-// it would round every hit to zero or one: instead each component keeps a remainder. The multiplier is held as a
-// reduced fraction num/den; a hit's wear times den goes into the remainder, and as many whole uses as fit (the
-// remainder over num) are taken: at 1.5x (3/2) a weapon takes 0, 1, 1, 0, 1, 1, ..., at 2.5x (5/2) two uses in five
-// hits and at 3x (3/1) one in three. Negative or zero wear
-// (the game can add uses back) passes through unchanged.
+// A weapon, bow or shield is an actor with a life component, and its uses are that component's life: a hit it lands or
+// takes is damage to it. The component's update (1.2.1 main+0x64b264, 1.4.3 main+0x4400b0, the same for every actor) adds
+// the two parts of the damage with `add w9, w8, w9` before it takes the sum from the life; x19 is the component, its
+// actor at +0x18. The set `durability_mult` turns that add into a call here (page+0xef0), which changes the sum only
+// for actors whose name starts with Weapon_. Wear is whole uses, mostly one a hit, so dividing it would round every hit
+// to zero or one: instead each component keeps a remainder. The multiplier is held as a reduced fraction num/den; a
+// hit's wear times den goes into the remainder, and as many whole uses as fit (the remainder over num) are taken: at
+// 1.5x (3/2) a weapon takes 0, 1, 1, 0, 1, 1, ..., at 2.5x (5/2) two uses in five hits and at 3x (3/1) one in three.
+// Zero or negative sums pass through unchanged.
 //
 // The remainders sit in a small table keyed by the component's address. A component freed and reused for another
 // item may inherit a remainder, which is under one use. The table holds the last 256 components; an item pushed out
 // starts again from zero and loses the part of a use it had built up, so it wears slower, never faster.
 //
-// The infinite durability cheat (native_durability) patches the same msub earlier in the table and wins while it is
-// on; the menu hides this row then. The hidden research probe m1_wear comes after this set.
+// The infinite durability cheat (native_durability) puts the uses back to the maximum whatever was taken; the menu hides
+// this row while it is on.
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,21 +74,32 @@ static uint32_t take(uint64_t comp, uint32_t wear, uint32_t num, uint32_t den) {
     return (uint32_t)(units / num);
 }
 
+// 1 when life component comp belongs to a weapon, bow or shield: its actor at +0x18, the actor's name at +0x218
+static int is_gear(uint64_t comp) {
+    static const char prefix[] = "Weapon_";
+    enum { N = sizeof prefix - 1 };
+    if (!mem_guest_readable(comp + 0x18, 8)) return 0;
+    uint64_t actor = *(volatile uint64_t *)(uintptr_t)(comp + 0x18);
+    if (!actor || !mem_guest_readable(actor + 0x218, 8)) return 0;
+    uint64_t name = *(volatile uint64_t *)(uintptr_t)(actor + 0x218);
+    return name && mem_guest_readable(name, N) && !memcmp((const void *)(uintptr_t)name, prefix, N);
+}
+
 static void host_durability_mult(Cpu *c) {
-    uint32_t w8 = (uint32_t)c->x[8], w9 = (uint32_t)c->x[9], w10 = (uint32_t)c->x[10];
-    int32_t wear = (int32_t)(w10 * w9);   // the original msub's product
-    uint32_t num, den, t;
+    uint32_t sum = (uint32_t)c->x[8] + (uint32_t)c->x[9], num, den, t = sum;   // the original add w9, w8, w9
+    c->x[9] = sum;   // a 32-bit write zeroes the upper half
+    if ((int32_t)sum <= 0 || !is_gear(c->x[19])) return;   // every actor's update comes here, nearly always with 0
     plat_mutex_lock(&lock);
     mult_ratio(&num, &den);
-    t = wear <= 0 || num == den ? w10 * w9 : take(c->x[19], (uint32_t)wear, num, den);
+    if (num != den) t = take(c->x[19], sum, num, den);
     plat_mutex_unlock(&lock);
-    c->x[8] = (uint32_t)(w8 - t);   // as the original msub w8, w10, w9, w8; a 32-bit write zeroes the upper half
-    // TOTK_DURABILITY_MULT_LOG=1 (environment only): the first 20 hits
+    c->x[9] = t;
+    // TOTK_DURABILITY_MULT_LOG=1 (environment only): the first 40 hits
     static int logged;
     const char *lg = cfg_get("TOTK_DURABILITY_MULT_LOG");
-    if (logged < 20 && lg && !strcmp(lg, "1"))
-        logged++, rt_log("durability mult: comp %#llx uses %u wear %d at %u/%u -> takes %u",
-                         (unsigned long long)c->x[19], w8, wear, num, den, t);
+    if (logged < 40 && lg && !strcmp(lg, "1"))
+        logged++, rt_log("durability mult: comp %#llx wear %u at %u/%u -> takes %u", (unsigned long long)c->x[19], sum, num,
+                         den, t);
 }
 
 __attribute__((constructor)) static void durability_mult_register(void) {

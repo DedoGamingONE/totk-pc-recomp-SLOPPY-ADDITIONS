@@ -4116,8 +4116,8 @@ static void tab_gameplay(float scale) {
     opt_begin("##gameplay", scale);
     opt_group(UI_MENU_GRP_GAMEPLAY);
     opt_slider("TOTK_WALK_SCALE", UI_MENU_WALK_SCALE, 0.2f, 0.9f, UI_MENU_WALK_SCALE_DESC, 0.01f, "%.2f");
-    // Weapon durability (runtime/durability_mult.c): hidden while infinite durability is on, whose set patches the
-    // same site earlier in the table and wins there, and on a table without the set (1.1.0)
+    // Weapon durability (runtime/durability_mult.c): hidden while infinite durability is on, which leaves
+    // nothing to slow down, and on a table without the set (1.1.0)
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
