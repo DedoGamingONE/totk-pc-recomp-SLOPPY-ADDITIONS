@@ -70,7 +70,7 @@ HOSTCHECK = Path(__file__).resolve().parent / 'hostcheck.c'
 STAMP = '.install-key'
 # Bump this when the installer changes plugin discovery, the service build or how its records are applied.
 # Unrelated installer steps can change on every release without affecting the generated code.
-PLUGIN_STAGE_VERSION = 'plugin-stage-1'
+PLUGIN_STAGE_VERSION = 'plugin-stage-2'
 PLUGIN_ENTRY_ROUNDS = 4   # plugin lifts at most: each finds where an init called into main past a function start
 
 
@@ -2012,7 +2012,10 @@ def service_patches(ctx, patches):
     except OSError:
         return patches, False
     _, sep, suffix = text.partition(PLUGIN_MARKER)
-    if not sep or not suffix.strip():
+    # A recorded call can target a stub created during plugin initialization.
+    # The service executable uses the original plugin image, which lacks those
+    # functions. Reusing the patched main then leaves unresolved f_* symbols.
+    if not sep or not suffix.strip() or '@call:plugin' in suffix:
         return patches, False
     out = ctx.temp / 'patches-service.txt'
     out.write_text(Path(patches).read_text(encoding='utf-8').rstrip('\n') + '\n' + PLUGIN_MARKER + suffix,
@@ -2139,18 +2142,20 @@ class Lift(Step):
             # (Zonai Fieldworks calls the second word of a 1.4.3 function). Each round adds what the last one found.
             lift_patches, found = seed_base, []
             for _ in range(PLUGIN_ENTRY_ROUNDS):
-                extra_args = ['--pre-init-plugins'] if pre_init else []
-                code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
-                                     args + ['--patches', lift_patches] + listed + extra_args, parse)
-                if code and pre_init:
-                    pre_init, seed_base, lift_patches, found = False, patches, patches, []
+                while True:
+                    extra_args = ['--pre-init-plugins'] if pre_init else []
                     code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
-                                         args + ['--patches', lift_patches] + listed, parse)
-                if not code:
-                    linked[0] = False
-                    rep.progress('lift', 'plugins_compile', force=True)
-                    code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
-                                         parse_compile)
+                                         args + ['--patches', lift_patches] + listed + extra_args, parse)
+                    if not code:
+                        linked[0] = False
+                        rep.progress('lift', 'plugins_compile', force=True)
+                        code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
+                                             parse_compile)
+                    if not code or not pre_init:
+                        break
+                    # A stale block can parse successfully but fail to link.
+                    # Retry once without it, before deciding to skip plugins.
+                    pre_init, seed_base, lift_patches, found = False, patches, patches, []
                 if not code:
                     rep.progress('lift', 'plugins_run', force=True)
                     # the service run's totk.exe loads its DLLs from its own folder, as the installed one does
