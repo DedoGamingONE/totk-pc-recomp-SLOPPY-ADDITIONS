@@ -1,0 +1,44 @@
+#version 450
+// Volumetric fog, pass 2 (runtime/vk_vfog.c): the quarter-size fog (vfog_march.comp) goes over the scene colour, which
+// keeps the share that comes through. Each scene pixel takes the 5x5 quarter-size pixels around it, weighted as a tent
+// (that hides the walk's start offsets) and by how close the distance their ray ended at lies to its own, so that the
+// long way to a far hill does not fog the edge of something near. Where none of them fits, the closest one counts.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_fog;                    // quarter size: rgb the fog's light, a what comes through
+layout(binding = 1) uniform sampler2D u_depth;                  // the game's linear depth, full size (lin_z)
+layout(binding = 2, r11f_g11f_b10f) uniform image2D u_scene;    // the scene colour, fogged in place
+
+layout(push_constant) uniform ApplyPC {
+    vec4 size;   // full width, height, quarter width, quarter height
+    vec4 cfg;    // x: zfar, y: the camera's near plane (m), z: debug view (1: the fog alone)
+} pc;
+
+float view_z(ivec2 px) {
+    float d = texelFetch(u_depth, px, 0).x;
+    return (d <= 0.0 || d >= 0.999 ? 1.0 : d) * (pc.cfg.x - pc.cfg.y) + pc.cfg.y;
+}
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (px.x >= int(pc.size.x) || px.y >= int(pc.size.y)) return;
+    float z = view_z(px), wsum = 0.0, best = 1e30;
+    ivec2 q = px / 4, qlim = ivec2(pc.size.zw) - 1, flim = ivec2(pc.size.xy) - 1;
+    vec2 at = (vec2(px) + 0.5) / 4.0 - 0.5;
+    vec4 acc = vec4(0.0), closest = vec4(0.0, 0.0, 0.0, 1.0);
+    for (int j = -2; j <= 2; j++)
+        for (int i = -2; i <= 2; i++) {
+            ivec2 s = clamp(q + ivec2(i, j), ivec2(0), qlim);
+            vec4 f = texelFetch(u_fog, s, 0);
+            float dz = abs(view_z(min(s * 4 + 2, flim)) - z) / (0.06 * z + 0.3);
+            vec2 t = max(2.5 - abs(vec2(q + ivec2(i, j)) - at), vec2(0.0));
+            float w = t.x * t.y * exp(-dz * dz);
+            acc += f * w, wsum += w;
+            if (dz < best) best = dz, closest = f;
+        }
+    vec4 f = wsum > 1e-3 ? acc / wsum : closest;
+    vec4 c = imageLoad(u_scene, px);
+    // The scene colour has 5 to 6 bits of precision: even fog shows bands without a little noise of that size
+    f.rgb *= 1.0 + (fract(52.9829189 * fract(dot(vec2(px), vec2(0.06711056, 0.00583715)))) - 0.5) / 32.0;
+    imageStore(u_scene, px, vec4(pc.cfg.z > 0.5 ? f.rgb : c.rgb * f.a + f.rgb, 1.0));
+}

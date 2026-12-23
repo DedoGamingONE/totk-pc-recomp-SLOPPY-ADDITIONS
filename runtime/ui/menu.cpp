@@ -1725,6 +1725,17 @@ static void tab_lighting(float scale) {
         if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
     }
 
+    // vk_vfog.c: our own fog, walked through and lit
+    opt_group(UI_MENU_GRP_VFOG);
+    opt_slider("TOTK_VFOG", UI_MENU_VFOG, 0, 100, UI_MENU_VFOG_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_VFOG") > 0) {
+        opt_slider("TOTK_VFOG_HEIGHT", UI_MENU_VFOG_HEIGHT, 2, 300, UI_MENU_VFOG_HEIGHT_DESC, 2, "%.0f m");
+        opt_slider("TOTK_VFOG_START", UI_MENU_VFOG_START, 0, 200, UI_MENU_VFOG_START_DESC, 5, "%.0f m");
+        opt_slider("TOTK_VFOG_SUN", UI_MENU_VFOG_SUN, 0, 300, UI_MENU_VFOG_SUN_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_TINT", UI_MENU_VFOG_TINT, 0, 100, UI_MENU_VFOG_TINT_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
+    }
+
     // scenery.c: the game's own fog, light and cloud tables, changed when romfs.c serves them at start
     opt_group(UI_MENU_GRP_SCENERY);
     // vk_frame.c: the fog rows of the game's light block, scaled as each frame's uniforms are taken; live

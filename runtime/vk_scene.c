@@ -24,6 +24,7 @@
 #include "vk_beams.h"
 #include "vk_mblur.h"
 #include "vk_shafts.h"
+#include "vk_vfog.h"
 #include "vk_wlight.h"
 
 #define HIZ_MAX_LEVELS 5
@@ -585,6 +586,7 @@ static const struct {
     void (*exec)(VkExec *ex, const VkExecJob *j);
     int (*wanted)(void);
 } late[] = {
+    {"volumetric fog", vk_vfog_exec, vk_vfog_wanted},    // fog the light shines into
     {"light beams", vk_beams_exec, vk_beams_wanted},     // sunlit air from the shadow maps
     {"sun rays", vk_shafts_exec, vk_shafts_wanted},      // shafts from the sky on screen
     {"motion blur", vk_mblur_exec, vk_mblur_wanted},     // camera motion blur
@@ -692,6 +694,7 @@ void vk_scene_release(void) {
     vk_shafts_release();
     vk_mblur_release();
     vk_beams_release();
+    vk_vfog_release();
     vk_wlight_release();
     vk_eyelight_release();
     vk_dof_release();

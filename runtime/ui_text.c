@@ -496,6 +496,26 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                             "Applies at once.",
     [UI_MENU_SSGI_BOUNCE] = "SSGI bounce intensity",
     [UI_MENU_SSGI_BOUNCE_DESC] = "How much bounced, colored light brightens shaded rock, walls and characters.",
+    [UI_MENU_GRP_VFOG] = "Volumetric fog",
+    [UI_MENU_VFOG] = "Volumetric fog",
+    [UI_MENU_VFOG_DESC] = "Fog that lies over the ground and that light shines into: the sun stands in it in shafts "
+                          "and placed lights glow. The Fog setting is the game's own haze, which stays. 0 turns it "
+                          "off.",
+    [UI_MENU_VFOG_HEIGHT] = "Fog height",
+    [UI_MENU_VFOG_HEIGHT_DESC] = "How far up the fog reaches above the ground the character stands on, in meters. "
+                                 "Low values keep it at knee height; high values fill the valley.",
+    [UI_MENU_VFOG_START] = "Clear distance",
+    [UI_MENU_VFOG_START_DESC] = "How far from the camera the fog begins, in meters. 0 starts it right in front of "
+                                "you.",
+    [UI_MENU_VFOG_SUN] = "Sunlight in the fog",
+    [UI_MENU_VFOG_SUN_DESC] = "How strongly the sun and moon light the fog. Higher makes the shafts stand out; 0 "
+                              "leaves only the light of the sky.",
+    [UI_MENU_VFOG_TINT] = "Fog tint",
+    [UI_MENU_VFOG_TINT_DESC] = "How strongly the fog takes the color below. 0 keeps the color of the light around "
+                               "it.",
+    [UI_MENU_VFOG_HUE] = "Fog tint: hue",
+    [UI_MENU_VFOG_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, "
+                              "180 cyan, 240 blue, 300 magenta.",
     [UI_MENU_HWRT] = "Hardware ray tracing (experimental)",
     [UI_MENU_HWRT_DESC] = "Experimental, off by default. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
                           "unlike the screen-space effects these also see objects off screen, and the shadows get "

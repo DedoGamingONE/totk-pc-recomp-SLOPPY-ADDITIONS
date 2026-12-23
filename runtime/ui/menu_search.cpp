@@ -181,6 +181,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_FXAA", "anti aliasing aa fxaa jaggies"},
         {"TOTK_MOTION_BLUR", "motion blur"},
         {"TOTK_FOG", "fog haze"},
+        {"TOTK_VFOG", "volumetric fog mist god rays haze height fog"},
         {"TOTK_CEL_SHADING", "cel shading toon outlines"},
         {"TOTK_EYE_LIGHT", "eye highlights catchlight shine glint iris dead eyes"},
         {"TOTK_FOV", "field of view fov zoom"},

@@ -208,6 +208,28 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Volumetric fog
+
+Fog that lies over the ground and that light shines into (`runtime/vk_vfog.c`, shaders `vfog_march.comp` and
+`vfog_apply.comp`). The game's own fog is a colour laid over things by their distance and has its own *Fog* setting;
+both can be on.
+
+- At a quarter of the scene's size each pixel walks its view ray: 32 steps through the first 160 m, finer near the
+  camera, then 8 long ones up to 4 km. Each step adds the light the fog there scatters and takes away what it hides.
+  The result is laid over the finished scene at full size, water and transparent things included, with a blur that
+  respects depth edges.
+- The fog is thickest at the ground and thins with height. The ground is the height the character stands at, followed
+  slowly, so a valley and a sky island each have theirs.
+- Its light: the game's environment cube from around, the sun or moon through the game's four shadow cascades
+  (stronger looking toward it), and the [placed lights](#placed-lights). In a cave or a house the cascades keep the sun
+  out, so light stands in the opening only.
+- **On:** *Volumetric fog* on **Graphics → Sky and weather**: strength (`vfog`), height (`vfog_height`), clear distance
+  (`vfog_start`), sunlight in the fog (`vfog_sun`) and a tint (`vfog_tint`, `vfog_hue`). `vfog_debug = 1` shows the
+  fog's light alone. All live.
+- **Cost:** 0.09 ms at 2560x1440 (a 2133x1199 scene) on an RTX 4090.
+- **Caveats:** the game's own lamps and fires do not light the fog, only placed lights do. Beyond the shadow maps'
+  reach the fog counts as sunlit.
+
 ### Placed lights
 
 [See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
@@ -611,6 +633,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_tint` `vfog_hue` `vfog_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |

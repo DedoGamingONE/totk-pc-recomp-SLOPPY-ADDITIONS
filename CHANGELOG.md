@@ -152,6 +152,9 @@ The latest setup includes the features below. Each dated entry records what chan
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
+- **Volumetric fog:** fog that lies over the ground and that light shines into. The sun stands in it in shafts, light falls
+  through a cave's mouth, and your placed lights glow. Set its strength, height, clear distance, sunlight and tint under
+  *F1 › Graphics › Sky and weather*. Off by default (`vfog`).
 
 ## 1.8.0 — 2026-12-23
 

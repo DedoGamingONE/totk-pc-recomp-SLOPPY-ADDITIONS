@@ -107,6 +107,10 @@ static const char kGfxCostWorldLightShadows[] =
     "GPU cost: tiny — a light with shadows walks 24 steps through the depth on screen for each pixel it reaches.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
+static const char kGfxCostVfog[] =
+    "GPU cost: low — walked at a quarter of the game's resolution.";
+static const char kGfxCostVfogParam[] =
+    "GPU cost: none on top of the fog itself.";
 static const char kGfxCostFog[] =
     "GPU cost: none — the game draws its own fog with other numbers.";
 static const char kGfxCostScenery[] =
@@ -242,6 +246,12 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##wlight_place", kGfxCostAction},
     {"##wlight_clear", kGfxCostAction},
     {"TOTK_FOG", kGfxCostFog},
+    {"TOTK_VFOG", kGfxCostVfog},
+    {"TOTK_VFOG_HEIGHT", kGfxCostVfogParam},
+    {"TOTK_VFOG_START", kGfxCostVfogParam},
+    {"TOTK_VFOG_SUN", kGfxCostVfogParam},
+    {"TOTK_VFOG_TINT", kGfxCostVfogParam},
+    {"TOTK_VFOG_HUE", kGfxCostVfogParam},
     {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_CAVE_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_INDOOR_FOG", kGfxCostScenery},

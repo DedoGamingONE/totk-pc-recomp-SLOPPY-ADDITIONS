@@ -75,6 +75,8 @@ void vk_frame_read_env(uint64_t c13, VkFrame *f);
 float vk_depth_near(float znear);
 // A world direction as the game's environment cube takes it, and a view-space direction in the world
 void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]);
+// A tint as a colour factor of brightness 1: hue 0..360 (0 red, 120 green, 240 blue), amount 0 (white) to 1 (the full hue)
+void vk_frame_tint(float hue, float amount, float rgb[3]);
 
 // ---- Live edits of the light block (vk_frame.c), called by vk_usnap.c as it builds a submission's uniform snapshot
 void vk_frame_edit_begin(void);              // vk_usnap_begin: a new submission

@@ -15,6 +15,16 @@ void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]) {
     out[2] = m[2] * v[0] + m[6] * v[1] + m[10] * v[2];
 }
 
+void vk_frame_tint(float hue, float amount, float rgb[3]) {
+    for (int i = 0; i < 3; i++) {
+        float d = fabsf(fmodf(hue - 120.0f * (float)i + 540.0f, 360.0f) - 180.0f);   // degrees from this channel's hue
+        rgb[i] = 1.0f + (fminf(fmaxf(2.0f - d / 60.0f, 0.0f), 1.0f) - 1.0f) * amount;
+    }
+    // Luminance back to 1, so the tint changes the colour and not the brightness; a full blue may at most triple
+    float y = 0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2], k = fminf(1.0f / fmaxf(y, 0.01f), 3.0f);
+    for (int i = 0; i < 3; i++) rgb[i] *= k;
+}
+
 float vk_depth_near(float znear) {
     static int mode = -1;
     int m = __atomic_load_n(&mode, __ATOMIC_RELAXED);
