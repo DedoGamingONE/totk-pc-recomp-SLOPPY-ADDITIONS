@@ -114,7 +114,6 @@ static RowTheme query_row_theme(void) {
 // ---- Page, description, drawer, inline editor, and save state ----
 
 enum {
-    DRAWER_CAPACITY = 128,
     ROW_ACT_NONE    = 0,
     ROW_ACT_PREV    = -1,
     ROW_ACT_NEXT    = 1,
@@ -144,8 +143,9 @@ struct DrawerState {
     int count;
     int current;
     char key[64];
-    char values[DRAWER_CAPACITY][160];
-    char labels[DRAWER_CAPACITY][96];
+    char (*values)[160];     // cap of each, grown to the longest list opened
+    char (*labels)[96];
+    int cap;
     char picked_key[64];
     int picked_index;
     char changed_key[64];   // a setting the list just wrote: its row reports the change on its next draw
@@ -357,12 +357,19 @@ static void open_choice_drawer(const char *key, const char *const *values, const
                                bool pick_mode) {
     DrawerState &d = g_ui.drawer;
     snprintf(d.key, sizeof d.key, "%s", key);
-    int capped = n < DRAWER_CAPACITY ? n : DRAWER_CAPACITY;
-    for (int i = 0; i < capped; i++) {
+    if (n > d.cap) {
+        void *v = realloc(d.values, (size_t)n * sizeof *d.values);
+        if (v) d.values = (char (*)[160])v;
+        void *l = realloc(d.labels, (size_t)n * sizeof *d.labels);
+        if (l) d.labels = (char (*)[96])l;
+        if (!v || !l) return;
+        d.cap = n;
+    }
+    for (int i = 0; i < n; i++) {
         snprintf(d.values[i], sizeof d.values[i], "%s", values ? values[i] : "");
         snprintf(d.labels[i], sizeof d.labels[i], "%s", labels[i]);
     }
-    d.count = capped;
+    d.count = n;
     d.current = cur;
     d.pick_mode = pick_mode;
     d.open = true;

@@ -64,6 +64,20 @@ A view you keep is a change on top of each shot: the same side, height and close
 
 The free pointer in menus, and with it dragging, is for game 1.4.3. On 1.2.1 the mouse moves the right stick, so moving it turns Link, and the wheel zooms on both.
 
+## Dye your outfit from the menu
+
+Load a save, open **F1 → Game → Gear** and go to **Dye outfit**. Pick a dye for the **Whole outfit**, or for **Head**, **Body** and **Legs** apart. **Default** takes the dye off.
+
+- It is free and needs no materials or dye shop.
+- The dye belongs to the very copy Link wears and is saved with your game, like one from the shop in Hateno Village. The shop shows it and can change it again.
+- A row says so when nothing is worn there or the game has no dyes for the piece.
+
+With ZGW, **ZGW colors** below it changes skin, hair, eyes and nails. These are the colours of ZGW's Advanced Customisation in the dye shop, in the same place in the save, so both menus show the same choice. **Change for** picks who gets the colour:
+
+- **All outfits** sets the colour every outfit shares. If the clothes you wear had a colour of their own, they go back to the shared one.
+- **This outfit only** gives the pieces worn now a colour of their own. ZGW keeps one per piece for all its upgrade levels.
+- **Use the shared colors** takes the own colours of the worn pieces off again.
+
 ## Browse your armour
 
 Load a save, then open **F1 → Inventory+ → Armor** and turn on **Armor browser**. The browser works independently of **Armor sets**. If the game is paused before the first read, resume play briefly and reopen the menu.

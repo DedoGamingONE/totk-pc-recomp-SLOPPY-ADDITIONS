@@ -524,6 +524,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Light that sunlit ground and walls pass on to what is near them, gathered by light probes "
                            "around the camera. 100 % is the physical amount, which is subtle outdoors; higher values "
                            "exaggerate it. 0 % turns it off. Applies at once.",
+    [UI_MENU_RT_CHARS] = "Detailed character shadows",
+    [UI_MENU_RT_CHARS_DESC] = "Traces the shadows on characters up close and at full resolution: under the chin, between "
+                              "arm and body, where clothes meet skin. Replaces the game's coarse shadow on them. "
+                              "Applies at once.",
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",
@@ -1556,6 +1560,53 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_SLOW_KEY_DESC] = "A key that does the same while you hold it, for the mouse as well. Left Shift by "
         "default.",
     [UI_FREECAM_SPEED] = "Camera speed: %.4g m/s",
+    [UI_MENU_FREECAM_BACK_PAD] = "Camera back to Link combo",
+    [UI_MENU_FREECAM_BACK_PAD_DESC] = "While the free camera flies: the view jumps back to Link and you fly on from there. Zoom and "
+        "roll stay. Default: both triggers held and the left face button pressed.",
+    [UI_MENU_FREECAM_BACK_KEY] = "Camera back to Link key",
+    [UI_MENU_FREECAM_BACK_KEY_DESC] = "A key that does the same while the free camera flies. H by default.",
+    [UI_MENU_FREECAM_UNDO_PAD] = "Undo teleport combo",
+    [UI_MENU_FREECAM_UNDO_PAD_DESC] = "While the free camera flies: puts Link back where he stood before the last Teleport to camera. "
+        "It works once per teleport, until he travels or a place loads. Default: both triggers held and "
+        "the right face button pressed.",
+    [UI_MENU_FREECAM_UNDO_KEY] = "Undo teleport key",
+    [UI_MENU_FREECAM_UNDO_KEY_DESC] = "A key that does the same, with the free camera on or off. U by default.",
+    [UI_MENU_FREECAM_PATH_ADD_PAD] = "Add path keyframe combo",
+    [UI_MENU_FREECAM_PATH_ADD_PAD_DESC] = "While the free camera flies: adds the current view to the camera path, as Add spline keyframe "
+        "does. Default: both triggers held and D-pad up pressed.",
+    [UI_MENU_FREECAM_PATH_ADD_KEY] = "Add path keyframe key",
+    [UI_MENU_FREECAM_PATH_ADD_KEY_DESC] = "A key that does the same while the free camera flies. K by default.",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD] = "Play / stop path combo",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD_DESC] = "While the free camera flies: plays the camera path, or stops it where it is. Default: both "
+        "triggers held and the top face button pressed.",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY] = "Play / stop path key",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY_DESC] = "A key that does the same while the free camera flies. P by default.",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD] = "Next saved view combo",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD_DESC] = "While the free camera flies: goes to your next saved view, one after the other. Default: both "
+        "triggers held and D-pad right pressed.",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY] = "Next saved view key",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY_DESC] = "A key that does the same while the free camera flies. V by default.",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD] = "Save view combo",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC] = "While the free camera flies: saves the current view in the first empty slot. It never replaces "
+        "a view; do that on the Free camera page. Default: both triggers held and D-pad down pressed.",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY] = "Save view key",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC] = "A key that does the same while the free camera flies. B by default.",
+    [UI_MENU_CAM_WARP_UNDO] = "Undo teleport",
+    [UI_MENU_CAM_WARP_UNDO_DESC] = "Puts Link back where he stood before the last Teleport to camera. It works once per teleport, "
+        "until he travels or a place loads.",
+    [UI_MENU_CAM_PATH_EVEN] = "Even speed",
+    [UI_MENU_CAM_PATH_EVEN_DESC] = "On: the camera keeps one speed along the whole path, however far apart the keyframes are, and "
+        "slows down only for sharp turns and fast zooms. Two keyframes in the same spot make a pause. "
+        "Off: every stretch between two keyframes takes the same time.",
+    [UI_FREECAM_UNDONE] = "Link is back where he was",
+    [UI_FREECAM_UNDO_NONE] = "No teleport to undo",
+    [UI_FREECAM_KEY_ADDED] = "Keyframe %.0f added",
+    [UI_FREECAM_PATH_FULL] = "The path is full: 64 keyframes",
+    [UI_FREECAM_PATH_SHORT] = "Add at least two keyframes first",
+    [UI_FREECAM_VIEW_NOW] = "View %.0f",
+    [UI_FREECAM_VIEW_NONE] = "No saved views yet",
+    [UI_FREECAM_VIEW_KEPT] = "Saved as view %.0f",
+    [UI_FREECAM_VIEW_FULL] = "All five views are in use. Replace one on the Free camera page.",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "
@@ -1934,7 +1985,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COPY_INFO] = "Copy system info",
     [UI_MENU_COPY_INFO_DESC] = "Copies GPU, driver, CPU, RAM and changed settings to the clipboard.",
     [UI_MENU_COPY_INFO_DONE] = "Copied", [UI_MENU_ACTION_FAILED] = "did not work",
-    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every page, the key and button bindings included. Dream Home Limit++ stays as it is: turning it off with more rooms than the game allows can damage the save, so only its own row changes it.",
+    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every page, the key and button bindings included. Bigger dream home stays as it is, because a house with more than 15 rooms needs it: only its own row changes it.",
     [UI_MENU_RESET_CONFIRM] = "Reset every setting to its default?", [UI_MENU_RESET_YES] = "Reset",
     [UI_MENU_RESET_NO] = "Cancel",
 
@@ -1960,9 +2011,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OV_SCALE_DOWN] = "bilinear (FSR only enlarges)",
     [UI_MENU_TAB_CHEATS] = "Cheats",
     [UI_MENU_TAB_QOL] = "Quality of life",
-    [UI_MENU_DREAM_HOME] = "Dream Home Limit++",
-    [UI_MENU_DREAM_HOME_DESC] = "Allows 128 rooms and stocks 99 of most room types. Restart required. Back up your save first. "
-                                "Keep this on for expanded homes. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME] = "Bigger dream home",
+    [UI_MENU_DREAM_HOME_DESC] = "Your house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most "
+                                "rooms. Restart required. Keep this on once you have more than 15 rooms: with it off, the "
+                                "game drops the rest. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME_REFUSED] = "Off for this start: a mod changes the same game code or the save data of the house, so it "
+                                   "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
@@ -2154,7 +2208,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Last: load a save first, then spawn %s",
     [UI_MENU_SPAWN_ST_REMOVED] = "Last: took away %d actors",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Last: the game cannot make %s right now",
-    [UI_MENU_SPAWN_NO_LIST] = "The spawn list is missing: run the setup again to make it. Typed actor names still work.",
+    [UI_MENU_SPAWN_NO_LIST] = "The game's text could not be read, so there is no list. Typed actor names still work.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "Not available on this game version",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Enemies",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Weapons",
@@ -2166,6 +2220,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Animals and horses",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Armor",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Objects",
+    [UI_MENU_SPAWN_CAT_MODS] = "Other actors from mods",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Spawn again",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "The key that spawns the actor spawner's last setup again (Cheats, Spawn).",
     [UI_MENU_SPAWN_AGAIN_PAD] = "Spawn again",
@@ -2518,6 +2573,45 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "equip it. In the set rows he shows the selected set or piece. ZL pins the piece, so it "
                                    "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_DYE] = "Dye outfit",
+    [UI_MENU_DYE_ALL] = "Whole outfit",
+    [UI_MENU_DYE_HEAD] = "Head",
+    [UI_MENU_DYE_BODY] = "Body",
+    [UI_MENU_DYE_LEGS] = "Legs",
+    [UI_MENU_DYE_DESC] = "Dyes the clothes Link is wearing, at once and for free. No dye shop or materials needed. The dye "
+                         "is saved with your game like one from the shop. Default takes it off.",
+    [UI_MENU_DYE_MIXED] = "Mixed",
+    [UI_MENU_DYE_NOTHING] = "Nothing worn here",
+    [UI_MENU_DYE_CANNOT] = "This piece cannot be dyed",
+    [UI_MENU_DYE_0] = "Default",
+    [UI_MENU_DYE_1] = "Blue",
+    [UI_MENU_DYE_2] = "Red",
+    [UI_MENU_DYE_3] = "Yellow",
+    [UI_MENU_DYE_4] = "White",
+    [UI_MENU_DYE_5] = "Black",
+    [UI_MENU_DYE_6] = "Purple",
+    [UI_MENU_DYE_7] = "Green",
+    [UI_MENU_DYE_8] = "Light blue",
+    [UI_MENU_DYE_9] = "Navy",
+    [UI_MENU_DYE_10] = "Orange",
+    [UI_MENU_DYE_11] = "Pink",
+    [UI_MENU_DYE_12] = "Crimson",
+    [UI_MENU_DYE_13] = "Light yellow",
+    [UI_MENU_DYE_14] = "Brown",
+    [UI_MENU_DYE_15] = "Gray",
+    [UI_MENU_GRP_ZGW_COLORS] = "ZGW colors",
+    [UI_MENU_ZGWC_SCOPE] = "Change for",
+    [UI_MENU_ZGWC_SCOPE_DESC] = "All outfits changes the colors every outfit shares. This outfit only gives the clothes "
+                                "worn now colors of their own.",
+    [UI_MENU_ZGWC_SCOPE_ALL] = "All outfits",
+    [UI_MENU_ZGWC_SCOPE_OWN] = "This outfit only",
+    [UI_MENU_ZGWC_SKIN] = "Skin",
+    [UI_MENU_ZGWC_HAIR] = "Hair",
+    [UI_MENU_ZGWC_EYES] = "Eyes",
+    [UI_MENU_ZGWC_NAILS] = "Nails",
+    [UI_MENU_ZGWC_DESC] = "The same colors as ZGW's Advanced Customisation in the dye shop, and saved in the same place.",
+    [UI_MENU_ZGWC_SHARED] = "Use the shared colors",
+    [UI_MENU_ZGWC_SHARED_DESC] = "The clothes worn now go back to the colors all outfits share.",
     [UI_MENU_GRP_UI_LAYOUT] = "Inventory layout",
     [UI_MENU_UI_LAYOUT] = "Layout",
     [UI_MENU_UI_LAYOUT_DESC] = "Where the inventory's panels are and how big. Pick one of your saved layouts, or the game's own. It changes at once.",

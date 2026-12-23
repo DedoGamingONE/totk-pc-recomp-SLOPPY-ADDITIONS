@@ -39,6 +39,7 @@
 #include "problem_report.h"
 #include "screenshot.h"
 #include "spawner.h"
+#include "ui_text.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
 
@@ -1148,6 +1149,33 @@ static int freecam_slow_key(void) {
     return key;
 }
 
+// The flying free camera's other hotkeys, each a gamepad combo (TOTK_FREECAM_<name>_PAD) and a key (_KEY), both live.
+enum { FCH_BACK, FCH_UNDO, FCH_PATH_ADD, FCH_PATH_PLAY, FCH_VIEW_NEXT, FCH_VIEW_SAVE, FCH_COUNT };
+static const char *const fch_pads[FCH_COUNT] = {
+    "TOTK_FREECAM_BACK_PAD", "TOTK_FREECAM_UNDO_PAD", "TOTK_FREECAM_PATH_ADD_PAD",
+    "TOTK_FREECAM_PATH_PLAY_PAD", "TOTK_FREECAM_VIEW_NEXT_PAD", "TOTK_FREECAM_VIEW_SAVE_PAD"};
+static const char *const fch_keys[FCH_COUNT] = {
+    "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
+    "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY"};
+static uint32_t fch_mask[FCH_COUNT];
+static int fch_key[FCH_COUNT];
+
+static void freecam_hotkeys_read(void) {   // under lock
+    static unsigned seen;
+    static int read;
+    unsigned v = cfg_version();
+    if (read && v == seen) return;
+    read = 1, seen = v;
+    for (int i = 0; i < FCH_COUNT; i++) {
+        const char *s = cfg_value(fch_pads[i]);
+        fch_mask[i] = *s && strcasecmp(s, "none") ? input_pad_combo(fch_pads[i], s) : 0;
+        s = cfg_value(fch_keys[i]);
+        fch_key[i] = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+        if (fch_key[i] == KEY_NONE && *s && strcasecmp(s, "none"))
+            rt_log("input: %s=%s is not a key name (docs/controls.md)", fch_keys[i], s);
+    }
+}
+
 // TOTK_SCREENSHOT_PAD (live): the combo that takes a screenshot, buttons by position joined with '+' as the free
 // camera's combo is (guide/home counts), "guide" by default; none, no combo. Under lock.
 static uint32_t screenshot_pad_mask(void) {
@@ -1457,6 +1485,48 @@ static void freecam_photo_act(uint64_t press) {
     }
 }
 
+// Fresh presses of the flying camera's hotkeys collect in g_fch_press, bit FCH_*, and run once the input lock is let go
+// (freecam_hotkey_act). The undo key also works in play, for the moment right after a teleport; its combo does not, as
+// its buttons are the game's there. act: no menu or text entry is open. Under lock.
+static unsigned g_fch_press;
+static void freecam_hotkeys_gate(int layout, int act) {
+    static unsigned pad_held, key_held;
+    int flying = freecam_state() == FREECAM_MOVE, keys = !gamepad_only() && ikb_foreground();
+    freecam_hotkeys_read();
+    for (int i = 0; i < FCH_COUNT; i++) {
+        unsigned bit = 1u << i;
+        int combo = fch_mask[i] && pad_combo_down(fch_mask[i], layout) == fch_mask[i];
+        int key = keys && fch_key[i] != KEY_NONE && ikb_down(fch_key[i]);
+        int fresh_pad = combo && !(pad_held & bit), fresh_key = key && !(key_held & bit);
+        pad_held = combo ? pad_held | bit : pad_held & ~bit;
+        key_held = key ? key_held | bit : key_held & ~bit;
+        if (act && ((flying && (fresh_pad || fresh_key)) || (i == FCH_UNDO && fresh_key))) g_fch_press |= bit;
+    }
+}
+
+static void freecam_hotkey_act(unsigned press) {
+    int flying = freecam_state() == FREECAM_MOVE, n;
+    if (press >> FCH_BACK & 1) freecam_back();
+    if (press >> FCH_UNDO & 1 && !freecam_warp_undo() && flying) menu_toast(UI_FREECAM_UNDO_NONE, 2000);
+    if (press >> FCH_PATH_ADD & 1 && !freecam_path_playing()) {   // a key added to a path under way would bend it
+        if ((n = freecam_path_add_key())) menu_toast_value(UI_FREECAM_KEY_ADDED, n, 1500);
+        else if (freecam_path_count()) menu_toast(UI_FREECAM_PATH_FULL, 2500);
+    }
+    if (press >> FCH_PATH_PLAY & 1) {   // no note when it starts: it would be in a recording of the path
+        int play = !freecam_path_playing();
+        if (play && freecam_path_count() < 2) menu_toast(UI_FREECAM_PATH_SHORT, 2500);
+        else freecam_path_play(play);
+    }
+    if (press >> FCH_VIEW_NEXT & 1) {
+        if ((n = freecam_view_next()) >= 0) menu_toast_value(UI_FREECAM_VIEW_NOW, n + 1, 1500);
+        else menu_toast(UI_FREECAM_VIEW_NONE, 2500);
+    }
+    if (press >> FCH_VIEW_SAVE & 1) {
+        if ((n = freecam_view_save_free()) >= 0) menu_toast_value(UI_FREECAM_VIEW_KEPT, n + 1, 1500);
+        else menu_toast(UI_FREECAM_VIEW_FULL, 2500);
+    }
+}
+
 static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
     static int held, key_held, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute;
     if (available < 0) available = freecam_available();
@@ -1473,6 +1543,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
     int key_down = key != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(key);
     if (!blocked && key_down && !key_held) freecam_cycle();
     key_held = key_down;
+    if (available) freecam_hotkeys_gate(layout, !blocked);
     // Track shortcut edges through the menu and text entry, including their release wait. Leave their inputs
     // intact and stop the last flight command until play resumes.
     if (blocked) {
@@ -1513,6 +1584,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         if (*b >> B_RIGHT & 1) roll += 1.0f;
         if (*b >> B_UP & 1) fov -= 1.0f;
         if (*b >> B_DOWN & 1) fov += 1.0f;
+        if (*b >> B_ZL & 1 && *b >> B_ZR & 1) roll = fov = 0.0f;   // both triggers held: the D-pad presses hotkeys
         // Held, not pressed: the slow button or key scales the whole flight for as long as it is down
         uint32_t smask = freecam_slow_pad_mask();
         int skey = freecam_slow_key();
@@ -1993,8 +2065,11 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
+    unsigned fch_press = g_fch_press;
+    g_fch_press = 0;
     plat_mutex_unlock(&lock);
     if (photo) freecam_photo_act(photo);
+    if (fch_press) freecam_hotkey_act(fch_press);
     if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
     if (overlay) menu_perf_cycle();

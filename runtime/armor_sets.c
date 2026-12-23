@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "armor_dye.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "inv_cam.h"
@@ -68,6 +69,7 @@ static const uint32_t part_hash[ARMOR_PARTS] = {0x05777012, 0xedb97ebf, 0xeecbbe
 static const struct ArmorGame {
     uint64_t pouch_mgr, gmd_slot, get_struct, get_int, element, get_string, set_int, eu_reread, equip, get_enum;
     uint64_t world_slot;   // the world manager pointer (runtime/world_env.c): +0x98 its time manager
+    uint64_t root, get_bool, set_enum, set_bool;   // armor_dye.c: a struct by its full name, and a value's other accessors
     int temp_base, temp_value, cold_off, heat_off;   // the temperature site's registers and fields (host_temperature)
     int grid_list;         // the inventory's item grid: its list's holder (inventory_repaint)
 } g143 = {
@@ -82,12 +84,16 @@ static const struct ArmorGame {
     0x0c48ac0,   // equip(EquipmentUser, slot, SafeString name, dye, 0, 1): put an actor on (armor_preview.c)
     0x0735698,   // get_enum(mgr, out, handle, hash): the hash of the value's name
     0x3a83968,   // world_slot
+    0x03cffe8,   // root(mgr, out, hash)
+    0x01b02f8,   // get_bool(mgr, out, handle, hash)
+    0x0170210,   // set_enum(mgr, hash of the value's name, handle, hash): queued
+    0x0923d20,   // set_bool(mgr, value, handle, hash): queued
     26, 24, 0xa68, 0xa6c,
     0xa8,
 }, g121 = {
     0x46cbc98, 0x462e3d8, 0x080e6c4, 0x0882864, 0x0942fe8, 0x0d44600, 0x080eb0c, 0x117e3dc,
     0x067d1a4, 0x0bad788,
-    0x46cdf78, 20, 8, 0xa20, 0xa24,
+    0x46cdf78, 0x0ddbb04, 0x092a3e4, 0x080f2f0, 0x07ab63c, 20, 8, 0xa20, 0xa24,
     0xa0,
 };
 static const struct ArmorGame *game;
@@ -206,7 +212,8 @@ int armor_sets_live(void) {
     // While the inventory's Link still has a preview on, the hook stays to take it off (armor_preview.c).
     static _Atomic int previewed;
     int holds_preview = armor_preview_held();
-    if (atomic_exchange(&previewed, holds_preview) != holds_preview) atomic_store(&seen, ~v);
+    int dyes = armor_dye_used() && cfg_bool("TOTK_INVENTORY_PLUS");   // the menu's dye rows were shown (armor_dye.c)
+    if (atomic_exchange(&previewed, holds_preview | dyes << 1) != (holds_preview | dyes << 1)) atomic_store(&seen, ~v);
     // The hidden fuses run from the same site, also with all of the armour's features off, until all are shown again
     static _Atomic int hook = -1, fuse_held;
     int holds_fuse = fuse_hide_held();
@@ -214,7 +221,7 @@ int armor_sets_live(void) {
     if (atomic_exchange(&seen, v) != v) {
         int browse = cfg_bool("TOTK_ARMOR_BROWSER");
         int sets = cfg_bool("TOTK_ARMOR_SETS");
-        int now = sets || browse || cfg_bool("TOTK_ARMOR_PREVIEW") || holds_preview;
+        int now = sets || browse || cfg_bool("TOTK_ARMOR_PREVIEW") || holds_preview || dyes;
         atomic_store(&sets_enabled, sets);
         if (atomic_exchange(&browser, browse) != browse) {
             plat_mutex_lock(&lock);
@@ -816,19 +823,12 @@ static void place_step(Cpu *c, const Ctx *x) {
 
 // The dye of armour list entry i as the game numbers it (equip's fourth argument). GameData keeps the hash of its name.
 static int entry_dye(Cpu *c, const Ctx *x, int i) {
-    static const uint32_t names[] = {
-        0xe2911aba, 0x6e1a9181, 0xc03f6678, 0x4402060c, 0x6cbc3cb4, 0x7f0ae256, 0x7c9b6ddb, 0x01666931,
-        0x0adfd3a1, 0x619ec353, 0xeaf26a09, 0xf8bdf528, 0xdf26c6da, 0xb364bb2c, 0x762266bf,
-    };   // Blue Red Yellow White Black Purple Green LightBlue Navy Orange Pink Crimson LightYellow Brown Gray
     memset(scratch + 0x20, 0, 0x40);
     if (i < 0 ||
         !(rt_call(c, G(game->element), 5, x->mgr, SCRATCH + 0x20, x->pouch, (uint64_t)0x4290322e, (uint64_t)i) & 1) ||
         !(rt_call(c, G(game->get_enum), 4, x->mgr, SCRATCH + 0x40, SCRATCH + 0x20, (uint64_t)0x9a5f7490) & 1))
         return ARMOR_DYE_NONE;
-    uint32_t hash = LD32(SCRATCH + 0x40);
-    for (int d = 0; d < (int)(sizeof names / sizeof names[0]); d++)
-        if (names[d] == hash) return d;
-    return ARMOR_DYE_NONE;
+    return armor_dye_number(LD32(SCRATCH + 0x40)) - 1;   // equip counts Blue as 0, undyed is ARMOR_DYE_NONE
 }
 
 // The preview's turn: what the inventory's Link shows follows the cursor (armor_preview.c). Not while a real change of
@@ -857,6 +857,24 @@ static void preview_step(Cpu *c) {
     c->x[0] = c->x[19];
 }
 
+// The dyes picked in the menu (armor_dye.c). Not while a change of clothes is landing.
+static void dye_step(Cpu *c) {
+    if (job.active || !armor_dye_used() || !armor_dye_due() || frame_step_world_us() < 0) return;
+    uint64_t keep[19];
+    memcpy(keep, c->x, sizeof keep);
+    Ctx x;
+    if (ctx_get(c, &x)) {
+        ArmorDyeGame g = {G(game->root), G(game->get_struct), G(game->get_int), G(game->get_enum), G(game->get_bool),
+                          G(game->element), G(game->get_string), G(game->set_int), G(game->set_enum), G(game->set_bool),
+                          G(game->eu_reread), x.mgr, x.pouch, x.eu, {-1, -1, -1}};
+        int read = 0;
+        for (int p = 0; p < ARMOR_PARTS; p++) read += worn_index(c, &x, p, &g.worn[p]);
+        if (read == ARMOR_PARTS) armor_dye_apply(c, &g);
+    }
+    memcpy(c->x, keep, sizeof keep);
+    c->x[0] = c->x[19];
+}
+
 // main+0xb9e5fc (1.2.1 main+0x2a27f44) `mov x0, x19`, before the main loop's per-frame call.
 static void host_frame(Cpu *c) {
     c->x[0] = c->x[19];   // the replaced instruction
@@ -864,6 +882,7 @@ static void host_frame(Cpu *c) {
     frame++;
     fuse_hide_step();
     preview_step(c);
+    dye_step(c);
     // while a change is landing the requests wait for the next frames
     int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0, pins_save = 0;
     char row[ARMOR_PARTS][ARMOR_ACTOR];

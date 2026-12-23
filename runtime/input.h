@@ -134,6 +134,9 @@ void freecam_wheel(int notches);        // mouse wheel zooms live FOV while in F
 void freecam_reset_pose(void);          // reset roll/FOV and snap back to game camera on next frame
 void freecam_reset_roll(void);          // zero Dutch roll angle
 int  freecam_warp_request(void);         // while flying: teleport Link to the camera and switch it off; 1 when asked
+int  freecam_warp_undo(void);            // Link back to where he was before the last teleport; 0 when there is none to undo
+int  freecam_warp_can_undo(void);        // 1 until the undo is used, Link travels or a place loads
+int  freecam_back(void);                 // while flying: the camera back to Link; 0 otherwise
 int  freecam_teleport(const double pos[3]);   // an input script's TELEPORT: Link to pos at the next pad read
 int  freecam_place(const double eye[3], const double target[3]);   // an input script's CAMERA: the free camera there, on
 int  freecam_hide_hud_active(void);     // 1 when game HUD draws after tonemap should be suppressed
@@ -157,6 +160,8 @@ enum { FREECAM_VIEWS = 5 };
 int  freecam_view_saved(int slot);      // 1 when the slot holds a view
 int  freecam_view_save(int slot);       // the flying or locked camera's pose; 0 with the camera off or a failed write
 int  freecam_view_go(int slot);         // the camera there, switched on when off; 0 for an empty slot
+int  freecam_view_next(void);           // the next saved view; its slot, -1 with none saved
+int  freecam_view_save_free(void);      // saves into the first empty slot; the slot, -1 with none empty or a failed write
 float freecam_link_depth(void);         // metres to Link along the free camera's view; 0 when that cannot be told
 // How far the open gamepad's left (pct[0]) and right (pct[1]) sticks are from the centre now, in percent of full
 // deflection, before the dead zone: the menu shows it on the dead zone rows, so a drifting stick's resting value can be
