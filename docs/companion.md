@@ -9,8 +9,7 @@ companion is a separate program, and nothing it does changes a frame of the game
 - **With the game closed:** Start menu › **TotK Companion** (made by the setup next to the game's own entry; on Linux
   the applications menu entry of the same name).
 - **From the game:** F1 › Companion › **Open the Companion** (or jump straight to **Open map**, **Manage saves**,
-  **Manage mods**, **Open wiki** or **Report a problem**).
-  straight to the diagnostic preview. [See both shortcuts](settings-gallery.md#totk-companion).
+  **Manage mods**, **Open wiki** or **Report a problem**). [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
   `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
 
@@ -34,7 +33,8 @@ The first page starts the game with **Play** and lists your profiles. A profile 
 (order, switches, options and the mods used without their code). Display, controls and every other setting are shared.
 
 - **New profile** asks for a name, whether to start a new game or copy the saves of the profile in use, and whether to
-  keep its mods or turn them all off. A copy without mods is a safe place to test whether a mod causes a problem: your
+  keep its mods or turn them all off. The places you marked on the map belong to a profile too: a copy of the saves takes
+  them along, a new game starts with none. A copy without mods is a safe place to test whether a mod causes a problem: your
   first save stays as it is.
 - **Use** switches to a profile. The game's own shortcut, a restart from F1 and a rebuild then start that profile too.
   Change its mods on the **Mods** page or in F1 as usual; the list is kept when you switch away.
@@ -303,15 +303,16 @@ your Desktop: the game's last two logs (the end of each, at most 4 MB), the mod,
 a short system line. Before anything is written the page shows every file as it will be in the zip.
 
 It never holds saves, backups, game files, keys, screenshots or crash dumps. Paths are cut to the game folder
-(`<install>`), and your home folder, user name, the keys file, 32-digit hex values (the length of a Switch key) and
-e-mail addresses are replaced by `<home>`, `<user>`, `<keys>`, `<hex32>` and `<email>`. Settings the port does not
+(`<install>`), and your home folder, user name, the computer name, the keys file, 32-digit hex values (the length of a
+Switch key) and e-mail addresses are replaced by `<home>`, `<user>`, `<computer>`, `<keys>`, `<hex32>` and `<email>`. Settings the port does not
 know are left out, since a mod's or tool's entry can hold a path.
 
 ## Data it keeps
 
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
-(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` and
+(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` (the marks
+of **Main**; each added profile has a `map-marks-<id>.json`) and
 `map-legacy\` (map choices, your marks and kept copies of imported old-map files), `zgw-wiki\` (the ZGW wiki
 copied from your ZGW app, only when you chose one), `tmp\` (copies while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 
