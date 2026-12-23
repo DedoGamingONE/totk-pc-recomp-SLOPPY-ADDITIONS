@@ -25,6 +25,7 @@
 #include "cpu.h"
 #include "host.h"
 #include "input.h"
+#include "inv_look.h"
 #include "layout.h"
 #include "platform/platform.h"
 #include "screenshot.h"
@@ -105,12 +106,11 @@ static struct {
     uint64_t open_ns;          // when the inventory opened
     int demo_shots;            // inv_cam_demo: screenshots requested so far
     int shot;
-    int l3_down;
     int category;
     int64_t hover_key;         // tab << 32 | cursor of the item under the cursor
     uint64_t hover_ns;         // when the cursor came to it
     int item_shot;             // the camera shows the hovered item's shot, not the overview
-    int held_off;              // L3 turned the item's shot off for this item
+    int held_off;              // Look mode chose the whole of Link for this item
     int logged;
     int aimed;                 // the shot last logged by camera_step
     int32_t armor_cursor;      // the armour tab's slot armor_hover looked up, -1 none
@@ -118,6 +118,8 @@ static struct {
     int armor_part;            // the piece's part (ARMOR_*), -1 unknown
     char armor_name[ARMOR_ACTOR];   // its actor name
     Spring at[3], dist, yaw, pitch;
+    double aside;              // how far shots stay clear of the panels, 1 as measured; closer views need less
+    Spring middle;             // 0: Link beside the panels, where the game has him; 1: in the middle of the picture
     SkelCache skel;
 } S;
 
@@ -185,8 +187,8 @@ static int item_shot_for(int tab, int cursor) {
 }
 
 // The hover rule: a new item under the cursor brings the overview back (or its own shot at once with
-// inv_cam_auto); the item's shot follows on L3 or once it has been hovered inv_cam_hover_delay seconds (0: only L3).
-// L3 on the item's shot goes back to the overview. R3 is taken: the game hides the item panel with it.
+// inv_cam_auto); the item's shot follows once it has been hovered inv_cam_hover_delay seconds (0: never by itself).
+// Look mode (inv_look.c) says which of the two it wants for every item, and the last item keeps it when it closes.
 static void hover(uint64_t g, uint64_t now) {
     read_settings();
     int32_t tab = -1, cursor = -1;
@@ -195,13 +197,11 @@ static void hover(uint64_t g, uint64_t now) {
     if (key != S.hover_key) {
         S.hover_key = key, S.hover_ns = now, S.item_shot = C.auto_shot, S.held_off = 0;
     }
-    int l3 = (input_buttons_last() >> 4) & 1;
-    if (l3 && !S.l3_down) {
-        S.item_shot = !S.item_shot;
+    int base = inv_look_base();
+    if (base != LOOK_BASE_SHOT) {
+        S.item_shot = base == LOOK_BASE_ITEM;
         S.held_off = !S.item_shot;   // the delay must not bring it back while the cursor stays
-        rt_log("inv_cam: L3, %s", S.item_shot ? "item shot" : "overview");
     }
-    S.l3_down = l3;
     if (!S.item_shot && !S.held_off && C.hover_s && now - S.hover_ns >= (uint64_t)C.hover_s * 1000000000u) S.item_shot = 1;
     int want = S.item_shot ? item_shot_for(tab, cursor) : SHOT_OVERVIEW;
     // The armour browser's rows cover the grid and take L3: a slot view shows its part at once, a set the whole of Link.
@@ -217,6 +217,7 @@ static void snap_vanilla(void) {
     for (int i = 0; i < 3; i++) S.at[i].x = VANILLA_AT[i], S.at[i].v = 0;
     S.dist.x = VANILLA_DIST, S.yaw.x = VANILLA_YAW, S.pitch.x = VANILLA_PITCH;
     S.dist.v = S.yaw.v = S.pitch.v = 0;
+    S.middle.x = S.middle.v = 0;
 }
 
 static uint64_t g_object(void) {
@@ -524,6 +525,8 @@ static int enabled(void) { return cfg_bool("TOTK_INV_CAM") != 0; }
 // distance, which puts the piece at about 70% of the width and 38% of the height (16:9).
 #define ITEM_SHIFT_X 0.096   // 10% of the width: 0.54 * dist * 16/9 * 0.10
 #define ITEM_SHIFT_Y 0.038   // 7% of the height: 0.54 * dist * 0.07
+#define LOOK_MIN_DIST 0.45     // Look mode: the nearest
+#define LOOK_MAX_DIST 7.5      // and the furthest; the game draws nothing past 10 m
 #define ITEM_MIN_DIST 1.2    // no closer, for small pieces (a hat, a dagger)
 #define ARMOR_FRAME 6.5      // an armour piece takes more of the shot: r = 28% of its height
 #define ARMOR_MIN_DIST 1.5
@@ -553,9 +556,10 @@ static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist
         double r = fmax(half[1], 0.7 * fmax(half[0], half[2]));
         *dist = fmin(s->dist, fmax(ITEM_MIN_DIST, ITEM_FRAME * r));
         // The camera's right is (cos yaw, 0, -sin yaw): it looks along -(sin yaw, 0, cos yaw) (camera_step).
-        at[0] += ITEM_SHIFT_X * *dist * cos(*yaw);
-        at[2] -= ITEM_SHIFT_X * *dist * sin(*yaw);
-        at[1] -= ITEM_SHIFT_Y * *dist;
+        double aside = S.aside * *dist;
+        at[0] += ITEM_SHIFT_X * aside * cos(*yaw);
+        at[2] -= ITEM_SHIFT_X * aside * sin(*yaw);
+        at[1] -= ITEM_SHIFT_Y * aside;
         return 1;
     }
     if (!s->bone_a) return 1;
@@ -577,7 +581,7 @@ static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist
         // The height and distance follow the piece; sideways the camera stays on Link's axis, so a long sleeve or a cape
         // to one side does not push him out of the picture.
         *dist = fmin(ARMOR_MAX_DIST, fmax(ARMOR_MIN_DIST, ARMOR_FRAME * fmax(half[1], 0.6 * half[0])));
-        at[1] = centre[1] - ITEM_SHIFT_Y * *dist;
+        at[1] = centre[1] - ITEM_SHIFT_Y * S.aside * *dist;
     } else {
         at[1] += s->dy;
     }
@@ -650,6 +654,7 @@ static void camera_step(uint64_t cam) {
         S.shot = 0;
         S.logged = 0;
         S.aimed = -1;
+        inv_look_close();
         S.category = -2;
         S.hover_key = -1;
         S.item_shot = 0;
@@ -674,6 +679,10 @@ static void camera_step(uint64_t cam) {
     if (!demo(now) && is_ptr(g)) hover(g, now);   // the demo owns the shot while it runs
 
     if (is_ptr(actor)) equip_find(actor, now);
+    InvLookView look;
+    inv_look_view(&look);
+    const int looking = inv_look_open();
+    S.aside = looking ? 0 : exp2(-look.zoom);
     double at[3], dist, yaw, pitch;
     if (!shot_target(&SHOTS[S.shot], actor, at, &dist, &yaw, &pitch))
         shot_target(&SHOTS[0], 0, at, &dist, &yaw, &pitch);
@@ -681,8 +690,15 @@ static void camera_step(uint64_t cam) {
         S.aimed = S.shot;
         rt_log("inv_cam: aim %s at (%.3f %.3f %.3f), distance %.2f", SHOTS[S.shot].name, at[0], at[1], at[2], dist);
     }
-    double t = transition_s();
+    double t = transition_s(), glide = t;
     if (dt > 0.1) dt = 0.1;   // a hitch must not throw the spring past its target
+    // The player's own view goes on top of the shot, and follows the stick or the mouse without a long glide.
+    if (looking) t = fmin(t, 0.18);
+    dist = fmin(fmax(dist * exp2(-look.zoom), LOOK_MIN_DIST), LOOK_MAX_DIST);
+    yaw += look.yaw;
+    pitch = fmin(pitch + look.pitch, 85 * M_PI / 180);
+    for (int k = 0; k < 3; k++) at[k] += look.pan[k];
+    spring(&S.middle, looking, dt, glide);
     for (int k = 0; k < 3; k++) spring(&S.at[k], at[k], dt, t);
     spring(&S.dist, dist, dt, t);
     spring(&S.yaw, yaw, dt, t);
@@ -693,6 +709,7 @@ static void camera_step(uint64_t cam) {
     double eye[3] = {a[0] + S.dist.x * sin(S.yaw.x) * cp, a[1] + S.dist.x * sin(S.pitch.x),
                      a[2] + S.dist.x * cos(S.yaw.x) * cp};
     write_camera(cam, a, eye);
+    inv_look_camera(S.yaw.x, S.dist.x, S.item_shot);
 }
 
 int inv_cam_available(void) {
@@ -781,7 +798,7 @@ static void armor_hover(Cpu *c) {
 
 // The inventory camera stops ticking when the pouch closes. Expire the tab even
 // when the game leaves its last tab and cursor in memory.
-static _Atomic uint64_t armor_at;
+static _Atomic uint64_t armor_at, cam_at;   // cam_at: the same for the camera, on every tab
 static _Atomic int rows_open, row_action;
 
 static int armor_tab_up(void) {
@@ -875,10 +892,80 @@ static void pin_input(uint64_t *buttons, uint64_t press) {
     if (since) *buttons &= ~zl;
 }
 
+// ---- Look mode's empty picture
+//
+// Everything beside the item list, the strip with the key guide and the yellow frame lose their "shown" bit, which hides
+// all that hangs below them. The list itself cannot go that way, nor by its alpha: the game moves its cursor only through
+// a list that is shown. So the list moves far out of the picture. The panes stay with the game after the inventory
+// closes, so all of it has to be undone: from the camera hook while the inventory is up, or from the input poll once the
+// hook has stopped.
+enum { SCR_LAYOUT = 0x28, LYT_ROOT = 0x18, PANE_CHILDREN = 0x20, PANE_LINK = 8, PANE_X = 0x30, PANE_FLAGS = 0x58, PANE_NAME = 0xb0,
+       PANE_SHOWN = 1, PANE_CHANGED = 0x10 };   // PANE_CHANGED: the matrix is computed anew
+#define PANE_AWAY (-9000.0f)
+static const struct { const char *layout, *pane; int away; } LOOK_PANES[] = {
+    {"Pouch_00", "Pa_SlideList_00", 1}, {"Pouch_00", "N_InOutSystem_00", 0}, {"PauseMenuOverlay_00", NULL, 0}, {"BoxCursor_00", NULL, 0}};
+#define N_LOOK ((int)(sizeof LOOK_PANES / sizeof LOOK_PANES[0]))
+static PlatMutex panes_lock = PLAT_MUTEX_INIT;
+static struct { uint64_t screen, root, pane; float x; } panes[N_LOOK];   // x: the list's own place
+static atomic_int panes_hidden;
+
+static uint64_t root_of(uint64_t screen) { return screen ? read_ptr(read_ptr(screen + SCR_LAYOUT) + LYT_ROOT) : 0; }
+
+static int pane_is(uint64_t pane, const char *want) {
+    char name[24] = "";
+    return is_ptr(pane) && read_guest(pane + PANE_NAME, name, sizeof name - 1) && !strcmp(name, want);
+}
+
+// The pane right below the root with that name, the root itself for NULL.
+static uint64_t pane_under(uint64_t root, const char *name) {
+    if (!name || !is_ptr(root)) return root;
+    uint64_t head = root + PANE_CHILDREN, link = read_ptr(head + 8);
+    for (int i = 0; i < 64 && is_ptr(link) && link != head; i++, link = read_ptr(link + 8))
+        if (pane_is(link - PANE_LINK, name)) return link - PANE_LINK;
+    return 0;
+}
+
+static void show_pane(int i, int on) {
+    const uint64_t pane = panes[i].pane;
+    if (!pane_is(pane, LOOK_PANES[i].pane ? LOOK_PANES[i].pane : "RootPane")) return;
+    _Atomic uint8_t *flags = (_Atomic uint8_t *)(uintptr_t)(pane + PANE_FLAGS);
+    if (LOOK_PANES[i].away) {
+        float *x = (float *)(uintptr_t)(pane + PANE_X);
+        if ((*x == PANE_AWAY) != on) return;   // there already
+        if (!on) panes[i].x = *x;
+        *x = on ? panes[i].x : PANE_AWAY;
+        atomic_fetch_or(flags, PANE_CHANGED);
+    } else if (on) atomic_fetch_or(flags, PANE_SHOWN);
+    else atomic_fetch_and(flags, (uint8_t)~PANE_SHOWN);
+}
+
+static void look_panes(int hide) {
+    if (!hide && !atomic_load(&panes_hidden)) return;
+    plat_mutex_lock(&panes_lock);
+    for (int i = 0; i < N_LOOK; i++) {
+        if (hide && !atomic_load(&panes_hidden)) {
+            panes[i].screen = menu_ui_screen(LOOK_PANES[i].layout);
+            panes[i].root = root_of(panes[i].screen);
+            panes[i].pane = pane_under(panes[i].root, LOOK_PANES[i].pane);
+            if (!panes[i].pane) rt_log("inv_look: %s is not there to hide", LOOK_PANES[i].pane ? LOOK_PANES[i].pane : LOOK_PANES[i].layout);
+        }
+        if (panes[i].pane && root_of(panes[i].screen) == panes[i].root) show_pane(i, !hide);
+    }
+    atomic_store(&panes_hidden, hide);
+    plat_mutex_unlock(&panes_lock);
+}
+
 // Called under the input lock. Eat the closing button until release so it cannot
 // also close the inventory or confirm the item under the original cursor.
-void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
+void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
     static uint64_t previous, held;
+    uint64_t cam = atomic_load(&cam_at);
+    int up = cam && plat_now_ns() - cam < 500000000ull;   // a piece that loads slowly holds the camera up, too
+    if (!up) look_panes(0);
+    if (inv_look_input(buttons, stick, right, up && !inv_armor_rows())) {
+        previous = ~0ull;   // what is held when Look mode ends is no new press here
+        return;
+    }
     uint64_t raw = *buttons;
     if (stick[1] > 16000) raw |= 1ull << B_UP;
     if (stick[1] < -16000) raw |= 1ull << B_DOWN;
@@ -934,7 +1021,11 @@ static void inv_cam_hook(Cpu *c) {
         atomic_store(&armor_at, active ? plat_now_ns() : 0);
     }
     if (enabled() || cfg_bool("TOTK_ARMOR_PREVIEW")) armor_hover(c);
-    if (enabled()) camera_step(cam);
+    if (enabled()) {
+        camera_step(cam);
+        look_panes(inv_look_open());
+        atomic_store(&cam_at, plat_now_ns());
+    }
 }
 
 // S2: stur x8, [x19, #0xb4]. Just before it the game stores near 1.0 / far 10.0 at +0x98 and marks the projection
@@ -947,6 +1038,10 @@ static void inv_proj_hook(Cpu *c) {
     if (!mem_guest_readable(proj + 0xb4, 8)) return;
     memcpy((void *)(uintptr_t)(proj + 0xb4), &c->x[8], 8);
     if (enabled()) {
+        float aside[2];   // the screen offset that puts Link beside the panels
+        memcpy(aside, &c->x[8], sizeof aside);
+        aside[0] *= (float)(1 - S.middle.x), aside[1] *= (float)(1 - S.middle.x);
+        memcpy((void *)(uintptr_t)(proj + 0xb4), aside, sizeof aside);
         float near = INV_CAM_NEAR;
         memcpy((void *)(uintptr_t)(proj + PROJ_NEAR), &near, 4);
     }

@@ -93,6 +93,11 @@ The latest setup includes the features below. Each dated entry records what chan
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Inventory+, Look mode:** press **L3** in the inventory with **Inventory camera** on, and the panels go. Turn, tilt,
+  zoom and move the view of Link with the sticks and ZL / ZR, or with the mouse, and walk through your items meanwhile.
+  Hold **Y** to compare with what you wear. **L3** keeps the view for every item, **B** undoes it, **R3** resets it. L3 no
+  longer switches to the item's shot by itself: that is **X** in Look mode.
+  ([guide](docs/inventory-plus.md#look-mode))
 - **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
   next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
   button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,

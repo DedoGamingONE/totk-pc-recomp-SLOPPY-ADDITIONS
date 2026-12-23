@@ -957,6 +957,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WARDROBE_PIN_CLEAR] = "Hold ZL   Unpin all",
     [UI_MENU_WARDROBE_PIN_EQUIP] = "ZR   Equip",
     [UI_MENU_WARDROBE_PIN_SAVE] = "Hold ZR   Save as set",
+    [UI_MENU_LOOK_TURN] = "Right stick   Turn",
+    [UI_MENU_LOOK_MOVE] = "Left stick   Move",
+    [UI_MENU_LOOK_ZOOM] = "ZL / ZR   Zoom",
+    [UI_MENU_LOOK_WHOLE] = "X   Whole Link",
+    [UI_MENU_LOOK_ITEM] = "X   Item",
+    [UI_MENU_LOOK_COMPARE] = "Hold Y   What you wear",
+    [UI_MENU_LOOK_RESET] = "R3   Reset",
+    [UI_MENU_LOOK_KEEP] = "L3   Keep view",
+    [UI_MENU_LOOK_BACK] = "B   Undo",
     [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
     [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
     [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
@@ -2483,16 +2492,17 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_INV_CAM] = "Inventory camera",
     [UI_MENU_INV_CAM] = "Inventory camera",
     [UI_MENU_INV_CAM_DESC] = "Frames Link in the inventory by the item under the cursor: a weapon in his right hand, a "
-                             "bow or shield in his left, armour on his body. Press L3 (Left Ctrl) to show the item's shot or "
-                             "go back to the whole of Link. Off: the game's own camera.",
+                             "bow or shield in his left, armour on his body. Press L3 (Left Ctrl) for Look mode: the "
+                             "panels go, and you turn, tilt, zoom and move the view with the sticks and ZL / ZR, or with "
+                             "the mouse. Off: the game's own camera.",
     [UI_MENU_INV_CAM_TRANSITION] = "Camera glide time",
     [UI_MENU_INV_CAM_TRANSITION_DESC] = "How long the camera takes to glide from one shot to the next, in milliseconds "
                                         "(0 cuts at once; default 350).",
     [UI_MENU_INV_CAM_HOVER_DELAY] = "Show item after",
     [UI_MENU_INV_CAM_HOVER_DELAY_DESC] = "Seconds an item stays under the cursor before the camera shows it by itself "
-                                         "(default 10; 0 shows it only when you press L3 or Left Ctrl).",
+                                         "(default 10; 0 shows it only when you ask for it in Look mode).",
     [UI_MENU_INV_CAM_AUTO] = "Show items at once",
-    [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting or L3.",
+    [UI_MENU_INV_CAM_AUTO_DESC] = "The camera moves to each item as soon as the cursor reaches it, without waiting.",
     [UI_MENU_INV_CAM_HEAD_ZOOM] = "Head armor zoom",
     [UI_MENU_INV_CAM_BODY_ZOOM] = "Body armor zoom",
     [UI_MENU_INV_CAM_LEGS_ZOOM] = "Leg armor zoom",

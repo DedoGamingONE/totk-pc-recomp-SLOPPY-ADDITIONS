@@ -22,6 +22,8 @@ int cfg_bool(const char *name) { return strcmp(name, "TOTK_ARMOR_PREVIEW") ? 0 :
 void rt_log(const char *f, ...) { (void)f; }
 static int asked;
 void armor_sets_pins(void) { asked++; }
+static int compare;
+int inv_look_compare(void) { return compare; }
 uint64_t inv_doll(void) { return alive ? (uint64_t)(uintptr_t)&doll : 0; }
 static _Atomic uint64_t *flags(void) { return (_Atomic uint64_t *)(void *)(eu.b + EU_FLAGS); }
 
@@ -100,6 +102,10 @@ int main(void) {
     frames(1000, 1, "B_Upper", NULL, "-9 +10:B_Upper/-1 ", "the piece under the cursor wins its slot");
     frames(1000, 1, "A_Upper", NULL, "+10:A_Upper/-1 ", "back on the pinned piece");
     frames(1000, -1, "", NULL, "", "the pin stays on in the other tabs");
+    compare = 1;
+    frames(1000, -1, "", NULL, "-10 ", "comparing shows what Link wears");
+    compare = 0;
+    frames(1000, -1, "", NULL, "+10:A_Upper/-1 ", "and the pin comes back after it");
     frames(1000, 0, "Costume_Head", NULL, "+9:Costume_Head/-1 ", "a costume goes on over the pin");
     frames(1000, 2, "A_Lower", NULL, "-9 -10 -11 +10:A_Upper/-1 +11:A_Lower/-1 ", "after it the pin is put on again");
     frames(1000, 1, "A_Upper", NULL, "-11 ", "the cursor on the pin");

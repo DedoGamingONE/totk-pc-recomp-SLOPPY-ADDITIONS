@@ -44,6 +44,26 @@ Turn on **F1 → Inventory+ → Armor → Try on armor**. On the Armor tab, Link
 
 With **Inventory camera** on, the camera frames the piece Link has on by its own size: closer for a circlet, further back for a long robe. The slot views show their piece at once. **Head**, **Body** and **Leg armor zoom** and **height** adjust each kind of piece to taste. If a piece cannot be measured, the camera falls back to a fixed shot of that part of the body.
 
+## Look mode
+
+With **Inventory camera** on, press **L3** (Left Ctrl) in the inventory. The panels and the key guide go, Link moves to the middle of the picture, and the pad is the camera's:
+
+| Pad | Mouse | What it does |
+|---|---|---|
+| Right stick | drag with the left button | turn and tilt |
+| Left stick | drag with the right button | move the view |
+| ZL / ZR | wheel | zoom out and in |
+| D-pad, L / R | | the next item or tab, as always |
+| X | | the item's own shot or the whole of Link |
+| Y, held | | what you wear now, to compare with what you try on |
+| R3 | | the camera's own view again |
+| L3 | | leave and keep this view; closing the inventory keeps it too |
+| B | | leave and go back to the view from before |
+
+A view you keep is a change on top of each shot: the same side, height and closeness for every item and tab, on the shot you chose with **X**, also with the panels back and the next time you open the inventory. It lasts until **R3** in Look mode or until you quit the game. The keys show for a few seconds after each button.
+
+The free pointer in menus, and with it dragging, is for game 1.4.3. On 1.2.1 the mouse moves the right stick, so moving it turns Link, and the wheel zooms on both.
+
 ## Browse your armour
 
 Load a save, then open **F1 → Inventory+ → Armor** and turn on **Armor browser**. The browser works independently of **Armor sets**. If the game is paused before the first read, resume play briefly and reopen the menu.
@@ -59,7 +79,7 @@ The browser and saved outfits read the active GameData armour list, up to 600 en
 
 1. **Armour storage and layout.** Verify the GameData arrays, game-side bounds, save round trips and behaviour when disabling expanded storage on both supported versions. Add mod filters, collection totals, missing-piece icons, dye-aware stacking and selectable classic, set, compact and wardrobe views.
 2. **Equipment.** Remember each quick-select position. Add durability bars, damage and fuse breakdowns, comparisons, sorting, favourites, locks, junk marking and optional replacement on breakage.
-3. **Camera.** Armour shots by the size of the piece are done. Add mouse and stick pan, zoom and rotation memory, poses, frame freeze, lighting, backgrounds, blur, grid and icon sizes, UI hiding and transparent capture.
+3. **Camera.** Armour shots by the size of the piece and Look mode are done. Add poses, frame freeze, lighting, backgrounds, blur, grid and icon sizes and transparent capture.
 4. **Wardrobe.** Trying a piece or a set on is done. Pinning pieces and equipping all pins is done. Save trial outfits, preview dyes and add random outfits, thumbnails, cosmetic presets, transmog and per-item visibility.
 5. **Automatic outfits.** Add priorities, delays and manual overrides for weather, temperature, movement, combat, riding and towns. Restore previous equipment when conditions end.
 6. **Materials and cooking.** Add search, favourites, recent items, recipe repetition and counts, meal sorting, upgrade reservations and bulk selling.

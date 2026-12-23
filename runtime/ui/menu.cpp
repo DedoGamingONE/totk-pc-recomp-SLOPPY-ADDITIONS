@@ -63,6 +63,7 @@ extern "C" {
 #include "first_person.h"
 #include "ragdoll.h"
 #include "inv_cam.h"
+#include "inv_look.h"
 #include "fs.h"
 #include "input.h"
 #include "ov.h"
@@ -5853,6 +5854,32 @@ static void armor_pins_draw(const MenuTarget *t) {
     dl->AddText(font, size, ImVec2(x + 20*s, y + 12*s), IM_COL32(253, 218, 136, 255), text.c_str());
 }
 
+// Look mode's keys, in the middle of the lower edge, until the player has seen them for a while.
+static void look_draw(const MenuTarget *t) {
+    if (!inv_look_hint()) return;
+    const float s = fminf(t->width / 1920.f, t->height / 1080.f);
+    UiTextId ids[8];
+    int n = 0;
+    ids[n++] = UI_MENU_LOOK_TURN, ids[n++] = UI_MENU_LOOK_MOVE, ids[n++] = UI_MENU_LOOK_ZOOM;
+    ids[n++] = inv_look_base() == LOOK_BASE_ITEM ? UI_MENU_LOOK_WHOLE : UI_MENU_LOOK_ITEM;
+    if (armor_preview_held() || inv_look_compare()) ids[n++] = UI_MENU_LOOK_COMPARE;
+    ids[n++] = UI_MENU_LOOK_RESET, ids[n++] = UI_MENU_LOOK_KEEP, ids[n++] = UI_MENU_LOOK_BACK;
+    ImFont *font = ImGui::GetFont();
+    float size = 27*s, gap = 34*s, w = 0;
+    for (int i = 0; i < n; i++) w += font->CalcTextSizeA(size, FLT_MAX, 0, menu_text(ids[i])).x + (i ? gap : 0);
+    const float room = t->width - 80*s;
+    if (w > room) size *= room/w, gap *= room/w, w = room;
+    float x = (t->width - w)*.5f;
+    const float y = (t->height + 1080*s)*.5f - 72*s;
+    auto *dl = ImGui::GetForegroundDrawList();
+    dl->AddRectFilled(ImVec2(x - 24*s, y), ImVec2(x + w + 24*s, y + 54*s), IM_COL32(16, 29, 34, 225), 12*s);
+    for (int i = 0; i < n; i++) {
+        const char *str = menu_text(ids[i]);
+        dl->AddText(font, size, ImVec2(x, y + (54*s - size)*.5f), IM_COL32(253, 218, 136, 255), str);
+        x += font->CalcTextSizeA(size, FLT_MAX, 0, str).x + gap;
+    }
+}
+
 // The grouped view covers the pouch grid and leaves the game's model visible.
 static void armor_tab_draw(const MenuTarget *t) {
     if (!inv_armor_tab()) return;
@@ -6307,7 +6334,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live()) {
+                   !inv_armor_tab() && !inv_armor_pins() && !inv_look_hint() && !mods_overlay_live() && !guides_live()) {
             layout_edit_stop();
             return 0;
         }
@@ -6390,9 +6417,11 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     mods_overlay_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
-    if (!open && inv_armor_tab()) armor_tab_draw(t);
+    const bool looking = inv_look_open();   // no hints of the hidden panels over Look mode's picture
+    if (!open && !looking && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
-    if (!open && inv_armor_pins()) armor_pins_draw(t);
+    if (!open && !looking && inv_armor_pins()) armor_pins_draw(t);
+    if (!open && looking) look_draw(t);
     coords_draw(scale);
     ImGui::Render();
     if (open && !layout_edit_on()) dock_hide(ImGui::GetDrawData());

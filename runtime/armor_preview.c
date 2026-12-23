@@ -29,6 +29,7 @@
 #include "cpu.h"
 #include "host.h"
 #include "inv_cam.h"
+#include "inv_look.h"
 #include "platform/platform.h"
 
 #define SETTLE_NS 200000000ull   // the cursor rests this long before the doll changes
@@ -194,7 +195,8 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
     int rows = rows_up(t), on = open && cfg_bool("TOTK_ARMOR_PREVIEW"), last = on && !rows ? hover_part() : -1;
     if (!on) memset(wish.pin, 0, sizeof wish.pin);
     one_outfit();
-    for (int p = 0; on && p < ARMOR_PARTS; p++) {
+    // Y held in Look mode shows what Link wears; the pins and the piece under the cursor come back with the wish
+    for (int p = 0; on && !inv_look_compare() && p < ARMOR_PARTS; p++) {
         const char *name = rows ? wish.rows[p] : wish.hover[p];
         if (!rows && p != last && wish.pin[p].actor[0] && (last < 0 || !armor_preview_is_costume(wish.pin[p].actor))) want[p] = wish.pin[p];
         if (!name[0]) continue;

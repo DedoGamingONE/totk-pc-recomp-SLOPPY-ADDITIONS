@@ -25,6 +25,7 @@
 #include "input.h"
 #include "armor_sets.h"
 #include "inv_cam.h"
+#include "inv_look.h"
 #include "ui_layout.h"
 #include "first_person.h"
 #include "ragdoll.h"
@@ -957,6 +958,10 @@ static void wheel_route(uint64_t *bp, int32_t sl[2], int32_t sr[2]) {
     if (menu_is_open()) notches = 0;
     if (notches && freecam_state() == FREECAM_MOVE) {
         freecam_wheel(notches);
+        return;
+    }
+    if (inv_look_open()) {
+        if (notches) inv_look_wheel(notches);
         return;
     }
     if (real && notches) {
@@ -1982,7 +1987,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
     world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
-    inv_armor_input(&b, sl);
+    inv_armor_input(&b, sl, sr);
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
     ragdoll = input_ragdoll_gate(rag_key_down, !toggle && !g_menu && !g_block, &b);
     spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);

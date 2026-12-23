@@ -16,6 +16,7 @@
 #include "gameplay_tweaks.h"
 #include "gfx.h"
 #include "host.h"
+#include "inv_look.h"
 #include "input.h"
 #include "input_map.h"
 #include "input_wsys.h"
@@ -621,6 +622,21 @@ void menu_cursor_poll(uint64_t *buttons) {
         last_hover_node = 0;
         last_seen_focus = 0;
         prev_px = prev_py = -1.0f;
+        return;
+    }
+
+    // Look mode in the inventory: the pointer turns and moves Link, and picks nothing behind the hidden panels
+    if (inv_look_open()) {
+        float x, y, rect[4];
+        pending_click = 0;
+        if (ikb_pointer(&x, &y) && gfx_picture_rect(rect) && rect[2] > 0 && rect[3] > 0) {
+            float lw, lh;
+            screen_layout_dims(focus.screen, &lw, &lh);
+            prev_px = (x - rect[0]) / rect[2], prev_py = (y - rect[1]) / rect[3];
+            inv_look_pointer(prev_px * lw / lh, prev_py, down_l, down_r);
+        } else {
+            inv_look_pointer(0, 0, 0, 0);
+        }
         return;
     }
 

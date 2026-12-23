@@ -14,16 +14,16 @@
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Walking speed | [`walk_scale`](../../totk.ini.example#L1056) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | **Building** | | | | |
-| Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example#L1482) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
-| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1486) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
-| Normal colors on Autobuild parts | [`autobuild_normal_look`](../../totk.ini.example#L1490) | on/off | 0 | Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue between them stays green. |
-| Bigger dream home | [`dream_home`](../../totk.ini.example#L1478) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
+| Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example#L1483) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
+| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1487) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
+| Normal colors on Autobuild parts | [`autobuild_normal_look`](../../totk.ini.example#L1491) | on/off | 0 | Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue between them stays green. |
+| Bigger dream home | [`dream_home`](../../totk.ini.example#L1479) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
 | **Menus** | | | | |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1559) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1568) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1560) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1569) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Gear
 
@@ -33,8 +33,8 @@
 | Weapon durability | [`durability_mult`](../settings.md#durability_mult) | slider | 1 | Weapon durability: weapons, bows and shields wear out this many times slower (1 to 10; the menu slider moves in steps of 0.5) and still break. |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
 | Auto-attach to arrows | [`auto_attach`](../settings.md#auto_attach) | on/off | 0 | Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow comes out. |
-| Hide what is fused to weapons | [`fuse_hide_weapon`](../../totk.ini.example#L1510) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
-| Hide what is fused to shields | [`fuse_hide_shield`](../../totk.ini.example#L1511) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
+| Hide what is fused to weapons | [`fuse_hide_weapon`](../../totk.ini.example#L1511) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
+| Hide what is fused to shields | [`fuse_hide_shield`](../../totk.ini.example#L1512) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
 | **Armor** | | | | |
 | Set bonus needs | [`full_set_bonus`](../settings.md#full_set_bonus) | choice | 0 | Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. |
 | Armor sets | [`armor_sets`](../settings.md#armor_sets) | on/off | 0 | Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor). |
@@ -47,17 +47,17 @@
 | Try on armor | [`armor_preview`](../settings.md#gameplay-and-inventory) | on/off | 0 | Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in the armor browser's rows, before it is equipped. |
 | Layout | [`ui_layout`](../settings.md#gameplay-and-inventory) | choice |  | Layout of the game's own menus (game 1.2.1 and 1.4.3): the name of a preset, a file <name>.txt in the folder layouts of the save profile, that moves and resizes panels such as the inventory's item grid. |
 | **Item camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1455) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. |
-| ↳ Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1461) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
-| ↳ Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1459) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
-| ↳ Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1457) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
+| Inventory camera | [`inv_cam`](../../totk.ini.example#L1456) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. |
+| ↳ Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1462) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only with X in Look mode). |
+| ↳ Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1460) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without the delay. |
+| ↳ Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1458) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
 | **Camera position per armor part** (closed until opened) | | | | |
-| Head armor zoom | [`inv_cam_head_zoom`](../../totk.ini.example#L1464) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Head armor height | [`inv_cam_head_height`](../../totk.ini.example#L1465) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Body armor zoom | [`inv_cam_body_zoom`](../../totk.ini.example#L1466) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Body armor height | [`inv_cam_body_height`](../../totk.ini.example#L1467) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Leg armor zoom | [`inv_cam_legs_zoom`](../../totk.ini.example#L1468) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Leg armor height | [`inv_cam_legs_height`](../../totk.ini.example#L1469) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Head armor zoom | [`inv_cam_head_zoom`](../../totk.ini.example#L1465) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Head armor height | [`inv_cam_head_height`](../../totk.ini.example#L1466) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Body armor zoom | [`inv_cam_body_zoom`](../../totk.ini.example#L1467) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Body armor height | [`inv_cam_body_height`](../../totk.ini.example#L1468) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Leg armor zoom | [`inv_cam_legs_zoom`](../../totk.ini.example#L1469) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Leg armor height | [`inv_cam_legs_height`](../../totk.ini.example#L1470) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | **Find armor** | | | | |
 | Armor browser | [`armor_browser`](../settings.md#gameplay-and-inventory) | on/off | 0 | Armor browser groups owned pieces by series in Inventory+ and searches names and effects. |
 

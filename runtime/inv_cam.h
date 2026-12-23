@@ -15,7 +15,7 @@ int inv_armor_pins(void);   // the armour tab's grid takes ZL to pin the piece L
 int inv_armor_action(void);
 int inv_armor_query(char out[64]);
 void inv_armor_keys(uint8_t *down);
-void inv_armor_input(uint64_t *buttons, int32_t stick[2]);
+void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]);
 // Follows TOTK_INV_CAM: switches the patch set on or off. Called when the settings change (frame_rate.c).
 void inv_cam_live(void);
 
