@@ -348,6 +348,22 @@ and object together (`runtime/vk_mblur.c`, `mblur_tiles.comp`, `mblur_objects.co
 - **Cost:** 0.6 ms, most of it the motion vectors an upscaler would make anyway at 3840x2160 on an RTX 4090.
 - **Caveats:** water, particles and other transparents have no motion of their own and take that of what is behind.
 
+### TAA
+
+The port's own temporal anti-aliasing, for any GPU and without NVIDIA's or AMD's libraries (`runtime/vk_taa.c`,
+`taa.comp`).
+
+- **On:** *Upscaler* › *TAA (built in)* on **Graphics › Image quality**, `scene_upscaler = taa`, after a restart; off
+  again at once. It takes the place of DLSS and FSR, so one of them runs at a time.
+- It shares their inputs (`runtime/vk_dlaa.c`): the scene drawn a fraction of a pixel off each frame, the motion of the
+  camera and of every moving object, and the same place in the frame. Each output pixel mixes about a tenth of the new
+  frame into its history, which is read where the surface was last frame and held to the range of the colours seen now,
+  against trails.
+- With `dlss = quality` and the smaller modes the scene is scaled up on the way, softer than DLSS or FSR 4 do it.
+- *Sharpening* suits it: 30 to 60 %.
+- The effects bypass leaves it on, like the other upscalers.
+- **Cost:** 0.65 ms with its motion vectors at 3840x2160 on an RTX 4090 (the pipeline profiler's *Upscaler* rows).
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does

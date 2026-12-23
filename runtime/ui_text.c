@@ -2739,6 +2739,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "Link's arms, a rolling boulder. Off, only the camera's movement blurs and characters stay sharp. "
         "Without DLSS, FSR or TAA the moving objects are drawn once more to know their motion, which costs a "
         "little.",
+    [UI_MENU_SCENE_UPSCALER_TAA] = "TAA (built in)",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

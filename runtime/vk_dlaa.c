@@ -37,6 +37,7 @@
 #include "vk_post.h"
 #include "vk_prof.h"
 #include "vk_rec.h"
+#include "vk_taa.h"
 #include "dlaa_mv_spv.h"
 
 typedef int NgxResult;   // NVSDK_NGX_Result: 1 success, 0xBAD00000 | n failures
@@ -122,7 +123,7 @@ int vk_upscaler_engine(void) {
     if (e < 0) {
         const char *v = cfg_scene_upscaler();
         e = !strcmp(v, "dlss") ? UPSCALER_DLSS : !strcmp(v, "fsr3") ? UPSCALER_FSR3
-          : !strcmp(v, "fsr4") ? UPSCALER_FSR4 : UPSCALER_OFF;
+          : !strcmp(v, "fsr4") ? UPSCALER_FSR4 : !strcmp(v, "taa") ? UPSCALER_TAA : UPSCALER_OFF;
 #ifndef _WIN32
         if (e == UPSCALER_FSR4) {
             rt_log("dlaa: scene_upscaler = fsr4 runs on Windows only (AMD's FSR SDK has no Linux libraries): off");
@@ -135,10 +136,12 @@ int vk_upscaler_engine(void) {
 
 // The setting's name of an engine, and the name the log gives it.
 static const char *engine_value(int e) {
-    return e == UPSCALER_DLSS ? "dlss" : e == UPSCALER_FSR3 ? "fsr3" : e == UPSCALER_FSR4 ? "fsr4" : "off";
+    return e == UPSCALER_DLSS ? "dlss" : e == UPSCALER_FSR3 ? "fsr3" : e == UPSCALER_FSR4 ? "fsr4"
+         : e == UPSCALER_TAA ? "taa" : "off";
 }
 static const char *engine_name(int e) {
-    return e == UPSCALER_DLSS ? "DLSS" : e == UPSCALER_FSR3 ? "FSR 3.1" : e == UPSCALER_FSR4 ? "FSR 4" : "none";
+    return e == UPSCALER_DLSS ? "DLSS" : e == UPSCALER_FSR3 ? "FSR 3.1" : e == UPSCALER_FSR4 ? "FSR 4"
+         : e == UPSCALER_TAA ? "TAA" : "none";
 }
 
 // The engine picked at start while the settings still name it (the menu turns it off at once, as dlaa did). Read at
@@ -252,7 +255,7 @@ static int vtable_ok(void) {
 static int objmv;
 
 void vk_dlaa_init(void) {
-    objmv = vk_upscaler_engine() == UPSCALER_FSR3;
+    objmv = vk_upscaler_engine() == UPSCALER_FSR3 || vk_upscaler_engine() == UPSCALER_TAA;
     if (vk_upscaler_engine() == UPSCALER_FSR4) {
         vk_ffx_init();
         objmv = vk_ffx_available();
@@ -388,7 +391,7 @@ static struct {
     int fg_hdr;                  // the swapchain was HDR10 then: the float picture is interpolated, not the window texture
     float cam_dr[2];             // the viewport depth range of the draw cam_addr was noted at
     int fg_mv_ok;                // the SDK prepared from the frame's motion image (fg_motion, fg_prepare)
-    int fsr;                     // the AMD FSR engine (UPSCALER_FSR3 or UPSCALER_FSR4, picked at start), 0: DLSS
+    int fsr;                     // the engine picked at start when it is not DLSS (FSR3, FSR4 or TAA), 0: DLSS
     int mb;                      // the motion blur wants moving objects (vk_mblur_objects_wanted), read at each present
     uint64_t mv_frame;           // the frame (gfx_counters.frames + 1) frame_motion last ran in, and what it made:
     struct Size *mv_size;        // the entry whose mv it is,
@@ -1590,6 +1593,15 @@ static void evaluate(VkExec *ex, const VkExecTarget *dst) {
     uint64_t c0 = timed ? kern_now_ns() : 0;
     rec_drain();   // NGX and FSR record into the command buffer themselves: the recorder thread must have made every call
     if (timed) T.cpu_drain += kern_now_ns() - c0;
+    if (D.fsr == UPSCALER_TAA) {
+        VkTaaFrame tf = {.color = cv, .depth = zv, .motion = e->mv_view, .out = e->out_view, .w = w, .h = h, .ow = ow,
+                         .oh = oh, .jx = jx, .jy = jy, .reset = D.reset};
+        if (!vk_taa_run(cb, &tf)) {
+            vk_prof_end(cb, &p_up, 1);
+            return dl_fail("TAA", 0);
+        }
+        goto engine_done;
+    }
     if (D.fsr) {
         if (!fsr_evaluate(ex, e, t, z, ow, oh, jx, jy, timed, &cam)) {
             vk_prof_end(cb, &p_up, 1);
@@ -1705,7 +1717,7 @@ engine_done:
         rt_log("dlaa: %llu frames anti-aliased%s (scene %ux%u, output %ux%u; %llu before the effects, %llu frames without the "
                "DLAA point, %llu with camera motion, %llu with the characters' mask, %llu without a camera, %llu jitter "
                "holds; resets: %llu size, %llu camera, %llu target; reactive mask %llu, without its copy %llu)",
-               (unsigned long long)D.evals, D.fsr == UPSCALER_FSR4 ? " by FSR 4" : D.fsr ? " by FSR 3.1" : "", w, h, ow, oh, (unsigned long long)D.fx_frames, (unsigned long long)D.frames_missed,
+               (unsigned long long)D.evals, D.fsr == UPSCALER_TAA ? " by TAA" : D.fsr == UPSCALER_FSR4 ? " by FSR 4" : D.fsr ? " by FSR 3.1" : "", w, h, ow, oh, (unsigned long long)D.fx_frames, (unsigned long long)D.frames_missed,
                (unsigned long long)D.mv_frames, (unsigned long long)D.masked, (unsigned long long)D.mv_none,
                (unsigned long long)D.holds, (unsigned long long)D.why[0], (unsigned long long)D.why[1],
                (unsigned long long)D.why[2], (unsigned long long)R.made, (unsigned long long)R.missed);
@@ -2171,7 +2183,8 @@ static void dlss_mode(void) {
         }
     }
     float b = 0.0f;
-    if (dl_active()) b = res_dlss_lod_bias() - 1.0f;
+    // TAA keeps less detail than it is given: half of that extra step, or fine textures shimmer
+    if (dl_active()) b = res_dlss_lod_bias() - (D.fsr == UPSCALER_TAA ? 0.5f : 1.0f);
     if (b != bias) bias = b, vk_sampler_dlss_bias(b);
 }
 
@@ -2201,8 +2214,8 @@ void vk_dlaa_frame(void) {
     // the engine is fixed for the run: D.fsr never changes while on. FSR 4 runs once AMD's libraries offered it for
     // the device (vk_ffx_init said why not otherwise, and the upscaler stays off)
     int e = vk_upscaler_engine();
-    int fsr = e == UPSCALER_FSR3 || e == UPSCALER_FSR4 ? e : 0;
-    int ready = e == UPSCALER_FSR3 || (e == UPSCALER_FSR4 ? vk_ffx_available() : N.available);
+    int fsr = e == UPSCALER_FSR3 || e == UPSCALER_FSR4 || e == UPSCALER_TAA ? e : 0;
+    int ready = e == UPSCALER_FSR3 || e == UPSCALER_TAA || (e == UPSCALER_FSR4 ? vk_ffx_available() : N.available);
     int on = ready && vk_upscaler_on();
     vk_fg_frame();
     // DLSS beside frame generation is not tried on a GPU yet: off there until it is
@@ -2216,7 +2229,7 @@ void vk_dlaa_frame(void) {
     if (on != D.on || fg != D.fg) {
         if (on != D.on)
             rt_log("dlaa: %s%s%s", on ? "on" : "off", on && fsr ? " with " : "",
-                   on && fsr == UPSCALER_FSR4 ? vk_ffx_version() : on && fsr ? "FSR 3.1" : "");
+                   on && fsr == UPSCALER_TAA ? "TAA" : on && fsr == UPSCALER_FSR4 ? vk_ffx_version() : on && fsr ? "FSR 3.1" : "");
         if (fg != D.fg)
             rt_log("dlaa: the scene is %s for frame generation%s%s", fg ? "followed" : "no longer followed",
                    fg && on && !D.failed ? ", beside " : "", fg && on && !D.failed ? engine_name(e) : "");

@@ -1262,11 +1262,11 @@ static void row_hud_width(void) {
 // same note. FSR 4 is Windows only (AMD ships no Linux libraries): elsewhere it is left out without a note.
 // Returns the value the settings name ("off", "dlss", "fsr3", "fsr4"; without scene_upscaler, dlaa = 1 is "dlss").
 static const char *row_scene_upscaler(void) {
-    enum { N = 4 };
-    static const char *const all[N] = {"off", "dlss", "fsr3", "fsr4"};
-    static const int engines[N] = {UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4};
+    enum { N = 5 };
+    static const char *const all[N] = {"off", "dlss", "fsr3", "fsr4", "taa"};
+    static const int engines[N] = {UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4, UPSCALER_TAA};
     static const UiTextId ids[N] = {UI_MENU_SCENE_UPSCALER_OFF, UI_MENU_SCENE_UPSCALER_DLSS, UI_MENU_SCENE_UPSCALER_FSR3,
-                                    UI_MENU_SCENE_UPSCALER_FSR4};
+                                    UI_MENU_SCENE_UPSCALER_FSR4, UI_MENU_SCENE_UPSCALER_TAA};
     const char *now = cfg_scene_upscaler();
     const char *vals[N], *names[N];
     static char note[256];
@@ -5411,7 +5411,8 @@ static void perf_picture(const MenuTarget *t, const ImVec4 &c) {
                     : !strcmp(m, "ultra_performance") ? UI_MENU_DLSS_ULTRA
                                                         : UI_MENU_DLSS_DLAA;
         snprintf(v[6], sizeof v[6], "%s, %s",
-                 menu_text(up == UPSCALER_FSR4   ? UI_MENU_SCENE_UPSCALER_FSR4
+                 menu_text(up == UPSCALER_TAA    ? UI_MENU_SCENE_UPSCALER_TAA
+                           : up == UPSCALER_FSR4 ? UI_MENU_SCENE_UPSCALER_FSR4
                            : up == UPSCALER_FSR3 ? UI_MENU_SCENE_UPSCALER_FSR3
                                                  : UI_MENU_SCENE_UPSCALER_DLSS),
                  menu_text(mt));
@@ -5602,7 +5603,7 @@ static void prof_active_opts_line(char *out, size_t cap) {
     const char *curve = cfg_value("TOTK_COLOR_CURVE");
     if (curve && strcmp(curve, "game") != 0) add("Curve ", curve);
     int up = vk_upscaler_running();
-    if (up) add(up == UPSCALER_FSR4 ? "FSR 4" : up == UPSCALER_FSR3 ? "FSR 3.1" : "DLSS", "");
+    if (up) add(up == UPSCALER_TAA ? "TAA" : up == UPSCALER_FSR4 ? "FSR 4" : up == UPSCALER_FSR3 ? "FSR 3.1" : "DLSS", "");
     if (!n) snprintf(out, cap, "Stock pipeline (no custom FX active)");
 }
 

@@ -27,6 +27,7 @@
 #include "vk_mblur.h"
 #include "vk_post.h"
 #include "vk_shafts.h"
+#include "vk_taa.h"
 #include "vk_wlight.h"
 
 #define HIZ_MAX_LEVELS 5
@@ -716,6 +717,7 @@ void vk_scene_release(void) {
     vk_mblur_release();
     vk_exposure_release();
     vk_post_release();
+    vk_taa_release();
     vk_cfx_release();
     vk_beams_release();
     vk_wlight_release();

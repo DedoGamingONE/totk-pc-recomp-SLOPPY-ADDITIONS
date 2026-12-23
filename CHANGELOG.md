@@ -168,6 +168,9 @@ The latest setup includes the features below. Each dated entry records what chan
   and brightens dark ones over a time you set, within limits you set, in SDR and HDR.
 - **Motion blur for moving objects (off by default):** *Blur moving objects* under Motion blur (`motion_blur_objects`)
   blurs enemies, Link's limbs and anything else along its own path, not only the world along the camera's.
+- **TAA without DLSS or FSR (off by default):** Graphics → Image quality → Upscaler → *TAA (built in)*
+  (`scene_upscaler = taa`) smooths edges and shimmer over several frames on any graphics card. It also takes the smaller
+  scene sizes of the Quality to Ultra performance modes. After a restart.
 
 ## 1.8.0 — 2026-12-23
 
