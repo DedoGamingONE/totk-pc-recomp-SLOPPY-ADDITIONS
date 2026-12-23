@@ -29,11 +29,23 @@ int main(int argc, char **argv) {
         printf("item sparkle: %d keys renamed, %ld bytes changed, %d on a second run\n", moved, changed, again);
         return moved == 4 && changed >= 4 && changed <= 4 * 8 && again == 0 ? 0 : 1;
     }
-    // Off: nothing may change. All on: exactly one 4-byte field per found call changes, and a second pass over the
-    // patched table finds the same calls.
-    unsigned char off[SOUND_MUTE_COUNT] = {0}, all[SOUND_MUTE_COUNT] = {1, 1, 1, 1, 1};
+    // Off: nothing may change. One mute on: exactly one 4-byte field per call it found changes. All on: the sum of them,
+    // and a second pass over the patched table finds the same calls, less the heart calls that now name the silent sound.
+    unsigned char off[SOUND_MUTE_COUNT] = {0}, all[SOUND_MUTE_COUNT] = {1, 1, 1, 1, 1, 1, 1};
     int counts[SOUND_MUTE_COUNT], again[SOUND_MUTE_COUNT];
     int ok = sound_mutes_patch(d, (size_t)n, off, counts) && !memcmp(orig, d, (size_t)n);
+    for (int m = 0; m < SOUND_MUTE_COUNT; m++) {
+        unsigned char one[SOUND_MUTE_COUNT] = {0};
+        one[m] = 1;
+        sound_mutes_patch(d, (size_t)n, one, counts);
+        long c = 0;
+        for (long i = 0; i < n; i += 4) c += memcmp(orig + i, d + i, n - i < 4 ? (size_t)(n - i) : 4) != 0;
+        if (c != counts[m]) {
+            printf("mute %d alone changes %ld fields for %d calls; ", m, c, counts[m]);
+            ok = 0;
+        }
+        memcpy(d, orig, (size_t)n);
+    }
     sound_mutes_patch(d, (size_t)n, all, counts);
     long changed = 0;
     for (long i = 0; i < n; i += 4) changed += memcmp(orig + i, d + i, n - i < 4 ? (size_t)(n - i) : 4) != 0;
@@ -43,8 +55,9 @@ int main(int argc, char **argv) {
         if (!counts[i]) ok = 0;
     }
     sound_mutes_patch(d, (size_t)n, off, again);
-    if (changed != total || memcmp(counts, again, sizeof counts)) ok = 0;
-    printf("pickup %d, talk %d, action %d, pouch-full %d, dialogue %d; %ld fields change with all on\n", counts[0],
-           counts[1], counts[2], counts[3], counts[4], changed);
+    if (changed != total || memcmp(counts, again, SOUND_MUTE_HEART_REFILL * sizeof *counts)) ok = 0;
+    if (again[SOUND_MUTE_HEART_REFILL] >= counts[SOUND_MUTE_HEART_REFILL] || again[SOUND_MUTE_HEART_LOSS]) ok = 0;
+    printf("pickup %d, talk %d, action %d, pouch-full %d, dialogue %d, heart refill %d, heart loss %d; %ld fields change with all on\n", counts[0],
+           counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], changed);
     return ok ? 0 : 1;
 }

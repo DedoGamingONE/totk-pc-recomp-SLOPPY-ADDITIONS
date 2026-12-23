@@ -61,9 +61,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quality of life:** Ultrahand part limit 128, durability numbers, a pipeline profiler and the port's high-frame-rate
   fixes.
 - **Master volume** goes up to 200% on the Sound tab. Music, effects and voices keep their own sliders.
-- **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
-  A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
-  the ground (Quality of life tab). All off by default.
+- **Sound mutes and a hidden item sparkle:** seven separate switches silence the pickup chime, the talk cue, the other
+  A-button cues, the pouch-full refusal, the dialogue clicks, hearts filling up and hearts breaking (Sound tab), and
+  one hides the glint on items lying on the ground (Quality of life tab). All off by default.
 
 - **Autobuild share codes:** paste a code someone shared and the build joins your Autobuild history; share your own
   as a code or a `.cai` file (Autobuild tab).
@@ -100,6 +100,23 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
+  ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
+  much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
+  the start, so you can see whether you need a larger **Extra texture heap**.
+- **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
+  hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
+  stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.
+- **Normal colors on Autobuild parts:** turn it on under *F1 › Game › Quality of life*, and parts Autobuild makes from
+  Zonaite keep their own colors instead of turning green; the glue between them stays green. They still vanish like
+  Zonaite copies, so you can no longer tell them from real parts by looking. It applies to the next thing you build.
+  Off by default (`autobuild_normal_look`).
+- **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
+  profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
+  all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
+- **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
+  keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
+  default (`fuse_hide_weapon`, `fuse_hide_shield`).
 - **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
   piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
   outfits or only the one you wear. Both are saved like a choice made in the shop.

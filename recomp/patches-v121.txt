@@ -1395,6 +1395,13 @@ site free_autobuild main d84b08 b9404808 2a1f03e8   # HUD live cost sum: ldr w8,
 site free_autobuild main 1752dc0 b9404808 2a1f03e8  # affordability check: ldr w8, [x0, #0x48] -> mov w8, wzr
 site free_autobuild main 174fef8 97d63680 d503201f  # spawn deduction: bl PouchMgr::removeItem -> nop
 
+# Normal colors on Autobuild parts (TOTK_AUTOBUILD_NORMAL_LOOK): a part Autobuild makes from Zonaite is drawn green. When
+# such a part appears, the game sets its model's blueprint look (the shader value p_blue_print_alternative) to 1; with 0,
+# the value every other object has, the part shows its own materials. The purple preview, the flash while building and the
+# fade when parts vanish use other values and stay. Parts already built keep the look they were made with. Off by default.
+set autobuild_look TOTK_AUTOBUILD_NORMAL_LOOK 0
+site autobuild_look main aefe04 1e2e1000 1e2703e0   # fmov s0, #1.0 -> fmov s0, wzr
+
 # ---- Native cheats, second tranche (M5, docs/cheats-native.md): the M5 effects of the 1.2.1 cheat file. A multi-value
 # switch has one set per value; the runtime (runtime/native_cheats.c) switches the selected one and the others off, so
 # two variants cannot be on together. The TOTK_CHEAT_<EFFECT>_<VALUE> switches are internal to the generated code; the
@@ -1747,9 +1754,10 @@ site hide_poe_popup main 1a5fed4 97c41e2e d503201f   # bl 0xb6778c -> nop
 
 # Auto-attach (runtime/auto_attach.c; menu row "Auto-attach to arrows"): the material last attached to an arrow goes on
 # the next one. FRAME sits right after the armor sets' site in the sead main loop, PICK where the player's
-# EquipmentUser takes an attach request to the bow, SHOT where it books a shot. Appended last so every set above keeps
-# its number.
+# EquipmentUser takes an attach request to the bow, SHOT where it books a shot, BOUND where the material goes on the
+# arrow. Appended last so every set above keeps its number.
 set auto_attach TOTK_AUTO_ATTACH 0
 site auto_attach main 2a27f48 f9407108 94740fee   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
 site auto_attach main 1240278 f9414e68 94d3af26   # ldr x8, [x19, #0x298] -> bl page+0xf10
 site auto_attach main 15d65fc b9096268 94c55611   # str w8, [x19, #0x960] -> bl page+0xe40
+site auto_attach main 1736c84 52800021 94bfd473   # mov w1, #1 (hold step) -> bl page+0xe50
