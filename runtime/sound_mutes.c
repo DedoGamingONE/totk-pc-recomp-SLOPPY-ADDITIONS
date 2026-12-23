@@ -454,8 +454,9 @@ int sound_mutes_build(const void *in, size_t n, const void *zsdic, size_t zsdic_
     return repack("zs.zsdic", "sound mutes", in, n, zsdic, zsdic_n, out, out_n, mute_patch, &m);
 }
 
-// Dream Home Limit++ 2.0 changes 13 StockNum values in GoodsList. Both builds have
-// the same ShopParam. Leave an unfamiliar shop from another mod intact.
+// The larger Dream Home (dream_home.c): 99 in stock (StockNum in GoodsList) of the 13 rooms that hold nothing of their
+// own. The racks, the stable and the picture room keep the game's 3 and 10: what the player puts there is saved apart,
+// with places for no more. Both game versions have the same ShopParam; a mod's shop is left as it is.
 static int house_stock(uint8_t *raw, size_t size, void *ctx) {
     (void)ctx;
     const char *member = "Component/ShopParam/Npc_AncientAssistant003.game__component__ShopParam.bgyml";

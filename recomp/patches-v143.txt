@@ -1763,3 +1763,69 @@ set auto_attach TOTK_AUTO_ATTACH 0
 site auto_attach main b9e600 f9407108 94bd0640   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
 site auto_attach main e2619c f9414e68 94b2e75d   # ldr x8, [x19, #0x298] -> bl page+0xf10
 site auto_attach main 1b78bf4 b9096268 947d9c93   # str w8, [x19, #0x960] -> bl page+0xe40
+
+# The larger Dream Home (runtime/dream_home.c; menu row "Bigger dream home"): 128 rooms at the building site in Tarrey
+# Town in place of 15. The first 15 room records stay in the controller, the others follow it as indices 32 to 144, so
+# an index test ends at 144; a count of rooms or connections in the save ends at 128 or 384. Each "before" site calls
+# the host function and then runs the game's own instruction. The save's tables grow with it (runtime/house_schema.c).
+# Appended last so every set above keeps its number.
+set dream_home TOTK_DREAM_HOME 0
+site dream_home main 194e694 52825700 52916900   # the controller's size, 0x12b8 -> 0x8b48
+site dream_home main 194e6b4 aa1303e0 @call:main+3adf400 aa1303e0   # after its constructor
+site dream_home main 1b41088 71003ebf @call:main+3adf550 71003ebf   # leaving the site: every room
+site dream_home main 1b3fe44 71003d1f 7102011f   # load: rooms in the save
+site dream_home main 1b3fedc f1003ebf f10202bf   # load: room index
+site dream_home main 1b40330 71003d1f 7102011f   # load: ordinal
+site dream_home main 1b40340 9102a318 @call:main+3adf630 9102a318   # load: next room
+site dream_home main 1b40398 39408269 @call:main+3adf490 14000164   # load: rooms of one type with the same ordinal
+site dream_home main 1b40954 7100b51f 7106011f   # load: connections in the save
+site dream_home main 1b409dc 7100391f @call:main+3adf510 7102411f   # load: a connection's first room
+site dream_home main 1b409f0 7100393f @call:main+3adf520 7102413f   # load: its second room
+site dream_home main 1b40b10 f127633f @call:main+3adf5f0 f127633f   # load: make the actors
+site dream_home main 1b417a0 f12762df @call:main+3adf5d0 f12762df   # actor requests that finished
+site dream_home main 1b418ec f12762ff @call:main+3adf5e0 f12762ff   # actors to request
+site dream_home main 1b41fbc 7100383f 7102403f   # remove: room index
+site dream_home main 1b42008 39408008 @call:main+3adf480 1400002d   # remove: no room is placed
+site dream_home main 1b422c8 71003d1f 7102011f   # save: rooms
+site dream_home main 1b42324 f1003ebf f10202bf   # save: room index
+site dream_home main 1b42388 9102a318 @call:main+3adf630 9102a318   # save: next room
+site dream_home main 1b425a8 7100b51f 7106011f   # save: connections
+site dream_home main 1b42614 7100383f 7102403f   # save: a connection's first room
+site dream_home main 1b42620 7100391f 7102411f   # save: its second room
+site dream_home main 1b42630 f9400320 @call:main+3adf530 f9400320   # save: first room, as saved
+site dream_home main 1b4264c 14000009 @call:main+3adf530 14000009   # save: second room, as saved
+site dream_home main 1b426b8 a9be7bfd @call:main+3adf470 a9be7bfd   # remove all
+site dream_home main 1b42950 39408268 @call:main+3adf4d0 37001600   # a room of ours in the shop's area
+site dream_home main 1b42954 360000a8 14000059   # ... and the next object
+site dream_home main 1b42f70 71003eff @call:main+3adf570 71003eff   # is an actor part of a room
+site dream_home main 1b437f4 a9bc7bfd @call:main+3adf460 d65f03c0   # is a room in the building area
+site dream_home main 1b438e8 7100385f 7102405f   # room index of that test
+site dream_home main 1b43e54 f1003ebf @call:main+3adf610 f1003ebf   # rooms left in the shop's area
+site dream_home main 1b41a0c d10043ff @call:main+3adf410 d65f03c0   # add a room
+site dream_home main 1b441b8 39408008 @call:main+3adf420 d65f03c0   # rooms
+site dream_home main 1b44024 b9405809 @call:main+3adf430 d65f03c0   # rooms of a type
+site dream_home main 1b41f34 a9bd7bfd @call:main+3adf440 d65f03c0   # every actor is there
+site dream_home main 1b466a8 a9be7bfd @call:main+3adf450 d65f03c0   # is there a picture room
+site dream_home main 1b45f88 39408288 @call:main+3adf4e0 940000f8   # picture room by ordinal: refresh
+site dream_home main 1b45f8c 360000e8 1400008d   # ... done
+site dream_home main 1b4500c 39408288 @call:main+3adf4e0 140000b4   # picture room by ordinal: camera
+site dream_home main 1b4580c aa1303e8 @call:main+3adf4f0 37f80689   # picture room by ordinal: picture request
+site dream_home main 1b45810 38420d09 14000040   # ... found
+site dream_home main 1b45b8c aa1303e8 @call:main+3adf4f0 37f80689   # picture room by ordinal: picture changed
+site dream_home main 1b45b90 38420d09 1400003c   # ... found
+site dream_home main 1b4637c 7100383f 7102403f   # picture room index
+site dream_home main 1b453f4 71003abf 710242bf   # picture room index
+site dream_home main 1b471fc 0b090101 @call:main+3adf500 0b090101   # step: rooms
+site dream_home main 1b4724c aa1303f6 @call:main+3adf4a0 14000208   # step: every preview is there
+site dream_home main 1b47284 aa1303f5 @call:main+3adf4b0 3400dd48   # step: is a room placed
+site dream_home main 1b47288 52800068 1400002f   # ... yes
+site dream_home main 1b47370 f1003e9f @call:main+3adf540 f1003e9f   # step: previews to actors
+site dream_home main 1b47a88 71003e9f @call:main+3adf540 71003e9f   # step: actors to wait for
+site dream_home main 1b47aec 71003eff @call:main+3adf570 71003eff   # step: actors to previews
+site dream_home main 1b47b94 71003d3f 7102453f   # step: a connection's first room
+site dream_home main 1b47ba0 71003d1f 7102451f   # step: its second room
+site dream_home main 1b48300 71003eff @call:main+3adf570 71003eff   # step: previews to make
+site dream_home main 1b496b8 71003edf @call:main+3adf560 71003edf   # step: rooms in the building area
+site dream_home main 1b4909c 394002a8 @call:main+3adf4c0 140000d3   # step: the two rooms of a connection
+site dream_home main 1b494a8 71003f1f @call:main+3adf580 71003f1f   # step: connections of the next room
+site dream_home main 218e008 528001e1 52801001   # the room counter's limit

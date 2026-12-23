@@ -3738,7 +3738,7 @@ static bool validation_layer_present(void) {
 // C on purpose: tests/menu_reset_bindings_test.py compiles this body as C against cfg.c.
 static void reset_all(void) {
     // Left alone: Dream Home sizes the house save arrays at start, and turning it off with more rooms than the game's
-    // own limit can cost the save (its description says so). Its own row still turns it off.
+    // own limit costs the rooms past it (its description says so). Its own row still turns it off.
     static const char *const keep[] = {"DREAM_HOME"};
     int metas = 0;
     while (cfg_meta_at(metas)) metas++;
@@ -3865,6 +3865,7 @@ extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
+extern "C" int dream_home_refused(void);   // dream_home.c
 extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
@@ -4280,9 +4281,13 @@ static void tab_qol(float scale) {
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
     if (rt_patch_set("free_autobuild") >= 0)
         opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
-    // House save arrays are sized at startup. Never switch these hooks in a running world.
-    if (rt_patch_set("dream_home") >= 0)
+    // The house's save tables get their size at start (dream_home.c), so this never switches in a running world.
+    if (dream_home_refused()) {
+        opt_disable_next_text("");
+        opt_toggle_text("##dream_home_off", menu_text(UI_MENU_DREAM_HOME), menu_text(UI_MENU_DREAM_HOME_REFUSED), false);
+    } else if (rt_patch_set("dream_home") >= 0) {
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
+    }
 
     opt_group(UI_MENU_GRP_QOL_CONVENIENCE);
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only

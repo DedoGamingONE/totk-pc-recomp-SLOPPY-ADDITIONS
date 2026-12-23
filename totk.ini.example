@@ -1462,8 +1462,8 @@
 # Applies immediately. Default: empty.
 # ui_layout =
 
-# Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). Restart required.
-# Back up saves before using 128 rooms. Keep enabled when loading an expanded home.
+# Bigger dream home: the house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most rooms.
+# Restart required. Keep it on once the house has more than 15 rooms: with it off, the game drops the rest.
 # dream_home = 0
 
 # Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). In the game the cap is five separate

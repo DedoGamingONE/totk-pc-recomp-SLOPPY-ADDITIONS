@@ -1907,7 +1907,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COPY_INFO] = "Copy system info",
     [UI_MENU_COPY_INFO_DESC] = "Copies GPU, driver, CPU, RAM and changed settings to the clipboard.",
     [UI_MENU_COPY_INFO_DONE] = "Copied", [UI_MENU_ACTION_FAILED] = "did not work",
-    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every page, the key and button bindings included. Dream Home Limit++ stays as it is: turning it off with more rooms than the game allows can damage the save, so only its own row changes it.",
+    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every page, the key and button bindings included. Bigger dream home stays as it is, because a house with more than 15 rooms needs it: only its own row changes it.",
     [UI_MENU_RESET_CONFIRM] = "Reset every setting to its default?", [UI_MENU_RESET_YES] = "Reset",
     [UI_MENU_RESET_NO] = "Cancel",
 
@@ -1933,9 +1933,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OV_SCALE_DOWN] = "bilinear (FSR only enlarges)",
     [UI_MENU_TAB_CHEATS] = "Cheats",
     [UI_MENU_TAB_QOL] = "Quality of life",
-    [UI_MENU_DREAM_HOME] = "Dream Home Limit++",
-    [UI_MENU_DREAM_HOME_DESC] = "Allows 128 rooms and stocks 99 of most room types. Restart required. Back up your save first. "
-                                "Keep this on for expanded homes. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME] = "Bigger dream home",
+    [UI_MENU_DREAM_HOME_DESC] = "Your house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most "
+                                "rooms. Restart required. Keep this on once you have more than 15 rooms: with it off, the "
+                                "game drops the rest. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME_REFUSED] = "Off for this start: a mod changes the same game code or the save data of the house, so it "
+                                   "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",

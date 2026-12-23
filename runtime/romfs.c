@@ -48,6 +48,7 @@
 #include "platform/platform.h"
 #include "restbl.h"
 #include "dialogue_hint.h"
+#include "dream_home.h"
 #include "hud_elements.h"
 #include "player_fade.h"
 #include "quick_travel.h"
@@ -1482,6 +1483,19 @@ static void scenery_overlay(void) {
     packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
 }
 
+// The larger Dream Home (dream_home.c): the list that sizes the save. It grows, so it is sized like a mod's file
+// (restbl_overlay raises its entry). Without it the house code stays the game's own.
+static void dream_home_overlay(void) {
+    static const char *const list[] = {"GameData/GameDataList.Product.140.byml.zs",
+                                       "GameData/GameDataList.Product.110.byml.zs"};
+    int served = packed_overlay(list, 2, dream_home_schema_build, "house", "Dream Home save layout",
+                                "the Dream Home keeps the game's 15 rooms");
+    for (size_t k = 0; served && k < noverlay; k++)
+        for (int i = 0; i < 2; i++)
+            if (!strcmp(overlays[k].name, list[i])) overlays[k].sized = 1;
+    dream_home_schema_served(served);
+}
+
 static void slink_overlay(void) {
     static const char *const names[] = {"SLink2/slink2.Product.110.bslnk.zs", "SLink2/slink2.Product.140.bslnk.zs",
                                         "SLink2/slink2.Product.100.bslnk.zs"};
@@ -1897,8 +1911,10 @@ static void overlay_init(void) {
     mods_overlay_log();
     prompts_mod_serve();
     layout_overlay(port_layout, out[0], out[1], wide);
-    // Before restbl_overlay: sky biomes grows Bootup's sky table, and restbl_overlay sizes it (Overlay.sized).
+    // Before restbl_overlay: sky biomes grows Bootup's sky table and the larger Dream Home the save's list, and
+    // restbl_overlay sizes them (Overlay.sized).
     scenery_overlay();
+    dream_home_overlay();
     restbl_overlay();
     lw_count_end(LW_FILES);
     int actor_grown = heapdef_overlay();

@@ -70,6 +70,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `tools/txtg.py`, `tools/imgops.py`, `tools/zgw_skin.py` (ZGW clean skin) | `python tests\zgw_skin_check.py`; a run with the generated mod above ZGW, cel shading off, screenshots before and after |
 | `runtime/quick_travel.c` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
+| `runtime/dream_home.c`, `runtime/house_schema.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14) |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |
 | `runtime/jpeg_enc.c`, `report_pack.c`, `deflate_fixed.c` (problem reports, flight thumbnails) | `python tests\report_pack_check.py` (`--cc` names Clang when it is not on PATH; opens the AVI with ffprobe when it is on PATH) |
 | shader translator | `tools\xlate_smoke.py`; `tools\shader_census.py --version <ver> --translate` with no new failure groups |

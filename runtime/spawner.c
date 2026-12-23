@@ -15,7 +15,7 @@
 //   - ActorMgr::requestCreateActorAsync 0xAB92CC / 0x599670 and the ActorMgr instance 0x4722920 / 0x3AD7450. The 1.2.1
 //     pair and the call's arguments are those of the MIT-licensed totk-mods by HanSoloBlaster and afiaka87 (bivouac
 //     ActorRuntime.cpp requestSpawn, cryonis CryonisWorld.cpp spawnPillar); both versions' create call and the 1.4.3
-//     instance come from the per-version symbol table inside the Dream Home Limit++ 2.0 module (recomp/dream_home.py),
+//     instance come from the per-version symbol table inside the Dream Home Limit++ 2.0 module (by Mindstormman),
 //     which names ActorMgr_requestCreateActorAsync and sActorMgrPtrPtr for every game version.
 //     bool create(ActorMgr *, const char *const *name, const CreateArg *, BaseProcHandle * (NULL), u32 priority (1),
 //                 NULL, NULL, NULL, bool (false), u32 *result, PreActor **preactor): the last three on the stack.

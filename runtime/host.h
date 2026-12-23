@@ -329,6 +329,9 @@ int item_sparkle_build(const void *in, size_t n, const void *zsdic, size_t zsdic
 // (scenery.c); malloc'd in *out, 0 when it cannot be read or patch returns 0.
 int pack_zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
                     size_t *out_n, int (*patch)(uint8_t *raw, size_t size, void *ctx), void *ctx);
+// The same for a file that grows: patch may free *raw and put a longer malloc'd buffer there.
+int zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+               size_t *out_n, int (*patch)(uint8_t **raw, size_t *size, void *ctx), void *ctx);
 // ---- game resolution (resolution.c): TOTK_OUTPUT_RES, TOTK_RENDER_SCALE
 uint64_t res_grass_heap_extra_kib(void);                   // TOTK_GRASS_RANGE: added to the HeapDef grass heap; 0 = none
 uint64_t res_grass_heap_extra_bytes(void);                 // the same, added to the application pool, 2 MiB steps
