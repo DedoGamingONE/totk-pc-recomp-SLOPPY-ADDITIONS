@@ -124,7 +124,7 @@ chunked replay's scan and the job runner.
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: light beams, sun rays, motion blur |
 | Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
-| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only) |
+| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: sharpening (SDR and HDR; it waits for the upscaler's picture when it comes after the tonemap) |
 | HUD | each HUD draw | | HUD hide |
 
 The game makes its bloom from the scene colour at the late stage's point, so light added at the scene stage blooms and

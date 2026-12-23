@@ -1983,6 +1983,7 @@ static void tab_image(float scale) {
     opt_toggle("TOTK_FXAA", UI_MENU_FXAA, UI_MENU_FXAA_DESC);
     static const UiTextId smaa_q[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH, UI_MENU_GTAO_ULTRA};
     opt_choice("TOTK_SMAA", UI_MENU_SMAA, smaa_q, 5, UI_MENU_SMAA_DESC);
+    opt_slider("TOTK_SCENE_SHARPEN", UI_MENU_SCENE_SHARPEN, 0, 100, UI_MENU_SCENE_SHARPEN_DESC, 5, "%.0f %%");
     if (vk_msaa_upscaler_blocked()) {
         ImGui::BeginDisabled();
         static const UiTextId msaa_off[] = {UI_MENU_GTAO_OFF};

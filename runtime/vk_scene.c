@@ -1,4 +1,5 @@
 // Shared per-frame scene tracker, Hi-Z depth pyramid, pass classifier, and Phase 1.0 audit logger.
+#include "vk_cfx.h"
 #include "vk_scene.h"
 #include "vk_color_grade.h"
 #include "vk_dof.h"
@@ -23,6 +24,7 @@
 #include "vk_pass.h"
 #include "vk_beams.h"
 #include "vk_mblur.h"
+#include "vk_post.h"
 #include "vk_shafts.h"
 #include "vk_wlight.h"
 
@@ -90,6 +92,15 @@ void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h) {
 // that draw no world.
 int vk_scene_world_tonemap(uint32_t w, uint32_t h) {
     return __atomic_load_n(&S.gbuf_this_frame, __ATOMIC_ACQUIRE) && w && w == S.scene.width && h == S.scene.height;
+}
+
+// Where the game's tonemap also scales the scene to the output (1.4.3 with DLSS below native, vk_dlaa.c), its target has
+// the output's size.
+int vk_scene_world_picture(uint32_t w, uint32_t h) {
+    unsigned out[2], scene[2];
+    res_sizes(out, scene);
+    return vk_scene_world_tonemap(w, h) ||
+           (__atomic_load_n(&S.gbuf_this_frame, __ATOMIC_ACQUIRE) && w && w == out[0] && h == out[1]);
 }
 
 void vk_scene_present(void) { __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE); }
@@ -691,6 +702,8 @@ void vk_scene_release(void) {
     vk_gtao_release();
     vk_shafts_release();
     vk_mblur_release();
+    vk_post_release();
+    vk_cfx_release();
     vk_beams_release();
     vk_wlight_release();
     vk_eyelight_release();

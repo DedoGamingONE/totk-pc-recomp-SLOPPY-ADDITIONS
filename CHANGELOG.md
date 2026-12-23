@@ -156,6 +156,8 @@ The latest setup includes the features below. Each dated entry records what chan
   game's own picture, and the next press brings them all back with your settings as they were. Set it under *Keybinds*
   (`effects_bypass_key`, `effects_bypass_pad`, none by default), or use the switch at the top of *F1 › Graphics ›
   Effects*. ([guide](docs/graphics-suite.md#compare-without-effects))
+- **Sharpening for every resolution (off by default):** Graphics → Image quality → *Sharpening* (`scene_sharpen`, 0 to
+  100 %) sharpens the 3D picture before the HUD, at native resolution and with DLSS, FSR or TAA, in SDR and HDR.
 
 ## 1.8.0 — 2026-12-23
 

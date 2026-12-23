@@ -276,6 +276,18 @@ One switch takes every picture effect of the port off and brings all of them bac
   and the scenery options read at start stay as they are.
 - A new effect needs one row in `BYPASSED`.
 
+### Sharpening
+
+Sharpens the finished 3D picture before the HUD (`runtime/vk_post.c`, `sharpen.comp`), whatever makes that picture.
+
+- **On:** *Sharpening* on **Graphics › Image quality**, key `scene_sharpen` 0 to 100, live. `fsr_sharpness` (the scene
+  upscaler's own) and `sharpness` (the window's FSR 1) stay separate and add to it.
+- AMD's RCAS, one compute pass at the output's size: a pixel is sharpened only as far as its neighbours leave room, so
+  edges at full contrast get no halo. Colours are folded into 0..1 first, so HDR highlights are treated like the rest.
+- Runs at the end of the tonemap pass, after the colour grade and SMAA. Where an upscaler works after the tonemap it
+  waits for the upscaled picture. The game's FXAA comes after it.
+- **Cost:** 0.07 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Sharpening* row).
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -627,6 +639,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Sharpening | `scene_sharpen` |
 | Compare without effects | `effects_bypass_key` `effects_bypass_pad` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |

@@ -90,6 +90,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
 
     [PROF_COLOR_STAGE2]   = {"Colour: Grade + Clarity + LUT",PROF_GRP_COLOR},
     [PROF_COLOR_SDR10]    = {"Colour: 10-bit / HDR10 Encode",PROF_GRP_COLOR},
+    [PROF_SHARPEN]        = {"Colour: Sharpening",           PROF_GRP_COLOR},
 
     [PROF_SMAA_EDGE]      = {"SMAA: Edge Detection",         PROF_GRP_SMAA},
     [PROF_SMAA_WEIGHT]    = {"SMAA: Blending Weights",       PROF_GRP_SMAA},

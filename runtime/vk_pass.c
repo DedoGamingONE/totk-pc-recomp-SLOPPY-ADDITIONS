@@ -1,5 +1,6 @@
 // The pass layer: recognition of TotK's render passes and the table of effect hooks (vk_pass.h).
 #include "vk_pass.h"
+#include "vk_post.h"
 #include "vk_matlayer.h"
 #include "vk_color_grade.h"
 #include "vk_dlaa.h"
@@ -176,6 +177,8 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw},
     // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
     [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},
+    // After the grade's row, so that its pass_end sees the graded picture
+    [VK_FX_HOOK_POST] = {.name = "finished picture", .draw = vk_post_draw, .pass_end = vk_post_tonemap_end},
     [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;

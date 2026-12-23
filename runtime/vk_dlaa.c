@@ -33,6 +33,7 @@
 #include "vk_ffx.h"
 #include "vk_fg.h"
 #include "vk_fsr3.h"
+#include "vk_post.h"
 #include "vk_prof.h"
 #include "vk_rec.h"
 #include "dlaa_mv_spv.h"
@@ -313,6 +314,8 @@ static struct {
     int armed, done, gbuf;       // this frame: armed on the light target, DLAA ran, the G-buffer was drawn
     uint32_t gbuf_w;             // the widest G-buffer's width this frame
     VkImage nodepth;             // this frame: a G-buffer-size target drawn without depth while nothing was armed
+    float res_j[2];              // the jitter of the picture the upscaler made last (vk_dlaa_resolved_jitter),
+    uint64_t res_frame;          // and its frame (gfx_counters.frames + 1; 0 none)
     int ended, up;               // this frame: the scene is drawn (jitter over), DLSS wrote the scaled output
     uint64_t end_fence;          // a chunked replay: the submission and op the scan ended the scene at (ended_at)
     uint32_t end_pos;
@@ -1659,6 +1662,9 @@ engine_done:
     D.last = e, e->used = D.evals + 1;
     full_barrier(cb);
     vk_mvcheck_output(cb, e->out, ow, oh);   // TOTK_MV_CHECK (test)
+    D.res_j[0] = D.jit_used ? D.ux : 0.0f, D.res_j[1] = D.jit_used ? D.uy : 0.0f;
+    D.res_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+    if (dst != t) vk_post_upscaled(ex, e->out, e->out_view, ow, oh);   // sharpening and the like at the full size
     // the result into the scene target (DLAA: the bloom, the post passes and the HUD read it and draw over it) or into
     // the scaling pass's target (the HUD draws over it)
     VkImageBlit b = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
@@ -2066,6 +2072,14 @@ void vk_dlaa_exec(VkExec *ex, const VkExecJob *j) {
     if (!t.tex) return evaluate(ex, NULL);
     D.up = 1;
     evaluate(ex, &t);
+}
+
+// 1 when the upscaler has already made this frame's picture; jitter (may be NULL): what the scene and its depth were
+// drawn with, in render pixels, which that picture no longer has.
+int vk_dlaa_resolved_jitter(float jitter[2]) {
+    int yes = dl_active() && D.res_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+    if (jitter) jitter[0] = yes ? D.res_j[0] : 0.0f, jitter[1] = yes ? D.res_j[1] : 0.0f;
+    return yes;
 }
 
 void vk_dlaa_pass_prep(VkExec *ex) {

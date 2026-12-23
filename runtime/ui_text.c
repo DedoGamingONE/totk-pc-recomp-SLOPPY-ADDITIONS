@@ -2668,6 +2668,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FX_BYPASS_PAD_DESC] = "Gamepad button or combo that switches every picture effect of the port off and "
         "back on. totk.ini accepts any combo (effects_bypass_pad).",
     [UI_FX_BYPASS_ON] = "Effects: off (the game's own picture)", [UI_FX_BYPASS_OFF] = "Effects: back on",
+    [UI_MENU_SCENE_SHARPEN] = "Sharpening",
+    [UI_MENU_SCENE_SHARPEN_DESC] = "Sharpens the 3D picture before the HUD is drawn, at every resolution and "
+        "also with DLSS, FSR or TAA. Edges that already have full contrast are left alone, so there are no "
+        "halos. The game's own FXAA runs after it and softens it a little. 0 = off; 30 to 60 suits DLSS and "
+        "TAA.",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

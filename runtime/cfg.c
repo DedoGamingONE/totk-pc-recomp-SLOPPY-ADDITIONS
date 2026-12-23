@@ -709,6 +709,7 @@ static const char *const known[] = {
     "SCENERY_NIGHT_LIGHT",
     "SCENERY_SKY_BIOMES",
     "SCENERY_SKY_FOG",
+    "SCENE_SHARPEN",
     "SCENE_UPSCALER",
     "SCREENSHOT_CLEAN",
     "SCREENSHOT_CROP",
@@ -1261,6 +1262,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"SHAFTS_DEBUG", "display"},
     {"MOTION_BLUR", "display"},
     {"MOTION_BLUR_DEBUG", "display"},
+    {"SCENE_SHARPEN", "display"},
     {"LIGHT_BEAMS", "display"},
     {"LIGHT_BEAMS_DEBUG", "display"},
     {"EYE_LIGHT", "display"},
@@ -1836,6 +1838,7 @@ static const CfgMeta metas[] = {
     {"SHAFTS_DEBUG", "0", "0..2", LIVE},
     {"MOTION_BLUR", "0", "0..100", LIVE},
     {"MOTION_BLUR_DEBUG", "0", "0..1", LIVE},
+    {"SCENE_SHARPEN", "0", "0..100", LIVE},
     {"LIGHT_BEAMS", "0", "0..100", LIVE},
     {"LIGHT_BEAMS_DEBUG", "0", "0..2", LIVE},
     // vk_wlight.c: the placed lights. The colour, brightness, reach and shadows are those of the next light placed
@@ -2640,6 +2643,7 @@ static const struct { const char *key, *value; } BYPASSED[] = {
     {"SSGI_QUALITY", "off"},  {"HWRT", "off"},         {"RTGI", "0"},            {"CONTACT_SHADOWS", "0"},
     {"PCSS", "0"},            {"SUN_SHAFTS", "0"},     {"LIGHT_BEAMS", "0"},     {"WORLD_LIGHTS", "0"},
     {"FOG", "100"},           {"MOTION_BLUR", "0"},    {"HIDE_LENS_FLARE", "0"}, {"DOF_ENABLE", "off"},
+    {"SCENE_SHARPEN", "0"},
 };
 static int effects_bypass;
 
