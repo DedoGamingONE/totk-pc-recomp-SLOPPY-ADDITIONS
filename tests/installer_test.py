@@ -2783,7 +2783,7 @@ class FontsTest(unittest.TestCase):
     def test_all_steps_order(self):
         self.assertEqual([s.id for s in steps.all_steps()],
                          ['check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'lift', 'compile',
-                          'romfs_patches', 'spawn_list', 'prepare_shaders', 'pc_prompts', 'shapes', 'color_looks', 'dlss', 'fsr',
+                          'romfs_patches', 'prepare_shaders', 'pc_prompts', 'shapes', 'color_looks', 'dlss', 'fsr',
                           'cleanup'])
 
     def test_extracts_into_the_install_folder(self):

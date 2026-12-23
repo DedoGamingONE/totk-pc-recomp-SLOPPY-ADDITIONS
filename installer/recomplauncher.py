@@ -39,7 +39,7 @@ PROGRESS_EVERY = 1.0   # seconds between two progress lines of one phase
 # Rough share of a first install's time per step, measured on a 12-core PC: the compile and the shader preparation
 # dominate. A step the plan skips counts as done.
 WEIGHTS = {'check': 2, 'kit': 1, 'fonts': 1, 'extract': 20, 'lift': 12, 'compile': 30, 'romfs_patches': 24,
-           'spawn_list': 1, 'prepare_shaders': 4, 'pc_prompts': 2, 'shapes': 2, 'color_looks': 1, 'dlss': 1, 'fsr': 1, 'cleanup': 1}
+           'prepare_shaders': 4, 'pc_prompts': 2, 'shapes': 2, 'color_looks': 1, 'dlss': 1, 'fsr': 1, 'cleanup': 1}
 
 # The steps every run makes (the check and the clean-up): a plan of these alone built nothing
 ALWAYS_STEPS = frozenset(s.id for s in all_steps() if s.always)

@@ -8,7 +8,6 @@
  "step.compile": "{game_exe} compileren",
  "step.prepare": "Shaders voorbereiden",
  "step.romfs_patches": "Spelgegevenspatches voor 60 fps schrijven",
- "step.spawn_list": "De lijst met op te roepen voorwerpen en vijanden maken",
  "step.prepare_shaders": "Shaders voorbereiden",
  "step.pc_prompts": "Toetsenbord- en muispictogrammen tekenen",
  "step.shapes": "De spelschermen voor je beeldschermen indelen",

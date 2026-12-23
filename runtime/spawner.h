@@ -13,11 +13,12 @@ typedef struct SpawnGear {
 } SpawnGear;
 
 int spawner_supported(void);                     // 1 on a game version whose create and delete calls are known
-int spawner_list_ready(void);                    // 1 when the install's spawn-list.tsv was read
-int spawner_category_count(void);                // the list's categories, in menu order
+// The list (spawn_list.c), made on the first call from the game's files as this start serves them, mods included
+int spawner_category_count(void);                // the categories with an actor, in menu order; 0 when there is no list
 const char *spawner_category(int c);             // its id: "enemies", "weapons", ... (the menu names it)
 int spawner_item_count(int c);
 const char *spawner_item_actor(int c, int i);    // the actor the game creates
+const char *spawner_item_mod(int c, int i);      // the mod that adds it, "" for the game's own
 const char *const *spawner_item_names(int c);    // the names the game shows, item_count of them
 const char *spawner_find(const char *typed);     // the list's actor for a typed actor or shown name (any case), or NULL
 
