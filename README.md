@@ -27,12 +27,12 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **Actor spawner:** put enemies, weapons, food, Zonai devices and more in front of Link (*F1 › Cheats › Spawn*).
-- **Inventory+** lets you try on armor before you equip it, and move and stretch its panels with the mouse.
-- **Quick fast travel** takes about half as long (off by default), and the loading screen no longer freezes.
-- **Photo tools:** a self-timer, framing guides, saved views, five blur styles and split toning
-  (*F1 › Play › Camera & photo*).
-- **Cloth, hair and body physics** move the same at any frame rate.
+- **[Spawn actors](docs/settings-gallery.md#actor-spawner)** in front of Link: enemies, weapons, food, Zonai devices and
+  more (*F1 › Cheats › Spawn*).
+- **[Try on armor](docs/settings-gallery.md#try-on-armor)** before you equip it, and move and stretch the inventory's
+  panels with the mouse (*F1 › Inventory+*).
+- **[Quick fast travel](docs/settings-gallery.md#quick-fast-travel)** takes about half as long (*F1 › Quality of life*),
+  and cloth, hair and body physics move the same at any frame rate.
 
 <details>
 <summary><b>Earlier releases</b></summary>
@@ -65,9 +65,9 @@ Press **Ctrl+F** to search across all 21 pages.
 
 | [Find a setting](docs/settings-gallery.md#find-a-setting) | [First person](docs/settings-gallery.md#first-person-camera) | [DualSense](docs/settings-gallery.md#dualsense) |
 |---|---|---|
-| [![Find a setting with Ctrl+F](docs/images/focus/find-setting.png)](docs/settings-gallery.md#find-a-setting) | [![The Camera & photo page](docs/images/tabs/camera--photo.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
+| [![Find a setting with Ctrl+F](docs/images/focus/find-setting.png)](docs/settings-gallery.md#find-a-setting) | [![First-person camera on the Camera & photo page](docs/images/focus/first-person.png)](docs/settings-gallery.md#first-person-camera) | [![DualSense triggers and battery on Controls](docs/images/focus/dualsense.png)](docs/settings-gallery.md#dualsense) |
 
-**[All 16 pages in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
+**[All 21 pages in pictures](docs/settings-gallery.md)** · [Features at a glance](#features-at-a-glance) ·
 [Controls](#controls-and-hotkeys) · [Mods and ZGW](#zgw-mod-support) · [Limitations](#known-limitations) ·
 [Docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Suggest a feature](#suggesting-a-feature) · [Report a problem](#reporting-a-problem) · [Discord](https://discord.gg/SwQAXwrNHd)
 
@@ -137,7 +137,7 @@ lists the changes of every release since yours, newest first, and the first star
 update fails, `logs/update-fail.log` in the game folder says why; attach it (or a Ctrl+F8 problem report, which
 includes it) when you ask for help.
 
-<img src="docs/images/tabs/general.png" width="560" alt="The General page: language, menu background, Companion and Updates">
+<img src="docs/images/tabs/general.png" width="560" alt="The General page: game and menu language, community translations and, further down, themes and updates">
 
 **With the download:** unpack `SLOPPY-ADDITIONS-<version>-windows.zip` into a new folder, start its
 `TotK-Setup.exe` and pick your existing install folder. Unpacking it over the folder of an earlier download works too.
@@ -195,11 +195,12 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 | Feature | Where | Game update | Default |
 |---|---|---|---|
-| [TotK Companion](#totk-companion) | General → Companion or applications menu | both | open on demand |
+| [TotK Companion](#totk-companion) | Companion page or applications menu | both | open on demand |
 | [Back up, restore, import and export saves](docs/companion.md#saves) | Companion → Saves | both | close game to edit |
 | [Edit hearts, stamina, battery, item counts, durability and horse names](docs/companion.md#edit-a-save) | Companion → Saves → Edit… | both | backup before writing |
 | [Install and reorder mods](docs/companion.md#mods) | Companion → Mods | both | changes at next start |
 | [Map, temple floors, save progress and Hero's Path](docs/companion.md#compendium) | Companion → Compendium | both | optional live tracking |
+| [Actor spawner](docs/settings-gallery.md#actor-spawner): enemies, weapons, food, Zonai devices and more | Cheats → Spawn · `Insert` repeats | both | — |
 | [Lock focus at the centre of the frame](#free-camera-and-photo-mode) | Camera & photo → Depth of field, `F5` | both | autofocus, blur off |
 | [Place up to four lights](docs/settings-gallery.md#placed-lights) | Lighting → Placed lights · `F3` | both | enabled, no lights placed |
 | [Sun rays, light beams and motion blur](#lighting-and-colour) | Lighting → Atmosphere | both | 0% |
@@ -207,6 +208,9 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Scenery lighting, bloom and clouds](docs/settings-menu/lighting.md) | Lighting → Fog, light and bloom / Clouds | both | game or palette mod defaults, restart to apply |
 | [Vignette, film grain and chromatic aberration](#lighting-and-colour) | Color & HDR → Film look | both | 0%, SDR only |
 | [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Inventory+ | both | off |
+| [Try on armor](docs/settings-gallery.md#try-on-armor) before you equip it | Inventory+ | both | off |
+| [Move and stretch the inventory's panels](docs/settings-gallery.md#inventory-layout) with the mouse | Inventory+ → Inventory layout | both | the game's own |
+| [Armor sets](docs/settings-gallery.md#armor-sets): save up to 50 outfits, nine on a key | Inventory+; `F4` / `F2` | both | off |
 | [Western button layout](docs/settings-gallery.md#button-layout) (A on the bottom, attack on the left), also on Keybinds | Controls, Keybinds | both | auto |
 | Xbox and PlayStation button prompts, now with ZGW too | Controls › Button prompts | both | Nintendo |
 | [Gamepad only](docs/settings-gallery.md#gamepad-only): keyboard and mouse ignored while a controller is connected | Controls | both | off |
@@ -224,40 +228,49 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | Device-matched first-start preset, *Recommended for this PC* | Setup or Display | both | detected |
 | Save backups: commit and start-up snapshots | Gameplay & saves | both | 3 and 10 kept |
 | Mute and frame cap in the background | Sound, General | both | mute on, cap off |
-| Hide the red quest icon in speech bubbles | Gameplay & saves | both | off |
+| Hide the red quest icon in speech bubbles | Quality of life | both | off |
 | [Brazilian Portuguese game text](docs/mods.md#archive-load-order), imported from your 1.4.3 files | General › Language | 1.2.1 | — |
 | [Import ZIP, 7z or RAR texture packs](#texture-packs) | Texture packs | both | no pack installed |
+| [Texture heap up to 16384 MiB](docs/mods.md#hd-texture-packs) for large packs | Texture packs → Extra texture heap | both | 0 |
 | [Menu background, fit, darkening and blur](#menu-themes-and-backgrounds) | General | both | off |
 | [Master volume up to 200%](docs/settings-gallery.md#master-volume) | Sound | both | 100% |
 | [Custom resolution and exact render scale](docs/settings-gallery.md#display) | Display, Image quality | both | 1920×1080, game scale |
+| [Window mode](docs/settings-gallery.md#window-mode): windowed, borderless or exclusive fullscreen | Display; `F11` | both | windowed |
 | [SDR and HDR Chroma](docs/settings-gallery.md#color--hdr) | Color & HDR | both | 100% |
 | [Camera paths and depth of field](docs/settings-gallery.md#camera--photo) | Camera & photo | both | blur off |
-| [Descend](#quality-of-life-and-the-ports-fixes): aim downward or see which mod blocks it | Gameplay & saves | both | on |
+| [Photo tools](docs/settings-gallery.md#take-photos): self-timer, framing guides, photo shapes, saved views, a camera that follows Link | Camera & photo | both | off |
+| [Descend](#quality-of-life-and-the-ports-fixes): aim downward or see which mod blocks it | Quality of life | both | on |
 | [Update from inside the game](#updating), automatic updates | General › Updates (Windows) | both | manual |
 | [Changed-files-only updates](#updating), *What's new* list, seconds-long relink | General › Updates (Windows) | both | — |
 | [Mod archives (`.tkcl`) merged by the setup](docs/mods.md#tkmm-archives-tkcl) | `mods\` folder | both | on |
 | [Keybinds tab](#controls-and-hotkeys): remapping, screenshot key, colour bypass key, Capture button | Keybinds | both | — |
 | [Hide / show the HUD](#controls-and-hotkeys) at any resolution, hides with the free camera | Keybinds, Camera & photo | both | on (F12) |
 | Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–240 fps) | Performance | both | 60 |
-| [Coordinates feed](#zgw-mod-support) for the companion map | General | both | off |
+| [Coordinates feed](#zgw-mod-support) for the companion map | Companion | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Amiibo, Cheats | both | off |
 | [Autobuild share codes](docs/autobuild-codes.md): paste a code or add a `.cai` file to your History, copy a card as a code | Autobuild | both | — |
 | [Durability numbers](#quality-of-life-and-the-ports-fixes) | Inventory+ | both | off |
+| [Weapon durability](docs/settings-gallery.md#weapon-durability): 1× to 10× | Gameplay & saves | both | 1× |
 | [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks | Sound | both | off |
-| [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | off |
+| [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Quality of life | both | off |
+| [Hide pickup popups and single HUD elements](docs/settings-gallery.md#hide-pickup-popups) | Quality of life | both | off |
 | [DLSS models M and L](#graphics-suite) | Image quality | both | — |
 | [Colour grading](#graphics-suite): curves, 10-bit SDR, `.cube` LUTs | Color & HDR | both | off |
+| [Colour ranges](docs/settings-gallery.md#change-one-colour-at-a-time) and [split toning](docs/settings-gallery.md#split-toning) | Color & HDR | both | neutral, SDR only |
 | [Ambient occlusion, reflections and GI](#graphics-suite) | Lighting | both | off |
 | [SMAA, SSAA, MSAA 2x/4x/8x](#graphics-suite) | Image quality | both | off |
 | [Cel shading toggle](#graphics-suite) | Lighting | both | on (the game's look) |
 | [Resolution, shadow and grass range options](#graphics-suite), memory-guarded | Display, Image quality, Lighting | both | the game's own |
-| [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) | Gameplay & saves → Travel to map stamps | 1.2.1 | off |
+| [Travel to a map stamp or pin](docs/settings-gallery.md#travel-to-a-map-stamp) | Quality of life | 1.2.1 | off |
+| [Quick fast travel](docs/settings-gallery.md#quick-fast-travel) | Quality of life | both | off |
+| [Ragdoll button](docs/settings-gallery.md#ragdoll-button) | Keybinds | both | no button set |
 | [Teleport Link to the free camera](docs/settings-gallery.md#teleport-to-the-camera) | Keybinds → Teleport to camera key | both | `T` while flying |
 | [Free camera and photo mode](#free-camera-and-photo-mode) | Camera & photo; Capture button | both | off |
 | [Pipeline profiler](#pipeline-profiler) | `F10` (4th mode) | both | off |
 | [37 native cheats](#native-cheats) | Cheats | both | off |
-| [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Gameplay & saves | both | on |
+| [Ultrahand part limit 128](#quality-of-life-and-the-ports-fixes) | Quality of life | both | on |
+| Free Autobuild: missing parts cost no Zonaite | Quality of life | both | off |
 | [High-frame-rate fixes](#quality-of-life-and-the-ports-fixes) | `totk.ini` | both | on |
 | [ZGW mod support](#zgw-mod-support), converter and Compendium Patcher | Mods | both | — |
 | [Hardware ray tracing (experimental)](docs/settings-gallery.md#hardware-ray-tracing) | Lighting → Hardware ray tracing | both, supported GPUs | off · Low / Medium / High |
@@ -266,7 +279,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 
 ### TotK Companion
 
-Open **F1 → General → Companion → Open the Companion** while playing, or launch **TotK Companion** from
+Open **F1 → Companion → Open the Companion** while playing, or launch **TotK Companion** from
 the Windows Start menu or Linux applications menu with the game closed. [See the menu](docs/settings-gallery.md#totk-companion).
 
 - **[Saves](docs/companion.md#save-manager)** shows slots and backups while you play. Close the game to create a named
@@ -523,7 +536,7 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
   plus stutter-free frame pacing.
 
 <p>
-<img src="docs/images/tabs/gameplay--saves.png" width="420" alt="The Gameplay & saves page: Ultrahand part unlimited, Durability numbers, Descend and Hide item sparkle">
+<img src="docs/images/tabs/gameplay--saves.png" width="420" alt="The Gameplay & saves page: walk scale, weapon durability, quick save and save backups">
 <img src="docs/images/tabs/sound.png" width="420" alt="Master volume and individual sound controls on the Sound page">
 </p>
 
