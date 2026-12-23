@@ -110,6 +110,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
   profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
   all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
+- **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
+  keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
+  default (`fuse_hide_weapon`, `fuse_hide_shield`).
 - **No more reddish lines on the ground with the 4K texture pack:** the HDPacks 4K pack's ground texture has a faint
   reddish band in nearly every tile, which draws long parallel lines across snow and other open ground. Setup now
   makes a corrected copy from your own pack, for its 1440p copy too; the pack itself is not changed. Run Setup again if

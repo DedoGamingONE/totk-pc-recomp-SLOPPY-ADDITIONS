@@ -161,6 +161,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `durability_numbers` (default `0`) | `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). [More](#durability_numbers) | Off: the stock strip and the game's own loads. | Safe |
 | `durability_mult` (default `1`) | Weapon durability: weapons, bows and shields wear out `1` to `10` times slower and still break; `1` is the game's wear (Gameplay tab slider, steps of 0.5). [More](#durability_mult) | `1`: the game's wear. | Safe |
 | `auto_attach` (default `0`) | `1`: after a shot, the material last attached to an arrow goes on the next one too; each still uses one from the pouch (Gameplay tab). [More](#auto_attach) | Off: a material is picked for every arrow. | Safe |
+| `fuse_hide_weapon`, `fuse_hide_shield` (default `0`) | `1`: what is fused to the weapon or the shield Link carries is not drawn, so it keeps its own look; the fuse still works (Gear page). [More](#fuse_hide_weapon-fuse_hide_shield) | Off: fuses show as in the game. | Safe |
 | `full_set_bonus` (default `0`) | How far each of the three worn pieces of a series must be upgraded for its set bonus: `0` the game's rule (two stars on each), `star1` one star, `any` no upgrade (QOL tab). [More](#full_set_bonus) | `0`: the game's rule. | Safe |
 | `ui_layout` (default empty) | Layout of the inventory (F1 → Inventory+ → Inventory layout). Name of a preset (`layouts/<name>.txt` in the save profile) that moves and resizes panels of the game's own menus while it runs (`runtime/ui_layout.c`; the format is in `runtime/ui_layout.h`). Empty: the game's own layout. | A file with a bad line is ignored as a whole and logged. The game's own values are never changed, so clearing the setting gives the original menus back. | Safe |
 | `armor_browser` (default `0`) | In F1 → Inventory+ → Armor, browse owned series, search names or effects, filter complete sets and expand a row to favorite it. Favorites live in the profile in `armor-favorites.txt`. | Off hides the browser. The game pouch stays unchanged. | Safe |
@@ -207,6 +208,12 @@ Weapon durability: weapons, bows and shields wear out `1` to `10` times slower a
 `1` puts the material you last attached to an arrow on the next arrow after every shot, and again when the bow comes out. Pick another material to switch to it, or pick the plain arrow to remove it and stop. Every arrow still uses one material from the pouch, and it stops when none is left; putting the bow away gives an unused one back, as in the game. It waits while Link has no arrows. The `auto_attach` patch set has three sites, handled in `runtime/auto_attach.c`: where the bow takes an attach request (main+0x1240278 on 1.2.1, main+0xe2619c on 1.4.3), where a shot is booked (main+0x15d65fc, main+0x1b78bf4) and one in the main loop between frames (main+0x2a27f48, main+0xb9e600), which makes the same call as a pick in the quick menu. Game versions 1.2.1 and 1.4.3.
 
 **Effect of changing it.** Off: the sites run the game's own instructions. A change takes effect at once.
+
+#### `fuse_hide_weapon`, `fuse_hide_shield`
+
+`1` stops drawing what is fused to the weapon or to the shield Link carries, in his hand, on his back and on the inventory's Link. The fused thing is an actor of its own; only its model is switched off, the way the game's own function does it (main+0x157bba4 on 1.2.1, main+0x1b87b50 on 1.4.3), so attack power, effects, durability and reach stay those of the fused weapon. The Magic Rod, Magic Scepter and Magic Staff keep showing their gem. Item icons, weapons on the ground and those of others look as in the game, and a weapon that is dropped or thrown shows its fuse again. `runtime/fuse_hide.c` does it once a frame from the main-loop site of the `armor_sets` patch set, which these switches turn on too. Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** Off: fuses show as in the game. A change takes effect at once.
 
 #### `full_set_bonus`
 
