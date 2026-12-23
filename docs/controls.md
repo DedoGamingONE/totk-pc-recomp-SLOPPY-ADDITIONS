@@ -159,6 +159,9 @@ yours again at once. There is no distance limit. Link keeps the camera's height,
 take fall damage), and a far place can still be loading when he arrives. The buttons of the combo reach the game only
 once they are let go. Both are on the Keybinds tab and change live; `none` turns one off.
 
+Hold `freecam_slow_pad` (the left stick's click by default) or `freecam_slow_key` (Left Shift by default) in flight to
+move, turn, roll and zoom at a fifth of the speed, for exact framing. Both are on the Keybinds tab and live.
+
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
 leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`
@@ -202,7 +205,8 @@ photo-mode depth of field. Its path recorder saves camera paths to `freecam-path
 | Left stick | W A S D | forward and back along the view, and sideways |
 | ZR / ZL (RT / LT) | X / Z | straight up / down; a trigger by how far it is pressed |
 | Right stick | mouse, arrow keys | turn (yaw and pitch; pitch stops 5 degrees short of straight up or down) |
-| R / L (RB / LB) | R / Q | each press doubles / halves the speed, 0.25 to 512 m/s |
+| R / L (RB / LB) | R / Q | each press doubles / halves the speed, 0.25 to 512 m/s, and shows it |
+| Left stick click, held | Left Shift, held | everything at a fifth of the speed |
 | D-pad left / right | 1 / 3 | roll the camera left / right |
 | D-pad up / down | 2 / 4 or mouse wheel | narrow / widen the field of view |
 | A | its key | take a photo ([Screenshots](#screenshots)) |
@@ -214,8 +218,8 @@ held. `freecam_photo_buttons = 0` turns them off.
 
 The camera uses your current stick, trigger, shoulder button and D-pad bindings (`bind_` lines).
 The mouse turns the free camera at the game camera's rate (0.08 degrees a count at `mouse_sens = 1`) and the game's
-mouse camera gets none of it meanwhile. Each switch starts at the game camera's position and view at 8 m/s; the speed
-follows the clock, so it is the same at any frame rate and game speed. The horizon stays level until you roll the camera.
+mouse camera gets none of it meanwhile. Each switch starts at the game camera's position and view. The first flight goes at 8 m/s, a later one at the speed
+the last one ended with, until the game closes. The speed follows the clock, so it is the same at any frame rate and game speed. The horizon stays level until you roll the camera.
 
 How it works (`runtime/freecam.c`): the camera component update (main+0x628460) copies each component's eye, target
 and up into its sead camera. The site `freecam` (`recomp/patches-v143.txt`, main+0x6286d4) runs before that copy and

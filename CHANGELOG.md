@@ -96,6 +96,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
   attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
   switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).
+- **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
+  rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
+  screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
+  `freecam_slow_key`).
 
 ## 1.8.0 — 2026-12-23
 

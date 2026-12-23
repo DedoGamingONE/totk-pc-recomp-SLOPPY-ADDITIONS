@@ -1529,6 +1529,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_WARP_KEY] = "Teleport to camera key",
     [UI_MENU_FREECAM_WARP_KEY_DESC] = "A key that does the same while the free camera flies: Link goes to where the camera is and "
         "the free camera switches off. T by default.",
+    [UI_MENU_FREECAM_SLOW_PAD] = "Slow camera button",
+    [UI_MENU_FREECAM_SLOW_PAD_DESC] = "Hold it while the free camera flies to move, turn, roll and zoom at a fifth of the "
+        "speed, for exact framing. L and R still halve and double the flight speed itself. Default: the left stick's "
+        "click.",
+    [UI_MENU_FREECAM_SLOW_KEY] = "Slow camera key",
+    [UI_MENU_FREECAM_SLOW_KEY_DESC] = "A key that does the same while you hold it, for the mouse as well. Left Shift by "
+        "default.",
+    [UI_FREECAM_SPEED] = "Camera speed: %.4g m/s",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "

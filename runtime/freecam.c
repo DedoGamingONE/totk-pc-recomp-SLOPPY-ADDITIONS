@@ -4,6 +4,8 @@
 //     via Rodrigues rotation of +Y
 //   - Live vertical FOV zoom (cam+0x13c, Mouse Wheel, D-pad U/D, or Camera tab slider, saved & restored on exit)
 //   - Exponential smoothing / inertia, configurable move/turn speed multipliers, invert Y
+//   - L / R halve / double the flight speed, which the next flight keeps; TOTK_FREECAM_SLOW_PAD / _KEY held slows
+//     every movement down for exact framing
 //   - Orbit mode around live Player actor (frame_step_player_pos) or anchor with distance/pan controls
 //   - Keyframe Catmull-Rom spline recorder & player (up to 64 keys, ease-in/out, loop, freecam-paths/*.path)
 //   - Hide HUD (Off / In Free Camera / Always; F1 settings menu stays visible)
@@ -33,6 +35,7 @@
 #include "layout.h"
 #include "platform/platform.h"
 #include "screenshot.h"
+#include "ui_text.h"
 
 #if __has_include("patches.h")
 #include "patches.h"
@@ -42,7 +45,8 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define SPEED_START 8.0      // metres a second at full deflection
+#define SPEED_START 8.0      // metres a second at full deflection, until L or R changes it
+#define SLOW_MUL 0.2         // what flying, turning, rolling and zooming keep of their speed with the slow button held
 #define SPEED_MIN 0.25       // 8 m/s halved five times
 #define SPEED_MAX 512.0      // 8 m/s doubled six times
 #define TURN_DEG_S 110.0     // right stick turn rate at full deflection
@@ -873,11 +877,13 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
         if (clicks) {
             fc.speed *= exp2(clicks);
             fc.speed = clampd(fc.speed, SPEED_MIN, SPEED_MAX);
+            menu_toast_value(UI_FREECAM_SPEED, fc.speed * cfg.move_mul, 1500);
         }
+        double slow = p.slow ? SLOW_MUL : 1.0;
         int wheel = __atomic_exchange_n(&wheel_notches, 0, __ATOMIC_RELAXED);
         if (wheel || fabs(p.fov) > 0.01f) {
             if (fc.t_fov_deg <= 0.5) fc.t_fov_deg = fc.game_fov_deg;
-            fc.t_fov_deg += (double)p.fov * FOV_DEG_S * dt - (double)wheel * 2.5;
+            fc.t_fov_deg += ((double)p.fov * FOV_DEG_S * dt - (double)wheel * 2.5) * slow;
             fc.t_fov_deg = clampd(fc.t_fov_deg, FOV_MIN_DEG, FOV_MAX_DEG);
         }
         // Dolly zoom: a changed field of view moves the camera along its view so that Link keeps his size, and the
@@ -897,13 +903,14 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
             }
         }
 
-        double turn = TURN_DEG_S * cfg.turn_mul * M_PI / 180.0 * dt;
+        double turn = TURN_DEG_S * cfg.turn_mul * slow * M_PI / 180.0 * dt;
+        double mouse_turn = cfg.turn_mul * slow * M_PI / 180.0;
         double limit = PITCH_MAX_DEG * M_PI / 180.0;
         double py_sign = cfg.invert_y ? -1.0 : 1.0;
 
-        fc.t_yaw = remainder(fc.t_yaw - axis(p.rx) * turn - mouse[0] * cfg.turn_mul * M_PI / 180.0, 2.0 * M_PI);
-        fc.t_pitch = clampd(fc.t_pitch + py_sign * (axis(p.ry) * turn - mouse[1] * cfg.turn_mul * M_PI / 180.0), -limit, limit);
-        fc.t_roll = remainder(fc.t_roll + axis(p.roll) * ROLL_DEG_S * M_PI / 180.0 * dt, 2.0 * M_PI);
+        fc.t_yaw = remainder(fc.t_yaw - axis(p.rx) * turn - mouse[0] * mouse_turn, 2.0 * M_PI);
+        fc.t_pitch = clampd(fc.t_pitch + py_sign * (axis(p.ry) * turn - mouse[1] * mouse_turn), -limit, limit);
+        fc.t_roll = remainder(fc.t_roll + axis(p.roll) * ROLL_DEG_S * slow * M_PI / 180.0 * dt, 2.0 * M_PI);
 
         double d[3], right[3];
         dir_from(fc.t_yaw, fc.t_pitch, d);
@@ -912,7 +919,7 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
         right[0] = -d[2] / rl, right[1] = 0.0, right[2] = d[0] / rl;
 
         double fwd = axis(p.ly), side = axis(p.lx), lift = axis(p.rt) - axis(p.lt);
-        double dist = fc.speed * cfg.move_mul * dt;
+        double dist = fc.speed * cfg.move_mul * slow * dt;
 
         if (cfg.orbit) {
             double center[3];
@@ -975,7 +982,8 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
 
 static void drive(uint64_t cam, int idx, uint64_t now) {
     double d[3], target[3], sway[6] = {0}, eye[3];
-    double amount = read_fc_cfg().sway;
+    FcCfg cfg = read_fc_cfg();
+    double amount = cfg.sway;
     if (amount > 0.0) fcm_sway(now * 1e-9, amount, sway);   // on top of the pose, which stays as it was flown
     double roll = fc.roll + sway[2];
     dir_from(fc.yaw + sway[0], fc.pitch + sway[1], d);
@@ -1026,7 +1034,7 @@ static void drive(uint64_t cam, int idx, uint64_t now) {
     P.telem.pitch_deg = fc.pitch * 180.0 / M_PI;
     P.telem.roll_deg = fc.roll * 180.0 / M_PI;
     P.telem.fov_deg = fc.fov_deg > 0.5 ? fc.fov_deg : fc.game_fov_deg;
-    P.telem.speed = fc.speed;
+    P.telem.speed = fc.speed * cfg.move_mul;   // as the on-screen note of L / R shows it
     plat_mutex_unlock(&P.lock);
 }
 
@@ -1059,7 +1067,8 @@ static void freecam_hook(Cpu *c) {
     if (active) first_person_yield(cam);
     if ((gen + 2) / 3 != fc.flight) {
         fc.flight = (gen + 2) / 3;
-        fc.started = 0, fc.anchored = 0, fc.speed = SPEED_START;
+        fc.started = 0, fc.anchored = 0;
+        if (fc.speed <= 0.0) fc.speed = SPEED_START;   // a later flight keeps the speed the last one ended with
         plat_mutex_lock(&pad_lock);
         mouse_deg[0] = mouse_deg[1] = 0;
         plat_mutex_unlock(&pad_lock);
