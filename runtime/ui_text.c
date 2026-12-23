@@ -2163,6 +2163,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_ZONAI_LIMIT] = "Remove Zonai spawn limit", [UI_MENU_NATIVE_ZONAI_LIMIT_DESC] = "Removes the 21-device world spawn limit for Zonai devices.",
     [UI_MENU_NATIVE_BLOOD_MOON] = "Instant Blood Moon", [UI_MENU_NATIVE_BLOOD_MOON_DESC] = "Triggers a Blood Moon on the next world check. Turn off again after it fires.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Zero shield-surf friction", [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Shield surfing loses no speed to friction, with every shield, modded ones included. Slopes, collisions and other forces still act on you.",
+    [UI_MENU_NATIVE_MASK] = "Majora's Mask everywhere", [UI_MENU_NATIVE_MASK_DESC] = "Monsters that would fall for Majora's Mask see you and leave you alone, as if you wore it. Hit one and it fights back. Bosses still attack.",
     [UI_MENU_NATIVE_ATTACK_SPEED] = "Attack speed", [UI_MENU_NATIVE_ATTACK_SPEED_DESC] = "Multiplies melee attack animation speed (1.5x or 2x).",
     [UI_MENU_NATIVE_DAY_LENGTH] = "Day length", [UI_MENU_NATIVE_DAY_LENGTH_DESC] = "Slows the world clock so days last 2x, 3x or 4x longer (ignored while Time stop is on).",
     [UI_MENU_WORLD_GROUP] = "World",

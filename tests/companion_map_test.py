@@ -886,6 +886,39 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual(api_map.prefs(again, {}, None)[1]['chests'], True)
         self.assertEqual(api_map.import_legacy(again, {}, {'path': str(legacy)})[1]['already'], True)
 
+    def test_each_profile_has_its_own_marks(self):
+        app = self.isolated()
+        install = self.root / 'game'
+        for name in ('profile', 'profiles/0a1b2c3d', 'profiles/4e5f6a7b', 'elsewhere/0a1b2c3d'):
+            (install / name).mkdir(parents=True)
+        (install / 'profiles' / 'profiles.json').write_text('{}', encoding='utf-8')
+        app.install, app.profile = install, None
+        now = lambda: api_map.marks(app, {}, None)[1]['marks']
+        use = lambda folder: (install / 'totk.ini').write_text(f'profile_dir = {folder}\n', encoding='utf-8')
+        paths.write_json(self.state / 'map-marks.json', {'marks': {'old': True}})   # marks from before the profiles
+        self.assertEqual(now(), {'old': True})
+        use('profiles/0a1b2c3d')
+        self.assertEqual(now(), {})
+        api_map.marks(app, {}, {'id': 'new', 'done': True})
+        legacy = self.root / 'map-progress.json'
+        legacy.write_text(json.dumps({'manual': {'zd:s:1': True}}), encoding='utf-8')
+        self.assertEqual(api_map.import_legacy(app, {}, {'path': str(legacy)})[1]['pending'], 1)
+        use('profiles/4e5f6a7b')
+        self.assertEqual(api_map.marks(app, {}, None)[1], {'marks': {}, 'pending': 0})
+        use('elsewhere/0a1b2c3d')                                  # not one of the Play page's: shares Main's marks
+        self.assertEqual(now(), {'old': True})
+        use('profiles/0a1b2c3d')
+        self.assertEqual(now(), {'new': True})
+        api_map.marks(app, {}, {'clear': 'all'})
+        use('profile')
+        self.assertEqual(now(), {'old': True})
+        api_map.copy_marks(self.state, install / 'profile', install / 'profiles' / '4e5f6a7b')
+        use('profiles/4e5f6a7b')
+        api_map.marks(app, {}, {'id': 'more', 'done': True})
+        self.assertEqual(now(), {'old': True, 'more': True})
+        use('profile')
+        self.assertEqual(now(), {'old': True})
+
     def test_old_missing_and_stale_feed(self):
         feed = self.root / 'position.json'
         self.assertIsNone(api_map.live_position(feed, time.time()))
