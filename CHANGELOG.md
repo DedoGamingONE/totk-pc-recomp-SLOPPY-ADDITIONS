@@ -61,9 +61,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quality of life:** Ultrahand part limit 128, durability numbers, a pipeline profiler and the port's high-frame-rate
   fixes.
 - **Master volume** goes up to 200% on the Sound tab. Music, effects and voices keep their own sliders.
-- **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
-  A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
-  the ground (Quality of life tab). All off by default.
+- **Sound mutes and a hidden item sparkle:** seven separate switches silence the pickup chime, the talk cue, the other
+  A-button cues, the pouch-full refusal, the dialogue clicks, hearts filling up and hearts breaking (Sound tab), and
+  one hides the glint on items lying on the ground (Quality of life tab). All off by default.
 
 - **Autobuild share codes:** paste a code someone shared and the build joins your Autobuild history; share your own
   as a code or a `.cai` file (Autobuild tab).
@@ -100,6 +100,9 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
+  hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
+  stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.
 
 ## 1.8.0 — 2026-12-23
 

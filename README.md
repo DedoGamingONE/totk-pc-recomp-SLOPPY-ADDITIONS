@@ -252,7 +252,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Autobuild share codes](docs/autobuild-codes.md): paste a code or add a `.cai` file to your History, copy a card as a code | Autobuild | both | — |
 | [Durability numbers](#quality-of-life-and-the-ports-fixes) | Inventory+ | both | off |
 | [Weapon durability](docs/settings-gallery.md#weapon-durability): 1× to 10× | Gameplay & saves | both | 1× |
-| [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks | Sound | both | off |
+| [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks, hearts refilling, hearts lost | Sound | both | off |
 | [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Quality of life | both | off |
 | [Hide pickup popups and single HUD elements](docs/settings-gallery.md#hide-pickup-popups) | Quality of life | both | off |
 | [DLSS models M and L](#graphics-suite) | Image quality | both | — |
@@ -521,10 +521,11 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
   Based on [Ultimate Ascend](https://gamebanana.com/mods/734679) (MIT).
 - **Gameplay & saves page:** the Ultrahand part limit raised from 21 to 128 (on by default).
 - **Inventory+ page:** [Armour browser](docs/inventory-plus.md) and **Durability numbers** (off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
-- **Sound mutes** (Sound tab, five switches, each off by default and applied at the next start): the item pickup
+- **Sound mutes** (Sound tab, seven switches, each off by default and applied at the next start): the item pickup
   chime; the cue when you press A to talk; the cue of the other A-button actions (open, examine, take, sit, ...); the
-  refusal when a pouch is full, weapons, bows and shields included; and the dialogue clicks (the next line, choosing a
-  reply). Only the named cue goes: Link putting an item away and a door's own sound stay.
+  refusal when a pouch is full, weapons, bows and shields included; the dialogue clicks (the next line, choosing a
+  reply); hearts filling up; and hearts broken by gloom. Only the named cue goes: Link putting an item away, a door's
+  own sound and the low-health alarm stay.
 - **Hide quest hint in speech bubbles** (Gameplay & saves page, off by default): removes the red quest icon from NPC
   speech bubbles.
 - **Flowing garments** (game 1.4.3, Mods › Built-in, off by default): softer cloth with wind, rain and wet fabric.
