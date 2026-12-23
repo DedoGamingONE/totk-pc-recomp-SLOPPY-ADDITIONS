@@ -1322,6 +1322,10 @@ site move_speed main 65b084 4ea81d00 950341a3   # mov v0.16b, v8.16b -> bl page+
 site move_speed main 171e910 f9400929 @call:main+472b720 f9400929   # the swim dash's factor, s8
 site move_speed main 1d6ede0 4eab1d61 @call:main+472b730 4eab1d61   # the glider's target speed and its two rates, s0 to s2
 site move_speed main 1d6ee08 1e212000 @call:main+472b760 1e212000   # the cap of the glider's speed, s1
+set stamina_cost TOTK_STAMINA_COST_SITES 0
+site stamina_cost main 1623bc4 d10083ff @call:main+472b740 d10083ff   # a cost per second, s0
+site stamina_cost main 1623cb0 a9be7bfd @call:main+472b740 a9be7bfd   # a cost at once, s0
+site stamina_cost main 9f1ca8 bd407662 @call:main+472b750 bd407662   # what this step refills
 
 # ---- Native cheats (runtime/native_cheats.c, docs/cheats-native.md): the first tranche, one patch set per switch, all
 # off by default. Each site replaces the instruction at the main offset for as long as its switch is on, so every one of

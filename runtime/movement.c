@@ -10,6 +10,14 @@
 //   ExecutePlayerParasailGlide (main+0x1d6ede0 / main+0x23f9f94), multiplies that target and both rates, and GLIDER_CAP
 //   (main+0x1d6ee08 / main+0x23f9fbc) the limit after them, so it flies as the game's own does, only faster. (Its result
 //   multiplied would come back as the next step's speed and grow.)
+//
+// Stamina (TOTK_STAMINA_DRAIN, TOTK_STAMINA_RECOVERY, TOTK_STAMINA_FREE_SPRINT, _GLIDE, _CLIMB, _SWIM; patch set
+// stamina_cost)
+//   Every action pays through two functions, one for a cost per second and one for a cost at once (main+0x1623bc4 and
+//   main+0x1623cb0 / main+0x1bd10a0 and main+0x1bd1154; s0 the amount, positive for a cost). COST, on their first
+//   instruction, multiplies it, or makes it zero when the action is free: both functions then return at once, as they
+//   do for the game's own free actions, so the wheel refills. The action is the behaviour node that calls (its return
+//   address in x30). RECOVER, in the stamina update (main+0x9f1ca8 / main+0x31d2c8), multiplies what a step refills.
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,8 +49,10 @@ static const char *const go_names[GO_COUNT] = {"other", "walk", "run", "climb", 
 // The settings in use; written by the present thread, read by the game's. Each is one aligned word.
 static struct {
     float speed[GO_COUNT];
+    float drain, recovery;
+    int free_of[GO_COUNT];   // free: sprinting (GO_RUN), gliding, climbing, swimming
     int log;
-} g = {.speed = {1, 1, 1, 1, 1, 1}};
+} g = {.speed = {1, 1, 1, 1, 1, 1}, .drain = 1, .recovery = 1};
 
 static float getf(const Cpu *c, int r) {
     float f;
@@ -109,16 +119,76 @@ static void host_glider(Cpu *c) {
 
 static void host_glider_cap(Cpu *c) { setf(c, 1, getf(c, 1) * g.speed[GO_GLIDE]); }
 
+// ---- stamina
+
+// The code of the behaviour nodes that pay stamina, by main offsets [from, to): the functions of ExecutePlayer<Name>
+typedef struct { uint32_t from, to; uint8_t go; } Payer;
+static const Payer payers_121[] = {
+    {0x107e000, 0x107e9c4, GO_RUN}, {0x11e0700, 0x11e0c00, GO_RUN},   // Jump: out of a sprint
+    {0x1d29e64, 0x1d2ae00, GO_GLIDE},                                 // AnimalGlide
+    {0x1d2c468, 0x1d2ceec, GO_RUN},                                   // AutoBuilderMove
+    {0x1d565e4, 0x1d5aacc, GO_CLIMB},                                 // Climb, ClimbLadder
+    {0x1d5bd74, 0x1d5c5b4, GO_RUN},                                   // CrouchMove
+    {0x1d69304, 0x1d69858, GO_RUN},                                   // LockOnMove
+    {0x1d6aa04, 0x1d6be8c, GO_RUN},                                   // Move
+    {0x1d6e42c, 0x1d6f2a0, GO_GLIDE},                                 // ParasailGlide
+    {0x1d866fc, 0x1d87a6c, GO_SWIM},                                  // SwimAttack, SwimDamage, SwimDash, SwimMove
+    {0x1d8bb6c, 0x1d8c880, GO_RUN},                                   // UltraHandMove
+};
+static const Payer payers_143[] = {
+    {0xbd3400, 0xbd3788, GO_RUN}, {0xcdc300, 0xcdc6e0, GO_RUN},
+    {0x23b7100, 0x23b7e00, GO_GLIDE},
+    {0x23b9458, 0x23b9e14, GO_RUN},
+    {0x23e18d0, 0x23e5bfc, GO_CLIMB},
+    {0x23e783c, 0x23e7fe4, GO_RUN},
+    {0x23f4a48, 0x23f4e4c, GO_RUN},
+    {0x23f5f78, 0x23f6d18, GO_RUN},
+    {0x23f9638, 0x23fa700, GO_GLIDE},
+    {0x24121f0, 0x2413328, GO_SWIM},
+    {0x24173b0, 0x2417e14, GO_RUN},
+};
+
+static int payer_of(uint64_t ret) {
+    const Payer *p = RT_V143 ? payers_143 : payers_121;
+    int n = RT_V143 ? (int)(sizeof payers_143 / sizeof *payers_143) : (int)(sizeof payers_121 / sizeof *payers_121);
+    uint64_t off = ret - MAIN_BASE;
+    for (int i = 0; i < n; i++)
+        if (off > p[i].from && off <= p[i].to) return p[i].go;
+    return GO_NONE;
+}
+
+static void host_cost(Cpu *c) {
+    float cost = getf(c, 0);
+    if (!(cost > 0)) return;
+    int go = payer_of(c->x[30]);
+    // SwimMove ends in the call, so its caller is any node's: what Link does tells
+    if (go == GO_NONE && G64(c->x[0] + 0x18) && G64(G64(c->x[0] + 0x18) + 0x228) && verb_of(G64(c->x[0] + 0x18)) == VERB_SWIM) go = GO_SWIM;
+    float pay = g.free_of[go] ? 0 : cost * g.drain;
+    static int logged;
+    if (g.log && logged++ % 30 == 0)
+        rt_log("movement: stamina cost %.2f from main+%#llx (%s) -> %.2f", (double)cost,
+               (unsigned long long)(c->x[30] - MAIN_BASE), go_names[go], (double)pay);
+    setf(c, 0, pay);
+}
+
+static void host_recover(Cpu *c) {
+    int r = RT_V143 ? 0 : 1;   // the register the refill of this step is in
+    float step = getf(c, r);
+    if (step > 0) setf(c, r, step * g.recovery);
+}
+
 HOST_FN(700, host_enter)
 HOST_FN(720, host_swim_dash)
 HOST_FN(730, host_glider)
 HOST_FN(760, host_glider_cap)
+HOST_FN(740, host_cost)
+HOST_FN(750, host_recover)
 
 __attribute__((constructor)) static void movement_register(void) { rt_register_host(RT_PATCH_PAGE + 0x710, host_speed); }
 
 // ---- the settings
 
-static int set_speed = -1;
+static int set_speed = -1, set_stamina = -1;
 static unsigned seen;
 
 static float ranged(const char *key, double lo, double hi) {
@@ -129,22 +199,29 @@ static float ranged(const char *key, double lo, double hi) {
 static void apply(void) {
     static const struct { int go; const char *key; } speeds[] = {{GO_WALK, "TOTK_SPEED_WALK"}, {GO_RUN, "TOTK_SPEED_RUN"},
         {GO_CLIMB, "TOTK_SPEED_CLIMB"}, {GO_SWIM, "TOTK_SPEED_SWIM"}, {GO_GLIDE, "TOTK_SPEED_GLIDER"}};
+    static const struct { int go; const char *key; } frees[] = {{GO_RUN, "TOTK_STAMINA_FREE_SPRINT"},
+        {GO_GLIDE, "TOTK_STAMINA_FREE_GLIDE"}, {GO_CLIMB, "TOTK_STAMINA_FREE_CLIMB"}, {GO_SWIM, "TOTK_STAMINA_FREE_SWIM"}};
     const char *lg = cfg_get("TOTK_MOVEMENT_LOG");   // environment only
     g.log = lg && !strcmp(lg, "1");
-    int speed = g.log;
+    int speed = g.log, stamina = g.log;
     float glide = g.speed[GO_GLIDE];
     for (int i = 0; i < 5; i++)
         speed |= (g.speed[speeds[i].go] = ranged(speeds[i].key, 0.25, speeds[i].go == GO_GLIDE ? 10 : 5)) != 1;
     if (g.speed[GO_GLIDE] != glide) glide_brake = g.speed[GO_GLIDE] < glide;
     speed |= glide_brake;
-    if (speed != rt_patch_enabled(set_speed)) rt_log("movement: speeds %s", speed ? "changed" : "the game's");
+    for (int i = 0; i < 4; i++) stamina |= g.free_of[frees[i].go] = cfg_bool(frees[i].key);
+    g.drain = ranged("TOTK_STAMINA_DRAIN", 0, 5), g.recovery = ranged("TOTK_STAMINA_RECOVERY", 0, 5);
+    stamina |= g.drain != 1 || g.recovery != 1;
+    if (speed != rt_patch_enabled(set_speed) || stamina != rt_patch_enabled(set_stamina))
+        rt_log("movement: speeds %s, stamina %s", speed ? "changed" : "the game's", stamina ? "changed" : "the game's");
     rt_patch_switch(set_speed, speed);
+    rt_patch_switch(set_stamina, stamina);
 }
 
-int movement_live(void) { return set_speed >= 0; }
+int movement_live(void) { return set_speed >= 0 && set_stamina >= 0; }
 
 void movement_init(void) {
-    set_speed = rt_patch_set("move_speed");
+    set_speed = rt_patch_set("move_speed"), set_stamina = rt_patch_set("stamina_cost");
     if (movement_live()) apply();
     seen = cfg_version();
 }

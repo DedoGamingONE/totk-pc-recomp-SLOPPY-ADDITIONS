@@ -758,6 +758,13 @@ static const char *const known[] = {
     "SSRT_DEBUG",
     "SSR_QUALITY",
     "SSR_STRENGTH",
+    "STAMINA_COST_SITES",
+    "STAMINA_DRAIN",
+    "STAMINA_FREE_CLIMB",
+    "STAMINA_FREE_GLIDE",
+    "STAMINA_FREE_SPRINT",
+    "STAMINA_FREE_SWIM",
+    "STAMINA_RECOVERY",
     "STICK_DEADZONE",
     "STICK_SENS",
     "SUN_SHAFTS",
@@ -1319,6 +1326,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
     {"SPEED_WALK", "cheats"}, {"SPEED_RUN", "cheats"}, {"SPEED_CLIMB", "cheats"}, {"SPEED_SWIM", "cheats"}, {"SPEED_GLIDER", "cheats"},
+    {"STAMINA_DRAIN", "cheats"}, {"STAMINA_RECOVERY", "cheats"}, {"STAMINA_FREE_SPRINT", "cheats"}, {"STAMINA_FREE_GLIDE", "cheats"},
+    {"STAMINA_FREE_CLIMB", "cheats"}, {"STAMINA_FREE_SWIM", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
@@ -1874,6 +1883,7 @@ static const CfgMeta metas[] = {
     {"RT_MV", "1", "0|1", LIVE},
     {"UI_LAYOUT", "", NULL, LIVE},
     {"MOVE_SPEED_SITES", "0", "0|1", LIVE},     // switched by movement.c while a speed is not 1
+    {"STAMINA_COST_SITES", "0", "0|1", LIVE},   // switched by movement.c while a stamina setting is not the game's
     {"RAGDOLL_SITES", "0", "0|1", LIVE},     // switched by ragdoll.c at the first press
     {"UI_LAYOUT_SITES", "0", "0|1", LIVE},   // switched by ui_layout.c while UI_LAYOUT moves a panel
     {"INV_CAM", "0", "0|1", LIVE},
@@ -2010,6 +2020,12 @@ static const CfgMeta metas[] = {
     {"SPEED_CLIMB", "1", "0.25..5", LIVE},    // an older cheat_climb_speed = 1 is read as 2.5 (migrate)
     {"SPEED_SWIM", "1", "0.25..5", LIVE},     // an older cheat_swim_speed = 1 is read as 3
     {"SPEED_GLIDER", "1", "0.25..10", LIVE},  // an older cheat_glider = 1.5, 2 or 3 is read as 4.3, 5.7 or 8.6
+    {"STAMINA_DRAIN", "1", "0..5", LIVE},
+    {"STAMINA_RECOVERY", "1", "0..5", LIVE},
+    {"STAMINA_FREE_SPRINT", "0", "0|1", LIVE},
+    {"STAMINA_FREE_GLIDE", "0", "0|1", LIVE},
+    {"STAMINA_FREE_CLIMB", "0", "0|1", LIVE},
+    {"STAMINA_FREE_SWIM", "0", "0|1", LIVE},
     // world_env.c, the Cheats tab's World group: an hour held (or the clock held where it is), a forced weather, the
     // Blood Moon's sky palette in percent (only its look; the event is not started)
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE},

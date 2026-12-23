@@ -1304,6 +1304,14 @@
 # speed_climb = 1
 # speed_swim = 1
 # speed_glider = 1
+# What an action costs in stamina and how fast the wheel refills, 0 to 5 times the game's.
+# stamina_drain = 1
+# stamina_recovery = 1
+# One kind of action without a stamina cost: 1 on, 0 the game's cost.
+# stamina_free_sprint = 0
+# stamina_free_glide = 0
+# stamina_free_climb = 0
+# stamina_free_swim = 0
 # Infinite arrows: an arrow use takes no arrow from the inventory (1.2.1 main+0x15D66C0).
 # cheat_arrows = 0
 # Infinite health: the health update writes the stored maximum into the current health (1.2.1 main+0x64C008).

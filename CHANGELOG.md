@@ -155,6 +155,9 @@ The latest setup includes the features below. Each dated entry records what chan
   times the game's speed (the glider to ten), under *F1 › Cheats › Movement*. They change while you play. The old climbing, swimming and
   glider speed cheats are now these sliders; what you had switched on carries over (`speed_run`, `speed_walk`,
   `speed_climb`, `speed_swim`, `speed_glider`).
+- **Stamina, your way:** two sliders under *F1 › Cheats › Stamina* set what actions cost and how fast the wheel fills up
+  again, and four switches make only sprinting, gliding, climbing or swimming free (`stamina_drain`,
+  `stamina_recovery`, `stamina_free_*`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23

@@ -1395,6 +1395,10 @@ site move_speed main 47f57c 1e204100 94d98065   # fmov s0, s8 -> bl page+0x710: 
 site move_speed main 1cfcfe0 f9400929 @call:main+3adf720 f9400929   # the swim dash's factor, s8
 site move_speed main 23f9f94 1e204161 @call:main+3adf730 1e204161   # the glider's target speed and its two rates, s0 to s2
 site move_speed main 23f9fbc 1e212000 @call:main+3adf760 1e212000   # the cap of the glider's speed, s1
+set stamina_cost TOTK_STAMINA_COST_SITES 0
+site stamina_cost main 1bd10a0 1e202008 @call:main+3adf740 1e202008   # a cost per second, s0
+site stamina_cost main 1bd1154 1e202008 @call:main+3adf740 1e202008   # a cost at once, s0
+site stamina_cost main 31d2c8 bd407662 @call:main+3adf750 bd407662   # what this step refills
 
 # ---- Native cheats for 1.4.3 (runtime/native_cheats.c, docs/cheats-native.md): the same eight switches as
 # patches-v121.txt, with the 1.4.3 addresses the 1.4.3 cheat file names. Every original word below was read from the
