@@ -100,6 +100,10 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **Normal colors on Autobuild parts:** turn it on under *F1 › Game › Quality of life*, and parts Autobuild makes from
+  Zonaite keep their own colors instead of turning green; the glue between them stays green. They still vanish like
+  Zonaite copies, so you can no longer tell them from real parts by looking. It applies to the next thing you build.
+  Off by default (`autobuild_normal_look`).
 
 ## 1.8.0 — 2026-12-23
 
