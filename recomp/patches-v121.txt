@@ -1655,6 +1655,16 @@ site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0x
 # modded ones too, surfs without that friction term. Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+# Majora's Mask everywhere (cheat_mask, docs/cheats-native.md). Enemies ask the AI condition
+# game::bsa::ConditionTargetIsMaskTarget (type hash 0x4ba62329, its case in the condition switch at main+0xad99b0)
+# whether the player wears a mask they honour. The case returns false for enemy kinds whose table entry says they
+# ignore masks, and otherwise loops over the masks that kind honours (armor effect, required level): the player having
+# the effect at that level gives 1 (cset ge), not having it gives 0 (mov w8, wzr), and the answers are ORed. Both
+# become 1, so every honoured mask counts as worn, as Majora's Mask (MaskAll) does; kinds that ignore masks keep
+# attacking, and an enemy the player hits fights back as it does against the real mask.
+set native_mask TOTK_CHEAT_MASK 0
+site native_mask main ad9ad4 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
+site native_mask main ad9adc 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
 # Heap watch (runtime/heap_watch.c): the game's heap allocations leave every out-of-memory path through one
 # instruction. sead::ExpHeap (main+0xb6e8e4, vtable main+0x45b7450 slot +0x30): `mov x19, xzr`, x19 the heap, x23 the
 # size asked for; host call at page +0xec0. sead::FrameHeap (main+0x2a29864, vtable main+0x45b7578 slot +0x30):

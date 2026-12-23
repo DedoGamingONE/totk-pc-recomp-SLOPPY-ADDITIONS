@@ -413,6 +413,23 @@ Patching the store instead of the getter keeps it to one site: on 1.4.3 the spec
 function. Only the friction term is removed. Slopes, collisions, gravity and the physics material table
 (`Phive/Config/PhiveConfig.byml`, whose `Surfing` row stays as it is) still act on the surf.
 
+## Majora's Mask everywhere (`cheat_mask`)
+
+No cheat file carries this one; it comes from a player's request (monsters that see you but leave you alone until you
+start the fight). The game already has that behaviour: Majora's Mask (`Armor_172_Head`, armor effect `MaskAll`) and
+the species masks (`MaskBokoblin`, `MaskMoriblin`, `MaskLizalfos`, `MaskLynel`, `MaskHorablin`). Enemies ask the AI
+condition `game::bsa::ConditionTargetIsMaskTarget` (type hash `0x4ba62329`) whether the player wears a mask they
+honour. Its case in the condition switch returns false for enemy kinds whose table entry says they ignore masks (the
+bosses), and otherwise loops over the masks the kind honours, each an armor effect with a required level: having the
+effect at that level gives 1 (`cset w8, ge`), not having it gives 0 (`mov w8, wzr`), and the answers are ORed. Both
+words become `mov w8, #1` (`52800028`), so every honoured mask counts as worn. What happens after that is the game's own
+mask behaviour: an enemy the player hits fights back, and kinds that ignore masks keep attacking.
+
+| version | condition case | sites |
+|---|---|---|
+| 1.2.1 | main+0xAD99B0 | main+0xAD9AD4 (`1a9fb7e8`) and 0xAD9ADC (`2a1f03e8`) → `52800028` |
+| 1.4.3 | main+0x48CB84 | main+0x48ED64 (`1a9fb7e8`) and 0x48ED6C (`2a1f03e8`) → `52800028` |
+
 ## Verifying a switch in one run
 
 The switch row can be clicked, and a scripted run can do the same without input through the menu's test hook

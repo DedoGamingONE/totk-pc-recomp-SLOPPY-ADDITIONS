@@ -1679,6 +1679,11 @@ site native_free_upgrades main 260cb7c 36000440 d503201f   # tbz w0 after the ma
 # main+0x240CBF0). Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 240cbf8 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+# Majora's Mask everywhere (cheat_mask): the same loop in the 1.4.3 condition switch (the IsMaskTarget case at
+# main+0x48cb84, type hash 0x4ba62329), the same two words.
+set native_mask TOTK_CHEAT_MASK 0
+site native_mask main 48ed64 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
+site native_mask main 48ed6c 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
 
 # Heap watch (runtime/heap_watch.c): the game's heap allocations and their out-of-memory paths.
 # sead::ExpHeap (main+0x43fe0, vtable main+0x3900d18 slot +0x30) leaves them through `mov x19, xzr`, x19 the heap, x23
