@@ -59,3 +59,13 @@ p.pre { white-space: pre-line; }
 .wiki-bar { padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .wiki-bar .dim { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wiki-frame { flex: 1; width: 100%; border: 0; background: #000; }
+
+/* Play page */
+.play-main, .play-row { display: flex; align-items: center; gap: 12px; }
+.play-main { gap: 18px; padding: 18px; }
+.play-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.play-button { font-size: 18px; font-weight: 600; padding: 12px 36px; }
+.play-name { font-size: 18px; font-weight: 600; }
+.play-head { justify-content: space-between; margin-top: 20px; }
+.play-head h2 { margin: 0; }
+@media (max-width: 640px) { .play-row { flex-wrap: wrap; } .play-row .play-what { flex-basis: 100%; } }
