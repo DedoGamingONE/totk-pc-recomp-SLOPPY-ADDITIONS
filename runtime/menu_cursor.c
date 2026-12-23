@@ -997,6 +997,12 @@ int menu_ui_open(const char *layout) {
     return (int)menu_ui_open_mask(&layout, 1);
 }
 
+uint64_t menu_ui_screen(const char *layout) {
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    return sm ? find_open_screen(sm, layout) : 0;
+}
+
 int menu_ui_focus(char *screen, size_t n, uint64_t *node) {
     init_main_bounds();
     ActiveFocus f = read_active_focus();

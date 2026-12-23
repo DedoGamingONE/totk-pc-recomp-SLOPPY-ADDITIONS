@@ -843,20 +843,24 @@ static void reset_search(void) {
     plat_mutex_unlock(&search_lock);
 }
 
-// ZL in the armour grid pins the piece under the cursor or lets it go; held for PIN_CLEAR_NS it lets all go. ZR
-// equips the pinned pieces. A press that starts here stays away from the game until it ends.
-#define PIN_CLEAR_NS 600000000ull
+// ZL in the armour grid pins the piece under the cursor or lets it go; held for PIN_HOLD_NS it lets all go. ZR
+// equips the pinned pieces when it is let go; held as long, with the armour sets on, it saves them as a set instead. A
+// press that starts here stays away from the game until it ends.
+#define PIN_HOLD_NS 600000000ull
 static void pin_input(uint64_t *buttons, uint64_t press) {
-    static uint64_t since;
-    static int zr_held;
+    static uint64_t since, zr_since;   // when the press began; 1: its hold was used
     const uint64_t zl = 1ull << B_ZL, zr = 1ull << B_ZR;
     int here;
-    zr_held &= (*buttons & zr) != 0;
-    if ((press & zr) && inv_armor_pins() && armor_preview_pins(&here)) {
-        zr_held = 1;
-        armor_preview_equip();
+    if (!(*buttons & zr)) {
+        if (zr_since > 1 && inv_armor_pins()) armor_preview_equip();
+        zr_since = 0;
+    } else if ((press & zr) && inv_armor_pins() && armor_preview_pins(&here)) {
+        zr_since = plat_now_ns();
+    } else if (zr_since > 1 && plat_now_ns() - zr_since > PIN_HOLD_NS && cfg_bool("TOTK_ARMOR_SETS")) {
+        zr_since = 1;
+        armor_sets_pins_save();
     }
-    if (zr_held) *buttons &= ~zr;
+    if (zr_since) *buttons &= ~zr;
     if (!(*buttons & zl)) {
         since = 0;
         return;
@@ -864,7 +868,7 @@ static void pin_input(uint64_t *buttons, uint64_t press) {
     if ((press & zl) && inv_armor_pins()) {
         since = plat_now_ns();
         armor_preview_pin();
-    } else if (since && since != 1 && plat_now_ns() - since > PIN_CLEAR_NS) {
+    } else if (since && since != 1 && plat_now_ns() - since > PIN_HOLD_NS) {
         since = 1;   // once per hold
         armor_preview_unpin();
     }

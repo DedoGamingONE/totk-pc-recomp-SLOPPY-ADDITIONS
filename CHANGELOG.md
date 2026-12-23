@@ -93,6 +93,11 @@ The latest setup includes the features below. Each dated entry records what chan
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
+  next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
+  button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
+  instead of at the next tab switch or the next time you open the inventory.
+  ([guide](docs/inventory-plus.md#try-armour-on))
 - **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
   attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
   switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).

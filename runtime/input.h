@@ -65,6 +65,7 @@ int menu_cursor_camera(void);
 // parts layout parts with root pane root (usable_out: it can be pressed), 0 none; the load list's first entry with a
 // save; the focus to node (1 once it is there)
 int menu_ui_open(const char *layout);
+uint64_t menu_ui_screen(const char *layout);   // the open screen's own object (also 1.2.1), 0 none
 // For ui_layout.c, one thread at a time. menu_ui_look once before a round of the two below: it notes changed screens.
 void menu_ui_look(void);
 // The guest address of a layout's pane by name, whether its screen is open or not; 0 when there is none

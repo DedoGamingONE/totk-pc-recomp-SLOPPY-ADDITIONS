@@ -123,6 +123,18 @@ int main(void) {
     armor_preview_pin();
     frames(1000, 1, "A_Upper", NULL, "-9 -10 -11 +10:A_Upper/-1 ", "a pinned costume steps back for another piece");
     frames(1000, -1, "", NULL, "-10 +9:Costume_Head/-1 ", "and comes back when no piece is under the cursor");
+    frames(1000, 1, "A_Upper", NULL, "-9 -10 -11 +10:A_Upper/-1 ", "over the pinned costume once more");
+    armor_preview_pin();
+    frames(1000, -1, "", NULL, "", "a piece pinned after a costume takes its place");
+    checks++;
+    if (armor_preview_pins(&here) != 2) fails++, puts("FAIL the costume's pin is gone");
+    else puts("PASS the costume's pin is gone");
+    frames(1000, 0, "Costume_Head", NULL, "+9:Costume_Head/-1 ", "the costume over the pinned piece");
+    armor_preview_pin();
+    frames(1000, -1, "", NULL, "-9 -10 -11 +9:Costume_Head/-1 ", "a costume pinned after a piece takes its place");
+    checks++;
+    if (armor_preview_pins(&here) != 1) fails++, puts("FAIL the piece's pin is gone");
+    else puts("PASS the piece's pin is gone");
     frames(1000, -1, NULL, NULL, "-9 -10 -11 ", "closing ends the pins");
     game.worn[0] = 8, wears_costume = 1, skipped = 0;
     checks++;
