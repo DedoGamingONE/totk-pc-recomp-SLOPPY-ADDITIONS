@@ -217,6 +217,7 @@ void vk_contact_release(void);   // before the device goes away
 // vk_cel.c: live cel-shading toggle (TOTK_CEL_SHADING, default 1 = on)
 int vk_cel_enabled(void);
 const GfxShader *vk_cel_select(const GfxShader *fs);
+int vk_cel_is_composite(const GfxShader *s);   // 1 for a character draw's shader of the lighting composite, ours or the game's
 const GfxShader *vk_cel_with_marks(const GfxShader *s);   // material variant of the smooth composite, NULL otherwise
 void vk_present_flip(void);
 int vk_present_is_immediate(void);   // the swapchain's actual mode after any fallback
@@ -706,6 +707,7 @@ size_t vk_texture_registers(char *buf, size_t n, uint32_t since);
 // guards (a lookup may create an entry). 0 when the slot was never registered: nothing is kept under 0. A change moves
 // the token before vk_texture_slots_gen, so a token read after the generation is at least as new as it.
 uint64_t vk_texture_slot_token(int id);
+void vk_texture_own_changed(void);
 void vk_sampler_dlss_bias(float bias);           // texture LOD bias added for DLSS upscaling (material samplers)
 uint32_t vk_sampler_gen(void);                      // changes whenever a sampler slot is registered
 void vk_texture_gpu_written(const tex_t *t);        // rendered or copied into by the GPU: no re-upload from storage

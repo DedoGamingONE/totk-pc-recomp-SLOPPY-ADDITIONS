@@ -441,6 +441,21 @@ textures in memory (4.5 GB of game memory pools against 1.2 GB without it). Othe
 guarantee. Such a pack needs a lot of video memory; on a GPU with less than 8 GB, `astc_bc = 1` under `[performance]`
 keeps its textures at a quarter of the size.
 
+### Reddish lines on the ground
+
+HDPacks 4K's ground colours (`TexToGo/MaterialAlb.txtg`, one layer per ground tile) have a faint reddish band along one
+edge of 108 of the 121 tiles, about 4 of 255 levels. The tiles repeat every few metres, so the bands join into long
+parallel lines across open ground, clearest on snow. The game's own file has none.
+
+The setup corrects this from your own files (step `ground_bands`, `tools/ground_bands.py`): each tile's average colour
+offset to the game's tile is taken out row by row and column by column, the pack's detail stays, and the smaller mip
+levels are made again. The result is a mod patch, `mod-patches/ground-bands-<id>`, loaded directly above the pack; the
+pack is not changed. It takes one to two minutes and about 120 MB, once per pack. The 1440p copy gets a patch of its
+own. Another mod's ground is left alone unless most of its tiles have the same band.
+
+**Run the setup again after you import the pack or make the 1440p copy**: the menu does not make the patch. To see the
+pack as it was, turn off *Remove the reddish lines from its ground texture* under the pack in the Mods tab and restart.
+
 ## What does not work
 
 | On the Mods tab | Why | What to do |

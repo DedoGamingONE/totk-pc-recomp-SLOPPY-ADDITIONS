@@ -1,5 +1,5 @@
 """The setup steps of docs/installer.md, in order: check, kit, fonts, extract, merge_mods, lift, compile,
-romfs_patches, spawn_list, prepare_shaders, pc_prompts, shapes, color_looks, dlss, fsr, cleanup.
+romfs_patches, prepare_shaders, pc_prompts, shapes, color_looks, dlss, fsr, cleanup.
 
 Extraction runs in this process through tools/extract.py (the package's sibling tools/, which ships with it); fonts
 runs the vendored extract_shared_fonts.py on the firmware folder; lift, compile, the RomFS patches and the shader
@@ -1511,17 +1511,17 @@ def zgw_skin_set_order(dest, order):
         path.write_text(new, encoding='utf-8', newline='\n')
 
 
-def mod_patch_text(target, label, made, source, when=None):
+def mod_patch_text(target, label, made, source, when=None, romfs=None):
     """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text, the
     condition the game uses it under (when=cel_off: only when the game starts with cel shading off) and one source line
-    per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256. The game uses
+    per file of made/romfs that the target's RomFS (romfs, by default source/romfs) has, with that file's size and SHA-256. The game uses
     the patch only while every source file is unchanged."""
     lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
              f'target={target}', f'label={label}'] + ([f'when={when}'] if when else [])
     root = made / 'romfs'
     for f in sorted(p for p in root.rglob('*') if p.is_file()):
         rel = f.relative_to(root).as_posix()
-        src = source / 'romfs' / rel
+        src = (romfs or source / 'romfs') / rel
         if src.is_file():
             lines.append(f'source={rel}\t{src.stat().st_size}\t{file_sha256(src)}')
     return '\n'.join(lines) + '\n'
@@ -1606,6 +1606,89 @@ class ZgwSkin(Step):
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(work), str(out))
         return {}
+
+
+# ---- 3c. the red bands in a 4K texture pack's ground colours (a mod patch)
+
+GROUND_BANDS_PATCH = 'ground-bands-'   # + 8 hex digits of the mod's name: its folder under mod-patches/
+GROUND_BANDS_LABEL = 'Remove the reddish lines from its ground texture'   # the Mods tab's text (patch.txt label=)
+GROUND_BANDS_STAMP = '.ground-bands'   # in the folders this step wrote; a folder without it is the player's and stays
+GROUND_BANDS_FILE = 'TexToGo/MaterialAlb.txtg'
+GROUND_BANDS_CLEAN = 3   # tools/ground_bands.py: the file has no bands
+
+
+def ground_bands_sources(dest):
+    """(patch folder name, the mod's name, its RomFS root) of every folder mod with ground colours of its own, switched
+    on or off: the menu switches between a 4K pack and its 1440p copy without a setup run."""
+    out = []
+    try:
+        entries = sorted((dest / 'mods').iterdir(), key=lambda p: p.name)
+    except OSError:
+        return out
+    for p in entries:
+        romfs = merge.resolve_folder_romfs(p) if p.is_dir() else None
+        if romfs and (romfs / GROUND_BANDS_FILE).is_file():
+            out.append((GROUND_BANDS_PATCH + hashlib.sha256(p.name.encode()).hexdigest()[:8], p.name, romfs))
+    return out
+
+
+class GroundBands(Step):
+    """The HDPacks 4K pack's ground colours without their reddish bands, which draw long parallel lines across snow and
+    sand (tools/ground_bands.py): made from the player's own pack and game files into one mod patch per pack,
+    mod-patches/ground-bands-<id>, which the game loads directly above the pack; the pack itself is not changed and the
+    Mods tab has the switch. A mod whose ground has no such bands gets no patch. Optional: a failure warns and is
+    tried again on the next run."""
+
+    id = 'ground_bands'
+
+    def key(self, ctx):
+        found = ground_bands_sources(ctx.dest)
+        if not found:
+            return 'none'
+        files = []
+        for _, name, romfs in found:
+            stat = (romfs / GROUND_BANDS_FILE).stat()
+            files.append(f'{name}:{stat.st_size}:{stat.st_mtime_ns}')
+        return fingerprint('ground-bands-1', ctx.keys['extract'], *files,
+                           *(ctx.layout.tools / n for n in ('ground_bands.py', 'txtg.py')))
+
+    @staticmethod
+    def written(ctx):
+        """The names of the patch folders this step wrote."""
+        return sorted(p.parent.name for p in (ctx.dest / 'mod-patches').glob(
+            f'{GROUND_BANDS_PATCH}*/{GROUND_BANDS_STAMP}'))
+
+    def current(self, ctx, record):
+        return not record.get('failed') and self.written(ctx) == record.get('patches', [])
+
+    def run(self, ctx):
+        patches, made, failed = ctx.dest / 'mod-patches', [], False
+        work = ctx.temp / 'ground-bands'
+        for id, name, romfs in ground_bands_sources(ctx.dest):
+            out = patches / id
+            remove(work)
+            code, log = run_tool(ctx, f'ground_bands-{id[-8:]}', ctx.layout.tools / 'ground_bands.py',
+                                 ['--romfs', ctx.dest / 'romfs', '--file', romfs / GROUND_BANDS_FILE,
+                                  '--out', work / 'romfs' / GROUND_BANDS_FILE])
+            if code == GROUND_BANDS_CLEAN:
+                continue
+            if code or (out.exists() and not (out / GROUND_BANDS_STAMP).is_file()):
+                failed = True
+                ctx.reporter.warning('warn.ground_bands_failed', mod=name, code=code,
+                                     log=str(log) if code else f'{out} is a folder of yours; left as it is')
+                continue
+            (work / 'patch.txt').write_text(mod_patch_text(name, GROUND_BANDS_LABEL, work, None, romfs=romfs),
+                                            encoding='utf-8', newline='\n')
+            (work / GROUND_BANDS_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
+            remove(out)
+            patches.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(work), str(out))
+            made.append(id)
+        remove(work)
+        for old in self.written(ctx):   # of a mod that is gone, or that has other ground colours now
+            if old not in made:
+                remove(patches / old)
+        return {'patches': sorted(made), **({'failed': True} if failed else {})}
 
 
 class MergeMods(Step):
@@ -2517,30 +2600,6 @@ class PcPrompts(Step):
         return {}
 
 
-# ---- 6a2. the actor spawner's list
-
-class SpawnList(Step):
-    """spawn-list.tsv: the actors the in-game spawner offers (runtime/spawner.c), by category with the names the game
-    shows, read from the extracted RomFS by tools/make_spawn_list.py. Keyed by the extraction and the tool. Optional:
-    when it fails the menu says the list is missing and typed actor names still work, so the setup only logs it."""
-    id = 'spawn_list'
-
-    def key(self, ctx):
-        return fingerprint('spawn-list-1', ctx.keys['extract'], file_sha256(ctx.layout.tools / 'make_spawn_list.py'))
-
-    def current(self, ctx, record):
-        return not record.get('failed') and (ctx.dest / 'spawn-list.tsv').is_file()   # a failed one: next run tries again
-
-    def run(self, ctx):
-        dest = ctx.dest
-        code, log = run_tool(ctx, 'spawn-list', ctx.layout.tools / 'make_spawn_list.py',
-                             ['--romfs', dest / 'romfs', '--out', dest / 'spawn-list.tsv'])
-        if code:
-            ctx.reporter.log(f'spawn list: not made (exit code {code}); the game spawns typed actor names only. {log}')
-            return {'failed': True}
-        return {}
-
-
 # ---- 6b. screen shapes
 
 SHAPED_FOLDER = re.compile(r'^romfs-patches(?:-(?:%s))?-\d+x\d+(?:-hud(?:16|21)x9)?$'
@@ -2966,5 +3025,5 @@ def romfs_problem(romfs, expected):
 
 def all_steps():
     # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
-    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), SpawnList(), PrepareShaders(),
+    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), GroundBands(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), ColorLooks(), Dlss(), Fsr(), Cleanup()]
