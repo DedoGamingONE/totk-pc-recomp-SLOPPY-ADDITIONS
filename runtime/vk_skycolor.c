@@ -66,7 +66,7 @@ static int settings(int kind, Recolor *out) {
     if (P.seen != v) {
         P.r[SKY] = read_one("TOTK_SKY_BRIGHTNESS", "TOTK_SKY_SATURATION", "TOTK_SKY_TINT", "TOTK_SKY_HUE");
         P.r[ENV] = read_one("TOTK_ENV_BRIGHTNESS", "TOTK_ENV_SATURATION", "TOTK_ENV_TINT", "TOTK_ENV_HUE");
-        P.clouds = 1.0f - 0;
+        P.clouds = 1.0f - setting("TOTK_CLOUD_SHADOWS", 0, 150) / 100.0f;
         __atomic_store_n(&P.on, P.r[SKY].on || P.r[ENV].on || P.clouds < 1.0f, __ATOMIC_RELAXED);
         __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
     }

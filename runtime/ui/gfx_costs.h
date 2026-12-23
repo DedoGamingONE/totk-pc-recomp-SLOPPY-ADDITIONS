@@ -107,6 +107,8 @@ static const char kGfxCostWorldLightShadows[] =
     "GPU cost: tiny — a light with shadows walks 24 steps through the depth on screen for each pixel it reaches.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
+static const char kGfxCostCloudShadows[] =
+    "GPU cost: none to tiny — the game already draws its lighting through the cloud map.";
 static const char kGfxCostSkyColor[] =
     "GPU cost: tiny — recolors one or a few small pictures a frame.";
 static const char kGfxCostVfog[] =
@@ -248,6 +250,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##wlight_place", kGfxCostAction},
     {"##wlight_clear", kGfxCostAction},
     {"TOTK_FOG", kGfxCostFog},
+    {"TOTK_CLOUD_SHADOWS", kGfxCostCloudShadows},
     {"TOTK_SKY_BRIGHTNESS", kGfxCostSkyColor},
     {"TOTK_SKY_SATURATION", kGfxCostSkyColor},
     {"TOTK_SKY_TINT", kGfxCostSkyColor},

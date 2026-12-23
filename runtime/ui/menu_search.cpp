@@ -182,6 +182,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_MOTION_BLUR", "motion blur"},
         {"TOTK_FOG", "fog haze"},
         {"TOTK_VFOG", "volumetric fog mist god rays haze height fog"},
+        {"TOTK_CLOUD_SHADOWS", "cloud shadow shadows of clouds moving land"},
         {"TOTK_SKY_BRIGHTNESS", "sky color colour brighter darker"},
         {"TOTK_SKY_SATURATION", "sky color colour saturation gray vivid"},
         {"TOTK_SKY_TINT", "sky color colour tint hue"},

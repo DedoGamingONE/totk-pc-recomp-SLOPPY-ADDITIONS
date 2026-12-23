@@ -518,6 +518,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_VFOG_HUE] = "Fog tint: hue",
     [UI_MENU_VFOG_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, "
                               "180 cyan, 240 blue, 300 magenta.",
+    [UI_MENU_CLOUD_SHADOWS] = "Cloud shadows",
+    [UI_MENU_CLOUD_SHADOWS_DESC] = "Shadows of drifting clouds on the land. The game shows them only in clear weather; 0 leaves that as "
+                                   "it is. Up to 100 they also show under a cloudy sky; above 100 they are darker and wider "
+                                   "in every weather.",
     [UI_MENU_SKY_BRIGHT] = "Sky brightness",
     [UI_MENU_SKY_BRIGHT_DESC] = "How bright the sky and the haze over far land are. The shade on the land follows "
                                 "it a little, because the sky lights it. 100 is the game's own.",

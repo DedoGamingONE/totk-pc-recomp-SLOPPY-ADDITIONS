@@ -155,6 +155,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Volumetric fog:** fog that lies over the ground and that light shines into. The sun stands in it in shafts, light falls
   through a cave's mouth, and your placed lights glow. Set its strength, height, clear distance, sunlight and tint under
   *F1 › Graphics › Sky and weather*. Off by default (`vfog`).
+- **Cloud shadows in every weather:** the game's drifting cloud shadows can also show under a cloudy sky, and darker than
+  the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
 - **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
   land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
 

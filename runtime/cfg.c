@@ -156,6 +156,7 @@ static const char *const known[] = {
     "CHEAT_ZONAI_DURATION",
     "CHEAT_ZONAI_LIMIT",
     "CLIMB_FIX",
+    "CLOUD_SHADOWS",
     "COLOR_AUTO_BLACK",
     "COLOR_AUTO_MID",
     "COLOR_AUTO_TIME",
@@ -1274,6 +1275,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"MOTION_BLUR_DEBUG", "display"},
     {"LIGHT_BEAMS", "display"},
     {"LIGHT_BEAMS_DEBUG", "display"},
+    {"CLOUD_SHADOWS", "display"},
     {"ENV_BRIGHTNESS", "display"},
     {"ENV_HUE", "display"},
     {"ENV_SATURATION", "display"},
@@ -1862,6 +1864,8 @@ static const CfgMeta metas[] = {
     {"MOTION_BLUR_DEBUG", "0", "0..1", LIVE},
     {"LIGHT_BEAMS", "0", "0..100", LIVE},
     {"LIGHT_BEAMS_DEBUG", "0", "0..2", LIVE},
+    // vk_skycolor.c: percent; 0 = the game's own cloud shadows
+    {"CLOUD_SHADOWS", "0", "0..150", LIVE},
     // vk_skycolor.c: percent, and degrees of hue (0 red, 120 green, 240 blue)
     {"ENV_BRIGHTNESS", "100", "0..400", LIVE},
     {"ENV_HUE", "30", "0..360", LIVE},

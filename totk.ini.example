@@ -679,6 +679,11 @@
 # vfog_hue = 210                     # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
 # vfog_debug = 0                     # 1 = the fog's light alone
 
+# Cloud shadows (Sky and weather, Clouds), percent: shadows of drifting clouds on the land. The game shows them in
+# clear weather only, and 0 leaves that alone. Up to 100 they also show under a cloudy sky; 100 to 150 makes them darker
+# and wider in every weather. Live.
+# cloud_shadows = 0
+
 # Sky color and environment color (Sky and weather). sky_ changes the sky, the haze over far land and the fog's colors;
 # env_ the light on the land and everything on it, sunlight and shade alike, but no lamps or fires. Brightness (0 to
 # 400) and saturation (0 to 300) are percent of the game's own, tint is how strongly the hue is taken on. Live.
