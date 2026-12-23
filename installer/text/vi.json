@@ -8,7 +8,6 @@
  "step.compile": "Biên dịch {game_exe}",
  "step.prepare": "Chuẩn bị shader",
  "step.romfs_patches": "Ghi các bản vá dữ liệu trò chơi cho 60 fps",
- "step.spawn_list": "Tạo danh sách vật thể và kẻ địch có thể triệu hồi",
  "step.prepare_shaders": "Chuẩn bị shader",
  "step.pc_prompts": "Vẽ biểu tượng nút bàn phím và chuột",
  "step.shapes": "Bố trí giao diện trò chơi theo màn hình của bạn",

@@ -1,5 +1,5 @@
 """The setup steps of docs/installer.md, in order: check, kit, fonts, extract, merge_mods, lift, compile,
-romfs_patches, spawn_list, prepare_shaders, pc_prompts, shapes, color_looks, dlss, fsr, cleanup.
+romfs_patches, prepare_shaders, pc_prompts, shapes, color_looks, dlss, fsr, cleanup.
 
 Extraction runs in this process through tools/extract.py (the package's sibling tools/, which ships with it); fonts
 runs the vendored extract_shared_fonts.py on the firmware folder; lift, compile, the RomFS patches and the shader
@@ -2520,30 +2520,6 @@ class PcPrompts(Step):
         return {}
 
 
-# ---- 6a2. the actor spawner's list
-
-class SpawnList(Step):
-    """spawn-list.tsv: the actors the in-game spawner offers (runtime/spawner.c), by category with the names the game
-    shows, read from the extracted RomFS by tools/make_spawn_list.py. Keyed by the extraction and the tool. Optional:
-    when it fails the menu says the list is missing and typed actor names still work, so the setup only logs it."""
-    id = 'spawn_list'
-
-    def key(self, ctx):
-        return fingerprint('spawn-list-1', ctx.keys['extract'], file_sha256(ctx.layout.tools / 'make_spawn_list.py'))
-
-    def current(self, ctx, record):
-        return not record.get('failed') and (ctx.dest / 'spawn-list.tsv').is_file()   # a failed one: next run tries again
-
-    def run(self, ctx):
-        dest = ctx.dest
-        code, log = run_tool(ctx, 'spawn-list', ctx.layout.tools / 'make_spawn_list.py',
-                             ['--romfs', dest / 'romfs', '--out', dest / 'spawn-list.tsv'])
-        if code:
-            ctx.reporter.log(f'spawn list: not made (exit code {code}); the game spawns typed actor names only. {log}')
-            return {'failed': True}
-        return {}
-
-
 # ---- 6b. screen shapes
 
 SHAPED_FOLDER = re.compile(r'^romfs-patches(?:-(?:%s))?-\d+x\d+(?:-hud(?:16|21)x9)?$'
@@ -2969,5 +2945,5 @@ def romfs_problem(romfs, expected):
 
 def all_steps():
     # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
-    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), SpawnList(), PrepareShaders(),
+    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), ColorLooks(), Dlss(), Fsr(), Cleanup()]
