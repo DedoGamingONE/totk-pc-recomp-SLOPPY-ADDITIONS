@@ -125,6 +125,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).
+- **Detailed character shadows (ray tracing):** turn it on under *F1 › Graphics › Ray tracing*, and people get their own
+  rays at full resolution: an arm, the hair or a fold of clothing now shades what lies right under it, instead of the
+  game's blurry blocks. Works within 28 m of the camera and switches live, so you can compare. Off by default
+  (`hwrt_chars`).
+- **Ray tracing at 1440p:** at output sizes where the scene has an odd width or height, such as 2560x1440 with DLAA, the
+  ray-traced sun shadows darkened the finished picture instead of only the sunlight, and the sky light and the bounce
+  light did nothing. All three now work at every size.
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
