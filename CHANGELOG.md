@@ -152,6 +152,10 @@ The latest setup includes the features below. Each dated entry records what chan
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
+- **Compare without effects:** one key or gamepad button turns every picture effect of the port off, so you see the
+  game's own picture, and the next press brings them all back with your settings as they were. Set it under *Keybinds*
+  (`effects_bypass_key`, `effects_bypass_pad`, none by default), or use the switch at the top of *F1 › Graphics ›
+  Effects*. ([guide](docs/graphics-suite.md#compare-without-effects))
 
 ## 1.8.0 — 2026-12-23
 

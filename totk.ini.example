@@ -412,6 +412,12 @@
 # color_bypass_key = none
 # Gamepad button or + combo that toggles color_bypass live (buttons by position plus guide, as freecam_pad), or none.
 # color_bypass_pad = none
+# Key or mouse button (a key name of the bind_ lines below, or none) and gamepad button or + combo that switch every
+# picture effect of the port off, and at the next press back on with the settings as they were: a before/after look at
+# colour, anti-aliasing, lighting, shadows, reflections, ray tracing, blur and the no-cel look together. The switch
+# itself is never saved. Resolution, upscaling, HDR output and the options read at start stay.
+# effects_bypass_key = none
+# effects_bypass_pad = none
 # color_curve = game                 # game, filmic, agx
 # color_game_grade = 1               # 1 = apply the game's built-in saturation grade, 0 = bypass
 # color_output_depth = auto          # auto (10-bit SDR when available), 8bit, 10bit

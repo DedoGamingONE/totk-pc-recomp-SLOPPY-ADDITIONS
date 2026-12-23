@@ -2656,6 +2656,18 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "
         "beside the game. Automatic: the cursor is free while you play with a gamepad; a key press or a click in the "
         "window brings the mouse camera back (the click does not reach the game).",
+    [UI_MENU_FX_BYPASS] = "Compare without effects",
+    [UI_MENU_FX_BYPASS_DESC] = "Shows the game without any of the port's picture effects: color, lighting, shadows, "
+        "reflections, ray tracing, blur, smoothing and the no-cel look. Your settings stay as they are and come back "
+        "when you turn this off. It is never saved. Resolution, upscaling, HDR and options that need a restart are not "
+        "touched.",
+    [UI_MENU_FX_BYPASS_KEY] = "Compare without effects key",
+    [UI_MENU_FX_BYPASS_KEY_DESC] = "Press this key or mouse button in play or free camera to switch every picture "
+        "effect of the port off, and again to bring them back. Delete clears it.",
+    [UI_MENU_FX_BYPASS_PAD] = "Compare without effects button",
+    [UI_MENU_FX_BYPASS_PAD_DESC] = "Gamepad button or combo that switches every picture effect of the port off and "
+        "back on. totk.ini accepts any combo (effects_bypass_pad).",
+    [UI_FX_BYPASS_ON] = "Effects: off (the game's own picture)", [UI_FX_BYPASS_OFF] = "Effects: back on",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

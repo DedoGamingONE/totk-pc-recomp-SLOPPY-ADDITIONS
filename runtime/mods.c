@@ -1956,7 +1956,7 @@ void mods_move(int i, int delta) {
 }
 
 int mods_cel_patch_waiting(void) {
-    int cel_on = cfg_bool("TOTK_CEL_SHADING") != 0;
+    int cel_on = cfg_own_bool("TOTK_CEL_SHADING") != 0;   // not what an effects bypass shows for a moment
     for (int i = 0; i < nmods; i++)
         if (mods[i].patch_cel_off && mods[i].patch_state == MOD_PATCH_ON && mods[i].enabled && mods[i].patch_idle != cel_on)
             return 1;

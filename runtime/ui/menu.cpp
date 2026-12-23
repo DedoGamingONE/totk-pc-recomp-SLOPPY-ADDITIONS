@@ -129,6 +129,7 @@ void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
 int vk_wlight_count(void);         // vk_wlight.c: how many are placed
 float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
+#include "ui/own_cfg.h"   // from here on cfg_value and its kin are the player's own values
 extern "C" void autobuild_tick(void);   // autobuild.c
 }
 
@@ -1675,6 +1676,11 @@ static void rows_textures(void) {
 static void tab_lighting(float scale) {
     opt_begin("##lighting", scale);
 
+    // a state of this run, not a setting (fx_bypass.c): the toast stays away, the row shows it
+    if (opt_toggle_text("##fx_bypass", menu_text(UI_MENU_FX_BYPASS), menu_text(UI_MENU_FX_BYPASS_DESC),
+                        cfg_effects_bypass() != 0))
+        cfg_effects_bypass_set(!cfg_effects_bypass());
+
     opt_group(UI_MENU_GRP_SHADOWS);
     row_shadow_res();
     row_shadow_scale();
@@ -3009,6 +3015,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_VIEW_NEXT_KEY", UI_MENU_FREECAM_VIEW_NEXT_KEY},
         {"TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
+        {"TOTK_EFFECTS_BYPASS_KEY", UI_MENU_FX_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
@@ -3047,7 +3054,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
-        "TOTK_RAGDOLL_KEY",
+        "TOTK_RAGDOLL_KEY", "TOTK_EFFECTS_BYPASS_KEY",
         "TOTK_SPAWN_AGAIN_KEY",
     };
     const char *cur = cfg_value(setting);
@@ -3100,6 +3107,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_VIEW_NEXT_PAD", UI_MENU_FREECAM_VIEW_NEXT_PAD},
         {"TOTK_FREECAM_VIEW_SAVE_PAD", UI_MENU_FREECAM_VIEW_SAVE_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
+        {"TOTK_EFFECTS_BYPASS_PAD", UI_MENU_FX_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_RAGDOLL_PAD", UI_MENU_RAGDOLL_PAD},
@@ -3302,6 +3310,12 @@ static void rows_freecam_hotkeys(void) {
                     UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_VIEW_SAVE_PAD", view_save.note, sizeof view_save.note) : nullptr);
     binds_key_row("TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY, UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC,
                   on ? fc_key_taken("TOTK_FREECAM_VIEW_SAVE_KEY", view_save.key_note) : menu_text(why));
+}
+
+static void row_effects_bypass_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_EFFECTS_BYPASS_KEY", UI_MENU_FX_BYPASS_KEY, UI_MENU_FX_BYPASS_KEY_DESC,
+                  key_taken("TOTK_EFFECTS_BYPASS_KEY", note, sizeof note));
 }
 
 static void row_color_bypass_key(void) {
@@ -3733,6 +3747,18 @@ static void tab_keybinds(float scale) {
                         -1, pad_taken("TOTK_COLOR_BYPASS_PAD", note, sizeof note));
     }
     row_color_bypass_key();
+    {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_up", "zl+zr+dpad_up"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_UP));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_UP));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_EFFECTS_BYPASS_PAD", UI_MENU_FX_BYPASS_PAD, combos, names, 4,
+                        UI_MENU_FX_BYPASS_PAD_DESC, -1, pad_taken("TOTK_EFFECTS_BYPASS_PAD", note, sizeof note));
+    }
+    row_effects_bypass_key();
     row_quicksave_key();
     row_quickload_key();
     row_cursor_key();
@@ -3747,7 +3773,7 @@ static void tab_keybinds(float scale) {
             "FREECAM_PATH_PLAY_PAD", "FREECAM_PATH_PLAY_KEY",
             "FREECAM_VIEW_NEXT_PAD", "FREECAM_VIEW_NEXT_KEY",
             "FREECAM_VIEW_SAVE_PAD", "FREECAM_VIEW_SAVE_KEY",
-            "COLOR_BYPASS_PAD",
+            "COLOR_BYPASS_PAD", "EFFECTS_BYPASS_PAD", "EFFECTS_BYPASS_KEY",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
@@ -5502,24 +5528,24 @@ static void prof_active_opts_line(char *out, size_t cap) {
         if (n + 4 >= cap) return;
         n += (size_t)snprintf(out + n, cap - n, "%s%s%s", n ? "  |  " : "", fmt, val ? val : "");
     };
-    const char *msaa = cfg_value("TOTK_MSAA");
+    const char *msaa = (cfg_value)("TOTK_MSAA");
     if (msaa && strcmp(msaa, "off") != 0) {
         char b[32];
-        const char *sh = cfg_value("TOTK_MSAA_SHADING");
+        const char *sh = (cfg_value)("TOTK_MSAA_SHADING");
         snprintf(b, sizeof b, "MSAA %s%s", msaa, (sh && !strcmp(sh, "supersample")) ? " SS" : "");
         add(b, "");
     }
-    const char *hwrt = cfg_value("TOTK_HWRT");
+    const char *hwrt = (cfg_value)("TOTK_HWRT");
     if (hwrt && strcmp(hwrt, "off") != 0) add("HWRT ", hwrt);
-    const char *gtao = cfg_value("TOTK_GTAO_QUALITY");
+    const char *gtao = (cfg_value)("TOTK_GTAO_QUALITY");
     if (gtao && strcmp(gtao, "off") != 0) add("XeGTAO ", gtao);
-    const char *ssr = cfg_value("TOTK_SSR_QUALITY");
+    const char *ssr = (cfg_value)("TOTK_SSR_QUALITY");
     if (ssr && strcmp(ssr, "off") != 0) add("SSR ", ssr);
-    const char *ssgi = cfg_value("TOTK_SSGI_QUALITY");
+    const char *ssgi = (cfg_value)("TOTK_SSGI_QUALITY");
     if (ssgi && strcmp(ssgi, "off") != 0) add("SSGI ", ssgi);
-    const char *smaa = cfg_value("TOTK_SMAA");
+    const char *smaa = (cfg_value)("TOTK_SMAA");
     if (smaa && strcmp(smaa, "off") != 0) add("SMAA ", smaa);
-    const char *dof = cfg_value("TOTK_DOF_ENABLE");
+    const char *dof = (cfg_value)("TOTK_DOF_ENABLE");
     if (dof && strcmp(dof, "off") != 0) add("DoF ", dof);
     const char *curve = cfg_value("TOTK_COLOR_CURVE");
     if (curve && strcmp(curve, "game") != 0) add("Curve ", curve);

@@ -232,6 +232,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
+    {"##fx_bypass", kGfxCostAction},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
     {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},

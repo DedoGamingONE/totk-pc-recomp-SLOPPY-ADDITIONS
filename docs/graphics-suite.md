@@ -262,6 +262,20 @@ written to `world-lights.txt` beside `totk.exe`, so the lights are there again a
   sand or snow a light only tints the ground, which is near white already. Looked at on the Lurelin beach by day
   and at night on game 1.2.1 and by day on 1.4.3; caves, interiors, rain and the Depths are not checked.
 
+### Compare without effects
+
+One switch takes every picture effect of the port off and brings all of them back (`runtime/fx_bypass.c`).
+
+- **On:** *Compare without effects* on **F1 › Graphics › Effects**, or `effects_bypass_key` / `effects_bypass_pad` in
+  play and in the free camera (both `none` by default, on the **Keybinds** page).
+- While it is on, `cfg_value` (`runtime/cfg.c`, table `BYPASSED`) gives each effect the value that turns it off. The
+  stored settings are not written, the menu keeps showing them, and the state ends with the run.
+- **Covers** colour grading and film looks, SMAA, MSAA, the no-cel look and eye light, ambient occlusion, reflections,
+  bounce light, hardware ray tracing, contact and soft shadows, sun rays, light beams, placed lights, live fog, motion
+  blur, depth of field and the hidden lens flare. Resolution, the upscaler, HDR output, the shadow maps' size and reach,
+  and the scenery options read at start stay as they are.
+- A new effect needs one row in `BYPASSED`.
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -613,6 +627,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Compare without effects | `effects_bypass_key` `effects_bypass_pad` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |

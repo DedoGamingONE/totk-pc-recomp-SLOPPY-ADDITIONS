@@ -180,6 +180,8 @@ const char *search_aliases(const char *key) {
         {"TOTK_SMAA", "anti aliasing aa smaa jaggies"},
         {"TOTK_FXAA", "anti aliasing aa fxaa jaggies"},
         {"TOTK_MOTION_BLUR", "motion blur"},
+        {"##fx_bypass", "bypass all effects before after compare vanilla original disable effects"},
+        {"EFFECTS_BYPASS_KEY#0", "bypass all effects before after compare vanilla key hotkey"},
         {"TOTK_FOG", "fog haze"},
         {"TOTK_CEL_SHADING", "cel shading toon outlines"},
         {"TOTK_EYE_LIGHT", "eye highlights catchlight shine glint iris dead eyes"},

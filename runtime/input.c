@@ -1227,6 +1227,33 @@ static int color_bypass_key(void) {
     return key;
 }
 
+// TOTK_EFFECTS_BYPASS_PAD (live): gamepad combo that switches every picture effect off and back, none by default. Under lock.
+static uint32_t effects_bypass_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EFFECTS_BYPASS_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_EFFECTS_BYPASS_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_EFFECTS_BYPASS_KEY (live): the key or mouse button for the same, none by default. Under lock.
+static int effects_bypass_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EFFECTS_BYPASS_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_EFFECTS_BYPASS_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_HUD_TOGGLE_PAD (live): gamepad combo that flips the manual HUD hide, none by default. Under lock.
 static uint32_t hud_toggle_pad_mask(void) {
     static unsigned seen;
@@ -1636,6 +1663,7 @@ static void input_screenshot_gate(int key_down, int act) {
 // TOTK_COLOR_BYPASS_PAD while act is set (no menu or text entry open). Called under lock; caller invokes
 // vk_color_bypass_toggle() after unlocking.
 void vk_color_bypass_toggle(void);
+void fx_bypass_toggle(void);
 static int input_color_bypass_gate(int key_down, int act) {
     static int key_held, combo_held;
     int fire = 0;
@@ -1764,6 +1792,12 @@ static int input_world_light_gate(int key_down, int act) {
     return input_press_gate(key_down, act, world_light_pad_mask(), &key_held, &combo_held);
 }
 
+// The effects bypass (fx_bypass.c fx_bypass_toggle): as the placed lights' key.
+static int input_effects_bypass_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    return input_press_gate(key_down, act, effects_bypass_pad_mask(), &key_held, &combo_held);
+}
+
 // The spawn-again key (spawner.c spawner_again): a fresh press of TOTK_SPAWN_AGAIN_KEY or TOTK_SPAWN_AGAIN_PAD, as the
 // placed lights' key. Under lock; the caller acts after unlocking.
 static int input_spawn_again_gate(int key_down, int act) {
@@ -1839,7 +1873,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int keyboard_items = 0;
     uint64_t b = 0;
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
-    int color_bypass = 0;
+    int color_bypass = 0, fx_bypass = 0, fx_key_down = 0;
     int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     int fp_toggle = 0, fp_key_down = 0;
@@ -1933,6 +1967,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The color bypass key reaches no binding while it is set; checked with the gamepad combo below
             int bypass_key = color_bypass_key();
             if (bypass_key != KEY_NONE) { bypass_key_down = down[bypass_key]; down[bypass_key] = 0; }
+            // The effects bypass key reaches no binding while it is set; checked with its combo below
+            int fx_key = effects_bypass_key();
+            if (fx_key != KEY_NONE) { fx_key_down = down[fx_key]; down[fx_key] = 0; }
             // The HUD toggle key reaches no binding while it is set; checked with the gamepad combo below
             int hud_key = hud_toggle_key();
             if (hud_key != KEY_NONE) { hud_key_down = down[hud_key]; down[hud_key] = 0; }
@@ -2053,6 +2090,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     // The depth of field focus lock, beside the free camera's gate so the input script reaches its combo with the
     // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
+    fx_bypass = input_effects_bypass_gate(fx_key_down, !toggle && !g_menu && !g_block);
     world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
     inv_armor_input(&b, sl);
@@ -2070,6 +2108,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (toggle) menu_toggle();
     if (overlay) menu_perf_cycle();
     if (color_bypass) vk_color_bypass_toggle();
+    if (fx_bypass) fx_bypass_toggle();
     if (hud_toggle) freecam_hud_toggle();
     if (dof_measure) vk_dof_measure_hotkey();
     if (world_light) vk_wlight_hotkey();

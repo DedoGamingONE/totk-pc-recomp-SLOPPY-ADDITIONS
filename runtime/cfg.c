@@ -302,6 +302,8 @@ static const char *const known[] = {
     "DURABILITY_NUMBERS",
     "DYNAMIC_RES",
     "DYN_DELTA",
+    "EFFECTS_BYPASS_KEY",
+    "EFFECTS_BYPASS_PAD",
     "EXEFS",
     "EXIT_BUTTONS",
     "EYE_LIGHT",
@@ -1148,6 +1150,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"COLOR_BYPASS", "display"},
     {"COLOR_BYPASS_KEY", "display"},
     {"COLOR_BYPASS_PAD", "display"},
+    {"EFFECTS_BYPASS_KEY", "display"},
+    {"EFFECTS_BYPASS_PAD", "display"},
     {"COLOR_CURVE", "display"},
     {"COLOR_GAME_GRADE", "display"},
     {"COLOR_OUTPUT_DEPTH", "display"},
@@ -1725,6 +1729,8 @@ static const CfgMeta metas[] = {
     {"COLOR_BYPASS", "0", "0|1", LIVE},
     {"COLOR_BYPASS_KEY", "none", NULL, LIVE},
     {"COLOR_BYPASS_PAD", "none", NULL, LIVE},
+    {"EFFECTS_BYPASS_KEY", "none", NULL, LIVE},   // fx_bypass.c: every picture effect off and back
+    {"EFFECTS_BYPASS_PAD", "none", NULL, LIVE},
     {"COLOR_CURVE", "game", "game|filmic|agx", LIVE},
     {"COLOR_GAME_GRADE", "1", "0|1", LIVE},
     {"COLOR_OUTPUT_DEPTH", "auto", "auto|8bit|10bit", LIVE},
@@ -2623,7 +2629,35 @@ int cfg_inventory_member(const char *name) {
     return 0;
 }
 
+// The effects bypass (fx_bypass.c): while it is on, every picture effect of the port reads as the game's own look. It
+// is a state of this run, never a setting: the stored values are not touched, so switching it off brings back exactly
+// what the player had, and nothing of it can reach totk.ini. A new picture effect gets one row here, with the value
+// that turns it off. The settings read only at start (the scenery packs), the shadow maps' size and reach, the
+// resolution, the upscaler and the display's HDR output are not effects laid over the picture and stay as they are.
+static const struct { const char *key, *value; } BYPASSED[] = {
+    {"COLOR_BYPASS", "1"},    {"SMAA", "off"},         {"MSAA", "off"},          {"FXAA", "1"},
+    {"CEL_SHADING", "1"},     {"EYE_LIGHT", "0"},      {"GTAO_QUALITY", "off"},  {"SSR_QUALITY", "off"},
+    {"SSGI_QUALITY", "off"},  {"HWRT", "off"},         {"RTGI", "0"},            {"CONTACT_SHADOWS", "0"},
+    {"PCSS", "0"},            {"SUN_SHAFTS", "0"},     {"LIGHT_BEAMS", "0"},     {"WORLD_LIGHTS", "0"},
+    {"FOG", "100"},           {"MOTION_BLUR", "0"},    {"HIDE_LENS_FLARE", "0"}, {"DOF_ENABLE", "off"},
+};
+static int effects_bypass;
+
+int cfg_effects_bypass(void) { return __atomic_load_n(&effects_bypass, __ATOMIC_ACQUIRE); }
+
+void cfg_effects_bypass_set(int on) {
+    __atomic_store_n(&effects_bypass, on != 0, __ATOMIC_RELEASE);
+    __atomic_add_fetch(&version, 1, __ATOMIC_RELEASE);   // after the state: whoever sees the new number reads it
+}
+
 const char *cfg_value(const char *name) {
+    if (cfg_effects_bypass() && !strncasecmp(name, PREFIX, sizeof PREFIX - 1))
+        for (size_t i = 0; i < sizeof BYPASSED / sizeof *BYPASSED; i++)
+            if (!strcasecmp(BYPASSED[i].key, name + sizeof PREFIX - 1)) return BYPASSED[i].value;
+    return cfg_own_value(name);
+}
+
+const char *cfg_own_value(const char *name) {
     if (cfg_inventory_member(name) && cfg_meta(name)) {
         const char *m = cfg_get(PREFIX "INVENTORY_PLUS");
         if (m && !strcmp(m, "0")) return "0";
@@ -2640,21 +2674,26 @@ static double default_number(const char *name) {
     return strtod(cfg_meta(name)->def, NULL);
 }
 
-double cfg_double(const char *name) {
-    const char *v = cfg_value(name);
+static double to_double(const char *name, const char *v) {
     char *end;
     double d = strtod(v, &end);
     return end == v || *end || !isfinite(d) ? default_number(name) : d;
 }
 
-int cfg_int(const char *name) {
-    const char *v = cfg_value(name);
+double cfg_double(const char *name) { return to_double(name, cfg_value(name)); }
+double cfg_own_double(const char *name) { return to_double(name, cfg_own_value(name)); }
+
+static int to_int(const char *name, const char *v) {
     char *end;
     long long l = strtoll(v, &end, 10);
     return end == v || *end || l < INT_MIN || l > INT_MAX ? (int)default_number(name) : (int)l;
 }
 
+int cfg_int(const char *name) { return to_int(name, cfg_value(name)); }
+int cfg_own_int(const char *name) { return to_int(name, cfg_own_value(name)); }
+
 int cfg_bool(const char *name) { return strcmp(cfg_value(name), "0") != 0; }
+int cfg_own_bool(const char *name) { return strcmp(cfg_own_value(name), "0") != 0; }
 
 // ---- cfg_save: the file as lines, each with its line ending
 typedef struct { const char *s; size_t n, body; } Line;   // n includes the line ending, body excludes it

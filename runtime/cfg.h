@@ -80,6 +80,15 @@ const char *cfg_value(const char *name);
 int cfg_int(const char *name);
 double cfg_double(const char *name);
 int cfg_bool(const char *name);
+// The effects bypass (fx_bypass.c): while on, cfg_value gives every picture effect the value that turns it off, for a
+// before/after look. Kept in memory for this run only; the stored values stay. Setting it bumps cfg_version.
+int cfg_effects_bypass(void);
+void cfg_effects_bypass_set(int on);
+// The player's own value, whatever the bypass says: for whoever shows or edits settings (ui/own_cfg.h).
+const char *cfg_own_value(const char *name);
+int cfg_own_int(const char *name);
+double cfg_own_double(const char *name);
+int cfg_own_bool(const char *name);
 // 1 for a setting under the Inventory+ switch (TOTK_INVENTORY_PLUS): it reads as "0" while that switch is off.
 int cfg_inventory_member(const char *name);
 // The 3D scene upscaler the settings name now: "off", "dlss", "fsr3" or "fsr4" (scene_upscaler; without it dlaa = 1 is
