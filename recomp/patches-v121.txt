@@ -1754,12 +1754,13 @@ site hide_poe_popup main 1a5fed4 97c41e2e d503201f   # bl 0xb6778c -> nop
 
 # Auto-attach (runtime/auto_attach.c; menu row "Auto-attach to arrows"): the material last attached to an arrow goes on
 # the next one. FRAME sits right after the armor sets' site in the sead main loop, PICK where the player's
-# EquipmentUser takes an attach request to the bow, SHOT where it books a shot. Appended last so every set above keeps
-# its number.
+# EquipmentUser takes an attach request to the bow, SHOT where it books a shot, BOUND where the material goes on the
+# arrow. Appended last so every set above keeps its number.
 set auto_attach TOTK_AUTO_ATTACH 0
 site auto_attach main 2a27f48 f9407108 94740fee   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
 site auto_attach main 1240278 f9414e68 94d3af26   # ldr x8, [x19, #0x298] -> bl page+0xf10
 site auto_attach main 15d65fc b9096268 94c55611   # str w8, [x19, #0x960] -> bl page+0xe40
+site auto_attach main 1736c84 52800021 94bfd473   # mov w1, #1 (hold step) -> bl page+0xe50
 
 # The larger Dream Home (runtime/dream_home.c; menu row "Bigger dream home"): 128 rooms at the building site in Tarrey
 # Town in place of 15. The first 15 room records stay in the controller, the others follow it as indices 32 to 144, so
