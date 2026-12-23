@@ -969,6 +969,12 @@
 # five camera sensitivities in the game's Options. Keys bound to the right stick follow it; the mouse keeps mouse_sens.
 # Read at start.
 # stick_sens = 1
+# Camera speed of one axis (0.1 to 3), for the stick and the mouse, on top of stick_sens and mouse_sens: left and right,
+# up and down. Live.
+# cam_speed_x = 1
+# cam_speed_y = 1
+# How fast the stick moves the cursor over the Purah Pad map (0.25 to 4). Live.
+# map_cursor_speed = 1
 # The dead zone of one stick, in place of stick_deadzone for that stick (0 to 50; unset = stick_deadzone). The Controls
 # tab shows each stick's deflection now, so a drifting stick's resting value can be read off.
 # lstick_deadzone = 8

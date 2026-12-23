@@ -2281,6 +2281,8 @@ static void tab_camera(float scale) {
     opt_slider("TOTK_FOV", UI_MENU_FOV, 70, 140, UI_MENU_FOV_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_VERT_PLUS", UI_MENU_VERT_PLUS, UI_MENU_VERT_PLUS_DESC);
     opt_toggle("TOTK_KEEP_PLAYER_VISIBLE", UI_MENU_KEEP_PLAYER_VISIBLE, UI_MENU_KEEP_PLAYER_VISIBLE_DESC);
+    opt_slider("TOTK_CAM_SPEED_X", UI_MENU_CAM_SPEED_X, 0.1f, 3, UI_MENU_CAM_SPEED_X_DESC, 0.05f, "%.2fx");
+    opt_slider("TOTK_CAM_SPEED_Y", UI_MENU_CAM_SPEED_Y, 0.1f, 3, UI_MENU_CAM_SPEED_Y_DESC, 0.05f, "%.2fx");
 
     if (first_person_available()) {
         opt_group(UI_MENU_GRP_FIRST_PERSON);
@@ -3519,6 +3521,7 @@ static void rows_sticks(void) {
     opt_slider("TOTK_RSTICK_DEADZONE", UI_MENU_RSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
                pad ? stick_note[1] : nullptr, "TOTK_STICK_DEADZONE");
     opt_slider("TOTK_STICK_SENS", UI_MENU_STICK_SENS, 0.1f, 3, UI_MENU_STICK_SENS_DESC, 0.05f, "%.2f");
+    opt_slider("TOTK_MAP_CURSOR_SPEED", UI_MENU_MAP_CURSOR_SPEED, 0.25f, 4, UI_MENU_MAP_CURSOR_SPEED_DESC, 0.05f, "%.2fx");
 }
 
 // Controls: how the devices behave, the controller first (layout, prompts, sticks, motion, rumble), then the mouse.

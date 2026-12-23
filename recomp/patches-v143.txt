@@ -1832,3 +1832,9 @@ site dream_home main 1b496b8 71003edf @call:main+3adf560 71003edf   # step: room
 site dream_home main 1b4909c 394002a8 @call:main+3adf4c0 140000d3   # step: the two rooms of a connection
 site dream_home main 1b494a8 71003f1f @call:main+3adf580 71003f1f   # step: connections of the next room
 site dream_home main 218e008 528001e1 52801001   # the room counter's limit
+
+# Map cursor speed on 1.4.3 (see patches-v121.txt): s0 is the smoothed stick speed times the frame ratio s1 here, used
+# by both axes after it. x8 and x9 are still read later, x10 is free.
+set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
+site map_cursor_speed main 21556b0 1e210800 1e210800 @page:x10 bd410541 1e210800   # fmul s0, s0, s1; ldr s1, [page, #0x104]; fmul s0, s0, s1
+
