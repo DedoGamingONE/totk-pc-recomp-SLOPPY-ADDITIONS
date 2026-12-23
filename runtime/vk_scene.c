@@ -24,6 +24,7 @@
 #include "vk_beams.h"
 #include "vk_mblur.h"
 #include "vk_shafts.h"
+#include "vk_skycolor.h"
 #include "vk_vfog.h"
 #include "vk_wlight.h"
 
@@ -695,6 +696,7 @@ void vk_scene_release(void) {
     vk_mblur_release();
     vk_beams_release();
     vk_vfog_release();
+    vk_skycolor_release();
     vk_wlight_release();
     vk_eyelight_release();
     vk_dof_release();

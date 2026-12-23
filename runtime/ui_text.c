@@ -497,6 +497,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SSGI_BOUNCE] = "SSGI bounce intensity",
     [UI_MENU_SSGI_BOUNCE_DESC] = "How much bounced, colored light brightens shaded rock, walls and characters.",
     [UI_MENU_GRP_VFOG] = "Volumetric fog",
+    [UI_MENU_GRP_SKYCOLOR] = "Sky color",
+    [UI_MENU_GRP_ENVCOLOR] = "Environment color",
     [UI_MENU_VFOG] = "Volumetric fog",
     [UI_MENU_VFOG_DESC] = "Fog that lies over the ground and that light shines into: the sun stands in it in shafts "
                           "and placed lights glow. The Fog setting is the game's own haze, which stays. 0 turns it "
@@ -516,6 +518,31 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_VFOG_HUE] = "Fog tint: hue",
     [UI_MENU_VFOG_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, "
                               "180 cyan, 240 blue, 300 magenta.",
+    [UI_MENU_SKY_BRIGHT] = "Sky brightness",
+    [UI_MENU_SKY_BRIGHT_DESC] = "How bright the sky and the haze over far land are. The shade on the land follows "
+                                "it a little, because the sky lights it. 100 is the game's own.",
+    [UI_MENU_SKY_SAT] = "Sky saturation",
+    [UI_MENU_SKY_SAT_DESC] = "How strong the colors of the sky and the haze are: 0 makes them gray, 100 is the "
+                             "game's own.",
+    [UI_MENU_SKY_TINT] = "Sky tint",
+    [UI_MENU_SKY_TINT_DESC] = "How strongly the sky and the haze take the color below. 0 keeps the game's colors; "
+                              "100 makes the whole sky that color.",
+    [UI_MENU_SKY_HUE] = "Sky tint: hue",
+    [UI_MENU_SKY_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, 180 "
+                             "cyan, 240 blue, 300 magenta.",
+    [UI_MENU_ENV_BRIGHT] = "Environment brightness",
+    [UI_MENU_ENV_BRIGHT_DESC] = "How bright sunlight, moonlight and the light in the shade are on the land and "
+                                "everything on it. Lamps, fires and glowing things stay as they are. 100 is the "
+                                "game's own.",
+    [UI_MENU_ENV_SAT] = "Environment saturation",
+    [UI_MENU_ENV_SAT_DESC] = "How strong the color of that light is: 0 makes it white, 100 is the game's own, more "
+                             "deepens sunsets and blue shade.",
+    [UI_MENU_ENV_TINT] = "Environment tint",
+    [UI_MENU_ENV_TINT_DESC] = "How strongly that light takes the color below. 0 keeps the game's colors; 100 lights "
+                              "the whole land in that color.",
+    [UI_MENU_ENV_HUE] = "Environment tint: hue",
+    [UI_MENU_ENV_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, 180 "
+                             "cyan, 240 blue, 300 magenta.",
     [UI_MENU_HWRT] = "Hardware ray tracing (experimental)",
     [UI_MENU_HWRT_DESC] = "Experimental, off by default. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
                           "unlike the screen-space effects these also see objects off screen, and the shadows get "

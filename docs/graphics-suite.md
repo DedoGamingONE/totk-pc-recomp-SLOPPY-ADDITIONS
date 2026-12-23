@@ -230,6 +230,22 @@ both can be on.
 - **Caveats:** the game's own lamps and fires do not light the fog, only placed lights do. Beyond the shadow maps'
   reach the fog counts as sunlit.
 
+### Sky color and environment color
+
+Brightness, saturation and a tint with its hue, for the sky and for the light on the land (`runtime/vk_skycolor.c`).
+All live.
+
+- **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
+  up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
+  reflections of the sky therefore agree. The shade on the land follows a little, because the sky lights it.
+- **Environment color** (`env_brightness`, `env_saturation`, `env_tint`, `env_hue`) changes the sunlight or moonlight and
+  the light in the shade. Lamps, fires and glowing things keep their colours. The light in the shade is changed as the
+  lighting starts and put back once the scene is drawn, because the game measures it for its exposure: left in, the
+  change was measured each frame and grew.
+- **Cost:** 0.04 ms on an RTX 4090 with the sky and the environment changed; nothing at the defaults.
+- **Caveats:** the fog layers' colours are also those of cave fog and of the murk under water, so the sky's settings
+  reach those too.
+
 ### Placed lights
 
 [See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
@@ -634,6 +650,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
 | Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_tint` `vfog_hue` `vfog_debug` |
+| Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |

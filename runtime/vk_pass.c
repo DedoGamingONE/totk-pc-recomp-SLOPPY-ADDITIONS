@@ -9,6 +9,7 @@
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
 #include "vk_scene.h"
+#include "vk_skycolor.h"
 
 // ---- Recognition
 
@@ -73,12 +74,22 @@ int vk_pass_is_shadow_cascade(const VkExec *ex) {
 //  - the inventory's own cube, rendered as that menu opens: 7 levels, down to 1x1.
 // Only the second is the environment of the scene, and only it is rendered in full on every frame of play: on the
 // frame a menu opens the game renders the probe or a scratch cube and stops there.
-int vk_pass_is_sky_cube(const VkExec *ex) {
+int vk_pass_is_sky_cube(const VkExec *ex) { return vk_pass_is_env_cube_level(ex) && !ex->color[0].level; }
+
+int vk_pass_is_env_cube_level(const VkExec *ex) {
     if (ex->pass_noatt || ex->pass_ncolor != 1) return 0;
     const VkExecTarget *t = &ex->color[0];
-    if (!t->image || !t->img || t->level || t->width < 16 || t->width > 128 || t->width != t->height) return 0;
-    if (t->img->layers != 6 || t->img->levels < 2 || t->width >> (t->img->levels - 1) != 4) return 0;
+    uint32_t w = t->width << t->level;   // of level 0
+    if (!t->image || !t->img || w < 16 || w > 128 || t->width != t->height) return 0;
+    if (t->img->layers != 6 || t->img->levels < 2 || w >> (t->img->levels - 1) != 4) return 0;
     return t->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 || t->format == VK_FORMAT_R16G16B16A16_SFLOAT;
+}
+
+int vk_pass_is_sky_lookup(const VkExec *ex) {
+    const VkExecTarget *t = &ex->color[0];
+    return !ex->pass_noatt && ex->pass_ncolor == 1 && !ex->depth.image && t->image && t->img && !t->level &&
+           t->format == VK_FORMAT_R16G16B16A16_SFLOAT && t->width == 256 && t->height == 256 && t->img->layers == 1 &&
+           t->img->levels == 1 && !t->is3d;
 }
 
 int vk_pass_is_enclosure(const VkExec *ex) {
@@ -176,6 +187,10 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw},
     // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
     [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},
+    // The sky lookup, recoloured once its pass ends, before anything reads it. The environment is changed as the
+    // lighting starts and put back after the late effects of the scene stage's row, which are lit by it too.
+    [VK_FX_HOOK_SKYCOLOR] = {.name = "sky colour", .draw = vk_skycolor_draw, .pass_end = vk_skycolor_pass_end},
+    [VK_FX_HOOK_ENVCOLOR] = {.name = "environment colour", .plan = vk_envcolor_plan, .exec = vk_envcolor_exec},
     [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;

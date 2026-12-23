@@ -6,6 +6,7 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "vk_skycolor.h"
 
 void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]) {
     // The view rows are a rotation R and a translation: a direction goes back through R's transpose
@@ -68,6 +69,7 @@ int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f) {
     f->sun_cube[0] = f->sun_world[0], f->sun_cube[1] = f->sun_world[1], f->sun_cube[2] = -f->sun_world[2];
     if (c9 && mem_guest_readable(c9, VK_C9_BYTES)) {
         memcpy(f->sun_color, (const float *)(uintptr_t)c9 + VK_C9_SUN_COLOR * 4, sizeof f->sun_color);
+        vk_skycolor_sun(f->sun_color);   // this reads guest memory, where the environment colour's change is not made
         f->light_ok = 1;
     }
     return f->ok = 1;
@@ -95,6 +97,9 @@ void vk_frame_read_env(uint64_t c13, VkFrame *f) {
 // such blocks a frame and moves them between frames, so nothing is remembered from one submission to the next. With TOTK_UBO_SNAPSHOT=0 there is no copy and no edit.
 // All three functions run on the thread that builds the snapshot, one submission at a time.
 
+// The environment block (slot 10) cannot be edited here: the game's GPU writes part of it in the middle of the frame
+// (vk_skycolor.c).
+
 enum { SUB_LIGHTS = 64 };
 static uint64_t sub_light[SUB_LIGHTS];
 static int sub_nlight;
@@ -107,53 +112,54 @@ void vk_frame_light_bound(uint64_t addr) {
     if (sub_nlight < SUB_LIGHTS) sub_light[sub_nlight++] = addr;
 }
 
-// The edits: a float of the block times a setting's factor. cap: the result is held at or below it (a fog layer's
-// opacity above 1 would overshoot the fog colour); 0: none.
-enum { EDIT_FOG, EDIT_COUNT };
-static const struct { uint16_t row; uint8_t col; uint8_t what; float cap; } edits[] = {
-    // Fog (TOTK_FOG): each term's opacity, and for the two distance layers and the sky haze the slope of the distance
-    // ramp, so more fog also starts nearer (the ramps' offsets stay as they are). Without the sky haze 0 % left the
-    // land hazy under an overcast sky, where that term is most of what shows.
-    {VK_C9_FOG_FAR, 3, EDIT_FOG, 1},      {VK_C9_FOG_FAR + 2, 0, EDIT_FOG, 0},
-    {VK_C9_FOG_NEAR, 3, EDIT_FOG, 1},     {VK_C9_FOG_NEAR + 2, 0, EDIT_FOG, 0},
-    {VK_C9_FOG_SKY + 1, 2, EDIT_FOG, 1},  {VK_C9_FOG_SKY, 0, EDIT_FOG, 0},
-    {VK_C9_FOG_HEIGHT, 3, EDIT_FOG, 1},   {VK_C9_FOG_LOW, 3, EDIT_FOG, 1},
+// Fog (TOTK_FOG), the light block: each term's opacity, and for the two distance layers and the sky haze the slope of
+// the distance ramp, so more fog also starts nearer (the ramps' offsets stay as they are). Without the sky haze 0 %
+// left the land hazy under an overcast sky, where that term is most of what shows. cap: the result is held at or below
+// it (an opacity above 1 would overshoot the fog colour); 0: none.
+static const struct { uint16_t row; uint8_t col; float cap; } fog_edits[] = {
+    {VK_C9_FOG_FAR, 3, 1},     {VK_C9_FOG_FAR + 2, 0, 0},  {VK_C9_FOG_NEAR, 3, 1},   {VK_C9_FOG_NEAR + 2, 0, 0},
+    {VK_C9_FOG_SKY + 1, 2, 1}, {VK_C9_FOG_SKY, 0, 0},      {VK_C9_FOG_HEIGHT, 3, 1}, {VK_C9_FOG_LOW, 3, 1},
 };
 
 static struct {
     unsigned seen;
-    float k[EDIT_COUNT];
-    int any, logged;
+    float fog;   // TOTK_FOG as a factor
+    int any, logged_fog;
 } E = {.seen = ~0u};
 
 static void edits_cfg(void) {
     unsigned v = cfg_version();
-    if (__atomic_load_n(&E.seen, __ATOMIC_ACQUIRE) == v) return;
-    double fog = cfg_double("TOTK_FOG");
-    float k = (float)((fog < 0 ? 0 : fog > 400 ? 400 : fog) / 100.0);
-    __atomic_store_n(&E.k[EDIT_FOG], k, __ATOMIC_RELAXED);
-    __atomic_store_n(&E.any, k != 1.0f, __ATOMIC_RELAXED);
-    __atomic_store_n(&E.seen, v, __ATOMIC_RELEASE);
+    if (E.seen == v) return;
+    E.fog = (float)(fmin(fmax(cfg_double("TOTK_FOG"), 0), 400) / 100.0);
+    E.any = E.fog != 1.0f || vk_skycolor_wanted();
+    E.seen = v;
+}
+
+static void edit_light(float *c9) {
+    if (E.fog != 1.0f) {
+        for (size_t e = 0; e < sizeof fog_edits / sizeof fog_edits[0]; e++) {
+            float *v = &c9[fog_edits[e].row * 4 + fog_edits[e].col];
+            *v *= E.fog;
+            if (fog_edits[e].cap > 0 && *v > fog_edits[e].cap) *v = fog_edits[e].cap;
+        }
+        if (!E.logged_fog++) rt_log("vk_frame: the game's fog is scaled to %.0f%% in its light blocks", (double)E.fog * 100.0);
+    }
+    vk_skycolor_light(c9);
 }
 
 void vk_frame_edit(uint64_t lo, uint64_t hi, uint8_t *bytes) {
     if (!sub_nlight) return;
     edits_cfg();
-    if (!__atomic_load_n(&E.any, __ATOMIC_RELAXED)) return;
+    if (!E.any) return;
     for (int i = 0; i < sub_nlight; i++) {
-        uint64_t a = sub_light[i];
-        if (a < lo || a + VK_C9_BYTES > hi) continue;
-        uint8_t *blk = bytes + (a - lo);
-        for (size_t e = 0; e < sizeof edits / sizeof edits[0]; e++) {
-            float v;
-            uint8_t *at = blk + (edits[e].row * 4 + edits[e].col) * sizeof(float);
-            memcpy(&v, at, sizeof v);
-            v *= __atomic_load_n(&E.k[edits[e].what], __ATOMIC_RELAXED);
-            if (edits[e].cap > 0 && v > edits[e].cap) v = edits[e].cap;
-            memcpy(at, &v, sizeof v);
-        }
-        if (!__atomic_exchange_n(&E.logged, 1, __ATOMIC_RELAXED))
-            rt_log("vk_frame: the game's fog is scaled to %.0f%% in its light blocks",
-                   (double)__atomic_load_n(&E.k[EDIT_FOG], __ATOMIC_RELAXED) * 100.0);
+        if (sub_light[i] < lo || sub_light[i] + VK_C9_BYTES > hi) continue;
+        // The copy lies in memory the CPU reads slowly, so the numbers come from the game's block, which was copied just
+        // now, and only the rows that changed are written
+        float was[VK_C9_BYTES / 16][4], now[VK_C9_BYTES / 16][4];
+        memcpy(was, (const void *)(uintptr_t)sub_light[i], sizeof was);
+        memcpy(now, was, sizeof now);
+        edit_light(now[0]);
+        for (int r = 0; r < VK_C9_BYTES / 16; r++)
+            if (memcmp(was[r], now[r], 16)) memcpy(bytes + (sub_light[i] - lo) + r * 16, now[r], 16);
     }
 }

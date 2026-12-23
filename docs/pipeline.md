@@ -15,7 +15,8 @@ profiler row is the name under *Base game* in the pipeline profiler (`perf_overl
 
 | # | Pass | Targets | Recogniser | Profiler row |
 |---|---|---|---|---|
-| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube whose mip chain ends at 4x4 (5 levels). The game's other small cubes are not it: the probe it is filtered from (4 levels), the filter's scratch cubes (1 level), the inventory's cube (7 levels) | `vk_pass_is_sky_cube` | Pre-Pass / Cubemaps |
+| 0 | Sky lookup | one draw into a 256x256 RGBA16F target of one level, from a 256x32x16 table of scattered light. Its uniforms (vertex and fragment slot 1, 0x80 bytes) are the scattering colour, the sun's direction and the sun's intensity. The sky dome, the sky haze of the lighting shader, the fog on forward-drawn things and the probe below all read it later in the frame | `vk_pass_is_sky_lookup` | Pre-Pass / Cubemaps |
+| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube whose mip chain ends at 4x4 (5 levels). The game's other small cubes are not it: the probe it is filtered from (4 levels), the filter's scratch cubes (1 level), the inventory's cube (7 levels) | `vk_pass_is_sky_cube` (level 0), `vk_pass_is_env_cube_level` (any level) | Pre-Pass / Cubemaps |
 | 2 | Enclosure cube | a 16x16 R16F face of a six-layer image | `vk_pass_is_enclosure` | Pre-Pass / Cubemaps |
 | 3 | G-buffer | six or eight colour targets at the scene's size and a D32F depth | `vk_pass_gbuffer` | G-Buffer Opaque |
 | 4 | Linear depth | a full-size R32F target without depth (after a six-slot G-buffer) | `vk_pass_is_linear_depth` | Depth Linearize / Downsample |
@@ -78,9 +79,22 @@ layout change, between barriers.
 | 16 to 18 | a distance fog layer: `[16]` rgb colour and w opacity; ramp `pow(clamp(d * [18].x + [17].w), [18].y)` with d the view distance | `VK_C9_FOG_FAR` |
 | 19 to 21 | the other distance fog layer, same shape: `[19]` colour and opacity, ramp from `[21].x`, `[20].w`, `[21].y` | `VK_C9_FOG_NEAR` |
 | 26, 27 | the sky haze, which fades the land into the sky's colour (a texture looked up by view direction): `[27].z * (1 - pow(1 - clamp(d * [26].x - [26].y), [27].x))`; `[27].y` and `[27].w` shape the texture lookup | `VK_C9_FOG_SKY` |
+| 10 | rgb: the height fog's colour once more | `VK_C9_FOG_HEIGHT_COPY` |
 | 28 to 30 | the height fog: `[30]` colour and opacity, `[29]` its ramp over world height, `[28]` its fade-in over distance | `VK_C9_FOG_HEIGHT` |
 | 68, 69 | a second height layer: `[68]` colour and opacity, `[69]` its ramp | `VK_C9_FOG_LOW` |
-| 44, 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
+| 44 to 46 | the place in a 500x400 RG16 map of the whole world (fragment texture slot 15): x / 10000 + 0.5, z / 8000 + 0.5. Not cloud shadows | not named yet |
+| 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
+
+The environment block (fragment slot 10, `VK_C13_BYTES`), read on 1.2.1:
+
+| Rows | Content | Name |
+|---|---|---|
+| 1 | `[1].z` is added to the cloud shadow map (fragment texture slot 13, a 1024x1024 BC4 that repeats every 700 m or so, laid along the sun's direction by camera rows 35 to 37, whose w carries the drift) and the sum, held in 0..1, multiplies the sun's visibility. 0 in clear weather, so the clouds' shadows drift over the land; 1 under a closed sky, so they are gone. `[1].y` does the same for the cascades' shadow | `VK_C13_CLOUDS` |
+| 28 | `[28].z` strength and `[28].w` offset of a second map (slot 14) that also shades the sun | not named yet |
+| 37 | `[37].x` scales the environment cube's level 3 as the ambient light near the camera | not named yet |
+| 38, 39 | rgb: the ambient light far from the camera, blended by the surface normal | `VK_C13_FAR_AMBIENT` |
+| 36 to 57 | written by the GPU in the middle of the frame, measured from the environment cube | |
+| 49 | the curve of the baked occlusion | `VK_C13_OCC_CURVE` |
 
 A fragment uniform slot N of the composite's draws is the translated shaders' `c(N + 3)`. The fog rows also carry the
 cave fog and the murk under water: scaling them changes all three. The game binds the light block at slot 6 of every
@@ -102,15 +116,26 @@ game's shadow sampling).
 ## Changing what the game itself computes
 
 An effect adds a pass; a control changes the numbers the game's own shaders read. The replay binds uniform blocks from
-a copy taken when a submission starts (`vk_usnap.c` `vk_usnap_begin`), and `vk_frame_edit` edits the light block in
-that copy by the rows of `edits[]` in `runtime/vk_frame.c`: a float of the block times a setting's factor. Guest memory
-stays the game's, every pass that binds the block sees the change (the lighting passes and the forward passes alike),
-there is no GPU cost, and the setting is live. The *Fog* setting (`fog`) works this way.
+a copy taken when a submission starts (`vk_usnap.c` `vk_usnap_begin`), and `vk_frame_edit` (`runtime/vk_frame.c`)
+edits the light block (`edit_light`) in that copy. Guest memory stays the game's, every pass that binds the block sees
+the change (the lighting passes and the forward passes alike), there is no GPU cost, and the setting is live. *Fog*
+(`fog`) works this way, and so do the sunlight and the fog's colours of the sky and environment colour settings.
 
-A new control of this kind is a row in `edits[]` once the row of the block is known. What to check: the block is found
-by the address bound at slot 6, so a pass that binds another block with its own copy of the numbers is not reached;
-every term the shaders add is in the table (a 0 % that leaves something behind means a term is missing: the sky haze
-was found that way); and the rows hold on both game versions (the fog rows read the same on 1.2.1 and 1.4.3).
+A picture the game makes and reads again can be changed as soon as it is made: a draw hook that recognises the pass
+returns `VK_FX_DRAW_PASS_END` and works in `pass_end`. `vk_skycolor.c` recolours the sky lookup so, and every reader
+agrees.
+
+The environment block does not work this way. After the G-buffer the game measures the environment cube on the GPU (a
+compute shader and a quarter-size pass that write a storage buffer) and copies rows 36 to 57 from there into the
+block, which drops the uniform copy of it; the lighting then reads guest memory. And the next frame's probe, which the
+cube is filtered from, is lit by those rows, so a cube that stays changed feeds back into itself. `vk_envcolor_plan`
+therefore changes the block and the cube as the first lighting pass starts and puts both back where the bloom chain
+starts.
+
+A new control of this kind is a line in `edit_light` once the row of the block is known. What to check: the block is
+found by the address bound at slot 6, so a pass that binds another block with its own copy of the numbers is not
+reached; every term the shaders add is in the table (a 0 % that leaves something behind means a term is missing: the
+sky haze was found that way); and the rows hold on both game versions (the fog rows read the same on 1.2.1 and 1.4.3).
 
 ## Where our effects run
 

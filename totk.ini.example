@@ -679,6 +679,18 @@
 # vfog_hue = 210                     # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
 # vfog_debug = 0                     # 1 = the fog's light alone
 
+# Sky color and environment color (Sky and weather). sky_ changes the sky, the haze over far land and the fog's colors;
+# env_ the light on the land and everything on it, sunlight and shade alike, but no lamps or fires. Brightness (0 to
+# 400) and saturation (0 to 300) are percent of the game's own, tint is how strongly the hue is taken on. Live.
+# sky_brightness = 100
+# sky_saturation = 100
+# sky_tint = 0                       # percent
+# sky_hue = 210                      # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
+# env_brightness = 100
+# env_saturation = 100
+# env_tint = 0
+# env_hue = 30
+
 # Scenery (Lighting tab, "Fog, light and bloom" and "Clouds"): the game's own environment tables (fog, bloom, light,
 # clouds) changed when the game starts, the way palette mods change them. Percent of the game's own value; 100 leaves
 # it. A mod's palettes stay and these apply on top. Read at start: restart to apply.
