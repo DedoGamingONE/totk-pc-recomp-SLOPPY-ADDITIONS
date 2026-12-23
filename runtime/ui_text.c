@@ -907,6 +907,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_REALTIME_DESC] = "Steps the game by real time, so a slow frame does not slow the game down.",
     [UI_MENU_GARMENT_MOTION] = "Flowing garments",
     [UI_MENU_GARMENT_MOTION_DESC] = "Loose fabric folds as you move and reacts to wind, rain and water.",
+    [UI_MENU_CLOTH_LOOSE] = "Loose cloth",
+    [UI_MENU_CLOTH_LOOSE_DESC] = "Capes, hoods, scarves and skirts swing more from less movement, much like on Switch 2. At high values cloth can "
+                                 "pass through the body.",
     [UI_MENU_HIGHFPS_FIX] = "High frame rate fixes",
     [UI_MENU_HIGHFPS_FIX_DESC] = "Corrects physics that misbehave above 30 frames per second, and objects that stay see-through or invisible above 60.",
     [UI_MENU_CLIMB_FIX] = "Climbing speed fix",

@@ -37,6 +37,9 @@
 # Flowing garments (game 1.4.3). Softer drape, moving contacts, rain and immersion.
 # Applies immediately. Extra CPU work for loose clothing.
 # garment_motion = 0
+# Loose cloth, 0 to 100 (percent): capes, hoods, scarves and skirts swing more from less movement, much like in the
+# Switch 2 version. Hair and ZGW's body stay as they are. Applies at once. Not with garment_motion = 1.
+# cloth_loose = 0
 # Fix for physics that bounce at high frame rates.
 # highfps_fix = 1
 
