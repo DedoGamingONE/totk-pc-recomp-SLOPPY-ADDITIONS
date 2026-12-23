@@ -125,6 +125,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).
+- **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
+  piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
+  outfits or only the one you wear. Both are saved like a choice made in the shop.
+  ([guide](docs/inventory-plus.md#dye-your-outfit-from-the-menu))
 - **Detailed character shadows (ray tracing):** turn it on under *F1 › Graphics › Ray tracing*, and people get their own
   rays at full resolution: an arm, the hair or a fold of clothing now shades what lies right under it, instead of the
   game's blurry blocks. Works within 28 m of the camera and switches live, so you can compare. Off by default

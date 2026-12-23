@@ -164,6 +164,16 @@ static const char *name_of(const char *actor) {
     return NULL;
 }
 
+// Whether an actor pack has a member of a component, by the part of its path that names it. A SARC's names stand
+// between its header and the start of its data.
+static int pack_has(const uint8_t *pack, size_t n, const char *part) {
+    size_t len = strlen(part), end = n >= 16 ? u32le(pack + 12) : 0;
+    if (end > n) end = n;
+    for (size_t i = 0; i + len <= end; i++)
+        if (pack[i] == (uint8_t)part[0] && !memcmp(pack + i, part, len)) return 1;
+    return 0;
+}
+
 // The table of actor (an armour piece or one it upgrades), following $parent until every field is set or Default is
 // reached. 0 when the first table is missing.
 static int piece_read(const char *actor, ArmorPiece *pc) {
@@ -182,6 +192,7 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
             break;
         }
         found = 1;
+        if (!depth) pc->dyeable = pack_has(pack, n, "Component/ColorVariationParam/");
         uint8_t t;
         uint32_t v;
         if (!have_def && byml_get(&b, b.root, "BaseDefense", &t, &v) && (t == BY_INT || t == BY_UINT))
