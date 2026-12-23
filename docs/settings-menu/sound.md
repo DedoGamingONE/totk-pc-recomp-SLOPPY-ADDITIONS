@@ -10,18 +10,18 @@ This tab sits in the **System** group of the left rail; **F1** opens the menu.
 |---|---|---|---|---|
 | **Output** | | | | |
 | Volume | [`volume`](../settings.md#scheduling-and-host) | slider | 100 | Master volume (0 to 200 percent), applied live. |
-| Output device | [`audio_device`](../../totk.ini.example#L880) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
-| Speakers | [`audio_channels`](../../totk.ini.example#L876) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
-| Mute in the background | [`bg_mute`](../../totk.ini.example#L859) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
+| Output device | [`audio_device`](../../totk.ini.example#L883) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
+| Speakers | [`audio_channels`](../../totk.ini.example#L879) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
+| Mute in the background | [`bg_mute`](../../totk.ini.example#L862) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
 | **Mix** | | | | |
-| Music volume | [`volume_music`](../../totk.ini.example#L854) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
-| SFX volume | [`volume_sfx`](../../totk.ini.example#L855) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
-| Voice volume | [`volume_voice`](../../totk.ini.example#L856) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| Music volume | [`volume_music`](../../totk.ini.example#L857) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| SFX volume | [`volume_sfx`](../../totk.ini.example#L858) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
+| Voice volume | [`volume_voice`](../../totk.ini.example#L859) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
 | **Interface cues** | | | | |
-| Mute pickup chime | [`mute_pickup_chime`](../../totk.ini.example#L863) | on/off | 0 | Mute the item pickup chime (1 = muted): weapons, items and small keys. |
-| Mute talk cue | [`mute_talk_cue`](../../totk.ini.example#L865) | on/off | 0 | Mute the cue when you press A to talk to someone (1 = muted). |
-| Mute action cue | [`mute_action_cue`](../../totk.ini.example#L868) | on/off | 0 | Mute the cue of every other A-button action (1 = muted): open, examine, take, sit, pray and the rest. |
-| Mute dialogue clicks | [`mute_dialogue_cue`](../../totk.ini.example#L873) | on/off | 0 | Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply. |
+| Mute pickup chime | [`mute_pickup_chime`](../../totk.ini.example#L866) | on/off | 0 | Mute the item pickup chime (1 = muted): weapons, items and small keys. |
+| Mute talk cue | [`mute_talk_cue`](../../totk.ini.example#L868) | on/off | 0 | Mute the cue when you press A to talk to someone (1 = muted). |
+| Mute action cue | [`mute_action_cue`](../../totk.ini.example#L871) | on/off | 0 | Mute the cue of every other A-button action (1 = muted): open, examine, take, sit, pray and the rest. |
+| Mute dialogue clicks | [`mute_dialogue_cue`](../../totk.ini.example#L876) | on/off | 0 | Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply. |
 
 ---
 

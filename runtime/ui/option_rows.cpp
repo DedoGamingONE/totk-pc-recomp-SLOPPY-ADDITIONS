@@ -148,12 +148,19 @@ enum {
     ROW_ACT_MOVE_UP = 3,
     ROW_ACT_MOVE_DN = 4,
     ROW_ACT_COMMIT  = 5,
+    ROW_ACT_DRAG    = 6,   // the new menu's slider track: g_host.drag holds the place on it, 0..1
 };
 
 struct DescEntry {
     char body[UI_DESC_BYTES];
     const char *long_body;
     const char *cost_line;
+    char key[64];
+    char title[160];
+    char value[160];
+    char note[512];       // the row's own note, or why it is greyed out
+    char def_text[64];    // the default as the row would show it, "" while the row is at it
+    bool restart;         // read at start
 };
 
 struct DrawerState {
@@ -188,6 +195,7 @@ struct UiState {
     bool want_first_focus;
     bool claim_first_focus;
     char target_focus_key[64];
+    int settle_frames;   // frames left in which the row focused by target_focus_key is scrolled into view again
     char last_focused_key[64];
     bool repeat_fast;
 
@@ -267,6 +275,15 @@ static bool differs_from_start(const char *key) {
     return it->second != (now ? now : "");
 }
 
+int opt_restarts_due(void) {
+    int n = 0;
+    for (const auto &e : g_start_values) {
+        const char *now = cfg_value(e.first.c_str());
+        n += e.second != (now ? now : "");
+    }
+    return n;
+}
+
 // The -1 sentinels (a drawer or editor never closed or cancelled) cannot come from a designated initializer: that
 // would leave every other field unmentioned.
 static UiState g_ui = [] {
@@ -276,6 +293,43 @@ static UiState g_ui = [] {
     u.editor.cancel_frame = -1;
     return u;
 }();
+
+// ---- The new menu's rows (opt_host_begin): one line each, in a list ui/menu_dock.inc lays out from its own page plan.
+// The old pages' functions still make every row; a rule picks the ones wanted in this pass and may rename them.
+static struct {
+    bool on;               // between opt_host_begin and opt_host_end
+    OptRuleFn rule;
+    void *ctx;
+    const char *label;     // the name the rule gave the row being drawn
+    int flags;             // OPT_* of the row being drawn
+    bool more;             // the whole description shows, not its first sentence
+    float drag;
+    char reset_key[64];    // "Set back" in the description: this row goes to its default when it is next drawn
+    char drawn_first[64];
+    ImVec2 pop_at;         // where the choice list opens
+    bool pop_new;
+    float desc_h;
+} g_host;
+
+// True when the rule leaves this row out: nothing is drawn, and what was set aside for the row is dropped with it.
+static bool host_skips(const char *key) {
+    if (!g_host.on || g_cap.fn) return false;
+    g_host.label = nullptr;
+    g_host.flags = OPT_SHOW;
+    if (g_host.rule) g_host.flags = g_host.rule(g_host.ctx, key, &g_host.label);
+    if (g_host.flags) return false;
+    g_ui.disable_pending = false;
+    g_ui.disable_reason = nullptr;
+    g_ui.long_desc_pending = nullptr;
+    return true;
+}
+
+static bool host_text(void) {
+    const char *none = nullptr;
+    return !g_host.rule || g_host.rule(g_host.ctx, nullptr, &none) != OPT_SKIP;
+}
+
+bool opt_hosted(void) { return g_host.on && !g_cap.fn; }
 
 // ---- Persistence helpers ----
 
@@ -401,11 +455,12 @@ static void open_choice_drawer(const char *key, const char *const *values, const
     d.current = cur;
     d.pick_mode = pick_mode;
     d.open = true;
+    g_host.pop_new = g_host.on;
 }
 
 static void render_choice_drawer(void) {
     DrawerState &d = g_ui.drawer;
-    ImGui::TextUnformatted(menu_text(UI_MENU_CHOOSE));
+    if (!g_host.pop_at.x) ImGui::TextUnformatted(menu_text(UI_MENU_CHOOSE));
     for (int i = 0; i < d.count; i++) {
         ImGui::PushID(i);
         if (ImGui::Selectable(d.labels[i], i == d.current)) {
@@ -418,7 +473,10 @@ static void render_choice_drawer(void) {
             }
             d.open = false;
         }
-        if (i == d.current) ImGui::SetItemDefaultFocus();
+        if (i == d.current) {
+            ImGui::SetItemDefaultFocus();
+            if (g_host.pop_at.x && ImGui::IsWindowAppearing()) ImGui::SetScrollHereY(0.5f);
+        }
         ImGui::PopID();
     }
     if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
@@ -430,11 +488,12 @@ static void render_choice_drawer(void) {
 // ---- Two-pane container ----
 
 void opt_begin(const char *id, float scale) {
-    if (g_cap.fn) {
+    if (g_cap.fn || g_host.on) {
         g_cap.group[0] = 0;
         ImGui::PushID(id);
         return;
     }
+    g_host.pop_at = {};
     g_ui.scale = scale;
     g_ui.claim_first_focus = g_ui.want_first_focus;
     g_ui.want_first_focus = false;
@@ -483,7 +542,7 @@ void opt_begin(const char *id, float scale) {
 }
 
 void opt_end(void) {
-    if (g_cap.fn) {
+    if (g_cap.fn || g_host.on) {
         ImGui::PopID();
         return;
     }
@@ -559,17 +618,28 @@ struct RowDisplay {
     const char *sub_note;
     ImU32 swatch;    // the colour box of a colour row (opt_color_row), an ImGui 0xAABBGGRR colour
     bool has_swatch;
+    const char *def_text = nullptr;   // the default value as the row shows it
+    float frac = -1.0f;               // a slider's place between its ends, 0..1; below 0 none
+    int fold = 0;                     // a closed (1) or open (2) group of the new menu
 };
+
+static int draw_host_row(const char *key, const char *label, const char *desc, const RowDisplay &disp, bool movable,
+                         const char *disabled, const char *long_body);
 
 static void apply_focus_if_targeted(const char *id_key) {
     bool exact = g_ui.target_focus_key[0] && !strcmp(id_key, g_ui.target_focus_key);
+    // A page's first frame has no Jump to section row yet, so the rows move down in the next one: scroll once more then.
+    if (g_ui.settle_frames > 0 && !exact && ImGui::IsItemFocused()) {
+        g_ui.settle_frames--;
+        ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
+    }
     if (!g_ui.claim_first_focus && !exact) return;
     ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
     ImGui::SetNavCursorVisible(true);
     if (g_ui.claim_first_focus) ImGui::SetScrollY(0.0f);
     else ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
     g_ui.claim_first_focus = false;
-    if (exact) g_ui.target_focus_key[0] = 0;
+    if (exact) g_ui.target_focus_key[0] = 0, g_ui.settle_frames = 3;
 }
 
 // A row label left of its value, from x to max_x. Translations run longer than the English, and a label cut at the
@@ -612,8 +682,15 @@ static int draw_option_row(const char *key, const char *label, const char *desc,
     g_ui.disable_reason = nullptr;
     g_ui.long_desc_pending = nullptr;
     if (g_cap.fn) {
+        if (meta && !meta->live) differs_from_start(key);   // from here on "needs a restart" has a value to compare
         g_cap.fn(g_cap.ctx, key, label, desc, g_cap.group, disp.value, disabled);
         return ROW_ACT_NONE;
+    }
+    if (g_host.on) {
+        g_ui.disable_pending = disabled != nullptr;   // host_skips drops them with a row left out
+        if (host_skips(key)) return ROW_ACT_NONE;
+        g_ui.disable_pending = false;
+        return draw_host_row(key, g_host.label ? g_host.label : label, desc, disp, movable, disabled, long_body);
     }
     if (strcmp(key, "##sections")) section_row(key);
 
@@ -837,6 +914,7 @@ static char poll_typed_char(const char *allowed_extra) {
 
 static int draw_editable_row(const char *id, const char *label, const char *desc, const RowDisplay &idle_disp,
                              const char *allowed_extra, bool pad_opens_edit, char *out, size_t cap) {
+    if (host_skips(id)) return ROW_ACT_NONE;
     bool locked = g_ui.disable_pending || cfg_from_env(id) != 0;
     bool editing = g_ui.editor.active_id[0] != 0 && !strcmp(g_ui.editor.active_id, id);
     if (editing && locked) {
@@ -847,6 +925,7 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
     if (!editing) {
         int act = draw_option_row(id, label, desc, idle_disp, false);
         char ch = (!locked && !g_ui.drawer.open && ImGui::IsItemFocused()) ? poll_typed_char(allowed_extra) : 0;
+        if (g_host.on && (ch == 'x' || ch == 'X' || ch == 'y' || ch == 'h')) ch = 0;   // the menu's own keys there
         if (ch == ' ') ch = 0;   // Space is also the keyboard's press: it starts typing without a leading space
         bool open_now = ch != 0 || (act == ROW_ACT_PRESS &&
                                     (pad_opens_edit || !ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)));
@@ -904,6 +983,10 @@ void opt_group_text(const char *title) {
         snprintf(g_cap.group, sizeof g_cap.group, "%s", title);
         return;
     }
+    if (g_host.on) {
+        if (host_text()) opt_host_heading(title);
+        return;
+    }
     section_heading(title);
     ImGui::Dummy(ImVec2(0.0f, 6.0f * g_ui.scale));
     ImGui::PushTextWrapPos(0.0f);
@@ -917,6 +1000,22 @@ void opt_text(UiTextId text, bool warn) {
 
 void opt_text_str(const char *text, bool warn) {
     if (g_cap.fn) return;
+    if (g_host.on) {
+        if (!host_text()) return;
+        const float pad = 18.0f * g_ui.scale;
+        ImGui::Dummy(ImVec2(0.0f, 2.0f * g_ui.scale));
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + pad);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - pad);
+        ImGui::SetWindowFontScale(0.88f);
+        ImGui::PushStyleColor(ImGuiCol_Text, warn ? query_row_theme().warn_col
+                                                  : ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+        ImGui::TextUnformatted(text);
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0.0f, 4.0f * g_ui.scale));
+        return;
+    }
     ImGui::PushTextWrapPos(0.0f);
     if (warn) ImGui::TextColored(query_row_theme().warn_col, "%s", text);
     else ImGui::TextUnformatted(text);
@@ -924,11 +1023,17 @@ void opt_text_str(const char *text, bool warn) {
 }
 
 bool opt_toggle(const char *key, UiTextId label, UiTextId desc, bool inverted) {
+    if (host_skips(key)) return false;
     const CfgMeta *meta = cfg_meta(key);
     bool cur_set = cfg_bool(key) != 0;
     bool def_set = meta && strcmp(meta->def, "0") != 0;
     bool shown_on = cur_set != inverted;
     RowDisplay disp = {menu_text(shown_on ? UI_MENU_ON : UI_MENU_OFF), cur_set == def_set, false, nullptr};
+    disp.def_text = menu_text(def_set != inverted ? UI_MENU_ON : UI_MENU_OFF);
+    if (g_host.on && (g_host.flags & OPT_SHOWN_HIDDEN)) {   // a "Hide ..." switch, named after the thing it hides
+        disp.value = opt_host_word(cur_set ? 1 : 0);
+        disp.def_text = opt_host_word(def_set ? 1 : 0);
+    }
     if (!draw_catalog_row(key, label, desc, disp)) return false;
     write_cfg_value(key, cur_set ? "0" : "1");
     return true;
@@ -952,6 +1057,7 @@ bool opt_toggle_text(const char *id, const char *label, const char *desc, bool o
 
 static bool draw_choice_common(const char *key, const char *label, const char *desc, const char *const *values,
                                const char *const *names, int n, int cur, const char *note) {
+    if (host_skips(key)) return false;
     const CfgMeta *meta = cfg_meta(key);
     const char *live_val = cfg_value(key);
     if (cur < 0) {
@@ -975,6 +1081,7 @@ static bool draw_choice_common(const char *key, const char *label, const char *d
     const bool listed = !g_cap.fn && g_ui.drawer.changed_key[0] && !strcmp(g_ui.drawer.changed_key, key);
     if (listed) g_ui.drawer.changed_key[0] = 0;
     RowDisplay disp = {cur >= 0 ? names[cur] : live_val, cur == def_idx, true, note};
+    if (def_idx >= 0) disp.def_text = names[def_idx];
     int act = draw_option_row(key, label, desc, disp, false);
     if (listed) return true;
     if (n <= 0 || act == ROW_ACT_NONE) return false;
@@ -1021,6 +1128,7 @@ bool opt_choice_text(const char *id, const char *label, const char *const *value
 
 bool opt_choice(const char *key, UiTextId label, const UiTextId *names, int n, UiTextId desc, const char *note) {
     enum { MAX_ITEMS = 32 };
+    if (host_skips(key)) return false;
     const CfgMeta *meta = cfg_meta(key);
     const char *values[MAX_ITEMS];
     const char *labels[MAX_ITEMS];
@@ -1041,6 +1149,7 @@ bool opt_choice(const char *key, UiTextId label, const UiTextId *names, int n, U
 
 bool opt_pick_text(const char *id, const char *label, const char *const *names, int n, int *cur, const char *desc,
                    const char *note) {
+    if (host_skips(id)) return false;
     if (!g_cap.fn && g_ui.drawer.picked_key[0] && !strcmp(g_ui.drawer.picked_key, id)) {
         g_ui.drawer.picked_key[0] = 0;
         *cur = g_ui.drawer.picked_index;
@@ -1093,6 +1202,7 @@ bool opt_color_row(const char *id, UiTextId label, UiTextId desc, ImU32 cur, cha
 
 bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId desc, float step, const char *fmt,
                 const char *note, const char *fallback) {
+    if (host_skips(key)) return false;
     const char *raw = cfg_get(key);
     const char *src_key = (fallback && !(raw && *raw)) ? fallback : key;
     const CfgMeta *meta = cfg_meta(src_key);
@@ -1103,6 +1213,10 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
     char shown[48];
     snprintf(shown, sizeof shown, fmt, cur_val);
     RowDisplay disp = {shown, fabs(cur_val - def_val) < step * 0.01, true, note};
+    char def_shown[48];
+    snprintf(def_shown, sizeof def_shown, fmt, def_val);
+    disp.def_text = def_shown;
+    disp.frac = (float)((cur_val - lo) / (hi - lo));
 
     char typed[24];
     int act = draw_editable_row(key, menu_text(label), menu_text(desc), disp, lo < 0.0f ? ".-" : ".", false, typed,
@@ -1117,6 +1231,9 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
         if (next_val < lo) next_val = lo;
         if (next_val > hi) next_val = hi;
         if (step >= 1.0f) next_val = round(next_val);
+    } else if (act == ROW_ACT_DRAG) {
+        next_val = lo + round((hi - lo) * g_host.drag / step) * step;
+        if (next_val > hi) next_val = hi;
     } else {
         int mult = (g_ui.repeat_fast && (hi - lo) > 40.0f * step) ? 10 : 1;
         next_val = round(cur_val / step) * step + (act == ROW_ACT_PRESS ? step : act * step * mult);
@@ -1140,7 +1257,9 @@ bool opt_slider_text(const char *id, const char *label, float *val, float def_va
     double cur_val = *val;
     char shown[48];
     snprintf(shown, sizeof shown, fmt, cur_val);
+    if (host_skips(id)) return false;
     RowDisplay disp = {shown, fabs(cur_val - def_val) < step * 0.25, true, note};
+    disp.frac = (float)((cur_val - lo) / (hi - lo));
 
     char typed[24];
     int act = draw_editable_row(id, label, desc, disp, lo < 0.0f ? ".-" : ".", false, typed, sizeof typed);
@@ -1154,6 +1273,9 @@ bool opt_slider_text(const char *id, const char *label, float *val, float def_va
         if (next_val < lo) next_val = lo;
         if (next_val > hi) next_val = hi;
         if (step >= 1.0f) next_val = round(next_val);
+    } else if (act == ROW_ACT_DRAG) {
+        next_val = lo + round((hi - lo) * g_host.drag / step) * step;
+        if (next_val > hi) next_val = hi;
     } else {
         int mult = (g_ui.repeat_fast && (hi - lo) > 40.0f * step) ? 10 : 1;
         next_val = round(cur_val / step) * step + (act == ROW_ACT_PRESS ? step : act * step * mult);
@@ -1169,6 +1291,7 @@ bool opt_slider_text(const char *id, const char *label, float *val, float def_va
 
 bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float cur, UiTextId desc, float step,
                      const char *fmt, const char *word, const char *word_text) {
+    if (host_skips(key)) return false;
     const char *raw = cfg_get(key);
     bool is_word = word && *word && raw && !strcasecmp(raw, word);
     double cur_val = is_word ? hi : (cur >= 0.0f ? cur : cfg_double(key));
@@ -1179,12 +1302,18 @@ bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float 
     if (is_word) snprintf(shown, sizeof shown, "%s", (word_text && *word_text) ? word_text : word);
     else snprintf(shown, sizeof shown, fmt, cur_val);
     RowDisplay disp = {shown, !is_word && fabs(cur_val - def_val) < step * 0.01, true, nullptr};
+    char def_shown[48];
+    snprintf(def_shown, sizeof def_shown, fmt, def_val);
+    disp.def_text = def_shown;
+    disp.frac = (float)((cur_val - lo) / (hi - lo));
 
     int act = draw_catalog_row(key, label, desc, disp);
     if (act == ROW_ACT_NONE) return false;
 
     int mult = (g_ui.repeat_fast && (hi - lo) > 40.0f * step) ? 10 : 1;
-    double next_val = round(cur_val / step) * step + (act == ROW_ACT_PRESS ? step : act * step * mult);
+    double next_val = act == ROW_ACT_DRAG
+                          ? lo + round((hi - lo) * g_host.drag / step) * step
+                          : round(cur_val / step) * step + (act == ROW_ACT_PRESS ? step : act * step * mult);
     if (act == ROW_ACT_PRESS && next_val > hi + step * 0.01) next_val = lo;
     if (next_val < lo) next_val = lo;
     if (next_val > hi) next_val = hi;
@@ -1227,6 +1356,7 @@ static void compute_bind_grid(float origin_x, float total_w, float col_x[3], flo
 }
 
 void opt_bind_header(UiTextId c0, UiTextId c1, UiTextId c2) {
+    if (g_host.on && !g_cap.fn && !host_text()) return;
     ImVec2 pos = ImGui::GetCursorScreenPos();
     float total_w = ImGui::GetContentRegionAvail().x;
     float col_x[3], col_w;
@@ -1255,6 +1385,7 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
     {
         char cell_key[96];
         snprintf(cell_key, sizeof cell_key, "%s#0", key);
+        if (host_skips(cell_key)) return -1;
         section_row(cell_key);
     }
     const RowTheme theme = query_row_theme();
@@ -1324,4 +1455,338 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
     ImGui::Dummy(ImVec2(total_w, row_h));
     ImGui::PopID();
     return outcome;
+}
+
+// ---- The new menu's one-line rows, groups and description ----
+
+static const char *g_words[7] = {"Shown", "Hidden", "More", "Less", "Set back", "Default: %s", ""};
+
+void opt_host_words(const char *shown, const char *hidden, const char *more, const char *less, const char *set_back,
+                    const char *def_is, const char *restart) {
+    const char *in[7] = {shown, hidden, more, less, set_back, def_is, restart};
+    for (int i = 0; i < 7; i++) g_words[i] = in[i];
+}
+
+const char *opt_host_word(int hidden) { return g_words[hidden ? 1 : 0]; }
+
+void opt_host_begin(const char *id, float scale, ImVec2 size) {
+    g_ui.scale = scale;
+    g_ui.claim_first_focus = g_ui.want_first_focus;
+    g_ui.want_first_focus = false;
+    if (g_ui.claim_first_focus) ImGui::NavMoveRequestCancel();
+    g_ui.desc_hover = {};
+    g_ui.desc_focus = {};
+    g_ui.desc_first = {};
+    if (strcmp(g_ui.desc_page, id)) {
+        g_ui.desc_visible = {};
+        g_host.more = false;
+        snprintf(g_ui.desc_page, sizeof g_ui.desc_page, "%s", id);
+    }
+    ImGui::PushID(id);
+    ImGui::BeginChild("##rows", size, ImGuiChildFlags_NavFlattened);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
+    g_sec_now = {};
+    g_sec_want_key = false;
+    g_host.on = true;
+    g_host.rule = nullptr;
+}
+
+void opt_host_rule(OptRuleFn rule, void *ctx) {
+    g_host.rule = rule;
+    g_host.ctx = ctx;
+}
+
+void opt_host_end(void) {
+    g_host.on = false;
+    g_host.rule = nullptr;
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
+    ImGui::PopID();
+    char was[64];
+    snprintf(was, sizeof was, "%s", g_ui.desc_visible.key);
+    if (g_ui.desc_hover.key[0]) g_ui.desc_visible = g_ui.desc_hover;
+    else if (g_ui.desc_focus.key[0]) g_ui.desc_visible = g_ui.desc_focus;
+    else if (!g_ui.desc_visible.key[0] || g_ui.desc_follow_first) g_ui.desc_visible = g_ui.desc_first;
+    g_ui.desc_follow_first = false;
+    if (strcmp(was, g_ui.desc_visible.key)) g_host.more = false;   // another row: one sentence again
+}
+
+void opt_host_heading(const char *title) {
+    const float u = 1.5f * g_ui.scale;
+    const bool top = ImGui::GetCursorPosY() < 2.0f * u;
+    ImGui::Dummy(ImVec2(0.0f, (top ? 6.0f : 16.0f) * u));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 12.0f * u);
+    ImGui::SetWindowFontScale(0.82f);
+    ImGui::TextDisabled("%s", title);
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Dummy(ImVec2(0.0f, 4.0f * u));
+}
+
+bool opt_host_fold(const char *id, const char *title, const char *note, bool open) {
+    RowDisplay disp = {note, true, false, nullptr};
+    disp.fold = open ? 2 : 1;
+    int act = draw_host_row(id, title, "", disp, false, nullptr, nullptr);
+    return act == ROW_ACT_PRESS || (act == ROW_ACT_NEXT && !open) || (act == ROW_ACT_PREV && open);
+}
+
+static void host_desc(DescEntry &d, const char *key, const char *label, const char *desc, const RowDisplay &disp,
+                      const CfgMeta *meta, const char *disabled, const char *long_body, bool changed) {
+    snprintf(d.body, sizeof d.body, "%s", desc ? desc : "");
+    d.long_body = long_body;
+    d.cost_line = gfx_cost_note(key);
+    snprintf(d.key, sizeof d.key, "%s", key);
+    snprintf(d.title, sizeof d.title, "%s", label);
+    snprintf(d.value, sizeof d.value, "%s", disp.value ? disp.value : "");
+    if (disabled) snprintf(d.note, sizeof d.note, "%s", disabled);
+    else if (cfg_from_env(key)) snprintf(d.note, sizeof d.note, "%s %s", menu_text(UI_MENU_SET_BY_ENV), key);
+    else snprintf(d.note, sizeof d.note, "%s", disp.sub_note ? disp.sub_note : "");
+    snprintf(d.def_text, sizeof d.def_text, "%s", !changed ? "" : disp.def_text ? disp.def_text : meta->def);
+    d.restart = meta && !meta->live && !disabled;
+}
+
+// One line: the name, and the value at the right. Only the row under the cursor or the mouse carries the arrows and a
+// slider's track, a gold dot marks a setting the player changed, and everything else is in the description.
+static int draw_host_row(const char *key, const char *label, const char *desc, const RowDisplay &disp, bool movable,
+                         const char *disabled, const char *long_body) {
+    const CfgMeta *meta = cfg_meta(key);
+    const bool locked = disabled != nullptr || cfg_from_env(key) != 0;
+    const float u = 1.5f * g_ui.scale, fs = ImGui::GetFontSize();
+    const float row_w = ImGui::GetContentRegionAvail().x, row_h = floorf(38.0f * u);
+    const ImVec2 pos = ImGui::GetCursorScreenPos(), br(pos.x + row_w, pos.y + row_h);
+
+    ImGui::PushID(key);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    bool pressed = ImGui::InvisibleButton("##opt_row", ImVec2(row_w, row_h), ImGuiButtonFlags_EnableNav);
+    ImGui::PopStyleColor();
+    const ImGuiID row_id = ImGui::GetItemID();
+    const bool held = ImGui::IsItemActive();
+    apply_focus_if_targeted(key);
+    const bool nav_here = ImGui::IsItemFocused();
+    if (nav_here) snprintf(g_ui.last_focused_key, sizeof g_ui.last_focused_key, "%s", key);
+    const bool hovered = ImGui::IsItemHovered();
+    const bool focused = nav_here && ImGui::GetCurrentContext()->NavCursorVisible;
+    const bool changed = meta && !disp.is_default && !locked;
+    // a list opened from this row keeps the row lit, as its own cursor is in the list
+    const bool lit = focused || (g_ui.drawer.open && !strcmp(g_ui.drawer.key, key));
+
+    int action = (pressed && !locked) ? ROW_ACT_PRESS : ROW_ACT_NONE;
+    g_ui.repeat_fast = false;
+    const bool typing = g_ui.editor.active_id[0] != 0;
+    if (focused) {
+        static const ImGuiKey mine[] = {ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight, ImGuiKey_LeftArrow,
+                                        ImGuiKey_RightArrow, ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadFaceUp};
+        for (ImGuiKey k : mine) ImGui::SetKeyOwner(k, row_id);
+        for (int i = 0; i < 4; i++)
+            if (ImGui::GetKeyData(mine[i])->DownDuration > 1.0f) g_ui.repeat_fast = true;
+        if (!locked) {
+            if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft) || ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
+                action = ROW_ACT_PREV;
+            if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight) || ImGui::IsKeyPressed(ImGuiKey_RightArrow))
+                action = ROW_ACT_NEXT;
+        }
+        const bool face_x = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false);
+        const bool face_y = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false);
+        if (movable) {
+            const bool ctrl = ImGui::GetIO().KeyCtrl;
+            if (face_y || (ctrl && ImGui::IsKeyPressed(ImGuiKey_UpArrow))) action = ROW_ACT_MOVE_UP;
+            if (face_x || (ctrl && ImGui::IsKeyPressed(ImGuiKey_DownArrow))) action = ROW_ACT_MOVE_DN;
+        } else if (!typing) {
+            if (face_y || ImGui::IsKeyPressed(ImGuiKey_Y, false)) {   // the library also reads this button as a press
+                g_host.more = !g_host.more;
+                action = ROW_ACT_NONE;
+            }
+            if (face_x || ImGui::IsKeyPressed(ImGuiKey_X, false)) {
+                action = ROW_ACT_NONE;
+                if (changed) snprintf(g_host.reset_key, sizeof g_host.reset_key, "%s", key);
+            }
+        }
+    }
+    if (g_host.reset_key[0] && !strcmp(g_host.reset_key, key)) {
+        g_host.reset_key[0] = 0;
+        if (changed) {
+            write_cfg_value(key, "");
+            snprintf(g_ui.drawer.changed_key, sizeof g_ui.drawer.changed_key, "%s", key);   // its page's change handler runs
+        }
+        action = ROW_ACT_NONE;
+    }
+
+    if (focused) host_desc(g_ui.desc_focus, key, label, desc, disp, meta, disabled, long_body, changed);
+    if (hovered) host_desc(g_ui.desc_hover, key, label, desc, disp, meta, disabled, long_body, changed);
+    if (!g_ui.desc_first.key[0]) host_desc(g_ui.desc_first, key, label, desc, disp, meta, disabled, long_body, changed);
+
+    const RowTheme theme = query_row_theme();
+    const ImGuiStyle &st = ImGui::GetStyle();
+    const ImU32 fg = ImGui::GetColorU32(st.Colors[ImGuiCol_Text]), quiet = ImGui::GetColorU32(st.Colors[ImGuiCol_TextDisabled]);
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImFont *font = ImGui::GetFont();
+    const float rad = 6.0f * u, mid = pos.y + row_h * 0.5f, ty = floorf(mid - fs * 0.5f);
+    if (lit) dl->AddRectFilled(pos, br, ImGui::GetColorU32(st.Colors[ImGuiCol_TabSelected]), rad);
+    else if (hovered) dl->AddRectFilled(pos, br, theme.fill_hover, rad);
+    if (changed) dl->AddCircleFilled(ImVec2(pos.x + 5.0f * u, mid), 2.6f * u, ImGui::GetColorU32(st.Colors[ImGuiCol_TabSelectedOverline]));
+
+    float right = br.x - 4.0f * u;
+    const float slot = 24.0f * u, aw = 7.0f * u;
+    const bool arrows = disp.show_stepper && disp.value[0] && !locked;
+    const bool live = (lit || hovered) && !locked;
+    auto arrow = [&](float cx, int dir) {
+        const float d = dir * aw * 0.5f;
+        dl->AddTriangleFilled(ImVec2(cx + d, mid), ImVec2(cx - d, mid - aw * 0.72f), ImVec2(cx - d, mid + aw * 0.72f), fg);
+    };
+    const float mx = ImGui::GetIO().MousePos.x;
+    if (disp.fold) {
+        const float cx = right - slot * 0.5f, d = disp.fold == 1 ? aw * 0.5f : -aw * 0.5f;
+        dl->AddTriangleFilled(ImVec2(cx, mid + d), ImVec2(cx - aw * 0.72f, mid - d), ImVec2(cx + aw * 0.72f, mid - d), lit ? fg : quiet);
+    } else if (arrows && live) {
+        arrow(right - slot * 0.5f, 1);
+        if (pressed && mx >= right - slot) action = ROW_ACT_NEXT;
+    }
+    if (movable && live) {   // the load order: one arrow up, one down
+        const float cx = right - slot * 0.5f, dy = 3.0f * u;
+        dl->AddTriangleFilled(ImVec2(cx, mid - dy - aw * 0.8f), ImVec2(cx - aw * 0.6f, mid - dy), ImVec2(cx + aw * 0.6f, mid - dy), fg);
+        dl->AddTriangleFilled(ImVec2(cx, mid + dy + aw * 0.8f), ImVec2(cx - aw * 0.6f, mid + dy), ImVec2(cx + aw * 0.6f, mid + dy), fg);
+        if (pressed && mx >= right - slot) action = ImGui::GetIO().MousePos.y < mid ? ROW_ACT_MOVE_UP : ROW_ACT_MOVE_DN;
+    }
+    right -= slot;
+    if (disp.has_swatch) {
+        const float sw = 18.0f * u;
+        dl->AddRectFilled(ImVec2(right - sw, mid - sw * 0.5f), ImVec2(right, mid + sw * 0.5f), disp.swatch, 3.0f * u);
+        dl->AddRect(ImVec2(right - sw, mid - sw * 0.5f), ImVec2(right, mid + sw * 0.5f), theme.stroke_idle, 3.0f * u);
+        right -= sw + 8.0f * u;
+    }
+    const float left = pos.x + (g_host.flags & OPT_INDENT ? 30.0f : 12.0f) * u;
+    const ImU32 off = lit ? (fg & 0x00FFFFFFu) | 0xA0000000u : theme.disabled_fg;   // readable on the cursor's colour too
+    if (disp.value[0]) {
+        const float room = (right - left) * 0.62f, rest = right - left - ImGui::CalcTextSize(label).x - 20.0f * u;
+        const float vw = fminf(ImGui::CalcTextSize(disp.value).x, fmaxf(room, rest));
+        const ImU32 vcol = locked ? off : lit || changed ? fg : quiet;
+        draw_fitted_label(dl, font, fs, right - vw, ty, right + 1.0f, vcol, disp.value);
+        right -= vw;
+        if (arrows && live) {
+            arrow(right - slot * 0.5f, -1);
+            if (pressed && mx >= right - slot && mx < right) action = ROW_ACT_PREV;
+        }
+        if (arrows) right -= slot;
+        if (disp.frac >= 0.0f && live) {   // a slider's track: click or drag on it
+            const float w = 64.0f * u, x0 = right - 4.0f * u - w, h = 2.0f * u, f = disp.frac > 1.0f ? 1.0f : disp.frac;
+            dl->AddRectFilled(ImVec2(x0, mid - h), ImVec2(x0 + w, mid + h), (fg & 0x00FFFFFFu) | 0x40000000u, h);
+            dl->AddRectFilled(ImVec2(x0, mid - h), ImVec2(x0 + w * f, mid + h), fg, h);
+            static ImGuiID dragging;
+            const bool over = mx >= x0 - 6.0f * u && mx <= x0 + w + 6.0f * u;
+            if (ImGui::IsMouseClicked(0) && hovered && over) dragging = row_id;
+            if (dragging == row_id) {
+                if (held) {
+                    g_host.drag = (mx - x0) / w;
+                    g_host.drag = g_host.drag < 0.0f ? 0.0f : g_host.drag > 1.0f ? 1.0f : g_host.drag;
+                    action = ROW_ACT_DRAG;
+                } else {
+                    dragging = 0;
+                    action = ROW_ACT_NONE;
+                }
+            }
+            right = x0;
+        }
+    }
+    draw_fitted_label(dl, font, fs, left, ty, right - 8.0f * u, locked ? off : disp.fold && !lit ? quiet : fg, label);
+    if (lit) g_host.pop_at = ImVec2(ImGui::GetWindowPos().x + ImGui::GetWindowWidth(), pos.y);
+    ImGui::PopID();
+    return locked ? ROW_ACT_NONE : action;
+}
+
+float opt_host_desc_height(void) { return (g_host.more ? 300.0f : 118.0f) * 1.5f * g_ui.scale; }
+
+// Where a text's first sentence ends: a full stop before a space and a capital or digit, or a line break.
+static const char *first_sentence(const char *t) {
+    for (const char *p = t; *p; p++) {
+        if (*p == '\n') return p;
+        if (!strncmp(p, "\xE3\x80\x82", 3)) return p[3] ? p + 3 : p + strlen(p);   // the Chinese and Japanese full stop
+        if ((*p == '.' || *p == '!' || *p == '?') && p[1] == ' ' && p - t > 12 && !(p[2] >= 'a' && p[2] <= 'z'))
+            return p + 1;
+    }
+    return t + strlen(t);
+}
+
+void opt_host_desc(ImVec2 size) {
+    const DescEntry &d = g_ui.desc_visible;
+    const float u = 1.5f * g_ui.scale;
+    const RowTheme theme = query_row_theme();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f * u, 10.0f * u));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(14.0f * u, 5.0f * u));
+    ImGui::BeginChild("##desc", size, ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNav);
+    const ImVec2 at = ImGui::GetWindowPos();
+    ImGui::GetWindowDrawList()->AddLine(at, ImVec2(at.x + size.x - 12.0f * u, at.y), theme.stroke_idle, 1.0f);
+    ImGui::SetWindowFontScale(0.9f);
+    ImGui::PushTextWrapPos(0.0f);
+    const char *text = d.body, *end = first_sentence(text), *rest = end;
+    while (*rest == ' ' || *rest == '\n') rest++;
+    const bool has_more = *rest || d.long_body || d.cost_line;
+    if (d.long_body && g_host.more) {
+        ImGui::TextUnformatted(d.long_body);
+    } else {
+        ImGui::TextUnformatted(text, end);
+        if (g_host.more && *rest) ImGui::TextUnformatted(rest);
+        if (g_host.more && d.cost_line) ImGui::TextDisabled("%s", d.cost_line);
+    }
+    if (d.note[0]) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(theme.badge_fg), "%s", d.note);
+    ImGui::PopTextWrapPos();
+    // the quiet last line: the default and how to get back to it, the restart, and the rest of the text
+    bool any = false;
+    auto link = [&](const char *label) {
+        if (any) ImGui::SameLine();
+        any = true;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_Text]);
+        ImGui::TextUnformatted(label);
+        ImGui::PopStyleColor();
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(a.x, b.y), b, ImGui::GetColorU32(ImGuiCol_TextDisabled), 1.0f);
+        if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        return ImGui::IsItemClicked();
+    };
+    if (d.def_text[0]) {
+        ImGui::TextDisabled(g_words[5], d.def_text);
+        any = true;
+        if (link(g_words[4])) snprintf(g_host.reset_key, sizeof g_host.reset_key, "%s", d.key);
+    }
+    if (d.restart) {
+        if (any) ImGui::SameLine();
+        any = true;
+        ImGui::TextDisabled("%s", g_words[6]);
+    }
+    if (has_more && link(g_words[g_host.more ? 3 : 2])) g_host.more = !g_host.more;
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+}
+
+void opt_host_choices(void) {
+    DrawerState &d = g_ui.drawer;
+    if (!d.open) return;
+    if (g_host.pop_new) {
+        ImGui::OpenPopup("##choices");
+        g_host.pop_new = false;
+    }
+    const float u = 1.5f * g_ui.scale, line = ImGui::GetTextLineHeight() + 12.0f * u;
+    const ImVec2 disp = ImGui::GetIO().DisplaySize;
+    float w = 180.0f * u;
+    for (int i = 0; i < d.count; i++) w = fmaxf(w, ImGui::CalcTextSize(d.labels[i]).x + 48.0f * u);
+    const float h = fminf(line * d.count + 20.0f * u, disp.y * 0.72f);
+    float y = g_host.pop_at.y - 8.0f * u - fminf(line * d.current, h * 0.5f);
+    y = fmaxf(64.0f * u, fminf(y, disp.y - h - 52.0f * u));
+    ImGui::SetNextWindowPos(ImVec2(fminf(g_host.pop_at.x + 8.0f * u, disp.x - w - 8.0f * u), y), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f * u, 10.0f * u));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f * u, 12.0f * u));
+    if (ImGui::BeginPopup("##choices", ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
+        render_choice_drawer();
+        if (!d.open) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    } else {   // Esc, B or a click beside it closed the list
+        d.open = false;
+        d.close_frame = ImGui::GetFrameCount();
+    }
+    ImGui::PopStyleVar(2);
+}
+
+void opt_host_current(const char **name, const char **value) {
+    *name = g_ui.desc_visible.title;
+    *value = g_ui.desc_visible.value;
 }

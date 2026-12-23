@@ -793,6 +793,9 @@
 # menu_bg_fit = cover
 # menu_bg_dim = 40
 # menu_bg_blur = 0
+# How the settings menu is laid out: new (tabs along the top, the game in view beside the settings) or classic (all pages
+# in one list down the left). Applies at once.
+# menu_layout = new
 # Settings menu colour palette: default (black pyramid: charcoal stone on royal blue with gold accents), zonai (deep
 # slate with emerald and gold), sheikah (midnight navy with cyan and amber), blood_moon (obsidian with crimson and warm
 # ivory), light (warm parchment with dark ink), rk (the Ryan Keijzer channel logo: outline black and hair brown

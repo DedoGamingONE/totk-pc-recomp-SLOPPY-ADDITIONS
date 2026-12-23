@@ -13,6 +13,7 @@
 #include <atomic>
 #include <algorithm>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include <limits.h>
 #include <math.h>
@@ -223,6 +224,7 @@ static const struct { int bit; ImGuiKey key; } pad_keys[] = {
     {B_Y, ImGuiKey_GamepadFaceLeft}, {B_L, ImGuiKey_GamepadL1}, {B_R, ImGuiKey_GamepadR1},
     {B_ZL, ImGuiKey_GamepadL2}, {B_ZR, ImGuiKey_GamepadR2}, {B_LEFT, ImGuiKey_GamepadDpadLeft},
     {B_UP, ImGuiKey_GamepadDpadUp}, {B_RIGHT, ImGuiKey_GamepadDpadRight}, {B_DOWN, ImGuiKey_GamepadDpadDown},
+    {B_STICK_R, ImGuiKey_GamepadR3},
 };
 static uint64_t pad_prev;   // buttons at the last frame; a button held when the menu opened counts once released
 static int stick_dir = -1;  // the D-pad button the left stick holds, -1 none
@@ -862,6 +864,28 @@ static void test_parse(void) {
                (unsigned long long)g_test.at, (unsigned long long)g_test.per_page, g_test.n_sets);
 }
 
+// MENU_KEY=<key name> in TOTK_MENU_TEST_SET: a key or button of the menu (ImGui::GetKeyName, "DownArrow", "GamepadFaceLeft")
+// tapped, or held with a + before the name until the same name comes with a -. MENU_PAGE=<number>: that page of the menu.
+struct TestKey { ImGuiKey key; int down, up; };   // up: released again in the next frame
+static std::vector<TestKey> g_test_keys;
+static int g_test_page = -1;
+
+static void test_key(const char *v) {
+    const char mode = *v == '+' || *v == '-' ? *v++ : 0;
+    for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; k++)
+        if (!strcmp(ImGui::GetKeyName((ImGuiKey)k), v)) g_test_keys.push_back({(ImGuiKey)k, mode != '-', !mode});
+}
+
+static void test_keys_frame(ImGuiIO &io) {
+    std::vector<TestKey> later;
+    for (const TestKey &k : g_test_keys) {
+        io.AddKeyEvent(k.key, k.down != 0);
+        if (k.key >= ImGuiKey_GamepadStart && k.key <= ImGuiKey_GamepadRStickDown) io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+        if (k.up) later.push_back({k.key, 0, 0});
+    }
+    g_test_keys = later;
+}
+
 static int g_prof_shot_req;
 static char g_prof_shot_path[512];
 
@@ -915,6 +939,8 @@ static void test_apply_sets(uint64_t frame) {
                 menu_event_mouse_pos(x * ImGui::GetIO().DisplaySize.x, y * ImGui::GetIO().DisplaySize.y);
             else menu_event_mouse_button(0, !strcmp(t.value, "down"));
         }
+        else if (!strcmp(t.key, "TOTK_MENU_KEY")) test_key(t.value);
+        else if (!strcmp(t.key, "TOTK_MENU_PAGE")) g_test_page = atoi(t.value);
         else if (!strcmp(t.key, "TOTK_PROF_PIN")) menu_prof_pin_baseline();
         else if (!strcmp(t.key, "TOTK_PROF_CSV")) menu_prof_export_csv();
         else if (!strcmp(t.key, "TOTK_PROF_SHOT")) {
@@ -1460,12 +1486,21 @@ static void __attribute__((unused)) rows_color(void) {
 }
 
 static void go_to(int tab, const char *key);
+
+// A page's confirmation opens at the level of the menu's window, where it is drawn (BeginPopupModal looks it up there).
+// The new menu draws the pages inside its list, so it opens what they asked for afterwards (layout_dock).
+static const char *g_ask_popup;
+static void ask_popup(const char *id) {
+    if (opt_hosted()) g_ask_popup = id;
+    else ImGui::OpenPopup(id);
+}
+static bool dock_on(void) { return strcmp(cfg_value("TOTK_MENU_LAYOUT"), "classic") != 0; }
 static void hotkey_summary(const char *pad_setting, const char *key_setting, char *out, size_t cap);
 
 // A row that opens another page on one of its rows, with the value it has there: the setting has one editor and the
 // pages it matters on show it (Display shows the frame rate limit that Performance owns).
 static void link_row(const char *id, UiTextId label, UiTextId desc, const char *value, int tab, const char *key) {
-    if (opt_capturing()) return;   // left out of the search index: the row it opens is listed itself
+    if (opt_capturing() || opt_hosted()) return;   // left out of the search index and of the new menu: the row it opens is listed itself
     char v[96];
     snprintf(v, sizeof v, "%s \xE2\x80\xBA", value);   // U+203A: the row goes somewhere
     if (opt_text_row(id, menu_text(label), v, nullptr, menu_text(desc), false) == 2) go_to(tab, key);
@@ -2681,7 +2716,7 @@ static void row_menu_font(void) {
     static double next_list;
     int frame = ImGui::GetFrameCount();
     double now = ImGui::GetTime();
-    if (frame != last_frame + 1 || now >= next_list) {
+    if ((frame != last_frame && frame != last_frame + 1) || now >= next_list) {
         count = menu_font_list(files, MAX_MENU_FONTS);
         next_list = now + 1.0;
     }
@@ -2779,6 +2814,11 @@ static void tab_general(float scale) {
                                           UI_MENU_THEME_BLOOD_MOON, UI_MENU_THEME_LIGHT, UI_MENU_THEME_RK,
                                           UI_MENU_THEME_CUSTOM};
         opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 7, UI_MENU_THEME_DESC);
+        // English until the new layout stays (ui/menu_dock.inc)
+        static const char *const layouts[] = {"new", "classic"}, *const layout_names[] = {"New", "Old"};
+        opt_choice_text("TOTK_MENU_LAYOUT", "Menu layout", layouts, layout_names, 2,
+                        "New: tabs along the top and the game in view beside the settings. Old: the menu as it was, "
+                        "with every page in one list on the left.");
     }
     {
         static char files[MENU_BG_MAX_FILES][128];
@@ -2832,7 +2872,7 @@ static void tab_general(float scale) {
     opt_end();
     if (install) {
         restart_update = true;
-        ImGui::OpenPopup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
+        ask_popup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
     }
 }
 
@@ -2907,7 +2947,7 @@ static void row_audio_device(void) {
     static double next_list;
     int frame = ImGui::GetFrameCount();
     double now = ImGui::GetTime();
-    if (frame != last_frame + 1 || now >= next_list) {
+    if ((frame != last_frame && frame != last_frame + 1) || now >= next_list) {
         g_audio_n = audio_output_devices(g_audio_names, MAX_AUDIO_DEVICES);
         next_list = now + 1.0;
     }
@@ -3500,7 +3540,7 @@ static void tab_controls(float scale) {
     };
     opt_choice("TOTK_DUALSENSE_LED", UI_MENU_DUALSENSE_LED, ds_led, 6, UI_MENU_DUALSENSE_LED_DESC);
     opt_end();
-    if (ask) ImGui::OpenPopup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
+    if (ask) ask_popup("##restart_confirm");   // drawn by layout_menu, at the level BeginPopupModal looks it up
 }
 
 // Keybinds: all port hotkeys (screenshots, free camera, color bypass, quick save/load, cursor release, walk), fixed
@@ -3661,6 +3701,35 @@ static void tab_keybinds(float scale) {
 
 // The Menu tab's two rows (the menu language and Discord Rich Presence) moved into General, next to the game's own
 // language; a tab of its own for two rows was not worth the space in the tab bar.
+
+static void reset_all(void);
+static void reset_confirm(void) {
+    // the confirmation, over the menu; Cancel has the cursor first
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("##reset_confirm", nullptr,
+                               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted(menu_text(UI_MENU_RESET_CONFIRM));
+        ImGui::Spacing();
+        const char *yes = menu_text(UI_MENU_RESET_YES), *no = menu_text(UI_MENU_RESET_NO);
+        const ImGuiStyle &st = ImGui::GetStyle();
+        float bw = fmaxf(ImGui::CalcTextSize(yes).x, ImGui::CalcTextSize(no).x) + st.FramePadding.x * 4;
+        bool close = false;
+        if (ImGui::Button(no, ImVec2(bw, 0))) close = true;
+        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
+        if (ImGui::Button(yes, ImVec2(bw, 0))) {
+            reset_all();
+            close = true;
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+            close = true;
+        if (close) {
+            ImGui::CloseCurrentPopup();
+            opt_focus_key("##reset");   // back on the row it came from
+        }
+        ImGui::EndPopup();
+    }
+}
 
 // ---- Advanced: the testing and troubleshooting keys, the bug report helpers and the reset of every setting
 
@@ -3832,33 +3901,8 @@ static void tab_advanced(float scale) {
     }
     bool ask = opt_button("##reset", UI_MENU_RESET, UI_MENU_RESET_DESC);
     opt_end();
-    if (ask) ImGui::OpenPopup("##reset_confirm");   // at the level BeginPopupModal looks it up
-
-    // the confirmation, over the menu; Cancel has the cursor first
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    if (ImGui::BeginPopupModal("##reset_confirm", nullptr,
-                               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted(menu_text(UI_MENU_RESET_CONFIRM));
-        ImGui::Spacing();
-        const char *yes = menu_text(UI_MENU_RESET_YES), *no = menu_text(UI_MENU_RESET_NO);
-        const ImGuiStyle &st = ImGui::GetStyle();
-        float bw = fmaxf(ImGui::CalcTextSize(yes).x, ImGui::CalcTextSize(no).x) + st.FramePadding.x * 4;
-        bool close = false;
-        if (ImGui::Button(no, ImVec2(bw, 0))) close = true;
-        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
-        if (ImGui::Button(yes, ImVec2(bw, 0))) {
-            reset_all();
-            close = true;
-        }
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
-            close = true;
-        if (close) {
-            ImGui::CloseCurrentPopup();
-            opt_focus_key("##reset");   // back on the row it came from
-        }
-        ImGui::EndPopup();
-    }
+    if (ask) ask_popup("##reset_confirm");
+    if (!opt_hosted() && !opt_capturing()) reset_confirm();
 }
 
 // ---- Quality of life: tweaks that change how the game plays rather than how it looks. Each is a code patch set from the
@@ -4396,13 +4440,16 @@ static bool g_searching;                 // the results were shown last frame
 static bool g_search_focus;              // the field takes the keyboard at the next layout
 static bool g_typing;                    // the field had the keyboard last frame: Q / E type into it, Esc clears it
 
+static int g_dock_page;   // the new menu's page (ui/menu_dock.inc)
+static int dock_go(int tab, const char *key);
+
 static void nav_push(void) {
     if (g_back_n == NAV_DEPTH) {
         memmove(g_back, g_back + 1, sizeof g_back - sizeof *g_back);
         g_back_n--;
     }
     NavPlace &p = g_back[g_back_n++];
-    p.tab = g_tab;
+    p.tab = dock_on() ? g_dock_page : g_tab;
     snprintf(p.key, sizeof p.key, "%s", opt_focused_key());
     snprintf(p.query, sizeof p.query, "%s", g_searching ? g_query : "");
 }
@@ -4411,7 +4458,7 @@ static void nav_push(void) {
 static void go_to(int tab, const char *key) {
     nav_push();
     g_query[0] = 0;
-    g_tab_request = tab;
+    g_tab_request = dock_on() ? dock_go(tab, key) : tab;
     g_jump = true;
     opt_focus_key(key);
 }
@@ -4616,7 +4663,7 @@ static void tab_mods(float scale) {
     opt_end();
     if (rebuild) {
         restart_rebuild = true;
-        ImGui::OpenPopup("##restart_confirm");
+        ask_popup("##restart_confirm");
     }
 }
 
@@ -4792,7 +4839,7 @@ static void draw_page(int tab, float scale) {
     case TAB_CHEATS:
         if (tab_cheats(scale)) {
             restart_rebuild = true;
-            ImGui::OpenPopup("##restart_confirm");
+            ask_popup("##restart_confirm");
         }
         break;
     case TAB_GENERAL: tab_general(scale); break;
@@ -4891,6 +4938,36 @@ static void draw_results(float scale, bool enter) {
         if (opt_text_row(id, e.label.c_str(), e.value.c_str(), where, desc, false) == 2) search_open(hits[r].index);
     }
     opt_end();
+}
+
+// The confirmation of "Quit game", over the menu.
+static void quit_confirm(float scale) {
+    const ImGuiStyle &st = ImGui::GetStyle();
+    const bool light_ui = style_is_light(st), rk_ui = g_style_theme == MENU_THEME_RK;
+    const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT);
+    const ImVec4 danger_bg = rk_ui ? pal_col(0x2F1B0F) : light_ui ? ImVec4(0.86f, 0.76f, 0.74f, 1) : ImVec4(0.15f, 0.10f, 0.10f, 1);
+    const ImVec4 danger_txt = rk_ui ? pal_col(0xFFFFFF) : light_ui ? ImVec4(0.48f, 0.12f, 0.10f, 1) : ImVec4(0.88f, 0.62f, 0.56f, 1);
+    // Like the other confirmations: the safe choice first with the cursor on it, Esc / B cancel.
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("##quit_confirm", nullptr,
+                               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted(menu_text(UI_MENU_QUIT_CONFIRM));
+        ImGui::Spacing();
+        bool close = ImGui::Button(cont, ImVec2(150 * scale, 0));
+        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
+        ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
+        if (ImGui::Button(quit, ImVec2(150 * scale, 0))) {
+            close = true;
+            gfx_window_request_close();
+        }
+        ImGui::PopStyleColor(2);
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+            close = true;
+        if (close) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
 }
 
 // ---- the window: title, tabs (L / R or Q / E switch), the page, and the bottom row with "Continue", "Restart now"
@@ -5072,27 +5149,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // The bottom row's Restart now and the tabs' own (the prompts note, the cheats rebuild) open one popup; it is
     // drawn here for every tab, so the button works wherever the player is.
     restart_confirm();
-    // Like the other confirmations: the safe choice first with the cursor on it, Esc / B cancel.
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    if (ImGui::BeginPopupModal("##quit_confirm", nullptr,
-                               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted(menu_text(UI_MENU_QUIT_CONFIRM));
-        ImGui::Spacing();
-        bool close = ImGui::Button(cont, ImVec2(150 * scale, 0));
-        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Button, danger_bg);
-        ImGui::PushStyleColor(ImGuiCol_Text, danger_txt);
-        if (ImGui::Button(quit, ImVec2(150 * scale, 0))) {
-            close = true;
-            gfx_window_request_close();
-        }
-        ImGui::PopStyleColor(2);
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
-            close = true;
-        if (close) ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
-    }
+    quit_confirm(scale);
     // Esc / B: a typed entry, an open list, a confirmation or the search field take it first (the field clears itself);
     // then the results close, then Back undoes the last jump, and only then the menu closes
     bool was_modal = g_modal || g_typing || binds_modal() || opt_entry_active() || opt_list_open();
@@ -5102,6 +5159,11 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     }
     ImGui::End();
 }
+
+#include "ui/menu_dock.inc"
+
+// How many pages the menu test hook goes through.
+static int menu_pages(void) { return dock_on() ? (int)kDock.size() : TAB_COUNT; }
 
 // a changed setting still waits for its write to totk.ini (opt_save_tick) or for its folders to start (folders_tick)
 static int g_save_pending;
@@ -6557,6 +6619,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         plat_mutex_lock(&ev_lock);
         ev_n = 0;
         plat_mutex_unlock(&ev_lock);
+        test_keys_frame(io);
+        if (g_test_page >= 0) g_tab_request = g_test_page, g_test_page = -1;
     }
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
@@ -6566,7 +6630,14 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         if (!layout_edit_frame(scale)) set_open(0);
     } else if (open) {
         menu_bg_frame(t);   // the background draw list: under every window
-        layout_menu(t->width, t->height, scale);
+        static int drawn = -1;   // the layout last drawn: page numbers and the way back belong to it
+        const int dock = dock_on();
+        if (drawn != dock) {
+            if (drawn >= 0) g_back_n = 0, g_tab_request = -1, g_query[0] = 0, g_searching = false;
+            drawn = dock;
+        }
+        if (dock) layout_dock(t->width, t->height, scale);
+        else layout_menu(t->width, t->height, scale);
     }
     guides_draw(t, scale);   // under the other overlays
     perf_draw(t, scale);
@@ -6578,6 +6649,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (!open && inv_armor_pins()) armor_pins_draw(t);
     coords_draw(scale);
     ImGui::Render();
+    if (open && dock_on() && !layout_edit_on()) dock_hide(ImGui::GetDrawData());
     if (open) g_save_pending = opt_save_tick(0) | folders_wait | matl_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;
     if (g_prof_shot_req) {
@@ -6593,16 +6665,16 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         const char *queries = cfg_get("TOTK_MENU_TEST_QUERY");
         int nq = 0;
         for (const char *q = queries; q && *q; nq++) q = strchr(q, '|') ? strchr(q, '|') + 1 : q + strlen(q);
-        if (++g_test.page == TAB_COUNT + nq) {
+        if (++g_test.page == menu_pages() + nq) {
             g_test.page = -1;
             g_query[0] = 0;
             set_open(0);   // the next frame lays out nothing
-        } else if (g_test.page < TAB_COUNT) {
+        } else if (g_test.page < menu_pages()) {
             g_tab_request = g_test.page;
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
         } else {
             const char *q = queries;
-            for (int i = TAB_COUNT; i < g_test.page; i++) q = strchr(q, '|') + 1;
+            for (int i = menu_pages(); i < g_test.page; i++) q = strchr(q, '|') + 1;
             snprintf(g_query, sizeof g_query, "%.*s", (int)strcspn(q, "|"), q);
         }
     }

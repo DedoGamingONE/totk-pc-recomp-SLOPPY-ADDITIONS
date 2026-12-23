@@ -153,3 +153,27 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
 int opt_save_tick(int force);
 // A change made outside a row (Reset, F10): totk.ini is written as after a row's change.
 void opt_save_soon(void);
+
+// ---- The new menu (ui/menu_dock.inc): the same rows, one line each, in a list of its own order. Between
+// opt_host_begin and opt_host_end the pages' opt_begin / opt_end draw no panes, and rule decides for each row whether
+// it shows in this pass (OPT_SKIP or OPT_SHOW with its flags) and under which name (*name, unchanged for the page's).
+// key NULL asks for the page's headings and paragraphs. No rule: everything the page draws.
+enum { OPT_SKIP = 0, OPT_SHOW = 1, OPT_INDENT = 2, OPT_SHOWN_HIDDEN = 4 };   // SHOWN_HIDDEN: a "Hide ..." switch reads Shown / Hidden
+typedef int (*OptRuleFn)(void *ctx, const char *key, const char **name);
+void opt_host_begin(const char *id, float scale, ImVec2 size);
+void opt_host_rule(OptRuleFn rule, void *ctx);
+void opt_host_end(void);
+bool opt_hosted(void);
+void opt_host_heading(const char *title);
+// A closed or open group: true when it was pressed. note: how many settings it holds.
+bool opt_host_fold(const char *id, const char *title, const char *note, bool open);
+// The description of the row under the mouse or the cursor, in a box of this size; its height for the box to keep.
+void opt_host_desc(ImVec2 size);
+float opt_host_desc_height(void);
+void opt_host_choices(void);                  // the list a choice row opened, beside the panel; at the window's own level
+void opt_host_words(const char *shown, const char *hidden, const char *more, const char *less, const char *set_back,
+                    const char *def_is, const char *restart);   // def_is: a format with one %s
+const char *opt_host_word(int hidden);
+// The row the strip shows while the menu is held out of view: its name and value.
+void opt_host_current(const char **name, const char **value);
+int opt_restarts_due(void);                   // settings changed that only the next start reads
