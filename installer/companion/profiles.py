@@ -1,7 +1,7 @@
 """Which save profile the companion uses.
 
 The game's profile folder (runtime/main.c portable_paths): TOTK_PROFILE_DIR when set (relative to the install folder),
-else <install>/profile. Under RecompLauncher (RECOMPLAUNCHER=1) the install is <release>/game, so the same rule gives
+else totk.ini's profile_dir, which the Play page writes (play.py), else <install>/profile. Under RecompLauncher (RECOMPLAUNCHER=1) the install is <release>/game, so the same rule gives
 <release>/game/profile (recomplauncher.json "saves"); a launcher that moves saves elsewhere later is found through its
 TOTK_PROFILE_DIR in the same way.
 
@@ -11,6 +11,7 @@ When there is no install context and more than one candidate holds saves, the co
 lists them and the player picks one (PLAN-companion section 7 item 3, safe default). Nothing is scanned beyond these.
 """
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,9 +30,26 @@ class Candidate:
         return {'path': str(self.path), 'source': self.source, 'users': self.users, 'populated': bool(self.users)}
 
 
+def ini_profile_dir(install):
+    """totk.ini's profile_dir as runtime/cfg.c reads it: any section, the last line that has a value, quotes off."""
+    try:
+        text = (Path(install) / 'totk.ini').read_text(encoding='utf-8-sig', errors='replace')
+    except OSError:
+        return None
+    value = None
+    for line in text.splitlines():
+        m = re.match(r'\s*(?:totk_)?profile_dir\s*=\s*(.*?)\s*$', line, re.IGNORECASE)
+        if m:
+            v = m.group(1)
+            if len(v) >= 2 and v[0] == v[-1] == '"':
+                v = v[1:-1]
+            value = v or value
+    return value
+
+
 def profile_of(install, environ=os.environ):
     install = Path(install)
-    v = environ.get('TOTK_PROFILE_DIR')
+    v = environ.get('TOTK_PROFILE_DIR') or ini_profile_dir(install)
     if v:
         p = Path(v)
         return p if p.is_absolute() else install / p

@@ -1,6 +1,6 @@
 # TotK Companion
 
-A window beside the game for your saves, backups, mods, the map and bug reports. It runs outside `totk.exe`, works
+A window beside the game to start it and for your profiles, saves, backups, mods, the map and bug reports. It runs outside `totk.exe`, works
 with the game closed, and can stay on a second monitor while you play. The game holds no network code for it: the
 companion is a separate program, and nothing it does changes a frame of the game.
 
@@ -27,6 +27,29 @@ browser: every page works there, only the window position is not remembered.
 It remembers where you put the window and how large it was. If that place is gone at the next start (the monitor was
 unplugged, the resolution dropped) the window opens in the middle of the main monitor instead. On Linux the window
 manager places the window; only its size is kept.
+
+## Play and profiles
+
+The first page starts the game with **Play** and lists your profiles. A profile has its own saves and its own mod list
+(order, switches, options and the mods used without their code). Display, controls and every other setting are shared.
+
+- **New profile** asks for a name, whether to start a new game or copy the saves of the profile in use, and whether to
+  keep its mods or turn them all off. A copy without mods is a safe place to test whether a mod causes a problem: your
+  first save stays as it is.
+- **Use** switches to a profile. The game's own shortcut, a restart from F1 and a rebuild then start that profile too.
+  Change its mods on the **Mods** page or in F1 as usual; the list is kept when you switch away.
+- **Remove** moves the profile's folder, with its saves, to `profiles-removed` in the install folder. The profile in
+  use and **Main** cannot be removed.
+- A mod you install later is on in the profile you installed it in and off in the others.
+- A mod with code (ExeFS patches, a plugin or code cheats) that this install has not built yet makes the game rebuild
+  itself at the next start, which takes a few minutes. Built mods stay in the game and are only switched on or off, so
+  switching between profiles needs no new rebuild. While the setup builds, the page shows **Rebuilding…** and changes
+  nothing; the game then starts by itself.
+
+Profiles change only with the game closed. **Main** is the save folder you already had; it is never moved. The other
+profiles are in `profiles` in the install folder, and the `profile_dir` line of `totk.ini` names the one in use. If you
+wrote that line yourself with a folder that is not one of the profiles, or set `TOTK_PROFILE_DIR` in the environment,
+the page says so and does not switch.
 
 ## Saves
 
@@ -253,7 +276,7 @@ whose code passes shows here a few minutes later, and the ones staff marked Feat
 ## ZGW wiki
 
 The ZGW app carries the mod's wiki: install guides, troubleshooting, gameplay pages and the armour catalogue. The
-companion can show it in a tab of its own. On **Home**, **Choose the ZGW app…** asks for your copy of the app: the
+companion can show it in a tab of its own. On **Play**, **Choose the ZGW app…** asks for your copy of the app: the
 portable or setup `.exe` (1.0.8 or later), or the `app.asar` in an installed copy's `resources` folder. The companion
 copies the wiki pages, their pictures, scripts and styles (about 10 MB, a few seconds) into its data folder, and the
 **ZGW wiki** tab appears. Nothing is downloaded, and nothing of ZGW comes with the companion: without your copy of the

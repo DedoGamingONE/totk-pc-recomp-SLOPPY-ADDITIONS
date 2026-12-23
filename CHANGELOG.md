@@ -104,6 +104,9 @@ The latest setup includes the features below. Each dated entry records what chan
   Zonaite keep their own colors instead of turning green; the glue between them stays green. They still vanish like
   Zonaite copies, so you can no longer tell them from real parts by looking. It applies to the next thing you build.
   Off by default (`autobuild_normal_look`).
+- **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
+  profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
+  all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
 
 ## 1.8.0 — 2026-12-23
 
