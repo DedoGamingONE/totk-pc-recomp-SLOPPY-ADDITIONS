@@ -20,85 +20,13 @@
 #include "tex.h"
 #include "bc3_decode.h"
 #include "fs.h"
+#include "gamefile.h"
 #include "host.h"
 #include "mods.h"
 #include "platform/platform.h"
 #include "ui_text.h"
-#include "utf16.h"
 
 int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // camera_speed.c
-
-// ---- BYML v7 (both byte orders, since a mod can repack GameData in big endian), only what these tables use: dictionaries, arrays, strings and integers
-enum { BY_STR = 0xa0, BY_ARRAY = 0xc0, BY_DICT = 0xc1, BY_TABLE = 0xc2, BY_BOOL = 0xd0, BY_INT = 0xd1, BY_UINT = 0xd3 };
-
-typedef struct {
-    const uint8_t *p;
-    size_t n;
-    uint32_t keys, strings, root;
-    int big;
-} Byml;
-
-static uint32_t u32le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-static uint32_t u24le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16; }
-
-static uint32_t byml_u32(const Byml *b, const uint8_t *p) {
-    uint32_t v = u32le(p);
-    return b->big ? __builtin_bswap32(v) : v;
-}
-
-static uint32_t byml_u24(const Byml *b, const uint8_t *p) {
-    return b->big ? (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2] : u24le(p);
-}
-
-static int byml_open(Byml *b, const uint8_t *p, size_t n) {
-    if (n < 16) return 0;
-    b->big = p[0] == 'B' && p[1] == 'Y';
-    if (!b->big && (p[0] != 'Y' || p[1] != 'B')) return 0;
-    b->p = p, b->n = n, b->keys = byml_u32(b, p + 4), b->strings = byml_u32(b, p + 8), b->root = byml_u32(b, p + 12);
-    return b->root >= 16 && b->root < n - 4;
-}
-
-// Entry i of a string table (the key table or the string table) at off.
-static const char *byml_table(const Byml *b, uint32_t off, uint32_t i) {
-    if (!off || off > b->n - 4 || b->p[off] != BY_TABLE) return NULL;
-    uint32_t count = byml_u24(b, b->p + off + 1);
-    if (i >= count || off + 4 + (uint64_t)(i + 1) * 4 > b->n) return NULL;
-    uint64_t at = (uint64_t)off + byml_u32(b, b->p + off + 4 + i * 4);
-    if (at >= b->n || !memchr(b->p + at, 0, b->n - at)) return NULL;
-    return (const char *)b->p + at;
-}
-
-// The value of key in the dictionary at off: its type and its 32 bits. 0 when the dictionary lacks it.
-static int byml_get(const Byml *b, uint32_t off, const char *key, uint8_t *type, uint32_t *v) {
-    if (off > b->n - 4 || b->p[off] != BY_DICT) return 0;
-    uint32_t count = byml_u24(b, b->p + off + 1);
-    if (off + 4 + (uint64_t)count * 8 > b->n) return 0;
-    for (uint32_t i = 0; i < count; i++) {
-        const uint8_t *e = b->p + off + 4 + i * 8;
-        const char *k = byml_table(b, b->keys, byml_u24(b, e));
-        if (k && !strcmp(k, key)) {
-            *type = e[3], *v = byml_u32(b, e + 4);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static const char *byml_str(const Byml *b, uint32_t off, const char *key) {
-    uint8_t t;
-    uint32_t v;
-    return byml_get(b, off, key, &t, &v) && t == BY_STR ? byml_table(b, b->strings, v) : NULL;
-}
-
-// Element i of the array at off: its type and 32 bits; 0 past the end.
-static int byml_at(const Byml *b, uint32_t off, uint32_t i, uint8_t *type, uint32_t *v) {
-    if (off > b->n - 4 || b->p[off] != BY_ARRAY) return 0;
-    uint32_t count = byml_u24(b, b->p + off + 1);
-    uint64_t values = ((uint64_t)off + 4 + count + 3) & ~3ull;
-    if (i >= count || values + (uint64_t)(i + 1) * 4 > b->n) return 0;
-    *type = b->p[off + 4 + i], *v = byml_u32(b, b->p + values + i * 4);
-    return 1;
-}
 
 // One 256-square pouch icon. Follow the first BRTI and mip pointers in the
 // served BNTX, then reduce each 4x4 block to four alpha-weighted atlas pixels.
@@ -188,67 +116,19 @@ static void byml_effects(const Byml *b, uint32_t off, char fx[ARMOR_FX][48], int
 
 typedef struct { char actor[ARMOR_ACTOR]; char name[ARMOR_TEXT]; } Label;
 
-// The text of entry index of TXT2 at txt (its size n), tags dropped, as UTF-8.
-static void msbt_text(const uint8_t *txt, size_t n, uint32_t index, char *out, size_t cap) {
-    out[0] = 0;
-    if (n < 4 || index >= u32le(txt) || 4 + (uint64_t)(index + 1) * 4 > n) return;
-    size_t at = u32le(txt + 4 + index * 4);
-    uint16_t buf[ARMOR_TEXT];
-    size_t k = 0;
-    while (at + 2 <= n && k + 1 < ARMOR_TEXT) {
-        uint16_t c = (uint16_t)(txt[at] | txt[at + 1] << 8);
-        at += 2;
-        if (!c) break;
-        if (c == 0x0e && at + 6 <= n) {   // a tag: group, type, size, then size bytes
-            at += 6 + (size_t)(txt[at + 4] | txt[at + 5] << 8);
-            continue;
-        }
-        if (c == 0x0f) {                  // a tag's end: group, type
-            at += 4;
-            continue;
-        }
-        buf[k++] = c;
-    }
-    utf16_to_utf8(buf, k, out, cap);
-}
+typedef struct { Label **labels; int *count; } LabelsOut;
 
-// Every <actor>_Name label of an armour piece (Armor_...) in the message file p: added to *labels.
-static int msbt_armor_names(const uint8_t *p, size_t n, Label **labels, int *count) {
-    if (n < 0x20 || memcmp(p, "MsgStdBn", 8) || p[8] != 0xff || p[9] != 0xfe) return 0;
-    const uint8_t *lbl = NULL, *txt = NULL;
-    size_t lbl_n = 0, txt_n = 0;
-    unsigned sections = (unsigned)(p[0x0e] | p[0x0f] << 8);
-    size_t at = 0x20;
-    for (unsigned s = 0; s < sections && at + 16 <= n; s++) {
-        size_t size = u32le(p + at + 4);
-        if (size > n - at - 16) break;
-        if (!memcmp(p + at, "LBL1", 4)) lbl = p + at + 16, lbl_n = size;
-        if (!memcmp(p + at, "TXT2", 4)) txt = p + at + 16, txt_n = size;
-        at = (at + 16 + size + 15) & ~(size_t)15;
-    }
-    if (!lbl || !txt || lbl_n < 4) return 0;
-    uint32_t slots = u32le(lbl);
-    for (uint32_t s = 0; s < slots && 4 + (uint64_t)(s + 1) * 8 <= lbl_n; s++) {
-        uint32_t labels_in = u32le(lbl + 4 + s * 8);
-        size_t q = u32le(lbl + 8 + s * 8);
-        for (uint32_t l = 0; l < labels_in && q < lbl_n; l++) {
-            size_t len = lbl[q];
-            if (q + 1 + len + 4 > lbl_n) break;
-            const char *name = (const char *)lbl + q + 1;
-            uint32_t index = u32le(lbl + q + 1 + len);
-            q += 1 + len + 4;
-            if (len < 11 || len - 5 >= ARMOR_ACTOR || strncmp(name, "Armor_", 6) || memcmp(name + len - 5, "_Name", 5))
-                continue;
-            Label *grown = realloc(*labels, (size_t)(*count + 1) * sizeof **labels);
-            if (!grown) return 0;
-            *labels = grown;
-            Label *e = &grown[(*count)++];
-            memcpy(e->actor, name, len - 5);
-            e->actor[len - 5] = 0;
-            msbt_text(txt, txt_n, index, e->name, sizeof e->name);
-        }
-    }
-    return 1;
+// Every <actor>_Name label of an armour piece (Armor_...): added to the list.
+static void armor_name(const char *label, size_t len, const uint8_t *txt, size_t txt_n, uint32_t index, void *ctx) {
+    LabelsOut *out = ctx;
+    if (len < 11 || len - 5 >= ARMOR_ACTOR || strncmp(label, "Armor_", 6) || memcmp(label + len - 5, "_Name", 5)) return;
+    Label *grown = realloc(*out->labels, (size_t)(*out->count + 1) * sizeof *grown);
+    if (!grown) return;
+    *out->labels = grown;
+    Label *e = &grown[(*out->count)++];
+    memcpy(e->actor, label, len - 5);
+    e->actor[len - 5] = 0;
+    msbt_text(txt, txt_n, index, e->name, sizeof e->name);
 }
 
 // ---- the cache
@@ -269,16 +149,11 @@ static void names_load(void) {
     names_read = 1;
     char prefix[32];
     snprintf(prefix, sizeof prefix, "Mals/%s.Product.", mods_mals_locale());
-    const char *rel = NULL;
-    for (uint64_t i = 0, n = romfs_file_count(); i < n && !rel; i++) {
-        uint64_t off, size;
-        const char *e = romfs_entry(i, &off, &size);
-        if (e && !strncmp(e, prefix, strlen(prefix)) && strstr(e, ".sarc.zs")) rel = e;
-    }
+    const char *rel = romfs_find(prefix, ".sarc.zs");
     size_t n = 0, at, size;
     uint8_t *sarc = rel ? romfs_read_plain(rel, &n) : NULL;
     if (sarc && sarc_member(sarc, n, "ActorMsg/PouchContent.msbt", &at, &size))
-        msbt_armor_names(sarc + at, size, &names, &nnames);
+        msbt_each(sarc + at, size, armor_name, &(LabelsOut){&names, &nnames});
     rt_log("armor sets: %d armour names from %s", nnames, rel ? rel : prefix);
     free(sarc);
 }

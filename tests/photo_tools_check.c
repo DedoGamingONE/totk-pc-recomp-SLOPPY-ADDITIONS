@@ -1,10 +1,11 @@
-// The photo tools' parts that need no game: the free camera's arithmetic (runtime/freecam_math.h) and the screenshot's
+// The photo tools' parts that need no game: the free camera's arithmetic (runtime/freecam_math.h, freecam_path.h) and the screenshot's
 // steps and crop (runtime/screenshot.c, included below with a clock and settings of its own). tests/photo_tools_check.py
 // builds and runs this file.
 #include <assert.h>
 #include <stdarg.h>
 #include "../runtime/screenshot.c"
 #include "../runtime/freecam_math.h"
+#include "../runtime/freecam_path.h"
 
 static const char *crop = "off";
 static double timer;
@@ -51,7 +52,75 @@ static int presents(int *without_hud) {
     return -1;
 }
 
+// Plays an even path: its slowest and fastest metres a second go to speed, and when it passes key number `key` (0..1)
+// comes back. Every key is passed at its own pose, no angle runs past a key's, and nothing jumps.
+static double path_run(const FcKey *k, int n, double seconds, double speed[2], int key) {
+    static FcPlan plan;
+    fcp_plan(k, n, seconds, &plan);
+    assert(plan.n == n && plan.start[0] == 0 && fabs(plan.start[n - 1] - 1) < 1e-12);
+    enum { FRAMES = 4000 };
+    FcKey a, b;
+    double gap[3];
+    for (int i = 0; i < n; i++) {
+        fcp_even_eval(k, &plan, plan.start[i], &a);
+        fcp_gap(&a, &k[i], gap);
+        assert(gap[0] < 1e-6 && gap[1] < 1e-6 && gap[2] < 1e-6 && (!i || plan.start[i] > plan.start[i - 1]));
+    }
+    fcp_even_eval(k, &plan, 0, &a);
+    speed[0] = 1e9, speed[1] = 0;
+    for (int f = 1; f <= FRAMES; f++) {
+        fcp_even_eval(k, &plan, f / (double)FRAMES, &b);
+        fcp_gap(&a, &b, gap);
+        a = b;
+        double v = gap[0] * FRAMES / seconds;
+        speed[0] = fmin(speed[0], v), speed[1] = fmax(speed[1], v);
+        assert(gap[1] < 0.02 && gap[2] < 0.5);
+    }
+    return plan.start[key];
+}
+
+static void path_checks(void) {
+    double v[2];
+    // keys 2, 40 and 6 metres apart round a corner: one speed all along and no way back
+    FcKey far_apart[4] = {{{0, 0, 0}, 0, 0, 0, 0}, {{0, 0, 2}, 0, 0, 0, 0}, {{0, 3, 42}, 0.3, 0, 0, 0}, {{5, 3, 45}, 0.6, 0.1, 0, 0}};
+    double before = path_run(far_apart, 4, 20, v, 1);
+    assert(v[1] / v[0] < 1.05 && before > 0.02 && before < 0.08);
+    FcPlan plan;
+    fcp_plan(far_apart, 4, 20, &plan);
+    double z = 0;
+    for (int f = 0; f <= 1000; f++) {
+        FcKey at;
+        fcp_even_eval(far_apart, &plan, f / 1000.0, &at);
+        assert(at.pos[2] >= z - 1e-9 && at.yaw > -1e-9 && at.yaw < 0.6 + 1e-9);
+        z = at.pos[2];
+    }
+    // every stretch the same: even and uneven are the same path
+    FcKey line[4] = {{{0, 0, 0}, 0, 0, 0, 0}, {{0, 0, 9}, 0, 0, 0, 0}, {{0, 0, 18}, 0, 0, 0, 0}, {{0, 0, 27}, 0, 0, 0, 0}};
+    before = path_run(line, 4, 10, v, 1);
+    assert(fabs(before - 1 / 3.0) < 0.01 && v[1] / v[0] < 1.02);
+    // a turn on the spot between two flights gets time of its own
+    FcKey turn[4] = {{{0, 0, 0}, 0, 0, 0, 0}, {{0, 0, 30}, 0, 0, 0, 0}, {{0, 0, 30}, 2, 0, 0, 0}, {{30, 0, 30}, 2, 0, 0, 0}};
+    path_run(turn, 4, 12, v, 1);
+    // the same pose twice is a pause of an equal share
+    FcKey stop[4] = {{{0, 0, 0}, 0, 0, 0, 0}, {{0, 0, 30}, 0, 0, 0, 0}, {{0, 0, 30}, 0, 0, 0, 0}, {{0, 0, 40}, 0, 0, 0, 0}};
+    double share = path_run(stop, 4, 12, v, 2) - path_run(stop, 4, 12, v, 1);
+    assert(fabs(share - 1 / 3.0) < 1e-6);
+    // turning alone, zooming alone, and nothing at all still play over the whole time
+    FcKey pan[2] = {{{1, 1, 1}, 3, 0, 0, 0}, {{1, 1, 1}, -3, 0, 0, 0}}, zoom[2] = {{{1, 1, 1}, 0, 0, 0, 20}, {{1, 1, 1}, 0, 0, 0, 90}};
+    FcKey still[2] = {{{1, 1, 1}, 0, 0, 0, 0}, {{1, 1, 1}, 0, 0, 0, 0}};
+    path_run(pan, 2, 5, v, 1), path_run(zoom, 2, 5, v, 1), path_run(still, 2, 5, v, 1);
+    FcPlan none;
+    fcp_plan(pan, 1, 5, &none);
+    assert(!none.n);
+    // the longest path a player can record
+    FcKey many[FCP_MAX_KEYS];
+    for (int i = 0; i < FCP_MAX_KEYS; i++) many[i] = (FcKey){{40 * sin(i * 0.4), i * 0.5, 40 * cos(i * 0.4)}, i * 0.4, 0, 0, 50};
+    path_run(many, FCP_MAX_KEYS, 120, v, 30);
+    assert(v[1] / v[0] < 1.1);
+}
+
 int main(void) {
+    path_checks();
     crop_is("off", 1920, 1080, 0, 0, 1920, 1080);
     crop_is("square", 1920, 1080, 420, 0, 1080, 1080);
     crop_is("4x5", 1920, 1080, 528, 0, 864, 1080);
