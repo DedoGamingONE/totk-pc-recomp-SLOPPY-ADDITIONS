@@ -2974,6 +2974,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_SCREENSHOT_KEY", UI_MENU_SCREENSHOT_KEY},
         {"TOTK_FREECAM_KEY", UI_MENU_FREECAM_KEY},
         {"TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY},
+        {"TOTK_FREECAM_SLOW_KEY", UI_MENU_FREECAM_SLOW_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
@@ -3009,6 +3010,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
 static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
+        "TOTK_FREECAM_SLOW_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY",
@@ -3056,6 +3058,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_SCREENSHOT_PAD", UI_MENU_SCREENSHOT_PAD},
         {"TOTK_FREECAM_PAD", UI_MENU_FREECAM_PAD},
         {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
+        {"TOTK_FREECAM_SLOW_PAD", UI_MENU_FREECAM_SLOW_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
@@ -3183,6 +3186,23 @@ static void row_freecam_warp_key(void) {
     }
     binds_key_row("TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY, UI_MENU_FREECAM_WARP_KEY_DESC,
                   freecam_available() ? taken : menu_text(why));
+}
+
+// The slow button and key, held while the free camera flies. As with the teleport key, a Switch binding on the same key
+// is no clash (Left Shift is B in play), so only another port hotkey is noted.
+static void rows_freecam_slow(void) {
+    int supported = rt_game_version == 121 || rt_game_version == 143, on = freecam_available();
+    UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+    static const char *const buttons[] = {"lstick", "rstick", "none"};
+    static char note[64], pad_note[64];
+    const char *names[3] = {binds_pad_label(PAD_LSTICK), binds_pad_label(PAD_RSTICK), menu_text(UI_MENU_OFF)};
+    if (!on) opt_disable_next(why);
+    opt_choice_list("TOTK_FREECAM_SLOW_PAD", UI_MENU_FREECAM_SLOW_PAD, buttons, names, 3, UI_MENU_FREECAM_SLOW_PAD_DESC,
+                    -1, on ? pad_taken("TOTK_FREECAM_SLOW_PAD", pad_note, sizeof pad_note) : nullptr);
+    const char *taken = nullptr;
+    if (on && port_key_taken("TOTK_FREECAM_SLOW_KEY")) taken = key_taken("TOTK_FREECAM_SLOW_KEY", note, sizeof note);
+    binds_key_row("TOTK_FREECAM_SLOW_KEY", UI_MENU_FREECAM_SLOW_KEY, UI_MENU_FREECAM_SLOW_KEY_DESC,
+                  on ? taken : menu_text(why));
 }
 
 static void row_color_bypass_key(void) {
@@ -3552,6 +3572,7 @@ static void tab_keybinds(float scale) {
                         -1, freecam_available() ? pad_taken("TOTK_FREECAM_WARP_PAD", note, sizeof note) : nullptr);
     }
     row_freecam_warp_key();
+    rows_freecam_slow();
     {
         static const char *const combos[] = {"none", "guide", "capture", "l+r"};
         static char lr[128], note[64];
@@ -3619,6 +3640,7 @@ static void tab_keybinds(float scale) {
     if (opt_button("##hotkeys_reset", UI_MENU_HOTKEYS_RESET, UI_MENU_HOTKEYS_RESET_DESC)) {
         static const char *const kReset[] = {
             "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "FREECAM_WARP_PAD", "FREECAM_WARP_KEY",
+            "FREECAM_SLOW_PAD", "FREECAM_SLOW_KEY",
             "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",

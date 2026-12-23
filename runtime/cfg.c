@@ -365,6 +365,8 @@ static const char *const known[] = {
     "FREECAM_PATH_LOOP",
     "FREECAM_PHOTO_BUTTONS",
     "FREECAM_ROLL",
+    "FREECAM_SLOW_KEY",
+    "FREECAM_SLOW_PAD",
     "FREECAM_SMOOTH",
     "FREECAM_SWAY",
     "FREECAM_TIME_SCALE",
@@ -975,6 +977,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_KEY", "input"},
     {"FREECAM_WARP_PAD", "input"},
     {"FREECAM_WARP_KEY", "input"},
+    {"FREECAM_SLOW_PAD", "input"},
+    {"FREECAM_SLOW_KEY", "input"},
     {"HUD_TOGGLE_AUTO", "input"},
     {"HUD_TOGGLE_KEY", "input"},
     {"HUD_TOGGLE_PAD", "input"},
@@ -1496,6 +1500,9 @@ static const CfgMeta metas[] = {
     // freecam.c freecam_warp_request: the combo and key that teleport Link to the flying free camera
     {"FREECAM_WARP_PAD", "zl+zr+south", NULL, LIVE},
     {"FREECAM_WARP_KEY", "t", NULL, LIVE},
+    // freecam.c SLOW_MUL: the button and key that slow the flying free camera down while held
+    {"FREECAM_SLOW_PAD", "lstick", NULL, LIVE},
+    {"FREECAM_SLOW_KEY", "lshift", NULL, LIVE},
     // input.c / freecam.c: the manual HUD hide — the key and gamepad combo that hide or show the game HUD for
     // screenshots, and the auto-follow that hides it while the free camera is on (on by default)
     {"HUD_TOGGLE_AUTO", "1", "0|1", LIVE},

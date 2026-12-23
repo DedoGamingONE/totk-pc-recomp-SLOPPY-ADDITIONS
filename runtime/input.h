@@ -115,7 +115,7 @@ int input_pad_layout(void);
 
 // Free camera (freecam.c, UltraCam-style suite). input.c steps it with TOTK_FREECAM_PAD / TOTK_FREECAM_KEY and,
 // while it moves, hands it sticks, triggers, D-pad/Q-E roll, D-pad/wheel FOV, L/R speed clicks, and mouse motion.
-typedef struct { float lx, ly, rx, ry, lt, rt, roll, fov; } FreecamPad;
+typedef struct { float lx, ly, rx, ry, lt, rt, roll, fov; int slow; } FreecamPad;   // slow: the precision button is held
 enum { FREECAM_OFF, FREECAM_MOVE, FREECAM_LOCK };
 typedef struct {
     int state, started, orbit, path_keys, path_playing;

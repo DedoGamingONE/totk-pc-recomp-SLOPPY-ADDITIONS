@@ -193,6 +193,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_DOF_ENABLE", "depth of field dof bokeh blur photo"},
         {"HUD_TOGGLE_KEY#0", "hide hud hud key"},
         {"FREECAM_KEY#0", "photo mode free camera key"},
+        {"FREECAM_SLOW_KEY#0", "free camera speed slow precise precision fine photo mode key"},
         {"TOTK_QUICKSAVE", "quick save quicksave quick load quickload f6 f7 save state"},
         {"QUICKSAVE_KEY#0", "f6 quick save key quicksave"},
         {"QUICKLOAD_KEY#0", "f7 quick load key quickload"},
