@@ -1405,6 +1405,16 @@
 # spawn_offset_up = 0
 # spawn_offset_forward = 0
 #
+# Actor randomizer (the Randomizer group of the Cheats tab; docs/randomizer.md): other enemies, bosses, items, weapons and
+# sizes in the overworld and the Depths, drawn from the seed (0 to 999999). Read at start. Use a save you do not mind
+# losing: the game remembers what you defeat and pick up. 1.2.1 and 1.4.3.
+# random_enemies = 0
+# random_bosses = 0
+# random_items = 0
+# random_weapons = 0
+# random_sizes = 0
+# random_seed = 1
+#
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
 # the menu writes them. cheat_<hash> = 1 switches a cheat on, the hash being FNV-1a 32 of "<mod folder>/<cheat name>".
 # cheat_0123abcd = 1

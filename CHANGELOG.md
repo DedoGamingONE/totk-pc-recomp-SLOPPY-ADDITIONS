@@ -102,6 +102,9 @@ The latest setup includes the features below. Each dated entry records what chan
   the free camera or at map coordinates, with a shift in every direction. Set their health, what they drop and any other value
   the game's own placed actors carry, and save whole setups to load again or share
   (*F1 › Game › Cheats*). ([guide](docs/spawner.md))
+- **Actor randomizer:** other enemies, bosses, items, weapons and sizes across Hyrule and the Depths, each with its own switch
+  and all drawn from a seed you choose. Quest and story actors keep their places. Off by default; use a save you do not mind
+  losing (*F1 › Game › Cheats*). ([guide](docs/randomizer.md))
 - **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
   attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
   switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).

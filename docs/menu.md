@@ -65,7 +65,7 @@ running behind the menu.
 | | **Inventory** | [Inventory+](inventory-plus.md): try-on, layouts, the item camera, the armour browser |
 | | **HUD** | which parts of the HUD and which popups show, HUD width |
 | | **Saves** | quick save and load, save backups, play time |
-| | **Cheats** | time and weather, the spawner, the port's own switches, then the cheats from enabled mods |
+| | **Cheats** | time and weather, the spawner, the randomizer, the port's own switches, then the cheats from enabled mods |
 | | **Amiibo**, **Autobuild** | the amiibo browser and scanning; shared Zonai builds ([autobuild-codes.md](autobuild-codes.md)) |
 | Controls | **Controller**, **Motion and rumble**, **Mouse** | layout, prompts, sticks, DualSense; gyro and vibration; mouse camera and pointer |
 | | **Wheels and map** | Ultrahand rotation and distance, the weapon and quick-menu wheels, map zoom |

@@ -3,7 +3,7 @@
 // tab's order, a row per cheat in file order and a line per group label of the file; a cheat that cannot be switched
 // here is greyed out with the reason. While code cheats wait for a rebuild, a row on top restarts the game into it.
 // Above the switches, the World group (world_env.c): time of day, weather and the Blood Moon's sky; then the Spawn group
-// (spawner.c): the actor spawner.
+// (spawner.c): the actor spawner; and the Randomizer group (randomizer.c).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -344,12 +344,26 @@ static void spawn_rows(void) {
     }
 }
 
+// The Randomizer group (randomizer.c): the switches and the seed, all read at the next start.
+static void random_rows(void) {
+    opt_group(UI_MENU_RANDOM_GROUP);
+    opt_text(UI_MENU_RANDOM_NOTE, true);
+    opt_toggle("TOTK_RANDOM_ENEMIES", UI_MENU_RANDOM_ENEMIES, UI_MENU_RANDOM_ENEMIES_DESC);
+    opt_toggle("TOTK_RANDOM_BOSSES", UI_MENU_RANDOM_BOSSES, UI_MENU_RANDOM_BOSSES_DESC);
+    opt_toggle("TOTK_RANDOM_ITEMS", UI_MENU_RANDOM_ITEMS, UI_MENU_RANDOM_ITEMS_DESC);
+    opt_toggle("TOTK_RANDOM_WEAPONS", UI_MENU_RANDOM_WEAPONS, UI_MENU_RANDOM_WEAPONS_DESC);
+    opt_toggle("TOTK_RANDOM_SIZES", UI_MENU_RANDOM_SIZES, UI_MENU_RANDOM_SIZES_DESC);
+    opt_number_entry("##random_seed", "TOTK_RANDOM_SEED", UI_MENU_RANDOM_SEED, UI_MENU_RANDOM_SEED_DESC, 0, 999999,
+                     cfg_int("TOTK_RANDOM_SEED"));
+}
+
 // Returns true when "Rebuild the game now" was chosen: the menu then asks to restart (ui/menu.cpp restart_confirm).
 extern "C" bool tab_cheats(float scale) {
     opt_begin("##cheats", scale);
     world_rows();
     spawn_rows();
     if (spawner_supported()) spawn_setup_rows();
+    random_rows();
     static char line[512], desc[768], buttons[192];
     int n = cheats_count(), nn = native_cheats_count();
     if (!n && !nn) {
