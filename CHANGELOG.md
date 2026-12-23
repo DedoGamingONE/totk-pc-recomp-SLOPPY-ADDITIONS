@@ -125,6 +125,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).
+- **No more reddish lines on the ground with the 4K texture pack:** the HDPacks 4K pack's ground texture has a faint
+  reddish band in nearly every tile, which draws long parallel lines across snow and other open ground. Setup now
+  makes a corrected copy from your own pack, for its 1440p copy too; the pack itself is not changed. Run Setup again if
+  you add the pack or make the 1440p copy later. Its switch is under the pack in the Mods tab.
 - **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
   piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
   outfits or only the one you wear. Both are saved like a choice made in the shop.

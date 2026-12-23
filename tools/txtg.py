@@ -381,24 +381,30 @@ def _read_dds(path: Path) -> np.ndarray:
     return np.dstack([r, g, bl, a]).astype(np.uint8)
 
 
+def _threads(n: int) -> list[str]:
+    return ["-j", str(n)] if n else []
+
+
 def astc_decode(blocks: bytes, width: int, height: int, blk: Block, srgb: bool = True,
-                astcenc: str | None = None) -> np.ndarray:
-    exe = find_astcenc(astcenc)
+                astcenc: str | None = None, threads: int = 0) -> np.ndarray:
+    """threads: how many astcenc may use, 0 for one per core. A caller running several at once sets it and passes
+    the path find_astcenc gave it, which is then not tried again for every image."""
+    exe = astcenc if threads and astcenc else find_astcenc(astcenc)
     with tempfile.TemporaryDirectory() as d:
         src, dst = Path(d, "in.astc"), Path(d, "out.dds")
         src.write_bytes(_astc_file(blocks, width, height, blk))
-        subprocess.run([exe, "-ds" if srgb else "-dl", str(src), str(dst)], check=True, capture_output=True)
+        subprocess.run([exe, "-ds" if srgb else "-dl", str(src), str(dst), *_threads(threads)], check=True, capture_output=True)
         return _read_dds(dst)
 
 
 def astc_encode(img: np.ndarray, blk: Block, srgb: bool = True, quality: str = "-exhaustive",
-                astcenc: str | None = None) -> bytes:
-    exe = find_astcenc(astcenc)
+                astcenc: str | None = None, threads: int = 0) -> bytes:
+    exe = astcenc if threads and astcenc else find_astcenc(astcenc)
     with tempfile.TemporaryDirectory() as d:
         src, dst = Path(d, "in.tga"), Path(d, "out.astc")
         _write_tga(src, img)
         subprocess.run([exe, "-cs" if srgb else "-cl", str(src), str(dst), f"{blk.w}x{blk.h}", quality,
-                        "-silent"], check=True, capture_output=True)
+                        "-silent", *_threads(threads)], check=True, capture_output=True)
         return dst.read_bytes()[16:]
 
 
