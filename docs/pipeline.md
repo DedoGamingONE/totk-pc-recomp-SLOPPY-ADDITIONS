@@ -85,7 +85,8 @@ layout change, between barriers.
 | 44 to 46 | the place in a 500x400 RG16 map of the whole world (fragment texture slot 15): x / 10000 + 0.5, z / 8000 + 0.5. Not cloud shadows | not named yet |
 | 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
 
-The environment block (fragment slot 10, `VK_C13_BYTES`), read on 1.2.1:
+The environment block (fragment slot 10, `VK_C13_BYTES`), read on 1.2.1. On 1.4.3 it is 0x370 bytes
+(`VK_C13_BYTES_143`): the lighting shaders read rows 1 to 39 alike, and what is at rows 49 and 57 here is at 46 and 54:
 
 | Rows | Content | Name |
 |---|---|---|

@@ -39,6 +39,7 @@ enum {
     VK_C9_FOG_LOW = 68,    // rgb and opacity of a second height layer; its ramp is row 69
     // The environment block (fragment slot 10, c13 in the shader dumps), 0x3a0 bytes
     VK_C13_BYTES = 0x3a0,
+    VK_C13_BYTES_143 = 0x370,   // on 1.4.3: three rows less, all of them between rows 39 and 49; rows 0 to 39 are the same
     VK_C13_CLOUDS = 1,     // [1].z: added to the map of cloud shadows the sun's light goes through (0 none .. 1 all of it):
                            // 0 in clear weather, so clouds cast shadows, and 1 under a closed sky, so none show
     VK_C13_FAR_AMBIENT = 38,   // rows 38, 39 rgb: the light in the shade far from the camera; near it that light is the

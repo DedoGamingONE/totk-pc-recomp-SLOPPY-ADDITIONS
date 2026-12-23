@@ -103,7 +103,9 @@ void vk_skycolor_light(float *c9) {
 // ---- The pictures and the block
 
 enum { C13_SAVE = 0, C13_WORK = 1024, C13_BUF = 2048, CUBE_LEVELS = 8 };   // the buffer: the block saved, and changed
-_Static_assert(VK_C13_BYTES <= C13_WORK, "the environment block outgrew its half of the buffer");
+// The part of the block that is copied: it holds the rows that change on both game versions (vk_frame.h)
+enum { C13_PART = VK_C13_BYTES_143 };
+_Static_assert(C13_PART <= C13_WORK && (VK_C13_FAR_AMBIENT + 2) * 16 <= C13_PART, "the environment block's part");
 
 typedef struct { VkImage img; VmaAllocation alloc; VkImageView view[CUBE_LEVELS]; } OwnImg;
 static struct {
@@ -313,7 +315,7 @@ int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
     int env = settings(ENV, &r), clouds = settings(CLOUDS, &cl), open = N.at_cube.img || N.at_c13;
     if (!pass || (!env && !clouds && !open)) return 0;
     const p_bind_buf *e = &ex->ubo[1][10];
-    if (e->addr && e->size == VK_C13_BYTES) N.c13 = e->addr;
+    if (e->addr && (e->size == VK_C13_BYTES || e->size == VK_C13_BYTES_143)) N.c13 = e->addr;
     if (open) {
         // Back where the bloom chain starts. A frame that ends without one (a menu opens) leaves that to the first pass
         // of the next frame that makes or reads what the environment is made from.
@@ -379,8 +381,8 @@ void vk_envcolor_exec(VkExec *ex, const VkExecJob *j) {
     const VkImageUsageFlags need = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (t && (t->layers != 6 || t->samples != 1 || (t->usage & need) != need)) t = NULL;
     VkMemSpan sp = {0};
-    int blk = j->at && vk_mem_resolve(j->at, VK_C13_BYTES, &sp);
-    if (blk) VK_MEM_PICK(sp, VK_C13_BYTES);   // the copy the draws read
+    int blk = j->at && vk_mem_resolve(j->at, C13_PART, &sp);
+    if (blk) VK_MEM_PICK(sp, C13_PART);   // the copy the draws read
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&G.lock);
     int ok = init(c);
@@ -404,7 +406,7 @@ void vk_envcolor_exec(VkExec *ex, const VkExecJob *j) {
     if (apply) {
         if (t) copy_cube(cb, t->image, G.save.img);
         if (blk) {
-            VkBufferCopy bc = {sp.offset, C13_SAVE, VK_C13_BYTES};
+            VkBufferCopy bc = {sp.offset, C13_SAVE, C13_PART};
             vkCmdCopyBuffer(cb, sp.buffer, G.buf, 1, &bc);
         }
         mem_barrier(cb, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS,
@@ -412,7 +414,7 @@ void vk_envcolor_exec(VkExec *ex, const VkExecJob *j) {
         for (uint32_t i = 0; t && i < G.cube_levels; i++)
             recolor(cb, &half, G.save.view[i], G.work.view[i], G.cube_w >> i, 6);
         if (blk) {
-            VkDescriptorBufferInfo bi[2] = {{G.buf, C13_SAVE, VK_C13_BYTES}, {G.buf, C13_WORK, VK_C13_BYTES}};
+            VkDescriptorBufferInfo bi[2] = {{G.buf, C13_SAVE, C13_PART}, {G.buf, C13_WORK, C13_PART}};
             VkWriteDescriptorSet wr[2];
             for (uint32_t i = 0; i < 2; i++)
                 wr[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = i,
