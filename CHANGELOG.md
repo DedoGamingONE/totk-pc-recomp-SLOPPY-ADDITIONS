@@ -72,9 +72,41 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Switch controllers:** HD rumble on a Pro Controller or a single Joy-Con, and the gyro restarts itself when it
   stays silent after a Bluetooth connection (Controls tab).
 - **Hide parts of the HUD** one by one, hide the sun's lens flare, and a list of the mods in use at start.
+- **Photo tools:** the free camera travels with Link, circles him or keeps aiming at him, with photo, colour look and
+  framing guide buttons, five depth of field blur styles, a self-timer and cuts to common picture shapes (Camera & photo
+  tab).
+- **Try on armor in the inventory** before you equip it, pin pieces to build an outfit and equip them all at once
+  (Inventory+ tab, off by default).
+- **Arrange the inventory with the mouse:** move and stretch its panels, save layouts and switch between them
+  (Inventory+ tab; the game's own layout is the default).
+- **Weapon durability slider and Free Autobuild:** weapons that wear out up to 10 times slower, and Autobuild without
+  Zonaite. Both off by default.
+- **Window mode:** windowed, borderless or exclusive fullscreen (Display tab).
+- **Actor spawner:** put enemies, weapons, food, Zonai devices, animals and more in front of Link (Cheats tab).
+- **Quick fast travel, a ragdoll button and pickup popup switches,** each off by default (Quality of life and Keybinds
+  tabs).
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-23
+
+In short: Spawn actors, try on armor, rearrange the inventory, travel faster and take better photos, with cloth physics fixed at high frame rates.
+
+Highlights:
+
+- **Actor spawner** (Cheats tab): put enemies, weapons, food, Zonai devices and more in front of Link.
+- **Inventory+** lets you try on armor before you equip it, and move its panels with the mouse.
+- **Quick fast travel** takes about half as long, and the picture no longer freezes in the loading screen.
+- **Photo tools and more colour:** a self-timer, framing guides, saved views, five blur styles and split toning.
+- **Cloth, hair and body physics** move the same at any frame rate, also with ZGW.
+- **New switches:** Free Autobuild, weapon durability, a ragdoll button, pickup popups and exclusive fullscreen.
+- **Bigger texture heap,** up to 16384 MiB, for the 4K pack beside ZGW's Zelda patch.
+- **Sharper DLSS and FSR** below native, and TKMM merges with ZGW work as they are.
+
+- **Extra texture heap goes up to 16384 MiB** (*F1 › Content › Texture packs*, `tex_heap_extra_mb`; was 6400) on game
+  1.2.1 and 1.4.3, with up to 1024 MiB more on top for mod patches. The 4K pack at 6400 MiB beside ZGW's Zelda patch no
+  longer comes up 464 MiB short. Set only what a pack needs: at 16384 with the 4K pack the game uses about 22 GB of RAM
+  and reserves about 43 GB of RAM and page file.
 - **Music volume works on the music already playing:** setting it to 0 now silences the music at once. Before, music
   that had started before you moved the slider could play on as a sound effect. Boss, dragon and stable music and
   music from mods now follow the Music slider too, and sounds such as a heart refilling, which followed it by mistake,
@@ -104,9 +136,9 @@ The latest setup includes the features below. Each dated entry records what chan
   tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
   save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the
   default and comes back exactly as it was (`ui_layout`).
-- **No more circle in the sky overhead (#328):** with *Clouds among the sky islands* on, a disc of bare sky no longer
-  hangs straight above you with the clouds cut off at its edge. The game stops drawing the clouds when they are too
-  far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
+- **No more circle in the sky overhead (#328):** with *Higher clouds* on (until now called *Clouds among the sky
+  islands*), a disc of bare sky no longer hangs straight above you with the clouds cut off at its edge. The game stops
+  drawing the clouds when they are too far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
 - With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
 - **Photo tools for the free camera** (*F1 › Play › Camera & photo*). While it flies, **A** takes a photo, **Y** steps
   through your colour looks (`color-luts`) and **X** through framing guides (thirds, golden ratio, centre cross). The
@@ -164,6 +196,18 @@ The latest setup includes the features below. Each dated entry records what chan
   outfit* also brings back a slot that was empty.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
+- **Quicker starts and updates:** the game reaches the loading window sooner with large mods and texture packs, and
+  with cel shading off its shaders are prepared on all cores. An update of a mod with code no longer translates and
+  compiles the game twice, and Setup rebuilds ZGW's skin files only when they changed (seconds instead of about a
+  minute).
+- **Fewer hitches:** the port stops setting memory pages aside for the rest of the session once doing so holds up a
+  frame.
+- **Menu translations:** everything new is translated in twelve languages, and the Autobuild and free camera pages
+  were corrected; several rows there had been translated without their context.
+- **The Materials page is translated:** it was in English in every language. Its rows and material names can also be
+  changed in a community translation file now.
+- **Better Simplified Chinese:** over 700 menu texts were rewritten in natural Chinese. Many had been translated word by
+  word and said the wrong thing. Thanks to 咕咕嘎嘎呀 for the polished translation; the menu credits them.
 - **Autobuild crash guard on 1.4.3:** the check that keeps the preview of a blueprint holding an actor, such as
   Ganondorf, from crashing on 1.2.1 now covers the same code in 1.4.3 (`autobuild_guard`).
 - **Steady detail under load is now Steady resolution under load:** the old name and text said it kept model and texture

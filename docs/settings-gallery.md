@@ -97,7 +97,7 @@ return to 100% for the usual view or raise it up to 400% for thicker fog. Restar
 [![Cloud speed and cloud layer settings](images/focus/clouds.png)](images/focus/clouds.png)
 
 Change cloud cover, opacity, size or speed, then restart. Set **Cloud speed** to 0% to stop the clouds,
-or enable **Clouds among the sky islands** to move the layer higher.
+or enable **Higher clouds** to move the layer higher.
 
 ### Hardware ray tracing
 

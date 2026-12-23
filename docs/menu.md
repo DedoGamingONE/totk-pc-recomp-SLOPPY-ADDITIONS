@@ -108,7 +108,7 @@ and cel shading. [All Lighting rows and defaults](settings-menu/lighting.md)
   The other controls in this section apply after restart. For brighter caves without changing daylight,
   raise **Cave light**.
 - **Clouds** changes cover, opacity, size, speed and height after restart. Set **Cloud speed** to 0%
-  to stop the clouds, or turn on **Clouds among the sky islands** to raise the cloud layer.
+  to stop the clouds, or turn on **Higher clouds** to raise the cloud layer.
 
 **Hardware ray tracing (experimental)** is off by default and shown only on a graphics card with ray tracing. Its
 row picks a level: **Low** gives sun shadows contact detail and placed lights real shadows, **Medium** adds ambient

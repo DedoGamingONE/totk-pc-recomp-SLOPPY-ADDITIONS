@@ -3,8 +3,8 @@
 // The software keyboard has every language; the menu has every game language except Portugal's Portuguese
 // (English, Russian, Brazilian Portuguese, Simplified Chinese, Traditional Chinese, German, French, Spanish, Italian,
 // Dutch, Japanese, Korean), and Vietnamese.
-// The twelve non-English arrays live in ui_text_langs.c, with the macros every array shares in
-// ui_text_langs.h.
+// The twelve non-English arrays live in ui_text_langs.c, ui_text_langs_es_it.c, ui_text_langs_cjk.c and
+// ui_text_langs_vi.c, with the macros every array shares in ui_text_langs.h.
 #include <ctype.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -681,6 +681,104 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                "number with the number keys and press Enter; Esc cancels. Left and right change it by "
                                "one. It sets the same limit as Frame rate limit above, which then shows it as Custom.",
     // under a number being typed in (option_rows.cpp opt_number_entry)
+    [UI_MENU_MATL_CEL_WARNING] = "Cel shading is currently on. Turn off Cel shading in Lighting to see PBR "
+                                 "materials.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Preview",
+    [UI_MENU_MATL_DEBUG] = "Material colour debug view",
+    [UI_MENU_MATL_DEBUG_DESC] = "Colours every mapped outfit and skin surface by its assigned material kind in 3D "
+                                "so you can verify which parts use Cloth, Leather, Metal, Silk, Latex, Gem, Glass, "
+                                "and so on.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Material",
+    [UI_MENU_MATL_KIND] = "Edit material",
+    [UI_MENU_MATL_KIND_DESC] = "Pick a material kind to tune live. Left and right step through materials; click or "
+                               "press A to open the full list.",
+    [UI_MENU_MATL_MODIFIED] = "modified",
+    [UI_MENU_MATL_PROPERTIES] = "%s properties",
+    [UI_MENU_MATL_ROUGH] = "Roughness",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Overall matte-to-glossy surface spread of character hair. Higher is softer "
+                                     "and more matte.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Coloured strand shine",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Strength of the hair-coloured anisotropic strand highlight band from the "
+                                      "sun and sky. 0 turns off strand highlights completely.",
+    [UI_MENU_MATL_HAIR_WHITE] = "White highlight",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Strength of the narrow white primary specular streak across the hair "
+                                     "strands. Keep low or 0 for matte hair.",
+    [UI_MENU_MATL_SHEEN] = "Grazing sheen",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Soft coloured reflection along grazing angles and on the crown. Lower "
+                                     "removes plastic sheen on top of the head.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Backlit scatter",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Strength of the coloured light scattering through hair when the sun is "
+                                       "behind the character.",
+    [UI_MENU_MATL_DIFFUSE] = "Diffuse brightness",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Overall brightness multiplier on hair diffuse lighting.",
+    [UI_MENU_MATL_GLOW] = "Glow / Emissive",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Adds self-lit glow to hair (0 is off).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Base microsurface roughness (0.02 = mirror smooth, 1.00 = completely matte). On "
+                                "mapped skin this shifts the overall gloss while keeping nose and lips oilier than "
+                                "cheeks.",
+    [UI_MENU_MATL_METALLIC] = "Metallic",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 for non-metals (dielectrics), 1 for bare metals whose reflections take the "
+                                   "surface colour and diffuse goes dark.",
+    [UI_MENU_MATL_F0] = "Reflectance F0",
+    [UI_MENU_MATL_F0_DESC] = "Head-on dielectric reflectivity (0.02 matte cloth, 0.04 standard, 0.055 latex, 0.14 "
+                             "high-IOR gem).",
+    [UI_MENU_MATL_COAT] = "Clearcoat",
+    [UI_MENU_MATL_COAT_DESC] = "Second glossy coat layered over the base material (wet water film, latex polish, "
+                               "scales, crystal, glass, varnished leather).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Clearcoat roughness",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Sharpness of the clearcoat highlight (0.04 glass/wet, 0.08 latex, 0.28 satin "
+                                     "leather polish).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Edge brightness at grazing angles: velvety fuzz on fur and cloth, coloured luster "
+                                "on silk and scales, or a crisp rim on latex, glass and wet surfaces.",
+    [UI_MENU_MATL_SHEEN_POW] = "Sheen tightness",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "How tightly the sheen hugs the silhouette edge (2.0 wide fur/velvet, 5.0 "
+                                    "narrow silk or wet rim).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Sheen colour tint",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 gives a neutral white Fresnel rim (latex, glass, wet); 1 tints the sheen "
+                                     "with the surface colour (silk, fur, cloth, scales).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Multiplier on diffuse albedo. Values below 1.0 darken porous or wet surfaces "
+                                  "(0.82 wet, 0.92 latex).",
+    [UI_MENU_MATL_SSR] = "SSR reflectivity",
+    [UI_MENU_MATL_SSR_DESC] = "How strongly Screen-Space Reflections mirror the world on this material when SSR is "
+                              "enabled in Lighting.",
+    [UI_MENU_MATL_GLOW_DESC] = "Self-lit glow added on top of lighting for glowing runes, gems, or trim.",
+    [UI_MENU_MATL_SCATTER] = "Subsurface scatter",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Strength of the backlit translucency glow through ears, nose wings and "
+                                       "fingers, plus terminator scatter (1.00 is default).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Strength of skin-coloured subsurface scattering along the light-to-shadow edge "
+                                  "(1.00 is default).",
+    [UI_MENU_MATL_WRAP] = "Subsurface wrap",
+    [UI_MENU_MATL_WRAP_DESC] = "Subtle warm light wrap past the shadow terminator for translucent organics like "
+                               "ivory, bone, or jade.",
+    [UI_MENU_MATL_GRP_RESET] = "Reset",
+    [UI_MENU_MATL_RESET_ONE] = "Reset %s to defaults",
+    [UI_MENU_MATL_RESET] = "Reset",
+    [UI_MENU_MATL_AT_DEFAULT] = "Default",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Restores this material's sliders back to their built-in defaults and updates "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Reset all materials to defaults",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Reset all",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Restores every material (including Hair) back to built-in defaults and clears "
+                                    "overrides in materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Changes apply live and save automatically to materials.ini beside totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "cloth",
+    [UI_MENU_MATL_KIND_LEATHER] = "leather",
+    [UI_MENU_MATL_KIND_SILK] = "silk",
+    [UI_MENU_MATL_KIND_METAL] = "metal",
+    [UI_MENU_MATL_KIND_FUR] = "fur",
+    [UI_MENU_MATL_KIND_SKIN] = "skin",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "thin",
+    [UI_MENU_MATL_KIND_RUBBER] = "rubber",
+    [UI_MENU_MATL_KIND_LATEX] = "latex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "plastic",
+    [UI_MENU_MATL_KIND_GEM] = "gem",
+    [UI_MENU_MATL_KIND_GLASS] = "glass",
+    [UI_MENU_MATL_KIND_SCALES] = "scales",
+    [UI_MENU_MATL_KIND_WET] = "wet",
+    [UI_MENU_MATL_KIND_STONE] = "stone",
+    [UI_MENU_MATL_KIND_BONE] = "bone",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "emissive",
+    [UI_MENU_MATL_KIND_HAIR] = "hair",
     [UI_MENU_ENTRY_HINT] = "type a number, Enter sets it",
     [UI_MENU_ENTRY_NAME_HINT] = "type a name, Enter confirms it",
     [UI_MENU_FRAME_QUEUE] = "Frame queue",
@@ -1058,6 +1156,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "Set it to 0 and restart.",
     [UI_MENU_TP_SHORT_POOL32] = "With TOTK_POOL64_PATCH=0 the game keeps all texture memory under "
                                 "4 GiB (3072 MiB with ZGW, 3584 MiB without).",
+    [UI_MENU_TP_SHORT_LIMIT] = "This is the most extra texture memory the game can use at this start.",
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",
@@ -1884,7 +1983,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ACTOR] = "Actor",
     [UI_MENU_SPAWN_ACTOR_DESC] = "What Spawn makes, in front of Link and facing him. Press A to pick from the whole list.",
     [UI_MENU_SPAWN_NAME] = "Actor name",
-    [UI_MENU_SPAWN_NAME_DESC] = "Type an actor's internal name (such as Enemy_Lynel_Dark) or its shown name and press Enter to spawn it with the settings above. Shift gives capitals and, with minus, the underscore. A name the list does not know is spawned as typed: actors outside the list can do nothing, misbehave or crash the game.",
+    [UI_MENU_SPAWN_NAME_DESC] = "Type an actor's internal name (such as Enemy_Lynel_Dark), or its shown name when that is one word, and press Enter to spawn it with the settings above. Shift gives capitals and, with minus, the underscore. A name the list does not know is spawned as typed: actors outside the list can do nothing, misbehave or crash the game.",
     [UI_MENU_SPAWN_COUNT] = "How many",
     [UI_MENU_SPAWN_COUNT_DESC] = "How many actors one spawn makes, side by side.",
     [UI_MENU_SPAWN_DISTANCE] = "Distance",
@@ -2019,9 +2118,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SIZE_DESC] = "How big each cloud is. Restart required.",
     [UI_MENU_SCENERY_CLOUD_SPEED] = "Cloud speed",
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "How fast the clouds drift. 0 stops them. Restart required.",
-    [UI_MENU_SCENERY_CLOUD_HIGH] = "Clouds among the sky islands",
-    [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer so clouds also drift past the sky islands, not only "
-                                        "over the surface. Restart required.",
+    [UI_MENU_SCENERY_CLOUD_HIGH] = "Higher clouds",
+    [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer higher above the land. Restart required.",
     [UI_MENU_SCENERY_SKY_BIOMES] = "Sky biomes",
     [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Gives each sky island the climate of the land below it, with that land's "
                                         "weather and light, as the Hebra and Gerudo skies already have. Off: most sky "
