@@ -259,8 +259,8 @@ needs the game re-lifted ([cheats.md](cheats.md)).
 ## Sound
 
 **Volume** adjusts the master level from 0 to 200% and starts at 100%. Music, SFX and Voice each have a separate
-0–100% slider. Five switches mute the pickup chime, talk cue, action cue, pouch-full cue and dialogue clicks
-individually after a restart. **Mute in the background** (on by default) fades the sound out while another window is
+0–100% slider. Seven switches mute the pickup chime, talk cue, action cue, pouch-full cue, dialogue clicks, heart
+refills and heart loss individually after a restart. **Mute in the background** (on by default) fades the sound out while another window is
 in front. Choose stereo or surround and the output device here too. [Screenshot](settings-gallery.md#sound)
 
 ## Companion, Language, Menu look and General

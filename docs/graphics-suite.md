@@ -565,8 +565,9 @@ them on the **Screen** tab and the **Lighting**, **Anti-aliasing**, **Color**, *
 
 A fixed `shadow_res`, `grass_range` and texture heap extra are paid for out of one heap budget. On game 1.2.1 it is
 **37185536 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 16384 MiB
-fit within the budget, including up to 1024 MiB for mod patches. The texture heap extra counts twice, as the
-memory pool grows by twice its size. The memory the heap takes is committed on the PC, about 1 GB per GB of heap. The
+fit within the budget, including up to 1024 MiB for mod patches. The texture heap extra counts twice in the
+budget, as it grows two heaps of the game's table, one inside the other. The game's memory pool grows by the extra once,
+plus the 13 % ZGW adds to it. That memory is committed on the PC, about 1 GB per GB of heap. The
 older, smaller limits stay where a plugin other than a ZGW build the port knows is built in: the heap is then held at
 3008 MiB and the budget is 990208 KiB, enough for a 2048 shadow map at 4K, because past about 3000 MiB of heap ZGW
 switches the game to a larger heap layout that does not fit beside the port's growth. On 1.4.3 the same texture budget applies to known layouts. Shadows and grass retain their 916480 KiB budget. The shadow map is fitted first and

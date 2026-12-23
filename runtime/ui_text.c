@@ -985,6 +985,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_FUSE_HIDE_WEAPON] = "Hide what is fused to weapons",
+    [UI_MENU_FUSE_HIDE_WEAPON_DESC] = "The weapon in Link's hand or on his back keeps its own look; the fused material still "
+                                      "gives its power and effects. Magic rods keep showing their gem. Off by default. Game "
+                                      "versions 1.2.1 and 1.4.3.",
+    [UI_MENU_FUSE_HIDE_SHIELD] = "Hide what is fused to shields",
+    [UI_MENU_FUSE_HIDE_SHIELD_DESC] = "Link's shield keeps its own look; what is fused to it still works. Off by default. "
+                                      "Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
     [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
                                  "still uses one from your pouch. Pick another material to switch, or remove it to stop. "
@@ -1251,20 +1258,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_INSTALLED_GROUP] = "Installed texture packs",
     [UI_MENU_TP_NONE] = "No pack found. A texture pack contains TexToGo textures and a heap table that "
                         "grows the texture heap, as packs made for the emulators' 8 GB memory option have.",
-    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The port grows the game's memory by "
-                             "up to twice that. Other mods keep any textures they replace. Switching "
-                             "it applies at the next start. Mods, Installed mods has its load order and conflicts.",
+    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The game's memory grows by that much, a little more with ZGW. Other mods keep any textures they replace. Switching it applies at the next start. Mods, Installed mods has its load order and conflicts.",
     [UI_MENU_TP_OVERRIDDEN] = "Other mods took %u of this pack's files at startup: an ordinary mod's files win over a texture pack's whatever the load order. A or a click opens the pack on Mods, which names the mods that took them.",
     [UI_MENU_TP_MEMORY_GROUP] = "Memory",
     [UI_MENU_TP_HEAP] = "Extra texture heap",
-    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve "
-                             "more space for textures. The game can commit up to twice this amount in extra memory. "
-                             "Return to 0 when you no longer need it.",
-    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 7 GB more PC memory and much more video memory. Texture "
-                               "compression keeps its textures at a quarter of the video memory.",
+    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve more space for textures. The game takes this much extra PC memory, a little more with ZGW, even when textures do not fill it. Return to 0 when you no longer need it.",
+    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 6 GB more PC memory and much more video memory. Texture compression keeps its textures at a quarter of the video memory.",
     [UI_MENU_TP_HEAP_OK] = "At this start the texture heap got all %llu MiB asked for.",
     [UI_MENU_TP_HEAP_SHORT] = "At this start the texture heap got %llu of the %llu MiB asked for: %llu MiB short. "
                               "Textures that do not fit make the game start its Blood Moon again and again.",
+    [UI_MENU_TP_HEAP_USE] = "Textures now use %llu of %llu MiB of texture memory, %llu MiB at most so far.",
     [UI_MENU_TP_SHORT_BUDGET] = "The resolution, shadow map and grass range leave no more room. Lower one of them "
                                 "and restart.",
     [UI_MENU_TP_SHORT_SLIDER] = "Extra texture heap is above 0, and its limit also cut the pack's own request. "
@@ -1275,6 +1278,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_REFILL] = "Mute heart refill sounds",
+    [UI_MENU_MUTE_HEART_REFILL_DESC] = "Silences the sound of hearts filling up, extra hearts and broken hearts coming "
+                                       "back. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_LOSS] = "Mute heart loss sounds",
+    [UI_MENU_MUTE_HEART_LOSS_DESC] = "Silences the sound of hearts broken by gloom. The low-health alarm stays. Applies "
+                                     "after a restart.",
     [UI_MENU_AUDIO_CHANNELS] = "Speakers",
     [UI_MENU_AUDIO_CHANNELS_DESC] = "Stereo or 5.1 surround output. Automatic picks 5.1 when the Windows speaker setup "
                                     "has six or more channels. Applies after a restart.",

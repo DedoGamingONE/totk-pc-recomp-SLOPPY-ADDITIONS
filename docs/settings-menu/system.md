@@ -15,14 +15,16 @@
 | Voice volume | [`volume_voice`](../../totk.ini.example#L855) | slider | 100 | Music, sound effects and voices (characters, creatures, Link) in percent, on top of volume. |
 | Mute in the background | [`bg_mute`](../../totk.ini.example#L858) | on/off | 1 | Fade the sound out while another window is in front or the game is minimised (1, the default), and back in when you return. |
 | **Device** | | | | |
-| Output device | [`audio_device`](../../totk.ini.example#L879) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
-| Speakers | [`audio_channels`](../../totk.ini.example#L875) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
+| Output device | [`audio_device`](../../totk.ini.example#L885) | choice | default | Output device: its name as the Sound tab of the menu lists it (SDL's name, e.g. Speakers (Realtek(R) Audio)), or empty / default for the system default device, which follows the Windows default. |
+| Speakers | [`audio_channels`](../../totk.ini.example#L881) | choice | stereo | Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). |
 | **Turn off a sound** | | | | |
 | Mute pickup chime | [`mute_pickup_chime`](../../totk.ini.example#L862) | on/off | 0 | Mute the item pickup chime (1 = muted): weapons, items and small keys. |
 | Mute talk cue | [`mute_talk_cue`](../../totk.ini.example#L864) | on/off | 0 | Mute the cue when you press A to talk to someone (1 = muted). |
 | Mute action cue | [`mute_action_cue`](../../totk.ini.example#L867) | on/off | 0 | Mute the cue of every other A-button action (1 = muted): open, examine, take, sit, pray and the rest. |
 | Mute dialogue clicks | [`mute_dialogue_cue`](../../totk.ini.example#L872) | on/off | 0 | Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply. |
 | Mute pouch-full cue | [`mute_pouch_full_cue`](../../totk.ini.example#L870) | on/off | 0 | Mute the refusal sound when an item cannot be picked up because its pouch is full (1 = muted), the weapon, bow and shield pouches included. |
+| Mute heart refill sounds | [`mute_heart_refill`](../../totk.ini.example#L875) | on/off | 0 | Mute the sound of hearts filling up (1 = muted), extra hearts and broken hearts coming back included. |
+| Mute heart loss sounds | [`mute_heart_loss`](../../totk.ini.example#L878) | on/off | 0 | Mute the sound of hearts broken by gloom (1 = muted). |
 
 ## Language
 
@@ -56,7 +58,7 @@
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
-| Problem recorder | [`problem_rec`](../../totk.ini.example#L1400) | on/off | 0 | Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. |
+| Problem recorder | [`problem_rec`](../../totk.ini.example#L1406) | on/off | 0 | Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. |
 
 ## Advanced
 
@@ -99,11 +101,11 @@
 | Dynamic alpha to coverage | [`vk_dyn_a2c`](../../totk.ini.example#L248) | choice | 1 | Dynamic alpha to coverage, 0 or 1. |
 | Pin subgroup size | [`vk_subgroup_pin`](../../totk.ini.example#L253) | on/off | 1 | Pin the shader subgroup size to 32 when the GPU allows it. |
 | **Diagnostics** (closed until opened) | | | | |
-| Trace | [`trace`](../../totk.ini.example#L1392) | row | perf | Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. |
-| Flight recorder | [`flight`](../../totk.ini.example#L1395) | on/off | 0 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
-| Freeze threshold (ms) | [`flight_spike_ms`](../../totk.ini.example#L1396) | slider | 100 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
-| GPU pass marks | [`pass_crumbs`](../../totk.ini.example#L1404) | choice | 1 | GPU pass marks: after a GPU crash (device lost) the log names the render pass or dispatch the GPU had started and the last one it finished. |
-| Input record | [`input_record`](../../totk.ini.example#L1151) | row | input.txt | Write the input of this run to a file that replays as a script (docs/controls.md, "Scripted input"). |
+| Trace | [`trace`](../../totk.ini.example#L1398) | row | perf | Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. |
+| Flight recorder | [`flight`](../../totk.ini.example#L1401) | on/off | 0 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
+| Freeze threshold (ms) | [`flight_spike_ms`](../../totk.ini.example#L1402) | slider | 100 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
+| GPU pass marks | [`pass_crumbs`](../../totk.ini.example#L1410) | choice | 1 | GPU pass marks: after a GPU crash (device lost) the log names the render pass or dispatch the GPU had started and the last one it finished. |
+| Input record | [`input_record`](../../totk.ini.example#L1157) | row | input.txt | Write the input of this run to a file that replays as a script (docs/controls.md, "Scripted input"). |
 
 ---
 

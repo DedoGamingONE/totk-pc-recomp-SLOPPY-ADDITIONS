@@ -2936,6 +2936,8 @@ static void tab_sound(float scale) {
     opt_toggle("TOTK_MUTE_TALK_CUE", UI_MENU_MUTE_TALK_CUE, UI_MENU_MUTE_TALK_CUE_DESC);
     opt_toggle("TOTK_MUTE_ACTION_CUE", UI_MENU_MUTE_ACTION_CUE, UI_MENU_MUTE_ACTION_CUE_DESC);
     opt_toggle("TOTK_MUTE_DIALOGUE_CUE", UI_MENU_MUTE_DIALOGUE_CUE, UI_MENU_MUTE_DIALOGUE_CUE_DESC);
+    opt_toggle("TOTK_MUTE_HEART_REFILL", UI_MENU_MUTE_HEART_REFILL, UI_MENU_MUTE_HEART_REFILL_DESC);
+    opt_toggle("TOTK_MUTE_HEART_LOSS", UI_MENU_MUTE_HEART_LOSS, UI_MENU_MUTE_HEART_LOSS_DESC);
     opt_end();
 }
 
@@ -4349,6 +4351,10 @@ static void tab_gameplay(float scale) {
                    "%g×");   // U+00D7
     if (rt_patch_set("auto_attach") >= 0)   // runtime/auto_attach.c; not on a table without the set (1.1.0)
         opt_toggle("TOTK_AUTO_ATTACH", UI_MENU_AUTO_ATTACH, UI_MENU_AUTO_ATTACH_DESC);
+    if (rt_patch_set("armor_sets") >= 0) {   // runtime/fuse_hide.c runs from that set's site
+        opt_toggle("TOTK_FUSE_HIDE_WEAPON", UI_MENU_FUSE_HIDE_WEAPON, UI_MENU_FUSE_HIDE_WEAPON_DESC);
+        opt_toggle("TOTK_FUSE_HIDE_SHIELD", UI_MENU_FUSE_HIDE_SHIELD, UI_MENU_FUSE_HIDE_SHIELD_DESC);
+    }
     opt_group(UI_MENU_GRP_SAVES);
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
@@ -4859,6 +4865,12 @@ static void tab_texpacks(float scale) {
                      (unsigned long long)(asked >> 10), (unsigned long long)((asked - given) >> 10));
             opt_text_str(line, true);
             opt_text(reason[why >= 0 && why < 5 ? why : RES_TEX_BUDGET]);
+        }
+        uint64_t used = 0, peak = 0, size = 0;
+        if (heap_meter_tex(&used, &peak, &size)) {
+            snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_USE), (unsigned long long)(used >> 20),
+                     (unsigned long long)(size >> 20), (unsigned long long)(peak >> 20));
+            opt_text_str(line);
         }
     }
     opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 16384, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");

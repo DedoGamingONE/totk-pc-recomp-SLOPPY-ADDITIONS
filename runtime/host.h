@@ -353,10 +353,16 @@ const char *mod_heaps_learned_file(void);                  // <profile>/mods/hea
 // ---- heap watch (heap_watch.c): the game's heaps that ran out
 void heap_watch_init(void);                                // after rt_patches_init: the out-of-memory site's host call
 void heap_watch_crash_report(void);                        // the crash report's line: which heap ran out, how often
+// ---- heap meter (heap_meter.c): how full the game's texture heap is
+void heap_meter_frame(void);                               // the render thread, each frame: samples twice a second
+int heap_meter_tex(uint64_t *used, uint64_t *peak, uint64_t *size);   // bytes; 0 = no texture heap yet, or 1.1.0
+void heap_meter_log(uint64_t frame);                       // the census's line
+void heap_meter_tree(uint64_t heap);                       // TOTK_HEAP_TREE=1: logs the tree this game heap is in
 uint64_t res_heap_extra_bytes(void);                       // added to the application pool (mem_init), 2 MiB steps
 uint64_t res_heap_extra_kib(void);                         // added to the HeapDef texture heap and its parent; 0 = none
-uint64_t res_tex_heap_extra_bytes(void);                   // TOTK_TEX_HEAP_EXTRA_MB: added to the application pool and
-                                                           // the heap cap (mem_init), 2 MiB steps; 0 = none
+uint64_t res_tex_heap_extra_bytes(void);                   // TOTK_TEX_HEAP_EXTRA_MB: the growth of the texture heap
+uint64_t res_tex_heap_pool_bytes(void);                    // what that growth adds to the application pool and the heap
+                                                           // cap (mem_init), ZGW's share included, 2 MiB steps; 0 = none
 // Why the texture heap got less than it asked for (res_tex_heap_status): the setting held to the heap budget left by
 // the resolution, shadow map and grass range; that cap cutting an enabled pack's own larger request too; the 4 GiB
 // pool of game 1.1.0 and 1.2.1's texture loader.

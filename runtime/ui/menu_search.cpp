@@ -229,6 +229,8 @@ const char *search_aliases(const char *key) {
         {"TOTK_GAMEPAD_ONLY", "controller only gamepad"},
         {"TOTK_DESCEND", "descend ascend reverse"},
         {"TOTK_QUICK_TRAVEL", "fast travel quick warp teleport loading screen animation skip shorter"},
+        {"TOTK_FUSE_HIDE_WEAPON", "fuse fused fusion invisible hide material weapon sword spear look appearance transmog cosmetic"},
+        {"TOTK_FUSE_HIDE_SHIELD", "fuse fused fusion invisible hide material shield look appearance transmog cosmetic"},
         {"TOTK_AUTO_ATTACH", "arrow arrows bow fuse material attach again repeat reattach automatic last"},
         {"TOTK_AUTOBUILD_NORMAL_LOOK", "autobuild green colour color texture zonaite ultrahand original look tint"},
         {"TOTK_FAST_QUICK_MENU", "quick menu shortcut d-pad dpad weapon wheel fast"},
