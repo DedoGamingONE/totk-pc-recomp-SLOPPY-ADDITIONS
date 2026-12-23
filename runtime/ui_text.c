@@ -2673,6 +2673,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "also with DLSS, FSR or TAA. Edges that already have full contrast are left alone, so there are no "
         "halos. The game's own FXAA runs after it and softens it a little. 0 = off; 30 to 60 suits DLSS and "
         "TAA.",
+    [UI_MENU_DOCK_GRP_PAINT] = "Paint",
+    [UI_MENU_WATERCOLOR] = "Watercolor",
+    [UI_MENU_WATERCOLOR_DESC] = "Makes the 3D picture look painted: small detail runs together into washes of "
+        "color while outlines stay. The number is the brush size; 0 = off, 4 to 6 is a clear watercolor. The "
+        "HUD is not painted.",
+    [UI_MENU_WATERCOLOR_EDGES] = "Edge sharpness",
+    [UI_MENU_WATERCOLOR_EDGES_DESC] = "How hard the edges of the brush strokes are: low blends them softly, "
+        "high leaves clear edges between patches of color.",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

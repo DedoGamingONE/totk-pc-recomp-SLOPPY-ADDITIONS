@@ -79,6 +79,7 @@ typedef enum {
     // Scene-Stage Colour Grading (Milestone 1)
     PROF_COLOR_STAGE2,
     PROF_COLOR_SDR10,
+    PROF_WATERCOLOR,  // watercolor (vk_post.c)
     PROF_SHARPEN,     // sharpening (vk_post.c)
     // Pre-HUD SMAA 1x (Milestone 4)
     PROF_SMAA_EDGE,

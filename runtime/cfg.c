@@ -815,6 +815,8 @@ static const char *const known[] = {
     "VS_OUTS",
     "WALK_KEY",
     "WALK_SCALE",
+    "WATERCOLOR",
+    "WATERCOLOR_EDGES",
     "WB_EAGER",
     "WB_EXACT",
     "WB_FAST",
@@ -1262,6 +1264,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"SHAFTS_DEBUG", "display"},
     {"MOTION_BLUR", "display"},
     {"MOTION_BLUR_DEBUG", "display"},
+    {"WATERCOLOR", "display"},
+    {"WATERCOLOR_EDGES", "display"},
     {"SCENE_SHARPEN", "display"},
     {"LIGHT_BEAMS", "display"},
     {"LIGHT_BEAMS_DEBUG", "display"},
@@ -1838,6 +1842,8 @@ static const CfgMeta metas[] = {
     {"SHAFTS_DEBUG", "0", "0..2", LIVE},
     {"MOTION_BLUR", "0", "0..100", LIVE},
     {"MOTION_BLUR_DEBUG", "0", "0..1", LIVE},
+    {"WATERCOLOR", "0", "0..16", LIVE},
+    {"WATERCOLOR_EDGES", "50", "0..100", LIVE},
     {"SCENE_SHARPEN", "0", "0..100", LIVE},
     {"LIGHT_BEAMS", "0", "0..100", LIVE},
     {"LIGHT_BEAMS_DEBUG", "0", "0..2", LIVE},
@@ -2644,6 +2650,7 @@ static const struct { const char *key, *value; } BYPASSED[] = {
     {"PCSS", "0"},            {"SUN_SHAFTS", "0"},     {"LIGHT_BEAMS", "0"},     {"WORLD_LIGHTS", "0"},
     {"FOG", "100"},           {"MOTION_BLUR", "0"},    {"HIDE_LENS_FLARE", "0"}, {"DOF_ENABLE", "off"},
     {"SCENE_SHARPEN", "0"},
+    {"WATERCOLOR", "0"},
 };
 static int effects_bypass;
 

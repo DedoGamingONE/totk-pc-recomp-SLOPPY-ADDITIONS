@@ -1673,6 +1673,13 @@ static void rows_textures(void) {
     opt_toggle("TOTK_LOD_STEADY", UI_MENU_LOD_STEADY, UI_MENU_LOD_STEADY_DESC);
 }
 
+// The effects laid over the scene and the finished picture (vk_exposure.c, vk_post.c).
+static void rows_picture(void) {
+    opt_slider("TOTK_WATERCOLOR", UI_MENU_WATERCOLOR, 0, 16, UI_MENU_WATERCOLOR_DESC, 1, "%.0f px");
+    if (cfg_double("TOTK_WATERCOLOR") > 0)
+        opt_slider("TOTK_WATERCOLOR_EDGES", UI_MENU_WATERCOLOR_EDGES, 0, 100, UI_MENU_WATERCOLOR_EDGES_DESC, 5, "%.0f %%");
+}
+
 // Lighting: what decides how shadows, ambient light, reflections and rays are worked out. These rows used to end the
 // Screen tab, behind the resolution and scaling rows, which is why finding the ray tracing switch took a scroll.
 static void tab_lighting(float scale) {
@@ -1714,6 +1721,7 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_LIGHT_BEAMS", UI_MENU_LIGHT_BEAMS, 0, 100, UI_MENU_LIGHT_BEAMS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
     opt_toggle("TOTK_HIDE_LENS_FLARE", UI_MENU_HIDE_LENS_FLARE, UI_MENU_HIDE_LENS_FLARE_DESC);
+    rows_picture();
 
     // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
     opt_group(UI_MENU_GRP_WLIGHT);

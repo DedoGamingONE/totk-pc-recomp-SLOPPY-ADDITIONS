@@ -288,6 +288,18 @@ Sharpens the finished 3D picture before the HUD (`runtime/vk_post.c`, `sharpen.c
   waits for the upscaled picture. The game's FXAA comes after it.
 - **Cost:** 0.07 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Sharpening* row).
 
+### Watercolor
+
+Paints the finished 3D picture (`runtime/vk_post.c`, `watercolor.comp`): detail runs together, outlines stay.
+
+- **On:** *Watercolor* on **Graphics › Effects**, key `watercolor` 0 to 16: the brush's radius in pixels of a 1080-line
+  picture, scaled to the real size. *Edge sharpness* (`watercolor_edges`, 0 to 100) is how strongly the calmest side of an
+  edge wins. Both live.
+- A generalized Kuwahara filter with eight overlapping sectors, 81 taps at any radius. Colours are compared as the eye
+  sees them, in SDR and HDR.
+- Same place in the frame as the sharpening, and before it, so sharpening on top gives crisper strokes.
+- **Cost:** 4.3 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Watercolor* row).
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -639,6 +651,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Watercolor | `watercolor` `watercolor_edges` |
 | Sharpening | `scene_sharpen` |
 | Compare without effects | `effects_bypass_key` `effects_bypass_pad` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |

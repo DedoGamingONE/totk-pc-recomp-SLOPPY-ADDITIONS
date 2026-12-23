@@ -669,6 +669,10 @@
 # Sharpening of the 3D picture before the HUD, in percent (0 = off), at every resolution and with DLSS, FSR or TAA
 # (Image quality page, live). fsr_sharpness and sharpness are the upscalers' own and add to it.
 # scene_sharpen = 0
+# Watercolor look (Effects page, live): the brush size in pixels of a 1080-line picture, 0 = off, up to 16. The edge
+# setting says how hard the strokes' edges are, in percent.
+# watercolor = 0
+# watercolor_edges = 50
 # Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
 # it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
 # hide_lens_flare = 0

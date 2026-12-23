@@ -1,5 +1,6 @@
 // Effects on the finished picture, after the tonemap and the colour grade and before the HUD, in SDR and HDR. Each is
 // one compute pass (vk_cfx.h) and a row of `rows` below, run in that order:
+//   watercolor                                                watercolor.comp  TOTK_WATERCOLOR, TOTK_WATERCOLOR_EDGES
 //   sharpening                                                sharpen.comp     TOTK_SCENE_SHARPEN
 //
 // They run where the game's tonemap pass ends (the row after the colour grade's in vk_pass.c), so a colour set here
@@ -25,9 +26,11 @@
 #include "vk_pass.h"
 #include "vk_prof.h"
 #include "vk_scene.h"
+#include "watercolor_spv.h"
 
 typedef struct {
     float sharpen;                                // 0..1
+    float paint, paint_edges;                     // radius at 1080 lines; 0..1
 } Snap;
 
 static struct {
@@ -37,7 +40,7 @@ static struct {
 } P = {.lock = PLAT_MUTEX_INIT, .seen = ~0u};
 
 static struct {
-    VkCfxPipe sharp;
+    VkCfxPipe paint, sharp;
     VkCfxImg img[2];     // the picture between the passes
     int waiting;         // the upscaler comes after this frame's tonemap: the full-size effects are still due
     int logged;
@@ -55,13 +58,15 @@ static Snap snap(void) {
         Snap *s = &P.s;
         P.seen = v;
         s->sharpen = num("TOTK_SCENE_SHARPEN", 0, 100) / 100.0f;
+        s->paint = num("TOTK_WATERCOLOR", 0, 16);
+        s->paint_edges = num("TOTK_WATERCOLOR_EDGES", 0, 100) / 100.0f;
     }
     Snap s = P.s;
     plat_mutex_unlock(&P.lock);
     return s;
 }
 
-static int full_on(const Snap *s) { return s->sharpen > 0; }
+static int full_on(const Snap *s) { return s->paint > 0 || s->sharpen > 0; }
 
 // ---------------------------------------------------------------- the passes
 
@@ -82,6 +87,16 @@ static void step(Chain *c, VkPipeline p, VkImageView in1, VkBuffer buf, const vo
     c->held = to, c->from = to->view;
 }
 
+static void paint_pass(Chain *c, const Snap *s) {
+    VkPipeline p;
+    if (s->paint <= 0 || !(p = vk_cfx_pipe(&G.paint, watercolor_spv, sizeof watercolor_spv, "watercolor"))) return;
+    VkProfSpan span = vk_prof_begin(c->cb, PROF_WATERCOLOR);
+    float r = s->paint * (float)c->h / 1080.0f;   // the radius is set at 1080 lines
+    float pc[4] = {(float)c->w, (float)c->h, r < 1.0f ? 1.0f : r, s->paint_edges};
+    step(c, p, VK_NULL_HANDLE, VK_NULL_HANDLE, pc, sizeof pc);
+    vk_prof_end(c->cb, &span, 1);
+}
+
 static void sharpen_pass(Chain *c, const Snap *s) {
     VkPipeline p;
     if (s->sharpen <= 0 || !(p = vk_cfx_pipe(&G.sharp, sharpen_spv, sizeof sharpen_spv, "sharpening"))) return;
@@ -95,6 +110,7 @@ static const struct {
     void (*pass)(Chain *c, const Snap *s);
     int full;   // waits for the picture at the output's size
 } rows[] = {
+    {paint_pass, 1},
     {sharpen_pass, 1},
 };
 
@@ -161,7 +177,7 @@ void vk_post_upscaled(VkExec *ex, VkImage img, VkImageView view, uint32_t w, uin
 
 void vk_post_release(void) {
     if (!vk_ctx()) return;
-    vk_cfx_pipe_free(&G.sharp);
+    vk_cfx_pipe_free(&G.paint), vk_cfx_pipe_free(&G.sharp);
     vk_cfx_image_free(&G.img[0]), vk_cfx_image_free(&G.img[1]);
     memset(&G, 0, sizeof G);
 }

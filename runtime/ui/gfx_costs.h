@@ -107,6 +107,10 @@ static const char kGfxCostWorldLightShadows[] =
     "GPU cost: tiny — a light with shadows walks 24 steps through the depth on screen for each pixel it reaches.";
 static const char kGfxCostSharpen[] =
     "GPU cost: tiny (about 0.07 ms at 4K) — one pass at the output resolution.";
+static const char kGfxCostWatercolor[] =
+    "GPU cost: high (about 4.3 ms at 4K, 1 ms at 1080p) — one pass at the output resolution, about the same for every brush size.";
+static const char kGfxCostWatercolorParam[] =
+    "GPU cost: none on top of Watercolor.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostFog[] =
@@ -235,6 +239,8 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"##fx_bypass", kGfxCostAction},
+    {"TOTK_WATERCOLOR", kGfxCostWatercolor},
+    {"TOTK_WATERCOLOR_EDGES", kGfxCostWatercolorParam},
     {"TOTK_SCENE_SHARPEN", kGfxCostSharpen},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},

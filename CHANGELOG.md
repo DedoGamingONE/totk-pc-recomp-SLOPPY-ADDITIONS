@@ -158,6 +158,8 @@ The latest setup includes the features below. Each dated entry records what chan
   Effects*. ([guide](docs/graphics-suite.md#compare-without-effects))
 - **Sharpening for every resolution (off by default):** Graphics → Image quality → *Sharpening* (`scene_sharpen`, 0 to
   100 %) sharpens the 3D picture before the HUD, at native resolution and with DLSS, FSR or TAA, in SDR and HDR.
+- **Watercolor look (off by default):** Graphics → Effects → *Watercolor* (`watercolor`, the brush size, and
+  `watercolor_edges`, how hard the strokes' edges are) paints the 3D picture and leaves the HUD as it is.
 
 ## 1.8.0 — 2026-12-23
 
