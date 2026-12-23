@@ -172,7 +172,8 @@ loads the saves 1.4.3 wrote.
    (step `merge_mods`, [mods.md](mods.md)), and with ZGW among them the **recomp no-cel-shading changes for ZGW's
    Zelda** are made from the player's own ZGW files into `mod-patches/zgw-clean-skin` (step `zgw_skin`; the window's
    tick box under Options & details, on by default, or `--zgw-skin on|off`, kept in `totk.ini` as `zgw_clean_skin`;
-   [mods.md](mods.md#recomp-no-cel-shading-changes-for-zgws-zelda)).
+   [mods.md](mods.md#recomp-no-cel-shading-changes-for-zgws-zelda)). A 4K texture pack's ground colours are corrected
+   the same way (step `ground_bands`, [mods.md](mods.md#reddish-lines-on-the-ground)).
 5. **Lift** the ExeFS to C (`recomp/gen.py`, `recomp/patches-v121.txt` or `patches-v143.txt`) into the temp folder,
    `build-cache/work` in the install folder (`.setup-temp` on Linux, `--temp DIR` elsewhere). The code cheats of the
    mods' cheat files and the mods' ExeFS patch files become patch sets first (`tools/cheats.py`,

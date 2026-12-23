@@ -53,6 +53,7 @@ static int g_font_bad;
 
 extern "C" {
 #include "amiibo.h"
+#include "armor_dye.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
@@ -921,6 +922,25 @@ static void test_apply_sets(uint64_t frame) {
             }
             else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
         }
+        else if (!strcmp(t.key, "TOTK_DYE_TEST")) {
+            // the dye rows without the menu: all, head, body or legs:N (0..15); skin, hair, eyes or nails:N, with :own
+            // for this outfit only; shared; ask (reads the outfit, which the others need first)
+            static const char *const what[] = {"head", "body", "legs", "all", "skin", "hair", "eyes", "nails"};
+            const char *colon = strchr(t.value, ':');
+            ArmorDyeState s;
+            const int ok = armor_dye_state(&s);
+            for (int i = 0; colon && i < 8; i++)
+                if (!strncmp(t.value, what[i], colon - t.value) && !what[i][colon - t.value]) {
+                    if (i < 4) armor_dye_wear(i, atoi(colon + 1));
+                    else armor_dye_look(i - 4, atoi(colon + 1), strstr(colon, ":own") != nullptr);
+                }
+            if (!strcmp(t.value, "shared")) armor_dye_shared();
+            if (ok)
+                rt_log("armor dye: test: %s %d, %s %d, %s %d; ZGW %d: skin %d%s hair %d%s eyes %d%s nails %d%s", s.actor[0],
+                       s.dye[0], s.actor[1], s.dye[1], s.actor[2], s.dye[2], s.zgw, s.look[0], s.own[0] ? " own" : "",
+                       s.look[1], s.own[1] ? " own" : "", s.look[2], s.own[2] ? " own" : "", s.look[3], s.own[3] ? " own" : "");
+            else rt_log("armor dye: test: nothing read yet");
+        }
         else if (!strcmp(t.key, "TOTK_SCREENSHOT_TEST")) screenshot_request();   // a press of the screenshot button
         else if (!strcmp(t.key, "TOTK_CAM_VIEW_TEST")) {   // the saved views' two menu buttons: save:N, go:N (N 1..5)
             const char *n = strchr(t.value, ':');
@@ -1760,6 +1780,7 @@ static void tab_lighting(float scale) {
                 opt_slider("TOTK_HWRT_SOFTNESS", UI_MENU_HWRT_SOFT, 0, 100, UI_MENU_HWRT_SOFT_DESC, 5, "%.0f %%");
             opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
             opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
+            opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
             opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
@@ -3845,7 +3866,7 @@ static bool validation_layer_present(void) {
 // C on purpose: tests/menu_reset_bindings_test.py compiles this body as C against cfg.c.
 static void reset_all(void) {
     // Left alone: Dream Home sizes the house save arrays at start, and turning it off with more rooms than the game's
-    // own limit can cost the save (its description says so). Its own row still turns it off.
+    // own limit costs the rooms past it (its description says so). Its own row still turns it off.
     static const char *const keep[] = {"DREAM_HOME"};
     int metas = 0;
     while (cfg_meta_at(metas)) metas++;
@@ -3972,6 +3993,7 @@ extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
+extern "C" int dream_home_refused(void);   // dream_home.c
 extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
@@ -4128,6 +4150,69 @@ static bool prepare_armor_browser(void) {
         rebuild = false;
     }
     return true;
+}
+
+// Dye outfit (armor_dye.c): the worn pieces' dyes, and ZGW's colors when its fields are in the save. The rows show once
+// a save is loaded.
+static void rows_dye(void) {
+    static ArmorDyeState s;
+    if (!armor_dye_state(&s)) return;
+    const char *dyes[ARMOR_DYES + 1];
+    for (int i = 0; i < ARMOR_DYES; i++) dyes[i] = menu_text((UiTextId)(UI_MENU_DYE_0 + i));
+    dyes[ARMOR_DYES] = menu_text(UI_MENU_DYE_MIXED);
+    static ArmorPiece pc[ARMOR_PARTS];
+    int common = -1, can = 0;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (s.actor[p][0]) armor_piece(s.actor[p], &pc[p]);
+        if (!s.actor[p][0] || !pc[p].dyeable) continue;
+        common = !can || common == s.dye[p] ? s.dye[p] : ARMOR_DYES;
+        can++;
+    }
+    const char *desc = menu_text(UI_MENU_DYE_DESC);
+    opt_group(UI_MENU_GRP_DYE);
+    int cur = can ? common : 0, was = cur;
+    if (!can) opt_disable_next(UI_MENU_DYE_CANNOT);
+    if ((opt_pick_text("##dye_all", menu_text(UI_MENU_DYE_ALL), dyes, common == ARMOR_DYES ? ARMOR_DYES + 1 : ARMOR_DYES,
+                       &cur, desc) || cur != was) && cur < ARMOR_DYES)
+        armor_dye_wear(ARMOR_PARTS, cur);
+    static const char *const ids[ARMOR_PARTS] = {"##dye_head", "##dye_body", "##dye_legs"};
+    const UiTextId names[ARMOR_PARTS] = {UI_MENU_DYE_HEAD, UI_MENU_DYE_BODY, UI_MENU_DYE_LEGS};
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        const bool worn = s.actor[p][0];
+        if (!worn) opt_disable_next(UI_MENU_DYE_NOTHING);
+        else if (!pc[p].dyeable) opt_disable_next(UI_MENU_DYE_CANNOT);
+        cur = was = s.dye[p];
+        if (opt_pick_text(ids[p], menu_text(names[p]), dyes, ARMOR_DYES, &cur, desc, worn ? pc[p].name : nullptr) ||
+            cur != was)
+            armor_dye_wear(p, cur);
+    }
+    if (!s.zgw) return;
+    opt_group(UI_MENU_GRP_ZGW_COLORS);
+    bool own = false;
+    for (int k = 0; k < ARMOR_LOOKS; k++) own |= s.own[k] != 0;
+    // what the player chose here holds for the clothes it was chosen in; other clothes start with what they have
+    static int scope = -1;
+    static char scope_for[ARMOR_PARTS][ARMOR_ACTOR];
+    if (memcmp(scope_for, s.actor, sizeof scope_for)) memcpy(scope_for, s.actor, sizeof scope_for), scope = -1;
+    const char *scopes[2] = {menu_text(UI_MENU_ZGWC_SCOPE_ALL), menu_text(UI_MENU_ZGWC_SCOPE_OWN)};
+    cur = was = scope < 0 ? own : scope;
+    if (opt_pick_text("##zgwc_scope", menu_text(UI_MENU_ZGWC_SCOPE), scopes, 2, &cur, menu_text(UI_MENU_ZGWC_SCOPE_DESC)) ||
+        cur != was)
+        scope = cur;
+    static const char *const look_ids[ARMOR_LOOKS] = {"##zgwc_skin", "##zgwc_hair", "##zgwc_eyes", "##zgwc_nails"};
+    const UiTextId looks[ARMOR_LOOKS] = {UI_MENU_ZGWC_SKIN, UI_MENU_ZGWC_HAIR, UI_MENU_ZGWC_EYES, UI_MENU_ZGWC_NAILS};
+    static char number[256][4];
+    const char *numbers[256];
+    for (int i = 0; i < 256; i++) snprintf(number[i], sizeof number[i], "%d", i + 1), numbers[i] = number[i];
+    const int to = cur;
+    for (int k = 0; k < ARMOR_LOOKS; k++) {
+        if (!s.most[k]) continue;
+        cur = was = s.look[k];
+        if (opt_pick_text(look_ids[k], menu_text(looks[k]), numbers, s.most[k] + 1, &cur, menu_text(UI_MENU_ZGWC_DESC)) ||
+            cur != was)
+            armor_dye_look(k, cur, to);
+    }
+    if (own && opt_button("##zgwc_shared", UI_MENU_ZGWC_SHARED, UI_MENU_ZGWC_SHARED_DESC)) armor_dye_shared(), scope = 0;
 }
 
 static void rows_armor_browser(void) {
@@ -4404,9 +4489,13 @@ static void tab_qol(float scale) {
         opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
     if (rt_patch_set("autobuild_look") >= 0)
         opt_toggle("TOTK_AUTOBUILD_NORMAL_LOOK", UI_MENU_QOL_AUTOBUILD_LOOK, UI_MENU_QOL_AUTOBUILD_LOOK_DESC);
-    // House save arrays are sized at startup. Never switch these hooks in a running world.
-    if (rt_patch_set("dream_home") >= 0)
+    // The house's save tables get their size at start (dream_home.c), so this never switches in a running world.
+    if (dream_home_refused()) {
+        opt_disable_next_text("");
+        opt_toggle_text("##dream_home_off", menu_text(UI_MENU_DREAM_HOME), menu_text(UI_MENU_DREAM_HOME_REFUSED), false);
+    } else if (rt_patch_set("dream_home") >= 0) {
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
+    }
 
     opt_group(UI_MENU_GRP_QOL_CONVENIENCE);
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
@@ -4482,6 +4571,7 @@ static void tab_inventory(float scale) {
     }
     if (rt_patch_set("armor_sets") >= 0) {
         if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
+        rows_dye();
         rows_armor_browser();
         rows_armor_sets();
     }
@@ -5934,6 +6024,7 @@ static void armor_pins_draw(const MenuTarget *t) {
         for (int p = 0; p < ARMOR_PARTS; p++)
             if (pins >> p & 1) text += std::string(sep) + menu_text(parts[p]), sep = ", ";
         text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_EQUIP);
+        if (cfg_bool("TOTK_ARMOR_SETS")) text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_SAVE);
         text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_CLEAR);
     }
     ImFont *font = ImGui::GetFont();

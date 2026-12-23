@@ -93,9 +93,17 @@ The latest setup includes the features below. Each dated entry records what chan
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
+  next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
+  button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
+  instead of at the next tab switch or the next time you open the inventory.
+  ([guide](docs/inventory-plus.md#try-armour-on))
 - **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
   attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
   switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).
+- **Bigger dream home:** your house in Tarrey Town can have 128 rooms instead of 15, and its shop stocks 99 of most rooms.
+  Turn it on under *F1 › Game › Quality of life* and restart. Keep it on once you have more than 15 rooms, or the game
+  drops the rest. Off by default (`dream_home`). Suggested by motenai. ([guide](docs/mods.md#bigger-dream-home))
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
@@ -125,6 +133,21 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).
+- **No more reddish lines on the ground with the 4K texture pack:** the HDPacks 4K pack's ground texture has a faint
+  reddish band in nearly every tile, which draws long parallel lines across snow and other open ground. Setup now
+  makes a corrected copy from your own pack, for its 1440p copy too; the pack itself is not changed. Run Setup again if
+  you add the pack or make the 1440p copy later. Its switch is under the pack in the Mods tab.
+- **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
+  piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
+  outfits or only the one you wear. Both are saved like a choice made in the shop.
+  ([guide](docs/inventory-plus.md#dye-your-outfit-from-the-menu))
+- **Detailed character shadows (ray tracing):** turn it on under *F1 › Graphics › Ray tracing*, and people get their own
+  rays at full resolution: an arm, the hair or a fold of clothing now shades what lies right under it, instead of the
+  game's blurry blocks. Works within 28 m of the camera and switches live, so you can compare. Off by default
+  (`hwrt_chars`).
+- **Ray tracing at 1440p:** at output sizes where the scene has an odd width or height, such as 2560x1440 with DLAA, the
+  ray-traced sun shadows darkened the finished picture instead of only the sunlight, and the sky light and the bounce
+  light did nothing. All three now work at every size.
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.

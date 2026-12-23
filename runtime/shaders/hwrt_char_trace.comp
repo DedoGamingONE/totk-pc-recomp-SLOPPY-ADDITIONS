@@ -1,0 +1,197 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_nonuniform_qualifier : require
+// Detailed character shadows (hwrt_chars), first pass: sun visibility and occlusion on characters at full size.
+//
+// hwrt_trace.comp traces every surface at half size and starts its rays 5 to 10 cm off it, which suits walls and
+// ground. On a body those centimetres hold most of the shape: the shadow a chin throws on the neck, an arm on the
+// chest, a collar on the skin. Here each full-size pixel of a character gets its own rays from about a centimetre out.
+//
+// The sun. Two effects ask for care when a ray starts this close:
+//   - The model is made of flat triangles while its light is computed from smooth normals, so near the terminator (where
+//     the surface turns away from the sun) a ray meets the next facet of the same limb and prints the triangles as dark
+//     patches. The nearer a pixel is to the terminator, the farther out its rays start to count hits: from 5 mm where
+//     the sun stands well over the surface to 30 cm past the terminator, which is more than the ray's way through the
+//     limb itself. What counts there is the rest of the body and the world.
+//   - The game's shadow map holds the body too, in texels of several centimetres, and the half-size target has that
+//     blocky shadow in it already. Taking the darker of the two would keep it. The rays know the body better, but only
+//     what the camera sees is in their scene, so the shadow of a wall behind the camera must still come from the map.
+//     The map is therefore asked at a point moved toward the sun until it has left the body (env_lit): what shades
+//     that point is the world.
+//
+// Occlusion. A character is built from shells a few centimetres apart (hwrt_trace.comp has the story of the black
+// blocks they gave): a hit nearer than 30 cm counts in part, less the nearer it is, so that skin darkens softly where
+// it meets skin or cloth and no layer goes black. Hair takes no occlusion, as there.
+//
+// The noise pattern stands still from frame to frame: the filter after this pass (hwrt_char_filter.comp) evens it out
+// over 5x5 pixels and there is no history behind it that a moving pattern would need.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-size R32F linear depth
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D u_out;      // full size: r sun, g occlusion, b weight (0: not a character),
+                                                                          // a: 1 the shadow map answered, so r stands for the game's shadow too
+layout(set = 0, binding = 2) readonly buffer RtUv { vec4 u[]; } u_uv;
+layout(set = 0, binding = 3) readonly buffer TriMeta { uint m[]; } u_meta;
+layout(set = 0, binding = 4) buffer RtStats {
+    uint valid_tris, static_tris, dynamic_tris, alpha_tris;
+    uint candidates, alpha_tested, alpha_cut, confirmed;
+    uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
+    uint t_usable, t_hista, t_depthok, t_rejected;
+    uint cam_sky;
+} u_stats;
+layout(set = 0, binding = 5) uniform sampler2D u_class;                   // full-size G-buffer slot 0: green 125 or 253 a character, red its material type (11 hair)
+layout(set = 0, binding = 6) uniform sampler2D u_normal;                  // full-size G-buffer normal, view space (cel_off.glsl main decodes it alike)
+layout(set = 0, binding = 7) uniform sampler2DArray u_shadow;             // the game's four shadow cascades (nearest)
+layout(set = 0, binding = 8) uniform CharFrame {
+    vec4 vrow[3];   // the camera block's view rows
+    vec4 proj;      // x: px, y: py, z: far plane, w: near plane
+    vec4 sun;       // xyz: toward the sun in the world, w: the tangent of its cone
+    vec4 size;      // x, y: the scene's size, z: how far a sun ray looks (m), w: how far an occlusion ray looks (m)
+    vec4 alpha;     // x: cutoff, y: 1 the cutout test is on, z: 1 the TLAS holds static cells, w: record base
+    vec4 flags;     // x: 1 trace the sun, y: 1 trace the occlusion, z: 1 u_shadow holds this frame's cascades,
+                    // w: 1 u_normal holds the normals
+    vec4 fade;      // x, y: the view distances over which the detail fades out (m), z: 1 ground cover casts
+    vec4 sm[16];    // four rows (x, y, depth, w) a cascade: view space to the shadow map
+} fr;
+layout(set = 1, binding = 0) uniform accelerationStructureEXT u_tlas;
+layout(set = 2, binding = 0) uniform sampler2D u_tex[4096];
+layout(set = 2, binding = 1) readonly buffer RtDrawMeta { uvec4 d[]; } u_draw;
+
+#define RT_VROW0 fr.vrow[0]
+#define RT_VROW1 fr.vrow[1]
+#define RT_VROW2 fr.vrow[2]
+#define RT_PX fr.proj.x
+#define RT_PY fr.proj.y
+#define RT_COVER_CASTS (fr.fade.z > 0.5)
+#define RT_HAS_CELLS (fr.alpha.z > 0.5)
+#define RT_REC_BASE uint(fr.alpha.w + 0.5)
+#include "hwrt_rays.glsl"
+
+float lin_z(float d) { return d * (fr.proj.z - fr.proj.w) + fr.proj.w; }   // hwrt_trace.comp lin_z
+
+vec3 to_world(vec3 v) { return fr.vrow[0].xyz * v.x + fr.vrow[1].xyz * v.y + fr.vrow[2].xyz * v.z; }
+
+vec3 view_pos(vec2 p, float z) {
+    vec2 ndc = (p + 0.5) / fr.size.xy * 2.0 - 1.0;
+    return vec3(ndc.x * z / fr.proj.x, -ndc.y * z / fr.proj.y, -z);
+}
+
+vec3 pos_at(ivec2 q) {
+    q = clamp(q, ivec2(0), ivec2(fr.size.xy) - 1);
+    return view_pos(vec2(q), max(lin_z(texelFetch(u_depth, q, 0).x), 0.05));
+}
+
+// The face normal of the surface in the depth image, from the nearer neighbour on each axis (hwrt_trace.comp normal_at)
+vec3 face_normal(ivec2 p, vec3 c) {
+    vec3 l = pos_at(p - ivec2(1, 0)), r = pos_at(p + ivec2(1, 0));
+    vec3 d = pos_at(p - ivec2(0, 1)), u = pos_at(p + ivec2(0, 1));
+    vec3 dx = abs(r.z - c.z) < abs(c.z - l.z) ? r - c : c - l;
+    vec3 dy = abs(u.z - c.z) < abs(c.z - d.z) ? u - c : c - d;
+    vec3 n = cross(dx, dy);
+    float nl = length(n);
+    if (nl < 1e-9) return vec3(0.0, 0.0, 1.0);
+    n /= nl;
+    return dot(n, c) > 0.0 ? -n : n;
+}
+
+vec3 shading_normal(ivec2 p, vec3 face) {
+    if (fr.flags.w < 0.5) return face;
+    vec4 g = texelFetch(u_normal, p, 0);
+    int b = int(round(g.z * 255.0));
+    float s = dot(g.xy, g.xy), root = sqrt(max(0.0, 1.0 - s));
+    vec3 n = vec3(g.x * root * ((b & 2) != 0 ? 2.0 : -2.0), g.y * root * ((b & 1) != 0 ? 2.0 : -2.0), 1.0 - 2.0 * s);
+    float l = length(n);
+    return l > 0.5 ? n / l : face;
+}
+
+// The shadow map at one camera-relative point: 1 lit, 0 in shadow, -1 when no cascade holds it. The finest cascade that
+// does answers (hwrt_probe_trace.comp map_lit).
+float map_at(vec3 P) {
+    vec4 v = vec4(dot(fr.vrow[0].xyz, P), dot(fr.vrow[1].xyz, P), dot(fr.vrow[2].xyz, P), 1.0);
+    for (int c = 0; c < 4; c++) {
+        float w = dot(fr.sm[c * 4 + 3], v);
+        if (abs(w) < 1e-6) continue;
+        vec3 s = vec3(dot(fr.sm[c * 4], v), dot(fr.sm[c * 4 + 1], v), dot(fr.sm[c * 4 + 2], v)) / w;
+        if (any(lessThan(s.xy, vec2(0.02))) || any(greaterThan(s.xy, vec2(0.98))) || s.z <= 0.0 || s.z >= 1.0) continue;
+        return s.z - 0.002 <= textureLod(u_shadow, vec3(s.xy, float(c)), 0.0).r ? 1.0 : 0.0;
+    }
+    return -1.0;
+}
+
+// How much of the sun the world around the body lets through, from the game's shadow map: asked where a line toward
+// the sun has left a body of ordinary size (1.9 m tall, 0.9 m across what the arms reach), at eight points of a disc a
+// hand wide, which softens the map's texels. -1 when the map does not cover the place.
+float env_lit(vec3 P, vec3 L, float turn) {
+    float leave = min(1.9 / max(abs(L.y), 1e-3), 0.9 / max(length(L.xz), 1e-3));
+    vec3 T, B;
+    build_basis(L, T, B);
+    float sum = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float r = 0.09 * sqrt((float(i) + 0.5) / 8.0), a = float(i) * 2.39996323 + turn;
+        float m = map_at(P + L * leave + T * (cos(a) * r) + B * (sin(a) * r));
+        if (m < 0.0) return -1.0;
+        sum += m;
+    }
+    return sum / 8.0;
+}
+
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, ivec2(fr.size.xy)))) return;
+    ivec2 c = ivec2(texelFetch(u_class, p, 0).rg * 255.0 + 0.5);
+    float d = texelFetch(u_depth, p, 0).x;
+    float z = lin_z(d);
+    if ((c.g != 125 && c.g != 253) || d <= 0.0 || d >= 0.999 || z >= fr.fade.y) {
+        imageStore(u_out, p, vec4(1.0, 1.0, 0.0, 1.0));
+        return;
+    }
+    vec3 pv = view_pos(vec2(p), z);
+    vec3 nv = face_normal(p, pv);
+    vec3 P = to_world(pv), N = normalize(to_world(nv)), Ns = normalize(to_world(shading_normal(p, nv)));
+    vec3 orig = P + N * (0.006 + z * 0.0012);
+    bool cut = fr.alpha.y > 0.5;
+    float h0 = ign(vec2(p)), h1 = ign(vec2(p) + vec2(29.0, 19.0));
+
+    float sun = 1.0, known = 0.0;
+    if (fr.flags.x > 0.5) {
+        vec3 L = normalize(fr.sun.xyz), LT, LB;
+        float ndl = min(dot(N, L), dot(Ns, L));
+        build_basis(L, LT, LB);
+        if (ndl > -0.5) {
+            float near = mix(0.30, 0.005, smoothstep(-0.05, 0.25, ndl));
+            const int RAYS = 6;
+            float lit = 0.0;
+            for (int i = 0; i < RAYS; i++) {
+                float r = sqrt((float(i) + 0.5) / float(RAYS)) * fr.sun.w, a = float(i) * 2.39996323 + h0 * 2.0 * PI;
+                lit += sun_ray(orig, normalize(L + LT * (cos(a) * r) + LB * (sin(a) * r)), near, fr.size.z, cut, false);
+            }
+            sun = lit / float(RAYS);
+        }
+        float env = fr.flags.z > 0.5 ? env_lit(P, L, h1 * 2.0 * PI) : -1.0;
+        if (env >= 0.0) sun = min(sun, env), known = 1.0;
+    }
+
+    float ao = 1.0;
+    if (fr.flags.y > 0.5 && c.r != 11) {
+        vec3 T, B;
+        build_basis(N, T, B);
+        const int RAYS = 8;
+        float occ = 0.0, u2 = fract(h0 * 7.31 + 0.37);
+        for (int i = 0; i < RAYS; i++) {
+            float a = 2.0 * PI * fract(h0 + (float(i) + 0.5) / float(RAYS));
+            float r = sqrt(clamp(fract(u2 + float(i) * 0.61803399), 0.02, 0.96));
+            vec3 dir = normalize(T * (cos(a) * r) + B * (sin(a) * r) + N * sqrt(1.0 - r * r));
+            float t;
+            uint inst, tri;
+            vec2 bc;
+            if (!first_hit(orig, dir, 0.005, fr.size.w, cut, MASK_LIVE, t, inst, tri, bc)) continue;
+            float h = 1.0 - smoothstep(0.0, fr.size.w, t);
+            occ += h * h * mix(0.3, 1.0, smoothstep(0.03, 0.30, t));
+        }
+        ao = clamp(1.0 - occ / float(RAYS) * 1.45, 0.0, 1.0);
+    }
+    float weight = 1.0 - smoothstep(fr.fade.x, fr.fade.y, z);
+    imageStore(u_out, p, vec4(sun, ao, max(weight, 1.0 / 255.0), known));
+}

@@ -39,6 +39,7 @@ typedef struct {
     int slot_tag;           // PouchSort armour slot plus one, zero when unverified
     int defense, rank;      // rank 1 is not upgraded, 2..5 are one to four stars
     int bonus;              // ActivateSetBonus: counts toward its series' set bonus (from two stars on in the game's data)
+    int dyeable;            // the actor has a ColorVariationParam: the dye shop takes it
     int nfx;
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
 } ArmorPiece;
@@ -87,6 +88,7 @@ int armor_sets_live(void);                       // the feature is on and the bu
 void armor_sets_state(ArmorState *out);          // a copy, from any thread
 void armor_sets_refresh(void);                   // read the inventory again on the next game frame
 void armor_sets_pins(void);                      // put the pieces pinned in the inventory on (armor_preview.c)
+void armor_sets_pins_save(void);                 // save them, with the pieces worn next to them, as the first empty set
 void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
 void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_SETS-1 on
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
