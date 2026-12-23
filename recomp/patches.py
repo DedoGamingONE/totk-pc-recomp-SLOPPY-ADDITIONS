@@ -31,7 +31,8 @@ set cascade), +92..95 the sun shadow map size (runtime/resolution.c shadow_init,
 (set native_amiibo_rare_2), +128..151 the grass map's extent, step and textures (runtime/resolution.c
 res_grass_range, set grass), +152..167 the full map's view bounds (runtime/resolution.c res_init, set mapview),
 +168..187 the grass blade and far grass ring distance factors of 1.4.3 (runtime/resolution.c res_grass_range, set
-grass), +0xc00..0xcff and +0xd20..0xd3f Descend's host calls (runtime/descend.c, set descend_own), +0xd40..0xd6f the moved menu
+grass), +0x400..0x64f the larger Dream Home's host calls (runtime/dream_home.c, set dream_home), +0xc00..0xcff and
++0xd20..0xd3f Descend's host calls (runtime/descend.c, set descend_own), +0xd40..0xd6f the moved menu
 panels (runtime/ui_layout.c, set ui_layout), +0xe90..0xebf the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
 +0xf00..0xf1f auto-attach's host calls (runtime/auto_attach.c, set auto_attach), +0xec0..0xeef the heap
 watch's host calls (runtime/heap_watch.c, set heapwatch), and from +0xf80 the camera load sites' host call
@@ -141,7 +142,6 @@ class Table:
     (recomp/gen.py chunk_key); a new kind of line the Emitter reads must go there too."""
 
     def __init__(self, sets=(), sites=None, page=0, spins=None, hooks=None, ordered=(), plugins=None, entries=None):
-        self.house_originals = set()
         self.sets = list(sets)
         self.entries = entries or {}   # {module: {offset}}: `entry` lines
         self.sites = sites or {}
@@ -188,8 +188,6 @@ class Table:
         """The absolute addresses of module name's functions that a plugin's `orig` line copies."""
         originals = {base + fo for p in self.plugins.values() for fm, fo in p['origs'].values() if fm == name}
         originals.update(base + fo for fo in self.pre_init_origs.get(name, ()))
-        if name == 'main':
-            originals.update(self.house_originals)
         return originals
 
     def orig_entries(self, name, bases):

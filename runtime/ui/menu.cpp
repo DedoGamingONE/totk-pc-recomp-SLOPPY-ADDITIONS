@@ -53,6 +53,7 @@ static int g_font_bad;
 
 extern "C" {
 #include "amiibo.h"
+#include "armor_dye.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
@@ -920,6 +921,25 @@ static void test_apply_sets(uint64_t frame) {
             }
             else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
         }
+        else if (!strcmp(t.key, "TOTK_DYE_TEST")) {
+            // the dye rows without the menu: all, head, body or legs:N (0..15); skin, hair, eyes or nails:N, with :own
+            // for this outfit only; shared; ask (reads the outfit, which the others need first)
+            static const char *const what[] = {"head", "body", "legs", "all", "skin", "hair", "eyes", "nails"};
+            const char *colon = strchr(t.value, ':');
+            ArmorDyeState s;
+            const int ok = armor_dye_state(&s);
+            for (int i = 0; colon && i < 8; i++)
+                if (!strncmp(t.value, what[i], colon - t.value) && !what[i][colon - t.value]) {
+                    if (i < 4) armor_dye_wear(i, atoi(colon + 1));
+                    else armor_dye_look(i - 4, atoi(colon + 1), strstr(colon, ":own") != nullptr);
+                }
+            if (!strcmp(t.value, "shared")) armor_dye_shared();
+            if (ok)
+                rt_log("armor dye: test: %s %d, %s %d, %s %d; ZGW %d: skin %d%s hair %d%s eyes %d%s nails %d%s", s.actor[0],
+                       s.dye[0], s.actor[1], s.dye[1], s.actor[2], s.dye[2], s.zgw, s.look[0], s.own[0] ? " own" : "",
+                       s.look[1], s.own[1] ? " own" : "", s.look[2], s.own[2] ? " own" : "", s.look[3], s.own[3] ? " own" : "");
+            else rt_log("armor dye: test: nothing read yet");
+        }
         else if (!strcmp(t.key, "TOTK_SCREENSHOT_TEST")) screenshot_request();   // a press of the screenshot button
         else if (!strcmp(t.key, "TOTK_CAM_VIEW_TEST")) {   // the saved views' two menu buttons: save:N, go:N (N 1..5)
             const char *n = strchr(t.value, ':');
@@ -1759,6 +1779,7 @@ static void tab_lighting(float scale) {
                 opt_slider("TOTK_HWRT_SOFTNESS", UI_MENU_HWRT_SOFT, 0, 100, UI_MENU_HWRT_SOFT_DESC, 5, "%.0f %%");
             opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
             opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
+            opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
             opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
@@ -2301,6 +2322,8 @@ static void rows_freecam(void) {
             cfg_set("TOTK_FREECAM_ROLL", "0");
             cfg_set("TOTK_FREECAM_FOV", "0");
         }
+        if (!freecam_warp_can_undo()) opt_disable_next(UI_FREECAM_UNDO_NONE);
+        if (opt_button("##cam_warp_undo", UI_MENU_CAM_WARP_UNDO, UI_MENU_CAM_WARP_UNDO_DESC)) freecam_warp_undo();
     }
     int fc_supported = rt_game_version == 121 || rt_game_version == 143;
     if (!fc_supported) opt_disable_next(UI_MENU_FREECAM_PAD_V143);
@@ -2398,6 +2421,7 @@ static void rows_freecam(void) {
     opt_slider("TOTK_FREECAM_PATH_DURATION", UI_MENU_CAM_PATH_DUR, 2, 120, UI_MENU_CAM_PATH_DUR_DESC, 1, "%.0f s");
     opt_toggle("TOTK_FREECAM_PATH_LOOP", UI_MENU_CAM_PATH_LOOP, UI_MENU_CAM_PATH_LOOP_DESC);
     opt_toggle("TOTK_FREECAM_PATH_EASE", UI_MENU_CAM_PATH_EASE, UI_MENU_CAM_PATH_EASE_DESC);
+    opt_toggle("TOTK_FREECAM_PATH_EVEN", UI_MENU_CAM_PATH_EVEN, UI_MENU_CAM_PATH_EVEN_DESC);
     enum { MAX_PATHS = 64 };
     static char path_files[MAX_PATHS][64];
     static int path_count = -1, path_sel = 0;
@@ -2977,6 +3001,12 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_KEY", UI_MENU_FREECAM_KEY},
         {"TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY},
         {"TOTK_FREECAM_SLOW_KEY", UI_MENU_FREECAM_SLOW_KEY},
+        {"TOTK_FREECAM_BACK_KEY", UI_MENU_FREECAM_BACK_KEY},
+        {"TOTK_FREECAM_UNDO_KEY", UI_MENU_FREECAM_UNDO_KEY},
+        {"TOTK_FREECAM_PATH_ADD_KEY", UI_MENU_FREECAM_PATH_ADD_KEY},
+        {"TOTK_FREECAM_PATH_PLAY_KEY", UI_MENU_FREECAM_PATH_PLAY_KEY},
+        {"TOTK_FREECAM_VIEW_NEXT_KEY", UI_MENU_FREECAM_VIEW_NEXT_KEY},
+        {"TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
@@ -3012,7 +3042,8 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
 static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
-        "TOTK_FREECAM_SLOW_KEY",
+        "TOTK_FREECAM_SLOW_KEY", "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
+        "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY",
@@ -3061,6 +3092,12 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_PAD", UI_MENU_FREECAM_PAD},
         {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_FREECAM_SLOW_PAD", UI_MENU_FREECAM_SLOW_PAD},
+        {"TOTK_FREECAM_BACK_PAD", UI_MENU_FREECAM_BACK_PAD},
+        {"TOTK_FREECAM_UNDO_PAD", UI_MENU_FREECAM_UNDO_PAD},
+        {"TOTK_FREECAM_PATH_ADD_PAD", UI_MENU_FREECAM_PATH_ADD_PAD},
+        {"TOTK_FREECAM_PATH_PLAY_PAD", UI_MENU_FREECAM_PATH_PLAY_PAD},
+        {"TOTK_FREECAM_VIEW_NEXT_PAD", UI_MENU_FREECAM_VIEW_NEXT_PAD},
+        {"TOTK_FREECAM_VIEW_SAVE_PAD", UI_MENU_FREECAM_VIEW_SAVE_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
@@ -3205,6 +3242,65 @@ static void rows_freecam_slow(void) {
     if (on && port_key_taken("TOTK_FREECAM_SLOW_KEY")) taken = key_taken("TOTK_FREECAM_SLOW_KEY", note, sizeof note);
     binds_key_row("TOTK_FREECAM_SLOW_KEY", UI_MENU_FREECAM_SLOW_KEY, UI_MENU_FREECAM_SLOW_KEY_DESC,
                   on ? taken : menu_text(why));
+}
+
+// The flying camera's other hotkeys (input.c freecam_hotkeys_gate), a combo and a key each.
+struct FcCombos {
+    const char *values[3], *names[3];
+    char shown[2][128], note[64], key_note[64];
+};
+
+static const char *const *fc_combo_names(FcCombos &c) {
+    for (int i = 0; i < 2; i++) format_pad_combo(c.values[i], c.shown[i], sizeof c.shown[i]), c.names[i] = c.shown[i];
+    c.names[2] = menu_text(UI_MENU_OFF);
+    return c.names;
+}
+
+// In flight the game gets no keys, so only another port hotkey on the key is a clash; in_play: the key works in play
+// too, where a Switch binding on it clashes as well.
+static const char *fc_key_taken(const char *setting, char (&note)[64], bool in_play = false) {
+    return in_play || port_key_taken(setting) ? key_taken(setting, note, sizeof note) : nullptr;
+}
+
+static void rows_freecam_hotkeys(void) {
+    int supported = rt_game_version == 121 || rt_game_version == 143, on = freecam_available();
+    UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+    if (!on) opt_disable_next(why);
+    static FcCombos back = {{"zl+zr+west", "l+r+west", "none"}};
+    opt_choice_list("TOTK_FREECAM_BACK_PAD", UI_MENU_FREECAM_BACK_PAD, back.values, fc_combo_names(back), 3,
+                    UI_MENU_FREECAM_BACK_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_BACK_PAD", back.note, sizeof back.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_BACK_KEY", UI_MENU_FREECAM_BACK_KEY, UI_MENU_FREECAM_BACK_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_BACK_KEY", back.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos undo = {{"zl+zr+east", "l+r+east", "none"}};
+    opt_choice_list("TOTK_FREECAM_UNDO_PAD", UI_MENU_FREECAM_UNDO_PAD, undo.values, fc_combo_names(undo), 3,
+                    UI_MENU_FREECAM_UNDO_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_UNDO_PAD", undo.note, sizeof undo.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_UNDO_KEY", UI_MENU_FREECAM_UNDO_KEY, UI_MENU_FREECAM_UNDO_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_UNDO_KEY", undo.key_note, true) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos path_add = {{"zl+zr+dpad_up", "l+r+dpad_up", "none"}};
+    opt_choice_list("TOTK_FREECAM_PATH_ADD_PAD", UI_MENU_FREECAM_PATH_ADD_PAD, path_add.values, fc_combo_names(path_add), 3,
+                    UI_MENU_FREECAM_PATH_ADD_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_PATH_ADD_PAD", path_add.note, sizeof path_add.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_PATH_ADD_KEY", UI_MENU_FREECAM_PATH_ADD_KEY, UI_MENU_FREECAM_PATH_ADD_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_PATH_ADD_KEY", path_add.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos path_play = {{"zl+zr+north", "l+r+north", "none"}};
+    opt_choice_list("TOTK_FREECAM_PATH_PLAY_PAD", UI_MENU_FREECAM_PATH_PLAY_PAD, path_play.values, fc_combo_names(path_play), 3,
+                    UI_MENU_FREECAM_PATH_PLAY_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_PATH_PLAY_PAD", path_play.note, sizeof path_play.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_PATH_PLAY_KEY", UI_MENU_FREECAM_PATH_PLAY_KEY, UI_MENU_FREECAM_PATH_PLAY_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_PATH_PLAY_KEY", path_play.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos view_next = {{"zl+zr+dpad_right", "l+r+dpad_right", "none"}};
+    opt_choice_list("TOTK_FREECAM_VIEW_NEXT_PAD", UI_MENU_FREECAM_VIEW_NEXT_PAD, view_next.values, fc_combo_names(view_next), 3,
+                    UI_MENU_FREECAM_VIEW_NEXT_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_VIEW_NEXT_PAD", view_next.note, sizeof view_next.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_VIEW_NEXT_KEY", UI_MENU_FREECAM_VIEW_NEXT_KEY, UI_MENU_FREECAM_VIEW_NEXT_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_VIEW_NEXT_KEY", view_next.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos view_save = {{"zl+zr+dpad_down", "l+r+dpad_down", "none"}};
+    opt_choice_list("TOTK_FREECAM_VIEW_SAVE_PAD", UI_MENU_FREECAM_VIEW_SAVE_PAD, view_save.values, fc_combo_names(view_save), 3,
+                    UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_VIEW_SAVE_PAD", view_save.note, sizeof view_save.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY, UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_VIEW_SAVE_KEY", view_save.key_note) : menu_text(why));
 }
 
 static void row_color_bypass_key(void) {
@@ -3575,6 +3671,7 @@ static void tab_keybinds(float scale) {
     }
     row_freecam_warp_key();
     rows_freecam_slow();
+    rows_freecam_hotkeys();
     {
         static const char *const combos[] = {"none", "guide", "capture", "l+r"};
         static char lr[128], note[64];
@@ -3643,6 +3740,12 @@ static void tab_keybinds(float scale) {
         static const char *const kReset[] = {
             "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "FREECAM_WARP_PAD", "FREECAM_WARP_KEY",
             "FREECAM_SLOW_PAD", "FREECAM_SLOW_KEY",
+            "FREECAM_BACK_PAD", "FREECAM_BACK_KEY",
+            "FREECAM_UNDO_PAD", "FREECAM_UNDO_KEY",
+            "FREECAM_PATH_ADD_PAD", "FREECAM_PATH_ADD_KEY",
+            "FREECAM_PATH_PLAY_PAD", "FREECAM_PATH_PLAY_KEY",
+            "FREECAM_VIEW_NEXT_PAD", "FREECAM_VIEW_NEXT_KEY",
+            "FREECAM_VIEW_SAVE_PAD", "FREECAM_VIEW_SAVE_KEY",
             "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
@@ -3762,7 +3865,7 @@ static bool validation_layer_present(void) {
 // C on purpose: tests/menu_reset_bindings_test.py compiles this body as C against cfg.c.
 static void reset_all(void) {
     // Left alone: Dream Home sizes the house save arrays at start, and turning it off with more rooms than the game's
-    // own limit can cost the save (its description says so). Its own row still turns it off.
+    // own limit costs the rooms past it (its description says so). Its own row still turns it off.
     static const char *const keep[] = {"DREAM_HOME"};
     int metas = 0;
     while (cfg_meta_at(metas)) metas++;
@@ -3889,6 +3992,7 @@ extern "C" int rt_patch_set(const char *name);
 extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
+extern "C" int dream_home_refused(void);   // dream_home.c
 extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
@@ -4045,6 +4149,69 @@ static bool prepare_armor_browser(void) {
         rebuild = false;
     }
     return true;
+}
+
+// Dye outfit (armor_dye.c): the worn pieces' dyes, and ZGW's colors when its fields are in the save. The rows show once
+// a save is loaded.
+static void rows_dye(void) {
+    static ArmorDyeState s;
+    if (!armor_dye_state(&s)) return;
+    const char *dyes[ARMOR_DYES + 1];
+    for (int i = 0; i < ARMOR_DYES; i++) dyes[i] = menu_text((UiTextId)(UI_MENU_DYE_0 + i));
+    dyes[ARMOR_DYES] = menu_text(UI_MENU_DYE_MIXED);
+    static ArmorPiece pc[ARMOR_PARTS];
+    int common = -1, can = 0;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (s.actor[p][0]) armor_piece(s.actor[p], &pc[p]);
+        if (!s.actor[p][0] || !pc[p].dyeable) continue;
+        common = !can || common == s.dye[p] ? s.dye[p] : ARMOR_DYES;
+        can++;
+    }
+    const char *desc = menu_text(UI_MENU_DYE_DESC);
+    opt_group(UI_MENU_GRP_DYE);
+    int cur = can ? common : 0, was = cur;
+    if (!can) opt_disable_next(UI_MENU_DYE_CANNOT);
+    if ((opt_pick_text("##dye_all", menu_text(UI_MENU_DYE_ALL), dyes, common == ARMOR_DYES ? ARMOR_DYES + 1 : ARMOR_DYES,
+                       &cur, desc) || cur != was) && cur < ARMOR_DYES)
+        armor_dye_wear(ARMOR_PARTS, cur);
+    static const char *const ids[ARMOR_PARTS] = {"##dye_head", "##dye_body", "##dye_legs"};
+    const UiTextId names[ARMOR_PARTS] = {UI_MENU_DYE_HEAD, UI_MENU_DYE_BODY, UI_MENU_DYE_LEGS};
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        const bool worn = s.actor[p][0];
+        if (!worn) opt_disable_next(UI_MENU_DYE_NOTHING);
+        else if (!pc[p].dyeable) opt_disable_next(UI_MENU_DYE_CANNOT);
+        cur = was = s.dye[p];
+        if (opt_pick_text(ids[p], menu_text(names[p]), dyes, ARMOR_DYES, &cur, desc, worn ? pc[p].name : nullptr) ||
+            cur != was)
+            armor_dye_wear(p, cur);
+    }
+    if (!s.zgw) return;
+    opt_group(UI_MENU_GRP_ZGW_COLORS);
+    bool own = false;
+    for (int k = 0; k < ARMOR_LOOKS; k++) own |= s.own[k] != 0;
+    // what the player chose here holds for the clothes it was chosen in; other clothes start with what they have
+    static int scope = -1;
+    static char scope_for[ARMOR_PARTS][ARMOR_ACTOR];
+    if (memcmp(scope_for, s.actor, sizeof scope_for)) memcpy(scope_for, s.actor, sizeof scope_for), scope = -1;
+    const char *scopes[2] = {menu_text(UI_MENU_ZGWC_SCOPE_ALL), menu_text(UI_MENU_ZGWC_SCOPE_OWN)};
+    cur = was = scope < 0 ? own : scope;
+    if (opt_pick_text("##zgwc_scope", menu_text(UI_MENU_ZGWC_SCOPE), scopes, 2, &cur, menu_text(UI_MENU_ZGWC_SCOPE_DESC)) ||
+        cur != was)
+        scope = cur;
+    static const char *const look_ids[ARMOR_LOOKS] = {"##zgwc_skin", "##zgwc_hair", "##zgwc_eyes", "##zgwc_nails"};
+    const UiTextId looks[ARMOR_LOOKS] = {UI_MENU_ZGWC_SKIN, UI_MENU_ZGWC_HAIR, UI_MENU_ZGWC_EYES, UI_MENU_ZGWC_NAILS};
+    static char number[256][4];
+    const char *numbers[256];
+    for (int i = 0; i < 256; i++) snprintf(number[i], sizeof number[i], "%d", i + 1), numbers[i] = number[i];
+    const int to = cur;
+    for (int k = 0; k < ARMOR_LOOKS; k++) {
+        if (!s.most[k]) continue;
+        cur = was = s.look[k];
+        if (opt_pick_text(look_ids[k], menu_text(looks[k]), numbers, s.most[k] + 1, &cur, menu_text(UI_MENU_ZGWC_DESC)) ||
+            cur != was)
+            armor_dye_look(k, cur, to);
+    }
+    if (own && opt_button("##zgwc_shared", UI_MENU_ZGWC_SHARED, UI_MENU_ZGWC_SHARED_DESC)) armor_dye_shared(), scope = 0;
 }
 
 static void rows_armor_browser(void) {
@@ -4311,9 +4478,13 @@ static void tab_qol(float scale) {
         opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
     if (rt_patch_set("autobuild_look") >= 0)
         opt_toggle("TOTK_AUTOBUILD_NORMAL_LOOK", UI_MENU_QOL_AUTOBUILD_LOOK, UI_MENU_QOL_AUTOBUILD_LOOK_DESC);
-    // House save arrays are sized at startup. Never switch these hooks in a running world.
-    if (rt_patch_set("dream_home") >= 0)
+    // The house's save tables get their size at start (dream_home.c), so this never switches in a running world.
+    if (dream_home_refused()) {
+        opt_disable_next_text("");
+        opt_toggle_text("##dream_home_off", menu_text(UI_MENU_DREAM_HOME), menu_text(UI_MENU_DREAM_HOME_REFUSED), false);
+    } else if (rt_patch_set("dream_home") >= 0) {
         opt_toggle("TOTK_DREAM_HOME", UI_MENU_DREAM_HOME, UI_MENU_DREAM_HOME_DESC);
+    }
 
     opt_group(UI_MENU_GRP_QOL_CONVENIENCE);
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
@@ -4389,6 +4560,7 @@ static void tab_inventory(float scale) {
     }
     if (rt_patch_set("armor_sets") >= 0) {
         if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
+        rows_dye();
         rows_armor_browser();
         rows_armor_sets();
     }

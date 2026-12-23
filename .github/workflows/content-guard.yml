@@ -30,3 +30,4 @@ jobs:
       - run: python tests/installer_test.py
       - run: python tests/zgw_skin_check.py
       - run: python tests/color_looks_test.py
+      - run: python tests/ground_bands_test.py

@@ -106,6 +106,12 @@ const GfxShader *vk_cel_with_marks(const GfxShader *s) {
     return vk_matlayer_debug_get() && material_debug_shader ? material_debug_shader : material_shader;
 }
 
+int vk_cel_is_composite(const GfxShader *s) {
+    if (!s) return 0;
+    const GfxShader *pbr = get_pbr_shader();
+    return s == pbr || s == material_shader || s == material_debug_shader || (pbr && gfx_shader_cel_off(s) == pbr);
+}
+
 // SPIR-V opcodes and GLSL.std.450 instructions for shader classification & in-place ramp softening.
 enum {
     SPV_OP_NAME = 5,

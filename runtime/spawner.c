@@ -4,18 +4,15 @@
 // spawn_rows) picks the actor and its options, the spawn-again key (input.c, TOTK_SPAWN_AGAIN_KEY / _PAD) repeats the
 // last spawn, and the input script's SPAWN line asks for one by name (input.c script_load).
 //
-// The list. tools/make_spawn_list.py writes spawn-list.tsv into the install from the player's own RomFS: the actors the
-// game names in its item, picture book and horse messages that have an actor pack, by category, with those names. That
-// keeps out the test, manager and placement-only actors that do nothing or crash on their own. A name typed into the
-// menu's Actor name row is spawned as typed when the list does not know it: that is the way to everything else, and
-// the player's choice.
+// The list of actors by category is spawn_list.c's. A name typed into the menu's Actor name row is spawned as typed when
+// the list does not know it: that is the way to everything else, and the player's choice.
 //
 // The calls, on the game thread that reads the pad (ov_input.c npad_states), as the free camera's teleport and the
 // quick save do: the menu and the key only queue a request. Addresses (1.2.1 / 1.4.3 main+):
 //   - ActorMgr::requestCreateActorAsync 0xAB92CC / 0x599670 and the ActorMgr instance 0x4722920 / 0x3AD7450. The 1.2.1
 //     pair and the call's arguments are those of the MIT-licensed totk-mods by HanSoloBlaster and afiaka87 (bivouac
 //     ActorRuntime.cpp requestSpawn, cryonis CryonisWorld.cpp spawnPillar); both versions' create call and the 1.4.3
-//     instance come from the per-version symbol table inside the Dream Home Limit++ 2.0 module (recomp/dream_home.py),
+//     instance come from the per-version symbol table inside the Dream Home Limit++ 2.0 module (by Mindstormman),
 //     which names ActorMgr_requestCreateActorAsync and sActorMgrPtrPtr for every game version.
 //     bool create(ActorMgr *, const char *const *name, const CreateArg *, BaseProcHandle * (NULL), u32 priority (1),
 //                 NULL, NULL, NULL, bool (false), u32 *result, PreActor **preactor): the last three on the stack.
@@ -61,103 +58,6 @@ static const Game g121 = {0xAB92CC, 0x4722920, 0x83AA68}, g143 = {0x599670, 0x3A
 static const Game *game(void) { return rt_game_version == 121 ? &g121 : rt_game_version == 143 ? &g143 : 0; }
 
 int spawner_supported(void) { return game() != 0; }
-
-// ---- the list (spawn-list.tsv)
-
-#define MAX_CATEGORIES 16
-typedef struct {
-    char id[24];
-    int n, cap;
-    const char **actors, **names;
-} Category;
-static Category cats[MAX_CATEGORIES];
-static int ncats, list_state;   // 0 not read yet, 1 read (or missing)
-static PlatMutex list_lock = PLAT_MUTEX_INIT;
-
-static char *dup_str(const char *s) {
-    size_t n = strlen(s) + 1;
-    char *d = malloc(n);
-    if (d) memcpy(d, s, n);
-    return d;
-}
-
-static void list_load(void) {
-    plat_mutex_lock(&list_lock);
-    if (list_state) {
-        plat_mutex_unlock(&list_lock);
-        return;
-    }
-    list_state = 1;
-    // Next to totk.exe (an install, or a build folder with a copy), else next to romfs-index.bin (TOTK_ROMFS_INDEX)
-    char path[2200];
-    FILE *f = NULL;
-    if (plat_exe_path(path, sizeof path - 32)) {
-        char *sep = plat_last_sep(path);
-        strcpy(sep ? sep + 1 : path, "spawn-list.tsv");
-        f = fopen(path, "rb");
-    }
-    if (!f) {
-        romfs_install_file("spawn-list.tsv", path, sizeof path);
-        f = path[0] ? fopen(path, "rb") : NULL;
-    }
-    if (!f) {
-        rt_log("spawner: no %s (made by the setup); only typed actor names can be spawned", path);
-        plat_mutex_unlock(&list_lock);
-        return;
-    }
-    char line[512];
-    int total = 0;
-    while (fgets(line, sizeof line, f)) {
-        char *cat = line, *actor = strchr(cat, '\t'), *name = actor ? strchr(actor + 1, '\t') : NULL;
-        if (!name) continue;
-        *actor++ = 0, *name++ = 0;
-        name[strcspn(name, "\r\n")] = 0;
-        if (!*actor || strlen(actor) >= 64 || !*name) continue;
-        int c = 0;
-        while (c < ncats && strcmp(cats[c].id, cat)) c++;
-        if (c == ncats) {
-            if (ncats == MAX_CATEGORIES || strlen(cat) >= sizeof cats[0].id) continue;
-            snprintf(cats[ncats++].id, sizeof cats[0].id, "%s", cat);
-        }
-        Category *k = &cats[c];
-        if (k->n == k->cap) {
-            int cap = k->cap ? k->cap * 2 : 64;
-            const char **a = realloc(k->actors, cap * sizeof *a), **n = a ? realloc(k->names, cap * sizeof *n) : NULL;
-            if (!a || !n) {
-                if (a) k->actors = a;
-                break;
-            }
-            k->actors = a, k->names = n, k->cap = cap;
-        }
-        const char *a = dup_str(actor), *n = dup_str(name);
-        if (!a || !n) break;
-        k->actors[k->n] = a, k->names[k->n] = n, k->n++, total++;
-    }
-    fclose(f);
-    rt_log("spawner: %d actors in %d categories from %s", total, ncats, path);
-    plat_mutex_unlock(&list_lock);
-}
-
-int spawner_list_ready(void) {
-    list_load();
-    return ncats > 0;
-}
-int spawner_category_count(void) {
-    list_load();
-    return ncats;
-}
-const char *spawner_category(int c) { return c >= 0 && c < ncats ? cats[c].id : ""; }
-int spawner_item_count(int c) { return c >= 0 && c < ncats ? cats[c].n : 0; }
-const char *spawner_item_actor(int c, int i) { return c >= 0 && c < ncats && i >= 0 && i < cats[c].n ? cats[c].actors[i] : ""; }
-const char *const *spawner_item_names(int c) { return c >= 0 && c < ncats ? cats[c].names : NULL; }
-
-const char *spawner_find(const char *typed) {
-    list_load();
-    for (int c = 0; c < ncats; c++)
-        for (int i = 0; i < cats[c].n; i++)
-            if (!strcasecmp(cats[c].actors[i], typed) || !strcasecmp(cats[c].names[i], typed)) return cats[c].actors[i];
-    return NULL;
-}
 
 // ---- names the game reads: an append-only pool, so every pointer handed to the game stays valid
 
@@ -208,7 +108,7 @@ static int valid_name(const char *s) {
     size_t n = strlen(s);
     if (!n || n >= 64) return 0;
     for (size_t i = 0; i < n; i++)
-        if (!isalnum((unsigned char)s[i]) && s[i] != '_') return 0;
+        if (!isalnum((unsigned char)s[i]) && !strchr("_-.", s[i])) return 0;   // - and . in some mods' names
     return 1;
 }
 

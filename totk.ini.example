@@ -727,7 +727,8 @@
 #                                    # (rtgi) in the ambient light's place, 26=the same without direct sunlight: the
 #                                    # bounce light alone, 27=each surface's world normal as its light (x red, y
 #                                    # green, z blue), 28=the bounce light's colour cache: grey where it holds a
-#                                    # surface's colour, magenta where it does not (0..28 live)
+#                                    # surface's colour, magenta where it does not, 29=the detailed character
+#                                    # shadows (hwrt_chars) on characters: red sun, green occlusion (0..29 live)
 # Hardware RT sun shadows inside the game's sunlight: 1 (default) writes the ray-traced sun shadow into the game's
 # own sun visibility before the game adds up its lighting, so a ray-traced shadow removes direct sunlight only and
 # sky light, lamps and glowing surfaces stay as they are. 0 darkens the finished picture instead, which also dims
@@ -737,6 +738,12 @@
 # every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
 # in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
 # hwrt_lights = 1
+#
+# Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
+# centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. The sun
+# shadow on characters then comes from these rays instead of the game's coarse shadow map, and close layers darken softly.
+# Needs hwrt on; the soft shading needs a mode with occlusion (both or rtao). Live.
+# hwrt_chars = 0
 # Hardware RT sky visibility: the game lights every surface near you with the same ambient light, whatever stands
 # over it. With this on, rays ask how much of the sky each surface sees, and a surface that sees less of it than you
 # do loses that share of its ambient light: walls under a roof's eaves, the ground under a bridge, a cave seen from
@@ -1082,6 +1089,20 @@
 # none turns one off. Default: lstick (the left stick's click) and lshift. Both change while the game runs.
 # freecam_slow_pad = lstick
 # freecam_slow_key = lshift
+# More hotkeys for the flying free camera, written as the two above (combo and key); none turns one off, and all change
+# while the game runs. Both triggers held keep the D-pad from rolling and zooming, so it can press these.
+# freecam_back_pad = zl+zr+west             # in flight: the camera goes back to Link and flies on from there
+# freecam_back_key = h                      # the same on the keyboard
+# freecam_undo_pad = zl+zr+east             # in flight: Link goes back to where he was before the last teleport
+# freecam_undo_key = u                      # the same on the keyboard, with the free camera on or off
+# freecam_path_add_pad = zl+zr+dpad_up      # in flight: adds the view to the camera path
+# freecam_path_add_key = k                  # the same on the keyboard
+# freecam_path_play_pad = zl+zr+north       # in flight: plays the camera path, or stops it
+# freecam_path_play_key = p                 # the same on the keyboard
+# freecam_view_next_pad = zl+zr+dpad_right  # in flight: goes to the next saved view
+# freecam_view_next_key = v                 # the same on the keyboard
+# freecam_view_save_pad = zl+zr+dpad_down   # in flight: saves the view in the first empty slot, never over another one
+# freecam_view_save_key = b                 # the same on the keyboard
 # Hide / show the game HUD (hearts, minimap, icons, text) for clean screenshots: a press of the key or the gamepad
 # combo below flips it, in play and in the free camera, with or without the free camera itself. The F1 menu stays
 # visible. The key is a key name of the bind_ lines (f2-f7 f9 f12, letters, mouse buttons, ...); f12 by default. The
@@ -1130,6 +1151,7 @@
 # freecam_path_duration = 10        # 2 to 120 s Catmull-Rom spline duration (freecam-paths/*.path)
 # freecam_path_loop = 0             # 0 or 1
 # freecam_path_ease = 1             # 0 or 1
+# freecam_path_even = 1             # 1 = one speed along the whole path; 0 = the same time between any two keyframes
 # dof_enable = off                  # off, freecam, always (pre-tonemap HDR Bokeh Depth of Field)
 # dof_style = disc                  # disc, gaussian, hex, anamorphic, ring (bokeh blur style)
 # dof_focus_mode = auto             # auto (center auto-focus), manual, link (Link, while the free camera is on)
@@ -1473,8 +1495,8 @@
 # Applies immediately. Default: empty.
 # ui_layout =
 
-# Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). Restart required.
-# Back up saves before using 128 rooms. Keep enabled when loading an expanded home.
+# Bigger dream home: the house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most rooms.
+# Restart required. Keep it on once the house has more than 15 rooms: with it off, the game drops the rest.
 # dream_home = 0
 
 # Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). In the game the cap is five separate
