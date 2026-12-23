@@ -39,6 +39,7 @@
 #include "armor_sets.h"
 #include "inv_cam.h"
 #include "cfg.h"
+#include "fuse_hide.h"
 #include "host.h"
 #include "input.h"
 #include "layout.h"
@@ -203,6 +204,10 @@ int armor_sets_live(void) {
     static _Atomic int previewed;
     int holds_preview = armor_preview_held();
     if (atomic_exchange(&previewed, holds_preview) != holds_preview) atomic_store(&seen, ~v);
+    // The hidden fuses run from the same site, also with all of the armour's features off, until all are shown again
+    static _Atomic int hook = -1, fuse_held;
+    int holds_fuse = fuse_hide_held();
+    if (atomic_exchange(&fuse_held, holds_fuse) != holds_fuse) atomic_store(&seen, ~v);
     if (atomic_exchange(&seen, v) != v) {
         int browse = cfg_bool("TOTK_ARMOR_BROWSER");
         int sets = cfg_bool("TOTK_ARMOR_SETS");
@@ -214,9 +219,12 @@ int armor_sets_live(void) {
             plat_mutex_unlock(&lock);
             if (browse) armor_sets_refresh();
         }
+        int run = now || holds_fuse || fuse_hide_wanted();
+        if (atomic_exchange(&hook, run) != run) {
+            rt_patch_switch(rt_patch_set("armor_sets"), run);
+            rt_log("armor pouch hook: %s", run ? "on" : "off");
+        }
         if (atomic_exchange(&on, now) != now) {
-            rt_patch_switch(rt_patch_set("armor_sets"), now);
-            rt_log("armor pouch hook: %s", now ? "on" : "off");
             if (now) {
                 plat_mutex_lock(&lock);
                 sets_load_locked();
@@ -767,6 +775,7 @@ static void host_frame(Cpu *c) {
     c->x[0] = c->x[19];   // the replaced instruction
     static unsigned frame;
     frame++;
+    fuse_hide_step();
     preview_step(c);
     // while a change is landing the requests wait for the next frames
     int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0;
