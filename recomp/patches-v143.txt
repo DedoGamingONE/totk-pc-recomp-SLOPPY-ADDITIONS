@@ -1540,6 +1540,10 @@ site free_autobuild main 81ad78 b9404808 2a1f03e8   # HUD initial cost sum: ldr 
 site free_autobuild main 81ae20 b9404808 2a1f03e8   # HUD live cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
 site free_autobuild main 1d40bf4 b9404808 2a1f03e8  # affordability check: ldr w8, [x0, #0x48] -> mov w8, wzr
 site free_autobuild main 1d3c52c 940d7c8a d503201f  # spawn deduction: bl PouchMgr::removeItem -> nop
+
+# Normal colors on Autobuild parts (TOTK_AUTOBUILD_NORMAL_LOOK), as in patches-v121.txt. Off by default.
+set autobuild_look TOTK_AUTOBUILD_NORMAL_LOOK 0
+site autobuild_look main 271f1c 1e2e1000 1e2703e0   # fmov s0, #1.0 -> fmov s0, wzr
 # Exit to Desktop on the System tab (runtime/exit_buttons.c): the slide list's hidden Nintendo Switch 2 Edition button
 # (Pa_Button_05, drawn above To Title Screen) shows, reads as Exit to Desktop and asks before closing the game. The
 # list's constructor stores +0xf1 = !upgrade purchased && running on Switch 2; its two calls become those constants here
@@ -1757,3 +1761,10 @@ set hide_rupee_popup TOTK_HIDE_RUPEE_POPUP 0
 site hide_rupee_popup main 3eafd8 94001273 d503201f   # bl 0x3ef9a4 -> nop
 set hide_poe_popup TOTK_HIDE_POE_POPUP 0
 site hide_poe_popup main 2163f74 978a2e8c d503201f   # bl 0x3ef9a4 -> nop
+
+# Auto-attach on 1.4.3: the same three places. Appended last so every set above keeps its number.
+set auto_attach TOTK_AUTO_ATTACH 0
+site auto_attach main b9e600 f9407108 94bd0640   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
+site auto_attach main e2619c f9414e68 94b2e75d   # ldr x8, [x19, #0x298] -> bl page+0xf10
+site auto_attach main 1b78bf4 b9096268 947d9c93   # str w8, [x19, #0x960] -> bl page+0xe40
+site auto_attach main 1d1fa74 52800021 947700f7   # mov w1, #1 (hold step) -> bl page+0xe50

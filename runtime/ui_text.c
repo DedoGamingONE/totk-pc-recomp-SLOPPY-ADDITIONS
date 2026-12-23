@@ -986,6 +986,17 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_FUSE_HIDE_WEAPON] = "Hide what is fused to weapons",
+    [UI_MENU_FUSE_HIDE_WEAPON_DESC] = "The weapon in Link's hand or on his back keeps its own look; the fused material still "
+                                      "gives its power and effects. Magic rods keep showing their gem. Off by default. Game "
+                                      "versions 1.2.1 and 1.4.3.",
+    [UI_MENU_FUSE_HIDE_SHIELD] = "Hide what is fused to shields",
+    [UI_MENU_FUSE_HIDE_SHIELD_DESC] = "Link's shield keeps its own look; what is fused to it still works. Off by default. "
+                                      "Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
+    [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
+                                 "still uses one from your pouch. Pick another material to switch, or remove it to stop. "
+                                 "It also stops when you run out. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_DURABILITY_MULT] = "Weapon durability",
     [UI_MENU_DURABILITY_MULT_DESC] = "Weapons, bows and shields wear out this many times slower and still break; 1× is the "
                                      "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "
@@ -1248,20 +1259,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_INSTALLED_GROUP] = "Installed texture packs",
     [UI_MENU_TP_NONE] = "No pack found. A texture pack contains TexToGo textures and a heap table that "
                         "grows the texture heap, as packs made for the emulators' 8 GB memory option have.",
-    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The port grows the game's memory by "
-                             "up to twice that. Other mods keep any textures they replace. Switching "
-                             "it applies at the next start. Mods, Installed mods has its load order and conflicts.",
+    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The game's memory grows by that much, a little more with ZGW. Other mods keep any textures they replace. Switching it applies at the next start. Mods, Installed mods has its load order and conflicts.",
     [UI_MENU_TP_OVERRIDDEN] = "Other mods took %u of this pack's files at startup: an ordinary mod's files win over a texture pack's whatever the load order. A or a click opens the pack on Mods, which names the mods that took them.",
     [UI_MENU_TP_MEMORY_GROUP] = "Memory",
     [UI_MENU_TP_HEAP] = "Extra texture heap",
-    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve "
-                             "more space for textures. The game can commit up to twice this amount in extra memory. "
-                             "Return to 0 when you no longer need it.",
-    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 7 GB more PC memory and much more video memory. Texture "
-                               "compression keeps its textures at a quarter of the video memory.",
+    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve more space for textures. The game takes this much extra PC memory, a little more with ZGW, even when textures do not fill it. Return to 0 when you no longer need it.",
+    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 6 GB more PC memory and much more video memory. Texture compression keeps its textures at a quarter of the video memory.",
     [UI_MENU_TP_HEAP_OK] = "At this start the texture heap got all %llu MiB asked for.",
     [UI_MENU_TP_HEAP_SHORT] = "At this start the texture heap got %llu of the %llu MiB asked for: %llu MiB short. "
                               "Textures that do not fit make the game start its Blood Moon again and again.",
+    [UI_MENU_TP_HEAP_USE] = "Textures now use %llu of %llu MiB of texture memory, %llu MiB at most so far.",
     [UI_MENU_TP_SHORT_BUDGET] = "The resolution, shadow map and grass range leave no more room. Lower one of them "
                                 "and restart.",
     [UI_MENU_TP_SHORT_SLIDER] = "Extra texture heap is above 0, and its limit also cut the pack's own request. "
@@ -1272,6 +1279,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_REFILL] = "Mute heart refill sounds",
+    [UI_MENU_MUTE_HEART_REFILL_DESC] = "Silences the sound of hearts filling up, extra hearts and broken hearts coming "
+                                       "back. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_LOSS] = "Mute heart loss sounds",
+    [UI_MENU_MUTE_HEART_LOSS_DESC] = "Silences the sound of hearts broken by gloom. The low-health alarm stays. Applies "
+                                     "after a restart.",
     [UI_MENU_AUDIO_CHANNELS] = "Speakers",
     [UI_MENU_AUDIO_CHANNELS_DESC] = "Stereo or 5.1 surround output. Automatic picks 5.1 when the Windows speaker setup "
                                     "has six or more channels. Applies after a restart.",
@@ -1526,6 +1539,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_WARP_KEY] = "Teleport to camera key",
     [UI_MENU_FREECAM_WARP_KEY_DESC] = "A key that does the same while the free camera flies: Link goes to where the camera is and "
         "the free camera switches off. T by default.",
+    [UI_MENU_FREECAM_SLOW_PAD] = "Slow camera button",
+    [UI_MENU_FREECAM_SLOW_PAD_DESC] = "Hold it while the free camera flies to move, turn, roll and zoom at a fifth of the "
+        "speed, for exact framing. L and R still halve and double the flight speed itself. Default: the left stick's "
+        "click.",
+    [UI_MENU_FREECAM_SLOW_KEY] = "Slow camera key",
+    [UI_MENU_FREECAM_SLOW_KEY_DESC] = "A key that does the same while you hold it, for the mouse as well. Left Shift by "
+        "default.",
+    [UI_FREECAM_SPEED] = "Camera speed: %.4g m/s",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "
@@ -1937,6 +1958,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
+    [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
+    [UI_MENU_QOL_AUTOBUILD_LOOK_DESC] = "Parts Autobuild makes from Zonaite show their own colors instead of green; the glue "
+                                        "between them stays green. You can no longer tell them from real parts, and they "
+                                        "still vanish like Zonaite copies. "
+                                        "Applies to the next thing you build. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_CHEATS_NONE] = "No cheats for this game version. A mod's cheats are an Atmosphere cheat file in its "
                             "cheats folder, named after the game's build: mods\\<mod>\\cheats\\%s. Restart the game to "
                             "read them. For cheats that change the game's code, the game rebuilds itself at start (a "

@@ -61,9 +61,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quality of life:** Ultrahand part limit 128, durability numbers, a pipeline profiler and the port's high-frame-rate
   fixes.
 - **Master volume** goes up to 200% on the Sound tab. Music, effects and voices keep their own sliders.
-- **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
-  A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
-  the ground (Quality of life tab). All off by default.
+- **Sound mutes and a hidden item sparkle:** seven separate switches silence the pickup chime, the talk cue, the other
+  A-button cues, the pouch-full refusal, the dialogue clicks, hearts filling up and hearts breaking (Sound tab), and
+  one hides the glint on items lying on the ground (Quality of life tab). All off by default.
 
 - **Autobuild share codes:** paste a code someone shared and the build joins your Autobuild history; share your own
   as a code or a `.cai` file (Autobuild tab).
@@ -98,6 +98,30 @@ The latest setup includes the features below. Each dated entry records what chan
   button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
   instead of at the next tab switch or the next time you open the inventory.
   ([guide](docs/inventory-plus.md#try-armour-on))
+- **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
+  attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
+  switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).
+- **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
+  rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
+  screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
+  `freecam_slow_key`).
+- **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
+  ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
+  much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
+  the start, so you can see whether you need a larger **Extra texture heap**.
+- **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
+  hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
+  stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.
+- **Normal colors on Autobuild parts:** turn it on under *F1 › Game › Quality of life*, and parts Autobuild makes from
+  Zonaite keep their own colors instead of turning green; the glue between them stays green. They still vanish like
+  Zonaite copies, so you can no longer tell them from real parts by looking. It applies to the next thing you build.
+  Off by default (`autobuild_normal_look`).
+- **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
+  profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
+  all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
+- **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
+  keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
+  default (`fuse_hide_weapon`, `fuse_hide_shield`).
 
 ## 1.8.0 — 2026-12-23
 
@@ -114,6 +138,11 @@ Highlights:
 - **Bigger texture heap,** up to 16384 MiB, for the 4K pack beside ZGW's Zelda patch.
 - **Sharper DLSS and FSR** below native, and TKMM merges with ZGW work as they are.
 
+- **Updating keeps mods with code working (#367):** the first 1.8.0 download, withdrawn the same day, could leave ZGW and
+  other mods with code *On / not used* after an update, because Setup reused the previous build's mod code in a step
+  that cannot link it. Setup now builds that step fresh, and running it on an affected install repairs it. If you
+  already have that first 1.8.0, download 1.8.0 again and run Setup on the same folder: the version number is the same,
+  so the game does not offer it as an update.
 - **Extra texture heap goes up to 16384 MiB** (*F1 › Content › Texture packs*, `tex_heap_extra_mb`; was 6400) on game
   1.2.1 and 1.4.3, with up to 1024 MiB more on top for mod patches. The 4K pack at 6400 MiB beside ZGW's Zelda patch no
   longer comes up 464 MiB short. Set only what a pack needs: at 16384 with the 4K pack the game uses about 22 GB of RAM
@@ -208,9 +237,8 @@ Highlights:
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
 - **Quicker starts and updates:** the game reaches the loading window sooner with large mods and texture packs, and
-  with cel shading off its shaders are prepared on all cores. An update of a mod with code no longer translates and
-  compiles the game twice, and Setup rebuilds ZGW's skin files only when they changed (seconds instead of about a
-  minute).
+  with cel shading off its shaders are prepared on all cores. Setup rebuilds ZGW's skin files only when they changed
+  (seconds instead of about a minute).
 - **Fewer hitches:** the port stops setting memory pages aside for the rest of the session once doing so holds up a
   frame.
 - **Menu translations:** everything new is translated in twelve languages, and the Autobuild and free camera pages

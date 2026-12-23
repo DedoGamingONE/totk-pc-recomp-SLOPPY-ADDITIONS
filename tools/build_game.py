@@ -228,12 +228,12 @@ LLVM_LINK_LIBS = ['-lpsapi', '-lbcrypt', '-luser32', '-lgdi32', '-ldwmapi', '-li
 DEFAULT_DEPS = ROOT / 'toolchain' / 'deps-mingw'
 # Runtime sources compiled per install, not in the library: romfs.c includes romfs_config.h, patches.c and ov_zstd.c
 # the patches.h of the player's game version (its patch page is the page after that version's main; ov_zstd.c's host
-# functions sit on it). mouse_direct.c, ov_ability.c, freecam.c, frame_rate.c, garments.c, cloth_fixed.c, inv_cam.c, ui_layout.c, ragdoll.c, m1_wear.c, durability_mult.c,
+# functions sit on it). mouse_direct.c, ov_ability.c, freecam.c, frame_rate.c, garments.c, cloth_fixed.c, inv_cam.c, ui_layout.c, ragdoll.c, auto_attach.c, m1_wear.c, durability_mult.c,
 # exit_buttons.c, map_travel.c, armor_sets.c, descend.c and heap_watch.c also register host callbacks relative to that version's patch page. plugin_init.c reads the install's own plugin records from
 # patches.h (RT_PLUGINS, RT_PLUGIN_WRITES): a mod plugin the rebuild built in. A library source that includes one of
 # PER_VERSION_HEADERS stops the library build (library_sources).
 INSTALL_SIDE = {'romfs.c', 'patches.c', 'ov_zstd.c', 'mouse_direct.c', 'ov_ability.c', 'plugin_init.c', 'freecam.c',
-                'm1_wear.c', 'durability_mult.c', 'frame_rate.c', 'garments.c', 'cloth_fixed.c', 'inv_cam.c', 'ui_layout.c', 'ragdoll.c', 'exit_buttons.c', 'map_travel.c',
+                'm1_wear.c', 'durability_mult.c', 'frame_rate.c', 'garments.c', 'cloth_fixed.c', 'inv_cam.c', 'ui_layout.c', 'ragdoll.c', 'auto_attach.c', 'exit_buttons.c', 'map_travel.c',
                 'armor_sets.c', 'descend.c', 'heap_watch.c'}
 PER_VERSION_HEADERS = ('"patches.h"', '"romfs_config.h"')
 LIB_NAME = 'libtotkrt.a'
@@ -1463,8 +1463,7 @@ def main():
     code, dt, peak_one, _ = run_measured(base + [flag_path(exe)], env)
     print(f'link: {dt:.1f} s, peak {mib(peak_one)}')
     if code:
-        print(f'build_game: link failed, {flag_path(exe)} is the old one (a running totk.exe from this dir, or an '
-              f'antivirus that holds the file, locks it)',
+        print(f'build_game: link failed for {flag_path(exe)}. See the linker errors above.',
               file=sys.stderr)
         sys.exit(code)
     if args.make_runtime_lib:

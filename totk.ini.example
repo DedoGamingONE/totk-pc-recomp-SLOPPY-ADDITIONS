@@ -870,6 +870,12 @@
 # mute_pouch_full_cue = 0
 # Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply.
 # mute_dialogue_cue = 0
+# Mute the sound of hearts filling up (1 = muted), extra hearts and broken hearts coming back included. Useful with a
+# mod that heals Link little by little.
+# mute_heart_refill = 0
+# Mute the sound of hearts broken by gloom (1 = muted). An ordinary hit has no heart sound of its own, and the
+# low-health alarm stays.
+# mute_heart_loss = 0
 # Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). The
 # game is told the same channel count and mixes for it. Takes effect at the next start.
 # audio_channels = stereo
@@ -1071,6 +1077,11 @@
 # game); none turns it off. Both change while the game runs; the Keybinds tab sets them.
 # freecam_warp_pad = zl+zr+south
 # freecam_warp_key = t
+# Slow the flying free camera down while this button or key is held: it moves, turns, rolls and zooms at a fifth of the
+# speed, for exact framing. The button is written as freecam_pad (a combo works too), the key as in the bind_ lines;
+# none turns one off. Default: lstick (the left stick's click) and lshift. Both change while the game runs.
+# freecam_slow_pad = lstick
+# freecam_slow_key = lshift
 # Hide / show the game HUD (hearts, minimap, icons, text) for clean screenshots: a press of the key or the gamepad
 # combo below flips it, in play and in the free camera, with or without the free camera itself. The F1 menu stays
 # visible. The key is a key name of the bind_ lines (f2-f7 f9 f12, letters, mouse buttons, ...); f12 by default. The
@@ -1215,8 +1226,8 @@
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
 # leave this at 0 for HDPacks. The largest request wins. 1.1.0, and 1.2.1 with TOTK_POOL64_PATCH=0, store texture offsets
 # in 32 bits and limit growth to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture
-# heap. For a pack without a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The PC may commit up to twice the
-# applied increase in extra memory.
+# heap. For a pack without a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The game takes the
+# applied increase in extra PC memory, 13 % more with ZGW, whether textures fill it or not.
 # Read at start. Default: 0. Such a pack also needs much more video memory: astc_bc = 1 ([performance]) keeps its
 # textures at a quarter of it.
 # tex_heap_extra_mb = 0
@@ -1473,6 +1484,10 @@
 # restores normal Zonaite costs. Unrelated purchases are unchanged. Game versions 1.2.1 and 1.4.3. Changes while
 # the game runs take effect at once.
 # free_autobuild = 0
+# Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue
+# between them stays green. They still behave as Zonaite copies (they vanish when taken off the build). Game versions
+# 1.2.1 and 1.4.3. Changes while the game runs apply to the next build.
+# autobuild_normal_look = 0
 # Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are
 # drawn above the selection frame (hidden while the strip slides). Game versions 1.2.1 and 1.4.3; nothing is drawn
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
@@ -1483,6 +1498,17 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
+# comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
+# material switches, removing it stops, and so does running out. Game versions 1.2.1 and 1.4.3. Changes while the game
+# runs take effect at once.
+# auto_attach = 0
+# Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. The
+# fused material still gives its attack power and effects. Magic rods keep showing their gem. Weapons and shields on the
+# ground, and those of others, look as in the game. Game versions 1.2.1 and 1.4.3. Changes while the game runs take
+# effect at once.
+# fuse_hide_weapon = 0
+# fuse_hide_shield = 0
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.

@@ -75,6 +75,8 @@ static const char *const known[] = {
     "AUTOBUILD_ANY_PARTS",
     "AUTOBUILD_DIR",
     "AUTOBUILD_GUARD",
+    "AUTOBUILD_NORMAL_LOOK",
+    "AUTO_ATTACH",
     "AUTO_UPDATE",
     "BACKGROUND_WINDOW",
     "BARRIER_MERGE",
@@ -364,6 +366,8 @@ static const char *const known[] = {
     "FREECAM_PATH_LOOP",
     "FREECAM_PHOTO_BUTTONS",
     "FREECAM_ROLL",
+    "FREECAM_SLOW_KEY",
+    "FREECAM_SLOW_PAD",
     "FREECAM_SMOOTH",
     "FREECAM_SWAY",
     "FREECAM_TIME_SCALE",
@@ -380,6 +384,8 @@ static const char *const known[] = {
     "FSR_SHARPNESS",
     "FULLSCREEN",
     "FULL_SET_BONUS",
+    "FUSE_HIDE_SHIELD",
+    "FUSE_HIDE_WEAPON",
     "FXAA",
     "GAMEPAD_ONLY",
     "GAMEPLAY_DISTANCE_SENSITIVITY",
@@ -547,6 +553,8 @@ static const char *const known[] = {
     "MSAA_SHADING",
     "MUTE_ACTION_CUE",
     "MUTE_DIALOGUE_CUE",
+    "MUTE_HEART_LOSS",
+    "MUTE_HEART_REFILL",
     "MUTE_PICKUP_CHIME",
     "MUTE_POUCH_FULL_CUE",
     "MUTE_TALK_CUE",
@@ -922,6 +930,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"MUTE_ACTION_CUE", "audio"},
     {"MUTE_POUCH_FULL_CUE", "audio"},
     {"MUTE_DIALOGUE_CUE", "audio"},
+    {"MUTE_HEART_REFILL", "audio"},
+    {"MUTE_HEART_LOSS", "audio"},
     {"AUDIO_CHANNELS", "audio"},
     {"AUDIO_DEVICE", "audio"},
     {"MOTION", "input"},
@@ -974,6 +984,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_KEY", "input"},
     {"FREECAM_WARP_PAD", "input"},
     {"FREECAM_WARP_KEY", "input"},
+    {"FREECAM_SLOW_PAD", "input"},
+    {"FREECAM_SLOW_KEY", "input"},
     {"HUD_TOGGLE_AUTO", "input"},
     {"HUD_TOGGLE_KEY", "input"},
     {"HUD_TOGGLE_PAD", "input"},
@@ -1271,7 +1283,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
@@ -1421,6 +1433,8 @@ static const CfgMeta metas[] = {
     {"MUTE_ACTION_CUE", "0", "0|1", RESTART},
     {"MUTE_POUCH_FULL_CUE", "0", "0|1", RESTART},
     {"MUTE_DIALOGUE_CUE", "0", "0|1", RESTART},
+    {"MUTE_HEART_REFILL", "0", "0|1", RESTART},
+    {"MUTE_HEART_LOSS", "0", "0|1", RESTART},
     {"AUDIO_CHANNELS", "stereo", "auto|stereo|5.1", RESTART},
     {"AUDIO_DEVICE", "", NULL, LIVE},   // audio_mixer.c output_worker: a device name, empty for the system default
     {"MOTION", "1", "0|1", LIVE},
@@ -1495,6 +1509,9 @@ static const CfgMeta metas[] = {
     // freecam.c freecam_warp_request: the combo and key that teleport Link to the flying free camera
     {"FREECAM_WARP_PAD", "zl+zr+south", NULL, LIVE},
     {"FREECAM_WARP_KEY", "t", NULL, LIVE},
+    // freecam.c SLOW_MUL: the button and key that slow the flying free camera down while held
+    {"FREECAM_SLOW_PAD", "lstick", NULL, LIVE},
+    {"FREECAM_SLOW_KEY", "lshift", NULL, LIVE},
     // input.c / freecam.c: the manual HUD hide — the key and gamepad combo that hide or show the game HUD for
     // screenshots, and the auto-follow that hides it while the free camera is on (on by default)
     {"HUD_TOGGLE_AUTO", "1", "0|1", LIVE},
@@ -1859,11 +1876,15 @@ static const CfgMeta metas[] = {
     {"DREAM_HOME", "0", "0|1", RESTART},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"FREE_AUTOBUILD", "0", "0|1", LIVE},
+    {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE},   // parts made from Zonaite without the green look
     // Inventory+ (INVENTORY_MEMBERS below): one switch over the inventory options; on keeps each one's own value
     {"INVENTORY_PLUS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
     {"ARMOR_BROWSER", "0", "0|1", LIVE},
     {"DURABILITY_MULT", "1", "1..10", LIVE},   // durability_mult.c: weapons wear N times slower; 1 the game's wear
+    {"FUSE_HIDE_WEAPON", "0", "0|1", LIVE},   // fuse_hide.c: what is fused to it is not drawn
+    {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE},
+    {"AUTO_ATTACH", "0", "0|1", LIVE},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE},
     {"ARMOR_SETS", "0", "0|1", LIVE},
     {"FULL_SET_BONUS", "0", "0|star1|any", RESTART},

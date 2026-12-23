@@ -425,15 +425,19 @@ move the pack folder out of mods.
 Texture packs made for the emulators replace the game's textures with larger ones, so the heap the world's textures
 stream into must grow. Such a pack grows it in its own `System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs`, sized for
 the emulators' 8 GB memory option. The port reads that file at startup, applies the limits above and grows the game's
-memory pool by up to twice the applied increase. It serves the game's own heap table with the new sizes (the log says
+memory pool by the applied increase, plus the 13 % ZGW adds to it. It serves the game's own heap table with the new sizes (the log says
 `resolution: mod <name> ships a HeapDef with TextureHeap ...`). Nothing needs to be set. For a pack without such a file
 that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 16384 MiB on 1.2.1 and 1.4.3). Set only what the
-pack needs: at 16384 with the 4K pack the game used about 22 GB of RAM and reserved about 43 GB of RAM and page file.
+pack needs: at 16384 with the 4K pack the game reserved about 29 GB of RAM and page file, against about 15 GB with the pack alone.
 
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
 (set it back to 0), or game 1.2.1's limit (4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
+
+The next line says how much of that memory textures use now, and the most they used since the start: set
+**Extra texture heap** by that number, because the game takes PC memory for the whole heap whether textures fill it or
+not. The log has the same numbers as `heap: texture heap at frame ...`.
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of

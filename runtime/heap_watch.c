@@ -41,6 +41,7 @@ typedef struct {
 static Ran ran[HEAPS];
 static int nran, others;
 static volatile int lock_word;
+static uint64_t last_heap;   // the heap of the last failure, for heap_meter_tree
 
 static void take(void) {
     while (__atomic_exchange_n(&lock_word, 1, __ATOMIC_ACQUIRE)) {
@@ -69,6 +70,7 @@ static void watch(Cpu *c, uint64_t heap, uint64_t size, int align) {
     uint64_t caller = fp && mem_guest_readable(fp + 8, 8) ? LD64(fp + 8) : 0;
     char name[NAME], where[128];
     heap_name(heap, name);
+    __atomic_store_n(&last_heap, heap, __ATOMIC_RELAXED);
     take();
     Ran *r = NULL;
     for (int i = 0; i < nran && !r; i++)
@@ -124,6 +126,7 @@ void heap_watch_crash_report(void) {
         rt_logf("  game heaps that ran out: none this run\n");
         return;
     }
+    heap_meter_tree(__atomic_load_n(&last_heap, __ATOMIC_RELAXED));
     uint64_t now = plat_now_ms();
     char where[128];
     rt_logf("  game heaps where an allocation failed this run:\n");

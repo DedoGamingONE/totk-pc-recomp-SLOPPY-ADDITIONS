@@ -1549,6 +1549,38 @@ class LiftRunTest(unittest.TestCase):
         self.assertEqual(exefs[exefs.index('--patches') + 1], str(self.ctx.temp / 'patches-exefs.txt'))
         self.assertNotIn('--pre-init-plugins', last)
 
+    def test_plugin_stage_omits_calls_to_post_init_stubs(self):
+        self.plugin_setup('plugin')
+        (self.ctx.temp / 'patches-plugins.txt').write_text(
+            'old base\n' + steps.PLUGIN_MARKER + 'site mod_1 main 1000 d503201f @call:plugin0+58040 d503201f\n',
+            encoding='utf-8')
+        steps.Lift().run(self.ctx)
+        self.assertNotIn('--pre-init-plugins', self.calls[1][1])
+        self.assertEqual(self.calls[3][0], 'exefs_plugins.py')
+        self.assertNotIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
+
+    def test_plugin_stage_retries_failed_cached_link_once(self):
+        self.plugin_setup('plugin')
+        (self.ctx.temp / 'patches-plugins.txt').write_text(
+            'old base\n' + steps.PLUGIN_MARKER + 'entry main 1000\n', encoding='utf-8')
+        original = steps.run_tool
+        attempts = []
+
+        def fail_first_link(ctx, step, script, args, parse=None, cwd=None):
+            if Path(script).name == 'build_game.py':
+                attempts.append(1)
+                if len(attempts) == 1:
+                    return 1, ctx.temp / 'link.log'
+            return original(ctx, step, script, args, parse, cwd)
+
+        with mock.patch.object(steps, 'run_tool', fail_first_link):
+            steps.Lift().run(self.ctx)
+        self.assertEqual(len(attempts), 2)
+        self.assertIn('--pre-init-plugins', self.calls[1][1])
+        self.assertNotIn('--pre-init-plugins', self.calls[2][1])
+        self.assertEqual(self.calls[4][0], 'exefs_plugins.py')
+        self.assertNotIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
+
     def test_plugin_stage_falls_back_when_stale_plugin_block_fails_gen(self):
         self.plugin_setup('plugin')
         (self.ctx.temp / 'patches-plugins.txt').write_text(
