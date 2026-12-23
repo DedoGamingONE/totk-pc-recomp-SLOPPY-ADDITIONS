@@ -2,7 +2,8 @@
 // code patch set it switches live, then the cheats of the mods' cheat files (cheats.c): a heading per mod in the Mods
 // tab's order, a row per cheat in file order and a line per group label of the file; a cheat that cannot be switched
 // here is greyed out with the reason. While code cheats wait for a rebuild, a row on top restarts the game into it.
-// Above the switches, the World group (world_env.c): time of day, weather and the Blood Moon's sky; then the Spawn group
+// Above the switches, the World group (world_env.c): time of day, weather and the Blood Moon's sky; the Movement and
+// Stamina groups (movement_rows.cpp: Link's speeds and what his actions cost); then the Spawn group
 // (spawner.c): the actor spawner.
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,19 +47,17 @@ static void native_texts(int i, UiTextId *label, UiTextId *desc) {
     case 18: *label = UI_MENU_NATIVE_QUICKFIRE, *desc = UI_MENU_NATIVE_QUICKFIRE_DESC; break;
     case 19: *label = UI_MENU_NATIVE_SWORD_BEAM, *desc = UI_MENU_NATIVE_SWORD_BEAM_DESC; break;
     case 20: *label = UI_MENU_NATIVE_NO_SLIP, *desc = UI_MENU_NATIVE_NO_SLIP_DESC; break;
-    case 21: *label = UI_MENU_NATIVE_CLIMB_SPEED, *desc = UI_MENU_NATIVE_CLIMB_SPEED_DESC; break;
-    case 22: *label = UI_MENU_NATIVE_SWIM_SPEED, *desc = UI_MENU_NATIVE_SWIM_SPEED_DESC; break;
-    case 23: *label = UI_MENU_NATIVE_DIVE_BOOST, *desc = UI_MENU_NATIVE_DIVE_BOOST_DESC; break;
-    case 24: *label = UI_MENU_NATIVE_JUMP_HIGHER, *desc = UI_MENU_NATIVE_JUMP_HIGHER_DESC; break;
-    case 25: *label = UI_MENU_NATIVE_ALWAYS_RUN, *desc = UI_MENU_NATIVE_ALWAYS_RUN_DESC; break;
-    case 26: *label = UI_MENU_NATIVE_ZONAI_DURATION, *desc = UI_MENU_NATIVE_ZONAI_DURATION_DESC; break;
-    case 27: *label = UI_MENU_NATIVE_BUFF_TIMER, *desc = UI_MENU_NATIVE_BUFF_TIMER_DESC; break;
-    case 28: *label = UI_MENU_NATIVE_FREE_UPGRADES, *desc = UI_MENU_NATIVE_FREE_UPGRADES_DESC; break;
-    case 29: *label = UI_MENU_NATIVE_SHOW_SHRINES, *desc = UI_MENU_NATIVE_SHOW_SHRINES_DESC; break;
-    case 30: *label = UI_MENU_NATIVE_SHOW_KOROKS, *desc = UI_MENU_NATIVE_SHOW_KOROKS_DESC; break;
-    case 31: *label = UI_MENU_NATIVE_ZONAI_LIMIT, *desc = UI_MENU_NATIVE_ZONAI_LIMIT_DESC; break;
-    case 32: *label = UI_MENU_NATIVE_BLOOD_MOON, *desc = UI_MENU_NATIVE_BLOOD_MOON_DESC; break;
-    case 33: *label = UI_MENU_NATIVE_SHIELD_SURF, *desc = UI_MENU_NATIVE_SHIELD_SURF_DESC; break;
+    case 21: *label = UI_MENU_NATIVE_DIVE_BOOST, *desc = UI_MENU_NATIVE_DIVE_BOOST_DESC; break;
+    case 22: *label = UI_MENU_NATIVE_JUMP_HIGHER, *desc = UI_MENU_NATIVE_JUMP_HIGHER_DESC; break;
+    case 23: *label = UI_MENU_NATIVE_ALWAYS_RUN, *desc = UI_MENU_NATIVE_ALWAYS_RUN_DESC; break;
+    case 24: *label = UI_MENU_NATIVE_ZONAI_DURATION, *desc = UI_MENU_NATIVE_ZONAI_DURATION_DESC; break;
+    case 25: *label = UI_MENU_NATIVE_BUFF_TIMER, *desc = UI_MENU_NATIVE_BUFF_TIMER_DESC; break;
+    case 26: *label = UI_MENU_NATIVE_FREE_UPGRADES, *desc = UI_MENU_NATIVE_FREE_UPGRADES_DESC; break;
+    case 27: *label = UI_MENU_NATIVE_SHOW_SHRINES, *desc = UI_MENU_NATIVE_SHOW_SHRINES_DESC; break;
+    case 28: *label = UI_MENU_NATIVE_SHOW_KOROKS, *desc = UI_MENU_NATIVE_SHOW_KOROKS_DESC; break;
+    case 29: *label = UI_MENU_NATIVE_ZONAI_LIMIT, *desc = UI_MENU_NATIVE_ZONAI_LIMIT_DESC; break;
+    case 30: *label = UI_MENU_NATIVE_BLOOD_MOON, *desc = UI_MENU_NATIVE_BLOOD_MOON_DESC; break;
+    case 31: *label = UI_MENU_NATIVE_SHIELD_SURF, *desc = UI_MENU_NATIVE_SHIELD_SURF_DESC; break;
     default: *label = UI_MENU_NATIVE_UNAVAILABLE, *desc = UI_MENU_NATIVE_UNAVAILABLE_DESC; break;
     }
 }
@@ -67,14 +66,15 @@ static void native_texts(int i, UiTextId *label, UiTextId *desc) {
 static void native_choice_texts(int i, UiTextId *label, UiTextId *desc) {
     switch (i) {
     case 0: *label = UI_MENU_NATIVE_DAMAGE, *desc = UI_MENU_NATIVE_DAMAGE_DESC; break;
-    case 1: *label = UI_MENU_NATIVE_GLIDER, *desc = UI_MENU_NATIVE_GLIDER_DESC; break;
-    case 2: *label = UI_MENU_NATIVE_PICKUP, *desc = UI_MENU_NATIVE_PICKUP_DESC; break;
-    case 3: *label = UI_MENU_NATIVE_AMIIBO_DROPS, *desc = UI_MENU_NATIVE_AMIIBO_DROPS_DESC; break;
-    case 4: *label = UI_MENU_NATIVE_ATTACK_SPEED, *desc = UI_MENU_NATIVE_ATTACK_SPEED_DESC; break;
-    case 5: *label = UI_MENU_NATIVE_DAY_LENGTH, *desc = UI_MENU_NATIVE_DAY_LENGTH_DESC; break;
+    case 1: *label = UI_MENU_NATIVE_PICKUP, *desc = UI_MENU_NATIVE_PICKUP_DESC; break;
+    case 2: *label = UI_MENU_NATIVE_AMIIBO_DROPS, *desc = UI_MENU_NATIVE_AMIIBO_DROPS_DESC; break;
+    case 3: *label = UI_MENU_NATIVE_ATTACK_SPEED, *desc = UI_MENU_NATIVE_ATTACK_SPEED_DESC; break;
+    case 4: *label = UI_MENU_NATIVE_DAY_LENGTH, *desc = UI_MENU_NATIVE_DAY_LENGTH_DESC; break;
     default: *label = UI_MENU_NATIVE_UNAVAILABLE, *desc = UI_MENU_NATIVE_UNAVAILABLE_DESC; break;
     }
 }
+
+void movement_rows(void);   // ui/movement_rows.cpp
 
 // The World group: three settings world_env.c applies on the game thread. The hours are named as a clock shows them.
 static void world_rows(void) {
@@ -213,6 +213,7 @@ static void spawn_rows(void) {
 extern "C" bool tab_cheats(float scale) {
     opt_begin("##cheats", scale);
     world_rows();
+    movement_rows();
     spawn_rows();
     static char line[512], desc[768], buttons[192];
     int n = cheats_count(), nn = native_cheats_count();

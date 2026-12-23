@@ -1296,6 +1296,14 @@
 # replacement instruction at a fixed offset of its own code, so the switch takes effect at once and needs no rebuild.
 # The Cheats tab of the menu shows the same switches; a game version whose build has no sites for one greys it out.
 # Default: every cheat off.
+# Link's speeds, 0.25 to 5 times the game's (the glider to 10): sprinting, moving on foot without sprinting, climbing walls and ladders,
+# swimming with the dash, and the paraglider forward. The older cheat_climb_speed = 1, cheat_swim_speed = 1 and
+# cheat_glider are read as speed_climb = 2.5, speed_swim = 3 and speed_glider = 4.3, 5.7 or 8.6, what they did.
+# speed_run = 1
+# speed_walk = 1
+# speed_climb = 1
+# speed_swim = 1
+# speed_glider = 1
 # Infinite arrows: an arrow use takes no arrow from the inventory (1.2.1 main+0x15D66C0).
 # cheat_arrows = 0
 # Infinite health: the health update writes the stored maximum into the current health (1.2.1 main+0x64C008).
@@ -1328,9 +1336,6 @@
 # always a paraglider fabric not owned yet (an owned fabric's amiibo gives its large drop instead). 1.2.1
 # main+0x194DA64, 0x194E17C, 0x1950B60; 1.4.3 main+0x1F88F14, 0x1F898B4, 0x1F8B954. Also on the Amiibo tab.
 # cheat_amiibo_drops = 0
-# Glider speed: 0 off, 1.5, 2 or 3 times the paraglider's forward speed (1.2.1 main+0x1D6EDEC, main+0x1D6EDF0,
-# main+0x1D6EE0C).
-# cheat_glider = 0
 # Item pickup multiplier: 0 off, 2, 4 or 8 items at once (1.2.1 main+0x162A408).
 # cheat_pickup = 0
 # Infinite horse stamina: horse spurs never deplete (1.2.1 main+0x1CADA90, 1.4.3 main+0x233765C).
@@ -1351,10 +1356,6 @@
 # cheat_sword_beam = 0
 # No climbing slip: prevents falling on wet surfaces (1.2.1 main+0x1D57248).
 # cheat_no_slip = 0
-# Climbing speed 2x (1.2.1 main+0x65B1C8).
-# cheat_climb_speed = 0
-# Swimming speed 3x (1.2.1 main+0x65B1E8, 0x171E90C).
-# cheat_swim_speed = 0
 # Dive boost: faster skydiving (1.2.1 main+0x1D64AA8).
 # cheat_dive_boost = 0
 # Jump higher (1.2.1 main+0x107EA8C).

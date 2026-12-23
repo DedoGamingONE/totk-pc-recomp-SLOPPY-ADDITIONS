@@ -560,6 +560,7 @@ static const char *const known[] = {
     "MOUSE_DIRECT_PATCH",
     "MOUSE_MODE",
     "MOUSE_SENS",
+    "MOVE_SPEED_SITES",
     "MOVIE_ASPECT",
     "MOVIE_HOST",
     "MOVIE_PACE",
@@ -739,7 +740,12 @@ static const char *const known[] = {
     "SPAWN_AGAIN_PAD",
     "SPAWN_COUNT",
     "SPAWN_DISTANCE",
+    "SPEED_CLIMB",
+    "SPEED_GLIDER",
     "SPEED_PROBE",
+    "SPEED_RUN",
+    "SPEED_SWIM",
+    "SPEED_WALK",
     "SPIN",
     "SPIN_HANDOFF_US",
     "SPLIT_ALT",
@@ -1312,6 +1318,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
+    {"SPEED_WALK", "cheats"}, {"SPEED_RUN", "cheats"}, {"SPEED_CLIMB", "cheats"}, {"SPEED_SWIM", "cheats"}, {"SPEED_GLIDER", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
@@ -1866,6 +1873,7 @@ static const CfgMeta metas[] = {
     {"RT_ALPHA_CUT", "50", "0..100", LIVE},
     {"RT_MV", "1", "0|1", LIVE},
     {"UI_LAYOUT", "", NULL, LIVE},
+    {"MOVE_SPEED_SITES", "0", "0|1", LIVE},     // switched by movement.c while a speed is not 1
     {"RAGDOLL_SITES", "0", "0|1", LIVE},     // switched by ragdoll.c at the first press
     {"UI_LAYOUT_SITES", "0", "0|1", LIVE},   // switched by ui_layout.c while UI_LAYOUT moves a panel
     {"INV_CAM", "0", "0|1", LIVE},
@@ -1969,7 +1977,6 @@ static const CfgMeta metas[] = {
     {"CHEAT_BATTERY", "0", "0|1", LIVE},
     {"CHEAT_DAMAGE", "0", "0|2|4|10|30", LIVE},
     {"CHEAT_FALL_DAMAGE", "0", "0|1", LIVE},
-    {"CHEAT_GLIDER", "0", "0|1.5|2|3", LIVE},
     {"CHEAT_PICKUP", "0", "0|2|4|8", LIVE},
     {"CHEAT_STEALTH", "0", "0|1", LIVE},
     {"CHEAT_AMIIBO", "0", "0|1", LIVE},
@@ -1984,8 +1991,6 @@ static const CfgMeta metas[] = {
     {"CHEAT_QUICKFIRE", "0", "0|1", LIVE},
     {"CHEAT_SWORD_BEAM", "0", "0|1", LIVE},
     {"CHEAT_NO_SLIP", "0", "0|1", LIVE},
-    {"CHEAT_CLIMB_SPEED", "0", "0|1", LIVE},
-    {"CHEAT_SWIM_SPEED", "0", "0|1", LIVE},
     {"CHEAT_DIVE_BOOST", "0", "0|1", LIVE},
     {"CHEAT_JUMP_HIGHER", "0", "0|1", LIVE},
     {"CHEAT_ALWAYS_RUN", "0", "0|1", LIVE},
@@ -1999,6 +2004,12 @@ static const CfgMeta metas[] = {
     {"CHEAT_SHIELD_SURF", "0", "0|1", LIVE},
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
     {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
+    // movement.c, the Cheats page's Movement and Stamina groups: multipliers of the game's own value
+    {"SPEED_WALK", "1", "0.25..5", LIVE},
+    {"SPEED_RUN", "1", "0.25..5", LIVE},
+    {"SPEED_CLIMB", "1", "0.25..5", LIVE},    // an older cheat_climb_speed = 1 is read as 2.5 (migrate)
+    {"SPEED_SWIM", "1", "0.25..5", LIVE},     // an older cheat_swim_speed = 1 is read as 3
+    {"SPEED_GLIDER", "1", "0.25..10", LIVE},  // an older cheat_glider = 1.5, 2 or 3 is read as 4.3, 5.7 or 8.6
     // world_env.c, the Cheats tab's World group: an hour held (or the clock held where it is), a forced weather, the
     // Blood Moon's sky palette in percent (only its look; the event is not started)
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE},
@@ -2052,7 +2063,7 @@ static void add(char *key, char *value, int line) {
 // 0.1.9 had the Xbox prompts as a pad layout: pad_layout = xbox_prompts is pad_layout = nintendo with prompts = xbox.
 // Read as those two, which the menu shows and the next cfg_save writes; a prompts line of the file's own wins. The
 // value still works from the environment (input_pad_layout_pick, input_prompts_pick).
-static void migrate(void) {
+static void migrate_pad_layout(void) {
     CfgEntry *layout = NULL, *prompts = NULL;
     for (int i = 0; i < n_entries; i++) {
         if (!strcmp(entries[i].key, "PAD_LAYOUT")) layout = &entries[i];
@@ -2065,6 +2076,40 @@ static void migrate(void) {
     if (!prompts && n_entries < CFG_MAX_KEYS) entries[n_entries++] = (CfgEntry){strdup("PROMPTS"), strdup("xbox"), 1, 0};
     rt_log("cfg: totk.ini pad_layout = xbox_prompts is read as pad_layout = nintendo and prompts = %s",
            prompts ? prompts->value : "xbox");
+}
+
+// Up to 1.8.0 the climbing, swimming and glider speeds were cheats with fixed steps: cheat_climb_speed = 1 played 2.5
+// times the speed, cheat_swim_speed = 1 three times. cheat_glider = 1.5, 2 or 3 was the distance of a step (the game's is
+// 0.35), so 4.3, 5.7 or 8.6 times the speed. Read as the free multipliers
+// that took their place (movement.c), which the next cfg_save writes in the old line's stead; a line of the new
+// setting wins.
+static void migrate_speeds(void) {
+    static const struct { const char *on, *old, *now; } moved[] = {   // on: what "1" stood for, NULL for a step
+        {"2.5", "CHEAT_CLIMB_SPEED", "SPEED_CLIMB"}, {"3", "CHEAT_SWIM_SPEED", "SPEED_SWIM"}, {NULL, "CHEAT_GLIDER", "SPEED_GLIDER"}};
+    for (size_t m = 0; m < sizeof moved / sizeof *moved; m++) {
+        CfgEntry *was = NULL, *now = NULL;
+        for (int i = 0; i < n_entries; i++) {
+            if (!strcmp(entries[i].key, moved[m].old)) was = &entries[i];
+            if (!strcmp(entries[i].key, moved[m].now)) now = &entries[i];
+        }
+        if (!was || !was->value) continue;
+        double v = strtod(was->value, NULL);
+        char times[16];
+        snprintf(times, sizeof times, "%.1f", v / 0.35 < 10 ? v / 0.35 : 10.0);
+        const char *to = !(v > 0) ? NULL : moved[m].on ? moved[m].on : times;
+        if (to && !now && n_entries < CFG_MAX_KEYS) {
+            entries[n_entries++] = (CfgEntry){strdup(moved[m].now), strdup(to), 1, 0};
+            rt_log("cfg: totk.ini %s = %s is read as %s = %s", moved[m].old, was->value, moved[m].now, to);
+        }
+        free(was->value);
+        was->value = NULL;
+        was->removed = 1;   // cfg_save drops the old line
+    }
+}
+
+static void migrate(void) {
+    migrate_pad_layout();
+    migrate_speeds();
 }
 
 // The setup accepts CR, LF and CRLF. Use the same boundaries when reading settings and editing the file.

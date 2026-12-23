@@ -22,6 +22,7 @@
 #include "cfg.h"
 #include "cheats.h"
 #include "host.h"
+#include "movement.h"
 #include "native_cheats.h"
 
 typedef struct {
@@ -65,8 +66,6 @@ static NativeCheat g_cheats[] = {
     {"quickfire bow", "TOTK_CHEAT_QUICKFIRE", "native_quickfire", "main+0x1D2FE5C", "main+0x23BCD2C", "quickfire bow"},
     {"Master Sword beam upgrade", "TOTK_CHEAT_SWORD_BEAM", "native_sword_beam", "main+0x1E36238", "main+0x24B9C0C", "master sword beam upgrade"},
     {"no climbing slip", "TOTK_CHEAT_NO_SLIP", "native_no_slip", "main+0x1D57248", "main+0x23E23B4", "spider-man mode*"},
-    {"climbing speed 2x", "TOTK_CHEAT_CLIMB_SPEED", "native_climb_speed", "main+0x65B1C8", "main+0x47F7DC", "climbing speed*"},
-    {"swimming speed 3x", "TOTK_CHEAT_SWIM_SPEED", "native_swim_speed", "main+0x65B1E8 and 0x171E90C", "main+0x47F63C and 0x1CFCFDC", "swimming speed*"},
     {"dive boost", "TOTK_CHEAT_DIVE_BOOST", "native_dive_boost", "main+0x1D64AA8", "main+0x23F0864", "dive boost"},
     {"jump higher", "TOTK_CHEAT_JUMP_HIGHER", "native_jump_higher", "main+0x107EA8C", "main+0xBD3788", "jump higher"},
     {"always run", "TOTK_CHEAT_ALWAYS_RUN", "native_always_run", "main+0x1D6AEF0", "main+0x23F6448", "default movement is running"},
@@ -93,9 +92,6 @@ static const char *const g_damage_values[] = {"0", "2", "4", "10", "30"};
 static const char *const g_damage_names[] = {"Off", "2x", "4x", "10x", "30x"};
 static const char *const g_damage_sets[] = {NULL, "native_damage_2", "native_damage_4", "native_damage_10",
                                             "native_damage_30"};
-static const char *const g_glider_values[] = {"0", "1.5", "2", "3"};
-static const char *const g_glider_names[] = {"Off", "1.5x", "2x", "3x"};
-static const char *const g_glider_sets[] = {NULL, "native_glider_1_5", "native_glider_2", "native_glider_3"};
 static const char *const g_pickup_values[] = {"0", "2", "4", "8"};
 static const char *const g_pickup_names[] = {"Off", "2x", "4x", "8x"};
 static const char *const g_pickup_sets[] = {NULL, "native_pickup_2", "native_pickup_4", "native_pickup_8"};
@@ -127,9 +123,6 @@ static NativeCheatChoice g_choices[] = {
     {"damage multiplier", "TOTK_CHEAT_DAMAGE", g_damage_values, g_damage_names, g_damage_sets, 5,
      "main+0x9FA138 and 0x9FA174", "damage multiplier*",
      .where143 = "main+0x335C40 and 0x335CA0"},
-    {"glider speed", "TOTK_CHEAT_GLIDER", g_glider_values, g_glider_names, g_glider_sets, 4,
-     "main+0x1D6EDEC, 0x1D6EDF0 and 0x1D6EE0C", "glider speed*",
-     .where143 = "main+0x23F9FA0, 0x23F9FA4 and 0x23F9FC0"},
     {"item pickup multiplier", "TOTK_CHEAT_PICKUP", g_pickup_values, g_pickup_names, g_pickup_sets, 4,
      "main+0x162A408", "item pickup multiplier*",
      .where143 = "main+0x209E6FC"},
@@ -210,6 +203,7 @@ static int name_matches(const char *core, const char *want) {
 int native_cheats_hides(const char *name) {
     char core[96];
     cheat_core(name, core, sizeof core);
+    if (movement_hides(core)) return 1;
     for (int i = 0; i < NCHEATS; i++)
         if (g_cheats[i].index >= 0 && name_matches(core, g_cheats[i].mod_match)) return 1;
     for (int i = 0; i < NCHOICES; i++)
@@ -228,6 +222,7 @@ static void log_switch(const NativeCheat *c, int on) {
 }
 
 void native_cheats_init(void) {
+    movement_init();   // before the search for duplicate mod cheats below
     int live = 0;
     for (int i = 0; i < NCHEATS; i++) {
         NativeCheat *c = &g_cheats[i];
@@ -347,6 +342,7 @@ void native_cheats_set(int i, int on) {
 
 // A setting changed outside the menu: the frame poll reads the table again when its version moves.
 void native_cheats_frame(void) {
+    movement_frame();
     unsigned version = cfg_version();
     if (version == seen) return;
     seen = version;

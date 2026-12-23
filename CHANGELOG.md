@@ -151,6 +151,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Movement speeds as sliders:** set how fast Link sprints, walks, climbs, swims and glides, each from a quarter to five
+  times the game's speed (the glider to ten), under *F1 › Cheats › Movement*. They change while you play. The old climbing, swimming and
+  glider speed cheats are now these sliders; what you had switched on carries over (`speed_run`, `speed_walk`,
+  `speed_climb`, `speed_swim`, `speed_glider`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23

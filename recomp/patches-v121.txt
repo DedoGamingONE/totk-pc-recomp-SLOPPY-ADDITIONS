@@ -1314,6 +1314,15 @@ site lightning main ab8f90 bd46f101 bd46f101 d001dbaa f9401d4a f940014a f940654a
 set freecam  TOTK_FREECAM_PATCH  0
 site freecam main cb42ac f9400e68 94e9df29   # ldr x8, [x19, #0x18] -> bl page+0xf50
 
+# Link's speeds and stamina costs as live multipliers (runtime/movement.c, which says what each site is; its settings
+# TOTK_SPEED_* and TOTK_STAMINA_* switch the two sets, so these two names only serve a test by hand).
+set move_speed TOTK_MOVE_SPEED_SITES 0
+site move_speed main 65afb0 d10183ff @call:main+472b700 d10183ff   # the animation speed function's first instruction: what is Link doing
+site move_speed main 65b084 4ea81d00 950341a3   # mov v0.16b, v8.16b -> bl page+0x710: its result
+site move_speed main 171e910 f9400929 @call:main+472b720 f9400929   # the swim dash's factor, s8
+site move_speed main 1d6ede0 4eab1d61 @call:main+472b730 4eab1d61   # the glider's target speed and its two rates, s0 to s2
+site move_speed main 1d6ee08 1e212000 @call:main+472b760 1e212000   # the cap of the glider's speed, s1
+
 # ---- Native cheats (runtime/native_cheats.c, docs/cheats-native.md): the first tranche, one patch set per switch, all
 # off by default. Each site replaces the instruction at the main offset for as long as its switch is on, so every one of
 # these switches is live; the game needs no restart and no rebuild to change one. The words are the replacements
@@ -1446,18 +1455,6 @@ site native_damage_10 main 9fa174 bd400000 1e249000
 set native_damage_30 TOTK_CHEAT_DAMAGE_30 0
 site native_damage_30 main 9fa138 1e2e1008 1e27d008
 site native_damage_30 main 9fa174 bd400000 1e27d000
-set native_glider_1_5 TOTK_CHEAT_GLIDER_1_5 0
-site native_glider_1_5 main 1d6edec 37080128 d503201f   # the game's own value select -> nop
-site native_glider_1_5 main 1d6edf0 396c1aa8 1e2f1002   # the glider's step -> 1.5
-site native_glider_1_5 main 1d6ee0c 1e20cc20 1e220820
-set native_glider_2 TOTK_CHEAT_GLIDER_2 0
-site native_glider_2 main 1d6edec 37080128 d503201f
-site native_glider_2 main 1d6edf0 396c1aa8 1e201002   # -> 2.0
-site native_glider_2 main 1d6ee0c 1e20cc20 1e220820
-set native_glider_3 TOTK_CHEAT_GLIDER_3 0
-site native_glider_3 main 1d6edec 37080128 d503201f
-site native_glider_3 main 1d6edf0 396c1aa8 1e211002   # -> 3.0
-site native_glider_3 main 1d6ee0c 1e20cc20 1e220820
 set native_pickup_2 TOTK_CHEAT_PICKUP_2 0
 site native_pickup_2 main 162a408 52800021 52800041   # the pickup count -> 2
 set native_pickup_4 TOTK_CHEAT_PICKUP_4 0
@@ -1488,11 +1485,6 @@ set native_sword_beam TOTK_CHEAT_SWORD_BEAM 0
 site native_sword_beam main 1e36238 bd400000 1e201000      # Master Sword beam damage -> 2.0
 set native_no_slip TOTK_CHEAT_NO_SLIP 0
 site native_no_slip main 1d57248 52800034 2a1f03f4         # climbing slip/fall flag -> 0
-set native_climb_speed TOTK_CHEAT_CLIMB_SPEED 0
-site native_climb_speed main 65b1c8 1e200d28 1e209008      # climbing speed factor -> 2.5
-set native_swim_speed TOTK_CHEAT_SWIM_SPEED 0
-site native_swim_speed main 65b1e8 1e200908 1e211008       # swimming speed factor -> 3.0
-site native_swim_speed main 171e90c 1e281c08 1e221008      # swim dash step -> 4.0
 set native_dive_boost TOTK_CHEAT_DIVE_BOOST 0
 site native_dive_boost main 1d64aa8 940000c0 1e211000      # skydive velocity step -> 3.0
 set native_jump_higher TOTK_CHEAT_JUMP_HIGHER 0
