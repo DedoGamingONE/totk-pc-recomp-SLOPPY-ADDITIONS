@@ -75,6 +75,7 @@ uint64_t menu_ui_pane(const char *layout, const char *name);
 int menu_ui_panel_place(const char *layout, const char *name, float box[4], float unit[2], float origin[2]);
 // Bit i is set when names[i] is open. One screen walk for 1 to 31 layout names.
 unsigned menu_ui_open_mask(const char *const *names, unsigned n);
+uint64_t menu_ui_open_screen(const char *layout);   // the first open screen of that layout, 0 when none
 int menu_ui_focus(char *screen, size_t n, uint64_t *node);
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out);
 uint64_t menu_ui_first_save(void);

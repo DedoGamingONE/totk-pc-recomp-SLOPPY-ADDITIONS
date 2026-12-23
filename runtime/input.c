@@ -29,6 +29,7 @@
 #include "first_person.h"
 #include "ragdoll.h"
 #include "input_map.h"
+#include "map_chests.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
 #include "ui/menu.h"
@@ -2176,6 +2177,7 @@ static int blocked(volatile int32_t *flag, volatile uint64_t *closed, const char
 
 void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     poll_merged(buttons, lx, ly, rx, ry);
+    map_chests_poll();   // ZGW chests on the map: whether the world map is open, and the opened chests
     // While quick load drives the game's load menu the pointer leaves it alone and the game gets only its presses
     if (!gamepad_only() && !g_block && !g_menu && !quicksave_busy()) menu_cursor_poll(buttons);
     ui_layout_frame();
