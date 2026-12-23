@@ -345,7 +345,7 @@ and object together (`runtime/vk_mblur.c`, `mblur_tiles.comp`, `mblur_objects.co
   reaches it; the blur then weighs 14 taps by who is in front (after McGuire and others, 2012, written from the paper).
   Link stands still on the screen while the camera follows him, so he stays sharp in front of a blurred ground.
 - `motion_blur` sets the strength for both, at most 4 % of the picture's width.
-- **Cost:** 0.6 ms, most of it the motion vectors an upscaler would make anyway at 3840x2160 on an RTX 4090.
+- **Cost:** about 0.6 ms at 3840x2160 on an RTX 4090, most of it the motion vectors, which an upscaler would make anyway.
 - **Caveats:** water, particles and other transparents have no motion of their own and take that of what is behind.
 
 ### TAA
