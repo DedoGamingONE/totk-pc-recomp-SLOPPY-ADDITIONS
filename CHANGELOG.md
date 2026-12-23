@@ -137,6 +137,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Camera speed per direction:** left/right and up/down each have a slider under *F1 › Camera*, for the stick and the
   mouse (`cam_speed_x`, `cam_speed_y`).
 - **Map cursor speed:** a slider under *F1 › Controls* for how fast the stick moves over the map (`map_cursor_speed`).
+- **Lens flare strength:** 0 to 300 % of the game's own, under *F1 › Graphics › Effects* (`lens_flare`).
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).

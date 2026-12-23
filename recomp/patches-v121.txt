@@ -1831,3 +1831,8 @@ site dream_home main 1b299ec 528001e1 52801001   # the room counter's limit
 set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
 site map_cursor_speed main ec3da0 1e200821 @page:x9 bd410530 1e300800 1e200821   # ldr s16, [page, #0x104]; fmul s0, s0, s16; fmul s1, s1, s0
 
+# Lens flare strength (TOTK_LENS_FLARE, Graphics; runtime/world_tune.c world_tune_live): the lens flare effect fills one
+# block per flare element each frame (main+0x12fa3b0) and starts its brightness at 1 before the element's own fades
+# multiply it. The set starts it at the float at +0x108 of the patch page instead. Shape, colour and fades stay.
+set lens_flare TOTK_LENS_FLARE_SET 0
+site lens_flare main 12fa694 52a7f008 @page:x8 b9410908   # mov w8, #0x3f800000 -> ldr w8, [page, #0x108]

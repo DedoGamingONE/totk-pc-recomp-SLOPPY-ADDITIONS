@@ -663,6 +663,8 @@
 # Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
 # it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
 # hide_lens_flare = 0
+# Lens flare strength in percent of the game's own (0 to 300), while hide_lens_flare is 0. Live.
+# lens_flare = 100
 
 # Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
 # the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.

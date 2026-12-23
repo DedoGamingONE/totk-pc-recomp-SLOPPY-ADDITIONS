@@ -500,6 +500,7 @@ static const char *const known[] = {
     "KSPIN_US",
     "KWORK",
     "LANG",
+    "LENS_FLARE",
     "LIB_PREBUILD",
     "LIB_PREBUILD_KEEP",
     "LIB_PREBUILD_THREADS",
@@ -1248,6 +1249,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"SSRT_DEBUG", "display"},
     {"SUN_SHAFTS", "display"},
     {"HIDE_LENS_FLARE", "display"},
+    {"LENS_FLARE", "display"},
     {"SCENERY_BLOOM", "display"},
     {"SCENERY_CAVE_FOG", "display"},
     {"SCENERY_CAVE_LIGHT", "display"},
@@ -1823,6 +1825,7 @@ static const CfgMeta metas[] = {
     {"SSRT_DEBUG", "0", "0..4", LIVE},
     {"SUN_SHAFTS", "0", "0..100", LIVE},
     {"HIDE_LENS_FLARE", "0", "0|1", LIVE},   // lens_flare.c: the patch set hide_lens_flare, switched live
+    {"LENS_FLARE", "100", "0..300", LIVE},   // world_tune.c: the patch set lens_flare multiplies its brightness
     // scenery.c: the environment packs romfs.c serves at start (fog, bloom, light, clouds); 100 / 1 / 0 = the game's own
     {"SCENERY_SKY_FOG", "100", "25..400", RESTART},
     {"SCENERY_CAVE_FOG", "100", "0..300", RESTART},

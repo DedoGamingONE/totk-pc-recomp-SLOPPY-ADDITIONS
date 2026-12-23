@@ -1838,3 +1838,6 @@ site dream_home main 218e008 528001e1 52801001   # the room counter's limit
 set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
 site map_cursor_speed main 21556b0 1e210800 1e210800 @page:x10 bd410541 1e210800   # fmul s0, s0, s1; ldr s1, [page, #0x104]; fmul s0, s0, s1
 
+# Lens flare strength on 1.4.3 (see patches-v121.txt): the same start value of an element's brightness.
+set lens_flare TOTK_LENS_FLARE_SET 0
+site lens_flare main 13bdf0 52a7f008 @page:x8 b9410908   # mov w8, #0x3f800000 -> ldr w8, [page, #0x108]
