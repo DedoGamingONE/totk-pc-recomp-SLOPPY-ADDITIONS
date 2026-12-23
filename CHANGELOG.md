@@ -164,6 +164,8 @@ The latest setup includes the features below. Each dated entry records what chan
   everything outside a range around the focus. *Distance fog* (`depth_fog`) lays a colour over the far picture; with
   *Hard cutoff* it is a green screen, and *Set up a green screen* sets it all with one press. *Depth view* shows the
   distances while you tune. The focus is the one the depth of field uses: the middle of the picture, a distance or Link.
+- **Adaptive exposure (off by default):** Graphics → Effects → *Adaptive exposure* (`auto_exposure`) darkens glaring scenes
+  and brightens dark ones over a time you set, within limits you set, in SDR and HDR.
 
 ## 1.8.0 — 2026-12-23
 

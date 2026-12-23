@@ -79,6 +79,7 @@ typedef enum {
     // Scene-Stage Colour Grading (Milestone 1)
     PROF_COLOR_STAGE2,
     PROF_COLOR_SDR10,
+    PROF_EXPOSURE,    // adaptive exposure (vk_exposure.c): the measurement and the scaling
     PROF_DEPTH_FX,    // depth effects (vk_post.c): the focus and the pass
     PROF_WATERCOLOR,  // watercolor (vk_post.c)
     PROF_SHARPEN,     // sharpening (vk_post.c)

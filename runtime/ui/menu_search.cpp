@@ -186,6 +186,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_DEPTH_FOG", "depth fog distance fog green screen greenscreen chroma key background"},
         {"##depth_fog_green", "green screen greenscreen chroma key background cut out"},
         {"TOTK_DEPTH_VIEW", "depth view depth buffer map"},
+        {"TOTK_AUTO_EXPOSURE", "auto exposure adaptive exposure eye adaptation brightness dark caves"},
         {"##fx_bypass", "bypass all effects before after compare vanilla original disable effects"},
         {"EFFECTS_BYPASS_KEY#0", "bypass all effects before after compare vanilla key hotkey"},
         {"TOTK_FOG", "fog haze"},

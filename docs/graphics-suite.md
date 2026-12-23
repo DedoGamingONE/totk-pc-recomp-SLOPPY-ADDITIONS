@@ -319,6 +319,20 @@ the colour grade, so a colour set here reaches the screen as set, in SDR and HDR
 - **Cost:** 0.11 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Depth Effects* row).
 - **Caveats:** water, glass and particles write no depth, so they take the share of what lies behind them.
 
+### Adaptive exposure
+
+The picture adapts to the scene's light over a second or two (`runtime/vk_exposure.c`, `exposure.comp`).
+
+- **On:** *Adaptive exposure* on **Graphics › Effects**, key `auto_exposure` 0 to 100: the share of the way to an even
+  brightness. `auto_exposure_time` is the seconds a change takes (95 % of it), `auto_exposure_darken` and
+  `auto_exposure_brighten` the limits in stops. All live.
+- The brightness is a mean of log luminance over 96 x 96 points, the middle counting more, measured and applied on the
+  GPU in the same frame. It works on linear light at the start of the game's bloom chain, so SDR and HDR get the same change
+  and highlights come back out of white when it darkens. After a gap of over half a second (a load, a pause) the new
+  exposure holds at once.
+- The automatic colour correction (`color_auto_*`) works on the finished SDR picture and is separate.
+- **Cost:** 0.14 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Adaptive Exposure* row). The log names the exposure every 30 s.
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -670,6 +684,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Adaptive exposure | `auto_exposure` `auto_exposure_time` `auto_exposure_darken` `auto_exposure_brighten` |
 | Depth effects | `depth_color` `depth_color_range` `depth_color_blend` `depth_color_darken` `depth_fog` `depth_fog_start` `depth_fog_end` `depth_fog_cutoff` `depth_fog_focus` `depth_fog_color` `depth_view` |
 | Watercolor | `watercolor` `watercolor_edges` |
 | Sharpening | `scene_sharpen` |

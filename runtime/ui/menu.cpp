@@ -1711,6 +1711,12 @@ static void rows_picture(void) {
     }
     static const UiTextId depth_views[] = {UI_MENU_GTAO_OFF, UI_MENU_DEPTH_VIEW_DISTANCE, UI_MENU_DEPTH_VIEW_RANGES};
     opt_choice("TOTK_DEPTH_VIEW", UI_MENU_DEPTH_VIEW, depth_views, 3, UI_MENU_DEPTH_VIEW_DESC);
+    opt_slider("TOTK_AUTO_EXPOSURE", UI_MENU_AUTO_EXPOSURE, 0, 100, UI_MENU_AUTO_EXPOSURE_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_AUTO_EXPOSURE") > 0) {
+        opt_slider("TOTK_AUTO_EXPOSURE_TIME", UI_MENU_AUTO_EXPOSURE_TIME, 0.1f, 10, UI_MENU_AUTO_EXPOSURE_TIME_DESC, 0.1f, "%.1f s");
+        opt_slider("TOTK_AUTO_EXPOSURE_DARKEN", UI_MENU_AUTO_EXPOSURE_DARKEN, 0, 6, UI_MENU_AUTO_EXPOSURE_DARKEN_DESC, 0.25f, "%.2f EV");
+        opt_slider("TOTK_AUTO_EXPOSURE_BRIGHTEN", UI_MENU_AUTO_EXPOSURE_BRIGHTEN, 0, 6, UI_MENU_AUTO_EXPOSURE_BRIGHTEN_DESC, 0.25f, "%.2f EV");
+    }
 }
 
 // Lighting: what decides how shadows, ambient light, reflections and rays are worked out. These rows used to end the

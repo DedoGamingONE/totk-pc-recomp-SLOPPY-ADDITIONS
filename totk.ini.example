@@ -690,6 +690,12 @@
 # depth_fog_focus = 0
 # depth_fog_color = "#B8C4D0"
 # depth_view = off                   # distance (near white, far black) or ranges (green kept, red fogged), for tuning
+# Adaptive exposure (Effects page, live), SDR and HDR: how far the picture adapts to the scene's light, in percent (0 =
+# off), over how many seconds, and the most it may darken or brighten, in stops (1 = half or twice the light).
+# auto_exposure = 0
+# auto_exposure_time = 1.5
+# auto_exposure_darken = 2
+# auto_exposure_brighten = 1.5
 # Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
 # it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
 # hide_lens_flare = 0

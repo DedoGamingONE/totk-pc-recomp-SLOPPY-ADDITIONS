@@ -23,6 +23,7 @@
 #include "vk_frame.h"
 #include "vk_pass.h"
 #include "vk_beams.h"
+#include "vk_exposure.h"
 #include "vk_mblur.h"
 #include "vk_post.h"
 #include "vk_shafts.h"
@@ -606,6 +607,7 @@ static const struct {
     void (*exec)(VkExec *ex, const VkExecJob *j);
     int (*wanted)(void);
 } late[] = {
+    {"adaptive exposure", vk_exposure_exec, vk_exposure_wanted},   // the scene's brightness, before light is added
     {"light beams", vk_beams_exec, vk_beams_wanted},     // sunlit air from the shadow maps
     {"sun rays", vk_shafts_exec, vk_shafts_wanted},      // shafts from the sky on screen
     {"motion blur", vk_mblur_exec, vk_mblur_wanted},     // camera motion blur
@@ -712,6 +714,7 @@ void vk_scene_release(void) {
     vk_gtao_release();
     vk_shafts_release();
     vk_mblur_release();
+    vk_exposure_release();
     vk_post_release();
     vk_cfx_release();
     vk_beams_release();

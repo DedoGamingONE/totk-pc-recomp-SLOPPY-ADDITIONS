@@ -115,6 +115,10 @@ static const char kGfxCostDepth[] =
     "GPU cost: tiny (about 0.11 ms at 4K) — one pass that color in focus, distance fog and the depth view share.";
 static const char kGfxCostDepthParam[] =
     "GPU cost: none on top of the depth effect it belongs to.";
+static const char kGfxCostAutoExposure[] =
+    "GPU cost: tiny (about 0.14 ms at 4K) — a small measurement and one pass at the game's resolution.";
+static const char kGfxCostAutoExposureParam[] =
+    "GPU cost: none on top of Adaptive exposure.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostFog[] =
@@ -243,6 +247,10 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"##fx_bypass", kGfxCostAction},
+    {"TOTK_AUTO_EXPOSURE", kGfxCostAutoExposure},
+    {"TOTK_AUTO_EXPOSURE_TIME", kGfxCostAutoExposureParam},
+    {"TOTK_AUTO_EXPOSURE_DARKEN", kGfxCostAutoExposureParam},
+    {"TOTK_AUTO_EXPOSURE_BRIGHTEN", kGfxCostAutoExposureParam},
     {"TOTK_DEPTH_COLOR", kGfxCostDepth},
     {"TOTK_DEPTH_FOG", kGfxCostDepth},
     {"TOTK_DEPTH_COLOR_RANGE", kGfxCostDepthParam},

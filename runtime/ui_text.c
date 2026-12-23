@@ -2722,6 +2722,18 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "green is where color is kept, red is where the fog reaches. Turn it off when you are done.",
     [UI_MENU_DEPTH_VIEW_DISTANCE] = "Distances",
     [UI_MENU_DEPTH_VIEW_RANGES] = "Ranges",
+    [UI_MENU_AUTO_EXPOSURE] = "Adaptive exposure",
+    [UI_MENU_AUTO_EXPOSURE_DESC] = "The picture adapts to the light like an eye: it gets darker in glaring "
+        "places and brighter in dark ones. Works in SDR and HDR. The number is how far it adapts; 0 = off, 30 "
+        "to 50 keeps night looking like night.",
+    [UI_MENU_AUTO_EXPOSURE_TIME] = "Time to adapt",
+    [UI_MENU_AUTO_EXPOSURE_TIME_DESC] = "How many seconds the picture takes to get used to a change of light.",
+    [UI_MENU_AUTO_EXPOSURE_DARKEN] = "Darkest",
+    [UI_MENU_AUTO_EXPOSURE_DARKEN_DESC] = "The most the picture is darkened, in stops: 1 stop is half the "
+        "light. 0 = never darker.",
+    [UI_MENU_AUTO_EXPOSURE_BRIGHTEN] = "Brightest",
+    [UI_MENU_AUTO_EXPOSURE_BRIGHTEN_DESC] = "The most the picture is brightened, in stops: 1 stop is twice "
+        "the light. 0 = never brighter.",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only
