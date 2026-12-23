@@ -663,7 +663,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_COPY_INFO] = "Sao chép thông tin hệ thống",
     [UI_MENU_COPY_INFO_DESC] = "Sao chép GPU, trình điều khiển, CPU, RAM và các cài đặt đã đổi vào bộ nhớ tạm.",
     [UI_MENU_COPY_INFO_DONE] = "Đã sao chép", [UI_MENU_ACTION_FAILED] = "không thành công",
-    [UI_MENU_RESET] = "Đặt lại mọi cài đặt về mặc định", [UI_MENU_RESET_DESC] = "Áp dụng cho tất cả các tab, bao gồm cả các tùy chỉnh phím và nút. Dream Home Limit++ vẫn giữ nguyên: tắt nó khi có số lượng phòng vượt quá giới hạn của trò chơi có thể gây hỏng dữ liệu lưu, vì vậy chỉ dòng riêng của nó mới thay đổi được nó.",
+    [UI_MENU_RESET] = "Đặt lại mọi cài đặt về mặc định", [UI_MENU_RESET_DESC] = "Áp dụng cho tất cả các tab, bao gồm cả các tùy chỉnh phím và nút. “Nhà mơ ước lớn hơn” vẫn giữ nguyên: tắt nó khi có số lượng phòng vượt quá giới hạn của trò chơi có thể gây hỏng dữ liệu lưu, vì vậy chỉ dòng riêng của nó mới thay đổi được nó.",
     [UI_MENU_RESET_CONFIRM] = "Đặt lại mọi cài đặt về mặc định?", [UI_MENU_RESET_YES] = "Đặt lại",
     [UI_MENU_RESET_NO] = "Hủy",
 
@@ -714,7 +714,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_TP_HEAP] = "Bộ nhớ kết cấu bổ sung",
     [UI_MENU_TP_HEAP_DESC] = "Giá trị 0 dùng mức tăng lớn nhất mà các gói đang bật yêu cầu. Tăng giá trị để dành thêm chỗ. Trò chơi chiếm thêm chừng đó RAM, với ZGW thì nhiều hơn một chút, kể cả khi kết cấu không dùng hết.",
     [UI_MENU_TP_MEMORY_NOTE] = "Gói 4K cần thêm khoảng 6 GB RAM và nhiều bộ nhớ video hơn. Nén giúp giảm bộ nhớ video dùng cho kết cấu xuống còn một phần tư.",
-    [UI_MENU_DREAM_HOME] = "Dream Home Limit++",
+    [UI_MENU_DREAM_HOME] = "Nhà mơ ước lớn hơn",
     [UI_MENU_DREAM_HOME_DESC] = "Cho phép 128 phòng và 99 phòng mỗi loại với hầu hết các loại. Cần khởi động lại. Hãy sao lưu dữ liệu trước và giữ tùy chọn này bật cho nhà đã mở rộng.",
     [UI_MENU_QOL_ULTRAHAND] = "Bộ phận Ultrahand không giới hạn",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand tiếp tục nhận bộ phận quá 21; giới hạn đã bị bỏ (128 bộ phận). Tắt là nguyên bản, bộ phận thứ 22 bị từ chối. Trên ~40 chưa kiểm chứng.",

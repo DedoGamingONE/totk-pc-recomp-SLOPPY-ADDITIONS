@@ -2134,9 +2134,6 @@ class Lift(Step):
         extra = ([ctx.layout.tools / 'exefs_plugins.py', PLUGIN_STAGE_VERSION, PLUGIN_ENTRY_ROUNDS,
                   abi_key(ctx, 'plugin')]
                  if plugin_files(ctx, False) or has_merged_code else [])
-        house = ctx.layout.recomp.parent / 'build/dream-home/houselimit.wxlm'
-        if house.is_file():
-            extra.append(house)
         return fingerprint('lift-5', ctx.keys['extract'], ctx.layout.recomp, ctx.layout.patches(game_version(ctx)),
                            ctx.layout.tools / 'cheats.py', ctx.layout.tools / 'exefs_patches.py', *extra,
                            *([merge_key] if has_merged_code else []), *files, *(f.relative_to(mods).as_posix() for f in files))
