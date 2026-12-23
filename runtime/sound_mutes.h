@@ -13,7 +13,9 @@ enum {
     SOUND_MUTE_ACTION = 2,       // TOTK_MUTE_ACTION_CUE
     SOUND_MUTE_POUCH_FULL = 3,   // TOTK_MUTE_POUCH_FULL_CUE
     SOUND_MUTE_DIALOGUE = 4,     // TOTK_MUTE_DIALOGUE_CUE
-    SOUND_MUTE_COUNT = 5,
+    SOUND_MUTE_HEART_REFILL = 5, // TOTK_MUTE_HEART_REFILL
+    SOUND_MUTE_HEART_LOSS = 6,   // TOTK_MUTE_HEART_LOSS
+    SOUND_MUTE_COUNT = 7,
 };
 
 // Finds the muted calls in a decoded sound-link table, counts them per mute, and writes the muted field of each one

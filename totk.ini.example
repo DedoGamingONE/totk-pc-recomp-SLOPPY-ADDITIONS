@@ -870,6 +870,12 @@
 # mute_pouch_full_cue = 0
 # Mute the dialogue clicks (1 = muted): A to go on to the next line of a conversation, and choosing a reply.
 # mute_dialogue_cue = 0
+# Mute the sound of hearts filling up (1 = muted), extra hearts and broken hearts coming back included. Useful with a
+# mod that heals Link little by little.
+# mute_heart_refill = 0
+# Mute the sound of hearts broken by gloom (1 = muted). An ordinary hit has no heart sound of its own, and the
+# low-health alarm stays.
+# mute_heart_loss = 0
 # Speakers: stereo, 5.1 or auto (5.1 when the Windows speaker setup has six or more channels, stereo otherwise). The
 # game is told the same channel count and mixes for it. Takes effect at the next start.
 # audio_channels = stereo

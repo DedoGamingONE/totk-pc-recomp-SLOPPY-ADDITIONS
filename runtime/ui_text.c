@@ -1275,6 +1275,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_REFILL] = "Mute heart refill sounds",
+    [UI_MENU_MUTE_HEART_REFILL_DESC] = "Silences the sound of hearts filling up, extra hearts and broken hearts coming "
+                                       "back. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_LOSS] = "Mute heart loss sounds",
+    [UI_MENU_MUTE_HEART_LOSS_DESC] = "Silences the sound of hearts broken by gloom. The low-health alarm stays. Applies "
+                                     "after a restart.",
     [UI_MENU_AUDIO_CHANNELS] = "Speakers",
     [UI_MENU_AUDIO_CHANNELS_DESC] = "Stereo or 5.1 surround output. Automatic picks 5.1 when the Windows speaker setup "
                                     "has six or more channels. Applies after a restart.",
