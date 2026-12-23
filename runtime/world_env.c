@@ -150,7 +150,7 @@ static void apply(Cpu *c, const struct Game *g, uint64_t world, int fresh) {
 
     if (blood > 0 && (fresh || reapply || blood != st.blood)) {
         call_float(c, g->set_blood, world, blood);
-        if (blood != st.blood) rt_log("world: Blood Moon sky at %.0f%%", blood * 100);
+        if (blood != st.blood && !cfg_overlaid("TOTK_WORLD_BLOOD_SKY")) rt_log("world: Blood Moon sky at %.0f%%", blood * 100);
     } else if (blood <= 0 && st.blood > 0) {
         rt_call(c, MOD_MAIN_BASE + g->reset_blood, 1, world);
         rt_log("world: Blood Moon sky off");

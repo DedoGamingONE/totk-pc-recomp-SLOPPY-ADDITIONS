@@ -149,6 +149,29 @@ the fine-tuning: Tone (curve, black and white point, pivot, shadows, highlights,
 hue, gains, monochrome), One color at a time, Split toning and fade, Clarity (SDR only), Automatic correction, and Output
 (SDR depth, dither, LUT interpolation and the live state of the grade).
 
+## Look presets
+
+A look preset is a text file with your picture settings: color, light, fog, depth of field and effects. It lives in
+`look-presets/` next to `totk.exe`, holds only what differs from the defaults, and works on another PC as it is, so you can
+send it to a friend. Resolution, upscaling, HDR brightness and settings that need a restart are not part of it.
+A preset that uses a `.cube` LUT names the file; send that file along.
+
+- **Load a preset** makes it your own settings. What you had before is kept as the preset `before last load`.
+- **Save as a new preset**, **Save under a name** and **Save over** write your settings as they are now.
+- **Include the weather** also saves and sets the forced weather and the Blood Moon sky.
+
+**Switch presets by themselves** uses a preset per time of day and place: day and night on the surface with the hours they
+start and a fade, and the sky, the Depths, caves and shrines. A place without a preset uses the fallback, and without a
+fallback your own settings. **Link is** and **Preset in use** show what the game reports and the mix on screen. Numbers
+fade; a choice such as a tone curve changes once, halfway.
+
+Your own settings are never touched by this. The menu keeps showing them, says when a preset covers one, and turning the
+switch off brings them all back. To change a preset, set **Show now** to *Your own settings*, load the preset, change what
+you like and save over it.
+
+For developers: a picture setting joins presets by writing `LOOK` instead of `LIVE` in its row of `metas[]`
+(`runtime/cfg.c`). A range fades, a list switches.
+
 ## Quality of life, Gear and Saves
 
 Use [Armor sets](settings-gallery.md#armor-sets) to save up to nine outfits. **Set bonus needs**

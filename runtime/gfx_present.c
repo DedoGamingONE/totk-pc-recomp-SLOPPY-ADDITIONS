@@ -24,6 +24,7 @@
 #include "gfx_wsys.h"
 #include "host.h"
 #include "input.h"
+#include "look_presets.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "problem_report.h"
@@ -1377,6 +1378,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     if (cy < 0) cy = 0;
     if (cx + cw > w) cw = w - cx;
     if (cy + ch > h) ch = h - cy;
+    look_auto_tick();   // before the readers below see the settings of this frame
     window_settings_live();
     // The menu overlay: laid out before recording (its first frame starts the ImGui back end and uploads the font)
     // The screenshot key and combo (screenshot.c): of a frame-generation pair, the game's own frame is saved, not the

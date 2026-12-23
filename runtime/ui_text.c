@@ -2656,6 +2656,81 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "
         "beside the game. Automatic: the cursor is free while you play with a gamepad; a key press or a click in the "
         "window brings the mouse camera back (the click does not reach the game).",
+    [UI_MENU_TAB_LOOKS] = "Look presets",
+    [UI_MENU_GRP_LOOK_FILES] = "Preset files",
+    [UI_MENU_GRP_LOOK_AUTO] = "Switch by itself",
+    [UI_MENU_GRP_LOOK_CLOCK] = "Day and night on the surface",
+    [UI_MENU_GRP_LOOK_AREAS] = "Other places",
+    [UI_MENU_LOOK_OVERLAID] = "A look preset is showing another value right now. This is your own setting: it "
+                                  "stays saved, and it counts again where no preset applies or when presets stop "
+                                  "switching by themselves (Look presets page).",
+    [UI_MENU_LOOK_LOAD] = "Load a preset",
+    [UI_MENU_LOOK_LOAD_DESC] = "Sets color, light, fog and effects to what a preset file holds. Picture settings "
+                                   "the file does not name go to their defaults. Your settings from before are kept "
+                                   "as the preset \"before last load\".",
+    [UI_MENU_LOOK_NO_FILES] = "No presets yet. Save the picture settings you have now, or put a preset file "
+                                  "somebody shared in the presets folder.",
+    [UI_MENU_LOOK_SAVE] = "Save as a new preset",
+    [UI_MENU_LOOK_SAVE_DESC] = "Saves your picture settings to a small text file you can share: color, light, "
+                                   "fog, depth of field and effects. Resolution, upscaling, HDR brightness and "
+                                   "settings that need a restart are not part of it.",
+    [UI_MENU_LOOK_SAVE_AS] = "Save under a name",
+    [UI_MENU_LOOK_SAVE_AS_DESC] = "Type a name and press Enter. A preset with that name is replaced.",
+    [UI_MENU_LOOK_SAVE_OVER] = "Save over",
+    [UI_MENU_LOOK_SAVE_OVER_DESC] = "Replaces the preset you loaded or saved last with your picture settings as "
+                                        "they are now.",
+    [UI_MENU_LOOK_DELETE] = "Delete",
+    [UI_MENU_LOOK_DELETE_DESC] = "Deletes the preset you loaded or saved last. Press twice.",
+    [UI_MENU_LOOK_AGAIN] = "Press again to delete",
+    [UI_MENU_LOOK_FOLDER] = "Open the presets folder",
+    [UI_MENU_LOOK_FOLDER_DESC] = "The look-presets folder next to totk.exe. A preset is a text file: send it to a "
+                                     "friend, or drop theirs here.",
+    [UI_MENU_LOOK_WEATHER] = "Include the weather",
+    [UI_MENU_LOOK_WEATHER_DESC] = "Presets also save and set the forced weather and the Blood Moon sky (Cheats "
+                                      "page). A preset saved without them leaves the weather alone.",
+    [UI_MENU_LOOK_AUTO] = "Switch presets by themselves",
+    [UI_MENU_LOOK_AUTO_DESC] = "Uses the presets chosen below by time of day and by where Link is, and fades "
+                                   "between them. Your own settings are not changed: turning this off brings them all "
+                                   "back.",
+    [UI_MENU_LOOK_WHERE] = "Link is",
+    [UI_MENU_LOOK_WHERE_DESC] = "The part of the world the game reports and its time of day. This picks the "
+                                    "preset.",
+    [UI_MENU_LOOK_MIX] = "Preset in use",
+    [UI_MENU_LOOK_MIX_DESC] = "The presets in the picture now and how much of each. Numbers are mixed; a setting "
+                                  "with fixed choices changes once, halfway.",
+    [UI_MENU_LOOK_PREVIEW] = "Show now",
+    [UI_MENU_LOOK_PREVIEW_DESC] = "Shows one preset wherever Link is, to check it or to change your own settings "
+                                      "and save them. Goes back to live at the next start.",
+    [UI_MENU_LOOK_LIVE] = "Live",
+    [UI_MENU_LOOK_OWN] = "Your own settings",
+    [UI_MENU_LOOK_AS_FALLBACK] = "Same as the fallback",
+    [UI_MENU_LOOK_MISSING] = "File not found",
+    [UI_MENU_LOOK_NO_WORLD] = "No save loaded",
+    [UI_MENU_LOOK_SURFACE] = "Surface",
+    [UI_MENU_LOOK_FALLBACK] = "Fallback",
+    [UI_MENU_LOOK_FALLBACK_DESC] = "Used everywhere that has no preset of its own.",
+    [UI_MENU_LOOK_DAY] = "Day",
+    [UI_MENU_LOOK_DAY_DESC] = "The surface from the start of the day until night starts.",
+    [UI_MENU_LOOK_NIGHT] = "Night",
+    [UI_MENU_LOOK_NIGHT_DESC] = "The surface from the start of the night until day starts.",
+    [UI_MENU_LOOK_DAY_START] = "Day starts",
+    [UI_MENU_LOOK_DAY_START_DESC] = "In the game's own time. The day preset begins to fade in at this hour.",
+    [UI_MENU_LOOK_NIGHT_START] = "Night starts",
+    [UI_MENU_LOOK_NIGHT_START_DESC] = "In the game's own time. The night preset begins to fade in at this hour.",
+    [UI_MENU_LOOK_FADE] = "Day and night fade",
+    [UI_MENU_LOOK_FADE_DESC] = "How long the change takes in game minutes. One game minute is about one second of "
+                                   "play.",
+    [UI_MENU_LOOK_SKY] = "Sky",
+    [UI_MENU_LOOK_SKY_DESC] = "High up: sky islands, and a dive from them until close to the ground.",
+    [UI_MENU_LOOK_DEPTHS] = "Depths",
+    [UI_MENU_LOOK_DEPTHS_DESC] = "Everywhere in the Depths.",
+    [UI_MENU_LOOK_CAVE] = "Caves",
+    [UI_MENU_LOOK_CAVE_DESC] = "Inside caves and wells on the surface and in the sky.",
+    [UI_MENU_LOOK_SHRINE] = "Shrines",
+    [UI_MENU_LOOK_SHRINE_DESC] = "Inside shrines.",
+    [UI_MENU_LOOK_AREA_FADE] = "Fade between places",
+    [UI_MENU_LOOK_AREA_FADE_DESC] = "Seconds the change takes when Link enters another part of the world. 0 "
+                                        "switches at once.",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

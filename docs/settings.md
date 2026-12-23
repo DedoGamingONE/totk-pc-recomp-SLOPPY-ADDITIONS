@@ -126,6 +126,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 
 | Setting | What it does | Effect of changing it | Safety |
 | --- | --- | --- | --- |
+| `look_debug` (default `0`) | `1` logs, once a second while look presets switch by themselves, the game time, the mix of presets, how many settings are overlaid, the fog value in effect beside the player's own and how long the step took (runtime/look_presets.c `look_auto_tick`). | A log line a second. | Safe |
 | `vram_limit_mib` | Pretends the device-local memory budget is at most this many MiB, for the paths that react to the budget (`tex_vram_pressure`, mirror refusal); the driver knows nothing of it. | Lets a large card drive those paths; a low value drops released textures and refuses mirrors that would have fit. | Caution |
 | `vram_limit_frames` | `vram_limit_mib` holds for this many frames only, then the real budget applies: the room the pools refused a mirror wait for comes back mid-session, which drives `mem_mirror_retry`. | For tests only. | Caution |
 | `background_window` | `1` keeps the window behind the user's windows, never fullscreen at start, and F11 keeps its place; SDL windows ignore it. | The window does not come to the front or flash, so it is easy to miss; meant for unattended runs. | Caution |

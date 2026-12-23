@@ -1553,20 +1553,20 @@ void vk_color_apply_builtin_preset(const char *name, int hdr_profile) {
 }
 
 void vk_color_copy_sdr_to_hdr(void) {
-    cfg_set("TOTK_COLOR_HDR_EXPOSURE", cfg_value("TOTK_COLOR_SDR_EXPOSURE"));
-    cfg_set("TOTK_COLOR_HDR_TEMP", cfg_value("TOTK_COLOR_SDR_TEMP"));
-    cfg_set("TOTK_COLOR_HDR_TINT", cfg_value("TOTK_COLOR_SDR_TINT"));
-    cfg_set("TOTK_COLOR_HDR_CONTRAST", cfg_value("TOTK_COLOR_SDR_CONTRAST"));
-    cfg_set("TOTK_COLOR_HDR_PIVOT", cfg_value("TOTK_COLOR_SDR_PIVOT"));
-    cfg_set("TOTK_COLOR_HDR_GAMMA", cfg_value("TOTK_COLOR_SDR_GAMMA"));
-    cfg_set("TOTK_COLOR_HDR_SATURATION", cfg_value("TOTK_COLOR_SDR_SATURATION"));
-    cfg_set("TOTK_COLOR_HDR_VIBRANCE", cfg_value("TOTK_COLOR_SDR_VIBRANCE"));
-    cfg_set("TOTK_COLOR_HDR_CHROMA", cfg_value("TOTK_COLOR_SDR_CHROMA"));
-    cfg_set("TOTK_COLOR_HDR_HUE", cfg_value("TOTK_COLOR_SDR_HUE"));
-    cfg_set("TOTK_COLOR_HDR_GAIN_R", cfg_value("TOTK_COLOR_SDR_GAIN_R"));
-    cfg_set("TOTK_COLOR_HDR_GAIN_G", cfg_value("TOTK_COLOR_SDR_GAIN_G"));
-    cfg_set("TOTK_COLOR_HDR_GAIN_B", cfg_value("TOTK_COLOR_SDR_GAIN_B"));
-    cfg_set("TOTK_COLOR_HDR_MONO", cfg_value("TOTK_COLOR_SDR_MONO"));
+    cfg_set("TOTK_COLOR_HDR_EXPOSURE", cfg_stored("TOTK_COLOR_SDR_EXPOSURE"));
+    cfg_set("TOTK_COLOR_HDR_TEMP", cfg_stored("TOTK_COLOR_SDR_TEMP"));
+    cfg_set("TOTK_COLOR_HDR_TINT", cfg_stored("TOTK_COLOR_SDR_TINT"));
+    cfg_set("TOTK_COLOR_HDR_CONTRAST", cfg_stored("TOTK_COLOR_SDR_CONTRAST"));
+    cfg_set("TOTK_COLOR_HDR_PIVOT", cfg_stored("TOTK_COLOR_SDR_PIVOT"));
+    cfg_set("TOTK_COLOR_HDR_GAMMA", cfg_stored("TOTK_COLOR_SDR_GAMMA"));
+    cfg_set("TOTK_COLOR_HDR_SATURATION", cfg_stored("TOTK_COLOR_SDR_SATURATION"));
+    cfg_set("TOTK_COLOR_HDR_VIBRANCE", cfg_stored("TOTK_COLOR_SDR_VIBRANCE"));
+    cfg_set("TOTK_COLOR_HDR_CHROMA", cfg_stored("TOTK_COLOR_SDR_CHROMA"));
+    cfg_set("TOTK_COLOR_HDR_HUE", cfg_stored("TOTK_COLOR_SDR_HUE"));
+    cfg_set("TOTK_COLOR_HDR_GAIN_R", cfg_stored("TOTK_COLOR_SDR_GAIN_R"));
+    cfg_set("TOTK_COLOR_HDR_GAIN_G", cfg_stored("TOTK_COLOR_SDR_GAIN_G"));
+    cfg_set("TOTK_COLOR_HDR_GAIN_B", cfg_stored("TOTK_COLOR_SDR_GAIN_B"));
+    cfg_set("TOTK_COLOR_HDR_MONO", cfg_stored("TOTK_COLOR_SDR_MONO"));
     cfg_save();
 }
 
@@ -1584,12 +1584,12 @@ int vk_color_preset_save(const char *name) {
     for (size_t i = 0; i < sizeof k_sdr_keys / sizeof *k_sdr_keys; i++) {
         char fk[96];
         snprintf(fk, sizeof fk, "TOTK_%s", k_sdr_keys[i]);
-        fprintf(f, "%s = %s\n", k_sdr_keys[i], cfg_value(fk));
+        fprintf(f, "%s = %s\n", k_sdr_keys[i], cfg_stored(fk));
     }
     for (size_t i = 0; i < sizeof k_hdr_keys / sizeof *k_hdr_keys; i++) {
         char fk[96];
         snprintf(fk, sizeof fk, "TOTK_%s", k_hdr_keys[i]);
-        fprintf(f, "%s = %s\n", k_hdr_keys[i], cfg_value(fk));
+        fprintf(f, "%s = %s\n", k_hdr_keys[i], cfg_stored(fk));
     }
     fclose(f);
     return 1;
@@ -1646,7 +1646,7 @@ void vk_color_look_next(void) {
         menu_toast(UI_LOOK_NO_FILES, 2500);
         return;
     }
-    const char *cur = cfg_value("TOTK_COLOR_LUT");
+    const char *cur = cfg_stored("TOTK_COLOR_LUT");
     for (int i = 0; i < n; i++)
         if (!strcasecmp(cur, names[i])) next = i + 1;
     char show[128];
