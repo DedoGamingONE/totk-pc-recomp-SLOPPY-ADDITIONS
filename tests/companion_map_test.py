@@ -570,6 +570,31 @@ class MapTest(unittest.TestCase):
             self.assertEqual(built.call_count, 2)
         self.assertEqual([p.name for p in (self.state / 'map-cache').iterdir()], ['places-k2.json'])
 
+    def test_zgw_map_writes_the_game_chest_list(self):
+        """With ZGW the place list also goes to the install's build-cache/map-chests.txt for the game's map: ZGW's own
+        chests outside the temples only. A vanilla map writes nothing there."""
+        install = self.root / 'install'
+        (install / 'build-cache').mkdir(parents=True)
+        app = server.App(self.state, install=install)
+        found = [
+            {'id': 'ZGW/MainField/TBox/77', 'cat': 'ZGW Custom Chest', 'layer': 'S', 'x': -1897.213, 'y': 1203.9, 'z': 2373.7, 'track': ['guid', '77']},
+            {'id': 'ZGW/MinusField/TBox/9', 'cat': 'ZGW Custom Chest', 'layer': 'U', 'x': 1.0, 'y': -900.0, 'z': -2.5, 'track': ['guid', '9']},
+            {'id': 'ZGW/LargeDungeon/TBox/5', 'cat': 'ZGW Custom Chest', 'layer': 'T', 'x': 0.0, 'y': 0.0, 'z': 0.0, 'track': ['guid', '5']},
+            {'id': 'MainField/TBox/6', 'cat': 'Treasure Chest', 'layer': 'G', 'x': 0.0, 'y': 0.0, 'z': 0.0, 'track': ['guid', '6']}]
+        target = install / 'build-cache' / api_map.GAME_CHESTS
+        for zgw in (None, 'chosen'):
+            atlas = unittest.mock.Mock(view={'fingerprint': 'f', 'markers': []}, places_key='k' + str(zgw), places=None,
+                                       folder=self.folder, messages_path='m', zgw=zgw)
+            app.data['atlas'] = atlas
+            with patch.object(api_map.formats, 'Romfs'), patch.object(api_map, 'Layered'), patch.object(api_map.formats, 'sarc'), \
+                    patch.object(api_map, 'Ground'), patch.object(api_map, 'catalog', return_value={}), \
+                    patch.object(api_map, 'object_list', return_value=[]), patch.object(api_map, 'places', return_value=found):
+                self.assertEqual(api_map.place_list(app, {}, {'v': 'f'})[0], 200)
+            self.assertEqual(target.is_file(), bool(zgw))
+        self.assertEqual(target.read_text(encoding='utf-8').splitlines()[1:], ['77 -1897.21 2373.70 S', '9 1.00 -2.50 U'])
+        self.assertFalse(api_map.write_game_chests(self.root / 'nowhere', found))
+        self.assertFalse(api_map.write_game_chests(None, found))
+
     def tiny_romfs(self, files):
         folder = self.root / 'tiny'
         folder.mkdir()

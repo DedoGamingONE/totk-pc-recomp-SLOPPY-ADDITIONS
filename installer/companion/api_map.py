@@ -985,7 +985,41 @@ def load_places(app, atlas):
             atlas.book = stored['book']
             atlas.temples = stored['temples']
             atlas.places = stored['places']
+            if atlas.zgw:
+                write_game_chests(app.install, atlas.places)
     return atlas.places
+
+
+# ZGW's own chests for the game's map (runtime/map_chests.c, the setting "ZGW chests on the map"): one line per chest,
+# its actor hash (the save's opened-actor list holds it once the chest is opened), x, z and layer (G surface, S sky,
+# U Depths). Temple interiors have maps of their own and stay out. Written into the install whenever the companion's
+# map opens with the player's ZGW, so the game shows nothing until the player has given the companion their ZGW.
+GAME_CHESTS = 'map-chests.txt'
+
+
+def write_game_chests(install, places):
+    """build-cache/map-chests.txt in the install, when it changed; False when there is no install to write to."""
+    folder = Path(install) / 'build-cache' if install else None
+    if not folder or not folder.is_dir():
+        return False
+    lines = ['# ZGW chests for the game map, written by the companion: hash x z layer']
+    for p in places:
+        if p.get('cat') == 'ZGW Custom Chest' and p.get('layer') in ('G', 'S', 'U') and (p.get('track') or [''])[0] == 'guid':
+            lines.append(f"{int(p['track'][1])} {p['x']:.2f} {p['z']:.2f} {p['layer']}")
+    text = '\n'.join(lines) + '\n'
+    path = folder / GAME_CHESTS
+    try:
+        if path.read_text(encoding='utf-8') == text:
+            return True
+    except OSError:
+        pass
+    tmp = path.with_name(path.name + '.tmp')
+    try:
+        tmp.write_text(text, encoding='utf-8', newline='\n')
+        os.replace(tmp, path)
+    except OSError:
+        return False
+    return True
 
 
 @route('POST', '/api/map/places')

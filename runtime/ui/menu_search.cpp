@@ -229,6 +229,8 @@ const char *search_aliases(const char *key) {
         {"TOTK_GAMEPAD_ONLY", "controller only gamepad"},
         {"TOTK_DESCEND", "descend ascend reverse"},
         {"TOTK_QUICK_TRAVEL", "fast travel quick warp teleport loading screen animation skip shorter"},
+        {"TOTK_MAP_ZGW_CHESTS", "zgw chest chests treasure map marker markers icons opened armor armour purah pad"},
+        {"##zgw_chests_off", "zgw chest chests treasure map marker markers icons opened armor armour purah pad"},
         {"TOTK_FUSE_HIDE_WEAPON", "fuse fused fusion invisible hide material weapon sword spear look appearance transmog cosmetic"},
         {"TOTK_FUSE_HIDE_SHIELD", "fuse fused fusion invisible hide material shield look appearance transmog cosmetic"},
         {"TOTK_AUTO_ATTACH", "arrow arrows bow fuse material attach again repeat reattach automatic last"},

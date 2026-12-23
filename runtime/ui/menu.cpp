@@ -69,6 +69,7 @@ extern "C" {
 #include "ptbr_import.h"
 #include "ui_text_user.h"
 #include "input_map.h"
+#include "map_chests.h"
 #include "mods.h"
 #include "texpacks.h"
 #include "native_cheats.h"
@@ -4386,6 +4387,16 @@ static void tab_qol(float scale) {
     if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     opt_toggle("TOTK_QUICK_TRAVEL", UI_MENU_QUICK_TRAVEL, UI_MENU_QUICK_TRAVEL_DESC);
+    // ZGW's chests on the game's map (runtime/map_chests.c): only with ZGW on. Until the companion has written the
+    // chest list the row stays greyed and says how to get it.
+    if (mods_zgw_on()) {
+        if (map_chests_available()) {
+            opt_toggle("TOTK_MAP_ZGW_CHESTS", UI_MENU_MAP_ZGW_CHESTS, UI_MENU_MAP_ZGW_CHESTS_DESC);
+        } else {
+            opt_disable_next_text("");
+            opt_toggle_text("##zgw_chests_off", menu_text(UI_MENU_MAP_ZGW_CHESTS), menu_text(UI_MENU_MAP_ZGW_CHESTS_NO_LIST), false);
+        }
+    }
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
@@ -6342,6 +6353,35 @@ static void coords_feed_tick(void) {
     have_last = 1;
 }
 
+// ZGW's opened chests over the game's map (runtime/map_chests.c). The map's layout is 1920 x 1080 and fills the picture,
+// which may sit letterboxed or pillarboxed in the window (gfx_picture_rect). Each chest is our own drawing: a dark
+// halo for contrast on any map colour, a brown box, a lighter lid and a gold band and clasp, the same size at any zoom.
+static void map_chests_draw(const MenuTarget *t) {
+    static MapChestDot dots[512];
+    int n = map_chests_dots(dots, (int)(sizeof dots / sizeof *dots));
+    if (!n) return;
+    float r[4] = {0, 0, 1, 1};
+    if (!gfx_picture_rect(r) || r[2] <= 0 || r[3] <= 0) r[0] = r[1] = 0, r[2] = r[3] = 1;
+    const float pw = r[2] * t->width, ph = r[3] * t->height, x0 = r[0] * t->width, y0 = r[1] * t->height;
+    const float w = 26.f * ph / 1080.f, h = w * 0.8f, line = fmaxf(1.f, w / 16.f);
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    // Only inside the map's own area: the tab bar above it ends at layout y 468, the key hints below start at -468, and
+    // the frame's stone rings cover x below -900 and above 877 (1.2.1 and 1.4.3 alike).
+    dl->PushClipRect(ImVec2(x0 + (0.5f - 900.f / 1920.f) * pw, y0 + (0.5f - 468.f / 1080.f) * ph),
+                     ImVec2(x0 + (0.5f + 877.f / 1920.f) * pw, y0 + (0.5f + 468.f / 1080.f) * ph), true);
+    for (int i = 0; i < n; i++) {
+        const float cx = x0 + (0.5f + dots[i].x / 1920.f) * pw, cy = y0 + (0.5f - dots[i].y / 1080.f) * ph;
+        const float l = cx - w / 2, rt = cx + w / 2, top = cy - h / 2, bot = cy + h / 2, seam = cy - h * 0.12f;
+        dl->AddCircleFilled(ImVec2(cx, cy), w * 0.78f, IM_COL32(0, 0, 0, 110), 20);
+        dl->AddRectFilled(ImVec2(l, seam), ImVec2(rt, bot), IM_COL32(122, 74, 32, 255), w * 0.08f, ImDrawFlags_RoundCornersBottom);
+        dl->AddRectFilled(ImVec2(l, top), ImVec2(rt, seam), IM_COL32(160, 100, 44, 255), w * 0.3f, ImDrawFlags_RoundCornersTop);
+        dl->AddRectFilled(ImVec2(l, seam - line), ImVec2(rt, seam + line), IM_COL32(236, 196, 84, 255));
+        dl->AddRectFilled(ImVec2(cx - w * 0.1f, seam - h * 0.12f), ImVec2(cx + w * 0.1f, seam + h * 0.18f), IM_COL32(246, 214, 110, 255), w * 0.04f);
+        dl->AddRect(ImVec2(l, top), ImVec2(rt, bot), IM_COL32(30, 18, 6, 255), w * 0.2f, 0, line);
+    }
+    dl->PopClipRect();
+}
+
 static void coords_draw(float scale) {
     if (!coords_live()) return;
     static float xyz[3];
@@ -6388,7 +6428,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live()) {
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !map_chests_live()) {
             layout_edit_stop();
             return 0;
         }
@@ -6474,6 +6514,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
     if (!open && inv_armor_pins()) armor_pins_draw(t);
+    if (!open) map_chests_draw(t);
     coords_draw(scale);
     ImGui::Render();
     if (open && !layout_edit_on()) dock_hide(ImGui::GetDrawData());
