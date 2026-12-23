@@ -53,6 +53,7 @@ static int g_font_bad;
 
 extern "C" {
 #include "amiibo.h"
+#include "armor_dye.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
@@ -919,6 +920,25 @@ static void test_apply_sets(uint64_t frame) {
                 armor_sets_auto(n, when);
             }
             else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
+        }
+        else if (!strcmp(t.key, "TOTK_DYE_TEST")) {
+            // the dye rows without the menu: all, head, body or legs:N (0..15); skin, hair, eyes or nails:N, with :own
+            // for this outfit only; shared; ask (reads the outfit, which the others need first)
+            static const char *const what[] = {"head", "body", "legs", "all", "skin", "hair", "eyes", "nails"};
+            const char *colon = strchr(t.value, ':');
+            ArmorDyeState s;
+            const int ok = armor_dye_state(&s);
+            for (int i = 0; colon && i < 8; i++)
+                if (!strncmp(t.value, what[i], colon - t.value) && !what[i][colon - t.value]) {
+                    if (i < 4) armor_dye_wear(i, atoi(colon + 1));
+                    else armor_dye_look(i - 4, atoi(colon + 1), strstr(colon, ":own") != nullptr);
+                }
+            if (!strcmp(t.value, "shared")) armor_dye_shared();
+            if (ok)
+                rt_log("armor dye: test: %s %d, %s %d, %s %d; ZGW %d: skin %d%s hair %d%s eyes %d%s nails %d%s", s.actor[0],
+                       s.dye[0], s.actor[1], s.dye[1], s.actor[2], s.dye[2], s.zgw, s.look[0], s.own[0] ? " own" : "",
+                       s.look[1], s.own[1] ? " own" : "", s.look[2], s.own[2] ? " own" : "", s.look[3], s.own[3] ? " own" : "");
+            else rt_log("armor dye: test: nothing read yet");
         }
         else if (!strcmp(t.key, "TOTK_SCREENSHOT_TEST")) screenshot_request();   // a press of the screenshot button
         else if (!strcmp(t.key, "TOTK_CAM_VIEW_TEST")) {   // the saved views' two menu buttons: save:N, go:N (N 1..5)
@@ -4044,6 +4064,69 @@ static bool prepare_armor_browser(void) {
     return true;
 }
 
+// Dye outfit (armor_dye.c): the worn pieces' dyes, and ZGW's colors when its fields are in the save. The rows show once
+// a save is loaded.
+static void rows_dye(void) {
+    static ArmorDyeState s;
+    if (!armor_dye_state(&s)) return;
+    const char *dyes[ARMOR_DYES + 1];
+    for (int i = 0; i < ARMOR_DYES; i++) dyes[i] = menu_text((UiTextId)(UI_MENU_DYE_0 + i));
+    dyes[ARMOR_DYES] = menu_text(UI_MENU_DYE_MIXED);
+    static ArmorPiece pc[ARMOR_PARTS];
+    int common = -1, can = 0;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (s.actor[p][0]) armor_piece(s.actor[p], &pc[p]);
+        if (!s.actor[p][0] || !pc[p].dyeable) continue;
+        common = !can || common == s.dye[p] ? s.dye[p] : ARMOR_DYES;
+        can++;
+    }
+    const char *desc = menu_text(UI_MENU_DYE_DESC);
+    opt_group(UI_MENU_GRP_DYE);
+    int cur = can ? common : 0, was = cur;
+    if (!can) opt_disable_next(UI_MENU_DYE_CANNOT);
+    if ((opt_pick_text("##dye_all", menu_text(UI_MENU_DYE_ALL), dyes, common == ARMOR_DYES ? ARMOR_DYES + 1 : ARMOR_DYES,
+                       &cur, desc) || cur != was) && cur < ARMOR_DYES)
+        armor_dye_wear(ARMOR_PARTS, cur);
+    static const char *const ids[ARMOR_PARTS] = {"##dye_head", "##dye_body", "##dye_legs"};
+    const UiTextId names[ARMOR_PARTS] = {UI_MENU_DYE_HEAD, UI_MENU_DYE_BODY, UI_MENU_DYE_LEGS};
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        const bool worn = s.actor[p][0];
+        if (!worn) opt_disable_next(UI_MENU_DYE_NOTHING);
+        else if (!pc[p].dyeable) opt_disable_next(UI_MENU_DYE_CANNOT);
+        cur = was = s.dye[p];
+        if (opt_pick_text(ids[p], menu_text(names[p]), dyes, ARMOR_DYES, &cur, desc, worn ? pc[p].name : nullptr) ||
+            cur != was)
+            armor_dye_wear(p, cur);
+    }
+    if (!s.zgw) return;
+    opt_group(UI_MENU_GRP_ZGW_COLORS);
+    bool own = false;
+    for (int k = 0; k < ARMOR_LOOKS; k++) own |= s.own[k] != 0;
+    // what the player chose here holds for the clothes it was chosen in; other clothes start with what they have
+    static int scope = -1;
+    static char scope_for[ARMOR_PARTS][ARMOR_ACTOR];
+    if (memcmp(scope_for, s.actor, sizeof scope_for)) memcpy(scope_for, s.actor, sizeof scope_for), scope = -1;
+    const char *scopes[2] = {menu_text(UI_MENU_ZGWC_SCOPE_ALL), menu_text(UI_MENU_ZGWC_SCOPE_OWN)};
+    cur = was = scope < 0 ? own : scope;
+    if (opt_pick_text("##zgwc_scope", menu_text(UI_MENU_ZGWC_SCOPE), scopes, 2, &cur, menu_text(UI_MENU_ZGWC_SCOPE_DESC)) ||
+        cur != was)
+        scope = cur;
+    static const char *const look_ids[ARMOR_LOOKS] = {"##zgwc_skin", "##zgwc_hair", "##zgwc_eyes", "##zgwc_nails"};
+    const UiTextId looks[ARMOR_LOOKS] = {UI_MENU_ZGWC_SKIN, UI_MENU_ZGWC_HAIR, UI_MENU_ZGWC_EYES, UI_MENU_ZGWC_NAILS};
+    static char number[256][4];
+    const char *numbers[256];
+    for (int i = 0; i < 256; i++) snprintf(number[i], sizeof number[i], "%d", i + 1), numbers[i] = number[i];
+    const int to = cur;
+    for (int k = 0; k < ARMOR_LOOKS; k++) {
+        if (!s.most[k]) continue;
+        cur = was = s.look[k];
+        if (opt_pick_text(look_ids[k], menu_text(looks[k]), numbers, s.most[k] + 1, &cur, menu_text(UI_MENU_ZGWC_DESC)) ||
+            cur != was)
+            armor_dye_look(k, cur, to);
+    }
+    if (own && opt_button("##zgwc_shared", UI_MENU_ZGWC_SHARED, UI_MENU_ZGWC_SHARED_DESC)) armor_dye_shared(), scope = 0;
+}
+
 static void rows_armor_browser(void) {
     opt_toggle("TOTK_ARMOR_BROWSER", UI_MENU_ARMOR_BROWSER, UI_MENU_ARMOR_BROWSER_DESC);
     if (!cfg_bool("TOTK_ARMOR_BROWSER")) return;
@@ -4380,6 +4463,7 @@ static void tab_inventory(float scale) {
     }
     if (rt_patch_set("armor_sets") >= 0) {
         if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
+        rows_dye();
         rows_armor_browser();
         rows_armor_sets();
     }

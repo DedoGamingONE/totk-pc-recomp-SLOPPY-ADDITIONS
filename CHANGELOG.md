@@ -100,6 +100,10 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
+  piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
+  outfits or only the one you wear. Both are saved like a choice made in the shop.
+  ([guide](docs/inventory-plus.md#dye-your-outfit-from-the-menu))
 
 ## 1.8.0 — 2026-12-23
 

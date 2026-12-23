@@ -75,6 +75,8 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_LESS_CLUTTER, "HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_GEAR, {
         {UI_MENU_SPAWN_CAT_WEAPONS, "DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH", false},
+        {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
+        {UI_MENU_GRP_ZGW_COLORS, "##zgwc_scope ##zgwc_skin ##zgwc_hair ##zgwc_eyes ##zgwc_nails ##zgwc_shared", false},
         {UI_MENU_GRP_ARMOR, "FULL_SET_BONUS", false},
         {kNoText, "", false, TAB_INVENTORY, "TOTK_ARMOR_SETS"}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_INVENTORY, {
