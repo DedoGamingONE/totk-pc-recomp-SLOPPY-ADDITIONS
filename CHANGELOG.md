@@ -100,6 +100,14 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **More free camera hotkeys:** in flight, hold both triggers and press a button, or use a key. Left face button or `H`
+  brings the camera back to Link, right face button or `U` undoes the last teleport, D-pad up or `K` adds a path
+  keyframe, top face button or `P` plays or stops the path, D-pad right or `V` goes to the next saved view, and D-pad
+  down or `B` saves the view in an empty slot. `U` also works right after a teleport, with the free camera off. Change
+  them under *Keybinds*.
+- **Camera paths at an even speed:** a path keeps one speed all along, however far apart its keyframes are. Put two
+  keyframes in the same spot for a pause. Your saved paths play this way too; turn *Even speed* off to get the old
+  timing back (`freecam_path_even`).
 - **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
   ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
   much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
