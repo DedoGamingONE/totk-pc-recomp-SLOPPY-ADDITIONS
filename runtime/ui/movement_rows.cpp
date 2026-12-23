@@ -34,6 +34,9 @@ void movement_rows(void) {
     opt_choice_text("TOTK_MOON_JUMP", menu_text(UI_MENU_MOON_JUMP), buttons, names, 10, menu_text(UI_MENU_MOON_JUMP_DESC), -1);
     if (strcmp(cfg_value("TOTK_MOON_JUMP"), "off"))
         opt_slider("TOTK_MOON_JUMP_SPEED", UI_MENU_MOON_JUMP_SPEED, 1, 50, UI_MENU_MOON_JUMP_SPEED_DESC, 1, "%.0f m/s");
+    factor_row("TOTK_GRAVITY_LINK", UI_MENU_GRAVITY_LINK, UI_MENU_GRAVITY_LINK_DESC, 0, 5);
+    factor_row("TOTK_GRAVITY_WORLD", UI_MENU_GRAVITY_WORLD, UI_MENU_GRAVITY_WORLD_DESC, 0, 5);
+    switch_row("TOTK_GLIDER_FLOAT", UI_MENU_GLIDER_FLOAT, UI_MENU_GLIDER_FLOAT_DESC);
     opt_group(UI_MENU_STAMINA_GROUP);
     // with the whole wheel infinite the rest has nothing to change
     bool all = cfg_bool("TOTK_CHEAT_STAMINA");

@@ -24,6 +24,16 @@
 //   vector its virtual function +0x118 points to (QueryPhysicsCctGetLinearVelocity reads it there). The function
 //   ExecutePhysicsCctSetLinearVelocityMps calls sets only the speed the controller wants to reach, along the ground.
 //   The button is read from the game's own input.
+//
+// Gravity (TOTK_GRAVITY_LINK, TOTK_GRAVITY_WORLD, TOTK_GLIDER_FLOAT)
+//   Applied by ENTER too, which runs once a step on the thread that updates Link. Each is a value the game keeps and
+//   some of its own code sets, so ours multiplies the last value the game wrote (Scaled below).
+//   Link's gravity is the gravity scale of his physics controller, set as ExecutePhysicsSetCharacterGravityScale does
+//   (main+0x1d25380 / main+0x23b2748): the controller is [[[[actor+0x228]+0x50]+0x20]+0x10]+8, its virtual functions at
+//   +0x1e8 and +0x1f0 read and set the scale. A level glider has none, and its vertical speed fades out. The world's is
+//   the physics system's master scale, which TriggerSetGravityMasterScale lowers in the Water Temple and on the sky
+//   islands around it: it scales every actor's gravity, and below 1 the game treats Link's moves as low gravity ones.
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,11 +67,13 @@ static const char *const go_names[GO_COUNT] = {"other", "walk", "run", "climb", 
 static struct {
     float speed[GO_COUNT];
     float drain, recovery;
+    float gravity_link, gravity_world;
+    int glider_float;
     uint64_t moon_button;   // moon jump: the button held, 0 off
     float moon_speed;
     int free_of[GO_COUNT];   // free: sprinting (GO_RUN), gliding, climbing, swimming
     int log;
-} g = {.speed = {1, 1, 1, 1, 1, 1}, .drain = 1, .recovery = 1};
+} g = {.speed = {1, 1, 1, 1, 1, 1}, .drain = 1, .recovery = 1, .gravity_link = 1, .gravity_world = 1};
 
 static float getf(const Cpu *c, int r) {
     float f;
@@ -98,7 +110,20 @@ static int on_foot(uint32_t verb) {
     return verb == 1 || verb == 0xc || verb == 0x28 || verb == 0x3f || verb == 0x41 || verb == 0x42;
 }
 
-// ---- moon jump
+// ---- gravity
+
+// A value of the game's that we multiply: the last one it set itself, and what we put in its place
+typedef struct { uint64_t of; float game, ours; int on; } Scaled;
+
+// The value to put for `now`, which is what the owner holds: 1 when it has to be written to *out
+static int scaled(Scaled *s, uint64_t of, float now, float times, float *out) {
+    if (s->of != of || !s->on || now != s->ours) s->of = of, s->game = now;   // a new owner, or the game set it
+    *out = s->ours = s->game * times;
+    s->on = times != 1;
+    return *out != now;
+}
+
+static Scaled link_gravity, world_gravity;
 
 static uint64_t chain(uint64_t a, const uint16_t *off, int n) {
     for (int i = 0; i < n && a; i++) a = G64(a + off[i]);
@@ -124,10 +149,40 @@ static void moon_jump(Cpu *c, uint64_t actor) {
     *c = keep;
 }
 
+static void bodies(Cpu *c, uint64_t actor, uint32_t verb) {
+    float to;
+    static const uint16_t to_scale[] = {0, 0, 0xc8, 0xc0};
+    if (g.gravity_world != 1 || world_gravity.on) {
+        uint64_t physics = chain(MAIN_BASE + (RT_V143 ? 0x395dac0 : 0x462e038), to_scale, 4);
+        volatile float *master = (volatile float *)(uintptr_t)(physics + 0x70);
+        if (physics && scaled(&world_gravity, physics, *master, g.gravity_world, &to)) *master = to;
+    }
+    int level = g.glider_float && verb == VERB_PARASAIL;
+    float mine = level ? 0 : g.gravity_link;
+    int gravity = mine != 1 || link_gravity.on;
+    if (!gravity) return;
+    Cpu keep = *c;   // Link's update goes on with its registers as it left them
+    uint64_t body = chain(actor, to_body, 5);
+    if (body) {
+        uint64_t vt = G64(body);
+        rt_call(c, G64(vt + 0x1e8), 1, body);
+        float now = getf(c, 0);
+        if (isfinite(now) && scaled(&link_gravity, body, now, mine, &to)) {
+            setf(c, 0, to);
+            rt_call(c, G64(vt + 0x1f0), 1, body);
+        }
+        if (level) {   // the glider's own lift, a little each step, would carry him up in time: rise and sink fade out
+            rt_call(c, G64(vt + 0x118), 1, body);
+            ((volatile float *)(uintptr_t)c->x[0])[1] *= 0.85f;
+        }
+    }
+    *c = keep;
+}
+
 static void host_enter(Cpu *c) {
     uint64_t actor = c->x[0], parts = G64(actor + 0x228), state = parts ? G64(parts + 0x3a8) : 0;
     going = GO_NONE;
-    if (parts) moon_jump(c, actor);
+    if (parts) bodies(c, actor, verb_of(actor)), moon_jump(c, actor);
     if (!state) return;
     uint32_t verb = verb_of(actor), flags = G32(state + 0xad8);
     if (verb != VERB_PARASAIL) glide_brake = 0;
@@ -247,6 +302,8 @@ static void apply(void) {
     speed |= glide_brake;
     for (int i = 0; i < 4; i++) stamina |= g.free_of[frees[i].go] = cfg_bool(frees[i].key);
     g.drain = ranged("TOTK_STAMINA_DRAIN", 0, 5), g.recovery = ranged("TOTK_STAMINA_RECOVERY", 0, 5);
+    g.gravity_link = ranged("TOTK_GRAVITY_LINK", 0, 5), g.gravity_world = ranged("TOTK_GRAVITY_WORLD", 0, 5);
+    g.glider_float = cfg_bool("TOTK_GLIDER_FLOAT");
     static const struct { const char *name; int bit; } buttons[] = {{"x", 2}, {"y", 3}, {"b", 1}, {"l", 6}, {"r", 7},
         {"zl", 8}, {"zr", 9}, {"lclick", 4}, {"rclick", 5}};   // HidNpadButton
     const char *moon = cfg_value("TOTK_MOON_JUMP");
@@ -254,7 +311,9 @@ static void apply(void) {
     for (int i = 0; i < 9; i++)
         if (!strcmp(moon, buttons[i].name)) button = 1ull << buttons[i].bit;
     g.moon_speed = ranged("TOTK_MOON_JUMP_SPEED", 1, 50), g.moon_button = button;
-    speed |= button != 0;
+    // the values once changed go back at the next step, which only runs while the set is on
+    speed |= g.gravity_link != 1 || g.gravity_world != 1 || g.glider_float || button || link_gravity.on ||
+             world_gravity.on;
     stamina |= g.drain != 1 || g.recovery != 1;
     if (speed != rt_patch_enabled(set_speed) || stamina != rt_patch_enabled(set_stamina))
         rt_log("movement: speeds %s, stamina %s", speed ? "changed" : "the game's", stamina ? "changed" : "the game's");

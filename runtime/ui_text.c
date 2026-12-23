@@ -2176,6 +2176,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                "action too: X is the jump, so holding it after a jump carries on upward.",
     [UI_MENU_MOON_JUMP_SPEED] = "Moon jump speed",
     [UI_MENU_MOON_JUMP_SPEED_DESC] = "How fast Link rises during a moon jump, in meters per second.",
+    [UI_MENU_GRAVITY_LINK] = "Link's gravity",
+    [UI_MENU_GRAVITY_LINK_DESC] = "How hard Link is pulled down; 1× is the game's gravity. A jump stays as high, but "
+                                  "lower values make it slow and floating.",
+    [UI_MENU_GRAVITY_WORLD] = "World gravity",
+    [UI_MENU_GRAVITY_WORLD_DESC] = "How hard everything is pulled down: enemies, objects and Link; 1× is the game's "
+                                   "gravity. Below 1× Link moves as in the Water Temple.",
+    [UI_MENU_GLIDER_FLOAT] = "Glider keeps its height",
+    [UI_MENU_GLIDER_FLOAT_DESC] = "The paraglider no longer sinks: it flies level until you put it away or run out of "
+                                  "stamina.",
     [UI_MENU_STAMINA_GROUP] = "Stamina",
     [UI_MENU_STAMINA_ALL] = "Infinite stamina is on, so nothing here applies.",
     [UI_MENU_STAMINA_DRAIN] = "Stamina use",

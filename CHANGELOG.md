@@ -160,6 +160,8 @@ The latest setup includes the features below. Each dated entry records what chan
   `stamina_recovery`, `stamina_free_*`).
 - **Moon jump:** choose a button under *F1 › Cheats › Movement* and Link rises for as long as you hold it, as fast as you
   set (`moon_jump`, `moon_jump_speed`).
+- **Gravity:** make Link lighter or heavier, or the whole world with everything in it, from none at all to five times the
+  game's; a switch keeps the paraglider at its height (`gravity_link`, `gravity_world`, `glider_float`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23
