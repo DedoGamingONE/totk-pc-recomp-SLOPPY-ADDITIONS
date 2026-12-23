@@ -511,6 +511,7 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
 @<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
 @<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
+@<ms> SPAWN setup <name>                  # a saved setup; also: SPAWN report, SPAWN hurt <life>
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's

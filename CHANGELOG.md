@@ -98,6 +98,10 @@ The latest setup includes the features below. Each dated entry records what chan
   button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
   instead of at the next tab switch or the next time you open the inventory.
   ([guide](docs/inventory-plus.md#try-armour-on))
+- **Actor spawner, more control:** spawn up to 100 actors at once, from a tenth to ten times their size, in front of Link, at
+  the free camera or at map coordinates, with a shift in every direction. Set their health, what they drop and any other value
+  the game's own placed actors carry, and save whole setups to load again or share
+  (*F1 › Game › Cheats*). ([guide](docs/spawner.md))
 - **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
   attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
   switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).

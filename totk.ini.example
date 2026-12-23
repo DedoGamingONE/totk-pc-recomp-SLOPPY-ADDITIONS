@@ -1391,6 +1391,20 @@
 # world_weather = game
 # world_blood_sky = 0
 #
+# Actor spawner (the Spawn group of the Cheats tab; docs/spawner.md). How many (1 to 100), the distance in front of Link or
+# the free camera (1 to 30 m), the size in percent (10 to 1000), the health (0 the actor's own, up to 99999), the place (link,
+# camera or spot), the coordinates for spot (east, north and height as the game's map shows them) and a shift of the place
+# in metres (-100 to 100). 1.2.1 and 1.4.3.
+# spawn_count = 1
+# spawn_distance = 4
+# spawn_size = 100
+# spawn_health = 0
+# spawn_place = link
+# spawn_spot = 0 0 0
+# spawn_offset_right = 0
+# spawn_offset_up = 0
+# spawn_offset_forward = 0
+#
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
 # the menu writes them. cheat_<hash> = 1 switches a cheat on, the hash being FNV-1a 32 of "<mod folder>/<cheat name>".
 # cheat_0123abcd = 1
