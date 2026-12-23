@@ -23,20 +23,21 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.7.3
+## What's in 1.8.0
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **Inventory+** keeps 50 saved outfits and nine quick slots, with a browser for the armour you own
-  (*F1 › Play › Inventory+*).
-- **Materials:** with Cel shading off, outfits and ZGW gear look like cloth, leather, metal or fur
-  (*F1 › Graphics › Materials*).
-- **A reorganised menu** brings back Quality of life and adds a Companion tab with shortcuts to its map, saves and mods.
-- **Cel shading off** no longer pops objects in or flashes the lighting at each start, and hair loses its dark streaks.
+- **Actor spawner:** put enemies, weapons, food, Zonai devices and more in front of Link (*F1 › Cheats › Spawn*).
+- **Inventory+** lets you try on armor before you equip it, and move and stretch its panels with the mouse.
+- **Quick fast travel** takes about half as long (off by default), and the loading screen no longer freezes.
+- **Photo tools:** a self-timer, framing guides, saved views, five blur styles and split toning
+  (*F1 › Play › Camera & photo*).
+- **Cloth, hair and body physics** move the same at any frame rate.
 
 <details>
 <summary><b>Earlier releases</b></summary>
 
+- **[1.7.3](CHANGELOG.md#173--2026-12-20)** added Inventory+, Materials and a reorganised 21-page menu.
 - **[1.7.2.1](CHANGELOG.md#1721--2026-12-20)** added Lulu Preset with automatic colour correction, bloom and a sharpening limit.
 - **[1.7.2](CHANGELOG.md#172--2026-12-20)** added eight colour looks, softer hair highlights and a motion blur fix for gliding.
 - **[1.7.1](CHANGELOG.md#171--2026-12-20)** added Autobuild share codes, Switch controller fixes, community translations and individual HUD switches.
@@ -58,7 +59,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Lighting → Hardware ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 1.7.3 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.3/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 1.8.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.8.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
 Press **Ctrl+F** to search across all 21 pages.
 
@@ -181,7 +182,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.7.3](#whats-in-173) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 1.8.0](#whats-in-180) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [From upstream](#from-upstream). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |

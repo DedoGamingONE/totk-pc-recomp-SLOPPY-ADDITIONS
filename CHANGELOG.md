@@ -82,8 +82,26 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Weapon durability slider and Free Autobuild:** weapons that wear out up to 10 times slower, and Autobuild without
   Zonaite. Both off by default.
 - **Window mode:** windowed, borderless or exclusive fullscreen (Display tab).
+- **Actor spawner:** put enemies, weapons, food, Zonai devices, animals and more in front of Link (Cheats tab).
+- **Quick fast travel, a ragdoll button and pickup popup switches,** each off by default (Quality of life and Keybinds
+  tabs).
 
 ## Unreleased
+
+## 1.8.0 — 2026-12-23
+
+In short: Spawn actors, try on armor, rearrange the inventory, travel faster and take better photos, with cloth physics fixed at high frame rates.
+
+Highlights:
+
+- **Actor spawner** (Cheats tab): put enemies, weapons, food, Zonai devices and more in front of Link.
+- **Inventory+** lets you try on armor before you equip it, and move its panels with the mouse.
+- **Quick fast travel** takes about half as long, and the picture no longer freezes in the loading screen.
+- **Photo tools and more colour:** a self-timer, framing guides, saved views, five blur styles and split toning.
+- **Cloth, hair and body physics** move the same at any frame rate, also with ZGW.
+- **New switches:** Free Autobuild, weapon durability, a ragdoll button, pickup popups and exclusive fullscreen.
+- **Bigger texture heap,** up to 16384 MiB, for the 4K pack beside ZGW's Zelda patch.
+- **Sharper DLSS and FSR** below native, and TKMM merges with ZGW work as they are.
 
 - **Extra texture heap goes up to 16384 MiB** (*F1 › Content › Texture packs*, `tex_heap_extra_mb`; was 6400) on game
   1.2.1 and 1.4.3, with up to 1024 MiB more on top for mod patches. The 4K pack at 6400 MiB beside ZGW's Zelda patch no
