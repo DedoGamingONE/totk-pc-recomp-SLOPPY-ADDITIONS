@@ -430,6 +430,22 @@ mask behaviour: an enemy the player hits fights back, and kinds that ignore mask
 | 1.2.1 | main+0xAD99B0 | main+0xAD9AD4 (`1a9fb7e8`) and 0xAD9ADC (`2a1f03e8`) → `52800028` |
 | 1.4.3 | main+0x48CB84 | main+0x48ED64 (`1a9fb7e8`) and 0x48ED6C (`2a1f03e8`) → `52800028` |
 
+That condition alone is not enough: with only those two words patched, a Bokoblin camp still attacks. The enemy AI
+walks the same honoured-mask list in ten more functions (noticing a target, choosing to attack, alert reactions). Each
+walk reads one mask, tests "the player has it" (`tbz w0, #0, next`) and then "its level is high enough"
+(`b.ge honoured`). The cheat turns the first test into `nop` (`d503201f`) and the second into an unconditional `b` to
+the same target, so the first mask on the list counts as worn. The walks start after the enemy kind's own "honours
+masks" test, which stays, so kinds that ignore masks are unchanged.
+
+| version | walks: the `tbz` site, the `b.ge` site 0x14 later (0x18 at 1.4.3 main+0x22D56F8) |
+|---|---|
+| 1.2.1 | main+0x1327C6C, 0x1327DC0, 0x132BDF0, 0x132D450, 0x132E568, 0x13326D0, 0x1C4DD8C, 0x1F6C39C, 0x20AA1A0, 0x20B6210 |
+| 1.4.3 | main+0x185D928, 0x1861758, 0x1862998, 0x1867C14, 0x1879F4C, 0x1C87BB8, 0x22D56F8, 0x25C05B0, 0x26C59B8, 0x26CF598 |
+
+Tested on 1.2.1 at the Blue Bokoblin camp in I-7 (`TOTK_MAP_TRAVEL_TEST=3215,2075,190`): with the switch on and no
+mask worn, a Bokoblin walks up beside Link and does not attack, as with the real Majora's Mask; when Link swings at it,
+it is alerted and fights back.
+
 ## Verifying a switch in one run
 
 The switch row can be clicked, and a scripted run can do the same without input through the menu's test hook

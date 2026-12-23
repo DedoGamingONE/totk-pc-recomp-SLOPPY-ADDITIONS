@@ -1684,6 +1684,28 @@ site native_shield_surf main 240cbf8 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18
 set native_mask TOTK_CHEAT_MASK 0
 site native_mask main 48ed64 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
 site native_mask main 48ed6c 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
+# The enemy AI walks the same honoured-mask list in ten more places (as in patches-v121.txt); each has a "mask
+# missing -> next" test and a "level >= required -> honoured" branch. Both are passed, so the first mask counts as worn.
+site native_mask main 185d928 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 185d93c 5400028a 14000014      # b.ge 0x185d98c (level high enough) -> b 0x185d98c
+site native_mask main 1861758 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 186176c 5400028a 14000014      # b.ge 0x18617bc (level high enough) -> b 0x18617bc
+site native_mask main 1862998 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 18629ac 5400026a 14000013      # b.ge 0x18629f8 (level high enough) -> b 0x18629f8
+site native_mask main 1867c14 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1867c28 5400028a 14000014      # b.ge 0x1867c78 (level high enough) -> b 0x1867c78
+site native_mask main 1879f4c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1879f60 5400028a 14000014      # b.ge 0x1879fb0 (level high enough) -> b 0x1879fb0
+site native_mask main 1c87bb8 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1c87bcc 5400036a 1400001b      # b.ge 0x1c87c38 (level high enough) -> b 0x1c87c38
+site native_mask main 22d56f8 360000e0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 22d5710 54000cca 14000066      # b.ge 0x22d58a8 (level high enough) -> b 0x22d58a8
+site native_mask main 25c05b0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 25c05c4 540002aa 14000015      # b.ge 0x25c0618 (level high enough) -> b 0x25c0618
+site native_mask main 26c59b8 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 26c59cc 5400026a 14000013      # b.ge 0x26c5a18 (level high enough) -> b 0x26c5a18
+site native_mask main 26cf598 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 26cf5ac 5400028a 14000014      # b.ge 0x26cf5fc (level high enough) -> b 0x26cf5fc
 
 # Heap watch (runtime/heap_watch.c): the game's heap allocations and their out-of-memory paths.
 # sead::ExpHeap (main+0x43fe0, vtable main+0x3900d18 slot +0x30) leaves them through `mov x19, xzr`, x19 the heap, x23

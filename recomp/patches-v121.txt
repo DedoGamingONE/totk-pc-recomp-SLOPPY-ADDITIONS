@@ -1665,6 +1665,31 @@ site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18
 set native_mask TOTK_CHEAT_MASK 0
 site native_mask main ad9ad4 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
 site native_mask main ad9adc 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
+# The same list is walked a second time by main+0x132bd04 (its caller main+0x132b9a0 is where an enemy decides what
+# to do about a target it noticed): for each honoured mask, has the effect (main+0x132c190) and level >= required
+# (main+0x132c1d8) returns 1. Both tests are passed, so any honoured mask counts as worn there too.
+site native_mask main 132bdf0 360000c0 d503201f      # tbz w0, #0 (effect missing) -> nop
+site native_mask main 132be04 5400010a 14000008      # b.ge 0x132be24 (level high enough) -> b 0x132be24: return 1
+# The same list is walked in nine more places (enemy AI reactions, docs/cheats-native.md); each walk has the same
+# "mask missing -> next" test and "level >= required -> honoured" branch. Make each one honour the first mask.
+site native_mask main 1327c6c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1327c80 540001ea 1400000f      # b.ge 0x1327cbc (level high enough) -> b 0x1327cbc
+site native_mask main 1327dc0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1327dd4 5400010a 14000008      # b.ge 0x1327df4 (level high enough) -> b 0x1327df4
+site native_mask main 132d450 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 132d464 5400010a 14000008      # b.ge 0x132d484 (level high enough) -> b 0x132d484
+site native_mask main 132e568 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 132e57c 5400010a 14000008      # b.ge 0x132e59c (level high enough) -> b 0x132e59c
+site native_mask main 13326d0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 13326e4 5400010a 14000008      # b.ge 0x1332704 (level high enough) -> b 0x1332704
+site native_mask main 1c4dd8c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1c4dda0 5400010a 14000008      # b.ge 0x1c4ddc0 (level high enough) -> b 0x1c4ddc0
+site native_mask main 1f6c39c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1f6c3b0 5400010a 14000008      # b.ge 0x1f6c3d0 (level high enough) -> b 0x1f6c3d0
+site native_mask main 20aa1a0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 20aa1b4 5400010a 14000008      # b.ge 0x20aa1d4 (level high enough) -> b 0x20aa1d4
+site native_mask main 20b6210 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 20b6224 5400010a 14000008      # b.ge 0x20b6244 (level high enough) -> b 0x20b6244
 # Heap watch (runtime/heap_watch.c): the game's heap allocations leave every out-of-memory path through one
 # instruction. sead::ExpHeap (main+0xb6e8e4, vtable main+0x45b7450 slot +0x30): `mov x19, xzr`, x19 the heap, x23 the
 # size asked for; host call at page +0xec0. sead::FrameHeap (main+0x2a29864, vtable main+0x45b7578 slot +0x30):
