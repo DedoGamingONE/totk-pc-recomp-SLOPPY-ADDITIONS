@@ -727,7 +727,8 @@
 #                                    # (rtgi) in the ambient light's place, 26=the same without direct sunlight: the
 #                                    # bounce light alone, 27=each surface's world normal as its light (x red, y
 #                                    # green, z blue), 28=the bounce light's colour cache: grey where it holds a
-#                                    # surface's colour, magenta where it does not (0..28 live)
+#                                    # surface's colour, magenta where it does not, 29=the detailed character
+#                                    # shadows (hwrt_chars) on characters: red sun, green occlusion (0..29 live)
 # Hardware RT sun shadows inside the game's sunlight: 1 (default) writes the ray-traced sun shadow into the game's
 # own sun visibility before the game adds up its lighting, so a ray-traced shadow removes direct sunlight only and
 # sky light, lamps and glowing surfaces stay as they are. 0 darkens the finished picture instead, which also dims
@@ -737,6 +738,12 @@
 # every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
 # in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
 # hwrt_lights = 1
+#
+# Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
+# centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. The sun
+# shadow on characters then comes from these rays instead of the game's coarse shadow map, and close layers darken softly.
+# Needs hwrt on; the soft shading needs a mode with occlusion (both or rtao). Live.
+# hwrt_chars = 0
 # Hardware RT sky visibility: the game lights every surface near you with the same ambient light, whatever stands
 # over it. With this on, rays ask how much of the sky each surface sees, and a surface that sees less of it than you
 # do loses that share of its ambient light: walls under a roof's eaves, the ground under a bridge, a cave seen from

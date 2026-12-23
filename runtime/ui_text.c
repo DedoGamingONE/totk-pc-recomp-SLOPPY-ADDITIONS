@@ -524,6 +524,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Light that sunlit ground and walls pass on to what is near them, gathered by light probes "
                            "around the camera. 100 % is the physical amount, which is subtle outdoors; higher values "
                            "exaggerate it. 0 % turns it off. Applies at once.",
+    [UI_MENU_RT_CHARS] = "Detailed character shadows",
+    [UI_MENU_RT_CHARS_DESC] = "Traces the shadows on characters up close and at full resolution: under the chin, between "
+                              "arm and body, where clothes meet skin. Replaces the game's coarse shadow on them. "
+                              "Applies at once.",
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",

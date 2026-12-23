@@ -35,5 +35,10 @@ void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j);
 // For the placed lights' pass (vk_wlight.c): the channel (0..3) that holds the ray-traced visibility of the light with
 // this serial in this frame's trace, with the half-size RGBA8 image and its size; -1 when the trace did not take it.
 int  vk_hwrt_light_vis(uint32_t serial, VkImageView *view, uint32_t *hw, uint32_t *hh);
+// Detailed character shadows (hwrt_chars): the draw hook that gives the composite's character draws the full-size sun
+// visibility, and the image behind VK_MATL_SUN_ID (0: none)
+struct VkFxDraw;
+int  vk_hwrt_char_draw(VkExec *ex, struct VkFxDraw *d);
+int  vk_hwrt_char_view(VkImageView *view, VkImage *image);
 void vk_hwrt_exec(VkExec *ex, const VkExecJob *j);// compacts XFB -> builds BLAS/TLAS -> rayQueryEXT -> denoise & apply
 void vk_hwrt_release(void);
