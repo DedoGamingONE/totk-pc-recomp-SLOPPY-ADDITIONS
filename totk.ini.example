@@ -493,9 +493,8 @@
 # color_hdr_gain_g = 1.00            # 0.80 to 1.20
 # color_hdr_gain_b = 1.00            # 0.80 to 1.20
 # color_hdr_mono = 0                 # 0 or 1
-# How much of the menu the setting rows take, against the description on their right: drag the gold line between
-# them and the figure is written here. 0.30 to 0.80; the default is 0.58. Read at start of the menu, saved on the
-# drag.
+# How much of the Amiibo and Autobuild pages their left half takes. 0.30 to 0.80; the default is 0.58. Read when the menu
+# first opens.
 # menu_split = 0.58
 
 # Sun shadow map size: game (the game's own, which changes with the view and drops to about 400 near the ground, so

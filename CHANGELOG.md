@@ -88,6 +88,12 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **A new settings menu:** tabs along the top, one page per subject, and the game in view beside the settings while you
+  change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
+  fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
+  the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
+  It replaces the old menu. ([guide](docs/menu.md))
+
 ## 1.8.0 — 2026-12-23
 
 In short: Spawn actors, try on armor, rearrange the inventory, travel faster and take better photos, with cloth physics fixed at high frame rates.

@@ -278,7 +278,6 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##cg_st_grade", kGfxCostAction},
     {"##cg_st_out", kGfxCostAction},
     {"TOTK_COLOR_BYPASS", kGfxCostColorPass},
-    {"##go_color_bypass_key", kGfxCostAction},
     {"##cg_reset", kGfxCostAction},
     {"TOTK_COLOR_PRESET", kGfxCostColorPass},
     {"##cg_user_preset", kGfxCostAction},
