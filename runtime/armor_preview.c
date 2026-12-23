@@ -154,7 +154,7 @@ unsigned armor_preview_pins(int *here) {
 
 // The costumes seen so far, the main thread's. A forgotten one is learned again when it goes on.
 static struct { char actor[16][ARMOR_ACTOR]; unsigned n; } costumes;
-static int is_costume(const char *actor) {
+int armor_preview_is_costume(const char *actor) {
     for (int i = 0; i < 16; i++)
         if (!strcmp(costumes.actor[i], actor)) return 1;
     return 0;
@@ -183,7 +183,7 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
     if (!on) memset(wish.pin, 0, sizeof wish.pin);
     for (int p = 0; on && p < ARMOR_PARTS; p++) {
         const char *name = rows ? wish.rows[p] : wish.hover[p];
-        if (!rows && p != last && wish.pin[p].actor[0] && (last < 0 || !is_costume(wish.pin[p].actor))) want[p] = wish.pin[p];
+        if (!rows && p != last && wish.pin[p].actor[0] && (last < 0 || !armor_preview_is_costume(wish.pin[p].actor))) want[p] = wish.pin[p];
         if (!name[0]) continue;
         strncpy(want[p].actor, name, ARMOR_ACTOR - 1);
         want[p].entry = rows ? -1 : wish.entry, want[p].dye = ARMOR_DYE_NONE;
@@ -269,7 +269,7 @@ void armor_preview_apply(Cpu *c, const ArmorPreviewGame *g, const ArmorPick want
         if (atomic_load(flags) & EU_COSTUME) {
             now_on.costume = 1;
             // a pinned one steps back at the next look
-            if (!is_costume(name)) memcpy(costumes.actor[costumes.n++ % 16], name, sizeof name);
+            if (!armor_preview_is_costume(name)) memcpy(costumes.actor[costumes.n++ % 16], name, sizeof name);
         }
     }
     atomic_store(&held, any(now_on.shown));

@@ -21,8 +21,8 @@
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1532) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1541) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1533) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1542) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Gear
 

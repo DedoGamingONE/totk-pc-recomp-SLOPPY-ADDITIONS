@@ -1491,7 +1491,8 @@
 # armor_browser = 0
 # Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in
 # the armor browser's rows, before it is equipped. ZL pins the piece, so it stays on while others are tried; held, it unpins
-# all. ZR equips all pinned pieces. Moving on or closing the inventory brings the worn outfit back; until ZR or A, the save
+# all. ZR equips all pinned pieces; held, with armor_sets on, it saves them as the first empty set instead. Moving on or
+# closing the inventory brings the worn outfit back; until ZR or A, the save
 # and the equipment are not touched. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
 # armor_preview = 0
 # Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor).

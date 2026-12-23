@@ -68,6 +68,7 @@ static const struct ArmorGame {
     uint64_t pouch_mgr, gmd_slot, get_struct, get_int, element, get_string, set_int, eu_reread, equip, get_enum;
     uint64_t world_slot;   // the world manager pointer (runtime/world_env.c): +0x98 its time manager
     int temp_base, temp_value, cold_off, heat_off;   // the temperature site's registers and fields (host_temperature)
+    int grid_list;         // the inventory's item grid: its list's holder (inventory_repaint)
 } g143 = {
     0x3a81678,   // pouch_mgr: the pouch manager pointer
     0x395dff0,   // gmd_slot: the GameData manager pointer
@@ -81,10 +82,12 @@ static const struct ArmorGame {
     0x0735698,   // get_enum(mgr, out, handle, hash): the hash of the value's name
     0x3a83968,   // world_slot
     26, 24, 0xa68, 0xa6c,
+    0xa8,
 }, g121 = {
     0x46cbc98, 0x462e3d8, 0x080e6c4, 0x0882864, 0x0942fe8, 0x0d44600, 0x080eb0c, 0x117e3dc,
     0x067d1a4, 0x0bad788,
     0x46cdf78, 20, 8, 0xa20, 0xa24,
+    0xa0,
 };
 static const struct ArmorGame *game;
 #define G(a) (MOD_MAIN_BASE + (a))
@@ -108,7 +111,7 @@ void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]) {
 }
 static int pouch_ready;
 static _Atomic int browser, sets_enabled;
-static _Atomic int want_pins, want_next, want_back, want_refresh = 1;
+static _Atomic int want_pins, want_pins_save, want_next, want_back, want_refresh = 1;
 static _Atomic int want_wear = -1, want_save = -1;
 static _Atomic uint64_t shown_ns;
 
@@ -248,6 +251,7 @@ void armor_sets_state(ArmorState *out) {
 
 void armor_sets_refresh(void) { atomic_store(&want_refresh, 1); }
 void armor_sets_pins(void) { atomic_store(&want_pins, 1); }
+void armor_sets_pins_save(void) { atomic_store(&want_pins_save, 1); }
 uint64_t armor_sets_shown_ns(void) { return atomic_load(&shown_ns); }
 
 void armor_sets_hotkey(int back) {
@@ -493,6 +497,40 @@ static void place_landed(void) {
     plat_mutex_unlock(&lock);
 }
 
+// The open inventory shows the change: the blue marks of worn pieces in the item grid and the effect list beside it. The
+// game brings both up to date itself after its own Equip, by code that starts from the pressed button. Both have a
+// state that says "do it again", which its screen (layout Pouch_00) looks at every frame (1.2.1 main+0x1b0db40, 1.4.3
+// main+0x216fd7c):
+// - +0x258 counts the frames the effect list was built since the last change, up to 30; the game's Equip sets it to 0.
+// - +0x1e0 the grid, its list below that. The list moves its pages of cells as the player scrolls and fills a page
+//   when the page's row number differs from the wanted one, once its flag at +0xc0 asks for it. A page without a number
+//   (PAGE_EMPTY) is filled without being cleared first, which is what lets go of the cursor.
+#define PAGE_EMPTY 0x7fffffff
+static void inventory_repaint(void) {
+    enum { SCR_GRID = 0x1e0, SCR_EFFECT_FRAMES = 0x258, HOLDER_LIST = 0x38, LIST_PAGES = 0x58, LIST_PAGE = 0x60,
+           LIST_FILL = 0xc0, PAGE_ROW = 0x38, POUCH_TAB = 0x18c, TAB_SYSTEM = 8, PAGES_MAX = 32 };
+    uint64_t scr = menu_ui_screen("Pouch_00"), pm = LD64(G(game->pouch_mgr));
+    if (!scr || !pm || !mem_guest_readable(pm + POUCH_TAB, 4) || !mem_guest_readable(scr + SCR_EFFECT_FRAMES, 4)) return;
+    *(volatile int32_t *)(uintptr_t)(scr + SCR_EFFECT_FRAMES) = 0;
+    if (LD32(pm + POUCH_TAB) >= TAB_SYSTEM) return;   // no items there
+    uint64_t at = LD64(scr + SCR_GRID);
+    if (at < 0x1000000 || !mem_guest_readable(at + (uint64_t)game->grid_list, 8)) return;
+    at = LD64(at + (uint64_t)game->grid_list);
+    if (at < 0x1000000 || !mem_guest_readable(at + HOLDER_LIST, 8)) return;
+    uint64_t grid = LD64(at + HOLDER_LIST);
+    if (grid < 0x1000000 || !mem_guest_readable(grid + LIST_PAGES, LIST_FILL + 1 - LIST_PAGES)) return;
+    int n = (int)LD32(grid + LIST_PAGES);
+    uint64_t pages = LD64(grid + LIST_PAGE);
+    if (n <= 0 || n > PAGES_MAX || pages < 0x1000000 || !mem_guest_readable(pages, 8 * (size_t)n)) return;
+    for (int i = 0; i < n; i++) {
+        uint64_t page = LD64(pages + 8 * (uint64_t)i);
+        if (page < 0x1000000 || !mem_guest_readable(page + PAGE_ROW, 4)) return;
+        *(volatile int32_t *)(uintptr_t)(page + PAGE_ROW) = PAGE_EMPTY;
+    }
+    *(volatile uint8_t *)(uintptr_t)(grid + LIST_FILL) = 1;
+    rt_log("armor sets: the inventory's marks and effects are drawn again");
+}
+
 // Each queued write is applied once the game took it.
 static void job_step(Cpu *c, const Ctx *x) {
     if (job.settle && job.settle--) return;
@@ -520,6 +558,7 @@ static void job_step(Cpu *c, const Ctx *x) {
     job.active = left;
     if (left) return;
     look(c, x, 0);
+    inventory_repaint();
     place_landed();
     if (job.pins) armor_preview_unpin();   // they are worn now; until here they kept the inventory's Link dressed
     job.pins = 0;
@@ -566,6 +605,54 @@ static void save_set(Cpu *c, const Ctx *x, int d) {
     plat_mutex_unlock(&lock);
     menu_toast_value(UI_MENU_ARMOR_SAVED, d + 1, 2500);
     prefetch_start();
+}
+
+// The outfit the inventory's Link shows, pins and worn pieces together, becomes a set; nothing is put on. A costume takes
+// all three slots, so a pinned one is saved alone, and a worn one is left out once another piece is pinned.
+static void save_pins(Cpu *c, const Ctx *x) {
+    ArmorPick pin[ARMOR_PARTS];
+    if (!armor_preview_pinned(pin)) return;
+    look(c, x, 1);
+    char names[ARMOR_PARTS][ARMOR_ACTOR];
+    plat_mutex_lock(&lock);
+    memcpy(names, state.worn, sizeof names);
+    plat_mutex_unlock(&lock);
+    int worn = 0, last = 0, costume = -1;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (names[p][0]) worn++, last = p;
+        if (pin[p].actor[0] && armor_preview_is_costume(pin[p].actor)) costume = p;
+    }
+    if (worn == 1 && !pin[last].actor[0] && reread(c, x, last)) names[last][0] = 0;   // asked as wear does
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (pin[p].actor[0]) memcpy(names[p], pin[p].actor, ARMOR_ACTOR);
+        if (costume >= 0 && p != costume) memset(names[p], 0, ARMOR_ACTOR);
+    }
+    plat_mutex_lock(&lock);
+    int d = -1, same = 0;
+    for (int k = 0; k < ARMOR_SETS && !same; k++) {
+        const ArmorSetState *s = &state.sets[k];
+        same = s->used;
+        for (int p = 0; p < ARMOR_PARTS; p++) same = same && !strcmp(s->set.actor[p], names[p]);
+        if (same || (d < 0 && !s->used)) d = k;   // the set that holds this outfit already, else the first empty one
+    }
+    if (d >= 0 && !same) {
+        memset(&state.sets[d], 0, sizeof state.sets[d]);
+        for (int p = 0; p < ARMOR_PARTS; p++) {
+            snprintf(state.sets[d].set.actor[p], ARMOR_ACTOR, "%s", names[p]);
+            state.sets[d].owned[p] = names[p][0] != 0;
+        }
+        derive_locked();
+        sets_store_locked();
+    }
+    plat_mutex_unlock(&lock);
+    if (d < 0) {
+        rt_log("armor sets: the pinned outfit was not saved: all sets are used");
+        menu_toast(UI_MENU_ARMOR_FULL, 3500);
+        return;
+    }
+    rt_log("armor sets: pinned outfit %s set %d = %s %s %s", same ? "is already" : "saved as", d + 1, names[0], names[1], names[2]);
+    menu_toast_value(UI_MENU_ARMOR_SAVED, d + 1, 2500);
+    if (!same) prefetch_start();
 }
 
 // The quick set (1..ARMOR_QUICK) after the one worn (or put on last), wrapping; -1 when none is saved. A set worn from
@@ -769,7 +856,7 @@ static void host_frame(Cpu *c) {
     frame++;
     preview_step(c);
     // while a change is landing the requests wait for the next frames
-    int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0;
+    int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0, pins_save = 0;
     char row[ARMOR_PARTS][ARMOR_ACTOR];
     int apply_row = 0;
     if (!job.active) {
@@ -783,11 +870,12 @@ static void host_frame(Cpu *c) {
         next = atomic_exchange(&want_next, 0), go_back = atomic_exchange(&want_back, 0);
         wear_d = atomic_exchange(&want_wear, -1), save_d = atomic_exchange(&want_save, -1);
         refresh = atomic_exchange(&want_refresh, 0), pins = atomic_exchange(&want_pins, 0);
+        pins_save = atomic_exchange(&want_pins_save, 0) && atomic_load(&sets_enabled);
         if (apply_row || !atomic_load(&sets_enabled)) {
             next = go_back = 0;
             wear_d = save_d = -1;
         } else places = !(frame % 15) && (place.set >= 0 || any_auto());
-        if (!apply_row && !pins && !next && !go_back && wear_d < 0 && save_d < 0 && !refresh && !places) return;
+        if (!apply_row && !pins && !pins_save && !next && !go_back && wear_d < 0 && save_d < 0 && !refresh && !places) return;
     }
     uint64_t keep[19];   // the loop's next instructions still use x8 and the others
     memcpy(keep, c->x, sizeof keep);
@@ -800,6 +888,7 @@ static void host_frame(Cpu *c) {
             if (refresh && frame_step_world_us() < 0) atomic_store(&want_refresh, 1);
             else if (refresh) look(c, &x, 1);
             if (apply_row && frame_step_world_us() >= 0) wear(c, &x, row, NULL, 0, "inventory row");
+            else if (pins_save && frame_step_world_us() >= 0) save_pins(c, &x);
             else if (pins && frame_step_world_us() >= 0) wear_pins(c, &x);
             else if (save_d >= 0) save_set(c, &x, save_d);
             // One change at a time: the next one compares with what Link wears, which is only known once this one landed.
@@ -900,6 +989,7 @@ int armor_sets_live(void) { return 0; }
 void armor_sets_state(ArmorState *out) { memset(out, 0, sizeof *out), out->current = out->last = -1; }
 void armor_sets_refresh(void) {}
 void armor_sets_pins(void) {}
+void armor_sets_pins_save(void) {}
 void armor_sets_hotkey(int back) { (void)back; }
 void armor_sets_wear(int set) { (void)set; }
 void armor_sets_save(int set) { (void)set; }

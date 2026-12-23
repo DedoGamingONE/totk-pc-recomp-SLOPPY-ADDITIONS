@@ -956,6 +956,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WARDROBE_PINNED] = "Pinned:",
     [UI_MENU_WARDROBE_PIN_CLEAR] = "Hold ZL   Unpin all",
     [UI_MENU_WARDROBE_PIN_EQUIP] = "ZR   Equip",
+    [UI_MENU_WARDROBE_PIN_SAVE] = "Hold ZR   Save as set",
     [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
     [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
     [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
@@ -2479,7 +2480,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PREVIEW] = "Try on armor",
     [UI_MENU_ARMOR_PREVIEW_DESC] = "On the armor tab, Link in the inventory shows the piece under the cursor before you "
                                    "equip it. In the set rows he shows the selected set or piece. ZL pins the piece, so it "
-                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces. "
+                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
     [UI_MENU_GRP_UI_LAYOUT] = "Inventory layout",
     [UI_MENU_UI_LAYOUT] = "Layout",

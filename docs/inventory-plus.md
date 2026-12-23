@@ -28,7 +28,7 @@ Use **ZL / ZR** to cycle between sets, head, body and legs. Each slot view shows
 
 Press **Ctrl+F** to filter the current view by item, series or effect. Type letters, digits and spaces. Backspace removes one character and Delete clears the text. **Enter** finishes typing and keeps the filter. **Y** clears it. Shortened words like `clmb bts` can match Climbing Boots. Longer words allow one missing, extra or mistyped letter. Switching views keeps the filter and closing the browser clears it.
 
-The summary describes the selected pieces. The game’s own effect icons may still show the previous outfit immediately after equipping.
+The summary describes the selected pieces. The game’s own effect icons follow as soon as the outfit is on.
 
 ## Try armour on
 
@@ -37,7 +37,8 @@ Turn on **F1 → Inventory+ → Armor → Try on armor**. On the Armor tab, Link
 - Nothing is equipped until you choose it. Your defence, effects and save stay as they are.
 - Moving to another piece or tab, or closing the inventory, brings your own outfit back.
 - **ZL** in the grid pins the piece under the cursor: it stays on Link while you try others, one pin for each of head, body and legs. **ZL** on the pinned piece lets it go, and holding **ZL** lets all go. Pins stay on in the other tabs, so you can match weapons and shields, and end when the inventory closes. The set rows show their own pick without the pins.
-- **ZR** equips everything you pinned at once, in the very copies you pinned, dyes included. A slot without a pin keeps its piece. Pinning alone equips nothing, and **A** equips the piece under the cursor, as always. With **Armor sets** on, its *outfit before* key takes the pinned outfit off again. The blue marks of worn pieces in the grid follow when you switch tabs, and the effect list when you reopen the inventory.
+- **ZR** equips everything you pinned at once, in the very copies you pinned, dyes included. A slot without a pin keeps its piece. Pinning alone equips nothing, and **A** equips the piece under the cursor, as always. With **Armor sets** on, its *outfit before* key takes the pinned outfit off again. The blue marks of worn pieces in the grid and the effect list follow at once, also when you put a saved set on while the inventory is open.
+- Hold **ZR** to save the outfit you built as a set without putting it on (needs **Armor sets**). It takes the pinned pieces and, for a slot without a pin, the piece you wear, and goes to the first empty set. An outfit you saved before is not saved twice: the message names the set that holds it. The pins stay, so you can go on trying. Sets remember pieces, not dyes.
 - A costume that fills all three slots covers the pins while the cursor is on it. A pinned costume steps back while you try another piece, but **ZR** equips the costume, which needs all three slots. If you wear one yourself, a piece you try on shows over it, though equipping the piece takes the whole costume off. A piece for the same slot as the costume you wear does not show.
 - A piece shows in the dye of the copy under the cursor. The set rows use the copy that **A** would equip.
 

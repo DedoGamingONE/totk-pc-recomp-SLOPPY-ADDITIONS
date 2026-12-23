@@ -5801,6 +5801,7 @@ static void armor_pins_draw(const MenuTarget *t) {
         for (int p = 0; p < ARMOR_PARTS; p++)
             if (pins >> p & 1) text += std::string(sep) + menu_text(parts[p]), sep = ", ";
         text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_EQUIP);
+        if (cfg_bool("TOTK_ARMOR_SETS")) text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_SAVE);
         text += std::string("      ") + menu_text(UI_MENU_WARDROBE_PIN_CLEAR);
     }
     ImFont *font = ImGui::GetFont();
