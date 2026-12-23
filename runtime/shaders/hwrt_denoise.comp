@@ -10,10 +10,12 @@ layout(binding = 2) uniform sampler2D u_sun;                    // half-res TotK
 layout(binding = 3) uniform sampler2D u_albedo;                 // full-res G-buffer albedo (sRGB)
 layout(binding = 4, r11f_g11f_b10f) uniform image2D u_scene;    // full-res lit HDR scene (updated in place)
 layout(binding = 5) uniform sampler2D u_mv;                     // Phase 10C: full-res RG16F camera motion vectors
+layout(binding = 6) uniform sampler2D u_char;                   // full-res detailed character shadows (hwrt_char_filter.comp): r sun, g occlusion, b weight
 
 layout(push_constant) uniform HwrtDenoisePC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
-    vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 4=the blue channel is the sky visibility, not the GI probe),
+    vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 4=the blue channel is the sky visibility, not the GI probe,
+                 // 8=u_char holds this frame's characters, 16=show it: red the sun, green the occlusion),
                  // y: strength (0..1.5), z: zfar, w: debug view
     vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres,
                  // w: the sun shadows are in the game's sunlight term already (0/1)
@@ -107,6 +109,15 @@ void main() {
 
     int mode = int(pc.opt.x + 0.5);
     float strength = pc.opt.y;
+    if ((mode & 8) != 0) {
+        // A character has its own occlusion, traced at full size
+        vec4 ch = texelFetch(u_char, px, 0);
+        rtao_vis = mix(rtao_vis, ch.g, ch.b);
+        if ((mode & 16) != 0) {
+            imageStore(u_scene, px, vec4(ch.b > 0.0 ? vec3(dbg_linear(ch.r), dbg_linear(ch.g), 0.0) : vec3(0.1), 1.0));
+            return;
+        }
+    }
 
     if (dbg == 10) {
         // Phase 10C motion-vector debug view: red/green = the vector scaled down, blue = its length. A static camera

@@ -203,13 +203,15 @@ turn speed scale, invert pitch. L and R halve and double the speed in flight, an
 (Keybinds tab) cuts every movement to a fifth while held.
 
 **Saved views.** Five camera positions with angle and zoom, kept in `freecam-views.txt`: choose one, go to it, or save
-the current view there.
+the current view there. In flight, hotkeys go to the next one and save into an empty slot (Keybinds tab).
 
 **Time scale.** Slow-motion speed (15 %–200 %) and its scope (free camera only, or always). The display rate is capped
 automatically so Havok physics stay stable at low time scales.
 
 **Keyframe spline paths.** Add keyframe (position, yaw, pitch, roll and FOV, up to 64), remove last, clear, play / stop
-(Catmull-Rom, at least two keys), duration, loop, ease in / out, save to `freecam-paths/`, and load a saved `.path`.
+(Catmull-Rom, at least two keys), duration, even speed, loop, ease in / out, save to `freecam-paths/`, and load a saved `.path`. With *Even speed* on (the default) the camera keeps one speed however far
+apart the keys are, slows down only where it has to turn or zoom fast, and pauses where two keys share a pose. Off,
+every stretch between two keys takes the same time. Hotkeys add a keyframe and play or stop the path in flight.
 
 **Photo-mode depth of field.** Enable, focus mode, focus distance, aperture (f-stop), max blur radius, near-field blur,
 bokeh highlight gain. Press **F5** or choose **Measure focus distance** to switch to Manual and hold the distance
