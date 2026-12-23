@@ -28,8 +28,9 @@ int vk_pass_gbuffer(const VkExec *ex, VkPassGbuf *g) {
 
 int vk_pass_is_lighting(const VkExec *ex, const VkExecTarget *scene) {
     const VkExecTarget *t = &ex->color[0];
+    // Half the scene, rounded down: the scene is 2133x1199 at a 2560x1440 output with DLAA
     return scene->image && ex->pass_ncolor == 8 && t->image && t->img && !t->level &&
-           t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w * 2 == scene->width && ex->pass_h * 2 == scene->height;
+           t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w == scene->width / 2 && ex->pass_h == scene->height / 2;
 }
 
 int vk_pass_is_lamp_light(const VkExec *ex, const VkExecTarget *scene) {
