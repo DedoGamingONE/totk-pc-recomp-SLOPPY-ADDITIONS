@@ -103,14 +103,14 @@ static void world_rows(void) {
     opt_slider("TOTK_WORLD_BLOOD_SKY", UI_MENU_WORLD_BLOOD_SKY, 0, 100, UI_MENU_WORLD_BLOOD_SKY_DESC, 10, "%.0f %%");
 }
 
-// The Spawn group: a category and an actor from the install's spawn list (tools/make_spawn_list.py), the count and
+// The Spawn group: a category and an actor from the spawner's list (spawn_list.c), the count and
 // distance (settings), the gear (for this session: the spawn-again key repeats the last spawn with its own),
 // then Spawn now, a row an actor name is typed into, and Take away.
 static const struct { const char *id; UiTextId name; } spawn_cats[] = {
     {"enemies", UI_MENU_SPAWN_CAT_ENEMIES}, {"weapons", UI_MENU_SPAWN_CAT_WEAPONS}, {"bows", UI_MENU_SPAWN_CAT_BOWS},
     {"shields", UI_MENU_SPAWN_CAT_SHIELDS}, {"food", UI_MENU_SPAWN_CAT_FOOD}, {"materials", UI_MENU_SPAWN_CAT_MATERIALS},
     {"zonai", UI_MENU_SPAWN_CAT_ZONAI}, {"animals", UI_MENU_SPAWN_CAT_ANIMALS}, {"armor", UI_MENU_SPAWN_CAT_ARMOR},
-    {"objects", UI_MENU_SPAWN_CAT_OBJECTS},
+    {"objects", UI_MENU_SPAWN_CAT_OBJECTS}, {"mods", UI_MENU_SPAWN_CAT_MODS},
 };
 
 static int spawn_cat_index(const char *id) {
@@ -159,8 +159,12 @@ static void spawn_rows(void) {
         opt_pick_text("##spawn_cat", menu_text(UI_MENU_SPAWN_CATEGORY), cat_names, nc, &cat,
                       menu_text(UI_MENU_SPAWN_CATEGORY_DESC));
         if (cat != was) item = 0;
+        // under the name: the actor, and the mod that adds it
+        static char note[340];
+        const char *mod = spawner_item_mod(cat, item);
+        snprintf(note, sizeof note, *mod ? "%s (%s)" : "%s", spawner_item_actor(cat, item), mod);
         opt_pick_text("##spawn_actor", menu_text(UI_MENU_SPAWN_ACTOR), spawner_item_names(cat), spawner_item_count(cat),
-                      &item, menu_text(UI_MENU_SPAWN_ACTOR_DESC), spawner_item_actor(cat, item));
+                      &item, menu_text(UI_MENU_SPAWN_ACTOR_DESC), note);
     }
     opt_number_entry("##spawn_count", "TOTK_SPAWN_COUNT", UI_MENU_SPAWN_COUNT, UI_MENU_SPAWN_COUNT_DESC, 1, 20,
                      cfg_int("TOTK_SPAWN_COUNT"));

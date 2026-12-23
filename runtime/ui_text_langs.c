@@ -1175,8 +1175,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Последнее: сначала загрузите сохранение, затем создайте %s",
     [UI_MENU_SPAWN_ST_REMOVED] = "Последнее: убрано акторов: %d",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Последнее: сейчас игра не может создать %s",
-    [UI_MENU_SPAWN_NO_LIST] = "Списка акторов нет: запустите установку ещё раз, чтобы создать его. Ввод имени "
-                              "актора всё равно работает.",
+    [UI_MENU_SPAWN_NO_LIST] = "Не удалось прочитать текст игры, поэтому списка нет. Ввод имени актора всё равно работает.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "Недоступно в этой версии игры",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Враги",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Оружие",
@@ -1188,6 +1187,7 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Животные и лошади",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Броня",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Предметы",
+    [UI_MENU_SPAWN_CAT_MODS] = "Другие акторы из модов",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Создать снова",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "Клавиша, которая ещё раз создаёт последнее, что было создано (Читы, Создание "
                                      "объектов).",
@@ -3443,8 +3443,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Último: carregue um jogo salvo antes de gerar %s",
     [UI_MENU_SPAWN_ST_REMOVED] = "Último: atores removidos: %d",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Último: o jogo não pode gerar %s agora",
-    [UI_MENU_SPAWN_NO_LIST] = "A lista de atores não existe: execute a instalação de novo para criá-la. Digitar "
-                              "nomes de atores continua funcionando.",
+    [UI_MENU_SPAWN_NO_LIST] = "Não foi possível ler o texto do jogo, por isso não há lista. Digitar nomes de atores continua funcionando.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "Não disponível nesta versão do jogo",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Inimigos",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Armas",
@@ -3456,6 +3455,7 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Animais e cavalos",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Armaduras",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Objetos",
+    [UI_MENU_SPAWN_CAT_MODS] = "Outros atores de mods",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Gerar de novo",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "A tecla que gera de novo a última configuração do gerador de atores (Cheats, "
                                      "Gerar).",
@@ -5782,8 +5782,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Zuletzt: Erst einen Spielstand laden, dann %s erzeugen",
     [UI_MENU_SPAWN_ST_REMOVED] = "Zuletzt: %d Akteure entfernt",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Zuletzt: Das Spiel kann %s gerade nicht erzeugen",
-    [UI_MENU_SPAWN_NO_LIST] = "Die Liste der Akteure fehlt: Führe das Setup erneut aus, um sie zu erstellen. "
-                              "Eingetippte Namen funktionieren trotzdem.",
+    [UI_MENU_SPAWN_NO_LIST] = "Der Text des Spiels konnte nicht gelesen werden, daher gibt es keine Liste. Eingetippte Namen funktionieren trotzdem.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "In dieser Spielversion nicht verfügbar",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Gegner",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Waffen",
@@ -5795,6 +5794,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Tiere und Pferde",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Rüstung",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Objekte",
+    [UI_MENU_SPAWN_CAT_MODS] = "Weitere Akteure aus Mods",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Erneut erzeugen",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "Die Taste, die das zuletzt Erzeugte noch einmal erzeugt (Cheats, Erzeugen).",
     [UI_MENU_SPAWN_AGAIN_PAD] = "Erneut erzeugen",
@@ -8252,8 +8252,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Dernier : chargez d'abord une sauvegarde, puis faites apparaître %s",
     [UI_MENU_SPAWN_ST_REMOVED] = "Dernier : acteurs retirés : %d",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Dernier : le jeu ne peut pas créer %s pour l'instant",
-    [UI_MENU_SPAWN_NO_LIST] = "La liste des acteurs est absente : relancez l'installation pour la créer. Les noms "
-                              "d'acteurs tapés fonctionnent quand même.",
+    [UI_MENU_SPAWN_NO_LIST] = "Le texte du jeu n'a pas pu être lu, il n'y a donc pas de liste. Les noms d'acteurs tapés fonctionnent quand même.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "Non disponible sur cette version du jeu",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Ennemis",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Armes",
@@ -8265,6 +8264,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Animaux et chevaux",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Armures",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Objets",
+    [UI_MENU_SPAWN_CAT_MODS] = "Autres acteurs des mods",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Faire réapparaître",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "La touche qui fait apparaître de nouveau la dernière création (Triches, "
                                      "Faire apparaître).",

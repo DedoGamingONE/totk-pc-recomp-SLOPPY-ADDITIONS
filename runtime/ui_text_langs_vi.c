@@ -1245,8 +1245,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Gần nhất: hãy tải một bản lưu trước, rồi tạo %s",
     [UI_MENU_SPAWN_ST_REMOVED] = "Gần nhất: đã xóa %d thực thể",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Gần nhất: hiện game không thể tạo %s",
-    [UI_MENU_SPAWN_NO_LIST] = "Thiếu danh sách thực thể: hãy chạy lại trình cài đặt để tạo. Nhập tên thực thể vẫn "
-                              "dùng được.",
+    [UI_MENU_SPAWN_NO_LIST] = "Không đọc được văn bản của game nên không có danh sách. Nhập tên thực thể vẫn dùng được.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "Không có trên phiên bản game này",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Kẻ địch",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Vũ khí",
@@ -1258,6 +1257,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Động vật và ngựa",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Giáp",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Đồ vật",
+    [UI_MENU_SPAWN_CAT_MODS] = "Thực thể khác từ mod",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Tạo lại",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "Phím tạo lại thứ được tạo gần nhất (Cheat, Tạo thực thể).",
     [UI_MENU_SPAWN_AGAIN_PAD] = "Tạo lại",
