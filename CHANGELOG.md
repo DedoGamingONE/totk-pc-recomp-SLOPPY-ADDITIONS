@@ -130,6 +130,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
   profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
   all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
+- **Exact time, faster days, climate and clouds** (*F1 › Game › Cheats*, World): pick the minute as well as the hour, let
+  a day last a half to a thirtieth of its length, give all of Hyrule one region's climate, and swap the pattern of the
+  clouds (`world_time_min`, `cheat_day_length`, `world_climate`, `world_clouds`). *Day length* 2x to 4x now lengthens
+  days by that much at any frame rate; at 60 fps they used to last half as long as shown.
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).

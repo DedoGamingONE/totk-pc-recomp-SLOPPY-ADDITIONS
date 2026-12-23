@@ -1524,12 +1524,10 @@ set native_attack_speed_1_5 TOTK_CHEAT_ATTACK_SPEED_1_5 0
 site native_attack_speed_1_5 main 62e868 1e210800 1e2f1000 # attack time step -> 1.5
 set native_attack_speed_2 TOTK_CHEAT_ATTACK_SPEED_2 0
 site native_attack_speed_2 main 62e868 1e210800 1e201000   # -> 2.0
-set native_day_length_2 TOTK_CHEAT_DAY_LENGTH_2 0
-site native_day_length_2 main b3920c bd403e68 1e2e1008     # clock scale -> 1.0 (2x longer days)
-set native_day_length_3 TOTK_CHEAT_DAY_LENGTH_3 0
-site native_day_length_3 main b3920c bd403e68 1e2c1008     # clock scale -> 0.5 (3x longer days)
-set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
-site native_day_length_4 main b3920c bd403e68 1e2a1008     # clock scale -> 0.25 (4x longer days)
+# The step is [x19, #0x3c], twice the 30 Hz frame ratio: 2 a frame at 30 fps, 1 at 60 fps. It is multiplied by the
+# float at +0x100 of the patch page (native_cheats.c choice_switch_to: 1/4 for days 4x as long, 30 for 1/30).
+set native_day_length TOTK_CHEAT_DAY_LENGTH_SET 0
+site native_day_length main b3920c bd403e68 bd403e68 @page:x9 bd410121 1e210908   # ldr s8, [x19, #0x3c]; ldr s1, [page, #0x100]; fmul s8, s8, s1
 
 # The port's own Descend (runtime/descend.c, setting DESCEND_OWN, in development): the A prompt's two message checks
 # call page+0xc00 / page+0xc10 after the lookup, which put "Descend" in place of Ascend's text while Ascend aims down
@@ -1626,7 +1624,7 @@ site mapview main 1aac6f4 2d400d02 @page:x8 bd409902 bd40a103 90016108 91078108 
 # World time hold (runtime/world_env.c, the Cheats tab's World group "Time of day"): the clock step's load at the Time
 # stop cheat's site becomes `fmov s8, wzr`, so the world clock advances by exactly zero while an hour is held. The
 # cheat's `nop` leaves s8 as the caller had it. The runtime switches the set; it is off by default and sits at the end
-# of the table, so the sets before it keep their numbers. While it is on, world_env.c switches the Day length sets
+# of the table, so the sets before it keep their numbers. While it is on, world_env.c switches the Day length set
 # (earlier in the file, so they would win the site) off and back afterwards.
 set world_time_hold TOTK_WORLD_TIME_HOLD 0
 site world_time_hold main b3920c bd403e68 1e2703e8   # ldr s8, [x19, #0x3c] -> fmov s8, wzr: the clock steps by zero

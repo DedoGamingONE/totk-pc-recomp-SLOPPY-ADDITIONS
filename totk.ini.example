@@ -1380,15 +1380,24 @@
 # cheat_shield_surf = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
-# Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
+# Day length: 0 normal, 2, 3 or 4 times longer days, or 1/2, 1/5, 1/10, 1/30 of a day's length for a faster clock
+# (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
 # cheat_day_length = 0
 #
 # World (the top of the Cheats tab; runtime/world_env.c). Time of day: game (the clock runs), hold (the clock stops
 # where it is) or an hour 0-23, set once and held. Weather: game (the game's forecast) or clear, cloudy, rain,
 # heavy_rain, snow, heavy_snow, thunderstorm, thunder_rain, sunshower, held until set back to game. Blood Moon sky:
 # 0-100 % of the Blood Moon's red sky palette; only the look, the Blood Moon itself does not start. 1.2.1 and 1.4.3.
+# world_time_min: the minutes past the hour of world_time (0-59). Climate: game (each area its own) or one region's for
+# the whole world, its temperature, wind and sky with it: hyrule_field, north_hyrule, hebra, tabanta, snowfield,
+# gerudo_desert, gerudo_highlands, gerudo_snow, eldin, death_mountain, akkala, lanayru, hateno, faron, south_necluda,
+# lost_woods, korok_forest, sky_islands, hebra_sky, gerudo_sky, depths. Cloud pattern: 0 the game's own, 1-20
+# another one.
 # world_time = game
+# world_time_min = 0
 # world_weather = game
+# world_climate = game
+# world_clouds = 0
 # world_blood_sky = 0
 #
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
