@@ -66,13 +66,9 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static uint64_t heap_size, alias_bytes;
 static int pool_explicit, pool_capped;   // TOTK_APP_POOL set; cap_pool has run
 
-// What the texture heap extra (resolution.c res_tex_heap_extra_bytes) adds to the pool and the heap region: twice the
-// extra. The HeapDef grows TextureHeap and its parent ゲームグラフィックス by it, and with the pool grown once the game
-// ran out of its heap's unnamed rest while it made its heaps (lifted main+0x1188650 writes through a null block):
-// on 1.2.1 at 3840x2160, shadow map 3072, grass range 400 %, an extra of 800 MB ran and 1024 MB died; at 1920x1080 1024
-// ran and 2048 died. With the pool grown by one and a half times the extra, both 1024 at 4K and 2048 at 1080p ran.
-// In a build with a plugin the port does not hold (plugins_heap_known) the extra counts once, as before.
-static uint64_t tex_pool_bytes(void) { return res_tex_heap_extra_bytes() * (plugins_heap_known() ? 2 : 1); }
+// What the texture heap extra (tex_heap_extra_mb, a mod's HeapDef) adds to the pool and the heap region: exactly what the
+// grown heaps take (resolution.c res_tex_heap_pool_bytes).
+static uint64_t tex_pool_bytes(void) { return res_tex_heap_pool_bytes(); }
 static uint8_t *alias_pages;        // 1 per mapped 4 KiB page of the alias region
 typedef struct { uint64_t dst, src, size; } StackMap;
 static StackMap stack_maps[MAX_STACK_MAPS];
