@@ -300,6 +300,25 @@ Paints the finished 3D picture (`runtime/vk_post.c`, `watercolor.comp`): detail 
 - Same place in the frame as the sharpening, and before it, so sharpening on top gives crisper strokes.
 - **Cost:** 4.3 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Watercolor* row).
 
+### Depth effects
+
+One compute pass on the finished 3D picture before the HUD (`runtime/vk_post.c`, `depth_fx.comp`), after the tonemap and
+the colour grade, so a colour set here reaches the screen as set, in SDR and HDR.
+
+- **Color only in focus** (`depth_color` 0 to 100): full colour within `depth_color_range` metres of the focus, greyed
+  out past it over `depth_color_blend` metres (0 = a hard edge) and darkened by `depth_color_darken`.
+- **Distance fog** (`depth_fog` 0 to 100, `depth_fog_color` "#RRGGBB"): from `depth_fog_start` to `depth_fog_end`
+  metres. `depth_fog_cutoff = 1` covers everything past the start at once: a green screen. `depth_fog_focus = 1` counts
+  from the focus, so the cutoff stays behind what is in focus. *Set up a green screen* sets all of it.
+- **The focus** is the depth of field's (`dof_focus_mode`, `dof_focus_dist`, the Camera page): the middle of the
+  picture, a set distance, or Link while the free camera flies. It works while the depth of field is off.
+- **Depth view** (`depth_view`): `distance` shows near as white and far as black (logarithmic, 1 m to 10 km); `ranges`
+  tints the kept range green and what the fog reaches red.
+- **With an upscaler** that has already run, the picture is steady while the depth carries the frame's jitter: the
+  shares are worked out at the four depth pixels around the right place and blended, so edges do not shake.
+- **Cost:** 0.11 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Depth Effects* row).
+- **Caveats:** water, glass and particles write no depth, so they take the share of what lies behind them.
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -651,6 +670,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Depth effects | `depth_color` `depth_color_range` `depth_color_blend` `depth_color_darken` `depth_fog` `depth_fog_start` `depth_fog_end` `depth_fog_cutoff` `depth_fog_focus` `depth_fog_color` `depth_view` |
 | Watercolor | `watercolor` `watercolor_edges` |
 | Sharpening | `scene_sharpen` |
 | Compare without effects | `effects_bypass_key` `effects_bypass_pad` |

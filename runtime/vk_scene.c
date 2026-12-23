@@ -103,6 +103,16 @@ int vk_scene_world_picture(uint32_t w, uint32_t h) {
            (__atomic_load_n(&S.gbuf_this_frame, __ATOMIC_ACQUIRE) && w && w == out[0] && h == out[1]);
 }
 
+int vk_scene_linear_depth(VkExecTarget *depth, float *znear, float *zfar) {
+    if (!S.cam.valid || !S.depth.tex) return 0;
+    *depth = S.depth;
+    // the plan may have kept it a submission ago: the image the texture has now
+    if (!(depth->img = vk_texture_get(depth->tex))) return 0;
+    depth->image = depth->img->image;
+    *znear = vk_depth_near(S.cam.znear), *zfar = S.cam.zfar;
+    return 1;
+}
+
 void vk_scene_present(void) { __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE); }
 
 // The tonemap mark's draw hook (vk_pass.c): the game's tonemap draw ends the scene (vk_scene_mark_tonemap_done).
@@ -372,9 +382,9 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         }
         if (is_composite(ex)) {
             S.lit = 0;
-            // Motion blur needs the camera the plan below keeps, so it asks for that plan too
+            // Motion blur and the depth effects need the camera the plan below keeps, so they ask for that plan too
             S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
-                         (vk_scene_any_fx_active() || vk_mblur_wanted()));
+                         (vk_scene_any_fx_active() || vk_mblur_wanted() || vk_post_depth_wanted()));
             S.late_c4 = S.depth.image != VK_NULL_HANDLE && vk_scene_any_late_active() ? S.c4 : 0;
             // Ray-traced sun shadows in the sunlight term and sky visibility in the ambient light (vk_hwrt.c
             // vk_hwrt_sunlight): traced now, between the half-size lighting pass and this composite, which reads
@@ -416,7 +426,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     S.pending = 0;
     int ok = fill_job(j);
     S.cam_done = 0;   // the frame's last job: the next one takes a new camera even without a G-buffer pass
-    return ok && vk_scene_any_fx_active();   // asked for by the motion blur alone: the camera is kept, no job is due
+    return ok && vk_scene_any_fx_active();   // asked for by the motion blur or the depth effects alone: the camera is kept, no job is due
 }
 
 // The frame's camera, taken once a frame at its first job, so that the copy of the frame before stays that frame's

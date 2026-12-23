@@ -2681,6 +2681,47 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WATERCOLOR_EDGES] = "Edge sharpness",
     [UI_MENU_WATERCOLOR_EDGES_DESC] = "How hard the edges of the brush strokes are: low blends them softly, "
         "high leaves clear edges between patches of color.",
+    [UI_MENU_DOCK_GRP_DEPTH] = "Depth",
+    [UI_MENU_DEPTH_COLOR] = "Color only in focus",
+    [UI_MENU_DEPTH_COLOR_DESC] = "Keeps color around the focus distance and turns everything nearer and "
+        "farther black and white. The focus is the one of Depth of field (Camera page: middle of the picture, "
+        "a set distance or Link), also while Depth of field is off. The number is how gray the rest gets; 0 = "
+        "off.",
+    [UI_MENU_DEPTH_COLOR_RANGE] = "Kept range",
+    [UI_MENU_DEPTH_COLOR_RANGE_DESC] = "How many meters in front of and behind the focus keep their full "
+        "color.",
+    [UI_MENU_DEPTH_COLOR_BLEND] = "Soft edge",
+    [UI_MENU_DEPTH_COLOR_BLEND_DESC] = "Over how many meters color fades out past the kept range. 0 = a hard "
+        "edge.",
+    [UI_MENU_DEPTH_COLOR_DARKEN] = "Darken the rest",
+    [UI_MENU_DEPTH_COLOR_DARKEN_DESC] = "Also darkens what lost its color. 100 % makes it black.",
+    [UI_MENU_DEPTH_FOG] = "Distance fog",
+    [UI_MENU_DEPTH_FOG_DESC] = "Covers the picture with one color from a distance on, more with every meter. "
+        "For a green screen turn on Hard cutoff and set 100 %. This is drawn over the finished picture and is "
+        "not the game's own fog, which has its own slider under Sky and weather. 0 = off.",
+    [UI_MENU_DEPTH_FOG_START] = "Fog starts at",
+    [UI_MENU_DEPTH_FOG_START_DESC] = "The distance from the camera, in meters, where the fog begins or the "
+        "hard cutoff lies.",
+    [UI_MENU_DEPTH_FOG_END] = "Full fog at",
+    [UI_MENU_DEPTH_FOG_END_DESC] = "The distance, in meters, where the fog is at its strongest. Hard cutoff "
+        "does not use it.",
+    [UI_MENU_DEPTH_FOG_CUTOFF] = "Hard cutoff",
+    [UI_MENU_DEPTH_FOG_CUTOFF_DESC] = "Everything past the start gets the fog's full strength at once, with "
+        "nothing in between: a green screen to cut out Link or an object later.",
+    [UI_MENU_DEPTH_FOG_FOCUS] = "Count from the focus",
+    [UI_MENU_DEPTH_FOG_FOCUS_DESC] = "Fog starts at and Full fog at count from the focus distance instead of "
+        "the camera, so the cutoff stays behind what is in focus while the camera or Link moves.",
+    [UI_MENU_DEPTH_FOG_COLOR] = "Fog color",
+    [UI_MENU_DEPTH_FOG_COLOR_DESC] = "The color of the distance fog and of the hard cutoff. Type six digits, "
+        "for example 00B140 for a common chroma key green.",
+    [UI_MENU_DEPTH_FOG_GREEN] = "Set up a green screen",
+    [UI_MENU_DEPTH_FOG_GREEN_DESC] = "Sets Distance fog to 100 %, Hard cutoff on, counting from the focus "
+        "with a start of 2 m, and the color to key green.",
+    [UI_MENU_DEPTH_VIEW] = "Depth view",
+    [UI_MENU_DEPTH_VIEW_DESC] = "Helps to set the distances. Distances: near is white, far is black. Ranges: "
+        "green is where color is kept, red is where the fog reaches. Turn it off when you are done.",
+    [UI_MENU_DEPTH_VIEW_DISTANCE] = "Distances",
+    [UI_MENU_DEPTH_VIEW_RANGES] = "Ranges",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

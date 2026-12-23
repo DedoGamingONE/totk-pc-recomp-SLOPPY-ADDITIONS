@@ -1678,6 +1678,39 @@ static void rows_picture(void) {
     opt_slider("TOTK_WATERCOLOR", UI_MENU_WATERCOLOR, 0, 16, UI_MENU_WATERCOLOR_DESC, 1, "%.0f px");
     if (cfg_double("TOTK_WATERCOLOR") > 0)
         opt_slider("TOTK_WATERCOLOR_EDGES", UI_MENU_WATERCOLOR_EDGES, 0, 100, UI_MENU_WATERCOLOR_EDGES_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_DEPTH_COLOR", UI_MENU_DEPTH_COLOR, 0, 100, UI_MENU_DEPTH_COLOR_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_DEPTH_COLOR") > 0) {
+        opt_slider("TOTK_DEPTH_COLOR_RANGE", UI_MENU_DEPTH_COLOR_RANGE, 0, 100, UI_MENU_DEPTH_COLOR_RANGE_DESC, 0.5f, "%.1f m");
+        opt_slider("TOTK_DEPTH_COLOR_BLEND", UI_MENU_DEPTH_COLOR_BLEND, 0, 100, UI_MENU_DEPTH_COLOR_BLEND_DESC, 0.5f, "%.1f m");
+        opt_slider("TOTK_DEPTH_COLOR_DARKEN", UI_MENU_DEPTH_COLOR_DARKEN, 0, 100, UI_MENU_DEPTH_COLOR_DARKEN_DESC, 5, "%.0f %%");
+    }
+    opt_slider("TOTK_DEPTH_FOG", UI_MENU_DEPTH_FOG, 0, 100, UI_MENU_DEPTH_FOG_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_DEPTH_FOG") > 0) {
+        opt_slider("TOTK_DEPTH_FOG_START", UI_MENU_DEPTH_FOG_START, 0, 500, UI_MENU_DEPTH_FOG_START_DESC, 0.5f, "%.1f m");
+        opt_slider("TOTK_DEPTH_FOG_END", UI_MENU_DEPTH_FOG_END, 0, 2000, UI_MENU_DEPTH_FOG_END_DESC, 5, "%.0f m");
+        opt_toggle("TOTK_DEPTH_FOG_CUTOFF", UI_MENU_DEPTH_FOG_CUTOFF, UI_MENU_DEPTH_FOG_CUTOFF_DESC);
+        opt_toggle("TOTK_DEPTH_FOG_FOCUS", UI_MENU_DEPTH_FOG_FOCUS, UI_MENU_DEPTH_FOG_FOCUS_DESC);
+        const char *fc = cfg_value("TOTK_DEPTH_FOG_COLOR");
+        char hex[16];
+        if (opt_color_row("##depth_fog_color", UI_MENU_DEPTH_FOG_COLOR, UI_MENU_DEPTH_FOG_COLOR_DESC,
+                          (ImU32)strtoul(*fc == '#' ? fc + 1 : fc, nullptr, 16), hex, sizeof hex)) {
+            uint32_t v;
+            if (menu_palette_parse_one(hex, &v)) {
+                snprintf(hex, sizeof hex, "#%06X", v & 0xFFFFFFu);
+                cfg_set("TOTK_DEPTH_FOG_COLOR", hex);
+                opt_save_soon();
+            }
+        }
+    }
+    if (opt_button("##depth_fog_green", UI_MENU_DEPTH_FOG_GREEN, UI_MENU_DEPTH_FOG_GREEN_DESC)) {
+        static const char *const set[][2] = {{"TOTK_DEPTH_FOG", "100"},     {"TOTK_DEPTH_FOG_CUTOFF", "1"},
+                                             {"TOTK_DEPTH_FOG_FOCUS", "1"}, {"TOTK_DEPTH_FOG_START", "2"},
+                                             {"TOTK_DEPTH_FOG_COLOR", "#00B140"}};
+        for (const auto &kv : set) cfg_set(kv[0], kv[1]);
+        opt_save_soon();
+    }
+    static const UiTextId depth_views[] = {UI_MENU_GTAO_OFF, UI_MENU_DEPTH_VIEW_DISTANCE, UI_MENU_DEPTH_VIEW_RANGES};
+    opt_choice("TOTK_DEPTH_VIEW", UI_MENU_DEPTH_VIEW, depth_views, 3, UI_MENU_DEPTH_VIEW_DESC);
 }
 
 // Lighting: what decides how shadows, ambient light, reflections and rays are worked out. These rows used to end the

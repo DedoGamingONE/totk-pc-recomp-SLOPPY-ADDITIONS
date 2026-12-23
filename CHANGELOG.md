@@ -160,6 +160,10 @@ The latest setup includes the features below. Each dated entry records what chan
   100 %) sharpens the 3D picture before the HUD, at native resolution and with DLSS, FSR or TAA, in SDR and HDR.
 - **Watercolor look (off by default):** Graphics → Effects → *Watercolor* (`watercolor`, the brush size, and
   `watercolor_edges`, how hard the strokes' edges are) paints the 3D picture and leaves the HUD as it is.
+- **Depth effects (off by default):** Graphics → Effects → Depth. *Color only in focus* (`depth_color`) greys and darkens
+  everything outside a range around the focus. *Distance fog* (`depth_fog`) lays a colour over the far picture; with
+  *Hard cutoff* it is a green screen, and *Set up a green screen* sets it all with one press. *Depth view* shows the
+  distances while you tune. The focus is the one the depth of field uses: the middle of the picture, a distance or Link.
 
 ## 1.8.0 — 2026-12-23
 

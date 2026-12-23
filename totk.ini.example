@@ -673,6 +673,23 @@
 # setting says how hard the strokes' edges are, in percent.
 # watercolor = 0
 # watercolor_edges = 50
+# Depth effects (Effects page, live). Colour is kept within depth_color_range metres of the focus and greyed out by
+# depth_color percent past it, over depth_color_blend metres, and darkened by depth_color_darken percent. The focus is
+# the depth of field's (dof_focus_mode, dof_focus_dist), also while that is off.
+# depth_color = 0
+# depth_color_range = 5
+# depth_color_blend = 5
+# depth_color_darken = 0
+# A colour over the finished picture from depth_fog_start to depth_fog_end metres. depth_fog_cutoff = 1 covers
+# everything past the start at once (a green screen: depth_fog = 100, depth_fog_color = "#00B140");
+# depth_fog_focus = 1 counts the metres from the focus instead of the camera.
+# depth_fog = 0
+# depth_fog_start = 20
+# depth_fog_end = 200
+# depth_fog_cutoff = 0
+# depth_fog_focus = 0
+# depth_fog_color = "#B8C4D0"
+# depth_view = off                   # distance (near white, far black) or ranges (green kept, red fogged), for tuning
 # Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
 # it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
 # hide_lens_flare = 0
