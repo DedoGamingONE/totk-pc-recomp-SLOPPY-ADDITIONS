@@ -708,16 +708,12 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_TP_FAILED] = "Không nhập được gói do %s",
     [UI_MENU_TP_INSTALLED_GROUP] = "Gói đã cài",
     [UI_MENU_TP_NONE] = "Không tìm thấy gói nào. Gói cần có kết cấu TexToGo và bảng tăng bộ nhớ kết cấu.",
-    [UI_MENU_TP_PACK_DESC] = "Gói yêu cầu thêm bộ nhớ kết cấu ở mức %llu MiB. Trò chơi có thể dùng thêm tới gấp đôi mức đó. "
-                             "Các mod khác được ưu tiên. Thay đổi có hiệu lực khi khởi động lại. Xem thứ tự và xung "
-                             "đột ở thẻ Mod.",
+    [UI_MENU_TP_PACK_DESC] = "Gói yêu cầu thêm bộ nhớ kết cấu ở mức %llu MiB. Bộ nhớ của trò chơi tăng thêm đúng mức đó, với ZGW thì nhiều hơn một chút. Các mod khác được ưu tiên. Thay đổi có hiệu lực khi khởi động lại. Xem thứ tự và xung đột ở thẻ Mod.",
     [UI_MENU_TP_OVERRIDDEN] = "Các mod khác đã sử dụng %u tệp của gói này khi khởi động: các tệp của một mod thông thường sẽ được ưu tiên hơn các tệp của một gói họa tiết, bất kể thứ tự tải. A hoặc nhấp chuột sẽ mở gói trong Mods, từ đó bạn có thể xem tên các mod đã sử dụng các tệp đó.",
     [UI_MENU_TP_MEMORY_GROUP] = "Bộ nhớ",
     [UI_MENU_TP_HEAP] = "Bộ nhớ kết cấu bổ sung",
-    [UI_MENU_TP_HEAP_DESC] = "Giá trị 0 dùng mức tăng lớn nhất mà các gói đang bật yêu cầu. Tăng giá trị để dành thêm "
-                             "chỗ. Trò chơi có thể dùng thêm tới gấp đôi lượng bộ nhớ này.",
-    [UI_MENU_TP_MEMORY_NOTE] = "Gói 4K cần thêm khoảng 7 GB RAM và nhiều bộ nhớ video hơn. Nén giúp giảm bộ nhớ video "
-                               "dùng cho kết cấu xuống còn một phần tư.",
+    [UI_MENU_TP_HEAP_DESC] = "Giá trị 0 dùng mức tăng lớn nhất mà các gói đang bật yêu cầu. Tăng giá trị để dành thêm chỗ. Trò chơi chiếm thêm chừng đó RAM, với ZGW thì nhiều hơn một chút, kể cả khi kết cấu không dùng hết.",
+    [UI_MENU_TP_MEMORY_NOTE] = "Gói 4K cần thêm khoảng 6 GB RAM và nhiều bộ nhớ video hơn. Nén giúp giảm bộ nhớ video dùng cho kết cấu xuống còn một phần tư.",
     [UI_MENU_DREAM_HOME] = "Nhà mơ ước lớn hơn",
     [UI_MENU_DREAM_HOME_DESC] = "Cho phép 128 phòng và 99 phòng mỗi loại với hầu hết các loại. Cần khởi động lại. Hãy sao lưu dữ liệu trước và giữ tùy chọn này bật cho nhà đã mở rộng.",
     [UI_MENU_QOL_ULTRAHAND] = "Bộ phận Ultrahand không giới hạn",
@@ -940,6 +936,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_QUICK_TRAVEL_DESC] = "Rút ngắn hoạt ảnh dịch chuyển: Link rời đi và đến nơi mỗi lần trong khoảng một giây thay vì khoảng năm giây. Thời gian tải ở giữa vẫn như cũ.",
     [UI_MENU_MAP_TRAVEL] = "Dịch chuyển đến tem bản đồ",
     [UI_MENU_MAP_TRAVEL_DESC] = "Trên bản đồ, giữ nhấn cần trái (Left Ctrl) và nhấn A trên một tem hoặc ghim để dịch chuyển đến đó như đến một đền thờ. Link được đặt xuống mặt đất bên dưới: đỉnh một hòn đảo trên trời, mặt đất hoặc đáy Vực sâu, theo lớp bản đồ. Chỉ nhấn A vẫn mở menu tem. Phiên bản game 1.2.1.",
+    [UI_MENU_TP_HEAP_USE] = "Kết cấu hiện dùng %llu trong %llu MiB bộ nhớ kết cấu. Mức cao nhất từ khi khởi động: %llu MiB.",
     [UI_MENU_TP_HEAP_OK] = "Ở lần khởi động này, bộ nhớ kết cấu đã nhận đủ %llu MiB yêu cầu.",
     [UI_MENU_TP_HEAP_SHORT] = "Ở lần khởi động này, bộ nhớ kết cấu nhận được %llu trên %llu MiB yêu cầu: thiếu %llu MiB. Kết cấu không vừa khiến trò chơi bắt đầu Trăng Máu hết lần này đến lần khác.",
     [UI_MENU_TP_SHORT_BUDGET] = "Độ phân giải, bản đồ bóng và tầm cỏ không còn chỗ. Hãy giảm một trong số đó rồi khởi động lại.",

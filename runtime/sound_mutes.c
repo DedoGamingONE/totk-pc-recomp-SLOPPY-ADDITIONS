@@ -1,8 +1,9 @@
-// Five sound mutes (Sound tab): the item pickup chime, the cue when Link starts talking to someone, the cue of the
+// Seven sound mutes (Sound tab): the item pickup chime, the cue when Link starts talking to someone, the cue of the
 // other A-button actions (open a door, examine, sit, take, ...), the cue when an item cannot be picked up because the
-// pouch is full, and the dialogue clicks (the next line, choosing a reply). Each one is its own switch, off by default;
-// a change takes effect at the next start. The same file holds the item sparkle switch (TOTK_HIDE_ITEM_SPARKLE, item_sparkle_patch below), an edit of the
-// effect-link table (ELink2/elink2.Product.*.belnk.zs) served the same way.
+// pouch is full, the dialogue clicks (the next line, choosing a reply), the sounds of hearts filling up and the sounds
+// of hearts breaking. Each one is its own switch, off by default; a change takes effect at the next start. The same
+// file holds the item sparkle switch (TOTK_HIDE_ITEM_SPARKLE, item_sparkle_patch below), an edit of the effect-link
+// table (ELink2/elink2.Product.*.belnk.zs) served the same way.
 //
 // The game decides these cues in its sound-link table (SLink2/slink2.Product.*.bslnk.zs, an XLNK file), not in code:
 //   - UI_GlobalSound: PickUp_Default, PickUp_KeySmall and PickUp_Weapon play SYS_ItemGet_Common (the pickup chime;
@@ -13,7 +14,13 @@
 //   - UI_Pouch_00: the action window's text-in plays Sys_Do_Invalid, the refusal when the pouch is full; UI_SimpleInfo_00
 //     plays it with the small message for a full weapon, bow or shield pouch;
 //   - UI_MessageDialog_00 (the dialogue mute): A to go on plays Sys_Talk_Next, and choosing a reply is a switch on an
-//     enum whose Normal and Cancel cases play Sys_Do_Start and Sys_Talk_End.
+//     enum whose Normal and Cancel cases play Sys_Do_Start and Sys_Talk_End;
+//   - UI_GlobalSound's mc_Heart* and mc_ExtraHeartUp and UI_PlayerStatus_00 (the heart refill mute): SE_S_HP_GAUGE_UP
+//     as the hearts fill, Sys_ExtraHeartUp_01 for the yellow ones, Sys_HeartRecovery_00 and
+//     Sys_HeartContainer_Recovery_Full for broken hearts coming back;
+//   - UI_PlayerStatus_00 (the heart loss mute): UI_PlayerStatus_HeartDecrease_00 and UI_PlayerStatus_HardHeartBreak_00,
+//     hearts broken by gloom. An ordinary hit has no sound of its own on the heart gauge. The low-health alarm
+//     (Sys_HeartAlert_*) and a changed number of heart containers (Sys_HeartMax_*) are left alone.
 // A door's own sound and Link putting an item away are other entries and stay.
 //
 // The game unpacks that table with zstd's streaming decoder, which the port does not intercept, so the mutes are
@@ -23,7 +30,9 @@
 //   - a call inside a switch: its condition (an offset into the condition table) points at a condition that never
 //     holds, an integer "equals" whose value no command or flag takes, so the switch skips it;
 //   - a call on its own: its Volume parameter (a direct-value index) points at a direct value of 0.0. All of these
-//     calls have a Volume and a parameter set of their own (checked here: a shared set is left alone).
+//     calls have a parameter set of their own (checked here: a shared set is left alone);
+//   - a heart call without a Volume: its RuntimeAssetName names DummyBlank, the silent sound the game itself gives
+//     thousands of calls.
 //
 // File layout (the 64-bit XLNK layout, version 0x21 and later), as tools/slink_probe.py reads it for checking:
 //   0x30 number of direct values, 0x20 local-property names (the direct values follow them and the enum names),
@@ -263,6 +272,37 @@ static void silence(const Buf *b, const Layout *L, uint8_t *data, int64_t user, 
     }
 }
 
+// The RuntimeAssetName word of the game's own silent sound, taken from any call that plays it; NONE32 without one.
+static uint32_t blank_asset(const Buf *b, const Layout *L) {
+    static Call calls[4096];
+    for (uint32_t u = 0; u < L->nusers; u++) {
+        uint64_t at = rd64(b, L->user_offsets + u * 8ull);
+        if (!in(b, at, 0x38)) continue;
+        int n = user_calls(b, L, at, calls, 4096);
+        for (int i = 0; i < n; i++) {
+            const char *a = call_asset(b, L, &calls[i]);
+            if (a && !strcmp(a, "DummyBlank")) return rd32(b, param_word(b, L, calls[i].set, L->asset_name_bit));
+        }
+    }
+    return NONE32;
+}
+
+// Every call of `user` that plays `asset`, whatever its key: the Volume to 0.0, or the silent sound when it has none.
+static void silence_asset(const Buf *b, const Layout *L, uint8_t *data, int64_t user, const char *asset, uint32_t zero,
+                          uint32_t blank, int mute, const unsigned char *on, int *counts) {
+    static Call calls[4096];
+    if (user < 0) return;
+    int n = user_calls(b, L, (uint64_t)user, calls, 4096);
+    for (int i = 0; i < n; i++) {
+        const char *a = call_asset(b, L, &calls[i]);
+        if (!a || strcmp(a, asset) || !set_is_own(b, L, calls[i].set)) continue;
+        uint64_t w = param_word(b, L, calls[i].set, L->volume_bit);
+        if (w && zero != NONE32) add_site(data, w, zero, mute, on, counts);
+        else if (!w && blank != NONE32)
+            add_site(data, param_word(b, L, calls[i].set, L->asset_name_bit), blank, mute, on, counts);
+    }
+}
+
 int sound_mutes_patch(uint8_t *data, size_t size, const unsigned char on[SOUND_MUTE_COUNT],
                       int counts[SOUND_MUTE_COUNT]) {
     Buf b = {data, size};
@@ -315,6 +355,23 @@ int sound_mutes_patch(uint8_t *data, size_t size, const unsigned char on[SOUND_M
                 add_site(data, calls[i].at + 0x28, never_enum, SOUND_MUTE_DIALOGUE, on, counts);
         }
     }
+    // The hearts: filling up (red, yellow, and broken ones coming back) and breaking.
+    static const struct {
+        const char *user, *asset;
+        int mute;
+    } hearts[] = {
+        {"UI_GlobalSound", "SE_S_HP_GAUGE_UP", SOUND_MUTE_HEART_REFILL},
+        {"UI_GlobalSound", "Sys_ExtraHeartUp_01", SOUND_MUTE_HEART_REFILL},
+        {"UI_GlobalSound", "Sys_HeartRecovery_00", SOUND_MUTE_HEART_REFILL},
+        {"UI_GlobalSound", "Sys_HeartContainer_Recovery_Full", SOUND_MUTE_HEART_REFILL},
+        {"UI_PlayerStatus_00", "Sys_HeartRecovery_00", SOUND_MUTE_HEART_REFILL},
+        {"UI_PlayerStatus_00", "UI_PlayerStatus_HeartDecrease_00", SOUND_MUTE_HEART_LOSS},
+        {"UI_PlayerStatus_00", "UI_PlayerStatus_HardHeartBreak_00", SOUND_MUTE_HEART_LOSS},
+    };
+    uint32_t blank = blank_asset(&b, &L);
+    for (size_t i = 0; i < sizeof hearts / sizeof *hearts; i++)
+        silence_asset(&b, &L, data, user_at(&b, &L, hearts[i].user), hearts[i].asset, zero, blank, hearts[i].mute, on,
+                      counts);
     int found = 0;
     for (int m = 0; m < SOUND_MUTE_COUNT; m++) found += counts[m];
     return found;
@@ -374,6 +431,8 @@ static const char *const setting[SOUND_MUTE_COUNT] = {
     [SOUND_MUTE_ACTION] = "TOTK_MUTE_ACTION_CUE",
     [SOUND_MUTE_POUCH_FULL] = "TOTK_MUTE_POUCH_FULL_CUE",
     [SOUND_MUTE_DIALOGUE] = "TOTK_MUTE_DIALOGUE_CUE",
+    [SOUND_MUTE_HEART_REFILL] = "TOTK_MUTE_HEART_REFILL",
+    [SOUND_MUTE_HEART_LOSS] = "TOTK_MUTE_HEART_LOSS",
 };
 
 // Unpacks the served file in[0..n) with the named dictionary of Pack/ZsDic.pack.zs, runs patch on it and packs it
@@ -440,8 +499,10 @@ static int mute_patch(uint8_t *raw, size_t size, void *ctx) {
         if (m->on[i] && !counts[i]) rt_log("sound mutes: %s finds nothing to mute in this game version's table", setting[i]);
     const unsigned char *on = m->on;
     rt_log("sound mutes: pickup chime %s (%d calls), talk cue %s (%d), action cue %s (%d), pouch-full cue %s (%d), "
-           "dialogue cues %s (%d)", on[0] ? "muted" : "on", counts[0], on[1] ? "muted" : "on", counts[1],
-           on[2] ? "muted" : "on", counts[2], on[3] ? "muted" : "on", counts[3], on[4] ? "muted" : "on", counts[4]);
+           "dialogue cues %s (%d), heart refill %s (%d), heart loss %s (%d)",
+           on[0] ? "muted" : "on", counts[0], on[1] ? "muted" : "on", counts[1], on[2] ? "muted" : "on", counts[2],
+           on[3] ? "muted" : "on", counts[3], on[4] ? "muted" : "on", counts[4], on[5] ? "muted" : "on", counts[5],
+           on[6] ? "muted" : "on", counts[6]);
     return 1;
 }
 

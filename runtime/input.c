@@ -1113,6 +1113,36 @@ static int freecam_warp_key(void) {
     return key;
 }
 
+// TOTK_FREECAM_SLOW_PAD (live): the button or combo that slows the flying free camera down while it is held (freecam.c
+// SLOW_MUL), "lstick" by default: the left stick's click does nothing else in flight, and both sticks stay in reach.
+// None for no button. Under lock.
+static uint32_t freecam_slow_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_SLOW_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_FREECAM_SLOW_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_FREECAM_SLOW_KEY (live): the key that does the same, "lshift" by default (B in play, which does nothing in
+// flight). None for no key. Under lock.
+static int freecam_slow_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_SLOW_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_FREECAM_SLOW_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_SCREENSHOT_PAD (live): the combo that takes a screenshot, buttons by position joined with '+' as the free
 // camera's combo is (guide/home counts), "guide" by default; none, no combo. Under lock.
 static uint32_t screenshot_pad_mask(void) {
@@ -1478,8 +1508,13 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         if (*b >> B_RIGHT & 1) roll += 1.0f;
         if (*b >> B_UP & 1) fov -= 1.0f;
         if (*b >> B_DOWN & 1) fov += 1.0f;
+        // Held, not pressed: the slow button or key scales the whole flight for as long as it is down
+        uint32_t smask = freecam_slow_pad_mask();
+        int skey = freecam_slow_key();
+        int slow = (smask && pad_combo_down(smask, layout) == smask) ||
+                   (skey != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(skey));
         FreecamPad fp = {sl[0] / (float)STICK_MAX, sl[1] / (float)STICK_MAX, sr[0] / (float)STICK_MAX,
-                         sr[1] / (float)STICK_MAX, lt, rt, roll, fov};
+                         sr[1] / (float)STICK_MAX, lt, rt, roll, fov, slow};
         freecam_pad(&fp);
         freecam_photo_gate(*b, 1);
         for (int k = 0; k < 2; k++) {
