@@ -11,8 +11,9 @@
 // present for a full-size screenshot (after the menu has closed, when the menu asked), and writes
 // reports/totk-report-<local time>.zip beside totk.exe from memory in one go.
 //
-// Privacy: the log, the system text and the settings go through redact(), which replaces the Windows user name (and the
-// profile folder's name, when it differs) and the computer name. No saves, keys or game files are read.
+// Privacy: the log, the mod names, the system text and the settings go through redact(), which replaces the install and
+// home folders, the user and computer names, key files, key-length hex values and e-mail addresses (redact.h). No saves,
+// keys or game files are read.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,7 @@
 #include "mods.h"
 #include "platform/platform.h"
 #include "problem_report.h"
+#include "redact.h"
 #include "report_pack.h"
 #include "sysinfo.h"
 #include "ui/menu.h"
@@ -373,66 +375,36 @@ static void s_printf(Str *s, const char *fmt, ...) {
     if (k > 0) s_put(s, buf, (size_t)k < sizeof buf ? (size_t)k : sizeof buf - 1);
 }
 
-// The names redact() takes out: the user (USERNAME, USER and the profile folder's own name) and the computer.
-typedef struct { char what[96], with[16]; } Secret;
-static Secret g_secret[6];
-static int g_nsecret;
-
-static void add_secret(const char *what, const char *with) {
-    size_t n = strlen(what);
-    if (n < 3 || n >= sizeof g_secret[0].what || g_nsecret == 6) return;   // a 1-2 letter name would eat the text
-    for (int i = 0; i < g_nsecret; i++)
-        if (!strcmp(g_secret[i].what, what)) return;
-    snprintf(g_secret[g_nsecret].what, sizeof g_secret[0].what, "%s", what);
-    snprintf(g_secret[g_nsecret].with, sizeof g_secret[0].with, "%s", with);
-    g_nsecret++;
-}
-
+// What redact() takes out besides its own patterns (redact.h): the install folder, the home folder, the user (USERNAME,
+// USER and the home folder's own name) and the computer.
 static void collect_secrets(void) {
-    char v[512];
-    g_nsecret = 0;
-    if (plat_getenv("USERNAME", v, sizeof v)) add_secret(v, "<user>");
-    if (plat_getenv("USER", v, sizeof v)) add_secret(v, "<user>");
+    char v[PLAT_PATH_MAX];
+    redact_reset();
+    char *cut = plat_exe_path(v, sizeof v) ? plat_last_sep(v) : NULL;
+    if (cut) {
+        *cut = 0;
+        redact_add(v, "<install>");
+    }
     const char *homes[] = {"USERPROFILE", "HOME"};
+    for (int i = 0; i < 2; i++)
+        if (plat_getenv(homes[i], v, sizeof v)) redact_add(v, "<home>");
+    if (plat_getenv("USERNAME", v, sizeof v)) redact_add(v, "<user>");
+    if (plat_getenv("USER", v, sizeof v)) redact_add(v, "<user>");
     for (int i = 0; i < 2; i++)
         if (plat_getenv(homes[i], v, sizeof v)) {
             char *end = v + strlen(v);
             while (end > v && (end[-1] == '\\' || end[-1] == '/')) *--end = 0;
             char *base = end;
             while (base > v && base[-1] != '\\' && base[-1] != '/') base--;
-            add_secret(base, "<user>");
+            redact_add(base, "<user>");
         }
-    if (plat_getenv("COMPUTERNAME", v, sizeof v)) add_secret(v, "<computer>");
-    if (plat_getenv("HOSTNAME", v, sizeof v)) add_secret(v, "<computer>");
+    if (plat_getenv("COMPUTERNAME", v, sizeof v)) redact_add(v, "<computer>");
+    if (plat_getenv("HOSTNAME", v, sizeof v)) redact_add(v, "<computer>");
 }
 
-static int ieq(const char *a, const char *b, size_t n) {
-    for (size_t i = 0; i < n; i++) {
-        char x = a[i], y = b[i];
-        if (x >= 'A' && x <= 'Z') x = (char)(x - 'A' + 'a');
-        if (y >= 'A' && y <= 'Z') y = (char)(y - 'A' + 'a');
-        if (x != y) return 0;
-    }
-    return 1;
-}
+static void put_str(void *out, const char *text, size_t n) { s_put(out, text, n); }
 
-// Appends text[0..n) to out with every secret replaced, case ignored (Windows paths are case-insensitive).
-static void redact(Str *out, const char *text, size_t n) {
-    size_t from = 0;
-    for (size_t i = 0; i < n;) {
-        int hit = -1;
-        for (int k = 0; k < g_nsecret && hit < 0; k++) {
-            size_t len = strlen(g_secret[k].what);
-            if (i + len <= n && ieq(text + i, g_secret[k].what, len)) hit = k;
-        }
-        if (hit < 0) { i++; continue; }
-        s_put(out, text + from, i - from);
-        s_put(out, g_secret[hit].with, strlen(g_secret[hit].with));
-        i += strlen(g_secret[hit].what);
-        from = i;
-    }
-    s_put(out, text + from, n - from);
-}
+static void redact(Str *out, const char *text, size_t n) { redact_text(put_str, out, text, n); }
 
 // The log: whole up to LOG_WHOLE bytes, else its first LOG_HEAD (the start: GPU, mods, settings) and last LOG_TAIL bytes,
 // cut at line ends. The log is open for writing all the while (main.c log_open), so it is read through a shared handle.
@@ -534,7 +506,8 @@ static const char g_readme[] =
     "inputs.tsv        the controller input of the last seconds, one line per change\n"
     "log.txt           the log of this run (start and end when it is long)\n"
     "update-fail.log   why in-game updates failed, when one ever did (logs/update-fail.log)\n\n"
-    "Privacy: the Windows user name and the computer name are replaced by <user> and <computer> in the text files.\n"
+    "Privacy: in the text files the game folder, your home folder, your user name, the computer name, key files, 32-digit\n"
+    "hex values and e-mail addresses are replaced by <install>, <home>, <user>, <computer>, <keys>, <hex32> and <email>.\n"
     "The report holds no keys, saves or game files. The video and the screenshot show the game as you saw it.\n";
 
 static void report_main(void *arg) {
@@ -610,7 +583,9 @@ static void report_main(void *arg) {
     if (!nmods) s_printf(&rep, "none\n");
     for (int i = 0; i < nmods; i++) {
         const ModInfo *m = mods_at(i);
-        if (m) s_printf(&rep, "%s: %s\n", m->name, m->enabled ? "on" : "off");
+        if (!m) continue;
+        redact(&rep, m->name, strlen(m->name));
+        s_printf(&rep, ": %s\n", m->enabled ? "on" : "off");
     }
     s_printf(&rep, "\n## System and settings\n");
     char *si = malloc(32768);
