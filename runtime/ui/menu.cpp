@@ -61,6 +61,7 @@ extern "C" {
 #include "update.h"
 #include "companion.h"
 #include "cfg.h"
+#include "fx_bypass.h"
 #include "first_person.h"
 #include "ragdoll.h"
 #include "inv_cam.h"
@@ -902,6 +903,7 @@ static void test_apply_sets(uint64_t frame) {
             snprintf(key, sizeof key, "TOTK_%s", t.key + 10);
             opt_test_pick(key, t.value);
         }
+        else if (!strcmp(t.key, "TOTK_FX_BYPASS_TEST")) fx_bypass_toggle();   // the effects bypass key without a keyboard
         else if (!strcmp(t.key, "TOTK_ARMOR_TEST")) {
             // the armor sets' menu rows without the menu: save:N, wear:N, clear:N, name:N:<text>,
             // auto:N:<never, depths, cold, hot or night> (N 1..9; a value cannot hold a comma or a semicolon), next, back
