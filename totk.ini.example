@@ -1478,6 +1478,10 @@
 # restores normal Zonaite costs. Unrelated purchases are unchanged. Game versions 1.2.1 and 1.4.3. Changes while
 # the game runs take effect at once.
 # free_autobuild = 0
+# Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue
+# between them stays green. They still behave as Zonaite copies (they vanish when taken off the build). Game versions
+# 1.2.1 and 1.4.3. Changes while the game runs apply to the next build.
+# autobuild_normal_look = 0
 # Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are
 # drawn above the selection frame (hidden while the strip slides). Game versions 1.2.1 and 1.4.3; nothing is drawn
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
