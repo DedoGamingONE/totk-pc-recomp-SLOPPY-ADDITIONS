@@ -856,6 +856,7 @@ static volatile uint64_t mirror_frame;   // the frame vk_mem_census last saw, fo
 
 void vk_mem_census(uint64_t frame) {
     mirror_frame = frame;
+    heap_meter_frame();
     static uint64_t window_start;
     if ((rt_trace & RT_TRACE_PERF) && frame % 600 == 0) vram_log(frame);
     if (vk_mem_census_on) dirty_frame(frame);
@@ -896,6 +897,8 @@ void vk_mem_census(uint64_t frame) {
     rt_log("mem: commit at frame %llu: this process %.0f MB, the system %.0f of %.0f MB; room for device memory %s%.0f MiB",
            (unsigned long long)frame, proc, used, limit, room == UINT64_MAX ? "not counted " : "",
            room == UINT64_MAX ? 0.0 : room / 1048576.0);
+    heap_meter_log(frame);
+    if (frame == 600) heap_meter_tree(0);
     if (mem_heap_lazy()) {   // what the heap's first-use commits (memory.c heap_fault) cost and saved so far
         uint64_t nf, ns, hc, hs;
         mem_heap_lazy_stats(&nf, &ns, &hc, &hs);
