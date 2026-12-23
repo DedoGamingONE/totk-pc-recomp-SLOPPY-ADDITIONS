@@ -442,7 +442,7 @@ masks" test, which stays, so kinds that ignore masks are unchanged.
 | 1.2.1 | main+0x1327C6C, 0x1327DC0, 0x132BDF0, 0x132D450, 0x132E568, 0x13326D0, 0x1C4DD8C, 0x1F6C39C, 0x20AA1A0, 0x20B6210 |
 | 1.4.3 | main+0x185D928, 0x1861758, 0x1862998, 0x1867C14, 0x1879F4C, 0x1C87BB8, 0x22D56F8, 0x25C05B0, 0x26C59B8, 0x26CF598 |
 
-Tested on 1.2.1 at the Blue Bokoblin camp in I-7 (`TOTK_MAP_TRAVEL_TEST=3215,2075,190`): with the switch on and no
+Tested on 1.2.1 and 1.4.3 at the Blue Bokoblin camp in I-7 (`TOTK_MAP_TRAVEL_TEST=3215,2075,190`): with the switch on and no
 mask worn, a Bokoblin walks up beside Link and does not attack, as with the real Majora's Mask; when Link swings at it,
 it is alerted and fights back.
 
