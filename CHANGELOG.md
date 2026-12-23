@@ -125,6 +125,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).
+- **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
+  objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
+  mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23
 
