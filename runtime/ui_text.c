@@ -1537,6 +1537,53 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_SLOW_KEY_DESC] = "A key that does the same while you hold it, for the mouse as well. Left Shift by "
         "default.",
     [UI_FREECAM_SPEED] = "Camera speed: %.4g m/s",
+    [UI_MENU_FREECAM_BACK_PAD] = "Camera back to Link combo",
+    [UI_MENU_FREECAM_BACK_PAD_DESC] = "While the free camera flies: the view jumps back to Link and you fly on from there. Zoom and "
+        "roll stay. Default: both triggers held and the left face button pressed.",
+    [UI_MENU_FREECAM_BACK_KEY] = "Camera back to Link key",
+    [UI_MENU_FREECAM_BACK_KEY_DESC] = "A key that does the same while the free camera flies. H by default.",
+    [UI_MENU_FREECAM_UNDO_PAD] = "Undo teleport combo",
+    [UI_MENU_FREECAM_UNDO_PAD_DESC] = "While the free camera flies: puts Link back where he stood before the last Teleport to camera. "
+        "It works once per teleport, until he travels or a place loads. Default: both triggers held and "
+        "the right face button pressed.",
+    [UI_MENU_FREECAM_UNDO_KEY] = "Undo teleport key",
+    [UI_MENU_FREECAM_UNDO_KEY_DESC] = "A key that does the same, with the free camera on or off. U by default.",
+    [UI_MENU_FREECAM_PATH_ADD_PAD] = "Add path keyframe combo",
+    [UI_MENU_FREECAM_PATH_ADD_PAD_DESC] = "While the free camera flies: adds the current view to the camera path, as Add spline keyframe "
+        "does. Default: both triggers held and D-pad up pressed.",
+    [UI_MENU_FREECAM_PATH_ADD_KEY] = "Add path keyframe key",
+    [UI_MENU_FREECAM_PATH_ADD_KEY_DESC] = "A key that does the same while the free camera flies. K by default.",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD] = "Play / stop path combo",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD_DESC] = "While the free camera flies: plays the camera path, or stops it where it is. Default: both "
+        "triggers held and the top face button pressed.",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY] = "Play / stop path key",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY_DESC] = "A key that does the same while the free camera flies. P by default.",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD] = "Next saved view combo",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD_DESC] = "While the free camera flies: goes to your next saved view, one after the other. Default: both "
+        "triggers held and D-pad right pressed.",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY] = "Next saved view key",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY_DESC] = "A key that does the same while the free camera flies. V by default.",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD] = "Save view combo",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC] = "While the free camera flies: saves the current view in the first empty slot. It never replaces "
+        "a view; do that on the Free camera page. Default: both triggers held and D-pad down pressed.",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY] = "Save view key",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC] = "A key that does the same while the free camera flies. B by default.",
+    [UI_MENU_CAM_WARP_UNDO] = "Undo teleport",
+    [UI_MENU_CAM_WARP_UNDO_DESC] = "Puts Link back where he stood before the last Teleport to camera. It works once per teleport, "
+        "until he travels or a place loads.",
+    [UI_MENU_CAM_PATH_EVEN] = "Even speed",
+    [UI_MENU_CAM_PATH_EVEN_DESC] = "On: the camera keeps one speed along the whole path, however far apart the keyframes are, and "
+        "slows down only for sharp turns and fast zooms. Two keyframes in the same spot make a pause. "
+        "Off: every stretch between two keyframes takes the same time.",
+    [UI_FREECAM_UNDONE] = "Link is back where he was",
+    [UI_FREECAM_UNDO_NONE] = "No teleport to undo",
+    [UI_FREECAM_KEY_ADDED] = "Keyframe %.0f added",
+    [UI_FREECAM_PATH_FULL] = "The path is full: 64 keyframes",
+    [UI_FREECAM_PATH_SHORT] = "Add at least two keyframes first",
+    [UI_FREECAM_VIEW_NOW] = "View %.0f",
+    [UI_FREECAM_VIEW_NONE] = "No saved views yet",
+    [UI_FREECAM_VIEW_KEPT] = "Saved as view %.0f",
+    [UI_FREECAM_VIEW_FULL] = "All five views are in use. Replace one on the Free camera page.",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "

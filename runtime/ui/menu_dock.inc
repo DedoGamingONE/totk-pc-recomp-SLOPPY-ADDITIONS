@@ -110,13 +110,13 @@ static const std::vector<DockPage> kDock = {
         {kNoText, "FOV VERT_PLUS KEEP_PLAYER_VISIBLE", false},
         {UI_MENU_GRP_FIRST_PERSON, "FIRST_PERSON FIRST_PERSON_FOV FIRST_PERSON_HEIGHT FIRST_PERSON_FORWARD FIRST_PERSON_HIDE_PLAYER FIRST_PERSON_VIEW FIRST_PERSON_FOLLOW_MS", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_TAB_FREECAM, {
-        {kNoText, "FREECAM_PATCH ##cam_status ##cam_cycle ##cam_reset_pose FREECAM_HIDE_HUD HUD_TOGGLE_AUTO FREECAM_GUIDES", false},
+        {kNoText, "FREECAM_PATCH ##cam_status ##cam_cycle ##cam_reset_pose ##cam_warp_undo FREECAM_HIDE_HUD HUD_TOGGLE_AUTO FREECAM_GUIDES", false},
         {UI_MENU_DOCK_GRP_LENS, "FREECAM_FOV FREECAM_ROLL ##cam_reset_roll FREECAM_DOLLY_ZOOM FREECAM_SWAY", false},
         {UI_MENU_DOCK_GRP_FLYING, "FREECAM_MOVE_SPEED FREECAM_TURN_SPEED FREECAM_SMOOTH FREECAM_LEVEL_FLIGHT FREECAM_INVERT_Y", false},
         {UI_MENU_DOCK_GRP_FOLLOW_LINK, "FREECAM_ORBIT FREECAM_ORBIT_SPEED FREECAM_FOLLOW FREECAM_LOOK_AT", false},
         {UI_MENU_GRP_FC_VIEWS, "##cam_view ##cam_view_go ##cam_view_save", false},
         {UI_MENU_DOCK_GRP_SLOW_MOTION, "FREECAM_TIME_SCALE FREECAM_TIME_SCOPE", true},
-        {UI_MENU_GRP_FC_PATHS, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play FREECAM_PATH_DURATION FREECAM_PATH_LOOP FREECAM_PATH_EASE ##cam_path_save ##cam_path_load", true}}},
+        {UI_MENU_GRP_FC_PATHS, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play FREECAM_PATH_DURATION FREECAM_PATH_EVEN FREECAM_PATH_LOOP FREECAM_PATH_EASE ##cam_path_save ##cam_path_load", true}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_PHOTOS, {
         {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN FREECAM_PHOTO_BUTTONS ##shots_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},

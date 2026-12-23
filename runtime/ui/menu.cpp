@@ -2301,6 +2301,8 @@ static void rows_freecam(void) {
             cfg_set("TOTK_FREECAM_ROLL", "0");
             cfg_set("TOTK_FREECAM_FOV", "0");
         }
+        if (!freecam_warp_can_undo()) opt_disable_next(UI_FREECAM_UNDO_NONE);
+        if (opt_button("##cam_warp_undo", UI_MENU_CAM_WARP_UNDO, UI_MENU_CAM_WARP_UNDO_DESC)) freecam_warp_undo();
     }
     int fc_supported = rt_game_version == 121 || rt_game_version == 143;
     if (!fc_supported) opt_disable_next(UI_MENU_FREECAM_PAD_V143);
@@ -2398,6 +2400,7 @@ static void rows_freecam(void) {
     opt_slider("TOTK_FREECAM_PATH_DURATION", UI_MENU_CAM_PATH_DUR, 2, 120, UI_MENU_CAM_PATH_DUR_DESC, 1, "%.0f s");
     opt_toggle("TOTK_FREECAM_PATH_LOOP", UI_MENU_CAM_PATH_LOOP, UI_MENU_CAM_PATH_LOOP_DESC);
     opt_toggle("TOTK_FREECAM_PATH_EASE", UI_MENU_CAM_PATH_EASE, UI_MENU_CAM_PATH_EASE_DESC);
+    opt_toggle("TOTK_FREECAM_PATH_EVEN", UI_MENU_CAM_PATH_EVEN, UI_MENU_CAM_PATH_EVEN_DESC);
     enum { MAX_PATHS = 64 };
     static char path_files[MAX_PATHS][64];
     static int path_count = -1, path_sel = 0;
@@ -2975,6 +2978,12 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_KEY", UI_MENU_FREECAM_KEY},
         {"TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY},
         {"TOTK_FREECAM_SLOW_KEY", UI_MENU_FREECAM_SLOW_KEY},
+        {"TOTK_FREECAM_BACK_KEY", UI_MENU_FREECAM_BACK_KEY},
+        {"TOTK_FREECAM_UNDO_KEY", UI_MENU_FREECAM_UNDO_KEY},
+        {"TOTK_FREECAM_PATH_ADD_KEY", UI_MENU_FREECAM_PATH_ADD_KEY},
+        {"TOTK_FREECAM_PATH_PLAY_KEY", UI_MENU_FREECAM_PATH_PLAY_KEY},
+        {"TOTK_FREECAM_VIEW_NEXT_KEY", UI_MENU_FREECAM_VIEW_NEXT_KEY},
+        {"TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
@@ -3010,7 +3019,8 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
 static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
-        "TOTK_FREECAM_SLOW_KEY",
+        "TOTK_FREECAM_SLOW_KEY", "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
+        "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY",
@@ -3059,6 +3069,12 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_PAD", UI_MENU_FREECAM_PAD},
         {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_FREECAM_SLOW_PAD", UI_MENU_FREECAM_SLOW_PAD},
+        {"TOTK_FREECAM_BACK_PAD", UI_MENU_FREECAM_BACK_PAD},
+        {"TOTK_FREECAM_UNDO_PAD", UI_MENU_FREECAM_UNDO_PAD},
+        {"TOTK_FREECAM_PATH_ADD_PAD", UI_MENU_FREECAM_PATH_ADD_PAD},
+        {"TOTK_FREECAM_PATH_PLAY_PAD", UI_MENU_FREECAM_PATH_PLAY_PAD},
+        {"TOTK_FREECAM_VIEW_NEXT_PAD", UI_MENU_FREECAM_VIEW_NEXT_PAD},
+        {"TOTK_FREECAM_VIEW_SAVE_PAD", UI_MENU_FREECAM_VIEW_SAVE_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
@@ -3203,6 +3219,65 @@ static void rows_freecam_slow(void) {
     if (on && port_key_taken("TOTK_FREECAM_SLOW_KEY")) taken = key_taken("TOTK_FREECAM_SLOW_KEY", note, sizeof note);
     binds_key_row("TOTK_FREECAM_SLOW_KEY", UI_MENU_FREECAM_SLOW_KEY, UI_MENU_FREECAM_SLOW_KEY_DESC,
                   on ? taken : menu_text(why));
+}
+
+// The flying camera's other hotkeys (input.c freecam_hotkeys_gate), a combo and a key each.
+struct FcCombos {
+    const char *values[3], *names[3];
+    char shown[2][128], note[64], key_note[64];
+};
+
+static const char *const *fc_combo_names(FcCombos &c) {
+    for (int i = 0; i < 2; i++) format_pad_combo(c.values[i], c.shown[i], sizeof c.shown[i]), c.names[i] = c.shown[i];
+    c.names[2] = menu_text(UI_MENU_OFF);
+    return c.names;
+}
+
+// In flight the game gets no keys, so only another port hotkey on the key is a clash; in_play: the key works in play
+// too, where a Switch binding on it clashes as well.
+static const char *fc_key_taken(const char *setting, char (&note)[64], bool in_play = false) {
+    return in_play || port_key_taken(setting) ? key_taken(setting, note, sizeof note) : nullptr;
+}
+
+static void rows_freecam_hotkeys(void) {
+    int supported = rt_game_version == 121 || rt_game_version == 143, on = freecam_available();
+    UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+    if (!on) opt_disable_next(why);
+    static FcCombos back = {{"zl+zr+west", "l+r+west", "none"}};
+    opt_choice_list("TOTK_FREECAM_BACK_PAD", UI_MENU_FREECAM_BACK_PAD, back.values, fc_combo_names(back), 3,
+                    UI_MENU_FREECAM_BACK_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_BACK_PAD", back.note, sizeof back.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_BACK_KEY", UI_MENU_FREECAM_BACK_KEY, UI_MENU_FREECAM_BACK_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_BACK_KEY", back.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos undo = {{"zl+zr+east", "l+r+east", "none"}};
+    opt_choice_list("TOTK_FREECAM_UNDO_PAD", UI_MENU_FREECAM_UNDO_PAD, undo.values, fc_combo_names(undo), 3,
+                    UI_MENU_FREECAM_UNDO_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_UNDO_PAD", undo.note, sizeof undo.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_UNDO_KEY", UI_MENU_FREECAM_UNDO_KEY, UI_MENU_FREECAM_UNDO_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_UNDO_KEY", undo.key_note, true) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos path_add = {{"zl+zr+dpad_up", "l+r+dpad_up", "none"}};
+    opt_choice_list("TOTK_FREECAM_PATH_ADD_PAD", UI_MENU_FREECAM_PATH_ADD_PAD, path_add.values, fc_combo_names(path_add), 3,
+                    UI_MENU_FREECAM_PATH_ADD_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_PATH_ADD_PAD", path_add.note, sizeof path_add.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_PATH_ADD_KEY", UI_MENU_FREECAM_PATH_ADD_KEY, UI_MENU_FREECAM_PATH_ADD_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_PATH_ADD_KEY", path_add.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos path_play = {{"zl+zr+north", "l+r+north", "none"}};
+    opt_choice_list("TOTK_FREECAM_PATH_PLAY_PAD", UI_MENU_FREECAM_PATH_PLAY_PAD, path_play.values, fc_combo_names(path_play), 3,
+                    UI_MENU_FREECAM_PATH_PLAY_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_PATH_PLAY_PAD", path_play.note, sizeof path_play.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_PATH_PLAY_KEY", UI_MENU_FREECAM_PATH_PLAY_KEY, UI_MENU_FREECAM_PATH_PLAY_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_PATH_PLAY_KEY", path_play.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos view_next = {{"zl+zr+dpad_right", "l+r+dpad_right", "none"}};
+    opt_choice_list("TOTK_FREECAM_VIEW_NEXT_PAD", UI_MENU_FREECAM_VIEW_NEXT_PAD, view_next.values, fc_combo_names(view_next), 3,
+                    UI_MENU_FREECAM_VIEW_NEXT_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_VIEW_NEXT_PAD", view_next.note, sizeof view_next.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_VIEW_NEXT_KEY", UI_MENU_FREECAM_VIEW_NEXT_KEY, UI_MENU_FREECAM_VIEW_NEXT_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_VIEW_NEXT_KEY", view_next.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos view_save = {{"zl+zr+dpad_down", "l+r+dpad_down", "none"}};
+    opt_choice_list("TOTK_FREECAM_VIEW_SAVE_PAD", UI_MENU_FREECAM_VIEW_SAVE_PAD, view_save.values, fc_combo_names(view_save), 3,
+                    UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_VIEW_SAVE_PAD", view_save.note, sizeof view_save.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY, UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_VIEW_SAVE_KEY", view_save.key_note) : menu_text(why));
 }
 
 static void row_color_bypass_key(void) {
@@ -3573,6 +3648,7 @@ static void tab_keybinds(float scale) {
     }
     row_freecam_warp_key();
     rows_freecam_slow();
+    rows_freecam_hotkeys();
     {
         static const char *const combos[] = {"none", "guide", "capture", "l+r"};
         static char lr[128], note[64];
@@ -3641,6 +3717,12 @@ static void tab_keybinds(float scale) {
         static const char *const kReset[] = {
             "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "FREECAM_WARP_PAD", "FREECAM_WARP_KEY",
             "FREECAM_SLOW_PAD", "FREECAM_SLOW_KEY",
+            "FREECAM_BACK_PAD", "FREECAM_BACK_KEY",
+            "FREECAM_UNDO_PAD", "FREECAM_UNDO_KEY",
+            "FREECAM_PATH_ADD_PAD", "FREECAM_PATH_ADD_KEY",
+            "FREECAM_PATH_PLAY_PAD", "FREECAM_PATH_PLAY_KEY",
+            "FREECAM_VIEW_NEXT_PAD", "FREECAM_VIEW_NEXT_KEY",
+            "FREECAM_VIEW_SAVE_PAD", "FREECAM_VIEW_SAVE_KEY",
             "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
