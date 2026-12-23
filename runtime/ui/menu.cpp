@@ -1595,6 +1595,12 @@ static void tab_performance(float scale) {
         const char *names[] = {menu_text(UI_MENU_BG_FPS_OFF), "10 FPS", "15 FPS", "20 FPS", menu_text(UI_MENU_FPS_30)};
         opt_choice_list("TOTK_BG_FPS", UI_MENU_BG_FPS, vals, names, 5, UI_MENU_BG_FPS_DESC);
     }
+    {   // the frame limits of menus and cutscenes (fps_scene.c)
+        static const char *const vals[] = {"0", "30", "45", "60", "90", "120"};
+        const char *names[] = {menu_text(UI_MENU_FPS_SAME), menu_text(UI_MENU_FPS_30), "45 FPS", "60 FPS", "90 FPS", "120 FPS"};
+        opt_choice_list("TOTK_MENU_FPS", UI_MENU_MENU_FPS, vals, names, 6, UI_MENU_MENU_FPS_DESC);
+        opt_choice_list("TOTK_CUTSCENE_FPS", UI_MENU_CUTSCENE_FPS, vals, names, 6, UI_MENU_CUTSCENE_FPS_DESC);
+    }
     static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
     opt_choice("TOTK_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
 

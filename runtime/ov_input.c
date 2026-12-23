@@ -19,6 +19,7 @@
 #include "platform/platform.h"
 #include "spawner.h"
 #include "world_env.h"
+#include "fps_scene.h"
 
 typedef struct { int64_t sampling; uint64_t buttons; int32_t lx, ly, rx, ry; uint32_t attributes, pad; } NpadState;
 typedef struct { int64_t sampling; int32_t x, y, dx, dy, wx, wy; uint32_t buttons, attributes; } MouseState;
@@ -95,6 +96,7 @@ static void npad_states(Cpu *c, uint32_t want) {
     plat_mutex_unlock(&lock);
     if (live) {
         s.attributes = ATTR_CONNECTED;
+        fps_scene_guest();    // what is on screen, for the menu and cutscene frame limits
         input_poll(&s.buttons, &s.lx, &s.ly, &s.rx, &s.ry);
         quicksave_guest(c);   // quick save and load call into the game here, between two of its own calls
         m1_durability_guest(c);   // so does the durability numbers' lookup of the hovered item

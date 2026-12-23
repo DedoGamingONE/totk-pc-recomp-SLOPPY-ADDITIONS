@@ -250,6 +250,7 @@ static const char *const known[] = {
     "CRIT",
     "CRIT_OUT",
     "CURSOR_KEY",
+    "CUTSCENE_FPS",
     "DEMOTE",
     "DEPTH_NEAR",
     "DESCEND",
@@ -534,6 +535,7 @@ static const char *const known[] = {
     "MENU_CURSOR_LOG",
     "MENU_FONT",
     "MENU_FONT_FONTCONFIG",
+    "MENU_FPS",
     "MENU_LANG",
     "MENU_SPLIT",
     "MENU_TEST",
@@ -852,6 +854,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"FPS_LIMIT", "frame rate"},
     {"FPS60", "frame rate"},
     {"BG_FPS", "frame rate"},
+    {"MENU_FPS", "frame rate"},
+    {"CUTSCENE_FPS", "frame rate"},
     {"FRAME_QUEUE", "frame rate"},
     {"FRAME_GEN", "frame rate"},
     {"REALTIME", "frame rate"},
@@ -1462,6 +1466,8 @@ static const CfgMeta metas[] = {
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART},
     {"ASSUME_FOCUS", "1", "0|1", LIVE},   // read on every focus change (ov_system.c)
     {"BG_FPS", "0", "0|10|15|20|30", LIVE},   // frame_rate.c frame_bg_period_ns
+    {"MENU_FPS", "0", "0|30|45|60|90|120", LIVE},   // fps_scene.c, with the one below
+    {"CUTSCENE_FPS", "0", "0|30|45|60|90|120", LIVE},
     // Sound, Controls, Menu
     {"VOLUME", "100", "0..200", LIVE},
     {"BG_MUTE", "1", "0|1", LIVE},   // audio_mixer.c bg_target, read on each mix

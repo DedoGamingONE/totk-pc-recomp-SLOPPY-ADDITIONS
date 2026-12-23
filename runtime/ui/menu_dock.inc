@@ -30,7 +30,7 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_PICTURE, "OUTPUT_RES ##output_res_typed ##shape_prepare ASPECT MOVIE_ASPECT UPSCALER SHARPNESS", false},
         {UI_MENU_HDR_GROUP, "HDR HDR_PEAK_NITS HDR_GAME_NITS HDR_UI_NITS HDR_HUE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_GRP_FRAMERATE, {
-        {kNoText, "FPS_LIMIT ##fps_limit_exact FRAME_GEN FRAME_QUEUE REFLEX BG_FPS", false},
+        {kNoText, "FPS_LIMIT ##fps_limit_exact FRAME_GEN FRAME_QUEUE REFLEX MENU_FPS CUTSCENE_FPS BG_FPS", false},
         {UI_MENU_DOCK_GRP_ON_SCREEN_COUNTER, "PERF_OVERLAY PROFILER_VIEW ##prof_pin ##prof_csv", false},
         {UI_MENU_DOCK_GRP_BENCHMARK, "##bench_run", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_IMAGE, {

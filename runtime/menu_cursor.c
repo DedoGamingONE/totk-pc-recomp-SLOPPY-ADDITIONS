@@ -811,6 +811,28 @@ uint64_t menu_ui_open_screen(const char *layout) {
     return sm ? find_open_screen(sm, layout) : 0;
 }
 
+// The layout names of the open screens, each after a space (for the trace of fps_scene.c)
+void menu_ui_open_names(char *out, size_t cap) {
+    out[0] = 0;
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    int32_t count = sm ? (int32_t)guest_u32(sm + EUI_SM_COUNT) : 0;
+    uint64_t arr = sm ? guest_u64(sm + EUI_SM_SCREENS) : 0;
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return;
+    size_t at = 0;
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        char nm[48];
+        if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN) continue;
+        screen_layout_name(scr, nm, sizeof nm);
+        size_t n = strlen(nm);
+        if (at + n + 2 > cap) return;
+        out[at++] = ' ';
+        memcpy(out + at, nm, n + 1);
+        at += n;
+    }
+}
+
 unsigned menu_ui_open_mask(const char *const *names, unsigned n) {
     if (!n || n >= 32) return 0;
     init_main_bounds();

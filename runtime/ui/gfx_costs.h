@@ -19,6 +19,8 @@ static const char kGfxCostFrameQueue[] =
     "GPU cost: none (overlaps CPU and GPU work; up to one frame more input delay) — on when frames drop at the limit.";
 static const char kGfxCostBgFps[] =
     "GPU cost: lower while the window is in the background — cap it to save power when you switch away.";
+static const char kGfxCostSceneFps[] =
+    "GPU cost: lower while a menu or cutscene is shown.";
 static const char kGfxCostOperationMode[] =
     "GPU cost: none from the port — the game chooses its own docked or handheld detail from this setting.";
 static const char kGfxCostFullscreen[] =
@@ -217,6 +219,8 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_FRAME_GEN", kGfxCostFrameGen},
     {"TOTK_FRAME_QUEUE", kGfxCostFrameQueue},
     {"TOTK_BG_FPS", kGfxCostBgFps},
+    {"TOTK_MENU_FPS", kGfxCostSceneFps},
+    {"TOTK_CUTSCENE_FPS", kGfxCostSceneFps},
     {"TOTK_OPERATION_MODE", kGfxCostOperationMode},
 
     // Lighting tab

@@ -2212,6 +2212,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MAP_CURSOR_SPEED_DESC] = "How fast the stick moves the cursor over the Purah Pad map. Applies at once.",
     [UI_MENU_LENS_FLARE] = "Lens flare strength",
     [UI_MENU_LENS_FLARE_DESC] = "How bright the sun's lens flare is: 100 % is the game's own, 0 % is none. Applies at once.",
+    [UI_MENU_MENU_FPS] = "Frame limit in menus",
+    [UI_MENU_MENU_FPS_DESC] = "A lower frame limit while the inventory, the map or another of the game's menus is open, to save power.",
+    [UI_MENU_CUTSCENE_FPS] = "Frame limit in cutscenes",
+    [UI_MENU_CUTSCENE_FPS_DESC] = "A lower frame limit while a cutscene plays, for example 30 as on the Switch. It starts about a "
+                                  "second into the scene.",
+    [UI_MENU_FPS_SAME] = "Same as in play",
     [UI_MENU_SPAWN_GROUP] = "Spawn",
     [UI_MENU_SPAWN_CATEGORY] = "Category",
     [UI_MENU_SPAWN_CATEGORY_DESC] = "The kind of actor the Actor row lists. The names are the game's own, from your game files.",

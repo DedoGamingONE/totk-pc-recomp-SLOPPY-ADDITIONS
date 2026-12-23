@@ -23,6 +23,11 @@
 # 15, 20, 30 (5 to 60 here) to save power and leave the desktop the PC. Under 15 the game also runs slower until you
 # return. Only matters while assume_focus = 1 keeps the game running out of focus. Live.
 # bg_fps = 0
+# Frame limits of their own for the game's menus (inventory, map, system) and for its cutscenes: 0 (the default) keeps
+# fps_limit, or 30, 45, 60, 90, 120. They only lower the limit. A cutscene counts once the HUD has been gone for a
+# second. Live.
+# menu_fps = 0
+# cutscene_fps = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
