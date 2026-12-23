@@ -1226,8 +1226,8 @@
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
 # leave this at 0 for HDPacks. The largest request wins. 1.1.0, and 1.2.1 with TOTK_POOL64_PATCH=0, store texture offsets
 # in 32 bits and limit growth to 3584 MiB, or 3072 MiB if the build includes a known ZGW plugin that scales the texture
-# heap. For a pack without a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The PC may commit up to twice the
-# applied increase in extra memory.
+# heap. For a pack without a HeapDef, increase this if the game repeatedly starts a panic Blood Moon. The game takes the
+# applied increase in extra PC memory, 13 % more with ZGW, whether textures fill it or not.
 # Read at start. Default: 0. Such a pack also needs much more video memory: astc_bc = 1 ([performance]) keeps its
 # textures at a quarter of it.
 # tex_heap_extra_mb = 0

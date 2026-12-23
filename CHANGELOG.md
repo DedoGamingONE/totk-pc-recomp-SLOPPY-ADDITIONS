@@ -100,6 +100,10 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
+  ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
+  much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
+  the start, so you can see whether you need a larger **Extra texture heap**.
 - **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
   hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
   stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.

@@ -4784,6 +4784,12 @@ static void tab_texpacks(float scale) {
             opt_text_str(line, true);
             opt_text(reason[why >= 0 && why < 5 ? why : RES_TEX_BUDGET]);
         }
+        uint64_t used = 0, peak = 0, size = 0;
+        if (heap_meter_tex(&used, &peak, &size)) {
+            snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_USE), (unsigned long long)(used >> 20),
+                     (unsigned long long)(size >> 20), (unsigned long long)(peak >> 20));
+            opt_text_str(line);
+        }
     }
     opt_slider("TOTK_TEX_HEAP_EXTRA_MB", UI_MENU_TP_HEAP, 0, 16384, UI_MENU_TP_HEAP_DESC, 128, "%.0f MiB");
     static const UiTextId astc_bc[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
