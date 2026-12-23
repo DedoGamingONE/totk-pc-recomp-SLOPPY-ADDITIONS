@@ -1767,3 +1767,4 @@ set auto_attach TOTK_AUTO_ATTACH 0
 site auto_attach main b9e600 f9407108 94bd0640   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
 site auto_attach main e2619c f9414e68 94b2e75d   # ldr x8, [x19, #0x298] -> bl page+0xf10
 site auto_attach main 1b78bf4 b9096268 947d9c93   # str w8, [x19, #0x960] -> bl page+0xe40
+site auto_attach main 1d1fa74 52800021 947700f7   # mov w1, #1 (hold step) -> bl page+0xe50
