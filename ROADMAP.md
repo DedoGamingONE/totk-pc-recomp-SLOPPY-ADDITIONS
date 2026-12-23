@@ -25,21 +25,24 @@ Character settings are under **Gameplay & saves** and world controls are under *
 | Feature | What it does | Status |
 |---|---|---|
 | **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
-| **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#gameplay--saves) or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
+| **Teleport** | Move Link to a chosen point. | [Travel to a map stamp or pin](docs/settings-gallery.md#travel-to-a-map-stamp) or [teleport to the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
 | **Auto-attach arrows** | Attach a material to arrows automatically. | Planned |
-| [Armor sets](docs/settings-gallery.md#armor-sets) | Save nine outfits and switch between them with a shortcut. | Done: shipped in 1.7.0 (PR #224, #227, #229, #231) |
+| [Armor sets](docs/settings-gallery.md#armor-sets) | Save up to 50 outfits and switch between nine of them with a shortcut. | Done: shipped in 1.7.0, 50 sets since 1.7.3 |
 | [Time control](docs/settings-gallery.md#time-and-weather) | The native cheats can stop time or extend the day by 2×, 3× or 4×. | Done: choosing an hour shipped in 1.7.0 (PR #222) |
 | **Blood moon control** | Hold off the scheduled blood moons. | Planned |
-| **Free Autobuild** | Autobuild without spending zonaite. | Later |
-| [Autobuild share codes](docs/autobuild-codes.md) | Share Zonai builds as text codes or `.cai` files: add one to your History, copy a card out. Next: a Discord channel that checks posted codes, then a Builds tab in the Companion. | In progress: in-game import and export |
-| **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Done on 1.2.1: the *Remove 21 Zonai spawn limit* cheat (1.4.6) |
+| **Free Autobuild** | Autobuild supplies missing parts without spending Zonaite. | Done: shipped in 1.8.0 (PR #338) |
+| [Autobuild share codes](docs/autobuild-codes.md) | Share Zonai builds as text codes or `.cai` files: add one to your History, copy a card out. | Done: shipped in 1.7.1. Next: a Builds tab in the Companion |
+| **Zonai device limit** | Raise the number of Zonai devices out at once, if the real limit can be found. | Done: the *Remove Zonai spawn limit* cheat (1.4.6; game 1.4.3 since 1.7.0) |
 | [Weather control](docs/settings-gallery.md#time-and-weather) | Choose the weather or tint the sky without triggering a Blood Moon. | Done: shipped in 1.7.0 (PR #222, #232) |
 | **Durability numbers on 1.4.3** | The hovered weapon's, bow's or shield's remaining uses on the quick select, on game 1.4.3 too (1.2.1 has them since 1.3.3). | Done: shipped |
-| **Better inventory** | In the inventory screen: turn Link with the right stick, zoom to the head, torso or legs for an armour piece, preview armour on Link before equipping it, and cycle camera poses. | Partly done. [Inventory camera](docs/settings-gallery.md#inventory-camera) frames the selected item or armour slot. Manual rotation, previews and poses are still planned. |
+| **Better inventory** | [Try armor on](docs/settings-gallery.md#try-on-armor) before equipping it, [move and stretch the panels](docs/settings-gallery.md#inventory-layout), a [camera](docs/settings-gallery.md#inventory-camera) that frames the item under the cursor, and poses. | Partly done: trying armor on and the layout editor shipped in 1.8.0. Poses are still planned. |
 | **Ascend upgrades** | The other half of the Ultimate Ascend mod: a larger Ascend search range and ascending through the Depths ceiling. | Later: after Descend |
 | **More rooms in a house** | [Dream Home Limit++](docs/mods.md#dream-home-limit-on-121-and-143) allows 128 rooms on both builds. | Needs a save and reload test above 15 rooms |
 | **Custom map pins** | More map pins, with a colour per label. | Later: needs the same save test |
-| **Spawning actors** | Spawn a chosen actor near Link. | Later |
+| [Actor spawner](docs/spawner.md) | Spawn enemies, weapons, food, Zonai devices and more in front of Link. | Done: shipped in 1.8.0 (PR #359) |
+| [Quick fast travel](docs/settings-gallery.md#quick-fast-travel) | Shorter animations when Link leaves and arrives. | Done: shipped in 1.8.0 (PR #354) |
+| [Ragdoll button](docs/settings-gallery.md#ragdoll-button) | Link goes limp and tumbles at the press of a button. | Done: shipped in 1.8.0 (PR #353) |
+| [Weapon durability](docs/settings-gallery.md#weapon-durability) | Weapons, bows and shields wear out up to 10 times slower. | Done: shipped in 1.8.0 (PR #339) |
 
 ## Tools for players and testers
 
@@ -52,8 +55,10 @@ Character settings are under **Gameplay & saves** and world controls are under *
 | **Camera smoothing** | A smoother mode for the game's own camera, if the existing one isn't enough. | Planned |
 | **High frame rate notes** | Document the frame rate the game's physics can take (240 fps is measured). | Planned |
 | **Cinematic sequencer** | Keyframes that hold the free camera, the time of day and the weather, played back as one shot, saved and loaded as files, with a jump to a keyframe's spot. | Later: after time and weather control |
-| [Menu search](docs/settings-gallery.md#find-a-setting) | Press Ctrl+F to find a setting across all 16 pages. | Done |
-| **Clearer menu rows** | Switches that look like switches, a mark on changed values instead of on defaults, sliders for number ranges and lists for long choices. | Planned |
+| [Menu search](docs/settings-gallery.md#find-a-setting) | Press Ctrl+F to find a setting across all 21 pages. | Done |
+| **A new settings menu** | Fewer, clearer groups, a start page with the settings people use most, one line per setting, a mark only on what you changed, and the game in view beside the menu. | In progress |
+| [Photo tools](docs/settings-gallery.md#take-photos) | A self-timer, framing guides, photo shapes, saved views and a free camera that follows Link. | Done: shipped in 1.8.0 (PR #347) |
+| [Window mode](docs/settings-gallery.md#window-mode) | Windowed, borderless or exclusive fullscreen. | Done: shipped in 1.8.0 (PR #340) |
 | **VRR check** | Prove that variable refresh engages in borderless fullscreen, and add an explicit setting for it if it does not. | Planned |
 
 ## Graphics
