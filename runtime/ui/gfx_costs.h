@@ -119,6 +119,8 @@ static const char kGfxCostAutoExposure[] =
     "GPU cost: tiny (about 0.14 ms at 4K) — a small measurement and one pass at the game's resolution.";
 static const char kGfxCostAutoExposureParam[] =
     "GPU cost: none on top of Adaptive exposure.";
+static const char kGfxCostMotionBlurObjects[] =
+    "GPU cost: small (about 0.6 ms at 4K) — less with DLSS, FSR or TAA on, which need the same motion anyway.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostFog[] =
@@ -247,6 +249,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"##fx_bypass", kGfxCostAction},
+    {"TOTK_MOTION_BLUR_OBJECTS", kGfxCostMotionBlurObjects},
     {"TOTK_AUTO_EXPOSURE", kGfxCostAutoExposure},
     {"TOTK_AUTO_EXPOSURE_TIME", kGfxCostAutoExposureParam},
     {"TOTK_AUTO_EXPOSURE_DARKEN", kGfxCostAutoExposureParam},

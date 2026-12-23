@@ -1759,6 +1759,8 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SUN_SHAFTS", UI_MENU_SUN_SHAFTS, 0, 100, UI_MENU_SUN_SHAFTS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_LIGHT_BEAMS", UI_MENU_LIGHT_BEAMS, 0, 100, UI_MENU_LIGHT_BEAMS_DESC, 10, "%.0f %%");
     opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
+    if (cfg_double("TOTK_MOTION_BLUR") > 0)
+        opt_toggle("TOTK_MOTION_BLUR_OBJECTS", UI_MENU_MOTION_BLUR_OBJECTS, UI_MENU_MOTION_BLUR_OBJECTS_DESC);
     opt_toggle("TOTK_HIDE_LENS_FLARE", UI_MENU_HIDE_LENS_FLARE, UI_MENU_HIDE_LENS_FLARE_DESC);
     rows_picture();
 

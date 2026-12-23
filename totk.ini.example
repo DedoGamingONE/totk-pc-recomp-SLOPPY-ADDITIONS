@@ -696,6 +696,8 @@
 # auto_exposure_time = 1.5
 # auto_exposure_darken = 2
 # auto_exposure_brighten = 1.5
+# 1 = motion_blur also blurs what moves by itself, along its own path: enemies, Link's arms, a rolling boulder.
+# motion_blur_objects = 0
 # Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
 # it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
 # hide_lens_flare = 0

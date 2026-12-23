@@ -2734,6 +2734,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_AUTO_EXPOSURE_BRIGHTEN] = "Brightest",
     [UI_MENU_AUTO_EXPOSURE_BRIGHTEN_DESC] = "The most the picture is brightened, in stops: 1 stop is twice "
         "the light. 0 = never brighter.",
+    [UI_MENU_MOTION_BLUR_OBJECTS] = "Blur moving objects",
+    [UI_MENU_MOTION_BLUR_OBJECTS_DESC] = "Also blurs what moves by itself: a swinging sword, a running enemy, "
+        "Link's arms, a rolling boulder. Off, only the camera's movement blurs and characters stay sharp. "
+        "Without DLSS, FSR or TAA the moving objects are drawn once more to know their motion, which costs a "
+        "little.",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

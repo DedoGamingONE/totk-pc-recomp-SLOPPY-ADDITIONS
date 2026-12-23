@@ -166,6 +166,8 @@ The latest setup includes the features below. Each dated entry records what chan
   distances while you tune. The focus is the one the depth of field uses: the middle of the picture, a distance or Link.
 - **Adaptive exposure (off by default):** Graphics → Effects → *Adaptive exposure* (`auto_exposure`) darkens glaring scenes
   and brightens dark ones over a time you set, within limits you set, in SDR and HDR.
+- **Motion blur for moving objects (off by default):** *Blur moving objects* under Motion blur (`motion_blur_objects`)
+  blurs enemies, Link's limbs and anything else along its own path, not only the world along the camera's.
 
 ## 1.8.0 — 2026-12-23
 

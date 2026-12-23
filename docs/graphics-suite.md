@@ -333,6 +333,21 @@ The picture adapts to the scene's light over a second or two (`runtime/vk_exposu
 - The automatic colour correction (`color_auto_*`) works on the finished SDR picture and is separate.
 - **Cost:** 0.14 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Adaptive Exposure* row). The log names the exposure every 30 s.
 
+### Motion blur of moving objects
+
+*Blur moving objects* under *Motion blur* (`motion_blur_objects = 1`): every pixel is blurred along its own way, camera
+and object together (`runtime/vk_mblur.c`, `mblur_tiles.comp`, `mblur_objects.comp`).
+
+- The motion is the upscalers' (`vk_dlaa_scene_motion` in `runtime/vk_dlaa.c`): the camera's from the depth, with every
+  object that moved drawn over it, skinned characters included. An upscaler that runs later in the frame takes the same
+  vectors; without one they are made for the blur alone.
+- A pass finds the fastest motion in each tile and around it, so a still pixel beside a moving thing knows the smear
+  reaches it; the blur then weighs 14 taps by who is in front (after McGuire and others, 2012, written from the paper).
+  Link stands still on the screen while the camera follows him, so he stays sharp in front of a blurred ground.
+- `motion_blur` sets the strength for both, at most 4 % of the picture's width.
+- **Cost:** 0.6 ms, most of it the motion vectors an upscaler would make anyway at 3840x2160 on an RTX 4090.
+- **Caveats:** water, particles and other transparents have no motion of their own and take that of what is behind.
+
 ### Camera motion blur
 
 The picture smears along the way the camera moved it between two scenes, as film exposed for part of a frame does
@@ -684,6 +699,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Motion blur of moving objects | `motion_blur_objects` |
 | Adaptive exposure | `auto_exposure` `auto_exposure_time` `auto_exposure_darken` `auto_exposure_brighten` |
 | Depth effects | `depth_color` `depth_color_range` `depth_color_blend` `depth_color_darken` `depth_fog` `depth_fog_start` `depth_fog_end` `depth_fog_cutoff` `depth_fog_focus` `depth_fog_color` `depth_view` |
 | Watercolor | `watercolor` `watercolor_edges` |
