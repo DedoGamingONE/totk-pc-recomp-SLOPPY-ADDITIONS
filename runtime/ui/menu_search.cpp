@@ -221,6 +221,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_GAMEPAD_ONLY", "controller only gamepad"},
         {"TOTK_DESCEND", "descend ascend reverse"},
         {"TOTK_QUICK_TRAVEL", "fast travel quick warp teleport loading screen animation skip shorter"},
+        {"TOTK_AUTO_ATTACH", "arrow arrows bow fuse material attach again repeat reattach automatic last"},
         {"TOTK_FAST_QUICK_MENU", "quick menu shortcut d-pad dpad weapon wheel fast"},
         {"TOTK_DREAM_HOME", "house home housing rooms"},
         {"TOTK_AUTO_UPDATE", "update updates version"},

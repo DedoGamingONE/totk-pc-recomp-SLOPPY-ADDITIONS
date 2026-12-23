@@ -93,6 +93,9 @@ The latest setup includes the features below. Each dated entry records what chan
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
+  attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
+  switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).
 
 ## 1.8.0 — 2026-12-23
 
