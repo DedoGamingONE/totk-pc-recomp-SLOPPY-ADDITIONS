@@ -985,6 +985,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_FUSE_HIDE_WEAPON] = "Hide what is fused to weapons",
+    [UI_MENU_FUSE_HIDE_WEAPON_DESC] = "The weapon in Link's hand or on his back keeps its own look; the fused material still "
+                                      "gives its power and effects. Magic rods keep showing their gem. Off by default. Game "
+                                      "versions 1.2.1 and 1.4.3.",
+    [UI_MENU_FUSE_HIDE_SHIELD] = "Hide what is fused to shields",
+    [UI_MENU_FUSE_HIDE_SHIELD_DESC] = "Link's shield keeps its own look; what is fused to it still works. Off by default. "
+                                      "Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
     [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
                                  "still uses one from your pouch. Pick another material to switch, or remove it to stop. "

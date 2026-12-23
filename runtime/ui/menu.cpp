@@ -4269,6 +4269,10 @@ static void tab_gameplay(float scale) {
                    "%g×");   // U+00D7
     if (rt_patch_set("auto_attach") >= 0)   // runtime/auto_attach.c; not on a table without the set (1.1.0)
         opt_toggle("TOTK_AUTO_ATTACH", UI_MENU_AUTO_ATTACH, UI_MENU_AUTO_ATTACH_DESC);
+    if (rt_patch_set("armor_sets") >= 0) {   // runtime/fuse_hide.c runs from that set's site
+        opt_toggle("TOTK_FUSE_HIDE_WEAPON", UI_MENU_FUSE_HIDE_WEAPON, UI_MENU_FUSE_HIDE_WEAPON_DESC);
+        opt_toggle("TOTK_FUSE_HIDE_SHIELD", UI_MENU_FUSE_HIDE_SHIELD, UI_MENU_FUSE_HIDE_SHIELD_DESC);
+    }
     opt_group(UI_MENU_GRP_SAVES);
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");

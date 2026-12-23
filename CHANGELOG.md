@@ -110,6 +110,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
   profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
   all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
+- **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
+  keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
+  default (`fuse_hide_weapon`, `fuse_hide_shield`).
 
 ## 1.8.0 — 2026-12-23
 

@@ -1503,6 +1503,12 @@
 # material switches, removing it stops, and so does running out. Game versions 1.2.1 and 1.4.3. Changes while the game
 # runs take effect at once.
 # auto_attach = 0
+# Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. The
+# fused material still gives its attack power and effects. Magic rods keep showing their gem. Weapons and shields on the
+# ground, and those of others, look as in the game. Game versions 1.2.1 and 1.4.3. Changes while the game runs take
+# effect at once.
+# fuse_hide_weapon = 0
+# fuse_hide_shield = 0
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.
