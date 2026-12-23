@@ -130,7 +130,8 @@ EXPORT const char *host_check(uint8_t *mem) {
     host_add(&c);
     CHECK(c.x[0] == 0 && find_picture(ctrl, 60) == 77);
     // a connection's rooms at load: saved 60 is slot 77, saved 127 slot 144; none when that room is empty
-    c.x[19] = ctrl, c.x[8] = 60, c.x[9] = 127, host_link8(&c), host_link9(&c);
+    // (x19 as the game has it there: dream_home_diff.py checks the instruction)
+    c.x[19] = ctrl + (rt_game_version == 143 ? 0 : CONNECTIONS), c.x[8] = 60, c.x[9] = 127, host_link8(&c), host_link9(&c);
     CHECK(c.x[8] == 77 && c.x[9] == 144);
     ST8(room(ctrl, 77), 0), c.x[8] = 60, c.x[9] = 14, host_link8(&c), host_link9(&c);
     CHECK((uint32_t)c.x[8] == ~0u && c.x[9] == 14);

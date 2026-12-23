@@ -90,6 +90,10 @@ def check(main):
     image = Nso(main)
     VERSION = BUILDS[image.build_id[:16]]
     late = VERSION == 143
+    # The connections' load loop: 1.2.1 has turned x19 into the list's address (add x19, x19, #0x9f8), 1.4.3 still reads
+    # the list from the controller (ldr w10, [x19, #0x9f8]). link_ctrl in dream_home.c and host_check rely on it.
+    at, word = (0x1b40a00, 0xb9400000 | 0x9f8 // 4 << 10 | 19 << 5 | 10) if late else (0x159f524, 0x9127e273)
+    assert struct.unpack_from('<I', image.image, at)[0] == word, f'main+{at:#x}: x19 is not what host_link8 expects'
     with tempfile.TemporaryDirectory(prefix='totk-house-', ignore_cleanup_errors=True) as tmp:
         lib = Path(tmp) / 'house.dll'
         (Path(tmp) / 'layout.h').write_text('#define MOD_MAIN_BASE 0x7000000000ull\n')   # a lift writes the real one

@@ -291,8 +291,10 @@ static uint64_t loaded_room(uint64_t ctrl, uint32_t saved) {
     uint32_t slot = slot_of(saved);
     return slot >= FAR_FIRST && slot != ~0u && !(LD8(room(ctrl, slot)) & 1) ? ~0u : slot;
 }
-static void host_link8(Cpu *c) { c->x[8] = loaded_room(c->x[19], (uint32_t)c->x[8]); }
-static void host_link9(Cpu *c) { c->x[9] = loaded_room(c->x[19], (uint32_t)c->x[9]); }
+// x19 is the controller on 1.4.3 and its connection list on 1.2.1, which adds the offset before the loop
+static uint64_t link_ctrl(Cpu *c) { return c->x[19] - (rt_game_version == 143 ? 0 : CONNECTIONS); }
+static void host_link8(Cpu *c) { c->x[8] = loaded_room(link_ctrl(c), (uint32_t)c->x[8]); }
+static void host_link9(Cpu *c) { c->x[9] = loaded_room(link_ctrl(c), (uint32_t)c->x[9]); }
 static void host_link1(Cpu *c) { c->x[1] = saved_of((uint32_t)c->x[1]); }
 
 // Before a loop's `cmp index, #15`: over the gap, and past the last room to the 15 that ends the loop. 1.2.1 has the
