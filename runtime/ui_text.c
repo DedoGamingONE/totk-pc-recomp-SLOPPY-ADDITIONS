@@ -2171,6 +2171,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MOVE_SWIM] = "Swimming speed",
     [UI_MENU_MOVE_SWIM_DESC] = "How fast Link swims, the dash included; 1× is the game's speed.",
     [UI_MENU_MOVE_GLIDER_DESC] = "How fast the paraglider flies forward; 1× is the game's speed.",
+    [UI_MENU_MOON_JUMP] = "Moon jump",
+    [UI_MENU_MOON_JUMP_DESC] = "Hold this button and Link rises into the air; let go and he falls. The button keeps its own "
+                               "action too: X is the jump, so holding it after a jump carries on upward.",
+    [UI_MENU_MOON_JUMP_SPEED] = "Moon jump speed",
+    [UI_MENU_MOON_JUMP_SPEED_DESC] = "How fast Link rises during a moon jump, in meters per second.",
     [UI_MENU_STAMINA_GROUP] = "Stamina",
     [UI_MENU_STAMINA_ALL] = "Infinite stamina is on, so nothing here applies.",
     [UI_MENU_STAMINA_DRAIN] = "Stamina use",

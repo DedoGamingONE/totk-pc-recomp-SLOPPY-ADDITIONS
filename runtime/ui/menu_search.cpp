@@ -173,6 +173,8 @@ const char *search_aliases(const char *key) {
         {"TOTK_SPEED_CLIMB", "climb ladder wall speed faster"},
         {"TOTK_SPEED_SWIM", "swim dash water speed faster"},
         {"TOTK_SPEED_GLIDER", "paraglider parasail glide speed faster"},
+        {"TOTK_MOON_JUMP", "moon jump fly flight levitate rise high jump"},
+        {"TOTK_MOON_JUMP_SPEED", "moon jump fly strength height"},
         {"TOTK_STAMINA_DRAIN", "stamina wheel cost usage drain endurance"},
         {"TOTK_STAMINA_RECOVERY", "stamina wheel refill regeneration regen"},
         {"TOTK_STAMINA_FREE_SPRINT", "infinite unlimited stamina run dash sprinting"},

@@ -158,6 +158,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Stamina, your way:** two sliders under *F1 › Cheats › Stamina* set what actions cost and how fast the wheel fills up
   again, and four switches make only sprinting, gliding, climbing or swimming free (`stamina_drain`,
   `stamina_recovery`, `stamina_free_*`).
+- **Moon jump:** choose a button under *F1 › Cheats › Movement* and Link rises for as long as you hold it, as fast as you
+  set (`moon_jump`, `moon_jump_speed`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23

@@ -1312,6 +1312,9 @@
 # stamina_free_glide = 0
 # stamina_free_climb = 0
 # stamina_free_swim = 0
+# Moon jump: hold this button to rise, off | x | y | b | l | r | zl | zr | lclick | rclick, and the speed in m/s (1 to 50).
+# moon_jump = off
+# moon_jump_speed = 10
 # Infinite arrows: an arrow use takes no arrow from the inventory (1.2.1 main+0x15D66C0).
 # cheat_arrows = 0
 # Infinite health: the health update writes the stored maximum into the current health (1.2.1 main+0x64C008).

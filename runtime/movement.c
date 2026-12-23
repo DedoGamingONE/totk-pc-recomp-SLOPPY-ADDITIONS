@@ -18,12 +18,19 @@
 //   instruction, multiplies it, or makes it zero when the action is free: both functions then return at once, as they
 //   do for the game's own free actions, so the wheel refills. The action is the behaviour node that calls (its return
 //   address in x30). RECOVER, in the stamina update (main+0x9f1ca8 / main+0x31d2c8), multiplies what a step refills.
+//
+// Moon jump (TOTK_MOON_JUMP, TOTK_MOON_JUMP_SPEED)
+//   While its button is held, ENTER sets the vertical part of the velocity Link's physics controller moves by, in the
+//   vector its virtual function +0x118 points to (QueryPhysicsCctGetLinearVelocity reads it there). The function
+//   ExecutePhysicsCctSetLinearVelocityMps calls sets only the speed the controller wants to reach, along the ground.
+//   The button is read from the game's own input.
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "cfg.h"
 #include "host.h"
+#include "input.h"
 #include "movement.h"
 
 #if __has_include("patches.h")
@@ -50,6 +57,8 @@ static const char *const go_names[GO_COUNT] = {"other", "walk", "run", "climb", 
 static struct {
     float speed[GO_COUNT];
     float drain, recovery;
+    uint64_t moon_button;   // moon jump: the button held, 0 off
+    float moon_speed;
     int free_of[GO_COUNT];   // free: sprinting (GO_RUN), gliding, climbing, swimming
     int log;
 } g = {.speed = {1, 1, 1, 1, 1, 1}, .drain = 1, .recovery = 1};
@@ -89,9 +98,36 @@ static int on_foot(uint32_t verb) {
     return verb == 1 || verb == 0xc || verb == 0x28 || verb == 0x3f || verb == 0x41 || verb == 0x42;
 }
 
+// ---- moon jump
+
+static uint64_t chain(uint64_t a, const uint16_t *off, int n) {
+    for (int i = 0; i < n && a; i++) a = G64(a + off[i]);
+    return a;
+}
+
+static const uint16_t to_body[] = {0x228, 0x50, 0x20, 0x10, 8};   // from Link to his physics controller
+
+// Moon jump: Link's vertical speed while the button is held. His run and air control keep the other two parts.
+static void moon_jump(Cpu *c, uint64_t actor) {
+    static int rising;
+    int held = g.moon_button && input_buttons_last() & g.moon_button;
+    uint64_t body = held ? chain(actor, to_body, 5) : 0;
+    if (!body) {
+        rising = 0;
+        return;
+    }
+    Cpu keep = *c;
+    rt_call(c, G64(G64(body) + 0x118), 1, body);
+    volatile float *v = (volatile float *)(uintptr_t)c->x[0];
+    if (g.log && rising++ % 30 == 0) rt_log("movement: moon jump, vertical speed %.2f", (double)v[1]);
+    v[1] = g.moon_speed;
+    *c = keep;
+}
+
 static void host_enter(Cpu *c) {
     uint64_t actor = c->x[0], parts = G64(actor + 0x228), state = parts ? G64(parts + 0x3a8) : 0;
     going = GO_NONE;
+    if (parts) moon_jump(c, actor);
     if (!state) return;
     uint32_t verb = verb_of(actor), flags = G32(state + 0xad8);
     if (verb != VERB_PARASAIL) glide_brake = 0;
@@ -211,6 +247,14 @@ static void apply(void) {
     speed |= glide_brake;
     for (int i = 0; i < 4; i++) stamina |= g.free_of[frees[i].go] = cfg_bool(frees[i].key);
     g.drain = ranged("TOTK_STAMINA_DRAIN", 0, 5), g.recovery = ranged("TOTK_STAMINA_RECOVERY", 0, 5);
+    static const struct { const char *name; int bit; } buttons[] = {{"x", 2}, {"y", 3}, {"b", 1}, {"l", 6}, {"r", 7},
+        {"zl", 8}, {"zr", 9}, {"lclick", 4}, {"rclick", 5}};   // HidNpadButton
+    const char *moon = cfg_value("TOTK_MOON_JUMP");
+    uint64_t button = 0;
+    for (int i = 0; i < 9; i++)
+        if (!strcmp(moon, buttons[i].name)) button = 1ull << buttons[i].bit;
+    g.moon_speed = ranged("TOTK_MOON_JUMP_SPEED", 1, 50), g.moon_button = button;
+    speed |= button != 0;
     stamina |= g.drain != 1 || g.recovery != 1;
     if (speed != rt_patch_enabled(set_speed) || stamina != rt_patch_enabled(set_stamina))
         rt_log("movement: speeds %s, stamina %s", speed ? "changed" : "the game's", stamina ? "changed" : "the game's");

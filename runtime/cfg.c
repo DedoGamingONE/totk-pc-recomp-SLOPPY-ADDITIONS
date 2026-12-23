@@ -552,6 +552,8 @@ static const char *const known[] = {
     "MOD_HEAP_ROOM",
     "MOD_LAYOUT",
     "MOD_PATCHES_OFF",
+    "MOON_JUMP",
+    "MOON_JUMP_SPEED",
     "MOTION",
     "MOTION_BLUR",
     "MOTION_BLUR_DEBUG",
@@ -1325,6 +1327,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
+    {"MOON_JUMP", "cheats"}, {"MOON_JUMP_SPEED", "cheats"}, 
     {"SPEED_WALK", "cheats"}, {"SPEED_RUN", "cheats"}, {"SPEED_CLIMB", "cheats"}, {"SPEED_SWIM", "cheats"}, {"SPEED_GLIDER", "cheats"},
     {"STAMINA_DRAIN", "cheats"}, {"STAMINA_RECOVERY", "cheats"}, {"STAMINA_FREE_SPRINT", "cheats"}, {"STAMINA_FREE_GLIDE", "cheats"},
     {"STAMINA_FREE_CLIMB", "cheats"}, {"STAMINA_FREE_SWIM", "cheats"},
@@ -2020,6 +2023,8 @@ static const CfgMeta metas[] = {
     {"SPEED_CLIMB", "1", "0.25..5", LIVE},    // an older cheat_climb_speed = 1 is read as 2.5 (migrate)
     {"SPEED_SWIM", "1", "0.25..5", LIVE},     // an older cheat_swim_speed = 1 is read as 3
     {"SPEED_GLIDER", "1", "0.25..10", LIVE},  // an older cheat_glider = 1.5, 2 or 3 is read as 4.3, 5.7 or 8.6
+    {"MOON_JUMP", "off", "off|x|y|b|l|r|zl|zr|lclick|rclick", LIVE},   // the button to hold
+    {"MOON_JUMP_SPEED", "10", "1..50", LIVE},   // metres per second
     {"STAMINA_DRAIN", "1", "0..5", LIVE},
     {"STAMINA_RECOVERY", "1", "0..5", LIVE},
     {"STAMINA_FREE_SPRINT", "0", "0|1", LIVE},

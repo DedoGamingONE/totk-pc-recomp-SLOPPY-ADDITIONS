@@ -1,5 +1,7 @@
 // The Cheats tab's Movement and Stamina groups (movement.c): Link's speeds, and what his actions cost. Both follow the
 // sliders live; every value is a multiplier of the game's own, 1 the game itself.
+#include <string.h>
+
 #include "imgui.h"
 #include "ui/option_rows.h"
 
@@ -26,6 +28,12 @@ void movement_rows(void) {
     factor_row("TOTK_SPEED_CLIMB", UI_MENU_MOVE_CLIMB, UI_MENU_MOVE_CLIMB_DESC, 0.25f, 5);
     factor_row("TOTK_SPEED_SWIM", UI_MENU_MOVE_SWIM, UI_MENU_MOVE_SWIM_DESC, 0.25f, 5);
     factor_row("TOTK_SPEED_GLIDER", UI_MENU_NATIVE_GLIDER, UI_MENU_MOVE_GLIDER_DESC, 0.25f, 10);
+    static const char *const buttons[] = {"off", "x", "y", "b", "l", "r", "zl", "zr", "lclick", "rclick"};
+    const char *names[] = {menu_text(UI_MENU_OFF), "X", "Y", "B", "L", "R", "ZL", "ZR", "L3", "R3"};
+    if (!movement_live()) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+    opt_choice_text("TOTK_MOON_JUMP", menu_text(UI_MENU_MOON_JUMP), buttons, names, 10, menu_text(UI_MENU_MOON_JUMP_DESC), -1);
+    if (strcmp(cfg_value("TOTK_MOON_JUMP"), "off"))
+        opt_slider("TOTK_MOON_JUMP_SPEED", UI_MENU_MOON_JUMP_SPEED, 1, 50, UI_MENU_MOON_JUMP_SPEED_DESC, 1, "%.0f m/s");
     opt_group(UI_MENU_STAMINA_GROUP);
     // with the whole wheel infinite the rest has nothing to change
     bool all = cfg_bool("TOTK_CHEAT_STAMINA");
