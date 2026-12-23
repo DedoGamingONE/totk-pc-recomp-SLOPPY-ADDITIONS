@@ -1483,6 +1483,11 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
+# comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
+# material switches, removing it stops, and so does running out. Game versions 1.2.1 and 1.4.3. Changes while the game
+# runs take effect at once.
+# auto_attach = 0
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.

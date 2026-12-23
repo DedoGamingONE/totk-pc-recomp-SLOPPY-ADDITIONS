@@ -985,6 +985,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
+    [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
+                                 "still uses one from your pouch. Pick another material to switch, or remove it to stop. "
+                                 "It also stops when you run out. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_DURABILITY_MULT] = "Weapon durability",
     [UI_MENU_DURABILITY_MULT_DESC] = "Weapons, bows and shields wear out this many times slower and still break; 1× is the "
                                      "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "

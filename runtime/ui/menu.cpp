@@ -3885,8 +3885,9 @@ static void qol_apply(void) {
         {"durability_mult", "TOTK_DURABILITY_MULT"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
+        {"auto_attach", "TOTK_AUTO_ATTACH"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
@@ -4241,6 +4242,8 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
+    if (rt_patch_set("auto_attach") >= 0)   // runtime/auto_attach.c; not on a table without the set (1.1.0)
+        opt_toggle("TOTK_AUTO_ATTACH", UI_MENU_AUTO_ATTACH, UI_MENU_AUTO_ATTACH_DESC);
     opt_group(UI_MENU_GRP_SAVES);
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
