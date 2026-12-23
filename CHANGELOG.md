@@ -100,6 +100,10 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **No more reddish lines on the ground with the 4K texture pack:** the HDPacks 4K pack's ground texture has a faint
+  reddish band in nearly every tile, which draws long parallel lines across snow and other open ground. Setup now
+  makes a corrected copy from your own pack, for its 1440p copy too; the pack itself is not changed. Run Setup again if
+  you add the pack or make the 1440p copy later. Its switch is under the pack in the Mods tab.
 
 ## 1.8.0 — 2026-12-23
 
