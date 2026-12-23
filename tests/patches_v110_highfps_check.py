@@ -104,6 +104,10 @@ static void rt_log(const char *s, ...) { (void)s; }
 static _Atomic uint32_t *step_interval;
 static double step_now;
 #define STEP_FIRST_S (1.0/60.0)
+static int realtime_step;
+static const int rt_game_version = 110;
+static void garment_init(const void *step) { (void)step; }
+static void cloth_fixed_init(void) {}
 static void frame_limit_live(void) {}
 void rt_replace_update(void) {}
 '''
@@ -114,9 +118,12 @@ void rt_replace_update(void) {}
   rt_patches_init(); frame_step_init();
   assert(rt_patch_enabled(rt_patch_set("climb"))==((real_on!=0)&&(climb_on!=0)));
   assert(rt_patch_enabled(rt_patch_set("gears"))==(high_on!=0));
-  assert((step_word!=NULL)==(real_on!=0));
-  if (real_on==0) for (size_t j=0;j<sizeof test_page;j++) assert(test_page[j]==0x5a);
-  else { float v; memcpy(&v,test_page,4); assert(v==0.5f); }
+  // The cloth patch reads the page too, so it holds a step either way: 1/60 s, or 1/30 s without the real-time step
+  float v[3], s=real_on?1.f/60.f:1.f/30.f;
+  assert(step_word && realtime_step==(real_on!=0));
+  memcpy(v,test_page,sizeof v);
+  assert(v[0]==s*30.f && v[1]==s && v[2]==s*60.f);
+  for (size_t j=sizeof v;j<sizeof test_page;j++) assert(test_page[j]==0x5a);
  }
  puts("v110: 9 native default/realtime/climb/highfps gating combinations passed");
  return 0;

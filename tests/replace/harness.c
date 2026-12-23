@@ -65,7 +65,15 @@ static RtLoaded main_module = {.name = "main", .base = GAME_BASE};
 int ldr_count(void) { return 1; }
 const RtLoaded *ldr_module(int i) { (void)i; return &main_module; }
 const char *ldr_describe(uint64_t a, char *buf, int n) { snprintf(buf, (size_t)n, "main+%#llx", (unsigned long long)(a - GAME_BASE)); return buf; }
+// The port's memcpy, as hostfn.c registers it: once per call of the game, also under the check
+static int host_copies;
+const char *hostfn_name(uint64_t a) { return a == RT_HOSTFN_BASE ? "memcpy" : NULL; }
 void rt_dispatch(Cpu *c) {
+    if (c->pc == RT_HOSTFN_BASE) {
+        host_copies++;
+        memmove((void *)(uintptr_t)c->x[0], (const void *)(uintptr_t)c->x[1], c->x[2]);
+        return;
+    }
     for (uint64_t i = 0; i < main_fn_count; i++)
         if (main_fn_addrs[i] == c->pc) { main_fn_ptrs[i](c); return; }
     rt_fatal("rt_dispatch to %#llx", (unsigned long long)c->pc);
@@ -265,6 +273,19 @@ static void wrong(uint32_t how) {
     CHECK(heap[0] == 17 && heap[1] == how && heap[2] == 0x09333333 && heap[5] == 0x66666666 && (uint32_t)cpu.x[0] == how + 1);
 }
 
+// Copies the port's memcpy makes are compared too, and it runs once per call whichever versions run
+static void copies(uint64_t n) {
+    uint8_t *d = (uint8_t *)&heap[1024], *s = (uint8_t *)&heap[2048];
+    for (int i = 0; i < 1200; i++) d[i] = (uint8_t)rnd(), s[i] = (uint8_t)rnd();
+    uint8_t after = d[n + 2];
+    int had = host_copies;
+    fresh();
+    cpu.x[0] = (uint64_t)(uintptr_t)d, cpu.x[1] = (uint64_t)(uintptr_t)s, cpu.x[2] = n, cpu.x[3] = RT_HOSTFN_BASE;
+    call(AT_t_copies);
+    CHECK(d[0] == 1 && !memcmp(d + 1, s, n) && d[n + 1] == 2 && d[n + 2] == after && cpu.x[0] == s[0] + 3ull);
+    CHECK(host_copies == had + 1);
+}
+
 static int ticking = 1;
 static void ticker(void *arg) {
     (void)arg;
@@ -311,6 +332,14 @@ static void checker(void) {
         CHECK(was_logged(texts[how - 1]));
         CHECK(was_logged("n_wrong DIFFERS"));
     }
+
+    for (uint64_t n = 1; n < 40; n++) copies(n);
+    copies(1100);
+    s = rt_replace_stats(number("n_copies"));
+    CHECK(s.compared == 40 && !s.different && !s.skipped && !s.unstable);
+    copies(40), copies(41);
+    s = rt_replace_stats(number("n_copies"));
+    CHECK(s.compared == 42 && s.different == 2 && !s.skipped);
 
     // input another thread changes is told from a mistake
     PlatThread *t = plat_thread_new(ticker, NULL, "ticker");

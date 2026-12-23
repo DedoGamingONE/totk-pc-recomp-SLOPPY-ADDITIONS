@@ -75,6 +75,14 @@ GAME u32 t_sometimes(u32 *p, u32 lock) { p[1] += 3; if (lock) p[2] = t_atomic(&p
 GAME u32 t_wrong(u32 *p, u32 how) { p[0] = 17; p[1] = how; ((u8 *)p)[11] = 9; return how + 1; }
 GAME u32 t_shared(u32 *p) { u32 s = 0; for (int i = 0; i < 4000; i++) s += g_ticker; p[0] = s; return s; }
 
+// The port's memcpy through a pointer, as the GOT holds it
+GAME u64 t_copies(u8 *d, const u8 *s, u64 n, void *(*copy)(void *, const void *, u64)) {
+    d[0] = 1;
+    u8 *r = copy(d + 1, s, n);
+    r[n] = 2;
+    return r[0] + 3ull;
+}
+
 GAME u64 t_deep(u64 a) { return a + 100; }
 GAME u64 t_middle(u64 a) { return t_deep(a) * 2; }
 GAME u64 t_modded(u64 a) { return t_middle(a) + 3; }                      // a mod patches t_deep

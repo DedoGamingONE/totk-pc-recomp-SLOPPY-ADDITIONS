@@ -43,6 +43,7 @@ SIGNATURES = {   # the game's function: (ours, signature)
     't_bool': ('n_bool', 'b8(u64,u64)'), 't_write': ('n_write', 'void(ptr,u32,u32)'), 't_inner': ('n_inner', 'u64(u64)'),
     't_apply': ('n_apply', 'u64(cpu,ptr,u32,u64)'), 't_atomic': ('n_atomic', 'u32(ptr)'),
     't_sometimes': ('n_sometimes', 'u32(ptr,u32)'), 't_wrong': ('n_wrong', 'u32(cpu,ptr,u32)'),
+    't_copies': ('n_copies', 'u64(cpu,ptr,ptr,u64,u64)'),
     't_shared': ('n_shared', 'u32(ptr)'), 't_modded': ('n_modded', 'u64(u64)'), 't_entry': ('n_entry', 'u64(u64)'),
 }
 

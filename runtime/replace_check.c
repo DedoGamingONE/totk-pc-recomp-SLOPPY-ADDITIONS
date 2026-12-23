@@ -275,8 +275,26 @@ static const char *no_copy(Check *k, uint64_t pc) {
     return k->text;
 }
 
+// The port's own memcpy (nvn_api_core.c ov_memcpy), which every module's memcpy goes to: the one host function whose
+// writes are known from its arguments. The first run makes the real call, once, with all it does for the renderer; the
+// later runs only copy. The call may wait and let other threads run on this host thread, so no check is current then.
+__attribute__((noinline)) static int host_memcpy(Check *k, Cpu *c) {
+    const char *name = hostfn_name(c->pc);
+    if (!name || strcmp(name, "memcpy")) return 0;
+    uint64_t dst = c->x[0], src = c->x[1], n = c->x[2];
+    STORE(dst, n);
+    if (!k->log) return 0;   // more than the check keeps: the check has ended
+    if (k->mode == LIFTED) {
+        set_current(NULL);
+        rt_dispatch(c);
+        set_current(k);
+    } else memmove((void *)(uintptr_t)dst, (const void *)(uintptr_t)src, n);
+    return 1;
+}
+
 void rt_replace_dispatch(Cpu *c) {
     Check *k = current();
+    if (k && k->c == c && k->log && host_memcpy(k, c)) return;
     if (k && k->c == c && k->log) {
         GuestFn f = copy_at(c->pc);
         if (f) __attribute__((musttail)) return f(c);

@@ -122,12 +122,18 @@ Some functions are never run twice. The log says `replace: ... is not checked:` 
 - its signature is `raw`;
 - our source calls something whose memory writes the check cannot see, such as `malloc` or a system function.
 
+Of the host functions the port puts in place of the game's imports, the check follows only `memcpy`: the real one runs
+once, in the lifted version, and its writes are compared. A call that reaches any other host function is not compared.
+
 When only a function further down holds such a thing, the check goes ahead and gives up on just the calls that reach it.
 
 ### What a clean check does not prove
 
 - It covers the inputs that occurred. A path the game never took in that run is untested, so play what the function is for.
 - Calls that were not compared are not covered. Read their number in the totals.
+- What the port's `memcpy` does besides copying: it first fetches what the GPU wrote to the source. The C `memcpy` in our
+  source does not, and the check cannot tell, as the lifted version has fetched it already. A function that may copy data
+  the GPU writes has to call the game's `memcpy` (`rt_native_call`).
 - Speed: both versions run under the recorder, so time the function in a normal build.
 - Reads: a read of memory the lifted version does not touch is not reported, unless it changes the outcome or crashes.
 - Order and timing of writes. Another thread that reads the memory without a lock could see a different order. The check

@@ -90,5 +90,16 @@ uint32_t n_shared(void *q) {
     return *(uint32_t *)q = s;
 }
 
+// Odd lengths through the game's own memcpy; 40 and 41 are mistakes
+uint64_t n_copies(Cpu *c, void *dst, void *src, uint64_t n, uint64_t copy) {
+    uint8_t *d = dst;
+    uint64_t take = n == 40 || n == 41 ? n - 1 : n;
+    d[0] = 1;
+    if (n & 1) rt_native_call_x(c, copy, 3, d + 1, src, take);
+    else memcpy(d + 1, src, take);
+    d[n + 1] = 2;
+    return d[1] + 3ull;
+}
+
 uint64_t n_modded(uint64_t a) { return (a + 100) * 2 + 3; }
 uint64_t n_entry(uint64_t a) { return a * 7; }
