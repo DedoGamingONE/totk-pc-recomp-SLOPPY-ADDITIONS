@@ -289,6 +289,9 @@ The picture smears along the way the camera moved it between two scenes, as film
 - **On:** *Hide lens flare* on the **Lighting** tab (Atmosphere), key `hide_lens_flare` 0|1, live.
 - **Cost:** none; nothing is drawn.
 - **Caveats:** only the flare goes; the haze around the sun is bloom. 1.4.3 is checked against the binary, not yet in play.
+- **Strength:** *Lens flare strength*, key `lens_flare` in percent (0 to 300, default 100), live. The `lens_flare`
+  patch set (1.2.1 main+0x12FA694, 1.4.3 main+0x13BDF0) replaces the 1.0 each flare element's brightness starts from.
+  No measurable GPU cost at any strength.
 
 ### Fog, light, bloom and clouds
 
