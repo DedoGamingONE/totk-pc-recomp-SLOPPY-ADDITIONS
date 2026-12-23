@@ -1,7 +1,7 @@
-// Settings pages in two panes (ui/option_rows.cpp): option rows on the left, the selected (controller) or hovered (mouse)
-// row's description on the right. Each row shows a setting of the cfg table (cfg.h) and changes it through cfg_set: A or
-// a click steps it (toggle, next value), left and right step it. A row marks the default value, says "after restart" when
-// the setting is read at start, and is greyed out with a note when an environment variable fixes it.
+// The settings menu's rows (ui/option_rows.cpp), one line each. Each shows a setting of the cfg table (cfg.h) and changes it
+// through cfg_set: A or a click steps it (toggle, next value) or opens its list, left and right step it. A dot marks a value
+// away from its default, and a row is greyed out with a note when an environment variable fixes it. The description of the
+// row under the cursor (controller) or the mouse is drawn by opt_host_desc.
 //
 //   opt_begin("##screen", scale);
 //   opt_toggle("TOTK_QUICKSAVE", UI_MENU_QUICKSAVE, UI_MENU_QUICKSAVE_DESC);
@@ -17,17 +17,8 @@ extern "C" {
 
 void opt_begin(const char *id, float scale);
 void opt_end(void);
-// The height the next pages leave free under their panes (the menu's bottom row).
-void opt_reserve_bottom(float h);
-// The width to keep clear on the right of the rows and the description, for the menu's vertical tab rail.
-void opt_reserve_right(float w);
-// The share of the width the rows take, dragged at the gold divider between them and the description and kept
-// in TOTK_MENU_SPLIT. The Amiibo page uses the same figure, so its two panes split where the rest of the menu does.
+// The share of the width the left pane of the Amiibo and Autobuild pages takes (TOTK_MENU_SPLIT).
 float opt_split(void);
-// The height opt_reserve_bottom keeps free, for a tab that lays out its own panes (ui/amiibo_page.cpp).
-float opt_bottom(void);
-// Connect a custom control to the page's description pane and focus requests.
-void opt_custom_item(const char *id, const char *description);
 // The next page's first row takes the controller's cursor (opening the menu, switching tabs).
 void opt_focus_first(void);
 // Reopening the menu: the row that had the cursor takes it again, scrolled into view; the first row if none did.
@@ -38,7 +29,7 @@ void opt_focus_key(const char *key);
 const char *opt_focused_key(void);
 
 // Capture: while fn is set, the pages' rows report themselves to fn and draw nothing (opt_begin and opt_end draw no
-// panes, opt_group names the group the next rows report). The menu runs every page this way to build its search index.
+// panes, opt_group names the group the next rows report). The menu runs every row function this way to build its index.
 // key: the setting or the row's id (a binding row: "<key>#0"); value: what the row shows; disabled: the note of a greyed
 // row, else NULL. The strings last for the call only. fn NULL stops it.
 typedef void (*OptCaptureFn)(void *ctx, const char *key, const char *label, const char *desc, const char *group,
@@ -130,10 +121,10 @@ bool opt_color_row(const char *id, UiTextId label, UiTextId desc, ImU32 cur, cha
 // True while an entry is being typed in, or on the frame Esc / B cancelled one: the menu then keeps Esc and B from
 // closing it, and Q / E and the shoulders from switching tabs.
 bool opt_entry_active(void);
-// True while a row's list is open in the description pane.
+// True while a row's list is open.
 bool opt_list_open(void);
 // A choice over the caller's own list that is not a setting (the saved color presets and camera paths): *cur is the
-// index shown. A / a click opens the list in the description pane; left and right move the selection without acting.
+// index shown. A / a click opens the list; left and right move the selection without acting.
 // True when *cur was chosen from the list (the entry already shown included): the caller acts on it (loads the file).
 bool opt_pick_text(const char *id, const char *label, const char *const *names, int n, int *cur, const char *desc,
                    const char *note = nullptr);
@@ -154,16 +145,14 @@ int opt_save_tick(int force);
 // A change made outside a row (Reset, F10): totk.ini is written as after a row's change.
 void opt_save_soon(void);
 
-// ---- The new menu (ui/menu_dock.inc): the same rows, one line each, in a list of its own order. Between
-// opt_host_begin and opt_host_end the pages' opt_begin / opt_end draw no panes, and rule decides for each row whether
-// it shows in this pass (OPT_SKIP or OPT_SHOW with its flags) and under which name (*name, unchanged for the page's).
-// key NULL asks for the page's headings and paragraphs. No rule: everything the page draws.
+// ---- The list ui/menu_dock.inc draws the rows in, in an order of its own. Between opt_host_begin and opt_host_end, rule
+// decides for each row whether it shows in this pass (OPT_SKIP or OPT_SHOW with its flags) and under which name (*name,
+// unchanged for the row's own label). key NULL asks for the function's headings and paragraphs. No rule: everything.
 enum { OPT_SKIP = 0, OPT_SHOW = 1, OPT_INDENT = 2, OPT_SHOWN_HIDDEN = 4 };   // SHOWN_HIDDEN: a "Hide ..." switch reads Shown / Hidden
 typedef int (*OptRuleFn)(void *ctx, const char *key, const char **name);
 void opt_host_begin(const char *id, float scale, ImVec2 size);
 void opt_host_rule(OptRuleFn rule, void *ctx);
 void opt_host_end(void);
-bool opt_hosted(void);
 void opt_host_heading(const char *title);
 // A closed or open group: true when it was pressed. note: how many settings it holds.
 bool opt_host_fold(const char *id, const char *title, const char *note, bool open);

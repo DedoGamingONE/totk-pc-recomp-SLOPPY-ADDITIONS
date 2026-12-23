@@ -13,7 +13,7 @@ int menu_bg_list(char names[][128], int max);
 // picture and adds it, fitted and dimmed, to the background draw list. Draws nothing while menu_bg is off or the
 // picture is still loading.
 void menu_bg_frame(const MenuTarget *t);
-// 1 while a picture is drawn this frame (menu.cpp layout_menu then leaves out its own darkening).
+// 1 while a picture is drawn this frame.
 int menu_bg_shown(void);
 // The last load's error for the menu ("" when it loaded or nothing was chosen).
 const char *menu_bg_error(void);

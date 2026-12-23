@@ -3,94 +3,101 @@
 `F1` opens the port's own settings menu. It is an overlay drawn over the game, not part of TotK, so it works on the
 loading screen as well as in play.
 
-The layout is always the same: the page rail down the left, in four groups (`L`/`R` or `Q`/`E` step through the
-pages), the page's rows in the middle, and a paragraph explaining the focused row in the right-hand pane. **The right
-pane is the documentation**: most rows have three or four sentences there, so focusing a row is usually faster than
-looking it up.
+The tabs are along the top, the tab's pages down the left with the page's settings beside them, and the game stays in
+view next to the panel, so a graphics setting shows what it does while you change it. `LB`/`RB` or `Q`/`E` change tab,
+`LT`/`RT` or `PgUp`/`PgDn` change page. Each tab remembers its page, and each page the row it was left on.
 
-**Finding a setting.** Press `Ctrl+F` or click **Find a setting** at the top right and type a few letters. Results come
-from every page, as the rows are drawn now, with their current values and the page and section each one lives on. The
-search takes words in any order, the start of a word, small typos (`frmae rate`) and common names that are not in the
-label (`fps`, `vsync`, `dlss`, `photo mode`, `F6`, a page's former name such as `screen`). `Enter` opens the first
-result; `Esc` clears the field. Pages with three sections or more start with **Jump to section**: `A` lists the
-sections, left and right go to the previous or next one.
+**The description** of the row under the cursor stands below the rows: its first sentence, and the rest after `Y` or
+**More**. It also names the default and says when a setting needs a restart. Hold `RS` (press the right stick) or `H` to
+put the menu aside: the game fills the window, and left and right still change the row you were on.
 
-**Rows that lead somewhere.** A row whose value ends in `›` opens the page that owns the setting, on that row (Display
-shows the frame-rate limit that Performance sets). `Esc` or `B` goes back to where the jump started; with nothing left
-to go back to, it closes the menu. Each page remembers the row it was left on.
+**Start** has the recommended preset for this PC, the settings people change most, and **Changed by you**: every setting
+away from its default. `X` or **Set back** returns the row under the cursor to its default. A dot marks a changed row, and
+a number beside a page counts them.
+
+**Finding a setting.** Press `Ctrl+F` or click **Find a setting** at the top right and type a few letters. The results are
+the settings themselves, under the page each is on, so you can change one right there. The search takes words in any
+order, the start of a word, small typos (`frmae rate`) and common names that are not in the label (`fps`, `vsync`, `dlss`,
+`photo mode`, `F6`). `Enter` goes to the first result; `Esc` clears the field.
+
+**Fine-tuning is folded away.** A heading with an arrow, such as *Tone* under Color, holds settings most people leave
+alone; open it with `A`, `Enter` or a click. A setting that only works while another one is on shows under that one,
+indented, once it is on.
 
 On a **selector** with more than two choices, press `A` or `Enter` or click the row to open the list. Move with the
 D-pad or arrow keys, then press `A` or `Enter` to choose. Press `Esc` to close the list and stay in the menu. You can
 also step through the choices with left and right on the row itself.
 
 To set a **slider** precisely, focus the row and start typing, or click the value. Press `Enter` to apply the number
-or `Esc` to keep the old value. Display also accepts a custom window size and game resolution, and Image quality an
-exact 3D render scale.
+or `Esc` to keep the old value; or drag its track with the mouse. Screen also accepts a custom window size and game
+resolution, and Image quality an exact 3D render scale.
 
-Rows carry a note under the title when it matters:
+The description carries a note when it matters:
 
 | Note | Meaning |
 |---|---|
-| `after restart` | Read once at start. Changing it does nothing until the game restarts. |
-| `restart needed` | The same, once the value differs from the one the game started with: `Restart now` applies it. |
-| `changed` | The row is set away from its default. Rows at their default carry no mark. |
+| `Needs a restart` | Read once at start. Changing it does nothing until the game restarts. |
 | `set by environment variable` | A `TOTK_*` environment variable is overriding `totk.ini`, so the row is greyed out and cannot be changed here. This also happens under scripted runs, which set many of them. |
 
-`Continue`, `Restart now` and `Quit game` sit at the bottom of every page. `Restart now` closes the game and starts it
-again with the same command line, for the rows marked `after restart`; like `Quit game` it asks first (with `Continue`
-focused, and `Esc` or `B` closing the question), and progress since the last save is lost. The game keeps running
-behind the menu.
+**Back to the game** is at the bottom right of every page. Once a changed setting needs a restart, the bottom line says how
+many do and **Restart now** appears beside it: it closes the game and starts it again with the same command line.
+**Quit the game** is the last row of Start. Both ask first, and progress since the last save is lost. The game keeps
+running behind the menu.
 
 ## The pages
 
-Sixteen pages in four groups, one per line down the left edge, so every page is visible at any window width. The
-window is three columns: the rail, the rows of the current page, and the description of the focused row. The port and
-game version is not on the title line; it is a row in General. [Every row and default](settings-menu.md)
+[Every row and default](settings-menu.md)
 
-| Group | Page | Holds |
+| Tab | Page | Holds |
 |---|---|---|
-| Graphics | **Display** | the recommended preset for this PC, window, presentation, graphics card, game resolution, HUD width and scaling to the window |
-| | **Performance** | frame-rate limit, frame generation, frame queue, Low Latency, background frame rate, console mode, the overlay and profiler |
-| | **Image quality** | the 3D scene upscaler and render scale, anti-aliasing and what MSAA costs, supersampling, texture filtering, draw distance and grass range |
-| | **Lighting** | shadows, reflections, atmosphere, fog, bloom, clouds, ray tracing and cel shading |
-| | **Color & HDR** | HDR output first, then the colour grading, LUT and film look (see below) |
-| Play | **Gameplay & saves** | Ultrahand, Descend, item sparkle and quest hints, walking, gameplay tweaks, quick save and save backups |
-| | **Inventory+** | [armour browser](inventory-plus.md), saved outfits, set bonus, inventory camera, durability numbers, quick menus and the pouch-full cue |
-| | **Camera & photo** | the game's camera, first person and the free camera with its film tools |
-| | **Controls** | controller, sticks, motion and rumble, mouse, DualSense |
+| Start | | the recommended preset, common settings, everything you changed, quitting the game |
+| Graphics | **Screen** | window, presentation, graphics card, game resolution, picture shape, HDR output |
+| | **Frame rate** | frame-rate limit, frame generation, frame queue, Low Latency, background frame rate, the on-screen counter, the benchmark |
+| | **Image quality** | the 3D scene upscaler and render scale, anti-aliasing, supersampling, texture filtering, draw distance, grass range, console mode |
+| | **Cel shading** | cel shading, eye highlights and the material kinds |
+| | **Lighting** | shadows, ambient occlusion, bounce light, reflections, placed lights, radiant armor |
+| | **Ray tracing** | the ray tracing level and its parts |
+| | **Sky and weather** | day, night and cave brightness, sun rays, fog, clouds |
+| | **Effects** | bloom, lens flare, motion blur, vignette, grain, chromatic aberration |
+| | **Color** | colour profile, LUT and the colour grading (see below) |
+| Game | **Quality of life** | fast travel, Descend, walking speed, Ultrahand parts, Free Autobuild, quick menus, item sparkle |
+| | **Gear** | weapon durability, set bonus, saved outfits |
+| | **Inventory** | [Inventory+](inventory-plus.md): try-on, layouts, the item camera, the armour browser |
+| | **HUD** | which parts of the HUD and which popups show, HUD width |
+| | **Saves** | quick save and load, save backups, play time |
+| | **Cheats** | time and weather, the spawner, the port's own switches, then the cheats from enabled mods |
+| | **Amiibo**, **Autobuild** | the amiibo browser and scanning; shared Zonai builds ([autobuild-codes.md](autobuild-codes.md)) |
+| Controls | **Controller**, **Motion and rumble**, **Mouse** | layout, prompts, sticks, DualSense; gyro and vibration; mouse camera and pointer |
+| | **Wheels and map** | Ultrahand rotation and distance, the weapon and quick-menu wheels, map zoom |
 | | **Keybinds** | port hotkeys, fixed shortcuts and Switch button remapping |
-| Content | **Mods** | the installed mod list, each mod's options, the port's own patches and the rebuild |
-| | **Texture packs** | installed packs first, then the 4K pack's download page and its import |
-| | **Cheats** | the port's own switches, then the cheats from enabled mods |
-| | **Amiibo** | the amiibo browser and scanning |
-| | **Autobuild** | shared Zonai builds: paste a share code or add a `.cai` / `.txt` file, copy or save a History card ([autobuild-codes.md](autobuild-codes.md)) |
-| System | **Sound** | output, mix and the cue mutes |
-| | **General** | languages, menu theme and background, running in the background, integrations, Companion, updates and build |
-| | **Advanced** | scheduling, shaders, textures, render fixes, Vulkan, diagnostics |
+| Camera | **Game camera**, **Free camera**, **Photos** | field of view and first person; the free camera and its film tools; screenshots and depth of field |
+| Mods | **Installed mods**, **Texture packs** | the mod list with each mod's options and the port's own fixes; texture packs and their import |
+| Companion | **Companion app**, **Live map** | opens [TotK Companion](companion.md) on each of its pages; Link's coordinates and their feed |
+| System | **Sound**, **Language**, **Menu look** | volume, device and cue mutes; game and menu language; theme, font and background picture |
+| | **General**, **Problem reports**, **Advanced** | updates, Discord, version; reports and logs; scheduling, shaders, memory and diagnostics |
 
-## Display
+## Screen
 
-**Recommended for this PC** opens the list of device presets; its description lists every value the preset for this
+**Recommended for this PC** (on Start) opens the list of device presets; its description lists every value the preset for this
 computer would set, with the current one in brackets. **Window:** Window mode (windowed / borderless / exclusive fullscreen), Window size, Presentation (mailbox / FIFO
-/ immediate / adaptive), Graphics card. **Output and scaling:** Game resolution, HUD width, Scaling to the window (FSR 1
-/ bilinear), FSR sharpness, Picture shape, Movie shape. **Set on other pages** shows the frame-rate limit, HDR and the
-upscaler and opens the page that sets each.
+/ immediate / adaptive), Graphics card. **Picture:** Game resolution, Picture shape, Movie shape, Scaling to the window (FSR 1
+/ bilinear), FSR sharpness. **HDR:** HDR output; its brightness rows show while it is on.
 
-## Performance
+## Frame rate
 
-**Frame rate:** Frame rate limit (the usual rates, the monitor's rate or an exact typed rate from 30 to 240), Frame
-generation, Frame queue, Low Latency, Frame rate in the background, Console mode (docked / handheld). **Overlay and
-profiler:** the overlay (cycles `off → fps → full → pipeline` on `F10`) and, with the overlay on `pipeline`, the
+Frame rate limit (the usual rates, the monitor's rate or an exact typed rate from 30 to 240), Frame
+generation, Frame queue, Low Latency, Frame rate in the background. **On-screen
+counter:** the overlay (cycles `off → fps → full → pipeline` on `F10`) and, with the overlay on `pipeline`, the
 profiler view, *Pin profiler baseline* and *Export pipeline CSV*; then the community benchmark (`Ctrl+F11`).
 
 ## Image quality
 
-**Scene upscaling:** the scene upscaler, DLSS model, character trails, fixed exposure, particles after DLAA, 3D render
-scale and Dynamic resolution. **Anti-aliasing** opens with what MSAA costs, because that is the one setting here that
+**Upscaling:** the scene upscaler, DLSS model, character trails, fixed exposure, particles after DLAA, 3D render
+scale and Dynamic resolution. **Smooth edges** ends with what MSAA costs, because that is the one setting here that
 can halve a frame rate: at 3840x2160 it was measured at **8.5 ms of a 20.7 ms frame**, 56 % of everything the custom
-stack adds, and 8x with supersampled shading took the same scene from 52.3 to 33.6 fps. Then game FXAA, SMAA, hardware
-MSAA and its shading mode, and **Supersampling** (the downscale filter). **Textures and distance:** Texture filtering,
-LOD bias, Draw distance (off, 1.20×, 1.35×, 1.50×; restart), Grass range, Steady resolution under load.
+stack adds, and 8x with supersampled shading took the same scene from 52.3 to 33.6 fps. It holds SMAA, hardware
+MSAA and its shading mode, the game's own FXAA and the downscale filter. **Textures and distance:** Texture filtering,
+LOD bias, Draw distance (off, 1.20×, 1.35×, 1.50×; restart), Grass range, Console mode (docked / handheld).
 
 **Dynamic resolution** normally lets the game lower the scene resolution under load. While DLSS, FSR 3.1
 or FSR 4 upscales the scene, the game keeps it at 100% of the selected input size even if the switch is on.
@@ -98,17 +105,22 @@ This keeps the input steady without changing your output resolution.
 
 ## Lighting
 
-Open **F1 → Lighting** to adjust shadows, ambient occlusion, screen-space reflections, global illumination
-and cel shading. [All Lighting rows and defaults](settings-menu/lighting.md)
+Open **F1 → Graphics → Lighting** to adjust shadows, ambient occlusion, screen-space reflections and global illumination.
+[All Lighting rows and defaults](settings-menu/graphics.md#lighting)
 
-- **Atmosphere** controls Sun rays, Light beams and Motion blur. Each starts off.
 - **[Placed lights](settings-gallery.md#placed-lights)** sets the colour, brightness, reach and shadows
   for the next light. Press **F3** to place or remove one. Rebind it or assign a controller shortcut in **Keybinds**.
-- **Fog, light and bloom → Fog** changes haze immediately, including in caves and under water.
-  The other controls in this section apply after restart. For brighter caves without changing daylight,
+
+## Sky and weather
+
+- **Sun rays** and **Light beams** start off.
+- **Fog** changes haze immediately, including in caves and under water.
+  The brightness rows apply after restart. For brighter caves without changing daylight,
   raise **Cave light**.
 - **Clouds** changes cover, opacity, size, speed and height after restart. Set **Cloud speed** to 0%
   to stop the clouds, or turn on **Higher clouds** to raise the cloud layer.
+
+## Ray tracing
 
 **Hardware ray tracing (experimental)** is off by default and shown only on a graphics card with ray tracing. Its
 row picks a level: **Low** gives sun shadows contact detail and placed lights real shadows, **Medium** adds ambient
@@ -119,36 +131,32 @@ on needs a restart; after that the levels switch at once. The rows under it chan
 A fixed shadow map and the grass range share one heap budget — see
 [graphics-suite.md](graphics-suite.md#settings) for the ceiling and what happens when a pair does not fit.
 
-## Color & HDR
+## Effects and Color
 
-**Film look** adds three SDR controls. Vignette darkens corners, Film grain adds moving texture and
+**Lens and film** (on Effects) has three SDR controls. Vignette darkens corners, Film grain adds moving texture and
 Chromatic aberration separates colours near the edges. Each starts at 0% and goes up to 100%.
 
-HDR output and its brightness rows come first; peak brightness shows while HDR is on or wanted. Then the scene-stage colour grading, in seven sections. The grade rows follow the output: with HDR
+**Color** holds the scene-stage colour grading. The grade rows follow the output: with HDR
 off the page shows the SDR grade, with HDR on (`hdr = 1`) the HDR grade, so a label such as "Contrast" or "Gamma"
 appears once and acts on the output in use. The SDR and HDR values are separate ini keys (`color_sdr_*`,
 `color_hdr_*`), kept while the other output is shown.
 
-**Status:** Scene grade (whether the grade pass runs) and Active profile / output, Bypass grade (A/B), Reset profile to
-game default. **Presets:** Color profile, a User preset row when `color-presets/` holds any (Setup puts eight colour looks there: Hyrule Vivid,
-Cinematic, Golden Hour, Nordic Matte, Storybook, Bleach Bypass, Twilight, Noir), Save user preset, Copy SDR
-grading to HDR. **Tonemap:** in SDR, Tonemap curve (game / filmic / AgX) and Use game's built-in colour grade; in both,
-Exposure, Temperature and Tint. **Tone:** in SDR, Black point, White point, Contrast, Contrast pivot, Shadows,
-Highlights, S-curve, Gamma, Brightness; in HDR, Contrast, Contrast pivot and Gamma. **Color:** Saturation, Vibrance,
-Chroma, Hue shift, Temperature and Tint trim, Red / Green / Blue gain, Monochrome. **3D LUT (.cube):** the `.cube` file,
-strength, interpolation, LUT info, reload (re-reads `color-luts/`); SDR only. **Clarity:** clarity, radius, threshold;
-SDR only. **Film look:** vignette, film grain, chromatic aberration; SDR only. **Output:** SDR output depth (8 / 10-bit) and dither.
+The page opens with the colour profile, the `.cube` LUT (read from `color-luts/`) with its strength, and **Compare with
+the game's colors**. **Basics** has exposure, contrast, saturation, brightness and temperature. **Your presets** loads and
+saves presets of your own (Setup puts eight colour looks in `color-presets/`: Hyrule Vivid, Cinematic, Golden Hour, Nordic
+Matte, Storybook, Bleach Bypass, Twilight, Noir), copies SDR grading to HDR and resets the profile. The folded groups hold
+the fine-tuning: Tone (curve, black and white point, pivot, shadows, highlights, gamma), Color balance (vibrance, chroma,
+hue, gains, monochrome), One color at a time, Split toning and fade, Clarity (SDR only), Automatic correction, and Output
+(SDR depth, dither, LUT interpolation and the live state of the grade).
 
-## Gameplay & saves
+## Quality of life, Gear and Saves
 
 Use [Armor sets](settings-gallery.md#armor-sets) to save up to nine outfits. **Set bonus needs**
 changes the upgrade requirement after a restart.
 
 Descend and the higher Ultrahand limit are on by default (the limit works on 1.2.1 and 1.4.3). Durability numbers, Hide
 item sparkle and Hide quest hint start off. Builds with [Dream Home Limit++](mods.md#dream-home-limit-on-121-and-143)
-also show a row for it. Back up your save before enabling it. *Exit to Desktop in the game's menus* (1.4.3) and *Walk
-scale* follow, then the **Gameplay tweaks** (Ultrahand rotation and distance, the weapon and quick-menu wheels, map
-zoom). **Saves:** Quick save and load (game 1.4.3, with its `F6` / `F7` keys shown in a row that opens Keybinds), and
+also show a row for it. Back up your save before enabling it. **Saves:** Quick save and load (game 1.4.3, with its `F6` / `F7` keys shown in a row that opens Keybinds), and
 *Save commit backups* and *Save boot snapshots*, how many automatic save backups stay in `save-backup` (3 and 10).
 
 | row | what it does |
@@ -156,23 +164,24 @@ zoom). **Saves:** Quick save and load (game 1.4.3, with its `F6` / `F7` keys sho
 | Ultrahand part limit | raises Ultrahand's cap from 21 parts to 128. The cap is enforced by five separate gates in the game (attach gate, bond-list cap, safety valve, bind-point reject, overflow walk), all patched together; measured sites are in `recomp/patches-v121.txt`. Off is vanilla. A build past roughly 40 parts is untested |
 | Durability numbers | while the weapon (right), bow (right while aiming) or shield (left) quick-select is open, draws the hovered item's remaining uses above the selection frame, hidden while the strip slides and shown again once the cursor locks on the next item. The equipped item's count comes live from the durability read hook, and any other hovered item's from GameData by its offset from the equipped slot. Game versions 1.2.1 and 1.4.3; nothing is drawn while infinite durability is on. Off (the default) is the stock strip |
 | Descend | While aiming Ascend, press Left stick click to aim down. A greyed-out row explains what prevents it from running and names any mod that replaces it. [Troubleshooting](controls.md#descend-with-remapped-controls) |
-| Hide item sparkle | Removes the glint on items on the ground after restart. You can still pick them up. |
-| Hide quest hint in speech bubbles | Removes the red quest icon from NPC speech bubbles. Off by default. |
-## Camera & photo
+| Sparkle on items | Hidden removes the glint on items on the ground after restart. You can still pick them up. |
+| Quest hint in speech bubbles | Hidden removes the red quest icon from NPC speech bubbles. |
+
+## Camera
 
 The game's own camera first: **Field of view** and **Keep the 16:9 width**, then **First person** (game 1.2.1 and 1.4.3,
 off by default). First person puts the camera at Link's eyes and hides his body; the normal camera returns for bow
 aim, the Purah Pad scope, dialogue, menus, cutscenes and the free camera. Its sliders set the field of view (75° by
 default), the eye height and how far forward the eye sits. [Screenshot](settings-gallery.md#first-person-camera)
 
-**Inventory camera** (game 1.2.1 and 1.4.3, off by default) centres equipment and frames it by size.
+**Item camera** (Game, Inventory; game 1.2.1 and 1.4.3, off by default) centres equipment and frames it by size.
 Armour selection moves the view to the head, torso or legs.
 **L3** (Left Ctrl) switches between the item's shot and the whole of Link; *Camera glide time*, *Show item after* and
 *Show items at once* set how it moves. [Screenshot](settings-gallery.md#inventory-camera)
 
 ### Free camera
 
-The camera that leaves Link behind. Its rows follow the game camera's on the same page; **Jump to section** reaches them in two presses. The bindings and how the camera patch works are in [controls.md](controls.md#free-camera).
+The camera that leaves Link behind. It has a page of its own on the Camera tab. The bindings and how the camera patch works are in [controls.md](controls.md#free-camera).
 
 **Status and mode.** A live telemetry row (state, position, yaw/pitch/roll, FOV, speed) and *Cycle camera mode*, which
 steps **Off → Free Fly → Lock View**. Free Fly takes the game's input so Link stands still while the camera flies; Lock
@@ -208,8 +217,6 @@ combination on [Keybinds](#keybinds).
 
 ## Controls
 
-Input devices, plus a row that opens **Keybinds**.
-
 **Controller:** Gamepad only (keyboard and mouse ignored while a controller is connected), Button layout (Nintendo,
 Xbox, Western or automatic), Button prompts. **Motion:** motion controls, gyro bias calibration, calibrate gyro,
 gyro drift learning at rest. **Vibration:** strength, curve, trigger vibration (Xbox). **Mouse:** mouse capture (off frees the cursor for other programs while you play with a gamepad), mouse camera,
@@ -231,11 +238,11 @@ All remappable bindings and port hotkeys in one place (`runtime/ui/binds_page.cp
 
 ## Amiibo, Autobuild, Mods, Texture packs, Cheats
 
-**Amiibo** is drawn as its own panes rather than option rows (`runtime/ui/amiibo_page.cpp`); its files live in `amiibo/`. **Autobuild** is drawn the same way (`runtime/ui/autobuild_page.cpp`); its files live in `autobuild/`. **Mods** opens
-with *Open mods folder*, then the installed list with *Rebuild the game now* ([mods.md](mods.md)). A `.tkcl` mod with
+**Amiibo** is drawn as its own panes rather than option rows (`runtime/ui/amiibo_page.cpp`); its files live in `amiibo/`. **Autobuild** is drawn the same way (`runtime/ui/autobuild_page.cpp`); its files live in `autobuild/`. **Installed mods** opens
+with *Open mods folder*, then the list with *Rebuild the game now* ([mods.md](mods.md)). A `.tkcl` mod with
 options shows **Configure options** with how many it has and whether any were changed; its single choices say
 *Chosen* or *Choose one*, and *Restore author defaults* puts them back. The built-in **Flowing garments** (game 1.4.3,
-off by default) is listed with the port's own patches. **Texture packs** lists the installed packs first when there
+off by default) is under **Built-in fixes** with the port's own patches. **Texture packs** lists the installed packs first when there
 are any; a pack that another mod overrides has a row that opens that mod in the list. It also shows
 whether the HDPacks 4K texture pack is installed, opens its Nexus Mods download page, imports the downloaded archive
 into the mods folder, lists every texture pack with its switch and memory cost, and repeats the texture compression
@@ -253,17 +260,17 @@ needs the game re-lifted ([cheats.md](cheats.md)).
 individually after a restart. **Mute in the background** (on by default) fades the sound out while another window is
 in front. Choose stereo or surround and the output device here too. [Screenshot](settings-gallery.md#sound)
 
-## General
+## Companion, Language, Menu look and General
 
 **Companion** opens [TotK Companion](companion.md) for saves, mods and the map. **Report a problem** opens
-its diagnostic preview directly. To capture the current frame instead, use **Ctrl+F8** or **Advanced → Save problem report**.
+its diagnostic preview directly. To capture the current frame instead, use **Ctrl+F8** or **System → Problem reports**.
 
 **Language:** Game language, Menu language (with the credits of a community translation under it). **Community
 translations:** one row per translation file with its coverage and translators, Export translation template, Reload
-translation files and Open translation folder ([how to translate](translating.md)). **Running:** Keep running out of focus, Play time. **Integrations:** Link
+translation files and Open translation folder ([how to translate](translating.md)). **Companion → Live map:** Link
 coordinates (live player position overlay, made for live view support in the updated ZGW companion app map editions),
-Coordinates feed (the same position written to a file for the companion app, with nothing drawn) and Discord Rich
-Presence. The frame-rate rows are on Performance, the save backups on Gameplay & saves. **Build** shows the port version and the game update separately. For example, a player can run port
+Coordinates feed (the same position written to a file for the companion app, with nothing drawn).
+**General** has Discord Rich Presence, Keep running out of focus and **Version**, which shows the port version and the game update separately. For example, a player can run port
 **1.5.1** with game **1.2.1**. Include both numbers in a bug report. Test builds also show the branch name.
 
 **Menu theme.** Default (black pyramid), Zonai, Sheikah, Blood Moon, Light, Ryan Keijzer or Custom; the change is
@@ -277,8 +284,7 @@ and choose **Background image**. The default is Off. [Compare the fit options](s
 
 ## Advanced
 
-Testing and troubleshooting. Opens with the warning *"These settings are for testing and troubleshooting."* **35 rows
-in six sections**, the best-organised page in the menu:
+Testing and troubleshooting, in six folded groups and **Reset all settings to defaults**:
 
 - **Scheduling:** Virtual core preemption, Quick core hand-over, One frame ahead of the GPU, GPU frame prep on its own
   thread, 1 ms Windows timer.
@@ -289,5 +295,5 @@ in six sections**, the best-organised page in the menu:
 - **Render fixes:** LOD bias, Anisotropic filtering guard, Constant buffer fix, Zero new GPU memory, Skip repeated binds, Shader memo, Pipeline
   memo, Texture binding memo, Descriptor templates, Skip repeated push constants, Early GPU submission.
 - **Vulkan:** Validation layer, Dynamic vertex state, Dynamic alpha to coverage, Pin subgroup size.
-- **Diagnostics:** Flight recorder and freeze threshold, GPU pass marks, Open log folder, Copy system info, Reset all
-  settings to defaults.
+- **Diagnostics:** Flight recorder and freeze threshold, GPU pass marks. The log folder and Copy system info are on
+  **Problem reports**.

@@ -510,7 +510,6 @@ static const char *const known[] = {
     "MENU_FONT",
     "MENU_FONT_FONTCONFIG",
     "MENU_LANG",
-    "MENU_LAYOUT",
     "MENU_SPLIT",
     "MENU_TEST",
     "MENU_TEST_DIR",
@@ -1275,7 +1274,6 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
-    {"MENU_LAYOUT", "display"},
     {"MENU_SPLIT", "display"},
     {"ARMOR_BROWSER", "cheats"},
     {"ARMOR_PREVIEW", "cheats"},
@@ -1940,7 +1938,6 @@ static const CfgMeta metas[] = {
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE},
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LIVE},
     {"WORLD_BLOOD_SKY", "0", "0..100", LIVE},
-    {"MENU_LAYOUT", "new", "new|classic", LIVE},   // ui/menu_dock.inc, or the pages in one list down the left
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
     {"TEX_HEAP_EXTRA_MB", "0", "0..16384", RESTART},
 };

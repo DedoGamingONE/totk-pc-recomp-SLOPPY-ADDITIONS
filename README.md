@@ -205,7 +205,7 @@ Press **F1** to open settings. “Both” means game updates **1.2.1** and **1.4
 | [Place up to four lights](docs/settings-gallery.md#placed-lights) | Lighting → Placed lights · `F3` | both | enabled, no lights placed |
 | [Sun rays, light beams and motion blur](#lighting-and-colour) | Lighting → Atmosphere | both | 0% |
 | [Live fog](docs/settings-gallery.md#lighting) | Lighting → Fog, light and bloom → Fog | both | 100% |
-| [Scenery lighting, bloom and clouds](docs/settings-menu/lighting.md) | Lighting → Fog, light and bloom / Clouds | both | game or palette mod defaults, restart to apply |
+| [Scenery lighting, bloom and clouds](docs/settings-menu/graphics.md#sky-and-weather) | Lighting → Fog, light and bloom / Clouds | both | game or palette mod defaults, restart to apply |
 | [Vignette, film grain and chromatic aberration](#lighting-and-colour) | Color & HDR → Film look | both | 0%, SDR only |
 | [Inventory camera](docs/settings-gallery.md#inventory-camera): frames the item under the cursor on Link | Inventory+ | both | off |
 | [Try on armor](docs/settings-gallery.md#try-on-armor) before you equip it | Inventory+ | both | off |

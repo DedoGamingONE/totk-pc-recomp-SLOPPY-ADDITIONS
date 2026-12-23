@@ -1,5 +1,7 @@
 # F1 settings review and plan
 
+This review is about the menu up to 1.8.0. The menu described in [menu.md](menu.md) replaced it.
+
 ## Status
 
 The review below describes the menu as it was; the plan has been carried out on branch `menu-ux`, with these results.

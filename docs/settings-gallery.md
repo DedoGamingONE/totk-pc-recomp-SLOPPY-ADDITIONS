@@ -44,7 +44,7 @@ follows your regional quest progress. [Map walkthrough](companion.md#story-progr
 
 [![Display page](images/tabs/display.png)](images/tabs/display.png)
 
-Choose **Recommended for this PC** to apply the tested resolution, upscaler, shadow and frame-rate preset for this computer; its description lists every value it sets, with the current one in brackets. Set **Custom game resolution** to a width and height such as `2560x1440`. The menu accepts 1280×720 through 7680×4320. The rows under **Related** show the frame rate, HDR and upscaler and open the page that sets them. [Rows and defaults](settings-menu/display.md)
+Choose **Recommended for this PC** to apply the tested resolution, upscaler, shadow and frame-rate preset for this computer; its description lists every value it sets, with the current one in brackets. Set **Custom game resolution** to a width and height such as `2560x1440`. The menu accepts 1280×720 through 7680×4320. The rows under **Related** show the frame rate, HDR and upscaler and open the page that sets them. [Rows and defaults](settings-menu/graphics.md#screen)
 
 ### Window mode
 
@@ -58,13 +58,13 @@ stutters; where the driver refuses, the window stays borderless. **F11** switche
 
 [![Performance page](images/tabs/performance.png)](images/tabs/performance.png)
 
-Set the frame-rate limit, frame generation, frame queue and Low Latency here, and the frame rate while the window is in the background. Turn on the performance overlay to see frame times. [Rows and defaults](settings-menu/performance.md)
+Set the frame-rate limit, frame generation, frame queue and Low Latency here, and the frame rate while the window is in the background. Turn on the performance overlay to see frame times. [Rows and defaults](settings-menu/graphics.md#frame-rate)
 
 ## Image quality
 
 [![Image quality page](images/tabs/image-quality.png)](images/tabs/image-quality.png)
 
-Choose the 3D scene upscaler and render scale, then compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA levels can be expensive. [Rows and defaults](settings-menu/image-quality.md)
+Choose the 3D scene upscaler and render scale, then compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA levels can be expensive. [Rows and defaults](settings-menu/graphics.md#image-quality)
 
 ### Type an exact render scale
 
@@ -115,7 +115,7 @@ ray queries. Select a level and restart once to enable it. After that you can ch
 | **High** | Adds bounce light. A sunlit floor can brighten a nearby wall and tint it with the floor’s colour. |
 
 Use the rows below the level to fine-tune the effects. If the combination no longer matches a preset,
-the level reads **Custom**. [Lighting defaults](settings-menu/lighting.md) · [GPU costs and limitations](graphics-suite.md#hardware-ray-tracing-experimental)
+the level reads **Custom**. [Lighting defaults](settings-menu/graphics.md#lighting) · [GPU costs and limitations](graphics-suite.md#hardware-ray-tracing-experimental)
 
 ### Placed lights
 
@@ -134,7 +134,7 @@ or choose **Remove all placed lights** to clear them. [Change the shortcut](#pla
 
 [![Materials page](images/tabs/materials.png)](images/tabs/materials.png)
 
-Tune per-material shading profiles (skin, hair, cloth, leather, metal, satin, fur and more) live with Cel shading off. [Rows and defaults](settings-menu/materials.md)
+Tune per-material shading profiles (skin, hair, cloth, leather, metal, satin, fur and more) live with Cel shading off. [Rows and defaults](settings-menu/graphics.md#cel-shading)
 
 ## Color & HDR
 
@@ -144,7 +144,7 @@ Tune per-material shading profiles (skin, hair, cloth, leather, metal, satin, fu
 
 Under **Film look** in SDR, try Vignette, Film grain and Chromatic aberration independently. Each starts at 0% and leaves the HUD clean.
 
-Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR and HDR have separate sliders. HDR output and its brightness come first on the page. [Rows and defaults](settings-menu/color--hdr.md)
+Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR and HDR have separate sliders. HDR output and its brightness come first on the page. [Rows and defaults](settings-menu/graphics.md#color)
 
 ### Change one colour at a time
 
@@ -170,7 +170,7 @@ Choose **Save user preset** to store both SDR and HDR settings under the next av
 
 [![Gameplay & saves page](images/tabs/gameplay--saves.png)](images/tabs/gameplay--saves.png)
 
-Walk scale, weapon durability, Quick save and load (game 1.4.3) and save backup counts live here. [Rows and defaults](settings-menu/gameplay--saves.md)
+Walk scale, weapon durability, Quick save and load (game 1.4.3) and save backup counts live here. [Rows and defaults](settings-menu/game.md#saves)
 
 ### Weapon durability
 
@@ -183,7 +183,7 @@ counts from the next hit.
 
 [![Quality of life page](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
 
-Descend and the higher Ultrahand limit start on. Everything else here starts off, among it **Free Autobuild**, which supplies missing parts for no Zonaite, and a switch for each HUD element. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
+Descend and the higher Ultrahand limit start on. Everything else here starts off, among it **Free Autobuild**, which supplies missing parts for no Zonaite, and a switch for each HUD element. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/game.md#quality-of-life)
 
 ### Quick fast travel
 
@@ -214,7 +214,7 @@ To use the built-in version, disable the named mod in **Mods** and restart. [Che
 
 [![Inventory+ page](images/tabs/inventory.png)](images/tabs/inventory.png)
 
-**Inventory+** switches every option on this page on or off together: the inventory camera, your own panel layout, faster quick menus, trying armor on, the armor browser and 50 saved outfits. [Inventory+ guide](inventory-plus.md) · [Rows and defaults](settings-menu/inventory.md)
+**Inventory+** switches every option on this page on or off together: the inventory camera, your own panel layout, faster quick menus, trying armor on, the armor browser and 50 saved outfits. [Inventory+ guide](inventory-plus.md) · [Rows and defaults](settings-menu/game.md#inventory)
 
 ### Inventory camera
 
@@ -264,7 +264,7 @@ their opening animation, and they and the ability wheel close as soon as you let
 
 [![Camera & photo page](images/tabs/camera--photo.png)](images/tabs/camera--photo.png)
 
-Change the field of view for normal play, the first-person camera, and the free camera with its lens, photo, path and depth-of-field rows; the free camera keeps its own lens controls. Choose the camera state, then frame the shot with roll and field of view. Hide the HUD for a clean capture. [Rows and defaults](settings-menu/camera--photo.md)
+Change the field of view for normal play, the first-person camera, and the free camera with its lens, photo, path and depth-of-field rows; the free camera keeps its own lens controls. Choose the camera state, then frame the shot with roll and field of view. Hide the HUD for a clean capture. [Rows and defaults](settings-menu/camera.md)
 
 ### First-person camera
 
@@ -354,7 +354,7 @@ when you use the keyboard or click in the window.
 
 [![Keybinds page](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
-Set the screenshot, HUD, free camera, armor, ragdoll and spawn shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. Change **Button layout** on Controls. Remapped face buttons follow the new layout. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+Set the screenshot, HUD, free camera, armor, ragdoll and spawn shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. Change **Button layout** on Controls. Remapped face buttons follow the new layout. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/controls.md#keybinds)
 
 ### Teleport to the camera
 
@@ -403,7 +403,7 @@ Enable or disable a mod, then restart. Higher entries win when two mods replace 
 
 [![Texture packs page](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
 
-Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the page counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
+Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the page counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/mods.md#texture-packs)
 
 ### Make a 1440p copy
 
@@ -417,7 +417,7 @@ Restart to load the smaller textures. Keep only one version enabled under **Inst
 
 [![Cheats page](images/tabs/cheats.png)](images/tabs/cheats.png)
 
-Native switches start off: 37 on game 1.2.1 and 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
+Native switches start off: 37 on game 1.2.1 and 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/game.md#cheats)
 
 ### Actor spawner
 
@@ -446,19 +446,19 @@ Slopes, collisions and other forces still act on you.
 
 [![Amiibo page](images/tabs/amiibo.png)](images/tabs/amiibo.png)
 
-Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/amiibo.md)
+Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/game.md#amiibo)
 
 ## Autobuild
 
 [![Autobuild page](images/tabs/autobuild.png)](images/tabs/autobuild.png)
 
-Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and the build becomes the newest card in Autobuild's History. *Read history* lists your own builds so you can copy one as a share code or save it as a `.cai` file. [Rows and defaults](settings-menu/autobuild.md)
+Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and the build becomes the newest card in Autobuild's History. *Read history* lists your own builds so you can copy one as a share code or save it as a `.cai` file. [Rows and defaults](settings-menu/game.md#autobuild)
 
 ## Sound
 
 [![Sound page](images/tabs/sound.png)](images/tabs/sound.png)
 
-Master volume ranges from 0 to 200% and starts at 100%. Keep music and voices while muting specific cues such as the pickup chime. Restart after changing a mute. [Rows and defaults](settings-menu/sound.md)
+Master volume ranges from 0 to 200% and starts at 100%. Keep music and voices while muting specific cues such as the pickup chime. Restart after changing a mute. [Rows and defaults](settings-menu/system.md#sound)
 
 ### Master volume
 
@@ -470,7 +470,7 @@ The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds
 
 [![General page](images/tabs/general.png)](images/tabs/general.png)
 
-On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. The menu language, theme and background, Discord Rich Presence and the update check are here too. [Rows and defaults](settings-menu/general.md)
+On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. The menu language, theme and background, Discord Rich Presence and the update check are here too. [Rows and defaults](settings-menu/system.md#general)
 
 ### Menu themes
 
@@ -510,4 +510,4 @@ Open the TotK Companion or jump straight to its map, saves, mods, ZGW wiki or pr
 
 [![Advanced page](images/tabs/advanced.png)](images/tabs/advanced.png)
 
-These controls are for testing and troubleshooting. Record the original value before changing one. [Rows and defaults](settings-menu/advanced.md)
+These controls are for testing and troubleshooting. Record the original value before changing one. [Rows and defaults](settings-menu/system.md#advanced)

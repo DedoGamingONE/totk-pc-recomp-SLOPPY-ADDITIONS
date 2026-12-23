@@ -145,7 +145,7 @@ void tab_autobuild(float scale) {
         g_seen = st;
     }
 
-    const float content_h = ImGui::GetContentRegionAvail().y - opt_bottom();
+    const float content_h = ImGui::GetContentRegionAvail().y;
     const float pair_w = ImGui::GetContentRegionAvail().x;
     const float pair_gap = 24;
     const float left_w = pair_w * opt_split() - pair_gap * 0.5f;
