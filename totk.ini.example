@@ -1320,6 +1320,8 @@
 # gravity_world = 1
 # The paraglider keeps its height: 1 on, 0 the game's.
 # glider_float = 0
+# Link's size, 0.2 to 5 times his own.
+# link_size = 1
 # Infinite arrows: an arrow use takes no arrow from the inventory (1.2.1 main+0x15D66C0).
 # cheat_arrows = 0
 # Infinite health: the health update writes the stored maximum into the current health (1.2.1 main+0x64C008).

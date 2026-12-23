@@ -37,6 +37,7 @@ void movement_rows(void) {
     factor_row("TOTK_GRAVITY_LINK", UI_MENU_GRAVITY_LINK, UI_MENU_GRAVITY_LINK_DESC, 0, 5);
     factor_row("TOTK_GRAVITY_WORLD", UI_MENU_GRAVITY_WORLD, UI_MENU_GRAVITY_WORLD_DESC, 0, 5);
     switch_row("TOTK_GLIDER_FLOAT", UI_MENU_GLIDER_FLOAT, UI_MENU_GLIDER_FLOAT_DESC);
+    factor_row("TOTK_LINK_SIZE", UI_MENU_LINK_SIZE, UI_MENU_LINK_SIZE_DESC, 0.2f, 5);
     opt_group(UI_MENU_STAMINA_GROUP);
     // with the whole wheel infinite the rest has nothing to change
     bool all = cfg_bool("TOTK_CHEAT_STAMINA");

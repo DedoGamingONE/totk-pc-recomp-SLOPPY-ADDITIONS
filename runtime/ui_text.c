@@ -2185,6 +2185,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GLIDER_FLOAT] = "Glider keeps its height",
     [UI_MENU_GLIDER_FLOAT_DESC] = "The paraglider no longer sinks: it flies level until you put it away or run out of "
                                   "stamina.",
+    [UI_MENU_LINK_SIZE] = "Link's size",
+    [UI_MENU_LINK_SIZE_DESC] = "Makes Link smaller or larger; 1× is his own size. Very large sizes do not fit through "
+                               "doors and caves.",
     [UI_MENU_STAMINA_GROUP] = "Stamina",
     [UI_MENU_STAMINA_ALL] = "Infinite stamina is on, so nothing here applies.",
     [UI_MENU_STAMINA_DRAIN] = "Stamina use",

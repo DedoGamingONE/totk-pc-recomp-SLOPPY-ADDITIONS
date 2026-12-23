@@ -178,6 +178,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_GRAVITY_LINK", "low gravity zero gravity jump higher fall slower player"},
         {"TOTK_GRAVITY_WORLD", "low gravity zero gravity physics moon objects enemies"},
         {"TOTK_GLIDER_FLOAT", "zero gravity paraglider parasail hover infinite glide"},
+        {"TOTK_LINK_SIZE", "player scale giant tiny big small height"},
         {"TOTK_STAMINA_DRAIN", "stamina wheel cost usage drain endurance"},
         {"TOTK_STAMINA_RECOVERY", "stamina wheel refill regeneration regen"},
         {"TOTK_STAMINA_FREE_SPRINT", "infinite unlimited stamina run dash sprinting"},

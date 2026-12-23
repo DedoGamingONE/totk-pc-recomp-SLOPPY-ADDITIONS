@@ -25,7 +25,7 @@
 //   ExecutePhysicsCctSetLinearVelocityMps calls sets only the speed the controller wants to reach, along the ground.
 //   The button is read from the game's own input.
 //
-// Gravity (TOTK_GRAVITY_LINK, TOTK_GRAVITY_WORLD, TOTK_GLIDER_FLOAT)
+// Gravity and size (TOTK_GRAVITY_LINK, TOTK_GRAVITY_WORLD, TOTK_GLIDER_FLOAT, TOTK_LINK_SIZE)
 //   Applied by ENTER too, which runs once a step on the thread that updates Link. Each is a value the game keeps and
 //   some of its own code sets, so ours multiplies the last value the game wrote (Scaled below).
 //   Link's gravity is the gravity scale of his physics controller, set as ExecutePhysicsSetCharacterGravityScale does
@@ -33,6 +33,8 @@
 //   +0x1e8 and +0x1f0 read and set the scale. A level glider has none, and its vertical speed fades out. The world's is
 //   the physics system's master scale, which TriggerSetGravityMasterScale lowers in the Water Temple and on the sky
 //   islands around it: it scales every actor's gravity, and below 1 the game treats Link's moves as low gravity ones.
+//   The size is the actor's scale, set by the function OneShotChangeScale calls (main+0xe4d1f4 / main+0x2af599c), which
+//   tells every part of the actor.
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -67,13 +69,13 @@ static const char *const go_names[GO_COUNT] = {"other", "walk", "run", "climb", 
 static struct {
     float speed[GO_COUNT];
     float drain, recovery;
-    float gravity_link, gravity_world;
+    float gravity_link, gravity_world, size;
     int glider_float;
     uint64_t moon_button;   // moon jump: the button held, 0 off
     float moon_speed;
     int free_of[GO_COUNT];   // free: sprinting (GO_RUN), gliding, climbing, swimming
     int log;
-} g = {.speed = {1, 1, 1, 1, 1, 1}, .drain = 1, .recovery = 1, .gravity_link = 1, .gravity_world = 1};
+} g = {.speed = {1, 1, 1, 1, 1, 1}, .drain = 1, .recovery = 1, .gravity_link = 1, .gravity_world = 1, .size = 1};
 
 static float getf(const Cpu *c, int r) {
     float f;
@@ -110,7 +112,7 @@ static int on_foot(uint32_t verb) {
     return verb == 1 || verb == 0xc || verb == 0x28 || verb == 0x3f || verb == 0x41 || verb == 0x42;
 }
 
-// ---- gravity
+// ---- gravity and size
 
 // A value of the game's that we multiply: the last one it set itself, and what we put in its place
 typedef struct { uint64_t of; float game, ours; int on; } Scaled;
@@ -124,6 +126,7 @@ static int scaled(Scaled *s, uint64_t of, float now, float times, float *out) {
 }
 
 static Scaled link_gravity, world_gravity;
+static uint64_t sized;   // the actor we gave a size
 
 static uint64_t chain(uint64_t a, const uint16_t *off, int n) {
     for (int i = 0; i < n && a; i++) a = G64(a + off[i]);
@@ -160,9 +163,11 @@ static void bodies(Cpu *c, uint64_t actor, uint32_t verb) {
     int level = g.glider_float && verb == VERB_PARASAIL;
     float mine = level ? 0 : g.gravity_link;
     int gravity = mine != 1 || link_gravity.on;
-    if (!gravity) return;
+    volatile float *size = (volatile float *)(uintptr_t)(actor + 0x2e4);
+    int resize = g.size != 1 ? *size != g.size : sized == actor && *size != 1;
+    if (!gravity && !resize) return;
     Cpu keep = *c;   // Link's update goes on with its registers as it left them
-    uint64_t body = chain(actor, to_body, 5);
+    uint64_t body = gravity ? chain(actor, to_body, 5) : 0;
     if (body) {
         uint64_t vt = G64(body);
         rt_call(c, G64(vt + 0x1e8), 1, body);
@@ -175,6 +180,15 @@ static void bodies(Cpu *c, uint64_t actor, uint32_t verb) {
             rt_call(c, G64(vt + 0x118), 1, body);
             ((volatile float *)(uintptr_t)c->x[0])[1] *= 0.85f;
         }
+    }
+    if (resize) {
+        uint64_t at = (keep.sp - 0x100) & ~15ull;   // the vector, on a frame below the guest's stack
+        float v[3] = {g.size, g.size, g.size};
+        memcpy((void *)(uintptr_t)at, v, sizeof v);
+        c->sp = at;
+        rt_call(c, MAIN_BASE + (RT_V143 ? 0x2af599c : 0xe4d1f4), 2, actor, at);
+        sized = g.size != 1 ? actor : 0;
+        if (g.log) rt_log("movement: Link's size %.2f", (double)g.size);
     }
     *c = keep;
 }
@@ -303,7 +317,7 @@ static void apply(void) {
     for (int i = 0; i < 4; i++) stamina |= g.free_of[frees[i].go] = cfg_bool(frees[i].key);
     g.drain = ranged("TOTK_STAMINA_DRAIN", 0, 5), g.recovery = ranged("TOTK_STAMINA_RECOVERY", 0, 5);
     g.gravity_link = ranged("TOTK_GRAVITY_LINK", 0, 5), g.gravity_world = ranged("TOTK_GRAVITY_WORLD", 0, 5);
-    g.glider_float = cfg_bool("TOTK_GLIDER_FLOAT");
+    g.size = ranged("TOTK_LINK_SIZE", 0.2, 5), g.glider_float = cfg_bool("TOTK_GLIDER_FLOAT");
     static const struct { const char *name; int bit; } buttons[] = {{"x", 2}, {"y", 3}, {"b", 1}, {"l", 6}, {"r", 7},
         {"zl", 8}, {"zr", 9}, {"lclick", 4}, {"rclick", 5}};   // HidNpadButton
     const char *moon = cfg_value("TOTK_MOON_JUMP");
@@ -312,8 +326,8 @@ static void apply(void) {
         if (!strcmp(moon, buttons[i].name)) button = 1ull << buttons[i].bit;
     g.moon_speed = ranged("TOTK_MOON_JUMP_SPEED", 1, 50), g.moon_button = button;
     // the values once changed go back at the next step, which only runs while the set is on
-    speed |= g.gravity_link != 1 || g.gravity_world != 1 || g.glider_float || button || link_gravity.on ||
-             world_gravity.on;
+    speed |= g.gravity_link != 1 || g.gravity_world != 1 || g.size != 1 || g.glider_float || button || link_gravity.on ||
+             world_gravity.on || sized;
     stamina |= g.drain != 1 || g.recovery != 1;
     if (speed != rt_patch_enabled(set_speed) || stamina != rt_patch_enabled(set_stamina))
         rt_log("movement: speeds %s, stamina %s", speed ? "changed" : "the game's", stamina ? "changed" : "the game's");

@@ -162,6 +162,7 @@ The latest setup includes the features below. Each dated entry records what chan
   set (`moon_jump`, `moon_jump_speed`).
 - **Gravity:** make Link lighter or heavier, or the whole world with everything in it, from none at all to five times the
   game's; a switch keeps the paraglider at its height (`gravity_link`, `gravity_world`, `glider_float`).
+- **Link's size:** from a fifth to five times his own, while you play (`link_size`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23
