@@ -170,7 +170,7 @@ static int grass_allowed = 400;
 // its larger heap layout, which does not fit beside the port's growth (plugin_init.c zgw_heap_tab). With ZGW held at
 // its first layout, or without it, the pool grows with the heaps and they ran on 1.2.1 at 3840x2160 (2026-12-11):
 // shadow map 4096 and grass range 400 % (growth 1394170 KiB + grass 139770 KiB, heap 3478 MiB) with ZGW and without,
-// and texture heap extras up to the size below (each MB counted twice, as memory.c tex_pool_bytes grows the pool).
+// and texture heap extras up to the size below (each MB counted twice, since it grows two heaps of the table).
 // So a 1.2.1 build without a plugin the port does not hold (plugins_heap_known) takes this budget: 4K at the largest
 // shadow map and grass range plus the largest TOTK_TEX_HEAP_EXTRA_MB. Measured to 9922560 KiB (texture extra 4096
 // MB). Keep the same non-texture allowance. Reserve up to another GiB for mod patches
@@ -369,7 +369,7 @@ static void decide(void) {
         uint64_t asked_kib = (uint64_t)asked_mb * 1024 + mods_patch_tex_kib();   // the mod patches' room on top
         uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib() + draw_distance_actor_heap_extra_kib() +
                         mod_heaps_extra_kib();
-        // The texture pool grows twice in memory.c for known layouts, including builds
+        // The memory pool grows with the texture heap (res_tex_heap_pool_bytes) for known layouts, including builds
         // without plugins. Leave the separate 1.4.3 shadow and grass limits alone.
         uint64_t budget = heap_budget_kib();
         if (RT_V143 && plugins_heap_known() && !getenv("TOTK_HEAP_BUDGET"))
@@ -536,6 +536,7 @@ static uint64_t tex_heap_extra_kib(void) {
 // the streaming manager's reach. Below that the game keeps its own pool placement. tex_heap_extra_kib grants more than
 // that only when the set is built in and its switch is not 0.
 static int texplace_on(void) { return tex_heap_extra_kib() > TEX_HEAP_PLAIN_MAX_MB * 1024ull; }
+#define TEXPLACE_PAD_KIB (24 << 10)   // its room in the parent heap (res_heapdef_build)
 
 // For the menu's Texture packs tab: the texture heap growth this start asked for (the larger of the setting and an
 // enabled pack's HeapDef) and what it got, in KiB, and why it got less (RES_TEX_*, host.h). The values are the ones
@@ -548,6 +549,21 @@ int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib) {
 }
 
 uint64_t res_tex_heap_extra_bytes(void) { return ((tex_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
+
+// The memory the grown texture heap takes from the game's pool. The HeapDef grows TextureHeap inside its parent
+// ゲームグラフィックス, and only the parent is cut from the game's main heap ("ModuleSystem"), so the growth counts once. ZGW
+// then raises TextureHeap, and the parent with it, by 13 % (its HeapScale, also in layout mode 0): on 1.2.1 with the 4K
+// pack the parent's table size was 3990392 KiB and the game asked for 4500756, 13 % of TextureHeap's 3925880 more. The
+// port once reserved the growth without that share, and the main heap ran out (lifted main+0x1188650 wrote through
+// a null block), then twice the growth, which left up to 87 % of it unused. A plugin the port does not know that
+// writes the HeapDef may be another ZGW, so it gets the share too.
+uint64_t res_tex_heap_pool_bytes(void) {
+    uint64_t kib = tex_heap_extra_kib();
+    if (!kib) return 0;
+    if (plugins_has_zgw_heap() || !plugins_heap_known()) kib += kib * 13 / 100 + 1;
+    if (texplace_on()) kib += TEXPLACE_PAD_KIB;
+    return ((kib << 10) + 0x1fffff) & ~0x1fffffull;
+}
 
 // ---- the HeapDef table. BYML version 2..7, little endian ("YB"): a hash node is {u8 0xC1, u24 count} and count
 // entries {u24 key index, u8 type, u32 value}; an int (type 0xD1) is stored in the entry, so a size changes in place.
@@ -654,8 +670,7 @@ static void mod_heapdef(const char *name, const char *romfs, void *ctx) {
     if (grow > (int64_t)(TEX_HEAP_EXTRA_MAX_MB << 10)) grow = TEX_HEAP_EXTRA_MAX_MB << 10;
     if (grow > 0 && (uint64_t)grow > MT.kib) MT.kib = (uint64_t)grow;
     rt_log("resolution: mod %s ships a HeapDef with TextureHeap %d KiB (the game's %u KiB)%s", name, th, TEX_HEAP_KIB,
-           grow > 0 ? ": the port grows the texture heap by the difference (the pool by up to twice that, memory.c "
-           "tex_pool_bytes)" : "");
+           grow > 0 ? ": the port grows the texture heap by the difference (res_tex_heap_pool_bytes)" : "");
 }
 
 // How much the HeapDef table under the RomFS root romfs grows TextureHeap over the game's own, in KiB; 0 when it has
@@ -727,7 +742,7 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *
             // texplace sizes the TextureHeap sub-heap to pool + 24 MiB so the NVN pool can sit at its top
             // without adjust() reclaiming the gap; give its parent ゲームグラフィックス that 24 MiB so sibling
             // heaps (CreateModelScene) keep their full room.
-            int32_t gg_pad = texplace_on() ? 24 << 10 : 0;
+            int32_t gg_pad = texplace_on() ? TEXPLACE_PAD_KIB : 0;
             th2 = th + (int32_t)tex, gg2 = gg + (int32_t)tex + gg_pad;
             memcpy(b.p + th_at, &th2, 4);
             memcpy(b.p + gg_at, &gg2, 4);

@@ -100,6 +100,18 @@ The latest setup includes the features below. Each dated entry records what chan
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **More free camera hotkeys:** in flight, hold both triggers and press a button, or use a key. Left face button or `H`
+  brings the camera back to Link, right face button or `U` undoes the last teleport, D-pad up or `K` adds a path
+  keyframe, top face button or `P` plays or stops the path, D-pad right or `V` goes to the next saved view, and D-pad
+  down or `B` saves the view in an empty slot. `U` also works right after a teleport, with the free camera off. Change
+  them under *Keybinds*.
+- **Camera paths at an even speed:** a path keeps one speed all along, however far apart its keyframes are. Put two
+  keyframes in the same spot for a pause. Your saved paths play this way too; turn *Even speed* off to get the old
+  timing back (`freecam_path_even`).
+- **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
+  ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
+  much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
+  the start, so you can see whether you need a larger **Extra texture heap**.
 - **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
   hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
   stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.
@@ -117,6 +129,21 @@ The latest setup includes the features below. Each dated entry records what chan
   reddish band in nearly every tile, which draws long parallel lines across snow and other open ground. Setup now
   makes a corrected copy from your own pack, for its 1440p copy too; the pack itself is not changed. Run Setup again if
   you add the pack or make the 1440p copy later. Its switch is under the pack in the Mods tab.
+- **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
+  piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
+  outfits or only the one you wear. Both are saved like a choice made in the shop.
+  ([guide](docs/inventory-plus.md#dye-your-outfit-from-the-menu))
+- **Detailed character shadows (ray tracing):** turn it on under *F1 › Graphics › Ray tracing*, and people get their own
+  rays at full resolution: an arm, the hair or a fold of clothing now shades what lies right under it, instead of the
+  game's blurry blocks. Works within 28 m of the camera and switches live, so you can compare. Off by default
+  (`hwrt_chars`).
+- **Ray tracing at 1440p:** at output sizes where the scene has an odd width or height, such as 2560x1440 with DLAA, the
+  ray-traced sun shadows darkened the finished picture instead of only the sunlight, and the sky light and the bounce
+  light did nothing. All three now work at every size.
+- **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
+  objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
+  mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23
 

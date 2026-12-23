@@ -7,7 +7,7 @@ and frozen food, materials, Zonai devices, animals and horses, armor and objects
 
 1. Load a save. Spawning needs Link in the world.
 2. Open the settings menu (F1), Cheats tab, **Spawn** group.
-3. Pick a **Category** and an **Actor**. The names are the ones the game shows, read from your own game files.
+3. Pick a **Category** and an **Actor**. The names are the ones the game shows, read from your own game files and mods.
 4. Set **How many** (1 to 20, side by side) and **Distance** (1 to 30 m in front of Link).
 5. For enemies, pick a **Weapon**, **Shield**, **Bow** and a **Fuse** for the weapon. A spawned weapon takes the fuse
    itself. **None** leaves the actor's own.
@@ -27,12 +27,23 @@ one, spawned actors unload when Link goes far away as the world's own do, and a 
 
 ## The list
 
-The setup writes `spawn-list.tsv` into the install from the extracted game files (`tools/make_spawn_list.py`): every
-actor the game names in its item, Hyrule Compendium and horse messages that has an actor pack, sorted into the
-categories above, with its English name. Cooked meals have no actor of their own (the cooking pot makes them), so
-food is the roasted, frozen and boiled items. Zonai devices are listed by their capsule's name and spawn as the device.
-Without the file (an install from before this version that has not run the setup again) the menu says so, and typed
-names still work.
+The game makes the list the first time the menu needs it (`runtime/spawn_list.c`), from its files with your mods on top:
+
+- **The game's own actors:** every actor the game names in its item, Hyrule Compendium and horse messages that has an
+  actor pack. Cooked meals have no actor of their own (the cooking pot makes them), so food is the roasted, frozen and
+  boiled items. Zonai devices are listed by their capsule's name and spawn as the device.
+- **Your mods' actors:** every new actor pack a mod that is on adds, when the game's actor table (`RSDB/ActorInfo`) has a
+  row for it; the game cannot make one without. That goes for any mod: the code knows none by name. The line under the
+  Actor row shows the internal name and the mod it comes from. An actor that fits none of the categories is under
+  **Other actors from mods**.
+
+Names are in the game's language, and an actor a mod renames has the mod's name. When the game's text has no name for a
+mod's actor, the mod's own text is searched (the game's language, then US English, then any other); without one there
+either, the internal name is shown. Turning a mod on or off changes the list at the next start, as it does everything
+else of the mod.
+
+A mod's actor may need the rest of its mod to work: its code when it has some, or an event that sets it up. When two mods
+change the same tables, the setup merges them; before it has, only the higher mod's new actors can be listed.
 
 ## How it works
 

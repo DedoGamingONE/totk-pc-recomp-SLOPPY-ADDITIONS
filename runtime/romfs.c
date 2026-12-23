@@ -918,13 +918,28 @@ int romfs_file_exists(const char *rel) {
     return rel && romfs_path_valid_relative(rel) && file_index(rel) != UINT64_MAX;
 }
 
-// RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
-// in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
-// readers outside the file system (armor_data.c): the dictionaries are loaded once, one caller at a time uses them.
-void *romfs_read_plain(const char *rel, size_t *n) {
-    static PlatMutex lock = PLAT_MUTEX_INIT;
+// The file z[0..zn) named name, unpacked when the name ends in .zs; frees z. The dictionaries are loaded once, one
+// caller at a time uses them.
+static void *unpack_named(const char *name, void *z, size_t zn, size_t *n) {
+    static PlatMutex dicts = PLAT_MUTEX_INIT;
     static Packs ps;
     static int opened;
+    if (!z || !ends_with(name, ".zs")) {
+        *n = zn;
+        return z;
+    }
+    plat_mutex_lock(&dicts);
+    if (!opened) opened = packs_open(&ps) ? 1 : -1;
+    uint8_t *raw = opened > 0 ? pack_unpack(&ps, z, zn, n) : NULL;
+    plat_mutex_unlock(&dicts);
+    free(z);
+    return raw;
+}
+
+// RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
+// in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
+// readers outside the file system (armor_data.c, spawn_list.c).
+void *romfs_read_plain(const char *rel, size_t *n) {
     Overlay *base;
     size_t zn = 0;
     void *z = NULL;
@@ -940,17 +955,22 @@ void *romfs_read_plain(const char *rel, size_t *n) {
     } else {
         z = read_served(rel, &base, &zn, "its reader goes without");
     }
-    size_t len = strlen(rel);
-    if (!z || len < 3 || strcmp(rel + len - 3, ".zs")) {
-        *n = zn;
-        return z;
+    return unpack_named(rel, z, zn, n);
+}
+
+void *romfs_read_plain_file(const char *path, size_t *n) {
+    uint64_t zn = 0;
+    void *z = plat_file_read(path, &zn);
+    return unpack_named(path, z, (size_t)zn, n);
+}
+
+const char *romfs_find(const char *prefix, const char *suffix) {
+    size_t len = strlen(prefix);
+    for (uint64_t i = 0; i < file_count; i++) {
+        const char *name = entry_name(entry(i));
+        if (!strncmp(name, prefix, len) && ends_with(name, suffix)) return name;
     }
-    plat_mutex_lock(&lock);
-    if (!opened) opened = packs_open(&ps) ? 1 : -1;
-    uint8_t *raw = opened > 0 ? pack_unpack(&ps, z, zn, n) : NULL;
-    plat_mutex_unlock(&lock);
-    free(z);
-    return raw;
+    return NULL;
 }
 
 // Overlay o (a pack) and the game's copy of it, decompressed; NULL when o cannot be read or unpacked. *orig stays NULL
@@ -1944,14 +1964,6 @@ static void index_folder(char *dir, size_t cap) {
     char *sep = plat_last_sep(dir);
     if (sep) *sep = 0;
     else strcpy(dir, ".");
-}
-
-// A file the setup writes into the install, next to romfs-index.bin (the spawner's spawn-list.tsv); empty when the path
-// does not fit.
-void romfs_install_file(const char *name, char *out, size_t cap) {
-    char dir[2048];
-    index_folder(dir, sizeof dir);
-    if (snprintf(out, cap, "%s/%s", dir, name) >= (int)cap) out[0] = 0;
 }
 
 // 1 when the folder overlay_init takes for <prefix> at w x h (shaped_name) has a manifest next to romfs-index.bin.

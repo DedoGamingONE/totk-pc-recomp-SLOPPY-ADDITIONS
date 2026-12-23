@@ -9,7 +9,6 @@
  "step.compile": "{game_exe} 컴파일",
  "step.prepare": "셰이더 준비",
  "step.romfs_patches": "60 fps 게임 데이터 패치를 작성하는 중",
- "step.spawn_list": "소환할 수 있는 액터 목록을 만드는 중",
  "step.prepare_shaders": "셰이더 준비",
  "step.pc_prompts": "키보드 및 마우스 버튼 표시 그리기",
  "step.shapes": "모니터에 맞게 게임 화면 배치",

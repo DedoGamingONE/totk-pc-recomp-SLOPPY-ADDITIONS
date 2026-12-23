@@ -39,6 +39,7 @@ typedef struct {
     int slot_tag;           // PouchSort armour slot plus one, zero when unverified
     int defense, rank;      // rank 1 is not upgraded, 2..5 are one to four stars
     int bonus;              // ActivateSetBonus: counts toward its series' set bonus (from two stars on in the game's data)
+    int dyeable;            // the actor has a ColorVariationParam: the dye shop takes it
     int nfx;
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
 } ArmorPiece;
