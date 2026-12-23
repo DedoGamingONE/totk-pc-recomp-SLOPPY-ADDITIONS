@@ -230,6 +230,8 @@ const char *search_aliases(const char *key) {
         {"TOTK_CAM_SPEED_Y", "camera sensitivity vertical speed up down pitch stick mouse axis"},
         {"TOTK_MAP_CURSOR_SPEED", "map pan scroll cursor speed sensitivity purah pad"},
         {"TOTK_LENS_FLARE", "lens flare strength brightness sun glare intensity"},
+        {"##bench_flight", "benchmark flight fly test fps measure kakariko lookout landing faron forest performance"},
+        {"TOTK_BENCH_FLIGHT", "benchmark flight place kakariko lookout landing faron forest"},
         {"TOTK_MENU_FPS", "menu fps cap inventory map frame limit power"},
         {"TOTK_CUTSCENE_FPS", "cutscene movie fps cap 30 cinematic frame limit"},
         {"TOTK_WORLD_TIME", "time of day hour clock set noon night sunset"},

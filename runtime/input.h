@@ -136,6 +136,7 @@ void freecam_wheel(int notches);        // mouse wheel zooms live FOV while in F
 void freecam_reset_pose(void);          // reset roll/FOV and snap back to game camera on next frame
 void freecam_reset_roll(void);          // zero Dutch roll angle
 int  freecam_warp_request(void);         // while flying: teleport Link to the camera and switch it off; 1 when asked
+void freecam_put_link(struct Cpu *c, const float to[3]);   // bench_flight.c: Link to there now, on the pad-reading thread
 int  freecam_warp_undo(void);            // Link back to where he was before the last teleport; 0 when there is none to undo
 int  freecam_warp_can_undo(void);        // 1 until the undo is used, Link travels or a place loads
 int  freecam_back(void);                 // while flying: the camera back to Link; 0 otherwise

@@ -510,6 +510,8 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 <frame> CAMERA <x> <y> <z> <tx> <ty> <tz>  # the free camera at x y z, looking at tx ty tz, once
 @<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
 @<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
+@<ms> FLIGHT                               # starts the benchmark flight, or stops it
+@<ms> SET <key>=<value>                    # changes a live setting, for tests; totk.ini is not written
 @<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
 ```
 

@@ -28,6 +28,10 @@
 # second. Live.
 # menu_fps = 0
 # cutscene_fps = 0
+# Benchmark flight (Frame rate page): the place to fly over, all, kakariko, lookout-landing or faron-forest, and 1 to
+# start over until stopped. The flight itself starts from the menu.
+# bench_flight = all
+# bench_loop = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0

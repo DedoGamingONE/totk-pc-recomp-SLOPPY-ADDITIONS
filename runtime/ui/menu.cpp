@@ -57,6 +57,7 @@ extern "C" {
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
+#include "bench_flight.h"
 #include "cheats.h"
 #include "update.h"
 #include "companion.h"
@@ -1632,6 +1633,20 @@ static void tab_performance(float scale) {
                          menu_text(UI_MENU_BENCH_RUN_DESC), false) == 2) {
             menu_bench_toggle();
         }
+    }
+    if (bench_flight_supported()) {   // bench_flight.c
+        static const char *const places[] = {"all", "kakariko", "lookout-landing", "faron-forest"};
+        const char *names[] = {menu_text(UI_MENU_BENCH_FLIGHT_ALL), menu_text(UI_BENCH_PLACE_KAKARIKO),
+                               menu_text(UI_BENCH_PLACE_LANDING), menu_text(UI_BENCH_PLACE_FOREST)};
+        opt_choice_list("TOTK_BENCH_FLIGHT", UI_MENU_BENCH_FLIGHT, places, names, 4, UI_MENU_BENCH_FLIGHT_DESC);
+        opt_toggle("TOTK_BENCH_LOOP", UI_MENU_BENCH_LOOP, UI_MENU_BENCH_LOOP_DESC);
+        char now[128];
+        bench_flight_status(now, sizeof now);
+        if (opt_text_row("##bench_flight", menu_text(UI_MENU_BENCH_FLIGHT_RUN),
+                         *now ? now : menu_text(UI_MENU_BENCH_FLIGHT_START), nullptr,
+                         menu_text(UI_MENU_BENCH_FLIGHT_RUN_DESC), false) == 2 &&
+            bench_flight_toggle() && !*now)
+            set_open(0);   // the menu would stand in the pictures
     }
     opt_end();
 }

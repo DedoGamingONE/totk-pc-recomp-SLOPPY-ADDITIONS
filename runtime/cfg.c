@@ -80,6 +80,8 @@ static const char *const known[] = {
     "AUTO_UPDATE",
     "BACKGROUND_WINDOW",
     "BARRIER_MERGE",
+    "BENCH_FLIGHT",
+    "BENCH_LOOP",
     "BG_FPS",
     "BG_MUTE",
     "BIND_A",
@@ -855,6 +857,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"FPS60", "frame rate"},
     {"BG_FPS", "frame rate"},
     {"MENU_FPS", "frame rate"},
+    {"BENCH_FLIGHT", "frame rate"},
+    {"BENCH_LOOP", "frame rate"},
     {"CUTSCENE_FPS", "frame rate"},
     {"FRAME_QUEUE", "frame rate"},
     {"FRAME_GEN", "frame rate"},
@@ -1466,6 +1470,8 @@ static const CfgMeta metas[] = {
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART},
     {"ASSUME_FOCUS", "1", "0|1", LIVE},   // read on every focus change (ov_system.c)
     {"BG_FPS", "0", "0|10|15|20|30", LIVE},   // frame_rate.c frame_bg_period_ns
+    {"BENCH_FLIGHT", "all", "all|kakariko|lookout-landing|faron-forest", LIVE},   // bench_flight.c, with the one below
+    {"BENCH_LOOP", "0", "0|1", LIVE},
     {"MENU_FPS", "0", "0|30|45|60|90|120", LIVE},   // fps_scene.c, with the one below
     {"CUTSCENE_FPS", "0", "0|30|45|60|90|120", LIVE},
     // Sound, Controls, Menu
