@@ -16,13 +16,14 @@
 | **Building** | | | | |
 | Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example#L1482) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
 | Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1486) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
+| Normal colors on Autobuild parts | [`autobuild_normal_look`](../../totk.ini.example#L1490) | on/off | 0 | Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue between them stays green. |
 | Bigger dream home | [`dream_home`](../../totk.ini.example#L1478) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
 | **Menus** | | | | |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1548) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1557) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1552) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1561) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Gear
 
