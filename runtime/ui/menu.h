@@ -65,6 +65,10 @@ typedef struct {
 int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot);
 // Records the frame menu_overlay_frame laid out into cb, which is inside dynamic rendering on the image.
 void menu_overlay_draw(VkCommandBuffer cb);
+// The part of that frame a clean photo keeps, Inventory+'s own screens: whether there is one, and recording it alone.
+// menu_overlay_draw still draws all of it, so what this draws is covered again on the screen.
+int menu_overlay_photo(void);
+void menu_overlay_photo_draw(VkCommandBuffer cb);
 void menu_vk_release(void);               // before the device goes away (gfx_window_release_vk)
 // The check the font atlas runs on a system font, on the embedded font and damaged copies of it: 1 when it takes the
 // whole font and refuses a cut-off one, one without a character map and one with an unknown tag (--probe-window).
