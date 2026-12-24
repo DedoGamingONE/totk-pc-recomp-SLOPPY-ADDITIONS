@@ -121,6 +121,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
   textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
   and HDR is found on displays whose driver lists more than 64 picture formats.
+- **Hood up / down:** a key or a controller combo lowers or raises the Hylian Hood in play, as Cece in Hateno Village
+  does (`hood_key`, `hood_pad`, on the Keybinds tab; none by default), with and without ZGW. A saved armor set still
+  counts as worn with the hood the other way.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.

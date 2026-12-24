@@ -214,6 +214,7 @@ const char *search_aliases(const char *key) {
         {"COOP_PRIVATE_KEY#0", "online private chat voice whisper toggle key"},
         {"TOTK_COOP_QUICK_PAD", "online chat quick ready-made message list controller gamepad button combo help"},
         {"RAGDOLL_KEY#0", "ragdoll rag doll limp fall tumble flop trip silly key hotkey button"},
+        {"HOOD_KEY#0", "hood up down head headgear hylian cece raise lower key hotkey button"},
         {"PAUSE_KEY#0", "pause freeze stop time world photo mode key hotkey button"},
         {"##cam_pause", "pause freeze stop time world photo mode still"},
         {"##tp_go", "teleport warp travel coordinates position xyz go to"},

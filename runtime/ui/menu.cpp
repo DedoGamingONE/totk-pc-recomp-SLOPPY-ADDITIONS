@@ -3093,6 +3093,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY},
         {"TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY},
         {"TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY},
+        {"TOTK_HOOD_KEY", UI_MENU_HOOD_KEY},
         {"TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY},
         {"TOTK_ANIM_KEY", UI_MENU_ANIM_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
@@ -3128,7 +3129,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
-        "TOTK_RAGDOLL_KEY", "TOTK_PAUSE_KEY",
+        "TOTK_RAGDOLL_KEY", "TOTK_HOOD_KEY", "TOTK_PAUSE_KEY",
         "TOTK_EMITTER_KEY",
         "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
         "TOTK_COOP_TEAM_KEY",
@@ -3194,6 +3195,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD},
         {"TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD},
         {"TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD},
+        {"TOTK_HOOD_PAD", UI_MENU_HOOD_PAD},
         {"TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD},
         {"TOTK_ANIM_PAD", UI_MENU_ANIM_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
@@ -3523,6 +3525,20 @@ static void rows_chat_keys(void) {
     row_chat_pad("TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD, UI_MENU_COOP_LOCAL_KEY_DESC, "dpad_left", PAD_DPAD_LEFT);
     row_chat_pad("TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD, UI_MENU_COOP_PRIVATE_KEY_DESC, "dpad_right", PAD_DPAD_RIGHT);
     row_chat_pad("TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD, UI_MENU_COOP_TEAM_KEY_DESC, "dpad_down", PAD_DPAD_DOWN);
+}
+
+// The hood's key and combo (armor_sets.c armor_hood_request), shown while this build has it
+static void rows_hood_keys(void) {
+    if (!armor_hood_available()) return;
+    static const char *const combos[] = {"none", "l+r+east", "zl+zr+east"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_EAST));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(PAD_EAST));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_HOOD_PAD", UI_MENU_HOOD_PAD, combos, names, 3, UI_MENU_HOOD_PAD_DESC,
+                    -1, pad_taken("TOTK_HOOD_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_HOOD_KEY", UI_MENU_HOOD_KEY, UI_MENU_HOOD_KEY_DESC,
+                  key_taken("TOTK_HOOD_KEY", note, sizeof note));
 }
 
 // The pause's key and combo (true_pause.c true_pause_toggle), shown while this build has it
@@ -3899,6 +3915,7 @@ static void tab_keybinds(float scale) {
     rows_first_person_keys();
     rows_ragdoll_keys();
     rows_chat_keys();
+    rows_hood_keys();
     rows_pause_keys();
     rows_anim_keys();
     {
@@ -3946,7 +3963,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
-            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "ANIM_KEY", "ANIM_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "HOOD_KEY", "HOOD_PAD", "ANIM_KEY", "ANIM_PAD",
             "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",
             "COOP_QUICK_PAD", "COOP_LOCAL_PAD", "COOP_PRIVATE_PAD", "COOP_TEAM_PAD",
             "PAUSE_KEY", "PAUSE_PAD",
