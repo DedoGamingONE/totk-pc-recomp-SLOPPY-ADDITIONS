@@ -1381,8 +1381,9 @@
 # cheat_free_shopping = 0
 # Infinite battery: the battery keeps its full charge (1.2.1 main+0xB96074, main+0xB960EC).
 # cheat_battery = 0
-# Damage multiplier: 0 off, 2, 4, 10 or 30 times the damage your weapons deal (1.2.1 main+0x9FA138, main+0x9FA174).
-# cheat_damage = 0
+# Damage dealt: 0.1 to 100 times what Link's attacks do; 1 (or 0) the game's own (1.2.1 main+0x9FA178, 1.4.3
+# main+0x335CA4). Attack meals and armour bonuses still count.
+# cheat_damage = 1
 # Time stop: the world clock stops (1.2.1 main+0xB3920C).
 # cheat_timestop = 0
 # No fall damage: falls never hurt or knock you down (1.2.1 main+0x9E442C).
@@ -1449,12 +1450,29 @@
 # Majora's Mask everywhere: monsters that honour the mask leave you alone until you hit them, as if you wore it
 # (1.2.1 main+0xAD9AD4 and 0xAD9ADC, 1.4.3 main+0x48ED64 and 0x48ED6C).
 # cheat_mask = 0
+# Infinite fairies: a fairy that saves Link stays in the pouch (1.2.1 main+0x1701718, 1.4.3 main+0x1CD7FD0).
+# cheat_fairies = 0
+# Fairies do not save Link: he is defeated although he has some (1.2.1 main+0xE48134, 1.4.3 main+0x1D0BF34).
+# cheat_no_fairy = 0
+# Infinite arrow materials: a material put on an arrow is not taken from the pouch (1.2.1 main+0x1736C68, 0x17370B4,
+# 0x16CE76C, 0x16CE8DC; 1.4.3 main+0x1D1FA58, 0x1D1FFD4, 0x1C95A2C).
+# cheat_arrow_materials = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
 # cheat_day_length = 0
 #
-# World (the top of the Cheats tab; runtime/world_env.c). Time of day: game (the clock runs), hold (the clock stops
+# Link and enemies (the top of the Cheats tab; runtime/player_cheats.c; 1.2.1 and 1.4.3). Damage taken: 0 to 10 times
+# what hits do to Link, 0 for none. Slow healing: quarter hearts a second out of combat, 0 (off) to 40, starting
+# health_regen_delay seconds (0 to 60) after the last hit by Link or an enemy. Drop copies: extra copies of the
+# held materials, or of the weapon, bow or shield from the inventory, that you drop, 0 to 20. The tab's hearts,
+# stamina, heal and defeat rows act at once and are not settings.
+# damage_taken = 1
+# health_regen = 0
+# health_regen_delay = 5
+# drop_copies = 0
+#
+# World (below that; runtime/world_env.c). Time of day: game (the clock runs), hold (the clock stops
 # where it is) or an hour 0-23, set once and held. Weather: game (the game's forecast) or clear, cloudy, rain,
 # heavy_rain, snow, heavy_snow, thunderstorm, thunder_rain, sunshower, held until set back to game. Blood Moon sky:
 # 0-100 % of the Blood Moon's red sky palette; only the look, the Blood Moon itself does not start. 1.2.1 and 1.4.3.

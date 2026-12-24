@@ -55,6 +55,7 @@
 #include "input.h"
 #include "layout.h"
 #include "platform/platform.h"
+#include "player_cheats.h"
 #include "spawner.h"
 
 typedef struct {
@@ -178,7 +179,8 @@ int spawner_command(const char *line) {
     return spawner_request(&s);
 }
 
-int spawner_request(const SpawnSetup *setup) {
+// keep: the spawn-again key repeats this request
+static int request(const SpawnSetup *setup, int keep) {
     if (!game()) return 0;
     Request r = {.s = *setup};
     const char *actor = spawner_find(setup->actor);
@@ -196,10 +198,19 @@ int spawner_request(const SpawnSetup *setup) {
     for (int i = 0; ok && spawn_prop_next(&at, &p) > 0; i++) ok = (r.prop[i] = intern(p.text)) != NULL;
     if (ok) {
         queue[queued++] = r;
-        last = r, have_last = 1;
+        if (keep) last = r, have_last = 1;
     }
     plat_mutex_unlock(&req_lock);
     return ok;
+}
+
+int spawner_request(const SpawnSetup *setup) { return request(setup, 1); }
+
+int spawner_drop(const char *actor, const char *fuse, int count) {
+    SpawnSetup s = {.count = count, .size = 100, .distance = 1, .place = SPAWN_AT_LINK};
+    snprintf(s.actor, sizeof s.actor, "%s", actor);
+    snprintf(s.fuse, sizeof s.fuse, "%s", fuse);
+    return request(&s, 0);
 }
 
 #define MAP_SEA 105.5f   // the height the game's map shows as 0
@@ -489,6 +500,7 @@ static void remove_made(Cpu *c, const Game *g, int all) {
 }
 
 void spawner_guest(Cpu *c) {
+    player_cheats_drops();
     const Game *g = game();
     if (!g) return;
     int removing = __atomic_load_n(&remove_asked, __ATOMIC_ACQUIRE);

@@ -29,6 +29,9 @@ int spawner_request(const SpawnSetup *s);
 // script's SPAWN line. What it does not name comes from the settings. "remove" takes the spawned actors away, "setup
 // <name>" spawns a saved setup, "report" logs the spawned actors' place, size and life, "hurt <n>" hits them. 1 when queued.
 int spawner_command(const char *line);
+int spawner_drop(const char *actor, const char *fuse, int count);   // count of them right in front of Link, with fuse
+                                                 // ("" for none) on each: a dropped item's copies
+                                                 // (player_cheats.c); the spawn-again key keeps its own. As above
 int spawner_link_spot(float spot[3]);           // where Link stands, as SpawnSetup.spot; 0 without a loaded save
 int spawner_again(void);                         // the last request again (the spawn-again key); 0 when there is none
 void spawner_remove_all(void);                   // take away every actor the spawner made that is still there

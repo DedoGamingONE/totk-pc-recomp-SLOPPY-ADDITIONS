@@ -42,6 +42,7 @@
 #include "problem_report.h"
 #include "screenshot.h"
 #include "actor_tools.h"
+#include "player_cheats.h"
 #include "spawner.h"
 #include "ui_text.h"
 
@@ -140,7 +141,7 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
 // stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN and ACTOR,
-// 10 PAUSE, 11 GOTO (east, north, height), 12 PATH, 13 ANIM
+// 10 PAUSE, 11 GOTO (east, north, height), 12 PATH, 13 ANIM, 14 CHEAT
 // (v: the position, then the camera's target).
 typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[400]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
@@ -201,6 +202,10 @@ static void script_load(void) {
             while (*rest == ' ' || *rest == '\t') rest++;
             e.stick = 13, e.hold = 1;
             snprintf(e.text, sizeof e.text, "ANIM %s", rest);
+            e.text[strcspn(e.text, "\r\n")] = 0;
+        } else if (!strcmp(name, "CHEAT")) {   // CHEAT heal | kill | enemies | life <n> ...: player_cheats_command
+            e.stick = 14, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "CHEAT%s", line + off);
             e.text[strcspn(e.text, "\r\n")] = 0;
         } else if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
@@ -272,6 +277,8 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         else if (e->stick == 9) {
             int ok = e->text[0] == 'A' ? actor_tools_command(e->text + 6) : spawner_command(e->text + 6);
             if (!ok) rt_log("input: script: refused %s", e->text);
+        } else if (e->stick == 14) {
+            if (!player_cheats_command(e->text + 5)) rt_log("input: script: unknown %s", e->text);
         } else if (e->stick == 10) true_pause_toggle();
         else if (e->stick == 12) freecam_path_command(e->text + 5);
         else if (e->stick == 11) teleport_to((float[3]){(float)e->v[0], (float)e->v[1], (float)e->v[2]});

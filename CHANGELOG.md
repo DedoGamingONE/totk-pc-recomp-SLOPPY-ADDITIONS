@@ -234,6 +234,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Placed particles:** set down up to eight spots in the world that give off fireflies, butterflies, leaves, embers,
   snow or sparkles, and choose their amount and reach. They stay after a restart. Turn it on under *F1 › Graphics ›
   Particles*; you can pick a key or gamepad button under *Keybinds*. Off by default (`emitters`).
+- **Cheats for Link and enemies** (top of the *Cheats* tab): set the damage Link deals (0.1 to 100 times, in place of the
+  old 2/4/10/30 choice) and takes (0 to 10 times), and let him heal slowly out of combat. Heal or defeat Link, or
+  defeat every enemy nearby, with one press. Change his hearts, heart containers, stamina and stamina wheels while you
+  play; the maximum values are saved with your game. Dropped materials, weapons, bows and shields can come with up to 20 extra copies
+  (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
+- **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
+  stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
 
 ## 1.8.0 — 2026-12-23
 
