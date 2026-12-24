@@ -176,8 +176,8 @@ class Lifter:
         self.sc = None
         if simd == 'c':
             # simd_c imports lifter at module level, so this import cannot move to the top.
-            from simd_c import SimdC
-            self.sc = SimdC()
+            import simd_c
+            self.sc = simd_c
 
     def lift(self, w, pc):
         """pc is absolute. Returns an Insn."""
