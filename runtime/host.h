@@ -425,6 +425,9 @@ int rt_patch_pick_count(void);
 const RtPatchPick *rt_patch_pick_at(int i);                // NULL out of range
 int rt_patch_pick_winner(int i);                           // the place in its sets of the set that runs there, -1 none
 const char *rt_patch_name(int set);                        // NULL out of range
+// Our own functions in place of lifted ones (replace.c, docs/native-functions.md)
+void rt_replace_init(void);                                // after every init that switches patch sets
+void rt_replace_update(void);                              // a patch set was switched
 // --probe-mods: a set table of its own (names, n sets, its contested sites), every set off and unranked; names NULL
 // returns to the generated table.
 void rt_patch_probe_table(const char *const *names, int n, const RtPatchPick *picks, int npicks);
