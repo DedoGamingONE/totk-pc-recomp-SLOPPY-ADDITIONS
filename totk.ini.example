@@ -1140,6 +1140,7 @@
 # freecam_orbit_speed = 0           # -90 to 90 deg/s: in orbit mode the camera circles Link by itself (0 off)
 # freecam_follow = 0                # 1 = the camera travels with Link and keeps its distance and angle
 # freecam_look_at = 0               # 1 = the camera keeps turning toward Link
+# freecam_player_look = off         # off, eyes, head: the player looks at the free camera with the eyes, or turns the head too
 # freecam_level_flight = 0          # 1 = forward and back keep the camera's height
 # freecam_dolly_zoom = 0            # 1 = zooming in flight moves the camera so Link keeps his size
 # freecam_sway = 0                  # 0 to 100 %: hand-held sway

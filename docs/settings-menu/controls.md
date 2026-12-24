@@ -53,22 +53,22 @@
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
-| Gameplay tweaks | [`gameplay_tweaks_enabled`](../../totk.ini.example#L1280) | on/off | 0 |  |
+| Gameplay tweaks | [`gameplay_tweaks_enabled`](../../totk.ini.example#L1281) | on/off | 0 |  |
 | **Ultrahand** | | | | |
-| Ultrahand wheel rotation | [`gameplay_ultrahand_rotate`](../../totk.ini.example#L1281) | on/off | 1 |  |
-| Ultrahand C rotation axis | [`gameplay_ultrahand_c_axis`](../../totk.ini.example#L1282) | on/off | 1 |  |
-| Ultrahand rotation sensitivity | [`gameplay_rotation_sensitivity`](../../totk.ini.example#L1290) | slider | 1 |  |
-| Ultrahand wheel distance | [`gameplay_ultrahand_distance`](../../totk.ini.example#L1283) | on/off | 1 |  |
-| Ultrahand distance sensitivity | [`gameplay_distance_sensitivity`](../../totk.ini.example#L1291) | slider | 1 |  |
+| Ultrahand wheel rotation | [`gameplay_ultrahand_rotate`](../../totk.ini.example#L1282) | on/off | 1 |  |
+| Ultrahand C rotation axis | [`gameplay_ultrahand_c_axis`](../../totk.ini.example#L1283) | on/off | 1 |  |
+| Ultrahand rotation sensitivity | [`gameplay_rotation_sensitivity`](../../totk.ini.example#L1291) | slider | 1 |  |
+| Ultrahand wheel distance | [`gameplay_ultrahand_distance`](../../totk.ini.example#L1284) | on/off | 1 |  |
+| Ultrahand distance sensitivity | [`gameplay_distance_sensitivity`](../../totk.ini.example#L1292) | slider | 1 |  |
 | **Weapon and quick menus** | | | | |
-| Weapon wheel selection | [`gameplay_weapon_wheel`](../../totk.ini.example#L1284) | on/off | 1 |  |
-| Weapon wheel sensitivity | [`gameplay_weapon_sensitivity`](../../totk.ini.example#L1285) | slider | 1 |  |
-| Quick menu wheel selection | [`gameplay_item_wheel`](../../totk.ini.example#L1286) | on/off | 1 |  |
-| Quick menu wheel sensitivity | [`gameplay_item_sensitivity`](../../totk.ini.example#L1292) | slider | 1 |  |
-| Quick menu A / D navigation | [`gameplay_item_ad`](../../totk.ini.example#L1287) | on/off | 1 |  |
+| Weapon wheel selection | [`gameplay_weapon_wheel`](../../totk.ini.example#L1285) | on/off | 1 |  |
+| Weapon wheel sensitivity | [`gameplay_weapon_sensitivity`](../../totk.ini.example#L1286) | slider | 1 |  |
+| Quick menu wheel selection | [`gameplay_item_wheel`](../../totk.ini.example#L1287) | on/off | 1 |  |
+| Quick menu wheel sensitivity | [`gameplay_item_sensitivity`](../../totk.ini.example#L1293) | slider | 1 |  |
+| Quick menu A / D navigation | [`gameplay_item_ad`](../../totk.ini.example#L1288) | on/off | 1 |  |
 | **Map** | | | | |
-| Smooth map zoom | [`gameplay_map_zoom`](../../totk.ini.example#L1288) | on/off | 1 |  |
-| Map zoom sensitivity | [`gameplay_map_zoom_sensitivity`](../../totk.ini.example#L1289) | slider | 1 |  |
+| Smooth map zoom | [`gameplay_map_zoom`](../../totk.ini.example#L1289) | on/off | 1 |  |
+| Map zoom sensitivity | [`gameplay_map_zoom_sensitivity`](../../totk.ini.example#L1290) | slider | 1 |  |
 
 ## Keybinds
 
@@ -105,10 +105,10 @@
 | Next armor set | [`armor_next_key`](../../totk.ini.example#L1125) | key | f4 | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
 | Previous outfit (controller) | [`armor_back_pad`](../../totk.ini.example#L1128) | choice | none | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
 | Previous outfit | [`armor_back_key`](../../totk.ini.example#L1126) | key | f2 | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
-| First-person camera button | [`first_person_pad`](../../totk.ini.example#L1462) | choice | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
-| First-person camera key | [`first_person_key`](../../totk.ini.example#L1461) | key | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
-| Ragdoll button | [`ragdoll_pad`](../../totk.ini.example#L1469) | choice | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
-| Ragdoll key | [`ragdoll_key`](../../totk.ini.example#L1468) | key | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
+| First-person camera button | [`first_person_pad`](../../totk.ini.example#L1463) | choice | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
+| First-person camera key | [`first_person_key`](../../totk.ini.example#L1462) | key | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
+| Ragdoll button | [`ragdoll_pad`](../../totk.ini.example#L1470) | choice | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
+| Ragdoll key | [`ragdoll_key`](../../totk.ini.example#L1469) | key | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
 | Spawn again | [`spawn_again_pad`](../settings.md#native-cheats) | choice | none | See the linked settings reference. |
 | Spawn again | [`spawn_again_key`](../settings.md#native-cheats) | key | insert | See the linked settings reference. |
 | Bypass grade button | [`color_bypass_pad`](../../totk.ini.example#L414) | choice | none | Gamepad button or + combo that toggles color_bypass live (buttons by position plus guide, as freecam_pad), or none. |

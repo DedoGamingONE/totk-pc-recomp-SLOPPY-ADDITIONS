@@ -1861,3 +1861,11 @@ site dream_home main 1403a80 71003d1f @call:main+472b5c0 71003d1f   # step: room
 site dream_home main 1403c70 39408268 @call:main+472b4c0 140000de   # step: the two rooms of a connection
 site dream_home main 140405c 71003d1f @call:main+472b5b0 71003d1f   # step: connections of the next room
 site dream_home main 1b299ec 528001e1 52801001   # the room counter's limit
+
+# The player looks at the free camera with the head (runtime/photo_look.c head_pass_hook). The skeleton's world-matrix
+# pass (main+0x80f2c, a virtual method, x0 the skeleton) runs over the bones parent first; at its entry the animation
+# has written the frame's local poses, so the hook turns the Head bone's local rotation there and the pass carries the
+# turn to the face, the eyes, the hair and the armour pieces. The runtime switches the set on while the setting is
+# "head". Appended last so every set above keeps its number.
+set photolook TOTK_PHOTO_LOOK_SITES 0
+site photolook main 80f2c a941a009 @call:main+472bd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
