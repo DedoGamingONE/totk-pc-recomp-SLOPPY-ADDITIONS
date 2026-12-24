@@ -297,6 +297,11 @@ typedef enum {
     UI_HUD_DAMAGE_TOTAL,
     UI_MENU_STAMINA_BAR,
     UI_MENU_STAMINA_BAR_DESC,
+    UI_MENU_DURABILITY_HUD,
+    UI_MENU_DURABILITY_HUD_DESC,
+    UI_HUD_WEAPON,
+    UI_HUD_BOW,
+    UI_HUD_SHIELD,
     // Armor sets (armor_sets.c): the Gameplay rows, the Key bindings rows, the overlay and the effects it names
     UI_MENU_FULL_SET_BONUS, UI_MENU_FULL_SET_BONUS_DESC, UI_MENU_FULL_SET_BONUS_GAME, UI_MENU_FULL_SET_BONUS_STAR1,
     UI_MENU_FULL_SET_BONUS_ANY,

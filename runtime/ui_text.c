@@ -1042,6 +1042,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_HUD_DAMAGE_TOTAL] = "%.0f total, last %d",
     [UI_MENU_STAMINA_BAR] = "Stamina bar",
     [UI_MENU_STAMINA_BAR_DESC] = "Always shows Link's stamina at the left of the screen, as a bar, as numbers or both. One full wheel is 100; extra yellow stamina is shown apart. The game's own wheel stays. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_DURABILITY_HUD] = "Durability always visible",
+    [UI_MENU_DURABILITY_HUD_DESC] = "Always shows the uses left on the weapon, bow and shield Link carries. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_HUD_WEAPON] = "Weapon",
+    [UI_HUD_BOW] = "Bow",
+    [UI_HUD_SHIELD] = "Shield",
     [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
     [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
                                  "still uses one from your pouch. Pick another material to switch, or remove it to stop. "

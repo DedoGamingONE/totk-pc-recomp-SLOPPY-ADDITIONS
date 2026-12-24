@@ -56,7 +56,7 @@ struct Wants { int health, stamina; bool damage, gear, mark; };
 static Wants wants(void) {
     if (!actors_supported()) return {};
     return {looks("TOTK_ENEMY_HEALTH"), looks("TOTK_STAMINA_BAR"), cfg_bool("TOTK_DAMAGE_METER") != 0,
-            false, cfg_bool("TOTK_ACTOR_WATCHER") && g_mark.id != ACTOR_NO_ID};
+            cfg_bool("TOTK_DURABILITY_HUD") != 0, cfg_bool("TOTK_ACTOR_WATCHER") && g_mark.id != ACTOR_NO_ID};
 }
 
 static VkSceneCam g_cam;
@@ -180,6 +180,24 @@ static void stamina_draw(const Pen &p, int look, const ActorLink &l) {
     }
 }
 
+static void gear_draw(const Pen &p, const ActorLink &l) {
+    static const UiTextId what[3] = {UI_HUD_WEAPON, UI_HUD_BOW, UI_HUD_SHIELD};
+    float fs = 24 * p.s, y = p.y + 760 * p.s, x = p.x + 60 * p.s, wide = 0;
+    for (int i = 0; i < 3; i++) wide = fmaxf(wide, p.width(fs, menu_text(what[i])));
+    for (int i = 0; i < 3; i++) {
+        const ActorGear &g = l.gear[i];
+        if (!g.name[0] || g.uses_max <= 0) continue;
+        float part = g.extra > 0 ? 1.f : (float)g.uses / (float)g.uses_max;   // the fuse's uses go first
+        ImU32 col = part > .5f ? IM_COL32(235, 240, 230, 240) : part > .2f ? IM_COL32(250, 206, 60, 245) : IM_COL32(240, 80, 60, 250);
+        char text[48];
+        int n = snprintf(text, sizeof text, "%d / %d", g.uses, g.uses_max);
+        if (g.extra > 0) snprintf(text + n, sizeof text - (size_t)n, " + %d", g.extra);
+        p.text(x, y, fs, IM_COL32(205, 215, 205, 225), menu_text(what[i]));
+        p.text(x + wide + 14 * p.s, y, fs, col, text);
+        y += fs * 1.35f;
+    }
+}
+
 static void mark_draw(const Pen &p) {
     ActorInfo e;
     if (!actors_find(g_mark, &e)) return;
@@ -224,6 +242,7 @@ void game_hud_draw(const MenuTarget *t, float scale) {
     ActorLink l;
     if ((w.stamina || w.gear) && actors_link(&l)) {
         if (w.stamina) stamina_draw(p, w.stamina, l);
+        if (w.gear) gear_draw(p, l);
     }
     if (w.mark) mark_draw(p);
 }

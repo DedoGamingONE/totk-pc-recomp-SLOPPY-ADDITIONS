@@ -233,6 +233,7 @@ const char *search_aliases(const char *key) {
         {"##zgw_chests_off", "zgw chest chests treasure map marker markers icons opened armor armour purah pad"},
         {"TOTK_FUSE_HIDE_WEAPON", "fuse fused fusion invisible hide material weapon sword spear look appearance transmog cosmetic"},
         {"TOTK_FUSE_HIDE_SHIELD", "fuse fused fusion invisible hide material shield look appearance transmog cosmetic"},
+        {"TOTK_DURABILITY_HUD", "durability always visible weapon bow shield uses left health display hud numbers ultracam"},
         {"TOTK_STAMINA_BAR", "stamina bar number numeric wheel endurance percent hud ultracam"},
         {"TOTK_DAMAGE_METER", "dps damage per second counter meter combat fight hit numbers total ultracam"},
         {"TOTK_ENEMY_HEALTH", "enemy health bar hp life hit points numbers boss display hud ultracam"},

@@ -161,6 +161,8 @@ The latest setup includes the features below. Each dated entry records what chan
   total and the last hit. Off by default (`damage_meter`).
 - **Stamina bar:** *F1 › Game › HUD › Stamina bar* keeps Link's stamina on the screen as a bar, numbers or both. Off by
   default (`stamina_bar`).
+- **Durability always visible:** *F1 › Game › HUD › Durability always visible* keeps the uses left on Link's weapon, bow
+  and shield on the screen. Off by default (`durability_hud`).
 
 ## 1.8.0 — 2026-12-23
 

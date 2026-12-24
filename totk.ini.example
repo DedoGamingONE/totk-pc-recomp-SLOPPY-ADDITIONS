@@ -1549,6 +1549,10 @@
 # the extra yellow stamina is shown apart. The game's own wheel stays as it is. Off by default. Game versions 1.2.1 and
 # 1.4.3. Changes while the game runs take effect at once.
 # stamina_bar = 0
+# Durability always visible: the uses left on the weapon, bow and shield Link carries, on the screen all the time.
+# durability_numbers shows them in the quick-select strip instead. Off by default. Game versions 1.2.1 and 1.4.3. Changes
+# while the game runs take effect at once.
+# durability_hud = 0
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.
