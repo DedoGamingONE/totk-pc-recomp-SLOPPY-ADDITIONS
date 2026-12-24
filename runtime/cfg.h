@@ -21,6 +21,9 @@ void cfg_set(const char *name, const char *value);
 // Bumped by every cfg_set. A consumer that keeps a parsed value compares this with the number it last saw (one atomic
 // load) and parses again when it changed.
 unsigned cfg_version(void);
+// The same without the changes a look preset makes by itself (cfg_overlay_set): for a reader that does something slow or
+// visible when a setting changes and reads none that presets carry.
+unsigned cfg_set_version(void);
 // 1 when the environment sets name: cfg_set cannot change what cfg_get returns (the menu greys the setting out).
 int cfg_from_env(const char *name);
 // 1 when the player set name (the environment or totk.ini), 0 when cfg_get gives a device profile's default or NULL.
@@ -64,7 +67,10 @@ void cfg_each_active(void (*cb)(const char *key, const char *value, int from_env
 // What the menu knows about a setting. key: without TOTK_, upper case. def: what the consumer uses when the key is
 // unset ("" = no fixed default, the consumer picks per machine). values: "0|1", "mailbox|fifo|immediate", a range
 // "0..300", or NULL for free text. live: applies at once; the others are read at start.
+// live also carries CFG_LOOK for the picture settings look presets save and switch, and CFG_LOOK_WEATHER for the weather
+// among them.
 typedef struct { const char *key, *def, *values; int live; } CfgMeta;
+enum { CFG_LOOK = 2, CFG_LOOK_WEATHER = 4 };
 // The row of key (prefix and case ignored); NULL for a key the menu does not show.
 const CfgMeta *cfg_meta(const char *key);
 // The i-th row (0-based, table order); NULL past the last.
@@ -87,11 +93,24 @@ int cfg_online(void);
 // before/after look. Kept in memory for this run only; the stored values stay. Setting it bumps cfg_version.
 int cfg_effects_bypass(void);
 void cfg_effects_bypass_set(int on);
-// The player's own value, whatever the bypass says: for whoever shows or edits settings (ui/own_cfg.h).
+// The value without the bypass, a look preset's overlay included: for what is too slow to switch for a moment.
 const char *cfg_own_value(const char *name);
 int cfg_own_int(const char *name);
 double cfg_own_double(const char *name);
 int cfg_own_bool(const char *name);
+
+// Values laid over the settings for a while (look_presets.c): cfg_value and the functions above return them; cfg_get,
+// cfg_save and totk.ini keep the player's own. value NULL takes one away. passing: a number in the middle of a fade, not
+// kept for good. Returns 1 when it changed something; cfg_overlay_commit then tells the readers (cfg_version).
+int cfg_overlay_set(const CfgMeta *m, const char *value, int passing);
+void cfg_overlay_commit(void);
+int cfg_overlaid(const char *name);   // 1 while name shows an overlaid value
+// cfg_value, cfg_double and cfg_bool without the overlay: what the menu shows and presets save.
+const char *cfg_stored(const char *name);
+int cfg_stored_int(const char *name);
+double cfg_stored_double(const char *name);
+int cfg_stored_bool(const char *name);
+int cfg_stored_is_set(const char *name);
 // 1 for a setting under the Inventory+ switch (TOTK_INVENTORY_PLUS): it reads as "0" while that switch is off.
 int cfg_inventory_member(const char *name);
 // The 3D scene upscaler the settings name now: "off", "dlss", "fsr3" or "fsr4" (scene_upscaler; without it dlaa = 1 is

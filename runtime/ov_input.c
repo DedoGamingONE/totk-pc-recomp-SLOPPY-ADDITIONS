@@ -27,6 +27,7 @@
 #include "world_state.h"
 #include "fps_scene.h"
 #include "bench_flight.h"
+#include "look_presets.h"
 
 typedef struct { int64_t sampling; uint64_t buttons; int32_t lx, ly, rx, ry; uint32_t attributes, pad; } NpadState;
 typedef struct { int64_t sampling; int32_t x, y, dx, dy, wx, wy; uint32_t buttons, attributes; } MouseState;
@@ -115,6 +116,7 @@ static void npad_states(Cpu *c, uint32_t want) {
         bench_flight_guest(c);    // and the benchmark flight, which moves Link and the camera (bench_flight.c)
         world_env_guest(c);       // and the World group's time, weather and sky (world_env.c)
         world_state_poll();       // what the hour, the weather and the menus are now, for the particles (world_state.c)
+        look_auto_guest(c);       // and where Link is, for the look presets (look_presets.c)
         spawner_guest(c);         // and the actor spawner's spawns and removals (spawner.c)
         actor_path_guest(c);      // and the actors that travel along a path (actor_path.c)
         actors_guest(c);          // and the reading of the loaded actors, while something shows them (actors.c)

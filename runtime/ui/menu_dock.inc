@@ -79,6 +79,8 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_CG_CLARITY, "COLOR_CLARITY COLOR_CLARITY_RADIUS COLOR_CLARITY_THRESH COLOR_CLARITY_LIMIT", true},
         {UI_MENU_DOCK_GRP_AUTOMATIC_CORRECTION, "COLOR_AUTO_BLACK COLOR_AUTO_WHITE COLOR_AUTO_MID COLOR_AUTO_TIME", true},
         {UI_MENU_DOCK_GRP_OUTPUT, "COLOR_OUTPUT_DEPTH COLOR_DITHER COLOR_LUT_INTERP ##cg_lut_info ##cg_lut_reload ##cg_st_grade ##cg_st_out", true}}},
+    {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_LOOKS, {{kNoText, "", false, TAB_LOOKS}}},
+    {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SHADERS, {{kNoText, "", false, TAB_SHADERS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_QOL, {
         {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE", false},
         {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK DREAM_HOME ##dream_home_off", false},
@@ -407,9 +409,9 @@ static int dock_page_of(const char *key, int tab, int *group) {
 }
 
 static void dock_index(float scale) {
-    if (g_dock_time >= 0 && g_dock_ver == cfg_version() && ImGui::GetTime() - g_dock_time < 0.5 && !g_index.empty()) return;
+    if (g_dock_time >= 0 && g_dock_ver == cfg_set_version() && ImGui::GetTime() - g_dock_time < 0.5 && !g_index.empty()) return;
     search_index(scale);
-    g_dock_ver = cfg_version();
+    g_dock_ver = cfg_set_version();
     g_dock_time = ImGui::GetTime();
     g_dock_at.clear();
     for (int i = 0; i < (int)g_index.size(); i++)

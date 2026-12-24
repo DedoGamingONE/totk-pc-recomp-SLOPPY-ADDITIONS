@@ -751,6 +751,26 @@
 # Lens flare strength in percent of the game's own (0 to 300), while hide_lens_flare is 0. Live.
 # lens_flare = 100
 
+# Look presets (F1 > Graphics > Look presets): the picture settings (color, light, fog, depth of field, effects) as text
+# files in the look-presets folder next to totk.exe. look_auto = 1 uses the presets named below by the time of day and by
+# where Link is and fades between them. The settings in this file are never changed by it: 0 brings them all back at once.
+# look_auto = 0
+# The preset of each part of the world: a file name without .txt, or none. The fallback is used wherever none is named;
+# without a fallback your own settings apply there.
+# look_fallback = none
+# look_day = none                    # the surface by day
+# look_night = none                  # the surface by night
+# look_sky = none                    # high up: the sky islands
+# look_depths = none
+# look_cave = none                   # caves and wells
+# look_shrine = none
+# look_day_start = 06:00             # the game's own time: when the day preset starts to fade in
+# look_night_start = 19:00           # when the night preset starts to fade in
+# look_fade = 30                     # game minutes the change between day and night takes (0 to 180); about a second each
+# look_area_fade = 2                 # seconds the change to another part of the world takes (0 to 10)
+# Presets also save and set world_weather and world_blood_sky. A preset without them leaves the weather alone.
+# look_weather = 0
+
 # Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
 # the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.
 # fog = 100

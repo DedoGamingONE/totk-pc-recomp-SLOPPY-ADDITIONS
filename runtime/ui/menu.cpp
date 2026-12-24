@@ -80,6 +80,8 @@ extern "C" {
 #include "input_map.h"
 #include "coop_core.h"
 #include "coop_chat.h"
+#include "look_presets.h"
+#include "shader_groups.h"
 #include "map_chests.h"
 #include "menu_cam.h"
 #include "mods.h"
@@ -619,7 +621,7 @@ static void make_context(void) {
     g_style_theme = menu_theme_current();
     style_init(g_base_style, g_style_theme);
     ImGui::GetStyle() = g_base_style;
-    g_style_cfg_ver = cfg_version();
+    g_style_cfg_ver = cfg_set_version();
     g_ctx_ok = 1;
 }
 
@@ -834,7 +836,7 @@ extern "C" void menu_vk_release(void) {
 // that writes other settings); the menu has to be open on the row's page then.
 // The row functions (draw_page): each draws a set of related rows. Where a row stands in the menu is the plan's to say
 // (ui/menu_dock.inc kDock), not the function's.
-enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
+enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR, TAB_LOOKS, TAB_SHADERS,
        TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
        TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
@@ -1166,7 +1168,7 @@ static void folders_start(void) {
 // On every frame the menu lays out (now: start a waiting request at once, as the menu closes). 1 while a request
 // waits.
 static int folders_tick(bool now) {
-    unsigned v = cfg_version();
+    unsigned v = cfg_set_version();
     if (v != g_folders.seen) {
         g_folders.seen = v;
         const char *layout = cfg_value("TOTK_PAD_LAYOUT");
@@ -1509,7 +1511,7 @@ static void __attribute__((unused)) rows_color(void) {
                                      UI_MENU_COLOR_CUSTOM};
     opt_group(UI_MENU_COLOR);
     if (opt_choice("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, names, 4, UI_MENU_COLOR_PRESET_DESC)) {
-        const char *p = cfg_value("TOTK_COLOR_PRESET");
+        const char *p = cfg_stored("TOTK_COLOR_PRESET");
         for (const auto &e : presets)
             if (!strcmp(p, e.name)) {
                 cfg_set("TOTK_COLOR_BRIGHTNESS", e.b), cfg_set("TOTK_COLOR_CONTRAST", e.c);
@@ -1523,7 +1525,7 @@ static void __attribute__((unused)) rows_color(void) {
     moved |= opt_slider("TOTK_COLOR_SATURATION", UI_MENU_COLOR_SATURATION, 50, 200, UI_MENU_COLOR_SATURATION_DESC, 5,
                         "%.0f %%");
     moved |= opt_slider("TOTK_COLOR_GAMMA", UI_MENU_COLOR_GAMMA, 0.8f, 1.2f, UI_MENU_COLOR_GAMMA_DESC, 0.02f, "%.2f");
-    if (moved && strcmp(cfg_value("TOTK_COLOR_PRESET"), "custom")) {
+    if (moved && strcmp(cfg_stored("TOTK_COLOR_PRESET"), "custom")) {
         cfg_set("TOTK_COLOR_PRESET", "custom");
         cfg_save();
     }
@@ -1777,7 +1779,7 @@ static void tab_lighting(float scale) {
     opt_group(UI_MENU_GRP_AO);
     static const UiTextId gtao_q[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH, UI_MENU_GTAO_ULTRA};
     opt_choice("TOTK_GTAO_QUALITY", UI_MENU_GTAO_Q, gtao_q, 5, UI_MENU_GTAO_Q_DESC);
-    if (strcmp(cfg_value("TOTK_GTAO_QUALITY"), "off")) {
+    if (strcmp(cfg_stored("TOTK_GTAO_QUALITY"), "off")) {
         opt_slider("TOTK_GTAO_STRENGTH", UI_MENU_GTAO_STR, 0, 200, UI_MENU_GTAO_STR_DESC, 10, "%.0f %%");
         opt_slider("TOTK_GTAO_RADIUS", UI_MENU_GTAO_RAD, 0.2f, 4.0f, UI_MENU_GTAO_RAD_DESC, 0.1f, "%.1f m");
     }
@@ -1785,12 +1787,12 @@ static void tab_lighting(float scale) {
     opt_group(UI_MENU_GRP_SSR);
     static const UiTextId rt_q[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH};
     opt_choice("TOTK_SSR_QUALITY", UI_MENU_SSR_Q, rt_q, 4, UI_MENU_SSR_Q_DESC);
-    if (strcmp(cfg_value("TOTK_SSR_QUALITY"), "off"))
+    if (strcmp(cfg_stored("TOTK_SSR_QUALITY"), "off"))
         opt_slider("TOTK_SSR_STRENGTH", UI_MENU_SSR_STR, 0, 100, UI_MENU_SSR_STR_DESC, 5, "%.0f %%");
 
     opt_group(UI_MENU_GRP_SSGI);
     opt_choice("TOTK_SSGI_QUALITY", UI_MENU_SSGI_Q, rt_q, 4, UI_MENU_SSGI_Q_DESC);
-    if (strcmp(cfg_value("TOTK_SSGI_QUALITY"), "off"))
+    if (strcmp(cfg_stored("TOTK_SSGI_QUALITY"), "off"))
         opt_slider("TOTK_SSGI_BOUNCE", UI_MENU_SSGI_BOUNCE, 0, 200, UI_MENU_SSGI_BOUNCE_DESC, 10, "%.0f %%");
 
     opt_group(UI_MENU_GRP_ATMOS);
@@ -2004,7 +2006,7 @@ static const char *matl_kind_text(int kind) {
 static void tab_materials(float scale) {
     opt_begin("##materials", scale);
 
-    if (cfg_bool("TOTK_CEL_SHADING"))
+    if (cfg_stored_bool("TOTK_CEL_SHADING"))
         opt_text_str(menu_text(UI_MENU_MATL_CEL_WARNING), true);
 
     opt_group_text(menu_text(UI_MENU_MATL_GRP_PREVIEW));
@@ -2168,6 +2170,9 @@ static void next_free_name(const char *pattern, const char *names, size_t name_s
     out[0] = 0;
 }
 
+#include "ui/look_tab.inc"
+#include "ui/shader_tab.inc"
+
 static void tab_color(float scale) {
     opt_begin("##color", scale);
     bool hdr = vk_hdr_wanted() != 0;
@@ -2212,7 +2217,7 @@ static void tab_color(float scale) {
                             menu_text(hdr ? UI_MENU_CG_PRESET_CUSTOM : UI_MENU_CG_PRESET_LULU),
                             menu_text(UI_MENU_CG_PRESET_CUSTOM)};
     if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, hdr ? 5 : 6, UI_MENU_COLOR_PRESET_DESC)) {
-        const char *pv = cfg_value("TOTK_COLOR_PRESET");
+        const char *pv = cfg_stored("TOTK_COLOR_PRESET");
         if (strcmp(pv, "custom") != 0) vk_color_apply_builtin_preset(pv, hdr ? 1 : 0);
     }
     enum { MAX_PRESETS = 64 };
@@ -4306,7 +4311,7 @@ extern "C" int descend_own_on(void);
 static void qol_apply(void) {
     static unsigned seen;
     static int first = 1;
-    unsigned v = cfg_version();
+    unsigned v = cfg_set_version();
     if (!first && v == seen) return;
     first = 0, seen = v;
     static const struct { const char *set, *key; } owned[] = {
@@ -4952,7 +4957,7 @@ static void tab_inventory(float scale) {
 // What each row function's rows are about: search takes it as a word for them ("performance" finds the frame rate rows).
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
-    UI_MENU_TAB_COLOR_HDR,
+    UI_MENU_TAB_COLOR_HDR, UI_MENU_TAB_LOOKS,     UI_MENU_TAB_SHADERS,
     UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, UI_MENU_COOP_PAGE_TRADING, UI_MENU_COOP_PAGE_CONNECTION,
     UI_MENU_TAB_QOL,      UI_MENU_TAB_INVENTORY,   UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_CAMERA_PHOTO,
@@ -5368,6 +5373,8 @@ static void draw_page(int tab, float scale) {
     case TAB_LIGHTING: tab_lighting(scale); break;
     case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
+    case TAB_LOOKS: tab_looks(scale); break;
+    case TAB_SHADERS: tab_shaders(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
     case TAB_ONLINE: coop_menu_tab(scale); break;   // ui/coop_menu.cpp, as the next three
     case TAB_PLAYERS: coop_menu_players(scale); break;
@@ -5607,8 +5614,8 @@ static void perf_gpu_once(const MenuTarget *t) {
 }
 
 static void perf_tick(uint64_t now, const MenuTarget *t) {
-    if (cfg_version() != g_perf_ver) {
-        g_perf_ver = cfg_version();
+    if (cfg_set_version() != g_perf_ver) {
+        g_perf_ver = cfg_set_version();
         int m = perf_mode_of(cfg_value("TOTK_PERF_OVERLAY"));
         if (m != g_perf_mode) {
             g_perf_last_ns = 0, g_perf_text[0] = 0;
@@ -5906,7 +5913,7 @@ static void prof_active_opts_line(char *out, size_t cap) {
     if (smaa && strcmp(smaa, "off") != 0) add("SMAA ", smaa);
     const char *dof = (cfg_value)("TOTK_DOF_ENABLE");
     if (dof && strcmp(dof, "off") != 0) add("DoF ", dof);
-    const char *curve = cfg_value("TOTK_COLOR_CURVE");
+    const char *curve = (cfg_value)("TOTK_COLOR_CURVE");
     if (curve && strcmp(curve, "game") != 0) add("Curve ", curve);
     int up = vk_upscaler_running();
     if (up) add(up == UPSCALER_TAA ? "TAA" : up == UPSCALER_FSR4 ? "FSR 4" : up == UPSCALER_FSR3 ? "FSR 3.1" : "DLSS", "");
@@ -6953,7 +6960,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     int theme = menu_theme_current();
     // The custom theme draws from TOTK_MENU_COLORS, which the colour rows edit in place: rebuild the style whenever
     // the cfg changed under it (cfg_version bumps on every cfg_set), not only on a theme or scale change.
-    unsigned cfg_ver = cfg_version();
+    unsigned cfg_ver = cfg_set_version();
     if (g_style_scale != scale || g_style_theme != theme ||
         (theme == MENU_THEME_CUSTOM && g_style_cfg_ver != cfg_ver)) {
         style_init(g_base_style, theme);
