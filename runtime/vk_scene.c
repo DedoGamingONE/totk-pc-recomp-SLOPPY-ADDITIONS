@@ -43,6 +43,8 @@ static struct {
 
     // Tracked frame targets (updated in replay / scan order)
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
+    int depth_new;                     // the linear depth was written since the last composite (vk_scene_plan)
+    int logged_old_depth;
     VkExecTarget amb, lamps;           // VkExecJob.amb and .lamps of this frame
     VkExecTarget interior;             // VkExecJob.interior of this frame
     int lit;                           // a lighting pass ran and its composite has not started yet
@@ -319,7 +321,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.scene = *g.scene;
             __atomic_store_n(&S.gbuf_this_frame, 1, __ATOMIC_RELEASE);
             S.hw_depth = ex->depth;
-            if (g.lin_depth) S.depth = *g.lin_depth;
+            if (g.lin_depth) S.depth = *g.lin_depth, S.depth_new = 1;
             if (g.albedo) S.albedo = *g.albedo;
             // An eight-slot G-buffer pass can omit slot 3. Never reuse another pass's material.
             S.normal = g.normal ? *g.normal : (VkExecTarget){0};
@@ -335,6 +337,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         // The standalone full-size R32F linearise pass right after a six-slot G-buffer pass
         if (vk_pass_is_linear_depth(ex, &S.scene)) {
             S.depth = ex->color[0];
+            S.depth_new = 1;
             return 0;
         }
         if (is_shadow_cascade(ex)) {   // four passes a frame, a layer of one image each
@@ -361,10 +364,22 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         }
         if (is_composite(ex)) {
             S.lit = 0;
+            // The effects read the linear depth, so it must be this scene's. The inventory draws its character into
+            // the world's scene image, at the same size, with six-slot G-buffer passes alone and no linear depth,
+            // then lights and composites it, every menu frame, over the world frame the menu froze. The depth kept
+            // here is still that frame's: ambient occlusion multiplied the frozen frame's occlusion into the image
+            // once per menu frame, darkening and banding the backdrop around the player (issue #388). A world frame
+            // writes its linear depth before every composite.
+            int own_depth = S.depth.image != VK_NULL_HANDLE && S.depth_new;
+            if (!own_depth && S.depth.image && !S.logged_old_depth) {
+                S.logged_old_depth = 1;
+                rt_log("vk_scene: a %ux%u scene without a linear depth of its own (a menu's character view): no scene "
+                       "effects on it", S.scene.width, S.scene.height);
+            }
+            S.depth_new = 0;
             // Motion blur needs the camera the plan below keeps, so it asks for that plan too
-            S.pending = (S.c4 != 0 && S.depth.image != VK_NULL_HANDLE &&
-                         (vk_scene_any_fx_active() || vk_mblur_wanted()));
-            S.late_c4 = S.depth.image != VK_NULL_HANDLE && vk_scene_any_late_active() ? S.c4 : 0;
+            S.pending = (S.c4 != 0 && own_depth && (vk_scene_any_fx_active() || vk_mblur_wanted()));
+            S.late_c4 = own_depth && vk_scene_any_late_active() ? S.c4 : 0;
             // Ray-traced sun shadows in the sunlight term and sky visibility in the ambient light (vk_hwrt.c
             // vk_hwrt_sunlight): traced now, between the half-size lighting pass and this composite, which reads
             // what that pass wrote. The effects after the composite still run from the pending job.
