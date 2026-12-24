@@ -23,7 +23,7 @@ struct DockPage {
     int own = -1;                 // a page that lays out its own panes (Amiibo, Autobuild)
 };
 
-static const std::vector<DockPage> kDock = {
+static std::vector<DockPage> kDock = {
     {UI_MENU_DOCK_TAB_START, UI_MENU_DOCK_TAB_START, {}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
         {UI_MENU_GRP_WINDOW, "FULLSCREEN WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
@@ -97,6 +97,29 @@ static const std::vector<DockPage> kDock = {
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_ACTORS, {}, 1000, TAB_ACTORS},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_ROOM, {
+        {kNoText, "##coop_status COOP_MODE COOP_HOST COOP_PORT COOP_PASSWORD ##coop_pw_clear COOP_LOCAL_ONLY", false},
+        {UI_MENU_COOP_GRP_IN_ROOM, "##coop_who* ##coop_mods", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, {
+        {kNoText, "##ping ##waypoint ##clear_pin", false},
+        {kNoText, "##chat_to ##room_chat", false},
+        {kNoText, "", false, TAB_PLAYERS},
+        {UI_MENU_GRP_COOP_EMOTES, "##emote*", true}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_YOU, {
+        {kNoText, "COOP_NAME COOP_CHARACTER", false},
+        {kNoText, "COOP_NAME_COLOR ##name_field ##name_light ##name_vivid ##name_hue ##coop_auto", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_VOICE, {
+        {kNoText, "COOP_VOICE", false},
+        {UI_MENU_COOP_GRP_SPEAKING, "COOP_MIC COOP_ACTIVATION COOP_THRESHOLD COOP_GATE COOP_MIC_GAIN COOP_AGC COOP_COMPRESSOR ##testmic ##mic_peak", false},
+        {UI_MENU_COOP_GRP_LISTENING, "COOP_OUTPUT COOP_PROXIMITY", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TOGETHER, {
+        {UI_MENU_COOP_GRP_SHARED, "COOP_PROGRESS COOP_RESCUE", false},
+        {UI_MENU_COOP_GRP_BETWEEN, "COOP_TEAM COOP_DUEL COOP_BUMP", false},
+        {UI_MENU_DOCK_GRP_ON_SCREEN, "COOP_PARTY_HUD COOP_ARROWS", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TRADING, {{kNoText, "COOP_TRADING", false}, {kNoText, "", false, TAB_TRADE}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_CONNECTION, {
+        {kNoText, "COOP_PING_HUD ##coop_report", false},
+        {kNoText, "", false, TAB_CONNECTION}}, 760},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_CONTROLLER, {
         {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY", false},
         {UI_MENU_DOCK_GRP_STICKS, "LSTICK_DEADZONE RSTICK_DEADZONE STICK_SENS", false},
@@ -167,6 +190,13 @@ static const std::vector<DockPage> kDock = {
         {kNoText, "##reset", false}}},
 };
 
+// The Online tab is there only where online co-op is offered (cfg.c cfg_online). Before the first use of kDock.
+static void dock_fit(void) {
+    if (cfg_online()) return;
+    for (size_t p = kDock.size(); p--;)
+        if (kDock[p].cat == UI_MENU_TAB_ONLINE) kDock.erase(kDock.begin() + p);
+}
+
 // Shorter names for the pages, where the heading above says the rest; search finds a row's own label too (search_hits). A "Hide ..." switch is named after what it hides and
 // reads Shown / Hidden.
 static const struct { const char *key; UiTextId name; bool hides; } kDockNames[] = {
@@ -188,6 +218,7 @@ static const struct { const char *key; UiTextId name; bool hides; } kDockNames[]
     {"DURABILITY_MULT", UI_MENU_DURABILITY_MULT}, {"HUD_WIDTH", UI_MENU_HUD_WIDTH}, {"DUALSENSE_LED", UI_MENU_DOCK_ROW_LIGHTBAR_COLOR},
     {"FREECAM_PATCH", UI_MENU_TAB_FREECAM}, {"FREECAM_FOV", UI_MENU_FOV}, {"FREECAM_ROLL", UI_MENU_DOCK_ROW_ROLL},
     {"MODS_OVERLAY", UI_MENU_MODS_OVERLAY},
+    {"COOP_PORT", UI_MENU_COOP_PORT}, {"COOP_MIC", UI_MENU_COOP_MIC}, {"COOP_OUTPUT", UI_MENU_COOP_OUTPUT},
     {"HUD_HIDE_HEARTS", UI_MENU_LE_P_HEARTS, true}, {"HUD_HIDE_MINIMAP", UI_MENU_DOCK_ROW_MINIMAP, true}, {"HUD_HIDE_CLOCK", UI_MENU_OV_CLOCK, true},
     {"HUD_HIDE_WEATHER", UI_MENU_WORLD_WEATHER, true}, {"HUD_HIDE_TEMPERATURE", UI_MENU_DOCK_ROW_TEMPERATURE_GAUGE, true},
     {"HUD_HIDE_NOISE", UI_MENU_DOCK_ROW_NOISE_METER, true}, {"HUD_HIDE_SENSOR", UI_MENU_DOCK_ROW_SENSOR, true}, {"HUD_HIDE_GEAR", UI_MENU_DOCK_ROW_GEAR_ICONS, true},
@@ -443,7 +474,7 @@ static void dock_draw_page(int page, float scale) {
     for (int g = 0; g < (int)p.groups.size(); g++) {
         const DockGroup &grp = p.groups[g];
         const std::vector<DockRow> rows = dock_group_rows(page, g);
-        if (rows.empty()) continue;
+        if (rows.empty() && (grp.tab < 0 || grp.from || grp.to)) continue;   // a whole function may have only a text to show
         if (grp.fold) {
             int changed = 0;
             for (const DockRow &r : rows) changed += dock_changed(r.key);

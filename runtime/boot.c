@@ -19,6 +19,7 @@
 #include "descend.h"
 #include "native_cheats.h"
 #include "fs.h"
+#include "coop_core.h"
 #include "input.h"
 #include "gfx.h"
 #include "loadwin.h"
@@ -423,6 +424,8 @@ void rt_boot(void) {
     res_init();
     update_boot();   // auto_update: a staged release installs now (the game exits for it), else the next is fetched
     cheats_init();   // after the patch sets: a cheat's set follows its setting
+    coop_patches_start();   // online co-op's patched places, off unless it is offered or asked for
+    coop_strike_start();   // co-op duels: another player's strike through the game's own damage step
     native_cheats_init();   // the port's own switches: their patch sets, and the log line for each
     heap_watch_init();   // after the patch sets: the heapwatch set's host call
     descend_init();   // after the patch sets: DESCEND_OWN's set, its Ascend hook, and the built-in Descend kept off

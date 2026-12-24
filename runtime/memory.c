@@ -373,7 +373,8 @@ void mem_init(void) {
     uint64_t res_extra = res_heap_extra_bytes();
     uint64_t grass_extra = res_grass_heap_extra_bytes();
     uint64_t tex_pool = tex_pool_bytes();
-    low_size = LOW_BASE + align_up(tex_pool, GiB);
+    // co-op's actor room (res_actor_heap_extra_bytes) can pass 1 GiB with four players: the block grows with it
+    low_size = LOW_BASE + align_up(tex_pool + res_actor_heap_extra_bytes(), GiB);
     for (uint64_t at = LOW_SEARCH_FROM; at + low_size <= mods_lo && !low; at += GiB)
         if (reserve_at(at, low_size, 1)) low = at;
     if (!low) {
@@ -397,14 +398,14 @@ void mem_init(void) {
     L = (RtGuestLayout){
         .aslr = {low, RT_ADDRESS_LIMIT - low},
         .stack = {low + STACK_OFF, STACK_SIZE},
-        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool + grass_extra + draw_distance_actor_heap_extra_bytes() +
+        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool + grass_extra + res_actor_heap_extra_bytes() +
                                     mod_heaps_extra_bytes()},
         .alias = {alias, ALIAS_SIZE},
         .kernel = {RT_KERNEL_BASE, RT_KERNEL_SIZE},
         .hostfn = {RT_HOSTFN_BASE, RT_HOSTFN_SIZE},
         .pool = pool ? strtoull(pool, NULL, 0)
-                     : DEFAULT_POOL + res_extra + tex_pool + grass_extra + draw_distance_actor_heap_extra_bytes() +
-                       mod_heaps_extra_bytes(),
+                     : DEFAULT_POOL + res_extra + tex_pool + grass_extra + res_actor_heap_extra_bytes() +
+                       mod_heaps_extra_bytes() + res_coop_pool_extra_bytes(),
     };
     if (!L.pool) rt_fatal("memory: TOTK_APP_POOL is 0");
     pool_explicit = pool != NULL;
@@ -842,7 +843,10 @@ int mem_info(uint32_t id, uint64_t *out) {
             cap_pool();
             plat_mutex_unlock(&lock);
         }
-        v = L.pool;
+        // co-op's pool room (res_coop_pool_extra_bytes) is left out of the total the game is told: the game sizes its heap
+        // from that total, and a heap grown by the room passed the heap limit, so the start failed in SetHeapSize. The
+        // room stays in L.pool, where MapPhysicalMemory checks it.
+        v = L.pool - res_coop_pool_extra_bytes();
         break;
     case 7: case 22:
         plat_mutex_lock_shared(&lock);

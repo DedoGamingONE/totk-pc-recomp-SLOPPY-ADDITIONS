@@ -288,7 +288,8 @@ def fnv32(data: bytes) -> int:
 
 
 def read_ini_mods(dest: Path) -> tuple[list[str], set[str], str]:
-    """Read mods_order, mods_disabled, and mods_merge from <dest>/totk.ini."""
+    """Read mods_order, mods_disabled, and mods_merge from <dest>/totk.ini. The game's section headers only group
+    (runtime/cfg.c), and it writes a key without a line of its own at the top, so the keys count wherever they are."""
     order: list[str] = []
     disabled: set[str] = set()
     mode = 'auto'
@@ -300,18 +301,14 @@ def read_ini_mods(dest: Path) -> tuple[list[str], set[str], str]:
     except OSError:
         return order, disabled, mode
 
-    in_mods = False
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith(('#', ';')):
             continue
-        if line.startswith('[') and line.endswith(']'):
-            in_mods = line[1:-1].strip().lower() == 'mods'
-            continue
-        if not in_mods or '=' not in line:
+        if line.startswith('[') or '=' not in line:
             continue
         k, v = (part.strip() for part in line.split('=', 1))
-        kl = k.lower()
+        kl = k.lower().removeprefix('totk_')
         if kl == 'mods_order' and v:
             order = [x for x in v.split('|') if x]
         elif kl == 'mods_disabled' and v:
