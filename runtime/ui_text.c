@@ -1622,6 +1622,18 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
     [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
         "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_PAUSE_KEY] = "Pause the world key",
+    [UI_MENU_PAUSE_KEY_DESC] = "A key or mouse button that freezes the world: Link, enemies, physics, weather, effects and "
+        "sound. The free camera and this menu keep working. Press it again to go on. Off by default.",
+    [UI_MENU_PAUSE_PAD] = "Pause the world button",
+    [UI_MENU_PAUSE_PAD_DESC] = "Gamepad buttons pressed together that freeze the world, as the key does. The game does not "
+        "see them. Off by default.",
+    [UI_MENU_PAUSE_NOW] = "Pause the world",
+    [UI_MENU_PAUSE_NOW_DESC] = "Freezes Link, enemies, physics, weather, effects and sound where they are. The free camera "
+        "and this menu keep working. Press it again to go on. It ends by itself when a place loads. A key and a gamepad "
+        "button for it are on the Keybinds page.",
+    [UI_PAUSE_ON] = "World paused", [UI_PAUSE_OFF] = "World running",
+    [UI_PAUSE_NOT_NOW] = "The world cannot be paused right now",
     [UI_MENU_RAGDOLL_PAD] = "Ragdoll button",
     [UI_MENU_RAGDOLL_PAD_DESC] = "Gamepad combo that makes Link go limp and tumble, as the key does. The game does not "
         "see the combo's buttons while they are held together. Off by default.",

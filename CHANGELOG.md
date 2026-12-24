@@ -104,6 +104,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Bigger dream home:** your house in Tarrey Town can have 128 rooms instead of 15, and its shop stocks 99 of most rooms.
   Turn it on under *F1 › Game › Quality of life* and restart. Keep it on once you have more than 15 rooms, or the game
   drops the rest. Off by default (`dream_home`). Suggested by motenai. ([guide](docs/mods.md#bigger-dream-home))
+- **Pause the world:** stop Link, enemies, physics, weather, effects and sound where they are and fly the free camera
+  around the moment; the settings menu works too. Use the row on *F1 › Camera › Free camera*, or set a key or a pad
+  combo on *Keybinds* (`pause_key`, `pause_pad`, both off by default).
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,

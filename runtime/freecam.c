@@ -37,6 +37,7 @@
 #include "layout.h"
 #include "platform/platform.h"
 #include "screenshot.h"
+#include "true_pause.h"
 #include "ui_text.h"
 
 #if __has_include("patches.h")
@@ -555,6 +556,7 @@ static uint64_t hold_until, hold_next;   // warp_hold
 static uint64_t soft_until;   // falls do no harm until then (warp_soft_landing)
 
 static void warp_arm(const double pos[3], int undo) {
+    true_pause_end();   // Link has to land
     plat_mutex_lock(&warp_lock);
     warp_is_undo = undo;
     for (int k = 0; k < 3; k++) warp_to[k] = (float)pos[k];

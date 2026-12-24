@@ -1103,6 +1103,13 @@
 # freecam_view_next_key = v                 # the same on the keyboard
 # freecam_view_save_pad = zl+zr+dpad_down   # in flight: saves the view in the first empty slot, never over another one
 # freecam_view_save_key = b                 # the same on the keyboard
+# True pause: a press of this combo or key stops Link, enemies, physics, weather, effects and sound where they are, and
+# the next press lets them go on. The free camera and this menu keep working, so a moment can be framed from any side.
+# While it is on, the game gets no buttons except the camera's. It ends by itself when the game pauses on its own, or
+# Link is loaded anew. Combos: zl+back, l+r+dpad_up or none; the key as in the bind_ lines. Both off by default, both
+# change while the game runs.
+# pause_pad = none
+# pause_key = none
 # Hide / show the game HUD (hearts, minimap, icons, text) for clean screenshots: a press of the key or the gamepad
 # combo below flips it, in play and in the free camera, with or without the free camera itself. The F1 menu stays
 # visible. The key is a key name of the bind_ lines (f2-f7 f9 f12, letters, mouse buttons, ...); f12 by default. The

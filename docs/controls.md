@@ -178,6 +178,10 @@ The undo key also works with the free camera off, for the moment right after a t
 camera page does the same. Each teleport can be undone once, until Link travels or a place loads. An undo while he
 falls is safe: he takes no fall damage for the three seconds after it. After a long way
 back he may bob up and down for a few seconds until the ground there has loaded. All are on the Keybinds tab and live; `none` turns one off.
+*Pause the world* on the Free camera page, or `pause_key` and `pause_pad` on the Keybinds tab (both `none` by default),
+stops Link, enemies, physics, weather, effects and sound where they are. The free camera and the settings menu keep
+working, so you can fly around a moment and take its picture. Press it again and everything goes on from there. It is
+not there while the game pauses by itself (the inventory, a load, a film), and a teleport or a quick load ends it.
 
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
 leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
@@ -511,6 +515,7 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
 @<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
 @<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
+@<ms> PAUSE                                # as the pause key: the world stops, or goes on
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's

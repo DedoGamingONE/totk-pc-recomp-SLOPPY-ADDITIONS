@@ -18,6 +18,7 @@
 #include "ov.h"
 #include "platform/platform.h"
 #include "spawner.h"
+#include "true_pause.h"
 #include "world_env.h"
 
 typedef struct { int64_t sampling; uint64_t buttons; int32_t lx, ly, rx, ry; uint32_t attributes, pad; } NpadState;
@@ -95,6 +96,7 @@ static void npad_states(Cpu *c, uint32_t want) {
     plat_mutex_unlock(&lock);
     if (live) {
         s.attributes = ATTR_CONNECTED;
+        true_pause_guest(c);      // the pause begins and ends here, before anything below moves Link (true_pause.c)
         input_poll(&s.buttons, &s.lx, &s.ly, &s.rx, &s.ry);
         quicksave_guest(c);   // quick save and load call into the game here, between two of its own calls
         m1_durability_guest(c);   // so does the durability numbers' lookup of the hovered item
