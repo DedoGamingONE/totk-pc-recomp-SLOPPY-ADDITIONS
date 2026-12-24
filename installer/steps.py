@@ -325,6 +325,14 @@ def linux_kernel():
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def clang_frontend_crashed(log):
+    try:
+        with Path(log).open(encoding='utf-8', errors='replace') as lines:
+            return any(': error: clang frontend command failed due to signal' in line for line in lines)
+    except OSError:
+        return False
+
+
 def link_output_locked(log):
     """Whether a build failed because another program holds the exe the linker writes: ld.lld cannot write it and clang
     cannot remove it (Permission denied). A game started from the temp build folder does that, and so does an
@@ -1089,8 +1097,12 @@ class Kit(Step):
             return {}
         new, old = kit.with_name(layouts.KIT + '.new'), kit.with_name(layouts.KIT + '.old')
         try:
+            # A previous swap may have stopped between renames. Restore the installed tools before cleanup can fail.
+            if kit.exists():
+                retrying(lambda: remove(old), rep, f'delete {old}')
+            elif old.exists():
+                retrying(lambda: os.replace(old, kit), rep, f'put back {kit}')
             retrying(lambda: remove(new), rep, f'delete {new}')   # what a cancelled or failed run left
-            retrying(lambda: remove(old), rep, f'delete {old}')
         except OSError as e:
             raise InstallError('kit.in_use', path=str(e.filename or old)) from None
         files = []
@@ -2221,6 +2233,7 @@ class Lift(Step):
             # names those addresses (--entries-out), and one more lift with them as `entry` lines lets the init go on
             # (Zonai Fieldworks calls the second word of a 1.4.3 function). Each round adds what the last one found.
             lift_patches, found = seed_base, []
+            build_step = 'lift'
             for _ in range(PLUGIN_ENTRY_ROUNDS):
                 while True:
                     extra_args = ['--pre-init-plugins'] if pre_init else []
@@ -2229,8 +2242,13 @@ class Lift(Step):
                     if not code:
                         linked[0] = False
                         rep.progress('lift', 'plugins_compile', force=True)
-                        code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
-                                             parse_compile)
+                        build, options = layout.tools / 'build_game.py', build_args(ctx, gen)
+                        code, log = run_tool(ctx, build_step, build, options, parse_compile)
+                        # A transient Clang crash here skips every plugin (#1918). Give Ninja one more
+                        # attempt across all entry rounds, keeping the crash log and completed objects.
+                        if code and build_step == 'lift' and clang_frontend_crashed(log):
+                            build_step, linked[0] = 'lift-retry', False
+                            code, log = run_tool(ctx, build_step, build, options, parse_compile)
                     if not code or not pre_init:
                         break
                     # A stale block can parse successfully but fail to link.

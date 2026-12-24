@@ -665,6 +665,7 @@ static const char *const known[] = {
     "PERF_SLOW_MS",
     "PIPELINE_CACHE",
     "PIPE_CACHE_LOCK",
+    "PIPE_ICON_WAIT",
     "PIPE_KEEP",
     "PIPE_MEMO",
     "PIPE_PREBUILD",
@@ -1160,6 +1161,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"TIMER_1MS", "performance"},
     {"PIPE_WAIT", "performance"},
     {"PIPE_SKIP", "performance"},
+    {"PIPE_ICON_WAIT", "performance"},
     {"BARRIER_MERGE", "performance"},
     {"LIB_PREBUILD", "performance"},
     {"LIB_PREBUILD_THREADS", "performance"},
@@ -1787,6 +1789,7 @@ static const CfgMeta metas[] = {
     // shaders and pipelines
     {"PIPE_WAIT", "default", "default|draw", RESTART},
     {"PIPE_SKIP", "fullscreen", "strict|any|fullscreen", RESTART},
+    {"PIPE_ICON_WAIT", "1", "0|1", RESTART},
     {"BARRIER_MERGE", "1", "0|1", RESTART},
     {"LIB_PREBUILD", "1", "0|1", RESTART},
     {"LIB_PREBUILD_THREADS", "", "1..64", RESTART},
