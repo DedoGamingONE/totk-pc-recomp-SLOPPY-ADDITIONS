@@ -23,8 +23,8 @@
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1586) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1595) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1608) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1617) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Gear
 
@@ -76,6 +76,13 @@
 | Sensor | [`hud_hide_sensor`](../../totk.ini.example#L341) | on/off | 0 | Hide the Purah Pad sensor icon and its pulse. |  |
 | Gear icons | [`hud_hide_gear`](../../totk.ini.example#L347) | on/off | 0 | Hide the d-pad weapon, shield and material icons in the top-left corner. |  |
 | Power icon | [`hud_hide_ability`](../../totk.ini.example#L349) | on/off | 0 | Hide the current ability (power) icon by the L button in the top-left corner. |  |
+| **Extra readouts** | | | | | |
+| Enemy health | [`enemy_health`](../../totk.ini.example#L1542) | choice | 0 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| ↳ Enemy health distance | [`enemy_health_range`](../../totk.ini.example#L1543) | slider | 40 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| Damage per second | [`damage_meter`](../settings.md#damage_meter) | on/off | 0 | Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit. |  |
+| Stamina bar | [`stamina_bar`](../settings.md#stamina_bar) | choice | 0 | Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. |  |
+| Durability always visible | [`durability_hud`](../settings.md#durability_hud) | on/off | 0 | Durability always visible: the uses left on the weapon, bow and shield Link carries, on the screen all the time. |  |
+| Actor watcher | [`actor_watcher`](../settings.md#actor_watcher) | on/off | 0 | Actor watcher (menu page Game, Actors): a live list of every actor the game has loaded, with a search, a type filter and sorting by name, distance, type or health. |  |
 | **Popups** | | | | | |
 | Rupees | [`hide_rupee_popup`](../../totk.ini.example#L357) | on/off | 0 | 1 = the rupee counter does not pop up in the top-right corner when your rupees change. |  |
 | Poes | [`hide_poe_popup`](../../totk.ini.example#L359) | on/off | 0 | 1 = the Poe counter does not pop up in the top-right corner when your Poes change, as for rupees. |  |
@@ -101,6 +108,10 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 _This page is a browser of its own, not a list of settings._
 
 ## Autobuild
+
+_This page is a browser of its own, not a list of settings._
+
+## Actors
 
 _This page is a browser of its own, not a list of settings._
 
