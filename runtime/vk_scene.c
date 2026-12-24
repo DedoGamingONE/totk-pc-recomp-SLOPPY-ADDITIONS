@@ -104,7 +104,8 @@ static int vk_scene_any_late_active(void); // any row of late (below) on
 void vk_scene_mark_tonemap_done(uint32_t w, uint32_t h) {
     S.tm_w = w;
     S.tm_h = h;
-    vk_hwrt_frame_reset();
+    if (vk_scene_world_tonemap(w, h)) vk_hwrt_world_frame_end();
+    vk_hwrt_frame_reset(w, h);
     vk_msaa_frame_end();
     __atomic_store_n(&S.after_tonemap, 1, __ATOMIC_RELEASE);
 }
@@ -342,7 +343,10 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.scene = *g.scene;
             __atomic_store_n(&S.gbuf_this_frame, 1, __ATOMIC_RELEASE);
             S.hw_depth = ex->depth;
-            if (g.lin_depth) S.depth = *g.lin_depth, S.depth_new = 1;
+            if (g.lin_depth) {
+                S.depth = *g.lin_depth, S.depth_new = 1;
+                vk_hwrt_note_depth(ex->pass_w, ex->pass_h, (uint64_t)(uintptr_t)S.depth.image);
+            }
             if (g.albedo) S.albedo = *g.albedo;
             // An eight-slot G-buffer pass can omit slot 3. Never reuse another pass's material.
             S.normal = g.normal ? *g.normal : (VkExecTarget){0};
@@ -359,6 +363,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         if (vk_pass_is_linear_depth(ex, &S.scene)) {
             S.depth = ex->color[0];
             S.depth_new = 1;
+            vk_hwrt_note_depth(ex->pass_w, ex->pass_h, (uint64_t)(uintptr_t)S.depth.image);
             return 0;
         }
         if (is_shadow_cascade(ex)) {   // four passes a frame, a layer of one image each

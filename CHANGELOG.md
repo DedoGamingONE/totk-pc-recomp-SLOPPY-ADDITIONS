@@ -88,6 +88,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Ray tracing explains a lost frame:** each frame now has its own camera data in the ray tracing history pass, which frames
+  shared before, and the log names the reason when ray tracing drops out for a frame. A few such lines while a save loads or
+  after a teleport are normal.
 - **Setup copes with a PC that fails at random:** a translation worker that crashes no longer leaves Setup waiting forever at
   "Writing C code". Setup writes only the missing parts again, and tries a failed tool or a crashed compiler once more with
   less load. One random failure no longer costs you a mod's code: when Setup did have to leave it out (ZGW stays off then),
