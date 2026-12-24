@@ -300,7 +300,7 @@ class LiftCache(unittest.TestCase):
 
     def test_trampoline_is_in_the_key(self):
         """A `trampoline` line (recomp/patches.py) has gen.py emit the fixed body of an LR-rebase trampoline
-        (recomp/gen.py Emitter.trampoline_fn): read the continuation from the slot, call the callback, resume the
+        (recomp/emit.py Emitter.trampoline): read the continuation from the slot, call the callback, resume the
         dispatch there — not the tail call an ordinary lift makes, whose C return unwinds to the caller. The line is
         in the key: without it only the trampoline's chunk lifts again, and words that are no trampoline at the
         line's offset stop the lift."""
@@ -316,7 +316,7 @@ class LiftCache(unittest.TestCase):
 
         def patch(slot, tramp=True):
             # The plugin image is the module's memory image: its .text (here at offset 0, as the NSO's is) with the
-            # trampoline in it (recomp/gen.py open_module reads image[t0:t1] and hashes it against the plugin line).
+            # trampoline in it (recomp/discover.py open_module reads image[t0:t1] and hashes it against the plugin line).
             txt = text(slot)
             blob = nso(txt, JT_RO, JT_DATA)
             (self.d / 'exefs' / 'main').write_bytes(blob)

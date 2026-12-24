@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'recomp'))
 import exefs_plugins as xp  # noqa: E402
+import emit  # noqa: E402
 import gen  # noqa: E402
 import layout  # noqa: E402
 import patches  # noqa: E402
@@ -957,8 +958,8 @@ class Generator(unittest.TestCase):
     def emit(self, table, name, entry, end, origs=()):
         mod = gen.open_module(name, self.d / ('exefs/main' if name == 'main' else 'subsdk9'), self.bases[name], table,
                               plugin=name != 'main')
-        e = gen.Emitter(mod, {entry}, table.for_module(name, self.bases[name]), origs=set(origs))
-        return gen.chunk_text(name, 0, e, [(entry, end)])
+        e = emit.Emitter(mod, {entry}, table.for_module(name, self.bases[name]), origs=set(origs))
+        return emit.chunk_text(name, 0, e, [(entry, end)])
 
     def test_inline_hook_calls_the_stub_then_the_original(self):
         t = self.table(f'site mod_x main {FN:x} aa0003f3 @call:plugin0+4000 aa0003f3', ['stub plugin0 4000',
@@ -1058,7 +1059,7 @@ class Generator(unittest.TestCase):
         copy = c[c.index(f'void RT_LIFTED fo_{m:x}(CpuB *cb) {{'):]
         self.assertNotIn('rt_patch_on', copy)
         self.assertIn('rt_patch_on[0]', c[:c.index(f'void RT_LIFTED fo_{m:x}')])
-        tab = gen.table_text('plugin0', [pb + 0x4200, pb + 0x2000], {pb + 0x2000: gen.orig_name(m)})
+        tab = gen.table_text('plugin0', [pb + 0x4200, pb + 0x2000], {pb + 0x2000: emit.orig_name(m)})
         self.assertIn(f'void RT_LIFTED fo_{m:x}(CpuB *cb);', tab)
         self.assertIn(f'fo_{m:x}', tab[tab.index('_fn_ptrs'):])
 
@@ -1086,9 +1087,9 @@ class Generator(unittest.TestCase):
                                                f'orig mod_x plugin0 2000 main {FN:x}'])
         mod = gen.open_module('main', self.d / 'exefs/main', self.bases['main'], t)
         patches.check(t, mod, 'main')
-        e = gen.Emitter(mod, {m}, t.for_module('main', self.bases['main']), origs={m},
+        e = emit.Emitter(mod, {m}, t.for_module('main', self.bases['main']), origs={m},
                         codes=t.codes_for('main', self.bases['main']), picks=t.picks_for('main', self.bases['main']))
-        c = gen.chunk_text('main', 0, e, [(m, m + 12)])
+        c = emit.chunk_text('main', 0, e, [(m, m + 12)])
 
         def body(head):
             i = c.index(head + ' {')
@@ -1199,9 +1200,9 @@ class Generator(unittest.TestCase):
         m = self.bases['main'] + FN
         mod = gen.open_module('main', self.d / 'exefs/main', self.bases['main'], t)
         patches.check(t, mod, 'main')
-        e = gen.Emitter(mod, {m, *starts}, t.for_module('main', self.bases['main']),
+        e = emit.Emitter(mod, {m, *starts}, t.for_module('main', self.bases['main']),
                         codes=t.codes_for('main', self.bases['main']), picks=t.picks_for('main', self.bases['main']))
-        return gen.chunk_text('main', 0, e, [(m, m + 12)])
+        return emit.chunk_text('main', 0, e, [(m, m + 12)])
 
     def test_code_copy_of_a_far_jump(self):
         # SageWheel: adrp x17; add x17, x17, #lo; br x17 over the function's first three words, into plugin0+0x4200

@@ -1,4 +1,4 @@
-"""NZCV in C locals, for the functions recomp/gen.py emits.
+"""NZCV in C locals, for the functions recomp/emit.py emits.
 
 The lifter's C treats the condition flags as the guest does: each instruction that sets them packs N, Z, C and V into
 c->nzcv (subs64() and the like in runtime/cpu.h), and each one that tests them unpacks them (COND_xx(c)). Almost all of

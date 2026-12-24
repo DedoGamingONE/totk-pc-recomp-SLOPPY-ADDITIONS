@@ -1,4 +1,4 @@
-"""X registers and SP in C locals, for the functions recomp/gen.py emits.
+"""X registers and SP in C locals, for the functions recomp/emit.py emits.
 
 In the lifter's C every general register is a field of the Cpu (c->x[n], c->sp). The C compiler has to store such a field
 before each guest store and load it again afterwards, because a guest store goes through a pointer that may point at the
@@ -30,7 +30,7 @@ LOCALS = 6   # locals per function by default: with more, clang moves them to th
              # on 300 hot functions of TotK: 4 to 6 give the fewest instructions and memory operands)
 CALLEE_SAVED = frozenset([*range(19, 30), SP])
 
-# Placeholders gen.py writes into an instruction's C, which Plan.resolve() turns into statements: store the dirty
+# Placeholders recomp/emit.py writes into an instruction's C, which Plan.resolve() turns into statements: store the dirty
 # locals; load all locals; load those a call may have changed.
 SPILL, RELOAD, RELOAD_CALL = '\0S', '\0R', '\0C'
 SYNC = re.compile('\0[SRC]')

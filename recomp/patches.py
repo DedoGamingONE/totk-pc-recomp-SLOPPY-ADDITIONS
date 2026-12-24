@@ -57,10 +57,10 @@ Plugins of mods (runtime/plugin_init.c runs their init at every start; tools/exe
       where the trampoline goes back into the patched function.
   trampoline <module> <address> <slot> <callback>
       Four words of ZGW that load LR from a slot and branch to a callback (trampoline_target). Its ret has to go where the
-      slot says, not to the hook's caller, so gen.py writes a body of its own for it (Emitter.trampoline_fn).
+      slot says, not to the hook's caller, so the lift writes a body of its own for it (recomp/emit.py Emitter.trampoline).
   code <set> <module> <address> <old> <new>
       A word of new code the init writes into the game, where it is none of the hooks above. gen.py lifts the function a
-      second time with all the set's words in it, and the first copy goes there while the set is on (Emitter.code_copy).
+      second time with all the set's words in it, and the first copy goes there while the set is on (recomp/emit.py Version).
 """
 import json
 import re

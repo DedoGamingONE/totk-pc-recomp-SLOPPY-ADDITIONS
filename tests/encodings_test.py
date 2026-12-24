@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'recomp'), str(ROOT / 'tools')]
 import arm64  # noqa: E402
 import ctext  # noqa: E402
-import gen  # noqa: E402
+import emit  # noqa: E402
 import lifter  # noqa: E402
 import symexec  # noqa: E402
 import vlocals  # noqa: E402
@@ -116,14 +116,14 @@ class VectorLocals(unittest.TestCase):
         self.assertEqual(last, 'VSYNC_OUT_D(0);')
 
     def test_calls_and_exits(self):
-        body = lifter.lift(0x1E604028, self.PC).open_v + gen.calling('f(c);') + gen.leaving('return;')   # fmov d8, d1
+        body = lifter.lift(0x1E604028, self.PC).open_v + emit.calling('f(c);') + emit.leaving('return;')   # fmov d8, d1
         stats = Counter()
         self.assertEqual(vlocals.fill(body, 8, True, stats)[1],
                          'VSET(8, VS64(1));{ VSYNC_OUT_D(8); f(c); VSYNC_IN(1); vd_ = 0; }{ VSYNC_OUT_D(8); return; }')
         self.assertEqual((stats['v_call_syncs'], stats['v_exit_syncs']), (1, 1))
 
     def test_no_vector_registers(self):
-        self.assertEqual(vlocals.fill(gen.leaving('return;'), 8, False, Counter()), ('', 'return;', ''))
+        self.assertEqual(vlocals.fill(emit.leaving('return;'), 8, False, Counter()), ('', 'return;', ''))
 
 
 if __name__ == '__main__':

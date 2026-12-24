@@ -160,7 +160,7 @@ def set_cgp_scan():
 # keeps the names equal between the training build and a build from another tree (a worktree, an install).
 PGO_NAMES = ['-mllvm', '-static-func-full-module-prefix=false']
 # The profile makes LLVM optimise code that never ran for size (pgso). In a function whose every instruction can be
-# entered (recomp/gen.py function, all_labels: a switch over thousands of cases) that keeps the register allocator busy
+# entered (recomp/emit.py, a br with unknown targets: a switch over thousands of cases) that keeps the register allocator busy
 # for minutes: main_0050 of 1.4.3 took 540 s and takes 19 s without it, main_0101 149 s and 16 s. The chunks with at
 # least PGSO_ENTRIES such instructions compile without it; everything else the profile does stays on.
 NO_PGSO = '-mllvm -pgso=false'

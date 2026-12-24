@@ -38,8 +38,10 @@ import unicorn as uc
 from unicorn import arm64_const as A
 
 from common import BUF, BUF_SIZE, MSYS_BIN, ROOT, Emu, abi_flags, compiler, diff_state, rand_fpcr, rand_v, rand_x, run_harness
+import emit
 import flags
 import gen
+import jumptables
 import patches
 import vlocals
 from layout import layout
@@ -111,7 +113,7 @@ def pick_functions(name, mod, count, r, spins=None, **opts):
     with_spin = sorted({int(i) for i in gated} & set(cand.tolist()))
     for pool in (with_spin, with_br, with_call, rest):
         r.shuffle(pool)
-    emitter = gen.Emitter(mod, set(addresses.tolist()), spins=spins, **opts)
+    emitter = emit.Emitter(mod, set(addresses.tolist()), spins=spins, **opts)
     picks, tags_seen = [], Counter()
     # Functions with a spin wait first, then with a br (jump tables, fallbacks), at most a quarter of the picks each;
     # then functions with calls, at most half.
@@ -155,7 +157,7 @@ def check_function(emitter, entry, end):
     """Tags of a function the test can run in isolation, or None."""
     mod = emitter.mod
     insns = [mod.lift(a) for a in range(entry, end, 4)]
-    if insns[-1].kind not in gen.TERMINATORS or not any(i.kind == 'ret' for i in insns):
+    if insns[-1].kind not in emit.TERMINATORS or not any(i.kind == 'ret' for i in insns):
         return None
     tags = set()
     for k, ins in enumerate(insns):
@@ -168,12 +170,12 @@ def check_function(emitter, entry, end):
             if ins.target <= a:
                 tags.add('loop')
             if ins.kind == 'bcond' and k and flags.fcmp_cond(insns[k - 1].code or '', ins.cond):
-                tags.add('fcmp_bcond')   # a candidate for the direct FCMP condition (recomp/gen.py fcmp_cond)
+                tags.add('fcmp_bcond')   # a candidate for the direct FCMP condition (recomp/flags.py fcmp_cond)
         if ins.kind == 'br':
-            jt = gen.jumptables.resolve(mod, a, entry, end)
+            jt = jumptables.resolve(mod, a, entry, end)
             if jt:
                 tags.add('jump_table')
-            elif gen.jumptables.is_computed(mod, a, entry):
+            elif jumptables.is_computed(mod, a, entry):
                 tags.add('all_label_fallback')
             else:
                 return None
@@ -199,16 +201,16 @@ def build(work, emitted, jobs, cflags):
         per = (len(fns) + n - 1) // n
         for j in range(0, len(fns), per):
             path = work / f'{name}_{j // per:03d}.c'
-            path.write_text(gen.chunk_text(name, j // per, emitter, fns[j:j + per]))
+            path.write_text(emit.chunk_text(name, j // per, emitter, fns[j:j + per]))
             srcs.append(path)
     table = work / 'table.c'
     called = set()
     for _, entry, end, emitter in emitted:
         called |= callees(emitter, entry, end)
-    table.write_text('#include "cpu.h"\n' + ''.join(f'{gen.fn_proto(gen.fname(e))}\n' for _, e, _, _ in emitted) +
-                     'LiftedFn tests[] = {' + ','.join(gen.fname(e) for _, e, _, _ in emitted) + '};\n' +
+    table.write_text('#include "cpu.h"\n' + ''.join(f'{emit.fn_proto(emit.fname(e))}\n' for _, e, _, _ in emitted) +
+                     'LiftedFn tests[] = {' + ','.join(emit.fname(e) for _, e, _, _ in emitted) + '};\n' +
                      f'int ntests = {len(emitted)};\n' + 'void rt_stub_call(Cpu *c, uint64_t target);\n' +
-                     ''.join(f'{gen.fn_head(gen.fname(t))} rt_stub_call(c, {hex(t)}ull); }}\n'
+                     ''.join(f'{emit.fn_head(emit.fname(t))} rt_stub_call(c, {hex(t)}ull); }}\n'
                              for t in sorted(called)))
     # fma.c: a --cflags=-march=x86-64-v2 run must exercise the software fma the v2 build links, not the C runtime's.
     srcs += [table, ROOT / 'tests' / 'diff' / 'harness.c', ROOT / 'runtime' / 'fma.c']
@@ -433,7 +435,7 @@ def main():
     print(f'  tested by tag: {dict(by_tag)}; failing by tag: {dict(fail_tag)}')
     for k, d in list(fails.items())[:args.show]:
         name, entry, end, _ = emitted[k]
-        print(f'  {name:8} {gen.fname(entry)} ({(end - entry) // 4} insns, {sorted(tags[k])}): {"; ".join(d)}')
+        print(f'  {name:8} {emit.fname(entry)} ({(end - entry) // 4} insns, {sorted(tags[k])}): {"; ".join(d)}')
     return 1 if fails or err else 0
 
 

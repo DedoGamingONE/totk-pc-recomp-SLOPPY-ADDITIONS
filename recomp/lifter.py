@@ -15,7 +15,7 @@ from ctext import (condition, extended, general, general_only, number, plain, pl
 class Insn:
     """An instruction in C. kind: 'op' (falls through), 'b', 'bcond', 'bl', 'blr', 'br', 'ret' or 'trap'. text: the
     statements of an op or trap, with register slots; code: the same on the Cpu's fields; open_v: with only the V registers
-    left open, as recomp/gen.py works on it. target: of a direct branch the address, of a blr or br the C of the register.
+    left open, as recomp/emit.py works on it. target: of a direct branch the address, of a blr or br the C of the register.
     cond: when a bcond is taken, as C."""
     __slots__ = 'kind', 'text', 'target', 'cond', '_open_v'
 

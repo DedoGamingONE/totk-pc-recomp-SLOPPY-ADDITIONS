@@ -1,4 +1,4 @@
-"""V registers in C locals, for the functions recomp/gen.py emits (gen.py --v-locals K).
+"""V registers in C locals, for the functions recomp/emit.py emits (gen.py --v-locals K).
 
 In plain C every V register is a field of the Cpu, which the C compiler has to store before each guest store and load
 again afterwards (recomp/regs.py has the same reason for X registers). So each function keeps the K registers it names
@@ -6,7 +6,7 @@ most in a local array vr. A chunk made this way defines RT_VLOCALS, and then the
 take a register from vr if its bit in the function's constant VMASK is set, and from the Cpu if not. They only load and
 store whole registers, so clang keeps each one in an XMM register.
 
-The Cpu has to be current wherever other code looks at it. gen.py marks those places (recomp/ctext.py CALL, EXIT). Before
+The Cpu has to be current wherever other code looks at it. recomp/emit.py marks those places (recomp/ctext.py CALL, EXIT). Before
 one, the function stores the locals it writes anywhere; VSYNC_OUT_D leaves out a register that was not written on the way
 there, as the bits in vd_ say, which clang mostly knows at compile time. After a call it loads the locals again. A
 callee preserves the lower halves of V8-V15 (AAPCS64) and a caller may not count on the upper ones, so with trust

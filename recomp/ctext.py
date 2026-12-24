@@ -24,7 +24,7 @@ V_READ, V_WRITE, V_READ_4, V_WRITE_4 = 0xE040, 0xE060, 0xE080, 0xE0A0
 V_WHOLE, V_SET = 0xE0C0, 0xE0E0          # the whole register: its value; the start of a statement that writes it
 V_LANE, V_SET_LANE = 0xE100, 0xE180      # one lane, by element size and register: its value; the start of a write
 V_LANE_END, V_LANE_VALUE, V_SET_END = '\ue200\ue201\ue202'   # behind the lane number, there in a write, behind the value written
-# Marks of recomp/gen.py around a call and around a return or tail call, where the Cpu has to be current
+# Marks of recomp/emit.py around a call and around a return or tail call, where the Cpu has to be current
 CALL, CALLED, EXIT, EXITED = '\ue203\ue204\ue205\ue206'
 V_SLOT = re.compile('[\ue040-\ue206]')
 
