@@ -394,7 +394,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // a few frames ago may be freed by now)
             uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
             if (S.shadow.img && S.shadow_frame == now) j->shadow = S.shadow;
-            if (S.sky_cube.img && now - S.sky_frame <= 3) j->sky_cube = S.sky_cube;
+            if (S.sky_cube.img && now - S.sky_frame <= VK_ENV_CUBE_FRAMES) j->sky_cube = S.sky_cube;
             // The motion blur's line: this scene's reprojection, when the scene before it was seen from nearby
             if (S.reproj_near && S.reproj_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) {
                 memcpy(j->reproj, S.reproj, sizeof j->reproj);
