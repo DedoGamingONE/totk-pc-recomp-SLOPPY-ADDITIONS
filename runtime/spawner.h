@@ -28,6 +28,9 @@ int spawner_request(const char *actor, const SpawnGear *gear);
 // "<actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]": the input script's SPAWN line; "remove"
 // takes the spawned actors away. count replaces the setting for this spawn only. 1 when queued.
 int spawner_command(const char *line);
+int spawner_drop(const char *actor, const char *fuse, int count);   // count of them right in front of Link, with fuse
+                                                 // ("" for none) on each: a dropped item's copies
+                                                 // (player_cheats.c); the spawn-again key keeps its own. As above
 int spawner_again(void);                         // the last request again (the spawn-again key); 0 when there is none
 void spawner_remove_all(void);                   // take away every actor the spawner made that is still there
 int spawner_alive(void);                         // how many of them are still there

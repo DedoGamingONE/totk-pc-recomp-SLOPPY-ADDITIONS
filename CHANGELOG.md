@@ -152,6 +152,13 @@ The latest setup includes the features below. Each dated entry records what chan
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
+- **Cheats for Link and enemies** (top of the *Cheats* tab): set the damage Link deals (0.1 to 100 times, in place of the
+  old 2/4/10/30 choice) and takes (0 to 10 times), and let him heal slowly out of combat. Heal or defeat Link, or
+  defeat every enemy nearby, with one press. Change his hearts, heart containers, stamina and stamina wheels while you
+  play; the maximum values are saved with your game. Dropped materials, weapons, bows and shields can come with up to 20 extra copies
+  (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
+- **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
+  stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
 
 ## 1.8.0 — 2026-12-23
 

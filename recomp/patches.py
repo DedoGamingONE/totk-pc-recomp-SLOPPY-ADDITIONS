@@ -31,7 +31,8 @@ set cascade), +92..95 the sun shadow map size (runtime/resolution.c shadow_init,
 (set native_amiibo_rare_2), +128..151 the grass map's extent, step and textures (runtime/resolution.c
 res_grass_range, set grass), +152..167 the full map's view bounds (runtime/resolution.c res_init, set mapview),
 +168..187 the grass blade and far grass ring distance factors of 1.4.3 (runtime/resolution.c res_grass_range, set
-grass), +0x400..0x64f the larger Dream Home's host calls (runtime/dream_home.c, set dream_home), +0xc00..0xcff and
+grass), +0x280..0x2df the Link and enemies group's host calls and +0x2f0..0x2f7 its two floats (runtime/player_cheats.c,
+sets player_life, player_stamina, player_drop and damage_dealt), +0x400..0x64f the larger Dream Home's host calls (runtime/dream_home.c, set dream_home), +0xc00..0xcff and
 +0xd20..0xd3f Descend's host calls (runtime/descend.c, set descend_own), +0xd40..0xd6f the moved menu
 panels (runtime/ui_layout.c, set ui_layout), +0xe90..0xebf the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
 +0xf00..0xf1f auto-attach's host calls (runtime/auto_attach.c, set auto_attach), +0xec0..0xeef the heap

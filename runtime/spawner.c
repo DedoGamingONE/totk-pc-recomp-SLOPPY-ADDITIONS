@@ -50,6 +50,7 @@
 #include "layout.h"
 #include "platform/platform.h"
 #include "spawner.h"
+#include "player_cheats.h"
 
 typedef struct {
     uint64_t create, manager, remove;
@@ -112,9 +113,17 @@ static int valid_name(const char *s) {
     return 1;
 }
 
-static int request(const char *actor, const SpawnGear *gear, int count);
+static int request(const char *actor, const SpawnGear *gear, int count, int distance, int keep);
 
-int spawner_request(const char *actor, const SpawnGear *gear) { return request(actor, gear, -1); }
+int spawner_request(const char *actor, const SpawnGear *gear) {
+    return request(actor, gear, -1, cfg_int("TOTK_SPAWN_DISTANCE"), 1);
+}
+
+int spawner_drop(const char *actor, const char *fuse, int count) {
+    SpawnGear gear = {0};
+    snprintf(gear.fuse, sizeof gear.fuse, "%s", fuse);
+    return request(actor, &gear, count, 1, 0);
+}
 
 int spawner_command(const char *line) {
     char actor[64] = "", word[96];
@@ -135,11 +144,11 @@ int spawner_command(const char *line) {
         else if (!strcmp(word, "count")) count = atoi(v);
         else return 0;
     }
-    return request(actor, &gear, count);
+    return request(actor, &gear, count, cfg_int("TOTK_SPAWN_DISTANCE"), 1);
 }
 
-// count: below 0 for the setting's (TOTK_SPAWN_COUNT)
-static int request(const char *actor, const SpawnGear *gear, int count) {
+// count: below 0 for the setting's (TOTK_SPAWN_COUNT); distance in metres; keep: the spawn-again key repeats it
+static int request(const char *actor, const SpawnGear *gear, int count, int distance, int keep) {
     if (!game() || !actor) return 0;
     const char *known = spawner_find(actor);
     if (known) actor = known;
@@ -150,7 +159,6 @@ static int request(const char *actor, const SpawnGear *gear, int count) {
     for (int i = 0; i < 4; i++)
         if (g[i][0] && !valid_name(g[i])) return 0;
     if (count < 0) count = cfg_int("TOTK_SPAWN_COUNT");
-    int distance = cfg_int("TOTK_SPAWN_DISTANCE");
     Request r = {.count = count < 1 ? 1 : count > 20 ? 20 : count,
                  .distance = (float)(distance < 1 ? 1 : distance > 30 ? 30 : distance)};
     plat_mutex_lock(&req_lock);
@@ -158,7 +166,7 @@ static int request(const char *actor, const SpawnGear *gear, int count) {
              (r.bow = intern(g[2])) && (r.fuse = intern(g[3]));
     if (ok) {
         queue[queued++] = r;
-        last = r, have_last = 1;
+        if (keep) last = r, have_last = 1;
     }
     plat_mutex_unlock(&req_lock);
     return ok;
@@ -335,6 +343,7 @@ static void remove_made(Cpu *c, const Game *g) {
 }
 
 void spawner_guest(Cpu *c) {
+    player_cheats_drops();
     const Game *g = game();
     if (!g) return;
     int removing = __atomic_load_n(&remove_asked, __ATOMIC_ACQUIRE);

@@ -2,7 +2,7 @@
 // code patch set it switches live, then the cheats of the mods' cheat files (cheats.c): a heading per mod in the Mods
 // tab's order, a row per cheat in file order and a line per group label of the file; a cheat that cannot be switched
 // here is greyed out with the reason. While code cheats wait for a rebuild, a row on top restarts the game into it.
-// Above the switches, the World group (world_env.c): time of day, weather and the Blood Moon's sky; then the Spawn group
+// On top, Link and enemies (player_cheats.c), then the World group (world_env.c): time of day, weather and the Blood Moon's sky; then the Spawn group
 // (spawner.c): the actor spawner.
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +16,7 @@ extern "C" {
 #include "cheats.h"
 #include "spawner.h"
 #include "native_cheats.h"
+#include "player_cheats.h"
 #include "ui_text.h"
 #include "world_env.h"
 }
@@ -59,6 +60,9 @@ static void native_texts(int i, UiTextId *label, UiTextId *desc) {
     case 31: *label = UI_MENU_NATIVE_ZONAI_LIMIT, *desc = UI_MENU_NATIVE_ZONAI_LIMIT_DESC; break;
     case 32: *label = UI_MENU_NATIVE_BLOOD_MOON, *desc = UI_MENU_NATIVE_BLOOD_MOON_DESC; break;
     case 33: *label = UI_MENU_NATIVE_SHIELD_SURF, *desc = UI_MENU_NATIVE_SHIELD_SURF_DESC; break;
+    case 34: *label = UI_MENU_NATIVE_FAIRIES, *desc = UI_MENU_NATIVE_FAIRIES_DESC; break;
+    case 35: *label = UI_MENU_NATIVE_NO_FAIRY, *desc = UI_MENU_NATIVE_NO_FAIRY_DESC; break;
+    case 36: *label = UI_MENU_NATIVE_ARROW_MATERIALS, *desc = UI_MENU_NATIVE_ARROW_MATERIALS_DESC; break;
     default: *label = UI_MENU_NATIVE_UNAVAILABLE, *desc = UI_MENU_NATIVE_UNAVAILABLE_DESC; break;
     }
 }
@@ -66,12 +70,11 @@ static void native_texts(int i, UiTextId *label, UiTextId *desc) {
 // The multi-value switches, in native_cheats.c's choice table order: a selector row (option_rows.h opt_choice_text)
 static void native_choice_texts(int i, UiTextId *label, UiTextId *desc) {
     switch (i) {
-    case 0: *label = UI_MENU_NATIVE_DAMAGE, *desc = UI_MENU_NATIVE_DAMAGE_DESC; break;
-    case 1: *label = UI_MENU_NATIVE_GLIDER, *desc = UI_MENU_NATIVE_GLIDER_DESC; break;
-    case 2: *label = UI_MENU_NATIVE_PICKUP, *desc = UI_MENU_NATIVE_PICKUP_DESC; break;
-    case 3: *label = UI_MENU_NATIVE_AMIIBO_DROPS, *desc = UI_MENU_NATIVE_AMIIBO_DROPS_DESC; break;
-    case 4: *label = UI_MENU_NATIVE_ATTACK_SPEED, *desc = UI_MENU_NATIVE_ATTACK_SPEED_DESC; break;
-    case 5: *label = UI_MENU_NATIVE_DAY_LENGTH, *desc = UI_MENU_NATIVE_DAY_LENGTH_DESC; break;
+    case 0: *label = UI_MENU_NATIVE_GLIDER, *desc = UI_MENU_NATIVE_GLIDER_DESC; break;
+    case 1: *label = UI_MENU_NATIVE_PICKUP, *desc = UI_MENU_NATIVE_PICKUP_DESC; break;
+    case 2: *label = UI_MENU_NATIVE_AMIIBO_DROPS, *desc = UI_MENU_NATIVE_AMIIBO_DROPS_DESC; break;
+    case 3: *label = UI_MENU_NATIVE_ATTACK_SPEED, *desc = UI_MENU_NATIVE_ATTACK_SPEED_DESC; break;
+    case 4: *label = UI_MENU_NATIVE_DAY_LENGTH, *desc = UI_MENU_NATIVE_DAY_LENGTH_DESC; break;
     default: *label = UI_MENU_NATIVE_UNAVAILABLE, *desc = UI_MENU_NATIVE_UNAVAILABLE_DESC; break;
     }
 }
@@ -101,6 +104,59 @@ static void world_rows(void) {
     opt_choice("TOTK_WORLD_WEATHER", UI_MENU_WORLD_WEATHER, weathers, 10, UI_MENU_WORLD_WEATHER_DESC);
     if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
     opt_slider("TOTK_WORLD_BLOOD_SKY", UI_MENU_WORLD_BLOOD_SKY, 0, 100, UI_MENU_WORLD_BLOOD_SKY_DESC, 10, "%.0f %%");
+}
+
+// One of Link's values: the slider shows what he has (now, in the slider's unit) and a move asks for unit times as much.
+// It is applied on Link's next step, which waits while the menu holds the game, so the row keeps the asked value until
+// Link's own changes.
+static void link_value_row(int slot, const char *id, UiTextId label, UiTextId desc, PlayerCheat what, bool known,
+                           float now, float lo, float hi, float step, const char *fmt, float unit) {
+    static struct { bool held; float from, value; } rows[4];
+    auto &r = rows[slot];
+    if (!r.held || now != r.from) r.held = false, r.value = now;
+    if (!known) opt_disable_next(UI_MENU_LINK_NO_SAVE);
+    if (opt_slider_text(id, menu_text(label), &r.value, now, lo, hi, menu_text(desc), step, fmt, "") && known) {
+        r.held = true, r.from = now;
+        player_cheats_request(what, r.value * unit);
+    }
+}
+
+// The Link and enemies group (player_cheats.c)
+static void link_rows(void) {
+    opt_group(UI_MENU_LINK_GROUP);
+    bool ok = player_cheats_supported();
+    auto need = [&] { if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE); };
+    need();
+    opt_slider("TOTK_CHEAT_DAMAGE", UI_MENU_LINK_DEALT, 0.1f, 100, UI_MENU_LINK_DEALT_DESC, 0.1f, "%.1fx");
+    need();
+    opt_slider("TOTK_DAMAGE_TAKEN", UI_MENU_LINK_TAKEN, 0, 10, UI_MENU_LINK_TAKEN_DESC, 0.1f, "%.1fx");
+    need();
+    opt_slider("TOTK_HEALTH_REGEN", UI_MENU_LINK_REGEN, 0, 40, UI_MENU_LINK_REGEN_DESC, 0.25f, "%.2f");
+    if (ok && cfg_double("TOTK_HEALTH_REGEN") > 0)
+        opt_slider("TOTK_HEALTH_REGEN_DELAY", UI_MENU_LINK_REGEN_DELAY, 0, 60, UI_MENU_LINK_REGEN_DELAY_DESC, 1, "%.0f s");
+    need();
+    opt_slider("TOTK_DROP_COPIES", UI_MENU_LINK_DROP, 0, 20, UI_MENU_LINK_DROP_DESC, 1, "%.0f");
+    if (!ok) return;
+    PlayerStats s = {};
+    bool known = player_cheats_stats(&s) != 0;
+    float full = known ? (s.max_life - s.broken) / 4.f : 3, wheels = known && s.max_stamina > 0 ? s.max_stamina / 1000 : 1;
+    link_value_row(0, "##link_hearts", UI_MENU_LINK_HEARTS, UI_MENU_LINK_HEARTS_DESC, PC_LIFE, known, s.life / 4.f,
+                   0.25f, full, 0.25f, "%.2f", 4);
+    link_value_row(1, "##link_max_hearts", UI_MENU_LINK_MAX_HEARTS, UI_MENU_LINK_MAX_HEARTS_DESC, PC_MAX_LIFE, known,
+                   s.max_life / 4.f, 3, 40, 1, "%.0f", 4);
+    link_value_row(2, "##link_stamina", UI_MENU_LINK_STAMINA, UI_MENU_LINK_STAMINA_DESC, PC_STAMINA,
+                   known && s.max_stamina > 0, s.stamina / 1000, 0, wheels, 0.1f, "%.1f", 1000);
+    link_value_row(3, "##link_max_stamina", UI_MENU_LINK_MAX_STAMINA, UI_MENU_LINK_MAX_STAMINA_DESC, PC_MAX_STAMINA,
+                   known && s.max_stamina > 0, wheels, 1, 3, 0.2f, "%.1f", 1000);
+    static const struct { const char *id; UiTextId label, desc; PlayerCheat what; } buttons[] = {
+        {"##link_heal", UI_MENU_LINK_HEAL, UI_MENU_LINK_HEAL_DESC, PC_HEAL},
+        {"##link_kill", UI_MENU_LINK_KILL, UI_MENU_LINK_KILL_DESC, PC_KILL},
+        {"##link_enemies", UI_MENU_LINK_ENEMIES, UI_MENU_LINK_ENEMIES_DESC, PC_ENEMIES},
+    };
+    for (const auto &b : buttons) {
+        if (!known) opt_disable_next(UI_MENU_LINK_NO_SAVE);
+        if (opt_button(b.id, b.label, b.desc) && known) player_cheats_request(b.what, 0);
+    }
 }
 
 // The Spawn group: a category and an actor from the spawner's list (spawn_list.c), the count and
@@ -212,6 +268,7 @@ static void spawn_rows(void) {
 // Returns true when "Rebuild the game now" was chosen: the menu then asks to restart (ui/menu.cpp restart_confirm).
 extern "C" bool tab_cheats(float scale) {
     opt_begin("##cheats", scale);
+    link_rows();
     world_rows();
     spawn_rows();
     static char line[512], desc[768], buttons[192];
