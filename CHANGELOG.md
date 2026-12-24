@@ -88,6 +88,17 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
+  Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
+  Setup rebuilds the game's code once for it.
+- **Fixes from TotK Recomp 0.5.4:** new inventory pictures no longer miss parts of the item (`pipe_icon_wait`, on by
+  default; pictures already saved stay as they are), and reverb in 5.1 sound goes to the right speakers. Pressing a
+  key right after the controller's menu button no longer closes the game, textures fall back to normal memory when the
+  graphics card is full, and a mod's plugin gets another try when Windows has taken its memory address. Setup tries
+  again after a compiler crash and recovers a build kit left half upgraded. Thanks to the TotK Recomp team.
+- **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
+  messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
+  inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
 - **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
   look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
   head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off

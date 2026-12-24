@@ -1014,6 +1014,33 @@ static void record_capture(VkCommandBuffer cb, VkImage dst, VkImageLayout *last,
     *write = 0;
 }
 
+// The overlay (draw: menu_overlay_draw, or for a photo menu_overlay_photo_draw) onto the swapchain image. last, stage and
+// write as for record_capture. HDR10: it goes into vk_hdr.c's RGBA8 image, which is then blended onto the swapchain
+// image at the HUD's white. 0 when that image cannot be had: nothing is drawn.
+static int record_overlay(VkCommandBuffer cb, uint32_t idx, void (*draw)(VkCommandBuffer), VkImageLayout *last,
+                          VkPipelineStageFlags2 *stage, VkAccessFlags2 *write) {
+    VkImageView menu_view = g_sc_hdr ? vk_hdr_ui_target(cb, g_sc_ext.width, g_sc_ext.height) : VK_NULL_HANDLE;
+    if (g_sc_hdr && !menu_view) return 0;
+    sync_barrier(cb, g_sc_img[idx], *last, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, *stage, *write,
+                 VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                 VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    VkRenderingAttachmentInfo ca = {.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+                                    .imageView = menu_view ? menu_view : g_sc_view[idx],
+                                    .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                    .loadOp = menu_view ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
+                                    .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
+    VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, g_sc_ext}, .layerCount = 1,
+                          .colorAttachmentCount = 1, .pColorAttachments = &ca};
+    vkCmdBeginRendering(cb, &ri);
+    draw(cb);
+    vkCmdEndRendering(cb);
+    if (menu_view) vk_hdr_ui_compose(cb, g_sc_view[idx], g_sc_fmt, g_sc_ext.width, g_sc_ext.height);
+    *last = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    *stage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    *write = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    return 1;
+}
+
 // The swapchain's 4-byte pixels to sRGB RGBA bytes, in place allowed: what save_capture writes and the recorder encodes.
 static void sc_to_rgba8(const uint8_t *in, uint8_t *out, size_t px, VkFormat fmt, int hdr, int fast) {
     int a2r = fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32;
@@ -1397,8 +1424,10 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         g_overlay_on = overlay;
     }
     int cap = (g_capture || menu_shot || shot || report_shot) && ensure_capture_buffer();
-    // A clean screenshot is copied before the port's own overlays are drawn. The other captures share the buffer and want
-    // the window as it is, so together with one of them the picture keeps the overlays.
+    // A clean screenshot is copied before the port's own overlays are drawn, except Inventory+'s screens (inv): those
+    // stand in for the game's inventory, whose panels would look torn open without them. The other captures share the
+    // buffer and want the window as it is, so together with one of them the picture keeps the overlays.
+    int inv = shot && overlay && menu_overlay_photo();
     int early = cap && shot && overlay && !g_capture && !menu_shot && !report_shot && screenshot_clean();
     int thumb = pair != 1 && g_th_n && ensure_thumbs();   // the flight recorder keeps the game's frames
     int vid = pair != 1 && problem_rec_due(kern_now_ns()) && ensure_recvid();
@@ -1460,7 +1489,8 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     }
     vk_prof_present_end(cb, &p_scl);
-    int photo = shot && screenshot_full_size() && (cw != to[2] || ch != to[3]) && photo_make(cw, ch);
+    // Inventory+ is laid out for the window, so a photo with it is the window's size
+    int photo = shot && !inv && screenshot_full_size() && (cw != to[2] || ch != to[3]) && photo_make(cw, ch);
     if (photo) photo_record(cb, psrc, general, prect);
     // last: the image's layout, and the stage and access of its last write, as each step leaves it
     VkImageLayout last = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -1468,30 +1498,14 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     VkAccessFlags2 last_write = VK_ACCESS_2_TRANSFER_WRITE_BIT;
     // the problem recorder's frame: the game's picture without the menu over it
     if (vid) record_vid(cb, dst, slot, to, crumb, &last, &last_stage, &last_write);
-    if (early) record_capture(cb, dst, &last, &last_stage, &last_write);
-    // HDR10: the menu goes into vk_hdr.c's RGBA8 image, which is then blended onto the swapchain image at the HUD's white
-    VkImageView menu_view = overlay && g_sc_hdr ? vk_hdr_ui_target(cb, g_sc_ext.width, g_sc_ext.height) : VK_NULL_HANDLE;
-    if (overlay && g_sc_hdr && !menu_view) overlay = 0;
+    if (early) {
+        if (inv) record_overlay(cb, idx, menu_overlay_photo_draw, &last, &last_stage, &last_write);
+        record_capture(cb, dst, &last, &last_stage, &last_write);
+    }
     if (overlay) {
         VkProfSpan p_ov = vk_prof_present_begin(cb, slot, PROF_PRES_OVERLAY);
-        sync_barrier(cb, dst, last, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, last_stage, last_write,
-                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                     VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-        VkRenderingAttachmentInfo ca = {.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-                                        .imageView = menu_view ? menu_view : g_sc_view[idx],
-                                        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                                        .loadOp = menu_view ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
-                                        .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
-        VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, g_sc_ext}, .layerCount = 1,
-                              .colorAttachmentCount = 1, .pColorAttachments = &ca};
-        vkCmdBeginRendering(cb, &ri);
-        menu_overlay_draw(cb);
-        vkCmdEndRendering(cb);
-        if (menu_view) vk_hdr_ui_compose(cb, g_sc_view[idx], g_sc_fmt, g_sc_ext.width, g_sc_ext.height);
+        overlay = record_overlay(cb, idx, menu_overlay_draw, &last, &last_stage, &last_write);
         vk_prof_present_end(cb, &p_ov);
-        last = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        last_stage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-        last_write = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
     }
     if (cap && !early) record_capture(cb, dst, &last, &last_stage, &last_write);
     if (thumb) {
