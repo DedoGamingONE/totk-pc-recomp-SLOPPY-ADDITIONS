@@ -593,6 +593,7 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
         g_ui.editor.active_id[0] = 0;
         g_ui.editor.cancel_frame = ImGui::GetFrameCount();
+        opt_focus_key(id);   // the library takes Esc as leaving the row and hides its cursor
         return ROW_ACT_NONE;
     }
 

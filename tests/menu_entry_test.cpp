@@ -9,6 +9,7 @@
 #include <string>
 
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "ui/option_rows.h"
 
 extern "C" {
@@ -149,6 +150,8 @@ int main(void) {
     key(ImGuiKey_1);
     key(ImGuiKey_Escape);
     CHECK(!opt_entry_active());
+    CHECK(ImGui::GetCurrentContext()->NavCursorVisible);   // and the cursor on its row
+    CHECK(!strcmp(opt_focused_key(), "##fps"));
     CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "72"));
 
     // a slider and a row that takes text
