@@ -669,15 +669,16 @@
 # fog = 100
 
 # Volumetric fog (Sky and weather), strength in percent (0 = off): fog that lies over the ground and that light shines
-# into, apart from the game's own fog above. Lit by the sky, by the sun through the game's shadows and by placed
-# lights. Worked out at a quarter of the scene's size. Live, like all of its keys.
+# into, apart from the game's own fog above. Lit by the sky, by the sun through the game's shadows, by the game's
+# lamps and by placed lights. Worked out at a quarter of the scene's size. Live, like all of its keys.
 # vfog = 0
 # vfog_height = 30                   # how far up it reaches above the ground the character stands on, metres, 2 to 300
 # vfog_start = 0                     # how far from the camera it begins, metres, 0 to 200
 # vfog_sun = 100                     # how strongly sun and moon light it, percent, 0 to 300
+# vfog_lamps = 100                   # how strongly the game's own torches, lanterns and fires glow in it, percent, 0 to 300
 # vfog_tint = 0                      # how strongly it takes the hue below, percent
 # vfog_hue = 210                     # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
-# vfog_debug = 0                     # 1 = the fog's light alone
+# vfog_debug = 0                     # 1 = the fog's light alone, 2 = the lamps in the log
 
 # Cloud shadows (Sky and weather, Clouds), percent: shadows of drifting clouds on the land. The game shows them in
 # clear weather only, and 0 leaves that alone. Up to 100 they also show under a cloudy sky; 100 to 150 makes them darker

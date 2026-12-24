@@ -44,7 +44,7 @@ world's tonemap from those.
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
 | Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility |
 | Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here |
-| Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light |
+| Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light. It was black in the night frames read at Hateno and in a cave, where the lamps came with the draws in "The game's lamps, one draw each" below |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
@@ -113,6 +113,33 @@ direction ready for it).
 To find a row: dump a frame (`TOTK_DUMP=w<ms>`, [agents/running.md](agents/running.md)), take the pass's fragment
 shader from the shader cache, and read it with `spirv-cross --hlsl --shader-model 50` (the GLSL back end refuses the
 game's shadow sampling).
+
+## The game's lamps, one draw each
+
+After the half-size lighting pass the game adds its lamps to lighting target 2: a pass with three targets at half the
+scene's size (layers 0 and 1 of that image, B10G11R11, diffuse and reflected light; an RGBA8) and the D32F depth, one
+sphere for each light in view. Hateno's campfire at night has 17, the first cave with a torch 3. The pass before it, with
+the same targets and as many draws or fewer, was not looked at further.
+
+What each draw binds in uniform slot 1 (`c4` in the shaders) is `cGamePointLight` of the game's `AglLightShader` file, which
+is byte-identical in 1.2.1 and 1.4.3:
+
+| Row | Holds |
+|---|---|
+| 0 | x: the sphere's radius, 1.05 x the reach; y: 1 / reach²; z: metres that a wall cube value of 1 stands for (20, less indoors); w: how dark the place behind a wall is, 0 without a wall cube |
+| 1, 2 | two corners of a box in the world around a light with a wall cube |
+| 3 | rgb: colour times strength; w: the light's size (m), nearer than which it grows no further |
+| 4 | xyz: the world position |
+| 5 | xyz: the position in view space; w: how far past a wall the light goes on (4 m) |
+| 6 | w: the width of the soft edge there (2 m) |
+
+The light at distance d is `rgb * min(size / d, 1)² * (1 - (d / reach)⁴)²`; `rgb * size²` is the light one metre off: 7 for
+a wall lamp, 32 for a street lamp, 27 for a campfire, 100 for a torch (red channel). The nearer lamps have a wall cube, an
+R8 cube of 3x3 a side: for a direction in the world, divided by its longest axis, how far it is to a wall; 1 is no wall.
+Slot 0 of the draw has the camera (rows 0 to 3 view-projection, 7 to 9 view to world with the camera's position in w).
+
+`vk_gamelights.c` reads these blocks at the draws and hands out the nearest lights with a fade; the volumetric fog uses
+them. The file also holds spot, line, circle and search lights with blocks of their own, which it leaves alone.
 
 ## Changing what the game itself computes
 

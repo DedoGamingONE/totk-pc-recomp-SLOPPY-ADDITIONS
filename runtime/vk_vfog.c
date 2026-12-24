@@ -22,6 +22,7 @@
 #include "vfog_march_spv.h"
 #include "vk_exec.h"
 #include "vk_frame.h"
+#include "vk_gamelights.h"
 #include "vk_prof.h"
 #include "vk_wlight.h"
 
@@ -36,13 +37,22 @@
 // The share of the sun's light (light block row 5) and of a placed light's strength that the fog scatters
 #define VFOG_SUN_GAIN 0.14f
 #define VFOG_LIGHT_GAIN 0.25f
+// The same for the game's own lamps, on L / sqrt(L + VFOG_LAMP_KNEE) for a lamp whose light one metre off is L: a cave
+// torch has 100 and a wall lamp 7, and one share for both leaves the lamp unseen or drowns the cave in the torch's glow
+#define VFOG_LAMP_GAIN 1.1f
+#define VFOG_LAMP_KNEE 10.0f
+// A lamp's glow grows no further nearer than this (m): the game's lamps are points of a centimetre
+#define VFOG_LAMP_CORE 0.3f
+// How far past a wall (m) a lamp still lights the fog; the game's 4 m would show as a glow on the other side
+#define VFOG_WALL_BIAS 1.0f
 // The environment cube's level the light from around is read from: 8x8 texels a face
 enum { ENV_LEVEL = 3 };
 
 static struct {
     unsigned seen;
     int on, debug;
-    float thick, height, start, sun, tint[3];
+    int lamps_on;
+    float thick, height, start, sun, lamps, tint[3];
 } P = {.seen = ~0u};
 
 static float setting(const char *key, float lo, float hi) { return fminf(fmaxf((float)cfg_double(key), lo), hi); }
@@ -56,7 +66,9 @@ static void read_cfg(void) {
     P.height = setting("TOTK_VFOG_HEIGHT", 2, 300);
     P.start = setting("TOTK_VFOG_START", 0, 200);
     P.sun = setting("TOTK_VFOG_SUN", 0, 300) / 100.0f;
+    P.lamps = setting("TOTK_VFOG_LAMPS", 0, 300) / 100.0f;
     memcpy(P.tint, tint, sizeof tint);
+    __atomic_store_n(&P.lamps_on, s > 0 && P.lamps > 0, __ATOMIC_RELAXED);
     __atomic_store_n(&P.debug, cfg_int("TOTK_VFOG_DEBUG"), __ATOMIC_RELAXED);
     __atomic_store_n(&P.on, s > 0, __ATOMIC_RELAXED);
     __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
@@ -67,11 +79,18 @@ int vk_vfog_wanted(void) {
     return __atomic_load_n(&P.on, __ATOMIC_RELAXED);
 }
 
-// vfog_march.comp's uniform block (std140)
+int vk_vfog_lamps_wanted(void) {
+    read_cfg();
+    return __atomic_load_n(&P.lamps_on, __ATOMIC_RELAXED);
+}
+
+// vfog_march.comp's uniform block (std140). Its lights: the placed ones, then the game's
+enum { PLACED = 4, LIGHTS = PLACED + VK_GAMELIGHTS_MAX };
 typedef struct {
-    float size[4], proj[4], fog[4], cfg[4], sun[4], sun_col[4], tint[4], splits[4], view[12], m[64], lpos[4][4], lcol[4][4];
+    float size[4], proj[4], fog[4], cfg[4], sun[4], sun_col[4], tint[4], splits[4], view[12], m[64], lpos[LIGHTS][4], lcol[LIGHTS][4],
+        lwall[LIGHTS][4];
 } VfogUBO;
-enum { UBO_SLOTS = 8, UBO_STRIDE = 1024, PC_BYTES = 32 };
+enum { UBO_SLOTS = 8, UBO_STRIDE = 2048, PC_BYTES = 32 };
 _Static_assert(sizeof(VfogUBO) <= UBO_STRIDE, "the fog's uniform block outgrew its slot");
 
 static struct {
@@ -147,20 +166,22 @@ static int make_no_shadow(VkCtx *c) {
     return 1;
 }
 
-// One layout for both passes: two sampled images, the image written, the cube, the uniform block.
+// One layout for both passes: two sampled images, the image written, the cube, the uniform block, the wall cubes of the
+// game's lamps (vfog_apply.comp leaves them alone).
 static int init(VkCtx *c) {
     G.tried = 1;
     G.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding b[5];
+    VkDescriptorSetLayoutBinding b[6];
     for (uint32_t i = 0; i < 5; i++)
         b[i] = (VkDescriptorSetLayoutBinding){.binding = i, .descriptorCount = 1,
                                               .descriptorType = i == 2 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
                                                               : i == 4 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
                                                                        : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                                               .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT};
+    b[5] = b[3], b[5].binding = 5, b[5].descriptorCount = VK_GAMELIGHTS_MAX;
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 5, .pBindings = b};
+                                           .bindingCount = 6, .pBindings = b};
     VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, PC_BYTES};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
                                      .pSetLayouts = &G.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
@@ -226,12 +247,15 @@ static int ensure_img(VkCtx *c, uint32_t qw, uint32_t qh) {
 }
 
 static void pass(VkCommandBuffer cb, VkPipeline p, VkImageView in0, VkSampler s1, VkImageView in1, VkImageView out,
-                 VkImageView cube, uint32_t slot, const float *pc, uint32_t w, uint32_t h) {
+                 VkImageView cube, const VkImageView *walls, uint32_t slot, const float *pc, uint32_t w, uint32_t h) {
     VkDescriptorImageInfo d[4] = {{G.lin_samp, in0, VK_IMAGE_LAYOUT_GENERAL}, {s1, in1, VK_IMAGE_LAYOUT_GENERAL},
                                   {VK_NULL_HANDLE, out, VK_IMAGE_LAYOUT_GENERAL},
                                   {G.lin_samp, cube, VK_IMAGE_LAYOUT_GENERAL}};
     VkDescriptorBufferInfo bi = {G.ubo_buf, slot * UBO_STRIDE, sizeof(VfogUBO)};
-    VkWriteDescriptorSet wr[5];
+    VkDescriptorImageInfo w6[VK_GAMELIGHTS_MAX];
+    for (int i = 0; i < VK_GAMELIGHTS_MAX; i++)
+        w6[i] = (VkDescriptorImageInfo){G.lin_samp, walls[i] ? walls[i] : cube, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet wr[6];
     for (uint32_t i = 0; i < 4; i++)
         wr[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = i,
                                        .descriptorCount = 1,
@@ -241,10 +265,42 @@ static void pass(VkCommandBuffer cb, VkPipeline p, VkImageView in0, VkSampler s1
     wr[4] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4,
                                    .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
                                    .pBufferInfo = &bi};
+    wr[5] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5,
+                                   .descriptorCount = VK_GAMELIGHTS_MAX,
+                                   .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = w6};
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, p);
-    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout, 0, 5, wr);
+    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout, 0, 6, wr);
     vkCmdPushConstants(cb, G.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, PC_BYTES, pc);
     vkCmdDispatch(cb, (w + 7) / 8, (h + 7) / 8, 1);
+}
+
+// A view of a lamp's wall cube (vk_gamelights.c), or null when the slot holds no cube
+static VkImageView wall_view(int tex) {
+    view_t v;
+    int has = 0;
+    const VkTexImage *t = tex >= 0 ? vk_texture_by_id(tex, &v, &has) : NULL;
+    if (!t || !t->image || t->samples != 1 || !(t->usage & VK_IMAGE_USAGE_SAMPLED_BIT)) return VK_NULL_HANDLE;
+    if (t->view_type != VK_IMAGE_VIEW_TYPE_CUBE && t->view_type != VK_IMAGE_VIEW_TYPE_CUBE_ARRAY) return VK_NULL_HANDLE;
+    uint32_t base = has && v.set_layers ? v.min_layer : 0, level = has && v.set_levels ? v.base_level : 0;
+    if (base + 6 > t->layers || level >= t->levels) return VK_NULL_HANDLE;
+    return vk_exec_target_view(t, t->format, VK_IMAGE_VIEW_TYPE_CUBE, VK_IMAGE_ASPECT_COLOR_BIT, level, base, 6, 0);
+}
+
+// The game's lamps after the nl lights the block has; how many it has now
+static int add_lamps(VfogUBO *u, int nl, const VkGameLights *g, VkImageView *walls) {
+    for (int i = 0; g && i < g->n; i++, nl++) {
+        const VkGameLight *l = &g->l[i];
+        float core = fmaxf(l->size, VFOG_LAMP_CORE), k = l->size * l->size;
+        float at1m = fmaxf(fmaxf(l->col[0], l->col[1]), l->col[2]) * k;
+        k *= l->fade * P.lamps * VFOG_LAMP_GAIN / sqrtf(at1m + VFOG_LAMP_KNEE);
+        memcpy(u->lpos[nl], l->pos, sizeof l->pos), u->lpos[nl][3] = l->reach;
+        for (int c = 0; c < 3; c++) u->lcol[nl][c] = l->col[c] * k;
+        u->lcol[nl][3] = core * core;
+        walls[nl - (int)(u->tint[3])] = wall_view(l->tex);
+        u->lwall[nl][0] = walls[nl - (int)(u->tint[3])] ? l->wall[0] : 0;
+        u->lwall[nl][1] = l->wall[1], u->lwall[nl][2] = fminf(l->wall[2], VFOG_WALL_BIAS), u->lwall[nl][3] = 1.0f / fmaxf(l->wall[3], 1e-3f);
+    }
+    return nl;
 }
 
 // The height of the fog's ground: Link's feet, followed within a second or so; further than 30 m off (a warp, a fall)
@@ -308,6 +364,12 @@ void vk_vfog_exec(VkExec *ex, const VkExecJob *j) {
     int nl = vk_wlight_list(f, u.lpos, u.lcol);
     for (int i = 0; i < nl; i++)
         for (int k = 0; k < 3; k++) u.lcol[i][k] *= VFOG_LIGHT_GAIN;
+    for (int i = 0; i < nl; i++) u.lcol[i][3] = 1.0f;   // wlight.comp's 1 / (1 + r^2)
+    u.tint[3] = (float)nl;
+    VkImageView walls[VK_GAMELIGHTS_MAX] = {0};
+    int placed = nl;
+    const VkGameLights *lamps = vk_vfog_lamps_wanted() ? vk_gamelights_get(j->gamelights) : NULL;
+    nl = add_lamps(&u, nl, lamps, walls);
     u.sun_col[3] = (float)nl;
     memcpy(u.m, f->shadow_m, sizeof u.m);
     memcpy(u.splits, f->shadow_split, sizeof f->shadow_split);
@@ -315,27 +377,39 @@ void vk_vfog_exec(VkExec *ex, const VkExecJob *j) {
     memcpy(G.ubo_ptr + slot * UBO_STRIDE, &u, sizeof u);
     vmaFlushAllocation(c->vma, G.ubo_alloc, slot * UBO_STRIDE, sizeof u);
     int debug = __atomic_load_n(&P.debug, __ATOMIC_RELAXED);
-    float pc[PC_BYTES / 4] = {(float)fw, (float)fh, (float)qw, (float)qh, f->zfar, znear, debug ? 1.0f : 0.0f};
+    float pc[PC_BYTES / 4] = {(float)fw, (float)fh, (float)qw, (float)qh, f->zfar, znear, debug == 1 ? 1.0f : 0.0f};
 
     VkCommandBuffer cb = ex->cb;
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
     const VkAccessFlags2 WR = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, RD = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
     VkProfSpan span = vk_prof_begin(cb, PROF_VFOG);
     img_barrier(cb, G.img, ALL, 0, CS, WR, VK_IMAGE_LAYOUT_GENERAL);
-    pass(cb, G.p_march, depth_v, G.near_samp, shadow_v, G.view, env_v, slot, pc, qw, qh);
+    pass(cb, G.p_march, depth_v, G.near_samp, shadow_v, G.view, env_v, walls, slot, pc, qw, qh);
     img_barrier(cb, G.img, CS, WR, CS, RD, VK_IMAGE_LAYOUT_GENERAL);
-    pass(cb, G.p_apply, G.view, G.near_samp, depth_v, scene_v, env_v, slot, pc, fw, fh);
+    pass(cb, G.p_apply, G.view, G.near_samp, depth_v, scene_v, env_v, walls, slot, pc, fw, fh);
     vk_prof_end(cb, &span, 2);
     vk_texture_storage_written(j->scene.img);   // a write-back snapshot of the scene colour made before is stale
     img_barrier(cb, j->scene.image, CS, WR | VK_ACCESS_2_SHADER_STORAGE_READ_BIT, ALL,
                 VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL);
     ex->recorded += 14;
+    static uint64_t told;
+    if (debug == 2 && lamps && plat_now_ns() - told > 1000000000ull) {   // vfog_debug = 2: the lamps, once a second
+        told = plat_now_ns();
+        rt_log("vk: lamps in the fog: %d of the %d the game drew", lamps->n, lamps->seen);
+        for (int i = 0; i < lamps->n; i++) {
+            const VkGameLight *l = &lamps->l[i];
+            rt_log("vk:   at %.1f %.1f %.1f (view), reach %.1f m, size %.2f, light at 1 m %.2f %.2f %.2f, fade %.2f, wall cube %d%s: "
+                   "%.2f %.1f %.2f %.2f", l->pos[0], l->pos[1], l->pos[2], l->reach, l->size, l->col[0] * l->size * l->size,
+                   l->col[1] * l->size * l->size, l->col[2] * l->size * l->size,
+                   l->fade, l->tex, walls[i] ? "" : " (none)", l->wall[0], l->wall[1], l->wall[2], l->wall[3]);
+        }
+    }
     if (!G.logged) {
         G.logged = 1;
         rt_log("vk: volumetric fog on a %ux%u scene (walked at %ux%u): %.4f per metre, height %.0f m, camera %.1f m "
-               "above its ground, sun %.2f %.2f %.2f%s, %d placed lights%s", fw, fh, qw, qh, (double)P.thick,
+               "above its ground, sun %.2f %.2f %.2f%s, %d placed lights, %d of the game's lamps%s", fw, fh, qw, qh, (double)P.thick,
                (double)P.height, (double)u.fog[3], (double)f->sun_color[0], (double)f->sun_color[1],
-               (double)f->sun_color[2], sun ? "" : " (no shadow maps: left out)", nl, debug ? " (debug view)" : "");
+               (double)f->sun_color[2], sun ? "" : " (no shadow maps: left out)", placed, nl - placed, debug ? " (debug view)" : "");
     }
     plat_mutex_unlock(&G.lock);
 }

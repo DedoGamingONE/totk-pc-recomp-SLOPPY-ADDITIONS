@@ -5,6 +5,7 @@
 #include "vk_dlaa.h"
 #include "host.h"
 #include "vk_exec.h"
+#include "vk_gamelights.h"
 #include "vk_hud_hide.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
@@ -191,6 +192,7 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     // lighting starts and put back after the late effects of the scene stage's row, which are lit by it too.
     [VK_FX_HOOK_SKYCOLOR] = {.name = "sky colour", .draw = vk_skycolor_draw, .pass_end = vk_skycolor_pass_end},
     [VK_FX_HOOK_ENVCOLOR] = {.name = "environment colour", .plan = vk_envcolor_plan, .exec = vk_envcolor_exec},
+    [VK_FX_HOOK_GAMELIGHTS] = {.name = "the game's lamps", .draw = vk_gamelights_draw, .scan_draw = vk_gamelights_scan_draw},
     [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;

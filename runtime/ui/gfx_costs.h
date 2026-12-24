@@ -115,6 +115,8 @@ static const char kGfxCostVfog[] =
     "GPU cost: low — walked at a quarter of the game's resolution.";
 static const char kGfxCostVfogParam[] =
     "GPU cost: none on top of the fog itself.";
+static const char kGfxCostVfogLamps[] =
+    "GPU cost: low — grows with the lamps near the camera, 12 at most.";
 static const char kGfxCostFog[] =
     "GPU cost: none — the game draws its own fog with other numbers.";
 static const char kGfxCostScenery[] =
@@ -263,6 +265,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_VFOG_HEIGHT", kGfxCostVfogParam},
     {"TOTK_VFOG_START", kGfxCostVfogParam},
     {"TOTK_VFOG_SUN", kGfxCostVfogParam},
+    {"TOTK_VFOG_LAMPS", kGfxCostVfogLamps},
     {"TOTK_VFOG_TINT", kGfxCostVfogParam},
     {"TOTK_VFOG_HUE", kGfxCostVfogParam},
     {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},

@@ -112,6 +112,7 @@ typedef struct VkExecJob {
     uint8_t reproj_ok;                   // major (vk_scene.c vk_scene_plan); reproj_ok 0: no previous scene yet
     uint64_t at;                         // env_color: the environment block's address (vk_skycolor.c), sky_cube the cube;
     uint8_t phase;                       // phase: they are changed (1) or put back (2)
+    uint8_t gamelights;                  // scene_late: the game's lamps of this frame (vk_gamelights.c vk_gamelights_plan)
 } VkExecJob;
 
 // An OP_UPDATE_UB of the submission: [lo, hi) of guest memory takes data (vk_exec_draw.c ubo_ptr reads them).

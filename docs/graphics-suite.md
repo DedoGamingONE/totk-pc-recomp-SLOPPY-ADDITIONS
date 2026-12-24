@@ -221,13 +221,18 @@ both can be on.
 - The fog is thickest at the ground and thins with height. The ground is the height the character stands at, followed
   slowly, so a valley and a sky island each have theirs.
 - Its light: the game's environment cube from around, the sun or moon through the game's four shadow cascades
-  (stronger looking toward it), and the [placed lights](#placed-lights). In a cave or a house the cascades keep the sun
+  (stronger looking toward it), the [placed lights](#placed-lights) and the game's own torches, lanterns and fires. In a cave or a house the cascades keep the sun
   out, so light stands in the opening only.
+- The lamps come from the game's own light draws (`runtime/vk_gamelights.c`; what they hold is in
+  [pipeline.md](pipeline.md)): position, reach, colour and, for the nearer ones, a coarse cube of the distances to the
+  walls around them, which keeps the glow on its side of a wall. The 12 nearest the camera light the fog. A lamp fades
+  toward the distance of the first one left out and over a quarter of a second, so none pops in or out. A lamp's glow grows with less
+  than its strength, or a cave torch, fourteen times a wall lamp, would drown the cave.
 - **On:** *Volumetric fog* on **Graphics → Sky and weather**: strength (`vfog`), height (`vfog_height`), clear distance
-  (`vfog_start`), sunlight in the fog (`vfog_sun`) and a tint (`vfog_tint`, `vfog_hue`). `vfog_debug = 1` shows the
-  fog's light alone. All live.
-- **Cost:** 0.09 ms at 2560x1440 (a 2133x1199 scene) on an RTX 4090.
-- **Caveats:** the game's own lamps and fires do not light the fog, only placed lights do. Beyond the shadow maps'
+  (`vfog_start`), sunlight in the fog (`vfog_sun`), lamps in the fog (`vfog_lamps`) and a tint (`vfog_tint`, `vfog_hue`). `vfog_debug = 1` shows the
+  fog's light alone, `2` writes the lamps to the log once a second. All live.
+- **Cost:** 0.10 ms at 2560x1440 (a 2133x1199 scene) on an RTX 4090, 0.18 ms with 12 of the game's lamps in it.
+- **Caveats:** lamps far from the camera carry no wall distances and can glow through a wall. Beyond the shadow maps'
   reach the fog counts as sunlit.
 
 ### Cloud shadows
@@ -656,7 +661,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
-| Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_tint` `vfog_hue` `vfog_debug` |
+| Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_lamps` `vfog_tint` `vfog_hue` `vfog_debug` |
 | Cloud shadows | `cloud_shadows` |
 | Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |

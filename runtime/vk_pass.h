@@ -119,7 +119,7 @@ extern const VkFxHook vk_fx_hooks[];
 enum { VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL, VK_FX_HOOK_MATL, VK_FX_HOOK_CHAR_SUN,
        VK_FX_HOOK_TONEMAP,
        VK_FX_HOOK_COLOR_GRADE, VK_FX_HOOK_HUD_HIDE, VK_FX_HOOK_SKYCOLOR, VK_FX_HOOK_ENVCOLOR,
-       VK_FX_HOOKS };
+       VK_FX_HOOK_GAMELIGHTS, VK_FX_HOOKS };
 extern const int vk_fx_nhooks;
 
 // The sequential replay's calls: every hook in order at a pass start (vk_exec_pass_begin), the at_flush ones at a

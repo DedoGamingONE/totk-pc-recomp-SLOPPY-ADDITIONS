@@ -20,6 +20,7 @@
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_frame.h"
+#include "vk_gamelights.h"
 #include "vk_pass.h"
 #include "vk_beams.h"
 #include "vk_mblur.h"
@@ -390,6 +391,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             j->scene = S.scene;
             j->depth = S.depth;
             j->obj_id = S.obj_id;
+            j->gamelights = (uint8_t)vk_gamelights_plan(&fr);
             // This frame's shadow cascades and the environment cube when it is fresh (a cube last rendered more than
             // a few frames ago may be freed by now)
             uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);

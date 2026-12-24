@@ -501,7 +501,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_ENVCOLOR] = "Environment color",
     [UI_MENU_VFOG] = "Volumetric fog",
     [UI_MENU_VFOG_DESC] = "Fog that lies over the ground and that light shines into: the sun stands in it in shafts "
-                          "and placed lights glow. The Fog setting is the game's own haze, which stays. 0 turns it "
+                          "and lamps, fires and placed lights glow. The Fog setting is the game's own haze, which stays. 0 turns it "
                           "off.",
     [UI_MENU_VFOG_HEIGHT] = "Fog height",
     [UI_MENU_VFOG_HEIGHT_DESC] = "How far up the fog reaches above the ground the character stands on, in meters. "
@@ -512,6 +512,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_VFOG_SUN] = "Sunlight in the fog",
     [UI_MENU_VFOG_SUN_DESC] = "How strongly the sun and moon light the fog. Higher makes the shafts stand out; 0 "
                               "leaves only the light of the sky.",
+    [UI_MENU_VFOG_LAMPS] = "Lamps in the fog",
+    [UI_MENU_VFOG_LAMPS_DESC] = "How strongly the game's own torches, lanterns and fires glow in the fog. The nearest "
+                                "ones do; 0 turns their glow off.",
     [UI_MENU_VFOG_TINT] = "Fog tint",
     [UI_MENU_VFOG_TINT_DESC] = "How strongly the fog takes the color below. 0 keeps the color of the light around "
                                "it.",
