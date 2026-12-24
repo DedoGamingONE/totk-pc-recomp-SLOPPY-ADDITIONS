@@ -2805,10 +2805,25 @@ static FeedbackCopy *feedback_copy_get(VkExec *ex, const VkTexImage *src) {
     return best;
 }
 
-static uint32_t feedback_snapshot(VkExec *ex, const GfxShader *fs, uint32_t mask) {
-    if (!mask) return 0;
+static int feedback_copy_mode(void) {
     static int on = -1;
     if (on < 0) on = cfg_int("TOTK_FEEDBACK_R32_COPY");
+    return on;
+}
+
+// Whether feedback_snapshot could act on a draw of the current pass: a cheap test before the texture scan. The debug
+// counters cover every pass.
+static int feedback_snapshot_possible(const VkExec *ex) {
+    if (!feedback_copy_mode()) return 0;
+    if (feedback_debug()) return 1;
+    for (uint32_t i = 0; i < ex->pass_ncolor; i++)
+        if (ex->color[i].img && ex->color[i].img->format == VK_FORMAT_R32_SFLOAT) return 1;
+    return 0;
+}
+
+static uint32_t feedback_snapshot(VkExec *ex, const GfxShader *fs, uint32_t mask) {
+    if (!mask) return 0;
+    int on = feedback_copy_mode();
     if (!on) return 0;
     VkPipeState s = ex->pipe;
     s.fs = fs;
@@ -2902,9 +2917,9 @@ static uint32_t feedback_prepare(VkExec *ex, const GfxShader *fs) {
     }
     int mode = vk_ctx()->feedback;
     if (mode == VK_FEEDBACK_OFF || !fs || !ex->in_pass) return 0;
-    // No attachment written since the last barrier and none in the feedback layout: feedback_prepare does nothing and
-    // returns 0, so skip feedback_scan.
-    if (!ex->fb_dirty && !ex->fbl_mask) return 0;
+    // No attachment written since the last barrier and none in the feedback layout: the scan can only matter to the
+    // snapshot, which a draw that reads and writes its own linear depth needs even as the first writer after a barrier.
+    if (!ex->fb_dirty && !ex->fbl_mask && !(snap && feedback_snapshot_possible(ex))) return 0;
     uint32_t m = feedback_scan(ex, fs);
     if (snap) m &= ~feedback_snapshot(ex, fs, m);
     uint32_t d = m & ex->fb_dirty;
