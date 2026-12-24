@@ -355,6 +355,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CAM_LOOK_AT] = "Keep aiming at Link",
     [UI_MENU_CAM_LOOK_AT_DESC] =
         "The free camera turns by itself so Link stays in the middle of the picture, wherever you fly or he goes.",
+    [UI_MENU_CAM_PLAYER_LOOK] = "Look at the camera",
+    [UI_MENU_CAM_PLAYER_LOOK_DESC] =
+        "The player looks at the free camera: with the eyes, or by turning the head as well, and looks ahead again "
+        "when the camera goes behind. The eyes move on characters with movable eyes, such as ZGW's Zelda; Link's own "
+        "eyes are painted on and stay as they are.",
+    [UI_MENU_CAM_PLAYER_LOOK_EYES] = "Eyes",
+    [UI_MENU_CAM_PLAYER_LOOK_HEAD] = "Head and eyes",
     [UI_MENU_CAM_LEVEL] = "Level flight",
     [UI_MENU_CAM_LEVEL_DESC] =
         "Forward and back keep the camera's height even when it looks up or down. The triggers still raise and "
@@ -907,6 +914,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_REALTIME_DESC] = "Steps the game by real time, so a slow frame does not slow the game down.",
     [UI_MENU_GARMENT_MOTION] = "Flowing garments",
     [UI_MENU_GARMENT_MOTION_DESC] = "Loose fabric folds as you move and reacts to wind, rain and water.",
+    [UI_MENU_CLOTH_LOOSE] = "Loose cloth",
+    [UI_MENU_CLOTH_LOOSE_DESC] = "Capes, hoods, scarves and skirts swing more from less movement, much like on Switch 2. At high values cloth can "
+                                 "pass through the body.",
     [UI_MENU_HIGHFPS_FIX] = "High frame rate fixes",
     [UI_MENU_HIGHFPS_FIX_DESC] = "Corrects physics that misbehave above 30 frames per second, and objects that stay see-through or invisible above 60.",
     [UI_MENU_CLIMB_FIX] = "Climbing speed fix",
@@ -1336,6 +1346,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SHORT_POOL32] = "With TOTK_POOL64_PATCH=0 the game keeps all texture memory under "
                                 "4 GiB (3072 MiB with ZGW, 3584 MiB without).",
     [UI_MENU_TP_SHORT_LIMIT] = "This is the most extra texture memory the game can use at this start.",
+    [UI_MENU_TP_SHORT_MEMORY] = "This PC could not spare the rest of Extra texture heap at this start; packs still got all they ask for. Lower the slider, or close other programs and restart.",
+    [UI_MENU_TP_LOW_MEMORY] = "This PC has little memory left for the enabled texture packs. If the game stutters or closes, close other programs or turn a pack off.",
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",

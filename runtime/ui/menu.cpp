@@ -2402,6 +2402,9 @@ static void rows_freecam(void) {
     opt_toggle("TOTK_FREECAM_FOLLOW", UI_MENU_CAM_FOLLOW, UI_MENU_CAM_FOLLOW_DESC);
     opt_toggle("TOTK_FREECAM_LOOK_AT", UI_MENU_CAM_LOOK_AT, UI_MENU_CAM_LOOK_AT_DESC);
     rows_camera_subject();
+    static const UiTextId player_looks[] = {UI_MENU_CAM_SCOPE_OFF, UI_MENU_CAM_PLAYER_LOOK_EYES,
+                                            UI_MENU_CAM_PLAYER_LOOK_HEAD};
+    opt_choice("TOTK_FREECAM_PLAYER_LOOK", UI_MENU_CAM_PLAYER_LOOK, player_looks, 3, UI_MENU_CAM_PLAYER_LOOK_DESC);
     opt_toggle("TOTK_FREECAM_LEVEL_FLIGHT", UI_MENU_CAM_LEVEL, UI_MENU_CAM_LEVEL_DESC);
     opt_toggle("TOTK_FREECAM_WALLS", UI_MENU_CAM_WALLS, UI_MENU_CAM_WALLS_DESC);
     opt_slider("TOTK_FREECAM_SMOOTH", UI_MENU_CAM_SMOOTH, 0, 95, UI_MENU_CAM_SMOOTH_DESC, 5, "%.0f %%");
@@ -4750,6 +4753,10 @@ static void mods_builtin_rows(void) {
     opt_group(UI_MENU_MODS_BUILTIN);
     opt_toggle("TOTK_REALTIME", UI_MENU_REALTIME, UI_MENU_REALTIME_DESC);
     if (rt_game_version == 143) opt_toggle("TOTK_GARMENT_MOTION", UI_MENU_GARMENT_MOTION, UI_MENU_GARMENT_MOTION_DESC);
+    // Loose cloth (runtime/garments.c): the flowing garments drive the same cloth their own way, and a table without the
+    // fixed cloth step (1.1.0) has nothing to loosen
+    if (rt_patch_set("clothstep") >= 0 && !(rt_game_version == 143 && cfg_bool("TOTK_GARMENT_MOTION")))
+        opt_slider("TOTK_CLOTH_LOOSE", UI_MENU_CLOTH_LOOSE, 0, 100, UI_MENU_CLOTH_LOOSE_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_HIGHFPS_FIX", UI_MENU_HIGHFPS_FIX, UI_MENU_HIGHFPS_FIX_DESC);
     opt_toggle("TOTK_CLIMB_FIX", UI_MENU_CLIMB_FIX, UI_MENU_CLIMB_FIX_DESC);
     opt_button("##mods_quickmenu", UI_MENU_MODS_QUICKMENU, UI_MENU_MODS_QUICKMENU_DESC,
@@ -5068,12 +5075,14 @@ static void tab_texpacks(float scale) {
             opt_text_str(line);
         } else if (asked) {
             static const UiTextId reason[] = {UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_SLIDER,
-                                              UI_MENU_TP_SHORT_POOL32, UI_MENU_TP_SHORT_LIMIT};
+                                              UI_MENU_TP_SHORT_POOL32, UI_MENU_TP_SHORT_LIMIT,
+                                              UI_MENU_TP_SHORT_MEMORY};
             snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_SHORT), (unsigned long long)(given >> 10),
                      (unsigned long long)(asked >> 10), (unsigned long long)((asked - given) >> 10));
             opt_text_str(line, true);
-            opt_text(reason[why >= 0 && why < 5 ? why : RES_TEX_BUDGET]);
+            opt_text(reason[why >= 0 && why < 6 ? why : RES_TEX_BUDGET]);
         }
+        if (res_tex_heap_low_memory()) opt_text(UI_MENU_TP_LOW_MEMORY);   // heap_guard.c: packs keep their room
         uint64_t used = 0, peak = 0, size = 0;
         if (heap_meter_tex(&used, &peak, &size)) {
             snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_USE), (unsigned long long)(used >> 20),

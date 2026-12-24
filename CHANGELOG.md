@@ -88,6 +88,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
+  look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
+  head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
+  by default (`freecam_player_look`).
 - **Majora's Mask everywhere (cheat, new):** a switch on the Cheats tab makes monsters act as if you wore Majora's
   Mask. They see you and leave you alone until you hit one, which fights back. Bosses and enemies that ignore the mask
   still attack. Off by default; game 1.2.1 and 1.4.3.
@@ -151,6 +155,9 @@ The latest setup includes the features below. Each dated entry records what chan
   ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
   much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
   the start, so you can see whether you need a larger **Extra texture heap**.
+- **Extra texture heap no longer asks for more than your PC has:** at 16384 MiB the game reserves about 29 GB, which could
+  stop it at start on a PC with less memory. It now lowers the extra to what the PC can spare and says so under
+  *F1 › Mods › Texture packs*. What a texture pack needs is never cut. Turn it off with `tex_heap_guard = 0`.
 - **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
   hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
   stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.
@@ -186,6 +193,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Loose cloth:** a slider under *F1 › Mods › Installed mods* that makes capes, hoods, scarves and skirts swing more from less
+  movement, much like in the Switch 2 version. It works on both game versions and with ZGW's outfits; hair and ZGW's
+  body physics stay as they are. At high values cloth can pass through the body. Off by default (`cloth_loose`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 - **Actor watcher:** a new page, *F1 › Game › Actors*, lists everything the game has loaded around Link, with distance,
   type and health. Search and sort it, follow one actor on the screen, and freeze, hide, move or delete it. Off by
