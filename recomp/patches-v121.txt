@@ -1880,3 +1880,6 @@ site photolook main 80f2c a941a009 @call:main+472bd70 a941a009   # ldp x9, x8, [
 set armor_effects TOTK_ARMOR_EFFECTS_SITES 1
 site armor_effects main 1b0eb10 a9097fff @call:main+472bd80 a9097fff   # list: stp xzr, xzr, [sp, #0x90]
 site armor_effects main 1b0dbf8 f9435e61 @call:main+472bd90 f9435e61   # frame: ldr x1, [x19, #0x6b8]
+
+# No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
+hook none

@@ -371,7 +371,7 @@ void coop_menus_held(Cpu *c) {
 
 static void go_to(Cpu *c, uint64_t function) {
     c->pc = function;
-    rt_dispatch(c);
+    rt_dispatch(CPUB(c));
 }
 
 // R held in the material list means "throw it" to Link, who would take up each material the cursor passes while it is still
