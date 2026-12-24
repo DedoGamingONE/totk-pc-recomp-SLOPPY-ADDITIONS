@@ -93,10 +93,11 @@ site bounce main 562a64 bd402920 bd402920 bd403921 1e210800   # ldr s0, [x9, #0x
 # (ratio below 1 / 2.1), where a fade stops and its object stays translucent or invisible until a slower frame moves
 # it on. Each site floors the increment at 1 without the flags: clz is 32 only for 0, so increment += clz >> 5. The
 # scratch register is one the next instruction writes (w10 at 0x0a7ac4: ldrb w10; w11 at the pre-actor sites: add
-# w11), or at 0x95dd24 a temporary the function no longer reads (add, strb, return).
+# w11), or at 0x95dd24 and 0x5a5dfc a temporary the function no longer reads (every path from there writes w10 first).
 set fade     TOTK_HIGHFPS_FIX    1
 site fade main 0a7ac4 1e380008 1e380008 5ac0110a 53057d4a 0b0a0108   # fcvtzs w8, s0; clz w10, w8; lsr w10, w10, #5; add w8, w8, w10
 site fade main 95dd24 1e380008 1e380008 5ac0110a 53057d4a 0b0a0108   # the same, second mesh fade
+site fade main 5a5dfc 1e380008 1e380008 5ac0110a 53057d4a 0b0a0108   # the same, fade of placed objects in the thread that updates their distances
 site fade main 6155e4 1e38000a 1e38000a 5ac0114b 53057d6b 0b0b014a   # fcvtzs w10, s0; clz w11, w10; lsr w11, w11, #5; add w10, w10, w11
 site fade main 615660 1e38000a 1e38000a 5ac0114b 53057d6b 0b0b014a   # the same, second pre-actor fade path
 

@@ -155,6 +155,7 @@ struct EditorState {
     char active_id[64];
     char text[140];  // the longest entry: one of the spawner's custom values, a name and a value of 63 characters each
     int cancel_frame;
+    int drawn_frame;   // when its row was last drawn: a page left while typing ends the entry (opt_entry_active)
 };
 
 struct UiState {
@@ -241,6 +242,7 @@ static struct {
     ImVec2 pop_at;         // where the choice list opens
     bool pop_new;
     float desc_h;
+    int typable_frame;     // when a row that takes a typed value last had the cursor
 } g_host;
 
 // True when the rule leaves this row out: nothing is drawn, and what was set aside for the row is dropped with it.
@@ -305,6 +307,7 @@ void opt_focus_first(void) {
 }
 
 void opt_focus_restore(void) {
+    g_ui.editor.active_id[0] = 0;   // an entry the menu was closed on
     if (g_ui.last_focused_key[0]) opt_focus_key(g_ui.last_focused_key);
     else opt_focus_first();
 }
@@ -348,6 +351,7 @@ bool opt_list_open(void) {
 }
 
 bool opt_entry_active(void) {
+    if (g_ui.editor.active_id[0] && ImGui::GetFrameCount() - g_ui.editor.drawn_frame > 1) g_ui.editor.active_id[0] = 0;
     return g_ui.editor.active_id[0] != 0 || g_ui.editor.cancel_frame == ImGui::GetFrameCount();
 }
 
@@ -525,6 +529,7 @@ static char poll_typed_char(const char *allowed_extra) {
     } symbols[] = {
         {ImGuiKey_Period, '.'},
         {ImGuiKey_KeypadDecimal, '.'},
+        {ImGuiKey_Comma, '.'},   // the decimal sign of many keyboards
         {ImGuiKey_Minus, '-'},
         {ImGuiKey_KeypadSubtract, '-'},
         {ImGuiKey_X, 'x'},
@@ -543,7 +548,10 @@ static char poll_typed_char(const char *allowed_extra) {
 }
 
 static int draw_editable_row(const char *id, const char *label, const char *desc, const RowDisplay &idle_disp,
-                             const char *allowed_extra, bool pad_opens_edit, char *out, size_t cap) {
+                             const char *allowed_extra, bool pad_opens_edit, char *out, size_t cap,
+                             const char *range = nullptr) {
+    // The index run (opt_capture) draws no row: whether this one has the cursor, and what was typed, is not its to read.
+    if (g_cap.fn) return draw_option_row(id, label, desc, idle_disp, false);
     if (host_skips(id)) return ROW_ACT_NONE;
     bool locked = g_ui.disable_pending || cfg_from_env(id) != 0;
     bool editing = g_ui.editor.active_id[0] != 0 && !strcmp(g_ui.editor.active_id, id);
@@ -554,31 +562,40 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
 
     if (!editing) {
         int act = draw_option_row(id, label, desc, idle_disp, false);
-        char ch = (!locked && !g_ui.drawer.open && ImGui::IsItemFocused()) ? poll_typed_char(allowed_extra) : 0;
-        if (ch == 'x' || ch == 'X' || ch == 'y' || ch == 'h') ch = 0;   // the menu's own keys
+        const bool here = !locked && !g_ui.drawer.open && ImGui::IsItemFocused();
+        if (here) g_host.typable_frame = ImGui::GetFrameCount();
+        char ch = here ? poll_typed_char(allowed_extra) : 0;
+        if (ch && strchr("xXyYhHqQeE", ch)) ch = 0;   // the menu's own keys
         if (ch == ' ') ch = 0;   // Space is also the keyboard's press: it starts typing without a leading space
         bool open_now = ch != 0 || (act == ROW_ACT_PRESS &&
                                     (pad_opens_edit || !ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)));
         if (!open_now) return act;
         snprintf(g_ui.editor.active_id, sizeof g_ui.editor.active_id, "%s", id);
+        g_ui.editor.drawn_frame = ImGui::GetFrameCount();
         g_ui.editor.text[0] = ch;
         g_ui.editor.text[1] = 0;
         return ROW_ACT_NONE;
     }
 
+    g_ui.editor.drawn_frame = ImGui::GetFrameCount();
     char cursor_val[sizeof g_ui.editor.text + 2];
     snprintf(cursor_val, sizeof cursor_val, "%s_", g_ui.editor.text);
     bool takes_name = strstr(allowed_extra, OPT_ACCEPT_NAME) != nullptr;
-    RowDisplay edit_disp = {cursor_val, false, false, menu_text(takes_name ? UI_MENU_ENTRY_NAME_HINT : UI_MENU_ENTRY_HINT)};
+    char hint[256];
+    snprintf(hint, sizeof hint, range ? "%s (%s)" : "%s",
+             menu_text(takes_name ? UI_MENU_ENTRY_NAME_HINT : UI_MENU_ENTRY_HINT), range);
+    RowDisplay edit_disp = {cursor_val, false, false, hint};
     int act = draw_option_row(id, label, desc, edit_disp, false);
 
-    if (!ImGui::IsItemFocused() && !ImGui::IsItemHovered()) {
-        g_ui.editor.active_id[0] = 0;
-        return ROW_ACT_NONE;
-    }
+    // Before the focus check: the library takes Esc as leaving the row, so the row has lost the cursor by now.
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
         g_ui.editor.active_id[0] = 0;
         g_ui.editor.cancel_frame = ImGui::GetFrameCount();
+        opt_focus_key(id);
+        return ROW_ACT_NONE;
+    }
+    if (!ImGui::IsItemFocused() && !ImGui::IsItemHovered()) {
+        g_ui.editor.active_id[0] = 0;
         return ROW_ACT_NONE;
     }
 
@@ -784,7 +801,11 @@ bool opt_number_entry(const char *id, const char *key, UiTextId label, UiTextId 
     if (cur < lo) snprintf(shown, sizeof shown, "-");
     else snprintf(shown, sizeof shown, fmt, cur);
     RowDisplay disp = {shown, false, true, nullptr};
-    int act = draw_editable_row(id, menu_text(label), menu_text(desc), disp, "", true, typed, sizeof typed);
+    char range[72], from[32], to[32];
+    snprintf(from, sizeof from, fmt, lo);
+    snprintf(to, sizeof to, fmt, hi);
+    snprintf(range, sizeof range, "%s .. %s", from, to);
+    int act = draw_editable_row(id, menu_text(label), menu_text(desc), disp, "", true, typed, sizeof typed, range);
     int val;
     if (act == ROW_ACT_COMMIT) val = atoi(typed);
     else if (act == ROW_ACT_PREV || act == ROW_ACT_NEXT) val = (cur < lo ? lo : cur) + act * (g_ui.repeat_fast ? 10 : 1);
@@ -832,8 +853,10 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
     disp.frac = (float)((cur_val - lo) / (hi - lo));
 
     char typed[24];
+    char range[64];
+    snprintf(range, sizeof range, "%g .. %g", lo, hi);
     int act = draw_editable_row(key, menu_text(label), menu_text(desc), disp, lo < 0.0f ? ".-" : ".", false, typed,
-                                sizeof typed);
+                                sizeof typed, range);
     if (act == ROW_ACT_NONE) return false;
 
     double next_val;
@@ -875,7 +898,9 @@ bool opt_slider_text(const char *id, const char *label, float *val, float def_va
     disp.frac = (float)((cur_val - lo) / (hi - lo));
 
     char typed[24];
-    int act = draw_editable_row(id, label, desc, disp, lo < 0.0f ? ".-" : ".", false, typed, sizeof typed);
+    char range[64];
+    snprintf(range, sizeof range, "%g .. %g", lo, hi);
+    int act = draw_editable_row(id, label, desc, disp, lo < 0.0f ? ".-" : ".", false, typed, sizeof typed, range);
     if (act == ROW_ACT_NONE) return false;
 
     double next_val;
@@ -1265,6 +1290,11 @@ static int draw_host_row(const char *key, const char *label, const char *desc, c
         const float room = (right - left) * 0.62f, rest = right - left - ImGui::CalcTextSize(label).x - 20.0f * u;
         const float vw = fminf(ImGui::CalcTextSize(disp.value).x, fmaxf(room, rest));
         const ImU32 vcol = locked ? off : lit || changed ? fg : quiet;
+        if (typing && !strcmp(g_ui.editor.active_id, key)) {   // the box the value is typed into
+            const ImVec2 a(right - fmaxf(vw, 72.0f * u) - 8.0f * u, pos.y + 5.0f * u), b(right + 8.0f * u, br.y - 5.0f * u);
+            dl->AddRectFilled(a, b, ImGui::GetColorU32(st.Colors[ImGuiCol_WindowBg]), 4.0f * u);
+            dl->AddRect(a, b, fg, 4.0f * u, 0, 1.5f * u);
+        }
         draw_fitted_label(dl, font, fs, right - vw, ty, right + 1.0f, vcol, disp.value);
         right -= vw;
         if (arrows && live) {
@@ -1391,6 +1421,8 @@ void opt_host_choices(void) {
     }
     ImGui::PopStyleVar(2);
 }
+
+bool opt_host_typable(void) { return ImGui::GetFrameCount() - g_host.typable_frame <= 1 && !opt_entry_active(); }
 
 void opt_host_current(const char **name, const char **value) {
     *name = g_ui.desc_visible.title;

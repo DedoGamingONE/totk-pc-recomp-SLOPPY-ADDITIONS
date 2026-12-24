@@ -73,12 +73,14 @@ typedef struct { uint32_t volume, pad; uint64_t file_id, size, write_time, creat
 // sized: a file the port generates that may outgrow the game's resource size entries (sky biomes' Bootup pack):
 // restbl_overlay sizes it, and its pack's members, like a mod's (sized_like_mod).
 typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed, sized; } Overlay;
-// A player mod's prio: a multiple of 4 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
+// A player mod's prio: a multiple of 64 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
 // is the files two enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every
 // archive's own copy and lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never
-// a player mod's. Two above a mod's is its mod patch (mods.c): it beats the mod's own files and the merged ones and
-// loses to the next mod up.
-#define MOD_PRIO(n, k) (2 + 4 * ((n) - (k)))
+// a player mod's. Two above a mod's is its lowest mod patch (mods.c), and each further patch two more: they beat the
+// mod's own files and the merged ones and lose to the next mod up.
+#define MOD_STEP 64
+#define MOD_PRIO(n, k) (2 + MOD_STEP * ((n) - (k)))
+_Static_assert(2 * MOD_PATCHES_MAX < MOD_STEP, "a mod's patches stay below the next mod");
 #define SHARED_PRIO(prio) ((prio) > 1 && ((prio) & 1))
 
 static uint8_t *index_bytes;
@@ -550,6 +552,16 @@ static const char *owner_name(const Overlay *o) {
     return o->mod ? mods_at(o->mod - 1)->name : o->prio ? "romfs_mods" : "the port's patches";
 }
 
+static int mod_prio(int n, int k);
+
+// The mod patch an overlay comes from, NULL for a mod's own file, a merged one or no mod's.
+static ModPatch *overlay_patch(const Overlay *o) {
+    if (!o->mod || (o->prio & 1)) return NULL;
+    ModInfo *m = mods_at(o->mod - 1);
+    int p = (o->prio - mod_prio(mods_count(), o->mod - 1)) / 2 - 1;
+    return p >= 0 && p < m->patch_count ? &m->patches[p] : NULL;
+}
+
 // One overlay per path: the highest prio serves it; the others are dropped and counted on their mod, and a file one
 // mod takes from another goes into the conflict table (mods_conflict).
 static void overlay_contest(void) {
@@ -559,10 +571,15 @@ static void overlay_contest(void) {
     for (size_t k = 0; k < noverlay; k++) {
         Overlay *o = &overlays[k], *w = kept ? &overlays[kept - 1] : NULL;
         if (w && w->index == o->index && (o->index != ADDED || !strcmp(w->name, o->name))) {
-            if (o->mod && SHARED_PRIO(w->prio)) {
+            ModPatch *op = overlay_patch(o), *wp = overlay_patch(w);
+            if (op && w->mod == o->mod) {   // two patches of one mod: the higher serves its whole file
+                op->lost++;
+                rt_log("mods: %s: patches %s and %s both change %s; %s's is used", mods_at(o->mod - 1)->name, wp->id, op->id,
+                       o->name, wp->id);
+            } else if (o->mod && SHARED_PRIO(w->prio)) {
                 mods_at(o->mod - 1)->merged++;   // served merged with the other archives that write it: no conflict
-            } else if (o->mod && w->mod == o->mod && w->prio == o->prio + 2) {
-                mods_at(o->mod - 1)->patched++;   // its mod patch serves this file in its place
+            } else if (wp && w->mod == o->mod) {
+                // the mod's own file, or the merged one: its mod patch serves it, no conflict
             } else if (o->mod) {
                 ModInfo *m = mods_at(o->mod - 1);
                 m->overridden++;
@@ -578,6 +595,8 @@ static void overlay_contest(void) {
             if (o->index == ADDED) mods_at(o->mod - 1)->added++;
             else mods_at(o->mod - 1)->replaced++;
         }
+        ModPatch *p = overlay_patch(o);
+        if (p) p->served++;
         overlays[kept++] = *o;
     }
     noverlay = kept;
@@ -595,7 +614,7 @@ static void overlay_contest(void) {
 static int is_texpack(int k) { return mods_at(k)->texture_grow_kib != 0; }
 
 // A player mod's prio (MOD_PRIO), every other mod above every texture pack.
-static int mod_prio(int n, int k) { return MOD_PRIO(n, k) + (is_texpack(k) ? 0 : 4 * n); }
+static int mod_prio(int n, int k) { return MOD_PRIO(n, k) + (is_texpack(k) ? 0 : MOD_STEP * n); }
 
 // The texture name of a TexToGo file into out (its path without ".txtg" and a ".<n>" part number); 0 when rel is
 // no TexToGo texture.
@@ -693,11 +712,11 @@ static void mods_overlay_init(void) {
         // The files two enabled archives write differently, merged from all of them (build-cache/mods-merged/romfs),
         // walked under the topmost archive so layout_overlay, overlay_clash and the counts keep a ModInfo owner.
         if (k == owner && merged[0]) mod_walk(k, mod_prio(n, k) + 1, merged, "");
-        // Its mod patch, served as the mod's own files one step above them (the mod's counts and conflicts take it);
-        // one made for cel shading off waits while cel shading was on at start (mods.c, patch_idle).
-        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && m->patch_state == MOD_PATCH_ON &&
-            !m->patch_idle)
-            mod_walk(k, mod_prio(n, k) + 2, m->patch, "");
+        // Its mod patches, served as the mod's own files one step above them (the mod's counts and conflicts take them);
+        // one made for cel shading off waits while cel shading was on at start (mods.c, ModPatch.idle).
+        for (int p = 0; m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && p < m->patch_count; p++)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle)
+                mod_walk(k, mod_prio(n, k) + 2 * (p + 1), m->patches[p].romfs, "");
     }
     texpack_yield(first);
     free(folded);
@@ -712,8 +731,10 @@ static void mods_overlay_log(void) {
         rt_log("mods: %s: %u files served (%u replaced, %u added), %u merged with other archives, %u overridden, %u for "
                "another game version", m->name, m->replaced + m->added, m->replaced, m->added, m->merged, m->overridden,
                m->other_version);
-        if (m->patch_state == MOD_PATCH_ON && !m->patch_idle)
-            rt_log("mods: %s: its patch %s serves %u of its files", m->name, m->patch_id, m->patched);
+        for (int p = 0; p < m->patch_count; p++)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle)
+                rt_log("mods: %s: its patch %s serves %u files, %u more left to its other patches", m->name,
+                       m->patches[p].id, m->patches[p].served, m->patches[p].lost);
     }
     mods_conflicts_log(MOD_PART_FILES);
 }
