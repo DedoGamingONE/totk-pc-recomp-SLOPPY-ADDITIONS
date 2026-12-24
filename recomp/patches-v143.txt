@@ -1392,7 +1392,8 @@ site lightning main 62b51c bd4ccd01 bd4ccd01 f001a52a f943e54a f940654a bd403942
 set move_speed TOTK_MOVE_SPEED_SITES 0
 site move_speed main 47f4c0 d10183ff @call:main+3adf700 d10183ff   # the animation speed function's first instruction: what is Link doing
 site move_speed main 47f57c 1e204100 94d98065   # fmov s0, s8 -> bl page+0x710: its result
-site move_speed main 1cfcfe0 f9400929 @call:main+3adf720 f9400929   # the swim dash's factor, s8
+site move_speed main 1cfcfe0 f9400929 @call:main+3adf720 f9400929   # the swimming speed's factor, s8
+site move_speed main 2412b90 aa1403e0 @call:main+3adf770 aa1403e0   # the swim dash's motion of this step, at sp+0x18
 site move_speed main 23f9f94 1e204161 @call:main+3adf730 1e204161   # the glider's target speed and its two rates, s0 to s2
 site move_speed main 23f9fbc 1e212000 @call:main+3adf760 1e212000   # the cap of the glider's speed, s1
 set stamina_cost TOTK_STAMINA_COST_SITES 0

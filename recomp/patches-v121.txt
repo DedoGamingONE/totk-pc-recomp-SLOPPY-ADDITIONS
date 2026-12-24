@@ -1319,7 +1319,8 @@ site freecam main cb42ac f9400e68 94e9df29   # ldr x8, [x19, #0x18] -> bl page+0
 set move_speed TOTK_MOVE_SPEED_SITES 0
 site move_speed main 65afb0 d10183ff @call:main+472b700 d10183ff   # the animation speed function's first instruction: what is Link doing
 site move_speed main 65b084 4ea81d00 950341a3   # mov v0.16b, v8.16b -> bl page+0x710: its result
-site move_speed main 171e910 f9400929 @call:main+472b720 f9400929   # the swim dash's factor, s8
+site move_speed main 171e910 f9400929 @call:main+472b720 f9400929   # the swimming speed's factor, s8
+site move_speed main 1d87224 aa1403e0 @call:main+472b770 aa1403e0   # the swim dash's motion of this step, at sp+0x18
 site move_speed main 1d6ede0 4eab1d61 @call:main+472b730 4eab1d61   # the glider's target speed and its two rates, s0 to s2
 site move_speed main 1d6ee08 1e212000 @call:main+472b760 1e212000   # the cap of the glider's speed, s1
 set stamina_cost TOTK_STAMINA_COST_SITES 0

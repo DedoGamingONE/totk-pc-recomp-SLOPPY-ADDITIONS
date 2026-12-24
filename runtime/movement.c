@@ -5,11 +5,13 @@
 //   Link walks, runs, climbs and swims by his animations' root motion, and one function (1.2.1 main+0x65afb0, 1.4.3
 //   main+0x47f4c0; he is its only caller's actor) works out how fast those play each step: food, armour, rain and gloom
 //   all end in its result s8. ENTER, on its first instruction, notes what Link is doing; SPEED, where it returns s8,
-//   multiplies it by the slider of that. The swim dash moves him by a factor of its own (main+0x171e8c0 /
-//   main+0x1cfcf90, SWIM_DASH). The glider speeds up and slows down towards a target from the speed it has: GLIDER, in
-//   ExecutePlayerParasailGlide (main+0x1d6ede0 / main+0x23f9f94), multiplies that target and both rates, and GLIDER_CAP
-//   (main+0x1d6ee08 / main+0x23f9fbc) the limit after them, so it flies as the game's own does, only faster. (Its result
-//   multiplied would come back as the next step's speed and grow.)
+//   multiplies it by the slider of that. Swimming moves him by a factor of its own (main+0x171e910 / main+0x1cfcfe0,
+//   SWIM). The swim dash is one animation played once: played faster it carries him as far in less time. So it keeps
+//   the game's rate, and SWIM_DASH, in ExecutePlayerSwimDash (main+0x1d87224 / main+0x2412b90), multiplies the way it
+//   carries him in a step, which the game makes his speed. The glider speeds up and slows down towards a target from
+//   the speed it has: GLIDER, in ExecutePlayerParasailGlide (main+0x1d6ede0 / main+0x23f9f94), multiplies that target
+//   and both rates, and GLIDER_CAP (main+0x1d6ee08 / main+0x23f9fbc) the limit after them, so it flies as the game's
+//   own does, only faster. (Its result multiplied would come back as the next step's speed and grow.)
 //
 // Stamina (TOTK_STAMINA_DRAIN, TOTK_STAMINA_RECOVERY, TOTK_STAMINA_FREE_SPRINT, _GLIDE, _CLIMB, _SWIM; patch set
 // stamina_cost)
@@ -96,6 +98,7 @@ enum { VERB_DASH_UP = 0x45, VERB_CLIMB = 0x46, VERB_LADDER = 0x47,
        VERB_PARASAIL = 0x5e, VERB_SWIM = 0x61 };
 
 static _Thread_local int going;   // what Link does in the speed function that runs now
+static int dash_steps;            // over 0 while he does a swim dash
 static int last_verb = -1, last_going = -1;
 static int glide_brake;           // the glider slider went down during this glide (host_glider)
 
@@ -209,9 +212,20 @@ static void host_enter(Cpu *c) {
     }
 }
 
-static void host_speed(Cpu *c) { setf(c, 0, getf(c, 8) * g.speed[going]); }   // the original mov s0, s8
+static void host_speed(Cpu *c) {   // the original mov s0, s8
+    float k = g.speed[going];
+    if (dash_steps > 0 && dash_steps--) k = going == GO_SWIM ? 1 : k;   // host_swim_dash has it
+    setf(c, 0, getf(c, 8) * k);
+}
 
-static void host_swim_dash(Cpu *c) { setf(c, 8, getf(c, 8) * g.speed[GO_SWIM]); }
+// The way the dash's animation carries him in this step, a vector at sp+0x18 of ExecutePlayerSwimDash
+static void host_swim_dash(Cpu *c) {
+    volatile float *move = (volatile float *)(uintptr_t)(c->sp + 0x18);
+    dash_steps = 2;
+    for (int i = 0; i < 3; i++) move[i] *= g.speed[GO_SWIM];
+}
+
+static void host_swim(Cpu *c) { setf(c, 8, getf(c, 8) * g.speed[GO_SWIM]); }
 
 // s0 the speed the glider goes for, s11 how fast it gets there, s2 how slowly it loses what is above it. The rate it
 // loses speed at is a tenth of the other, so a slider turned down would take most of a minute: then it brakes instead.
@@ -283,7 +297,8 @@ static void host_recover(Cpu *c) {
 }
 
 HOST_FN(700, host_enter)
-HOST_FN(720, host_swim_dash)
+HOST_FN(720, host_swim)
+HOST_FN(770, host_swim_dash)
 HOST_FN(730, host_glider)
 HOST_FN(760, host_glider_cap)
 HOST_FN(740, host_cost)
