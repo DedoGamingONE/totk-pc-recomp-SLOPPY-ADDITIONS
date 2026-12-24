@@ -178,6 +178,12 @@ static void script_load(void) {
             e.stick = 9, e.hold = 1;
             snprintf(e.text, sizeof e.text, "SPAWN %s", rest);
             e.text[strcspn(e.text, "\r\n")] = 0;
+        } else if (!strcmp(name, "SET")) {   // SET <setting> <value>: a live setting, for two states of one view in one run
+            char key[64], val[96];
+            if (sscanf(line + off, "%63s %95s", key, val) != 2) { rt_log("input: script line %d: SET needs a setting and a value", ln); continue; }
+            for (char *p = key; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32);
+            e.stick = 10, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "SET TOTK_%s %s", key, val);
         } else if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
@@ -246,6 +252,11 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         else if (e->stick == 8) freecam_place(e->v, e->v + 3);
         else if (e->stick == 9) {
             if (!spawner_command(e->text + 6)) rt_log("input: script: the spawner refused %s", e->text + 6);
+        } else if (e->stick == 10) {
+            char key[80];
+            const char *v = strrchr(e->text, ' ');
+            snprintf(key, sizeof key, "%.*s", (int)(v - e->text - 4), e->text + 4);
+            cfg_set(key, v + 1);
         } else if (e->stick >= 5) quicksave_request(e->stick == 6);
         else if (e->stick == 4) script_wheel += e->x;
         else if (e->stick == 3) {
