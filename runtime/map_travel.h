@@ -13,6 +13,9 @@ void map_travel_place(const float to[3]);
 // The first solid face between two points, as Link's body would meet it. 0 for none. Only on the thread that reads the
 // pad, with its Cpu (ov_input.c npad_states).
 int map_travel_ray(struct Cpu *c, const float from[3], const float to[3], float hit[3]);
+// The same with the face's normal, which always points back at the ray. Also on the thread that steps the camera
+// (freecam.c freecam_hook), where the game casts its own camera's rays.
+int map_travel_ray_face(struct Cpu *c, const float from[3], const float to[3], float hit[3], float normal[3]);
 
 #ifdef __cplusplus
 }

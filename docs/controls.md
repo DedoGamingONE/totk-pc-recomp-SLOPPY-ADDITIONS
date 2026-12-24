@@ -173,11 +173,29 @@ More hotkeys work in flight. On a gamepad hold both triggers and press the butto
 | top face button | P | plays the path, or stops it where it is | `freecam_path_play_pad`, `freecam_path_play_key` |
 | D-pad right | V | goes to the next saved view | `freecam_view_next_pad`, `freecam_view_next_key` |
 | D-pad down | B | saves the view in the first empty slot, never over another one | `freecam_view_save_pad`, `freecam_view_save_key` |
+| D-pad left | L | locks on to the character in the middle of the picture, or goes back to Link | `freecam_lock_pad`, `freecam_lock_key` |
+| right stick click | O | starts recording the flight, or ends it | `freecam_flight_rec_pad`, `freecam_flight_rec_key` |
+| left stick click | I | plays the recorded flight, or stops it where it is | `freecam_flight_play_pad`, `freecam_flight_play_key` |
 
 The undo key also works with the free camera off, for the moment right after a teleport; *Undo teleport* on the Free
 camera page does the same. Each teleport can be undone once, until Link travels or a place loads. An undo while he
 falls is safe: he takes no fall damage for the three seconds after it. After a long way
 back he may bob up and down for a few seconds until the ground there has loaded. All are on the Keybinds tab and live; `none` turns one off.
+
+*Lock on to a character* works on people, enemies, horses and other animals (not fish or insects) up to 150 m away that no wall hides, near the
+middle of the picture. Follow, aim, orbit, dolly zoom and automatic focus then work on that character; with follow and
+orbit off, the camera aims at it. *Aim height* moves the point it aims at. The lock ends when the character leaves the
+world or the free camera switches off.
+
+*Stop at walls and ground* (`freecam_walls`, off by default) uses the game's own collision, which exists only around
+Link: far away from him the camera still flies through everything. Water never stops it. Paths, saved views and recorded
+flights ignore it.
+
+A recorded flight (`freecam-flight.txt` next to `totk.exe`, one pose a line: seconds, x, y, z, yaw, pitch, roll, zoom)
+lasts up to five minutes and stays until you record the next one. It plays at the same place in the world, whatever
+follow, aim or orbit say. *Smooth the replay* evens it out without changing the recording. Runs of the input script
+steer all of this with `PATH lock`, `PATH record 1`, `PATH replay 1`, `PATH walls 1`, `PATH smooth 0.5` and
+`PATH status`, which logs the pose.
 
 Camera paths are edited on *F1 › Camera › Camera paths*. Each keyframe can have its own time to the next one and its own
 movement; without them the length of the whole path and *Even speed* decide, as before. Once one keyframe has either,

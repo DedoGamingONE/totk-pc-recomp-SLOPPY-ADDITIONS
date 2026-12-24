@@ -134,6 +134,16 @@ The latest setup includes the features below. Each dated entry records what chan
   and play one stretch or from any keyframe on. Pause, go to any second, and hold the last frame at the end. Move and
   turn a whole path about its root point, bring a saved one to where you stand, and keep the camera on that point or on
   Link. A line in the world and a time bar show the path; both start off. Your saved paths load and play as before.
+- **Lock the free camera on to anyone:** point it at a person, enemy, animal or horse and press D-pad left with both
+  triggers held, or `L`. Follow, aim, orbit, dolly zoom and automatic focus then work on that character instead of Link,
+  and *Aim height* picks the head or the feet. Press it again to go back to Link.
+- **Record and replay a free camera flight:** both triggers and the right stick's click, or `O`, record what you fly, up
+  to five minutes; the left stick's click, or `I`, plays it again. *Smooth the replay* evens out shaky steering. The
+  last flight is kept in `freecam-flight.txt` (*F1 › Camera › Camera paths*).
+- **A free camera that stops at walls:** turn on *Stop at walls and ground* and the camera slides along them instead of
+  flying through. It works around Link, where the game has its collision loaded. Off by default (`freecam_walls`).
+- **Flight readout:** speed, field of view, tilt, height and distance to Link or your subject in the corner while you
+  fly, never in a screenshot. Off by default (`freecam_readout`).
 - **Actors on a path:** let the actor you spawned last, Link, or the creature in the middle of the picture travel along a
   camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. Up to
   eight at once (*F1 › Camera › Camera paths › Actors on a path*).

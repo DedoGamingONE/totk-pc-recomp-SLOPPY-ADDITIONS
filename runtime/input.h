@@ -190,6 +190,22 @@ int  freecam_view_save(int slot);       // the flying or locked camera's pose; 0
 int  freecam_view_go(int slot);         // the camera there, switched on when off; 0 for an empty slot
 int  freecam_view_next(void);           // the next saved view; its slot, -1 with none saved
 int  freecam_view_save_free(void);      // saves into the first empty slot; the slot, -1 with none empty or a failed write
+// Who the camera follows, aims at, orbits and focuses on besides Link, a recorded flight and the readout (freecam_more.inc)
+struct Cpu;
+int  freecam_subject_toggle(void);       // while flying: lock on to the character in the middle, or back to Link
+int  freecam_subject_locked(void);
+void freecam_subject_guest(struct Cpu *c);   // once per game pad read (ov_input.c npad_states)
+int  freecam_flight_record(int on);      // 0 when the free camera is off
+int  freecam_flight_play(int on);        // 0 when there is no flight
+typedef struct { int recording, playing; double at, seconds; } FreecamFlightInfo;   // seconds 0: none recorded
+void freecam_flight_info(FreecamFlightInfo *out);
+typedef struct {
+    FreecamTelemetry tm;
+    int has_subject;
+    double distance;        // metres to the subject
+    char subject[96];       // its name, "" for Link
+} FreecamReadout;
+void freecam_readout(FreecamReadout *out);   // tm.started 0: the free camera is off
 float freecam_link_depth(void);         // metres to Link along the free camera's view; 0 when that cannot be told
 // How far the open gamepad's left (pct[0]) and right (pct[1]) sticks are from the centre now, in percent of full
 // deflection, before the dead zone: the menu shows it on the dead zone rows, so a drifting stick's resting value can be

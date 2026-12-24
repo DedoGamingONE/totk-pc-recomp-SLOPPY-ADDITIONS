@@ -438,6 +438,7 @@ double frame_step_now_s(void);                             // the step the game 
 uint64_t frame_step_ticks(void);                           // game time since the first present in 60 Hz ticks (input scripts)
 int frame_step_player_pos(float xyz[3]);
 void menu_toast_value(int text, double value, int ms);           // the same with a printf format taking value (menu.cpp)
+void menu_toast_name(int text, const char *name, int ms);           // the same with a printf format taking name (menu.cpp)
 void menu_toast(int text, int ms);                             // a short ui_text line at the top of the picture (menu.cpp)                   // live Player actor position (1.1.0 / 1.2.1 / 1.4.3)
 // In-launch A/B measurement: TOTK_AB=<seconds> splits the world clock (frame_step_world_us) into blocks of that much
 // game time in the order A B B A (repeated), or B A A B with TOTK_AB_ORDER=baab; rt_ab() is 1 in the B blocks, 0 in A

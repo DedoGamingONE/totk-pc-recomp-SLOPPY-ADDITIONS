@@ -1654,6 +1654,69 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_FREECAM_VIEW_NONE] = "No saved views yet",
     [UI_FREECAM_VIEW_KEPT] = "Saved as view %.0f",
     [UI_FREECAM_VIEW_FULL] = "All five views are in use. Replace one on the Free camera page.",
+    [UI_MENU_FREECAM_LOCK_PAD] = "Lock on to a character combo",
+    [UI_MENU_FREECAM_LOCK_PAD_DESC] = "While the free camera flies: locks on to the character in the middle of the picture, as Lock "
+        "on to a character does. Press it again to go back to Link. Default: both triggers held and "
+        "D-pad left pressed.",
+    [UI_MENU_FREECAM_LOCK_KEY] = "Lock on to a character key",
+    [UI_MENU_FREECAM_LOCK_KEY_DESC] = "A key that does the same while the free camera flies. L by default.",
+    [UI_MENU_FREECAM_FLIGHT_REC_PAD] = "Record flight combo",
+    [UI_MENU_FREECAM_FLIGHT_REC_PAD_DESC] = "While the free camera flies: starts recording the flight, and ends it when pressed again. "
+        "Default: both triggers held and the right stick clicked.",
+    [UI_MENU_FREECAM_FLIGHT_REC_KEY] = "Record flight key",
+    [UI_MENU_FREECAM_FLIGHT_REC_KEY_DESC] = "A key that does the same while the free camera flies. O by default.",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_PAD] = "Replay flight combo",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_PAD_DESC] = "While the free camera flies: plays the recorded flight, or stops it where it is. Default: both "
+        "triggers held and the left stick clicked.",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_KEY] = "Replay flight key",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_KEY_DESC] = "A key that does the same while the free camera flies. I by default.",
+    [UI_MENU_CAM_LOCK] = "Lock on to a character",
+    [UI_MENU_CAM_LOCK_DESC] = "Point the free camera at a person, enemy, animal or horse and press this. Follow, aim, orbit, "
+        "dolly zoom and automatic focus then work on that character instead of Link; with follow and "
+        "orbit off, the camera aims at it. Press it again to go back to Link. It ends when the "
+        "character is gone or the free camera switches off.",
+    [UI_MENU_CAM_AIM_HEIGHT] = "Aim height",
+    [UI_MENU_CAM_AIM_HEIGHT_DESC] = "Moves the point the camera aims at, orbits and focuses on up or down, for Link and for a "
+        "character you locked on to.",
+    [UI_MENU_CAM_WALLS] = "Stop at walls and ground",
+    [UI_MENU_CAM_WALLS_DESC] = "On: the free camera slides along walls, ground and objects instead of flying through them. It "
+        "only knows what the game has loaded around Link, so far away from him it still flies through. "
+        "Camera paths, saved views and recorded flights ignore it, and water never stops it.",
+    [UI_MENU_CAM_READOUT] = "Flight readout",
+    [UI_MENU_CAM_READOUT_DESC] = "Shows the speed, field of view, tilt, height and distance to Link or to the character you "
+        "locked on to while the free camera flies. It hides while a path or a flight plays and is never "
+        "in a screenshot.",
+    [UI_MENU_GRP_FLIGHT] = "Recorded flight",
+    [UI_MENU_FLIGHT_STAT] = "Flight",
+    [UI_MENU_FLIGHT_STAT_NONE] = "None recorded",
+    [UI_MENU_FLIGHT_STAT_LEN] = "%.1f s",
+    [UI_MENU_FLIGHT_STAT_DESC] = "The last flight you recorded. It is kept in freecam-flight.txt next to the game until you "
+        "record another one.",
+    [UI_MENU_FLIGHT_REC] = "Record a flight",
+    [UI_MENU_FLIGHT_REC_DESC] = "Records every move of the free camera as you fly it, up to five minutes. Press it again to "
+        "stop. It replaces the last flight; standing still at the start and the end is cut off.",
+    [UI_MENU_FLIGHT_PLAY] = "Replay the flight",
+    [UI_MENU_FLIGHT_PLAY_DESC] = "The camera flies the recorded flight again, at the same place and speed. Press it again to "
+        "stop it there.",
+    [UI_MENU_FLIGHT_ON] = "Recording",
+    [UI_MENU_FLIGHT_PLAYING] = "Playing",
+    [UI_MENU_CAM_FLIGHT_SMOOTH] = "Smooth the replay",
+    [UI_MENU_CAM_FLIGHT_SMOOTH_DESC] = "Evens out shaky steering in the replay: the higher, the softer the turns. 0 plays the flight "
+        "exactly as you flew it. The recording itself stays as it is.",
+    [UI_FREECAM_LOCKED] = "Locked on: %s",
+    [UI_FREECAM_LOCK_LINK] = "Back to Link",
+    [UI_FREECAM_LOCK_NONE] = "No character in the middle of the picture",
+    [UI_FREECAM_LOCK_GONE] = "The character is gone, back to Link",
+    [UI_FREECAM_FLIGHT_REC] = "Recording the flight",
+    [UI_FREECAM_FLIGHT_DONE] = "Flight recorded: %.1f s",
+    [UI_FREECAM_FLIGHT_EMPTY] = "The camera did not move, nothing recorded",
+    [UI_FREECAM_FLIGHT_NONE] = "No recorded flight yet",
+    [UI_FREECAM_NEEDED] = "Switch the free camera on first",
+    [UI_READOUT_SPEED] = "Speed %.4g m/s",
+    [UI_READOUT_FOV] = "Field of view %.0f°",
+    [UI_READOUT_TILT] = "Tilt %+.0f°",
+    [UI_READOUT_HEIGHT] = "Height %.0f m",
+    [UI_READOUT_LINK] = "Link %.1f m",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "

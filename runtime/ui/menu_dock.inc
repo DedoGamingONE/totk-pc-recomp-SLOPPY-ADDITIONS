@@ -118,16 +118,17 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_GRP_MENU_CAM, "MENU_CAM MENU_CAM_SIDE MENU_CAM_HEIGHT MENU_CAM_DISTANCE MENU_CAM_FOV MENU_CAM_BLUR MENU_CAM_HIDE_HUD", false},
         {UI_MENU_GRP_FIRST_PERSON, "FIRST_PERSON FIRST_PERSON_FOV FIRST_PERSON_HEIGHT FIRST_PERSON_FORWARD FIRST_PERSON_HIDE_PLAYER FIRST_PERSON_VIEW FIRST_PERSON_FOLLOW_MS", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_TAB_FREECAM, {
-        {kNoText, "FREECAM_PATCH ##cam_status ##cam_cycle ##cam_pause ##cam_reset_pose ##cam_warp_undo FREECAM_HIDE_HUD HUD_TOGGLE_AUTO FREECAM_GUIDES", false},
+        {kNoText, "FREECAM_PATCH ##cam_status ##cam_cycle ##cam_pause ##cam_reset_pose ##cam_warp_undo FREECAM_HIDE_HUD HUD_TOGGLE_AUTO FREECAM_GUIDES FREECAM_READOUT", false},
         {UI_MENU_DOCK_GRP_LENS, "FREECAM_FOV FREECAM_ROLL ##cam_reset_roll FREECAM_DOLLY_ZOOM FREECAM_SWAY", false},
-        {UI_MENU_DOCK_GRP_FLYING, "FREECAM_MOVE_SPEED FREECAM_TURN_SPEED FREECAM_SMOOTH FREECAM_LEVEL_FLIGHT FREECAM_INVERT_Y", false},
-        {UI_MENU_DOCK_GRP_FOLLOW_LINK, "FREECAM_ORBIT FREECAM_ORBIT_SPEED FREECAM_FOLLOW FREECAM_LOOK_AT", false},
+        {UI_MENU_DOCK_GRP_FLYING, "FREECAM_MOVE_SPEED FREECAM_TURN_SPEED FREECAM_SMOOTH FREECAM_LEVEL_FLIGHT FREECAM_WALLS FREECAM_INVERT_Y", false},
+        {UI_MENU_DOCK_GRP_FOLLOW_LINK, "FREECAM_ORBIT FREECAM_ORBIT_SPEED FREECAM_FOLLOW FREECAM_LOOK_AT ##cam_lock FREECAM_AIM_HEIGHT", false},
         {UI_MENU_GRP_FC_VIEWS, "##cam_view ##cam_view_go ##cam_view_save", false},
         {UI_MENU_DOCK_GRP_SLOW_MOTION, "FREECAM_TIME_SCALE FREECAM_TIME_SCOPE", true}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_FC_PATHS, {
         {kNoText, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play ##cam_path_pause ##cam_path_at FREECAM_PATH_DURATION FREECAM_PATH_EVEN FREECAM_PATH_LOOP FREECAM_PATH_EASE FREECAM_PATH_END FREECAM_PATH_LOCK FREECAM_PATH_DRAW FREECAM_PATH_BAR", false},
         {UI_MENU_GRP_KEYFRAME, "##cam_key ##cam_key_go ##cam_key_play ##cam_key_from ##cam_key_time ##cam_key_curve ##cam_key_set ##cam_key_insert ##cam_key_up ##cam_key_down ##cam_key_del", false},
         {UI_MENU_GRP_WHOLE_PATH, "##cam_path_east ##cam_path_north ##cam_path_up ##cam_path_turn ##cam_path_bring ##cam_path_root_link ##cam_path_root_cam", false},
+        {UI_MENU_GRP_FLIGHT, "##cam_flight_stat ##cam_flight_rec ##cam_flight_play FREECAM_FLIGHT_SMOOTH", false},
         {UI_MENU_GRP_PATH_FILES, "##cam_path_save ##cam_path_load", false},
         {UI_MENU_GRP_ACTOR_PATHS, "##act_who ##act_ground ##act_give ##act_play ##act_forget", true}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_PHOTOS, {

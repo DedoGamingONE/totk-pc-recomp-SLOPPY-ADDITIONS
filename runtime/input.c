@@ -1167,13 +1167,15 @@ static int freecam_slow_key(void) {
 }
 
 // The flying free camera's other hotkeys, each a gamepad combo (TOTK_FREECAM_<name>_PAD) and a key (_KEY), both live.
-enum { FCH_BACK, FCH_UNDO, FCH_PATH_ADD, FCH_PATH_PLAY, FCH_VIEW_NEXT, FCH_VIEW_SAVE, FCH_COUNT };
+enum { FCH_BACK, FCH_UNDO, FCH_PATH_ADD, FCH_PATH_PLAY, FCH_VIEW_NEXT, FCH_VIEW_SAVE, FCH_LOCK, FCH_FLIGHT_REC, FCH_FLIGHT_PLAY, FCH_COUNT };
 static const char *const fch_pads[FCH_COUNT] = {
     "TOTK_FREECAM_BACK_PAD", "TOTK_FREECAM_UNDO_PAD", "TOTK_FREECAM_PATH_ADD_PAD",
-    "TOTK_FREECAM_PATH_PLAY_PAD", "TOTK_FREECAM_VIEW_NEXT_PAD", "TOTK_FREECAM_VIEW_SAVE_PAD"};
+    "TOTK_FREECAM_PATH_PLAY_PAD", "TOTK_FREECAM_VIEW_NEXT_PAD", "TOTK_FREECAM_VIEW_SAVE_PAD",
+    "TOTK_FREECAM_LOCK_PAD", "TOTK_FREECAM_FLIGHT_REC_PAD", "TOTK_FREECAM_FLIGHT_PLAY_PAD"};
 static const char *const fch_keys[FCH_COUNT] = {
     "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
-    "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY"};
+    "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
+    "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY"};
 static uint32_t fch_mask[FCH_COUNT];
 static int fch_key[FCH_COUNT];
 
@@ -1568,6 +1570,16 @@ static void freecam_hotkey_act(unsigned press) {
     if (press >> FCH_VIEW_SAVE & 1) {
         if ((n = freecam_view_save_free()) >= 0) menu_toast_value(UI_FREECAM_VIEW_KEPT, n + 1, 1500);
         else menu_toast(UI_FREECAM_VIEW_FULL, 2500);
+    }
+    FreecamFlightInfo f;
+    if (press >> FCH_LOCK & 1) freecam_subject_toggle();
+    if (press >> FCH_FLIGHT_REC & 1) {
+        freecam_flight_info(&f);
+        freecam_flight_record(!f.recording);
+    }
+    if (press >> FCH_FLIGHT_PLAY & 1) {
+        freecam_flight_info(&f);
+        if (!freecam_flight_play(!f.playing)) menu_toast(UI_FREECAM_FLIGHT_NONE, 2500);
     }
 }
 

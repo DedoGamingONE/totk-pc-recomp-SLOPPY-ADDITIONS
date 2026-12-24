@@ -2280,6 +2280,7 @@ static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 300000000
 // of view and the free camera's lens are separate settings.
 static void rows_freecam(void);
 #include "menu_paths.inc"
+#include "menu_freecam.inc"
 
 static void tab_camera(float scale) {
     opt_begin("##camera", scale);
@@ -2374,6 +2375,7 @@ static void rows_freecam(void) {
     static const UiTextId guides[] = {UI_MENU_CAM_SCOPE_OFF, UI_MENU_CAM_GUIDES_THIRDS, UI_MENU_CAM_GUIDES_GOLDEN,
                                       UI_MENU_CAM_GUIDES_CROSS};
     opt_choice("TOTK_FREECAM_GUIDES", UI_MENU_CAM_GUIDES, guides, 4, UI_MENU_CAM_GUIDES_DESC);
+    opt_toggle("TOTK_FREECAM_READOUT", UI_MENU_CAM_READOUT, UI_MENU_CAM_READOUT_DESC);
     opt_toggle("TOTK_FREECAM_DOLLY_ZOOM", UI_MENU_CAM_DOLLY, UI_MENU_CAM_DOLLY_DESC);
     opt_slider("TOTK_FREECAM_SWAY", UI_MENU_CAM_SWAY, 0, 100, UI_MENU_CAM_SWAY_DESC, 5, "%.0f %%");
 
@@ -2399,7 +2401,9 @@ static void rows_freecam(void) {
     opt_slider("TOTK_FREECAM_ORBIT_SPEED", UI_MENU_CAM_ORBIT_SPD, -90, 90, UI_MENU_CAM_ORBIT_SPD_DESC, 1, "%+.0f deg/s");
     opt_toggle("TOTK_FREECAM_FOLLOW", UI_MENU_CAM_FOLLOW, UI_MENU_CAM_FOLLOW_DESC);
     opt_toggle("TOTK_FREECAM_LOOK_AT", UI_MENU_CAM_LOOK_AT, UI_MENU_CAM_LOOK_AT_DESC);
+    rows_camera_subject();
     opt_toggle("TOTK_FREECAM_LEVEL_FLIGHT", UI_MENU_CAM_LEVEL, UI_MENU_CAM_LEVEL_DESC);
+    opt_toggle("TOTK_FREECAM_WALLS", UI_MENU_CAM_WALLS, UI_MENU_CAM_WALLS_DESC);
     opt_slider("TOTK_FREECAM_SMOOTH", UI_MENU_CAM_SMOOTH, 0, 95, UI_MENU_CAM_SMOOTH_DESC, 5, "%.0f %%");
     opt_slider("TOTK_FREECAM_MOVE_SPEED", UI_MENU_CAM_MOVE_SPD, 10, 500, UI_MENU_CAM_MOVE_SPD_DESC, 10, "%.0f %%");
     opt_slider("TOTK_FREECAM_TURN_SPEED", UI_MENU_CAM_TURN_SPD, 10, 300, UI_MENU_CAM_TURN_SPD_DESC, 10, "%.0f %%");
@@ -2429,6 +2433,7 @@ static void rows_freecam(void) {
 
     // 5. Keyframe Spline Paths (freecam-paths/*.path)
     rows_camera_paths();
+    rows_camera_flight();
 
     // 6. Photo-Mode Bokeh Depth of Field
     opt_group(UI_MENU_GRP_FC_DOF);
@@ -2994,6 +2999,9 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_PATH_PLAY_KEY", UI_MENU_FREECAM_PATH_PLAY_KEY},
         {"TOTK_FREECAM_VIEW_NEXT_KEY", UI_MENU_FREECAM_VIEW_NEXT_KEY},
         {"TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY},
+        {"TOTK_FREECAM_LOCK_KEY", UI_MENU_FREECAM_LOCK_KEY},
+        {"TOTK_FREECAM_FLIGHT_REC_KEY", UI_MENU_FREECAM_FLIGHT_REC_KEY},
+        {"TOTK_FREECAM_FLIGHT_PLAY_KEY", UI_MENU_FREECAM_FLIGHT_PLAY_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
@@ -3032,6 +3040,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
         "TOTK_FREECAM_SLOW_KEY", "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
+        "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY", "TOTK_PAUSE_KEY",
@@ -3086,6 +3095,9 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_PATH_PLAY_PAD", UI_MENU_FREECAM_PATH_PLAY_PAD},
         {"TOTK_FREECAM_VIEW_NEXT_PAD", UI_MENU_FREECAM_VIEW_NEXT_PAD},
         {"TOTK_FREECAM_VIEW_SAVE_PAD", UI_MENU_FREECAM_VIEW_SAVE_PAD},
+        {"TOTK_FREECAM_LOCK_PAD", UI_MENU_FREECAM_LOCK_PAD},
+        {"TOTK_FREECAM_FLIGHT_REC_PAD", UI_MENU_FREECAM_FLIGHT_REC_PAD},
+        {"TOTK_FREECAM_FLIGHT_PLAY_PAD", UI_MENU_FREECAM_FLIGHT_PLAY_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
@@ -3290,6 +3302,24 @@ static void rows_freecam_hotkeys(void) {
                     UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_VIEW_SAVE_PAD", view_save.note, sizeof view_save.note) : nullptr);
     binds_key_row("TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY, UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC,
                   on ? fc_key_taken("TOTK_FREECAM_VIEW_SAVE_KEY", view_save.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos lock = {{"zl+zr+dpad_left", "l+r+dpad_left", "none"}};
+    opt_choice_list("TOTK_FREECAM_LOCK_PAD", UI_MENU_FREECAM_LOCK_PAD, lock.values, fc_combo_names(lock), 3,
+                    UI_MENU_FREECAM_LOCK_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_LOCK_PAD", lock.note, sizeof lock.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_LOCK_KEY", UI_MENU_FREECAM_LOCK_KEY, UI_MENU_FREECAM_LOCK_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_LOCK_KEY", lock.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos flight_rec = {{"zl+zr+rstick", "l+r+rstick", "none"}};
+    opt_choice_list("TOTK_FREECAM_FLIGHT_REC_PAD", UI_MENU_FREECAM_FLIGHT_REC_PAD, flight_rec.values, fc_combo_names(flight_rec), 3,
+                    UI_MENU_FREECAM_FLIGHT_REC_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_FLIGHT_REC_PAD", flight_rec.note, sizeof flight_rec.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_FLIGHT_REC_KEY", UI_MENU_FREECAM_FLIGHT_REC_KEY, UI_MENU_FREECAM_FLIGHT_REC_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_FLIGHT_REC_KEY", flight_rec.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos flight_play = {{"zl+zr+lstick", "l+r+lstick", "none"}};
+    opt_choice_list("TOTK_FREECAM_FLIGHT_PLAY_PAD", UI_MENU_FREECAM_FLIGHT_PLAY_PAD, flight_play.values, fc_combo_names(flight_play), 3,
+                    UI_MENU_FREECAM_FLIGHT_PLAY_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_FLIGHT_PLAY_PAD", flight_play.note, sizeof flight_play.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_FLIGHT_PLAY_KEY", UI_MENU_FREECAM_FLIGHT_PLAY_KEY, UI_MENU_FREECAM_FLIGHT_PLAY_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_FLIGHT_PLAY_KEY", flight_play.key_note) : menu_text(why));
 }
 
 static void row_color_bypass_key(void) {
@@ -3750,6 +3780,9 @@ static void tab_keybinds(float scale) {
             "FREECAM_PATH_PLAY_PAD", "FREECAM_PATH_PLAY_KEY",
             "FREECAM_VIEW_NEXT_PAD", "FREECAM_VIEW_NEXT_KEY",
             "FREECAM_VIEW_SAVE_PAD", "FREECAM_VIEW_SAVE_KEY",
+            "FREECAM_LOCK_PAD", "FREECAM_LOCK_KEY",
+            "FREECAM_FLIGHT_REC_PAD", "FREECAM_FLIGHT_REC_KEY",
+            "FREECAM_FLIGHT_PLAY_PAD", "FREECAM_FLIGHT_PLAY_KEY",
             "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
@@ -6595,7 +6628,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !map_chests_live() &&
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() &&
                    !game_hud_live()) {
             layout_edit_stop();
             return 0;
@@ -6675,6 +6708,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         layout_dock(t->width, t->height, scale);
     }
     path_overlay_draw(t, scale);
+    flight_overlay_draw(t, scale);
     game_hud_draw(t, scale);   // behind the menu: enemy health, stamina and the like
     guides_draw(t, scale);   // under the other overlays
     perf_draw(t, scale);

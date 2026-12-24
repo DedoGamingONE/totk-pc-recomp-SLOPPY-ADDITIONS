@@ -307,7 +307,8 @@ void vk_dof_exec(VkExec *ex, const VkExecJob *j) {
     DofSnap s = read_snap();
     // Focus on Link: his distance is known, so it is set like a manual one. Without it (the free camera off, Link
     // behind it) the centre auto-focus stands in.
-    float link_z = s.on_link ? freecam_link_depth() : 0.0f;
+    // Automatic focus does the same while the free camera is locked on to someone.
+    float link_z = s.on_link || (s.auto_focus && freecam_subject_locked()) ? freecam_link_depth() : 0.0f;
     if (link_z > 0.0f) s.auto_focus = 0, s.focus_dist = clampf(link_z, 0.5f, 200.0f);
     // The settings menu's camera blurs what is behind Link by its own strength, whatever the photo settings say
     float menu_focus = 0.0f, menu_blur = menu_cam_blur(&menu_focus);

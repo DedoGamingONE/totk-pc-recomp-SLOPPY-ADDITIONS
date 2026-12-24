@@ -1114,6 +1114,12 @@
 # freecam_view_next_key = v                 # the same on the keyboard
 # freecam_view_save_pad = zl+zr+dpad_down   # in flight: saves the view in the first empty slot, never over another one
 # freecam_view_save_key = b                 # the same on the keyboard
+# freecam_lock_pad = zl+zr+dpad_left        # in flight: locks on to the character in the middle, or back to Link
+# freecam_lock_key = l                      # the same on the keyboard
+# freecam_flight_rec_pad = zl+zr+rstick     # in flight: starts or ends recording the flight
+# freecam_flight_rec_key = o                # the same on the keyboard
+# freecam_flight_play_pad = zl+zr+lstick    # in flight: plays the recorded flight, or stops it
+# freecam_flight_play_key = i               # the same on the keyboard
 # True pause: a press of this combo or key stops Link, enemies, physics, weather, effects and sound where they are, and
 # the next press lets them go on. The free camera and this menu keep working, so a moment can be framed from any side.
 # While it is on, the game gets no buttons except the camera's. It ends by itself when the game pauses on its own, or
@@ -1174,6 +1180,10 @@
 # freecam_path_lock = off           # while the path plays the camera looks at: off (as recorded), root (its root point), link
 # freecam_path_draw = 0             # 1 = the path as a line in the world while the free camera is on, never in the photo
 # freecam_path_bar = 0              # 1 = a time bar with the keyframes at the bottom of the picture
+# freecam_aim_height = 0            # -2 to 5 m added to the point follow, aim, orbit and focus work on
+# freecam_walls = 0                 # 1 = the camera slides along walls and ground, where the game has them loaded
+# freecam_readout = 0               # 1 = speed, zoom, tilt, height and distance in flight, never in the photo
+# freecam_flight_smooth = 0         # 0 to 2 s: evens out the replay of a recorded flight
 # dof_enable = off                  # off, freecam, always (pre-tonemap HDR Bokeh Depth of Field)
 # dof_style = disc                  # disc, gaussian, hex, anamorphic, ring (bokeh blur style)
 # dof_focus_mode = auto             # auto (center auto-focus), manual, link (Link, while the free camera is on)
