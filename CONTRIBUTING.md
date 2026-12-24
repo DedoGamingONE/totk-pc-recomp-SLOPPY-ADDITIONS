@@ -72,6 +72,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/quick_travel.c` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
 | `runtime/heap_meter.c` (texture heap meter) | `python tests\heap_meter_check.py --clang <clang>` |
+| `runtime/heap_guard.c` (low-memory guard) | `python tests\heap_guard_check.py --clang <clang>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
 | `runtime/dream_home.c`, `runtime/house_schema.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14) |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |

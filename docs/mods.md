@@ -429,7 +429,13 @@ pack needs: at 16384 with the 4K pack the game reserved about 29 GB of RAM and p
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
-(set it back to 0), or game 1.2.1's limit (4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
+(set it back to 0), game 1.2.1's limit (4 GiB of texture memory with `TOTK_POOL64_PATCH=0`), or this PC's memory. The log says it as `resolution: the texture heap gets ... KiB short`.
+
+**On a PC with less memory** the game holds **Extra texture heap** to what the PC can spare at that start: 14 GiB of the
+memory Windows can still hand out stays free for everything else, and the extra textures get at most half of the RAM.
+What an enabled pack or ZGW's patch asks for in its own files is never cut; if even that does not fit, the page warns
+you and the game starts anyway. `tex_heap_guard = 0` under `[mods]` in `totk.ini` turns the limit off. The log says
+`heap guard:` with the numbers.
 
 The next line says how much of that memory textures use now, and the most they used since the start: set
 **Extra texture heap** by that number, because the game takes PC memory for the whole heap whether textures fill it or

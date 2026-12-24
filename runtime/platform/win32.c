@@ -2063,6 +2063,44 @@ void plat_mem_room(uint64_t *commit_room, uint64_t *phys_room) {
     if (GlobalMemoryStatusEx(&ms)) *commit_room = ms.ullAvailPageFile, *phys_room = ms.ullAvailPhys;
 }
 
+// SystemPageFileInformationEx (Windows 8.1 and later): one record per page file, sizes in pages. Windows grows a page
+// file up to MaximumSize when commit runs short; the disk must have the room, and PF_DISK_KEEP of it stays free. A
+// system that does not know the class (Wine) counts as page files that do not grow.
+typedef struct {
+    ULONG next, total, in_use, peak;
+    struct { USHORT len, max; WCHAR *s; } name;   // "\\??\\C:\\pagefile.sys"
+    ULONG minimum, maximum;
+} PageFileEx;
+#define PF_DISK_KEEP (2ull << 30)
+
+static uint64_t page_file_growth(void) {
+    typedef LONG(NTAPI *Query)(ULONG, void *, ULONG, ULONG *);
+    Query query = (Query)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
+    _Alignas(8) uint8_t buf[8192];
+    ULONG n = 0;
+    if (!query || query(144, buf, sizeof buf, &n) < 0 || n < sizeof(PageFileEx)) return 0;
+    uint64_t sum = 0;
+    for (size_t at = 0; at + sizeof(PageFileEx) <= n;) {
+        const PageFileEx *p = (const PageFileEx *)(buf + at);
+        if (p->maximum > p->total && p->name.s && p->name.len >= 7 * sizeof(WCHAR) && p->name.s[5] == L':') {
+            WCHAR root[4] = {p->name.s[4], L':', L'\\', 0};
+            ULARGE_INTEGER avail;
+            uint64_t grow = (uint64_t)(p->maximum - p->total) << 12;
+            if (GetDiskFreeSpaceExW(root, NULL, NULL, &avail) && avail.QuadPart > PF_DISK_KEEP)
+                sum += grow < avail.QuadPart - PF_DISK_KEEP ? grow : avail.QuadPart - PF_DISK_KEEP;
+        }
+        if (!p->next) break;
+        at += p->next;
+    }
+    return sum;
+}
+
+void plat_mem_start_room(uint64_t *room, uint64_t *ram) {
+    *room = *ram = UINT64_MAX;
+    MEMORYSTATUSEX ms = {.dwLength = sizeof ms};
+    if (GlobalMemoryStatusEx(&ms)) *room = ms.ullAvailPageFile + page_file_growth(), *ram = ms.ullTotalPhys;
+}
+
 void plat_process_memory(uint64_t *resident, uint64_t *private_bytes) {
     PROCESS_MEMORY_COUNTERS_EX pm = {.cb = sizeof pm};
     *resident = *private_bytes = 0;
