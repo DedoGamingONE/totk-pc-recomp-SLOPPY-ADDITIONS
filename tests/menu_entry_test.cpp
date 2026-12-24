@@ -39,6 +39,12 @@ const char *cfg_value(const char *key) {
 double cfg_double(const char *key) { return atof(cfg_value(key)); }
 int cfg_int(const char *key) { return atoi(cfg_value(key)); }
 int cfg_bool(const char *key) { return strcmp(cfg_value(key), "0") != 0; }
+// The player's own values, which the menu shows (ui/own_cfg.h): here nothing is laid over them
+const char *cfg_stored(const char *key) { return cfg_value(key); }
+int cfg_stored_int(const char *key) { return cfg_int(key); }
+double cfg_stored_double(const char *key) { return cfg_double(key); }
+int cfg_stored_bool(const char *key) { return cfg_bool(key); }
+int cfg_overlaid(const char *) { return 0; }
 void cfg_set(const char *key, const char *value) { g_cfg[key] = value; }
 int cfg_reset(const char *const *keys, int n) {
     for (int i = 0; i < n; i++) g_cfg.erase(keys[i]);

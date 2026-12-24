@@ -27,6 +27,7 @@ static const char *cfg_value(const char *name) {
 }
 static int overlaid;
 static const char *cfg_stored(const char *name) { return cfg_value(name); }
+static const char *cfg_own_value(const char *name) { return cfg_value(name); }
 static int cfg_overlaid(const char *name) { return overlaid && *name; }
 '''
 
@@ -55,7 +56,7 @@ int main(void) {
     selected = "1.5";
     int mid = cfg_int("TOTK_REPLAY_CHUNKS");
     overlaid = 0;
-    printf("%s int '1.5' in a fade: got=%d expected=2\\n", mid == 2 ? "PASS" : "FAIL", mid);
+    printf("%s int '1.5' in a fade: got=%d expected=2\n", mid == 2 ? "PASS" : "FAIL", mid);
     failures += mid != 2;
     for (size_t i = 0; i < sizeof doubles / sizeof *doubles; i++) {
         selected = doubles[i].text;

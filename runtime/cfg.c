@@ -3275,7 +3275,6 @@ static double to_double(const char *name, const char *v) {
 double cfg_double(const char *name) { return to_double(name, cfg_value(name)); }
 double cfg_stored_double(const char *name) { return to_double(name, cfg_stored(name)); }
 
-double cfg_double(const char *name) { return to_double(name, cfg_value(name)); }
 double cfg_own_double(const char *name) { return to_double(name, cfg_own_value(name)); }
 
 static int to_int(const char *name, const char *v) {
