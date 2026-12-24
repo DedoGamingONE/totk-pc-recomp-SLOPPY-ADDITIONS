@@ -1259,6 +1259,11 @@
 # Read at start. Default: 0. Such a pack also needs much more video memory: astc_bc = 1 ([performance]) keeps its
 # textures at a quarter of it.
 # tex_heap_extra_mb = 0
+# Hold tex_heap_extra_mb to what this PC can spare at the start: the memory Windows can still hand out, its page files
+# grown to their largest size included, less 14 GiB for everything else, and at most half of the PC's RAM. What an
+# enabled pack or a mod patch asks for in its own files is never cut. The Texture packs page and the log say when it
+# acts. 0 turns it off. Read at start. Default: 1.
+# tex_heap_guard = 1
 
 [files]
 # Developer overlay: a folder with RomFS files and a manifest.tsv (tools/make_romfs_patches.py format). Players put

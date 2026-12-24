@@ -483,6 +483,9 @@ void plat_commit_info(double *proc_mb, double *used_mb, double *limit_mb);
 // What the system can still give, in bytes: commit (Windows: limit minus charge; Linux, which overcommits: UINT64_MAX)
 // and physical memory available without paging. UINT64_MAX when unknown.
 void plat_mem_room(uint64_t *commit_room, uint64_t *phys_room);
+// What the system can still hand out with its page files grown to their largest size (Linux: available memory and free
+// swap), and its RAM, in bytes; UINT64_MAX when unknown. Asks for each page file's limit: for the start, not per frame.
+void plat_mem_start_room(uint64_t *room, uint64_t *ram);
 // This process's memory in bytes: resident (the working set) and private (Windows: committed private bytes; Linux: the
 // resident anonymous pages). 0 when unknown.
 void plat_process_memory(uint64_t *resident, uint64_t *private_bytes);

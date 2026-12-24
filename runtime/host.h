@@ -369,9 +369,10 @@ uint64_t res_tex_heap_pool_bytes(void);                    // what that growth a
                                                            // cap (mem_init), ZGW's share included, 2 MiB steps; 0 = none
 // Why the texture heap got less than it asked for (res_tex_heap_status): the setting held to the heap budget left by
 // the resolution, shadow map and grass range; that cap cutting an enabled pack's own larger request too; the 4 GiB
-// pool of game 1.1.0 and 1.2.1's texture loader.
-enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32, RES_TEX_LIMIT };
+// pool of game 1.1.0 and 1.2.1's texture loader; the largest growth the game takes; the PC's memory (heap_guard.c).
+enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32, RES_TEX_LIMIT, RES_TEX_MEMORY };
 int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib);   // RES_TEX_*; KiB this start asked and got
+int res_tex_heap_low_memory(void);                         // 1: packs and patches need more than this PC can spare
 int res_heapdef_tex_grown(const void *in, size_t n);       // the HeapDef table (.byml.zs) grows TextureHeap over the
                                                            // shipped size (an HD texture pack's)
 int res_heapdef_plain(const void *in, size_t n);           // a readable HeapDef table whose TextureHeap is not
@@ -425,6 +426,9 @@ int rt_patch_pick_count(void);
 const RtPatchPick *rt_patch_pick_at(int i);                // NULL out of range
 int rt_patch_pick_winner(int i);                           // the place in its sets of the set that runs there, -1 none
 const char *rt_patch_name(int set);                        // NULL out of range
+// Our own functions in place of lifted ones (replace.c, docs/native-functions.md)
+void rt_replace_init(void);                                // after every init that switches patch sets
+void rt_replace_update(void);                              // a patch set was switched
 // --probe-mods: a set table of its own (names, n sets, its contested sites), every set off and unranked; names NULL
 // returns to the generated table.
 void rt_patch_probe_table(const char *const *names, int n, const RtPatchPick *picks, int npicks);

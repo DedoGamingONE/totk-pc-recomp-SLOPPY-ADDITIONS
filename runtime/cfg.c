@@ -661,6 +661,8 @@ static const char *const known[] = {
     "REFLEX",
     "REFRESH_CAP",
     "RENDER_SCALE",
+    "REPLACE_CHECK",
+    "REPLACE_CHECK_EVERY",
     "REPLAY_ASYNC",
     "REPLAY_CHECK",
     "REPLAY_CHUNKS",
@@ -775,6 +777,7 @@ static const char *const known[] = {
     "TEX_ALIAS",
     "TEX_BLOCK_MIB",
     "TEX_HEAP_EXTRA_MB",
+    "TEX_HEAP_GUARD",
     "TEX_MEMO",
     "TEX_RAW",
     "TEX_RELEASED_MIB",
@@ -929,6 +932,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"MOD_HEAP_ROOM", "mods"},
     {"ZGW_CLEAN_SKIN", "mods"},
     {"TEX_HEAP_EXTRA_MB", "mods"},
+    {"TEX_HEAP_GUARD", "mods"},
     {"MENU_LANG", "language"},
     {"MENU_BG", "display"},
     {"MENU_BG_FIT", "display"},
@@ -1668,6 +1672,8 @@ static const CfgMeta metas[] = {
     {"ASTC_BAND", "1", "0|1", RESTART},
     {"ZSTD_NATIVE", "1", "0|1", RESTART},
     {"ZSTD_CHECK", "0", "0|1", RESTART},
+    {"REPLACE_CHECK", "0", NULL, RESTART},   // replace.c: 1, all or names of patch sets
+    {"REPLACE_CHECK_EVERY", "1", "1..1000000", RESTART},
     // crash guards: code patch sets (recomp/patches-v*.txt) over game reads that crash on stale data
     {"OPTREF_GUARD", "1", "0|1", RESTART},
     {"ABILITY_GUARD", "1", "0|1", RESTART},

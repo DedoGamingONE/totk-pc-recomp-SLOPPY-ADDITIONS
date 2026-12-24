@@ -1296,6 +1296,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_SHORT_POOL32] = "With TOTK_POOL64_PATCH=0 the game keeps all texture memory under "
                                 "4 GiB (3072 MiB with ZGW, 3584 MiB without).",
     [UI_MENU_TP_SHORT_LIMIT] = "This is the most extra texture memory the game can use at this start.",
+    [UI_MENU_TP_SHORT_MEMORY] = "This PC could not spare the rest of Extra texture heap at this start; packs still got all they ask for. Lower the slider, or close other programs and restart.",
+    [UI_MENU_TP_LOW_MEMORY] = "This PC has little memory left for the enabled texture packs. If the game stutters or closes, close other programs or turn a pack off.",
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",

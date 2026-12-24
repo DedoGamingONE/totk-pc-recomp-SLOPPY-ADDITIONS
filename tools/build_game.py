@@ -556,6 +556,7 @@ CC_GEN_RULE = ['rule cc_gen',
                '  deps = gcc',
                '  depfile = $out.d',
                '  description = CC $in']
+REPLACE_CHECKER = 'replace_check.c'   # runtime/: only with a lift that had --replace-check (tools/native_build.py)
 GEN_EDGE_BINDINGS = ['  pool = gen']   # the only per-edge binding of a cc_gen edge
 
 
@@ -569,11 +570,14 @@ def gen_object(mod, f):
     return Path('obj') / mod / (f.stem + '.o')
 
 
-def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=(), runtime_lib=None, make_lib=False, stamp=None):
+def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=(), runtime_lib=None, make_lib=False, stamp=None,
+               ours=None):
     """build.ninja text, and the object lists per module. prebuilt: generated objects (gen_object paths) that already
     exist in out/obj and are link inputs without a compile edge. runtime_lib: a prebuilt library replaces the runtime
     objects except INSTALL_SIDE. make_lib: build only that library, from the runtime objects except INSTALL_SIDE.
-    stamp: the install_stamp file, an extra input of the runtime objects and of the link."""
+    stamp: the install_stamp file, an extra input of the runtime objects and of the link. ours: the
+    native_build.Replacements of the lift; their objects come after the runtime's, since runtime/kernel.c takes all
+    between the first and the last lifted function for lifted code."""
     inc = f'-I {cmd_path(RUNTIME)} -I {cmd_path(gen)}'
     vma = f'{cmd_path(DEPS / "include")} -I {cmd_path(DEPS / "include" / "vma")}' if DEPS else cmd_path(vma_include())
     imgui = cmd_path(RUNTIME / 'third_party' / 'imgui')
@@ -640,6 +644,8 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=(), runtime_lib=Non
         sources = library_sources(sources)
     elif runtime_lib:
         sources = [p for p in sources if p.name in INSTALL_SIDE] + [out / 'modules.c']
+        if ours and ours.check:   # in no library
+            sources.append(RUNTIME / REPLACE_CHECKER)
     else:
         sources += [out / 'modules.c']
     for src in sources:
@@ -654,6 +660,9 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=(), runtime_lib=Non
             lines.append(f'build {ninja_path(o)}: {rule} {ninja_path(src)}{pgo}{stamp_dep}')
         rt.append(o)
     objs['runtime'] = rt
+    if ours:
+        more, objs['replace'] = ours.ninja(RT_FLAGS, RUNTIME, ninja_path, cmd_path)
+        lines += more
     every = [o for v in objs.values() for o in v]
     exe = out / EXE
     if make_lib:
@@ -1387,6 +1396,12 @@ def main():
     if stale:
         sys.exit(f'{stale[0]}: its SPIR-V header no longer matches; run python tools/build_shaders.py')
     skip = {s for s in args.skip_runtime.split(',') if s}
+    ours = None   # our own functions in place of lifted ones (recomp/replace.py)
+    if (gen / 'replace.json').is_file() and not args.make_runtime_lib:
+        import native_build
+        ours = native_build.Replacements(gen, out)
+    if not (ours and ours.check):
+        skip.add(REPLACE_CHECKER)
     main_out = (ROOT / 'build' / args.version).resolve()
     pairs, skipped = None, []
     if args.make_runtime_lib:
@@ -1423,7 +1438,7 @@ def main():
         sys.exit(f'build_game: {", ".join(missing)} missing from {flag_path(RUNTIME)}: the release must ship every '
                  f'INSTALL_SIDE source beside {runtime_lib.name}')
     stamp = install_stamp(out, runtime_lib) if runtime_lib else None
-    text, objs, exe = ninja_file(gen, out, mods, jobs, skip, pairs or {}, runtime_lib, args.make_runtime_lib, stamp)
+    text, objs, exe = ninja_file(gen, out, mods, jobs, skip, pairs or {}, runtime_lib, args.make_runtime_lib, stamp, ours)
     write_if_changed(out / VERSION_HEADER, version_header(port_version()))   # runtime/totk.rc reads it
     if not runtime_lib:
         # runtime/ui_text_user.c maps the id names of translation files through it. An install that links the
@@ -1442,6 +1457,16 @@ def main():
     nfiles = sum(len(v) for v in mods.values())
     print(f'build_game: {nfiles} generated files in {len(linked)} modules ({", ".join(linked)}), {jobs} jobs', flush=True)
 
+    if ours:
+        code = run_measured(base + [flag_path(o) for o in ours.native_objects()], env)[0] if ours.sources else 0
+        if code:
+            sys.exit(code)
+        unseen, reasons = ours.check_symbols(native_build.nm_tool(CLANG))
+        if unseen:
+            write_if_changed(out / 'replace_unseen.c', unseen)
+        print(f'build_game: {len(ours.info["functions"])} lifted functions have a replacement'
+              + (f', native commit {ours.commit[:12]}' if ours.commit else '')
+              + (f'; with the checker, {sum(map(bool, reasons))} out of its reach' if ours.check else ''), flush=True)
     code, dt, peak_one, peak_all = run_measured(base + ['objects'], env)
     print(f'compile: {dt:.1f} s, peak {mib(peak_one)} per process' + (f', {mib(peak_all)} all processes' if WIN else ''))
     if code:
@@ -1453,7 +1478,7 @@ def main():
     if args.cpu == 'v2':
         # Inline assembly, target attributes and intrinsics pass -march=x86-64-v2 by; one vmovdqa of a YMM register
         # stops a CPU without AVX (tools/check_isa.py)
-        fail = check_isa.check_objects(objs['runtime'], objdump_tool(), out / 'obj' / 'runtime' / 'isa-v2.json')
+        fail = check_isa.check_objects(objs['runtime'] + objs.get('replace', []), objdump_tool(), out / 'obj' / 'runtime' / 'isa-v2.json')
         if fail:
             sys.exit(f'build_game: {fail}')
     if args.compile_only:
