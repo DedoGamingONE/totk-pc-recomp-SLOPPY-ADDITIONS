@@ -245,6 +245,41 @@ static const char *const known[] = {
     "CONSOLE",
     "CONTACT_DEBUG",
     "CONTACT_SHADOWS",
+    "COOP_ACTIVATION",
+    "COOP_AGC",
+    "COOP_ARROWS",
+    "COOP_BUMP",
+    "COOP_CHARACTER",
+    "COOP_CHAT_KEY",
+    "COOP_COMPRESSOR",
+    "COOP_DUEL",
+    "COOP_GATE",
+    "COOP_HOST",
+    "COOP_LOCAL_KEY",
+    "COOP_LOCAL_ONLY",
+    "COOP_LOCAL_PAD",
+    "COOP_MIC",
+    "COOP_MIC_GAIN",
+    "COOP_MODE",
+    "COOP_NAME",
+    "COOP_NAME_COLOR",
+    "COOP_OUTPUT",
+    "COOP_PARTY_HUD",
+    "COOP_PASSWORD",
+    "COOP_PING_HUD",
+    "COOP_PORT",
+    "COOP_PRIVATE_KEY",
+    "COOP_PRIVATE_PAD",
+    "COOP_PROGRESS",
+    "COOP_PROXIMITY",
+    "COOP_QUICK_PAD",
+    "COOP_RESCUE",
+    "COOP_TEAM",
+    "COOP_TEAM_KEY",
+    "COOP_TEAM_PAD",
+    "COOP_THRESHOLD",
+    "COOP_TRADING",
+    "COOP_VOICE",
     "COORDS",
     "COORDS_FEED",
     "CORE_DIAG",
@@ -621,6 +656,7 @@ static const char *const known[] = {
     "MV_SURVEY",
     "NULL_ATTACH",
     "ONE_PER_CORE",
+    "ONLINE_TAB",
     "OPERATION_MODE",
     "OPTREF_GUARD",
     "OUTPUT_RES",
@@ -938,6 +974,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FXAA", "display"},
     {"DEVICE_PROFILE", "display"},
     {"ASSUME_FOCUS", "display"},
+    {"COOP_CHARACTER", "online"},
     {"DISCORD_RPC", "discord"},
     {"AUTO_UPDATE", "updates"},
     {"DISCORD_APP_ID", "discord"},
@@ -1516,6 +1553,42 @@ static const CfgMeta metas[] = {
     {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART},
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART},
     {"ASSUME_FOCUS", "1", "0|1", LIVE},   // read on every focus change (ov_system.c)
+    {"COOP_CHARACTER", "link", "link|zelda|zelda_dress|riju|tulin|purah|teba|yona|mineru", LIVE},   // char_model.c; tools/coop/characters.py, MODELS
+    {"ONLINE_TAB", "0", "0|1", RESTART},   // cfg_online: online co-op, which is not finished
+    {"COOP_MODE", "off", "off|host|join", RESTART},   // Online tab: off, host:<port>, or join:<host>:<port>
+    {"COOP_HOST", "127.0.0.1", NULL, RESTART},        // Online tab: server/host IPv4 or hostname
+    {"COOP_PORT", "5578", "1..65535", RESTART},       // Online tab: TCP port
+    {"COOP_NAME_COLOR", "auto", NULL, LIVE},
+    {"COOP_MIC", "", NULL, LIVE},
+    {"COOP_MIC_GAIN", "100", "0..400", LIVE},
+    {"COOP_AGC", "1", "0|1", LIVE},
+    {"COOP_COMPRESSOR", "1", "0|1", LIVE},
+    {"COOP_OUTPUT", "", NULL, LIVE},
+    {"COOP_RESCUE", "0", "0|1", LIVE},
+    {"COOP_TRADING", "0", "0|1", LIVE},
+    {"COOP_DUEL", "0", "0|1", LIVE},
+    {"COOP_TEAM", "none", "none|red|blue|green|yellow", LIVE},
+    {"COOP_BUMP", "0", "0|1", LIVE},
+    {"COOP_PARTY_HUD", "1", "0|1", LIVE},
+    {"COOP_ARROWS", "1", "0|1", LIVE},
+    {"COOP_PROGRESS", "0", "0|1", RESTART},
+    {"COOP_PING_HUD", "always", "off|problems|always", LIVE},
+    {"COOP_PROXIMITY", "0", "0|1", LIVE},
+    {"COOP_ACTIVATION", "0", "0|1", LIVE},
+    {"COOP_THRESHOLD", "3", "1..25", LIVE},
+    {"COOP_GATE", "0", "0|1", LIVE},
+    {"COOP_VOICE", "0", "0|1", LIVE},
+    {"COOP_CHAT_KEY", "enter", NULL, LIVE},
+    {"COOP_LOCAL_KEY", "k", NULL, LIVE},
+    {"COOP_PRIVATE_KEY", "p", NULL, LIVE},
+    {"COOP_TEAM_KEY", "o", NULL, LIVE},
+    {"COOP_QUICK_PAD", "none", NULL, LIVE},
+    {"COOP_LOCAL_PAD", "none", NULL, LIVE},
+    {"COOP_PRIVATE_PAD", "none", NULL, LIVE},
+    {"COOP_TEAM_PAD", "none", NULL, LIVE},
+    {"COOP_NAME", "Player", NULL, LIVE},              // Online tab: player display name
+    {"COOP_PASSWORD", "", NULL, RESTART},             // Online tab: optional room password
+    {"COOP_LOCAL_ONLY", "0", "0|1", RESTART},         // Online tab: bind hosted relay to 127.0.0.1 only
     {"BG_FPS", "0", "0|10|15|20|30", LIVE},   // frame_rate.c frame_bg_period_ns
     // Sound, Controls, Menu
     {"VOLUME", "100", "0..200", LIVE},
@@ -2606,6 +2679,24 @@ int cfg_screen_size(unsigned out[2]) {
 const char *cfg_get(const char *name) {
     const char *v = raw_get(name);
     if (strncmp(name, PREFIX, PREFIX_LEN)) return v;
+    if ((!v || !*v) && !strcasecmp(name + PREFIX_LEN, "COOP")) {
+        // Synthesize TOTK_COOP from the Online tab's settings when TOTK_COOP is not explicitly set.
+        const char *mode = cfg_online() ? raw_get("TOTK_COOP_MODE") : NULL;
+        if (mode && (!strcasecmp(mode, "host") || !strcasecmp(mode, "join"))) {
+            const char *port_s = raw_get("TOTK_COOP_PORT");
+            int port = (port_s && *port_s) ? atoi(port_s) : 5578;
+            if (port < 1 || port > 65535) port = 5578;
+            static _Thread_local char synth[192];
+            if (!strcasecmp(mode, "host")) {
+                snprintf(synth, sizeof synth, "host:%d", port);
+            } else {
+                const char *host = raw_get("TOTK_COOP_HOST");
+                if (!host || !*host) host = "127.0.0.1";
+                snprintf(synth, sizeof synth, "join:%.128s:%d", host, port);
+            }
+            return synth;
+        }
+    }
     if (!v || !*v) {   // an unset group: its metas[] default, for every member (GROUPS)
         const char *g = group_key(name);
         const CfgMeta *m = g ? cfg_meta(g) : NULL;
@@ -2756,6 +2847,8 @@ int cfg_int(const char *name) {
 }
 
 int cfg_bool(const char *name) { return strcmp(cfg_value(name), "0") != 0; }
+
+int cfg_online(void) { return RT_V143 && cfg_bool("TOTK_ONLINE_TAB"); }
 
 // ---- cfg_save: the file as lines, each with its line ending
 typedef struct { const char *s; size_t n, body; } Line;   // n includes the line ending, body excludes it

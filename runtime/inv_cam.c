@@ -727,7 +727,7 @@ static const struct ArmorGame {
 #define ITEM_NAME 0x25efa387u
 
 // The actor name of the armour piece in the pouch slot `index`; 0 when the slot has no readable piece.
-static int armor_name(Cpu *c, int32_t index, char name[ARMOR_ACTOR]) {
+int inv_armor_name(Cpu *c, int32_t index, char name[ARMOR_ACTOR]) {
     const struct ArmorGame *g = RT_V143 ? &ARMOR_V143 : &ARMOR_V121;
     uint64_t gmd = read_ptr(read_ptr(MOD_MAIN_BASE + g->gmd_slot)), gd = read_ptr(read_ptr(MOD_MAIN_BASE + g->table_slot));
     uint32_t copy = 0;
@@ -769,7 +769,7 @@ static void armor_hover(Cpu *c) {
         S.armor_part = -1;
     } else if (cursor != S.armor_cursor || now - S.armor_ns >= 500000000ull) {
         char name[ARMOR_ACTOR];
-        S.armor_part = armor_name(c, cursor, name) ? name_part(name) : -1;
+        S.armor_part = inv_armor_name(c, cursor, name) ? name_part(name) : -1;
         if (S.armor_part < 0) name[0] = 0;
         if (cursor != S.armor_cursor || strcmp(name, S.armor_name))
             rt_log("inv_cam: armour slot %d is %s", cursor, name[0] ? name : "not readable");
