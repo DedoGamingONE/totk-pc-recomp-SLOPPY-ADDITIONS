@@ -1955,6 +1955,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
     [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
         "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_KEY] = "Hood up / down key",
+    [UI_MENU_HOOD_KEY_DESC] = "A key or mouse button that lowers or raises the Hylian Hood, in play, as Cece in Hateno Village "
+        "does. None by default. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_PAD] = "Hood up / down button",
+    [UI_MENU_HOOD_PAD_DESC] = "Gamepad combo that lowers or raises the Hylian Hood, as the key does. The game does not see "
+        "the combo's buttons while they are held together. Off by default.",
+    [UI_MENU_HOOD_NONE] = "Only the Hylian Hood can be lowered",
     [UI_MENU_PAUSE_KEY] = "Pause the world key",
     [UI_MENU_PAUSE_KEY_DESC] = "A key or mouse button that freezes the world: Link, enemies, physics, weather, effects and "
         "sound. The free camera and this menu keep working. Press it again to go on. Off by default.",

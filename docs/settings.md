@@ -883,8 +883,8 @@ offsets below are the ones that version's patch table patches.
 | Setting | What it does | Effect of changing it | Safety |
 | --- | --- | --- | --- |
 | `cheat_arrows` (default `0`) | Patch set `native_arrows`, 1.2.1 main+0x15D66C0 (1.4.3 main+0x1B78CD0): the arrow-use code asks the inventory for 0 arrows instead of -1, so a shot takes nothing. | `1` makes every bow shot free; `0` runs the game's own code and arrows are used up again. The switch takes effect at the next shot. | Safe |
-| `cheat_health` (default `0`) | Patch set `native_health`, 1.2.1 main+0x64C008 (1.4.3 main+0x4407D0): the health update writes the stored maximum (`player+0x18`) into the current health (`player+0x8`) each time it runs, so a hit is refilled at the next update. [More](#cheat_health) | `1` keeps the health bar full; `0` runs the game's own update and damage sticks again. | Safe |
-| `cheat_durability` (default `0`) | Patch set `native_durability`, 1.2.1 main+0x1B73A14 and its two callers main+0x835F58 and main+0x836440 (1.4.3 main+0x21ECA9C, 0x282E58 and 0x2829F4): the wear subtraction multiplies by zero and the item's durability is kept. [More](#cheat_durability) | `1` stops weapons and shields wearing out while it is on; fire still breaks them, as the game's own item destruction path is untouched. | Safe |
+| `cheat_health` (default `0`) | Patch set `native_health`, 1.2.1 main+0x64C008 (1.4.3 main+0x4407D0): the health update writes the maximum into the current health each time it runs, so a hit is refilled at the next update. [More](#cheat_health) | `1` keeps the health bar full; `0` runs the game's own update and damage sticks again. | Safe |
+| `cheat_durability` (default `0`) | Patch set `native_durability`, 1.2.1 main+0x835F58, main+0x836440 and main+0x1B73A14 (1.4.3 main+0x2829F4, 0x282E58 and 0x21ECA9C): the uses of the equipped weapon, bow and shield, and of what is fused to them, are set to their maximum when the game copies them into the save data, and a shot of a rod that shoots gems costs no energy. [More](#cheat_durability) | `1` stops weapons, bows and shields wearing out while it is on, and an equipped item that is already worn goes back to its full uses; fire still breaks them, as the game's own item destruction path is untouched. | Safe |
 | `cheat_stamina` (default `0`) | Patch set `native_stamina`, 1.2.1 main+0x9F1DC4 (1.4.3 main+0x31D398): the drain step copies the value instead of adding it, so the stamina bar does not fall. | `1` keeps the stamina wheel full (sprinting, climbing, swimming, charging); `0` runs the game's own drain. The bar still shows the game's own value, it just never drops. | Safe |
 | `cheat_zonai` (default `0`) | Patch set `native_zonai`, 1.2.1 main+0x1A6949C (1.4.3 main+0x20B2A1C): a Zonai device use asks the inventory for 0 devices instead of -1, so placing a device takes nothing. | `1` makes device uses free; `0` runs the game's own code and a use consumes one again. | Safe |
 | `cheat_food` (default `0`) | Patch set `native_food`, 1.2.1 main+0x1A6D2C0 and main+0x1A6D3D0 (1.4.3 main+0x20B3ABC and 0x20B3B98): a food use asks for 0 items and always takes the branch that skips the removal. | `1` makes eating free; `0` runs the game's own code and eating consumes the dish. | Safe |
@@ -951,15 +951,15 @@ offsets below are the ones that version's patch table patches.
 
 #### `cheat_health`
 
-Patch set `native_health`, 1.2.1 main+0x64C008 (1.4.3 main+0x4407D0): the health update writes the stored maximum (`player+0x18`) into the current health (`player+0x8`) each time it runs, so a hit is refilled at the next update.
+Patch set `native_health`, 1.2.1 main+0x64C008 (1.4.3 main+0x4407D0): the health update writes the maximum into the current health each time it runs, so a hit is refilled at the next update.
 
 **Effect of changing it.** `1` keeps the health bar full; `0` runs the game's own update and damage sticks again. It is not invincibility: the damage still lands, the bar is refilled after it.
 
 #### `cheat_durability`
 
-Patch set `native_durability`, 1.2.1 main+0x1B73A14 and its two callers main+0x835F58 and main+0x836440 (1.4.3 main+0x21ECA9C, 0x282E58 and 0x2829F4): the wear subtraction multiplies by zero and the item's durability is kept.
+Patch set `native_durability`, 1.2.1 main+0x835F58, main+0x836440 and main+0x1B73A14 (1.4.3 main+0x2829F4, 0x282E58 and 0x21ECA9C): the uses of the equipped weapon, bow and shield, and of what is fused to them, are set to their maximum when the game copies them into the save data, and a shot of a rod that shoots gems costs no energy.
 
-**Effect of changing it.** `1` stops weapons and shields wearing out while it is on; fire still breaks them, as the game's own item destruction path is untouched. `0` runs the game's own wear code.
+**Effect of changing it.** `1` stops weapons, bows and shields wearing out while it is on, and an equipped item that is already worn goes back to its full uses; fire still breaks them, as the game's own item destruction path is untouched. The extra uses a fuse adds still wear off first, as without the cheat; the item's own uses then stay full. `0` runs the game's own code: items wear again, from the uses they have then.
 
 ## DualSense
 
