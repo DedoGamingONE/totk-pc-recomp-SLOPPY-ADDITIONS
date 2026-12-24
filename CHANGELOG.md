@@ -88,6 +88,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
+  look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
+  head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
+  by default (`freecam_player_look`).
 - **A new settings menu:** tabs along the top, one page per subject, and the game in view beside the settings while you
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or

@@ -14,15 +14,15 @@
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Walking speed | [`walk_scale`](../../totk.ini.example#L1050) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | **Building** | | | | |
-| Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example#L1476) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
-| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1480) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
-| Bigger dream home | [`dream_home`](../../totk.ini.example#L1472) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
+| Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example#L1477) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
+| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1481) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
+| Bigger dream home | [`dream_home`](../../totk.ini.example#L1473) | on/off | 0 | Dream Home Limit++ 2.0 (optional local build input, see docs/mods.md). |
 | **Menus** | | | | |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1542) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1551) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1543) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1552) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Gear
 
@@ -40,21 +40,21 @@
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
-| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1443) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). |
+| Inventory+ | [`inventory_plus`](../../totk.ini.example#L1444) | on/off | 1 | Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers, fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). |
 | Try on armor | [`armor_preview`](../settings.md#gameplay-and-inventory) | on/off | 0 | Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in the armor browser's rows, before it is equipped. |
 | Layout | [`ui_layout`](../settings.md#gameplay-and-inventory) | choice |  | Layout of the game's own menus (game 1.2.1 and 1.4.3): the name of a preset, a file <name>.txt in the folder layouts of the save profile, that moves and resizes panels such as the inventory's item grid. |
 | **Item camera** | | | | |
-| Inventory camera | [`inv_cam`](../../totk.ini.example#L1449) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. |
-| ↳ Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1455) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
-| ↳ Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1453) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
-| ↳ Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1451) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
+| Inventory camera | [`inv_cam`](../../totk.ini.example#L1450) | on/off | 0 | Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. |
+| ↳ Show item after | [`inv_cam_hover_delay`](../../totk.ini.example#L1456) | slider | 10 | Seconds an item stays under the cursor before the camera shows it (0: only on L3). |
+| ↳ Show items at once | [`inv_cam_auto`](../../totk.ini.example#L1454) | on/off | 0 | Show the item's shot as soon as the cursor reaches it, without L3 or the delay. |
+| ↳ Camera glide time | [`inv_cam_transition_ms`](../../totk.ini.example#L1452) | slider | 350 | Time a change of shot takes, in milliseconds (0 cuts at once). |
 | **Camera position per armor part** (closed until opened) | | | | |
-| Head armor zoom | [`inv_cam_head_zoom`](../../totk.ini.example#L1458) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Head armor height | [`inv_cam_head_height`](../../totk.ini.example#L1459) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Body armor zoom | [`inv_cam_body_zoom`](../../totk.ini.example#L1460) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Body armor height | [`inv_cam_body_height`](../../totk.ini.example#L1461) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Leg armor zoom | [`inv_cam_legs_zoom`](../../totk.ini.example#L1462) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
-| Leg armor height | [`inv_cam_legs_height`](../../totk.ini.example#L1463) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Head armor zoom | [`inv_cam_head_zoom`](../../totk.ini.example#L1459) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Head armor height | [`inv_cam_head_height`](../../totk.ini.example#L1460) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Body armor zoom | [`inv_cam_body_zoom`](../../totk.ini.example#L1461) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Body armor height | [`inv_cam_body_height`](../../totk.ini.example#L1462) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Leg armor zoom | [`inv_cam_legs_zoom`](../../totk.ini.example#L1463) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| Leg armor height | [`inv_cam_legs_height`](../../totk.ini.example#L1464) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | **Find armor** | | | | |
 | Armor browser | [`armor_browser`](../settings.md#gameplay-and-inventory) | on/off | 0 | Armor browser groups owned pieces by series in Inventory+ and searches names and effects. |
 
@@ -85,8 +85,8 @@
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | Quick save and load | [`quicksave`](../settings.md#quicksave) | on/off | 0 | Quick save and quick load, 1.4.3 only. |
-| Save commit backups | [`save_backups`](../../totk.ini.example#L1238) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
-| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L1241) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
+| Save commit backups | [`save_backups`](../../totk.ini.example#L1239) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
+| Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L1242) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
 
 ## Cheats
 

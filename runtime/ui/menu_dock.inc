@@ -113,7 +113,7 @@ static const std::vector<DockPage> kDock = {
         {kNoText, "FREECAM_PATCH ##cam_status ##cam_cycle ##cam_reset_pose FREECAM_HIDE_HUD HUD_TOGGLE_AUTO FREECAM_GUIDES", false},
         {UI_MENU_DOCK_GRP_LENS, "FREECAM_FOV FREECAM_ROLL ##cam_reset_roll FREECAM_DOLLY_ZOOM FREECAM_SWAY", false},
         {UI_MENU_DOCK_GRP_FLYING, "FREECAM_MOVE_SPEED FREECAM_TURN_SPEED FREECAM_SMOOTH FREECAM_LEVEL_FLIGHT FREECAM_INVERT_Y", false},
-        {UI_MENU_DOCK_GRP_FOLLOW_LINK, "FREECAM_ORBIT FREECAM_ORBIT_SPEED FREECAM_FOLLOW FREECAM_LOOK_AT", false},
+        {UI_MENU_DOCK_GRP_FOLLOW_LINK, "FREECAM_ORBIT FREECAM_ORBIT_SPEED FREECAM_FOLLOW FREECAM_LOOK_AT FREECAM_PLAYER_LOOK", false},
         {UI_MENU_GRP_FC_VIEWS, "##cam_view ##cam_view_go ##cam_view_save", false},
         {UI_MENU_DOCK_GRP_SLOW_MOTION, "FREECAM_TIME_SCALE FREECAM_TIME_SCOPE", true},
         {UI_MENU_GRP_FC_PATHS, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play FREECAM_PATH_DURATION FREECAM_PATH_LOOP FREECAM_PATH_EASE ##cam_path_save ##cam_path_load", true}}},

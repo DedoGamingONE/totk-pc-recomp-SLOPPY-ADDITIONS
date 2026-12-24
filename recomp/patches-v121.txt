@@ -1753,3 +1753,11 @@ set auto_attach TOTK_AUTO_ATTACH 0
 site auto_attach main 2a27f48 f9407108 94740fee   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
 site auto_attach main 1240278 f9414e68 94d3af26   # ldr x8, [x19, #0x298] -> bl page+0xf10
 site auto_attach main 15d65fc b9096268 94c55611   # str w8, [x19, #0x960] -> bl page+0xe40
+
+# The player looks at the free camera with the head (runtime/photo_look.c head_pass_hook). The skeleton's world-matrix
+# pass (main+0x80f2c, a virtual method, x0 the skeleton) runs over the bones parent first; at its entry the animation
+# has written the frame's local poses, so the hook turns the Head bone's local rotation there and the pass carries the
+# turn to the face, the eyes, the hair and the armour pieces. The runtime switches the set on while the setting is
+# "head". Appended last so every set above keeps its number.
+set photolook TOTK_PHOTO_LOOK_SITES 0
+site photolook main 80f2c a941a009 @call:main+472bd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp

@@ -292,7 +292,7 @@ stick's click or **Left Shift** for slow, fine movement.
 
 [![Travel with Link turned on under Flight](images/focus/camera-follow.png)](images/focus/camera-follow.png)
 
-**Travel with Link** moves the free camera along with him. **Keep aiming at Link** turns it towards him, and **Orbit mode**
+**Travel with Link** moves the free camera along with him. **Keep aiming at Link** turns it towards him, **Look at the camera** has the player look at it with the eyes or the head and eyes, and **Orbit mode**
 with a **Turntable speed** circles him by itself. **Saved views** keeps five camera positions to return to.
 
 ### Record a camera path

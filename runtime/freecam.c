@@ -33,6 +33,7 @@
 #include "host.h"
 #include "input.h"
 #include "layout.h"
+#include "photo_look.h"
 #include "platform/platform.h"
 #include "screenshot.h"
 #include "ui_text.h"
@@ -1045,6 +1046,7 @@ static void freecam_hook(Cpu *c) {
     int state = (int)(gen % 3), active = state != FREECAM_OFF;
     uint64_t level_until = __atomic_load_n(&force_level_until, __ATOMIC_ACQUIRE);
     if (!active && !fc.n && !level_until) {
+        photo_look_frame(c, 0, NULL);
         first_person_camera_hook(cam);
         return;
     }
@@ -1084,6 +1086,7 @@ static void freecam_hook(Cpu *c) {
         P.telem.started = 0;
         P.telem.roll_deg = 0.0;
         plat_mutex_unlock(&P.lock);
+        photo_look_frame(c, 0, NULL);
         first_person_camera_hook(cam);
         return;
     }
@@ -1099,6 +1102,7 @@ static void freecam_hook(Cpu *c) {
     fc.driven[i].seen = fc.anchor_seen = now;
     step(now, state, eye, target, fov_rad);
     drive(cam, i, now);
+    photo_look_frame(c, 1, fc.pos);
 }
 
 // The teleport's move, on the game thread that reads the pad (ov_input.c npad_states), with its Cpu. Link is moved with
