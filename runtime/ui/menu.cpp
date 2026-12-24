@@ -6127,6 +6127,21 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 240), text);
 }
 
+// Inventory+'s screens go into a draw list of their own, drawn over the foreground list: a clean photo keeps them and
+// leaves the other overlays out (menu_overlay_photo_draw). Emptied at the first use in a frame, as ImGui does with its own.
+static ImDrawList *g_inv_list;
+static int g_inv_list_frame = -1;
+static ImDrawList *inv_draw_list(void) {
+    if (!g_inv_list) g_inv_list = IM_NEW(ImDrawList)(ImGui::GetDrawListSharedData());
+    if (g_inv_list_frame != ImGui::GetFrameCount()) {
+        g_inv_list_frame = ImGui::GetFrameCount();
+        g_inv_list->_ResetForNewFrame();
+        g_inv_list->PushTextureID(ImGui::GetIO().Fonts->TexID);
+        g_inv_list->PushClipRectFullScreen();
+    }
+    return g_inv_list;
+}
+
 // The pin keys and the pinned parts, beside the set rows' hint in the strip under the pouch grid.
 static void armor_pins_draw(const MenuTarget *t) {
     const float s = fminf(t->width / 1920.f, t->height / 1080.f);
@@ -6148,7 +6163,7 @@ static void armor_pins_draw(const MenuTarget *t) {
     float size = 27*s, w = font->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x;
     const float room = (1210 - (inv_armor_tab() ? 352 : 74) - 40)*s;   // the game's own key hints start there
     if (w > room) size *= room/w, w = room;
-    auto *dl = ImGui::GetForegroundDrawList();
+    auto *dl = inv_draw_list();
     dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w + 40*s, y + 54*s), IM_COL32(16, 29, 34, 255), 12*s);
     dl->AddText(font, size, ImVec2(x + 20*s, y + 12*s), IM_COL32(253, 218, 136, 255), text.c_str());
 }
@@ -6157,7 +6172,7 @@ static void armor_pins_draw(const MenuTarget *t) {
 static void armor_tab_draw(const MenuTarget *t) {
     if (!inv_armor_tab()) return;
     bool ready = prepare_armor_browser();
-    auto *dl = ImGui::GetForegroundDrawList();
+    auto *dl = inv_draw_list();
     const float s = fminf(t->width / 1920.f, t->height / 1080.f);
     const float x = (t->width - 1920*s)*.5f, y = (t->height - 1080*s)*.5f;
     auto pos = [&](float a, float b) { return ImVec2(x+a*s, y+b*s); };
@@ -6730,6 +6745,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (!open) map_chests_draw(t);
     coords_draw(scale);
     ImGui::Render();
+    if (g_inv_list_frame == ImGui::GetFrameCount()) ImGui::GetDrawData()->AddDrawList(g_inv_list);
     if (open && !layout_edit_on()) dock_hide(ImGui::GetDrawData());
     if (open) g_save_pending = opt_save_tick(0) | folders_wait | matl_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;
@@ -6760,6 +6776,24 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         }
     }
     return ImGui::GetDrawData()->TotalVtxCount > 0;
+}
+
+extern "C" int menu_overlay_photo(void) {
+    return g_ctx_ok && g_vk_ok && g_inv_list && g_inv_list_frame == ImGui::GetFrameCount() && g_inv_list->VtxBuffer.Size > 0;
+}
+
+// A second set of vertex buffers in this frame: the back end has four (vk_up), enough for two frames in flight.
+extern "C" void menu_overlay_photo_draw(VkCommandBuffer cb) {
+    if (!menu_overlay_photo()) return;
+    const ImDrawData *all = ImGui::GetDrawData();
+    ImDrawData d;
+    d.Valid = true;
+    d.DisplayPos = all->DisplayPos;
+    d.DisplaySize = all->DisplaySize;
+    d.FramebufferScale = all->FramebufferScale;
+    d.OwnerViewport = all->OwnerViewport;
+    d.AddDrawList(g_inv_list);
+    ImGui_ImplVulkan_RenderDrawData(&d, cb);
 }
 
 extern "C" void menu_overlay_draw(VkCommandBuffer cb) {

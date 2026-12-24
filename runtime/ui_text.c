@@ -334,8 +334,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "camera and put Link in place.",
     [UI_MENU_SHOT_CLEAN] = "Clean photos",
     [UI_MENU_SHOT_CLEAN_DESC] =
-        "Leaves the port's own overlays (the FPS counter, messages, the mods list) out of photos. The game's HUD "
-        "is the row below.",
+        "Leaves the port's own overlays (the FPS counter, messages, the mods list) out of photos. Inventory+ screens "
+        "stay in. The game's HUD is the row below.",
     [UI_MENU_SHOT_HIDE_HUD] = "Hide HUD for the photo",
     [UI_MENU_SHOT_HIDE_HUD_DESC] =
         "Hides hearts, the map and other HUD for the moment a photo is taken, so a screenshot in normal play is "
