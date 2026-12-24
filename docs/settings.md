@@ -233,7 +233,7 @@ Weapon durability: weapons, bows and shields wear out `1` to `10` times slower a
 
 `1` fills the menu's Game, Actors page with a live list of every actor the game has loaded: name, distance from Link, type and health, sorted by a click on a column's head, with a search over the shown and the internal name and a filter by type. The health of a weapon, bow or shield is its uses. The chosen actor gets a ring with its name and distance on the screen and these tools:
 
-- **Freeze** skips its behaviour and its motion each frame, so it stands where it is, in the air too, and is still drawn. A small idle movement such as breathing can go on.
+- **Freeze** skips its behaviour and its motion each frame, so it stands where it is, in the air too, and is still drawn. Its animation stops with it, down to the ears and loose clothing. Hits do nothing to a frozen enemy, also not later: it takes damage again once it is let go, and its animation goes on from the same pose.
 - **Hide** stops drawing it and what it holds. It is still there and still acts.
 - **Move** puts it at typed coordinates or two metres from Link, with its own rotation.
 - **Delete** takes it out of the world, as the spawner takes its actors away. What the map places comes back when the game loads that place again.
