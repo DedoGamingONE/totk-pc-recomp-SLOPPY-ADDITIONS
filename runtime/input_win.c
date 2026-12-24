@@ -10,6 +10,7 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "coop_chat.h"
 #include "input.h"
 #include "input_win.h"
 #include "input_map.h"
@@ -224,6 +225,7 @@ int input_window_msg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res) {
         if ((w & 0xFFF0) == SC_KEYMENU && l == 0) { *res = 0; return 1; }
         break;
     case WM_KEYDOWN:   // Esc is unbound in the game layout: it releases the cursor and opens the menu (menu_window_msg)
+        if (w == VK_ESCAPE && coop_chat_typing()) break;   // it only leaves the line
         if (w == VK_ESCAPE && !(cur_rel & CUR_REL)) { cur_rel_update(rel_esc); cursor_update(h); }
         else if (!(l & (1 << 30)) && !menu_is_open()) {   // bit 30: auto-repeat
             int ck = input_cursor_key(), vk = ck != KEY_NONE ? key_vk(ck) : 0;

@@ -39,6 +39,7 @@
 #include "host.h"
 #include "loadtime.h"
 #include "input_map.h"
+#include "coop_core.h"
 #include "loadwin.h"
 #include "mods.h"
 #include "ov.h"
@@ -856,6 +857,24 @@ static int serve_generated(const char *rel, Overlay *base, void *out, size_t out
     return 1;
 }
 
+// For the co-op module's generated files (coop_core.h; coop_menus.c): read_served and serve_generated, the overlay a
+// file came from passed on as it is.
+void *romfs_read_served(const char *rel, void **base, size_t *n, const char *keeps) {
+    Overlay *o;
+    void *in = read_served(rel, &o, n, keeps);
+    *base = o;
+    return in;
+}
+const char *romfs_mod_file(const char *rel) {
+    for (size_t k = 0; k < noverlay; k++)
+        if (!strcmp(overlays[k].name, rel)) return overlays[k].path;
+    return NULL;
+}
+int romfs_serve_generated(const char *rel, void *base, void *out, size_t out_n, const char *sub, const char *what,
+                          const char *keeps) {
+    return serve_generated(rel, base, out, out_n, sub, what, keeps);
+}
+
 // ---- the resource size table (restbl.c)
 
 // The decompressed size of a file's bytes as the game unpacks them: the content size its zstd frame records (.zs;
@@ -1210,6 +1229,8 @@ static int restbl_cache_key(uint64_t gi, uint8_t out[32]) {
     }
     int32_t items = restbl_byml_items;
     sha256_update(&h, &items, sizeof items);
+    const char *who = char_model_drawn();
+    sha256_update(&h, who, strlen(who) + 1);
     const char *learned = mod_heaps_learned_file();   // the heap room learned from crashes (mod_heaps.c)
     if (learned) hash_file_id(&h, learned);
     sha256_final(&h, out);
@@ -1286,7 +1307,7 @@ static void learned_raise(const char *key, int count, void *ctx) {
 }
 
 static void restbl_overlay(void) {
-    int player = 0;
+    int player = *char_model_drawn() != 0;
     for (size_t k = 0; k < noverlay; k++) player |= sized_like_mod(&overlays[k]);
     if (!player || !restbl_rel[0]) return;
     static const char keeps[] = "mod files that grew may fail to load";
@@ -1365,6 +1386,7 @@ static void restbl_overlay(void) {
     free(fs.now);
     free(fs.was);
     int packs = 0, lines = 0, members = restbl_packs(out, base, &packs, &lines);
+    raised += char_model_sizes(out);   // Link's model as this session's character
     if (lines > 16) rt_log("RomFS: resource size table: %d more entries of pack members raised", lines - 16);
     Learned lr = {out, 0};
     mod_heaps_restbl_learned(learned_raise, &lr);
@@ -1524,6 +1546,16 @@ static void scenery_overlay(void) {
     for (size_t k = 0; served && sky && ground && k < noverlay; k++)
         if (!strcmp(overlays[k].name, boot[0])) overlays[k].sized = 1;
     packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
+}
+
+// The player's pack for the story character this session draws (char_model.c). Its two new members are bigger than the game's, so
+// restbl_overlay has to size it.
+static void character_overlay(void) {
+    static const char *const player[] = {"Pack/Actor/Player.pack.zs"};
+    if (!char_model_start() || !packed_overlay(player, 1, char_model_pack, "characters", "the chosen character",
+                                               "the character has Link's proportions")) return;
+    for (size_t k = 0; k < noverlay; k++)
+        if (!strcmp(overlays[k].name, player[0])) overlays[k].sized = 1;
 }
 
 // The larger Dream Home (dream_home.c): the list that sizes the save. It grows, so it is sized like a mod's file
@@ -2068,6 +2100,7 @@ static void overlay_init(void) {
     overlay_contest();
     mods_overlay_log();
     prompts_mod_serve();
+    character_overlay();
     layout_overlay(port_layout, out[0], out[1], wide);
     // Before restbl_overlay: sky biomes grows Bootup's sky table, the larger Dream Home the save's list and the randomizer
     // the placement files, and restbl_overlay sizes them (Overlay.sized).
@@ -2078,6 +2111,7 @@ static void overlay_init(void) {
     lw_count_end(LW_FILES);
     int actor_grown = heapdef_overlay();
     camera_overlay();
+    coop_romfs_overlay();   // coop_menus.c: the Bootup pack and the menus' sequences for a co-op session
     slink_overlay();
     elink_overlay();
     layout_edit_overlay();
@@ -2781,6 +2815,7 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
     if (!out || mode != FS_OPEN_READ) return FS_R_UNSUPPORTED_OPEN;
     const char *p = relative(path);
     if (!p) return FS_R_PATH_NOT_FOUND;
+    p = char_model_file(p);   // Link's model is this session's character's
     uint64_t i = file_index(p);
     if (i == UINT64_MAX) return FS_R_PATH_NOT_FOUND;
     uint32_t ov = overlay_slot(i);

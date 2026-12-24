@@ -20,6 +20,8 @@
 #include <SDL3/SDL.h>
 
 #include "cfg.h"
+#include "coop_core.h"
+#include "coop_chat.h"
 #include "descend.h"
 #include "host.h"
 #include "input.h"
@@ -650,6 +652,8 @@ static int unhidden_pad_present(void) {
     return found;
 }
 
+static const char *pad_path;  // Optional SDL device path shared by the input and motion threads under sdl_lock.
+
 // Open the first gamepad when none is open or the open one went away; logs once per change. A controller Steam hid
 // (steam_hidden) is taken only when no other gamepad is there, e.g. while Steam's virtual pad is not up yet, and gives
 // way to the virtual pad once it is (pad_physical looks again every RESCAN_MS while pad_hidden): otherwise Steam's
@@ -657,7 +661,7 @@ static int unhidden_pad_present(void) {
 // its bias and orientation go on. Under sdl_lock.
 static void scan_pads(void) {
     if (pad && SDL_GamepadConnected(pad)) {
-        if (!pad_hidden || !unhidden_pad_present()) return;
+        if (pad_path || !pad_hidden || !unhidden_pad_present()) return;
         rt_log("input: Steam Input's virtual gamepad is up: buttons move to it from \"%s\"", SDL_GetGamepadName(pad));
         if (!motion_extra && has_motion(pad)) motion_extra = pad;
         else SDL_CloseGamepad(pad);
@@ -688,6 +692,11 @@ static void scan_pads(void) {
     for (int pass = 0; pass < 2 && !pad; pass++)
         for (int i = 0; ids && i < n && !pad; i++)
             if (steam_hidden_id(ids[i]) == pass) {
+                // Two local games share the device list. Never take the other player's pad after a disconnect.
+                if (pad_path) {
+                    const char *path = SDL_GetGamepadPathForID(ids[i]);
+                    if (!path || strcmp(path, pad_path)) continue;
+                }
                 // The controller motion_source holds for its sensors serves as the pad too: one open handle
                 if (motion_extra && SDL_GetGamepadID(motion_extra) == ids[i]) { pad = motion_extra; motion_extra = NULL; }
                 else pad = SDL_OpenGamepad(ids[i]);
@@ -865,6 +874,9 @@ static void start(void) {
 
 // Under sdl_lock, on the gamepad thread: SDL's gamepad support; 1 if it is up.
 static int sdl_start(void) {
+    pad_path = getenv("TOTK_PAD_PATH");
+    if (pad_path && !*pad_path) pad_path = NULL;
+    if (pad_path) rt_log("input: restricted to the assigned gamepad");
     steam_reveal();
     // SDL drops gamepad button presses and stick movements (and leaves the polled state unchanged) while its own
     // window lacks keyboard focus (SDL_PrivateJoystickShouldIgnoreEvent in SDL_joystick.c; centring and releases
@@ -1345,6 +1357,39 @@ static int ragdoll_key(void) {
     if (key == KEY_NONE && *s && strcasecmp(s, "none"))
         rt_log("input: TOTK_RAGDOLL_KEY=%s is not a key name (docs/controls.md)", s);
     return key;
+}
+
+// The keys of online chat (coop_chat.c coop_chat_keys): type a message, local on/off, private on/off, team on/off. Live, under lock.
+static int chat_key(int which) {
+    static const char *const names[CHAT_KEYS] = {"TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY", "TOTK_COOP_TEAM_KEY", NULL};   // the ready-made messages have only a combo
+    static unsigned seen;
+    static int read, keys[CHAT_KEYS];
+    unsigned v = cfg_version();
+    if (read && v == seen) return keys[which];
+    read = 1, seen = v;
+    for (int i = 0; i < CHAT_KEYS; i++) {
+        const char *s = names[i] ? cfg_value(names[i]) : "";
+        keys[i] = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+        if (keys[i] == KEY_NONE && *s && strcasecmp(s, "none"))
+            rt_log("input: %s=%s is not a key name (docs/controls.md)", names[i], s);
+    }
+    return keys[which];
+}
+
+// The same by gamepad combo, none by default; typing has none, the list of ready-made messages stands in. Live, under lock.
+static uint32_t chat_pad_mask(int which) {
+    static const char *const names[CHAT_KEYS] = {NULL, "TOTK_COOP_LOCAL_PAD", "TOTK_COOP_PRIVATE_PAD", "TOTK_COOP_TEAM_PAD", "TOTK_COOP_QUICK_PAD"};
+    static unsigned seen;
+    static int read;
+    static uint32_t mask[CHAT_KEYS];
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask[which];
+    read = 1, seen = v;
+    for (int i = 0; i < CHAT_KEYS; i++) {
+        const char *s = names[i] ? cfg_value(names[i]) : "";
+        mask[i] = *s && strcasecmp(s, "none") ? input_pad_combo(names[i], s) : 0;
+    }
+    return mask[which];
 }
 
 // TOTK_PAUSE_PAD (live): gamepad combo that pauses the world (true_pause.c), none by default. Under lock.
@@ -1885,6 +1930,27 @@ static int input_anim_gate(int key_down, int act, uint64_t *b) {
     return fire;
 }
 
+// The combos of online chat: which are held whole. Their buttons stay from the game as in input_first_person_gate. Under lock;
+// coop_chat_keys tells a fresh press.
+static void input_chat_gate(uint8_t down[CHAT_KEYS], int act, uint64_t *b) {
+    static int latched[CHAT_KEYS];
+    int layout = pad_layout_get();
+    for (int k = 0; k < CHAT_KEYS; k++) {
+        uint32_t mask = chat_pad_mask(k), raw = 0;
+        uint64_t mask_buttons = 0;
+        for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+            if (!(mask >> p & 1)) continue;
+            // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+            uint8_t one[PAD_COUNT] = {0};
+            if (p < PAD_COUNT) one[p] = 1, mask_buttons |= input_map_pad_buttons(one, layout);
+            if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+        }
+        if (act && mask && raw == mask) latched[k] = down[k] = 1;
+        else if (!raw) latched[k] = 0;
+        if (latched[k]) *b &= ~mask_buttons;
+    }
+}
+
 // The depth of field focus lock (vk_dof.c vk_dof_measure_hotkey): a fresh press of TOTK_DOF_MEASURE_KEY or
 // TOTK_DOF_MEASURE_PAD, in play and in the free camera, not while the menu or a text entry is open (the menu has its
 // own Measure row). Under lock; the caller acts after unlocking.
@@ -2021,6 +2087,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int fp_toggle = 0, fp_key_down = 0;
     int ragdoll = 0, rag_key_down = 0;
     int anim = 0, anim_key_down = 0;
+    uint8_t chat_down[CHAT_KEYS] = {0};
     int spawn_again = 0, sa_key_down = 0;
     int pause = 0, pa_key_down = 0;
     plat_mutex_lock(&lock);
@@ -2123,6 +2190,11 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The favorite animation's key reaches no binding while it is set; checked with its combo below
             int an_key = anim_key();
             if (an_key != KEY_NONE) { anim_key_down = down[an_key]; down[an_key] = 0; }
+            // The chat keys reach no binding while there is somebody to talk to (coop_chat.c)
+            for (int k = 0; k < CHAT_KEYS && coop_chat_ready(); k++) {
+                int ck = chat_key(k);
+                if (ck != KEY_NONE) { chat_down[k] = down[ck]; down[ck] = 0; }
+            }
             // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
             int dof_key = dof_measure_key();
             if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
@@ -2248,6 +2320,10 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     anim = input_anim_gate(anim_key_down, !toggle && !g_menu && !g_block, &b);
     spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);
     pause = input_pause_gate(pa_key_down, !toggle && !g_menu && !g_block, &b, sl);
+    int may_chat = !toggle && !g_menu && !g_block;
+    input_chat_gate(chat_down, may_chat && coop_chat_ready(), &b);
+    int quick = (b >> B_UP & 1 || sl[1] > 20000 ? QUICK_UP : 0) | (b >> B_DOWN & 1 || sl[1] < -20000 ? QUICK_DOWN : 0) |
+                (b >> B_A & 1 ? QUICK_SEND : 0) | (b >> B_B & 1 ? QUICK_LEAVE : 0);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
     unsigned fch_press = g_fch_press;
@@ -2265,6 +2341,8 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (emitter) vk_emitters_hotkey();
     if (fp_toggle) first_person_toggle();
     if (ragdoll) ragdoll_request();
+    coop_chat_quick_keys(quick);   // before the keys: what opens the list does not also act in it
+    coop_chat_keys(chat_down, may_chat);
     if (pause) true_pause_toggle();
     if (anim) anim_hotkey();
     anim_live();
@@ -2274,6 +2352,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
         if (armor_fire[1]) armor_sets_hotkey(1);
     }
     if (spawn_again && !spawner_again()) rt_log("input: spawn again: nothing was spawned yet");
+    if (coop_down_token()) b = 0, sl[0] = sl[1] = sr[0] = sr[1] = 0;
     stick_bits(&b, sl[0], sl[1], B_SL_LEFT);
     stick_bits(&b, sr[0], sr[1], B_SR_LEFT);
     __atomic_store_n(&g_buttons_last, b, __ATOMIC_RELAXED);
@@ -2867,6 +2946,7 @@ static SDL_Gamepad *motion_source(void) {
         motion_extra = NULL;
     }
     int pad_on = pad && SDL_GamepadConnected(pad);
+    if (pad_path) return pad_on && has_motion(pad) ? pad : NULL;
     // Newer Steam clients give the virtual pad motion too, but already corrected by Steam (and gated by the layout's
     // gyro settings), so the bias calibrated on the raw controller would count twice and the camera drift. Under
     // Steam Input the real controller's raw sensors come first; the virtual pad's are the fallback.

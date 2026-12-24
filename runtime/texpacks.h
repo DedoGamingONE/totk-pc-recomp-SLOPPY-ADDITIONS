@@ -14,6 +14,8 @@ extern "C" {
 
 // A pack supplies both a growing texture heap and TexToGo files. Check the inventory once during the mod scan.
 uint64_t texpacks_inspect(const char *romfs, int *hdpack_4k);
+// 1: this RomFS changes textures and nothing else: TexToGo, and in System only the tables of how much memory they need.
+int texpacks_only(const char *romfs);
 int texpacks_staging(const char *name);
 
 typedef enum { TEXPACKS_IDLE, TEXPACKS_PICKING, TEXPACKS_UNPACKING, TEXPACKS_DONE, TEXPACKS_FAILED } TexPacksState;

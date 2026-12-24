@@ -60,6 +60,9 @@ int menu_cursor_menu(void);
 int menu_cursor_strip(void);
 // The Purah Pad's camera is open: its frame and pointer without the map the Scope has. 0 with the menu cursor off.
 int menu_cursor_camera(void);
+// menu_cursor.c (game thread, 1.4.3): the screen of that layout while it is open, else 0; *cache (0 at first) keeps it
+// between calls (coop_menus.c).
+uint64_t menu_ui_screen_kept(const char *layout, uint64_t *cache);
 // menu_cursor.c, the game's menus by name for quicksave.c (game thread, 1.4.3): a screen of that layout is open; the
 // screen with the focus box (its layout name) and the focused node, 0 with none; the focused screen's shown button of
 // parts layout parts with root pane root (usable_out: it can be pressed), 0 none; the load list's first entry with a
