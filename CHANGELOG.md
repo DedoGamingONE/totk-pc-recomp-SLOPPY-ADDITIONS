@@ -88,6 +88,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
+  a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
+  work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
 - **Ray tracing explains a lost frame:** each frame now has its own camera data in the ray tracing history pass, which frames
   shared before, and the log names the reason when ray tracing drops out for a frame. A few such lines while a save loads or
   after a teleport are normal.
@@ -287,6 +290,14 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Mods with bigger models load:** a model or outfit no longer goes missing when a mod's version of it is much larger
   than the game's and the mod brings no size table of its own. The memory set aside for it now follows the size the
   model file states, not a guess from its compressed size.
+- **Volumetric fog:** fog that lies over the ground and that light shines into. The sun stands in it in shafts, light falls
+  through a cave's mouth, and torches, lanterns, campfires and your placed lights glow. Set its strength, height, clear
+  distance, sunlight, lamps and tint under
+  *F1 › Graphics › Sky and weather*. Off by default (`vfog`).
+- **Cloud shadows in every weather:** the game's drifting cloud shadows can also show under a cloudy sky, and darker than
+  the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
+- **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
+  land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
 
 ## 1.8.0 — 2026-12-23
 

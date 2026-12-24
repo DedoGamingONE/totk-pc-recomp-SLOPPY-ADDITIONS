@@ -1742,6 +1742,34 @@ static void tab_lighting(float scale) {
         if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
     }
 
+    // vk_vfog.c: our own fog, walked through and lit
+    opt_group(UI_MENU_GRP_VFOG);
+    opt_slider("TOTK_VFOG", UI_MENU_VFOG, 0, 100, UI_MENU_VFOG_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_VFOG") > 0) {
+        opt_slider("TOTK_VFOG_HEIGHT", UI_MENU_VFOG_HEIGHT, 2, 300, UI_MENU_VFOG_HEIGHT_DESC, 2, "%.0f m");
+        opt_slider("TOTK_VFOG_START", UI_MENU_VFOG_START, 0, 200, UI_MENU_VFOG_START_DESC, 5, "%.0f m");
+        opt_slider("TOTK_VFOG_SUN", UI_MENU_VFOG_SUN, 0, 300, UI_MENU_VFOG_SUN_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_LAMPS", UI_MENU_VFOG_LAMPS, 0, 300, UI_MENU_VFOG_LAMPS_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_TINT", UI_MENU_VFOG_TINT, 0, 100, UI_MENU_VFOG_TINT_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
+    }
+
+    // vk_skycolor.c: the sky and its haze
+    opt_group(UI_MENU_GRP_SKYCOLOR);
+    opt_slider("TOTK_SKY_BRIGHTNESS", UI_MENU_SKY_BRIGHT, 0, 400, UI_MENU_SKY_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_SATURATION", UI_MENU_SKY_SAT, 0, 300, UI_MENU_SKY_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_TINT", UI_MENU_SKY_TINT, 0, 100, UI_MENU_SKY_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_SKY_TINT") > 0)
+        opt_slider("TOTK_SKY_HUE", UI_MENU_SKY_HUE, 0, 360, UI_MENU_SKY_HUE_DESC, 10, "%.0f");
+
+    // vk_skycolor.c: sunlight and the light in the shade
+    opt_group(UI_MENU_GRP_ENVCOLOR);
+    opt_slider("TOTK_ENV_BRIGHTNESS", UI_MENU_ENV_BRIGHT, 0, 400, UI_MENU_ENV_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_SATURATION", UI_MENU_ENV_SAT, 0, 300, UI_MENU_ENV_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_TINT", UI_MENU_ENV_TINT, 0, 100, UI_MENU_ENV_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_ENV_TINT") > 0)
+        opt_slider("TOTK_ENV_HUE", UI_MENU_ENV_HUE, 0, 360, UI_MENU_ENV_HUE_DESC, 10, "%.0f");
+
     // vk_particles.c, vk_rain_lens.c: what drifts in the air and the water of the rain; 0 = that one is off
     opt_group(UI_MENU_GRP_PARTICLES);
     static const UiTextId part_when[] = {UI_MENU_PART_AUTO, UI_MENU_PART_ALWAYS};
@@ -1787,6 +1815,8 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SCENERY_GLOW_REACH", UI_MENU_SCENERY_GLOW_REACH, 50, 400, UI_MENU_SCENERY_GLOW_REACH_DESC, 10, "%.0f %%");
 
     opt_group(UI_MENU_GRP_CLOUDS);
+    // vk_skycolor.c: the environment block's number for the game's cloud map; live
+    opt_slider("TOTK_CLOUD_SHADOWS", UI_MENU_CLOUD_SHADOWS, 0, 150, UI_MENU_CLOUD_SHADOWS_DESC, 5, "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_DENSITY", UI_MENU_SCENERY_CLOUD_DENSITY, 25, 400, UI_MENU_SCENERY_CLOUD_DENSITY_DESC, 5,
                "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_OPACITY", UI_MENU_SCENERY_CLOUD_OPACITY, 0, 350, UI_MENU_SCENERY_CLOUD_OPACITY_DESC, 5,

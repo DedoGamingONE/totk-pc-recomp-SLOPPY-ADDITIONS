@@ -76,6 +76,8 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
 
     [PROF_SHAFTS]         = {"Sun rays: Sky, March, Apply", PROF_GRP_SCENE},
     [PROF_MBLUR]          = {"Motion blur: Blur, Copy",     PROF_GRP_SCENE},
+    [PROF_SKYCOLOR]       = {"Sky and Environment Color", PROF_GRP_SCENE},
+    [PROF_VFOG]           = {"Volumetric Fog: March, Apply", PROF_GRP_SCENE},
     [PROF_BEAMS]          = {"Light beams: March, Apply",   PROF_GRP_SCENE},
     [PROF_PARTICLES]      = {"Particles: Drips, Draw",      PROF_GRP_SCENE},
     [PROF_RAIN_LENS]      = {"Rain on the lens",            PROF_GRP_SCENE},
