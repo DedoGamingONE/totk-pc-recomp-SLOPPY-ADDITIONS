@@ -24,6 +24,7 @@
 // vertices, +0x24 their stride, +0x90 the matrix to the world.
 // Wind and the other cloth actions are called by the body with the step they cover, so they follow the fixed step.
 #include "cloth_fixed.h"
+#include "cloth_step.h"
 #include "garments.h"
 #include "host.h"
 #include "layout.h"
@@ -55,6 +56,7 @@ typedef struct {
     size_t mesh_room[MAX_REFERENCES];
     uint8_t buffer[MAX_REFERENCES][BUFFER_SIZE];
     uint64_t buffers[MAX_BUFFERS];
+    ClothKick kick;
 } ClothSlot;
 
 static ClothSlot slots[CLOTHS];
@@ -75,10 +77,11 @@ static ClothSlot *slot_take(uint64_t sim, uint64_t now_ns) {
         found = spare;
         found->sim = sim;
         found->state.valid = 0;
+        found->kick.pins = 0;
     }
     if (found && found->busy) found = NULL;
     if (found) {
-        if (now_ns - found->used_ns > IDLE_NS) found->state.valid = 0;
+        if (now_ns - found->used_ns > IDLE_NS) found->state.valid = 0, found->kick.pins = 0;
         found->busy = 1;
         found->used_ns = now_ns;
     }
@@ -200,6 +203,16 @@ static void find_refs(Solve *s) {
     for (int i = 0; set >= 0 && bones && i < count; i++) add_ref(s, set, (int)LD32(bones + 4*(uint64_t)i));
 }
 
+// Loose cloth. The kick reads the pins' new places, which the solver's step starts from. A cloth
+// nobody loosens forgets them.
+static void loose_kick(ClothSlot *slot, uint64_t sim, float loose) {
+    if (!(loose > 0.f)) { slot->kick.pins = 0; return; }
+    uint64_t data = LD64(sim + 0x18);
+    cloth_kick(&slot->kick, (const float (*)[4])(uintptr_t)LD64(sim + 0x20), (float (*)[4])(uintptr_t)LD64(sim + 0x30),
+               LD32(sim + 0x28), (const uint16_t *)(uintptr_t)LD64(data + 0x50), LD32(data + 0x58), load_float(sim + 0x190),
+               load_float(sim + 0x50), loose);
+}
+
 // Runs the operator's body over one fixed step. The transform sets belong to the model, so the extrapolated ones go
 // into copies that only this call sees.
 static void solve_step(void *context, const CfVec *track) {
@@ -277,6 +290,7 @@ static void solve_step(void *context, const CfVec *track) {
     memcpy((void *)(uintptr_t)(s->sim + 0x194), &fixed_sub, 4);
     memcpy((void *)(uintptr_t)(s->sim + 0x50), &fixed_sub, 4);
     memcpy((void *)(uintptr_t)(s->sim + 0x54), &fixed_damping, 4);
+    loose_kick(slot, s->sim, garment_loose(s->context));
     rt_call(s->cpu, simulate_body, 2, s->op, s->context);
     memcpy((void *)(uintptr_t)(s->sim + 0x190), &frame, 4);
     memcpy((void *)(uintptr_t)(s->sim + 0x194), &sub, 4);
@@ -351,7 +365,19 @@ static int simulate_fixed(Cpu *c) {
 void f_7003adfb60(Cpu *c) {
     uint64_t op = c->x[0], context = c->x[1];
     if (simulate_fixed(c)) c->x[0] = 0;
-    else c->x[0] = rt_call(c, simulate_body, 2, op, context);
+    else {
+        uint64_t instance = LD64(context + 0x10);
+        uint64_t sim = LD64(LD64(instance + 0x40) + 8*(uint64_t)LD32(op + 0x48));
+        float amount = garment_loose(context);
+        ClothSlot *slot = amount > 0.f ? slot_take(sim, plat_now_ns()) : NULL;
+        if (slot) {
+            uint64_t data = LD64(sim + 0x18);
+            if (LD64(sim + 0x20) && LD64(sim + 0x30) && LD64(sim + 0x20) != LD64(sim + 0x30) && LD64(data + 0x50) &&
+                LD32(sim + 0x38) == LD32(sim + 0x28)) loose_kick(slot, sim, amount);
+            slot_give(slot);
+        }
+        c->x[0] = rt_call(c, simulate_body, 2, op, context);
+    }
 }
 void f_700472bb60(Cpu *c) { f_7003adfb60(c); }
 

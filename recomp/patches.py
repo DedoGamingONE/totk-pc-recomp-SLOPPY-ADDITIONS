@@ -33,7 +33,8 @@ res_grass_range, set grass), +152..167 the full map's view bounds (runtime/resol
 +168..187 the grass blade and far grass ring distance factors of 1.4.3 (runtime/resolution.c res_grass_range, set
 grass), +0x400..0x64f the larger Dream Home's host calls (runtime/dream_home.c, set dream_home), +0xc00..0xcff and
 +0xd20..0xd3f Descend's host calls (runtime/descend.c, set descend_own), +0xd40..0xd6f the moved menu
-panels (runtime/ui_layout.c, set ui_layout), +0xe90..0xebf the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
+panels (runtime/ui_layout.c, set ui_layout), +0xd70..0xd7f the head turn's host call (runtime/photo_look.c, set
+photolook), +0xe90..0xebf the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
 +0xf00..0xf1f auto-attach's host calls (runtime/auto_attach.c, set auto_attach), +0xec0..0xeef the heap
 watch's host calls (runtime/heap_watch.c, set heapwatch), and from +0xf80 the camera load sites' host call
 (runtime/mouse_direct.c, set mouse_direct). A new set takes words outside these.

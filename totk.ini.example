@@ -37,6 +37,9 @@
 # Flowing garments (game 1.4.3). Softer drape, moving contacts, rain and immersion.
 # Applies immediately. Extra CPU work for loose clothing.
 # garment_motion = 0
+# Loose cloth, 0 to 100 (percent): capes, hoods, scarves and skirts swing more from less movement, much like in the
+# Switch 2 version. Hair and ZGW's body stay as they are. Applies at once. Not with garment_motion = 1.
+# cloth_loose = 0
 # Fix for physics that bounce at high frame rates.
 # highfps_fix = 1
 
@@ -1140,6 +1143,7 @@
 # freecam_orbit_speed = 0           # -90 to 90 deg/s: in orbit mode the camera circles Link by itself (0 off)
 # freecam_follow = 0                # 1 = the camera travels with Link and keeps its distance and angle
 # freecam_look_at = 0               # 1 = the camera keeps turning toward Link
+# freecam_player_look = off         # off, eyes, head: the player looks at the free camera with the eyes, or turns the head too
 # freecam_level_flight = 0          # 1 = forward and back keep the camera's height
 # freecam_dolly_zoom = 0            # 1 = zooming in flight moves the camera so Link keeps his size
 # freecam_sway = 0                  # 0 to 100 %: hand-held sway
@@ -1383,6 +1387,9 @@
 # Zero shield-surf friction: shield surfing loses no speed to friction, with any shield (1.2.1 main+0x1D81A68,
 # 1.4.3 main+0x240CBF8).
 # cheat_shield_surf = 0
+# Majora's Mask everywhere: monsters that honour the mask leave you alone until you hit them, as if you wore it
+# (1.2.1 main+0xAD9AD4 and 0xAD9ADC, 1.4.3 main+0x48ED64 and 0x48ED6C).
+# cheat_mask = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).

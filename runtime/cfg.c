@@ -138,6 +138,7 @@ static const char *const known[] = {
     "CHEAT_HEALTH",
     "CHEAT_HORSE_STAMINA",
     "CHEAT_JUMP_HIGHER",
+    "CHEAT_MASK",
     "CHEAT_NO_SLIP",
     "CHEAT_PICKUP",
     "CHEAT_QUICKFIRE",
@@ -156,6 +157,7 @@ static const char *const known[] = {
     "CHEAT_ZONAI_DURATION",
     "CHEAT_ZONAI_LIMIT",
     "CLIMB_FIX",
+    "CLOTH_LOOSE",
     "COLOR_AUTO_BLACK",
     "COLOR_AUTO_MID",
     "COLOR_AUTO_TIME",
@@ -372,6 +374,7 @@ static const char *const known[] = {
     "FREECAM_PATH_PLAY_KEY",
     "FREECAM_PATH_PLAY_PAD",
     "FREECAM_PHOTO_BUTTONS",
+    "FREECAM_PLAYER_LOOK",
     "FREECAM_ROLL",
     "FREECAM_SLOW_KEY",
     "FREECAM_SLOW_PAD",
@@ -850,6 +853,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FRAME_GEN", "frame rate"},
     {"REALTIME", "frame rate"},
     {"GARMENT_MOTION", "frame rate"},
+    {"CLOTH_LOOSE", "frame rate"},
     {"AI_TURN_FIX", "frame rate"},
     {"HIGHFPS_FIX", "frame rate"},
     {"CLIMB_FIX", "frame rate"},
@@ -1310,7 +1314,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_BATTERY", "cheats"}, {"CHEAT_BLOOD_MOON", "cheats"}, {"CHEAT_BOW_CHARGE", "cheats"}, {"CHEAT_BUFF_TIMER", "cheats"}, {"CHEAT_CLIMB_SPEED", "cheats"},
     {"CHEAT_DAMAGE", "cheats"}, {"CHEAT_DAY_LENGTH", "cheats"}, {"CHEAT_DIVE_BOOST", "cheats"}, {"CHEAT_DURABILITY", "cheats"}, {"CHEAT_FALL_DAMAGE", "cheats"},
     {"CHEAT_FOOD", "cheats"}, {"CHEAT_FREE_SHOPPING", "cheats"}, {"CHEAT_FREE_UPGRADES", "cheats"}, {"CHEAT_GLIDER", "cheats"}, {"CHEAT_GLOOM", "cheats"},
-    {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
+    {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_MASK", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
@@ -1349,6 +1353,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_ORBIT_SPEED", "input"},
     {"FREECAM_FOLLOW", "input"},
     {"FREECAM_LOOK_AT", "input"},
+    {"FREECAM_PLAYER_LOOK", "input"},
     {"FREECAM_LEVEL_FLIGHT", "input"},
     {"FREECAM_DOLLY_ZOOM", "input"},
     {"FREECAM_SWAY", "input"},
@@ -1435,6 +1440,7 @@ static const CfgMeta metas[] = {
     {"FRAME_GEN", "off", "off|fsr3", LIVE},   // the generator; vk_fg.cpp vk_fg_engine maps it
     {"REALTIME", "1", "0|1", RESTART},
     {"GARMENT_MOTION", "0", "0|1", LIVE},
+    {"CLOTH_LOOSE", "0", "0..100", LIVE},   // garments.c, cloth_fixed.c
     {"MODS_REBUILD", "auto", "auto|off", RESTART},
     {"MODS_MERGE", "auto", "auto|off", RESTART},   // off: the game ignores build-cache/mods-merged (mods.c)
     {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},
@@ -1899,6 +1905,8 @@ static const CfgMeta metas[] = {
     {"FREECAM_ORBIT_SPEED", "0", "-90..90", LIVE},
     {"FREECAM_FOLLOW", "0", "0|1", LIVE},
     {"FREECAM_LOOK_AT", "0", "0|1", LIVE},
+    // photo_look.c: the player looks at the free camera with the eyes
+    {"FREECAM_PLAYER_LOOK", "off", "off|eyes|head", LIVE},
     {"FREECAM_LEVEL_FLIGHT", "0", "0|1", LIVE},
     {"FREECAM_DOLLY_ZOOM", "0", "0|1", LIVE},
     {"FREECAM_SWAY", "0", "0..100", LIVE},
@@ -1999,6 +2007,7 @@ static const CfgMeta metas[] = {
     {"CHEAT_ZONAI_LIMIT", "0", "0|1", LIVE},
     {"CHEAT_BLOOD_MOON", "0", "0|1", LIVE},
     {"CHEAT_SHIELD_SURF", "0", "0|1", LIVE},
+    {"CHEAT_MASK", "0", "0|1", LIVE},
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
     {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
     // world_env.c, the Cheats tab's World group: an hour held (or the clock held where it is), a forced weather, the

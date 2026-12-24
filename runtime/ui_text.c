@@ -355,6 +355,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CAM_LOOK_AT] = "Keep aiming at Link",
     [UI_MENU_CAM_LOOK_AT_DESC] =
         "The free camera turns by itself so Link stays in the middle of the picture, wherever you fly or he goes.",
+    [UI_MENU_CAM_PLAYER_LOOK] = "Look at the camera",
+    [UI_MENU_CAM_PLAYER_LOOK_DESC] =
+        "The player looks at the free camera: with the eyes, or by turning the head as well, and looks ahead again "
+        "when the camera goes behind. The eyes move on characters with movable eyes, such as ZGW's Zelda; Link's own "
+        "eyes are painted on and stay as they are.",
+    [UI_MENU_CAM_PLAYER_LOOK_EYES] = "Eyes",
+    [UI_MENU_CAM_PLAYER_LOOK_HEAD] = "Head and eyes",
     [UI_MENU_CAM_LEVEL] = "Level flight",
     [UI_MENU_CAM_LEVEL_DESC] =
         "Forward and back keep the camera's height even when it looks up or down. The triggers still raise and "
@@ -907,6 +914,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_REALTIME_DESC] = "Steps the game by real time, so a slow frame does not slow the game down.",
     [UI_MENU_GARMENT_MOTION] = "Flowing garments",
     [UI_MENU_GARMENT_MOTION_DESC] = "Loose fabric folds as you move and reacts to wind, rain and water.",
+    [UI_MENU_CLOTH_LOOSE] = "Loose cloth",
+    [UI_MENU_CLOTH_LOOSE_DESC] = "Capes, hoods, scarves and skirts swing more from less movement, much like on Switch 2. At high values cloth can "
+                                 "pass through the body.",
     [UI_MENU_HIGHFPS_FIX] = "High frame rate fixes",
     [UI_MENU_HIGHFPS_FIX_DESC] = "Corrects physics that misbehave above 30 frames per second, and objects that stay see-through or invisible above 60.",
     [UI_MENU_CLIMB_FIX] = "Climbing speed fix",
@@ -2162,6 +2172,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_ZONAI_LIMIT] = "Remove Zonai spawn limit", [UI_MENU_NATIVE_ZONAI_LIMIT_DESC] = "Removes the 21-device world spawn limit for Zonai devices.",
     [UI_MENU_NATIVE_BLOOD_MOON] = "Instant Blood Moon", [UI_MENU_NATIVE_BLOOD_MOON_DESC] = "Triggers a Blood Moon on the next world check. Turn off again after it fires.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Zero shield-surf friction", [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Shield surfing loses no speed to friction, with every shield, modded ones included. Slopes, collisions and other forces still act on you.",
+    [UI_MENU_NATIVE_MASK] = "Majora's Mask everywhere", [UI_MENU_NATIVE_MASK_DESC] = "Monsters that would fall for Majora's Mask see you and leave you alone, as if you wore it. Hit one and it fights back. Bosses still attack.",
     [UI_MENU_NATIVE_ATTACK_SPEED] = "Attack speed", [UI_MENU_NATIVE_ATTACK_SPEED_DESC] = "Multiplies melee attack animation speed (1.5x or 2x).",
     [UI_MENU_NATIVE_DAY_LENGTH] = "Day length", [UI_MENU_NATIVE_DAY_LENGTH_DESC] = "Slows the world clock so days last 2x, 3x or 4x longer (ignored while Time stop is on).",
     [UI_MENU_WORLD_GROUP] = "World",

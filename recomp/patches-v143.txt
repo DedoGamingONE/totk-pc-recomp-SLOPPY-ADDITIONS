@@ -1679,6 +1679,33 @@ site native_free_upgrades main 260cb7c 36000440 d503201f   # tbz w0 after the ma
 # main+0x240CBF0). Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 240cbf8 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+# Majora's Mask everywhere (cheat_mask): the same loop in the 1.4.3 condition switch (the IsMaskTarget case at
+# main+0x48cb84, type hash 0x4ba62329), the same two words.
+set native_mask TOTK_CHEAT_MASK 0
+site native_mask main 48ed64 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
+site native_mask main 48ed6c 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
+# The enemy AI walks the same honoured-mask list in ten more places (as in patches-v121.txt); each has a "mask
+# missing -> next" test and a "level >= required -> honoured" branch. Both are passed, so the first mask counts as worn.
+site native_mask main 185d928 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 185d93c 5400028a 14000014      # b.ge 0x185d98c (level high enough) -> b 0x185d98c
+site native_mask main 1861758 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 186176c 5400028a 14000014      # b.ge 0x18617bc (level high enough) -> b 0x18617bc
+site native_mask main 1862998 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 18629ac 5400026a 14000013      # b.ge 0x18629f8 (level high enough) -> b 0x18629f8
+site native_mask main 1867c14 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1867c28 5400028a 14000014      # b.ge 0x1867c78 (level high enough) -> b 0x1867c78
+site native_mask main 1879f4c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1879f60 5400028a 14000014      # b.ge 0x1879fb0 (level high enough) -> b 0x1879fb0
+site native_mask main 1c87bb8 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1c87bcc 5400036a 1400001b      # b.ge 0x1c87c38 (level high enough) -> b 0x1c87c38
+site native_mask main 22d56f8 360000e0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 22d5710 54000cca 14000066      # b.ge 0x22d58a8 (level high enough) -> b 0x22d58a8
+site native_mask main 25c05b0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 25c05c4 540002aa 14000015      # b.ge 0x25c0618 (level high enough) -> b 0x25c0618
+site native_mask main 26c59b8 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 26c59cc 5400026a 14000013      # b.ge 0x26c5a18 (level high enough) -> b 0x26c5a18
+site native_mask main 26cf598 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 26cf5ac 5400028a 14000014      # b.ge 0x26cf5fc (level high enough) -> b 0x26cf5fc
 
 # Heap watch (runtime/heap_watch.c): the game's heap allocations and their out-of-memory paths.
 # sead::ExpHeap (main+0x43fe0, vtable main+0x3900d18 slot +0x30) leaves them through `mov x19, xzr`, x19 the heap, x23
@@ -1834,3 +1861,12 @@ site dream_home main 1b496b8 71003edf @call:main+3adf560 71003edf   # step: room
 site dream_home main 1b4909c 394002a8 @call:main+3adf4c0 140000d3   # step: the two rooms of a connection
 site dream_home main 1b494a8 71003f1f @call:main+3adf580 71003f1f   # step: connections of the next room
 site dream_home main 218e008 528001e1 52801001   # the room counter's limit
+
+# The player looks at the free camera with the head (runtime/photo_look.c head_pass_hook): the skeleton world-matrix
+# pass of patches-v121.txt. 1.4.3 has two copies of it, the methods at main+0x2840688 and main+0x28408a0 (vtable slots
+# data 0x3909e10 and 0x3909e20); a trace of the Head matrix shows the player's skeleton going through the second. Both
+# save registers first, so each hook sits on the pass's first load, where x0 is still the skeleton. Page +0xd70.
+# Appended last so every set above keeps its number.
+set photolook TOTK_PHOTO_LOOK_SITES 0
+site photolook main 28406a4 a941a009 @call:main+3adfd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
+site photolook main 28408b0 a941d015 @call:main+3adfd70 a941d015   # ldp x21, x20, [x0, #0x18] -> host call, the ldp

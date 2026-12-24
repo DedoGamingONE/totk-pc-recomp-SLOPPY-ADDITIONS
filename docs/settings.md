@@ -19,6 +19,7 @@ Many rows below are developer tools that only act together with another setting 
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
 | `garment_motion` (default `0`) | `1` enables flowing garments for supported panels on 1.4.3. | Changes folds, contacts and wet fabric while playing. Extra CPU work depends on the equipped outfit. | Caution |
+| `cloth_loose` (default `0`) | `0` to `100` percent: loose cloth. Capes, hoods, scarves, skirts and other loose panels resist folding less, and every start, stop and turn of the body throws them further. Small movements gain the most. Game 1.2.1 and 1.4.3, also with ZGW's outfits. | Applies while playing. `0` is the game's cloth; at high values cloth can pass through the body. Hair, ZGW's body, belts and jewelry stay as they are. No effect while `garment_motion` is on. | Safe |
 
 ## HUD placement
 
@@ -822,6 +823,7 @@ offsets below are the ones that version's patch table patches.
 | `cheat_zonai_limit` (default `0`) | Patch set `native_zonai_limit`, 1.2.1 main+0xC6A3CC: spawn-limit check becomes 1. | `1` removes the 21-device world spawn cap; `0` restores the cap. | Caution |
 | `cheat_blood_moon` (default `0`) | Patch set `native_blood_moon`, 1.2.1 main+0x280A5D8: blood moon timer becomes -1.0. | `1` triggers a Blood Moon on the next check; turn back to `0` afterwards. | Caution |
 | `cheat_shield_surf` (default `0`) | Patch set `native_shield_surf`, 1.2.1 main+0x1D81A68 (1.4.3 main+0x240CBF8): the shield-surf friction multiplier is stored as 0.0. | `1` lets shield surfing keep its speed on any shield; `0` restores normal friction. | Safe |
+| `cheat_mask` (default `0`) | Patch set `native_mask`, 1.2.1 main+0xAD9AD4 and 0xAD9ADC (1.4.3 main+0x48ED64 and 0x48ED6C): every mask an enemy honours counts as worn in its `IsMaskTarget` check. | `1` makes monsters that fall for Majora's Mask leave you alone until you hit them; `0` restores normal aggression. Bosses are unaffected. | Safe |
 | `cheat_attack_speed` (default `0`) | Patch sets `native_attack_speed_1_5` and `native_attack_speed_2`, 1.2.1 main+0x62E868 (1.4.3 main+0x41CA28). | `1.5` or `2` multiplies melee attack speed; `0` restores normal speed. | Safe |
 | `cheat_day_length` (default `0`) | Patch sets `native_day_length_2`, `_3` and `_4`, 1.2.1 main+0xB3920C (1.4.3 main+0x68C15C). | `2`/`3`/`4` slows the world clock; `0` restores normal day length. | Caution |
 | `world_time` (default `game`) | runtime/world_env.c: the world manager's setTime (1.2.1 main+0x1B576E4, 1.4.3 main+0x21CD794), the setter of the game's ExecuteWmSetTime node, once per change or new world; patch set `world_time_hold` (the clock step's load at 1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C, becomes `fmov s8/s9, wzr`) while the value is not `game`. | `0`-`23` sets that hour and holds it; `hold` stops the clock where it is; `game` lets it run. | Safe |

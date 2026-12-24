@@ -88,6 +88,13 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
+  look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
+  head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
+  by default (`freecam_player_look`).
+- **Majora's Mask everywhere (cheat, new):** a switch on the Cheats tab makes monsters act as if you wore Majora's
+  Mask. They see you and leave you alone until you hit one, which fights back. Bosses and enemies that ignore the mask
+  still attack. Off by default; game 1.2.1 and 1.4.3.
 - **A new settings menu:** tabs along the top, one page per subject, and the game in view beside the settings while you
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
@@ -132,7 +139,11 @@ The latest setup includes the features below. Each dated entry records what chan
   Off by default (`autobuild_normal_look`).
 - **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
   profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
-  all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
+  all mods off to see whether a mod causes a problem. Each profile keeps its own marks on the Compendium map.
+  ([guide](docs/companion.md#play-and-profiles))
+- **Problem reports hide more:** the Ctrl+F8 report now also takes out the game folder, your home folder, key files,
+  32-digit hex values and e-mail addresses, as the Companion's report does. The Companion's report now also takes out the
+  computer name.
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).
@@ -154,6 +165,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Loose cloth:** a slider under *F1 › Mods › Installed mods* that makes capes, hoods, scarves and skirts swing more from less
+  movement, much like in the Switch 2 version. It works on both game versions and with ZGW's outfits; hair and ZGW's
+  body physics stay as they are. At high values cloth can pass through the body. Off by default (`cloth_loose`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23
