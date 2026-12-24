@@ -62,15 +62,16 @@ static struct { uint64_t item; uint32_t count; } m1_equipped[8];
 // GameData singleton (site A's x24 comes from main+0x4630020), so they outlive the frame site A ran in.
 //
 // 1.4.3 has the same code with other addresses and registers (site A main+0x2829F4, site B main+0x282E58): GameData in
-// x25, the pouch handle in x20, the strip kind in w28, the equipped index at [x29 - 4] as on 1.2.1; the element getter
-// is main+0x282ED8, the struct int getter main+0x283020 (GameData + 0x128 at [sp + 8]) and the int getter
-// main+0x19F9D4. The getters were matched by their callers: each version calls them with the same field hashes the
-// same number of times (0x0355c603 and 0x90b81999 from the int getter, 0x4290322e from the element getter).
+// x25, the pouch handle in x20, the strip kind in w28, the item's life component in x19 (1.2.1: x23), the equipped
+// index at [x29 - 4] as on 1.2.1; the element getter is main+0x282ED8, the struct int getter main+0x283020 (GameData +
+// 0x128 at [sp + 8]) and the int getter main+0x19F9D4. The getters were matched by their callers: each version calls
+// them with the same field hashes the same number of times (0x0355c603 and 0x90b81999 from the int getter, 0x4290322e
+// from the element getter).
 static const struct M1Game {
     uint64_t element, get_int, struct_int;
-    int gmd_reg, pouch_reg, kind_reg;
-} m1_v121 = {0x942fe8, 0x882864, 0x9300a8, 28, 24, 27},
-  m1_v143 = {0x282ed8, 0x19f9d4, 0x283020, 25, 20, 28};
+    int gmd_reg, pouch_reg, kind_reg, life_reg;
+} m1_v121 = {0x942fe8, 0x882864, 0x9300a8, 28, 24, 27, 23},
+  m1_v143 = {0x282ed8, 0x19f9d4, 0x283020, 25, 20, 28, 19};
 static const struct M1Game *m1_game(void) {
     return rt_game_version == 121 ? &m1_v121 : rt_game_version == 143 ? &m1_v143 : 0;
 }
@@ -171,14 +172,12 @@ void m1_durability_guest(Cpu *c) {
     plat_mutex_unlock(&m1_lock);
 }
 
-// The item is x8; the count is +8 and the max +0x18 (the same fields the native durability cheat uses).
+// x8 is the object that holds the item's uses, the number at +8. The maximum, only logged, is an object of the same shape
+// that the item's life component points to at +0x1838; site A alone has the component in a register.
 static void m1_read_probe(Cpu *c, int site) {
     uint64_t item = c->x[8];
-    uint32_t count = 0, max = 0;
-    if (item && !(item & 3) && mem_guest_readable(item, 0x20)) {
-        count = *(volatile uint32_t *)(uintptr_t)(item + 8);
-        max = *(volatile uint32_t *)(uintptr_t)(item + 0x18);   // logged only
-    }
+    uint32_t count = 0;
+    if (item && !(item & 3) && mem_guest_readable(item, 0x10)) count = *(volatile uint32_t *)(uintptr_t)(item + 8);
     const struct M1Game *g = m1_game();
     int kind = (site == 'A' && g) ? (int)(c->x[g->kind_reg] & 7) : -1;   // only site A carries the strip kind
     int changed = 0;
@@ -202,12 +201,15 @@ static void m1_read_probe(Cpu *c, int site) {
     static int logged;
     // Logged when site A's item or count changes (the reads repeat every frame), a few thousand lines at most.
     // Site A's loop keeps the slot kind in w27 (0, 3, 4) and the actor in x20, the component in x23.
-    if (changed && logged < 3000)
+    if (changed && logged < 3000) {
+        uint64_t at = c->x[g->life_reg] + 0x1838, top = mem_guest_readable(at, 8) ? *(volatile uint64_t *)(uintptr_t)at : 0;
+        uint32_t max = top && !(top & 3) && mem_guest_readable(top, 0x10) ? *(volatile uint32_t *)(uintptr_t)(top + 8) : 0;
         logged++, rt_log("m1 read %c: item=%#llx count=%u max=%u; x19=%#llx x20=%#llx x21=%#llx x23=%#llx "
                          "x25=%#llx x26=%#llx x27=%#llx x28=%#llx", site, (unsigned long long)item, count, max,
                          (unsigned long long)c->x[19], (unsigned long long)c->x[20], (unsigned long long)c->x[21],
                          (unsigned long long)c->x[23], (unsigned long long)c->x[25], (unsigned long long)c->x[26],
                          (unsigned long long)c->x[27], (unsigned long long)c->x[28]);
+    }
 }
 static void m1_read_probe_a(Cpu *c) { m1_read_probe(c, 'A'); }
 static void m1_read_probe_b(Cpu *c) { m1_read_probe(c, 'B'); }
