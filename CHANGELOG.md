@@ -284,6 +284,9 @@ The latest setup includes the features below. Each dated entry records what chan
   (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
 - **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
   stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
+- **Mods with bigger models load:** a model or outfit no longer goes missing when a mod's version of it is much larger
+  than the game's and the mod brings no size table of its own. The memory set aside for it now follows the size the
+  model file states, not a guess from its compressed size.
 
 ## 1.8.0 — 2026-12-23
 
