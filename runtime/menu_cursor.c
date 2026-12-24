@@ -1025,6 +1025,42 @@ uint64_t menu_ui_screen(const char *layout) {
     return sm ? find_open_screen(sm, layout) : 0;
 }
 
+// The screen of that layout while it is open, else 0 (game thread; coop_menus.c). The game keeps its screens, so the one
+// found is remembered in *cache and checked by its layout name at each call; a reload that built the screens again
+// forgets it. Until found, the screen list is read at most every 60 calls (a frame each: about a second), with one
+// counter per caller (its cache): a shared counter with two callers alternating every frame let only one of them scan.
+uint64_t menu_ui_screen_kept(const char *layout, uint64_t *cache) {
+    init_main_bounds();
+    uint64_t scr = *cache;
+    char nm[48];
+    if (scr) {
+        if (valid_eui_object(scr, EUI_SCR_REQ_BITS + 1)) {
+            screen_layout_name(scr, nm, sizeof nm);
+            if (!strcmp(nm, layout)) return guest_u8(scr + EUI_SCR_STATE) == EUI_SCR_STATE_OPEN ? scr : 0;
+        }
+        *cache = scr = 0;
+    }
+    static struct { uint64_t *cache; unsigned n; } skips[16];
+    unsigned *skip = NULL;
+    for (int i = 0; i < 16 && !skip; i++)
+        if (skips[i].cache == cache || !skips[i].cache) skips[i].cache = cache, skip = &skips[i].n;
+    if (!skip || (*skip)++ % 60) return 0;
+    uint64_t sm = get_screen_mgr();
+    if (!sm) return 0;
+    int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
+    uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t s = guest_u64(arr + 8ull * (uint64_t)i);
+        if (!valid_eui_object(s, EUI_SCR_REQ_BITS + 1)) continue;
+        screen_layout_name(s, nm, sizeof nm);
+        if (strcmp(nm, layout)) continue;
+        *cache = s;
+        return guest_u8(s + EUI_SCR_STATE) == EUI_SCR_STATE_OPEN ? s : 0;
+    }
+    return 0;
+}
+
 int menu_ui_focus(char *screen, size_t n, uint64_t *node) {
     init_main_bounds();
     ActiveFocus f = read_active_focus();

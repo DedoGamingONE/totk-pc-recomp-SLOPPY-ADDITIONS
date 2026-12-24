@@ -88,6 +88,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Setup copes with a PC that fails at random:** a translation worker that crashes no longer leaves Setup waiting forever at
+  "Writing C code". Setup writes only the missing parts again, and tries a failed tool or a crashed compiler once more with
+  less load. One random failure no longer costs you a mod's code: when Setup did have to leave it out (ZGW stays off then),
+  the last page says so and the next Setup run tries again. If a tool only worked on another try, Setup warns that the
+  processor or memory may be unstable. It cannot repair such a PC. The log names the processor, and each try keeps its own log.
 - **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
   Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
   Setup rebuilds the game's code once for it.
@@ -99,6 +104,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Placed objects finish fading in above 63 fps (1.4.3):** one more place where the game added 2.1 x the frame time, cut to a
   whole number, to an object's opacity. Above about 63 fps that is 0, so the object could stay see-through or invisible until a
   slower frame. The other four places were fixed before.
+- **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
+  textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
+  and HDR is found on displays whose driver lists more than 64 picture formats.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
@@ -218,6 +226,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Add armor to your inventory:** pick any armor under *F1 › Cheats › Spawn*, your mods' armor included, and choose
+  **Add to inventory**. Spawned armor used to hang in the air where Link could not pick it up.
 - **Loose cloth:** a slider under *F1 › Mods › Installed mods* that makes capes, hoods, scarves and skirts swing more from less
   movement, much like in the Switch 2 version. It works on both game versions and with ZGW's outfits; hair and ZGW's
   body physics stay as they are. At high values cloth can pass through the body. Off by default (`cloth_loose`).

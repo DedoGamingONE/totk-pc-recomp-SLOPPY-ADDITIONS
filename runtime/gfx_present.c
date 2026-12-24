@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_core.h"
 #include "flight.h"
 #include "fs.h"
 #include "gfx.h"
@@ -747,9 +748,15 @@ static int build_swapchain(void) {
     if (!ext.width || !ext.height) return 0;
     uint32_t nf = 0;
     vkGetPhysicalDeviceSurfaceFormatsKHR(c->phys, g_surface, &nf, NULL);
-    VkSurfaceFormatKHR fmts[64];
-    if (nf > 64) nf = 64;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(c->phys, g_surface, &nf, fmts);
+    // All of them: a driver may list its HDR10 formats after dozens of others. One buffer, kept between rebuilds.
+    static VkSurfaceFormatKHR *fmts;
+    static uint32_t fmts_cap;
+    if (nf > fmts_cap) {
+        VkSurfaceFormatKHR *grown = realloc(fmts, nf * sizeof *fmts);
+        if (grown) fmts = grown, fmts_cap = nf;
+    }
+    if (nf > fmts_cap) nf = fmts_cap;
+    if (nf) vkGetPhysicalDeviceSurfaceFormatsKHR(c->phys, g_surface, &nf, fmts);
     if (!nf) return 0;
     vk_scene_audit_swapchain_formats(fmts, nf);
     // UNORM: the blit writes the bytes the game wrote (no sRGB encode). TOTK_HDR: HDR10 when the surface offers it.
@@ -1450,6 +1457,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         for (int i = 0; i < 4; i++) g_pic[i] = (float)to[i] / (float)(i & 1 ? g_sc_ext.height : g_sc_ext.width);
         __atomic_store_n(&g_pic_ok, 1, __ATOMIC_RELEASE);
     }
+    coop_view_shown(w, h, cx, cy, cw, ch, to, (int)g_sc_ext.width, (int)g_sc_ext.height);   // co-op: gfx_world_to_screen (coop_view.c)
     if (to[2] != (int)g_sc_ext.width || to[3] != (int)g_sc_ext.height) {   // black bars beside or above and below it
         VkClearColorValue black = {.float32 = {0, 0, 0, 1}};
         VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};

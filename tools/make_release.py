@@ -675,7 +675,7 @@ def update_entries(out):
                 yield p
     # bin/totk_ninja.exe rides along (a few hundred KiB): setups before the rename have only bin/ninja.exe
     for rel in ('data/shader_list.tsv', 'bin/totk_xlate.exe', 'bin/totk_xlate.id', 'bin/totk_tkmerge.exe',
-                'bin/totk_tkmerge.id', 'bin/totk_ninja.exe'):
+                'bin/totk_tkmerge.id', 'bin/totk_ninja.exe', 'bin/totk-coop-server.exe'):
         if (root / rel).is_file():
             yield root / rel
 

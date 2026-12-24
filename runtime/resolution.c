@@ -47,6 +47,7 @@
 #include "mods.h"
 #include "ov.h"
 #include "platform/platform.h"
+#include "coop_core.h"
 
 static void vert_plus_init(double ratio_over_16x9);
 
@@ -350,7 +351,7 @@ static void decide(void) {
         int asked_pct = cfg_int("TOTK_GRASS_RANGE");
         // the shadow map as fitted above, and the draw distance's actor heaps (draw_distance.c), which take a fixed
         // amount out of the same rest of the game heap
-        uint64_t base = res_heap_extra_kib() + draw_distance_actor_heap_extra_kib() + mod_heaps_extra_kib();
+        uint64_t base = res_heap_extra_kib() + res_actor_heap_extra_kib() + mod_heaps_extra_kib();
         uint64_t asked_grass = asked_pct > 100
             ? (uint64_t)GRASS_HEAP_KIB * (uint64_t)(asked_pct * asked_pct - 10000) / 10000 : 0;
         uint64_t room = heap_budget_kib() > base ? heap_budget_kib() - base : 0;
@@ -368,7 +369,7 @@ static void decide(void) {
     {
         unsigned asked_mb = (unsigned)cfg_int("TOTK_TEX_HEAP_EXTRA_MB");
         uint64_t asked_kib = (uint64_t)asked_mb * 1024 + mods_patch_tex_kib();   // the mod patches' room on top
-        uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib() + draw_distance_actor_heap_extra_kib() +
+        uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib() + res_actor_heap_extra_kib() +
                         mod_heaps_extra_kib();
         // The memory pool grows with the texture heap (res_tex_heap_pool_bytes) for known layouts, including builds
         // without plugins. Leave the separate 1.4.3 shadow and grass limits alone.
@@ -489,6 +490,7 @@ static unsigned zgw_heap_share(void);
 static uint64_t tex_heap_extra_kib(void) {
     uint64_t c = cfg_tex_heap_kib(), m = mod_tex_heap_kib();
     uint64_t kib = (c > m ? c : m) + mods_patch_tex_kib();
+    kib += coop_tex_heap_kib(kib, TEX_HEAP_KIB);
     int why = RES_TEX_FULL;
     TS.asked = kib;
     if (tex_cap_kib && kib > tex_cap_kib) {   // see decide()
@@ -563,6 +565,11 @@ int res_tex_heap_low_memory(void) {
 
 uint64_t res_tex_heap_extra_bytes(void) { return ((tex_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
 
+// Actor heap growth: the draw distance preset's, plus co-op's room for the other players' areas (coop_limits.c; a
+// 3-player session ran out of ActorInstanceHeap, which the game answers with its panic Blood Moon).
+#define ACTOR_HEAP_KIB 385024u   // ActorInstanceHeap, shipped (1.4.3)
+uint64_t res_actor_heap_extra_kib(void) { return draw_distance_actor_heap_extra_kib() + coop_actor_heap_kib(ACTOR_HEAP_KIB); }
+uint64_t res_actor_heap_extra_bytes(void) { return ((res_actor_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
 // The memory the grown texture heap takes from the game's pool. The HeapDef grows TextureHeap inside its parent
 // ゲームグラフィックス, and only the parent is cut from the game's main heap ("ModuleSystem"), so the growth counts once. ZGW
 // then raises TextureHeap, and the parent with it, by 13 % (its HeapScale, also in layout mode 0): on 1.2.1 with the 4K
@@ -723,7 +730,7 @@ int res_heapdef_plain(const void *in, size_t n) {
 int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown) {
     *actor_grown = 0;
     uint64_t extra = res_heap_extra_kib(), tex = tex_heap_extra_kib(), grass = res_grass_heap_extra_kib();
-    uint64_t actor_extra = draw_distance_actor_heap_extra_kib(), mods_extra = mod_heaps_extra_kib();
+    uint64_t actor_extra = res_actor_heap_extra_kib(), mods_extra = mod_heaps_extra_kib();
     *out = NULL;
     if (!extra && !tex && !grass && !actor_extra && !mods_extra) return 0;
     Byml b;
@@ -896,9 +903,9 @@ static void res_shadow_range(void) {
 // The grass map's values on page +128..+144 (the grass patch set): extent, step, the two texture sizes, and the
 // half extent main+0x206340c picks instead of the extent. On 1.1.0, +148 holds the reciprocal distance scale for
 // blade and cross-grass selection. Texture sizes stay multiples of 32.
-// grass_cut_px: the side of the smaller texture, the cut map the game's CPU code reads, once the set made it larger
-// than the game's 128; 0 otherwise (res_grass_cut_px).
-static uint32_t grass_cut_px;
+// grass_cut_px: the side of the smaller texture, the cut map the game's CPU code reads (res_grass_cut_px): the game's
+// 128, or what the set made of it, larger or smaller.
+static uint32_t grass_cut_px = 128;
 uint32_t res_grass_cut_px(void) { return grass_cut_px; }
 static void res_grass_range(void) {
     int pct = grass_pct(), set = rt_patch_set("grass");
@@ -924,7 +931,7 @@ static void res_grass_range(void) {
     float lod = sqrtf(100.0f / (float)pct), lodv[5] = {lod, lod, 1.0f, 1.0f, 1.0f};
     if (RT_V143) memcpy(page + 168, lodv, sizeof lodv);
     rt_patch_switch(set, 1);
-    if (t[1] > 128) grass_cut_px = t[1];
+    grass_cut_px = t[1];
     rt_log("resolution: grass map %g m, textures %ux%u and %ux%u, blade distance x%.2f, first far ring x%.2f "
            "(TOTK_GRASS_RANGE=%d)",
            f[0], t[0], t[0], t[1], t[1], RT_V143 ? 1.0f / lod : 1.0f, RT_V143 ? 1.0f / (lod * lod) : 1.0f, pct);
