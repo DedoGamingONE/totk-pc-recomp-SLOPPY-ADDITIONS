@@ -303,6 +303,8 @@ static const char *const known[] = {
     "DURABILITY_NUMBERS",
     "DYNAMIC_RES",
     "DYN_DELTA",
+    "ENEMY_HEALTH",
+    "ENEMY_HEALTH_RANGE",
     "EXEFS",
     "EXIT_BUTTONS",
     "EYE_LIGHT",
@@ -1312,7 +1314,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"ACTOR_WATCHER", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"ENEMY_HEALTH", "cheats"}, {"ENEMY_HEALTH_RANGE", "cheats"}, {"ACTOR_WATCHER", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
@@ -1929,6 +1931,8 @@ static const CfgMeta metas[] = {
     {"DURABILITY_MULT", "1", "1..10", LIVE},   // durability_mult.c: weapons wear N times slower; 1 the game's wear
     {"FUSE_HIDE_WEAPON", "0", "0|1", LIVE},   // fuse_hide.c: what is fused to it is not drawn
     {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE},
+    {"ENEMY_HEALTH", "0", "0|bar|number|both", LIVE},   // ui/game_hud.cpp health_draw
+    {"ENEMY_HEALTH_RANGE", "40", "10..150", LIVE},
     {"ACTOR_WATCHER", "0", "0|1", LIVE},   // ui/actor_page.cpp
     {"AUTO_ATTACH", "0", "0|1", LIVE},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE},

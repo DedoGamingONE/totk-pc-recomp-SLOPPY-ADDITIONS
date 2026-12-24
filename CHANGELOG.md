@@ -155,6 +155,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Actor watcher:** a new page, *F1 › Game › Actors*, lists everything the game has loaded around Link, with distance,
   type and health. Search and sort it, follow one actor on the screen, and freeze, hide, move or delete it. Off by
   default (`actor_watcher`).
+- **Enemy health on the screen:** *F1 › Game › HUD › Enemy health* shows a bar, numbers or both above the enemies near
+  Link, up to the distance you choose. Off by default (`enemy_health`, `enemy_health_range`).
 
 ## 1.8.0 — 2026-12-23
 

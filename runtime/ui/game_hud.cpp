@@ -44,10 +44,17 @@ const char *game_hud_actor_name(const char *actor) {
     return it != names.end() && it->second && *it->second ? it->second : actor;
 }
 
+enum { AS_BAR = 1, AS_NUMBER = 2 };
+static int looks(const char *key) {   // "0", "bar", "number" or "both"
+    const char *v = cfg_value(key);
+    if (!v) return 0;
+    return !strcmp(v, "bar") ? AS_BAR : !strcmp(v, "number") ? AS_NUMBER : !strcmp(v, "both") ? AS_BAR | AS_NUMBER : 0;
+}
+
 struct Wants { int health, stamina; bool damage, gear, mark; };
 static Wants wants(void) {
     if (!actors_supported()) return {};
-    return {0, 0, false,
+    return {looks("TOTK_ENEMY_HEALTH"), 0, false,
             false, cfg_bool("TOTK_ACTOR_WATCHER") && g_mark.id != ACTOR_NO_ID};
 }
 
@@ -96,6 +103,48 @@ static bool project(const Pen &p, const float at[3], ImVec2 *out) {
     return true;
 }
 
+static ImU32 life_color(float part) {
+    return part > .5f ? IM_COL32(226, 62, 52, 235) : part > .25f ? IM_COL32(240, 140, 40, 235) : IM_COL32(250, 206, 60, 235);
+}
+
+// How far above its feet an enemy's label goes, in metres. The game keeps no height with the actor, so by its kind.
+static float label_height(const char *name) {
+    static const struct { const char *start; float m; } kinds[] = {
+        {"Bokoblin_Boss", 4.6f}, {"Moriblin", 3.4f}, {"Lynel", 3.7f}, {"Giant", 8}, {"Golem", 7}, {"Drake", 10},
+        {"DungeonBoss", 8}, {"MiddleBoss", 6}, {"CaveMaster", 6}, {"Mogurudo", 5}, {"Sandworm", 6}, {"Treant", 6},
+        {"LikeLike", 3.2f}, {"Keese", .9f}, {"Bee", .9f}, {"Chuchu", 1.4f}, {"Octarock", 1.5f},
+    };
+    const char *kind = strncmp(name, "Enemy_", 6) ? name : name + 6;
+    for (const auto &k : kinds)
+        if (!strncmp(kind, k.start, strlen(k.start))) return k.m;
+    return 2.3f;
+}
+
+static void health_draw(const Pen &p, int look, const ActorInfo *e, int n) {
+    const float reach = (float)cfg_int("TOTK_ENEMY_HEALTH_RANGE");
+    for (int i = 0; i < n; i++) {
+        if (e[i].hp <= 0 || e[i].dist > reach) continue;
+        float at[3] = {e[i].pos[0], e[i].pos[1] + label_height(e[i].name), e[i].pos[2]};
+        ImVec2 c;
+        if (!project(p, at, &c) || c.x < p.x || c.x > p.x + p.w || c.y > p.y + p.h) continue;
+        c.y = fmaxf(c.y, p.y + 130 * p.s);   // a tall enemy close by: its label stays on the screen, below its name
+        // smaller far away, and fading out over the last fifth of the range
+        float size = std::clamp(12.f / fmaxf(e[i].dist, 1.f), .62f, 1.f) * p.s;
+        float alpha = std::clamp((reach - e[i].dist) / (reach * .2f), .25f, 1.f);
+        float part = (float)e[i].hp / (float)e[i].hp_max, bw = 110 * size, bh = 9 * size;
+        ImU32 col = life_color(part);
+        col = (col & ~IM_COL32_A_MASK) | (ImU32)(235 * alpha) << IM_COL32_A_SHIFT;
+        if (look & AS_BAR) p.bar(c.x - bw / 2, c.y - bh, bw, bh, part, col);
+        if (look & AS_NUMBER) {
+            char text[32];
+            snprintf(text, sizeof text, "%d / %d", e[i].hp, e[i].hp_max);
+            float fs = 22 * size;
+            p.text(c.x - p.width(fs, text) / 2, c.y - (look & AS_BAR ? bh + 4 * size : 0) - fs, fs,
+                   IM_COL32(255, 255, 255, (int)(245 * alpha)), text);
+        }
+    }
+}
+
 static void mark_draw(const Pen &p) {
     ActorInfo e;
     if (!actors_find(g_mark, &e)) return;
@@ -128,5 +177,11 @@ void game_hud_draw(const MenuTarget *t, float scale) {
     if (!gfx_picture_rect(r) || r[2] <= 0 || r[3] <= 0) r[0] = r[1] = 0, r[2] = r[3] = 1;
     Pen p{ImGui::GetBackgroundDrawList(), ImGui::GetFont(), 0, r[0] * t->width, r[1] * t->height, r[2] * t->width, r[3] * t->height};
     p.s = p.h / 1080.f;
+    if (w.health || w.damage) {
+        static ActorInfo near_by[ACTORS_NEAR];
+        double now = 0;
+        int n = actors_enemies(near_by, &now);
+        if (w.health) health_draw(p, w.health, near_by, n);
+    }
     if (w.mark) mark_draw(p);
 }

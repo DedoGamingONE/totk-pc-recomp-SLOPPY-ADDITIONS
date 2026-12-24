@@ -1029,6 +1029,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ACTORS_MOVE_THERE] = "Move it there",
     [UI_MENU_ACTORS_PLACE_NOW] = "Fill in where it is now",
     [UI_MENU_ACTORS_TO_LINK] = "Bring it to Link",
+    [UI_MENU_ENEMY_HEALTH] = "Enemy health",
+    [UI_MENU_ENEMY_HEALTH_DESC] = "Shows the health of every enemy near Link above its head, as a bar, as numbers or both. It also shows through walls. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_READOUT_BAR] = "Bar",
+    [UI_MENU_READOUT_NUMBER] = "Numbers",
+    [UI_MENU_READOUT_BOTH] = "Bar and numbers",
+    [UI_MENU_ENEMY_HEALTH_RANGE] = "Enemy health distance",
+    [UI_MENU_ENEMY_HEALTH_RANGE_DESC] = "How far from Link an enemy may be for its health to show, in metres.",
     [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
     [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
                                  "still uses one from your pouch. Pick another material to switch, or remove it to stop. "

@@ -4451,6 +4451,8 @@ static void tab_gameplay(float scale) {
 }
 
 // Quality of life: exploration, building, convenience, visual clutter and individual HUD toggles.
+static const UiTextId kReadoutLooks[] = {UI_MENU_OFF, UI_MENU_READOUT_BAR, UI_MENU_READOUT_NUMBER, UI_MENU_READOUT_BOTH};
+
 static void tab_qol(float scale) {
     opt_begin("##qol", scale);
 
@@ -4521,6 +4523,9 @@ static void tab_qol(float scale) {
 
     if (actors_supported()) {   // drawn by ui/game_hud.cpp
         opt_group(UI_MENU_DOCK_GRP_READOUTS);
+        opt_choice("TOTK_ENEMY_HEALTH", UI_MENU_ENEMY_HEALTH, kReadoutLooks, 4, UI_MENU_ENEMY_HEALTH_DESC);
+        if (strcmp(cfg_value("TOTK_ENEMY_HEALTH"), "0"))
+            opt_slider("TOTK_ENEMY_HEALTH_RANGE", UI_MENU_ENEMY_HEALTH_RANGE, 10, 150, UI_MENU_ENEMY_HEALTH_RANGE_DESC, 5, "%.0f m");
         opt_toggle("TOTK_ACTOR_WATCHER", UI_MENU_ACTOR_WATCHER, UI_MENU_ACTOR_WATCHER_DESC);
     }
 
