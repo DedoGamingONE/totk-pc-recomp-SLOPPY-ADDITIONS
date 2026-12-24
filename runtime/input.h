@@ -76,6 +76,11 @@ uint64_t menu_ui_pane(const char *layout, const char *name);
 // Where a visible pane of an open screen is, in fractions of the picture from the top left: box x0 y0 x1 y1 around what
 // it and the panes below it show, unit how far one unit of its x and of its y moves it, origin its own origin. 0: not shown.
 int menu_ui_panel_place(const char *layout, const char *name, float box[4], float unit[2], float origin[2]);
+// For a hook in a screen's own code (armor_effects.c), scr the screen. Where its layout units are in the picture, in
+// fractions from the top left: x * map[0] + map[1], y * map[2] + map[3]. And a pane of its layout by name, 0 none;
+// part: only in the part of that name (NULL: anywhere).
+int menu_ui_map(uint64_t scr, float map[4]);
+uint64_t menu_ui_find(uint64_t scr, const char *part, const char *name);
 // Bit i is set when names[i] is open. One screen walk for 1 to 31 layout names.
 unsigned menu_ui_open_mask(const char *const *names, unsigned n);
 uint64_t menu_ui_open_screen(const char *layout);   // the first open screen of that layout, 0 when none
