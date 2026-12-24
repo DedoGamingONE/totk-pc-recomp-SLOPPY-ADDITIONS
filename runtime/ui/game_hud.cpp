@@ -242,7 +242,8 @@ void game_hud_draw(const MenuTarget *t, float scale) {
     ActorLink l;
     if ((w.stamina || w.gear) && actors_link(&l)) {
         if (w.stamina) stamina_draw(p, w.stamina, l);
-        if (w.gear) gear_draw(p, l);
+        // The free camera's readout (menu_freecam.inc) stands in the same corner
+        if (w.gear && !(freecam_state() != FREECAM_OFF && cfg_bool("TOTK_FREECAM_READOUT"))) gear_draw(p, l);
     }
     if (w.mark) mark_draw(p);
 }

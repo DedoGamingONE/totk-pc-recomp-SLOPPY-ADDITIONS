@@ -40,7 +40,8 @@ static int subject_kind(const ActorInfo *a) {
            !strncmp(a->name, "UMii_", 5);
 }
 
-// The name the game shows for it, from the spawner's list; the actor's own name without its first word otherwise
+// The name the game shows for it, from the spawner's list; the actor's own otherwise, such as
+// Hateno Village for Npc_HatenoVillage010
 static void subject_label(const char *actor, char *out, size_t cap) {
     for (int c = 0; c < spawner_category_count(); c++)
         for (int i = 0; i < spawner_item_count(c); i++)
@@ -49,9 +50,13 @@ static void subject_label(const char *actor, char *out, size_t cap) {
                 return;
             }
     const char *cut = strchr(actor, '_');
-    snprintf(out, cap, "%s", cut ? cut + 1 : actor);
-    for (char *p = out; *p; p++)
-        if (*p == '_') *p = ' ';
+    size_t n = 0;
+    for (const char *p = cut ? cut + 1 : actor; *p && n + 2 < cap; p++) {
+        if (n && *p >= 'A' && *p <= 'Z' && p[-1] >= 'a' && p[-1] <= 'z') out[n++] = ' ';
+        out[n++] = *p == '_' ? ' ' : *p;
+    }
+    while (n > 1 && (out[n - 1] == ' ' || (out[n - 1] >= '0' && out[n - 1] <= '9'))) n--;
+    out[n] = 0;
 }
 
 static void subject_drop(void) {   // under S.lock
