@@ -99,6 +99,10 @@ The latest setup includes the features below. Each dated entry records what chan
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
+  Type an exact value on any slider or number row; it shows the range it takes. *Restart* and *Quit game* stand at the
+  bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
+- **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
+  mouse camera) and *Ray-traced shadow distance* (`hwrt_shadow_dist`), which were only in totk.ini.
   It replaces the old menu. ([guide](docs/menu.md))
 - **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
   next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
