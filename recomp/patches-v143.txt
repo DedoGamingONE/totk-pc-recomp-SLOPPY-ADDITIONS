@@ -2055,3 +2055,15 @@ site player_drop main 8998dc 9460079e @call:main+3adf2a0 d503201f   # bl removeI
 site player_drop main 20a57f4 97a1f818 @call:main+3adf2b0 d503201f   # bl removeItem by index: a weapon dropped from the inventory
 site player_drop main 20a6190 97a1f5b1 @call:main+3adf2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
 site player_drop main 20a69bc 97a1f3a6 @call:main+3adf2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory
+
+# ZGW's pose menu in the ability wheel's Map slot (runtime/zgw_wheel.c). In the wheel's screen: the picture's path in x8
+# before its load, the lookup of the Map slot's name and the write of the name (x2 the message), and the choice (w8 the
+# slot's index, x19 the screen). The runtime switches the set with the patch's row in the Mods tab. Appended last so
+# every set above keeps its number.
+set zgw_wheel TOTK_ZGW_WHEEL_SITES 0
+site zgw_wheel main 2181658 f81f83a8 @call:main+3adf770 f81f83a8   # stur x8, [x29, #-8]: the picture
+site zgw_wheel main 21810ec a900a7e8 @call:main+3adf780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 2181f64 a90027e8 @call:main+3adf780 a90027e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 2181130 aa1f03e4 @call:main+3adf790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 2181fa8 aa1f03e4 @call:main+3adf790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 2182160 3100051f @call:main+3adf7a0 3100051f   # cmn w8, #1: the choice

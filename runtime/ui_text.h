@@ -475,6 +475,8 @@ typedef enum {
     UI_MENU_MODS_PATCH_DESC,
     UI_MENU_MODS_PATCH_STALE,        // why that switch cannot be changed: the mod's files changed since the setup
     UI_MENU_MODS_PATCH_CEL_OFF,      // the description of a patch made for cel shading off (patch.txt when=cel_off)
+    UI_MENU_MODS_POSE_WHEEL,         // the label of the port's patch for ZGW's pose menu (zgw_wheel.c)
+    UI_MENU_MODS_POSE_WHEEL_DESC,
     UI_MENU_CEL_SHADING_PATCH_RESTART,   // note under Cel shading: switched since start, so ZGW's Zelda patch follows at the next start
     UI_MENU_MODS_EXEFS_SKIPPED,      // printf: its ExeFS patch files left out (used without its code), the first's reason
     // The conflict table (mods.h ModConflict), printf: the count, the other mod's name

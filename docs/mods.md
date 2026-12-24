@@ -132,6 +132,19 @@ A patch records the size and SHA-256 of every file of the mod it was made from (
 one of those files changes, the game leaves the patch out, logs which file changed, and greys out its switch; the next
 setup run makes it again from the new files.
 
+### ZGW poses on the ability wheel
+
+A change to how ZGW plays, built into the port: it needs no files from the setup and works as soon as you switch it on.
+It is listed under every mod that holds ZGW's pose menu, so also under a merged TKMM folder, and is off by default
+(`zgw-pose-wheel` in `mod_patches_on`).
+
+The ability wheel's Map slot is then called ZGW and shows the first pose picture of your own ZGW files. Choosing it closes
+the wheel, keeps your current ability, and opens ZGW's pose menu, the one that otherwise opens while you hold the whistle
+button (D-pad down). You do not need to hold anything: `A` picks the pose and `B` leaves. ZGW's own buttons work as
+before: ZL and ZR change between poses, expressions and options, L and R turn the page. A body pose shows in
+the Purah Pad's selfie camera, as ZGW has it, not while walking around. Where Link cannot whistle, the menu does
+not open. The map still opens with Minus.
+
 ### Recomp no-cel-shading changes for ZGW's Zelda
 
 Zelda's model and textures are the work of the ZGW team. With cel shading off, the port lights her from the mesh, so

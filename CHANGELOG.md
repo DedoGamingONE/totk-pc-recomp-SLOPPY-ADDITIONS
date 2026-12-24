@@ -127,6 +127,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
+- **ZGW poses on the ability wheel (ZGW patch, new):** a switch under ZGW on the Mods tab turns the wheel's Map slot into
+  *ZGW*, with a picture from your own ZGW files, and opens ZGW's pose menu from there. In it, `A` picks the pose and `B`
+  leaves. The map still opens with Minus. Off by default, works at once; game 1.2.1 and 1.4.3.
 - **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
   mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
   description. When two patches change the same file, the one shown first is used and the log says so.

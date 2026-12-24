@@ -716,7 +716,7 @@ static void mods_overlay_init(void) {
         // Its mod patches, served as the mod's own files one step above them (the mod's counts and conflicts take them);
         // one made for cel shading off waits while cel shading was on at start (mods.c, ModPatch.idle).
         for (int p = 0; m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && p < m->patch_count; p++)
-            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle && !m->patches[p].code)
                 mod_walk(k, mod_prio(n, k) + 2 * (p + 1), m->patches[p].romfs, "");
     }
     texpack_yield(first);
@@ -733,7 +733,7 @@ static void mods_overlay_log(void) {
                "another game version", m->name, m->replaced + m->added, m->replaced, m->added, m->merged, m->overridden,
                m->other_version);
         for (int p = 0; p < m->patch_count; p++)
-            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle && !m->patches[p].code)
                 rt_log("mods: %s: its patch %s serves %u files, %u more left to its other patches", m->name,
                        m->patches[p].id, m->patches[p].served, m->patches[p].lost);
     }
