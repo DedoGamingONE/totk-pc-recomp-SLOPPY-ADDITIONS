@@ -2572,6 +2572,7 @@ static void rows_freecam(void) {
     opt_slider("TOTK_SCREENSHOT_TIMER", UI_MENU_SHOT_TIMER, 0, 10, UI_MENU_SHOT_TIMER_DESC, 1, "%.0f s");
     opt_toggle("TOTK_SCREENSHOT_CLEAN", UI_MENU_SHOT_CLEAN, UI_MENU_SHOT_CLEAN_DESC);
     opt_toggle("TOTK_SCREENSHOT_HIDE_HUD", UI_MENU_SHOT_HIDE_HUD, UI_MENU_SHOT_HIDE_HUD_DESC);
+    opt_toggle("TOTK_PAD_PHOTO_FULL", UI_MENU_PAD_PHOTO_FULL, UI_MENU_PAD_PHOTO_FULL_DESC);
     static ActionNote shots_note;
     if (opt_button("##shots_open", UI_MENU_SHOT_OPEN, UI_MENU_SHOT_OPEN_DESC, action_value(shots_note, UI_MENU_SHOT_OPEN)) &&
         !screenshot_open_folder())
