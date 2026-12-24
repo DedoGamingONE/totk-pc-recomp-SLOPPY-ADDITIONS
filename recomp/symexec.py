@@ -27,7 +27,7 @@ the one a table is read with compare equal.
 """
 from functools import lru_cache
 
-from arm64 import Encodings, Unsupported, bitmask_immediate, bits, ones, sext
+from arm64 import Encodings, Unsupported, bitmask_immediate, bits, ones, pc_relative, sext
 
 ZR, SP = 31, 32   # the two meanings of register number 31 as indexes of State.regs
 LOW32 = 0xFFFFFFFF
@@ -266,8 +266,7 @@ def _system_register(st, w, pc):
 
 
 def _adr(st, w, pc):
-    imm = sext(bits(w, 5, 19) << 2 | bits(w, 29, 2), 21)
-    st.set(w & 31, const((pc & ~0xFFF) + (imm << 12) if w >> 31 else pc + imm))
+    st.set(w & 31, const(pc_relative(w, pc)))
 
 
 def _add_sub(st, w, a, b, rd):

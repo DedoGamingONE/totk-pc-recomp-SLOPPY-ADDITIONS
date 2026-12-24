@@ -1009,12 +1009,10 @@ def trampoline_sites(rec, name, module):
     lines = []
     for o in range(0, p['text_end'] - 12, 4):
         w = struct.unpack_from('<4I', img, o)
-        if w[2] != patches.TRAMP_LDAR or w[3] >> 26 != 5:
+        found = patches.trampoline_target(w, p['base'] + o)
+        if found is None or not p['text_end'] <= found[0] - p['base'] < len(img):
             continue
-        slot = patches.adrp_add(p['base'] + o, w[0], w[1])
-        if slot is None or not p['text_end'] <= slot - p['base'] < len(img):
-            continue
-        target = patches.branch_target(w[3], p['base'] + o + 12) - p['base']
+        slot, target = found[0], found[1] - p['base']
         lines.append(f'trampoline {module} {o:x} {slot - p["base"]:x} {target:x}'
                      '   # ZGW: re-bases LR before its callback')
     return lines

@@ -7,7 +7,7 @@ register slots (recomp/ctext.py) and calls that header's helpers for flags, memo
 do not have raises Unsupported, and recomp/module.py makes a trap of it, so a missing instruction shows when it runs.
 """
 import simd_c
-from arm64 import Encodings, Unsupported, bitmask_immediate, bits, ones, rotated, sext
+from arm64 import Encodings, Unsupported, bitmask_immediate, bits, ones, pc_relative, rotated, sext
 from ctext import (condition, extended, general, general_only, number, plain, plus, set_general, set_x_or_sp, w as wreg,
                    w_or_sp, x, x_or_sp)
 
@@ -59,9 +59,7 @@ def _set(w, value, sp=False):
 # ---------------------------------------------------------------- data processing, immediate
 
 def adr(w, pc):
-    distance = sext(bits(w, 5, 19) << 2 | bits(w, 29, 2), 21)
-    target = (pc & ~0xFFF) + (distance << 12) if w >> 31 else pc + distance   # ADRP counts pages
-    return set_general(1, w & 31, number(target & ones(64)))
+    return set_general(1, w & 31, number(pc_relative(w, pc) & ones(64)))
 
 
 def add_sub_immediate(w, pc):

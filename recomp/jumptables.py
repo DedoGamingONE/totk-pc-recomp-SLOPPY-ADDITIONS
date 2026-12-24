@@ -27,7 +27,7 @@ from operator import is_not
 import numpy as np
 
 import ehframe
-from arm64 import bits, ones, sext
+from arm64 import B, B_COND, CBZ, DISPLACEMENT, TBZ, bits, branch_target, ones
 from symexec import LEAVES, VALUE, State, effect, number
 
 MAX_BLOCK = 64         # instructions before a br that is_computed looks at
@@ -44,14 +44,9 @@ MAX_FACT_ROUNDS = 64   # the same for its facts
 
 # ---------------------------------------------------------------- branches
 
-B = (0xFC000000, 0x14000000)
-B_COND = (0xFF000010, 0x54000000)
 B_ALWAYS = (0xFF00001E, 0x5400000E)   # B.AL, B.NV
-CBZ = (0x7E000000, 0x34000000)        # and CBNZ
-TBZ = (0x7E000000, 0x36000000)        # and TBNZ
 BR = (0xFFFFFC1F, 0xD61F0000)
 CALLS = (0xFC000000, 0x94000000), (0xFFFFFC1F, 0xD63F0000)   # BL, BLR
-DISPLACEMENT = (B, 0, 26), (B_COND, 5, 19), (CBZ, 5, 19), (TBZ, 5, 14)   # the lowest bit and width of the distance
 CONDITIONAL = B_COND, CBZ, TBZ
 LEAVING = (B, B_ALWAYS,   # what the next instruction does not follow
            (0xFFE00000, 0xD6000000), (0xFFC00000, 0xD6400000), (0xFF800000, 0xD6800000),   # BR, RET, ERET, DRPS
@@ -65,14 +60,6 @@ def _is(w, *patterns):
     for mask, value in patterns:
         found = found | (w & mask == value)
     return found
-
-
-def _branch_target(w, pc):
-    """Where the direct branch w at pc goes, or None for another instruction."""
-    for (mask, value), at, width in DISPLACEMENT:
-        if w & mask == value:
-            return pc + 4 * sext(bits(w, at, width), width)
-    return None
 
 
 def _index_branches(mod):
@@ -246,7 +233,7 @@ class Blocks:
         for stop in self.ends:
             last = stop - 4
             w = mod.word(last)
-            target = _branch_target(w, last)
+            target = branch_target(w, last)
             choice = target != stop and _is(w, *CONDITIONAL) and not _is(w, B_ALWAYS)
             if target in self.into:
                 self.into[target].append((last, True if choice else None))

@@ -36,6 +36,28 @@ def bitmask_immediate(n, imms, immr, width):
     return rotated(ones(count), immr & size - 1, size) * (ones(width) // ones(size))
 
 
+# The direct branches but BL, as (mask, value)
+B = 0xFC000000, 0x14000000
+B_COND = 0xFF000010, 0x54000000
+CBZ = 0x7E000000, 0x34000000        # and CBNZ
+TBZ = 0x7E000000, 0x36000000        # and TBNZ
+DISPLACEMENT = (B, 0, 26), (B_COND, 5, 19), (CBZ, 5, 19), (TBZ, 5, 14)   # the lowest bit and width of the distance
+
+
+def branch_target(w, pc):
+    """Where the direct branch w at pc goes; None for any other word, BL too."""
+    for (mask, value), at, width in DISPLACEMENT:
+        if w & mask == value:
+            return pc + 4 * sext(bits(w, at, width), width)
+    return None
+
+
+def pc_relative(w, pc):
+    """The address ADR or ADRP makes at pc; ADRP counts pages."""
+    distance = sext(bits(w, 5, 19) << 2 | bits(w, 29, 2), 21)
+    return (pc & ~0xFFF) + (distance << 12) if w >> 31 else pc + distance
+
+
 class Encodings:
     """An encoding table: rows of (mask, value, ...) for the words w with w & mask == value. The first match counts."""
 
