@@ -586,14 +586,15 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
     RowDisplay edit_disp = {cursor_val, false, false, hint};
     int act = draw_option_row(id, label, desc, edit_disp, false);
 
-    if (!ImGui::IsItemFocused() && !ImGui::IsItemHovered()) {
-        g_ui.editor.active_id[0] = 0;
-        return ROW_ACT_NONE;
-    }
+    // Before the focus check: the library takes Esc as leaving the row, so the row has lost the cursor by now.
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
         g_ui.editor.active_id[0] = 0;
         g_ui.editor.cancel_frame = ImGui::GetFrameCount();
-        opt_focus_key(id);   // the library takes Esc as leaving the row and hides its cursor
+        opt_focus_key(id);
+        return ROW_ACT_NONE;
+    }
+    if (!ImGui::IsItemFocused() && !ImGui::IsItemHovered()) {
+        g_ui.editor.active_id[0] = 0;
         return ROW_ACT_NONE;
     }
 

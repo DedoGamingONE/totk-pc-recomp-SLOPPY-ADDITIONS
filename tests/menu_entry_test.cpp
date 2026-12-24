@@ -151,6 +151,7 @@ int main(void) {
     key(ImGuiKey_Escape);
     CHECK(!opt_entry_active());
     CHECK(ImGui::GetCurrentContext()->NavCursorVisible);   // and the cursor on its row
+    CHECK(ImGui::GetCurrentContext()->NavId != 0);
     CHECK(!strcmp(opt_focused_key(), "##fps"));
     CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "72"));
 
