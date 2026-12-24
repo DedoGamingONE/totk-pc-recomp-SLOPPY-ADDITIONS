@@ -394,6 +394,17 @@
 # fade capsule of its ActiveCameraAlphaParam set to 0 (runtime/player_fade.c), so a change applies after a restart. The
 # Purah Pad camera, the scope and first person hide the character another way and still do.
 # keep_player_visible = 0
+# Settings menu camera: while the F1 menu is open in play, the camera moves in front of Link and shows him beside the
+# menu, and goes back when the menu closes. 0 (off, the default) or 1. The rest sets the view: how far to the side (-3
+# to 3 m) and up (-2 to 3 m) from him it aims, its distance (-8 to 8 m, below 0 from behind), its vertical field of view (10 to 100 degrees),
+# a blur of what is behind him (0 to 100 %) and whether the game's HUD hides meanwhile. All change while the game runs.
+# menu_cam = 0
+# menu_cam_side = 0.5
+# menu_cam_height = 0
+# menu_cam_distance = 2.3
+# menu_cam_fov = 30
+# menu_cam_blur = 0
+# menu_cam_hide_hud = 1
 # Anisotropic filtering of surface textures: game (the level the game asks for, as on the Switch) or 2, 4, 8, 16. Keeps
 # ground, roads and walls seen at a shallow angle sharp into the distance. Only filtered, mipmapped textures that tile
 # are raised; shadow maps, data maps and screen-sized buffers keep the game's setting. Read at start.
@@ -1103,6 +1114,13 @@
 # freecam_view_next_key = v                 # the same on the keyboard
 # freecam_view_save_pad = zl+zr+dpad_down   # in flight: saves the view in the first empty slot, never over another one
 # freecam_view_save_key = b                 # the same on the keyboard
+# True pause: a press of this combo or key stops Link, enemies, physics, weather, effects and sound where they are, and
+# the next press lets them go on. The free camera and this menu keep working, so a moment can be framed from any side.
+# While it is on, the game gets no buttons except the camera's. It ends by itself when the game pauses on its own, or
+# Link is loaded anew. Combos: zl+back, l+r+dpad_up or none; the key as in the bind_ lines. Both off by default, both
+# change while the game runs.
+# pause_pad = none
+# pause_key = none
 # Hide / show the game HUD (hearts, minimap, icons, text) for clean screenshots: a press of the key or the gamepad
 # combo below flips it, in play and in the free camera, with or without the free camera itself. The F1 menu stays
 # visible. The key is a key name of the bind_ lines (f2-f7 f9 f12, letters, mouse buttons, ...); f12 by default. The
@@ -1152,6 +1170,10 @@
 # freecam_path_loop = 0             # 0 or 1
 # freecam_path_ease = 1             # 0 or 1
 # freecam_path_even = 1             # 1 = one speed along the whole path; 0 = the same time between any two keyframes
+# freecam_path_end = fly            # after the last keyframe: fly (yours to fly again), hold (the last frame stays), game (free camera off)
+# freecam_path_lock = off           # while the path plays the camera looks at: off (as recorded), root (its root point), link
+# freecam_path_draw = 0             # 1 = the path as a line in the world while the free camera is on, never in the photo
+# freecam_path_bar = 0              # 1 = a time bar with the keyframes at the bottom of the picture
 # dof_enable = off                  # off, freecam, always (pre-tonemap HDR Bokeh Depth of Field)
 # dof_style = disc                  # disc, gaussian, hex, anamorphic, ring (bokeh blur style)
 # dof_focus_mode = auto             # auto (center auto-focus), manual, link (Link, while the free camera is on)

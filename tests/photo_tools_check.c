@@ -3,6 +3,7 @@
 // builds and runs this file.
 #include <assert.h>
 #include <stdarg.h>
+#include <string.h>
 #include "../runtime/screenshot.c"
 #include "../runtime/freecam_math.h"
 #include "../runtime/freecam_path.h"
@@ -119,8 +120,92 @@ static void path_checks(void) {
     assert(v[1] / v[0] < 1.1);
 }
 
+// Keys with a time and a curve of their own (fcp_sequence)
+static void sequence_checks(void) {
+    static FcPlan plan;
+    FcKey k[5] = {{{0, 0, 0}, 0, 0, 0, 0, 0, 0}, {{0, 0, 10}, 0.5, 0.1, 0, 40, 0, 0}, {{8, 2, 30}, 1.2, 0, 0.2, 60, 0, 0},
+                  {{30, 2, 30}, 3, 0, 0, 0, 0, 0}, {{40, 0, 20}, -3, 0, 0, 0, 0, 0}}, a, b;
+    double gap[3];
+    // no time, no curve: playback as it was before keys had them, for each of the four setting pairs
+    for (int mode = 0; mode < 4; mode++) {
+        static FcPlan old;
+        int even = mode & 1, ease = mode >> 1;
+        fcp_sequence(k, 5, 10, even, ease, &plan), fcp_plan(k, 5, 10, &old);
+        assert(!plan.timed && plan.seconds == 10);
+        for (int f = 0; f <= 500; f++) {
+            double u = f / 500.0;
+            fcp_sequence_at(k, &plan, u * 10, &a);
+            if (ease) u = u * u * (3.0 - 2.0 * u);
+            if (even) fcp_even_eval(k, &old, u, &b);
+            else fcp_eval(k, 5, u, &b);
+            fcp_gap(&a, &b, gap);
+            assert(gap[0] < 1e-9 && gap[1] < 1e-9 && gap[2] < 1e-9);
+        }
+        for (int i = 0; i < 5; i++) {
+            fcp_sequence_at(k, &plan, fcp_key_second(&plan, i), &a), fcp_gap(&a, &k[i], gap);
+            assert(gap[0] < 1e-5 && gap[1] < 1e-5);
+        }
+    }
+    // every curve on every stretch: each key at its own second, no jump except at a cut, the view never past a key's
+    const double secs[5] = {2, 5, 0, 1.5, 0};
+    for (int i = 0; i < 5; i++) k[i].seconds = secs[i];
+    for (int mode = 0; mode < 4; mode++) for (int curve = 0; curve < FCP_CURVES; curve++) for (int at = 0; at < 5; at++) {
+        for (int i = 0; i < 5; i++) k[i].curve = i == at || at == 4 ? curve : FCP_SMOOTH;
+        fcp_sequence(k, 5, 8, mode & 1, mode >> 1, &plan);
+        assert(plan.timed && fabs(fcp_key_second(&plan, 1) - 2) < 1e-9 && fabs(fcp_key_second(&plan, 2) - 7) < 1e-9);
+        assert(fabs(plan.seconds - fcp_key_second(&plan, 3) - 1.5) < 1e-9);
+        for (int i = 0; i < 5; i++) {
+            fcp_sequence_at(k, &plan, fcp_key_second(&plan, i), &a), fcp_gap(&a, &k[i], gap);
+            assert(gap[0] < 1e-5 && gap[1] < 1e-5);
+        }
+        enum { N = 4000 };
+        fcp_sequence_at(k, &plan, 0, &a);
+        for (int f = 1; f <= N; f++) {
+            double now = plan.seconds * f / N;
+            fcp_sequence_at(k, &plan, now, &b), fcp_gap(&a, &b, gap);
+            int cut = 0;
+            for (int i = 1; i < 5; i++) cut |= k[i - 1].curve == FCP_HOLD && fabs(now - fcp_key_second(&plan, i)) < 2 * plan.seconds / N;
+            assert(cut || (gap[0] < 0.2 && gap[1] < 0.03));
+            a = b;
+        }
+    }
+    // smooth: the speed goes on through a key between a slow and a fast stretch, and eased ends start and stop softly
+    for (int i = 0; i < 5; i++) k[i].curve = FCP_SMOOTH;
+    fcp_sequence(k, 5, 8, 1, 1, &plan);
+    const double h = 1e-3;
+    for (int i = 0; i < 5; i++) {
+        double v[2] = {0};
+        for (int side = 0; side < 2; side++) {
+            double t = fcp_key_second(&plan, i) + (side ? 0 : -h);
+            fcp_sequence_at(k, &plan, t, &a), fcp_sequence_at(k, &plan, t + h, &b), fcp_gap(&a, &b, gap);
+            v[side] = gap[0] / h;
+        }
+        if (i == 0 || i == 4) assert(v[i == 0] < 0.1);
+        else assert(fabs(v[0] - v[1]) < 0.15 && v[0] > 0.5);
+    }
+    // hold stands still until the cut
+    k[1].curve = FCP_HOLD;
+    fcp_sequence(k, 5, 8, 1, 0, &plan);
+    fcp_sequence_at(k, &plan, 6.99, &a), fcp_gap(&a, &k[1], gap);
+    assert(gap[0] < 1e-9 && gap[1] < 1e-9);
+    // a path moved and turned as a whole: distances and what each key looks at relative to the others stay
+    FcKey m[5];
+    memcpy(m, k, sizeof m);
+    double root[3] = {5, 1, 5}, move[3] = {100, -3, 40};
+    m[0].pos[0] = 5, m[0].pos[1] = 1, m[0].pos[2] = 7, m[0].yaw = 0;   // two metres along +z from the root, looking away from it
+    fcp_move_path(m, 5, root, move, FCP_PI / 2);
+    assert(root[0] == 105 && root[1] == -2 && root[2] == 45);
+    assert(fabs(m[0].pos[0] - 107) < 1e-9 && fabs(m[0].pos[2] - 45) < 1e-9 && fabs(m[0].yaw - FCP_PI / 2) < 1e-9);
+    for (int i = 2; i < 5; i++) {
+        double was[3], is[3];
+        fcp_gap(&k[1], &k[i], was), fcp_gap(&m[1], &m[i], is);
+        assert(fabs(was[0] - is[0]) < 1e-9 && fabs(was[1] - is[1]) < 1e-9);
+    }
+}
+
 int main(void) {
     path_checks();
+    sequence_checks();
     crop_is("off", 1920, 1080, 0, 0, 1920, 1080);
     crop_is("square", 1920, 1080, 420, 0, 1080, 1080);
     crop_is("4x5", 1920, 1080, 528, 0, 864, 1080);

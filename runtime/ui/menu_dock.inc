@@ -73,6 +73,9 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK DREAM_HOME ##dream_home_off", false},
         {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS", false},
         {UI_MENU_DOCK_GRP_LESS_CLUTTER, "HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
+    {UI_MENU_TAB_GAME, UI_MENU_GRP_TELEPORT, {
+        {kNoText, "##tp_place ##tp_east ##tp_north ##tp_height ##tp_go ##tp_back", false},
+        {UI_MENU_GRP_TP_PLACES, "##tp_save ##tp_name ##tp_delete", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_GEAR, {
         {UI_MENU_SPAWN_CAT_WEAPONS, "DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
         {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
@@ -110,15 +113,21 @@ static const std::vector<DockPage> kDock = {
     {UI_MENU_TAB_CONTROLS, UI_MENU_TAB_KEYBINDS, {{kNoText, "", false, TAB_KEYBINDS}}, 860},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_GAME_CAMERA, {
         {kNoText, "FOV VERT_PLUS KEEP_PLAYER_VISIBLE", false},
+        {UI_MENU_GRP_MENU_CAM, "MENU_CAM MENU_CAM_SIDE MENU_CAM_HEIGHT MENU_CAM_DISTANCE MENU_CAM_FOV MENU_CAM_BLUR MENU_CAM_HIDE_HUD", false},
         {UI_MENU_GRP_FIRST_PERSON, "FIRST_PERSON FIRST_PERSON_FOV FIRST_PERSON_HEIGHT FIRST_PERSON_FORWARD FIRST_PERSON_HIDE_PLAYER FIRST_PERSON_VIEW FIRST_PERSON_FOLLOW_MS", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_TAB_FREECAM, {
-        {kNoText, "FREECAM_PATCH ##cam_status ##cam_cycle ##cam_reset_pose ##cam_warp_undo FREECAM_HIDE_HUD HUD_TOGGLE_AUTO FREECAM_GUIDES", false},
+        {kNoText, "FREECAM_PATCH ##cam_status ##cam_cycle ##cam_pause ##cam_reset_pose ##cam_warp_undo FREECAM_HIDE_HUD HUD_TOGGLE_AUTO FREECAM_GUIDES", false},
         {UI_MENU_DOCK_GRP_LENS, "FREECAM_FOV FREECAM_ROLL ##cam_reset_roll FREECAM_DOLLY_ZOOM FREECAM_SWAY", false},
         {UI_MENU_DOCK_GRP_FLYING, "FREECAM_MOVE_SPEED FREECAM_TURN_SPEED FREECAM_SMOOTH FREECAM_LEVEL_FLIGHT FREECAM_INVERT_Y", false},
         {UI_MENU_DOCK_GRP_FOLLOW_LINK, "FREECAM_ORBIT FREECAM_ORBIT_SPEED FREECAM_FOLLOW FREECAM_LOOK_AT", false},
         {UI_MENU_GRP_FC_VIEWS, "##cam_view ##cam_view_go ##cam_view_save", false},
-        {UI_MENU_DOCK_GRP_SLOW_MOTION, "FREECAM_TIME_SCALE FREECAM_TIME_SCOPE", true},
-        {UI_MENU_GRP_FC_PATHS, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play FREECAM_PATH_DURATION FREECAM_PATH_EVEN FREECAM_PATH_LOOP FREECAM_PATH_EASE ##cam_path_save ##cam_path_load", true}}},
+        {UI_MENU_DOCK_GRP_SLOW_MOTION, "FREECAM_TIME_SCALE FREECAM_TIME_SCOPE", true}}},
+    {UI_MENU_TAB_CAMERA, UI_MENU_GRP_FC_PATHS, {
+        {kNoText, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play ##cam_path_pause ##cam_path_at FREECAM_PATH_DURATION FREECAM_PATH_EVEN FREECAM_PATH_LOOP FREECAM_PATH_EASE FREECAM_PATH_END FREECAM_PATH_LOCK FREECAM_PATH_DRAW FREECAM_PATH_BAR", false},
+        {UI_MENU_GRP_KEYFRAME, "##cam_key ##cam_key_go ##cam_key_play ##cam_key_from ##cam_key_time ##cam_key_curve ##cam_key_set ##cam_key_insert ##cam_key_up ##cam_key_down ##cam_key_del", false},
+        {UI_MENU_GRP_WHOLE_PATH, "##cam_path_east ##cam_path_north ##cam_path_up ##cam_path_turn ##cam_path_bring ##cam_path_root_link ##cam_path_root_cam", false},
+        {UI_MENU_GRP_PATH_FILES, "##cam_path_save ##cam_path_load", false},
+        {UI_MENU_GRP_ACTOR_PATHS, "##act_who ##act_ground ##act_give ##act_play ##act_forget", true}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_PHOTOS, {
         {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN FREECAM_PHOTO_BUTTONS ##shots_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},
@@ -195,6 +204,8 @@ static const struct { const char *key, *parent; } kDockNeeds[] = {
     {"COLOR_BLOOM_THRESHOLD", "COLOR_BLOOM"}, {"COLOR_BLOOM_WIDTH", "COLOR_BLOOM"}, {"COLOR_LUT_STRENGTH", "COLOR_LUT"},
     {"INV_CAM_HOVER_DELAY", "INV_CAM"}, {"INV_CAM_AUTO", "INV_CAM"}, {"INV_CAM_TRANSITION_MS", "INV_CAM"},
     {"DUALSENSE_TRIGGER_STRENGTH", "DUALSENSE_TRIGGERS"}, {"FIRST_PERSON_FOV", "FIRST_PERSON"},
+    {"MENU_CAM_SIDE", "MENU_CAM"}, {"MENU_CAM_HEIGHT", "MENU_CAM"}, {"MENU_CAM_DISTANCE", "MENU_CAM"},
+    {"MENU_CAM_FOV", "MENU_CAM"}, {"MENU_CAM_BLUR", "MENU_CAM"}, {"MENU_CAM_HIDE_HUD", "MENU_CAM"},
     {"FIRST_PERSON_HEIGHT", "FIRST_PERSON"}, {"FIRST_PERSON_FORWARD", "FIRST_PERSON"},
     {"FIRST_PERSON_HIDE_PLAYER", "FIRST_PERSON"}, {"FIRST_PERSON_VIEW", "FIRST_PERSON"},
     {"FIRST_PERSON_FOLLOW_MS", "FIRST_PERSON"}, {"MENU_BG_FIT", "MENU_BG"}, {"MENU_BG_DIM", "MENU_BG"},

@@ -63,6 +63,8 @@ extern "C" {
 #include "cfg.h"
 #include "first_person.h"
 #include "ragdoll.h"
+#include "teleport.h"
+#include "true_pause.h"
 #include "inv_cam.h"
 #include "fs.h"
 #include "input.h"
@@ -71,6 +73,7 @@ extern "C" {
 #include "ui_text_user.h"
 #include "input_map.h"
 #include "map_chests.h"
+#include "menu_cam.h"
 #include "mods.h"
 #include "texpacks.h"
 #include "native_cheats.h"
@@ -2274,6 +2277,8 @@ static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 300000000
 // camera and its photo tools under their own headings, so a row's heading says which camera it moves. The game's field
 // of view and the free camera's lens are separate settings.
 static void rows_freecam(void);
+#include "menu_paths.inc"
+
 static void tab_camera(float scale) {
     opt_begin("##camera", scale);
 
@@ -2281,6 +2286,17 @@ static void tab_camera(float scale) {
     opt_slider("TOTK_FOV", UI_MENU_FOV, 70, 140, UI_MENU_FOV_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_VERT_PLUS", UI_MENU_VERT_PLUS, UI_MENU_VERT_PLUS_DESC);
     opt_toggle("TOTK_KEEP_PLAYER_VISIBLE", UI_MENU_KEEP_PLAYER_VISIBLE, UI_MENU_KEEP_PLAYER_VISIBLE_DESC);
+
+    if (menu_cam_available()) {
+        opt_group(UI_MENU_GRP_MENU_CAM);
+        opt_toggle("TOTK_MENU_CAM", UI_MENU_MENU_CAM, UI_MENU_MENU_CAM_DESC);
+        opt_slider("TOTK_MENU_CAM_SIDE", UI_MENU_MENU_CAM_SIDE, -3, 3, UI_MENU_MENU_CAM_SIDE_DESC, 0.05f, "%.2f m");
+        opt_slider("TOTK_MENU_CAM_HEIGHT", UI_MENU_MENU_CAM_HEIGHT, -2, 3, UI_MENU_MENU_CAM_HEIGHT_DESC, 0.05f, "%.2f m");
+        opt_slider("TOTK_MENU_CAM_DISTANCE", UI_MENU_MENU_CAM_DISTANCE, -8, 8, UI_MENU_MENU_CAM_DISTANCE_DESC, 0.1f, "%.1f m");
+        opt_slider("TOTK_MENU_CAM_FOV", UI_MENU_MENU_CAM_FOV, 10, 100, UI_MENU_MENU_CAM_FOV_DESC, 1, "%.0f deg");
+        opt_slider("TOTK_MENU_CAM_BLUR", UI_MENU_MENU_CAM_BLUR, 0, 100, UI_MENU_MENU_CAM_BLUR_DESC, 5, "%.0f %%");
+        opt_toggle("TOTK_MENU_CAM_HIDE_HUD", UI_MENU_MENU_CAM_HUD, UI_MENU_MENU_CAM_HUD_DESC);
+    }
 
     if (first_person_available()) {
         opt_group(UI_MENU_GRP_FIRST_PERSON);
@@ -2326,6 +2342,10 @@ static void rows_freecam(void) {
         if (!freecam_warp_can_undo()) opt_disable_next(UI_FREECAM_UNDO_NONE);
         if (opt_button("##cam_warp_undo", UI_MENU_CAM_WARP_UNDO, UI_MENU_CAM_WARP_UNDO_DESC)) freecam_warp_undo();
     }
+    if (true_pause_supported() &&
+        opt_button("##cam_pause", UI_MENU_PAUSE_NOW, UI_MENU_PAUSE_NOW_DESC,
+                   menu_text(true_pause_active() ? UI_MENU_ON : UI_MENU_OFF)))
+        true_pause_toggle();
     int fc_supported = rt_game_version == 121 || rt_game_version == 143;
     if (!fc_supported) opt_disable_next(UI_MENU_FREECAM_PAD_V143);
     opt_toggle("TOTK_FREECAM_PATCH", UI_MENU_FREECAM, UI_MENU_FREECAM_DESC);
@@ -2406,43 +2426,7 @@ static void rows_freecam(void) {
     opt_choice("TOTK_FREECAM_TIME_SCOPE", UI_MENU_CAM_TIME_SCOPE, tscopes, 2, UI_MENU_CAM_TIME_SCOPE_DESC);
 
     // 5. Keyframe Spline Paths (freecam-paths/*.path)
-    opt_group(UI_MENU_GRP_FC_PATHS);
-    char pstat[96];
-    if (tm.path_playing)
-        snprintf(pstat, sizeof pstat, menu_text(UI_MENU_FC_PATH_PLAYING), tm.path_keys, tm.path_t * 100.0f);
-    else
-        snprintf(pstat, sizeof pstat, menu_text(UI_MENU_FC_PATH_KEYS), tm.path_keys);
-    opt_text_row("##cam_path_stat", menu_text(UI_MENU_FC_PATH), pstat, menu_text(UI_MENU_FC_PATH_NOTE),
-                 menu_text(UI_MENU_FC_PATH_DESC), false);
-    if (opt_button("##cam_path_add", UI_MENU_CAM_PATH_ADD, UI_MENU_CAM_PATH_ADD_DESC)) freecam_path_add_key();
-    if (opt_button("##cam_path_del", UI_MENU_CAM_PATH_DEL, UI_MENU_CAM_PATH_DEL_DESC)) freecam_path_del_last();
-    if (opt_button("##cam_path_clr", UI_MENU_CAM_PATH_CLR, UI_MENU_CAM_PATH_CLR_DESC)) freecam_path_clear();
-    if (opt_button("##cam_path_play", UI_MENU_CAM_PATH_PLAY, UI_MENU_CAM_PATH_PLAY_DESC))
-        freecam_path_play(!tm.path_playing);
-    opt_slider("TOTK_FREECAM_PATH_DURATION", UI_MENU_CAM_PATH_DUR, 2, 120, UI_MENU_CAM_PATH_DUR_DESC, 1, "%.0f s");
-    opt_toggle("TOTK_FREECAM_PATH_LOOP", UI_MENU_CAM_PATH_LOOP, UI_MENU_CAM_PATH_LOOP_DESC);
-    opt_toggle("TOTK_FREECAM_PATH_EASE", UI_MENU_CAM_PATH_EASE, UI_MENU_CAM_PATH_EASE_DESC);
-    opt_toggle("TOTK_FREECAM_PATH_EVEN", UI_MENU_CAM_PATH_EVEN, UI_MENU_CAM_PATH_EVEN_DESC);
-    enum { MAX_PATHS = 64 };
-    static char path_files[MAX_PATHS][64];
-    static int path_count = -1, path_sel = 0;
-    if (path_count < 0) path_count = freecam_path_list(path_files, MAX_PATHS);
-    char next_path[32];
-    next_free_name("path_%02d.path", path_files[0], sizeof path_files[0], path_count, next_path, sizeof next_path);
-    if (next_path[0] &&
-        opt_button("##cam_path_save", UI_MENU_CAM_PATH_SAVE, UI_MENU_CAM_PATH_SAVE_DESC, next_path) &&
-        freecam_path_save(next_path) > 0) {
-        path_count = freecam_path_list(path_files, MAX_PATHS);
-        for (int i = 0; i < path_count; i++)
-            if (!strcasecmp(path_files[i], next_path)) path_sel = i;   // the picker shows the file just saved
-    }
-    if (path_count > 0) {
-        const char *pn[MAX_PATHS];
-        for (int i = 0; i < path_count; i++) pn[i] = path_files[i];
-        if (opt_pick_text("##cam_path_load", menu_text(UI_MENU_FC_PATH_LOAD), pn, path_count, &path_sel,
-                          menu_text(UI_MENU_FC_PATH_LOAD_DESC)))
-            freecam_path_load(path_files[path_sel]);
-    }
+    rows_camera_paths();
 
     // 6. Photo-Mode Bokeh Depth of Field
     opt_group(UI_MENU_GRP_FC_DOF);
@@ -3016,6 +3000,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
         {"TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY},
         {"TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY},
+        {"TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
@@ -3047,7 +3032,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
-        "TOTK_RAGDOLL_KEY",
+        "TOTK_RAGDOLL_KEY", "TOTK_PAUSE_KEY",
         "TOTK_SPAWN_AGAIN_KEY",
     };
     const char *cur = cfg_value(setting);
@@ -3103,6 +3088,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_RAGDOLL_PAD", UI_MENU_RAGDOLL_PAD},
+        {"TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
@@ -3375,6 +3361,20 @@ static void rows_ragdoll_keys(void) {
                     -1, pad_taken("TOTK_RAGDOLL_PAD", pad_note, sizeof pad_note));
     binds_key_row("TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY, UI_MENU_RAGDOLL_KEY_DESC,
                   key_taken("TOTK_RAGDOLL_KEY", note, sizeof note));
+}
+
+// The pause's key and combo (true_pause.c true_pause_toggle), shown while this build has it
+static void rows_pause_keys(void) {
+    if (!true_pause_supported()) return;
+    static const char *const combos[] = {"none", "zl+back", "l+r+dpad_up"};
+    static char zl[128], lr[128], pad_note[64], note[64];
+    snprintf(zl, sizeof zl, "%s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_BACK));
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_DPAD_UP));
+    const char *names[3] = {menu_text(UI_MENU_OFF), zl, lr};
+    opt_choice_list("TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD, combos, names, 3, UI_MENU_PAUSE_PAD_DESC,
+                    -1, pad_taken("TOTK_PAUSE_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY, UI_MENU_PAUSE_KEY_DESC,
+                  key_taken("TOTK_PAUSE_KEY", note, sizeof note));
 }
 
 static void row_spawn_again_key(void) {
@@ -3709,6 +3709,7 @@ static void tab_keybinds(float scale) {
     rows_armor_keys();
     rows_first_person_keys();
     rows_ragdoll_keys();
+    rows_pause_keys();
     {
         static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
         static char lr[128], zlzr[128], note[64];
@@ -3752,6 +3753,7 @@ static void tab_keybinds(float scale) {
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
             "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD",
+            "PAUSE_KEY", "PAUSE_PAD",
             "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
@@ -4449,6 +4451,61 @@ static void tab_gameplay(float scale) {
 }
 
 // Quality of life: exploration, building, convenience, visual clutter and individual HUD toggles.
+// Teleport (teleport.c): three numbers as the minimap shows them, and the player's named places. Choosing a place fills
+// the numbers in; "Teleport" goes to the numbers.
+static void rows_teleport(void) {
+    if (!teleport_supported()) return;
+    opt_group(UI_MENU_GRP_TELEPORT);
+    static float at[3];
+    static bool filled;
+    static int sel;
+    static ActionNote saved_note;
+    float here[3];
+    const bool in_world = teleport_here(here) != 0;
+    if (!filled && in_world) {   // Link's own place to start from
+        for (int k = 0; k < 3; k++) at[k] = floorf(here[k]);
+        filled = true;
+    }
+    int n = teleport_count();
+    if (sel >= n) sel = n ? n - 1 : 0;
+    TpPlace cur = {};
+    if (n) {
+        static std::vector<TpPlace> list;
+        list.resize(n);
+        std::vector<const char *> names(n);
+        for (int i = 0; i < n; i++) {
+            if (!teleport_get(i, &list[i])) list[i] = TpPlace{};
+            names[i] = list[i].name;
+        }
+        if (opt_pick_text("##tp_place", menu_text(UI_MENU_TP_PLACE), names.data(), n, &sel, menu_text(UI_MENU_TP_PLACE_DESC))) {
+            for (int k = 0; k < 3; k++) at[k] = list[sel].at[k];
+            filled = true;
+        }
+        cur = list[sel];
+    }
+    opt_slider_text("##tp_east", menu_text(UI_MENU_TP_EAST), &at[0], 0, -6000, 6000, menu_text(UI_MENU_TP_EAST_DESC), 1, "%.0f");
+    opt_slider_text("##tp_north", menu_text(UI_MENU_TP_NORTH), &at[1], 0, -6000, 6000, menu_text(UI_MENU_TP_NORTH_DESC), 1, "%.0f");
+    opt_slider_text("##tp_height", menu_text(UI_MENU_TP_HEIGHT), &at[2], 0, -3000, 3500, menu_text(UI_MENU_TP_HEIGHT_DESC), 1, "%.0f");
+    char shown[64];
+    snprintf(shown, sizeof shown, "%.0f / %.0f / %.0f", at[0], at[1], at[2]);
+    if (!in_world) opt_disable_next(UI_TELEPORT_NOT_NOW);
+    if (opt_button("##tp_go", UI_MENU_TP_GO, UI_MENU_TP_GO_DESC, shown)) teleport_to(at);
+    if (!teleport_can_go_back()) opt_disable_next(UI_FREECAM_UNDO_NONE);
+    if (opt_button("##tp_back", UI_MENU_TP_BACK, UI_MENU_TP_BACK_DESC)) teleport_back();
+    if (!in_world) opt_disable_next(UI_TELEPORT_NOT_NOW);
+    if (opt_button("##tp_save", UI_MENU_TP_SAVE, UI_MENU_TP_SAVE_DESC, action_value(saved_note, UI_MENU_CAM_VIEW_SAVED))) {
+        int i = in_world ? teleport_add(here, nullptr) : -1;
+        if (i >= 0) sel = i, memcpy(at, here, sizeof at);
+        action_done(saved_note, i >= 0);
+    }
+    if (n) {
+        char typed[TP_NAME];
+        if (opt_typed_row("##tp_name", UI_MENU_TP_NAME, UI_MENU_TP_NAME_DESC, cur.name, OPT_ACCEPT_NAME " .-'", typed, sizeof typed))
+            teleport_rename(sel, typed);
+        if (opt_button("##tp_delete", UI_MENU_TP_DELETE, UI_MENU_TP_DELETE_DESC, cur.name)) teleport_delete(sel);
+    }
+}
+
 static void tab_qol(float scale) {
     opt_begin("##qol", scale);
 
@@ -4482,6 +4539,8 @@ static void tab_qol(float scale) {
             opt_toggle_text("##zgw_chests_off", menu_text(UI_MENU_MAP_ZGW_CHESTS), menu_text(UI_MENU_MAP_ZGW_CHESTS_NO_LIST), false);
         }
     }
+
+    rows_teleport();
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
@@ -6519,7 +6578,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !map_chests_live()) {
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !map_chests_live()) {
             layout_edit_stop();
             return 0;
         }
@@ -6597,6 +6656,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         menu_bg_frame(t);   // the background draw list: under every window
         layout_dock(t->width, t->height, scale);
     }
+    path_overlay_draw(t, scale);
     guides_draw(t, scale);   // under the other overlays
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);
