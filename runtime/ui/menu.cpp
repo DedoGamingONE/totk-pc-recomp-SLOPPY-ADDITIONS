@@ -44,6 +44,8 @@ static int g_font_bad;
 #include "menu_palette.h"   // the menu's custom colour palette (a C header, its own guards)
 #include "ui/amiibo_page.h"
 #include "ui/autobuild_page.h"
+#include "ui/actor_page.h"
+#include "ui/game_hud.h"
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
 #include "ui/binds_page.h"
@@ -817,7 +819,7 @@ extern "C" void menu_vk_release(void) {
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
        TAB_GAMEPLAY, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
-       TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_CHEATS,
+       TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 64 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
@@ -4517,6 +4519,11 @@ static void tab_qol(float scale) {
     opt_toggle("TOTK_HUD_HIDE_GEAR", UI_MENU_HUD_HIDE_GEAR, UI_MENU_HUD_HIDE_GEAR_DESC);
     opt_toggle("TOTK_HUD_HIDE_ABILITY", UI_MENU_HUD_HIDE_ABILITY, UI_MENU_HUD_HIDE_ABILITY_DESC);
 
+    if (actors_supported()) {   // drawn by ui/game_hud.cpp
+        opt_group(UI_MENU_DOCK_GRP_READOUTS);
+        opt_toggle("TOTK_ACTOR_WATCHER", UI_MENU_ACTOR_WATCHER, UI_MENU_ACTOR_WATCHER_DESC);
+    }
+
     // popups: the two currencies by patch set (gfx_present.c popup_sets_live), the whole windows by the layout edit
     opt_group(UI_MENU_GRP_PICKUP_POPUPS);
     if (rt_patch_set("hide_rupee_popup") >= 0)
@@ -4584,7 +4591,8 @@ static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_COLOR_HDR,
     UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_CAMERA_PHOTO,
-    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_CHEATS,
+    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
+    UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 static int g_tab_request = -1;  // show this page (kDock) at the next layout; -1 none
 static int g_focus_page = -1;   // this page's first row takes the cursor once it is shown; -1 none
@@ -4999,6 +5007,7 @@ static void draw_page(int tab, float scale) {
     case TAB_TEXPACKS: tab_texpacks(scale); break;
     case TAB_AUTOBUILD: tab_autobuild(scale); break;
     case TAB_AMIIBO: tab_amiibo(scale); break;
+    case TAB_ACTORS: tab_actors(scale); break;
     case TAB_CHEATS:
         if (tab_cheats(scale)) {
             restart_rebuild = true;
@@ -5039,8 +5048,8 @@ static void search_index(float scale) {
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground);
     opt_capture(index_row, nullptr);
     for (int t = 0; t < TAB_COUNT; t++) {
-        // their own panes (ui/amiibo_page.cpp, ui/autobuild_page.cpp), not option rows
-        if (t == TAB_AMIIBO || t == TAB_AUTOBUILD) continue;
+        // their own panes (ui/amiibo_page.cpp, ui/autobuild_page.cpp, ui/actor_page.cpp), not option rows
+        if (t == TAB_AMIIBO || t == TAB_AUTOBUILD || t == TAB_ACTORS) continue;
         g_index_tab = t;
         draw_page(t, scale);
     }
@@ -6506,6 +6515,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     perf_tick(plat_now_ns(), t);
     amiibo_tick();
     autobuild_tick();   // the Autobuild test hooks (TOTK_TEST_AUTOBUILD)
+    actor_page_tick();
     qol_apply();
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {
@@ -6519,7 +6529,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !map_chests_live()) {
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !map_chests_live() &&
+                   !game_hud_live()) {
             layout_edit_stop();
             return 0;
         }
@@ -6597,6 +6608,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         menu_bg_frame(t);   // the background draw list: under every window
         layout_dock(t->width, t->height, scale);
     }
+    game_hud_draw(t, scale);   // behind the menu: enemy health, stamina and the like
     guides_draw(t, scale);   // under the other overlays
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);

@@ -86,12 +86,14 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_ARMOR_FIND, "", false, TAB_INVENTORY, "TOTK_ARMOR_BROWSER", "TOTK_ARMOR_SETS"}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_HUD, {
         {UI_MENU_DOCK_GRP_ON_SCREEN, "HUD_HIDE_HEARTS HUD_HIDE_MINIMAP HUD_HIDE_CLOCK HUD_HIDE_WEATHER HUD_HIDE_TEMPERATURE HUD_HIDE_NOISE HUD_HIDE_SENSOR HUD_HIDE_GEAR HUD_HIDE_ABILITY", false},
+        {UI_MENU_DOCK_GRP_READOUTS, "ACTOR_WATCHER", false},
         {UI_MENU_DOCK_GRP_POPUPS, "HIDE_RUPEE_POPUP HIDE_POE_POPUP HUD_HIDE_PICKUP HUD_HIDE_COUNTER", false},
         {UI_MENU_UI_LAYOUT, "HUD_WIDTH", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS", false}, {kNoText, "##play_time", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_CHEATS, {{kNoText, "", false, TAB_CHEATS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
+    {UI_MENU_TAB_GAME, UI_MENU_TAB_ACTORS, {}, 1000, TAB_ACTORS},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_CONTROLLER, {
         {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY", false},
         {UI_MENU_DOCK_GRP_STICKS, "LSTICK_DEADZONE RSTICK_DEADZONE STICK_SENS", false},
@@ -679,7 +681,7 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
         g_search_focus = false;
         search_enter = ImGui::InputTextWithHint("##find", menu_text(UI_MENU_SEARCH_HINT), g_query, sizeof g_query,
                                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll);
-        g_typing = ImGui::IsItemActive();
+        g_typing = ImGui::IsItemActive() || actor_page_typing();
     }
     // the pages of the tab
     if (list_w > 0) {

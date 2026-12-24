@@ -152,6 +152,9 @@ The latest setup includes the features below. Each dated entry records what chan
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
+- **Actor watcher:** a new page, *F1 › Game › Actors*, lists everything the game has loaded around Link, with distance,
+  type and health. Search and sort it, follow one actor on the screen, and freeze, hide, move or delete it. Off by
+  default (`actor_watcher`).
 
 ## 1.8.0 — 2026-12-23
 
