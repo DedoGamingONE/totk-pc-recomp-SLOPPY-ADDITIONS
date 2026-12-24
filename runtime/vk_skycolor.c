@@ -335,9 +335,10 @@ int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
                    ? restore_job(j) : 0;
     }
     const VkExecTarget *t = &ex->color[0];
-    // The half-size lighting pass (vk_pass_is_lighting), which needs no scene colour to be told here
+    // The half-size lighting pass (vk_pass_is_lighting), which needs no scene colour to be told here. The full-size
+    // G-buffer has eight targets of the same formats in most frames; taken for it, the change was undone in mid-frame.
     if (ex->pass_noatt || ex->pass_ncolor != 8 || !t->image || t->level || t->format != VK_FORMAT_R8G8B8A8_UNORM ||
-        !vk_pass_scene_shaped(t))
+        !vk_pass_scene_shaped(t) || vk_pass_scene_large(t))
         return 0;
     memset(j, 0, sizeof *j);
     j->kind = VK_JOB_ENV_COLOR;
@@ -348,7 +349,7 @@ int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (env && N.cube.img && now - N.cube_frame <= VK_ENV_CUBE_FRAMES) j->sky_cube = N.at_cube = N.cube;
     j->at = N.at_c13 = N.c13;
     N.check = N.c13 != 0;
-    N.scene_w = ex->pass_w * 2;
+    N.scene_w = t->width * 2;
     if (!j->sky_cube.img && !j->at) return 0;
     if (!N.changes++) N.first = now;
     if (N.changes == 512) rt_log("vk: the environment block changed %u times in %u frames", N.changes, (unsigned)(now - N.first) + 1);
