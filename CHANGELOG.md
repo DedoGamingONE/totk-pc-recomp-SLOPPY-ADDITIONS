@@ -88,6 +88,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Fixed: ambient occlusion showed black through fog.** With XeGTAO on, creases and corners in a foggy cave, or in the
+  haze over distant land, stayed dark while the surfaces around them faded into the fog. The occlusion now darkens only
+  the surface and leaves the fog in front of it alone.
+  ([#393](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/393))
 - **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
   a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
   work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))

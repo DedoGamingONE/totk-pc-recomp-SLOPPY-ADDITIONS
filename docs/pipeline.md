@@ -43,7 +43,10 @@ world's tonemap from those.
 | Hardware depth | D32F | the G-buffer's depth |
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
 | Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility |
+| Lighting target 1 | B10G11R11, half size | the light the fog adds (texture 0x2a of the composite). The composite writes surface light x target 4's alpha + this, so the scene colour after it already holds the fog (frame dump, 2026-12-25) |
 | Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here |
+| Lighting target 4 | RGBA8, half size | alpha: the share of the surface's light the fog lets through, 1 near the camera (texture 0x2c of the composite); blue: the game's own screen-space occlusion |
+| Lighting target 7 | R32F, half size | the linear depth at half size, same encoding as the full-size one (texture 0x12 of the composite) |
 | Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light. It was black in the night frames read at Hateno and in a cave, where the lamps came with the draws in "The game's lamps, one draw each" below |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
 
@@ -182,6 +185,10 @@ chunked replay's scan and the job runner.
 | Purah Pad photo | the shutter's copy of the picture into a 1280x720 RGB10A2 target | the finished picture without the HUD | the filter of `vk_pad_photo.c` in place of the game's one-sample copy |
 | HUD | each HUD draw | | HUD hide |
 
+The scene colour at the scene stage already holds the fog of the composite. An effect that darkens a surface there
+multiplies the fog too and draws dark marks in front of it: take the fog's light out first and put it back, as
+`gtao_denoise.comp` does with `VkExecJob.fog_in`, `.fog_t` and `.half_depth` (lighting targets 1, 4 and 7).
+
 The game makes its bloom from the scene colour at the late stage's point, so light added at the scene stage blooms and
 light added at the late stage does not.
 
@@ -217,7 +224,6 @@ depth, albedo, normal, object classes, the lighting target, the environment cube
 
 ## Not known yet
 
-- Which of the lighting pass's eight targets holds the fog.
 - Row 10 of the light block, a copy of row 30 that no shader of the frames read so far uses.
 - What the game's compute dispatches that sample the shadow array do (possibly its own volume fog).
 - The remaining rows of both blocks, and the blocks of the passes after the composite.
