@@ -694,6 +694,7 @@ class Emitter:
         all_labels = 'all' in tables.values()
         if all_labels:
             labels = set(range(entry, end, 4))
+            self.stats['all_label_entries'] += len(labels)
         # An unresolved computed br re-enters the function through fb_<entry>, a C function of its own, which local
         # flags would not survive; such functions keep NZCV in c->nzcv.
         # The same holds for registers in locals (recomp/regs.py): fb_<entry> keeps them in the Cpu too.
@@ -1099,11 +1100,12 @@ def _emit_chunk(task):
 
 # ------------------------------------------------------------------------------------------------ driver
 
-def table_text(name, addrs, extra=None, plt=None):
+def table_text(name, addrs, extra=None, plt=None, stand_ins=()):
     """<mod>_table.c: the function starts and their C; extra {address: C function name} adds entries of functions
     lifted elsewhere (a plugin's trampoline reaching the unpatched copy of a game function, recomp/patches.py `orig`).
     plt: [(GOT slot, bound function)] of a --plt-direct lift's bound stubs, as <mod>_plt_bound[] and
-    <mod>_plt_bound_count for the boot check (runtime/dispatch.c rt_plt_check)."""
+    <mod>_plt_bound_count for the boot check (runtime/dispatch.c rt_plt_check).
+    stand_ins: addresses that get a C function of their own but no table entry (--pre-init-plugins, main())."""
     extra = extra or {}
     names = {a: fname(a) for a in addrs if a not in extra}
     names.update(extra)
@@ -1119,6 +1121,8 @@ def table_text(name, addrs, extra=None, plt=None):
         lines.append(f'\nconst uint64_t {name}_plt_bound[] = {{\n')
         lines.append(',\n'.join(f'{hx(g)}, {hx(t)}' for g, t in plt))
         lines.append(f'\n}};\nconst uint64_t {name}_plt_bound_count = {len(plt)};\n')
+    for a in sorted(stand_ins):
+        lines.append(f'\n{fn_head(fname(a))}\n    c->pc = {hx(a)};\n    rt_dispatch(c);\n}}\n')
     return ''.join(lines)
 
 
@@ -1454,6 +1458,10 @@ def main():
                          'replaced)')
     if args.pre_init_plugins:
         table.for_pre_init_plugins(files)
+    # The hook sites of the previous run's plugin block call stubs a plugin's init writes, which the pre-init image does
+    # not have. The table file of the plugin defines a stand-in for each, so that main's chunks link unchanged. None
+    # runs: the block's set is off in the service run, and a call would stop in rt_dispatch with the stub's address.
+    stub_calls = table.calls_into(files) if args.pre_init_plugins else {}
     write_if_changed(args.out / 'patches.h', patches.header_text(table, GENERATED_MARKER))
     want = args.modules.split(',') + list(files)
     unknown = set(want) - {n for n, _, _ in mods}
@@ -1600,7 +1608,8 @@ def main():
             unsupported.update(r['unsupported'])
         t = time.perf_counter()
         table_written = write_if_changed(moddir / f'{name}_table.c', table_text(
-            name, d['emitted'], {t: orig_name(f) for t, f in d['extra'].items()}, d.get('plt_pairs')))
+            name, d['emitted'], {t: orig_name(f) for t, f in d['extra'].items()}, d.get('plt_pairs'),
+            {d['base'] + o for o in stub_calls.get(name, ())} - set(d['emitted'])))
         write_if_changed(moddir / 'folded.txt', folded_text(name, merge_ranges(folded[name])))
         removed = remove_stale(moddir, name, d['chunks'], errors)
         manifest = {
@@ -1612,7 +1621,9 @@ def main():
             'chunks': [r['file'] for r in rs],
             'table': f'{name}_table.c',
             'chunk_info': [{'file': r['file'], 'functions': r['functions'], 'bytes': r['bytes'],
-                            'seconds': round(r['seconds'], 2)} for r in rs],
+                            'seconds': round(r['seconds'], 2),
+                            # instructions of its all-label functions (tools/build_game.py NO_PGSO)
+                            **({'entries': n} if (n := r['stats'].get('all_label_entries', 0)) else {})} for r in rs],
             'stats': {
                 **d['discover'],
                 'emitted_functions': stats['functions'],

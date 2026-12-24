@@ -25,7 +25,7 @@ path may be a JSON double-quoted string to preserve spaces, `#` and escaped char
 <address> is a module offset (hex), <original> the instruction word the module has there (checked; a mismatch stops the
 generator), each <replacement> an instruction word (hex) or `@page:x<n>`, which is `adrp x<n>, <patch page>` encoded
 for the site's address. The patch page is the first 4 KiB page after main's image (layout.py leaves the rest of the 2
-MiB-aligned module slot free); the runtime commits it and owns its contents. Words in use, by byte offset: +0..15 the
+MiB-aligned module slot free, and online co-op's host calls have +0x1400..0x1dbf, the page after it, runtime/coop_hooks.c); the runtime commits it and owns its contents. Words in use, by byte offset: +0..15 the
 frame-rate step (runtime/frame_rate.c), +16..55 the output, swapchain and scene sizes (runtime/resolution.c res_init),
 +56..59 the camera's aspect ratio (runtime/resolution.c res_init, set aspect), +60..63 the field-of-view factor
 (runtime/resolution.c res_fov_live, set fov), +64..79 the shadow cascade ends (runtime/resolution.c res_shadow_range,
@@ -198,6 +198,19 @@ class Table:
             self.codes.pop(name, None)
             self.spins.pop(name, None)
             self.entries.pop(name, None)
+
+    def calls_into(self, names):
+        """{module: {function offset}} of the `@call` words in game modules' sites that reach the modules names."""
+        out = {}
+        for mod, sites in self.sites.items():
+            if mod in names:
+                continue
+            for alts in sites.values():
+                for _, words, _ in alts:
+                    for w in words:
+                        if isinstance(w, tuple) and w[0] == 'call' and w[1] in names:
+                            out.setdefault(w[1], set()).add(w[2])
+        return out
 
     def origs_for(self, name, base):
         """The absolute addresses of module name's functions that a plugin's `orig` line copies."""

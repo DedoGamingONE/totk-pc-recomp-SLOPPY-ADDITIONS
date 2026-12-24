@@ -28,6 +28,14 @@ class MergeDiscoveryTest(unittest.TestCase):
             self.assertEqual([m.name for m in found], ['c.tkcl', 'b.tkcl'])
             self.assertEqual([m.size for m in found], [7, 5])
 
+    def test_keys_above_the_first_section_count(self):
+        # The game's section headers only group (runtime/cfg.c), so its order there is the order.
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            (dest / 'totk.ini').write_text('mods_order = b|a\n[display]\nTOTK_MODS_DISABLED = c\n[mods]\nmods_no_code =\n',
+                                           encoding='utf-8')
+            self.assertEqual(merge.read_ini_mods(dest), (['b', 'a'], {'c'}, 'auto'))
+
     @unittest.skipIf(os.name == 'nt', 'a Windows file name cannot hold "|"')
     def test_pipe_in_name_is_skipped(self):
         # runtime/mods.c marks a .tkcl whose name holds '|' as MOD_BAD_NAME and leaves it out of the merge key.

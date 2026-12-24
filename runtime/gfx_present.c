@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_core.h"
 #include "flight.h"
 #include "fs.h"
 #include "gfx.h"
@@ -1450,6 +1451,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         for (int i = 0; i < 4; i++) g_pic[i] = (float)to[i] / (float)(i & 1 ? g_sc_ext.height : g_sc_ext.width);
         __atomic_store_n(&g_pic_ok, 1, __ATOMIC_RELEASE);
     }
+    coop_view_shown(w, h, cx, cy, cw, ch, to, (int)g_sc_ext.width, (int)g_sc_ext.height);   // co-op: gfx_world_to_screen (coop_view.c)
     if (to[2] != (int)g_sc_ext.width || to[3] != (int)g_sc_ext.height) {   // black bars beside or above and below it
         VkClearColorValue black = {.float32 = {0, 0, 0, 1}};
         VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
