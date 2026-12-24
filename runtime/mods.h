@@ -17,6 +17,7 @@ enum { MOD_ROMFS = 1, MOD_EXEFS = 2, MOD_SUBSDK = 4, MOD_CHEATS = 8, MOD_ARCHIVE
 enum { MOD_PATCH_ON, MOD_PATCH_OFF, MOD_PATCH_STALE };   // ModPatch.state: served, switched off, made from other files
 // The port's own changes to what a mod does (ModPatch.code): code in the game, no files, so they switch at once
 enum { MOD_PATCH_POSE_WHEEL = 1 };     // zgw_wheel.c: ZGW's pose menu in the ability wheel's Map slot
+enum { MOD_PATCH_POSE_PLAY = 2 };      // zgw_wheel.c: the pose picked in it, held in normal play
 enum { MOD_PATCHES_MAX = 30 };         // per mod; romfs.c MOD_PRIO leaves this many steps between two mods
 typedef struct {
     char romfs[2048];                  // UTF-8 path of its RomFS root; "" for one of the port's own code patches

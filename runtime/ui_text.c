@@ -2581,6 +2581,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_POSE_WHEEL] = "ZGW poses on the ability wheel",
     [UI_MENU_MODS_POSE_WHEEL_DESC] = "The Map slot of the ability wheel (hold L) becomes ZGW and opens ZGW's pose menu. "
                                      "There, A picks and B leaves. The map still opens with Minus. Applies at once.",
+    [UI_MENU_MODS_POSE_PLAY] = "ZGW poses in normal play",
+    [UI_MENU_MODS_POSE_PLAY_DESC] = "Your character holds the body pose you picked in ZGW's pose menu whenever you stand still, "
+                                    "not only in the selfie camera. Pick the pose again to stop. Applies at once.",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
     [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "

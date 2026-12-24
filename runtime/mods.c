@@ -1216,30 +1216,41 @@ static _Atomic unsigned code_on;     // bit ModPatch.code: switched on
 
 int mods_code_patch_on(int code) { return (atomic_load(&code_live) & atomic_load(&code_on)) >> code & 1; }
 
+static const struct { int code; const char *id, *set; } code_patches[] = {   // set: the code sites it needs
+    {MOD_PATCH_POSE_WHEEL, "zgw-pose-wheel", "zgw_wheel"},
+    {MOD_PATCH_POSE_PLAY, "zgw-pose-play", "anim_player"},
+};
+
+static void code_patch_add(ModInfo *m, int code, const char *id) {
+    if (m->patch_count >= MOD_PATCHES_MAX) return;
+    ModPatch *grown = realloc(m->patches, (size_t)(m->patch_count + 1) * sizeof *grown);
+    if (!grown) return;
+    m->patches = grown;
+    ModPatch *p = &m->patches[m->patch_count++];
+    memset(p, 0, sizeof *p);
+    snprintf(p->id, sizeof p->id, "%s", id);
+    snprintf(p->label, sizeof p->label, "%s", id);   // the menu has its own text for it
+    p->code = code;
+    p->default_off = 1;
+    p->want = patch_wanted(p->id, 1);
+    p->state = p->start_state = p->want ? MOD_PATCH_ON : MOD_PATCH_OFF;
+    if (m->enabled && m->problem == MOD_OK) atomic_fetch_or(&code_live, 1u << p->code);
+    if (p->want) atomic_fetch_or(&code_on, 1u << p->code);
+    rt_log("mods: patch %s for %s: %s (built in)", p->id, m->name, p->want ? "on" : "off (its default)");
+}
+
 static void code_patches_scan(void) {
-    if (rt_patch_set("zgw_wheel") < 0) return;   // not built for this game version
     for (int i = 0; i < nmods; i++) {
         ModInfo *m = &mods[i];
         char path[2200];
         // ZGW, under whatever name: a merged folder or archive has its pose menu's list and its plugin too
-        if (!m->romfs[0] || !(m->kind & MOD_SUBSDK) || m->without_code || m->patch_count >= MOD_PATCHES_MAX ||
+        if (!m->romfs[0] || !(m->kind & MOD_SUBSDK) || m->without_code ||
             snprintf(path, sizeof path, "%s/PoseWheel/zgw-pose-wheel.json", m->romfs) >= (int)sizeof path ||
             !plat_file_exists(path))
             continue;
-        ModPatch *grown = realloc(m->patches, (size_t)(m->patch_count + 1) * sizeof *grown);
-        if (!grown) return;
-        m->patches = grown;
-        ModPatch *p = &m->patches[m->patch_count++];
-        memset(p, 0, sizeof *p);
-        snprintf(p->id, sizeof p->id, "zgw-pose-wheel");
-        snprintf(p->label, sizeof p->label, "%s", p->id);   // the menu has its own text for it
-        p->code = MOD_PATCH_POSE_WHEEL;
-        p->default_off = 1;
-        p->want = patch_wanted(p->id, 1);
-        p->state = p->start_state = p->want ? MOD_PATCH_ON : MOD_PATCH_OFF;
-        if (m->enabled && m->problem == MOD_OK) atomic_fetch_or(&code_live, 1u << p->code);
-        if (p->want) atomic_fetch_or(&code_on, 1u << p->code);
-        rt_log("mods: patch %s for %s: %s (built in)", p->id, m->name, p->want ? "on" : "off (its default)");
+        for (size_t k = 0; k < sizeof code_patches / sizeof *code_patches; k++)
+            if (rt_patch_set(code_patches[k].set) >= 0)   // built for this game version
+                code_patch_add(m, code_patches[k].code, code_patches[k].id);
     }
 }
 
