@@ -748,9 +748,15 @@ static int build_swapchain(void) {
     if (!ext.width || !ext.height) return 0;
     uint32_t nf = 0;
     vkGetPhysicalDeviceSurfaceFormatsKHR(c->phys, g_surface, &nf, NULL);
-    VkSurfaceFormatKHR fmts[64];
-    if (nf > 64) nf = 64;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(c->phys, g_surface, &nf, fmts);
+    // All of them: a driver may list its HDR10 formats after dozens of others. One buffer, kept between rebuilds.
+    static VkSurfaceFormatKHR *fmts;
+    static uint32_t fmts_cap;
+    if (nf > fmts_cap) {
+        VkSurfaceFormatKHR *grown = realloc(fmts, nf * sizeof *fmts);
+        if (grown) fmts = grown, fmts_cap = nf;
+    }
+    if (nf > fmts_cap) nf = fmts_cap;
+    if (nf) vkGetPhysicalDeviceSurfaceFormatsKHR(c->phys, g_surface, &nf, fmts);
     if (!nf) return 0;
     vk_scene_audit_swapchain_formats(fmts, nf);
     // UNORM: the blit writes the bytes the game wrote (no sRGB encode). TOTK_HDR: HDR10 when the surface offers it.

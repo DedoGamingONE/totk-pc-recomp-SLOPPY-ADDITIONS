@@ -104,12 +104,19 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Placed objects finish fading in above 63 fps (1.4.3):** one more place where the game added 2.1 x the frame time, cut to a
   whole number, to an object's opacity. Above about 63 fps that is 0, so the object could stay see-through or invisible until a
   slower frame. The other four places were fixed before.
+- **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
+  textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
+  and HDR is found on displays whose driver lists more than 64 picture formats.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
 - **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
   mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
   description. When two patches change the same file, the one shown first is used and the log says so.
+- **Every effect of an armor piece in the inventory:** a piece with more than one effect, as many of ZGW's are, now shows
+  all of their icons in the armor grid, and the list beside Link names every effect of what he wears with its level. The
+  game itself showed one effect per piece. The effects always worked, only the inventory left them out. Works on game
+  1.2.1 and 1.4.3.
 - **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
   look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
   head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
@@ -233,6 +240,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Add armor to your inventory:** pick any armor under *F1 › Cheats › Spawn*, your mods' armor included, and choose
+  **Add to inventory**. Spawned armor used to hang in the air where Link could not pick it up.
 - **Loose cloth:** a slider under *F1 › Mods › Installed mods* that makes capes, hoods, scarves and skirts swing more from less
   movement, much like in the Switch 2 version. It works on both game versions and with ZGW's outfits; hair and ZGW's
   body physics stay as they are. At high values cloth can pass through the body. Off by default (`cloth_loose`).

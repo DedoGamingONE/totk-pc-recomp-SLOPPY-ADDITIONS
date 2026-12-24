@@ -1,6 +1,6 @@
 // The actor spawner: makes enemies, weapons, materials, Zonai devices, animals and objects in front of Link with the
 // game's own ActorMgr::requestCreateActorAsync, or at the free camera or at typed coordinates, in any size, optionally with
-// the gear, the drop and other values a placed actor of the map carries, and takes them away again with BaseProc::requestDelete. The Cheats tab's Spawn group (ui/cheats_tab.cpp
+// the gear, the drop and other values a placed actor of the map carries, and takes them away again with BaseProc::requestDelete; armor goes into the inventory. The Cheats tab's Spawn group (ui/cheats_tab.cpp
 // spawn_rows) picks the actor and its options, the spawn-again key (input.c, TOTK_SPAWN_AGAIN_KEY / _PAD) repeats the
 // last spawn, and the input script's SPAWN line asks for one by name (input.c script_load).
 //
@@ -35,6 +35,21 @@
 //     +0x1830: current at +8, maximum at +0x18, both ints. The same offsets in both versions. The game reads an actor's maximum from its own files and has no override that lowers it, so the spawner
 //     writes both numbers once the actor has its life, and again while the actor is still setting itself up.
 //
+// Armor is no use on the ground: a spawned piece hangs in the air and cannot be picked up. So a piece of armor goes into
+// the inventory instead (spawner_frame), through the function every pickup, chest and event of the game ends in, which finds the
+// free place, marks the piece as obtained and keeps the save's lists. All three take the pouch manager (the pointer at
+// 1.2.1 0x46CBC98, 1.4.3 0x3A81678) but the first, and names as a pointer to a char pointer:
+//   - bool kind(u32 *out, name) 0x1706D80 / 0x2195A40: the item's place in the inventory (4 armor), false for an actor
+//     that is no item (no row in RSDB/PouchActorInfo).
+//   - bool has(pouch, name, s32 count, bool, bool) 0x12E39C8 / 0xD62B58: whether Link carries that many. Called with
+//     (1, false, true), as the receiving function itself asks before a one-of-a-kind item.
+//   - bool add(pouch, name, fused item's name, u32 kind, s32 count, bool, reason, bool wear, ...) 0xCE0EEC / 0x20986B0:
+//     false when there is no free place. The values are those of the game's own scripts (OneShotAddOrRemovePouchContent
+//     1.2.1 0x1E74DB0, and the pickup at 0x1706D24): true and reason 0 (picked up); on the stack a u64 0 and five s32
+//     -1 (no effect, no durability of its own), the place's output (NULL) and a true. It needs 54 KB of stack.
+// The pad is read on several threads of the game, so the pad read only tells armor apart; the main loop makes the last two
+// calls between frames, from the armor sets' site (armor_sets.c host_frame), whose patch set the first piece turns on.
+//
 // Every argument the game reads sits in this file's static storage, which outlives the request: the actor and gear
 // names in an append-only pool (the game may keep a name's pointer), the argument and overrides in a ring of 256 slots,
 // with no more than 128 actors asked for and not yet there, so a slot is used again only when its actor is made. A large
@@ -43,11 +58,13 @@
 // on its own (killed, picked up, out of range).
 #include <ctype.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "armor_sets.h"
 #include "cfg.h"
 #include "cpu.h"
 #include "garments.h"
@@ -60,8 +77,10 @@
 
 typedef struct {
     uint64_t create, manager, remove;
+    uint64_t pouch, kind, has, add;
 } Game;
-static const Game g121 = {0xAB92CC, 0x4722920, 0x83AA68}, g143 = {0x599670, 0x3AD7450, 0x63BAA8};
+static const Game g121 = {0xAB92CC, 0x4722920, 0x83AA68, 0x46CBC98, 0x1706D80, 0x12E39C8, 0xCE0EEC},
+                  g143 = {0x599670, 0x3AD7450, 0x63BAA8, 0x3A81678, 0x2195A40, 0xD62B58, 0x20986B0};
 static const Game *game(void) { return rt_game_version == 121 ? &g121 : rt_game_version == 143 ? &g143 : 0; }
 
 int spawner_supported(void) { return game() != 0; }
@@ -110,7 +129,8 @@ static Made made[MADE];
 static void set_status(int code, int n, unsigned result, const char *actor) {
     st.code = code, st.n = n, st.result = result, st.actor = actor;
     static const char *const what[] = {"", "made", "the game made none", "no save is loaded", "took away",
-                                       "the game has no actor manager now"};
+                                       "the game has no actor manager now", "put into the inventory",
+                                       "already in the inventory", "no room in the inventory for"};
     rt_log("spawner: %s %s: %d (result %u)", actor ? actor : "", what[code], n, result);
 }
 
@@ -313,8 +333,68 @@ static void over_add(uint8_t *o, const char *key, int type, uint64_t value) {
 
 #define STR(s) ((uint64_t)(uintptr_t)(s))
 
-// Under req_lock: takes the next request and fixes its place. 0 when there is nothing to make.
-static int start_job(uint64_t player) {
+// ---- armor, into the inventory
+
+#define KIND_ARMOR 4
+#define GIVES 16
+static const char *gives[GIVES];   // under req_lock: pieces waiting for the main loop, pooled names
+static int ngives;
+static _Atomic int gives_used;
+
+int spawner_gives(void) { return atomic_load(&gives_used); }
+
+// Under req_lock: whether the game keeps actor with the armor. The scratch frame is make's.
+static int is_armor(Cpu *c, const Game *g, const char *actor) {
+    Cpu keep = *c;
+    uint64_t sp = (c->sp - 0x400) & ~15ull;
+    uint64_t *stack = (uint64_t *)(uintptr_t)sp;
+    memset(stack, 0, 0x60);
+    stack[8] = STR(actor);
+    c->sp = sp;
+    int armor = (rt_call(c, MOD_MAIN_BASE + g->kind, 2, sp + 0x50, sp + 0x40) & 1) && *(uint32_t *)&stack[10] == KIND_ARMOR;
+    *c = keep;
+    return armor;
+}
+
+void spawner_frame(Cpu *c) {
+    const Game *g = game();
+    if (!g || !atomic_load(&gives_used)) return;
+    const char *actor = NULL;
+    plat_mutex_lock(&req_lock);
+    if (ngives) {
+        actor = gives[0];
+        memmove(gives, gives + 1, (size_t)(--ngives) * sizeof *gives);
+    }
+    plat_mutex_unlock(&req_lock);
+    uint64_t pouch = actor && frame_step_world_us() >= 0 ? read_ptr(MOD_MAIN_BASE + g->pouch) : 0;
+    if (!actor) return;
+    int code = SPAWN_NO_SAVE;
+    if (pouch) {
+        // A scratch frame as in make: the stack arguments at +0, the two names at +0x40 and +0x48
+        Cpu keep = *c;
+        uint64_t sp = (c->sp - 0x400) & ~15ull, name = sp + 0x40, none = sp + 0x48;
+        uint64_t *stack = (uint64_t *)(uintptr_t)sp;
+        memset(stack, 0, 0x60);
+        stack[8] = STR(actor), stack[9] = STR("");
+        c->sp = sp;
+        if (rt_call(c, MOD_MAIN_BASE + g->has, 5, pouch, name, 1ull, 0ull, 1ull) & 1) code = SPAWN_HAVE;
+        else {
+            for (int i = 1; i <= 5; i++) stack[i] = 0xffffffffu;
+            stack[7] = 1;
+            code = rt_call(c, MOD_MAIN_BASE + g->add, 8, pouch, name, none, (uint64_t)KIND_ARMOR, 1ull, 1ull, 0ull, 0ull) & 1
+                       ? SPAWN_GIVEN : SPAWN_FULL;
+        }
+        *c = keep;
+        if (code == SPAWN_GIVEN) armor_sets_refresh();
+    }
+    plat_mutex_lock(&req_lock);
+    set_status(code, code == SPAWN_GIVEN, 0, actor);
+    plat_mutex_unlock(&req_lock);
+}
+
+// Under req_lock: takes the next request and fixes its place. 0 when there is nothing to make, or when it is armor, which
+// waits for the main loop instead (spawner_frame).
+static int start_job(Cpu *c, const Game *g, uint64_t player) {
     if (!queued) return 0;
     memset(&job, 0, sizeof job);
     job.r = queue[0];
@@ -324,6 +404,13 @@ static int start_job(uint64_t player) {
     if (!player || frame_step_world_us() < 0 || !plat_mem_read(player + 0x2b4, job.pos, sizeof job.pos) ||
         !plat_mem_read(player + 0x2c0, rot, sizeof rot)) {
         set_status(SPAWN_NO_SAVE, 0, 0, job.r.actor);
+        return 0;
+    }
+    if (is_armor(c, g, job.r.actor)) {
+        if (ngives < GIVES) {
+            gives[ngives++] = job.r.actor;
+            atomic_store(&gives_used, 1);
+        }
         return 0;
     }
     FreecamTelemetry t = {0};
@@ -518,7 +605,7 @@ void spawner_guest(Cpu *c) {
         job.on = 0;
     }
     if (removing || busy) remove_made(c, g, removing);
-    if (job.on || start_job(frame_player_actor())) make(c, g, pending);
+    if (job.on || start_job(c, g, frame_player_actor())) make(c, g, pending);
     busy = 0;
     for (int i = 0; i < MADE && !busy; i++) busy = made[i].name && (made[i].preactor || made[i].settle);
     plat_mutex_unlock(&req_lock);

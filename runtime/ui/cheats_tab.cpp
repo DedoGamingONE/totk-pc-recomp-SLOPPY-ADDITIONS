@@ -367,7 +367,9 @@ static void spawn_rows(void) {
         opt_text_str(u.props);
         if (opt_button("##spawn_values_clear", UI_MENU_SPAWN_VALUES_CLEAR, UI_MENU_SPAWN_VALUES_CLEAR_DESC)) u.props[0] = 0;
     }
-    if ((nc || u.other[0]) && opt_button("##spawn_go", UI_MENU_SPAWN_GO, UI_MENU_SPAWN_GO_DESC)) {
+    bool armor = nc && !u.other[0] && !strcmp(spawner_category(u.cat), "armor");   // goes into the inventory (spawner.c spawner_frame)
+    if ((nc || u.other[0]) && opt_button("##spawn_go", armor ? UI_MENU_SPAWN_GIVE : UI_MENU_SPAWN_GO,
+                                         armor ? UI_MENU_SPAWN_GIVE_DESC : UI_MENU_SPAWN_GO_DESC)) {
         SpawnSetup s = spawn_ui_setup();
         spawner_request(&s);
     }
@@ -387,7 +389,8 @@ static void spawn_rows(void) {
     snprintf(line, sizeof line, menu_text(UI_MENU_SPAWN_ALIVE), spawner_alive());
     opt_text_str(line);
     static const UiTextId said[] = {UI_MENU_SPAWN_ALIVE, UI_MENU_SPAWN_ST_MADE, UI_MENU_SPAWN_ST_REFUSED,
-                                    UI_MENU_SPAWN_ST_NO_SAVE, UI_MENU_SPAWN_ST_REMOVED, UI_MENU_SPAWN_ST_NO_MANAGER};
+                                    UI_MENU_SPAWN_ST_NO_SAVE, UI_MENU_SPAWN_ST_REMOVED, UI_MENU_SPAWN_ST_NO_MANAGER,
+                                    UI_MENU_SPAWN_ST_GIVEN, UI_MENU_SPAWN_ST_HAVE, UI_MENU_SPAWN_ST_FULL};
     if (code > 0 && code < (int)(sizeof said / sizeof *said)) {
         // the shown name when the list knows the actor
         const char *name = actor;
@@ -395,9 +398,9 @@ static void spawn_rows(void) {
             for (int i = 0, ni = spawner_item_count(c); i < ni; i++)
                 if (!strcmp(spawner_item_actor(c, i), actor)) { name = spawner_item_names(c)[i]; break; }
         if (code == SPAWN_REMOVED) snprintf(line, sizeof line, menu_text(said[code]), n);   // a number alone
-        else if (code == SPAWN_NO_SAVE || code == SPAWN_NO_MANAGER) snprintf(line, sizeof line, menu_text(said[code]), name);
+        else if (code == SPAWN_NO_SAVE || code >= SPAWN_NO_MANAGER) snprintf(line, sizeof line, menu_text(said[code]), name);
         else snprintf(line, sizeof line, menu_text(said[code]), name, code == SPAWN_REFUSED ? (int)result : n);
-        opt_text_str(line, code == SPAWN_REFUSED || code == SPAWN_NO_MANAGER);
+        opt_text_str(line, code == SPAWN_REFUSED || code == SPAWN_NO_MANAGER || code == SPAWN_FULL);
     }
 }
 

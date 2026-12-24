@@ -2010,6 +2010,17 @@ site coopdrop main 1c77dc0 940000a8 9479a2a0   # bl 0x1c78060 -> +0x1840: an obj
 set hithook  TOTK_HIT_HOOK       0
 site hithook  main 2fa954 94006d20 94df97bf   # bl 0x315dd4 -> +0x1850: Link takes this frame's hits
 
+# The inventory shows every effect of an armour piece (runtime/armor_effects.c). The game's lists read one effect per
+# piece (RSDB/PouchActorInfo ArmorEffectType) while a piece may have several (ArmorEffect in its ArmorParam). list: the
+# rows beside Link are collected (x19 the Pouch_00 screen, the collected rows a ring at x29-0x60) and about to be shown;
+# the hook puts in the other effects of the worn pieces. ZGW's plugin hooks the instruction before, so this one sees the
+# rows after it. frame: the screen's update, once a frame; the hook reads where the armour grid's cells are for the
+# icons drawn over them (runtime/ui/armor_effects_ui.cpp). Both run the original after the call. Appended last so every
+# set above keeps its number.
+set armor_effects TOTK_ARMOR_EFFECTS_SITES 1
+site armor_effects main 2170a88 9108e27b @call:main+3adfd80 9108e27b   # list: add x27, x19, #0x238
+site armor_effects main 216fdf0 f9435e61 @call:main+3adfd90 f9435e61   # frame: ldr x1, [x19, #0x6b8]
+
 # The animation player (runtime/anim_player.c), on 1.2.1 and 1.4.3: where an actor's animation controller hands its list
 # of clips to the function that puts them on the skeleton. x2 is the controller. The runtime switches the set on when an animation is first
 # played. Appended last so every set above keeps its number.

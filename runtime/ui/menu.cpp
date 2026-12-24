@@ -45,6 +45,7 @@ static int g_font_bad;
 #include "ui/amiibo_page.h"
 #include "ui/autobuild_page.h"
 #include "ui/actor_page.h"
+#include "ui/armor_effects_ui.h"
 #include "ui/game_hud.h"
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
@@ -6359,7 +6360,7 @@ static void armor_tab_draw(const MenuTarget *t) {
         return;
     }
     int height = (int)icon_pixels.size() / (icon_width * 4);
-    VkDescriptorSet atlas = menu_icon_texture(t, icon_pixels.data(), icon_width, height, icons_changed);
+    VkDescriptorSet atlas = menu_texture(MENU_TEX_ARMOR, t, icon_pixels.data(), icon_width, height, icons_changed);
     icons_changed = false;
     auto draw_icon = [&](int k, float left, float top, float size) {
         if (!atlas || k < 0 || !icon_present[k]) return;
@@ -6785,7 +6786,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !coop_shown && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() &&
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
                    !game_hud_live()) {
             layout_edit_stop();
             return 0;
@@ -6878,6 +6879,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     mods_overlay_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
+    if (!open) armor_effects_draw(t);
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
     if (!open && inv_armor_pins()) armor_pins_draw(t);

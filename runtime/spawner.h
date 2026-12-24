@@ -21,7 +21,7 @@ const char *spawner_find(const char *typed);     // the list's actor for a typed
 // The Spawn group's settings (TOTK_SPAWN_*) as a setup without names; and a setup's numbers into the settings
 void spawner_setup_from_settings(SpawnSetup *s);
 void spawner_setup_to_settings(const SpawnSetup *s);
-// Ask for a setup's actors; the next game pad reads make them, a few at a time. An actor may be given by its shown name.
+// Ask for a setup's actors, or for one piece of armor in the inventory; the next game pad reads make them, a few at a time. An actor may be given by its shown name.
 // 1 when queued, 0 when the queue is full or a name or value is not valid.
 int spawner_request(const SpawnSetup *s);
 // "<actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [drop=..] [count=<n>] [size=<%>] [health=<n>] [distance=<m>]
@@ -37,9 +37,11 @@ int spawner_again(void);                         // the last request again (the 
 void spawner_remove_all(void);                   // take away every actor the spawner made that is still there
 int spawner_alive(void);                         // how many of them are still there
 unsigned long long spawner_last(void);           // the newest of them that is there, 0 for none
-// The last result for the menu: SPAWN_NONE .. SPAWN_NO_MANAGER; *n the actors made or taken away, *result the game's
+// The last result for the menu: SPAWN_NONE .. SPAWN_FULL; *n the actors made or taken away, *result the game's
 // code when it made none, actor (cap bytes) the actor asked for
-enum { SPAWN_NONE, SPAWN_MADE, SPAWN_REFUSED, SPAWN_NO_SAVE, SPAWN_REMOVED, SPAWN_NO_MANAGER };
+// SPAWN_GIVEN .. SPAWN_FULL: a piece of armor went into the inventory, is there already, or found no room.
+enum { SPAWN_NONE, SPAWN_MADE, SPAWN_REFUSED, SPAWN_NO_SAVE, SPAWN_REMOVED, SPAWN_NO_MANAGER, SPAWN_GIVEN, SPAWN_HAVE,
+       SPAWN_FULL };
 int spawner_status(int *n, unsigned *result, char *actor, unsigned cap);
 
 // The saved setups (spawn_setups.c), by file name without ".txt" (spawn_file_name_ok)
@@ -49,6 +51,8 @@ int spawn_setup_delete(const char *name);
 int spawn_setup_list(char (*names)[SPAWN_FILE_NAME], int cap); // in order; how many
 
 void spawner_guest(struct Cpu *c);               // once per game pad read (ov_input.c npad_states): does the work
+int spawner_gives(void);                         // a piece of armor was asked for: armor_sets.c keeps its site on
+void spawner_frame(struct Cpu *c);               // between the main loop's frames (armor_sets.c): armor into the inventory
 
 #ifdef __cplusplus
 }

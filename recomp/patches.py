@@ -37,7 +37,8 @@ grass), +0x280..0x2df the Link and enemies group's host calls and +0x2f0..0x2f7 
 sets player_life, player_stamina, player_drop and damage_dealt), +0x400..0x64f the larger Dream Home's host calls (runtime/dream_home.c, set dream_home), +0xc00..0xcff and
 +0xd20..0xd3f Descend's host calls (runtime/descend.c, set descend_own), +0xd40..0xd6f the moved menu
 panels (runtime/ui_layout.c, set ui_layout), +0xd70..0xd7f the head turn's host call (runtime/photo_look.c, set
-photolook), +0xdc0..0xdcf the animation player's host call (runtime/anim_player.c, set anim_player), +0xe90..0xebf
+photolook), +0xd80..0xd9f the armour effects' host calls (runtime/armor_effects.c, set armor_effects),
++0xdc0..0xdcf the animation player's host call (runtime/anim_player.c, set anim_player), +0xe90..0xebf
 the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
 +0xf00..0xf1f auto-attach's host calls (runtime/auto_attach.c, set auto_attach), +0xec0..0xeef the heap
 watch's host calls (runtime/heap_watch.c, set heapwatch), and from +0xf80 the camera load sites' host call

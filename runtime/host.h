@@ -343,7 +343,7 @@ int zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, si
 // ---- game resolution (resolution.c): TOTK_OUTPUT_RES, TOTK_RENDER_SCALE
 uint64_t res_grass_heap_extra_kib(void);                   // TOTK_GRASS_RANGE: added to the HeapDef grass heap; 0 = none
 uint64_t res_grass_heap_extra_bytes(void);                 // the same, added to the application pool, 2 MiB steps
-uint32_t res_grass_cut_px(void);                          // TOTK_GRASS_RANGE: grown grass cut map side; 0 = 128
+uint32_t res_grass_cut_px(void);                          // TOTK_GRASS_RANGE: side of the grass cut map (128 at 100)
 // ---- draw distance (draw_distance.c): TOTK_DRAW_DISTANCE
 uint64_t draw_distance_actor_heap_extra_kib(void);         // added to ActorInstanceHeap and Actor; 0 = off
 uint64_t draw_distance_actor_heap_extra_bytes(void);       // the same, added to the application pool, 2 MiB steps
