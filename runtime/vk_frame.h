@@ -40,6 +40,8 @@ enum {
     // 0x370 on 1.4.3, which leaves out three rows between 40 and 48 (vk_frame_env_bytes)
     VK_C13_BYTES = 0x3a0, VK_C13_BYTES_143 = 0x370,
     VK_C13_RAIN = 1,       // w: the rain falling now, 0.8 in heavy rain, 0.725 in rain and a sunshower, else 0
+    VK_C13_WET = 14,       // w: how wet the game's own surfaces are, 0..1: 1 in heavy rain, falling by about 0.015 a
+                           // second after it
     VK_C13_OCC_CURVE = 49, // the curve the lighting shaders put a surface's baked occlusion through (occ_curve)
     VK_C13_OCC_CURVE_143 = 46, // the same row on 1.4.3
     // The block of the frame's clocks and view constants (fragment slot 11, c14), 0x13c0 bytes
@@ -66,6 +68,11 @@ typedef struct VkFrame {
     float occ_curve[4];    // VK_C13_OCC_CURVE (vk_frame_read_env): occlusion o of 0..1 becomes
                            // mix(o^z, clamp(o * y + w), x); a village by day's values without the block
     float rain;            // the rain falling now, 0..1
+    float wet;             // the wetness the game keeps for its surfaces, 0..1: 1 in rain, falling slowly after it
+    float fog[6][4];       // (light_ok, else no fog) three layers of the fog as the composite adds it, TOTK_FOG in them, in
+                           // the order it adds them: FOG_NEAR, FOG_FAR, FOG_HEIGHT, each its colour and opacity, then its
+                           // ramp over the view distance d: pow(clamp(d * x + y), z), of FOG_HEIGHT
+                           // 1 - pow(1 - clamp(d * x + y), z)
     float shadow_m[64];    // VK_C4_SHADOW, row-major, 16 floats a cascade
     float shadow_split[3]; // VK_C4_SHADOW_SPLIT
 } VkFrame;
@@ -75,7 +82,7 @@ typedef struct VkFrame {
 int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f);
 // The size of this game version's environment block
 uint32_t vk_frame_env_bytes(void);
-// The values a frame takes from the environment block (c13, 0 for none): f->occ_curve and f->rain.
+// The values a frame takes from the environment block (c13, 0 for none): f->occ_curve, f->rain and f->wet.
 void vk_frame_read_env(uint64_t c13, VkFrame *f);
 // The near plane a shader adds when it turns the linear depth target into metres: view depth = d * (zfar - near) +
 // near (each effect shader's lin_z). znear is the camera block's (VkFrame.znear, 0 when the block was not read: the

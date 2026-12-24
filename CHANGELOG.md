@@ -93,8 +93,12 @@ The latest setup includes the features below. Each dated entry records what chan
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Wet surfaces:** in the rain, ground, stone and grass turn darker and glossier, and puddles spread on level ground
+  that mirror what stands around them. It builds up and dries slowly, and places under roofs and in caves stay dry. A
+  second strength keeps the world wet in any weather, for photos. Off by default, under *F1 › Graphics › Sky and
+  weather*. ([details](docs/graphics-suite.md#wet-surfaces))
 - **Realistic water:** finer waves, clearer water, a tint in six colors, sunlight dancing on the bed of shallow water
-  and rings around raindrops, each with its own strength. All off by default, under *F1 › Graphics › Sky and weather*.
+  and rings around raindrops, each with its own strength. All off by default, on the same page.
   ([details](docs/graphics-suite.md#realistic-water))
 - **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
   next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the

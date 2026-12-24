@@ -1707,6 +1707,14 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
     opt_toggle("TOTK_HIDE_LENS_FLARE", UI_MENU_HIDE_LENS_FLARE, UI_MENU_HIDE_LENS_FLARE_DESC);
 
+    // vk_wet.c: rain on the world's surfaces
+    opt_group(UI_MENU_GRP_WET);
+    opt_slider("TOTK_WET_SURFACES", UI_MENU_WET, 0, 100, UI_MENU_WET_DESC, 10, "%.0f %%");
+    if (cfg_double("TOTK_WET_SURFACES") > 0) {
+        opt_slider("TOTK_WET_PUDDLES", UI_MENU_WET_PUDDLES, 0, 100, UI_MENU_WET_PUDDLES_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_WET_ALWAYS", UI_MENU_WET_ALWAYS, 0, 100, UI_MENU_WET_ALWAYS_DESC, 10, "%.0f %%");
+    }
+
     // vk_water.c: the sea, lakes and rivers
     opt_group(UI_MENU_GRP_WATER);
     opt_slider("TOTK_WATER_WAVES", UI_MENU_WATER_WAVES, 0, 100, UI_MENU_WATER_WAVES_DESC, 10, "%.0f %%");

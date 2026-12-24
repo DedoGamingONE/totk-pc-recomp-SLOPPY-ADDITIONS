@@ -55,6 +55,14 @@ the water classes.
 Every image the game renders stays in `VK_IMAGE_LAYOUT_GENERAL`, so an effect samples or writes a target without a
 layout change, between barriers.
 
+**Targets share memory.** The game lays targets it does not need at the same time over each other in one pool, and the
+replay's images lie there too. The normals (slot 3) are the case that matters: the half-size RGBA16F target of the
+particles, and the half-size scene colour after it, start at the same address, and at a 1600x900 scene they cover the
+normals' first 512 rows (frame dump at Lurelin in heavy rain, 1.2.1, 2026-12-23). The scene stage runs where the pass
+after the composite begins, and in rain that pass is those particles: there the upper part of the normals read as zero,
+with a hard horizontal edge at row 512. The last sure moment to read them is the composite's start (`vk_wet_plan` keeps a
+copy from there).
+
 ## Water
 
 The sea, lakes and rivers are part of the deferred scene, not transparents (frame dumps at Lurelin, 1600x900, heavy rain
@@ -123,6 +131,7 @@ direction ready for it).
 | Row | Content | `VkFrame` |
 |---|---|---|
 | 1, w | the rain falling now: 0.8 in heavy rain, 0.725 in rain and in a sunshower, 0 in snow, cloudy and clear weather; changes at once with the weather | `rain`, scaled to 1 in heavy rain |
+| 14, w | the wetness the game keeps for its own surfaces: 1 in heavy rain, then falling by about 0.015 a second, in lighter rain too | `wet` |
 | 49 (46 on 1.4.3) | the curve a surface's baked occlusion goes through | `occ_curve` |
 
 Measured at Lurelin on both versions by switching `world_weather` in one run (2026-12-24).
@@ -153,7 +162,8 @@ chunked replay's scan and the job runner.
 |---|---|---|---|
 | Contact shadows | right after the composite, before the scene stage | opaque geometry, lit | `vk_contact.c` |
 | Water (`VK_JOB_WATER`) | between the water's G-buffer pass and the second lighting pass; without water in view, right before the composite | the bed seen through the water | `vk_water.c` |
-| Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, depth of field |
+| Normals kept (`VK_JOB_WET_KEEP`) | right before the composite, while surfaces are wet | the bed seen through the water | the copy of the normals `vk_wet.c` reads at the scene stage |
+| Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, wet surfaces, depth of field |
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: light beams, sun rays, motion blur |
 | Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |

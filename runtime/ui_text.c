@@ -2230,6 +2230,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SUN_SHAFTS] = "Sun rays",
     [UI_MENU_SUN_SHAFTS_DESC] = "Rays of sunlight in the air around the sun, with darker streaks behind trees, cliffs "
                                 "and clouds. They take their color from the sky. 0 turns them off.",
+    [UI_MENU_GRP_WET] = "Rain on surfaces",
+    [UI_MENU_WET] = "Wet surfaces",
+    [UI_MENU_WET_DESC] = "In the rain, ground, stone and grass turn darker and glossier, and they dry slowly after it. "
+                         "Places under a roof and caves stay dry. 0 % is the game's own look.",
+    [UI_MENU_WET_PUDDLES] = "Puddles",
+    [UI_MENU_WET_PUDDLES_DESC] = "How much of the level ground turns into puddles that mirror what stands around them. "
+                                 "They fill while it rains and shrink afterwards. 0 % leaves them out.",
+    [UI_MENU_WET_ALWAYS] = "Always wet",
+    [UI_MENU_WET_ALWAYS_DESC] = "Keeps the world at least this wet in any weather, for photos. 0 % leaves it to the rain.",
     [UI_MENU_GRP_WATER] = "Water",
     [UI_MENU_WATER_WAVES] = "Finer waves",
     [UI_MENU_WATER_WAVES_DESC] = "Adds small waves of several sizes to the sea, lakes and rivers. Reflections and the "

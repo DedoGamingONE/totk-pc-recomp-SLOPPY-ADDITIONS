@@ -208,6 +208,27 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Wet surfaces
+
+In the rain, ground, stone and grass turn darker and glossier, puddles spread on level ground and mirror what stands
+around them, and drops draw rings on them (`runtime/vk_wet.c`, `runtime/shaders/wet_*.comp`).
+
+- The wetness and the rain come from the game's own frame data. A film on the surfaces builds up within half a minute of
+  rain and dries with the game's own wetness, in about a minute; the puddles take about a minute to fill and a few
+  minutes to dry.
+- **Under roofs and in caves it stays dry.** Each pixel climbs straight up through the game's shadow cascades and stops
+  where something solid is in the way; the game's own mask of interiors closes rooms.
+- What the water reflects is traced through the scene on screen at half size, with the game's environment cube where
+  the ray finds nothing. Characters, water and the sky are left as the game draws them.
+- **On:** *Wet surfaces* on the **Sky and weather** page, key `wet_surfaces` 0 to 100. `wet_puddles` sets how much of
+  the level ground turns into puddles, `wet_always` keeps the world at least that wet in any weather, for photos.
+  `wet_debug` shows film, puddles and open sky (1) or the reflections alone (2).
+- **Cost:** 0.23 ms on an RTX 4090 at 2560x1440 output (a 2133x1199 scene) with puddles at 100, nothing while the world
+  is dry.
+- **Caveats:** a roof the shadow maps do not hold (far away, or with the sun's side of it out of their reach) lets the
+  rain through. So can a spot the sun reaches at the mouth of a cave under a thick hill. Puddles lie where the ground is
+  level, not where the terrain has a hollow.
+
 ### Realistic water
 
 The sea, lakes and rivers, each part with a strength of its own (`runtime/vk_water.c`, `runtime/shaders/water.comp`).
@@ -629,6 +650,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Wet surfaces | `wet_surfaces` `wet_puddles` `wet_always` `wet_debug` |
 | Realistic water | `water_waves` `water_clarity` `water_tint` `water_tint_color` `water_caustics` `water_rain` `water_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |

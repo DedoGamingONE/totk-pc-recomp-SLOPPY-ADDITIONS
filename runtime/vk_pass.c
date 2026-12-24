@@ -10,6 +10,7 @@
 #include "vk_msaa.h"
 #include "vk_scene.h"
 #include "vk_water.h"
+#include "vk_wet.h"
 
 // ---- Recognition
 
@@ -167,6 +168,8 @@ static int cel_draw(VkExec *ex, VkFxDraw *d) {
 const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     // The water in the G-buffer, between its passes and the second lighting: before everything that reads the lit scene
     [VK_FX_HOOK_WATER] = {.name = "realistic water", .plan = vk_water_plan, .exec = vk_water_exec, .revive = 1},
+    // A copy of the normals before the composite, for the wet surfaces among the scene effects after it
+    [VK_FX_HOOK_WET] = {.name = "wet surfaces' normals", .plan = vk_wet_plan, .exec = vk_wet_keep, .revive = 1},
     [VK_FX_HOOK_CONTACT] = {.name = "contact shadows", .plan = vk_contact_plan, .exec = vk_contact_exec, .at_flush = 1,
                             .revive = 1},
     [VK_FX_HOOK_SCENE] = {.name = "scene effects", .plan = vk_scene_plan, .exec = vk_scene_exec,

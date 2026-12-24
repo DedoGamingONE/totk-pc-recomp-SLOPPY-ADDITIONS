@@ -643,6 +643,13 @@
 # camera looks, strongest toward the sun. Outdoors only: where the game draws no sun shadows there are none.
 # light_beams = 0
 # light_beams_debug = 0              # 1 = the beams alone, 2 = the shadow maps' answer at each surface
+# Wet surfaces, strength in percent (0 = off): in the rain ground, stone and grass turn darker and glossier, with puddles
+# on level ground that mirror their surroundings. They build up in the first minute of rain and dry over a few minutes.
+# Under roofs and in caves nothing gets wet. Characters stay as the game draws them.
+# wet_surfaces = 0
+# wet_puddles = 60                   # how much of the level ground turns into puddles, percent; 0 = none
+# wet_always = 0                     # keeps the world at least this wet in any weather (percent), for photos
+# wet_debug = 0                      # 1 = film, puddles and open sky as red, green and blue, 2 = the reflections alone
 # Realistic water: the sea, lakes and rivers, each part with its own strength in percent (0 = the game's own water)
 # water_waves = 0                    # finer waves on top of the game's
 # water_clarity = 0                  # how much deeper one sees down to the bed

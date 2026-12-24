@@ -25,6 +25,7 @@
 #include "vk_mblur.h"
 #include "vk_shafts.h"
 #include "vk_water.h"
+#include "vk_wet.h"
 #include "vk_wlight.h"
 
 #define HIZ_MAX_LEVELS 5
@@ -576,6 +577,7 @@ static const struct {
     {"placed lights", vk_wlight_exec, vk_wlight_wanted, 0},            // the player's point lights
     {"eye light", vk_eyelight_exec, vk_eyelight_wanted, 0},            // characters' catchlights and iris floor
     {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
+    {"wet surfaces", vk_wet_exec, vk_wet_wanted, 0},                   // rain on ground, stone and grass, puddles
     {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
 };
 
@@ -694,6 +696,7 @@ void vk_scene_release(void) {
     vk_mblur_release();
     vk_beams_release();
     vk_water_release();
+    vk_wet_release();
     vk_wlight_release();
     vk_eyelight_release();
     vk_dof_release();

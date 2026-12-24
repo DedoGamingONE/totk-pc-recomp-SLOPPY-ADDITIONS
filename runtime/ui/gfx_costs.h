@@ -99,6 +99,10 @@ static const char kGfxCostLensFlare[] =
     "GPU cost: none (switches the game's own lens flare off; on saves its few draws).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
+static const char kGfxCostWet[] =
+    "GPU cost: low while it is wet, none while it is dry.";
+static const char kGfxCostWetParam[] =
+    "GPU cost: none (tunes the wet surfaces).";
 static const char kGfxCostWater[] =
     "GPU cost: low, and only with water in view.";
 static const char kGfxCostWaterParam[] =
@@ -238,6 +242,9 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
+    {"TOTK_WET_SURFACES", kGfxCostWet},
+    {"TOTK_WET_PUDDLES", kGfxCostWetParam},
+    {"TOTK_WET_ALWAYS", kGfxCostWetParam},
     {"TOTK_WATER_WAVES", kGfxCostWater},
     {"TOTK_WATER_CLARITY", kGfxCostWater},
     {"TOTK_WATER_TINT", kGfxCostWater},
