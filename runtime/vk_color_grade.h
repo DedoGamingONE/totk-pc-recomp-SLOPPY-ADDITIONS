@@ -36,6 +36,7 @@ void vk_color_image_gone_vk(VkImage img);
 // (1: grade at the pass end), and the pre-HUD compute grade runs when that pass ends.
 struct VkFxDraw;
 int vk_color_grade_draw(VkExec *ex, struct VkFxDraw *d);
+void vk_color_grade_scan_draw(VkExec *s, const GfxShader *fs);
 void vk_color_grade_exec(VkExec *ex);
 
 // 10-bit SDR swapchain & present encoder (gfx_present.c).

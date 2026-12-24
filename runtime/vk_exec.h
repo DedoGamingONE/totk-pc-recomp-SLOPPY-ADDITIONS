@@ -340,6 +340,9 @@ int vk_exec_part_mark(void);
 // but the texture lock, which it releases for the wait.
 int vk_exec_chunk_behind(void);
 void vk_exec_chunk_settle(void);
+// Chunked colour-grade transitions: settle scan-side alias resets and fence the transition chunk.
+void vk_exec_scan_alias_reset(void);
+void vk_exec_color_grade_scan(const VkExec *ex);
 void vk_exec_frame_log(const tex_t *presented, uint64_t frame);
 
 // TOTK_DUMP=<frame> (vk_dump.c): between presents frame-1 and frame, every pass's targets and every dispatch's storage

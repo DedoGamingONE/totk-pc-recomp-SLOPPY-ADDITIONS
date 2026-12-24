@@ -188,7 +188,7 @@ static BcStandIn bcs[BC_STANDINS];
 static int nbcs;
 static PlatMutex bcs_lock = PLAT_MUTEX_INIT;   // the replay adds and reads; destroy_tex (any thread) removes
 
-enum { HOLD_TEX, HOLD_DLSS, HOLD_WRITES, HOLD_N };
+enum { HOLD_TEX, HOLD_DLSS, HOLD_WRITES, HOLD_COLOR, HOLD_N };
 static void scan_hold(int why);
 
 static void image_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, uint32_t layers) {
@@ -1255,6 +1255,7 @@ static int state_op(VkExec *ex, uint32_t op, const void *a) {
 // record at DLSS's point, is an earlier record.
 static uint32_t job_turn;
 static void chunks_wait(int k);
+static void scan_chunks_wait(int k);
 // gfx_replay_job_stats: records whose position held another op, planned ops reached at an earlier position, records a
 // chunk left unrun
 static uint64_t job_wrong_op, job_repeat, job_unrun;
@@ -1392,6 +1393,7 @@ typedef struct {
     VkExec *by;                          // the context that recorded it
     uint64_t ns, start;                  // its recording time, and when it began after SC.t0
     int draws;                           // draws and dispatches in it
+    uint32_t hold_why;                   // retained HOLD_* reasons for the colour fence
     volatile int32_t done;
 } Chunk;
 
@@ -1428,6 +1430,7 @@ static struct {
     uint64_t holds;                      // chunks that make a new texture or record writes the scan does not know: the
                                          // ones after them wait until they are done
     int per, open, in_chunk;             // scan: draws for this chunk, a pass of the replay may be open, draws in it
+    int scan_active, color_pending;       // chunked colour-grade transition fence
     int sub;                             // chunks submitted
     uint64_t t0;                         // the submission's start
     // TOTK_TRACE=perf, per chunked submission: the scan, the first and the last chunk submitted after t0, the chunks'
@@ -1541,8 +1544,11 @@ static void chunks_publish(int final) {
 
 // TOTK_TRACE=perf counts the chunks held per reason (SC.held).
 static void scan_hold(int why) {
-    if (SC.nch <= 0 || SC.nch > 64 || SC.holds >> (SC.nch - 1) & 1) return;
-    SC.holds |= 1ull << (SC.nch - 1);
+    if (SC.nch <= 0 || SC.nch > 64) return;
+    int k = SC.nch - 1;
+    SC.ch[k].hold_why |= 1u << why;
+    if (SC.holds >> k & 1) return;
+    SC.holds |= 1ull << k;
     SC.held[why]++;
 }
 
@@ -1625,6 +1631,7 @@ static void chunk_record(Rec *r, int k) {
     uint64_t t0 = kern_now_ns();
     VkExec *ex = &r->ex;
     Chunk *c = &SC.ch[k];
+    if (c->hold_why & (1u << HOLD_COLOR)) chunks_wait(k);
     c->start = t0 - SC.t0;
     const Chunk *next = k + 1 < __atomic_load_n(&SC.nch, __ATOMIC_ACQUIRE) ? &SC.ch[k + 1] : NULL;
     ex->cb = rec_cb(r, RP.fence);
@@ -1752,12 +1759,14 @@ static void chunk_start(const VkExec *s, int hi, const op_hdr *h) {
     Chunk *c = &SC.ch[SC.nch];
     c->hi = hi, c->op = h, c->upd_n = SC.nupd, c->cond_i = SC.ncond, c->job_i = SC.njobs, c->drop_n = SC.drop_n, c->pos = s->pos;
     c->wpos_i = SC.nwpos;
-    c->done = 0, c->cb = VK_NULL_HANDLE, c->by = NULL;
+    c->done = 0, c->cb = VK_NULL_HANDLE, c->by = NULL, c->hold_why = 0;
     copy_state(&c->st, s);
     if (SC.nch) SC.ch[SC.nch - 1].job_end = SC.njobs, SC.ch[SC.nch - 1].wpos_end = SC.nwpos, SC.ch[SC.nch - 1].draws = SC.in_chunk;
     SC.in_chunk = 0;
     __atomic_store_n(&SC.nch, SC.nch + 1, __ATOMIC_RELEASE);
+    if (SC.color_pending) scan_hold(HOLD_COLOR);
     if (SC.nch > 1) chunks_publish(0);
+    if (SC.color_pending) scan_chunks_wait(SC.nch - 1);
     if (SC.nch == 2) SC.per *= 4;   // the first chunk was a quarter
     chunks_submit(0);
 }
@@ -1768,6 +1777,38 @@ static void chunks_wait(int k) {
     for (int i = 0; i < k; i++)
         while (!__atomic_load_n(&SC.ch[i].done, __ATOMIC_ACQUIRE)) plat_cond_wait(&RP.done, &RP.m);
     plat_mutex_unlock(&RP.m);
+}
+
+static void scan_chunks_wait(int k) {
+    // Publication is prep- and hold-gated. Republish as each predecessor finishes; sleeping after one publish can
+    // strand the next chunk behind a hold while the scan waits for it.
+    while (__atomic_load_n(&RP.prep_left, __ATOMIC_ACQUIRE)) {
+        chunks_publish(0);
+        plat_yield();
+    }
+    plat_mutex_lock(&RP.m);
+    for (int i = 0; i < k; i++) {
+        while (!__atomic_load_n(&SC.ch[i].done, __ATOMIC_ACQUIRE)) {
+            plat_mutex_unlock(&RP.m);
+            chunks_publish(0);
+            plat_mutex_lock(&RP.m);
+            if (!__atomic_load_n(&SC.ch[i].done, __ATOMIC_ACQUIRE)) plat_cond_wait(&RP.done, &RP.m);
+        }
+    }
+    plat_mutex_unlock(&RP.m);
+}
+
+void vk_exec_scan_alias_reset(void) {
+    if (!SC.scan_active || chunk_k >= 0 || SC.nch <= 0) return;
+    scan_chunks_wait(SC.nch - 1);
+}
+
+void vk_exec_color_grade_scan(const VkExec *ex) {
+    (void)ex;
+    if (!SC.scan_active || SC.nch <= 0) return;
+    SC.color_pending = 1;
+    scan_hold(HOLD_COLOR);
+    scan_chunks_wait(SC.nch - 1);
 }
 
 int vk_exec_chunk_behind(void) {
@@ -1833,8 +1874,9 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
         check_op(h);
         const void *a = nvn_op_payload(h);
         if (h->op == OP_END) return;
+        int ends_pass = scan_ends_pass(s, h->op, a);
         if (!depth && SC.in_chunk >= SC.per && SC.nch < SC.chunks &&
-            (!SC.open || scan_ends_pass(s, h->op, a) || 2 * SC.in_chunk >= 3 * SC.per))
+            (!SC.open || ends_pass || 2 * SC.in_chunk >= 3 * SC.per))
             chunk_start(s, hi, h);
         if (drop_op(h->op)) SC.drop_n++;
         s->pos++;
@@ -1898,6 +1940,7 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
         case OP_REPORT_COUNTER: case OP_RESET_COUNTER: case OP_RENDER_ENABLE: vk_exec_xfer_scan(s, h->op, a); break;
         default: state_op(s, h->op, a);   // walk stops on an op without a handler
         }
+        if (SC.color_pending && ends_pass) SC.color_pending = 0;
         h = nvn_op_next(h);
     }
 }
@@ -1938,6 +1981,7 @@ static void record_chunks(VkExec *ex, const uint64_t *handles, int n, const OpCo
     copy_state(s, ex);
     s->fence = ex->fence, s->rt_resolved = 0, s->pos = 0;
     SC.holds = 0;
+    SC.color_pending = 0, SC.scan_active = 1;
     SC.nch = SC.sub = SC.pub = 0, SC.nupd = SC.ncond = SC.njobs = SC.drop_n = SC.ndr = SC.dr_done = 0, SC.open = 0;
     SC.nwpos = 0;
     job_turn = 0;
@@ -1951,6 +1995,7 @@ static void record_chunks(VkExec *ex, const uint64_t *handles, int n, const OpCo
     if (!nthreads) prep_run();
     chunk_start(s, 0, nvn_op_first(handles[0]));
     for (int i = 0; i < n; i++) scan(s, i, nvn_op_first(handles[i]), 0);
+    SC.scan_active = 0;
     SC.ch[SC.nch - 1].job_end = SC.njobs, SC.ch[SC.nch - 1].wpos_end = SC.nwpos, SC.ch[SC.nch - 1].draws = SC.in_chunk;
     SC.scan_ns += kern_now_ns() - t0;
     prep_run();   // threads that wake late leave it to the scan's end
