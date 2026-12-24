@@ -469,15 +469,17 @@ def run_steady(ctx, step, script, args, parse=None, done=None):
     return code, log
 
 
-def run_build(ctx, step, args, parse=None):
+def run_build(ctx, step, args, parse=None, restart=None):
     """tools/build_game.py; when the compiler crashed, once more with half the compile jobs. Ninja keeps the objects
-    that are done. Returns run_tool's result."""
+    that are done. restart() is called before the second try, for the progress. Returns run_tool's result."""
     build = ctx.layout.tools / 'build_game.py'
     code, log = run_tool(ctx, step, build, args, parse)
     if code and compiler_crashed(log):
         first = log
         jobs = next((int(m.group(1)) for line in _log_lines(log) if (m := re.search(r', (\d+) jobs$', line))), 2)
         ctx.reporter.log(f'the compiler crashed; trying again with {max(1, jobs // 2)} jobs')
+        if restart:
+            restart()
         code, log = run_tool(ctx, step, build, [*args, '--jobs', max(1, jobs // 2)], parse)
         if not code:
             unsteady(ctx, first)
@@ -2410,7 +2412,8 @@ class Lift(Step):
                     if not code:
                         linked[0] = False
                         rep.progress('lift', 'plugins_compile', force=True)
-                        code, log = run_build(ctx, 'lift', build_args(ctx, gen), parse_compile)
+                        code, log = run_build(ctx, 'lift', build_args(ctx, gen), parse_compile,
+                                              lambda: linked.__setitem__(0, False))
                     if not code or not pre_init:
                         break
                     # A stale block can parse successfully but fail to link.
@@ -2566,7 +2569,8 @@ class Compile(Step):
 
         rep.progress('compile', 'compile', force=True)
         cpu = getattr(ctx, 'cpu', 'v3')
-        code, log = run_build(ctx, 'compile', build_args(ctx, ctx.temp / 'gen'), parse)
+        code, log = run_build(ctx, 'compile', build_args(ctx, ctx.temp / 'gen'), parse,
+                              lambda: phase.__setitem__(0, 'compile'))
         exe = build / ('totk' + EXE)
         if code and link_output_locked(log):
             raise InstallError('compile.exe_locked', path=str(exe), log=str(log))
