@@ -116,6 +116,7 @@ At a game resolution of another shape than 16:9 the game loads `romfs-patches-<s
 | F6, F7 | | with `quicksave = 1`: quick save and quick load, as in Half-Life, with no menu; `quicksave_key` and `quickload_key` choose other keys ([Quick save](#quick-save)) |
 | `screenshot_key` (`none` by default) | Home / Guide (`screenshot_pad`) | save the next presented frame as a PNG in `screenshots/` ([Screenshots](#screenshots)) |
 | `color_bypass_key` (`none` by default) | `color_bypass_pad` (`none` by default) | toggle **Bypass grade (A/B)** live without opening the menu (configured on the **Keybinds** tab) |
+| `effects_bypass_key` (`none` by default) | `effects_bypass_pad` (`none` by default) | switch every picture effect of the port off for a before/after look, and back on with all settings as they were ([Compare without effects](graphics-suite.md#compare-without-effects)) |
 
 The Minus+Plus combo never reaches the game. In the menu the arrow keys, the D-pad or the left stick move, Enter or A selects, Q and E or L and R switch tabs, Esc or B goes back (Switch button names, as in the table above).
 

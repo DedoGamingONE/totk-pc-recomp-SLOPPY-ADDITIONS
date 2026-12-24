@@ -292,6 +292,25 @@ The latest setup includes the features below. Each dated entry records what chan
   the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
 - **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
   land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
+- **Compare without effects:** one key or gamepad button turns every picture effect of the port off, so you see the
+  game's own picture, and the next press brings them all back with your settings as they were. Set it under *Keybinds*
+  (`effects_bypass_key`, `effects_bypass_pad`, none by default), or use the switch at the top of *F1 › Graphics ›
+  Effects*. ([guide](docs/graphics-suite.md#compare-without-effects))
+- **Sharpening for every resolution (off by default):** Graphics → Image quality → *Sharpening* (`scene_sharpen`, 0 to
+  100 %) sharpens the 3D picture before the HUD, at native resolution and with DLSS, FSR or TAA, in SDR and HDR.
+- **Watercolor look (off by default):** Graphics → Effects → *Watercolor* (`watercolor`, the brush size, and
+  `watercolor_edges`, how hard the strokes' edges are) paints the 3D picture and leaves the HUD as it is.
+- **Depth effects (off by default):** Graphics → Effects → Depth. *Color only in focus* (`depth_color`) greys and darkens
+  everything outside a range around the focus. *Distance fog* (`depth_fog`) lays a colour over the far picture; with
+  *Hard cutoff* it is a green screen, and *Set up a green screen* sets it all with one press. *Depth view* shows the
+  distances while you tune. The focus is the one the depth of field uses: the middle of the picture, a distance or Link.
+- **Adaptive exposure (off by default):** Graphics → Effects → *Adaptive exposure* (`auto_exposure`) darkens glaring scenes
+  and brightens dark ones over a time you set, within limits you set, in SDR and HDR.
+- **Motion blur for moving objects (off by default):** *Blur moving objects* under Motion blur (`motion_blur_objects`)
+  blurs enemies, Link's limbs and anything else along its own path, not only the world along the camera's.
+- **TAA without DLSS or FSR (off by default):** Graphics → Image quality → Upscaler → *TAA (built in)*
+  (`scene_upscaler = taa`) smooths edges and shimmer over several frames on any graphics card. It also takes the smaller
+  scene sizes of the Quality to Ultra performance modes. After a restart.
 
 ## 1.8.0 — 2026-12-23
 

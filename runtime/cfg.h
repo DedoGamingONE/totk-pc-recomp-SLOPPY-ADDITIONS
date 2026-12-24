@@ -83,6 +83,15 @@ int cfg_bool(const char *name);
 // 1 when the menu offers online co-op: the game's version 1.4.3 with online_tab = 1. Without it the Online tab, its keys
 // and its settings are not there; only an explicit TOTK_COOP starts a session.
 int cfg_online(void);
+// The effects bypass (fx_bypass.c): while on, cfg_value gives every picture effect the value that turns it off, for a
+// before/after look. Kept in memory for this run only; the stored values stay. Setting it bumps cfg_version.
+int cfg_effects_bypass(void);
+void cfg_effects_bypass_set(int on);
+// The player's own value, whatever the bypass says: for whoever shows or edits settings (ui/own_cfg.h).
+const char *cfg_own_value(const char *name);
+int cfg_own_int(const char *name);
+double cfg_own_double(const char *name);
+int cfg_own_bool(const char *name);
 // 1 for a setting under the Inventory+ switch (TOTK_INVENTORY_PLUS): it reads as "0" while that switch is off.
 int cfg_inventory_member(const char *name);
 // The 3D scene upscaler the settings name now: "off", "dlss", "fsr3" or "fsr4" (scene_upscaler; without it dlaa = 1 is
@@ -93,7 +102,8 @@ const char *cfg_scene_upscaler(void);
 // 1 while the settings still name it (the menu switches it off at once), the engine that is running (it
 // ran and has not failed; 0 none), and why an engine cannot run here (UPSCALER_MISSING_*, 0 it can).
 // UPSCALER_FSR4 is AMD's FSR 4 from its FSR SDK libraries (vk_ffx.c), Windows only (UPSCALER_MISSING_OS elsewhere).
-enum { UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4 };
+// UPSCALER_TAA is the port's own (vk_taa.c), on every GPU.
+enum { UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4, UPSCALER_TAA };
 enum { UPSCALER_MISSING_GPU = 1, UPSCALER_MISSING_DLL, UPSCALER_MISSING_OS };
 int vk_upscaler_engine(void);
 int vk_upscaler_on(void);

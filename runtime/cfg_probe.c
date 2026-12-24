@@ -554,8 +554,25 @@ int probe_cfg(void) {
               EQ(cfg_meta("TOTK_SCREENSHOT_PAD")->def, "guide") &&
               EQ(cfg_meta("TOTK_SCREENSHOT_KEY")->def, "none") &&
               EQ(cfg_meta("TOTK_COLOR_BYPASS_KEY")->def, "none") &&
-              EQ(cfg_meta("TOTK_COLOR_BYPASS_PAD")->def, "none"),
-          "defaults: freecam_pad=capture, screenshot_pad=guide, screenshot_key/color_bypass_*=none");
+              EQ(cfg_meta("TOTK_COLOR_BYPASS_PAD")->def, "none") &&
+              EQ(cfg_meta("TOTK_EFFECTS_BYPASS_KEY")->def, "none") &&
+              EQ(cfg_meta("TOTK_EFFECTS_BYPASS_PAD")->def, "none"),
+          "defaults: freecam_pad=capture, screenshot_pad=guide, screenshot_key/color_bypass_*/effects_bypass_*=none");
+    // The effects bypass: the renderer reads "off", the player's own value stays and comes back
+    {
+        cfg_set("TOTK_MOTION_BLUR", "40");
+        unsigned before = cfg_version();
+        cfg_effects_bypass_set(1);
+        CHECK(cfg_version() != before && cfg_int("TOTK_MOTION_BLUR") == 0 && cfg_bool("TOTK_COLOR_BYPASS") &&
+                  cfg_own_int("TOTK_MOTION_BLUR") == 40 && EQ(cfg_get("TOTK_MOTION_BLUR"), "40") &&
+                  !cfg_own_bool("TOTK_COLOR_BYPASS"),
+              "effects bypass: effects read as off, the stored values stay");
+        cfg_effects_bypass_set(0);
+        CHECK(cfg_int("TOTK_MOTION_BLUR") == 40 && !cfg_bool("TOTK_COLOR_BYPASS"),
+              "effects bypass: off brings the own values back");
+        static const char *const k[] = {"MOTION_BLUR"};
+        cfg_reset(k, 1);
+    }
     input_map_reset();
     // Bind lines for stick directions and default parts; the remapping rows' edits (input_map.c)
     memset(dn, 0, sizeof dn);

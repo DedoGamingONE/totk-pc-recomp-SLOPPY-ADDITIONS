@@ -3284,6 +3284,90 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "window. Off: no mouse camera, and the cursor always stays free for other programs, such as a companion app "
         "beside the game. Automatic: the cursor is free while you play with a gamepad; a key press or a click in the "
         "window brings the mouse camera back (the click does not reach the game).",
+    [UI_MENU_FX_BYPASS] = "Compare without effects",
+    [UI_MENU_FX_BYPASS_DESC] = "Shows the game without any of the port's picture effects: color, lighting, shadows, "
+        "reflections, ray tracing, blur, smoothing and the no-cel look. Your settings stay as they are and come back "
+        "when you turn this off. It is never saved. Resolution, upscaling, HDR and options that need a restart are not "
+        "touched.",
+    [UI_MENU_FX_BYPASS_KEY] = "Compare without effects key",
+    [UI_MENU_FX_BYPASS_KEY_DESC] = "Press this key or mouse button in play or free camera to switch every picture "
+        "effect of the port off, and again to bring them back. Delete clears it.",
+    [UI_MENU_FX_BYPASS_PAD] = "Compare without effects button",
+    [UI_MENU_FX_BYPASS_PAD_DESC] = "Gamepad button or combo that switches every picture effect of the port off and "
+        "back on. totk.ini accepts any combo (effects_bypass_pad).",
+    [UI_FX_BYPASS_ON] = "Effects: off (the game's own picture)", [UI_FX_BYPASS_OFF] = "Effects: back on",
+    [UI_MENU_SCENE_SHARPEN] = "Sharpening",
+    [UI_MENU_SCENE_SHARPEN_DESC] = "Sharpens the 3D picture before the HUD is drawn, at every resolution and "
+        "also with DLSS, FSR or TAA. Edges that already have full contrast are left alone, so there are no "
+        "halos. The game's own FXAA runs after it and softens it a little. 0 = off; 30 to 60 suits DLSS and "
+        "TAA.",
+    [UI_MENU_DOCK_GRP_PAINT] = "Paint",
+    [UI_MENU_WATERCOLOR] = "Watercolor",
+    [UI_MENU_WATERCOLOR_DESC] = "Makes the 3D picture look painted: small detail runs together into washes of "
+        "color while outlines stay. The number is the brush size; 0 = off, 4 to 6 is a clear watercolor. The "
+        "HUD is not painted.",
+    [UI_MENU_WATERCOLOR_EDGES] = "Edge sharpness",
+    [UI_MENU_WATERCOLOR_EDGES_DESC] = "How hard the edges of the brush strokes are: low blends them softly, "
+        "high leaves clear edges between patches of color.",
+    [UI_MENU_DOCK_GRP_DEPTH] = "Depth",
+    [UI_MENU_DEPTH_COLOR] = "Color only in focus",
+    [UI_MENU_DEPTH_COLOR_DESC] = "Keeps color around the focus distance and turns everything nearer and "
+        "farther black and white. The focus is the one of Depth of field (Camera page: middle of the picture, "
+        "a set distance or Link), also while Depth of field is off. The number is how gray the rest gets; 0 = "
+        "off.",
+    [UI_MENU_DEPTH_COLOR_RANGE] = "Kept range",
+    [UI_MENU_DEPTH_COLOR_RANGE_DESC] = "How many meters in front of and behind the focus keep their full "
+        "color.",
+    [UI_MENU_DEPTH_COLOR_BLEND] = "Soft edge",
+    [UI_MENU_DEPTH_COLOR_BLEND_DESC] = "Over how many meters color fades out past the kept range. 0 = a hard "
+        "edge.",
+    [UI_MENU_DEPTH_COLOR_DARKEN] = "Darken the rest",
+    [UI_MENU_DEPTH_COLOR_DARKEN_DESC] = "Also darkens what lost its color. 100 % makes it black.",
+    [UI_MENU_DEPTH_FOG] = "Distance fog",
+    [UI_MENU_DEPTH_FOG_DESC] = "Covers the picture with one color from a distance on, more with every meter. "
+        "For a green screen turn on Hard cutoff and set 100 %. This is drawn over the finished picture and is "
+        "not the game's own fog, which has its own slider under Sky and weather. 0 = off.",
+    [UI_MENU_DEPTH_FOG_START] = "Fog starts at",
+    [UI_MENU_DEPTH_FOG_START_DESC] = "The distance from the camera, in meters, where the fog begins or the "
+        "hard cutoff lies.",
+    [UI_MENU_DEPTH_FOG_END] = "Full fog at",
+    [UI_MENU_DEPTH_FOG_END_DESC] = "The distance, in meters, where the fog is at its strongest. Hard cutoff "
+        "does not use it.",
+    [UI_MENU_DEPTH_FOG_CUTOFF] = "Hard cutoff",
+    [UI_MENU_DEPTH_FOG_CUTOFF_DESC] = "Everything past the start gets the fog's full strength at once, with "
+        "nothing in between: a green screen to cut out Link or an object later.",
+    [UI_MENU_DEPTH_FOG_FOCUS] = "Count from the focus",
+    [UI_MENU_DEPTH_FOG_FOCUS_DESC] = "Fog starts at and Full fog at count from the focus distance instead of "
+        "the camera, so the cutoff stays behind what is in focus while the camera or Link moves.",
+    [UI_MENU_DEPTH_FOG_COLOR] = "Fog color",
+    [UI_MENU_DEPTH_FOG_COLOR_DESC] = "The color of the distance fog and of the hard cutoff. Type six digits, "
+        "for example 00B140 for a common chroma key green.",
+    [UI_MENU_DEPTH_FOG_GREEN] = "Set up a green screen",
+    [UI_MENU_DEPTH_FOG_GREEN_DESC] = "Sets Distance fog to 100 %, Hard cutoff on, counting from the focus "
+        "with a start of 2 m, and the color to key green.",
+    [UI_MENU_DEPTH_VIEW] = "Depth view",
+    [UI_MENU_DEPTH_VIEW_DESC] = "Helps to set the distances. Distances: near is white, far is black. Ranges: "
+        "green is where color is kept, red is where the fog reaches. Turn it off when you are done.",
+    [UI_MENU_DEPTH_VIEW_DISTANCE] = "Distances",
+    [UI_MENU_DEPTH_VIEW_RANGES] = "Ranges",
+    [UI_MENU_AUTO_EXPOSURE] = "Adaptive exposure",
+    [UI_MENU_AUTO_EXPOSURE_DESC] = "The picture adapts to the light like an eye: it gets darker in glaring "
+        "places and brighter in dark ones. Works in SDR and HDR. The number is how far it adapts; 0 = off, 30 "
+        "to 50 keeps night looking like night.",
+    [UI_MENU_AUTO_EXPOSURE_TIME] = "Time to adapt",
+    [UI_MENU_AUTO_EXPOSURE_TIME_DESC] = "How many seconds the picture takes to get used to a change of light.",
+    [UI_MENU_AUTO_EXPOSURE_DARKEN] = "Darkest",
+    [UI_MENU_AUTO_EXPOSURE_DARKEN_DESC] = "The most the picture is darkened, in stops: 1 stop is half the "
+        "light. 0 = never darker.",
+    [UI_MENU_AUTO_EXPOSURE_BRIGHTEN] = "Brightest",
+    [UI_MENU_AUTO_EXPOSURE_BRIGHTEN_DESC] = "The most the picture is brightened, in stops: 1 stop is twice "
+        "the light. 0 = never brighter.",
+    [UI_MENU_MOTION_BLUR_OBJECTS] = "Blur moving objects",
+    [UI_MENU_MOTION_BLUR_OBJECTS_DESC] = "Also blurs what moves by itself: a swinging sword, a running enemy, "
+        "Link's arms, a rolling boulder. Off, only the camera's movement blurs and characters stay sharp. "
+        "Without DLSS, FSR or TAA the moving objects are drawn once more to know their motion, which costs a "
+        "little.",
+    [UI_MENU_SCENE_UPSCALER_TAA] = "TAA (built in)",
 };
 
 // The rows with the software keyboard's texts and the game's own menus' (exit_buttons.c) only

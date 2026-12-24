@@ -174,11 +174,11 @@ chunked replay's scan and the job runner.
 |---|---|---|---|
 | Contact shadows | right after the composite, before the scene stage | opaque geometry, lit | `vk_contact.c` |
 | Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, depth of field |
-| Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: volumetric fog, particles, light beams, sun rays, motion blur |
-| Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |
+| Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: volumetric fog, particles, adaptive exposure, light beams, sun rays, motion blur (with moving objects it asks `vk_dlaa.c` for the frame's motion vectors, which are then made here) |
+| Scaling | where the game scales the scene | | DLSS, FSR and TAA (`vk_dlaa.c`) |
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
-| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only) |
-| Over the picture | when the tonemap's pass ends, after the grade; over the upscaler's output where that runs later | the graded picture | rain on the lens (`vk_rain_lens.c`) |
+| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: depth effects, watercolor, sharpening (SDR and HDR; the last two wait for the upscaler's picture when it comes after the tonemap) |
+| Over the picture | when the tonemap's pass ends, after the grade and `vk_post.c`; over the upscaler's output where that runs later | the graded picture | rain on the lens (`vk_rain_lens.c`) |
 | HUD | each HUD draw | | HUD hide |
 
 The game makes its bloom from the scene colour at the late stage's point, so light added at the scene stage blooms and

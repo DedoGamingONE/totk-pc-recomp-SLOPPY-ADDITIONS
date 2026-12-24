@@ -22,6 +22,7 @@ extern "C" {
 #include "ui_text.h"
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
+#include "ui/own_cfg.h"   // the rows show and edit the player's own values
 
 // ---- Theme-reactive palette ----
 

@@ -85,6 +85,10 @@ static const char *const known[] = {
     "AUTOBUILD_GUARD",
     "AUTOBUILD_NORMAL_LOOK",
     "AUTO_ATTACH",
+    "AUTO_EXPOSURE",
+    "AUTO_EXPOSURE_BRIGHTEN",
+    "AUTO_EXPOSURE_DARKEN",
+    "AUTO_EXPOSURE_TIME",
     "AUTO_UPDATE",
     "BACKGROUND_WINDOW",
     "BARRIER_MERGE",
@@ -300,7 +304,18 @@ static const char *const known[] = {
     "DAMAGE_METER",
     "DAMAGE_TAKEN",
     "DEMOTE",
+    "DEPTH_COLOR",
+    "DEPTH_COLOR_BLEND",
+    "DEPTH_COLOR_DARKEN",
+    "DEPTH_COLOR_RANGE",
+    "DEPTH_FOG",
+    "DEPTH_FOG_COLOR",
+    "DEPTH_FOG_CUTOFF",
+    "DEPTH_FOG_END",
+    "DEPTH_FOG_FOCUS",
+    "DEPTH_FOG_START",
     "DEPTH_NEAR",
+    "DEPTH_VIEW",
     "DESCEND",
     "DESCEND_OWN",
     "DESC_TEMPLATE",
@@ -355,6 +370,8 @@ static const char *const known[] = {
     "DURABILITY_NUMBERS",
     "DYNAMIC_RES",
     "DYN_DELTA",
+    "EFFECTS_BYPASS_KEY",
+    "EFFECTS_BYPASS_PAD",
     "EMITTERS",
     "EMITTER_AMOUNT",
     "EMITTER_KEY",
@@ -645,6 +662,7 @@ static const char *const known[] = {
     "MOTION",
     "MOTION_BLUR",
     "MOTION_BLUR_DEBUG",
+    "MOTION_BLUR_OBJECTS",
     "MOUSE_AIM_SCALE",
     "MOUSE_CAMERA",
     "MOUSE_DIRECT_PATCH",
@@ -817,6 +835,7 @@ static const char *const known[] = {
     "SCENERY_NIGHT_LIGHT",
     "SCENERY_SKY_BIOMES",
     "SCENERY_SKY_FOG",
+    "SCENE_SHARPEN",
     "SCENE_UPSCALER",
     "SCREENSHOT_CLEAN",
     "SCREENSHOT_CROP",
@@ -943,6 +962,8 @@ static const char *const known[] = {
     "VS_OUTS",
     "WALK_KEY",
     "WALK_SCALE",
+    "WATERCOLOR",
+    "WATERCOLOR_EDGES",
     "WB_EAGER",
     "WB_EXACT",
     "WB_FAST",
@@ -1301,6 +1322,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"COLOR_BYPASS", "display"},
     {"COLOR_BYPASS_KEY", "display"},
     {"COLOR_BYPASS_PAD", "display"},
+    {"EFFECTS_BYPASS_KEY", "display"},
+    {"EFFECTS_BYPASS_PAD", "display"},
     {"COLOR_CURVE", "display"},
     {"COLOR_GAME_GRADE", "display"},
     {"COLOR_OUTPUT_DEPTH", "display"},
@@ -1410,6 +1433,25 @@ static const struct { const char *key, *section; } sections[] = {
     {"SHAFTS_DEBUG", "display"},
     {"MOTION_BLUR", "display"},
     {"MOTION_BLUR_DEBUG", "display"},
+    {"MOTION_BLUR_OBJECTS", "display"},
+    {"AUTO_EXPOSURE", "display"},
+    {"AUTO_EXPOSURE_TIME", "display"},
+    {"AUTO_EXPOSURE_DARKEN", "display"},
+    {"AUTO_EXPOSURE_BRIGHTEN", "display"},
+    {"DEPTH_COLOR", "display"},
+    {"DEPTH_COLOR_RANGE", "display"},
+    {"DEPTH_COLOR_BLEND", "display"},
+    {"DEPTH_COLOR_DARKEN", "display"},
+    {"DEPTH_FOG", "display"},
+    {"DEPTH_FOG_START", "display"},
+    {"DEPTH_FOG_END", "display"},
+    {"DEPTH_FOG_CUTOFF", "display"},
+    {"DEPTH_FOG_FOCUS", "display"},
+    {"DEPTH_FOG_COLOR", "display"},
+    {"DEPTH_VIEW", "display"},
+    {"WATERCOLOR", "display"},
+    {"WATERCOLOR_EDGES", "display"},
+    {"SCENE_SHARPEN", "display"},
     {"LIGHT_BEAMS", "display"},
     {"LIGHT_BEAMS_DEBUG", "display"},
     {"CLOUD_SHADOWS", "display"},
@@ -1587,7 +1629,7 @@ static const CfgMeta metas[] = {
     {"DYNAMIC_RES", "1", "0|1", LIVE},   // resolution.c res_dynres_live
     {"UPSCALER", "fsr", "fsr|bilinear", LIVE},
     {"SHARPNESS", "80", "0..100", LIVE},
-    {"SCENE_UPSCALER", "off", "off|dlss|fsr3|fsr4", RESTART},
+    {"SCENE_UPSCALER", "off", "off|dlss|fsr3|fsr4|taa", RESTART},
     {"DLAA", "0", "0|1", RESTART},
     {"DLSS", "dlaa", "dlaa|quality|balanced|performance|ultra_performance", LIVE},
     {"FSR_SHARPNESS", "80", "0..100", LIVE},   // vk_dlaa.c fsr_evaluate
@@ -1989,6 +2031,8 @@ static const CfgMeta metas[] = {
     {"COLOR_BYPASS", "0", "0|1", LIVE},
     {"COLOR_BYPASS_KEY", "none", NULL, LIVE},
     {"COLOR_BYPASS_PAD", "none", NULL, LIVE},
+    {"EFFECTS_BYPASS_KEY", "none", NULL, LIVE},   // fx_bypass.c: every picture effect off and back
+    {"EFFECTS_BYPASS_PAD", "none", NULL, LIVE},
     {"COLOR_CURVE", "game", "game|filmic|agx", LIVE},
     {"COLOR_GAME_GRADE", "1", "0|1", LIVE},
     {"COLOR_OUTPUT_DEPTH", "auto", "auto|8bit|10bit", LIVE},
@@ -2094,6 +2138,25 @@ static const CfgMeta metas[] = {
     {"SHAFTS_DEBUG", "0", "0..2", LIVE},
     {"MOTION_BLUR", "0", "0..100", LIVE},
     {"MOTION_BLUR_DEBUG", "0", "0..1", LIVE},
+    {"MOTION_BLUR_OBJECTS", "0", "0|1", LIVE},
+    {"AUTO_EXPOSURE", "0", "0..100", LIVE},
+    {"AUTO_EXPOSURE_TIME", "1.5", "0.1..20", LIVE},
+    {"AUTO_EXPOSURE_DARKEN", "2", "0..6", LIVE},
+    {"AUTO_EXPOSURE_BRIGHTEN", "1.5", "0..6", LIVE},
+    {"DEPTH_COLOR", "0", "0..100", LIVE},
+    {"DEPTH_COLOR_RANGE", "5", "0..500", LIVE},
+    {"DEPTH_COLOR_BLEND", "5", "0..500", LIVE},
+    {"DEPTH_COLOR_DARKEN", "0", "0..100", LIVE},
+    {"DEPTH_FOG", "0", "0..100", LIVE},
+    {"DEPTH_FOG_START", "20", "0..5000", LIVE},
+    {"DEPTH_FOG_END", "200", "0..10000", LIVE},
+    {"DEPTH_FOG_CUTOFF", "0", "0|1", LIVE},
+    {"DEPTH_FOG_FOCUS", "0", "0|1", LIVE},
+    {"DEPTH_FOG_COLOR", "#B8C4D0", NULL, LIVE},
+    {"DEPTH_VIEW", "off", "off|distance|ranges", LIVE},
+    {"WATERCOLOR", "0", "0..16", LIVE},
+    {"WATERCOLOR_EDGES", "50", "0..100", LIVE},
+    {"SCENE_SHARPEN", "0", "0..100", LIVE},
     {"LIGHT_BEAMS", "0", "0..100", LIVE},
     {"LIGHT_BEAMS_DEBUG", "0", "0..2", LIVE},
     // vk_skycolor.c: percent; 0 = the game's own cloud shadows
@@ -2978,7 +3041,39 @@ int cfg_inventory_member(const char *name) {
     return 0;
 }
 
+// The effects bypass (fx_bypass.c): while it is on, every picture effect of the port reads as the game's own look. It
+// is a state of this run, never a setting: the stored values are not touched, so switching it off brings back exactly
+// what the player had, and nothing of it can reach totk.ini. A new picture effect gets one row here, with the value
+// that turns it off. The settings read only at start (the scenery packs), the shadow maps' size and reach, the
+// resolution, the upscaler and the display's HDR output are not effects laid over the picture and stay as they are.
+static const struct { const char *key, *value; } BYPASSED[] = {
+    {"COLOR_BYPASS", "1"},    {"SMAA", "off"},         {"MSAA", "off"},          {"FXAA", "1"},
+    {"CEL_SHADING", "1"},     {"EYE_LIGHT", "0"},      {"GTAO_QUALITY", "off"},  {"SSR_QUALITY", "off"},
+    {"SSGI_QUALITY", "off"},  {"HWRT", "off"},         {"RTGI", "0"},            {"CONTACT_SHADOWS", "0"},
+    {"PCSS", "0"},            {"SUN_SHAFTS", "0"},     {"LIGHT_BEAMS", "0"},     {"WORLD_LIGHTS", "0"},
+    {"FOG", "100"},           {"MOTION_BLUR", "0"},    {"HIDE_LENS_FLARE", "0"}, {"DOF_ENABLE", "off"},
+    {"SCENE_SHARPEN", "0"},
+    {"WATERCOLOR", "0"},
+    {"DEPTH_COLOR", "0"}, {"DEPTH_FOG", "0"}, {"DEPTH_VIEW", "off"},
+    {"AUTO_EXPOSURE", "0"},
+};
+static int effects_bypass;
+
+int cfg_effects_bypass(void) { return __atomic_load_n(&effects_bypass, __ATOMIC_ACQUIRE); }
+
+void cfg_effects_bypass_set(int on) {
+    __atomic_store_n(&effects_bypass, on != 0, __ATOMIC_RELEASE);
+    __atomic_add_fetch(&version, 1, __ATOMIC_RELEASE);   // after the state: whoever sees the new number reads it
+}
+
 const char *cfg_value(const char *name) {
+    if (cfg_effects_bypass() && !strncasecmp(name, PREFIX, sizeof PREFIX - 1))
+        for (size_t i = 0; i < sizeof BYPASSED / sizeof *BYPASSED; i++)
+            if (!strcasecmp(BYPASSED[i].key, name + sizeof PREFIX - 1)) return BYPASSED[i].value;
+    return cfg_own_value(name);
+}
+
+const char *cfg_own_value(const char *name) {
     if (cfg_inventory_member(name) && cfg_meta(name)) {
         const char *m = cfg_get(PREFIX "INVENTORY_PLUS");
         if (m && !strcmp(m, "0")) return "0";
@@ -2995,21 +3090,26 @@ static double default_number(const char *name) {
     return strtod(cfg_meta(name)->def, NULL);
 }
 
-double cfg_double(const char *name) {
-    const char *v = cfg_value(name);
+static double to_double(const char *name, const char *v) {
     char *end;
     double d = strtod(v, &end);
     return end == v || *end || !isfinite(d) ? default_number(name) : d;
 }
 
-int cfg_int(const char *name) {
-    const char *v = cfg_value(name);
+double cfg_double(const char *name) { return to_double(name, cfg_value(name)); }
+double cfg_own_double(const char *name) { return to_double(name, cfg_own_value(name)); }
+
+static int to_int(const char *name, const char *v) {
     char *end;
     long long l = strtoll(v, &end, 10);
     return end == v || *end || l < INT_MIN || l > INT_MAX ? (int)default_number(name) : (int)l;
 }
 
+int cfg_int(const char *name) { return to_int(name, cfg_value(name)); }
+int cfg_own_int(const char *name) { return to_int(name, cfg_own_value(name)); }
+
 int cfg_bool(const char *name) { return strcmp(cfg_value(name), "0") != 0; }
+int cfg_own_bool(const char *name) { return strcmp(cfg_own_value(name), "0") != 0; }
 
 int cfg_online(void) { return RT_V143 && cfg_bool("TOTK_ONLINE_TAB"); }
 
@@ -3279,5 +3379,6 @@ void cfg_init(void) {
 const char *cfg_scene_upscaler(void) {
     if (!cfg_is_set("TOTK_SCENE_UPSCALER")) return cfg_bool("TOTK_DLAA") ? "dlss" : "off";
     const char *v = cfg_value("TOTK_SCENE_UPSCALER");
-    return !strcmp(v, "dlss") ? "dlss" : !strcmp(v, "fsr3") ? "fsr3" : !strcmp(v, "fsr4") ? "fsr4" : "off";
+    return !strcmp(v, "dlss") ? "dlss" : !strcmp(v, "fsr3") ? "fsr3" : !strcmp(v, "fsr4") ? "fsr4"
+         : !strcmp(v, "taa") ? "taa" : "off";
 }
