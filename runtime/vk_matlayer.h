@@ -16,6 +16,11 @@
 // 255/31, green the gloss times 255/7, alpha 0 where the list's mark (or none) stands instead. The marking copy then
 // also samples the map where the shader samples that texture, at the same coordinates and with the same sampler.
 //
+// The two skin maps the setup makes (zgw-face.tga, zgw-body.tga; tools/zgw_matmaps.py) hold the gloss finer: blue is 255
+// and green runs over the roughness 0.73 to 0.34. Their marks are VK_MATL_FINE_SKIN + 48 * (kind - 6) + 0..47, in the
+// range of kinds that have no meaning of their own (19..30), and material.glsl reads them back as skin and thin skin.
+// The marking copy makes this code after sampling, so the map's filter never blends two codes into another kind.
+//
 // A texture is named by its content id (VkTexImage.content_id, vk_texture.c content_id_of), which is the same in
 // every run.
 #pragma once
@@ -44,6 +49,7 @@ enum {
     VK_MATL_KIND_HAIR = 18,     // character hair: live tuning row (not stored as a G-buffer mark)
     VK_MATL_KIND_COUNT = 19,
 };
+enum { VK_MATL_FINE_SKIN = 152, VK_MATL_FINE_LEVELS = 48 };
 #define VK_MATL_MARK(kind, gloss) ((uint8_t)(((kind) & 31) << 3 | ((gloss) & 7)))
 
 // Live PBR profile for one material kind (uploaded to the 32x3 RGBA32F GPU LUT when changed in the Materials menu,
