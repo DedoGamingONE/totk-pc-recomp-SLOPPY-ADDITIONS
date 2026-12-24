@@ -29,7 +29,7 @@ static int look_probe(void) {
     static const char *const names[] = {"probe look a", "probe look b", "probe look c"};
     static const char a[] = "# comment\n[section]\nfog = 200\nTOTK_COLOR_CURVE = agx\r\ncolor_split_shadow_hue = 350\n"
                             "color_lut = ../secret.cube\nsun_shafts = 9999\ngtao_quality = low|medium\nvolume = 5\nnonsense\n"
-                            "world_weather = rain\n";
+                            "world_weather = rain\ncolor_contrast = 130\n";
     static const char b[] = "\xEF\xBB\xBF" "fog = 100.5\ncolor_split_shadow_hue = 20\ngtao_quality = high";
     int before = fails;
     char path[256];
@@ -43,6 +43,7 @@ static int look_probe(void) {
 
     cfg_set("TOTK_FOG", "50");
     cfg_set("TOTK_COLOR_VIGNETTE", "30");
+    cfg_set("TOTK_COLOR_SATURATION", "160");   // the former name of color_sdr_saturation
     cfg_set("TOTK_LOOK_AREA_FADE", "0.4");
     cfg_set("TOTK_LOOK_DAY", names[0]);
     cfg_set("TOTK_LOOK_NIGHT", names[1]);
@@ -57,6 +58,9 @@ static int look_probe(void) {
     unsigned set_version = cfg_set_version();
     CHECK(cfg_int("TOTK_FOG") == 200 && EQ(cfg_value("TOTK_COLOR_CURVE"), "agx"), "look: preset a is in effect");
     CHECK(cfg_int("TOTK_COLOR_VIGNETTE") == 0, "look: a setting the file leaves out is at its default");
+    CHECK(cfg_int("TOTK_COLOR_SDR_CONTRAST") == 130, "look: a former name in a file");
+    CHECK(cfg_overlaid("TOTK_COLOR_SDR_SATURATION") && cfg_int("TOTK_COLOR_SDR_SATURATION") == 100,
+          "look: a default covers a value under the former name");
     CHECK(cfg_int("TOTK_SUN_SHAFTS") == 100, "look: a number past the range is held to it");
     CHECK(EQ(cfg_value("TOTK_COLOR_LUT"), "none") && EQ(cfg_value("TOTK_GTAO_QUALITY"), "off"),
           "look: a path and a value outside the list are refused");
@@ -87,7 +91,8 @@ static int look_probe(void) {
     snprintf(path, sizeof path, "look-presets/%s.txt", names[2]);
     uint64_t n = 0;
     char *text = (char *)plat_file_read(path, &n);
-    CHECK(text && strstr(text, "\nfog = 50\n") && strstr(text, "\ncolor_vignette = 30\n") && !strstr(text, "gtao") &&
+    CHECK(text && strstr(text, "\nfog = 50\n") && strstr(text, "\ncolor_vignette = 30\n") &&
+          strstr(text, "\ncolor_sdr_saturation = 160\n") && !strstr(text, "gtao") &&
           !strstr(text, "world_"), "look: a saved preset holds the player's own settings");
     free(text);
 

@@ -97,6 +97,7 @@ int cfg_overlaid(const char *name);   // 1 while name shows an overlaid value
 const char *cfg_stored(const char *name);
 double cfg_stored_double(const char *name);
 int cfg_stored_bool(const char *name);
+int cfg_stored_is_set(const char *name);
 // 1 for a setting under the Inventory+ switch (TOTK_INVENTORY_PLUS): it reads as "0" while that switch is off.
 int cfg_inventory_member(const char *name);
 // The 3D scene upscaler the settings name now: "off", "dlss", "fsr3" or "fsr4" (scene_upscaler; without it dlaa = 1 is

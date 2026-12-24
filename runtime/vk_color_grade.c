@@ -99,6 +99,10 @@ static struct {
 } P = {.seen = ~0u, .lock = PLAT_MUTEX_INIT};
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+// A setting that is still in totk.ini under its former name alone, with no look preset over it (look_presets.c).
+static int old_name_counts(const char *now, const char *old) {
+    return !cfg_is_set(now) && !cfg_overlaid(now) && cfg_is_set(old);
+}
 
 // A tint of split toning: the pure colour of hue_deg (0 red, 120 green, 240 blue) less its own brightness, at amount
 // (0..1). Full strength moves a channel by up to about a third of the range.
@@ -164,13 +168,13 @@ static ColorSnap read_snap(void) {
             s->sdr_mono = cfg_bool("TOTK_COLOR_SDR_MONO");
 
             // Legacy migration: if old TOTK_COLOR_* keys are set and the new SDR keys are not, honour the legacy values
-            if (!cfg_is_set("TOTK_COLOR_SDR_BRIGHTNESS") && cfg_is_set("TOTK_COLOR_BRIGHTNESS"))
+            if (old_name_counts("TOTK_COLOR_SDR_BRIGHTNESS", "TOTK_COLOR_BRIGHTNESS"))
                 s->sdr_bright = clampf((float)cfg_double("TOTK_COLOR_BRIGHTNESS"), -30.0f, 30.0f) / 100.0f;
-            if (!cfg_is_set("TOTK_COLOR_SDR_CONTRAST") && cfg_is_set("TOTK_COLOR_CONTRAST"))
+            if (old_name_counts("TOTK_COLOR_SDR_CONTRAST", "TOTK_COLOR_CONTRAST"))
                 s->sdr_contrast = clampf((float)cfg_double("TOTK_COLOR_CONTRAST"), 50.0f, 200.0f) / 100.0f;
-            if (!cfg_is_set("TOTK_COLOR_SDR_SATURATION") && cfg_is_set("TOTK_COLOR_SATURATION"))
+            if (old_name_counts("TOTK_COLOR_SDR_SATURATION", "TOTK_COLOR_SATURATION"))
                 s->sdr_sat = clampf((float)cfg_double("TOTK_COLOR_SATURATION"), 0.0f, 200.0f) / 100.0f;
-            if (!cfg_is_set("TOTK_COLOR_SDR_GAMMA") && cfg_is_set("TOTK_COLOR_GAMMA"))
+            if (old_name_counts("TOTK_COLOR_SDR_GAMMA", "TOTK_COLOR_GAMMA"))
                 s->sdr_gamma = clampf((float)cfg_double("TOTK_COLOR_GAMMA"), 0.50f, 2.00f);
 
             // HDR profile

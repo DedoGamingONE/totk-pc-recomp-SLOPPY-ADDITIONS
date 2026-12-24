@@ -61,9 +61,15 @@ typedef struct {
     char name[72];     // with TOTK_
     int fades;         // a range: its number fades
     double lo, hi;
+    const char *old;   // the setting's former name, which vk_color_grade.c still reads while the new one is not set
 } Key;
 static Key keys[MAX_KEYS];
 static int n_keys;
+
+static const struct { const char *key, *old; } renamed[] = {
+    {"COLOR_SDR_BRIGHTNESS", "TOTK_COLOR_BRIGHTNESS"}, {"COLOR_SDR_CONTRAST", "TOTK_COLOR_CONTRAST"},
+    {"COLOR_SDR_SATURATION", "TOTK_COLOR_SATURATION"}, {"COLOR_SDR_GAMMA", "TOTK_COLOR_GAMMA"},
+};
 
 static void keys_init(void) {
     if (n_keys) return;
@@ -73,9 +79,17 @@ static void keys_init(void) {
         Key *k = &keys[n_keys++];
         k->m = m;
         snprintf(k->name, sizeof k->name, "TOTK_%s", m->key);
-        k->fades = m->values && sscanf(m->values, "%lf..%lf", &k->lo, &k->hi) == 2;
+        // "0..400"; sscanf would take the first dot into the number
+        const char *dots = m->values ? strstr(m->values, "..") : NULL;
+        if (dots) k->fades = 1, k->lo = strtod(m->values, NULL), k->hi = strtod(dots + 2, NULL);
+        for (size_t j = 0; j < sizeof renamed / sizeof *renamed; j++)
+            if (!strcmp(m->key, renamed[j].key)) k->old = renamed[j].old;
     }
 }
+
+// The player's own value. One still kept under the former name counts as the setting's.
+static int under_old_name(const Key *k) { return k->old && !cfg_stored_is_set(k->name) && cfg_stored_is_set(k->old); }
+static const char *own_value(const Key *k) { return cfg_stored(under_old_name(k) ? k->old : k->name); }
 
 static int is_weather(const Key *k) { return (k->m->live & CFG_LOOK_WEATHER) != 0; }
 
@@ -158,7 +172,7 @@ int look_preset_save(const char *name) {
                        "# Look presets page (F1, Graphics). A picture setting that is not listed is at its default.\n");
     for (int i = 0; i < n_keys && len < MAX_FILE - 512; i++) {
         const Key *k = &keys[i];
-        const char *v = cfg_stored(k->name);
+        const char *v = own_value(k);
         // the weather is written at its default too: without its lines a preset leaves the player's own weather
         if (is_weather(k) ? !weather : !strcmp(v, k->m->def)) continue;
         for (const char *p = k->m->key; *p; p++) text[len++] = (char)tolower((unsigned char)*p);
@@ -230,7 +244,7 @@ static int set_read(Set *s, const char *name) {
             *eq = 0;
             char *key = trim(line);
             if (!strncasecmp(key, "TOTK_", 5)) key += 5;
-            for (i = 0; i < n_keys && strcasecmp(keys[i].m->key, key); i++) {}
+            for (i = 0; i < n_keys && strcasecmp(keys[i].m->key, key) && (!keys[i].old || strcasecmp(keys[i].old + 5, key)); i++) {}
         }
         if (i < n_keys && clean_value(&keys[i], trim(eq + 1), clean, sizeof clean)) {
             free(s->val[i]);
@@ -255,6 +269,7 @@ int look_preset_load(const char *name) {
         const char *v = s.val[i];
         if (is_weather(k) && (!weather || !v)) continue;
         if (!v) v = k->m->def;
+        if (k->old && cfg_stored_is_set(k->old)) cfg_reset(&k->old, 1), n++;   // it would show through a default
         if (cfg_from_env(k->name) || !strcmp(cfg_stored(k->name), v)) continue;
         const char *key = k->name;
         if (!strcmp(v, k->m->def)) cfg_reset(&key, 1);
@@ -320,7 +335,7 @@ void look_auto_guest(Cpu *c) {
         uint64_t actor = frame_player_actor();
         float p[3];
         // no Link: the title screen or a load. The last answer stays until he stands somewhere again
-        if (actor && frame_step_player_pos(p)) {
+        if (actor && frame_step_player_pos(p) && (p[0] || p[1] || p[2])) {
             sky = p[1] > (sky ? SKY_LEAVE : SKY_ENTER);
             int area = in_shrine(g)         ? LOOK_SHRINE
                        : p[1] < DEPTHS_Y    ? LOOK_DEPTHS
@@ -429,7 +444,7 @@ static void find_target(float *w) {
 
 static const char *value_in(int set, int k) {
     const Key *key = &keys[k];
-    if (set == OWN || (is_weather(key) && (!A.weather || !A.set[set].val[k]))) return cfg_stored(key->name);
+    if (set == OWN || (is_weather(key) && (!A.weather || !A.set[set].val[k]))) return own_value(key);
     return A.set[set].val[k] ? A.set[set].val[k] : key->m->def;
 }
 
@@ -469,7 +484,7 @@ static int apply_key(int k) {
             if (all > best + 0.0005f) best = all, out = v[i];
         }
     }
-    int own = !strcmp(out, cfg_stored(key->name));
+    int own = !strcmp(out, cfg_stored(key->name)) && !under_old_name(key);
     return cfg_overlay_set(key->m, own ? NULL : out, out == text);
 }
 
