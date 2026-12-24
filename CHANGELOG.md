@@ -116,7 +116,8 @@ The latest setup includes the features below. Each dated entry records what chan
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
-  Type an exact value on any slider or number row; it shows the range it takes. *Restart* and *Quit game* stand at the
+  Type an exact value on any slider or number row; it shows the range it takes. Enter, a click elsewhere or moving to
+  another row sets it, `Esc` cancels, and a double-click no longer closes the box. *Restart* and *Quit game* stand at the
   bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
   It replaces the old menu. ([guide](docs/menu.md))
 - **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
