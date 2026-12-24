@@ -44,6 +44,9 @@ static int g_font_bad;
 #include "menu_palette.h"   // the menu's custom colour palette (a C header, its own guards)
 #include "ui/amiibo_page.h"
 #include "ui/autobuild_page.h"
+#include "ui/actor_page.h"
+#include "ui/armor_effects_ui.h"
+#include "ui/game_hud.h"
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
 #include "ui/binds_page.h"
@@ -63,6 +66,9 @@ extern "C" {
 #include "cfg.h"
 #include "first_person.h"
 #include "ragdoll.h"
+#include "teleport.h"
+#include "true_pause.h"
+#include "anim_player.h"
 #include "inv_cam.h"
 #include "fs.h"
 #include "input.h"
@@ -70,7 +76,10 @@ extern "C" {
 #include "ptbr_import.h"
 #include "ui_text_user.h"
 #include "input_map.h"
+#include "coop_core.h"
+#include "coop_chat.h"
 #include "map_chests.h"
+#include "menu_cam.h"
 #include "mods.h"
 #include "texpacks.h"
 #include "native_cheats.h"
@@ -127,6 +136,9 @@ int playtime_get(uint64_t *total_s, uint64_t *session_s);   // playtime.c
 void vk_wlight_hotkey(void);       // vk_wlight.c: set down a light above the player or take away the one at hand
 void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
 int vk_wlight_count(void);         // vk_wlight.c: how many are placed
+void vk_emitters_hotkey(void);     // vk_emitters.c: set down a particle emitter or take away the one at hand
+void vk_emitters_clear(void);      // vk_emitters.c: take all of them away
+int vk_emitters_count(void);       // vk_emitters.c: how many are placed
 float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
 extern "C" void autobuild_tick(void);   // autobuild.c
@@ -166,6 +178,7 @@ static void set_open(int open) { change_open(open); }
 
 static int g_failed_flag();
 extern "C" int menu_is_open(void) { return g_open.load(std::memory_order_relaxed); }
+extern "C" int menu_takes_text(void) { return menu_is_open() || coop_chat_typing(); }
 extern "C" void menu_toggle(void) {
     if (!g_failed_flag()) change_open(-1);
 }
@@ -178,7 +191,7 @@ static Ev ev_q[EV_MAX];
 static int ev_n;
 
 static void push(Ev e) {
-    if (!menu_is_open()) return;
+    if (!menu_is_open() && coop_chat_typing() < 2) return;
     plat_mutex_lock(&ev_lock);
     if (e.type == EV_POS && ev_n && ev_q[ev_n - 1].type == EV_POS) ev_q[ev_n - 1] = e;   // only the newest position
     else if (ev_n < EV_MAX) ev_q[ev_n++] = e;
@@ -590,7 +603,10 @@ static void menu_colors_apply(const uint32_t pal[MENU_PALETTE_SLOTS]) {
     opt_save_soon();
 }
 
+static void dock_fit(void);   // ui/menu_dock.inc: the tabs this game offers
+
 static void make_context(void) {
+    dock_fit();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;
@@ -816,8 +832,8 @@ extern "C" void menu_vk_release(void) {
 // The row functions (draw_page): each draws a set of related rows. Where a row stands in the menu is the plan's to say
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
-       TAB_GAMEPLAY, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
-       TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_CHEATS,
+       TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
+       TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 64 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
@@ -1514,6 +1530,7 @@ static void go_to(int tab, const char *key);
 // A page's confirmation opens at the level of the menu's window, where it is drawn (BeginPopupModal looks it up there).
 // The rows are drawn inside the list, a level below, so the window opens what they asked for afterwards (layout_dock).
 static const char *g_ask_popup;
+static char g_asked_from[64];   // the row that had the cursor when it opened: Cancel goes back there
 static void ask_popup(const char *id) {
     g_ask_popup = id;
 }
@@ -1746,6 +1763,61 @@ static void tab_lighting(float scale) {
         if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
     }
 
+    // vk_vfog.c: our own fog, walked through and lit
+    opt_group(UI_MENU_GRP_VFOG);
+    opt_slider("TOTK_VFOG", UI_MENU_VFOG, 0, 100, UI_MENU_VFOG_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_VFOG") > 0) {
+        opt_slider("TOTK_VFOG_HEIGHT", UI_MENU_VFOG_HEIGHT, 2, 300, UI_MENU_VFOG_HEIGHT_DESC, 2, "%.0f m");
+        opt_slider("TOTK_VFOG_START", UI_MENU_VFOG_START, 0, 200, UI_MENU_VFOG_START_DESC, 5, "%.0f m");
+        opt_slider("TOTK_VFOG_SUN", UI_MENU_VFOG_SUN, 0, 300, UI_MENU_VFOG_SUN_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_LAMPS", UI_MENU_VFOG_LAMPS, 0, 300, UI_MENU_VFOG_LAMPS_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_TINT", UI_MENU_VFOG_TINT, 0, 100, UI_MENU_VFOG_TINT_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
+    }
+
+    // vk_skycolor.c: the sky and its haze
+    opt_group(UI_MENU_GRP_SKYCOLOR);
+    opt_slider("TOTK_SKY_BRIGHTNESS", UI_MENU_SKY_BRIGHT, 0, 400, UI_MENU_SKY_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_SATURATION", UI_MENU_SKY_SAT, 0, 300, UI_MENU_SKY_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_TINT", UI_MENU_SKY_TINT, 0, 100, UI_MENU_SKY_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_SKY_TINT") > 0)
+        opt_slider("TOTK_SKY_HUE", UI_MENU_SKY_HUE, 0, 360, UI_MENU_SKY_HUE_DESC, 10, "%.0f");
+
+    // vk_skycolor.c: sunlight and the light in the shade
+    opt_group(UI_MENU_GRP_ENVCOLOR);
+    opt_slider("TOTK_ENV_BRIGHTNESS", UI_MENU_ENV_BRIGHT, 0, 400, UI_MENU_ENV_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_SATURATION", UI_MENU_ENV_SAT, 0, 300, UI_MENU_ENV_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_TINT", UI_MENU_ENV_TINT, 0, 100, UI_MENU_ENV_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_ENV_TINT") > 0)
+        opt_slider("TOTK_ENV_HUE", UI_MENU_ENV_HUE, 0, 360, UI_MENU_ENV_HUE_DESC, 10, "%.0f");
+
+    // vk_particles.c, vk_rain_lens.c: what drifts in the air and the water of the rain; 0 = that one is off
+    opt_group(UI_MENU_GRP_PARTICLES);
+    static const UiTextId part_when[] = {UI_MENU_PART_AUTO, UI_MENU_PART_ALWAYS};
+    opt_choice("TOTK_PARTICLES_WHEN", UI_MENU_PART_WHEN, part_when, 2, UI_MENU_PART_WHEN_DESC);
+    opt_slider("TOTK_PARTICLES_FIREFLIES", UI_MENU_PART_FIREFLIES, 0, 200, UI_MENU_PART_FIREFLIES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_BUTTERFLIES", UI_MENU_PART_BUTTERFLIES, 0, 200, UI_MENU_PART_BUTTERFLIES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_LEAVES", UI_MENU_PART_LEAVES, 0, 200, UI_MENU_PART_LEAVES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_ASH", UI_MENU_PART_ASH, 0, 200, UI_MENU_PART_ASH_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_SNOW", UI_MENU_PART_SNOW, 0, 200, UI_MENU_PART_SNOW_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_RAIN_LENS", UI_MENU_RAIN_LENS, 0, 200, UI_MENU_RAIN_LENS_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_RAIN_DRIPS", UI_MENU_RAIN_DRIPS, 0, 200, UI_MENU_RAIN_DRIPS_DESC, 10, "%.0f %%");
+
+    // vk_emitters.c: the spots the player sets down. The "new spot" rows are what the next one placed gets
+    opt_group(UI_MENU_GRP_EMITTER);
+    opt_toggle("TOTK_EMITTERS", UI_MENU_EMITTER, UI_MENU_EMITTER_DESC);
+    if (strcmp(cfg_value("TOTK_EMITTERS"), "0")) {
+        static const UiTextId em_kind[] = {UI_MENU_PART_FIREFLIES, UI_MENU_PART_BUTTERFLIES, UI_MENU_PART_LEAVES,
+                                           UI_MENU_EMITTER_EMBERS, UI_MENU_PART_SNOW, UI_MENU_EMITTER_SPARKLES};
+        opt_choice("TOTK_EMITTER_KIND", UI_MENU_EMITTER_KIND, em_kind, 6, UI_MENU_EMITTER_KIND_DESC);
+        opt_slider("TOTK_EMITTER_AMOUNT", UI_MENU_EMITTER_AMOUNT, 10, 300, UI_MENU_EMITTER_AMOUNT_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_EMITTER_RADIUS", UI_MENU_EMITTER_RADIUS, 1, 20, UI_MENU_EMITTER_RADIUS_DESC, 1, "%.0f m");
+        static char em_count[48];
+        snprintf(em_count, sizeof em_count, menu_text(UI_MENU_EMITTER_COUNT), vk_emitters_count());
+        if (opt_button("##emitter_place", UI_MENU_EMITTER_PLACE, UI_MENU_EMITTER_PLACE_DESC, em_count)) vk_emitters_hotkey();
+        if (opt_button("##emitter_clear", UI_MENU_EMITTER_CLEAR, UI_MENU_EMITTER_CLEAR_DESC)) vk_emitters_clear();
+    }
+
     // scenery.c: the game's own fog, light and cloud tables, changed when romfs.c serves them at start
     opt_group(UI_MENU_GRP_SCENERY);
     // vk_frame.c: the fog rows of the game's light block, scaled as each frame's uniforms are taken; live
@@ -1764,6 +1836,8 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SCENERY_GLOW_REACH", UI_MENU_SCENERY_GLOW_REACH, 50, 400, UI_MENU_SCENERY_GLOW_REACH_DESC, 10, "%.0f %%");
 
     opt_group(UI_MENU_GRP_CLOUDS);
+    // vk_skycolor.c: the environment block's number for the game's cloud map; live
+    opt_slider("TOTK_CLOUD_SHADOWS", UI_MENU_CLOUD_SHADOWS, 0, 150, UI_MENU_CLOUD_SHADOWS_DESC, 5, "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_DENSITY", UI_MENU_SCENERY_CLOUD_DENSITY, 25, 400, UI_MENU_SCENERY_CLOUD_DENSITY_DESC, 5,
                "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_OPACITY", UI_MENU_SCENERY_CLOUD_OPACITY, 0, 350, UI_MENU_SCENERY_CLOUD_OPACITY_DESC, 5,
@@ -1799,6 +1873,8 @@ static void tab_lighting(float scale) {
             opt_slider("TOTK_HWRT_STRENGTH", UI_MENU_HWRT_STR, 0, 150, UI_MENU_HWRT_STR_DESC, 5, "%.0f %%");
             if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
                 opt_slider("TOTK_HWRT_SOFTNESS", UI_MENU_HWRT_SOFT, 0, 100, UI_MENU_HWRT_SOFT_DESC, 5, "%.0f %%");
+            if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
+                opt_slider("TOTK_HWRT_SHADOW_DIST", UI_MENU_HWRT_DIST, 20, 150, UI_MENU_HWRT_DIST_DESC, 5, "%.0f m");
             opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
             opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
@@ -2295,6 +2371,10 @@ static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 300000000
 // camera and its photo tools under their own headings, so a row's heading says which camera it moves. The game's field
 // of view and the free camera's lens are separate settings.
 static void rows_freecam(void);
+#include "menu_paths.inc"
+#include "menu_freecam.inc"
+
+void rows_poses(void);   // ui/pose_rows.cpp
 static void tab_camera(float scale) {
     opt_begin("##camera", scale);
 
@@ -2302,6 +2382,17 @@ static void tab_camera(float scale) {
     opt_slider("TOTK_FOV", UI_MENU_FOV, 70, 140, UI_MENU_FOV_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_VERT_PLUS", UI_MENU_VERT_PLUS, UI_MENU_VERT_PLUS_DESC);
     opt_toggle("TOTK_KEEP_PLAYER_VISIBLE", UI_MENU_KEEP_PLAYER_VISIBLE, UI_MENU_KEEP_PLAYER_VISIBLE_DESC);
+
+    if (menu_cam_available()) {
+        opt_group(UI_MENU_GRP_MENU_CAM);
+        opt_toggle("TOTK_MENU_CAM", UI_MENU_MENU_CAM, UI_MENU_MENU_CAM_DESC);
+        opt_slider("TOTK_MENU_CAM_SIDE", UI_MENU_MENU_CAM_SIDE, -3, 3, UI_MENU_MENU_CAM_SIDE_DESC, 0.05f, "%.2f m");
+        opt_slider("TOTK_MENU_CAM_HEIGHT", UI_MENU_MENU_CAM_HEIGHT, -2, 3, UI_MENU_MENU_CAM_HEIGHT_DESC, 0.05f, "%.2f m");
+        opt_slider("TOTK_MENU_CAM_DISTANCE", UI_MENU_MENU_CAM_DISTANCE, -8, 8, UI_MENU_MENU_CAM_DISTANCE_DESC, 0.1f, "%.1f m");
+        opt_slider("TOTK_MENU_CAM_FOV", UI_MENU_MENU_CAM_FOV, 10, 100, UI_MENU_MENU_CAM_FOV_DESC, 1, "%.0f deg");
+        opt_slider("TOTK_MENU_CAM_BLUR", UI_MENU_MENU_CAM_BLUR, 0, 100, UI_MENU_MENU_CAM_BLUR_DESC, 5, "%.0f %%");
+        opt_toggle("TOTK_MENU_CAM_HIDE_HUD", UI_MENU_MENU_CAM_HUD, UI_MENU_MENU_CAM_HUD_DESC);
+    }
 
     if (first_person_available()) {
         opt_group(UI_MENU_GRP_FIRST_PERSON);
@@ -2320,6 +2411,7 @@ static void tab_camera(float scale) {
     }
 
     rows_freecam();
+    rows_poses();
     opt_end();
 }
 
@@ -2347,6 +2439,10 @@ static void rows_freecam(void) {
         if (!freecam_warp_can_undo()) opt_disable_next(UI_FREECAM_UNDO_NONE);
         if (opt_button("##cam_warp_undo", UI_MENU_CAM_WARP_UNDO, UI_MENU_CAM_WARP_UNDO_DESC)) freecam_warp_undo();
     }
+    if (true_pause_supported() &&
+        opt_button("##cam_pause", UI_MENU_PAUSE_NOW, UI_MENU_PAUSE_NOW_DESC,
+                   menu_text(true_pause_active() ? UI_MENU_ON : UI_MENU_OFF)))
+        true_pause_toggle();
     int fc_supported = rt_game_version == 121 || rt_game_version == 143;
     if (!fc_supported) opt_disable_next(UI_MENU_FREECAM_PAD_V143);
     opt_toggle("TOTK_FREECAM_PATCH", UI_MENU_FREECAM, UI_MENU_FREECAM_DESC);
@@ -2373,6 +2469,7 @@ static void rows_freecam(void) {
     static const UiTextId guides[] = {UI_MENU_CAM_SCOPE_OFF, UI_MENU_CAM_GUIDES_THIRDS, UI_MENU_CAM_GUIDES_GOLDEN,
                                       UI_MENU_CAM_GUIDES_CROSS};
     opt_choice("TOTK_FREECAM_GUIDES", UI_MENU_CAM_GUIDES, guides, 4, UI_MENU_CAM_GUIDES_DESC);
+    opt_toggle("TOTK_FREECAM_READOUT", UI_MENU_CAM_READOUT, UI_MENU_CAM_READOUT_DESC);
     opt_toggle("TOTK_FREECAM_DOLLY_ZOOM", UI_MENU_CAM_DOLLY, UI_MENU_CAM_DOLLY_DESC);
     opt_slider("TOTK_FREECAM_SWAY", UI_MENU_CAM_SWAY, 0, 100, UI_MENU_CAM_SWAY_DESC, 5, "%.0f %%");
 
@@ -2398,7 +2495,12 @@ static void rows_freecam(void) {
     opt_slider("TOTK_FREECAM_ORBIT_SPEED", UI_MENU_CAM_ORBIT_SPD, -90, 90, UI_MENU_CAM_ORBIT_SPD_DESC, 1, "%+.0f deg/s");
     opt_toggle("TOTK_FREECAM_FOLLOW", UI_MENU_CAM_FOLLOW, UI_MENU_CAM_FOLLOW_DESC);
     opt_toggle("TOTK_FREECAM_LOOK_AT", UI_MENU_CAM_LOOK_AT, UI_MENU_CAM_LOOK_AT_DESC);
+    rows_camera_subject();
+    static const UiTextId player_looks[] = {UI_MENU_CAM_SCOPE_OFF, UI_MENU_CAM_PLAYER_LOOK_EYES,
+                                            UI_MENU_CAM_PLAYER_LOOK_HEAD};
+    opt_choice("TOTK_FREECAM_PLAYER_LOOK", UI_MENU_CAM_PLAYER_LOOK, player_looks, 3, UI_MENU_CAM_PLAYER_LOOK_DESC);
     opt_toggle("TOTK_FREECAM_LEVEL_FLIGHT", UI_MENU_CAM_LEVEL, UI_MENU_CAM_LEVEL_DESC);
+    opt_toggle("TOTK_FREECAM_WALLS", UI_MENU_CAM_WALLS, UI_MENU_CAM_WALLS_DESC);
     opt_slider("TOTK_FREECAM_SMOOTH", UI_MENU_CAM_SMOOTH, 0, 95, UI_MENU_CAM_SMOOTH_DESC, 5, "%.0f %%");
     opt_slider("TOTK_FREECAM_MOVE_SPEED", UI_MENU_CAM_MOVE_SPD, 10, 500, UI_MENU_CAM_MOVE_SPD_DESC, 10, "%.0f %%");
     opt_slider("TOTK_FREECAM_TURN_SPEED", UI_MENU_CAM_TURN_SPD, 10, 300, UI_MENU_CAM_TURN_SPD_DESC, 10, "%.0f %%");
@@ -2427,43 +2529,8 @@ static void rows_freecam(void) {
     opt_choice("TOTK_FREECAM_TIME_SCOPE", UI_MENU_CAM_TIME_SCOPE, tscopes, 2, UI_MENU_CAM_TIME_SCOPE_DESC);
 
     // 5. Keyframe Spline Paths (freecam-paths/*.path)
-    opt_group(UI_MENU_GRP_FC_PATHS);
-    char pstat[96];
-    if (tm.path_playing)
-        snprintf(pstat, sizeof pstat, menu_text(UI_MENU_FC_PATH_PLAYING), tm.path_keys, tm.path_t * 100.0f);
-    else
-        snprintf(pstat, sizeof pstat, menu_text(UI_MENU_FC_PATH_KEYS), tm.path_keys);
-    opt_text_row("##cam_path_stat", menu_text(UI_MENU_FC_PATH), pstat, menu_text(UI_MENU_FC_PATH_NOTE),
-                 menu_text(UI_MENU_FC_PATH_DESC), false);
-    if (opt_button("##cam_path_add", UI_MENU_CAM_PATH_ADD, UI_MENU_CAM_PATH_ADD_DESC)) freecam_path_add_key();
-    if (opt_button("##cam_path_del", UI_MENU_CAM_PATH_DEL, UI_MENU_CAM_PATH_DEL_DESC)) freecam_path_del_last();
-    if (opt_button("##cam_path_clr", UI_MENU_CAM_PATH_CLR, UI_MENU_CAM_PATH_CLR_DESC)) freecam_path_clear();
-    if (opt_button("##cam_path_play", UI_MENU_CAM_PATH_PLAY, UI_MENU_CAM_PATH_PLAY_DESC))
-        freecam_path_play(!tm.path_playing);
-    opt_slider("TOTK_FREECAM_PATH_DURATION", UI_MENU_CAM_PATH_DUR, 2, 120, UI_MENU_CAM_PATH_DUR_DESC, 1, "%.0f s");
-    opt_toggle("TOTK_FREECAM_PATH_LOOP", UI_MENU_CAM_PATH_LOOP, UI_MENU_CAM_PATH_LOOP_DESC);
-    opt_toggle("TOTK_FREECAM_PATH_EASE", UI_MENU_CAM_PATH_EASE, UI_MENU_CAM_PATH_EASE_DESC);
-    opt_toggle("TOTK_FREECAM_PATH_EVEN", UI_MENU_CAM_PATH_EVEN, UI_MENU_CAM_PATH_EVEN_DESC);
-    enum { MAX_PATHS = 64 };
-    static char path_files[MAX_PATHS][64];
-    static int path_count = -1, path_sel = 0;
-    if (path_count < 0) path_count = freecam_path_list(path_files, MAX_PATHS);
-    char next_path[32];
-    next_free_name("path_%02d.path", path_files[0], sizeof path_files[0], path_count, next_path, sizeof next_path);
-    if (next_path[0] &&
-        opt_button("##cam_path_save", UI_MENU_CAM_PATH_SAVE, UI_MENU_CAM_PATH_SAVE_DESC, next_path) &&
-        freecam_path_save(next_path) > 0) {
-        path_count = freecam_path_list(path_files, MAX_PATHS);
-        for (int i = 0; i < path_count; i++)
-            if (!strcasecmp(path_files[i], next_path)) path_sel = i;   // the picker shows the file just saved
-    }
-    if (path_count > 0) {
-        const char *pn[MAX_PATHS];
-        for (int i = 0; i < path_count; i++) pn[i] = path_files[i];
-        if (opt_pick_text("##cam_path_load", menu_text(UI_MENU_FC_PATH_LOAD), pn, path_count, &path_sel,
-                          menu_text(UI_MENU_FC_PATH_LOAD_DESC)))
-            freecam_path_load(path_files[path_sel]);
-    }
+    rows_camera_paths();
+    rows_camera_flight();
 
     // 6. Photo-Mode Bokeh Depth of Field
     opt_group(UI_MENU_GRP_FC_DOF);
@@ -3014,6 +3081,9 @@ static int key_action(const InputMap *m, int key) {
 
 // "also <action>" when another port hotkey or Switch binding also uses the key the setting names, else NULL; note holds
 // the text.
+// Online chat's keys and combos where online co-op is not offered: they do nothing, so nothing clashes with them
+static bool setting_hidden(const char *setting) { return !strncmp(setting, "TOTK_COOP_", 10) && !cfg_online(); }
+
 static const char *key_taken(const char *setting, char *note, size_t size) {
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -3029,6 +3099,9 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_PATH_PLAY_KEY", UI_MENU_FREECAM_PATH_PLAY_KEY},
         {"TOTK_FREECAM_VIEW_NEXT_KEY", UI_MENU_FREECAM_VIEW_NEXT_KEY},
         {"TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY},
+        {"TOTK_FREECAM_LOCK_KEY", UI_MENU_FREECAM_LOCK_KEY},
+        {"TOTK_FREECAM_FLIGHT_REC_KEY", UI_MENU_FREECAM_FLIGHT_REC_KEY},
+        {"TOTK_FREECAM_FLIGHT_PLAY_KEY", UI_MENU_FREECAM_FLIGHT_PLAY_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
@@ -3037,14 +3110,21 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
         {"TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY},
         {"TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY},
+        {"TOTK_COOP_CHAT_KEY", UI_MENU_COOP_CHAT_KEY},
+        {"TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY},
+        {"TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY},
+        {"TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY},
+        {"TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY},
+        {"TOTK_ANIM_KEY", UI_MENU_ANIM_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
+        {"TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
         {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
         {"TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY},
     };
     for (const auto &hk : kHotkeys) {
-        if (!strcmp(hk.setting, setting)) continue;
+        if (!strcmp(hk.setting, setting) || setting_hidden(hk.setting)) continue;
         const char *other = cfg_value(hk.setting);
         int ok = !*other || !strcasecmp(other, "none") ? KEY_NONE : input_key_id(other);
         if (ok == key) {
@@ -3066,16 +3146,20 @@ static int port_key_taken(const char *setting) {
         "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
         "TOTK_FREECAM_SLOW_KEY", "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
+        "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
-        "TOTK_RAGDOLL_KEY",
+        "TOTK_RAGDOLL_KEY", "TOTK_PAUSE_KEY",
+        "TOTK_EMITTER_KEY",
+        "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
+        "TOTK_COOP_TEAM_KEY",
         "TOTK_SPAWN_AGAIN_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
     if (key == KEY_NONE) return 0;
     for (const char *other : kHotkeys) {
-        if (!strcmp(other, setting)) continue;
+        if (!strcmp(other, setting) || setting_hidden(other)) continue;
         const char *v = cfg_value(other);
         if ((!*v || !strcasecmp(v, "none") ? KEY_NONE : input_key_id(v)) == key) return 1;
     }
@@ -3120,18 +3204,28 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_PATH_PLAY_PAD", UI_MENU_FREECAM_PATH_PLAY_PAD},
         {"TOTK_FREECAM_VIEW_NEXT_PAD", UI_MENU_FREECAM_VIEW_NEXT_PAD},
         {"TOTK_FREECAM_VIEW_SAVE_PAD", UI_MENU_FREECAM_VIEW_SAVE_PAD},
+        {"TOTK_FREECAM_LOCK_PAD", UI_MENU_FREECAM_LOCK_PAD},
+        {"TOTK_FREECAM_FLIGHT_REC_PAD", UI_MENU_FREECAM_FLIGHT_REC_PAD},
+        {"TOTK_FREECAM_FLIGHT_PLAY_PAD", UI_MENU_FREECAM_FLIGHT_PLAY_PAD},
         {"TOTK_COLOR_BYPASS_PAD", UI_MENU_CG_BYPASS_PAD},
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_RAGDOLL_PAD", UI_MENU_RAGDOLL_PAD},
+        {"TOTK_COOP_QUICK_PAD", UI_MENU_COOP_QUICK_PAD},
+        {"TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD},
+        {"TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD},
+        {"TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD},
+        {"TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD},
+        {"TOTK_ANIM_PAD", UI_MENU_ANIM_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
+        {"TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
         {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
         {"TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
-        if (!strcmp(hk.setting, setting)) continue;
+        if (!strcmp(hk.setting, setting) || setting_hidden(hk.setting)) continue;
         if (parse_pad_mask_quiet(cfg_value(hk.setting)) == mask) {
             snprintf(note, size, menu_text(UI_MENU_WALK_KEY_TAKEN), menu_text(hk.label));
             return note;
@@ -3323,6 +3417,24 @@ static void rows_freecam_hotkeys(void) {
                     UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_VIEW_SAVE_PAD", view_save.note, sizeof view_save.note) : nullptr);
     binds_key_row("TOTK_FREECAM_VIEW_SAVE_KEY", UI_MENU_FREECAM_VIEW_SAVE_KEY, UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC,
                   on ? fc_key_taken("TOTK_FREECAM_VIEW_SAVE_KEY", view_save.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos lock = {{"zl+zr+dpad_left", "l+r+dpad_left", "none"}};
+    opt_choice_list("TOTK_FREECAM_LOCK_PAD", UI_MENU_FREECAM_LOCK_PAD, lock.values, fc_combo_names(lock), 3,
+                    UI_MENU_FREECAM_LOCK_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_LOCK_PAD", lock.note, sizeof lock.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_LOCK_KEY", UI_MENU_FREECAM_LOCK_KEY, UI_MENU_FREECAM_LOCK_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_LOCK_KEY", lock.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos flight_rec = {{"zl+zr+rstick", "l+r+rstick", "none"}};
+    opt_choice_list("TOTK_FREECAM_FLIGHT_REC_PAD", UI_MENU_FREECAM_FLIGHT_REC_PAD, flight_rec.values, fc_combo_names(flight_rec), 3,
+                    UI_MENU_FREECAM_FLIGHT_REC_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_FLIGHT_REC_PAD", flight_rec.note, sizeof flight_rec.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_FLIGHT_REC_KEY", UI_MENU_FREECAM_FLIGHT_REC_KEY, UI_MENU_FREECAM_FLIGHT_REC_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_FLIGHT_REC_KEY", flight_rec.key_note) : menu_text(why));
+    if (!on) opt_disable_next(why);
+    static FcCombos flight_play = {{"zl+zr+lstick", "l+r+lstick", "none"}};
+    opt_choice_list("TOTK_FREECAM_FLIGHT_PLAY_PAD", UI_MENU_FREECAM_FLIGHT_PLAY_PAD, flight_play.values, fc_combo_names(flight_play), 3,
+                    UI_MENU_FREECAM_FLIGHT_PLAY_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_FLIGHT_PLAY_PAD", flight_play.note, sizeof flight_play.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_FLIGHT_PLAY_KEY", UI_MENU_FREECAM_FLIGHT_PLAY_KEY, UI_MENU_FREECAM_FLIGHT_PLAY_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_FLIGHT_PLAY_KEY", flight_play.key_note) : menu_text(why));
 }
 
 static void row_color_bypass_key(void) {
@@ -3341,6 +3453,12 @@ static void row_world_light_key(void) {
     static char note[64];
     binds_key_row("TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY, UI_MENU_WLIGHT_KEY_DESC,
                   key_taken("TOTK_WORLD_LIGHT_KEY", note, sizeof note));
+}
+
+static void row_emitter_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY, UI_MENU_EMITTER_KEY_DESC,
+                  key_taken("TOTK_EMITTER_KEY", note, sizeof note));
 }
 
 // The armor sets' keys and combos (armor_sets.c), shown while the feature can run on this build
@@ -3396,6 +3514,63 @@ static void rows_ragdoll_keys(void) {
                     -1, pad_taken("TOTK_RAGDOLL_PAD", pad_note, sizeof pad_note));
     binds_key_row("TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY, UI_MENU_RAGDOLL_KEY_DESC,
                   key_taken("TOTK_RAGDOLL_KEY", note, sizeof note));
+}
+
+// One of online chat's combos: L + R or ZL + ZR with a direction of its own, so that the four can be on together
+static void row_chat_pad(const char *setting, UiTextId label, UiTextId desc, const char *way, int pad) {
+    char lr[32], zlzr[32], name[2][128], note[64];
+    snprintf(lr, sizeof lr, "l+r+%s", way);
+    snprintf(zlzr, sizeof zlzr, "zl+zr+%s", way);
+    snprintf(name[0], sizeof name[0], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(pad));
+    snprintf(name[1], sizeof name[1], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(pad));
+    const char *const combos[] = {"none", lr, zlzr};
+    const char *names[] = {menu_text(UI_MENU_OFF), name[0], name[1]};
+    opt_choice_list(setting, label, combos, names, 3, desc, -1, pad_taken(setting, note, sizeof note));
+}
+
+// Online chat's keys and combos (coop_chat.c coop_chat_keys), shown where online play exists
+static void rows_chat_keys(void) {
+    if (!cfg_online()) return;
+    static char note[4][64];
+    binds_key_row("TOTK_COOP_CHAT_KEY", UI_MENU_COOP_CHAT_KEY, UI_MENU_COOP_CHAT_KEY_DESC,
+                  key_taken("TOTK_COOP_CHAT_KEY", note[0], sizeof note[0]));
+    binds_key_row("TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY, UI_MENU_COOP_LOCAL_KEY_DESC,
+                  key_taken("TOTK_COOP_LOCAL_KEY", note[1], sizeof note[1]));
+    binds_key_row("TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY, UI_MENU_COOP_PRIVATE_KEY_DESC,
+                  key_taken("TOTK_COOP_PRIVATE_KEY", note[2], sizeof note[2]));
+    binds_key_row("TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY, UI_MENU_COOP_TEAM_KEY_DESC,
+                  key_taken("TOTK_COOP_TEAM_KEY", note[3], sizeof note[3]));
+    row_chat_pad("TOTK_COOP_QUICK_PAD", UI_MENU_COOP_QUICK_PAD, UI_MENU_COOP_QUICK_PAD_DESC, "dpad_up", PAD_DPAD_UP);
+    row_chat_pad("TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD, UI_MENU_COOP_LOCAL_KEY_DESC, "dpad_left", PAD_DPAD_LEFT);
+    row_chat_pad("TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD, UI_MENU_COOP_PRIVATE_KEY_DESC, "dpad_right", PAD_DPAD_RIGHT);
+    row_chat_pad("TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD, UI_MENU_COOP_TEAM_KEY_DESC, "dpad_down", PAD_DPAD_DOWN);
+}
+
+// The pause's key and combo (true_pause.c true_pause_toggle), shown while this build has it
+static void rows_pause_keys(void) {
+    if (!true_pause_supported()) return;
+    static const char *const combos[] = {"none", "zl+back", "l+r+dpad_up"};
+    static char zl[128], lr[128], pad_note[64], note[64];
+    snprintf(zl, sizeof zl, "%s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_BACK));
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_DPAD_UP));
+    const char *names[3] = {menu_text(UI_MENU_OFF), zl, lr};
+    opt_choice_list("TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD, combos, names, 3, UI_MENU_PAUSE_PAD_DESC,
+                    -1, pad_taken("TOTK_PAUSE_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY, UI_MENU_PAUSE_KEY_DESC,
+                  key_taken("TOTK_PAUSE_KEY", note, sizeof note));
+}
+
+// The favorite animation's key and combo (anim_player.c anim_hotkey), shown while this build has it
+static void rows_anim_keys(void) {
+    if (!anim_available()) return;
+    static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_NORTH));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(PAD_NORTH));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_ANIM_PAD", UI_MENU_ANIM_PAD, combos, names, 3, UI_MENU_ANIM_PAD_DESC, -1,
+                    pad_taken("TOTK_ANIM_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_ANIM_KEY", UI_MENU_ANIM_KEY, UI_MENU_ANIM_KEY_DESC, key_taken("TOTK_ANIM_KEY", note, sizeof note));
 }
 
 static void row_spawn_again_key(void) {
@@ -3480,7 +3655,7 @@ static void restart_confirm(void) {
     if (close) {
         ImGui::CloseCurrentPopup();
         restart_rebuild = false;
-        opt_focus_key(restart_update ? "##update_install" : "##restart");   // back on the row it came from
+        opt_focus_key(restart_update ? "##update_install" : g_asked_from);   // back on the row it came from
         restart_update = false;
     }
     ImGui::EndPopup();
@@ -3600,6 +3775,8 @@ static void tab_controls(float scale) {
         opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f,
                    cfg_double("TOTK_MOUSE_SENS") <= 0 ? off_fmt : "%.1f");
     }
+    if (rt_game_version == 143 && !strcmp(cfg_value("TOTK_MOUSE_MODE"), "direct"))   // mouse_direct.c, where it applies
+        opt_slider("TOTK_MOUSE_AIM_SCALE", UI_MENU_MOUSE_AIM, 0.1f, 3, UI_MENU_MOUSE_AIM_DESC, 0.1f, "%.1fx");
     opt_toggle("TOTK_MENU_CURSOR", UI_MENU_MENU_CURSOR, UI_MENU_MENU_CURSOR_DESC);
     opt_toggle("TOTK_MAP_CLICK", UI_MENU_MAP_CLICK, UI_MENU_MAP_CLICK_DESC);
     opt_toggle("TOTK_DIALOGUE_CLICK", UI_MENU_DIALOGUE_CLICK, UI_MENU_DIALOGUE_CLICK_DESC);
@@ -3727,9 +3904,24 @@ static void tab_keybinds(float scale) {
                         -1, pad_taken("TOTK_WORLD_LIGHT_PAD", note, sizeof note));
     }
     row_world_light_key();
+    {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD, combos, names, 4, UI_MENU_EMITTER_PAD_DESC,
+                        -1, pad_taken("TOTK_EMITTER_PAD", note, sizeof note));
+    }
+    row_emitter_key();
     rows_armor_keys();
     rows_first_person_keys();
     rows_ragdoll_keys();
+    rows_chat_keys();
+    rows_pause_keys();
+    rows_anim_keys();
     {
         static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
         static char lr[128], zlzr[128], note[64];
@@ -3768,12 +3960,18 @@ static void tab_keybinds(float scale) {
             "FREECAM_PATH_PLAY_PAD", "FREECAM_PATH_PLAY_KEY",
             "FREECAM_VIEW_NEXT_PAD", "FREECAM_VIEW_NEXT_KEY",
             "FREECAM_VIEW_SAVE_PAD", "FREECAM_VIEW_SAVE_KEY",
+            "FREECAM_LOCK_PAD", "FREECAM_LOCK_KEY",
+            "FREECAM_FLIGHT_REC_PAD", "FREECAM_FLIGHT_REC_KEY",
+            "FREECAM_FLIGHT_PLAY_PAD", "FREECAM_FLIGHT_PLAY_KEY",
             "COLOR_BYPASS_PAD",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
-            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD",
-            "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "ANIM_KEY", "ANIM_PAD",
+            "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",
+            "COOP_QUICK_PAD", "COOP_LOCAL_PAD", "COOP_PRIVATE_PAD", "COOP_TEAM_PAD",
+            "PAUSE_KEY", "PAUSE_PAD",
+            "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD", "EMITTER_KEY", "EMITTER_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
@@ -4470,6 +4668,62 @@ static void tab_gameplay(float scale) {
 }
 
 // Quality of life: exploration, building, convenience, visual clutter and individual HUD toggles.
+// Teleport (teleport.c): three numbers as the minimap shows them, and the player's named places. Choosing a place fills
+// the numbers in; "Teleport" goes to the numbers.
+static void rows_teleport(void) {
+    if (!teleport_supported()) return;
+    opt_group(UI_MENU_GRP_TELEPORT);
+    static float at[3];
+    static bool filled;
+    static int sel;
+    static ActionNote saved_note;
+    float here[3];
+    const bool in_world = teleport_here(here) != 0;
+    if (!filled && in_world) {   // Link's own place to start from
+        for (int k = 0; k < 3; k++) at[k] = floorf(here[k]);
+        filled = true;
+    }
+    int n = teleport_count();
+    if (sel >= n) sel = n ? n - 1 : 0;
+    TpPlace cur = {};
+    if (n) {
+        static std::vector<TpPlace> list;
+        list.resize(n);
+        std::vector<const char *> names(n);
+        for (int i = 0; i < n; i++) {
+            if (!teleport_get(i, &list[i])) list[i] = TpPlace{};
+            names[i] = list[i].name;
+        }
+        if (opt_pick_text("##tp_place", menu_text(UI_MENU_TP_PLACE), names.data(), n, &sel, menu_text(UI_MENU_TP_PLACE_DESC))) {
+            for (int k = 0; k < 3; k++) at[k] = list[sel].at[k];
+            filled = true;
+        }
+        cur = list[sel];
+    }
+    opt_slider_text("##tp_east", menu_text(UI_MENU_TP_EAST), &at[0], 0, -6000, 6000, menu_text(UI_MENU_TP_EAST_DESC), 1, "%.0f");
+    opt_slider_text("##tp_north", menu_text(UI_MENU_TP_NORTH), &at[1], 0, -6000, 6000, menu_text(UI_MENU_TP_NORTH_DESC), 1, "%.0f");
+    opt_slider_text("##tp_height", menu_text(UI_MENU_TP_HEIGHT), &at[2], 0, -3000, 3500, menu_text(UI_MENU_TP_HEIGHT_DESC), 1, "%.0f");
+    char shown[64];
+    snprintf(shown, sizeof shown, "%.0f / %.0f / %.0f", at[0], at[1], at[2]);
+    if (!in_world) opt_disable_next(UI_TELEPORT_NOT_NOW);
+    if (opt_button("##tp_go", UI_MENU_TP_GO, UI_MENU_TP_GO_DESC, shown)) teleport_to(at);
+    if (!teleport_can_go_back()) opt_disable_next(UI_FREECAM_UNDO_NONE);
+    if (opt_button("##tp_back", UI_MENU_TP_BACK, UI_MENU_TP_BACK_DESC)) teleport_back();
+    if (!in_world) opt_disable_next(UI_TELEPORT_NOT_NOW);
+    if (opt_button("##tp_save", UI_MENU_TP_SAVE, UI_MENU_TP_SAVE_DESC, action_value(saved_note, UI_MENU_CAM_VIEW_SAVED))) {
+        int i = in_world ? teleport_add(here, nullptr) : -1;
+        if (i >= 0) sel = i, memcpy(at, here, sizeof at);
+        action_done(saved_note, i >= 0);
+    }
+    if (n) {
+        char typed[TP_NAME];
+        if (opt_typed_row("##tp_name", UI_MENU_TP_NAME, UI_MENU_TP_NAME_DESC, cur.name, OPT_ACCEPT_NAME " .-'", typed, sizeof typed))
+            teleport_rename(sel, typed);
+        if (opt_button("##tp_delete", UI_MENU_TP_DELETE, UI_MENU_TP_DELETE_DESC, cur.name)) teleport_delete(sel);
+    }
+}
+static const UiTextId kReadoutLooks[] = {UI_MENU_OFF, UI_MENU_READOUT_BAR, UI_MENU_READOUT_NUMBER, UI_MENU_READOUT_BOTH};
+
 static void tab_qol(float scale) {
     opt_begin("##qol", scale);
 
@@ -4504,6 +4758,8 @@ static void tab_qol(float scale) {
         }
     }
 
+    rows_teleport();
+
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
     if (rt_patch_set("free_autobuild") >= 0)
@@ -4537,6 +4793,17 @@ static void tab_qol(float scale) {
     opt_toggle("TOTK_HUD_HIDE_TEMPERATURE", UI_MENU_HUD_HIDE_TEMPERATURE, UI_MENU_HUD_HIDE_TEMPERATURE_DESC);
     opt_toggle("TOTK_HUD_HIDE_GEAR", UI_MENU_HUD_HIDE_GEAR, UI_MENU_HUD_HIDE_GEAR_DESC);
     opt_toggle("TOTK_HUD_HIDE_ABILITY", UI_MENU_HUD_HIDE_ABILITY, UI_MENU_HUD_HIDE_ABILITY_DESC);
+
+    if (actors_supported()) {   // drawn by ui/game_hud.cpp
+        opt_group(UI_MENU_DOCK_GRP_READOUTS);
+        opt_choice("TOTK_ENEMY_HEALTH", UI_MENU_ENEMY_HEALTH, kReadoutLooks, 4, UI_MENU_ENEMY_HEALTH_DESC);
+        if (strcmp(cfg_value("TOTK_ENEMY_HEALTH"), "0"))
+            opt_slider("TOTK_ENEMY_HEALTH_RANGE", UI_MENU_ENEMY_HEALTH_RANGE, 10, 150, UI_MENU_ENEMY_HEALTH_RANGE_DESC, 5, "%.0f m");
+        opt_toggle("TOTK_DAMAGE_METER", UI_MENU_DAMAGE_METER, UI_MENU_DAMAGE_METER_DESC);
+        opt_choice("TOTK_STAMINA_BAR", UI_MENU_STAMINA_BAR, kReadoutLooks, 4, UI_MENU_STAMINA_BAR_DESC);
+        opt_toggle("TOTK_DURABILITY_HUD", UI_MENU_DURABILITY_HUD, UI_MENU_DURABILITY_HUD_DESC);
+        opt_toggle("TOTK_ACTOR_WATCHER", UI_MENU_ACTOR_WATCHER, UI_MENU_ACTOR_WATCHER_DESC);
+    }
 
     // popups: the two currencies by patch set (gfx_present.c popup_sets_live), the whole windows by the layout edit
     opt_group(UI_MENU_GRP_PICKUP_POPUPS);
@@ -4603,9 +4870,11 @@ static void tab_inventory(float scale) {
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
     UI_MENU_TAB_COLOR_HDR,
-    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
+    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, UI_MENU_COOP_PAGE_TRADING, UI_MENU_COOP_PAGE_CONNECTION,
+    UI_MENU_TAB_QOL,      UI_MENU_TAB_INVENTORY,   UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_CAMERA_PHOTO,
-    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_CHEATS,
+    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
+    UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 static int g_tab_request = -1;  // show this page (kDock) at the next layout; -1 none
 static int g_focus_page = -1;   // this page's first row takes the cursor once it is shown; -1 none
@@ -4664,6 +4933,10 @@ static void mods_builtin_rows(void) {
     opt_group(UI_MENU_MODS_BUILTIN);
     opt_toggle("TOTK_REALTIME", UI_MENU_REALTIME, UI_MENU_REALTIME_DESC);
     if (rt_game_version == 143) opt_toggle("TOTK_GARMENT_MOTION", UI_MENU_GARMENT_MOTION, UI_MENU_GARMENT_MOTION_DESC);
+    // Loose cloth (runtime/garments.c): the flowing garments drive the same cloth their own way, and a table without the
+    // fixed cloth step (1.1.0) has nothing to loosen
+    if (rt_patch_set("clothstep") >= 0 && !(rt_game_version == 143 && cfg_bool("TOTK_GARMENT_MOTION")))
+        opt_slider("TOTK_CLOTH_LOOSE", UI_MENU_CLOTH_LOOSE, 0, 100, UI_MENU_CLOTH_LOOSE_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_HIGHFPS_FIX", UI_MENU_HIGHFPS_FIX, UI_MENU_HIGHFPS_FIX_DESC);
     opt_toggle("TOTK_CLIMB_FIX", UI_MENU_CLIMB_FIX, UI_MENU_CLIMB_FIX_DESC);
     opt_button("##mods_quickmenu", UI_MENU_MODS_QUICKMENU, UI_MENU_MODS_QUICKMENU_DESC,
@@ -4820,17 +5093,17 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
-        // under a mod the setup made a patch for (mods.c, mod patches): the patch's switch
-        if (m->patch[0]) {
+        // under a mod the setup made patches for (mods.c, mod patches): each patch's switch, the winning one first
+        for (int k = m->patch_count - 1; k >= 0; k--) {
+            const ModPatch *p = &m->patches[k];
             char pid[32], label[320];
-            snprintf(pid, sizeof pid, "##modpatch%d", i);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
-            bool stale = m->patch_state == MOD_PATCH_STALE;
+            snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->label);
+            bool stale = p->state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = menu_text(m->patch_cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
-            if (opt_toggle_text(pid, label, desc, m->patch_state == MOD_PATCH_ON) &&
-                !stale) {
-                mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
+            const char *desc = p->desc[0] ? p->desc : menu_text(p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
+                mods_set_patch(i, k, p->state != MOD_PATCH_ON);
                 opt_save_soon();
             }
         }
@@ -4982,12 +5255,14 @@ static void tab_texpacks(float scale) {
             opt_text_str(line);
         } else if (asked) {
             static const UiTextId reason[] = {UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_SLIDER,
-                                              UI_MENU_TP_SHORT_POOL32, UI_MENU_TP_SHORT_LIMIT};
+                                              UI_MENU_TP_SHORT_POOL32, UI_MENU_TP_SHORT_LIMIT,
+                                              UI_MENU_TP_SHORT_MEMORY};
             snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_SHORT), (unsigned long long)(given >> 10),
                      (unsigned long long)(asked >> 10), (unsigned long long)((asked - given) >> 10));
             opt_text_str(line, true);
-            opt_text(reason[why >= 0 && why < 5 ? why : RES_TEX_BUDGET]);
+            opt_text(reason[why >= 0 && why < 6 ? why : RES_TEX_BUDGET]);
         }
+        if (res_tex_heap_low_memory()) opt_text(UI_MENU_TP_LOW_MEMORY);   // heap_guard.c: packs keep their room
         uint64_t used = 0, peak = 0, size = 0;
         if (heap_meter_tex(&used, &peak, &size)) {
             snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_USE), (unsigned long long)(used >> 20),
@@ -5011,6 +5286,10 @@ static void draw_page(int tab, float scale) {
     case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
+    case TAB_ONLINE: coop_menu_tab(scale); break;   // ui/coop_menu.cpp, as the next three
+    case TAB_PLAYERS: coop_menu_players(scale); break;
+    case TAB_TRADE: coop_menu_trade(scale); break;
+    case TAB_CONNECTION: coop_menu_connection(scale); break;
     case TAB_QOL: tab_qol(scale); break;
     case TAB_INVENTORY: tab_inventory(scale); break;
     case TAB_CONTROLS: tab_controls(scale); break;
@@ -5020,6 +5299,7 @@ static void draw_page(int tab, float scale) {
     case TAB_TEXPACKS: tab_texpacks(scale); break;
     case TAB_AUTOBUILD: tab_autobuild(scale); break;
     case TAB_AMIIBO: tab_amiibo(scale); break;
+    case TAB_ACTORS: tab_actors(scale); break;
     case TAB_CHEATS:
         if (tab_cheats(scale)) {
             restart_rebuild = true;
@@ -5060,8 +5340,8 @@ static void search_index(float scale) {
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground);
     opt_capture(index_row, nullptr);
     for (int t = 0; t < TAB_COUNT; t++) {
-        // their own panes (ui/amiibo_page.cpp, ui/autobuild_page.cpp), not option rows
-        if (t == TAB_AMIIBO || t == TAB_AUTOBUILD) continue;
+        // their own panes (ui/amiibo_page.cpp, ui/autobuild_page.cpp, ui/actor_page.cpp), not option rows
+        if (t == TAB_AMIIBO || t == TAB_AUTOBUILD || t == TAB_ACTORS) continue;
         g_index_tab = t;
         draw_page(t, scale);
     }
@@ -6031,6 +6311,21 @@ static void m1_durability_draw(const MenuTarget *t, float scale) {
     dl->AddText(font, size, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 240), text);
 }
 
+// Inventory+'s screens go into a draw list of their own, drawn over the foreground list: a clean photo keeps them and
+// leaves the other overlays out (menu_overlay_photo_draw). Emptied at the first use in a frame, as ImGui does with its own.
+static ImDrawList *g_inv_list;
+static int g_inv_list_frame = -1;
+static ImDrawList *inv_draw_list(void) {
+    if (!g_inv_list) g_inv_list = IM_NEW(ImDrawList)(ImGui::GetDrawListSharedData());
+    if (g_inv_list_frame != ImGui::GetFrameCount()) {
+        g_inv_list_frame = ImGui::GetFrameCount();
+        g_inv_list->_ResetForNewFrame();
+        g_inv_list->PushTextureID(ImGui::GetIO().Fonts->TexID);
+        g_inv_list->PushClipRectFullScreen();
+    }
+    return g_inv_list;
+}
+
 // The pin keys and the pinned parts, beside the set rows' hint in the strip under the pouch grid.
 static void armor_pins_draw(const MenuTarget *t) {
     const float s = fminf(t->width / 1920.f, t->height / 1080.f);
@@ -6052,7 +6347,7 @@ static void armor_pins_draw(const MenuTarget *t) {
     float size = 27*s, w = font->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x;
     const float room = (1210 - (inv_armor_tab() ? 352 : 74) - 40)*s;   // the game's own key hints start there
     if (w > room) size *= room/w, w = room;
-    auto *dl = ImGui::GetForegroundDrawList();
+    auto *dl = inv_draw_list();
     dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w + 40*s, y + 54*s), IM_COL32(16, 29, 34, 255), 12*s);
     dl->AddText(font, size, ImVec2(x + 20*s, y + 12*s), IM_COL32(253, 218, 136, 255), text.c_str());
 }
@@ -6061,7 +6356,7 @@ static void armor_pins_draw(const MenuTarget *t) {
 static void armor_tab_draw(const MenuTarget *t) {
     if (!inv_armor_tab()) return;
     bool ready = prepare_armor_browser();
-    auto *dl = ImGui::GetForegroundDrawList();
+    auto *dl = inv_draw_list();
     const float s = fminf(t->width / 1920.f, t->height / 1080.f);
     const float x = (t->width - 1920*s)*.5f, y = (t->height - 1080*s)*.5f;
     auto pos = [&](float a, float b) { return ImVec2(x+a*s, y+b*s); };
@@ -6116,7 +6411,7 @@ static void armor_tab_draw(const MenuTarget *t) {
         return;
     }
     int height = (int)icon_pixels.size() / (icon_width * 4);
-    VkDescriptorSet atlas = menu_icon_texture(t, icon_pixels.data(), icon_width, height, icons_changed);
+    VkDescriptorSet atlas = menu_texture(MENU_TEX_ARMOR, t, icon_pixels.data(), icon_width, height, icons_changed);
     icons_changed = false;
     auto draw_icon = [&](int k, float left, float top, float size) {
         if (!atlas || k < 0 || !icon_present[k]) return;
@@ -6527,8 +6822,10 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     perf_tick(plat_now_ns(), t);
     amiibo_tick();
     autobuild_tick();   // the Autobuild test hooks (TOTK_TEST_AUTOBUILD)
+    actor_page_tick();
     qol_apply();
     bool open = g_open.load(std::memory_order_relaxed);
+    int coop_shown = coop_menu_overlay_begin();   // ui/coop_overlay.cpp: names, messages or a panel to draw
     if (!open) {
         // closed: the last change goes to totk.ini now, and the folders it needs start being made
         if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true) | matl_save_tick(1);
@@ -6539,8 +6836,9 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !map_chests_live()) {
+        } else if (!g_perf_mode && !coop_shown && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
+                   !game_hud_live()) {
             layout_edit_stop();
             return 0;
         }
@@ -6597,7 +6895,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     double dt = g_last_ns ? (t0 - g_last_ns) / 1e9 : 1 / 60.0;
     io.DeltaTime = (float)(dt < 1e-4 ? 1e-4 : dt > 0.1 ? 0.1 : dt);
     g_last_ns = t0;
-    if (!open) {   // the overlay alone: no input reaches ImGui
+    static bool typed;   // a chat message is typed over the game: the keyboard is its own
+    bool typing = !open && coop_chat_typing();
+    if (typing != typed) typed = typing, io.ClearInputKeys();
+    if (typing) {
+        drain_events(io);
+    } else if (!open) {   // the overlay alone: no input reaches ImGui
     } else if (g_test.page < 0) {
         drain_events(io);
         pad_events(io, reset);
@@ -6618,17 +6921,23 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         menu_bg_frame(t);   // the background draw list: under every window
         layout_dock(t->width, t->height, scale);
     }
+    path_overlay_draw(t, scale);
+    flight_overlay_draw(t, scale);
+    game_hud_draw(t, scale);   // behind the menu: enemy health, stamina and the like
     guides_draw(t, scale);   // under the other overlays
+    coop_menu_overlay_draw(t->width, t->height, scale, shot);
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
+    if (!open) armor_effects_draw(t);
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
     if (!open && inv_armor_pins()) armor_pins_draw(t);
     if (!open) map_chests_draw(t);
     coords_draw(scale);
     ImGui::Render();
+    if (g_inv_list_frame == ImGui::GetFrameCount()) ImGui::GetDrawData()->AddDrawList(g_inv_list);
     if (open && !layout_edit_on()) dock_hide(ImGui::GetDrawData());
     if (open) g_save_pending = opt_save_tick(0) | folders_wait | matl_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;
@@ -6659,6 +6968,24 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         }
     }
     return ImGui::GetDrawData()->TotalVtxCount > 0;
+}
+
+extern "C" int menu_overlay_photo(void) {
+    return g_ctx_ok && g_vk_ok && g_inv_list && g_inv_list_frame == ImGui::GetFrameCount() && g_inv_list->VtxBuffer.Size > 0;
+}
+
+// A second set of vertex buffers in this frame: the back end has four (vk_up), enough for two frames in flight.
+extern "C" void menu_overlay_photo_draw(VkCommandBuffer cb) {
+    if (!menu_overlay_photo()) return;
+    const ImDrawData *all = ImGui::GetDrawData();
+    ImDrawData d;
+    d.Valid = true;
+    d.DisplayPos = all->DisplayPos;
+    d.DisplaySize = all->DisplaySize;
+    d.FramebufferScale = all->FramebufferScale;
+    d.OwnerViewport = all->OwnerViewport;
+    d.AddDrawList(g_inv_list);
+    ImGui_ImplVulkan_RenderDrawData(&d, cb);
 }
 
 extern "C" void menu_overlay_draw(VkCommandBuffer cb) {

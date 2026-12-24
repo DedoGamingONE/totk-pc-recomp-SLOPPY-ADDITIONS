@@ -30,15 +30,27 @@ _Static_assert(sizeof(PlatCond) == sizeof(CONDITION_VARIABLE), "PlatCond holds a
 
 // ---- threads
 
+static __thread HANDLE read_event, write_event, sleep_timer;
+
 struct PlatThread {
     HANDLE h;
     PlatThreadFn fn;
     void *arg;
+    volatile int32_t refs;
 };
+
+// Detach can run before the worker reads fn and arg, or after the worker has already returned.
+static void thread_release(PlatThread *t) {
+    if (!plat_dec32(&t->refs)) free(t);
+}
 
 static DWORD WINAPI thread_main(LPVOID p) {
     PlatThread *t = p;
     t->fn(t->arg);
+    if (read_event) CloseHandle(read_event);
+    if (write_event) CloseHandle(write_event);
+    if (sleep_timer) CloseHandle(sleep_timer);
+    thread_release(t);
     return 0;
 }
 
@@ -51,6 +63,7 @@ PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, siz
     if (!t) return NULL;
     t->fn = fn;
     t->arg = arg;
+    t->refs = 2;   // worker and caller
     t->h = CreateThread(NULL, stack ? stack : PLAT_STACK_DEFAULT, thread_main, t,
                         CREATE_SUSPENDED | STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (!t->h) { free(t); return NULL; }
@@ -64,22 +77,19 @@ PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, siz
 
 void plat_thread_join(PlatThread *t) {
     WaitForSingleObject(t->h, INFINITE);
-    CloseHandle(t->h);
-    free(t);
+    plat_thread_detach(t);
 }
 
 int plat_thread_join_ns(PlatThread *t, uint64_t ns) {
     uint64_t ms = (ns + 999999) / 1000000;
     if (WaitForSingleObject(t->h, ms >= INFINITE ? INFINITE - 1 : (DWORD)ms) != WAIT_OBJECT_0) return 0;
-    CloseHandle(t->h);
-    free(t);
+    plat_thread_detach(t);
     return 1;
 }
 
-// The thread keeps using t->fn and t->arg, so the struct stays allocated (a few bytes per detached thread).
 void plat_thread_detach(PlatThread *t) {
     CloseHandle(t->h);
-    t->h = NULL;
+    thread_release(t);
 }
 
 int plat_cpu_cores(uint64_t *all, uint64_t *first) {
@@ -299,8 +309,9 @@ __asm__(".text\n"
 
 int plat_thread_spawn(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
     PlatThread *t = plat_thread_new_ex(fn, arg, name, stack);
-    if (t) plat_thread_detach(t);
-    return t != NULL;
+    if (!t) return 0;
+    plat_thread_detach(t);
+    return 1;
 }
 
 uint64_t plat_thread_affinity(PlatThread *t, uint64_t mask) {
@@ -467,12 +478,11 @@ uint64_t plat_now_ns(void) {
     return plat_scaled(qpc_ns, (uint64_t)t.QuadPart);
 }
 
-// A high-resolution waitable timer per sleeping thread (Windows 10 1803+; one handle per thread, kept until exit)
+// A high-resolution waitable timer per sleeping thread (Windows 10 1803+; one handle per thread, kept until thread exit)
 // wakes within about 0.1-0.5 ms; the last PLAT_SPIN_NS are spent yielding so the deadline is met closely.
 // Without that timer kind, Sleep(1) granularity applies.
 #define PLAT_SPIN_NS 300000u
 
-static __thread HANDLE sleep_timer;
 static __thread int sleep_timer_tried;
 
 void plat_wait_ns(uint64_t ns) {
@@ -783,7 +793,33 @@ static ULONG_PTR fault_kinds = 1;   // highest ExceptionInformation[0] the hook 
 // plat_mem_fault_reads asked for it; registered first, before the crash handler. Writes thaw frozen regions; with
 // TOTK_HEAP_LAZY reads and writes both commit heap pages on first use (memory.c, heap_fault). An execute fault (8) is
 // never the hook's.
+// A copy from an address that may not be mapped (plat_mem_read): int guarded_copy(void *to, const void *from, size_t n), 1 when
+// all of it was read. A read that faults continues at guarded_copy_failed (guard_veh), so a good read costs a few
+// nanoseconds where ReadProcessMemory is a system call of several hundred. It keeps rsi and rdi in r9 and r10 and never moves
+// the stack, so the way out is the same from every instruction.
+int guarded_copy(void *to, const void *from, size_t n);
+extern const char guarded_copy_failed[], guarded_copy_end[];
+__asm__(".text\n.p2align 4\n.globl guarded_copy, guarded_copy_failed, guarded_copy_end\n"
+        "guarded_copy:\n"
+        "  movq %rsi, %r9\n  movq %rdi, %r10\n"
+        "  cmpq $8, %r8\n  jne 1f\n  movq (%rdx), %rax\n  movq %rax, (%rcx)\n  movl $1, %eax\n  ret\n"
+        "1: cmpq $4, %r8\n  jne 2f\n  movl (%rdx), %eax\n  movl %eax, (%rcx)\n  movl $1, %eax\n  ret\n"
+        "2: movq %rcx, %rdi\n  movq %rdx, %rsi\n  movq %r8, %rcx\n  rep movsb\n"
+        "  movq %r9, %rsi\n  movq %r10, %rdi\n  movl $1, %eax\n  ret\n"
+        "guarded_copy_failed:\n"
+        "  movq %r9, %rsi\n  movq %r10, %rdi\n  xorl %eax, %eax\n  ret\n"
+        "guarded_copy_end:\n");
+
+static LONG CALLBACK guard_veh(EXCEPTION_POINTERS *ep) {
+    uintptr_t at = (uintptr_t)ep->ContextRecord->Rip;
+    if (at < (uintptr_t)guarded_copy || at >= (uintptr_t)guarded_copy_failed) return EXCEPTION_CONTINUE_SEARCH;
+    ep->ContextRecord->Rip = (uintptr_t)guarded_copy_failed;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+__attribute__((constructor)) static void guard_start(void) { AddVectoredExceptionHandler(1, guard_veh); }
+
 static LONG CALLBACK fault_veh(EXCEPTION_POINTERS *ep) {
+    if (guard_veh(ep) == EXCEPTION_CONTINUE_EXECUTION) return EXCEPTION_CONTINUE_EXECUTION;   // a look, not the game's access
     const EXCEPTION_RECORD *er = ep->ExceptionRecord;
     ULONG_PTR kind = er->NumberParameters >= 2 ? er->ExceptionInformation[0] : 8;
     if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || kind > 1 || (kind == 0 && fault_kinds != 0))
@@ -1026,8 +1062,12 @@ void plat_reexec(void) {
 }
 
 int plat_mem_read(uint64_t addr, void *out, size_t n) {
-    SIZE_T got = 0;
-    return ReadProcessMemory(GetCurrentProcess(), (const void *)(uintptr_t)addr, out, n, &got) && got == n;
+    return addr >= 0x10000 && guarded_copy(out, (const void *)(uintptr_t)addr, n);   // a null pointer costs no fault
+}
+
+void plat_mem_read_stats(uint64_t *reads, uint64_t *slow, uint64_t *max_ns, int reset) {   // not counted here
+    (void)reset;
+    *reads = *slow = *max_ns = 0;
 }
 
 // The display mode's own size: physical pixels whatever the process's DPI awareness and the display scale
@@ -1241,9 +1281,8 @@ void plat_file_close(PlatFile *f) {
 }
 
 int64_t plat_file_pread(PlatFile *f, void *buf, uint32_t n, uint64_t off) {
-    static __thread HANDLE ev;
-    if (!ev && !(ev = CreateEventW(NULL, TRUE, FALSE, NULL))) return -1;
-    OVERLAPPED ov = {.Offset = (DWORD)off, .OffsetHigh = (DWORD)(off >> 32), .hEvent = ev};
+    if (!read_event && !(read_event = CreateEventW(NULL, TRUE, FALSE, NULL))) return -1;
+    OVERLAPPED ov = {.Offset = (DWORD)off, .OffsetHigh = (DWORD)(off >> 32), .hEvent = read_event};
     DWORD got = 0;
     if (ReadFile((HANDLE)f, buf, n, &got, &ov)) return got;
     DWORD e = GetLastError();
@@ -1644,9 +1683,8 @@ PlatFile *plat_fs_open(const char *path, int write, int *err) {
 PlatFile *plat_fs_create(const char *path, int *err) { return fs_open(path, GENERIC_WRITE, 0, CREATE_NEW, err); }
 
 int64_t plat_file_pwrite(PlatFile *f, const void *buf, uint32_t n, uint64_t off) {
-    static __thread HANDLE ev;
-    if (!ev && !(ev = CreateEventW(NULL, TRUE, FALSE, NULL))) return -1;
-    OVERLAPPED ov = {.Offset = (DWORD)off, .OffsetHigh = (DWORD)(off >> 32), .hEvent = ev};
+    if (!write_event && !(write_event = CreateEventW(NULL, TRUE, FALSE, NULL))) return -1;
+    OVERLAPPED ov = {.Offset = (DWORD)off, .OffsetHigh = (DWORD)(off >> 32), .hEvent = write_event};
     DWORD put = 0;
     if (WriteFile((HANDLE)f, buf, n, &put, &ov)) return put;
     if (GetLastError() == ERROR_IO_PENDING && GetOverlappedResult((HANDLE)f, &ov, &put, TRUE)) return put;
@@ -2061,6 +2099,44 @@ void plat_mem_room(uint64_t *commit_room, uint64_t *phys_room) {
     *commit_room = *phys_room = UINT64_MAX;
     MEMORYSTATUSEX ms = {.dwLength = sizeof ms};
     if (GlobalMemoryStatusEx(&ms)) *commit_room = ms.ullAvailPageFile, *phys_room = ms.ullAvailPhys;
+}
+
+// SystemPageFileInformationEx (Windows 8.1 and later): one record per page file, sizes in pages. Windows grows a page
+// file up to MaximumSize when commit runs short; the disk must have the room, and PF_DISK_KEEP of it stays free. A
+// system that does not know the class (Wine) counts as page files that do not grow.
+typedef struct {
+    ULONG next, total, in_use, peak;
+    struct { USHORT len, max; WCHAR *s; } name;   // "\\??\\C:\\pagefile.sys"
+    ULONG minimum, maximum;
+} PageFileEx;
+#define PF_DISK_KEEP (2ull << 30)
+
+static uint64_t page_file_growth(void) {
+    typedef LONG(NTAPI *Query)(ULONG, void *, ULONG, ULONG *);
+    Query query = (Query)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
+    _Alignas(8) uint8_t buf[8192];
+    ULONG n = 0;
+    if (!query || query(144, buf, sizeof buf, &n) < 0 || n < sizeof(PageFileEx)) return 0;
+    uint64_t sum = 0;
+    for (size_t at = 0; at + sizeof(PageFileEx) <= n;) {
+        const PageFileEx *p = (const PageFileEx *)(buf + at);
+        if (p->maximum > p->total && p->name.s && p->name.len >= 7 * sizeof(WCHAR) && p->name.s[5] == L':') {
+            WCHAR root[4] = {p->name.s[4], L':', L'\\', 0};
+            ULARGE_INTEGER avail;
+            uint64_t grow = (uint64_t)(p->maximum - p->total) << 12;
+            if (GetDiskFreeSpaceExW(root, NULL, NULL, &avail) && avail.QuadPart > PF_DISK_KEEP)
+                sum += grow < avail.QuadPart - PF_DISK_KEEP ? grow : avail.QuadPart - PF_DISK_KEEP;
+        }
+        if (!p->next) break;
+        at += p->next;
+    }
+    return sum;
+}
+
+void plat_mem_start_room(uint64_t *room, uint64_t *ram) {
+    *room = *ram = UINT64_MAX;
+    MEMORYSTATUSEX ms = {.dwLength = sizeof ms};
+    if (GlobalMemoryStatusEx(&ms)) *room = ms.ullAvailPageFile + page_file_growth(), *ram = ms.ullTotalPhys;
 }
 
 void plat_process_memory(uint64_t *resident, uint64_t *private_bytes) {

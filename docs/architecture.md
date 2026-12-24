@@ -46,6 +46,7 @@ MacNativeGames cannot run on x86-64 as is: its CPU path executes ARM64 code nati
     V8-V15, whose low halves AAPCS64 has the callee preserve. K is 8 by default; K = 0 keeps every V register in the `Cpu`.
 - Coverage oracle: MacNativeGames' NSO rewriter lists every site where game code touches the OS (SVCs, TLS reads, counter reads, `x18`, exclusive windows, jump tables): 68,968 sites in 1.4.3 `main`. The lifter must handle every one.
 - Memory: guest address equals host address, all below 2^39 (IPC encodes 39-bit addresses). The heap, stacks and the alias region are reserved with `MEM_WRITE_WATCH`, so the graphics back end can ask which pages the CPU wrote since the last upload (`runtime/memory.c`).
+- Lifted functions call each other with a pointer 128 bytes into the `Cpu`, which reaches X0-X30 and SP with short displacements, and on Windows with the System V calling convention, which has no callee-saved vector registers and no shadow space (`runtime/cpu.h`, `RT_LIFTED_ABI`). The pointer has its own type, `CpuB *`; host functions keep `Cpu *` and the platform's convention, and `rt_dispatch` is where the two meet. The one place where lifted code calls a host function by name is an `@call` onto the patch page (`recomp/patches.py`), which `recomp/gen.py` emits as a host call.
 - Indirect branches go through `rt_dispatch` (`runtime/dispatch.c`), which looks the target up in the address table and tail-calls it.
 - Testing: LAS Recomp's differential harness, every lifted instruction class checked against Unicorn (test-only, never linked into the game).
 

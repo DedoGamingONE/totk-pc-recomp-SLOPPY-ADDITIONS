@@ -100,6 +100,7 @@ static char *join(const char *dir, const char *name) {
 // Save in progress: a save-data file open for writing, or save data changed in the last 3 s and not committed yet
 // (TotK writes a slot's files back to back and then commits; between the files nothing is open for a moment).
 static volatile int32_t save_writers, save_dirty;
+static volatile int32_t save_loads;   // fs_save_load_count
 static volatile int64_t save_changed_ns;
 static void save_wait_commit(void);
 static void save_touched(void) {
@@ -1138,6 +1139,12 @@ static void commit_main(void *arg) {
     return;
 }
 
+// Save commits that carried changes so far: the game saved (coop.c: the last save point a fallen Link goes back to).
+static volatile int32_t save_commits;
+uint32_t fs_save_commit_count(void) { return (uint32_t)plat_cas32(&save_commits, 0, 0); }
+// The game's read-only opens of a slot's progress.sav: a load reads it (the start's and every later one).
+uint32_t fs_save_load_count(void) { return (uint32_t)plat_cas32(&save_loads, 0, 0); }
+
 static uint32_t save_commit(void) {
     save_wait_commit();   // the previous Commit
     static int quiet;
@@ -1145,6 +1152,7 @@ static uint32_t save_commit(void) {
         if (!quiet++) rt_log("fs commit save: nothing changed (logged once)");
         return 0;
     }
+    plat_inc32(&save_commits);
     plat_inc32(&save_writers);   // fs_save_busy until the thread is done
     plat_xchg32(&commit_pending, 1);
     if (plat_thread_spawn(commit_main, NULL, "save commit", 0)) {
@@ -1509,6 +1517,9 @@ static uint32_t open_file(uint64_t *out, const char *path, int mode) {
     }
     if (plat_fs_kind(p) != PLAT_FS_FILE) return FS_R_PATH_NOT_FOUND;
     if (kind == M_SAVE_RO && (mode & FS_OPEN_WRITE)) return FS_R_UNSUPPORTED_OPEN;
+    size_t pl = strlen(path);
+    if ((kind == M_SAVE || kind == M_SAVE_RO) && !(mode & FS_OPEN_WRITE) && pl >= 13 && !strcmp(path + pl - 13, "/progress.sav"))
+        plat_inc32(&save_loads);
     int save_writer = kind == M_SAVE && (mode & FS_OPEN_WRITE);
     int err = 0;
     PlatFile *f = plat_fs_open(p, (mode & FS_OPEN_WRITE) != 0, &err);
@@ -1612,11 +1623,18 @@ static void close_file(uint64_t h) {
         romfs_close(h);
         return;
     }
-    if (!file_of(h, NULL, NULL)) rt_fatal("fs: close of invalid file handle %#llx", (unsigned long long)h);
+    if (h < FILE_BASE || h >= FILE_BASE + NFILES)
+        rt_fatal("fs: close of invalid file handle %#llx", (unsigned long long)h);
+    // Validate and free under one lock so concurrent closes of the same handle cannot both pass.
     plat_mutex_lock(&lock);
-    PlatFile *f = files[h - FILE_BASE].h;
-    int save = files[h - FILE_BASE].save;
-    files[h - FILE_BASE] = (File){0};
+    File *slot = &files[h - FILE_BASE];
+    PlatFile *f = slot->h;
+    if (!f) {
+        plat_mutex_unlock(&lock);
+        rt_fatal("fs: close of invalid file handle %#llx", (unsigned long long)h);
+    }
+    int save = slot->save;
+    *slot = (File){0};
     plat_mutex_unlock(&lock);
     plat_file_close(f);
     if (save) {

@@ -39,6 +39,7 @@
 #include "input.h"
 #include "input_map.h"
 #include "layout.h"
+#include "map_travel.h"
 #include "platform/platform.h"
 
 #if __has_include("patches.h")
@@ -112,6 +113,8 @@ static float stamp_height(uint32_t layer) {
 // stamp and pin type hash 0x746585E5 and the layer hash in both versions).
 #define ARRIVAL_SETTLE_NS 400000000ull    // collision of the arrival area: wait this long after Link appears
 #define ARRIVAL_TIMEOUT_NS 60000000000ull // give up when Link has not reached the stamp in this time
+#define ARRIVAL_FLOOR_NS 1000000000ull    // a place with a height: wait this long for a floor near it; a fall of 5 m
+#define ARRIVAL_FLOOR_NEAR 30.f           // metres from its height that count as near
 #define ARRIVAL_NEAR 4.f                  // metres from the stamp's x and z that count as arrived
 #define COLUMN_TOP 3000.f
 #define COLUMN_BOTTOM -3000.f
@@ -120,6 +123,7 @@ static float stamp_height(uint32_t layer) {
 #define LAYER_SOLID 0x20
 #define Q_SIZE 0x200
 #define Q_HIT 0x24
+#define Q_NORMAL 0x30
 #define Q_FACES 0x84
 #define Q_ENTRY 1
 #define Q_EXIT 2
@@ -158,7 +162,7 @@ static uint64_t arrive_t0, arrive_seen;   // when the warp started, when Link wa
 static uint32_t fbits(float f) { uint32_t u; memcpy(&u, &f, sizeof u); return u; }
 
 // One cast on a scratch frame q (0x230 bytes: the query, the two points, the group).
-static int cast(Cpu *c, const struct Land *l, uint64_t q, uint64_t group, V3 from, V3 to, uint32_t faces, float *y) {
+static int cast_at(Cpu *c, const struct Land *l, uint64_t q, uint64_t group, V3 from, V3 to, uint32_t faces, V3 *hit) {
     uint64_t a = q + 0x200, b = q + 0x210, g = q + 0x220;
     memset((void *)(uintptr_t)q, 0, Q_SIZE);
     ST64(q, vtable(l, l->query_vt));
@@ -177,10 +181,15 @@ static int cast(Cpu *c, const struct Land *l, uint64_t q, uint64_t group, V3 fro
     ST64(g, group);
     c->sp = q;
     if (!(rt_call(c, MOD_MAIN_BASE + l->raycast, 6, a, b, q, g, (uint64_t)LAYER_SOLID, (uint64_t)0) & 1)) return 0;
+    memcpy(hit, (const void *)(uintptr_t)(q + Q_HIT), 12);
+    return isfinite(hit->x) && isfinite(hit->y) && isfinite(hit->z);
+}
+
+static int cast(Cpu *c, const struct Land *l, uint64_t q, uint64_t group, V3 from, V3 to, uint32_t faces, float *y) {
     V3 hit;
-    memcpy(&hit, (const void *)(uintptr_t)(q + Q_HIT), 12);
+    if (!cast_at(c, l, q, group, from, to, faces, &hit)) return 0;
     *y = hit.y;
-    return isfinite(hit.y);
+    return 1;
 }
 
 // Every face on the vertical line through x, z, top to bottom: entry faces (a solid's top) and exit faces (its
@@ -234,6 +243,52 @@ static float pick_landing(const Face *f, int n, uint32_t layer, float hint) {
     return best;
 }
 
+// Link's collision group, with c's stack on the scratch frame q and its registers in use. 0 when it cannot be read.
+static int link_group(Cpu *c, const struct Land *l, uint64_t actor, uint64_t q, uint64_t *group) {
+    c->sp = q;
+    c->x[8] = q + 0x220;   // the group comes back through x8
+    uint64_t from = actor;
+    if (l->direct) {   // the walk to the body (land143's note)
+        static const uint32_t walk[] = {0x228, 0x50, 0x20, 0x10, 0x8, 0x18};
+        for (unsigned i = 0; i < sizeof walk / sizeof *walk && from; i++) from = valid(from) ? LD64(from + walk[i]) : 0;
+    }
+    if (!valid(from)) return 0;
+    ST64(q + 0x220, 0);
+    rt_call(c, MOD_MAIN_BASE + l->group_of, 1, from);
+    *group = LD64(q + 0x220);
+    return 1;
+}
+
+// The faces at x, z as Link's body meets them. -1 when his collision group cannot be read.
+static int floors(Cpu *c, const struct Land *l, uint64_t actor, float x, float z, Face *out) {
+    Cpu keep = *c;
+    uint64_t q = (c->sp - 0x800) & ~15ull, group;
+    int n = link_group(c, l, actor, q, &group) ? column(c, l, q, group, x, z, out) : -1;
+    *c = keep;
+    return n;
+}
+
+int map_travel_ray_face(Cpu *c, const float from[3], const float to[3], float hit[3], float normal[3]) {
+    const struct Land *l = land();
+    uint64_t actor = frame_player_actor();
+    if (!l || !actor) return 0;
+    Cpu keep = *c;
+    uint64_t q = (c->sp - 0x800) & ~15ull, group;
+    V3 at;
+    int ok = link_group(c, l, actor, q, &group) &&
+             cast_at(c, l, q, group, (V3){from[0], from[1], from[2]}, (V3){to[0], to[1], to[2]}, Q_ENTRY, &at);
+    *c = keep;
+    if (!ok) return 0;
+    hit[0] = at.x, hit[1] = at.y, hit[2] = at.z;
+    memcpy(normal, (const void *)(uintptr_t)(q + Q_NORMAL), 3 * sizeof(float));
+    return isfinite(normal[0] + normal[1] + normal[2]);
+}
+
+int map_travel_ray(Cpu *c, const float from[3], const float to[3], float hit[3]) {
+    float normal[3];
+    return map_travel_ray_face(c, from, to, hit, normal);
+}
+
 static void arrive_locked(Cpu *c) {
     const struct Land *l = land();
     uint64_t now = plat_now_ns(), actor = frame_player_actor();
@@ -249,33 +304,28 @@ static void arrive_locked(Cpu *c) {
     }
     if (!arrive_seen) arrive_seen = now;
     if (now - arrive_seen < ARRIVAL_SETTLE_NS) return;
-    arrive_armed = 0;
-    Cpu keep = *c;
-    uint64_t q = (c->sp - 0x800) & ~15ull;
-    c->sp = q;
-    c->x[8] = q + 0x220;   // the group comes back through x8
-    uint64_t from = actor;
-    if (l->direct) {   // the walk to the body (land143's note)
-        static const uint32_t walk[] = {0x228, 0x50, 0x20, 0x10, 0x8, 0x18};
-        for (unsigned i = 0; i < sizeof walk / sizeof *walk && from; i++) from = valid(from) ? LD64(from + walk[i]) : 0;
+    static uint64_t next;   // under arrive_lock
+    if (now < next) return;
+    Face f[COLUMN_MAX];
+    int n = floors(c, l, actor, arrive_x, arrive_z, f);
+    float y = pick_landing(f, n, arrive_layer, arrive_hint);
+    // With a height to go by, no floor near it may mean that an island's collision is still loading. The wait is short,
+    // as Link falls meanwhile and lands with that speed on whatever floor he gets.
+    if (n >= 0 && !arrive_layer && !(fabsf(y - arrive_hint) <= ARRIVAL_FLOOR_NEAR) && now - arrive_seen < ARRIVAL_FLOOR_NS) {
+        next = now + 100000000ull;
+        return;
     }
-    if (!valid(from)) {
-        *c = keep;
+    arrive_armed = 0;
+    if (n < 0) {
         rt_log("map travel: no collision group for Link; he stays where the warp put him");
         return;
     }
-    ST64(q + 0x220, 0);
-    rt_call(c, MOD_MAIN_BASE + l->group_of, 1, from);
-    uint64_t group = LD64(q + 0x220);
-    Face f[COLUMN_MAX];
-    int n = column(c, l, q, group, arrive_x, arrive_z, f);
-    *c = keep;
+    Cpu keep = *c;
     char line[1024];
     int k = snprintf(line, sizeof line, "map travel: arrived at %.1f %.1f %.1f (layer %#x); column:", p[0], p[1], p[2],
                      arrive_layer);
     for (int i = 0; i < n && k < (int)sizeof line - 16; i++) k += snprintf(line + k, sizeof line - k, " %c%.1f", f[i].exit ? 'v' : '^', f[i].y);
     rt_log("%s", line);
-    float y = pick_landing(f, n, arrive_layer, arrive_hint);
     if (!isfinite(y)) {
         rt_log("map travel: no ground under the stamp; Link stays where the warp put him");
         return;
@@ -294,10 +344,12 @@ static void arrive_locked(Cpu *c) {
 }
 
 static void travel_test(Cpu *c);
+static void place_guest(Cpu *c);
 
 // Once per game pad read (ov_input.c npad_states), with the reading thread's Cpu.
 void map_travel_guest(Cpu *c) {
     travel_test(c);
+    place_guest(c);
     if (!__atomic_load_n(&arrive_armed, __ATOMIC_ACQUIRE) || !plat_mutex_trylock(&arrive_lock)) return;
     if (arrive_armed) arrive_locked(c);
     plat_mutex_unlock(&arrive_lock);
@@ -305,6 +357,26 @@ void map_travel_guest(Cpu *c) {
 
 // The warp manager (scene component 32), or 0.
 static uint64_t warp_manager(Cpu *c, const struct Game *g);
+
+// The game's travel to a free position.
+static void warp_to(Cpu *c, const struct Game *g, uint64_t mgr, const float t[3]) {
+    Cpu keep = *c;
+    uint64_t sp = (c->sp - 0x400) & ~15ull, pos = sp + 0x140, rot = sp + 0x150;
+    c->sp = sp;
+    memcpy((void *)(uintptr_t)pos, t, 12);
+    memset((void *)(uintptr_t)rot, 0, 12);
+    ST32(mgr + WARP_TARGET_INDEX, 0xffffffffu);
+    rt_call(c, MOD_MAIN_BASE + g->warp, 3, mgr, pos, rot);
+    *c = keep;
+}
+
+// The landing after it (arrive_locked). layer 0: the face nearest to t's height, as for a pin.
+static void arrive_arm(const float t[3], uint32_t layer) {
+    plat_mutex_lock(&arrive_lock);
+    arrive_x = t[0], arrive_z = t[2], arrive_layer = layer, arrive_hint = t[1], arrive_t0 = plat_now_ns(), arrive_seen = 0;
+    __atomic_store_n(&arrive_armed, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&arrive_lock);
+}
 
 // Test hook: TOTK_MAP_TRAVEL_TEST=<x>,<z>[,<y>][;<x>,<z>[,<y>]...] travels to each place in turn as a ground stamp does
 // (y 350 when not given; the landing puts Link on the ground): the first ten seconds after Link first stands in the
@@ -353,22 +425,86 @@ static void travel_test(Cpu *c) {
         rt_log("map travel test: no warp on this game version or no warp manager");
         return;
     }
-    Cpu keep = *c;
-    uint64_t sp = (c->sp - 0x400) & ~15ull, pos = sp + 0x140, rot = sp + 0x150;
-    c->sp = sp;
-    memcpy((void *)(uintptr_t)pos, t, 12);
-    memset((void *)(uintptr_t)rot, 0, 12);
-    ST32(mgr + WARP_TARGET_INDEX, 0xffffffffu);
-    rt_call(c, MOD_MAIN_BASE + g->warp, 3, mgr, pos, rot);
-    *c = keep;
+    warp_to(c, g, mgr, t);
     rt_log("map travel test: warp to %.1f %.1f %.1f (Link at %.1f %.1f %.1f)%s", t[0], t[1], t[2], p[0], p[1], p[2],
            land() ? "" : " (no landing on this version)");
-    if (!land()) return;
-    plat_mutex_lock(&arrive_lock);
-    arrive_x = t[0], arrive_z = t[2], arrive_layer = LAYER_GROUND, arrive_hint = t[1], arrive_t0 = plat_now_ns(),
-    arrive_seen = 0;
-    __atomic_store_n(&arrive_armed, 1, __ATOMIC_RELEASE);
-    plat_mutex_unlock(&arrive_lock);
+    if (land()) arrive_arm(t, LAYER_GROUND);
+}
+
+// ---- the teleport page's move (teleport.c)
+
+// Within PLACE_NEAR metres the floor under the target is loaded already: Link is set on it at once, as the free
+// camera's teleport sets him (freecam.c, which also keeps the place for its undo). Farther away, or where the raycast
+// finds nothing, the game travels there as for a map pin, and the landing above puts him on the floor.
+#define PLACE_NEAR 150.f
+// A target this far above its floor is meant: a lake's surface over its bed (the raycast sees no water), a ledge
+#define PLACE_ABOVE_MIN 2.f
+#define PLACE_ABOVE_MAX 12.f
+static PlatMutex place_lock = PLAT_MUTEX_INIT;
+static int place_armed;
+static float place_at[3];
+
+int map_travel_can_place(void) { return game() && land(); }
+
+void map_travel_place(const float to[3]) {
+    plat_mutex_lock(&place_lock);
+    memcpy(place_at, to, sizeof place_at);
+    __atomic_store_n(&place_armed, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&place_lock);
+}
+
+// The game drops a travel asked for in its first seconds after a load, with nothing to show for it: the request waits
+// until Link has been in the world, the same one and without a jump, for this long.
+#define PLACE_SETTLE_NS 5000000000ull
+static int link_settled(void) {   // on the pad-reading thread, once per read
+    static uint64_t who, since;
+    static float was[3];
+    uint64_t actor = frame_player_actor();
+    float p[3] = {0, 0, 0};
+    if (!actor || !frame_step_player_pos(p) || fabsf(p[0]) + fabsf(p[2]) < 1.f) actor = 0;   // the title has him at 0 0 0
+    if (actor != who || fabsf(p[0] - was[0]) + fabsf(p[2] - was[2]) > PLACE_NEAR * 2) who = actor, since = plat_now_ns();
+    memcpy(was, p, sizeof was);
+    return who && plat_now_ns() - since >= PLACE_SETTLE_NS;
+}
+
+static void place_guest(Cpu *c) {
+    int settled = link_settled();
+    if (!__atomic_load_n(&place_armed, __ATOMIC_ACQUIRE) || !plat_mutex_trylock(&place_lock)) return;
+    int armed = place_armed;
+    float t[3], p[3];
+    memcpy(t, place_at, sizeof t);
+    place_armed = 0;
+    plat_mutex_unlock(&place_lock);
+    const struct Game *g = game();
+    const struct Land *l = land();
+    uint64_t actor = frame_player_actor();
+    if (!armed || !g || !l || !actor || !frame_step_player_pos(p)) return;
+    float dx = t[0] - p[0], dy = t[1] - p[1], dz = t[2] - p[2];
+    if (dx * dx + dy * dy + dz * dz <= PLACE_NEAR * PLACE_NEAR) {
+        Face f[COLUMN_MAX];
+        float y = pick_landing(f, floors(c, l, actor, t[0], t[2], f), 0, t[1]);
+        if (isfinite(y) && fabsf(y - t[1]) <= PLACE_NEAR) {
+            float above = t[1] - y;
+            double to[3] = {t[0], above > PLACE_ABOVE_MIN && above < PLACE_ABOVE_MAX ? t[1] : y + LAND_ABOVE, t[2]};
+            rt_log("teleport: floor at %.1f for the height %.1f", y, t[1]);
+            freecam_teleport(to);
+            return;
+        }
+    }
+    if (!settled) {   // a request made meanwhile takes this one's place
+        plat_mutex_lock(&place_lock);
+        if (!place_armed) memcpy(place_at, t, sizeof place_at), place_armed = 1;
+        plat_mutex_unlock(&place_lock);
+        return;
+    }
+    uint64_t mgr = warp_manager(c, g);
+    if (!mgr) {
+        rt_log("teleport: no warp manager");
+        return;
+    }
+    warp_to(c, g, mgr, t);
+    arrive_arm(t, 0);
+    rt_log("teleport: travel to %.1f %.1f %.1f (Link at %.1f %.1f %.1f)", t[0], t[1], t[2], p[0], p[1], p[2]);
 }
 
 static uint64_t warp_manager(Cpu *c, const struct Game *g) {
@@ -448,12 +584,7 @@ static int travel(Cpu *c, const struct Game *g, uint32_t type, uint64_t screen) 
     rt_call(c, MOD_MAIN_BASE + g->warp, 3, mgr, pos, rot);
     rt_call(c, MOD_MAIN_BASE + g->set_bool, 4, gmd, (uint64_t)1, root, (uint64_t)H_MAP_CLOSE_FOR_WARP);
     *(volatile uint8_t *)(uintptr_t)(screen + g->pending_byte) = 0;
-    {
-        plat_mutex_lock(&arrive_lock);
-        arrive_x = p[0], arrive_z = p[2], arrive_layer = layer, arrive_hint = p[1], arrive_t0 = plat_now_ns(), arrive_seen = 0;
-        __atomic_store_n(&arrive_armed, 1, __ATOMIC_RELEASE);
-        plat_mutex_unlock(&arrive_lock);
-    }
+    arrive_arm(p, layer);
     float now[3] = {0};
     int have = frame_step_player_pos(now);
     rt_log("map travel: %s %u -> %.1f %.1f %.1f (Link at %s%.1f %.1f %.1f)", type == HOVER_STAMP ? "stamp" : "pin", slot,
@@ -481,5 +612,9 @@ __attribute__((constructor)) static void map_travel_register(void) { rt_register
 #else
 
 void map_travel_guest(Cpu *c) { (void)c; }
+int map_travel_can_place(void) { return 0; }
+int map_travel_ray_face(Cpu *c, const float from[3], const float to[3], float hit[3], float normal[3]) { (void)c, (void)from, (void)to, (void)hit, (void)normal; return 0; }
+int map_travel_ray(Cpu *c, const float from[3], const float to[3], float hit[3]) { (void)c, (void)from, (void)to, (void)hit; return 0; }
+void map_travel_place(const float to[3]) { (void)to; }
 
 #endif

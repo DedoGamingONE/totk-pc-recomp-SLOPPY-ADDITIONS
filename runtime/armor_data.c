@@ -75,6 +75,60 @@ int armor_icon(const char *actor, uint8_t *out, int pitch) {
     return ok;
 }
 
+// One icon of the common layouts' BNTX, h its BRTI header: BC4 with the coverage alone, or ASTC 4x4.
+static int decode_sign(const uint8_t *file, size_t n, const uint8_t *h, uint8_t *out) {
+    const uint32_t format = u32le(h + 0x1c) >> 8, side = u32le(h + 0x24), mips = u32le(h + 0x70), th = u32le(h + 0x34) & 7;
+    const uint32_t bytes = format == 0x1d ? 8 : format == 0x2d ? 16 : 0, blocks = side / 4;
+    if (!bytes || !side || side % 4 || side > ARMOR_SIGN - 4 || u32le(h + 0x28) != side || th > 4 || mips > n - 8) return 0;
+    const uint32_t data = u32le(file + mips), edge = (ARMOR_SIGN - side) / 2;
+    for (uint32_t y = 0; y < blocks; y++)
+        for (uint32_t x = 0; x < blocks; x++) {
+            const uint64_t at = data + nvn_bl_offset(x * bytes, y, 0, blocks * bytes, blocks, th, 0);
+            if (at > n - bytes) return 0;
+            uint8_t px[16][4], ep[2][3], bc[16] = {0};
+            int pos[16];
+            if (bytes == 8) {
+                memcpy(bc, file + at, 8);
+                bc3_decode(bc, px, ep, pos);
+                for (int i = 0; i < 16; i++) px[i][0] = px[i][1] = px[i][2] = 255;
+            } else if (!astc_decode_block(file + at, 4, 4, false, &px[0][0])) memset(px, 0, sizeof px);
+            for (uint32_t r = 0; r < 4; r++)
+                memcpy(out + ((edge + y * 4 + r) * ARMOR_SIGN + edge + x * 4) * 4, px[r * 4], 16);
+        }
+    return (int)side;
+}
+
+// UI/LayoutArchive/Common.Product.<n>.Nin_NX_NVN.blarc.zs member timg/__Combined.bntx holds the common layouts' textures.
+int armor_effect_signs(const char *const *names, int count, uint8_t *out) {
+    memset(out, 0, (size_t)count * ARMOR_SIGN * ARMOR_SIGN * 4);
+    size_t len = 0, at = 0, n = 0;
+    const char *rel = romfs_find("UI/LayoutArchive/Common.Product.", ".Nin_NX_NVN.blarc.zs");
+    uint8_t *sarc = rel ? romfs_read_plain(rel, &len) : NULL;
+    int side = 0, found = 0;
+    if (sarc && sarc_member(sarc, len, "timg/__Combined.bntx", &at, &n) && n > 0x100 && !memcmp(sarc + at, "BNTX", 4)) {
+        const uint8_t *file = sarc + at;
+        const uint32_t textures = u32le(file + 0x24), table = u32le(file + 0x28);
+        for (uint32_t i = 0; i < textures && table + 8ull * i <= n - 8; i++) {
+            const uint32_t header = u32le(file + table + 8 * i);
+            if (header > n - 0x78 || memcmp(file + header, "BRTI", 4)) break;
+            const uint32_t text = u32le(file + header + 0x60);
+            if (text > n - 2) continue;
+            const size_t length = file[text] | (size_t)file[text + 1] << 8;
+            if (length > n - 2 - text) continue;
+            for (int k = 0; k < count; k++) {
+                char want[64];
+                const size_t w = (size_t)snprintf(want, sizeof want, "BonusIcon72_%s_00^", names[k]);
+                if (length <= w || memcmp(file + text + 2, want, w)) continue;
+                int s = decode_sign(file, n, file + header, out + (size_t)k * ARMOR_SIGN * ARMOR_SIGN * 4);
+                if (s) side = s, found++;
+            }
+        }
+    }
+    free(sarc);
+    rt_log("armor effects: %d icons of %d pixels from %s", found, side, rel ? rel : "nothing");
+    return side;
+}
+
 // Read the per-copy Content struct. The backing Name and ColorVariation arrays span
 // both pouch copies, so using either array length would read into the other copy.
 int armor_pouch_capacity(void) {

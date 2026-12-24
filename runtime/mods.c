@@ -39,12 +39,15 @@
 // the recomp no-cel-shading changes for ZGW's Zelda) lives beside totk.exe in mod-patches/<id>/, never in the mods folder, so no
 // reorder, re-merge or mod update moves it below its mod. <id>/patch.txt names the target mod's folder (target=), the
 // menu text (label=) and every file of the target it was made from (source=<RomFS path> TAB <size> TAB <SHA-256>);
-// <id>/romfs holds the files. romfs.c serves them directly above the target while the target is used, the id is not in
-// TOTK_MOD_PATCHES_OFF and every source file still has its size and SHA-256. A patch.txt line when=cel_off (ZgwSkin's)
+// <id>/romfs holds the files. romfs.c serves them directly above the target while the target is used, the patch is
+// switched on and every source file still has its size and SHA-256. A patch is on unless its id is in
+// TOTK_MOD_PATCHES_OFF; one with the line default=off is off unless its id is in TOTK_MOD_PATCHES_ON. A patch.txt line when=cel_off (ZgwSkin's)
 // limits it further to runs that start with cel shading off (TOTK_CEL_SHADING = 0): the game picks its files once, at
 // start, so a later change of that setting moves the patch in or out at the next start. A target whose files changed (a mod
 // update) keeps its own files until the setup makes the patch again: a patch made for other files is no fix for these.
-// One patch per mod; the menu shows its switch under the mod.
+// A mod can have several patches (MOD_PATCHES_MAX); the menu shows their switches under the mod, with desc= as the
+// description. Where two give the same file, the one with the higher order= (then the later folder name) serves it, and
+// romfs.c logs it: whole files are served, never a mix of the two.
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,7 +74,7 @@ static int merged_owner_idx = -1;
 static int merged_pending_count;
 static uint32_t merged_pending_key;
 static char start_order[MAX_MODS][256];   // names in the scan's order and their switches, for mods_changed
-static int start_enabled[MAX_MODS], start_no_code[MAX_MODS], start_patch[MAX_MODS];
+static int start_enabled[MAX_MODS], start_no_code[MAX_MODS];
 #define MAX_CONFLICTS 1024
 static ModConflict conflicts[MAX_CONFLICTS];
 static int nconflicts;
@@ -1074,13 +1077,42 @@ static void patch_source_worker(void *arg) {
     }
 }
 
+// Whether the switches in totk.ini have the patch folder name on.
+static int patch_wanted(const char *name, int default_off) {
+    return default_off ? listed(cfg_get("TOTK_MOD_PATCHES_ON"), name) : !listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name);
+}
+
+// 1 when the patch.txt text has the whole line `want`.
+static int patch_line(const char *txt, const char *want) {
+    size_t n = strlen(want);
+    for (const char *line = txt; *line;) {
+        size_t len = strcspn(line, "\r\n");
+        if (len == n && !memcmp(line, want, n)) return 1;
+        line += len;
+        line += strspn(line, "\r\n");
+    }
+    return 0;
+}
+
+int mods_patch_maps_used(const char *path) {
+    char file[2400];
+    if (snprintf(file, sizeof file, "%s/patch.txt", path) >= (int)sizeof file) return 1;
+    uint64_t n = 0;
+    char *txt = (char *)plat_file_read(file, &n);
+    if (!txt) return 1;
+    const char *name = strrchr(path, '/');
+    int used = !patch_line(txt, "default=off") || patch_wanted(name ? name + 1 : path, 1);
+    free(txt);
+    return used;
+}
+
 typedef struct { const char *base; } PatchScan;
 
 // One folder of mod-patches/: its patch.txt and romfs/, given to the mod it targets.
 static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     (void)size;
     const PatchScan *ps = ctx;
-    if (kind != PLAT_FS_DIR || strlen(name) >= sizeof mods[0].patch_id) return 1;
+    if (kind != PLAT_FS_DIR || strlen(name) >= sizeof ((ModPatch *)0)->id) return 1;
     char path[2400], romfs[2400];
     if (snprintf(path, sizeof path, "%s/%s/patch.txt", ps->base, name) >= (int)sizeof path ||
         snprintf(romfs, sizeof romfs, "%s/%s/romfs", ps->base, name) >= (int)sizeof romfs || !plat_dir_exists(romfs))
@@ -1089,7 +1121,6 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     char *txt = (char *)plat_file_read(path, &n);
     if (!txt) return 1;
     ModInfo *m = NULL;
-    char label[128] = "";
     for (const char *line = txt; *line && !m;) {   // target= first, then the rest of the file
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
@@ -1099,19 +1130,31 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
                 if (strlen(mods[i].name) == len - 7 && !memcmp(mods[i].name, line + 7, len - 7)) m = &mods[i];
         line = end ? end + 1 : line + strlen(line);
     }
-    if (!m || m->patch[0] || !m->romfs[0]) {
+    if (!m || m->patch_count >= MOD_PATCHES_MAX || !m->romfs[0]) {
         if (!m) rt_log("mods: patch %s: its mod is not in the mods folder; not used", name);
+        else if (m->romfs[0]) rt_log("mods: patch %s: %s has %d patches already; not used", name, m->name, m->patch_count);
         free(txt);
         return 1;
     }
+    ModPatch *grown = realloc(m->patches, (size_t)(m->patch_count + 1) * sizeof *grown);
+    if (!grown) {
+        free(txt);
+        return 1;
+    }
+    m->patches = grown;
+    ModPatch *p = &m->patches[m->patch_count++];
+    memset(p, 0, sizeof *p);
     int sources = 0, cap = 0, same = 1;
     PatchSrc *srcs = NULL;
     for (const char *line = txt; *line;) {
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
         if (len && line[len - 1] == '\r') len--;
-        if (len > 6 && !memcmp(line, "label=", 6)) snprintf(label, sizeof label, "%.*s", (int)(len - 6), line + 6);
-        if (len == 12 && !memcmp(line, "when=cel_off", 12)) m->patch_cel_off = 1;
+        if (len > 6 && !memcmp(line, "label=", 6)) snprintf(p->label, sizeof p->label, "%.*s", (int)(len - 6), line + 6);
+        if (len > 5 && !memcmp(line, "desc=", 5)) snprintf(p->desc, sizeof p->desc, "%.*s", (int)(len - 5), line + 5);
+        if (len > 6 && !memcmp(line, "order=", 6)) p->order = atoi(line + 6);
+        if (len == 12 && !memcmp(line, "when=cel_off", 12)) p->cel_off = 1;
+        if (len == 11 && !memcmp(line, "default=off", 11)) p->default_off = 1;
         if (len > 7 && !memcmp(line, "source=", 7)) {
             if (sources == cap) {
                 int ncap = cap ? cap * 2 : 64;
@@ -1142,20 +1185,26 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
     }
     free(srcs);
     free(txt);
-    snprintf(m->patch, sizeof m->patch, "%s", romfs);
-    snprintf(m->patch_id, sizeof m->patch_id, "%s", name);
-    snprintf(m->patch_label, sizeof m->patch_label, "%s", label[0] ? label : name);
-    m->patch_state = !sources || !same                            ? MOD_PATCH_STALE
-                   : listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name) ? MOD_PATCH_OFF
-                                                                  : MOD_PATCH_ON;
-    m->patch_idle = m->patch_cel_off && cfg_bool("TOTK_CEL_SHADING");
-    if (m->patch_idle && m->patch_state == MOD_PATCH_ON)
+    snprintf(p->romfs, sizeof p->romfs, "%s", romfs);
+    snprintf(p->id, sizeof p->id, "%s", name);
+    if (!p->label[0]) snprintf(p->label, sizeof p->label, "%s", name);
+    p->want = patch_wanted(name, p->default_off);
+    p->state = !sources || !same ? MOD_PATCH_STALE : p->want ? MOD_PATCH_ON : MOD_PATCH_OFF;
+    p->start_state = p->state;
+    p->idle = p->cel_off && cfg_bool("TOTK_CEL_SHADING");
+    if (p->idle && p->state == MOD_PATCH_ON)
         rt_log("mods: patch %s: made for cel shading off, which is on at start; not used this run", name);
     rt_log("mods: patch %s for %s: %s (%d source files)", name, m->name,
-           m->patch_state == MOD_PATCH_ON ? "on" : m->patch_state == MOD_PATCH_OFF ? "switched off"
-                                                                                 : "made from other files; not used",
-           sources);
+           p->state == MOD_PATCH_ON ? "on" : p->state == MOD_PATCH_STALE ? "made from other files; not used"
+           : p->default_off ? "off (its default)" : "switched off", sources);
     return 1;
+}
+
+// The patches of one mod, the lowest first: by patch.txt's order=, then by folder name, so the folder listing's order
+// (which differs between file systems) never decides which patch wins a file.
+static int patch_order(const void *a, const void *b) {
+    const ModPatch *x = a, *y = b;
+    return x->order != y->order ? (x->order > y->order) - (x->order < y->order) : strcmp(x->id, y->id);
 }
 
 static void mod_patches_scan(void) {
@@ -1165,6 +1214,8 @@ static void mod_patches_scan(void) {
     if (!plat_dir_exists(base)) return;
     PatchScan ps = {base};
     plat_fs_list(base, patch_scan_cb, &ps);
+    for (int i = 0; i < nmods; i++)
+        if (mods[i].patch_count > 1) qsort(mods[i].patches, (size_t)mods[i].patch_count, sizeof(ModPatch), patch_order);
 }
 
 // ---- texture heap room for mod patches (mods_patch_tex_kib)
@@ -1250,7 +1301,7 @@ static struct { const char *base; uint64_t kib; } PT;
 // source check: its target switched on, the patch not switched off, cel shading off for a when=cel_off patch).
 static int patch_tex_dir_cb(const char *name, int kind, uint64_t size, void *ctx) {
     (void)size, (void)ctx;
-    if (kind != PLAT_FS_DIR || listed(cfg_get("TOTK_MOD_PATCHES_OFF"), name)) return 1;
+    if (kind != PLAT_FS_DIR) return 1;
     char path[2400];
     if (snprintf(path, sizeof path, "%s/%s/patch.txt", PT.base, name) >= (int)sizeof path) return 1;
     uint64_t n = 0;
@@ -1267,8 +1318,9 @@ static int patch_tex_dir_cb(const char *name, int kind, uint64_t size, void *ctx
         if (len == 12 && !memcmp(line, "when=cel_off", 12)) cel_off = 1;
         line = end ? end + 1 : line + strlen(line);
     }
+    int wanted = patch_wanted(name, patch_line(txt, "default=off"));
     free(txt);
-    if (!target[0] || (cel_off && cfg_bool("TOTK_CEL_SHADING"))) return 1;
+    if (!wanted || !target[0] || (cel_off && cfg_bool("TOTK_CEL_SHADING"))) return 1;
     PatchTarget tg = {target, ""};
     mods_peek_romfs(patch_target_cb, &tg);   // only switched-on mods
     if (!tg.romfs[0]) return 1;
@@ -1330,11 +1382,11 @@ void mods_scan(void) {
     mod_patches_scan();
     for (int i = 0; i < nmods; i++) {
         if (mods[i].romfs[0])
-            mods[i].texture_grow_kib = texpacks_inspect(mods[i].romfs, &mods[i].hdpack_4k);
+            mods[i].texture_grow_kib = texpacks_inspect(mods[i].romfs, &mods[i].hdpack_4k),
+            mods[i].textures_only = mods[i].kind == MOD_ROMFS && texpacks_only(mods[i].romfs);
         snprintf(start_order[i], sizeof start_order[i], "%s", mods[i].name);
         start_enabled[i] = mods[i].enabled;
         start_no_code[i] = mods[i].no_code;
-        start_patch[i] = mods[i].patch_state;
         const ModInfo *m = &mods[i];
         rt_log("mods: %s: %s,%s%s%s%s%s, %s%s%s", m->name, m->enabled ? "on" : "off", m->kind & MOD_ROMFS ? " romfs" : "",
                m->kind & MOD_EXEFS ? " exefs" : "", m->kind & MOD_SUBSDK ? " subsdk" : "",
@@ -1549,6 +1601,7 @@ void mods_probe_plugins(const char *status, const char *stale) {
 }
 
 void mods_rescan(void) {
+    for (int i = 0; i < nmods; i++) free(mods[i].patches);
     free(mods);
     mods = NULL;
     nmods = 0;
@@ -1897,9 +1950,11 @@ ModInfo *mods_at(int i) { return i >= 0 && i < nmods ? &mods[i] : NULL; }
 // the names used without their code. A name holding '|' would split into two; it is left out of all (its mod is
 // unusable anyway).
 static void write_keys(void) {
-    size_t cap = (size_t)nmods * 257 + 1;
-    char *order = calloc(cap, 1), *off = calloc(cap, 1), *no_code = calloc(cap, 1), *patches_off = calloc(cap, 1);
-    if (order && off && no_code && patches_off) {
+    size_t cap = (size_t)nmods * 257 + 1, pcap = 1;
+    for (int i = 0; i < nmods; i++) pcap += (size_t)mods[i].patch_count * (sizeof mods[i].patches->id + 1);
+    char *order = calloc(cap, 1), *off = calloc(cap, 1), *no_code = calloc(cap, 1);
+    char *patches_off = calloc(pcap, 1), *patches_on = calloc(pcap, 1);
+    if (order && off && no_code && patches_off && patches_on) {
         for (int i = 0; i < nmods; i++) {
             if (mods[i].problem == MOD_BAD_NAME) continue;
             if (*order) strcat(order, "|");
@@ -1912,20 +1967,25 @@ static void write_keys(void) {
                 if (*no_code) strcat(no_code, "|");
                 strcat(no_code, mods[i].name);
             }
-            if (mods[i].patch_state == MOD_PATCH_OFF) {
-                if (*patches_off) strcat(patches_off, "|");
-                strcat(patches_off, mods[i].patch_id);
+            for (int k = 0; k < mods[i].patch_count; k++) {   // each list names the patches that differ from their default
+                const ModPatch *p = &mods[i].patches[k];
+                if (p->want != p->default_off) continue;
+                char *list = p->default_off ? patches_on : patches_off;
+                if (*list) strcat(list, "|");
+                strcat(list, p->id);
             }
         }
         cfg_set("TOTK_MODS_ORDER", order);
         cfg_set("TOTK_MODS_DISABLED", off);
         cfg_set("TOTK_MODS_NO_CODE", no_code);
         cfg_set("TOTK_MOD_PATCHES_OFF", patches_off);
+        cfg_set("TOTK_MOD_PATCHES_ON", patches_on);
     }
     free(order);
     free(off);
     free(no_code);
     free(patches_off);
+    free(patches_on);
 }
 
 void mods_set_enabled(int i, int on) {
@@ -1940,9 +2000,10 @@ void mods_set_no_code(int i, int on) {
     write_keys();
 }
 
-void mods_set_patch(int i, int on) {
-    if (i < 0 || i >= nmods || !mods[i].patch[0] || mods[i].patch_state == MOD_PATCH_STALE) return;
-    mods[i].patch_state = on ? MOD_PATCH_ON : MOD_PATCH_OFF;
+void mods_set_patch(int i, int p, int on) {
+    if (i < 0 || i >= nmods || p < 0 || p >= mods[i].patch_count || mods[i].patches[p].state == MOD_PATCH_STALE) return;
+    mods[i].patches[p].want = on != 0;
+    mods[i].patches[p].state = on ? MOD_PATCH_ON : MOD_PATCH_OFF;
     write_keys();
 }
 
@@ -1958,17 +2019,22 @@ void mods_move(int i, int delta) {
 int mods_cel_patch_waiting(void) {
     int cel_on = cfg_bool("TOTK_CEL_SHADING") != 0;
     for (int i = 0; i < nmods; i++)
-        if (mods[i].patch_cel_off && mods[i].patch_state == MOD_PATCH_ON && mods[i].enabled && mods[i].patch_idle != cel_on)
-            return 1;
+        for (int k = 0; mods[i].enabled && k < mods[i].patch_count; k++) {
+            const ModPatch *p = &mods[i].patches[k];
+            if (p->cel_off && p->state == MOD_PATCH_ON && p->idle != cel_on) return 1;
+        }
     return 0;
 }
 
 int mods_changed(void) {
     const char *options = cfg_get("TOTK_MODS_OPTIONS");
     if (initial_options && strcmp(initial_options, options ? options : "")) return 1;
-    for (int i = 0; i < nmods; i++)
+    for (int i = 0; i < nmods; i++) {
         if (strcmp(mods[i].name, start_order[i]) || mods[i].enabled != start_enabled[i] ||
-            mods[i].no_code != start_no_code[i] || mods[i].patch_state != start_patch[i])
+            mods[i].no_code != start_no_code[i])
             return 1;
+        for (int k = 0; k < mods[i].patch_count; k++)
+            if (mods[i].patches[k].state != mods[i].patches[k].start_state) return 1;
+    }
     return 0;
 }

@@ -7,6 +7,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods.h"
+#include "texpacks.h"
 #include "platform/platform.h"
 #include "plugin_writes.h"
 #include "restbl.h"
@@ -574,6 +575,74 @@ static void probe_plugin_heap(void) {
     CHECK(plugin_writes_heapdef(writes, n, 1, 999) == 1, "unknown game version stays conservative");
 }
 
+// Several mod patches of one mod (mods.c, mod patches): their order, their defaults and switches, and a stale one that
+// keeps its switch. The patch folders lie in mod-patches/ next to totk.exe, as the setup's do, and are removed again.
+static void probe_patches(const char *root) {
+#define PROBE_SHA "ba9c736f19e7f60b7f6764adb0b7908c0a2b394e09b6c09863528c7f2bc86095"
+    static const struct { const char *id, *text; } made[] = {
+        {"probe-a", "target=P\nlabel=A\nsource=x.bin\t5\t" PROBE_SHA "\n"},
+        {"probe-b", "target=P\nlabel=B\ndesc=What B does\ndefault=off\nsource=x.bin\t5\t" PROBE_SHA "\n"},
+        {"probe-c", "target=P\norder=-1\nsource=x.bin\t5\t" PROBE_SHA "\n"},
+        {"probe-d", "target=P\ndefault=off\nsource=x.bin\t6\t" PROBE_SHA "\n"},   // x.bin has another size: stale
+    };
+    enum { NMADE = sizeof made / sizeof *made };
+    char base[1100], path[1400];
+    snprintf(base, sizeof base, "%.*smod-patches", (int)(strlen(root) - strlen("mods-probe")), root);
+    int had = plat_dir_exists(base);
+    for (int i = 0; i < NMADE; i++) {
+        snprintf(path, sizeof path, "%s/romfs/x.bin", made[i].id);
+        put(base, path);
+        snprintf(path, sizeof path, "%s/%s/patch.txt", base, made[i].id);
+        plat_file_write(path, made[i].text, strlen(made[i].text));
+    }
+    remove_tree(root);
+    put(root, "P/romfs/x.bin");
+    mods_probe_cache("", "");
+    cfg_set("TOTK_MODS_DIR", root);
+    cfg_set("TOTK_MODS_ORDER", "");
+    cfg_set("TOTK_MODS_DISABLED", "");
+    cfg_set("TOTK_MOD_PATCHES_OFF", "");
+    cfg_set("TOTK_MOD_PATCHES_ON", "probe-d");
+    mods_rescan();
+    mods_scan();
+    ModInfo *m = by_name("P");
+    CHECK(m && m->patch_count == NMADE, "four patches of one mod");
+    if (m && m->patch_count == NMADE) {
+        const ModPatch *p = m->patches;
+        CHECK(EQ(p[0].id, "probe-c") && EQ(p[1].id, "probe-a") && EQ(p[2].id, "probe-b") && EQ(p[3].id, "probe-d"),
+              "patches go by order=, then by folder name");
+        CHECK(EQ(p[0].label, "probe-c") && EQ(p[1].label, "A") && EQ(p[2].desc, "What B does") && !p[1].desc[0],
+              "a patch's label and description");
+        CHECK(p[0].state == MOD_PATCH_ON && p[1].state == MOD_PATCH_ON, "a patch is on by default");
+        CHECK(p[2].state == MOD_PATCH_OFF, "default=off: off until it is switched on");
+        CHECK(p[3].state == MOD_PATCH_STALE, "a patch made from another file is stale");
+        snprintf(path, sizeof path, "%s/probe-b", base);
+        CHECK(!mods_patch_maps_used(path), "the material maps of a patch that is off by default stay out");
+        CHECK(!mods_changed(), "patches: nothing changed after the scan");
+        mods_set_patch(0, 2, 1);
+        CHECK(p[2].state == MOD_PATCH_ON && mods_changed(), "one patch switched on");
+        CHECK(mods_patch_maps_used(path), "and its material maps with it");
+        CHECK(EQ(cfg_get("TOTK_MOD_PATCHES_ON"), "probe-b|probe-d"), "mod_patches_on keeps a stale patch's switch");
+        mods_set_patch(0, 1, 0);
+        CHECK(EQ(cfg_get("TOTK_MOD_PATCHES_OFF"), "probe-a") && p[0].state == MOD_PATCH_ON, "only that patch goes off");
+        mods_set_patch(0, 3, 1);
+        CHECK(p[3].state == MOD_PATCH_STALE, "a stale patch stays off");
+        mods_rescan();
+        mods_scan();
+        m = by_name("P");
+        CHECK(m && m->patch_count == NMADE && m->patches[1].state == MOD_PATCH_OFF && m->patches[2].state == MOD_PATCH_ON,
+              "the switches hold at the next start");
+    }
+    for (int i = 0; i < NMADE; i++) {
+        snprintf(path, sizeof path, "%s/%s", base, made[i].id);
+        remove_tree(path);
+    }
+    if (!had) plat_fs_rmdir(base);
+    cfg_set("TOTK_MOD_PATCHES_OFF", "");
+    cfg_set("TOTK_MOD_PATCHES_ON", "");
+#undef PROBE_SHA
+}
+
 int probe_mods(void) {
     char root[1024];
     if (!plat_exe_path(root, sizeof root)) return 1;
@@ -601,6 +670,21 @@ int probe_mods(void) {
     char ips[160];
     snprintf(ips, sizeof ips, "M/atmosphere/exefs_patches/x/%s.ips", *mods_main_build_id() ? mods_main_build_id() : "0");
     put(root, ".texpack-import-123/romfs/TexToGo/pending.txtg");
+    // Which RomFS is textures and nothing else (the online room's mod set leaves those out).
+    static const struct { const char *files[3]; int only; } packs[] = {
+        {{"TexToGo/a.txtg", "System/HeapSize/h.zs", "System/Resource/r.zs"}, 1}, {{"TexToGo/a.txtg"}, 1},
+        {{"TexToGo/a.txtg", "Pack/p.zs"}, 0}, {{"TexToGo/a.txtg", "System/Other/o.zs"}, 0}, {{"System/Resource/r.zs"}, 0},
+        {{"TexToGo/a.txtg", "System/loose.zs"}, 0},
+    };
+    for (size_t i = 0; i < sizeof packs / sizeof *packs; i++) {
+        char at[512], file[128];
+        for (int k = 0; k < 3 && packs[i].files[k]; k++) {
+            snprintf(file, sizeof file, ".texpack-import-only%zu/%s", i, packs[i].files[k]);
+            put(root, file);
+        }
+        snprintf(at, sizeof at, "%s/.texpack-import-only%zu", root, i);
+        CHECK(texpacks_only(at) == packs[i].only, "a pack of textures only is told from a mod with other files");
+    }
     put(root, "N.zip");   // a packed archive: listed with MOD_PACKED, nothing in it used
     put(root, ips);
 
@@ -666,6 +750,7 @@ int probe_mods(void) {
     probe_plugins(root);
     probe_folder_merge(root);
     probe_plugin_heap();
+    probe_patches(root);
     mods_probe_plugins(NULL, NULL);
     printf("mods: %s\n", fails ? "FAIL" : "ok");
     int table = restbl_probe();

@@ -70,7 +70,7 @@ slow-mo** at 15-200 % time scale; and **photo-mode bokeh DoF** with f-stop, focu
 bokeh gain. *Measure focus distance* locks the manual focus onto what is in the centre of the frame; *Reset focus
 distance* returns it to 8 m, and *Link* as the focus mode keeps the focus on him while the free camera is on.
 
-The camera can also travel with Link (`freecam_follow`), keep aiming at him (`freecam_look_at`), circle him by itself
+The camera can also travel with Link (`freecam_follow`), keep aiming at him (`freecam_look_at`), have the player look back at it with the eyes or the head and eyes (`freecam_player_look`), circle him by itself
 (`freecam_orbit_speed`), keep its height (`freecam_level_flight`), sway as if held by hand (`freecam_sway`) and keep his
 size while zooming (`freecam_dolly_zoom`). What a photo is, from the self-timer to its shape, is in
 [controls.md](controls.md#screenshots).
@@ -246,6 +246,84 @@ sun glint and fog follow.
   light through the water before (red) and now (green) with the depth (blue), or the caustics alone (2).
 - **Cost:** 0.09 ms on an RTX 4090 at 2560x1440 output (a 2133x1199 scene) with every part at 100.
 - **Caveats:** the shape of the surface stays the game's: the waves change how it is lit, not its outline.
+### Volumetric fog
+
+Fog that lies over the ground and that light shines into (`runtime/vk_vfog.c`, shaders `vfog_march.comp` and
+`vfog_apply.comp`). The game's own fog is a colour laid over things by their distance and has its own *Fog* setting;
+both can be on.
+
+- At a quarter of the scene's size each pixel walks its view ray: 32 steps through the first 160 m, finer near the
+  camera, then 8 long ones up to 4 km. Each step adds the light the fog there scatters and takes away what it hides.
+  The result is laid over the finished scene at full size, water and transparent things included, with a blur that
+  respects depth edges.
+- The fog is thickest at the ground and thins with height. The ground is the height the character stands at, followed
+  slowly, so a valley and a sky island each have theirs.
+- Its light: the game's environment cube from around, the sun or moon through the game's four shadow cascades
+  (stronger looking toward it), the [placed lights](#placed-lights) and the game's own torches, lanterns and fires. In a cave or a house the cascades keep the sun
+  out, so light stands in the opening only.
+- The lamps come from the game's own light draws (`runtime/vk_gamelights.c`; what they hold is in
+  [pipeline.md](pipeline.md)): position, reach, colour and, for the nearer ones, a coarse cube of the distances to the
+  walls around them, which keeps the glow on its side of a wall. The 12 nearest the camera light the fog. A lamp fades
+  toward the distance of the first one left out and over a quarter of a second, so none pops in or out. A lamp's glow grows with less
+  than its strength, or a cave torch, fourteen times a wall lamp, would drown the cave.
+- **On:** *Volumetric fog* on **Graphics → Sky and weather**: strength (`vfog`), height (`vfog_height`), clear distance
+  (`vfog_start`), sunlight in the fog (`vfog_sun`), lamps in the fog (`vfog_lamps`) and a tint (`vfog_tint`, `vfog_hue`). `vfog_debug = 1` shows the
+  fog's light alone, `2` writes the lamps to the log once a second. All live.
+- **Cost:** 0.10 ms at 2560x1440 (a 2133x1199 scene) on an RTX 4090, 0.18 ms with 12 of the game's lamps in it.
+- **Caveats:** lamps far from the camera carry no wall distances and can glow through a wall. Beyond the shadow maps'
+  reach the fog counts as sunlit.
+
+### Cloud shadows
+
+The game lets the shadows of drifting clouds pass over the land, but only in clear weather. *Cloud shadows*
+(`cloud_shadows`, percent) sets the number it does that with while the land is lit (`runtime/vk_skycolor.c`). 0 leaves
+the game alone. Up to 100 the shadows also show under a cloudy sky; from 100 to 150 they get darker and wider in every
+weather. It never makes them weaker than the game has them. Live. **Graphics → Sky and weather**, Clouds.
+
+### Sky color and environment color
+
+Brightness, saturation and a tint with its hue, for the sky and for the light on the land (`runtime/vk_skycolor.c`).
+All live.
+
+- **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
+  up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
+  reflections of the sky therefore agree. The shade on the land follows a little, because the sky lights it.
+- **Environment color** (`env_brightness`, `env_saturation`, `env_tint`, `env_hue`) changes the sunlight or moonlight and
+  the light in the shade. Lamps, fires and glowing things keep their colours. The light in the shade is changed as the
+  lighting starts and put back once the scene is drawn, because the game measures it for its exposure: left in, the
+  change was measured each frame and grew.
+- **Cost:** 0.04 ms on an RTX 4090 with the sky, the environment and the cloud shadows all changed; nothing at the defaults.
+- **Caveats:** the fog layers' colours are also those of cave fog and of the murk under water, so the sky's settings
+  reach those too.
+
+### Particles
+
+Small things in the air round the camera, and water in the rain (`runtime/vk_particles.c`, `runtime/vk_rain_lens.c`).
+Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** page.
+
+- **Kinds:** fireflies (`particles_fireflies`), butterflies (`particles_butterflies`), falling leaves
+  (`particles_leaves`), ash and embers (`particles_ash`), snowflakes on top of the game's own (`particles_snow`), drops
+  on the lens (`rain_lens`) and water dripping from edges (`rain_drips`).
+- **When:** `particles_when = auto` follows the game (`runtime/world_state.c`): fireflies on dry nights, butterflies on
+  dry days, leaves where trees grow, ash round Death Mountain, snow while it snows, water while it rains and for a
+  while after. In caves and in the Depths they fade out by the game's own cave weather and the height; in houses each
+  one is hidden by the game's interior mask. `always` shows every kind that has an amount, at any time and place.
+- **How they move:** nothing is simulated or stored. A particle's place, turn and light follow from its number and a
+  clock, on a lattice that wraps round the camera, so they move the same at every frame rate, hold still in a pause and
+  slow down with slow motion. Drips are the exception: a compute pass looks for lower edges in the depth on screen and
+  keeps up to 1024 places water hangs from.
+- **Light and depth:** they take the sun or moon through the game's shadow maps and the sky from its environment cube,
+  and fade against the scene's depth. They are drawn before the bloom, so fireflies and embers glow.
+- **DLSS and FSR:** each particle writes its own motion into the motion vectors, from its exact place a frame before.
+  Drops on the lens are drawn after the upscaler, since they stand still on the screen.
+- **Placed particles** (`emitters = 1`, off by default): up to eight spots that give off fireflies, butterflies, leaves,
+  embers, snow or sparkles (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
+  (`emitter_pad`) or the menu's row, at Link's feet or at the free camera. A press at a spot takes it away. Amount
+  (`emitter_amount`, 10 to 300 %) and reach (`emitter_radius`, 1 to 20 m) are those of the settings when it is placed.
+  The list is in `world-emitters.txt` beside `totk.exe`. They show at any time, in any weather, indoors too.
+- **Cost:** at 100 % with every kind on, 0.04 ms a frame for the particles and drips and 0.17 ms for the drops on the
+  lens, measured on the development PC at 1920x1080 with DLSS Quality (the pipeline profiler's *Particles* and *Rain on
+  the lens* rows). Nothing runs while every amount is 0 and no spot is placed.
 
 ### Placed lights
 
@@ -642,7 +720,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Colour ranges, split toning (SDR) | `color_red_hue` `color_red_sat` (also `yellow`, `green`, `cyan`, `blue`, `magenta`) `color_split_shadows` `color_split_shadow_hue` `color_split_highlights` `color_split_highlight_hue` `color_split_balance` `color_fade` |
 | Colour, HDR | `color_hdr_exposure` `_contrast` `_saturation` `_hue` `_temp` `_tint` `_gain_r/g/b` `_pivot` `_gamma` `_vibrance` `_chroma` `_mono` |
 | Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` `color_clarity_limit` `color_auto_black` `color_auto_white` `color_auto_mid` `color_auto_time` `color_bloom` `color_bloom_threshold` `color_bloom_width` `color_vignette` `color_grain` `color_chromatic` |
-| Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_even` `freecam_path_loop` `freecam_follow` `freecam_look_at` `freecam_orbit_speed` `freecam_level_flight` `freecam_dolly_zoom` `freecam_sway` `freecam_guides` `freecam_photo_buttons` |
+| Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_even` `freecam_path_loop` `freecam_follow` `freecam_look_at` `freecam_player_look` `freecam_orbit_speed` `freecam_level_flight` `freecam_dolly_zoom` `freecam_sway` `freecam_guides` `freecam_photo_buttons` `freecam_aim_height` `freecam_walls` `freecam_readout` `freecam_flight_smooth` |
 | Screenshots | `screenshot_key` `screenshot_pad` `screenshot_size` `screenshot_crop` `screenshot_timer` `screenshot_clean` `screenshot_hide_hud` |
 | Photo DoF | `dof_enable` `dof_style` `dof_focus_dist` `dof_focus_mode` `dof_aperture` `dof_max_blur` `dof_bokeh_gain` `dof_near_blur` |
 | AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` |
@@ -652,7 +730,12 @@ the HeapDef, so the range itself is the only lever there is.
 | Light beams | `light_beams` `light_beams_debug` |
 | Wet surfaces | `wet_surfaces` `wet_puddles` `wet_always` `wet_debug` |
 | Realistic water | `water_waves` `water_clarity` `water_tint` `water_tint_color` `water_caustics` `water_rain` `water_debug` |
+| Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_lamps` `vfog_tint` `vfog_hue` `vfog_debug` |
+| Cloud shadows | `cloud_shadows` |
+| Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
+| Particles | `particles_when` `particles_fireflies` `particles_butterflies` `particles_leaves` `particles_ash` `particles_snow` `rain_lens` `rain_drips` |
+| Placed particles | `emitters` `emitter_kind` `emitter_amount` `emitter_radius` `emitter_key` `emitter_pad` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
