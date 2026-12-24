@@ -27,7 +27,7 @@ from operator import is_not
 import numpy as np
 
 import ehframe
-from arm64 import B, B_COND, CBZ, DISPLACEMENT, TBZ, bits, branch_target, ones
+from arm64 import B, B_COND, CBZ, TBZ, bits, branch_target, ones
 from symexec import LEAVES, VALUE, State, effect, number
 
 MAX_BLOCK = 64         # instructions before a br that is_computed looks at
@@ -64,15 +64,7 @@ def _is(w, *patterns):
 
 def _index_branches(mod):
     """(targets, sources) of the direct branches in .text, sorted by target."""
-    words = mod.words.astype(np.int64)
-    targets, sources = [], []
-    for pattern, at, width in DISPLACEMENT:
-        i = np.nonzero(_is(words, pattern))[0]
-        top = 1 << width - 1
-        distance = ((words[i] >> at & ones(width)) ^ top) - top
-        targets.append(mod.lo + 4 * (i + distance))
-        sources.append(mod.lo + 4 * i)
-    targets, sources = np.concatenate(targets), np.concatenate(sources)
+    sources, targets = mod.direct_branches()
     order = np.lexsort((sources, targets))
     return targets[order], sources[order]
 

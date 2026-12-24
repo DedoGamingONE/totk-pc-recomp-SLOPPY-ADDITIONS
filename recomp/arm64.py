@@ -17,8 +17,9 @@ def ones(count):
 
 
 def sext(v, count):
-    """The count-bit number v as a signed one."""
-    return v - (1 << count) if v >> count - 1 & 1 else v
+    """The count-bit number v, or an array of them, as signed."""
+    sign = 1 << count - 1
+    return (v ^ sign) - sign
 
 
 def rotated(v, by, width):

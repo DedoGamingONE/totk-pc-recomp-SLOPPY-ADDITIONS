@@ -11,7 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from arm64 import Unsupported
+from arm64 import DISPLACEMENT, Unsupported, bits, sext
 from ctext import number
 from ehframe import DATA_RELATIVE, SDATA4, Reader
 from lifter import Insn, lift
@@ -68,6 +68,7 @@ class Module:
             end = code_end
         self.lo, self.hi = base + start, base + end
         self.extra_seeds = [base + off for off in seeds]
+        self.entries = []   # further function starts, of the patch table's `entry` lines (recomp/discover.py)
         self._reads = None
         self._load_text()
 
@@ -116,6 +117,16 @@ class Module:
         return other
 
     # ---- function starts
+
+    def direct_branches(self):
+        """(sources, targets): the address of each direct branch in the lifted range, not of BL, and where it goes."""
+        words = self.words.astype(np.int64)
+        sources, targets = [], []
+        for (mask, value), at, width in DISPLACEMENT:
+            i = np.flatnonzero(words & mask == value)
+            sources.append(self.lo + 4 * i)
+            targets.append(sources[-1] + 4 * sext(bits(words[i], at, width), width))
+        return np.concatenate(sources), np.concatenate(targets)
 
     def eh_frame_functions(self):
         """The functions with unwind information, from the search table in .eh_frame_hdr (LSB Core, "Exception Frames"):

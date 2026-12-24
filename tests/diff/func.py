@@ -89,7 +89,8 @@ def simd_mask(w):
 def pick_functions(name, mod, count, r, spins=None, **opts):
     """[(entry, end, tags)] of up to count functions of mod, plus the Emitter that will emit them. spins: {spin wait
     back-edge: head}, emitted with gates."""
-    starts, _ = gen.discover(mod)
+    addresses, _ = gen.discover(mod)
+    starts = (addresses - mod.lo) // 4
     w = mod.words
     ends = np.append(starts[1:], len(w))
 
@@ -106,11 +107,11 @@ def pick_functions(name, mod, count, r, spins=None, **opts):
     with_call = [int(i) for i in cand if has_call[i] and not has_br[i]]
     rest = [int(i) for i in cand if not has_br[i] and not has_call[i]]
     spins = spins or {}
-    gated = np.searchsorted(mod.lo + starts * 4, np.array(sorted(spins), dtype=np.int64), side='right') - 1
+    gated = np.searchsorted(addresses, np.array(sorted(spins), dtype=np.int64), side='right') - 1
     with_spin = sorted({int(i) for i in gated} & set(cand.tolist()))
     for pool in (with_spin, with_br, with_call, rest):
         r.shuffle(pool)
-    emitter = gen.Emitter(mod, set((mod.lo + starts * 4).tolist()), spins=spins, **opts)
+    emitter = gen.Emitter(mod, set(addresses.tolist()), spins=spins, **opts)
     picks, tags_seen = [], Counter()
     # Functions with a spin wait first, then with a br (jump tables, fallbacks), at most a quarter of the picks each;
     # then functions with calls, at most half.
@@ -119,7 +120,7 @@ def pick_functions(name, mod, count, r, spins=None, **opts):
         for i in pool:
             if len(picks) >= count or taken >= quota:
                 break
-            entry, end = mod.lo + int(starts[i]) * 4, mod.lo + int(ends[i]) * 4
+            entry, end = int(addresses[i]), mod.lo + int(ends[i]) * 4
             if any(e == entry for e, _, _ in picks):
                 continue
             tags = check_function(emitter, entry, end)
