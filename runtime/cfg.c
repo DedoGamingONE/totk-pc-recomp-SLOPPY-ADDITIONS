@@ -687,6 +687,7 @@ static const char *const known[] = {
     "OUTPUT_RES",
     "PAD_BACKGROUND",
     "PAD_LAYOUT",
+    "PAD_PHOTO_FILTER",
     "PARTICLES_ASH",
     "PARTICLES_BUTTERFLIES",
     "PARTICLES_FIREFLIES",
