@@ -93,6 +93,10 @@ The latest setup includes the features below. Each dated entry records what chan
   day and one for the night with a fade between them, and one each for the sky, the Depths, caves and shrines. The page
   shows where the game says Link is and which presets are in the picture. Your own settings stay as they are and come back
   when you turn it off. Off by default (`look_auto`). ([guide](docs/menu.md#look-presets))
+- **Shader manager:** take groups of the game's own shaders out of the picture while you play, such as grass, water, gloom,
+  rain, far lights, lens flare or cel shading, under *F1 › Graphics › Shader manager*. Each row shows how
+  many of these shaders the game has and how many are drawing now. Everything is on again at the next start.
+  ([guide](docs/menu.md#shader-manager))
 - **A new settings menu:** tabs along the top, one page per subject, and the game in view beside the settings while you
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or

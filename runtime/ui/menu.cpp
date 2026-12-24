@@ -71,6 +71,7 @@ extern "C" {
 #include "ui_text_user.h"
 #include "input_map.h"
 #include "look_presets.h"
+#include "shader_groups.h"
 #include "map_chests.h"
 #include "mods.h"
 #include "texpacks.h"
@@ -816,7 +817,7 @@ extern "C" void menu_vk_release(void) {
 // that writes other settings); the menu has to be open on the row's page then.
 // The row functions (draw_page): each draws a set of related rows. Where a row stands in the menu is the plan's to say
 // (ui/menu_dock.inc kDock), not the function's.
-enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR, TAB_LOOKS,
+enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR, TAB_LOOKS, TAB_SHADERS,
        TAB_GAMEPLAY, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
        TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
@@ -2013,6 +2014,7 @@ static void next_free_name(const char *pattern, const char *names, size_t name_s
 }
 
 #include "ui/look_tab.inc"
+#include "ui/shader_tab.inc"
 
 static void tab_color(float scale) {
     opt_begin("##color", scale);
@@ -4584,7 +4586,7 @@ static void tab_inventory(float scale) {
 // What each row function's rows are about: search takes it as a word for them ("performance" finds the frame rate rows).
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
-    UI_MENU_TAB_COLOR_HDR, UI_MENU_TAB_LOOKS,
+    UI_MENU_TAB_COLOR_HDR, UI_MENU_TAB_LOOKS,     UI_MENU_TAB_SHADERS,
     UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_CAMERA_PHOTO,
     UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_CHEATS,
@@ -4993,6 +4995,7 @@ static void draw_page(int tab, float scale) {
     case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_LOOKS: tab_looks(scale); break;
+    case TAB_SHADERS: tab_shaders(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
     case TAB_QOL: tab_qol(scale); break;
     case TAB_INVENTORY: tab_inventory(scale); break;

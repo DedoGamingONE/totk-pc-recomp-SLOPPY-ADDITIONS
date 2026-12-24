@@ -29,6 +29,7 @@
 #include "platform/platform.h"
 #include "problem_report.h"
 #include "screenshot.h"
+#include "shader_groups.h"
 #include "ui/menu.h"
 #include "update.h"
 #include "vk.h"
@@ -1378,6 +1379,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     if (cy < 0) cy = 0;
     if (cx + cw > w) cw = w - cx;
     if (cy + ch > h) ch = h - cy;
+    shader_groups_tick();
     look_auto_tick();   // before the readers below see the settings of this frame
     window_settings_live();
     // The menu overlay: laid out before recording (its first frame starts the ImGui back end and uploads the font)

@@ -731,6 +731,8 @@ static const char *const known[] = {
     "SCREENSHOT_SIZE",
     "SCREENSHOT_TIMER",
     "SHADER_CACHE",
+    "SHADER_CENSUS",
+    "SHADER_GROUPS_OFF",
     "SHADER_MEMO",
     "SHADOW",
     "SHADOW_DEFER",

@@ -172,6 +172,20 @@ you like and save over it.
 For developers: a picture setting joins presets by writing `LOOK` instead of `LIVE` in its row of `metas[]`
 (`runtime/cfg.c`). A range fades, a list switches.
 
+## Shader manager
+
+**F1 › Graphics › Shader manager** takes groups of the game's own shaders out of the picture while you play: grass, water,
+gloom, rain, far lights, lens flare, cel shading and more. It is for screenshots, for curiosity and for
+finding out what costs frame rate or causes a glitch. Only the picture changes: Link still swims in invisible water.
+
+Each row says how many shaders of that kind the game files hold and how many of them drew in the last second. The first
+look at the page reads the game's shader files, which takes a few seconds. Nothing here is saved: every group is on again
+at the next start, and **Turn everything back on** does it at once.
+
+For developers: `runtime/shader_groups.c` names a draw by its code, from the names in the game's own archives, so it needs
+no list per game version. Which names make a group is in its `rules` and `effect_rules`; `TOTK_SHADER_CENSUS=5` logs what
+draws every five seconds.
+
 ## Quality of life, Gear and Saves
 
 Use [Armor sets](settings-gallery.md#armor-sets) to save up to nine outfits. **Set bonus needs**

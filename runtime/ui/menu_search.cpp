@@ -178,6 +178,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_LOOK_FALLBACK", "master preset default preset"},
         {"TOTK_LOOK_DEPTHS", "underground preset"},
         {"TOTK_LOOK_SKY", "sky islands preset"},
+        {"##shd_reset", "shader manager hide disable toggle game shaders"},
         {"##look_load", "preset import share look reshade profile"},
         {"##look_save", "preset export share look profile"},
         {"TOTK_SSGI_QUALITY", "global illumination gi ssgi bounce"},
