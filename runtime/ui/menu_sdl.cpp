@@ -61,7 +61,7 @@ static ImGuiKey key_of(SDL_Scancode sc) {
 // search field. Checked before and after every event, so the first key after F1 is not lost.
 static void text_input_sync(void) {
     static bool on;
-    bool want = menu_is_open() != 0;
+    bool want = menu_takes_text() != 0;
     SDL_Window *w = gfx_window_sdl();
     if (want == on || !w) return;
     if (want) SDL_StartTextInput(w);
@@ -83,7 +83,7 @@ static void menu_sdl_event_one(const SDL_Event *e) {
     case SDL_EVENT_KEY_DOWN:
         // Esc with the menu open (opened by F1 too) is not a toggle here: it goes to the menu, which closes itself
         if (!e->key.repeat && (e->key.scancode == SDL_SCANCODE_F1 ||
-                               (e->key.scancode == SDL_SCANCODE_ESCAPE && !menu_is_open()))) {
+                               (e->key.scancode == SDL_SCANCODE_ESCAPE && !menu_takes_text()))) {
             menu_toggle();
             return;
         }
@@ -108,7 +108,7 @@ static void menu_sdl_event_one(const SDL_Event *e) {
         }
         [[fallthrough]];
     case SDL_EVENT_KEY_UP:
-        if (!menu_is_open()) return;
+        if (!menu_takes_text()) return;
         if (ImGuiKey k = key_of(e->key.scancode)) menu_event_key(k, e->type == SDL_EVENT_KEY_DOWN);
         return;
     case SDL_EVENT_MOUSE_MOTION:
@@ -125,7 +125,7 @@ static void menu_sdl_event_one(const SDL_Event *e) {
         return;
     }
     case SDL_EVENT_TEXT_INPUT:
-        if (menu_is_open()) {   // UTF-8 to code points
+        if (menu_takes_text()) {   // UTF-8 to code points
             for (const unsigned char *p = (const unsigned char *)e->text.text; p && *p;) {
                 unsigned c = *p, n = c < 0x80 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
                 c &= n ? 0x3Fu >> n : 0x7Fu;

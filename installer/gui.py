@@ -50,6 +50,7 @@ from .guilogic import (DONE, FAILED, PENDING, RUNNING, SKIPPED, UI_LANGUAGE_LABE
                        windows_ui_language)
 
 POLL_MS = 100
+BUILD_WARNINGS = ('warn.cheats_skipped', 'warn.exefs_skipped', 'warn.plugins_skipped', 'warn.unsteady_build')
 UPDATE_POLL_MS = 250   # how often the window looks for the background update check's answer
 UPDATE_POLLS = 40      # about 10 s; a request that has not answered by then is dropped
 GLYPH = {PENDING: '\u25cb', RUNNING: '\u25b6', DONE: '\u2714', SKIPPED: '\u2013', FAILED: '\u2716'}
@@ -1041,14 +1042,15 @@ class App:
         self.model.finish(code)
         self.process = None
         self.note_update_failure()
-        if self.rebuild and self.model.result == 'ok' and not self.closing:
+        # a rebuild starts the game by itself, unless the player has to read a warning first (the page has Start game)
+        if self.rebuild and self.model.result == 'ok' and not self.closing and not self.build_warnings():
             self.start_game()
             return
         self.refresh_run()
         self.set_finish_details(self.model.result == 'failed')
         self.refresh_finish()
         self.show('finish')
-        if not self.closing and self.model.result == 'ok':
+        if not self.closing and self.model.result == 'ok' and not self.rebuild:
             self.make_shortcuts()
         if self.closing:
             self.root.destroy()
@@ -1207,12 +1209,18 @@ class App:
 
     # ---- finish ---------------------------------------------------------------------------------------------------
 
+    def build_warnings(self):
+        """The warnings that say the game was built without a mod's code or may be built wrong. They stay on the last page:
+        the run page, which lists all warnings, is gone when the setup ends."""
+        return [w for w in self.model.warnings if w[0] in BUILD_WARNINGS]
+
     def refresh_finish(self):
         m = self.model
         result = m.result or 'ok'
         self.finish_title.configure(text=self.cat('ui.result_' + result))
         if result == 'ok':
-            text = self.cat('ui.done_text', dest=m.dest)
+            text = '\n\n'.join([*(self.cat(i, **p) for i, p in self.build_warnings()),
+                                self.cat('ui.done_text', dest=m.dest)])
         elif result == 'cancelled':
             text = self.cat('ui.cancelled_text')
         else:

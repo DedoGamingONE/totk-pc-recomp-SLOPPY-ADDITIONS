@@ -24,6 +24,7 @@ extern "C" {
 
 // ---- state, any thread
 int menu_is_open(void);
+int menu_takes_text(void);   // the menu is open, or a chat message is typed over the game (coop_chat.c)
 void menu_toggle(void);                   // F1 / Esc on the keyboard, Minus+Plus on the pad
 void menu_perf_cycle(void);               // F10: the performance overlay off, fps, full, pipeline
 void menu_prof_cycle_view(void);          // Shift+F10: profiler view options, calls, both

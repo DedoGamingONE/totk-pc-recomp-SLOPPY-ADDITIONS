@@ -246,6 +246,10 @@ limp and tumble the way he was moving, on game 1.2.1 and 1.4.3. It is the game's
 the blow: no damage by itself, and he gets up on his own. Falling off something still hurts. Pressing it again while he is limp does nothing. Both are on the Keybinds
 tab and live.
 
+`anim_key` or `anim_pad` (`none`, `l+r+north` or `zl+zr+north`), both `none` by default, plays the animation saved as
+favorite on the Poses page (Camera tab), or stops the one that plays ([poses.md](poses.md)). Both are on the Keybinds
+tab and live.
+
 With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
 and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus
@@ -255,6 +259,11 @@ Press **F3** to place a light above Link or at the free camera. Press it again t
 Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **Place light button**
 (`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
 D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
+
+With *Placed particles* on (**Graphics → Particles**), a key of your choice (`emitter_key`, none by default) or a gamepad
+combo (`emitter_pad`: Capture, L + R + D-pad down or ZL + ZR + D-pad down; none by default) sets down a spot that gives
+off particles at Link's feet or at the free camera. Press it again there to remove it.
+[Placed particles](graphics-suite.md#particles)
 
 Press **Insert** in play to spawn the [actor spawner](spawner.md)'s last setup again. Under **Keybinds**, change **Spawn
 again** (`spawn_again_key`) or assign a controller shortcut (`spawn_again_pad`: L + R + North or ZL + ZR + North; off by
@@ -568,6 +577,10 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
                                            # goto <key>, seconds <key> <s>, curve <key> <0-5>, earlier <key>, bring,
                                            # move <x> <y> <z> <degrees>, root <0-2>, save|load <name>, log
                                            # for the actors': give spawned|link|middle, act
+@<ms> SPAWN setup <name>                  # a saved setup; also: SPAWN report, SPAWN hurt <life>
+@<ms> ANIM play|face <animation>           # the animation player (docs/poses.md): the body's animation, the expression
+@<ms> ANIM stop|pause|resume|key           # key: as anim_key
+@<ms> ANIM frame <n>                       # go to this frame and pause
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's
