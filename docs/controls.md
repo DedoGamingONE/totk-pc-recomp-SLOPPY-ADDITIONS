@@ -178,6 +178,14 @@ The undo key also works with the free camera off, for the moment right after a t
 camera page does the same. Each teleport can be undone once, until Link travels or a place loads. An undo while he
 falls is safe: he takes no fall damage for the three seconds after it. After a long way
 back he may bob up and down for a few seconds until the ground there has loaded. All are on the Keybinds tab and live; `none` turns one off.
+Camera paths are edited on *F1 › Camera › Camera paths*. Each keyframe can have its own time to the next one and its own
+movement; without them the length of the whole path and *Even speed* decide, as before. Once one keyframe has either,
+every keyframe is passed at its own second, and *Ease in / out* softens only the start and the end. *Position* puts the
+camera at any second. *The whole path* moves and turns all keyframes about the root point, which is the middle of the
+path until you set it at Link or at the camera. A path file (`freecam-paths/*.path`) holds one keyframe a line: x, y,
+z, yaw, pitch, roll, zoom, seconds and movement (0 smooth, 1 even, 2 slow start, 3 slow stop, 4 both, 5 stay, then cut).
+Older files without the last two load as they are.
+
 *Pause the world* on the Free camera page, or `pause_key` and `pause_pad` on the Keybinds tab (both `none` by default),
 stops Link, enemies, physics, weather, effects and sound where they are. The free camera and the settings menu keep
 working, so you can fly around a moment and take its picture. Press it again and everything goes on from there. It is
@@ -517,6 +525,9 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
 @<ms> PAUSE                                # as the pause key: the world stops, or goes on
 @<ms> GOTO <east> <north> <height>         # as Go on the Teleport page, in the minimap's numbers
+@<ms> PATH <step>                          # the camera path: add, clear, play [from to], stop, pause [0], seek <s>,
+                                           # goto <key>, seconds <key> <s>, curve <key> <0-5>, earlier <key>, bring,
+                                           # move <x> <y> <z> <degrees>, root <0-2>, save|load <name>, log
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's

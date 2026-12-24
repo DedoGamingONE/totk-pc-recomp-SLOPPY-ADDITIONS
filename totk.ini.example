@@ -1170,6 +1170,10 @@
 # freecam_path_loop = 0             # 0 or 1
 # freecam_path_ease = 1             # 0 or 1
 # freecam_path_even = 1             # 1 = one speed along the whole path; 0 = the same time between any two keyframes
+# freecam_path_end = fly            # after the last keyframe: fly (yours to fly again), hold (the last frame stays), game (free camera off)
+# freecam_path_lock = off           # while the path plays the camera looks at: off (as recorded), root (its root point), link
+# freecam_path_draw = 0             # 1 = the path as a line in the world while the free camera is on, never in the photo
+# freecam_path_bar = 0              # 1 = a time bar with the keyframes at the bottom of the picture
 # dof_enable = off                  # off, freecam, always (pre-tonemap HDR Bokeh Depth of Field)
 # dof_style = disc                  # disc, gaussian, hex, anamorphic, ring (bokeh blur style)
 # dof_focus_mode = auto             # auto (center auto-focus), manual, link (Link, while the free camera is on)

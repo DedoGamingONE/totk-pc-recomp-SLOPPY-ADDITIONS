@@ -137,7 +137,8 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // applied once. In a script with timed lines (a recording) the untimed ones belong before the world clock: they stop
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
-// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN
+// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN,
+// 10 PAUSE, 11 GOTO (east, north, height), 12 PATH
 // (v: the position, then the camera's target).
 typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[200]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
@@ -184,6 +185,10 @@ static void script_load(void) {
             if (sscanf(line + off, "%lf %lf %lf", &e.v[0], &e.v[1], &e.v[2]) != 3) { rt_log("input: script line %d: GOTO needs east north height", ln); continue; }
             e.stick = 11, e.hold = 1;
             snprintf(e.text, sizeof e.text, "%s %.1f %.1f %.1f", name, e.v[0], e.v[1], e.v[2]);
+        } else if (!strcmp(name, "PATH")) {   // a step on the camera path or the actors' (freecam_seq.inc freecam_path_command)
+            e.stick = 12, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "PATH %s", line + off + strspn(line + off, " \t"));
+            e.text[strcspn(e.text, "\r\n")] = 0;
         } else if (!strcmp(name, "PAUSE")) {   // as a press of the pause key (true_pause.c)
             e.stick = 10, e.hold = 1;
             snprintf(e.text, sizeof e.text, "%s", name);
@@ -256,6 +261,7 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         else if (e->stick == 9) {
             if (!spawner_command(e->text + 6)) rt_log("input: script: the spawner refused %s", e->text + 6);
         } else if (e->stick == 10) true_pause_toggle();
+        else if (e->stick == 12) freecam_path_command(e->text + 5);
         else if (e->stick == 11) teleport_to((float[3]){(float)e->v[0], (float)e->v[1], (float)e->v[2]});
         else if (e->stick >= 5) quicksave_request(e->stick == 6);
         else if (e->stick == 4) script_wheel += e->x;

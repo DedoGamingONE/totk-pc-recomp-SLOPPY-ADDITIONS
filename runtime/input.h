@@ -181,6 +181,8 @@ int  freecam_path_drop(int key);
 void freecam_path_move(const double moved[4]);
 int  freecam_path_bring(void);
 int  freecam_path_set_root(int at);              // 0 the middle of the keys, 1 Link, 2 the camera
+void freecam_path_command(const char *line);     // the input script's PATH line
+int  freecam_path_line(float (*out)[3], int cap, unsigned *edits);
 // Saved views (freecam-views.txt), slots 0..FREECAM_VIEWS-1
 enum { FREECAM_VIEWS = 5 };
 int  freecam_view_saved(int slot);      // 1 when the slot holds a view

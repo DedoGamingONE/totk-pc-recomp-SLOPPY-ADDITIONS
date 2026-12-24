@@ -2277,6 +2277,8 @@ static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 300000000
 // camera and its photo tools under their own headings, so a row's heading says which camera it moves. The game's field
 // of view and the free camera's lens are separate settings.
 static void rows_freecam(void);
+#include "menu_paths.inc"
+
 static void tab_camera(float scale) {
     opt_begin("##camera", scale);
 
@@ -2424,43 +2426,7 @@ static void rows_freecam(void) {
     opt_choice("TOTK_FREECAM_TIME_SCOPE", UI_MENU_CAM_TIME_SCOPE, tscopes, 2, UI_MENU_CAM_TIME_SCOPE_DESC);
 
     // 5. Keyframe Spline Paths (freecam-paths/*.path)
-    opt_group(UI_MENU_GRP_FC_PATHS);
-    char pstat[96];
-    if (tm.path_playing)
-        snprintf(pstat, sizeof pstat, menu_text(UI_MENU_FC_PATH_PLAYING), tm.path_keys, tm.path_t * 100.0f);
-    else
-        snprintf(pstat, sizeof pstat, menu_text(UI_MENU_FC_PATH_KEYS), tm.path_keys);
-    opt_text_row("##cam_path_stat", menu_text(UI_MENU_FC_PATH), pstat, menu_text(UI_MENU_FC_PATH_NOTE),
-                 menu_text(UI_MENU_FC_PATH_DESC), false);
-    if (opt_button("##cam_path_add", UI_MENU_CAM_PATH_ADD, UI_MENU_CAM_PATH_ADD_DESC)) freecam_path_add_key();
-    if (opt_button("##cam_path_del", UI_MENU_CAM_PATH_DEL, UI_MENU_CAM_PATH_DEL_DESC)) freecam_path_del_last();
-    if (opt_button("##cam_path_clr", UI_MENU_CAM_PATH_CLR, UI_MENU_CAM_PATH_CLR_DESC)) freecam_path_clear();
-    if (opt_button("##cam_path_play", UI_MENU_CAM_PATH_PLAY, UI_MENU_CAM_PATH_PLAY_DESC))
-        freecam_path_play(!tm.path_playing);
-    opt_slider("TOTK_FREECAM_PATH_DURATION", UI_MENU_CAM_PATH_DUR, 2, 120, UI_MENU_CAM_PATH_DUR_DESC, 1, "%.0f s");
-    opt_toggle("TOTK_FREECAM_PATH_LOOP", UI_MENU_CAM_PATH_LOOP, UI_MENU_CAM_PATH_LOOP_DESC);
-    opt_toggle("TOTK_FREECAM_PATH_EASE", UI_MENU_CAM_PATH_EASE, UI_MENU_CAM_PATH_EASE_DESC);
-    opt_toggle("TOTK_FREECAM_PATH_EVEN", UI_MENU_CAM_PATH_EVEN, UI_MENU_CAM_PATH_EVEN_DESC);
-    enum { MAX_PATHS = 64 };
-    static char path_files[MAX_PATHS][64];
-    static int path_count = -1, path_sel = 0;
-    if (path_count < 0) path_count = freecam_path_list(path_files, MAX_PATHS);
-    char next_path[32];
-    next_free_name("path_%02d.path", path_files[0], sizeof path_files[0], path_count, next_path, sizeof next_path);
-    if (next_path[0] &&
-        opt_button("##cam_path_save", UI_MENU_CAM_PATH_SAVE, UI_MENU_CAM_PATH_SAVE_DESC, next_path) &&
-        freecam_path_save(next_path) > 0) {
-        path_count = freecam_path_list(path_files, MAX_PATHS);
-        for (int i = 0; i < path_count; i++)
-            if (!strcasecmp(path_files[i], next_path)) path_sel = i;   // the picker shows the file just saved
-    }
-    if (path_count > 0) {
-        const char *pn[MAX_PATHS];
-        for (int i = 0; i < path_count; i++) pn[i] = path_files[i];
-        if (opt_pick_text("##cam_path_load", menu_text(UI_MENU_FC_PATH_LOAD), pn, path_count, &path_sel,
-                          menu_text(UI_MENU_FC_PATH_LOAD_DESC)))
-            freecam_path_load(path_files[path_sel]);
-    }
+    rows_camera_paths();
 
     // 6. Photo-Mode Bokeh Depth of Field
     opt_group(UI_MENU_GRP_FC_DOF);
@@ -6612,7 +6578,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !map_chests_live()) {
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !map_chests_live()) {
             layout_edit_stop();
             return 0;
         }
@@ -6690,6 +6656,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         menu_bg_frame(t);   // the background draw list: under every window
         layout_dock(t->width, t->height, scale);
     }
+    path_overlay_draw(t, scale);
     guides_draw(t, scale);   // under the other overlays
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);

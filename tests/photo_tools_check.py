@@ -148,7 +148,7 @@ def main():
         (tmp / 'vulkan').mkdir()
         (tmp / 'vulkan/vulkan.h').write_text('typedef void *VkInstance, *VkPhysicalDevice, *VkDevice, *VkQueue, *VkCommandBuffer;\n'
                                              'typedef int VkFormat;\n')
-        subprocess.run([cc, '-std=gnu11', '-O1', '-Wall', '-Wextra', '-I', str(tmp), '-I', str(ROOT / 'runtime'),
+        subprocess.run([cc, '-std=gnu11', '-O1', '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-I', str(tmp), '-I', str(ROOT / 'runtime'),
                         str(ROOT / 'tests/photo_tools_check.c'), '-o', str(tmp / 'tools.exe'), '-lm'], check=True)
         subprocess.run([str(tmp / 'tools.exe')], check=True)
         subprocess.run([str(tmp / 'grade.exe')], check=True)

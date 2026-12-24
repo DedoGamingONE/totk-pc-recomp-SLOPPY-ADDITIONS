@@ -121,8 +121,12 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_FLYING, "FREECAM_MOVE_SPEED FREECAM_TURN_SPEED FREECAM_SMOOTH FREECAM_LEVEL_FLIGHT FREECAM_INVERT_Y", false},
         {UI_MENU_DOCK_GRP_FOLLOW_LINK, "FREECAM_ORBIT FREECAM_ORBIT_SPEED FREECAM_FOLLOW FREECAM_LOOK_AT", false},
         {UI_MENU_GRP_FC_VIEWS, "##cam_view ##cam_view_go ##cam_view_save", false},
-        {UI_MENU_DOCK_GRP_SLOW_MOTION, "FREECAM_TIME_SCALE FREECAM_TIME_SCOPE", true},
-        {UI_MENU_GRP_FC_PATHS, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play FREECAM_PATH_DURATION FREECAM_PATH_EVEN FREECAM_PATH_LOOP FREECAM_PATH_EASE ##cam_path_save ##cam_path_load", true}}},
+        {UI_MENU_DOCK_GRP_SLOW_MOTION, "FREECAM_TIME_SCALE FREECAM_TIME_SCOPE", true}}},
+    {UI_MENU_TAB_CAMERA, UI_MENU_GRP_FC_PATHS, {
+        {kNoText, "##cam_path_stat ##cam_path_add ##cam_path_del ##cam_path_clr ##cam_path_play ##cam_path_pause ##cam_path_at FREECAM_PATH_DURATION FREECAM_PATH_EVEN FREECAM_PATH_LOOP FREECAM_PATH_EASE FREECAM_PATH_END FREECAM_PATH_LOCK FREECAM_PATH_DRAW FREECAM_PATH_BAR", false},
+        {UI_MENU_GRP_KEYFRAME, "##cam_key ##cam_key_go ##cam_key_play ##cam_key_from ##cam_key_time ##cam_key_curve ##cam_key_set ##cam_key_insert ##cam_key_up ##cam_key_down ##cam_key_del", false},
+        {UI_MENU_GRP_WHOLE_PATH, "##cam_path_east ##cam_path_north ##cam_path_up ##cam_path_turn ##cam_path_bring ##cam_path_root_link ##cam_path_root_cam", false},
+        {UI_MENU_GRP_PATH_FILES, "##cam_path_save ##cam_path_load", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_PHOTOS, {
         {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN FREECAM_PHOTO_BUTTONS ##shots_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},
