@@ -1040,6 +1040,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DAMAGE_METER_DESC] = "During a fight, shows how much health enemies near Link lose per second, with the total and the last hit. It goes away five seconds after the last hit. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_HUD_DAMAGE_UNIT] = "per second",
     [UI_HUD_DAMAGE_TOTAL] = "%.0f total, last %d",
+    [UI_MENU_STAMINA_BAR] = "Stamina bar",
+    [UI_MENU_STAMINA_BAR_DESC] = "Always shows Link's stamina at the left of the screen, as a bar, as numbers or both. One full wheel is 100; extra yellow stamina is shown apart. The game's own wheel stays. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
     [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
                                  "still uses one from your pouch. Pick another material to switch, or remove it to stop. "

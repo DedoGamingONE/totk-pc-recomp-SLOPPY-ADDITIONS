@@ -1545,6 +1545,10 @@
 # It counts from the first hit to the last and goes away five seconds of game time after that. Health lost to anything
 # counts (fire, a fall, a sage). Off by default. Game versions 1.2.1 and 1.4.3. Changes take effect at once.
 # damage_meter = 0
+# Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. One full wheel is 100;
+# the extra yellow stamina is shown apart. The game's own wheel stays as it is. Off by default. Game versions 1.2.1 and
+# 1.4.3. Changes while the game runs take effect at once.
+# stamina_bar = 0
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.

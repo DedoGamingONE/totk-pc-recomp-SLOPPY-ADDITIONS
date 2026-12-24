@@ -55,7 +55,7 @@ static int looks(const char *key) {   // "0", "bar", "number" or "both"
 struct Wants { int health, stamina; bool damage, gear, mark; };
 static Wants wants(void) {
     if (!actors_supported()) return {};
-    return {looks("TOTK_ENEMY_HEALTH"), 0, cfg_bool("TOTK_DAMAGE_METER") != 0,
+    return {looks("TOTK_ENEMY_HEALTH"), looks("TOTK_STAMINA_BAR"), cfg_bool("TOTK_DAMAGE_METER") != 0,
             false, cfg_bool("TOTK_ACTOR_WATCHER") && g_mark.id != ACTOR_NO_ID};
 }
 
@@ -160,6 +160,26 @@ static void damage_draw(const Pen &p) {
     p.text(right - p.width(ls, small), y + fs + 2 * p.s, ls, IM_COL32(230, 230, 220, 225), small);
 }
 
+static void stamina_draw(const Pen &p, int look, const ActorLink &l) {
+    if (l.stamina_max <= 0) return;
+    float x = p.x + 60 * p.s, y = p.y + 310 * p.s, bw = 260 * p.s, bh = 12 * p.s;
+    if (look & AS_BAR) {
+        p.bar(x, y, bw, bh, l.stamina / l.stamina_max, IM_COL32(112, 214, 82, 235));
+        for (float at = 1000; at < l.stamina_max; at += 1000)   // a mark at each full wheel
+            p.dl->AddLine(ImVec2(x + bw * at / l.stamina_max, y), ImVec2(x + bw * at / l.stamina_max, y + bh),
+                          IM_COL32(0, 0, 0, 170), 2 * p.s);
+        if (l.stamina_extra > 0) p.bar(x, y + bh + 3 * p.s, bw * fminf(1.f, l.stamina_extra / l.stamina_max), bh * .6f, 1, IM_COL32(250, 206, 60, 235));
+        x += bw + 12 * p.s;
+    }
+    if (look & AS_NUMBER) {
+        char text[64];   // a wheel is 1000 to the game; shown as 100
+        int n = snprintf(text, sizeof text, "%.0f / %.0f", l.stamina / 10, l.stamina_max / 10);
+        if (l.stamina_extra > 0) snprintf(text + n, sizeof text - (size_t)n, " + %.0f", l.stamina_extra / 10);
+        float fs = 24 * p.s;
+        p.text(x, y + bh / 2 - fs / 2, fs, IM_COL32(220, 255, 200, 240), text);
+    }
+}
+
 static void mark_draw(const Pen &p) {
     ActorInfo e;
     if (!actors_find(g_mark, &e)) return;
@@ -200,6 +220,10 @@ void game_hud_draw(const MenuTarget *t, float scale) {
         if (now != read_at) damage_meter_step(near_by, n, now), read_at = now;
         if (w.health) health_draw(p, w.health, near_by, n);
         if (w.damage) damage_draw(p);
+    }
+    ActorLink l;
+    if ((w.stamina || w.gear) && actors_link(&l)) {
+        if (w.stamina) stamina_draw(p, w.stamina, l);
     }
     if (w.mark) mark_draw(p);
 }

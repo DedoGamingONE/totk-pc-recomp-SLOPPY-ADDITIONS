@@ -159,6 +159,8 @@ The latest setup includes the features below. Each dated entry records what chan
   Link, up to the distance you choose. Off by default (`enemy_health`, `enemy_health_range`).
 - **Damage per second:** *F1 › Game › HUD › Damage per second* counts what the enemies near Link lose in a fight, with the
   total and the last hit. Off by default (`damage_meter`).
+- **Stamina bar:** *F1 › Game › HUD › Stamina bar* keeps Link's stamina on the screen as a bar, numbers or both. Off by
+  default (`stamina_bar`).
 
 ## 1.8.0 — 2026-12-23
 

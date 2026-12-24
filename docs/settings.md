@@ -165,6 +165,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `actor_watcher` (default `0`) | `1` turns on the Actors page's live list of everything loaded around Link: search, sort, follow one on the screen, freeze, hide, move or delete it (Actors page). [More](#actor_watcher) | Off: nothing is read and the page is empty. | Risky: a deleted or moved actor can matter to a quest; save first. |
 | `enemy_health` (default `0`), `enemy_health_range` (default `40`) | Health above the enemies near Link: `bar`, `number` or `both`, up to that many metres away (HUD page). [More](#enemy_health-enemy_health_range) | `0`: nothing is drawn or read. | Safe |
 | `damage_meter` (default `0`) | `1` shows the damage per second of the fight going on, with the total and the last hit (HUD page). [More](#damage_meter) | Off: nothing is drawn or read. | Safe |
+| `stamina_bar` (default `0`) | Link's stamina always at the left of the screen: `bar`, `number` or `both` (HUD page). [More](#stamina_bar) | `0`: nothing is drawn or read. | Safe |
 | `full_set_bonus` (default `0`) | How far each of the three worn pieces of a series must be upgraded for its set bonus: `0` the game's rule (two stars on each), `star1` one star, `any` no upgrade (QOL tab). [More](#full_set_bonus) | `0`: the game's rule. | Safe |
 | `dream_home` (default `0`) | `1`: your house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most rooms (Quality of life tab). Restart required. [More](#dream_home) | Off: the game's 15 rooms. A house with more loses the rest at the next save. | Caution |
 | `ui_layout` (default empty) | Layout of the inventory (F1 → Inventory+ → Inventory layout). Name of a preset (`layouts/<name>.txt` in the save profile) that moves and resizes panels of the game's own menus while it runs (`runtime/ui_layout.c`; the format is in `runtime/ui_layout.h`). Empty: the game's own layout. | A file with a bad line is ignored as a whole and logged. The game's own values are never changed, so clearing the setting gives the original menus back. | Safe |
@@ -248,6 +249,12 @@ Draws the health of every enemy within `enemy_health_range` metres of Link (`10`
 `1` shows, at the right of the screen, the damage per second of the fight going on, its total and the last hit. A fight starts with the first health an enemy within 150 m loses and ends five seconds after the last; the rate is the total divided by the time from the first hit to the last, at least one second. The time is the game's own, so a pause or slow motion does not change it. `runtime/damage_meter.c` reads the enemies' health every frame and does not know who dealt the hit: fire, falls, sages and other enemies count too, and damage beyond an enemy's last health does not. Game versions 1.2.1 and 1.4.3.
 
 **Effect of changing it.** Off: nothing is drawn or read. A change takes effect at once.
+
+#### `stamina_bar`
+
+Shows Link's stamina at the left of the screen all the time: `bar` (a line marks each full wheel, extra yellow stamina is a second, thin bar), `number` (stamina left and the most he can have, where one wheel is 100) or `both`. The values are the game's own, read each frame (`runtime/actors.c`); the game's wheel beside Link stays as it is. Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** `0`: nothing is drawn or read. A change takes effect at once.
 
 #### `full_set_bonus`
 
