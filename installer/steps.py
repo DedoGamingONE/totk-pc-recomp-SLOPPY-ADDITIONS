@@ -29,6 +29,7 @@ one argument per line, relative to the install folder for the build kit; totk.ex
 has code cheats the build lacks (runtime/cheats.c).
 """
 import filecmp
+import glob
 import hashlib
 import http.client
 import json
@@ -184,6 +185,20 @@ def parse_host(text):
     return host if isinstance(host, dict) and 'devices' in host else None
 
 
+def processor_name():
+    """The processor's name for the log: a build that fails at random is often the processor's or the memory's doing."""
+    try:
+        if winreg:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as key:
+                return winreg.QueryValueEx(key, 'ProcessorNameString')[0].strip()
+        for line in Path('/proc/cpuinfo').read_text(encoding='utf-8', errors='replace').splitlines():
+            if line.startswith('model name'):
+                return line.partition(':')[2].strip()
+    except OSError:
+        pass
+    return 'unknown'
+
+
 def exit_code(code):
     """A process exit code as Windows reports crashes (0xC0000005 for an access violation), else as a number."""
     if os.name == 'nt' and code is not None and (code < 0 or code >= 0xC0000000):
@@ -325,12 +340,47 @@ def linux_kernel():
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
-def clang_frontend_crashed(log):
+def _log_lines(log):
     try:
-        with Path(log).open(encoding='utf-8', errors='replace') as lines:
-            return any(': error: clang frontend command failed due to signal' in line for line in lines)
+        return Path(log).read_text(encoding='utf-8', errors='replace').splitlines()
     except OSError:
-        return False
+        return []
+
+
+# recomp/gen.py emit_chunks: failures of worker processes that went away on a second try, and the end after too many
+EMIT_RECOVERED, EMIT_GAVE_UP = 'emit: recovered from ', 'emit: gave up: '
+NINJA_FAILED = re.compile(r'^FAILED: \[code=(-?\d+)\]')
+
+
+def crash_code(code):
+    """Whether a process exit code says the process crashed: a Windows exception (0xC0000005 is an access violation),
+    or on Linux a signal, which a shell reports as 128 + its number. Not a missing DLL (0xC0000135) or Ctrl+C."""
+    if os.name == 'nt':
+        return code & 0xFFFFFFFF in (0xC0000005, 0xC0000006, 0xC000001D, 0xC0000094, 0xC0000096, 0xC00000FD, 0xC0000374,
+                                     0xC0000409, 0x80000003)
+    return -code in (4, 6, 7, 8, 11) or code - 128 in (4, 6, 7, 8, 11)
+
+
+def compiler_crashed(log):
+    """Whether a tools/build_game.py run failed because the compiler or linker itself crashed."""
+    for line in _log_lines(log):
+        m = NINJA_FAILED.match(line)
+        if m and crash_code(int(m.group(1))) or ': error: clang frontend command failed due to signal' in line:
+            return True
+    return False
+
+
+def tool_crashed(code, log):
+    """Whether a failed tool run was a crash rather than an answer: its own process, gen.py's workers or the compiler."""
+    return crash_code(code) or compiler_crashed(log) or any(line.startswith(EMIT_GAVE_UP) for line in _log_lines(log))
+
+
+def failure_text(log):
+    """The line that says why a tool run failed: its first error line, else its last line. Without times, so that the
+    same failure reads the same in the next run."""
+    lines = [line.strip() for line in _log_lines(log) if line.strip()]
+    line = next((x for x in lines if re.search(r'error\b', x, re.I)), lines[-1] if lines else '')
+    return re.sub(r'\d+\.\d+ ?s\b', 'N s', line)[:500]
 
 
 def link_output_locked(log):
@@ -344,12 +394,36 @@ def link_output_locked(log):
     return 'failed to write output' in text and 'Permission denied' in text
 
 
-def run_tool(ctx, step, script, args, parse=None, cwd=None):
-    """Run a tool script with the bundled Python. Its output goes to <temp>/logs/<step>-<script>.log and, line by line,
-    to parse(line). Returns (exit code, log path)."""
+def tool_log(ctx, name):
+    """The log file of a tool run: <temp>/logs/<name>.log, and <name>-2.log, -3 ... when the same Setup run runs the tool
+    again, so that the reason a first try failed stays readable. The logs of the Setup run before go to logs/previous/."""
     logs = ctx.temp / 'logs'
     logs.mkdir(parents=True, exist_ok=True)
-    log = logs / f'{step}-{Path(script).stem}.log'
+    with RUNNING_LOCK:
+        if not hasattr(ctx, 'tool_runs'):
+            ctx.tool_runs = {}
+        n = ctx.tool_runs[name] = ctx.tool_runs.get(name, 0) + 1
+    if n > 1:
+        return logs / f'{name}-{n}.log'
+    previous = logs / 'previous'
+    ours = re.compile(re.escape(name) + r'(-\d+)?\.log')
+    for folder in (previous, logs):
+        for f in [f for f in folder.glob(f'{glob.escape(name)}*.log') if ours.fullmatch(f.name)]:
+            try:
+                if folder == previous:
+                    f.unlink()
+                else:
+                    previous.mkdir(exist_ok=True)
+                    f.replace(previous / f.name)
+            except OSError:   # open in an editor: this run overwrites or keeps it
+                pass
+    return logs / f'{name}.log'
+
+
+def run_tool(ctx, step, script, args, parse=None, cwd=None):
+    """Run a tool script with the bundled Python. Its output goes to a log of its own (tool_log) and, line by line, to
+    parse(line). Returns (exit code, log path)."""
+    log = tool_log(ctx, f'{step}-{Path(script).stem}')
     command = [str(ctx.layout.python), '-c', extract.RUN_SCRIPT, str(script), *map(str, args)]
     ctx.reporter.log('run ' + ' '.join(command[3:]))
     env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
@@ -373,6 +447,59 @@ def run_tool(ctx, step, script, args, parse=None, cwd=None):
                 RUNNING.discard(proc)
     ctx.reporter.log(f'{Path(script).name}: exit code {code}; output in {log}')
     return code, log
+
+
+def run_steady(ctx, step, script, args, parse=None, done=None):
+    """run_tool, and once more when it fails: an unstable processor or memory makes a tool fail at random, and one such
+    failure must not cost the player a mod's code. A second try that works marks the build as unsteady (warn_unsteady).
+    done(): whether a failed run did its work all the same (tools/exefs_plugins.py with refused plugins).
+    Returns (exit code, log path) of the last try, with code 0 when done."""
+    log = None
+    for attempt in range(2):
+        first = log
+        code, log = run_tool(ctx, step, script, args, parse)
+        if code and done and done():
+            code = 0
+        if not code:
+            if attempt:
+                unsteady(ctx, first)
+            elif any(line.startswith(EMIT_RECOVERED) for line in _log_lines(log)):
+                unsteady(ctx, log)
+            break
+    return code, log
+
+
+def run_build(ctx, step, args, parse=None, restart=None):
+    """tools/build_game.py; when the compiler crashed, once more with half the compile jobs. Ninja keeps the objects
+    that are done. restart() is called before the second try, for the progress. Returns run_tool's result."""
+    build = ctx.layout.tools / 'build_game.py'
+    code, log = run_tool(ctx, step, build, args, parse)
+    if code and compiler_crashed(log):
+        first = log
+        jobs = next((int(m.group(1)) for line in _log_lines(log) if (m := re.search(r', (\d+) jobs$', line))), 2)
+        ctx.reporter.log(f'the compiler crashed; trying again with {max(1, jobs // 2)} jobs')
+        if restart:
+            restart()
+        code, log = run_tool(ctx, step, build, [*args, '--jobs', max(1, jobs // 2)], parse)
+        if not code:
+            unsteady(ctx, first)
+    return code, log
+
+
+def unsteady(ctx, log):
+    """Note that a tool failed and then worked with the same input; log: the failed try's."""
+    ctx.reporter.log(f'a tool failed at first and worked on another try; the failure is in {log}')
+    if not getattr(ctx, 'unsteady', None):
+        ctx.unsteady = log
+
+
+def warn_unsteady(ctx):
+    """Tell the player once per Setup run: a PC that makes the tools fail at random can also have built the game wrong
+    without any tool noticing."""
+    log = getattr(ctx, 'unsteady', None)
+    if log and not getattr(ctx, 'unsteady_told', False):
+        ctx.unsteady_told = True
+        ctx.reporter.warning('warn.unsteady_build', log=str(log), folder=str(ctx.temp))
 
 
 # The tool processes run_tool has running, so run_tools_parallel can stop the ones its threads started.
@@ -709,6 +836,7 @@ class Check(Step):
         ctx.temp.mkdir(parents=True, exist_ok=True)
 
         rep.progress('check', 'host', force=True)
+        rep.log(f'processor: {processor_name()}, {os.cpu_count()} threads')
         self.host(ctx)
         rep.progress('check', 'verify', force=True)
         ctx.verify_kept('check')
@@ -2171,6 +2299,40 @@ def plugins_stale(ctx):
         return False
 
 
+def skipped_file(ctx):
+    return ctx.dest / 'build-cache' / 'lift-skipped.json'
+
+
+def read_skipped(ctx):
+    try:
+        found = json.loads(skipped_file(ctx).read_text(encoding='utf-8'))
+        return found if isinstance(found, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def note_skipped(ctx, reasons, crashed):
+    """Record the mod code this lift left out because a tool failed. reasons: {warning id: failure_text}. The next Setup
+    run tries again (code_skipped) until two runs in a row fail for the same reasons without a crash: such a mod really
+    cannot be built, and trying it at every run would only cost minutes. A change of the mods or the release changes the
+    lift's key and tries again anyway. The game starts a rebuild by itself only once for the same mods
+    (build-cache/rebuild.skip, runtime/cheats.c rebuild_if_needed), so this makes no loop."""
+    path = skipped_file(ctx)
+    if not reasons:
+        path.unlink(missing_ok=True)
+        return
+    before = read_skipped(ctx)
+    final = not crashed and before.get('key') == ctx.keys['lift'] and before.get('reasons') == reasons
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({'key': ctx.keys['lift'], 'reasons': reasons, 'retry': not final}, indent=1) + '\n',
+                    encoding='utf-8')
+
+
+def code_skipped(ctx):
+    """True when the last lift left mod code out and it is worth trying again."""
+    return bool(read_skipped(ctx).get('retry'))
+
+
 def built_plugins(status, files, mods):
     """The files of the plugins the status file lists as built (kind `plugin`), in the order of files. The key is
     FNV-1a 32 of "<mod folder>/<path in the mod>", as tools/exefs_plugins.py and runtime/mods.c compute it."""
@@ -2238,8 +2400,7 @@ class Lift(Step):
         # and tools/exefs_patches.py name each patch set after its mod folder, so a renamed folder needs a lift
         # A mod plugin is built by running its init on a totk.exe of this build (tools/exefs_plugins.py), so the part of
         # the runtime that runs that service run is in the key too when there is one, along with the version of that
-        # stage: a plugin stage that failed (warn.plugins_skipped, the game built without the plugins) runs again once a
-        # release changes it. Only the plugin ABI digest, not the whole runtime: a menu or graphics change rebuilds the
+        # stage: a plugin stage that failed for good (note_skipped) runs again once a release changes it. Only the plugin ABI digest, not the whole runtime: a menu or graphics change rebuilds the
         # exe but does not change what an init does, so the lift (and its two passes) stays.
         # The .tkcl archives' patches, cheats and plugins (build-cache/mods-merged/extracted) go in through
         # merge.archives_key, not as files: the keys are computed before any step runs (runner plan), so a merge that
@@ -2265,7 +2426,7 @@ class Lift(Step):
         gen = ctx.temp / 'gen'
         stamp = gen / STAMP
         return ((gen / 'layout.json').is_file() and stamp.is_file() and stamp.read_text().strip() == ctx.keys['lift']
-                and not plugins_stale(ctx))
+                and not plugins_stale(ctx) and not code_skipped(ctx))
 
     def run(self, ctx):
         # gen/ of the last run stays: gen.py lifts again only the chunks whose inputs changed
@@ -2306,7 +2467,11 @@ class Lift(Step):
         stages = [('cheats.py', 'patches-cheats.txt', [cheats_status(ctx)], cheat_files(ctx), 'warn.cheats_skipped'),
                   ('exefs_patches.py', 'patches-exefs.txt', [exefs_status(ctx), exefs_data(ctx)],
                    exefs_files(ctx) + descend, 'warn.exefs_skipped')]
-        patches, skipped = plain, {}
+        patches, skipped, crashed = plain, {}, []
+
+        def skip(warn, code, log):
+            skipped.setdefault(warn, log)
+            crashed.append(tool_crashed(code, log))
 
         def drop(outputs):   # no status: the runtime treats every such file as not built
             for f in outputs:
@@ -2316,13 +2481,13 @@ class Lift(Step):
             drop(outputs)
             if not inputs:
                 continue
-            code, log = run_tool(ctx, 'lift', layout.tools / tool,
-                                 ['--exefs', ctx.dest / 'exefs', '--mods', ctx.dest / 'mods', '--patches', patches,
-                                  '--out', ctx.temp / out, '--status', outputs[0],
-                                  *(['--data', outputs[1]] if len(outputs) > 1 else [])])
+            code, log = run_steady(ctx, 'lift', layout.tools / tool,
+                                   ['--exefs', ctx.dest / 'exefs', '--mods', ctx.dest / 'mods', '--patches', patches,
+                                    '--out', ctx.temp / out, '--status', outputs[0],
+                                    *(['--data', outputs[1]] if len(outputs) > 1 else [])])
             if code:
                 drop(outputs)
-                skipped[warn] = log
+                skip(warn, code, log)
             else:
                 patches = ctx.temp / out
         args = ['--exefs', ctx.dest / 'exefs', '--out', gen]
@@ -2344,22 +2509,18 @@ class Lift(Step):
             # names those addresses (--entries-out), and one more lift with them as `entry` lines lets the init go on
             # (Zonai Fieldworks calls the second word of a 1.4.3 function). Each round adds what the last one found.
             lift_patches, found = seed_base, []
-            build_step = 'lift'
             for _ in range(PLUGIN_ENTRY_ROUNDS):
                 while True:
                     extra_args = ['--pre-init-plugins'] if pre_init else []
-                    code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
-                                         args + ['--patches', lift_patches] + listed + extra_args, parse)
+                    # with the previous plugin block, the second try is the one without it below
+                    run = run_tool if pre_init else run_steady
+                    code, log = run(ctx, 'lift', layout.recomp / 'gen.py',
+                                    args + ['--patches', lift_patches] + listed + extra_args, parse)
                     if not code:
                         linked[0] = False
                         rep.progress('lift', 'plugins_compile', force=True)
-                        build, options = layout.tools / 'build_game.py', build_args(ctx, gen)
-                        code, log = run_tool(ctx, build_step, build, options, parse_compile)
-                        # A transient Clang crash here skips every plugin (#1918). Give Ninja one more
-                        # attempt across all entry rounds, keeping the crash log and completed objects.
-                        if code and build_step == 'lift' and clang_frontend_crashed(log):
-                            build_step, linked[0] = 'lift-retry', False
-                            code, log = run_tool(ctx, build_step, build, options, parse_compile)
+                        code, log = run_build(ctx, 'lift', build_args(ctx, gen), parse_compile,
+                                              lambda: linked.__setitem__(0, False))
                     if not code or not pre_init:
                         break
                     # A stale block can parse successfully but fail to link.
@@ -2377,14 +2538,13 @@ class Lift(Step):
                         exefs_patches = ctx.temp / 'patches-entries-base.txt'
                         exefs_patches.write_text(Path(patches).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
                                                  encoding='utf-8')
-                    code, log = run_tool(ctx, 'lift', layout.tools / 'exefs_plugins.py', [
+                    # exit 1 with a status file: refused plugins, their reasons in it; the rest goes on
+                    code, log = run_steady(ctx, 'lift', layout.tools / 'exefs_plugins.py', [
                         '--exe', ctx.temp / 'build' / ('totk' + EXE), '--out', ctx.temp / 'plugins', '--mods',
                         ctx.dest / 'mods', '--exefs', ctx.dest / 'exefs', '--patches', exefs_patches,
                         '--patches-out', ctx.temp / 'patches-plugins.txt', '--status', plugins_status(ctx),
-                        '--entries-out', entries_file])
-                    # exit 1 with a status file: refused plugins, their reasons in it; the rest goes on
-                    if plugins_status(ctx).is_file() and (ctx.temp / 'patches-plugins.txt').is_file():
-                        code = 0
+                        '--entries-out', entries_file],
+                        done=lambda: plugins_status(ctx).is_file() and (ctx.temp / 'patches-plugins.txt').is_file())
                 if code:
                     break
                 new = [line for line in (entries_file.read_text(encoding='utf-8').splitlines()
@@ -2397,7 +2557,7 @@ class Lift(Step):
                                         encoding='utf-8')
             if code:
                 drop([plugins_status(ctx)])
-                skipped['warn.plugins_skipped'] = log
+                skip('warn.plugins_skipped', code, log)
             else:
                 patches = ctx.temp / 'patches-plugins.txt'
                 # With one plugin built, the layout keeps every plugin of the service runs: the records hold addresses
@@ -2406,30 +2566,34 @@ class Lift(Step):
                     lift_plugins = plugins
         if lift_plugins:
             args += ['--plugins', ','.join(str(f) for f in lift_plugins)]
-        code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', patches], parse)
+        code, log = run_steady(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', patches], parse)
         if code and patches != plain:
             for tool, out, outputs, inputs, warn in stages:
                 if inputs and warn not in skipped:
                     drop(outputs)
-                    skipped[warn] = log
+                    skip(warn, code, log)
             if lift_plugins:
                 drop([plugins_status(ctx)])
-                skipped.setdefault('warn.plugins_skipped', log)
+                skip('warn.plugins_skipped', code, log)
             args = ['--exefs', ctx.dest / 'exefs', '--out', gen]
-            code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', plain], parse)
-        if code:
+            code, log = run_steady(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', plain], parse)
+        if code:   # without any mod code, so no mod is to blame
+            if tool_crashed(code, log):
+                raise InstallError('lift.crashed', log=str(log))
             raise InstallError('lift.failed', code=code, log=str(log))
         # The mods' data writes must stay off the bytes the lifted code reads as constants (its jump tables), which only
         # the lift knows: gen.py lists them in folded.txt, and a file that writes them becomes unsupported
         if exefs_data(ctx).is_file():
-            code, log = run_tool(ctx, 'lift', layout.tools / 'exefs_patches.py',
-                                 ['--exefs', ctx.dest / 'exefs', '--status', exefs_status(ctx), '--data',
-                                  exefs_data(ctx), '--folded', gen / 'main' / 'folded.txt'])
+            code, log = run_steady(ctx, 'lift', layout.tools / 'exefs_patches.py',
+                                   ['--exefs', ctx.dest / 'exefs', '--status', exefs_status(ctx), '--data',
+                                    exefs_data(ctx), '--folded', gen / 'main' / 'folded.txt'])
             if code:
                 drop([exefs_status(ctx), exefs_data(ctx)])
-                skipped.setdefault('warn.exefs_skipped', log)
+                skip('warn.exefs_skipped', code, log)
         for warn, log in skipped.items():
             rep.warning(warn, log=str(log))
+        note_skipped(ctx, {warn: failure_text(log) for warn, log in skipped.items()}, any(crashed))
+        warn_unsteady(ctx)
         (gen / STAMP).write_text(ctx.keys['lift'] + '\n')
         return {}
 
@@ -2491,7 +2655,7 @@ class Compile(Step):
         exe = ctx.dest / ('totk' + EXE)
         if not exe.is_file() or not (ctx.dest / 'romfs-index.bin').is_file():
             return False
-        if plugins_stale(ctx):   # the lift runs (Lift.current), and a transient step runs only with the step after it
+        if plugins_stale(ctx) or code_skipped(ctx):   # the lift runs (Lift.current), and a transient step runs only with the step after it
             return False
         if not all((ctx.dest / d.name).is_file() for d in ctx.layout.dlls):
             return False
@@ -2512,10 +2676,13 @@ class Compile(Step):
 
         rep.progress('compile', 'compile', force=True)
         cpu = getattr(ctx, 'cpu', 'v3')
-        code, log = run_tool(ctx, 'compile', layout.tools / 'build_game.py', build_args(ctx, ctx.temp / 'gen'), parse)
+        code, log = run_build(ctx, 'compile', build_args(ctx, ctx.temp / 'gen'), parse,
+                              lambda: phase.__setitem__(0, 'compile'))
         exe = build / ('totk' + EXE)
         if code and link_output_locked(log):
             raise InstallError('compile.exe_locked', path=str(exe), log=str(log))
+        if code and compiler_crashed(log):
+            raise InstallError('compile.crashed', log=str(log))
         if code or not exe.is_file():
             raise InstallError('compile.failed', code=code, log=str(log))
         try:
@@ -2527,6 +2694,7 @@ class Compile(Step):
         replace_file(build / 'romfs-index.bin', dest / 'romfs-index.bin')
         for dll in layout.dlls:
             replace_file(dll, dest / dll.name)
+        warn_unsteady(ctx)
         return {'exe_sha256': file_sha256(dest / exe.name), 'cpu': cpu}
 
 

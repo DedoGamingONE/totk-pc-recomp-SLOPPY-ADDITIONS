@@ -88,6 +88,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Setup copes with a PC that fails at random:** a translation worker that crashes no longer leaves Setup waiting forever at
+  "Writing C code". Setup writes only the missing parts again, and tries a failed tool or a crashed compiler once more with
+  less load. One random failure no longer costs you a mod's code: when Setup did have to leave it out (ZGW stays off then),
+  the last page says so and the next Setup run tries again. If a tool only worked on another try, Setup warns that the
+  processor or memory may be unstable. It cannot repair such a PC. The log names the processor, and each try keeps its own log.
 - **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
   Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
   Setup rebuilds the game's code once for it.
