@@ -660,6 +660,8 @@ static const char *const known[] = {
     "REFLEX",
     "REFRESH_CAP",
     "RENDER_SCALE",
+    "REPLACE_CHECK",
+    "REPLACE_CHECK_EVERY",
     "REPLAY_ASYNC",
     "REPLAY_CHECK",
     "REPLAY_CHUNKS",
@@ -1667,6 +1669,8 @@ static const CfgMeta metas[] = {
     {"ASTC_BAND", "1", "0|1", RESTART},
     {"ZSTD_NATIVE", "1", "0|1", RESTART},
     {"ZSTD_CHECK", "0", "0|1", RESTART},
+    {"REPLACE_CHECK", "0", NULL, RESTART},   // replace.c: 1, all or names of patch sets
+    {"REPLACE_CHECK_EVERY", "1", "1..1000000", RESTART},
     // crash guards: code patch sets (recomp/patches-v*.txt) over game reads that crash on stale data
     {"OPTREF_GUARD", "1", "0|1", RESTART},
     {"ABILITY_GUARD", "1", "0|1", RESTART},
